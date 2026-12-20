@@ -310,7 +310,7 @@ export type Link =
   | { action: "fixes"; tree: string; id?: (typeof LINK_FIX_IDS)[number]; do?: (typeof LINK_FIX_DOS)[number] }
   | { action: "back"; tree: string; change?: string }
   | { action: "house"; tree: string; do: "import" }
-  | { action: "house"; tree: string; do: "search"; house: string; with?: string }
+  | { action: "house"; tree: string; do: "search"; house: string; with?: string; town?: "add" }
   | { action: "house"; tree: string; do: "chat"; house: string }
   | { action: "history-kinds"; tree: string; scope: (typeof LINK_KINDS_SCOPES)[number]; kinds?: string; inherit?: "1" }
   | { action: "history-align"; tree: string; prune?: "1" }
@@ -612,10 +612,13 @@ function linkParts(text: string | undefined, scheme: string): Link {
         if (q.has("with")) throw new LinkError("a conversation is about one house");
         return { action, tree: id, do: what, house };
       }
-      if (!q.has("with")) return { action, tree: id, do: what, house };
+      // town=add (spec 145 T31 Z2): its municipality made a place from the facts' text first, a fixed value only
+      if (q.has("town") && q.get("town") !== "add") throw new LinkError("town=add only");
+      const town = q.get("town") === "add" ? { town: "add" as const } : {};
+      if (!q.has("with")) return { action, tree: id, do: what, house, ...town };
       const more = (q.get("with") ?? "").split(",").map(ref);
       if (more.length > LINK_HOUSE_WITH) throw new LinkError(`at most ${LINK_HOUSE_WITH} houses with it`);
-      return { action, tree: id, do: what, house, with: more.join(",") };
+      return { action, tree: id, do: what, house, with: more.join(","), ...town };
     }
     case "back": {
       // back in time: the change by its hash only (never a day or a text); none: the earlier changes to pick from

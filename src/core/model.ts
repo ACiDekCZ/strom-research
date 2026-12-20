@@ -1839,7 +1839,18 @@ export interface House extends BaseRecord {
    * when, whether it found a point good enough (high or medium certainty), why none (text), the task. A search for its
    * picture does not ask for its location again after one. Optional.
    */
-  locationSearch?: { at: string; found: boolean; text?: string; task?: string; basis?: string };
+  locationSearch?: {
+    at: string;
+    found: boolean;
+    text?: string;
+    task?: string;
+    basis?: string;
+    /**
+     * Not found: what the person can do by hand, as the research says it (strom house add location --none --steps; spec
+     * 145 T31 Z3) — the note of the house's task by hand and the app's locateSteps. Optional: an older strom keeps it.
+     */
+    steps?: string;
+  };
   maps: HouseMap[];
   passed: HousePassed[];
   manual: HouseManual[];

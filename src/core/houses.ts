@@ -412,6 +412,8 @@ export interface HouseRow {
   /** Its story and its look in short (spec 145 T12, feature house.storyState): GET /houses, strom house list --json. */
   story?: HouseStoryState;
   look?: HouseLookState;
+  /** Its task by hand to set where it stands, alive (spec 145 T31 Z3): T…. */
+  locateTask?: string;
 }
 
 /** The state of a house's task of its story or its look: as the house's own (HouseState), only while it is alive. */
@@ -541,14 +543,19 @@ export function houseRows(tree: Tree, opts: { town?: string; index?: HouseIndex;
   }
   // the tasks of houses' stories, by house, in one pass of the queue (spec 145 T12: hundreds of houses)
   const storyTasks = new Map<string, Task[]>();
+  // the tasks by hand to set where a house stands, alive (spec 145 T31 Z3)
+  const handTasks = new Map<string, string>();
   for (const t of tree.list<Task>("task")) {
     const of = houseStoryOf(t);
     if (of) storyTasks.set(of, [...(storyTasks.get(of) ?? []), t]);
+    const hand = locateHandOf(t);
+    if (hand && !t.retracted && !["done", "dropped"].includes(t.state)) handTasks.set(hand, t.id);
   }
   for (const row of rows.values()) {
     const mine = tasks.filter((t) => housesOfTask(t).some((of) => of === row.id || of === row.key || !!row.keys?.includes(of)));
     Object.assign(row, stateOf(mine, day, held));
     const h = row.record;
+    if (h && handTasks.has(h.id)) row.locateTask = handTasks.get(h.id)!;
     if (h) {
       row.story = { status: h.story ? (h.story.draft ? "draft" : h.story.status) : null, ...taskState(storyTasks.get(h.id) ?? [], day, () => false) };
       const known = h.look?.text ? "known" : (h.unknown ?? []).some((u) => u.about === "look") ? "unknown" : null;
@@ -841,16 +848,58 @@ export function dropNoMoreLook(x: House, lang: string): void {
 
 /** Change what is one of a house (its name, its point, its look). */
 export function setHouse(tree: Tree, houseId: string, change: (h: House) => void, what: string): House {
-  return update<House>(
+  let was = "";
+  const out = update<House>(
     tree,
     houseId,
     "house",
     (h) => {
+      was = JSON.stringify(h.location ?? null);
       change(h);
       return h;
     },
     { op: "house.set", summary: `${houseId} ${what}` },
   );
+  // its point good enough now (the person's, the research's sure enough): its task by hand done (spec 145 T31 Z3)
+  if (JSON.stringify(out.location ?? null) !== was) closeLocateHand(tree, out);
+  return out;
+}
+
+/** The origin of a task by hand to set where a house stands (spec 145 T31 Z3): manual:locate:<A…>, no task of a house's research. */
+export const LOCATE_HAND_PREFIX = "manual:locate:";
+export const locateHandOf = (t: Pick<Task, "origin">): string | undefined =>
+  typeof t.origin === "string" && t.origin.startsWith(LOCATE_HAND_PREFIX) ? t.origin.slice(LOCATE_HAND_PREFIX.length) : undefined;
+
+/**
+ * A house's own point good enough (as core/housefind.ts houseLocated without a point asked): the person's (put or
+ * confirmed), or the research's of high or medium certainty — never a guess.
+ */
+export function ownPointOk(h: House): boolean {
+  const l = h.location;
+  return !!l && Number.isFinite(l.lat) && Number.isFinite(l.lon) && (l.origin === "user" || !!l.confirmed || l.certainty === "high" || l.certainty === "medium");
+}
+
+/** Where a house stands looked for and not found (strom house add location --none), its own point not good enough since. */
+export function locateNotFound(h: House | undefined): boolean {
+  return !!h && !h.retracted && !h.town && h.locationSearch?.found === false && !ownPointOk(h);
+}
+
+/**
+ * The tasks by hand to set where a house stands done, once it stands somewhere good enough (the person's point from the
+ * Strom app or the terminal, a sync, the research's sure one): what they ask for is there. Inside the lock.
+ */
+export function closeLocateHand(tree: Tree, h: House): string[] {
+  if (tree.dryRun || !ownPointOk(h)) return [];
+  const done: string[] = [];
+  for (const t of tree.list<Task>("task")) {
+    if (t.retracted || locateHandOf(t) !== h.id || ["done", "dropped"].includes(t.state)) continue;
+    update<Task>(tree, t.id, "task", (x) => ({ ...x, state: "done" as const, result: phrase(tree.lang, "house.locate.hand.done").slice(0, 1000) }), {
+      op: "task.done",
+      summary: `${t.id} done: ${h.id} stands somewhere good enough now (${h.location?.origin === "user" || h.location?.confirmed ? "the person's point" : "the research's point"})`,
+    });
+    done.push(t.id);
+  }
+  return done;
 }
 
 function stripEmpty<T extends object>(o: T): T {
@@ -1067,7 +1116,22 @@ export function housePicture(h: House | undefined, opts: PictureKinds = {}): Hou
 export function houseSummary(
   row: HouseRow,
   opts: PictureKinds = {},
-): { events: number; holders: number; residents: number; unknown: number; materials: number; passed: number; located: boolean; look: boolean; lookImage: boolean; picture?: HousePictureOut; pictureSearch?: { at: string; found: boolean; text?: string } } {
+): {
+  events: number;
+  holders: number;
+  residents: number;
+  unknown: number;
+  materials: number;
+  passed: number;
+  located: boolean;
+  look: boolean;
+  lookImage: boolean;
+  picture?: HousePictureOut;
+  pictureSearch?: { at: string; found: boolean; text?: string };
+  locate?: "notFound";
+  locateTask?: string;
+  locateSteps?: string;
+} {
   const h = row.record;
   const picture = housePicture(h, opts);
   // the last search for its picture (spec 145 T15): when, found, the agent's word why none
@@ -1084,6 +1148,11 @@ export function houseSummary(
     lookImage: !!picture,
     ...(picture ? { picture } : {}),
     ...(ps ? { pictureSearch: { at: ps.at, found: ps.found, ...(ps.text ? { text: ps.text } : {}) } } : {}),
+    // where it stands looked for and not found, its own point not good enough since (spec 145 T31 Z3, feature
+    // house.locate.notFound): its task by hand alive, the research's steps by hand
+    ...(locateNotFound(h)
+      ? { locate: "notFound" as const, ...(row.locateTask ? { locateTask: row.locateTask } : {}), ...(h!.locationSearch?.steps ? { locateSteps: h!.locationSearch.steps } : {}) }
+      : {}),
   };
 }
 
@@ -1132,8 +1201,9 @@ export const researchHouses = (rows: HouseRow[]): HouseRow[] => rows.filter((r) 
 export function housesRev(tree: Tree, rows: HouseRow[] = houseRows(tree)): string {
   const hash = crypto.createHash("sha256");
   for (const r of researchHouses(rows)) hash.update(`${r.key}\u0000${r.id ?? ""}\u0000${r.state}\u0000${r.task ?? ""}\u0000${r.at ?? ""}\u0000${r.question?.text ?? ""}\u0000${r.record?.updated ?? ""}\u0000${r.materials.join(",")}\n`);
-  // the tasks of houses and the stories of houses (GET /houses/<ref> story.task, spec 145 T4)
-  for (const t of tree.list<Task>("task").filter((x) => forHouse(x) || x.origin?.startsWith(HOUSE_STORY_PREFIX)).sort((a, b) => a.id.localeCompare(b.id))) hash.update(`${t.id}\u0000${t.updated}\u0000${t.state}\n`);
+  // the tasks of houses and the stories of houses (GET /houses/<ref> story.task, spec 145 T4), the tasks by hand to set
+  // where a house stands (summary.locateTask, spec 145 T31 Z3)
+  for (const t of tree.list<Task>("task").filter((x) => forHouse(x) || x.origin?.startsWith(HOUSE_STORY_PREFIX) || !!locateHandOf(x)).sort((a, b) => a.id.localeCompare(b.id))) hash.update(`${t.id}\u0000${t.updated}\u0000${t.state}\n`);
   for (const i of tree.list<Input>("input")) if (i.houses?.length) hash.update(`${i.id}\u0000${i.updated}\n`);
   // the skeletons of the municipalities (GET /houses/<key> town): a house's answer changes with its municipality's
   for (const h of tree.list<House>("house")) if (h.town) hash.update(`town\u0000${h.id}\u0000${h.updated}\u0000${h.retracted ? 1 : 0}\n`);
@@ -1156,7 +1226,7 @@ export function housesStatus(tree: Tree, archive: boolean, on = false, rows: Hou
 
 /** A house as an archive shows it: nobody researches there — no state of a research, no task, no question. */
 export function archiveRow(row: HouseRow): HouseRow {
-  const { at: _at, task: _task, work: _work, question: _question, story, look, ...rest } = row;
+  const { at: _at, task: _task, work: _work, question: _question, locateTask: _locateTask, story, look, ...rest } = row;
   // what is written stays (its story, its look); no task, nobody researches there
   return { ...rest, state: "none", ...(story ? { story: { status: story.status } } : {}), ...(look ? { look: { status: look.status } } : {}) };
 }

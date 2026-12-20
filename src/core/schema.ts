@@ -102,7 +102,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     unknown: { t: "array", req: true, of: { ...HOUSE_ITEM, text: S({ req: true, max: 1000 }), question: R("task"), about: S({ enum: ["look"] }) } },
     lookCheck: { t: "object", of: { next: S({ req: true, enum: HOUSE_LOOK_NEXT }), text: S({ req: true, max: 1000 }), task: R("task"), at: S({ req: true, max: 40 }), origin: S({ req: true, enum: HOUSE_ORIGINS }) } },
     pictureSearch: { t: "object", of: { at: S({ req: true, max: 40 }), found: { t: "any" }, text: S({ max: 1000 }), task: R("task") } },
-    locationSearch: { t: "object", of: { at: S({ req: true, max: 40 }), found: { t: "any" }, text: S({ max: 1000 }), task: R("task"), basis: S({ max: 64 }) } },
+    locationSearch: { t: "object", of: { at: S({ req: true, max: 40 }), found: { t: "any" }, text: S({ max: 1000 }), task: R("task"), basis: S({ max: 64 }), steps: S({ max: 1000 }) } },
     pictures: { t: "array", of: { ...HOUSE_ITEM, url: S({ req: true, max: 2000 }), license: S({ req: true, max: 200 }), credit: S({ max: 300 }), shows: S({ req: true, max: 1000 }) } },
     fieldNames: {
       t: "array",

@@ -33,7 +33,7 @@
 import { children, parseGedcomText, val, type GedNode } from "../gedcom/parse.ts";
 import { GedWriter } from "../gedcom/lines.ts";
 import type { House, HouseLocation, HouseNumber, Place } from "./model.ts";
-import { addHouse, houseIndex, houseRows, keyOfHouse, recordOf, type HouseIndex, type HouseRow } from "./houses.ts";
+import { addHouse, closeLocateHand, houseIndex, houseRows, keyOfHouse, recordOf, type HouseIndex, type HouseRow } from "./houses.ts";
 import { appHouseKey, houseRowKey, withoutPrepositions } from "./streets.ts";
 import { importDate } from "./import.ts";
 import { foldText } from "./text.ts";
@@ -545,7 +545,9 @@ export function applyHouseChange(tree: Tree, c: HouseChange, by: "user" | "resea
             ...(by === "user" && l.how === "confirmed" ? { confirmedPoint: true as const } : {}),
           };
     edits.push({ id: rec.id, before: JSON.stringify({ location: was ?? null }) });
-    update<House>(tree, rec.id, "house", (h) => ({ ...h, location: theirs }), { op: "house.set", summary: `${rec.id} point ${l.lat} ${l.lon} (${l.how}): ${reason}`, reason });
+    const after = update<House>(tree, rec.id, "house", (h) => ({ ...h, location: theirs }), { op: "house.set", summary: `${rec.id} point ${l.lat} ${l.lon} (${l.how}): ${reason}`, reason });
+    // its task by hand to set where it stands done: the point is there (spec 145 T31 Z3)
+    closeLocateHand(tree, after);
   } else if (c.what === "hideLocation") {
     if (rec.hideLocation) return done();
     edits.push({ id: rec.id, before: JSON.stringify({ hideLocation: null }) });
