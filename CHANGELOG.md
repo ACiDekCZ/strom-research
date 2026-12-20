@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.45.0
 
-*In preparation: the betas up to 1.45.0-beta.2. The section is complete with the release.*
+*In preparation: the betas up to 1.45.0-beta.3. The section is complete with the release.*
 
 - **Answers without waiting:** the packing of a research's history gives way to a write, so an answer from the Strom
   app no longer waits minutes for it.
@@ -24,9 +24,12 @@ The changes of each version in short. The full notes and the install lines are o
 - **A decision into the fact:** the value a decided conflict chose is written into its fact by the person
   (`strom conflict apply`, also from the Strom app); the old value stays in the fact's history.
 - **Exhumation:** an exhumation is no event after a death, named in any language of the Strom app or with no type.
-- **Fixes:** a house's point the research already has is no longer proposed again at every sync from the Strom app; a
-  task from an accepted finding of the check of houses is counted with the houses; a house is known by its whole place,
-  so two municipalities of one state with one number are two houses, and a state is never taken for a municipality.
+- **Houses:** a house asked for from the Houses window of the Strom app goes to the top of the queue or waits its
+  turn, and can bring its municipality from the text of its facts; a house whose place cannot be found gets one task
+  by hand with what can be done; a waiting house shows its place in the queue. Fixes: a house's point the research
+  already has is no longer proposed again at every sync from the Strom app; a task from an accepted finding of the
+  check of houses is counted with the houses; a house is known by its whole place, so two municipalities of one state
+  with one number are two houses, and a state is never taken for a municipality.
 
 ## 1.44.0
 

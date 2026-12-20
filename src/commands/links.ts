@@ -407,7 +407,7 @@ async function inTerminal(ctx: Context, link: TreeLink, at?: string) {
       // the history of a house asked for: the estimate and the person's question here, its task on top, started now if wanted (run.confirm no: neither asked, spec 030 K6.3a)
       if (link.do === "search") {
         const { houseSearch } = await import("../cli/menu-links.ts");
-        return end(await houseSearch(ctx, run, treeLang, root, link.house, link.with ? link.with.split(",") : []));
+        return end(await houseSearch(ctx, run, treeLang, root, link.house, link.with ? link.with.split(",") : [], link.town === "add"));
       }
       // a conversation about the house (spec 145 T2): the agent costs, said and asked first; then strom chat --house
       if (link.do === "chat") {

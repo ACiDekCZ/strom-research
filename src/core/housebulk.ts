@@ -7,7 +7,7 @@
 import { UsageError } from "./errors.ts";
 import type { House, Task } from "./model.ts";
 import { findHouse, houseHidden, houseRows, housesOfTask, houseWork, recordOf, townOfTask, type HouseRow } from "./houses.ts";
-import { askHouse, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseEstimate, LOCATE_MAX, locateHouses, measured, surnames, townBegun } from "./houseauto.ts";
+import { askHouse, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseEstimate, LOCATE_MAX, locateHand, locateHouses, measured, surnames, townBegun } from "./houseauto.ts";
 import { askHouseStory, houseStoryOf } from "./housestory.ts";
 import { houseLocated } from "./housefind.ts";
 import { locateAgain } from "./housestreet.ts";
@@ -184,6 +184,9 @@ export function askHousesLocate(tree: Tree, refs: string[]): { locate: { task: s
           else locate.push({ task: t.id, houses: [id], made: false });
         }
       }
+    // looked for and not found, nothing new known since (house.locate.nonew): the person sets it by hand — its task by
+    // hand there, made where an older strom made none (spec 145 T31 Z3)
+    for (const sk of plan.skipped) if (sk.reasonCode === "house.locate.nonew") locateHand(tree, sk.house);
     return { locate, skipped: plan.skipped };
   });
 }

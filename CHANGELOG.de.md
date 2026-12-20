@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.45.0
 
-*In Vorbereitung: die Betas bis 1.45.0-beta.2. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.45.0-beta.3. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Antworten ohne Warten:** das Packen der Historie einer Forschung weicht einem Schreibvorgang, sodass eine Antwort
   aus der Strom-App nicht mehr minutenlang darauf wartet.
@@ -26,10 +26,13 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   ihre Angabe (`strom conflict apply`, auch aus der Strom-App); der alte Wert bleibt in der Historie der Angabe.
 - **Exhumierung:** eine Exhumierung ist kein Ereignis nach dem Tod, in jeder Sprache der Strom-App benannt oder ohne
   Typ.
-- **Korrekturen:** ein Punkt eines Hauses, den die Forschung schon hat, wird nicht mehr bei jeder Synchronisierung aus
-  der Strom-App erneut vorgeschlagen; eine Aufgabe aus einem angenommenen Befund der Prüfung der Häuser zählt zu den
-  Häusern; ein Haus wird an seinem ganzen Ort erkannt, sodass zwei Gemeinden eines Staates mit derselben Nummer zwei
-  Häuser sind, und ein Staat gilt nie als Gemeinde.
+- **Häuser:** ein aus dem Fenster Häuser der Strom-App angefordertes Haus kommt an den Anfang der Warteschlange oder
+  wartet, bis es an der Reihe ist, und kann seine Gemeinde aus dem Text seiner Angaben mitbringen; ein Haus, dessen
+  Lage sich nicht finden lässt, bekommt eine Aufgabe von Hand mit dem, was sich tun lässt; ein wartendes Haus zeigt
+  seinen Platz in der Warteschlange. Korrekturen: ein Punkt eines Hauses, den die Forschung schon hat, wird nicht mehr
+  bei jeder Synchronisierung aus der Strom-App erneut vorgeschlagen; eine Aufgabe aus einem angenommenen Befund der
+  Prüfung der Häuser zählt zu den Häusern; ein Haus wird an seinem ganzen Ort erkannt, sodass zwei Gemeinden eines
+  Staates mit derselben Nummer zwei Häuser sind, und ein Staat gilt nie als Gemeinde.
 
 ## 1.44.0
 

@@ -32,7 +32,7 @@ import { receivedPending, type Received } from "./sync.ts";
 import { tuneQuestions, type Question } from "./tuneask.ts";
 import { Settings } from "./config.ts";
 import { censusHidden } from "./census.ts";
-import { houseHidden, keyOfHouse } from "./houses.ts";
+import { houseHidden, keyOfHouse, locateHandOf } from "./houses.ts";
 import { aboutPeople, hypothesisPeople, scopes, type Scope } from "./directions.ts";
 import { agentMoves, moveCommand, moveOffers, pickableInApp, type AgentMove, type MoveOffer } from "./hypolinks.ts";
 import { lineOf, offLineView, type BranchView } from "./offline.ts";
@@ -146,6 +146,13 @@ export type WaitingJson = WaitingFields & { order: number } & Record<string, unk
 type Unordered = Omit<Waiting, "item"> & { item: WaitingFields & Record<string, unknown> };
 
 /** One thing that waits: the app's item, and what it is (for the terminal). */
+/** A task by hand to set where a house stands (spec 145 T31 Z3): {house: its key as GET /houses gives it, houseDo: "locate"}. */
+function locateItem(tree: Tree, t: Task): { house?: string; houseDo?: "locate" } {
+  const id = locateHandOf(t);
+  const h = id ? tree.get<House>(id) : undefined;
+  return h && !h.retracted ? { house: keyOfHouse(tree, h), houseDo: "locate" } : {};
+}
+
 /** A house as a person reads it: its municipality and number, its name. */
 function houseName(tree: Tree, h: House): string {
   const p = tree.get<Place>(h.place);
@@ -636,6 +643,8 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
         // what the task names as where to look and when it is done, whole (feature waiting.detail, 1219): a list of
         // the manual tasks to be done needs no task opened one by one
         ...detailOf(t),
+        // a task by hand to set where a house stands (spec 145 T31 Z3): the house's key, the app's map of it to set the point
+        ...locateItem(tree, t),
       },
     });
   }

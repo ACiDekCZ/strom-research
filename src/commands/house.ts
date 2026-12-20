@@ -57,7 +57,7 @@ import { locateBasis, locateNothingNew } from "../core/housestreet.ts";
 import { create, listOpt, normId, update } from "../core/records.ts";
 import { isAgent } from "../core/which.ts";
 import { askHousesLocate, askHousesRequest, askHousesStory, HOUSE_BULK_MAX, previewHouses, type BulkKind } from "../core/housebulk.ts";
-import { askHouse, askHousePicture, askHousePictureFind, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseAskEstimate, LOCATE_MAX, houseManualPanorama, houseTaskForMaterial } from "../core/houseauto.ts";
+import { askHouse, askHousePicture, askHousePictureFind, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseAskEstimate, LOCATE_MAX, houseManualPanorama, houseTaskForMaterial, locateHand, townOfFactsName } from "../core/houseauto.ts";
 import { cutLayer, fetchCut, findCandidates, findPoint, mapChance, type FindReport } from "../core/housefind.ts";
 import { FUNDS_MAX, findFunds, fundsText } from "../core/housefunds.ts";
 import { fetchHousePicture, HOUSE_PICTURE_MAX, pictureInput, putLookImage } from "../core/housepicture.ts";
@@ -279,10 +279,23 @@ register(
     options: [
       { name: "with", type: "string", multiple: true, value: "<house>", description: `a neighbouring house of the same family in the same municipality (A… or its key; at most ${HOUSE_GROUP_MAX - 1})` },
       { name: "town", type: "string", value: "<L…|name>", description: "every house of the municipality with no history yet" },
-      { name: "next", type: "boolean", description: "several houses: on top of the queue (one house always is)" },
+      { name: "next", type: "boolean", description: "several houses: on top of the queue (one house always is, unless --in-turn)" },
+      { name: "in-turn", type: "boolean", description: "one house: its task waits in the queue in its own turn, not on top" },
+      {
+        name: "add-town",
+        type: "boolean",
+        description: "one house whose municipality is no place record yet: the place made from the facts' text of it first (refused where a place of that name is written already: house.town.same)",
+      },
       MANY,
     ],
-    examples: ["strom house request A0001", "strom house request A0001 --with A0002 --yes", 'strom house request "lhota|16"', "strom house request --town L0001 --next --yes"],
+    examples: [
+      "strom house request A0001",
+      "strom house request A0001 --with A0002 --yes",
+      'strom house request "lhota|16"',
+      "strom house request A0001 --in-turn --yes",
+      'strom house request "lhota|16" --add-town --yes',
+      "strom house request --town L0001 --next --yes",
+    ],
     refusesFirst(ctx) {
       if (actsAsArchive(ctx.tree())) throw new UsageError("an archive looks for nothing: its research is the person's alone", { code: "house.archive" });
     },
@@ -290,8 +303,12 @@ register(
       // several houses at once (spec 145 T18)
       if (opt(opts.town) || opts.next === true || opts.many === true || severalHouses(args)) {
         if (listOpt(opts.with).length) throw new UsageError("--with goes with one house: several are grouped by the research", { code: "house.body", hint: "strom house request A0001 A0002 --yes" });
+        if (opts["in-turn"] === true) throw new UsageError("--in-turn goes with one house: several wait in the queue's own order without --next", { code: "house.body" });
+        if (opts["add-town"] === true) throw new UsageError("--add-town goes with one house", { code: "house.body", hint: 'strom house request "lhota|16" --add-town --yes' });
         return bulkHouses(ctx, "request", args, opts);
       }
+      const inTurn = opts["in-turn"] === true;
+      const addTown = opts["add-town"] === true;
       if (!args.length) throw new UsageError("which house: A…, its key, or its municipality and number", { code: "house.body", hint: "strom house request A0001" });
       const tree = ctx.tree();
       const ref = args.join(" ");
@@ -300,20 +317,37 @@ register(
       const rows = houseRows(tree, { on: true });
       const row = findHouse(tree, ref, rows);
       if (!row.tree?.persons.size) throw new UsageError(`nobody of the tree lived in the house ${row.id ?? row.key} — only such a house is researched`, { code: "house.unknown", hint: "strom house list" });
-      if (!row.place.id) throw new UsageError(`the municipality of the house "${row.key}" is no place record yet`, { code: "house.town", hint: `strom place add "${row.place.name}", then again` });
+      // its municipality made from the facts where asked (spec 145 T31 Z2): checked here, made with the task
+      if (!row.place.id && addTown) townOfFactsName(tree, row);
+      else if (!row.place.id)
+        throw new UsageError(`the municipality of the house "${row.key}" is no place record yet`, {
+          code: "house.town",
+          hint: `strom house request ${shellWord(ref)} --add-town (the place made from the facts), or strom place add "${row.place.name}", then again`,
+        });
       const lang = tree.lang;
       const label = `${row.place.name} ${row.house}`;
-      const { minutes, usd, measured } = houseAskEstimate(tree, row.place.id, 1 + withRefs.length);
+      const { minutes, usd, measured } = houseAskEstimate(tree, row.place.id ?? "", 1 + withRefs.length);
       if (!ctx.yes) {
         if (!ctx.interactive)
-          throw new NeedsInputError([{ key: "house.request", kind: "consent", question: ui(lang, "ui.house.ask", { house: label }), set: ["strom house request", ...args.map(shellWord), ...withRefs.flatMap((w) => ["--with", shellWord(w)]), "--yes"].join(" ") }]);
+          throw new NeedsInputError([
+            {
+              key: "house.request",
+              kind: "consent",
+              question: ui(lang, "ui.house.ask", { house: label }),
+              set: ["strom house request", ...args.map(shellWord), ...withRefs.flatMap((w) => ["--with", shellWord(w)]), ...(inTurn ? ["--in-turn"] : []), ...(addTown ? ["--add-town"] : []), "--yes"].join(" "),
+            },
+          ]);
         ctx.io.stdout(`${lines(ui(lang, "ui.house.minutes", { minutes }), usd !== undefined ? ui(lang, "ui.house.usd", { usd: humanCost(usd, lang) }) : undefined)}\n`);
         if (!(await ctx.confirm(ui(lang, "ui.house.ask", { house: label }), false))) return { text: ui(lang, "ui.house.kept"), data: { house: row.id ?? row.key, asked: false } };
       }
       if (tree.dryRun) return { text: `would look for the history of the house ${row.id ?? row.key}`, data: { house: row.id ?? row.key, asked: false } };
-      const out = askHouse(tree, ref, withRefs, ctx.settings);
+      const out = askHouse(tree, ref, withRefs, ctx.settings, { top: !inTurn, addTown });
       return {
-        text: lines(...tree.written.map((o) => o.summary), ui(lang, out.again ? "ui.house.again" : "ui.house.asked", { house: label }), `${out.task}: strom run takes it next (now: strom run --task ${out.task})`),
+        text: lines(
+          ...tree.written.map((o) => o.summary),
+          ui(lang, out.again ? "ui.house.again" : "ui.house.asked", { house: label }),
+          inTurn ? `${out.task}: waits in the queue in its own turn (now: strom run --task ${out.task})` : `${out.task}: strom run takes it next (now: strom run --task ${out.task})`,
+        ),
         data: { ...out, asked: true, estimate: { minutes, ...(usd !== undefined ? { usd } : {}), measured } },
       };
     },
@@ -1147,10 +1181,17 @@ register(
       ...SOURCE_OPTIONS,
       { name: "none", type: "boolean", description: "where it stands was looked for and not found: why (--text) — written as not known of it; a search for its picture asks no more" },
       { name: "text", type: "string", value: "<text>", description: "with --none: why not found, what was looked through (in the research language)", max: 1000 },
+      {
+        name: "steps",
+        type: "string",
+        value: "<text>",
+        description: "with --none: what the person can do by hand to find it (which map, plan or register, what to look for there; in the research language) — the note of the task by hand it makes",
+        max: 1000,
+      },
     ],
     [
       "strom house add location A0001 --lat 49.61 --lon 15.12 --how today-number --certainty high --url https://example.org/map",
-      'strom house add location A0001 --none --text "<address books and the cadastre looked through: the number not found>"',
+      'strom house add location A0001 --none --text "<address books and the cadastre looked through: the number not found>" --steps "<the old cadastral map of the municipality: the plot of the number, then its place today>"',
     ],
     (ctx, tree, h, opts) => {
       if (h.location?.confirmed) throw new UsageError(`the person confirmed the point of ${h.id}: it stays`, { code: "house.confirmed", hint: `strom house show ${h.id}` });
@@ -1160,12 +1201,16 @@ register(
       if (opts.none === true) {
         if (opts.lat !== undefined || opts.lon !== undefined) throw new UsageError("either a point (--lat --lon) or --none", { code: "house.body" });
         const why = text(opts.text, "text", 1000);
+        const steps = opt(opts.steps) ? text(opts.steps, "steps", 1000) : undefined;
         const { id } = addHouseItem(tree, h.id, "unknown", { text: phrase(tree.lang, "house.locate.none", { why }).slice(0, 1000), origin: originOf(ctx, tree, opts).origin }, "not known");
         // what it was looked for from (spec 145 T17, 14 Dec): looked for again only when something new is known since
         const basis = locateBasis(tree, h);
-        setHouse(tree, h.id, (x) => void (x.locationSearch = { at, found: false, text: why, ...(task ? { task } : {}), basis }), "where it stands not found");
-        return { id, what: "where it stands not found" };
+        setHouse(tree, h.id, (x) => void (x.locationSearch = { at, found: false, text: why, ...(task ? { task } : {}), basis, ...(steps ? { steps } : {}) }), "where it stands not found");
+        // the person sets it by hand (spec 145 T31 Z3): a task that waits for them alone, the steps its note
+        const hand = locateHand(tree, h.id);
+        return { id, what: `where it stands not found${hand.task ? ` — ${hand.task} waits for the person to set it by hand` : ""}` };
       }
+      if (opts.steps !== undefined) throw new UsageError("--steps goes with --none", { code: "house.body" });
       const lat = Number(opts.lat);
       const lon = Number(opts.lon);
       if (opts.lat === undefined || opts.lon === undefined || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180)

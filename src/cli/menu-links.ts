@@ -22,7 +22,7 @@ import { choosePace } from "../commands/setup.ts";
 import type { AppClient, Conflict, Family, House, Hypothesis, HypothesisVariant, HypothesisWrote, Person, Research, Session, Source, Task, VariantLink } from "../core/model.ts";
 import { DevicePreview } from "../core/deviceagent.ts";
 import { findHouse, forHouse, houseRows, housesOfTask, houseWork, townOfTask, type HouseRow } from "../core/houses.ts";
-import { houseAskEstimate } from "../core/houseauto.ts";
+import { houseAskEstimate, townOfFactsName } from "../core/houseauto.ts";
 import { costPartial, monthSpend, sessionCost } from "../core/session.ts";
 import { adoptAskedSince, adoptFailedSince, adoptedAt, adoptionNeverCame, awaitAdoption, nothingSince, removedByItsDecision, SYNC_INBOX, keptLines, clientLabel, undoSync, withoutImages, type SyncInput, type UndoKept } from "../core/sync.ts";
 import { moveToTrash } from "../core/trash.ts";
@@ -459,6 +459,16 @@ export async function houseChat(ctx: Context, run: Run, lang: string, root: stri
   return (await run(["chat", "--house", row.id ?? row.key])) === 0;
 }
 
+/** The municipality of a house free to be made a place from the facts' text (no place of that name written). */
+function townNameFree(tree: Tree, row: HouseRow): boolean {
+  try {
+    townOfFactsName(tree, row);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The history of a house of the family tree asked for from the Strom app (strom-research://house?…&do=search, with at
  * most two neighbouring houses of the same family): the house only looked up among the tree's — none of them, nobody of
@@ -467,7 +477,7 @@ export async function houseChat(ctx: Context, run: Run, lang: string, root: stri
  * wanted — the skeleton first. The person's run.confirm no: the estimate one line (its price too), queued and started at
  * once (spec 030 K6.3a).
  */
-export async function houseSearch(ctx: Context, run: Run, lang: string, root: string, ref: string, withRefs: string[] = []): Promise<boolean> {
+export async function houseSearch(ctx: Context, run: Run, lang: string, root: string, ref: string, withRefs: string[] = [], addTown = false): Promise<boolean> {
   const t = translator(lang);
   const tree = Tree.open(root, ctx.env);
   const rows = houseRows(tree, { on: true });
@@ -483,10 +493,13 @@ export async function houseSearch(ctx: Context, run: Run, lang: string, root: st
   const more = withRefs.map(lookup);
   if (more.some((m) => !m?.tree?.persons.size || m.place.id !== row.place.id)) return stop(ctx, t("ui.link.house.with"));
   const house = [row, ...more.filter((m): m is HouseRow => !!m && m.key !== row.key)].map((r) => `${r.place.name} ${r.house}`).join(", ");
-  if (!row.place.id) return stop(ctx, t("ui.link.house.town", { house }));
+  // its municipality no place yet: made from the facts' text with the task where the app asked so (town=add, spec 145
+  // T31 Z2) and no place of that name is written already (which one is meant is the person's to say in the tree)
+  const townMade = !row.place.id && addTown && townNameFree(tree, row);
+  if (!row.place.id && !townMade) return stop(ctx, t("ui.link.house.town", { house }));
   // its session is strom run's: the agent's CLI not here said before the estimate and the question
   if (!(await agentCliHere(ctx, run, lang, tree))) return false;
-  const est = houseAskEstimate(tree, row.place.id, 1 + more.length);
+  const est = houseAskEstimate(tree, row.place.id ?? "", 1 + more.length);
   // a price in money stays the terminal's question; the yes of a device that opened it (no price): queued and started
   // now, both questions answered (spec 094 K3.15)
   const priced = est.usd !== undefined;
@@ -506,12 +519,13 @@ export async function houseSearch(ctx: Context, run: Run, lang: string, root: st
     out(ctx, t("ui.link.noconfirm", { what: said, name: tree.config.name }));
   } else if (!(await asks(ctx, lang, root, what, lines(minutes, usd), false))) return false;
   const ids = [row, ...more].map((r) => r!.id ?? r!.key);
-  if ((await run(["house", "request", ids[0]!, ...ids.slice(1).flatMap((x) => ["--with", x]), "--yes"], true)) !== 0) return false;
+  if ((await run(["house", "request", ids[0]!, ...ids.slice(1).flatMap((x) => ["--with", x]), ...(townMade ? ["--add-town"] : []), "--yes"], true)) !== 0) return false;
   // its tasks now: the municipality's skeleton (when alive) before the house
   const after = Tree.open(root, ctx.env);
-  const id = findHouse(after, row.key).id;
+  const now = findHouse(after, row.key);
+  const id = now.id;
   const live = after.list<Task>("task").filter((x) => forHouse(x) && !x.retracted && ["open", "doing", "parked", "waiting"].includes(x.state));
-  const town = live.find((x) => houseWork(x) === "town" && townOfTask(x) === row.place.id);
+  const town = live.find((x) => houseWork(x) === "town" && townOfTask(x) === now.place.id);
   const task = live.find((x) => houseWork(x) === "house" && !!id && housesOfTask(x).includes(id));
   out(ctx, t("ui.link.house.done", { house }));
   if (!task || (!yes && !unasked && !(await ctx.confirm(t("ui.link.house.now"), false)))) return true;
