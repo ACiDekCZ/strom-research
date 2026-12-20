@@ -15,8 +15,15 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   hledat a kdy je hotový; řádek úrovně archivu říká už jen od kdy, proč a kdy byla ověřena.
 - **Pojmenovaní čtenáři:** sezení čtenářů skenů nesou název výzkumu, slovo čtenář a to, co čtou, místo sezení bez
   názvu v aplikaci agenta.
+- **Kontroly jako v aplikaci Strom:** `strom check` dělá kontroly stromu aplikace Strom: alternativní narození nebo
+  úmrtí s jiným datem, sourozenci stejného jména, děti matky narozené příliš blízko; manželka s příjmením manžela bez
+  otce je tip ukázaný zvlášť, nikdy varování.
+- **Rozhodnutí do údaje:** hodnotu, kterou rozhodnutý rozpor zvolil, zapíše do údaje člověk (`strom conflict apply`,
+  i z aplikace Strom); stará hodnota zůstává v historii údaje.
+- **Exhumace:** exhumace není událost po smrti, ať je pojmenovaná v kterémkoli jazyce aplikace Strom nebo bez typu.
 - **Opravy:** bod domu, který výzkum už má, se při synchronizaci z aplikace Strom znovu nenabízí; úkol z přijatého
-  nálezu kontroly domů se počítá k domům.
+  nálezu kontroly domů se počítá k domům; dům se pozná podle celého místa, takže dvě obce jednoho státu se stejným
+  číslem jsou dva domy a stát se nikdy nebere za obec.
 
 ## 1.44.0
 

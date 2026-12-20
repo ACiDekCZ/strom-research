@@ -16,8 +16,15 @@ The changes of each version in short. The full notes and the install lines are o
   when it was checked.
 - **Readers named:** the sessions of the scan readers carry the research's name, the word reader and what they read,
   instead of no title in the agent's app.
+- **Checks as in the Strom app:** `strom check` makes the tree checks of the Strom app: an alternative birth or death
+  of another date, siblings of one given name, a mother's children born too close; a wife of her husband's surname
+  without a father is a hint shown apart, never a warning.
+- **A decision into the fact:** the value a decided conflict chose is written into its fact by the person
+  (`strom conflict apply`, also from the Strom app); the old value stays in the fact's history.
+- **Exhumation:** an exhumation is no event after a death, named in any language of the Strom app or with no type.
 - **Fixes:** a house's point the research already has is no longer proposed again at every sync from the Strom app; a
-  task from an accepted finding of the check of houses is counted with the houses.
+  task from an accepted finding of the check of houses is counted with the houses; a house is known by its whole place,
+  so two municipalities of one state with one number are two houses, and a state is never taken for a municipality.
 
 ## 1.44.0
 
