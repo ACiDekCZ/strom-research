@@ -36,7 +36,7 @@ import {
   type Place,
   type Task,
 } from "./model.ts";
-import { appHouseKey, appPlaceKey, compareHouses, houseRowKey, splitStreet } from "./streets.ts";
+import { appHouseKey, appPlaceKey, compareHouses, houseRowKey, splitStreet, stateFirst } from "./streets.ts";
 import { foldText } from "./text.ts";
 import { catalogLangs, phrase } from "./phrases.ts";
 import crypto from "node:crypto";
@@ -184,6 +184,14 @@ export interface TreeHouse {
   persons: Set<string>;
   years: number[];
   events: { owner: Person | Family; event: Event }[];
+  /**
+   * The other keys of the house: another form of its municipality its facts write ("Rájec nad Svitavou" beside
+   * "Rájec", one place record), its key of an older strom (1219) (the first part of the place: "lhota|16" of "Lhota, okres
+   * Horní") — each taken for it (strom house show, the bridge's /houses/<key>, the app's file) and given as GET /houses keys.
+   */
+  keys: string[];
+  /** Its keys of an older strom (1219) (the first part of the place), each of a fact: how a record held it then. */
+  old: Set<string>;
 }
 
 const liveOwners = (tree: Tree): (Person | Family)[] =>
@@ -194,8 +202,17 @@ function yearOf(date: string | undefined): number | undefined {
   return m ? Number(m[1]) : undefined;
 }
 
-/** The municipality of a fact's place: its part before a street or a house, else its first part. */
-function townOfForm(form: string): string {
+/** The municipality of a fact's place as the app takes it (strom-beta houseOfFact): its part before a street or a house, else the whole place. */
+export function townOfFact(form: string): string {
+  const f = form.normalize("NFC").trim();
+  return (splitStreet(f)?.town ?? f).trim();
+}
+
+/**
+ * The municipality as an older strom took it (before 1219): its part before a street or a house, else its first part — the key it
+ * gave a house then ("lhota|16" of "Lhota, okres Horní") is still taken for the house (an alias: links, the app's data).
+ */
+function oldTownOfFact(form: string): string {
   const f = form.normalize("NFC").trim();
   return (splitStreet(f)?.town ?? f.split(",")[0] ?? f).trim();
 }
@@ -203,58 +220,148 @@ function townOfForm(form: string): string {
 /** What the houses' reading needs of a tree once: its place records by a fact's place, the town text of each record. */
 export interface HouseIndex {
   placeOf: (form: string) => Place | undefined;
-  /** The municipality's text of a place record: the one the facts write most, else its first name. */
-  townOf: (place: Place) => string;
+  /** The place record of the municipality a fact's place is of: placeOf, never a state its first part names ("Itálie, Barolo"). */
+  townRecordOf: (form: string) => Place | undefined;
+  /**
+   * The municipality's text of a place record: the place its facts at that number write most (`house`), else the one
+   * its facts write most, else its first name.
+   */
+  townOf: (place: Place, house?: string) => string;
+  /** Every house of the tree's facts, by its key. */
   houses: Map<string, TreeHouse>;
+  /** The key of each house record (A…), and what of the tree's facts it holds. */
+  records: Map<string, RecordHouse>;
 }
+
+/** A house record as the rows show it: its key, its other keys, the houses of the tree's facts it holds. */
+export interface RecordHouse {
+  key: string;
+  /** Its key as an older strom gave it (the first part of the place). */
+  old: string;
+  /** The house of the tree's facts at its place record and number. */
+  own?: TreeHouse;
+  /**
+   * The houses of the tree's facts it held by its old key alone (a place that begins with a state: "Itálie, Barolo"
+   * and "Itálie, Alba" were one house "italie|1"): kept with it, never torn off unasked — strom house show says so.
+   */
+  joined: TreeHouse[];
+}
+
+const most = (m: Map<string, number>): string => [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]![0];
 
 /** Every house of the tree's facts, by its key, and how a place record is written. */
 export function houseIndex(tree: Tree): HouseIndex {
   const placeOf = recordIndex(tree);
-  const facts: { owner: Person | Family; event: Event; town: string; place?: Place }[] = [];
+  const townRecordOf = (form: string): Place | undefined => {
+    const f = form.normalize("NFC").trim();
+    const was = placeOf(f);
+    if (!was || !stateFirst(f)) return was;
+    // a state is no municipality: "Itálie, Barolo" is no house of the place record "Itálie" its first part names
+    const names = [foldText(f), foldText(townOfFact(f))];
+    return was.names.some((n) => names.includes(foldText(n.name))) ? was : undefined;
+  };
+  const facts: { owner: Person | Family; event: Event; town: string; old: string; place?: Place; was?: Place }[] = [];
   const written = new Map<string, Map<string, number>>();
+  const writtenOld = new Map<string, Map<string, number>>();
+  const count = (m: Map<string, Map<string, number>>, id: string, text: string) => {
+    const c = m.get(id) ?? new Map<string, number>();
+    c.set(text, (c.get(text) ?? 0) + 1);
+    m.set(id, c);
+  };
   for (const o of liveOwners(tree))
     for (const e of o.events) {
       if (e.retracted || e.status === "retracted" || !e.place?.trim()) continue;
-      const town = townOfForm(e.place);
-      const place = placeOf(e.place);
-      if (place) {
-        const m = written.get(place.id) ?? new Map<string, number>();
-        m.set(town, (m.get(town) ?? 0) + 1);
-        written.set(place.id, m);
-      }
-      if (e.house?.trim()) facts.push({ owner: o, event: e, town, ...(place ? { place } : {}) });
+      const form = e.place.normalize("NFC").trim();
+      const town = townOfFact(form);
+      const old = oldTownOfFact(form);
+      const was = placeOf(form);
+      const place = townRecordOf(form);
+      if (was) count(writtenOld, was.id, old);
+      if (place) count(written, place.id, town);
+      if (e.house?.trim()) facts.push({ owner: o, event: e, town, old, ...(place ? { place } : {}), ...(was ? { was } : {}) });
     }
-  const townOf = (p: Place): string => {
-    const m = written.get(p.id);
-    if (m?.size) return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]![0];
-    return p.names[0]?.name ?? p.id;
+  const oldTownOf = (p: Place): string => {
+    const m = writtenOld.get(p.id);
+    return m?.size ? most(m) : (p.names[0]?.name ?? p.id);
   };
-  const houses = new Map<string, TreeHouse & { forms: Map<string, number> }>();
+  // one house a place record and a number (its forms of the municipality one: "Rájec" and "Rájec nad Svitavou" where
+  // one record names both), else a municipality as written and a number
+  type Group = TreeHouse & { towns: Map<string, number>; forms: Map<string, number> };
+  const groups = new Map<string, Group>();
   for (const f of facts) {
-    const town = f.place ? townOf(f.place) : f.town;
     const number = f.event.house!.normalize("NFC").trim();
-    const key = houseRowKey(town, number);
-    let h = houses.get(key);
-    if (!h) houses.set(key, (h = { key, town, ...(f.place ? { place: f.place } : {}), house: number, persons: new Set(), years: [], events: [], forms: new Map() }));
-    h.forms.set(number, (h.forms.get(number) ?? 0) + 1);
-    for (const p of f.owner.type === "person" ? [f.owner.id] : f.owner.partners) h.persons.add(p);
+    const id = f.place ? `${f.place.id}\u0000${appHouseKey(number)}` : houseRowKey(f.town, number);
+    let g = groups.get(id);
+    if (!g) groups.set(id, (g = { key: "", town: "", ...(f.place ? { place: f.place } : {}), house: number, persons: new Set(), years: [], events: [], keys: [], old: new Set(), towns: new Map(), forms: new Map() }));
+    g.towns.set(f.town, (g.towns.get(f.town) ?? 0) + 1);
+    g.forms.set(number, (g.forms.get(number) ?? 0) + 1);
+    g.old.add(houseRowKey(f.was ? oldTownOf(f.was) : f.old, number));
+    for (const p of f.owner.type === "person" ? [f.owner.id] : f.owner.partners) g.persons.add(p);
     const y = yearOf(f.event.date);
-    if (y !== undefined) h.years.push(y);
-    h.events.push({ owner: f.owner, event: f.event });
+    if (y !== undefined) g.years.push(y);
+    g.events.push({ owner: f.owner, event: f.event });
   }
-  const out = new Map<string, TreeHouse>();
-  for (const [key, { forms, ...h }] of houses) {
-    h.house = [...forms.entries()].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length || a[0].localeCompare(b[0]))[0]![0];
-    out.set(key, h);
+  const houses = new Map<string, TreeHouse>();
+  const ofPlace = new Map<string, TreeHouse>();
+  for (const [id, { towns, forms, ...g }] of groups) {
+    g.house = [...forms.entries()].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length || a[0].localeCompare(b[0]))[0]![0];
+    g.town = most(towns);
+    g.key = houseRowKey(g.town, g.house);
+    g.keys = [...new Set([...[...towns.keys()].map((t) => houseRowKey(t, g.house)), ...g.old])].filter((k) => k !== g.key);
+    const had = houses.get(g.key);
+    if (had) {
+      // the same key of two ways to it (a place record and none): one house
+      for (const p of g.persons) had.persons.add(p);
+      had.years.push(...g.years);
+      had.events.push(...g.events);
+      for (const o of g.old) had.old.add(o);
+      had.keys = [...new Set([...had.keys, ...g.keys])].filter((k) => k !== had.key);
+    } else houses.set(g.key, g);
+    if (g.place) ofPlace.set(id, houses.get(g.key)!);
   }
-  return { placeOf, townOf, houses: out };
+  const townOf = (p: Place, house?: string): string => {
+    const g = house === undefined ? undefined : ofPlace.get(`${p.id}\u0000${appHouseKey(house.normalize("NFC").trim())}`);
+    if (g) return g.town;
+    const m = written.get(p.id);
+    return m?.size ? most(m) : (p.names[0]?.name ?? p.id);
+  };
+  // the records: each its own house of the facts, then (records in their order) what it held by its old key alone
+  const records = new Map<string, RecordHouse>();
+  const claimed = new Set<TreeHouse>();
+  const list = tree
+    .list<House>("house")
+    .filter((h) => !h.retracted && !h.town)
+    .sort((a, b) => a.id.localeCompare(b.id));
+  for (const h of list) {
+    const p = tree.get<Place>(h.place);
+    const own = p ? ofPlace.get(`${p.id}\u0000${appHouseKey(h.house)}`) : undefined;
+    if (own) claimed.add(own);
+    const old = houseRowKey(p ? oldTownOf(p) : h.place, h.house);
+    records.set(h.id, { key: own?.key ?? houseRowKey(p ? townOf(p, h.house) : h.place, h.house), old, ...(own ? { own } : {}), joined: [] });
+  }
+  for (const h of list) {
+    const r = records.get(h.id)!;
+    for (const th of houses.values()) {
+      if (claimed.has(th) || !th.old.has(r.old)) continue;
+      claimed.add(th);
+      r.joined.push(th);
+    }
+    // a record without a house of its own facts: the house it holds most of first, its key the record's (its place
+    // and its number in the file for the app of one house)
+    if (!r.own && r.joined.length) {
+      r.joined.sort((a, b) => b.events.length - a.events.length || a.key.localeCompare(b.key));
+      r.key = r.joined[0]!.key;
+    }
+  }
+  return { placeOf, townRecordOf, townOf, houses, records };
 }
 
 /** The key of a house record: its municipality's text and its number, as the app computes it. */
 export function keyOfHouse(tree: Tree, h: House, index: HouseIndex = houseIndex(tree)): string {
+  const r = index.records.get(h.id);
+  if (r) return r.key;
   const p = tree.get<Place>(h.place);
-  return houseRowKey(p ? index.townOf(p) : h.place, h.house);
+  return houseRowKey(p ? index.townOf(p, h.house) : h.place, h.house);
 }
 
 /**
@@ -281,6 +388,13 @@ export interface HouseRow {
   /** The research's record (A…), where there is one. */
   id?: string;
   key: string;
+  /** Its other keys, each taken for it (TreeHouse.keys; a record's old key and those of the houses it holds). */
+  keys?: string[];
+  /**
+   * The houses of the tree's facts a record holds by its old key alone, each by its key (RecordHouse.joined): their
+   * facts are of another place than its own — kept with it, told by strom house show.
+   */
+  joined?: string[];
   place: { key: string; id?: string; name: string };
   house: string;
   name?: string;
@@ -370,29 +484,60 @@ export function houseRows(tree: Tree, opts: { town?: string; index?: HouseIndex;
   const held = houseHidden(tree, opts.on ?? new Settings(tree.env, {}).houses(tree.config), day);
   const rows = new Map<string, HouseRow>();
   const placeView = (town: string, p: Place | undefined) => ({ key: appPlaceKey(town), ...(p ? { id: p.id } : {}), name: p?.names[0]?.name ?? town });
+  const taken = new Set<TreeHouse>();
+  const yearsOf = (th: TreeHouse) => (th.years.length ? { years: { from: Math.min(...th.years), to: Math.max(...th.years) } } : {});
   for (const h of tree.list<House>("house")) {
     // a municipality's record is no house (its skeleton: townView)
     if (h.retracted || h.town) continue;
     const p = tree.get<Place>(h.place);
-    const town = p ? index.townOf(p) : h.place;
-    const key = houseRowKey(town, h.house);
+    const r = index.records.get(h.id);
+    const key = r?.key ?? keyOfHouse(tree, h, index);
+    // its own house of the facts and those it held by its old key: one house of the tree, as before
+    const parts = [...(r?.own ? [r.own] : []), ...(r?.joined ?? [])];
+    for (const th of parts) taken.add(th);
+    const th: TreeHouse | undefined =
+      parts.length > 1
+        ? {
+            ...parts[0]!,
+            key,
+            persons: new Set(parts.flatMap((x) => [...x.persons])),
+            years: parts.flatMap((x) => x.years),
+            events: parts.flatMap((x) => x.events),
+            keys: [],
+            old: new Set(parts.flatMap((x) => [...x.old])),
+          }
+        : parts[0];
+    const keys = [...new Set([...parts.flatMap((x) => [x.key, ...x.keys]), ...(r ? [r.old] : [])])].filter((k) => k !== key);
+    const town = th?.town ?? (p ? index.townOf(p, h.house) : h.place);
     rows.set(key, {
       id: h.id,
       key,
+      ...(keys.length ? { keys } : {}),
+      ...(r?.joined.length ? { joined: r.joined.map((x) => x.key) } : {}),
       place: placeView(town, p),
       house: h.house,
       ...(h.name ? { name: h.name } : {}),
       record: h,
-      persons: 0,
+      ...(th ? { tree: th } : {}),
+      persons: th?.persons.size ?? 0,
+      ...(th ? yearsOf(th) : {}),
       state: "none",
       materials: materials.get(h.id) ?? [],
     });
   }
   for (const [key, th] of index.houses) {
+    if (taken.has(th)) continue;
     const row = rows.get(key);
-    const years = th.years.length ? { from: Math.min(...th.years), to: Math.max(...th.years) } : undefined;
-    if (row) Object.assign(row, { tree: th, persons: th.persons.size, ...(years ? { years } : {}) });
-    else rows.set(key, { key, place: placeView(th.town, th.place), house: th.house, tree: th, persons: th.persons.size, ...(years ? { years } : {}), state: "none", materials: [] });
+    if (row) {
+      // a record whose key the facts give by another way (its place record and none): the house of those facts
+      const all: TreeHouse = row.tree
+        ? { ...row.tree, persons: new Set([...row.tree.persons, ...th.persons]), years: [...row.tree.years, ...th.years], events: [...row.tree.events, ...th.events] }
+        : th;
+      const keys = [...new Set([...(row.keys ?? []), ...th.keys])].filter((k) => k !== key);
+      Object.assign(row, { tree: all, persons: all.persons.size, ...yearsOf(all), ...(keys.length ? { keys } : {}) });
+      continue;
+    }
+    rows.set(key, { key, ...(th.keys.length ? { keys: th.keys } : {}), place: placeView(th.town, th.place), house: th.house, tree: th, persons: th.persons.size, ...yearsOf(th), state: "none", materials: [] });
   }
   // the tasks of houses' stories, by house, in one pass of the queue (spec 145 T12: hundreds of houses)
   const storyTasks = new Map<string, Task[]>();
@@ -401,7 +546,7 @@ export function houseRows(tree: Tree, opts: { town?: string; index?: HouseIndex;
     if (of) storyTasks.set(of, [...(storyTasks.get(of) ?? []), t]);
   }
   for (const row of rows.values()) {
-    const mine = tasks.filter((t) => housesOfTask(t).some((of) => of === row.id || of === row.key));
+    const mine = tasks.filter((t) => housesOfTask(t).some((of) => of === row.id || of === row.key || !!row.keys?.includes(of)));
     Object.assign(row, stateOf(mine, day, held));
     const h = row.record;
     if (h) {
@@ -439,8 +584,16 @@ export function findHouse(tree: Tree, ref: string, rows: HouseRow[] = houseRows(
     const [town, house] = [r.slice(0, r.indexOf("|")), r.slice(r.indexOf("|") + 1)];
     const key = `${appPlaceKey(town)}|${appHouseKey(house)}`;
     const row = rows.find((x) => x.key === key);
-    if (!row) throw new UsageError(`no house of the key "${r}"`, { code: "house.unknown", hint: "strom house list" });
-    return row;
+    if (row) return row;
+    // another key of a house: an older strom's (the first part of its place), another form of its municipality
+    const also = rows.filter((x) => x.keys?.includes(key));
+    if (also.length === 1) return also[0]!;
+    if (also.length > 1)
+      throw new UsageError(`"${r}" is more houses: ${also.map((x) => x.id ?? x.key).join(", ")}`, {
+        code: "house.ambiguous",
+        hint: `name one: ${also.map((x) => `strom house show ${x.id ?? `"${x.key}"`}`).join(" | ")}`,
+      });
+    throw new UsageError(`no house of the key "${r}"`, { code: "house.unknown", hint: "strom house list" });
   }
   const words = r.split(/\s+/u);
   if (words.length < 2) throw new UsageError(`"${r}" is no house: give A…, its key (town|number) or its municipality and number`, { code: "house.body", hint: "strom house list" });
@@ -455,6 +608,7 @@ export function findHouse(tree: Tree, ref: string, rows: HouseRow[] = houseRows(
       if (appHouseKey(x.house) !== hk && x.key.split("|")[1] !== hk) return false;
       if (placeId) return x.place.id === placeId;
       if (x.place.key === appPlaceKey(town)) return true;
+      if (x.keys?.includes(`${appPlaceKey(town)}|${hk}`)) return true;
       const p = x.place.id ? tree.get<Place>(x.place.id) : undefined;
       return !!p?.names.some((n) => foldText(n.name) === ft);
     });
@@ -503,8 +657,11 @@ export function addHouse(tree: Tree, place: Place, house: string, opts: { name?:
   if (!number) throw new UsageError("a house needs its number", { code: "house.body" });
   return tree.withTreeLock(() => {
     const index = houseIndex(tree);
-    const key = houseRowKey(index.townOf(place), number);
-    const had = tree.list<House>("house").find((h) => !h.retracted && !h.town && keyOfHouse(tree, h, index) === key);
+    const key = houseRowKey(index.townOf(place, number), number);
+    const hk = appHouseKey(number);
+    const had = tree
+      .list<House>("house")
+      .find((h) => !h.retracted && !h.town && (keyOfHouse(tree, h, index) === key || (h.place === place.id && appHouseKey(h.house) === hk)));
     if (had) throw new UsageError(`the house is ${had.id} already`, { code: "house.exists", hint: `strom house show ${had.id}` });
     return create<House>(
       tree,
@@ -806,6 +963,8 @@ export function houseView(tree: Tree, row: HouseRow, opts: PictureKinds = {}): R
   const out: Record<string, unknown> = {
     ...(h ? { id: h.id } : {}),
     key: row.key,
+    ...(row.keys?.length ? { keys: row.keys } : {}),
+    ...(row.joined?.length ? { joined: row.joined } : {}),
     place: row.place,
     house: row.house,
     ...(row.name ? { name: row.name } : {}),
@@ -942,6 +1101,7 @@ export function listRow(row: HouseRow, opts: PictureKinds = {}): Record<string, 
   return {
     ...(row.id ? { id: row.id } : {}),
     key: row.key,
+    ...(row.keys?.length ? { keys: row.keys } : {}),
     place: row.place,
     house: row.house,
     ...(row.name ? { name: row.name } : {}),
@@ -1011,7 +1171,13 @@ export function houseByRef(tree: Tree, ref: string, rows: HouseRow[] = houseRows
 export function houseKeyOfTask(tree: Tree, t: Pick<Task, "origin">, index: () => HouseIndex): string | undefined {
   const of = houseOfTask(t);
   if (!of) return undefined;
-  if (!/^A\d+$/u.test(of)) return of;
+  if (!/^A\d+$/u.test(of)) {
+    // a key (an older strom's too): the house's key now
+    const all = index();
+    if (all.houses.has(of)) return of;
+    const also = [...all.houses.values()].filter((x) => x.keys.includes(of));
+    return also.length === 1 ? also[0]!.key : of;
+  }
   const h = tree.get<House>(of);
   return h ? keyOfHouse(tree, h, index()) : undefined;
 }

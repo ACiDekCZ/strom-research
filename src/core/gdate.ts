@@ -154,3 +154,69 @@ export function certainlyBefore(a: string | undefined, b: string | undefined): b
 
 /** Birth years further apart than this are two people (duplicates, matching by the IDs of a family tree). */
 export const YEARS_CLOSE = 3;
+
+const DAY_MS = 86_400_000;
+
+/** The days of a month (1–12) of any year, also one below 100 (the proleptic Gregorian calendar). */
+function monthDays(year: number, month: number): number {
+  const at = new Date(0);
+  at.setUTCFullYear(year, month, 0);
+  return at.getUTCDate();
+}
+
+/** A calendar day as days since 1 January 1970, any year; a day past the month's end is its last day. */
+function dayNumber(year: number, month: number, day: number): number {
+  const at = new Date(0);
+  at.setUTCFullYear(year, month - 1, 1);
+  return Math.round(at.getTime() / DAY_MS) + Math.min(day, monthDays(year, month)) - 1;
+}
+
+/** The same day `years` years later (earlier when negative): 29 Feb of a year without one is 28 Feb. */
+function yearsOn(day: number, years: number): number {
+  const at = new Date(day * DAY_MS);
+  return dayNumber(at.getUTCFullYear() + years, at.getUTCMonth() + 1, at.getUTCDate());
+}
+
+/** The day `months` calendar months after a day (dateDays); one past the month's end is its last (31 May + 9: 29 Feb). */
+export function addMonths(day: number, months: number): number {
+  const at = new Date(day * DAY_MS);
+  const total = at.getUTCMonth() + months;
+  return dayNumber(at.getUTCFullYear() + Math.floor(total / 12), (total % 12) + 1, at.getUTCDate());
+}
+
+/** A simple date's days: the first and the last it may mean (a year: 1 January to 31 December). */
+function simpleDays(s: string): { first: number; last: number } | undefined {
+  const k = simpleKey(s.trim());
+  if (!k) return undefined;
+  const [y, m, d] = k;
+  if (d && !m) return undefined;
+  return { first: dayNumber(y, m || 1, d || 1), last: d ? dayNumber(y, m, d) : dayNumber(y, m || 12, monthDays(y, m || 12)) };
+}
+
+/**
+ * The days a GEDCOM date may mean (days since 1 January 1970), read as loosely as dateMonths reads it — as the Strom app
+ * reads it to the day (spec 196 §A): "ABT 1850" 1 January 1848 to 31 December 1852, "BEF" twenty years before, "AFT"
+ * twenty after, "BET a AND b" both ends. Undefined for a date it cannot read.
+ */
+export function dateDays(date: string | undefined): { first: number; last: number } | undefined {
+  if (!date) return undefined;
+  const s = date.trim().toUpperCase().replace(/\s+/g, " ");
+  const two = /^(?:BET (.+) AND (.+)|FROM (.+) TO (.+))$/.exec(s);
+  if (two) {
+    const [a, b] = [simpleDays(two[1] ?? two[3]!), simpleDays(two[2] ?? two[4]!)];
+    return a && b ? { first: Math.min(a.first, b.first), last: Math.max(a.last, b.last) } : undefined;
+  }
+  const q = /^(ABT|CAL|EST|BEF|AFT|FROM|TO) (.+)$/.exec(s);
+  if (!q) return simpleDays(s);
+  const r = simpleDays(q[2]!);
+  if (!r) return undefined;
+  if (q[1] === "BEF" || q[1] === "TO") return { first: yearsOn(r.first, -20), last: r.last };
+  if (q[1] === "AFT" || q[1] === "FROM") return { first: r.first, last: yearsOn(r.last, 20) };
+  return { first: yearsOn(r.first, -2), last: yearsOn(r.last, 2) };
+}
+
+/** A date exact at least to the month, as it is (no ABT, BEF, AFT, EST, CAL, no range): "MAR 1850", "12 MAR 1850". */
+export function monthExact(date: string | undefined): boolean {
+  const k = date ? simpleKey(date.trim().toUpperCase().replace(/\s+/g, " ")) : undefined;
+  return !!k && k[1] > 0;
+}

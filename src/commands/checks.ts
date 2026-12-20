@@ -69,15 +69,17 @@ function hintSaid(f: Finding, lang: string | undefined): string | undefined {
  */
 export function report(findings: Finding[], okText: string, lang?: string, person = false) {
   const errors = findings.filter((f) => f.level === "error");
-  const sum = { errors: errors.length, warnings: findings.length - errors.length };
-  const text =
-    findings.length === 0
+  // a hint (info) is a lead: shown apart, never counted as a warning nor blocking
+  const hints = findings.filter((f) => f.level === "info");
+  const shown = findings.filter((f) => f.level !== "info");
+  const sum = { errors: errors.length, warnings: shown.length - errors.length };
+  const row = (f: Finding) => [f.level === "error" ? "ERROR" : f.level === "info" ? "hint" : "warn", f.code, f.id ?? f.file ?? "", said(f, person ? lang : undefined), f.hint ? `→ ${hintSaid(f, person ? lang : undefined)}` : ""];
+  const text = lines(
+    shown.length === 0
       ? okText
-      : lines(
-          table(findings.map((f) => [f.level === "error" ? "ERROR" : "warn", f.code, f.id ?? f.file ?? "", said(f, person ? lang : undefined), f.hint ? `→ ${hintSaid(f, person ? lang : undefined)}` : ""])),
-          "",
-          lang ? ui(lang, "ui.check.found", sum) : `${counted(sum.errors, "error")}, ${counted(sum.warnings, "warning")}`,
-        );
+      : lines(table(shown.map(row)), "", lang ? ui(lang, "ui.check.found", sum) : `${counted(sum.errors, "error")}, ${counted(sum.warnings, "warning")}`),
+    ...(hints.length ? ["", lang ? ui(lang, "ui.check.hints", { n: hints.length }) : `${counted(hints.length, "hint")} — leads, nothing wrong:`, table(hints.map(row))] : []),
+  );
   return { text, data: { ok: errors.length === 0, findings }, exitCode: errors.length ? 1 : 0 };
 }
 

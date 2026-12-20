@@ -11,7 +11,7 @@ import type { Conflict, Family, Hypothesis, HypothesisWrote, Source, VariantLink
 import type { Tree } from "./tree.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 import { actsAsArchive } from "./state.ts";
-import { claimResolution, isEditConflict, sideEffect } from "./conflicts.ts";
+import { chosenValue, claimResolution, isEditConflict, sideEffect } from "./conflicts.ts";
 import { claimText } from "./people.ts";
 import { settledClaim } from "./labels.ts";
 import { agentDecided, changeKeeps, moveOffer, whyNotWritten } from "./hypolinks.ts";
@@ -49,10 +49,12 @@ export function decidedWho(r: Conflict | Hypothesis): { by: DecidedBy; device?: 
 }
 
 /** How a decided conflict or hypothesis stands, for a 409 of the app (decided meanwhile elsewhere). */
-export function decidedOf(r: Conflict | Hypothesis): Record<string, unknown> {
+export function decidedOf(tree: Tree, r: Conflict | Hypothesis): Record<string, unknown> {
   const who = decidedWho(r);
   const at = r.decidedAt ?? r.updated;
-  if (r.type === "conflict") return { resolution: r.resolution ?? "", ...(r.taken ? { take: r.taken } : {}), ...who, at };
+  // the value it chose, where its conclusion is a fact's (spec 196 §G.1: the Strom file's _STROM_VALUE)
+  const value = r.type === "conflict" ? chosenValue(tree, r)?.value : undefined;
+  if (r.type === "conflict") return { resolution: r.resolution ?? "", ...(value ? { value } : {}), ...(r.taken ? { take: r.taken } : {}), ...who, at };
   return { state: r.state, ...(r.chosen ? { variant: r.chosen } : {}), decision: r.decision ?? "", ...who, at };
 }
 
@@ -73,7 +75,7 @@ export function bySaid(tree: Tree, r: Conflict | Hypothesis): string {
 /** 409 *.decided: decided meanwhile (or the same already) — how, by whom, when; nothing written. */
 export function decidedRefusal(tree: Tree, r: Conflict | Hypothesis): { status: number; body: Record<string, unknown> } {
   const what = r.type === "conflict" ? (r.resolution ?? "") : r.state === "abandoned" ? ui(tree.lang, "ui.decide.none") : (r.chosen ?? "");
-  const body = decideRefusal(tree, "ui.decide.refused.decided", r.type === "conflict" ? "conflict.decided" : "hypothesis.decided", { id: r.id, by: bySaid(tree, r), day: humanDay(r.decidedAt ?? r.updated, tree.lang), what }, { decided: decidedOf(r) });
+  const body = decideRefusal(tree, "ui.decide.refused.decided", r.type === "conflict" ? "conflict.decided" : "hypothesis.decided", { id: r.id, by: bySaid(tree, r), day: humanDay(r.decidedAt ?? r.updated, tree.lang), what }, { decided: decidedOf(tree, r) });
   return { status: 409, body };
 }
 
@@ -277,7 +279,9 @@ export function decidedAnswer(tree: Tree, ask: { kind: "X" | "H"; id: string; cl
     // the family a child's parents went to: the one the research wrote (a new one of the pair, or `to`)
     const family = typeof data.family === "string" ? data.family : c?.parents ? (c.taken === "user" ? parentsNow(tree, c.parents) : c.parents.from) : c?.subject.find((s) => /^F\d+$/u.test(s));
     // the conclusion as it was written (the app shows it before it reads the file again), the claim picked (spec 177)
-    return { ...data, decided: ask.id, ...(c?.resolution !== undefined ? { resolution: c.resolution } : {}), ...(ask.claim !== undefined ? { claim: ask.claim } : {}), ...(c?.taken ? { take: c.taken } : {}), ...(person ? { person } : {}), ...(family ? { family } : {}), ...(c?.parents ? { child: c.parents.child } : {}) };
+    // …and the value it chose, where the conclusion is a fact's (spec 196 §G.1: what strom conflict apply writes)
+    const value = c ? chosenValue(tree, c)?.value : undefined;
+    return { ...data, decided: ask.id, ...(c?.resolution !== undefined ? { resolution: c.resolution } : {}), ...(value ? { value } : {}), ...(ask.claim !== undefined ? { claim: ask.claim } : {}), ...(c?.taken ? { take: c.taken } : {}), ...(person ? { person } : {}), ...(family ? { family } : {}), ...(c?.parents ? { child: c.parents.child } : {}) };
   }
   const h = tree.get<Hypothesis>(ask.id);
   return { ...data, decided: ask.id, ...(h?.chosen ? { variant: h.chosen } : {}), ...(h ? { state: h.state } : {}), ...hypothesisWrote(tree, data) };

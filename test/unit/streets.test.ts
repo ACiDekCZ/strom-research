@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { appHouseKey, appPlaceKey, bareNumber, compareHouses, houseRowKey, houseWith, numberedTown, numbersOnly, splitStreet, streetKey, streetOfHouse } from "../../src/core/streets.ts";
+import { appHouseKey, appPlaceKey, bareNumber, compareHouses, houseRowKey, houseWith, isState, numberedTown, numbersOnly, splitStreet, stateFirst, streetKey, streetOfHouse } from "../../src/core/streets.ts";
 import { ui } from "../../src/cli/ui.ts";
 import { foldText } from "../../src/core/text.ts";
 
@@ -149,6 +149,7 @@ interface Cases {
   numbered: { name: string; expect: boolean }[];
   houseWith: { street: string; had?: string; expect: string | null }[];
   fold: { text: string; expect: string }[];
+  state: { name: string; expect: boolean }[];
 }
 
 test("the shared cases of the street rules (test/fixtures/streets/cases.json) are what the code does, NFD the same", () => {
@@ -167,6 +168,11 @@ test("the shared cases of the street rules (test/fixtures/streets/cases.json) ar
   for (const x of c.numbered) assert.equal(numberedTown(x.name), x.expect, x.name);
   for (const x of c.houseWith) assert.equal(houseWith(x.street, x.had) ?? null, x.expect, `${x.street} + ${x.had}`);
   for (const x of c.fold) assert.equal(foldText(x.text), x.expect, x.text);
+  for (const x of c.state) {
+    assert.equal(isState(x.name), x.expect, x.name);
+    assert.equal(isState(x.name.normalize("NFD")), x.expect, `${x.name} (NFD)`);
+  }
+  assert.ok(c.state.some((x) => x.expect && /\p{Script=Cyrillic}/u.test(x.name)));
   // every case also a non-Latin script, and the numbers alone never a street by the rules
   assert.ok(c.split.some((x) => /\p{Script=Cyrillic}/u.test(x.place)));
   for (const x of c.bare) if (x.expect) assert.equal(splitStreet(x.place), undefined, x.place);
@@ -189,4 +195,22 @@ test("the shared key of a house (cases.json house): placeKey|houseKey as the app
   assert.equal(appHouseKey("13/2"), "13 2");
   assert.equal(appPlaceKey("Děčín  ,"), "decin");
   assert.deepEqual(["Kopřivná 12", "12a", "mlýn", "čp. 4", "12", "13/2"].sort(compareHouses), ["čp. 4", "12", "12a", "13/2", "Kopřivná 12", "mlýn"]);
+});
+
+// 1219: a state is never the municipality — "Polsko, Tykocin" is no place "Polsko" with a house "Tykocin" (the street of
+// Polsko its known streets would say), though "Praha, Lhotákova 23" is still Praha and its street
+test("a state alone is never left as the place by splitStreet; a marker of a house number excepted (1219)", () => {
+  const k = known({ polsko: ["tykocin"], praha: ["lhotakova"] });
+  for (const p of ["Polsko, Tykocin", "Polsko, Tykocin 5", "Polsko, 12", "Россия, Лхота 5"]) {
+    assert.equal(splitStreet(p, k), undefined, p);
+    assert.equal(splitStreet(p.normalize("NFD"), k), undefined, `${p} (NFD)`);
+  }
+  assert.deepEqual(splitStreet("Praha, Lhotákova 23", k), { town: "Praha", house: "Lhotákova 23", by: "known" });
+  assert.deepEqual(splitStreet("Praha, Lhotákova 23"), { town: "Praha", house: "Lhotákova 23", by: "word" });
+  assert.deepEqual(splitStreet("Polsko, čp. 12"), { town: "Polsko", house: "12", by: "word" });
+  assert.deepEqual(splitStreet("Itálie, Barolo, Via Roma 3"), { town: "Itálie, Barolo", house: "Via Roma 3", by: "word" });
+  assert.equal(stateFirst("Polsko, Tykocin"), true);
+  assert.equal(stateFirst("Polsko"), false, "a state alone: no municipality after it");
+  assert.equal(stateFirst("Lhota, Polsko"), false);
+  assert.equal(stateFirst("ČESKO, Lhota".normalize("NFD")), true);
 });

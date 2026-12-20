@@ -23,8 +23,7 @@ import { runGit } from "./git.ts";
 import { FIND_ORDER, FindStopped, findEntry, findForApp, findIndex, indexRecord, unindexRecord, type FindIndex } from "./find.ts";
 import { GREP_MAX_FILE, GREP_MAX_HITS, grepCandidates, grepTargets, isTextFile, readTextFile } from "./grep.ts";
 import { foldText } from "./text.ts";
-import { houseIndex, type HouseIndex } from "./houses.ts";
-import { houseRowKey } from "./streets.ts";
+import { houseIndex, keyOfHouse, type HouseIndex } from "./houses.ts";
 
 /** What the thread is asked: one search of the app's (findAsk), at the commit the bridge knows. */
 export interface FindJob {
@@ -196,8 +195,7 @@ export class FindHeld {
     return (h: House) => {
       if (h.town) return undefined;
       if (!this.houses || !head || this.houses.head !== head) this.houses = { head, index: houseIndex(tree) };
-      const p = tree.get<Place>(h.place);
-      return houseRowKey(p ? this.houses.index.townOf(p) : h.place, h.house);
+      return keyOfHouse(tree, h, this.houses.index);
     };
   }
 

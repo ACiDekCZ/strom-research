@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.45.0
 
-*W przygotowaniu: bety do 1.45.0-beta.1. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.45.0-beta.2. Sekcja będzie kompletna z wydaniem.*
 
 - **Odpowiedzi bez czekania:** pakowanie historii badania ustępuje zapisowi, więc odpowiedź z aplikacji Strom nie
   czeka już na nie minutami.
@@ -18,8 +18,15 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   i kiedy został sprawdzony.
 - **Nazwani czytelnicy:** sesje czytelników skanów noszą nazwę badania, słowo czytelnik i to, co czytają, zamiast sesji
   bez tytułu w aplikacji agenta.
+- **Kontrole jak w aplikacji Strom:** `strom check` wykonuje kontrole drzewa aplikacji Strom: alternatywne narodziny
+  lub zgon z inną datą, rodzeństwo o tym samym imieniu, dzieci matki urodzone zbyt blisko siebie; żona z nazwiskiem
+  męża bez ojca to wskazówka pokazana osobno, nigdy ostrzeżenie.
+- **Decyzja do faktu:** wartość wybraną przez rozstrzygniętą sprzeczność wpisuje do faktu człowiek
+  (`strom conflict apply`, także z aplikacji Strom); stara wartość zostaje w historii faktu.
+- **Ekshumacja:** ekshumacja nie jest zdarzeniem po śmierci, nazwana w dowolnym języku aplikacji Strom lub bez typu.
 - **Poprawki:** punkt domu, który badanie już ma, nie jest już proponowany przy każdej synchronizacji z aplikacji
-  Strom; zadanie z przyjętego wyniku kontroli domów liczy się do domów.
+  Strom; zadanie z przyjętego wyniku kontroli domów liczy się do domów; dom rozpoznaje się po całym miejscu,
+  więc dwie gminy jednego państwa z tym samym numerem to dwa domy, a państwo nigdy nie jest brane za gminę.
 
 ## 1.44.0
 

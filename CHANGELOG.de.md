@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.45.0
 
-*In Vorbereitung: die Betas bis 1.45.0-beta.1. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.45.0-beta.2. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Antworten ohne Warten:** das Packen der Historie einer Forschung weicht einem Schreibvorgang, sodass eine Antwort
   aus der Strom-App nicht mehr minutenlang darauf wartet.
@@ -18,9 +18,18 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Archivs sagt nur noch, seit wann, warum und wann sie geprüft wurde.
 - **Benannte Leser:** die Sitzungen der Scan-Leser tragen den Namen der Forschung, das Wort Leser und was sie lesen,
   statt einer Sitzung ohne Titel in der App des Agenten.
+- **Prüfungen wie in der Strom-App:** `strom check` macht die Prüfungen des Baums der Strom-App: eine alternative
+  Geburt oder ein alternativer Tod mit anderem Datum, Geschwister mit demselben Vornamen, Kinder einer Mutter, die zu
+  dicht nacheinander geboren sind; eine Ehefrau mit dem Nachnamen ihres Mannes ohne Vater ist ein eigens gezeigter
+  Hinweis, nie eine Warnung.
+- **Eine Entscheidung in die Angabe:** den Wert, den ein entschiedener Widerspruch gewählt hat, schreibt die Person in
+  ihre Angabe (`strom conflict apply`, auch aus der Strom-App); der alte Wert bleibt in der Historie der Angabe.
+- **Exhumierung:** eine Exhumierung ist kein Ereignis nach dem Tod, in jeder Sprache der Strom-App benannt oder ohne
+  Typ.
 - **Korrekturen:** ein Punkt eines Hauses, den die Forschung schon hat, wird nicht mehr bei jeder Synchronisierung aus
   der Strom-App erneut vorgeschlagen; eine Aufgabe aus einem angenommenen Befund der Prüfung der Häuser zählt zu den
-  Häusern.
+  Häusern; ein Haus wird an seinem ganzen Ort erkannt, sodass zwei Gemeinden eines Staates mit derselben Nummer zwei
+  Häuser sind, und ein Staat gilt nie als Gemeinde.
 
 ## 1.44.0
 

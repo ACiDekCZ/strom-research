@@ -57,7 +57,7 @@ import type { TableMarks, TableWait } from "../core/tablemarks.ts";
 import { readersOf } from "../core/review.ts";
 import { confirmedOn, factMark, localDayOf, markOf, nameMark } from "../core/readers.ts";
 import { nameEid } from "../core/namestatus.ts";
-import { reasonWords, sentOfSide, sexRaw, sideEffect, sideText, sidesOf } from "../core/conflicts.ts";
+import { chosenValue, reasonWords, sentOfSide, sexRaw, sideEffect, sideText, sidesOf } from "../core/conflicts.ts";
 import { settledClaim } from "../core/labels.ts";
 import { humanTask } from "../cli/human.ts";
 import { parseYears } from "../core/years.ts";
@@ -1338,6 +1338,10 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
       }
       if (c.state === "resolved" && c.resolution) {
         w.text(2, "DECI", c.resolution);
+        // the value it chose, where the conclusion is a fact's (spec 196 §G.1): a GEDCOM date or a place, what strom
+        // conflict apply writes into the fact — the Strom app offers that fix where the fact differs (an older app skips it)
+        const chosen = chosenValue(tree, c);
+        if (chosen) w.line(3, "_STROM_VALUE", chosen.value);
         // the deleted sources the decision named or took the cited value of (the user's edit, an agent's proposal)
         const cites = [...(c.taken === "user" ? (c.edit?.cites ?? []) : []), ...(c.taken === "research" ? (c.proposal?.cites ?? []) : [])].map((x) => x.source);
         for (const id of new Set([...sourcesNamed(tree, `${c.resolution}\n${c.reasoning ?? ""}`), ...cites])) if (deleted(id)) w.line(3, "_STROM_RETRACTED", id);

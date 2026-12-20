@@ -210,22 +210,32 @@ function currentNumber(h: SHouse): string | undefined {
 }
 
 function resolve(tree: Tree, h: SHouse, index: HouseIndex, rows: HouseRow[]): Resolved | undefined {
-  const place = h.town ? index.placeOf(h.town) : undefined;
+  const place = h.town ? index.townRecordOf(h.town) : undefined;
   const ofPlace = (r: HouseRow) => !place || !r.place.id || r.place.id === place.id;
   const placeOf = (r: HouseRow) => (r.place.id ? (tree.get<Place>(r.place.id) ?? place) : place);
+  // a row of the key, else the one row that has it among its other keys (an older strom's key, another form of the place)
+  const ofKey = (key: string, mine: (r: HouseRow) => boolean = () => true): HouseRow | undefined => {
+    const row = rows.find((r) => r.key === key && mine(r));
+    if (row) return row;
+    const also = rows.filter((r) => !!r.keys?.includes(key) && mine(r));
+    return also.length === 1 ? also[0] : undefined;
+  };
+  const found = (row: HouseRow): Resolved => ({ ...(placeOf(row) ? { place: placeOf(row)! } : {}), key: row.key, house: row.house, row });
   // the key the research gave it, else the number it has now, else its earlier ones (latest first), else the one it has now
-  const byKey = h.key ? rows.find((r) => r.key === h.key && ofPlace(r)) : undefined;
-  if (byKey) return { ...(placeOf(byKey) ? { place: placeOf(byKey)! } : {}), key: byKey.key, house: byKey.house, row: byKey };
-  const town = place ? index.townOf(place) : h.town;
-  if (!town) return undefined;
+  const byKey = h.key ? ofKey(h.key, ofPlace) : undefined;
+  if (byKey) return found(byKey);
   const number = currentNumber(h);
+  // the municipality as the file writes it (the app's key of it), and as the research writes its place record
+  const towns = (n: string) => [...new Set([h.town, place ? index.townOf(place, n) : undefined].filter((t): t is string => !!t?.trim()))];
+  if (!h.town && !place) return undefined;
   for (const n of [...new Set([number, ...[...h.numbers].reverse().map((x) => x.number)])]) {
     if (!n) continue;
-    const key = houseRowKey(town, n);
-    const row = rows.find((r) => r.key === key);
-    if (row) return { ...(placeOf(row) ? { place: placeOf(row)! } : {}), key, house: row.house, row };
+    for (const town of towns(n)) {
+      const row = ofKey(houseRowKey(town, n));
+      if (row) return found(row);
+    }
   }
-  return place && number ? { place, key: houseRowKey(town, number), house: number } : undefined;
+  return place && number ? { place, key: houseRowKey(index.townOf(place, number), number), house: number } : undefined;
 }
 
 /** A number of the file the research has already: the same number (as the app keys it) in the record's numbers or as its own. */
@@ -280,6 +290,12 @@ export function planHouses(tree: Tree, houses: Map<string, SHouse> | undefined, 
   const index = houseIndex(tree);
   const rows = houseRows(tree, { index });
   const out: HouseChange[] = [];
+  // a key as the rows have it now: an older strom's key of a house (its keys) its key now
+  const canon = (k: string): string => {
+    if (rows.some((r) => r.key === k)) return k;
+    const also = rows.filter((r) => !!r.keys?.includes(k));
+    return also.length === 1 ? also[0]!.key : k;
+  };
   const before = new Map<string, Given[]>();
   for (const one of given) {
     if (!one?.size) continue;
@@ -296,7 +312,7 @@ export function planHouses(tree: Tree, houses: Map<string, SHouse> | undefined, 
         ...(g.name ? { name: g.name } : {}),
         numbers: new Set(g.numbers.map((n) => `${appHouseKey(n.number)}|${n.from ?? ""}|${n.to ?? ""}`)),
         same: new Set(g.same.map((x) => keyOf.get(x)).filter((x): x is string => !!x)),
-        notSame: new Set(g.notSame),
+        notSame: new Set(g.notSame.map(canon)),
         ...(g.loc ? { loc: g.loc } : {}),
         hideLoc: !!g.hideLoc,
         reveal: new Set(g.reveal),
@@ -352,7 +368,7 @@ export function planHouses(tree: Tree, houses: Map<string, SHouse> | undefined, 
       out.push({ ...base, what: "same", same: { key: o.key, house: o.house, ...(other ? { id: other.id } : {}) } });
     }
     for (const k of h.notSame) {
-      const row = rows.find((x) => x.key === k);
+      const row = rows.find((x) => x.key === canon(k));
       if (!row) {
         out.push({ ...base, what: "unknown", same: { key: k, house: k.slice(k.indexOf("|") + 1) } });
         continue;
@@ -685,7 +701,8 @@ export function writeHouses(w: GedWriter, tree: Tree, opts: HouseOut & { persons
     const own = appHouseKey(h.house);
     const mine = h.numbers.filter((n) => n.origin === "user" && !n.notSame);
     w.record(xref.get(h.id)!, "_HOUSE");
-    w.line(1, "PLAC", p ? index.townOf(p) : r.place.name);
+    // the municipality as the facts write it, the whole place (its key the app's id of the house)
+    w.line(1, "PLAC", r.tree?.town ?? (p ? index.townOf(p, h.house) : r.place.name));
     // its own number first, as the person wrote it (and the years they gave it, where they did), then the numbers the
     // person gave it besides
     const ownSaid = mine.find((n) => appHouseKey(n.number) === own);

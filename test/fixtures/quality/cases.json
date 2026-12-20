@@ -1,0 +1,320 @@
+{
+  "about": "Shared cases of the tree checks of spec 196 (strom-research src/core/treechecks.ts and src/core/afterdeath.ts; the Strom app src/validation.ts). Each case: a small GEDCOM tree, its people with 1 REFN P0001…, and every finding of the kinds listed (people sorted, subject where the key has one: the year of an alternative birth or death, of an event after a death). Each side compares the kinds it computes: possibleDuplicate is the app's alone (the research checks only that sameNameSibling is not there). Each input is also run decomposed (NFD): the same findings. Names and places are made up. Written by hand (cases 1-27 of spec 196 §H, a few more at the end).",
+  "kinds": [
+    "altBirthDiffers",
+    "altDeathDiffers",
+    "sameNameSibling",
+    "siblingsTooClose",
+    "surnameAsHusband",
+    "eventAfterDeath",
+    "possibleDuplicate"
+  ],
+  "cases": [
+    {
+      "name": "1 K1.1 a second birth of another year",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0001\n1 BIRT\n2 DATE 12 MAR 1850\n1 BIRT\n2 DATE 1849\n0 TRLR\n",
+      "findings": [
+        {
+          "kind": "altBirthDiffers",
+          "persons": [
+            "P0001"
+          ],
+          "subject": "1849"
+        }
+      ]
+    },
+    {
+      "name": "2 K1.1 a second birth of the year of the first: one may be the other",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0001\n1 BIRT\n2 DATE 12 MAR 1850\n1 BIRT\n2 DATE 1850\n0 TRLR\n",
+      "findings": []
+    },
+    {
+      "name": "3 K1.1 another day of the same month",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0001\n1 BIRT\n2 DATE 12 MAR 1850\n1 BIRT\n2 DATE 14 MAR 1850\n0 TRLR\n",
+      "findings": [
+        {
+          "kind": "altBirthDiffers",
+          "persons": [
+            "P0001"
+          ],
+          "subject": "1850"
+        }
+      ]
+    },
+    {
+      "name": "4 K1.1 ABT 1850 and 1851: about is two years either way",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0001\n1 BIRT\n2 DATE ABT 1850\n1 BIRT\n2 DATE 1851\n0 TRLR\n",
+      "findings": []
+    },
+    {
+      "name": "5 K1.1 a second death without a date",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0001\n1 DEAT\n2 DATE 1901\n1 DEAT Y\n0 TRLR\n",
+      "findings": []
+    },
+    {
+      "name": "6 K1.1 the app's alternative birth (an event of its own) of another year",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0001\n1 BIRT\n2 DATE 1850\n1 EVEN\n2 TYPE Narození (alternativní záznam)\n2 DATE 1848\n0 TRLR\n",
+      "findings": [
+        {
+          "kind": "altBirthDiffers",
+          "persons": [
+            "P0001"
+          ],
+          "subject": "1848"
+        }
+      ]
+    },
+    {
+      "name": "7 K2.1 the elder without a death, the younger eight years later",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0001\n1 BIRT\n2 DATE 1801\n1 FAMC @F1@\n0 @I2@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0002\n1 BIRT\n2 DATE 1809\n1 FAMC @F1@\n0 @I3@ INDI\n1 NAME Václav /Smrkovec/\n1 SEX M\n1 REFN P0003\n1 FAMS @F1@\n0 @F1@ FAM\n1 HUSB @I3@\n1 CHIL @I1@\n1 CHIL @I2@\n0 TRLR\n",
+      "findings": [
+        {
+          "kind": "sameNameSibling",
+          "persons": [
+            "P0001",
+            "P0002"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "8 K2.1 the elder died before the younger was born",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0001\n1 BIRT\n2 DATE 1801\n1 DEAT\n2 DATE 1802\n1 FAMC @F1@\n0 @I2@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0002\n1 BIRT\n2 DATE 1803\n1 FAMC @F1@\n0 @I3@ INDI\n1 NAME Václav /Smrkovec/\n1 SEX M\n1 REFN P0003\n1 FAMS @F1@\n0 @F1@ FAM\n1 HUSB @I3@\n1 CHIL @I1@\n1 CHIL @I2@\n0 TRLR\n",
+      "findings": []
+    },
+    {
+      "name": "9 K2.1 the elder died in the younger's year of birth: no certain order",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0001\n1 BIRT\n2 DATE 1801\n1 DEAT\n2 DATE 1803\n1 FAMC @F1@\n0 @I2@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0002\n1 BIRT\n2 DATE 1803\n1 FAMC @F1@\n0 @I3@ INDI\n1 NAME Václav /Smrkovec/\n1 SEX M\n1 REFN P0003\n1 FAMS @F1@\n0 @F1@ FAM\n1 HUSB @I3@\n1 CHIL @I1@\n1 CHIL @I2@\n0 TRLR\n",
+      "findings": []
+    },
+    {
+      "name": "10 K2.1 the elder died after the younger was born",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0001\n1 BIRT\n2 DATE 1801\n1 DEAT\n2 DATE 1810\n1 FAMC @F1@\n0 @I2@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0002\n1 BIRT\n2 DATE 1803\n1 FAMC @F1@\n0 @I3@ INDI\n1 NAME Václav /Smrkovec/\n1 SEX M\n1 REFN P0003\n1 FAMS @F1@\n0 @F1@ FAM\n1 HUSB @I3@\n1 CHIL @I1@\n1 CHIL @I2@\n0 TRLR\n",
+      "findings": [
+        {
+          "kind": "sameNameSibling",
+          "persons": [
+            "P0001",
+            "P0002"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11 K2.2 born the same year: a possible duplicate, never siblings of one name",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0001\n1 BIRT\n2 DATE 1801\n1 FAMC @F1@\n0 @I2@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0002\n1 BIRT\n2 DATE 1801\n1 FAMC @F1@\n0 @I3@ INDI\n1 NAME Václav /Smrkovec/\n1 SEX M\n1 REFN P0003\n1 FAMS @F1@\n0 @F1@ FAM\n1 HUSB @I3@\n1 CHIL @I1@\n1 CHIL @I2@\n0 TRLR\n",
+      "findings": [
+        {
+          "kind": "possibleDuplicate",
+          "persons": [
+            "P0001",
+            "P0002"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "12 K2.2 baptisms 1801 and 1803 only: within the slack of two years",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0001\n1 CHR\n2 DATE 1801\n1 FAMC @F1@\n0 @I2@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0002\n1 CHR\n2 DATE 1803\n1 FAMC @F1@\n0 @I3@ INDI\n1 NAME Václav /Smrkovec/\n1 SEX M\n1 REFN P0003\n1 FAMS @F1@\n0 @F1@ FAM\n1 HUSB @I3@\n1 CHIL @I1@\n1 CHIL @I2@\n0 TRLR\n",
+      "findings": [
+        {
+          "kind": "possibleDuplicate",
+          "persons": [
+            "P0001",
+            "P0002"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "13 K2.1 baptisms 1801 and 1805 only",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0001\n1 CHR\n2 DATE 1801\n1 FAMC @F1@\n0 @I2@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0002\n1 CHR\n2 DATE 1805\n1 FAMC @F1@\n0 @I3@ INDI\n1 NAME Václav /Smrkovec/\n1 SEX M\n1 REFN P0003\n1 FAMS @F1@\n0 @F1@ FAM\n1 HUSB @I3@\n1 CHIL @I1@\n1 CHIL @I2@\n0 TRLR\n",
+      "findings": [
+        {
+          "kind": "sameNameSibling",
+          "persons": [
+            "P0001",
+            "P0002"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "14 K2.1 Josef and Josef Antonín are two names",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0001\n1 BIRT\n2 DATE 1801\n1 FAMC @F1@\n0 @I2@ INDI\n1 NAME Josef Antonín /Smrkovec/\n1 SEX M\n1 REFN P0002\n1 BIRT\n2 DATE 1809\n1 FAMC @F1@\n0 @I3@ INDI\n1 NAME Václav /Smrkovec/\n1 SEX M\n1 REFN P0003\n1 FAMS @F1@\n0 @F1@ FAM\n1 HUSB @I3@\n1 CHIL @I1@\n1 CHIL @I2@\n0 TRLR\n",
+      "findings": []
+    },
+    {
+      "name": "15 K2.1 the elder adopted: no sibling of one's own",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0001\n1 BIRT\n2 DATE 1801\n1 FAMC @F1@\n2 PEDI adopted\n0 @I2@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0002\n1 BIRT\n2 DATE 1809\n1 FAMC @F1@\n0 @I3@ INDI\n1 NAME Václav /Smrkovec/\n1 SEX M\n1 REFN P0003\n1 FAMS @F1@\n0 @F1@ FAM\n1 HUSB @I3@\n1 CHIL @I1@\n1 CHIL @I2@\n0 TRLR\n",
+      "findings": []
+    },
+    {
+      "name": "16 K3.1 10 MAR 1850 and NOV 1850: at most to 30 Nov, short of 10 Dec",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Anna /Smrkovec/\n1 SEX F\n1 REFN P0001\n1 BIRT\n2 DATE 10 MAR 1850\n1 FAMC @F1@\n0 @I2@ INDI\n1 NAME Bohumil /Smrkovec/\n1 SEX M\n1 REFN P0002\n1 BIRT\n2 DATE NOV 1850\n1 FAMC @F1@\n0 @I3@ INDI\n1 NAME Ludmila /Lomnavská/\n1 SEX F\n1 REFN P0003\n1 FAMS @F1@\n0 @F1@ FAM\n1 WIFE @I3@\n1 CHIL @I1@\n1 CHIL @I2@\n0 TRLR\n",
+      "findings": [
+        {
+          "kind": "siblingsTooClose",
+          "persons": [
+            "P0001",
+            "P0002"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "17 K3.1 MAR 1850 twice: may be twins",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Anna /Smrkovec/\n1 SEX F\n1 REFN P0001\n1 BIRT\n2 DATE MAR 1850\n1 FAMC @F1@\n0 @I2@ INDI\n1 NAME Bohumil /Smrkovec/\n1 SEX M\n1 REFN P0002\n1 BIRT\n2 DATE MAR 1850\n1 FAMC @F1@\n0 @I3@ INDI\n1 NAME Ludmila /Lomnavská/\n1 SEX F\n1 REFN P0003\n1 FAMS @F1@\n0 @F1@ FAM\n1 WIFE @I3@\n1 CHIL @I1@\n1 CHIL @I2@\n0 TRLR\n",
+      "findings": []
+    },
+    {
+      "name": "18 K3.1 two days apart are twins, three are not",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Anna /Smrkovec/\n1 SEX F\n1 REFN P0001\n1 BIRT\n2 DATE 12 MAR 1850\n1 FAMC @F1@\n0 @I2@ INDI\n1 NAME Bohumil /Smrkovec/\n1 SEX M\n1 REFN P0002\n1 BIRT\n2 DATE 14 MAR 1850\n1 FAMC @F1@\n0 @I3@ INDI\n1 NAME Cecílie /Smrkovec/\n1 SEX F\n1 REFN P0003\n1 BIRT\n2 DATE 15 MAR 1850\n1 FAMC @F1@\n0 @I4@ INDI\n1 NAME Ludmila /Lomnavská/\n1 SEX F\n1 REFN P0004\n1 FAMS @F1@\n0 @F1@ FAM\n1 WIFE @I4@\n1 CHIL @I1@\n1 CHIL @I2@\n1 CHIL @I3@\n0 TRLR\n",
+      "findings": [
+        {
+          "kind": "siblingsTooClose",
+          "persons": [
+            "P0001",
+            "P0003"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "19 K3.1 a year alone, an about date: not exact to the month",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Anna /Smrkovec/\n1 SEX F\n1 REFN P0001\n1 BIRT\n2 DATE 1850\n1 FAMC @F1@\n0 @I2@ INDI\n1 NAME Bohumil /Smrkovec/\n1 SEX M\n1 REFN P0002\n1 BIRT\n2 DATE 1850\n1 FAMC @F1@\n0 @I3@ INDI\n1 NAME Cecílie /Smrkovec/\n1 SEX F\n1 REFN P0003\n1 BIRT\n2 DATE ABT MAR 1850\n1 FAMC @F1@\n0 @I4@ INDI\n1 NAME Ludmila /Lomnavská/\n1 SEX F\n1 REFN P0004\n1 FAMS @F1@\n0 @F1@ FAM\n1 WIFE @I4@\n1 CHIL @I1@\n1 CHIL @I2@\n1 CHIL @I3@\n0 TRLR\n",
+      "findings": []
+    },
+    {
+      "name": "19b K3.1 an about month and an exact one",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Anna /Smrkovec/\n1 SEX F\n1 REFN P0001\n1 BIRT\n2 DATE ABT MAR 1850\n1 FAMC @F1@\n0 @I2@ INDI\n1 NAME Bohumil /Smrkovec/\n1 SEX M\n1 REFN P0002\n1 BIRT\n2 DATE NOV 1850\n1 FAMC @F1@\n0 @I3@ INDI\n1 NAME Ludmila /Lomnavská/\n1 SEX F\n1 REFN P0003\n1 FAMS @F1@\n0 @F1@ FAM\n1 WIFE @I3@\n1 CHIL @I1@\n1 CHIL @I2@\n0 TRLR\n",
+      "findings": []
+    },
+    {
+      "name": "20 K3.1 twins of one day and a third child five months later: every pair",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Anna /Smrkovec/\n1 SEX F\n1 REFN P0001\n1 BIRT\n2 DATE 12 MAR 1850\n1 FAMC @F1@\n0 @I2@ INDI\n1 NAME Bohumil /Smrkovec/\n1 SEX M\n1 REFN P0002\n1 BIRT\n2 DATE 12 MAR 1850\n1 FAMC @F1@\n0 @I3@ INDI\n1 NAME Cecílie /Smrkovec/\n1 SEX F\n1 REFN P0003\n1 BIRT\n2 DATE AUG 1850\n1 FAMC @F1@\n0 @I4@ INDI\n1 NAME Ludmila /Lomnavská/\n1 SEX F\n1 REFN P0004\n1 FAMS @F1@\n0 @F1@ FAM\n1 WIFE @I4@\n1 CHIL @I1@\n1 CHIL @I2@\n1 CHIL @I3@\n0 TRLR\n",
+      "findings": [
+        {
+          "kind": "siblingsTooClose",
+          "persons": [
+            "P0001",
+            "P0003"
+          ]
+        },
+        {
+          "kind": "siblingsTooClose",
+          "persons": [
+            "P0002",
+            "P0003"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "21 K3.1 one father, two mothers",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Anna /Smrkovec/\n1 SEX F\n1 REFN P0001\n1 BIRT\n2 DATE MAR 1850\n1 FAMC @F1@\n0 @I2@ INDI\n1 NAME Bohumil /Smrkovec/\n1 SEX M\n1 REFN P0002\n1 BIRT\n2 DATE JUN 1850\n1 FAMC @F2@\n0 @I3@ INDI\n1 NAME Václav /Smrkovec/\n1 SEX M\n1 REFN P0003\n1 FAMS @F1@\n1 FAMS @F2@\n0 @I4@ INDI\n1 NAME Ludmila /Lomnavská/\n1 SEX F\n1 REFN P0004\n1 FAMS @F1@\n0 @I5@ INDI\n1 NAME Kristýna /Kozlotínská/\n1 SEX F\n1 REFN P0005\n1 FAMS @F2@\n0 @F1@ FAM\n1 HUSB @I3@\n1 WIFE @I4@\n1 CHIL @I1@\n0 @F2@ FAM\n1 HUSB @I3@\n1 WIFE @I5@\n1 CHIL @I2@\n0 TRLR\n",
+      "findings": []
+    },
+    {
+      "name": "22 K4.1 a wife of her husband's surname, no father",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Marie /Lhotáková/\n1 SEX F\n1 REFN P0001\n1 FAMS @F1@\n0 @I2@ INDI\n1 NAME Jan /Lhoták/\n1 SEX M\n1 REFN P0002\n1 FAMS @F1@\n0 @F1@ FAM\n1 HUSB @I2@\n1 WIFE @I1@\n1 MARR Y\n0 TRLR\n",
+      "findings": [
+        {
+          "kind": "surnameAsHusband",
+          "persons": [
+            "P0001",
+            "P0002"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "23 K4.1 her father in the tree",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Marie /Lhotáková/\n1 SEX F\n1 REFN P0001\n1 FAMC @F2@\n1 FAMS @F1@\n0 @I2@ INDI\n1 NAME Jan /Lhoták/\n1 SEX M\n1 REFN P0002\n1 FAMS @F1@\n0 @I3@ INDI\n1 NAME Václav /Lhoták/\n1 SEX M\n1 REFN P0003\n1 FAMS @F2@\n0 @F1@ FAM\n1 HUSB @I2@\n1 WIFE @I1@\n1 MARR Y\n0 @F2@ FAM\n1 HUSB @I3@\n1 CHIL @I1@\n0 TRLR\n",
+      "findings": []
+    },
+    {
+      "name": "24 K4.1 a Polish feminine form, an indeclinable surname, one of no feminine form",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Anna /Smrkowska/\n1 SEX F\n1 REFN P0001\n1 FAMS @F1@\n0 @I2@ INDI\n1 NAME Piotr /Smrkowski/\n1 SEX M\n1 REFN P0002\n1 FAMS @F1@\n0 @I3@ INDI\n1 NAME Eva /Lomní/\n1 SEX F\n1 REFN P0003\n1 FAMS @F2@\n0 @I4@ INDI\n1 NAME Jan /Lomní/\n1 SEX M\n1 REFN P0004\n1 FAMS @F2@\n0 @I5@ INDI\n1 NAME Grete /Lhotmann/\n1 SEX F\n1 REFN P0005\n1 FAMS @F3@\n0 @I6@ INDI\n1 NAME Hans /Lhotmann/\n1 SEX M\n1 REFN P0006\n1 FAMS @F3@\n0 @F1@ FAM\n1 HUSB @I2@\n1 WIFE @I1@\n1 MARR Y\n0 @F2@ FAM\n1 HUSB @I4@\n1 WIFE @I3@\n1 MARR Y\n0 @F3@ FAM\n1 HUSB @I6@\n1 WIFE @I5@\n1 MARR Y\n0 TRLR\n",
+      "findings": [
+        {
+          "kind": "surnameAsHusband",
+          "persons": [
+            "P0001",
+            "P0002"
+          ]
+        },
+        {
+          "kind": "surnameAsHusband",
+          "persons": [
+            "P0003",
+            "P0004"
+          ]
+        },
+        {
+          "kind": "surnameAsHusband",
+          "persons": [
+            "P0005",
+            "P0006"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "25 K4.1 another surname",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Marie /Lomnavská/\n1 SEX F\n1 REFN P0001\n1 FAMS @F1@\n0 @I2@ INDI\n1 NAME Jan /Lhoták/\n1 SEX M\n1 REFN P0002\n1 FAMS @F1@\n0 @F1@ FAM\n1 HUSB @I2@\n1 WIFE @I1@\n1 MARR Y\n0 TRLR\n",
+      "findings": []
+    },
+    {
+      "name": "26 K5.1 an exhumation after the death, in each language of the app",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0001\n1 DEAT\n2 DATE 1900\n1 EVEN\n2 TYPE Exhumace\n2 DATE 1925\n1 EVEN\n2 TYPE Exhumation\n2 DATE 1926\n1 EVEN\n2 TYPE Exhumierung\n2 DATE 1927\n1 EVEN\n2 TYPE Ekshumacja\n2 DATE 1928\n0 TRLR\n",
+      "findings": []
+    },
+    {
+      "name": "27 K5.1 another event of its own after the death",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0001\n1 DEAT\n2 DATE 1900\n1 EVEN\n2 TYPE Přenesení ostatků\n2 DATE 1925\n0 TRLR\n",
+      "findings": [
+        {
+          "kind": "eventAfterDeath",
+          "persons": [
+            "P0001"
+          ],
+          "subject": "1925"
+        }
+      ]
+    },
+    {
+      "name": "28 K1.1 a second death of another year",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Josef /Smrkovec/\n1 SEX M\n1 REFN P0001\n1 DEAT\n2 DATE 1901\n1 DEAT\n2 DATE 1903\n0 TRLR\n",
+      "findings": [
+        {
+          "kind": "altDeathDiffers",
+          "persons": [
+            "P0001"
+          ],
+          "subject": "1903"
+        }
+      ]
+    },
+    {
+      "name": "29 K4.1 feminine forms of -a and -ý",
+      "ged": "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME Marie /Lhotová/\n1 SEX F\n1 REFN P0001\n1 FAMS @F1@\n0 @I2@ INDI\n1 NAME Jan /Lhota/\n1 SEX M\n1 REFN P0002\n1 FAMS @F1@\n0 @I3@ INDI\n1 NAME Růžena /Lomnavská/\n1 SEX F\n1 REFN P0003\n1 FAMS @F2@\n0 @I4@ INDI\n1 NAME Jiří /Lomnavský/\n1 SEX M\n1 REFN P0004\n1 FAMS @F2@\n0 @F1@ FAM\n1 HUSB @I2@\n1 WIFE @I1@\n1 MARR Y\n0 @F2@ FAM\n1 HUSB @I4@\n1 WIFE @I3@\n1 MARR Y\n0 TRLR\n",
+      "findings": [
+        {
+          "kind": "surnameAsHusband",
+          "persons": [
+            "P0001",
+            "P0002"
+          ]
+        },
+        {
+          "kind": "surnameAsHusband",
+          "persons": [
+            "P0003",
+            "P0004"
+          ]
+        }
+      ]
+    }
+  ]
+}
