@@ -111,7 +111,7 @@ test("what the name of someone of a house says: the words of the name, st. and m
   assert.equal(saidName("Ozubec Lhot[ák?]"), undefined, "a reading not sure tells nobody");
   assert.equal(saidName("Ozubec Lhoták, syn Ozubce")!.child, true);
   assert.equal(saidName("Ozubec Lhoták (snad P0007)")!.open, true);
-  assert.deepEqual(saidName("Ozubec Lhoták († 28. 8. 1847)")!.died, [1847]);
+  assert.deepEqual(saidName("Ozubec Lhoták († 3. 5. 1851)")!.died, [1851]);
   const same = (a: string, b: string) => [...nameStems(a)].some((x) => nameStems(b).has(x));
   for (const [a, b] of [["Annou", "Anna"], ["Karla", "Karel"], ["Анной", "Анна"], ["Žofie".normalize("NFD"), "Žofie"]]) assert.ok(same(a!, b!), `${a} ${b}`);
   assert.ok(!same("Anna", "Marie"));

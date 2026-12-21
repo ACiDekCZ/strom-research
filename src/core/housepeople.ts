@@ -76,7 +76,7 @@ export interface SaidName {
   which?: "elder" | "younger";
   /** The text says a son or a daughter: often a child of the namesake's name, whom the years alone do not tell. */
   child: boolean;
-  /** The years of a death the text gives ("† 28. 8. 1847") — of them, or of another it names. */
+  /** The years of a death the text gives ("† 3. 5. 1851") — of them, or of another it names. */
   died: number[];
   /** The text names a person of the tree by their ID: whoever wrote it left open whether they are the same. */
   open: boolean;
