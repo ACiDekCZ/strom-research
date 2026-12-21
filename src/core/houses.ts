@@ -13,6 +13,8 @@
 // takeover of a research of the person's own), house:town:<L…> (the skeleton of a municipality), house:look:<A…> (the
 // look of a house, after its research where its look check says there is more to find: spec 145 T1) — forHouse below.
 
+import { houseWindowView } from "./housewindow.ts";
+import { familyByItem, familyOut, forFamilyCheck, houseHypotheses, openFamilyCounts } from "./housefamily.ts";
 import { HOUSE_STORY_PREFIX, houseStoryOf, houseStoryView } from "./housestory.ts";
 import { AmbiguousError, UsageError } from "./errors.ts";
 import {
@@ -103,7 +105,8 @@ export const houseLookOrigin = (house: string): string => `${HOUSE_LOOK_PREFIX}$
  */
 export function houseAutoTask(t: Pick<Task, "origin" | "asked">): boolean {
   const work = houseWork(t);
-  return (work === "house" || work === "town" || work === "look") && !t.asked;
+  // the check of a house's family (spec 145 T34) raised by itself after its research: held as well
+  return (work === "house" || work === "town" || work === "look" || forFamilyCheck(t)) && !t.asked;
 }
 
 /**
@@ -414,6 +417,8 @@ export interface HouseRow {
   look?: HouseLookState;
   /** Its task by hand to set where it stands, alive (spec 145 T31 Z3): T…. */
   locateTask?: string;
+  /** How many open hypotheses of its family it has (spec 145 T34, summary.family). */
+  family?: number;
 }
 
 /** The state of a house's task of its story or its look: as the house's own (HouseState), only while it is alive. */
@@ -551,7 +556,9 @@ export function houseRows(tree: Tree, opts: { town?: string; index?: HouseIndex;
     const hand = locateHandOf(t);
     if (hand && !t.retracted && !["done", "dropped"].includes(t.state)) handTasks.set(hand, t.id);
   }
+  const family = openFamilyCounts(tree);
   for (const row of rows.values()) {
+    if (row.record && family.has(row.record.id)) row.family = family.get(row.record.id)!;
     const mine = tasks.filter((t) => housesOfTask(t).some((of) => of === row.id || of === row.key || !!row.keys?.includes(of)));
     Object.assign(row, stateOf(mine, day, held));
     const h = row.record;
@@ -1009,6 +1016,13 @@ export function houseView(tree: Tree, row: HouseRow, opts: PictureKinds = {}): R
     }));
   const look = h?.look ? lookOut(h.look, kinds) : undefined;
   const items = <T extends { sources?: HouseSource[] }>(list: T[] | undefined) => (list ?? []).map((x) => (x.sources ? { ...x, sources: sourcesOut(x.sources) } : x));
+  // a holder or a resident off the tree with a hypothesis of its family (spec 145 T34, feature house.family): beside it
+  const hypos = h ? familyByItem(tree, h.id) : new Map();
+  const people = <T extends { id: string; sources?: HouseSource[]; person?: string }>(list: T[] | undefined) =>
+    items(list).map((x) => {
+      const f = !x.person ? hypos.get(x.id) : undefined;
+      return f ? { ...x, family: { ...familyOut(tree, f), sources: sourcesOut(f.house!.sources ?? []) } } : x;
+    });
   const out: Record<string, unknown> = {
     ...(h ? { id: h.id } : {}),
     key: row.key,
@@ -1028,8 +1042,8 @@ export function houseView(tree: Tree, row: HouseRow, opts: PictureKinds = {}): R
     numbers: items(h?.numbers.filter((n) => !n.notSame)),
     ...(h?.location ? { location: { ...h.location, confirmed: h.location.confirmed ?? null, ...(h.location.sources ? { sources: sourcesOut(h.location.sources) } : {}) } } : {}),
     timeline: items(h?.timeline),
-    holders: items(h?.holders),
-    residents: items(h?.residents),
+    holders: people(h?.holders),
+    residents: people(h?.residents),
     ...(look ? { look } : {}),
     ...(h?.lookCheck ? { lookCheck: h.lookCheck } : {}),
     ...(h?.maps.length ? { maps: h.maps } : {}),
@@ -1046,6 +1060,10 @@ export function houseView(tree: Tree, row: HouseRow, opts: PictureKinds = {}): R
   // the living out of what it shares (house-privacy) by its people
   const story = h ? houseStoryView(tree, h) : undefined;
   if (story) out.story = story;
+  // what its research went through in time (spec 145 T35, feature house.window): from, to, past|future more or none, its
+  // task extending it — only a house whose history was researched
+  const win = h ? houseWindowView(tree, row) : undefined;
+  if (win) out.window = win;
   // the records of the same house the person joined in the app (its _HOUSE _SAME, core/housesync.ts)
   const same = (h?.same ?? []).map((id) => tree.get<House>(id)).filter((x): x is House => !!x && !x.retracted);
   if (same.length) {
@@ -1131,6 +1149,7 @@ export function houseSummary(
   locate?: "notFound";
   locateTask?: string;
   locateSteps?: string;
+  family: number;
 } {
   const h = row.record;
   const picture = housePicture(h, opts);
@@ -1153,6 +1172,8 @@ export function houseSummary(
     ...(locateNotFound(h)
       ? { locate: "notFound" as const, ...(row.locateTask ? { locateTask: row.locateTask } : {}), ...(h!.locationSearch?.steps ? { locateSteps: h!.locationSearch.steps } : {}) }
       : {}),
+    // its open hypotheses of its family (spec 145 T34, feature house.family): always a number
+    family: row.family ?? 0,
   };
 }
 
@@ -1203,7 +1224,9 @@ export function housesRev(tree: Tree, rows: HouseRow[] = houseRows(tree)): strin
   for (const r of researchHouses(rows)) hash.update(`${r.key}\u0000${r.id ?? ""}\u0000${r.state}\u0000${r.task ?? ""}\u0000${r.at ?? ""}\u0000${r.question?.text ?? ""}\u0000${r.record?.updated ?? ""}\u0000${r.materials.join(",")}\n`);
   // the tasks of houses and the stories of houses (GET /houses/<ref> story.task, spec 145 T4), the tasks by hand to set
   // where a house stands (summary.locateTask, spec 145 T31 Z3)
-  for (const t of tree.list<Task>("task").filter((x) => forHouse(x) || x.origin?.startsWith(HOUSE_STORY_PREFIX) || !!locateHandOf(x)).sort((a, b) => a.id.localeCompare(b.id))) hash.update(`${t.id}\u0000${t.updated}\u0000${t.state}\n`);
+  for (const t of tree.list<Task>("task").filter((x) => forHouse(x) || x.origin?.startsWith(HOUSE_STORY_PREFIX) || !!locateHandOf(x) || forFamilyCheck(x)).sort((a, b) => a.id.localeCompare(b.id))) hash.update(`${t.id}\u0000${t.updated}\u0000${t.state}\n`);
+  // the hypotheses of the houses' families (spec 145 T34): a detail's family, a row's summary.family
+  for (const x of houseHypotheses(tree).sort((a, b) => a.id.localeCompare(b.id))) hash.update(`${x.id}\u0000${x.updated}\u0000${x.state}\n`);
   for (const i of tree.list<Input>("input")) if (i.houses?.length) hash.update(`${i.id}\u0000${i.updated}\n`);
   // the skeletons of the municipalities (GET /houses/<key> town): a house's answer changes with its municipality's
   for (const h of tree.list<House>("house")) if (h.town) hash.update(`town\u0000${h.id}\u0000${h.updated}\u0000${h.retracted ? 1 : 0}\n`);

@@ -172,6 +172,18 @@ const DEVICE = [
   // the frames of people and houses on a photo drawn by touch, people and houses found by the agent (spec 188 §5, §12)
   "POST material/regions {}",
   "POST material/regions/find {}",
+  // the value a decided conflict chose written into the fact (spec 196 §G.4)
+  "POST conflict/apply {}",
+  // the tasks to look at again after a change of the tree, kept, dropped, taken as proposed, undone (spec 194 V2, V8)
+  "GET review",
+  "POST review {\"do\":\"keep\"}",
+  "POST review {\"do\":\"drop\"}",
+  "POST review {\"do\":\"proposal\"}",
+  "POST review/undo {}",
+  // the family of a house off the tree, a house's history further, a resident linked to a person (spec 145 T34, T35)
+  "POST houses/family {}",
+  "POST houses/extend {}",
+  "POST houses/resident {}",
 ];
 // only on the computer: a setting, a consent, the bridge and the phone themselves, what is decided at the computer alone
 const COMPUTER = [
@@ -254,6 +266,10 @@ const COMPUTER = [
   "POST device/here {}",
   "POST device/here/pair {}",
   "DELETE device/here/<device> {}",
+  // the agent's run over the tasks to look at again, stopped (spec 194 V8)
+  "POST review/run {\"dry\":true}",
+  "POST review/run {}",
+  "POST review/stop {}",
 ];
 // the gateway's own: the device's actions in the tunnel, its pairing, the tunnel itself
 const GATEWAY = [
@@ -262,6 +278,10 @@ const GATEWAY = [
   "POST device/hypothesis/<hypothesis> {\"abandon\":true}",
   "POST device/hypothesis/<hypothesis> {\"keepOpen\":true}",
   "POST device/hypothesis/<hypothesis> {\"proposed\":true}",
+  // a child moved after a hypothesis decided, kept where it is, the move undone (spec 194 K5.1)
+  "POST device/hypothesis/<hypothesis>/move {\"do\":\"move\"}",
+  "POST device/hypothesis/<hypothesis>/move {\"do\":\"keep\"}",
+  "POST device/hypothesis/<hypothesis>/move {\"do\":\"undo\"}",
   "POST device/sync/<input>/undo {\"dry\":true}",
   "POST device/sync/<input>/undo {}",
   "GET device",

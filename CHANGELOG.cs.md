@@ -7,12 +7,10 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.45.0
 
-*Připravuje se: bety do 1.45.0-beta.3. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.45.0-beta.4. Oddíl bude úplný s vydáním.*
 
-- **Odpovědi bez čekání:** balení historie výzkumu ustoupí zápisu, takže odpověď z aplikace Strom už na něj nečeká
-  minuty.
-- **Celá odpověď:** aplikace Strom i telefon opravují odpověď z jejího celého znění, ne jen ze začátku ukázaného
-  v seznamu.
+- **Odpovědi:** balení historie výzkumu ustoupí zápisu, takže odpověď z aplikace Strom už na něj nečeká minuty;
+  aplikace Strom i telefon opravují odpověď z jejího celého znění, ne jen ze začátku ukázaného v seznamu.
 - **Přehlednější Co čeká:** otázka k místu uvádí své osoby a roky zvlášť; úkol pro agenta říká přímo u položky, kde
   hledat a kdy je hotový; řádek úrovně archivu říká už jen od kdy, proč a kdy byla ověřena.
 - **Pojmenovaní čtenáři:** sezení čtenářů skenů nesou název výzkumu, slovo čtenář a to, co čtou, místo sezení bez
@@ -23,11 +21,17 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 - **Rozhodnutí do údaje:** hodnotu, kterou rozhodnutý rozpor zvolil, zapíše do údaje člověk (`strom conflict apply`,
   i z aplikace Strom); stará hodnota zůstává v historii údaje.
 - **Exhumace:** exhumace není událost po smrti, ať je pojmenovaná v kterémkoli jazyce aplikace Strom nebo bez typu.
-- **Domy:** dům vyžádaný z okna Domy aplikace Strom jde na začátek fronty nebo počká, až na něj přijde řada, a může si
-  přinést obec z textu svých údajů; dům, jehož polohu nelze dohledat, dostane jeden úkol k ručnímu určení s tím, co se
-  dá udělat; čekající dům ukazuje své pořadí ve frontě. Opravy: bod domu, který výzkum už má, se při synchronizaci z
-  aplikace Strom znovu nenabízí; úkol z přijatého nálezu kontroly domů se počítá k domům; dům se pozná podle celého
-  místa, takže dvě obce jednoho státu se stejným číslem jsou dva domy a stát se nikdy nebere za obec.
+- **Domy:** historie domu se zkoumá pro dobu, kdy v něm žila rodina, a dá se posunout o jednoho držitele dál do
+  minulosti nebo do budoucnosti (`strom house extend`, i z aplikace Strom). Lidé z historie domu, kteří nejsou ve
+  stromu, nalezení podle příjmení nebo zapsaní agentem ze záznamu, jsou hypotézy, o kterých rozhoduje jen člověk;
+  jejich dovýzkum je samostatný úkol, obyvatele lze propojit s osobou stromu a rodinu lze hledat i v už hotové
+  historii (`strom house family`). Dům vyžádaný z okna Domy aplikace Strom jde na začátek fronty nebo počká, až na něj
+  přijde řada, a může si přinést obec ze svých údajů; dům, jehož polohu nelze dohledat, dostane jeden úkol k ručnímu
+  určení; čekající dům ukazuje své pořadí ve frontě. Opravy: bod domu, který výzkum už má, se při synchronizaci znovu
+  nenabízí; úkol z přijatého nálezu kontroly domů se počítá k domům; dům se pozná podle celého místa a stát se nikdy
+  nebere za obec.
+- **Další náhledy:** materiály GIF, BMP a TIFF (i faxové skeny) mají náhled, WebP tam, kde je systém umí převést;
+  materiál bez náhledu ukáže v aplikaci Strom svou ikonu.
 
 ## 1.44.0
 

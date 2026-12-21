@@ -321,7 +321,14 @@ test("every example in the help runs", opts, async () => {
       // a story put back (story restore, spec 195 K5.1): this world's people have none taken off — its answer says so (run
       // whole in test/cli/sync-story.test.ts)
       const noneTakenOff = def.path.join(" ") === "story restore" && /has no story taken off/.test(r.err + r.out);
-      if (r.code !== 0 && !notReturned && !notInstruction && !noAnswer && !noSuggestion && !noPoint && !noReview && !notDecided && !noneTakenOff && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
+      // the history of a house looked for further (house extend, spec 145 T35): this world's houses are not researched yet
+      // — its answer says so (run whole in test/cli/house-window.test.ts)
+      // …and nothing further of it that way (house add window-end): its A0001 knows no years yet — its answer says so
+      const notResearched = (def.path.join(" ") === "house extend" && /is not researched yet/.test(r.err + r.out)) || (def.path.join(" ") === "house add window-end" && /no years of the house A0001 known yet/.test(r.err + r.out));
+      // the family of a house (house family add|result, spec 145 T34): this world's A0001 has no holders or residents
+      // and no hypothesis of a house — its answer says so (run whole in test/cli/house-family.test.ts)
+      const noFamily = (def.path.join(" ") === "house family add" && /no r3 among the holders and residents of A0001/.test(r.err + r.out)) || (def.path.join(" ") === "house family result" && /no hypothesis of a house H0001/.test(r.err + r.out));
+      if (r.code !== 0 && !notReturned && !notInstruction && !noAnswer && !noSuggestion && !noPoint && !noReview && !notDecided && !noneTakenOff && !notResearched && !noFamily && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
     }
   }
   assert.deepEqual(failures, []);

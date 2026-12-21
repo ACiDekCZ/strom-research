@@ -77,7 +77,7 @@ export const CENSUS_CONDITIONS = ["census", "census-off"] as const;
  * `house-look` — a house's look after its research (origin house:look:, spec 145 T1); `house-unread` — a municipality's
  * skeleton or a house's research whose brief names claims taken over unread (spec 145 T7: how to read them).
  */
-export const HOUSE_CONDITIONS = ["house-takeover", "house-town", "house-research", "house-look", "house-unread"] as const;
+export const HOUSE_CONDITIONS = ["house-takeover", "house-town", "house-research", "house-look", "house-unread", "house-family"] as const;
 export type HouseCondition = (typeof HOUSE_CONDITIONS)[number];
 /**
  * The parts of the method of writing a story that are a house's (spec 145 T4: the task story:house:<A…>) or a person's

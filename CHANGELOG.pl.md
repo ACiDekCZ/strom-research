@@ -7,12 +7,11 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.45.0
 
-*W przygotowaniu: bety do 1.45.0-beta.3. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.45.0-beta.4. Sekcja będzie kompletna z wydaniem.*
 
-- **Odpowiedzi bez czekania:** pakowanie historii badania ustępuje zapisowi, więc odpowiedź z aplikacji Strom nie
-  czeka już na nie minutami.
-- **Cała odpowiedź:** aplikacja Strom i telefon poprawiają odpowiedź na podstawie jej pełnej treści, nie tylko
-  początku widocznego na liście.
+- **Odpowiedzi:** pakowanie historii badania ustępuje zapisowi, więc odpowiedź z aplikacji Strom nie czeka już na
+  nie minutami; aplikacja Strom i telefon poprawiają odpowiedź na podstawie jej pełnej treści, nie tylko początku
+  pokazanego na liście.
 - **Czytelniejsze „Co czeka”:** pytanie o miejsce podaje swoje osoby i lata osobno; zadanie dla agenta mówi wprost przy
   swojej pozycji, gdzie szukać i kiedy jest wykonane; wiersz poziomu archiwum mówi już tylko, od kiedy, dlaczego
   i kiedy został sprawdzony.
@@ -24,9 +23,18 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 - **Decyzja do faktu:** wartość wybraną przez rozstrzygniętą sprzeczność wpisuje do faktu człowiek
   (`strom conflict apply`, także z aplikacji Strom); stara wartość zostaje w historii faktu.
 - **Ekshumacja:** ekshumacja nie jest zdarzeniem po śmierci, nazwana w dowolnym języku aplikacji Strom lub bez typu.
-- **Poprawki:** punkt domu, który badanie już ma, nie jest już proponowany przy każdej synchronizacji z aplikacji
-  Strom; zadanie z przyjętego wyniku kontroli domów liczy się do domów; dom rozpoznaje się po całym miejscu,
-  więc dwie gminy jednego państwa z tym samym numerem to dwa domy, a państwo nigdy nie jest brane za gminę.
+- **Domy:** historię domu bada się dla czasu, w którym mieszkała w nim rodzina, i można ją przesunąć o jednego
+  właściciela dalej w przeszłość lub w przyszłość (`strom house extend`, także z aplikacji Strom). Osoby z historii
+  domu, których nie ma w drzewie, znalezione po nazwisku lub zapisane przez agenta z wpisu, są hipotezami, o których
+  decyduje tylko człowiek; ich sprawdzenie jest osobnym zadaniem, mieszkańca można połączyć z osobą drzewa, a rodziny
+  można szukać także w historii już ukończonej (`strom house family`). Dom zamówiony z okna Domy aplikacji Strom
+  trafia na początek kolejki lub czeka na swoją kolej i może przynieść swoją gminę ze swoich faktów; dom, którego
+  położenia nie da się ustalić, dostaje jedno zadanie do wykonania ręcznie; czekający dom pokazuje swoje miejsce w
+  kolejce. Poprawki: punkt domu, który badanie już ma, nie jest już proponowany przy każdej synchronizacji; zadanie z
+  przyjętego wyniku kontroli domów liczy się do domów; dom rozpoznaje się po całym miejscu, a państwo nigdy nie jest
+  brane za gminę.
+- **Więcej podglądów:** materiały GIF, BMP i TIFF (także skany faksowe) mają podgląd, WebP tam, gdzie system potrafi
+  je przekonwertować; materiał bez podglądu pokazuje w aplikacji Strom swoją ikonę.
 
 ## 1.44.0
 

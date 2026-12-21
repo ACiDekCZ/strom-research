@@ -7,12 +7,11 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.45.0
 
-*In Vorbereitung: die Betas bis 1.45.0-beta.3. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.45.0-beta.4. Der Abschnitt ist mit dem Release vollständig.*
 
-- **Antworten ohne Warten:** das Packen der Historie einer Forschung weicht einem Schreibvorgang, sodass eine Antwort
-  aus der Strom-App nicht mehr minutenlang darauf wartet.
-- **Die ganze Antwort:** die Strom-App und das Telefon korrigieren eine Antwort anhand ihres ganzen Wortlauts, nicht
-  nur anhand des Anfangs, der in der Liste steht.
+- **Antworten:** das Packen der Historie einer Forschung weicht einem Schreibvorgang, sodass eine Antwort aus der
+  Strom-App nicht mehr minutenlang darauf wartet; die Strom-App und das Telefon korrigieren eine Antwort anhand ihres
+  ganzen Wortlauts, nicht nur anhand des Anfangs, der in der Liste steht.
 - **„Was wartet“ übersichtlicher:** eine Frage zu einem Ort nennt ihre Personen und Jahre eigens; eine Aufgabe für
   einen Agenten sagt direkt an ihrem Eintrag, wo zu suchen ist und wann sie erledigt ist; die Zeile der Stufe eines
   Archivs sagt nur noch, seit wann, warum und wann sie geprüft wurde.
@@ -26,13 +25,19 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   ihre Angabe (`strom conflict apply`, auch aus der Strom-App); der alte Wert bleibt in der Historie der Angabe.
 - **Exhumierung:** eine Exhumierung ist kein Ereignis nach dem Tod, in jeder Sprache der Strom-App benannt oder ohne
   Typ.
-- **Häuser:** ein aus dem Fenster Häuser der Strom-App angefordertes Haus kommt an den Anfang der Warteschlange oder
-  wartet, bis es an der Reihe ist, und kann seine Gemeinde aus dem Text seiner Angaben mitbringen; ein Haus, dessen
-  Lage sich nicht finden lässt, bekommt eine Aufgabe von Hand mit dem, was sich tun lässt; ein wartendes Haus zeigt
-  seinen Platz in der Warteschlange. Korrekturen: ein Punkt eines Hauses, den die Forschung schon hat, wird nicht mehr
-  bei jeder Synchronisierung aus der Strom-App erneut vorgeschlagen; eine Aufgabe aus einem angenommenen Befund der
-  Prüfung der Häuser zählt zu den Häusern; ein Haus wird an seinem ganzen Ort erkannt, sodass zwei Gemeinden eines
-  Staates mit derselben Nummer zwei Häuser sind, und ein Staat gilt nie als Gemeinde.
+- **Häuser:** die Geschichte eines Hauses wird für die Zeit erforscht, in der seine Familie dort lebte, und lässt sich
+  um einen Besitzer weiter in die Vergangenheit oder Zukunft führen (`strom house extend`, auch aus der Strom-App).
+  Personen aus der Geschichte eines Hauses, die nicht im Baum sind, nach ihrem Nachnamen gefunden oder vom Agenten aus
+  einem Eintrag geschrieben, sind Hypothesen, über die nur die Person entscheidet; ihre Prüfung ist eine eigene
+  Aufgabe, ein Bewohner lässt sich mit einer Person des Baums verknüpfen, und die Familie lässt sich auch in einer
+  schon fertigen Geschichte suchen (`strom house family`). Ein aus dem Fenster Häuser der Strom-App angefordertes Haus
+  kommt an den Anfang der Warteschlange oder wartet, bis es an der Reihe ist, und kann seine Gemeinde aus seinen
+  Angaben mitbringen; ein Haus, dessen Lage sich nicht finden lässt, bekommt eine Aufgabe von Hand; ein wartendes Haus
+  zeigt seinen Platz in der Warteschlange. Korrekturen: ein Punkt eines Hauses, den die Forschung schon hat, wird nicht
+  mehr bei jeder Synchronisierung erneut vorgeschlagen; eine Aufgabe aus einem angenommenen Befund der Prüfung der
+  Häuser zählt zu den Häusern; ein Haus wird an seinem ganzen Ort erkannt, und ein Staat gilt nie als Gemeinde.
+- **Mehr Vorschauen:** GIF-, BMP- und TIFF-Materialien (auch Fax-Scans) bekommen eine Vorschau, WebP dort, wo das
+  System sie umwandeln kann; ein Material ohne Vorschau zeigt in der Strom-App sein Symbol.
 
 ## 1.44.0
 

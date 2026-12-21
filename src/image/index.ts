@@ -1,10 +1,13 @@
 // Reading and writing image files by their content, not their name.
 
 import fs from "node:fs";
+import { decodeBmp, isBmp } from "./bmp.ts";
+import { decodeGif } from "./gif.ts";
 import { turnsAcross, type RawImage } from "./image.ts";
 import { decodeJpeg, type JpegDecodeOptions } from "./jpeg-decode.ts";
 import { encodeJpeg } from "./jpeg-encode.ts";
 import { decodePng, encodePng } from "./png.ts";
+import { decodeTiff } from "./tiff.ts";
 
 export type ImageFormat = "jpeg" | "png" | "tiff" | "gif" | "webp" | "heic" | "pdf" | "unknown";
 
@@ -33,6 +36,25 @@ export function decodeImage(bytes: Uint8Array, o: JpegDecodeOptions = {}): RawIm
   throw new ImageFormatError(
     f === "unknown" ? "not an image strom can read (JPEG or PNG)" : `${f.toUpperCase()} cannot be cropped by strom yet — only JPEG and PNG; convert the file (any image viewer can save it as JPEG)`,
   );
+}
+
+/** The kind of a picture as a preview sees it: formatOf, and a Windows bitmap (BMP) besides. */
+export function pictureKind(bytes: Uint8Array): ImageFormat | "bmp" {
+  const f = formatOf(bytes);
+  return f === "unknown" && isBmp(bytes) ? "bmp" : f;
+}
+
+/**
+ * Decode a picture to look at (a preview): JPEG and PNG as decodeImage, the first picture of a GIF, a BMP, the first
+ * page of a TIFF (turned as its Orientation says; gif.ts, bmp.ts, tiff.ts). Anything else, or a kind of TIFF strom does
+ * not read (tiff.ts says which): an error. Cropping and reading stay with decodeImage (JPEG and PNG).
+ */
+export function decodePicture(bytes: Uint8Array): RawImage {
+  const f = pictureKind(bytes);
+  if (f === "gif") return decodeGif(bytes);
+  if (f === "bmp") return decodeBmp(bytes);
+  if (f === "tiff") return decodeTiff(bytes);
+  return decodeImage(bytes);
 }
 
 export function encodeImage(img: RawImage, format: "jpeg" | "png", quality = 88): Uint8Array {

@@ -12,7 +12,7 @@ import path from "node:path";
 import { crop, fileToShown, shownToFile, upright, type Box } from "../../src/image/image.ts";
 import { decodeImage, encodeImage, exifOrientationOf, imageSize, shownSize, withoutExif } from "../../src/image/index.ts";
 import { pdfScans } from "../../src/image/pdf.ts";
-import { HEIF_CHECK, readableFile, readableTypes, waysHere, WINDOWS_PDF, WINRT_HEIC, type Run } from "../../src/core/readable.ts";
+import { HEIF_CHECK, pictureToReadable, readableFile, readableTypes, waysHere, WINDOWS_PDF, WINRT_HEIC, type Run } from "../../src/core/readable.ts";
 import { StromError } from "../../src/core/errors.ts";
 import { halves, jpegWithOrientation, makePdf } from "../image-samples.ts";
 
@@ -158,10 +158,10 @@ test("Windows: HEIC through WinRT only with the HEIF and HEVC extensions, PDF th
   };
   // the extensions not installed (Windows has none of its own): no HEIC, PDF yes
   const env = { PATH: bin, PATHEXT: ".EXE" };
-  assert.deepEqual(waysHere(env, "win32", run), { pdf: "windows-pdf" });
+  assert.deepEqual(waysHere(env, "win32", run), { pdf: "windows-pdf", picture: "winrt" });
   codecs = "Microsoft.HEIFImageExtension\r\nMicrosoft.HEVCVideoExtension\r\n";
   const env2 = { PATH: bin + path.delimiter, PATHEXT: ".EXE" };
-  assert.deepEqual(waysHere(env2, "win32", run), { heic: "winrt", pdf: "windows-pdf" });
+  assert.deepEqual(waysHere(env2, "win32", run), { heic: "winrt", pdf: "windows-pdf", picture: "winrt" });
   assert.deepEqual(readableTypes(env2, "win32", run), ["image/jpeg", "image/png", "image/heic", "image/heif", "application/pdf"]);
 
   const heic = path.join(root, "Křest – Jiří.heic".normalize("NFD"));
@@ -179,6 +179,14 @@ test("Windows: HEIC through WinRT only with the HEIF and HEVC extensions, PDF th
   assert.equal(calls.at(-1)!.env.STROM_IN, text);
   assert.equal(calls.at(-1)!.env.STROM_FROM, "1");
   assert.equal(code(() => readableFile(root, text, { env: env2, platform: "win32", run, page: 4 })).code, "read.page");
+  // a WebP (for its preview, 1220): Windows' own decoders, the path through the environment
+  const webp = path.join(root, "Лхота.webp");
+  fs.writeFileSync(webp, Buffer.from("RIFF\0\0\0\0WEBPVP8 ", "latin1"));
+  const out = path.join(root, "out");
+  fs.mkdirSync(out);
+  const w = pictureToReadable(webp, "webp", out, { env: env2, platform: "win32", run });
+  assert.equal(calls.at(-1)!.env.STROM_IN, webp);
+  assert.ok(decodeImage(new Uint8Array(fs.readFileSync(w))).width > 0);
   // the scripts take their paths from the environment alone
   for (const s of [WINRT_HEIC, WINDOWS_PDF]) assert.match(s, /\$env:STROM_IN/);
 });
@@ -188,8 +196,12 @@ test("Linux: pdftoppm's pages named as strom names them, heif-convert for HEIC",
   const root = tmp();
   const bin = path.join(root, "bin");
   fs.mkdirSync(bin);
-  for (const c of ["pdftoppm", "heif-convert"]) fs.writeFileSync(path.join(bin, c), "", { mode: 0o755 });
+  for (const c of ["pdftoppm", "heif-convert", "dwebp"]) fs.writeFileSync(path.join(bin, c), "", { mode: 0o755 });
   const run: Run = (cmd, args) => {
+    if (cmd === "dwebp") {
+      fs.writeFileSync(args.at(-1)!, encodeImage(halves(30, 20), "png"));
+      return { status: 0, stdout: "", stderr: "" };
+    }
     if (cmd === "pdftoppm") {
       const out = args.at(-1)!;
       for (let i = Number(args[args.indexOf("-f") + 1]); i <= 12; i++) fs.writeFileSync(`${out}-${String(i).padStart(2, "0")}.jpg`, encodeImage(halves(20, 30), "jpeg"));
@@ -199,7 +211,14 @@ test("Linux: pdftoppm's pages named as strom names them, heif-convert for HEIC",
     return { status: 0, stdout: "", stderr: "" };
   };
   const env = { PATH: bin };
-  assert.deepEqual(waysHere(env, "linux", run), { heic: "heif-convert", pdf: "pdftoppm" });
+  assert.deepEqual(waysHere(env, "linux", run), { heic: "heif-convert", pdf: "pdftoppm", webp: "dwebp" });
+  // a WebP through dwebp (a PNG of it); a TIFF strom does not read: nothing here converts it
+  const webp = path.join(root, "Lhota.webp");
+  fs.writeFileSync(webp, Buffer.from("RIFF\0\0\0\0WEBPVP8 ", "latin1"));
+  const out = path.join(root, "out");
+  fs.mkdirSync(out);
+  assert.match(pictureToReadable(webp, "webp", out, { env, platform: "linux", run }), /picture\.png$/);
+  assert.equal(code(() => pictureToReadable(webp, "tiff", out, { env, platform: "linux", run })).code, "read.type");
   const text = path.join(root, "Zápis.pdf");
   fs.writeFileSync(text, makePdf(Array.from({ length: 12 }, () => ({}))));
   const p = readableFile(root, text, { env, platform: "linux", run, page: 12 });
@@ -239,4 +258,11 @@ test("macOS: a HEIC photo through sips, a PDF of text through PDFKit — the ori
   const s2 = imageSize(new Uint8Array(fs.readFileSync(readableFile(root, text, { env, page: 2 }).file)))!;
   assert.ok(s2.width > s2.height, "turned by /Rotate 90");
   assert.equal(sha(text), before2);
+
+  // a WebP (its preview, 1220) through sips
+  const webp = path.join(import.meta.dirname, "..", "fixtures", "images", "pic.webp");
+  const into = path.join(root, "webp");
+  fs.mkdirSync(into);
+  const w = decodeImage(new Uint8Array(fs.readFileSync(pictureToReadable(webp, "webp", into, { env }))));
+  assert.deepEqual([w.width, w.height], [67, 41]);
 });

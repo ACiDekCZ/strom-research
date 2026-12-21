@@ -134,7 +134,19 @@ Pictures only under a free licence, each with its licence and what it shows
    registers. Holders (from – until, how: purchase, inheritance, marriage,
    auction, allotment) apart from residents (farmer, retired, lodger, servant,
    tenant). A census names the holder only in 1910 and 1921. People off the
-   tree are residents of the house, never new people of the tree:
+   tree are residents of the house, never new people of the tree. Someone off
+   the tree a record links to the family (a godparent, a witness, a bride from
+   the house): `house family add A0001 --item r3 --to P0001 --relation sibling
+   --basis record --certainty medium --text "<what the record says>"
+   --source S0001`; the same surname alone strom finds itself — never a new
+   person of the tree.
+   **Its time** (the brief says it): the family's time there — its holders
+   and residents then, one holder before (whom the family had it from) and
+   one after (to whom it went), nothing earlier or later; the person extends
+   it. A task that extends it goes only the one holder further that way and
+   the residents of his time, nothing inside what was studied again; nothing
+   further that way found (its founding, its first numbering reached):
+   `house add window-end A0001 --dir past --text "<what was gone through>"`.
 
     house add holder A0001 --name "<holder>" --since 1858 --until 1890 --how inheritance --source S0001 --locator "fol. 12" --certainty high
     house add resident A0001 --name "<resident>" --role retired --since 1890 --until 1895 --source S0001
@@ -162,10 +174,11 @@ Pictures only under a free licence, each with its licence and what it shows
     house add manual A0001 --what "<the indication sketch: cadastral area, sheet 2, parcel 34>" --url https://example.org/sketch
     house add look-check A0001 --next none --text "<no picture of it; the sketch only by hand>"
 
-   **Dead ends, said once and in this order**: when the house was built
-   (the first record of its number), its old number before a renumbering,
-   and the time before the houses were first numbered — each an `unknown`
-   with what was gone through, never a guess to fill it. The 20th century
+   **Dead ends, said once and in this order** — only in a task that extends
+   its time to the past (a task within the family's time keeps to it): when
+   the house was built (the first record of its number), its old number
+   before a renumbering, and the time before the houses were first numbered
+   — each an `unknown` with what was gone through, never a guess to fill it. The 20th century
    has gaps of its own (land books kept elsewhere, years with no complete
    record, confiscations and allotments): the list says where — only in a
    reading room, never looked for online.
@@ -249,6 +262,25 @@ cadastral area, the sheet, the parcel, its link). Nothing else of the house.
   that is sensitive (a confiscation, an expulsion) with `--sensitive`.
 - Then look at it whole (`strom house show A0001`, the skeleton:
   `strom house show --town L0001`) and close the task.
+<!-- end -->
+<!-- for house-family -->
+# Method: the family of a house
+
+Someone of the house's history off the tree may be of the family of a person
+of the tree (the brief's section of the house says who, why and the house's
+time). Check it in the family's time only: a baptism or birth in the house,
+the parents an entry names, a marriage, a death — what links the two or says
+they are not related. Nothing new into the tree: no person, family or fact of
+them; only the person links a resident to a person of the tree.
+
+Each hypothesis of the brief closes with what was found:
+
+    house family result H0001 --outcome up --certainty medium --text "<what the record says>" --source S0001 --locator "fol. 12"
+
+`up`: more likely (a record links them), `down`: less likely (nothing of the
+family's time links them), `refuted`: a record says they are not related —
+the person decides it (strom proposes to abandon it). The certainty is the
+hypothesis's after the check; the sources are the records read.
 <!-- end -->
 <!-- for house-takeover -->
 # Method: taking over the research of a house
