@@ -367,6 +367,8 @@ export const PHRASES = {
   "task.answer": "The user answered (to: {asked}): {answer}",
   "task.instruction.where": "the person's instruction (no file attached)",
   "task.instruction.why": "The person's own instruction: before the rest of the queue",
+  "imagelist.instruction":
+    "Note the list of images of each book below from its page at the archive, nothing else (no entry read, nothing else researched): run the book's command and do what it says — one page of the book in the browser, strom's script in its tab, the line it answers. A book whose page gives no list stays as it is.\n{books}",
   "task.instruction.done": "What the instruction asks done as far as the method allows, only added to the research; what could not be done said in the close",
   "task.list.what": "A list after the request: {name}",
   "task.list.where": "the people of the tree (no archive)",

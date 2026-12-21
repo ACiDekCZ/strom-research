@@ -23,6 +23,7 @@ import "./quality.ts";
 import "./health.ts";
 import "./batch.ts";
 import "./sources.ts";
+import "./imagelist.ts";
 import "./sourcesplit.ts";
 import "./sourceretract.ts";
 import "./source-reading.ts";

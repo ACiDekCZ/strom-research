@@ -67,6 +67,7 @@ import { applyNameStatus, nameStatusDone, undoNameStatus, type NameStatusFix } f
 import { applyContactResidences, contactResidencesDone, undoContactResidences, type ContactFix, type ContactLeft } from "../core/contactfix.ts";
 import { applyHouseNumbers, houseNumbersDone, undoHouseNumbers, type HouseNumberFix, type HouseNumberLeft } from "../core/housenumberfix.ts";
 import { applyBookCounts, bookCountsDone, undoBookCounts, type BookCountFix } from "../core/bookcountfix.ts";
+import { applyImagePages, imagePagesDone, undoImagePages, type ImagePageFix, type ImagePageLeft } from "../core/imagepagefix.ts";
 import { againWaitsDone, applyAgainWaits, undoAgainWaits, type AgainWaitFix } from "../core/againwaitfix.ts";
 import { applyChildOccupations, childOccupationsDone, undoChildOccupations, type ChildOccupationFix, type ChildOccupationLeft } from "../core/childoccupationfix.ts";
 import { townAnswers } from "../core/streets.ts";
@@ -475,6 +476,24 @@ const REWRITERS: Record<string, Rewriter> = {
     askUndo: "Put the waits of the tasks the fix set right back as they were?",
     fixed: (key, n, records) => `Fix ${key}: ${n === 1 ? "1 task saving images once more waits for every image its text names" : `${n} tasks saving images once more wait for every image their text names`}, in ${counted(records, "record")}`,
     undone: (key, n, left) => `Fix ${key}: undone, ${counted(n, "wait")} of tasks put back as they were${left ? `, ${left} changed since left` : ""}`,
+  },
+  "image-pages": {
+    // one source: which, the image its entry is on, the page it gets — and one left, with why
+    example: (t, item) => {
+      const r = item as ImagePageFix;
+      return t("ui.fixes.image-pages.example", { source: r.source, title: short(r.title), image: r.image, url: r.to, way: t(`ui.fixes.image-pages.way.${r.way}` as UIKey) });
+    },
+    left: (t, item) => {
+      const r = item as ImagePageLeft;
+      return t(r.image !== undefined ? "ui.fixes.image-pages.kept" : "ui.fixes.image-pages.kept.none", { source: r.source, title: short(r.title), image: r.image ?? 0, why: t(`ui.fixes.image-pages.kept.${r.why}` as UIKey) });
+    },
+    apply: (tree, items, config) => applyImagePages(tree, items as ImagePageFix[], VERSION, config),
+    done: (tree) => imagePagesDone(tree).length,
+    undo: (tree, config) => undoImagePages(tree, config),
+    ask: "Give the sources linking their book the page of the image their entry is on?",
+    askUndo: "Put the book's address back on the sources the fix gave an image's page?",
+    fixed: (key, n, records) => `Fix ${key}: ${n === 1 ? "1 source links" : `${n} sources link`} the page of the image ${n === 1 ? "its" : "their"} entry is on instead of the book, in ${counted(records, "record")}`,
+    undone: (key, n, left) => `Fix ${key}: undone, ${n === 1 ? "1 source links" : `${n} sources link`} the book again${left ? `, ${left} changed since left` : ""}`,
   },
   "child-occupations": {
     // one fact: whose, which, the column's words, the age then, the record whose transcript keeps them
@@ -1036,7 +1055,7 @@ register(
       "beside the earlier one, a difference becomes a task. The person decides: set it right (strom fixes run), leave it as\n" +
       "it is (strom fixes decline) or later (nothing kept). The decision is kept with the research (strom.json \"fixes\")\n" +
       "and holds on every computer. strom doctor and the menu say when one waits. In an archive only participant-names,\n" +
-      "app-shapes, street-places, contact-residences, house-numbers and book-counts.\n" +
+      "app-shapes, street-places, contact-residences, house-numbers, book-counts and image-pages.\n" +
       "The checks: blind-reduced — a reading of a part of an image (strom read --crop) read from the whole image, reduced,\n" +
       "where a sharper copy of the part was at hand (strom before 1.19.0); where this computer has no record of the\n" +
       "reading's views, the place is estimated from the sources' entries on the image, and said so.\n" +
@@ -1146,8 +1165,18 @@ register(
       "never in an archive — an agent's work), the reason naming the record whose transcript keeps the words; the person's\n" +
       "own value, one confirmed against the scan and an imported family tree's are left and listed with why (--json: left);\n" +
       "an adult's (\"a woman in the household\") is never found. strom fixes undo child-occupations puts them back.\n" +
+      "image-pages — a source of a scan linking its book at the archive, not the image its entry is on, before strom 1.45.0\n" +
+      "(the Strom app opened the book's first image). The image: its clip's or cited image, else its --image. Its page only\n" +
+      "when certain, from the book's images registered with their page (nothing fetched): an image's own page, the book's\n" +
+      "list of images noted from its page at the archive (strom recordset pages), one address between the book's known\n" +
+      "pages, beyond them the shape strom's list of archives gives the portal's file names, every known page of the book\n" +
+      "following it. Left and listed with why (--json: left): a source the person wrote, no image number, no page of the\n" +
+      "book known (strom recordset pages: the books whose list would give it), its known pages not one address, outside\n" +
+      "them. Set right on the person's word\n" +
+      "alone (free, also in an archive; one operation per source, one commit); strom fixes undo image-pages puts the book's\n" +
+      "address back where the page is still as written.\n" +
       SET_RIGHT_HELP,
-    examples: ["strom fixes", "strom fixes show blind-reduced", "strom fixes show new-model", "strom fixes show participant-names", "strom fixes show app-shapes", "strom fixes show street-places", "strom fixes show edit-decisions", "strom fixes show woken-waits", "strom fixes show readers", "strom fixes show proven-originals", "strom fixes show origins", "strom fixes show verify-originals", "strom fixes show name-status", "strom fixes show contact-residences", "strom fixes show house-numbers", "strom fixes show book-counts", "strom fixes show again-waits", "strom fixes show child-occupations", "strom fixes --json"],
+    examples: ["strom fixes", "strom fixes show blind-reduced", "strom fixes show new-model", "strom fixes show participant-names", "strom fixes show app-shapes", "strom fixes show street-places", "strom fixes show edit-decisions", "strom fixes show woken-waits", "strom fixes show readers", "strom fixes show proven-originals", "strom fixes show origins", "strom fixes show verify-originals", "strom fixes show name-status", "strom fixes show contact-residences", "strom fixes show house-numbers", "strom fixes show book-counts", "strom fixes show again-waits", "strom fixes show child-occupations", "strom fixes show image-pages", "strom fixes --json"],
     run: (ctx: Context) => {
       const tree = ctx.tree();
       const t: T = (key, values = {}) => ui(tree.lang, key, values);
@@ -1206,7 +1235,7 @@ register(
       "offered (what was not read waits as it was). An earlier reading that kept no question (an older tool's report) is\n" +
       "read again for the whole of it. A reading a fix made (read again beside an earlier one) is never offered by a fix\n" +
       "again, nor is a reading whose place was estimated once one of its places was read again.\n" +
-      "participant-names, app-shapes, street-places, contact-residences, house-numbers and book-counts read nothing: set right as shown (strom fixes show <check>), all or none, in one\n" +
+      "participant-names, app-shapes, street-places, contact-residences, house-numbers, book-counts and image-pages read nothing: set right as shown (strom fixes show <check>), all or none, in one\n" +
       "operation and one commit, free, also in an archive; strom fixes undo <check> puts it back. So do edit-decisions,\n" +
       "woken-waits, again-waits, child-occupations and readers, never in an archive (an agent's work); readers, proven-originals, origins, verify-originals and name-status are set right by themselves once,\n" +
       "run again only after strom fixes undo or reopen.\n" +
@@ -1312,7 +1341,7 @@ register(
   },
   {
     path: ["fixes", "undo"],
-    summary: "Put back what a check that rewrites set right (participant-names, app-shapes, street-places, edit-decisions, woken-waits, readers, proven-originals, origins, verify-originals, name-status, contact-residences, house-numbers, book-counts, again-waits, child-occupations): as it was before the fix (the person's own)",
+    summary: "Put back what a check that rewrites set right (participant-names, app-shapes, street-places, edit-decisions, woken-waits, readers, proven-originals, origins, verify-originals, name-status, contact-residences, house-numbers, book-counts, again-waits, child-occupations, image-pages): as it was before the fix (the person's own)",
     group: "history",
     tree: true,
     person: "Putting a fix back is the person's own decision, at their own terminal: never done by an agent",
@@ -1325,12 +1354,13 @@ register(
       "dropped (verify-originals); each name's status taken off (name-status); each residence of a contact back and the\n" +
       "e-mails the fix added taken off the contact (contact-residences); each fact's house as it was (house-numbers); each\n" +
       "book's count of images taken off (book-counts); each task's wait of images as it was (again-waits); each\n" +
-      "occupation of a child withdrawn back with its status (child-occupations) —\n" +
+      "occupation of a child withdrawn back with its status (child-occupations); each source's address the book's again\n" +
+      "(image-pages) —\n" +
       "where it is still as the fix left it; one\n" +
       "changed since is left as it is and counted. One step of the history (one operation, one commit); the fix is then left as it is\n" +
       "(strom fixes reopen asks again). Also in an archive (edit-decisions, woken-waits, readers, origins, verify-originals, name-status, again-waits and child-occupations not).",
     args: [{ name: "check", description: "the check, e.g. participant-names", required: true }],
-    examples: ["strom fixes undo participant-names", "strom fixes undo app-shapes", "strom fixes undo street-places", "strom fixes undo edit-decisions", "strom fixes undo readers", "strom fixes undo proven-originals", "strom fixes undo origins", "strom fixes undo verify-originals", "strom fixes undo name-status", "strom fixes undo contact-residences", "strom fixes undo house-numbers", "strom fixes undo book-counts", "strom fixes undo again-waits", "strom fixes undo child-occupations"],
+    examples: ["strom fixes undo participant-names", "strom fixes undo app-shapes", "strom fixes undo street-places", "strom fixes undo edit-decisions", "strom fixes undo readers", "strom fixes undo proven-originals", "strom fixes undo origins", "strom fixes undo verify-originals", "strom fixes undo name-status", "strom fixes undo contact-residences", "strom fixes undo house-numbers", "strom fixes undo book-counts", "strom fixes undo again-waits", "strom fixes undo child-occupations", "strom fixes undo image-pages"],
     run: (ctx: Context, { args }) => {
       const tree = ctx.tree();
       const t: T = (key, values = {}) => ui(tree.lang, key, values);
