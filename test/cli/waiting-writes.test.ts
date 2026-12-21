@@ -335,7 +335,7 @@ test("the bridge: a write of the app's waits for a send being written and is wri
     assert.match(fs.readFileSync(path.join(w.cwd, ".strom", "live.log"), "utf8"), /POST \/…\/waiting\/T0004 → 503 · code research\.busy · the research is busy \(the send R\S+ being written\)/u);
     assert.equal((await task(w, "T4")).sent, undefined);
     // the app gone while its write waits: nothing written for it
-    const gone = http.request(`${info.url}/waiting/T0005`, { method: "POST", headers: { "Content-Type": "text/plain; charset=utf-8", ...app } });
+    const gone = http.request(`${info.url}/waiting/T0005`, { method: "POST", headers: app });
     gone.on("error", () => {
       // aborted on purpose
     });
