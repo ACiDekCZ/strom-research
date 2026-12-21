@@ -9,8 +9,9 @@
 // page (strom's list of archives: imagePage, "?image={name}") — never an address the agent gives. Nothing is fetched by
 // strom; an archive whose shape strom's list does not know, a book without its address: no list, said why.
 // What the agent gives is held: a name of letters, digits and ._~- with one mark; the runs one after another from 1
-// without a gap, at most LIST_MAX_IMAGES images in LIST_MAX_RUNS runs; the count the book has (when strom knows it) and
-// the pages of its images registered with their page the same, else nothing written.
+// without a gap, at most LIST_MAX_IMAGES images in LIST_MAX_RUNS runs; the pages of its images registered with their
+// page the same, else nothing written (a count of images strom knows otherwise: said, the list kept — it is the viewer's
+// own numbering, the one the images' numbers are read in).
 // The person starts it for the books that need it (strom recordset pages --tasks): instructions of their own
 // (core/instruction.ts) of at most BOOKS_PER_TASK books each, the agent's work only adding; then strom fixes run
 // image-pages sets the sources right (free).
@@ -100,8 +101,8 @@ function runAddress(base: string, shape: string, name: string): string {
 }
 
 /**
- * The book's list from the runs the agent gave: refused (nothing written) when the book has no list strom can keep,
- * the count of images strom knows of it differs, or a page of its images registered with their page differs.
+ * The book's list from the runs the agent gave: refused (nothing written) when the book has no list strom can keep
+ * or a page of its images registered with their page differs.
  */
 export function bookList(tree: Tree, book: RecordSet, runs: NamedRun[], actor: string, at: string): ImagePages {
   const where = listPageOf(book);
@@ -112,11 +113,9 @@ export function bookList(tree: Tree, book: RecordSet, runs: NamedRun[], actor: s
         : `strom does not know how ${where.host} names the page of one image: no list of ${book.id}'s images kept`,
       { hint: where.why === "address" ? `strom recordset show ${book.id}` : "strom recordset pages (the books whose list strom can keep)" },
     );
+  // the count strom knows of the book (an agent's, from wherever it read it) may differ from the viewer's list: the
+  // list is the viewer's own numbering, the one an image's number is read in — kept, the difference said (noteList)
   const images = runs.at(-1)!.to;
-  if (book.images !== undefined && book.images !== images)
-    throw new UsageError(`${book.id} has ${book.images} images as strom knows it, the list ${images} — not this book's page, or its count wrong; nothing written`, {
-      hint: `strom recordset show ${book.id} — its count set right first when the list is the book's: strom recordset edit ${book.id} --images ${images}`,
-    });
   const list: ImagePages = { runs: runs.map((r): ImageRun => ({ from: r.from, to: r.to, at: runAddress(where.base, where.shape, r.name) })), images, page: book.url!, at, by: actor };
   const known = knownPages(tree).get(book.id) ?? [];
   const differ = known.filter((p) => {

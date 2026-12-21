@@ -31,8 +31,9 @@ register({
     "One page of the book, nothing else read; a check that a person is there is passed by the person, never by the agent;\n" +
     "a page that gives no list: nothing to record. strom keeps the runs on the book: the address of each image is the\n" +
     "book's own and the archive's shape of an image's page from strom's list of archives, never an address given;\n" +
-    "refused, nothing written, when the runs leave a gap, the book's count of images differs, or a page of its images\n" +
-    "registered with their page differs. A list noted already stays (the same again: nothing written).\n" +
+    "refused, nothing written, when the runs leave a gap or a page of its images registered with their page differs (a\n" +
+    "count of images strom had otherwise is said, the list kept: the viewer's own numbering). A list noted already stays\n" +
+    "(the same again: nothing written).\n" +
     "Without a book: the books whose sources wait for it, those strom cannot keep a list of (why), and what noting them\n" +
     "costs (one page of each, sessions of an agent); --tasks makes the person's instructions for the agent of them\n" +
     `(at most ${BOOKS_PER_TASK} books each; a book an open instruction names already is not named again) and says the\n` +
@@ -106,11 +107,13 @@ function noteList(tree: Tree, book: RecordSet, names: string[]) {
     summary: `${book.id} list of images: ${list.images} images in ${list.runs.length} run${list.runs.length === 1 ? "" : "s"}`,
   });
   const fixable = fixableOf(tree, book.id);
+  const count = book.images !== undefined && book.images !== list.images ? book.images : undefined;
   return {
     text: lines(
       `${book.id}: list of ${list.images} images noted (${list.runs.length} run${list.runs.length === 1 ? "" : "s"}) — ${fixable} of its sources can get their image's page (the person's: strom fixes show image-pages); go on with the next book`,
+      count !== undefined ? `note: strom had ${count} images for ${book.id}, its page in the viewer lists ${list.images} — the count left as it is` : undefined,
     ),
-    data: { recordset: book.id, noted: list, written: true, fixable },
+    data: { recordset: book.id, noted: list, written: true, fixable, ...(count !== undefined ? { countWas: count } : {}) },
   };
 }
 

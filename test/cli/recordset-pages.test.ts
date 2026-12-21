@@ -136,23 +136,23 @@ test("strom recordset pages: the books that need a list, the script on the book'
   }
 });
 
-test("strom recordset pages: a count or a registered page that differs refuses the list; --tasks the person's instructions, a book named once", opts, async () => {
+test("strom recordset pages: a registered page that differs refuses the list, a count that differs is said; --tasks the person's instructions, a book named once", opts, async () => {
   const w = new World();
   try {
     await research(w);
     const line = ["recordset", "pages", "B1", "--names", `1-${IMAGES} 216000010-000247-003389-000000-017254-000000-VR-B04711-{n*10:5}.jp2`];
-    // the book has another count of images as strom knows it
-    await w.ok(["recordset", "edit", "B1", "--images", "300"]);
-    const count = await w.run(line, AGENT);
-    assert.notEqual(count.code, 0);
-    assert.match(count.err + count.out, /B0001 has 300 images as strom knows it, the list 312/u);
-    await w.ok(["recordset", "edit", "B1", "--images", String(IMAGES)]);
     // an image registered with its own page that the list gives otherwise (the viewer's numbers not the images')
     await w.ok(["media", "add", path.join(scans, "s0001.jpg"), "--recordset", "B1", "--image", "30", "--url", page(31)]);
     const differ = await w.run(line, AGENT);
     assert.notEqual(differ.code, 0);
     assert.match(differ.err + differ.out, /the list gives other pages than its images registered with their page \(image 30: /u);
     assert.equal((await w.ok(["recordset", "show", "B1", "--json"])).json.recordset.imagePages, undefined, "nothing written");
+    // another book whose count strom had otherwise (an agent's, from wherever): the list kept, the difference said
+    await w.ok(["recordset", "add", "Lhota O 1800–1830", "--kinds", "marriage", "--access", "online-free", "--url", `${BOOK}2`, "--images", "134"]); // B0003
+    const other = await w.ok(["recordset", "pages", "B3", "--names", "1-131 b-{n*10:5}.jp2"], AGENT);
+    assert.match(other.out, /note: strom had 134 images for B0003, its page in the viewer lists 131 — the count left as it is/u);
+    assert.equal((await w.ok(["recordset", "show", "B3", "--json"])).json.recordset.images, 134);
+    assert.match((await w.ok(["recordset", "show", "B3"])).out, /image pages 131 images in 1 run, noted from its page/u);
 
     // the person's instructions: one for the book, not again
     const made = await w.ok(["recordset", "pages", "--tasks", "--json"]);
