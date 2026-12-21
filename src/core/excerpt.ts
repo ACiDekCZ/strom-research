@@ -16,7 +16,7 @@ import { kinship } from "./kin.ts";
 import { mediaRecords } from "./mediaindex.ts";
 import { convertedDir, readableFile } from "./readable.ts";
 import { Settings } from "./config.ts";
-import { excerptPage } from "./scanlink.ts";
+import { scanPages } from "./imagepages.ts";
 import { crop, resize, toGrey, upright, type RawImage } from "../image/image.ts";
 import { decodeImage, encodeImage, exifOrientation, formatOf, imageSize } from "../image/index.ts";
 
@@ -567,7 +567,7 @@ export function fullExcerpt(tree: Tree, shared: string, s: Source, mark: string)
   const region = sharper?.crop ?? wanted;
   const file = path.join(shared, src.file);
   if (!fs.existsSync(file)) {
-    const url = excerptPage(m.url ?? src.url, s);
+    const url = scanPages(tree).excerpt(m.url ?? src.url, m.id, s);
     return url ? { url } : { missing: "scan" };
   }
   const key = crypto.createHash("sha256").update(JSON.stringify({ sha: src.sha, region, full: 1 })).digest("hex").slice(0, 16);

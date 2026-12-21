@@ -16,6 +16,8 @@ const CASES = JSON.parse(fs.readFileSync(new URL("../fixtures/source-locations.j
 
 test("recognised in a locator: the folio with its word as it stands, the image's number — in any language, NFD, with a side and a range", () => {
   assert.deepEqual(recognizeLocation("fol. 12v, snímek 34"), { folio: "fol. 12v", image: "34" });
+  // the portal's file name's letter before the number, as a viewer shows it (1221)
+  assert.deepEqual(recognizeLocation("sn. s0163 L"), { image: "0163" });
   assert.deepEqual(recognizeLocation("pag. 112, č. 3"), { folio: "pag. 112" });
   assert.deepEqual(recognizeLocation("S. 15, Bild 7"), { folio: "S. 15", image: "7" });
   assert.deepEqual(recognizeLocation("strona 40–41, skan nr 57–58"), { folio: "strona 40–41", image: "57–58" });

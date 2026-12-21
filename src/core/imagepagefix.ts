@@ -18,12 +18,15 @@ export const IMAGE_PAGES_SINCE = "1.45.0";
 /** Where the fix keeps what it wrote, for its undo (sealed like the rest of quality/; travels with the research). */
 export const IMAGE_PAGES_FILE = "quality/image-pages.json";
 
-/** One source whose address becomes its image's page: the book's address it had, the page, how the page is known. */
+/**
+ * One source whose address becomes its image's page: the book's address it had (none: a source of no address of its
+ * own, its book's address its page in the archive — the undo takes the address off again), the page, how it is known.
+ */
 export interface ImagePageFix {
   source: string;
   title: string;
   image: number;
-  from: string;
+  from?: string;
   to: string;
   way: PageWay;
 }
@@ -68,7 +71,7 @@ export function imagePageFixes(tree: Tree): { fixes: ImagePageFix[]; left: Image
     const base = { source: l.source, title: l.title, ...(l.image !== undefined ? { image: l.image } : {}) };
     if (person.has(l.source)) left.push({ ...base, why: "user" });
     else if ("why" in l.page) left.push({ ...base, why: l.page.why });
-    else fixes.push({ source: l.source, title: l.title, image: l.image!, from: l.from, to: l.page.url, way: l.page.way });
+    else fixes.push({ source: l.source, title: l.title, image: l.image!, ...(l.from !== undefined ? { from: l.from } : {}), to: l.page.url, way: l.page.way });
   }
   return { fixes, left };
 }
@@ -107,11 +110,11 @@ export function applyImagePages(tree: Tree, items: ImagePageFix[], version: stri
   let left = 0;
   for (const it of items) {
     const was = tree.get<Source>(it.source);
-    if (!was || was.type !== "source" || was.retracted || was.mergedInto || was.url !== it.from) {
+    if (!was || was.type !== "source" || was.retracted || was.mergedInto || (was.url ?? undefined) !== (it.from ?? undefined)) {
       left++;
       continue;
     }
-    records.push({ rec: { ...structuredClone(was), url: it.to, updated: now() }, summary: `${it.source} url: the page of image ${it.image} instead of the book's address (fix image-pages)` });
+    records.push({ rec: { ...structuredClone(was), url: it.to, updated: now() }, summary: `${it.source} url: the page of image ${it.image} instead of the book's address${it.from === undefined ? " (none of its own)" : ""} (fix image-pages)` });
     done.push(it);
   }
   if (!done.length) return { changed: 0, records: 0, left };
@@ -141,7 +144,10 @@ export function undoImagePages(tree: Tree, config?: (c: TreeConfig) => void): { 
       left++;
       continue;
     }
-    records.push({ rec: { ...structuredClone(was), url: it.from, updated: now() }, summary: `${it.source} url: the book's address again (fix image-pages undone)` });
+    const rec: Source = { ...structuredClone(was), updated: now() };
+    if (it.from === undefined) delete rec.url;
+    else rec.url = it.from;
+    records.push({ rec, summary: `${it.source} url: ${it.from === undefined ? "none of its own" : "the book's address"} again (fix image-pages undone)` });
   }
   write(tree, records, { v: 1, runs: [] }, config, "fix image-pages undone", `addresses of sources set right by the fix image-pages: nothing to put back${left ? `, ${left} changed since left` : ""} (fix image-pages undone)`);
   return { restored: records.length, records: records.length, left };

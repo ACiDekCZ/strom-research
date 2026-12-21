@@ -4,7 +4,9 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { filePage, imageAtPage, linksBook, pageOfImage, sameAddress, type KnownPage } from "../../src/core/imagepages.ts";
+import { filePage, imageAtPage, imageOfSource, linksBook, pageOfImage, sameAddress, type KnownPage } from "../../src/core/imagepages.ts";
+import type { Source } from "../../src/core/model.ts";
+import type { Tree } from "../../src/core/tree.ts";
 
 // a portal whose file names are the image × 10 (strom's list says so of its host), a made-up book and call number
 const BOOK = "https://www.mza.cz/actapublica/matrika/detail/4711";
@@ -98,4 +100,22 @@ test("a Wikimedia file is no book: a source linking it links its image already (
   assert.equal(filePage("https://commons.wikimedia.org/wiki/Category:Lhota"), false);
   assert.equal(filePage(SOA), false);
   assert.equal(linksBook({ url: file } as never, { url: file } as never, []), false);
+});
+
+test("the image an entry is on from its locator alone (1221): the one image it names, never a page; any accent, decomposed, another script", () => {
+  const none = { get: () => undefined } as unknown as Tree;
+  const n = (locator: string, image?: string) => imageOfSource(none, { id: "S1", type: "source", locator, ...(image ? { image } : {}) } as Source)?.n;
+  assert.equal(n("sn. 230 vlevo, poslední zápis"), 230);
+  assert.equal(n("sn. 150 vpravo, třetí zápis"), 150);
+  assert.equal(n("s. 14, pátý zápis, sn. 76"), 76);
+  assert.equal(n("s. 14, pátý zápis, sn. 76".normalize("NFD")), 76);
+  assert.equal(n("s. 27 č. 4, sn. 17 vpravo"), 17);
+  assert.equal(n("sn. s0163 L"), 163);
+  assert.equal(n("Snímek 63 vpravo"), 63);
+  assert.equal(n("snímky 57–58"), undefined, "no word strom knows of several images");
+  assert.equal(n("s. 118"), undefined, "a page, no image");
+  assert.equal(n("pag. 118, č. 4"), undefined);
+  assert.equal(n("sn. 12 P, 26 P; jiná kniha sn. 4 P"), undefined, "two images named: which one?");
+  assert.equal(n("стр. 12, запись 3"), undefined, "another script, no image word");
+  assert.equal(n("sn. 230 vlevo", "231"), 231, "its own --image first");
 });

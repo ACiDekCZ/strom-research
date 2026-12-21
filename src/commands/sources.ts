@@ -1,6 +1,6 @@
 // source · cite · repo · recordset · place — where the evidence comes from.
 
-import { bookLinkOf, type BookLink } from "../core/imagepages.ts";
+import { bookLinkOf, imagePageFor, type BookLink } from "../core/imagepages.ts";
 import { stricterThanList } from "../core/floor.ts";
 import { opLine } from "../core/proposals.ts";
 import { browserOnlyAccess, browserOnlyArchive } from "../core/byhand.ts";
@@ -170,6 +170,19 @@ function bookLinkLine(l: BookLink | undefined): string | undefined {
   return `${what}: its --url is the page of ${l.image !== undefined ? `image ${l.image}` : "its image"} in the archive's viewer (the address with the image in it), when it is at hand`;
 }
 
+/**
+ * The page of the image the entry is on, for a source written with its book and no --url (1221): strom gives it its
+ * address when it knows that page for certain (the book's list of images, the archive's address of an image, …) — the
+ * Strom app opens the entry, not the book's first image. The fields as they will be (a draft of the source).
+ */
+function filledPage(tree: Tree, draft: Partial<Source>): { url: string; image: number } | undefined {
+  if (!draft.recordset || draft.url) return undefined;
+  return imagePageFor(tree, { id: "S0", type: "source", kind: "other", title: "", information: "unknown", form: "original", notes: [], created: "", updated: "", ...draft } as Source);
+}
+
+const filledLine = (id: string, f: { url: string; image: number } | undefined) =>
+  f ? `${id} url: the page of image ${f.image} in the archive's viewer (its book's address alone opens the book's first image): ${f.url}` : undefined;
+
 const bookLinkData = (l: BookLink | undefined) => (l ? { bookLink: { ...(l.image !== undefined ? { image: l.image } : {}), ...("url" in l.page ? { page: l.page.url } : {}) } } : {});
 
 
@@ -267,6 +280,10 @@ register(
       const transcript = textOpt(opts.transcript, readText(ctx));
       // typed by hand at the person's own terminal: the user's reading (an agent's, a script's, a batch's write is none)
       const hand = transcript?.trim() && typedByHand(ctx.env, { tty: ctx.io.tty, batch: ctx.inBatch }) ? handReading(transcript, new Date().toISOString()) : undefined;
+      // with its book and no address: the page of the image the entry is on, when strom knows it for certain (1221)
+      const filled = str(opts.url)
+        ? undefined
+        : filledPage(tree, { recordset: opts.recordset ? normId(opts.recordset as string) : undefined, locator: str(opts.locator), image: str(opts.image), ...(media.length ? { media } : {}), ...(clips.length ? { clips } : {}) });
       const src = create<Source>(
         tree,
         "source",
@@ -287,18 +304,18 @@ register(
           language: str(opts.language)?.toLowerCase(),
           information: oneOf(opts.information, ["primary", "secondary", "unknown"] as const, "information", "unknown"),
           form: oneOf(opts.form, ["original", "derivative", "authored"] as const, "form", form),
-          url: str(opts.url),
+          url: str(opts.url) ?? filled?.url,
           accessed: str(opts.url) ? new Date().toISOString().slice(0, 10) : undefined,
           ...(media.length ? { media } : {}),
           ...(clips.length ? { clips } : {}),
           ...(hand ? { read: { user: hand } } : {}),
           note: str(opts.note),
         },
-        (id) => `+${id} source "${truncate(args[0]!, 60)}"${media.length ? ` on ${media.join(" ")}` : ""}`,
+        (id) => `+${id} source "${truncate(args[0]!, 60)}"${media.length ? ` on ${media.join(" ")}` : ""}${filled ? ` · url: the page of image ${filled.image}` : ""}`,
         media,
       );
-      const link = src.url ? bookLinkOf(tree, src) : undefined;
-      return { text: lines(written(tree), overlapLine(src), joinedNote(merged.joined), clipNote(tree, src), transcriptNote(tree, src), bookLinkLine(link), "", `cite it: strom cite <event> ${src.id} --locator "…"`), data: { source: src, ...(locatorOverlap(src) ? { locatorOverlap: locatorOverlap(src) } : {}), ...bookLinkData(link) } };
+      const link = src.url && !filled ? bookLinkOf(tree, src) : undefined;
+      return { text: lines(written(tree), overlapLine(src), joinedNote(merged.joined), clipNote(tree, src), transcriptNote(tree, src), bookLinkLine(link), filledLine(src.id, filled), "", `cite it: strom cite <event> ${src.id} --locator "…"`), data: { source: src, ...(locatorOverlap(src) ? { locatorOverlap: locatorOverlap(src) } : {}), ...bookLinkData(link) } };
     },
   },
   {
@@ -1033,6 +1050,20 @@ register(
         const rest = [opts.title, opts.kind, opts.recordset, opts.repo, opts.author, opts.locator, opts.folio, opts.image, opts["call-number"], opts.date, opts.translation, opts.language, opts.information, opts.form, opts.url, opts.note, drop].some((v) => v !== undefined) || media.length > 0 || clips.length > 0 || removed.length > 0;
         if (!rest) return { text: lines(written(tree), proposed.line), data: { source: tree.get<Source>(before.id), proposal: proposed } };
       }
+      // where the entry is given now (its book, image, locator, images) and no address: the page of its image, when strom
+      // knows it for certain (1221) — never over an address, nor where images or clips are taken off
+      const where0 = [opts.recordset, opts.image, opts.locator].some((v) => v !== undefined) || media.length > 0 || clips.length > 0;
+      const filled =
+        where0 && !before.url && opts.url === undefined && !removed.length && drop === undefined
+          ? filledPage(tree, {
+              ...structuredClone(before),
+              ...(opts.recordset ? { recordset: normId(opts.recordset as string) } : {}),
+              ...(str(opts.image) ? { image: str(opts.image) } : {}),
+              ...(str(opts.locator) ? { locator: str(opts.locator) } : {}),
+              media: [...new Set([...(before.media ?? []), ...media])],
+              clips: [...(before.clips ?? []), ...clips],
+            })
+          : undefined;
       const s = editFields<Source>(
         tree,
         args[0]!,
@@ -1053,7 +1084,7 @@ register(
           language: str(opts.language)?.toLowerCase(),
           information: optOneOf(opts.information, ["primary", "secondary", "unknown"] as const, "information"),
           form: optOneOf(opts.form, ["original", "derivative", "authored"] as const, "form"),
-          url: str(opts.url),
+          url: str(opts.url) ?? filled?.url,
           accessed: str(opts.url) ? new Date().toISOString().slice(0, 10) : undefined,
         },
         { kind: "other", form: undefined, information: "unknown", date: undefined, locator: undefined, folio: undefined, image: undefined, callNumber: undefined, transcript: undefined, recordset: undefined },
@@ -1091,7 +1122,7 @@ register(
             ...(hand && transcript !== cur.transcript ? { read: { ...cur.read, user: handReading(transcript!, new Date().toISOString()) } } : {}),
           };
         },
-        removed.length ? { said: [`media-remove ${removed.join(" ")} (and its clips)`], targets: removed } : {},
+        removed.length ? { said: [`media-remove ${removed.join(" ")} (and its clips)`], targets: removed } : filled ? { said: [`(the page of image ${filled.image})`] } : {},
       );
       // a locator that names what the folio or image given now say too: said, the rest proposed (N1)
       const where = opts.locator !== undefined || opts.folio !== undefined || opts.image !== undefined ? locatorOverlap(s) : undefined;
@@ -1104,8 +1135,8 @@ register(
           ]
         : [];
       // an address, an image or a clip given now: the book's address said, with the image's page when known
-      const link = opts.url !== undefined || media.length || clips.length || opts.image !== undefined ? bookLinkOf(tree, s) : undefined;
-      return { text: lines(written(tree), where ? overlapLine(s) : undefined, joinedNote(joined), media.length ? clipNote(tree, s) : undefined, media.length || clips.length ? transcriptNote(tree, s) : undefined, ...offLines, proposed?.line, bookLinkLine(link)), data: { source: s, ...(removed.length ? { removed } : {}), ...(proposed ? { proposal: proposed } : {}), ...(where ? { locatorOverlap: where } : {}), ...bookLinkData(link) } };
+      const link = !filled && s.url && (opts.url !== undefined || media.length || clips.length || opts.image !== undefined) ? bookLinkOf(tree, s) : undefined;
+      return { text: lines(written(tree), where ? overlapLine(s) : undefined, joinedNote(joined), media.length ? clipNote(tree, s) : undefined, media.length || clips.length ? transcriptNote(tree, s) : undefined, ...offLines, proposed?.line, bookLinkLine(link), filledLine(s.id, filled)), data: { source: s, ...(removed.length ? { removed } : {}), ...(proposed ? { proposal: proposed } : {}), ...(where ? { locatorOverlap: where } : {}), ...bookLinkData(link) } };
     },
   },
   {
