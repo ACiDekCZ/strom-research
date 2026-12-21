@@ -1070,14 +1070,14 @@
 //                          summary (as the list's row), sensitive?, same? [{id: A…, key}] (records of the same house the person joined in the
 //                          app: its _HOUSE _SAME, read by POST /sync), town? {id, text?, passed, manual, archiveOnly,
 //                          maps} (its municipality's skeleton), window? {from, to, past: more|none, future: more|none,
-//                          extending? {dir: past|future|both, status: queued|running, task}} (what its research went
+//                          extending? {dir: past|future|both, status: queued|running|waiting, task}} (what its research went
 //                          through in time, spec 145 T35, feature house.window: only a house whose history was
 //                          researched; one researched before it: the span of its facts and its holders and residents,
 //                          past and future none), rev} — holders[]/residents[] off the tree with a hypothesis of the
 //                          family (spec 145 T34, feature house.family): family {hypothesis, to: P…, relation:
 //                          sibling|parent|child|partner|relative, basis: surname|record, certainty, text, sources,
 //                          status: open|decided|abandoned, proposal?: "abandon", check: {status: none|queued|running|
-//                          done, task?, at?, outcome?: up|down|refuted}}; summary.family: its open ones (a number,
+//                          waiting|done, task?, at?, outcome?: up|down|refuted}}; summary.family: its open ones (a number,
 //                          the list's rows too) — every item with its id (n…, e…, h…, r…, p…, o…, u…, a…, m…), a maps[]
 //                          item may name a layer of /status houses.layers (layer: its id), no recent; a house of the
 //                          tree's facts alone too (state none, its lists empty); 404 house.unknown, 503

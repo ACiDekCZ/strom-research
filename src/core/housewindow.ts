@@ -81,7 +81,7 @@ export function extendWay(win: HouseWindow, dir: ExtendDir): ExtendDir | undefin
 
 /**
  * A house's window for the app (GET /houses/<ref>, strom house show; feature house.window): from, to, past|future more
- * or none, and its live task extending it (extending: dir, queued|running, task) — never in an archive.
+ * or none, and its live task extending it (extending: dir, queued|running|waiting, task) — never in an archive.
  */
 export function houseWindowView(tree: Tree, row: HouseRow): Record<string, unknown> | undefined {
   const win = houseWindowOf(tree, row);
@@ -92,7 +92,7 @@ export function houseWindowView(tree: Tree, row: HouseRow): Record<string, unkno
     to: win.to,
     past: win.past ?? "more",
     future: win.future ?? "more",
-    ...(live?.extend ? { extending: { dir: live.extend, status: live.state === "doing" ? "running" : "queued", task: live.id } } : {}),
+    ...(live?.extend ? { extending: { dir: live.extend, status: live.state === "doing" ? "running" : live.state === "waiting" ? "waiting" : "queued", task: live.id } } : {}),
   };
 }
 

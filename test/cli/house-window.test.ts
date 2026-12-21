@@ -144,7 +144,7 @@ test("the window of a house: written at its research's close, kept by the brief,
     // its brief: only the one holder before 1820, nothing inside again, how to say nothing was found
     const eb = (await w.ok(["brief", ext.id], AGENT)).out.normalize("NFC");
     assert.match(eb, /this task extends what was studied \(1820–1912\) to the past: the one holder before 1820 and the residents of his time — nothing inside 1820–1912 again/u);
-    assert.match(eb, new RegExp(`strom house add window-end ${h9} --dir past\\|future`, "u"));
+    assert.match(eb, new RegExp(`strom house add window-end ${h9} --dir past --text`, "u"));
     assert.doesNotMatch(eb, /the family's time here/u);
 
     // the agent finds nothing earlier: said with why, the window's past none — nothing further that way
@@ -175,6 +175,11 @@ test("the window of a house: written at its research's close, kept by the brief,
     t.commit("as before T35");
     assert.deepEqual(await windowOf(w, h9), { from: 1820, to: 1912, past: "none", future: "none", extending: { dir: "future", status: "queued", task: both.task } });
     assert.equal(open(w).get<House>(h9)!.window, undefined);
+    // its task waiting for the person (a question of the agent's): waiting, not queued
+    await w.ok(["session", "start", both.task], AGENT);
+    await w.ok(["task", "wait", both.task, "--on", "Která Lhota?"], AGENT);
+    await w.ok(["session", "close", "--summary", "čeká na upřesnění", "--next", "upřesnit obec"], AGENT);
+    assert.equal((await windowOf(w, h9))!.extending.status, "waiting");
 
     // no. 33 (Cyrillic): a resident up to the last hundred years — nothing later looked for
     await w.ok(["house", "request", refOf(w, "33"), "--yes"]);

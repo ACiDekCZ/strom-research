@@ -1260,7 +1260,7 @@ function windowLines(tree: Tree, row: HouseRow, t: Task): string[] {
     const span = `${win.from}–${win.to}`;
     const holder = t.extend === "past" ? `${win.from}` : t.extend === "future" ? `${win.to}` : `${win.from} and the one after ${win.to}`;
     return [
-      `  this task extends what was studied (${span}) to ${way} ${holder} and the residents of ${t.extend === "both" ? "their" : "his"} time — nothing inside ${span} again (gone through), nothing further; nothing found: strom house add window-end ${ref} --dir past|future --text "<why: what was gone through>"`,
+      `  this task extends what was studied (${span}) to ${way} ${holder} and the residents of ${t.extend === "both" ? "their" : "his"} time — nothing inside ${span} again (gone through), nothing further; nothing found: strom house add window-end ${ref} --dir ${t.extend === "both" ? "past|future" : t.extend} --text "<why: what was gone through>"`,
     ];
   }
   if (!row.years) return [];

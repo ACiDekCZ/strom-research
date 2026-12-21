@@ -283,6 +283,12 @@ test("the family of a house in the app: POST /houses/resident links and decides 
       assert.deepEqual([r2.family.to, r2.family.check.status, r2.family.check.task], [boris, "queued", one.body.task]);
       const t = open(w).get<Task>(one.body.task)!;
       assert.deepEqual([t.origin, t.queueAt?.do], [familyOrigin(h9), "next"]);
+      // the check waiting for the person (a question of the agent's): waiting, not queued
+      await w.ok(["session", "start", t.id], AGENT);
+      await w.ok(["task", "wait", t.id, "--on", "Která Lhota?"], AGENT);
+      await w.ok(["session", "close", "--summary", "čeká na upřesnění", "--next", "upřesnit obec"], AGENT);
+      const waiting = (await request(`${url}/houses/${h9}`)).body;
+      assert.equal(waiting.residents.find((x: any) => x.id === "r2").family.check.status, "waiting");
 
       // the find in several: preview writes nothing, a house not researched skipped
       const head = (await request(`${url}/status`)).body.head;

@@ -390,7 +390,7 @@ export function familyCheckLacks(tree: Tree, t: Task): string[] {
 export function familyOut(tree: Tree, x: Hypothesis, archive = actsAsArchive(tree)): Record<string, unknown> {
   const hh = x.house!;
   const t = hh.check?.task ? tree.get<Task>(hh.check.task) : undefined;
-  const status = hh.check?.outcome ? "done" : !t || archive || !LIVE.has(t.state) ? "none" : t.state === "doing" ? "running" : "queued";
+  const status = hh.check?.outcome ? "done" : !t || archive || !LIVE.has(t.state) ? "none" : t.state === "doing" ? "running" : t.state === "waiting" ? "waiting" : "queued";
   const a = x.variants.find((v) => v.label === "A");
   return {
     hypothesis: x.id,
