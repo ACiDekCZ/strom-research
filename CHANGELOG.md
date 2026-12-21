@@ -7,9 +7,8 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.45.0
 
-- **Answers without waiting:** the packing of a research's history gives way to a write, so an answer from the Strom
-  app no longer waits minutes for it.
-- **The whole answer:** the Strom app and the phone set an answer right from its whole words, not only from the
+- **Answers:** the packing of a research's history gives way to a write, so an answer from the Strom app no longer
+  waits minutes for it; the Strom app and the phone set an answer right from its whole words, not only from the
   beginning shown in the list.
 - **What waits, clearer:** a question about a place names its people and years on their own; a task for an agent says
   where to look and when it is done right on its item; the line of an archive's level says only since when, why and
@@ -22,12 +21,17 @@ The changes of each version in short. The full notes and the install lines are o
 - **A decision into the fact:** the value a decided conflict chose is written into its fact by the person
   (`strom conflict apply`, also from the Strom app); the old value stays in the fact's history.
 - **Exhumation:** an exhumation is no event after a death, named in any language of the Strom app or with no type.
-- **Houses:** a house asked for from the Houses window of the Strom app goes to the top of the queue or waits its
-  turn, and can bring its municipality from the text of its facts; a house whose place cannot be found gets one task
-  by hand with what can be done; a waiting house shows its place in the queue. Fixes: a house's point the research
-  already has is no longer proposed again at every sync from the Strom app; a task from an accepted finding of the
-  check of houses is counted with the houses; a house is known by its whole place, so two municipalities of one state
-  with one number are two houses, and a state is never taken for a municipality.
+- **Houses:** a house's history is researched for the time its family lived there and can be taken one holder further
+  back or forward (`strom house extend`, also from the Strom app). People of a house's history who are not in the tree,
+  found by their surname or written by the agent from a record, are hypotheses only the person decides; their check is
+  a task of its own, a resident can be linked to a person of the tree, and the family can be looked for also in a
+  history already done (`strom house family`). A house asked for from the Houses window of the Strom app goes to the
+  top of the queue or waits its turn and can bring its municipality from its facts; a house whose place cannot be
+  found gets one task by hand; a waiting house shows its place in the queue. Fixes: a house's point the research
+  already has is no longer proposed again at every sync; a task from an accepted finding of the check of houses counts
+  with the houses; a house is known by its whole place, and a state is never taken for a municipality.
+- **More previews:** GIF, BMP and TIFF materials (fax scans too) get a preview, WebP ones where the system can
+  convert them; a material without a preview shows its icon in the Strom app.
 
 ## 1.44.0
 
