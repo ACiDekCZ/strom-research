@@ -26,7 +26,7 @@ const read = (f: string) => fs.readFileSync(path.join(fixtures, f));
 
 function request(method: string, url: string, body?: Buffer, headers: Record<string, string> = {}): Promise<{ status: number; body: Buffer; headers: http.IncomingHttpHeaders }> {
   return new Promise((resolve, reject) => {
-    const req = http.request(url, { method, headers: { ...(body ? { "Content-Length": String(body.length) } : {}), ...headers } }, (res) => {
+    const req = http.request(url, { method, agent: false, headers: { ...(body ? { "Content-Length": String(body.length) } : {}), ...headers } }, (res) => {
       const chunks: Buffer[] = [];
       res.on("data", (d: Buffer) => chunks.push(d));
       res.on("end", () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks), headers: res.headers }));
@@ -198,11 +198,18 @@ test("the material written from the app: people added and taken off all or nothi
     const gone = await request("GET", `${info.url}/media/${sha(read("png-bw.png"))}?thumb=256`);
     assert.deepEqual([gone.status, json(gone).code], [410, "media.gone"]);
 
-    // two writes at the same moment: one written, the other asked again later (409, Retry-After)
+    // two writes at the same moment: the second waits for the first and is written in its turn, never refused (21. 12.)
     const [x, y] = await Promise.all([post(`${info.url}/material/assign`, { files: [c], add: ["P0001"] }), post(`${info.url}/material/assign`, { files: [d], add: ["P0001"] })]);
-    const statuses = [x.status, y.status].sort();
-    assert.deepEqual(statuses, [200, 409]);
-    const refusedOne = x.status === 409 ? x : y;
+    assert.deepEqual([x.status, y.status], [200, 200], `${x.body.toString()} ${y.body.toString()}`);
+    const both = json(await request("GET", `${info.url}/material`));
+    for (const f of [c, d]) assert.ok(both.files.find((g: { id: string }) => g.id === f).persons.includes("P0001"), f);
+    // …asked while the other is written longer than the app waits: asked again later (409, Retry-After)
+    w.env.STROM_APP_WAIT_MS = "0";
+    await w.ok(["live", "stop"]);
+    const again = (await w.ok(["live", "start", "--json"])).json as { url: string };
+    const [u, v] = await Promise.all([post(`${again.url}/material/assign`, { files: [c], add: ["P0002"] }), post(`${again.url}/material/assign`, { files: [d], add: ["P0002"] })]);
+    assert.deepEqual([u.status, v.status].sort(), [200, 409]);
+    const refusedOne = u.status === 409 ? u : v;
     assert.equal(json(refusedOne).code, "material.busy");
     assert.ok(Number(refusedOne.headers["retry-after"]) > 0);
     assert.equal((await w.ok(["check", "--json"])).json.ok, true);
