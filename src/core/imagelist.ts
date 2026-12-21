@@ -53,8 +53,9 @@ export type NoListWhy = "address" | "archive";
 export function listPageOf(book: Pick<RecordSet, "url">): { base: string; shape: string; host: string } | { why: NoListWhy; host?: string } {
   const base = bookBase(book.url);
   if (!base) return { why: "address" };
-  const host = new URL(base).hostname;
-  const shape = imagePageOf(host);
+  const u = new URL(base);
+  const host = u.hostname;
+  const shape = imagePageOf(host, u.pathname);
   return shape ? { base, shape, host } : { why: "archive", host };
 }
 

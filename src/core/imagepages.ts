@@ -9,13 +9,17 @@
 // known pages not one address, a book whose known pages do not follow the archive's shape (a number shifted: image 193
 // on …-01940.jp2). Nothing is fetched: an archive's list of a book's images comes only through a person's browser —
 // noted on the book once from its page in the agent's browser (strom recordset pages, core/imagelist.ts): (list) the
-// page of image n is then the one the list gives, after the image's own and before any other way.
+// page of image n is then the one the list gives, after the image's own and before any other way. (address) An archive
+// whose viewer's page of an image follows from its book's address alone (strom's list of archives: imageAt, "/d/{id}/{n}"
+// — the image's number in the address, as the archive itself gives the image's lasting link): that page, after the
+// list and before any other way, when every known page of the book is that address too (else the ways above).
+// An address that is one file's page of its own (filePages: a Wikimedia file) is no book: its source links its image.
 
 import type { ImagePages, Media, RecordSet, Source } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { hasMark, markOf, pageOf } from "./imageat.ts";
 import { goesOn, publicPage } from "./scanlink.ts";
-import { imageFileTimesOf } from "./knownterms.ts";
+import { imageAtOf, imageFileTimesOf, isFilePage } from "./knownterms.ts";
 
 /** One image of a book whose page strom knows: its number as the portal counts it, its page. */
 export interface KnownPage {
@@ -24,7 +28,7 @@ export interface KnownPage {
 }
 
 /** How the image's page is known: its own, the book's list of images, between known pages, the archive's shape beyond them. */
-export type PageWay = "own" | "list" | "between" | "shape";
+export type PageWay = "own" | "list" | "address" | "between" | "shape";
 
 /** Why the image's page is not told: no image number, no page of the book known, the known pages not one address, outside them. */
 export type NoPageWhy = "number" | "pages" | "differ" | "outside";
@@ -105,6 +109,7 @@ export function imageOfSource(tree: Tree, s: Source, pages?: readonly KnownPage[
 export function linksBook(s: Source, book: RecordSet | undefined, pages: readonly KnownPage[]): boolean {
   const url = publicPage(s.url);
   if (!url) return false;
+  if (filePage(url) || filePage(book?.url)) return false;
   if (pages.some((p) => sameAddress(p.url, url))) return false;
   if (book?.url && sameAddress(book.url, url)) return true;
   const own = new URL(url);
@@ -131,6 +136,40 @@ function stepOf(pages: readonly KnownPage[]): number | undefined {
   return host ? imageFileTimesOf(host) : undefined;
 }
 
+/** Whether an address is the page of one file of its own, no book (strom's list of archives: filePages). */
+export function filePage(address: string | undefined): boolean {
+  const url = publicPage(address);
+  if (!url) return false;
+  const u = new URL(url);
+  return isFilePage(u.hostname, u.pathname);
+}
+
+/** Where the book's id stands in an archive's address of an image (imageAt {id}): letters, digits, ._~- and %XX of one part. */
+const AT_ID = "((?:[\\p{L}\\p{M}\\p{N}._~-]|%[0-9A-Fa-f]{2}){1,200})";
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/gu, "\\$&");
+
+/**
+ * The page of image n after the book's address alone, as strom's list of archives gives the archive's shape of it
+ * (imageAt): the book's address that shape with or without its image's part, the page that address with n in it; none
+ * else (an archive strom's list gives no such shape, a book's address of another shape, n no image's number).
+ */
+export function imageAtPage(bookUrl: string | undefined, n: number): string | undefined {
+  const page = publicPage(bookUrl);
+  if (!page || !Number.isInteger(n) || n < 1 || n > 999_999) return undefined;
+  const u = new URL(page);
+  const at = imageAtOf(u.hostname);
+  if (!at) return undefined;
+  const cut = Math.max(...["/", "?", "#", "&"].map((c) => at.lastIndexOf(c, at.length - 4)));
+  const head = at.slice(0, Math.max(cut, 0));
+  const tail = at.slice(Math.max(cut, 0), -3);
+  const parts = head.split("{id}");
+  if (cut < 0 || parts.length !== 2 || tail.includes("{")) return undefined;
+  const shape = new RegExp(`^${escape(parts[0]!)}${AT_ID}${escape(parts[1]!)}(?:${escape(tail)}\\d{1,6})?$`, "u");
+  const m = shape.exec(`${u.pathname.replace(/\/+$/u, "")}${u.search}${u.hash}`);
+  if (!m) return undefined;
+  return `${u.origin}${parts[0]}${m[1]}${parts[1]}${tail}${n}`;
+}
+
 /** The page of image n of the book's list of images (strom recordset pages), when it lists it. */
 export function pageFromList(list: ImagePages | undefined, n: number): string | undefined {
   const run = list?.runs.find((r) => r.from <= n && n <= r.to);
@@ -143,12 +182,15 @@ export function pageFromList(list: ImagePages | undefined, n: number): string | 
  * known): told only when it is certain — its own page, the book's list, one address between known pages, the
  * archive's shape every known page follows.
  */
-export function pageOfImage(n: number, pages: readonly KnownPage[], book?: Pick<RecordSet, "images" | "imagePages">): PageOf {
+export function pageOfImage(n: number, pages: readonly KnownPage[], book?: Pick<RecordSet, "images" | "imagePages"> & { url?: string }): PageOf {
   const own = [...new Set(pages.filter((p) => p.n === n).map((p) => p.url))];
   if (own.length === 1) return { url: own[0]!, way: "own" };
   if (own.length > 1) return { why: "differ" };
   const listed = pageFromList(book?.imagePages, n);
   if (listed) return { url: listed, way: "list" };
+  const fixed = imageAtPage(book?.url, n);
+  const within = book?.images === undefined || book.images < 1 || n <= book.images;
+  if (fixed && within && pages.every((p) => sameAddress(imageAtPage(book?.url, p.n) ?? "", p.url))) return { url: fixed, way: "address" };
   if (!pages.length) return { why: "pages" };
   const numbers = [...new Set(pages.map((p) => p.n))];
   // two images of one number on two pages, or two numbers on one page: no one address
@@ -185,6 +227,8 @@ function linkOf(tree: Tree, s: Source, known: readonly KnownPage[]): BookLink | 
   if (!s.url || !linksBook(s, book, known)) return undefined;
   const image = imageOfSource(tree, s, known);
   const page: PageOf = !image ? { why: "number" } : image.url && !sameAddress(image.url, s.url) ? { url: image.url, way: "own" } : pageOfImage(image.n, known, book);
+  // the page of its image is its own address already (an archive's book address that is its first image's page)
+  if ("url" in page && sameAddress(page.url, s.url)) return undefined;
   return { source: s.id, title: s.title, from: s.url, ...(image ? { image: image.n } : {}), page };
 }
 

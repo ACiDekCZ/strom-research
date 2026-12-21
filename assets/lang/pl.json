@@ -5696,6 +5696,7 @@
   "ui.fixes.image-pages.way.between": "między znanymi stronami księgi",
   "ui.fixes.image-pages.way.shape": "jak archiwum nazywa skany",
   "ui.fixes.image-pages.way.list": "z listy skanów księgi",
+  "ui.fixes.image-pages.way.address": "z adresu księgi, tak jak archiwum podaje link do skanu",
   "ui.fixes.image-pages.kept": "  {source} · {title}: skan {image} – {why}; pozostaje bez zmian",
   "ui.fixes.image-pages.kept.none": "  {source} · {title}: {why}; pozostaje bez zmian",
   "ui.fixes.image-pages.kept.user": "własne źródło użytkownika",

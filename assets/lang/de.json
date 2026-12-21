@@ -5696,6 +5696,7 @@
   "ui.fixes.image-pages.way.between": "zwischen bekannten Seiten des Buches",
   "ui.fixes.image-pages.way.shape": "wie das Archiv seine Bilder benennt",
   "ui.fixes.image-pages.way.list": "aus der Bilderliste des Buchs",
+  "ui.fixes.image-pages.way.address": "aus der Adresse des Buchs, wie das Archiv den Link eines Bildes angibt",
   "ui.fixes.image-pages.kept": "  {source} · {title}: Bild {image} – {why}; bleibt, wie es ist",
   "ui.fixes.image-pages.kept.none": "  {source} · {title}: {why}; bleibt, wie es ist",
   "ui.fixes.image-pages.kept.user": "eigene Quelle des Benutzers",

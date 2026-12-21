@@ -90,7 +90,11 @@ test("the page of an image from the list, before the shape; the archive's shape 
   assert.deepEqual(pageOfImage(3, [{ n: 3, url: `${BOOK}?image=own.jp2` }], { imagePages: list }), { url: `${BOOK}?image=own.jp2`, way: "own" }, "an image's own page first");
   assert.deepEqual(pageOfImage(9, [], { imagePages: list }), { why: "pages" });
 
-  assert.equal(imagePageOf("www.mza.cz"), "?image={name}");
+  assert.equal(imagePageOf("www.mza.cz", "/actapublica/matrika/detail/4711"), "?image={name}");
+  // MZA's ARON viewer (/aron/) names its images otherwise: imagePage holds for Acta Publica only (imagePaths)
+  assert.equal(imagePageOf("www.mza.cz", "/aron/apu/00000000-0000-4000-8000-000000004711"), undefined);
+  assert.equal(imagePageOf("www.mza.cz"), undefined);
+  assert.deepEqual(listPageOf({ url: "https://www.mza.cz/aron/apu/00000000-0000-4000-8000-000000004711" }), { why: "archive", host: "www.mza.cz" });
   assert.equal(imagePageOf("archiv.example.org"), undefined);
   assert.deepEqual(listPageOf({ url: `${BOOK}/?x=1` }), { base: BOOK, shape: "?image={name}", host: "www.mza.cz" });
   assert.deepEqual(listPageOf({ url: "https://archiv.example.org/kniha/9" }), { why: "archive", host: "archiv.example.org" });

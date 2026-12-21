@@ -171,3 +171,52 @@ test("strom recordset pages: a registered page that differs refuses the list, a 
     w.cleanup();
   }
 });
+
+test("other archives (1221): a book whose image's page follows from its address needs no list (way address); MZA's /aron/ and a Wikimedia file want none", opts, async () => {
+  const w = new World();
+  try {
+    await w.withTree("Lhotákovi");
+    const SOA = "https://ebadatelna.soapraha.cz/d/4711/1";
+    const PDF = "https://content.landesarchiv-berlin.de/labsa/pdf/P_Rep_999_1900.pdf";
+    const ARON = "https://www.mza.cz/aron/apu/00000000-0000-4000-8000-000000004711";
+    const FILE = `https://commons.wikimedia.org/wiki/File:${encodeURIComponent("Lhota_kaple_Ž.jpg")}`;
+    const book = (title: string, url: string) => w.ok(["recordset", "add", title, "--kinds", "birth", "--access", "online-free", "--url", url]);
+    await book("Lhota N 1800–1830", SOA); // B0001
+    await book("Lhota Namensverzeichnis 1900", PDF); // B0002
+    await book("Lhota N 1830–1860", ARON); // B0003: MZA's ARON viewer, another shape than Acta Publica's
+    await book("Lhota, kaple", FILE); // B0004: a file of its own, no book
+    const add = (title: string, ...rest: string[]) => w.ok(["source", "add", title, "--kind", "birth", "--recordset", ...rest], AGENT);
+    await add("Narození Jiřího Lhotáka 1812", "B1", "--image", "83", "--url", SOA); // S0001
+    await add("Narození Anny Lhotákové 1801", "B1", "--image", "1", "--url", SOA); // S0002: the book's address is its image's page
+    await add("Index Lhoták 1900", "B2", "--image", "210", "--url", PDF); // S0003
+    await add("Narození Václava Lhotáka 1840", "B3", "--image", "12", "--url", ARON); // S0004
+    await add("Kaple v Lhotě", "B4", "--image", "1", "--url", FILE); // S0005
+
+    const fixes = await w.ok(["fixes", "show", "image-pages", "--json"]);
+    assert.deepEqual(
+      fixes.json.items.map((i: { source: string; to: string; way: string }) => [i.source, i.to, i.way]),
+      [
+        ["S0001", "https://ebadatelna.soapraha.cz/d/4711/83", "address"],
+        ["S0003", `${PDF}#page=210`, "address"],
+      ],
+    );
+    assert.deepEqual(fixes.json.left.map((l: { source: string; why: string }) => [l.source, l.why]), [["S0004", "pages"]], "S0002 and S0005 link their image already");
+    assert.match((await w.ok(["fixes", "show", "image-pages", "--lang", "cs"])).out, /S0001 · Narození Jiřího Lhotáka 1812: snímek 83 → https:\/\/ebadatelna\.soapraha\.cz\/d\/4711\/83 \(z adresy knihy, jak archiv uvádí odkaz na snímek\)/u);
+
+    // MZA's /aron/ is not Acta Publica: no list strom can keep, no cost counted; the Wikimedia file not at all
+    const list = await w.ok(["recordset", "pages", "--json"]);
+    assert.deepEqual(list.json.books, []);
+    assert.deepEqual(list.json.cannot.map((b: { id: string; why: string; host: string }) => [b.id, b.why, b.host]), [["B0003", "archive", "www.mza.cz"]]);
+    assert.equal(list.json.estimate.books, 0);
+    const refused = await w.run(["recordset", "pages", "B3", "--names", "1-20 a-{n}.jp2"], AGENT);
+    assert.notEqual(refused.code, 0);
+    assert.match(refused.err + refused.out, /strom does not know how www\.mza\.cz names the page of one image/u);
+    const check = (await w.run(["check", "--json"])).json.findings as { code: string; count?: number }[];
+    assert.deepEqual(check.filter((f) => f.code === "book-address").map((f) => f.count), [1], "only S0004 (MZA's ARON) a lead");
+
+    assert.match((await w.ok(["fixes", "run", "image-pages", "--lang", "en"], { tty: true, answers: ["1"] })).out, /Set right: 2 sources in 2 records\./u);
+    assert.equal((await w.ok(["source", "show", "S1", "--json"])).json.source.url, "https://ebadatelna.soapraha.cz/d/4711/83");
+  } finally {
+    w.cleanup();
+  }
+});

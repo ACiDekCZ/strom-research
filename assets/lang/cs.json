@@ -5696,6 +5696,7 @@
   "ui.fixes.image-pages.way.between": "mezi známými stránkami knihy",
   "ui.fixes.image-pages.way.shape": "jak archiv pojmenovává snímky",
   "ui.fixes.image-pages.way.list": "ze seznamu snímků knihy",
+  "ui.fixes.image-pages.way.address": "z adresy knihy, jak archiv uvádí odkaz na snímek",
   "ui.fixes.image-pages.kept": "  {source} · {title}: snímek {image} – {why}; zůstává, jak je",
   "ui.fixes.image-pages.kept.none": "  {source} · {title}: {why}; zůstává, jak je",
   "ui.fixes.image-pages.kept.user": "vlastní pramen uživatele",

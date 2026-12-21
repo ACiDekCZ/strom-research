@@ -4957,6 +4957,7 @@ export const UI = {
   "ui.fixes.image-pages.way.between": "between the book's known pages",
   "ui.fixes.image-pages.way.shape": "as the archive names its images",
   "ui.fixes.image-pages.way.list": "from the book's list of images",
+  "ui.fixes.image-pages.way.address": "from the book's address, as the archive gives an image's link",
   "ui.fixes.image-pages.kept": "  {source} · {title}: image {image} — {why}; stays as it is",
   "ui.fixes.image-pages.kept.none": "  {source} · {title}: {why}; stays as it is",
   "ui.fixes.image-pages.kept.user": "the user's own source",
