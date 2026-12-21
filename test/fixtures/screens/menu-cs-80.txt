@@ -80,6 +80,7 @@ Opravy: co v tomto výzkumu zanechaly dřívější verze stromu nebo dřívěj�
                 nenalezeno
   child-occupations · Povolání dětí, která jsou jen sloupcem formuláře — nic
                       nenalezeno
+  image-pages · Prameny s odkazem na knihu, ne na snímek — nic nenalezeno
 Enter vrátí do nabídky. 
 
 -----

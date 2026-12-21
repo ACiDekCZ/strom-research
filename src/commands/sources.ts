@@ -1,5 +1,6 @@
 // source · cite · repo · recordset · place — where the evidence comes from.
 
+import { bookLinkOf, type BookLink } from "../core/imagepages.ts";
 import { stricterThanList } from "../core/floor.ts";
 import { opLine } from "../core/proposals.ts";
 import { browserOnlyAccess, browserOnlyArchive } from "../core/byhand.ts";
@@ -159,6 +160,20 @@ function editOptions(options: CommandDef["options"], extra: NonNullable<CommandD
 }
 
 /**
+ * A source written with its book's address at the archive, not the page of the image its entry is on (1221: the Strom
+ * app opens the book's first image): said, with that page when strom knows it for certain — never refused.
+ */
+function bookLinkLine(l: BookLink | undefined): string | undefined {
+  if (!l) return undefined;
+  const what = `${l.source} links the book at the archive, not the image its entry is on`;
+  if ("url" in l.page) return `${what} — the image's page: strom source edit ${l.source} --url "${l.page.url}"`;
+  return `${what}: its --url is the page of ${l.image !== undefined ? `image ${l.image}` : "its image"} in the archive's viewer (the address with the image in it), when it is at hand`;
+}
+
+const bookLinkData = (l: BookLink | undefined) => (l ? { bookLink: { ...(l.image !== undefined ? { image: l.image } : {}), ...("url" in l.page ? { page: l.page.url } : {}) } } : {});
+
+
+/**
  * A book registered twice is fetched twice (every image asked of the archive again): a link another book of the
  * research has is refused, pointing to that book — unless --again says why this is another book (then kept on it).
  */
@@ -282,7 +297,8 @@ register(
         (id) => `+${id} source "${truncate(args[0]!, 60)}"${media.length ? ` on ${media.join(" ")}` : ""}`,
         media,
       );
-      return { text: lines(written(tree), overlapLine(src), joinedNote(merged.joined), clipNote(tree, src), transcriptNote(tree, src), "", `cite it: strom cite <event> ${src.id} --locator "…"`), data: { source: src, ...(locatorOverlap(src) ? { locatorOverlap: locatorOverlap(src) } : {}) } };
+      const link = src.url ? bookLinkOf(tree, src) : undefined;
+      return { text: lines(written(tree), overlapLine(src), joinedNote(merged.joined), clipNote(tree, src), transcriptNote(tree, src), bookLinkLine(link), "", `cite it: strom cite <event> ${src.id} --locator "…"`), data: { source: src, ...(locatorOverlap(src) ? { locatorOverlap: locatorOverlap(src) } : {}), ...bookLinkData(link) } };
     },
   },
   {
@@ -1086,7 +1102,9 @@ register(
             ...(freed.length ? [`cited by no source now: ${freed.join(", ")} — withdrawn if wrongly registered: strom media retract ${freed[0]} --reason "…"`] : []),
           ]
         : [];
-      return { text: lines(written(tree), where ? overlapLine(s) : undefined, joinedNote(joined), media.length ? clipNote(tree, s) : undefined, media.length || clips.length ? transcriptNote(tree, s) : undefined, ...offLines, proposed?.line), data: { source: s, ...(removed.length ? { removed } : {}), ...(proposed ? { proposal: proposed } : {}), ...(where ? { locatorOverlap: where } : {}) } };
+      // an address, an image or a clip given now: the book's address said, with the image's page when known
+      const link = opts.url !== undefined || media.length || clips.length || opts.image !== undefined ? bookLinkOf(tree, s) : undefined;
+      return { text: lines(written(tree), where ? overlapLine(s) : undefined, joinedNote(joined), media.length ? clipNote(tree, s) : undefined, media.length || clips.length ? transcriptNote(tree, s) : undefined, ...offLines, proposed?.line, bookLinkLine(link)), data: { source: s, ...(removed.length ? { removed } : {}), ...(proposed ? { proposal: proposed } : {}), ...(where ? { locatorOverlap: where } : {}), ...bookLinkData(link) } };
     },
   },
   {

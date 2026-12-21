@@ -23,7 +23,7 @@ export function publicPage(address: string | undefined): string | undefined {
 }
 
 /** Whether `more` is the same page as `less`, said more exactly: the same site, its address going on from it. */
-function goesOn(more: URL, less: URL): boolean {
+export function goesOn(more: URL, less: URL): boolean {
   if (more.origin !== less.origin || more.href === less.href) return false;
   const path = less.pathname.replace(/\/+$/u, "");
   if (more.pathname.replace(/\/+$/u, "") === path) return !less.search && !less.hash && !!(more.search || more.hash);
