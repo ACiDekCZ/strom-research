@@ -5615,7 +5615,28 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     note: (text) => noteLive(root, text),
     track,
     head: headHere,
-    busy: () => writing ?? (adopting ? "adopting" : personWriting),
+    turn: (what, ms, gone) => {
+      const hold = () => {
+        personWriting = what;
+        personSince = Date.now();
+        personLast = personSince;
+      };
+      if (!mustWait()) {
+        hold();
+        return Promise.resolve("go");
+      }
+      noteLive(root, `${what} of the Strom app here waits for its turn (${othersWrite() ? holdingNow() : "other writes of the app's waited"}${turns.length ? `, ${turns.length} before it` : ""})`);
+      return new Promise((resolve) =>
+        waitTurn({
+          until: Date.now() + ms,
+          gone,
+          then: (how) => {
+            if (how === "go") hold();
+            resolve(how);
+          },
+        }),
+      );
+    },
     hold: (what) => {
       personWriting = what;
       personSince = what === undefined ? undefined : Date.now();
@@ -7325,6 +7346,49 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    */
   const holdingKind = (holder: LockInfo | undefined = liveHolder(path.join(root, ".strom", "tree.lock"))): "send" | "adoption" | "write" | "compact" | "strom" =>
     writing ? "send" : adopting ? "adoption" : personWriting ? "write" : holder?.yields ? "compact" : "strom";
+  /** A send or an adoption being written, another write of the person's: what a write of the app's waits for. */
+  const othersWrite = () => !!(writing || adopting || personWriting);
+  /**
+   * The writes of the app's waiting for one another, in the order they came (1221 N1: two waiting writes of one task,
+   * marked sent and taken back, written the other way round when each asked again by itself): only the first one goes
+   * once nothing holds the research, and it holds it at once (its `then` sets what it writes before the next is asked);
+   * a write that comes while any waits stands behind them. One gone (the app stopped waiting) leaves the line wherever it
+   * stands, nothing written; one past its wait: busy.
+   */
+  interface Turn {
+    until: number;
+    gone: () => boolean;
+    then: (how: "go" | "busy" | "gone") => void;
+  }
+  const turns: Turn[] = [];
+  let turnTimer: NodeJS.Timeout | undefined;
+  const nextTurns = () => {
+    turnTimer = undefined;
+    const tell = (t: Turn, how: "go" | "busy" | "gone") => {
+      try {
+        t.then(how);
+      } catch (e) {
+        noteLive(root, `a write of the app's failed: ${errorText(e)}`);
+      }
+    };
+    for (const t of turns.filter((x) => x.gone())) {
+      turns.splice(turns.indexOf(t), 1);
+      tell(t, "gone");
+    }
+    while (turns.length && !othersWrite()) tell(turns.shift()!, "go");
+    const now = Date.now();
+    for (const t of turns.filter((x) => now >= x.until)) {
+      turns.splice(turns.indexOf(t), 1);
+      tell(t, "busy");
+    }
+    if (turns.length) turnTimer = setTimeout(nextTurns, 150).unref();
+  };
+  /** Whether a write of the app's that comes now waits: the research held, or others wait before it. */
+  const mustWait = () => othersWrite() || turns.length > 0;
+  const waitTurn = (t: Turn) => {
+    turns.push(t);
+    if (!turnTimer) turnTimer = setTimeout(nextTurns, 150).unref();
+  };
   const WRITE_RETRY_S = 5;
   interface AppWrite {
     /** What it is (said in live.log). */
@@ -7513,27 +7577,28 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       // a send or an adoption being written, another write of the person's: waited for (the app's patience), then this
       // one written — asked again by what the research is now (its head, what it holds); still held: busy, said with
       // what holds the research and since when (in live.log beside the 503)
-      const othersWrite = () => !!(writing || adopting || personWriting);
-      if (!reads && othersWrite()) {
+      // (in the order they came: behind any write of the app's that waits already, 1221 N1)
+      if (!reads && mustWait()) {
         const until = Date.now() + appWaitMs(how.patience ?? (how.codes === MATERIAL_CODES ? APP_WAIT_LONG_MS : APP_WAIT_MS));
-        const held = holdingNow();
+        const held = othersWrite() ? holdingNow() : "other writes of the app's waited";
+        // said in live.log: what a write waited for (and the order the writes came in)
+        noteLive(root, `${how.what} waits for its turn (${held}${turns.length ? `, ${turns.length} before it` : ""})`);
         let gone = false;
         res.once("close", () => {
           if (!res.writableFinished) gone = true;
         });
-        const again = () =>
-          safely(req, res, () => {
-            if (gone) return noteLive(root, `${how.what} was not written: the app stopped waiting while ${held}`);
-            if (othersWrite()) {
-              if (Date.now() >= until) return busy(`the research is busy (${holdingNow()}) — ask again in a moment`);
-              setTimeout(again, 150).unref();
-              return;
-            }
-            asked = how.ask(Tree.open(root, env), body);
-            if ("code" in asked) return reply(asked.code, saidOf(Tree.open(root, env), asked.body));
-            start(asked);
-          });
-        setTimeout(again, 150).unref();
+        waitTurn({
+          until,
+          gone: () => gone,
+          then: (now) =>
+            safely(req, res, () => {
+              if (now === "gone") return noteLive(root, `${how.what} was not written: the app stopped waiting while ${held}`);
+              if (now === "busy") return busy(`the research is busy (${othersWrite() ? holdingNow() : "other writes of the app's waited before it"}) — ask again in a moment`);
+              asked = how.ask(Tree.open(root, env), body);
+              if ("code" in asked) return reply(asked.code, saidOf(Tree.open(root, env), asked.body));
+              start(asked);
+            }),
+        });
         return;
       }
       start(asked);

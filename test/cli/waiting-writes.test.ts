@@ -370,6 +370,57 @@ test("the bridge: a write of the app's waits for a send being written and is wri
   }
 });
 
+test("the bridge: writes of the app's that wait for a send are written in the order they came — a request marked sent and taken back while a send is written ends taken back, and the other way round (1221 N1)", bridged, async () => {
+  const w = await world();
+  Object.assign(w.env, { STROM_SYNC_ANSWER_MS: "300", STROM_LOCK_WAIT_MS: "20000", STROM_SYNC_RETRY_MS: "300", STROM_APP_WAIT_MS: "15000" });
+  const info = (await w.ok(["live", "start", "--json"])).json;
+  const lock = path.join(w.cwd, ".strom", "tree.lock");
+  const log = path.join(w.cwd, ".strom", "live.log");
+  const given = path.join(w.dir, "given.ged");
+  // until live.log says n writes of T4 waited (each a line as it comes); a budget, never a pace
+  const waited = async (n: number) => {
+    const by = Date.now() + 15_000;
+    const count = () => (fs.readFileSync(log, "utf8").match(/T0004 sent waits for its turn \(the send R/gu) ?? []).length;
+    while (count() < n) {
+      assert.ok(Date.now() < by, `${n} waiting writes of T4 not said in live.log:\n${fs.readFileSync(log, "utf8")}`);
+      await new Promise((r) => setTimeout(r, 50));
+    }
+  };
+  try {
+    let lines = 0;
+    // a send held by another strom, two writes of one task asked meanwhile (the first, then the second): the second wins
+    for (const [i, [first, second]] of ([["sent", "unsent"], ["unsent", "sent"], ["sent", "unsent"]] as const).entries()) {
+      await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
+      fs.writeFileSync(lock, JSON.stringify({ pid: process.pid, host: os.hostname(), at: new Date().toISOString(), owner: "a test" }));
+      const sync = post(`${info.url}/sync`, fs.readFileSync(given, "utf8").replace(/(1 NAME Kryštof \/[^\n]*\n(?:[2-9].*\n)*)/u, `$11 OCCU mlynář ${i}\n`), app);
+      // the send being written (held by the lock; a read refused meanwhile says so): the first write waits for it, then
+      // the second behind it
+      const by = Date.now() + 15_000;
+      for (;;) {
+        const r = await get(`${info.url}/history/align`);
+        if (r.status === 503 && JSON.parse(r.body).holding === "send") break;
+        assert.ok(Date.now() < by, `the send never held the research: ${r.status} ${r.body}`);
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      const a = post(`${info.url}/waiting/T0004`, JSON.stringify({ do: first }), app);
+      await waited(++lines);
+      const b = post(`${info.url}/waiting/T0004`, JSON.stringify({ do: second }), app);
+      await waited(++lines);
+      fs.rmSync(lock);
+      const [ra, rb, rs] = await Promise.all([a, b, sync]);
+      assert.equal(ra.status, 200, ra.body);
+      assert.equal(rb.status, 200, rb.body);
+      assert.ok([200, 202].includes(rs.status), rs.body);
+      assert.equal(!!(await task(w, "T4")).sent, second === "sent", `round ${i}: ${first} then ${second}, ${second} last — ${ra.body} | ${rb.body}`);
+      assert.match(JSON.parse(ra.body).head, /^[0-9a-f]{7,}$/u);
+    }
+  } finally {
+    fs.rmSync(lock, { force: true });
+    await w.ok(["live", "stop"]);
+    w.cleanup();
+  }
+});
+
 /** A book (B1) with its scan registered as image 7 (page 12 by its calibration): the scan's bytes. */
 async function bookScan(w: World): Promise<{ scan: Buffer; media: string; file: string }> {
   await w.ok(["recordset", "add", "Matrika Lhota N 1880–1900", "--kinds", "baptism", "--places", "Lhota", "--years", "1880-1900"]);

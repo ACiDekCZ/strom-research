@@ -49,9 +49,14 @@ export interface HereBridge {
   note: (text: string) => void;
   track: (child: ChildProcess) => void;
   head: () => string;
-  /** Another write of the app's, a send or an adoption being written: why (none: free). */
-  busy: () => string | undefined;
-  /** The write of a decision held (a name) or let go (undefined): nothing else of the app's written meanwhile. */
+  /**
+   * A decision's turn among the writes of the app's (a send, an adoption, another write being written; others waiting
+   * before it, in the order they came — 1221 N1): "go" once it is first and nothing holds the research, the decision
+   * then held already (what) so nothing else of the app's is written meanwhile; "busy" past ms; "gone" once gone() says
+   * the app stopped waiting (nothing written).
+   */
+  turn: (what: string, ms: number, gone: () => boolean) => Promise<"go" | "busy" | "gone">;
+  /** The write of a decision let go (undefined), after its turn: the next write of the app's goes. */
   hold: (what: string | undefined) => void;
   /** The window with a pairing's code (a test's stand-in; noticeByInput otherwise). */
   notice?: typeof noticeByInput;
@@ -152,14 +157,18 @@ export function hereRoutes(b: HereBridge): { answer: (req: http.IncomingMessage,
   /**
    * A decision (or several) written while nothing else of the app's writes: another one being written (a send, an
    * adoption, another decision) waited for within the app's own wait for its answer (HERE_WAIT_MS; as live.ts waits for a
-   * write of the app's, 21. 12.), then written; still held: busy, 503 as any write of the app's.
+   * write of the app's, 21. 12.), in its turn among the writes of the app's that wait (1221 N1), then written; still
+   * held: busy, 503 as any write of the app's; the app gone meanwhile: nothing written, no answer (1221 N2).
    */
-  const writing = async (what: string, fn: () => Promise<DecideAnswer>): Promise<DecideAnswer> => {
+  const writing = async (what: string, gone: () => boolean, fn: () => Promise<DecideAnswer>): Promise<DecideAnswer | undefined> => {
     const n = Number(b.env.STROM_APP_WAIT_MS);
-    const until = Date.now() + (b.env.STROM_APP_WAIT_MS !== undefined && Number.isFinite(n) && n >= 0 ? n : HERE_WAIT_MS);
-    while (b.busy() && Date.now() < until) await new Promise((r) => setTimeout(r, 150).unref());
-    if (b.busy()) return [503, said("ui.here.refused.busy", "research.busy", {}, { retry: 5 }), { "Retry-After": "5" }];
-    b.hold(what);
+    const turn = await b.turn(what, b.env.STROM_APP_WAIT_MS !== undefined && Number.isFinite(n) && n >= 0 ? n : HERE_WAIT_MS, gone);
+    // the app gone while the decision waited (1221 N2): nothing written, nobody to answer
+    if (turn === "gone") {
+      b.note(`${what} of the Strom app here was not written: the app stopped waiting`);
+      return undefined;
+    }
+    if (turn === "busy") return [503, said("ui.here.refused.busy", "research.busy", {}, { retry: 5 }), { "Retry-After": "5" }];
     try {
       return await fn();
     } finally {
@@ -167,7 +176,7 @@ export function hereRoutes(b: HereBridge): { answer: (req: http.IncomingMessage,
     }
   };
 
-  const action = (r: DeviceRequest, deviceId: string): DecideAnswer | Promise<DecideAnswer> => {
+  const action = (r: DeviceRequest, deviceId: string, gone: () => boolean): DecideAnswer | Promise<DecideAnswer | undefined> => {
     const [first, ...rest] = r.p.split("/");
     const parts = first === "device" ? rest : [];
     const unknown: DecideAnswer = [404, refusal("no such action of the app here", "device.unknown-action", { action: r.p.slice(0, 80) })];
@@ -202,22 +211,22 @@ export function hereRoutes(b: HereBridge): { answer: (req: http.IncomingMessage,
     if (what === "check" && raw && !more.length) {
       const id = checkTaskId(raw);
       if (!id) return [400, refusal("the path names a task by its ID: T0001", "device.id", { id: raw.slice(0, 40) })];
-      return writing(`check ${id}`, () => checkOne(tree, runner(), id, json));
+      return writing(`check ${id}`, gone, () => checkOne(tree, runner(), id, json));
     }
-    if (what === "decide" && !raw) return writing("decide", () => decideBulk(tree, runner(), json, defaults(), b.head));
+    if (what === "decide" && !raw) return writing("decide", gone, () => decideBulk(tree, runner(), json, defaults(), b.head));
     // a child moved after a decision of a hypothesis, or left where it is (spec 194 K5.1): as strom hypothesis move
     if (what === "hypothesis" && raw && more.length === 1 && more[0] === "move") {
       const m = /^H(\d{1,9})$/iu.exec(raw);
       if (!m) return [400, refusal("the path names a record by its ID: H0001", "device.id", { id: raw.slice(0, 40) })];
       const id = `H${m[1]!.padStart(4, "0")}`;
-      return writing(`move ${id}`, () => moveOne(tree, runner(), id, json));
+      return writing(`move ${id}`, gone, () => moveOne(tree, runner(), id, json));
     }
     if ((what === "conflict" || what === "hypothesis") && raw && !more.length) {
       const kind = what === "conflict" ? "X" : "H";
       const m = new RegExp(`^${kind}(\\d{1,9})$`, "iu").exec(raw);
       if (!m) return [400, refusal(`the path names a record by its ID: ${kind}0001`, "device.id", { id: raw.slice(0, 40) })];
       const id = `${kind}${m[1]!.padStart(4, "0")}`;
-      return writing(`decide ${id}`, () => decideOne(tree, runner(), kind, id, json, defaults()));
+      return writing(`decide ${id}`, gone, () => decideOne(tree, runner(), kind, id, json, defaults()));
     }
     return unknown;
   };
@@ -241,12 +250,22 @@ export function hereRoutes(b: HereBridge): { answer: (req: http.IncomingMessage,
       sawDevice(b.env, device);
       const identity = wantsIdentity(r);
       const reply = ([status, body, headers]: DecideAnswer) => send(res, 200, sealResponse(key, device.id, envelope.n, responseOf(status, { "Content-Type": "application/json; charset=utf-8", ...(headers ?? {}) }, Buffer.from(JSON.stringify(body)), { identity })));
-      const got = action(r, device.id);
-      if (Array.isArray(got)) return reply(got);
-      got.then(reply, (e: unknown) => {
-        b.note(`a request of the Strom app here failed: ${(e as Error).message}`);
-        reply([500, said("ui.here.refused.failed", "device.failed")]);
+      // the app stopped waiting for its answer (its own time limit, closed): a decision still waiting is not written (1221 N2)
+      let gone = false;
+      res.once("close", () => {
+        if (!res.writableFinished) gone = true;
       });
+      const got = action(r, device.id, () => gone);
+      if (Array.isArray(got)) return reply(got);
+      got.then(
+        (a) => {
+          if (a) reply(a);
+        },
+        (e: unknown) => {
+          b.note(`a request of the Strom app here failed: ${(e as Error).message}`);
+          reply([500, said("ui.here.refused.failed", "device.failed")]);
+        },
+      );
     });
 
   // ——— the person's list ———

@@ -234,7 +234,7 @@ test("GET device/here says windowClosed once the window of the pairing waiting w
   let stop = () => {};
   try {
     const root = await world.withTree("Lhotákovi");
-    const here = hereRoutes({ root, env: world.env, note: () => {}, track: () => {}, head: () => "", busy: () => undefined, hold: () => {}, notice: w.notice });
+    const here = hereRoutes({ root, env: world.env, note: () => {}, track: () => {}, head: () => "", turn: async () => "go", hold: () => {}, notice: w.notice });
     stop = here.stop;
     server = http.createServer((req, res) => {
       const [, , sub, act, rest] = (req.url ?? "").split("?")[0]!.split("/");
