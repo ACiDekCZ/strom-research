@@ -186,12 +186,13 @@ export function listTasks(tree: Tree): Map<string, string> {
 /**
  * What noting the lists of so many books takes (an estimate, said as one): a session of the agent for each instruction
  * (its brief read, the work) and for each book one page loaded at a person's pace, a script run, two short commands —
- * measured on a run of an agent of the size strom gives these (1221).
+ * measured on a run of a real agent (21 December 2026: two books of 131 and 266 images in one session, 56 s, $0.45),
+ * with some margin for a longer session (each book adds to what the agent carries).
  */
-export const LIST_SESSION_MIN = 3;
-export const LIST_BOOK_MIN = 1;
-export const LIST_SESSION_USD = 0.6;
-export const LIST_BOOK_USD = 0.15;
+export const LIST_SESSION_MIN = 1;
+export const LIST_BOOK_MIN = 0.5;
+export const LIST_SESSION_USD = 0.3;
+export const LIST_BOOK_USD = 0.1;
 
 export function listEstimate(books: number): { books: number; sessions: number; pages: number; minutes: number; usd: string } {
   const sessions = Math.ceil(books / BOOKS_PER_TASK);
