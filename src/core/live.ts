@@ -9856,8 +9856,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    * the last 100 years). strom's find in houses researched — {house | houses: [...], find: true, check?: true, preview?,
    * top?}: strom house family find --yes — {hypotheses: [{house, hypothesis, item}], tasks: [{house, task, made}],
    * skipped: [{house, reasonCode: house.family.none | house.family.unresearched | house.unknown}], estimate: {minutes,
-   * usd?, measured}, head, parent}; preview: nothing written — {preview: true, houses, alive, skipped, hypotheses: N,
-   * tasks: N, estimate}. 400 house.body, 409 house.archive, 503 busy.
+   * usd?, measured}, head, parent}; preview: nothing written — {preview: true, houses: ["A…"] (something new, no check
+   * alive), alive: ["A…"] (its check alive: the hypotheses join it), skipped, hypotheses: N, tasks: N, estimate}, the
+   * houses as lists like the other previews of several houses. 400 house.body, 409 house.archive, 503 busy.
    */
   const houseFamilyWrite = (): AppWrite => {
     let before = "";

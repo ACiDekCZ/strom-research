@@ -278,6 +278,14 @@ test("the family of a house found after its research where the agent wrote each 
     assert.equal(seen.code, 0, said(seen));
     assert.equal(seen.json.preview, true, seen.out);
     assert.equal(seen.json.hypotheses, 2);
+    // the house's check made at the close of its research lives: the hypotheses join it — no new task and no minutes,
+    // and the preview says why (1221: "tasks: 0, 0 min" with finds read as nothing to do)
+    assert.deepEqual([seen.json.houses, seen.json.alive, seen.json.tasks, seen.json.estimate.minutes], [[], [h9], 0, 0]);
+    const text = await w.run(["house", "family", "find", h9, "--preview"], AGENT);
+    assert.match(text.out, new RegExp(`a check alive already \\(the hypotheses join it, no new task\\): ${h9}`, "u"));
+    // without the check: the house gets its hypotheses alone, a house of its own (not alive)
+    const plain = await w.run(["house", "family", "find", h9, "--preview", "--without-check", "--json"], AGENT);
+    assert.deepEqual([plain.json.houses, plain.json.alive, plain.json.hypotheses, plain.json.tasks], [[h9], [], 2, 0]);
     assert.equal(open(w).list<Hypothesis>("hypothesis").length, files);
     // the find itself stays the person's
     assert.equal((await w.run(["house", "family", "find", h9, "--yes"], AGENT)).code, 4);
@@ -363,7 +371,9 @@ test("the family of a house in the app: POST /houses/resident links and decides 
       const head = (await request(`${url}/status`)).body.head;
       const preview = await request(`${url}/houses/family`, "POST", { houses: [h9, k21], find: true, preview: true });
       assert.equal(preview.status, 200, JSON.stringify(preview.body));
-      assert.deepEqual([preview.body.preview, preview.body.houses, preview.body.alive, preview.body.hypotheses, preview.body.tasks], [true, 1, 1, 0, 0]);
+      // the houses as lists, as the app reads every preview of several houses (houses-ui count = houses + alive): its
+      // check alive, so alive — no new task, nothing more to pay
+      assert.deepEqual([preview.body.preview, preview.body.houses, preview.body.alive, preview.body.hypotheses, preview.body.tasks], [true, [], [h9], 0, 0]);
       assert.deepEqual(preview.body.skipped, [{ house: k21, reasonCode: "house.family.unresearched" }]);
       assert.equal((await request(`${url}/status`)).body.head, head);
       const find = await request(`${url}/houses/family`, "POST", { house: k21, find: true });

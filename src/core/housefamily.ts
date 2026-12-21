@@ -491,9 +491,13 @@ export interface FamilyFindOut {
   hypotheses: { house: string; hypothesis: string; item: string }[];
   tasks: { house: string; task: string; made: boolean }[];
   skipped: { house: string; reasonCode: string }[];
-  /** The houses taken, and those of them with a check alive (a preview's). */
-  houses: number;
-  alive: number;
+  /**
+   * A preview's houses, as the other previews of several houses (the app reads them so): those that get something new
+   * and no check of theirs alive (houses), those whose check lives already — the new hypotheses join it, no new task,
+   * nothing more to pay (alive). A house skipped is in neither.
+   */
+  houses: string[];
+  alive: string[];
   /** A preview: how many hypotheses and tasks it would write. */
   count?: { hypotheses: number; tasks: number };
   estimate: { minutes: number; usd?: number; measured: boolean };
@@ -506,7 +510,7 @@ export interface FamilyFindOut {
  * preview: nothing written, what it would write counted, and what its checks would take.
  */
 export function familyFind(tree: Tree, refs: string[], opts: { check: boolean; preview?: boolean; top?: boolean; perCheck: { minutes: number; usd?: number; measured: boolean } }): FamilyFindOut {
-  const out: FamilyFindOut = { hypotheses: [], tasks: [], skipped: [], houses: 0, alive: 0, estimate: { minutes: 0, measured: opts.perCheck.measured } };
+  const out: FamilyFindOut = { hypotheses: [], tasks: [], skipped: [], houses: [], alive: [], estimate: { minutes: 0, measured: opts.perCheck.measured } };
   const rows = houseRows(tree, { on: true });
   const asked = new Date().toISOString();
   let would = 0;
@@ -527,9 +531,7 @@ export function familyFind(tree: Tree, refs: string[], opts: { check: boolean; p
       out.skipped.push({ house: key, reasonCode: "house.family.unresearched" });
       continue;
     }
-    out.houses++;
     const live = liveFamilyCheck(tree, row.id);
-    if (live) out.alive++;
     if (opts.preview) {
       const finds = findFamily(tree, row).length;
       const open = unchecked(tree, row.id).length;
@@ -537,6 +539,7 @@ export function familyFind(tree: Tree, refs: string[], opts: { check: boolean; p
         out.skipped.push({ house: key, reasonCode: "house.family.none" });
         continue;
       }
+      (opts.check && live ? out.alive : out.houses).push(row.id);
       would += finds;
       if (opts.check && !live && finds + open) checks++;
       continue;
