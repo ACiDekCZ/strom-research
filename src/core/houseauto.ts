@@ -51,6 +51,7 @@ import { now, type Tree } from "./tree.ts";
 import { unreadClaimLine, unreadWebClaims } from "./houseunread.ts";
 import { houseLocated } from "./housefind.ts";
 import { FAMILY_CHECK_MINUTES, familyCheckTask, forFamilyCheck, writeFamilyFinds } from "./housefamily.ts";
+import { linkSure } from "./housepeople.ts";
 import { extendWay, historyDoneOf, houseWindowOf, liveHistoryOf, recordWindows, type ExtendDir } from "./housewindow.ts";
 
 /** How many groups of houses raised by themselves are open at once (their municipalities' tasks besides). */
@@ -912,10 +913,11 @@ export function houseTaskDone(tree: Tree, t: Task, settings: Settings = new Sett
   });
 }
 
-/** After a house's research: strom's find of its family written, a check of each house with hypotheses unchecked (spec 145 T34). */
+/** After a house's research: who is a person of the tree for certain linked (spec 145 T36), strom's find of its family written, a check of each house with hypotheses unchecked (spec 145 T34). */
 function houseFamilyAfter(tree: Tree, t: Task): void {
   const own = new Set(housesOfTask(t));
   for (const row of houseRows(tree, { on: true }).filter((r) => !!r.id && own.has(r.id))) {
+    linkSure(tree, row);
     writeFamilyFinds(tree, row);
     familyCheckTask(tree, row.id!, t.asked ? { asked: new Date().toISOString() } : {});
   }

@@ -60,6 +60,11 @@ const HOUSE_SOURCES: Spec = { t: "array", of: { source: R("source"), page: S({ m
 const HOUSE_ITEM = { id: S({ req: true, max: 12 }), origin: S({ req: true, enum: HOUSE_ORIGINS }), at: S({ max: 40 }) };
 /** A date of a house as the record gives it: a year, a year and a month, a day ("1781", "1868-05"). */
 const HOUSE_DATE = S({ max: 40 });
+/** How an item is a person of the tree, and the user's word that it is not one (spec 145 T36). */
+const HOUSE_LINKED = {
+  link: { t: "object", of: { by: S({ req: true, enum: ["research", "user"] }), at: S({ req: true, max: 40 }), why: { t: "strings" } } },
+  unlinked: { t: "object", of: { at: S({ req: true, max: 40 }), persons: { t: "strings", req: true } } },
+} satisfies Record<string, Spec>;
 
 export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
   house: {
@@ -87,8 +92,8 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
       },
     },
     timeline: { t: "array", req: true, of: { ...HOUSE_ITEM, date: HOUSE_DATE, kind: S({ req: true, enum: HOUSE_EVENT_KINDS }), text: S({ req: true, max: 1000 }), certainty: S({ req: true, enum: HOUSE_CERTAINTIES }), sources: HOUSE_SOURCES, material: R("input") } },
-    holders: { t: "array", req: true, of: { ...HOUSE_ITEM, name: S({ req: true, max: 200 }), person: R("person"), from: HOUSE_DATE, to: HOUSE_DATE, how: S({ req: true, enum: HOUSE_HOLDER_HOWS }), certainty: S({ req: true, enum: HOUSE_CERTAINTIES }), sources: HOUSE_SOURCES } },
-    residents: { t: "array", req: true, of: { ...HOUSE_ITEM, name: S({ req: true, max: 200 }), person: R("person"), role: S({ req: true, enum: HOUSE_RESIDENT_ROLES }), from: HOUSE_DATE, to: HOUSE_DATE, certainty: S({ enum: HOUSE_CERTAINTIES }), sources: HOUSE_SOURCES } },
+    holders: { t: "array", req: true, of: { ...HOUSE_ITEM, name: S({ req: true, max: 200 }), person: R("person"), ...HOUSE_LINKED, from: HOUSE_DATE, to: HOUSE_DATE, how: S({ req: true, enum: HOUSE_HOLDER_HOWS }), certainty: S({ req: true, enum: HOUSE_CERTAINTIES }), sources: HOUSE_SOURCES } },
+    residents: { t: "array", req: true, of: { ...HOUSE_ITEM, name: S({ req: true, max: 200 }), person: R("person"), ...HOUSE_LINKED, role: S({ req: true, enum: HOUSE_RESIDENT_ROLES }), from: HOUSE_DATE, to: HOUSE_DATE, certainty: S({ enum: HOUSE_CERTAINTIES }), sources: HOUSE_SOURCES } },
     look: {
       t: "object",
       of: {
@@ -374,6 +379,8 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
         certainty: S({ req: true, enum: HOUSE_CERTAINTIES }),
         sources: HOUSE_SOURCES,
         check: { t: "object", of: { task: R("task", true), outcome: S({ enum: HOUSE_FAMILY_OUTCOMES }), at: S(), text: S({ max: 1000 }) } },
+        aside: { t: "object", of: { person: R("person", true), at: S({ req: true }), task: { t: "object", of: { id: R("task", true), state: S({ req: true, enum: TASK_STATES }) } } } },
+        linked: R("person"),
       },
     },
   },

@@ -1,0 +1,20 @@
+{
+  "about": "Words that tell who the husband or wife of someone of a house's history is from what a record says beside a name (\"Jan Lhoták st., cottager (husband of Anna née Vrbová)\"). Compared folded (no accents, lower case), as whole words. spouse: a husband, a wife, a widower, a widow, in every case of the word — the capitalized words after one are the spouse's name. between: the small words that may stand between it and the name. born: the birth surname follows. several: a name that begins with one of these is of several people or of somebody's child or heir, never one person of the name after it. elder, younger: which of two namesakes the name says. child: somebody's son or daughter, of whom the name and the years alone tell nothing (named after the father). and: a word joining two people.",
+  "spouse": {
+    "cs": ["manžel", "manžela", "manželovi", "manželem", "manželka", "manželky", "manželce", "manželku", "manželkou", "muž", "muže", "mužem", "žena", "ženy", "ženě", "ženu", "ženou", "choť", "chotě", "choti", "chotí", "vdovec", "vdovce", "vdovcem", "vdova", "vdovy", "vdovou", "ovdověl", "ovdověla"],
+    "sk": ["manžel", "manželom", "manželka", "manželkou", "muž", "mužom", "vdovec", "vdova"],
+    "de": ["ehemann", "ehemannes", "ehefrau", "ehegatte", "ehegattin", "gatte", "gatten", "gattin", "mann", "frau", "weib", "eheweib", "witwer", "witwe", "wittwe", "wwe", "verheiratet", "verh"],
+    "en": ["husband", "wife", "spouse", "widower", "widow", "married"],
+    "pl": ["mąż", "męża", "mężem", "żona", "żony", "żonie", "żoną", "małżonek", "małżonka", "małżonki", "małżonką", "wdowiec", "wdowa"],
+    "la": ["uxor", "uxoris", "uxore", "maritus", "mariti", "conjux", "coniux", "viduus", "vidua"],
+    "fr": ["mari", "époux", "épouse", "femme", "veuf", "veuve"],
+    "ru": ["муж", "мужа", "мужем", "жена", "жены", "женой", "супруг", "супруга", "супругой", "вдовец", "вдова"]
+  },
+  "between": ["po", "of", "to", "von", "des", "der", "mit", "jeho", "její", "seine", "seiner", "ihr", "his", "her", "the", "de", "du", "d", "s", "se", "z", "ejus", "eius", "его", "её", "ее"],
+  "born": ["roz", "rozený", "rozená", "rozené", "rozenou", "nar", "geb", "geboren", "geborene", "geborenen", "geborner", "gebohrene", "née", "né", "born", "ur", "urodzona", "nata", "natus", "ур", "урожденная", "урождённая"],
+  "several": ["děti", "dítě", "sirotci", "sirotek", "dědici", "dědicové", "dědic", "dědička", "sourozenci", "bratři", "bratr", "sestry", "sestra", "manželé", "rodina", "rod", "syn", "synové", "dcera", "dcery", "rodiče", "otec", "matka", "vnuk", "vnučka", "pozůstalí", "kinder", "kind", "erben", "erbe", "erbin", "geschwister", "brüder", "bruder", "schwester", "eheleute", "familie", "sohn", "söhne", "tochter", "töchter", "waisen", "waise", "vater", "mutter", "children", "child", "heirs", "heir", "siblings", "brothers", "brother", "sisters", "sister", "family", "son", "sons", "daughter", "daughters", "orphans", "orphan", "parents", "father", "mother", "dzieci", "dziecko", "spadkobiercy", "rodzeństwo", "bracia", "brat", "siostra", "małżonkowie", "rodzina", "córka", "synowie", "sieroty", "ojciec", "liberi", "filius", "filia", "haeredes", "heredes", "дети", "сын", "дочь", "наследники", "семья", "брат", "сестра", "вдовы"],
+  "elder": ["st", "starší", "starsza", "starszy", "sen", "senior", "ält", "ältere", "älterer", "elder", "sr", "старший"],
+  "younger": ["ml", "mladší", "jun", "jr", "junior", "jüngere", "jüngerer", "younger", "mł", "młodszy", "młodsza", "младший"],
+  "child": ["syn", "synek", "dcera", "dcerka", "dítě", "děťátko", "dcéra", "dieťa", "sohn", "söhnchen", "tochter", "töchterlein", "kind", "son", "daughter", "child", "infant", "córka", "dziecko", "filius", "filia", "infans", "fils", "fille", "enfant", "сын", "дочь", "ребенок", "младенец"],
+  "and": ["a", "i", "und", "u", "and", "et", "y", "e", "и"]
+}

@@ -1441,6 +1441,13 @@ export interface HypothesisHouse {
   sources?: HouseSource[];
   /** Its check: the task (T…), and once done what it found, when, in words. */
   check?: { task: string; outcome?: HouseFamilyOutcome; at?: string; text?: string };
+  /**
+   * Put aside as its item is a person of the tree (spec 145 T36; the hypothesis retracted, nothing decided): who, when,
+   * and the check dropped with it as it was. Opened again when the link is taken back. Optional.
+   */
+  aside?: { person: string; at: string; task?: { id: string; state: Task["state"] } };
+  /** Decided by linking its item to this person (P…): opened again when the link is taken back. Optional. */
+  linked?: string;
 }
 
 /** One link of a decided variant the person's decision wrote on the tree (Hypothesis.wrote). */
@@ -1656,6 +1663,9 @@ export const HOUSE_EVENT_KINDS = ["built", "rebuilt", "fire", "flood", "transfer
 export const HOUSE_HOLDER_HOWS = ["purchase", "inheritance", "marriage", "auction", "allotment", "other"] as const;
 /** What a resident was in the house. */
 export const HOUSE_RESIDENT_ROLES = ["farmer", "retired", "lodger", "servant", "tenant", "other"] as const;
+/** What tells that a holder or a resident is a person of the tree (spec 145 T36), in the order it is said. */
+export const HOUSE_PERSON_WHYS = ["name", "spouse", "house", "town", "years"] as const;
+export type HousePersonWhy = (typeof HOUSE_PERSON_WHYS)[number];
 /** How the house was put on the map: by its number today, a cadastral map, an old map, a description. */
 export const HOUSE_LOCATION_HOWS = ["today-number", "cadastre", "old-map", "description", "other"] as const;
 /** The kinds of maps of a house: the cadastre, a military survey, an orthophoto (today's, the 1950s'), other. */
@@ -1717,10 +1727,30 @@ export interface HouseEvent extends HouseItem {
   material?: string;
 }
 
+/**
+ * How a holder or a resident came to be a person of the tree, when not written with it by an agent (spec 145 T36): strom
+ * itself told it for certain (research, with why), or the user said so — theirs is never changed by strom. Optional.
+ */
+export interface HouseLink {
+  by: "research" | "user";
+  at: string;
+  /** What told it (research only): HOUSE_PERSON_WHYS. */
+  why?: string[];
+}
+
+/** The user took a link of a holder or a resident back (spec 145 T36): strom never links it itself again. Optional. */
+export interface HouseUnlinked {
+  at: string;
+  /** Whom they said it is not (P…): never proposed for it again. */
+  persons: string[];
+}
+
 export interface HouseHolder extends HouseItem {
   name: string;
   /** The person of the tree, where it is one (P…): people off the tree are only named (K2.5). */
   person?: string;
+  link?: HouseLink;
+  unlinked?: HouseUnlinked;
   from?: string;
   to?: string;
   how: (typeof HOUSE_HOLDER_HOWS)[number];
@@ -1731,6 +1761,8 @@ export interface HouseHolder extends HouseItem {
 export interface HouseResident extends HouseItem {
   name: string;
   person?: string;
+  link?: HouseLink;
+  unlinked?: HouseUnlinked;
   role: (typeof HOUSE_RESIDENT_ROLES)[number];
   from?: string;
   to?: string;

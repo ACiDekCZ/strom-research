@@ -106,6 +106,8 @@ test("strom recordset pages through the connector: the list of the viewer's page
 
     const all = await w.ok(["recordset", "pages", "--connector", "--json"], AGENT);
     assert.deepEqual(all.json.done.map((d: { recordset: string; written: boolean; fixable: number }) => [d.recordset, d.written, d.fixable]), [["B0001", true, 4]]);
+    assert.match(all.err, /^B0001 1\/1 · 6 images$/mu, "a line after each book, on stderr: a run over many says where it is");
+    assert.doesNotMatch(all.out, /1\/1/u, "the result as it was");
     const book = (await w.ok(["recordset", "show", "B1", "--json"])).json.recordset;
     assert.equal(book.images, IMAGES, "the count from the connector's list of the book");
     assert.equal(book.imagePages.connector, "aron-lhota");

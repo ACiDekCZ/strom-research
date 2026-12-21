@@ -65,6 +65,7 @@ import { applyOrigins, originsDone, undoOrigins, type OriginMark } from "../core
 import { applyVerify, undoVerify, verifyDone, type VerifyItem } from "../core/verify.ts";
 import { applyNameStatus, nameStatusDone, undoNameStatus, type NameStatusFix } from "../core/namestatusfix.ts";
 import { applyContactResidences, contactResidencesDone, undoContactResidences, type ContactFix, type ContactLeft } from "../core/contactfix.ts";
+import { applyHousePeople, housePeopleDone, undoHousePeople, type HousePeopleFix } from "../core/housepeople.ts";
 import { applyHouseNumbers, houseNumbersDone, undoHouseNumbers, type HouseNumberFix, type HouseNumberLeft } from "../core/housenumberfix.ts";
 import { applyBookCounts, bookCountsDone, undoBookCounts, type BookCountFix } from "../core/bookcountfix.ts";
 import { applyImagePages, imagePagesDone, undoImagePages, type ImagePageFix, type ImagePageLeft } from "../core/imagepagefix.ts";
@@ -494,6 +495,20 @@ const REWRITERS: Record<string, Rewriter> = {
     askUndo: "Put the book's address back on the sources the fix gave an image's page?",
     fixed: (key, n, records) => `Fix ${key}: ${n === 1 ? "1 source links" : `${n} sources link`} the page of the image ${n === 1 ? "its" : "their"} entry is on instead of the book, in ${counted(records, "record")}`,
     undone: (key, n, left) => `Fix ${key}: undone, ${n === 1 ? "1 source links" : `${n} sources link`} the book again${left ? `, ${left} changed since left` : ""}`,
+  },
+  "house-people": {
+    // one holder or resident: the house, the item and its name, the person of the tree, what tells it
+    example: (t, item) => {
+      const r = item as HousePeopleFix;
+      return t("ui.fixes.house-people.example", { house: r.house, item: r.item, name: short(r.name), person: r.person, why: r.why.map((w) => t(`ui.fixes.house-people.why.${w}` as UIKey)).join(", ") });
+    },
+    apply: (tree, items, config) => applyHousePeople(tree, items as HousePeopleFix[], VERSION, config),
+    done: (tree) => housePeopleDone(tree).length,
+    undo: (tree, config) => undoHousePeople(tree, config),
+    ask: "Link the holders and residents of houses who are a person of the tree for certain to that person (their hypotheses of the family put aside)?",
+    askUndo: "Take back the links of holders and residents of houses the fix made?",
+    fixed: (key, n, records) => `Fix ${key}: ${n === 1 ? "1 holder or resident" : `${n} holders and residents`} of houses linked to the tree, in ${counted(records, "record")}`,
+    undone: (key, n, left) => `Fix ${key}: undone, ${n === 1 ? "1 holder or resident" : `${n} holders and residents`} of houses off the tree again${left ? `, ${left} changed since left` : ""}`,
   },
   "child-occupations": {
     // one fact: whose, which, the column's words, the age then, the record whose transcript keeps them
@@ -1175,8 +1190,14 @@ register(
       "them. Set right on the person's word\n" +
       "alone (free, also in an archive; one operation per source, one commit); strom fixes undo image-pages puts the book's\n" +
       "address back where the page is still as written.\n" +
+      "house-people — a holder or a resident of a house written with no person before strom 1.45.0 who is a person of the\n" +
+      "tree for certain: the given name and surname, and the spouse the record names, or their years and a fact of theirs in\n" +
+      "the house or the municipality — and nobody else it could be (since then strom links them itself after the\n" +
+      "house's research). Linked on the person's word alone (free, never in an archive), their open hypothesis of the family\n" +
+      "put aside; what the person decided and the last 100 years never touched. strom fixes undo house-people takes the\n" +
+      "links back and opens the hypotheses again.\n" +
       SET_RIGHT_HELP,
-    examples: ["strom fixes", "strom fixes show blind-reduced", "strom fixes show new-model", "strom fixes show participant-names", "strom fixes show app-shapes", "strom fixes show street-places", "strom fixes show edit-decisions", "strom fixes show woken-waits", "strom fixes show readers", "strom fixes show proven-originals", "strom fixes show origins", "strom fixes show verify-originals", "strom fixes show name-status", "strom fixes show contact-residences", "strom fixes show house-numbers", "strom fixes show book-counts", "strom fixes show again-waits", "strom fixes show child-occupations", "strom fixes show image-pages", "strom fixes --json"],
+    examples: ["strom fixes", "strom fixes show blind-reduced", "strom fixes show new-model", "strom fixes show participant-names", "strom fixes show app-shapes", "strom fixes show street-places", "strom fixes show edit-decisions", "strom fixes show woken-waits", "strom fixes show readers", "strom fixes show proven-originals", "strom fixes show origins", "strom fixes show verify-originals", "strom fixes show name-status", "strom fixes show contact-residences", "strom fixes show house-numbers", "strom fixes show book-counts", "strom fixes show again-waits", "strom fixes show child-occupations", "strom fixes show image-pages", "strom fixes show house-people", "strom fixes --json"],
     run: (ctx: Context) => {
       const tree = ctx.tree();
       const t: T = (key, values = {}) => ui(tree.lang, key, values);
@@ -1237,7 +1258,7 @@ register(
       "again, nor is a reading whose place was estimated once one of its places was read again.\n" +
       "participant-names, app-shapes, street-places, contact-residences, house-numbers, book-counts and image-pages read nothing: set right as shown (strom fixes show <check>), all or none, in one\n" +
       "operation and one commit, free, also in an archive; strom fixes undo <check> puts it back. So do edit-decisions,\n" +
-      "woken-waits, again-waits, child-occupations and readers, never in an archive (an agent's work); readers, proven-originals, origins, verify-originals and name-status are set right by themselves once,\n" +
+      "woken-waits, again-waits, child-occupations, house-people and readers, never in an archive (an agent's work); readers, proven-originals, origins, verify-originals and name-status are set right by themselves once,\n" +
       "run again only after strom fixes undo or reopen.\n" +
       SET_RIGHT_HELP,
     args: [{ name: "check", description: "the check (default: each that waits)" }],
@@ -1341,7 +1362,7 @@ register(
   },
   {
     path: ["fixes", "undo"],
-    summary: "Put back what a check that rewrites set right (participant-names, app-shapes, street-places, edit-decisions, woken-waits, readers, proven-originals, origins, verify-originals, name-status, contact-residences, house-numbers, book-counts, again-waits, child-occupations, image-pages): as it was before the fix (the person's own)",
+    summary: "Put back what a check that rewrites set right (participant-names, app-shapes, street-places, edit-decisions, woken-waits, readers, proven-originals, origins, verify-originals, name-status, contact-residences, house-numbers, book-counts, again-waits, child-occupations, image-pages, house-people): as it was before the fix (the person's own)",
     group: "history",
     tree: true,
     person: "Putting a fix back is the person's own decision, at their own terminal: never done by an agent",
@@ -1355,12 +1376,12 @@ register(
       "e-mails the fix added taken off the contact (contact-residences); each fact's house as it was (house-numbers); each\n" +
       "book's count of images taken off (book-counts); each task's wait of images as it was (again-waits); each\n" +
       "occupation of a child withdrawn back with its status (child-occupations); each source's address the book's again\n" +
-      "(image-pages) —\n" +
+      "(image-pages); each holder or resident of a house off the tree again, their hypothesis open (house-people) —\n" +
       "where it is still as the fix left it; one\n" +
       "changed since is left as it is and counted. One step of the history (one operation, one commit); the fix is then left as it is\n" +
-      "(strom fixes reopen asks again). Also in an archive (edit-decisions, woken-waits, readers, origins, verify-originals, name-status, again-waits and child-occupations not).",
+      "(strom fixes reopen asks again). Also in an archive (edit-decisions, woken-waits, readers, origins, verify-originals, name-status, again-waits, child-occupations and house-people not).",
     args: [{ name: "check", description: "the check, e.g. participant-names", required: true }],
-    examples: ["strom fixes undo participant-names", "strom fixes undo app-shapes", "strom fixes undo street-places", "strom fixes undo edit-decisions", "strom fixes undo readers", "strom fixes undo proven-originals", "strom fixes undo origins", "strom fixes undo verify-originals", "strom fixes undo name-status", "strom fixes undo contact-residences", "strom fixes undo house-numbers", "strom fixes undo book-counts", "strom fixes undo again-waits", "strom fixes undo child-occupations", "strom fixes undo image-pages"],
+    examples: ["strom fixes undo participant-names", "strom fixes undo app-shapes", "strom fixes undo street-places", "strom fixes undo edit-decisions", "strom fixes undo readers", "strom fixes undo proven-originals", "strom fixes undo origins", "strom fixes undo verify-originals", "strom fixes undo name-status", "strom fixes undo contact-residences", "strom fixes undo house-numbers", "strom fixes undo book-counts", "strom fixes undo again-waits", "strom fixes undo child-occupations", "strom fixes undo image-pages", "strom fixes undo house-people"],
     run: (ctx: Context, { args }) => {
       const tree = ctx.tree();
       const t: T = (key, values = {}) => ui(tree.lang, key, values);
