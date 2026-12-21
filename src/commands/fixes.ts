@@ -222,6 +222,10 @@ const nameSaid = (n: NameNote) => `${n.name}${n.note ? ` (${n.note})` : ""}`;
  */
 interface Rewriter {
   example(t: T, item: unknown): string;
+  /** More numbers of what was found, for its line (house-people: how many of each kind). */
+  counts?(items: unknown[]): Record<string, number>;
+  /** strom fixes show lists every one, not the first few. */
+  whole?: true;
   /** One it found and leaves as it is, with why (street-places). */
   left?(t: T, item: unknown): string;
   /** `towns`: a person's answers on bare numbers kept with it (street-places). */
@@ -500,15 +504,20 @@ const REWRITERS: Record<string, Rewriter> = {
     // one holder or resident: the house, the item and its name, the person of the tree, what tells it
     example: (t, item) => {
       const r = item as HousePeopleFix;
-      return t("ui.fixes.house-people.example", { house: r.house, item: r.item, name: short(r.name), person: r.person, why: r.why.map((w) => t(`ui.fixes.house-people.why.${w}` as UIKey)).join(", ") });
+      return t(r.off ? "ui.fixes.house-people.example.off" : "ui.fixes.house-people.example", { house: r.house, item: r.item, name: short(r.name), person: r.person, why: r.why.map((w) => t(`ui.fixes.house-people.why.${w}` as UIKey)).join(", ") });
     },
+    counts: (items) => {
+      const off = (items as HousePeopleFix[]).filter((r) => r.off).length;
+      return { link: items.length - off, off };
+    },
+    whole: true,
     apply: (tree, items, config) => applyHousePeople(tree, items as HousePeopleFix[], VERSION, config),
     done: (tree) => housePeopleDone(tree).length,
     undo: (tree, config) => undoHousePeople(tree, config),
-    ask: "Link the holders and residents of houses who are a person of the tree for certain to that person (their hypotheses of the family put aside)?",
-    askUndo: "Take back the links of holders and residents of houses the fix made?",
-    fixed: (key, n, records) => `Fix ${key}: ${n === 1 ? "1 holder or resident" : `${n} holders and residents`} of houses linked to the tree, in ${counted(records, "record")}`,
-    undone: (key, n, left) => `Fix ${key}: undone, ${n === 1 ? "1 holder or resident" : `${n} holders and residents`} of houses off the tree again${left ? `, ${left} changed since left` : ""}`,
+    ask: "Link the holders and residents of houses who are a person of the tree for certain to that person (their hypotheses of the family put aside), and make those linked by the name, municipality and years alone candidates again?",
+    askUndo: "Put the links of holders and residents of houses back as they were before the fix?",
+    fixed: (key, n, records) => `Fix ${key}: ${n === 1 ? "1 holder or resident" : `${n} holders and residents`} of houses set right (linked to the tree, or a candidate again), in ${counted(records, "record")}`,
+    undone: (key, n, left) => `Fix ${key}: undone, ${n === 1 ? "1 holder or resident" : `${n} holders and residents`} of houses as before${left ? `, ${left} changed since left` : ""}`,
   },
   "child-occupations": {
     // one fact: whose, which, the column's words, the age then, the record whose transcript keeps them
@@ -562,10 +571,11 @@ function told(lines: readonly Told[]): { all: string[]; brief: string[]; more: s
 
 /** A check that rewrites by rules: what it is, what it found, examples, what setting it right does and does not. */
 function rewriteDetail(t: T, s: FixState): string[] {
-  return rewriteTold(t, s).all;
+  return rewriteTold(t, s, true).all;
 }
 
-function rewriteTold(t: T, s: FixState): ReturnType<typeof told> {
+/** `whole`: every one found listed where the check does so (strom fixes show), else the first few. */
+function rewriteTold(t: T, s: FixState, whole = false): ReturnType<typeof told> {
   const f = s.found;
   const rewrites = f.rewrites ?? [];
   const towns = f.towns ?? [];
@@ -573,12 +583,13 @@ function rewriteTold(t: T, s: FixState): ReturnType<typeof told> {
   // a check applied by itself once (verify-originals): what it found then and set right, its examples
   const done = !rewrites.length && !f.unsplit && f.done?.count ? f.done : undefined;
   const shown: unknown[] = done ? done.items : rewrites;
+  const examples = whole && rewriterOf(id).whole ? shown.length : EXAMPLES;
   return told([
     [`${id} · ${t(`ui.fixes.${id}.name` as UIKey)} — ${stateText(t, s)}`, true],
     [t(`ui.fixes.${id}.what` as UIKey, { since: s.check.since }), false],
     [
       rewrites.length || f.unsplit
-        ? t(`ui.fixes.${id}.found` as UIKey, { found: rewrites.length + (f.unsplit ?? 0), split: rewrites.length, unsplit: f.unsplit ?? 0 })
+        ? t(`ui.fixes.${id}.found` as UIKey, { found: rewrites.length + (f.unsplit ?? 0), split: rewrites.length, unsplit: f.unsplit ?? 0, ...rewriterOf(id).counts?.(rewrites) })
         : done
           ? t(`ui.fixes.${id}.found` as UIKey, { found: done.count, split: done.count, unsplit: 0 })
           : towns.length
@@ -587,8 +598,8 @@ function rewriteTold(t: T, s: FixState): ReturnType<typeof told> {
       true,
     ],
     // what it changes, as examples: seen before the question
-    ...shown.slice(0, EXAMPLES).map((r) => [rewriterOf(id).example(t, r), true] as const),
-    [shown.length > EXAMPLES ? t(`ui.fixes.${id}.more` as UIKey, { n: shown.length - EXAMPLES, id }) : undefined, true],
+    ...shown.slice(0, examples).map((r) => [rewriterOf(id).example(t, r), true] as const),
+    [shown.length > examples ? t(`ui.fixes.${id}.more` as UIKey, { n: shown.length - examples, id }) : undefined, true],
     [done ? t(`ui.fixes.${id}.done` as UIKey, { n: done.count, records: done.records, id }) : undefined, false],
     // what it leaves as it is, each with why
     ...(f.left ?? []).slice(0, EXAMPLES).map((r) => [rewriterOf(id).left?.(t, r) ?? "", false] as const),
@@ -605,6 +616,7 @@ function rewriteTold(t: T, s: FixState): ReturnType<typeof told> {
 
 /** What it is, what it found, what setting it right does and does not, and what it would take. */
 function detail(ctx: Context, tree: Tree, t: T, s: FixState): string[] {
+  if (s.check.remedy === "rewrite") return rewriteDetail(t, s);
   return detailTold(ctx, tree, t, s).all;
 }
 
@@ -1192,10 +1204,11 @@ register(
       "address back where the page is still as written.\n" +
       "house-people — a holder or a resident of a house written with no person before strom 1.45.0 who is a person of the\n" +
       "tree for certain: the given name and surname, and the spouse the record names, or their years and a fact of theirs in\n" +
-      "the house or the municipality — and nobody else it could be (since then strom links them itself after the\n" +
-      "house's research). Linked on the person's word alone (free, never in an archive), their open hypothesis of the family\n" +
-      "put aside; what the person decided and the last 100 years never touched. strom fixes undo house-people takes the\n" +
-      "links back and opens the hypotheses again.\n" +
+      "that house — and nobody else it could be (since then strom links them itself after the house's research); by the\n" +
+      "name, the municipality and the years alone a candidate only, and a link strom made by those alone is taken back\n" +
+      "(off). Linked on the person's word alone (free, never in an archive), their open hypothesis of the family\n" +
+      "put aside; what the person decided and the last 100 years never touched. strom fixes undo house-people puts\n" +
+      "the links and the hypotheses back as they were.\n" +
       SET_RIGHT_HELP,
     examples: ["strom fixes", "strom fixes show blind-reduced", "strom fixes show new-model", "strom fixes show participant-names", "strom fixes show app-shapes", "strom fixes show street-places", "strom fixes show edit-decisions", "strom fixes show woken-waits", "strom fixes show readers", "strom fixes show proven-originals", "strom fixes show origins", "strom fixes show verify-originals", "strom fixes show name-status", "strom fixes show contact-residences", "strom fixes show house-numbers", "strom fixes show book-counts", "strom fixes show again-waits", "strom fixes show child-occupations", "strom fixes show image-pages", "strom fixes show house-people", "strom fixes --json"],
     run: (ctx: Context) => {
@@ -1376,7 +1389,7 @@ register(
       "e-mails the fix added taken off the contact (contact-residences); each fact's house as it was (house-numbers); each\n" +
       "book's count of images taken off (book-counts); each task's wait of images as it was (again-waits); each\n" +
       "occupation of a child withdrawn back with its status (child-occupations); each source's address the book's again\n" +
-      "(image-pages); each holder or resident of a house off the tree again, their hypothesis open (house-people) —\n" +
+      "(image-pages); each holder or resident of a house linked or not as before, their hypothesis too (house-people) —\n" +
       "where it is still as the fix left it; one\n" +
       "changed since is left as it is and counted. One step of the history (one operation, one commit); the fix is then left as it is\n" +
       "(strom fixes reopen asks again). Also in an archive (edit-decisions, woken-waits, readers, origins, verify-originals, name-status, again-waits, child-occupations and house-people not).",

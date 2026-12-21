@@ -1233,7 +1233,8 @@ export const IMAGE_PAGES: FixCheck = {
  * Until 1.45.0 a holder or a resident of a house written with no person of the tree was compared by the surname alone
  * (spec 145 T36, 1221): one who is in the tree already became possible family of another person there. Since then who is
  * a person of the tree for certain is linked after the house's research; those written before (core/housepeople.ts) are
- * linked by rules on a person's word alone, whatever the user decided on kept. The research of houses is an agent's
+ * linked by rules on a person's word alone, and those strom linked by the municipality alone candidates again, whatever
+ * the user decided on kept. The research of houses is an agent's
  * work: never in an archive.
  */
 export const HOUSE_PEOPLE: FixCheck = {

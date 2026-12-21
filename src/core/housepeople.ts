@@ -1,9 +1,9 @@
 // Someone of a house's history who is a person of the tree (spec 145 T36): a holder or a resident written with no
 // person, of the name of a person of the tree. The people it may be (personCandidates: the same given name and surname,
-// a life the years do not rule out) — for the user to pick from — and the one it is for certain (surePerson: the name
-// and a spouse the record names, or their years and a fact of theirs in this house or the municipality; never two who
-// could be), which strom links itself after the house's research (linkSure) and in what was written before
-// (strom fixes house-people). The user links any item to any person (sameLink) and takes a link back (unlinkItem):
+// a life the years do not rule out) — for the user to pick from — and the one it is for certain (sureOf: the name and a
+// spouse the record names, or their years and a fact of theirs in this very house; the municipality alone tells no one
+// from a namesake; never two who could be), which strom links itself after the house's research (linkSure) and in what
+// was written before (strom fixes house-people, which also takes a link by the municipality alone back). The user links any item to any person (sameLink) and takes a link back (unlinkItem):
 // theirs is never changed by strom. A link puts the item's open hypothesis of the family aside (retracted, nothing
 // decided) with its check where nothing else is checked there; taking it back opens both again. Nothing is written to
 // the person.
@@ -16,7 +16,7 @@ import { HOUSE_AGE, HOUSE_SPAN } from "./houseauto.ts";
 import { familyOrigin, houseHypotheses, NAME_END, recentItem } from "./housefamily.ts";
 import { yearIn } from "./housewindow.ts";
 import { houseRows, townOfFact, type HouseRow } from "./houses.ts";
-import { HOUSE_PERSON_WHYS, type AnyRecord, type Family, type House, type HouseHolder, type HousePersonWhy, type HouseResident, type Hypothesis, type Person, type Place, type Task, type TreeConfig } from "./model.ts";
+import { HOUSE_PERSON_WHYS, type AnyRecord, type Family, type House, type HouseHolder, type HouseLink, type HousePersonWhy, type HouseResident, type Hypothesis, type Person, type Place, type Task, type TreeConfig } from "./model.ts";
 import { previousOf } from "./hypolinks.ts";
 import { birthEvent, deathEvent, displayName, lifespan, noName } from "./people.ts";
 import { catalogLangs, phrase } from "./phrases.ts";
@@ -333,8 +333,9 @@ export function personCandidates(ix: PeopleIndex, row: HouseRow, item: PersonIte
 
 /**
  * The person of the tree an item is for certain, if any: the name and the spouse the record names, or their years (the
- * birth known, no other death said) and a fact of theirs in this house or the municipality — and no one else it could be
- * (one who had other spouses than the one named could not; the spouse's birth surname tells between two).
+ * birth known, no other death said) and a fact of theirs in this house about then — and no one else it could be (one who
+ * had other spouses than the one named could not; the spouse's birth surname tells between two). A fact elsewhere in the
+ * municipality is as good as any namesake's there: only a candidate.
  */
 function sureOf(all: Judged[]): Judged | undefined {
   const pool = all.filter((c) => c.spouse !== "no");
@@ -342,7 +343,7 @@ function sureOf(all: Judged[]): Judged | undefined {
   const c = pool.length === 1 ? pool[0]! : wed.length === 1 && wed[0]!.strong ? wed[0]! : undefined;
   if (!c) return undefined;
   if (c.spouse === "yes") return c;
-  return c.told && c.why.includes("years") && (c.near || c.why.includes("town")) ? c : undefined;
+  return c.told && c.why.includes("years") && c.near ? c : undefined;
 }
 
 /** An item strom tells for certain is a person of the tree. */
@@ -381,6 +382,23 @@ export function sureLinks(tree: Tree, row: HouseRow, opts: { index?: PeopleIndex
   // the elder and the younger of one house are never one person: which of them it is only the spouse tells
   const both = (l: (typeof out)[number]) => l.which && !l.why.includes("spouse") && out.some((o) => o.person === l.person && o.which && o.which !== l.which);
   return out.filter((l) => !both(l)).map(({ which: _w, ...l }) => l);
+}
+
+/**
+ * The links strom itself made by the name, the municipality and the years alone (as sureOf once took for certain): no
+ * spouse named, no fact of the person in the house — each a candidate again. One the user made or confirmed never.
+ */
+function doubtfulLinks(tree: Tree, row: HouseRow, index: PeopleIndex): (SureLink & { was: HouseLink })[] {
+  const h = row.id ? tree.get<House>(row.id) : undefined;
+  if (!h || h.retracted || h.town) return [];
+  return itemsOfHouse(h).flatMap((item) => {
+    const { person, link: was, ...bare } = item;
+    if (!person || was?.by !== "research" || was.why?.includes("spouse")) return [];
+    const c = judged(index, row, bare as PersonItem).find((x) => x.person === person);
+    // what the tree says now (a spouse or a fact in the house may have come since); renamed since: what told it then
+    if (c ? c.spouse === "yes" || c.near : was.why?.includes("house")) return [];
+    return [{ house: h.id, item: item.id, person, why: c?.why ?? HOUSE_PERSON_WHYS.filter((w) => was.why?.includes(w)), was }];
+  });
 }
 
 // ── linking and taking back ─────────────────────────────────────────────────────────────────────────────────────
@@ -422,11 +440,11 @@ function personLabel(tree: Tree, id: string): string {
 }
 
 /** The item is this person: written, its open hypothesis of the family put aside, the check left with nothing dropped. */
-function link(c: Changes, l: { house: string; item: string; person: string }, by: { by: "research"; why: string[] } | { by: "user" }): void {
+function link(c: Changes, l: { house: string; item: string; person: string }, by: { by: "research"; why: string[] } | { by: "user" } | { was: HouseLink }): void {
   c.edit<House>(l.house, (h) => {
     const it = itemIn(h, l.item)!;
     it.person = l.person;
-    it.link = { by: by.by, at: c.at.slice(0, 10), ...(by.by === "research" ? { why: by.why } : {}) };
+    it.link = "was" in by ? by.was : { by: by.by, at: c.at.slice(0, 10), ...(by.by === "research" ? { why: by.why } : {}) };
     if (it.unlinked) {
       const persons = it.unlinked.persons.filter((p) => p !== l.person);
       if (persons.length) it.unlinked = { ...it.unlinked, persons };
@@ -554,11 +572,15 @@ export function unlinkItem(tree: Tree, houseId: string, itemId: string): House {
 
 // ── what was written before (strom fixes house-people) ──────────────────────────────────────────────────────────
 
-/** One item the fix links: the open hypothesis of the family it puts aside with it. */
+/** One item the fix links (the open hypothesis of the family it puts aside with it), or takes off its person (off). */
 export interface HousePeopleFix extends SureLink {
   /** The item's name as the house's history writes it. */
   name: string;
   hypothesis?: string;
+  /** A link strom made by the name, the municipality and the years alone: taken back, the person a candidate again. */
+  off?: true;
+  /** The link as it was (off), for the undo. */
+  was?: HouseLink;
 }
 interface HousePeopleFile {
   v: 1;
@@ -577,9 +599,12 @@ function readFile(tree: Tree): HousePeopleFile {
 }
 const fileContent = (f: HousePeopleFile) => JSON.stringify(f, null, 2) + "\n";
 
-/** The items of every house strom would link now: written before it did so, or a person come to the tree since. */
+/**
+ * The items of every house strom would link now (written before it did so, or a person come to the tree since), and
+ * those it linked by the municipality alone, to be candidates again (off).
+ */
 export function housePeopleFixes(tree: Tree): HousePeopleFix[] {
-  const some = tree.list<House>("house").some((h) => !h.retracted && !h.town && itemsOfHouse(h).some((i) => !i.person && !i.unlinked));
+  const some = tree.list<House>("house").some((h) => !h.retracted && !h.town && itemsOfHouse(h).some((i) => (i.person ? i.link?.by === "research" : !i.unlinked)));
   if (!some) return [];
   const index = peopleIndex(tree);
   const open = new Map<string, string>();
@@ -594,62 +619,84 @@ export function housePeopleFixes(tree: Tree): HousePeopleFix[] {
       const hypothesis = open.get(`${l.house} ${l.item}`);
       out.push({ ...l, name: names.get(l.item) ?? "", ...(hypothesis ? { hypothesis } : {}) });
     }
+    for (const { was, ...l } of doubtfulLinks(tree, row, index)) out.push({ ...l, name: names.get(l.item) ?? "", off: true, was });
   }
   return out;
 }
 
 const key = (x: { house: string; item: string; person: string }) => `${x.house} ${x.item} ${x.person}`;
+const fixKey = (x: HousePeopleFix) => `${key(x)}${x.off ? " off" : ""}`;
 
-/** The fix: every item found linked — one operation, kept for its undo. Inside withTreeLock. */
+/** What a fix or its undo did, as its operation says it (core/changelog.ts reads the counts). */
+function changedText(linked: HousePeopleFix[], off: HousePeopleFix[]): string {
+  const said = (what: string, l: HousePeopleFix[]) => `${what}: ${l.length} in ${new Set(l.map((x) => x.house)).size} houses`;
+  return `people of houses ${[...(linked.length ? [said("linked to the tree", linked)] : []), ...(off.length || !linked.length ? [said("off the tree again", off)] : [])].join("; ")}`;
+}
+
+/** The fix: every item found linked or taken off its person — one operation, kept for its undo. Inside withTreeLock. */
 export function applyHousePeople(tree: Tree, items: HousePeopleFix[], version: string, config?: (c: TreeConfig) => void): { changed: number; records: number; left: number } {
-  const now0 = new Set(housePeopleFixes(tree).map(key));
-  const these = items.filter((i) => now0.has(key(i)));
+  const now0 = new Set(housePeopleFixes(tree).map(fixKey));
+  const these = items.filter((i) => now0.has(fixKey(i)));
   const left = items.length - these.length;
   if (!these.length) return { changed: 0, records: 0, left };
   const c = new Changes(tree);
-  for (const l of these) link(c, l, { by: "research", why: l.why });
+  const linked = these.filter((l) => !l.off);
+  for (const l of these) {
+    if (l.off) unlink(c, l.house, l.item, l.person);
+    else link(c, l, { by: "research", why: l.why });
+  }
   const file = readFile(tree);
   file.runs.push({ at: new Date().toISOString(), version, items: these });
-  const done = new Set(these.map(key));
+  const done = new Set(linked.map(key));
   file.back = file.back.filter((b) => !done.has(key(b)));
   const records = c.all();
   const houses = [...new Set(these.map((l) => l.house))].sort();
   tree.putMany(
     records,
     [{ rel: HOUSE_PEOPLE_FILE, content: fileContent(file) }],
-    { op: "housepeople.fix", targets: houses, summary: `people of houses linked to the tree: ${these.length} in ${houses.length} houses (fix house-people)` },
+    { op: "housepeople.fix", targets: houses, summary: `${changedText(linked, these.filter((l) => l.off))} (fix house-people)` },
     config,
   );
   return { changed: these.length, records: records.length, left };
 }
 
-/** What the fix linked and has not been undone. */
+/** What the fix linked or took off its person and has not been undone. */
 export function housePeopleDone(tree: Tree): HousePeopleFix[] {
   return readFile(tree).runs.flatMap((r) => r.items);
 }
 
-/** The fix undone: each item off the tree again, its hypothesis open — one the user decided on since is left and counted. */
+/**
+ * The fix undone, the last first: each item it linked off the tree again, its hypothesis open; each it took off its
+ * person linked as it was — one the user decided on since is left and counted.
+ */
 export function undoHousePeople(tree: Tree, config?: (c: TreeConfig) => void): { restored: number; records: number; left: number } {
   const items = housePeopleDone(tree);
   if (!items.length) return { restored: 0, records: 0, left: 0 };
   const c = new Changes(tree);
   const done: HousePeopleFix[] = [];
-  for (const l of items) {
+  for (const l of [...items].reverse()) {
     const h = c.get<House>(l.house);
     const it = h && !h.retracted ? itemIn(h, l.item) : undefined;
+    if (l.off) {
+      const p = tree.get<Person>(l.person);
+      if (!it || it.person || it.unlinked || !l.was || !p || !liveRecord(p) || c.hypotheses(l.house).some((x) => x.house!.item === l.item && !x.retracted && x.state !== "open")) continue;
+      link(c, l, { was: l.was });
+      done.push(l);
+      continue;
+    }
     if (!it || it.person !== l.person || it.link?.by !== "research") continue;
     unlink(c, l.house, l.item, l.person);
     done.push(l);
   }
   const left = items.length - done.length;
   const file = readFile(tree);
-  const back = new Map([...file.back, ...done.map(({ house, item, person }) => ({ house, item, person }))].map((b) => [key(b), b]));
+  const back = new Map([...file.back, ...done.filter((l) => !l.off).map(({ house, item, person }) => ({ house, item, person }))].map((b) => [key(b), b]));
   const records = c.all();
   const houses = [...new Set(done.map((l) => l.house))].sort();
   tree.putMany(
     records,
     [{ rel: HOUSE_PEOPLE_FILE, content: fileContent({ v: 1, runs: [], back: [...back.values()] }) }],
-    { op: "housepeople.unfix", targets: houses, summary: `people of houses off the tree again: ${done.length} in ${houses.length} houses${left ? `, ${left} changed since left` : ""} (fix house-people undone)` },
+    { op: "housepeople.unfix", targets: houses, summary: `${changedText(done.filter((l) => l.off), done.filter((l) => !l.off))}${left ? `, ${left} changed since left` : ""} (fix house-people undone)` },
     config,
   );
   return { restored: done.length, records: records.length, left };
