@@ -605,8 +605,10 @@ export function changeLines(tree: Tree, ops: Op[], subject: string, lang: string
     }
     // people of houses who are in the tree linked by strom's fix, or off it again (quality/house-people.json)
     if (o.op === "housepeople.fix" || o.op === "housepeople.unfix") {
-      const n = /: (\d+) in /u.exec(o.summary)?.[1] ?? String(o.targets.length);
-      say(phrase(lang, o.op === "housepeople.fix" ? "log.housepeople.fix" : "log.housepeople.unfix", { n }));
+      const linked = /linked to the tree: (\d+) in /u.exec(o.summary)?.[1];
+      const off = /off the tree again: (\d+) in /u.exec(o.summary)?.[1];
+      if (linked) say(phrase(lang, "log.housepeople.fix", { n: linked }));
+      if (off) say(phrase(lang, "log.housepeople.unfix", { n: off }));
       continue;
     }
     // disagreements with the user's own edits an agent decided, opened again for the user by strom's fix, or closed again

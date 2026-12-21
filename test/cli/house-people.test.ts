@@ -1,5 +1,5 @@
 // Someone of a house's history who is a person of the tree (spec 145 T36, package 1221): a holder or a resident whose
-// name and spouse, or years and house or municipality, are one person's is linked to them — after the house's research
+// name and spouse, or years and a fact in the house, are one person's is linked to them — after the house's research
 // and by the find — never a hypothesis of the family; by the surname alone it stays one, of two who could be nothing is
 // linked. The user links any item to any person and takes it back (CLI, POST /houses/resident same, unlink): theirs is
 // never changed by strom. What was written before: strom fixes house-people, with its undo. Synthetic data only
@@ -14,7 +14,7 @@ import { World, hasGit } from "../helpers.ts";
 import { fixedClock } from "../fixed-clock.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { houseRows, housesOfTask, houseWork } from "../../src/core/houses.ts";
-import { nameStems, saidName } from "../../src/core/housepeople.ts";
+import { itemsOfHouse, nameStems, peopleIndex, personCandidates, saidName } from "../../src/core/housepeople.ts";
 import { BRIDGE_FEATURES } from "../../src/core/live.ts";
 import { validateRecord } from "../../src/core/validate.ts";
 import type { House, HouseHolder, HouseResident, Hypothesis, Task } from "../../src/core/model.ts";
@@ -201,6 +201,88 @@ test("a holder or resident who is a person of the tree is linked by the find, no
     // undone by the person: the find does not link it by itself again
     await w.ok(["house", "family", "find", t.h, "--yes"]);
     assert.equal(itemOf(w, t.h, "h2").person, undefined);
+    assert.equal((await w.run(["guard"])).code, 0);
+  } finally {
+    w.cleanup();
+    clock.stop();
+  }
+});
+
+test("by the name, the municipality and the years alone nobody is linked, only a candidate; a spouse of another name rules the link out even with a fact in the house; a link strom made so before is taken back by the fix, listed whole, with its undo; the user's kept", opts, async () => {
+  const clock = fixedClock();
+  const w = new World();
+  Object.assign(w.env, clock.env);
+  try {
+    const t = await house(w);
+    // Lhota without a number is all the tree knows of him
+    const town = (await w.ok(["person", "add", "Bořislav /Lhoták/", "--sex", "M", "--json"])).json.person.id as string;
+    await w.ok(["event", "add", town, "BIRT", "--date", "1820", "--place", "Lhota"]);
+    const wife = (await w.ok(["person", "add", "Libuše /Lhotová/", "--sex", "F", "--json"])).json.person.id as string;
+    await w.ok(["family", "add", "--partner", t.mlhoslav, "--partner", wife]);
+    const add = (name: string) => w.ok(["house", "add", "resident", t.h, "--name", name, "--role", "other", "--since", "1850", "--until", "1852"]);
+    await add("Mlhoslav Lhoták, nádeník"); // r1: a fact of his in the house
+    await add("Mlhoslav Lhoták (manžel Marie)"); // r2: his wife is Libuše
+    const rows = ["r3", "r4", "r5", "r6", "r7", "r8"];
+    for (const r of rows) await add(`Bořislav Lhoták, podruh ${r}`.normalize("NFD"));
+    const found = await w.ok(["house", "family", "find", t.h, "--yes", "--json"]);
+    assert.deepEqual(found.json.links.map((l: any) => [l.item, l.person]), [["r1", t.mlhoslav]]);
+    assert.deepEqual(itemOf(w, t.h, "r1").link!.why, ["name", "house", "town", "years"]);
+    const candidates = (item: string) => {
+      const tree = open(w);
+      const row = houseRows(tree, { on: true }).find((r) => r.id === t.h)!;
+      return personCandidates(peopleIndex(tree), row, itemsOfHouse(tree.get<House>(t.h)!).find((i) => i.id === item)!);
+    };
+    assert.deepEqual(candidates("r2").map((c) => c.person), [t.mlhoslav], "for the user to pick");
+    assert.deepEqual(candidates("r3"), [{ person: town, why: ["name", "town", "years"] }]);
+    assert.equal(live(w, "r3").length, 1, "possible family, as anyone not told for certain");
+    assert.deepEqual((await w.ok(["fixes", "show", "house-people", "--json"])).json.items, [], "nor does the fix link them");
+    // the user links one: theirs
+    await w.ok(["house", "family", "link", t.h, "--item", "r8", "--person", town, "--same"], { tty: true });
+
+    // as strom linked them once by the municipality: the hypothesis aside; r1 as before any link
+    const before = rows.slice(0, 5).map((r) => live(w, r)[0]!);
+    const was = { by: "research" as const, at: "2026-12-01", why: ["name", "town", "years"] };
+    const tree = open(w);
+    const old = structuredClone(tree.get<House>(t.h)!);
+    for (const r of old.residents) {
+      if (rows.slice(0, 5).includes(r.id)) Object.assign(r, { person: town, link: was });
+      if (r.id === "r1") {
+        delete r.person;
+        delete r.link;
+      }
+    }
+    const aside = before.map((x) => ({ ...structuredClone(x), house: { ...x.house!, aside: { person: town, at: x.updated } }, retracted: { at: x.updated, reason: "v domě je to on" } }));
+    tree.withTreeLock(() => tree.putMany([old, ...aside], [], { op: "test.old", targets: [t.h], summary: "as strom linked them once" }));
+    await w.ok(["house", "family", "find", t.h, "--without-check", "--preview"]);
+    assert.equal(itemOf(w, t.h, "r3").person, town, "only the fix takes a link back");
+
+    const show = await w.ok(["fixes", "show", "house-people", "--lang", "en"]);
+    for (const r of ["r1", ...rows.slice(0, 5)]) assert.match(show.out, new RegExp(`${t.h} · ${r} `, "u"), `${r} listed`);
+    assert.doesNotMatch(show.out, /· r[28] |… \d+ more/u);
+    const items = (await w.ok(["fixes", "show", "house-people", "--json"])).json.items;
+    assert.deepEqual(items.map((i: any) => [i.item, i.person, !!i.off]), [["r1", t.mlhoslav, false], ...rows.slice(0, 5).map((r) => [r, town, true])]);
+
+    await w.ok(["fixes", "run", "house-people", "--lang", "en"], { tty: true, answers: ["1"] });
+    assert.equal(itemOf(w, t.h, "r1").person, t.mlhoslav);
+    for (const [k, r] of rows.slice(0, 5).entries()) {
+      const { person, link, unlinked } = itemOf(w, t.h, r);
+      assert.deepEqual([person, link, unlinked], [undefined, undefined, undefined], r);
+      const { updated: _a, ...now } = live(w, r)[0]!;
+      const { updated: _b, ...then } = before[k]!;
+      assert.deepEqual(now, then, `${r}: the hypothesis open as it was`);
+      assert.deepEqual(candidates(r).map((c) => c.person), [town]);
+    }
+    assert.deepEqual([itemOf(w, t.h, "r8").person, itemOf(w, t.h, "r8").link!.by], [town, "user"]);
+    assert.deepEqual((await w.ok(["fixes", "show", "house-people", "--json"])).json.items, []);
+    assert.match(open(w).readOps().find((o) => o.op === "housepeople.fix")!.summary, /linked to the tree: 1 in 1 houses; off the tree again: 5 in 1 houses/u);
+
+    await w.ok(["fixes", "undo", "house-people", "--lang", "en"], { tty: true });
+    assert.equal(itemOf(w, t.h, "r1").person, undefined);
+    for (const r of rows.slice(0, 5)) {
+      assert.deepEqual([itemOf(w, t.h, r).person, itemOf(w, t.h, r).link], [town, was], `${r}: the link as it was`);
+      assert.equal(live(w, r).length, 0);
+    }
+    assert.equal(itemOf(w, t.h, "r8").link!.by, "user");
     assert.equal((await w.run(["guard"])).code, 0);
   } finally {
     w.cleanup();

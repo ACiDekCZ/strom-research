@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.45.0
 
-*In Vorbereitung: die Betas bis 1.45.0-beta.9. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.45.0-beta.10. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Antworten:** das Packen der Historie einer Forschung weicht einem Schreibvorgang, sodass eine Antwort aus der
   Strom-App nicht mehr minutenlang darauf wartet; die Strom-App und das Telefon korrigieren eine Antwort anhand ihres
@@ -33,13 +33,14 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Aufgabe, und die Familie lässt sich auch in einer schon fertigen Geschichte suchen (`strom house family`), nach dem
   Namen eines Bewohners vor dem, was der Eintrag über ihn sagt, auch nach den Formen eines Nachnamens, die die Person
   zu einer Familie verbunden hat. Ein Besitzer oder Bewohner, der schon im Baum ist, wird mit dieser Person verknüpft
-  und nicht zu einer möglichen Familie: von selbst, wo der Name und dazu der Ehepartner, die Jahre oder der Ort nur
-  auf eine Person passen, oder von Hand, auch aus der Strom-App, und das ändert strom nie; schon fertige Geschichten
-  berichtigt `strom fixes run house-people`, und `strom fixes undo house-people` nimmt es zurück. Ein aus dem Fenster
-  Häuser der Strom-App angefordertes Haus kommt an den Anfang der Warteschlange oder wartet, bis es an der Reihe ist,
-  und kann seine Gemeinde aus seinen Angaben mitbringen; ein Haus, dessen Lage sich nicht finden lässt, bekommt eine
-  Aufgabe von Hand; ein wartendes Haus zeigt seinen Platz in der Warteschlange. Korrekturen: ein Punkt eines Hauses,
-  den die Forschung schon hat, wird nicht mehr bei jeder Synchronisierung erneut vorgeschlagen; eine Aufgabe aus einem
+  und nicht zu einer möglichen Familie: von selbst, wo der Name mit dem Ehepartner oder mit einer Angabe der Person in
+  diesem Haus nur auf eine Person passt (nur nach Name, Gemeinde und Jahren wird sie als Kandidat angeboten), oder von
+  Hand, auch aus der Strom-App, und das ändert strom nie; schon fertige Geschichten berichtigt `strom fixes run
+  house-people`, und `strom fixes undo house-people` nimmt es zurück. Ein aus dem Fenster Häuser der Strom-App
+  angefordertes Haus kommt an den Anfang der Warteschlange oder wartet, bis es an der Reihe ist, und kann seine
+  Gemeinde aus seinen Angaben mitbringen; ein Haus, dessen Lage sich nicht finden lässt, bekommt eine Aufgabe von
+  Hand; ein wartendes Haus zeigt seinen Platz in der Warteschlange. Korrekturen: ein Punkt eines Hauses, den die
+  Forschung schon hat, wird nicht mehr bei jeder Synchronisierung erneut vorgeschlagen; eine Aufgabe aus einem
   angenommenen Befund der Prüfung der Häuser zählt zu den Häusern; ein Haus wird an seinem ganzen Ort erkannt, und ein
   Staat gilt nie als Gemeinde.
 - **Quellen an ihrem Bild:** eine aus einem Scan gelesene Quelle führt zu dem Bild, auf dem ihr Eintrag steht, nicht

@@ -2019,7 +2019,7 @@ register(
     description: [
       "What strom finds itself after a house's research, for houses researched before: their holders and residents off",
       "the tree who are a person of the tree for certain linked to it (the name and the spouse, or the years and",
-      "the house or the municipality, nobody else it could be); those of a surname of the tree's people in the house, in the",
+      "a fact of theirs in the house, nobody else it could be; in the municipality alone a candidate); those of a surname of the tree's people in the house, in the",
       "family's time — each a hypothesis the person",
       "decides — and a check of each house's hypotheses (one task a house; --without-check: none). Skipped: a house not",
       "researched (house.family.unresearched), nothing found and nothing to check (house.family.none). --preview: nothing",

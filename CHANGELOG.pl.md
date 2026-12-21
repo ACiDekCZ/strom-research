@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.45.0
 
-*W przygotowaniu: bety do 1.45.0-beta.9. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.45.0-beta.10. Sekcja będzie kompletna z wydaniem.*
 
 - **Odpowiedzi:** pakowanie historii badania ustępuje zapisowi, więc odpowiedź z aplikacji Strom nie czeka już na
   nie minutami; aplikacja Strom i telefon poprawiają odpowiedź na podstawie jej pełnej treści, nie tylko początku
@@ -30,14 +30,15 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   decyduje tylko człowiek; ich sprawdzenie jest osobnym zadaniem, a rodziny można szukać także w historii już
   ukończonej (`strom house family`), po nazwisku mieszkańca stojącym przed tym, co mówi o nim wpis, także po formach
   nazwiska, które człowiek połączył w jedną rodzinę. Właściciel lub mieszkaniec, który już jest w drzewie, zostaje
-  połączony z tą osobą i nie staje się możliwą rodziną: samoczynnie tam, gdzie imię i nazwisko, a do tego małżonek,
-  lata lub miejsce pasują tylko do jednej osoby, albo ręcznie, także z aplikacji Strom, i tego strom nigdy nie
-  zmienia; ukończone już historie poprawia `strom fixes run house-people`, a `strom fixes undo house-people` cofa
-  poprawkę. Dom zamówiony z okna Domy aplikacji Strom trafia na początek kolejki lub czeka na swoją kolej i może
-  przynieść swoją gminę ze swoich faktów; dom, którego położenia nie da się ustalić, dostaje jedno zadanie do
-  wykonania ręcznie; czekający dom pokazuje swoje miejsce w kolejce. Poprawki: punkt domu, który badanie już ma, nie
-  jest już proponowany przy każdej synchronizacji; zadanie z przyjętego wyniku kontroli domów liczy się do domów; dom
-  rozpoznaje się po całym miejscu, a państwo nigdy nie jest brane za gminę.
+  połączony z tą osobą i nie staje się możliwą rodziną: samoczynnie tam, gdzie imię i nazwisko z małżonkiem albo z
+  informacją o tej osobie w tym domu pasują tylko do jednej osoby (tylko po imieniu i nazwisku, miejscowości i latach
+  jest proponowana jako kandydat), albo ręcznie, także z aplikacji Strom, i tego strom nigdy nie zmienia; ukończone
+  już historie poprawia `strom fixes run house-people`, a `strom fixes undo house-people` cofa poprawkę. Dom zamówiony
+  z okna Domy aplikacji Strom trafia na początek kolejki lub czeka na swoją kolej i może przynieść swoją gminę ze
+  swoich faktów; dom, którego położenia nie da się ustalić, dostaje jedno zadanie do wykonania ręcznie; czekający dom
+  pokazuje swoje miejsce w kolejce. Poprawki: punkt domu, który badanie już ma, nie jest już proponowany przy każdej
+  synchronizacji; zadanie z przyjętego wyniku kontroli domów liczy się do domów; dom rozpoznaje się po całym miejscu,
+  a państwo nigdy nie jest brane za gminę.
 - **Źródła przy swoim skanie:** źródło odczytane ze skanu prowadzi do skanu, na którym jest jego wpis, a nie do całej
   księgi, także w starszych źródłach (`strom fixes image-pages`); listę skanów księgi zapisuje się raz z jej strony w
   archiwum w przeglądarce agenta (`strom recordset pages`) albo bez przeglądarki od konektora archiwum, który umie

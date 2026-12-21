@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.45.0
 
-*In preparation: the betas up to 1.45.0-beta.9. The section is complete with the release.*
+*In preparation: the betas up to 1.45.0-beta.10. The section is complete with the release.*
 
 - **Answers:** the packing of a research's history gives way to a write, so an answer from the Strom app no longer
   waits minutes for it; the Strom app and the phone set an answer right from its whole words, not only from the
@@ -30,13 +30,14 @@ The changes of each version in short. The full notes and the install lines are o
   check is a task of its own, and the family can be looked for also in a history already done (`strom house family`),
   by the name a resident has before what the record says of them, also by the forms of a surname the person made one
   family. A holder or a resident who is in the tree already is linked to that person, not made a possible family: by
-  itself where the name and the spouse, the years or the place agree with one person only, or by hand, also from the
-  Strom app, which strom never changes; `strom fixes run house-people` corrects the histories already done and
-  `strom fixes undo house-people` takes it back. A house asked for from the Houses window of the Strom app goes to the
-  top of the queue or waits its turn and can bring its municipality from its facts; a house whose place cannot be
-  found gets one task by hand; a waiting house shows its place in the queue. Fixes: a house's point the research
-  already has is no longer proposed again at every sync; a task from an accepted finding of the check of houses counts
-  with the houses; a house is known by its whole place, and a state is never taken for a municipality.
+  itself where the name with the spouse, or with a fact of that person in the house, agrees with one person only (by
+  the name, the municipality and the years alone they are offered as a candidate), or by hand, also from the Strom
+  app, which strom never changes; `strom fixes run house-people` corrects the histories already done and `strom fixes
+  undo house-people` takes it back. A house asked for from the Houses window of the Strom app goes to the top of the
+  queue or waits its turn and can bring its municipality from its facts; a house whose place cannot be found gets one
+  task by hand; a waiting house shows its place in the queue. Fixes: a house's point the research already has is no
+  longer proposed again at every sync; a task from an accepted finding of the check of houses counts with the houses;
+  a house is known by its whole place, and a state is never taken for a municipality.
 - **Sources at their image:** a source read from a scan leads to the image its entry is on, not to the whole book,
   also for older sources (`strom fixes image-pages`); a book's list of images is noted once from its page at the
   archive in the agent's browser (`strom recordset pages`), or with no browser from an archive's connector that can
