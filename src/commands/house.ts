@@ -2016,6 +2016,7 @@ register(
       { name: "next", type: "boolean", description: "the checks on top of the queue" },
     ],
     examples: ["strom house family find A0001 A0002 --preview", "strom house family find A0001 --yes"],
+    agentMay: { when: "--preview (nothing written: whom it would propose, to show the person)", check: (_ctx, { opts }) => opts.preview === true },
     refusesFirst(ctx) {
       noArchive(ctx.tree());
     },

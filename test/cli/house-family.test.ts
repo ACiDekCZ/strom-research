@@ -118,13 +118,28 @@ async function researched(w: World) {
   return { h9, ozubec, mlhoslav, zofie, kvido, boris, k21: rowOf(w, "21").id ?? rowOf(w, "21").key };
 }
 
-test("the surname of someone of a house: its edge words or between slashes, a woman's form, decomposed, another script; the living never", () => {
+test("the surname of someone of a house: the words of its name before what the record says of them, or between slashes, a woman's form, decomposed, another script; the living never", () => {
   assert.deepEqual(surnameWords("Lhotáková Marie"), ["Lhotáková", "Marie"]);
   assert.deepEqual(surnameWords("Jan /Lhoták/ ml."), ["Lhoták"]);
   assert.deepEqual(surnameWords("Lhoták"), []);
   assert.ok(sameFamilyName(surnameWords("Lhotáková Marie".normalize("NFD"))[0]!, "Lhoták"));
   assert.ok(sameFamilyName(surnameWords("Иван Лхотак")[1]!, "Лхотак"));
   assert.ok(!sameFamilyName("Lhota", "Lhoták"));
+  // a name with what the record says of them after it (as agents write it): the words of the name, never the year, the
+  // number or a word of the note at its end; another form in brackets, an abbreviation, a word in lower case left out
+  assert.deepEqual(surnameWords("Hostivít Lhoták, nádeník, s manželkou Annou roz. Vrbovou z Lhoty († 28. 6. 1857)"), ["Hostivít", "Lhoták"]);
+  assert.deepEqual(surnameWords("Bořivoj (Borek) Lhoták, dělník"), ["Bořivoj", "Lhoták"]);
+  assert.deepEqual(surnameWords("Ozubec Lhoták st., domkář (manžel Žofie)"), ["Ozubec", "Lhoták"]);
+  assert.deepEqual(surnameWords("Bodlák Lhoták Jr.; cottager in no. 12"), ["Bodlák", "Lhoták"]);
+  assert.deepEqual(surnameWords("Žofie roz. Lhotáková, manželka Kvída Vrby (⚭ 24. 2. 1829)"), ["Žofie", "Lhotáková"]);
+  assert.deepEqual(surnameWords("Mlhoslav Lhoták s manželkou Žofií (křest dcery 14. 7. 1741)"), ["Mlhoslav", "Lhoták", "Žofií"]);
+  assert.deepEqual(surnameWords("Kvído Lh[otá?]k – snad syn Ozubce (P0001, * 1776)"), ["Kvído", "Lh"]);
+  assert.deepEqual(surnameWords("Barbora, dcera Ozubce Lhotáka, 1797"), []);
+  assert.deepEqual(surnameWords("Děti † Ozubce Lhotáka st.: Jan, Žofie"), ["Děti", "Ozubce", "Lhotáka"]);
+  assert.deepEqual(surnameWords("mlhoslav lhoták, nádeník"), ["mlhoslav", "lhoták"]);
+  assert.ok(sameFamilyName(surnameWords("Žofie roz. Lhotáková, manželka Kvída Vrby (⚭ 1829)".normalize("NFD"))[1]!, "Lhoták"));
+  assert.deepEqual(surnameWords("Иван Лхотак, жилец (1880)"), ["Иван", "Лхотак"]);
+  assert.deepEqual(surnameWords("李 明，农民 (1880)"), ["李", "明"]);
   assert.ok(recentItem({ from: "1927", to: "1929" }, 2026));
   assert.ok(!recentItem({ from: "1862", to: "1868" }, 2026));
   // held while the houses are off, as a house's task raised by itself — never one the person asked for
@@ -235,6 +250,44 @@ test("the family of a house: found by surname at its research's close, the agent
     await w.ok(["export", "gedcom"]);
     const ged = fs.readFileSync(path.join(w.cwd, "output", "tree.ged"), "utf8");
     assert.doesNotMatch(ged, /_STROM_HYPO|Иван|Bodlák/u);
+  } finally {
+    w.cleanup();
+    clock.stop();
+  }
+});
+
+test("the family of a house found after its research where the agent wrote each one's name with what the record says of them; the agent's preview needs no consent, writes nothing", opts, async () => {
+  const clock = fixedClock();
+  const w = new World();
+  Object.assign(w.env, clock.env);
+  try {
+    const { h9, ozubec, mlhoslav, zofie } = await researched(w);
+    const before = familyOf(w).length;
+    // as a research writes them: the name, then the record's note — an occupation, a spouse, a date, a number of a house
+    const items = [
+      ["--name", "Hostivít Lhoták, nádeník, s manželkou Annou roz. Vrbovou z Lhoty († 28. 6. 1857)", "--role", "lodger", "--since", "1857", "--until", "1857"], // r7
+      ["--name", "Bořivoj (Borek) Lhoták st., domkář v čp. 12 (manžel Žofie)", "--role", "tenant", "--since", "1850", "--until", "1858"], // r8
+      ["--name", "Barbora, dcera Ozubce Lhotáka, 1897", "--role", "servant", "--since", "1897", "--until", "1897"], // r9: a given name alone
+      ["--name", "Kvído Novotný, podruh (Lhoták?), 1866", "--role", "lodger", "--since", "1866", "--until", "1866"], // r10: of another name
+      ["--name", "Zbyněk Lhotinka, chalupník (1855)", "--role", "tenant", "--since", "1855", "--until", "1855"], // r11: a form the person makes one family
+    ];
+    for (const item of items) await w.ok(["house", "add", "resident", h9, ...item]);
+    // the agent's preview: nothing written, no consent asked (exit 0, not 4), whom it would propose counted
+    const files = open(w).list<Hypothesis>("hypothesis").length;
+    const seen = await w.run(["house", "family", "find", h9, "--preview", "--json"], AGENT);
+    assert.equal(seen.code, 0, said(seen));
+    assert.equal(seen.json.preview, true, seen.out);
+    assert.equal(seen.json.hypotheses, 2);
+    assert.equal(open(w).list<Hypothesis>("hypothesis").length, files);
+    // the find itself stays the person's
+    assert.equal((await w.run(["house", "family", "find", h9, "--yes"], AGENT)).code, 4);
+    // a written form the person made one family with the tree's surname counts as it
+    await w.ok(["surname", "group", "Lhoták", "Lhotinka"]);
+    await w.ok(["house", "family", "find", h9, "--yes"]);
+    const found = Object.fromEntries(familyOf(w).slice(before).map((x) => [x.house!.item, x.house!.to]));
+    assert.deepEqual(Object.keys(found).sort(), ["r11", "r7", "r8"]);
+    for (const to of Object.values(found)) assert.ok([ozubec, mlhoslav, zofie].includes(to), to);
+    assert.match(byItem(w, "r7").question.normalize("NFC"), /Hostivít Lhoták, nádeník/u);
   } finally {
     w.cleanup();
     clock.stop();

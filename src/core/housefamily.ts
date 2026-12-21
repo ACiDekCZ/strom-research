@@ -11,10 +11,11 @@ import { HOUSE_AGE, HOUSE_SPAN } from "./houseauto.ts";
 import { historyDoneOf, yearIn } from "./housewindow.ts";
 import { findHouse, houseRows, type HouseRow } from "./houses.ts";
 import type { House, HouseCertainty, HouseFamilyOutcome, HouseFamilyRelation, HouseHolder, HouseResident, HouseSource, Hypothesis, HypothesisHouse, Person, Place, Task } from "./model.ts";
-import { displayName, lifespan, parseName, sameFamilyName } from "./people.ts";
+import { displayName, lifespan, parseName } from "./people.ts";
 import { phrase } from "./phrases.ts";
 import { create, update } from "./records.ts";
 import { actsAsArchive } from "./state.ts";
+import { sameFamily } from "./surnames.ts";
 import { foldText } from "./text.ts";
 import { now, type Tree } from "./tree.ts";
 
@@ -62,16 +63,31 @@ export function recentItem(item: { from?: string; to?: string }, year = new Date
 
 const WORD = /[\p{L}\p{M}\p{N}]+(?:[-'’][\p{L}\p{M}\p{N}]+)*/gu;
 
-/** The words of a name that may be its surname: the one between slashes, else its first and its last word ("Lhoták Jan", "Jan Lhoták"). */
+/** Where the name of someone of a house ends and what the record says of them begins: a comma, a semicolon, a colon, a spaced dash. */
+const NAME_END = /[,;:，、،；]|\s[-–—]\s/u;
+/** A part in brackets: another form of the name, a reading unsure, a note ("Wenzel (Václav) Lhoták", "Jan Lh[otá?]k"). */
+const BRACKETS = /\([^()]*\)|\[[^[\]]*\]/gu;
+
+/**
+ * The words of a name that may be its surname: the one between slashes, else the words of the name itself — what an
+ * item says before what the record says of them ("Jan Lhoták, cottager, with his wife … († 1857)": Jan, Lhoták; never
+ * the year, the number or a word of the note at its end), without a part in brackets, a number, an abbreviation ("st.",
+ * "Jr.") or a word in lower case beside words in upper case ("roz.", "s manželkou", "van"). Two words at least: a given
+ * name alone ("Barbora, daughter of …") is no one's surname.
+ */
 export function surnameWords(name: string): string[] {
   const n = name.normalize("NFC");
   if (n.includes("/")) {
     const s = parseName(n).surname;
     return s ? [s] : [];
   }
-  const words = n.match(WORD) ?? [];
+  const part = n.replace(BRACKETS, " ").split(NAME_END)[0] ?? "";
+  const found = [...part.matchAll(WORD)].map((m) => ({ word: m[0], abbreviation: part[m.index! + m[0].length] === "." && [...m[0]].length <= 3 }));
+  const words = found.filter((x) => !x.abbreviation && !/\p{N}/u.test(x.word)).map((x) => x.word);
   if (words.length < 2) return [];
-  return [...new Set([words[0]!, words[words.length - 1]!])];
+  const upper = words.filter((w) => !/^\p{Ll}/u.test(w));
+  const kept = upper.length ? upper : words;
+  return kept.length < 2 ? [] : [...new Set(kept)];
 }
 
 /** The surnames of a person of the tree: of birth and of marriage. */
@@ -99,8 +115,9 @@ export interface FamilyFind {
  * Those of a house's history off the tree who may be of the family of its people (strom's own find, by surname): its
  * holders and residents with no person and no hypothesis of their own, in the family's time there (± HOUSE_SPAN years,
  * none without a year, none of the last HOUSE_AGE years), whose surname is one of the tree's people in the house (birth
- * or married, its forms for a man and a woman: sameFamilyName). The person nearest in time; a holder handing it to that
- * person by inheritance or marriage a parent, one taking it from them by inheritance a child, else a relative.
+ * or married, its forms for a man and a woman, or a form the person made one family with it: sameFamily) — the name
+ * of an item its words before what the record says of them (surnameWords). The person nearest in time; a holder handing
+ * it to that person by inheritance or marriage a parent, one taking it from them by inheritance a child, else a relative.
  */
 export function findFamily(tree: Tree, row: HouseRow, year = new Date().getFullYear()): FamilyFind[] {
   const h = row.record ? tree.get<House>(row.record.id) : undefined;
@@ -108,6 +125,7 @@ export function findFamily(tree: Tree, row: HouseRow, year = new Date().getFullY
   const had = new Set(houseHypotheses(tree, h.id).map((x) => x.house!.item));
   const own = new Set((h.name?.match(WORD) ?? []).map((w) => foldText(w)));
   const people = [...row.tree.persons].map((id) => tree.get<Person>(id)).filter((p): p is Person => !!p && !p.retracted && !(p as { mergedInto?: string }).mergedInto);
+  const family = sameFamily(tree);
   const out: FamilyFind[] = [];
   for (const item of itemsOf(h)) {
     if (item.person || had.has(item.id)) continue;
@@ -116,7 +134,7 @@ export function findFamily(tree: Tree, row: HouseRow, year = new Date().getFullY
     if (y.hi < row.years.from - HOUSE_SPAN || y.lo > row.years.to + HOUSE_SPAN) continue;
     const words = surnameWords(item.name).filter((w) => !own.has(foldText(w)));
     if (!words.length) continue;
-    const same = people.filter((p) => surnamesOf(p).some((s) => words.some((w) => sameFamilyName(w, s))));
+    const same = people.filter((p) => surnamesOf(p).some((s) => words.some((w) => family(w, s))));
     if (!same.length) continue;
     const to = same.map((p) => ({ id: p.id, d: distance(yearsIn(row, p.id), y) })).sort((a, b) => a.d - b.d || a.id.localeCompare(b.id))[0]!.id;
     out.push({ item, to, ...relationOf(h, item, to) });
