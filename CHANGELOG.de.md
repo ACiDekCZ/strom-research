@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.45.0
 
-*In Vorbereitung: die Betas bis 1.45.0-beta.5. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.45.0-beta.6. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Antworten:** das Packen der Historie einer Forschung weicht einem Schreibvorgang, sodass eine Antwort aus der
   Strom-App nicht mehr minutenlang darauf wartet; die Strom-App und das Telefon korrigieren eine Antwort anhand ihres
@@ -37,7 +37,8 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Häuser zählt zu den Häusern; ein Haus wird an seinem ganzen Ort erkannt, und ein Staat gilt nie als Gemeinde.
 - **Quellen an ihrem Bild:** eine aus einem Scan gelesene Quelle führt zu dem Bild, auf dem ihr Eintrag steht, nicht
   zum ganzen Buch, auch bei älteren Quellen (`strom fixes image-pages`); die Liste der Bilder eines Buchs wird einmal
-  von seiner Seite im Archiv im Browser des Agenten notiert (`strom recordset pages`).
+  von seiner Seite im Archiv im Browser des Agenten notiert (`strom recordset pages`); wo der Link des Archivs auf ein
+  Bild aus der Adresse des Buchs folgt (SOA Praha, SOA Třeboň, Landesarchiv Berlin), ohne Liste und ohne Agenten.
 - **Mehr Vorschauen:** GIF-, BMP- und TIFF-Materialien (auch Fax-Scans) bekommen eine Vorschau, WebP dort, wo das
   System sie umwandeln kann; ein Material ohne Vorschau zeigt in der Strom-App sein Symbol.
 

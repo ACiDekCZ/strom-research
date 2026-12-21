@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.45.0
 
-*Připravuje se: bety do 1.45.0-beta.5. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.45.0-beta.6. Oddíl bude úplný s vydáním.*
 
 - **Odpovědi:** balení historie výzkumu ustoupí zápisu, takže odpověď z aplikace Strom už na něj nečeká minuty;
   aplikace Strom i telefon opravují odpověď z jejího celého znění, ne jen ze začátku ukázaného v seznamu.
@@ -32,7 +32,8 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   nebere za obec.
 - **Prameny u svého snímku:** pramen čtený ze skenu vede na snímek, na kterém je jeho zápis, ne na celou knihu, i u
   starších pramenů (`strom fixes image-pages`); seznam snímků knihy se zapíše jednou z její stránky v archivu
-  v prohlížeči agenta (`strom recordset pages`).
+  v prohlížeči agenta (`strom recordset pages`); kde odkaz archivu na snímek plyne z adresy knihy (SOA Praha, SOA Třeboň,
+  Landesarchiv Berlin), bez seznamu i bez agenta.
 - **Další náhledy:** materiály GIF, BMP a TIFF (i faxové skeny) mají náhled, WebP tam, kde je systém umí převést;
   materiál bez náhledu ukáže v aplikaci Strom svou ikonu.
 

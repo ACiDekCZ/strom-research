@@ -4,7 +4,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { linksBook, pageOfImage, sameAddress, type KnownPage } from "../../src/core/imagepages.ts";
+import { filePage, imageAtPage, linksBook, pageOfImage, sameAddress, type KnownPage } from "../../src/core/imagepages.ts";
 
 // a portal whose file names are the image × 10 (strom's list says so of its host), a made-up book and call number
 const BOOK = "https://www.mza.cz/actapublica/matrika/detail/4711";
@@ -49,4 +49,53 @@ test("linksBook: the book's own address, or one its images' pages go on from —
   assert.equal(linksBook({} as never, { url: BOOK } as never, []), false);
   assert.ok(sameAddress(BOOK, `${BOOK}/`));
   assert.ok(!sameAddress(BOOK, `${BOOK}?image=x`));
+});
+
+// 1221 (other archives): the page of image n after the book's address alone, as strom's list gives the archive's shape
+// of it (imageAt) — made-up books at hosts whose shape the list gives
+const SOA = "https://ebadatelna.soapraha.cz/d/4711/1";
+const DIGI = "https://digi.ceskearchivy.cz/4711";
+const PDF = "https://content.landesarchiv-berlin.de/labsa/pdf/P_Rep_999_1900.pdf";
+
+test("imageAtPage: the archive's page of image n from the book's address, with or without its image's part", () => {
+  assert.equal(imageAtPage(SOA, 83), "https://ebadatelna.soapraha.cz/d/4711/83");
+  assert.equal(imageAtPage("https://ebadatelna.soapraha.cz/d/4711", 83), "https://ebadatelna.soapraha.cz/d/4711/83");
+  assert.equal(imageAtPage("https://ebadatelna.soapraha.cz/d/4711/12/", 3), "https://ebadatelna.soapraha.cz/d/4711/3");
+  assert.equal(imageAtPage(DIGI, 254), "https://digi.ceskearchivy.cz/4711/254");
+  assert.equal(imageAtPage(`${DIGI}/7`, 9), "https://digi.ceskearchivy.cz/4711/9");
+  assert.equal(imageAtPage(PDF, 210), `${PDF}#page=210`);
+  assert.equal(imageAtPage(`${PDF}#page=3`, 33), `${PDF}#page=33`);
+  // a file name in any script, as the address carries it (percent-encoded), kept as it is
+  const cyr = `https://content.landesarchiv-berlin.de/labsa/pdf/${encodeURIComponent("Лхота_Ž.pdf")}`;
+  assert.equal(imageAtPage(cyr, 5), `${cyr}#page=5`);
+  assert.equal(imageAtPage(`https://content.landesarchiv-berlin.de/labsa/pdf/${"Lhota\u030C"}.pdf`, 5), `https://content.landesarchiv-berlin.de/labsa/pdf/${encodeURIComponent("Lhota\u030C")}.pdf#page=5`);
+  // another shape of address, another site, no number: none
+  assert.equal(imageAtPage("https://ebadatelna.soapraha.cz/pages/ArchivaliePage/archivalieId/4711", 3), undefined);
+  assert.equal(imageAtPage("https://ebadatelna.soapraha.cz/a/4711/2", 3), undefined);
+  assert.equal(imageAtPage(`${SOA}?x=1`, 3), undefined);
+  assert.equal(imageAtPage("https://digi.ceskearchivy.cz/4711/7/8", 3), undefined);
+  assert.equal(imageAtPage("https://archiv-lhota.example/d/4711/1", 3), undefined, "a portal strom's list says nothing of");
+  assert.equal(imageAtPage(SOA, 0), undefined);
+  assert.equal(imageAtPage(undefined, 3), undefined);
+});
+
+test("pageOfImage: from the book's address (way address) after the list, within its count, every known page that address too", () => {
+  assert.deepEqual(pageOfImage(83, [], { url: SOA }), { url: "https://ebadatelna.soapraha.cz/d/4711/83", way: "address" });
+  assert.deepEqual(pageOfImage(83, [{ n: 80, url: "https://ebadatelna.soapraha.cz/d/4711/80" }], { url: SOA }), { url: "https://ebadatelna.soapraha.cz/d/4711/83", way: "address" });
+  assert.deepEqual(pageOfImage(300, [], { url: DIGI, images: 254 }), { why: "pages" }, "past the book's count: not from its address");
+  // a known page of the book another address (the viewer counts otherwise): the other ways, never the address
+  const shifted = [{ n: 51, url: "https://ebadatelna.soapraha.cz/d/4711/50" }];
+  assert.deepEqual(pageOfImage(60, shifted, { url: SOA }), { why: "outside" });
+  assert.deepEqual(pageOfImage(51, shifted, { url: SOA }), { url: "https://ebadatelna.soapraha.cz/d/4711/50", way: "own" });
+  // the book's list first
+  const list = { runs: [{ from: 1, to: 9, at: "https://ebadatelna.soapraha.cz/d/4711/x{n}" }], images: 9, page: SOA, at: "2026-12-21T10:00:00.000Z", by: "agent" };
+  assert.equal((pageOfImage(3, [], { url: SOA, imagePages: list }) as { way: string }).way, "list");
+});
+
+test("a Wikimedia file is no book: a source linking it links its image already (filePage)", () => {
+  const file = `https://commons.wikimedia.org/wiki/File:${encodeURIComponent("Lhota_kaple_Ž.jpg")}`;
+  assert.equal(filePage(file), true);
+  assert.equal(filePage("https://commons.wikimedia.org/wiki/Category:Lhota"), false);
+  assert.equal(filePage(SOA), false);
+  assert.equal(linksBook({ url: file } as never, { url: file } as never, []), false);
 });
