@@ -5713,6 +5713,8 @@
   "ui.fixes.image-pages.undone": "Link do księgi z powrotem: {n, plural, one {# źródło} few {# źródła} many {# źródeł} other {# źródła}}{left}",
   "ui.fixes.image-pages.left": " · {n, plural, one {# zmienione od tego czasu, pozostawione} few {# zmienione od tego czasu, pozostawione} many {# zmienionych od tego czasu, pozostawionych} other {# zmienionego od tego czasu, pozostawione}}",
   "ui.fixes.image-pages.nothing": "Nie ma czego przywracać: żadne źródło nie otrzymało strony skanu albo link do księgi już wrócił.",
+  "ui.recordset.pages.connector": "{n, plural, one {# księga, której} few {# księgi, których} many {# ksiąg, których} other {# księgi, których}} konektor podaje, gdzie jest każdy skan (jedno jego uruchomienie na księgę, nic nie jest pobierane) – strona skanu z wpisem dla {sources, plural, one {# źródła} few {# źródeł} many {# źródeł} other {# źródła}}:",
+  "ui.recordset.pages.next.connector": "Wszystkie bez agenta i bez przeglądarki: strom recordset pages --connector",
   "ui.recordset.pages.none": "Żadna księga nie czeka na listę skanów: brak źródła z odnośnikiem do księgi, którego stronę skanu dałaby lista.",
   "ui.recordset.pages.found": "{n, plural, one {# księga} few {# księgi} many {# ksiąg} other {# księgi}}, których lista skanów dałaby {sources, plural, one {# źródłu} few {# źródłom} many {# źródłom} other {# źródła}} stronę skanu z wpisem:",
   "ui.recordset.pages.book": "  {id} · {title}: {sources, plural, one {# źródło} few {# źródła} many {# źródeł} other {# źródła}}{task}",

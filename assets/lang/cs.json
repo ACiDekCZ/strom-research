@@ -5713,6 +5713,8 @@
   "ui.fixes.image-pages.undone": "Zpět odkaz na knihu: {n, plural, one {# pramen} few {# prameny} other {# pramenů}}{left}",
   "ui.fixes.image-pages.left": " · {n, plural, one {# se mezitím změnil, ponechán} few {# se mezitím změnily, ponechány} other {# se mezitím změnilo, ponecháno}}",
   "ui.fixes.image-pages.nothing": "Není co vracet: žádný pramen stránku snímku nedostal, nebo už odkazuje zase na knihu.",
+  "ui.recordset.pages.connector": "{n, plural, one {# kniha, jejíž} few {# knihy, jejichž} other {# knih, jejichž}} konektor řekne, kde je každý snímek (jeden jeho běh na knihu, nic se nestahuje) – stránka snímku se zápisem pro {sources, plural, one {# pramen} few {# prameny} other {# pramenů}}:",
+  "ui.recordset.pages.next.connector": "Všechny bez agenta a bez prohlížeče: strom recordset pages --connector",
   "ui.recordset.pages.none": "Žádná kniha nečeká na seznam snímků: žádný pramen s odkazem na knihu, jehož stránku snímku by seznam dal.",
   "ui.recordset.pages.found": "{n, plural, one {# kniha} few {# knihy} other {# knih}}, jejichž seznam snímků by dal {sources, plural, one {# prameni} few {# pramenům} other {# pramenům}} stránku snímku se zápisem:",
   "ui.recordset.pages.book": "  {id} · {title}: {sources, plural, one {# pramen} few {# prameny} other {# pramenů}}{task}",

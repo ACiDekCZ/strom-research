@@ -705,7 +705,8 @@ export interface RecordSet extends BaseRecord {
   /**
    * The page of each image in the archive's viewer, as the book's own page lists its images (strom recordset pages,
    * 1221): runs of images, each one address with a mark where the number goes ({n*10:5}, core/imageat.ts), from 1 to
-   * images without a gap; when and by whom it was noted, from which page. Optional: an older strom keeps and ignores it.
+   * images without a gap; when and by whom it was noted, from which page — or from the book's connector, where it says
+   * where every image is (`connector`). Optional: an older strom keeps and ignores it.
    */
   imagePages?: ImagePages;
   notes: Note[];
@@ -726,6 +727,11 @@ export interface ImagePages {
   page: string;
   at: string;
   by: string;
+  /**
+   * Noted from this connector (its `locate`: where every image of the book is, as the archive's viewer opens it) — not
+   * from the book's page in a browser. Optional: an older strom keeps it and ignores it.
+   */
+  connector?: string;
 }
 
 export const JURISDICTIONS = ["parish", "civil", "diocese", "manor", "district", "county", "state", "other"] as const;

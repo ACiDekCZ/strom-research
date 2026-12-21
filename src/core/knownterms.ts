@@ -103,6 +103,12 @@ export interface KnownTerms {
    */
   filePages?: string[];
   /**
+   * Paths of the site (a prefix) whose address is the download of an image's file (ARON's /api/aron/referencedfiles/:
+   * the whole scan as a file, as the viewer's download button asks for it), no page a person opens: the image's page in
+   * the viewer goes before it where strom knows it (a book's list of images, strom recordset pages).
+   */
+  downloadPaths?: string[];
+  /**
    * The census records the host holds (spec 106): the years online, the area, a name index, how a household is found
    * there, the way for strom — never milder than the entry's level (test/unit/known-terms.test.ts keeps it so) —, what
    * its terms or pages say of them (word for word), the day the census part was read. For the agent's brief of a census
@@ -245,6 +251,11 @@ export function imageAtOf(host: string): string | undefined {
 /** Whether a site's path is the page of one file of its own, no book (KnownTerms.filePages). */
 export function isFilePage(host: string, path: string): boolean {
   return shippedTerms().some((k) => within(host, k.host) && Array.isArray(k.filePages) && k.filePages.some((p) => typeof p === "string" && !!p && path.startsWith(p)));
+}
+
+/** Whether a site's path is the download of an image's file, no page (KnownTerms.downloadPaths). */
+export function isDownloadPath(host: string, path: string): boolean {
+  return shippedTerms().some((k) => within(host, k.host) && Array.isArray(k.downloadPaths) && k.downloadPaths.some((p) => typeof p === "string" && !!p && path.startsWith(p)));
 }
 
 /** The slowest pause strom's list asks of a host (its Crawl-delay; 0: none) — a floor, slower only. */

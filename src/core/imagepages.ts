@@ -27,7 +27,7 @@ import { excerptPage, goesOn, publicPage, sameAddress, sourcePage } from "./scan
 import { recognizeLocation } from "./sourcefields.ts";
 
 export { sameAddress };
-import { imageAtOf, imageFileTimesOf, isFilePage } from "./knownterms.ts";
+import { imageAtOf, imageFileTimesOf, isDownloadPath, isFilePage } from "./knownterms.ts";
 
 /** One image of a book whose page strom knows: its number as the portal counts it, its page. */
 export interface KnownPage {
@@ -45,8 +45,9 @@ export type PageOf = { url: string; way: PageWay } | { why: NoPageWhy };
 
 /**
  * The pages of each book's images registered with an address (an image retracted or of no number left out). An address
- * that is no image's page is left out too: the book's own (strom media add --url: where the images come from), and one
- * that images of more than one number share.
+ * that is no image's page is left out too: the book's own (strom media add --url: where the images come from), one
+ * that images of more than one number share, and the download of an image's file (strom's list of archives:
+ * downloadPaths — ARON's /api/aron/referencedfiles/…, what its connector gave before it gave the viewer's page).
  */
 export function knownPages(tree: Tree): Map<string, KnownPage[]> {
   const out = new Map<string, KnownPage[]>();
@@ -58,7 +59,7 @@ export function knownPages(tree: Tree): Map<string, KnownPage[]> {
   for (const m of tree.list<Media>("media")) {
     if (m.retracted || m.mergedInto || !m.recordset || m.image === undefined || !Number.isInteger(m.image) || m.image < 1) continue;
     const url = publicPage(m.url);
-    if (!url) continue;
+    if (!url || downloadAddress(url)) continue;
     const book = bookUrl(m.recordset);
     if (book && sameAddress(book, url)) continue;
     const list = out.get(m.recordset) ?? [];
@@ -112,8 +113,55 @@ export function linksBook(s: Source, book: RecordSet | undefined, pages: readonl
   if (filePage(url) || filePage(book?.url)) return false;
   if (pages.some((p) => sameAddress(p.url, url))) return false;
   if (book?.url && sameAddress(book.url, url)) return true;
+  // the download of its image's file is no page: the source links its book's image, its page in the viewer before it
+  if (downloadAddress(url)) return true;
   const own = new URL(url);
-  return pages.some((p) => goesOn(new URL(p.url), own));
+  if (pages.some((p) => goesOn(new URL(p.url), own))) return true;
+  return listLinksBook(own, book);
+}
+
+/**
+ * Whether an address links the book by its list of images (strom recordset pages): the list's pages go on from it (the
+ * book's viewer, "…/dao/<id>"), or — a list from the book's connector, every image's page as the archive's viewer opens
+ * it — it goes on from the book's address and is none of them: the viewer opens no image by it, the book's first instead
+ * (ARON: a file's id not one of its pages, verified 21 December 2026).
+ */
+function listLinksBook(own: URL, book: RecordSet | undefined): boolean {
+  const list = book?.imagePages;
+  if (!list) return false;
+  const firsts = list.runs.map((r) => pageFromList(list, r.from)).filter((p): p is string => !!p && URL.canParse(p));
+  if (firsts.some((p) => goesOn(new URL(p), own))) return true;
+  const home = publicPage(book.url);
+  if (!list.connector || !home || !goesOn(own, new URL(home))) return false;
+  return !listedPages(list).has(addressKey(own));
+}
+
+/** An address as sameAddress compares it: its site, its path without a trailing slash, its query and fragment. */
+function addressKey(u: URL): string {
+  return `${u.origin}${u.pathname.replace(/\/+$/u, "")}${u.search}${u.hash}`;
+}
+
+/** Every page of a book's list (as addressKey): made once for a list, read for each source of the book. */
+const listed = new WeakMap<ImagePages, Set<string>>();
+function listedPages(list: ImagePages): Set<string> {
+  let out = listed.get(list);
+  if (out) return out;
+  out = new Set<string>();
+  for (const r of list.runs)
+    for (let n = r.from; n <= r.to; n++) {
+      const p = pageFromList(list, n);
+      if (p && URL.canParse(p)) out.add(addressKey(new URL(p)));
+    }
+  listed.set(list, out);
+  return out;
+}
+
+/** Whether an address is the download of an image's file, no page a person opens (strom's list of archives: downloadPaths). */
+export function downloadAddress(address: string | undefined): boolean {
+  const url = publicPage(address);
+  if (!url) return false;
+  const u = new URL(url);
+  return isDownloadPath(u.hostname, u.pathname);
 }
 
 /**
@@ -231,6 +279,8 @@ function bookWithout(tree: Tree, s: Source, book: RecordSet | undefined): { now?
   const at = publicPage(book?.url);
   if (!at || filePage(at)) return undefined;
   const now = sourcePage(s, (id) => tree.get<Media>(id), at);
+  // its image's file (a download, no page): as an image of no page of its own — the page in the viewer goes before it
+  if (now && downloadAddress(now)) return {};
   if (now && !sameAddress(now, at)) return undefined;
   return now ? { now } : {};
 }
@@ -306,7 +356,7 @@ export function scanPages(tree: Tree): {
     const url = publicPage(m.url);
     const b = bookOf(m.recordset);
     const at = publicPage(b?.url);
-    if (url && !(at && sameAddress(url, at))) return m.url;
+    if (url && !(at && sameAddress(url, at)) && !downloadAddress(url)) return m.url;
     if (!b || !at || filePage(at) || m.image === undefined || !Number.isInteger(m.image) || m.image < 1) return m.url;
     const p = pageOfImage(m.image, pagesOf(b.id), b);
     return "url" in p ? p.url : m.url;
@@ -320,7 +370,7 @@ export function scanPages(tree: Tree): {
   const source = (s: Source): string | undefined => {
     const at = publicPage(bookOf(s.recordset)?.url);
     const page = sourcePage(s, media, at);
-    if (page && !(at && sameAddress(page, at))) return page;
+    if (page && !(at && sameAddress(page, at)) && !downloadAddress(page)) return page;
     const l = s.recordset ? linkOf(tree, s, pagesOf(s.recordset)) : undefined;
     return l && "url" in l.page ? l.page.url : page;
   };

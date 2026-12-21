@@ -6,10 +6,10 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bookGroups, listEstimate, listPageOf, pagesScript, parseNames } from "../../src/core/imagelist.ts";
-import { pageFromList, pageOfImage } from "../../src/core/imagepages.ts";
+import { bookGroups, foldPages, listEstimate, listPageOf, pagesScript, parseNames } from "../../src/core/imagelist.ts";
+import { downloadAddress, linksBook, pageFromList, pageOfImage } from "../../src/core/imagepages.ts";
 import { imagePageOf } from "../../src/core/knownterms.ts";
-import type { ImagePages } from "../../src/core/model.ts";
+import type { ImagePages, RecordSet, Source } from "../../src/core/model.ts";
 
 const BOOK = "https://www.mza.cz/actapublica/matrika/detail/4711";
 const FILE = (file: number) => `216000010-000247-003389-000000-017254-000000-VR-B04711-${String(file).padStart(5, "0")}.jp2`;
@@ -111,4 +111,48 @@ test("instructions of ten books each; the estimate grows with the books", () => 
   assert.equal(many.sessions, 14);
   assert.equal(many.pages, 135);
   assert.ok(Number(many.usd) > Number(one.usd) && many.minutes > one.minutes);
+});
+
+// A list from the book's connector (strom recordset pages through it): the viewer's page of each image, folded into runs
+// where pages differ only in the image's number, a run of one each otherwise (ARON: a file's id, no number). The
+// download of an image's file (strom's list of archives: downloadPaths) is no page: a source whose WWW is it links its
+// book; a link of the book's viewer that is none of the list's pages links the book too (the viewer shows image 1).
+const ARON = "https://aron.vychodoceskearchivy.cz";
+const ARON_BOOK = `${ARON}/apu/0a1b2c3d-1111-4222-8333-444455556666`;
+const uuid = (n: number) => `${["7f3e", "02ab", "c94d", "5be1"][n - 1]}a1b2-0000-4000-8000-0000000000ff`;
+
+test("a connector's pages folded: runs of one for ids of no number, one run for a number that goes with the image", () => {
+  const ids = [1, 2, 3, 4].map((n) => `${ARON_BOOK}/dao/d1/file/${uuid(n)}`);
+  assert.deepEqual(foldPages(ids), ids.map((at, i) => ({ from: i + 1, to: i + 1, at })));
+  const numbered = [1, 2, 3, 4, 5].map((n) => `${ARON_BOOK}/dao/d1/file/f-${String(n + 10).padStart(4, "0")}`);
+  assert.deepEqual(foldPages(numbered), [{ from: 1, to: 5, at: `${ARON_BOOK}/dao/d1/file/f-{n+10:4}` }]);
+  // a page between that is not the run's: alone, the run goes on after it (as strom's script folds names)
+  const broken = [numbered[0]!, numbered[1]!, `${ARON_BOOK}/dao/d1/file/obal`, numbered[3]!, numbered[4]!];
+  const runs = foldPages(broken);
+  assert.equal(runs.length, 3);
+  for (let n = 1; n <= 5; n++) assert.equal(pageFromList({ runs, images: 5, page: ARON_BOOK, at: "2026-12-21", by: "agent" }, n), broken[n - 1]);
+  // a path of another script (percent-encoded as a URL keeps it) folds the same
+  const cyr = [1, 2, 3].map((n) => new URL(`${ARON}/apu/x/снимок-${n}`).href);
+  assert.equal(foldPages(cyr).length, 1);
+  assert.deepEqual(foldPages([]), []);
+  assert.deepEqual(foldPages([ids[0]!]), [{ from: 1, to: 1, at: ids[0]! }]);
+});
+
+test("the download of an image's file is no page; a source whose WWW it is, or a link of the book's viewer not in its list, links its book", () => {
+  assert.equal(downloadAddress(`${ARON}/api/aron/referencedfiles/${uuid(1)}`), true);
+  assert.equal(downloadAddress(`${ARON}/api/aron/file/${uuid(1)}`), true);
+  assert.equal(downloadAddress(`${ARON_BOOK}/dao/d1/file/${uuid(1)}`), false);
+  assert.equal(downloadAddress(`https://archiv.example.org/api/aron/referencedfiles/${uuid(1)}`), false, "another site: not ARON's download");
+  assert.equal(downloadAddress(undefined), false);
+  const src = (url: string) => ({ id: "S0001", type: "source", url }) as unknown as Source;
+  const list: ImagePages = { runs: [1, 2].map((n) => ({ from: n, to: n, at: `${ARON_BOOK}/dao/d1/file/${uuid(n)}` })), images: 2, page: ARON_BOOK, at: "2026-12-21", by: "agent", connector: "aron-lhota" };
+  const book = { id: "B0001", type: "recordset", url: ARON_BOOK, images: 2, imagePages: list } as unknown as RecordSet;
+  assert.equal(linksBook(src(`${ARON}/api/aron/referencedfiles/${uuid(1)}`), book, []), true);
+  assert.equal(linksBook(src(`${ARON_BOOK}/dao/d1/file/0a1b2c3d-ffff-4000-8000-000000000001`), book, []), true, "the scan's file in the viewer: image 1 shown, the book");
+  assert.equal(linksBook(src(`${ARON_BOOK}/dao/d1/file/${uuid(2)}`), book, []), false, "a page of the list: the image's own");
+  assert.equal(linksBook(src(`${ARON_BOOK}/dao/d1`), book, []), true, "the book's viewer: its pages go on from it");
+  assert.equal(linksBook(src(`${ARON}/apu/0a1b2c3d-9999-4999-8999-999999999999/dao/d1/file/x`), book, []), false, "another book");
+  // a list noted from the book's page in a browser, not from its connector: an address not in it says nothing
+  const { connector: _, ...noted } = list;
+  assert.equal(linksBook(src(`${ARON_BOOK}/dao/d9/file/x`), { ...book, imagePages: noted } as RecordSet, []), false);
 });
