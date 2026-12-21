@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
 import { World, hasGit, until } from "../helpers.ts";
 import { b64url, deviceById, deviceKey, devicesList, fromB64url, hereDeviceById, openPair, openResponse, pairProof, responseBody, sealRequest, type DeviceRequest, type RequestEnvelope } from "../../src/core/devices.ts";
@@ -219,6 +220,76 @@ test("the Strom app here pairs by the code of a window and decides as the person
     assert.equal(after.status, 401, after.text);
     await w.ok(["live", "stop"]);
     await until("the bridge stopped", async () => !(await request("GET", `${url}/status`).then(() => true, () => false)), { ms: 10_000 });
+  } finally {
+    await w.run(["live", "stop"]).catch(() => undefined);
+    w.cleanup();
+  }
+});
+
+test("a decision of the app here that waits for a send is not written once the app stopped waiting; one still waited for is written in its turn (1221 N2)", { skip, timeout: 120_000 }, async () => {
+  const w = new World();
+  try {
+    await w.withTree("Lhotákovi");
+    await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"]); // P1
+    await w.ok(["hypothesis", "add", "Kde se Jan narodil?", "--about", "P1", "--variant", "A: v Lhotě", "--variant", "B: jinde"]); // H1
+    await w.ok(["hypothesis", "add", "Kdy se Jan oženil?", "--about", "P1", "--variant", "A: 1910", "--variant", "B: 1911"]); // H2
+    const codeFile = path.join(w.dir, "here-code.txt");
+    const env = { STROM_ISOLATED: "1", STROM_PHONE_TEST: "loopback", STROM_HERE_TEST_CODE: codeFile, STROM_SYNC_ANSWER_MS: "300", STROM_LOCK_WAIT_MS: "20000", STROM_SYNC_RETRY_MS: "300", STROM_APP_WAIT_MS: "15000" };
+    Object.assign(w.env, env);
+    const url = ((await w.ok(["live", "start", "--json"])).json as { url: string }).url;
+    const asked = await request("POST", `${url}/device/here`, JSON.stringify({ name: "Počítač" }), APP);
+    assert.equal(asked.status, 200, asked.text);
+    const pairId = asked.json.pairId as string;
+    const key = deviceKey(fromB64url(asked.json.secret, 32)!, pairId);
+    const paired = await request("POST", `${url}/device/here/pair`, JSON.stringify({ pairId, proof: pairProof(key, pairId), code: fs.readFileSync(codeFile, "utf8").trim() }), APP);
+    assert.equal(paired.status, 200, paired.text);
+    const id = openPair(key, pairId, paired.json)!.device.id;
+    const sealed = (p: string, b: Record<string, unknown>) => sealRequest(key, id, Date.now(), { m: "POST", tree: "", p, b });
+    const cwd = w.treeDir("Lhotákovi");
+    const log = path.join(cwd, ".strom", "live.log");
+    const said = (re: RegExp) => until(`live.log: ${re}`, () => re.test(fs.readFileSync(log, "utf8")), { ms: 15_000, every: 50 });
+    const state = async (h: string) => {
+      const r = (await w.ok(["hypothesis", "show", h, "--json"])).json as Record<string, any>;
+      return (r.hypothesis ?? r) as Record<string, any>;
+    };
+
+    // a send of the app's being written (another strom holds the research meanwhile)
+    const lock = path.join(cwd, ".strom", "tree.lock");
+    const given = path.join(w.dir, "given.ged");
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
+    fs.writeFileSync(lock, JSON.stringify({ pid: process.pid, host: os.hostname(), at: new Date().toISOString(), owner: "a test" }));
+    try {
+      const sync = request("POST", `${url}/sync`, fs.readFileSync(given, "utf8").replace(/(1 NAME Jan \/[^\n]*\n(?:[2-9].*\n)*)/u, "$11 OCCU mlynář\n"), APP);
+      await until("the send holds the research", async () => {
+        const r = await request("GET", `${url}/history/align`);
+        return r.status === 503 && r.json.holding === "send";
+      }, { ms: 15_000, every: 50 });
+      // a decision the app stops waiting for while it waits: never written, said in live.log
+      const left = http.request(`${url}/device/x`, { method: "POST", agent: false, headers: { "Content-Type": "application/json" } });
+      left.on("error", () => {
+        // aborted on purpose
+      });
+      left.end(JSON.stringify(sealed("device/hypothesis/H1", { variant: "A" })));
+      await said(/decide H0001 of the Strom app here waits for its turn \(the send R/u);
+      // another one the app waits for, behind it
+      const second = sealed("device/hypothesis/H2", { variant: "B" });
+      const waited = request("POST", `${url}/device/x`, JSON.stringify(second), { "Content-Type": "application/json" });
+      await said(/decide H0002 of the Strom app here waits for its turn \(the send R\S+ being written, 1 before it\)/u);
+      left.destroy();
+      await said(/decide H0001 of the Strom app here was not written: the app stopped waiting/u);
+      fs.rmSync(lock);
+      const got = await waited;
+      assert.equal(got.status, 200, got.text);
+      const inner = openResponse(key, id, second.n, got.json);
+      assert.ok(inner, "the answer opens with K");
+      assert.equal(inner.s, 200, responseBody(inner)?.toString("utf8"));
+      assert.ok([200, 202].includes((await sync).status));
+    } finally {
+      fs.rmSync(lock, { force: true });
+    }
+    assert.equal((await state("H2")).chosen, "B", "the decision still waited for: written in its turn");
+    assert.equal((await state("H1")).chosen, undefined, "the decision the app stopped waiting for: never written");
+    assert.equal((await state("H1")).state, "open");
   } finally {
     await w.run(["live", "stop"]).catch(() => undefined);
     w.cleanup();

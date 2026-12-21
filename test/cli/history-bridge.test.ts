@@ -349,11 +349,19 @@ test("bridge: the event history when what GET /history answers changed without a
       [3, 1880, "fire", "Požár Lhoty"],
     ]);
     await waitFor(() => events.slice(n).some((e) => e.event === "history"), "history");
-    const said = events.slice(n).find((e) => e.event === "history")!;
+    // the rev /status says, said by a history event too (the second tree's own write may have been said first, on a slow
+    // runner after the tick above: 1221 CI, test (4) — a budget, never a pace)
+    let now = "";
+    for (let i = 0; i < 100; i++) {
+      now = (await ask(`${info.url}/status`)).body.history.rev;
+      if (events.slice(n).some((e) => e.event === "history" && e.data.rev === now)) break;
+      await new Promise((ok) => setTimeout(ok, 100));
+    }
+    const said = events.slice(n).find((e) => e.event === "history" && e.data.rev === now);
+    assert.ok(said, `/status says the same rev (${now}) as a history event: ${JSON.stringify(events.slice(n))}`);
     assert.match(said.data.rev, /^[0-9a-f]{16}$/);
     assert.notEqual(said.data.rev, before);
     assert.equal(events.slice(n).filter((e) => e.event === "change").length, 0, "no commit of this tree");
-    assert.equal((await ask(`${info.url}/status`)).body.history.rev, said.data.rev, "/status says the same rev");
     assert.ok((await ask(`${info.url}/history`)).body.events.some((e: { id: string }) => e.id === "cz-lhota-0003"));
     // a commit of this tree: its change, no history event of it
     const m = events.length;

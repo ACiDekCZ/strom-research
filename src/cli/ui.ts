@@ -4974,6 +4974,8 @@ export const UI = {
   "ui.fixes.image-pages.undone": "The book's address back: {n, plural, one {# source} other {# sources}}{left}",
   "ui.fixes.image-pages.left": " · {n, plural, one {# changed since, left as it is} other {# changed since, left as they are}}",
   "ui.fixes.image-pages.nothing": "Nothing to put back: no source got an image's page, or the book's address is back already.",
+  "ui.recordset.pages.connector": "{n, plural, one {# book} other {# books}} whose connector says where each image is (one run of it each, nothing downloaded) would give {sources, plural, one {# source} other {# sources}} the page of the image the entry is on:",
+  "ui.recordset.pages.next.connector": "All of them, no agent and no browser: strom recordset pages --connector",
   "ui.recordset.pages.none": "No book waits for its list of images: no source linking its book whose image's page a list would give.",
   "ui.recordset.pages.found": "{n, plural, one {# book} other {# books}} whose list of images would give {sources, plural, one {# source} other {# sources}} the page of the image the entry is on:",
   "ui.recordset.pages.book": "  {id} \u00b7 {title}: {sources, plural, one {# source} other {# sources}}{task}",

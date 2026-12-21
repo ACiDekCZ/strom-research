@@ -226,7 +226,7 @@ function giveUp(url: string, body: unknown, ms: number): Promise<void> {
   });
 }
 
-test("bridge (1216): the estimate of the tree check (dry) never holds the research — one given up on or still running, the check asked meanwhile is written; two asked at once: one busy, the busy line says what holds it", bridged, async () => {
+test("bridge (1216): the estimate of the tree check (dry) never holds the research — one given up on or still running, the check asked meanwhile is written; two asked at once: the second waits for the first (21. 12.), then answered as the research is", bridged, async () => {
   const { w, stop } = await world({});
   try {
     const info = (await w.ok(["live", "start", "--json"])).json as { url: string };
@@ -243,20 +243,16 @@ test("bridge (1216): the estimate of the tree check (dry) never holds the resear
       assert.equal(dry.status, 200, JSON.stringify(dry.body));
       assert.ok(dry.body.estimate, JSON.stringify(dry.body));
       assert.equal(second.status, 200, JSON.stringify(second.body));
-      // two writes at once: the second busy, saying what holds the research
+      // two writes at once: the second waits for the first, never busy — then answered as the research is (the same
+      // check: at work already)
       const both = await Promise.all([
         ask(`${info.url}/health`, { ai: ["G"], scope: { kind: "tree" } }),
         ask(`${info.url}/health`, { ai: ["G"], scope: { kind: "tree" } }),
       ]);
-      const busy = both.find((a) => a.status === 503);
-      assert.ok(busy, JSON.stringify(both.map((a) => [a.status, a.body.code])));
-      assert.equal(busy.body.code, "research.busy");
-      assert.match(busy.body.text ?? busy.body.error, /\(a tree check asked for \d+ s\)/u);
-      assert.equal(both.filter((a) => a.status === 200).length, 1);
-      // let go once written: asked again, no longer busy (the same check: at work already)
+      assert.deepEqual(both.map((a) => [a.status, a.body.code ?? null]).sort((x, y) => Number(x[0]) - Number(y[0])), [[200, null], [409, "health.running"]], JSON.stringify(both.map((a) => a.body)));
       const again = await ask(`${info.url}/health`, { ai: ["G"], scope: { kind: "tree" } });
       assert.deepEqual([again.status, again.body.code], [409, "health.running"], JSON.stringify(again.body));
-      assert.match(fs.readFileSync(path.join(w.cwd, ".strom", "live.log"), "utf8"), /POST \/…\/health → 503 · code research\.busy · the research is busy \(a tree check asked for \d+ s\)/u);
+      assert.doesNotMatch(fs.readFileSync(path.join(w.cwd, ".strom", "live.log"), "utf8"), /POST \/…\/health → 503/u);
     } finally {
       await w.run(["live", "stop"]);
     }

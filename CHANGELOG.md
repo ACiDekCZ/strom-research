@@ -7,11 +7,12 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.45.0
 
-*In preparation: the betas up to 1.45.0-beta.7. The section is complete with the release.*
+*In preparation: the betas up to 1.45.0-beta.8. The section is complete with the release.*
 
 - **Answers:** the packing of a research's history gives way to a write, so an answer from the Strom app no longer
   waits minutes for it; the Strom app and the phone set an answer right from its whole words, not only from the
-  beginning shown in the list.
+  beginning shown in the list; a write of the Strom app that comes while another of its writes holds the research
+  waits for it and is written in its turn, in the order they came.
 - **What waits, clearer:** a question about a place names its people and years on their own; a task for an agent says
   where to look and when it is done right on its item; the line of an archive's level says only since when, why and
   when it was checked.
@@ -35,7 +36,8 @@ The changes of each version in short. The full notes and the install lines are o
   houses counts with the houses; a house is known by its whole place, and a state is never taken for a municipality.
 - **Sources at their image:** a source read from a scan leads to the image its entry is on, not to the whole book,
   also for older sources (`strom fixes image-pages`); a book's list of images is noted once from its page at the
-  archive in the agent's browser (`strom recordset pages`); where the archive's link to an image follows from the
+  archive in the agent's browser (`strom recordset pages`), or with no browser from an archive's connector that can
+  locate every image of the book (`strom recordset pages --connector`); where the archive's link to an image follows from the
   book's address (SOA Praha, SOA Třeboň, Landesarchiv Berlin), with no list and no agent; also sources with no address
   of their own, from their book's, and new sources right away.
 - **More previews:** GIF, BMP and TIFF materials (fax scans too) get a preview, WebP ones where the system can

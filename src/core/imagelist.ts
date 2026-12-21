@@ -19,9 +19,9 @@
 import { UsageError } from "./errors.ts";
 import type { ImagePages, ImageRun, RecordSet, Source, Task } from "./model.ts";
 import type { Tree } from "./tree.ts";
-import { markError, pageOf } from "./imageat.ts";
+import { markError, markOf, pageOf } from "./imageat.ts";
 import { imagePageOf } from "./knownterms.ts";
-import { publicPage } from "./scanlink.ts";
+import { goesOn, publicPage } from "./scanlink.ts";
 import { bookLinks, knownPages, pageFromList, sameAddress, type NoPageWhy } from "./imagepages.ts";
 import { personSources } from "./imagepagefix.ts";
 import { isInstruction } from "./instruction.ts";
@@ -129,6 +129,82 @@ export function bookList(tree: Tree, book: RecordSet, runs: NamedRun[], actor: s
         .slice(0, 3)
         .map((p) => `image ${p.n}: ${p.url}`)
         .join("; ")}${differ.length > 3 ? ` and ${differ.length - 3} more` : ""}) — the images' numbers and the viewer's may not be the same; nothing written`,
+      { hint: `strom media list ${book.id}` },
+    );
+  return list;
+}
+
+/** One image's page as the book's connector said it (its `located` line: the page a person opens). */
+export interface LocatedPage {
+  n: number;
+  url?: string;
+}
+
+/**
+ * The runs of pages of images 1, 2, 3 … (pages[0] is image 1's): an address with a mark where the number goes for each
+ * run of pages that differ only in a number that goes with the image's (core/imageat.ts markOf), else a run of one.
+ */
+export function foldPages(pages: readonly string[]): ImageRun[] {
+  const runs: ImageRun[] = [];
+  let i = 0;
+  while (i < pages.length) {
+    const mark = i + 1 < pages.length ? markOf([{ n: i + 1, url: pages[i]! }, { n: i + 2, url: pages[i + 1]! }]) : undefined;
+    let j = i + 1;
+    if (mark) while (j < pages.length && pageOf(mark, j + 1) === pages[j]) j++;
+    runs.push(mark && j > i + 1 ? { from: i + 1, to: j, at: mark } : { from: i + 1, to: i + 1, at: pages[i]! });
+    i = mark && j > i + 1 ? j : i + 1;
+  }
+  return runs;
+}
+
+/**
+ * The book's list from where its connector said every image is (strom recordset pages through the connector, 1221):
+ * each image 1 to `images` its own page, on the site of the book's address and going on from it (its path — "/apu/<id>"
+ * the book, "/apu/<id>/dao/…/file/…" an image of it), an address a person may open of at most 2000 characters; no two
+ * images one page. Anything else: refused, nothing written — as a page of its images registered with their page that
+ * differs.
+ */
+export function connectorList(tree: Tree, book: RecordSet, located: readonly LocatedPage[], images: number, connector: string, actor: string, at: string): ImagePages {
+  const base = bookBase(book.url);
+  if (!base) throw new UsageError(`${book.id} has no address of its page at the archive: no list of its images`, { hint: `strom recordset show ${book.id}` });
+  if (!Number.isInteger(images) || images < 1 || images > LIST_MAX_IMAGES) throw new UsageError(`${book.id}: ${images} images — a list of 1 to ${LIST_MAX_IMAGES} images only`);
+  const home = new URL(base);
+  const byImage = new Map<number, string>();
+  const wrong: string[] = [];
+  for (const l of located) {
+    if (!Number.isInteger(l.n) || l.n < 1 || l.n > images) continue;
+    const page = publicPage(l.url);
+    const u = page && page.length <= 2000 && !/[{}\s]/u.test(page) ? new URL(page) : undefined;
+    if (!u || u.origin !== home.origin || !goesOn(u, home)) {
+      wrong.push(`image ${l.n}: ${l.url ? l.url.slice(0, 120) : "no page"}`);
+      continue;
+    }
+    const had = byImage.get(l.n);
+    if (had !== undefined && had !== u.href) wrong.push(`image ${l.n}: two pages`);
+    byImage.set(l.n, u.href);
+  }
+  const missing: number[] = [];
+  for (let n = 1; n <= images; n++) if (!byImage.has(n)) missing.push(n);
+  if (wrong.length || missing.length)
+    throw new UsageError(
+      `${book.id}: the connector ${connector} gives no page of each image on the book's own path (${home.href}) — ${[...wrong.slice(0, 3), ...(missing.length ? [`images without one: ${missing.length}`] : [])].join("; ")}${wrong.length > 3 ? ` and ${wrong.length - 3} more` : ""}; nothing written`,
+      { hint: `strom connector test ${connector} --locate <book> --images 1-2` },
+    );
+  const pages = Array.from({ length: images }, (_, i) => byImage.get(i + 1)!);
+  const twice = pages.find((p, i) => pages.indexOf(p) !== i);
+  if (twice) throw new UsageError(`${book.id}: the connector ${connector} gives two images one page (${twice.slice(0, 120)}) — no page of each image; nothing written`);
+  const list: ImagePages = { runs: foldPages(pages), images, page: book.url!, at, by: actor, connector };
+  const known = knownPages(tree).get(book.id) ?? [];
+  const differ = known.filter((p) => {
+    const page = pageFromList(list, p.n);
+    return !page || !sameAddress(page, p.url);
+  });
+  if (differ.length)
+    throw new UsageError(
+      `${book.id}: the connector gives other pages than its images registered with their page (${differ
+        .slice(0, 3)
+        .map((p) => `image ${p.n}: ${p.url}`)
+        .join("; ")}${differ.length > 3 ? ` and ${differ.length - 3} more` : ""}) — the images' numbers and the connector's may not be the same; nothing written`,
       { hint: `strom media list ${book.id}` },
     );
   return list;

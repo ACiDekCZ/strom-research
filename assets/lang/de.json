@@ -5713,6 +5713,8 @@
   "ui.fixes.image-pages.undone": "Link auf das Buch zurück: {n, plural, one {# Quelle} other {# Quellen}}{left}",
   "ui.fixes.image-pages.left": " · {n, plural, one {# seitdem geändert, belassen} other {# seitdem geändert, belassen}}",
   "ui.fixes.image-pages.nothing": "Nichts wiederherzustellen: keine Quelle erhielt die Seite eines Bildes, oder der Link auf das Buch ist schon zurück.",
+  "ui.recordset.pages.connector": "{n, plural, one {# Buch, dessen} other {# Bücher, deren}} Konnektor sagt, wo jedes Bild ist (ein Lauf je Buch, nichts heruntergeladen) – die Seite des Bildes mit dem Eintrag für {sources, plural, one {# Quelle} other {# Quellen}}:",
+  "ui.recordset.pages.next.connector": "Alle ohne Agent und ohne Browser: strom recordset pages --connector",
   "ui.recordset.pages.none": "Kein Buch wartet auf seine Bilderliste: keine Quelle mit Verweis auf ihr Buch, deren Bildseite eine Liste ergäbe.",
   "ui.recordset.pages.found": "{n, plural, one {# Buch} other {# Bücher}}, deren Bilderliste {sources, plural, one {# Quelle} other {# Quellen}} die Seite des Bildes mit dem Eintrag gäbe:",
   "ui.recordset.pages.book": "  {id} · {title}: {sources, plural, one {# Quelle} other {# Quellen}}{task}",

@@ -181,6 +181,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
         page: S({ req: true, max: 2000 }),
         at: S({ req: true, max: 40 }),
         by: S({ req: true, max: 40 }),
+        connector: S({ max: 80 }),
       },
     },
   },

@@ -7,10 +7,12 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.45.0
 
-*Připravuje se: bety do 1.45.0-beta.7. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.45.0-beta.8. Oddíl bude úplný s vydáním.*
 
 - **Odpovědi:** balení historie výzkumu ustoupí zápisu, takže odpověď z aplikace Strom už na něj nečeká minuty;
-  aplikace Strom i telefon opravují odpověď z jejího celého znění, ne jen ze začátku ukázaného v seznamu.
+  aplikace Strom i telefon opravují odpověď z jejího celého znění, ne jen ze začátku ukázaného v seznamu;
+  zápis aplikace Strom, který přijde, když výzkum drží jiný její zápis, na něj počká a zapíše se na řadě, v pořadí, v
+  jakém přišly.
 - **Přehlednější Co čeká:** otázka k místu uvádí své osoby a roky zvlášť; úkol pro agenta říká přímo u položky, kde
   hledat a kdy je hotový; řádek úrovně archivu říká už jen od kdy, proč a kdy byla ověřena.
 - **Pojmenovaní čtenáři:** sezení čtenářů skenů nesou název výzkumu, slovo čtenář a to, co čtou, místo sezení bez
@@ -33,7 +35,8 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   nebere za obec.
 - **Prameny u svého snímku:** pramen čtený ze skenu vede na snímek, na kterém je jeho zápis, ne na celou knihu, i u
   starších pramenů (`strom fixes image-pages`); seznam snímků knihy se zapíše jednou z její stránky v archivu v
-  prohlížeči agenta (`strom recordset pages`); kde odkaz archivu na snímek plyne z adresy knihy (SOA Praha, SOA
+  prohlížeči agenta (`strom recordset pages`), nebo bez prohlížeče od konektoru archivu, který umí najít každý snímek
+  knihy (`strom recordset pages --connector`); kde odkaz archivu na snímek plyne z adresy knihy (SOA Praha, SOA
   Třeboň, Landesarchiv Berlin), bez seznamu i bez agenta; také prameny bez vlastní adresy, podle adresy jejich knihy,
   a nové prameny rovnou.
 - **Další náhledy:** materiály GIF, BMP a TIFF (i faxové skeny) mají náhled, WebP tam, kde je systém umí převést;

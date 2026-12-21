@@ -97,6 +97,7 @@ import {
   type Connector,
   type ConnectorRequest,
   type FoundBook,
+  type LocatedImage,
   type Route,
   type RunReport,
 } from "../core/connector.ts";
@@ -3452,6 +3453,77 @@ function imageCount(ctx: Context, total: number): { got: (n: number) => void; sa
     say: (s) => (clear(), ctx.io.stderr(s)),
     clear,
   };
+}
+
+/** The most requests one run of a connector's `locate` may ask to say where every image of a book is (strom recordset pages). */
+export const LOCATE_LIST_REQUESTS = 10;
+
+/**
+ * Whether a connector can say where every image of a book is straight through strom (strom recordset pages, 1221): it
+ * can `locate` (not withheld by its archive's terms) and fetches directly — not a portal whose pages only a person's
+ * browser gets (browser.pages), nor one whose images come only through the browser (a login it holds).
+ */
+export function locatesDirectly(c: Connector): boolean {
+  return c.manifest.can.includes("locate") && !c.manifest.withheld?.includes("locate") && !c.manifest.browser?.pages && routesOf(c).includes("direct");
+}
+
+/**
+ * Where every image of a book is, as its connector says it (strom recordset pages, 1221): one run of `locate` straight
+ * through strom, as strom fetch --list reads the book — the archive's gate for its catalogue, the person's consents,
+ * strom's limiter; nothing downloaded. At most LOCATE_LIST_REQUESTS requests: a connector that asks for each image
+ * gives no list. The images 1 to the book's count — not known, the connector's list of the book first (written to the
+ * book, as strom fetch --list writes it). Anything short of a page of each image: the result to say instead.
+ */
+export async function locateBook(ctx: Context, c: Connector, book: string, recordset: string): Promise<{ located: LocatedImage[]; images: number; requests: number } | { result: Result }> {
+  const tree = ctx.tree();
+  let images = tree.get<RecordSet>(recordset)?.images;
+  let requests = 0;
+  if (!images || images < 1) {
+    const listed = await fetchWith(ctx, c, { cmd: "list", book }, recordset);
+    if (tree.dryRun || listed.exitCode) return { result: listed };
+    tree.reread();
+    const said = ((listed.data as RunReport | undefined)?.books ?? []).find((b) => b.id === undefined || String(b.id) === book)?.images;
+    images = tree.get<RecordSet>(recordset)?.images ?? (typeof said === "number" && Number.isInteger(said) && said > 0 ? said : undefined);
+    requests += (listed.data as RunReport | undefined)?.sent ?? 0;
+    if (!images || images < 1) return { result: { text: lines(listed.text, `${recordset}: the connector ${c.name} says no count of the book's images — no list of them`), data: { recordset, why: "count" }, exitCode: 1 } };
+  }
+  const gate = await gateArchive(ctx, c, { activity: "catalogue", route: "direct", book });
+  if (tree.dryRun) return { result: { text: `dry run: would ask connector ${c.name} where images 1-${images} of book ${book} are (its catalogue, nothing downloaded), for the list of ${recordset} — nothing was asked`, data: { dryRun: true, recordset, book, images } } };
+  if (!(await ensureAllowed(ctx, c))) return { result: { text: "not allowed — nothing was asked", exitCode: 1 } };
+  if (!(await ensureLogin(ctx, c))) return { result: { text: "no login — nothing was asked", exitCode: 1 } };
+  const workDir = path.join(tree.root, ".strom", "fetch", `${c.name}-${Date.now()}`);
+  const meter = new FetchMeter();
+  const all = Array.from({ length: images }, (_, i) => i + 1);
+  let r: RunReport;
+  try {
+    r = await runConnector(c, { cmd: "locate", book, images: all }, { env: ctx.env, workDir, netDir: netDir(ctx), maxRequests: LOCATE_LIST_REQUESTS, onLog: (l) => ctx.io.stderr(`  · ${l}\n`), ...limitWait(ctx), ...metered(meter), ...pacing(ctx, c, gate.human), ...netWords(ctx, c, gate.levels) });
+  } finally {
+    fs.rmSync(workDir, { recursive: true, force: true });
+  }
+  refusalSaid(ctx, c, r.refused);
+  measure(ctx, c, meter, { via: "direct", cmd: "locate", book, rs: recordset, asked: `1-${images}` }, r);
+  requests += r.sent;
+  const got = new Set(r.located.filter((l) => !l.region).map((l) => l.n));
+  const missing = all.filter((n) => !got.has(n));
+  if (r.stopped || missing.length) {
+    const wait = later(r, `strom recordset pages ${recordset}`, undefined, { session: !!currentSession(tree, ctx.env), run: deadlineOf(ctx.env) !== undefined });
+    const capped = r.stopped?.includes(`limit of ${LOCATE_LIST_REQUESTS} requests`);
+    return {
+      result: {
+        text: lines(
+          describeRun(r, "locate"),
+          capped
+            ? `${recordset}: the connector ${c.name} asks more than ${LOCATE_LIST_REQUESTS} requests to say where the book's images are — no list from it`
+            : `${recordset}: the connector said where ${got.size} of ${images} images are${missing.length ? ` (not ${runs(missing.slice(0, 50))}${missing.length > 50 ? " …" : ""})` : ""} — no list written`,
+          r.refused ? refusalAdvice(ctx, c, r.refused) : undefined,
+          wait.line,
+        ),
+        data: { recordset, located: got.size, images, ...(capped ? { why: "cap" } : !r.stopped ? { why: "missing" } : {}), ...(r.stopped ? { stopped: r.stopped } : {}), ...wait.data },
+        exitCode: wait.exitCode ?? 1,
+      },
+    };
+  }
+  return { located: r.located.filter((l) => !l.region), images, requests };
 }
 
 async function planBrowser(ctx: Context, c: Connector, request: Extract<ConnectorRequest, { cmd: "fetch" | "part" }>, recordset: string | undefined, human: Map<string, Pace> = new Map(), levels: ArchiveLevel[] = []): Promise<Result> {

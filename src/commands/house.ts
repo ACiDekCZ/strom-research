@@ -2028,9 +2028,17 @@ register(
       const refs = args.length === 1 ? [args[0]!] : severalHouses(args) ? args : [args.join(" ")];
       const go = (preview: boolean) => familyFind(tree, refs, { check, preview, top: opts.next === true, perCheck });
       const seen = go(true);
-      if (opts.preview === true || tree.dryRun) return { text: lines(`hypotheses: ${seen.count!.hypotheses}, checks: ${seen.count!.tasks}, ${seen.estimate.minutes} min`, ...seen.skipped.map((s) => `  ${s.house}: ${s.reasonCode}`)), data: { preview: true, houses: seen.houses, alive: seen.alive, skipped: seen.skipped, hypotheses: seen.count!.hypotheses, tasks: seen.count!.tasks, estimate: seen.estimate } };
+      if (opts.preview === true || tree.dryRun)
+        return {
+          text: lines(
+            `hypotheses: ${seen.count!.hypotheses}, checks: ${seen.count!.tasks}, ${seen.estimate.minutes} min`,
+            ...(seen.alive.length ? [`  a check alive already (the hypotheses join it, no new task): ${seen.alive.join(", ")}`] : []),
+            ...seen.skipped.map((s) => `  ${s.house}: ${s.reasonCode}`),
+          ),
+          data: { preview: true, houses: seen.houses, alive: seen.alive, skipped: seen.skipped, hypotheses: seen.count!.hypotheses, tasks: seen.count!.tasks, estimate: seen.estimate },
+        };
       if (!ctx.yes) {
-        const question = ui(lang, "ui.house.family.find.ask", { count: seen.houses });
+        const question = ui(lang, "ui.house.family.find.ask", { count: seen.houses.length + seen.alive.length });
         if (!ctx.interactive) throw new NeedsInputError([{ key: "house.family.find", kind: "consent", question, set: ["strom house family find", ...args.map(shellWord), ...(check ? [] : ["--without-check"]), ...(opts.next === true ? ["--next"] : []), "--yes"].join(" ") }]);
         if (!(await ctx.confirm(question, false))) return { text: ui(lang, "ui.house.kept"), data: { asked: false } };
       }

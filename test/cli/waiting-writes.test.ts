@@ -307,9 +307,9 @@ test("the bridge: a file for a task (X-Strom-Task) — an input of the task's pe
   }
 });
 
-test("the bridge: busy while a send is being written or another strom holds the research (503, Retry-After); a newer strom's research locked (423) — nothing marked", bridged, async () => {
+test("the bridge: a write of the app's waits for a send being written and is written in its turn (21. 12.), busy only past the app's wait or while another strom holds the research (503, Retry-After); the app gone meanwhile: nothing marked; a newer strom's research locked (423)", bridged, async () => {
   const w = await world();
-  Object.assign(w.env, { STROM_SYNC_ANSWER_MS: "300", STROM_LOCK_WAIT_MS: "3000", STROM_SYNC_RETRY_MS: "300" });
+  Object.assign(w.env, { STROM_SYNC_ANSWER_MS: "300", STROM_LOCK_WAIT_MS: "10000", STROM_SYNC_RETRY_MS: "300", STROM_APP_WAIT_MS: "3500" });
   const info = (await w.ok(["live", "start", "--json"])).json;
   const lock = path.join(w.cwd, ".strom", "tree.lock");
   try {
@@ -320,22 +320,39 @@ test("the bridge: busy while a send is being written or another strom holds the 
     assert.equal(held.status, 503, held.body);
     assert.deepEqual([JSON.parse(held.body).code, JSON.parse(held.body).retry], ["research.busy", 5]);
     assert.equal((await task(w, "T4")).sent, undefined);
-    // a send the bridge writes (waiting for the research): a request marked sent meanwhile is busy at once
+    // a send the bridge writes (waiting for the research held): a request marked sent meanwhile waits for it as long as
+    // the app waits for its answer (STROM_APP_WAIT_MS here), then busy — never at once
     const given = path.join(w.dir, "given.ged");
     await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
-    const sync = await post(`${info.url}/sync`, fs.readFileSync(given, "utf8").replace(/(1 NAME Kryštof \/[^\n]*\n(?:[2-9].*\n)*)/u, "$11 OCCU mlynář\n"), app);
-    assert.equal(sync.status, 202, sync.body);
+    const sync = post(`${info.url}/sync`, fs.readFileSync(given, "utf8").replace(/(1 NAME Kryštof \/[^\n]*\n(?:[2-9].*\n)*)/u, "$11 OCCU mlynář\n"), app);
+    await new Promise((r) => setTimeout(r, 300));
+    const asked = Date.now();
     const busy = await send();
-    assert.deepEqual([busy.status, JSON.parse(busy.body).code], [503, "research.busy"]);
-    // free again: the send written in its turn, then the request marked
+    assert.deepEqual([busy.status, JSON.parse(busy.body).code, JSON.parse(busy.body).holding], [503, "research.busy", "send"], busy.body);
+    assert.ok(Date.now() - asked >= 3000, `waited ${Date.now() - asked} ms`);
+    // …saying what holds the research and since when (1216), in live.log too
+    assert.match(JSON.parse(busy.body).text, /^the research is busy \(the send R\S+ being written\) — ask again in a moment$/u);
+    assert.match(fs.readFileSync(path.join(w.cwd, ".strom", "live.log"), "utf8"), /POST \/…\/waiting\/T0004 → 503 · code research\.busy · the research is busy \(the send R\S+ being written\)/u);
+    assert.equal((await task(w, "T4")).sent, undefined);
+    // the app gone while its write waits: nothing written for it
+    const gone = http.request(`${info.url}/waiting/T0005`, { method: "POST", headers: app });
+    gone.on("error", () => {
+      // aborted on purpose
+    });
+    gone.end(JSON.stringify({ do: "sent" }));
+    // the send written meanwhile (the research free again): the write that waited for it written in its turn, answered
+    // 200 with no asking again (21. 12.: a search on a photo refused as busy while a send was written)
+    const waiting = send();
+    await new Promise((r) => setTimeout(r, 400));
+    gone.destroy();
     fs.rmSync(lock);
-    let free = await send();
-    for (let i = 0; i < 100 && free.status === 503; i++) {
-      await new Promise((r) => setTimeout(r, 200));
-      free = await send();
-    }
+    const free = await waiting;
     assert.equal(free.status, 200, free.body);
     assert.ok((await task(w, "T4")).sent);
+    assert.ok([200, 202].includes((await sync).status));
+    await new Promise((r) => setTimeout(r, 500));
+    assert.equal((await task(w, "T5")).sent, undefined, "the write the app stopped waiting for: never written");
+    assert.match(fs.readFileSync(path.join(w.cwd, ".strom", "live.log"), "utf8"), /was not written: the app stopped waiting while the send/u);
     // a research a newer strom wrote: locked, nothing written
     const cfg = readJsonFile(path.join(w.cwd, "strom.json"));
     fs.writeFileSync(path.join(w.cwd, "strom.json"), JSON.stringify({ ...cfg, schema: cfg.schema + 1, migratedWith: "9.0.0" }, null, 2));
@@ -346,6 +363,57 @@ test("the bridge: busy while a send is being written or another strom holds the 
     }
     fs.writeFileSync(path.join(w.cwd, "strom.json"), JSON.stringify(cfg, null, 2));
     assert.equal((await task(w, "T5")).sent, undefined);
+  } finally {
+    fs.rmSync(lock, { force: true });
+    await w.ok(["live", "stop"]);
+    w.cleanup();
+  }
+});
+
+test("the bridge: writes of the app's that wait for a send are written in the order they came — a request marked sent and taken back while a send is written ends taken back, and the other way round (1221 N1)", bridged, async () => {
+  const w = await world();
+  Object.assign(w.env, { STROM_SYNC_ANSWER_MS: "300", STROM_LOCK_WAIT_MS: "20000", STROM_SYNC_RETRY_MS: "300", STROM_APP_WAIT_MS: "15000" });
+  const info = (await w.ok(["live", "start", "--json"])).json;
+  const lock = path.join(w.cwd, ".strom", "tree.lock");
+  const log = path.join(w.cwd, ".strom", "live.log");
+  const given = path.join(w.dir, "given.ged");
+  // until live.log says n writes of T4 waited (each a line as it comes); a budget, never a pace
+  const waited = async (n: number) => {
+    const by = Date.now() + 15_000;
+    const count = () => (fs.readFileSync(log, "utf8").match(/T0004 sent waits for its turn \(the send R/gu) ?? []).length;
+    while (count() < n) {
+      assert.ok(Date.now() < by, `${n} waiting writes of T4 not said in live.log:\n${fs.readFileSync(log, "utf8")}`);
+      await new Promise((r) => setTimeout(r, 50));
+    }
+  };
+  try {
+    let lines = 0;
+    // a send held by another strom, two writes of one task asked meanwhile (the first, then the second): the second wins
+    for (const [i, [first, second]] of ([["sent", "unsent"], ["unsent", "sent"], ["sent", "unsent"]] as const).entries()) {
+      await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
+      fs.writeFileSync(lock, JSON.stringify({ pid: process.pid, host: os.hostname(), at: new Date().toISOString(), owner: "a test" }));
+      const sync = post(`${info.url}/sync`, fs.readFileSync(given, "utf8").replace(/(1 NAME Kryštof \/[^\n]*\n(?:[2-9].*\n)*)/u, `$11 OCCU mlynář ${i}\n`), app);
+      // the send being written (held by the lock; a read refused meanwhile says so): the first write waits for it, then
+      // the second behind it
+      const by = Date.now() + 15_000;
+      for (;;) {
+        const r = await get(`${info.url}/history/align`);
+        if (r.status === 503 && JSON.parse(r.body).holding === "send") break;
+        assert.ok(Date.now() < by, `the send never held the research: ${r.status} ${r.body}`);
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      const a = post(`${info.url}/waiting/T0004`, JSON.stringify({ do: first }), app);
+      await waited(++lines);
+      const b = post(`${info.url}/waiting/T0004`, JSON.stringify({ do: second }), app);
+      await waited(++lines);
+      fs.rmSync(lock);
+      const [ra, rb, rs] = await Promise.all([a, b, sync]);
+      assert.equal(ra.status, 200, ra.body);
+      assert.equal(rb.status, 200, rb.body);
+      assert.ok([200, 202].includes(rs.status), rs.body);
+      assert.equal(!!(await task(w, "T4")).sent, second === "sent", `round ${i}: ${first} then ${second}, ${second} last — ${ra.body} | ${rb.body}`);
+      assert.match(JSON.parse(ra.body).head, /^[0-9a-f]{7,}$/u);
+    }
   } finally {
     fs.rmSync(lock, { force: true });
     await w.ok(["live", "stop"]);
