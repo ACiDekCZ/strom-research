@@ -134,7 +134,12 @@ Pictures only under a free licence, each with its licence and what it shows
    registers. Holders (from – until, how: purchase, inheritance, marriage,
    auction, allotment) apart from residents (farmer, retired, lodger, servant,
    tenant). A census names the holder only in 1910 and 1921. People off the
-   tree are residents of the house, never new people of the tree.
+   tree are residents of the house, never new people of the tree. Someone off
+   the tree a record links to the family (a godparent, a witness, a bride from
+   the house): `house family add A0001 --item r3 --to P0001 --relation sibling
+   --basis record --certainty medium --text "<what the record says>"
+   --source S0001`; the same surname alone strom finds itself — never a new
+   person of the tree.
    **Its time** (the brief says it): the family's time there — its holders
    and residents then, one holder before (whom the family had it from) and
    one after (to whom it went), nothing earlier or later; the person extends
@@ -257,6 +262,25 @@ cadastral area, the sheet, the parcel, its link). Nothing else of the house.
   that is sensitive (a confiscation, an expulsion) with `--sensitive`.
 - Then look at it whole (`strom house show A0001`, the skeleton:
   `strom house show --town L0001`) and close the task.
+<!-- end -->
+<!-- for house-family -->
+# Method: the family of a house
+
+Someone of the house's history off the tree may be of the family of a person
+of the tree (the brief's section of the house says who, why and the house's
+time). Check it in the family's time only: a baptism or birth in the house,
+the parents an entry names, a marriage, a death — what links the two or says
+they are not related. Nothing new into the tree: no person, family or fact of
+them; only the person links a resident to a person of the tree.
+
+Each hypothesis of the brief closes with what was found:
+
+    house family result H0001 --outcome up --certainty medium --text "<what the record says>" --source S0001 --locator "fol. 12"
+
+`up`: more likely (a record links them), `down`: less likely (nothing of the
+family's time links them), `refuted`: a record says they are not related —
+the person decides it (strom proposes to abandon it). The certainty is the
+hypothesis's after the check; the sources are the records read.
 <!-- end -->
 <!-- for house-takeover -->
 # Method: taking over the research of a house

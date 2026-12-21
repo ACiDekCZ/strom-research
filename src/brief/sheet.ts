@@ -38,7 +38,11 @@ const LEVELS: Record<string, string[]> = {
     "read",
     "fetch",
     "source add",
+    "house family add",
   ],
+  // the check of a house's family (spec 145 T34, a task of level verify): the records of the family's time read, what
+  // each says of a hypothesis of the house — nothing new into the tree
+  "house-family": [...ALL.filter((c) => c !== "task add"), ...SCANS, "source add", "source edit", "house show", "house family result"],
 };
 /** Options a task hardly uses (another route, a reader's tuning): left out — strom help <command> has them. */
 const RARE: Record<string, string[]> = {

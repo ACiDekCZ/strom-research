@@ -1379,7 +1379,39 @@ export interface Hypothesis extends BaseRecord {
    * no longer said in What waits. Taken off when the hypothesis is decided again or opened again.
    */
   movedSeen?: string[];
+  /**
+   * A hypothesis of a house (spec 145 T34): someone of a house's history off the tree (a holder or a resident with no
+   * person) who may be of the family of a person of the tree. Only the person decides it (strom house family link, the
+   * terminal or the Strom app); an agent proposes, never decides. Never in a file for other programs.
+   */
+  house?: HypothesisHouse;
   notes: Note[];
+}
+
+/** The relations a house hypothesis may say (spec 145 T34). */
+export const HOUSE_FAMILY_RELATIONS = ["sibling", "parent", "child", "partner", "relative"] as const;
+export type HouseFamilyRelation = (typeof HOUSE_FAMILY_RELATIONS)[number];
+/** What a check of a house hypothesis found: more likely, less likely, refuted. */
+export const HOUSE_FAMILY_OUTCOMES = ["up", "down", "refuted"] as const;
+export type HouseFamilyOutcome = (typeof HOUSE_FAMILY_OUTCOMES)[number];
+
+/** Hypothesis.house: the item of the house, the person of the tree it may be of the family of, and its check. */
+export interface HypothesisHouse {
+  /** The house (A…). */
+  house: string;
+  /** Its item: a holder (h…) or a resident (r…). */
+  item: string;
+  /** The item's name as written when the hypothesis was made. */
+  name: string;
+  /** The person of the tree (P…). */
+  to: string;
+  relation: HouseFamilyRelation;
+  /** Why: the same surname (strom found it) or a record linking the two (an agent wrote it). */
+  basis: "surname" | "record";
+  certainty: HouseCertainty;
+  sources?: HouseSource[];
+  /** Its check: the task (T…), and once done what it found, when, in words. */
+  check?: { task: string; outcome?: HouseFamilyOutcome; at?: string; text?: string };
 }
 
 /** One link of a decided variant the person's decision wrote on the tree (Hypothesis.wrote). */

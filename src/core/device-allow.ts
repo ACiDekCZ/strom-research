@@ -232,8 +232,8 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       // 157 K1.2, K1.3), its pictures asked to be taken in or looked for (spec 145 T14, T15 V4, as its story), a snapshot of
       // its street panorama by hand (T15), where houses stand and several houses at once (T18, as its story); the history of
       // the houses by itself on or off (POST houses) is a setting: the computer's; its history looked for further (T35,
-      // as its history asked for)
-      if (n === 2 && (sub === "request" || sub === "confirm" || sub === "material" || sub === "story" || sub === "picture" || sub === "manual" || sub === "locate" || sub === "extend")) return undefined;
+      // as its history asked for); its family found and checked, a resident linked to a person of the tree (T34)
+      if (n === 2 && (sub === "request" || sub === "confirm" || sub === "material" || sub === "story" || sub === "picture" || sub === "manual" || sub === "locate" || sub === "extend" || sub === "family" || sub === "resident")) return undefined;
       return deny(n === 1 ? "houses.auto" : "houses");
     case "runs":
       // a run asked to stop, or to finish now (spec 157 K3.3: {finish: true})

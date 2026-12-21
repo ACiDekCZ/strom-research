@@ -179,6 +179,12 @@ function decidedVariant(h: Hypothesis, variant: unknown, abandon: boolean, verb:
 function agentMayDecide(tree: Tree, h: Hypothesis, chosen: HypothesisVariant | undefined, abandon: boolean): void {
   const labels = h.variants.map((x) => x.label).join("|");
   const propose = `strom hypothesis propose ${h.id} --variant ${chosen?.label ?? `<${labels}>`} --decision "…"${h.state !== "open" ? ' --reason "…"' : ""}`;
+  // a hypothesis of a house (spec 145 T34): only the person decides it, whoever else decides the others
+  if (h.house)
+    throw new UsageError(`${h.id} is a hypothesis of the house ${h.house.house}: only the user decides it`, {
+      hint: h.state === "open" ? `${propose} — or write what a record says: strom house family result ${h.id} --outcome up|down|refuted …` : propose,
+      code: "hypothesis.house",
+    });
   if (h.state !== "open" && h.decidedBy === "user")
     throw new UsageError(`${h.id} was ${h.state} by the user: an agent never changes the user's decision`, { hint: `a new record that overturns it: propose it again — ${propose}`, code: "hypothesis.user" });
   if (abandon || !chosen) return;

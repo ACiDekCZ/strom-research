@@ -50,6 +50,7 @@ import { questionHosts } from "./terms.ts";
 import { now, type Tree } from "./tree.ts";
 import { unreadClaimLine, unreadWebClaims } from "./houseunread.ts";
 import { houseLocated } from "./housefind.ts";
+import { FAMILY_CHECK_MINUTES, familyCheckTask, forFamilyCheck, writeFamilyFinds } from "./housefamily.ts";
 import { extendWay, historyDoneOf, houseWindowOf, liveHistoryOf, recordWindows, type ExtendDir } from "./housewindow.ts";
 
 /** How many groups of houses raised by themselves are open at once (their municipalities' tasks besides). */
@@ -152,6 +153,7 @@ export function houseEstimate(
   perHouse: { minutes: number; usd?: number };
   perTown: { minutes: number; usd?: number };
   perPicture: { minutes: number; usd?: number; measured: boolean };
+  perFamilyCheck: { minutes: number; usd?: number; measured: boolean };
 } {
   const houses = auto.houses.filter((h) => h.state !== "done").length;
   const towns = auto.towns.filter((id) => !townRecord(tree, id)?.done).length;
@@ -164,7 +166,10 @@ export function houseEstimate(
   // a search for a house's picture (spec 145 T15 V3): what such sessions took here, else PICTURE_MINUTES and no price
   const picture = measured(tree, (t) => !!t.lookFind);
   const perPicture = picture ? { minutes: picture.minutes, usd: picture.usd, measured: true } : { minutes: PICTURE_MINUTES, measured: false };
-  return { houses, towns, minutes, ...(usd !== undefined ? { usd } : {}), measured: !!house, perHouse, perTown, perPicture };
+  // a check of a house's family (spec 145 T34): what such sessions took here, else FAMILY_CHECK_MINUTES and no price
+  const family = measured(tree, forFamilyCheck);
+  const perFamilyCheck = family ? { minutes: family.minutes, usd: family.usd, measured: true } : { minutes: FAMILY_CHECK_MINUTES, measured: false };
+  return { houses, towns, minutes, ...(usd !== undefined ? { usd } : {}), measured: !!house, perHouse, perTown, perPicture, perFamilyCheck };
 }
 
 /**
@@ -890,6 +895,8 @@ export function houseTaskDone(tree: Tree, t: Task, settings: Settings = new Sett
   if (t.lookFind && !tree.dryRun) tree.withTreeLock(() => recordPictureSearch(tree, t));
   // what its research went through in time (spec 145 T35): each house's window, only ever widened
   if (houseWork(t) === "house" && !tree.dryRun && !actsAsArchive(tree)) tree.withTreeLock(() => recordWindows(tree, t, houseRows(tree, { on: true })));
+  // those of its history off the tree of the family's surname (spec 145 T34): each a hypothesis, their house's check a task
+  if (houseWork(t) === "house" && !tree.dryRun && !actsAsArchive(tree)) tree.withTreeLock(() => houseFamilyAfter(tree, t));
   if (houseWork(t) !== "house" || tree.dryRun || actsAsArchive(tree) || !settings.housesLook(tree.config)) return undefined;
   return tree.withTreeLock(() => {
     const tasks = tree.list<Task>("task").filter(forHouse);
@@ -903,6 +910,15 @@ export function houseTaskDone(tree: Tree, t: Task, settings: Settings = new Sett
     const next = t.asked && t.queueAt?.do === "next" ? t.queueAt.at : undefined;
     return createLookTask(tree, more, place, more.map((h) => `${h.id} (${h.lookCheck!.next}): ${h.lookCheck!.text}`).join("; "), t.asked ? new Date().toISOString() : undefined, next).id;
   });
+}
+
+/** After a house's research: strom's find of its family written, a check of each house with hypotheses unchecked (spec 145 T34). */
+function houseFamilyAfter(tree: Tree, t: Task): void {
+  const own = new Set(housesOfTask(t));
+  for (const row of houseRows(tree, { on: true }).filter((r) => !!r.id && own.has(r.id))) {
+    writeFamilyFinds(tree, row);
+    familyCheckTask(tree, row.id!, t.asked ? { asked: new Date().toISOString() } : {});
+  }
 }
 
 /**

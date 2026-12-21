@@ -6,6 +6,8 @@ import {
   AUTOMATION,
   CHECK_ANSWERS,
   HOUSE_CERTAINTIES,
+  HOUSE_FAMILY_OUTCOMES,
+  HOUSE_FAMILY_RELATIONS,
   HOUSE_EVENT_KINDS,
   HOUSE_HOLDER_HOWS,
   HOUSE_LOCATION_HOWS,
@@ -347,6 +349,21 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     proposal: {
       t: "object",
       of: { variant: S({ max: 20 }), decision: S({ req: true, max: 1000 }), abandon: { t: "any" }, reason: S({ max: 1000 }), by: S({ req: true }), at: S({ req: true }) },
+    },
+    // a hypothesis of a house (spec 145 T34): the item off the tree, the person of the tree, its check
+    house: {
+      t: "object",
+      of: {
+        house: R("house", true),
+        item: S({ req: true, max: 12 }),
+        name: S({ req: true, max: 300 }),
+        to: R("person", true),
+        relation: S({ req: true, enum: HOUSE_FAMILY_RELATIONS }),
+        basis: S({ req: true, enum: ["surname", "record"] }),
+        certainty: S({ req: true, enum: HOUSE_CERTAINTIES }),
+        sources: HOUSE_SOURCES,
+        check: { t: "object", of: { task: R("task", true), outcome: S({ enum: HOUSE_FAMILY_OUTCOMES }), at: S(), text: S({ max: 1000 }) } },
+      },
     },
   },
   lesson: {
