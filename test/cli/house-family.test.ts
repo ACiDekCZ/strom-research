@@ -111,7 +111,8 @@ async function researched(w: World) {
   await refused(["--item", "r3", "--to", mlhoslav, "--relation", "sibling", "--text", "bratr"], "house.family.recent");
   await refused(["--item", "r99", "--to", mlhoslav, "--relation", "sibling", "--text", "bratr"], "house.row.unknown");
   await refused(["--item", "r5", "--to", mlhoslav, "--relation", "cousin", "--text", "sestřenice"], "house.body");
-  const added = await w.ok(["house", "family", "add", h9, "--item", "r5", "--to", mlhoslav, "--relation", "partner", "--certainty", "medium", "--text", "oddací zápis jmenuje nevěstu z domu", "--url", "https://example.org/matrika", "--json"], AGENT);
+  const marriages = (await w.ok(["source", "add", "Oddací matrika Lhota", "--kind", "marriage", "--json"])).json.source.id as string;
+  const added = await w.ok(["house", "family", "add", h9, "--item", "r5", "--to", mlhoslav, "--relation", "partner", "--certainty", "medium", "--text", "oddací zápis jmenuje nevěstu z domu", "--source", marriages, "--locator", "fol. 12", "--json"], AGENT);
   assert.equal(added.json.hypothesis.house.basis, "record");
   await w.ok(["session", "close", "--done", "dům prošel", "--next", "další dům"], AGENT);
   return { h9, ozubec, mlhoslav, zofie, kvido, boris, k21: rowOf(w, "21").id ?? rowOf(w, "21").key };
@@ -172,6 +173,19 @@ test("the family of a house: found by surname at its research's close, the agent
     for (const id of ["r3", "r4", "r6"]) assert.equal(show.residents.find((x: any) => x.id === id).family, undefined, id);
     assert.equal(show.holders.find((x: any) => x.id === "h1").family, undefined);
     assert.equal((await w.ok(["house", "list", "--json"])).json.houses.find((x: any) => x.id === h9).summary.family, 4);
+    // the texts of the family the app shows as they are: names and years, never an id of the research (P…, S…, A…, H…) —
+    // the ids are fields of their own (to, hypothesis, sources); the record's support still cites its source for the agent
+    const ID = /(?<![\p{L}\p{M}\p{N}])[PSAHFL]\d{3,}(?![\p{L}\p{M}\p{N}])/u;
+    const texts = [...show.holders, ...show.residents].filter((x: any) => x.family).map((x: any) => [x.id, String(x.family.text).normalize("NFC")]);
+    assert.equal(texts.length, 4);
+    for (const [id, text] of texts) assert.doesNotMatch(text, ID, `${id}: ${text}`);
+    assert.match(texts.find(([id]) => id === "h2")![1], /^Stejné příjmení jako Ozubec Lhoták \(1840–1900\), v domě v době rodiny: Bodlák Lhoták$/u);
+    assert.equal(texts.find(([id]) => id === "r5")![1], "oddací zápis jmenuje nevěstu z domu");
+    assert.match(byItem(w, "r5").variants[0]!.support[0]!, /^S\d+ oddací zápis/u);
+    for (const x of familyOf(w)) {
+      for (const text of [x.question, ...x.variants.map((v) => v.claim)]) assert.doesNotMatch(text, ID, `${x.id}: ${text}`);
+    }
+    assert.match(byItem(w, "r2").question.normalize("NFC"), /Иван Лхотак.*Борис Лхотак \(\*1890\)/u);
 
     // its brief: the method's part, the house's hypotheses with the family's time, the command closing each
     const brief = (await w.ok(["brief", check.id], AGENT)).out.normalize("NFC");
@@ -268,6 +282,8 @@ test("the family of a house in the app: POST /houses/resident links and decides 
       const decided = byItem(w, "r1");
       assert.deepEqual([decided.state, decided.chosen, decided.decidedBy, decided.decidedIn, decided.house!.relation, decided.house!.to], ["decided", "A", "user", "app", "sibling", mlhoslav]);
       assert.deepEqual(validateRecord(decided), []);
+      assert.doesNotMatch(decided.decision ?? "", /(?<![\p{L}\p{M}\p{N}])P\d{3,}/u, decided.decision);
+      assert.match((decided.decision ?? "").normalize("NFC"), /Marie/u);
 
       // one checked: a decided one refused (409), an open one asked — its check alive given back
       const done = await request(`${url}/houses/family`, "POST", { house: h9, hypothesis: decided.id, check: true });

@@ -142,10 +142,30 @@ function relationOf(h: House, item: Item, to: string): { relation: HouseFamilyRe
 
 const placeName = (tree: Tree, h: House): string => tree.get<Place>(h.place)?.names[0]?.name ?? h.place;
 const houseLabel = (tree: Tree, h: House): string => `${placeName(tree, h)} ${h.house}${h.name ? ` (${h.name})` : ""}`;
+/**
+ * A person of the tree in a text of a house's family: the name and the years, never the research's id (P…) — the app
+ * shows the text as it is; the id goes beside it as a field of its own (Hypothesis.subject, HypothesisHouse.to).
+ */
 const personLabel = (tree: Tree, id: string): string => {
   const p = tree.get<Person>(id);
-  return p ? `${displayName(p)} (${p.id})` : id;
+  if (!p) return id;
+  const years = lifespan(p);
+  return `${displayName(p)}${years ? ` (${years})` : ""}`;
 };
+
+/**
+ * The why of a hypothesis of a house for the app (familyOut text): strom's own of the surname said again in the tree's
+ * language (none written before kept its "(P…)"), the agent's of a record without the source strom put before it (the
+ * source is a field of its own, sources) — never an id of the research strom wrote into it.
+ */
+function familyText(tree: Tree, x: Hypothesis): string {
+  const hh = x.house!;
+  if (hh.basis === "surname") return phrase(tree.lang, "house.family.basis.surname", { name: hh.name, person: personLabel(tree, hh.to) });
+  const first = x.variants.find((v) => v.label === "A")?.support[0];
+  if (first === undefined) return x.question;
+  const sourced = hh.sources?.find((s) => s.source)?.source;
+  return sourced && first.startsWith(`${sourced} `) ? first.slice(sourced.length + 1) : first;
+}
 
 /** Write a hypothesis of a house: its question, its two variants (of the family, or only of the house), Hypothesis.house. */
 export function addFamilyHypothesis(
@@ -391,14 +411,13 @@ export function familyOut(tree: Tree, x: Hypothesis, archive = actsAsArchive(tre
   const hh = x.house!;
   const t = hh.check?.task ? tree.get<Task>(hh.check.task) : undefined;
   const status = hh.check?.outcome ? "done" : !t || archive || !LIVE.has(t.state) ? "none" : t.state === "doing" ? "running" : t.state === "waiting" ? "waiting" : "queued";
-  const a = x.variants.find((v) => v.label === "A");
   return {
     hypothesis: x.id,
     to: hh.to,
     relation: hh.relation,
     basis: hh.basis,
     certainty: hh.certainty,
-    text: a?.support[0] ?? x.question,
+    text: familyText(tree, x),
     sources: hh.sources ?? [],
     status: x.state,
     ...(x.proposal?.abandon ? { proposal: "abandon" } : {}),
