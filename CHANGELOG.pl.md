@@ -9,7 +9,8 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 - **Odpowiedzi:** pakowanie historii badania ustępuje zapisowi, więc odpowiedź z aplikacji Strom nie czeka już na
   nie minutami; aplikacja Strom i telefon poprawiają odpowiedź na podstawie jej pełnej treści, nie tylko początku
-  pokazanego na liście.
+  pokazanego na liście; zapis aplikacji Strom, który przychodzi, gdy badanie trzyma inny jej zapis, czeka na niego i
+  zostaje zapisany w swojej kolejce, w kolejności, w jakiej przyszły.
 - **Czytelniejsze „Co czeka”:** pytanie o miejsce podaje swoje osoby i lata osobno; zadanie dla agenta mówi wprost przy
   swojej pozycji, gdzie szukać i kiedy jest wykonane; wiersz poziomu archiwum mówi już tylko, od kiedy, dlaczego
   i kiedy został sprawdzony.
@@ -33,7 +34,8 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   brane za gminę.
 - **Źródła przy swoim skanie:** źródło odczytane ze skanu prowadzi do skanu, na którym jest jego wpis, a nie do całej
   księgi, także w starszych źródłach (`strom fixes image-pages`); listę skanów księgi zapisuje się raz z jej strony
-  w archiwum w przeglądarce agenta (`strom recordset pages`).
+  w archiwum w przeglądarce agenta (`strom recordset pages`) albo bez przeglądarki od konektora archiwum, który umie
+  znaleźć każdy skan księgi (`strom recordset pages --connector`).
 - **Więcej podglądów:** materiały GIF, BMP i TIFF (także skany faksowe) mają podgląd, WebP tam, gdzie system potrafi
   je przekonwertować; materiał bez podglądu pokazuje w aplikacji Strom swoją ikonę.
 

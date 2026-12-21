@@ -9,7 +9,9 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 - **Antworten:** das Packen der Historie einer Forschung weicht einem Schreibvorgang, sodass eine Antwort aus der
   Strom-App nicht mehr minutenlang darauf wartet; die Strom-App und das Telefon korrigieren eine Antwort anhand ihres
-  ganzen Wortlauts, nicht nur anhand des Anfangs, der in der Liste steht.
+  ganzen Wortlauts, nicht nur anhand des Anfangs, der in der Liste steht; ein Schreibvorgang der Strom-App, der kommt,
+  während ein anderer die Forschung hält, wartet darauf und wird der Reihe nach geschrieben, in der Reihenfolge, in
+  der sie kamen.
 - **„Was wartet“ übersichtlicher:** eine Frage zu einem Ort nennt ihre Personen und Jahre eigens; eine Aufgabe für
   einen Agenten sagt direkt an ihrem Eintrag, wo zu suchen ist und wann sie erledigt ist; die Zeile der Stufe eines
   Archivs sagt nur noch, seit wann, warum und wann sie geprüft wurde.
@@ -37,7 +39,8 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Ort erkannt, und ein Staat gilt nie als Gemeinde.
 - **Quellen an ihrem Bild:** eine aus einem Scan gelesene Quelle führt zu dem Bild, auf dem ihr Eintrag steht, nicht
   zum ganzen Buch, auch bei älteren Quellen (`strom fixes image-pages`); die Liste der Bilder eines Buchs wird einmal
-  von seiner Seite im Archiv im Browser des Agenten notiert (`strom recordset pages`); wo der Link des Archivs auf ein
+  von seiner Seite im Archiv im Browser des Agenten notiert (`strom recordset pages`), oder ohne Browser vom Konnektor
+  eines Archivs, der jedes Bild des Buchs finden kann (`strom recordset pages --connector`); wo der Link des Archivs auf ein
   Bild aus der Adresse des Buchs folgt (SOA Praha, SOA Třeboň, Landesarchiv Berlin), ohne Liste und ohne Agenten; auch
   Quellen ohne eigene Adresse, nach der Adresse ihres Buchs, und neue Quellen sofort.
 - **Mehr Vorschauen:** GIF-, BMP- und TIFF-Materialien (auch Fax-Scans) bekommen eine Vorschau, WebP dort, wo das
