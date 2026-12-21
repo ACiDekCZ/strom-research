@@ -1167,10 +1167,12 @@ register(
       "an adult's (\"a woman in the household\") is never found. strom fixes undo child-occupations puts them back.\n" +
       "image-pages — a source of a scan linking its book at the archive, not the image its entry is on, before strom 1.45.0\n" +
       "(the Strom app opened the book's first image). The image: its clip's or cited image, else its --image. Its page only\n" +
-      "when certain, from the book's images registered with their page (nothing fetched): an image's own page, one address\n" +
-      "between the book's known pages, beyond them the shape strom's list of archives gives the portal's file names, every\n" +
-      "known page of the book following it. Left and listed with why (--json: left): a source the person wrote, no image\n" +
-      "number, no page of the book known, its known pages not one address, outside them. Set right on the person's word\n" +
+      "when certain, from the book's images registered with their page (nothing fetched): an image's own page, the book's\n" +
+      "list of images noted from its page at the archive (strom recordset pages), one address between the book's known\n" +
+      "pages, beyond them the shape strom's list of archives gives the portal's file names, every known page of the book\n" +
+      "following it. Left and listed with why (--json: left): a source the person wrote, no image number, no page of the\n" +
+      "book known (strom recordset pages: the books whose list would give it), its known pages not one address, outside\n" +
+      "them. Set right on the person's word\n" +
       "alone (free, also in an archive; one operation per source, one commit); strom fixes undo image-pages puts the book's\n" +
       "address back where the page is still as written.\n" +
       SET_RIGHT_HELP,

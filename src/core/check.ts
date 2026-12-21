@@ -21,6 +21,7 @@ import { twoPeople } from "./quality.ts";
 import { isCensus } from "./labelkind.ts";
 import { treeChecks, type TreeFinding } from "./treechecks.ts";
 import { imagePageFixes } from "./imagepagefix.ts";
+import { wantedBooks } from "./imagelist.ts";
 import { ALT_BIRTH_DIFFERS, ALT_DEATH_DIFFERS, SAME_NAME_SIBLING, SIBLINGS_TOO_CLOSE, SURNAME_AS_HUSBAND } from "./quality.ts";
 
 export interface Finding {
@@ -237,6 +238,8 @@ export function check(tree: Tree): Finding[] {
       message: `${sure.length} source${sure.length === 1 ? " links" : "s link"} the book at the archive, not the image the entry is on — strom knows the image's page`,
       hint: "strom fixes show image-pages",
     });
+  // a book whose page at the archive lists its images (MZA, in a browser): its list noted once gives them their page
+  const lists = unsure.length ? wantedBooks(tree).filter((b) => !b.why).length : 0;
   if (unsure.length)
     out.push({
       level: "info",
@@ -244,7 +247,9 @@ export function check(tree: Tree): Finding[] {
       id: unsure[0]!.source,
       count: unsure.length,
       message: `${unsure.length} source${unsure.length === 1 ? " links" : "s link"} the book at the archive, not the image the entry is on — its page not known for certain (no image number, or no page of the book's images known around it)`,
-      hint: 'nothing to do now; once the image\'s page is open in the archive\'s viewer: strom source edit S… --url "<the image\'s page>" --reason "…" (strom fixes show image-pages lists them)',
+      hint: lists
+        ? `the list of images of ${lists === 1 ? "1 book" : `${lists} books`} noted once from ${lists === 1 ? "its" : "their"} page at the archive gives them their page: strom recordset pages (the books, the cost; --tasks the person's instructions for the agent)`
+        : 'nothing to do now; once the image\'s page is open in the archive\'s viewer: strom source edit S… --url "<the image\'s page>" --reason "…" (strom fixes show image-pages lists them)',
     });
 
   // 6. counters are ahead of every ID on disk

@@ -752,6 +752,7 @@ register(
         `covers      ${[b.kinds.join(", "), b.places.join(", "), b.years].filter(Boolean).join(" · ") || "(not described)"}`,
         `access      ${only ? browserOnlyAccess(b.access, only).replace("B…", b.id) : b.access}${b.url ? ` · ${b.url}` : ""}${b.images ? ` · ${b.images} images` : ""}`,
         ...imagesLines(here, b, opts.images === true),
+        b.imagePages ? `image pages ${b.imagePages.images} images in ${b.imagePages.runs.length} run${b.imagePages.runs.length === 1 ? "" : "s"}, noted from its page ${b.imagePages.at.slice(0, 10)} (strom recordset pages)` : undefined,
         b.layout ? `layout      ${b.layout}` : undefined,
         calibrationLine(b),
         ...b.notes.map((n) => `note        ${n.text}`),

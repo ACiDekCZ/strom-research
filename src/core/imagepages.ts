@@ -7,9 +7,11 @@
 // shape strom's list of archives gives the portal's file names (imageFileTimes: MZA's …-00400.jp2 is image 40), every
 // known page of the book that shape exactly. Anything else is not told: no image number, no page of the book known, the
 // known pages not one address, a book whose known pages do not follow the archive's shape (a number shifted: image 193
-// on …-01940.jp2). Nothing is fetched: an archive's list of a book's images comes only through a person's browser.
+// on …-01940.jp2). Nothing is fetched: an archive's list of a book's images comes only through a person's browser —
+// noted on the book once from its page in the agent's browser (strom recordset pages, core/imagelist.ts): (list) the
+// page of image n is then the one the list gives, after the image's own and before any other way.
 
-import type { Media, RecordSet, Source } from "./model.ts";
+import type { ImagePages, Media, RecordSet, Source } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { hasMark, markOf, pageOf } from "./imageat.ts";
 import { goesOn, publicPage } from "./scanlink.ts";
@@ -21,8 +23,8 @@ export interface KnownPage {
   url: string;
 }
 
-/** How the image's page is known: its own, between known pages, the archive's shape beyond them. */
-export type PageWay = "own" | "between" | "shape";
+/** How the image's page is known: its own, the book's list of images, between known pages, the archive's shape beyond them. */
+export type PageWay = "own" | "list" | "between" | "shape";
 
 /** Why the image's page is not told: no image number, no page of the book known, the known pages not one address, outside them. */
 export type NoPageWhy = "number" | "pages" | "differ" | "outside";
@@ -129,15 +131,25 @@ function stepOf(pages: readonly KnownPage[]): number | undefined {
   return host ? imageFileTimesOf(host) : undefined;
 }
 
+/** The page of image n of the book's list of images (strom recordset pages), when it lists it. */
+export function pageFromList(list: ImagePages | undefined, n: number): string | undefined {
+  const run = list?.runs.find((r) => r.from <= n && n <= r.to);
+  if (!run) return undefined;
+  return hasMark(run.at) ? pageOf(run.at, n) : run.from === n ? run.at : undefined;
+}
+
 /**
- * The page of image n of a book whose images' pages these are (book: its count of images, when known): told only when
- * it is certain — its own page, one address between known pages, the archive's shape every known page follows.
+ * The page of image n of a book whose images' pages these are (book: its count of images and its list of them, when
+ * known): told only when it is certain — its own page, the book's list, one address between known pages, the
+ * archive's shape every known page follows.
  */
-export function pageOfImage(n: number, pages: readonly KnownPage[], book?: Pick<RecordSet, "images">): PageOf {
-  if (!pages.length) return { why: "pages" };
+export function pageOfImage(n: number, pages: readonly KnownPage[], book?: Pick<RecordSet, "images" | "imagePages">): PageOf {
   const own = [...new Set(pages.filter((p) => p.n === n).map((p) => p.url))];
   if (own.length === 1) return { url: own[0]!, way: "own" };
   if (own.length > 1) return { why: "differ" };
+  const listed = pageFromList(book?.imagePages, n);
+  if (listed) return { url: listed, way: "list" };
+  if (!pages.length) return { why: "pages" };
   const numbers = [...new Set(pages.map((p) => p.n))];
   // two images of one number on two pages, or two numbers on one page: no one address
   if (numbers.length !== pages.length || new Set(pages.map((p) => p.url)).size !== pages.length) return { why: "differ" };

@@ -80,6 +80,12 @@ export interface KnownTerms {
    */
   imageFileTimes?: number;
   /**
+   * The page of one image in the portal's viewer, after the address of its book: {name} where the image's file name
+   * goes, as the book's page lists the names (MZA: "?image={name}" — …/detail/4711?image=…-00010.jp2). For strom
+   * recordset pages (1221): a book's list of images noted from its page in the agent's browser, each image's page from it.
+   */
+  imagePage?: string;
+  /**
    * The census records the host holds (spec 106): the years online, the area, a name index, how a household is found
    * there, the way for strom — never milder than the entry's level (test/unit/known-terms.test.ts keeps it so) —, what
    * its terms or pages say of them (word for word), the day the census part was read. For the agent's brief of a census
@@ -193,6 +199,17 @@ export function imageFileTimesOf(host: string): number | undefined {
     .filter((k) => within(host, k.host) && Number.isInteger(k.imageFileTimes) && k.imageFileTimes! > 1)
     .sort((a, b) => b.host.split(".").length - a.host.split(".").length)[0];
   return hit?.imageFileTimes;
+}
+
+/**
+ * How the portal's viewer names the page of one image after its book's address (KnownTerms.imagePage: "?image={name}"),
+ * the most specific entry that says it, else undefined (strom knows no list of a book's images there).
+ */
+export function imagePageOf(host: string): string | undefined {
+  const hit = shippedTerms()
+    .filter((k) => within(host, k.host) && typeof k.imagePage === "string" && k.imagePage.includes("{name}"))
+    .sort((a, b) => b.host.split(".").length - a.host.split(".").length)[0];
+  return hit?.imagePage;
 }
 
 /** The slowest pause strom's list asks of a host (its Crawl-delay; 0: none) — a floor, slower only. */

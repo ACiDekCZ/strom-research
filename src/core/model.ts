@@ -702,7 +702,30 @@ export interface RecordSet extends BaseRecord {
   layout?: string;
   /** Registered knowingly beside these books of the same link or the same book of a connector, and why. */
   duplicates?: { of: string[]; reason: string };
+  /**
+   * The page of each image in the archive's viewer, as the book's own page lists its images (strom recordset pages,
+   * 1221): runs of images, each one address with a mark where the number goes ({n*10:5}, core/imageat.ts), from 1 to
+   * images without a gap; when and by whom it was noted, from which page. Optional: an older strom keeps and ignores it.
+   */
+  imagePages?: ImagePages;
   notes: Note[];
+}
+
+/** One run of a book's images whose pages are one address with a mark (a run of one: its own address, a mark or not). */
+export interface ImageRun {
+  from: number;
+  to: number;
+  at: string;
+}
+
+/** A book's list of images as its page in the archive's viewer gives it (RecordSet.imagePages). */
+export interface ImagePages {
+  runs: ImageRun[];
+  images: number;
+  /** The book's page it was noted from. */
+  page: string;
+  at: string;
+  by: string;
 }
 
 export const JURISDICTIONS = ["parish", "civil", "diocese", "manor", "district", "county", "state", "other"] as const;

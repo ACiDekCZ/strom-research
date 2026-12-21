@@ -173,6 +173,16 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     calibration: { t: "array", req: true, of: { image: { t: "number", req: true, int: true, min: 1 }, page: S({ req: true }) } },
     layout: S({ max: 1000 }),
     duplicates: { t: "object", of: { of: RS("recordset", 1), reason: S({ req: true, max: 1000 }) } },
+    imagePages: {
+      t: "object",
+      of: {
+        runs: { t: "array", req: true, min: 1, of: { from: { t: "number", req: true, int: true, min: 1 }, to: { t: "number", req: true, int: true, min: 1 }, at: S({ req: true, max: 2000 }) } },
+        images: { t: "number", req: true, int: true, min: 1 },
+        page: S({ req: true, max: 2000 }),
+        at: S({ req: true, max: 40 }),
+        by: S({ req: true, max: 40 }),
+      },
+    },
   },
   place: {
     names: { t: "array", req: true, min: 1, of: { name: S({ req: true }), lang: S(), from: { t: "number", int: true }, to: { t: "number", int: true } } },

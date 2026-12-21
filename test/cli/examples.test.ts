@@ -133,7 +133,7 @@ async function seeded(): Promise<World> {
   await w.ok(["task", "add", "Sňatek rodičů", "--level", "link", "--where", "B0001", "--why", "jména rodičů", "--done-when", "zápis nalezen"]); // T0002, open
   await w.ok(["task", "add", "Kde je kniha oddaných", "--level", "locate", "--where", "archiv", "--why", "sňatek", "--done-when", "odkaz"]); // T0003
   await w.ok(["task", "wait", "T0003", "--on", "odkaz na knihu oddaných"]); // waits for the user
-  await w.ok(["recordset", "add", "Týnec 18"]); // B0002
+  await w.ok(["recordset", "add", "Týnec 18", "--url", "https://www.mza.cz/actapublica/matrika/detail/9001"]); // B0002: an archive whose images' pages a book's list gives (recordset pages)
   await w.ok(["lesson", "add", "Folio = 2 × snímek + 1", "--on", "B0001"]); // K0001, for the examples of lesson edit
   // an approved story with a new version waiting beside it, for the examples of story approve and story discard
   await w.ok(["story", "set", "P0001", "--text", "Jan byl mlynář v Týnci."]);
