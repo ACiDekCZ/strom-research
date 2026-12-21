@@ -1,7 +1,7 @@
 // A source of no address of its own whose book is at an archive (1221): the Strom app got the book's address (its
 // image registered with the book's address, or none) and opened the book's first image. strom fixes image-pages gives
 // it its image's page (the book's list of images, the archive's address of an image), the image's number also from
-// its locator ("sn. 250 vlevo"; "s. 128" is a page, no image); the person's own left, undone exactly (the address
+// its locator ("sn. 230 vlevo"; "s. 118" is a page, no image); the person's own left, undone exactly (the address
 // taken off again); strom source add|edit with the book and its image and no --url write the image's page; the file
 // for the Strom app links the image's page where strom knows it, even before the fix. Made-up names only.
 
@@ -43,16 +43,16 @@ async function wwwOf(w: World): Promise<Map<string, string>> {
  */
 async function research(w: World) {
   await w.withTree("Lhotákovi");
-  await w.ok(["recordset", "add", "Lhota N+O+Z 1732–1784", "--kinds", "birth,burial", "--access", "online-free", "--url", BOOK, "--images", "312"]); // B0001
+  await w.ok(["recordset", "add", "Lhota Z 1780–1820", "--kinds", "birth,burial", "--access", "online-free", "--url", BOOK, "--images", "312"]); // B0001
   await w.ok(["recordset", "add", "Lhota N 1800–1830", "--kinds", "birth", "--access", "online-free"]); // B0002: its address later
-  await w.ok(["media", "add", path.join(scans, "base420.jpg"), "--recordset", "B1", "--image", "250", "--url", BOOK]); // M0001: the book's address
+  await w.ok(["media", "add", path.join(scans, "base420.jpg"), "--recordset", "B1", "--image", "230", "--url", BOOK]); // M0001: the book's address
   const add = (title: string, ...rest: string[]) => w.ok(["source", "add", title, "--kind", "burial", "--recordset", ...rest], AGENT);
-  await add("Úmrtí Veroniky Lhotákové 1773", "B1", "--media", "M1", "--locator", "sn. 250 vlevo, poslední zápis"); // S0001: its image at the book's address
-  await add("Úmrtí Jiřího Lhotáka 1770", "B1", "--locator", "sn. 140 vpravo, třetí zápis"); // S0002
-  await add("Úmrtí Anny Lhotákové 1771", "B1", "--locator", "s. 18, pátý zápis, sn. 86"); // S0003
-  await add("Úmrtí Josefa Lhotáka 1772", "B1", "--locator", "s. 37 č. 10, sn. 19 vpravo"); // S0004
-  await add("Úmrtí Marie Lhotákové 1774", "B1", "--locator", "sn. s0173 L"); // S0005
-  await add("Úmrtí Václava Lhotáka 1775", "B1", "--locator", "s. 128"); // S0006: a page, no image
+  await add("Úmrtí Radmily Lhotákové 1773", "B1", "--media", "M1", "--locator", "sn. 230 vlevo, poslední zápis"); // S0001: its image at the book's address
+  await add("Úmrtí Jiřího Lhotáka 1770", "B1", "--locator", "sn. 150 vpravo, třetí zápis"); // S0002
+  await add("Úmrtí Anny Lhotákové 1771", "B1", "--locator", "s. 14, pátý zápis, sn. 76"); // S0003
+  await add("Úmrtí Josefa Lhotáka 1772", "B1", "--locator", "s. 27 č. 4, sn. 17 vpravo"); // S0004
+  await add("Úmrtí Marie Lhotákové 1774", "B1", "--locator", "sn. s0163 L"); // S0005
+  await add("Úmrtí Václava Lhotáka 1775", "B1", "--locator", "s. 118"); // S0006: a page, no image
   await w.ok(["source", "add", "Úmrtí Zdislavy Lhotákové 1776", "--kind", "burial", "--recordset", "B1", "--locator", "sn. 90 vlevo"]); // S0007: the person's
   await w.ok(["source", "add", "Narození Petra Lhotáka 1801", "--kind", "birth", "--recordset", "B2", "--image", "83"], AGENT); // S0008
   await w.ok(["source", "add", "Narození Jana Lhotáka 1802", "--kind", "birth", "--recordset", "B2", "--image", "84", "--url", soa(84)], AGENT); // S0009: its image's page
@@ -70,11 +70,11 @@ test("sources of no address of their own: their image's page from the book's lis
     assert.deepEqual(
       none.json.left.map((l: { source: string; image?: number; why: string }) => [l.source, l.image ?? null, l.why]),
       [
-        ["S0001", 250, "pages"],
-        ["S0002", 140, "pages"],
-        ["S0003", 86, "pages"],
-        ["S0004", 19, "pages"],
-        ["S0005", 173, "pages"],
+        ["S0001", 230, "pages"],
+        ["S0002", 150, "pages"],
+        ["S0003", 76, "pages"],
+        ["S0004", 17, "pages"],
+        ["S0005", 163, "pages"],
         ["S0006", null, "number"],
         ["S0007", 90, "user"],
       ],
@@ -88,11 +88,11 @@ test("sources of no address of their own: their image's page from the book's lis
     assert.deepEqual(
       j.json.items.map((i: { source: string; image: number; from?: string; to: string; way: string }) => [i.source, i.image, i.from ?? null, i.to, i.way]),
       [
-        ["S0001", 250, null, page(250), "list"],
-        ["S0002", 140, null, page(140), "list"],
-        ["S0003", 86, null, page(86), "list"],
-        ["S0004", 19, null, page(19), "list"],
-        ["S0005", 173, null, page(173), "list"],
+        ["S0001", 230, null, page(230), "list"],
+        ["S0002", 150, null, page(150), "list"],
+        ["S0003", 76, null, page(76), "list"],
+        ["S0004", 17, null, page(17), "list"],
+        ["S0005", 163, null, page(163), "list"],
         ["S0008", 83, null, soa(83), "address"],
       ],
     );
@@ -109,8 +109,8 @@ test("sources of no address of their own: their image's page from the book's lis
     const r = await w.ok(["fixes", "run", "image-pages", "--lang", "en"], { tty: true, answers: ["1"] });
     assert.match(r.out, /Set right: 6 sources in 6 records\./u);
     const show = async (id: string) => (await w.ok(["source", "show", id, "--json"])).json.source as { url?: string };
-    assert.equal((await show("S1")).url, page(250));
-    assert.equal((await show("S5")).url, page(173));
+    assert.equal((await show("S1")).url, page(230));
+    assert.equal((await show("S5")).url, page(163));
     assert.equal((await show("S8")).url, soa(83));
     assert.equal((await show("S6")).url, undefined, "a page is no image");
     assert.equal((await show("S7")).url, undefined, "the person's own source untouched");
@@ -118,12 +118,12 @@ test("sources of no address of their own: their image's page from the book's lis
     assert.deepEqual((await w.ok(["fixes", "show", "image-pages", "--json"])).json.items, [], "idempotent");
 
     // undone: the address taken off again, to the letter; one changed since left
-    await w.ok(["source", "edit", "S2", "--url", page(141), "--reason", "the image's page as the viewer shows it"], AGENT);
+    await w.ok(["source", "edit", "S2", "--url", page(151), "--reason", "the image's page as the viewer shows it"], AGENT);
     const u = await w.ok(["fixes", "undo", "image-pages", "--lang", "en"], { tty: true });
     assert.match(u.out, /5 sources · 1 changed since, left as it is/u);
     assert.equal((await show("S1")).url, undefined);
     assert.equal((await show("S8")).url, undefined);
-    assert.equal((await show("S2")).url, page(141));
+    assert.equal((await show("S2")).url, page(151));
     assert.ok(!("url" in (await show("S3"))), "no address of its own again, not an empty one");
   } finally {
     w.cleanup();
@@ -141,16 +141,16 @@ test("the file for the Strom app links the image's page strom knows, never the b
     await w.ok(LIST, AGENT);
     await w.ok(["recordset", "edit", "B2", "--url", SOA]);
     const now = await wwwOf(w);
-    assert.equal(now.get("S0001"), page(250), "its image at the book's address: the image's page, before the fix");
-    assert.equal(now.get("S0002"), page(140), "no image: the image its locator names");
+    assert.equal(now.get("S0001"), page(230), "its image at the book's address: the image's page, before the fix");
+    assert.equal(now.get("S0002"), page(150), "no image: the image its locator names");
     assert.equal(now.get("S0008"), soa(83));
     assert.equal(now.get("S0009"), soa(84));
     assert.equal(now.get("S0006"), undefined, "a page is no image");
 
     // written now with its book and image, no --url: the image's page is its address
-    const a = await w.ok(["source", "add", "Úmrtí Kateřiny Lhotákové 1777", "--kind", "burial", "--recordset", "B1", "--locator", "sn. 251 vpravo", "--json"], AGENT);
-    assert.equal(a.json.source.url, page(251));
-    const at = await w.ok(["source", "add", "Narození Kateřiny Lhotákové 1803", "--kind", "birth", "--recordset", "B2", "--image", "90"], AGENT);
+    const a = await w.ok(["source", "add", "Úmrtí Bohdany Lhotákové 1777", "--kind", "burial", "--recordset", "B1", "--locator", "sn. 231 vpravo", "--json"], AGENT);
+    assert.equal(a.json.source.url, page(231));
+    const at = await w.ok(["source", "add", "Narození Zbyňky Lhotákové 1803", "--kind", "birth", "--recordset", "B2", "--image", "90"], AGENT);
     assert.match(at.out, /S0011 url: the page of image 90 in the archive's viewer \(its book's address alone opens the book's first image\): https:\/\/ebadatelna\.soapraha\.cz\/d\/4711\/90/u);
     // an address given is written as given; an edit giving the image fills an empty one, never one given
     assert.equal((await w.ok(["source", "add", "Narození Josefa Lhotáka 1804", "--kind", "birth", "--recordset", "B2", "--image", "91", "--url", soa(92), "--json"], AGENT)).json.source.url, soa(92));
