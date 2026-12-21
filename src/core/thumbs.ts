@@ -47,7 +47,7 @@ const DECODED = new Set(["jpeg", "png", "gif", "bmp", "tiff"]);
 
 /**
  * The preview of a file (its content `sha`) made and kept: its path. Throws a StromError `thumb.type` when it is no
- * picture strom makes a preview of here (a document, sound; HEIC, a PDF or a WebP this computer cannot convert),
+ * picture strom makes a preview of here (a document, sound; HEIC, a PDF, a WebP or a TIFF this computer cannot convert),
  * `thumb.failed` when the picture cannot be read.
  */
 export function makeThumb(root: string, file: string, sha: string, px: number, env: Env): string {
@@ -70,7 +70,9 @@ export function makeThumb(root: string, file: string, sha: string, px: number, e
     try {
       return pictureToReadable(file, kind, work, { env });
     } catch (e) {
-      const code = e instanceof StromError && e.code === "read.type" ? "thumb.type" : "thumb.failed";
+      // no converter here, or one that cannot convert it (a TIFF compressed in a way strom does not read, as LZMA):
+      // no preview of this kind here, the app shows its icon
+      const code = e instanceof StromError ? "thumb.type" : "thumb.failed";
       throw new StromError(`${name}: no preview — ${e instanceof Error ? e.message : String(e)}`, { code, params: { kind } });
     }
   };

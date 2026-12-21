@@ -227,3 +227,38 @@ test("previews of a GIF, a BMP and a TIFF made by strom itself; a WebP and an un
   // the original never changed, no work folder left
   assert.deepEqual(fs.readdirSync(path.join(root, ".strom", "thumbs")).filter((f) => f.startsWith(".")), []);
 });
+
+// found 2026-12-21 (1221): a converter here that cannot convert a picture gave thumb.failed (the bridge's 500), not
+// thumb.type (its 415: the app shows its icon). Stand-in programs found by their execute bit: none on Windows.
+test("a TIFF strom does not read and a WebP the system's converter cannot convert: no preview of this kind (thumb.type), nothing kept", { skip: process.platform === "win32" }, () => {
+  const root = tmp();
+  const bin = path.join(root, "bin");
+  fs.mkdirSync(bin);
+  for (const c of ["sips", "magick"]) fs.writeFileSync(path.join(bin, c), "#!/bin/sh\necho 'Error: Cannot extract image from file' >&2\nexit 1\n", { mode: 0o755 });
+  const env = { PATH: bin };
+  const lzma = makeTiff(halves(8, 8));
+  const dv = new DataView(lzma.buffer);
+  const dir = dv.getUint32(4, true);
+  for (let i = 0; i < dv.getUint16(dir, true); i++) if (dv.getUint16(dir + 2 + i * 12, true) === 259) dv.setUint16(dir + 2 + i * 12 + 8, 34925, true);
+  assert.throws(() => decodeTiff(lzma), TiffError);
+  for (const [name, bytes] of [
+    ["Lhota LZMA.tif", lzma],
+    ["Лхота.webp", read("pic.webp")],
+  ] as const) {
+    const f = path.join(root, name);
+    fs.writeFileSync(f, bytes);
+    const sha = crypto.createHash("sha256").update(bytes).digest("hex");
+    let e: unknown;
+    try {
+      makeThumb(root, f, sha, 128, env);
+    } catch (err) {
+      e = err;
+    }
+    assert.ok(e instanceof StromError, name);
+    assert.equal(e.code, "thumb.type", `${name}: ${e.message}`);
+    assert.match(e.message, /Cannot extract image/u, name);
+    assert.deepEqual(fs.readFileSync(f), Buffer.from(bytes), `${name}: the original as it was`);
+  }
+  // no preview kept, no work folder left
+  assert.deepEqual(fs.readdirSync(path.join(root, ".strom", "thumbs")), []);
+});
