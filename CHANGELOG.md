@@ -32,7 +32,8 @@ The changes of each version in short. The full notes and the install lines are o
   with the houses; a house is known by its whole place, and a state is never taken for a municipality.
 - **Sources at their image:** a source read from a scan leads to the image its entry is on, not to the whole book,
   also for older sources (`strom fixes image-pages`); a book's list of images is noted once from its page at the
-  archive in the agent's browser (`strom recordset pages`).
+  archive in the agent's browser (`strom recordset pages`); where the archive's link to an image follows from the
+  book's address (SOA Praha, SOA Třeboň, Landesarchiv Berlin), with no list and no agent.
 - **More previews:** GIF, BMP and TIFF materials (fax scans too) get a preview, WebP ones where the system can
   convert them; a material without a preview shows its icon in the Strom app.
 
