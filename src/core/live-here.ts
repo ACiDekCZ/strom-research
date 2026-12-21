@@ -39,6 +39,8 @@ import type { ChildProcess } from "node:child_process";
 const HERE_BODY_MAX = 256 * 1024;
 /** The most a pairing's body may be. */
 const PAIR_BODY_MAX = 4096;
+/** How long a decision waits for another write of the app's before it is busy (the app waits 30 s for its answer). */
+const HERE_WAIT_MS = 20_000;
 
 /** What the bridge lends: its tree, its busy writes, its log, its children, its head. */
 export interface HereBridge {
@@ -147,10 +149,16 @@ export function hereRoutes(b: HereBridge): { answer: (req: http.IncomingMessage,
     return (argv, reply) => stromBy(receiver, argv, reply);
   };
 
-  /** A decision (or several) written while nothing else of the app's writes; busy: 503 as any write of the app's. */
+  /**
+   * A decision (or several) written while nothing else of the app's writes: another one being written (a send, an
+   * adoption, another decision) waited for within the app's own wait for its answer (HERE_WAIT_MS; as live.ts waits for a
+   * write of the app's, 21. 12.), then written; still held: busy, 503 as any write of the app's.
+   */
   const writing = async (what: string, fn: () => Promise<DecideAnswer>): Promise<DecideAnswer> => {
-    const why = b.busy();
-    if (why) return [503, said("ui.here.refused.busy", "research.busy", {}, { retry: 5 }), { "Retry-After": "5" }];
+    const n = Number(b.env.STROM_APP_WAIT_MS);
+    const until = Date.now() + (b.env.STROM_APP_WAIT_MS !== undefined && Number.isFinite(n) && n >= 0 ? n : HERE_WAIT_MS);
+    while (b.busy() && Date.now() < until) await new Promise((r) => setTimeout(r, 150).unref());
+    if (b.busy()) return [503, said("ui.here.refused.busy", "research.busy", {}, { retry: 5 }), { "Retry-After": "5" }];
     b.hold(what);
     try {
       return await fn();
