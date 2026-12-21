@@ -141,14 +141,19 @@ async function everyConnector(ctx: Context, tree: Tree): Promise<Result> {
   const failed: Array<{ recordset: string; why: string }> = [];
   const text: string[] = [];
   let todo = 0;
-  for (const b of books) {
+  const ways = books.flatMap((b) => {
     const way = connectorOf(ctx, tree, b.id);
-    if (!way) continue;
+    return way ? [{ b, way }] : [];
+  });
+  for (const { b, way } of ways) {
     todo++;
     const r = await fromConnector(ctx, tree, b.id, way);
     if (!tree.dryRun) autoCommit(ctx, def);
     const d = (r.data ?? {}) as { written?: boolean; fixable?: number; requests?: number; why?: string; dryRun?: boolean };
     text.push(r.text ?? "");
+    // each book as it is done, minutes between them: on stderr, the result (and --json) as before
+    const images = (r.data as { noted?: { images?: number } } | undefined)?.noted?.images;
+    ctx.io.stderr(`${b.id} ${todo}/${ways.length} · ${r.exitCode ? `not (${d.why ?? "stopped"})` : images === undefined ? "nothing written" : `${images} image${images === 1 ? "" : "s"}`}\n`);
     if (!r.exitCode) {
       if (!d.dryRun) done.push({ recordset: b.id, written: !!d.written, ...(d.fixable !== undefined ? { fixable: d.fixable } : {}), ...(d.requests !== undefined ? { requests: d.requests } : {}) });
       continue;

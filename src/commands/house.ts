@@ -72,6 +72,7 @@ import { currentSession } from "../core/session.ts";
 import { phrase } from "../core/phrases.ts";
 import { endWindow, EXTEND_DIRS, houseWindowOf, liveHistoryOf, windowYearsKnown, type ExtendDir } from "../core/housewindow.ts";
 import { addFamilyHypothesis, familyCheckRefusal, familyCheckTask, familyFind, familyItem, familyLink, familyResult, itemHypothesis, recentItem } from "../core/housefamily.ts";
+import { sameLink, unlinkItem } from "../core/housepeople.ts";
 import { now, type Tree } from "../core/tree.ts";
 
 function oneOf<T extends string>(v: unknown, allowed: readonly T[], name: string): T {
@@ -1923,7 +1924,7 @@ register(
   },
   {
     path: ["house", "family", "link"],
-    summary: "The person's word: a holder or resident of a house is this person of the tree (its hypothesis decided)",
+    summary: "The person's word: a holder or resident of a house is this person of the tree, or is not (a link taken back)",
     group: "sources",
     tree: true,
     writes: true,
@@ -1932,23 +1933,36 @@ register(
     description: [
       "The item of the house gets its person of the tree (--person, P…). Its open hypothesis of the family is decided",
       "as the person's: of the family (variant A, --relation the relation it holds) or not (--relation none, variant B).",
+      "--same: the item is that very person — its open hypothesis of the family is put aside, nothing decided; one strom",
+      "linked itself may be another person or confirmed. --unlink: the link taken back (anyone's), the hypothesis open",
+      "again; strom never links the item itself again. Nothing is written to the person.",
     ].join("\n"),
     args: [{ name: "house", description: "A…, its key, or its municipality and number", required: true, variadic: true }],
     options: [
       { name: "item", type: "string", value: "<h…|r…>", description: "the holder or resident (required)" },
-      { name: "person", type: "string", value: "<P…>", description: "the person of the tree it is (required)" },
+      { name: "person", type: "string", value: "<P…>", description: "the person of the tree it is (required but for --unlink)" },
       { name: "relation", type: "string", value: "sibling|parent|child|partner|relative|none", description: "of the family of the hypothesis's person as what; none: not of it" },
+      { name: "same", type: "boolean", description: "the item is this person: its hypothesis of the family put aside" },
+      { name: "unlink", type: "boolean", description: "the item is no longer a person of the tree" },
     ],
-    examples: ["strom house family link A0001 --item r3 --person P0007", "strom house family link A0001 --item r3 --person P0007 --relation none"],
+    examples: ["strom house family link A0001 --item r3 --person P0007", "strom house family link A0001 --item r3 --person P0007 --relation none", "strom house family link A0001 --item r3 --person P0007 --same", "strom house family link A0001 --item r3 --unlink"],
     run(ctx, { args, opts }) {
       const tree = ctx.tree();
-      const set = ["strom", "house", "family", "link", ...args.map(shellWord), "--item", String(opts.item ?? ""), "--person", String(opts.person ?? ""), ...(opts.relation ? ["--relation", String(opts.relation)] : [])].join(" ");
+      const set = ["strom", "house", "family", "link", ...args.map(shellWord), "--item", String(opts.item ?? ""), ...(opts.person ? ["--person", String(opts.person)] : []), ...(opts.same === true ? ["--same"] : []), ...(opts.unlink === true ? ["--unlink"] : []), ...(opts.relation ? ["--relation", String(opts.relation)] : [])].join(" ");
       if (ctx.env.STROM_FOR_APP !== "1" || isAgent(ctx.env)) ctx.requireHuman("Linking someone of a house's history to a person of the tree is the person's own judgment", set, "house", undefined, { window: false });
       noArchive(tree);
       const relation = maybe(opts.relation, [...HOUSE_FAMILY_RELATIONS, "none"] as const, "relation");
       const itemId = text(opts.item, "item", 12);
-      const personRef = text(opts.person, "person", 20);
       const h = familyHouse(tree, args);
+      const same = opts.same === true;
+      const off = opts.unlink === true;
+      if ((same && relation) || (off && (same || relation || opts.person !== undefined))) throw new UsageError(off ? "--unlink goes with --item alone" : "--same is the person themselves: no --relation", { code: "house.body", hint: "strom house family link --help" });
+      if (same || off) {
+        if (off) unlinkItem(tree, h.id, itemId);
+        else sameLink(tree, h.id, itemId, normId(text(opts.person, "person", 20), "person"));
+        return { text: lines(...tree.written.map((o) => o.summary)), data: { house: houseView(tree, findHouse(tree, h.id)) } };
+      }
+      const personRef = text(opts.person, "person", 20);
       const out = familyLink(tree, h.id, itemId, normId(personRef, "person"), { ...(relation ? { relation } : {}), fromApp: ctx.env.STROM_FOR_APP === "1" });
       return { text: lines(...tree.written.map((o) => o.summary)), data: { house: houseView(tree, findHouse(tree, h.id)), ...(out.hypothesis ? { hypothesis: out.hypothesis.id } : {}) } };
     },
@@ -2004,7 +2018,9 @@ register(
     person: "Find the family of the tree among the people of these houses' history (and have them checked)?",
     description: [
       "What strom finds itself after a house's research, for houses researched before: their holders and residents off",
-      "the tree of a surname of the tree's people in the house, in the family's time — each a hypothesis the person",
+      "the tree who are a person of the tree for certain linked to it (the name and the spouse, or the years and",
+      "the house or the municipality, nobody else it could be); those of a surname of the tree's people in the house, in the",
+      "family's time — each a hypothesis the person",
       "decides — and a check of each house's hypotheses (one task a house; --without-check: none). Skipped: a house not",
       "researched (house.family.unresearched), nothing found and nothing to check (house.family.none). --preview: nothing",
       "written, what it would write and what its checks take.",
@@ -2031,11 +2047,12 @@ register(
       if (opts.preview === true || tree.dryRun)
         return {
           text: lines(
+            ...(seen.count!.links ? [`people of the tree for certain, to be linked: ${seen.count!.links}`] : []),
             `hypotheses: ${seen.count!.hypotheses}, checks: ${seen.count!.tasks}, ${seen.estimate.minutes} min`,
             ...(seen.alive.length ? [`  a check alive already (the hypotheses join it, no new task): ${seen.alive.join(", ")}`] : []),
             ...seen.skipped.map((s) => `  ${s.house}: ${s.reasonCode}`),
           ),
-          data: { preview: true, houses: seen.houses, alive: seen.alive, skipped: seen.skipped, hypotheses: seen.count!.hypotheses, tasks: seen.count!.tasks, estimate: seen.estimate },
+          data: { preview: true, houses: seen.houses, alive: seen.alive, skipped: seen.skipped, hypotheses: seen.count!.hypotheses, links: seen.count!.links, tasks: seen.count!.tasks, estimate: seen.estimate },
         };
       if (!ctx.yes) {
         const question = ui(lang, "ui.house.family.find.ask", { count: seen.houses.length + seen.alive.length });
@@ -2045,7 +2062,7 @@ register(
       const out = go(false);
       return {
         text: lines(...tree.written.map((o) => o.summary), ...out.skipped.map((s) => `  ${s.house}: ${s.reasonCode}`)),
-        data: { hypotheses: out.hypotheses, tasks: out.tasks, skipped: out.skipped, estimate: out.estimate },
+        data: { hypotheses: out.hypotheses, links: out.links, tasks: out.tasks, skipped: out.skipped, estimate: out.estimate },
       };
     },
   },

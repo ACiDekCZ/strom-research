@@ -421,7 +421,7 @@ test("only a sort its bridge signed is the Strom app's: a record written outside
     forge(b);
     await until("the forged sort failed", () => kept(b).state === "failed", { ms: 30_000, state: () => kept(b) });
     assert.equal(kept(b).reason, "unsigned");
-    assert.ok(log().includes(`${b}: said to be the Strom app's but not signed by its bridge`), log());
+    await until("said in live.log", () => log().includes(`${b}: said to be the Strom app's but not signed by its bridge`), { ms: 30_000, state: log }); // the state is written first
     assert.equal(kept(queued.id).state, "queued", "the agent's own sort waits for the person");
     assert.deepEqual(marks(dir), [], "no reader started");
     // neither is the app's: not said in /status, not shown to the app
@@ -450,7 +450,7 @@ test("only a sort its bridge signed is the Strom app's: a record written outside
     back(id);
     await until("the sort put back failed", () => kept(id).state === "failed", { ms: 30_000, state: () => kept(id) });
     assert.deepEqual([kept(id).reason, /begun once already/u.test(kept(id).error)], ["unsigned", true]);
-    assert.ok(log().includes(`${id}: the Strom app's sort begun once already, put back into the queue outside its bridge`), log());
+    await until("said in live.log", () => log().includes(`${id}: the Strom app's sort begun once already, put back into the queue outside its bridge`), { ms: 30_000, state: log }); // the state is written first
     assert.deepEqual(marks(dir), ["start", "end"], "no reader started again");
     // …nor by hand (or by an agent): refused, never asked for
     back(id);

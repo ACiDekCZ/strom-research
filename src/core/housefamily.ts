@@ -6,6 +6,7 @@
 // per house, level verify): what the records of the family's time say, written by the agent (strom house family
 // result) — never a new person of the tree.
 
+import { linkSure, sureLinks } from "./housepeople.ts";
 import { UsageError } from "./errors.ts";
 import { HOUSE_AGE, HOUSE_SPAN } from "./houseauto.ts";
 import { historyDoneOf, yearIn } from "./housewindow.ts";
@@ -64,7 +65,7 @@ export function recentItem(item: { from?: string; to?: string }, year = new Date
 const WORD = /[\p{L}\p{M}\p{N}]+(?:[-'’][\p{L}\p{M}\p{N}]+)*/gu;
 
 /** Where the name of someone of a house ends and what the record says of them begins: a comma, a semicolon, a colon, a spaced dash. */
-const NAME_END = /[,;:，、،；]|\s[-–—]\s/u;
+export const NAME_END = /[,;:，、،；]|\s[-–—]\s/u;
 /** A part in brackets: another form of the name, a reading unsure, a note ("Wenzel (Václav) Lhoták", "Jan Lh[otá?]k"). */
 const BRACKETS = /\([^()]*\)|\[[^[\]]*\]/gu;
 
@@ -381,10 +382,13 @@ export function familyLink(tree: Tree, houseId: string, itemId: string, personId
             (x) => {
               const list = (x[item.list] ?? []) as (HouseHolder | HouseResident)[];
               const i = list.findIndex((y) => y.id === itemId);
-              list[i] = { ...list[i]!, person: personId };
+              const { unlinked, ...rest } = list[i]!;
+              const persons = unlinked?.persons.filter((y) => y !== personId) ?? [];
+              // the user's own: strom never changes it (spec 145 T36)
+              list[i] = { ...rest, person: personId, link: { by: "user", at: now().slice(0, 10) }, ...(persons.length ? { unlinked: { ...unlinked!, persons } } : {}) } as HouseHolder | HouseResident;
               return x;
             },
-            { op: "house.link", summary: `${houseId} ${itemId} is ${personId}`, targets: [itemId] },
+            { op: "house.link", summary: `${houseId} ${itemId} is ${personId}: the user's word`, targets: [itemId] },
           );
     const open = itemHypothesis(tree, houseId, itemId);
     if (!open || open.state !== "open") return { house, ...(open ? { hypothesis: open } : {}) };
@@ -407,7 +411,7 @@ export function familyLink(tree: Tree, houseId: string, itemId: string, personId
           decidedBy: "user" as const,
           decidedAt: at,
           ...(opts.fromApp ? { decidedIn: "app" as const } : {}),
-          house: { ...y.house!, relation },
+          house: { ...y.house!, relation, linked: personId },
         };
       },
       { op: "hypothesis.decide", summary: `${open.id} decided for ${none ? "B" : "A"}: ${itemId} of ${houseId} is ${personId}` },
@@ -489,6 +493,8 @@ export function familyBrief(tree: Tree, t: Task): string | undefined {
 /** A house the person asked strom to find the family of, and what came of it. */
 export interface FamilyFindOut {
   hypotheses: { house: string; hypothesis: string; item: string }[];
+  /** The holders and residents linked to a person of the tree they are for certain (spec 145 T36). */
+  links: { house: string; item: string; person: string }[];
   tasks: { house: string; task: string; made: boolean }[];
   skipped: { house: string; reasonCode: string }[];
   /**
@@ -498,22 +504,23 @@ export interface FamilyFindOut {
    */
   houses: string[];
   alive: string[];
-  /** A preview: how many hypotheses and tasks it would write. */
-  count?: { hypotheses: number; tasks: number };
+  /** A preview: how many hypotheses, tasks and links it would write. */
+  count?: { hypotheses: number; tasks: number; links: number };
   estimate: { minutes: number; usd?: number; measured: boolean };
 }
 
 /**
- * strom's find of the family in houses the person names (strom house family find, POST /houses/family find): each
- * researched house's finds written as hypotheses and — check true — a check of its family asked (one task a house). A
+ * strom's find of the family in houses the person names (strom house family find, POST /houses/family find): those who
+ * are a person of the tree for certain linked to it (core/housepeople.ts), then each researched house's finds written as hypotheses and — check true — a check of its family asked (one task a house). A
  * house not researched yet: skipped house.family.unresearched; nothing found and nothing to check: house.family.none.
  * preview: nothing written, what it would write counted, and what its checks would take.
  */
 export function familyFind(tree: Tree, refs: string[], opts: { check: boolean; preview?: boolean; top?: boolean; perCheck: { minutes: number; usd?: number; measured: boolean } }): FamilyFindOut {
-  const out: FamilyFindOut = { hypotheses: [], tasks: [], skipped: [], houses: [], alive: [], estimate: { minutes: 0, measured: opts.perCheck.measured } };
+  const out: FamilyFindOut = { hypotheses: [], links: [], tasks: [], skipped: [], houses: [], alive: [], estimate: { minutes: 0, measured: opts.perCheck.measured } };
   const rows = houseRows(tree, { on: true });
   const asked = new Date().toISOString();
   let would = 0;
+  let sure = 0;
   let checks = 0;
   const seen = new Set<string>();
   for (const ref of refs) {
@@ -533,17 +540,21 @@ export function familyFind(tree: Tree, refs: string[], opts: { check: boolean; p
     }
     const live = liveFamilyCheck(tree, row.id);
     if (opts.preview) {
-      const finds = findFamily(tree, row).length;
-      const open = unchecked(tree, row.id).length;
-      if (!finds && !(opts.check && (open || live))) {
+      const links = new Set(sureLinks(tree, row).map((l) => l.item));
+      const finds = findFamily(tree, row).filter((f) => !links.has(f.item.id)).length;
+      const open = unchecked(tree, row.id).filter((x) => !links.has(x.house!.item)).length;
+      if (!links.size && !finds && !(opts.check && (open || live))) {
         out.skipped.push({ house: key, reasonCode: "house.family.none" });
         continue;
       }
       (opts.check && live ? out.alive : out.houses).push(row.id);
       would += finds;
+      sure += links.size;
       if (opts.check && !live && finds + open) checks++;
       continue;
     }
+    const linked = tree.withTreeLock(() => linkSure(tree, row));
+    for (const l of linked) out.links.push({ house: l.house, item: l.item, person: l.person });
     const made = tree.withTreeLock(() => writeFamilyFinds(tree, row));
     for (const x of made) out.hypotheses.push({ house: row.id, hypothesis: x.id, item: x.house!.item });
     const check = opts.check ? tree.withTreeLock(() => familyCheckTask(tree, row.id!, { asked, ...(opts.top ? { top: true } : {}) })) : { made: false };
@@ -551,9 +562,9 @@ export function familyFind(tree: Tree, refs: string[], opts: { check: boolean; p
       out.tasks.push({ house: row.id, task: check.task.id, made: check.made });
       if (check.made) checks++;
     }
-    if (!made.length && !check.task) out.skipped.push({ house: key, reasonCode: "house.family.none" });
+    if (!linked.length && !made.length && !check.task) out.skipped.push({ house: key, reasonCode: "house.family.none" });
   }
-  if (opts.preview) out.count = { hypotheses: would, tasks: checks };
+  if (opts.preview) out.count = { hypotheses: would, tasks: checks, links: sure };
   out.estimate = { minutes: checks * opts.perCheck.minutes, ...(opts.perCheck.usd !== undefined ? { usd: Math.round(checks * opts.perCheck.usd * 100) / 100 } : {}), measured: opts.perCheck.measured };
   return out;
 }

@@ -603,6 +603,12 @@ export function changeLines(tree: Tree, ops: Op[], subject: string, lang: string
       say(phrase(lang, o.op === "housenumber.fix" ? "log.housenumber.fix" : "log.housenumber.unfix", { n }));
       continue;
     }
+    // people of houses who are in the tree linked by strom's fix, or off it again (quality/house-people.json)
+    if (o.op === "housepeople.fix" || o.op === "housepeople.unfix") {
+      const n = /: (\d+) in /u.exec(o.summary)?.[1] ?? String(o.targets.length);
+      say(phrase(lang, o.op === "housepeople.fix" ? "log.housepeople.fix" : "log.housepeople.unfix", { n }));
+      continue;
+    }
     // disagreements with the user's own edits an agent decided, opened again for the user by strom's fix, or closed again
     // (quality/edit-decisions.json)
     if (o.op === "editdecision.fix" || o.op === "editdecision.unfix") {

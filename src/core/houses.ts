@@ -15,6 +15,7 @@
 
 import { houseWindowView } from "./housewindow.ts";
 import { familyByItem, familyOut, forFamilyCheck, houseHypotheses, openFamilyCounts } from "./housefamily.ts";
+import { itemsOfHouse, peopleIndex, personCandidates, type PersonItem } from "./housepeople.ts";
 import { HOUSE_STORY_PREFIX, houseStoryOf, houseStoryView } from "./housestory.ts";
 import { AmbiguousError, UsageError } from "./errors.ts";
 import {
@@ -41,6 +42,8 @@ import {
 import { appHouseKey, appPlaceKey, compareHouses, houseRowKey, splitStreet, stateFirst } from "./streets.ts";
 import { foldText } from "./text.ts";
 import { catalogLangs, phrase } from "./phrases.ts";
+import { actsAsArchive } from "./state.ts";
+import type { HouseHolder, HouseResident } from "./model.ts";
 import crypto from "node:crypto";
 import { now, type Tree } from "./tree.ts";
 import { create, normId, update } from "./records.ts";
@@ -805,6 +808,26 @@ export function addHouseItem<L extends HouseList>(tree: Tree, houseId: string, l
   });
 }
 
+type Linkable = Partial<Pick<HouseHolder, "name" | "person" | "link" | "unlinked">>;
+
+/**
+ * An item written anew keeps the user's word on who it is (spec 145 T36): the person they linked, those they said it is
+ * not; a link of strom's own stays with the same name unless the new item says the person itself.
+ */
+function keepLink(old: Linkable, item: Linkable): Linkable {
+  const out = { ...item };
+  if (old.unlinked) {
+    out.unlinked = old.unlinked;
+    if (out.person && old.unlinked.persons.includes(out.person)) delete out.person;
+  }
+  const kept = old.link?.by === "user" || (old.link && !out.person && foldText(old.name ?? "") === foldText(out.name ?? ""));
+  if (kept && old.person) {
+    out.person = old.person;
+    out.link = old.link!;
+  }
+  return out;
+}
+
 /**
  * Write an item in the place of one of the research's own (spec 145 T7: what a source's reading says in the place of a
  * claim taken over unread): its ID stays, the rest is the new item's. The person's item, one of a research taken in, a
@@ -826,7 +849,7 @@ export function replaceHouseItem<L extends HouseList>(tree: Tree, houseId: strin
     (x) => {
       const items = (x[list] ?? []) as unknown[];
       const i = items.findIndex((y) => (y as HouseItem).id === replaces);
-      items[i] = { id: replaces, origin: item.origin ?? "research", at: now().slice(0, 10), ...stripEmpty(item) };
+      items[i] = keepLink(old as Linkable, { id: replaces, origin: item.origin ?? "research", at: now().slice(0, 10), ...stripEmpty(item) } as unknown as Linkable);
       return x;
     },
     { op: "house.item", summary: `${houseId} ${replaces} ${what} anew`, targets: [replaces] },
@@ -1018,8 +1041,14 @@ export function houseView(tree: Tree, row: HouseRow, opts: PictureKinds = {}): R
   const items = <T extends { sources?: HouseSource[] }>(list: T[] | undefined) => (list ?? []).map((x) => (x.sources ? { ...x, sources: sourcesOut(x.sources) } : x));
   // a holder or a resident off the tree with a hypothesis of its family (spec 145 T34, feature house.family): beside it
   const hypos = h ? familyByItem(tree, h.id) : new Map();
-  const people = <T extends { id: string; sources?: HouseSource[]; person?: string }>(list: T[] | undefined) =>
-    items(list).map((x) => {
+  // off the tree: the people of the tree it may be, for the user to pick from (spec 145 T36, feature house.residentSame)
+  const index = h && !actsAsArchive(tree) && itemsOfHouse(h).some((x) => !x.person) ? peopleIndex(tree) : undefined;
+  const people = (list: (HouseHolder | HouseResident)[] | undefined, kind: "holders" | "residents") =>
+    items(list).map(({ unlinked, ...x }) => {
+      if (x.person) return x;
+      const candidates = index ? personCandidates(index, row, { ...x, ...(unlinked ? { unlinked } : {}), list: kind } as PersonItem) : [];
+      return candidates.length ? { ...x, candidates } : x;
+    }).map((x) => {
       const f = !x.person ? hypos.get(x.id) : undefined;
       return f ? { ...x, family: { ...familyOut(tree, f), sources: sourcesOut(f.house!.sources ?? []) } } : x;
     });
@@ -1042,8 +1071,8 @@ export function houseView(tree: Tree, row: HouseRow, opts: PictureKinds = {}): R
     numbers: items(h?.numbers.filter((n) => !n.notSame)),
     ...(h?.location ? { location: { ...h.location, confirmed: h.location.confirmed ?? null, ...(h.location.sources ? { sources: sourcesOut(h.location.sources) } : {}) } } : {}),
     timeline: items(h?.timeline),
-    holders: people(h?.holders),
-    residents: people(h?.residents),
+    holders: people(h?.holders, "holders"),
+    residents: people(h?.residents, "residents"),
     ...(look ? { look } : {}),
     ...(h?.lookCheck ? { lookCheck: h.lookCheck } : {}),
     ...(h?.maps.length ? { maps: h.maps } : {}),

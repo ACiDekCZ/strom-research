@@ -49,6 +49,7 @@ import { ORIGINS_SINCE, originFixes, originsDone, type OriginMark } from "../cor
 import { VERIFY_SINCE, verifyDone, verifyFixes, verifyQueued, type VerifyItem } from "../core/verify.ts";
 import { NAME_STATUS_SINCE, nameStatusDone, nameStatusFixes, type NameStatusFix } from "../core/namestatusfix.ts";
 import { CONTACT_RESIDENCES_SINCE, contactResidenceFixes, contactResidencesDone, type ContactFix, type ContactLeft } from "../core/contactfix.ts";
+import { HOUSE_PEOPLE_SINCE, housePeopleDone, housePeopleFixes, type HousePeopleFix } from "../core/housepeople.ts";
 import { HOUSE_NUMBERS_SINCE, houseNumberFixes, houseNumbersDone, type HouseNumberFix, type HouseNumberLeft } from "../core/housenumberfix.ts";
 import { BOOK_COUNTS_SINCE, bookCountFixes, bookCountsDone, type BookCountFix } from "../core/bookcountfix.ts";
 import { IMAGE_PAGES_SINCE, imagePageFixes, imagePagesDone, type ImagePageFix, type ImagePageLeft } from "../core/imagepagefix.ts";
@@ -106,7 +107,7 @@ export interface FixFindings {
   readings: number;
   /** A check that rewrites (participant-names, app-shapes, street-places, edit-decisions, woken-waits): what it would set
    * right, and how many it found it cannot. */
-  rewrites?: NameRewrite[] | ShapeFix[] | StreetFix[] | EditDecisionFix[] | WokenWaitFix[] | ReaderFix[] | ProvenFix[] | OriginMark[] | VerifyItem[] | NameStatusFix[] | ContactFix[] | HouseNumberFix[] | BookCountFix[] | AgainWaitFix[] | ChildOccupationFix[] | ImagePageFix[];
+  rewrites?: NameRewrite[] | ShapeFix[] | StreetFix[] | EditDecisionFix[] | WokenWaitFix[] | ReaderFix[] | ProvenFix[] | OriginMark[] | VerifyItem[] | NameStatusFix[] | ContactFix[] | HouseNumberFix[] | BookCountFix[] | AgainWaitFix[] | ChildOccupationFix[] | ImagePageFix[] | HousePeopleFix[];
   unsplit?: number;
   /** What it found and leaves as it is, each with why (street-places: a fact whose house says another thing; edit-decisions:
    * the user's value taken, decided again on a new source; woken-waits: taken up since). */
@@ -1228,8 +1229,29 @@ export const IMAGE_PAGES: FixCheck = {
   applied: (tree) => imagePagesDone(tree).length,
 };
 
+/**
+ * Until 1.45.0 a holder or a resident of a house written with no person of the tree was compared by the surname alone
+ * (spec 145 T36, 1221): one who is in the tree already became possible family of another person there. Since then who is
+ * a person of the tree for certain is linked after the house's research; those written before (core/housepeople.ts) are
+ * linked by rules on a person's word alone, whatever the user decided on kept. The research of houses is an agent's
+ * work: never in an archive.
+ */
+export const HOUSE_PEOPLE: FixCheck = {
+  id: "house-people",
+  since: HOUSE_PEOPLE_SINCE,
+  paid: false,
+  remedy: "rewrite",
+  unit: "finding",
+  agentWork: true,
+  detect: (tree) => {
+    const fixes = housePeopleFixes(tree);
+    return { items: [], exact: 0, estimated: 0, unjudged: 0, readings: 0, rewrites: fixes, unsplit: 0, left: [] };
+  },
+  applied: (tree) => housePeopleDone(tree).length,
+};
+
 /** Every check strom knows, the oldest fix first. */
-export const FIX_CHECKS: readonly FixCheck[] = [BLIND_REDUCED, NEW_MODEL, PARTICIPANT_NAMES, APP_SHAPES, STREET_PLACES, EDIT_DECISIONS, WOKEN_WAITS, READERS, PROVEN_ORIGINALS, ORIGINS, VERIFY_ORIGINALS, NAME_STATUS, CONTACT_RESIDENCES, HOUSE_NUMBERS, BOOK_COUNTS, AGAIN_WAITS, CHILD_OCCUPATIONS, IMAGE_PAGES];
+export const FIX_CHECKS: readonly FixCheck[] = [BLIND_REDUCED, NEW_MODEL, PARTICIPANT_NAMES, APP_SHAPES, STREET_PLACES, EDIT_DECISIONS, WOKEN_WAITS, READERS, PROVEN_ORIGINALS, ORIGINS, VERIFY_ORIGINALS, NAME_STATUS, CONTACT_RESIDENCES, HOUSE_NUMBERS, BOOK_COUNTS, AGAIN_WAITS, CHILD_OCCUPATIONS, IMAGE_PAGES, HOUSE_PEOPLE];
 
 
 /**

@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.45.0
 
-*In Vorbereitung: die Betas bis 1.45.0-beta.8. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.45.0-beta.9. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Antworten:** das Packen der Historie einer Forschung weicht einem Schreibvorgang, sodass eine Antwort aus der
   Strom-App nicht mehr minutenlang darauf wartet; die Strom-App und das Telefon korrigieren eine Antwort anhand ihres
@@ -30,21 +30,25 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   um einen Besitzer weiter in die Vergangenheit oder Zukunft führen (`strom house extend`, auch aus der Strom-App).
   Personen aus der Geschichte eines Hauses, die nicht im Baum sind, nach ihrem Nachnamen gefunden oder vom Agenten aus
   einem Eintrag geschrieben, sind Hypothesen, über die nur die Person entscheidet; ihre Prüfung ist eine eigene
-  Aufgabe, ein Bewohner lässt sich mit einer Person des Baums verknüpfen, und die Familie lässt sich auch in einer
-  schon fertigen Geschichte suchen (`strom house family`), nach dem Namen eines Bewohners vor dem, was der Eintrag
-  über ihn sagt, auch nach den Formen eines Nachnamens, die die Person zu einer Familie verbunden hat. Ein aus dem
-  Fenster Häuser der Strom-App angefordertes Haus kommt an den Anfang der Warteschlange oder wartet, bis es an der
-  Reihe ist, und kann seine Gemeinde aus seinen Angaben mitbringen; ein Haus, dessen Lage sich nicht finden lässt,
-  bekommt eine Aufgabe von Hand; ein wartendes Haus zeigt seinen Platz in der Warteschlange. Korrekturen: ein Punkt
-  eines Hauses, den die Forschung schon hat, wird nicht mehr bei jeder Synchronisierung erneut vorgeschlagen; eine
-  Aufgabe aus einem angenommenen Befund der Prüfung der Häuser zählt zu den Häusern; ein Haus wird an seinem ganzen
-  Ort erkannt, und ein Staat gilt nie als Gemeinde.
+  Aufgabe, und die Familie lässt sich auch in einer schon fertigen Geschichte suchen (`strom house family`), nach dem
+  Namen eines Bewohners vor dem, was der Eintrag über ihn sagt, auch nach den Formen eines Nachnamens, die die Person
+  zu einer Familie verbunden hat. Ein Besitzer oder Bewohner, der schon im Baum ist, wird mit dieser Person verknüpft
+  und nicht zu einer möglichen Familie: von selbst, wo der Name und dazu der Ehepartner, die Jahre oder der Ort nur
+  auf eine Person passen, oder von Hand, auch aus der Strom-App, und das ändert strom nie; schon fertige Geschichten
+  berichtigt `strom fixes run house-people`, und `strom fixes undo house-people` nimmt es zurück. Ein aus dem Fenster
+  Häuser der Strom-App angefordertes Haus kommt an den Anfang der Warteschlange oder wartet, bis es an der Reihe ist,
+  und kann seine Gemeinde aus seinen Angaben mitbringen; ein Haus, dessen Lage sich nicht finden lässt, bekommt eine
+  Aufgabe von Hand; ein wartendes Haus zeigt seinen Platz in der Warteschlange. Korrekturen: ein Punkt eines Hauses,
+  den die Forschung schon hat, wird nicht mehr bei jeder Synchronisierung erneut vorgeschlagen; eine Aufgabe aus einem
+  angenommenen Befund der Prüfung der Häuser zählt zu den Häusern; ein Haus wird an seinem ganzen Ort erkannt, und ein
+  Staat gilt nie als Gemeinde.
 - **Quellen an ihrem Bild:** eine aus einem Scan gelesene Quelle führt zu dem Bild, auf dem ihr Eintrag steht, nicht
   zum ganzen Buch, auch bei älteren Quellen (`strom fixes image-pages`); die Liste der Bilder eines Buchs wird einmal
   von seiner Seite im Archiv im Browser des Agenten notiert (`strom recordset pages`), oder ohne Browser vom Konnektor
-  eines Archivs, der jedes Bild des Buchs finden kann (`strom recordset pages --connector`); wo der Link des Archivs auf ein
-  Bild aus der Adresse des Buchs folgt (SOA Praha, SOA Třeboň, Landesarchiv Berlin), ohne Liste und ohne Agenten; auch
-  Quellen ohne eigene Adresse, nach der Adresse ihres Buchs, und neue Quellen sofort.
+  eines Archivs, der jedes Bild des Buchs finden kann (`strom recordset pages --connector`, der Fortschritt steht nach
+  jedem Buch da); wo der Link des Archivs auf ein Bild aus der Adresse des Buchs folgt (SOA Praha, SOA Třeboň,
+  Landesarchiv Berlin), ohne Liste und ohne Agenten; auch Quellen ohne eigene Adresse, nach der Adresse ihres Buchs,
+  und neue Quellen sofort.
 - **Mehr Vorschauen:** GIF-, BMP- und TIFF-Materialien (auch Fax-Scans) bekommen eine Vorschau, WebP dort, wo das
   System sie umwandeln kann; ein Material ohne Vorschau zeigt in der Strom-App sein Symbol.
 
