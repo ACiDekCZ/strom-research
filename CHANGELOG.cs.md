@@ -15,10 +15,10 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   názvu v aplikaci agenta.
 - **Kontroly jako v aplikaci Strom:** `strom check` dělá kontroly stromu aplikace Strom: alternativní narození nebo
   úmrtí s jiným datem, sourozenci stejného jména, děti matky narozené příliš blízko; manželka s příjmením manžela bez
-  otce je tip ukázaný zvlášť, nikdy varování.
+  otce je tip ukázaný zvlášť, nikdy varování; exhumace není událost po smrti, ať je pojmenovaná v kterémkoli jazyce
+  aplikace Strom nebo bez typu.
 - **Rozhodnutí do údaje:** hodnotu, kterou rozhodnutý rozpor zvolil, zapíše do údaje člověk (`strom conflict apply`,
   i z aplikace Strom); stará hodnota zůstává v historii údaje.
-- **Exhumace:** exhumace není událost po smrti, ať je pojmenovaná v kterémkoli jazyce aplikace Strom nebo bez typu.
 - **Domy:** historie domu se zkoumá pro dobu, kdy v něm žila rodina, a dá se posunout o jednoho držitele dál do
   minulosti nebo do budoucnosti (`strom house extend`, i z aplikace Strom). Lidé z historie domu, kteří nejsou ve
   stromu, nalezení podle příjmení nebo zapsaní agentem ze záznamu, jsou hypotézy, o kterých rozhoduje jen člověk;
@@ -28,6 +28,9 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   určení; čekající dům ukazuje své pořadí ve frontě. Opravy: bod domu, který výzkum už má, se při synchronizaci znovu
   nenabízí; úkol z přijatého nálezu kontroly domů se počítá k domům; dům se pozná podle celého místa a stát se nikdy
   nebere za obec.
+- **Prameny u svého snímku:** pramen čtený ze skenu vede na snímek, na kterém je jeho zápis, ne na celou knihu, i u
+  starších pramenů (`strom fixes image-pages`); seznam snímků knihy se zapíše jednou z její stránky v archivu
+  v prohlížeči agenta (`strom recordset pages`).
 - **Další náhledy:** materiály GIF, BMP a TIFF (i faxové skeny) mají náhled, WebP tam, kde je systém umí převést;
   materiál bez náhledu ukáže v aplikaci Strom svou ikonu.
 

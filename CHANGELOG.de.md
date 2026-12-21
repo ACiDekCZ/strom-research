@@ -18,11 +18,10 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 - **Prüfungen wie in der Strom-App:** `strom check` macht die Prüfungen des Baums der Strom-App: eine alternative
   Geburt oder ein alternativer Tod mit anderem Datum, Geschwister mit demselben Vornamen, Kinder einer Mutter, die zu
   dicht nacheinander geboren sind; eine Ehefrau mit dem Nachnamen ihres Mannes ohne Vater ist ein eigens gezeigter
-  Hinweis, nie eine Warnung.
+  Hinweis, nie eine Warnung; eine Exhumierung ist kein Ereignis nach dem Tod, in jeder Sprache der Strom-App benannt
+  oder ohne Typ.
 - **Eine Entscheidung in die Angabe:** den Wert, den ein entschiedener Widerspruch gewählt hat, schreibt die Person in
   ihre Angabe (`strom conflict apply`, auch aus der Strom-App); der alte Wert bleibt in der Historie der Angabe.
-- **Exhumierung:** eine Exhumierung ist kein Ereignis nach dem Tod, in jeder Sprache der Strom-App benannt oder ohne
-  Typ.
 - **Häuser:** die Geschichte eines Hauses wird für die Zeit erforscht, in der seine Familie dort lebte, und lässt sich
   um einen Besitzer weiter in die Vergangenheit oder Zukunft führen (`strom house extend`, auch aus der Strom-App).
   Personen aus der Geschichte eines Hauses, die nicht im Baum sind, nach ihrem Nachnamen gefunden oder vom Agenten aus
@@ -34,6 +33,9 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   zeigt seinen Platz in der Warteschlange. Korrekturen: ein Punkt eines Hauses, den die Forschung schon hat, wird nicht
   mehr bei jeder Synchronisierung erneut vorgeschlagen; eine Aufgabe aus einem angenommenen Befund der Prüfung der
   Häuser zählt zu den Häusern; ein Haus wird an seinem ganzen Ort erkannt, und ein Staat gilt nie als Gemeinde.
+- **Quellen an ihrem Bild:** eine aus einem Scan gelesene Quelle führt zu dem Bild, auf dem ihr Eintrag steht, nicht
+  zum ganzen Buch, auch bei älteren Quellen (`strom fixes image-pages`); die Liste der Bilder eines Buchs wird einmal
+  von seiner Seite im Archiv im Browser des Agenten notiert (`strom recordset pages`).
 - **Mehr Vorschauen:** GIF-, BMP- und TIFF-Materialien (auch Fax-Scans) bekommen eine Vorschau, WebP dort, wo das
   System sie umwandeln kann; ein Material ohne Vorschau zeigt in der Strom-App sein Symbol.
 

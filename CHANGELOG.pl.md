@@ -17,10 +17,10 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   bez tytułu w aplikacji agenta.
 - **Kontrole jak w aplikacji Strom:** `strom check` wykonuje kontrole drzewa aplikacji Strom: alternatywne narodziny
   lub zgon z inną datą, rodzeństwo o tym samym imieniu, dzieci matki urodzone zbyt blisko siebie; żona z nazwiskiem
-  męża bez ojca to wskazówka pokazana osobno, nigdy ostrzeżenie.
+  męża bez ojca to wskazówka pokazana osobno, nigdy ostrzeżenie; ekshumacja nie jest zdarzeniem po śmierci, nazwana
+  w dowolnym języku aplikacji Strom lub bez typu.
 - **Decyzja do faktu:** wartość wybraną przez rozstrzygniętą sprzeczność wpisuje do faktu człowiek
   (`strom conflict apply`, także z aplikacji Strom); stara wartość zostaje w historii faktu.
-- **Ekshumacja:** ekshumacja nie jest zdarzeniem po śmierci, nazwana w dowolnym języku aplikacji Strom lub bez typu.
 - **Domy:** historię domu bada się dla czasu, w którym mieszkała w nim rodzina, i można ją przesunąć o jednego
   właściciela dalej w przeszłość lub w przyszłość (`strom house extend`, także z aplikacji Strom). Osoby z historii
   domu, których nie ma w drzewie, znalezione po nazwisku lub zapisane przez agenta z wpisu, są hipotezami, o których
@@ -31,6 +31,9 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   kolejce. Poprawki: punkt domu, który badanie już ma, nie jest już proponowany przy każdej synchronizacji; zadanie z
   przyjętego wyniku kontroli domów liczy się do domów; dom rozpoznaje się po całym miejscu, a państwo nigdy nie jest
   brane za gminę.
+- **Źródła przy swoim skanie:** źródło odczytane ze skanu prowadzi do skanu, na którym jest jego wpis, a nie do całej
+  księgi, także w starszych źródłach (`strom fixes image-pages`); listę skanów księgi zapisuje się raz z jej strony
+  w archiwum w przeglądarce agenta (`strom recordset pages`).
 - **Więcej podglądów:** materiały GIF, BMP i TIFF (także skany faksowe) mają podgląd, WebP tam, gdzie system potrafi
   je przekonwertować; materiał bez podglądu pokazuje w aplikacji Strom swoją ikonę.
 

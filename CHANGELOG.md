@@ -17,10 +17,10 @@ The changes of each version in short. The full notes and the install lines are o
   instead of no title in the agent's app.
 - **Checks as in the Strom app:** `strom check` makes the tree checks of the Strom app: an alternative birth or death
   of another date, siblings of one given name, a mother's children born too close; a wife of her husband's surname
-  without a father is a hint shown apart, never a warning.
+  without a father is a hint shown apart, never a warning; an exhumation is no event after a death, named in any
+  language of the Strom app or with no type.
 - **A decision into the fact:** the value a decided conflict chose is written into its fact by the person
   (`strom conflict apply`, also from the Strom app); the old value stays in the fact's history.
-- **Exhumation:** an exhumation is no event after a death, named in any language of the Strom app or with no type.
 - **Houses:** a house's history is researched for the time its family lived there and can be taken one holder further
   back or forward (`strom house extend`, also from the Strom app). People of a house's history who are not in the tree,
   found by their surname or written by the agent from a record, are hypotheses only the person decides; their check is
@@ -30,6 +30,9 @@ The changes of each version in short. The full notes and the install lines are o
   found gets one task by hand; a waiting house shows its place in the queue. Fixes: a house's point the research
   already has is no longer proposed again at every sync; a task from an accepted finding of the check of houses counts
   with the houses; a house is known by its whole place, and a state is never taken for a municipality.
+- **Sources at their image:** a source read from a scan leads to the image its entry is on, not to the whole book,
+  also for older sources (`strom fixes image-pages`); a book's list of images is noted once from its page at the
+  archive in the agent's browser (`strom recordset pages`).
 - **More previews:** GIF, BMP and TIFF materials (fax scans too) get a preview, WebP ones where the system can
   convert them; a material without a preview shows its icon in the Strom app.
 
