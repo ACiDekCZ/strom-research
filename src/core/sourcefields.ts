@@ -59,7 +59,8 @@ const FOLIO_WORDS = ["folium", "folio", "fol\\.?", "f\\.", "pag\\.?", "p\\.", "s
 // The words of an image, then optionally its number's word (č., nr, no.).
 const IMAGE_WORDS = ["snímek", "snimek", "sn\\.", "image", "img\\.?", "scan", "skan", "bild", "obraz", "obr\\.", "kadr"];
 const FOLIO = new RegExp(`${START}(?:${FOLIO_WORDS.join("|")})(?![\\p{L}\\p{M}])\\s*(${FOLIO_NUMBER})`, "iu");
-const IMAGE = new RegExp(`${START}(?:${IMAGE_WORDS.join("|")})(?![\\p{L}\\p{M}])\\s*(?:(?:č\\.|c\\.|nr\\.?|no\\.)\\s*)?(${IMAGE_NUMBER})`, "iu");
+// …and the portal's file name's letter right before it, as a viewer shows it ("sn. s0173": image 173)
+const IMAGE = new RegExp(`${START}(?:${IMAGE_WORDS.join("|")})(?![\\p{L}\\p{M}])\\s*(?:(?:č\\.|c\\.|nr\\.?|no\\.)\\s*)?(?:s(?=\\d))?(${IMAGE_NUMBER})`, "iu");
 const BARE_FOLIO = new RegExp(`^\\s*(${FOLIO_NUMBER})\\s*$`, "iu");
 
 /** A part of a locator: as it stands, its number, where it is in the text. */

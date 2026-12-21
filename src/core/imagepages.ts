@@ -14,11 +14,19 @@
 // — the image's number in the address, as the archive itself gives the image's lasting link): that page, after the
 // list and before any other way, when every known page of the book is that address too (else the ways above).
 // An address that is one file's page of its own (filePages: a Wikimedia file) is no book: its source links its image.
+// A source of no address of its own links its book too where its page in the archive (its WWW: its images' pages) is
+// its book's address or none, and its book is at an archive: the image's page is then its address (1221). The image's
+// number: its images', its own (--image), else the one image its locator names ("sn. 250 vlevo"; "s. 128" a page).
+// What the export and the bridge link (scanPages): an image registered with its book's address gets the page of its
+// image when strom knows it for certain; a source with none at all, the page of the image its entry is on.
 
 import type { ImagePages, Media, RecordSet, Source } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { hasMark, markOf, pageOf } from "./imageat.ts";
-import { goesOn, publicPage } from "./scanlink.ts";
+import { excerptPage, goesOn, publicPage, sameAddress, sourcePage } from "./scanlink.ts";
+import { recognizeLocation } from "./sourcefields.ts";
+
+export { sameAddress };
 import { imageAtOf, imageFileTimesOf, isFilePage } from "./knownterms.ts";
 
 /** One image of a book whose page strom knows: its number as the portal counts it, its page. */
@@ -34,15 +42,6 @@ export type PageWay = "own" | "list" | "address" | "between" | "shape";
 export type NoPageWhy = "number" | "pages" | "differ" | "outside";
 
 export type PageOf = { url: string; way: PageWay } | { why: NoPageWhy };
-
-/** The same address: its site, path (a slash at the end or not), query and fragment. */
-export function sameAddress(a: string, b: string): boolean {
-  if (!URL.canParse(a.trim()) || !URL.canParse(b.trim())) return false;
-  const x = new URL(a.trim());
-  const y = new URL(b.trim());
-  const path = (u: URL) => u.pathname.replace(/\/+$/u, "");
-  return x.origin === y.origin && path(x) === path(y) && x.search === y.search && x.hash === y.hash;
-}
 
 /**
  * The pages of each book's images registered with an address (an image retracted or of no number left out). An address
@@ -85,7 +84,8 @@ function firstNumber(image: string | undefined): number | undefined {
 
 /**
  * The image an entry is on: the image its entry is cut from (its first clip), else the first it cites — of its own book
- * when it names one — with a number; else its own --image. With its page, when it is one of the book's known pages.
+ * when it names one — with a number; else its own --image; else the one image its locator names ("sn. 250 vlevo",
+ * "s. 18, sn. 86" — never a page: "s. 128"). With its page, when it is one of the book's known pages.
  */
 export function imageOfSource(tree: Tree, s: Source, pages?: readonly KnownPage[]): { n: number; url?: string } | undefined {
   const ids = [...new Set([...(s.clips ?? []).map((c) => c.media), ...(s.media ?? [])])];
@@ -98,7 +98,7 @@ export function imageOfSource(tree: Tree, s: Source, pages?: readonly KnownPage[
     const own = url && pages?.some((p) => p.n === m.image && p.url === url) ? url : undefined;
     return { n: m.image, ...(own ? { url: own } : {}) };
   }
-  const n = firstNumber(s.image);
+  const n = firstNumber(s.image) ?? firstNumber(recognizeLocation(s.locator).image);
   return n === undefined ? undefined : { n };
 }
 
@@ -216,20 +216,37 @@ export function pageOfImage(n: number, pages: readonly KnownPage[], book?: Pick<
 export interface BookLink {
   source: string;
   title: string;
-  from: string;
+  /** The source's own address, the book's; none: a source of no address of its own (its page the book's or none). */
+  from?: string;
   image?: number;
   page: PageOf;
+}
+
+/**
+ * What a source of no address of its own links in the archive (its WWW, as its images' pages give it), when that is
+ * its book at an archive: its book's address, or nothing (an image of no address) — undefined: it links no book (no
+ * book at an archive, one file's page, an image's page of its own).
+ */
+function bookWithout(tree: Tree, s: Source, book: RecordSet | undefined): { now?: string } | undefined {
+  const at = publicPage(book?.url);
+  if (!at || filePage(at)) return undefined;
+  const now = sourcePage(s, (id) => tree.get<Media>(id), at);
+  if (now && !sameAddress(now, at)) return undefined;
+  return now ? { now } : {};
 }
 
 /** A source's link to its book with its image's page (undefined: it links no book). */
 function linkOf(tree: Tree, s: Source, known: readonly KnownPage[]): BookLink | undefined {
   const book = s.recordset ? tree.get<RecordSet>(s.recordset) : undefined;
-  if (!s.url || !linksBook(s, book, known)) return undefined;
+  const own = publicPage(s.url);
+  const without = own ? undefined : bookWithout(tree, s, book);
+  if (own ? !linksBook(s, book, known) : !without) return undefined;
+  const now = own ?? without?.now;
   const image = imageOfSource(tree, s, known);
-  const page: PageOf = !image ? { why: "number" } : image.url && !sameAddress(image.url, s.url) ? { url: image.url, way: "own" } : pageOfImage(image.n, known, book);
+  const page: PageOf = !image ? { why: "number" } : image.url && !(now && sameAddress(image.url, now)) ? { url: image.url, way: "own" } : pageOfImage(image.n, known, book);
   // the page of its image is its own address already (an archive's book address that is its first image's page)
-  if ("url" in page && sameAddress(page.url, s.url)) return undefined;
-  return { source: s.id, title: s.title, from: s.url, ...(image ? { image: image.n } : {}), page };
+  if ("url" in page && now && sameAddress(page.url, now)) return undefined;
+  return { source: s.id, title: s.title, ...(own ? { from: s.url } : {}), ...(image ? { image: image.n } : {}), page };
 }
 
 /** The sources linking their book instead of the image the entry is on (retracted and merged ones left out). */
@@ -237,7 +254,7 @@ export function bookLinks(tree: Tree, o: { skip?: (s: Source) => boolean } = {})
   const pages = knownPages(tree);
   const out: BookLink[] = [];
   for (const s of tree.list<Source>("source")) {
-    if (s.retracted || s.mergedInto || !s.url || o.skip?.(s)) continue;
+    if (s.retracted || s.mergedInto || o.skip?.(s)) continue;
     const link = linkOf(tree, s, (s.recordset ? pages.get(s.recordset) : undefined) ?? []);
     if (link) out.push(link);
   }
@@ -250,4 +267,63 @@ export function bookLinks(tree: Tree, o: { skip?: (s: Source) => boolean } = {})
  */
 export function bookLinkOf(tree: Tree, s: Source): BookLink | undefined {
   return linkOf(tree, s, s.recordset ? (knownPages(tree).get(s.recordset) ?? []) : []);
+}
+
+/**
+ * The page in the archive of the image a source of no address of its own is on, for its --url when it is written
+ * (strom source add|edit, 1221): told only when strom knows it for certain and the source links its book now.
+ */
+export function imagePageFor(tree: Tree, s: Source): { url: string; image: number } | undefined {
+  if (publicPage(s.url)) return undefined;
+  const l = bookLinkOf(tree, s);
+  return l && "url" in l.page && l.image !== undefined ? { url: l.page.url, image: l.image } : undefined;
+}
+
+/**
+ * What the export and the bridge link of a scan (1221): an image registered with its book's address, or with none,
+ * gets the page of its image when strom knows it for certain (the book's list, the archive's address of an image, …);
+ * a source the page of its first image with one — never its book's address before its own — and where that is still
+ * its book's or none, the page of the image its entry is on when strom knows it. One per export (the known pages once).
+ */
+export function scanPages(tree: Tree): {
+  image: (m: Media | undefined) => string | undefined;
+  source: (s: Source) => string | undefined;
+  excerpt: (url: string | undefined, media: string, s: Source) => string | undefined;
+} {
+  let known: Map<string, KnownPage[]> | undefined;
+  const pagesOf = (book: string) => (known ??= knownPages(tree)).get(book) ?? [];
+  const books = new Map<string, RecordSet | undefined>();
+  const bookOf = (id: string | undefined): RecordSet | undefined => {
+    if (!id) return undefined;
+    if (!books.has(id)) {
+      const b = tree.get<RecordSet>(id);
+      books.set(id, b?.type === "recordset" ? b : undefined);
+    }
+    return books.get(id);
+  };
+  const image = (m: Media | undefined): string | undefined => {
+    if (!m) return undefined;
+    const url = publicPage(m.url);
+    const b = bookOf(m.recordset);
+    const at = publicPage(b?.url);
+    if (url && !(at && sameAddress(url, at))) return m.url;
+    if (!b || !at || filePage(at) || m.image === undefined || !Number.isInteger(m.image) || m.image < 1) return m.url;
+    const p = pageOfImage(m.image, pagesOf(b.id), b);
+    return "url" in p ? p.url : m.url;
+  };
+  const media = (id: string): Media | undefined => {
+    const m = tree.get<Media>(id);
+    if (!m || m.type !== "media") return m;
+    const url = image(m);
+    return url === m.url ? m : { ...m, url };
+  };
+  const source = (s: Source): string | undefined => {
+    const at = publicPage(bookOf(s.recordset)?.url);
+    const page = sourcePage(s, media, at);
+    if (page && !(at && sameAddress(page, at))) return page;
+    const l = s.recordset ? linkOf(tree, s, pagesOf(s.recordset)) : undefined;
+    return l && "url" in l.page ? l.page.url : page;
+  };
+  const excerpt = (url: string | undefined, id: string, s: Source) => excerptPage(image(tree.get<Media>(id)) ?? url, s, publicPage(bookOf(s.recordset)?.url));
+  return { image, source, excerpt };
 }

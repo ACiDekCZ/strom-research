@@ -14,7 +14,7 @@ import { Tree, VERSION } from "./tree.ts";
 import { Settings } from "./config.ts";
 import { exportGedcom } from "../gedcom/export.ts";
 import { dataUrl, excerptLevel, excerptMarks, excerptSettings, INPUT_MARK, LEVELS, planExcerpts, sourceExcerpts, turned, type ExcerptOmitted } from "./excerpt.ts";
-import { excerptPage } from "./scanlink.ts";
+import { scanPages } from "./imagepages.ts";
 import { appDecidesClaims, appDecidesHere, appKnowsArchive, appKnowsFamsOrder, appReadsAppRecords, appReadsHouses, appReadsHouseMore, appKnowsNoCouple, appShowsHypothesisDecider, appShowsHypothesisLinks, appShowsOmittedImages, appShowsReadings, appDecidesConflicts, appOpensLinks, appReadsTitles, appShowsCoupleEvents, appShowsEdges, appShowsFactStatus, appShowsSourceReads, appShowsStoryDrafts, appTurnsExcerpts, appReadsSurnameGroups, appReadsLines, appReadsPlaceRecords, appShowsOrigin, appShowsVerify, appConfirmsTranscripts, appReadsSourcesAgain, appShowsResearchTable, appDecidesHypotheses, appReadsSourceFields, appReadsMainCitation, appReadsNameStatus, stromAppUrl } from "./stromapp.ts";
 import { tableMarks } from "./tablemarks.ts";
 import { surnamesForExport } from "./surnames.ts";
@@ -472,10 +472,11 @@ export function excerptAnswer(ask: ExcerptAsk): Answer {
   if (got.later.length) return { code: 202, body: { later: true, source: id, made: got.excerpts.length, left: got.later.length } };
   const turns = appTurnsExcerpts(settings, version);
   const each = !clip && got.excerpts.length > ask.atOnce;
+  const scans = scanPages(tree);
   const excerpts = got.excerpts.map(({ excerpt, region }) => {
     const e = turns ? excerpt : turned(excerpt);
     const original = tree.get<Media | Input>(e.media);
-    const page = excerptPage(e.url, s);
+    const page = scans.excerpt(e.url, e.media, s);
     return {
       clip: e.clip,
       ...(original?.sha ? { sha: original.sha } : {}),
