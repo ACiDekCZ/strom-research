@@ -951,7 +951,8 @@
 //                          W-D, count, at (the oldest send), what} — none in an archive
 //   GET <token>/waiting/W-D/preview  the whole list (strom sync deleted --json, nothing written): {count, items: [{key:
 //                          d… (10 hex digits), what: person|fact|child|partner|name|note|story, person?, family?, event?,
-//                          fact?, child?, name, text, sentAt, backed?: true}]}; 404 waiting.none, 503 research.busy
+//                          fact?, child?, name, text, sentAt, backed?: true}], more?: how many changes more those sends
+//                          did not write that nothing tells any more}; 404 waiting.none, 503 research.busy
 //   GET <token>/offline/<B-…>   one branch and all its open tasks (those not taken too): {branch, tasks: [{id, text,
 //                          pos?, person?, own?}]}; 404 offline.none, 409 directions.archive, 503 research.busy
 //   GET <token>/queue      a page of the whole queue (feature queue.page): ?from=<0…> (among the tasks the filter
@@ -1523,7 +1524,7 @@ import { splitMark, splitPlan, splitUndos } from "./sourcesplit.ts";
 import { ANSWER_MAX, HIDE_REASONS, OFF_LINE_CHOICES, type AppClient, type Family, type House, type Hypothesis, type Input, type Media, type OffLine, type Person, type Place, type RecordSet, type Repository, type Direction, type Research, type Session, type Source, type Task, type TreeConfig } from "./model.ts";
 import { normId } from "./records.ts";
 import { confirmCheck, type ConfirmRefusal } from "./confirm.ts";
-import { deletionsNoted } from "./deletions.ts";
+import { deletionsNoted, deletionsUntold } from "./deletions.ts";
 import { answersInApp, archiveWaiting, DELETED_ITEM, importWaiting, requestTexts, savedByAgentNow, waitingFor } from "./waiting.ts";
 import { sendInput, sendPlan } from "./sendimport.ts";
 import { RETRY_MAX, retryOf, type RetryView } from "./retry.ts";
@@ -12296,7 +12297,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   const deletedPreview = (): { code: number; body: Record<string, unknown> } => {
     const tree = Tree.open(root, env);
     const items = actsAsArchive(tree) ? [] : deletionsNoted(tree);
-    return items.length ? { code: 200, body: { count: items.length, items } } : noDeleted();
+    const more = items.length ? deletionsUntold(tree) : 0;
+    return items.length ? { code: 200, body: { count: items.length, items, ...(more ? { more } : {}) } } : noDeleted();
   };
 
   /** GET /group/<key>/note: the request texts of the place's waiting tasks joined for one e-mail — each file once. */

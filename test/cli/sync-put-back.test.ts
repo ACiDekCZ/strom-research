@@ -280,6 +280,32 @@ for (const c of [
     }
   });
 
+test("both parents of a child taken off, sent, put back one after the other, each sent: no question of the child or of the parents stays; an older window leaves them", opts, async () => {
+  const { w, text, intake } = await withWords();
+  try {
+    const none = inRecord(text, "F0001", (r) => without(r, /^1 CHIL @P0003@/u));
+    const r = await send(w, none);
+    assert.deepEqual(waits(w).map((x) => x.fact), ["CHIL"], JSON.stringify(waits(w)));
+    // the app's undo gives the father back first: the child of him alone
+    const one = none.replace(/\n(?=0 TRLR)/u, "\n0 @X9@ FAM\n1 HUSB @P0001@\n1 CHIL @P0003@\n");
+    const half = await send(w, on(one, r.intake));
+    const asked = waits(w).find((x) => x.fact === "FAMC");
+    assert.ok(asked, JSON.stringify(half.changes));
+    // a window that never had it so says nothing of it
+    await send(w, base(add(since(text, half.intake), "P0004", "1 OCCU švadlena"), intake));
+    assert.ok(waits(w).some((x) => x.id === asked.id));
+    const back = await send(w, on(text, half.intake));
+    assert.deepEqual(waits(w).map((x) => x.title), [], JSON.stringify(back.changes));
+    assert.deepEqual(family(w, "F0001").children.map((c) => c.person), ["P0003", "P0004"]);
+    assert.deepEqual((await send(w, on(text, back.intake))).changes, []);
+    await w.ok(["sync", "undo", receivedAll(w.cwd).find((x) => x.intake === back.intake)!.input!], PERSON);
+    assert.ok(waits(w).some((x) => x.id === asked.id));
+    assert.equal((await w.run(["check"])).code, 0);
+  } finally {
+    w.cleanup();
+  }
+});
+
 test("the main citation taken off by a window that did not have it from the research, put back: the question closes", opts, async () => {
   const { w, text } = await withWords();
   const APP = { env: { STROM_FOR_APP: "1", STROM_APP_VERSION: "99.0.0", STROM_APP_URL: STROM_APP_BETA_URL } };

@@ -5803,7 +5803,17 @@ function planned(
       const owner = x.subject[0]!;
       push({ kind: "deletion.back", action: "correct", ...(owner.startsWith("F") ? { family: owner } : owner.startsWith("P") ? { person: owner, name: ours.persons.get(owner)?.names[0] ?? owner } : {}), text: x.title, question: x.id });
     };
+    const who = (k: string) => (k.startsWith("x:") ? k : (resolve(tree, k)?.id ?? k));
     for (const x of open) {
+      // whose child someone is, asked about on the way (one of two parents put back, then the other): the file gives them
+      // the research's parents again, and those asked about no more
+      if (x.fact === "FAMC") {
+        const child = x.subject[0]!;
+        const parents = (snap: Snapshot) => snap.families.filter((f) => f.partners.length && f.children.some((c) => who(c) === child)).map((f) => f.partners.map(who));
+        const asked = (snap: Snapshot) => parents(snap).some((p) => (!!x.parents && famKey(p) === famKey(x.parents.partners)) || parentsText(tree, snap, p) === x.claims[1]?.value);
+        if (asked(held) && !asked(incoming) && parents(incoming).some((p) => sameParents(child, p))) close(x);
+        continue;
+      }
       // a day or a place of a fact taken off (or changed), as the research has it again
       const event = x.edit?.event;
       if (!x.gone && x.fact !== "PERSON") {

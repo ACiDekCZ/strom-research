@@ -738,6 +738,7 @@
   "ui.wait.kind.deleted": "smazané",
   "ui.waiting.deleted": "{n, plural, one {# údaj smazaný} few {# údaje smazané} other {# údajů smazaných}} dříve v aplikaci Strom a dosud ve výzkumu – odvolat, nebo ponechat?",
   "ui.wait.deleted.why": "Dřívější verze tato smazání jen poznamenala. Nic se neodvolá samo; odvolané má dál svou historii a dá se vrátit.",
+  "ui.wait.deleted.more": "{n, plural, one {Nezapsaná zůstala ještě # změna} few {Nezapsané zůstaly ještě # změny} other {Nezapsaných zůstalo ještě # změn}} ze stejných odeslání, možná i smazání – o co šlo, už nejde dohledat.",
   "ui.wait.deleted.person": "celá osoba, {years}",
   "ui.wait.deleted.sent": "odesláno {day}",
   "ui.wait.deleted.backed": "dokládá záznam",

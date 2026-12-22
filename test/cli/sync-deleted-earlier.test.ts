@@ -128,11 +128,11 @@ async function noted(w: World): Promise<{ text: string; intake: string }> {
   return { text: since(text, r.intake), intake: r.intake };
 }
 /** What a send of the inbox says it did not write, as an older strom would have kept it. */
-function note(w: World, intake: string, notWritten: unknown[]) {
+function note(w: World, intake: string, notWritten: unknown[], count = notWritten.length) {
   const file = path.join(w.cwd, ".strom", "sync", `received-${intake}.json`);
   const r = JSON.parse(fs.readFileSync(file, "utf8"));
   assert.ok(r.counted, "the state it was counted on");
-  fs.writeFileSync(file, JSON.stringify({ ...r, notWritten, notWrittenCount: notWritten.length }));
+  fs.writeFileSync(file, JSON.stringify({ ...r, notWritten, notWrittenCount: count }));
 }
 const whats = (w: World) => deletionsNoted(open(w)).map((d) => `${d.what} ${d.event ?? d.child ?? d.person ?? d.family}`);
 const ALL = ["fact E0002", "name P0001", "fact E0003", "child P0004", "partner P0006", "person P0005", "note P0003"];
@@ -188,6 +188,80 @@ test("deletions an older strom only noted: one item with the whole list; the cho
     assert.deepEqual([whats(w), item(w)], [[], []]);
     const again = await w.run(["sync", "deleted", "--keep"], PERSON);
     assert.notEqual(again.code, 0, "nothing waits any more");
+  } finally {
+    w.cleanup();
+  }
+});
+
+/**
+ * 58 trades of Jan's (P5) and the couple's child Marie, Josef's other name and Karel's note deleted in the app in one send, as an older strom left
+ * it: 61 not written, the first 50 kept with the send. In the file besides: a trade said anew without its ID, Tomáš's child moved to other parents.
+ */
+async function manyNoted(w: World): Promise<{ intake: string; kept: string; trades: string[] }> {
+  await w.ok(["note", "add", "P3", "Vyučil se ve Lhotě."], PERSON);
+  const trades = Array.from({ length: 58 }, (_, i) => `1 OCCU řemeslo ${i + 1}\n2 DATE ${1801 + i}`).join("\n");
+  await send(w, inRecord(given(w), "P0005", (x) => x.replace("\n1 REFN P0005", `\n${trades}\n1 REFN P0005`)));
+  const ids = facts(person(w, "P0005"), "OCCU").map((e) => e.id);
+  assert.equal(ids.length, 58);
+  const r = await send(w, inRecord(given(w), "P0006", (x) => x.replace("\n1 REFN P0006", "\n1 OCCU mlynář\n1 REFN P0006")));
+  note(w, r.intake, ids.slice(0, 50).map((event) => gone("fact.gone", { person: "P0005", fact: "OCCU", event })), 61);
+  const kept = path.join(w.cwd, ".strom", "sync", receivedAll(w.cwd).find((x) => x.intake === r.intake)!.keptAs!);
+  let t = inRecord(fs.readFileSync(kept, "utf8"), "P0005", (x) => ids.reduce((y) => without(y, /^1 OCCU/u), x));
+  t = inRecord(t, "F0001", (x) => without(x, /^1 CHIL @P0004@/u));
+  t = inRecord(t, "P0001", (x) => without(x, /^1 NAME Joseph/u));
+  t = inRecord(t, "P0003", (x) => without(x, /^1 NOTE Vyučil/u));
+  t = inRecord(t, "P0002", (x) => x.replace(/^(1 DEAT(?:\r?\n[2-9].*)*?)\r?\n2 _STROM_EID E0003/mu, "$1").replace("2 DATE 1870", "2 DATE 1871"));
+  t = inRecord(t, "F0003", (x) => without(x, /^1 CHIL @P0009@/u)).replace(/\n(?=0 TRLR)/u, "\n0 @X9@ FAM\n1 HUSB @P0005@\n1 CHIL @P0009@\n");
+  fs.writeFileSync(kept, t);
+  return { intake: r.intake, kept, trades: ids };
+}
+
+test("more than 50 deleted in one send: the rest is found by the file the app sent, all of them listed and decided; what is only changed or moved is none", opts, async () => {
+  const w = await setUp();
+  try {
+    const { intake, kept, trades } = await manyNoted(w);
+    const all = [...trades.map((e) => `fact ${e}`), "name P0001", "note P0003", "child P0004"];
+    assert.deepEqual(whats(w).sort(), [...all].sort());
+    assert.equal(item(w)[0]!.count, 61);
+    const list = (await w.ok(["sync", "deleted", "--json"])).json;
+    assert.deepEqual([list.count, list.items.length, list.more], [61, 61, undefined]);
+    // known once: said the same with the file tidied away
+    assert.ok(fs.existsSync(path.join(w.cwd, ".strom", "cache", `deleted-${intake}.json`)));
+    fs.renameSync(kept, `${kept}-`);
+    assert.equal((await w.ok(["sync", "deleted", "--json"])).json.count, 61);
+    fs.renameSync(`${kept}-`, kept);
+    const take = [`fact ${trades[57]}`, "child P0004"].map((x) => keyOf(w, x));
+    assert.deepEqual((await w.ok(["sync", "deleted", ...take.flatMap((k) => ["--take", k]), "--json"], PERSON)).json, { answer: "take", taken: 2, kept: 59 });
+    assert.deepEqual([facts(person(w, "P0005"), "OCCU").length, whats(w)], [57, []]);
+    assert.equal((await w.run(["check"])).code, 0);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("more than 50 deleted in one send of an app that keeps no IDs of the facts: what the file says the same is there, one said otherwise may be any of them — said, never guessed", opts, async () => {
+  const w = await setUp();
+  try {
+    const { kept } = await manyNoted(w);
+    const t = fs.readFileSync(kept, "utf8").replace(/\n[2-9] _STROM_EID [^\n]*/gu, "");
+    fs.writeFileSync(kept, inRecord(t, "P0005", (x) => x.replace("\n1 REFN P0005", "\n1 OCCU řemeslo 55\n2 DATE 1855\n1 OCCU kovář\n1 REFN P0005")));
+    const list = (await w.ok(["sync", "deleted", "--json"])).json;
+    // 57 trades gone but one of them only said otherwise: 50 kept with the send, the name, the note, the child; the rest is not told apart
+    assert.deepEqual([list.count, list.more], [53, 8]);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("more than 50 deleted in one send and its file tidied away: the kept ones are listed, how many more is said", opts, async () => {
+  const w = await setUp();
+  try {
+    const { kept } = await manyNoted(w);
+    fs.rmSync(kept);
+    const list = (await w.ok(["sync", "deleted", "--json"])).json;
+    assert.deepEqual([list.count, list.items.length, list.more], [50, 50, 11]);
+    assert.match(item(w)[0]!.what, /^50 údajů .+ Nezapsaných zůstalo ještě 11 změn /u);
+    assert.match((await w.ok(["sync", "deleted"])).out, /Nezapsaných zůstalo ještě 11 změn/u);
   } finally {
     w.cleanup();
   }

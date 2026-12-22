@@ -738,6 +738,7 @@
   "ui.wait.kind.deleted": "gelöscht",
   "ui.waiting.deleted": "{n, plural, one {# Angabe} other {# Angaben}} früher in der Strom-App gelöscht, in der Forschung noch vorhanden – zurückziehen oder behalten?",
   "ui.wait.deleted.why": "Eine frühere Version hat diese Löschungen nur vermerkt. Nichts wird von selbst zurückgezogen; Zurückgezogenes behält seinen Verlauf und lässt sich wiederherstellen.",
+  "ui.wait.deleted.more": "{n, plural, one {# weitere Änderung} other {# weitere Änderungen}} derselben Sendungen nicht geschrieben, vielleicht auch Löschungen – was es war, lässt sich nicht mehr feststellen.",
   "ui.wait.deleted.person": "die ganze Person, {years}",
   "ui.wait.deleted.sent": "gesendet {day}",
   "ui.wait.deleted.backed": "durch einen Eintrag belegt",

@@ -738,6 +738,7 @@
   "ui.wait.kind.deleted": "usunięte",
   "ui.waiting.deleted": "{n, plural, one {# dana usunięta} few {# dane usunięte} many {# danych usuniętych} other {# danej usuniętej}} wcześniej w aplikacji Strom i nadal w badaniu – wycofać czy zostawić?",
   "ui.wait.deleted.why": "Wcześniejsza wersja tylko odnotowała te usunięcia. Nic nie zostanie wycofane samo; wycofane zachowuje historię i można je przywrócić.",
+  "ui.wait.deleted.more": "{n, plural, one {Nie zapisano jeszcze # zmiany} few {Nie zapisano jeszcze # zmian} many {Nie zapisano jeszcze # zmian} other {Nie zapisano jeszcze # zmiany}} z tych samych wysyłek, może także usunięć – nie da się już ustalić, czego dotyczyły.",
   "ui.wait.deleted.person": "cała osoba, {years}",
   "ui.wait.deleted.sent": "wysłano {day}",
   "ui.wait.deleted.backed": "potwierdza to zapis",

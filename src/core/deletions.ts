@@ -23,13 +23,16 @@ import { phrase } from "./phrases.ts";
 import { displayName, lifespan, primaryName } from "./people.ts";
 import { retractPerson } from "./actions.ts";
 import { UsageError } from "./errors.ts";
+import { writeFileAtomic } from "./json.ts";
 import {
   backedDeletion,
   goneQuestion,
   noteLine,
+  factKey,
   readGedcom,
   receivedAll,
   sameGone,
+  snapshotAt,
   storyText,
   SYNC_INBOX,
   takeAway,
@@ -38,6 +41,8 @@ import {
   type Change,
   type NotWritten,
   type Received,
+  type SFact,
+  type SFamily,
   type Snapshot,
 } from "./sync.ts";
 import { foldText } from "./text.ts";
@@ -95,6 +100,8 @@ interface Said {
   at: string;
   /** The state of the research the file was made of, when the send still says it. */
   head?: string;
+  /** Found by what the app was given (restOf): it had it. */
+  given?: true;
 }
 
 // a send decided never changes: what it said is read once in a process
@@ -203,8 +210,116 @@ function said(tree: Tree, r: Received): Said[] {
   const had = saidOf.get(k);
   if (had) return had;
   const gones = (r.notWritten ?? []).map((n) => goneFrom(tree, r, n)).filter((g): g is Gone => !!g);
-  const head = gones.length ? headOf(tree, r) : undefined;
-  return keep(saidOf, k, gones.map((gone) => ({ gone, at: r.at, ...(head ? { head } : {}) })));
+  const rest = untold(r) ? (restOf(tree, r, new Set(gones.map(keyOf)))?.gone ?? []) : [];
+  const head = gones.length || rest.length ? headOf(tree, r) : undefined;
+  return keep(saidOf, k, [...gones.map((gone) => ({ gone, at: r.at, ...(head ? { head } : {}) })), ...rest.map((gone) => ({ gone, at: r.at, given: true as const, ...(head ? { head } : {}) }))]);
+}
+
+/**
+ * How many changes a send did not write beyond those it keeps (NOT_WRITTEN_KEPT) — of an older strom's: this one takes a
+ * deletion away or asks about it, and says what it left (`unwritten`, `removed`).
+ */
+const untold = (r: Received): number => (r.unwritten || r.removed ? 0 : Math.max(0, (r.notWrittenCount ?? 0) - (r.notWritten?.length ?? 0)));
+
+/** What a send deleted beyond the changes it keeps, and how many facts more it may have (`unsure`: a file without the facts' IDs has fewer of a kind). */
+interface Rest {
+  gone: Gone[];
+  unsure: number;
+}
+
+/** Of a send, what it deleted beyond the changes it keeps: read once, kept beside the other caches. */
+const REST = (r: Received) => path.join(".strom", "cache", `deleted-${r.intake}.json`);
+const rests = new Map<string, Rest | null>();
+
+/**
+ * What a send deleted beyond the changes it keeps: what the app was given (the research at the file's state) and the file
+ * has no more. Undefined where it cannot be told: the file tidied, the state not in the history, only a part of the tree
+ * sent, more of it than the send said it did not write.
+ */
+function restOf(tree: Tree, r: Received, known: Set<string>): Rest | undefined {
+  const k = `${tree.root}|${r.intake}`;
+  const had = rests.get(k);
+  if (had !== undefined) return had ?? undefined;
+  const file = path.join(tree.root, REST(r));
+  try {
+    const kept = JSON.parse(fs.readFileSync(file, "utf8")) as { v?: number; gone?: Gone[]; unsure?: number };
+    if (kept.v === 1 && Array.isArray(kept.gone)) return keep(rests, k, { gone: kept.gone, unsure: kept.unsure ?? 0 }) ?? undefined;
+  } catch {
+    // not looked up yet
+  }
+  const sent = fileOf(tree, r);
+  const head = sent && headOf(tree, r);
+  const given = head ? snapshotAt(tree, head) : undefined;
+  const all = sent && given && sent.persons.size >= given.persons.size / 2 ? goneBetween(tree, r, given, sent) : undefined;
+  const gone = all?.gone.filter((g) => !known.has(keyOf(g)));
+  if (!all || !gone || gone.length > untold(r)) return keep(rests, k, null) ?? undefined;
+  const rest: Rest = { gone, unsure: Math.min(all.unsure, untold(r) - gone.length) };
+  if (!tree.dryRun) {
+    try {
+      writeFileAtomic(file, JSON.stringify({ v: 1, ...rest }));
+    } catch {
+      // a read-only folder: the file is only a help
+    }
+  }
+  return keep(rests, k, rest) ?? undefined;
+}
+
+/** What a state had and a file made of it has no more — only what is surely deleted: a fact changed, a child moved to other parents, a couple gone whole are none. */
+function goneBetween(tree: Tree, r: Received, given: Snapshot, sent: Snapshot): Rest {
+  const out: Gone[] = [];
+  let unsure = 0;
+  const facts = (was: SFact[], now: SFact[]) => {
+    // by its ID; in a file without it (an older app, a fact said anew) by what it says — one of the kind left over may be any of the missing
+    const left = now.filter((x) => !x.eid && !x.id);
+    const missing: SFact[] = [];
+    for (const f of was) {
+      if (!f.id || !ID.event.test(f.id)) continue;
+      let same = now.find((x) => x.eid === f.id || x.id === f.id);
+      const i = same ? -1 : left.findIndex((x) => factKey(x) === factKey(f));
+      if (i >= 0) same = left.splice(i, 1)[0];
+      if (!same) missing.push(f);
+      else if (f.note?.trim() && !same.note?.trim()) out.push({ what: "note", ref: f.id });
+    }
+    for (const kind of new Set(missing.map((f) => f.kind))) {
+      const of = missing.filter((f) => f.kind === kind);
+      const other = left.filter((x) => x.kind === kind).length;
+      if (!other) out.push(...of.map((f) => ({ what: "fact" as const, ref: f.id! })));
+      else unsure += Math.max(0, of.length - other);
+    }
+  };
+  const words = (owner: string, was: { said?: string; story?: { text: string } }, now: { said?: string; story?: { text: string } }) => {
+    const [had, has] = [noteLine(was.said ?? ""), noteLine(now.said ?? "")];
+    const rec = r.counted && had !== has ? recordAt<Person | Family>(tree, r.counted, owner) : undefined;
+    for (const note of rec?.notes ?? []) {
+      const lines = noteWhole(note).split(/\n+/).filter((l) => noteLine(l) && had.includes(noteLine(l)) && !has.includes(noteLine(l)));
+      if (lines.length) out.push({ what: "note", ref: owner, at: note.at, text: lines.join("\n") });
+    }
+    if (was.story?.text.trim() && !now.story?.text.trim()) out.push({ what: "story", ref: owner, text: storyText(was.story.text) });
+  };
+  for (const [id, was] of given.persons) {
+    if (!ID.person.test(id)) continue;
+    const now = sent.persons.get(id);
+    if (!now) {
+      out.push({ what: "person", ref: id });
+      continue;
+    }
+    facts(was.facts, now.facts);
+    for (const n of was.names.slice(1)) if (!now.names.some((x) => plainName(x) === plainName(n))) out.push({ what: "name", ref: id, text: n });
+    words(id, was, now);
+  }
+  const couple = (f: SFamily) => [...f.partners].sort().join();
+  for (const was of given.families) {
+    const id = was.xref;
+    if (!id || !ID.family.test(id)) continue;
+    const same = sent.families.filter((f) => couple(f) === couple(was));
+    const now = same[0] ?? sent.families.find((f) => f.xref === id && f.partners.length < was.partners.length && f.partners.every((x) => was.partners.includes(x)));
+    if (!now) continue;
+    if (!same.length) for (const p of was.partners) if (!now.partners.includes(p) && sent.persons.has(p)) out.push({ what: "partner", ref: id, person: p });
+    for (const c of was.children) if (sent.persons.has(c) && !sent.families.some((f) => f.partners.length && f.children.includes(c))) out.push({ what: "child", ref: id, person: c });
+    facts(was.facts, (same.length ? same : [now]).flatMap((f) => f.facts));
+    words(id, was, now);
+  }
+  return { gone: out, unsure };
 }
 
 /** Whether the research at a commit had it: what the app was given (undefined: not known, the commit is not there). */
@@ -313,11 +428,17 @@ function described(tree: Tree, s: Said, nothing: Snapshot): Found | undefined {
   };
 }
 
+/** What waits, and how many changes more the sends of it did not write that nothing tells any more what they were. */
 function found(tree: Tree): Found[] {
-  if (isArchive(tree)) return [];
+  return noted(tree).list;
+}
+
+function noted(tree: Tree): { list: Found[]; more: number } {
+  const none = { list: [], more: 0 };
+  if (isArchive(tree)) return none;
   const all = receivedAll(tree.root);
   const sends = all.filter((r) => (r.state === "written" || r.state === "nothing") && !!r.notWritten?.length).reverse();
-  if (!sends.length) return [];
+  if (!sends.length) return none;
   const answered = new Set(readFile(tree).runs.flatMap((r) => [...r.taken, ...r.kept]));
   const first = new Map<string, Said>();
   for (const r of sends)
@@ -325,7 +446,7 @@ function found(tree: Tree): Found[] {
       const k = keyOf(s.gone);
       if (!answered.has(k) && !first.has(k)) first.set(k, s);
     }
-  if (!first.size) return [];
+  if (!first.size) return none;
   const asked = tree.list<Conflict>("conflict").filter((x) => !x.retracted && (x.gone || x.fact === "PERSON"));
   const nothing = NOTHING();
   const out: Found[] = [];
@@ -335,7 +456,7 @@ function found(tree: Tree): Found[] {
     const one = described(tree, s, nothing);
     if (!one) continue;
     const owner = one.family ?? one.person!;
-    if (s.head && !hadAt(tree, s.head, g, owner)) continue;
+    if (s.head && !s.given && !hadAt(tree, s.head, g, owner)) continue;
     // sent again of the same state of the research (never loaded since) and there again: put back in the app
     const back = all.some((r) => {
       if (r.at <= s.at || (r.state !== "written" && r.state !== "nothing") || !r.keptAs || !s.head || headOf(tree, r) !== s.head) return false;
@@ -347,12 +468,27 @@ function found(tree: Tree): Found[] {
     });
     if (!back) out.push(one);
   }
-  return out;
+  const from = new Set(out.map((d) => d.sentAt));
+  const more = sends
+    .filter((r) => from.has(r.at) && untold(r))
+    .reduce((n, r) => {
+      const rest = rests.get(`${tree.root}|${r.intake}`);
+      return n + (rest === null ? untold(r) : (rest?.unsure ?? 0));
+    }, 0);
+  return { list: out, more };
 }
 
 /** The deletions of the Strom app the research only noted and still has, not decided yet: the oldest send first. */
 export function deletionsNoted(tree: Tree): Deletion[] {
   return found(tree).map(({ gone: _g, ...d }) => d);
+}
+
+/**
+ * Beside the list: how many changes more the same sends did not write (an older strom kept the first ones only) that
+ * nothing tells any more — the file of the send tidied away; deletions may be among them. 0: the list is whole.
+ */
+export function deletionsUntold(tree: Tree): number {
+  return noted(tree).more;
 }
 
 /** A line of the list as a person reads it: whose, what, when it was sent, whether a record gives it. */

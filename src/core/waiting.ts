@@ -54,7 +54,7 @@ import { loadSaves, savedNothing, type SaveRecord } from "./browser.ts";
 import { heldTasks } from "./holdsview.ts";
 import { retryOf, type RetryCache } from "./retry.ts";
 import { runs } from "../cli/format.ts";
-import { deletionsNoted, type Deletion } from "./deletions.ts";
+import { deletionsNoted, deletionsUntold, type Deletion } from "./deletions.ts";
 import { importOffers, type ImportOffer } from "./sendimport.ts";
 
 /** What waits: a task's kind, a question about an archive, a story, and the terminal's own (a send of the app, a question about the reading of scans). */
@@ -949,12 +949,13 @@ function importItems(tree: Tree, only?: string): Unordered[] {
 function deletedItems(tree: Tree): Unordered[] {
   const deleted = deletionsNoted(tree);
   if (!deleted.length) return [];
+  const more = deletionsUntold(tree);
   return [
     {
       deleted,
       item: {
         id: DELETED_ITEM,
-        what: ui(tree.lang, "ui.waiting.deleted", { n: deleted.length }),
+        what: `${ui(tree.lang, "ui.waiting.deleted", { n: deleted.length })}${more ? ` ${ui(tree.lang, "ui.wait.deleted.more", { n: more })}` : ""}`,
         on: "",
         at: deleted[0]!.sentAt,
         kind: "deleted",

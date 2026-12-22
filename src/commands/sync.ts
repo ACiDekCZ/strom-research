@@ -29,7 +29,7 @@ import { startLive } from "../core/live.ts";
 import { appSendsChanges, sendAppUrl, stromAppUrl } from "../core/stromapp.ts";
 import { appWindow, openAppIn, replaceGone } from "../core/appbrowser.ts";
 import { isAgent } from "../core/which.ts";
-import { answerDeletions, deletionLine, deletionsNoted, undoDeletions } from "../core/deletions.ts";
+import { answerDeletions, deletionLine, deletionsNoted, deletionsUntold, undoDeletions } from "../core/deletions.ts";
 import { answerOwn, applySendImport, backupBeforeSendImport, importAnswered, sendInput, sendPlan, undoSendImport, type SendPlan, type SendValue } from "../core/sendimport.ts";
 import { displayName } from "../core/people.ts";
 
@@ -977,9 +977,10 @@ register(
         };
       }
       const items = deletionsNoted(tree);
+      const more = items.length ? deletionsUntold(tree) : 0;
       return {
-        text: items.length ? lines(...items.map((d) => `${d.key}  ${deletionLine(d, lang)}`), "", ui(lang, "ui.sync.deleted.next")) : ui(lang, "ui.sync.deleted.none"),
-        data: { count: items.length, items },
+        text: items.length ? lines(...items.map((d) => `${d.key}  ${deletionLine(d, lang)}`), more ? ui(lang, "ui.wait.deleted.more", { n: more }) : undefined, "", ui(lang, "ui.sync.deleted.next")) : ui(lang, "ui.sync.deleted.none"),
+        data: { count: items.length, items, ...(more ? { more } : {}) },
       };
     },
   },

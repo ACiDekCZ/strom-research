@@ -48,7 +48,7 @@ import { bookBrowserArchive, personBrowserNote } from "../core/browserhelp.ts";
 import { browserFix, browserFixWords, type BrowserFix } from "../core/browserfix.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { placeQuestions } from "../core/placesview.ts";
-import { deletionLine, deletionsNoted } from "../core/deletions.ts";
+import { deletionLine, deletionsNoted, deletionsUntold } from "../core/deletions.ts";
 import { importWaiting, inApp, moveWaiting, requestFile, requestTexts, waitingFor, waitingSplit, type Waiting, type WaitSection } from "../core/waiting.ts";
 import { sendInput, sendPlan } from "../core/sendimport.ts";
 import { keepWaiting, keptWaiting, waitingStamp, type WaitCount } from "../core/waitkept.ts";
@@ -886,8 +886,10 @@ function numbersOf(typed: string, n: number): { picked: number[]; unknown?: stri
 async function decideDeleted(ctx: Context, run: Run, lang: string, root: string): Promise<void> {
   const t = translator(lang);
   const out = (line = "") => ctx.io.stdout(line + "\n");
-  const list = deletionsNoted(Tree.open(root, ctx.env));
+  const tree = Tree.open(root, ctx.env);
+  const list = deletionsNoted(tree);
   if (!list.length) return void out(t("ui.wait.deleted.gone"));
+  const more = deletionsUntold(tree);
   out(
     [
       "",
@@ -895,6 +897,7 @@ async function decideDeleted(ctx: Context, run: Run, lang: string, root: string)
       `    ${t("ui.wait.deleted.why")}`,
       "",
       ...list.map((d, i) => ` ${String(i + 1).padStart(String(list.length).length)}  ${deletionLine(d, lang)}`),
+      ...(more ? [`    ${t("ui.wait.deleted.more", { n: more })}`] : []),
     ]
       .flatMap((l) => saidLines(l, ctx.style))
       .join("\n"),
