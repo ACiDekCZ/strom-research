@@ -24,7 +24,7 @@ export const USER_EDIT = "the user's edit";
  */
 export function isEditConflict(c: Conflict): boolean {
   // an agent's proposal to change a value of the user's or an import's (core/origin.ts) is the user's to decide alike
-  return Boolean(c.proposal || c.edit || c.parents || c.gone || (["NAME", "SEX", "NPFX", "NSFX", "PERSON"].includes(c.fact ?? "") && c.claims.some((x) => x.note === USER_EDIT)));
+  return Boolean(c.proposal || c.edit || c.parents || c.gone || c.older || (["NAME", "SEX", "NPFX", "NSFX", "PERSON"].includes(c.fact ?? "") && c.claims.some((x) => x.note === USER_EDIT)));
 }
 
 /**
@@ -68,7 +68,7 @@ export function sidesOf(c: Conflict): { user: Claim; research: Claim } | undefin
   if (!isEditConflict(c)) return undefined;
   if (!c.gone && (c.fact === "FAMC" || c.parents) && !c.parents?.partners.length) return undefined;
   // an agent's proposal (core/origin.ts), its retraction too: the value now against the one proposed
-  if (!c.edit && !c.proposal && !c.parents && !c.gone && !BY_SIDE.has(c.fact ?? "")) return undefined;
+  if (!c.edit && !c.proposal && !c.parents && !c.gone && !c.older && !BY_SIDE.has(c.fact ?? "")) return undefined;
   const user = claimOf(c, "user");
   const research = claimOf(c, "research");
   return user && research ? { user, research } : undefined;
@@ -101,7 +101,7 @@ const TAGGED = new Set(["NAME", "SEX", "NPFX", "NSFX", "FAMC", "PERSON"]);
 export function conflictForApp(
   tree: Tree,
   c: Conflict,
-): { take: true; fact: string; gone?: ConflictGone["what"]; person?: string; sides?: { user: "keep" | "remove"; research: "keep" | "remove" }; values?: { user: string; research: string }; name?: string; born?: number; sent?: string } | undefined {
+): { take: true; fact: string; gone?: ConflictGone["what"]; older?: true; person?: string; sides?: { user: "keep" | "remove"; research: "keep" | "remove" }; values?: { user: string; research: string }; name?: string; born?: number; sent?: string } | undefined {
   if (c.state !== "open" || !sidesOf(c)) return undefined;
   const fact = !c.gone && TAGGED.has(c.fact ?? "") ? c.fact! : "value";
   const family = c.subject.find((s) => s.startsWith("F"));
@@ -121,6 +121,7 @@ export function conflictForApp(
     take: true,
     fact,
     ...(c.gone ? { gone: c.gone.what } : {}),
+    ...(c.older ? { older: true as const } : {}),
     ...(person ? { person } : {}),
     ...(user && research ? { sides: { user, research } } : {}),
     ...(values ? { values } : {}),
@@ -293,7 +294,7 @@ export function againAllowed(tree: Tree, c: Conflict, how: { reason?: string | u
     });
   // whether a person stays in the tree (PERSON) is decided again either way: taking the other side puts them back or
   // takes them away (the undo of the send that asked does not — found by the verification of U7)
-  if (how.side && c.taken && ((c.fact !== "PERSON" && !c.gone) || how.side === c.taken))
+  if (how.side && c.taken && ((c.fact !== "PERSON" && !c.gone && !c.older) || how.side === c.taken))
     throw new UsageError(`${c.id} took the ${c.taken === "user" ? "user's" : "research's"} value already: its fact is written — change the fact with the fact commands (event edit, event retract), then decide it again with --resolution`, {
       hint: `strom conflict show ${c.id}`,
       code: "conflict.taken",

@@ -1307,6 +1307,12 @@ export interface Conflict extends BaseRecord {
    */
   gone?: ConflictGone;
   /**
+   * A value a window of the Strom app that never loaded a newer one would set back over it: what it is of (`slot`, asked
+   * about once) and the change as its send would have written it (JSON) — `strom conflict resolve --take user` writes
+   * it, `--take research` leaves the newer value; `back` once written: what was, to put it back when decided again (JSON).
+   */
+  older?: { slot: string; change: string; back?: string };
+  /**
    * A proposal of an agent (spec 066): a change of a value that came from an import (`kind` import) or the user (`kind`
    * user) — the agent may not change it, so it proposes. Claims: the value now (the user's side), the value proposed
    * (the research's side, citing the source). `--take research` writes the proposal as the person's own act.

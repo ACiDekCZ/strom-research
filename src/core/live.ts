@@ -260,6 +260,11 @@
 //                          source, cite); a question of an earlier send asks nothing again — `waiting` [X…] still open,
 //                          `keptByDecision` [X…] decided to keep; what the copy provably never had: notWritten, as before.
 //                          /status sends: the same, `removed` at most 50 with `removedCount`
+//                          A window that never loaded a newer value and sends its old one (1222; the file says what the
+//                          window stands on, 1 _STROM_BASE R… | unsure beside _STROM_SINCE — feature sync.base): nothing
+//                          is written over, `conflicts` has the question with `older: true` (sides.user the older
+//                          window's value, sides.research the newer), on its /status waiting item too; the same
+//                          question waiting: `waiting`
 //   POST <token>/cancel    …or says it sends nothing ({"reason": "unchanged" | "cancelled" | "no-tree"})
 //   GET <token>/media/<sha256>   whether the research has a file of that content (an original the app would send);
 //                          ?file=1: the file itself (the original, for the app's viewer)
@@ -941,6 +946,12 @@
 //                          --json, nothing written): {input, day, persons, change {values, persons, names, sexes, facts},
 //                          stay {values, changed, confirmed, was, other}, done, samples [{id, name, values}], values,
 //                          answer?, source?}; 404 waiting.none (answered, no longer asked), 503 research.busy (+ Retry-After)
+//                          What was deleted in the app earlier and an older strom only noted (1222, feature
+//                          waiting.deleted): one item kind "deleted", section decide, group app, actions [answer] {id:
+//                          W-D, count, at (the oldest send), what} — none in an archive
+//   GET <token>/waiting/W-D/preview  the whole list (strom sync deleted --json, nothing written): {count, items: [{key:
+//                          d… (10 hex digits), what: person|fact|child|partner|name|note|story, person?, family?, event?,
+//                          fact?, child?, name, text, sentAt, backed?: true}]}; 404 waiting.none, 503 research.busy
 //   GET <token>/offline/<B-…>   one branch and all its open tasks (those not taken too): {branch, tasks: [{id, text,
 //                          pos?, person?, own?}]}; 404 offline.none, 409 directions.archive, 503 research.busy
 //   GET <token>/queue      a page of the whole queue (feature queue.page): ?from=<0…> (among the tasks the filter
@@ -1303,6 +1314,11 @@
 //                          changes, never asked again) {input, answer: own, head, parent}. Always the person's (the
 //                          bridge's strom writes as the person, STROM_FOR_APP). 400 waiting.body, 404 waiting.none,
 //                          503 research.busy (+ Retry-After), 423 locked, 507 disk.full
+//   POST <token>/waiting/W-D  {do: take, items: [d…]} | {do: keep} | {do: undo} (feature waiting.deleted): take — the
+//                          chosen taken away with their history, the others of the list kept {answer: take, taken, kept,
+//                          missing? (no longer in the list), head, parent}; keep {answer: keep, taken: 0, kept, …}; undo
+//                          — the last answer back, the item waits again {answer: undo, restored, …}. strom sync
+//                          deleted, always the person's. 400 waiting.body, 404 waiting.none, 503, 423, 507 as above
 //   POST <token>/waiting/W-B-…  {do: line|keep|never, line?: G…}: strom offline answer (a new line for it: POST
 //                          /directions with branch) — {branch, answer, head, parent}; 400 offline.body, 404 waiting.none
 //                          (it waits no more), offline.none, directions.none. Every write off the lines: 409
@@ -1507,7 +1523,8 @@ import { splitMark, splitPlan, splitUndos } from "./sourcesplit.ts";
 import { ANSWER_MAX, HIDE_REASONS, OFF_LINE_CHOICES, type AppClient, type Family, type House, type Hypothesis, type Input, type Media, type OffLine, type Person, type Place, type RecordSet, type Repository, type Direction, type Research, type Session, type Source, type Task, type TreeConfig } from "./model.ts";
 import { normId } from "./records.ts";
 import { confirmCheck, type ConfirmRefusal } from "./confirm.ts";
-import { answersInApp, archiveWaiting, importWaiting, requestTexts, savedByAgentNow, waitingFor } from "./waiting.ts";
+import { deletionsNoted } from "./deletions.ts";
+import { answersInApp, archiveWaiting, DELETED_ITEM, importWaiting, requestTexts, savedByAgentNow, waitingFor } from "./waiting.ts";
 import { sendInput, sendPlan } from "./sendimport.ts";
 import { RETRY_MAX, retryOf, type RetryView } from "./retry.ts";
 import { savingView, type SavingView } from "./ownsave.ts";
@@ -2848,7 +2865,10 @@ const MEDIA_REF_UNKNOWN = "sync.media-ref-unknown";
 /** How many hashes POST /media/known takes at once. */
 export const MEDIA_KNOWN_MAX = 5000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "person.primary.both", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort", "lists.agent", "lists.describe", "tasks.lists", "task.review", "task.review.run", "hypothesis.move", "conflict.apply", "busy.holding", "waiting.answer.whole", "waiting.place.persons", "waiting.detail", "house.keys", "house.request.top", "house.request.town", "house.locate.notFound", "house.queuePos", "material.thumb.kinds", "house.window", "house.extend", "house.family", "house.familyFind", "house.familyCheck", "house.residentLink", "house.residentSame", "sync.deleted", "conflict.gone"] as const;
+/** So many deletions one answer names (POST /waiting/W-D). */
+const DELETED_MAX = 2000;
+
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "person.primary.both", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.deleted", "sync.base", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort", "lists.agent", "lists.describe", "tasks.lists", "task.review", "task.review.run", "hypothesis.move", "conflict.apply", "busy.holding", "waiting.answer.whole", "waiting.place.persons", "waiting.detail", "house.keys", "house.request.top", "house.request.town", "house.locate.notFound", "house.queuePos", "material.thumb.kinds", "house.window", "house.extend", "house.family", "house.familyFind", "house.familyCheck", "house.residentLink", "house.residentSame", "sync.deleted", "conflict.gone"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
@@ -5778,7 +5798,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       // a branch that grows (W-B-…: answered as strom offline answer), a send asked about (W-S-I…: strom sync as-import),
       // else a task's request marked sent
       const id = decoded(sub);
-      writeFor(req, res, origin, /^W-B-/iu.test(id) ? branchAnswerWrite(id) : /^W-S-/iu.test(id) ? importAnswerWrite(id) : waitingWrite(id));
+      writeFor(req, res, origin, /^W-B-/iu.test(id) ? branchAnswerWrite(id) : /^W-S-/iu.test(id) ? importAnswerWrite(id) : id.toUpperCase() === DELETED_ITEM ? deletedAnswerWrite() : waitingWrite(id));
       return;
     }
     // the bridge itself: how long it runs on with nobody asking (this computer's choice), or ended now from the app
@@ -6398,14 +6418,14 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (writing || adopting || personWriting || heldByOther(holder))
           res.writeHead(503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "5" }).end(JSON.stringify({ ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5, holding: holdingKind(holder) }));
         else giveFixes(req, res);
-      } else if (what === "waiting" && sub && act === "preview" && !rest && /^W-S-/iu.test(decoded(sub))) {
+      } else if (what === "waiting" && sub && act === "preview" && !rest && /^W-(?:S-|D$)/iu.test(decoded(sub))) {
         // what the answer "from a family tree" changes of a send asked about (strom sync as-import's preview): read only,
         // from the history — never while the research is written
         const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
         if (writing || adopting || personWriting || heldByOther(holder))
           res.writeHead(503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "5" }).end(JSON.stringify({ ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5, holding: holdingKind(holder) }));
         else {
-          const got = importPreview(decoded(sub));
+          const got = decoded(sub).toUpperCase() === DELETED_ITEM ? deletedPreview() : importPreview(decoded(sub));
           res.writeHead(got.code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(got.body));
         }
       } else if (what === "waiting" && sub && act === "fix" && !rest) {
@@ -11108,6 +11128,41 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   };
 
   /**
+   * The answer about what was deleted in the app earlier and the research only noted (POST /waiting/W-D; 1222): take —
+   * strom sync deleted --take d… (the chosen taken away, the others of the list kept), keep — --keep, undo — --undo (the
+   * last answer back, the item waits again). The person's alone, as importAnswerWrite. 400 waiting.body; 404
+   * waiting.none: nothing waits, none of `items` is in the list any more, no answer to take back.
+   */
+  const deletedAnswerWrite = (): AppWrite => {
+    let before = "";
+    let said = "";
+    return {
+      what: `the answer for ${DELETED_ITEM}`,
+      codes: { badBody: "waiting.body", busy: "research.busy", failed: "waiting.failed" },
+      busyStatus: 503,
+      ask(tree, body) {
+        const items = body.items;
+        const good =
+          body.do === "take"
+            ? Object.keys(body).every((k) => k === "do" || k === "items") && Array.isArray(items) && items.length > 0 && items.length <= DELETED_MAX && items.every((k) => typeof k === "string" && /^d[0-9a-f]{10}$/.test(k))
+            : (body.do === "keep" || body.do === "undo") && Object.keys(body).length === 1;
+        if (!good) return { code: 400, body: refusal(`the body: {"do": "take", "items": ["d…"]}, {"do": "keep"} or {"do": "undo"}`, "waiting.body") };
+        if (body.do !== "undo" && !deletionsNoted(tree).length) return noDeleted();
+        before = headHere();
+        said = String(body.do);
+        return { args: ["sync", "deleted", ...(said === "take" ? (items as string[]).flatMap((k) => ["--take", k]) : [`--${said}`])] };
+      },
+      done: (_tree, data, h) => ({
+        answer: said,
+        ...(said === "undo" ? { restored: data.restored ?? 0 } : { taken: data.taken ?? 0, kept: data.kept ?? 0, ...(Array.isArray(data.missing) ? { missing: data.missing } : {}) }),
+        head: h,
+        parent: before,
+      }),
+      refused: (_tree, code, why) => (code === "sync.deleted.none" ? { code: 404, body: refusal(why, "waiting.none", { id: DELETED_ITEM }) } : undefined),
+    };
+  };
+
+  /**
    * The answer to a branch that grows (POST /waiting/W-B-… {"do": "line"|"keep"|"never", "line"?: "G…"}): strom offline
    * answer B-… — line: added to the nearest line (or the one named); keep: as it is, proposed again at twice the size;
    * never: not researched. A new line for it: POST /directions with "branch". {branch, answer, head, parent}; 404
@@ -12233,6 +12288,15 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     const w = importWaiting(tree, id);
     if (!w?.importSend) return noImport(id);
     return { code: 200, body: { ...sendPlan(tree, sendInput(tree, w.importSend.input)) } };
+  };
+
+  const noDeleted = () => ({ code: 404, body: refusal(`${DELETED_ITEM} waits no more: answered, or nothing deleted waits`, "waiting.none", { id: DELETED_ITEM }) });
+
+  /** GET /waiting/W-D/preview: everything deleted in the app earlier the research only noted (strom sync deleted --json). */
+  const deletedPreview = (): { code: number; body: Record<string, unknown> } => {
+    const tree = Tree.open(root, env);
+    const items = actsAsArchive(tree) ? [] : deletionsNoted(tree);
+    return items.length ? { code: 200, body: { count: items.length, items } } : noDeleted();
   };
 
   /** GET /group/<key>/note: the request texts of the place's waiting tasks joined for one e-mail — each file once. */

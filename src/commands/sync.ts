@@ -29,6 +29,7 @@ import { startLive } from "../core/live.ts";
 import { appSendsChanges, sendAppUrl, stromAppUrl } from "../core/stromapp.ts";
 import { appWindow, openAppIn, replaceGone } from "../core/appbrowser.ts";
 import { isAgent } from "../core/which.ts";
+import { answerDeletions, deletionLine, deletionsNoted, undoDeletions } from "../core/deletions.ts";
 import { answerOwn, applySendImport, backupBeforeSendImport, importAnswered, sendInput, sendPlan, undoSendImport, type SendPlan, type SendValue } from "../core/sendimport.ts";
 import { displayName } from "../core/people.ts";
 
@@ -95,6 +96,12 @@ function newReads(c: Change, incoming: Snapshot): boolean {
 
 /** One change as the user reads it, with what strom does with it. */
 function changeLine(tree: Tree, c: Change, incoming: Snapshot, lang: string, readings?: Plan["readings"], decidePerson = false): string {
+  // an older window of the app over a newer value: the change as it would be, asked about
+  if (c.older) {
+    const { older, asked: _a, ...change } = c;
+    const line = changeLine(tree, { ...change, action: older.action }, incoming, lang, readings, decidePerson);
+    return `${line.slice(0, line.lastIndexOf(" → "))} → ${ui(lang, "ui.sync.do.older")}`;
+  }
   // a group of a surname's forms or a rejection the user decided in the app (core/surnames.ts)
   if (c.surname) {
     const sc = c.surname;
@@ -924,6 +931,54 @@ register(
         };
       }
       return { text: asImportPreview(tree, plan, lang), data: { ...plan } };
+    },
+  },
+  {
+    path: ["sync", "deleted"],
+    summary: "What the user deleted in the Strom app earlier and the research only noted: the list; the chosen taken away, or all kept",
+    group: "research",
+    person: "Whether something deleted in the Strom app goes from the research too is the user's own word: strom → What waits, the Strom app, or this command in their own terminal — never an agent",
+    tree: true,
+    writes: true,
+    // the list reads as any read does; --take, --keep and --undo write
+    writesWith: ({ opts }) => !!opts.keep || !!opts.undo || (Array.isArray(opts.take) && opts.take.length > 0),
+    description:
+      "A deletion in the Strom app that an older strom only noted (not written: gone) left the thing in the research. This\n" +
+      "lists each of those the research still has: whose and what, when it was sent, whether a record gives it. Not listed:\n" +
+      "what is gone since, put back in the app, or decided already; an archive mirrors the app and has none. --take takes\n" +
+      "away the ones named, each with its history, and keeps every other one of the list; --keep keeps all. Decided once,\n" +
+      "never asked again; --undo takes the last answer back: what went is there again and the list waits again.",
+    options: [
+      { name: "take", type: "string", value: "<key>", multiple: true, description: "take this one away (d…, as listed); the others of the list are kept" },
+      { name: "keep", type: "boolean", description: "keep all of them" },
+      { name: "undo", type: "boolean", description: "take the last answer back" },
+    ],
+    examples: ["strom sync deleted", "strom sync deleted --take d1a2b3c4d5 --take d0f9e8d7c6", "strom sync deleted --keep", "strom sync deleted --undo"],
+    run(ctx: Context, { opts }) {
+      const tree = ctx.tree();
+      const lang = tree.lang;
+      const take = Array.isArray(opts.take) ? (opts.take as string[]) : [];
+      if ([take.length > 0, opts.keep, opts.undo].filter(Boolean).length > 1) throw new UsageError("one of --take, --keep, --undo", { hint: "strom sync deleted", code: "sync.deleted.options" });
+      if (opts.undo) {
+        const r = tree.withTreeLock(() => undoDeletions(tree));
+        return { text: ui(lang, "ui.sync.deleted.undone", { n: r.restored }), data: { answer: "undo", restored: r.restored } };
+      }
+      if (take.length || opts.keep) {
+        const r = tree.withTreeLock(() => answerDeletions(tree, take));
+        return {
+          text: lines(
+            ui(lang, "ui.sync.deleted.done", { n: r.taken, kept: r.kept }),
+            r.missing.length ? ui(lang, "ui.sync.deleted.missing", { keys: r.missing.join(", ") }) : undefined,
+            ui(lang, "ui.sync.deleted.back"),
+          ),
+          data: { answer: opts.keep ? "keep" : "take", taken: r.taken, kept: r.kept, ...(r.missing.length ? { missing: r.missing } : {}) },
+        };
+      }
+      const items = deletionsNoted(tree);
+      return {
+        text: items.length ? lines(...items.map((d) => `${d.key}  ${deletionLine(d, lang)}`), "", ui(lang, "ui.sync.deleted.next")) : ui(lang, "ui.sync.deleted.none"),
+        data: { count: items.length, items },
+      };
     },
   },
   {

@@ -48,6 +48,7 @@ import { bookBrowserArchive, personBrowserNote } from "../core/browserhelp.ts";
 import { browserFix, browserFixWords, type BrowserFix } from "../core/browserfix.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { placeQuestions } from "../core/placesview.ts";
+import { deletionLine, deletionsNoted } from "../core/deletions.ts";
 import { importWaiting, inApp, moveWaiting, requestFile, requestTexts, waitingFor, waitingSplit, type Waiting, type WaitSection } from "../core/waiting.ts";
 import { sendInput, sendPlan } from "../core/sendimport.ts";
 import { keepWaiting, keptWaiting, waitingStamp, type WaitCount } from "../core/waitkept.ts";
@@ -67,7 +68,7 @@ const NO_REPLY_DAYS = 30;
 /** The sections, in the order of the app's chips. */
 const SECTIONS: readonly WaitSection[] = ["decide", "images", "letter", "family", "web", "other"];
 /** The kinds a word is said for (anything else: "other"). */
-const KINDS = ["images", "letter", "family", "web", "check", "permission", "takeover", "milder", "story", "send", "tune", "aside", "conflict", "hypothesis", "place", "branch", "proven", "transcript", "import", "move", "moved", "other"] as const;
+const KINDS = ["images", "letter", "family", "web", "check", "permission", "takeover", "milder", "story", "send", "tune", "aside", "conflict", "hypothesis", "place", "branch", "proven", "transcript", "import", "deleted", "move", "moved", "other"] as const;
 
 type T = ReturnType<typeof translator>;
 
@@ -634,6 +635,7 @@ async function decide(ctx: Context, run: Run, lang: string, root: string, w: Wai
   if (w.branch) return decideBranch(ctx, run, lang, root, w.branch.id);
   if (w.proven) return decideProven(ctx, run, lang, root);
   if (w.importSend) return decideImport(ctx, run, lang, root, w.item.id);
+  if (w.deleted) return decideDeleted(ctx, run, lang, root);
   if (w.move || w.moved) return decideMove(ctx, run, lang, root, w.item.id);
   if (w.send) return void (await decideSent(ctx, run, lang, root, w.send));
   if (w.tune) return decideTune(ctx, run, lang, w.tune);
@@ -861,6 +863,53 @@ async function decideImport(ctx: Context, run: Run, lang: string, root: string, 
   const i = await ctx.choose("", [{ label: t("ui.wait.import.yes") }, { label: t("ui.wait.import.no") }], 2, { back: t("ui.browse.back") });
   if (i === undefined) return;
   await run(["sync", "as-import", x.input, i === 0 ? "--apply" : "--own"]);
+}
+
+/** The numbers a person typed ("1 3 5-7", commas too) of 1…n; the first that is none of them as `unknown`. */
+function numbersOf(typed: string, n: number): { picked: number[]; unknown?: string } {
+  const picked = new Set<number>();
+  for (const part of typed.replace(/\s*[-–]\s*/gu, "-").split(/[\s,;]+/u).filter(Boolean)) {
+    const m = /^(\d{1,6})(?:-(\d{1,6}))?$/u.exec(part);
+    const from = m ? Number(m[1]) : 0;
+    const to = m?.[2] ? Number(m[2]) : from;
+    if (from < 1 || to > n || to < from) return { picked: [], unknown: part };
+    for (let i = from; i <= to; i++) picked.add(i);
+  }
+  return { picked: [...picked].sort((a, b) => a - b) };
+}
+
+/**
+ * What was deleted in the Strom app earlier and the research only noted (1222): the whole list — whose, what, when it
+ * was sent, whether a record gives it; the chosen taken away (strom sync deleted --take), or all kept (--keep). Nothing
+ * is chosen beforehand; 0 and Enter leave it waiting.
+ */
+async function decideDeleted(ctx: Context, run: Run, lang: string, root: string): Promise<void> {
+  const t = translator(lang);
+  const out = (line = "") => ctx.io.stdout(line + "\n");
+  const list = deletionsNoted(Tree.open(root, ctx.env));
+  if (!list.length) return void out(t("ui.wait.deleted.gone"));
+  out(
+    [
+      "",
+      ` ${kindWord(t, "deleted")} · ${t("ui.waiting.deleted", { n: list.length })}`,
+      `    ${t("ui.wait.deleted.why")}`,
+      "",
+      ...list.map((d, i) => ` ${String(i + 1).padStart(String(list.length).length)}  ${deletionLine(d, lang)}`),
+    ]
+      .flatMap((l) => saidLines(l, ctx.style))
+      .join("\n"),
+  );
+  const i = await ctx.choose("", [{ label: t("ui.wait.deleted.take") }, { label: t("ui.wait.deleted.keep") }], 3, { back: t("ui.browse.back") });
+  if (i === undefined || i > 1) return;
+  if (i === 1) return void (await run(["sync", "deleted", "--keep"]));
+  for (;;) {
+    if (outOfAnswers(ctx)) return;
+    const typed = (await ctx.ask(` ${t("ui.wait.deleted.which")} `)).trim();
+    if (!typed || typed === "0") return;
+    const { picked, unknown } = numbersOf(typed, list.length);
+    if (unknown === undefined && picked.length) return void (await run(["sync", "deleted", ...picked.flatMap((n) => ["--take", list[n - 1]!.key])]));
+    out(` ${t("ui.wait.deleted.unknown", { x: unknown ?? typed, n: list.length })}`);
+  }
 }
 
 /**
