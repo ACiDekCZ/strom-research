@@ -719,6 +719,33 @@ test("the only date of a file taken off in the app: away when the send says it c
   w.cleanup();
 });
 
+test("the only date of a file taken off in the app, sent, put back by its undo and sent: the research's again; from a window that never knew of it: not (1222 A1)", opts, async () => {
+  const { w, url } = await started();
+  const says = (t: string) => t.replace(/^0 HEAD\n/u, "0 HEAD\n1 _STROM_FIELDS contact,media.date\n");
+  const undated = (t: string) => t.replace(/\n[234] _DATE [^\n]*/gu, "");
+  const stands = (t: string, on: string | undefined) => {
+    assert.ok(on, "its mark");
+    return since(t, on).replace(/^(1 _STROM_SINCE .*\n)/mu, `$11 _STROM_BASE ${on}\n`);
+  };
+  try {
+    const couple = recordOf(w, sha(COUPLE));
+    for (const r of records(w)) if (r.date && r.id !== couple.id) await w.ok(["input", "edit", r.id, "--date", ""]);
+    await w.ok(["input", "edit", couple.id, "--date", "1915"]);
+    const t = says(await given(w, url));
+    const off = (await send(url, undated(t))) as Answer & { intake?: string };
+    assert.equal(recordOf(w, sha(COUPLE)).date, undefined, "taken off");
+    for (const older of [t.replace(/^0 HEAD\n/u, "0 HEAD\n1 _STROM_BASE unsure\n"), t.replace("_STROM_APP_TREE T1", "_STROM_APP_TREE T2")]) {
+      await send(url, older);
+      assert.equal(recordOf(w, sha(COUPLE)).date, undefined, "a window that does not know of it sets nothing back");
+    }
+    const back = await send(url, stands(t, off.intake));
+    assert.equal(recordOf(w, sha(COUPLE)).date, "1915", JSON.stringify(back));
+  } finally {
+    await w.ok(["live", "stop"]);
+  }
+  w.cleanup();
+});
+
 // 1222 N3: the send names the head its window loaded, yet a file it was given there and another window took off since
 // was read as added by it — taken off in one browser, back from the other
 const other = (t: string) => t.replace("_STROM_APP_TREE T1", "_STROM_APP_TREE T2");

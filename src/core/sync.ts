@@ -27,7 +27,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { CHILD_RELATIONS, EVENT_KINDS as FACT_KINDS, MATERIAL_KINDS, NOTE_MAX, UNIONS, eventKind, noteWhole, treeNoteText, type ChildLink, type UncitedEntry, type EventShare, type ChildRelation, type Citation, type Conflict, type ConflictGone, type Event, type Family, type House, type AppClient, type Input, type Media, type MediaLink, type Name, type Note, type OriginalIds, type Participant, type ParticipantRole, type Person, type Place, type RecordSet, type Repository, type Session, type Sex, type ShorterNote, type Source, type Story, type Task, type Union, type ValueOrigin } from "./model.ts";
+import { CHILD_RELATIONS, EVENT_KINDS as FACT_KINDS, MATERIAL_KINDS, NOTE_MAX, UNIONS, eventKind, noteWhole, treeNoteText, type AnyRecord, type RecordType, type ChildLink, type UncitedEntry, type EventShare, type ChildRelation, type Citation, type Conflict, type ConflictGone, type Event, type Family, type House, type AppClient, type Input, type Media, type MediaLink, type Name, type Note, type RetractedNote, type OriginalIds, type Participant, type ParticipantRole, type Person, type Place, type RecordSet, type Repository, type Session, type Sex, type ShorterNote, type Source, type Story, type Task, type Union, type ValueOrigin } from "./model.ts";
 import { composedPage, locatorOverlap, sourceCallNumber, sourceImage } from "./sourcefields.ts";
 import { checkStatus, isCompiled } from "./evidence.ts";
 import { deletedSource, retractSources, restoreSources, RETRACT_MOST } from "./sourceretract.ts";
@@ -49,7 +49,7 @@ import { eventMarksOf, gedcomRole, participantRole, roleWord } from "./roles.ts"
 import { LABELS, labels, type LabelKey } from "../gedcom/labels.ts";
 import { eventName, humanDate, humanDay } from "../cli/human.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
-import { APP_WORDS, isExhumation, kindOfLabel } from "./labelkind.ts";
+import { APP_WORDS, appNotedLine, isExhumation, kindOfLabel } from "./labelkind.ts";
 import { StromError, UsageError } from "./errors.ts";
 import { jsonPrivacyOf, privacyOf } from "../gedcom/privacy.ts";
 import * as git from "./git.ts";
@@ -67,7 +67,7 @@ import { Settings } from "./config.ts";
 import { applySurnameChange, formsSaid, planSurnames, readMarkLines, readSurnames, surnamesAt, undoSurnameChange, type SurnameChange, type SurnameEntry, type SurnameMarks } from "./surnames.ts";
 import { SURNAME_GROUPS_MARK, SURNAME_REJECTIONS_MARK } from "../gedcom/export.ts";
 import { bestGrade, checkReading, readingGrade, readingResult, readingSource, surer, takeReadingImages, type ReadFact, type ReadGrade, type ReadingCheck, type ReadingMark, type ReadingRefusal } from "./readsync.ts";
-import { earlierNoteTexts, editNote, restoreName, retractName, retractNote } from "./retractions.ts";
+import { earlierNoteTexts, editNote, restoreName, restoreNote, retractName, retractNote } from "./retractions.ts";
 import { mendAll } from "./damaged.ts";
 import { APP_FROM, sentByApp } from "./originals.ts";
 import { inTree, servedCopy, servedWithMedia } from "./treemedia.ts";
@@ -864,6 +864,19 @@ function behindLine(line: string, lines: readonly string[]): string | undefined 
     }
   }
   return tail;
+}
+
+/** What the user wrote behind a line the app made of a fact it has no field for (appNotedLine), on the same line. */
+function behindNoted(line: string, noted: (l: string) => boolean): string | undefined {
+  const l = noteLine(line);
+  for (let i = l.length - 1; i > 2; i--) {
+    if (/[\p{L}\p{M}\p{N}]/u.test(l[i]!) && /[\p{L}\p{M}\p{N}]/u.test(l[i - 1]!)) continue;
+    // (its name alone is no such line to write behind: a changed day is the user's line, whole)
+    if (!/[^:]: \S/u.test(l.slice(0, i)) || !noted(l.slice(0, i))) continue;
+    const behind = l.slice(i).replace(/^[\s.,;]+/u, "");
+    return !/^[·:]/u.test(behind) && wordsOf(behind).length ? behind : undefined;
+  }
+  return undefined;
 }
 
 /** A line of a note as compared: NFC, its spaces one (the app joins what GEDCOM splits). */
@@ -2269,6 +2282,7 @@ export function notWrittenList(changes: readonly Change[]): NotWritten[] {
         ...(c.child ? { child: c.child } : {}),
         ...(c.takenBack ? { send: c.takenBack } : {}),
         ...(c.removedBy ? { sync: c.removedBy } : {}),
+        ...(c.window ? { window: c.window } : {}),
         ...(about.place ? { place: about.place } : {}),
         ...(c.media?.record ? { record: c.media.record } : {}),
         ...(c.code === "media.unreadable" && c.text ? { name: c.text, part: c.media ? "text" : "data" } : {}),
@@ -3400,6 +3414,10 @@ export type ChangeKind =
   | "family.union"
   | "person.gone"
   | "person.removed"
+  /** Someone an earlier send removed, put back in the app by the window that knows of it (1222 A4). */
+  | "person.back"
+  /** What a question of a deletion (`question`) asks about, put back in the app by the window that deleted it: the question closes (1222 A6). */
+  | "deletion.back"
   | "place.coords"
   | "source.new"
   | "source.changed"
@@ -3545,6 +3563,10 @@ export interface Change {
   takenBack?: string;
   /** person.removed: the sync (I…) that removed the person the copy still has — `strom sync undo` of it puts them back. */
   removedBy?: string;
+  /** person.removed: whose removal it is to the window that sends: another window's ("other", the send says what it holds), or not told ("unknown"). */
+  window?: "other" | "unknown";
+  /** deletion.back: the question (X…) that closes. */
+  question?: string;
   /** person.gone of an older copy: who edited the person since — another copy of the app, the research, both. */
   editedBy?: "app" | "research" | "both" | "record" | "unseen";
   /** family.new, partner.new: the two parents are no couple (the Strom app's _STROM_NO_COUPLE). */
@@ -3741,6 +3763,69 @@ function goneOf(c: Change): ConflictGone | undefined {
     default:
       return undefined;
   }
+}
+
+/**
+ * Whether a state of the app lacks what a question of a deletion asks about (`ours`: the research, which has it):
+ * undefined — it cannot be told of it. `source`: a source of a file as the research's.
+ */
+function goneIn(tree: Tree, ours: Snapshot, snap: Snapshot, g: ConflictGone, source: (key: string) => string): boolean | undefined {
+  const who = (k: string) => (k.startsWith("x:") ? k : (resolve(tree, k)?.id ?? k));
+  const key = (f: SFamily) => famKey(f.partners.map(who));
+  const people = (s: Snapshot) => [...s.persons.values(), ...s.families];
+  if ((g.what as string) === "person") return ![...snap.persons.keys()].some((k) => who(k) === g.ref);
+  if (g.ref.startsWith("E")) {
+    const mine = people(ours).flatMap((x) => x.facts).find((f) => f.id === g.ref);
+    if (!mine) return undefined;
+    const all = people(snap).flatMap((x) => x.facts);
+    const f = all.find((x) => x.id === g.ref || x.eid === g.ref) ?? all.find((x) => !x.id && !x.eid && factKey(x) === factKey(mine));
+    if (g.what === "fact") return !f;
+    if (!f) return undefined;
+    const part = (x: SFact) => x.parts?.find((p) => p.role === g.role && (g.person ? !!p.person && who(p.person) === g.person : fold(p.name) === fold(g.name)));
+    if (g.what === "detail") return !(g.details ?? []).every((k) => detailsOf(f)[k] === detailsOf(mine)[k]);
+    if (g.what === "part") return !part(f);
+    if (g.what === "main") return !f.cites?.some((c) => c.main && source(c.source) === g.text);
+    if (g.what === "note") return noteLine((g.role ? part(f)?.note : f.note) ?? "") !== noteLine((g.role ? part(mine)?.note : mine.note) ?? "");
+    return undefined;
+  }
+  if (g.ref.startsWith("F") && g.what !== "note" && g.what !== "story" && g.what !== "cite") {
+    const mine = ours.families.find((f) => f.xref === g.ref);
+    if (!mine) return undefined;
+    const same = snap.families.filter((f) => key(f) === key(mine));
+    const kid = (f: SFamily) => f.children.find((c) => who(c) === g.person);
+    if (g.what === "child") return !same.some(kid);
+    if (g.what === "couple") return !same.some((f) => !f.noCouple);
+    if (g.what === "partner") return !same.length;
+    if (g.what === "relation") {
+      const f = same.find(kid);
+      const ties = (x: SFamily, c: string) => JSON.stringify([x.relations?.[c], x.relationsBy?.[c]]);
+      return f ? ties(f, kid(f)!) !== ties(mine, g.person!) : undefined;
+    }
+    return undefined;
+  }
+  if (g.what === "source") {
+    const [x, mine] = [snap.sources, ours.sources].map((m) => [...(m ?? [])].find(([k]) => source(k) === g.ref)?.[1]);
+    return x && mine ? !(g.details ?? []).every((d) => entryWords(x[d as SourceField]) === entryWords(mine[d as SourceField])) : undefined;
+  }
+  if (g.what === "place") return snap.places ? !tree.get<Place>(g.ref)?.names.some((n) => snap.places!.has(placeKey(n.name))) : undefined;
+  if (g.what === "house") return ours.houses ? housesGone(tree, snap.houses, ours.houses, ours.houses).some((h) => h.id === g.ref && (g.details ?? []).includes(h.item)) : undefined;
+  if (g.what === "mediaDate") {
+    const rec = tree.get<Input>(g.ref);
+    const f = rec ? [...(snap.media?.values() ?? [])].find((x) => recordOfFile([rec], x)) : undefined;
+    return f ? fileValue(f, "date") === undefined : undefined;
+  }
+  const mine = g.ref.startsWith("F") ? ours.families.find((f) => f.xref === g.ref) : ours.persons.get(g.ref);
+  const own = g.ref.startsWith("F") ? mine && snap.families.find((f) => key(f) === key(mine as SFamily)) : [...snap.persons].find(([k]) => who(k) === g.ref)?.[1];
+  if (!own) return undefined;
+  if (g.what === "name") return !("names" in own && [...own.names, ...(own.married ?? [])].some((n) => nameKey(n) === nameKey(g.text ?? "")));
+  if (g.what === "contact") return !("emails" in own && own.emails?.some((e) => e.toLowerCase() === (g.text ?? "").toLowerCase()));
+  if (g.what === "story") return noteLine(own.story?.text ?? "") !== noteLine(g.text ?? "");
+  if (g.what === "cite") return ![...(own.cites ?? []), ...own.facts.flatMap((f) => f.cites ?? [])].some((c) => source(c.source) === g.text);
+  if (g.what === "note") {
+    const lines = new Set((own.notes ?? []).flatMap((n) => n.split("\n")).map(noteLine));
+    return !(g.text ?? "").split("\n").every((l) => lines.has(noteLine(l)));
+  }
+  return undefined;
 }
 
 /** Whether a record gives what the user deleted in the app (recordBacked, nameBacked): a person by any of theirs, a family tie by the couple's or the child's birth. */
@@ -4040,13 +4125,55 @@ function slowPlanOfTest(env: Tree["env"]): void {
   if (Number.isFinite(ms) && ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.min(ms, 60_000));
 }
 
+/**
+ * The people an earlier send removed whom the file has again (1222 A4): the app's undo of a removal it sent. Only where
+ * the window says what its data hold (_STROM_BASE) and that state lacks them — it knows they are gone; a window that
+ * still has them from before puts nobody back (`person.removed`).
+ */
+function putBack(tree: Tree, incoming: Snapshot): Change[] {
+  const on = incoming.standsOn;
+  if (!on || on === "unsure" || !incoming.since || incoming.again) return [];
+  const gone = [...incoming.persons].filter(([k]) => !k.startsWith("x:") && !resolve(tree, k) && removedOf(tree, k, true));
+  const held = gone.length ? sinceBase(tree, { ...incoming, since: on }) : undefined;
+  if (!held) return [];
+  return gone
+    .filter(([k]) => !held.persons.has(k))
+    .map(([k, p]) => {
+      const r = removedOf(tree, k)!;
+      const by = removedByInput(tree, r.id);
+      return { n: 0, kind: "person.back" as const, action: "add" as const, person: r.id, name: p.names[0] ?? r.id, ...(by ? { removedBy: by } : {}) };
+    });
+}
+
+/** The research as it is with these removed people back, to plan against: only read, nothing of it is written. */
+function withBack(tree: Tree, ids: ReadonlySet<string>): Tree {
+  const alive = <T extends AnyRecord | undefined>(r: T): T => {
+    if (!r || !ids.has(r.id)) return r;
+    const { retracted: _r, ...rest } = r as AnyRecord & { retracted?: unknown };
+    return rest as unknown as T;
+  };
+  const view = Object.create(tree) as Tree;
+  view.get = <T extends AnyRecord>(id: string) => alive(tree.get<T>(id));
+  view.list = <T extends AnyRecord>(type: RecordType) => (type === "person" ? tree.list<T>(type).map(alive) : tree.list<T>(type));
+  return view;
+}
+
 export function planSync(
   tree: Tree,
   incoming: Snapshot,
   edits: "conflict" | "user",
-  opts: { force?: boolean; takenBack?: false; sent?: boolean; decidesShares?: boolean; readsMain?: boolean; readsNameStatus?: boolean; sendsUncite?: boolean; partNotes?: boolean; mediaApp?: boolean; times?: PlanTimes } = {},
+  opts: { force?: boolean; takenBack?: false; sent?: boolean; decidesShares?: boolean; readsMain?: boolean; readsNameStatus?: boolean; sendsUncite?: boolean; partNotes?: boolean; mediaApp?: boolean; times?: PlanTimes; back?: ReadonlySet<string> } = {},
 ): Plan {
   slowPlanOfTest(tree.env);
+  // people an earlier send removed whom this window knows removed and has again: planned as if they were back
+  const back = putBack(tree, incoming);
+  if (back.length) {
+    const ids = new Set(back.map((c) => c.person!));
+    const plan = planSync(withBack(tree, ids), incoming, edits, { ...opts, back: ids });
+    const changes = [...back, ...plan.changes];
+    changes.forEach((c, i) => (c.n = i + 1));
+    return { ...plan, changes };
+  }
   // the same `times` for several plans (one again under the lock): each adds its own
   const timedSum = () => Object.entries(opts.times ?? {}).reduce((a, [k, v]) => (k === "rest" ? a : a + (v ?? 0)), 0);
   const started = performance.now();
@@ -4086,7 +4213,7 @@ function planned(
   tree: Tree,
   incoming: Snapshot,
   edits: "conflict" | "user",
-  opts: { force?: boolean; takenBack?: false; sent?: boolean; decidesShares?: boolean; readsMain?: boolean; readsNameStatus?: boolean; sendsUncite?: boolean; partNotes?: boolean; mediaApp?: boolean; atHead?: boolean },
+  opts: { force?: boolean; takenBack?: false; sent?: boolean; decidesShares?: boolean; readsMain?: boolean; readsNameStatus?: boolean; sendsUncite?: boolean; partNotes?: boolean; mediaApp?: boolean; atHead?: boolean; back?: ReadonlySet<string> },
   timed: <T>(part: PlanPart, fn: () => T) => T,
 ): Plan {
   // an archive (or a research waiting for its agent) mirrors the app: the user's word wins, what the app no longer has is withdrawn (with the reason)
@@ -4866,11 +4993,28 @@ function planned(
       return { note, n: i + 1, lines: given0.length ? now : [] };
     }).filter((x) => x.lines.length);
   };
+  /**
+   * The words the research took back or corrected (its earlier notes) that this window may still have from before: those
+   * the state it loaded, or its own last send, had. One neither had is the user's again: put back by the app's undo, or
+   * typed anew, after it went (1222 A1: a note taken off, sent, put back and sent stayed off). No state known: all.
+   */
+  const stillThere = (earlier: string[], b: { notes?: string[] } | undefined, then: { notes?: string[] } | undefined): string[] => {
+    if (!base || !b || !then || !earlier.length) return earlier;
+    const had = new Set([...(b.notes ?? []), ...(then.notes ?? [])].flatMap((t) => t.split(/\n+/)).map(noteLine));
+    return earlier.map((t) => t.split(/\n+/).filter((l) => had.has(noteLine(l))).join("\n")).filter(Boolean);
+  };
+  /** Whether this window has a name the research took back by the user's own hand (stillThere): neither the state it loaded nor its last send had it. */
+  const nameAgain = (id: string, n: string, b: SPerson | undefined): boolean => {
+    const then = base && b ? loaded()?.persons.get(id) : undefined;
+    return !!b && !!then && ![b, then].some((x) => [...x.names, ...(x.married ?? [])].some((m) => nameKey(m) === nameKey(n)));
+  };
   const notesDiff = (owner: { person?: string; family?: string; partners?: string[]; name?: string }, inc: string[] | undefined, said: string[], facts: SFact[], mine: Note[] | undefined, given: string[] | undefined, theirs: string) => {
     const words = new Set(wordsOf([...said, ...facts.map((f) => [f.place, f.value, f.label].join(" "))].join("\n")));
     const inClauses = saidClauses([...said, ...facts.flatMap((f) => [f.place, f.value, f.label, f.date].filter((x): x is string => !!x))]);
     // said already, in the app's shape: its words the research's, and in the research's order
-    const known = (text: string) => knownNote(text, words) && inClauses(text);
+    // (or a line the app made of a fact it has no field for: "Retirement: before 29 Jun 1952", in any of its languages)
+    const noted = appNotedLine(facts);
+    const known = (text: string) => noted(text) || (knownNote(text, words) && inClauses(text));
     // what the research says, and what the app was given (the base: a copy older than the research's edit is no edit)
     const exactly = new Set(said.flatMap((t) => t.split(/\n+/)).map(noteLine).filter(Boolean));
     const sent = new Set((inc ?? []).flatMap((t) => t.split(/\n+/)).map(noteLine).filter(Boolean));
@@ -4927,7 +5071,7 @@ function planned(
       const own = new Set<string>();
       const fresh = lines.filter((line) => {
         const l = noteLine(line);
-        if (exactly.has(l)) return false;
+        if (exactly.has(l) || noted(l)) return false;
         const swap = replaced.get(l);
         if (swap && !used.has(swap)) {
           used.add(swap);
@@ -4958,7 +5102,7 @@ function planned(
       });
       const take = fresh.length > 0 && !known(fresh.join("\n"));
       // behind a fact's note the app keeps in this one ("Birth: …"): what the user wrote behind it alone
-      const out = lines.flatMap((line) => (own.has(line) ? [line] : take && fresh.includes(line) ? [behindLine(line, factLines)?.normalize("NFC") ?? line] : []));
+      const out = lines.flatMap((line) => (own.has(line) ? [line] : take && fresh.includes(line) ? [(behindLine(line, factLines) ?? behindNoted(line, noted))?.normalize("NFC") ?? line] : []));
       if (out.length) push({ kind: "note.new", action: "add", ...owner, text: out.join("\n") });
     }
     // a line edited in the app is the edit's, not gone
@@ -5010,7 +5154,8 @@ function planned(
       }
       // the research took it off since the app was given it, or took it back (strom name retract): that stays
       if (b && (b.married ?? []).some((m) => nameKey(m) === nameKey(n))) continue;
-      if ((person.retractedNames ?? []).some((m) => nameKey(gedcomName(m)) === nameKey(n))) continue;
+      // (unless the user put it back after it went: 1222 A1)
+      if ((person.retractedNames ?? []).some((m) => nameKey(gedcomName(m)) === nameKey(n)) && !nameAgain(id, n, b)) continue;
       push({ kind: "name.new", action: "add", person: id, name, text: n, married: true });
     }
     if (!b || partial) return;
@@ -5114,7 +5259,7 @@ function planned(
   const theirMarried = new Set(p.married ?? []);
   // a name the research took back (strom name retract) is no name of the user's: an older copy still has it
   const goneNames = new Set((tree.get<Person>(id)?.retractedNames ?? []).map((n) => nameKey(gedcomName(n))));
-  for (const n of p.names) if (!theirMarried.has(n) && !((renamed || both) && n === now) && !ourNames.has(nameKey(n)) && !baseNames.has(nameKey(n)) && !goneNames.has(nameKey(n))) push({ kind: "name.new", action: "add", person: id, name, text: n });
+  for (const n of p.names) if (!theirMarried.has(n) && !((renamed || both) && n === now) && !ourNames.has(nameKey(n)) && !baseNames.has(nameKey(n)) && (!goneNames.has(nameKey(n)) || nameAgain(id, n, b))) push({ kind: "name.new", action: "add", person: id, name, text: n });
   // another name the app was given, the research's still, that the file no longer has (nor as a name after the
   // marriage): taken off in the app (spec 195) — said, never in silence (a renamed one is the rename's)
   if (b && !partial) {
@@ -5181,7 +5326,7 @@ function planned(
     push({ kind: "sex.changed", action: b ? (edits === "user" ? "user" : backed || since || overGuess ? "conflict" : "correct") : "report", person: id, name, text: p.sex });
   }
   // the notes the research took back or corrected since are words it said: an older copy's, no new note of the user's
-  notesDiff({ person: id, name }, p.notes, [o.said, b?.said ?? "", ...earlierNoteTexts(tree.get<Person>(id))], o.facts, tree.get<Person>(id)?.notes, base ? (b?.notes ?? []) : undefined, p.said);
+  notesDiff({ person: id, name }, p.notes, [o.said, b?.said ?? "", ...stillThere(earlierNoteTexts(tree.get<Person>(id)), b, base && b ? loaded()?.persons.get(id) : undefined)], o.facts, tree.get<Person>(id)?.notes, base ? (b?.notes ?? []) : undefined, p.said);
   storyDiff({ person: id, name }, p.story, o.story, base && b ? (b.story ?? null) : undefined);
   };
 
@@ -5201,7 +5346,7 @@ function planned(
     if (mirror && b) personDiff(r.id, name, p, removedNow()?.persons.get(r.id) ?? b, b);
     const edited = changes.slice(at).some((c) => c.action !== "report" && c.action !== "pick");
     if (!edited) changes.splice(at);
-    push({ kind: "person.removed", action: edited ? "conflict" : "report", person: r.id, name, ...(by ? { removedBy: by } : {}) });
+    push({ kind: "person.removed", action: edited ? "conflict" : "report", person: r.id, name, ...(by ? { removedBy: by } : {}), window: incoming.standsOn && incoming.standsOn !== "unsure" ? "other" : "unknown" });
   };
   // the stories (spec 195 K5.1): the user's title and text compared — what the research keeps beside them (its facts,
   // sources, a new version waiting) stays; a file that carries no story says nothing of one taken off, unless the app
@@ -5259,7 +5404,8 @@ function planned(
     const id = resolve(tree, key)!.id;
     const o = ours.persons.get(id);
     if (!o) continue;
-    personDiff(id, name, p, o, base?.persons.get(key));
+    // (someone put back: against them as they were when they were removed)
+    personDiff(id, name, p, o, base?.persons.get(key) ?? (opts.back?.has(id) ? o : undefined));
   }
   let edited0: Map<string, Set<"app" | "research">> | undefined;
   const editedHere = (key: string) => (edited0 ??= editedSince(tree, incoming)).get(key);
@@ -5529,6 +5675,38 @@ function planned(
     changes.forEach((c, i) => (c.n = i + 1));
   };
 
+  /**
+   * The questions of a deletion whose thing the file has again (1222 A6): put back by the window that deleted it — it says
+   * what its data hold (_STROM_BASE) and that state lacks it, this file has it. Each closes itself; one whose window only
+   * has the thing from before, or from a load since, waits as ever.
+   */
+  const putBackAgain = () => {
+    if (!incoming.standsOn || incoming.standsOn === "unsure") return;
+    const open = tree.list<Conflict>("conflict").filter((x) => x.state === "open" && !x.retracted && x.subject[0]);
+    const held = open.length ? stated() : undefined;
+    if (!held) return;
+    const close = (x: Conflict) => {
+      const owner = x.subject[0]!;
+      push({ kind: "deletion.back", action: "correct", ...(owner.startsWith("F") ? { family: owner } : owner.startsWith("P") ? { person: owner, name: ours.persons.get(owner)?.names[0] ?? owner } : {}), text: x.title, question: x.id });
+    };
+    for (const x of open) {
+      // a day or a place of a fact taken off (or changed), as the research has it again
+      const event = x.edit?.event;
+      if (!x.gone && x.fact !== "PERSON") {
+        const mine = event ? [...ours.persons.values(), ...ours.families].flatMap((o) => o.facts).find((f) => f.id === event) : undefined;
+        const has = mine ? ownerIn(tree, incoming, x.subject[0]!) : undefined;
+        if (mine && has?.facts.some((f) => factKey(f) === factKey(mine)) && ownerSays(tree, held, x) && !ownerSays(tree, incoming, x)) close(x);
+        continue;
+      }
+      if (!x.gone && x.claims.find((c) => c.note === "the user's edit")?.value !== "removed") continue;
+      const g: ConflictGone = x.gone ?? { what: "person" as never, ref: x.subject[0]! };
+      // (the state it stands on is read without its files: the question this very send of its asked)
+      const lacked = g.what === "mediaDate" ? askedBySend(tree, x) === incoming.standsOn : goneIn(tree, ours, held, g, (k) => sources.get(k) ?? k);
+      if (lacked !== true || goneIn(tree, ours, incoming, g, (k) => sources.get(k) ?? k) !== false) continue;
+      close(x);
+    }
+  };
+
   // witnesses of a couple the research has no marriage of: said — a marriage is never made of them
   for (const { family, part } of noMarriage) {
     const id = ours.families.find((f) => famKey(f.partners) === famKey(family.partners))?.xref;
@@ -5705,7 +5883,7 @@ function planned(
     const both = [...new Set([...o.partners, ...partners])];
     factsDiff({ family: fam.id, partners: both }, f.facts, o.facts, b?.facts, true, f.cites, f.said ?? "");
     citesDiff({ family: fam.id, partners: both }, f.cites, fam, b?.cites, f.facts);
-    notesDiff({ family: fam.id, partners: both }, f.notes, [o.said ?? "", b?.said ?? "", ...earlierNoteTexts(fam)], o.facts, fam.notes, base ? (b?.notes ?? []) : undefined, f.said ?? "");
+    notesDiff({ family: fam.id, partners: both }, f.notes, [o.said ?? "", b?.said ?? "", ...stillThere(earlierNoteTexts(fam), b, base && b ? loaded()?.families.find((x) => x.xref === fam.id || (x.partners.length > 0 && famKey(x.partners) === famKey(o.partners))) : undefined)], o.facts, fam.notes, base ? (b?.notes ?? []) : undefined, f.said ?? "");
     storyDiff({ family: fam.id, partners: both }, f.story, o.story, base && b ? (b.story ?? null) : undefined);
     // how the couple is bound (no record proves it): the user's word where it changed since given, or where the research
     // has none; another word with nothing to stand on only said; none in the file takes nothing away (an older app)
@@ -5824,6 +6002,7 @@ function planned(
   // the files of the app's tree: only added (a record, a place, a portrait's new version), never conflicts, in every state
   const mediaCarried = planMedia(tree, incoming, ours, sources, { based: !!base, whole: !!opts.mediaApp && !partial, ...(incoming.fields ? { dates: says("media.date"), asks: !!base && !mirror && !partial } : {}) }, changes, push);
   if (base && !partial) fieldsGone();
+  if (base && !mirror) putBackAgain();
   if (incoming.head && opts.takenBack !== false && !sentAgain) takenBack(tree, incoming, edits, changes);
   // a send of the app (`sent`: it came through the bridge) with nothing to stand on (no _STROM_HEAD, no _STROM_SINCE the research still has —
   // found on Mac after the app set itself back to its state before a load): nobody picks from a send the bridge wrote,
@@ -6117,6 +6296,39 @@ function saidIn(s: Snapshot): Set<string> {
   return out;
 }
 
+/**
+ * What the user took off a record's notes and put back in the app (1222 A1): the whole note back among the notes, or its
+ * lines back in their places in the note they came from (a text it had holds them and what it says now, in that order).
+ * None of either: undefined — a new note.
+ */
+function noteBack(tree: Tree, id: string, text: string, reason: string): Applied | undefined {
+  const rec = tree.get<Person | Family>(id);
+  if (!rec) return undefined;
+  const linesOf = (t: string) => t.split(/\n+/).filter((l) => noteLine(l));
+  const keyOf = (l: string[]) => l.map(noteLine).join("\n");
+  const key = keyOf(linesOf(text));
+  const gone = rec.retractedNotes ?? [];
+  const n = gone.findLastIndex((x) => keyOf(linesOf(noteWhole(x))) === key);
+  if (n >= 0) {
+    restoreNote(tree, id, n + 1, reason);
+    return { do: "note.back", id, before: JSON.stringify({ was: gone[n], now: noteWhole(gone[n]!) }) };
+  }
+  const back = new Set(linesOf(text).map(noteLine));
+  for (const [i, note] of rec.notes.entries()) {
+    const now = linesOf(noteWhole(note)).map(noteLine);
+    for (const e of [...(note.edits ?? [])].reverse()) {
+      const had = linesOf(e.text);
+      const keys = new Set(had.map(noteLine));
+      const here = new Set(now);
+      if (![...back].every((l) => keys.has(l) && !here.has(l)) || had.map(noteLine).filter((l) => here.has(l)).join("\n") !== now.join("\n")) continue;
+      const next = had.filter((l) => here.has(noteLine(l)) || back.has(noteLine(l))).join("\n");
+      const edited = editNote(tree, id, i + 1, next, reason);
+      return { do: "note.back", id, before: JSON.stringify({ was: note, now: noteWhole(edited) }) };
+    }
+  }
+  return undefined;
+}
+
 /** An edit whatever strom does with it: the same one planned against two states is one. */
 const editKey = (c: Change) => {
   const { deleted: _d, older: _o, cites: _c, ...x } = c;
@@ -6124,7 +6336,7 @@ const editKey = (c: Change) => {
 };
 
 /** The changes no older window sets back: IDs only added, somebody or something new, what the app said of an import, files (planned against their own base). */
-const NEVER_OLDER = new Set<ChangeKind>(["person.new", "source.new", "source.retract", "ids.add", "origin.import", "person.gone", "person.removed", "surname.warning"]);
+const NEVER_OLDER = new Set<ChangeKind>(["person.new", "source.new", "source.retract", "ids.add", "origin.import", "person.gone", "person.removed", "person.back", "deletion.back", "surname.warning"]);
 
 /**
  * A plan of a window that never loaded what another one sent since (`windowOf`): planned once more against what it did
@@ -6930,9 +7142,13 @@ function addsTo(ours: SFact, file: SFact): boolean {
   return date && place && value && factKey(ours) !== factKey(file);
 }
 
-/** An open conflict whose claims hold this value for the person or family already. */
+/**
+ * An open conflict whose claims hold this value for the person or family already — of a fact of this kind: a birth left
+ * with no day and no place says nothing ("") as every question of a deletion does, and none of those is about it (1222 A5).
+ */
 function openConflict(tree: Tree, owner: string | undefined, f: SFact): boolean {
-  return openClaim(tree, owner, claimValue(f));
+  const value = claimValue(f);
+  return !!owner && tree.list<Conflict>("conflict").some((x) => x.state === "open" && !x.gone && x.subject.includes(owner) && (value && !x.fact ? true : kindOf(x.fact ?? "") === kindOf(f.kind)) && x.claims.some((c) => c.value === value));
 }
 
 function openClaim(tree: Tree, owner: string | undefined, value: string): boolean {
@@ -7255,6 +7471,8 @@ interface MediaBase {
   links: Set<string>;
   /** A record's value of a field as the app was given it (none: the record was not given). */
   field: (id: string, k: MediaField) => string | undefined;
+  /** The same as the window that sends holds it (_STROM_BASE): without what a later send of its tree changed. */
+  held: (id: string, k: MediaField) => string | undefined;
   /** The records the app was given. */
   records: Set<string>;
   /** The records that had a place in the tree at the head (given with it). */
@@ -7307,12 +7525,15 @@ function mediaBase(tree: Tree, incoming: Snapshot): MediaBase | undefined {
   // one the head gave no place in the tree only what the own sends carried — the head's value of it the app was never
   // given (found: a title and kind given in the material, the app's portrait of the file without them, its second send
   // took them as removed by the user and the commit took them off)
+  const intakeOf = new Map(sends.map((r) => [r.input!, r.intake] as const));
+  const known = commits.filter((c) => !incoming.standsOn || (incoming.standsOn !== "unsure" && !!c.input && intakeOf.get(c.input)! <= incoming.standsOn));
   const cache = new Map<string, Partial<Record<MediaField, string>>>();
-  const fieldsOf = (id: string): Partial<Record<MediaField, string>> | undefined => {
-    if (cache.has(id)) return cache.get(id);
+  const heldCache: typeof cache = new Map();
+  const fieldsOf = (id: string, of = commits, cache_ = cache): Partial<Record<MediaField, string>> | undefined => {
+    if (cache_.has(id)) return cache_.get(id);
     const at = given.has(id) ? atHead.get(id) : undefined;
     let got: Partial<Record<MediaField, string>> | undefined = at ? Object.fromEntries(MEDIA_FIELDS.map((k) => [k, mediaValue(at, k)])) : undefined;
-    for (const c of commits) {
+    for (const c of of) {
       if (!c.records.includes(id)) continue;
       // what the send carried, where it is kept (a strom before keeps none): the whole of what the app had of the file
       const sent = !at && c.input ? sentOf.get(c.input)?.[id] : undefined;
@@ -7325,11 +7546,11 @@ function mediaBase(tree: Tree, incoming: Snapshot): MediaBase | undefined {
       got ??= {};
       for (const k of MEDIA_FIELDS) if (!before || mediaValue(after, k) !== mediaValue(before, k)) got[k] = mediaValue(after, k);
     }
-    cache.set(id, got!);
+    cache_.set(id, got!);
     return got;
   };
   const records = new Set([...given, ...commits.flatMap((c) => c.records)]);
-  return { links, records, given, field: (id, k) => (records.has(id) ? fieldsOf(id)?.[k] : undefined) };
+  return { links, records, given, field: (id, k) => (records.has(id) ? fieldsOf(id)?.[k] : undefined), held: (id, k) => (records.has(id) ? fieldsOf(id, known, heldCache)?.[k] : undefined) };
 }
 
 /** What of a record only follows the file (no change of the user's): the original come, a working copy, its orientation. */
@@ -7535,7 +7756,9 @@ function planMedia(tree: Tree, incoming: Snapshot, ours: Snapshot, sources: Map<
       carried[rec.id] = Object.fromEntries(MEDIA_FIELDS.flatMap((k) => (fileValue(f, k) === undefined ? [] : [[k, fileValue(f, k)!]])));
     const was = wasOf(rec.id);
     const given = base?.records.has(rec.id) ? (k: MediaField) => base.field(rec.id, k) : undefined;
-    const fields: string[] = mediaFields(rec, f, was, given, !notPortrait.has(key)).filter((k) => k !== "date" || f.date !== undefined || dated);
+    const fields: string[] = mediaFields(rec, f, was, given, !notPortrait.has(key)).filter((k) => k !== "date" || f.date !== undefined || dated)
+      // a value it only still has, taken off since by the research or a send it does not know of: never set back
+      .filter((k) => !given || fileValue(f, k) === undefined || mediaValue(rec, k) !== undefined || base!.held(rec.id, k) !== fileValue(f, k));
     // a value the app was given that the file no longer has, not taken off (spec 195 K4.1): the research changed it
     // since, or the send stands on no base of its files (only additions) — said, never "nothing new"
     let off = mediaGone(rec, f, was, given, !notPortrait.has(key), dated);
@@ -8040,6 +8263,12 @@ export interface Applied {
     | "note.add"
     | "note.edit"
     | "note.gone"
+    // someone removed before and put back in the app; a question of a deletion put back there, closed
+    | "person.back"
+    | "conflict.close"
+    // a note, a line of one, a name taken off before and put back in the app (1222)
+    | "note.back"
+    | "name.back"
     | "story.edit"
     | "name.retract"
     | "person.add"
@@ -8227,6 +8456,8 @@ export function applySync(
   guard: SyncGuard = { decidePerson: false },
 ): { applied: Applied[]; changes: number; skipped: Skipped[]; asked?: string[]; proposed?: SyncProposal[]; retracted?: string[] } {
   const applied: Applied[] = [];
+  const knowsSaid = saidBefore(tree, incoming);
+  if (knowsSaid) SAID_BEFORE.set(applied, knowsSaid);
   const skipped: Skipped[] = [];
   // what an older window of the app only sets back (Change.older): asked about at the end, nothing of it written
   const olderOnes = plan.changes.filter((c) => c.older && (!only || only.has(c.n)));
@@ -9273,6 +9504,22 @@ export function applySync(
           applied.push({ do: "event.retract", id: mine.id, before: mine.status });
           break;
         }
+        case "person.back": {
+          // put back in the app by the window that knows of the removal: as they were, their family links with them
+          const p = c.person ? removedOf(tree, c.person) : undefined;
+          if (!p) break;
+          update<Person>(tree, p.id, "person", ({ retracted: _r, ...x }) => x as Person, { op: "person.restore", summary: `${p.id} restored: ${reason}`, reason });
+          applied.push({ do: "person.back", id: p.id, before: JSON.stringify(p.retracted) });
+          break;
+        }
+        case "deletion.back": {
+          // what the question asks about is in the app again: nothing to decide
+          const x = c.question ? tree.get<Conflict>(c.question) : undefined;
+          if (!x || x.state !== "open") break;
+          update<Conflict>(tree, x.id, "conflict", (o) => ({ ...o, state: "resolved", resolution: ui(tree.lang, "ui.conflict.putBack") }), { op: "conflict.resolve", summary: `${x.id} resolved: put back in the Strom app`, reason });
+          applied.push({ do: "conflict.close", id: x.id });
+          break;
+        }
         case "person.removed": {
           // removed (by an earlier send) and edited in this copy since: the edits are the removed person's now, whether
           // they come back the person's to decide (conflict resolve --take user puts them back)
@@ -9340,6 +9587,13 @@ export function applySync(
           const had = c.married ? tree.get<Person>(owner)?.names.find((n) => sameWords(n, parseName(c.text!))) : undefined;
           // beside the name the person is shown by, always last: what the app shows does not move
           const mark = c.person ? incoming.persons.get(c.person)?.nameMarks?.[c.text] : undefined;
+          // one the user took off before and put back: that very name again, no second one of it
+          const again = had ? undefined : tree.get<Person>(owner)?.retractedNames?.find((n) => nameKey(gedcomName(n)) === nameKey(c.text!));
+          if (again) {
+            restoreName(tree, owner, gedcomName(again), reason);
+            applied.push({ do: "name.back", id: owner, before: gedcomName(again) });
+            break;
+          }
           const { name } = addName(tree, owner, { name: c.text, citation: citeFrom(mark, "name")[0]!, other: true, origin: originFrom(mark, "name"), ...(c.married ? { kind: "married" } : {}) });
           if (had) applied.push({ do: "name.edit", id: owner, before: JSON.stringify({ name: had, now: exact(`${name.given}|${name.surname}`) }) });
           else applied.push({ do: "name.add", id: owner, before: exact(`${name.given}|${name.surname}`) });
@@ -9579,6 +9833,12 @@ export function applySync(
         }
         case "note.new": {
           if (!owner || !c.text) break;
+          // one taken off before, put back in the app: in its place, with its history
+          const back = noteBack(tree, owner, c.text, reason);
+          if (back) {
+            applied.push(back);
+            break;
+          }
           // the user's own note, whole however long (its beginning and the whole: treeNote)
           const n = addNote(tree, owner, c.text, { tree: true });
           applied.push({ do: "note.add", id: owner, before: n.at });
@@ -10656,17 +10916,63 @@ export function sentBefore(tree: Tree, event: string): { input: string; client?:
 export const sameGone = (a: ConflictGone | undefined, b: ConflictGone | undefined): boolean =>
   a && b ? a.what === b.what && a.ref === b.ref && (a.person ?? "") === (b.person ?? "") && (a.role ?? "") === (b.role ?? "") && nameKey(a.name ?? "") === nameKey(b.name ?? "") && (a.at ?? "") === (b.at ?? "") && (!["name", "contact", "cite"].includes(a.what) || nameKey(a.text ?? "") === nameKey(b.text ?? "")) && (a.details ?? []).join() === (b.details ?? []).join() : !a && !b;
 
+/** The send (its mark, R…) whose sync asked a question. */
+function askedBySend(tree: Tree, x: Conflict): string | undefined {
+  const input = tree.list<SyncInput>("input").find((i) => i.sync?.applied.some((a) => a.do === "conflict.add" && a.id === x.id))?.id;
+  return input ? receivedAll(tree.root).find((r) => r.input === input)?.intake : undefined;
+}
+
+/** Whether the window a sync comes from knows what the user said in an open question (applySync): by the sync's list of what it wrote. */
+const SAID_BEFORE = new WeakMap<Applied[], (open: Conflict) => boolean>();
+/**
+ * Of a send of the app: the state its window stands on (_STROM_BASE; an app that does not say: _STROM_SINCE) has that
+ * value — the window said it itself. A file that names no tree of the app: undefined — its one question is edited, as ever.
+ */
+function saidBefore(tree: Tree, incoming: Snapshot): ((open: Conflict) => boolean) | undefined {
+  if (!incoming.appTree) return undefined;
+  const on = incoming.standsOn ?? incoming.since;
+  let held: Snapshot | null | undefined;
+  return (x) => {
+    if (held === undefined) held = (on && on !== "unsure" ? sinceBase(tree, { ...incoming, since: on }) : undefined) ?? null;
+    return !!held && (ownerSays(tree, held, x) ?? true);
+  };
+}
+
+/** The person or the couple a conflict is of, as a state of the app has them. */
+function ownerIn(tree: Tree, snap: Snapshot, owner: string): SPerson | SFamily | undefined {
+  const who = (k: string) => (k.startsWith("x:") ? k : (resolve(tree, k)?.id ?? k));
+  if (!owner.startsWith("F")) return snap.persons.get(owner) ?? [...snap.persons].find(([k]) => who(k) === owner)?.[1];
+  const f = tree.get<Family>(owner);
+  return f && snap.families.find((x) => famKey(x.partners.map(who)) === famKey(f.partners));
+}
+
+/** Whether a state of the app says the user's value of a conflict (a fact's, a name, the sex); undefined: not a value it can be asked for. */
+function ownerSays(tree: Tree, snap: Snapshot, x: Conflict): boolean | undefined {
+  if (x.older || x.parents || x.gone || !x.fact || ["PERSON", "NPFX", "NSFX", "FAMC"].includes(x.fact)) return undefined;
+  const own = ownerIn(tree, snap, x.subject[0]!);
+  if (!own) return false;
+  const value = x.claims[1]!.value;
+  if (x.fact === "NAME") return "names" in own && own.names.some((n) => nameKey(n) === nameKey(value));
+  if (x.fact === "SEX") return "sex" in own && own.sex === value;
+  return own.facts.some((f) => kindOf(f.kind) === kindOf(x.fact!) && (claimValue(f) === value || !!f.parts?.some((p) => partText(p, snap) === value)));
+}
+
 function conflictOfEdit(tree: Tree, applied: Applied[], owner: string, fact: string, title: string, claims: Conflict["claims"], edit?: Conflict["edit"], parents?: Conflict["parents"], primary?: true, gone?: ConflictGone, older?: Conflict["older"]): { was?: string; open?: string } {
   // the research's value an earlier send of the user's wrote (spec 094 K2.2): both sides named by the devices they came from
   const event = edit?.event ?? /^the research: (E\d+)$/.exec(claims[0]?.note ?? "")?.[1];
   const before = event && claims[1]?.note === "the user's edit" ? sentBefore(tree, event) : undefined;
   if (before) claims = [{ ...claims[0]!, sent: before }, { ...claims[1]!, sent: tree.via ? { client: tree.via } : {} }, ...claims.slice(2)];
   const [ours, theirs] = claims;
-  const open = tree
+  const all = tree
     .list<Conflict>("conflict")
-    .find((x) => x.state === "open" && x.fact === fact && !!x.primary === !!primary && (x.older?.slot ?? "") === (older?.slot ?? "") && sameGone(x.gone, gone) && x.subject[0] === owner && x.claims.length === 2 && x.claims[0]!.note === ours!.note && x.claims[0]!.value === ours!.value && x.claims[1]!.note === theirs!.note);
+    .filter((x) => x.state === "open" && x.fact === fact && !!x.primary === !!primary && (x.older?.slot ?? "") === (older?.slot ?? "") && sameGone(x.gone, gone) && x.subject[0] === owner && x.claims.length === 2 && x.claims[0]!.note === ours!.note && x.claims[0]!.value === ours!.value && x.claims[1]!.note === theirs!.note);
+  const same = all.find((x) => x.claims[1]!.value === theirs!.value);
+  if (same) return { open: same.id };
+  // another value of the user's: the edit of the window that said the one waiting goes in its place; of a window that
+  // never had that one, a question of its own beside it — no value of the user's is ever written over unseen (1222 A7)
+  const knows = SAID_BEFORE.get(applied);
+  const open = knows ? all.findLast(knows) : all[0];
   if (open) {
-    if (open.claims[1]!.value === theirs!.value) return { open: open.id };
     update<Conflict>(tree, open.id, "conflict", (x) => ({ ...x, title: title.slice(0, 200), claims: [ours!.sent ? { ...x.claims[0]!, sent: ours!.sent } : x.claims[0]!, theirs!], ...(edit ? { edit } : {}), ...(parents ? { parents } : {}), ...(older ? { older } : {}) }), {
       op: "conflict.edit",
       summary: `${open.id} the user's edit now: ${theirs!.value.slice(0, 80)}`,
@@ -11241,6 +11547,27 @@ export function undoSteps(tree: Tree, done: Applied[], reason: string, kept?: Un
         });
         break;
       }
+      case "name.back": {
+        // a name put back in the app: taken off again, as it was before the send
+        const p = tree.get<Person>(a.id);
+        const text = String(a.before ?? "");
+        if (p && p.names.length > 1 && p.names.some((n) => nameKey(gedcomName(n)) === nameKey(text))) retractName(tree, a.id, text, reason);
+        break;
+      }
+      case "note.back": {
+        // a note put back in the app, or a line of one: as it was before the send — only while nobody changed it since
+        const { was, now } = JSON.parse(String(a.before ?? "{}")) as { was?: Note | RetractedNote; now?: string };
+        const rec = tree.get<Person | Family>(a.id);
+        const mine = rec?.notes.find((n) => n.at === was?.at);
+        if (!rec || !was || !mine || noteWhole(mine) !== now) break;
+        const off = "retracted" in was;
+        update<Person | Family>(tree, a.id, typeOfId(a.id) === "family" ? "family" : "person", (o) => ({
+          ...o,
+          notes: off ? o.notes.filter((n) => n.at !== was.at) : o.notes.map((n) => (n.at === was.at ? was : n)),
+          ...(off ? { retractedNotes: [...(o.retractedNotes ?? []), was] } : {}),
+        }) as Person | Family, { op: off ? "note.retract" : "note.edit", summary: `${a.id} note "${truncateText(now, 50)}" as it was before the send: ${reason}`, reason });
+        break;
+      }
       case "name.retract": {
         // another name taken off in the app: back among the names
         const p = tree.get<Person>(a.id);
@@ -11563,6 +11890,16 @@ export function undoSteps(tree: Tree, done: Applied[], reason: string, kept?: Un
         );
         break;
       }
+      case "person.back": {
+        // put back by the send: removed again, as they were
+        const retracted = JSON.parse(String(a.before ?? "null")) as Person["retracted"] | null;
+        if (retracted && tree.get<Person>(a.id) && !tree.get<Person>(a.id)!.retracted) update<Person>(tree, a.id, "person", (p) => ({ ...p, retracted }), { op: "person.retract", summary: `${a.id} removed again: ${reason}`, reason });
+        break;
+      }
+      case "conflict.close":
+        // the question the send closed: open again
+        if (tree.get<Conflict>(a.id)?.state === "resolved") update<Conflict>(tree, a.id, "conflict", ({ resolution: _r, ...x }) => ({ ...x, state: "open" }) as Conflict, { op: "conflict.edit", summary: `${a.id} open again: ${reason}`, reason });
+        break;
       case "person.retract":
         update<Person>(tree, a.id, "person", ({ retracted: _r, ...p }) => p as Person, { op: "person.restore", summary: `${a.id} restored: ${reason}`, reason });
         break;
