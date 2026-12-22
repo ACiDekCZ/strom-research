@@ -43,18 +43,18 @@ async function setUp(): Promise<World> {
   await w.ok(["event", "add", "P1", "BIRT", "--date", "1812", "--place", "Lhota", "--cite", "S1"], PERSON); // E0001
   await w.ok(["event", "add", "P1", "OCCU", "--value", "tkadlec", "--date", "1850"], PERSON); // E0002
   await w.ok(["name", "add", "P1", "Joseph /Lhottak/", "--cite", "S1"], PERSON);
-  await w.ok(["person", "add", "Anna /Prouzalová/", "--sex", "F"], PERSON);
+  await w.ok(["person", "add", "Anna /Lhotecká/", "--sex", "F"], PERSON);
   await w.ok(["event", "add", "P2", "DEAT", "--date", "1870", "--place", "Lhota", "--age", "55", "--cause", "souchotiny"], PERSON); // E0003
   await w.ok(["person", "add", "Karel /Lhoták/", "--sex", "M"], PERSON);
-  await w.ok(["event", "add", "P3", "CHR", "--date", "1840", "--place", "Lhota", "--cite", "S2", "--with", "godparent:Matěj Prouza"], PERSON); // E0004
+  await w.ok(["event", "add", "P3", "CHR", "--date", "1840", "--place", "Lhota", "--cite", "S2", "--with", "godparent:Matěj Lhotský"], PERSON); // E0004
   await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F"], PERSON);
   await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"], PERSON);
-  await w.ok(["person", "add", "Petr /Prouza/", "--sex", "M"], PERSON);
+  await w.ok(["person", "add", "Petr /Lhotský/", "--sex", "M"], PERSON);
   await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", "--child", "P3", "--child", "P4"], PERSON);
-  await w.ok(["event", "add", "F1", "MARR", "--date", "1835", "--place", "Lhota", "--with", "witness:Václav Prouza"], PERSON); // E0005
+  await w.ok(["event", "add", "F1", "MARR", "--date", "1835", "--place", "Lhota", "--with", "witness:Václav Lhotský"], PERSON); // E0005
   await w.ok(["family", "add", "--partner", "P6", "--partner", "P4"], PERSON);
   await w.ok(["event", "add", "F2", "MARR", "--date", "1865", "--place", "Lhota"], PERSON); // E0006
-  for (const [n, s] of [["Tomáš /Prouza/", "M"], ["Eva /Prouzová/", "F"], ["Vít /Prouza/", "M"]] as const) await w.ok(["person", "add", n, "--sex", s], PERSON); // P0007–P0009
+  for (const [n, s] of [["Tomáš /Lhotský/", "M"], ["Eva /Lhotská/", "F"], ["Vít /Lhotský/", "M"]] as const) await w.ok(["person", "add", n, "--sex", s], PERSON); // P0007–P0009
   await w.ok(["family", "add", "--partner", "P7", "--partner", "P8", "--child", "P9"], PERSON);
   return w;
 }
