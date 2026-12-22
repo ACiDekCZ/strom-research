@@ -250,11 +250,14 @@
 //                          change counted or shown; one not kept is in notWritten {kind: app.record, code: app.unreadable |
 //                          app.tooLarge, params {kind: list|view, id?}}; given back in tree.ged to an app that reads them
 //                          Deleted in the app (spec 1222, feature sync.deleted): what no record gives is taken away with its
-//                          history — `removed` [{what: fact|detail|part|child|relation|partner|couple|name|note|story|person,
+//                          history — `removed` [{what: fact|detail|part|child|relation|partner|couple|name|note|story|person|
+//                          contact|main|source|mediaDate|place|house (the last six only of a send that names them in its
+//                          header, 1 _STROM_FIELDS; place, house: which, the place's name, the house's key),
 //                          person?, family?, event? (E…), fact? (its tag), child?, name?}]; what a record gives, the
 //                          research changed since or the copy is not known to have had is asked — among `conflicts` (with
 //                          `gone`: what of it, feature conflict.gone; the user's side removes it, the research's keeps
-//                          it); a question of an earlier send asks nothing again — `waiting` [X…] still open,
+//                          it), always for a source's transcript or page and a citation of a person or a couple (gone:
+//                          source, cite); a question of an earlier send asks nothing again — `waiting` [X…] still open,
 //                          `keptByDecision` [X…] decided to keep; what the copy provably never had: notWritten, as before.
 //                          /status sends: the same, `removed` at most 50 with `removedCount`
 //   POST <token>/cancel    …or says it sends nothing ({"reason": "unchanged" | "cancelled" | "no-tree"})

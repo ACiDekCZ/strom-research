@@ -364,7 +364,9 @@ export function planHouses(tree: Tree, houses: Map<string, SHouse> | undefined, 
       const other = live(o);
       if (rec && other && (rec.same?.includes(other.id) || other.same?.includes(rec.id))) continue;
       // told apart in the research since (an older file): the person's later word stands
-      if (rec && other && (rec.notSameAs?.includes(other.id) || other.notSameAs?.includes(rec.id)) && !h.notSame.includes(o.key)) continue;
+      // (the app was given them told apart and joins them now: that is the later word)
+      const apartGiven = was.some((b) => b.notSame.has(o.key)) || !!before.get(o.key)?.some((b) => b.notSame.has(r.key));
+      if (rec && other && !apartGiven && (rec.notSameAs?.includes(other.id) || other.notSameAs?.includes(rec.id)) && !h.notSame.includes(o.key)) continue;
       out.push({ ...base, what: "same", same: { key: o.key, house: o.house, ...(other ? { id: other.id } : {}) } });
     }
     for (const k of h.notSame) {
@@ -394,6 +396,138 @@ export function planHouses(tree: Tree, houses: Map<string, SHouse> | undefined, 
     if (h.hideLoc && !rec?.hideLocation && !was.some((b) => b.hideLoc)) out.push({ ...base, what: "hideLocation" });
     const reveal = h.reveal.filter((id) => !rec?.reveal?.includes(id) && !was.some((b) => b.reveal.has(id)));
     if (reveal.length) out.push({ ...base, what: "reveal", reveal });
+  }
+  return out;
+}
+
+/** A word of the person on a house that the file of the app no longer has. */
+export interface HouseGone {
+  /** The house (A…), its key, municipality and number as the research has them. */
+  id: string;
+  key: string;
+  town: string;
+  house: string;
+  what: "name" | "same" | "notSame" | "location" | "hideLocation" | "reveal";
+  /** Which word (takeHouseWord): name, same:A…, notSame:A…, location, hideLocation, reveal:<item>. */
+  item: string;
+  /** The name, the other house's number, the point ("lat lon"). */
+  text?: string;
+  /** The window that sends loaded it (`loaded`). */
+  known: boolean;
+  /** The research has it otherwise since it was given. */
+  changed: boolean;
+}
+
+/** What the person had said of the houses, by the keys the research knows them by now; `lost`: a house of them it cannot tell. */
+function wordsOf(tree: Tree, houses: Map<string, SHouse> | undefined, index: HouseIndex, rows: HouseRow[]) {
+  const keyOf = new Map<string, string>();
+  let lost = false;
+  for (const h of houses?.values() ?? []) {
+    const r = resolve(tree, h, index, rows);
+    if (r) keyOf.set(h.xref, r.key);
+    else lost = true;
+  }
+  const canon = (k: string): string => {
+    if (rows.some((r) => r.key === k)) return k;
+    const also = rows.filter((r) => !!r.keys?.includes(k));
+    return also.length === 1 ? also[0]!.key : k;
+  };
+  const by = new Map<string, SHouse[]>();
+  const joined = new Map<string, Set<string>>();
+  const apart = new Set<string>();
+  for (const h of houses?.values() ?? []) {
+    const k = keyOf.get(h.xref);
+    if (!k) continue;
+    by.set(k, [...(by.get(k) ?? []), h]);
+    for (const x of h.same) {
+      const o = keyOf.get(x);
+      if (!o || o === k) continue;
+      for (const [a, b] of [[k, o], [o, k]] as const) joined.set(a, (joined.get(a) ?? new Set()).add(b));
+    }
+    for (const x of h.notSame) apart.add([k, canon(x)].sort().join("\n"));
+  }
+  // joined through others too: one house of several numbers
+  const together = (a: string, b: string): boolean => {
+    const seen = new Set([a]);
+    for (const k of seen) for (const o of joined.get(k) ?? []) seen.add(o);
+    return seen.has(b);
+  };
+  return { by, apart, together, lost };
+}
+
+/**
+ * The person's words on the houses the app was given (`given`) and its file no longer has, where the research still has
+ * them (spec 1222 D1; only of a file that says it carries the houses). Never a number: the app has them of the facts.
+ */
+export function housesGone(tree: Tree, file: Map<string, SHouse> | undefined, given: Map<string, SHouse> | undefined, loaded: Map<string, SHouse> | undefined): HouseGone[] {
+  if (!given?.size) return [];
+  const index = houseIndex(tree);
+  const rows = houseRows(tree, { index });
+  const [now_, then, load] = [file, given, loaded].map((x) => wordsOf(tree, x, index, rows)) as [ReturnType<typeof wordsOf>, ReturnType<typeof wordsOf>, ReturnType<typeof wordsOf>];
+  const out: HouseGone[] = [];
+  const recs = tree.list<House>("house").filter((h) => !h.retracted);
+  const row = (id: string) => rows.find((r) => r.record?.id === id);
+  for (const rec of recs) {
+    const r = row(rec.id);
+    if (!r) continue;
+    const was = then.by.get(r.key) ?? [];
+    const has = now_.by.get(r.key) ?? [];
+    const had = load.by.get(r.key) ?? [];
+    const push = (what: HouseGone["what"], item: string, known: boolean, changed: boolean, text?: string) =>
+      out.push({ id: rec.id, key: r.key, town: r.tree?.town || r.place.name || "", house: r.house, what, item, known: known && !now_.lost, changed, ...(text ? { text } : {}) });
+    const name = was.find((h) => h.name)?.name;
+    if (name && rec.name && rec.nameBy === "user" && !has.some((h) => h.name)) push("name", "name", had.some((h) => h.name === name), clean(rec.name) !== name, rec.name);
+    for (const other of recs) {
+      const o = other.id > rec.id ? row(other.id) : undefined;
+      if (!o || o.key === r.key) continue;
+      const pair = [r.key, o.key].sort().join("\n");
+      if ((rec.same?.includes(other.id) || other.same?.includes(rec.id)) && then.together(r.key, o.key) && !now_.together(r.key, o.key) && !now_.apart.has(pair)) push("same", `same:${other.id}`, load.together(r.key, o.key), false, o.house);
+      if ((rec.notSameAs?.includes(other.id) || other.notSameAs?.includes(rec.id)) && then.apart.has(pair) && !now_.apart.has(pair) && !now_.together(r.key, o.key)) push("notSame", `notSame:${other.id}`, load.apart.has(pair), false, o.house);
+    }
+    const loc = was.find((h) => h.loc)?.loc;
+    const mine = rec.location;
+    if (loc && personsPoint(mine) && !has.some((h) => h.loc)) push("location", "location", had.some((h) => h.loc && samePoint(h.loc, loc)), !samePoint(mine, loc), `${mine.lat} ${mine.lon}`);
+    if (rec.hideLocation && was.some((h) => h.hideLoc) && !has.some((h) => h.hideLoc)) push("hideLocation", "hideLocation", had.some((h) => h.hideLoc), false);
+    for (const x of rec.reveal ?? []) if (was.some((h) => h.reveal.includes(x)) && !has.some((h) => h.reveal.includes(x))) push("reveal", `reveal:${x}`, had.some((h) => h.reveal.includes(x)), false, x);
+  }
+  return out;
+}
+
+/** The words a file says of its houses, as kept of a send (core/sync.ts Seen): `<key>:<what>`. */
+export function houseWordsSaid(houses: Map<string, SHouse> | undefined): string[] {
+  return [...(houses?.values() ?? [])].flatMap((h) => {
+    const words = [h.name && "name", h.same.length && "same", h.notSame.length && "notSame", h.loc && "location", h.hideLoc && "hideLocation", h.reveal.length && "reveal"];
+    return h.key ? words.filter((w): w is string => !!w).map((w) => `${h.key}:${w}`) : [];
+  });
+}
+
+/** Take a word of the person on a house off (HouseGone.item): each record's state before, for undoHouseEdit. A point the research found keeps its place, only the person's confirmation goes. */
+export function takeHouseWord(tree: Tree, id: string, items: readonly string[], text: string | undefined, reason: string, changed: () => Error): { id: string; before: string }[] {
+  const out: { id: string; before: string }[] = [];
+  const edit = (h: House, before: object, fn: (x: House) => House, said: string) => {
+    out.push({ id: h.id, before: JSON.stringify(before) });
+    update<House>(tree, h.id, "house", fn, { op: "house.set", summary: `${h.id} ${said}: ${reason}`, reason });
+  };
+  for (const item of items) {
+    const h = tree.get<House>(id);
+    if (!h || h.retracted) return out;
+    const [what, ref = ""] = [item.split(":")[0], item.slice(item.indexOf(":") + 1)];
+    if (what === "name" && h.name) {
+      if (text && h.name !== text) throw changed();
+      edit(h, JSON.parse(nameBefore(h)) as object, ({ name: _n, nameBy: _b, ...x }) => x as House, `name "${h.name}" taken off`);
+    } else if (what === "same" || what === "notSame") {
+      const field = what === "same" ? "same" : "notSameAs";
+      for (const [a, b] of [[id, ref], [ref, id]] as const) {
+        const x = tree.get<House>(a);
+        if (!x || x.retracted || !x[field]?.includes(b)) continue;
+        edit(x, { [what === "same" ? "joined" : "unapart"]: [b] }, ({ [field]: list, ...y }) => ({ ...y, ...withoutId(field, list, b) }) as House, what === "same" ? `not joined with ${b} any more` : `not said another house than ${b} any more`);
+      }
+    } else if (what === "location" && personsPoint(h.location)) {
+      if (text && `${h.location.lat} ${h.location.lon}` !== text) throw changed();
+      const { confirmed: _c, confirmedPoint: _p, ...rest } = h.location;
+      edit(h, { location: h.location }, ({ location: _l, ...x }) => ({ ...x, ...(h.location!.origin === "user" ? {} : { location: rest }) }) as House, "the person's point taken off");
+    } else if (what === "hideLocation" && h.hideLocation) edit(h, { hideLocation: true }, ({ hideLocation: _h, ...x }) => x as House, "point no longer left out of the outputs");
+    else if (what === "reveal" && h.reveal?.includes(ref)) edit(h, { unreveal: [ref] }, ({ reveal, ...x }) => ({ ...x, ...withoutId("reveal", reveal, ref) }) as House, `${ref} no longer shown in the outputs`);
   }
   return out;
 }
@@ -453,6 +587,12 @@ function recordFor(tree: Tree, key: string, place: string | undefined, house: st
 /** A record's name as it was before a sync named it (its undo); a number's, a join's undo names what it added. */
 const nameBefore = (h: House) => JSON.stringify({ name: h.name ?? null, nameBy: h.nameBy ?? null });
 
+/** A house's list of others without one of them; the field left out when none is left. */
+const withoutId = (field: "same" | "notSameAs" | "reveal", list: string[] | undefined, id: string) => {
+  const left = (list ?? []).filter((x) => x !== id);
+  return left.length ? { [field]: left } : {};
+};
+
 /** Write one change of a house: `by` the person (their sync, their tree taken in), else the research (never over the person's word). */
 export function applyHouseChange(tree: Tree, c: HouseChange, by: "user" | "research", reason: string): HouseApplied {
   const made: string[] = [];
@@ -494,8 +634,10 @@ export function applyHouseChange(tree: Tree, c: HouseChange, by: "user" | "resea
     ] as const) {
       const now_ = tree.get<House>(a.id) ?? a;
       if (now_.same?.includes(b.id)) continue;
-      edits.push({ id: a.id, before: JSON.stringify({ same: [b.id] }) });
-      update<House>(tree, a.id, "house", (h) => ({ ...h, same: [...(h.same ?? []), b.id] }), { op: "house.set", summary: `${a.id} the same house as ${b.id}: ${reason}`, reason });
+      // told apart before: joined now, that word is off
+      const unapart = !!now_.notSameAs?.includes(b.id);
+      edits.push({ id: a.id, before: JSON.stringify({ same: [b.id], ...(unapart ? { unapart: [b.id] } : {}) }) });
+      update<House>(tree, a.id, "house", ({ notSameAs, ...h }) => ({ ...h, ...withoutId("notSameAs", notSameAs, b.id), same: [...(h.same ?? []), b.id] }) as House, { op: "house.set", summary: `${a.id} the same house as ${b.id}: ${reason}`, reason });
     }
   } else if (c.what === "notSame" && c.same) {
     // told apart: the join between them undone, each the other's "not this house", a renumbering proposed between them said not to be one
@@ -598,8 +740,11 @@ export function undoHouseEdit(tree: Tree, id: string, before: string, reason: st
     apart?: string[];
     notSameNumbers?: string[];
     location?: HouseLocation | null;
-    hideLocation?: null;
+    hideLocation?: true | null;
     reveal?: string[];
+    /** Taken off (takeHouseWord), back: the houses told apart, the items shown in the outputs. */
+    unapart?: string[];
+    unreveal?: string[];
   };
   update<House>(
     tree,
@@ -607,12 +752,13 @@ export function undoHouseEdit(tree: Tree, id: string, before: string, reason: st
     "house",
     ({ name: _n, nameBy: _b, same: _s, notSameAs: _a, location: _l, hideLocation: _h, reveal: _r, ...x }) => {
       const same = [...(h.same ?? []).filter((s) => !(b.same ?? []).includes(s)), ...(b.joined ?? []).filter((s) => !(h.same ?? []).includes(s))];
-      const notSameAs = (h.notSameAs ?? []).filter((s) => !(b.apart ?? []).includes(s));
-      const reveal = (h.reveal ?? []).filter((s) => !(b.reveal ?? []).includes(s));
+      const back = (list: string[] | undefined, off: string[] | undefined, on: string[] | undefined) => [...(list ?? []).filter((s) => !off?.includes(s)), ...(on ?? []).filter((s) => !list?.includes(s))];
+      const notSameAs = back(h.notSameAs, b.apart, b.unapart);
+      const reveal = back(h.reveal, b.reveal, b.unreveal);
       const name = "name" in b ? b.name : h.name;
       const nameBy = "nameBy" in b ? b.nameBy : h.nameBy;
       const location = "location" in b ? (b.location ?? undefined) : h.location;
-      const hide = "hideLocation" in b ? undefined : h.hideLocation;
+      const hide = "hideLocation" in b ? (b.hideLocation ?? undefined) : h.hideLocation;
       return {
         ...x,
         ...(name ? { name } : {}),

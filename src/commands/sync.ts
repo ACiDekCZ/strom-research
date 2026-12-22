@@ -21,7 +21,7 @@ import { safeFolderName } from "../core/text.ts";
 import { humanAge } from "../core/age.ts";
 import { now, Tree } from "../core/tree.ts";
 import { actsAsArchive } from "../core/state.ts";
-import { detailsOf, appCropsGiven, appNotWritten, appPortraitsOf, mendPortraitKinds, appRefsOf, applySync, asksPerson, mediaWritten, guardedChange, houseWords, discardReceived, nothingSince, notWrittenList, removedList, unwrittenOf, withoutImages, planSync, readTreeFile, treeFileKept, receivedAll, receivedPending, receivedSince, receivedOf, removedByItsDecision, settleReceived, countedReceived, planState, type PlanTimes, SYNC_INBOX, syncConflicts, undoReceived, undoSync, keptLines, keptBy, syncOwners, undoFields, clientLabel, type UndoKept, type Change, type Plan, type Received, type SFact, type SPart, type Skipped, type Snapshot, type SyncInput, type Applied, type NotWritten, type SyncProposal } from "../core/sync.ts";
+import { detailsOf, appCropsGiven, goneWords, appNotWritten, appPortraitsOf, mendPortraitKinds, appRefsOf, applySync, asksPerson, mediaWritten, guardedChange, houseWords, discardReceived, nothingSince, notWrittenList, removedList, unwrittenOf, withoutImages, planSync, readTreeFile, treeFileKept, receivedAll, receivedPending, receivedSince, receivedOf, removedByItsDecision, settleReceived, countedReceived, planState, type PlanTimes, SYNC_INBOX, syncConflicts, undoReceived, undoSync, keptLines, keptBy, syncOwners, undoFields, clientLabel, type UndoKept, type Change, type Plan, type Received, type SFact, type SPart, type Skipped, type Snapshot, type SyncInput, type Applied, type NotWritten, type SyncProposal } from "../core/sync.ts";
 import { takeAppRecords } from "../core/apprecords.ts";
 import { labels, type LabelKey } from "../gedcom/labels.ts";
 import { mediaResolver } from "../core/appmedia.ts";
@@ -116,7 +116,7 @@ function changeLine(tree: Tree, c: Change, incoming: Snapshot, lang: string, rea
     return `${ui(lang, key, { n: c.n, name: name(c.person) })} → ${ui(lang, does)}`;
   }
   // what the person said of a house in the app (core/housesync.ts): its name, a number, two joined or told apart, its point and marks, a municipality or a house unknown
-  if (c.house) {
+  if (c.house && !c.deleted) {
     const h = c.house;
     const no = h.number;
     const when = no && (no.from || no.to) ? ` (${no.from ?? "?"}–${no.to ?? ""})` : "";
@@ -158,6 +158,11 @@ function changeLine(tree: Tree, c: Change, incoming: Snapshot, lang: string, rea
     const fields = (c.media?.fields ?? []).map((x) => ui(lang, `ui.sync.media.field.${x}` as UIKey)).join(", ");
     const does = code === "unreadable" && c.media ? "ui.sync.do.media.garbled" : code ? `ui.sync.do.media.${code}` : c.media?.retract ? "ui.sync.do.media.removed" : c.kind === "media.edit" ? "ui.sync.do.media.edit" : c.media?.replaces ? "ui.sync.do.media.version" : "ui.sync.do.media";
     return `${ui(lang, key as UIKey, { n: c.n, who: at, file, kind: kind(c.fact), fields })} → ${ui(lang, does as UIKey)}`;
+  }
+  // a field the send says it carries, taken off in the app (_STROM_FIELDS)
+  if (c.kind === "field.gone") {
+    const x = goneWords(tree, c, incoming);
+    return `${ui(lang, "ui.sync.field.gone", { n: c.n, who: x?.who ?? who, what: x?.what ?? "", text: truncate(x?.text ?? c.text ?? "", 80) })} → ${ui(lang, c.kept ? "ui.sync.do.kept" : c.action === "conflict" ? "ui.sync.do.deleted" : "ui.sync.do.remove")}`;
   }
   // a story written, changed or taken off in the app (spec 195 K5.1)
   if (c.story) {

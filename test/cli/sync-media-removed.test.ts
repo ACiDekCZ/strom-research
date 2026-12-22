@@ -17,7 +17,7 @@ import { Tree } from "../../src/core/tree.ts";
 import { awaitAdoption, receiveAdopted, restoreTakenOff } from "../../src/core/sync.ts";
 import { servedWithMedia } from "../../src/core/treemedia.ts";
 import { create, update } from "../../src/core/records.ts";
-import type { Input } from "../../src/core/model.ts";
+import type { Conflict, Input } from "../../src/core/model.ts";
 import { execFileSync } from "node:child_process";
 
 const opts = { skip: !hasGit || process.platform === "win32" };
@@ -679,6 +679,40 @@ test("a portrait given with its kind (3 TYPE photo): the app's send carries a po
     assert.equal(clean(w), "", "committed");
     const ops = execFileSync("git", ["-C", w.cwd, "log", "-p", "-3", "--", "data/ops"], { encoding: "utf8" });
     assert.match(ops, /the kind of the portrait/u);
+  } finally {
+    await w.ok(["live", "stop"]);
+  }
+  w.cleanup();
+});
+
+test("the only date of a file taken off in the app: away when the send says it carries the files' dates (_STROM_FIELDS media.date), nothing when it does not; one the research changed since is asked about", opts, async () => {
+  const { w, url } = await started();
+  const says = (t: string, words: string) => t.replace(/^0 HEAD\n/u, `0 HEAD\n1 _STROM_FIELDS ${words}\n`);
+  const undated = (t: string) => {
+    const out = t.replace(/\n[234] _DATE [^\n]*/gu, "");
+    assert.notEqual(out, t, "a date in the file");
+    return out;
+  };
+  const edits = (got: Answer) => (got.media ?? []).filter((m) => m.kind === "media.edit").map((m) => [m.record, m.fields]);
+  try {
+    const couple = recordOf(w, sha(COUPLE));
+    for (const r of records(w)) if (r.date && r.id !== couple.id) await w.ok(["input", "edit", r.id, "--date", ""]);
+    await w.ok(["input", "edit", couple.id, "--date", "1915"]);
+    const t = await given(w, url);
+    assert.deepEqual(edits(await send(url, says(undated(t), "contact"))), [], "no word of dates");
+    assert.equal(recordOf(w, sha(COUPLE)).date, "1915");
+    assert.deepEqual(edits(await send(url, says(undated(await given(w, url)), "contact,media.date"))), [[couple.id, ["date"]]]);
+    assert.equal(recordOf(w, sha(COUPLE)).date, undefined, "taken off");
+    // dated again, given, and changed by the research since
+    await w.ok(["input", "edit", couple.id, "--date", "1916"]);
+    const older = await given(w, url);
+    await w.ok(["input", "edit", couple.id, "--date", "1917"]);
+    assert.deepEqual(edits(await send(url, says(undated(older), "media.date"))), []);
+    assert.equal(recordOf(w, sha(COUPLE)).date, "1917", "kept until it is decided");
+    const x = Tree.open(w.cwd, w.env).list<Conflict>("conflict").find((c) => c.state === "open" && c.gone?.what === "mediaDate")!;
+    assert.deepEqual([x?.gone?.ref, x?.gone?.text], [couple.id, "1917"]);
+    await w.ok(["conflict", "resolve", x.id, "--take", "user", "--reasoning", "omyl"], { tty: true });
+    assert.equal(recordOf(w, sha(COUPLE)).date, undefined);
   } finally {
     await w.ok(["live", "stop"]);
   }
