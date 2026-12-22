@@ -243,3 +243,49 @@ test("a sync that wrote a fact whose number two facts have now is not undone: re
     w.cleanup();
   }
 });
+
+test("K079 N2: a story of a partner, a child or the couple that names the number may mean either fact: asked, never moved in silence", opts, async () => {
+  const w = new World();
+  try {
+    await research(w);
+    await w.ok(["person", "add", "Karel /Lhoták/", "--sex", "M"]); // P0003
+    await w.ok(["family", "child", "F1", "P3"]);
+    secondFact(w);
+    const tell = (id: string) =>
+      older(w, (tree) => {
+        const r = structuredClone(tree.get<Person | Family>(id)!);
+        r.story = { status: "draft", text: "Otec se narodil roku 1812.", facts: ["E0001"], at: "2026-01-01T00:00:00.000Z", by: "user" };
+        tree.put(r, { op: "story.set", targets: [id], summary: `${id} story` });
+      });
+    for (const id of ["P0002", "P0003", "F0001"]) tell(id);
+    const j = (await w.ok(["fixes", "show", "fact-numbers", "--json"])).json;
+    assert.deepEqual(j.items[0].asks.map((a: any) => [a.record, a.facts]), [["P0002", [0, 1]], ["P0003", [0, 1]], ["F0001", [0, 1]]]);
+    await w.ok(["fixes", "run", "fact-numbers"], { tty: true, answers: ["1", "1", "1", "2"] });
+    const now = marriage(w).id;
+    assert.notEqual(now, "E0001");
+    assert.deepEqual([read<Person>(w, "persons", "P0002"), read<Person>(w, "persons", "P0003"), read<Family>(w, "families", "F0001")].map((r) => r.story!.facts), [["E0001"], ["E0001"], [now]]);
+    await w.ok(["verify"]);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("K079 N6: verify facts of a person or a family leaves a fact of a shared number out and says why; the rest is queued", opts, async () => {
+  const w = new World();
+  try {
+    await research(w);
+    await w.ok(["event", "add", "P1", "DEAT", "--date", "1870", "--cite", "S1"]); // E0003
+    await w.ok(["event", "add", "P2", "DEAT", "--date", "1875", "--cite", "S1"]); // E0004
+    secondFact(w);
+    const r = (await w.ok(["verify", "facts", "P1", "--json"])).json;
+    assert.deepEqual(r.left.filter((f: any) => f.why === "shared-number").map((f: any) => `${f.fact} ${f.kind}`), ["E0001 BIRT", "E0001 MARR"]);
+    assert.ok(r.facts.some((f: any) => f.fact === "E0003"));
+    assert.ok(!r.facts.some((f: any) => f.fact === "E0001"));
+    for (const t of fs.readdirSync(path.join(w.cwd, "data", "tasks"))) assert.ok(!fs.readFileSync(path.join(w.cwd, "data", "tasks", t), "utf8").includes("E0001"), t);
+    const f = await w.ok(["verify", "facts", "F0001"]);
+    assert.match(f.out, /E0001 MARR .*strom fixes show fact-numbers/u);
+    assert.ok(!(await w.ok(["verify", "facts", "--fact", "P0001.N", "--again", "--json"])).json.facts.some((x: any) => x.fact === "E0001"));
+  } finally {
+    w.cleanup();
+  }
+});

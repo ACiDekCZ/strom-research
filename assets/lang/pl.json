@@ -5575,6 +5575,7 @@
   "ui.verify.how.read": "  {fact} {kind} · wgląd w cytowany oryginał",
   "ui.verify.how.search": "  {fact} {kind} · najpierw wyszukanie zapisu (droższe)",
   "ui.verify.left.proven": "  {fact} {kind} · już udokumentowane: nie czyta się ponownie",
+  "ui.verify.left.shared": "  {fact} {kind} · ten sam numer ma też inny fakt: nie jest sprawdzany, dopóki każdy nie ma własnego (strom fixes show fact-numbers)",
   "ui.verify.left.seenProven": "  {fact} {kind} · sprawdzono {day}: udokumentowane – od tego czasu nic nowego",
   "ui.verify.left.seenKept": "  {fact} {kind} · sprawdzono {day}: pozostaje bez zmian – {reason}; od tego czasu nic nowego",
   "ui.verify.left.again": "  Przeczytać ponownie: {cmd}",

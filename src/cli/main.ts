@@ -18,7 +18,7 @@ import { groupHelpAs, helpAs } from "./help.ts";
 import { withArgsFile } from "./argsfile.ts";
 import { autoCommit } from "./commit.ts";
 import { takeOverOldSettings } from "../core/oldsettings.ts";
-import { assertIntact, settleNotesBack } from "../core/integrity.ts";
+import { assertIntact, settleCut, settleNotesBack } from "../core/integrity.ts";
 import { head as gitHead, resetCache } from "../core/git.ts";
 import type { HeldError } from "../core/json.ts";
 import { findTreeUpwards, newerTree, Tree, VERSION } from "../core/tree.ts";
@@ -611,6 +611,7 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
     const work = async (): Promise<Result> => {
       // Never write on top of data that was changed outside strom.
       // (a command that locks only while it writes looks under the lock too: another strom may be in the middle of a write)
+      if (!writes && def.tree && !hook) settleCut(ctx.tree());
       if (writes && def.tree) def.lock === "sections" ? ctx.tree().withTreeLock(() => assertIntact(ctx.tree())) : assertIntact(ctx.tree());
       // a task another's session holds, or a session taken over from the one writing (spec 127): refused before the command,
       // a dry run too (fencing only reads) — it says what the real one would, never "done" where that is refused

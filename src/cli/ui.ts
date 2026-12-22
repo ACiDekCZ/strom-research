@@ -4831,6 +4831,7 @@ export const UI = {
   "ui.verify.how.read": "  {fact} {kind} · a look at the original cited",
   "ui.verify.how.search": "  {fact} {kind} · the record looked for first (dearer)",
   "ui.verify.left.proven": "  {fact} {kind} · proven already: not read again",
+  "ui.verify.left.shared": "  {fact} {kind} · another fact has the same number: not verified until each has its own (strom fixes show fact-numbers)",
   "ui.verify.left.seenProven": "  {fact} {kind} · verified {day}: proven — nothing new since",
   "ui.verify.left.seenKept": "  {fact} {kind} · verified {day}: stays as it was — {reason}; nothing new since",
   "ui.verify.left.again": "  To read them again: {cmd}",

@@ -24,6 +24,7 @@ import { settingsHidden } from "./oldsettings.ts";
 import type { Op, Tree } from "./tree.ts";
 import { NeedsConsentError, StromError } from "./errors.ts";
 import { counted } from "../cli/format.ts";
+import { liveHolder } from "./lock.ts";
 import { giveNotesBack, guard, notesTakenOffByApp } from "./guard.ts";
 
 /** What changed since HEAD, with the committed versions — shared by verify and guard. */
@@ -671,6 +672,22 @@ export function writableUnasked(tree: Tree): boolean {
     return !verifyFast(tree, snap).findings.some((f) => f.level === "error") && !guard(tree, snap).some((f) => f.level === "error");
   } catch {
     return false;
+  }
+}
+
+/**
+ * A write ended by force between its files (Tree.finishCut) brought to its end and committed before a command that only
+ * reads: strom check and strom verify say nothing of it. Left to the next write while somebody holds the lock, where the
+ * folder cannot be written, on another computer's seal. Never throws.
+ */
+export function settleCut(tree: Tree): void {
+  try {
+    if (tree.dryRun || !fs.existsSync(tree.cutFile) || !tree.key || liveHolder(tree.treeLockFile)) return;
+    tree.withTreeLock(() => {
+      if (writableUnasked(tree)) tree.commit("A write that ended between its files, brought to its end");
+    });
+  } catch {
+    // the next write brings it to its end
   }
 }
 

@@ -157,7 +157,8 @@ function relatedTo(tree: Tree, f: NumberedFact): Set<string> {
 
 /**
  * Which of the facts a reference may be of (`from`: those there when it was written): one told by the owner it names,
- * else by the nearest thing around it that is of one of them alone — a person of the couple may mean either.
+ * else by the nearest thing around it that is of one of them alone — a person of the couple may mean either. A story
+ * tells of its person's parents and partners too: whose it is says nothing of the fact it leans on.
  */
 function mayBe(facts: NumberedFact[], related: Set<string>[], from: number[], r: Ref): number[] {
   if (from.length < 2) return from;
@@ -169,6 +170,7 @@ function mayBe(facts: NumberedFact[], related: Set<string>[], from: number[], r:
     const of = from.filter((i) => facts[i]!.owner === owner);
     if (of.length === 1) return of;
   }
+  if (Array.isArray(at?.facts) && typeof at.text === "string") return from;
   const levels = [new Set(r.said.match(OWNERS) ?? []), ...[...r.within].reverse().map(named)];
   for (const ids of levels) {
     const of = ids.size ? only(ids) : [];
@@ -361,6 +363,8 @@ export function applyFactNumbers(tree: Tree, items: FactNumberFix[], version: st
       reason: "fix fact-numbers",
     },
     config,
+    // a number given in one record and not in the other would leave a reference on the next fact's (K079)
+    { whole: true },
   );
   return { changed: done.length, records: write.length, left };
 }

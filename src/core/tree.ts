@@ -26,7 +26,7 @@ import { imageRecordsOf } from "./mediaindex.ts";
 import { NeedsConsentError, StromError, UsageError } from "./errors.ts";
 import * as git from "./git.ts";
 import { opsLogs } from "./opslog.ts";
-import { commitSeal, createKey, fingerprint, loadKey, settleKey, sha256, signOp, verifyCommitSeal, type SealedFile } from "./seal.ts";
+import { commitSeal, createKey, fingerprint, loadKey, settleKey, sha256, signOp, verifyCommitSeal, verifyOp, type SealedFile } from "./seal.ts";
 import { stringifyCanonical } from "./json.ts";
 import type { Env } from "./paths.ts";
 import { lastBackup } from "./backup.ts";
@@ -40,6 +40,11 @@ export const SEAL_FOREIGN = "seal.foreign";
 // between releases the candidate being made (a bridge run from the sources says what it is: the Strom app goes by it);
 // at a release the release's own (package.json)
 export const VERSION = "1.45.0";
+
+/** .strom/cut-write.json: the files of a write under way, each with its content and the hash of what it was before (none: not there). */
+interface CutWrite {
+  files: { rel: string; content: string; was?: string }[];
+}
 
 /** What a new research is settled with from the start: nothing an older strom counted otherwise to set right in it. */
 export const NEW_TREE_SETTLED: readonly string[] = ["readers-1", "proven-originals-1", "origins-1", "verify-originals-1", "origins-tree-1", "name-status-1"];
@@ -376,8 +381,9 @@ export class Tree {
     }
     return withLock(this.lockFile(), { owner: `strom ${this.actor}`, waitMs: this.lockWait(), staleMs: 60_000, ...(opts.yields ? { yields: true } : {}) }, () => {
       this.lockDepth = 1;
-      this.fresh();
       try {
+        this.finishCut();
+        this.fresh();
         return fn();
       } finally {
         this.lockDepth = 0;
@@ -401,14 +407,60 @@ export class Tree {
     if (this.lockDepth > 0) return fn();
     const release = acquireLock(this.lockFile(), { owner: `strom ${this.actor}`, waitMs: this.lockWait(), staleMs: 60_000 });
     this.lockDepth = 1;
-    this.fresh();
     try {
+      this.finishCut();
+      this.fresh();
       return await fn();
     } finally {
       this.lockDepth = 0;
       this.flushCounters();
       release();
     }
+  }
+
+  /** What a write done whole or not at all (putMany `whole`) is about to put into its files, until each is there. */
+  get cutFile(): string {
+    return path.join(this.root, ".strom", "cut-write.json");
+  }
+
+  /**
+   * A write whose process ended between its files (putMany `whole`) is brought to its end before anything else is read
+   * or written under the lock (K079: a fact numbered in one record and not in the other; the next fact took the
+   * number). Only what a sealed operation of this research says: each file with the content that operation signed, while
+   * it is still the last word on it and the file is as it was before it — .strom is no sealed place, what it holds is
+   * never believed by itself. An operation that was not logged yet: nothing was written, nothing is.
+   */
+  private finishCut(): void {
+    if (this.dryRun || !fs.existsSync(this.cutFile)) return;
+    const key = this.key;
+    if (!key) return; // another computer's seal: the person adopts it first
+    let files: CutWrite["files"] = [];
+    try {
+      const cut = readJson<CutWrite>(this.cutFile);
+      if (Array.isArray(cut.files)) files = cut.files.filter((f) => typeof f?.rel === "string" && typeof f.content === "string");
+    } catch (e) {
+      if ((e as HeldError).heldFile) throw e;
+      // unreadable: nothing to go by
+    }
+    const want = new Map(files.map((f) => [f.rel, sha256(f.content)]));
+    const ops = want.size ? this.readOps().sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)) : [];
+    const op = ops.findLast((o) => o.files?.length === want.size && o.files.every((f) => want.get(f.path) === f.sha));
+    if (op && op.k === fingerprint(key) && verifyOp(op as unknown as Record<string, unknown>, key)) {
+      const after = new Set(ops.slice(ops.indexOf(op) + 1).flatMap((o) => (o.files ?? []).map((f) => f.path)));
+      for (const f of files) {
+        const file = path.join(this.root, ...f.rel.split("/"));
+        dropHalfWritten(file);
+        if (after.has(f.rel)) continue;
+        const there = contentBefore(file);
+        if ((there === null ? null : sha256(there)) !== (f.was ?? null)) continue; // there already, or changed since
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        writeFileAtomic(file, f.content);
+        if (f.rel !== TREE_FILE) continue;
+        for (const k of Object.keys(this.config)) delete (this.config as unknown as Record<string, unknown>)[k];
+        Object.assign(this.config, JSON.parse(f.content));
+      }
+    }
+    removeRetrying(this.cutFile);
   }
 
   /** Forget what was read before the lock: another process may have written since. */
@@ -1035,13 +1087,15 @@ export class Tree {
   /**
    * Several records, files strom alone writes (quality/) and strom.json changed together as one logged, sealed
    * operation (a fix of strom's that sets many facts right at once, and its undo: one step of the history). The
-   * records are validated all before anything is written. Call inside withTreeLock.
+   * records are validated all before anything is written. Call inside withTreeLock. `whole`: ended by force between its
+   * files, it is brought to its end by whoever takes the lock next (finishCut).
    */
   putMany(
     inputs: AnyRecord[],
     files: { rel: string; content: string }[],
     op: { op: string; targets: string[]; summary: string; reason?: string },
     config?: (c: TreeConfig) => void,
+    opts: { whole?: boolean } = {},
   ): void {
     const records = inputs.map((input) => {
       const record = this.settled(input);
@@ -1056,6 +1110,18 @@ export class Tree {
     if (facts.length) this.refuseSecondFact(facts.map(({ record, input }) => ({ record, before: () => this.before(record, input) })));
     if (config) config(this.config);
     const cfg = config ? stringifyCanonical(this.config) : undefined;
+    const whole = !!opts.whole && !this.dryRun;
+    if (whole) {
+      const each = [...records.map((r) => ({ rel: this.relative(r.file), content: r.content })), ...files, ...(cfg !== undefined ? [{ rel: TREE_FILE, content: cfg }] : [])];
+      const cut: CutWrite = {
+        files: each.map((f) => {
+          const was = contentBefore(path.join(this.root, ...f.rel.split("/")));
+          return { ...f, ...(was ? { was: sha256(was) } : {}) };
+        }),
+      };
+      fs.mkdirSync(path.dirname(this.cutFile), { recursive: true });
+      writeFileAtomic(this.cutFile, JSON.stringify(cut));
+    }
     this.appendOp({
       ...op,
       summary: op.summary.normalize("NFC"),
@@ -1088,6 +1154,7 @@ export class Tree {
       this.remember(file);
       writeFileAtomic(file, cfg);
     }
+    if (whole) removeRetrying(this.cutFile);
     const watch = Tree.onPut;
     if (watch) for (const r of records) if (watch.types.has(r.record.type)) watch.seen(this, r.prev, r.record);
   }
@@ -1221,6 +1288,14 @@ function composed(value: unknown, key = ""): unknown {
   if (Array.isArray(value)) return value.map((v) => composed(v));
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, composed(v, k)]));
   return value;
+}
+
+/** What writeFileAtomic left beside a file when its process ended before the rename (its own name's pattern alone). */
+function dropHalfWritten(file: string): void {
+  const [head, name] = [`.${path.basename(file)}.`, /^\d+\.[0-9a-f]{8}\.tmp$/];
+  const dir = path.dirname(file);
+  if (!fs.existsSync(dir)) return;
+  for (const n of fs.readdirSync(dir)) if (n.startsWith(head) && name.test(n.slice(head.length))) removeRetrying(path.join(dir, n));
 }
 
 /** A file's content before a command changes it, null when there is none — a file that cannot be read stops the command. */

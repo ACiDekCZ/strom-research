@@ -194,7 +194,7 @@ export function verifyCandidates(tree: Tree, funnel?: VerifyFunnel, file: Verify
   };
   for (const owner of liveOwners(tree))
     for (const e of owner.events) {
-      if (e.retracted || (e.status !== "probable" && e.status !== "possible")) continue;
+      if (e.retracted || (e.status !== "probable" && e.status !== "possible") || hasTwin(tree, e.id)) continue;
       if (funnel) funnel.weak++;
       const cites = originalCites(tree, e);
       if (!cites.length) continue;
@@ -634,6 +634,9 @@ const estimate = (sessions: number, avg: number | undefined): Estimate => ({ ses
 const err = (message: string, code: string, hint?: string) => new UsageError(message, { code, ...(hint ? { hint } : {}) });
 
 /** The owner and facts a target names (person: theirs and their marriages'; a name: the name of a person's identity), or why not. */
+/** Whether another fact has this fact's number too (K079: strom fixes show fact-numbers): no task names it until it is set right. */
+const hasTwin = (tree: Tree, id: string): boolean => tree.factOwners(id).length > 1;
+
 function targetFacts(tree: Tree, target: VerifyTarget): { owners: (Person | Family)[]; facts: { item: Checked; owner: Person | Family }[]; person?: Person } {
   if ("fact" in target) {
     const person = parseNameEid(String(target.fact));
@@ -684,12 +687,13 @@ export interface SeenVerification {
 
 /**
  * A fact of a person's or a family's "verify" not queued (spec 066 K7.5): proven already, or seen — verified against
- * the same originals, its value the same since. Read again only when the person asks for it (`again`).
+ * the same originals, its value the same since. Read again only when the person asks for it (`again`). Never queued:
+ * one whose number another fact has too (shared-number, K079) — verify done could not tell which it is of.
  */
 export interface LeftFact {
   fact: string;
   kind: string;
-  why: "proven" | "seen";
+  why: "proven" | "seen" | "shared-number";
   seen?: SeenVerification;
   record?: VerifyRecord;
 }
@@ -699,7 +703,7 @@ export interface AskResult {
   tasks: string[];
   /** with: what it is read together with (spec 066 P5: a name with its birth or baptism, and the other way round). */
   facts: { fact: string; kind: string; how: Kind; record?: VerifyRecord; with?: string }[];
-  /** What is not queued: proven, or seen already (spec 066 K7.5); none with `again` or for one fact named. */
+  /** What is not queued: proven, or seen already (spec 066 K7.5; none with `again` or for one fact named), its number another fact's too. */
   left: LeftFact[];
   estimate: Estimate;
 }
@@ -793,13 +797,13 @@ export function verifyAsk(tree: Tree, target: VerifyTarget, opts: { dry?: boolea
     if (!rows.length) throw err("nothing to verify: no fact, or the person confirmed each one", "verify.nothing");
     // proven, or seen already (spec 066 K7.5): left unless the person asks to read them again — one fact named is asked for as it is
     const again = !!opts.again || "fact" in target;
-    const leftWhy = (item: Checked): LeftFact["why"] | undefined => (again ? undefined : item.status === "proven" ? "proven" : seenVerified(tree, item) ? "seen" : undefined);
+    const leftWhy = (item: Checked): LeftFact["why"] | undefined => (hasTwin(tree, item.id) ? "shared-number" : again ? undefined : item.status === "proven" ? "proven" : seenVerified(tree, item) ? "seen" : undefined);
     const asked = rows.filter(({ item }) => !leftWhy(item));
     const leftIds = new Set(rows.filter(({ item }) => leftWhy(item)).map(({ item }) => item.id));
     const held = new Map<string, Task>();
     for (const t of tree.list<Task>("task")) if (HOLDING.has(t.state) && !t.retracted && isVerifyTask(t)) for (const w of t.where) held.set(w, t);
     // what is read together with it (spec 066 P5): a name with its birth or baptism, either way
-    const facts = withAlong(tree, asked, (id) => held.has(id) || leftIds.has(id), leftIds);
+    const facts = withAlong(tree, asked, (id) => held.has(id) || leftIds.has(id) || hasTwin(tree, id), leftIds);
     if (!opts.living) {
       const alive = [...new Set(facts.flatMap((f) => peopleOf(tree, f.owner)))].filter((p) => livingBorn(tree, p) !== undefined);
       if (alive.length)
@@ -1004,7 +1008,7 @@ export function verifyBulk(tree: Tree, o: BulkOptions): BulkResult {
       const facts: { event: Checked; owner: Person | Family; how: Kind }[] = [];
       for (const owner of owners)
         for (const e of owner.events) {
-          if (e.retracted || e.confirmed || !VERIFY_KINDS.has(e.kind) || RANK[e.status] === undefined || held.has(e.id)) continue;
+          if (e.retracted || e.confirmed || !VERIFY_KINDS.has(e.kind) || RANK[e.status] === undefined || held.has(e.id) || hasTwin(tree, e.id)) continue;
           if ((e.kind === "MARR") !== (owner.type === "family")) continue;
           if (owner.type === "family" && peopleOf(tree, owner).some((x) => livingBorn(tree, x) !== undefined)) continue;
           const cites = originalCites(tree, e);

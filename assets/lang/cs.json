@@ -5575,6 +5575,7 @@
   "ui.verify.how.read": "  {fact} {kind} · pohled na citovaný originál",
   "ui.verify.how.search": "  {fact} {kind} · nejdřív hledání záznamu (dražší)",
   "ui.verify.left.proven": "  {fact} {kind} · už doloženo: znovu se nečte",
+  "ui.verify.left.shared": "  {fact} {kind} · stejné číslo má i jiný údaj: neověřuje se, dokud nemá každý své (strom fixes show fact-numbers)",
   "ui.verify.left.seenProven": "  {fact} {kind} · ověřeno {day}: doloženo — od té doby nic nového",
   "ui.verify.left.seenKept": "  {fact} {kind} · ověřeno {day}: zůstává, jak bylo — {reason}; od té doby nic nového",
   "ui.verify.left.again": "  Znovu přečíst: {cmd}",

@@ -5575,6 +5575,7 @@
   "ui.verify.how.read": "  {fact} {kind} · ein Blick auf das zitierte Original",
   "ui.verify.how.search": "  {fact} {kind} · zuerst den Eintrag suchen (teurer)",
   "ui.verify.left.proven": "  {fact} {kind} · schon belegt: nicht erneut gelesen",
+  "ui.verify.left.shared": "  {fact} {kind} · eine andere Angabe hat dieselbe Nummer: nicht geprüft, bis jede ihre eigene hat (strom fixes show fact-numbers)",
   "ui.verify.left.seenProven": "  {fact} {kind} · geprüft am {day}: belegt — seitdem nichts Neues",
   "ui.verify.left.seenKept": "  {fact} {kind} · geprüft am {day}: bleibt, wie es war — {reason}; seitdem nichts Neues",
   "ui.verify.left.again": "  Erneut lesen: {cmd}",
