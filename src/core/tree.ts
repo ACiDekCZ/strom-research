@@ -685,6 +685,17 @@ export class Tree {
     return [...map.values()] as T[];
   }
 
+  /** Every record of a type as this tree has it, by its ID (the tree's own, whatever a view of it says: list). */
+  records(type: RecordType): ReadonlyMap<string, AnyRecord> {
+    if (!this.cache.has(type)) Tree.prototype.list.call(this, type);
+    return this.cache.get(type)!;
+  }
+
+  /** The records of a type given instead of read (a state of the history made in memory: core/sync.ts rebuiltAt). */
+  hold(type: RecordType, records: readonly AnyRecord[]): void {
+    this.cache.set(type, new Map(records.map((r) => [r.id, r])));
+  }
+
   /** The records of a type this process holds one by one (read or written before the whole type was loaded). */
   heldRecords<T extends AnyRecord>(type: RecordType): T[] {
     const out: T[] = [];
@@ -1241,6 +1252,14 @@ export class Tree {
       writeFileAtomic(file, content);
     });
   }
+}
+
+/**
+ * Every write of the sources, from their own file (opsKept: a long research's history is hundreds of megabytes) — who
+ * read a source (core/review.ts), whether an agent edited the app's own (core/sync.ts).
+ */
+export function sourceWrites(tree: Tree): Op[] {
+  return tree.opsKept("source-writes-1", (o) => o.op === "source.add" || o.op === "source.edit");
 }
 
 /**

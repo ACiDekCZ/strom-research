@@ -253,9 +253,18 @@ export function isFilePage(host: string, path: string): boolean {
   return shippedTerms().some((k) => within(host, k.host) && Array.isArray(k.filePages) && k.filePages.some((p) => typeof p === "string" && !!p && path.startsWith(p)));
 }
 
+/** The download paths of the hosts asked about (asked of each of a research's images: tens of thousands, a few hosts). */
+const downloads = new Map<string, string[]>();
+
 /** Whether a site's path is the download of an image's file, no page (KnownTerms.downloadPaths). */
 export function isDownloadPath(host: string, path: string): boolean {
-  return shippedTerms().some((k) => within(host, k.host) && Array.isArray(k.downloadPaths) && k.downloadPaths.some((p) => typeof p === "string" && !!p && path.startsWith(p)));
+  let paths = downloads.get(host);
+  if (!paths) {
+    paths = shippedTerms().flatMap((k) => (within(host, k.host) && Array.isArray(k.downloadPaths) ? k.downloadPaths.filter((p) => typeof p === "string" && !!p) : []));
+    if (downloads.size > 1000) downloads.clear();
+    downloads.set(host, paths);
+  }
+  return paths.some((p) => path.startsWith(p));
 }
 
 /** The slowest pause strom's list asks of a host (its Crawl-delay; 0: none) — a floor, slower only. */

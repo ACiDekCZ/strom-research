@@ -1408,7 +1408,7 @@ import { archivesFile } from "./terms.ts";
 import { keyFile } from "./seal.ts";
 import { claudeInChromeWatch } from "./browser.ts";
 import { HeadWatch } from "./headwatch.ts";
-import { withSendClient, adoptedAt, notWrittenList, adoptedEmpty, adoptionWait, noteAdoptAsked, markSentAgain, undoneSend, undoneSince, failReceived, inboxTrees, markAdopted, noteAdoptFailed, noteNothingSent, pendingAdoption, receiveAdopted, receivedAll, receivedPending, receiveTree, recentSends, refuseReceived, stampAppVersion, syncConflicts, SYNC_INBOX, SYNC_MAX_BYTES, namesOf, type Change, type MediaWritten, type NotWritten, type SyncRemoved, type PlanTimes, type ReceiveTimes, type Skipped } from "./sync.ts";
+import { withSendClient, adoptedAt, notWrittenList, adoptedEmpty, adoptionWait, noteAdoptAsked, markSentAgain, undoneSend, undoneSince, failReceived, inboxTrees, markAdopted, noteAdoptFailed, noteNothingSent, pendingAdoption, receiveAdopted, receivedAll, receivedPending, receiveTree, recentSends, refuseReceived, stampAppVersion, syncConflicts, PLAN_PARTS, SYNC_INBOX, SYNC_MAX_BYTES, namesOf, type Change, type MediaWritten, type NotWritten, type SyncRemoved, type PlanTimes, type ReceiveTimes, type Skipped } from "./sync.ts";
 import { isArchive, isDemo, modeOf, settleArchive } from "./mode.ts";
 import { actsAsArchive, kindOf, settleWaiting, stateOf } from "./state.ts";
 import { listEstimate, listTaskListed, listTaskPart } from "./applists.ts";
@@ -6611,7 +6611,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   }
   const secs = (ms: number | undefined) => (!ms ? "0 s" : ms < 1000 ? `${(ms / 1000).toFixed(2)} s` : `${(ms / 1000).toFixed(1)} s`);
   const parts = (p: PlanTimes | undefined) =>
-    p && Object.keys(p).length ? ` (${(["ours", "given", "since", "after", "mend", "rest"] as const).filter((k) => p[k] !== undefined).map((k) => `${k} ${secs(p[k])}`).join(", ")})` : "";
+    p && Object.keys(p).length ? ` (${PLAN_PARTS.filter((k) => p[k] !== undefined).map((k) => `${k} ${secs(p[k])}`).join(", ")})` : "";
   const noteSend = (c: SendClock) => {
     if (c.said || c.writing) return;
     c.said = true;

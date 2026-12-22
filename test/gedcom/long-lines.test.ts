@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { GedWriter, clipChars, splitParagraph } from "../../src/gedcom/lines.ts";
+import { GedWriter, charactersOf, clipChars, splitParagraph } from "../../src/gedcom/lines.ts";
 import { parseGedcomText } from "../../src/gedcom/parse.ts";
 import { validateGedcom } from "../../src/gedcom/validate.ts";
 import { World, hasGit } from "../helpers.ts";
@@ -50,6 +50,22 @@ test("lines: a cut falls between whole characters, never in an escaped @@, never
   assert.deepEqual(splitParagraph("", 10), [""]);
   assert.equal(clipChars("ab👨‍👩‍👧cd", 3), "ab👨‍👩‍👧");
   assert.equal(clipChars("ab", 5), "ab");
+});
+
+test("lines: a text's characters told without the segmenter are the segmenter's — diacritics composed and decomposed, other scripts, emoji, joiners, quotes and dashes", () => {
+  const pieces = ["Lhoták", "Lhota\u0301k", "ž", "z\u030C", " ", "\u00A0", "\u00AD", "„“–…", "Иван", "山田", "한", "\u1112\u1161\u11AB", "👩‍👩‍👧", "👍🏽", "🇨🇿", "©\uFE0F", "™", "\u200D", "\u200B", "\u2028", "\r", "\n", "\r\n", "\t", "नि", "@@", "ˇ", "\uD83D", "ß½"];
+  const segmenter = new Intl.Segmenter("und", { granularity: "grapheme" });
+  let seed = 1222;
+  const next = (n: number) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+  for (let i = 0; i < 4000; i++) {
+    const text = Array.from({ length: 1 + next(6) }, () => pieces[next(pieces.length)]!).join("");
+    assert.deepEqual(charactersOf(text), Array.from(segmenter.segment(text), (g) => g.segment), JSON.stringify(text));
+  }
+  // every character it takes as plain, beside another of them
+  for (let c = 0x20; c < 0x2060; c++) {
+    const text = `${String.fromCharCode(c)}a${String.fromCharCode(c)}${String.fromCharCode(c)}`;
+    assert.deepEqual(charactersOf(text), Array.from(segmenter.segment(text), (g) => g.segment), c.toString(16));
+  }
 });
 
 test("lines: any tag's long value goes on in CONC lines and reads back whole (decomposed input written composed)", () => {
