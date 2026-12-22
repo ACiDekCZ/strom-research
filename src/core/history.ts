@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import * as git from "./git.ts";
-import { wantedFile } from "./lock.ts";
+import { sleepSync, wantedFile } from "./lock.ts";
 import type { Env } from "./paths.ts";
 import { stromLauncher } from "./self.ts";
 import { liveWorkers, runsAtWork } from "./workers.ts";
@@ -94,26 +94,38 @@ export type CompactResult =
 /**
  * What runs a step of the packing (node -e, CommonJS): git, its output passed on; when the file a writer asks through
  * appears (lock.ts wantedFile), git and all it started ended — Windows: taskkill of the whole tree, elsewhere its own
- * process group — and exit 125. Git ended so leaves at most its temporary files (removed by its next gc): every pack and
- * ref it wrote is whole or not there.
+ * process group — waited for (at most half a second), and exit 125. Git ended so leaves at most its temporary files
+ * (removed by takeTemporary; git's own gc only after two weeks): every pack and ref it wrote is whole or not there.
  */
 const YIELDING = `
 const cp = require("node:child_process");
 const fs = require("node:fs");
 const o = JSON.parse(process.argv[1]);
 const win = process.platform === "win32";
+let ending = false;
 const c = cp.spawn(o.file, o.args, { cwd: o.cwd, env: o.env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true, detached: !win });
 c.stdout.pipe(process.stdout);
 c.stderr.pipe(process.stderr);
 const t = setInterval(() => {
   if (!fs.existsSync(o.wanted)) return;
   clearInterval(t);
+  ending = true;
   if (win) cp.spawnSync("taskkill", ["/pid", String(c.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
   else { try { process.kill(-c.pid, "SIGTERM"); } catch { try { c.kill("SIGTERM"); } catch {} } }
-  process.exit(125);
+  const gone = () => {
+    if (win) return c.exitCode !== null || c.signalCode !== null;
+    try { process.kill(-c.pid, 0); return false; } catch { return true; }
+  };
+  const until = Date.now() + 500;
+  const w = setInterval(() => {
+    if (!gone() && Date.now() < until) return;
+    clearInterval(w);
+    if (!win) { try { process.kill(-c.pid, "SIGKILL"); } catch {} }
+    process.exit(125);
+  }, 20);
 }, o.every);
 c.on("error", () => { clearInterval(t); process.exit(127); });
-c.on("close", (code) => { clearInterval(t); process.exitCode = code === null ? 1 : code; });
+c.on("close", (code) => { if (ending) return; clearInterval(t); process.exitCode = code === null ? 1 : code; });
 `;
 
 /** The exit of a step ended because a writer asked for the tree. */
@@ -132,6 +144,49 @@ function gitYielding(root: string, args: string[], wanted: string): { status: nu
   });
   if (r.status === YIELDED) return "yielded";
   return { status: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
+}
+
+/**
+ * The temporary files of a packing in .git/objects (pack, info, info/commit-graphs): git's tmp_* (tmp_pack_*, tmp_idx_*,
+ * tmp_rev_*, tmp_graph_*…) and a whole pack not yet under its name (.tmp-<pid>-pack-*.pack). Never a pack, its index or
+ * anything else beside it; the folders of loose objects are not looked into (a packing writes none there).
+ */
+function temporaryFiles(objects: string): string[] {
+  const out: string[] = [];
+  for (const dir of [path.join(objects, "pack"), path.join(objects, "info"), path.join(objects, "info", "commit-graphs")]) {
+    try {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (e.isFile() && (/^tmp_/.test(e.name) || /^\.tmp-\d+-pack-.*\.pack$/.test(e.name))) out.push(path.join(dir, e.name));
+      }
+    } catch {
+      // no such folder
+    }
+  }
+  return out;
+}
+
+/** How long a temporary file still held (Windows: by the git just ended) is tried again: a writer waits for the tree. */
+const TAKE_MS = 400;
+
+/**
+ * The temporary files a packing that did not finish left (not there `before` it) removed, still under the tree's lock:
+ * on a large research tens of MB each time (found on Windows 2026-12-22). How many could not be: left to git.
+ */
+function takeTemporary(objects: string, before: ReadonlySet<string>): number {
+  const until = Date.now() + TAKE_MS;
+  for (;;) {
+    let left = 0;
+    for (const file of temporaryFiles(objects)) {
+      if (before.has(file)) continue;
+      try {
+        fs.unlinkSync(file);
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== "ENOENT") left++;
+      }
+    }
+    if (!left || Date.now() >= until) return left;
+    sleepSync(50);
+  }
 }
 
 /**
@@ -187,8 +242,11 @@ export function compactHistory(tree: Tree, env: Env, opts: { now?: boolean } = {
         return { done: false, why: "fsck", error: wrong };
       }
       // git's own grace for what nothing names (gc.pruneExpire, two weeks): never --prune=now
+      const objects = path.join(root, ".git", "objects");
+      const others = new Set(temporaryFiles(objects));
       const gc = gitYielding(root, ["gc", "--quiet"], wanted);
-      if (gc === "yielded") return putOff("while git gc packed (a pack it did not finish is left for git's next gc)");
+      const left = gc === "yielded" || gc.status !== 0 ? takeTemporary(objects, others) : 0;
+      if (gc === "yielded") return putOff(`while git gc packed (${left ? `temporary files left for git's own gc: ${left}` : "its temporary files removed"})`);
       const now = gitSize(root);
       const after = now ? now.loose + now.packed : total;
       if (gc.status !== 0) {
