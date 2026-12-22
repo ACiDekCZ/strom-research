@@ -255,7 +255,7 @@ test("two windows of one browser on the same state: what the first added since, 
     const text = given(w);
     // the first window: a fact, a cause, a witness, a note, a name, a story, a child of a couple, a person
     let a = inRecord(text, "P0006", (r) => r.replace("\n1 REFN P0006", "\n1 NAME Petrus /Lhotský/\n1 OCCU kovář\n1 NOTE Přišel z hor.\n1 REFN P0006"));
-    a = inRecord(a, "P0002", (r) => r.replace("\n2 CAUS souchotiny", "\n2 CAUS souchotiny\n2 _WITN Bedřich Lhotský\n3 RELA witness\n2 NOTE Pohřbena doma."));
+    a = inRecord(a, "P0002", (r) => r.replace("\n2 CAUS souchotiny", "\n2 CAUS souchotiny\n2 _WITN Kvido Lhoták\n3 RELA witness\n2 NOTE Pohřbena doma."));
     a = inRecord(a, "F0002", (r) => r.replace(/(\n1 MARR[^\n]*)/u, `\n1 CHIL ${xref(a, "P0005")}$1`)).replace("\n0 TRLR", "\n0 @N1@ INDI\n1 NAME Bohumil /Lhoták/\n1 SEX M\n0 TRLR");
     a = inRecord(a, "P0005", (r) => r.replace("\n1 REFN P0005", "\n1 FAMC @F0002@\n1 REFN P0005"));
     a = inRecord(a, "P0003", (r) => r.replace("\n1 REFN P0003", "\n1 _STORY\n2 TYPE vypraveni\n2 TEXT Karel byl tkadlec.\n1 REFN P0003"));
