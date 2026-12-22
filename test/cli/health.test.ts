@@ -201,6 +201,9 @@ test("health: the bridge — features, /status.health, GET /health, /health/<C�
     assert.equal(run.body.id, "C0001");
     assert.match(run.body.task, /^T\d{4,}$/);
     assert.notEqual(run.body.head, run.body.parent);
+    // its built-in part is kept by a strom of its own (strom health keep, 1217: a commit of its own): waited for here,
+    // as GET /health is 503 research.busy while it writes — on a slow runner later than the run's session (1222)
+    await keptIn(w, "C0001");
     const twice = await ask(`${info.url}/health`, { body: { ai: ["A"], scope: { kind: "person", id: a } } });
     assert.deepEqual([twice.status, twice.body.code, twice.body.id, twice.body.task], [409, "health.running", "C0001", run.body.task]);
     const queued = (await ask(`${info.url}/status`)).body.health;
@@ -217,6 +220,7 @@ test("health: the bridge — features, /status.health, GET /health, /health/<C�
 
     // a run the agent does: its findings, then the person's decisions in the app
     const again = (await ask(`${info.url}/health`, { body: { ai: ["A"], scope: { kind: "person", id: a } } })).body;
+    await keptIn(w, "C0002");
     await w.ok(["session", "start", again.task], AGENT);
     const add = async (code: string, records: string[]) =>
       (await w.ok(["audit", "add", "--type", "A", "--code", code, ...records.flatMap((r) => ["--record", r]), "--what", "Příběh nemá fakta.", "--fix", "Připojit fakta.", "--proof", `${a}:"narozen v Lhotě"`, "--json"], AGENT)).json.id;
@@ -231,8 +235,6 @@ test("health: the bridge — features, /status.health, GET /health, /health/<C�
     assert.deepEqual(shown.findings.map((f: any) => f.id).sort(), [f1, f2].sort());
     assert.equal(shown.findings[0].lang, open(w).lang);
     assert.equal((await ask(`${info.url}/health/C0999`)).body.code, "health.unknown");
-    // the built-in parts of both kept by then (strom health keep after each answer, 1217: a commit of its own)
-    for (const id of ["C0001", "C0002"]) await keptIn(w, id);
     // decided: expect refused when stale, accept → a task, many at once, dismissed by the app
     const rev = (await ask(`${info.url}/status`)).body.health.rev;
     const stale = await ask(`${info.url}/audit/${f1}`, { body: { do: "accept", expect: "0000000-000000" } });
