@@ -239,6 +239,34 @@ test("more than 50 deleted in one send: the rest is found by the file the app se
   }
 });
 
+for (const named of [true, false]) test("59 people deleted in one send with the only trade and the only death of the tree: an older strom did not count these two (a kind the file has nowhere) — " + (named ? "all of them listed, no more is said" : "told of an app that names its tree only"), opts, async () => {
+  const w = await setUp();
+  try {
+    const more = Array.from({ length: 140 }, (_, i) => `0 @N${i + 1}@ INDI\n1 NAME ${i < 58 ? "Matěj" : "Klement"} ${i + 1} /Lhotský/\n1 SEX M\n1 BIRT\n2 DATE ${1701 + i}`).join("\n");
+    await send(w, given(w).replace(/\n(?=0 TRLR)/u, `\n${more}\n`));
+    const many = open(w).list<Person>("person").filter((p) => p.names[0]!.given.startsWith("Matěj")).map((p) => p.id);
+    assert.equal(many.length, 58);
+    const people = [...many, "P0005"];
+    const r = await send(w, inRecord(given(w), "P0006", (x) => x.replace("\n1 REFN P0006", "\n1 NOTE Mlynář ve Lhotě.\n1 REFN P0006")));
+    // as strom 1.45 kept it: 59 people and the child, 50 of them told
+    note(w, r.intake, people.slice(0, 50).map((x) => gone("person.gone", { person: x })), 60);
+    const kept = path.join(w.cwd, ".strom", "sync", receivedAll(w.cwd).find((x) => x.intake === r.intake)!.keptAs!);
+    const was = fs.readFileSync(kept, "utf8");
+    let t = people.reduce(withoutPerson, was);
+    t = inRecord(t, "P0001", (x) => without(x, /^1 OCCU/u));
+    t = inRecord(t, "P0002", (x) => without(x, /^1 DEAT/u));
+    t = inRecord(t, "F0003", (x) => without(x, /^1 CHIL/u));
+    // an app that does not name its tree may keep no such kind: the two are not told as deleted
+    fs.writeFileSync(kept, named ? t : t.replace(/^1 _STROM_APP_TREE .*\r?\n/mu, ""));
+    const all = [...people.map((x) => `person ${x}`), ...(named ? ["fact E0002", "fact E0003"] : []), "child P0009"];
+    assert.deepEqual(whats(w).sort(), [...all].sort());
+    const list = (await w.ok(["sync", "deleted", "--json"])).json;
+    assert.deepEqual([list.count, list.items.length, list.more], [all.length, all.length, undefined]);
+  } finally {
+    w.cleanup();
+  }
+});
+
 test("more than 50 deleted in one send of an app that keeps no IDs of the facts: what the file says the same is there, one said otherwise may be any of them — said, never guessed", opts, async () => {
   const w = await setUp();
   try {

@@ -25,10 +25,12 @@ import { retractPerson } from "./actions.ts";
 import { UsageError } from "./errors.ts";
 import { writeFileAtomic } from "./json.ts";
 import {
+  APP_KEEPS,
   backedDeletion,
   goneQuestion,
   noteLine,
   factKey,
+  kindOf,
   readGedcom,
   receivedAll,
   sameGone,
@@ -234,7 +236,9 @@ const rests = new Map<string, Rest | null>();
 /**
  * What a send deleted beyond the changes it keeps: what the app was given (the research at the file's state) and the file
  * has no more. Undefined where it cannot be told: the file tidied, the state not in the history, only a part of the tree
- * sent, more of it than the send said it did not write.
+ * sent, more of it than the send said it did not write. The facts of a kind the file has nowhere are not of that number:
+ * an older strom took such a kind for one the app does not keep and said nothing of them (found by the verifier: one
+ * trade and one death deleted with 59 people, all of it only counted).
  */
 function restOf(tree: Tree, r: Received, known: Set<string>): Rest | undefined {
   const k = `${tree.root}|${r.intake}`;
@@ -252,8 +256,8 @@ function restOf(tree: Tree, r: Received, known: Set<string>): Rest | undefined {
   const given = head ? snapshotAt(tree, head) : undefined;
   const all = sent && given && sent.persons.size >= given.persons.size / 2 ? goneBetween(tree, r, given, sent) : undefined;
   const gone = all?.gone.filter((g) => !known.has(keyOf(g)));
-  if (!all || !gone || gone.length > untold(r)) return keep(rests, k, null) ?? undefined;
-  const rest: Rest = { gone, unsure: Math.min(all.unsure, untold(r) - gone.length) };
+  if (!all || !gone || gone.filter((g) => !all.unsaid.has(g)).length > untold(r)) return keep(rests, k, null) ?? undefined;
+  const rest: Rest = { gone, unsure: Math.max(0, Math.min(all.unsure, untold(r) - gone.length)) };
   if (!tree.dryRun) {
     try {
       writeFileAtomic(file, JSON.stringify({ v: 1, ...rest }));
@@ -265,10 +269,13 @@ function restOf(tree: Tree, r: Received, known: Set<string>): Rest | undefined {
 }
 
 /** What a state had and a file made of it has no more — only what is surely deleted: a fact changed, a child moved to other parents, a couple gone whole are none. */
-function goneBetween(tree: Tree, r: Received, given: Snapshot, sent: Snapshot): Rest {
+function goneBetween(tree: Tree, r: Received, given: Snapshot, sent: Snapshot): Rest & { unsaid: Set<Gone> } {
   const out: Gone[] = [];
+  const unsaid = new Set<Gone>();
   let unsure = 0;
-  const facts = (was: SFact[], now: SFact[]) => {
+  const kindsOf = (all: Iterable<{ facts: SFact[] }>) => new Set([...all].flatMap((x) => x.facts.map((f) => kindOf(f.kind))));
+  const kinds = { person: kindsOf(sent.persons.values()), family: kindsOf(sent.families) };
+  const facts = (of: "person" | "family", was: SFact[], now: SFact[]) => {
     // by its ID; in a file without it (an older app, a fact said anew) by what it says — one of the kind left over may be any of the missing
     const left = now.filter((x) => !x.eid && !x.id);
     const missing: SFact[] = [];
@@ -281,10 +288,20 @@ function goneBetween(tree: Tree, r: Received, given: Snapshot, sent: Snapshot): 
       else if (f.note?.trim() && !same.note?.trim()) out.push({ what: "note", ref: f.id });
     }
     for (const kind of new Set(missing.map((f) => f.kind))) {
-      const of = missing.filter((f) => f.kind === kind);
+      const lost = missing.filter((f) => f.kind === kind);
       const other = left.filter((x) => x.kind === kind).length;
-      if (!other) out.push(...of.map((f) => ({ what: "fact" as const, ref: f.id! })));
-      else unsure += Math.max(0, of.length - other);
+      // a kind the file has nowhere: deleted only where the app surely keeps it, as the sync itself takes it
+      const nowhere = !kinds[of].has(kindOf(kind));
+      if (nowhere && !(sent.appTree && APP_KEEPS.has(kind))) continue;
+      if (other) {
+        unsure += Math.max(0, lost.length - other);
+        continue;
+      }
+      for (const f of lost) {
+        const g: Gone = { what: "fact", ref: f.id! };
+        out.push(g);
+        if (nowhere) unsaid.add(g);
+      }
     }
   };
   const words = (owner: string, was: { said?: string; story?: { text: string } }, now: { said?: string; story?: { text: string } }) => {
@@ -303,7 +320,7 @@ function goneBetween(tree: Tree, r: Received, given: Snapshot, sent: Snapshot): 
       out.push({ what: "person", ref: id });
       continue;
     }
-    facts(was.facts, now.facts);
+    facts("person", was.facts, now.facts);
     for (const n of was.names.slice(1)) if (!now.names.some((x) => plainName(x) === plainName(n))) out.push({ what: "name", ref: id, text: n });
     words(id, was, now);
   }
@@ -316,10 +333,10 @@ function goneBetween(tree: Tree, r: Received, given: Snapshot, sent: Snapshot): 
     if (!now) continue;
     if (!same.length) for (const p of was.partners) if (!now.partners.includes(p) && sent.persons.has(p)) out.push({ what: "partner", ref: id, person: p });
     for (const c of was.children) if (sent.persons.has(c) && !sent.families.some((f) => f.partners.length && f.children.includes(c))) out.push({ what: "child", ref: id, person: c });
-    facts(was.facts, (same.length ? same : [now]).flatMap((f) => f.facts));
+    facts("family", was.facts, (same.length ? same : [now]).flatMap((f) => f.facts));
     words(id, was, now);
   }
-  return { gone: out, unsure };
+  return { gone: out, unsure, unsaid };
 }
 
 /** Whether the research at a commit had it: what the app was given (undefined: not known, the commit is not there). */
