@@ -127,6 +127,50 @@ test("a packing that gives way to a write leaves none of its temporary files; an
   w.cleanup();
 });
 
+// 1222: a git ended between giving a new pack its name and giving it its index left the pack for good (+331 MB)
+test("a pack left without its index is removed by the next packing, the history whole; one just written, one kept, one beside a list of packs and everything a broken history has stay", opts, async () => {
+  const w = await grown();
+  assert.equal((await w.ok(["compact", "--now", "--json"])).json.done, true);
+  const dir = path.join(w.cwd, ".git", "objects", "pack");
+  const real = fs.readdirSync(dir).find((f) => /^pack-.*\.pack$/.test(f))!;
+  const name = (c: string) => `pack-${c.repeat(40)}`;
+  const hourAgo = new Date(Date.now() - 2 * 3_600_000);
+  const put = (file: string, old = true) => {
+    fs.copyFileSync(path.join(dir, real), path.join(dir, file));
+    fs.chmodSync(path.join(dir, file), 0o644);
+    if (old) fs.utimesSync(path.join(dir, file), hourAgo, hourAgo);
+  };
+  const there = () => fs.readdirSync(dir);
+  const packed = async () => assert.equal((await w.ok(["compact", "--now", "--json"])).json.done, true);
+  put(`${name("a")}.pack`);
+  put(`${name("a")}.rev`);
+  put(`${name("b")}.pack`, false);
+  put(`${name("c")}.pack`);
+  fs.writeFileSync(path.join(dir, `${name("c")}.keep`), "");
+  // a list of packs may name one: nothing taken
+  const list = path.join(dir, "multi-pack-index.d");
+  fs.mkdirSync(list);
+  await packed();
+  assert.ok(there().includes(`${name("a")}.pack`), "beside a list of packs");
+  fs.rmSync(list, { recursive: true });
+  await packed();
+  assert.deepEqual(there().filter((f) => /^pack-([abc])\1{39}\./.test(f)).sort(), [`${name("b")}.pack`, `${name("c")}.keep`, `${name("c")}.pack`]);
+  assert.match(fs.readFileSync(path.join(w.cwd, ".strom", "tidy.log"), "utf8"), /a pack left without its index by a git ended before removed \([\d.]+ [kM]B\)/);
+  assert.ok(fsckOk(w.cwd));
+  assert.equal((await w.ok(["person", "list", "--json"])).json.total, 3);
+  // the history's own pack without its index: something needs it — the check fails, it stays
+  const own = there().filter((f) => f.endsWith(".idx"));
+  assert.equal(own.length, 1);
+  const pack = own[0]!.replace(/\.idx$/, ".pack");
+  fs.renameSync(path.join(dir, own[0]!), path.join(w.dir, "kept.idx"));
+  fs.utimesSync(path.join(dir, pack), hourAgo, hourAgo);
+  await w.run(["compact", "--now", "--json"]);
+  assert.ok(there().includes(pack), "never what the history needs");
+  fs.renameSync(path.join(w.dir, "kept.idx"), path.join(dir, own[0]!));
+  assert.ok(fsckOk(w.cwd));
+  w.cleanup();
+});
+
 test("packed in the background once the history has grown: after a family tree written", opts, async () => {
   const w = await grown();
   w.env.STROM_COMPACT_MB = "0";
