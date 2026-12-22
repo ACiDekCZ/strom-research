@@ -21,7 +21,7 @@ import { safeFolderName } from "../core/text.ts";
 import { humanAge } from "../core/age.ts";
 import { now, Tree } from "../core/tree.ts";
 import { actsAsArchive } from "../core/state.ts";
-import { appCropsGiven, appNotWritten, appPortraitsOf, mendPortraitKinds, appRefsOf, applySync, asksPerson, mediaWritten, guardedChange, houseWords, discardReceived, nothingSince, notWrittenList, withoutImages, planSync, readTreeFile, treeFileKept, receivedAll, receivedPending, receivedSince, receivedOf, removedByItsDecision, settleReceived, countedReceived, planState, type PlanTimes, SYNC_INBOX, syncConflicts, undoReceived, undoSync, keptLines, keptBy, syncOwners, undoFields, clientLabel, type UndoKept, type Change, type Plan, type Received, type SFact, type SPart, type Skipped, type Snapshot, type SyncInput, type Applied, type NotWritten, type SyncProposal } from "../core/sync.ts";
+import { detailsOf, appCropsGiven, appNotWritten, appPortraitsOf, mendPortraitKinds, appRefsOf, applySync, asksPerson, mediaWritten, guardedChange, houseWords, discardReceived, nothingSince, notWrittenList, removedList, unwrittenOf, withoutImages, planSync, readTreeFile, treeFileKept, receivedAll, receivedPending, receivedSince, receivedOf, removedByItsDecision, settleReceived, countedReceived, planState, type PlanTimes, SYNC_INBOX, syncConflicts, undoReceived, undoSync, keptLines, keptBy, syncOwners, undoFields, clientLabel, type UndoKept, type Change, type Plan, type Received, type SFact, type SPart, type Skipped, type Snapshot, type SyncInput, type Applied, type NotWritten, type SyncProposal } from "../core/sync.ts";
 import { takeAppRecords } from "../core/apprecords.ts";
 import { labels, type LabelKey } from "../gedcom/labels.ts";
 import { mediaResolver } from "../core/appmedia.ts";
@@ -166,6 +166,7 @@ function changeLine(tree: Tree, c: Change, incoming: Snapshot, lang: string, rea
     // an agent's sync writes it as a draft the user approves (core/sync.ts applySync): said so
     const draft = isAgent(tree.env) ? ".draft" : "";
     const does = c.action === "pick" ? "ui.sync.do.pick" : c.code === "gone" ? "ui.sync.do.gone" : c.gone ? "ui.sync.do.remove" : c.kind === "story.new" ? (`ui.sync.do.story${draft}` as const) : (`ui.sync.do.story.changed${draft}` as const);
+    if (c.deleted) return `${ui(lang, key, { n: c.n, who, text: said(c.story.was), old: "", new: "" })} → ${ui(lang, c.action === "conflict" ? "ui.sync.do.deleted" : "ui.sync.do.remove")}`;
     return `${ui(lang, key, { n: c.n, who, text: said(c.kind === "story.gone" ? c.story.was : c.story), old: said(c.story.was), new: said(c.story) })} → ${ui(lang, does)}`;
   }
   const role = (r: string) => labels(lang)(r as LabelKey);
@@ -202,11 +203,18 @@ function changeLine(tree: Tree, c: Change, incoming: Snapshot, lang: string, rea
   // the note of a fact, or of someone the fact names: as the research has it and as the user wrote it in the app (B1)
   const noteSaid = (t: string | undefined) => truncate((t ?? "").replace(/\s*\n\s*/gu, " / "), 80) || "—";
   if (c.kind === "fact.note") Object.assign(v, { old: noteSaid(c.noteWas), new: noteSaid(c.text) });
+  if (c.kind === "fact.detail" && c.gone) {
+    const had = detailsOf(c.was ?? {});
+    const off = new Set((c.text ?? "").split(" "));
+    Object.assign(v, { text: detailText({ ...c.was!, house: off.has("house") ? had.house : undefined, age: off.has("age") ? had.age : undefined, cause: off.has("cause") ? had.cause : undefined, ages: Object.fromEntries(Object.entries(had).filter(([k]) => k.startsWith("ages:") && off.has(k)).map(([k, x]) => [k.slice(5), x])) } as SFact, lang, short) });
+  }
   if (c.kind === "fact.part.note") Object.assign(v, { old: noteSaid(c.wasPart?.note), new: noteSaid(c.part?.note) });
   const key =
     // taken off in the app (spec 195): said as gone, kept
     (c.code === "gone" || c.gone) && (c.kind === "fact.note" || c.kind === "fact.part.note")
       ? `ui.sync.${c.kind}.gone`
+      : c.kind === "fact.detail" && c.gone
+      ? "ui.sync.fact.detail.gone"
       : (c.code === "gone" || c.gone) && c.kind === "name.gone"
       ? "ui.sync.name.other.gone"
       : c.code === "gone" && c.kind === "source.changed"
@@ -241,6 +249,8 @@ function changeLine(tree: Tree, c: Change, incoming: Snapshot, lang: string, rea
   const does =
     c.kept
       ? "ui.sync.do.kept"
+      : c.deleted && !c.takenBack && !guard
+      ? c.action === "conflict" ? "ui.sync.do.deleted" : "ui.sync.do.remove"
       : guard
       ? `ui.sync.do.${guard}`
       : c.asked
@@ -609,7 +619,9 @@ register(
       // here on is the send's) and how many changes it brings, once planned — the app hears it while it is written
       const tell = ctx.env.STROM_SYNC_TELL === "1" && opts.apply && !tree.dryRun ? (line: string) => ctx.io.stderr(`strom-sync: ${line}\n`) : undefined;
       const writes = !!opts.apply && !tree.dryRun;
-      if (before && !opts.again) {
+      // (…but a send of it that left something out: tried again)
+      const left = before && writes ? receivedAll(tree.root).some((r) => r.input === before.id && !!r.unwritten?.length) : false;
+      if (before && !opts.again && !left) {
         // the app sent the very same tree again: nothing waits of it
         if (writes) {
           countedReceived(tree.root, file, 0);
@@ -668,13 +680,13 @@ register(
       // a send of the app that brings nothing the research has not: nothing waits of it any more
       if (writes && !plan.changes.length) {
         takeApp(incoming);
-        clocked("settle", () => settleReceived(tree.root, file, { state: "nothing", ...(appLeft.length ? { notWritten: appLeft } : {}) }));
+        clocked("settle", () => settleReceived(tree.root, file, { state: "nothing", ...(appLeft.length ? { notWritten: appLeft } : {}), waiting: plan.waiting, keptByDecision: plan.decided }));
       }
       if (!opts.apply || !plan.changes.length || tree.dryRun) {
         if (opts.only !== undefined && !opts.apply) throw new UsageError("--only goes with --apply");
         return {
           text: lines(got ? ui(lang, "ui.sync.got") : undefined, ...said, planText(tree, plan, incoming, shownAs, lang, edits, ctx.settings.hypothesesDecide(tree.config) === "person")),
-          data: { ...(got ? { received: got } : {}), ...decoding, base: plan.base, head: plan.head ?? null, partial: plan.partial, changes: plan.changes, strangers: plan.identity.strangers, ...(plan.mended ? { mended: plan.mended } : {}), ...(plan.waiting ? { waiting: plan.waiting } : {}), ...appSaid(), ...timing() },
+          data: { ...(got ? { received: got } : {}), ...decoding, base: plan.base, head: plan.head ?? null, partial: plan.partial, changes: plan.changes, strangers: plan.identity.strangers, ...(plan.mended ? { mended: plan.mended } : {}), ...(plan.waiting ? { waiting: plan.waiting } : {}), ...(plan.decided ? { keptByDecision: plan.decided } : {}), ...appSaid(), ...timing() },
         };
       }
       const only = numbers(opts.only, plan.changes.length);
@@ -765,13 +777,16 @@ register(
         phases.apply += performance.now() - applyFrom;
       });
       if (!input) {
-        clocked("settle", () => settleReceived(tree.root, file, { state: "nothing", kept: written.changes.filter((c) => c.kept).length, notWritten: [...notWrittenList(written.changes), ...appLeft], skipped }));
+        clocked("settle", () => settleReceived(tree.root, file, { state: "nothing", kept: written.changes.filter((c) => c.kept).length, notWritten: [...notWrittenList(written.changes), ...appLeft], skipped, unwritten: unwrittenOf(written.changes, skipped, []), waiting: written.waiting, keptByDecision: written.decided }));
         return { text: lines(...said, planText(tree, written, incoming, shownAs, lang, edits), "", ui(lang, "ui.sync.nothing.taken", { file: path.basename(file) })), data: { input: null, ...decoding, applied: [], changes: written.changes, ...appSaid(), ...timing() } };
       }
       // a send of the app waited in the inbox: written now (the app hears it through the bridge)
       // the app's files it wrote, with the records they are (the bridge's answer: `media`)
       const media = mediaWritten(written.changes, skipped);
-      clocked("settle", () => settleReceived(tree.root, file, { state: "written", input: input!.id, kept: written.changes.filter((c) => c.kept).length, notWritten: [...notWrittenList(written.changes), ...appLeft], skipped, media, ...(retracted.length ? { retracted } : {}), ...(written.mediaCarried ? { mediaSent: written.mediaCarried } : {}) }, input!.sync?.applied ?? []));
+      // what the user deleted in the app, taken away with it (an archive mirrors the app: nothing said of it)
+      const removed = actsAsArchive(tree) || only ? [] : removedList(written.changes, skipped);
+      const unwritten = unwrittenOf(written.changes, skipped, input!.sync?.applied ?? []);
+      clocked("settle", () => settleReceived(tree.root, file, { state: "written", input: input!.id, kept: written.changes.filter((c) => c.kept).length, notWritten: [...notWrittenList(written.changes), ...appLeft], skipped, media, removed, unwritten, waiting: written.waiting, keptByDecision: written.decided, ...(retracted.length ? { retracted } : {}), ...(written.mediaCarried ? { mediaSent: written.mediaCarried } : {}) }, input!.sync?.applied ?? []));
       // each send of the app a little more history: packed in the background once it has grown
       compactSoon(tree.root, ctx.env);
       // a question to the person is no change of the research: counted as what it is
@@ -791,7 +806,7 @@ register(
             ? [`${proposed.length} change(s) of the user's or an imported family tree's values proposed, not written — the user decides (strom conflict list):`, ...proposed.map((x) => `  change ${x.n}: ${x.line}`)]
             : []),
         ),
-        data: { input: input.id, ...decoding, applied: input.sync?.applied ?? [], changes: written.changes, conflicts: syncConflicts(tree, input.id), ...(skipped.length ? { skipped } : {}), ...(proposed.length ? { proposed } : {}), ...(media.length ? { media } : {}), ...(retracted.length ? { retracted } : {}), ...appSaid(), ...timing() },
+        data: { input: input.id, ...decoding, applied: input.sync?.applied ?? [], changes: written.changes, conflicts: syncConflicts(tree, input.id), ...(skipped.length ? { skipped } : {}), ...(proposed.length ? { proposed } : {}), ...(media.length ? { media } : {}), ...(removed.length ? { removed } : {}), ...(written.waiting ? { waiting: written.waiting } : {}), ...(written.decided ? { keptByDecision: written.decided } : {}), ...(retracted.length ? { retracted } : {}), ...appSaid(), ...timing() },
       };
     },
   },

@@ -511,11 +511,11 @@ test("a fact there may be more of, edited in the app (an occupation, a residence
     ["fact.changed", "correct", "pradlena", "švadlena"],
     ["fact.changed", "correct", "Lhota", "Týnec"],
   ]);
-  // one occupation gone, two new: which one it was is not clear — both added, the one given said gone
+  // one occupation gone, two new: which one it was is not clear — both added, the one given asked about
   assert.deepEqual(await send(t.replace("1 OCCU švadlena", "1 OCCU pradlena\n1 OCCU kuchařka")), [
     ["fact.new", "add", "pradlena", ""],
     ["fact.new", "add", "kuchařka", ""],
-    ["fact.gone", "report", "", "švadlena"],
+    ["fact.gone", "conflict", "", "švadlena"],
   ]);
   w.cleanup();
 });

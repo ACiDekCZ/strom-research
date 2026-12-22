@@ -129,7 +129,7 @@ test("the app's _HOUSE: the person's name wins, numbers added, houses joined, an
   w.cleanup();
 });
 
-test("the app's _HOUSE through the bridge: written as the person's, the same send again writes nothing", opts, async () => {
+test("the app's _HOUSE through the bridge: written as the person's, the same send again writes nothing and says what it still did not write", opts, async () => {
   const w = new World();
   const id = await village(w);
   const info = (await w.ok(["live", "start", "--json"])).json;
@@ -151,7 +151,7 @@ test("the app's _HOUSE through the bridge: written as the person's, the same sen
     assert.deepEqual({ name: house.name, nameBy: house.nameBy, numbers: house.numbers.map((n) => `${n.number}:${n.origin}`) }, { name: "Mlýn", nameBy: "user", numbers: ["9:user", "12:user"] });
     const again = await post(ged([...head0, `1 _STROM_TREE ${id}`, ...people, ...houses("Lhotákovic")]));
     assert.equal(again.status, 200, JSON.stringify(again.json));
-    assert.equal(again.json.changes, 0, JSON.stringify(again.json));
+    assert.deepEqual([again.json.applied, again.json.notWritten.map((x: { code: string }) => x.code)], [0, ["house.town"]], JSON.stringify(again.json));
   } finally {
     await w.ok(["live", "stop"]);
   }

@@ -1251,6 +1251,26 @@ export interface ProposalWas {
   heldFrom?: string;
 }
 
+/** What of the research the user deleted in the Strom app, asked about (Conflict.gone). */
+export interface ConflictGone {
+  /** A whole fact, a detail of one, who a fact names, a child of a family or how it is tied to them, a partner of one, a couple, a name, a note, a story. */
+  what: "fact" | "detail" | "part" | "child" | "relation" | "partner" | "couple" | "name" | "note" | "story";
+  /** The record it is of: the fact (E…; its note too), the family (F…), else the person or the family (P…, F…). */
+  ref: string;
+  /** child, relation, partner, part (a note's too): the person; part: their role, and the name of one who is no person of the tree. */
+  person?: string;
+  role?: string;
+  name?: string;
+  /** name: the name ("Given /Surname/"); note: the words taken off it; story: its text as asked about. */
+  text?: string;
+  /** note: the note's time. */
+  at?: string;
+  /** detail: which (cause, age, house, ages:P…). */
+  details?: string[];
+  /** Once taken away: what was written, to put it back when it is decided again (JSON). */
+  back?: string;
+}
+
 export interface Conflict extends BaseRecord {
   type: "conflict";
   title: string;
@@ -1279,6 +1299,12 @@ export interface Conflict extends BaseRecord {
    * ("Given /Surname/"), "" none — what `strom conflict resolve --take` marks.
    */
   primary?: true;
+  /**
+   * A conflict of what the user deleted in the Strom app and a record gives, or the research changed since, or no send
+   * of that window had yet: whether it goes is the person's to decide — `strom conflict resolve --take user` takes it
+   * away, `--take research` keeps it. The user's claim has no value ("" with its words in `text`).
+   */
+  gone?: ConflictGone;
   /**
    * A proposal of an agent (spec 066): a change of a value that came from an import (`kind` import) or the user (`kind`
    * user) — the agent may not change it, so it proposes. Claims: the value now (the user's side), the value proposed

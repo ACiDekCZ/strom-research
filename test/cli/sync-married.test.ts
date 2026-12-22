@@ -80,7 +80,7 @@ test("the same married name by its surname: the app's first name in it is no oth
   w.cleanup();
 });
 
-test("a married name changed in the app: the new one added last, the old one off — a record's stays, said; undone as it was", opts, async () => {
+test("a married name changed in the app: the new one added last, the old one off — a record's stays, asked about; undone as it was", opts, async () => {
   const { w, given } = await woman();
   await w.ok(["name", "add", "P0001", "Marie /Nováková/", "--kind", "married"]);
   const text = await given();
@@ -96,15 +96,15 @@ test("a married name changed in the app: the new one added last, the old one off
   await w.ok(["sync", "undo", input]);
   assert.deepEqual((await names(w)).map((n) => [n.surname, n.kind ?? ""]), [["Dvořáková", ""], ["Nováková", "married"]]);
 
-  // a record gives the old one: it stays (said), the user's new one after it — the one the app takes as now
+  // a record gives the old one: it stays till the person decides, the user's new one after it — the one the app takes as now
   const s = (await w.ok(["source", "add", "Oddání Marie Dvořákové 1922", "--kind", "marriage", "--locator", "fol. 3", "--json"])).json;
   await w.ok(["name", "add", "P0001", "Marie /Nováková/", "--kind", "married", "--cite", (s.id ?? s.source?.id) as string]);
   const backed = send(w, named(await given(), ["1 NAME Marie /Dvořáková/", "1 NAME Marie /Novotná/", "2 TYPE married"]), "backed.ged");
   assert.deepEqual(await plan(w, backed), [
     ["name.now", "correct", "Marie /Novotná/", ""],
-    ["name.gone", "report", "Marie /Nováková/", ""],
+    ["name.gone", "conflict", "Marie /Nováková/", ""],
   ]);
-  assert.match((await w.ok(["sync", backed], { tty: true })).out, /2\. Marie Dvořáková \[P0001\]: jméno po sňatku už v něm není — Marie \/Nováková\/ → zůstává: dokládá ho záznam/);
+  assert.match((await w.ok(["sync", backed], { tty: true })).out, /2\. Marie Dvořáková \[P0001\]: jméno po sňatku už v něm není — Marie \/Nováková\/ → zda se odebere i z výzkumu, je otázka k rozhodnutí/);
   await w.ok(["sync", backed, "--apply"]);
   assert.deepEqual((await names(w)).map((n) => [n.surname, n.kind ?? ""]), [["Dvořáková", ""], ["Nováková", "married"], ["Novotná", "married"]]);
   const out = await given();
@@ -112,18 +112,18 @@ test("a married name changed in the app: the new one added last, the old one off
   w.cleanup();
 });
 
-test("a married name taken off in the app: off where only the user's edits gave it, never a record's; an older app keeps it as another form", opts, async () => {
+test("a married name taken off in the app: off where only the user's edits gave it, a record's asked about; an older app keeps it as another form", opts, async () => {
   const { w, given } = await woman();
   await w.ok(["name", "add", "P0001", "Marie /Nováková/", "--kind", "married"]);
   const off = send(w, named(await given(), ["1 NAME Marie /Dvořáková/"]), "off.ged");
   assert.deepEqual(await plan(w, off), [["name.gone", "remove", "Marie /Nováková/", ""]]);
   await w.ok(["sync", off, "--apply"]);
   assert.deepEqual((await names(w)).map((n) => n.surname), ["Dvořáková"]);
-  // a record's: it stays, said (it goes to the app again)
+  // a record's: it stays till the person decides (it goes to the app again)
   const s = (await w.ok(["source", "add", "Oddání Marie Dvořákové 1922", "--kind", "marriage", "--locator", "fol. 3", "--json"])).json;
   await w.ok(["name", "add", "P0001", "Marie /Nováková/", "--kind", "married", "--cite", (s.id ?? s.source?.id) as string]);
   const backed = send(w, named(await given(), ["1 NAME Marie /Dvořáková/"]), "backed.ged");
-  assert.deepEqual(await plan(w, backed), [["name.gone", "report", "Marie /Nováková/", ""]]);
+  assert.deepEqual(await plan(w, backed), [["name.gone", "conflict", "Marie /Nováková/", ""]]);
   await w.ok(["sync", backed, "--apply"]);
   assert.deepEqual((await names(w)).map((n) => n.surname), ["Dvořáková", "Nováková"]);
   w.cleanup();
