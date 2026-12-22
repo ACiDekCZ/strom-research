@@ -19,6 +19,7 @@ import { calibrationLabel, calibrationOffer } from "../core/viewsizes.ts";
 /** A line as a sentence: its first letter capital (a catalog's text that also stands inside a line). */
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 import { newerTree, Tree, VERSION } from "../core/tree.ts";
+import { sameFolder } from "../core/relocate.ts";
 import { BACKUP_SAID_DAYS, lastBackup } from "../core/backup.ts";
 import { lastBackupLine } from "./backups.ts";
 import { diskVersion, installation } from "../core/self.ts";
@@ -82,6 +83,26 @@ async function createTree(ctx: Context, run: Run, lang: string, name: string): P
   return made?.root;
 }
 
+/**
+ * On in the family tree chosen or made in the menu (Context.follow): the menu and all it starts. Not when strom was
+ * started for one outright (--tree, STROM_TREE): that one stays, said — false.
+ */
+function goTo(ctx: Context, lang: string, root: string): boolean {
+  ctx.settings.reload();
+  if (ctx.follow(root)) return true;
+  let here: string | undefined;
+  try {
+    here = ctx.locateTree();
+  } catch {
+    here = undefined;
+  }
+  if (here && sameFolder(here, root)) return true;
+  const known = ctx.knownTrees();
+  const nameOf = (dir: string) => known.find((k) => sameFolder(k.root, dir))?.name ?? path.basename(dir);
+  ctx.io.stdout(ui(lang, "ui.trees.pinned", { here: here ? nameOf(here) : ctx.pinnedTree!, name: nameOf(root) }) + "\n");
+  return false;
+}
+
 /** Each tree of the app the installer named is taken once a process (the menu may be entered again). */
 const fromAppDone = new Set<string>();
 /** The trees whose bridge the menu brought back (one that ended without a word): once a process. */
@@ -104,8 +125,12 @@ export async function runMenu(ctx: Context, run: Run): Promise<void> {
   const mark = appMarkFromInstall(ctx.env);
   if (mark && !fromAppDone.has(mark)) {
     fromAppDone.add(mark);
+    const before = new Set(ctx.knownTrees().map((k) => k.root));
     await run(["link", "open", `${linkScheme(ctx.env)}://new?app=${mark}`]);
     reload();
+    // the research made of it is the one worked on now, whatever folder the installer was started in
+    const made = ctx.knownTrees().find((k) => !before.has(k.root));
+    if (made && (await run(["trees", "use", made.root], true)) === 0) goTo(ctx, ctx.uiLang(), made.root);
   }
   // First time on this computer: the wizard. Installed again over settings kept from before (the installer started
   // strom): what the setup puts here, by what is here
@@ -138,6 +163,7 @@ export async function runMenu(ctx: Context, run: Run): Promise<void> {
     // (a return measured from here: not the time spent in what was chosen)
     if (timingShown) restartTiming();
     reload();
+    ctx.followGone();
     const lang = ctx.uiLang();
     const t = (key: UIKey, values: Record<string, string | number> = {}) => ui(lang, key, values);
     // strom updated while this menu is open (the installer, npm, another window): said once — the menu is never ended
@@ -731,7 +757,7 @@ async function pickTree(ctx: Context, run: Run, lang: string): Promise<void> {
   } catch {
     here = undefined;
   }
-  const at = known.findIndex((k) => k.root === here);
+  const at = known.findIndex((k) => here !== undefined && sameFolder(k.root, here));
   // a research a newer strom wrote: listed, said to be locked (by whom)
   const lockedBy = (root: string) => {
     const by = newerTree(root, ctx.env)?.params?.by;
@@ -751,6 +777,8 @@ async function pickTree(ctx: Context, run: Run, lang: string): Promise<void> {
   if (i === undefined || i === at) return;
   if (i < known.length) {
     await run(["trees", "use", known[i]!.root], true);
+    // (one a newer strom wrote is chosen too: the menu says why it does not open)
+    goTo(ctx, lang, known[i]!.root);
     return;
   }
   if (i === packAt) {
@@ -773,18 +801,25 @@ async function pickTree(ctx: Context, run: Run, lang: string): Promise<void> {
   if (i === movedAt) {
     const answer = (await ctx.ask(ui(lang, "ui.trees.moved.ask"))).trim();
     if (!answer || answer === "0") return;
-    const dropped = droppedPaths(answer).map((p) => path.resolve(ctx.cwd, expandHome(p, ctx.env)));
-    await run(["trees", "use", dropped.length === 1 ? dropped[0]! : path.resolve(ctx.cwd, expandHome(answer, ctx.env))]);
+    const dropped = droppedPaths(answer).map((p) => path.resolve(ctx.startedIn, expandHome(p, ctx.env)));
+    const code = await run(["trees", "use", dropped.length === 1 ? dropped[0]! : path.resolve(ctx.startedIn, expandHome(answer, ctx.env))]);
+    ctx.settings.reload();
+    if (code === 0 && ctx.settings.config.currentTree) goTo(ctx, lang, ctx.settings.config.currentTree);
     await partsPause(ctx, lang);
     return;
   }
   if (i === unpackAt) {
     const answer = (await ctx.ask(ui(lang, "ui.unpack.file"))).trim();
     if (!answer || answer === "0") return;
-    const resolve = (p: string) => path.resolve(ctx.cwd, expandHome(p, ctx.env));
+    const resolve = (p: string) => path.resolve(ctx.startedIn, expandHome(p, ctx.env));
     const dropped = droppedPaths(answer).map(resolve);
     const file = dropped.length === 1 && fs.existsSync(dropped[0]!) ? dropped[0]! : resolve(answer);
+    const before = ctx.settings.config.currentTree;
     await run(["unpack", file]);
+    // unpacked, it is the one worked on (strom unpack); not unpacked: nothing changed
+    ctx.settings.reload();
+    const now = ctx.settings.config.currentTree;
+    if (now && now !== before) goTo(ctx, lang, now);
     await partsPause(ctx, lang);
     return;
   }
@@ -793,5 +828,6 @@ async function pickTree(ctx: Context, run: Run, lang: string): Promise<void> {
   const made = await createTree(ctx, run, lang, name);
   if (!made) return;
   await run(["trees", "use", made], true);
+  if (!goTo(ctx, lang, made)) return;
   if (agentReady(ctx, Tree.open(made, ctx.env).config)) await run(["chat"]);
 }

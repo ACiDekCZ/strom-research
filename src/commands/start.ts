@@ -835,7 +835,10 @@ register(
         throw new StromError("the menu is for a person at a terminal — none here", { exitCode: EXIT.needsInput, code: "menu.no-terminal", hint: "strom (orientation) — or strom --json" });
       const { runMenu } = await import("../cli/menu.ts");
       const { main } = await import("../cli/main.ts");
-      await runMenu(ctx, (argv, quiet) => main(argv, quiet ? { ...ctx.io, stdout: () => undefined } : ctx.io, ctx.env, ctx.cwd));
+      ctx.io.menu = true;
+      // the menu of a tree named outright (strom menu --tree): what it starts works on that one too
+      const env = () => (ctx.treeFlag && ctx.hasTree() ? { ...ctx.env, STROM_TREE: ctx.locateTree()! } : ctx.env);
+      await runMenu(ctx, (argv, quiet) => main(argv, quiet ? { ...ctx.io, stdout: () => undefined } : ctx.io, env(), ctx.cwd));
       return { text: "" };
     },
   },
