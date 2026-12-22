@@ -789,10 +789,10 @@ tylko listy **Dla obdarowanych**, tylko do odczytu; listy robocze nie są widocz
 - **Polecamy** na pasku narzędzi (z symbolem pierwszej listy dla obdarowanych i liczbą osób; na telefonie wiersz
   **Polecamy obejrzeć (n)** w arkuszu **Więcej**) otwiera panel **Polecamy obejrzeć**: dla każdej listy nazwa,
   notatka i osoby z latami i notatką; kliknięcie osoby przesuwa drzewo i otwiera panel osoby.
-- **Obejrzyj N osób ▶** uruchamia oprowadzanie: karta na dole pokazuje listę, „2 z 7”, imię i nazwisko, lata,
+- **Oprowadzanie po N osobach ▶** uruchamia oprowadzanie: karta na dole pokazuje listę, „2 z 7”, imię i nazwisko, lata,
   notatkę o osobie (przy pierwszej osobie listy także notatkę listy), a przy osobie na kilku listach „także”
   z pozostałymi symbolami. Każdy krok ustawia osobę w centrum i rozwija jej gałąź; **‹ Poprzednia**, **Następna ›**,
-  **Zakończ oprowadzanie** (← → i Esc). Koniec przywraca centrum tam, gdzie było.
+  **Koniec oprowadzania** (← → i Esc). Koniec przywraca centrum tam, gdzie było.
 - **Kolejność:** listy dla obdarowanych według nazwy, osoby w kolejności listy (ręczne sortowanie,
   [A11.4](#A11.4)); osoba na kilku listach tylko raz, przy pierwszej.
 - **W Prezencie** przy osobie stoi też jej pokrewieństwo z obdarowanym („pradziadek stryjeczny Terezy”), obliczone
@@ -803,8 +803,56 @@ tylko listy **Dla obdarowanych**, tylko do odczytu; listy robocze nie są widocz
 - **Obsługa:** szczegóły listy → **Prezent** → **Dla obdarowanych (prezent i tryb przeglądania)**; w trybie
   przeglądania **Polecamy**.
 - **Obowiązuje od:** aplikacja 3.39.0
+- **Od aplikacji 3.40.0:**
+  - **kolejność:** w aplikacji z Prezentu listy stoją w kolejności, którą wybrał darczyńca
+    ([A7.9.3](A7-book-pages-and-export.md#A7.9.3)), a panel to mówi („…, w kolejności wybranej przez darczyńcę.”).
+    Tryb przeglądania trzyma kolejność list w danych; w edycji listy są dalej według nazwy;
+  - panel z kilkoma listami oferuje oprowadzanie po każdej liście osobno i także **Oprowadzanie po wszystkich · n ▶**;
+    oprowadzanie pamięta, gdzie się skończyło ([A11.11.6](#A11.11.6));
+  - plik w trybie przeglądania zaczyna się wprowadzeniem z polecanymi listami ([A9.9.4](A9-using-the-app.md#A9.9.4));
+    ⭐ **Polecamy** po zamknięciu wprowadzenia na chwilę się wyróżni.
 
 <!-- zdroj: app:da1e3412 src/ui/person-list-alert-ui.ts (recommend: jen isBrowse, tourSteps: seznamy v pořadí alertLists, osoba jednou s notes všech, listNote u první), src/person-list-alerts.ts alertIndex mode browse (jen gift) · app:3b635a9e src/gift-alerts.ts (V3 relations při tvorbě), startAlertTour (konec vrátí obdarovaného), D3 vztah ne ve vlastním stromu · strings.ts lists.alert.recommend, recommendAria, recommendTitle, recommendRow, recommendLead, tourStart, tourEnd, tourPrev, tourNext, tourClose, tourAlso, tourPos · ZADANI_DEV_seznam-upozornit.md §11, §14 · dirigent:prace/1217-app-189-u4 (pořadí prohlídky = pořadí panelu: pro obdarované, pak podle názvu) -->
+
+<!-- zdroj 3.40.0: app:dfa25986 src/person-list-alerts.ts (pořadí podle režimu: prohlížení pořadí dat, úpravy podle názvu), src/ui/person-list-alert-ui.ts (řádek seznamu s vlastní prohlídkou, tourAll) · strings.ts lists.alert.recommendLead, tourAll · app:06caefdd src/ui/rec-light.ts (⭐ po zavření úvodu) · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ -->
+
+<a id="A11.11.6"></a>
+### A11.11.6 Oprowadzanie po listach i kontynuacja
+
+Oprowadzanie po polecanych osobach ([A11.11.5](#A11.11.5)) idzie po jednej liście albo po wszystkich i pamięta, gdzie
+się skończyło.
+
+- **Zakres:** panel **Polecamy obejrzeć** z kilkoma listami ma przy każdej liście **Oprowadzanie ▶** (oprowadzanie
+  tylko po tej liście) i główny przycisk **Oprowadzanie po wszystkich · n ▶**; z jedną listą **Oprowadzanie po
+  N osobach ▶**. Karta oprowadzania wymienia swoją listę przyciskiem z ▾ (**Lista oprowadzania**): wybiera
+  **Wszystkie listy · n** albo jedną listę (menu, na telefonie arkusz). Pod nim „1 z n” i pasek z częścią za każdą
+  listę wybranego zakresu.
+- **Karta:** imię i nazwisko, lata, pokrewieństwo (w Prezencie), notatka listy i osoby; notatka dłuższa niż 4 wiersze
+  (na telefonie 2) jest zwinięta z **Cała notatka** / **Krócej**. **Otwórz osobę** i **Opowieść** (gdy osoba ją ma)
+  otwierają okno nad kartą; karta się chowa i po zamknięciu okna wraca na tym samym kroku. **Mniejsza karta** zwija
+  kartę do jednego wiersza (‹ › ⌃), **Większa karta** z powrotem. Ostatni krok ma jedyne główne **Koniec
+  oprowadzania**; w pliku w trybie przeglądania także **Co jeszcze tu można ›** z powrotem do wprowadzenia
+  ([A9.9.4](A9-using-the-app.md#A9.9.4)).
+- **Klawisze i gesty:** ← → oraz PageUp PageDown (poprzednia, następna), Home End (pierwsza, ostatnia), Esc (zamyka
+  warstwy po jednej, potem oprowadzanie); nie nad oknami, menu i polami. Na telefonie przesunięcie palcem.
+- **Kontynuacja:** gdzie oprowadzanie się skończyło, pamięta ta przeglądarka dla drzewa i zakresu (jedna lista albo
+  wszystkie). Panel potem proponuje „Ostatnio do osoby N.” z **Dalej od N ▶** i **Od początku**; oprowadzanie
+  uruchomione od początku ma na karcie **Dalej od N**. Proponowane jest tylko miejsce za pierwszą i przed ostatnią
+  osobą; koniec przy ostatniej osobie miejsce zapomina. Miejsce trzyma osoba; gdy w zakresie już jej nie ma, jej
+  pozycja; inaczej nic nie jest proponowane.
+- **W trakcie oprowadzania:** kliknięcie osoby w panelu lub znacznika listy na karcie drzewa przesuwa oprowadzanie na
+  tę osobę (osoba spoza zakresu przełącza na wszystkie listy).
+- **Odnośnik do oprowadzania:** adres aplikacji z `#tour=<lista>` lub `#tour=all` uruchamia oprowadzanie, gdy tylko
+  drzewo jest narysowane, bez wprowadzenia, i usuwa go z adresu; nieznana lista otwiera aplikację jak bez niego. Takie
+  odnośniki ma list przewodni Prezentu ([A7.9.4](A7-book-pages-and-export.md#A7.9.4)).
+- **Telefon i tablet:** karta stoi nad dolnym paskiem, na telefonie najwyżej 40 % wysokości z paskiem w jednym wierszu
+  (**Koniec** · ‹ · **Następna ›**) i ⭐ z liczbą na górnym pasku; na telefonie trzymanym poziomo karta jest panelem
+  po prawej.
+- **Obsługa:** w trybie przeglądania ⭐ **Polecamy** → **Polecamy obejrzeć** → **Oprowadzanie ▶**, **Oprowadzanie po
+  wszystkich · n ▶**, **Dalej od N ▶**, **Od początku**; na karcie przycisk listy z ▾.
+- **Obowiązuje od:** aplikacja 3.40.0
+
+<!-- zdroj: app:dfa25986 src/ui/person-list-alert-ui.ts (řádek seznamu tourList, tourAll, tlačítko seznamu s ▾ menu / list na telefonu, tourScopeAll, pruh po seznamech), src/browse-start.ts tourHashScope (#tour=<seznam>|all, neznámý nic), person-list-alert-ui.ts (spuštění po nakreslení, adresa odebrána) · app:3fc1954f src/person-list-alerts.ts AlertTourPlace, parseAlertTourPlaces, alertTourPlaceIndex (osoba, jinak index, jinak nic), alertTourResumeIndex (po první a před poslední), src/ui/person-list-alert-ui.ts tourPlacesKey (localStorage na strom), tourResumeOf, karta (openPerson, story.readerTitle, tourNoteMore 4/2 řádky, tourMin/tourMax, poslední krok tourEnd, klávesy ← → PageUp PageDown Home End Esc, přejetí, inert pod oknem, telefon 40vh, na šířku panel vpravo) · app:06caefdd browseStart.whatNext na posledním kroku souboru · strings.ts lists.alert.tourStart, tourAll, tourList, tourScopeAll, tourScopeHead, tourResume, tourResumeLink, tourRestart, tourLast, tourNoteMore, tourNoteLess, tourMin, tourMax, tourEnd, tourEndShort, openPerson · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ · dirigent:prace/1221-app-darek-pruvodce (ZADANI_DEV_prohlidka-seznamu.md) -->
 
 <a id="A11.12"></a>
 ## A11.12 Lista od agenta

@@ -634,7 +634,28 @@ ZIP `Rodokmen – <jméno> – <rok>.zip` má uvnitř složku `Rodokmen – <jm�
   - Chráněná žijící osoba v seznamu Dárku není. Poznámka seznamu nebo osoby, která jmenuje chráněnou žijící osobu
     stromu (jménem nebo P-číslem), se vynechá a krok 6 to řekne („Poznámka seznamu … skrytá – jmenuje chráněnou
     žijící osobu.“).
+- **Od aplikace 3.40.0:**
+  - vybrané seznamy v oddílu **Upozornění** jdou seřadit tlačítky **Výš** a **Níž** (nově zaškrtnutý seznam přijde
+    na konec; na telefonu jsou tlačítka pod detailem seznamu): „V tomto pořadí se seznamy ukážou v aplikaci i na
+    úvodní stránce.“ V tomto pořadí je nese balíček i souhrn v kroku 6 a ukáže je aplikace v balíčku
+    ([A11.11.5](A11-lists-of-people.md#A11.11.5));
+  - **Detail karet** pro aplikaci v balíčku: **Kompaktní**, **Normální**, **Podrobná**, **Matriční**, **Jako ve stromu**
+    a **Vlastní…** („Typ karet už zvolený v prohlížeči obdarovaného zůstane.“). **Vlastní…** otevře v kroku vlastní
+    obrazovku **Karty v aplikaci** se stejným nastavením jako **Nastavení** → **Karta osoby**: typy karet, fotka na
+    kartě (zobrazení, velikost, tvar, umístění), náhled, údaje vlastní karty, délka data a vzhled karty, a k tomu
+    **Rozestupy** diagramu (**Normální**, **Husté**; „Aplikace v balíčku se s nimi otevře; rozestupy už zvolené v
+    prohlížeči obdarovaného zůstanou.“). Začne od posledního vlastního nastavení Dárku tohoto stromu, jinak od nastavení
+    aplikace. **Hotovo**, ‹ v hlavičce, **Zpět** v patičce nebo Esc vrátí do kroku; **Nastavení karet…** obrazovku
+    otevře znovu;
+  - nastavení karet aplikace dárce se nezmění („Jen pro tento balíček: nastavení karet aplikace zůstane beze změny.“).
+    Aplikace v balíčku otevře karty s vlastním nastavením; obdarovaný je může přepnout. Volba se pamatuje pro osobu
+    a strom; Dárek pro dalšího obdarovaného téhož stromu začne na **Vlastní…** s posledním nastavením, když je měl
+    poslední balíček, jinak na **Podrobná**; řádek hromadného Dárku ([A7.9.5](#A7.9.5)) může mít vlastní;
+  - výřez a ochrana žijících platí bez ohledu na karty: chráněný žijící ukáže jen to, co mu ponechá ochrana z kroku 3
+    ([A7.9.2](#A7.9.2)).
 
+<!-- zdroj rozestupy a předvolba: app:b7fdb71e src/ui/gift-tree-ui.ts giftCardSpacingRow, gift-prev (Zpět zavře vlastní obrazovku), src/gift-memory.ts loadGiftLastCustom (@lastCards), src/gift-tree.ts view.treeSpacing · strings.ts spacing.*, giftTree.pkg.customSpacingScope -->
+<!-- zdroj 3.40.0: app:dfa25986 src/ui/gift-tree-ui.ts (Výš/Níž v kroku 4, nově zaškrtnutý na konec, telefon pod detailem), src/gift-alerts.ts (pořadí výběru do balíčku a souhrnu), src/person-list-alerts.ts (prohlížení drží pořadí dat) · strings.ts giftTree.alert.moveUp, moveDown, orderNote · app:4832e491 src/gift-tree.ts GIFT_CARDS (compact, normal, detailed, register, tree, custom), src/ui/gift-tree-ui.ts giftCardsSub, giftCardsScreen, src/gift-memory.ts @cardLook (staré a vadné → Podrobná), giftCardView · test gift-package.test.ts (chráněný žijící s Vlastní… = Podrobná) · strings.ts giftTree.pkg.cardsH, cardsNote, asTree, custom, customEdit, customH, customNote, customDone, cardDensity.* · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ · dirigent:prace/_drobnosti/app.md ř. 551 -->
 <!-- zdroj 3.39.0: app:3b635a9e src/gift-alerts.ts (výběr: gift předvybrané, nepamatuje se; packageLists jen vybrané jako pevné, automatický ve stavu při vytvoření; bez chráněných; poznámka jmenující chráněnou jménem nebo P-číslem vynechána; souhrn osoba jednou), src/ui/gift-tree-ui.ts (oddíl Upozornění v kroku 4, souhrn v kroku 6, Opravit v seznamu) · src/person-lists-data.ts withoutAgentWork · strings.ts giftTree.alert.head, kindGift, kindWork, count, omitted, autoSaved, note, none, noneLink, review, leftOut, noteHidden, personNotesHidden, fix · ZADANI_DEV_seznam-upozornit.md §13, §16 · dirigent:spec/189 K1.6, K1.7 -->
 <!-- zdroj 3.37.0: app:001ec1a6 src/ui/gift-tree-ui.ts (krok 4 reliability), src/gift-memory.ts reliability, src/gift-package.ts · app:c87c1c87, b13eda85 src/gift-tree.ts giftSourcesTakenIds · strings.ts giftTree.pkg.reliability, reliabilityHint · dirigent:spec/167 §4 -->
 
@@ -668,7 +689,15 @@ ZIP `Rodokmen – <jméno> – <rok>.zip` má uvnitř složku `Rodokmen – <jm�
   prohlédnout**: za každý seznam symbol, název a poznámka, pak nejvýš 5 osob s roky, vztahem k obdarovanému
   a poznámkou osoby, jméno s odkazem na stránku osoby. Další osoby „a další N v aplikaci“, na konci **Prohlédnout
   v aplikaci ›**. Bez vybraného seznamu oddíl není.
+- **Od aplikace 3.40.0:**
+  - seznamy stojí v pořadí, které dárce zvolil ([A7.9.3](#A7.9.3)). S aplikací v balíčku má každý seznam odkaz
+    **Prohlídka seznamu v aplikaci ›**: otevře aplikaci rovnou v prohlídce toho seznamu, bez úvodu
+    ([A11.11.6](A11-lists-of-people.md#A11.11.6));
+  - vedle karty aplikace a v tištěné části stojí oddíl **V aplikaci**: osoba se otevře klepnutím nebo klikem, mapa,
+    časová osa, vějíř (a domy, mají-li výřez domy s číslem), doporučené seznamy pod ⭐ v liště a že se tam nic omylem
+    nezmění; úvod ([A9.9.4](A9-using-the-app.md#A9.9.4)) se znovu otevře v menu **Akce**, na telefonu v listu **Více**.
 
+<!-- zdroj 3.40.0: app:dfa25986 src/gift-cover.ts (odkaz #tour=<seznam> jen s aplikací, pořadí dárce) · test gift-alerts-189.test.ts · app:06caefdd, 679f9aac src/gift-cover.ts inAppHtml (inApp1–inApp4, domy jen s domem s číslem, ⭐ jen se seznamem) · strings.ts giftTree.cover.recommendListGo, inAppH, inApp1, inApp2, inApp3, inApp4, browseStart.menuIntro -->
 <!-- zdroj 3.39.0: app:3b635a9e src/gift-cover.ts recommendSectionHtml (COVER_LIST_PEOPLE 5, cardYears, alertRelations, alertPages, recommendMore jen s aplikací, recommendGo), src/gift-package.ts alertPages · strings.ts giftTree.cover.recommendH, recommendMore, recommendGo · ZADANI_DEV_seznam-upozornit.md §15 · dirigent:spec/189 K1.7 -->
 <!-- zdroj 3.37.0: app:001ec1a6 src/gift-cover.ts (oddíl #znacky, outputLegendHtml) · strings.ts giftCover.marksLead · dirigent:spec/167 §4 -->
 

@@ -1,5 +1,5 @@
-// `strom check` — does the evidence hold together? Findings are either
-// errors (block the automatic commit) or warnings.
+// `strom check` — does the evidence hold together? Findings are errors (block the automatic commit), warnings (to look
+// into) or hints (leads, "info": never blocking, never counted as warnings).
 
 import { streetPlaces } from "./streetfix.ts";
 import { streetsOf, withoutPrepositions } from "./streets.ts";
@@ -19,9 +19,14 @@ import { longNames, NAME_WORDS_MAX } from "./participants.ts";
 import { sameStrongIds } from "./originalids.ts";
 import { twoPeople } from "./quality.ts";
 import { isCensus } from "./labelkind.ts";
+import { treeChecks, type TreeFinding } from "./treechecks.ts";
+import { imagePageFixes } from "./imagepagefix.ts";
+import { wantedBooks } from "./imagelist.ts";
+import { ALT_BIRTH_DIFFERS, ALT_DEATH_DIFFERS, SAME_NAME_SIBLING, SIBLINGS_TOO_CLOSE, SURNAME_AS_HUSBAND } from "./quality.ts";
 
 export interface Finding {
-  level: "error" | "warn";
+  /** error blocks the automatic commit; warn is to look into; info is a lead (a hint), neither blocking nor a warning. */
+  level: "error" | "warn" | "info";
   code: string;
   message: string;
   id?: string;
@@ -212,6 +217,41 @@ export function check(tree: Tree): Finding[] {
       params: { person: f.person, date: f.date, events: f.events.join(",") },
     });
 
+  // 5i. what the Strom app's validation finds too (spec 196): an alternative birth or death of another date, siblings
+  // of one name, a mother's children born too close (warnings), a woman of her husband's surname (a lead, info) — the
+  // person marks one "not an error" as in the app; no task is made of them
+  for (const f of treeChecks(tree)) out.push(treeFinding(f));
+
+  // 5j. sources of a scan linking their book at the archive, not the image the entry is on (1221: the Strom app opens
+  // the book's first image): those whose image's page strom knows for certain — strom fixes sets them right, as the
+  // person decides (a warning); the rest a lead only (no image number, no page of the book known around it): the page
+  // written once somebody has it open in the archive's viewer, no task made of them; the person's own never said
+  const pages = imagePageFixes(tree);
+  const sure = pages.fixes;
+  const unsure = pages.left.filter((l) => l.why !== "user");
+  if (sure.length)
+    out.push({
+      level: "warn",
+      code: "image-pages",
+      id: sure[0]!.source,
+      count: sure.length,
+      message: `${sure.length} source${sure.length === 1 ? " links" : "s link"} the book at the archive, not the image the entry is on — strom knows the image's page`,
+      hint: "strom fixes show image-pages",
+    });
+  // a book whose page at the archive lists its images (MZA, in a browser): its list noted once gives them their page
+  const lists = unsure.length ? wantedBooks(tree).filter((b) => !b.why).length : 0;
+  if (unsure.length)
+    out.push({
+      level: "info",
+      code: "book-address",
+      id: unsure[0]!.source,
+      count: unsure.length,
+      message: `${unsure.length} source${unsure.length === 1 ? " links" : "s link"} the book at the archive, not the image the entry is on — its page not known for certain (no image number, or no page of the book's images known around it)`,
+      hint: lists
+        ? `the list of images of ${lists === 1 ? "1 book" : `${lists} books`} noted once from ${lists === 1 ? "its" : "their"} page at the archive gives them their page: strom recordset pages (the books, the cost; --tasks the person's instructions for the agent)`
+        : 'nothing to do now; once the image\'s page is open in the archive\'s viewer: strom source edit S… --url "<the image\'s page>" --reason "…" (strom fixes show image-pages lists them)',
+    });
+
   // 6. counters are ahead of every ID on disk
   const counters = readJsonIfExists<Record<string, number>>(path.join(tree.dataDir, "_counters.json")) ?? {};
   for (const id of [...seen.keys(), ...eventOwner.keys()]) {
@@ -222,6 +262,53 @@ export function check(tree: Tree): Finding[] {
   }
 
   return out;
+}
+
+/** The code, the words for the agent and the level of a finding of the checks the Strom app makes too (spec 196). */
+const TREE_CHECKS: Record<string, { code: string; level: "warn" | "info"; says: (f: TreeFinding) => string; verify: string }> = {
+  [ALT_BIRTH_DIFFERS]: {
+    code: "alt-birth",
+    level: "warn",
+    says: (f) => `${f.persons[0]} has another birth date (${f.subject}) than the main one: ${f.detail}`,
+    verify: "verify which record is right; a misreading is corrected, two real records stay as alternatives",
+  },
+  [ALT_DEATH_DIFFERS]: {
+    code: "alt-death",
+    level: "warn",
+    says: (f) => `${f.persons[0]} has another death date (${f.subject}) than the main one: ${f.detail}`,
+    verify: "verify which record is right; a misreading is corrected, two real records stay as alternatives",
+  },
+  [SAME_NAME_SIBLING]: {
+    code: "same-name-sibling",
+    level: "warn",
+    says: (f) => `${f.persons.join(" and ")} are siblings of one given name and the elder is not known dead before the younger's birth: ${f.detail}`,
+    verify: "look for the elder's death or burial before the younger's birth, or whether one is someone else's child",
+  },
+  [SIBLINGS_TOO_CLOSE]: {
+    code: "siblings-too-close",
+    level: "warn",
+    says: (f) => `${f.persons.join(" and ")} are children of one mother born less than nine months apart: ${f.detail}`,
+    verify: "verify both births in the records — a misread date, or a child of another mother",
+  },
+  [SURNAME_AS_HUSBAND]: {
+    code: "surname-as-husband",
+    level: "info",
+    says: (f) => `${f.persons.join(" and ")}: the wife has her husband's surname and no father in the tree (${f.detail}) — maybe her married name, not her birth name`,
+    verify: "look for her birth name in the marriage record",
+  },
+};
+
+function treeFinding(f: TreeFinding): Finding {
+  const c = TREE_CHECKS[f.kind]!;
+  const dismiss = `strom quality dismiss ${f.kind} ${f.persons.join(" ")}${f.subject ? ` --subject ${f.subject}` : ""}`;
+  return {
+    level: c.level,
+    code: c.code,
+    id: f.persons[0],
+    message: c.says(f),
+    hint: `${c.verify} (strom person show ${f.persons[0]}); the user can mark it no error: ${dismiss}`,
+    params: { kind: f.kind, persons: f.persons.join(","), ...(f.subject ? { subject: f.subject } : {}), detail: f.detail },
+  };
 }
 
 /** People with two or more censuses (CENS, or EVEN named a census) of one date: the person, the date, the events. */

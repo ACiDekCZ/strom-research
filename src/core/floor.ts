@@ -138,11 +138,18 @@ export function listWords(lang: string, n: Pick<FloorNote, "list" | "browserOnly
   return n.browserOnly && n.list === "restricted" ? ui(lang, "ui.archive.level.browserOnly") : levelWords(lang, n.list);
 }
 
+function floorSourceWords(lang: string, n: FloorNote): string {
+  return n.by === "person" ? ui(lang, "ui.archive.floor.by.person") : n.by === "agent" ? ui(lang, "ui.archive.floor.by.agent") : n.connector ? ui(lang, "ui.archive.floor.by.connector", { name: n.connector }) : ui(lang, "ui.archive.floor.by.record");
+}
+
 /** One floor in the person's words: what strom keeps since when and why, what strom's list says. */
 export function floorLine(lang: string, n: FloorNote): string {
-  const source =
-    n.by === "person" ? ui(lang, "ui.archive.floor.by.person") : n.by === "agent" ? ui(lang, "ui.archive.floor.by.agent") : n.connector ? ui(lang, "ui.archive.floor.by.connector", { name: n.connector }) : ui(lang, "ui.archive.floor.by.record");
-  return ui(lang, "ui.archive.floor", { title: n.title, host: n.host, level: levelWords(lang, n.floor, false, ["floor"]), date: n.at ? humanDay(n.at, lang) : "–", source, checked: n.checked ? humanDay(n.checked, lang) : "–", list: listWords(lang, n) });
+  return ui(lang, "ui.archive.floor", { title: n.title, host: n.host, level: levelWords(lang, n.floor, false, ["floor"]), date: n.at ? humanDay(n.at, lang) : "–", source: floorSourceWords(lang, n), checked: n.checked ? humanDay(n.checked, lang) : "–", list: listWords(lang, n) });
+}
+
+/** Under the item's own line (which names the archive, the level and its terms): only since when, why, when checked (1219). */
+export function floorSince(lang: string, n: FloorNote): string {
+  return ui(lang, "ui.archive.floor.on", { date: n.at ? humanDay(n.at, lang) : "–", source: floorSourceWords(lang, n), checked: n.checked ? humanDay(n.checked, lang) : "–" });
 }
 
 /** What to do about it, in the person's words: what still holds it (to be changed there first), else who decides and how. */

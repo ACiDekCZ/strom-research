@@ -9,7 +9,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { hostPace, politeGet, robotsVerdict, NetError } from "../../src/core/net.ts";
-import { CENSUS_WAYS, censusWayFloor, knownDisallow, knownPaceMs, readPack, shippedTerms, strictestEntry, within, type KnownTerms } from "../../src/core/knownterms.ts";
+import { CENSUS_WAYS, censusWayFloor, isDownloadPath, knownDisallow, knownPaceMs, readPack, shippedTerms, strictestEntry, within, type KnownTerms } from "../../src/core/knownterms.ts";
 import { censusDay, censusHoldings } from "../../src/core/census.ts";
 import { assetPath } from "../../src/core/assets.ts";
 import { termsText } from "../../src/core/archiveasks.ts";
@@ -404,4 +404,19 @@ test("the list: GOV by CompGen's reply (2026-12-13) — Mini-GOV recommended, sa
   const level = archiveLevel(settings(), { url: "https://gov.genealogy.net/item/show/LHOTA_X", readOnly: true });
   assert.equal(level.level, "restricted");
   assert.equal(allows(level, "catalogue").ok, false, "only a person's browser goes there");
+});
+
+test("the list: an archive's name is its name alone — what of it strom asks is said in its scope (1219)", () => {
+  for (const a of readPack(assetPath("archives.json"))) {
+    assert.doesNotMatch(a.name ?? "", /\(its /u, `${a.host}: ${a.name}`);
+  }
+  const list = readPack(assetPath("archives.json"));
+  assert.deepEqual(["commons.wikimedia.org", "www.wikidata.org"].map((h) => list.find((x) => x.host === h)?.name), ["Wikimedia Commons", "Wikidata"]);
+});
+
+test("a download address strom's list names is no page of an image: only its host, only its paths (1221)", () => {
+  assert.equal(isDownloadPath("aron.vychodoceskearchivy.cz", "/api/aron/referencedfiles/0a1b2c3d"), true);
+  assert.equal(isDownloadPath("aron.vychodoceskearchivy.cz", "/api/aron/file/0a1b2c3d"), true);
+  assert.equal(isDownloadPath("aron.vychodoceskearchivy.cz", "/apu/0a1b2c3d/dao/4e5f/file/6a7b"), false, "the viewer's page");
+  assert.equal(isDownloadPath("example.org", "/api/aron/referencedfiles/0a1b2c3d"), false, "another host");
 });

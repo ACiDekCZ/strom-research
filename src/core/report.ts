@@ -766,7 +766,7 @@ export function checkArea(tree: Tree): Record<string, unknown> {
   let warnings = 0;
   for (const f of check(tree)) {
     if (f.level === "error") errors++;
-    else warnings++;
+    else if (f.level === "warn") warnings++;
     const key = `${f.level}:${/^[a-z0-9._-]{1,60}$/i.test(f.code) ? f.code : "other"}`;
     byCode[key] = (byCode[key] ?? 0) + (f.count ?? 1);
   }

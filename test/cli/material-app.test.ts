@@ -15,7 +15,7 @@ import { Tree } from "../../src/core/tree.ts";
 import { create } from "../../src/core/records.ts";
 import { material } from "../../src/core/material.ts";
 import { decodeImage, encodeImage } from "../../src/image/index.ts";
-import { halves, jpegWithOrientation, makePdf } from "../image-samples.ts";
+import { halves, jpegWithOrientation, makePdf, makeTiff } from "../image-samples.ts";
 import type { Input, Task } from "../../src/core/model.ts";
 
 const opts = { skip: !hasGit || process.platform === "win32" };
@@ -26,7 +26,7 @@ const read = (f: string) => fs.readFileSync(path.join(fixtures, f));
 
 function request(method: string, url: string, body?: Buffer, headers: Record<string, string> = {}): Promise<{ status: number; body: Buffer; headers: http.IncomingHttpHeaders }> {
   return new Promise((resolve, reject) => {
-    const req = http.request(url, { method, headers: { ...(body ? { "Content-Length": String(body.length) } : {}), ...headers } }, (res) => {
+    const req = http.request(url, { method, agent: false, headers: { ...(body ? { "Content-Length": String(body.length) } : {}), ...headers } }, (res) => {
       const chunks: Buffer[] = [];
       res.on("data", (d: Buffer) => chunks.push(d));
       res.on("end", () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks), headers: res.headers }));
@@ -179,11 +179,18 @@ test("the material written from the app: people added and taken off all or nothi
     // a size not offered, a content unknown, a file not on this computer
     assert.deepEqual([(await request("GET", `${info.url}/media/${jpg}?thumb=100`)).status, json(await request("GET", `${info.url}/media/${jpg}?thumb=100`)).code], [400, "thumb.size"]);
     assert.equal((await request("GET", `${info.url}/media/${"0".repeat(64)}?thumb=256`)).status, 404);
-    // a kind with no preview here: the app shows its icon
+    // a GIF has one too (1220: before, none); a kind with no preview here: the app shows its icon
+    assert.ok(status.features.includes("material.thumb.kinds"));
     const gif = Buffer.concat([Buffer.from("GIF89a"), Buffer.from([1, 0, 1, 0, 0, 0, 0, 0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0x44, 1, 0, 0x3b])]);
     const g = await put(gif, "obrázek.gif");
     assert.equal(g.status, 200, g.body.toString());
-    const r = await request("GET", `${info.url}/media/${sha(gif)}?thumb=256`);
+    const gt = await request("GET", `${info.url}/media/${sha(gif)}?thumb=256`);
+    assert.equal(gt.status, 200, gt.body.toString());
+    assert.deepEqual([decodeImage(new Uint8Array(gt.body)).width, decodeImage(new Uint8Array(gt.body)).height], [1, 1]);
+    const sound = Buffer.concat([Buffer.from("RIFF\x24\0\0\0WAVEfmt ", "latin1"), Buffer.alloc(32)]);
+    const s = await put(sound, "hlas.wav");
+    assert.equal(s.status, 200, s.body.toString());
+    const r = await request("GET", `${info.url}/media/${sha(sound)}?thumb=256`);
     assert.deepEqual([r.status, json(r).code], [415, "thumb.type"]);
     const shared = path.join(w.home, "shared");
     const stored = fs.readdirSync(path.join(shared, "media"), { recursive: true }).map(String).find((n) => n.includes(sha(read("png-bw.png"))));
@@ -191,11 +198,18 @@ test("the material written from the app: people added and taken off all or nothi
     const gone = await request("GET", `${info.url}/media/${sha(read("png-bw.png"))}?thumb=256`);
     assert.deepEqual([gone.status, json(gone).code], [410, "media.gone"]);
 
-    // two writes at the same moment: one written, the other asked again later (409, Retry-After)
+    // two writes at the same moment: the second waits for the first and is written in its turn, never refused (21. 12.)
     const [x, y] = await Promise.all([post(`${info.url}/material/assign`, { files: [c], add: ["P0001"] }), post(`${info.url}/material/assign`, { files: [d], add: ["P0001"] })]);
-    const statuses = [x.status, y.status].sort();
-    assert.deepEqual(statuses, [200, 409]);
-    const refusedOne = x.status === 409 ? x : y;
+    assert.deepEqual([x.status, y.status], [200, 200], `${x.body.toString()} ${y.body.toString()}`);
+    const both = json(await request("GET", `${info.url}/material`));
+    for (const f of [c, d]) assert.ok(both.files.find((g: { id: string }) => g.id === f).persons.includes("P0001"), f);
+    // …asked while the other is written longer than the app waits: asked again later (409, Retry-After)
+    w.env.STROM_APP_WAIT_MS = "0";
+    await w.ok(["live", "stop"]);
+    const again = (await w.ok(["live", "start", "--json"])).json as { url: string };
+    const [u, v] = await Promise.all([post(`${again.url}/material/assign`, { files: [c], add: ["P0002"] }), post(`${again.url}/material/assign`, { files: [d], add: ["P0002"] })]);
+    assert.deepEqual([u.status, v.status].sort(), [200, 409]);
+    const refusedOne = u.status === 409 ? u : v;
     assert.equal(json(refusedOne).code, "material.busy");
     assert.ok(Number(refusedOne.headers["retry-after"]) > 0);
     assert.equal((await w.ok(["check", "--json"])).json.ok, true);
@@ -379,4 +393,68 @@ test("every write of the app's answers the head after it and its parent, the hea
     await w.ok(["live", "stop"]);
     w.cleanup();
   }
+});
+
+// found 2026-12-21 (1221): a TIFF strom does not read (LZMA) that the system's converter cannot convert either gave the
+// bridge's 500 thumb.failed; no preview of this kind here is 415 thumb.type (the app shows its icon), nothing kept
+test("a preview of a TIFF neither strom nor the system's converter reads: 415 thumb.type from the bridge and the command, nothing kept", opts, async () => {
+  const w = new World();
+  await w.ok(["setup", "--yes"]);
+  await w.ok(["init", "Archiv", "--mode", "archive"]);
+  w.cwd = w.treeDir("Archiv");
+  const bin = path.join(w.dir, "converters");
+  fs.mkdirSync(bin);
+  for (const c of ["sips", "magick"]) fs.writeFileSync(path.join(bin, c), "#!/bin/sh\necho 'Error: Cannot extract image from file' >&2\nexit 1\n", { mode: 0o755 });
+  w.env.PATH = `${bin}${path.delimiter}${w.env.PATH ?? process.env.PATH ?? ""}`;
+  w.env.STROM_LIVE_POLL_MS = "100";
+  const lzma = makeTiff(halves(8, 8));
+  const dv = new DataView(lzma.buffer);
+  const dir = dv.getUint32(4, true);
+  for (let i = 0; i < dv.getUint16(dir, true); i++) if (dv.getUint16(dir + 2 + i * 12, true) === 259) dv.setUint16(dir + 2 + i * 12 + 8, 34925, true);
+  const tiff = Buffer.from(lzma);
+  const info = (await w.ok(["live", "start", "--json"])).json;
+  try {
+    const put = await request("PUT", `${info.url}/media/${sha(tiff)}`, tiff, { ...app, "X-Strom-Name": encodeURIComponent("Lhota sken – Žofie.tif") });
+    assert.equal(put.status, 200, put.body.toString());
+    const r = await request("GET", `${info.url}/media/${sha(tiff)}?thumb=256`);
+    assert.deepEqual([r.status, json(r).code], [415, "thumb.type"], r.body.toString());
+    const cli = await w.run(["media", "thumb", sha(tiff), "--px", "128", "--json"]);
+    assert.notEqual(cli.code, 0);
+    assert.equal(cli.json.code, "thumb.type", cli.out);
+    const thumbs = path.join(w.cwd, ".strom", "thumbs");
+    assert.deepEqual(fs.existsSync(thumbs) ? fs.readdirSync(thumbs) : [], [], "no preview, no work folder");
+  } finally {
+    await w.ok(["live", "stop"]);
+    w.cleanup();
+  }
+});
+
+// found on Windows 2026-12-22: a person's Czech research said of a WebP "could not be converted for reading: Exception
+// calling "Wait" with "1" argument(s)…"
+test("a WebP this computer does not convert: a person reads a sentence in the research's language, a program the same code", opts, async () => {
+  const w = new World();
+  await w.ok(["setup", "--yes"]);
+  await w.ok(["init", "Archiv", "--mode", "archive"]);
+  w.cwd = w.treeDir("Archiv");
+  const bin = path.join(w.dir, "converters");
+  fs.mkdirSync(bin);
+  for (const c of ["sips", "magick", "dwebp"]) fs.writeFileSync(path.join(bin, c), "#!/bin/sh\necho 'Exception calling \"Wait\" with \"1\" argument(s)' >&2\nexit 1\n", { mode: 0o755 });
+  w.env.PATH = `${bin}${path.delimiter}${w.env.PATH ?? process.env.PATH ?? ""}`;
+  const webp = read("pic.webp");
+  const file = path.join(w.dir, "Lhota – Žofie.webp");
+  fs.writeFileSync(file, webp);
+  await w.ok(["intake", file]);
+  const args = ["media", "thumb", sha(webp), "--px", "128"];
+  const program = await w.run([...args, "--json"]);
+  assert.equal(program.json.code, "thumb.type", program.out);
+  const said: Record<string, RegExp> = { cs: /obrázek WebP se na tomto počítači nepodařilo převést.*originál zůstává/u, en: /a WebP picture could not be converted on this computer.*the original stays/u, de: /WebP-Bild ließ sich auf diesem Computer nicht umwandeln.*das Original bleibt/u, pl: /obrazu WebP nie udało się przekształcić.*oryginał pozostaje/u };
+  const config = path.join(w.cwd, "strom.json");
+  for (const [lang, text] of Object.entries(said)) {
+    fs.writeFileSync(config, JSON.stringify({ ...JSON.parse(fs.readFileSync(config, "utf8")), lang }, null, 2));
+    const r = await w.run(args);
+    assert.notEqual(r.code, 0);
+    assert.match(r.err, text, lang);
+    assert.doesNotMatch(r.err + r.out, /Exception/u, lang);
+  }
+  w.cleanup();
 });

@@ -19,12 +19,16 @@ import { formatOf, withoutExif } from "../image/index.ts";
 import { pdfScans } from "../image/pdf.ts";
 
 /** How a HEIC photo or a PDF becomes JPEG here. */
-export type Converter = "sips" | "winrt" | "heif-convert" | "magick" | "pdfkit" | "windows-pdf" | "pdftoppm";
+export type Converter = "sips" | "winrt" | "heif-convert" | "magick" | "pdfkit" | "windows-pdf" | "pdftoppm" | "dwebp";
 
 export interface Ways {
   heic?: Converter;
   /** A PDF drawn by the system: any PDF (a PDF of scans is read by strom itself everywhere). */
   pdf?: Converter;
+  /** Another picture strom does not decode itself (WebP, a kind of TIFF it does not read), for its preview. */
+  picture?: Converter;
+  /** A WebP alone (dwebp, where nothing converts any picture). */
+  webp?: Converter;
 }
 
 /** Pages of a PDF made for one reading at most (a longer one: the pages asked, so many at a time). */
@@ -58,14 +62,18 @@ export function waysHere(env: Env, platform: NodeJS.Platform = process.platform,
   const has = (cmd: string) => !!which(cmd, env, platform);
   const ways: Ways = {};
   if (platform === "darwin") {
-    if (has("sips")) ways.heic = "sips";
+    if (has("sips")) ways.heic = ways.picture = "sips";
     if (has("osascript")) ways.pdf = "pdfkit";
   } else if (platform === "win32") {
     if (has("powershell")) {
       if (heifCodecs(env, run)) ways.heic = "winrt";
       ways.pdf = "windows-pdf";
+      // Windows' own decoders: WebP in Windows 10 (1809) and 11, TIFF always
+      ways.picture = "winrt";
     }
   }
+  if (!ways.picture && has("magick")) ways.picture = "magick";
+  if (!ways.picture && has("dwebp")) ways.webp = "dwebp";
   if (!ways.heic && has("heif-convert")) ways.heic = "heif-convert";
   if (!ways.heic && has("magick")) ways.heic = "magick";
   if (!ways.pdf && has("pdftoppm")) ways.pdf = "pdftoppm";
@@ -256,6 +264,27 @@ function convertCommand(how: Converter, file: string, out: string, env: Env, run
   if (how === "magick") return run("magick", [file, "-auto-orient", "-quality", "92", out], o);
   // paths through the environment: any script, any accent, nothing to quote
   return run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", WINRT_HEIC], { env: { ...env, STROM_IN: file, STROM_OUT: out }, timeout: CONVERT_MS });
+}
+
+/**
+ * A picture strom does not decode itself (a WebP; a TIFF of a kind tiff.ts does not read) converted by the system into
+ * `outDir`, for a preview: the JPEG or PNG made (its first frame or page). Throws a StromError `read.type` where nothing
+ * here converts it, `read.convert` when the conversion fails. The original is never changed.
+ */
+export function pictureToReadable(file: string, kind: "webp" | "tiff", outDir: string, opts: { env: Env; platform?: NodeJS.Platform; run?: Run }): string {
+  const platform = opts.platform ?? process.platform;
+  const run = opts.run ?? spawn;
+  const name = path.basename(file);
+  const ways = waysHere(opts.env, platform, run);
+  const how = ways.picture ?? (kind === "webp" ? ways.webp : undefined);
+  if (!how) throw new StromError(`${name}: a ${kind.toUpperCase()} picture cannot be converted on this computer — the original stays as it is`, { code: "read.type", params: { file: name } });
+  const out = path.join(outDir, how === "dwebp" ? "picture.png" : "picture.jpg");
+  const o = { env: opts.env, timeout: CONVERT_MS };
+  // the first frame or page alone
+  const r = how === "dwebp" ? run("dwebp", [file, "-o", out], o) : how === "magick" ? run("magick", [`${file}[0]`, "-auto-orient", "-quality", "92", out], o) : convertCommand(how, file, out, opts.env, run);
+  const made = r.status === 0 && fs.existsSync(out) ? formatOf(head(out)) : "unknown";
+  if (made !== "jpeg" && made !== "png") throw convertError(name, firstLine(r.stderr || r.stdout) || `${how} gave no picture`);
+  return out;
 }
 
 function firstLine(s: string): string {

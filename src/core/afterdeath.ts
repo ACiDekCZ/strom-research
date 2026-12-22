@@ -1,5 +1,5 @@
 // A person named alive after their death (spec 021 K4.3): an event of the person (but the burial, the cremation, the
-// probate and the will) or a marriage of theirs dated certainly after their death — the dates read as loosely as each
+// probate, the will, an exhumation — spec 196 K5.1 — and an alternative record of the death, as the app leaves them out) or a marriage of theirs dated certainly after their death — the dates read as loosely as each
 // is written (core/gdate.ts dateMonths: "ABT 1857" against "1858" is none), as the Strom app reads them. strom check
 // warns of each (after-death, never blocking a commit); the plan of a research raises a task to look into it. What the
 // person marked "not an error" (quality/dismissed.json: eventAfterDeath / weddingAfterDeath with the event's year) is
@@ -11,6 +11,7 @@ import { dismissedLookup, EVENT_AFTER_DEATH, MARR_AFTER_DEATH } from "./quality.
 import { phrase } from "./phrases.ts";
 import { update } from "./records.ts";
 import { researchPeople } from "./frontier.ts";
+import { altRecordOf, isExhumation } from "./labelkind.ts";
 import type { Citation, Event, Family, Person, Research, Task } from "./model.ts";
 import type { Tree } from "./tree.ts";
 
@@ -62,7 +63,7 @@ export function afterDeath(tree: Tree, marked = false): AfterDeath[] {
     if (!death) continue;
     deaths.set(p.id, death);
     for (const e of p.events) {
-      if (AFTER_BY_NATURE.has(e.kind) || !written(e) || !certainlyBefore(death.date, e.date)) continue;
+      if (AFTER_BY_NATURE.has(e.kind) || isExhumation(e) || altRecordOf(e) === "DEAT" || !written(e) || !certainlyBefore(death.date, e.date)) continue;
       const year = earliestYear(e.date)!;
       if (lookup?.(EVENT_AFTER_DEATH, [p.id], year)) continue;
       out.push({ kind: EVENT_AFTER_DEATH, person: p.id, event: e, death, year });

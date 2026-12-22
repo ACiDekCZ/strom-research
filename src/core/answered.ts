@@ -74,6 +74,18 @@ export function answeredOf(tree: Tree, t: Task, starts?: SessionStarts): Answere
   };
 }
 
+/**
+ * The answer the task holds, its words whole (NFC, up to ANSWER_MAX: what the person wrote) — for setting it right
+ * without losing what the queue's label leaves out (GET /tasks/<T…>/answer, 1219). `at` is the `expect` of an edit.
+ */
+export function answerWhole(tree: Tree, t: Task, starts?: SessionStarts): (Omit<Answered, "text" | "cut"> & { task: string; whole: string }) | undefined {
+  const held = answeredOf(tree, t, starts);
+  const a = held && lastWords(t);
+  if (!held || !a) return undefined;
+  const { text: _text, cut: _cut, ...rest } = held;
+  return { task: t.id, ...rest, whole: (a.whole ?? a.answer ?? "").normalize("NFC") };
+}
+
 /** How long after its file from the Strom app woke a task the app's text is still taken as its answer (spec 185 V4). */
 export const AFTER_FILE_MS = 10 * 60_000;
 

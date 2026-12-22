@@ -594,7 +594,7 @@ Teprve když porušení platí v celém rozsahu, je to nález. Výjimkou jsou m�
 | **Matka při narození dítěte mladší 16 let** / **… starší 45 let** | k ověření | od aplikace 3.27.0, viz níže |
 | **Otec při narození dítěte mladší 18 let** / **… starší 60 let** | k ověření | od aplikace 3.27.0, viz níže |
 | **Událost datovaná před narozením** | k ověření | |
-| **Událost datovaná po úmrtí** | k ověření | kromě: Pohřeb, Kremace, Závěť, Pozůstalostní řízení |
+| **Událost datovaná po úmrtí** | k ověření | kromě: Pohřeb, Kremace, Exhumace (od aplikace 3.40.0), Závěť, Pozůstalostní řízení |
 | **Dítě narozené po smrti matky** | chyba | víc než 1 měsíc po smrti; jen vlastní rodiče |
 | **Dítě narozené dlouho po smrti otce** (… **rodiče**, pohlaví neznámé) | k ověření | víc než 10 měsíců |
 | **Svatba datovaná před narozením partnera** | chyba | |
@@ -622,8 +622,68 @@ Teprve když porušení platí v celém rozsahu, je to nález. Výjimkou jsou m�
 - **Platí od:** aplikace 1.0.0 (věk rodičů); 1.4.0 (události); 1.7.0 (data a úmrtí); dítě po smrti rodiče
   neznámého pohlaví 3.10.0; čtyři výjimky po úmrtí 3.17.0 (dřív jen pohřeb); mírnější meze věku rodičů a sňatku
   a zapsaný věk 3.27.0
+- **Od aplikace 3.40.0 (výzkum 1.45.0):**
+  - **Exhumace** je typ události ([A2.7](A2-loading-a-family-tree.md#A2.7)). Po úmrtí nálezem není, ani když přišla
+    ze souboru jiného programu bez typu. `strom check` výzkumu ji po úmrtí také nehlásí;
+  - alternativní záznam narození a úmrtí ([A5.3.1](#A5.3.1)) a sourozenci ([A5.3.2](#A5.3.2)) mají vlastní nálezy.
 
+<!-- zdroj 3.40.0: app:ed9c045b src/types.ts LifeEventType exhumation, src/validation.ts AFTER_DEATH_EVENT_TYPES (+exhumation), app:7fa27502 src/ged-parser.ts bareExhumation (1 EVEN Exhumace bez TYPE), strings.ts events.types.exhumation · research:dd13c277, cf04a686 src/core/labelkind.ts isExhumation, src/core/afterdeath.ts · CHANGELOG.cs.md 3.40.0 „Exhumace“, výzkum 1.45.0 „Exhumace“ · dirigent:spec/196 K5.1 -->
 <!-- zdroj: app:src/validation.ts:493 checkAgePlausibility MIN_PARENT_AGE MAX_PARENT_AGE, :863 checkDateConsistency MAX_LIFESPAN_YEARS CHILD_MARRIAGE_YEARS PARTNER_AGE_GAP_YEARS POSTHUMOUS_FATHER_MONTHS AFTER_DEATH_EVENT_TYPES, :120 checkLifeEvents · monthRange, certainlyBefore · research:src/core/afterdeath.ts AFTER_BY_NATURE · strings.ts treeManager.val* · 3.27.0: app:59a8eed0 src/validation.ts MOTHER_MIN_AGE 16, MOTHER_MAX_AGE 45, FATHER_MIN_AGE 18, FATHER_MAX_AGE 60, checkParentAgeLimits (gender female/male, parentRelTypes biological, jen když není parentYoungerThanChild/parentTooYoung/parentTooOld), ageSpan (< > → null; ~ approxAgeBetween), spanText, MARRIAGE_MIN_YEARS 16 (else za childMarriage), checkRecordedAges SLACK_YEARS 2 (Partnership.ages, deathAge, birthAge), src/dates.ts recordedAgeGap, ageRangeBetween · strings.ts treeManager.valMotherTooYoung16, valMotherTooOld45, valFatherTooYoung18, valFatherTooOld60, valMarriageUnder16, valRecordedAgeMismatch, validationWarnings, countWarnings, summaryErrors · spec 073 §7.6 · CHANGELOG.cs.md 3.27.0 -->
+
+<a id="A5.3.1"></a>
+### A5.3.1 Alternativní záznam narození nebo úmrtí
+
+Osoba může mít vedle narození nebo úmrtí ještě událost **Narození (alternativní záznam)** či **Úmrtí (alternativní
+záznam)**: druhé narození nebo úmrtí ze souboru GEDCOM, nebo obě hodnoty ze sloučení. Když datum alternativního
+záznamu nemůže být datem hlavního údaje, je to nález **Alternativní záznam narození s jiným datem** (…
+**úmrtí** …), k ověření.
+
+- **Hranice:**
+  - data se porovnávají jako dny, které mohou znamenat, stejně volně jako v [A5.3](#A5.3) („asi“ ± 2 roky, „před“
+    a „po“ 20 let, rozsah do svého konce). Nález je jen tam, kde se nepřekrývají: „1850“ a „12. 3. 1850“ nález
+    nedají, „12. 3. 1850“ a „14. 3. 1850“ ano;
+  - bez data hlavního údaje nebo alternativního záznamu nález není. Není ani tam, kde má výzkum k tomu údaji osoby
+    otevřený rozpor: ten už rozdíl ukazuje ([R5.6](R5-conflicts.md#R5.6));
+  - jeden nález na každý nejdřívější rok alternativních dat; řádek ukazuje obě data („* 1850 / 1852“);
+  - alternativní záznam se nehlásí jako **Událost datovaná před narozením** ani **po úmrtí**;
+  - popisek alternativního záznamu se pozná v kterémkoli jazyce aplikace.
+- **Ve výzkumu:** `strom check` dává totéž varování; za alternativní záznam bere i druhé narození nebo úmrtí ve
+  výzkumu.
+- **Co s nálezem jde udělat:** opravit údaj, nebo **Není chyba** ([A5.7](#A5.7)). Pohled **Tabulka** označí datum
+  narození nebo úmrtí.
+- **Ovládání:** **Kontrola stromu** › **Chyby v datech** ([A5.11.1](#A5.11.1)).
+- **Platí od:** aplikace 3.40.0 s výzkumem 1.45.0
+
+<!-- zdroj: app:5a9d8a1e src/validation.ts checkAltRecords, altRecordOf, altRecordLabels (gedcomNotes.altBirth/altDeath en/cs/de/pl), dayRange, checkDateConsistency (alt !== 'birth' / 'death'), qualityFinding (rok), src/ui/table-view/table-checks.ts issueTargets (bDate, dDate) · strings.ts treeManager.valAltBirthDiffers, valAltDeathDiffers, gedcomNotes.altBirth, altDeath · research:7d220c3e, 8fa29bc0 src/core/treechecks.ts altRecords (e.kind === kind i altRecordOf), src/core/quality.ts ALT_BIRTH_DIFFERS · test/fixtures/quality/cases.json · dirigent:spec/196 K1.1, K1.3 -->
+
+<a id="A5.3.2"></a>
+### A5.3.2 Sourozenci stejného jména a sourozenci narození blízko sebe
+
+Dva nálezy k ověření hledají mezi vlastními sourozenci, co bývá chybou zápisu nebo dvěma zápisy jednoho dítěte.
+
+- **Sourozenci se stejným křestním jménem (starší bez úmrtí před narozením mladšího):** sourozenci se stejným celým
+  křestním jménem, z nichž starší nemá úmrtí, nebo zemřel jistě až po narození mladšího. Příklad: Josef Horák *1801
+  bez úmrtí a Josef Horák *1809 je nález; Josef *1801 †1802 a Josef *1803 ne.
+- **Sourozenci narození méně než 9 měsíců od sebe (stejná matka):** dvě děti téže matky, jejichž data narození jsou
+  jistě méně než 9 kalendářních měsíců od sebe. Rozdíl nejvýš 2 dny jsou dvojčata, nález není.
+- **Hranice:**
+  - sourozenci jsou děti aspoň jednoho společného vlastního rodiče (bez typu vztahu nebo vlastní). Adoptivní,
+    nevlastní a pěstounský vztah sourozence nedělá; zástupná osoba není rodičem ani sourozencem;
+  - jméno se porovnává bez velikosti písmen a diakritiky. Rok narození se bere jako u možné duplicity
+    ([A5.6](#A5.6)): narození, bez něj křest, bez něj úmrtí s věkem. Starší musí být jistě starší; dvojice, která
+    může být možnou duplicitou, tento nález nedá. Neslučitelné pohlaví nález nedá. Úmrtí je datum úmrtí, bez něj
+    pohřeb nebo kremace s datem;
+  - u matky se počítá jen datum narození s měsícem, bez „asi“, „před“, „po“ a bez rozsahu. Samotný rok nebo křest
+    nález nedají. Posuzuje se každá dvojice dětí, ne jen sousední;
+  - řádek nálezu ukazuje roky narození („* 1801 / * 1809“; z křtu „~“, z úmrtí „†“ s věkem) nebo data narození
+    obou.
+- **Ve výzkumu:** `strom check` dává obě varování; za vlastní dítě bere i dítě s neurčeným vztahem k rodiči.
+- **Co s nálezem jde udělat:** opravit údaj, sloučit osoby ([A5.6.3](#A5.6.3)), nebo **Není chyba** ([A5.7](#A5.7)).
+  Pohled **Tabulka** označí jména, nebo data narození obou.
+- **Ovládání:** **Kontrola stromu** › **Chyby v datech** ([A5.11.1](#A5.11.1)).
+- **Platí od:** aplikace 3.40.0 s výzkumem 1.45.0
+
+<!-- zdroj: app:5a9d8a1e src/validation.ts ownChildrenByParent (rel bez typu nebo biological, bez zástupných), checkSameNameSiblings, sameNameSiblingPair (givenNameKey, gendersCompatible, birthYears, STAND_IN_YEARS_SLACK, deathRecord, bornDate, certainlyBefore), checkSiblingsTooClose (gender female, month, bez qualifier/end/period, SIBLING_MIN_MONTHS 9, TWIN_DAYS 2, addMonths, každá dvojice), src/ui/table-view/table-checks.ts issueTargets (name, bDate) · strings.ts treeManager.valSameNameSibling, valSiblingsTooClose · research:8fa29bc0 src/core/treechecks.ts sameNameSiblings, siblingsTooClose (relationTo birth|unknown) · dirigent:spec/196 K2.1, K2.2, K3.1; prace/1219-vyzkum-196-u3 Výsledek „Rozdíly proti aplikaci“ -->
 
 <a id="A5.4"></a>
 ## A5.4 Prameny, přílohy a sloučení při importu
@@ -689,6 +749,29 @@ původní soubor importovat znovu jako nový strom.
   Duchovní zapsaný jako kmotr se hlásí.
 
 <!-- zdroj: app:src/godparents.ts:48 NAME_PARTICLES, :54 NAME_PREFIXES, :80 participantName, :117 CLERGY_WORDS, :121 MIDWIFE_WORDS, :134 attendsByOffice · strings.ts treeManager.valRecurringGodparentByName -->
+
+<a id="A5.5.2"></a>
+### A5.5.2 Rodné příjmení po manželovi
+
+Žena, jejíž rodné příjmení je stejné jako příjmení manžela, a která nemá ve stromu otce, dostane stopu **Rodné
+příjmení může být příjmení po manželovi (otec není ve stromu)**. Je to vodítko, ne chyba: příjmení po sňatku mohlo
+být zapsané jako rodné, a otec, podle kterého by se ověřilo, chybí.
+
+- **Hranice:**
+  - příjmení je stejné, nebo je ženským tvarem manželova podle pravidel tvarů stromu (Horák → Horáková)
+    ([A4.5](A4-surnames-and-families.md#A4.5)). Porovnává se bez velikosti písmen a diakritiky;
+  - svazek je nebo byl manželstvím (i rozvedeným); partneři bez sňatku stopu nedají;
+  - otec je vlastní rodič, který je muž; zástupná osoba otcem není;
+  - jedna stopa na každého takového manžela; řádek ukazuje obě příjmení („Horáková ~ Horák“);
+  - stopa je ve **Stopy** (úroveň info): nepočítá se mezi chyby ani nálezy k ověření a nedává doporučený krok.
+- **Ve výzkumu:** `strom check` ji ukáže zvlášť jako tip, nikdy jako varování. Ženské tvary výzkum bere podle svých
+  pravidel tvarů jmen, ne podle pravidel stromu.
+- **Co s nálezem jde udělat:** doplnit rodné příjmení ([A4.6](A4-surnames-and-families.md#A4.6)) nebo otce, nebo
+  **Není chyba** ([A5.7](#A5.7)). Pohled **Tabulka** označí jméno a rodné příjmení.
+- **Ovládání:** **Kontrola stromu** › **Chyby v datech** › **Stopy**.
+- **Platí od:** aplikace 3.40.0 s výzkumem 1.45.0
+
+<!-- zdroj: app:5a9d8a1e src/validation.ts checkSurnameAsHusband (married|divorced, female + male, surnameKey NFC, feminineFormIn, hasFather: rel bez typu nebo biological, male, ne isPlaceholder; 'info'; jen bez opts.summary), src/surnames.ts surnameKey, src/ui/table-view/table-checks.ts issueTargets (name, birthSurname) · strings.ts treeManager.valSurnameAsHusband · research:8fa29bc0 src/core/treechecks.ts surnameAsHusband (surnameForms, foldText; partners/separated ne), src/core/check.ts (info, tip zvlášť) · CHANGELOG výzkum 1.45.0 „Kontroly jako v aplikaci Strom“ · dirigent:spec/196 K4.1, rozhodnutí 19. 12.; prace/1219-vyzkum-196-u3 „Rozdíly proti aplikaci“ -->
 
 <a id="A5.6"></a>
 ## A5.6 Možná duplicitní osoba
@@ -835,16 +918,21 @@ osoby**.
     i domů jako počítač ([S5.18](S5-phone.md#S5.18)). Export **Ke sdílení s ostatními**
     s režimem **Plná data** a celým stromem nese značky a soubor načtený zpět do Stromu je vrátí
     ([S6.6](S6-tree-from-another-program.md#S6.6)); soubor z výzkumu je dál nenese.
+  - **Od aplikace 3.40.0 (výzkum 1.45.0):** předmět u alternativního záznamu narození nebo úmrtí
+    ([A5.3.1](#A5.3.1)) je nejdřívější rok jeho data; u sourozenců ([A5.3.2](#A5.3.2)) a rodného příjmení po
+    manželovi ([A5.5.2](#A5.5.2)) jen osoby. Výzkum tyto značky respektuje stejně: `strom check` je nehlásí.
 - **Ovládání:** v řádku nálezu **Není chyba** / **Jsou to dvě osoby**, 6 s nabídka **Vrátit**. Seznam
   **Označeno jako není chyba: n** pod nálezy (od aplikace 3.33.0 na konci **Chyby v datech** ve zprávě
   [A5.1](#A5.1)), u každé značky datum nebo **Označeno ve výzkumu**, tlačítko **Vrátit**
   · terminál: `strom quality list`, `strom quality dismiss possibleDuplicate P… P…`,
-  `strom quality dismiss eventAfterDeath P… --subject 1861`, `strom quality undo …`. Značku zapisuje jen člověk, nikdy
+  `strom quality dismiss eventAfterDeath P… --subject 1861`, `strom quality dismiss sameNameSibling P… P…` (od
+  výzkumu 1.45.0), `strom quality undo …`. Značku zapisuje jen člověk, nikdy
   agent.
 - **Platí od:** aplikace 3.17.0 (výzkum 1.22.0)
 
 <!-- zdroj: app:c34a8e7a src/quality-dismiss.ts QUALITY_HOUSE_FEATURE quality.house (persons [], subject = id domu), qualityReleaseHouseMarks · src/ged-lists.ts _STROM_NOTERR (noErrMarks, jen soubor) · src/ui/import-export.ts wholeFile · research:9e415881, 1d553cdc src/core/live.ts quality.house, src/core/apprecords.ts (_STROM_NOTERR projde, značky jen /quality) · dirigent:prace/1207-app-168-u4 (e2e e4562735: značka domu houseNoLocation až do dat zařízení) · spec/168 O1 -->
 <!-- zdroj: app:src/validation.ts:1415 qualityFinding (3.27.0: marriageUnder16 rok, recordedAgeMismatch field + rok) · src/ui/table-view/table-bubble.ts · src/quality-dismiss.ts:47 sanitizeQualityDismissed, :152 dismissalFor, :186 dismissBody, mergeResearchMarks, carryOverTreeDecisions, dismissalsWithin · src/quality-bridge.ts:74 dismissReply · src/ui/quality-ui.ts:155 flushQuality, :257 readQualityMarks · src/data.ts:1674 dismissQualityFinding · src/ui/tree-stats.ts:104 DISMISS_TOAST_MS (3.33.0: app:988b0f86 src/ui/tree-health-errors-ui.ts DISMISS_TOAST_MS, qualityDismissedHtml) · 3.33.0: app:63230199 src/ui/tree-health-errors-ui.ts qualityMarkWhat (houseNumbersOverlap, houseNoLocation: id domu · čísla, houseTitle), app:35ac39dd qualityMarkWhat (marriageOrderClash: pořadí jako klíč) · strings.ts treeManager.notAnError, twoPeople, dismissedRow, sentToResearch, waitingForResearch, appOnly, markedInResearch · research:src/commands/quality.ts PERSON · src/core/afterdeath.ts -->
+<!-- zdroj 3.40.0: app:5a9d8a1e src/validation.ts qualityFinding (altBirthDiffers/altDeathDiffers: rok), src/ui/tree-health-errors-ui.ts qualityMarkWhat (dated) · research:8fa29bc0 src/commands/quality.ts (altBirthDiffers / altDeathDiffers --subject, sameNameSibling, siblingsTooClose, surnameAsHusband), src/core/quality.ts · dirigent:spec/196 „Všechny nové nálezy jde označit“ -->
 
 <a id="A5.8"></a>
 ## A5.8 Přehled stromu → Kvalita dat
@@ -1512,6 +1600,8 @@ Prověří domy výzkumu.
 - **Výchozí:** doporučená, jen ve stromu s čísly domů; asi 1–2 min na 100 osob.
 - **Ve výzkumu:** `strom house show`; domy ([S10](S10-houses.md)); kontroly domů v aplikaci [A5.10](#A5.10).
 - **Platí od:** aplikace 3.33.0 (výzkum 1.38.0)
+- **Od výzkumu 1.45.0:** úkol z přijatého nálezu se počítá k domům a ve **Frontě** aplikace stojí pod **Domy**
+  (aplikace 3.40.0). <!-- zdroj: research:54b8a35f (nález L → kind house) · app:5b27feee (skupina z taskKind) · CHANGELOG.cs.md 3.40.0, výzkum 1.45.0 -->
 
 <!-- zdroj: research:1b3685e0 assets/method/audit.md L (i „a house with no position“) · src/core/health.ts AUDIT_CATALOG L per100 [1, 2], houses · app:5591f0d7 src/research-health-ai.ts HEALTH_AI_CATALOG L houses · strings.ts health.aiTypes.L (bez domu bez polohy) -->
 

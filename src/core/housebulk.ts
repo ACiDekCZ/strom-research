@@ -7,10 +7,11 @@
 import { UsageError } from "./errors.ts";
 import type { House, Task } from "./model.ts";
 import { findHouse, houseHidden, houseRows, housesOfTask, houseWork, recordOf, townOfTask, type HouseRow } from "./houses.ts";
-import { askHouse, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseEstimate, LOCATE_MAX, locateHouses, measured, surnames, townBegun } from "./houseauto.ts";
+import { askHouse, askHouseExtend, extendCheck, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseEstimate, LOCATE_MAX, locateHand, locateHouses, measured, surnames, townBegun } from "./houseauto.ts";
 import { askHouseStory, houseStoryOf } from "./housestory.ts";
 import { houseLocated } from "./housefind.ts";
 import { locateAgain } from "./housestreet.ts";
+import type { ExtendDir } from "./housewindow.ts";
 import { Settings } from "./config.ts";
 import { actsAsArchive } from "./state.ts";
 import type { Tree } from "./tree.ts";
@@ -49,7 +50,7 @@ export interface BulkPlan {
   estimate: BulkEstimate;
 }
 
-export type BulkKind = "locate" | "request" | "story";
+export type BulkKind = "locate" | "request" | "story" | "extend";
 
 const refOf = (row: HouseRow) => row.id ?? row.key;
 
@@ -184,6 +185,9 @@ export function askHousesLocate(tree: Tree, refs: string[]): { locate: { task: s
           else locate.push({ task: t.id, houses: [id], made: false });
         }
       }
+    // looked for and not found, nothing new known since (house.locate.nonew): the person sets it by hand — its task by
+    // hand there, made where an older strom made none (spec 145 T31 Z3)
+    for (const sk of plan.skipped) if (sk.reasonCode === "house.locate.nonew") locateHand(tree, sk.house);
     return { locate, skipped: plan.skipped };
   });
 }
@@ -369,13 +373,60 @@ export function askHousesStory(tree: Tree, refs: string[]): { tasks: { house: st
   });
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// The history of houses extended (spec 145 T35): the houses whose history was researched, one holder further.
+
+/**
+ * Which houses would have their history extended `dir`: as extendCheck says of each (house.unknown, house.town,
+ * house.unresearched, house.window.none: nothing further that way); one whose task of history is alive: alive. Each
+ * house its own task, as one researched.
+ */
+function planExtend(tree: Tree, refs: string[], rows: HouseRow[], dir: ExtendDir): BulkPlan & { rows: HouseRow[]; aliveRows: HouseRow[] } {
+  const found = lookUp(tree, refs, rows);
+  const skipped = [...found.skipped];
+  const take: HouseRow[] = [];
+  const aliveRows: HouseRow[] = [];
+  for (const row of found.rows) {
+    const check = extendCheck(tree, row, dir);
+    if ("reasonCode" in check) skipped.push({ house: refOf(row), reasonCode: check.reasonCode });
+    else (check.live ? aliveRows : take).push(row);
+  }
+  const est = houseEstimate(tree);
+  const per = { ...est.perHouse, measured: est.perHouse.usd !== undefined };
+  return { houses: take.map(refOf), alive: aliveRows.map(refOf), skipped, tasks: take.length, estimate: times(per, take.length), rows: take, aliveRows };
+}
+
+/**
+ * The history of several houses extended (strom house extend with several houses or --town, the bridge's POST
+ * /houses/extend {houses}): each its task (one alive given back) — on top of the queue in the order asked where `top`,
+ * else in the queue's own order; no agent started. Inside the lock.
+ */
+export function askHousesExtend(tree: Tree, refs: string[], dir: ExtendDir, opts: { top?: boolean } = {}): { tasks: { house: string; task: string; dir: ExtendDir; made: boolean }[]; skipped: BulkSkip[] } {
+  if (actsAsArchive(tree)) throw new UsageError("an archive looks for nothing", { code: "house.archive" });
+  return tree.withTreeLock(() => {
+    const rows = houseRows(tree, { on: true });
+    const plan = planExtend(tree, refs, rows, dir);
+    const order = new Map<string, number>(refs.map((r, i) => [r.normalize("NFC").trim(), i]));
+    const pos = (r: HouseRow) => order.get(r.id ?? "") ?? order.get(r.key) ?? refs.length;
+    const asks = [...plan.rows, ...plan.aliveRows].sort((x, y) => pos(x) - pos(y));
+    const base = Date.now();
+    const tasks: { house: string; task: string; dir: ExtendDir; made: boolean }[] = [];
+    for (let i = asks.length - 1; i >= 0; i--) tasks.unshift(askHouseExtend(tree, refOf(asks[i]!), dir, { top: opts.top === true, at: new Date(base + 2 * (asks.length - i)).toISOString(), rows }));
+    return { tasks, skipped: plan.skipped };
+  });
+}
+
 /**
  * What a request of several houses would do, nothing written (the bridge's preview: true, the terminal's question):
  * the houses, those alive already, those left out and why, the tasks and what they take. request: its groups and the
  * municipalities' skeletons too.
  */
-export function previewHouses(tree: Tree, kind: BulkKind, refs: string[]): BulkPlan & { groups?: string[][]; towns?: number } {
+export function previewHouses(tree: Tree, kind: BulkKind, refs: string[], dir: ExtendDir = "both"): BulkPlan & { groups?: string[][]; towns?: number } {
   const rows = houseRows(tree, { on: true });
+  if (kind === "extend") {
+    const { rows: _r, aliveRows: _a, ...p } = planExtend(tree, refs, rows, dir);
+    return p;
+  }
   if (kind === "locate") {
     const { rows: _r, ...p } = planLocate(tree, refs, rows);
     return p;

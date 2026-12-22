@@ -304,6 +304,10 @@ async function inTerminal(ctx: Context, link: TreeLink, at?: string) {
         const { decideConflict } = await import("../cli/menu-links.ts");
         return end(await decideConflict(ctx, run, treeLang, root, link.id, link.take));
       }
+      if (link.do === "apply") {
+        const { applyConflictLink } = await import("../cli/menu-links.ts");
+        return end(await applyConflictLink(ctx, run, treeLang, root, link.id));
+      }
       // left to the agent: it costs — said and asked first, then the conversation about it
       const say = aboutConflict(root, ctx, link.id);
       if (!say) return said("ui.link.conflict.none", { id: link.id });
@@ -403,7 +407,7 @@ async function inTerminal(ctx: Context, link: TreeLink, at?: string) {
       // the history of a house asked for: the estimate and the person's question here, its task on top, started now if wanted (run.confirm no: neither asked, spec 030 K6.3a)
       if (link.do === "search") {
         const { houseSearch } = await import("../cli/menu-links.ts");
-        return end(await houseSearch(ctx, run, treeLang, root, link.house, link.with ? link.with.split(",") : []));
+        return end(await houseSearch(ctx, run, treeLang, root, link.house, link.with ? link.with.split(",") : [], link.town === "add"));
       }
       // a conversation about the house (spec 145 T2): the agent costs, said and asked first; then strom chat --house
       if (link.do === "chat") {
@@ -843,7 +847,8 @@ register(
       "strom-research://task?…&task=T0007&do=file — a file that came for a waiting task (dragged into the terminal, a short\n" +
       "  note): strom intake <file> --answers T0007, the task back in the queue.\n" +
       "strom-research://conflict?tree=<id>&id=X0007&do=decide|agent — decided by the user (which claim, why) or left to the agent;\n" +
-      "  &take=user|research — the side picked in the app: only confirmed, and why.\n" +
+      "  &take=user|research — the side picked in the app: only confirmed, and why. do=apply — the value a decided conflict\n" +
+      "  chose written into the fact, confirmed (strom conflict apply).\n" +
       "strom-research://hypothesis?tree=<id>&id=H0007&do=decide — the hypothesis decided by the user in the terminal: as proposed\n" +
       "  or otherwise, one with no proposal decided or left open, a decided one's decision changed (the reason asked).\n" +
       "  &variant=B — the variant picked in the app (whose child, which couple only): only confirmed, and why (Enter: the app's\n" +

@@ -697,7 +697,10 @@ berichtigen oder zurücknehmen.
 - **Bedienung:** Terminal: `strom task answer T… --edit "…"`, `strom task answer T… --undo`; App:
   **Warteschlange** › **Antwort ändern**, **Zurücknehmen** ([S4.4.18](S4-research-from-the-app.md#S4.4.18)).
 - **Gilt seit:** Forschung 1.44.0
+- **Ab Forschung 1.45.0:** die App Strom und das Telefon laden vor dem Ändern den ganzen Wortlaut der Antwort,
+  nicht nur den in der Warteschlange gezeigten Anfang ([S4.4.18](S4-research-from-the-app.md#S4.4.18)).
 
+<!-- zdroj 1.45.0: research:1df9c09a GET tasks/<T…>/answer, feature waiting.answer.whole, c6ca1109 i brána zařízení · CHANGELOG.cs.md 1.45.0 „Celá odpověď“ -->
 <!-- zdroj: strom help task answer, strom help task wake (--first) · research 1.44.0 CHANGELOG.cs.md „Odpovědi z aplikace Strom“ (research:4bb83f65) · dirigent:spec/185 -->
 
 <a id="R6.8"></a>

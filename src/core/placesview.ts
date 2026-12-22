@@ -179,6 +179,8 @@ export interface PlaceAsked {
   question: PlaceQuestion;
   forms: string[];
   persons: number;
+  /** The one person, where only one is of the place's forms (a link to them). */
+  person?: string;
   years?: [number, number];
 }
 
@@ -191,11 +193,13 @@ export function placeQuestions(tree: Tree): PlaceAsked[] {
     if (p.retracted || !q) continue;
     const keys = k.ofRecord.get(p.id) ?? [];
     const years = keys.flatMap((x) => k.forms.get(x)?.years ?? []);
+    const persons = new Set(keys.flatMap((x) => [...(k.forms.get(x)?.persons ?? [])]));
     out.push({
       place: p,
       question: q,
       forms: keys.map((x) => k.forms.get(x)!.form),
-      persons: new Set(keys.flatMap((x) => [...(k.forms.get(x)?.persons ?? [])])).size,
+      persons: persons.size,
+      ...(persons.size === 1 ? { person: [...persons][0]! } : {}),
       ...(years.length ? { years: [Math.min(...years), Math.max(...years)] as [number, number] } : {}),
     });
   }

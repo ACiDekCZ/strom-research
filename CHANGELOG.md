@@ -5,6 +5,48 @@ English · [Čeština](CHANGELOG.cs.md) · [Deutsch](CHANGELOG.de.md) · [Polski
 The changes of each version in short. The full notes and the install lines are on
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases).
 
+## 1.45.0
+
+*2026-12-22 · goes with the Strom app 3.40.0.*
+
+- **Answers:** the packing of a research's history gives way to a write, so an answer from the Strom app no longer
+  waits minutes for it; the Strom app and the phone set an answer right from its whole words, not only from the
+  beginning shown in the list; a write of the Strom app that comes while another of its writes holds the research
+  waits for it and is written in its turn, in the order they came.
+- **What waits, clearer:** a question about a place names its people and years on their own; a task for an agent says
+  where to look and when it is done right on its item; the line of an archive's level says only since when, why and
+  when it was checked.
+- **Readers named:** the sessions of the scan readers carry the research's name, the word reader and what they read,
+  instead of no title in the agent's app.
+- **Checks as in the Strom app:** `strom check` makes the tree checks of the Strom app: an alternative birth or death
+  of another date, siblings of one given name, a mother's children born too close; a wife of her husband's surname
+  without a father is a hint shown apart, never a warning; an exhumation is no event after a death, named in any
+  language of the Strom app or with no type.
+- **A decision into the fact:** the value a decided conflict chose is written into its fact by the person
+  (`strom conflict apply`, also from the Strom app); the old value stays in the fact's history.
+- **Houses:** a house's history is researched for the time its family lived there and can be taken one holder further
+  back or forward (`strom house extend`, also from the Strom app). People of a house's history who are not in the
+  tree, found by their surname or written by the agent from a record, are hypotheses only the person decides; their
+  check is a task of its own, and the family can be looked for also in a history already done (`strom house family`),
+  by the name a resident has before what the record says of them, also by the forms of a surname the person made one
+  family. A holder or a resident who is in the tree already is linked to that person, not made a possible family: by
+  itself where the name with the spouse, or with a fact of that person in the house, agrees with one person only (by
+  the name, the municipality and the years alone they are offered as a candidate), or by hand, also from the Strom
+  app, which strom never changes; `strom fixes run house-people` corrects the histories already done and `strom fixes
+  undo house-people` takes it back. A house asked for from the Houses window of the Strom app goes to the top of the
+  queue or waits its turn and can bring its municipality from its facts; a house whose place cannot be found gets one
+  task by hand; a waiting house shows its place in the queue. Fixes: a house's point the research already has is no
+  longer proposed again at every sync; a task from an accepted finding of the check of houses counts with the houses;
+  a house is known by its whole place, and a state is never taken for a municipality.
+- **Sources at their image:** a source read from a scan leads to the image its entry is on, not to the whole book,
+  also for older sources (`strom fixes image-pages`); a book's list of images is noted once from its page at the
+  archive in the agent's browser (`strom recordset pages`), or with no browser from an archive's connector that can
+  locate every image of the book (`strom recordset pages --connector`, which says how far it is after each book);
+  where the archive's link to an image follows from the book's address (SOA Praha, SOA Třeboň, Landesarchiv Berlin),
+  with no list and no agent; also sources with no address of their own, from their book's, and new sources right away.
+- **More previews:** GIF, BMP and TIFF materials (fax scans too) get a preview, WebP ones where the system can
+  convert them; a material without a preview shows its icon in the Strom app.
+
 ## 1.44.0
 
 *2026-12-19 · goes with the Strom app 3.39.0.*

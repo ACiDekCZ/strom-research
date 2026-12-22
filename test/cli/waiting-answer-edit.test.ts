@@ -293,3 +293,49 @@ test("the bridge: a file before its text — X-Strom-Answer-Follows keeps the ta
     w.cleanup();
   }
 });
+
+test("the bridge: GET tasks/<T…>/answer — the answer's words whole (the queue's label holds 200), set right from them nothing lost; 404 answer.none once taken back, task.none (1219)", bridged, async () => {
+  const w = await world();
+  await w.ok(["lang", "cs"]);
+  const info = (await w.ok(["live", "start", "--json"])).json;
+  try {
+    const status = JSON.parse((await get(`${info.url}/status`)).body) as { features: string[]; waiting: { id: string; at: string }[] };
+    assert.ok(status.features.includes("waiting.answer.whole"));
+    const at2 = status.waiting.find((i) => i.id === "T0002")!.at;
+    // longer than the label: Czech, decomposed, Cyrillic, an emoji at the 200th character
+    const words = ("Matrika odpověděla: sňatek Jana Lhotáka v Lhotě 1910, svědci z Лготы. ".repeat(3) + "👨‍👩‍👧 " + "Poznámka k opisu na konci: ověřit faru.".repeat(4)).normalize("NFD");
+    const whole = words.normalize("NFC");
+    assert.ok([...whole].length > ANSWERED_TEXT_MAX);
+    const ok = await post(`${info.url}/waiting/T0002`, JSON.stringify({ do: "answer", text: words, expect: at2 }), app);
+    assert.equal(ok.status, 200, ok.body);
+    const okb = JSON.parse(ok.body);
+    assert.equal(okb.answered.cut, true, "the label cut");
+    const one = await get(`${info.url}/tasks/T0002/answer`);
+    assert.equal(one.status, 200, one.body);
+    const ob = JSON.parse(one.body);
+    assert.deepEqual(ob, { task: "T0002", at: okb.answered.at, givenIn: "app", by: "person", undo: true, whole });
+    assert.equal(JSON.parse((await get(`${info.url}/tasks/t2/answer`)).body).whole, whole, "the ID as people write it");
+    // set right from the whole words: one letter changed, nothing else lost
+    const fixedWords = whole.replace("ověřit faru", "ověřit faru v Lhotě");
+    const fixed = await post(`${info.url}/tasks/T0002/answer`, JSON.stringify({ do: "edit", text: fixedWords, expect: ob.at }), app);
+    assert.equal(fixed.status, 200, fixed.body);
+    const again = JSON.parse((await get(`${info.url}/tasks/T0002/answer`)).body);
+    assert.equal(again.whole, fixedWords);
+    assert.equal(again.at, JSON.parse(fixed.body).answered.at);
+    assert.equal((await task(w, "T2")).answers!.at(-1)!.whole ?? (await task(w, "T2")).answers!.at(-1)!.answer, fixedWords);
+    // the queue's label as before: 200 characters, cut
+    const label = (JSON.parse((await get(`${info.url}/status`)).body).queue as { id: string; answered?: { text: string; cut?: true } }[]).find((q) => q.id === "T0002")!.answered!;
+    assert.deepEqual([[...label.text].length <= ANSWERED_TEXT_MAX, label.cut], [true, true]);
+    // taken back: none waits; no such task
+    assert.equal((await post(`${info.url}/tasks/T0002/answer`, JSON.stringify({ do: "undo", expect: again.at }), app)).status, 200);
+    const gone = await get(`${info.url}/tasks/T0002/answer`);
+    assert.deepEqual([gone.status, JSON.parse(gone.body).code, JSON.parse(gone.body).text], [404, "answer.none", "Úkol nemá odpověď čekající na agenta."]);
+    const none = await get(`${info.url}/tasks/T0099/answer`);
+    assert.deepEqual([none.status, JSON.parse(none.body).code], [404, "task.none"]);
+    // a task never answered (T5)
+    assert.equal(JSON.parse((await get(`${info.url}/tasks/T0005/answer`)).body).code, "answer.none");
+  } finally {
+    await w.ok(["live", "stop"]);
+    w.cleanup();
+  }
+});

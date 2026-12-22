@@ -77,6 +77,56 @@ test("a packing cut short (killed) leaves the history readable and the research 
   w.cleanup();
 });
 
+// found on Windows 2026-12-22: each packing that gave way to a write left its tmp_pack_* (60–75 MB on a large research),
+// removed by git's own gc only after two weeks. A stand-in git (sh): its gc leaves what an ended one leaves.
+test("a packing that gives way to a write leaves none of its temporary files; another's, a pack's and the history stay", { skip: !hasGit || process.platform === "win32" }, async () => {
+  const w = await grown();
+  const objects = path.join(w.cwd, ".git", "objects");
+  const pack = path.join(objects, "pack");
+  const info = path.join(objects, "info");
+  for (const d of [pack, info]) fs.mkdirSync(d, { recursive: true });
+  // there before the packing: not its own
+  const others = ["tmp_pack_other", "tmp_idx_other"].map((f) => path.join(pack, f));
+  for (const f of others) fs.writeFileSync(f, "x");
+  const real = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+  const slow = path.join(w.dir, "slow-git");
+  const atGc = path.join(w.dir, "at-gc");
+  const own = ["tmp_pack_a1", "tmp_idx_a1", "tmp_rev_a1", ".tmp-77-pack-0a1b.pack"];
+  const kept = [".tmp-77-pack-0a1b.idx", "pack-0a1b.keep"];
+  // one more written as it ends: git is waited for
+  fs.writeFileSync(
+    slow,
+    `#!/bin/sh\nif [ "$1" = "gc" ]; then\n  trap 'echo x > "${pack}/tmp_pack_late"; exit 1' TERM\n  for f in ${[...own, ...kept].join(" ")}; do echo x > "${pack}/$f"; done\n  echo x > "${info}/tmp_graph_a1"\n  : > "${atGc}"\n  i=0; while [ $i -lt 600 ]; do sleep 0.1; i=$((i+1)); done\nfi\nexec "${real}" "$@"\n`,
+    { mode: 0o755 },
+  );
+  const child = spawn(process.execPath, [CLI, "compact", "--now", "--json"], { cwd: w.cwd, env: { ...w.env, STROM_GIT: slow }, stdio: ["ignore", "pipe", "ignore"] });
+  let out = "";
+  child.stdout!.on("data", (d: Buffer) => (out += d.toString("utf8")));
+  const ended = new Promise((ok) => child.on("close", ok));
+  try {
+    for (let i = 0; i < 600 && !fs.existsSync(atGc); i++) await new Promise((ok) => setTimeout(ok, 50));
+    assert.ok(fs.existsSync(atGc), "the packing is at its gc");
+    await w.ok(["person", "add", "Žofie /Lhotáková/"]);
+    await ended;
+  } finally {
+    if (child.exitCode === null) child.kill("SIGKILL");
+  }
+  assert.equal(JSON.parse(out).why, "yielded", out);
+  const left = fs.readdirSync(pack);
+  assert.deepEqual(left.filter((f) => /^\.?tmp/.test(f)).sort(), [".tmp-77-pack-0a1b.idx", "tmp_idx_other", "tmp_pack_other"]);
+  assert.ok(left.includes("pack-0a1b.keep"), "a pack's own file stays");
+  assert.ok(!fs.existsSync(path.join(info, "tmp_graph_a1")));
+  assert.match(fs.readFileSync(path.join(w.cwd, ".strom", "tidy.log"), "utf8"), /while git gc packed \(its temporary files removed\)/);
+  assert.ok(fsckOk(w.cwd), "the history whole");
+  // the next packing goes through, the other's files still there
+  assert.equal((await w.ok(["compact", "--now", "--json"])).json.done, true);
+  assert.equal(loose(w.cwd), 0, "packed");
+  for (const f of others) assert.ok(fs.existsSync(f), f);
+  assert.match((await w.ok(["check"])).out, /^ok/);
+  assert.equal((await w.ok(["person", "list", "--json"])).json.total, 4);
+  w.cleanup();
+});
+
 test("packed in the background once the history has grown: after a family tree written", opts, async () => {
   const w = await grown();
   w.env.STROM_COMPACT_MB = "0";

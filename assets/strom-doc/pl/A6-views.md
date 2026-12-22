@@ -706,8 +706,9 @@ osoby, w księdze, na stronach rodu i w prezencie.
 - **Miejsca osoby:** miejsca danych osoby z rokiem: urodzenie, zgon, śluby, rozwody, własne wydarzenia osoby
   i wydarzenia jej związków. Miejsce obrzędu albo dokumentu się nie liczy: **Chrzest**, **Bierzmowanie**,
   **Pierwsza Komunia Święta**, **Bar micwa**, **Bat micwa**, **Święcenia**, **Pochówek**, **Kremacja**, **Testament**,
-  **Postępowanie spadkowe**, **Chrzestny** i **Świadek ślubu**. Osobie bez urodzenia urodzenie zastępuje pierwszy
-  chrzest: z miejscem urodzenia, gdy jest zapisane, w przeciwnym razie z miejscem chrztu.
+  **Postępowanie spadkowe**, **Chrzestny** i **Świadek ślubu**, od aplikacji 3.40.0 także **Ekshumacja**. Osobie bez
+  urodzenia urodzenie zastępuje pierwszy chrzest: z miejscem urodzenia, gdy jest zapisane, w przeciwnym razie
+  z miejscem chrztu.
 - **Lata w miejscu:** od 5 lat przed pierwszą daną w miejscu do 5 lat po ostatniej, najwcześniej od 1600 roku
   i najpóźniej do bieżącego roku. Okres (miejsce zamieszkania od–do) liczy się do swojego ostatniego roku. Osoba może
   w jednym roku żyć w dwóch miejscach.
@@ -748,6 +749,7 @@ osoby, w księdze, na stronach rodu i w prezencie.
 - **Obowiązuje od:** aplikacja 3.36.0
 
 <!-- zdroj: app:b7150631, b37cbd6a, 236607e3, 3b9f2791, d45046d1, 1a84d85b (ověřeno na cc8fc500) · src/history.ts residencePoints (RESIDENCE_KINDS, první křest za narození), LIVED_MARGIN 5, PRESENT_YEARS 30, HISTORY_EARLIEST_YEAR 1600, lifeEndYear, livedSpan, placesInYear, personLived (kraj ze všech míst v letech vazby), livedYearOf (jen v lo–hi), parentResidences (jen rodiče, každý do konce svého života), lifeBounds (lo = narození ?? první údaj), computePersonHistory (každá událost jednou), computeTimelineHistory, computeTimelineDetailHistory · src/events.ts:146 NOT_RESIDENCE_EVENT_TYPES · src/person-page.ts:772 (parents jen mimo chráněnou žijící), historyNoPlace · src/book-blocks.ts:629 historyMax 3 / 6 · src/ui/history-card-ui.ts:323 · src/ui/timeline-detail-ui.ts:631–634 · src/rod-timeline.ts buildRodTimeline (členové a manželé, bez rodičů, chráněná osoba se nepočítá) · strings.ts history.byParents, byParentsNote, stateNoPlace, timeline.detail.secHist, eventTypes.* · CHANGELOG.cs.md 3.36.0 „Dějiny za života“ · dirigent:spec/166 K2.6, N8, N9, D7 -->
+<!-- zdroj 3.40.0: app:ed9c045b src/events.ts NOT_RESIDENCE_EVENT_TYPES (+exhumation), src/ui/table-view/table-events.ts lifeCategory (exhumation → death) · CHANGELOG.cs.md 3.40.0 „Exhumace“ (místo není místem pobytu) -->
 
 <a id="A6.3.9"></a>
 ### A6.3.9 Kolumna imion i nazwisk
@@ -2249,7 +2251,8 @@ Tabela wydarzeń ma wiersz dla każdego wydarzenia drzewa: kto, kiedy, gdzie, w 
   wartością w kolumnie **Wartość**, a komórka **Notatka** jest pusta. Zmiana komórki zmienia każdą kopię wspólnego
   wydarzenia, jak przy **Data** i **Miejsce**.
 - **Chipy:** **Urodzenia i chrzty** (także urodzenie z danych osoby), **Śluby** (także zaręczyny, zapowiedzi,
-  zezwolenie, umowa), **Zgony i pochówki** (także kremacja), **Inne wydarzenia**, **Bez źródła**.
+  zezwolenie, umowa), **Zgony i pochówki** (także kremacja, od aplikacji 3.40.0 także
+  ekshumacja), **Inne wydarzenia**, **Bez źródła**.
 - **Filtr według uczestnika:** kliknięcie imienia uczestnika proponuje „Filtr: chrzestny …” (przy osobie drzewa także
   **Otwórz osobę**). Filtr to chip „Chrzestny: … ×” (Świadek, Celebrans, Obecny) i zastępuje poprzedni filtr
   uczestnika. Osobę drzewa szuka według osoby, zapisane imię według liter bez względu na wielkość, znaki diakrytyczne

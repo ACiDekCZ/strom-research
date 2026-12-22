@@ -1265,6 +1265,9 @@ a co jen ve výzkumu, říká [R6.5](R6-awaiting-action.md#R6.5).
     řádků, u položky jen poslední; vrácení akce řádek smaže. Řádky jsou jen v hlavním okně, ne v samostatném okně
     přehledu ([S4.1.6](#S4.1.6));
   - odkaz `?…&show=waiting&task=T…` otevře položku úkolu s detailem ([S1.2.1](S1-connecting-app-and-research.md#S1.2.1)).
+- **Od aplikace 3.40.0:** pod **Rozhodnutím** v **Přehledu výzkumu** není rámeček „Čeká na“: na co položka čeká,
+  stojí v jednom tlumeném řádku pod jejím nadpisem a „celý výzkum“ jen jednou. Otázka k místu říká, koho a kterých let
+  se týká ([R4.5](R4-places.md#R4.5)). Oddíl končí odkazy **Úkoly pro agenta** ([S4.4.19](#S4.4.19)).
 
 <!-- zdroj: app:4d689f7c src/ui/research-overview-ui.ts (taskNo v meta řádku detailu, waitingDoneGoneEl na vrcholu oddílu, waitingDoneLineEl jen sent v detailu; clearWaitingDone při zavření), src/waiting-done.ts (WAITING_DONE_MAX 20, jedna poznámka na položku, forgetWaitingDone), src/ui/research-waiting-write-ui.ts noteWaitingDone (answered, retried, images při woken, sent) · strings.ts live.waitingTask.taskNo, doneList, done.* · e2e/waiting-done-line.spec.ts -->
 <!-- zdroj: app:7cbdb386 src/person-page.ts waitingOpen (i bez sledování, researchBridgeUp), src/ui/person-page-ui.ts (openWaitingScope person) -->
@@ -1950,8 +1953,38 @@ Dopis, dotaz na rodinu a jiný dotaz, které čekají na odpověď, jdou zodpov�
   **Odpovědět** · **Fronta** › **Upravit odpověď**, **Vzít zpět** · terminál: `strom task wake T… --answer "…"
   --first`, `strom task answer` ([R6.7.4](R6-awaiting-action.md#R6.7.4)).
 - **Platí od:** aplikace 3.39.0 (výzkum 1.44.0)
+- **Od aplikace 3.40.0 (výzkum 1.45.0):** **Upravit odpověď** u odpovědi zkrácené ve **Frontě** nejdřív načte z výzkumu
+  její celé znění („Načítá se celý text odpovědi…“); do té doby **Uložit** nejde. Když celé znění k dispozici není
+  (starší výzkum, chyba čtení), uložit nejde vůbec: „Celý text odpovědi tu není k dispozici. Uložení by ho zkrátilo,
+  proto uložit nejde.“ Odpověď se tak nikdy tiše nezkrátí. Telefon a další zařízení načtou celé znění jen přes bránu
+  výzkumu, která to zařízení dovolí.
 
+<!-- zdroj 3.40.0: app:8515b576 (GET tasks/<T…>/answer, waiting.answer.whole, Uložit zamčené do načtení, bez funkce nebo při chybě uložit nejde; strings answerEditLoading, answerEditMissing) · 148f713f telefon jen s waiting.answer.whole v device.actions · research:1df9c09a, c6ca1109 · CHANGELOG.cs.md 3.40.0, výzkum 1.45.0 „Celá odpověď“ -->
 <!-- zdroj: app:2d740be7 src/research-waiting-write.ts (waiting.answer.edit, X-Strom-Answer-Follows, 409 waiting.answered, editWaitingAnswer, WAITING_ANSWER_MAX 4000) · c463bc2c, 16ae77ac src/ui/waiting-answer-form.ts (askMore/askLess, soubory, answerReplace/answerKeep) · 561fecdf stránka osoby · ab3d7781 /status.queue answered (výňatek 200 znaků), undoWaitingAnswer · c75dfc1b Fronta answeredTag, answeredLine, answerEdit, answerEditCut, answerUndo, answerTaken · 1debe8b7 stránka osoby, Tabulka · a876e8e5 processNow, answerWith · 8e13407b, aa1dadf7 zařízení · strings.ts live.waitingTask.answerLabel*, answerPh*, answerHintFirst, answerNoEdit, answeredToast, answeredQueue, answeredElsewhere, answerKeepDraft, answerEditHint, answerUndoConfirm, answerNoUndo, answerChangedMeanwhile · app:ee8531f4 · CHANGELOG.cs.md 3.39.0 „Odpověď na úkol v aplikaci“ · dirigent:spec/185 -->
+
+<a id="S4.4.19"></a>
+### S4.4.19 Úkoly pro agenta
+
+Oddíl **Čeká na vyřízení** v **Přehledu výzkumu** končí odkazy **Úkoly pro agenta (všechny)** a **Úkoly pro agenta
+(prvních 10)**. Otevřou na nové kartě prostý text (Markdown) pro AI agenta, sestavený v okamžiku kliknutí, se stejným
+pořadím a skupinami jako v aplikaci, i s filtrem a hledáním.
+
+- **Co text obsahuje:** výzkum, počty („K vyřízení: 12 · čeká na odpověď: 3“) a u každého úkolu jeho kód, co je
+  potřeba, na co čeká, adresáta, osobu, směr, web, knihu, snímky (požadované, uložené, chybějící), složku, co dodat,
+  od kdy čeká nebo kdy odešel, u otázky k místu možnosti, u hypotézy její verze. Na konci „Jak odpovědět“: v aplikaci
+  u tohoto úkolu, u dopisu, dotazu na rodinu a jiného dotazu i `strom task sent T…` v terminálu výzkumu.
+- **Ruční úkol** (výzkum 1.45.0 a novější) říká, kde hledat, krok za krokem v číslovaném pořadí, a kdy je hotový
+  („Splněno, když“).
+- **Rozhoduje člověk:** svolení archivu, ověření webu, převzetí, import, rozpor, vyprávění a žádost vzít zpět nesou
+  „Rozhoduje člověk.“; agent je nechává člověku.
+- **Hranice:** **(prvních 10)** uvede prvních deset úkolů k vyřízení; **(všechny)** i to, co čeká na odpověď. Prázdný
+  oddíl dá „Nic nečeká na vyřízení.“ Odkazy jsou i v samostatném okně Přehledu, ne na telefonu ani na zařízení
+  v domácí síti.
+- **Ovládání:** aplikace: **Přehled výzkumu › Čeká na vyřízení** › **Úkoly pro agenta (všechny)**, **Úkoly pro
+  agenta (prvních 10)**.
+- **Platí od:** aplikace 3.40.0 (kde hledat a kdy je hotový s výzkumem 1.45.0)
+
+<!-- zdroj: app:18148b0c src/ui/research-overview-ui.ts (odkazy na konci Čeká na vyřízení, nová karta, Markdown v okamžiku kliknutí, pořadí a skupiny jako v aplikaci i s filtrem a hledáním; ne na telefonu ani zařízení), strings.ts agentTasks.* (linkAll, linkFirst, counts, listedAll, listedFirst, intro, human, answer, none) · 7b823215 where (číslovaně), doneWhen z waiting.detail · research:6cb5243a waiting.detail (where, doneWhen) · CHANGELOG.cs.md 3.40.0 „Práce s výzkumem“, výzkum 1.45.0 „Přehlednější Co čeká“ -->
 
 <a id="S4.5"></a>
 ## S4.5 Akce, které otevřou výzkum

@@ -45,7 +45,7 @@ import { eventMarksOf, gedcomRole, participantRole, roleWord } from "./roles.ts"
 import { LABELS, labels, type LabelKey } from "../gedcom/labels.ts";
 import { eventName, humanDate, humanDay } from "../cli/human.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
-import { kindOfLabel } from "./labelkind.ts";
+import { APP_WORDS, kindOfLabel } from "./labelkind.ts";
 import { StromError, UsageError } from "./errors.ts";
 import { jsonPrivacyOf, privacyOf } from "../gedcom/privacy.ts";
 import * as git from "./git.ts";
@@ -563,20 +563,6 @@ function gedPlaces(records: GedNode[]): Map<string, SPlace> {
 
 /** The same point: the Strom app keeps six decimals. */
 const samePoint = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => Math.abs(a.lat - b.lat) < 5e-7 && Math.abs(a.lon - b.lon) < 5e-7;
-
-/**
- * The Strom app's words for what it adds of its own (its gedcomNotes in each language it runs in: en, cs, de, pl), as
- * it writes them — the TYPE of an EVEN comes back in the language the app ran in when it read our file:
- * - altBirth, altDeath ("Birth (alternative record)"): a second birth or death of ours as an event of its own;
- * - birthRecord, deathRecord ("Birth record"): its entry of a birth, a death, carrying the people of the entry.
- * A language the app adds goes here with all four.
- */
-const APP_WORDS: Record<"altBirth" | "altDeath" | "birthRecord" | "deathRecord", readonly string[]> = {
-  altBirth: ["Birth (alternative record)", "Narození (alternativní záznam)", "Geburt (alternativer Eintrag)", "Urodzenie (alternatywny zapis)"],
-  altDeath: ["Death (alternative record)", "Úmrtí (alternativní záznam)", "Tod (alternativer Eintrag)", "Zgon (alternatywny zapis)"],
-  birthRecord: ["Birth record", "Zápis o narození", "Geburtseintrag", "Akt urodzenia"],
-  deathRecord: ["Death record", "Zápis o úmrtí", "Sterbeeintrag", "Akt zgonu"],
-};
 
 /** The app's words of each language, folded, → the fact they are of. */
 const appWords = (birth: readonly string[], death: readonly string[]): Map<string, string> =>

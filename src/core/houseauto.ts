@@ -19,6 +19,9 @@ import {
   housesOfTask,
   housesStatus,
   houseWork,
+  locateHandOf,
+  locateNotFound,
+  LOCATE_HAND_PREFIX,
   recordOf,
   setHouse,
   streetText,
@@ -47,6 +50,9 @@ import { questionHosts } from "./terms.ts";
 import { now, type Tree } from "./tree.ts";
 import { unreadClaimLine, unreadWebClaims } from "./houseunread.ts";
 import { houseLocated } from "./housefind.ts";
+import { FAMILY_CHECK_MINUTES, familyCheckTask, forFamilyCheck, writeFamilyFinds } from "./housefamily.ts";
+import { linkSure } from "./housepeople.ts";
+import { extendWay, historyDoneOf, houseWindowOf, liveHistoryOf, recordWindows, type ExtendDir } from "./housewindow.ts";
 
 /** How many groups of houses raised by themselves are open at once (their municipalities' tasks besides). */
 export const HOUSE_AUTO_OPEN = 3;
@@ -148,6 +154,7 @@ export function houseEstimate(
   perHouse: { minutes: number; usd?: number };
   perTown: { minutes: number; usd?: number };
   perPicture: { minutes: number; usd?: number; measured: boolean };
+  perFamilyCheck: { minutes: number; usd?: number; measured: boolean };
 } {
   const houses = auto.houses.filter((h) => h.state !== "done").length;
   const towns = auto.towns.filter((id) => !townRecord(tree, id)?.done).length;
@@ -160,7 +167,10 @@ export function houseEstimate(
   // a search for a house's picture (spec 145 T15 V3): what such sessions took here, else PICTURE_MINUTES and no price
   const picture = measured(tree, (t) => !!t.lookFind);
   const perPicture = picture ? { minutes: picture.minutes, usd: picture.usd, measured: true } : { minutes: PICTURE_MINUTES, measured: false };
-  return { houses, towns, minutes, ...(usd !== undefined ? { usd } : {}), measured: !!house, perHouse, perTown, perPicture };
+  // a check of a house's family (spec 145 T34): what such sessions took here, else FAMILY_CHECK_MINUTES and no price
+  const family = measured(tree, forFamilyCheck);
+  const perFamilyCheck = family ? { minutes: family.minutes, usd: family.usd, measured: true } : { minutes: FAMILY_CHECK_MINUTES, measured: false };
+  return { houses, towns, minutes, ...(usd !== undefined ? { usd } : {}), measured: !!house, perHouse, perTown, perPicture, perFamilyCheck };
 }
 
 /**
@@ -275,6 +285,72 @@ function createHouseTask(tree: Tree, records: House[], place: Place, asked?: str
     },
     (id) => `+${id} task "history of the house ${first!.id}${more.length ? ` with ${more.map((h) => h.id).join(", ")}` : ""}" (houses)`,
   );
+}
+
+/** A task of a house's history that only extends its window (spec 145 T35): one house, the way asked. */
+function createExtendTask(tree: Tree, h: House, place: Place, dir: ExtendDir, win: { from: number; to: number }, asked: string): Task {
+  const lang = tree.lang;
+  const house = `${placeName(place)} ${h.house}${h.name ? ` (${h.name})` : ""}`;
+  return create<Task>(
+    tree,
+    "task",
+    {
+      level: HOUSE_LEVEL,
+      priority: 1,
+      subject: [h.id],
+      state: "open",
+      what: phrase(lang, `house.extend.what.${dir}`, { house }).slice(0, 200),
+      where: [phrase(lang, "house.research.where", { town: placeName(place) })],
+      why: phrase(lang, `house.extend.why.${dir}`, { from: String(win.from), to: String(win.to) }).slice(0, 1000),
+      doneWhen: phrase(lang, "house.research.done", { id: h.id }).slice(0, 500),
+      origin: houseOrigin(h.id),
+      extend: dir,
+      asked,
+    },
+    (id) => `+${id} task "history of the house ${h.id} extended: ${dir}" (houses)`,
+  );
+}
+
+/**
+ * Whether a house's window can be extended as asked, nothing written (spec 145 T35): the way it goes (both narrowed to
+ * the one still open), its live task of history given back (alive: a researched house's), or why not — house.unknown
+ * (nobody of the tree lived there), house.town (its municipality no place record), house.unresearched (its history not
+ * researched yet, whatever is queued for it), house.window.none (nothing further that way).
+ */
+export function extendCheck(tree: Tree, row: HouseRow, dir: ExtendDir): { dir: ExtendDir; live?: Task } | { reasonCode: string; why: string } {
+  const ref = row.id ?? row.key;
+  if (!row.tree?.persons.size) return { reasonCode: "house.unknown", why: `nobody of the tree lived in the house ${ref} — only such a house is researched` };
+  if (!row.place.id) return { reasonCode: "house.town", why: `the municipality of the house "${row.key}" is no place record` };
+  const win = historyDoneOf(tree, row) ? houseWindowOf(tree, row) : undefined;
+  if (!win) return { reasonCode: "house.unresearched", why: `the history of the house ${ref} is not researched yet — its research first (strom house request ${ref})` };
+  const live = liveHistoryOf(tree, row);
+  if (live) return { dir: live.extend ?? dir, live };
+  const way = extendWay(win, dir);
+  if (!way) return { reasonCode: "house.window.none", why: `nothing further of the house ${ref} that way (${win.from}–${win.to}, ${dir})` };
+  return { dir: way };
+}
+
+/**
+ * The person asks for a house's window to be extended (strom house extend, the Strom app's POST /houses/extend): its
+ * task of history that goes one holder further (extend), on top of the queue unless `top` is false; its live task of
+ * history given back (made false), moved there. Refused as extendCheck says. Inside the lock.
+ */
+export function askHouseExtend(tree: Tree, ref: string, dir: ExtendDir, opts: { top?: boolean; at?: string; rows?: HouseRow[] } = {}): { task: string; house: string; dir: ExtendDir; made: boolean } {
+  if (actsAsArchive(tree)) throw new UsageError("an archive looks for nothing", { code: "house.archive" });
+  return tree.withTreeLock(() => {
+    const rows = opts.rows ?? houseRows(tree, { on: true });
+    const row = findHouse(tree, ref, rows);
+    const check = extendCheck(tree, row, dir);
+    if ("reasonCode" in check) throw new UsageError(check.why, { code: check.reasonCode, hint: check.reasonCode === "house.window.none" ? `strom house show ${row.id ?? row.key}` : "strom house list" });
+    const at = opts.at ?? new Date().toISOString();
+    const top = opts.top !== false;
+    if (check.live) return { task: toTop(tree, check.live, at, [], top).id, house: row.id ?? row.key, dir: check.dir, made: false };
+    const h = tree.get<House>(row.id!)!;
+    const win = houseWindowOf(tree, row)!;
+    let task = createExtendTask(tree, h, tree.get<Place>(h.place)!, check.dir, win, at);
+    if (top) task = toTop(tree, task, at);
+    return { task: task.id, house: h.id, dir: check.dir, made: true };
+  });
 }
 
 /**
@@ -680,6 +756,75 @@ export function houseManualPanorama(
   });
 }
 
+/**
+ * The task by hand to set where a house stands (spec 145 T31 Z3): where it stands looked for and not found (strom house
+ * add location --none), its own point not good enough — one waiting task for the person alone (wait.human: strom run
+ * never takes it, no agent wakes it), the research's steps by hand its note; it closes by itself once the house stands
+ * somewhere good enough (core/houses.ts closeLocateHand: the person's point from the Strom app, a sync, the research's
+ * sure one). One alive: returned (its steps brought up to date). One closed or dropped since the house was last looked
+ * for: never made again — the person's word holds until the research looks for it again. Never in an archive or a dry
+ * run. Inside the lock.
+ */
+export function locateHand(tree: Tree, houseId: string): { task?: string; made: boolean } {
+  if (tree.dryRun || actsAsArchive(tree)) return { made: false };
+  return tree.withTreeLock(() => {
+    const h = tree.get<House>(houseId);
+    if (!h || !locateNotFound(h)) return { made: false };
+    const search = h.locationSearch!;
+    const mine = tree.list<Task>("task").filter((t) => !t.retracted && locateHandOf(t) === h.id);
+    const steps = search.steps?.trim() || undefined;
+    const note = (steps ?? phrase(tree.lang, "house.locate.hand.note")).slice(0, 500);
+    const live = mine.find((t) => LIVE.has(t.state));
+    if (live) {
+      if ((live.wait?.note ?? "") !== note)
+        update<Task>(tree, live.id, "task", (x) => ({ ...x, wait: { ...(x.wait ?? {}), kind: "other" as const, note, human: true as const } }), { op: "task.edit", summary: `${live.id}: the research's steps by hand for ${h.id} anew` });
+      return { task: live.id, made: false };
+    }
+    if (mine.some((t) => t.updated >= search.at)) return { made: false };
+    const place = tree.get<Place>(h.place);
+    const label = `${place ? placeName(place) : h.place} ${h.house}${h.name ? ` (${h.name})` : ""}`.trim();
+    const why = search.text?.trim();
+    const t = create<Task>(
+      tree,
+      "task",
+      {
+        level: HOUSE_LEVEL,
+        priority: 3,
+        subject: [h.id],
+        state: "waiting",
+        what: phrase(tree.lang, "house.locate.hand.what", { house: label }).slice(0, 200),
+        where: [h.id],
+        why: (why ? phrase(tree.lang, "house.locate.hand.why", { why }) : phrase(tree.lang, "house.locate.hand.why.none")).slice(0, 1000),
+        doneWhen: phrase(tree.lang, "house.locate.hand.note").slice(0, 500),
+        waitingOn: phrase(tree.lang, "house.locate.hand.note").slice(0, 500),
+        wait: { kind: "other", note, human: true },
+        origin: `${LOCATE_HAND_PREFIX}${h.id}`,
+      } as never,
+      (id) => `+${id} task by hand: where ${h.id} stands, not found by the research (the person's)`,
+    );
+    return { task: t.id, made: true };
+  });
+}
+
+/**
+ * The tasks by hand of the houses not found before (spec 145 T31 Z3: an older strom made none): every house where it
+ * stands was not found, with no such task ever since its last search, gets one; nothing the person wrote is touched.
+ * Never in an archive or a dry run. What it made.
+ */
+export function raiseLocateHand(tree: Tree): string[] {
+  if (tree.dryRun || actsAsArchive(tree)) return [];
+  const due = tree.list<House>("house").filter((h) => locateNotFound(h));
+  if (!due.length) return [];
+  const made: string[] = [];
+  tree.withTreeLock(() => {
+    for (const h of due) {
+      const r = locateHand(tree, h.id);
+      if (r.made && r.task) made.push(r.task);
+    }
+  });
+  return made;
+}
+
 /** The searches and pages a session needs at least for its list of sources to count as gone through (spec 145 T5). */
 export const HOUSE_CHECK_MIN = 3;
 /** The agents whose searches and pages strom sees (their hooks): where the list is measured. */
@@ -699,7 +844,7 @@ export function houseDoneLacks(tree: Tree, t: Task, settings: Settings = new Set
     const since = tree.list<Session>("session").filter((s) => s.task === t.id).map((s) => s.started).sort()[0] ?? t.created;
     return housesOfTask(t).flatMap((id) => {
       const h = tree.get<House>(id);
-      return !h || h.retracted || (h.locationSearch && h.locationSearch.at >= since) ? [] : [`${id}: where it stands — strom house add location ${id} --lat … --lon … --how … --certainty … --source S…|--url …, or why not found: strom house add location ${id} --none --text "<what was looked through>"`];
+      return !h || h.retracted || (h.locationSearch && h.locationSearch.at >= since) ? [] : [`${id}: where it stands — strom house add location ${id} --lat … --lon … --how … --certainty … --source S…|--url …, or why not found: strom house add location ${id} --none --text "<what was looked through>" --steps "<what the person can do by hand>"`];
     });
   }
   if (work === "look" && t.lookFind) {
@@ -749,6 +894,10 @@ export function houseDoneLacks(tree: Tree, t: Task, settings: Settings = new Set
 export function houseTaskDone(tree: Tree, t: Task, settings: Settings = new Settings(tree.env, {})): string | undefined {
   markTownDone(tree, t);
   if (t.lookFind && !tree.dryRun) tree.withTreeLock(() => recordPictureSearch(tree, t));
+  // what its research went through in time (spec 145 T35): each house's window, only ever widened
+  if (houseWork(t) === "house" && !tree.dryRun && !actsAsArchive(tree)) tree.withTreeLock(() => recordWindows(tree, t, houseRows(tree, { on: true })));
+  // those of its history off the tree of the family's surname (spec 145 T34): each a hypothesis, their house's check a task
+  if (houseWork(t) === "house" && !tree.dryRun && !actsAsArchive(tree)) tree.withTreeLock(() => houseFamilyAfter(tree, t));
   if (houseWork(t) !== "house" || tree.dryRun || actsAsArchive(tree) || !settings.housesLook(tree.config)) return undefined;
   return tree.withTreeLock(() => {
     const tasks = tree.list<Task>("task").filter(forHouse);
@@ -762,6 +911,16 @@ export function houseTaskDone(tree: Tree, t: Task, settings: Settings = new Sett
     const next = t.asked && t.queueAt?.do === "next" ? t.queueAt.at : undefined;
     return createLookTask(tree, more, place, more.map((h) => `${h.id} (${h.lookCheck!.next}): ${h.lookCheck!.text}`).join("; "), t.asked ? new Date().toISOString() : undefined, next).id;
   });
+}
+
+/** After a house's research: who is a person of the tree for certain linked (spec 145 T36), strom's find of its family written, a check of each house with hypotheses unchecked (spec 145 T34). */
+function houseFamilyAfter(tree: Tree, t: Task): void {
+  const own = new Set(housesOfTask(t));
+  for (const row of houseRows(tree, { on: true }).filter((r) => !!r.id && own.has(r.id))) {
+    linkSure(tree, row);
+    writeFamilyFinds(tree, row);
+    familyCheckTask(tree, row.id!, t.asked ? { asked: new Date().toISOString() } : {});
+  }
 }
 
 /**
@@ -783,9 +942,13 @@ function townTask(tree: Tree, place: Place, tasks: Task[], asked?: string): { ta
  * (HOUSE_GROUP_MAX) and its municipality's skeleton before it. Inside the tree's lock. What it made: T… and A….
  */
 export function raiseHouseTasks(tree: Tree, settings: Settings = new Settings(tree.env, {})): string[] {
-  if (tree.dryRun || !settings.houses(tree.config) || actsAsArchive(tree)) return [];
+  if (tree.dryRun || actsAsArchive(tree)) return [];
+  // the houses not found before get their task by hand (spec 145 T31 Z3), whatever the setting houses says: it waits
+  // for the person alone, no agent's work
+  const hand = raiseLocateHand(tree);
+  if (!settings.houses(tree.config)) return hand;
   // the story of each house researched (spec 145 T4), after its last step — with the stories on (core/housestory.ts)
-  return tree.withTreeLock(() => [...raiseResearch(tree), ...raiseHouseStories(tree, settings)]);
+  return tree.withTreeLock(() => [...hand, ...raiseResearch(tree), ...raiseHouseStories(tree, settings)]);
 }
 
 function raiseResearch(tree: Tree): string[] {
@@ -832,18 +995,27 @@ export function askHouse(
   ref: string,
   withRefs: string[] = [],
   _settings?: Settings,
-  opts: { top?: boolean; at?: string; rows?: HouseRow[] } = {},
-): { task: string; house: string; houses: string[]; town?: string; state: HouseState; made: boolean; again: boolean } {
+  opts: { top?: boolean; at?: string; rows?: HouseRow[]; addTown?: boolean } = {},
+): { task: string; house: string; houses: string[]; town?: string; place?: string; state: HouseState; made: boolean; again: boolean } {
   if (actsAsArchive(tree)) throw new UsageError("an archive looks for nothing", { code: "house.archive" });
   if (withRefs.length > HOUSE_GROUP_MAX - 1) throw new UsageError(`at most ${HOUSE_GROUP_MAX - 1} more houses with it (--with)`, { code: "house.body" });
   return tree.withTreeLock(() => {
     // several asked at once (core/housebulk.ts): the rows read once, each its own time in the queue
-    const rows = opts.rows ?? houseRows(tree, { on: true });
-    const row = findHouse(tree, ref, rows);
+    let rows = opts.rows ?? houseRows(tree, { on: true });
+    let row = findHouse(tree, ref, rows);
     const lived = (r: HouseRow) => {
       if (!r.tree?.persons.size) throw new UsageError(`nobody of the tree lived in the house ${r.id ?? r.key} — only such a house is researched`, { code: "house.unknown", hint: "strom house list" });
     };
     lived(row);
+    // its municipality no place record yet, the person asked for it with the house (spec 145 T31 Z2): made from the
+    // tree's facts, the rows read again (the house's key stays: its municipality as its facts write it)
+    let madePlace: string | undefined;
+    if (!row.place.id && opts.addTown) {
+      madePlace = townOfFacts(tree, row).id;
+      rows = houseRows(tree, { on: true });
+      row = findHouse(tree, row.key, rows);
+      if (!row.place.id) throw new UsageError(`the municipality of the house "${row.key}" is still no place record its facts name`, { code: "house.town", hint: `strom place list "${row.place.name}"` });
+    }
     const more = withRefs.map((w) => findHouse(tree, w, rows)).filter((r) => r.key !== row.key);
     for (const r of more) {
       lived(r);
@@ -868,8 +1040,36 @@ export function askHouse(
     }
     // the municipality's skeleton before its house: "next" a moment later (the latest next goes first)
     if (town.task && top) toTop(tree, town.task, new Date(Date.parse(at) + 1).toISOString());
-    return { task: task.id, house: records[0]!.id, houses: records.map((h) => h.id), ...(town.task ? { town: town.task.id } : {}), state: row.state, made: !live, again };
+    return { task: task.id, house: records[0]!.id, houses: records.map((h) => h.id), ...(town.task ? { town: town.task.id } : {}), ...(madePlace ? { place: madePlace } : {}), state: row.state, made: !live, again };
   });
+}
+
+/**
+ * The place record of a house's municipality made from the tree's facts (spec 145 T31 Z2: the person asked for the
+ * house's research with its municipality): its name as the facts write it most, nothing else guessed — no coordinates,
+ * no kind (its skeleton's task identifies it). A place of that name written already is not made twice: which one the
+ * facts mean is the person's to say (house.town.same). Inside the lock.
+ */
+export function townOfFacts(tree: Tree, row: HouseRow): Place {
+  const name = townOfFactsName(tree, row);
+  return create<Place>(tree, "place", { names: [{ name }], jurisdictions: [], notes: [] } as never, (id) => `+${id} place "${name}" (the municipality of the house ${row.key}, asked by the person)`);
+}
+
+/**
+ * The name the municipality of a house would get as a place record (townOfFacts), nothing written: its text in the
+ * facts; refused where it names none (house.town) or where a place of that name is written already (house.town.same:
+ * which one the facts mean is the person's to say).
+ */
+export function townOfFactsName(tree: Tree, row: HouseRow): string {
+  const name = row.place.name.normalize("NFC").trim();
+  if (!name) throw new UsageError(`the house "${row.key}" names no municipality`, { code: "house.town" });
+  const same = tree.list<Place>("place").filter((p) => !p.retracted && p.names.some((n) => foldText(n.name) === foldText(name)));
+  if (same.length)
+    throw new UsageError(`a place "${name}" is written already (${same.map((p) => p.id).join(", ")}) — which one the facts of the house mean is the person's to say`, {
+      code: "house.town.same",
+      hint: `strom place list "${name}"`,
+    });
+  return name;
 }
 
 /** A task asked by the person (never held), on top of the queue unless `top` is false, its neighbouring houses added. */
@@ -995,6 +1195,8 @@ export function houseBrief(tree: Tree, t: Task): string | undefined {
     const row = rows.find((r) => r.id === id || r.key === id);
     if (!row) continue;
     out.push(`## The house ${row.id ?? row.key}: ${row.place.name} ${row.house}${row.name ? ` (${row.name})` : ""}${row.years ? `, facts ${row.years.from}–${row.years.to}` : ""}`);
+    // the time its research goes through (spec 145 T35): the family's, or one holder further where it extends it
+    if (work === "house") out.push(...windowLines(tree, row, t));
     const byPerson = new Map<string, string[]>();
     for (const { owner, event } of row.tree?.events ?? []) {
       const who = owner.type === "person" ? [owner.id] : owner.partners;
@@ -1051,6 +1253,24 @@ export function houseBrief(tree: Tree, t: Task): string | undefined {
   return out.join("\n");
 }
 
+/** The time a task of a house's history goes through (spec 145 T35): the family's time there, or the way it extends it. */
+function windowLines(tree: Tree, row: HouseRow, t: Task): string[] {
+  const win = t.extend ? houseWindowOf(tree, row) : undefined;
+  const ref = row.id ?? row.key;
+  if (t.extend && win) {
+    const way = t.extend === "past" ? "the past: the one holder before" : t.extend === "future" ? "the future: the one holder after" : "the past and the future: the one holder before";
+    const span = `${win.from}–${win.to}`;
+    const holder = t.extend === "past" ? `${win.from}` : t.extend === "future" ? `${win.to}` : `${win.from} and the one after ${win.to}`;
+    return [
+      `  this task extends what was studied (${span}) to ${way} ${holder} and the residents of ${t.extend === "both" ? "their" : "his"} time — nothing inside ${span} again (gone through), nothing further; nothing found: strom house add window-end ${ref} --dir ${t.extend === "both" ? "past|future" : t.extend} --text "<why: what was gone through>"`,
+    ];
+  }
+  if (!row.years) return [];
+  return [
+    `  the family's time here: ${row.years.from}–${row.years.to} (the facts of the tree's people) — its holders and residents in it, and one holder before (whom the family had it from) and one after (to whom it went): nothing earlier or later (the person extends it on request)`,
+  ];
+}
+
 /**
  * How to find where a house stands (spec 145 T17): a task of its own (only that), or the first step of a house's research.
  * Its point with its source and certainty, else why none — never a point of its municipality, never a guess for a point.
@@ -1071,7 +1291,7 @@ function locateLines(tree: Tree, h: House, first: boolean): string[] {
     `  a street's renaming or the renumbering of its houses found: into the municipality's skeleton, once for every house of the street — strom house add street --town ${h.place} --name "<today>" --was "<earlier>" | --renumbered "<old → new>" --source S…|--url …`,
     `  only sites the research may use (their terms; one that keeps automated tools off: its link by hand — strom house add manual ${h.id})`,
     `  found: strom house add location ${h.id} --lat … --lon … --how today-number|cadastre|old-map|description|other --certainty high|medium|guess --source S… | --url <where it was found>`,
-    `  not found surely: strom house add location ${h.id} --none --text "<why: what was looked through>" (a guessed point besides, --certainty guess, is no point for its picture)`,
+    `  not found surely: strom house add location ${h.id} --none --text "<why: what was looked through>" --steps "<what the person can do by hand: which map, plan or register, what to look for there>" — a task by hand waits for the person with your steps (a guessed point besides, --certainty guess, is no point for its picture)`,
   ];
 }
 

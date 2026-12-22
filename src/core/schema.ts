@@ -6,6 +6,8 @@ import {
   AUTOMATION,
   CHECK_ANSWERS,
   HOUSE_CERTAINTIES,
+  HOUSE_FAMILY_OUTCOMES,
+  HOUSE_FAMILY_RELATIONS,
   HOUSE_EVENT_KINDS,
   HOUSE_HOLDER_HOWS,
   HOUSE_LOCATION_HOWS,
@@ -58,6 +60,11 @@ const HOUSE_SOURCES: Spec = { t: "array", of: { source: R("source"), page: S({ m
 const HOUSE_ITEM = { id: S({ req: true, max: 12 }), origin: S({ req: true, enum: HOUSE_ORIGINS }), at: S({ max: 40 }) };
 /** A date of a house as the record gives it: a year, a year and a month, a day ("1781", "1868-05"). */
 const HOUSE_DATE = S({ max: 40 });
+/** How an item is a person of the tree, and the user's word that it is not one (spec 145 T36). */
+const HOUSE_LINKED = {
+  link: { t: "object", of: { by: S({ req: true, enum: ["research", "user"] }), at: S({ req: true, max: 40 }), why: { t: "strings" } } },
+  unlinked: { t: "object", of: { at: S({ req: true, max: 40 }), persons: { t: "strings", req: true } } },
+} satisfies Record<string, Spec>;
 
 export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
   house: {
@@ -85,8 +92,8 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
       },
     },
     timeline: { t: "array", req: true, of: { ...HOUSE_ITEM, date: HOUSE_DATE, kind: S({ req: true, enum: HOUSE_EVENT_KINDS }), text: S({ req: true, max: 1000 }), certainty: S({ req: true, enum: HOUSE_CERTAINTIES }), sources: HOUSE_SOURCES, material: R("input") } },
-    holders: { t: "array", req: true, of: { ...HOUSE_ITEM, name: S({ req: true, max: 200 }), person: R("person"), from: HOUSE_DATE, to: HOUSE_DATE, how: S({ req: true, enum: HOUSE_HOLDER_HOWS }), certainty: S({ req: true, enum: HOUSE_CERTAINTIES }), sources: HOUSE_SOURCES } },
-    residents: { t: "array", req: true, of: { ...HOUSE_ITEM, name: S({ req: true, max: 200 }), person: R("person"), role: S({ req: true, enum: HOUSE_RESIDENT_ROLES }), from: HOUSE_DATE, to: HOUSE_DATE, certainty: S({ enum: HOUSE_CERTAINTIES }), sources: HOUSE_SOURCES } },
+    holders: { t: "array", req: true, of: { ...HOUSE_ITEM, name: S({ req: true, max: 200 }), person: R("person"), ...HOUSE_LINKED, from: HOUSE_DATE, to: HOUSE_DATE, how: S({ req: true, enum: HOUSE_HOLDER_HOWS }), certainty: S({ req: true, enum: HOUSE_CERTAINTIES }), sources: HOUSE_SOURCES } },
+    residents: { t: "array", req: true, of: { ...HOUSE_ITEM, name: S({ req: true, max: 200 }), person: R("person"), ...HOUSE_LINKED, role: S({ req: true, enum: HOUSE_RESIDENT_ROLES }), from: HOUSE_DATE, to: HOUSE_DATE, certainty: S({ enum: HOUSE_CERTAINTIES }), sources: HOUSE_SOURCES } },
     look: {
       t: "object",
       of: {
@@ -102,7 +109,8 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     unknown: { t: "array", req: true, of: { ...HOUSE_ITEM, text: S({ req: true, max: 1000 }), question: R("task"), about: S({ enum: ["look"] }) } },
     lookCheck: { t: "object", of: { next: S({ req: true, enum: HOUSE_LOOK_NEXT }), text: S({ req: true, max: 1000 }), task: R("task"), at: S({ req: true, max: 40 }), origin: S({ req: true, enum: HOUSE_ORIGINS }) } },
     pictureSearch: { t: "object", of: { at: S({ req: true, max: 40 }), found: { t: "any" }, text: S({ max: 1000 }), task: R("task") } },
-    locationSearch: { t: "object", of: { at: S({ req: true, max: 40 }), found: { t: "any" }, text: S({ max: 1000 }), task: R("task"), basis: S({ max: 64 }) } },
+    window: { t: "object", of: { from: { t: "number", req: true, min: 0, max: 9999, int: true }, to: { t: "number", req: true, min: 0, max: 9999, int: true }, past: S({ enum: ["none"] }), future: S({ enum: ["none"] }), at: S({ req: true, max: 40 }), task: R("task") } },
+    locationSearch: { t: "object", of: { at: S({ req: true, max: 40 }), found: { t: "any" }, text: S({ max: 1000 }), task: R("task"), basis: S({ max: 64 }), steps: S({ max: 1000 }) } },
     pictures: { t: "array", of: { ...HOUSE_ITEM, url: S({ req: true, max: 2000 }), license: S({ req: true, max: 200 }), credit: S({ max: 300 }), shows: S({ req: true, max: 1000 }) } },
     fieldNames: {
       t: "array",
@@ -170,6 +178,17 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     calibration: { t: "array", req: true, of: { image: { t: "number", req: true, int: true, min: 1 }, page: S({ req: true }) } },
     layout: S({ max: 1000 }),
     duplicates: { t: "object", of: { of: RS("recordset", 1), reason: S({ req: true, max: 1000 }) } },
+    imagePages: {
+      t: "object",
+      of: {
+        runs: { t: "array", req: true, min: 1, of: { from: { t: "number", req: true, int: true, min: 1 }, to: { t: "number", req: true, int: true, min: 1 }, at: S({ req: true, max: 2000 }) } },
+        images: { t: "number", req: true, int: true, min: 1 },
+        page: S({ req: true, max: 2000 }),
+        at: S({ req: true, max: 40 }),
+        by: S({ req: true, max: 40 }),
+        connector: S({ max: 80 }),
+      },
+    },
   },
   place: {
     names: { t: "array", req: true, min: 1, of: { name: S({ req: true }), lang: S(), from: { t: "number", int: true }, to: { t: "number", int: true } } },
@@ -255,6 +274,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     lookPoint: { t: "object", of: { lat: { t: "number", req: true, min: -90, max: 90 }, lon: { t: "number", req: true, min: -180, max: 180 } } },
     lookLocate: { t: "any" },
     lookAddress: { t: "object", of: { at: S({ req: true, max: 40 }), found: { t: "number", min: 0, max: 1000 }, failed: { t: "any" } } },
+    extend: S({ enum: ["past", "future", "both"] }),
     retried: { t: "object", of: { at: S({ req: true }), by: S({ req: true, max: 100 }), givenIn: S({ enum: ["app"] }), times: { t: "strings" } } },
     kinds: { t: "strings" },
     proposal: { t: "object", of: { source: R("source", true), text: S({ req: true }), by: S({ req: true, max: 100 }), at: S({ req: true }), why: S({ max: 1000 }), reading: S({ max: 64 }) } },
@@ -345,6 +365,23 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     proposal: {
       t: "object",
       of: { variant: S({ max: 20 }), decision: S({ req: true, max: 1000 }), abandon: { t: "any" }, reason: S({ max: 1000 }), by: S({ req: true }), at: S({ req: true }) },
+    },
+    // a hypothesis of a house (spec 145 T34): the item off the tree, the person of the tree, its check
+    house: {
+      t: "object",
+      of: {
+        house: R("house", true),
+        item: S({ req: true, max: 12 }),
+        name: S({ req: true, max: 300 }),
+        to: R("person", true),
+        relation: S({ req: true, enum: HOUSE_FAMILY_RELATIONS }),
+        basis: S({ req: true, enum: ["surname", "record"] }),
+        certainty: S({ req: true, enum: HOUSE_CERTAINTIES }),
+        sources: HOUSE_SOURCES,
+        check: { t: "object", of: { task: R("task", true), outcome: S({ enum: HOUSE_FAMILY_OUTCOMES }), at: S(), text: S({ max: 1000 }) } },
+        aside: { t: "object", of: { person: R("person", true), at: S({ req: true }), task: { t: "object", of: { id: R("task", true), state: S({ req: true, enum: TASK_STATES }) } } } },
+        linked: R("person"),
+      },
     },
   },
   lesson: {

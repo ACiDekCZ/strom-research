@@ -30,6 +30,8 @@ creates, `@name` uses it later; a found search comes after the source it found
   image (the clip gives it); `--call-number` for an entry in no record set.
   Older sources whose locator names them: `strom source split` previews them
   all; offer it to the user (`--apply` is theirs), never confirm it yourself.
+- `--url` is the page of the entry's image in the archive's viewer, never
+  the book's address (the Strom app opens what it links).
 - `--transcript` is the entry's words as they stand in it — its own language,
   spelling and abbreviations, line by line, unread letters `[?]`. Every entry
   read gets them.

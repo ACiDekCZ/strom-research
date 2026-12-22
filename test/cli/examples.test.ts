@@ -133,7 +133,7 @@ async function seeded(): Promise<World> {
   await w.ok(["task", "add", "Sňatek rodičů", "--level", "link", "--where", "B0001", "--why", "jména rodičů", "--done-when", "zápis nalezen"]); // T0002, open
   await w.ok(["task", "add", "Kde je kniha oddaných", "--level", "locate", "--where", "archiv", "--why", "sňatek", "--done-when", "odkaz"]); // T0003
   await w.ok(["task", "wait", "T0003", "--on", "odkaz na knihu oddaných"]); // waits for the user
-  await w.ok(["recordset", "add", "Týnec 18"]); // B0002
+  await w.ok(["recordset", "add", "Týnec 18", "--url", "https://www.mza.cz/actapublica/matrika/detail/9001"]); // B0002: an archive whose images' pages a book's list gives (recordset pages)
   await w.ok(["lesson", "add", "Folio = 2 × snímek + 1", "--on", "B0001"]); // K0001, for the examples of lesson edit
   // an approved story with a new version waiting beside it, for the examples of story approve and story discard
   await w.ok(["story", "set", "P0001", "--text", "Jan byl mlynář v Týnci."]);
@@ -248,6 +248,14 @@ async function seeded(): Promise<World> {
   });
   await w.ok(["source", "retract", copy], { dialog: true });
   assert.deepEqual([copy, decided], ["S0007", "X0001"], "the IDs of the examples of source restore, conflict keep");
+  // a conflict of Josef's death decided for the baptism register's 1929, his fact holding 1930 (strom conflict apply)
+  const applied = Tree.open(w.cwd, w.env);
+  const toApply = applied.withTreeLock(() => {
+    const c = create<Conflict>(applied, "conflict", { title: "Úmrtí Josefa", fact: "DEAT", subject: ["P0002"], claims: [{ source: "S0001", value: "1929" }, { value: "1930" }], state: "resolved", resolution: "1929 (S0001)", decidedBy: "user", notes: [] } as never, (id) => `${id} added`);
+    applied.commit(`${c.id} added`);
+    return c.id;
+  });
+  assert.equal(toApply, "X0002", "the ID of the example of conflict apply");
   // the family tree imported (I0004) and the source made of it: the example of input delete --retract-sources
   assert.equal(Tree.open(w.cwd, w.env).get<Input>("I0004")?.source, "S0004", "the source of the family tree imported");
   // a list of people with an agent's row (spec 190): the examples of list show, add, remove, note
@@ -313,7 +321,14 @@ test("every example in the help runs", opts, async () => {
       // a story put back (story restore, spec 195 K5.1): this world's people have none taken off — its answer says so (run
       // whole in test/cli/sync-story.test.ts)
       const noneTakenOff = def.path.join(" ") === "story restore" && /has no story taken off/.test(r.err + r.out);
-      if (r.code !== 0 && !notReturned && !notInstruction && !noAnswer && !noSuggestion && !noPoint && !noReview && !notDecided && !noneTakenOff && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
+      // the history of a house looked for further (house extend, spec 145 T35): this world's houses are not researched yet
+      // — its answer says so (run whole in test/cli/house-window.test.ts)
+      // …and nothing further of it that way (house add window-end): its A0001 knows no years yet — its answer says so
+      const notResearched = (def.path.join(" ") === "house extend" && /is not researched yet/.test(r.err + r.out)) || (def.path.join(" ") === "house add window-end" && /no years of the house A0001 known yet/.test(r.err + r.out));
+      // the family of a house (house family add|result, spec 145 T34): this world's A0001 has no holders or residents
+      // and no hypothesis of a house — its answer says so (run whole in test/cli/house-family.test.ts)
+      const noFamily = (def.path.join(" ") === "house family add" && /no r3 among the holders and residents of A0001/.test(r.err + r.out)) || (def.path.join(" ") === "house family result" && /no hypothesis of a house H0001/.test(r.err + r.out));
+      if (r.code !== 0 && !notReturned && !notInstruction && !noAnswer && !noSuggestion && !noPoint && !noReview && !notDecided && !noneTakenOff && !notResearched && !noFamily && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
     }
   }
   assert.deepEqual(failures, []);

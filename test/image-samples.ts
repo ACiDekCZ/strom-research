@@ -96,3 +96,140 @@ export function makePdf(pages: PdfPage[], opts: { objectStream?: boolean } = {})
   parts.push(Buffer.from(`${xref}trailer\n<< /Size ${objs.length + 1} /Root ${catalog} 0 R >>\nstartxref\n${size}\n%%EOF\n`, "latin1"));
   return new Uint8Array(Buffer.concat(parts));
 }
+
+/** The picture with 4 levels a channel (at most 64 colours: a palette of a GIF or a TIFF keeps it exactly). */
+export function posterized(img: RawImage): RawImage {
+  return { ...img, data: img.data.map((v) => (v & 0xc0) | 0x20) };
+}
+
+/** A colour picture of w×h whose every pixel differs from its neighbours (a slip of a decoder shows). */
+export function colours(w: number, h: number): RawImage {
+  const data = new Uint8Array(w * h * 3);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const o = (y * w + x) * 3;
+      data[o] = (x * 7 + y) % 256;
+      data[o + 1] = (y * 5 + x * 3) % 256;
+      data[o + 2] = ((x ^ y) * 3) % 256;
+    }
+  return { width: w, height: h, channels: 3, data };
+}
+
+/**
+ * A black-and-white page of w×h as a grey picture (0 black, 255 white): rows of runs of every length the fax codes
+ * have (make-up codes up to 2560 and past them), rows of short runs between (Group 3 and 4 code those against the row
+ * above). The same every time.
+ */
+export function faxRuns(w: number, h: number): RawImage {
+  const long = [0, 1, 2, 3, 4, 5, 7, 8, 9, 13, 17, 31, 33, 63, 64, 65, 127, 128, 200, 640, 1000, 1728, 1792, 1800, 2560, 2561];
+  let seed = 7;
+  const rand = (n: number) => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed % n;
+  };
+  const data = new Uint8Array(w * h).fill(255);
+  for (let y = 0; y < h; y++) {
+    let x = 0;
+    let black = false;
+    while (x < w) {
+      const n = y % 3 ? long[rand(long.length)]! : rand(70);
+      if (black) data.fill(0, y * w + x, y * w + Math.min(w, x + n));
+      x += n;
+      black = !black;
+    }
+  }
+  return { width: w, height: h, channels: 1, data };
+}
+
+/**
+ * A TIFF of the picture, little-endian, in strips of `rows` rows: uncompressed (1), Deflate (8) or PackBits (32773);
+ * `bilevel`: a grey picture as 1 bit a pixel (BlackIsZero; `whiteIsZero` the other way), `predictor` 2: horizontal
+ * differencing, `orientation` as EXIF's (1–8).
+ */
+export function makeTiff(img: RawImage, o: { compression?: 1 | 8 | 32773; rows?: number; bilevel?: boolean; whiteIsZero?: boolean; predictor?: 1 | 2; orientation?: number } = {}): Uint8Array {
+  const { width: w, height: h, channels: c } = img;
+  const compression = o.compression ?? 1;
+  const rows = o.rows ?? h;
+  const rowBytes = o.bilevel ? Math.ceil(w / 8) : w * c;
+  const strips: Uint8Array[] = [];
+  for (let y0 = 0; y0 < h; y0 += rows) {
+    const n = Math.min(rows, h - y0);
+    const raw = new Uint8Array(rowBytes * n);
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < w; x++) {
+        if (o.bilevel) {
+          const white = img.data[(y0 + y) * w + x]! >= 128;
+          if (white !== !!o.whiteIsZero) raw[y * rowBytes + (x >> 3)]! |= 0x80 >> (x & 7);
+        } else for (let k = 0; k < c; k++) raw[y * rowBytes + x * c + k] = img.data[((y0 + y) * w + x) * c + k]!;
+      }
+    if (o.predictor === 2)
+      for (let y = 0; y < n; y++) for (let i = rowBytes - 1; i >= c; i--) raw[y * rowBytes + i] = (raw[y * rowBytes + i]! - raw[y * rowBytes + i - c]!) & 255;
+    strips.push(compression === 8 ? new Uint8Array(zlib.deflateSync(raw)) : compression === 32773 ? packBits(raw) : raw);
+  }
+  const entries: [number, number, number[]][] = [
+    [256, 4, [w]],
+    [257, 4, [h]],
+    [258, 3, o.bilevel ? [1] : Array(c).fill(8)],
+    [259, 3, [compression]],
+    [262, 3, [o.bilevel && o.whiteIsZero ? 0 : c === 3 ? 2 : 1]],
+    [273, 4, []], // filled below
+    [274, 3, [o.orientation ?? 1]],
+    [277, 3, [o.bilevel ? 1 : c]],
+    [278, 4, [rows]],
+    [279, 4, strips.map((s) => s.length)],
+    ...(o.predictor === 2 ? [[317, 3, [2]] as [number, number, number[]]] : []),
+  ];
+  // header, then the strips, then the values that do not fit in an entry, then the directory
+  let at = 8;
+  const offsets = strips.map((s) => {
+    const p = at;
+    at += s.length;
+    return p;
+  });
+  entries[5]![2] = offsets; // 273
+  // values and the directory on a word boundary
+  const extra: Buffer[] = at & 1 ? [Buffer.alloc(1)] : [];
+  at += at & 1;
+  const dirEntries: Buffer[] = [];
+  for (const [tag, type, vals] of entries) {
+    const size = type === 3 ? 2 : 4;
+    const data = Buffer.alloc(vals.length * size);
+    vals.forEach((v, i) => (size === 2 ? data.writeUInt16LE(v, i * 2) : data.writeUInt32LE(v, i * 4)));
+    const e = Buffer.alloc(12);
+    e.writeUInt16LE(tag, 0);
+    e.writeUInt16LE(type, 2);
+    e.writeUInt32LE(vals.length, 4);
+    if (data.length <= 4) data.copy(e, 8);
+    else {
+      e.writeUInt32LE(at, 8);
+      extra.push(data);
+      at += data.length + (data.length & 1);
+      if (data.length & 1) extra.push(Buffer.alloc(1));
+    }
+    dirEntries.push(e);
+  }
+  const head = Buffer.from([0x49, 0x49, 0x2a, 0, 0, 0, 0, 0]);
+  head.writeUInt32LE(at, 4);
+  const count = Buffer.alloc(2);
+  count.writeUInt16LE(entries.length);
+  return new Uint8Array(Buffer.concat([head, ...strips, ...extra, count, ...dirEntries, Buffer.alloc(4)]));
+}
+
+function packBits(raw: Uint8Array): Uint8Array {
+  const out: number[] = [];
+  let p = 0;
+  while (p < raw.length) {
+    let run = 1;
+    while (p + run < raw.length && run < 128 && raw[p + run] === raw[p]) run++;
+    if (run > 1) {
+      out.push(257 - run, raw[p]!);
+      p += run;
+      continue;
+    }
+    let lit = 1;
+    while (p + lit < raw.length && lit < 128 && !(p + lit + 1 < raw.length && raw[p + lit] === raw[p + lit + 1])) lit++;
+    out.push(lit - 1, ...raw.subarray(p, p + lit));
+    p += lit;
+  }
+  return Uint8Array.from(out);
+}

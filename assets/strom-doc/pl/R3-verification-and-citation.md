@@ -380,6 +380,66 @@ tam nie przywróci.
 
 <!-- zdroj: research:355df0a5 src/core/citeorder.ts removedByUser (locator), refuseRemoved (cite.removedByUser), clearRemoved · src/core/actions.ts:690 citeEvent (personWrites, --reason) · src/core/model.ts Event.uncited · src/core/sync.ts:5268 (aplikace cituje znovu) · src/brief/brief.ts:169 · assets/lang/cs.json ui.show.uncited · 4cd81f14 (vrácení: značka odebrání patří svému poslání) · spec 095 K3.2, K3.3 -->
 
+<a id="R3.4.7"></a>
+### R3.4.7 Źródło prowadzi do skanu swojego wpisu
+
+Źródło odczytane ze skanu ma prowadzić do skanu, na którym stoi wpis, nie do całej księgi: z adresem księgi aplikacja
+Strom otwierała pierwszy skan księgi.
+
+- **Nowe źródło:** zasada metodyki: `--url` to strona skanu wpisu. `strom source add|edit` z adresem księgi to mówi
+  i podaje gotowe `strom source edit S… --url "<strona skanu>"`, gdy stronę skanu zna; niczego nie odrzuca. Źródło
+  z księgą i skanem bez `--url` dostaje stronę skanu od razu, gdy strom ją zna.
+- **Starsze źródła:** `strom fixes image-pages` (bezpłatnie, tylko na słowo człowieka, także w Archiwum Strom; jedna
+  operacja na źródło, jeden commit). Skan: z wycinka lub cytowanego skanu, inaczej `--image`, inaczej jedyny skan,
+  który wymienia lokalizacja („skan 250 po lewej”), nigdy strona („s. 128”). Stronę skanu ustawia tylko pewną, niczego
+  nie pobiera:
+  - własna strona skanu zarejestrowana przy księdze albo lista skanów księgi (niżej);
+  - adres między znanymi stronami księgi, poza nimi według wzoru nazw plików archiwum, któremu odpowiadają wszystkie
+    znane strony;
+  - przy archiwach, w których strona skanu wynika z adresu księgi (według listy archiwów drzewa: SOA Praha,
+    SOA Třeboň, Landesarchiv Berlin), bez listy i bez agenta;
+  - także przy źródle bez własnego adresu, tylko z księgą: dostaje adres strony skanu.
+- **Zostawia i mówi dlaczego:** źródło, które zapisał człowiek; źródło bez numeru skanu; księga bez znanej strony
+  skanu (wtedy pomoże lista skanów); znane strony, które nie są jednym adresem; skan poza nimi.
+  `strom fixes undo image-pages` przywraca adres księgi (albo znów zdejmuje adres) tam, gdzie strona jest wciąż taka,
+  jak zapisała ją poprawka.
+- **Lista skanów księgi z przeglądarki:** archiwum, które wylicza skany księgi tylko w przeglądarce (Moravský zemský
+  archiv, Acta Publica), daje listę raz ze strony księgi. `strom recordset pages B…` daje agentowi stronę księgi,
+  skrypt stromu dla jej karty i wiersz, którym zapisze odpowiedź (`--names`). strom trzyma przy księdze ciągi skanów;
+  adres każdego skanu to własny adres księgi i wzór strony skanu z listy archiwów, nigdy adres podany. Luka w ciągach
+  albo inna zarejestrowana strona: nic się nie zapisze. Gdy liczba skanów różni się od tej, którą miał strom,
+  mówi to, a lista zostaje. Lista już zapisana zostaje.
+- **Lista skanów od konektora:** księga, której skany przyszły przez konektor, który umie powiedzieć, gdzie jest każdy
+  skan (wprost przez strom, bez portalu, który musi otworzyć przeglądarka człowieka), dostaje listę od konektora, bez
+  agenta i bez przeglądarki:
+  - jeden przebieg konektora, najwyżej 10 żądań na księgę, w tempie archiwum, nic się nie pobiera; warunki archiwum,
+    logowanie i zgoda człowieka obowiązują jak przy `strom fetch` ([R9.2](R9-archives.md#R9.2)). Liczbę skanów
+    konektor ustala tylko przy księdze, która jej nie zna;
+  - lista zapisuje się tylko po kontroli: każdy skan ma jedną własną stronę http(s) pod adresem archiwum księgi i na
+    jego ścieżce, żadnej wspólnej, znane strony się zgadzają, a liczba równa się liczbie skanów księgi. Inaczej nic
+    się nie zapisze;
+  - `strom recordset pages --connector` bierze po kolei wszystkie księgi, które czekają na listę i mają taki konektor;
+    `strom recordset pages B…` przy takiej księdze sama idzie drogą konektora;
+  - z listą od konektora (ta zna wszystkie skany) `strom fixes image-pages` zastąpi także własny odnośnik księgi do
+    skanu, którego lista nie zna: przeglądarka archiwum pokazałaby na nim pierwszy skan księgi;
+  - interfejs konektora się nie zmienia; lista niesie nazwę konektora, a starszy strom ją zostawia.
+- **Adres pobrania nie jest stroną skanu:** lista archiwów drzewa zna adresy, z których archiwum plik skanu tylko
+  pobiera. Źródło, którego adres jest tylko taki, prowadzi do księgi, a poprawka daje mu stronę skanu. Plik dla
+  aplikacji Strom i most dają przy źródle i skanie z adresem pobrania stronę skanu, gdy jest znana, także przed
+  poprawką.
+- **Bez księgi:** `strom recordset pages` mówi, które księgi potrzebują listy, ilu źródłom pomoże, które księgi listy
+  mieć nie mogą (i dlaczego) i ile kosztuje zapis (jedna strona każdej księgi, sesja agenta); `--tasks` robi z nich
+  zadania dla agenta (najwyżej 10 ksiąg na zadanie; księga, którą otwarte zadanie już wymienia, nie ponownie) i podaje
+  wiersz, który je uruchomi.
+- **Kontrola:** `strom check` ostrzega przy źródłach, które poprawka potrafi; pozostałe są tylko wskazówką, bez
+  zadania.
+- **Obsługa:** terminal: `strom recordset pages`, `strom recordset pages --connector`, `strom recordset pages
+  --tasks`, `strom recordset pages B… [--names "…"] [--dry-run]`, `strom fixes show image-pages`, `strom fixes run
+  image-pages`, `strom fixes undo image-pages`.
+- **Obowiązuje od:** badanie 1.45.0
+
+<!-- zdroj: research:358c82ae src/core/imagepages.ts (pageOfImage: vlastní stránka, mezi známými, tvar archivu imageFileTimes; ponechané: člověk, bez čísla, bez stránky, ne jedna adresa, mimo), src/commands/fixes.ts image-pages (zdarma, i v archivu, undo), src/core/check.ts image-pages (varování / vodítko) · aa7bd255, 1aab316b src/commands/imagelist.ts recordset pages (B…, --names, --tasks BOOKS_PER_TASK 10, bez knihy přehled a cena; odmítnutí: mezera, jiná stránka; jiný počet řečen), RecordSet.imagePages · 41b7fe05 assets/archives.json imageAt (SOA Praha, Třeboň, Landesarchiv Berlin), imagePaths MZA /actapublica/ · 381b02ec (prameny bez vlastní adresy, snímek z umístění, ne strana; source add|edit bez --url; GEDCOM a most scanPages) · 0a797a3e src/commands/imagelist.ts connectorOf, fromConnector, everyConnector (--connector, --tasks a --connector ne spolu), src/commands/connectors.ts LOCATE_LIST_REQUESTS 10, locateBook, locatesDirectly, src/core/imagelist.ts (kontrola: http(s), původ a cesta knihy, žádná sdílená, známé souhlasí, počet = images; ImagePages.connector), src/core/imagepages.ts downloadAddress, linksBook (list od konektoru nahradí vlastní odkaz knihy), assets/archives.json downloadPaths · test recordset-pages-connector.test.ts, image-list.test.ts · strom help recordset pages, strom help fixes · CHANGELOG.cs.md 1.45.0 „Prameny u svého snímku“ · dirigent:prace/1221-research-aron-stranky -->
+
 <a id="R3.5"></a>
 ## R3.5 Ślepy drugi odczyt
 

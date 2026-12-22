@@ -6,7 +6,8 @@ import { ui, type UIKey } from "../cli/ui.ts";
 import { UsageError } from "./errors.ts";
 import type { Tree } from "./tree.ts";
 import { birthEvent, claimText, gedcomName, primaryName } from "./people.ts";
-import { dateYears } from "./gdate.ts";
+import { foldText } from "./text.ts";
+import { dateYears, normalizeDate } from "./gdate.ts";
 import { settledClaim } from "./labels.ts";
 import { actsAsArchive } from "./state.ts";
 import { PROPOSAL_NOW } from "./origin.ts";
@@ -150,6 +151,74 @@ export function sentOfSide(claim: Claim): string | undefined {
 export function claimResolution(tree: Tree, c: Conflict, claim: Claim): string {
   const source = settledClaim(tree, c, claim).source;
   return `${claimText(tree, c, claim)}${source ? ` (${source})` : ""}`;
+}
+
+/**
+ * The facts a decided conflict's value is written into (strom conflict apply, spec 196 §G): the events of a person or a
+ * couple that hold a date and a place — never a name, a sex, parents, a person kept or removed, an attribute's value
+ * (an occupation) or an event of a label of its own (EVEN: which one is not told by its tag).
+ */
+const APPLIED_FACTS = new Set([
+  "BIRT", "CHR", "BAPM", "CHRA", "CONF", "FCOM", "BARM", "BASM", "ORDN", "GRAD", "EMIG", "IMMI", "NATU", "ADOP", "WILL", "PROB",
+  "DEAT", "BURI", "CREM", "CENS", "RESI", "RETI", "BLES",
+  "MARR", "DIV", "MARB", "MARC", "MARL", "MARS", "ANUL", "DIVF", "ENGA",
+]);
+
+/** A year written in a value (what the Strom app's scope of a conflict reads as "a fact", never a place). */
+const HAS_YEAR = /(?:^|\D)\d{3,4}(?:\D|$)/u;
+
+/** The sources a conclusion names after it, as a picked claim writes it ("1813 (S0001)"): the conclusion without them, and them. */
+export function saidOfResolution(resolution: string): { said: string; sources: string[] } {
+  const m = /\s*\(((?:[Ss]\d+(?:\s*,\s*[Ss]\d+)*))\)\s*$/u.exec(resolution);
+  return { said: m ? resolution.slice(0, m.index) : resolution, sources: m ? m[1]!.split(",").map((x) => x.trim().toUpperCase()) : [] };
+}
+
+/** The value a decided conflict chose, as the fact holds it: a GEDCOM date or a place, its claim and the source it rests on. */
+export interface ChosenValue {
+  value: string;
+  scope: "date" | "place";
+  /** The claim the decision picked (none: a date the person wrote of their own). */
+  claim?: Claim;
+  source?: string;
+}
+
+/**
+ * The value a decided conflict chose (spec 196 §G: the decision's _STROM_VALUE, what strom conflict apply writes), only
+ * where its conclusion is a fact's value: a conflict of an event of a person or a couple (APPLIED_FACTS) whose claims are
+ * all dates (scope date: a GEDCOM date) or all without a year (scope place) — as the Strom app tells the scope of a
+ * conflict. The value is the claim decided: the side taken, else the claim the conclusion names (its value or its words,
+ * the source after it picking among claims of the same value); a date the person concluded of their own read as a
+ * GEDCOM date. None: open, another fact, claims of both kinds, or a conclusion that is no value ("about 1812–1813")
+ * — a place only ever a claim's (words of the person's own are no place).
+ */
+export function chosenValue(tree: Tree, c: Conflict): ChosenValue | undefined {
+  if (c.state !== "resolved" || !c.resolution || !c.fact || !APPLIED_FACTS.has(c.fact)) return undefined;
+  const settled = c.claims.map((x) => settledClaim(tree, c, x));
+  const values = settled.map((x) => x.value.trim()).filter(Boolean);
+  if (!values.length) return undefined;
+  const scope = values.every((v) => normalizeDate(v) !== undefined) ? "date" : values.some((v) => HAS_YEAR.test(v)) ? undefined : "place";
+  if (!scope) return undefined;
+  const i = pickedClaim(tree, c);
+  const claim = i === undefined ? undefined : settled[i]!;
+  const raw = claim ? claim.value : scope === "date" ? saidOfResolution(c.resolution).said : "";
+  const value = scope === "date" ? normalizeDate(raw) : raw.normalize("NFC").replace(/\s+/gu, " ").trim();
+  if (!value) return undefined;
+  return { value, scope, ...(i !== undefined ? { claim: c.claims[i]! } : {}), ...(claim?.source ? { source: claim.source } : {}) };
+}
+
+/** The claim a decision picked (its index): the side taken, else the one its conclusion names — none: its own words. */
+function pickedClaim(tree: Tree, c: Conflict): number | undefined {
+  if (c.taken) {
+    const side = claimOf(c, c.taken);
+    return side ? c.claims.indexOf(side) : undefined;
+  }
+  const { said, sources } = saidOfResolution(c.resolution ?? "");
+  const folded = foldText(said).trim();
+  if (!folded) return undefined;
+  const hits = c.claims
+    .map((claim, i) => ({ i, settled: settledClaim(tree, c, claim), claim }))
+    .filter((x) => [x.settled.value, claimText(tree, c, x.claim)].some((v) => foldText(v).trim() === folded));
+  return (hits.find((x) => x.settled.source && sources.includes(x.settled.source)) ?? hits[0])?.i;
 }
 
 /**

@@ -80,6 +80,35 @@ export interface KnownTerms {
    */
   imageFileTimes?: number;
   /**
+   * The page of one image in the portal's viewer, after the address of its book: {name} where the image's file name
+   * goes, as the book's page lists the names (MZA: "?image={name}" — …/detail/4711?image=…-00010.jp2). For strom
+   * recordset pages (1221): a book's list of images noted from its page in the agent's browser, each image's page from it.
+   */
+  imagePage?: string;
+  /**
+   * The paths of the site (a prefix, as /actapublica/) whose books `imagePage` names the images of — another viewer of
+   * the same site (MZA's /aron/) names them otherwise. None: the whole site.
+   */
+  imagePaths?: string[];
+  /**
+   * The page of image n after its book's address alone, no list needed (1221): the address of the book's page on the
+   * site with {id} where the book stands and {n} where the image's number does, the part from the last /, ?, # or &
+   * before {n} left out of a book's address or not ("/d/{id}/{n}": the book /d/6767/1 or /d/6767, its image 83 /d/6767/83;
+   * "/labsa/pdf/{id}#page={n}": a PDF, its page n). Only where the archive's viewer counts the images as its sources do.
+   */
+  imageAt?: string;
+  /**
+   * Paths of the site (a prefix, as /wiki/File:) whose address is the page of one file of its own, no book: a source
+   * linking it links its image already (no list of images, no page of an image to tell).
+   */
+  filePages?: string[];
+  /**
+   * Paths of the site (a prefix) whose address is the download of an image's file (ARON's /api/aron/referencedfiles/:
+   * the whole scan as a file, as the viewer's download button asks for it), no page a person opens: the image's page in
+   * the viewer goes before it where strom knows it (a book's list of images, strom recordset pages).
+   */
+  downloadPaths?: string[];
+  /**
    * The census records the host holds (spec 106): the years online, the area, a name index, how a household is found
    * there, the way for strom — never milder than the entry's level (test/unit/known-terms.test.ts keeps it so) —, what
    * its terms or pages say of them (word for word), the day the census part was read. For the agent's brief of a census
@@ -193,6 +222,40 @@ export function imageFileTimesOf(host: string): number | undefined {
     .filter((k) => within(host, k.host) && Number.isInteger(k.imageFileTimes) && k.imageFileTimes! > 1)
     .sort((a, b) => b.host.split(".").length - a.host.split(".").length)[0];
   return hit?.imageFileTimes;
+}
+
+/**
+ * How the portal's viewer names the page of one image after its book's address (KnownTerms.imagePage: "?image={name}"),
+ * the most specific entry that says it, else undefined (strom knows no list of a book's images there).
+ */
+export function imagePageOf(host: string, path = "/"): string | undefined {
+  const hit = shippedTerms()
+    .filter((k) => within(host, k.host) && typeof k.imagePage === "string" && k.imagePage.includes("{name}") && onPaths(path, k.imagePaths))
+    .sort((a, b) => b.host.split(".").length - a.host.split(".").length)[0];
+  return hit?.imagePage;
+}
+
+/** A path within one of the prefixes (none given: anywhere on the site). */
+function onPaths(path: string, prefixes: readonly string[] | undefined): boolean {
+  return !Array.isArray(prefixes) || prefixes.some((p) => typeof p === "string" && !!p && path.startsWith(p));
+}
+
+/** The archive's page of image n after its book's address alone (KnownTerms.imageAt), the most specific entry that says it. */
+export function imageAtOf(host: string): string | undefined {
+  const hit = shippedTerms()
+    .filter((k) => within(host, k.host) && typeof k.imageAt === "string" && /^[/#?]/u.test(k.imageAt) && k.imageAt.endsWith("{n}") && k.imageAt.includes("{id}"))
+    .sort((a, b) => b.host.split(".").length - a.host.split(".").length)[0];
+  return hit?.imageAt;
+}
+
+/** Whether a site's path is the page of one file of its own, no book (KnownTerms.filePages). */
+export function isFilePage(host: string, path: string): boolean {
+  return shippedTerms().some((k) => within(host, k.host) && Array.isArray(k.filePages) && k.filePages.some((p) => typeof p === "string" && !!p && path.startsWith(p)));
+}
+
+/** Whether a site's path is the download of an image's file, no page (KnownTerms.downloadPaths). */
+export function isDownloadPath(host: string, path: string): boolean {
+  return shippedTerms().some((k) => within(host, k.host) && Array.isArray(k.downloadPaths) && k.downloadPaths.some((p) => typeof p === "string" && !!p && path.startsWith(p)));
 }
 
 /** The slowest pause strom's list asks of a host (its Crawl-delay; 0: none) — a floor, slower only. */

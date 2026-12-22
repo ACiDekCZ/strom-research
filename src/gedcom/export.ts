@@ -39,7 +39,7 @@ import { humanAge, isGedcomAge, normalizeAge } from "../core/age.ts";
 import { orderCitations, quayAt, sourceEvents, type OrderOf } from "../core/citeorder.ts";
 import { VERSION, type Tree } from "../core/tree.ts";
 import { dataUrl, turned, type Excerpt, type ExcerptOmitted } from "../core/excerpt.ts";
-import { excerptPage, sourcePage } from "../core/scanlink.ts";
+import { scanPages } from "../core/imagepages.ts";
 import { composedPage, sourceCallNumber, sourceImage, treePointer } from "../core/sourcefields.ts";
 import { IMAGE_MIME, IMAGE_REF } from "../core/liveimages.ts";
 import type { TreeMediaItem, TreeMediaPlaces } from "../core/treemedia.ts";
@@ -57,7 +57,7 @@ import type { TableMarks, TableWait } from "../core/tablemarks.ts";
 import { readersOf } from "../core/review.ts";
 import { confirmedOn, factMark, localDayOf, markOf, nameMark } from "../core/readers.ts";
 import { nameEid } from "../core/namestatus.ts";
-import { reasonWords, sentOfSide, sexRaw, sideEffect, sideText, sidesOf } from "../core/conflicts.ts";
+import { chosenValue, reasonWords, sentOfSide, sexRaw, sideEffect, sideText, sidesOf } from "../core/conflicts.ts";
 import { settledClaim } from "../core/labels.ts";
 import { humanTask } from "../cli/human.ts";
 import { parseYears } from "../core/years.ts";
@@ -471,6 +471,8 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
   const sourceById = new Map(sources.map((s) => [s.id, s]));
   const repos = tree.list<Repository>("repository");
   const recordsets = new Map(tree.list<RecordSet>("recordset").map((b) => [b.id, b]));
+  // the page of a scan in the archive: an image's own, never its book's address where strom knows the image's (1221)
+  const scans = scanPages(tree);
 
   // xrefs: our IDs are already unique and stable — use them directly.
   const x = (id: string) => `@${id}@`;
@@ -945,7 +947,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
     if (s.transcript) w.text(1, "TEXT", s.transcript);
     // the page of its scan in the online archive, for Strom: the app links it (its excerpts' own _URL first); GEDCOM
     // 5.5.1 has no WWW on a source, so another program gets the address in the note
-    const www = strict ? undefined : sourcePage(s, (id) => tree.get<Media>(id));
+    const www = strict ? undefined : scans.source(s);
     if (www) w.text(1, "WWW", www);
     const url = s.url ?? set?.url;
     const head = [
@@ -999,7 +1001,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
       w.line(2, "FORM", "jpg");
       w.line(2, "_STROM_KIND", "excerpt");
       if (opts.clips && e.clip) w.line(2, "_STROM_CLIP", e.clip);
-      const page = excerptPage(e.url, s);
+      const page = scans.excerpt(e.url, e.media, s);
       if (page) w.text(2, "_URL", page);
       if (opts.imageRef) {
         w.line(2, "FILE", `${IMAGE_REF}${opts.imageRef(e.jpeg)}`);
@@ -1338,6 +1340,10 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
       }
       if (c.state === "resolved" && c.resolution) {
         w.text(2, "DECI", c.resolution);
+        // the value it chose, where the conclusion is a fact's (spec 196 §G.1): a GEDCOM date or a place, what strom
+        // conflict apply writes into the fact — the Strom app offers that fix where the fact differs (an older app skips it)
+        const chosen = chosenValue(tree, c);
+        if (chosen) w.line(3, "_STROM_VALUE", chosen.value);
         // the deleted sources the decision named or took the cited value of (the user's edit, an agent's proposal)
         const cites = [...(c.taken === "user" ? (c.edit?.cites ?? []) : []), ...(c.taken === "research" ? (c.proposal?.cites ?? []) : [])].map((x) => x.source);
         for (const id of new Set([...sourcesNamed(tree, `${c.resolution}\n${c.reasoning ?? ""}`), ...cites])) if (deleted(id)) w.line(3, "_STROM_RETRACTED", id);

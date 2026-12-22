@@ -778,8 +778,9 @@ im Detail der Person in der Zeitleiste, auf der Personenseite, im Buch, auf den 
 - **Orte der Person:** die Orte der Angaben der Person mit Jahr: Geburt, Tod, Ehen, Scheidungen, eigene Ereignisse
   der Person und Ereignisse ihrer Verbindungen. Der Ort eines Ritus oder einer Urkunde zählt nicht: **Taufe**,
   **Firmung**, **Erstkommunion**, **Bar Mitzwa**, **Bat Mitzwa**, **Ordination**, **Beerdigung**, **Einäscherung**,
-  **Testament**, **Nachlassverfahren**, **Patenschaft** und **Trauzeuge**. Bei einer Person ohne Geburt vertritt die
-  erste Taufe die Geburt: mit dem Geburtsort, wenn er erfasst ist, sonst mit dem Ort der Taufe.
+  **Testament**, **Nachlassverfahren**, **Patenschaft** und **Trauzeuge**, ab App 3.40.0 auch **Exhumierung**. Bei
+  einer Person ohne Geburt vertritt die erste Taufe die Geburt: mit dem Geburtsort, wenn er erfasst ist, sonst mit
+  dem Ort der Taufe.
 - **Jahre an einem Ort:** von 5 Jahren vor der ersten Angabe am Ort bis 5 Jahre nach der letzten, frühestens ab 1600
   und längstens bis zu diesem Jahr. Ein Zeitraum (Wohnort von–bis) zählt bis zu seinem letzten Jahr. Eine Person kann
   in einem Jahr an zwei Orten leben.
@@ -825,6 +826,7 @@ im Detail der Person in der Zeitleiste, auf der Personenseite, im Buch, auf den 
 - **Gilt seit:** App 3.36.0
 
 <!-- zdroj: app:b7150631, b37cbd6a, 236607e3, 3b9f2791, d45046d1, 1a84d85b (ověřeno na cc8fc500) · src/history.ts residencePoints (RESIDENCE_KINDS, první křest za narození), LIVED_MARGIN 5, PRESENT_YEARS 30, HISTORY_EARLIEST_YEAR 1600, lifeEndYear, livedSpan, placesInYear, personLived (kraj ze všech míst v letech vazby), livedYearOf (jen v lo–hi), parentResidences (jen rodiče, každý do konce svého života), lifeBounds (lo = narození ?? první údaj), computePersonHistory (každá událost jednou), computeTimelineHistory, computeTimelineDetailHistory · src/events.ts:146 NOT_RESIDENCE_EVENT_TYPES · src/person-page.ts:772 (parents jen mimo chráněnou žijící), historyNoPlace · src/book-blocks.ts:629 historyMax 3 / 6 · src/ui/history-card-ui.ts:323 · src/ui/timeline-detail-ui.ts:631–634 · src/rod-timeline.ts buildRodTimeline (členové a manželé, bez rodičů, chráněná osoba se nepočítá) · strings.ts history.byParents, byParentsNote, stateNoPlace, timeline.detail.secHist, eventTypes.* · CHANGELOG.cs.md 3.36.0 „Dějiny za života“ · dirigent:spec/166 K2.6, N8, N9, D7 -->
+<!-- zdroj 3.40.0: app:ed9c045b src/events.ts NOT_RESIDENCE_EVENT_TYPES (+exhumation), src/ui/table-view/table-events.ts lifeCategory (exhumation → death) · CHANGELOG.cs.md 3.40.0 „Exhumace“ (místo není místem pobytu) -->
 
 <a id="A6.3.9"></a>
 ### A6.3.9 Die Namensspalte
@@ -2464,8 +2466,8 @@ war.
   Wert in der Spalte **Angabe** und die Zelle **Notiz** ist leer. Eine Bearbeitung der Zelle ändert jede Kopie eines
   gemeinsamen Ereignisses, wie bei **Datum** und **Ort**.
 - **Chips:** **Geburten und Taufen** (auch Geburten aus den Angaben der Person), **Heiraten** (auch Verlobung,
-  Aufgebot, Erlaubnis, Vertrag), **Sterbefälle und Begräbnisse** (auch Einäscherung), **Andere Ereignisse**, **Ohne
-  Quelle**.
+  Aufgebot, Erlaubnis, Vertrag), **Sterbefälle und Begräbnisse** (auch Einäscherung, ab App 3.40.0 auch
+  Exhumierung), **Andere Ereignisse**, **Ohne Quelle**.
 - **Filter nach Beteiligten:** ein Klick auf den Namen eines Beteiligten bietet „Filter: Pate …“ an (bei einer Person
   des Stammbaums auch **Person öffnen**). Der Filter ist der Chip „Pate: … ×“ (Zeuge, Amtsperson, Anwesend) und
   ersetzt den vorigen Filter nach Beteiligten. Eine Person des Stammbaums wird nach der Person gesucht, ein

@@ -799,7 +799,7 @@ recipients** show, read-only; lists for work are not visible.
   the row **Recommended to look at (n)** in the **More** sheet) opens the panel **Recommended to look at**: for each
   list the name, the note and the people with years and note; a click on a person moves the tree and opens the
   person's panel.
-- **Look at N people ▶** starts a tour: a card at the bottom shows the list, “2 of 7”, the name, years, the note on
+- **Tour of N people ▶** starts a tour: a card at the bottom shows the list, “2 of 7”, the name, years, the note on
   the person (for the first person of a list also the list note) and, for a person in several lists, “also” with the
   other symbols. Each step focuses on the person and expands their branch; **‹ Previous**, **Next ›**, **End tour**
   (← → and Esc). The end returns the focus to where it was.
@@ -813,8 +813,56 @@ recipients** show, read-only; lists for work are not visible.
 - **Controls:** the list's detail → **Gift** → **For recipients (gift and browse mode)**; in view mode
   **Recommended**.
 - **Since:** app 3.39.0
+- **From app 3.40.0:**
+  - **order:** in the app from the Gift the lists stand in the order the giver chose
+    ([A7.9.3](A7-book-pages-and-export.md#A7.9.3)), and the panel says so (“…, in the giver's order.”). View mode
+    keeps the order of the lists in the data; in editing the lists are still by name;
+  - a panel with several lists offers a tour of each list on its own and also **Tour of all · n ▶**; the tour
+    remembers where it ended ([A11.11.6](#A11.11.6));
+  - a file in view mode starts with an introduction with the recommended lists
+    ([A9.9.4](A9-using-the-app.md#A9.9.4)); ⭐ **Recommended** is highlighted for a while after the introduction
+    closes.
 
 <!-- zdroj: app:da1e3412 src/ui/person-list-alert-ui.ts (recommend: jen isBrowse, tourSteps: seznamy v pořadí alertLists, osoba jednou s notes všech, listNote u první), src/person-list-alerts.ts alertIndex mode browse (jen gift) · app:3b635a9e src/gift-alerts.ts (V3 relations při tvorbě), startAlertTour (konec vrátí obdarovaného), D3 vztah ne ve vlastním stromu · strings.ts lists.alert.recommend, recommendAria, recommendTitle, recommendRow, recommendLead, tourStart, tourEnd, tourPrev, tourNext, tourClose, tourAlso, tourPos · ZADANI_DEV_seznam-upozornit.md §11, §14 · dirigent:prace/1217-app-189-u4 (pořadí prohlídky = pořadí panelu: pro obdarované, pak podle názvu) -->
+
+<!-- zdroj 3.40.0: app:dfa25986 src/person-list-alerts.ts (pořadí podle režimu: prohlížení pořadí dat, úpravy podle názvu), src/ui/person-list-alert-ui.ts (řádek seznamu s vlastní prohlídkou, tourAll) · strings.ts lists.alert.recommendLead, tourAll · app:06caefdd src/ui/rec-light.ts (⭐ po zavření úvodu) · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ -->
+
+<a id="A11.11.6"></a>
+### A11.11.6 The tour by list and continuing
+
+The tour of the recommended people ([A11.11.5](#A11.11.5)) goes through one list or through all of them and remembers
+where it ended.
+
+- **Scope:** the panel **Recommended to look at** with several lists has **Tour ▶** at each list (a tour of that
+  list only) and the main button **Tour of all · n ▶**; with one list **Tour of N people ▶**. The tour's card names
+  its list by a button with ▾ (**List of the tour**): it chooses **All lists · n** or one list (a menu, on a phone
+  a sheet). Under it “1 of n” and a bar with a part for each list of the chosen scope.
+- **Card:** name, years, relationship (in the Gift), the note of the list and of the person; a note longer than 4
+  lines (on a phone 2) is collapsed with **Whole note** / **Shorter**. **Open person** and **Story** (when the person
+  has one) open a window over the card; the card hides and comes back at the same step when the window closes.
+  **Smaller card** puts the card into one line (‹ › ⌃), **Larger card** back. The last step has a single main **End
+  tour**; in a file in view mode also **What else works here ›** back to the introduction
+  ([A9.9.4](A9-using-the-app.md#A9.9.4)).
+- **Keys and gestures:** ← → and PageUp PageDown (previous, next), Home End (first, last), Esc (closes the layers one
+  by one, then the tour); not over windows, menus and fields. On a phone a swipe.
+- **Continuing:** where the tour ended is remembered in this browser for the tree and the scope (one list, or all).
+  The panel then offers “Last time up to person N.” with **Continue from N ▶** and **From the start**; a tour started
+  from the start has **Continue from N** on the card. Only a place after the first and before the last person is
+  offered; ending at the last person forgets the place. The place is held by the person; when the person is no
+  longer in the scope, by their position; otherwise nothing is offered.
+- **During the tour:** a click on a person in the panel or on a list's mark on a tree card moves the tour to that
+  person (a person outside the scope switches to all lists).
+- **Link into the tour:** the app's address with `#tour=<list>` or `#tour=all` starts the tour as soon as the tree
+  is drawn, without the introduction, and removes it from the address; an unknown list opens the app as without it.
+  The Gift's cover letter has such links ([A7.9.4](A7-book-pages-and-export.md#A7.9.4)).
+- **Phone and tablet:** the card stands above the bottom bar, on a phone at most 40 % of the height with the bar in
+  one line (**End** · ‹ · **Next ›**) and ⭐ with the count in the top bar; on a phone in landscape the card is a
+  panel on the right.
+- **Controls:** in view mode ⭐ **Recommended** → **Recommended to look at** → **Tour ▶**, **Tour of all · n ▶**,
+  **Continue from N ▶**, **From the start**; on the card the list's button with ▾.
+- **Since:** app 3.40.0
+
+<!-- zdroj: app:dfa25986 src/ui/person-list-alert-ui.ts (řádek seznamu tourList, tourAll, tlačítko seznamu s ▾ menu / list na telefonu, tourScopeAll, pruh po seznamech), src/browse-start.ts tourHashScope (#tour=<seznam>|all, neznámý nic), person-list-alert-ui.ts (spuštění po nakreslení, adresa odebrána) · app:3fc1954f src/person-list-alerts.ts AlertTourPlace, parseAlertTourPlaces, alertTourPlaceIndex (osoba, jinak index, jinak nic), alertTourResumeIndex (po první a před poslední), src/ui/person-list-alert-ui.ts tourPlacesKey (localStorage na strom), tourResumeOf, karta (openPerson, story.readerTitle, tourNoteMore 4/2 řádky, tourMin/tourMax, poslední krok tourEnd, klávesy ← → PageUp PageDown Home End Esc, přejetí, inert pod oknem, telefon 40vh, na šířku panel vpravo) · app:06caefdd browseStart.whatNext na posledním kroku souboru · strings.ts lists.alert.tourStart, tourAll, tourList, tourScopeAll, tourScopeHead, tourResume, tourResumeLink, tourRestart, tourLast, tourNoteMore, tourNoteLess, tourMin, tourMax, tourEnd, tourEndShort, openPerson · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ · dirigent:prace/1221-app-darek-pruvodce (ZADANI_DEV_prohlidka-seznamu.md) -->
 
 <a id="A11.12"></a>
 ## A11.12 A list from the agent

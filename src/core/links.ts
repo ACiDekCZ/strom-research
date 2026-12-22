@@ -153,13 +153,16 @@ export const LINK_WORK_DEFAULT = 5;
  * strom's fixes a link names (commands/fixchecks.ts FIX_CHECKS, the same ids — a test holds them together): only one of
  * these, never a name the link brings.
  */
-export const LINK_FIX_IDS = ["blind-reduced", "new-model", "participant-names", "app-shapes", "street-places", "edit-decisions", "woken-waits", "readers", "proven-originals", "origins", "verify-originals", "name-status", "contact-residences", "house-numbers", "book-counts", "again-waits", "child-occupations"] as const;
+export const LINK_FIX_IDS = ["blind-reduced", "new-model", "participant-names", "app-shapes", "street-places", "edit-decisions", "woken-waits", "readers", "proven-originals", "origins", "verify-originals", "name-status", "contact-residences", "house-numbers", "book-counts", "again-waits", "child-occupations", "image-pages", "house-people"] as const;
 /** What a link does with a fix besides showing it: put back what it set right (strom fixes undo asks the person). */
 export const LINK_FIX_DOS = ["undo"] as const;
 /** For whom a link sets the kinds of history looked for: this research, or this computer (the researches without their own). */
 export const LINK_KINDS_SCOPES = ["tree", "default"] as const;
-/** What a link does with a conflict: the user decides it, or leaves it to the agent. */
-export const LINK_CONFLICT_DOS = ["decide", "agent"] as const;
+/**
+ * What a link does with a conflict: the user decides it, or leaves it to the agent, or writes the value its decision
+ * chose into the fact (spec 196 §G.3: strom conflict apply --from-app, confirmed in the terminal).
+ */
+export const LINK_CONFLICT_DOS = ["decide", "agent", "apply"] as const;
 /** The side a conflict of the user's edit is decided for, picked in the app: the terminal asks only to confirm and why. */
 export const LINK_CONFLICT_TAKES = ["user", "research"] as const;
 /**
@@ -307,7 +310,7 @@ export type Link =
   | { action: "fixes"; tree: string; id?: (typeof LINK_FIX_IDS)[number]; do?: (typeof LINK_FIX_DOS)[number] }
   | { action: "back"; tree: string; change?: string }
   | { action: "house"; tree: string; do: "import" }
-  | { action: "house"; tree: string; do: "search"; house: string; with?: string }
+  | { action: "house"; tree: string; do: "search"; house: string; with?: string; town?: "add" }
   | { action: "house"; tree: string; do: "chat"; house: string }
   | { action: "history-kinds"; tree: string; scope: (typeof LINK_KINDS_SCOPES)[number]; kinds?: string; inherit?: "1" }
   | { action: "history-align"; tree: string; prune?: "1" }
@@ -609,10 +612,13 @@ function linkParts(text: string | undefined, scheme: string): Link {
         if (q.has("with")) throw new LinkError("a conversation is about one house");
         return { action, tree: id, do: what, house };
       }
-      if (!q.has("with")) return { action, tree: id, do: what, house };
+      // town=add (spec 145 T31 Z2): its municipality made a place from the facts' text first, a fixed value only
+      if (q.has("town") && q.get("town") !== "add") throw new LinkError("town=add only");
+      const town = q.get("town") === "add" ? { town: "add" as const } : {};
+      if (!q.has("with")) return { action, tree: id, do: what, house, ...town };
       const more = (q.get("with") ?? "").split(",").map(ref);
       if (more.length > LINK_HOUSE_WITH) throw new LinkError(`at most ${LINK_HOUSE_WITH} houses with it`);
-      return { action, tree: id, do: what, house, with: more.join(",") };
+      return { action, tree: id, do: what, house, with: more.join(","), ...town };
     }
     case "back": {
       // back in time: the change by its hash only (never a day or a text); none: the earlier changes to pick from

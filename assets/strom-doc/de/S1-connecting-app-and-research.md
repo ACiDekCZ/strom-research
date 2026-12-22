@@ -327,6 +327,32 @@ genau geschah, zeigt die App im Fenster **Verbindung zur Forschung fehlgeschlage
 
 <!-- zdroj: app:src/ui/research-ui.ts:1406 showResearchConnectFailed (denied, prompt, down, refused, safari) · src/local-network.ts · strings.ts sync.stateBlocked, sync.blockedSub, sync.settingApps, sync.settingBrave, sync.bridgeDownSub, sync.notRespondingSub, sync.addressRefusedSub, researchOthers.offPanel -->
 
+<a id="S1.5.1"></a>
+### S1.5.1 Ein Schreiben der App, während die Forschung ein anderes schreibt
+
+Ein Schreiben aus der App (zum Beispiel die Suche nach Personen auf einem Foto, Material, eine Entscheidung hier), das
+kommt, während die Forschung ein anderes Schreiben der App schreibt (Senden von Änderungen, Übernahme eines
+Stammbaums, Schreiben einer Person), wartet darauf und wird geschrieben, wenn es an der Reihe ist. Früher lehnte die
+Forschung es sofort als beschäftigt ab.
+
+- **Reihenfolge:** wartende Schreibvorgänge stehen in einer Reihe in der Reihenfolge, in der sie kamen. Es wird immer
+  nur der erste durchgelassen, und erst, wenn die Forschung nichts hält; ein Schreiben, das kommt, während schon ein
+  anderes wartet, stellt sich dahinter. Entscheidungen hier stehen in derselben Reihe.
+- **Wie lange:** höchstens 10 s, bei Material und einer Entscheidung hier 20 s, also in den Grenzen, in denen die App
+  auf eine Antwort wartet. Erst dann antwortet die Forschung wie bisher, dass sie beschäftigt ist, und die App sagt es
+  mit eigenen Worten.
+- **Die App ist weg:** hört die App während des Wartens auf zu warten (geschlossene Seite, ihr eigenes Zeitlimit),
+  wird das Schreiben nicht geschrieben.
+- **Protokoll der Brücke:** jedes Warten hat eine Zeile in `.strom/live.log` („… waits for its turn …“), ebenso ein
+  Schreiben, das nicht geschrieben wurde („… was not written: the app stopped waiting …“).
+- **Grenzen:** gewartet wird nur auf ein anderes Schreiben der App. Hält der Agent oder ein anderer Befehl `strom` die
+  Forschung, antwortet die Brücke wie bisher. Die Form der Antworten ändert sich nicht, die App muss nichts
+  einstellen.
+- **Bedienung:** nichts; es geschieht von selbst.
+- **Gilt seit:** Forschung 1.45.0
+
+<!-- zdroj: research:dcde1b11, 0ae8b0c2, 5ce7dd7f src/core/live.ts writeFor (APP_WAIT_MS 10 s, APP_WAIT_LONG_MS 20 s materiál, othersWrite: writing, adopting, personWriting; holdingKind strom/compact = busy jako dřív) · research:5b6bd0a2 src/core/live.ts turns, waitTurn, nextTurns (FIFO, první jen když nic nedrží, gone → nezapsáno, po čase busy), HereBridge.turn; src/core/live-here.ts HERE_WAIT_MS 20 s, gone („was not written: the app stopped waiting“) · test waiting-writes.test.ts, decide-here.test.ts · CHANGELOG.cs.md 1.45.0 „Odpovědi“ · dirigent:prace/1221-research-drobnosti, 1221-research-drobnosti-n1 -->
+
 <a id="S1.6"></a>
 ## S1.6 Ältere und neuere Versionen
 

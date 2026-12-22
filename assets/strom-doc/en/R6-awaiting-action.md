@@ -656,7 +656,10 @@ back.
 - **Controls:** terminal: `strom task answer T… --edit "…"`, `strom task answer T… --undo`; app: **Queue** › **Edit
   answer**, **Take back** ([S4.4.18](S4-research-from-the-app.md#S4.4.18)).
 - **Since:** research 1.44.0
+- **From research 1.45.0:** the Strom app and the phone load the answer's whole wording before editing, not only
+  the beginning shown in the queue ([S4.4.18](S4-research-from-the-app.md#S4.4.18)).
 
+<!-- zdroj 1.45.0: research:1df9c09a GET tasks/<T…>/answer, feature waiting.answer.whole, c6ca1109 i brána zařízení · CHANGELOG.cs.md 1.45.0 „Celá odpověď“ -->
 <!-- zdroj: strom help task answer, strom help task wake (--first) · research 1.44.0 CHANGELOG.cs.md „Odpovědi z aplikace Strom“ (research:4bb83f65) · dirigent:spec/185 -->
 
 <a id="R6.8"></a>

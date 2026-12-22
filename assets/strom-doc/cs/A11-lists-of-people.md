@@ -779,8 +779,51 @@ V režimu prohlížení ([A9.9](A9-using-the-app.md#A9.9)), v uloženém HTML a 
 - **Ovládání:** detail seznamu → **Dárek** → **Pro obdarované (Dárek a režim prohlížení)**; v prohlížení
   **Doporučujeme**.
 - **Platí od:** aplikace 3.39.0
+- **Od aplikace 3.40.0:**
+  - **pořadí:** v aplikaci z Dárku stojí seznamy v pořadí, které zvolil dárce ([A7.9.3](A7-book-pages-and-export.md#A7.9.3)),
+    a panel to říká („…, v pořadí, jak je vybral dárce.“). Režim prohlížení drží pořadí seznamů v datech; v úpravách
+    jsou seznamy dál podle názvu;
+  - panel s více seznamy nabízí prohlídku každého seznamu zvlášť i **Prohlédnout vše · n ▶**; prohlídka si pamatuje,
+    kde skončila ([A11.11.6](#A11.11.6));
+  - soubor v režimu prohlížení začne úvodem s doporučenými seznamy ([A9.9.4](A9-using-the-app.md#A9.9.4)); ⭐
+    **Doporučujeme** se po zavření úvodu na chvíli zvýrazní.
 
 <!-- zdroj: app:da1e3412 src/ui/person-list-alert-ui.ts (recommend: jen isBrowse, tourSteps: seznamy v pořadí alertLists, osoba jednou s notes všech, listNote u první), src/person-list-alerts.ts alertIndex mode browse (jen gift) · app:3b635a9e src/gift-alerts.ts (V3 relations při tvorbě), startAlertTour (konec vrátí obdarovaného), D3 vztah ne ve vlastním stromu · strings.ts lists.alert.recommend, recommendAria, recommendTitle, recommendRow, recommendLead, tourStart, tourEnd, tourPrev, tourNext, tourClose, tourAlso, tourPos · ZADANI_DEV_seznam-upozornit.md §11, §14 · dirigent:prace/1217-app-189-u4 (pořadí prohlídky = pořadí panelu: pro obdarované, pak podle názvu) -->
+
+<!-- zdroj 3.40.0: app:dfa25986 src/person-list-alerts.ts (pořadí podle režimu: prohlížení pořadí dat, úpravy podle názvu), src/ui/person-list-alert-ui.ts (řádek seznamu s vlastní prohlídkou, tourAll) · strings.ts lists.alert.recommendLead, tourAll · app:06caefdd src/ui/rec-light.ts (⭐ po zavření úvodu) · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ -->
+
+<a id="A11.11.6"></a>
+### A11.11.6 Prohlídka po seznamech a pokračování
+
+Prohlídka doporučených osob ([A11.11.5](#A11.11.5)) jde po jednom seznamu nebo po všech a pamatuje si, kde skončila.
+
+- **Rozsah:** panel **Doporučujeme prohlédnout** s více seznamy má u každého seznamu **Prohlédnout ▶** (prohlídka jen
+  toho seznamu) a hlavní tlačítko **Prohlédnout vše · n ▶**; s jedním seznamem **Prohlédnout N osob ▶**. Karta
+  prohlídky jmenuje svůj seznam tlačítkem s ▾ (**Seznam prohlídky**): volí **Všechny seznamy · n** nebo jeden seznam
+  (menu, na telefonu list). Pod ním „1 z n“ a pruh s dílem za každý seznam zvoleného rozsahu.
+- **Karta:** jméno, roky, vztah (v Dárku), poznámka seznamu a osoby; poznámka delší než 4 řádky (na telefonu 2) je
+  sbalená s **Celá poznámka** / **Kratší**. **Otevřít osobu** a **Vyprávění** (když ho osoba má) otevřou okno nad
+  kartou; karta se schová a po zavření okna se vrátí na stejném kroku. **Zmenšit kartu** dá kartu do jednoho řádku
+  (‹ › ⌃), **Zvětšit kartu** zpět. Poslední krok má jediné hlavní **Konec prohlídky**; v souboru v režimu prohlížení
+  i **Co dalšího tu jde ›** zpět do úvodu ([A9.9.4](A9-using-the-app.md#A9.9.4)).
+- **Klávesy a gesta:** ← → a PageUp PageDown (předchozí, další), Home End (první, poslední), Esc (zavírá vrstvy po
+  jedné, pak prohlídku); ne nad okny, nabídkami a poli. Na telefonu přejetí prstem.
+- **Pokračování:** kde prohlídka skončila, se pamatuje v tomto prohlížeči pro strom a rozsah (jeden seznam, nebo
+  všechny). Panel pak nabídne „Minule až po N. osobu.“ s **Pokračovat od N ▶** a **Od začátku**; prohlídka spuštěná
+  od začátku má na kartě **Pokračovat od N**. Nabízí se jen místo za první a před poslední osobou; konec u poslední
+  osoby místo zapomene. Místo drží osoba; když v rozsahu už není, její pořadí; jinak se nic nenabídne.
+- **Během prohlídky:** klik na osobu v panelu nebo na značku seznamu na kartě stromu posune prohlídku na tu osobu
+  (osoba mimo rozsah přepne na všechny seznamy).
+- **Odkaz do prohlídky:** adresa aplikace s `#tour=<seznam>` nebo `#tour=all` spustí prohlídku, jakmile je strom
+  nakreslený, bez úvodu, a z adresy ji odebere; neznámý seznam otevře aplikaci jako bez něj. Takové odkazy má úvodní
+  stránka Dárku ([A7.9.4](A7-book-pages-and-export.md#A7.9.4)).
+- **Telefon a tablet:** karta stojí nad spodní lištou, na telefonu nejvýš 40 % výšky s lištou v jednom řádku
+  (**Konec** · ‹ · **Další ›**) a ⭐ s počtem v horní liště; na telefonu na šířku je karta panelem vpravo.
+- **Ovládání:** v prohlížení ⭐ **Doporučujeme** → **Doporučujeme prohlédnout** → **Prohlédnout ▶**, **Prohlédnout
+  vše · n ▶**, **Pokračovat od N ▶**, **Od začátku**; na kartě tlačítko seznamu s ▾.
+- **Platí od:** aplikace 3.40.0
+
+<!-- zdroj: app:dfa25986 src/ui/person-list-alert-ui.ts (řádek seznamu tourList, tourAll, tlačítko seznamu s ▾ menu / list na telefonu, tourScopeAll, pruh po seznamech), src/browse-start.ts tourHashScope (#tour=<seznam>|all, neznámý nic), person-list-alert-ui.ts (spuštění po nakreslení, adresa odebrána) · app:3fc1954f src/person-list-alerts.ts AlertTourPlace, parseAlertTourPlaces, alertTourPlaceIndex (osoba, jinak index, jinak nic), alertTourResumeIndex (po první a před poslední), src/ui/person-list-alert-ui.ts tourPlacesKey (localStorage na strom), tourResumeOf, karta (openPerson, story.readerTitle, tourNoteMore 4/2 řádky, tourMin/tourMax, poslední krok tourEnd, klávesy ← → PageUp PageDown Home End Esc, přejetí, inert pod oknem, telefon 40vh, na šířku panel vpravo) · app:06caefdd browseStart.whatNext na posledním kroku souboru · strings.ts lists.alert.tourStart, tourAll, tourList, tourScopeAll, tourScopeHead, tourResume, tourResumeLink, tourRestart, tourLast, tourNoteMore, tourNoteLess, tourMin, tourMax, tourEnd, tourEndShort, openPerson · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ · dirigent:prace/1221-app-darek-pruvodce (ZADANI_DEV_prohlidka-seznamu.md) -->
 
 <a id="A11.12"></a>
 ## A11.12 Seznam od agenta

@@ -80,6 +80,7 @@ import { parseTaskKind, TASK_KINDS, taskKind } from "../core/taskkind.ts";
 import { CENSUS_PREFIX, censusHeld, censusProposal } from "../core/census.ts";
 import { houseHidden } from "../core/houses.ts";
 import { houseDoneLacks, houseTaskDone } from "../core/houseauto.ts";
+import { familyCheckLacks, forFamilyCheck } from "../core/housefamily.ts";
 import { closeCoverage, coverageLine } from "../core/coverage.ts";
 import { loadSaves, storeSaves } from "../core/browser.ts";
 import { RETRY_KEPT, RETRY_MAX, retryOf, type RetryCache } from "../core/retry.ts";
@@ -475,6 +476,13 @@ export function finishTask(tree: Tree, ref: string, text: string, produced: stri
   // a house's research or a municipality's skeleton an agent closes: only once its list of sources was gone through
   // (spec 145 T5) — before anything is written
   const before = isAgent(tree.env) ? tree.get<Task>(normId(ref, "task")) : undefined;
+  // a check of a house's family (spec 145 T34): what the records say of each of its hypotheses
+  const family = before && before.state !== "done" && forFamilyCheck(before) ? familyCheckLacks(tree, before) : [];
+  if (family.length)
+    throw new UsageError(`${before!.id} is not done yet — a hypothesis of the house has no result:\n${family.map((l) => `  - ${l}`).join("\n")}`, {
+      code: "house.family.result",
+      hint: `strom brief ${before!.id}; then close it again`,
+    });
   const lacks = before && before.state !== "done" ? houseDoneLacks(tree, before) : [];
   if (lacks.length)
     throw new UsageError(`${before!.id} is not done yet — the house's list of sources is not gone through:\n${lacks.map((l) => `  - ${l}`).join("\n")}`, {

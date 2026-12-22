@@ -55,6 +55,7 @@ import { refuseNegativeOverUnclear } from "./readings.ts";
 import { coverageLine, searchCoverage } from "../core/coverage.ts";
 import { hypothesisPeople } from "../core/directions.ts";
 import { keepConflict } from "../core/sourceretract.ts";
+import { applyConflict, applyOffer } from "../core/conflictapply.ts";
 import { BIG_BRANCH, branchJoined } from "../core/kin.ts";
 
 function written(tree: Tree): string {
@@ -178,6 +179,12 @@ function decidedVariant(h: Hypothesis, variant: unknown, abandon: boolean, verb:
 function agentMayDecide(tree: Tree, h: Hypothesis, chosen: HypothesisVariant | undefined, abandon: boolean): void {
   const labels = h.variants.map((x) => x.label).join("|");
   const propose = `strom hypothesis propose ${h.id} --variant ${chosen?.label ?? `<${labels}>`} --decision "…"${h.state !== "open" ? ' --reason "…"' : ""}`;
+  // a hypothesis of a house (spec 145 T34): only the person decides it, whoever else decides the others
+  if (h.house)
+    throw new UsageError(`${h.id} is a hypothesis of the house ${h.house.house}: only the user decides it`, {
+      hint: h.state === "open" ? `${propose} — or write what a record says: strom house family result ${h.id} --outcome up|down|refuted …` : propose,
+      code: "hypothesis.house",
+    });
   if (h.state !== "open" && h.decidedBy === "user")
     throw new UsageError(`${h.id} was ${h.state} by the user: an agent never changes the user's decision`, { hint: `a new record that overturns it: propose it again — ${propose}`, code: "hypothesis.user" });
   if (abandon || !chosen) return;
@@ -819,7 +826,10 @@ register(
       // the fact as it was — said, with how to take the user's
       const shown = lines(...changeLines(tree, tree.written, "", tree.lang).map((l) => l.text));
       const left = c0.edit && !side ? ui(tree.lang, "ui.conflict.left", { fact: c0.edit.event, value: research ? claimText(tree, c0, research) : "?", id }) : undefined;
-      return { text: lines(shown, left, stillOpen(tree, id)), data: { conflict: x, ...(side ? { taken: side } : {}), ...(did ? { written: did } : {}) } };
+      // the value chosen the fact does not hold: how to write it (spec 196 §G.5)
+      const offer = applyOffer(tree, x);
+      const apply = offer ? ui(tree.lang, "ui.conflict.apply.offer", { ...offer, id }) : undefined;
+      return { text: lines(shown, left, apply, stillOpen(tree, id)), data: { conflict: x, ...(side ? { taken: side } : {}), ...(did ? { written: did } : {}), ...(offer ? { apply: offer } : {}) } };
     },
   },
   {
@@ -859,6 +869,36 @@ register(
       const tree = ctx.tree();
       const kept = args.map((a) => keepConflict(tree, a).id);
       return { text: written(tree), data: kept.length === 1 ? { conflict: kept[0]!, conflicts: kept } : { conflicts: kept } };
+    },
+  },
+  {
+    path: ["conflict", "apply"],
+    summary: "Write the value a decided conflict chose into the fact: its date or place (the person's own)",
+    group: "analysis",
+    tree: true,
+    writes: true,
+    person: "Writing a decision's value into the person's fact is the person's act: the Strom app or their terminal, never an agent",
+    description:
+      "A decided conflict of an event of a person or a couple whose conclusion is a date or a place (the Strom file's\n" +
+      "_STROM_VALUE): that value written into the fact's date or place as the person's, citing the source of the claim\n" +
+      "picked; the old value stays in the fact's history. Another record of the fact that holds the value now (a second\n" +
+      "birth, the Strom app's alternative record) is retracted with the reason, its citations the fact's — nothing\n" +
+      "deleted. --value and --expect: the value and the fact as the person saw them; either different now refuses\n" +
+      "(conflict.changed). Refused: no conflict or fact (conflict.no-match), open (conflict.open), a conclusion that is\n" +
+      "no date or place (conflict.no-value). The fact holding the value already: nothing changed.",
+    args: [{ name: "conflict", description: "conflict ID (X0001)", required: true }],
+    options: [
+      { name: "value", type: "string", value: "<value>", description: "the value the decision chose, as the person saw it (refused if it chose another now)" },
+      { name: "expect", type: "string", value: "<value>", description: "the fact's date or place as the person saw it (refused if it holds another now)" },
+      { name: "from-app", type: "boolean", description: "asked by the Strom app's offer (confirmed in the terminal)" },
+    ],
+    examples: ["strom conflict apply X0002"],
+    run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      if (opts["from-app"] === true && tree.actor === "user") tree.from = "app";
+      const x = applyConflict(tree, args[0]!, { value: typeof opts.value === "string" ? opts.value : undefined, expect: typeof opts.expect === "string" ? opts.expect : undefined });
+      const text = x.changed ? written(tree) : ui(tree.lang, "ui.conflict.apply.same", { event: x.event, value: x.value });
+      return { text, data: x as unknown as Record<string, unknown> };
     },
   },
   {

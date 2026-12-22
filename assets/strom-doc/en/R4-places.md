@@ -204,6 +204,17 @@ records) and **Entry suggestion** (how facts write the place).
     the map** and **Decided in the research** (“Locations placed or picked by a person (n) stay as they are: those
     only one by one or with Keep all.”).
 
+- **From app 3.40.0 (research 1.45.0):**
+  - a question about a place says whom and which years its facts concern: “About 4 people · 1890–1935”, for one person
+    “About the person” with the person's name as a link. The research sends the people and the years separately; with
+    an older research the line is not there;
+  - packing the research's history gives way to writing, so an answer does not wait minutes for it;
+  - when the research is busy all the same and says with what, the button counts down (“Again in 4 s”), under the
+    candidate stands “The research is busy: another answer. The answer goes again by itself.” and the same answer goes
+    again by itself as soon as the research allows, for at most 2 min. Without a word on what holds the research (an
+    older research), the app refuses the answer as before.
+
+<!-- zdroj 3.40.0: app:cf4aa826 (placeAboutOne, placeAboutMany z persons/years/person), 5633def2, b3c13976 (holding → busyWaitLine, busyRetrying, znovu sama nejvýš 2 min; bez holding jako dřív), 4f6643f5 · research:f29cb7ae waiting.place.persons (on prázdné, persons, person, years), a1e478d0, 6e0491b3 (zámek kompaktace ustoupí zápisu, 503 s holding, busy.holding) · CHANGELOG.cs.md 3.40.0 „Práce s výzkumem“, výzkum 1.45.0 „Odpovědi bez čekání“ -->
 <!-- zdroj: research:src/commands/placeid.ts:345 answer (person only) · research:src/core/placeid.ts PLACE_TAKES, answerOne ~:1195 · research:src/core/waiting.ts:395–420 (v1.25.2) wait.group.places · research:src/cli/menu-waiting.ts:523–560 · app:src/waiting-places.ts placeQuestionChoices :40, bulkAcceptable :140, bulkKeepable, placeAreas · app:src/strings.ts waiting.* · app CHANGELOG.cs.md 3.22.0 · 1.26.0: research:src/core/placeid.ts answerOne (first: locating.by person vynechá; unknown u conflict a form), cs.json ui.wait.place.unknown/none (commit fe59fb40) · app:src/waiting-places.ts PLACES_UNKNOWN_ALL_SINCE, ui/waiting-places-ui.ts:645 take first -->
 <!-- zdroj 3.37.0: app:9bf77959 (ověřeno na 9acab771) src/waiting-places.ts conflictOrigin (geoOrigin, originOfBy), isHandConflict (isPersonOrigin), bulkAcceptable · src/ui/waiting-places-ui.ts (who, candBadge, handNote, odznak zdroje) · strings.ts waiting.who, candBadge, handNote, places.research.pvHand -->
 

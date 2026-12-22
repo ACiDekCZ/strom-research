@@ -869,8 +869,58 @@ nur die Listen **Für Beschenkte**, schreibgeschützt; Arbeitslisten sind nicht 
 - **Bedienung:** Detail der Liste → **Geschenk** → **Für Beschenkte (Geschenk und Ansichtsmodus)**; im Ansichtsmodus
   **Empfohlen**.
 - **Gilt seit:** App 3.39.0
+- **Ab App 3.40.0:**
+  - **Reihenfolge:** in der App aus dem Geschenk stehen die Listen in der Reihenfolge, die die schenkende Person
+    gewählt hat ([A7.9.3](A7-book-pages-and-export.md#A7.9.3)), und das Panel sagt es („…, in der Reihenfolge des
+    Schenkenden.“). Der Ansichtsmodus hält die Reihenfolge der Listen in den Daten; beim Bearbeiten stehen die Listen
+    weiter nach Namen;
+  - ein Panel mit mehreren Listen bietet eine Führung durch jede Liste einzeln und auch **Alle ansehen · n ▶**; die
+    Führung merkt sich, wo sie endete ([A11.11.6](#A11.11.6));
+  - eine Datei im Ansichtsmodus beginnt mit einem Einstieg mit den empfohlenen Listen
+    ([A9.9.4](A9-using-the-app.md#A9.9.4)); ⭐ **Empfohlen** wird nach dem Schließen des Einstiegs eine Weile
+    hervorgehoben.
 
 <!-- zdroj: app:da1e3412 src/ui/person-list-alert-ui.ts (recommend: jen isBrowse, tourSteps: seznamy v pořadí alertLists, osoba jednou s notes všech, listNote u první), src/person-list-alerts.ts alertIndex mode browse (jen gift) · app:3b635a9e src/gift-alerts.ts (V3 relations při tvorbě), startAlertTour (konec vrátí obdarovaného), D3 vztah ne ve vlastním stromu · strings.ts lists.alert.recommend, recommendAria, recommendTitle, recommendRow, recommendLead, tourStart, tourEnd, tourPrev, tourNext, tourClose, tourAlso, tourPos · ZADANI_DEV_seznam-upozornit.md §11, §14 · dirigent:prace/1217-app-189-u4 (pořadí prohlídky = pořadí panelu: pro obdarované, pak podle názvu) -->
+
+<!-- zdroj 3.40.0: app:dfa25986 src/person-list-alerts.ts (pořadí podle režimu: prohlížení pořadí dat, úpravy podle názvu), src/ui/person-list-alert-ui.ts (řádek seznamu s vlastní prohlídkou, tourAll) · strings.ts lists.alert.recommendLead, tourAll · app:06caefdd src/ui/rec-light.ts (⭐ po zavření úvodu) · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ -->
+
+<a id="A11.11.6"></a>
+### A11.11.6 Führung nach Listen und Fortsetzen
+
+Die Führung durch die empfohlenen Personen ([A11.11.5](#A11.11.5)) geht durch eine Liste oder durch alle und merkt
+sich, wo sie endete.
+
+- **Umfang:** das Panel **Zum Ansehen empfohlen** mit mehreren Listen hat bei jeder Liste **Rundgang ▶** (eine
+  Führung nur durch diese Liste) und die Hauptschaltfläche **Alle ansehen · n ▶**; mit einer Liste **N Personen
+  ansehen ▶**. Die Karte der Führung nennt ihre Liste mit einer Schaltfläche mit ▾ (**Liste der Führung**): sie wählt
+  **Alle Listen · n** oder eine Liste (ein Menü, am Telefon ein Blatt). Darunter „1 von n“ und ein Balken mit einem
+  Teil für jede Liste des gewählten Umfangs.
+- **Karte:** Name, Jahre, Beziehung (im Geschenk), die Notiz der Liste und zur Person; eine Notiz länger als 4
+  Zeilen (am Telefon 2) ist eingeklappt mit **Ganze Notiz** / **Kürzer**. **Person öffnen** und **Erzählung** (wenn
+  die Person eine hat) öffnen ein Fenster über der Karte; die Karte verschwindet und kehrt nach dem Schließen des
+  Fensters beim selben Schritt zurück. **Verkleinern** legt die Karte in eine Zeile (‹ › ⌃), **Vergrößern** zurück.
+  Der letzte Schritt hat als einzige Hauptschaltfläche **Führung beenden**; in einer Datei im Ansichtsmodus auch
+  **Was hier sonst geht ›** zurück zum Einstieg ([A9.9.4](A9-using-the-app.md#A9.9.4)).
+- **Tasten und Gesten:** ← → und PageUp PageDown (vorherige, nächste), Home End (erste, letzte), Esc (schließt die
+  Ebenen einzeln, dann die Führung); nicht über Fenstern, Menüs und Feldern. Am Telefon Wischen.
+- **Fortsetzen:** wo die Führung endete, wird in diesem Browser für den Stammbaum und den Umfang gemerkt (eine Liste
+  oder alle). Das Panel bietet dann „Zuletzt bis Person N.“ mit **Weiter ab N ▶** und **Von vorn** an; eine von vorn
+  gestartete Führung hat auf der Karte **Weiter ab N**. Angeboten wird nur eine Stelle nach der ersten und vor der
+  letzten Person; ein Ende bei der letzten Person vergisst die Stelle. Die Stelle hält die Person; ist sie nicht mehr
+  im Umfang, ihre Position; sonst wird nichts angeboten.
+- **Während der Führung:** ein Klick auf eine Person im Panel oder auf das Zeichen einer Liste auf einer Karte des
+  Stammbaums rückt die Führung zu dieser Person (eine Person außerhalb des Umfangs schaltet auf alle Listen um).
+- **Link in die Führung:** die Adresse der App mit `#tour=<Liste>` oder `#tour=all` startet die Führung, sobald der
+  Stammbaum gezeichnet ist, ohne Einstieg, und nimmt sie aus der Adresse; eine unbekannte Liste öffnet die App wie
+  ohne sie. Solche Links hat der Begleitbrief des Geschenks ([A7.9.4](A7-book-pages-and-export.md#A7.9.4)).
+- **Telefon und Tablet:** die Karte steht über der unteren Leiste, am Telefon höchstens 40 % der Höhe mit der Leiste
+  in einer Zeile (**Beenden** · ‹ · **Weiter ›**) und ⭐ mit der Anzahl in der oberen Leiste; auf einem quer
+  gehaltenen Telefon ist die Karte ein Panel rechts.
+- **Bedienung:** im Ansichtsmodus ⭐ **Empfohlen** → **Zum Ansehen empfohlen** → **Rundgang ▶**, **Alle ansehen ·
+  n ▶**, **Weiter ab N ▶**, **Von vorn**; auf der Karte die Schaltfläche der Liste mit ▾.
+- **Gilt seit:** App 3.40.0
+
+<!-- zdroj: app:dfa25986 src/ui/person-list-alert-ui.ts (řádek seznamu tourList, tourAll, tlačítko seznamu s ▾ menu / list na telefonu, tourScopeAll, pruh po seznamech), src/browse-start.ts tourHashScope (#tour=<seznam>|all, neznámý nic), person-list-alert-ui.ts (spuštění po nakreslení, adresa odebrána) · app:3fc1954f src/person-list-alerts.ts AlertTourPlace, parseAlertTourPlaces, alertTourPlaceIndex (osoba, jinak index, jinak nic), alertTourResumeIndex (po první a před poslední), src/ui/person-list-alert-ui.ts tourPlacesKey (localStorage na strom), tourResumeOf, karta (openPerson, story.readerTitle, tourNoteMore 4/2 řádky, tourMin/tourMax, poslední krok tourEnd, klávesy ← → PageUp PageDown Home End Esc, přejetí, inert pod oknem, telefon 40vh, na šířku panel vpravo) · app:06caefdd browseStart.whatNext na posledním kroku souboru · strings.ts lists.alert.tourStart, tourAll, tourList, tourScopeAll, tourScopeHead, tourResume, tourResumeLink, tourRestart, tourLast, tourNoteMore, tourNoteLess, tourMin, tourMax, tourEnd, tourEndShort, openPerson · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ · dirigent:prace/1221-app-darek-pruvodce (ZADANI_DEV_prohlidka-seznamu.md) -->
 
 <a id="A11.12"></a>
 ## A11.12 Eine Liste vom Agenten

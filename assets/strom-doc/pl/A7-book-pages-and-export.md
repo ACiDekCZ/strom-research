@@ -662,7 +662,29 @@ ZIP `Drzewo – <imię> – <rok>.zip` zawiera folder `Drzewo – <imię>`:
   - Chroniona żyjąca osoba nie jest na żadnej liście Prezentu. Notatka listy lub o osobie, która wymienia chronioną
     żyjącą osobę drzewa (z imienia i nazwiska lub numerem P…), zostaje pominięta, a krok 6 to mówi („Notatka listy …
     ukryta – wymienia chronioną żyjącą osobę.”).
+- **Od aplikacji 3.40.0:**
+  - wybrane listy w sekcji **Wyróżnienia** można ułożyć przyciskami **Wyżej** i **Niżej** (nowo zaznaczona lista
+    trafia na koniec; na telefonie przyciski są pod szczegółami listy): „W tej kolejności listy pojawią się
+    w aplikacji i na stronie startowej.” W tej kolejności niesie je paczka i podsumowanie w kroku 6 i tak pokaże je
+    aplikacja w paczce ([A11.11.5](A11-lists-of-people.md#A11.11.5));
+  - **Szczegóły kart** dla aplikacji w paczce: **Kompaktowe**, **Normalne**, **Szczegółowe**, **Metrykalne**, **Jak w
+    drzewie** i **Własne…** („Typ kart już wybrany w przeglądarce obdarowanego pozostaje.”). **Własne…** otwiera w kroku
+    osobny ekran **Karty w aplikacji** z tymi samymi ustawieniami co **Ustawienia** → **Karta osoby**: typy kart,
+    zdjęcie na karcie (wyświetlanie, wielkość, kształt, położenie), podgląd, dane własnej karty, długość daty i wygląd
+    karty, a do tego **Odstępy** diagramu (**Normalne**, **Gęste**; „Aplikacja w paczce otworzy się z nimi; odstępy już
+    wybrane w przeglądarce obdarowanego pozostają.”). Zaczyna od ostatniego własnego ustawienia Prezentu dla tego
+    drzewa, inaczej od ustawień aplikacji. **Gotowe**, ‹ w nagłówku, **Wstecz** w stopce albo Esc wracają do kroku;
+    **Ustawienia kart…** otwiera ekran ponownie;
+  - ustawienia kart aplikacji darczyńcy się nie zmieniają („Tylko dla tej paczki: ustawienia kart aplikacji pozostają
+    bez zmian.”). Aplikacja w paczce otwiera karty z własnym ustawieniem; obdarowany może je przełączyć. Wybór jest
+    zapamiętywany dla osoby i drzewa; Prezent dla kolejnego obdarowanego z tego samego drzewa zaczyna od **Własne…** z
+    ostatnim ustawieniem, gdy miała je ostatnia paczka, inaczej od **Szczegółowe**; wiersz hurtowego Prezentu
+    ([A7.9.5](#A7.9.5)) może mieć własny;
+  - wycinek i ochrona żyjących obowiązują bez względu na karty: chroniona osoba żyjąca pokaże tylko to, co zostawi
+    jej ochrona z kroku 3 ([A7.9.2](#A7.9.2)).
 
+<!-- zdroj rozestupy a předvolba: app:b7fdb71e src/ui/gift-tree-ui.ts giftCardSpacingRow, gift-prev (Zpět zavře vlastní obrazovku), src/gift-memory.ts loadGiftLastCustom (@lastCards), src/gift-tree.ts view.treeSpacing · strings.ts spacing.*, giftTree.pkg.customSpacingScope -->
+<!-- zdroj 3.40.0: app:dfa25986 src/ui/gift-tree-ui.ts (Výš/Níž v kroku 4, nově zaškrtnutý na konec, telefon pod detailem), src/gift-alerts.ts (pořadí výběru do balíčku a souhrnu), src/person-list-alerts.ts (prohlížení drží pořadí dat) · strings.ts giftTree.alert.moveUp, moveDown, orderNote · app:4832e491 src/gift-tree.ts GIFT_CARDS (compact, normal, detailed, register, tree, custom), src/ui/gift-tree-ui.ts giftCardsSub, giftCardsScreen, src/gift-memory.ts @cardLook (staré a vadné → Podrobná), giftCardView · test gift-package.test.ts (chráněný žijící s Vlastní… = Podrobná) · strings.ts giftTree.pkg.cardsH, cardsNote, asTree, custom, customEdit, customH, customNote, customDone, cardDensity.* · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ · dirigent:prace/_drobnosti/app.md ř. 551 -->
 <!-- zdroj 3.39.0: app:3b635a9e src/gift-alerts.ts (výběr: gift předvybrané, nepamatuje se; packageLists jen vybrané jako pevné, automatický ve stavu při vytvoření; bez chráněných; poznámka jmenující chráněnou jménem nebo P-číslem vynechána; souhrn osoba jednou), src/ui/gift-tree-ui.ts (oddíl Upozornění v kroku 4, souhrn v kroku 6, Opravit v seznamu) · src/person-lists-data.ts withoutAgentWork · strings.ts giftTree.alert.head, kindGift, kindWork, count, omitted, autoSaved, note, none, noneLink, review, leftOut, noteHidden, personNotesHidden, fix · ZADANI_DEV_seznam-upozornit.md §13, §16 · dirigent:spec/189 K1.6, K1.7 -->
 <!-- zdroj 3.37.0: app:001ec1a6 src/ui/gift-tree-ui.ts (krok 4 reliability), src/gift-memory.ts reliability, src/gift-package.ts · app:c87c1c87, b13eda85 src/gift-tree.ts giftSourcesTakenIds · strings.ts giftTree.pkg.reliability, reliabilityHint · dirigent:spec/167 §4 -->
 
@@ -696,7 +718,16 @@ ZIP `Drzewo – <imię> – <rok>.zip` zawiera folder `Drzewo – <imię>`:
   dla każdej listy symbol, nazwa i notatka, potem najwyżej 5 osób z latami, pokrewieństwem z obdarowanym i notatką
   o osobie, nazwisko z odnośnikiem do strony osoby. Kolejne osoby jako „i N więcej w aplikacji”, na końcu
   **Obejrzyj w aplikacji ›**. Bez wybranej listy sekcji nie ma.
+- **Od aplikacji 3.40.0:**
+  - listy stoją w kolejności, którą wybrał darczyńca ([A7.9.3](#A7.9.3)). Z aplikacją w paczce każda lista ma
+    odnośnik **Oprowadzanie po liście w aplikacji ›**: otwiera aplikację od razu w oprowadzaniu po tej liście, bez
+    wprowadzenia ([A11.11.6](A11-lists-of-people.md#A11.11.6));
+  - obok karty aplikacji i w części do druku stoi sekcja **W aplikacji**: osoba otwiera się dotknięciem lub
+    kliknięciem, mapa, oś czasu, wachlarz (i domy, gdy wycinek ma domy z numerem), polecane listy pod ⭐ na pasku
+    i to, że nic się tam nie zmieni przez pomyłkę; wprowadzenie ([A9.9.4](A9-using-the-app.md#A9.9.4)) otwiera się
+    ponownie w menu **Akcje**, na telefonie w arkuszu **Więcej**.
 
+<!-- zdroj 3.40.0: app:dfa25986 src/gift-cover.ts (odkaz #tour=<seznam> jen s aplikací, pořadí dárce) · test gift-alerts-189.test.ts · app:06caefdd, 679f9aac src/gift-cover.ts inAppHtml (inApp1–inApp4, domy jen s domem s číslem, ⭐ jen se seznamem) · strings.ts giftTree.cover.recommendListGo, inAppH, inApp1, inApp2, inApp3, inApp4, browseStart.menuIntro -->
 <!-- zdroj 3.39.0: app:3b635a9e src/gift-cover.ts recommendSectionHtml (COVER_LIST_PEOPLE 5, cardYears, alertRelations, alertPages, recommendMore jen s aplikací, recommendGo), src/gift-package.ts alertPages · strings.ts giftTree.cover.recommendH, recommendMore, recommendGo · ZADANI_DEV_seznam-upozornit.md §15 · dirigent:spec/189 K1.7 -->
 <!-- zdroj 3.37.0: app:001ec1a6 src/gift-cover.ts (oddíl #znacky, outputLegendHtml) · strings.ts giftCover.marksLead · dirigent:spec/167 §4 -->
 

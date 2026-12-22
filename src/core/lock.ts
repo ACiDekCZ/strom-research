@@ -23,7 +23,15 @@ export interface LockInfo {
   research?: string;
   /** A run's worker (spec 126): the agent it runs (claude, codex, …). */
   agent?: string;
+  /**
+   * It gives way to a writer (the history's packing, core/history.ts): one waiting for it asks through wantedFile, and
+   * it lets go within a second — nothing written by it, so a person's answer never waits for it (1219: minutes).
+   */
+  yields?: true;
 }
+
+/** The file a writer waiting for a lock that yields asks through (its holder lets go and leaves it). */
+export const wantedFile = (file: string) => `${file}.wanted`;
 
 /** This computer's identity as the system keeps it (undefined: not asked yet, null: none to be had). */
 let machineHere: string | null | undefined;
@@ -73,7 +81,7 @@ export function machineId(): string | undefined {
   return machineHere ?? undefined;
 }
 
-function sleepSync(ms: number): void {
+export function sleepSync(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
@@ -205,6 +213,8 @@ export interface LockOptions {
   /** Written into the lock as they are (LockInfo.research, LockInfo.agent: a run's worker). */
   research?: string;
   agent?: string;
+  /** Written into the lock (LockInfo.yields): it gives way to a writer that waits for it. */
+  yields?: boolean;
 }
 
 /**
@@ -297,7 +307,7 @@ export function acquireLock(file: string, opts: LockOptions): () => void {
   const deadline = Date.now() + waitMs;
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const machine = opts.machine ? machineId() : undefined;
-  const info: LockInfo = { pid: process.pid, host: os.hostname(), at: new Date().toISOString(), owner: opts.owner, ...(opts.version ? { version: opts.version } : {}), ...(machine ? { machine } : {}), ...(opts.research ? { research: opts.research } : {}), ...(opts.agent ? { agent: opts.agent } : {}) };
+  const info: LockInfo = { pid: process.pid, host: os.hostname(), at: new Date().toISOString(), owner: opts.owner, ...(opts.version ? { version: opts.version } : {}), ...(machine ? { machine } : {}), ...(opts.research ? { research: opts.research } : {}), ...(opts.agent ? { agent: opts.agent } : {}), ...(opts.yields ? { yields: true as const } : {}) };
 
   // The lock appears whole or not at all: written aside, then linked in under its name
   // (a link fails if the name exists). A lock created empty and filled a moment later
@@ -310,6 +320,8 @@ export function acquireLock(file: string, opts: LockOptions): () => void {
   let unreadable: Unreadable | undefined;
   // waited for (another holds it): a step of its own while measured (the bridge's log says what /status waited for)
   let waiting = false;
+  // a holder that yields asked once to let go (and again if another one of its kind holds it next)
+  let asked: string | undefined;
   try {
     for (;;) {
       try {
@@ -357,6 +369,14 @@ export function acquireLock(file: string, opts: LockOptions): () => void {
           `locked by ${holder?.owner ?? "another process"} (pid ${holder?.pid ?? "?"} since ${holder?.at ?? "?"})`,
           "wait for it to finish, or check `strom status`",
         );
+      }
+      if (holder?.yields && asked !== holder.at) {
+        asked = holder.at;
+        try {
+          fs.writeFileSync(wantedFile(file), JSON.stringify({ pid: process.pid, owner: opts.owner, at: new Date().toISOString() }));
+        } catch {
+          // asked or not: waited for as any lock
+        }
       }
       if (!waiting) stepStart(`lock ${path.basename(file)}`);
       waiting = true;

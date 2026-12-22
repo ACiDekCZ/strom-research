@@ -311,6 +311,29 @@ stało, aplikacja pokazuje w oknie **Nie udało się połączyć z badaniem**.
 
 <!-- zdroj: app:src/ui/research-ui.ts:1406 showResearchConnectFailed (denied, prompt, down, refused, safari) · src/local-network.ts · strings.ts sync.stateBlocked, sync.blockedSub, sync.settingApps, sync.settingBrave, sync.bridgeDownSub, sync.notRespondingSub, sync.addressRefusedSub, researchOthers.offPanel -->
 
+<a id="S1.5.1"></a>
+### S1.5.1 Zapis aplikacji, gdy badanie zapisuje inny
+
+Zapis z aplikacji (na przykład wyszukiwanie osób na zdjęciu, materiał, decyzja tutaj), który przyjdzie, gdy badanie
+zapisuje inny zapis aplikacji (wysłanie zmian, przejęcie drzewa, zapis osoby), czeka na niego i zapisuje się, gdy
+przyjdzie jego kolej. Wcześniej badanie od razu odrzucało go jako zajęte.
+
+- **Kolejność:** czekające zapisy stoją w jednej kolejce w takiej kolejności, w jakiej przyszły. Przepuszczany jest
+  zawsze tylko pierwszy, i to dopiero gdy badanie niczego nie trzyma; zapis, który przyjdzie, gdy inny już czeka,
+  staje za nim. Decyzje tutaj stoją w tej samej kolejce.
+- **Jak długo:** najwyżej 10 s, przy materiale i decyzji tutaj 20 s, czyli w granicach, w których aplikacja czeka na
+  odpowiedź. Dopiero potem badanie odpowiada jak dotąd, że jest zajęte, a aplikacja mówi to własnymi słowami.
+- **Aplikacja odeszła:** gdy aplikacja w trakcie czekania przestanie czekać (zamknięta strona, jej własny limit
+  czasu), zapis się nie zapisze.
+- **Dziennik mostu:** każde czekanie ma wiersz w `.strom/live.log` („… waits for its turn …”), tak samo jak zapis,
+  który się nie zapisał („… was not written: the app stopped waiting …”).
+- **Granice:** czeka się tylko na inny zapis aplikacji. Gdy badanie trzyma agent lub inne polecenie `strom`, most
+  odpowiada jak dotąd. Postać odpowiedzi się nie zmienia, aplikacja nie musi niczego ustawiać.
+- **Obsługa:** nic; dzieje się samo.
+- **Obowiązuje od:** badanie 1.45.0
+
+<!-- zdroj: research:dcde1b11, 0ae8b0c2, 5ce7dd7f src/core/live.ts writeFor (APP_WAIT_MS 10 s, APP_WAIT_LONG_MS 20 s materiál, othersWrite: writing, adopting, personWriting; holdingKind strom/compact = busy jako dřív) · research:5b6bd0a2 src/core/live.ts turns, waitTurn, nextTurns (FIFO, první jen když nic nedrží, gone → nezapsáno, po čase busy), HereBridge.turn; src/core/live-here.ts HERE_WAIT_MS 20 s, gone („was not written: the app stopped waiting“) · test waiting-writes.test.ts, decide-here.test.ts · CHANGELOG.cs.md 1.45.0 „Odpovědi“ · dirigent:prace/1221-research-drobnosti, 1221-research-drobnosti-n1 -->
+
 <a id="S1.6"></a>
 ## S1.6 Starsze i nowsze wersje
 

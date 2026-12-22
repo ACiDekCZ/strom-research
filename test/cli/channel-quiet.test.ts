@@ -9,10 +9,13 @@ import path from "node:path";
 import { World, hasGit } from "../helpers.ts";
 import { UI } from "../../src/cli/ui.ts";
 import { PHRASES } from "../../src/core/phrases.ts";
+import { VERSION } from "../../src/core/tree.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 /** beta, Beta, betě, bety, betu, betou — never "between", "alphabet". */
 const BETA = /(?<!\p{L})bet[aěyu]/iu;
+/** What a strom says with its own version left out: the branch beta's sources are the beta's (X.Y.Z-beta.N, scripts/beta-commit.ts). */
+const ownVersionOut = (text: string) => text.split(VERSION).join("<version>");
 /** Shown only on the beta channel: a `.beta` part of the key. */
 const betaOnly = (key: string) => /\.beta(\.|$)/.test(key);
 /** The Strom app's own beta copy (another copy of the app, not strom's channel): said on the releases too. */
@@ -68,7 +71,7 @@ test("a strom on the releases: help, the catalog of commands, the guide, doctor 
   for (const f of [path.join(w.cwd, "AGENTS.md"), path.join(w.env.HOME!, ".claude", "skills", "strom", "SKILL.md"), path.join(w.env.HOME!, ".codex", "AGENTS.md")])
     said.push([f, fs.readFileSync(f, "utf8")]);
   for (const [label, text] of said) assert.ok(text.trim().length > 40, `${label}: said something`);
-  for (const [label, text] of said) assert.deepEqual(text.split("\n").filter((l) => BETA.test(l)), [], `${label}:\n${text}`);
+  for (const [label, text] of said) assert.deepEqual(ownVersionOut(text).split("\n").filter((l) => BETA.test(l)), [], `${label}:\n${text}`);
   // a beta install says it (the look above would see it)
   const beta = await w.run(["doctor"], { env: { STROM_CHANNEL: "beta" } });
   assert.match(beta.out + beta.err, BETA);

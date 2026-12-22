@@ -5,6 +5,49 @@
 Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia instalacji są na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (po angielsku).
 
+## 1.45.0
+
+*22.12.2026 · współpracuje z aplikacją Strom 3.40.0.*
+
+- **Odpowiedzi:** pakowanie historii badania ustępuje zapisowi, więc odpowiedź z aplikacji Strom nie czeka już na
+  nie minutami; aplikacja Strom i telefon poprawiają odpowiedź na podstawie jej pełnej treści, nie tylko początku
+  pokazanego na liście; zapis aplikacji Strom, który przychodzi, gdy badanie trzyma inny jej zapis, czeka na niego i
+  zostaje zapisany w swojej kolejce, w kolejności, w jakiej przyszły.
+- **Czytelniejsze „Co czeka”:** pytanie o miejsce podaje swoje osoby i lata osobno; zadanie dla agenta mówi wprost przy
+  swojej pozycji, gdzie szukać i kiedy jest wykonane; wiersz poziomu archiwum mówi już tylko, od kiedy, dlaczego
+  i kiedy został sprawdzony.
+- **Nazwani czytelnicy:** sesje czytelników skanów noszą nazwę badania, słowo czytelnik i to, co czytają, zamiast sesji
+  bez tytułu w aplikacji agenta.
+- **Kontrole jak w aplikacji Strom:** `strom check` wykonuje kontrole drzewa aplikacji Strom: alternatywne narodziny
+  lub zgon z inną datą, rodzeństwo o tym samym imieniu, dzieci matki urodzone zbyt blisko siebie; żona z nazwiskiem
+  męża bez ojca to wskazówka pokazana osobno, nigdy ostrzeżenie; ekshumacja nie jest zdarzeniem po śmierci, nazwana
+  w dowolnym języku aplikacji Strom lub bez typu.
+- **Decyzja do faktu:** wartość wybraną przez rozstrzygniętą sprzeczność wpisuje do faktu człowiek
+  (`strom conflict apply`, także z aplikacji Strom); stara wartość zostaje w historii faktu.
+- **Domy:** historię domu bada się dla czasu, w którym mieszkała w nim rodzina, i można ją przesunąć o jednego
+  właściciela dalej w przeszłość lub w przyszłość (`strom house extend`, także z aplikacji Strom). Osoby z historii
+  domu, których nie ma w drzewie, znalezione po nazwisku lub zapisane przez agenta z wpisu, są hipotezami, o których
+  decyduje tylko człowiek; ich sprawdzenie jest osobnym zadaniem, a rodziny można szukać także w historii już
+  ukończonej (`strom house family`), po nazwisku mieszkańca stojącym przed tym, co mówi o nim wpis, także po formach
+  nazwiska, które człowiek połączył w jedną rodzinę. Właściciel lub mieszkaniec, który już jest w drzewie, zostaje
+  połączony z tą osobą i nie staje się możliwą rodziną: samoczynnie tam, gdzie imię i nazwisko z małżonkiem albo z
+  informacją o tej osobie w tym domu pasują tylko do jednej osoby (tylko po imieniu i nazwisku, miejscowości i latach
+  jest proponowana jako kandydat), albo ręcznie, także z aplikacji Strom, i tego strom nigdy nie zmienia; ukończone
+  już historie poprawia `strom fixes run house-people`, a `strom fixes undo house-people` cofa poprawkę. Dom zamówiony
+  z okna Domy aplikacji Strom trafia na początek kolejki lub czeka na swoją kolej i może przynieść swoją gminę ze
+  swoich faktów; dom, którego położenia nie da się ustalić, dostaje jedno zadanie do wykonania ręcznie; czekający dom
+  pokazuje swoje miejsce w kolejce. Poprawki: punkt domu, który badanie już ma, nie jest już proponowany przy każdej
+  synchronizacji; zadanie z przyjętego wyniku kontroli domów liczy się do domów; dom rozpoznaje się po całym miejscu,
+  a państwo nigdy nie jest brane za gminę.
+- **Źródła przy swoim skanie:** źródło odczytane ze skanu prowadzi do skanu, na którym jest jego wpis, a nie do całej
+  księgi, także w starszych źródłach (`strom fixes image-pages`); listę skanów księgi zapisuje się raz z jej strony w
+  archiwum w przeglądarce agenta (`strom recordset pages`) albo bez przeglądarki od konektora archiwum, który umie
+  znaleźć każdy skan księgi (`strom recordset pages --connector`, po każdej księdze podaje postęp); tam, gdzie link
+  archiwum do skanu wynika z adresu księgi (SOA Praha, SOA Třeboň, Landesarchiv Berlin), bez listy i bez agenta; także
+  źródła bez własnego adresu, według adresu ich księgi, oraz nowe źródła od razu.
+- **Więcej podglądów:** materiały GIF, BMP i TIFF (także skany faksowe) mają podgląd, WebP tam, gdzie system potrafi
+  je przekonwertować; materiał bez podglądu pokazuje w aplikacji Strom swoją ikonę.
+
 ## 1.44.0
 
 *19.12.2026 · współpracuje z aplikacją Strom 3.39.0.*

@@ -1517,6 +1517,10 @@ erledigen lässt und was nur in der Forschung, sagt [R6.5](R6-awaiting-action.md
     eigenen Fenster der Übersicht ([S4.1.6](#S4.1.6));
   - der Link `?…&show=waiting&task=T…` öffnet den Eintrag der Aufgabe mit dem Detail
     ([S1.2.1](S1-connecting-app-and-research.md#S1.2.1)).
+- **Ab App 3.40.0:** unter **Entscheidungen** in der **Forschungsübersicht** gibt es keinen Rahmen „Wartet auf“:
+  worauf ein Eintrag wartet, steht in einer gedämpften Zeile unter seiner Überschrift, und „ganze Forschung“ nur
+  einmal. Eine Frage zu einem Ort sagt, wen und welche Jahre sie betrifft ([R4.5](R4-places.md#R4.5)). Der Abschnitt
+  endet mit den Links **Aufgaben für einen Agenten** ([S4.4.19](#S4.4.19)).
 
 <!-- zdroj: app:4d689f7c src/ui/research-overview-ui.ts (taskNo v meta řádku detailu, waitingDoneGoneEl na vrcholu oddílu, waitingDoneLineEl jen sent v detailu; clearWaitingDone při zavření), src/waiting-done.ts (WAITING_DONE_MAX 20, jedna poznámka na položku, forgetWaitingDone), src/ui/research-waiting-write-ui.ts noteWaitingDone (answered, retried, images při woken, sent) · strings.ts live.waitingTask.taskNo, doneList, done.* · e2e/waiting-done-line.spec.ts -->
 <!-- zdroj: app:7cbdb386 src/person-page.ts waitingOpen (i bez sledování, researchBridgeUp), src/ui/person-page-ui.ts (openWaitingScope person) -->
@@ -2322,8 +2326,42 @@ Formular im Detail des Eintrags gleich aufgeklappt.
   Personenseite, Tabelle › **Antworten** · **Warteschlange** › **Antwort ändern**, **Zurücknehmen** · Terminal:
   `strom task wake T… --answer "…" --first`, `strom task answer` ([R6.7.4](R6-awaiting-action.md#R6.7.4)).
 - **Gilt seit:** App 3.39.0 (Forschung 1.44.0)
+- **Ab App 3.40.0 (Forschung 1.45.0):** **Antwort ändern** bei einer in der **Warteschlange** gekürzten Antwort lädt
+  zuerst ihren ganzen Wortlaut aus der Forschung („Die ganze Antwort wird geladen…“); bis dahin geht **Speichern**
+  nicht. Ist der ganze Wortlaut nicht verfügbar (ältere Forschung, Lesefehler), geht Speichern gar nicht: „Die ganze
+  Antwort ist hier nicht verfügbar. Speichern würde sie kürzen, daher ist Speichern nicht möglich.“ So wird eine
+  Antwort nie stillschweigend gekürzt. Telefon und weitere Geräte laden den ganzen Wortlaut nur über ein Gateway der
+  Forschung, das es dem Gerät erlaubt.
 
-@@Z10@@
+<!-- zdroj 3.40.0: app:8515b576 (GET tasks/<T…>/answer, waiting.answer.whole, Uložit zamčené do načtení, bez funkce nebo při chybě uložit nejde; strings answerEditLoading, answerEditMissing) · 148f713f telefon jen s waiting.answer.whole v device.actions · research:1df9c09a, c6ca1109 · CHANGELOG.cs.md 3.40.0, výzkum 1.45.0 „Celá odpověď“ -->
+<!-- zdroj: app:2d740be7 src/research-waiting-write.ts (waiting.answer.edit, X-Strom-Answer-Follows, 409 waiting.answered, editWaitingAnswer, WAITING_ANSWER_MAX 4000) · c463bc2c, 16ae77ac src/ui/waiting-answer-form.ts (askMore/askLess, soubory, answerReplace/answerKeep) · 561fecdf stránka osoby · ab3d7781 /status.queue answered (výňatek 200 znaků), undoWaitingAnswer · c75dfc1b Fronta answeredTag, answeredLine, answerEdit, answerEditCut, answerUndo, answerTaken · 1debe8b7 stránka osoby, Tabulka · a876e8e5 processNow, answerWith · 8e13407b, aa1dadf7 zařízení · strings.ts live.waitingTask.answerLabel*, answerPh*, answerHintFirst, answerNoEdit, answeredToast, answeredQueue, answeredElsewhere, answerKeepDraft, answerEditHint, answerUndoConfirm, answerNoUndo, answerChangedMeanwhile · app:ee8531f4 · CHANGELOG.cs.md 3.39.0 „Odpověď na úkol v aplikaci“ · dirigent:spec/185 -->
+
+<a id="S4.4.19"></a>
+### S4.4.19 Aufgaben für einen Agenten
+
+Der Abschnitt **Wartet auf Bearbeitung** in der **Forschungsübersicht** endet mit den Links **Aufgaben für einen
+Agenten (alle)** und **Aufgaben für einen Agenten (erste 10)**. Sie öffnen in einem neuen Tab reinen Text (Markdown)
+für einen KI-Agenten, zusammengestellt im Moment des Klicks, mit derselben Reihenfolge und denselben Gruppen wie in der
+App, auch mit Filter und Suche.
+
+- **Was der Text enthält:** die Forschung, die Zahlen („Zu erledigen: 12 · wartet auf Antwort: 3“) und bei jeder
+  Aufgabe ihren Code, was nötig ist, worauf sie wartet, den Adressaten, die Person, die Richtung, die Website, das
+  Buch, die Bilder (angefordert, gespeichert, fehlend), den Ordner, was zu liefern ist, seit wann sie wartet oder wann
+  sie hinausging, bei einer Frage zu einem Ort die Möglichkeiten, bei einer Hypothese ihre Versionen. Am Ende „Wie
+  antworten“: in der App bei dieser Aufgabe, bei einem Brief, einer Frage an die Familie und einer anderen Anfrage
+  auch `strom task sent T…` im Terminal der Forschung.
+- **Eine manuelle Aufgabe** (Forschung 1.45.0 und neuer) sagt, wo zu suchen ist, Schritt für Schritt in nummerierter
+  Folge, und wann sie erledigt ist („Erfüllt, wenn“).
+- **Entscheidet ein Mensch:** Erlaubnis eines Archivs, Prüfung einer Website, Übernahme, Import, Widerspruch,
+  Erzählung und Bitte um Zurücknehmen tragen „Entscheidet ein Mensch.“; ein Agent überlässt sie einem Menschen.
+- **Grenzen:** **(erste 10)** nennt die ersten zehn zu erledigenden Aufgaben; **(alle)** auch, was auf Antwort wartet.
+  Ein leerer Abschnitt ergibt „Nichts wartet auf Bearbeitung.“ Die Links gibt es auch im eigenen Fenster der
+  Übersicht, nicht auf dem Telefon und nicht auf einem Gerät im Heimnetz.
+- **Bedienung:** App: **Forschungsübersicht › Wartet auf Bearbeitung** › **Aufgaben für einen Agenten (alle)**,
+  **Aufgaben für einen Agenten (erste 10)**.
+- **Gilt seit:** App 3.40.0 (wo zu suchen und wann erledigt mit Forschung 1.45.0)
+
+<!-- zdroj: app:18148b0c src/ui/research-overview-ui.ts (odkazy na konci Čeká na vyřízení, nová karta, Markdown v okamžiku kliknutí, pořadí a skupiny jako v aplikaci i s filtrem a hledáním; ne na telefonu ani zařízení), strings.ts agentTasks.* (linkAll, linkFirst, counts, listedAll, listedFirst, intro, human, answer, none) · 7b823215 where (číslovaně), doneWhen z waiting.detail · research:6cb5243a waiting.detail (where, doneWhen) · CHANGELOG.cs.md 3.40.0 „Práce s výzkumem“, výzkum 1.45.0 „Přehlednější Co čeká“ -->
 
 <a id="S4.5"></a>
 ## S4.5 Aktionen, die die Forschung öffnen

@@ -33,3 +33,9 @@ test("parseTaskKind: the kinds alone, any case; kindCounts: only the kinds that 
   assert.deepEqual(kindCounts([{ level: "verify", origin: "verify:auto" }, { level: "locate" }, { level: "link" }] as Pick<Task, "level" | "origin">[]), { verify: 1, records: 2 });
   assert.deepEqual(kindCounts([]), {});
 });
+
+test("taskKind: an accepted finding of the AI check of houses (L) under Houses; of the other checks by its level (1219)", () => {
+  assert.equal(kind("enrich", "audit:L-1a2b3c4d"), "house");
+  assert.equal(kind("enrich", "audit:K-1a2b3c4d"), "enrich");
+  assert.equal(kind("enrich", "health:C0001"), "enrich");
+});

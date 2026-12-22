@@ -14,6 +14,8 @@ import { NeedsInputError, UsageError } from "../core/errors.ts";
 import {
   HOUSE_CERTAINTIES,
   HOUSE_EVENT_KINDS,
+  HOUSE_FAMILY_OUTCOMES,
+  HOUSE_FAMILY_RELATIONS,
   HOUSE_HOLDER_HOWS,
   HOUSE_LOCATION_HOWS,
   HOUSE_LOOK_NEXT,
@@ -24,7 +26,9 @@ import {
   type HouseCertainty,
   type HouseOrigin,
   type HouseStreet,
+  type Hypothesis,
   type Input,
+  type Person,
   type Place,
   type Task,
 } from "../core/model.ts";
@@ -56,8 +60,8 @@ import { ImportQuestions, planImport, writeImport, type ImportQuestion } from ".
 import { locateBasis, locateNothingNew } from "../core/housestreet.ts";
 import { create, listOpt, normId, update } from "../core/records.ts";
 import { isAgent } from "../core/which.ts";
-import { askHousesLocate, askHousesRequest, askHousesStory, HOUSE_BULK_MAX, previewHouses, type BulkKind } from "../core/housebulk.ts";
-import { askHouse, askHousePicture, askHousePictureFind, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseAskEstimate, LOCATE_MAX, houseManualPanorama, houseTaskForMaterial } from "../core/houseauto.ts";
+import { askHousesExtend, askHousesLocate, askHousesRequest, askHousesStory, HOUSE_BULK_MAX, previewHouses, type BulkKind } from "../core/housebulk.ts";
+import { askHouse, askHouseExtend, extendCheck, houseEstimate, askHousePicture, askHousePictureFind, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseAskEstimate, LOCATE_MAX, houseManualPanorama, houseTaskForMaterial, locateHand, townOfFactsName } from "../core/houseauto.ts";
 import { cutLayer, fetchCut, findCandidates, findPoint, mapChance, type FindReport } from "../core/housefind.ts";
 import { FUNDS_MAX, findFunds, fundsText } from "../core/housefunds.ts";
 import { fetchHousePicture, HOUSE_PICTURE_MAX, pictureInput, putLookImage } from "../core/housepicture.ts";
@@ -66,6 +70,9 @@ import { rankTasks } from "../core/queue.ts";
 import { actsAsArchive } from "../core/state.ts";
 import { currentSession } from "../core/session.ts";
 import { phrase } from "../core/phrases.ts";
+import { endWindow, EXTEND_DIRS, houseWindowOf, liveHistoryOf, windowYearsKnown, type ExtendDir } from "../core/housewindow.ts";
+import { addFamilyHypothesis, familyCheckRefusal, familyCheckTask, familyFind, familyItem, familyLink, familyResult, itemHypothesis, recentItem } from "../core/housefamily.ts";
+import { sameLink, unlinkItem } from "../core/housepeople.ts";
 import { now, type Tree } from "../core/tree.ts";
 
 function oneOf<T extends string>(v: unknown, allowed: readonly T[], name: string): T {
@@ -139,6 +146,9 @@ function showText(tree: Tree, row: HouseRow, v: Record<string, unknown>): string
   return lines(
     head,
     `${ui(lang, "ui.house.key")}: ${row.key}`,
+    row.keys?.length ? `${ui(lang, "ui.house.keys")}: ${row.keys.join(", ")}` : undefined,
+    // what a record held by its key of an older strom (1219) though its facts are of another place: told, never torn off
+    part("ui.house.joined", row.joined ?? []),
     people.length ? `${ui(lang, "ui.house.persons")}: ${people.join(", ")}${row.years ? ` (${row.years.from === row.years.to ? row.years.from : `${row.years.from}–${row.years.to}`})` : ""}` : undefined,
     row.question ? `${ui(lang, "ui.house.question")}: ${row.question.id} ${row.question.text}` : undefined,
     // the houses the person joined with this one, and those they told apart from it (the app's _SAME, _NOTSAME)
@@ -276,10 +286,23 @@ register(
     options: [
       { name: "with", type: "string", multiple: true, value: "<house>", description: `a neighbouring house of the same family in the same municipality (A… or its key; at most ${HOUSE_GROUP_MAX - 1})` },
       { name: "town", type: "string", value: "<L…|name>", description: "every house of the municipality with no history yet" },
-      { name: "next", type: "boolean", description: "several houses: on top of the queue (one house always is)" },
+      { name: "next", type: "boolean", description: "several houses: on top of the queue (one house always is, unless --in-turn)" },
+      { name: "in-turn", type: "boolean", description: "one house: its task waits in the queue in its own turn, not on top" },
+      {
+        name: "add-town",
+        type: "boolean",
+        description: "one house whose municipality is no place record yet: the place made from the facts' text of it first (refused where a place of that name is written already: house.town.same)",
+      },
       MANY,
     ],
-    examples: ["strom house request A0001", "strom house request A0001 --with A0002 --yes", 'strom house request "lhota|16"', "strom house request --town L0001 --next --yes"],
+    examples: [
+      "strom house request A0001",
+      "strom house request A0001 --with A0002 --yes",
+      'strom house request "lhota|16"',
+      "strom house request A0001 --in-turn --yes",
+      'strom house request "lhota|16" --add-town --yes',
+      "strom house request --town L0001 --next --yes",
+    ],
     refusesFirst(ctx) {
       if (actsAsArchive(ctx.tree())) throw new UsageError("an archive looks for nothing: its research is the person's alone", { code: "house.archive" });
     },
@@ -287,8 +310,12 @@ register(
       // several houses at once (spec 145 T18)
       if (opt(opts.town) || opts.next === true || opts.many === true || severalHouses(args)) {
         if (listOpt(opts.with).length) throw new UsageError("--with goes with one house: several are grouped by the research", { code: "house.body", hint: "strom house request A0001 A0002 --yes" });
+        if (opts["in-turn"] === true) throw new UsageError("--in-turn goes with one house: several wait in the queue's own order without --next", { code: "house.body" });
+        if (opts["add-town"] === true) throw new UsageError("--add-town goes with one house", { code: "house.body", hint: 'strom house request "lhota|16" --add-town --yes' });
         return bulkHouses(ctx, "request", args, opts);
       }
+      const inTurn = opts["in-turn"] === true;
+      const addTown = opts["add-town"] === true;
       if (!args.length) throw new UsageError("which house: A…, its key, or its municipality and number", { code: "house.body", hint: "strom house request A0001" });
       const tree = ctx.tree();
       const ref = args.join(" ");
@@ -297,20 +324,107 @@ register(
       const rows = houseRows(tree, { on: true });
       const row = findHouse(tree, ref, rows);
       if (!row.tree?.persons.size) throw new UsageError(`nobody of the tree lived in the house ${row.id ?? row.key} — only such a house is researched`, { code: "house.unknown", hint: "strom house list" });
-      if (!row.place.id) throw new UsageError(`the municipality of the house "${row.key}" is no place record yet`, { code: "house.town", hint: `strom place add "${row.place.name}", then again` });
+      // its municipality made from the facts where asked (spec 145 T31 Z2): checked here, made with the task
+      if (!row.place.id && addTown) townOfFactsName(tree, row);
+      else if (!row.place.id)
+        throw new UsageError(`the municipality of the house "${row.key}" is no place record yet`, {
+          code: "house.town",
+          hint: `strom house request ${shellWord(ref)} --add-town (the place made from the facts), or strom place add "${row.place.name}", then again`,
+        });
       const lang = tree.lang;
       const label = `${row.place.name} ${row.house}`;
-      const { minutes, usd, measured } = houseAskEstimate(tree, row.place.id, 1 + withRefs.length);
+      const { minutes, usd, measured } = houseAskEstimate(tree, row.place.id ?? "", 1 + withRefs.length);
       if (!ctx.yes) {
         if (!ctx.interactive)
-          throw new NeedsInputError([{ key: "house.request", kind: "consent", question: ui(lang, "ui.house.ask", { house: label }), set: ["strom house request", ...args.map(shellWord), ...withRefs.flatMap((w) => ["--with", shellWord(w)]), "--yes"].join(" ") }]);
+          throw new NeedsInputError([
+            {
+              key: "house.request",
+              kind: "consent",
+              question: ui(lang, "ui.house.ask", { house: label }),
+              set: ["strom house request", ...args.map(shellWord), ...withRefs.flatMap((w) => ["--with", shellWord(w)]), ...(inTurn ? ["--in-turn"] : []), ...(addTown ? ["--add-town"] : []), "--yes"].join(" "),
+            },
+          ]);
         ctx.io.stdout(`${lines(ui(lang, "ui.house.minutes", { minutes }), usd !== undefined ? ui(lang, "ui.house.usd", { usd: humanCost(usd, lang) }) : undefined)}\n`);
         if (!(await ctx.confirm(ui(lang, "ui.house.ask", { house: label }), false))) return { text: ui(lang, "ui.house.kept"), data: { house: row.id ?? row.key, asked: false } };
       }
       if (tree.dryRun) return { text: `would look for the history of the house ${row.id ?? row.key}`, data: { house: row.id ?? row.key, asked: false } };
-      const out = askHouse(tree, ref, withRefs, ctx.settings);
+      const out = askHouse(tree, ref, withRefs, ctx.settings, { top: !inTurn, addTown });
       return {
-        text: lines(...tree.written.map((o) => o.summary), ui(lang, out.again ? "ui.house.again" : "ui.house.asked", { house: label }), `${out.task}: strom run takes it next (now: strom run --task ${out.task})`),
+        text: lines(
+          ...tree.written.map((o) => o.summary),
+          ui(lang, out.again ? "ui.house.again" : "ui.house.asked", { house: label }),
+          inTurn ? `${out.task}: waits in the queue in its own turn (now: strom run --task ${out.task})` : `${out.task}: strom run takes it next (now: strom run --task ${out.task})`,
+        ),
+        data: { ...out, asked: true, estimate: { minutes, ...(usd !== undefined ? { usd } : {}), measured } },
+      };
+    },
+  },
+  {
+    path: ["house", "extend"],
+    summary: "Look for the history of a researched house further (the person's word): one holder before or after what was studied",
+    group: "sources",
+    tree: true,
+    writes: true,
+    hidden: true,
+    person: "Look for the history of this house further (one session of the agent)?",
+    description: [
+      "The research of a house goes through the family's time there (the facts of the tree's people), its holders and",
+      "residents then, one holder before and one after — no further by itself. This extends it: --dir past, the one",
+      "holder before what was studied (whom it was had from) and the residents of his time; future, the one after; both.",
+      "Nothing inside what was studied again. Only a house whose history was researched (house.unresearched), not where",
+      "nothing further is that way (house.window.none: its founding or numbering reached, nothing found, or the last",
+      "100 years); its task of history alive: given back, moved first. One house: its task first of all, the next",
+      `session (--in-turn: in the queue's own turn). Several houses (A… or keys) or --town (at most ${HOUSE_BULK_MAX}): those that can,`,
+      "the others skipped; --next: on top of the queue in the order asked, else in the queue's own order.",
+      "The person's: in a terminal it asks with what it takes (--yes: no question); without one --yes is needed.",
+    ].join("\n"),
+    args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number (several: A… or keys); none with --town", variadic: true }],
+    options: [
+      { name: "dir", type: "string", value: "past|future|both", description: "which way: further into the past, the future, or both (required)" },
+      { name: "town", type: "string", value: "<L…|name>", description: "every researched house of the municipality" },
+      { name: "next", type: "boolean", description: "several houses: on top of the queue (one house always is, unless --in-turn)" },
+      { name: "in-turn", type: "boolean", description: "one house: its task waits in the queue in its own turn, not on top" },
+      MANY,
+    ],
+    examples: ["strom house extend A0001 --dir past", "strom house extend A0001 --dir future --in-turn --yes", "strom house extend --town L0001 --dir both --next --yes"],
+    refusesFirst(ctx) {
+      if (actsAsArchive(ctx.tree())) throw new UsageError("an archive looks for nothing: its research is the person's alone", { code: "house.archive" });
+    },
+    async run(ctx, { args, opts }) {
+      const dir: ExtendDir = oneOf(opts.dir, EXTEND_DIRS, "dir");
+      if (opt(opts.town) || opts.next === true || opts.many === true || severalHouses(args)) {
+        if (opts["in-turn"] === true) throw new UsageError("--in-turn goes with one house: several wait in the queue's own order without --next", { code: "house.body" });
+        return bulkHouses(ctx, "extend", args, { ...opts, dir });
+      }
+      if (!args.length) throw new UsageError("which house: A…, its key, or its municipality and number", { code: "house.body", hint: "strom house extend A0001 --dir past" });
+      const inTurn = opts["in-turn"] === true;
+      const tree = ctx.tree();
+      const ref = args.join(" ");
+      // checked before the question (nothing written): a researched house, something further that way
+      const rows = houseRows(tree, { on: true });
+      const row = findHouse(tree, ref, rows);
+      const check = extendCheck(tree, row, dir);
+      if ("reasonCode" in check) throw new UsageError(check.why, { code: check.reasonCode, hint: check.reasonCode === "house.unresearched" ? `strom house request ${row.id ?? row.key}` : `strom house show ${row.id ?? row.key}` });
+      const lang = tree.lang;
+      const label = `${row.place.name} ${row.house}`;
+      const way = ui(lang, `ui.house.extend.dir.${check.dir}`);
+      const per = houseEstimate(tree).perHouse;
+      const { minutes, usd } = per;
+      const measured = usd !== undefined;
+      if (!ctx.yes) {
+        const question = ui(lang, "ui.house.extend.ask", { house: label, dir: way });
+        if (!ctx.interactive) throw new NeedsInputError([{ key: "house.extend", kind: "consent", question, set: ["strom house extend", ...args.map(shellWord), "--dir", dir, ...(inTurn ? ["--in-turn"] : []), "--yes"].join(" ") }]);
+        ctx.io.stdout(`${lines(ui(lang, "ui.house.minutes", { minutes }), usd !== undefined ? ui(lang, "ui.house.usd", { usd: humanCost(usd, lang) }) : undefined)}\n`);
+        if (!(await ctx.confirm(question, false))) return { text: ui(lang, "ui.house.kept"), data: { house: row.id ?? row.key, asked: false } };
+      }
+      if (tree.dryRun) return { text: `would look for the history of the house ${row.id ?? row.key} further (${check.dir})`, data: { house: row.id ?? row.key, dir: check.dir, asked: false } };
+      const out = askHouseExtend(tree, ref, dir, { top: !inTurn, rows });
+      return {
+        text: lines(
+          ...tree.written.map((o) => o.summary),
+          ui(lang, "ui.house.extend.asked", { house: label, dir: ui(lang, `ui.house.extend.dir.${out.dir}`) }),
+          inTurn ? `${out.task}: waits in the queue in its own turn (now: strom run --task ${out.task})` : `${out.task}: strom run takes it next (now: strom run --task ${out.task})`,
+        ),
         data: { ...out, asked: true, estimate: { minutes, ...(usd !== undefined ? { usd } : {}), measured } },
       };
     },
@@ -660,14 +774,15 @@ async function bulkHouses(ctx: Context, kind: BulkKind, args: string[], opts: Re
   if (town && args.length) throw new UsageError("either houses or --town, not both", { code: "house.body", hint: `strom house ${kind} --town L0001 --yes` });
   const refs = housesAsked(tree, args, town);
   if (refs.length > HOUSE_BULK_MAX) throw new UsageError(`at most ${HOUSE_BULK_MAX} houses at once (${refs.length} asked)`, { code: "house.many" });
-  const top = kind !== "request" || opts.next === true;
-  const plan = previewHouses(tree, kind, refs);
+  const top = (kind !== "request" && kind !== "extend") || opts.next === true;
+  const dir = kind === "extend" ? (opts.dir as ExtendDir) : undefined;
+  const plan = previewHouses(tree, kind, refs, dir);
   const skippedLines = plan.skipped.map((s) => `${s.house}: skipped (${s.reasonCode})`);
   const n = plan.houses.length + plan.alive.length;
   const { minutes, usd, measured } = plan.estimate;
   // what it takes in every answer (nothing to ask: nothing, 0 minutes)
   const estimate = { minutes, ...(usd !== undefined ? { usd } : {}), measured };
-  if (!n) return { text: lines(...skippedLines, ui(lang, "ui.house.bulk.none")), data: { ...(kind === "locate" ? { locate: [] } : kind === "request" ? { tasks: [], towns: [] } : { tasks: [] }), skipped: plan.skipped, asked: false, estimate } };
+  if (!n) return { text: lines(...skippedLines, ui(lang, "ui.house.bulk.none")), data: { ...(kind === "locate" ? { locate: [] } : kind === "request" ? { tasks: [], towns: [] } : { tasks: [] }), ...(dir ? { dir } : {}), skipped: plan.skipped, asked: false, estimate } };
   if (!ctx.yes) {
     const one = n === 1 ? (plan.houses[0] ?? plan.alive[0])! : "";
     const question =
@@ -675,8 +790,10 @@ async function bulkHouses(ctx: Context, kind: BulkKind, args: string[], opts: Re
         ? ui(lang, one ? "ui.house.locate.ask" : "ui.house.locate.ask.more", { house: one, count: String(n) })
         : kind === "request"
           ? ui(lang, "ui.house.request.ask.more", { count: String(n), tasks: String(plan.tasks) })
-          : ui(lang, "ui.house.story.ask.more", { count: String(n) });
-    const set = ["strom house", kind, ...args.map(shellWord), ...(town ? ["--town", shellWord(town)] : []), ...(kind === "request" && top ? ["--next"] : []), ...(opts.many === true ? ["--many"] : []), "--yes"].join(" ");
+          : kind === "extend"
+            ? ui(lang, one ? "ui.house.extend.ask" : "ui.house.extend.ask.more", { house: one, count: String(n), tasks: String(plan.tasks), dir: ui(lang, `ui.house.extend.dir.${dir!}`) })
+            : ui(lang, "ui.house.story.ask.more", { count: String(n) });
+    const set = ["strom house", kind, ...args.map(shellWord), ...(town ? ["--town", shellWord(town)] : []), ...(dir ? ["--dir", dir] : []), ...((kind === "request" || kind === "extend") && top ? ["--next"] : []), ...(opts.many === true ? ["--many"] : []), "--yes"].join(" ");
     if (!ctx.interactive) throw new NeedsInputError([{ key: `house.${kind}`, kind: "consent", question, set }]);
     ctx.io.stdout(`${lines(...skippedLines, minutes ? ui(lang, "ui.house.minutes", { minutes }) : undefined, usd !== undefined ? ui(lang, "ui.house.usd", { usd: humanCost(usd, lang) }) : undefined)}\n`);
     if (!(await ctx.confirm(question, false))) return { text: ui(lang, "ui.house.kept"), data: { skipped: plan.skipped, asked: false, estimate } };
@@ -705,6 +822,18 @@ async function bulkHouses(ctx: Context, kind: BulkKind, args: string[], opts: Re
         ui(lang, top ? "ui.house.request.asked.top" : "ui.house.request.asked.queue", { count: String(n) }),
       ),
       data: { ...out, asked: true, estimate },
+    };
+  }
+  if (kind === "extend") {
+    const out = askHousesExtend(tree, refs, dir!, { top });
+    return {
+      text: lines(
+        ...tree.written.map((o) => o.summary),
+        ...out.tasks.map((t) => `${t.house}: ${t.task} (${t.dir})${t.made ? "" : " (alive already)"} — strom run takes it`),
+        ...skippedLines,
+        ui(lang, "ui.house.extend.asked.more", { count: String(n), dir: ui(lang, `ui.house.extend.dir.${dir!}`) }),
+      ),
+      data: { ...out, dir, asked: true, estimate },
     };
   }
   const out = askHousesStory(tree, refs);
@@ -1144,10 +1273,17 @@ register(
       ...SOURCE_OPTIONS,
       { name: "none", type: "boolean", description: "where it stands was looked for and not found: why (--text) — written as not known of it; a search for its picture asks no more" },
       { name: "text", type: "string", value: "<text>", description: "with --none: why not found, what was looked through (in the research language)", max: 1000 },
+      {
+        name: "steps",
+        type: "string",
+        value: "<text>",
+        description: "with --none: what the person can do by hand to find it (which map, plan or register, what to look for there; in the research language) — the note of the task by hand it makes",
+        max: 1000,
+      },
     ],
     [
       "strom house add location A0001 --lat 49.61 --lon 15.12 --how today-number --certainty high --url https://example.org/map",
-      'strom house add location A0001 --none --text "<address books and the cadastre looked through: the number not found>"',
+      'strom house add location A0001 --none --text "<address books and the cadastre looked through: the number not found>" --steps "<the old cadastral map of the municipality: the plot of the number, then its place today>"',
     ],
     (ctx, tree, h, opts) => {
       if (h.location?.confirmed) throw new UsageError(`the person confirmed the point of ${h.id}: it stays`, { code: "house.confirmed", hint: `strom house show ${h.id}` });
@@ -1157,12 +1293,16 @@ register(
       if (opts.none === true) {
         if (opts.lat !== undefined || opts.lon !== undefined) throw new UsageError("either a point (--lat --lon) or --none", { code: "house.body" });
         const why = text(opts.text, "text", 1000);
+        const steps = opt(opts.steps) ? text(opts.steps, "steps", 1000) : undefined;
         const { id } = addHouseItem(tree, h.id, "unknown", { text: phrase(tree.lang, "house.locate.none", { why }).slice(0, 1000), origin: originOf(ctx, tree, opts).origin }, "not known");
         // what it was looked for from (spec 145 T17, 14 Dec): looked for again only when something new is known since
         const basis = locateBasis(tree, h);
-        setHouse(tree, h.id, (x) => void (x.locationSearch = { at, found: false, text: why, ...(task ? { task } : {}), basis }), "where it stands not found");
-        return { id, what: "where it stands not found" };
+        setHouse(tree, h.id, (x) => void (x.locationSearch = { at, found: false, text: why, ...(task ? { task } : {}), basis, ...(steps ? { steps } : {}) }), "where it stands not found");
+        // the person sets it by hand (spec 145 T31 Z3): a task that waits for them alone, the steps its note
+        const hand = locateHand(tree, h.id);
+        return { id, what: `where it stands not found${hand.task ? ` — ${hand.task} waits for the person to set it by hand` : ""}` };
       }
+      if (opts.steps !== undefined) throw new UsageError("--steps goes with --none", { code: "house.body" });
       const lat = Number(opts.lat);
       const lon = Number(opts.lon);
       if (opts.lat === undefined || opts.lon === undefined || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180)
@@ -1211,6 +1351,25 @@ register(
     (ctx, tree, h, opts) => {
       const { id } = addHouseItem(tree, h.id, "manual", { what: text(opts.what, "what", 1000), ...(opt(opts.url) ? { url: opt(opts.url)! } : {}), ...(opt(opts.why) ? { why: opt(opts.why)! } : {}), origin: originOf(ctx, tree, opts).origin }, "by hand");
       return { id, what: "by hand" };
+    },
+  ),
+  itemCommand(
+    "window-end",
+    "Write that nothing further of the house is that way: its founding or first numbering reached, nothing earlier or later found",
+    [
+      { name: "dir", type: "string", value: "past|future", description: "which way nothing further is (required)" },
+      { name: "text", type: "string", value: "<text>", description: "why: what was gone through, in the research language", max: 1000 },
+    ],
+    ['strom house add window-end A0001 --dir past --text "<the land register looked through from its founding: no holder before>"'],
+    (ctx, tree, h, opts) => {
+      const dir = oneOf(opts.dir, ["past", "future"] as const, "dir");
+      const why = text(opts.text, "text", 1000);
+      const row = findHouse(tree, h.id);
+      if (!windowYearsKnown(tree, row)) throw new UsageError(`no years of the house ${h.id} known yet (neither the family's facts nor its holders and residents)`, { code: "house.body", hint: `strom house show ${h.id}` });
+      const { id } = addHouseItem(tree, h.id, "unknown", { text: phrase(tree.lang, `house.window.end.${dir}`, { why }).slice(0, 1000), origin: originOf(ctx, tree, opts).origin }, "not known");
+      endWindow(tree, row, dir, liveHistoryOf(tree, row)?.id);
+      const win = houseWindowOf(tree, findHouse(tree, h.id))!;
+      return { id, what: `nothing ${dir === "past" ? "earlier" : "later"} of it (${win.from}–${win.to})` };
     },
   ),
   itemCommand(
@@ -1656,3 +1815,255 @@ register({
     };
   },
 });
+
+// ── the family of a house (spec 145 T34) ────────────────────────────────────────────────────────────────────────
+
+const familyHouse = (tree: Tree, args: string[]): House => {
+  if (!args.length) throw new UsageError("which house: A…, its key, or its municipality and number", { code: "house.body", hint: "strom house list" });
+  const row = findHouse(tree, args.join(" "));
+  const h = row.id ? tree.get<House>(row.id) : undefined;
+  if (!h) throw new UsageError(`the research has no record of "${row.key}" yet: nothing of its history written`, { code: "house.unknown", hint: "strom house list" });
+  return h;
+};
+const familyHypothesis = (tree: Tree, ref: string): Hypothesis => {
+  const x = tree.get<Hypothesis>(normId(ref, "hypothesis"));
+  if (!x || x.type !== "hypothesis" || !x.house || x.retracted) throw new UsageError(`no hypothesis of a house ${ref}`, { code: "house.family.unknown", hint: "strom house show <house>" });
+  return x;
+};
+const noArchive = (tree: Tree) => {
+  if (actsAsArchive(tree)) throw new UsageError("an archive looks for nothing: its research is the person's alone", { code: "house.archive" });
+};
+
+register(
+  {
+    path: ["house", "family", "add"],
+    summary: "A hypothesis of the house's family: someone of its history off the tree a record links to a person of the tree",
+    group: "sources",
+    tree: true,
+    writes: true,
+    description: [
+      "Someone of the house's holders or residents off the tree (a godparent, a witness, a bride from the house) a record",
+      "links to a person of the tree: a hypothesis the person decides — never a new person of the tree. The same surname",
+      "alone strom finds itself after the house's research. Not an item of a person of the tree (house.row.linked), one",
+      "with a hypothesis already (house.family.exists), one of the last 100 years (house.family.recent).",
+    ].join("\n"),
+    args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number", required: true, variadic: true }],
+    options: [
+      { name: "item", type: "string", value: "<h…|r…>", description: "the holder or resident of the house (required)" },
+      { name: "to", type: "string", value: "<P…>", description: "the person of the tree it may be of the family of (required)" },
+      { name: "relation", type: "string", value: "sibling|parent|child|partner|relative", description: "what of that person (required)" },
+      { name: "basis", type: "string", value: "record|surname", description: "a record linking them (default) or the surname" },
+      { name: "certainty", type: "string", value: "high|medium|guess", description: "how sure (default medium)" },
+      { name: "text", type: "string", value: "<text>", description: "what the record says (required with --basis record)", max: 1000 },
+      ...SOURCE_OPTIONS.filter((o) => o.name !== "from"),
+    ],
+    examples: ['strom house family add A0001 --item r3 --to P0001 --relation sibling --certainty medium --text "<what the record says>" --source S0001 --locator "fol. 12"'],
+    run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      noArchive(tree);
+      const relation = oneOf(opts.relation, HOUSE_FAMILY_RELATIONS, "relation");
+      const basis = maybe(opts.basis, ["record", "surname"] as const, "basis") ?? "record";
+      const said = basis === "record" ? text(opts.text, "text", 1000) : opt(opts.text);
+      const itemId = text(opts.item, "item", 12);
+      const out = tree.withTreeLock(() => {
+        const h = familyHouse(tree, args);
+        const item = familyItem(tree, h, itemId);
+        if (item.person) throw new UsageError(`${h.id} ${item.id} is ${item.person}, a person of the tree: no hypothesis of it`, { code: "house.row.linked", hint: `strom house show ${h.id}` });
+        const had = itemHypothesis(tree, h.id, item.id);
+        if (had) throw new UsageError(`${h.id} ${item.id} has its hypothesis already: ${had.id} (${had.state})`, { code: "house.family.exists", hint: had.state === "open" ? `strom house family result ${had.id} --outcome up|down|refuted …` : `strom hypothesis show ${had.id}` });
+        if (recentItem(item)) throw new UsageError(`${h.id} ${item.id} reaches the last 100 years: one of the living is never written a hypothesis of`, { code: "house.family.recent" });
+        const toRef = text(opts.to, "to", 20);
+        const to = tree.get<Person>(normId(toRef, "person"));
+        if (!to || to.type !== "person" || to.retracted) throw new UsageError(`no person ${toRef} in the tree: a hypothesis of a house is of a person of the tree`, { code: "house.person.unknown", hint: "strom person find <name>" });
+        const src = sources(tree, opts);
+        const x = addFamilyHypothesis(tree, h, item, { to: to.id, relation, basis, certainty: certainty(opts), ...(src ? { sources: src } : {}), ...(said ? { text: said } : {}) });
+        return { h, x };
+      });
+      return { text: lines(...tree.written.map((o) => o.summary), `${out.x.id}: the person decides it (strom's menu, What waits; the Strom app)`), data: { house: out.h.id, hypothesis: out.x } };
+    },
+  },
+  {
+    path: ["house", "family", "result"],
+    summary: "What the records say of a hypothesis of a house's family: more likely, less likely, refuted",
+    group: "sources",
+    tree: true,
+    writes: true,
+    description: [
+      "The end of a check of a house's family (its task): what the records of the family's time say of each hypothesis.",
+      "up: more likely (a record links them); down: less likely; refuted: a record says they are not related — the",
+      "hypothesis stays open and strom proposes to abandon it: the person decides it, never an agent. --certainty: the",
+      "hypothesis's now. The records read with --source/--locator or --url.",
+    ].join("\n"),
+    args: [{ name: "hypothesis", description: "the hypothesis of the house (H…)", required: true }],
+    options: [
+      { name: "outcome", type: "string", value: "up|down|refuted", description: "what the check found (required)" },
+      { name: "certainty", type: "string", value: "high|medium|guess", description: "how sure the hypothesis is now (required)" },
+      { name: "text", type: "string", value: "<text>", description: "what the records say (required)", max: 1000 },
+      ...SOURCE_OPTIONS.filter((o) => o.name !== "from"),
+    ],
+    examples: ['strom house family result H0001 --outcome up --certainty medium --text "<what the record says>" --source S0001 --locator "fol. 12"'],
+    run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      noArchive(tree);
+      const outcome = oneOf(opts.outcome, HOUSE_FAMILY_OUTCOMES, "outcome");
+      const sure = oneOf(opts.certainty, HOUSE_CERTAINTIES, "certainty");
+      const said = text(opts.text, "text", 1000);
+      const x = tree.withTreeLock(() => {
+        const h0 = familyHypothesis(tree, args[0]!);
+        if (h0.state !== "open") throw new UsageError(`${h0.id} is ${h0.state}: the person decided it`, { code: "house.family.done", hint: `strom hypothesis show ${h0.id}` });
+        const task = h0.house!.check?.task ?? currentSession(tree, ctx.env, ctx.refs)?.task;
+        if (!task) throw new UsageError(`${h0.id} has no check: the person asks for it (strom's menu, the Strom app)`, { code: "house.family.check" });
+        const src = sources(tree, opts);
+        return familyResult(tree, h0, { outcome, certainty: sure, text: said, ...(src ? { sources: src } : {}), task });
+      });
+      return {
+        text: lines(...tree.written.map((o) => o.summary), outcome === "refuted" ? `${x.id}: proposed to abandon — the person decides it` : undefined),
+        data: { hypothesis: x },
+      };
+    },
+  },
+  {
+    path: ["house", "family", "link"],
+    summary: "The person's word: a holder or resident of a house is this person of the tree, or is not (a link taken back)",
+    group: "sources",
+    tree: true,
+    writes: true,
+    hidden: true,
+    person: "Linking someone of a house's history to a person of the tree is the person's own judgment: the Strom app or their terminal, never an agent",
+    description: [
+      "The item of the house gets its person of the tree (--person, P…). Its open hypothesis of the family is decided",
+      "as the person's: of the family (variant A, --relation the relation it holds) or not (--relation none, variant B).",
+      "--same: the item is that very person — its open hypothesis of the family is put aside, nothing decided; one strom",
+      "linked itself may be another person or confirmed. --unlink: the link taken back (anyone's), the hypothesis open",
+      "again; strom never links the item itself again. Nothing is written to the person.",
+    ].join("\n"),
+    args: [{ name: "house", description: "A…, its key, or its municipality and number", required: true, variadic: true }],
+    options: [
+      { name: "item", type: "string", value: "<h…|r…>", description: "the holder or resident (required)" },
+      { name: "person", type: "string", value: "<P…>", description: "the person of the tree it is (required but for --unlink)" },
+      { name: "relation", type: "string", value: "sibling|parent|child|partner|relative|none", description: "of the family of the hypothesis's person as what; none: not of it" },
+      { name: "same", type: "boolean", description: "the item is this person: its hypothesis of the family put aside" },
+      { name: "unlink", type: "boolean", description: "the item is no longer a person of the tree" },
+    ],
+    examples: ["strom house family link A0001 --item r3 --person P0007", "strom house family link A0001 --item r3 --person P0007 --relation none", "strom house family link A0001 --item r3 --person P0007 --same", "strom house family link A0001 --item r3 --unlink"],
+    run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      const set = ["strom", "house", "family", "link", ...args.map(shellWord), "--item", String(opts.item ?? ""), ...(opts.person ? ["--person", String(opts.person)] : []), ...(opts.same === true ? ["--same"] : []), ...(opts.unlink === true ? ["--unlink"] : []), ...(opts.relation ? ["--relation", String(opts.relation)] : [])].join(" ");
+      if (ctx.env.STROM_FOR_APP !== "1" || isAgent(ctx.env)) ctx.requireHuman("Linking someone of a house's history to a person of the tree is the person's own judgment", set, "house", undefined, { window: false });
+      noArchive(tree);
+      const relation = maybe(opts.relation, [...HOUSE_FAMILY_RELATIONS, "none"] as const, "relation");
+      const itemId = text(opts.item, "item", 12);
+      const h = familyHouse(tree, args);
+      const same = opts.same === true;
+      const off = opts.unlink === true;
+      if ((same && relation) || (off && (same || relation || opts.person !== undefined))) throw new UsageError(off ? "--unlink goes with --item alone" : "--same is the person themselves: no --relation", { code: "house.body", hint: "strom house family link --help" });
+      if (same || off) {
+        if (off) unlinkItem(tree, h.id, itemId);
+        else sameLink(tree, h.id, itemId, normId(text(opts.person, "person", 20), "person"));
+        return { text: lines(...tree.written.map((o) => o.summary)), data: { house: houseView(tree, findHouse(tree, h.id)) } };
+      }
+      const personRef = text(opts.person, "person", 20);
+      const out = familyLink(tree, h.id, itemId, normId(personRef, "person"), { ...(relation ? { relation } : {}), fromApp: ctx.env.STROM_FOR_APP === "1" });
+      return { text: lines(...tree.written.map((o) => o.summary)), data: { house: houseView(tree, findHouse(tree, h.id)), ...(out.hypothesis ? { hypothesis: out.hypothesis.id } : {}) } };
+    },
+  },
+  {
+    path: ["house", "family", "check"],
+    summary: "Have a hypothesis of a house's family checked (the person's word): a task reading the records of the family's time",
+    group: "sources",
+    tree: true,
+    writes: true,
+    hidden: true,
+    person: "Have this hypothesis of the house's family checked (one session of the agent)?",
+    description: [
+      "One task a house checks its hypotheses (level verify): what the records of the family's time say of each. Its",
+      "task alive: the hypothesis added to it (made false). Not a decided or abandoned one (house.family.done), not one",
+      "of the last 100 years (house.family.recent). On top of the queue (--in-turn: in its own turn).",
+    ].join("\n"),
+    args: [{ name: "hypothesis", description: "the hypothesis of the house (H…)", required: true }],
+    options: [{ name: "in-turn", type: "boolean", description: "its task waits in the queue in its own turn, not on top" }],
+    examples: ["strom house family check H0001", "strom house family check H0001 --in-turn --yes"],
+    refusesFirst(ctx) {
+      noArchive(ctx.tree());
+    },
+    async run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      const x = familyHypothesis(tree, args[0]!);
+      const no = familyCheckRefusal(tree, x);
+      if (no) throw new UsageError(no.why, { code: no.reasonCode, hint: `strom hypothesis show ${x.id}` });
+      const lang = tree.lang;
+      const per = houseEstimate(tree).perFamilyCheck;
+      if (!ctx.yes) {
+        const question = ui(lang, "ui.house.family.check.ask", { name: x.house!.name });
+        if (!ctx.interactive) throw new NeedsInputError([{ key: "house.family.check", kind: "consent", question, set: ["strom house family check", x.id, ...(opts["in-turn"] === true ? ["--in-turn"] : []), "--yes"].join(" ") }]);
+        ctx.io.stdout(`${lines(ui(lang, "ui.house.minutes", { minutes: per.minutes }), per.usd !== undefined ? ui(lang, "ui.house.usd", { usd: humanCost(per.usd, lang) }) : undefined)}\n`);
+        if (!(await ctx.confirm(question, false))) return { text: ui(lang, "ui.house.kept"), data: { hypothesis: x.id, asked: false } };
+      }
+      if (tree.dryRun) return { text: `would have ${x.id} checked`, data: { hypothesis: x.id, asked: false } };
+      const out = tree.withTreeLock(() => familyCheckTask(tree, x.house!.house, { hypotheses: [x], asked: new Date().toISOString(), top: opts["in-turn"] !== true }));
+      if (!out.task) throw new UsageError(`${x.id}: nothing to check`, { code: "house.family.none" });
+      return {
+        text: lines(...tree.written.map((o) => o.summary), ui(lang, "ui.house.family.check.asked", { name: x.house!.name }), `${out.task.id}: strom run --task ${out.task.id}`),
+        data: { house: x.house!.house, hypothesis: x.id, task: out.task.id, made: out.made, asked: true, estimate: per },
+      };
+    },
+  },
+  {
+    path: ["house", "family", "find"],
+    summary: "Find the family in researched houses (the person's word): those of the tree's surnames off the tree, each a hypothesis",
+    group: "sources",
+    tree: true,
+    writes: true,
+    hidden: true,
+    person: "Find the family of the tree among the people of these houses' history (and have them checked)?",
+    description: [
+      "What strom finds itself after a house's research, for houses researched before: their holders and residents off",
+      "the tree who are a person of the tree for certain linked to it (the name and the spouse, or the years and",
+      "a fact of theirs in the house, nobody else it could be; in the municipality alone a candidate); those of a surname of the tree's people in the house, in the",
+      "family's time — each a hypothesis the person",
+      "decides — and a check of each house's hypotheses (one task a house; --without-check: none). Skipped: a house not",
+      "researched (house.family.unresearched), nothing found and nothing to check (house.family.none). --preview: nothing",
+      "written, what it would write and what its checks take.",
+    ].join("\n"),
+    args: [{ name: "house", description: "A… or keys (several)", required: true, variadic: true }],
+    options: [
+      { name: "without-check", type: "boolean", description: "the hypotheses only, no task checking them" },
+      { name: "preview", type: "boolean", description: "nothing written: what it would write" },
+      { name: "next", type: "boolean", description: "the checks on top of the queue" },
+    ],
+    examples: ["strom house family find A0001 A0002 --preview", "strom house family find A0001 --yes"],
+    agentMay: { when: "--preview (nothing written: whom it would propose, to show the person)", check: (_ctx, { opts }) => opts.preview === true },
+    refusesFirst(ctx) {
+      noArchive(ctx.tree());
+    },
+    async run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      const lang = tree.lang;
+      const perCheck = houseEstimate(tree).perFamilyCheck;
+      const check = opts["without-check"] !== true;
+      const refs = args.length === 1 ? [args[0]!] : severalHouses(args) ? args : [args.join(" ")];
+      const go = (preview: boolean) => familyFind(tree, refs, { check, preview, top: opts.next === true, perCheck });
+      const seen = go(true);
+      if (opts.preview === true || tree.dryRun)
+        return {
+          text: lines(
+            ...(seen.count!.links ? [`people of the tree for certain, to be linked: ${seen.count!.links}`] : []),
+            `hypotheses: ${seen.count!.hypotheses}, checks: ${seen.count!.tasks}, ${seen.estimate.minutes} min`,
+            ...(seen.alive.length ? [`  a check alive already (the hypotheses join it, no new task): ${seen.alive.join(", ")}`] : []),
+            ...seen.skipped.map((s) => `  ${s.house}: ${s.reasonCode}`),
+          ),
+          data: { preview: true, houses: seen.houses, alive: seen.alive, skipped: seen.skipped, hypotheses: seen.count!.hypotheses, links: seen.count!.links, tasks: seen.count!.tasks, estimate: seen.estimate },
+        };
+      if (!ctx.yes) {
+        const question = ui(lang, "ui.house.family.find.ask", { count: seen.houses.length + seen.alive.length });
+        if (!ctx.interactive) throw new NeedsInputError([{ key: "house.family.find", kind: "consent", question, set: ["strom house family find", ...args.map(shellWord), ...(check ? [] : ["--without-check"]), ...(opts.next === true ? ["--next"] : []), "--yes"].join(" ") }]);
+        if (!(await ctx.confirm(question, false))) return { text: ui(lang, "ui.house.kept"), data: { asked: false } };
+      }
+      const out = go(false);
+      return {
+        text: lines(...tree.written.map((o) => o.summary), ...out.skipped.map((s) => `  ${s.house}: ${s.reasonCode}`)),
+        data: { hypotheses: out.hypotheses, links: out.links, tasks: out.tasks, skipped: out.skipped, estimate: out.estimate },
+      };
+    },
+  },
+);

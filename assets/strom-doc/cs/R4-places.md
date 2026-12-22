@@ -191,6 +191,15 @@ Na otázky k místům odpovídá jen člověk, v aplikaci nebo v terminálu. Age
     z mapy** i **Rozhodnuto ve výzkumu** („Polohy umístěné nebo vybrané člověkem (n) se nemění: ty jdou jen
     jednotlivě nebo Ponechat všechny.“).
 
+- **Od aplikace 3.40.0 (výzkum 1.45.0):**
+  - otázka k místu říká, koho a kterých let se její údaje týkají: „Týká se 4 osob · 1890–1935“, u jedné osoby „Týká
+    se osoby“ s jejím jménem jako odkazem. Výzkum posílá osoby a roky zvlášť; řádek se starším výzkumem není;
+  - balení historie výzkumu ustoupí zápisu, takže odpověď na ně nečeká minuty;
+  - když je výzkum přesto zaneprázdněný a řekne čím, tlačítko odpočítává („Znovu za 4 s“), pod kandidátem stojí
+    „Výzkum má rozdělanou práci: jiná odpověď. Odpověď se pošle znovu sama.“ a tatáž odpověď odejde znovu sama, jak
+    výzkum dovolí, nejvýš do 2 min. Bez údaje, co výzkum drží (starší výzkum), aplikace odpověď odmítne jako dřív.
+
+<!-- zdroj 3.40.0: app:cf4aa826 (placeAboutOne, placeAboutMany z persons/years/person), 5633def2, b3c13976 (holding → busyWaitLine, busyRetrying, znovu sama nejvýš 2 min; bez holding jako dřív), 4f6643f5 · research:f29cb7ae waiting.place.persons (on prázdné, persons, person, years), a1e478d0, 6e0491b3 (zámek kompaktace ustoupí zápisu, 503 s holding, busy.holding) · CHANGELOG.cs.md 3.40.0 „Práce s výzkumem“, výzkum 1.45.0 „Odpovědi bez čekání“ -->
 <!-- zdroj: research:src/commands/placeid.ts:345 answer (person only) · research:src/core/placeid.ts PLACE_TAKES, answerOne ~:1195 · research:src/core/waiting.ts:395–420 (v1.25.2) wait.group.places · research:src/cli/menu-waiting.ts:523–560 · app:src/waiting-places.ts placeQuestionChoices :40, bulkAcceptable :140, bulkKeepable, placeAreas · app:src/strings.ts waiting.* · app CHANGELOG.cs.md 3.22.0 · 1.26.0: research:src/core/placeid.ts answerOne (first: locating.by person vynechá; unknown u conflict a form), cs.json ui.wait.place.unknown/none (commit fe59fb40) · app:src/waiting-places.ts PLACES_UNKNOWN_ALL_SINCE, ui/waiting-places-ui.ts:645 take first -->
 <!-- zdroj 3.37.0: app:9bf77959 (ověřeno na 9acab771) src/waiting-places.ts conflictOrigin (geoOrigin, originOfBy), isHandConflict (isPersonOrigin), bulkAcceptable · src/ui/waiting-places-ui.ts (who, candBadge, handNote, odznak zdroje) · strings.ts waiting.who, candBadge, handNote, places.research.pvHand -->
 

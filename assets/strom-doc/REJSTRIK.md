@@ -895,12 +895,12 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 
 | Jazyk | Termín | Definice |
 |---|---|---|
-| cs | Historie domů (nastavení) · Zjistit historii domu… · Historie domu (úkol) | Úkol výzkumu, který k domu zjistí čísla v čase, polohu, co se s domem dělo, držitele a obyvatele, s pramenem a jistotou. Jeden dům jde vyžádat vždy; se zapnutou Historií domů zakládá výzkum úkoly domů přímých předků sám. Výchozí je vypnutá, zapnout ji smí jen člověk. |
-| en | House history (setting) · Find the house history… · House history (task) | The research task that finds a house's numbers over time, its location, what happened to the house, its holders and residents, with source and certainty. A single house can always be requested; with House history on, the research raises the tasks of the direct ancestors' houses itself. It is off by default; only a person may switch it on. |
-| de | Hausgeschichte (Einstellung) · Hausgeschichte ermitteln… · Hausgeschichte (Aufgabe) | Die Aufgabe der Forschung, die zu einem Haus die Nummern im Lauf der Zeit, die Lage, was mit dem Haus geschah, Besitzer und Bewohner ermittelt, mit Quelle und Sicherheit. Ein einzelnes Haus lässt sich immer anfordern; mit eingeschalteter Hausgeschichte legt die Forschung die Aufgaben der Häuser der direkten Vorfahren selbst an. Standardmäßig ist sie aus; einschalten darf sie nur ein Mensch. |
-| pl | Historia domów (ustawienie) · Ustal historię domu… · Historia domu (zadanie) | Zadanie badania, które ustala dla domu numery w czasie, położenie, co się z domem działo, właścicieli i mieszkańców, ze źródłem i pewnością. Pojedynczy dom można zamówić zawsze; z włączoną Historią domów badanie samo zakłada zadania domów bezpośrednich przodków. Domyślnie jest wyłączona, włączyć ją może tylko człowiek. |
+| cs | Historie domů (nastavení) · Prozkoumat dům… · Historie domu (úkol) | Úkol výzkumu, který k domu zjistí čísla v čase, polohu, co se s domem dělo, držitele a obyvatele, s pramenem a jistotou. Jeden dům jde vyžádat vždy; se zapnutou Historií domů zakládá výzkum úkoly domů přímých předků sám. Výchozí je vypnutá, zapnout ji smí jen člověk. |
+| en | House history (setting) · Research the house… · House history (task) | The research task that finds a house's numbers over time, its location, what happened to the house, its holders and residents, with source and certainty. A single house can always be requested; with House history on, the research raises the tasks of the direct ancestors' houses itself. It is off by default; only a person may switch it on. |
+| de | Hausgeschichte (Einstellung) · Haus erforschen… · Hausgeschichte (Aufgabe) | Die Aufgabe der Forschung, die zu einem Haus die Nummern im Lauf der Zeit, die Lage, was mit dem Haus geschah, Besitzer und Bewohner ermittelt, mit Quelle und Sicherheit. Ein einzelnes Haus lässt sich immer anfordern; mit eingeschalteter Hausgeschichte legt die Forschung die Aufgaben der Häuser der direkten Vorfahren selbst an. Standardmäßig ist sie aus; einschalten darf sie nur ein Mensch. |
+| pl | Historia domów (ustawienie) · Zbadaj dom… · Historia domu (zadanie) | Zadanie badania, które ustala dla domu numery w czasie, położenie, co się z domem działo, właścicieli i mieszkańców, ze źródłem i pewnością. Pojedynczy dom można zamówić zawsze; z włączoną Historią domów badanie samo zakłada zadania domów bezpośrednich przodków. Domyślnie jest wyłączona, włączyć ją może tylko człowiek. |
 
-- **Čísla:** [S10.4](cs/S10-houses.md#S10.4), S10.4.1, S10.5, S10.5.1, S10.6
+- **Čísla:** [S10.4](cs/S10-houses.md#S10.4), S10.4.1, S10.4.2, S10.5, S10.5.1, S10.6, S10.6.5, S10.3.9
 
 <a id="main-citation"></a>
 ### Hlavní citace
@@ -936,7 +936,7 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | de | Hypothesen · Hypothesen zu entscheiden (terminal) | Eine Frage, die die Forschung zu einer Person oder Verbindung führt, mit Versionen der Antwort; sie ist offen, für eine Version entschieden oder verworfen. Entscheiden darf sie nur der Mensch; der Agent schlägt die Entscheidung vor. |
 | pl | Hipotezy · Hipotezy do rozstrzygnięcia (terminal) | Pytanie, które badanie prowadzi o osobie lub powiązaniu, z wersjami odpowiedzi; jest otwarte, rozstrzygnięte na rzecz jednej wersji albo anulowane. Rozstrzyga je tylko człowiek; agent proponuje rozstrzygnięcie. |
 
-- **Čísla:** [R10.3](cs/R10-people-and-hypotheses.md#R10.3), R10.3.1, R10.3.3, R6.3.4, S3.5, S3.5.1, S3.5.2
+- **Čísla:** [R10.3](cs/R10-people-and-hypotheses.md#R10.3), R10.3.1, R10.3.3, R6.3.4, S3.5, S3.5.1, S3.5.2, S10.6.6, S10.3.8
 
 <a id="protected-file"></a>
 ### Chráněný soubor · chráněná kopie
@@ -1704,7 +1704,7 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | de | Ansichtsmodus · Ansichtsmodus für diesen Stammbaum | Ein Modus des Stammbaums nur zum Lesen: ohne Bearbeiten, Prüfungen und Forschungsaktionen, mit einem Lesedetail der Person statt des Personenmenüs. Die Daten ändern sich nicht; in der eigenen App merkt ihn sich der Stammbaum, die App im Geschenk und eine HTML-Datei mit dem Schalter öffnen sich darin. **Bearbeiten** führt zurück. |
 | pl | Tryb przeglądania · Tryb przeglądania dla tego drzewa | Tryb drzewa tylko do odczytu: bez edycji, kontroli i działań badawczych, ze szczegółem osoby do czytania zamiast menu osoby. Dane się nie zmieniają; we własnej aplikacji pamięta go drzewo, aplikacja w prezencie i plik HTML z przełącznikiem otwierają się w nim. Z powrotem prowadzi **Edytuj**. |
 
-- **Čísla:** [A9.9](cs/A9-using-the-app.md#A9.9), A9.9.1, A9.9.2, A9.9.3, A7.7, A7.9
+- **Čísla:** [A9.9](cs/A9-using-the-app.md#A9.9), A9.9.1, A9.9.2, A9.9.3, A9.9.4, A7.7, A7.9
 
 <a id="family-line"></a>
 ### Rod
@@ -1813,7 +1813,7 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | de | Hinweisen · Hinweisen… · Für Beschenkte · Zum Ansehen empfohlen (App) | Eine Personenliste, deren Personen auf der Karte und in der Tabelle ein Zeichen mit dem Symbol der Liste tragen, mit einer Notiz der Liste und einer Notiz zur Person. Eine Liste für Beschenkte geht ins Geschenk, und der Ansichtsmodus zeigt sie im Feld Zum Ansehen empfohlen mit einer Führung. |
 | pl | Wyróżniaj · Wyróżnij… · Dla obdarowanych · Polecamy obejrzeć (aplikacja) | Lista osób, których osoby mają na karcie i w Tabeli znacznik z symbolem listy, z notatką listy i notatką do osoby. Lista dla obdarowanych trafia do Prezentu, a tryb przeglądania pokazuje ją w panelu Polecamy obejrzeć z oprowadzaniem. |
 
-- **Čísla:** [A11.11](cs/A11-lists-of-people.md#A11.11), A11.11.1, A11.11.2, A11.11.3, A11.11.4, A11.11.5, A7.9.3, A7.9.4, A9.9.3
+- **Čísla:** [A11.11](cs/A11-lists-of-people.md#A11.11), A11.11.1, A11.11.2, A11.11.3, A11.11.4, A11.11.5, A11.11.6, A7.9.3, A7.9.4, A9.9.3, A9.9.4
 
 <a id="archive-scans-family-photos"></a>
 ### Skeny z archivů, rodinné fotky a originály

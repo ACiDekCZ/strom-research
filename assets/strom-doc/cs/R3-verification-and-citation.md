@@ -355,6 +355,60 @@ si výzkum u údaje pamatuje: pramen, místo v něm a kdy. Agent ji tam sám nev
 
 <!-- zdroj: research:355df0a5 src/core/citeorder.ts removedByUser (locator), refuseRemoved (cite.removedByUser), clearRemoved · src/core/actions.ts:690 citeEvent (personWrites, --reason) · src/core/model.ts Event.uncited · src/core/sync.ts:5268 (aplikace cituje znovu) · src/brief/brief.ts:169 · assets/lang/cs.json ui.show.uncited · 4cd81f14 (vrácení: značka odebrání patří svému poslání) · spec 095 K3.2, K3.3 -->
 
+<a id="R3.4.7"></a>
+### R3.4.7 Pramen vede na snímek svého zápisu
+
+Pramen čtený ze skenu má vést na snímek, na kterém zápis stojí, ne na celou knihu: s adresou knihy otevřela aplikace
+Strom první snímek knihy.
+
+- **Nový pramen:** pravidlo metodiky: `--url` je stránka snímku zápisu. `strom source add|edit` s adresou knihy to
+  řekne a dá hotový `strom source edit S… --url "<stránka snímku>"`, když stránku snímku zná; nic neodmítne. Pramen
+  s knihou a snímkem bez `--url` dostane stránku snímku rovnou, když ji strom zná.
+- **Starší prameny:** `strom fixes image-pages` (zdarma, jen na slovo člověka, i v Archivu Stromu; jedna operace na
+  pramen, jeden commit). Snímek: z výřezu nebo citovaného snímku, jinak `--image`, jinak jediný snímek, který jmenuje
+  umístění („sn. 250 vlevo“), nikdy strana („s. 128“). Stránku snímku nastaví jen jistou, nic nestahuje:
+  - vlastní stránka snímku evidovaná u knihy, nebo seznam snímků knihy (níže);
+  - adresa mezi známými stránkami knihy, za nimi tvar názvů souborů archivu, kterému odpovídají všechny známé stránky;
+  - u archivů, kde stránka snímku plyne z adresy knihy (podle seznamu archivů stromu: SOA Praha, SOA Třeboň,
+    Landesarchiv Berlin), bez seznamu i bez agenta;
+  - i u pramene bez vlastní adresy, jen s knihou: dostane adresu stránky snímku.
+- **Ponechá a řekne proč:** pramen, který zapsal člověk; pramen bez čísla snímku; kniha bez známé stránky snímku (pak
+  pomůže seznam snímků); známé stránky, které nejsou jedna adresa; snímek mimo ně. `strom fixes undo image-pages`
+  vrátí adresu knihy (nebo adresu zase sundá), kde je stránka pořád taková, jak ji oprava zapsala.
+- **Seznam snímků knihy z prohlížeče:** archiv, který snímky knihy vyjmenuje jen v prohlížeči (Moravský zemský
+  archiv, Acta Publica), dá seznam jednou ze stránky knihy. `strom recordset pages B…` dá agentovi stránku knihy,
+  skript stromu pro její kartu a řádek, kterým odpověď zapíše (`--names`). Strom drží na knize běhy snímků; adresa
+  každého snímku je vlastní adresa knihy a tvar stránky snímku ze seznamu archivů, nikdy adresa zadaná. Mezera
+  v bězích nebo jiná evidovaná stránka: nic se nezapíše. Jiný počet snímků, než strom měl, se řekne a seznam zůstane.
+  Seznam už zapsaný zůstává.
+- **Seznam snímků od konektoru:** kniha, jejíž snímky přišly přes konektor, který umí říct, kde je každý snímek
+  (přímo přes strom, bez portálu, který musí otevřít prohlížeč člověka), dostane seznam od konektoru, bez agenta
+  a bez prohlížeče:
+  - jeden běh konektoru, nejvýš 10 požadavků na knihu, v tempu archivu, nic se nestahuje; podmínky archivu,
+    přihlášení a svolení člověka platí jako u `strom fetch` ([R9.2](R9-archives.md#R9.2)). Počet snímků zjišťuje
+    konektor jen u knihy, která ho nezná;
+  - seznam se zapíše jen po kontrole: každý snímek má jednu vlastní stránku http(s) na adrese archivu knihy a na její
+    cestě, žádnou sdílenou, známé stránky souhlasí a počet se rovná počtu snímků knihy. Jinak se nezapíše nic;
+  - `strom recordset pages --connector` vezme po jedné všechny knihy, které na seznam čekají a takový konektor mají;
+    `strom recordset pages B…` u takové knihy jde sama cestou konektoru;
+  - se seznamem od konektoru (ten zná všechny snímky) nahradí `strom fixes image-pages` i vlastní odkaz knihy na
+    snímek, který seznam nezná: prohlížeč archivu by na něm ukázal první snímek knihy;
+  - rozhraní konektoru se nemění; seznam nese jméno konektoru a starší strom ho nechá být.
+- **Adresa stažení není stránka snímku:** seznam archivů stromu zná adresy, ze kterých archiv soubor snímku jen
+  stahuje. Pramen, jehož adresa je jen taková, vede na knihu a oprava mu dá stránku snímku. Soubor pro aplikaci Strom
+  i most dávají u pramene a snímku s adresou stažení stránku snímku, když je známá, i před opravou.
+- **Bez knihy:** `strom recordset pages` řekne, které knihy seznam potřebují, kolika pramenům pomůže, které knihy
+  seznam mít nemohou (a proč) a co zapsání stojí (jedna stránka každé knihy, sezení agenta); `--tasks` z nich udělá
+  pokyny pro agenta (nejvýš 10 knih na pokyn; kniha, kterou otevřený pokyn už jmenuje, znovu ne) a řekne řádek, který
+  je spustí.
+- **Kontrola:** `strom check` varuje u pramenů, které oprava umí; ostatní jsou jen vodítko, bez úkolu.
+- **Ovládání:** terminál: `strom recordset pages`, `strom recordset pages --connector`, `strom recordset pages
+  --tasks`, `strom recordset pages B… [--names "…"] [--dry-run]`, `strom fixes show image-pages`, `strom fixes run
+  image-pages`, `strom fixes undo image-pages`.
+- **Platí od:** výzkum 1.45.0
+
+<!-- zdroj: research:358c82ae src/core/imagepages.ts (pageOfImage: vlastní stránka, mezi známými, tvar archivu imageFileTimes; ponechané: člověk, bez čísla, bez stránky, ne jedna adresa, mimo), src/commands/fixes.ts image-pages (zdarma, i v archivu, undo), src/core/check.ts image-pages (varování / vodítko) · aa7bd255, 1aab316b src/commands/imagelist.ts recordset pages (B…, --names, --tasks BOOKS_PER_TASK 10, bez knihy přehled a cena; odmítnutí: mezera, jiná stránka; jiný počet řečen), RecordSet.imagePages · 41b7fe05 assets/archives.json imageAt (SOA Praha, Třeboň, Landesarchiv Berlin), imagePaths MZA /actapublica/ · 381b02ec (prameny bez vlastní adresy, snímek z umístění, ne strana; source add|edit bez --url; GEDCOM a most scanPages) · 0a797a3e src/commands/imagelist.ts connectorOf, fromConnector, everyConnector (--connector, --tasks a --connector ne spolu), src/commands/connectors.ts LOCATE_LIST_REQUESTS 10, locateBook, locatesDirectly, src/core/imagelist.ts (kontrola: http(s), původ a cesta knihy, žádná sdílená, známé souhlasí, počet = images; ImagePages.connector), src/core/imagepages.ts downloadAddress, linksBook (list od konektoru nahradí vlastní odkaz knihy), assets/archives.json downloadPaths · test recordset-pages-connector.test.ts, image-list.test.ts · strom help recordset pages, strom help fixes · CHANGELOG.cs.md 1.45.0 „Prameny u svého snímku“ · dirigent:prace/1221-research-aron-stranky -->
+
 <a id="R3.5"></a>
 ## R3.5 Slepé druhé čtení
 

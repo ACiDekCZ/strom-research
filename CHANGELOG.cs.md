@@ -5,6 +5,46 @@
 Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (anglicky).
 
+## 1.45.0
+
+*22. 12. 2026 · patří k aplikaci Strom 3.40.0.*
+
+- **Odpovědi:** balení historie výzkumu ustoupí zápisu, takže odpověď z aplikace Strom už na něj nečeká minuty;
+  aplikace Strom i telefon opravují odpověď z jejího celého znění, ne jen ze začátku ukázaného v seznamu;
+  zápis aplikace Strom, který přijde, když výzkum drží jiný její zápis, na něj počká a zapíše se na řadě, v pořadí, v
+  jakém přišly.
+- **Přehlednější Co čeká:** otázka k místu uvádí své osoby a roky zvlášť; úkol pro agenta říká přímo u položky, kde
+  hledat a kdy je hotový; řádek úrovně archivu říká už jen od kdy, proč a kdy byla ověřena.
+- **Pojmenovaní čtenáři:** sezení čtenářů skenů nesou název výzkumu, slovo čtenář a to, co čtou, místo sezení bez
+  názvu v aplikaci agenta.
+- **Kontroly jako v aplikaci Strom:** `strom check` dělá kontroly stromu aplikace Strom: alternativní narození nebo
+  úmrtí s jiným datem, sourozenci stejného jména, děti matky narozené příliš blízko; manželka s příjmením manžela bez
+  otce je tip ukázaný zvlášť, nikdy varování; exhumace není událost po smrti, ať je pojmenovaná v kterémkoli jazyce
+  aplikace Strom nebo bez typu.
+- **Rozhodnutí do údaje:** hodnotu, kterou rozhodnutý rozpor zvolil, zapíše do údaje člověk (`strom conflict apply`,
+  i z aplikace Strom); stará hodnota zůstává v historii údaje.
+- **Domy:** historie domu se zkoumá pro dobu, kdy v něm žila rodina, a dá se posunout o jednoho držitele dál do
+  minulosti nebo do budoucnosti (`strom house extend`, i z aplikace Strom). Lidé z historie domu, kteří nejsou ve
+  stromu, nalezení podle příjmení nebo zapsaní agentem ze záznamu, jsou hypotézy, o kterých rozhoduje jen člověk;
+  jejich dovýzkum je samostatný úkol a rodinu lze hledat i v už hotové historii (`strom house family`), podle jména
+  obyvatele před tím, co o něm říká záznam, i podle tvarů příjmení, které člověk spojil v jednu rodinu. Držitel nebo
+  obyvatel, který už ve stromu je, se propojí s touto osobou a nestane se možnou rodinou: samočinně tam, kde jméno s
+  manželem či manželkou nebo s údajem osoby v tomto domě sedí na jedinou osobu (jen podle jména, obce a let je osoba
+  nabídnuta jako kandidát), nebo ručně, i z aplikace Strom, a ruční propojení strom nikdy nezmění; už hotové historie
+  opraví `strom fixes run house-people` a `strom fixes undo house-people` opravu vrátí. Dům vyžádaný z okna Domy
+  aplikace Strom jde na začátek fronty nebo počká, až na něj přijde řada, a může si přinést obec ze svých údajů; dům,
+  jehož polohu nelze dohledat, dostane jeden úkol k ručnímu určení; čekající dům ukazuje své pořadí ve frontě. Opravy:
+  bod domu, který výzkum už má, se při synchronizaci znovu nenabízí; úkol z přijatého nálezu kontroly domů se počítá k
+  domům; dům se pozná podle celého místa a stát se nikdy nebere za obec.
+- **Prameny u svého snímku:** pramen čtený ze skenu vede na snímek, na kterém je jeho zápis, ne na celou knihu, i u
+  starších pramenů (`strom fixes image-pages`); seznam snímků knihy se zapíše jednou z její stránky v archivu v
+  prohlížeči agenta (`strom recordset pages`), nebo bez prohlížeče od konektoru archivu, který umí najít každý snímek
+  knihy (`strom recordset pages --connector`, po každé knize vypíše průběh); kde odkaz archivu na snímek plyne z
+  adresy knihy (SOA Praha, SOA Třeboň, Landesarchiv Berlin), bez seznamu i bez agenta; také prameny bez vlastní
+  adresy, podle adresy jejich knihy, a nové prameny rovnou.
+- **Další náhledy:** materiály GIF, BMP a TIFF (i faxové skeny) mají náhled, WebP tam, kde je systém umí převést;
+  materiál bez náhledu ukáže v aplikaci Strom svou ikonu.
+
 ## 1.44.0
 
 *19. 12. 2026 · patří k aplikaci Strom 3.39.0.*

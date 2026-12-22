@@ -225,13 +225,37 @@ test("strom fixes street-places, strom check: a street's name and its number aft
   }
 });
 
+// 1219: a state is never the municipality — "Polsko, Tykocin" was offered as the place "Polsko" with the house "Tykocin"
+// (the street of Polsko a fact's house "Tykocin 5" at the place "Polsko" made known); "Praha, Lhotákova 23" still is
+test("strom fixes street-places, strom event add: a municipality after its state is no street of the state; a street after a municipality still is (1219)", opts, async () => {
+  const w = new World();
+  try {
+    await w.withTree("Lhotákovi");
+    const jan = (await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M", "--json"])).json.person.id;
+    const add = async (place: string, more: string[] = []) => (await w.ok(["event", "add", jan, "RESI", "--date", "1871", "--place", place, ...more, "--json"])).json.event.id as string;
+    // written as they are: none refused as a street
+    await add("Polsko", ["--house", "Tykocin 5"]);
+    const state = [await add("Polsko, Tykocin"), await add("Polsko, Tykocin 5"), await add("POLSKO, Tykocin".normalize("NFD")), await add("Россия, Лхота 5")];
+    const praha = (await w.ok(["event", "add", jan, "RESI", "--date", "1880", "--place", "Praha", "--json"])).json.event.id as string;
+    oldPlaces(w, { [praha]: { place: "Praha, Lhotákova 23" } });
+    const found = (await w.run(["check", "--json"])).json.findings.find((f: { code: string }) => f.code === "street-place");
+    assert.equal(found?.count, 1);
+    const j = await w.ok(["fixes", "show", "street-places", "--json"]);
+    assert.deepEqual(Object.fromEntries(j.json.items.map((i: { event: string; after: unknown }) => [i.event, i.after])), { [praha]: { place: "Praha", house: "Lhotákova 23" } });
+    for (const id of state) assert.ok(!j.json.items.some((i: { event: string }) => i.event === id), id);
+    assert.doesNotMatch((await w.ok(["fixes", "show", "street-places", "--lang", "en"])).out, /Polsko|Россия/u);
+  } finally {
+    w.cleanup();
+  }
+});
+
 test("strom fixes street-places: an undo never over a change since; in an archive shown and set right, nothing of an agent", opts, async () => {
   const w = new World();
   try {
     const ids = await lhotaci(w);
     await w.ok(["mode", "archive"], { tty: true, answers: ["y"] });
     const list = await w.ok(["fixes", "--json"]);
-    assert.deepEqual(list.json.checks.map((c: { id: string }) => c.id), ["participant-names", "app-shapes", "street-places", "proven-originals", "contact-residences", "house-numbers", "book-counts"]);
+    assert.deepEqual(list.json.checks.map((c: { id: string }) => c.id), ["participant-names", "app-shapes", "street-places", "proven-originals", "contact-residences", "house-numbers", "book-counts", "image-pages"]);
     const show = await w.ok(["fixes", "show", "street-places"]);
     assert.doesNotMatch(show.out, /agent|\bAI\b|umělá inteligence|Claude|Codex|\bmodel/i);
     const r = await w.ok(["fixes", "run", "street-places"], { tty: true, answers: ["1"] });

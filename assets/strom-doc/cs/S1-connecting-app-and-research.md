@@ -291,6 +291,28 @@ aplikace v okně **Výzkum se nepodařilo spojit**.
 
 <!-- zdroj: app:src/ui/research-ui.ts:1406 showResearchConnectFailed (denied, prompt, down, refused, safari) · src/local-network.ts · strings.ts sync.stateBlocked, sync.blockedSub, sync.settingApps, sync.settingBrave, sync.bridgeDownSub, sync.notRespondingSub, sync.addressRefusedSub, researchOthers.offPanel -->
 
+<a id="S1.5.1"></a>
+### S1.5.1 Zápis aplikace, když výzkum zapisuje jiný
+
+Zápis z aplikace (například hledání osob na fotce, materiál, rozhodnutí zde), který přijde, když výzkum zapisuje jiný
+zápis aplikace (odeslání změn, převzetí, zápis osoby), na něj počká a zapíše se, až na něj přijde řada. Dřív ho výzkum
+hned odmítl jako zaneprázdněný.
+
+- **Pořadí:** čekající zápisy stojí v jedné řadě v pořadí, v jakém přišly. Pustí se vždy jen první, a to až výzkum nic
+  nedrží; zápis, který přijde, když už jiný čeká, se postaví za něj. Rozhodnutí zde stojí ve stejné řadě.
+- **Jak dlouho:** nejvýš 10 s, u materiálu a rozhodnutí zde 20 s, tedy v mezích, ve kterých aplikace na odpověď čeká.
+  Teprve potom výzkum odpoví, že je zaneprázdněný, jako dřív, a aplikace to řekne svými slovy.
+- **Aplikace odešla:** když aplikace během čekání přestane čekat (zavřená stránka, její vlastní časový limit), zápis se
+  nezapíše.
+- **Deník mostu:** každé čekání má řádek v `.strom/live.log` („… waits for its turn …“), stejně jako zápis, který se
+  nezapsal („… was not written: the app stopped waiting …“).
+- **Hranice:** čeká se jen na jiný zápis aplikace. Když výzkum drží agent nebo jiný příkaz `strom`, odpoví most jako
+  dřív. Tvar odpovědí se nemění, aplikace nic nastavovat nemusí.
+- **Ovládání:** nic; děje se samo.
+- **Platí od:** výzkum 1.45.0
+
+<!-- zdroj: research:dcde1b11, 0ae8b0c2, 5ce7dd7f src/core/live.ts writeFor (APP_WAIT_MS 10 s, APP_WAIT_LONG_MS 20 s materiál, othersWrite: writing, adopting, personWriting; holdingKind strom/compact = busy jako dřív) · research:5b6bd0a2 src/core/live.ts turns, waitTurn, nextTurns (FIFO, první jen když nic nedrží, gone → nezapsáno, po čase busy), HereBridge.turn; src/core/live-here.ts HERE_WAIT_MS 20 s, gone („was not written: the app stopped waiting“) · test waiting-writes.test.ts, decide-here.test.ts · CHANGELOG.cs.md 1.45.0 „Odpovědi“ · dirigent:prace/1221-research-drobnosti, 1221-research-drobnosti-n1 -->
+
 <a id="S1.6"></a>
 ## S1.6 Starší a novější verze
 

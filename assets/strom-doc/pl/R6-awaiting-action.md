@@ -646,7 +646,10 @@ Odpowiedź człowieka czeka przy zadaniu na następną sesję agenta. Do tego cz
 - **Obsługa:** terminal: `strom task answer T… --edit "…"`, `strom task answer T… --undo`; aplikacja: **Kolejka**
   › **Edytuj odpowiedź**, **Cofnij** ([S4.4.18](S4-research-from-the-app.md#S4.4.18)).
 - **Obowiązuje od:** badanie 1.44.0
+- **Od badania 1.45.0:** aplikacja Strom i telefon przed edycją wczytują całe brzmienie odpowiedzi, nie tylko
+  początek pokazany w kolejce ([S4.4.18](S4-research-from-the-app.md#S4.4.18)).
 
+<!-- zdroj 1.45.0: research:1df9c09a GET tasks/<T…>/answer, feature waiting.answer.whole, c6ca1109 i brána zařízení · CHANGELOG.cs.md 1.45.0 „Celá odpověď“ -->
 <!-- zdroj: strom help task answer, strom help task wake (--first) · research 1.44.0 CHANGELOG.cs.md „Odpovědi z aplikace Strom“ (research:4bb83f65) · dirigent:spec/185 -->
 
 <a id="R6.8"></a>

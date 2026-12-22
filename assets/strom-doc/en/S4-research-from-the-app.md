@@ -1399,6 +1399,10 @@ with in the app and what only in the research is said in [R6.5](R6-awaiting-acti
     lines are only in the main window, not in the overview's own window ([S4.1.6](#S4.1.6));
   - the link `?…&show=waiting&task=T…` opens the task's item with its detail
     ([S1.2.1](S1-connecting-app-and-research.md#S1.2.1)).
+- **From app 3.40.0:** under **Decisions** in the **Research overview** there is no “Waiting on” frame: what an item
+  waits on stands in one muted line under its heading, and “whole research” only once. A question about a place says
+  whom and which years it concerns ([R4.5](R4-places.md#R4.5)). The section ends with the links **Tasks for an agent**
+  ([S4.4.19](#S4.4.19)).
 
 <!-- zdroj: app:4d689f7c src/ui/research-overview-ui.ts (taskNo v meta řádku detailu, waitingDoneGoneEl na vrcholu oddílu, waitingDoneLineEl jen sent v detailu; clearWaitingDone při zavření), src/waiting-done.ts (WAITING_DONE_MAX 20, jedna poznámka na položku, forgetWaitingDone), src/ui/research-waiting-write-ui.ts noteWaitingDone (answered, retried, images při woken, sent) · strings.ts live.waitingTask.taskNo, doneList, done.* · e2e/waiting-done-line.spec.ts -->
 <!-- zdroj: app:7cbdb386 src/person-page.ts waitingOpen (i bez sledování, researchBridgeUp), src/ui/person-page-ui.ts (openWaitingScope person) -->
@@ -2153,8 +2157,39 @@ detail.
   Table › **Answer** · **Queue** › **Edit answer**, **Take back** · terminal: `strom task wake T… --answer "…"
   --first`, `strom task answer` ([R6.7.4](R6-awaiting-action.md#R6.7.4)).
 - **Since:** app 3.39.0 (research 1.44.0)
+- **From app 3.40.0 (research 1.45.0):** **Edit answer** at an answer shortened in the **Queue** first loads its whole
+  wording from the research (“Loading the whole answer…”); until then **Save** does not work. When the whole wording
+  is not available (an older research, a reading error), saving does not work at all: “The whole answer is not
+  available here. Saving would cut it short, so it cannot be saved.” So an answer is never cut short silently. A phone
+  and other devices load the whole wording only through a research gate that allows it for the device.
 
-@@Z10@@
+<!-- zdroj 3.40.0: app:8515b576 (GET tasks/<T…>/answer, waiting.answer.whole, Uložit zamčené do načtení, bez funkce nebo při chybě uložit nejde; strings answerEditLoading, answerEditMissing) · 148f713f telefon jen s waiting.answer.whole v device.actions · research:1df9c09a, c6ca1109 · CHANGELOG.cs.md 3.40.0, výzkum 1.45.0 „Celá odpověď“ -->
+<!-- zdroj: app:2d740be7 src/research-waiting-write.ts (waiting.answer.edit, X-Strom-Answer-Follows, 409 waiting.answered, editWaitingAnswer, WAITING_ANSWER_MAX 4000) · c463bc2c, 16ae77ac src/ui/waiting-answer-form.ts (askMore/askLess, soubory, answerReplace/answerKeep) · 561fecdf stránka osoby · ab3d7781 /status.queue answered (výňatek 200 znaků), undoWaitingAnswer · c75dfc1b Fronta answeredTag, answeredLine, answerEdit, answerEditCut, answerUndo, answerTaken · 1debe8b7 stránka osoby, Tabulka · a876e8e5 processNow, answerWith · 8e13407b, aa1dadf7 zařízení · strings.ts live.waitingTask.answerLabel*, answerPh*, answerHintFirst, answerNoEdit, answeredToast, answeredQueue, answeredElsewhere, answerKeepDraft, answerEditHint, answerUndoConfirm, answerNoUndo, answerChangedMeanwhile · app:ee8531f4 · CHANGELOG.cs.md 3.39.0 „Odpověď na úkol v aplikaci“ · dirigent:spec/185 -->
+
+<a id="S4.4.19"></a>
+### S4.4.19 Tasks for an agent
+
+The section **Awaiting action** in the **Research overview** ends with the links **Tasks for an agent (all)** and
+**Tasks for an agent (first 10)**. They open in a new tab plain text (Markdown) for an AI agent, put together at the
+moment of the click, with the same order and groups as in the app, including the filter and the search.
+
+- **What the text contains:** the research, the counts (“To do: 12 · awaiting a reply: 3”) and for each task its code,
+  what is needed, what it waits on, the addressee, the person, the direction, the website, the book, the images (asked
+  for, saved, missing), the folder, what to deliver, since when it waits or when it went out, for a question about a
+  place the options, for a hypothesis its versions. At the end “How to answer”: in the app at this task, for a letter,
+  a question to the family and another query also `strom task sent T…` in the research terminal.
+- **A manual task** (research 1.45.0 and later) says where to look, step by step in numbered order, and when it is
+  done (“Complete when”).
+- **Decided by a person:** an archive's permission, checking a website, a takeover, an import, a conflict, a story and
+  a request to take back carry “Decided by a person.”; an agent leaves them to a person.
+- **Limits:** **(first 10)** lists the first ten tasks to do; **(all)** also what awaits a reply. An empty section
+  gives “Nothing awaits action.” The links are also in the overview's own window, not on a phone or on a device in the
+  home network.
+- **Controls:** app: **Research overview › Awaiting action** › **Tasks for an agent (all)**, **Tasks for an agent
+  (first 10)**.
+- **Since:** app 3.40.0 (where to look and when done with research 1.45.0)
+
+<!-- zdroj: app:18148b0c src/ui/research-overview-ui.ts (odkazy na konci Čeká na vyřízení, nová karta, Markdown v okamžiku kliknutí, pořadí a skupiny jako v aplikaci i s filtrem a hledáním; ne na telefonu ani zařízení), strings.ts agentTasks.* (linkAll, linkFirst, counts, listedAll, listedFirst, intro, human, answer, none) · 7b823215 where (číslovaně), doneWhen z waiting.detail · research:6cb5243a waiting.detail (where, doneWhen) · CHANGELOG.cs.md 3.40.0 „Práce s výzkumem“, výzkum 1.45.0 „Přehlednější Co čeká“ -->
 
 <a id="S4.5"></a>
 ## S4.5 Actions that open the research

@@ -595,7 +595,10 @@ Odpověď člověka čeká na příští sezení agenta u úkolu. Do té doby ji
 - **Ovládání:** terminál: `strom task answer T… --edit "…"`, `strom task answer T… --undo`; aplikace: **Fronta**
   › **Upravit odpověď**, **Vzít zpět** ([S4.4.18](S4-research-from-the-app.md#S4.4.18)).
 - **Platí od:** výzkum 1.44.0
+- **Od výzkumu 1.45.0:** aplikace Strom i telefon si před úpravou načtou celé znění odpovědi, ne jen začátek ukázaný
+  ve frontě ([S4.4.18](S4-research-from-the-app.md#S4.4.18)).
 
+<!-- zdroj 1.45.0: research:1df9c09a GET tasks/<T…>/answer, feature waiting.answer.whole, c6ca1109 i brána zařízení · CHANGELOG.cs.md 1.45.0 „Celá odpověď“ -->
 <!-- zdroj: strom help task answer, strom help task wake (--first) · research 1.44.0 CHANGELOG.cs.md „Odpovědi z aplikace Strom“ (research:4bb83f65) · dirigent:spec/185 -->
 
 <a id="R6.8"></a>

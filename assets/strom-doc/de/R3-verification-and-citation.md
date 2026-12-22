@@ -409,6 +409,71 @@ wann. Der Agent setzt sie dort nicht von selbst wieder ein.
 
 <!-- zdroj: research:355df0a5 src/core/citeorder.ts removedByUser (locator), refuseRemoved (cite.removedByUser), clearRemoved · src/core/actions.ts:690 citeEvent (personWrites, --reason) · src/core/model.ts Event.uncited · src/core/sync.ts:5268 (aplikace cituje znovu) · src/brief/brief.ts:169 · assets/lang/cs.json ui.show.uncited · 4cd81f14 (vrácení: značka odebrání patří svému poslání) · spec 095 K3.2, K3.3 -->
 
+<a id="R3.4.7"></a>
+### R3.4.7 Die Quelle führt zum Bild ihres Eintrags
+
+Eine aus einem Scan gelesene Quelle soll zu dem Bild führen, auf dem der Eintrag steht, nicht zum ganzen Buch: mit der
+Adresse des Buches öffnete die Strom-App das erste Bild des Buches.
+
+- **Neue Quelle:** eine Regel der Methodik: `--url` ist die Bildseite des Eintrags. `strom source add|edit` mit der
+  Adresse des Buches sagt es und gibt ein fertiges `strom source edit S… --url "<Bildseite>"`, wenn es die Bildseite
+  kennt; abgelehnt wird nichts. Eine Quelle mit Buch und Bild ohne `--url` bekommt die Bildseite gleich, wenn strom
+  sie kennt.
+- **Ältere Quellen:** `strom fixes image-pages` (kostenlos, nur auf das Wort des Menschen, auch im Strom-Archiv; eine
+  Operation je Quelle, ein Commit). Das Bild: aus dem Ausschnitt oder dem zitierten Bild, sonst `--image`, sonst das
+  einzige Bild, das die Fundstelle nennt („Bild 250 links“), nie eine Seite („S. 128“). Die Bildseite setzt es nur,
+  wenn sie sicher ist, und lädt nichts herunter:
+  - die eigene Bildseite, die beim Buch erfasst ist, oder die Liste der Bilder des Buches (unten);
+  - eine Adresse zwischen den bekannten Seiten des Buches, jenseits davon nach dem Muster der Dateinamen des Archivs,
+    dem alle bekannten Seiten entsprechen;
+  - bei Archiven, bei denen sich die Bildseite aus der Adresse des Buches ergibt (nach der Liste der Archive des
+    Stammbaums: SOA Praha, SOA Třeboň, Landesarchiv Berlin), ohne Liste und ohne Agenten;
+  - auch bei einer Quelle ohne eigene Adresse, nur mit einem Buch: sie bekommt die Adresse der Bildseite.
+- **Lässt es und sagt warum:** eine Quelle, die ein Mensch eingetragen hat; eine Quelle ohne Bildnummer; ein Buch
+  ohne bekannte Bildseite (dann hilft die Liste der Bilder); bekannte Seiten, die nicht eine Adresse sind; ein Bild
+  außerhalb davon. `strom fixes undo image-pages` gibt die Adresse des Buches zurück (oder nimmt die Adresse wieder
+  weg), wo die Seite noch so ist, wie die Korrektur sie geschrieben hat.
+- **Liste der Bilder des Buches aus dem Browser:** ein Archiv, das die Bilder eines Buches nur im Browser aufzählt
+  (Moravský zemský archiv, Acta Publica), gibt die Liste einmal von der Seite des Buches. `strom recordset pages B…`
+  gibt dem Agenten die Seite des Buches, das Skript von strom für ihren Tab und die Zeile, mit der er die Antwort
+  schreibt (`--names`). strom hält beim Buch Folgen von Bildern; die Adresse jedes Bildes ist die eigene Adresse des
+  Buches und das Muster der Bildseite aus der Liste der Archive, nie eine angegebene Adresse. Eine Lücke in den
+  Folgen oder eine andere erfasste Seite: es wird nichts geschrieben. Weicht die Zahl der Bilder von der ab, die strom
+  hatte, sagt es das, und die Liste bleibt. Eine schon geschriebene Liste bleibt.
+- **Liste der Bilder von einem Konnektor:** ein Buch, dessen Bilder über einen Konnektor kamen, der sagen kann, wo
+  jedes Bild ist (direkt über strom, ohne ein Portal, das der Browser eines Menschen öffnen muss), bekommt die Liste
+  vom Konnektor, ohne Agenten und ohne Browser:
+  - ein Lauf des Konnektors, höchstens 10 Anfragen je Buch, im Tempo des Archivs, es wird nichts heruntergeladen;
+    Bedingungen des Archivs, Anmeldung und die Erlaubnis des Menschen gelten wie bei `strom fetch`
+    ([R9.2](R9-archives.md#R9.2)). Die Zahl der Bilder ermittelt der Konnektor nur bei einem Buch, das sie nicht
+    kennt;
+  - die Liste wird nur nach einer Prüfung geschrieben: jedes Bild hat eine eigene Seite http(s) an der Adresse des
+    Archivs des Buches und auf ihrem Pfad, keine geteilte, die bekannten Seiten stimmen überein und die Zahl ist
+    gleich der Zahl der Bilder des Buches. Sonst wird nichts geschrieben;
+  - `strom recordset pages --connector` nimmt nacheinander alle Bücher, die auf eine Liste warten und einen solchen
+    Konnektor haben; `strom recordset pages B…` geht bei einem solchen Buch selbst den Weg des Konnektors;
+  - mit einer Liste vom Konnektor (er kennt alle Bilder) ersetzt `strom fixes image-pages` auch den eigenen Link des
+    Buches auf ein Bild, das die Liste nicht kennt: der Viewer des Archivs würde darauf das erste Bild des Buches
+    zeigen;
+  - die Schnittstelle des Konnektors ändert sich nicht; die Liste trägt den Namen des Konnektors, und ein älteres
+    strom lässt sie in Ruhe.
+- **Eine Download-Adresse ist keine Bildseite:** die Liste der Archive des Stammbaums kennt die Adressen, von denen
+  ein Archiv die Datei eines Bildes nur herunterlädt. Eine Quelle, deren Adresse nur eine solche ist, führt zum
+  Buch, und die Korrektur gibt ihr die Bildseite. Die Datei für die Strom-App und die Brücke geben bei einer Quelle
+  und einem Bild mit Download-Adresse die Bildseite, wenn sie bekannt ist, auch vor der Korrektur.
+- **Ohne Buch:** `strom recordset pages` sagt, welche Bücher eine Liste brauchen, wie vielen Quellen sie hilft,
+  welche Bücher keine Liste haben können (und warum) und was das Schreiben kostet (eine Seite jedes Buches, eine
+  Sitzung des Agenten); `--tasks` macht daraus Aufgaben für den Agenten (höchstens 10 Bücher je Aufgabe; ein Buch,
+  das eine offene Aufgabe schon nennt, nicht noch einmal) und sagt die Zeile, die sie startet.
+- **Prüfung:** `strom check` warnt bei Quellen, die die Korrektur kann; die übrigen sind nur ein Hinweis, ohne
+  Aufgabe.
+- **Bedienung:** Terminal: `strom recordset pages`, `strom recordset pages --connector`, `strom recordset pages
+  --tasks`, `strom recordset pages B… [--names "…"] [--dry-run]`, `strom fixes show image-pages`, `strom fixes run
+  image-pages`, `strom fixes undo image-pages`.
+- **Gilt seit:** Forschung 1.45.0
+
+<!-- zdroj: research:358c82ae src/core/imagepages.ts (pageOfImage: vlastní stránka, mezi známými, tvar archivu imageFileTimes; ponechané: člověk, bez čísla, bez stránky, ne jedna adresa, mimo), src/commands/fixes.ts image-pages (zdarma, i v archivu, undo), src/core/check.ts image-pages (varování / vodítko) · aa7bd255, 1aab316b src/commands/imagelist.ts recordset pages (B…, --names, --tasks BOOKS_PER_TASK 10, bez knihy přehled a cena; odmítnutí: mezera, jiná stránka; jiný počet řečen), RecordSet.imagePages · 41b7fe05 assets/archives.json imageAt (SOA Praha, Třeboň, Landesarchiv Berlin), imagePaths MZA /actapublica/ · 381b02ec (prameny bez vlastní adresy, snímek z umístění, ne strana; source add|edit bez --url; GEDCOM a most scanPages) · 0a797a3e src/commands/imagelist.ts connectorOf, fromConnector, everyConnector (--connector, --tasks a --connector ne spolu), src/commands/connectors.ts LOCATE_LIST_REQUESTS 10, locateBook, locatesDirectly, src/core/imagelist.ts (kontrola: http(s), původ a cesta knihy, žádná sdílená, známé souhlasí, počet = images; ImagePages.connector), src/core/imagepages.ts downloadAddress, linksBook (list od konektoru nahradí vlastní odkaz knihy), assets/archives.json downloadPaths · test recordset-pages-connector.test.ts, image-list.test.ts · strom help recordset pages, strom help fixes · CHANGELOG.cs.md 1.45.0 „Prameny u svého snímku“ · dirigent:prace/1221-research-aron-stranky -->
+
 <a id="R3.5"></a>
 ## R3.5 Blinde zweite Lesung
 

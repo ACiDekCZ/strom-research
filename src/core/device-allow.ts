@@ -128,8 +128,9 @@ function readAllowed(what: string, sub: string | undefined, act: string | undefi
       // the tasks to look at again after a change of the tree (spec 194 V2: read only)
       return n === 1;
     case "tasks":
-      // the tasks of the person's instruction, one, what it changed, what undoing it would do (spec 173: read only)
-      return n <= 2 || (n === 3 && (act === "changes" || act === "undo"));
+      // the tasks of the person's instruction, one, what it changed, what undoing it would do (spec 173: read only);
+      // the person's answer whole, to edit it (waiting.answer.whole, 1219)
+      return n <= 2 || (n === 3 && (act === "changes" || act === "undo" || act === "answer"));
     default:
       return false;
   }
@@ -194,8 +195,9 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
     case "facts":
       return only(n === 2 && (sub === "confirm" || sub === "revert"), "facts");
     case "conflict":
-      // kept as it is; deciding it (which value holds) is the computer's in this version
-      return only(n === 2 && sub === "keep", "conflict.decide");
+      // kept as it is; the value a decision chose written into the fact (spec 196 §G.4: only that value, onto the fact as
+      // the device showed it); deciding it goes by the gateway's own device/conflict/<X>
+      return only(n === 2 && (sub === "keep" || sub === "apply"), "conflict.decide");
     case "history":
       if (n === 2 && (sub === "hide" || sub === "skip" || sub === "delete" || sub === "map" || sub === "first" || sub === "align")) return undefined;
       if (n === 3 && sub === "align" && act === "undo") return undefined;
@@ -229,8 +231,9 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       // the history of a house asked for, the person's word on it, a memory or files given it, its story asked for (spec
       // 157 K1.2, K1.3), its pictures asked to be taken in or looked for (spec 145 T14, T15 V4, as its story), a snapshot of
       // its street panorama by hand (T15), where houses stand and several houses at once (T18, as its story); the history of
-      // the houses by itself on or off (POST houses) is a setting: the computer's
-      if (n === 2 && (sub === "request" || sub === "confirm" || sub === "material" || sub === "story" || sub === "picture" || sub === "manual" || sub === "locate")) return undefined;
+      // the houses by itself on or off (POST houses) is a setting: the computer's; its history looked for further (T35,
+      // as its history asked for); its family found and checked, a resident linked to a person of the tree (T34)
+      if (n === 2 && (sub === "request" || sub === "confirm" || sub === "material" || sub === "story" || sub === "picture" || sub === "manual" || sub === "locate" || sub === "extend" || sub === "family" || sub === "resident")) return undefined;
       return deny(n === 1 ? "houses.auto" : "houses");
     case "runs":
       // a run asked to stop, or to finish now (spec 157 K3.3: {finish: true})

@@ -426,7 +426,8 @@ Czego badanie nie przyjmie, aplikacja mówi przy sprzeczności razem z powodem; 
 
 Sprzeczność między źródłami można rozstrzygnąć w aplikacji bez terminala: wybrać twierdzenie, które obowiązuje, albo
 napisać własny wniosek, i zawsze dopisać powód. Rozstrzygnięcie sprzeczności między źródłami nie zmienia danej
-osoby; badanie zapisuje wniosek i powód.
+osoby; badanie zapisuje wniosek i powód. Od aplikacji 3.40.0 aplikacja po rozstrzygnięciu proponuje osobno poprawę
+danej ([R5.6.8](#R5.6.8)).
 
 - **Gdzie:**
   - **Co wie badanie** → **Sprzeczności**: pierwsza sprzeczność, którą można rozstrzygnąć, jest otwarta jako karta
@@ -521,6 +522,67 @@ a wybór i tekst zostają w karcie.
 - **Obowiązuje od:** aplikacja 3.37.0 z badaniem 1.42.0
 - **Od aplikacji 3.38.0:** karta rozstrzygnięta na sparowanym urządzeniu zamiast „w aplikacji” podaje urządzenie:
   „Rozstrzygnięto 8.12.2026 na urządzeniu … · …”; bez nazwy „na innym urządzeniu”.
+- **Od aplikacji 3.40.0 (badanie 1.45.0):** gdzie dana osoby różni się od rozstrzygnięcia, zamiast „Dane osoby
+  pozostały bez zmian: …” stoi propozycja poprawy ([R5.6.8](#R5.6.8)); gdzie się zgadza, „Dane osoby zgadzają się
+  z rozstrzygnięciem: …”.
 
 <!-- zdroj 3.37.0: app:b6c4739d src/ui/conflict-claims-ui.ts researchClaimsAnswered (claimed, claimsElsewhere, gone, conflict.changed → changed, needs-reasoning, unpaired → pairLost, claimsError busy/locked/refused), researchClaimsCardHtml (decidedTag, valid, claimsDecidedLine + claimsInApp, claimsFactKept/Plain, decidedElsewhereBy, reasonNotSent, copyReason, claimsChanged, claimsGone), researchClaimsFoldLater (DECIDED_CARD_MS), researchConflictKeptLoad · src/ui/person-research-ui.ts researchConflictWhyHtml (claimsWhy, decidedBy terminal/app/device/agent, jen s why) · researchClaimsFoldedHtml (decideDown, decideAway) · src/ui/research-overview-ui.ts (waitingClaims, claimsCount) · src/ui/decide-bulk-ui.ts (prs-nobox, claimsOneByOne) · a4e46310 src/gift-research-trace.ts protectResearchRefs (rozpory) · research:47e319a6, 8fa00a01 src/core/decide.ts (409 conflict.decided, conflict.changed s claimsNow, 404 record.none, 400 decide.one-by-one), src/core/waiting.ts archiveWaiting (conflictsApp, claimsApp), src/gedcom/export.ts DECI › _STROM_WHY (reasonWords), _BY, _STROM_DEVICE, _AT localDayOf (opts.decideClaims), src/core/stromapp.ts APP_DECIDES_CLAIMS · src/commands/analysis.ts conflict show (ui.conflict.resolution, ui.conflict.reasoning, data.conflict) · dirigent:spec/177 K1.4–K1.6, N1, N4 -->
 <!-- zdroj: 3.38.0: app:d19fd91a src/ui/conflict-claims-ui.ts claimsDecidedWhere (inDeviceMode → strings.conflict.claimsOnDevice(pairingNow().name), jinak claimsInApp) · strings.ts conflict.claimsOnDevice · src/__tests__/research-conflict-claims.test.ts · CHANGELOG.cs.md 3.38.0 „Rozpory pramenů na telefonu“ · dirigent:spec/177 -->
+
+<a id="R5.6.8"></a>
+### R5.6.8 Poprawa danych osoby po rozstrzygniętej sprzeczności
+
+Rozstrzygnięcie sprzeczności nie zmienia danej osoby ([R5.6.6](#R5.6.6)). Gdy rozstrzygnięta sprzeczność wybrała
+datę lub miejsce, które różnią się od danej osoby, aplikacja proponuje daną poprawić. Nic nie poprawia się samo:
+poprawkę potwierdza człowiek, a zapisuje ją badanie.
+
+- **Kiedy się ją proponuje:**
+  - sprzeczność jest rozstrzygnięta (między źródłami i ze zmiany), a badanie wysłało z rozstrzygnięciem wartość:
+    datę lub miejsce według wybranej strony, wybranego twierdzenia albo własnego wniosku, który jest pełną datą. Imię
+    i nazwisko, płeć, rodzice i wniosek słowami wartości nie mają;
+  - dana to data lub miejsce zdarzenia osoby (urodzenie, zgon i inne zdarzenia) albo ślubu lub rozwodu. Zdarzenie
+    tego rodzaju osoba ma tylko jedno; przy ślubie i rozwodzie osoba ma tylko jeden związek;
+  - wartość różni się od danej. Data zapisana inaczej to ta sama data, miejsce porównuje się bez różnic w spacjach.
+    Gdzie się zgadzają, karta ma „Dane osoby zgadzają się z rozstrzygnięciem: …”.
+- **Gdzie:**
+  - **Co wie badanie** → **Sprzeczności**: karta rozstrzygniętej sprzeczności pokazuje „Dane osoby: 1850 · według
+    rozstrzygnięcia: 1851” i przycisk **Popraw dane na 1851**. Karta się nie zwija, dopóki trwa propozycja lub jej
+    stan. Wiersz rozstrzygniętej sprzeczności ma „Dane osoby są inne: 1850” z odnośnikiem **Popraw dane na 1851**;
+  - strona osoby: przy sprzeczności „rozstrzygnięto 1851, dane osoby 1850” i **Popraw dane**, które otwiera **Co wie
+    badanie** przy propozycji.
+- **Potwierdzenie:** w miejscu propozycji „Urodzenie – Jan Horák: 1850 → 1851.” (przy ślubie oboje partnerzy)
+  i zdanie „Poprawka zostanie zapisana w badaniu ze źródłem wybranego twierdzenia (…). Aplikacja przejmie potem nową
+  wersję badania; wcześniej zapisze kopię zapasową.” (bez źródła „… jako rozstrzygnięcie. …”). **Popraw** wysyła
+  poprawkę, **Anuluj** i Escape ją odrzucają. W jednym drzewie poprawia się tylko jedną daną naraz; pozostałe
+  propozycje są do tego czasu wyłączone.
+- **Odpowiedź:**
+  - zapisano: „Dane poprawione: urodzenie 1851.” i „Przejmowanie nowej wersji badania…”;
+  - dana zmieniła się w międzyczasie w badaniu: „Dane osoby zmieniły się w międzyczasie w badaniu; nic nie
+    poprawiono.” i pod tym propozycja według nowej wersji, jeśli jest co poprawić;
+  - sprzeczności nie ma już w badaniu: „Tej sprzeczności nie ma już w badaniu.”; sprzeczność jest znowu otwarta:
+    „Sprzeczność jest w badaniu znowu otwarta.”;
+  - badanie zapisuje: „Badanie właśnie zapisuje. Za chwilę będzie można.”; brak odpowiedzi: „Badanie nie
+    odpowiedziało; nic nie poprawiono.”; oba ze **Spróbuj ponownie** i **Anuluj**;
+  - odmowa: „Nie można: …” słowami aplikacji, gdy rozstrzygnięcie nie ma daty ani miejsca do zapisania albo gdy do
+    badania na tym komputerze nie można zapisywać (pieczęć kluczem innego komputera, folder bez prawa zapisu, zgoda
+    czekająca w terminalu); inna odmowa słowami badania.
+- **Gdzie poprawić się nie da:**
+  - badanie na tym komputerze nie działa: wartości, „Badanie teraz nie działa; poprawia się w terminalu.” i **Popraw
+    w badaniu**, które otwiera terminal badania; tam potwierdza się poprawkę;
+  - sparowane urządzenie, któremu bramka badania poprawki nie pozwala: wartości i „Poprawia się na komputerze
+    z badaniem.”;
+  - drzewo tylko do odczytu pokazuje tylko wartości, drzewo przykładowe propozycję wyszarza. Starsze badanie
+    propozycji nie daje.
+- **Pilnuje kod (badanie):**
+  - badanie zapisuje wartość do daty lub miejsca danej jako daną od człowieka i cytuje źródło wybranego twierdzenia.
+    Stara wartość zostaje w historii danej;
+  - inny zapis tej samej danej, który niesie wartość (drugie urodzenie, alternatywny zapis z aplikacji
+    [A5.3.1](A5-tree-check.md#A5.3.1)), badanie wycofuje z powodem, a jego cytaty przenosi na daną; nic się nie usuwa;
+  - aplikacja wysyła wartość i daną tak, jak je pokazała. Gdy teraz różnią się w badaniu, badanie nic nie zapisuje.
+    Dana, która wartość już ma, się nie zmienia. Poprawkę zapisuje tylko człowiek, nigdy agent;
+  - `strom conflict resolve` po rozstrzygnięciu mówi, jak daną poprawić, gdy różni się od rozstrzygnięcia.
+- **Obsługa:** aplikacja: **Popraw dane na …**, **Popraw**, **Anuluj**; strona osoby **Popraw dane**; **Popraw
+  w badaniu**. Terminal: `strom conflict apply X…` (`--dry-run` pokazuje, co by się zmieniło).
+- **Obowiązuje od:** aplikacja 3.40.0 z badaniem 1.45.0
+
+<!-- zdroj: app:7b9e7308 src/research-conflict-card.ts conflictFixFact (BIRT, DEAT, MARR, DIV, tagy událostí; ne NAME, NPFX, NSFX, SEX, FAMC, PERSON, EVEN), conflictFixSlot (jedna událost druhu, jeden svazek), conflictFixValues (decided.value, celé datum, same), conflictFixStateOf (conflict.changed, no-match, open, research.busy, device.unpaired), src/ui/conflict-decide-ui.ts researchConflictFixHow (showcase, read, device conflict-apply, bridge, terminal), researchConflictFixOffer, researchConflictFixLocked, researchConflictFixHolds, researchConflictFactLineHtml (fixMatches), researchConflictFixHtml, researchConflictFixOtherHtml, src/source-retract.ts conflictApplyOffered, conflictApplyDown · app:4050ae9d src/person-page.ts, src/ui/person-page-ui.ts (decidedDiffers, fixFact) · app:ac1fcc7f conflictFixRefusedText (fixNoValue, fixReadonly podle reasonCode) · strings.ts conflict.fix*, claimsGone, decideBusy, notPossible, personPage.decidedDiffers, fixFact · research:69491cd9 _STROM_VALUE pod 2 DECI, 5cf25203 src/core/conflictapply.ts, strom conflict apply (--value, --expect, --from-app, --dry-run), POST /conflict/apply (conflict.apply), conflict&do=apply · CHANGELOG.cs.md 3.40.0 „Oprava údaje po rozhodnutém rozporu“, výzkum 1.45.0 „Rozhodnutí do údaje“ · dirigent:spec/196 K1.2 -->

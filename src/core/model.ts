@@ -702,7 +702,36 @@ export interface RecordSet extends BaseRecord {
   layout?: string;
   /** Registered knowingly beside these books of the same link or the same book of a connector, and why. */
   duplicates?: { of: string[]; reason: string };
+  /**
+   * The page of each image in the archive's viewer, as the book's own page lists its images (strom recordset pages,
+   * 1221): runs of images, each one address with a mark where the number goes ({n*10:5}, core/imageat.ts), from 1 to
+   * images without a gap; when and by whom it was noted, from which page — or from the book's connector, where it says
+   * where every image is (`connector`). Optional: an older strom keeps and ignores it.
+   */
+  imagePages?: ImagePages;
   notes: Note[];
+}
+
+/** One run of a book's images whose pages are one address with a mark (a run of one: its own address, a mark or not). */
+export interface ImageRun {
+  from: number;
+  to: number;
+  at: string;
+}
+
+/** A book's list of images as its page in the archive's viewer gives it (RecordSet.imagePages). */
+export interface ImagePages {
+  runs: ImageRun[];
+  images: number;
+  /** The book's page it was noted from. */
+  page: string;
+  at: string;
+  by: string;
+  /**
+   * Noted from this connector (its `locate`: where every image of the book is, as the archive's viewer opens it) — not
+   * from the book's page in a browser. Optional: an older strom keeps it and ignores it.
+   */
+  connector?: string;
 }
 
 export const JURISDICTIONS = ["parish", "civil", "diocese", "manor", "district", "county", "state", "other"] as const;
@@ -1092,6 +1121,12 @@ export interface Task extends BaseRecord {
    */
   lookAddress?: { at: string; found?: number; failed?: true };
   /**
+   * A task of a house's history that only extends what was studied of it (spec 145 T35; strom house extend, the Strom
+   * app's POST /houses/extend): the one holder before its window (past), after it (future), or both, and the residents of
+   * his time — nothing inside the window again. Optional: an older strom keeps it and does it as a task of its history.
+   */
+  extend?: "past" | "future" | "both";
+  /**
    * The person returned it to the agent from What waits (strom task wake --retry: the menu, the Strom app) — images its
    * archive's browser held back, or that the agent's browser reaches now: the last time (at), by whom, given in the app,
    * and the last times (at most 5, ISO) — the queue counts only the sessions after it, at most RETRY_MAX returns a day
@@ -1373,7 +1408,46 @@ export interface Hypothesis extends BaseRecord {
    * no longer said in What waits. Taken off when the hypothesis is decided again or opened again.
    */
   movedSeen?: string[];
+  /**
+   * A hypothesis of a house (spec 145 T34): someone of a house's history off the tree (a holder or a resident with no
+   * person) who may be of the family of a person of the tree. Only the person decides it (strom house family link, the
+   * terminal or the Strom app); an agent proposes, never decides. Never in a file for other programs.
+   */
+  house?: HypothesisHouse;
   notes: Note[];
+}
+
+/** The relations a house hypothesis may say (spec 145 T34). */
+export const HOUSE_FAMILY_RELATIONS = ["sibling", "parent", "child", "partner", "relative"] as const;
+export type HouseFamilyRelation = (typeof HOUSE_FAMILY_RELATIONS)[number];
+/** What a check of a house hypothesis found: more likely, less likely, refuted. */
+export const HOUSE_FAMILY_OUTCOMES = ["up", "down", "refuted"] as const;
+export type HouseFamilyOutcome = (typeof HOUSE_FAMILY_OUTCOMES)[number];
+
+/** Hypothesis.house: the item of the house, the person of the tree it may be of the family of, and its check. */
+export interface HypothesisHouse {
+  /** The house (A…). */
+  house: string;
+  /** Its item: a holder (h…) or a resident (r…). */
+  item: string;
+  /** The item's name as written when the hypothesis was made. */
+  name: string;
+  /** The person of the tree (P…). */
+  to: string;
+  relation: HouseFamilyRelation;
+  /** Why: the same surname (strom found it) or a record linking the two (an agent wrote it). */
+  basis: "surname" | "record";
+  certainty: HouseCertainty;
+  sources?: HouseSource[];
+  /** Its check: the task (T…), and once done what it found, when, in words. */
+  check?: { task: string; outcome?: HouseFamilyOutcome; at?: string; text?: string };
+  /**
+   * Put aside as its item is a person of the tree (spec 145 T36; the hypothesis retracted, nothing decided): who, when,
+   * and the check dropped with it as it was. Opened again when the link is taken back. Optional.
+   */
+  aside?: { person: string; at: string; task?: { id: string; state: Task["state"] } };
+  /** Decided by linking its item to this person (P…): opened again when the link is taken back. Optional. */
+  linked?: string;
 }
 
 /** One link of a decided variant the person's decision wrote on the tree (Hypothesis.wrote). */
@@ -1589,6 +1663,9 @@ export const HOUSE_EVENT_KINDS = ["built", "rebuilt", "fire", "flood", "transfer
 export const HOUSE_HOLDER_HOWS = ["purchase", "inheritance", "marriage", "auction", "allotment", "other"] as const;
 /** What a resident was in the house. */
 export const HOUSE_RESIDENT_ROLES = ["farmer", "retired", "lodger", "servant", "tenant", "other"] as const;
+/** What tells that a holder or a resident is a person of the tree (spec 145 T36), in the order it is said. */
+export const HOUSE_PERSON_WHYS = ["name", "spouse", "house", "town", "years"] as const;
+export type HousePersonWhy = (typeof HOUSE_PERSON_WHYS)[number];
 /** How the house was put on the map: by its number today, a cadastral map, an old map, a description. */
 export const HOUSE_LOCATION_HOWS = ["today-number", "cadastre", "old-map", "description", "other"] as const;
 /** The kinds of maps of a house: the cadastre, a military survey, an orthophoto (today's, the 1950s'), other. */
@@ -1650,10 +1727,30 @@ export interface HouseEvent extends HouseItem {
   material?: string;
 }
 
+/**
+ * How a holder or a resident came to be a person of the tree, when not written with it by an agent (spec 145 T36): strom
+ * itself told it for certain (research, with why), or the user said so — theirs is never changed by strom. Optional.
+ */
+export interface HouseLink {
+  by: "research" | "user";
+  at: string;
+  /** What told it (research only): HOUSE_PERSON_WHYS. */
+  why?: string[];
+}
+
+/** The user took a link of a holder or a resident back (spec 145 T36): strom never links it itself again. Optional. */
+export interface HouseUnlinked {
+  at: string;
+  /** Whom they said it is not (P…): never proposed for it again. */
+  persons: string[];
+}
+
 export interface HouseHolder extends HouseItem {
   name: string;
   /** The person of the tree, where it is one (P…): people off the tree are only named (K2.5). */
   person?: string;
+  link?: HouseLink;
+  unlinked?: HouseUnlinked;
   from?: string;
   to?: string;
   how: (typeof HOUSE_HOLDER_HOWS)[number];
@@ -1664,6 +1761,8 @@ export interface HouseHolder extends HouseItem {
 export interface HouseResident extends HouseItem {
   name: string;
   person?: string;
+  link?: HouseLink;
+  unlinked?: HouseUnlinked;
   role: (typeof HOUSE_RESIDENT_ROLES)[number];
   from?: string;
   to?: string;
@@ -1839,7 +1938,18 @@ export interface House extends BaseRecord {
    * when, whether it found a point good enough (high or medium certainty), why none (text), the task. A search for its
    * picture does not ask for its location again after one. Optional.
    */
-  locationSearch?: { at: string; found: boolean; text?: string; task?: string; basis?: string };
+  locationSearch?: {
+    at: string;
+    found: boolean;
+    text?: string;
+    task?: string;
+    basis?: string;
+    /**
+     * Not found: what the person can do by hand, as the research says it (strom house add location --none --steps; spec
+     * 145 T31 Z3) — the note of the house's task by hand and the app's locateSteps. Optional: an older strom keeps it.
+     */
+    steps?: string;
+  };
   maps: HouseMap[];
   passed: HousePassed[];
   manual: HouseManual[];
@@ -1871,6 +1981,13 @@ export interface House extends BaseRecord {
    * gone through, what is only by hand or in a reading room, its maps — with no number. Never listed as a house.
    */
   town?: true;
+  /**
+   * What the research of the house went through in time (spec 145 T35): from, to (years) — the family's time there (the
+   * facts of the tree's people) and the holders and residents its tasks found — written by strom when a task of its
+   * history closes done, only ever widened; past|future none: nothing further that way (its founding, the first numbering,
+   * nothing found — strom house add window-end; future also once it reaches the last HOUSE_AGE years). Optional.
+   */
+  window?: { from: number; to: number; past?: "none"; future?: "none"; at: string; task?: string };
   /** A municipality's short summary: its lordship, estate, parish, cadastral area, where its land registers are. */
   text?: string;
   /** A municipality's pictures under a free licence (spec 145 T1). Optional. */

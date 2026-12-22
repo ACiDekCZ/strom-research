@@ -1,5 +1,5 @@
 {
-  "about": "Shared cases of the rules telling a street and a house number in the place of a fact (strom-research src/core/streets.ts, words in assets/terms/streets.json). Each input is also run decomposed (NFD): the result is the same, written composed (NFC). split: splitStreet(place, known) — town (the place without them), house (as written), by: word | known; null: the place stays. known: the streets the houses of facts name at a municipality, by its first part folded (no accents, lower case). bare: bareNumber(place) — a number alone after the name (name, town, house); never split by rules, a house only on a person's word for the whole municipality; null: no such number. numbered: whether the terms say the municipality's numbers are its parts. houseWith: the house of a fact whose place held `street` beside the house it had; null: the house says another thing (left). fold: foldText — how every word is compared (NFD, marks dropped, ß ss, ł l, đ d, ø o, æ ae, œ oe, þ th, lower case, spaces one). house: the key of a house over the bridge (spec 030 K1.1a) — placeKey(town) + \"|\" + houseKey(house) as the app computes them (strom-beta src/places.ts), the town as the GEDCOM writes the place of the fact; NFD input the same. Written by test/fixtures/streets/make-cases.ts.",
+  "about": "Shared cases of the rules telling a street and a house number in the place of a fact (strom-research src/core/streets.ts, words in assets/terms/streets.json). Each input is also run decomposed (NFD): the result is the same, written composed (NFC). split: splitStreet(place, known) — town (the place without them), house (as written), by: word | known; null: the place stays. known: the streets the houses of facts name at a municipality, by its first part folded (no accents, lower case). bare: bareNumber(place) — a number alone after the name (name, town, house); never split by rules, a house only on a person's word for the whole municipality; null: no such number. numbered: whether the terms say the municipality's numbers are its parts. houseWith: the house of a fact whose place held `street` beside the house it had; null: the house says another thing (left). fold: foldText — how every word is compared (NFD, marks dropped, ß ss, ł l, đ d, ø o, æ ae, œ oe, þ th, lower case, spaces one). house: the key of a house over the bridge (spec 030 K1.1a) — placeKey(town) + \"|\" + houseKey(house) as the app computes them (strom-beta src/places.ts), the town as the GEDCOM writes the place of the fact; NFD input the same. state: isState(name) — a place's part that is a state, never a municipality (split leaves no state alone as the place). Written by test/fixtures/streets/make-cases.ts.",
   "split": [
     {
       "place": "Lhota, nám. Míru",
@@ -294,6 +294,67 @@
     {
       "place": "Brno 2",
       "expect": null
+    },
+    {
+      "place": "Polsko, Tykocin",
+      "known": {
+        "polsko": [
+          "tykocin"
+        ]
+      },
+      "note": "a municipality after its state: no street of the state",
+      "expect": null
+    },
+    {
+      "place": "Polsko, Tykocin 5",
+      "note": "the municipality with its number after the state",
+      "expect": null
+    },
+    {
+      "place": "POLSKO, Tykocin 5",
+      "expect": null
+    },
+    {
+      "place": "Polska, Tykocin 5",
+      "expect": null
+    },
+    {
+      "place": "Italia, Barolo 3",
+      "expect": null
+    },
+    {
+      "place": "Россия, Лхота 5",
+      "expect": null
+    },
+    {
+      "place": "Polsko, 12",
+      "expect": null
+    },
+    {
+      "place": "Polsko, čp. 12",
+      "note": "a marker says the house",
+      "expect": {
+        "town": "Polsko",
+        "house": "12",
+        "by": "word"
+      }
+    },
+    {
+      "place": "Itálie, Barolo, Via Roma 3",
+      "note": "the state stays with the municipality",
+      "expect": {
+        "town": "Itálie, Barolo",
+        "house": "Via Roma 3",
+        "by": "word"
+      }
+    },
+    {
+      "place": "Praha, Lhotákova 23",
+      "expect": {
+        "town": "Praha",
+        "house": "Lhotákova 23",
+        "by": "word"
+      }
     }
   ],
   "bare": [
@@ -537,6 +598,80 @@
       "town": "Łódź",
       "house": "12",
       "expect": "łodz|12"
+    },
+    {
+      "town": "Itálie, Barolo",
+      "house": "1",
+      "note": "the whole place: another municipality of one state is another house",
+      "expect": "italie barolo|1"
+    },
+    {
+      "town": "Itálie, Alba",
+      "house": "1",
+      "expect": "italie alba|1"
+    },
+    {
+      "town": "Polsko, Tykocin",
+      "house": "5",
+      "expect": "polsko tykocin|5"
+    }
+  ],
+  "state": [
+    {
+      "name": "Polsko",
+      "expect": true
+    },
+    {
+      "name": "POLSKO",
+      "expect": true
+    },
+    {
+      "name": "Polska",
+      "expect": true
+    },
+    {
+      "name": "Poland",
+      "expect": true
+    },
+    {
+      "name": "Česko",
+      "expect": true
+    },
+    {
+      "name": "Československo",
+      "expect": true
+    },
+    {
+      "name": "Rakousko-Uhersko",
+      "expect": true
+    },
+    {
+      "name": "Deutschland",
+      "expect": true
+    },
+    {
+      "name": "Россия",
+      "expect": true
+    },
+    {
+      "name": "Itálie",
+      "expect": true
+    },
+    {
+      "name": "Lhota",
+      "expect": false
+    },
+    {
+      "name": "Praha",
+      "expect": false
+    },
+    {
+      "name": "Tykocin",
+      "expect": false
+    },
+    {
+      "name": "Böhmen",
+      "expect": true
     }
   ],
   "houseWith": [
