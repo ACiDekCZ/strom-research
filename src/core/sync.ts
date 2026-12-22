@@ -49,7 +49,7 @@ import { eventMarksOf, gedcomRole, participantRole, roleWord } from "./roles.ts"
 import { LABELS, labels, type LabelKey } from "../gedcom/labels.ts";
 import { eventName, humanDate, humanDay } from "../cli/human.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
-import { APP_WORDS, kindOfLabel } from "./labelkind.ts";
+import { APP_WORDS, isExhumation, kindOfLabel } from "./labelkind.ts";
 import { StromError, UsageError } from "./errors.ts";
 import { jsonPrivacyOf, privacyOf } from "../gedcom/privacy.ts";
 import * as git from "./git.ts";
@@ -131,6 +131,8 @@ export interface SFact {
    * (the status, a quote) with the fact's note. Never part of factKey.
    */
   note?: string;
+  /** What the file says of an occupation, a religion, a title besides its value: kept with a new one, never compared. */
+  remark?: string;
 }
 
 /**
@@ -469,7 +471,7 @@ const cased = (s: string | undefined) => (s ? s.normalize("NFC").replace(/\s+/g,
 /** A kind for a comparison: a christening is a baptism; a graduation the Strom app keeps as education (it reads GRAD so, 1130). */
 const kindOf = (k: string) => (k === "CHR" ? "BAPM" : k === "GRAD" ? "EDUC" : k);
 /** A fact for a comparison. An event's label only where nothing else tells it apart: it is in the language of whoever wrote it. */
-export const factKey = (f: SFact) => [kindOf(f.kind), f.date ?? "", exact(f.place), exact(f.value), f.date || f.place ? "" : fold(f.label)].join("|");
+export const factKey = (f: SFact) => [kindOf(f.kind), f.date ?? "", exact(f.place), exact(f.value), f.date || f.place ? "" : isExhumation(f) ? "exhumation" : fold(f.label)].join("|");
 /** A name for a comparison: "? /Novák/", "Jan //" and "Jan /?/" are the names the research has. */
 const nameKey = (n: string) => exact(n.replace(/[/?]/g, " "));
 
@@ -741,8 +743,9 @@ function rawFacts(node: GedNode, couple?: { HUSB?: string | undefined; WIFE?: st
     if (marks.unreadable) problems?.push(`${c.tag}: the mark of a shared event "${marks.unreadable}" is no ID of one (1–64 letters and digits) — the fact taken without it`);
     if (marks.roleAt) f.roleAt = { role: marks.roleAt.role, ...(marks.atXref ? { at: `@${marks.atXref.replace(/@/g, "")}` } : {}), ...(marks.atXref && marks.roleAt.kind ? { kind: marks.roleAt.kind } : {}) };
     // its note (an occupation's NOTE is the person's: the value is the fact)
-    const said = note && !VALUE_KINDS.has(f.kind) ? factNote(children(c, "NOTE").map(note).join("\n")) : undefined;
-    if (said) f.note = said;
+    // — what it says besides the value is kept with a new one (1222)
+    const said = note ? factNote(children(c, "NOTE").map(note).join("\n")) : undefined;
+    if (said) f[VALUE_KINDS.has(f.kind) ? "remark" : "note"] = said;
     // the files of the app's tree the fact has (2 OBJE under it): read with the person's, the family's
     objects?.(c, f);
     out.push(f);
@@ -821,6 +824,46 @@ function knownNote(text: string, said: Set<string>): boolean {
   // note all new, nor the user's word beside one the research has (B-2: "Kim z matriky", the name and a word)
   const labels = labelWords(text);
   return unknown.length < 3 && unknown.length * 2 <= w.size && unknown.every((x) => labels.has(x));
+}
+
+/** The clauses of a line, each its words in order as compared; one before a colon is a label ("Birth:", "Address:"). */
+function clausesOf(line: string): { words: string; label: boolean }[] {
+  return [...line.matchAll(/([^:.,;!?()„“”"«»–—\n]*)([:.,;!?()„“”"«»–—\n]|$)/gu)].map((m) => ({ words: wordsOf(m[1]!).join(" "), label: m[2] === ":" })).filter((c) => c.words);
+}
+
+/**
+ * What the research said, clause by clause, for telling the app's own shape of it from a line written with its words:
+ * a line made of its words alone, none of its clauses in the order the research wrote them, is the user's ("father bought
+ * the house" added under a long note of the family — the longer the note, the more words it had "said" already; 1222).
+ */
+function saidClauses(said: string[]): (line: string) => boolean {
+  let whole: string | undefined;
+  return (line) => {
+    whole ??= said.flatMap((t) => t.split(/\n+/)).map((l) => `|${clausesOf(l).map((c) => c.words).join("|")}|`).join("");
+    const parts = clausesOf(line);
+    return parts.every((c) => c.label || whole!.includes(`|${c.words}|`));
+  };
+}
+
+/**
+ * What the user wrote behind one of these lines on the same line (the end of a note's box in the app: "… by the record.
+ * Died of typhus."): the text behind the longest of them, the app's label before it left out; undefined — none begins it.
+ */
+function behindLine(line: string, lines: readonly string[]): string | undefined {
+  const l = noteLine(line);
+  const label = /^[^:]{1,40}: /u.exec(l)?.[0].length ?? 0;
+  let tail: string | undefined;
+  for (const start of new Set([0, label])) {
+    const rest = l.slice(start);
+    for (const x of lines) {
+      // the line ends there: no longer word of it (typed right behind a full stop is behind it)
+      if (!x || rest.length <= x.length || !rest.startsWith(x) || (/[\p{L}\p{M}\p{N}]$/u.test(x) && /^[\p{L}\p{M}\p{N}]/u.test(rest.slice(x.length)))) continue;
+      const behind = rest.slice(x.length).trim();
+      // (" · ": the app's own join of what a fact says)
+      if (!behind.startsWith("·") && wordsOf(behind).length && (tail === undefined || behind.length < tail.length)) tail = behind;
+    }
+  }
+  return tail;
 }
 
 /** A line of a note as compared: NFC, its spaces one (the app joins what GEDCOM splits). */
@@ -1693,8 +1736,9 @@ export function readStromJson(data: unknown, lang = "en"): Snapshot {
     const facts: SFact[] = [];
     const fact = (kind: string, date?: string, place?: string, label?: string, value?: string, more: { cause?: string | undefined; age?: string | undefined; house?: string | undefined; sourceIds?: unknown; main?: unknown; participants?: unknown; marks?: { shareId?: unknown; shareRole?: unknown; roleAt?: unknown }; note?: unknown } = {}) => {
       const f: SFact = { kind };
-      const said = typeof more.note === "string" && !VALUE_KINDS.has(kind) ? factNote(more.note) : undefined;
-      if (said) f.note = said;
+      // an occupation's first line is its value; the rest is what the user says of it
+      const said = typeof more.note === "string" ? factNote(VALUE_KINDS.has(kind) ? more.note.split("\n").slice(1).join("\n") : more.note) : undefined;
+      if (said) f[VALUE_KINDS.has(kind) ? "remark" : "note"] = said;
       if (more.marks) marksOf(f, more.marks, true);
       const cites = citesOf(more.sourceIds, more.main);
       if (cites) f.cites = cites;
@@ -4464,7 +4508,12 @@ function planned(
       const own = linesOf(e.note);
       const exported = linesOf(o.note);
       const given = was ? linesOf(givenOf(o)?.note) : undefined;
-      const theirs = linesOf(f.note);
+      // written behind a line strom says there (the fact's status, the record's words): the user's, that line strom's still
+      const stroms = [...exported, ...(given ?? [])].filter((l) => !own.includes(l) && exportSays(l));
+      const theirs = linesOf(f.note).flatMap((l) => {
+        const line = stroms.includes(l) || own.includes(l) ? undefined : stroms.find((x) => behindLine(l, [x]) !== undefined && l.startsWith(x));
+        return line ? [line, behindLine(l, [line])!] : [l];
+      });
       const same = (a: string[], b: string[]) => a.join("\n") === b.join("\n");
       if (same(theirs, exported) || (given && same(theirs, given))) return;
       // an event the app shares among people (spec 085) has one note there: what another copy of it in the research
@@ -4819,6 +4868,9 @@ function planned(
   };
   const notesDiff = (owner: { person?: string; family?: string; partners?: string[]; name?: string }, inc: string[] | undefined, said: string[], facts: SFact[], mine: Note[] | undefined, given: string[] | undefined, theirs: string) => {
     const words = new Set(wordsOf([...said, ...facts.map((f) => [f.place, f.value, f.label].join(" "))].join("\n")));
+    const inClauses = saidClauses([...said, ...facts.flatMap((f) => [f.place, f.value, f.label, f.date].filter((x): x is string => !!x))]);
+    // said already, in the app's shape: its words the research's, and in the research's order
+    const known = (text: string) => knownNote(text, words) && inClauses(text);
     // what the research says, and what the app was given (the base: a copy older than the research's edit is no edit)
     const exactly = new Set(said.flatMap((t) => t.split(/\n+/)).map(noteLine).filter(Boolean));
     const sent = new Set((inc ?? []).flatMap((t) => t.split(/\n+/)).map(noteLine).filter(Boolean));
@@ -4847,6 +4899,7 @@ function planned(
     }
     const ours = (mine ?? []).filter((n) => !mended.has(n)).flatMap((n) => noteWhole(n).split(/\n+/).map(noteLine).filter(Boolean).map((line) => ({ note: n, line })));
     const used = new Set<(typeof ours)[number]>();
+    const factLines = facts.flatMap((f) => f.note?.split("\n") ?? []);
     // a note of the research as the app was given it (unchanged since): its lines as compared
     const wholeKey = (text: string) => text.split(/\n+/).map(noteLine).filter(Boolean).join("\n");
     const givenWhole = new Set((given ?? []).map(wholeKey));
@@ -4861,7 +4914,8 @@ function planned(
       const there = noteLine(theirs);
       for (const [i, j] of replacedLines(was, now)) {
         const [g, l] = [was[i]!, now[j]!];
-        if (exactly.has(l) || sent.has(g) || replaced.has(l) || knownNote(l, words) || there.includes(g)) continue;
+        // (a session's note, the line made of words the research said: it stays, the user's line beside it — below)
+        if (exactly.has(l) || sent.has(g) || replaced.has(l) || known(l) || there.includes(g) || (knownNote(l, words) && ours.some((x) => x.line === g && x.note.by !== "user"))) continue;
         // the research's line as given, or the line of its note that had it then (changed since: the user's to pick)
         const free = (x: (typeof ours)[number]) => ![...replaced.values()].includes(x);
         const target = ours.find((x) => x.line === g && free(x)) ?? ours.find((x) => free(x) && !sent.has(x.line) && !givenLines.has(x.line) && (x.note.edits ?? []).some((e) => e.text.split(/\n+/).map(noteLine).includes(g)));
@@ -4900,10 +4954,11 @@ function planned(
           }
         }
         if (edit || like) own.add(line);
-        return !edit && !like && !knownNote(line, words);
+        return !edit && !like && !known(line);
       });
-      const take = fresh.length > 0 && !knownNote(fresh.join("\n"), words);
-      const out = lines.filter((line) => own.has(line) || (take && fresh.includes(line)));
+      const take = fresh.length > 0 && !known(fresh.join("\n"));
+      // behind a fact's note the app keeps in this one ("Birth: …"): what the user wrote behind it alone
+      const out = lines.flatMap((line) => (own.has(line) ? [line] : take && fresh.includes(line) ? [behindLine(line, factLines)?.normalize("NFC") ?? line] : []));
       if (out.length) push({ kind: "note.new", action: "add", ...owner, text: out.join("\n") });
     }
     // a line edited in the app is the edit's, not gone
@@ -7331,6 +7386,42 @@ function planMedia(tree: Tree, incoming: Snapshot, ours: Snapshot, sources: Map<
     if (c.media) touched.add(c.media.file);
   };
   const known = (f: SMediaFile) => recordOfFile(inputs, f);
+  const wasOf = (id: string): Input | undefined => {
+    if (!based || !incoming.head) return undefined;
+    const text = git.showFile(tree.root, incoming.head, `data/inputs/${id}.json`);
+    try {
+      return text ? (JSON.parse(text) as Input) : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  // the sends of this tree of the app, by their input; the records out of the material, for a file deleted there
+  let sends: Map<string, Received> | undefined;
+  let gone: Input[] | undefined;
+  /**
+   * A place the send still has of a file only because its window was given it: the research has it no more, taken off
+   * since by another window, by the user in the research (deleted, another portrait in its place) — no change of this
+   * window's, never put back (1222 N3: a file taken off in one browser came back from the other). Taken off by a send of
+   * the same tree of the app: the window that sent it (or loaded it since) puts it back on purpose, one that stands on
+   * an earlier send (_STROM_BASE) only still has it; an app that does not say what its window holds puts it back.
+   */
+  const takenSince = (f: SMediaFile, rec: Input | undefined, type: MediaLink["type"], ref: string | undefined, event?: string): boolean => {
+    if (!based || !ref) return false;
+    const r = rec ?? recordOfFile((gone ??= inputs.filter((i) => i.retracted).map(({ retracted: _r, ...i }) => i as Input)), f);
+    const at = (l: MediaLink) => l.type === type && (l.ref.startsWith("P") ? resolve(tree, l.ref)?.id : l.ref) === ref && (type !== "event" || l.event === event);
+    const off = r?.links?.filter((l) => l.retracted && at(l)).at(-1)?.retracted;
+    if (!r || !off) return false;
+    sends ??= new Map(incoming.appTree ? receivedAll(tree.root).flatMap((x) => (x.tree === incoming.appTree && x.input ? [[x.input, x] as const] : [])) : []);
+    const holds = (x: Received) => !incoming.standsOn || (incoming.standsOn !== "unsure" && x.intake <= incoming.standsOn);
+    const was = wasOf(r.id);
+    const sentIt = (l: MediaLink) => {
+      const x = l.input ? sends!.get(l.input) : undefined;
+      return !!x && x.state === "written" && holds(x);
+    };
+    if (!(was && !was.retracted && was.links?.some((l) => !l.retracted && at(l))) && !r.links!.some((l) => at(l) && sentIt(l))) return false;
+    const by = off.input ? sends.get(off.input) : undefined;
+    return !by || (!!incoming.standsOn && !holds(by));
+  };
   const recOf = (rec: Input | undefined) => (rec ? { record: rec.id } : {});
   // the files the send has somewhere else than as a person's portrait (an attachment, a couple's, an event's, a source's)
   const notPortrait = new Set<string>();
@@ -7340,7 +7431,7 @@ function planMedia(tree: Tree, incoming: Snapshot, ours: Snapshot, sources: Map<
   const sourceLink = (sk: string, file: string, rec: Input | undefined) => {
     const sid = sources.get(sk) ?? (sk.startsWith("x:") ? undefined : tree.get<Source>(sk)?.id);
     here(rec, "source", sid);
-    if (has(rec, "source", sid) || !once(`${file}|source|${sid ?? sk}`)) return;
+    if (has(rec, "source", sid) || takenSince(files!.get(file)!, rec, "source", sid) || !once(`${file}|source|${sid ?? sk}`)) return;
     add({ kind: "media.link", action: "add", source: sk, ...(sid ? { sourceId: sid } : {}), media: { file, link: { type: "source", order: 0, source: sk }, ...recOf(rec) } });
   };
   /** A file at a fact: its event's place, or — the event not the research's — its owner's, said. */
@@ -7351,7 +7442,7 @@ function planMedia(tree: Tree, incoming: Snapshot, ours: Snapshot, sources: Map<
     here(rec, "event", id, event);
     if (rec && id && !event) vague.add(`${rec.id}|${id}`);
     if (event) {
-      if (!has(rec, "event", id, event) && once(`${pl.file}|event|${id}|${event}`))
+      if (!has(rec, "event", id, event) && !takenSince(f, rec, "event", id, event) && once(`${pl.file}|event|${id}|${event}`))
         add({ kind: "media.link", action: "add", ...at, fact: fact as SFact, media: { file: pl.file, link: { type: "event", order: pl.order, fact }, event, ...recOf(rec) } });
       return;
     }
@@ -7359,7 +7450,7 @@ function planMedia(tree: Tree, incoming: Snapshot, ours: Snapshot, sources: Map<
       if (once(`${pl.file}|event|${owner}|${factKey(fact as SFact)}`)) add({ kind: "media.link", action: "add", ...at, fact: fact as SFact, media: { file: pl.file, link: { type: "event", order: pl.order, fact }, ...recOf(rec) } });
       return;
     }
-    if (!has(rec, type, id) && once(`${pl.file}|${type}|${owner}`))
+    if (!has(rec, type, id) && !takenSince(f, rec, type, id) && once(`${pl.file}|${type}|${owner}`))
       add({ kind: "media.attachment", action: "add", ...at, ...(f.title ? { text: f.title } : {}), media: { file: pl.file, link: { type, order: pl.order }, ...recOf(rec) } });
     push({ kind: "media.link", action: "report", code: "media.eventMissing", ...at, fact: fact as SFact, media: { file: pl.file, ...recOf(rec) } });
   };
@@ -7380,13 +7471,13 @@ function planMedia(tree: Tree, incoming: Snapshot, ours: Snapshot, sources: Map<
       else if (pl.portrait) {
         here(rec, "personPortrait", id);
         filled.add(`personPortrait|${owner}`);
-        if (!has(rec, "personPortrait", id) && once(`${pl.file}|personPortrait|${owner}`)) {
+        if (!has(rec, "personPortrait", id) && !takenSince(f, rec, "personPortrait", id) && once(`${pl.file}|personPortrait|${owner}`)) {
           const was = id ? holder("personPortrait", id) : undefined;
           add({ kind: "media.photo", action: "add", ...at, media: { file: pl.file, link: { type: "personPortrait", order: 0 }, ...recOf(rec), ...(was && was.id !== rec?.id ? { replaces: was.id } : {}) } });
         }
       } else {
         here(rec, "person", id);
-        if (!has(rec, "person", id) && once(`${pl.file}|person|${owner}`))
+        if (!has(rec, "person", id) && !takenSince(f, rec, "person", id) && once(`${pl.file}|person|${owner}`))
           add({ kind: "media.attachment", action: "add", ...at, ...(f.title ? { text: f.title } : {}), media: { file: pl.file, link: { type: "person", order: pl.order }, ...recOf(rec) } });
       }
       for (const sk of pl.sources ?? []) sourceLink(sk, pl.file, rec);
@@ -7407,13 +7498,13 @@ function planMedia(tree: Tree, incoming: Snapshot, ours: Snapshot, sources: Map<
       else if (pl.photo) {
         here(rec, "familyPhoto", id);
         filled.add(`familyPhoto|${owner}`);
-        if (!has(rec, "familyPhoto", id) && once(`${pl.file}|familyPhoto|${owner}`)) {
+        if (!has(rec, "familyPhoto", id) && !takenSince(f, rec, "familyPhoto", id) && once(`${pl.file}|familyPhoto|${owner}`)) {
           const was = id ? holder("familyPhoto", id) : undefined;
           add({ kind: "media.couplePhoto", action: "add", ...at, media: { file: pl.file, link: { type: "familyPhoto", order: 0 }, ...recOf(rec), ...(was && was.id !== rec?.id ? { replaces: was.id } : {}) } });
         }
       } else {
         here(rec, "family", id);
-        if (!has(rec, "family", id) && once(`${pl.file}|family|${owner}`))
+        if (!has(rec, "family", id) && !takenSince(f, rec, "family", id) && once(`${pl.file}|family|${owner}`))
           add({ kind: "media.attachment", action: "add", ...at, ...(f.title ? { text: f.title } : {}), media: { file: pl.file, link: { type: "family", order: pl.order }, ...recOf(rec) } });
       }
     }
@@ -7429,15 +7520,6 @@ function planMedia(tree: Tree, incoming: Snapshot, ours: Snapshot, sources: Map<
   }
   // what the user gave a file the research has: its title, kind, date, note — against the record as the app was given it
   const carried: MediaCarried = {};
-  const wasOf = (id: string): Input | undefined => {
-    if (!based || !incoming.head) return undefined;
-    const text = git.showFile(tree.root, incoming.head, `data/inputs/${id}.json`);
-    try {
-      return text ? (JSON.parse(text) as Input) : undefined;
-    } catch {
-      return undefined;
-    }
-  };
   // a file of the app sent by hand with no file's date at all (an app writes them only to a research's bridge with its
   // files, spec 108 §3) takes none off: found on a real research's unedited send, every date said gone
   // (a send that says which fields it carries, _STROM_FIELDS, says it of the dates)
@@ -8346,6 +8428,12 @@ export function applySync(
     const at = atOf(r.at);
     return { role: r.role, ...(at ? { at } : {}), ...(at && r.kind ? { kind: r.kind } : {}) };
   };
+  /**
+   * A new fact's note: the user's, as the file has it (a burial's, an exhumation's, the second line of an occupation),
+   * without the words strom itself says there, then what the grade of their reading says (1222: it was read and lost).
+   */
+  const newNote = (f: SFact, grade: string | undefined): string | undefined =>
+    [...(f.note ?? f.remark ?? "").split("\n").filter((l) => l && !exportSays(l)), ...(grade ? [grade] : [])].join("\n").normalize("NFC") || undefined;
   /** A new fact's role at a family this sync made after it (spec 085): whose said once all is written. */
   const roleLater: { event: string; roleAt: SRoleAt }[] = [];
   const fields = (f: SFact) => ({
@@ -8584,7 +8672,7 @@ export function applySync(
             // a fact the app marks of an import cites that import's source, any other the day's (or the sources the user gave)
             const citations = c.fact.mark ? [...citeFrom(c.fact.mark, c.fact.kind), ...theirs] : theirs.length ? theirs : [cite(c.fact.kind)];
             const gr = graded(citations, c.fact);
-            const note = gr ? gradeNote(gr) : undefined;
+            const note = newNote(c.fact, gr ? gradeNote(gr) : undefined);
             const { event } = addEvent(tree, owner, { ...fields(c.fact), status: gr ? gr.grade.status : citations.some((x) => reading(x.source)) ? "probable" : "lead", ...(note ? { note } : {}), citations: mainFrom(citations, c.fact), origin: originFrom(c.fact.mark, "fact") });
             applied.push({ do: "event.add", id: event.id });
             if (c.fact.roleAt?.at && !event.roleAt?.at) roleLater.push({ event: event.id, roleAt: c.fact.roleAt });
@@ -8657,7 +8745,7 @@ export function applySync(
             // the user's word: no record makes it probable — unless it is their reading of one, which counts
             const citations = c.fact.mark ? [...citeFrom(c.fact.mark, c.fact.kind), ...theirs] : theirs.length ? theirs : [cite(c.fact.kind)];
             const gr = graded(citations, c.fact);
-            const note = gr ? gradeNote(gr) : undefined;
+            const note = newNote(c.fact, gr ? gradeNote(gr) : undefined);
             const { event } = addEvent(tree, owner, { ...fields(c.fact), status: gr ? gr.grade.status : citations.some((x) => reading(x.source)) ? "probable" : "possible", ...(note ? { note } : {}), citations: mainFrom(citations, c.fact), origin: originFrom(c.fact.mark, "fact") });
             applied.push({ do: "event.add", id: event.id });
             if (c.fact.roleAt?.at && !event.roleAt?.at) roleLater.push({ event: event.id, roleAt: c.fact.roleAt });

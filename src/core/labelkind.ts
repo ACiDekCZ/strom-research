@@ -65,7 +65,11 @@ export function altRecordOf(e: { kind: string; label?: string | undefined }): "B
  * The names of an exhumation (spec 196 K5.1): GEDCOM has no tag for it — the Strom app writes 1 EVEN + 2 TYPE in its
  * language (en, cs, de, pl) and reads any of them, or the word exhumation, back; strom knows Slovak too.
  */
-const EXHUMATION = new Set(["Exhumation", "Exhumace", "Exhumierung", "Ekshumacja", "Exhumácia"].map(fold));
+const EXHUMATION_WORDS: Record<string, string> = { en: "Exhumation", cs: "Exhumace", de: "Exhumierung", pl: "Ekshumacja", sk: "Exhumácia" };
+const EXHUMATION = new Set(Object.values(EXHUMATION_WORDS).map(fold));
+
+/** The label of an exhumation in the research's language (no word there: English) — for one the app's JSON names by its type. */
+export const exhumationLabel = (lang: string): string => (Object.hasOwn(EXHUMATION_WORDS, lang) ? EXHUMATION_WORDS[lang]! : EXHUMATION_WORDS.en!);
 
 /**
  * An exhumation: an event of its own whose label names one (EXHUMATION, any case and accents) — after a death by its
