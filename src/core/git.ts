@@ -3,6 +3,7 @@
 // and commits on its own.
 
 import { execFile, spawnSync } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -784,6 +785,25 @@ function tidy(dir: string): void {
 export function showFiles(dir: string, rev: string, files: string[]): Map<string, string | undefined> {
   const got = catBatch(dir, files.map((f) => `${rev}:${f.replace(/\\/g, "/")}`));
   return new Map(files.map((f, i) => [f, got[i]]));
+}
+
+/** The name git gives a content (its blob's hash, in a repository of git's usual SHA-1; in another it equals none). */
+export function blobName(bytes: Buffer): string {
+  return crypto.createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+}
+
+/** Every file a commit has in these folders and its blob; undefined where it cannot be told (no such commit, an entry that is no plain file). */
+export function blobsAt(dir: string, rev: string, folders: string[]): Map<string, string> | undefined {
+  const r = runGit(dir, ["ls-tree", "-r", "-z", rev, "--", ...folders]);
+  if (r.status !== 0) return undefined;
+  const out = new Map<string, string>();
+  for (const line of r.stdout.split("\0")) {
+    if (!line) continue;
+    const m = /^100\d{3} blob ([0-9a-f]+)\t(.+)$/su.exec(line);
+    if (!m) return undefined;
+    out.set(m[2]!, m[1]!);
+  }
+  return out;
 }
 
 /** One file at each of these revisions (none where it is not), in one git process. */

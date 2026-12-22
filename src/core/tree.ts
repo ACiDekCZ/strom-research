@@ -236,6 +236,22 @@ const factIds = (r: AnyRecord | undefined): string[] => (r?.type === "person" ||
 
 const FACT_NUMBER = /^E(\d+)$/u;
 
+/** Which content a record was read of: git's name of it (its blob), as long as the record is the one read. */
+const readOf = new WeakMap<AnyRecord, string>();
+
+/** The blob a record in memory was read of; none for one written, made or changed by this process. */
+export function blobOf(rec: AnyRecord): string | undefined {
+  return readOf.get(rec);
+}
+
+/** A record's file read, with the content it was read of (blobOf). */
+function readRecord(file: string): AnyRecord {
+  let blob = "";
+  const rec = settledRecord(readJson<AnyRecord>(file, (bytes) => (blob = git.blobName(bytes))));
+  readOf.set(rec, blob);
+  return rec;
+}
+
 export class Tree {
   readonly root: string;
   readonly config: TreeConfig;
@@ -669,7 +685,7 @@ export class Tree {
           if (!f.endsWith(".json")) continue;
           let rec: AnyRecord;
           try {
-            rec = settledRecord(readJson<AnyRecord>(path.join(dir, f)));
+            rec = readRecord(path.join(dir, f));
           } catch (e) {
             // one another program holds past the waits (Windows): no list without it — said as that, the command stopped
             if ((e as HeldError).heldFile) throw e;
@@ -689,6 +705,25 @@ export class Tree {
   records(type: RecordType): ReadonlyMap<string, AnyRecord> {
     if (!this.cache.has(type)) Tree.prototype.list.call(this, type);
     return this.cache.get(type)!;
+  }
+
+  /**
+   * Whether every record this process read (the images apart) is the one a commit has, and none of the commit's is
+   * missing: told by the content each was read of, whenever that was — not by where the history stands now, which
+   * another process moves while this one reads. A record written, or read of a file changed since: no.
+   */
+  readAsOf(commit: string): boolean {
+    const types = (Object.keys(RECORD_TYPES) as RecordType[]).filter((t) => t !== "media" && (this.cache.has(t) || this.heldRecords(t).length));
+    if (!types.length) return true;
+    const blobs = git.blobsAt(this.root, commit, types.map((t) => `data/${RECORD_TYPES[t].dir}`));
+    if (!blobs) return false;
+    const same = (rec: AnyRecord) => blobs.get(this.relative(this.recordPath(rec.type, rec.id))) === blobOf(rec);
+    return types.every((t) => {
+      const held = this.cache.get(t);
+      if (!held) return this.heldRecords(t).every(same);
+      const dir = `data/${RECORD_TYPES[t].dir}/`;
+      return [...blobs.keys()].filter((f) => f.startsWith(dir) && f.endsWith(".json")).length === held.size && [...held.values()].every(same);
+    });
   }
 
   /** The records of a type given instead of read (a state of the history made in memory: core/sync.ts rebuiltAt). */
@@ -717,7 +752,7 @@ export class Tree {
     let one = this.single.get(id);
     if (one === undefined) {
       try {
-        one = settledRecord(readJson<AnyRecord>(this.recordPath(type, id)));
+        one = readRecord(this.recordPath(type, id));
       } catch {
         one = null;
       }
@@ -1043,7 +1078,10 @@ export class Tree {
 
   /** A record to write as it is settled: a stale husb dropped, a fact whose value changed without its marks of before (spec 065). */
   private settled(input: AnyRecord): AnyRecord {
+    // changed in place, maybe: no longer what a file was read as
+    readOf.delete(input);
     const record = settledRecord(composed(input) as AnyRecord);
+    readOf.delete(record);
     return record.type === "person" || record.type === "family" ? factMarksAfter(this.before(record, input), record, this.personWrites) : record;
   }
 

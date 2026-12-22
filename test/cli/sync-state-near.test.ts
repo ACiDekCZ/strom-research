@@ -12,7 +12,8 @@ import { syncBuiltinESMExports } from "node:module";
 import { World, hasGit } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { exportGedcom } from "../../src/gedcom/export.ts";
-import { planSync, readGedcom, snapshotAt, wholeHistory, type PlanTimes } from "../../src/core/sync.ts";
+import { applyReturn, planReturn, resolveTarget } from "../../src/core/timetravel.ts";
+import { planState, planSync, readGedcom, snapshotAt, wholeHistory, type PlanTimes } from "../../src/core/sync.ts";
 
 const opts = { skip: !hasGit, timeout: 180_000 };
 const PERSON = { tty: true };
@@ -137,6 +138,149 @@ test("a plan's work: git is asked for the files that changed since, not for the 
     // (as many of them for a research of any size)
     assert.ok(asked.length <= 15, `${asked.length} git commands:\n${asked.join("\n")}`);
     for (const k of ["ours", "identity", "sources", "people", "families", "files", "rest"] as const) assert.equal(typeof times[k], "number", k);
+  } finally {
+    w.cleanup();
+  }
+});
+
+/** The rows of a plan that ask or say something is gone in the app. */
+const goneIn = (p: { changes: { kind: string }[] }) => p.changes.filter((c) => /gone/u.test(c.kind)).map((c) => c.kind);
+const gitIn = (w: World, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: w.cwd, encoding: "utf8" });
+const inData = (w: World, ...p: string[]) => path.join(w.cwd, "data", ...p);
+
+test("an agent writes and commits a person and a couple while a send is read: never asked about as deleted in the app — nor by the plan made again under the lock", opts, async () => {
+  // (the send stands on the research as it is, or on a state before a later change)
+  for (const later of [false, true]) {
+    const { w, ged } = await setUp();
+    try {
+      if (later) await w.ok(["event", "add", "P5", "OCCU", "--value", "mlynář"], PERSON);
+      const sent = () => readGedcom(ged.replace(/(1 REFN P0002\r?\n)/u, "1 DEAT\n2 DATE 1960\n$1"));
+      // the agent's commits, there or not yet: put there by git alone — another process, this one's cache of HEAD not told
+      const states = [head(w)];
+      await w.ok(["person", "add", "Božena /Lhotová/", "--sex", "F"], PERSON);
+      await w.ok(["family", "add", "--partner", "P4", "--partner", "P6"], PERSON);
+      states.push(head(w));
+      await w.ok(["person", "add", "Karel /Lhotský/", "--sex", "M"], PERSON);
+      await w.ok(["family", "add", "--partner", "P3", "--partner", "P7"], PERSON);
+      states.push(head(w));
+      const at = (i: number) => gitIn(w, "reset", "-q", "--hard", states[i]!);
+      at(0);
+      // HEAD asked for, the records read only after the agent's commits
+      const tree = open(w);
+      const planned = planState(tree);
+      assert.equal(planned, states[0]);
+      at(1);
+      const plan = planSync(tree, sent(), "conflict");
+      assert.deepEqual([goneIn(plan), plan.changes.map((c) => c.kind)], [[], ["fact.new"]], `later: ${later}`);
+      assert.equal(tree.readAsOf(planned!), false, "the plan does not hold: made again");
+      assert.equal(tree.readAsOf(head(w)), true);
+      // written between the plan and the lock
+      at(2);
+      tree.withTreeLock(() => {
+        assert.notEqual(planState(tree), planned);
+        const again = planSync(tree, sent(), "conflict");
+        assert.deepEqual([goneIn(again), again.changes.map((c) => c.kind)], [[], ["fact.new"]], `under the lock, later: ${later}`);
+      });
+    } finally {
+      w.cleanup();
+    }
+  }
+});
+
+test("the people read, then the agent commits, then the families read; a record read before its write was taken back: told by the content, never by HEAD", opts, async () => {
+  const { w, was } = await setUp();
+  try {
+    await w.ok(["event", "add", "P5", "OCCU", "--value", "mlynář"], PERSON);
+    const now = head(w);
+    await w.ok(["family", "add", "--partner", "P4", "--partner", "P5"], PERSON);
+    await w.ok(["name", "add", "P1", "Adalbert /Lhottak/"], PERSON);
+    const after = head(w);
+    gitIn(w, "reset", "-q", "--hard", now);
+    const tree = open(w);
+    assert.equal(planState(tree), now);
+    tree.list("person");
+    gitIn(w, "reset", "-q", "--hard", after);
+    const [near, history] = bothWays(() => snapshotAt(tree, was));
+    assert.equal(whole(near), whole(history));
+    // read as it was written and not committed, then taken back: HEAD and the files say nothing of it
+    const file = inData(w, "persons", "P0002.json");
+    const before = fs.readFileSync(file);
+    fs.writeFileSync(file, before.toString("utf8").replace("1885", "1886").replace(/"surname": ?"[^"]+"/u, '"surname":"Lhotecká"'));
+    assert.notDeepEqual(fs.readFileSync(file), before);
+    const other = open(w);
+    const planned = head(w);
+    other.list("person");
+    fs.writeFileSync(file, before);
+    assert.equal(planState(other), planned);
+    assert.equal(other.readAsOf(planned), false);
+    const [a, b] = bothWays(() => snapshotAt(other, was));
+    assert.equal(whole(a), whole(b));
+    assert.doesNotMatch(whole(snapshotAt(other, planned)), /Lhotecká/u);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("the two ways say the same after a send taken back, a return in time, a packed history, an older backup put back, a state the history has not, an uncommitted change", opts, async () => {
+  const { w, was, ged } = await setUp();
+  try {
+    const states = [was];
+    const same = (what: string) => {
+      for (const commit of states) {
+        const [near, history] = bothWays(() => snapshotAt(open(w), commit));
+        assert.equal(whole(near), whole(history), `${what}: ${commit}`);
+      }
+      const text = ged.replace(/(1 REFN P0002\r?\n)/u, "1 DEAT\n2 DATE 1961\n$1");
+      const [near, history] = bothWays(() => planSync(open(w), readGedcom(text), "conflict"));
+      assert.equal(whole(near), whole(history), `${what}: the plan`);
+      return near;
+    };
+    const backup = path.join(w.dir, "backup");
+    fs.cpSync(w.cwd, backup, { recursive: true });
+
+    const file = path.join(w.dir, "z-aplikace.ged");
+    fs.writeFileSync(file, ged.replace(/(1 REFN P0002\r?\n)/u, "1 DEAT\n2 DATE 1960\n$1"));
+    const input = (await w.ok(["sync", file, "--apply", "--json"], PERSON)).json.input as string;
+    states.push(head(w));
+    same("a send written");
+    await w.ok(["sync", "undo", input], PERSON);
+    states.push(head(w));
+    same("the send taken back");
+
+    await w.ok(["person", "add", "Božena /Lhotová/", "--sex", "F"], PERSON);
+    states.push(head(w));
+    const tree = open(w);
+    tree.withTreeLock(() => {
+      applyReturn(tree, planReturn(tree, resolveTarget(tree, was)));
+      tree.commit("Return");
+    });
+    states.push(head(w));
+    same("a return in time");
+
+    gitIn(w, "gc", "-q");
+    same("a packed history");
+
+    const person = inData(w, "persons", "P0001.json");
+    const kept = fs.readFileSync(person);
+    fs.writeFileSync(person, kept.toString("utf8").replace("Vojtěch", "Vojta"));
+    same("a change not committed");
+    fs.rmSync(person);
+    same("a file gone, not committed");
+    fs.writeFileSync(person, kept);
+    fs.writeFileSync(inData(w, "persons", "P0099.json"), kept.toString("utf8").replaceAll("P0001", "P0099"));
+    same("a file of nobody's, not committed");
+    fs.rmSync(inData(w, "persons", "P0099.json"));
+
+    // an older backup put back in the same place: the later states are in no history of it
+    const later = states.at(-1)!;
+    fs.rmSync(w.cwd, { recursive: true, force: true });
+    fs.cpSync(backup, w.cwd, { recursive: true });
+    assert.equal(snapshotAt(open(w), later), undefined);
+    same("a backup put back");
+    const unknown = readGedcom(ged.replaceAll(was, later));
+    assert.equal(unknown.head, later);
+    const [near, history] = bothWays(() => planSync(open(w), readGedcom(ged.replaceAll(was, later)), "conflict"));
+    assert.equal(whole(near), whole(history), "a send of a state not in the history");
   } finally {
     w.cleanup();
   }

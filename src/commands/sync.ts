@@ -677,6 +677,8 @@ register(
       if (writes && sent) tree.withTreeLock(() => mendPortraitKinds(tree));
       const plan = clocked("plan", () => planSync(tree, incoming, edits, { force: !!opts.force, sent, mediaApp, times: planParts }));
       plans++;
+      // what the plan read is that very state (another strom may have committed, or written and taken back, while it read)
+      const read = planned !== undefined && tree.readAsOf(planned);
       // what only the app keeps of its tree (spec 168: its lists, views of the table, portraits' crops): kept as it sent
       // them, whatever else the send brings — never a change shown, numbered or asked; what of it is not written, said
       let appLeft: NotWritten[] = [];
@@ -716,7 +718,7 @@ register(
         // what another process wrote meanwhile counts: the changes again, now that the tree is ours — the ones picked by
         // number must be the ones shown; all of them are what the file brings now. Nothing written meanwhile (the same
         // commit, nothing of data/ or strom.json apart from it): the plan made holds, with the file as it planned it
-        const held = planned !== undefined && planState(tree) === planned;
+        const held = read && planState(tree) === planned;
         const now1 = held ? incoming : clocked("read", () => readTreeFile(file, tree.config.lang, { media: reading }));
         const fresh = held ? plan : clocked("plan", () => planSync(tree, now1, edits as "conflict" | "user", { force: !!opts.force, sent, mediaApp, times: planParts }));
         if (!held) plans++;

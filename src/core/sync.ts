@@ -53,7 +53,7 @@ import { APP_WORDS, appNotedLine, isExhumation, kindOfLabel } from "./labelkind.
 import { StromError, UsageError } from "./errors.ts";
 import { jsonPrivacyOf, privacyOf } from "../gedcom/privacy.ts";
 import * as git from "./git.ts";
-import { now, sourceWrites, Tree, typeOfId, type Op } from "./tree.ts";
+import { blobOf, now, sourceWrites, Tree, typeOfId, type Op } from "./tree.ts";
 import { settledRecord } from "./validate.ts";
 import { verifyConfirm } from "./verify.ts";
 import { ORIGINS_SETTLED } from "./originfix.ts";
@@ -470,7 +470,7 @@ const exact = (s: string | undefined) => (s ? s.normalize("NFC").toLocaleLowerCa
 const cased = (s: string | undefined) => (s ? s.normalize("NFC").replace(/\s+/g, " ").trim() : "");
 /** Christening and baptism are one fact here, as in the import. */
 /** A kind for a comparison: a christening is a baptism; a graduation the Strom app keeps as education (it reads GRAD so, 1130). */
-const kindOf = (k: string) => (k === "CHR" ? "BAPM" : k === "GRAD" ? "EDUC" : k);
+export const kindOf = (k: string) => (k === "CHR" ? "BAPM" : k === "GRAD" ? "EDUC" : k);
 /** A fact for a comparison. An event's label only where nothing else tells it apart: it is in the language of whoever wrote it. */
 export const factKey = (f: SFact) => [kindOf(f.kind), f.date ?? "", exact(f.place), exact(f.value), f.date || f.place ? "" : isExhumation(f) ? "exhumation" : fold(f.label)].join("|");
 /** A name for a comparison: "? /Novák/", "Jan //" and "Jan /?/" are the names the research has. */
@@ -2088,8 +2088,12 @@ export function snapshotAt(tree: Tree, head: string): Snapshot | undefined {
   if (git.runGit(tree.root, ["cat-file", "-e", `${head}^{commit}`]).status !== 0) return undefined;
   // the research as it is now, when that is the state the app was given (most sends): read as it is, not rebuilt from
   // the history (a tree of 2 200 people: 4 s of a send's 7)
+  // (that every record read is that state's is told by its content: an agent may have committed since HEAD was asked)
   const now = git.head(tree.root);
-  if (now && now.startsWith(head.toLowerCase()) && git.changes(tree.root, [...EXPORTED.map((d) => `data/${d}`), "strom.json"]).length === 0) return snapshotOfTree(tree);
+  if (now && now.startsWith(head.toLowerCase()) && git.changes(tree.root, ["strom.json"]).length === 0) {
+    for (const [type, { dir }] of Object.entries(RECORD_TYPES) as [RecordType, { dir: string }][]) if (EXPORTED.includes(dir)) tree.records(type);
+    if (tree.readAsOf(now)) return snapshotOfTree(tree);
+  }
   // a commit never changes: made once a process (a send with sends taken back since compares each of them too)
   const key = `${tree.root}\u0000${head.toLowerCase()}${wholeHistory.on ? "\u0000whole" : ""}`;
   const known = AT.get(key);
@@ -2126,53 +2130,42 @@ function renumberedSnapshot(tree: Tree, snap: Snapshot, key: "id" | "eid"): Snap
 const AT = new Map<string, Snapshot>();
 
 /**
- * The records of data/ the export reads as they were at a commit, made of the ones the tree has now and of those git
- * says are others (a send stands on a state a few commits back: a few files of thousands) — undefined where that is
+ * The records of data/ the export reads as they were at a commit, made of the ones the tree has read and of those that
+ * are others there (a send stands on a state a few commits back: a few files of thousands) — undefined where that is
  * not certain, for whatever reason: then every one is read out of the history (rebuiltAt).
+ *
+ * Which are the same is told by the content each was read of (blobOf), never by what changed between the commit and
+ * HEAD: an agent commits while a send is taken in, and HEAD, the files and what was read of them are then of three
+ * moments — a person it wrote was in the state the app was given, and asked about as deleted there (1222).
  */
 function recordsAt(tree: Tree, head: string): Map<RecordType, [name: string, rec: AnyRecord][]> | undefined {
-  // what this process wrote and did not commit, a dry run's records: not what git compares
-  if (tree.dryRun || tree.touchedFiles().length) return undefined;
-  const now = git.head(tree.root);
-  const dirs = EXPORTED.map((d) => `data/${d}`);
-  if (!now || git.changes(tree.root, dirs).length) return undefined;
-  const r = git.runGit(tree.root, ["diff-tree", "-r", "--no-renames", "--name-status", "-z", head, now, "--", ...dirs]);
-  if (r.status !== 0) return undefined;
-  const parts = r.stdout.split("\0").filter(Boolean);
-  const other = new Map<string, boolean>(); // the path → whether the commit has it
-  for (let i = 0; i + 1 < parts.length; i += 2) other.set(parts[i + 1]!, parts[i] !== "A");
-  // most of the research another: nothing to gain
-  if (other.size > 3000) return undefined;
-  const then = git.showFiles(tree.root, head, [...other].filter(([, had]) => had).map(([f]) => f));
-  const out = new Map<RecordType, [string, AnyRecord][]>();
-  for (const [type, { dir }] of Object.entries(RECORD_TYPES) as [RecordType, { dir: string }][]) {
-    if (!EXPORTED.includes(dir)) continue;
-    const records: [string, AnyRecord][] = [];
-    const held = tree.records(type);
-    let names: string[] = [];
-    try {
-      names = fs.readdirSync(path.join(tree.dataDir, dir)).filter((f) => f.endsWith(".json"));
-    } catch {
-      // a research without any of them
-    }
-    // each file one record of its name (an unreadable one, one git ignores: not certain)
-    if (names.length !== held.size || names.some((f) => !held.has(f.slice(0, -5)))) return undefined;
-    for (const [id, rec] of held) if (!other.has(`data/${dir}/${id}.json`)) records.push([`${id}.json`, rec]);
-    for (const [file, text] of then) {
-      if (!file.startsWith(`data/${dir}/`)) continue;
-      const name = file.slice(dir.length + 6);
-      if (text === undefined || name.includes("/") || !name.endsWith(".json")) return undefined;
-      try {
-        const rec = settledRecord(JSON.parse(text) as AnyRecord);
-        if (`${rec.id}.json` !== name) return undefined;
-        records.push([name, rec]);
-      } catch {
-        return undefined;
-      }
-    }
-    // in the order a folder is read
-    out.set(type, records.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  const blobs = git.blobsAt(tree.root, head, EXPORTED.map((d) => `data/${d}`));
+  if (!blobs) return undefined;
+  const typeOf = new Map((Object.entries(RECORD_TYPES) as [RecordType, { dir: string }][]).filter(([, { dir }]) => EXPORTED.includes(dir)).map(([type, { dir }]) => [dir, type]));
+  const out = new Map<RecordType, [string, AnyRecord][]>([...typeOf.values()].map((type) => [type, []]));
+  const other: { file: string; name: string; type: RecordType }[] = [];
+  for (const [file, blob] of blobs) {
+    const [, dir = "", name = "", ...deeper] = file.split("/");
+    const type = typeOf.get(dir);
+    if (!type || deeper.length || !name.endsWith(".json")) return undefined;
+    const held = tree.records(type).get(name.slice(0, -5));
+    if (held && blobOf(held) === blob) out.get(type)!.push([name, held]);
+    else other.push({ file, name, type });
   }
+  // most of the research another: nothing to gain
+  if (other.length > 3000) return undefined;
+  const then = git.showFiles(tree.root, head, other.map((o) => o.file));
+  for (const { file, name, type } of other) {
+    try {
+      const rec = settledRecord(JSON.parse(then.get(file)!) as AnyRecord);
+      if (`${rec.id}.json` !== name || rec.type !== type) return undefined;
+      out.get(type)!.push([name, rec]);
+    } catch {
+      return undefined;
+    }
+  }
+  // in the order a folder is read
+  for (const records of out.values()) records.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   return out;
 }
 
@@ -6687,7 +6680,7 @@ function writeOlder(tree: Tree, x: Conflict, reason: string): Applied[] {
 
 /** What a change brings, whatever the research does with it: the same edit sent twice is one. */
 /** The kinds of facts every Strom app that names its tree keeps: one gone, the only one of its kind in the file, is deleted there. */
-const APP_KEEPS = new Set(["BIRT", "CHR", "BAPM", "DEAT", "BURI", "MARR", "OCCU", "RESI"]);
+export const APP_KEEPS = new Set(["BIRT", "CHR", "BAPM", "DEAT", "BURI", "MARR", "OCCU", "RESI"]);
 
 /** Why a change is not written that is no reason to try it again: the person's word on it stands or waits, or nothing of the user's is lost. */
 const SETTLED_CODES = new Set<string>(["takenBack", "kept", "person.removed", "conflict.open", "cite.notCarried", "fact.noMatch", "witness.noMarriage", "source.retracted"]);
