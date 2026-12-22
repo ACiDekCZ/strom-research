@@ -4708,7 +4708,7 @@ function planned(
     // taken off it), with its history — changed by the research since, or no state given: only said
     for (const g of notesGone(given, theirs, mine, edited)) {
       const note = { at: g.note.at, was: noteWhole(g.note) };
-      if (unchanged(g.note)) push({ kind: "note.gone", action: "remove", ...owner, text: g.lines.join("\n"), note, noteN: g.n });
+      if (unchanged(g.note)) push({ kind: "note.gone", action: "remove", ...owner, text: g.lines.join("\n"), note, noteN: g.n, gone: true });
       else push({ kind: "note.gone", action: "report", code: "gone", ...owner, text: g.lines.join("\n"), note, noteN: g.n });
     }
   };
@@ -5043,19 +5043,74 @@ function planned(
     const couples = new Set(changes.filter((c) => c.kind === "couple.gone").map((c) => c.family));
     const parentsOf = (snap: Snapshot, child: string) => snap.families.filter((f) => f.partners.length && f.children.map((k) => (snap === incoming ? idOf(k) : k)).includes(child)).map((f) => famKey(snap === incoming ? f.partners.map(idOf) : f.partners));
     const drop = new Set<Change>();
+    // the state both windows of one tree of the app loaded (_STROM_HEAD). The send a copy names (_STROM_SINCE) is the
+    // tree's, not the window's: what another window sent since that state this one may never have loaded — and what it
+    // lacks then is no deletion anyone can be sure of, so it is asked about, never taken away
+    let loaded0: Snapshot | undefined | null = null;
+    const loaded = () => (loaded0 === null ? (loaded0 = incoming.head ? snapshotAt(tree, incoming.head) : undefined) : loaded0);
+    const wasLoaded = (c: Change, g: ConflictGone | undefined): boolean => {
+      const snap = loaded();
+      if (!snap) return false;
+      const fam = c.family ? snap.families.find((f) => f.xref === c.family) : undefined;
+      const own = c.family ? fam : c.person ? snap.persons.get(c.person) : undefined;
+      if (!g) return !!own;
+      // (as it was then: a value another window gave it since is that window's)
+      const fact = c.was?.id ? own?.facts.find((f) => f.id === c.was!.id) : undefined;
+      const part = (f: SFact | undefined) => f?.parts?.find((x) => x.role === c.wasPart?.role && (c.wasPart.person ? x.person === c.wasPart.person : fold(x.name) === fold(c.wasPart.name)));
+      switch (g.what) {
+        case "fact":
+          return !!fact && factKey(fact) === factKey(c.was!);
+        case "detail": {
+          const then = fact ? detailsOf(fact) : {};
+          const now = detailsOf(c.was!);
+          return (g.details ?? []).every((k) => !!then[k] && then[k] === now[k]);
+        }
+        case "part":
+          return !!part(fact);
+        case "child":
+          return !!fam?.children.includes(c.child!);
+        case "relation":
+          return !!fam?.children.includes(c.child!) && JSON.stringify([fam.relations?.[c.child!], fam.relationsBy?.[c.child!]]) === JSON.stringify([ours.families.find((f) => f.xref === c.family)?.relations?.[c.child!], ours.families.find((f) => f.xref === c.family)?.relationsBy?.[c.child!]]);
+        case "partner":
+          return !!fam?.partners.includes(c.person!);
+        case "couple":
+          return !!fam && fam.partners.length === 2 && (ours.families.find((f) => f.xref === c.family)?.facts ?? []).every((f) => fam.facts.some((x) => x.id === f.id));
+        case "name":
+          return !!own && "names" in own && own.names.some((n) => nameKey(n) === nameKey(c.text ?? ""));
+        case "note": {
+          if (c.kind === "note.gone") {
+            const then = new Set((own?.notes ?? []).flatMap((n) => n.split("\n")).map(noteLine));
+            return (c.text ?? "").split("\n").every((l) => then.has(noteLine(l)));
+          }
+          return c.kind === "fact.part.note" ? noteLine(part(fact)?.note ?? "") === noteLine(c.wasPart?.note ?? "") : noteLine(fact?.note ?? "") === noteLine(c.was?.note ?? "");
+        }
+        case "story":
+          return noteLine(own?.story?.text ?? "") === noteLine(c.story?.was?.text ?? "");
+      }
+    };
+    // a note, a name, a story as given: taken off above — unless another window wrote it since
+    if (!sentAgain)
+      for (const c of changes) {
+        if (!c.gone || c.media || c.takenBack || c.kept || (c.action !== "remove" && c.action !== "correct") || !["note.gone", "name.gone", "story.gone", "fact.note", "fact.part.note"].includes(c.kind)) continue;
+        const g = goneOf({ ...c, code: "gone" });
+        if (!g || wasLoaded(c, g)) continue;
+        c.action = "report";
+        c.code = "gone";
+        delete c.gone;
+      }
     for (const c of changes) {
       const person = c.kind === "person.gone";
       if (c.action !== "report" && !(c.kind === "child.relation" && c.gone)) continue;
       const g = person ? undefined : goneOf(c);
       if (!person && !g) continue;
       const owner = c.person ? c.person : c.family;
-      let known = !!since;
+      let known = !!since && wasLoaded(c, g);
       // the state the copy stands on never had it: another window's since, or the research's — said, nobody asked
       let never = false;
       if (person) {
         const had = !!atHead()?.persons.has(c.person!);
         never = !!atHead() && !had;
-        known ||= again.has(c.person!) || (sentIt("persons", c.person!) && had);
+        known ||= again.has(c.person!) || (sentIt("persons", c.person!) && had && wasLoaded(c, g));
       }
       else if (c.kind === "fact.gone") {
         // of a couple deleted whole: with it
@@ -5067,7 +5122,7 @@ function planned(
         const had = c.family ? atHead()?.families.find((f) => f.xref === c.family || famKey(f.partners) === famKey(c.partners ?? []))?.facts : atHead()?.persons.get(owner!)?.facts;
         const at = !!was && !!had?.some((f) => factKey(f) === factKey(was.fact));
         never = !!atHead() && !!was && !at;
-        known ||= again.has(g!.ref) || (at && sentIt("facts", was!.key));
+        known ||= again.has(g!.ref) || (at && sentIt("facts", was!.key) && wasLoaded(c, g));
       } else if (c.kind === "child.gone" || c.kind === "partner.gone") {
         // a child the file gives other parents now is moved to them, not deleted
         if (c.kind === "child.gone" && parentsOf(incoming, c.child!).some((k) => !parentsOf(base!, c.child!).includes(k))) {
@@ -5078,7 +5133,7 @@ function planned(
         const had = atHead()?.families.find((f) => f.xref === c.family);
         const at = c.kind === "child.gone" ? !!had?.children.includes(c.child!) : !!had?.partners.includes(c.person!);
         never = !!atHead() && !at;
-        known ||= again.has(`${c.family}|${c.child ?? c.person}`) || (at && (c.kind === "child.gone" ? sentIt("children", `${famKey(fam?.partners ?? [])}|${c.child}`) : sentIt("persons", c.person!)));
+        known ||= again.has(`${c.family}|${c.child ?? c.person}`) || (at && wasLoaded(c, g) && (c.kind === "child.gone" ? sentIt("children", `${famKey(fam?.partners ?? [])}|${c.child}`) : sentIt("persons", c.person!)));
       } else if (c.kind === "fact.part" && c.family && couples.has(c.family)) {
         drop.add(c);
         continue;

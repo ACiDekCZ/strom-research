@@ -248,6 +248,43 @@ test("a copy with less than half of the people, or with no state it stands on, d
   }
 });
 
+test("two windows of one browser on the same state: what the first added since, the second never loaded — never taken away unasked", opts, async () => {
+  const w = await setUp();
+  try {
+    await used(w);
+    const text = given(w);
+    // the first window: a fact, a cause, a witness, a note, a name, a story, a child of a couple, a person
+    let a = inRecord(text, "P0006", (r) => r.replace("\n1 REFN P0006", "\n1 NAME Petrus /Lhotský/\n1 OCCU kovář\n1 NOTE Přišel z hor.\n1 REFN P0006"));
+    a = inRecord(a, "P0002", (r) => r.replace("\n2 CAUS souchotiny", "\n2 CAUS souchotiny\n2 _WITN Bedřich Lhotský\n3 RELA witness\n2 NOTE Pohřbena doma."));
+    a = inRecord(a, "F0002", (r) => r.replace(/(\n1 MARR[^\n]*)/u, `\n1 CHIL ${xref(a, "P0005")}$1`)).replace("\n0 TRLR", "\n0 @N1@ INDI\n1 NAME Bohumil /Lhoták/\n1 SEX M\n0 TRLR");
+    a = inRecord(a, "P0005", (r) => r.replace("\n1 REFN P0005", "\n1 FAMC @F0002@\n1 REFN P0005"));
+    a = inRecord(a, "P0003", (r) => r.replace("\n1 REFN P0003", "\n1 _STORY\n2 TYPE vypraveni\n2 TEXT Karel byl tkadlec.\n1 REFN P0003"));
+    const first = await send(w, a);
+    assert.equal(first.removed, undefined, JSON.stringify(first.changes));
+    const state = () => {
+      const t = open(w);
+      const live = (r: Person | Family) => ({ facts: r.events.filter((e) => !e.retracted).map((e) => [e.id, e.value, e.cause, e.note, e.participants]), notes: (r.notes ?? []).map((n) => n.text), story: r.story?.text });
+      return [
+        ...t.list<Person>("person").filter((p) => !p.retracted).map((p) => ({ id: p.id, names: p.names.map((n) => `${n.given} ${n.surname}`), ...live(p) })),
+        ...t.list<Family>("family").filter((f) => !f.retracted).map((f) => ({ id: f.id, partners: f.partners, children: f.children, ...live(f) })),
+      ];
+    };
+    const before = state();
+    assert.ok(before.some((x) => "names" in x && x.names.includes("Petrus Lhotský")) && before.some((x) => x.id === "P0010"), JSON.stringify(before));
+    // the second, of the same tree of the app: the send the tree remembers (_STROM_SINCE), its data without any of it
+    const second = await send(w, since(inRecord(text, "P0004", (r) => r.replace("\n1 REFN P0004", "\n1 OCCU švadlena\n1 REFN P0004")), first.intake));
+    assert.equal(second.removed, undefined, JSON.stringify(second.removed));
+    const after = state().map((x) => (x.id === "P0004" ? { ...x, facts: [] } : x));
+    assert.deepEqual(after, before.map((x) => (x.id === "P0004" ? { ...x, facts: [] } : x)), JSON.stringify(second.changes.map((c: any) => [c.kind, c.action, c.text])));
+    assert.ok(waits(w).length > 0, "asked");
+    // what both windows loaded and the second deletes: taken away as ever
+    const third = await send(w, since(inRecord(text, "P0001", (r) => without(r, /^1 OCCU/u)), second.intake));
+    assert.deepEqual(third.removed, [{ what: "fact", person: "P0001", event: "E0002", fact: "OCCU" }], JSON.stringify(third.changes));
+  } finally {
+    w.cleanup();
+  }
+});
+
 test("many people missing at once: nobody taken away unasked, however sure it is the copy had them", opts, async () => {
   const w = await setUp();
   try {
