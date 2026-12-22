@@ -12,6 +12,7 @@ import path from "node:path";
 import http from "node:http";
 import { execFileSync } from "node:child_process";
 import { World, hasGit } from "../helpers.ts";
+import { deletedMany, manyPeople, setUp, withWords } from "./sync-deleted.helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { exportGedcom } from "../../src/gedcom/export.ts";
 import { receiveTree, receivedAll } from "../../src/core/sync.ts";
@@ -29,37 +30,6 @@ const head = (w: World) => execFileSync("git", ["rev-parse", "HEAD"], { cwd: w.c
 const person = (w: World, id: string) => open(w).get<Person>(id)!;
 const family = (w: World, id: string) => open(w).get<Family>(id)!;
 const facts = (r: Person | Family, kind: string) => r.events.filter((e) => e.kind === kind && !e.retracted);
-
-/**
- * Josef (P1: a birth of S1, an occupation of no record, a second name of S1, a second name of none) and Anna (P2: a death
- * of no record, its age and cause), married (F1, no record) with Karel (P3: a christening of S3 with a godfather) and
- * Marie (P4: nothing of a record); Jan (P5: nothing); Marie's marriage with Petr (F2, P6: no record, no child); Tomáš and Eva (P7, P8) with Vít (P9, F3: no record).
- */
-async function setUp(): Promise<World> {
-  const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["source", "add", "Narození Josefa Lhotáka 1812", "--kind", "birth", "--transcript", "Josef, syn Jana Lhotáka."]); // S0001
-  await w.ok(["source", "add", "Křest Karla Lhotáka 1840", "--kind", "baptism", "--transcript", "Karel, syn Josefa Lhotáka."]); // S0002
-  await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M"], PERSON);
-  await w.ok(["event", "add", "P1", "BIRT", "--date", "1812", "--place", "Lhota", "--cite", "S1"], PERSON); // E0001
-  await w.ok(["event", "add", "P1", "OCCU", "--value", "tkadlec", "--date", "1850"], PERSON); // E0002
-  await w.ok(["name", "add", "P1", "Joseph /Lhottak/", "--cite", "S1"], PERSON);
-  await w.ok(["person", "add", "Anna /Lhotecká/", "--sex", "F"], PERSON);
-  await w.ok(["event", "add", "P2", "DEAT", "--date", "1870", "--place", "Lhota", "--age", "55", "--cause", "souchotiny"], PERSON); // E0003
-  await w.ok(["person", "add", "Karel /Lhoták/", "--sex", "M"], PERSON);
-  await w.ok(["event", "add", "P3", "CHR", "--date", "1840", "--place", "Lhota", "--cite", "S2", "--with", "godparent:Matěj Lhotský"], PERSON); // E0004
-  await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F"], PERSON);
-  await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"], PERSON);
-  await w.ok(["person", "add", "Petr /Lhotský/", "--sex", "M"], PERSON);
-  await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", "--child", "P3", "--child", "P4"], PERSON);
-  await w.ok(["event", "add", "F1", "MARR", "--date", "1835", "--place", "Lhota", "--with", "witness:Václav Lhotský"], PERSON); // E0005
-  await w.ok(["family", "add", "--partner", "P6", "--partner", "P4"], PERSON);
-  await w.ok(["event", "add", "F2", "MARR", "--date", "1865", "--place", "Lhota"], PERSON); // E0006
-  for (const [n, s] of [["Tomáš /Lhotský/", "M"], ["Eva /Lhotská/", "F"], ["Vít /Lhotský/", "M"]] as const) await w.ok(["person", "add", n, "--sex", s], PERSON); // P0007–P0009
-  await w.ok(["family", "add", "--partner", "P7", "--partner", "P8", "--child", "P9"], PERSON);
-  return w;
-}
 
 /** The research as the app is given it, in one tree of the app. */
 const given = (w: World, tree = "treeA") => exportGedcom(open(w), { for: "strom", head: head(w), verify: new Map() }).text.replace("1 SOUR STROM_RESEARCH", "1 SOUR STROM").replace(/^(1 _STROM_HEAD .*\r?\n)/mu, `$11 _STROM_APP_TREE ${tree}\n`);
@@ -264,6 +234,91 @@ for (const named of [true, false]) test("59 people deleted in one send with the 
     assert.deepEqual([list.count, list.items.length, list.more], [all.length, all.length, undefined]);
   } finally {
     w.cleanup();
+  }
+});
+
+/**
+ * 59 people, the only trade, the only death and a child's parents deleted in the Strom app 3.40.0, as strom 1.45 left it:
+ * 60 not written, 50 kept — with the file the app itself wrote (test/fixtures/app-deleted), edited further.
+ */
+async function sentByApp(w: World, edit: (t: string) => string = (t) => t, count = 60): Promise<string[]> {
+  await withWords(w);
+  await send(w, given(w).replace(/\n(?=0 TRLR)/u, `\n${manyPeople()}\n`));
+  const people = deletedMany(w);
+  assert.equal(people.length, 59);
+  const at = head(w);
+  const r = await send(w, inRecord(given(w), "P0006", (x) => x.replace("\n1 REFN P0006", "\n1 NOTE Mlynář ve Lhotě.\n1 REFN P0006")));
+  note(w, r.intake, people.slice(0, 50).map((x) => gone("person.gone", { person: x })), count);
+  const kept = path.join(w.cwd, ".strom", "sync", receivedAll(w.cwd).find((x) => x.intake === r.intake)!.keptAs!);
+  const file = fs.readFileSync(path.join(import.meta.dirname, "..", "fixtures", "app-deleted", "3.40.0.ged"), "utf8").replace(/\r\n/gu, "\n");
+  const id = JSON.parse(fs.readFileSync(path.join(w.cwd, "strom.json"), "utf8")).id;
+  fs.writeFileSync(kept, edit(file).replaceAll("@TREE@", id).replaceAll("@HEAD@", at));
+  return [...people.map((x) => `person ${x}`), "fact E0002", "fact E0003", "child P0009"];
+}
+const edited = (t: string, was: string, now: string) => (assert.equal(t.split(was).length, 2, was), t.replace(was, now));
+const listed = async (w: World) => {
+  const list = (await w.ok(["sync", "deleted", "--json"])).json;
+  return [list.count, list.items.length, list.more];
+};
+
+test("the file the app itself sent, 62 deleted: all of them listed — a marriage's note it keeps at the couple, a birth's at the person, what strom says beside a note (its status, the record's words) are no deleted notes", opts, async () => {
+  const w = await setUp();
+  try {
+    const all = await sentByApp(w);
+    assert.deepEqual(whats(w).sort(), [...all].sort());
+    assert.deepEqual(await listed(w), [62, 62, undefined]);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("the file the app itself sent, notes deleted and edited there too: a deleted one is listed (a marriage's, a birth's, a person's), an edited one is not", opts, async () => {
+  const w = await setUp();
+  try {
+    const all = await sentByApp(
+      w,
+      (t) => {
+        t = edited(t, "\n1 NOTE Svatba byla v domě nevěsty.", "");
+        t = edited(t, "\n2 CONT Kmotr v zápise chybí.", "");
+        t = edited(t, "\n1 NOTE Vyučil se ve Lhotě.", "");
+        t = edited(t, "Birth: Rok podle věku při svatbě.", "Birth: Rok podle věku při úmrtí.");
+        return edited(t, "1 NOTE Rodina žila ve Lhotě na gruntu.", "1 NOTE Rodina žila ve Lhotě na chalupě.");
+      },
+      63,
+    );
+    assert.deepEqual(whats(w).sort(), [...all, "note E0007", "note E0008", "note P0003"].sort());
+    assert.deepEqual(await listed(w), [65, 65, undefined]);
+    // the same state sent again with the marriage's note there, at the couple: put back in the app
+    const kept = receivedAll(w.cwd).find((x) => x.notWrittenCount === 63)!.keptAs!;
+    const again = fs.readFileSync(path.join(w.cwd, ".strom", "sync", kept), "utf8").replace("1 NOTE Rodina žila", "1 NOTE Rodina bydlela").replace("\n2 _STROM_EID E0007\n", "\n2 _STROM_EID E0007\n1 NOTE Svatba byla v domě nevěsty.\n");
+    receiveTree(w.cwd, w.env, again, { plan: false });
+    const back = receivedAll(w.cwd).find((x) => x.keptAs !== kept && x.notWrittenCount !== 63 && x.state === "pending");
+    assert.ok(back, JSON.stringify(receivedAll(w.cwd).map((x) => x.state)));
+    const f = path.join(w.cwd, ".strom", "sync", `received-${back.intake}.json`);
+    fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(fs.readFileSync(f, "utf8")), state: "nothing", keptAs: "kept/again.ged" }));
+    fs.writeFileSync(path.join(w.cwd, ".strom", "sync", "kept", "again.ged"), again);
+    assert.ok(!whats(w).includes("note E0007"));
+    assert.ok(whats(w).includes("note E0008"));
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("more found in the file than the send said it did not write: what has a number is listed, the notes only counted; still more, none of it but the count", opts, async () => {
+  const w = await setUp();
+  try {
+    const all = await sentByApp(w, (t) => edited(edited(t, "\n1 NOTE Svatba byla v domě nevěsty.", ""), "\n1 NOTE Vyučil se ve Lhotě.", ""), 61);
+    assert.deepEqual(whats(w).sort(), [...all].sort());
+    assert.deepEqual(await listed(w), [62, 62, 1]);
+  } finally {
+    w.cleanup();
+  }
+  const v = await setUp();
+  try {
+    await sentByApp(v, undefined, 55);
+    assert.deepEqual(await listed(v), [50, 50, 5]);
+  } finally {
+    v.cleanup();
   }
 });
 

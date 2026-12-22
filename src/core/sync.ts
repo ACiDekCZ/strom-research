@@ -779,7 +779,7 @@ const STATUS_WORDS = new Set(["en", "cs", "de", "pl", "sk"].flatMap((l) => (["le
  * theirs missing is the user's deletion.
  */
 const BARE_DROPPED = new Set(["BIRT", "RESI"]);
-function bareFact(f: SFact, family: boolean): boolean {
+export function bareFact(f: SFact, family: boolean): boolean {
   if (family || !BARE_DROPPED.has(f.kind)) return false;
   if (f.date || f.place || f.value || f.label || f.cause || f.age || f.house || f.parts?.length || f.cites?.length) return false;
   if (f.ages && Object.keys(f.ages).length) return false;
@@ -956,7 +956,7 @@ const ALIGN_MAX = 400;
  * Whether a line of the research's note is still somewhere in what a file says of its owner (`there`, one line as
  * noteLine makes it): whole, or its beginning — an app may keep a long note cut short (spec 195: a cut is no removal).
  */
-function stillSaid(there: string, line: string): boolean {
+export function stillSaid(there: string, line: string): boolean {
   if (there.includes(line)) return true;
   const start = [...line].slice(0, STILL_SAID_START).join("");
   return start.length < line.length && there.includes(start);
@@ -964,14 +964,14 @@ function stillSaid(there: string, line: string): boolean {
 /** So many characters of a line's beginning tell it is still there (cut short by the app or not). */
 const STILL_SAID_START = 40;
 
-const STROM_NOTE_LINE = /^(?:source there|date as written|age as written): |^(?:husband|wife) aged /u;
+export const STROM_NOTE_LINE = /^(?:source there|date as written|age as written): |^(?:husband|wife) aged /u;
 
 /**
  * A line the export for the app puts into a fact's note besides the fact's own note, in any language a strom wrote it
  * in (the research's language changed, an older strom's English): the fact's status, a record's words, the ages.
  */
 const EXPORT_SAYS = Object.values(LABELS).map((l) => ({ exact: [l.lead, l.possible].map(noteLine), starts: [`${l.quote}: „`, `${l.age}: `].map((s) => s.normalize("NFC")) }));
-const exportSays = (line: string) => EXPORT_SAYS.some((x) => x.exact.includes(line) || x.starts.some((s) => line.startsWith(s)));
+export const exportSays = (line: string) => EXPORT_SAYS.some((x) => x.exact.includes(line) || x.starts.some((s) => line.startsWith(s)));
 
 /**
  * A fact's note as compared: its lines as compared, none empty, without the labelled details the Strom app writes
@@ -989,7 +989,7 @@ const lineWords = (t: string) => new Set(t.normalize("NFC").toLowerCase().match(
  * Of the research's lines, the one this line is an edit of: at least `share` of the words of the longer of the two in
  * both (a year changed, a name corrected, a word added or taken away), the most of them.
  */
-function closest<T extends { line: string }>(ours: T[], line: string, share: number): T | undefined {
+export function closest<T extends { line: string }>(ours: T[], line: string, share: number): T | undefined {
   const w = lineWords(line);
   let best: T | undefined;
   let most = 0;
@@ -7204,7 +7204,7 @@ function researchPlaces(tree: Tree): Map<string, Place> {
  */
 const UNION_KINDS = new Set(["MARR", "DIV"]);
 
-function keptOnce(owner: { family?: string }, gone: SFact, file: SFact[]): boolean {
+export function keptOnce(owner: { family?: string }, gone: SFact, file: SFact[]): boolean {
   const kind = kindOf(gone.kind);
   return !!owner.family && UNION_KINDS.has(kind) && file.some((f) => kindOf(f.kind) === kind);
 }

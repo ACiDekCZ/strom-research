@@ -27,15 +27,22 @@ import { writeFileAtomic } from "./json.ts";
 import {
   APP_KEEPS,
   backedDeletion,
+  bareFact,
+  closest,
+  exportSays,
+  factNote,
   goneQuestion,
   noteLine,
   factKey,
+  keptOnce,
   kindOf,
   readGedcom,
   receivedAll,
   sameGone,
   snapshotAt,
+  stillSaid,
   storyText,
+  STROM_NOTE_LINE,
   SYNC_INBOX,
   takeAway,
   undoSteps,
@@ -236,7 +243,8 @@ const rests = new Map<string, Rest | null>();
 /**
  * What a send deleted beyond the changes it keeps: what the app was given (the research at the file's state) and the file
  * has no more. Undefined where it cannot be told: the file tidied, the state not in the history, only a part of the tree
- * sent, more of it than the send said it did not write. The facts of a kind the file has nowhere are not of that number:
+ * sent, more of it than the send said it did not write — then without what is told by its words alone (UNSURE_FIRST),
+ * only counted, and nothing where the rest is still more. The facts of a kind the file has nowhere are not of that number:
  * an older strom took such a kind for one the app does not keep and said nothing of them (found by the verifier: one
  * trade and one death deleted with 59 people, all of it only counted).
  */
@@ -247,7 +255,7 @@ function restOf(tree: Tree, r: Received, known: Set<string>): Rest | undefined {
   const file = path.join(tree.root, REST(r));
   try {
     const kept = JSON.parse(fs.readFileSync(file, "utf8")) as { v?: number; gone?: Gone[]; unsure?: number };
-    if (kept.v === 1 && Array.isArray(kept.gone)) return keep(rests, k, { gone: kept.gone, unsure: kept.unsure ?? 0 }) ?? undefined;
+    if (kept.v === 2 && Array.isArray(kept.gone)) return keep(rests, k, { gone: kept.gone, unsure: kept.unsure ?? 0 }) ?? undefined;
   } catch {
     // not looked up yet
   }
@@ -255,18 +263,26 @@ function restOf(tree: Tree, r: Received, known: Set<string>): Rest | undefined {
   const head = sent && headOf(tree, r);
   const given = head ? snapshotAt(tree, head) : undefined;
   const all = sent && given && sent.persons.size >= given.persons.size / 2 ? goneBetween(tree, r, given, sent) : undefined;
-  const gone = all?.gone.filter((g) => !known.has(keyOf(g)));
-  if (!all || !gone || gone.filter((g) => !all.unsaid.has(g)).length > untold(r)) return keep(rests, k, null) ?? undefined;
-  const rest: Rest = { gone, unsure: Math.max(0, Math.min(all.unsure, untold(r) - gone.length)) };
+  if (!all) return keep(rests, k, null) ?? undefined;
+  const found = all.gone.filter((g) => !known.has(keyOf(g)));
+  const over = (gs: Gone[]) => gs.filter((g) => !all.unsaid.has(g)).length > untold(r);
+  let gone = found;
+  for (const what of UNSURE_FIRST) if (over(gone)) gone = gone.filter((g) => g.what !== what);
+  if (over(gone)) return keep(rests, k, null) ?? undefined;
+  const counted = gone.filter((g) => !all.unsaid.has(g)).length;
+  const rest: Rest = { gone, unsure: Math.max(0, Math.min(all.unsure + found.length - gone.length, untold(r) - counted)) };
   if (!tree.dryRun) {
     try {
-      writeFileAtomic(file, JSON.stringify({ v: 1, ...rest }));
+      writeFileAtomic(file, JSON.stringify({ v: 2, ...rest }));
     } catch {
       // a read-only folder: the file is only a help
     }
   }
   return keep(rests, k, rest) ?? undefined;
 }
+
+/** What is left out first where more is found than the send did not write: told by its words, which the app may keep in another shape; a person, a fact, a child has a number. */
+const UNSURE_FIRST: readonly Gone["what"][] = ["note", "story", "name"];
 
 /** What a state had and a file made of it has no more — only what is surely deleted: a fact changed, a child moved to other parents, a couple gone whole are none. */
 function goneBetween(tree: Tree, r: Received, given: Snapshot, sent: Snapshot): Rest & { unsaid: Set<Gone> } {
@@ -275,7 +291,23 @@ function goneBetween(tree: Tree, r: Received, given: Snapshot, sent: Snapshot): 
   let unsure = 0;
   const kindsOf = (all: Iterable<{ facts: SFact[] }>) => new Set([...all].flatMap((x) => x.facts.map((f) => kindOf(f.kind))));
   const kinds = { person: kindsOf(sent.persons.values()), family: kindsOf(sent.families) };
-  const facts = (of: "person" | "family", was: SFact[], now: SFact[]) => {
+  type Says = { said?: string; story?: { text: string } };
+  /**
+   * Of a note the research itself wrote (`text`, of the record), the lines the app was given (`was`) that are nowhere in
+   * what the file says of their owner (`now`): what strom says beside it for the app (a fact's status, a record's words)
+   * is no line of it, and the app keeps a birth's or a marriage's note in the person's or the couple's. One the file has
+   * an edit of is changed, not deleted.
+   */
+  const linesGone = (text: string, was: string, now: string): string[] => {
+    const [had, has] = [noteLine(was), noteLine(now)];
+    const off = text.split(/\n+/).filter((l) => noteLine(l) && had.includes(noteLine(l)) && !stillSaid(has, noteLine(l)));
+    if (!off.length) return [];
+    const fresh = now.split(/\n+/).map(noteLine).filter((l) => l && !had.includes(l));
+    return off.filter((l) => !fresh.some((x) => closest([{ line: noteLine(l) }], x, 0.5)));
+  };
+  const recordOf = (owner: string) => (r.counted ? recordAt<Both>(tree, r.counted, owner) : undefined);
+  const ownLines = (t: string | undefined) => (t ? (factNote(t)?.split("\n") ?? []) : []).filter((l) => !STROM_NOTE_LINE.test(l) && !exportSays(l));
+  const facts = (of: "person" | "family", owner: string, was: SFact[], now: SFact[], said: { was: string; now: string }) => {
     // by its ID; in a file without it (an older app, a fact said anew) by what it says — one of the kind left over may be any of the missing
     const left = now.filter((x) => !x.eid && !x.id);
     const missing: SFact[] = [];
@@ -284,8 +316,16 @@ function goneBetween(tree: Tree, r: Received, given: Snapshot, sent: Snapshot): 
       let same = now.find((x) => x.eid === f.id || x.id === f.id);
       const i = same ? -1 : left.findIndex((x) => factKey(x) === factKey(f));
       if (i >= 0) same = left.splice(i, 1)[0];
-      if (!same) missing.push(f);
-      else if (f.note?.trim() && !same.note?.trim()) out.push({ what: "note", ref: f.id });
+      if (!same) {
+        // (none the sync itself takes as deleted: a further marriage of a couple, a birth of nothing)
+        if (!keptOnce(of === "family" ? { family: owner } : {}, f, now) && !bareFact(f, of === "family")) missing.push(f);
+        continue;
+      }
+      // the whole note of the fact, as the research wrote it (looked up only where a line of it is missing)
+      const given = ownLines(f.note);
+      if (!given.length || linesGone(given.join("\n"), said.was, said.now).length < given.length) continue;
+      const own = ownLines(recordOf(owner)?.events.find((e) => e.id === f.id)?.note);
+      if (own.length && own.every((l) => given.includes(l))) out.push({ what: "note", ref: f.id });
     }
     for (const kind of new Set(missing.map((f) => f.kind))) {
       const lost = missing.filter((f) => f.kind === kind);
@@ -304,11 +344,10 @@ function goneBetween(tree: Tree, r: Received, given: Snapshot, sent: Snapshot): 
       }
     }
   };
-  const words = (owner: string, was: { said?: string; story?: { text: string } }, now: { said?: string; story?: { text: string } }) => {
-    const [had, has] = [noteLine(was.said ?? ""), noteLine(now.said ?? "")];
-    const rec = r.counted && had !== has ? recordAt<Person | Family>(tree, r.counted, owner) : undefined;
-    for (const note of rec?.notes ?? []) {
-      const lines = noteWhole(note).split(/\n+/).filter((l) => noteLine(l) && had.includes(noteLine(l)) && !has.includes(noteLine(l)));
+  const words = (owner: string, was: Says, now: Says) => {
+    const [had, has] = [was.said ?? "", now.said ?? ""];
+    for (const note of (noteLine(had) !== noteLine(has) ? recordOf(owner)?.notes : undefined) ?? []) {
+      const lines = linesGone(noteWhole(note), had, has);
       if (lines.length) out.push({ what: "note", ref: owner, at: note.at, text: lines.join("\n") });
     }
     if (was.story?.text.trim() && !now.story?.text.trim()) out.push({ what: "story", ref: owner, text: storyText(was.story.text) });
@@ -320,8 +359,8 @@ function goneBetween(tree: Tree, r: Received, given: Snapshot, sent: Snapshot): 
       out.push({ what: "person", ref: id });
       continue;
     }
-    facts("person", was.facts, now.facts);
-    for (const n of was.names.slice(1)) if (!now.names.some((x) => plainName(x) === plainName(n))) out.push({ what: "name", ref: id, text: n });
+    facts("person", id, was.facts, now.facts, { was: was.said ?? "", now: now.said ?? "" });
+    for (const n of was.names.slice(1)) if (![...now.names, ...(now.married ?? [])].some((x) => plainName(x) === plainName(n))) out.push({ what: "name", ref: id, text: n });
     words(id, was, now);
   }
   const couple = (f: SFamily) => [...f.partners].sort().join();
@@ -333,8 +372,10 @@ function goneBetween(tree: Tree, r: Received, given: Snapshot, sent: Snapshot): 
     if (!now) continue;
     if (!same.length) for (const p of was.partners) if (!now.partners.includes(p) && sent.persons.has(p)) out.push({ what: "partner", ref: id, person: p });
     for (const c of was.children) if (sent.persons.has(c) && !sent.families.some((f) => f.partners.length && f.children.includes(c))) out.push({ what: "child", ref: id, person: c });
-    facts("family", was.facts, (same.length ? same : [now]).flatMap((f) => f.facts));
-    words(id, was, now);
+    const all = same.length ? same : [now];
+    const says: Says = { said: all.map((f) => f.said ?? "").join("\n"), story: all.find((f) => f.story)?.story };
+    facts("family", id, was.facts, all.flatMap((f) => f.facts), { was: was.said ?? "", now: says.said! });
+    words(id, was, says);
   }
   return { gone: out, unsure, unsaid };
 }
@@ -379,7 +420,9 @@ function fileHas(tree: Tree, snap: Snapshot, g: Gone, owner: string): boolean {
   if (g.ref.startsWith("E")) {
     const e = tree.get<Person | Family>(owner)?.events.find((x) => x.id === g.ref);
     const same = (p ?? f)?.facts.find((x) => x.eid === g.ref || x.id === g.ref || (!x.eid && !x.id && !!e && x.kind === e.kind && foldText(x.date ?? "") === foldText(e.date ?? "") && foldText(x.place ?? "") === foldText(e.place ?? "") && foldText(x.value ?? "") === foldText(e.value ?? "")));
-    return !!same && (g.what !== "note" || noteLine(same.note ?? "") === noteLine(e?.note ?? ""));
+    // (the app keeps a birth's or a marriage's note in the person's or the couple's)
+    const there = noteLine((p ?? f)?.said ?? "");
+    return !!same && (g.what !== "note" || (e?.note ?? "").split(/\n+/).every((l) => stillSaid(there, noteLine(l))));
   }
   switch (g.what) {
     case "child":
