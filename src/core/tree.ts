@@ -219,6 +219,18 @@ export interface Savepoint {
 /** The last operation's time of this process (Tree.stamp). */
 let lastStamp = 0;
 
+/** The facts by number (Tree.facts): `of` each fact's records (one named twice holds it twice), `ids` each record's facts. */
+interface FactIndex {
+  of: Map<string, string[]>;
+  ids: Map<string, string[]>;
+  max: number;
+}
+
+/** The numbers of a record's facts (a person's or a family's; none of any other). */
+const factIds = (r: AnyRecord | undefined): string[] => (r?.type === "person" || r?.type === "family" ? ((r as { events?: { id: string }[] }).events ?? []).map((e) => e.id) : []);
+
+const FACT_NUMBER = /^E(\d+)$/u;
+
 export class Tree {
   readonly root: string;
   readonly config: TreeConfig;
@@ -338,6 +350,13 @@ export class Tree {
     return this.lockDepth > 0;
   }
   private counters: Record<string, number> | undefined;
+  /** What this process last wrote into the counters: another content there is another process's (countersSettled). */
+  private countersWrote: Buffer | undefined;
+  /**
+   * Which person or family holds each fact, the facts of each, and the highest number of one: found once — with the
+   * first fact numbered or written after the records were read afresh (the lock) — and kept up with each write.
+   */
+  private facts: FactIndex | undefined;
 
   /**
    * Run under the tree lock (re-entrant). ID counters are flushed on the way out.
@@ -398,6 +417,7 @@ export class Tree {
     if (this.dryRun) return; // a dry run's own writes live only in memory
     this.cache.clear();
     this.single.clear();
+    this.facts = undefined;
     this.lastSigs.clear();
     this.version++;
     this.epoch++;
@@ -407,10 +427,25 @@ export class Tree {
     // A dry run keeps its counters in memory, so later steps get fresh IDs too.
     if (this.dryRun) return;
     if (this.counters) {
-      this.remember(this.countersFile());
-      writeJson(this.countersFile(), this.counters);
+      const file = this.countersFile();
+      this.countersSettled();
+      this.remember(file);
+      writeJson(file, this.counters);
+      this.countersWrote = contentBefore(file) ?? undefined;
     }
     this.counters = undefined;
+  }
+
+  /**
+   * A command that lets the lock go between its parts (`lock: "sections"`) leaves the counters to other processes
+   * meanwhile: once one of them wrote there, a failure of this command goes back to what that one left, never to before
+   * it — its numbers are taken (K079).
+   */
+  private countersSettled(): void {
+    const file = this.countersFile();
+    if (!this.undo.has(file) || !this.countersWrote) return;
+    const there = contentBefore(file);
+    if (there && !there.equals(this.countersWrote)) this.undo.set(file, there);
   }
 
   /** Record a file's current content before this command changes it. */
@@ -459,6 +494,7 @@ export class Tree {
       this.cache.clear();
       this.single.clear();
     }
+    this.facts = undefined;
     this.lastSigs.clear();
     this.opsNow = sp.opsNow;
     this.counters = sp.counters ? { ...sp.counters } : undefined;
@@ -475,6 +511,7 @@ export class Tree {
     // every file put back that can be, a held one waited for (Windows: an antivirus, a sync tool): the first that could
     // not be is thrown once the others are back
     let failed: unknown;
+    this.countersSettled();
     for (const [file, content] of this.undo) {
       try {
         if (content === null) removeRetrying(file);
@@ -504,6 +541,7 @@ export class Tree {
     this.lineUndo = undefined;
     this.cache.clear();
     this.single.clear();
+    this.facts = undefined;
     this.lastSigs.clear();
     this.touchedOps.clear();
     this.opsNow.clear();
@@ -653,17 +691,89 @@ export class Tree {
   /** Highest ID number present on disk for a record type (guards counter drift). */
   private maxOnDisk(prefix: string): number {
     const type = Object.entries(RECORD_TYPES).find(([, d]) => d.prefix === prefix)?.[0] as RecordType | undefined;
+    if (prefix === "E") return this.factIndex().max;
     let max = 0;
-    const ids: string[] = [];
-    if (type) ids.push(...this.list(type).map((r) => r.id));
-    else if (prefix === "E")
-      for (const t of ["person", "family"] as const)
-        for (const r of this.list(t)) for (const e of (r as { events?: { id: string }[] }).events ?? []) ids.push(e.id);
-    for (const id of ids) {
+    for (const { id } of type ? this.list(type) : []) {
       const n = Number(id.slice(1));
       if (id.startsWith(prefix) && n > max) max = n;
     }
     return max;
+  }
+
+  /** The facts of every person and family (retracted ones too): read once, then kept up by each write. */
+  private factIndex(): FactIndex {
+    if (this.facts) return this.facts;
+    const index: FactIndex = { of: new Map(), ids: new Map(), max: 0 };
+    for (const t of ["person", "family"] as const) for (const r of this.list(t)) this.factsOf(index, r);
+    return (this.facts = index);
+  }
+
+  /** A record's facts put into the index in place of those it had there. */
+  private factsOf(index: FactIndex, r: AnyRecord): void {
+    if (r.type !== "person" && r.type !== "family") return;
+    const was = index.ids.get(r.id);
+    const ids = factIds(r);
+    if (was && was.length === ids.length && was.every((id, i) => id === ids[i])) return;
+    for (const id of new Set(was ?? [])) {
+      const left = (index.of.get(id) ?? []).filter((o) => o !== r.id);
+      if (left.length) index.of.set(id, left);
+      else index.of.delete(id);
+    }
+    for (const id of ids) {
+      const held = index.of.get(id);
+      if (held) held.push(r.id);
+      else index.of.set(id, [r.id]);
+      const n = Number(FACT_NUMBER.exec(id)?.[1] ?? 0);
+      if (n > index.max) index.max = n;
+    }
+    index.ids.set(r.id, ids);
+  }
+
+  /**
+   * The people and families that hold a fact of this number: one — more only where an older strom gave two facts one
+   * number (strom fixes show fact-numbers); one that holds two of it is named twice.
+   */
+  factOwners(id: string): string[] {
+    return [...(this.factIndex().of.get(id) ?? [])];
+  }
+
+  /** The numbers two facts have (factOwners more than one). */
+  sharedFacts(): string[] {
+    return [...this.factIndex().of].filter(([, owners]) => owners.length > 1).map(([id]) => id);
+  }
+
+  /**
+   * A write after which two facts would have one number is refused (K079): what cites the one or changes it would reach
+   * the other. Only a number the write brings in: a record that shares one already is written as before — the research
+   * goes on until it is set right. `from`: a record whose facts this one takes over (a merge), written after it.
+   */
+  private refuseSecondFact(records: { record: AnyRecord; before: () => AnyRecord | undefined }[], from?: string): void {
+    const known = this.facts;
+    const brought: string[] = [];
+    for (const { record, before } of records) {
+      const ids = factIds(record);
+      // the usual write: each fact its own already
+      if (known && ids.every((id) => known.of.get(id)?.length === 1 && known.of.get(id)![0] === record.id) && new Set(ids).size === ids.length) continue;
+      const left = factIds(before());
+      for (const id of ids) {
+        const at = left.indexOf(id);
+        if (at < 0) brought.push(id);
+        else left.splice(at, 1);
+      }
+    }
+    if (!brought.length) return;
+    const { of } = this.factIndex();
+    const writing = new Set(records.map(({ record }) => record.id));
+    for (const id of brought) {
+      const others = (of.get(id) ?? []).filter((o) => o !== from && !writing.has(o));
+      const owners = [...others, ...records.flatMap(({ record }) => factIds(record).filter((x) => x === id).map(() => record.id))];
+      if (owners.length < 2) continue;
+      throw new StromError(`two facts would have the number ${id} (${owners.join(", ")}) — nothing written`, {
+        hint: "strom fixes show fact-numbers   (facts that share a number already are set right there first)",
+        code: "event.number-taken",
+        params: { event: id, owners: owners.join(", ") },
+      });
+    }
   }
 
   /** Allocate the next ID for a prefix. Call inside withTreeLock. */
@@ -672,8 +782,11 @@ export class Tree {
     if (this.lockDepth === 0) throw new StromError("internal: allocate() outside withTreeLock()");
     // Read once per lock, kept in memory, written when the lock is released.
     this.counters ??= readJsonIfExists<Record<string, number>>(this.countersFile()) ?? {};
-    // Counters are authoritative; the disk is scanned only when one is missing.
+    // Counters are authoritative; the disk is scanned only when one is missing (the facts once per lock: factIndex).
     let next = (this.counters[prefix] ?? this.maxOnDisk(prefix)) + 1;
+    // A fact has no file of its own that says its number is taken: always above the highest one there (K079: the
+    // counter left behind by a strom ended while it wrote it).
+    if (prefix === "E") next = Math.max(next, this.factIndex().max + 1);
     // A counter edited by hand must never hand out an ID that is taken.
     const type = typeOfPrefix(prefix);
     if (type) while (fs.existsSync(this.recordPath(type, formatId(prefix, next)))) next++;
@@ -684,7 +797,7 @@ export class Tree {
   /** Preview the next ID without allocating it. */
   peekId(prefix: string): string {
     const counters = this.counters ?? readJsonIfExists<Record<string, number>>(this.countersFile()) ?? {};
-    return formatId(prefix, (counters[prefix] ?? this.maxOnDisk(prefix)) + 1);
+    return formatId(prefix, Math.max(counters[prefix] ?? this.maxOnDisk(prefix), prefix === "E" ? this.factIndex().max : 0) + 1);
   }
 
   // ── writing ────────────────────────────────────────────────────────────
@@ -871,8 +984,11 @@ export class Tree {
     return record.type === "person" || record.type === "family" ? factMarksAfter(this.before(record, input), record, this.personWrites) : record;
   }
 
-  /** Validate and write a record, then log the sealed operation. Call inside withTreeLock. */
-  put(input: AnyRecord, op: { op: string; targets: string[]; summary: string; reason?: string }): void {
+  /**
+   * Validate and write a record, then log the sealed operation. Call inside withTreeLock. `takes`: the record whose facts
+   * this one takes over (a merge) — written without them right after.
+   */
+  put(input: AnyRecord, op: { op: string; targets: string[]; summary: string; reason?: string }, takes?: string): void {
     // a family's husb that names none of its two partners is dropped, never written (B5-a)
     const record = this.settled(input);
     const problems = validateRecord(record);
@@ -882,6 +998,8 @@ export class Tree {
       });
     }
     this.guard(record, input);
+    const facts = record.type === "person" || record.type === "family";
+    if (facts) this.refuseSecondFact([{ record, before: () => this.before(record, input) }], takes);
     const watch = !this.dryRun && Tree.onPut?.types.has(record.type) ? Tree.onPut : undefined;
     const prev = watch ? this.before(record, input) : undefined;
     const file = this.recordPath(record.type, record.id);
@@ -896,6 +1014,7 @@ export class Tree {
     this.version++;
     this.single.set(record.id, record);
     this.cache.get(record.type)?.set(record.id, record);
+    if (facts && this.facts) this.factsOf(this.facts, record);
     watch?.seen(this, prev, record);
   }
 
@@ -931,8 +1050,10 @@ export class Tree {
         throw new UsageError(`invalid ${record.type} ${record.id}: ${problems.map((p) => `${p.path} ${p.message}`).join("; ")}`, { details: problems });
       this.guard(record, input);
       const prev = !this.dryRun && Tree.onPut?.types.has(record.type) ? this.before(record, input) : undefined;
-      return { record, prev, file: this.recordPath(record.type, record.id), content: stringifyCanonical(record) };
+      return { record, input, prev, file: this.recordPath(record.type, record.id), content: stringifyCanonical(record) };
     });
+    const facts = records.filter((r) => r.record.type === "person" || r.record.type === "family");
+    if (facts.length) this.refuseSecondFact(facts.map(({ record, input }) => ({ record, before: () => this.before(record, input) })));
     if (config) config(this.config);
     const cfg = config ? stringifyCanonical(this.config) : undefined;
     this.appendOp({
@@ -949,6 +1070,7 @@ export class Tree {
     for (const r of records) {
       this.single.set(r.record.id, r.record);
       this.cache.get(r.record.type)?.set(r.record.id, r.record);
+      if (this.facts) this.factsOf(this.facts, r.record);
     }
     if (this.dryRun) return;
     for (const r of records) {

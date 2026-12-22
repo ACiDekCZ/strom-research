@@ -25,6 +25,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { refuseShared } from "./sharednumber.ts";
 import type { Citation, Event, Family, Person, Session, Source, Task, TreeConfig } from "./model.ts";
 import { now, VERSION, type Tree } from "./tree.ts";
 import { checkStatus, provesIt } from "./evidence.ts";
@@ -647,6 +648,7 @@ function targetFacts(tree: Tree, target: VerifyTarget): { owners: (Person | Fami
     }
     const id = String(target.fact).trim().toUpperCase();
     if (!/^E\p{N}{4,}$/u.test(id)) throw err(`not a fact ID: ${target.fact}`, "verify.invalid", "a fact's ID: E0001, a name's P0012.N (strom person show <who>)");
+    refuseShared(tree, id);
     for (const owner of liveOwners(tree)) {
       const e = owner.events.find((x) => x.id === id);
       if (!e) continue;
@@ -1153,6 +1155,7 @@ function itemOf(tree: Tree, ref: string, prefix: string): { item: Checked; owner
 function factOf(tree: Tree, ref: string, prefix: string): { event: Event; owner: Person | Family } {
   const id = String(ref).trim().toUpperCase();
   if (!/^E\p{N}{4,}$/u.test(id)) throw err(`not a fact ID: ${ref}`, `${prefix}.invalid`, "a fact's ID: E0001, a name's P0012.N (strom person show <who>)");
+  refuseShared(tree, id);
   for (const owner of [...tree.list<Person>("person"), ...tree.list<Family>("family")]) {
     const event = owner.events.find((e) => e.id === id);
     if (!event) continue;

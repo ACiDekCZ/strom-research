@@ -3,6 +3,7 @@
 // family book after the facts).
 
 import fs from "node:fs";
+import { isSharedNumber } from "../core/sharednumber.ts";
 import { register } from "../cli/registry.ts";
 import { lines, moreLine, paginate, table, truncate } from "../cli/format.ts";
 import { approveStory, discardStoryDraft, restoreStory, retractStory, setStory, findEventOwner } from "../core/actions.ts";
@@ -69,7 +70,8 @@ function restsOn(tree: Tree, v: StoryVersion & { history?: string[] }, history: 
     if (item) return [`  ${f} ${house} ${item.kind}${item.date ? ` ${item.date}` : ""}${item.value ? ` ${truncate(item.value, 80)}` : ""} [${item.status}]`, ...its.map((s) => `      ← ${sourceLine(s)}`)];
     try {
       owner = findEventOwner(tree, f).owner.id;
-    } catch {
+    } catch (e) {
+      if (isSharedNumber(e)) return [`  ${(e as Error).message.replace(/ — nothing done$/u, "")}`];
       return [`  ${f} (no longer exists)`];
     }
     const [id, ...rest] = factLine(tree, f, events).split(" ");

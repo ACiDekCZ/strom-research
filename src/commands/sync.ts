@@ -63,6 +63,7 @@ function skippedWhy(x: Skipped, lang: string): string {
   const name = (id: string | undefined) => (id ? (x.names?.[id] ? `${x.names[id]} [${id}]` : id) : "?");
   if (x.code === "child.parents-exist") return ui(lang, "ui.sync.skip.parents", { person: name(x.params?.person), family: name(x.params?.family) });
   if (x.code === "child.in-family") return ui(lang, "ui.sync.skip.infamily", { person: name(x.params?.person), family: name(x.params?.family) });
+  if (x.code === "event.shared-number") return ui(lang, "ui.sync.skip.shared", { event: x.params?.event ?? "?", facts: x.params?.facts ?? "" });
   return x.why;
 }
 

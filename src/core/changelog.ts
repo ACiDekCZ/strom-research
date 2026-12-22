@@ -603,6 +603,11 @@ export function changeLines(tree: Tree, ops: Op[], subject: string, lang: string
       say(phrase(lang, o.op === "housenumber.fix" ? "log.housenumber.fix" : "log.housenumber.unfix", { n }));
       continue;
     }
+    // two facts of one number told apart by strom's fix (quality/fact-numbers.json)
+    if (o.op === "factnumber.fix") {
+      say(phrase(lang, "log.factnumber.fix", { n: String((o.summary.match(/ → E/gu) ?? []).length) }));
+      continue;
+    }
     // people of houses who are in the tree linked by strom's fix, or off it again (quality/house-people.json)
     if (o.op === "housepeople.fix" || o.op === "housepeople.unfix") {
       const linked = /linked to the tree: (\d+) in /u.exec(o.summary)?.[1];

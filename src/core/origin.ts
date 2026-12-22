@@ -19,6 +19,7 @@
 // `N:P0004:1`, `SEX:P0004`) the Strom file's `3 _REF` carries; `revertImported` takes them back with a part (`date`,
 // `place`, `value`, `given`, `surname`, or the GEDCOM's DATE, PLAC, VAL, GIVN, SURN, SEX).
 
+import { isSharedNumber } from "./sharednumber.ts";
 import type { Citation, Conflict, Event, Family, Name, Person, Sex, Source, ValueOrigin } from "./model.ts";
 import { UsageError } from "./errors.ts";
 import { refuseRemoved } from "./citeorder.ts";
@@ -563,7 +564,8 @@ export function revertImported(tree: Tree, target: { ref: string; person?: strin
     let found: { owner: Person | Family; event: Event };
     try {
       found = findEventOwner(tree, ref);
-    } catch {
+    } catch (e) {
+      if (isSharedNumber(e)) throw e;
       throw revertError("unknown", `no fact ${ref}`);
     }
     const { owner, event: e } = found;

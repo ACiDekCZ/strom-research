@@ -1087,7 +1087,7 @@ function applyChanges(tree: Tree, items: FormChange[], from: "before" | "after")
   const to = from === "before" ? "after" : "before";
   const records = new Map<string, Person | Family>();
   const ownerOf = new Map<string, Person | Family>();
-  for (const o of liveOwners(tree)) for (const e of o.events) ownerOf.set(e.id, o);
+  for (const o of liveOwners(tree)) for (const e of o.events) if (tree.factOwners(e.id).length === 1) ownerOf.set(e.id, o); // two of one number: neither (K079)
   const done: FormChange[] = [];
   let left = 0;
   for (const it of items) {

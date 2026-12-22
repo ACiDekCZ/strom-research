@@ -1,6 +1,7 @@
 // Domain write operations. Every change to the evidence goes through here,
 // under the tree lock, validated and sealed by Tree.put.
 
+import { sharedNumber } from "./sharednumber.ts";
 import { joinEmails } from "./contact.ts";
 import { DirectionExists, UsageError } from "./errors.ts";
 import { workOrder } from "./order.ts";
@@ -658,14 +659,14 @@ export function sameDirection(lines: Research[], focus: string, direction: strin
   return lines.find((x) => x.focus === focus && x.direction === direction && (direction !== "question" || foldText((x.question ?? "").trim().normalize("NFC")) === q));
 }
 
-/** Find the person or family that holds an event. */
+/** Find the person or family that holds an event; refused where two facts have its number (sharedNumber). */
 export function findEventOwner(tree: Tree, eventId: string): { owner: Person | Family; event: Event } {
   const id = eventId.toUpperCase();
-  for (const t of ["person", "family"] as const)
-    for (const r of tree.list<Person | Family>(t)) {
-      const event = r.events.find((e) => e.id === id);
-      if (event) return { owner: r, event };
-    }
+  const owners = tree.factOwners(id);
+  if (owners.length > 1) throw sharedNumber(tree, id, owners);
+  const owner = owners[0] ? tree.get<Person | Family>(owners[0]) : undefined;
+  const event = owner?.events.find((e) => e.id === id);
+  if (owner && event) return { owner, event };
   throw new UsageError(`no event ${eventId}`, { hint: "event IDs are listed in strom person show <who>" });
 }
 
@@ -1212,7 +1213,7 @@ export function mergePersons(tree: Tree, keepId: string, otherId: string, reason
       targets: [keepId, otherId, ...other.events.map((e) => e.id)],
       summary: `${otherId} merged into ${keepId}: ${other.events.length} fact(s), ${other.names.length} name(s)`,
       reason: why,
-    });
+    }, otherId);
     const stub: Person = { ...other, events: [], retracted: { at: now(), reason: `merged into ${keepId}: ${why}` }, mergedInto: keepId, updated: now() };
     tree.put(stub, { op: "person.merge", targets: [otherId, keepId], summary: `${otherId} → ${keepId}`, reason: why });
     const repointed = repoint(tree, otherId, keepId, new Set([keepId, otherId]), { op: "person.merge", reason: why });
@@ -1264,7 +1265,7 @@ export function mergeFamilies(tree: Tree, keepId: string, otherId: string, reaso
       targets: [keepId, otherId, ...partners, ...children.map((c) => c.person)],
       summary: `${otherId} merged into ${keepId}: ${other.children.length} child link(s), ${other.events.length} fact(s)`,
       reason: why,
-    });
+    }, otherId);
     const stub: Family = { ...other, events: [], retracted: { at: now(), reason: `merged into ${keepId}: ${why}` }, mergedInto: keepId, updated: now() };
     tree.put(stub, { op: "family.merge", targets: [otherId, keepId], summary: `${otherId} → ${keepId}`, reason: why });
     const repointed = repoint(tree, otherId, keepId, new Set([keepId, otherId]), { op: "family.merge", reason: why });

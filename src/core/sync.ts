@@ -18,6 +18,8 @@
 // by the user's word. What the app no longer has is only reported. One sync is
 // one input, one source and one commit, and can be undone (strom sync undo).
 
+import { renumber, renumbered, renumberedMade } from "./factnumberfix.ts";
+import { refuseShared } from "./sharednumber.ts";
 import { appResidenceContact, emailOf, gedcomPersonContact, joinEmails, residenceContact, sameEmails, withEmails, type AppResidence } from "./contact.ts";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -1952,13 +1954,33 @@ export function snapshotAt(tree: Tree, head: string): Snapshot | undefined {
   // a commit never changes: made once a process (a send with sends taken back since compares each of them too)
   const key = `${tree.root}\u0000${head.toLowerCase()}`;
   const known = AT.get(key);
-  if (known) return structuredClone(known);
+  if (known) return renumberedSnapshot(tree, structuredClone(known), "id");
   const made = rebuiltAt(tree, head);
   if (made) {
     AT.set(key, structuredClone(made));
     if (AT.size > 4) AT.delete(AT.keys().next().value!);
   }
-  return made;
+  return made && renumberedSnapshot(tree, made, "id");
+}
+
+/** A state from before two facts of one number were told apart (fix fact-numbers), the facts under their numbers now: `id` the research's own, `eid` as the Strom app keeps it. */
+function renumberedSnapshot(tree: Tree, snap: Snapshot, key: "id" | "eid"): Snapshot {
+  const items = renumbered(tree);
+  for (const owner of new Set(items.map((i) => i.owner))) {
+    const person = snap.persons.get(owner)?.facts;
+    if (person) renumber(items, owner, person, key);
+    const couple = person ? undefined : tree.get<Family>(owner);
+    if (couple?.type !== "family") continue;
+    // a couple has no key of its own there: the same partners — changed since: one of them, with the very fact
+    const of = new Set(couple.partners);
+    const its = snap.families.filter((f) => f.partners.length === of.size && f.partners.every((x) => of.has(x)));
+    const mine = items.filter((i) => i.owner === owner);
+    const facts =
+      its.find((f) => f.facts.some((x) => mine.some((i) => x[key] === i.id || x[key] === i.to))) ??
+      snap.families.find((f) => f.partners.some((x) => of.has(x)) && f.facts.some((x) => mine.some((i) => x[key] === i.id && x.kind === i.kind && (x.date ?? "") === (i.date ?? ""))));
+    if (facts) renumber(items, owner, facts.facts, key);
+  }
+  return snap;
 }
 
 /** The research at commits of its history, rebuilt (the last few). */
@@ -3550,6 +3572,8 @@ export function makersOf(tree: Tree): Makers {
     list.push({ name: o.summary.slice(head.length).normalize("NFC"), by: o.by, at: o.at });
     names.set(owner, list);
   }
+  // a fact given a number of its own since (fix fact-numbers): the history knows it under the one it had
+  for (const [id, made] of renumberedMade(tree)) facts.set(id, made);
   // a research born with its origins settled (no settling operation): every write of it says whose it is
   if (since === undefined && tree.config.settled?.includes(ORIGINS_SETTLED)) since = "";
   return { facts, names, ...(since !== undefined ? { since } : {}) };
@@ -3571,13 +3595,15 @@ export function madeByResearch(makers: Makers, of: { fact: string } | { person: 
   return made.by !== "user" || (makers.since !== undefined && made.at > makers.since);
 }
 
-function eventById(tree: Tree, id: string | undefined): Event | undefined {
+/**
+ * A fact by its number. `of`: the person or family it is of, where it is known — two facts may share a number an older
+ * strom gave twice (K079): what only compares takes the one of `of`, what writes refuses the number first (refuseShared).
+ */
+function eventById(tree: Tree, id: string | undefined, of?: string): Event | undefined {
   if (!id) return undefined;
-  for (const o of [...tree.list<Person>("person"), ...tree.list<Family>("family")]) {
-    const e = o.events.find((x) => x.id === id);
-    if (e) return e;
-  }
-  return undefined;
+  const owners = tree.factOwners(id);
+  const owner = of && owners.includes(of) ? of : owners[0];
+  return owner ? tree.get<Person | Family>(owner)?.events.find((x) => x.id === id) : undefined;
 }
 
 const famKey = (partners: string[]) => [...partners].sort().join("+");
@@ -3597,7 +3623,7 @@ export function guardedChange(tree: Tree, c: Change, g: { decidePerson?: boolean
   const guarded = <P extends string>(origin: ValueOrigin<P> | undefined, parts: readonly (P | undefined)[], citations: readonly Citation[] | undefined) =>
     parts.length > 0 && verdictOf(tree, origin, parts, citations, { decidePerson: !!g.decidePerson }).kind === "propose";
   const owner = c.person && !c.person.startsWith("x:") ? tree.get<Person>(c.person) : undefined;
-  const mine = c.was?.id ? eventById(tree, c.was.id) : undefined;
+  const mine = c.was?.id ? eventById(tree, c.was.id, c.family ?? c.person) : undefined;
   switch (c.kind) {
     case "fact.changed":
     case "fact.differs": {
@@ -3715,6 +3741,8 @@ function planned(
       f.partners = f.partners.filter((k) => !removed.has(k));
       f.children = f.children.filter((k) => !removed.has(k));
     }
+  // a copy of the app from before two facts of one number were told apart: the number it keeps is the fact's now
+  renumberedSnapshot(tree, incoming, "eid");
   const ours = timed("ours", () => snapshotOfTree(tree));
   // characters the app's file damaged (an emoji split on a CONC line: U+FFFD U+FFFD) are not the user's edit: put back
   // from the same field of the same record in what the app was given, else in the research now
@@ -3983,7 +4011,7 @@ function planned(
         if (other) {
           // the same person in another role: the user's edit when the research gave it so
           const given = was?.length && baseParts.some((x) => sameWho(x.part, base!, other.part, ours) && x.part.role === other.part.role);
-          const action = !given ? "pick" : recordBacked(tree, eventById(tree, o.id)) ? edits : "correct";
+          const action = !given ? "pick" : recordBacked(tree, eventById(tree, o.id, owner.person ?? owner.family)) ? edits : "correct";
           if (action !== "conflict" || !openClaim(tree, owner.person ?? owner.family, partText(p, incoming)))
             push({ kind: "fact.part", action, ...owner, fact: f, was: o, part: p, wasPart: other.part });
           continue;
@@ -4043,7 +4071,7 @@ function planned(
      */
     const noteDiff = (f: SFact, o: SFact) => {
       if (!o.id || VALUE_KINDS.has(kindOf(o.kind))) return;
-      const e = eventById(tree, o.id);
+      const e = eventById(tree, o.id, owner.person ?? owner.family);
       if (!e || e.retracted) return;
       const linesOf = (t: string | undefined) => (t ? (factNote(t)?.split("\n") ?? []) : []);
       // the research's own lines as the app was given them, gone from the file's note and from all it says of the owner
@@ -4093,7 +4121,7 @@ function planned(
      * the research gave one the file still cites, the user's cancel. Only of an app that reads the main citation.
      */
     const mainDiff = (f: SFact, o: SFact) => {
-      const e = readsMain && o.id ? eventById(tree, o.id) : undefined;
+      const e = readsMain && o.id ? eventById(tree, o.id, owner.person ?? owner.family) : undefined;
       if (!e || e.retracted) return;
       const mine = e.citations.find((c) => c.main)?.source;
       const given = givenOf(o)?.cites?.find((c) => c.main)?.source;
@@ -4116,7 +4144,7 @@ function planned(
      */
     const unciteDiff = (f: SFact, o: SFact) => {
       if (!incoming.head || !was || partial || !o.id) return;
-      const e = eventById(tree, o.id);
+      const e = eventById(tree, o.id, owner.person ?? owner.family);
       const given = givenOf(o);
       if (!e || e.retracted || !given?.cites?.length) return;
       const here = new Set([...(f.cites ?? []), ...(owner.family ? (famCites ?? []) : [])].map((c) => sources.get(c.source) ?? c.source));
@@ -4165,7 +4193,7 @@ function planned(
       for (const b of was ?? []) {
         if (factKey(b) !== k) continue;
         const id = b.id ?? (incoming.head ? givenFactsOf(owner)?.find((g) => factKey(g) === k && !!g.id)?.id : undefined);
-        if (id && !our.some((o) => o.id === id) && eventById(tree, id)?.retracted) return { ...b, id };
+        if (id && !our.some((o) => o.id === id) && eventById(tree, id, owner.person ?? owner.family)?.retracted) return { ...b, id };
       }
       return undefined;
     };
@@ -4182,7 +4210,7 @@ function planned(
       if (!given) return;
       const parts = (["place", "value"] as const).filter((k) => cased(f[k]) !== cased(o[k]) && exact(f[k]) === exact(o[k]) && cased(o[k]) === cased(given[k]) && !!cased(f[k]));
       if (!parts.length) return;
-      const e = eventById(tree, o.id);
+      const e = eventById(tree, o.id, owner.person ?? owner.family);
       if (!e || e.retracted) return;
       const action = recordBacked(tree, e) ? edits : "correct";
       if (action === "conflict" && openConflict(tree, owner.person ?? owner.family, f)) return;
@@ -4215,7 +4243,7 @@ function planned(
         shareDiff(f, paired);
         if (sure) noteDiff(f, paired);
         // facts alike (two events of a year, told apart by their names only) pair loosely: a source any of them cites is no news
-        const fresh = newCites(tree, f, mates, was?.filter((x) => factKey(x) === k) ?? [], sources, owner.family);
+        const fresh = newCites(tree, f, mates, was?.filter((x) => factKey(x) === k) ?? [], sources, owner);
         if (fresh.length) push({ kind: "fact.cite", action: "add", ...owner, fact: { ...f, cites: fresh }, was: paired, reads: fresh.some((c) => reads(c.source)) });
         mainDiff(f, paired);
         unciteDiff(f, paired);
@@ -4227,7 +4255,7 @@ function planned(
         const changed = Object.keys(fd).filter((d) => exact(fd[d]) !== exact(od[d]) && !(bd && exact(fd[d]) === exact(bd[d])));
         if (changed.length) {
           const added = changed.every((d) => !od[d]);
-          const action = added ? "add" : !was ? "pick" : recordBacked(tree, eventById(tree, o.id)) ? (mirror ? "user" : "conflict") : "correct";
+          const action = added ? "add" : !was ? "pick" : recordBacked(tree, eventById(tree, o.id, owner.person ?? owner.family)) ? (mirror ? "user" : "conflict") : "correct";
           if (action !== "conflict" || !openConflict(tree, owner.person ?? owner.family, f)) push({ kind: "fact.detail", action, ...owner, fact: f, was: o });
         }
         continue;
@@ -4247,7 +4275,7 @@ function planned(
         const off = given ? (["date", "place", "value"] as const).filter((k) => !!exact(given[k]) && !exact(f[k])) : [];
         if (off.length) {
           used.add(factKey(less));
-          const action = recordBacked(tree, eventById(tree, less.id)) ? edits : "correct";
+          const action = recordBacked(tree, eventById(tree, less.id, owner.person ?? owner.family)) ? edits : "correct";
           if (action !== "conflict" || !openConflict(tree, owner.person ?? owner.family, f)) push({ kind: "fact.changed", action, ...owner, fact: f, was: less, off });
         }
         continue;
@@ -4270,7 +4298,7 @@ function planned(
           used.add(factKey(sent));
           // set back to what an earlier send wrote (a copy kept from before, or the user's word: the same file), or
           // given a source of the user's since (found on Mac: a citation lost with the value kept): the user decides
-          const asked = sentBefore?.has(`${owned}|${k}`) ? "setBack" : newCites(tree, f, [sent], was.filter((b) => factKey(b) === k), sources, owner.family).length ? "cited" : undefined;
+          const asked = sentBefore?.has(`${owned}|${k}`) ? "setBack" : newCites(tree, f, [sent], was.filter((b) => factKey(b) === k), sources, owner).length ? "cited" : undefined;
           if (!asked) push({ kind: "fact.changed", action: "report", kept: true, code: "sentSince", ...owner, fact: f, was: sent });
           else if (!openConflict(tree, owned, f)) push({ kind: "fact.changed", action: "conflict", asked, ...owner, fact: f, was: sent });
           continue;
@@ -4278,7 +4306,7 @@ function planned(
         const given = was.find((b) => factKey(b) === k);
         const now = our.find((o) => !!o.id && o.id === given?.id);
         // the research changed it since, the user gave it a source of theirs meanwhile: never lost with it, the user decides
-        if (now && newCites(tree, f, [now], [given!], sources, owner.family).length) {
+        if (now && newCites(tree, f, [now], [given!], sources, owner).length) {
           if (owned && !openConflict(tree, owned, f)) push({ kind: "fact.changed", action: "conflict", asked: "cited", ...owner, fact: f, was: now });
           continue;
         }
@@ -4318,7 +4346,7 @@ function planned(
         push({ kind: "fact.changed", action: now ? "conflict" : "add", ...owner, fact: f, ...(now ? { was: now } : {}) });
         continue;
       }
-      const e = eventById(tree, mine.id);
+      const e = eventById(tree, mine.id, owner.person ?? owner.family);
       // what only adds to a record's fact (a place where it has none, a day of its year): added to it, citing the
       // user — no conflict where nothing disagrees
       if (recordBacked(tree, e) && addsTo(mine, f)) {
@@ -5099,7 +5127,7 @@ function planned(
   // a change not written leaves out the sources the user gave its fact too: said with it, never lost in silence
   for (const c of changes) {
     if ((c.action !== "report" && c.action !== "pick") || !c.fact?.cites?.length || c.kind === "fact.main" || c.kind === "fact.uncite") continue;
-    const mine = c.was?.id ? eventById(tree, c.was.id) : undefined;
+    const mine = c.was?.id ? eventById(tree, c.was.id, c.family ?? c.person) : undefined;
     const has = new Set(mine?.citations.map((x) => x.source) ?? []);
     const left = c.fact.cites.filter((x) => !has.has(sources.get(x.source) ?? x.source)).map((x) => x.source);
     if (left.length) c.uncited = [...new Set(left)];
@@ -5199,7 +5227,10 @@ function afterSends(tree: Tree, incoming: Snapshot): { base: Snapshot | undefine
   const only = new Set(of.flat());
   const part = new Map<string, Snapshot | undefined>();
   const partAt = (rev: string) => {
-    if (!part.has(rev)) part.set(rev, rebuiltAt(tree, rev, only));
+    if (!part.has(rev)) {
+      const made = rebuiltAt(tree, rev, only);
+      part.set(rev, made && renumberedSnapshot(tree, made, "id"));
+    }
     return part.get(rev);
   };
   const keysOf = (facts: SFact[] | undefined, kind: string) => (facts ?? []).filter((f) => kindOf(f.kind) === kind).map(factKey).sort().join("\n");
@@ -5726,8 +5757,9 @@ function locatorsAt(tree: Tree, head: string, owner: string | undefined, eventId
   }
 }
 
-function newCites(tree: Tree, f: SFact, ours: SFact[], given: SFact[], sources: Map<string, string>, family?: string): SCite[] {
-  const events = ours.map((o) => (o.id ? eventById(tree, o.id) : undefined)).filter((e): e is Event => !!e);
+function newCites(tree: Tree, f: SFact, ours: SFact[], given: SFact[], sources: Map<string, string>, owner: { person?: string; family?: string }): SCite[] {
+  const { family } = owner;
+  const events = ours.map((o) => (o.id ? eventById(tree, o.id, owner.person ?? owner.family) : undefined)).filter((e): e is Event => !!e);
   if (!events.length) return [];
   const has = new Set([...events.flatMap((e) => e.citations.map((c) => c.source)), ...given.flatMap((g) => (g.cites ?? []).map((c) => c.source))]);
   // a couple: the Strom app keeps one list of the union's sources and gives them back under its marriage (its 3.9) —
@@ -7498,6 +7530,8 @@ export function applySync(
     // one change the research cannot write (found on Windows: a child given parents it has) is left out, said — the
     // rest of the send is written
     try {
+      // a fact whose number another one has too: never the first of the two (K079), left out and said
+      refuseShared(tree, c.was?.id);
       switch (c.kind) {
         case "fact.new":
         case "fact.differs":
@@ -9067,6 +9101,7 @@ export function takeSide(tree: Tree, x: Conflict, side: "user" | "research", rea
     return `${p.id} shown as ${gedcomName(name)}`;
   }
   if (!x.edit) return undefined;
+  refuseShared(tree, x.edit.event);
   const mine = eventById(tree, x.edit.event);
   const owner = x.subject[0];
   if (!mine || mine.retracted || !owner) throw new UsageError(`the fact of ${x.id} (${x.edit.event}) is no longer in the research`, { hint: `strom conflict show ${x.id}` });
@@ -9106,7 +9141,7 @@ function parentsText(tree: Tree, incoming: Snapshot, keys: string[]): string {
  * (an agent, the person by hand) or the value is not the user's (an agent's, a record's).
  */
 export function sentBefore(tree: Tree, event: string): { input: string; client?: AppClient } | undefined {
-  const now = eventById(tree, event);
+  const now = tree.factOwners(event).length === 1 ? eventById(tree, event) : undefined;
   if (!now) return undefined;
   const sends = tree
     .list<SyncInput>("input")
@@ -9459,6 +9494,8 @@ export function undoSync(tree: Tree, input: SyncInput, kept?: UndoKept[]): numbe
   const done = input.sync?.applied ?? [];
   const reason = `sync ${input.id} undone`;
   let n = 0;
+  // which of two facts of one number the send wrote is not known: nothing of it taken back before they are told apart
+  for (const a of done) if (/^E\d+$/u.test(a.id)) refuseShared(tree, a.id);
   for (const a of [...done].reverse()) {
     switch (a.do) {
       case "event.add":

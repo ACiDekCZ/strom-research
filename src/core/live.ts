@@ -1331,6 +1331,7 @@
 // written then (a send, an original) is finished; only new requests need the
 // new secret. Nothing is replaced on a timer.
 
+import { isSharedNumber } from "./sharednumber.ts";
 import { claudeLoginSeen, type LoginSeen } from "./claudedir.ts";
 import { factIn, factNow, settleVerify, verifyCounts } from "./verify.ts";
 import { settleNameStatus } from "./namestatusfix.ts";
@@ -11265,7 +11266,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           let owner: Person | Family;
           try {
             owner = findEventOwner(tree, normId(m[4])).owner;
-          } catch {
+          } catch (e) {
+            // two facts of the number (K079): strom's own refusal, by the command below
+            if (isSharedNumber(e)) return { args: ["event", "revert", normId(m[4]), ...(said ? ["--part", said] : [])] };
             return unknown(`no fact ${m[4]}`);
           }
           if (owner.id !== who && !(owner.type === "family" && owner.partners.includes(who))) return unknown(`${m[4]} is no fact of ${who}`);
