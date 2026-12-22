@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.45.0
 
-*W przygotowaniu: bety do 1.45.0-beta.10. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.45.0-beta.11. Sekcja będzie kompletna z wydaniem.*
 
 - **Odpowiedzi:** pakowanie historii badania ustępuje zapisowi, więc odpowiedź z aplikacji Strom nie czeka już na
   nie minutami; aplikacja Strom i telefon poprawiają odpowiedź na podstawie jej pełnej treści, nie tylko początku

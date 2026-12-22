@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.45.0
 
-*Připravuje se: bety do 1.45.0-beta.10. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.45.0-beta.11. Oddíl bude úplný s vydáním.*
 
 - **Odpovědi:** balení historie výzkumu ustoupí zápisu, takže odpověď z aplikace Strom už na něj nečeká minuty;
   aplikace Strom i telefon opravují odpověď z jejího celého znění, ne jen ze začátku ukázaného v seznamu;

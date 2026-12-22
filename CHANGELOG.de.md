@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.45.0
 
-*In Vorbereitung: die Betas bis 1.45.0-beta.10. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.45.0-beta.11. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Antworten:** das Packen der Historie einer Forschung weicht einem Schreibvorgang, sodass eine Antwort aus der
   Strom-App nicht mehr minutenlang darauf wartet; die Strom-App und das Telefon korrigieren eine Antwort anhand ihres

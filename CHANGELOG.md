@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.45.0
 
-*In preparation: the betas up to 1.45.0-beta.10. The section is complete with the release.*
+*In preparation: the betas up to 1.45.0-beta.11. The section is complete with the release.*
 
 - **Answers:** the packing of a research's history gives way to a write, so an answer from the Strom app no longer
   waits minutes for it; the Strom app and the phone set an answer right from its whole words, not only from the

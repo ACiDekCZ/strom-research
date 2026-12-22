@@ -58,7 +58,9 @@ function writeEvents(w: World, events: [n: number, year: number, kind: string, t
   const source = { title: "Dějiny Lhoty", url: "https://example.org/lhota", checked: "2026-10-01", quote: "1866", sha: "0".repeat(64) };
   c.events = events.map(([n, from, kind, text]) => ({ id: `cz-lhota-${String(n).padStart(4, "0")}`, from, to: from, kind, text: { cs: text, en: text, de: text }, source, by: "x", at: "2026-10-01T00:00:00Z" }));
   c.next = events.length + 1;
-  fs.writeFileSync(file, JSON.stringify(c));
+  // whole, as strom writes it: a bridge looking just now never sees it half written
+  fs.writeFileSync(`${file}.new`, JSON.stringify(c));
+  fs.renameSync(`${file}.new`, file);
 }
 
 /** A tree of Jan Lhoták born at Lhota (mapped, with another name), died at Nová Lhota (not mapped yet). */
@@ -348,21 +350,17 @@ test("bridge: the event history when what GET /history answers changed without a
       [2, 1921, "census", "Sčítání lidu"],
       [3, 1880, "fire", "Požár Lhoty"],
     ]);
-    await waitFor(() => events.slice(n).some((e) => e.event === "history"), "history");
-    // the rev /status says, said by a history event too (the second tree's own write may have been said first, on a slow
-    // runner after the tick above: 1221 CI, test (4) — a budget, never a pace)
-    let now = "";
-    for (let i = 0; i < 100; i++) {
-      now = (await ask(`${info.url}/status`)).body.history.rev;
-      if (events.slice(n).some((e) => e.event === "history" && e.data.rev === now)) break;
-      await new Promise((ok) => setTimeout(ok, 100));
-    }
-    const said = events.slice(n).find((e) => e.event === "history" && e.data.rev === now);
-    assert.ok(said, `/status says the same rev (${now}) as a history event: ${JSON.stringify(events.slice(n))}`);
+    // the rev of the catalog as written now: GET /history works it out at once (/status keeps the one before for
+    // STROM_LIVE_HISTORY_MS); a change before it may be told first, on a slow runner — this one is waited for
+    const written = (await ask(`${info.url}/history`)).body;
+    assert.ok(written.events.some((e: { id: string }) => e.id === "cz-lhota-0003"));
+    const isSaid = (e: { event: string; data: any }) => e.event === "history" && e.data.rev === written.state.rev;
+    await waitFor(() => events.slice(n).some(isSaid), `history ${written.state.rev}`);
+    const said = events.slice(n).find(isSaid)!;
     assert.match(said.data.rev, /^[0-9a-f]{16}$/);
     assert.notEqual(said.data.rev, before);
     assert.equal(events.slice(n).filter((e) => e.event === "change").length, 0, "no commit of this tree");
-    assert.ok((await ask(`${info.url}/history`)).body.events.some((e: { id: string }) => e.id === "cz-lhota-0003"));
+    assert.equal((await ask(`${info.url}/status`)).body.history.rev, said.data.rev, "/status says the same rev");
     // a commit of this tree: its change, no history event of it
     const m = events.length;
     await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F"]);

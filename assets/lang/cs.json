@@ -2597,6 +2597,7 @@
   "ui.error.read.type.hint": "soubor uložit jako JPEG (umí to každý prohlížeč obrázků)",
   "ui.error.read.page": "{file} má {pages, plural, one {jednu stranu} few {# strany} other {# stran}}, strana {page} v něm není",
   "ui.error.read.page.hint": "strana od 1 do {pages}",
+  "ui.error.thumb.webp": "{file}: obrázek WebP se na tomto počítači nepodařilo převést, náhled proto není – originál zůstává beze změny",
   "ui.error.adopt.none": "tento výzkum na žádný strom nečeká",
   "ui.error.tree.unknown": "žádný rodokmen „{name}“ tu není",
   "ui.error.tree.unknown.hint": "rodokmeny, které tu jsou: strom trees",

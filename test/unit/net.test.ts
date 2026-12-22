@@ -51,11 +51,32 @@ test("net: a pause between requests to one host, the strom user agent", async ()
   const srv = await server();
   const dir = tmp();
   const waits: number[] = [];
-  for (let i = 0; i < 3; i++) assert.equal((await politeGet(`${srv.base}/ok`, opts(dir, waits))).body.toString(), "ok");
-  assert.equal(waits.length, 2, "no pause before the first request");
-  assert.ok(waits.every((w) => w > DEFAULT_PACE.minIntervalMs - 200 && w <= DEFAULT_PACE.minIntervalMs), waits.join(","));
+  const started: number[] = [];
+  // a clock of the test's own, moved only by the pauses (and by hand below): how long the runner takes changes nothing
+  let clock = Date.UTC(2026, 10, 18, 12);
+  const get = () =>
+    politeGet(`${srv.base}/ok`, {
+      ...opts(dir, waits),
+      now: () => clock,
+      sleep: async (ms) => {
+        waits.push(ms);
+        clock += ms;
+      },
+      onRequest: () => void started.push(clock),
+    });
+  const pause = DEFAULT_PACE.minIntervalMs;
+  for (let i = 0; i < 3; i++) assert.equal((await get()).body.toString(), "ok");
+  assert.deepEqual(waits, [pause, pause], "the whole pause before each request but the first");
+  assert.deepEqual(started.map((t) => t - started[0]!), [0, pause, 2 * pause], "the requests go out a pause apart");
+  // the time since the last request counts: only the rest of the pause, none once it is over
+  clock += 600;
+  await get();
+  clock += pause;
+  await get();
+  assert.deepEqual(waits.slice(2), [pause - 600]);
+  assert.deepEqual(started.slice(3).map((t) => t - started[2]!), [pause, 2 * pause]);
   assert.ok(srv.agents.every((a) => a === USER_AGENT));
-  assert.equal(hostState(dir, "127.0.0.1").recent.length, 3, "shared state on disk");
+  assert.equal(hostState(dir, "127.0.0.1", clock).recent.length, 5, "shared state on disk");
   await srv.close();
 });
 
