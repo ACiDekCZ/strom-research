@@ -611,7 +611,7 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
     const work = async (): Promise<Result> => {
       // Never write on top of data that was changed outside strom.
       // (a command that locks only while it writes looks under the lock too: another strom may be in the middle of a write)
-      if (!writes && def.tree && !hook) settleCut(ctx.tree());
+      if (!writes && def.tree && !hook) settleCut(() => ctx.tree());
       if (writes && def.tree) def.lock === "sections" ? ctx.tree().withTreeLock(() => assertIntact(ctx.tree())) : assertIntact(ctx.tree());
       // a task another's session holds, or a session taken over from the one writing (spec 127): refused before the command,
       // a dry run too (fencing only reads) — it says what the real one would, never "done" where that is refused

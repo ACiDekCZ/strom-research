@@ -678,10 +678,12 @@ export function writableUnasked(tree: Tree): boolean {
 /**
  * A write ended by force between its files (Tree.finishCut) brought to its end and committed before a command that only
  * reads: strom check and strom verify say nothing of it. Left to the next write while somebody holds the lock, where the
- * folder cannot be written, on another computer's seal. Never throws.
+ * folder cannot be written, on another computer's seal. Never throws, also where the research does not open (a newer strom's:
+ * the command itself says so, or goes on without it as the bridge does).
  */
-export function settleCut(tree: Tree): void {
+export function settleCut(open: () => Tree): void {
   try {
+    const tree = open();
     if (tree.dryRun || !fs.existsSync(tree.cutFile) || !tree.key || liveHolder(tree.treeLockFile)) return;
     tree.withTreeLock(() => {
       if (writableUnasked(tree)) tree.commit("A write that ended between its files, brought to its end");
