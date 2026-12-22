@@ -72,8 +72,9 @@ export function makeThumb(root: string, file: string, sha: string, px: number, e
     } catch (e) {
       // no converter here, or one that cannot convert it (a TIFF compressed in a way strom does not read, as LZMA):
       // no preview of this kind here, the app shows its icon
+      // (a person reads of a WebP its own sentence, not what the converter said: ui.error.thumb.webp)
       const code = e instanceof StromError ? "thumb.type" : "thumb.failed";
-      throw new StromError(`${name}: no preview — ${e instanceof Error ? e.message : String(e)}`, { code, params: { kind } });
+      throw new StromError(`${name}: no preview — ${e instanceof Error ? e.message : String(e)}`, { code, params: { kind, file: name }, ...(kind === "webp" && code === "thumb.type" ? { textCode: "thumb.webp" } : {}) });
     }
   };
   let out: Uint8Array;

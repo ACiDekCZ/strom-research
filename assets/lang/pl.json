@@ -2597,6 +2597,7 @@
   "ui.error.read.type.hint": "zapisanie pliku jako JPEG (potrafi to każda przeglądarka obrazów)",
   "ui.error.read.page": "{file} ma {pages, plural, one {jedną stronę} few {# strony} many {# stron} other {# stron}}, strony {page} w nim nie ma",
   "ui.error.read.page.hint": "strona od 1 do {pages}",
+  "ui.error.thumb.webp": "{file}: obrazu WebP nie udało się przekształcić na tym komputerze, dlatego nie ma podglądu – oryginał pozostaje bez zmian",
   "ui.error.adopt.none": "to badanie nie czeka na żadne drzewo",
   "ui.error.tree.unknown": "nie ma tu drzewa „{name}”",
   "ui.error.tree.unknown.hint": "drzewa, które tu są: strom trees",

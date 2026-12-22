@@ -2597,6 +2597,7 @@
   "ui.error.read.type.hint": "die Datei als JPEG speichern (jeder Bildbetrachter kann das)",
   "ui.error.read.page": "{file} hat {pages, plural, one {eine Seite} other {# Seiten}}, keine Seite {page}",
   "ui.error.read.page.hint": "eine Seite von 1 bis {pages}",
+  "ui.error.thumb.webp": "{file}: das WebP-Bild ließ sich auf diesem Computer nicht umwandeln, daher gibt es keine Vorschau – das Original bleibt unverändert",
   "ui.error.adopt.none": "diese Forschung wartet auf keinen Stammbaum",
   "ui.error.tree.unknown": "keinen Stammbaum „{name}“ gibt es hier",
   "ui.error.tree.unknown.hint": "die Stammbäume hier: strom trees",

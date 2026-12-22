@@ -2396,6 +2396,7 @@ export const UI = {
   "ui.error.read.type.hint": "the file saved as JPEG (any image viewer can)",
   "ui.error.read.page": "{file} has {pages, plural, one {one page} other {# pages}}, no page {page}",
   "ui.error.read.page.hint": "a page from 1 to {pages}",
+  "ui.error.thumb.webp": "{file}: a WebP picture could not be converted on this computer, so it has no preview — the original stays as it is",
   "ui.error.adopt.none": "this research waits for no tree",
   "ui.error.tree.unknown": "no tree \"{name}\"",
   "ui.error.tree.unknown.hint": "strom trees",

@@ -428,3 +428,33 @@ test("a preview of a TIFF neither strom nor the system's converter reads: 415 th
     w.cleanup();
   }
 });
+
+// found on Windows 2026-12-22: a person's Czech research said of a WebP "could not be converted for reading: Exception
+// calling "Wait" with "1" argument(s)…"
+test("a WebP this computer does not convert: a person reads a sentence in the research's language, a program the same code", opts, async () => {
+  const w = new World();
+  await w.ok(["setup", "--yes"]);
+  await w.ok(["init", "Archiv", "--mode", "archive"]);
+  w.cwd = w.treeDir("Archiv");
+  const bin = path.join(w.dir, "converters");
+  fs.mkdirSync(bin);
+  for (const c of ["sips", "magick", "dwebp"]) fs.writeFileSync(path.join(bin, c), "#!/bin/sh\necho 'Exception calling \"Wait\" with \"1\" argument(s)' >&2\nexit 1\n", { mode: 0o755 });
+  w.env.PATH = `${bin}${path.delimiter}${w.env.PATH ?? process.env.PATH ?? ""}`;
+  const webp = read("pic.webp");
+  const file = path.join(w.dir, "Lhota – Žofie.webp");
+  fs.writeFileSync(file, webp);
+  await w.ok(["intake", file]);
+  const args = ["media", "thumb", sha(webp), "--px", "128"];
+  const program = await w.run([...args, "--json"]);
+  assert.equal(program.json.code, "thumb.type", program.out);
+  const said: Record<string, RegExp> = { cs: /obrázek WebP se na tomto počítači nepodařilo převést.*originál zůstává/u, en: /a WebP picture could not be converted on this computer.*the original stays/u, de: /WebP-Bild ließ sich auf diesem Computer nicht umwandeln.*das Original bleibt/u, pl: /obrazu WebP nie udało się przekształcić.*oryginał pozostaje/u };
+  const config = path.join(w.cwd, "strom.json");
+  for (const [lang, text] of Object.entries(said)) {
+    fs.writeFileSync(config, JSON.stringify({ ...JSON.parse(fs.readFileSync(config, "utf8")), lang }, null, 2));
+    const r = await w.run(args);
+    assert.notEqual(r.code, 0);
+    assert.match(r.err, text, lang);
+    assert.doesNotMatch(r.err + r.out, /Exception/u, lang);
+  }
+  w.cleanup();
+});
