@@ -49,6 +49,9 @@ export function sourceCallNumber(s: Pick<Source, "callNumber">, recordset: Pick<
 
 // Not a letter, mark or digit before a word: where a word starts in any script (never \b, which knows ASCII only).
 const START = "(?<![\\p{L}\\p{M}\\p{N}])";
+const OF_WORD = /^[\p{L}\p{M}\p{N}]/u;
+/** The character before a place of a text, whole (never half of a pair; an expression ending in $ misses those in V8). */
+const before = (t: string, i: number) => (/^[\uDC00-\uDFFF]/.test(t.slice(i - 1, i)) && i > 1 ? t.slice(i - 2, i) : t.slice(Math.max(0, i - 1), i));
 // A number, a folio's side (r, v, recto, verso) right after it or after one space, and a range of them.
 const SIDE = "(?:\\s?(?:recto|verso|[rv])(?![\\p{L}\\p{M}\\p{N}]))?";
 // A number never goes on with a letter: "Pag. 1ma" (the first) is no page 1, "fol. 12a" no folio 12.
@@ -123,12 +126,15 @@ function cut(text: string, p: Part): string {
 }
 
 /** Whether a text says a part word by word (folded, a whole word: "fol. 1" is not in "fol. 12"). */
-function says(text: string, what: string): boolean {
+export function says(text: string, what: string): boolean {
   const t = foldText(text);
   const w = foldText(what);
   if (!w) return false;
-  const escaped = w.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-  return new RegExp(`${START}${escaped}(?![\\p{L}\\p{M}\\p{N}])`, "u").test(t);
+  // (found by its text, the characters around it looked at: an expression made for each of a research's sources took a second)
+  for (let i = t.indexOf(w); i >= 0; i = t.indexOf(w, i + 1)) {
+    if (!OF_WORD.test(before(t, i)) && !OF_WORD.test(t.slice(i + w.length, i + w.length + 2))) return true;
+  }
+  return false;
 }
 
 /**

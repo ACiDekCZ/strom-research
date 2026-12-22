@@ -217,6 +217,17 @@ Arten von Fragen: **Wo liegt** (Kandidaten), **Widerspruch der Lage** (die Lage 
     **Aus der Karte gewählt** und **In der Forschung entschieden** („Von einem Menschen gesetzte oder gewählte
     Positionen (n) bleiben: die nur einzeln oder mit Alle beibehalten.“).
 
+- **Ab App 3.40.0 (Forschung 1.45.0):**
+  - eine Frage zu einem Ort sagt, wen und welche Jahre ihre Angaben betreffen: „Betrifft 4 Personen · 1890–1935“, bei
+    einer Person „Betrifft die Person“ mit ihrem Namen als Link. Die Forschung sendet Personen und Jahre getrennt; mit
+    einer älteren Forschung gibt es die Zeile nicht;
+  - das Packen der Forschungsgeschichte weicht dem Schreiben, sodass eine Antwort nicht minutenlang darauf wartet;
+  - ist die Forschung trotzdem beschäftigt und sagt womit, zählt die Schaltfläche herunter („Erneut in 4 s“), unter
+    dem Kandidaten steht „Die Forschung ist beschäftigt: andere Antwort. Die Antwort wird von selbst erneut
+    gesendet.“, und dieselbe Antwort geht von selbst erneut hinaus, sobald die Forschung es zulässt, höchstens 2 Min.
+    lang. Ohne Angabe, was die Forschung hält (ältere Forschung), lehnt die App die Antwort wie bisher ab.
+
+<!-- zdroj 3.40.0: app:cf4aa826 (placeAboutOne, placeAboutMany z persons/years/person), 5633def2, b3c13976 (holding → busyWaitLine, busyRetrying, znovu sama nejvýš 2 min; bez holding jako dřív), 4f6643f5 · research:f29cb7ae waiting.place.persons (on prázdné, persons, person, years), a1e478d0, 6e0491b3 (zámek kompaktace ustoupí zápisu, 503 s holding, busy.holding) · CHANGELOG.cs.md 3.40.0 „Práce s výzkumem“, výzkum 1.45.0 „Odpovědi bez čekání“ -->
 <!-- zdroj: research:src/commands/placeid.ts:345 answer (person only) · research:src/core/placeid.ts PLACE_TAKES, answerOne ~:1195 · research:src/core/waiting.ts:395–420 (v1.25.2) wait.group.places · research:src/cli/menu-waiting.ts:523–560 · app:src/waiting-places.ts placeQuestionChoices :40, bulkAcceptable :140, bulkKeepable, placeAreas · app:src/strings.ts waiting.* · app CHANGELOG.cs.md 3.22.0 · 1.26.0: research:src/core/placeid.ts answerOne (first: locating.by person vynechá; unknown u conflict a form), cs.json ui.wait.place.unknown/none (commit fe59fb40) · app:src/waiting-places.ts PLACES_UNKNOWN_ALL_SINCE, ui/waiting-places-ui.ts:645 take first -->
 <!-- zdroj 3.37.0: app:9bf77959 (ověřeno na 9acab771) src/waiting-places.ts conflictOrigin (geoOrigin, originOfBy), isHandConflict (isPersonOrigin), bulkAcceptable · src/ui/waiting-places-ui.ts (who, candBadge, handNote, odznak zdroje) · strings.ts waiting.who, candBadge, handNote, places.research.pvHand -->
 

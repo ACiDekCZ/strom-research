@@ -511,10 +511,47 @@ The app in a gift ([A7.9](A7-book-pages-and-export.md#A7.9)) always opens in vie
   **Recommended to look at (n)** in the **More** sheet): a panel of the recommended people and a tour through them
   ([A11.11.5](A11-lists-of-people.md#A11.11.5)). In the Gift the people have their relationship to the recipient.
   Lists for work are not visible in view mode.
+- **From app 3.40.0:** a file in view mode starts with the recipient's introduction instead of the welcome
+  ([A9.9.4](#A9.9.4)).
 
 <!-- zdroj 3.39.0: app:da1e3412, 3b635a9e src/ui/person-list-alert-ui.ts (recommend jen isBrowse), src/gift-alerts.ts relations · strings.ts lists.alert.recommend, recommendRow · dirigent:spec/189 K1.7 -->
 <!-- zdroj 3.37.0: app:001ec1a6 (režim prohlížení: značky jako v úpravách, bublina bez akcí), app:3ccfe6ca DataManager.fileReliability, app:c87c1c87 DataManager.fileShielded · dirigent:spec/167 §4 -->
 <!-- zdroj: app:37a1d381 src/types.ts EmbeddedDataEnvelope.viewMode, src/data.ts handleEmbeddedData browseFromFile, importAllEmbeddedTrees keepBrowse · 539a937f src/export.ts buildFocusAppBlob (viewMode: true vždy), exportApp, exportFocusAsApp, exportAllAsApp viewMode · src/ui/encryption-ui.ts setupExportViewMode (jen html a ne quick, vždy aria-checked false), readExportViewMode · src/ui/import-export.ts · src/ui/gift-tree-ui.ts review.appBrowse (část app) · src/ui/share-ui.ts syncShareWelcomeBrowse · src/ui/app-mode.ts initViewMode (isBrowseFromFile → bez showViewModeBanner), stayWithFile (showExistingExportDialog), importAsNew · src/ui/browse-mode-ui.ts leaveBrowse, saveBrowseFileHere, showBrowseEditHint · index.html body.browse-mode.browse-file (#unsaved-copy-indicator, #file-link-indicator) · 2a20cbd5 tree-management.ts isSourcesMenuOffered + vw-file-row (Prameny i v souboru), bottom-sheet.ts showMoreMenuSheet sheet-stats (viewMode && browse), index.html body.view-mode.browse-file .vw-file-row · strings.ts viewMode.exportSwitch, exportHint, localOnly, offToastLocal, saveHere, goOnline, banner, share.welcomeBrowse, welcomeEdit, welcomeView, giftTree.review.appBrowse, viewMode.existingTitle · dirigent:spec/153 K2.1, K2.3 -->
+
+<a id="A9.9.4"></a>
+### A9.9.4 The recipient's introduction
+
+A file in view mode (the app from the Gift, saved HTML with **Open in view mode**) shows at its first opening, in the
+window of the former welcome, an introduction: what the tree offers and where to start.
+
+- **Contents:** at the top the recommended lists with their tours ([A11.11.5](A11-lists-of-people.md#A11.11.5));
+  then **What to look at**: the map (the tree has places), the timeline (the tree has years), houses (the tree has
+  a numbered house), the fan of the person in focus and the tree overview with the largest family lines, each with
+  **View ›**, which closes the introduction and opens the view; **How the tree reads** with small cards of the person
+  in focus and their parents; **What works here** (**Person**, **Search** with **View ›**, **Photos and documents**,
+  **For the family**). Under the buttons how the tree moves, that nothing changes here by mistake and where changes
+  stay, with a link into the help; in a file from the Gift also **The package's start page ›**.
+- **Buttons:** the main **Browse**. With the giver's name or message the introduction has the welcome's header
+  (giver, message) and also **Add what I know** ([A9.9.3](#A9.9.3)). A reply, a newer version and a tree already in
+  the browser keep their own dialogs.
+- **Once:** that the introduction was seen is remembered by the browser for the file (by its export, otherwise by
+  its address); when the browser allows nothing to be saved, the introduction shows every time. A link with `#tour=`
+  goes straight into the tour, without the introduction, and does not count the introduction as seen
+  ([A11.11.6](A11-lists-of-people.md#A11.11.6)).
+- **Again:** the **Actions** menu (⋯) has in view mode the row **Introduction**, with the giver's name or message
+  **Introduction and message**; in a file as the first row, in one's own app right under the view mode switch. It is
+  also in the eye's bubble and on a phone in the state sheet under **Edit** and in the **More** sheet at
+  **Recommended to look at**. A reopened introduction has **Close** and ×, never **Add what I know**; after closing,
+  the focus returns to where it was opened from.
+- **Phone:** the introduction fills the screen, the buttons side by side at the bottom, the message collapsed to 4
+  lines with **Whole message**; the Back button closes it. In landscape two columns. On a touch device the targets
+  are at least 44 px.
+- **Limits:** only in view mode; in editing the menu has no row **Introduction**.
+- **Controls:** a file in view mode; **Actions** (⋯) → **Introduction** / **Introduction and message**; on a phone
+  **More**.
+- **Since:** app 3.40.0
+
+<!-- zdroj: app:06caefdd src/browse-start.ts (model: seznamy, mapa jen s místy, časová osa s roky, domy s domem s číslem, vějíř, přehled; viděno podle exportId, jinak adresy, localStorage, jinak sessionStorage, odmítnuto obojí = pokaždé; tourHashScope), src/ui/browse-start-ui.ts (okno uvítání, Prohlížet hlavní, Doplnit, co vím jen s podpisem nebo vzkazem, Zavřít při znovuotevření, nápověda, coverHome jen na file:), src/ui/share-ui.ts (odpověď, novější verze, existující strom beze změny) · app:679f9aac (⋯ Úvod / Úvod a vzkaz jen v režimu prohlížení, v souboru první řádek, ve vlastní aplikaci pod přepínačem; Více, bublina oka, list stavu; Zavřít a ×, fokus zpět; telefon ≤ 640 celá obrazovka, vzkaz 4 řádky, Zpět zavře; na šířku dva sloupce; 44 px) · test browse-start.test.ts, browse-intro-menu.test.ts · strings.ts browseStart.* (secLook, secRead, secCan, show, personTitle, searchTitle, mediaTitle, familyTitle, help, fullMessage, menuIntro, menuIntroMsg, coverHome), share.welcomeBrowse, welcomeEdit · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ · dirigent:prace/1221-app-darek-pruvodce (ZADANI_DEV_uvod-obdarovaneho.md) -->
 
 <a id="A9.10"></a>
 ## A9.10 Search of the tree

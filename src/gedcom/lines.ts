@@ -33,9 +33,18 @@ export function clipChars(text: string, n: number): string {
   return out;
 }
 
+// Text of letters and signs that never join another (Latin composed, the usual punctuation): each its own character —
+// most of what a research says, told apart without the segmenter (an export's texts took half of its time in it).
+const PLAIN = /^[\u0020-\u007E\u00A0-\u00AC\u00AE-\u02FF\u2010-\u2027\u2030-\u205E]*$/;
+
+/** The characters of a text as a reader sees them. */
+export function charactersOf(text: string): string[] {
+  return PLAIN.test(text) ? text.split("") : Array.from(graphemes.segment(text), (g) => g.segment);
+}
+
 /** Split one paragraph into chunks of at most `bytes`, never cutting next to a space. */
 export function splitParagraph(text: string, bytes: number): string[] {
-  const parts = Array.from(graphemes.segment(text), (g) => g.segment);
+  const parts = charactersOf(text);
   const out: string[] = [];
   // inside an escaped "@@": an odd run of "@" before the cut (readers unescape line by line)
   const inEscape = (cut: number) => {

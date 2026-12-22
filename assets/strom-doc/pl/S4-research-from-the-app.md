@@ -1372,6 +1372,10 @@ w aplikacji, a co tylko w badaniu, mówi [R6.5](R6-awaiting-action.md#R6.5).
     usuwa. Wiersze są tylko w głównym oknie, nie w osobnym oknie przeglądu ([S4.1.6](#S4.1.6));
   - odnośnik `?…&show=waiting&task=T…` otworzy pozycję zadania ze szczegółami
     ([S1.2.1](S1-connecting-app-and-research.md#S1.2.1)).
+- **Od aplikacji 3.40.0:** pod **Decyzjami** w **Przeglądzie badania** nie ma ramki „Czeka na”: na co pozycja czeka,
+  stoi w jednym przygaszonym wierszu pod jej nagłówkiem, a „całe badanie” tylko raz. Pytanie o miejsce mówi, kogo
+  i których lat dotyczy ([R4.5](R4-places.md#R4.5)). Sekcja kończy się odnośnikami **Zadania dla agenta**
+  ([S4.4.19](#S4.4.19)).
 
 <!-- zdroj: app:4d689f7c src/ui/research-overview-ui.ts (taskNo v meta řádku detailu, waitingDoneGoneEl na vrcholu oddílu, waitingDoneLineEl jen sent v detailu; clearWaitingDone při zavření), src/waiting-done.ts (WAITING_DONE_MAX 20, jedna poznámka na položku, forgetWaitingDone), src/ui/research-waiting-write-ui.ts noteWaitingDone (answered, retried, images při woken, sent) · strings.ts live.waitingTask.taskNo, doneList, done.* · e2e/waiting-done-line.spec.ts -->
 <!-- zdroj: app:7cbdb386 src/person-page.ts waitingOpen (i bez sledování, researchBridgeUp), src/ui/person-page-ui.ts (openWaitingScope person) -->
@@ -2120,8 +2124,39 @@ pozycji od razu rozwinięty.
   **Odpowiedz** · **Kolejka** › **Edytuj odpowiedź**, **Cofnij** · terminal: `strom task wake T… --answer "…"
   --first`, `strom task answer` ([R6.7.4](R6-awaiting-action.md#R6.7.4)).
 - **Obowiązuje od:** aplikacja 3.39.0 (badanie 1.44.0)
+- **Od aplikacji 3.40.0 (badanie 1.45.0):** **Edytuj odpowiedź** przy odpowiedzi skróconej w **Kolejce** najpierw
+  wczytuje z badania jej całe brzmienie („Wczytywanie całej odpowiedzi…”); do tego czasu **Zapisz** nie działa. Gdy
+  całe brzmienie nie jest dostępne (starsze badanie, błąd odczytu), zapisać nie można wcale: „Cała odpowiedź nie jest
+  tu dostępna. Zapisanie skróciłoby ją, dlatego zapisać nie można.” Odpowiedź nigdy więc nie skróci się po cichu.
+  Telefon i inne urządzenia wczytują całe brzmienie tylko przez bramkę badania, która na to urządzeniu pozwala.
 
-@@Z10@@
+<!-- zdroj 3.40.0: app:8515b576 (GET tasks/<T…>/answer, waiting.answer.whole, Uložit zamčené do načtení, bez funkce nebo při chybě uložit nejde; strings answerEditLoading, answerEditMissing) · 148f713f telefon jen s waiting.answer.whole v device.actions · research:1df9c09a, c6ca1109 · CHANGELOG.cs.md 3.40.0, výzkum 1.45.0 „Celá odpověď“ -->
+<!-- zdroj: app:2d740be7 src/research-waiting-write.ts (waiting.answer.edit, X-Strom-Answer-Follows, 409 waiting.answered, editWaitingAnswer, WAITING_ANSWER_MAX 4000) · c463bc2c, 16ae77ac src/ui/waiting-answer-form.ts (askMore/askLess, soubory, answerReplace/answerKeep) · 561fecdf stránka osoby · ab3d7781 /status.queue answered (výňatek 200 znaků), undoWaitingAnswer · c75dfc1b Fronta answeredTag, answeredLine, answerEdit, answerEditCut, answerUndo, answerTaken · 1debe8b7 stránka osoby, Tabulka · a876e8e5 processNow, answerWith · 8e13407b, aa1dadf7 zařízení · strings.ts live.waitingTask.answerLabel*, answerPh*, answerHintFirst, answerNoEdit, answeredToast, answeredQueue, answeredElsewhere, answerKeepDraft, answerEditHint, answerUndoConfirm, answerNoUndo, answerChangedMeanwhile · app:ee8531f4 · CHANGELOG.cs.md 3.39.0 „Odpověď na úkol v aplikaci“ · dirigent:spec/185 -->
+
+<a id="S4.4.19"></a>
+### S4.4.19 Zadania dla agenta
+
+Sekcja **Czeka na załatwienie** w **Przeglądzie badania** kończy się odnośnikami **Zadania dla agenta (wszystkie)**
+i **Zadania dla agenta (pierwsze 10)**. Otwierają na nowej karcie zwykły tekst (Markdown) dla agenta AI, złożony
+w chwili kliknięcia, z tą samą kolejnością i grupami co w aplikacji, także z filtrem i wyszukiwaniem.
+
+- **Co tekst zawiera:** badanie, liczby („Do załatwienia: 12 · czeka na odpowiedź: 3”) i przy każdym zadaniu jego
+  kod, co jest potrzebne, na co czeka, adresata, osobę, kierunek, witrynę, księgę, skany (żądane, zapisane,
+  brakujące), folder, co dostarczyć, od kiedy czeka albo kiedy odszedł, przy pytaniu o miejsce możliwości, przy
+  hipotezie jej wersje. Na końcu „Jak odpowiedzieć”: w aplikacji przy tym zadaniu, przy liście, pytaniu do rodziny
+  i innym zapytaniu także `strom task sent T…` w terminalu badania.
+- **Zadanie ręczne** (badanie 1.45.0 i nowsze) mówi, gdzie szukać, krok po kroku w numerowanej kolejności, i kiedy
+  jest wykonane („Wykonane, gdy”).
+- **Decyduje człowiek:** zgoda archiwum, sprawdzenie witryny, przejęcie, import, sprzeczność, opowieść i prośba
+  o wycofanie niosą „Decyduje człowiek.”; agent zostawia je człowiekowi.
+- **Granice:** **(pierwsze 10)** podaje pierwsze dziesięć zadań do załatwienia; **(wszystkie)** także to, co czeka na
+  odpowiedź. Pusta sekcja daje „Nic nie czeka na załatwienie.” Odnośniki są też w osobnym oknie Przeglądu, nie na
+  telefonie ani na urządzeniu w sieci domowej.
+- **Obsługa:** aplikacja: **Przegląd badania › Czeka na załatwienie** › **Zadania dla agenta (wszystkie)**, **Zadania
+  dla agenta (pierwsze 10)**.
+- **Obowiązuje od:** aplikacja 3.40.0 (gdzie szukać i kiedy wykonane z badaniem 1.45.0)
+
+<!-- zdroj: app:18148b0c src/ui/research-overview-ui.ts (odkazy na konci Čeká na vyřízení, nová karta, Markdown v okamžiku kliknutí, pořadí a skupiny jako v aplikaci i s filtrem a hledáním; ne na telefonu ani zařízení), strings.ts agentTasks.* (linkAll, linkFirst, counts, listedAll, listedFirst, intro, human, answer, none) · 7b823215 where (číslovaně), doneWhen z waiting.detail · research:6cb5243a waiting.detail (where, doneWhen) · CHANGELOG.cs.md 3.40.0 „Práce s výzkumem“, výzkum 1.45.0 „Přehlednější Co čeká“ -->
 
 <a id="S4.5"></a>
 ## S4.5 Działania, które otwierają badanie

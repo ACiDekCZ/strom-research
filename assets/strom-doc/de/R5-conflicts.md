@@ -455,7 +455,8 @@ Was die Forschung nicht annimmt, sagt die App beim Widerspruch samt Grund; nicht
 
 Ein Widerspruch zwischen Quellen lässt sich in der App ohne Terminal entscheiden: die Angabe wählen, die stimmt, oder
 einen eigenen Schluss schreiben, und immer eine Begründung dazuschreiben. Die Entscheidung eines Widerspruchs zwischen
-Quellen ändert die Angabe der Person nicht; die Forschung erfasst den Schluss und die Begründung.
+Quellen ändert die Angabe der Person nicht; die Forschung erfasst den Schluss und die Begründung. Ab App 3.40.0 bietet
+die App nach der Entscheidung eigens die Korrektur der Angabe an ([R5.6.8](#R5.6.8)).
 
 - **Wo:**
   - **Was die Forschung weiß** → **Widersprüche**: der erste Widerspruch, der sich entscheiden lässt, ist als Karte mit
@@ -558,6 +559,80 @@ erfasst, und die Wahl und der Text bleiben in der Karte.
 - **Gilt seit:** App 3.37.0 mit Forschung 1.42.0
 - **Ab App 3.38.0:** eine auf einem gekoppelten Gerät entschiedene Karte nennt statt „in der App“ das Gerät:
   „Entschieden 8.12.2026 auf dem Gerät … · …“; ohne Namen „auf einem anderen Gerät“.
+- **Ab App 3.40.0 (Forschung 1.45.0):** wo die Angabe der Person von der Entscheidung abweicht, steht statt „Die
+  Angabe der Person blieb, wie sie war: …“ das Angebot einer Korrektur ([R5.6.8](#R5.6.8)); wo sie übereinstimmt,
+  „Die Angabe der Person entspricht der Entscheidung: …“.
 
 <!-- zdroj 3.37.0: app:b6c4739d src/ui/conflict-claims-ui.ts researchClaimsAnswered (claimed, claimsElsewhere, gone, conflict.changed → changed, needs-reasoning, unpaired → pairLost, claimsError busy/locked/refused), researchClaimsCardHtml (decidedTag, valid, claimsDecidedLine + claimsInApp, claimsFactKept/Plain, decidedElsewhereBy, reasonNotSent, copyReason, claimsChanged, claimsGone), researchClaimsFoldLater (DECIDED_CARD_MS), researchConflictKeptLoad · src/ui/person-research-ui.ts researchConflictWhyHtml (claimsWhy, decidedBy terminal/app/device/agent, jen s why) · researchClaimsFoldedHtml (decideDown, decideAway) · src/ui/research-overview-ui.ts (waitingClaims, claimsCount) · src/ui/decide-bulk-ui.ts (prs-nobox, claimsOneByOne) · a4e46310 src/gift-research-trace.ts protectResearchRefs (rozpory) · research:47e319a6, 8fa00a01 src/core/decide.ts (409 conflict.decided, conflict.changed s claimsNow, 404 record.none, 400 decide.one-by-one), src/core/waiting.ts archiveWaiting (conflictsApp, claimsApp), src/gedcom/export.ts DECI › _STROM_WHY (reasonWords), _BY, _STROM_DEVICE, _AT localDayOf (opts.decideClaims), src/core/stromapp.ts APP_DECIDES_CLAIMS · src/commands/analysis.ts conflict show (ui.conflict.resolution, ui.conflict.reasoning, data.conflict) · dirigent:spec/177 K1.4–K1.6, N1, N4 -->
 <!-- zdroj: 3.38.0: app:d19fd91a src/ui/conflict-claims-ui.ts claimsDecidedWhere (inDeviceMode → strings.conflict.claimsOnDevice(pairingNow().name), jinak claimsInApp) · strings.ts conflict.claimsOnDevice · src/__tests__/research-conflict-claims.test.ts · CHANGELOG.cs.md 3.38.0 „Rozpory pramenů na telefonu“ · dirigent:spec/177 -->
+
+<a id="R5.6.8"></a>
+### R5.6.8 Korrektur der Angabe der Person nach einem entschiedenen Widerspruch
+
+Die Entscheidung eines Widerspruchs ändert die Angabe der Person nicht ([R5.6.6](#R5.6.6)). Hat ein entschiedener
+Widerspruch ein Datum oder einen Ort gewählt, das oder der von der Angabe der Person abweicht, bietet die App an, die
+Angabe zu korrigieren. Nichts wird von selbst korrigiert: die Korrektur bestätigt der Mensch, und die Forschung
+schreibt sie.
+
+- **Wann es angeboten wird:**
+  - der Widerspruch ist entschieden (zwischen Quellen und aus einer Änderung), und die Forschung hat mit der
+    Entscheidung einen Wert gesendet: ein Datum oder einen Ort nach der gewählten Seite, der gewählten Angabe oder
+    einem eigenen Schluss, der ein ganzes Datum ist. Name, Geschlecht, Eltern und ein Schluss in Worten haben keinen
+    Wert;
+  - die Angabe ist Datum oder Ort eines Ereignisses der Person (Geburt, Tod und weitere Ereignisse) oder einer Heirat
+    oder Scheidung. Ein Ereignis dieser Art hat die Person nur einmal; bei Heirat und Scheidung hat die Person nur
+    eine Verbindung;
+  - der Wert weicht von der Angabe ab. Ein anders geschriebenes Datum ist dasselbe Datum, ein Ort wird ohne
+    Unterschiede in Leerzeichen verglichen. Wo sie übereinstimmen, hat die Karte „Die Angabe der Person entspricht der
+    Entscheidung: …“.
+- **Wo:**
+  - **Was die Forschung weiß** → **Widersprüche**: die Karte des entschiedenen Widerspruchs zeigt „Angabe der Person:
+    1850 · laut Entscheidung: 1851“ und die Schaltfläche **Angabe auf 1851 korrigieren**. Die Karte klappt nicht
+    zusammen, solange das Angebot oder sein Stand besteht. Die Zeile eines entschiedenen Widerspruchs hat „Angabe der
+    Person weicht ab: 1850“ mit dem Link **Angabe auf 1851 korrigieren**;
+  - die Personenseite: beim Widerspruch „entschieden 1851, Angabe der Person 1850“ und **Angabe korrigieren**, das
+    **Was die Forschung weiß** beim Angebot öffnet.
+- **Bestätigung:** an der Stelle des Angebots „Geburt – Jan Horák: 1850 → 1851.“ (bei einer Heirat beide Partner)
+  und der Satz „Die Korrektur wird mit der Quelle der gewählten Angabe (…) in die Forschung geschrieben. Danach
+  übernimmt die App die neue Version der Forschung; vorher wird eine Sicherung gespeichert.“ (ohne Quelle „… als
+  Entscheidung in die Forschung geschrieben. …“). **Korrigieren** sendet die Korrektur, **Abbrechen** und Escape
+  verwerfen sie. In einem Stammbaum wird nur eine Angabe auf einmal korrigiert; die übrigen Angebote sind bis dahin
+  ausgeschaltet.
+- **Antwort:**
+  - geschrieben: „Angabe korrigiert: Geburt 1851.“ und „Neue Version der Forschung wird übernommen…“;
+  - die Angabe hat sich in der Forschung inzwischen geändert: „Die Angabe der Person hat sich in der Forschung
+    inzwischen geändert; nichts wurde korrigiert.“ und darunter das Angebot nach der neuen Version, falls es etwas zu
+    korrigieren gibt;
+  - der Widerspruch ist nicht mehr in der Forschung: „Der Widerspruch ist nicht mehr in der Forschung.“; der
+    Widerspruch ist wieder offen: „Der Widerspruch ist in der Forschung wieder offen.“;
+  - die Forschung schreibt: „Die Forschung schreibt gerade. Gleich geht es wieder.“; keine Antwort: „Die Forschung hat
+    nicht geantwortet; nichts wurde korrigiert.“; beides mit **Erneut versuchen** und **Abbrechen**;
+  - eine Ablehnung: „Nicht möglich: …“ in den Worten der App, wenn die Entscheidung kein Datum und keinen Ort zum
+    Schreiben hat oder wenn sich in die Forschung auf diesem Computer nicht schreiben lässt (Siegel mit dem Schlüssel
+    eines anderen Computers, Ordner ohne Schreibrecht, eine im Terminal wartende Zustimmung); eine andere Ablehnung in
+    den Worten der Forschung.
+- **Wo sich nicht korrigieren lässt:**
+  - die Forschung läuft auf diesem Computer nicht: die Werte, „Die Forschung läuft gerade nicht; korrigiert wird im
+    Terminal.“ und **In der Forschung korrigieren**, das das Terminal der Forschung öffnet; dort wird die Korrektur
+    bestätigt;
+  - ein gekoppeltes Gerät, dem das Gateway der Forschung die Korrektur nicht erlaubt: die Werte und „Korrigiert wird
+    auf dem Computer mit der Forschung.“;
+  - ein schreibgeschützter Stammbaum zeigt nur die Werte, der Beispiel-Stammbaum graut das Angebot aus. Eine ältere
+    Forschung bietet nichts an.
+- **Prüft der Code (Forschung):**
+  - die Forschung schreibt den Wert in Datum oder Ort der Angabe als Angabe des Menschen und zitiert die Quelle der
+    gewählten Angabe. Der alte Wert bleibt in der Geschichte der Angabe;
+  - einen anderen Eintrag derselben Angabe, der den Wert trägt (eine zweite Geburt, ein alternativer Eintrag aus der
+    App [A5.3.1](A5-tree-check.md#A5.3.1)), zieht die Forschung mit Grund zurück und überträgt seine Zitate auf die
+    Angabe; nichts wird gelöscht;
+  - die App sendet den Wert und die Angabe, wie sie sie gezeigt hat. Weichen sie in der Forschung jetzt ab, schreibt
+    die Forschung nichts. Eine Angabe, die den Wert schon hat, ändert sich nicht. Die Korrektur schreibt nur der
+    Mensch, nie der Agent;
+  - `strom conflict resolve` sagt nach der Entscheidung, wie sich die Angabe korrigieren lässt, wenn sie von der
+    Entscheidung abweicht.
+- **Bedienung:** App: **Angabe auf … korrigieren**, **Korrigieren**, **Abbrechen**; Personenseite **Angabe
+  korrigieren**; **In der Forschung korrigieren**. Terminal: `strom conflict apply X…` (`--dry-run` zeigt, was sich
+  ändern würde).
+- **Gilt seit:** App 3.40.0 mit Forschung 1.45.0
+
+<!-- zdroj: app:7b9e7308 src/research-conflict-card.ts conflictFixFact (BIRT, DEAT, MARR, DIV, tagy událostí; ne NAME, NPFX, NSFX, SEX, FAMC, PERSON, EVEN), conflictFixSlot (jedna událost druhu, jeden svazek), conflictFixValues (decided.value, celé datum, same), conflictFixStateOf (conflict.changed, no-match, open, research.busy, device.unpaired), src/ui/conflict-decide-ui.ts researchConflictFixHow (showcase, read, device conflict-apply, bridge, terminal), researchConflictFixOffer, researchConflictFixLocked, researchConflictFixHolds, researchConflictFactLineHtml (fixMatches), researchConflictFixHtml, researchConflictFixOtherHtml, src/source-retract.ts conflictApplyOffered, conflictApplyDown · app:4050ae9d src/person-page.ts, src/ui/person-page-ui.ts (decidedDiffers, fixFact) · app:ac1fcc7f conflictFixRefusedText (fixNoValue, fixReadonly podle reasonCode) · strings.ts conflict.fix*, claimsGone, decideBusy, notPossible, personPage.decidedDiffers, fixFact · research:69491cd9 _STROM_VALUE pod 2 DECI, 5cf25203 src/core/conflictapply.ts, strom conflict apply (--value, --expect, --from-app, --dry-run), POST /conflict/apply (conflict.apply), conflict&do=apply · CHANGELOG.cs.md 3.40.0 „Oprava údaje po rozhodnutém rozporu“, výzkum 1.45.0 „Rozhodnutí do údaje“ · dirigent:spec/196 K1.2 -->

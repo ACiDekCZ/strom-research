@@ -157,7 +157,7 @@ const fileContent = (f: HouseNumbersFile) => JSON.stringify(f, null, 2) + "\n";
  */
 function rewrite(tree: Tree, items: HouseNumberFix[], back: boolean): { records: (Person | Family)[]; done: HouseNumberFix[]; left: number } {
   const ownerOf = new Map<string, Person | Family>();
-  for (const o of owners(tree)) for (const e of o.events) ownerOf.set(e.id, o);
+  for (const o of owners(tree)) for (const e of o.events) if (tree.factOwners(e.id).length === 1) ownerOf.set(e.id, o); // two of one number: neither (K079)
   const records = new Map<string, Person | Family>();
   const done: HouseNumberFix[] = [];
   let left = 0;

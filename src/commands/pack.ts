@@ -18,6 +18,7 @@ import { syncAgentFiles } from "../agents/files.ts";
 import { setupWizard } from "../cli/wizard.ts";
 import { isAgent } from "../core/which.ts";
 import { ensureShared } from "./setup.ts";
+import { stillHere, stillHereSaid } from "./trees.ts";
 
 /** Where a package goes unless named: the desktop (else the home), the tree's name and the day, a free name. */
 export function defaultPackFile(ctx: Context, tree: Tree): string {
@@ -188,6 +189,7 @@ register({
       tree.withTreeLock(() => tree.commit(`Agent instructions: ${files.join(", ")}`, files));
       ctx.settings.config.currentTree = r.root;
       ctx.settings.save();
+      const here = stillHere(ctx, r.root);
       const text = lines(
         ui(lang, "ui.unpack.done", { name: r.name, root: ctx.display(r.root) }),
         r.images || r.imagesHad ? ui(lang, "ui.unpack.images", { n: r.images, had: r.imagesHad ? ui(lang, "ui.unpack.had", { n: r.imagesHad }) : "" }) : undefined,
@@ -197,9 +199,9 @@ register({
         m.left.count ? ui(lang, "ui.unpack.left", { n: m.left.count }) : undefined,
         r.adopted ? ui(lang, "ui.unpack.adopted") : undefined,
         "",
-        ui(lang, "ui.unpack.next"),
+        here ? stillHereSaid(ctx, lang, r.name, here) : ui(lang, "ui.unpack.next"),
       );
-      return { text, data: { unpacked: true, ...r } };
+      return { text, data: { unpacked: true, ...r, ...(here ? { here } : {}) } };
     } finally {
       if (pack.tmp) fs.rmSync(pack.tmp, { recursive: true, force: true });
     }

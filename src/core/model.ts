@@ -1251,6 +1251,27 @@ export interface ProposalWas {
   heldFrom?: string;
 }
 
+/** What of the research the user deleted in the Strom app, asked about (Conflict.gone). */
+export interface ConflictGone {
+  /** A whole fact, a detail of one, who a fact names, a child of a family or how it is tied to them, a partner of one, a couple, a name, a note, a story;
+   * a contact (e-mail), the main citation of a fact, a source's location fields, a file's date, a place's position, the person's word on a house. */
+  what: "fact" | "detail" | "part" | "child" | "relation" | "partner" | "couple" | "name" | "note" | "story" | "contact" | "main" | "source" | "mediaDate" | "place" | "house" | "cite";
+  /** The record it is of: the fact (E…; its note too), the family (F…), the source, file, place or house (S…, I…, L…, A…), else the person or the family (P…, F…). */
+  ref: string;
+  /** child, relation, partner, part (a note's too): the person; part: their role, and the name of one who is no person of the tree. */
+  person?: string;
+  role?: string;
+  name?: string;
+  /** name: the name ("Given /Surname/"); note: the words taken off it; story: its text as asked about; contact: the e-mail; main, cite: the source (S…); mediaDate: the date; place: "lat lon"; house: the name or the point. */
+  text?: string;
+  /** note: the note's time. */
+  at?: string;
+  /** detail: which (cause, age, house, ages:P…); source: folio, image, callNumber; house: the word (core/housesync.ts HouseGone.item). */
+  details?: string[];
+  /** Once taken away: what was written, to put it back when it is decided again (JSON). */
+  back?: string;
+}
+
 export interface Conflict extends BaseRecord {
   type: "conflict";
   title: string;
@@ -1279,6 +1300,18 @@ export interface Conflict extends BaseRecord {
    * ("Given /Surname/"), "" none — what `strom conflict resolve --take` marks.
    */
   primary?: true;
+  /**
+   * A conflict of what the user deleted in the Strom app and a record gives, or the research changed since, or no send
+   * of that window had yet: whether it goes is the person's to decide — `strom conflict resolve --take user` takes it
+   * away, `--take research` keeps it. The user's claim has no value ("" with its words in `text`).
+   */
+  gone?: ConflictGone;
+  /**
+   * A value a window of the Strom app that never loaded a newer one would set back over it: what it is of (`slot`, asked
+   * about once) and the change as its send would have written it (JSON) — `strom conflict resolve --take user` writes
+   * it, `--take research` leaves the newer value; `back` once written: what was, to put it back when decided again (JSON).
+   */
+  older?: { slot: string; change: string; back?: string };
   /**
    * A proposal of an agent (spec 066): a change of a value that came from an import (`kind` import) or the user (`kind`
    * user) — the agent may not change it, so it proposes. Claims: the value now (the user's side), the value proposed

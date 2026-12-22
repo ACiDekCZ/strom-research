@@ -351,7 +351,13 @@ Hlavička `1 SOUR STROM` říká, že soubor psal Strom.
   v pořadí jejích řádků `FAMS` (rodiny, které tam nejsou, za nimi). Značku ručního pořadí aplikace čte jen ze
   souboru Stromu (aplikace nebo výzkumu); u souboru jiného programu je osoba v pořadí podle dat a pořadí `FAMS`
   rozhoduje jen mezi sňatky se stejným klíčem data.
+- **Od aplikace 3.40.0:** událost **Exhumace** nemá v GEDCOM vlastní značku: export ji píše jako `1 EVEN`
+  s `2 TYPE` a jejím názvem v jazyce aplikace. Při načtení je exhumací `1 EVEN`, jehož `2 TYPE` je název Exhumace
+  v kterémkoli jazyce aplikace (bez ohledu na velikost písmen a diakritiku) nebo slovo `exhumation`. Exhumací je
+  i `1 EVEN Exhumace` bez `2 TYPE`; jiný text u `1 EVEN` zůstane názvem vlastní události. Starší aplikace exhumaci
+  ve stromu zachová, jen bez názvu typu, a do GEDCOM ji píše jako `1 EVEN` bez `2 TYPE` (datum a místo zůstanou).
 
+<!-- zdroj 3.40.0: app:ed9c045b src/ged-parser.ts TYPED_EVEN_TYPES (military, exhumation), typedEvenLabel (labelKey NFD bez diakritiky, en/cs/de/pl nebo id typu), src/ged-exporter.ts (EVEN + TYPE), src/version.ts (v32 bez zvýšení verze dat) · app:7fa27502 src/ged-parser.ts bareExhumation (customLabel === tagValue) · src/__tests__/exhumation.test.ts · CHANGELOG.cs.md 3.40.0 „Exhumace“ · dirigent:spec/196 K5.1, prace/1220-app-196-opravy -->
 <!-- zdroj: 3.33.0: app:35ac39dd src/ged-exporter.ts FAMS v marriageOrder (standIns last, bez podmínky backTo), STROM_FAMS_ORDER_TAG (manual a 2+ sňatky v souboru) · src/ged-parser.ts řazení svazků podle FAMS (bez FAMS za nimi), značka jen stromResearch || stromApp · spec 152 -->
 <!-- zdroj: app:src/ged-exporter.ts:506 STROM_SEX_U_LINE, :508 exportToGedcom, :680 TYPE married · app:src/ged-parser.ts:2174 _STROM_VERIFIED/_STROM_READ, :2324 výzkumné bloky, :2574 _DRAFT, :2654 _STROM_STATUS, :1914 _STROM_PLACE · app:src/research-link.ts:2936 researchHeaderLines · 3.27.0: app:c3278633 src/ged-exporter.ts sourceFields (false pro výzkum bez sources.fields, nikdy u backTo), src/ged-parser.ts placeFields (s _STROM_* platí pole) · 3.28.0: app:80c2ffb9 src/ged-shares.ts (_STROM_SHARE + _ROLE/ROLE, _STROM_ROLE + _STROM_AT + 4 TYPE, LINK_REJECTED_TAG _STROM_NOT_LINK), src/ged-exporter.ts (_STROM_SHARE jen s ≥ 2 kopiemi v souboru), strings.ts exportHelp sharedEvents · 3.29.0: app:e361220d, d32eedf1 src/ged-exporter.ts citationMain, citationFileOrder, pushCitations (markMain, ≥ 2 citace, level ≥ 2), 1 DATA / 2 EVEN · ZADANI_VYZKUM_hlavni-citace.md Implementace aplikace (V8) · 3.31.0: app:2e68d373 src/ged-parser.ts _STROM_DERIVED pod _STROM_IMAGE, src/ged-exporter.ts 2 _STROM_DERIVED Y -->
 

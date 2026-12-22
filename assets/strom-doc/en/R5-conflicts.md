@@ -429,7 +429,8 @@ What the research does not accept, the app says at the conflict, with the reason
 
 A conflict between sources can be decided in the app without the terminal: by picking the claim that holds, or by
 writing a conclusion, always with a reason. Deciding a conflict between sources does not change the person's fact; the
-research writes the conclusion and the reason.
+research writes the conclusion and the reason. From app 3.40.0 the app offers the correction of the fact separately
+after the decision ([R5.6.8](#R5.6.8)).
 
 - **Where:**
   - **What the research knows** → **Conflicts**: the first conflict that can be decided is open as a card with the
@@ -524,6 +525,69 @@ the choice and the text stay in the card.
 - **Since:** app 3.37.0 with research 1.42.0
 - **From app 3.38.0:** a card decided on a paired device names the device instead of “in the app”: “Decided
   8 Dec 2026 on the device … · …”; without a name “on another device”.
+- **From app 3.40.0 (research 1.45.0):** where the person's fact differs from the decision, the offer of a correction
+  ([R5.6.8](#R5.6.8)) stands instead of “The person's fact stayed as it was: …”; where it matches, “The person's fact
+  matches the decision: …”.
 
 <!-- zdroj 3.37.0: app:b6c4739d src/ui/conflict-claims-ui.ts researchClaimsAnswered, researchClaimsCardHtml (decidedTag, valid, claimsDecidedLine + claimsInApp, claimsFactKept, decidedElsewhereBy, reasonNotSent, copyReason, claimsChanged, claimsGone), researchClaimsFoldLater (DECIDED_CARD_MS) · src/ui/person-research-ui.ts researchConflictWhyHtml · researchClaimsFoldedHtml (decideDown, decideAway) · src/ui/research-overview-ui.ts (waitingClaims, claimsCount) · src/ui/decide-bulk-ui.ts (prs-nobox, claimsOneByOne) · a4e46310 src/gift-research-trace.ts protectResearchRefs (rozpory) · research:47e319a6, 8fa00a01 src/core/decide.ts, src/core/waiting.ts archiveWaiting, src/gedcom/export.ts DECI › _STROM_WHY, _BY, _STROM_DEVICE, _AT localDayOf, src/core/stromapp.ts APP_DECIDES_CLAIMS · src/commands/analysis.ts conflict show · dirigent:spec/177 K1.4–K1.6, N1, N4 -->
 <!-- zdroj: 3.38.0: app:d19fd91a src/ui/conflict-claims-ui.ts claimsDecidedWhere (inDeviceMode → strings.conflict.claimsOnDevice(pairingNow().name), jinak claimsInApp) · strings.ts conflict.claimsOnDevice · src/__tests__/research-conflict-claims.test.ts · CHANGELOG.cs.md 3.38.0 „Rozpory pramenů na telefonu“ · dirigent:spec/177 -->
+
+<a id="R5.6.8"></a>
+### R5.6.8 Correcting the person's fact after a decided conflict
+
+Deciding a conflict does not change the person's fact ([R5.6.6](#R5.6.6)). When a decided conflict chose a date or
+place that differs from the person's fact, the app offers to correct the fact. Nothing is corrected by itself: a
+person confirms the correction and the research writes it.
+
+- **When it is offered:**
+  - the conflict is decided (between sources and from an edit) and the research sent a value with the decision: a
+    date or place by the side taken, the claim picked or an own conclusion that is a whole date. A name, sex, parents
+    and a conclusion in words have no value;
+  - the fact is the date or place of the person's event (birth, death and other events) or of a marriage or divorce.
+    The person has only one event of that kind; for a marriage and a divorce the person has only one union;
+  - the value differs from the fact. A date written differently is the same date; a place is compared without
+    differences in spaces. Where they match, the card has “The person's fact matches the decision: …”.
+- **Where:**
+  - **What the research knows** → **Conflicts**: the card of the decided conflict shows “Person's fact: 1850 · per
+    the decision: 1851” and the button **Correct the fact to 1851**. The card does not fold while the offer or its
+    state lasts. The row of a decided conflict has “The person's fact differs: 1850” with the link **Correct the fact
+    to 1851**;
+  - the person page: at the conflict “decided 1851, the person's fact 1850” and **Correct the fact**, which opens
+    **What the research knows** at the offer.
+- **Confirmation:** in place of the offer “Birth – Jan Horák: 1850 → 1851.” (for a marriage both partners) and the
+  sentence “The correction is written to the research with the source of the chosen claim (…). The app then takes
+  the research's new version; a backup is saved first.” (without a source “… as a decision. …”). **Correct** sends
+  the correction, **Cancel** and Escape discard it. In one tree only one fact is corrected at a time; the other offers
+  are turned off until then.
+- **The answer:**
+  - written: “Fact corrected: birth 1851.” and “Taking the research's new version…”;
+  - the fact changed in the research meanwhile: “The person's fact changed in the research meanwhile; nothing was
+    corrected.” and under it the offer by the new version, if there is something to correct;
+  - the conflict is no longer in the research: “The conflict is no longer in the research.”; the conflict is open
+    again: “The conflict is open again in the research.”;
+  - the research is writing: “The research is writing right now. It works in a moment.”; no answer: “The research did
+    not answer; nothing was corrected.”; both with **Try again** and **Cancel**;
+  - a refusal: “Not possible: …” in the app's words when the decision has no date or place to write or when the
+    research cannot be written to on this computer (a seal with another computer's key, a folder without the right to
+    write, a consent waiting in the terminal); another refusal in the research's words.
+- **Where correcting is not possible:**
+  - the research is not running on this computer: the values, “The research is not running; this is corrected in the
+    terminal.” and **Correct in the research**, which opens the research's terminal; the correction is confirmed
+    there;
+  - a paired device that the research's gate does not allow the correction: the values and “Corrected on the
+    computer with the research.”;
+  - a read-only tree shows only the values, the sample tree greys the offer out. An older research gives no offer.
+- **Enforced by the code (research):**
+  - the research writes the value into the date or place of the fact as a fact from a person and cites the source of
+    the chosen claim. The old value stays in the fact's history;
+  - another record of the same fact that carries the value (a second birth, an alternative record from the app
+    [A5.3.1](A5-tree-check.md#A5.3.1)) the research withdraws with a reason and moves its citations to the fact;
+    nothing is deleted;
+  - the app sends the value and the fact as it showed them. When they now differ in the research, the research writes
+    nothing. A fact that already has the value does not change. Only a person writes the correction, never the agent;
+  - after the decision `strom conflict resolve` says how to correct the fact when it differs from the decision.
+- **Controls:** the app: **Correct the fact to …**, **Correct**, **Cancel**; the person page **Correct the fact**;
+  **Correct in the research**. The terminal: `strom conflict apply X…` (`--dry-run` shows what would change).
+- **Since:** app 3.40.0 with research 1.45.0
+
+<!-- zdroj: app:7b9e7308 src/research-conflict-card.ts conflictFixFact (BIRT, DEAT, MARR, DIV, tagy událostí; ne NAME, NPFX, NSFX, SEX, FAMC, PERSON, EVEN), conflictFixSlot (jedna událost druhu, jeden svazek), conflictFixValues (decided.value, celé datum, same), conflictFixStateOf (conflict.changed, no-match, open, research.busy, device.unpaired), src/ui/conflict-decide-ui.ts researchConflictFixHow (showcase, read, device conflict-apply, bridge, terminal), researchConflictFixOffer, researchConflictFixLocked, researchConflictFixHolds, researchConflictFactLineHtml (fixMatches), researchConflictFixHtml, researchConflictFixOtherHtml, src/source-retract.ts conflictApplyOffered, conflictApplyDown · app:4050ae9d src/person-page.ts, src/ui/person-page-ui.ts (decidedDiffers, fixFact) · app:ac1fcc7f conflictFixRefusedText (fixNoValue, fixReadonly podle reasonCode) · strings.ts conflict.fix*, claimsGone, decideBusy, notPossible, personPage.decidedDiffers, fixFact · research:69491cd9 _STROM_VALUE pod 2 DECI, 5cf25203 src/core/conflictapply.ts, strom conflict apply (--value, --expect, --from-app, --dry-run), POST /conflict/apply (conflict.apply), conflict&do=apply · CHANGELOG.cs.md 3.40.0 „Oprava údaje po rozhodnutém rozporu“, výzkum 1.45.0 „Rozhodnutí do údaje“ · dirigent:spec/196 K1.2 -->

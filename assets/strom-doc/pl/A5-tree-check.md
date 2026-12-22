@@ -638,7 +638,7 @@ granice do sprawdzenia z aplikacji 3.27.0 (niżej): tam wystarczy, że granicę 
 | **Matka przy urodzeniu poniżej 16 lat** / **… powyżej 45 lat** | do sprawdzenia | od aplikacji 3.27.0, zob. niżej |
 | **Ojciec przy urodzeniu poniżej 18 lat** / **… powyżej 60 lat** | do sprawdzenia | od aplikacji 3.27.0, zob. niżej |
 | **Zdarzenie datowane przed urodzeniem** | do sprawdzenia | |
-| **Zdarzenie datowane po zgonie** | do sprawdzenia | poza: Pochówek, Kremacja, Testament, Postępowanie spadkowe |
+| **Zdarzenie datowane po zgonie** | do sprawdzenia | poza: Pochówek, Kremacja, Ekshumacja (od aplikacji 3.40.0), Testament, Postępowanie spadkowe |
 | **Dziecko urodzone po śmierci matki** | błąd | ponad 1 miesiąc po śmierci; tylko biologiczni rodzice |
 | **Dziecko urodzone długo po śmierci ojca** (… **rodzica**, płeć nieznana) | do sprawdzenia | ponad 10 miesięcy |
 | **Ślub datowany przed urodzeniem partnera** | błąd | |
@@ -667,8 +667,73 @@ granice do sprawdzenia z aplikacji 3.27.0 (niżej): tam wystarczy, że granicę 
 - **Obowiązuje od:** aplikacja 1.0.0 (wiek rodziców); 1.4.0 (zdarzenia); 1.7.0 (daty i zgon); dziecko po śmierci
   rodzica o nieznanej płci 3.10.0; cztery wyjątki po zgonie 3.17.0 (wcześniej tylko pochówek); łagodniejsze granice
   wieku rodziców i ślubu oraz zapisany wiek 3.27.0
+- **Od aplikacji 3.40.0 (badanie 1.45.0):**
+  - **Ekshumacja** jest rodzajem zdarzenia ([A2.7](A2-loading-a-family-tree.md#A2.7)). Po zgonie nie jest wynikiem,
+    nawet gdy przyszła z pliku innego programu bez rodzaju. `strom check` badania także nie zgłasza jej po zgonie;
+  - alternatywny zapis urodzenia i zgonu ([A5.3.1](#A5.3.1)) oraz rodzeństwo ([A5.3.2](#A5.3.2)) mają własne wyniki.
 
+<!-- zdroj 3.40.0: app:ed9c045b src/types.ts LifeEventType exhumation, src/validation.ts AFTER_DEATH_EVENT_TYPES (+exhumation), app:7fa27502 src/ged-parser.ts bareExhumation (1 EVEN Exhumace bez TYPE), strings.ts events.types.exhumation · research:dd13c277, cf04a686 src/core/labelkind.ts isExhumation, src/core/afterdeath.ts · CHANGELOG.cs.md 3.40.0 „Exhumace“, výzkum 1.45.0 „Exhumace“ · dirigent:spec/196 K5.1 -->
 <!-- zdroj: app:src/validation.ts:493 checkAgePlausibility MIN_PARENT_AGE MAX_PARENT_AGE, :863 checkDateConsistency MAX_LIFESPAN_YEARS CHILD_MARRIAGE_YEARS PARTNER_AGE_GAP_YEARS POSTHUMOUS_FATHER_MONTHS AFTER_DEATH_EVENT_TYPES, :120 checkLifeEvents · monthRange, certainlyBefore · research:src/core/afterdeath.ts AFTER_BY_NATURE · strings.ts treeManager.val* · 3.27.0: app:59a8eed0 src/validation.ts MOTHER_MIN_AGE 16, MOTHER_MAX_AGE 45, FATHER_MIN_AGE 18, FATHER_MAX_AGE 60, checkParentAgeLimits (gender female/male, parentRelTypes biological, jen když není parentYoungerThanChild/parentTooYoung/parentTooOld), ageSpan (< > → null; ~ approxAgeBetween), spanText, MARRIAGE_MIN_YEARS 16 (else za childMarriage), checkRecordedAges SLACK_YEARS 2 (Partnership.ages, deathAge, birthAge), src/dates.ts recordedAgeGap, ageRangeBetween · strings.ts treeManager.valMotherTooYoung16, valMotherTooOld45, valFatherTooYoung18, valFatherTooOld60, valMarriageUnder16, valRecordedAgeMismatch, validationWarnings, countWarnings, summaryErrors · spec 073 §7.6 · CHANGELOG.cs.md 3.27.0 -->
+
+<a id="A5.3.1"></a>
+### A5.3.1 Alternatywny zapis urodzenia lub zgonu
+
+Osoba może mieć obok urodzenia lub zgonu jeszcze zdarzenie **Urodzenie (alternatywny zapis)** albo **Zgon
+(alternatywny zapis)**: drugie urodzenie lub zgon z pliku GEDCOM albo obie wartości ze scalenia. Gdy data
+alternatywnego zapisu nie może być datą głównej danej, jest to wynik **Alternatywny zapis urodzenia z inną datą**
+(**Alternatywny zapis zgonu z inną datą**), do sprawdzenia.
+
+- **Granice:**
+  - daty porównuje się jako dni, które mogą oznaczać, tak samo swobodnie jak w [A5.3](#A5.3) („około” ± 2 lata,
+    „przed” i „po” 20 lat, zakres do swojego końca). Wynik jest tylko tam, gdzie się nie nakładają: „1850”
+    i „12.3.1850” wyniku nie dają, „12.3.1850” i „14.3.1850” tak;
+  - bez daty głównej danej lub alternatywnego zapisu wyniku nie ma. Nie ma go też tam, gdzie badanie ma do tej danej
+    osoby otwartą sprzeczność: ta już pokazuje różnicę ([R5.6](R5-conflicts.md#R5.6));
+  - jeden wynik na każdy najwcześniejszy rok alternatywnych dat; wiersz pokazuje obie daty („* 1850 / 1852”);
+  - alternatywnego zapisu nie zgłasza się jako **Zdarzenie datowane przed urodzeniem** ani **Zdarzenie datowane po
+    zgonie**;
+  - etykietę alternatywnego zapisu rozpoznaje się w każdym języku aplikacji.
+- **W badaniu:** `strom check` daje to samo ostrzeżenie; za alternatywny zapis bierze też drugie urodzenie lub zgon
+  w badaniu.
+- **Co można zrobić z ustaleniem:** poprawić daną albo **To nie błąd** ([A5.7](#A5.7)). Widok **Tabela** oznacza
+  datę urodzenia lub zgonu.
+- **Obsługa:** **Kontrola drzewa** › **Błędy w danych** ([A5.11.1](#A5.11.1)).
+- **Obowiązuje od:** aplikacja 3.40.0 z badaniem 1.45.0
+
+<!-- zdroj: app:5a9d8a1e src/validation.ts checkAltRecords, altRecordOf, altRecordLabels (gedcomNotes.altBirth/altDeath en/cs/de/pl), dayRange, checkDateConsistency (alt !== 'birth' / 'death'), qualityFinding (rok), src/ui/table-view/table-checks.ts issueTargets (bDate, dDate) · strings.ts treeManager.valAltBirthDiffers, valAltDeathDiffers, gedcomNotes.altBirth, altDeath · research:7d220c3e, 8fa29bc0 src/core/treechecks.ts altRecords (e.kind === kind i altRecordOf), src/core/quality.ts ALT_BIRTH_DIFFERS · test/fixtures/quality/cases.json · dirigent:spec/196 K1.1, K1.3 -->
+
+<a id="A5.3.2"></a>
+### A5.3.2 Rodzeństwo o tym samym imieniu i rodzeństwo urodzone blisko siebie
+
+Dwa wyniki do sprawdzenia szukają wśród biologicznego rodzeństwa tego, co bywa błędem zapisu albo dwoma zapisami
+jednego dziecka.
+
+- **Rodzeństwo o tym samym imieniu (brak zgonu starszego przed urodzeniem młodszego):** rodzeństwo o tym samym
+  pełnym imieniu, z którego starsze nie ma zgonu albo zmarło na pewno dopiero po urodzeniu młodszego. Przykład: Josef
+  Horák *1801 bez zgonu i Josef Horák *1809 to wynik; Josef *1801 †1802 i Josef *1803 nie.
+- **Rodzeństwo urodzone w odstępie krótszym niż 9 miesięcy (ta sama matka):** dwoje dzieci tej samej matki, których
+  daty urodzenia dzieli na pewno mniej niż 9 miesięcy kalendarzowych. Różnica najwyżej 2 dni to bliźnięta, wyniku nie
+  ma.
+- **Granice:**
+  - rodzeństwo to dzieci co najmniej jednego wspólnego biologicznego rodzica (bez rodzaju relacji lub biologiczna).
+    Adopcja, przybrany rodzic i rodzic zastępczy rodzeństwa nie tworzą; osoba zastępcza nie jest rodzicem ani
+    rodzeństwem;
+  - imię porównuje się bez wielkości liter i znaków diakrytycznych. Rok urodzenia bierze się jak przy możliwym
+    duplikacie ([A5.6](#A5.6)): urodzenie, bez niego chrzest, bez niego zgon z wiekiem. Starsze musi być na pewno
+    starsze; para, która może być możliwym duplikatem, tego wyniku nie daje. Niezgodna płeć wyniku nie daje. Zgon to
+    data zgonu, bez niej pochówek lub kremacja z datą;
+  - u matki liczy się tylko data urodzenia z miesiącem, bez „około”, „przed”, „po” i bez zakresu. Sam rok ani
+    chrzest wyniku nie dają. Ocenia się każdą parę dzieci, nie tylko sąsiednie;
+  - wiersz wyniku pokazuje lata urodzenia („* 1801 / * 1809”; z chrztu „~”, ze zgonu „†” z wiekiem) albo daty
+    urodzenia obojga.
+- **W badaniu:** `strom check` daje oba ostrzeżenia; za biologiczne dziecko bierze też dziecko z nieokreśloną relacją
+  do rodzica.
+- **Co można zrobić z ustaleniem:** poprawić daną, scalić osoby ([A5.6.3](#A5.6.3)) albo **To nie błąd**
+  ([A5.7](#A5.7)). Widok **Tabela** oznacza imiona albo daty urodzenia obojga.
+- **Obsługa:** **Kontrola drzewa** › **Błędy w danych** ([A5.11.1](#A5.11.1)).
+- **Obowiązuje od:** aplikacja 3.40.0 z badaniem 1.45.0
+
+<!-- zdroj: app:5a9d8a1e src/validation.ts ownChildrenByParent (rel bez typu nebo biological, bez zástupných), checkSameNameSiblings, sameNameSiblingPair (givenNameKey, gendersCompatible, birthYears, STAND_IN_YEARS_SLACK, deathRecord, bornDate, certainlyBefore), checkSiblingsTooClose (gender female, month, bez qualifier/end/period, SIBLING_MIN_MONTHS 9, TWIN_DAYS 2, addMonths, každá dvojice), src/ui/table-view/table-checks.ts issueTargets (name, bDate) · strings.ts treeManager.valSameNameSibling, valSiblingsTooClose · research:8fa29bc0 src/core/treechecks.ts sameNameSiblings, siblingsTooClose (relationTo birth|unknown) · dirigent:spec/196 K2.1, K2.2, K3.1; prace/1219-vyzkum-196-u3 Výsledek „Rozdíly proti aplikaci“ -->
 
 <a id="A5.4"></a>
 ## A5.4 Źródła, załączniki i scalenie przy imporcie
@@ -738,6 +803,30 @@ Rozwiązanie jest w tekście wyniku: pierwotny plik zaimportować ponownie jako 
   Pfarrer, parochus …). Duchowny zapisany jako chrzestny jest zgłaszany.
 
 <!-- zdroj: app:src/godparents.ts:48 NAME_PARTICLES, :54 NAME_PREFIXES, :80 participantName, :117 CLERGY_WORDS, :121 MIDWIFE_WORDS, :134 attendsByOffice · strings.ts treeManager.valRecurringGodparentByName -->
+
+<a id="A5.5.2"></a>
+### A5.5.2 Nazwisko rodowe po mężu
+
+Kobieta, której nazwisko rodowe jest takie samo jak nazwisko męża i która nie ma w drzewie ojca, dostaje wskazówkę
+**Nazwisko rodowe może być nazwiskiem męża (brak ojca w drzewie)**. To trop, nie błąd: nazwisko po ślubie mogło zostać
+zapisane jako rodowe, a ojca, według którego dałoby się to sprawdzić, brakuje.
+
+- **Granice:**
+  - nazwisko jest takie samo albo jest żeńską formą nazwiska męża według zasad form drzewa (Horák → Horáková)
+    ([A4.5](A4-surnames-and-families.md#A4.5)). Porównuje się bez wielkości liter i znaków diakrytycznych;
+  - związek jest lub był małżeństwem (także rozwiedzionym); partnerzy bez ślubu wskazówki nie dają;
+  - ojciec to biologiczny rodzic, który jest mężczyzną; osoba zastępcza nie jest ojcem;
+  - jedna wskazówka na każdego takiego męża; wiersz pokazuje oba nazwiska („Horáková ~ Horák”);
+  - wskazówka jest we **Wskazówkach** (poziom info): nie liczy się do błędów ani do wyników do sprawdzenia i nie daje
+    zalecanego kroku.
+- **W badaniu:** `strom check` pokazuje ją osobno jako podpowiedź, nigdy jako ostrzeżenie. Formy żeńskie badanie
+  bierze według własnych zasad form imion i nazwisk, nie według zasad drzewa.
+- **Co można zrobić z ustaleniem:** uzupełnić nazwisko rodowe ([A4.6](A4-surnames-and-families.md#A4.6)) albo ojca,
+  albo **To nie błąd** ([A5.7](#A5.7)). Widok **Tabela** oznacza imię i nazwisko oraz nazwisko rodowe.
+- **Obsługa:** **Kontrola drzewa** › **Błędy w danych** › **Wskazówki**.
+- **Obowiązuje od:** aplikacja 3.40.0 z badaniem 1.45.0
+
+<!-- zdroj: app:5a9d8a1e src/validation.ts checkSurnameAsHusband (married|divorced, female + male, surnameKey NFC, feminineFormIn, hasFather: rel bez typu nebo biological, male, ne isPlaceholder; 'info'; jen bez opts.summary), src/surnames.ts surnameKey, src/ui/table-view/table-checks.ts issueTargets (name, birthSurname) · strings.ts treeManager.valSurnameAsHusband · research:8fa29bc0 src/core/treechecks.ts surnameAsHusband (surnameForms, foldText; partners/separated ne), src/core/check.ts (info, tip zvlášť) · CHANGELOG výzkum 1.45.0 „Kontroly jako v aplikaci Strom“ · dirigent:spec/196 K4.1, rozhodnutí 19. 12.; prace/1219-vyzkum-196-u3 „Rozdíly proti aplikaci“ -->
 
 <a id="A5.6"></a>
 ## A5.6 Możliwy duplikat osoby
@@ -900,17 +989,20 @@ Oznaczenie to zmiana drzewa: ma krok wstecz i wpis w historii zmian. Przy możli
     **Do udostępnienia innym** w trybie **Pełne dane** z całym drzewem niesie oznaczenia, a plik wczytany
     z powrotem do Stromu je przywraca ([S6.6](S6-tree-from-another-program.md#S6.6)); plik z badania nadal ich nie
     niesie.
+  - **Od aplikacji 3.40.0 (badanie 1.45.0):** przedmiotem przy alternatywnym zapisie urodzenia lub zgonu
+    ([A5.3.1](#A5.3.1)) jest najwcześniejszy rok jego daty; przy rodzeństwie ([A5.3.2](#A5.3.2)) i nazwisku rodowym po
+    mężu ([A5.5.2](#A5.5.2)) tylko osoby. Badanie respektuje te oznaczenia tak samo: `strom check` ich nie zgłasza.
 - **Obsługa:** w wierszu wyniku **To nie błąd** / **To dwie różne osoby**, przez 6 s propozycja **Cofnij**. Lista
   **Oznaczono jako „to nie błąd”: n** pod wynikami (od aplikacji 3.33.0 na końcu **Błędy w danych** w raporcie
   [A5.1](#A5.1)), przy każdym oznaczeniu data lub **Oznaczono w badaniu**, przycisk
-
   **Przywróć** · terminal: `strom quality list`, `strom quality dismiss possibleDuplicate P… P…`,
-  `strom quality dismiss eventAfterDeath P… --subject 1861`, `strom quality undo …`. Oznaczenie zapisuje tylko
-  człowiek, nigdy agent.
+  `strom quality dismiss eventAfterDeath P… --subject 1861`, `strom quality dismiss sameNameSibling P… P…` (od
+  badania 1.45.0), `strom quality undo …`. Oznaczenie zapisuje tylko człowiek, nigdy agent.
 - **Obowiązuje od:** aplikacja 3.17.0 (badanie 1.22.0)
 
 <!-- zdroj: app:c34a8e7a src/quality-dismiss.ts QUALITY_HOUSE_FEATURE quality.house (persons [], subject = id domu), qualityReleaseHouseMarks · src/ged-lists.ts _STROM_NOTERR (noErrMarks, jen soubor) · src/ui/import-export.ts wholeFile · research:9e415881, 1d553cdc src/core/live.ts quality.house, src/core/apprecords.ts (_STROM_NOTERR projde, značky jen /quality) · dirigent:prace/1207-app-168-u4 (e2e e4562735: značka domu houseNoLocation až do dat zařízení) · spec/168 O1 -->
 <!-- zdroj: app:src/validation.ts:1415 qualityFinding (3.27.0: marriageUnder16 rok, recordedAgeMismatch field + rok) · src/ui/table-view/table-bubble.ts · src/quality-dismiss.ts:47 sanitizeQualityDismissed, :152 dismissalFor, :186 dismissBody, mergeResearchMarks, carryOverTreeDecisions, dismissalsWithin · src/quality-bridge.ts:74 dismissReply · src/ui/quality-ui.ts:155 flushQuality, :257 readQualityMarks · src/data.ts:1674 dismissQualityFinding · src/ui/tree-stats.ts:104 DISMISS_TOAST_MS (3.33.0: app:988b0f86 src/ui/tree-health-errors-ui.ts DISMISS_TOAST_MS, qualityDismissedHtml) · 3.33.0: app:63230199 src/ui/tree-health-errors-ui.ts qualityMarkWhat (houseNumbersOverlap, houseNoLocation: id domu · čísla, houseTitle), app:35ac39dd qualityMarkWhat (marriageOrderClash: pořadí jako klíč) · strings.ts treeManager.notAnError, twoPeople, dismissedRow, sentToResearch, waitingForResearch, appOnly, markedInResearch · research:src/commands/quality.ts PERSON · src/core/afterdeath.ts -->
+<!-- zdroj 3.40.0: app:5a9d8a1e src/validation.ts qualityFinding (altBirthDiffers/altDeathDiffers: rok), src/ui/tree-health-errors-ui.ts qualityMarkWhat (dated) · research:8fa29bc0 src/commands/quality.ts (altBirthDiffers / altDeathDiffers --subject, sameNameSibling, siblingsTooClose, surnameAsHusband), src/core/quality.ts · dirigent:spec/196 „Všechny nové nálezy jde označit“ -->
 
 <a id="A5.8"></a>
 ## A5.8 Przegląd drzewa → Jakość danych
@@ -1612,6 +1704,8 @@ Sprawdza domy badania.
 - **Domyślnie:** zalecana, tylko w drzewie z numerami domów; około 1–2 min na 100 osób.
 - **W badaniu:** `strom house show`; domy ([S10](S10-houses.md)); kontrole domów w aplikacji [A5.10](#A5.10).
 - **Obowiązuje od:** aplikacja 3.33.0 (badanie 1.38.0)
+- **Od badania 1.45.0:** zadanie z zaakceptowanego ustalenia liczy się do domów i w **Kolejce** aplikacji stoi pod
+  **Domy** (aplikacja 3.40.0). <!-- zdroj: research:54b8a35f (nález L → kind house) · app:5b27feee (skupina z taskKind) · CHANGELOG.cs.md 3.40.0, výzkum 1.45.0 -->
 
 <!-- zdroj: research:1b3685e0 assets/method/audit.md L (i „a house with no position“) · src/core/health.ts AUDIT_CATALOG L per100 [1, 2], houses · app:5591f0d7 src/research-health-ai.ts HEALTH_AI_CATALOG L houses · strings.ts health.aiTypes.L (bez domu bez polohy) -->
 

@@ -484,10 +484,41 @@ Aplikace v dárku ([A7.9](A7-book-pages-and-export.md#A7.9)) se otevře v režim
   **Doporučujeme prohlédnout (n)** v listu **Více**): panel doporučených osob a prohlídka po nich
   ([A11.11.5](A11-lists-of-people.md#A11.11.5)). V Dárku stojí u osob vztah k obdarovanému. Pracovní seznamy
   v režimu prohlížení vidět nejsou.
+- **Od aplikace 3.40.0:** soubor v režimu prohlížení začne místo uvítání úvodem obdarovaného ([A9.9.4](#A9.9.4)).
 
 <!-- zdroj 3.39.0: app:da1e3412, 3b635a9e src/ui/person-list-alert-ui.ts (recommend jen isBrowse), src/gift-alerts.ts relations · strings.ts lists.alert.recommend, recommendRow · dirigent:spec/189 K1.7 -->
 <!-- zdroj 3.37.0: app:001ec1a6 (režim prohlížení: značky jako v úpravách, bublina bez akcí), app:3ccfe6ca DataManager.fileReliability, app:c87c1c87 DataManager.fileShielded · dirigent:spec/167 §4 -->
 <!-- zdroj: app:37a1d381 src/types.ts EmbeddedDataEnvelope.viewMode, src/data.ts handleEmbeddedData browseFromFile, importAllEmbeddedTrees keepBrowse · 539a937f src/export.ts buildFocusAppBlob (viewMode: true vždy), exportApp, exportFocusAsApp, exportAllAsApp viewMode · src/ui/encryption-ui.ts setupExportViewMode (jen html a ne quick, vždy aria-checked false), readExportViewMode · src/ui/import-export.ts · src/ui/gift-tree-ui.ts review.appBrowse (část app) · src/ui/share-ui.ts syncShareWelcomeBrowse · src/ui/app-mode.ts initViewMode (isBrowseFromFile → bez showViewModeBanner), stayWithFile (showExistingExportDialog), importAsNew · src/ui/browse-mode-ui.ts leaveBrowse, saveBrowseFileHere, showBrowseEditHint · index.html body.browse-mode.browse-file (#unsaved-copy-indicator, #file-link-indicator) · 2a20cbd5 tree-management.ts isSourcesMenuOffered + vw-file-row (Prameny i v souboru), bottom-sheet.ts showMoreMenuSheet sheet-stats (viewMode && browse), index.html body.view-mode.browse-file .vw-file-row · strings.ts viewMode.exportSwitch, exportHint, localOnly, offToastLocal, saveHere, goOnline, banner, share.welcomeBrowse, welcomeEdit, welcomeView, giftTree.review.appBrowse, viewMode.existingTitle · dirigent:spec/153 K2.1, K2.3 -->
+
+<a id="A9.9.4"></a>
+### A9.9.4 Úvod obdarovaného
+
+Soubor v režimu prohlížení (aplikace z Dárku, uložené HTML s **Otevřít v režimu prohlížení**) se při prvním otevření
+ukáže v okně dřívějšího uvítání jako úvod: co strom nabízí a kde začít.
+
+- **Obsah:** nahoře doporučené seznamy s prohlídkami ([A11.11.5](A11-lists-of-people.md#A11.11.5)); pak **Na co se
+  podívat**: mapa (strom má místa), časová osa (strom má roky), domy (strom má dům s číslem), vějíř osoby v zaměření
+  a přehled stromu s největšími rody, každé s **Ukázat ›**, které úvod zavře a pohled otevře; **Jak číst strom**
+  s malými kartami osoby v zaměření a jejích rodičů; **Co tu jde** (**Osoba**, **Hledat** s **Ukázat ›**, **Fotky
+  a dokumenty**, **Pro rodinu**). Pod tlačítky jak se strom posouvá, že se tu nic omylem nezmění a kde zůstanou
+  změny, s odkazem do nápovědy; v souboru z Dárku i **Úvodní stránka balíčku ›**.
+- **Tlačítka:** hlavní **Prohlížet**. Se jménem nebo vzkazem dárce má úvod hlavičku uvítání (dárce, vzkaz) a navíc
+  **Doplnit, co vím** ([A9.9.3](#A9.9.3)). Odpověď, novější verze a strom, který už v prohlížeči je, mají dál své
+  dialogy.
+- **Jednou:** že byl úvod vidět, si prohlížeč pamatuje pro soubor (podle jeho exportu, jinak podle adresy); když
+  prohlížeč nic uložit nedovolí, ukáže se úvod pokaždé. Odkaz s `#tour=` jde rovnou do prohlídky, bez úvodu, a úvod
+  za viděný nepočítá ([A11.11.6](A11-lists-of-people.md#A11.11.6)).
+- **Znovu:** menu **Akce** (⋯) má v režimu prohlížení řádek **Úvod**, se jménem nebo vzkazem dárce **Úvod a vzkaz**;
+  v souboru jako první řádek, ve vlastní aplikaci hned pod přepínačem režimu prohlížení. Dále je v bublině oka a na
+  telefonu v listu stavu pod **Upravovat** a v listu **Více** u **Doporučujeme prohlédnout**. Znovu otevřený úvod má
+  **Zavřít** a ×, nikdy **Doplnit, co vím**; po zavření se vrátí fokus tam, odkud se otevřel.
+- **Telefon:** úvod na celou obrazovku, tlačítka vedle sebe dole, vzkaz sbalený na 4 řádky s **Celý vzkaz**; tlačítko
+  Zpět ho zavře. Na šířku dva sloupce. Na dotykovém zařízení cíle aspoň 44 px.
+- **Hranice:** jen v režimu prohlížení; v úpravách řádek **Úvod** v menu není.
+- **Ovládání:** soubor v režimu prohlížení; **Akce** (⋯) → **Úvod** / **Úvod a vzkaz**; na telefonu **Více**.
+- **Platí od:** aplikace 3.40.0
+
+<!-- zdroj: app:06caefdd src/browse-start.ts (model: seznamy, mapa jen s místy, časová osa s roky, domy s domem s číslem, vějíř, přehled; viděno podle exportId, jinak adresy, localStorage, jinak sessionStorage, odmítnuto obojí = pokaždé; tourHashScope), src/ui/browse-start-ui.ts (okno uvítání, Prohlížet hlavní, Doplnit, co vím jen s podpisem nebo vzkazem, Zavřít při znovuotevření, nápověda, coverHome jen na file:), src/ui/share-ui.ts (odpověď, novější verze, existující strom beze změny) · app:679f9aac (⋯ Úvod / Úvod a vzkaz jen v režimu prohlížení, v souboru první řádek, ve vlastní aplikaci pod přepínačem; Více, bublina oka, list stavu; Zavřít a ×, fokus zpět; telefon ≤ 640 celá obrazovka, vzkaz 4 řádky, Zpět zavře; na šířku dva sloupce; 44 px) · test browse-start.test.ts, browse-intro-menu.test.ts · strings.ts browseStart.* (secLook, secRead, secCan, show, personTitle, searchTitle, mediaTitle, familyTitle, help, fullMessage, menuIntro, menuIntroMsg, coverHome), share.welcomeBrowse, welcomeEdit · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ · dirigent:prace/1221-app-darek-pruvodce (ZADANI_DEV_uvod-obdarovaneho.md) -->
 
 <a id="A9.10"></a>
 ## A9.10 Hledání ve stromu

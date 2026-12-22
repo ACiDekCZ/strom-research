@@ -725,9 +725,9 @@ detail on the Timeline, on the person page, in the book, on the family pages and
 - **The person's places:** the places of the person's facts with a year: birth, death, marriages, divorces, the
   person's own events and the events of the person's unions. The place of a rite or a document does not count:
   **Baptism**, **Confirmation**, **First communion**, **Bar mitzvah**, **Bat mitzvah**, **Ordination**, **Burial**,
-  **Cremation**, **Will**, **Probate**, **Godparent** and **Wedding witness**. For a person without a birth the first
-  baptism stands in for the birth: with the place of birth when it is recorded, otherwise with the place of the
-  baptism.
+  **Cremation**, **Will**, **Probate**, **Godparent** and **Wedding witness**, from app 3.40.0 also **Exhumation**. For
+  a person without a birth the first baptism stands in for the birth: with the place of birth when it is recorded,
+  otherwise with the place of the baptism.
 - **Years at a place:** from 5 years before the first fact at the place to 5 years after the last, from 1600 at the
   earliest and up to this year at the latest. A period (a residence from–to) counts up to its last year. A person can
   live at two places in one year.
@@ -771,6 +771,7 @@ detail on the Timeline, on the person page, in the book, on the family pages and
 - **Since:** app 3.36.0
 
 <!-- zdroj: app:b7150631, b37cbd6a, 236607e3, 3b9f2791, d45046d1, 1a84d85b (ověřeno na cc8fc500) · src/history.ts residencePoints (RESIDENCE_KINDS, první křest za narození), LIVED_MARGIN 5, PRESENT_YEARS 30, HISTORY_EARLIEST_YEAR 1600, lifeEndYear, livedSpan, placesInYear, personLived (kraj ze všech míst v letech vazby), livedYearOf (jen v lo–hi), parentResidences (jen rodiče, každý do konce svého života), lifeBounds (lo = narození ?? první údaj), computePersonHistory (každá událost jednou), computeTimelineHistory, computeTimelineDetailHistory · src/events.ts:146 NOT_RESIDENCE_EVENT_TYPES · src/person-page.ts:772 (parents jen mimo chráněnou žijící), historyNoPlace · src/book-blocks.ts:629 historyMax 3 / 6 · src/ui/history-card-ui.ts:323 · src/ui/timeline-detail-ui.ts:631–634 · src/rod-timeline.ts buildRodTimeline (členové a manželé, bez rodičů, chráněná osoba se nepočítá) · strings.ts history.byParents, byParentsNote, stateNoPlace, timeline.detail.secHist, eventTypes.* · CHANGELOG.cs.md 3.36.0 „Dějiny za života“ · dirigent:spec/166 K2.6, N8, N9, D7 -->
+<!-- zdroj 3.40.0: app:ed9c045b src/events.ts NOT_RESIDENCE_EVENT_TYPES (+exhumation), src/ui/table-view/table-events.ts lifeCategory (exhumation → death) · CHANGELOG.cs.md 3.40.0 „Exhumace“ (místo není místem pobytu) -->
 
 <a id="A6.3.9"></a>
 ### A6.3.9 The column of names
@@ -2322,7 +2323,8 @@ The Events table has a row for each event of the tree: who, when, where, at what
   **Value** and the cell **Note** is empty. Editing the cell changes every copy of a shared event, as **Date** and
   **Place** do.
 - **Chips:** **Births and baptisms** (also births from the person's facts), **Marriages** (also engagements, banns,
-  licences, a contract), **Deaths and burials** (also cremations), **Other events**, **No source**.
+  licences, a contract), **Deaths and burials** (also cremations, from app 3.40.0 also exhumations), **Other events**,
+  **No source**.
 - **Filter by participant:** a click on a participant's name offers “Filter: godparent …” (for a person of the tree
   also **Open person**). The filter is the chip “Godparent: … ×” (Witness, Officiant, Present) and replaces the
   previous participant filter. A person of the tree is looked for by the person, a written name by its letters

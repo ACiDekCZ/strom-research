@@ -671,7 +671,7 @@ die Grenze überschreitet.
 | **Mutter bei der Geburt unter 16** / **… über 45** | zu prüfen | ab App 3.27.0, siehe unten |
 | **Vater bei der Geburt unter 18** / **… über 60** | zu prüfen | ab App 3.27.0, siehe unten |
 | **Ereignis vor der Geburt datiert** | zu prüfen | |
-| **Ereignis nach dem Tod datiert** | zu prüfen | außer: Beerdigung, Einäscherung, Testament, Nachlassverfahren |
+| **Ereignis nach dem Tod datiert** | zu prüfen | außer: Beerdigung, Einäscherung, Exhumierung (ab App 3.40.0), Testament, Nachlassverfahren |
 | **Kind nach dem Tod der Mutter geboren** | Fehler | mehr als 1 Monat nach dem Tod; nur leibliche Eltern |
 | **Kind lange nach dem Tod des Vaters geboren** (… **eines Elternteils**, Geschlecht unbekannt) | zu prüfen | mehr als 10 Monate |
 | **Hochzeit vor der Geburt eines Partners datiert** | Fehler | |
@@ -701,8 +701,77 @@ die Grenze überschreitet.
 - **Gilt seit:** App 1.0.0 (Alter der Eltern); 1.4.0 (Ereignisse); 1.7.0 (Daten und Tod); Kind nach dem Tod eines
   Elternteils unbekannten Geschlechts 3.10.0; vier Ausnahmen nach dem Tod 3.17.0 (vorher nur Beerdigung); mildere
   Grenzen für das Alter der Eltern und bei der Heirat und das eingetragene Alter 3.27.0
+- **Ab App 3.40.0 (Forschung 1.45.0):**
+  - **Exhumierung** ist eine Art von Ereignis ([A2.7](A2-loading-a-family-tree.md#A2.7)). Nach dem Tod ist sie kein
+    Befund, auch nicht, wenn sie ohne Art aus der Datei eines anderen Programms kam. `strom check` der Forschung meldet
+    sie nach dem Tod ebenfalls nicht;
+  - ein alternativer Eintrag von Geburt und Tod ([A5.3.1](#A5.3.1)) und Geschwister ([A5.3.2](#A5.3.2)) haben eigene
+    Befunde.
 
+<!-- zdroj 3.40.0: app:ed9c045b src/types.ts LifeEventType exhumation, src/validation.ts AFTER_DEATH_EVENT_TYPES (+exhumation), app:7fa27502 src/ged-parser.ts bareExhumation (1 EVEN Exhumace bez TYPE), strings.ts events.types.exhumation · research:dd13c277, cf04a686 src/core/labelkind.ts isExhumation, src/core/afterdeath.ts · CHANGELOG.cs.md 3.40.0 „Exhumace“, výzkum 1.45.0 „Exhumace“ · dirigent:spec/196 K5.1 -->
 <!-- zdroj: app:src/validation.ts:493 checkAgePlausibility MIN_PARENT_AGE MAX_PARENT_AGE, :863 checkDateConsistency MAX_LIFESPAN_YEARS CHILD_MARRIAGE_YEARS PARTNER_AGE_GAP_YEARS POSTHUMOUS_FATHER_MONTHS AFTER_DEATH_EVENT_TYPES, :120 checkLifeEvents · monthRange, certainlyBefore · research:src/core/afterdeath.ts AFTER_BY_NATURE · strings.ts treeManager.val* · 3.27.0: app:59a8eed0 src/validation.ts MOTHER_MIN_AGE 16, MOTHER_MAX_AGE 45, FATHER_MIN_AGE 18, FATHER_MAX_AGE 60, checkParentAgeLimits (gender female/male, parentRelTypes biological, jen když není parentYoungerThanChild/parentTooYoung/parentTooOld), ageSpan (< > → null; ~ approxAgeBetween), spanText, MARRIAGE_MIN_YEARS 16 (else za childMarriage), checkRecordedAges SLACK_YEARS 2 (Partnership.ages, deathAge, birthAge), src/dates.ts recordedAgeGap, ageRangeBetween · strings.ts treeManager.valMotherTooYoung16, valMotherTooOld45, valFatherTooYoung18, valFatherTooOld60, valMarriageUnder16, valRecordedAgeMismatch, validationWarnings, countWarnings, summaryErrors · spec 073 §7.6 · CHANGELOG.cs.md 3.27.0 -->
+
+<a id="A5.3.1"></a>
+### A5.3.1 Alternativer Eintrag der Geburt oder des Todes
+
+Eine Person kann neben der Geburt oder dem Tod noch das Ereignis **Geburt (alternativer Eintrag)** oder **Tod
+(alternativer Eintrag)** haben: eine zweite Geburt oder einen zweiten Tod aus einer GEDCOM-Datei oder beide Werte aus
+einer Zusammenführung. Kann das Datum des alternativen Eintrags nicht das Datum der Hauptangabe sein, ist es der Befund
+**Alternativer Geburtseintrag mit anderem Datum** (**Alternativer Sterbeeintrag mit anderem Datum**), zu prüfen.
+
+- **Grenzen:**
+  - die Daten werden als die Tage verglichen, die sie bedeuten können, ebenso großzügig wie in [A5.3](#A5.3) („um“
+    ± 2 Jahre, „vor“ und „nach“ 20 Jahre, ein Zeitraum bis zu seinem Ende). Ein Befund ist es nur, wo sie sich nicht
+    überschneiden: „1850“ und „12.3.1850“ ergeben keinen Befund, „12.3.1850“ und „14.3.1850“ schon;
+  - ohne Datum der Hauptangabe oder des alternativen Eintrags gibt es keinen Befund. Auch nicht dort, wo die Forschung
+    zu dieser Angabe der Person einen offenen Widerspruch hat: der zeigt den Unterschied schon
+    ([R5.6](R5-conflicts.md#R5.6));
+  - ein Befund für jedes früheste Jahr der alternativen Daten; die Zeile zeigt beide Daten („* 1850 / 1852“);
+  - ein alternativer Eintrag wird nicht als **Ereignis vor der Geburt datiert** oder **Ereignis nach dem Tod datiert**
+    gemeldet;
+  - die Bezeichnung eines alternativen Eintrags wird in jeder Sprache der App erkannt.
+- **In der Forschung:** `strom check` gibt dieselbe Warnung; als alternativen Eintrag nimmt sie auch eine zweite
+  Geburt oder einen zweiten Tod in der Forschung.
+- **Was mit dem Befund geht:** die Angabe korrigieren oder **Kein Fehler** ([A5.7](#A5.7)). Die Ansicht **Tabelle**
+  markiert das Geburts- oder Sterbedatum.
+- **Bedienung:** **Stammbaum-Prüfung** › **Fehler in den Daten** ([A5.11.1](#A5.11.1)).
+- **Gilt seit:** App 3.40.0 mit Forschung 1.45.0
+
+<!-- zdroj: app:5a9d8a1e src/validation.ts checkAltRecords, altRecordOf, altRecordLabels (gedcomNotes.altBirth/altDeath en/cs/de/pl), dayRange, checkDateConsistency (alt !== 'birth' / 'death'), qualityFinding (rok), src/ui/table-view/table-checks.ts issueTargets (bDate, dDate) · strings.ts treeManager.valAltBirthDiffers, valAltDeathDiffers, gedcomNotes.altBirth, altDeath · research:7d220c3e, 8fa29bc0 src/core/treechecks.ts altRecords (e.kind === kind i altRecordOf), src/core/quality.ts ALT_BIRTH_DIFFERS · test/fixtures/quality/cases.json · dirigent:spec/196 K1.1, K1.3 -->
+
+<a id="A5.3.2"></a>
+### A5.3.2 Geschwister mit gleichem Vornamen und kurz nacheinander geborene Geschwister
+
+Zwei Befunde zu prüfen suchen unter leiblichen Geschwistern, was oft ein Fehler beim Erfassen oder zwei Einträge eines
+Kindes ist.
+
+- **Geschwister mit gleichem Vornamen (kein Tod des Älteren vor der Geburt des Jüngeren):** Geschwister mit demselben
+  ganzen Vornamen, von denen das ältere keinen Tod hat oder sicher erst nach der Geburt des jüngeren gestorben ist.
+  Beispiel: Josef Horák *1801 ohne Tod und Josef Horák *1809 ist ein Befund; Josef *1801 †1802 und Josef *1803 nicht.
+- **Geschwister weniger als 9 Monate nacheinander geboren (gleiche Mutter):** zwei Kinder derselben Mutter, deren
+  Geburtsdaten sicher weniger als 9 Kalendermonate auseinanderliegen. Ein Unterschied von höchstens 2 Tagen sind
+  Zwillinge, kein Befund.
+- **Grenzen:**
+  - Geschwister sind Kinder mindestens eines gemeinsamen leiblichen Elternteils (ohne Art der Beziehung oder
+    leiblich). Eine Adoptiv-, Stief- oder Pflegebeziehung macht keine Geschwister; eine Platzhalterperson ist weder
+    Elternteil noch Geschwister;
+  - der Name wird ohne Groß- und Kleinschreibung und ohne Diakritik verglichen. Das Geburtsjahr wird wie bei einer
+    möglichen doppelten Person genommen ([A5.6](#A5.6)): Geburt, ohne sie Taufe, ohne sie Tod mit dem Alter. Das
+    ältere muss sicher älter sein; ein Paar, das eine mögliche doppelte Person sein kann, ergibt diesen Befund nicht.
+    Unvereinbares Geschlecht ergibt keinen Befund. Der Tod ist das Sterbedatum, ohne es eine Beerdigung oder
+    Einäscherung mit Datum;
+  - bei der Mutter zählt nur ein Geburtsdatum mit Monat, ohne „um“, „vor“, „nach“ und ohne Zeitraum. Ein Jahr allein
+    oder eine Taufe ergeben keinen Befund. Beurteilt wird jedes Paar von Kindern, nicht nur benachbarte;
+  - die Zeile des Befunds zeigt die Geburtsjahre („* 1801 / * 1809“; aus der Taufe „~“, aus dem Tod „†“ mit dem
+    Alter) oder die Geburtsdaten beider.
+- **In der Forschung:** `strom check` gibt beide Warnungen; als leibliches Kind nimmt sie auch ein Kind mit
+  unbestimmter Beziehung zum Elternteil.
+- **Was mit dem Befund geht:** die Angabe korrigieren, die Personen zusammenführen ([A5.6.3](#A5.6.3)) oder **Kein
+  Fehler** ([A5.7](#A5.7)). Die Ansicht **Tabelle** markiert die Namen oder die Geburtsdaten beider.
+- **Bedienung:** **Stammbaum-Prüfung** › **Fehler in den Daten** ([A5.11.1](#A5.11.1)).
+- **Gilt seit:** App 3.40.0 mit Forschung 1.45.0
+
+<!-- zdroj: app:5a9d8a1e src/validation.ts ownChildrenByParent (rel bez typu nebo biological, bez zástupných), checkSameNameSiblings, sameNameSiblingPair (givenNameKey, gendersCompatible, birthYears, STAND_IN_YEARS_SLACK, deathRecord, bornDate, certainlyBefore), checkSiblingsTooClose (gender female, month, bez qualifier/end/period, SIBLING_MIN_MONTHS 9, TWIN_DAYS 2, addMonths, každá dvojice), src/ui/table-view/table-checks.ts issueTargets (name, bDate) · strings.ts treeManager.valSameNameSibling, valSiblingsTooClose · research:8fa29bc0 src/core/treechecks.ts sameNameSiblings, siblingsTooClose (relationTo birth|unknown) · dirigent:spec/196 K2.1, K2.2, K3.1; prace/1219-vyzkum-196-u3 Výsledek „Rozdíly proti aplikaci“ -->
 
 <a id="A5.4"></a>
 ## A5.4 Quellen, Anhänge und Verschmelzung beim Import
@@ -775,6 +844,31 @@ erneut als neuen Stammbaum importieren.
   kaplan, Pfarrer, parochus …). Ein als Pate erfasster Geistlicher wird gemeldet.
 
 <!-- zdroj: app:src/godparents.ts:48 NAME_PARTICLES, :54 NAME_PREFIXES, :80 participantName, :117 CLERGY_WORDS, :121 MIDWIFE_WORDS, :134 attendsByOffice · strings.ts treeManager.valRecurringGodparentByName -->
+
+<a id="A5.5.2"></a>
+### A5.5.2 Geburtsname nach dem Ehemann
+
+Eine Frau, deren Geburtsname gleich dem Nachnamen des Ehemanns ist und die im Stammbaum keinen Vater hat, bekommt den
+Hinweis **Geburtsname ist vielleicht der Name des Ehemanns (kein Vater im Stammbaum)**. Das ist ein Anhaltspunkt, kein
+Fehler: der Name nach der Heirat kann als Geburtsname erfasst sein, und der Vater, an dem es sich prüfen ließe, fehlt.
+
+- **Grenzen:**
+  - der Nachname ist gleich oder ist die weibliche Form dessen des Ehemanns nach den Regeln der Formen des Stammbaums
+    (Horák → Horáková) ([A4.5](A4-surnames-and-families.md#A4.5)). Verglichen wird ohne Groß- und Kleinschreibung und
+    ohne Diakritik;
+  - die Verbindung ist oder war eine Ehe (auch eine geschiedene); Partner ohne Heirat ergeben keinen Hinweis;
+  - der Vater ist ein leiblicher Elternteil, der ein Mann ist; eine Platzhalterperson ist kein Vater;
+  - ein Hinweis für jeden solchen Ehemann; die Zeile zeigt beide Nachnamen („Horáková ~ Horák“);
+  - der Hinweis steht in den **Hinweisen** (Stufe Info): er zählt weder zu den Fehlern noch zu den Befunden zu prüfen
+    und ergibt keinen empfohlenen Schritt.
+- **In der Forschung:** `strom check` zeigt ihn gesondert als Tipp, nie als Warnung. Weibliche Formen nimmt die
+  Forschung nach ihren eigenen Regeln der Namensformen, nicht nach den Regeln des Stammbaums.
+- **Was mit dem Befund geht:** den Geburtsnamen ([A4.6](A4-surnames-and-families.md#A4.6)) oder den Vater ergänzen
+  oder **Kein Fehler** ([A5.7](#A5.7)). Die Ansicht **Tabelle** markiert den Namen und den Geburtsnamen.
+- **Bedienung:** **Stammbaum-Prüfung** › **Fehler in den Daten** › **Hinweise**.
+- **Gilt seit:** App 3.40.0 mit Forschung 1.45.0
+
+<!-- zdroj: app:5a9d8a1e src/validation.ts checkSurnameAsHusband (married|divorced, female + male, surnameKey NFC, feminineFormIn, hasFather: rel bez typu nebo biological, male, ne isPlaceholder; 'info'; jen bez opts.summary), src/surnames.ts surnameKey, src/ui/table-view/table-checks.ts issueTargets (name, birthSurname) · strings.ts treeManager.valSurnameAsHusband · research:8fa29bc0 src/core/treechecks.ts surnameAsHusband (surnameForms, foldText; partners/separated ne), src/core/check.ts (info, tip zvlášť) · CHANGELOG výzkum 1.45.0 „Kontroly jako v aplikaci Strom“ · dirigent:spec/196 K4.1, rozhodnutí 19. 12.; prace/1219-vyzkum-196-u3 „Rozdíly proti aplikaci“ -->
 
 <a id="A5.6"></a>
 ## A5.6 Mögliche doppelte Person
@@ -953,16 +1047,22 @@ Bei einer möglichen doppelten Person heißt die Schaltfläche **Zwei verschiede
     ([S5.18](S5-phone.md#S5.18)). Der Export **Zum Teilen mit anderen** mit der Stufe **Alle Angaben** und dem ganzen
     Stammbaum trägt die Markierungen, und eine zurück in Strom geladene Datei bringt sie zurück
     ([S6.6](S6-tree-from-another-program.md#S6.6)); eine Datei aus der Forschung trägt sie weiterhin nicht.
+  - **Ab App 3.40.0 (Forschung 1.45.0):** Gegenstand ist beim alternativen Eintrag der Geburt oder des Todes
+    ([A5.3.1](#A5.3.1)) das früheste Jahr seines Datums; bei Geschwistern ([A5.3.2](#A5.3.2)) und beim Geburtsnamen
+    nach dem Ehemann ([A5.5.2](#A5.5.2)) nur die Personen. Die Forschung respektiert diese Markierungen ebenso:
+    `strom check` meldet sie nicht.
 - **Bedienung:** in der Zeile des Befunds **Kein Fehler** / **Zwei verschiedene Personen**, 6 s lang das Angebot
   **Rückgängig**. Die Liste **Als kein Fehler markiert: n** unter den Befunden (ab App 3.33.0 am Ende von **Fehler in
   den Daten** im Bericht [A5.1](#A5.1)), bei jeder Markierung das Datum oder
   **In der Forschung markiert**, Schaltfläche **Wiederherstellen** · Terminal: `strom quality list`,
   `strom quality dismiss possibleDuplicate P… P…`, `strom quality dismiss eventAfterDeath P… --subject 1861`,
-  `strom quality undo …`. Die Markierung setzt nur der Mensch, nie der Agent.
+  `strom quality dismiss sameNameSibling P… P…` (ab Forschung 1.45.0), `strom quality undo …`. Die Markierung setzt
+  nur der Mensch, nie der Agent.
 - **Gilt seit:** App 3.17.0 (Forschung 1.22.0)
 
 <!-- zdroj: app:c34a8e7a src/quality-dismiss.ts QUALITY_HOUSE_FEATURE quality.house (persons [], subject = id domu), qualityReleaseHouseMarks · src/ged-lists.ts _STROM_NOTERR (noErrMarks, jen soubor) · src/ui/import-export.ts wholeFile · research:9e415881, 1d553cdc src/core/live.ts quality.house, src/core/apprecords.ts (_STROM_NOTERR projde, značky jen /quality) · dirigent:prace/1207-app-168-u4 (e2e e4562735: značka domu houseNoLocation až do dat zařízení) · spec/168 O1 -->
 <!-- zdroj: app:src/validation.ts:1415 qualityFinding (3.27.0: marriageUnder16 rok, recordedAgeMismatch field + rok) · src/ui/table-view/table-bubble.ts · src/quality-dismiss.ts:47 sanitizeQualityDismissed, :152 dismissalFor, :186 dismissBody, mergeResearchMarks, carryOverTreeDecisions, dismissalsWithin · src/quality-bridge.ts:74 dismissReply · src/ui/quality-ui.ts:155 flushQuality, :257 readQualityMarks · src/data.ts:1674 dismissQualityFinding · src/ui/tree-stats.ts:104 DISMISS_TOAST_MS (3.33.0: app:988b0f86 src/ui/tree-health-errors-ui.ts DISMISS_TOAST_MS, qualityDismissedHtml) · 3.33.0: app:63230199 src/ui/tree-health-errors-ui.ts qualityMarkWhat (houseNumbersOverlap, houseNoLocation: id domu · čísla, houseTitle), app:35ac39dd qualityMarkWhat (marriageOrderClash: pořadí jako klíč) · strings.ts treeManager.notAnError, twoPeople, dismissedRow, sentToResearch, waitingForResearch, appOnly, markedInResearch · research:src/commands/quality.ts PERSON · src/core/afterdeath.ts -->
+<!-- zdroj 3.40.0: app:5a9d8a1e src/validation.ts qualityFinding (altBirthDiffers/altDeathDiffers: rok), src/ui/tree-health-errors-ui.ts qualityMarkWhat (dated) · research:8fa29bc0 src/commands/quality.ts (altBirthDiffers / altDeathDiffers --subject, sameNameSibling, siblingsTooClose, surnameAsHusband), src/core/quality.ts · dirigent:spec/196 „Všechny nové nálezy jde označit“ -->
 
 <a id="A5.8"></a>
 ## A5.8 Stammbaum-Überblick → Datenqualität
@@ -1701,6 +1801,8 @@ Prüft die Häuser der Forschung.
 - **In der Forschung:** `strom house show`; Häuser ([S10](S10-houses.md)); Prüfungen der Häuser in der App
   [A5.10](#A5.10).
 - **Gilt seit:** App 3.33.0 (Forschung 1.38.0)
+- **Ab Forschung 1.45.0:** eine Aufgabe aus einem angenommenen Befund zählt zu den Häusern und steht in der
+  **Warteschlange** der App unter **Häuser** (App 3.40.0). <!-- zdroj: research:54b8a35f (nález L → kind house) · app:5b27feee (skupina z taskKind) · CHANGELOG.cs.md 3.40.0, výzkum 1.45.0 -->
 
 <!-- zdroj: research:1b3685e0 assets/method/audit.md L (i „a house with no position“) · src/core/health.ts AUDIT_CATALOG L per100 [1, 2], houses · app:5591f0d7 src/research-health-ai.ts HEALTH_AI_CATALOG L houses · strings.ts health.aiTypes.L (bez domu bez polohy) -->
 

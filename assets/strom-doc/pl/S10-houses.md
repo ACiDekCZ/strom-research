@@ -10,7 +10,13 @@ jest w aplikacji w oknie **Domy** i na stronie domu, w księdze i na stronach ro
 | Co | Aplikacja | Terminal |
 |---|---|---|
 | domy drzewa | okno **Domy** ([S10.2](#S10.2)), strona domu ([S10.3](#S10.3)) | `strom house list`, `strom house show` |
-| historia jednego domu | **Ustal historię domu…** ([S10.4](#S10.4)) | `strom house request` ([S10.4.1](#S10.4.1)) |
+| portrety domów według miejscowości | **Galeria** w oknie **Domy** ([S10.2.3](#S10.2.3)) | – |
+| które domy pokazuje okno | **Pokaż** ([S10.2.4](#S10.2.4)) | – |
+| badanie jednego domu | **Zbadaj dom…** ([S10.4](#S10.4)) | `strom house request` ([S10.4.1](#S10.4.1)) |
+| badanie wyświetlonych domów | **⋯** na pasku i przy miejscowości ([S10.2.5](#S10.2.5)) | `strom house request --town` |
+| osoby domu spoza drzewa, które mogą być rodziną | **· może rodzina ›**, **Znajdź rodzinę poza drzewem** ([S10.3.8](#S10.3.8)) | `strom house family find` ([S10.6.6](#S10.6.6)) |
+| właściciel lub mieszkaniec, który już jest w drzewie | **To osoba z drzewa…**, **Usuń powiązanie** ([S10.3.10](#S10.3.10)) | `strom house family link --same`, `--unlink` ([S10.6.7](#S10.6.7)) |
+| historia domu poza czas rodziny | **Dalej w przeszłość**, **Dalej w przyszłość** ([S10.3.9](#S10.3.9)) | `strom house extend` ([S10.6.5](#S10.6.5)) |
 | domy same | **Badanie dla drzewa › Historia domów** ([S10.5.1](#S10.5.1)) | **Ustawienia › Historia domów w tym badaniu** |
 | własna kwerenda domu | **Przejmij kwerendę z pliku…** ([S10.8](#S10.8)) | `strom house import` |
 | rozmowa o domu | **Omów z agentem** ([S10.9](#S10.9)) | `strom chat --house` |
@@ -64,7 +70,11 @@ Numer domu bierze się z miejsca faktu i pola numeru domu lub adresu. Oznaczenia
 - **Od badania 1.40.0:** adres z drzewa aplikacji przejęty do badania czyta także „dom nr 31”, „No 31” i „№ 31” jako
   dom 31, nie jako kolejny dom obok niego. „No” i „Nr” bez kropki są oznaczeniem tylko przed numerem („Nordweg 5”
   zostaje ulicą).
+- **Od aplikacji 3.40.0 (badanie 1.45.0):** samo państwo nie jest miejscowością („Polska, Tykocin” nie jest domem
+  Tykocin w miejscowości Polska, „Polska, nr domu 12” z oznaczeniem numeru domu nadal tak), a badanie rozpoznaje dom
+  po całym miejscu jak aplikacja, więc dwie miejscowości jednego państwa z tym samym numerem to dwa domy.
 
+<!-- zdroj 3.40.0: app:2a1592c4 src/streets.ts splitStreet (stát jen se značkou čísla), src/terms/streets.json states · research:89130d1d src/core/houses.ts (klíč z celého místa jako placeKey aplikace, starý klíč v keys, joined), src/core/streets.ts splitStreet, assets/terms/streets.json states · CHANGELOG.cs.md 3.40.0 Drobné opravy, výzkum 1.45.0 Opravy -->
 <!-- zdroj: app:src/places.ts townOfPlace, houseKey, houseOrder, compareHouses (466–545) · research:src/core/house.ts houseKey, HOUSE_WORDS · 1.40.0: research:c3f8ab81 src/core/import.ts houseOf (dom nr, No/Nr bez tečky jen před číslem, №), test/unit/import-house-of.test.ts · nález: ev. č. bez vlastní řady (app), „12a“ ≠ „12 a“ -->
 
 <a id="S10.1.2"></a>
@@ -106,7 +116,8 @@ Okno **Domy** pokazuje domy drzewa według miejscowości. Na górze jest zdanie 
 domów w przeszłości się zmieniały; zapisy sprzed potwierdzonej zmiany numeracji są tylko prawdopodobne.” i przycisk
 **Pojęcia** ze słowniczkiem (gospodarstwo, chałupnik, wymowa (dożywocie), komornik, czeladź, nr domu).
 
-- **Pasek:** wyszukiwanie **Szukaj miejscowości, numeru, nazwiska** (numer zapisany jakkolwiek znajduje dom, nazwiska
+- **Pasek:** **Pokaż** (od aplikacji 3.40.0: domy przodków, domy linii, **Wszystkie domy**, [S10.2.4](#S10.2.4));
+  wyszukiwanie **Szukaj miejscowości, numeru, nazwiska** (numer zapisany jakkolwiek znajduje dom, nazwiska
   także rodowe i po ślubie, bez znaków diakrytycznych); chip miejscowości **Miejscowość: …**; **Tylko z historią**;
   **Zbadane** (tylko z badaniem, które wysyła domy); **Sortuj**: **Numer**, **Najstarsze**, **Najwięcej osób**,
   **Ostatnio zbadane** (tylko z badaniem). Podsumowanie „{N} domów w {M} miejscowościach”.
@@ -128,7 +139,11 @@ domów w przeszłości się zmieniały; zapisy sprzed potwierdzonej zmiany numer
 - **Rozwinięty dom:** ciekawostki (jedna rodzina N lat, liczba numerów, najstarszy zapis), zapisy osób (8, potem „i N
   kolejnych zapisów…”) i **Strona domu ›**. Kliknięcie osoby zamyka okno i pokazuje osobę w drzewie.
 - **⋯ przy domu:** **Strona domu**, **Na mapie**; działania badania ([S10.4](#S10.4), [S10.9](#S10.9)), także przy
-  domu poniżej progu; **Połącz z innym domem…** i **To inny dom…** ([S10.1.2](#S10.1.2)).
+  domu poniżej progu; **Połącz z innym domem…** i **To inny dom…** ([S10.1.2](#S10.1.2)). Od aplikacji 3.40.0
+  w grupach (w oknie **Domy** i na stronie domu): główne działanie badania domu ([S10.4](#S10.4)); dalsze działania
+  badania (**Wyszukaj położenie domu**, nie przy domu w kolejce, w badaniu ani z położeniem nieznalezionym; portret;
+  przejęcie zdjęcia na stronie domu; **Napisz opowieść o domu** przy zbadanym domu; **Ustal położenie ręcznie…**,
+  [S10.6.4](#S10.6.4); **Omów z agentem**); materiał i własna kwerenda; na końcu zmiany drzewa.
 - **Granice:** puste wybory mówią dlaczego („Żaden dom nie ma historii 2 pokoleń lub 30 lat.”, „Żaden dom nie został
   jeszcze zbadany.”).
 - **Obsługa:** aplikacja: **Akcje › Drzewo › Domy…** i w **Zarządzaniu drzewami** ⋯ przy otwartym drzewie (za
@@ -143,7 +158,22 @@ domów w przeszłości się zmieniały; zapisy sprzed potwierdzonej zmiany numer
   ([S10.2.1](#S10.2.1)). Miejscowość z domami bez portretu ma w drzewie z badaniem, które można zmieniać, **⋯** przy
   nazwie: **Wyszukaj portrety** i **Utwórz zadania ręczne: zrzuty z panoramy** ([S10.3.6](#S10.3.6)). Przed nimi
   stoją **Wyszukaj położenie domów**, **Ustal historię domów…** i **Napisz opowieści o domach** ([S10.2.2](#S10.2.2)).
+- **Od aplikacji 3.40.0:** **Galeria** w nagłówku okna i przy miejscowości otwiera galerię portretów domów
+  ([S10.2.3](#S10.2.3)). Okno otwiera się na domach przodków osoby w środku drzewa (**Pokaż**, [S10.2.4](#S10.2.4));
+  działania badania dla wielu domów biorą tylko wyświetlone domy ([S10.2.5](#S10.2.5)). Rozwinięty dom pokazuje
+  badanie domu: stan, główne działanie ([S10.4](#S10.4)), stonowane zdanie, co badanie zrobi (przy domu poniżej
+  progu, że badanie nie weźmie go samo; przy domu, którego badanie nie zna, dlaczego), nieznalezione położenie
+  z **Ustal położenie ręcznie…** ([S10.6.4](#S10.6.4)) i dalsze działania badania jako odnośniki. Prosty wiersz
+  poniżej progu pokazuje stan domu, gdy badanie go bada albo ma gotowy.
+- **Możliwa rodzina na liście** (od aplikacji 3.40.0, z badaniem 1.45.0): dom z możliwą rodziną spoza drzewa
+  ([S10.3.8](#S10.3.8)) ma etykietę **może rodzina N**, w wierszu (także prostym poniżej progu) i na kafelku galerii.
+  Liczą się tylko otwarte hipotezy, nie odrzucone ani rozstrzygnięte. Filtr **Z możliwą rodziną** na pasku zostawia
+  tylko takie domy, także te poniżej progu; gdy ich nie ma: „Żaden dom nie ma możliwej rodziny spoza drzewa.” Zapisana
+  galeria etykiety nie ma.
 
+<!-- zdroj možná rodina N: app:0acb4ae3 src/houses-view.ts HouseFamilyOf (summary.family), housesActionScope, src/ui/houses-ui.ts renderHousesFamilyChip, houseFamilyTagHtml, src/houses-gallery-html.ts (jen mode app) · strings.ts houses.familyOnly, familyTag, emptyFamily · dirigent:spec/145 T34 -->
+
+<!-- zdroj: 3.40.0: app:fdff31f0 src/ui/houses-ui.ts openHouseRowMenu (skupiny: hlavní akce, další akce výzkumu, materiál a rešerše, změny stromu; poloha ne při queued/running/nenalezeno), app:406c7e7a src/ui/house-state-ui.ts (výzkum v rozbaleném řádku: stav, hlavní akce, tichá věta, nenalezená poloha, odkazy; jednoduchý řádek pod prahem se stavem running/done) · CHANGELOG.cs.md 3.40.0 -->
 <!-- zdroj: app:b9a5ad6c src/ui/houses-ui.ts (summary.lookImage, house.lookImage; plný i jednoduchý řádek), strings.ts houses.lookImage · app:b8cfeb67 src/houses-view.ts (hledání podle id záznamu domu z GET /houses) -->
 
 <!-- zdroj: 3.35.0: app:56f6db78 src/ui/house-state-ui.ts houseStoryLookHtml (jedna značka na druh, task před status, waiting/held → queued, úkol podoby se stavem řádku queued bez druhé značky), src/house-bridge.ts rowWork (neznámá hodnota nic), src/research-link.ts house.storyState · strings.ts houses.st.story, storyDraft, storyQueued, storyRunning, look, lookUnknown, lookQueued, lookRunning · e2e/houses-research.spec.ts · CHANGELOG.cs.md 3.35.0 · dirigent:spec/145 T12 -->
@@ -198,9 +228,140 @@ idą przez most bez okna terminala.
   --town <miejscowość>`, `strom house request --town <miejscowość>` (`--next` na początek kolejki), `strom house story
   --town <miejscowość>`; zamiast `--town` można wymienić domy. Najpierw pokaże, co zrobi, i zapyta; `--yes` pytanie
   pomija.
-- **Obowiązuje od:** aplikacja 3.39.0, badanie 1.44.0
+- **Od aplikacji 3.40.0:** działania biorą tylko domy miejscowości w widoku **Pokaż**, które przejdą przez chipy,
+  i niosą ich liczbę: **Wyszukaj położenie domów (N)**, **Zbadaj domy miejscowości (N)…** (dawniej **Ustal historię
+  domów…**; przycisk **Zbadaj**, badanie domów ustali historię, położenie i wygląd), **Napisz opowieści o domach
+  (N)**, **Wyszukaj portrety (N)**; z **Także domy poniżej progu (N)** i „Duża praca” od 20 sesji jak przy
+  wyświetlonych domach ([S10.2.5](#S10.2.5)).
+- **Obowiązuje od:** aplikacja 3.39.0, badanie 1.44.0; aplikacja 3.40.0: tylko domy widoku, liczby, nowe nazwy
 
 <!-- zdroj: app:2cf8bb41 src/ui/houses-ui.ts houseTownMenuItems (HOUSE_MANY_ORDER, houseManyFeature, housesReadOnly, isBrowse; AI značka researchBridgeActionLabel), askTownHousesMany (preview: true → showConfirm s body/alive/cost/queueTop, list skippedLead, checkbox top jen request, pak bez preview; none → toast), src/house-bridge.ts requestHousesMany (house.locate, house.requestMany, house.storyMany; po částech nad 100) · app:8e2e606d houseManyNoneText (reasonSentence) · strings.ts houses.many.* (locate, request, story, title, body, alive, cost, queueTop, top, topHint, go, skippedLead, reason, reasonSentence, none, toast) · research:618edd3f, cf8a5f9c src/commands/house.ts bulkHouses (locate|request|story, --town nebo domy, HOUSE_BULK_MAX = HOUSE_FIND_MAX 100, top = kind ≠ request || --next, previewHouses, --yes) · CHANGELOG.cs.md 3.39.0 „Dohledání portrétu domu a domy obce najednou“, research CHANGELOG 1.44.0 „Where the house stands“ · dirigent:spec/145 T18 -->
+
+<a id="S10.2.3"></a>
+### S10.2.3 Galeria domów
+
+**Galeria domów** pokazuje portrety domów ([S10.3.5](#S10.3.5)) według miejscowości, w kolejności okna **Domy**:
+miejscowości według liczby domów, potem według nazwy; w miejscowości domy w kolejności listy, domy poniżej progu
+([S10.1](#S10.1)) dopiero za pozostałymi. Dom bez portretu, który ma zapisany widok z góry, pokazuje ten widok.
+
+- **Co pokazuje:** na górze „12 domów ze zdjęciem w 3 miejscowościach” (przy jednej miejscowości „5 z 7 domów ze
+  zdjęciem”). Miejscowości bez domu ze zdjęciem w galerii nie ma; cała galeria je policzy („Pozostałe miejscowości bez
+  zdjęć domów: 2”). Pod miejscowością „2 domy bez zdjęcia” i w drzewie, które można zmieniać, **Przejrzyj domy
+  miejscowości**. Galeria bez zdjęcia: „Żaden dom nie ma jeszcze zdjęcia.” z **Otwórz listę Domy**.
+- **Powiększenie:** kliknięcie kafelka otwiera zdjęcie w dużym rozmiarze z ‹ › (także strzałkami i przesunięciem
+  palcem), z numerem domu, nazwą domu w cudzysłowie, autorem i źródłem oraz ze **Strona domu ›**; powrót z niej
+  prowadzi na ten sam kafelek. Duże zdjęcie to własne zdjęcie (najwyżej 1600 px, całe), inaczej zdjęcie badania,
+  z którego powstał portret (podgląd 512 px, gdy badanie działa), inaczej portret, najwyżej w podwójnej wielkości.
+- **Nazwa domu** pod kafelkiem otwiera stronę domu nad galerią (także klawiszem Enter). **‹ Galeria domów** przywraca
+  galerię w to samo miejsce z wybranym kafelkiem; **Strona domu ›** z powiększenia też. Kliknięcie zdjęcia dalej je
+  powiększa. Działa także w trybie przeglądania. Zapisana galeria ma nazwy jako tekst (stron domów w niej nie ma);
+  w galerii stron rodu do strony domu prowadzi jego numer.
+- **Drukuj** i **Zapisz HTML:** zapis daje jeden plik z galerią i powiększeniami, bez stron domów („Jeden plik:
+  galeria i powiększenia. Stron domów w nim nie ma.”). W drzewie z obrazami tylko do użytku prywatnego okno **Zapisz
+  galerię domów** ma przełącznik **Także obrazy prywatne** (domyślnie wyłączony, [S10.7.4](#S10.7.4)).
+- **Co plik pomija:** plik ma tylko domy, które pokazują wyniki ([S10.10](#S10.10)): nie ma w nim domu tylko żyjących
+  osób lub ludzi z mniej więcej ostatnich 100 lat ani domu poniżej progu. Dom, który wyniki chronią, jest w nim bez
+  nazwy domu. Każdy dom ma obraz jak jego zapisana strona: obraz prywatny tylko z **Także obrazy prywatne**, inaczej
+  widok z góry, inaczej domu w pliku nie ma.
+- **Strony rodu:** mają pod **Indeksem domów** stronę **Galeria domów**, gdy w zestawie jest strona domu ze zdjęciem.
+  Ma te same domy i te same zdjęcia co strony domów zestawu, a więc i tę samą ochronę żyjących
+  ([S11](S11-protecting-living-people.md)); przy **Zdjęcia i portrety** ustawionym na **Bez**, przy **Tylko wzmianka
+  o domu, bez jego stron** i przy **Bez domów** zestaw jej nie ma. Prowadzi do niej wiersz „Galeria domów › 3 domy ze
+  zdjęciem” w indeksie domów i **Galeria domów ›** na stronie domu ze zdjęciem; numer domu w galerii jest odnośnikiem
+  do strony domu. W pliku każdy dom ma powiększenie (‹ ›, strzałki, przesunięcie palcem, **Zamknij**, **Strona
+  domu ›**). Prezent, zapisany HTML i ZIP dostają ją razem z zestawem.
+- **Mapa:** dymek domu z portretem pokazuje go jako pasek pod nagłówkiem; kliknięcie otwiera go w dużym rozmiarze jak
+  w galerii, tylko z tym domem (nazwa, źródło, **Strona domu ›**, bez licznika). Dom bez portretu paska nie ma.
+- **Granice:** **Przejrzyj domy miejscowości** tylko w drzewie, które można zmieniać, nie w drzewie tylko do odczytu
+  ani w trybie przeglądania. Otwarta galeria doda lub usunie kafelek, gdy portret domu zostanie zapisany lub usunięty.
+- **Obsługa:** aplikacja: **Akcje › Drzewo › Domy…** › **Galeria** w nagłówku okna i **Galeria** przy miejscowości
+  (na telefonie w **⋯** miejscowości); strona domu › **Galeria domów ›** pod portretem (galeria miejscowości domu z jego
+  kafelkiem, **Wszystkie miejscowości**); **Dla rodziny › Strony rodu** › **Indeks domów** › **Galeria domów ›**;
+  dymek domu na mapie.
+- **Obowiązuje od:** aplikacja 3.40.0
+
+<!-- zdroj: app:6b7c7a19 src/houses-gallery.ts galleryModel (pořadí seznamu Domy, pod prahem za, pohled shora O1, restTowns), galleryZoomSource (vlastní 1600 px, náhled výzkumu 512 px, capTwice), galleryOutputModel (jen domy se stránkou ve výstupu, obrázek houseFilePortrait) · 72e6e9b7 src/ui/houses-gallery-ui.ts (Galerie v hlavičce a u obce, Galerie domů › na stránce domu, zvětšení ‹ › šipky přejetí, Stránka domu ›, walk jen editable, Tisk, Uložit HTML s gallery-private), houses-gallery-html.ts · 5f1cd82a src/family-pages*.ts (PageKind housesGallery, galerie-domu, řádek rejstříku, Galerie domů › na stránce domu, zvětšení v souboru, zoomFamilyPagesGallery) · e24983d1 (telefon: ⋯ obce) · e35425c3 galleryFileModel (outputHouses, protectedHouseIds; prázdná galerie bez restTowns) · 551d27a8 mapa: galleryItemOf, pruh v bublině domu · strings.ts houses.gallery.* (action, title, lede, ledeTown, missing, restTowns, empty, openList, houseLink, saveTitle, saveFile, indexLine), houses.street.walk, houses.portrait.privateOut, familyPages.galleryTitle, townAll · CHANGELOG.cs.md 3.40.0 „Galerie domů“, „Portrét domu na mapě“ · dirigent:spec/145 T29 -->
+<!-- zdroj jméno domu: app:cc1a7c21 src/ui/houses-gallery-ui.ts housesGalleryOpenPage (pageScroll, pageFromName), housesGalleryReturn (stejné místo, vybraná dlaždice, fokus na jméno), .hg-page; src/houses-gallery-html.ts (aplikace odkaz, uložený soubor text, rodinné stránky číslo) · strings.ts houses.gallery.pageOf · dirigent:prace/_drobnosti/app.md ř. 528 -->
+
+<a id="S10.2.4"></a>
+### S10.2.4 Pokaż: domy przodków, linie, wszystkie domy
+
+Menu **Pokaż** na pasku okna **Domy** wybiera, które domy okno pokazuje. Domyślnie są to domy przodków osoby w środku
+drzewa.
+
+- **Domy przodków: <osoba>** (domyślnie): domy, w których mieszkała osoba w środku drzewa lub jej
+  bezpośredni przodek, po obojgu rodzicach i we wszystkich pokoleniach. Mąż lub żona przodka, którzy sami przodkami
+  nie są, się nie liczą. Dom należy do widoku, gdy ma w nim zapis co najmniej jedna z tych osób.
+- **Domy przodków: <osoba domyślna drzewa>:** drugi wybór, gdy w środku jest ktoś inny niż osoba domyślna drzewa (tę
+  ustawia w centrum ⌂, [A6.1.6](A6-views.md#A6.1.6)). Reguły są te same, tylko dla przodków osoby domyślnej. Gdy to ona
+  jest w środku, menu ma tylko jeden wybór domów przodków.
+- **Linie badania › Domy linii <znak> <nazwa>:** domy osób jednej linii badania, także bocznych gałęzi dodanych do
+  linii; kto jest w linii tylko jako partner, się nie liczy. Tylko w drzewie z badaniem; bez niego menu ma tylko domy
+  przodków i wszystkie domy.
+- **Wszystkie domy:** każdy dom drzewa, jak do aplikacji 3.39.0.
+- **Pamięć:** wybór jest zapamiętywany dla każdego drzewa na tym urządzeniu; nie trafia do danych drzewa, JSON,
+  GEDCOM ani wyników. Zapamiętana linia, której w menu już nie ma, zaczyna na domach przodków; tak samo
+  domy przodków osoby domyślnej, dopóki to ona jest w środku.
+- **Z pozostałymi filtrami:** wyszukiwanie, chip miejscowości, **Tylko z historią**, **Zbadane** i **Z możliwą rodziną**
+  łączą się z widokiem. Miejscowości i grupa **Pozostałe domy** liczą tylko domy widoku; podsumowanie ma obok liczby „·
+  z <N>” (wszystkie domy drzewa).
+- **Dom lub miejscowość skądinąd:** dom lub miejscowość otwarte ze strony domu, z mapy lub z okna **Miejsca**, których
+  nie ma w widoku, okno pokaże wśród wszystkich domów ze zdaniem („Domu čp. 12 nie ma wśród domów przodków osoby Jan
+  Horák; wyświetlono wszystkie domy.”) i **Wróć do domów przodków**. Dotyczy tylko tego otwarcia, zapamiętany wybór
+  się nie zmienia.
+- **Pusty widok:** „U przodków osoby Jan Horák nie zapisano żadnego domu.” (przy linii „W linii … nie zapisano
+  żadnego domu.”) z **Pokaż wszystkie domy**; wyszukiwanie bez wyniku w widoku proponuje **Szukaj we wszystkich
+  domach**. Drzewo bez osoby w środku: „Drzewo nie ma osoby w środku; domów przodków nie da się ustalić.”
+- **Pojęcia:** słowniczek okna ma **domy przodków** i **domy linii**.
+- **Obsługa:** aplikacja: **Akcje › Drzewo › Domy…** › **Pokaż**.
+- **Obowiązuje od:** aplikacja 3.40.0
+
+<!-- zdroj výchozí osoba: app:317803c1 src/ui/houses-ui.ts housesMainNow (resolveDefaultTarget, jiná než osoba ve středu), src/houses-view-memory.ts home (nenabízená → ancestors, hodnota zůstává) -->
+<!-- zdroj: app:7fe7a729 src/houses-view.ts HousesView, ancestorsViewSet (domovská osoba + ancestorGenerations both/all, bez partnera), lineViewSet (role line|branch, partner ne), houseInView (personIds), src/houses-view-memory.ts (localStorage strom.housesView.{treeId}, výchozí ancestors, neplatná linie → ancestors), src/ui/houses-ui.ts (Zobrazit, bez výzkumu jen předci a všechny, mimo pohled jen pro otevření, prázdné stavy) · strings.ts houses.view.* (aria, ancestors, linesGroup, line, all, countOf, outside, outsideTown, back, emptyAncestors, emptyLine, emptyNoHome, emptyQuery, showAll, searchAll, termAncestors, termLine) · CHANGELOG.cs.md 3.40.0 „Co okno Domy ukazuje a zkoumá“ · ověření test/vysledek-1220-145-t31-domy.md · dirigent:spec/145 T31 rozhodnutí 1–4 -->
+
+<a id="S10.2.5"></a>
+### S10.2.5 Wyświetlone domy naraz
+
+Działania badania dla wielu domów naraz biorą od aplikacji 3.40.0 tylko domy widoku **Pokaż** ([S10.2.4](#S10.2.4)).
+Dla wszystkich wyświetlonych domów ponad miejscowościami są w **⋯** na pasku okna (**Działania: wyświetlone domy**),
+dla domów jednej miejscowości w **⋯** przy nazwie miejscowości ([S10.2.2](#S10.2.2)).
+
+- **⋯ na pasku:** **Zbadaj wyświetlone domy (N)…**, **Wyszukaj położenie wyświetlonych domów**, **Wyszukaj portrety
+  wyświetlonych domów** (tylko gdy któremuś domowi brakuje portretu) i **Napisz opowieści o wyświetlonych domach**,
+  z oznaczeniem AI. Pod pierwszym jest stonowany wiersz z widokiem i liczbą miejscowości („Domy przodków: Jan Horák · 4
+  miejscowości”); gdy w wyszukiwaniu jest tekst, „… · bez względu na wyszukiwanie”.
+- **⋯ przy miejscowości:** etykiety niosą liczbę domów, które działanie weźmie: **Wyszukaj położenie domów (N)**,
+  **Zbadaj domy miejscowości (N)…** z wierszem „tylko domów przodków w miejscowości”, **Napisz opowieści o domach
+  (N)**, **Wyszukaj portrety (N)**. Działanie z zerem nie jest proponowane.
+- **Rodzina i czas domów** (z badaniem 1.45.0): ⋯ na pasku i przy miejscowości mają ponadto **Znajdź rodzinę poza
+  drzewem (N)…** ([S10.3.8](#S10.3.8)) i **Poszerz historię domów (N)…** ([S10.3.9](#S10.3.9)), z tym samym oknem
+  z podglądem.
+- **Które domy:** domy widoku, które przejdą przez chipy **Tylko z historią**, **Zbadane** i **Z możliwą rodziną**;
+  wyszukiwanie nigdy. Najpierw domy powyżej progu ([S10.1](#S10.1)); gdy w widoku żadnego nie ma, domy poniżej progu.
+- **Także domy poniżej progu (N):** przy **Zbadaj … (N)…** pole wyboru dla domów poniżej progu, których badanie nie
+  weźmie samo ([S10.5](#S10.5)). Jego wiersz mówi, ile to z nimi będzie domów, sesji, czasu i jaki koszt. Aplikacja
+  wczytuje oba podglądy naraz; zaznaczenie przełącza komunikat okna na drugi.
+- **Okno** („Zbadaj domy · Domy przodków: Jan Horák”): „Badanie zbada N domów w M miejscowościach: historię, położenie i wygląd;
+  sąsiednie domy jednej rodziny zostaną opracowane razem.”, ile domów ma już zadanie w kolejce, nowe sesje, czas
+  i koszt tylko wtedy, gdy jest zmierzony, oraz **Pominięte:** z powodami. **Na początek kolejki** jest zaznaczone
+  („W przeciwnym razie w zwykłej kolejności.”). Od **20** nowych sesji komunikat zaczyna się od „Duża praca: …”, a **Na
+  początek kolejki** jest niezaznaczone („Tyle pracy na początku kolejki odsunęłoby pozostałe zadania badania.”).
+- **Dom, którego badanie nie zna:** jest wśród pominiętych, a pod nimi stoi „Dom nieznany badaniu został dodany
+  w drzewie; po wysłaniu zmian do badania działanie go uwzględni.”
+- **Podgląd się nie wczytał:** okno się nie otwiera, a komunikat mówi dlaczego: „Nie udało się wczytać podglądu:
+  badanie nie odpowiedziało.”, „Badanie jest zajęte, podgląd się nie wczytał. Za chwilę się uda.” albo „Nie udało się
+  wczytać podglądu: badanie nie przyjęło żądania.” Nic nie zostaje zapisane.
+- **Granice:**
+  - ⋯ na pasku tylko z badaniem, które te działania umie, nigdy w trybie przeglądania ani w drzewie tylko do odczytu;
+  - gdy badanie nie działa, ⋯ na pasku i przy miejscowości zostają, a działania badania są szare z powodem
+    w etykiecie; nic się nie uruchamia;
+  - w jednym żądaniu najwyżej 100 domów, więcej aplikacja wyśle w częściach ([S10.2.2](#S10.2.2)).
+- **Obsługa:** aplikacja: **Akcje › Drzewo › Domy…** › **⋯** na pasku lub przy nazwie miejscowości. Terminal: `strom
+  house request <dom…>` lub `--town <miejscowość>` (`--next` na początek kolejki), `strom house locate`, `strom house
+  story`.
+- **Obowiązuje od:** aplikacja 3.40.0 (z badaniem 1.44.0 lub nowszym)
+
+<!-- zdroj: app:4e8114e7, 08cf7e99, 5a91be2b src/houses-view.ts housesActionScope (inView + čipy, ne hledání), housesByThreshold (main nad prahem, jinak pod prahem; extra), src/ui/houses-ui.ts openHousesBarMenu (barMore, shown.request/locate/find/story, note/noteSearch), townNote, askTownHousesMany (oba náhledy najednou, HOUSES_BIG_TASKS 20, top nezaškrtnutý při heavy, below + belowHint, onCheck, unknownAfter, previewFailed/Busy/Refused), houseOffItem (šedé s důvodem), reference domů z řádků seznamu · strings.ts houses.many.* (barMore, requestN, locateN, storyN, townNote, shown.*, verb, body, big, below, belowHint, top, topHint, topBigHint, previewFailed, previewBusy, previewRefused, unknownAfter, alive, cost) · CHANGELOG.cs.md 3.40.0 · ověření test/vysledek-1220-145-t31-domy.md, test/vysledek-1220-145-t31-hromadne.md · dirigent:spec/145 T31 rozhodnutí 5 -->
 
 <a id="S10.3"></a>
 ## S10.3 Strona domu
@@ -215,18 +376,25 @@ Strona domu ma postać strony osoby: **‹ Domy**, **Zapisz HTML**, ⋯ i zamkni
   **prawdopodobne**.
   Wiersze z zapisów drzewa opisuje [S10.3.3](#S10.3.3).
 - **Właściciele i mieszkańcy** są rozdzieleni: „Mieszkaniec to nie to samo co właściciel.” Luki pokazują
-  „nieustalone · zob. Czego nie wiemy”, osoby spoza drzewa mają „spoza drzewa”.
+  „nieustalone · zob. Czego nie wiemy”, osoby spoza drzewa mają „spoza drzewa”. Od aplikacji 3.40.0 wiersze idą
+  według lat: według roku „od”, przy równości według „do”, poza tym tak, jak zapisało je badanie, wiersze bez roku
+  „od” na końcu; tak samo w zapisanej stronie, w prezencie, na stronach rodu i w księdze. Luka „nieustalone” liczy się
+  od najpóźniejszego dotychczasowego „do”, więc właściciel w latach innego nie tworzy luki. Numery źródeł przy
+  wierszach: [S10.3.7](#S10.3.7); może rodzina: [S10.3.8](#S10.3.8); **Zbadano od–do**: [S10.3.9](#S10.3.9).
 - **Stan zbadano:** ✓ i dzień („gotowe 12.03.2026”) w nagłówku, w oknie **Domy** i w dymku na mapie.
 - **Bez wyniku badania** strona ma nagłówek, **W skrócie**, **Numery w czasie**, **Oś czasu**, **Mieszkańców
   z drzewa**, **Mapę** i zdanie, skąd jest („Strona jest zbudowana z zapisów w drzewie.” albo że dom jest w kolejce).
 - **⋯ strony:** **Zapisz HTML** ([S10.3.2](#S10.3.2)) · **Otwórz w książce…** ([S10.10](#S10.10)) · **Na mapie** ·
   **Nazwa domu…** · działania badania ([S10.4](#S10.4)) · **Napisz opowieść o domu** ([S10.14](#S10.14)) ·
   **Omów z agentem** ([S10.9](#S10.9)) · **Dołącz
-  materiał…** · **Przejmij kwerendę z pliku…** ([S10.8](#S10.8)) · **Połącz…** · **To inny dom…**
+  materiał…** · **Przejmij kwerendę z pliku…** ([S10.8](#S10.8)) · **Połącz…** · **To inny dom…**; od aplikacji
+  3.40.0 także **Znajdź rodzinę poza drzewem** ([S10.3.8](#S10.3.8)), **Dalej w przeszłość** i **Dalej
+  w przyszłość** ([S10.3.9](#S10.3.9)).
 - **Obsługa:** aplikacja: **Strona domu ›** w oknie **Domy**, w dymku domu na mapie i przy linku do domu na stronie
   osoby ([S10.11](#S10.11)).
-- **Obowiązuje od:** aplikacja 3.33.0
+- **Obowiązuje od:** aplikacja 3.33.0; aplikacja 3.40.0: właściciele i mieszkańcy według lat
 
+<!-- zdroj 3.40.0: app:e4345dcd src/house-privacy.ts houseHoldersChronological (od, do, pořadí výzkumu; bez od na konci), src/house-page.ts holdersOf, residentsOf, src/book-houses.ts · app:bc3c7cb8 src/house-page.ts holdersTable (lastTo = nejvyšší dosavadní do; bez do aspoň od) · CHANGELOG.cs.md 3.40.0 „Kdo dům držel a kdo v něm žil“ -->
 <!-- zdroj: app:src/house-page.ts buildHousePage (houses.page.sec.* kicker, sum, numbers, timeline, people, look, map, unknown, passed, archiveOnly, sources; treeResidents, page.queued, page.treeOnly, page.noResearch, origin.*, notOwner) · src/ui/house-page-ui.ts toggleHousePageMenu · strings.ts houses.st.done, houses.page.* · commity 53d23b9f, 6cbffa3b, 169c35b0 · nález N4: pořadí proti spec 030 K3.1 (V kostce, Podoba, Mapa, Co se prošlo navíc) -->
 
 <a id="S10.3.1"></a>
@@ -289,6 +457,10 @@ księga i strony rodu chronią żyjących i osoby z mniej więcej ostatnich 100 
 - **Nigdy:** dzisiejsi właściciele i mieszkańcy (właściciel lub mieszkaniec z latami w mniej więcej ostatnich 100
   latach, którego drzewo nie zna, jest pomijany); nazwisko świadka.
 - **Osoby z mniej więcej ostatnich 100 lat** tylko z imienia, nazwiska i roli, bez lat.
+- **Osoby spoza drzewa** (od aplikacji 3.40.0): imię kursywą, bez etykiety „spoza drzewa”. Nad tabelami, które mają
+  osoby drzewa i inne, stoi raz „Imiona kursywą: osoby ze źródeł domu, których nie ma w drzewie.” „Może rodzina”,
+  dalsze badanie, **Zbadano od–do** i działania wyniki nie mają nigdy ([S10.3.8](#S10.3.8)); numery źródeł przy
+  wierszach tak ([S10.3.7](#S10.3.7)). Wiersz, który człowiek dodał do drzewa, jest w wyniku osobą drzewa.
 - **Wydarzenia badania z mniej więcej ostatnich 100 lat i wydarzenia wrażliwe** (konfiskata, wysiedlenie) są
   pomijane, dopóki człowiek ich nie odkryje (**Pokaż w wynikach**).
 - **Położenie** tylko bez ręcznego ukrycia i z włączonym **Położenie i mapa domu** ([S10.3.4](#S10.3.4)). Nazwa domu
@@ -299,8 +471,9 @@ księga i strony rodu chronią żyjących i osoby z mniej więcej ostatnich 100 
   położenie domu jest ukryte ręcznie.” albo „W wynikach (HTML, książka) położenie domu jest ukryte ręcznie.”
 - **Obsługa:** aplikacja: strona domu → **Zapisz HTML** → **Zapisz stronę domu**; przy wydarzeniu **Pokaż
   w wynikach**.
-- **Obowiązuje od:** aplikacja 3.33.0
+- **Obowiązuje od:** aplikacja 3.33.0; aplikacja 3.40.0: osoby spoza drzewa kursywą
 
+<!-- zdroj 3.40.0: app:b3ad421c src/house-page.ts holderName (c.out: kurzíva bez štítku), peopleHtml (pp-legend jen s oběma druhy), strings.ts houses.page.outLegend · app:d70c18df, bca03c74 (výstupy bez podrobnosti, štítku, okna a akcí) · app:d27ebd82 houseRowPerson (přidaný řádek osobou i ve výstupu) · e2e/house-family-window.spec.ts (uložená stránka) -->
 <!-- zdroj: app:src/house-privacy.ts, src/privacy.ts RECENT_YEARS 100, buildHousePageDocument, housePageFileName · strings.ts houses.reveal, houses.hiddenSummary, houses.page.save · commit 6f8a9d88 · T3: app:438de916 src/house-privacy.ts houseOutputFilter (locationBy recent|manual), strings.ts houses.hiddenSummary · T4: app:3473602e src/house-privacy.ts houseStoryForOutput · T8: app:45d99711 src/house-privacy.ts houseStoryForOutput (draft s příznakem), src/house-page.ts storyHtml, pictureImg (webPhotos) · 1128: app:28099151 src/house-privacy.ts houseStoryForOutput (bez podmínky recent a skrytých položek), src/house-page.ts shownStory (storyLiving jen z hromadného výstupu), storyHtml (štítek jen c.app) · T10: app:51223455 src/ui/house-page-ui.ts showHouseSaveDialog (privacyBlockHtml mode SettingsManager.getOutputPrivacy origin settings, living named.size, strings.privacy.houseLine; outputSwitchHtml house-photos outputWebPhotos.bookSwitch/fileHint, house-location outputHouseLocation.switch/switchHint jen hasLocation, byHand → handHidden; HouseSaveChoice), src/house-page.ts houseFileNames (applyLivingPrivacy podle režimu, recent → privacy.namedAsLiving bez birthDate, label privacy.recentPerson, full beze změny), shownHouseName (recentHouse), src/house-privacy.ts houseOutputFilter (holderOf: neznámý z posledních ~100 let → null; locationBy manual|output), strings.ts houses.page.saveTitle, houses.hiddenSummary · app:4c403da2 · CHANGELOG.cs.md 3.33.0 -->
 
 <a id="S10.3.3"></a>
@@ -427,7 +600,11 @@ powiększa; w powiększeniu można przełączyć **Portret · Całe zdjęcie**.
   portret domu…**, **Edytuj kadr portretu**, **Usuń portret**, **Przejmij zdjęcie domu**, **Wyszukaj portret
   domu** ([S10.3.6](#S10.3.6)).
 - **Obowiązuje od:** aplikacja 3.39.0 (przejęcie zdjęcia badanie 1.44.0)
+- **Od aplikacji 3.40.0:** pod portretem stoi **Galeria domów ›**, a dymek domu na mapie pokazuje portret jako pasek
+  pod nagłówkiem ([S10.2.3](#S10.2.3)). Nowy portret domu zapisuje się z tyloma pikselami, ile wycinek obejmuje
+  w źródle, najwyżej 1200 i najmniej 256 (portret osoby zostaje 256 px), więc powiększenie pokazuje go ostro.
 
+<!-- zdroj 3.40.0: app:7d76b417 src/photo.ts (HOUSE_PORTRAIT_MAX_SIDE 1200, PHOTO_SIZE 256 nejméně, bez zvětšení), src/ui/portrait-editor.ts, src/houses-gallery.ts (zvětšení: portrét od 512 px sám) · src/__tests__/house-portrait-size.test.ts · CHANGELOG.cs.md 3.40.0 Drobné opravy -->
 <!-- zdroj: app:e6b1954a (verze dat 31, portrét, zdroj, vlastní fotka, automatický portrét, POST /houses/picture) · 267b716d src/ui/portrait-picker-ui.ts, portrait-editor.ts, house-portrait-ui.ts (jeden krok zpět) · a6078140 hlavička, zvětšení, automatické portréty (po jednom, nejvýš 5 za minutu, ne ve stromu, který nejde měnit) · 5eb616d9 seznam Domy · 0ce14a33 výstupy (800 px, náhled 512, Fotky z webu ve výstupech) · d9352eb2 · strings.ts houses.portrait.*, portrait.fromComputer, fromDevice · CHANGELOG.cs.md 3.39.0 „Portrét domu“ · dirigent:spec/145 T14 -->
 
 <a id="S10.3.6"></a>
@@ -487,45 +664,230 @@ znanego położenia dostaje najpierw zadanie położenia, jedno dla domów miejs
 
 <!-- zdroj: app:849ade8b src/ui/house-page-ui.ts housePageFindOffered (house.findPicture, upravitelný, bez portrétu, bez hledání), housePageManualOffered (house.manualTask), houseLookFind (stav z lookState.find, actionsHtml paste-panorama, manual-task) · src/house-page.ts portraitFindHtml (pictureSearch.found false a bez portrétu; notFoundWhy; Panorama u domu, data-pano), portraitFindSection (sekce look i bez jiných výsledků), housePanoramaLinks (streetview, mapy u bodu; bez bodu Mapa obce na Mapy.com; nic se nestahuje), houseShownPoint, housePortraitCredit (Pohled z mapy, licence neznámá · soukromé použití) · src/ui/house-portrait-ui.ts askHousePortraitFind (refs + points, findQueuedToast / findTownToast), askHouseManualTask (manualToast, manualNone), pasteHousePanorama (clipboardImage, pasteNone + výběr souboru, treeOnly, private, credit Google Street View / Mapy.com, manual done) · src/ui/houses-ui.ts houseTownMenuItems (most, ne housesReadOnly, ne prohlížení, domy bez portrétu všechny), askTownPortraitFind (findTownBody, odhad estimate.perPicture, findTownStart) · app:5b402529 (id výzkumu A… s body) · strings.ts houses.portrait.find* , notFound*, panorama*, mapyNote, paste*, manual*, mapView, privateUse · research:e859671f src/core/live.ts AGENT_FEATURES house.findPicture (ne house.manualTask) · strom help house picture, house manual · cs.json house.panorama.why · app:20d47d21 src/house-page.ts housePersonPoint · src/ui/house-portrait-ui.ts houseTaskRefs (jen bod člověka, pro askHousePortraitFind i askHouseManualTask) · dirigent:spec/145 T15, T17 -->
 
-<a id="S10.4"></a>
-## S10.4 Zamówić historię domu
+<a id="S10.3.7"></a>
+### S10.3.7 Źródła przy właścicielach i mieszkańcach
 
-Historię jednego domu można zamówić zawsze, czy **Historia domów** ([S10.5](#S10.5)) jest włączona, czy nie.
-Zamówiony dom trafia na początek kolejki badania.
+Wiersz właściciela lub mieszkańca ze źródłem ma za imieniem numery swoich źródeł. Numer prowadzi do źródła w części
+**Źródła i materiały**; tekstu źródła nie ma w tabeli.
+
+- **Numery:** źródła w **Źródła i materiały** mają numery 1…n w kolejności listy. Jedno źródło ma na całej stronie
+  jeden numer, także gdy wiersze cytują je z różnymi stronami. Wynik numeruje to, co pokazuje; wiersz, który
+  pomija, nie przesuwa żadnego numeru.
+- **Kliknięcie w aplikacji:** kliknięcie numeru przewija do źródła, wyróżnia je na 1,6 s i wstawia do źródła **↩ Wróć
+  do wiersza**, które prowadzi z powrotem do wiersza (do jego numeru).
+- **W wynikach** (zapisana strona domu, prezent, strony rodu) numer jest odnośnikiem do źródła na tej samej stronie,
+  które po kliknięciu się wyróżnia.
+- **Granice:**
+  - wiersz bez źródła nie ma numeru ani znacznika;
+  - księga nie ma numerów strony domu: źródła właścicieli i mieszkańców pozostają numerowanymi przypisami rozdziału
+    **Domy** ([S10.10](#S10.10)).
+- **Obsługa:** aplikacja: strona domu → **Właściciele i mieszkańcy** → numer przy wierszu; **↩ Wróć do wiersza**.
+- **Obowiązuje od:** aplikacja 3.40.0
+
+<!-- zdroj: app:b3ad421c src/house-page.ts sourceNumbers (1…n v pořadí seznamu, jeden pramen jedno číslo, po filtru výstupu), citeMarksHtml (odkaz #hp-src-N s názvem pramene, řádky hp-row-<id>), src/ui/house-page-ui.ts (posun, is-flash 1600 ms, citeBack, zpět na číslo; uložená stránka :target), src/book-houses.ts (kniha bez čísel stránky, notes.cite) · app:5e2eb47f strings.ts houses.page.citeBack (↩ U+FE0E) · e2e/house-family-window.spec.ts · dirigent:spec/145 T33 (rozhodnutí 20. 12.) -->
+
+<a id="S10.3.8"></a>
+### S10.3.8 Może rodzina spoza drzewa
+
+Właściciel lub mieszkaniec domu, którego nie ma w drzewie, może należeć do rodziny kogoś z drzewa. Badanie zapisuje
+to jako hipotezę ([S10.6.6](#S10.6.6)), a aplikacja pokazuje ją przy wierszu jako **może rodzina**. Zawsze decyduje
+człowiek; ani badanie, ani agent nikogo nie dodaje do drzewa.
+
+- **Etykieta przy imieniu:** imię spoza drzewa jest przyciskiem z etykietą **· może rodzina ›** (hipoteza jest
+  otwarta, a badanie nie zaproponowało jej odrzucenia), w przeciwnym razie **· spoza drzewa ›**. Obok nagłówka
+  **Mieszkańcy** stoi liczba („2 możliwi krewni poza drzewem”). Kliknięcie otwiera szczegóły pod wierszem, Esc je
+  zamyka.
+- **Szczegóły wiersza:**
+  - **Źródła** wiersza z numerami ([S10.3.7](#S10.3.7));
+  - **Badanie**: relacja jako słowo według płci wiersza („siostra”, „brat”; przy nieznanej płci ogólnie), pewność
+    (**pewność wysoka**, **pewność średnia**, **przypuszczenie**), **do** <osoba z drzewa>, **na podstawie:** dalsze
+    źródła hipotezy i uzasadnienie badania. Źródło jest numerem z listy, w przeciwnym razie swoją nazwą, nigdy
+    wewnętrznym oznaczeniem badania. Gdy osoby hipotezy nie ma już w drzewie: „osoby, której dotyczy hipoteza, nie
+    ma już w drzewie”;
+  - **Dalsze badanie**: **nie przeprowadzono**, **w kolejce**, **w badaniu**, **czeka na odpowiedź** (z
+    **Odpowiedz**) albo gotowe z wynikiem **pewność wzrosła**, **pewność spadła**, **obalono**; przy obalonej
+    „badanie proponuje odrzucić”;
+  - odrzucona hipoteza to jeden stonowany wiersz „»może rodzina« odrzucono”.
+- **Działania w szczegółach:**
+  - **Zbadaj dalej** (oznaczenie AI): dalsze badanie hipotezy jako zadanie na wierzchu kolejki badania („Dalsze
+    badanie jest w kolejce badania.”); tylko dopóki dalszego badania nie przeprowadzono, i z agentem badania;
+  - **Dodaj do drzewa…**: okno poniżej; także przy wierszu spoza drzewa bez hipotezy;
+  - **To osoba z drzewa…**: wiersz to ktoś, kto już jest w drzewie ([S10.3.10](#S10.3.10));
+  - **Odrzuć**: wiersz od razu pokazuje „»może rodzina« odrzucono” i komunikat z **Cofnij**; do badania odrzucenie
+    trafia (badanie porzuca hipotezę), gdy komunikat zniknie. Gdy badanie je odmówi, wiersz wraca z przyczyną;
+  - **Pokaż w „Co wie badanie” ›**: hipoteza przy osobie z drzewa ([S3.5](S3-what-the-research-knows.md#S3.5)).
+- **Odrzucenie i parowanie:** **Odrzuć** jest tylko przy badaniu, które rozstrzyga w aplikacji
+  ([R10.3.3](R10-people-and-hypotheses.md#R10.3.3)). Strona niesparowana z badaniem ma zamiast tego pole na kod
+  z okna **Strom** i **Sparuj i wyślij**, z tymi samymi tekstami i krokami co karta hipotezy
+  ([R5.6.2](R5-conflicts.md#R5.6.2)). Gdy parowanie przy wysyłaniu już nie obowiązuje, wiersz jest znów **może
+  rodzina**, a strona mówi „Parowanie z badaniem już nie obowiązuje; rozstrzygnięcie nie zostało wysłane.”
+- **Dodaj do drzewa** (okno jak przy dodawaniu krewnego): imię i nazwisko z wiersza (dokładnie dwa słowa są
+  dzielone, w przeciwnym razie wszystko jest imieniem), „z badania domu …”, płeć szacowana z imienia, **Miejsce
+  zamieszkania w domu** **Od**–**Do** z wiersza; **Relacja z osobą z drzewa**: **Osoba z drzewa** (najpierw osoba
+  hipotezy, potem właściciele i mieszkańcy z drzewa) i **Relacja** (ojciec / matka tylko na wolne miejsce, syn /
+  córka, brat / siostra, partner / partnerka albo „bez relacji, tylko dom”), wstępnie wybrana według hipotezy;
+  „krewny” niczego wstępnie nie wybiera. Rodzeństwo osoby bez rodziców: „… nie ma w drzewie rodziców: oboje dostaną
+  wspólnych nieznanych rodziców, jak przy „Dodaj rodzeństwo”.” **Zostanie dołączone**: źródła wiersza jako cytaty
+  miejsca zamieszkania (źródło, którego drzewo nie ma, jako kopia zapisu), źródła hipotezy i wiersz miejsca
+  zamieszkania.
+  - Kontrola duplikatów jak przy dodawaniu krewnego. Osoba, relacja, miejsce zamieszkania w domu i powiązanie
+    wiersza to jeden krok **Cofnij**. Komunikat „Jan Horák jest w drzewie.” z **Otwórz osobę**.
+  - Wiersz jest od razu osobą drzewa na stronie i we wszystkich wynikach. Do badania powiązanie trafia, gdy osoba
+    ma numer badania (po wysłaniu drzewa); badanie rozstrzyga wtedy otwartą hipotezę jako słowo człowieka: należy do
+    rodziny, albo przy „bez relacji, tylko dom” nie.
+- **Znajdź rodzinę poza drzewem** w ⋯ domu (strona domu i wiersz w oknie **Domy**), oznaczenie AI, drugi wiersz
+  „z zapisanych mieszkańców i właścicieli; znalezione sprawdzi w księgach metrykalnych”: badanie od razu przechodzi
+  zapisanych właścicieli i mieszkańców domu ([S10.6.6](#S10.6.6)), zakłada hipotezy i dalsze badanie. Komunikat
+  „Znaleziono „może rodzina”: 2 wiersze.” albo „Rodzina poza drzewem: nic nowego.” To drugie aplikacja pamięta na
+  tym urządzeniu dla drzewa i domu: za stanem domu stoi „rodzina poza drzewem: nic nowego (<dzień>)”, a pozycja
+  znika, dopóki nie przybędzie nowy wiersz spoza drzewa. Do danych drzewa ani do wyników to nie trafia.
+- **Znajdź rodzinę poza drzewem (N)…** w ⋯ miejscowości i w ⋯ na pasku ([S10.2.5](#S10.2.5)): okno z podglądem
+  „Badanie przejrzy zapisanych mieszkańców i właścicieli N domów w M miejscowościach i dla osób spoza drzewa o tym
+  samym nazwisku założy „może rodzina”.”, zaznaczone **Także dalsze badanie w księgach metrykalnych** („agent badania
+  sprawdzi znalezioną możliwą rodzinę; bez tego tylko hipotezy, bez AI”), czas dalszych badań i **Pominięte:** („brak
+  mieszkańców spoza drzewa”, „dom nie jest jeszcze zbadany”). **Znajdź**; komunikat „Znaleziono „może rodzina”: 3
+  domy.” Bez dalszego badania nic nie jest szukane w archiwach i nie zaczyna się żadna sesja.
+- **Granice:**
+  - **Znajdź rodzinę poza drzewem** przy domu tylko przy zbadanym domu z wierszem spoza drzewa bez hipotezy, który
+    nie sięga w mniej więcej ostatnie 100 lat;
+  - działania tylko w drzewie, które można zmieniać, poza trybem przeglądania i tylko z badaniem, które je umie;
+    **Zbadaj dalej** i wyszukiwanie z dalszym badaniem tylko z agentem badania, **Dodaj do drzewa…** także bez niego;
+  - wiersza z ostatnich 100 lat badanie dalej nie bada: „Wiersz pochodzi z ostatnich 100 lat; badanie nie bada jego
+    rodziny.”; rozstrzygniętej hipotezy też nie: „Badanie już rozstrzygnęło tę hipotezę.”;
+  - wyniki (zapisana strona domu, prezent, strony rodu, księga) nie mają etykiety, szczegółów ani hipotez; imię spoza
+    drzewa jest w nich kursywą ([S10.3.2](#S10.3.2)).
+- **Obsługa:** aplikacja: strona domu → **Właściciele i mieszkańcy** → imię z etykietą → **Zbadaj dalej**, **Dodaj
+  do drzewa…**, **Odrzuć**; ⋯ domu → **Znajdź rodzinę poza drzewem**; ⋯ miejscowości i ⋯ na pasku okna **Domy** →
+  **Znajdź rodzinę poza drzewem (N)…**. Terminal: [S10.6.6](#S10.6.6).
+- **Obowiązuje od:** aplikacja 3.40.0, badanie 1.45.0
+
+<!-- zdroj: app:4090dfee src/house-bridge.ts houseFamily, houseFamilyCount, requestHouseFamilyCheck ({house, hypothesis, check: true}), requestHouseFamilyFind (check false), linkHouseResident (404 house.person.unknown), features house.family, house.familyCheck, house.familyFind, house.residentLink, značky RESEARCH_BRIDGE_MARKS · app:d70c18df src/house-page.ts personRow, houseRowDetailHtml, familyCheckHtml (houses.st.*), familyOpenCount, src/ui/house-page-ui.ts (canAct canEdit, agent, link, reject jen here|device|pair) · app:bc3c7cb8 familyRelWord (pohlaví řádku), familyTextHtml (číslo pramene, bez S…/P…), zamítnutá jedním řádkem · app:1481d7dd houseFamilyPairHtml, pairLost · app:d27ebd82 src/ui/house-add-ui.ts (Přidat do stromu, rozdělení jména, odhad pohlaví, links[rowId], applyRelation, jeden krok Zpět, odeslání po čísle výzkumu), app:391aecf4 toast · app:bca03c74 src/ui/house-page-ui.ts, src/ui/houses-ui.ts (Najít rodinu mimo strom: house.familyFind, agent, canEdit, ne prohlížení; strom.houseFamilyNothing.{treeId}; HouseManyAsk family, I dovýzkum v matrikách → check false) · strings.ts houses.page.maybeFamily, familySummary, dt.*, familyRel, certainty, toPerson, basedOn, check.*, rejected, personGone, act.*; houses.add.*, familyFind, familyFindNote, familyNothing, familyNothingToast, familyFound, familyCheckToast, errFamilyDone, errFamilyRecent; houses.many.familyN, body family, familyCheck, familyCheckHint, familyPlain, reason.house.family.* · research:6d9adcdb src/core/housefamily.ts familyOut, familyLink (rozhodnutí jako uživatel, none → B), src/core/live.ts POST /houses/family, /houses/resident · research:7770f13a (texty bez čísel výzkumu) · CHANGELOG.cs.md 3.40.0 „Kdo dům držel a kdo v něm žil“ · dirigent:spec/145 T34 -->
+
+<a id="S10.3.9"></a>
+### S10.3.9 Zbadano od–do: historia dalej na żądanie
+
+Badanie domu przechodzi tylko czas rodziny w domu ([S10.6.5](#S10.6.5)). Pod tabelą **Właściciele** strona mówi,
+jakie lata przeszło („Zbadano 1820–1910”), i proponuje iść dalej.
+
+- **Zdanie pod Właścicielami:** **Zbadano <od>–<do>**, ewentualnie z „wcześniej nic nie znaleziono”, „później nic
+  nie znaleziono” albo „ani wcześniej, ani później nic nie znaleziono”; w trakcie poszerzania „poszerza się
+  w przeszłość”, „poszerza się w przyszłość”, „poszerza się w obie strony” albo **czeka na odpowiedź**.
+- **Dalej w przeszłość** / **Dalej w przyszłość** (oznaczenie AI) obok zdania: zadanie, które przesuwa historię
+  o jednego właściciela dalej, trafia na wierzch kolejki („Poszerzenie historii domu 12, Lhota w przeszłość jest
+  w kolejce badania.”). Tylko po stronie, gdzie jeszcze coś może być, i gdy historia akurat nie jest poszerzana. To
+  samo jest w ⋯ domu z drugim wierszem „o jednego właściciela przed 1820” / „o jednego właściciela po 1910”.
+- **Poszerz historię domów (N)…** w ⋯ miejscowości i w ⋯ na pasku ([S10.2.5](#S10.2.5)): okno z podglądem „Badanie
+  poszerzy historię N domów w M miejscowościach o jednego właściciela poza zbadany okres; tego, co już przejrzano,
+  nie przegląda ponownie.”, **W przeszłość** (zaznaczone, „przed pierwszego zbadanego właściciela”) i **W przyszłość**
+  („po ostatnim zbadanym właścicielu”); bez kierunku **Poszerz** nie da się nacisnąć. **Pominięte:** „dom nie jest
+  jeszcze zbadany”, „dalej nie ma czego szukać”.
+- **Granice:**
+  - zdanie jest tylko przy domu ze zbadaną historią i tylko w aplikacji; wyniki nie mają ani jego, ani działań,
+    pokazują tylko to, co znaleziono;
+  - przed pierwszym właścicielem nie ma luki „nieustalone”: wcześniej nie szukano;
+  - działania tylko w drzewie, które można zmieniać, z badaniem, które je umie, i z jego agentem. Odmowy badania:
+    „Historia domu nie jest jeszcze zbadana.”, „W tym kierunku nie ma już czego szukać.”
+- **Obsługa:** aplikacja: strona domu → **Właściciele** → **Dalej w przeszłość**, **Dalej w przyszłość**; ⋯ domu;
+  ⋯ miejscowości i ⋯ na pasku okna **Domy** → **Poszerz historię domów (N)…**. Terminal: `strom house extend`
+  ([S10.6.5](#S10.6.5)).
+- **Obowiązuje od:** aplikacja 3.40.0, badanie 1.45.0
+
+<!-- zdroj: app:4090dfee src/house-bridge.ts houseWindow (from, to, past|future more|none, extending dir, queued|running|waiting), requestHouseExtend · app:d70c18df src/house-page.ts houseWindowHtml (edgePast/Future/Both, extending, st.waiting, Dál jen more a bez extending; canExtend = canEdit && house.extend && agent), holdersTable (žádné nezjištěno před prvním) · app:bca03c74 ⋯ domu extend-past|extend-future (extendNotePast/Future), HouseManyAsk extend (past zaškrtnuté, both, bez směru disabled), extendToast · strings.ts houses.page.window, extendPast, extendFuture, edge*, extending.*; houses.extendToast, extendNote*, errUnresearched, errWindowNone; houses.many.extendN, body extend, past, pastHint, future, futureHint, reason.house.unresearched, house.window.none · research:e4bb1e2b src/core/housewindow.ts houseWindowView, src/core/live.ts POST /houses/extend (top výchozí true) · research:6350b5f1 status waiting · dirigent:spec/145 T35 -->
+
+<a id="S10.3.10"></a>
+### S10.3.10 Wiersz domu to osoba z drzewa
+
+Właściciel lub mieszkaniec, który już jest w drzewie, zostaje powiązany z tą osobą i nie jest możliwą rodziną. Pewną
+zgodność badanie wiąże samo ([S10.6.7](#S10.6.7)), pozostałe człowiek; jego decyzji badanie nigdy nie nadpisuje.
+Kto pasuje tylko imieniem i nazwiskiem, miejscowością i latami, jest jedynie w propozycjach.
+
+- **To osoba z drzewa…** w szczegółach wiersza spoza drzewa ([S10.3.8](#S10.3.8)), z „może rodzina” i bez. Okno
+  **Powiąż z osobą z drzewa**:
+  - **Propozycje badania**: najwyżej 5 osób o tym samym imieniu i nazwisku, najbardziej prawdopodobna pierwsza, każda
+    z powodem „zgodność:” (imię i nazwisko, małżonek, dane w tym domu, dane w tej samej miejscowości, lata życia). Nikt
+    nie jest wybrany z góry. Bez propozycji sekcji nie ma;
+  - **Inna osoba z drzewa**: wyszukiwanie wśród osób, które badanie zna; „Osoby, których badanie jeszcze nie ma, można
+    wybrać po wysłaniu drzewa.”;
+  - **Powiąż**: powiązanie od razu trafia do badania. „Powiązany zostanie tylko wiersz domu; przy osobie nic nie
+    zostanie zapisane.”, a więc także miejsce zamieszkania nie.
+- **Powiązany wiersz:** imię i nazwisko to dane osoby z drzewa i odnośnik do niej, obok stoi **· powiązane ›**. „Może
+  rodzina” i jej działania znikają, a hipoteza zostaje odłożona, nie rozstrzygnięta. Kliknięcie etykiety otwiera
+  szczegóły: **Źródła** i **Powiązanie**, czyli kto powiązał (**powiązane przez badanie**, **powiązane ręcznie**)
+  i kiedy, przy badaniu zgodność, oraz imię i nazwisko „w zapisie”.
+- **Usuń powiązanie** w tych samych szczegółach działa przy każdym powiązanym wierszu, także powiązanym przez badanie,
+  przez agenta albo przez **Dodaj do drzewa…**. Wiersz jest znów spoza drzewa, a odłożona hipoteza znów się otwiera.
+  Osoba, jej miejsce zamieszkania i źródła zostają w drzewie.
+- **Znajdź rodzinę poza drzewem** ([S10.3.8](#S10.3.8)) też wiąże pewne zgodności: „Powiązano z osobami z drzewa:
+  2 wiersze.”; podgląd dla wielu domów mówi „Wiersze, które badanie samo powiąże z osobami z drzewa: 2.”
+- **Granice:**
+  - tylko z badaniem, które umie wiązać; powiązanie i jego usunięcie tylko w drzewie, które można zmieniać, poza trybem
+    przeglądania; agent nie jest do tego potrzebny;
+  - gdy agent albo człowiek powiązał wiersz z inną osobą, najpierw trzeba usunąć to powiązanie;
+  - wyniki nie mają etykiety **powiązane** ani szczegółów; powiązany wiersz jest w nich osobą drzewa.
+- **Obsługa:** aplikacja: strona domu → **Właściciele i mieszkańcy** → imię spoza drzewa → **To osoba z drzewa…**;
+  **powiązane ›** → **Usuń powiązanie**. Terminal: [S10.6.7](#S10.6.7).
+- **Obowiązuje od:** aplikacja 3.40.0, badanie 1.45.0
+
+<!-- zdroj: app:626f5407 src/house-page.ts linkedMarkHtml (ne ve výstupu), linkedRowDetailHtml (dt.link, linkBy, linkMatch, linkRecord), houseRowDetailHtml (family-same), src/ui/house-same-ui.ts showHouseSameDialog (candidates, nikdo předem, PersonPicker jen personResearchRef), linkHouseRowSame, unlinkHouseRow (i links[řádek] stromu; osoba, bydliště a prameny zůstanou), src/ui/house-page-ui.ts familyLinked, src/ui/houses-ui.ts familyLinks · strings.ts houses.same.*, houses.page.act.same, unlink, linked, linkBy, linkWhy · research:176cc69d src/core/housepeople.ts CANDIDATES_MAX 5, sameLink (house.row.linked), unlinkItem; feature house.residentSame · dirigent:spec/145 T36 -->
+
+<a id="S10.4"></a>
+## S10.4 Zbadać dom
+
+Badanie można zamówić przy każdym domu drzewa, także przy domu poniżej progu ([S10.1](#S10.1)) i przy domu, którego
+badanie jeszcze nie zna ([S10.4.2](#S10.4.2)), czy **Historia domów** ([S10.5](#S10.5)) jest włączona, czy nie.
+Badanie domu ustali jego historię, położenie i wygląd ([S10.6](#S10.6)).
 
 - **Stan domu** przy wierszu, na stronie, w dymku na mapie i w oknie **Miejsca**: **niezbadany**, **w kolejce**,
   **w badaniu**, **gotowe <dzień>**, **czeka na odpowiedź** (z **Odpowiedz**), **odłożone**, **własna kwerenda czeka
-  na przejęcie**, **w kolejce: wygląd domu**.
-- **Działania według stanu:** niezbadany i odłożone → **Ustal historię domu…**, z włączoną Historią domów **Na
-  początek kolejki**; w kolejce → z włączoną Historią domów **Na początek kolejki**; gotowe → **Zleć ponownie…**;
-  w badaniu i czeka na odpowiedź → nic.
-- **Okno Historia domu <numer>, <miejscowość>:** czego się szuka („Przeszukiwane są księgi metrykalne, kroniki, mapy
-  i inne dozwolone źródła.”, przy zamówionym ponownie „Przeszukane źródła nie są przeszukiwane ponownie; tylko nowe
-  i jeszcze nieprzeszukane.”); szacunek „Jedna sesja badań, około <czas>. Korzysta z subskrypcji AI agenta badań.”;
-  **Sąsiednie domy rodziny w miejscowości zostaną opracowane razem** (najwyżej 3 domy, wstępnie wybrane domy
-  z historią); **Dołącz materiał… (opcjonalnie)**; **Anuluj** / **Ustal historię**.
+  na przejęcie**, **w kolejce: wygląd domu**; od aplikacji 3.40.0 także **jeszcze nieznany badaniu** (gdy tylko
+  aplikacja wczyta listę domów badania) i **położenia nie znaleziono** ([S10.6.4](#S10.6.4)).
+- **Główne działanie według stanu** (od aplikacji 3.40.0), każde ze stonowanym drugim wierszem:
+  - niezbadany, odłożone i dom, którego badanie nie zna → **Zbadaj dom…** („historia, położenie i wygląd domu”);
+  - w kolejce → **Zbadaj teraz** (tylko z włączoną Historią domów): zadanie domu idzie od razu na początek kolejki,
+    bez okna; drugi wiersz „teraz 3. w kolejce”, gdy badanie poda kolejność;
+  - gotowe → **Zbadaj ponownie…** („tylko nowe źródła”);
+  - w badaniu, czeka na odpowiedź i własna kwerenda czeka na przejęcie → żadne.
+  Do aplikacji 3.39.0 działania nazywały się **Ustal historię domu…**, **Na początek kolejki** i **Zleć ponownie…**.
+- **Okno Zbadaj dom <numer>, <miejscowość>** (przy gotowym **Zbadaj ponownie dom …**): „Badanie ustali historię domu
+  (księgi metrykalne, kroniki, mapy i inne dozwolone źródła), jego położenie i wygląd.”, przy zbadanym ponownie
+  „Przeszukane źródła nie są przeszukiwane ponownie; tylko nowe i jeszcze nieprzeszukane.”; przy domu poniżej progu
+  „Dom jest poniżej progu automatycznej Historii domów (2 pokolenia lub 30 lat); badanie nie weźmie go samo.”;
+  szacunek; **Sąsiednie domy rodziny w miejscowości zostaną opracowane razem** (najwyżej 3 domy, wstępnie wybrane
+  domy z historią); **Dołącz materiał… (opcjonalnie)**; **Na początek kolejki** (niżej); **Anuluj** / **Zbadaj**
+  (**Zbadaj ponownie**). Potem „Dom 12 zostanie zbadany jako następny.”, albo bez początku kolejki „Dom 12 jest
+  w kolejce badania.”
+- **Na początek kolejki albo w kolejności** (aplikacja 3.40.0, badanie 1.45.0): pole wyboru **Na początek kolejki**
+  („W przeciwnym razie w zwykłej kolejności.”) jest zaznaczone. Zaznaczone: zadanie domu idzie na początek kolejki.
+  Niezaznaczone: zadanie poczeka, aż przyjdzie na nie kolej w kolejce. Pole wyboru jest tylko z włączoną Historią
+  domów i z badaniem, które to umie; inaczej zamówiony dom idzie zawsze na początek, jak dotąd.
+- **Miejsce w kolejce** (badanie 1.45.0): dom w kolejce niesie swoje miejsce w kolejce, w porządku, w jakim zadania
+  bierze `strom run`; aplikacja pokazuje je przy **Zbadaj teraz**.
 - **Szacunek:** mediana zmierzonych sesji domów w tym badaniu; dopóki nie są zmierzone co najmniej 3, to 30 minut na
   dom i 20 minut na szkielet miejscowości, a cena nie jest pokazywana.
-- **Którędy to idzie:** z włączoną Historią domów dom idzie przez most od razu na początek kolejki, bez terminala („Dom
-  trafi przez most na początek kolejki badań, bez okna terminala.”; potem „Dom <numer> jest na początku kolejki
-  badań.”). Z wyłączoną aplikacja otwiera terminal badania i słowo daje się tam ([S10.4.1](#S10.4.1)); działanie ma
-  oznaczenie **AI + terminal** ([S4.5.1](S4-research-from-the-app.md#S4.5.1)).
+- **Którędy to idzie:** z włączoną Historią domów zadanie idzie przez most, bez terminala („Zadanie trafi przez most
+  do kolejki badania, bez okna terminala.”), z oznaczeniem AI. Z wyłączoną: „Historia domów jest w badaniu wyłączona:
+  badanie zapyta w terminalu, pokaże szacunek i po „tak” od razu zbada dom.” ([S10.4.1](#S10.4.1)); działanie ma
+  oznaczenie **AI + terminal** ([S4.5.1](S4-research-from-the-app.md#S4.5.1)). **Zbadaj teraz** idzie zawsze przez
+  most.
 - **W kolejce:** zadanie domu jest zamówione i nigdy nie jest odkładane. Szkielet miejscowości ([S10.5](#S10.5)), gdy
   miejscowość jeszcze go nie ma, idzie przed dom. Dom czeka na szkielet swojej miejscowości także po przesunięciu na
   początek. Żywe zadanie jest tylko przesuwane i dochodzą do niego sąsiedzi. Gotowy dom jest szukany ponownie tylko
   w nowych źródłach.
 - **Granice:**
-  - tylko dom, w którym mieszkał ktoś z drzewa, i miejscowość, która jest miejscem badania; sąsiednie domy tylko z tej
-    samej miejscowości;
-  - sąsiedzi nie są proponowani przy domu w kolejce, w badaniu lub czekającym i przy zamówionym ponownie;
+  - tylko dom, w którym mieszkał ktoś z drzewa; miejscowość musi być miejscem badania, albo badanie doda ją razem
+    z domem ([S10.4.2](#S10.4.2)); sąsiednie domy tylko z tej samej miejscowości;
+  - sąsiedzi nie są proponowani przy domu w kolejce, w badaniu lub czekającym i przy zbadanym ponownie;
   - nie w Archiwum Strom ani przy badaniu, które czeka na agenta;
-  - **Ustal historię domu…** z wyłączoną Historią domów tylko tam, gdzie aplikacja umie otworzyć terminal badania;
+  - z wyłączoną Historią domów tylko tam, gdzie aplikacja umie otworzyć terminal badania; **Zbadaj teraz** z wyłączoną
+    wcale;
   - odmowa (badanie zajęte, zablokowane, pełny dysk, bez połączenia) podaje powód i niczego nie zmienia.
-- **Obsługa:** aplikacja: stan domu lub ⋯ przy domu w oknie **Domy**, na stronie domu, w dymku na mapie, w oknie
-  **Miejsca** (**Historia domu <numer>**); terminal: [S10.4.1](#S10.4.1).
-- **Obowiązuje od:** aplikacja 3.33.0, badanie 1.38.0
+- **Obsługa:** aplikacja: główne działanie w rozwiniętym domu i ⋯ przy domu w oknie **Domy**, na stronie domu,
+  w dymku na mapie, w oknie **Miejsca** (**Historia domu <numer>**); terminal: [S10.4.1](#S10.4.1).
+- **Obowiązuje od:** aplikacja 3.33.0, badanie 1.38.0; aplikacja 3.40.0: nazwy działań, **Zbadaj dom…** przy każdym
+  domu drzewa, stany **jeszcze nieznany badaniu** i **położenia nie znaleziono**; badanie 1.45.0: **Na początek
+  kolejki** jako wybór i miejsce w kolejce
 
-<!-- zdroj: app:src/ui/house-state-ui.ts (houses.st.*), src/ui/house-request-ui.ts houseActionOf, dialog houses.req.* (HOUSE_REQUEST_WITH_MAX 2, HOUSE_DEFAULT_MINUTES 30 + 20), POST /houses/request, houseSearchLink · src/research-link.ts RESEARCH_LINK_MARKS.house · commity a79b53aa, 96c78f0a · research:src/core/houseauto.ts askHouse (queueAt next, asked, kostra před dům), houseEstimate (HOUSE_MEASURED_MIN 3, HOUSE_MINUTES 30, TOWN_MINUTES 20), src/core/houses.ts houseChain, src/commands/offline.ts 222–226 · src/core/live.ts houseRequestWrite (403 house.link při vypnuté, 404 house.unknown, 400 house.body/house.town, 409 house.archive, 503 research.busy) · commity f325b1c1, abc8331d, 0002cfb4 · nález: cena až po 3 změřených sezeních (spec 030 K6.4) -->
+<!-- zdroj: app:fdff31f0, 406c7e7a src/ui/house-request-ui.ts houseActionOf (none/held → research, queued → next jen on, done → again, takeover nic), houseActionMark (next nebo on: AI; off: AI + terminál), renderHouseRequest (title/titleAgain, what/againWhat, below, neighbours, attach, top jen on && house.request.top, M.top/topHint), toastNext/toastQueue · src/ui/house-state-ui.ts (st.unknown po načtení seznamu, locate-none) · strings.ts houses.req.* (research, next, again, note.*, title, titleAgain, what, below, modeQueue, modeTerminal, go, goAgain, toastQueue, toastNext), houses.st.unknown, locateNone · research:d1cadd2e src/core/live.ts POST /houses/request top (house.request.top), GET /houses queuePos (house.queuePos), src/core/houseauto.ts askHouse (top !== false → queueAt next) · dřívější zdroj: src/core/houseauto.ts houseEstimate (HOUSE_MEASURED_MIN 3, HOUSE_MINUTES 30, TOWN_MINUTES 20), src/core/live.ts houseRequestWrite (403 house.link, 404 house.unknown, 409 house.archive, 503 research.busy) · CHANGELOG.cs.md aplikace 3.40.0, výzkum 1.45.0 „Domy“ · dirigent:spec/145 T31 -->
 
 <a id="S10.4.1"></a>
 ### S10.4.1 Zamówienie w terminalu i z linku
@@ -548,10 +910,46 @@ w kolejce przy najbliższej sesji badania.”
     zrobiono.” z powodem;
   - potwierdzenie z telefonu tylko bez ceny; z ceną pyta komputer;
   - `strom house request` nie ma w pomocy `strom help house`; wywołuje go link z aplikacji.
-- **Obsługa:** terminal: `strom house request A0001`, `strom house request "Lhota 16" --with "Lhota 17"`.
-- **Obowiązuje od:** badanie 1.38.0
+- **W kolejności, nie na początku** (badanie 1.45.0): `--in-turn` przy jednym domu każe jego zadaniu czekać w zwykłej
+  kolejności kolejki („… waits in the queue in its own turn”); bez niego jeden dom idzie zawsze na początek. Wiele
+  domów (`--town`, wyliczenie) idzie na początek tylko z `--next`.
+- **Razem z miejscowością** (badanie 1.45.0): `--add-town` przy jednym domu, którego miejscowość nie jest jeszcze
+  miejscem badania, najpierw zakłada miejsce miejscowości z nazwy w danych ([S10.4.2](#S10.4.2)); miejsce o tej
+  nazwie już zapisane: odmowa. Link z aplikacji robi to przy **Zbadaj razem z miejscowością**.
+- **Obsługa:** terminal: `strom house request A0001`, `strom house request "Lhota 16" --with "Lhota 17"`,
+  `strom house request A0001 --in-turn --yes`, `strom house request "lhota|16" --add-town --yes`.
+- **Obowiązuje od:** badanie 1.38.0; `--in-turn` i `--add-town` badanie 1.45.0
 
-<!-- zdroj: research:src/commands/house.ts request (hidden, L232; ui.house.ask, ui.house.minutes, ui.house.usd, ui.house.asked, ui.house.again, ui.house.kept, --yes) · src/cli/menu-links.ts 436–482 (ui.link.asks, ui.link.what.house.search, ui.link.house.none/with/town, ui.link.noconfirm, ui.link.house.done, ui.link.house.now → strom run --task) · src/core/links.ts 525–546 · src/commands/links.ts 164–176 · commit 226f86e1 (K6.3a) · nález: house request skrytý v helpu -->
+<!-- zdroj: research:src/commands/house.ts request (hidden, L232; ui.house.ask, ui.house.minutes, ui.house.usd, ui.house.asked, ui.house.again, ui.house.kept, --yes) · src/cli/menu-links.ts 436–482 (ui.link.asks, ui.link.what.house.search, ui.link.house.none/with/town, ui.link.noconfirm, ui.link.house.done, ui.link.house.now → strom run --task) · src/core/links.ts 525–546 · src/commands/links.ts 164–176 · commit 226f86e1 (K6.3a) · nález: house request skrytý v helpu · research:d1cadd2e src/commands/house.ts request --in-turn, --add-town (jen jeden dům, house.body), src/cli/menu-links.ts houseSearch addTown -->
+
+<a id="S10.4.2"></a>
+### S10.4.2 Dom nieznany badaniu i miejscowość, której nie ma
+
+**Zbadaj dom…** działa także przy domu, którego badanie jeszcze nie zna, i przy domu w miejscowości, której badanie
+nie ma wśród miejsc. Okno mówi, co się stanie, zanim cokolwiek zostanie wysłane.
+
+- **Dom został dodany w drzewie po ostatnim wysłaniu do badania:** „Badanie jeszcze nie zna domu: został dodany
+  w drzewie, a zmiany nie trafiły jeszcze do badania.” i „Zmiany drzewa najpierw trafią do badania; gdy je wczyta, dom
+  zostanie dodany do kolejki.” Przycisk **Wyślij do badania i zbadaj**.
+- **Badanie nie znalazło domu w swojej kopii drzewa:** okno mówi dlaczego („Adres domu jest zapisany w drzewie
+  inaczej, niż odczytuje go badanie, albo dom jest tylko ręcznie połączony z kilku numerów. Pomoże poprawić adres
+  u osoby; …”) i ma tylko **Zamknij**.
+- **Miejscowość, której badanie nie ma wśród miejsc:** „Badanie nie ma jeszcze Lhota wśród miejsc.” i „Zbadanie doda
+  miejscowość i doda dom do kolejki razem z nią. Pierwszy dom miejscowości wymaga dodatkowo ramy miejscowości, około
+  20 min.” Przycisk **Zbadaj razem z miejscowością**. Badanie zakłada miejsce miejscowości z nazwą, jak ją piszą dane
+  domu, niczego więcej nie dopowiada (bez współrzędnych i rodzaju miejsca; miejscowość określi szkielet miejscowości,
+  [S10.5](#S10.5)) i dodaje dom do kolejki.
+- **Miejsce o tej nazwie w badaniu już jest:** badanie nie założy miejscowości drugi raz; które miejsce mają na myśli
+  dane, rozstrzyga człowiek. Aplikacja mówi „Miejscowość Lhota jest w badaniu kilka razy; które miejsce mają na myśli
+  fakty, trzeba ustalić w badaniu.”
+- **Starsze badanie** bez dodawania miejscowości: okno ma te same zdania i tylko **Zamknij**.
+- **Odmowę** badania (dom lub miejscowość, których nie zna, materiał, opowieść, położenie, zdjęcie, potwierdzenie)
+  aplikacja podaje własnymi słowami, nigdy angielskim zdaniem mostu.
+- **Obsługa:** aplikacja: **Zbadaj dom…** w oknie **Domy** i na stronie domu. Terminal: `strom house request <dom>
+  --add-town` (z nim także z linku aplikacji).
+- **Obowiązuje od:** aplikacja 3.40.0; dodanie miejscowości badanie 1.45.0
+
+<!-- zdroj: app:fdff31f0, 4619e5ce src/ui/house-request-ui.ts (phase unsent/missing/town, goSend, goTown, town: "add" jen s house.request.town, bez něj jen Zavřít), house-bridge.ts (town-same vlastním textem) · strings.ts houses.req.unknownUnsent, unknownUnsentHow, unknownMissing, unknownMissingWhy, townArea, townHow, townSame, goSend, goTown · research:d1cadd2e src/core/houseauto.ts askHouse addTown → townOfFacts (název z údajů, bez souřadnic a druhu), townOfFactsName (house.town, house.town.same), src/commands/house.ts request --add-town, src/cli/menu-links.ts houseSearch (town=add), src/core/live.ts POST /houses/request town: "add" (house.request.town) · test/cli/house-request-town.test.ts · dirigent:spec/145 T31 Z2 -->
 
 <a id="S10.5"></a>
 ## S10.5 Historia domów: domy same
@@ -632,10 +1030,13 @@ do domu trafiają tylko znaleziska ze źródłem i jeden wiersz „przejrzano”
 3. **Oś czasu, właściciele, mieszkańcy:** spisy według numerów domów (gdzie ma je dozwolone archiwum), metryki według
    numerów, księgi gruntowe. Właściciele (od–do, jak nabyli dom) osobno od mieszkańców (gospodarz, wymownik, komornik,
    czeladź, najemca). Spis wymienia właściciela tylko w 1910 i 1921. Osoby spoza drzewa są mieszkańcami, nigdy nowymi
-   osobami drzewa.
+   osobami drzewa. Od badania 1.45.0 tylko w czasie rodziny w domu ([S10.6.5](#S10.6.5)); kogo zapis łączy z rodziną
+   (chrzestny, świadek, panna młoda z domu), agent zapisuje jako możliwą rodzinę ([S10.6.6](#S10.6.6)).
 4. **Krótki wygląd** zawsze ([S10.7](#S10.7)); warstwa mapy z nazwy.
 5. **Koniec:** czego nie wiadomo, co jest tylko w czytelni, co jest do ręcznego przejrzenia, i kontrola wyglądu. Kroki
    ręczne i czytelnia to lista dla człowieka, nigdy nowe zadanie. Dom zamówiony ponownie uzupełnia tylko brakujące.
+   Ślepe zaułki (kiedy dom powstał, stary numer sprzed przenumerowania, czas przed pierwszą numeracją) tylko
+   w zadaniu, które poszerza historię w przeszłość.
 
 - **Gotowe zadanie:** agent zamyka zadanie domu lub szkieletu tylko wtedy, gdy jest zapisane: wiersz „przejrzano”
   z listą; przy domu krótki wygląd albo to, że o wyglądzie nic nie wiadomo; z Wyglądem domów kontrola wyglądu; żadna
@@ -745,6 +1146,8 @@ ustala tylko, gdzie dom stoi; wyszukiwanie jego zdjęcia czeka na to zadanie.
   miejscowości, mapa miejscowości, kolejny numer domu. Inaczej wyszukiwanie zdjęcia kończy się bez sesji: „nie
   znaleziono – brak położenia (nieustalone <dzień>, od tego czasu nic nowego)”. Żądanie, z którym przyszedł punkt,
   wyszukuje się zawsze, przy tym punkcie.
+- **Nie znaleziono:** od badania 1.45.0 dom dostaje zadanie ręczne dla człowieka z krokami agenta
+  ([S10.6.4](#S10.6.4)).
 - **Badanie domu** ([S10.6](#S10.6)) przy domu bez znanego położenia próbuje położenia jako pierwszego kroku, tym
   samym sposobem; kolejne zadania domu mają wtedy punkt.
 - **Wyszukiwanie zdjęcia założone przez starszą wersję badania:** `strom run` dla jego domów najpierw zakłada zadanie
@@ -760,11 +1163,163 @@ ustala tylko, gdzie dom stoi; wyszukiwanie jego zdjęcia czeka na to zadanie.
   agent szuka, punkt z numerów sąsiadów jako przypuszczenie.
 - **Obsługa:** aplikacja: **Wyszukaj portret domu**, **Wyszukaj portrety** ([S10.3.6](#S10.3.6)); terminal:
   `strom house picture <dom…> --find`, `strom house add location <dom> --lat … --lon … --how … --certainty …`,
-  `strom house add location <dom> --none --text "<co przejrzano>"`, `strom house add street --town <miejscowość>
-  --name "<dziś>" --was "<dawniej>" | --renumbered "<stary → nowy>" [--since …] --source S… | --url …`.
+  `strom house add location <dom> --none --text "<co przejrzano>" [--steps "<co może zrobić człowiek>"]`,
+  `strom house add street --town <miejscowość> --name "<dziś>" --was "<dawniej>" | --renumbered
+  "<stary → nowy>" [--since …] --source S… | --url …`.
 - **Obowiązuje od:** badanie 1.44.0; aplikacja 3.39.0 (z żądaniem tylko punkt od człowieka)
 
 <!-- zdroj: research:a0646e8e, 44138ec8, 7f866176, f9128362 · src/core/housefind.ts houseLocated, mapPointOk (člověk, jistota high/medium; ne guess, ne bod obce), commonsAddress (kategorie obce, hledání ulice+číslo+obec, jen co jmenuje obojí) · src/core/houseauto.ts LOCATE_MAX 20, locateHouses (po obci, přidat do živého neběžícího, řazení compareHouses), createLocateTask (house.locate.*), inheritedTurn (starší strom: pořadí hledání, nikdy next samo), askHousePictureFind (houseLocated s lookPoint, locateAgain), houseBrief/locateLines (bod obce never the house's, zdroje, sousedé, --none), houseDoneLacks lookLocate · src/core/housestreet.ts STREET_POINTS_MAX 5, STREET_NOT_FOUND_MAX 3, streetLines (kostra first, čísla bez ulice: ostatní jen s číslem, odhad z čísel sousedů), locateBasis (body ulice, ulice kostry, mapy obce, čísla), locateAgain, locateNothingNew · src/core/houselocate.ts ADDRESS_STEP_MAX 3, ADDRESS_RETRY_MS 1 h, houseAddressStep (bez sezení, house.look.find.noplace / nonew, pictureSearch) · src/commands/house.ts add location --none (house.locate.none, locationSearch; potvrzený bod: house.confirmed), add street, show --town ui.house.streets · cs.json house.locate.*, house.look.find.* · strom help house add location, house add street · CHANGELOG.cs.md 1.44.0 „Kde dům stojí“ · ověření test/vysledek-1214-vyzkum-145-t17*.md · dirigent:spec/145 T17 + doplnění 14. 12. · app:20d47d21 src/ui/house-portrait-ui.ts houseTaskRefs (bod výzkumu se neposílá) -->
+
+<a id="S10.6.4"></a>
+### S10.6.4 Położenia nie znaleziono: zadanie ręczne
+
+Gdy badanie nie znajdzie położenia domu ([S10.6.3](#S10.6.3)), dom dostaje jedno zadanie ręczne **Ustalić położenie
+domu ręcznie: <dom>** dla człowieka. Agent go nie bierze; zadanie czeka w **Do załatwienia**, dopóki dom nie ma punktu.
+
+- **Kiedy powstaje:** agent zapisze, że położenia nie znalazł (`strom house add location --none`), a dom nie ma
+  dostatecznie dobrego punktu. Dostatecznie dobry jest punkt, który dał lub potwierdził człowiek, albo punkt badania
+  z pewnością wysoką lub średnią; przypuszczenie nie. Domy, których położenia nie znaleziono już ze starszym
+  badaniem, dostaną zadanie przy najbliższym `strom run`, nawet gdy Historia domów jest wyłączona.
+- **Co zadanie niesie:** dlaczego („Badanie nie znalazło położenia domu: <co przejrzano>”) i co może zrobić człowiek:
+  kroki, które zapisał agent (`--steps`: która mapa, plan lub spis i czego w nich szukać), inaczej „Punkt domu
+  ustalony na jego mapie w aplikacji Strom (strona domu, mapa)”.
+- **Jedno zadanie na dom:** żywe zadanie jest tylko uzupełniane o nowe kroki. Zadanie, które człowiek zamknął lub
+  odrzucił, nie zostanie założone ponownie, dopóki badanie nie zacznie znowu szukać położenia.
+- **Zamyka się samo,** gdy tylko dom ma dostatecznie dobry punkt (punkt z aplikacji, z synchronizacji albo pewny punkt
+  badania): „Położenie domu jest teraz ustalone”.
+- **W aplikacji:** stan domu **położenia nie znaleziono**; w wierszu domu **Położenia nie znaleziono** zamiast
+  **Położenie**. Rozwinięty dom, ⋯ przy domu i pozycja w **Do załatwienia** mają **Ustal położenie ręcznie…**: otwiera
+  mapę domu do wskazania punktu. Rozwinięty dom pokazuje kroki agenta („Agent: …”) i „Zadanie czeka w Do
+  załatwienia.” **Wyszukaj położenie domu** przy takim domu nie jest proponowane.
+- **Granice:** nie w Archiwum Strom; punkt daje tylko człowiek, agent zadania nie bierze.
+- **Obsługa:** aplikacja: **Ustal położenie ręcznie…**, mapa domu ([S10.3.1](#S10.3.1)). Terminal: `strom house add
+  location <dom> --none --text "<co przejrzano>" --steps "<co może zrobić człowiek>"`.
+- **Obowiązuje od:** badanie 1.45.0, aplikacja 3.40.0
+
+<!-- zdroj: research:d1cadd2e src/core/houseauto.ts locateHand (wait.human, poznámka = steps nebo house.locate.hand.note, jeden živý, uzavřený od posledního hledání znovu ne, archiv/dry run ne), raiseLocateHand (bez ohledu na nastavení houses), src/core/houses.ts LOCATE_HAND_PREFIX manual:locate:, ownPointOk (user, confirmed, high, medium), locateNotFound, closeLocateHand (house.locate.hand.done), HouseRow.locateTask · src/commands/house.ts add location --none --steps (max 1000) · cs.json house.locate.hand.what/why/why.none/note/done · app:406c7e7a src/ui/house-state-ui.ts (locate-none, locateHand, locateSteps, locateTaskWaits), src/ui/research-overview-ui.ts (Určit polohu ručně… u položky polohy domu), houses-ui.ts (Poloha nenalezena), fdff31f0 ⋯ (poloha ne při nenalezeno) · ověření test/vysledek-1220-145-t31-domy.md (9 úkolů na kopii, druhé volání 0) · dirigent:spec/145 T31 Z3 -->
+
+<a id="S10.6.5"></a>
+### S10.6.5 Okno czasu rodziny
+
+Badanie domu przechodzi czas, w którym rodzina z drzewa żyła w domu, nie całą historię domu. O tym, co dalej,
+decyduje człowiek.
+
+- **Czas rodziny** to lata od pierwszego do ostatniego faktu osób drzewa w domu. Agent szuka w nim właścicieli
+  i mieszkańców tego czasu, jednego właściciela przed nim (od kogo rodzina dom miała) i jednego po nim (na kogo
+  przeszedł); nic wcześniejszego ani późniejszego. Opis zadania ten czas podaje.
+- **Zbadany okres** (okno) badanie zapisuje, gdy zadanie historii domu kończy się jako gotowe: czas rodziny i lata
+  właścicieli i mieszkańców, które zadanie zapisało. Okno tylko się poszerza, nigdy nie zmniejsza.
+- **W przyszłość** się nie szuka, gdy okno sięga w mniej więcej ostatnie 100 lat: dzisiejszych właścicieli
+  i mieszkańców nigdy.
+- **Dom zbadany przez starsze badanie** ma okno obliczone (zakres faktów rodziny i wszystkich właścicieli
+  i mieszkańców), dalej w żadną stronę; jego badanie nie było ograniczone.
+- **Poszerzenie** (tylko na słowo człowieka): zadanie idzie o jednego właściciela dalej w wybranym kierunku i do
+  mieszkańców jego czasu; wewnątrz okna niczego nie szuka ponownie. Oba kierunki zawęża się do tego, w którym jeszcze
+  coś może być. Ślepe zaułki (kiedy dom powstał, stary numer, czas przed pierwszą numeracją) szuka tylko poszerzenie
+  w przeszłość. Gdy agent w danym kierunku nic dalej nie znajdzie (doszedł do powstania domu albo do pierwszej
+  numeracji), zapisze koniec okna i w tym kierunku nic się już nie proponuje.
+- **Granice:** poszerzyć można tylko dom ze zbadaną historią („Historia domu nie jest jeszcze zbadana.”) i tylko
+  tam, gdzie jeszcze coś może być („W tym kierunku nie ma już czego szukać.”). Żywe zadanie historii domu jest
+  cofane i przesuwane na początek. Nie w Archiwum Strom.
+- **Obsługa:** aplikacja: [S10.3.9](#S10.3.9). Terminal: `strom house extend <dom…> --dir past|future|both`; jeden
+  dom trafia na wierzch kolejki, z `--in-turn` w zwykłej kolejności; kilka domów albo `--town <miejscowość>`
+  (najwyżej 100) z `--next` na wierzch kolejki. Najpierw pyta; `--yes` pomija pytanie. Agent: `strom house add
+  window-end <dom> --dir past|future --text "<co przejrzano>"`.
+- **Obowiązuje od:** badanie 1.45.0
+- **Pilnuje kod:** zapis okna, tylko poszerzanie, koniec w przyszłość przy ostatnich 100 latach, poszerzenie tylko na
+  słowo człowieka. **Tylko metodyka:** jeden właściciel przed i po, ślepe zaułki tylko przy poszerzeniu w przeszłość.
+
+<!-- zdroj: research:e4bb1e2b src/core/housewindow.ts houseWindowOf (spočítané okno: past/future none), extendWay (both zúžit), recordWindows (doba rodiny + roky zapsané v sezeních úkolu + dosavadní okno, jen rozšířit), futureClosed (HOUSE_AGE 100), endWindow; src/core/houseauto.ts houseTaskDone, askHouseExtend; src/commands/house.ts house extend (--dir, --town, --next, --in-turn, --many, house.unresearched, house.window.none; jeden dům na vršek, víc nejvýš 100), house add window-end · assets/method/house.md krok 3 „Its time“, krok 5 „Dead ends … only in a task that extends its time to the past“ · research:6350b5f1 (zadání rozšíření s vlastním koncem) · cs.json house.extend.* · strom help house extend · dirigent:spec/145 T35 -->
+
+<a id="S10.6.6"></a>
+### S10.6.6 Rodzina domu spoza drzewa: hipotezy i dodatkowe badanie
+
+Właściciel lub mieszkaniec domu, którego drzewo nie zna, może być spokrewniony z kimś z drzewa. Badanie nigdy nie
+dodaje go do drzewa: zapisuje hipotezę, którą rozstrzyga tylko człowiek ([S10.3.8](#S10.3.8)).
+
+- **Kto już jest w drzewie,** nie dostaje hipotezy: pewną zgodność badanie najpierw wiąże ([S10.6.7](#S10.6.7)).
+- **Według nazwiska (sam Strom, bez agenta):** gdy zadanie historii domu kończy się jako gotowe, badanie przechodzi
+  jego właścicieli i mieszkańców bez osoby i bez hipotezy. Bierze tych, którzy:
+  - mają lata i nie sięgają w mniej więcej ostatnie 100 lat;
+  - mieszczą się w czasie rodziny w domu ±30 lat ([S10.6.5](#S10.6.5));
+  - mają nazwisko (słowa nazwy domu się nie liczą) takie samo jak ktoś z drzewa w domu: rodowe i po ślubie, forma
+    męska i żeńska, bez względu na znaki diakrytyczne.
+- **Do osoby** najbliższej w czasie. **Relacja:** właściciel, który przekazał dom tej osobie przez dziedziczenie albo
+  ślub (w ciągu 2 lat), jest **rodzicem** z pewnością średnią; właściciel, który przejął dom od niej przez
+  dziedziczenie (w ciągu 2 lat), **dzieckiem** z pewnością średnią; w przeciwnym razie **krewnym**
+  z przypuszczeniem.
+- **Według zapisu (agent):** kogo zapis łączy z rodziną (chrzestny, świadek, panna młoda z domu), agent zapisuje jako
+  hipotezę ze źródłem, relacją i pewnością. Samo to samo nazwisko Strom znajduje sam.
+- **Hipoteza** ma dwa warianty: A należy do rodziny osoby, B jest tylko mieszkańcem lub właścicielem domu.
+  Rozstrzygnąć ją może tylko człowiek; agent nie, nawet gdy poza tym hipotezy rozstrzygać może
+  ([R10.3.2](R10-people-and-hypotheses.md#R10.3.2)).
+- **Dalsze badanie:** dom z niesprawdzonymi hipotezami od razu dostaje zadanie sprawdzające („Rodzina domu <dom>:
+  ludzie z jego historii spoza drzewa”). Agent czyta tylko zapisy z czasu rodziny (chrzest albo urodzenie w domu,
+  rodzice w zapisie, ślub, zgon) i zamyka każdą hipotezę wynikiem: **pewność wzrosła** (zapis ją łączy), **pewność
+  spadła** (nic jej nie łączy), **obalono** (zapis mówi, że nie są spokrewnieni). Bez wyniku przy każdej hipotezie
+  zadania nie zamknie. Obaloną hipotezę badanie zostawia otwartą i proponuje ją odrzucić.
+- **Słowo człowieka:** powiązanie wiersza z osobą drzewa rozstrzyga hipotezę (relacja: A; „bez relacji”: B); powiązanie
+  jako ta sama osoba tylko ją odkłada ([S10.6.7](#S10.6.7)). Dalsze badanie hipotezy trafia na wierzch kolejki. **Znajdź
+  rodzinę** robi to samo co Strom po badaniu domu, także dla domów zbadanych wcześniej, z dalszym badaniem albo bez;
+  pomija dom niezbadany i dom, w którym nic nie znajdzie.
+- **Granice:**
+  - nic nowego do drzewa: żadnej osoby, rodziny ani faktu; wiersz z osobą wiąże tylko człowiek albo
+    badanie przy pewnej zgodności ([S10.6.7](#S10.6.7));
+  - żadnego dalszego badania przy hipotezie rozstrzygniętej lub porzuconej ani przy wierszu z ostatnich 100 lat;
+  - teksty hipotez wymieniają osobę z imienia i lat, nigdy numerem badania; standardowy GEDCOM hipotez domu nie
+    przenosi;
+  - czas dalszego badania szacuje się na 15 minut na dom, dopóki badanie go nie zmierzy; cenę pokazuje dopiero
+    zmierzoną.
+- **Obsługa:** aplikacja: [S10.3.8](#S10.3.8). Terminal: `strom house family link <dom> --item <wiersz> --person
+  <osoba> [--relation sibling|parent|child|partner|relative|none]`, `strom house family check <hipoteza>
+  [--in-turn]`, `strom house family find <dom…> [--without-check] [--preview] [--next]`. Agent: `strom house family
+  add <dom> --item <wiersz> --to <osoba> --relation … --basis record --certainty … --text "…" --source …`, `strom
+  house family result <hipoteza> --outcome up|down|refuted --certainty … --text "…"`.
+- **Obowiązuje od:** badanie 1.45.0
+- **Pilnuje kod:** wyszukiwanie według nazwiska, ±30 lat, ostatnie 100 lat bez hipotezy, jedno zadanie sprawdzające
+  na dom, wynik przy każdej hipotezie, rozstrzygnięcie tylko przez człowieka. **Tylko metodyka:** które zapisy agent
+  czyta.
+
+<!-- zdroj: research:6d9adcdb src/core/housefamily.ts findFamily (bez osoby a hypotézy, s roky, ne recentItem HOUSE_AGE 100, ± HOUSE_SPAN 30, surnameWords bez slov jména domu, surnamesOf rodné i po sňatku, sameFamilyName, foldText), relationOf (parent/child medium do 2 let, jinak relative guess), addFamilyHypothesis (varianty A/B), familyCheckTask (level verify), familyResult, familyLink, familyFind (house.family.unresearched, house.family.none), house.family.done, house.family.recent; src/core/houseauto.ts houseTaskDone → houseFamilyAfter; src/commands/house.ts house family add|result|link|check|find; houseEstimate perFamilyCheck · assets/method/house.md krok 3, „for house-family“ · research:7770f13a familyText, personLabel (bez P…) · research:6350b5f1 · cs.json house.family.* · strom help house family · dirigent:spec/145 T34 -->
+
+<a id="S10.6.7"></a>
+### S10.6.7 Ludzie domu, którzy już są w drzewie
+
+Zanim badanie szuka w domu możliwej rodziny ([S10.6.6](#S10.6.6)), wiąże właścicieli i mieszkańców, którzy na pewno są
+osobą z drzewa. Robi to samo, bez agenta: gdy kończy się zadanie historii domu i przy **Znajdź rodzinę poza drzewem**.
+
+- **Pewna zgodność** to imię i nazwisko, a do nich jedno z tego:
+  - mąż lub żona, których zapis przy wierszu wymienia;
+  - lata wiersza w granicach życia osoby (tolerancja 2 lata), a zarazem jej dane w tym domu, najwyżej 30 lat od lat
+    wiersza. Urodzenie osoby musi być znane, a nazwisko jej własne, nie tylko po mężu.
+- **Samo imię i nazwisko, miejscowość i lata** nie wystarczą, tak samo pasowałby imiennik. Takiego wiersza badanie nie
+  wiąże, a osobę tylko proponuje w **To osoba z drzewa…** ([S10.3.10](#S10.3.10)).
+- **Tylko jedna możliwa osoba:** gdy do wiersza pasują dwie osoby, badanie nie wiąże nikogo; rozstrzygnąć między nimi
+  może tylko małżonek o zgodnym imieniu i nazwisku rodowym.
+- **Inny małżonek wyklucza powiązanie:** osoby, której znani małżonkowie nie zgadzają się z tym, kogo wymienia zapis,
+  badanie nie wiąże nawet przy danych w tym domu.
+- **Bez małżonka badanie nie wiąże** wiersza, który mówi o synu albo córce lub podaje inny rok zgonu (różnica ponad
+  2 lata), ani starszego i młodszego („st.”, „ml.”) z jednego domu z jedną osobą. Same „st.” i „ml.” nie przeszkadzają
+  w zgodności imienia i nazwiska.
+- **Nigdy nie wiąże:** wiersza z mniej więcej ostatnich 100 lat, wiersza kilku osób albo z niepewnym odczytem nazwiska
+  i wiersza, którego zapis sam zostawia osobę z drzewa otwartą.
+- **Zgodność samego nazwiska** nie jest powiązaniem; wiersz zostaje jako „może rodzina”.
+- **Co powiązanie zmienia:** wiersz ma osobę, a jego otwarta hipoteza zostaje odłożona bez rozstrzygnięcia. Dalsze
+  badanie, które się jeszcze nie zaczęło i nie ma nic innego do sprawdzenia, odpada. Przy osobie nic się nie zapisuje.
+- **Słowo człowieka ma pierwszeństwo:** powiązania ręcznego badanie nie zmienia; wiersza, przy którym człowiek usunął
+  powiązanie albo rozstrzygnął możliwą rodzinę, już nigdy samo nie powiąże. Własne powiązanie badania człowiek może
+  potwierdzić albo dać innej osobie.
+- **Historie domów z wcześniejszego czasu** poprawia `house-people`: wiąże tylko pewne zgodności według tych samych
+  reguł, bezpłatnie i na słowo człowieka. `strom fixes show house-people` wypisuje wszystkie wiersze z powodem, `run` po
+  potwierdzeniu je wiąże, `undo` usuwa powiązania tej poprawki i otwiera hipotezy; co się tymczasem zmieniło, zostaje.
+  W archiwum nie jest proponowana.
+- **Obsługa:** aplikacja: [S10.3.10](#S10.3.10). Terminal: `strom house family link <dom> --item <wiersz> --person
+  <osoba> --same` (wiersz to ta osoba), `strom house family link <dom> --item <wiersz> --unlink` (usunięcie), `strom
+  fixes show|run|undo house-people`.
+- **Obowiązuje od:** badanie 1.45.0
+- **Pilnuje kod:** cała reguła.
+
+<!-- zdroj: research:7b24b313, 176cc69d, 33b5e001 src/core/housepeople.ts saidName (několik lidí, nejisté čtení → nic; open P…; st./ml.), judge (±2 roky, narození, own, child, died, near HOUSE_SPAN 30), sureOf (manžel/ka, nebo told + years + near; spouse „no“ vyloučen; jediný kandidát nebo jediný manžel/ka s rodným příjmením; jen obec → personCandidates), sureLinks (ne recentItem, ne unlinked, ne rozhodnutá hypotéza, st. × ml.), link (aside, úkol dropped), unlinkItem, applyHousePeople, undoHousePeople; src/core/houseauto.ts houseTaskDone → linkSure; src/core/housefamily.ts familyFind → linkSure; src/commands/house.ts link --same|--unlink; src/commands/fixchecks.ts HOUSE_PEOPLE (agentWork); src/commands/fixes.ts whole (show vypíše vše) · assets/terms/spouses.json · cs.json ui.fixes.house-people.* · CHANGELOG.cs.md 1.45.0 „Domy“ · dirigent:spec/145 T36 -->
 
 <a id="S10.7"></a>
 ## S10.7 Wygląd domu
@@ -1067,7 +1622,13 @@ o nie poprosi.
   **Podarować rodowód** → **Położenie i mapa domów**, **Opowieści o domach z żyjącymi osobami**, **Ustawienia
   księgi…**, **Ustawienia stron…**.
 - **Obowiązuje od:** aplikacja 3.33.0
+- **Od aplikacji 3.40.0:** strony rodu ze stronami domów mają pod **Indeksem domów** stronę **Galeria domów**
+  z tymi samymi domami i zdjęciami ([S10.2.3](#S10.2.3)).
+- **Od aplikacji 3.40.0:** właściciele i mieszkańcy idą w księdze według lat ([S10.3](#S10.3)); imię spoza drzewa
+  jest kursywą, a przy domu z takim imieniem pod jego pierwszą tabelą osób stoi raz „Imiona zapisane kursywą nie
+  występują w drzewie.” Możliwej rodziny ani okna zbadanego okresu księga nie ma ([S10.3.2](#S10.3.2)).
 
+<!-- zdroj 3.40.0: app:b3ad421c src/book-houses.ts who (kurzíva bez osoby), outside (u každého domu: book.housesOutside pod tabulkou držitelů, jinak obyvatel) · app:e4345dcd houseHoldersChronological -->
 <!-- zdroj: app:src/book-options.ts (book.dlg.kind.house, kindHint.house, chooseHouse, housesHistory, housesOther, dlg.houseScope, houseRecent, bookHouseRecent, parts.houses, parts.houseIndex, bookHouseDefaults, unavailable.houses, unavailable.houseIndexChapter, unavailable.houseIndex), src/book-houses.ts, src/book.ts houseOutputFilter, book.houseIndexProtected, src/lineage.ts case 'house' · src/family-pages.ts 709 outputHouses (overThreshold), src/ui/book-ui.ts 521 familyPages.housesRow, housesOpt.pages/mention/none · page.openInBook · commity 26a28e96, ffc93153, a9f8f9cd, d7db62b4, 5b4d880a, 230afefd, f5b46c5b, 8d93f0d5 · dirigent:spec/145 T6 · T3 poloha v knize: app:438de916 (book.houseChapterProtected) · T4 vyprávění v knize: app:d7f65e13 src/book-houses.ts · T8 koncept a fotky: app:45d99711 src/book-houses.ts picturesHtml, src/book.ts webPhotos, src/family-pages.ts webPhotos · nález N10 (výstupy podle prahu × kniha i s hotovou historií) · 1128: app:28099151 src/book.ts houseStoryForOutput (houseStoriesLiving), src/family-pages-html.ts setStoryHouses, src/ui/book-ui.ts book-house-stories · T10: app:51223455 src/ui/book-ui.ts book-house-maps (outputHouseLocation.housesSwitch; kniha bookHouseMapsState, stránky housesWithLocation), src/house-privacy.ts houseOutputFilter (locationBy manual|output), book.houseChapterProtected · app:6ec8204e src/gift-package.ts (env.pages, env.book z paměti knihy, houseMaps: settings.houseLocations), src/ui/gift-tree-ui.ts giftHouseShots (houseResearch () => null) · 3.33.0: app:a2df1910 src/gift-package.ts houseResearch (most, loadBookHouseResearch), houseShots s výsledky výzkumu (houseOutputFilter: user.location, jinak research.location), webPhotos a embedWeb podle Nastavení, houseStoriesLiving false · 3.35.0: app:d51df223 src/gift-package.ts (settings.photos: bez webových obrázků a výřezů; houseStoriesLiving z GiftSettings; kniha bookHouseDefaults finishedHouses), src/ui/gift-tree-ui.ts gift-house-stories (treeHasHouses, pages nebo book), pagesSettings, src/gift-memory.ts, src/__tests__/gift-houses-outputs.test.ts · CHANGELOG.cs.md 3.35.0 · dirigent:spec/145 T8 -->
 
 <a id="S10.11"></a>
@@ -1124,6 +1685,10 @@ o nie poprosi.
 | `strom house picture <dom>` | przejęcie zdjęć domu (od badania 1.44.0, [S10.7.2](#S10.7.2)); `--find`: wyszukiwanie zdjęcia domu ([S10.7.3](#S10.7.3)) |
 | `strom house candidates <dom>` | zdjęcia domu z otwartych serwisów i czy da się widok z mapy (od badania 1.44.0, [S10.7.3](#S10.7.3)) |
 | `strom house manual <dom> --panorama` | zadanie ręczne: zrzut z panoramy ulicy (od badania 1.44.0, [S10.3.6](#S10.3.6)) |
+| `strom house extend <dom…> --dir past\|future\|both` | historia domu o jednego właściciela dalej, na słowo człowieka (od badania 1.45.0, [S10.6.5](#S10.6.5)); agent zapisuje koniec okna przez `strom house add window-end` |
+| `strom house family add\|result` | agent: może rodzina według zapisu, wynik dalszego badania (od badania 1.45.0, [S10.6.6](#S10.6.6)) |
+| `strom house family link\|check\|find` | człowiek: powiązanie wiersza z osobą drzewa (`--same` to ona, `--unlink` usunięcie, [S10.6.7](#S10.6.7)), dalsze badanie hipotezy, znalezienie rodziny w zbadanych domach (od badania 1.45.0, [S10.6.6](#S10.6.6)) |
+| `strom fixes show\|run\|undo house-people` | zapisani wcześniej ludzie domów, którzy już są w drzewie (od badania 1.45.0, [S10.6.7](#S10.6.7)) |
 | `strom fixes house-numbers` | domy zapisane na dwa sposoby |
 
 - **Odwołanie do domu:** `A0001`, klucz (`lhota|16`), `L12 16` lub `Lhota 16`. Niejednoznaczne odwołanie badanie

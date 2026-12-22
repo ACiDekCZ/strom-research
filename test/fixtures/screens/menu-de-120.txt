@@ -79,6 +79,7 @@ haben
   child-occupations · Berufe von Kindern, die nur eine Spalte des Formulars sind — nichts gefunden
   image-pages · Quellen mit Link auf das Buch statt auf das Bild — nichts gefunden
   house-people · Personen von Häusern, die schon im Stammbaum sind — nichts gefunden
+  fact-numbers · Zwei Angaben mit einer Nummer — nichts gefunden
 Mit Enter zurück zum Menü. 
 
 -----

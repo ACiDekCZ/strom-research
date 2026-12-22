@@ -385,6 +385,68 @@ The agent does not put it back by itself.
 
 <!-- zdroj: research:355df0a5 src/core/citeorder.ts removedByUser (locator), refuseRemoved (cite.removedByUser), clearRemoved · src/core/actions.ts:690 citeEvent (personWrites, --reason) · src/core/model.ts Event.uncited · src/core/sync.ts:5268 (aplikace cituje znovu) · src/brief/brief.ts:169 · assets/lang/cs.json ui.show.uncited · 4cd81f14 (vrácení: značka odebrání patří svému poslání) · spec 095 K3.2, K3.3 -->
 
+<a id="R3.4.7"></a>
+### R3.4.7 A source leads to the image of its entry
+
+A source read from a scan should lead to the image the entry stands on, not to the whole book: with the book's
+address the Strom app opened the book's first image.
+
+- **New source:** a rule of the method: `--url` is the page of the entry's image. `strom source add|edit` with the
+  book's address says so and gives a ready `strom source edit S… --url "<image page>"` when it knows the image page;
+  it refuses nothing. A source with a book and an image without `--url` gets the image page straight away when strom
+  knows it.
+- **Older sources:** `strom fixes image-pages` (free, only on a person's word, also in a Strom archive; one operation
+  per source, one commit). The image: from the clip or the cited image, otherwise `--image`, otherwise the single
+  image the locator names (“image 250 left”), never a page (“p. 128”). It sets the image page only when it is
+  certain, and downloads nothing:
+  - the image's own page registered with the book, or the book's list of images (below);
+  - an address between the book's known pages, beyond them by the pattern of the archive's file names that all the
+    known pages match;
+  - for archives where the image page follows from the book's address (by the tree's list of archives: SOA Praha,
+    SOA Třeboň, Landesarchiv Berlin), without a list and without an agent;
+  - also for a source without an address of its own, only with a book: it gets the address of the image page.
+- **Left as it is, with the reason:** a source a person wrote; a source without an image number; a book without
+  a known image page (then the list of images helps); known pages that are not one address; an image outside them.
+  `strom fixes undo image-pages` puts back the book's address (or takes the address off again) where the page is
+  still as the fix wrote it.
+- **The book's list of images from the browser:** an archive that lists a book's images only in the browser
+  (Moravský zemský archiv, Acta Publica) gives the list once from the book's page. `strom recordset pages B…` gives
+  the agent the book's page, strom's script for its tab and the line with which it writes the answer (`--names`).
+  On the book strom keeps runs of images; the address of each image is the book's own address and the image page
+  pattern from the list of archives, never an address given. A gap in the runs or another registered page: nothing
+  is written. When the number of images differs from what strom had, it says so, and the list stays. A list already
+  written stays.
+- **The list of images from a connector:** a book whose images came through a connector that can say where each
+  image is (directly through strom, without a portal that a person's browser must open) gets the list from the
+  connector, without an agent and without a browser:
+  - one run of the connector, at most 10 requests per book, at the archive's pace, nothing is downloaded; the
+    archive's terms, sign-in and a person's permission hold as with `strom fetch` ([R9.2](R9-archives.md#R9.2)). The
+    connector finds out the number of images only for a book that does not know it;
+  - the list is written only after a check: each image has one page of its own, http(s), at the address of the
+    book's archive and on its path, none shared, the known pages agree and the count equals the book's number of
+    images. Otherwise nothing is written;
+  - `strom recordset pages --connector` takes one by one all books that wait for a list and have such a connector;
+    `strom recordset pages B…` takes the connector's way by itself for such a book;
+  - with a list from the connector (it knows all the images) `strom fixes image-pages` also replaces the book's own
+    link to an image the list does not know: the archive's viewer would show the book's first image on it;
+  - the connector's interface does not change; the list carries the connector's name and an older strom leaves it
+    alone.
+- **A download address is not an image page:** the tree's list of archives knows the addresses from which an archive
+  only downloads an image's file. A source whose address is only such leads to the book, and the fix gives it the
+  image page. The file for the Strom app and the bridge give, for a source and an image with a download address,
+  the image page when it is known, even before the fix.
+- **Without a book:** `strom recordset pages` says which books need a list, how many sources it helps, which books
+  cannot have a list (and why) and what writing it costs (one page of each book, an agent session); `--tasks` makes
+  tasks for the agent of them (at most 10 books per task; a book an open task already names, not again) and says the
+  line that runs them.
+- **Check:** `strom check` warns at the sources the fix can handle; the others are only a lead, without a task.
+- **Controls:** terminal: `strom recordset pages`, `strom recordset pages --connector`, `strom recordset pages
+  --tasks`, `strom recordset pages B… [--names "…"] [--dry-run]`, `strom fixes show image-pages`, `strom fixes run
+  image-pages`, `strom fixes undo image-pages`.
+- **Since:** research 1.45.0
+
+<!-- zdroj: research:358c82ae src/core/imagepages.ts (pageOfImage: vlastní stránka, mezi známými, tvar archivu imageFileTimes; ponechané: člověk, bez čísla, bez stránky, ne jedna adresa, mimo), src/commands/fixes.ts image-pages (zdarma, i v archivu, undo), src/core/check.ts image-pages (varování / vodítko) · aa7bd255, 1aab316b src/commands/imagelist.ts recordset pages (B…, --names, --tasks BOOKS_PER_TASK 10, bez knihy přehled a cena; odmítnutí: mezera, jiná stránka; jiný počet řečen), RecordSet.imagePages · 41b7fe05 assets/archives.json imageAt (SOA Praha, Třeboň, Landesarchiv Berlin), imagePaths MZA /actapublica/ · 381b02ec (prameny bez vlastní adresy, snímek z umístění, ne strana; source add|edit bez --url; GEDCOM a most scanPages) · 0a797a3e src/commands/imagelist.ts connectorOf, fromConnector, everyConnector (--connector, --tasks a --connector ne spolu), src/commands/connectors.ts LOCATE_LIST_REQUESTS 10, locateBook, locatesDirectly, src/core/imagelist.ts (kontrola: http(s), původ a cesta knihy, žádná sdílená, známé souhlasí, počet = images; ImagePages.connector), src/core/imagepages.ts downloadAddress, linksBook (list od konektoru nahradí vlastní odkaz knihy), assets/archives.json downloadPaths · test recordset-pages-connector.test.ts, image-list.test.ts · strom help recordset pages, strom help fixes · CHANGELOG.cs.md 1.45.0 „Prameny u svého snímku“ · dirigent:prace/1221-research-aron-stranky -->
+
 <a id="R3.5"></a>
 ## R3.5 A blind second reading
 

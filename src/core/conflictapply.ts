@@ -3,6 +3,7 @@
 // claim picked; the old value kept by the fact's history; an alternative record of the same fact that holds the value
 // now retracted with the reason, its citations the fact's — nothing deleted.
 
+import { isSharedNumber } from "./sharednumber.ts";
 import type { Citation, Conflict, Event, Family, Person, Source } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { UsageError } from "./errors.ts";
@@ -48,7 +49,8 @@ export function conflictTarget(tree: Tree, c: Conflict): { owner: Person | Famil
     try {
       const found = findEventOwner(tree, c.edit.event);
       if (kinds.includes(found.event.kind) && !found.event.retracted && found.event.status !== "disproven" && !found.owner.retracted) return found;
-    } catch {
+    } catch (e) {
+      if (isSharedNumber(e)) throw e;
       // gone: the fact of its kind that counts, below
     }
   }

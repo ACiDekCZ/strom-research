@@ -3,7 +3,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { composedPage, imageNumbers, locatorOverlap, recognizeLocation, sourceCallNumber, sourceImage, treePointer } from "../../src/core/sourcefields.ts";
+import { composedPage, imageNumbers, locatorOverlap, recognizeLocation, says, sourceCallNumber, sourceImage, treePointer } from "../../src/core/sourcefields.ts";
+import { foldText } from "../../src/core/text.ts";
 import { splitOf } from "../../src/core/sourcesplit.ts";
 import type { Media, Source } from "../../src/core/model.ts";
 import fs from "node:fs";
@@ -132,4 +133,24 @@ test("the cases shared with the Strom app (test/fixtures/source-locations.json):
 test("a family tree's citation: a pointer an import or a sync wrote (no PAGE in the Strom file) — never a line of the tree a person reads, in any script", () => {
   for (const p of ["I1 BIRT", "I12 _MARNM", "@I3@ DEAT", "F2 MARR", "p_1731234567_ab12c MARR", "I500001 OCCU", "BIRT DATE PLAC", "BAPM godparent", "OCCU value", "RESI", "family", "child", "title"]) assert.equal(treePointer(p), true, p);
   for (const l of ["fol. 55 (obr. 54 vpravo dole) – fol. 56 (obr. 55 vlevo)", "rodina z Lhoty", "list 3, větev Лхотак", "list 3, větev Лхотак".normalize("NFD"), "RODINA", "obr. 54", "S. 15 BIRT Lhota", "Baum, Seite 4", "č. 12 MARR", "familie", ""]) assert.equal(treePointer(l), false, l);
+});
+
+test("a word a text says is found whole only, as an expression of it finds it: diacritics, decomposed, other scripts, signs", () => {
+  const byExpression = (text: string, what: string) => {
+    const w = foldText(what);
+    if (!w) return false;
+    return new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}(?![\\p{L}\\p{M}\\p{N}])`, "u").test(foldText(text));
+  };
+  const parts = ["fol", "12", "12a", "č.", "Č", "c\u030C", " ", ", ", "(", ")", "лист", "頁", "𝒜", "👩", "r", "aa", "\u0301", "+", "[1]", "Říčka"];
+  let seed = 1222;
+  const next = (n: number) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+  const some = (n: number) => Array.from({ length: 1 + next(n) }, () => parts[next(parts.length)]!).join("");
+  let found = 0;
+  for (let i = 0; i < 6000; i++) {
+    const [text, what] = [some(7), some(2)];
+    const want = byExpression(text, what);
+    if (want) found++;
+    assert.equal(says(text, what), want, JSON.stringify([text, what]));
+  }
+  assert.ok(found > 200, `found ${found}`);
 });

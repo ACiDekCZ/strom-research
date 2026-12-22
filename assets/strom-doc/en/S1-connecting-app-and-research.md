@@ -310,6 +310,29 @@ happened, the app shows in the window **Couldn't connect to the research**.
 
 <!-- zdroj: app:src/ui/research-ui.ts:1406 showResearchConnectFailed (denied, prompt, down, refused, safari) · src/local-network.ts · strings.ts sync.stateBlocked, sync.blockedSub, sync.settingApps, sync.settingBrave, sync.bridgeDownSub, sync.notRespondingSub, sync.addressRefusedSub, researchOthers.offPanel -->
 
+<a id="S1.5.1"></a>
+### S1.5.1 A write of the app while the research writes another
+
+A write from the app (for example finding people in a photo, a material, a decision here) that comes while the
+research is writing another write of the app (sending changes, a tree taken over, writing a person) waits for it and
+is written when its turn comes. Before, the research turned it down at once as busy.
+
+- **Order:** waiting writes stand in one queue in the order they came. Only the first is let through, and only once
+  the research holds nothing; a write that comes while another is already waiting stands behind it. Decisions here
+  stand in the same queue.
+- **How long:** at most 10 s, for a material and a decision here 20 s, so within the limits in which the app waits
+  for an answer. Only then does the research answer that it is busy, as before, and the app says so in its own words.
+- **The app left:** when the app stops waiting meanwhile (a closed page, its own time limit), the write is not
+  written.
+- **Bridge log:** each wait has a line in `.strom/live.log` (“… waits for its turn …”), as does a write that was not
+  written (“… was not written: the app stopped waiting …”).
+- **Limits:** only another write of the app is waited for. When the agent or another `strom` command holds the
+  research, the bridge answers as before. The form of the answers does not change; the app needs no setting.
+- **Controls:** none; it happens by itself.
+- **Since:** research 1.45.0
+
+<!-- zdroj: research:dcde1b11, 0ae8b0c2, 5ce7dd7f src/core/live.ts writeFor (APP_WAIT_MS 10 s, APP_WAIT_LONG_MS 20 s materiál, othersWrite: writing, adopting, personWriting; holdingKind strom/compact = busy jako dřív) · research:5b6bd0a2 src/core/live.ts turns, waitTurn, nextTurns (FIFO, první jen když nic nedrží, gone → nezapsáno, po čase busy), HereBridge.turn; src/core/live-here.ts HERE_WAIT_MS 20 s, gone („was not written: the app stopped waiting“) · test waiting-writes.test.ts, decide-here.test.ts · CHANGELOG.cs.md 1.45.0 „Odpovědi“ · dirigent:prace/1221-research-drobnosti, 1221-research-drobnosti-n1 -->
+
 <a id="S1.6"></a>
 ## S1.6 Older and newer versions
 

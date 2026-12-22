@@ -10,7 +10,13 @@ pages. The chapter describes the Strom app 3.33.0 and the research 1.38.0.
 | What | App | Terminal |
 |---|---|---|
 | the tree's houses | the **Houses** window ([S10.2](#S10.2)), the house page ([S10.3](#S10.3)) | `strom house list`, `strom house show` |
-| the history of one house | **Find the house history…** ([S10.4](#S10.4)) | `strom house request` ([S10.4.1](#S10.4.1)) |
+| the houses' portraits by town | **Gallery** in the **Houses** window ([S10.2.3](#S10.2.3)) | – |
+| which houses the window shows | **Show** ([S10.2.4](#S10.2.4)) | – |
+| research of one house | **Research the house…** ([S10.4](#S10.4)) | `strom house request` ([S10.4.1](#S10.4.1)) |
+| research of the houses shown | **⋯** in the bar and at a town ([S10.2.5](#S10.2.5)) | `strom house request --town` |
+| people of the house outside the tree who may be family | **· maybe family ›**, **Find family outside the tree** ([S10.3.8](#S10.3.8)) | `strom house family find` ([S10.6.6](#S10.6.6)) |
+| a holder or resident who is in the tree already | **It is a person of the tree…**, **Unlink** ([S10.3.10](#S10.3.10)) | `strom house family link --same`, `--unlink` ([S10.6.7](#S10.6.7)) |
+| the house's history beyond the family's time | **Further back**, **Further forward** ([S10.3.9](#S10.3.9)) | `strom house extend` ([S10.6.5](#S10.6.5)) |
 | houses on their own | **Research for this tree › House history** ([S10.5.1](#S10.5.1)) | **Settings › History of the houses in this research** |
 | own research of a house | **Take over research from a file…** ([S10.8](#S10.8)) | `strom house import` |
 | a conversation about a house | **Discuss with the agent** ([S10.9](#S10.9)) | `strom chat --house` |
@@ -66,7 +72,11 @@ same house.
 - **From research 1.40.0:** an address from the app's tree taken over into the research also reads “dom nr 31”,
   “No 31” and “№ 31” as house 31, not as another house beside it. “No” and “Nr” without a dot are a mark only before
   a number (“Nordweg 5” stays a street).
+- **From app 3.40.0 (research 1.45.0):** a state alone is no town (“Poland, Tykocin” is not the house Tykocin in the
+  town Poland, “Poland, No. 12” with the mark of a house number still is), and the research knows a house by the whole
+  place as the app does, so two towns of one state with the same number are two houses.
 
+<!-- zdroj 3.40.0: app:2a1592c4 src/streets.ts splitStreet (stát jen se značkou čísla), src/terms/streets.json states · research:89130d1d src/core/houses.ts (klíč z celého místa jako placeKey aplikace, starý klíč v keys, joined), src/core/streets.ts splitStreet, assets/terms/streets.json states · CHANGELOG.cs.md 3.40.0 Drobné opravy, výzkum 1.45.0 Opravy -->
 <!-- zdroj: app:src/places.ts townOfPlace, houseKey, houseOrder, compareHouses (466–545) · research:src/core/house.ts houseKey, HOUSE_WORDS · 1.40.0: research:c3f8ab81 src/core/import.ts houseOf (dom nr, No/Nr bez tečky jen před číslem, №), test/unit/import-house-of.test.ts · nález: ev. č. bez vlastní řady (app), „12a“ ≠ „12 a“ -->
 
 <a id="S10.1.2"></a>
@@ -110,7 +120,8 @@ The **Houses** window shows the tree's houses by town. At the top is the sentenc
 House numbers changed in the past; records from before a confirmed renumbering are only probable.” and the button
 **Terms** with a glossary (farmstead, cottager, retirement right, lodger, servants, house no.).
 
-- **Bar:** the search **Search town, number, surname** (a number written in any way finds the house, names both birth
+- **Bar:** **Show** (from app 3.40.0: ancestors’ houses, a line's houses, **All houses**, [S10.2.4](#S10.2.4));
+  the search **Search town, number, surname** (a number written in any way finds the house, names both birth
   and married, without diacritics); the town chip **Town: …**; **With history only**; **Researched** (only with a
   research that sends houses); **Sort**: **Number**, **Oldest**, **Most people**, **Recently researched** (only with a
   research). The summary “{N} houses in {M} towns”.
@@ -134,6 +145,11 @@ House numbers changed in the past; records from before a confirmed renumbering a
   shows the person in the tree.
 - **⋯ at a house:** **House page**, **On the map**; research actions ([S10.4](#S10.4), [S10.9](#S10.9)), also for a
   house below the threshold; **Merge with another house…** and **It is a different house…** ([S10.1.2](#S10.1.2)).
+  From app 3.40.0 in groups (in the **Houses** window and on the house page): the house's main research action
+  ([S10.4](#S10.4)); further research actions (**Look up house location**, not at a house that is queued, being
+  researched or whose location was not found; the portrait; taking over a picture on the house page; **Write the story
+  of the house** at a researched house; **Set the location by hand…**, [S10.6.4](#S10.6.4); **Discuss with the
+  agent**); material and own research; last the changes to the tree.
 - **Limits:** empty selections say why (“No house has a history of 2 generations or 30 years.”, “No house has been
   researched yet.”).
 - **Controls:** app: **Actions › Tree › Houses…** and in **Manage trees** ⋯ at the open tree (after Places);
@@ -149,7 +165,23 @@ House numbers changed in the past; records from before a confirmed renumbering a
   with a research, **⋯** at its name: **Look up portraits** and **Create manual tasks: panorama snapshots**
   ([S10.3.6](#S10.3.6)). Before them stand **Look up house locations**, **Find the houses’ history…** and **Write
   stories about the houses** ([S10.2.2](#S10.2.2)).
+- **From app 3.40.0:** **Gallery** in the window's header and at a town opens the gallery of house portraits
+  ([S10.2.3](#S10.2.3)). The window opens on the ancestors' houses of the person in the tree's centre (**Show**,
+  [S10.2.4](#S10.2.4)); research actions for several houses take only the houses shown ([S10.2.5](#S10.2.5)). An
+  expanded house shows the house's research: the state, the main action ([S10.4](#S10.4)), a quiet sentence on what
+  the research will do (at a house below the threshold, that the research does not take it by itself; at a house the
+  research does not know, why), a location not found with **Set the location by hand…** ([S10.6.4](#S10.6.4)) and
+  further research actions as links. A simple row below the threshold shows the house's state when the research is
+  researching it or has it done.
+- **Maybe family in the list** (from app 3.40.0, with research 1.45.0): a house with maybe family outside the tree
+  ([S10.3.8](#S10.3.8)) carries the label **maybe family N**, in its row (also a simple one below the threshold) and on
+  its gallery tile. Only open hypotheses count, not rejected or decided ones. The filter **With maybe family** in the
+  bar leaves only such houses, also those below the threshold; without any, “No house has possible relatives outside
+  the tree.” A saved gallery does not have the label.
 
+<!-- zdroj možná rodina N: app:0acb4ae3 src/houses-view.ts HouseFamilyOf (summary.family), housesActionScope, src/ui/houses-ui.ts renderHousesFamilyChip, houseFamilyTagHtml, src/houses-gallery-html.ts (jen mode app) · strings.ts houses.familyOnly, familyTag, emptyFamily · dirigent:spec/145 T34 -->
+
+<!-- zdroj: 3.40.0: app:fdff31f0 src/ui/houses-ui.ts openHouseRowMenu (skupiny: hlavní akce, další akce výzkumu, materiál a rešerše, změny stromu; poloha ne při queued/running/nenalezeno), app:406c7e7a src/ui/house-state-ui.ts (výzkum v rozbaleném řádku: stav, hlavní akce, tichá věta, nenalezená poloha, odkazy; jednoduchý řádek pod prahem se stavem running/done) · CHANGELOG.cs.md 3.40.0 -->
 <!-- zdroj: app:b9a5ad6c src/ui/houses-ui.ts (summary.lookImage, house.lookImage; plný i jednoduchý řádek), strings.ts houses.lookImage · app:b8cfeb67 src/houses-view.ts (hledání podle id záznamu domu z GET /houses) -->
 
 <!-- zdroj: 3.35.0: app:56f6db78 src/ui/house-state-ui.ts houseStoryLookHtml (jedna značka na druh, task před status, waiting/held → queued, úkol podoby se stavem řádku queued bez druhé značky), src/house-bridge.ts rowWork (neznámá hodnota nic), src/research-link.ts house.storyState · strings.ts houses.st.story, storyDraft, storyQueued, storyRunning, look, lookUnknown, lookQueued, lookRunning · e2e/houses-research.spec.ts · CHANGELOG.cs.md 3.35.0 · dirigent:spec/145 T12 -->
@@ -206,9 +238,144 @@ go over the bridge without a terminal window.
   <town>`, `strom house request --town <town>` (`--next` to the top of the queue), `strom house story --town
   <town>`; instead of `--town` houses can be listed. It first shows what it will do and asks; `--yes` skips the
   question.
-- **Since:** app 3.39.0, research 1.44.0
+- **From app 3.40.0:** the actions take only the town's houses in the **Show** view that pass the chips, and carry
+  their count: **Look up house locations (N)**, **Research the town’s houses (N)…** (formerly **Find the houses’
+  history…**; the button **Research**, the house research finds the history, location and look), **Write stories
+  about the houses (N)**, **Look up portraits (N)**; with **Houses below the threshold too (N)** and “A big job” from
+  20 sessions as over the houses shown ([S10.2.5](#S10.2.5)).
+- **Since:** app 3.39.0, research 1.44.0; app 3.40.0: only the view's houses, counts, new names
 
 <!-- zdroj: app:2cf8bb41 src/ui/houses-ui.ts houseTownMenuItems (HOUSE_MANY_ORDER, houseManyFeature, housesReadOnly, isBrowse; AI značka researchBridgeActionLabel), askTownHousesMany (preview: true → showConfirm s body/alive/cost/queueTop, list skippedLead, checkbox top jen request, pak bez preview; none → toast), src/house-bridge.ts requestHousesMany (house.locate, house.requestMany, house.storyMany; po částech nad 100) · app:8e2e606d houseManyNoneText (reasonSentence) · strings.ts houses.many.* (locate, request, story, title, body, alive, cost, queueTop, top, topHint, go, skippedLead, reason, reasonSentence, none, toast) · research:618edd3f, cf8a5f9c src/commands/house.ts bulkHouses (locate|request|story, --town nebo domy, HOUSE_BULK_MAX = HOUSE_FIND_MAX 100, top = kind ≠ request || --next, previewHouses, --yes) · CHANGELOG.cs.md 3.39.0 „Dohledání portrétu domu a domy obce najednou“, research CHANGELOG 1.44.0 „Where the house stands“ · dirigent:spec/145 T18 -->
+
+<a id="S10.2.3"></a>
+### S10.2.3 House gallery
+
+The **House gallery** shows the house portraits ([S10.3.5](#S10.3.5)) by town, in the order of the **Houses** window:
+towns by the number of houses, then by name; within a town the houses in the list's order, houses below the threshold
+([S10.1](#S10.1)) after the others. A house without a portrait that has a saved view from above shows that.
+
+- **What it shows:** at the top “12 houses with a picture in 3 towns” (for one town “5 of 7 houses with a picture”). A
+  town without a house with a picture is not in the gallery; the whole gallery counts such towns (“Other towns without
+  house pictures: 2”). Under a town “2 houses without a picture” and, in an editable tree, **Go through the town’s
+  houses**. A gallery without a picture: “No house has a picture yet.” with **Open the Houses list**.
+- **Enlargement:** a click on a tile opens the picture large with ‹ › (also the arrow keys and swiping), with the house
+  number, the house name in quotation marks, the author and source, and **House page ›**; going back from it leads to
+  the same tile. The large picture is an own photo (at most 1600 px, whole), otherwise the research's picture the
+  portrait was made from (a 512 px preview when the research runs), otherwise the portrait, at most at twice its size.
+- **House name** under a tile opens the house page over the gallery (also with the Enter key). **‹ House gallery**
+  returns the gallery to the same place with the tile selected; so does **House page ›** from the enlargement. A
+  click on the picture still enlarges it. This holds in view mode too. A saved gallery has the names as text (the
+  house pages are not in it); in the family pages' gallery the house number leads to the house page.
+- **Print** and **Save HTML:** saving gives one file with the gallery and the enlargements, without house pages (“One
+  file: the gallery and its enlargements. The house pages are not in it.”). In a tree with pictures for private use
+  only, the dialog **Save house gallery** has the switch **Also private pictures** (off by default,
+  [S10.7.4](#S10.7.4)).
+- **What the file leaves out:** the file has only the houses the outputs show ([S10.10](#S10.10)): a house of living
+  people only or of people of the last roughly 100 years and a house below the threshold are not in it. A house the
+  outputs protect is in it without its house name. Each house has the picture its saved page has: a private picture
+  only with **Also private pictures**, otherwise the view from above, otherwise the house is not in the file.
+- **Family pages:** under the **Index of houses** they have the page **House gallery** when the set has a house page
+  with a picture. It has the same houses and the same pictures as the set's house pages, so also the same protection
+  of the living ([S11](S11-protecting-living-people.md)); with **Photos and portraits** set to **None**, with **Only a
+  mention of the house, without its pages** and with **Without houses** the set does not have it. It is reached by
+  the line “House gallery › 3 houses with a picture” in the index of houses and by **House gallery ›** on a house page
+  with a picture; the house number in the gallery is a link to the house page. In the file each house has an
+  enlargement (‹ ›, arrow keys, swiping, **Close**, **House page ›**). The gift, saved HTML and the ZIP get it with the
+  set.
+- **Map:** a house's bubble with a portrait shows it as a strip under the heading; a click opens it large as in the
+  gallery, only with this house (name, source, **House page ›**, no counter). A house without a portrait has no strip.
+- **Limits:** **Go through the town’s houses** only in an editable tree, not in a read-only tree or in view mode. An
+  open gallery adds or removes a tile when a house's portrait is saved or removed.
+- **Controls:** app: **Actions › Tree › Houses…** › **Gallery** in the window's header and **Gallery** at a town (on a
+  phone in the town's **⋯**); house page › **House gallery ›** under the portrait (the gallery of the house's town
+  with its tile, **All towns**); **For the family › Family pages** › **Index of houses** › **House gallery ›**; a
+  house's bubble on the map.
+- **Since:** app 3.40.0
+
+<!-- zdroj: app:6b7c7a19 src/houses-gallery.ts galleryModel (pořadí seznamu Domy, pod prahem za, pohled shora O1, restTowns), galleryZoomSource (vlastní 1600 px, náhled výzkumu 512 px, capTwice), galleryOutputModel (jen domy se stránkou ve výstupu, obrázek houseFilePortrait) · 72e6e9b7 src/ui/houses-gallery-ui.ts (Galerie v hlavičce a u obce, Galerie domů › na stránce domu, zvětšení ‹ › šipky přejetí, Stránka domu ›, walk jen editable, Tisk, Uložit HTML s gallery-private), houses-gallery-html.ts · 5f1cd82a src/family-pages*.ts (PageKind housesGallery, galerie-domu, řádek rejstříku, Galerie domů › na stránce domu, zvětšení v souboru, zoomFamilyPagesGallery) · e24983d1 (telefon: ⋯ obce) · e35425c3 galleryFileModel (outputHouses, protectedHouseIds; prázdná galerie bez restTowns) · 551d27a8 mapa: galleryItemOf, pruh v bublině domu · strings.ts houses.gallery.* (action, title, lede, ledeTown, missing, restTowns, empty, openList, houseLink, saveTitle, saveFile, indexLine), houses.street.walk, houses.portrait.privateOut, familyPages.galleryTitle, townAll · CHANGELOG.cs.md 3.40.0 „Galerie domů“, „Portrét domu na mapě“ · dirigent:spec/145 T29 -->
+<!-- zdroj jméno domu: app:cc1a7c21 src/ui/houses-gallery-ui.ts housesGalleryOpenPage (pageScroll, pageFromName), housesGalleryReturn (stejné místo, vybraná dlaždice, fokus na jméno), .hg-page; src/houses-gallery-html.ts (aplikace odkaz, uložený soubor text, rodinné stránky číslo) · strings.ts houses.gallery.pageOf · dirigent:prace/_drobnosti/app.md ř. 528 -->
+
+<a id="S10.2.4"></a>
+### S10.2.4 Show: ancestors' houses, lines, all houses
+
+The menu **Show** in the bar of the **Houses** window chooses which houses the window shows. The default is the
+ancestors' houses of the person in the tree's centre.
+
+- **Ancestors’ houses: <person>** (default): houses where the person in the tree's centre or a direct
+  ancestor of theirs lived, on both parents' sides and in all generations. The husband or wife of an ancestor
+  who is not an ancestor themselves does not count. A house belongs to the view when at least one of these people has
+  a record in it.
+- **Ancestors’ houses: <the tree's default person>:** a second option when someone other than the tree's default person
+  (whom ⌂ focuses, [A6.1.6](A6-views.md#A6.1.6)) is in the centre. The rules are the same, only for the default
+  person's ancestors. When the default person is in the centre, the menu has one option of ancestors' houses.
+- **Research lines › Houses of line <mark> <name>:** the houses of the people of one research line, also side branches
+  added to the line; who stands in the line only as a partner does not count. Only in a tree with a research; without
+  one the menu has only the ancestors' houses and all houses.
+- **All houses:** every house of the tree, as up to app 3.39.0.
+- **Memory:** the choice is remembered for each tree on this device; it does not go into the tree's data, JSON,
+  GEDCOM or outputs. A remembered line that is no longer in the menu starts on the ancestors' houses; so do the
+  ancestors' houses of the default person while they are in the centre themselves.
+- **With the other filters:** the search, the town chip, **With history only**, **Researched** and **With maybe family**
+  combine with the view. The towns and the group **More houses** count only the view's houses; the summary has beside
+  the count “· of <N>” (all houses of the tree).
+- **A house or town from elsewhere:** a house or town opened from the house page, from the map or from the **Places**
+  window that is not in the view is shown by the window among all houses with a sentence (“House čp. 12 is not among
+  the houses of the ancestors of Jan Horák; all houses are shown.”) and **Back to ancestors’ houses**. It applies only
+  to this opening; the remembered choice does not change.
+- **Empty view:** “No house is recorded for the ancestors of Jan Horák.” (for a line “No house is recorded in line
+  ….”) with **Show all houses**; a search without a result in the view offers **Search all houses**. A tree without
+  a person in its centre: “The tree has no person in its centre, so ancestors’ houses cannot be worked out.”
+- **Terms:** the window's glossary has **ancestors’ houses** and **houses of a line**.
+- **Controls:** app: **Actions › Tree › Houses…** › **Show**.
+- **Since:** app 3.40.0
+
+<!-- zdroj výchozí osoba: app:317803c1 src/ui/houses-ui.ts housesMainNow (resolveDefaultTarget, jiná než osoba ve středu), src/houses-view-memory.ts home (nenabízená → ancestors, hodnota zůstává) -->
+<!-- zdroj: app:7fe7a729 src/houses-view.ts HousesView, ancestorsViewSet (domovská osoba + ancestorGenerations both/all, bez partnera), lineViewSet (role line|branch, partner ne), houseInView (personIds), src/houses-view-memory.ts (localStorage strom.housesView.{treeId}, výchozí ancestors, neplatná linie → ancestors), src/ui/houses-ui.ts (Zobrazit, bez výzkumu jen předci a všechny, mimo pohled jen pro otevření, prázdné stavy) · strings.ts houses.view.* (aria, ancestors, linesGroup, line, all, countOf, outside, outsideTown, back, emptyAncestors, emptyLine, emptyNoHome, emptyQuery, showAll, searchAll, termAncestors, termLine) · CHANGELOG.cs.md 3.40.0 „Co okno Domy ukazuje a zkoumá“ · ověření test/vysledek-1220-145-t31-domy.md · dirigent:spec/145 T31 rozhodnutí 1–4 -->
+
+<a id="S10.2.5"></a>
+### S10.2.5 The houses shown at once
+
+From app 3.40.0 the research actions for several houses at once take only the houses of the **Show** view
+([S10.2.4](#S10.2.4)). Over all the houses shown across towns they are in the **⋯** in the window's bar (**Actions:
+houses shown**), over the houses of one town in the **⋯** at the town's name ([S10.2.2](#S10.2.2)).
+
+- **⋯ in the bar:** **Research the houses shown (N)…**, **Look up locations of the houses shown**, **Look up
+  portraits of the houses shown** (only when some house lacks a portrait) and **Write stories about the houses
+  shown**, with the AI mark. Under the first is a quiet line with the view and the number of towns (“Ancestors’
+  houses: Jan Horák · 4 towns”); when the search has text, “… · regardless of the search”.
+- **⋯ at a town:** the labels carry the number of houses the action takes: **Look up house locations (N)**,
+  **Research the town’s houses (N)…** with the line “only ancestors’ houses in the town”, **Write stories about the
+  houses (N)**, **Look up portraits (N)**. An action with zero is not offered.
+- **Family and time of the houses** (with research 1.45.0): ⋯ in the bar and at a town also have **Find family
+  outside the tree (N)…** ([S10.3.8](#S10.3.8)) and **Extend the houses’ history (N)…** ([S10.3.9](#S10.3.9)), with
+  the same dialog with a preview.
+- **Which houses:** the view's houses that pass the chips **With history only**, **Researched** and **With maybe
+  family**; never the search. First the houses above the threshold ([S10.1](#S10.1)); when the view has none, the houses
+  below the threshold.
+- **Houses below the threshold too (N):** at **Research … (N)…** a checkbox for the houses below the threshold,
+  which the research does not take by itself ([S10.5](#S10.5)). Its line says how many houses, sessions, how much
+  time and cost it will be with them. The app loads both previews at once; ticking switches the dialog's message to the second.
+- **Dialog** (“Research the houses · Ancestors’ houses: Jan Horák”): “The research will look into N houses in M towns: their
+  history, location and look; neighbouring houses of one family are processed together.”, how many houses already
+  have a task in the queue, the new sessions, time and cost only when it is measured, and **Left out:** with the
+  reasons. **On top of the queue** is ticked (“Otherwise in the queue’s usual order.”). From **20** new sessions the
+  message begins “A big job: …” and **On top of the queue** is not ticked (“This much work on top of the queue would
+  push the research’s other tasks back.”).
+- **A house the research does not know:** it is among those left out and under them stands “A house the research does
+  not know was added in the tree; once the changes are sent to the research, the action takes it.”
+- **The preview was not loaded:** the dialog does not open and a notice says why: “The preview could not be loaded:
+  the research did not answer.”, “The research is busy, the preview was not loaded. It will work in a moment.” or
+  “The preview could not be loaded: the research did not accept the request.” Nothing is written.
+- **Limits:**
+  - ⋯ in the bar only with a research that can do these actions, never in view mode nor in a read-only tree;
+  - when the research is not running, ⋯ in the bar and at a town stay and the research actions are grey with the
+    reason in the label; nothing starts;
+  - at most 100 houses in one request, more the app sends in parts ([S10.2.2](#S10.2.2)).
+- **Controls:** app: **Actions › Tree › Houses…** › **⋯** in the bar or at the town's name. Terminal: `strom house
+  request <house…>` or `--town <town>` (`--next` to the top of the queue), `strom house locate`, `strom house story`.
+- **Since:** app 3.40.0 (with research 1.44.0 or later)
+
+<!-- zdroj: app:4e8114e7, 08cf7e99, 5a91be2b src/houses-view.ts housesActionScope (inView + čipy, ne hledání), housesByThreshold (main nad prahem, jinak pod prahem; extra), src/ui/houses-ui.ts openHousesBarMenu (barMore, shown.request/locate/find/story, note/noteSearch), townNote, askTownHousesMany (oba náhledy najednou, HOUSES_BIG_TASKS 20, top nezaškrtnutý při heavy, below + belowHint, onCheck, unknownAfter, previewFailed/Busy/Refused), houseOffItem (šedé s důvodem), reference domů z řádků seznamu · strings.ts houses.many.* (barMore, requestN, locateN, storyN, townNote, shown.*, verb, body, big, below, belowHint, top, topHint, topBigHint, previewFailed, previewBusy, previewRefused, unknownAfter, alive, cost) · CHANGELOG.cs.md 3.40.0 · ověření test/vysledek-1220-145-t31-domy.md, test/vysledek-1220-145-t31-hromadne.md · dirigent:spec/145 T31 rozhodnutí 5 -->
 
 <a id="S10.3"></a>
 ## S10.3 The house page
@@ -223,7 +390,11 @@ has a table of contents.
 - The **Timeline** has an origin at each row: **from research**, **from own research**, **conjecture**, **probable**.
   [S10.3.3](#S10.3.3) describes the rows from the tree's records.
 - **Holders and residents** are kept apart: “A resident is not the same as an owner.” Gaps show “not known · see What is
-  not known”; people outside the tree have “outside the tree”.
+  not known”; people outside the tree have “outside the tree”. From app 3.40.0 the rows go by years: by the year
+  “from”, on a tie by “until”, otherwise as the research wrote them, rows without a year “from” at the end; the same
+  in the saved page, the gift, the family pages and the book. The gap “not known” counts from the latest “until” so
+  far, so a holder within the years of another makes no gap. Source numbers at the rows: [S10.3.7](#S10.3.7); maybe
+  family: [S10.3.8](#S10.3.8); **Researched from–to**: [S10.3.9](#S10.3.9).
 - **Researched state:** ✓ and the day (“done 12 Mar 2026”) in the header, in the **Houses** window and in the bubble on
   the map.
 - **Without a research result** the page has the header, **In brief**, **Numbers over time**, **Timeline**,
@@ -232,11 +403,13 @@ has a table of contents.
 - **⋯ of the page:** **Save HTML** ([S10.3.2](#S10.3.2)) · **Open in the book…** ([S10.10](#S10.10)) · **On the
   map** · **House name…** · research actions ([S10.4](#S10.4)) · **Write the story of the house**
   ([S10.14](#S10.14)) · **Discuss with the agent** ([S10.9](#S10.9)) · **Attach material…** · **Take over research from a file…** ([S10.8](#S10.8)) · **Merge with another house…** ·
-  **It is a different house…**
+  **It is a different house…**; from app 3.40.0 also **Find family outside the tree** ([S10.3.8](#S10.3.8)),
+  **Further back** and **Further forward** ([S10.3.9](#S10.3.9)).
 - **Controls:** app: **House page ›** in the **Houses** window, in a house's bubble on the map and at the link to a
   house on the person page ([S10.11](#S10.11)).
-- **Since:** app 3.33.0
+- **Since:** app 3.33.0; app 3.40.0: holders and residents by years
 
+<!-- zdroj 3.40.0: app:e4345dcd src/house-privacy.ts houseHoldersChronological (od, do, pořadí výzkumu; bez od na konci), src/house-page.ts holdersOf, residentsOf, src/book-houses.ts · app:bc3c7cb8 src/house-page.ts holdersTable (lastTo = nejvyšší dosavadní do; bez do aspoň od) · CHANGELOG.cs.md 3.40.0 „Kdo dům držel a kdo v něm žil“ -->
 <!-- zdroj: app:src/house-page.ts buildHousePage (houses.page.sec.* kicker, sum, numbers, timeline, people, look, map, unknown, passed, archiveOnly, sources; treeResidents, page.queued, page.treeOnly, page.noResearch, origin.*, notOwner) · src/ui/house-page-ui.ts toggleHousePageMenu · strings.ts houses.st.done, houses.page.* · commity 53d23b9f, 6cbffa3b, 169c35b0 · nález N4: pořadí proti spec 030 K3.1 (V kostce, Podoba, Mapa, Co se prošlo navíc) -->
 
 <a id="S10.3.1"></a>
@@ -301,6 +474,11 @@ last roughly 100 years.
 - **Never:** today's owners and residents (a holder or resident with years in the last roughly 100 years whom the
   tree does not know is left out); the name of a witness.
 - **People of the last roughly 100 years** only by name and role, without years.
+- **People outside the tree** (from app 3.40.0): the name in italics, without the label “outside the tree”. Above the
+  tables that have people of the tree and others stands once “Names in italics: people from the house's sources who
+  are not in the family tree.” Maybe family, the follow-up, **Researched from–to** and the actions are never in the
+  outputs ([S10.3.8](#S10.3.8)); the source numbers at the rows are ([S10.3.7](#S10.3.7)). A row a person added to
+  the tree is a person of the tree in the output.
 - **Research events of the last roughly 100 years and sensitive events** (confiscation, expulsion) are left out until
   a person reveals them (**Show in outputs**).
 - **Location** only when not hidden by hand and with **House location and map** on ([S10.3.4](#S10.3.4)). The house
@@ -310,8 +488,9 @@ last roughly 100 years.
 - The house page says what is missing in the outputs: “In outputs (HTML, book) 3 events are not shown.”, “…; the
   house location is hidden by hand.”, or “In outputs (HTML, book) the house location is hidden by hand.”
 - **Controls:** app: house page → **Save HTML** → **Save house page**; at an event **Show in outputs**.
-- **Since:** app 3.33.0
+- **Since:** app 3.33.0; app 3.40.0: people outside the tree in italics
 
+<!-- zdroj 3.40.0: app:b3ad421c src/house-page.ts holderName (c.out: kurzíva bez štítku), peopleHtml (pp-legend jen s oběma druhy), strings.ts houses.page.outLegend · app:d70c18df, bca03c74 (výstupy bez podrobnosti, štítku, okna a akcí) · app:d27ebd82 houseRowPerson (přidaný řádek osobou i ve výstupu) · e2e/house-family-window.spec.ts (uložená stránka) -->
 <!-- zdroj: app:src/house-privacy.ts, src/privacy.ts RECENT_YEARS 100, buildHousePageDocument, housePageFileName · strings.ts houses.reveal, houses.hiddenSummary, houses.page.save · commit 6f8a9d88 · T3: app:438de916 src/house-privacy.ts houseOutputFilter (locationBy recent|manual), strings.ts houses.hiddenSummary · T4: app:3473602e src/house-privacy.ts houseStoryForOutput · T8: app:45d99711 src/house-privacy.ts houseStoryForOutput (draft s příznakem), src/house-page.ts storyHtml, pictureImg (webPhotos) · 1128: app:28099151 src/house-privacy.ts houseStoryForOutput (bez podmínky recent a skrytých položek), src/house-page.ts shownStory (storyLiving jen z hromadného výstupu), storyHtml (štítek jen c.app) · T10: app:51223455 src/ui/house-page-ui.ts showHouseSaveDialog (privacyBlockHtml mode SettingsManager.getOutputPrivacy origin settings, living named.size, strings.privacy.houseLine; outputSwitchHtml house-photos outputWebPhotos.bookSwitch/fileHint, house-location outputHouseLocation.switch/switchHint jen hasLocation, byHand → handHidden; HouseSaveChoice), src/house-page.ts houseFileNames (applyLivingPrivacy podle režimu, recent → privacy.namedAsLiving bez birthDate, label privacy.recentPerson, full beze změny), shownHouseName (recentHouse), src/house-privacy.ts houseOutputFilter (holderOf: neznámý z posledních ~100 let → null; locationBy manual|output), strings.ts houses.page.saveTitle, houses.hiddenSummary · app:4c403da2 · CHANGELOG.cs.md 3.33.0 -->
 
 <a id="S10.3.3"></a>
@@ -440,7 +619,12 @@ The house page has a square house portrait at the top, cut out like a person's p
   portrait…**, **Change house portrait…**, **Edit portrait crop**, **Remove portrait**, **Take over the house
   picture**, **Look up house portrait** ([S10.3.6](#S10.3.6)).
 - **Since:** app 3.39.0 (taking over a picture research 1.44.0)
+- **From app 3.40.0:** under the portrait stands **House gallery ›**, and a house's bubble on the map shows the
+  portrait as a strip under the heading ([S10.2.3](#S10.2.3)). A new house portrait is saved with as many pixels as
+  the crop covers in the source, at most 1200 and at least 256 (a person's portrait stays 256 px), so the enlargement
+  shows it sharp.
 
+<!-- zdroj 3.40.0: app:7d76b417 src/photo.ts (HOUSE_PORTRAIT_MAX_SIDE 1200, PHOTO_SIZE 256 nejméně, bez zvětšení), src/ui/portrait-editor.ts, src/houses-gallery.ts (zvětšení: portrét od 512 px sám) · src/__tests__/house-portrait-size.test.ts · CHANGELOG.cs.md 3.40.0 Drobné opravy -->
 <!-- zdroj: app:e6b1954a (verze dat 31, portrét, zdroj, vlastní fotka, automatický portrét, POST /houses/picture) · 267b716d src/ui/portrait-picker-ui.ts, portrait-editor.ts, house-portrait-ui.ts (jeden krok zpět) · a6078140 hlavička, zvětšení, automatické portréty (po jednom, nejvýš 5 za minutu, ne ve stromu, který nejde měnit) · 5eb616d9 seznam Domy · 0ce14a33 výstupy (800 px, náhled 512, Fotky z webu ve výstupech) · d9352eb2 · strings.ts houses.portrait.*, portrait.fromComputer, fromDevice · CHANGELOG.cs.md 3.39.0 „Portrét domu“ · dirigent:spec/145 T14 -->
 
 <a id="S10.3.6"></a>
@@ -500,46 +684,237 @@ the picture waits for it ([S10.6.3](#S10.6.3)).
 
 <!-- zdroj: app:849ade8b src/ui/house-page-ui.ts housePageFindOffered (house.findPicture, upravitelný, bez portrétu, bez hledání), housePageManualOffered (house.manualTask), houseLookFind (stav z lookState.find, actionsHtml paste-panorama, manual-task) · src/house-page.ts portraitFindHtml (pictureSearch.found false a bez portrétu; notFoundWhy; Panorama u domu, data-pano), portraitFindSection (sekce look i bez jiných výsledků), housePanoramaLinks (streetview, mapy u bodu; bez bodu Mapa obce na Mapy.com; nic se nestahuje), houseShownPoint, housePortraitCredit (Pohled z mapy, licence neznámá · soukromé použití) · src/ui/house-portrait-ui.ts askHousePortraitFind (refs + points, findQueuedToast / findTownToast), askHouseManualTask (manualToast, manualNone), pasteHousePanorama (clipboardImage, pasteNone + výběr souboru, treeOnly, private, credit Google Street View / Mapy.com, manual done) · src/ui/houses-ui.ts houseTownMenuItems (most, ne housesReadOnly, ne prohlížení, domy bez portrétu všechny), askTownPortraitFind (findTownBody, odhad estimate.perPicture, findTownStart) · app:5b402529 (id výzkumu A… s body) · strings.ts houses.portrait.find* , notFound*, panorama*, mapyNote, paste*, manual*, mapView, privateUse · research:e859671f src/core/live.ts AGENT_FEATURES house.findPicture (ne house.manualTask) · strom help house picture, house manual · cs.json house.panorama.why · app:20d47d21 src/house-page.ts housePersonPoint · src/ui/house-portrait-ui.ts houseTaskRefs (jen bod člověka, pro askHousePortraitFind i askHouseManualTask) · dirigent:spec/145 T15, T17 -->
 
-<a id="S10.4"></a>
-## S10.4 Requesting a house's history
+<a id="S10.3.7"></a>
+### S10.3.7 Sources at holders and residents
 
-The history of one house can always be requested, whether **House history** ([S10.5](#S10.5)) is on or not. A
-requested house goes to the top of the research queue.
+A row of a holder or resident with a source carries the numbers of its sources after the name. The number leads to
+the source in the section **Sources and materials**; the text of the source is not in the table.
+
+- **Numbers:** the sources in **Sources and materials** have the numbers 1…n in the order of the list. One source has
+  one number on the whole page, even when the rows cite it with different pages. An output numbers what it shows; a
+  row it leaves out moves no number.
+- **Click in the app:** a click on the number scrolls to the source, highlights it for 1.6 s and puts **↩ Back to the
+  row** into the source, which returns to the row (to its number).
+- **In the outputs** (the saved house page, the gift, the family pages) the number is a link to the source on the same
+  page, which is highlighted after the click.
+- **Limits:**
+  - a row without a source has no number and no mark;
+  - the book does not have the numbers of the house page: the sources of holders and residents stay numbered notes of
+    the chapter **Houses** ([S10.10](#S10.10)).
+- **Controls:** app: house page → **Holders and residents** → the number at a row; **↩ Back to the row**.
+- **Since:** app 3.40.0
+
+<!-- zdroj: app:b3ad421c src/house-page.ts sourceNumbers (1…n v pořadí seznamu, jeden pramen jedno číslo, po filtru výstupu), citeMarksHtml (odkaz #hp-src-N s názvem pramene, řádky hp-row-<id>), src/ui/house-page-ui.ts (posun, is-flash 1600 ms, citeBack, zpět na číslo; uložená stránka :target), src/book-houses.ts (kniha bez čísel stránky, notes.cite) · app:5e2eb47f strings.ts houses.page.citeBack (↩ U+FE0E) · e2e/house-family-window.spec.ts · dirigent:spec/145 T33 (rozhodnutí 20. 12.) -->
+
+<a id="S10.3.8"></a>
+### S10.3.8 Maybe family outside the tree
+
+A holder or resident of a house who is not in the tree may belong to the family of someone in the tree. The research
+writes it as a hypothesis ([S10.6.6](#S10.6.6)) and the app shows it at the row as **maybe family**. A person always
+decides; neither the research nor the agent adds anyone to the tree.
+
+- **Label at the name:** a name outside the tree is a button with the label **· maybe family ›** (the hypothesis is
+  open and the research has not proposed rejecting it), otherwise **· outside the tree ›**. Beside the heading
+  **Residents** stands the count (“2 possible relatives outside the tree”). A click opens the detail under the row,
+  Esc closes it.
+- **Detail of the row:**
+  - **Sources** of the row with numbers ([S10.3.7](#S10.3.7));
+  - **Research**: the relation as a word by the row's sex (“sister”, “brother”; an unknown sex in general terms), the
+    certainty (**certainty high**, **certainty medium**, **a guess**), **to** <person in the tree>, **based on:** the
+    hypothesis's other sources and the research's reasoning. A source is a number from the list, otherwise its name,
+    never an internal mark of the research. When the person of the hypothesis is no longer in the tree: “the person
+    the hypothesis is about is no longer in the tree”;
+  - **Follow-up**: **not done**, **queued**, **being researched**, **waiting for an answer** (with **Answer**), or
+    done with the result **certainty raised**, **certainty lowered**, **refuted**; at a refuted one “the research
+    proposes to reject it”;
+  - a rejected hypothesis is one quiet line “maybe family rejected”.
+- **Actions in the detail:**
+  - **Follow up** (AI mark): the follow-up of the hypothesis as a task on top of the research queue (“The follow-up
+    is in the research queue.”); only while the follow-up has not been done, and with the research's agent;
+  - **Add to the tree…**: the dialog below; also at a row outside the tree without a hypothesis;
+  - **It is a person of the tree…**: the row is someone who is in the tree already ([S10.3.10](#S10.3.10));
+  - **Reject**: the row shows “maybe family rejected” at once and a notice with **Undo**; the rejection goes to the
+    research (the research abandons the hypothesis) once the notice disappears. When the research refuses it, the
+    row comes back with the reason;
+  - **Show in What the research knows ›**: the hypothesis at the person in the tree
+    ([S3.5](S3-what-the-research-knows.md#S3.5)).
+- **Reject and pairing:** **Reject** is there only with a research that decides in the app
+  ([R10.3.3](R10-people-and-hypotheses.md#R10.3.3)). A page not paired with the research has instead a field for the code from the window **Strom** and **Pair and
+  send**, with the same texts and steps as the hypothesis card ([R5.6.2](R5-conflicts.md#R5.6.2)). When the pairing
+  no longer holds at sending, the row is **maybe family** again and the page says “The pairing with the research no
+  longer holds; the decision was not sent.”
+- **Add to the tree** (a dialog as for adding a relative): the given name and surname from the row (exactly two
+  words are split, otherwise everything is the given name), “from the research of house …”, the sex guessed from the
+  name, **Residence in the house** **From**–**To** from the row; **Relation to a person in the tree**: **Person in
+  the tree** (first the person of the hypothesis, then the holders and residents from the tree) and **Relation**
+  (father / mother only into a free place, son / daughter, brother / sister, partner, or “no relation, only the
+  house”), preselected by the hypothesis; “relative” preselects nothing. A sibling of a person without parents: “…
+  has no parents in the tree: both get shared unknown parents, as with Add sibling.” **Will be attached**: the row's
+  sources as citations of the residence (a source the tree does not have as a copy of the record), the hypothesis's
+  sources and the residence row.
+  - The duplicate check as when adding a relative. The person, the relation, the residence in the house and the
+    row's link are one step of **Undo**. The notice “Jan Horák is in the tree.” with **Open person**.
+  - The row is at once a person of the tree on the page and in all outputs. The link goes to the research once the
+    person has a research number (after the tree is sent); the research then decides the open hypothesis as a
+    person's word: of the family, or, with “no relation, only the house”, not.
+- **Find family outside the tree** in the house's ⋯ (the house page and the row in the **Houses** window), AI mark,
+  second line “from the stored residents and holders; what is found is followed up in the registers”: the research
+  at once goes through the stored holders and residents of the house ([S10.6.6](#S10.6.6)), makes hypotheses and the
+  follow-up. The notice “Maybe family found: 2 rows.”, or “Family outside the tree: nothing new.” The app remembers
+  the latter on this device for the tree and the house: after the house's state stands “family outside the tree:
+  nothing new (<day>)” and the item disappears until a new row outside the tree comes. It goes neither into the
+  tree's data nor into the outputs.
+- **Find family outside the tree (N)…** in a town's ⋯ and in the ⋯ in the bar ([S10.2.5](#S10.2.5)): a dialog with
+  a preview “The research goes through the stored residents and holders of N houses in M towns and makes a “maybe
+  family” for people outside the tree with the same surname.”, the ticked **Also a follow-up in the registers** (“the
+  research agent checks the maybe family found; without it only the hypotheses, no AI”), the time of the follow-ups
+  and **Left out:** (“no residents outside the tree”, “the house is not researched yet”). **Find**; the notice “Maybe
+  family found: 3 houses.” Without the follow-up nothing is searched in the archives and no session starts.
+- **Limits:**
+  - **Find family outside the tree** at a house only at a researched house with a row outside the tree without a
+    hypothesis that does not reach into the last roughly 100 years;
+  - the actions only in an editable tree outside view mode and only with a research that can do them; **Follow up**
+    and the search with the follow-up only with the research's agent, **Add to the tree…** also without it;
+  - a row from the last 100 years the research does not follow up: “The row is from the last 100 years; the research
+    does not look into its family.”; a decided hypothesis neither: “The research has decided this hypothesis
+    already.”;
+  - the outputs (the saved house page, the gift, the family pages, the book) have no label, detail or hypotheses; a
+    name outside the tree is in italics in them ([S10.3.2](#S10.3.2)).
+- **Controls:** app: house page → **Holders and residents** → the name with the label → **Follow up**, **Add to the
+  tree…**, **Reject**; the house's ⋯ → **Find family outside the tree**; a town's ⋯ and the ⋯ in the bar of the
+  **Houses** window → **Find family outside the tree (N)…**. Terminal: [S10.6.6](#S10.6.6).
+- **Since:** app 3.40.0, research 1.45.0
+
+<!-- zdroj: app:4090dfee src/house-bridge.ts houseFamily, houseFamilyCount, requestHouseFamilyCheck ({house, hypothesis, check: true}), requestHouseFamilyFind (check false), linkHouseResident (404 house.person.unknown), features house.family, house.familyCheck, house.familyFind, house.residentLink, značky RESEARCH_BRIDGE_MARKS · app:d70c18df src/house-page.ts personRow, houseRowDetailHtml, familyCheckHtml (houses.st.*), familyOpenCount, src/ui/house-page-ui.ts (canAct canEdit, agent, link, reject jen here|device|pair) · app:bc3c7cb8 familyRelWord (pohlaví řádku), familyTextHtml (číslo pramene, bez S…/P…), zamítnutá jedním řádkem · app:1481d7dd houseFamilyPairHtml, pairLost · app:d27ebd82 src/ui/house-add-ui.ts (Přidat do stromu, rozdělení jména, odhad pohlaví, links[rowId], applyRelation, jeden krok Zpět, odeslání po čísle výzkumu), app:391aecf4 toast · app:bca03c74 src/ui/house-page-ui.ts, src/ui/houses-ui.ts (Najít rodinu mimo strom: house.familyFind, agent, canEdit, ne prohlížení; strom.houseFamilyNothing.{treeId}; HouseManyAsk family, I dovýzkum v matrikách → check false) · strings.ts houses.page.maybeFamily, familySummary, dt.*, familyRel, certainty, toPerson, basedOn, check.*, rejected, personGone, act.*; houses.add.*, familyFind, familyFindNote, familyNothing, familyNothingToast, familyFound, familyCheckToast, errFamilyDone, errFamilyRecent; houses.many.familyN, body family, familyCheck, familyCheckHint, familyPlain, reason.house.family.* · research:6d9adcdb src/core/housefamily.ts familyOut, familyLink (rozhodnutí jako uživatel, none → B), src/core/live.ts POST /houses/family, /houses/resident · research:7770f13a (texty bez čísel výzkumu) · CHANGELOG.cs.md 3.40.0 „Kdo dům držel a kdo v něm žil“ · dirigent:spec/145 T34 -->
+
+<a id="S10.3.9"></a>
+### S10.3.9 Researched from–to: the history further on request
+
+The research of a house goes only through the family's time in the house ([S10.6.5](#S10.6.5)). Under the table
+**Holders** the page says which years it went through (“Researched 1820–1910”) and offers to go further.
+
+- **Sentence under Holders:** **Researched <from>–<to>**, possibly with “nothing found earlier”, “nothing found
+  later” or “nothing found earlier or later”; during an extension “being extended into the past”, “… into the
+  future”, “… both ways”, or **waiting for an answer**.
+- **Further back** / **Further forward** (AI mark) beside the sentence: a task that moves the history one holder
+  further goes on top of the queue (“Extending the history of 12, Lhota into the past is in the research queue.”).
+  Only on a side where there may still be something, and when the history is not being extended just then. The same
+  is in the house's ⋯ with the second line “one holder before 1820” / “one holder after 1910”.
+- **Extend the houses’ history (N)…** in a town's ⋯ and in the ⋯ in the bar ([S10.2.5](#S10.2.5)): a dialog with a
+  preview “The research extends the history of N houses in M towns by one holder beyond the period researched; what
+  was gone through is not gone through again.”, **Into the past** (ticked, “before the first holder researched”) and
+  **Into the future** (“after the last holder researched”); without a direction **Extend** cannot be pressed. **Left
+  out:** “the house is not researched yet”, “nothing further to look for”.
+- **Limits:**
+  - the sentence is only at a house with a researched history and only in the app; the outputs have neither it nor
+    the actions, they show only what was found;
+  - before the first holder there is no gap “not known”: earlier was not searched;
+  - the actions only in an editable tree, with a research that can do them and with its agent. The research's
+    refusals: “The history of the house is not researched yet.”, “There is nothing further to look for that way.”
+- **Controls:** app: house page → **Holders** → **Further back**, **Further forward**; the house's ⋯; a town's ⋯
+  and the ⋯ in the bar of the **Houses** window → **Extend the houses’ history (N)…**. Terminal: `strom house
+  extend` ([S10.6.5](#S10.6.5)).
+- **Since:** app 3.40.0, research 1.45.0
+
+<!-- zdroj: app:4090dfee src/house-bridge.ts houseWindow (from, to, past|future more|none, extending dir, queued|running|waiting), requestHouseExtend · app:d70c18df src/house-page.ts houseWindowHtml (edgePast/Future/Both, extending, st.waiting, Dál jen more a bez extending; canExtend = canEdit && house.extend && agent), holdersTable (žádné nezjištěno před prvním) · app:bca03c74 ⋯ domu extend-past|extend-future (extendNotePast/Future), HouseManyAsk extend (past zaškrtnuté, both, bez směru disabled), extendToast · strings.ts houses.page.window, extendPast, extendFuture, edge*, extending.*; houses.extendToast, extendNote*, errUnresearched, errWindowNone; houses.many.extendN, body extend, past, pastHint, future, futureHint, reason.house.unresearched, house.window.none · research:e4bb1e2b src/core/housewindow.ts houseWindowView, src/core/live.ts POST /houses/extend (top výchozí true) · research:6350b5f1 status waiting · dirigent:spec/145 T35 -->
+
+<a id="S10.3.10"></a>
+### S10.3.10 A row of the house is a person of the tree
+
+A holder or resident who is in the tree already is linked to that person and is not maybe family. A certain match the
+research links by itself ([S10.6.7](#S10.6.7)), the others a person; the research never overwrites a person's decision.
+Whoever matches only by name, town and years is just suggested.
+
+- **It is a person of the tree…** in the detail of a row outside the tree ([S10.3.8](#S10.3.8)), with or without maybe
+  family. The dialog **Link to a person of the tree**:
+  - **Suggested by the research**: at most 5 people of the same given name and surname, the likeliest first, each with
+    the reason “match:” (name, spouse, a record in this house, a record in the town, years of life). Nobody is chosen
+    in advance. Without a suggestion the section is not there;
+  - **Another person of the tree**: a search among the people the research knows; “People the research does not have
+    yet can be chosen once the tree is sent to it.”;
+  - **Link**: the link goes to the research at once. “Only the row of the house is linked; nothing is written to the
+    person.”, so no residence either.
+- **A linked row:** the name is the name of the person of the tree and a link to them, with **· linked ›** beside it.
+  Maybe family and its actions disappear and the hypothesis is put aside, not decided. A click on the label opens the
+  detail: **Sources** and **Link**, that is who linked it (**linked by the research**, **linked by hand**) and when,
+  for the research the match, and the name “in the record”.
+- **Unlink** in the same detail works at every linked row, also one linked by the research, by the agent or through
+  **Add to the tree…**. The row is outside the tree again and the maybe family put aside opens again. The person,
+  their residence and sources stay in the tree.
+- **Find family outside the tree** ([S10.3.8](#S10.3.8)) links certain matches too: “Linked to people of the tree:
+  2 rows.”; the preview for several houses says “Rows the research links to people of the tree by itself: 2.”
+- **Limits:**
+  - only with a research that can link, and linking and unlinking only in an editable tree outside view mode; no agent
+    is needed;
+  - a row the agent or a person linked to another person has to be unlinked first;
+  - the outputs have neither the label **linked** nor the detail; a linked row is a person of the tree in them.
+- **Controls:** app: house page → **Holders and residents** → a name outside the tree → **It is a person of the
+  tree…**; **linked ›** → **Unlink**. Terminal: [S10.6.7](#S10.6.7).
+- **Since:** app 3.40.0, research 1.45.0
+
+<!-- zdroj: app:626f5407 src/house-page.ts linkedMarkHtml (ne ve výstupu), linkedRowDetailHtml (dt.link, linkBy, linkMatch, linkRecord), houseRowDetailHtml (family-same), src/ui/house-same-ui.ts showHouseSameDialog (candidates, nikdo předem, PersonPicker jen personResearchRef), linkHouseRowSame, unlinkHouseRow (i links[řádek] stromu; osoba, bydliště a prameny zůstanou), src/ui/house-page-ui.ts familyLinked, src/ui/houses-ui.ts familyLinks · strings.ts houses.same.*, houses.page.act.same, unlink, linked, linkBy, linkWhy · research:176cc69d src/core/housepeople.ts CANDIDATES_MAX 5, sameLink (house.row.linked), unlinkItem; feature house.residentSame · dirigent:spec/145 T36 -->
+
+<a id="S10.4"></a>
+## S10.4 Researching a house
+
+The research can be requested at every house of the tree, also at a house below the threshold ([S10.1](#S10.1)) and at
+a house the research does not know yet ([S10.4.2](#S10.4.2)), whether **House history** ([S10.5](#S10.5)) is on or
+not. The house's research finds its history, location and look ([S10.6](#S10.6)).
 
 - **House state** at the row, on the page, in the bubble on the map and in the **Places** window: **not researched**,
   **queued**, **being researched**, **done <day>**, **waiting for an answer** (with **Answer**), **postponed**, **own
-  research waiting to be taken over**, **queued: the look of the house**.
-- **Actions by state:** not researched and postponed → **Find the house history…**, with House history on **Move to
-  the top**; queued → with House history on **Move to the top**; done → **Request again…**; being researched and
-  waiting for an answer → nothing.
-- **The window History of house <number>, <town>:** what is searched (“The search covers parish registers, chronicles,
-  maps and other permitted sources.”, for a house requested again “Sources already searched are not searched again; only
-  new and unsearched sources are.”); the estimate “One research session, about <time>. Uses the research agent’s AI
-  subscription.”; **Neighbouring family houses in the town are processed together** (at most 3 houses, houses with
-  history preselected); **Attach material… (optional)**; **Cancel** / **Find history**.
+  research waiting to be taken over**, **queued: the look of the house**; from app 3.40.0 also **not known to the
+  research yet** (once the app has loaded the research's list of houses) and **location not found**
+  ([S10.6.4](#S10.6.4)).
+- **Main action by state** (from app 3.40.0), each with a quiet second line:
+  - not researched, postponed and a house the research does not know → **Research the house…** (“history, location
+    and look of the house”);
+  - queued → **Research now** (only with House history on): the house's task goes straight to the top of the queue,
+    without a dialog; the second line “now 3rd in the queue” when the research tells the order;
+  - done → **Research again…** (“new sources only”);
+  - being researched, waiting for an answer and own research waiting to be taken over → none.
+  Up to app 3.39.0 the actions were called **Find the house history…**, **Move to the top** and **Request again…**.
+- **The window Research house <number>, <town>** (for a finished one **Research house … again**): “The research finds
+  the house’s history (parish registers, chronicles, maps and other permitted sources), its location and its look.”,
+  for a house researched again “Sources already searched are not searched again; only new and unsearched sources
+  are.”; for a house below the threshold “The house is below the threshold of the automatic House history (2
+  generations or 30 years); the research does not take it by itself.”; the estimate; **Neighbouring family houses in
+  the town are processed together** (at most 3 houses, houses with history preselected); **Attach material…
+  (optional)**; **On top of the queue** (below); **Cancel** / **Research** (**Research again**). Then “House 12 will
+  be researched next.”, or without the top of the queue “House 12 is in the research queue.”
+- **On top of the queue, or in turn** (app 3.40.0, research 1.45.0): the checkbox **On top of the queue** (“Otherwise
+  in the queue’s usual order.”) is ticked. Ticked: the house's task goes to the top of the queue. Not ticked: the task
+  waits until its turn comes in the queue. The checkbox is there only with House history on and with a research that
+  can do it; otherwise a requested house always goes to the top, as before.
+- **Place in the queue** (research 1.45.0): a queued house carries its place in the queue, in the order in which
+  `strom run` takes tasks; the app shows it at **Research now**.
 - **Estimate:** the median of the measured house sessions in this research; until at least 3 are measured, it is 30
   minutes per house and 20 minutes per town skeleton, and no cost is shown.
-- **Which way it goes:** with House history on, the house goes over the bridge straight to the top of the queue,
-  without a terminal (“The house goes to the top of the research queue over the bridge, without a terminal window.”;
-  then “House <number> is at the top of the research queue.”). With it off, the app opens the research terminal and the
-  word is given there ([S10.4.1](#S10.4.1)); the action has the mark **AI + terminal**
-  ([S4.5.1](S4-research-from-the-app.md#S4.5.1)).
+- **Which way it goes:** with House history on, the task goes over the bridge, without a terminal (“The task goes over
+  the bridge to the research queue, without a terminal window.”), with the AI mark. With it off: “House history is off
+  in the research: it asks in the terminal, shows the estimate and, on a yes, researches the house at once.”
+  ([S10.4.1](#S10.4.1)); the action has the mark **AI + terminal** ([S4.5.1](S4-research-from-the-app.md#S4.5.1)).
+  **Research now** always goes over the bridge.
 - **In the queue:** a house's task is requested and is never postponed. The town skeleton ([S10.5](#S10.5)), when the
   town does not have one yet, goes before the house. The house waits for its town's skeleton even after being moved to
   the top. A live task is only moved, and the neighbours are added to it. A finished house is searched again only in
   new sources.
 - **Limits:**
-  - only a house where someone of the tree lived, and a town that is a place of the research; neighbouring houses only
-    from the same town;
-  - neighbours are not offered for a house that is queued, being researched or waiting, nor for one requested again;
+  - only a house where someone of the tree lived; the town must be a place of the research, or the research adds it
+    with the house ([S10.4.2](#S10.4.2)); neighbouring houses only from the same town;
+  - neighbours are not offered for a house that is queued, being researched or waiting, nor for one researched again;
   - not in a Strom archive nor with a research waiting for an agent;
-  - **Find the house history…** with House history off only where the app can open the research terminal;
+  - with House history off only where the app can open the research terminal; **Research now** with it off not at
+    all;
   - a refusal (research busy, locked, disk full, no connection) gives the reason and changes nothing.
-- **Controls:** app: the house state or ⋯ at a house in the **Houses** window, on the house page, in the bubble on the
-  map, in the **Places** window (**House history <number>**); terminal: [S10.4.1](#S10.4.1).
-- **Since:** app 3.33.0, research 1.38.0
+- **Controls:** app: the main action in the expanded house and ⋯ at a house in the **Houses** window, on the house
+  page, in the bubble on the map, in the **Places** window (**House history <number>**); terminal:
+  [S10.4.1](#S10.4.1).
+- **Since:** app 3.33.0, research 1.38.0; app 3.40.0: the actions' names, **Research the house…** at every house of
+  the tree, the states **not known to the research yet** and **location not found**; research 1.45.0: **On top of the
+  queue** as a choice and the place in the queue
 
-<!-- zdroj: app:src/ui/house-state-ui.ts (houses.st.*), src/ui/house-request-ui.ts houseActionOf, dialog houses.req.* (HOUSE_REQUEST_WITH_MAX 2, HOUSE_DEFAULT_MINUTES 30 + 20), POST /houses/request, houseSearchLink · src/research-link.ts RESEARCH_LINK_MARKS.house · commity a79b53aa, 96c78f0a · research:src/core/houseauto.ts askHouse (queueAt next, asked, kostra před dům), houseEstimate (HOUSE_MEASURED_MIN 3, HOUSE_MINUTES 30, TOWN_MINUTES 20), src/core/houses.ts houseChain, src/commands/offline.ts 222–226 · src/core/live.ts houseRequestWrite (403 house.link při vypnuté, 404 house.unknown, 400 house.body/house.town, 409 house.archive, 503 research.busy) · commity f325b1c1, abc8331d, 0002cfb4 · nález: cena až po 3 změřených sezeních (spec 030 K6.4) -->
+<!-- zdroj: app:fdff31f0, 406c7e7a src/ui/house-request-ui.ts houseActionOf (none/held → research, queued → next jen on, done → again, takeover nic), houseActionMark (next nebo on: AI; off: AI + terminál), renderHouseRequest (title/titleAgain, what/againWhat, below, neighbours, attach, top jen on && house.request.top, M.top/topHint), toastNext/toastQueue · src/ui/house-state-ui.ts (st.unknown po načtení seznamu, locate-none) · strings.ts houses.req.* (research, next, again, note.*, title, titleAgain, what, below, modeQueue, modeTerminal, go, goAgain, toastQueue, toastNext), houses.st.unknown, locateNone · research:d1cadd2e src/core/live.ts POST /houses/request top (house.request.top), GET /houses queuePos (house.queuePos), src/core/houseauto.ts askHouse (top !== false → queueAt next) · dřívější zdroj: src/core/houseauto.ts houseEstimate (HOUSE_MEASURED_MIN 3, HOUSE_MINUTES 30, TOWN_MINUTES 20), src/core/live.ts houseRequestWrite (403 house.link, 404 house.unknown, 409 house.archive, 503 research.busy) · CHANGELOG.cs.md aplikace 3.40.0, výzkum 1.45.0 „Domy“ · dirigent:spec/145 T31 -->
 
 <a id="S10.4.1"></a>
 ### S10.4.1 Requesting in the terminal and from a link
@@ -563,10 +938,46 @@ measured) and asks **Look for the history of the house <house> (one session of t
     “Nothing was done.” with the reason;
   - confirmation from a phone only without a cost; with a cost the computer asks;
   - `strom house request` is not in the help `strom help house`; the link from the app calls it.
-- **Controls:** terminal: `strom house request A0001`, `strom house request "Lhota 16" --with "Lhota 17"`.
-- **Since:** research 1.38.0
+- **In turn, not on top** (research 1.45.0): `--in-turn` at one house lets its task wait in the queue's usual order
+  (“… waits in the queue in its own turn”); without it one house always goes to the top. Several houses (`--town`, a
+  list) go to the top only with `--next`.
+- **With the town too** (research 1.45.0): `--add-town` at one house whose town is not yet a place of the research
+  first creates the town's place from the name in the facts ([S10.4.2](#S10.4.2)); a place of that name written
+  already: refused. The link from the app does it on **Research with the town**.
+- **Controls:** terminal: `strom house request A0001`, `strom house request "Lhota 16" --with "Lhota 17"`,
+  `strom house request A0001 --in-turn --yes`, `strom house request "lhota|16" --add-town --yes`.
+- **Since:** research 1.38.0; `--in-turn` and `--add-town` research 1.45.0
 
-<!-- zdroj: research:src/commands/house.ts request (hidden, L232; ui.house.ask, ui.house.minutes, ui.house.usd, ui.house.asked, ui.house.again, ui.house.kept, --yes) · src/cli/menu-links.ts 436–482 (ui.link.asks, ui.link.what.house.search, ui.link.house.none/with/town, ui.link.noconfirm, ui.link.house.done, ui.link.house.now → strom run --task) · src/core/links.ts 525–546 · src/commands/links.ts 164–176 · commit 226f86e1 (K6.3a) · nález: house request skrytý v helpu -->
+<!-- zdroj: research:src/commands/house.ts request (hidden, L232; ui.house.ask, ui.house.minutes, ui.house.usd, ui.house.asked, ui.house.again, ui.house.kept, --yes) · src/cli/menu-links.ts 436–482 (ui.link.asks, ui.link.what.house.search, ui.link.house.none/with/town, ui.link.noconfirm, ui.link.house.done, ui.link.house.now → strom run --task) · src/core/links.ts 525–546 · src/commands/links.ts 164–176 · commit 226f86e1 (K6.3a) · nález: house request skrytý v helpu · research:d1cadd2e src/commands/house.ts request --in-turn, --add-town (jen jeden dům, house.body), src/cli/menu-links.ts houseSearch addTown -->
+
+<a id="S10.4.2"></a>
+### S10.4.2 A house the research does not know, and a town it does not have
+
+**Research the house…** works also at a house the research does not know yet and at a house in a town the research
+does not have among its places. The dialog says what will happen before anything is sent.
+
+- **The house was added in the tree after the last send to the research:** “The research does not know the house yet:
+  it was added in the tree and the changes are not in the research yet.” and “The tree’s changes are sent to the
+  research first; once it has read them, the house is queued.” The button **Send to the research and research**.
+- **The research did not find the house in its copy of the tree:** the dialog says why (“The house’s address is
+  written in the tree differently from how the research reads it, or the house is only joined by hand from several
+  numbers. Correcting the address at the person helps; …”) and has only **Close**.
+- **A town the research does not have among its places:** “The research does not have Lhota among its places yet.”
+  and “Researching adds the town and queues the house with it. The town’s first house also takes the town’s frame,
+  about 20 min.” The button **Research with the town**. The research creates the town's place with the name as the
+  house's facts write it, guesses nothing further (no coordinates and no kind of place; the town skeleton determines
+  the town, [S10.5](#S10.5)), and queues the house.
+- **A place of that name is in the research already:** the research does not create the town a second time; a person
+  decides which place the facts mean. The app says “Lhota is in the research more than once; which place the facts
+  mean has to be decided in the research.”
+- **An older research** without adding a town: the dialog has the same sentences and only **Close**.
+- **A refusal** of the research (a house or town it does not know, material, story, location, picture, confirmation)
+  the app says in its own words, never with the bridge's English sentence.
+- **Controls:** app: **Research the house…** in the **Houses** window and on the house page. Terminal: `strom house
+  request <house> --add-town` (with it also from the app's link).
+- **Since:** app 3.40.0; adding the town research 1.45.0
+
+<!-- zdroj: app:fdff31f0, 4619e5ce src/ui/house-request-ui.ts (phase unsent/missing/town, goSend, goTown, town: "add" jen s house.request.town, bez něj jen Zavřít), house-bridge.ts (town-same vlastním textem) · strings.ts houses.req.unknownUnsent, unknownUnsentHow, unknownMissing, unknownMissingWhy, townArea, townHow, townSame, goSend, goTown · research:d1cadd2e src/core/houseauto.ts askHouse addTown → townOfFacts (název z údajů, bez souřadnic a druhu), townOfFactsName (house.town, house.town.same), src/commands/house.ts request --add-town, src/cli/menu-links.ts houseSearch (town=add), src/core/live.ts POST /houses/request town: "add" (house.request.town) · test/cli/house-request-town.test.ts · dirigent:spec/145 T31 Z2 -->
 
 <a id="S10.5"></a>
 ## S10.5 House history: houses on their own
@@ -651,11 +1062,14 @@ the list go into the house.
 3. **Timeline, holders, residents:** censuses by house numbers (where the archive permits them), parish registers by
    numbers, land registers. Holders (from–until, how they acquired the house) apart from residents (farmer, retired
    farmer, lodger, farmhand, tenant). Censuses name holders only in 1910 and 1921. People outside the tree are
-   residents, never new persons of the tree.
+   residents, never new persons of the tree. From research 1.45.0 only in the family's time in the house
+   ([S10.6.5](#S10.6.5)); whom a record connects with the family (godparent, witness, a bride from the house) the
+   agent writes as maybe family ([S10.6.6](#S10.6.6)).
 4. **Short look** always ([S10.7](#S10.7)); a map layer by name.
 5. **End:** what is not known, what is only in a reading room, what is to be gone through by hand, and the look check.
    Manual steps and the reading room are a list for a person, never a new task. A house requested again only fills in
-   what is missing.
+   what is missing. Dead ends (when the house came into being, the old number before a renumbering, the time before
+   the first numbering) only in a task that extends the history into the past.
 
 - **Finished task:** the agent closes a house or skeleton task only when it is written: a “passed” line with the
   list; for a house a short look, or that nothing is known of the look; with Look of the houses the look check; no
@@ -766,6 +1180,8 @@ finds out only where the house stands; the search for its picture waits for that
   skeleton, a map of the town, another number of the house. Otherwise the picture search ends without a session: “not
   found – the house's location missing (not found <day>, nothing new since)”. A request that came with a point is
   always searched, at that point.
+- **Not found:** from research 1.45.0 the house gets a task by hand for a person with the agent's steps
+  ([S10.6.4](#S10.6.4)).
 - **The house's research** ([S10.6](#S10.6)) of a house without a known location tries the location as the first
   step, in the same way; the house's further tasks then have a point.
 - **A picture search created by an older version of the research:** `strom run` first creates a location task for
@@ -781,11 +1197,167 @@ finds out only where the house stands; the search for its picture waits for that
   task. **Method only:** where the agent searches, a point from the neighbours' numbers as a guess.
 - **Controls:** app: **Look up house portrait**, **Look up portraits** ([S10.3.6](#S10.3.6)); terminal:
   `strom house picture <house…> --find`, `strom house add location <house> --lat … --lon … --how … --certainty …`,
-  `strom house add location <house> --none --text "<what was gone through>"`, `strom house add street --town <town>
-  --name "<today>" --was "<before>" | --renumbered "<old → new>" [--since …] --source S… | --url …`.
+  `strom house add location <house> --none --text "<what was gone through>" [--steps "<what a person can do>"]`,
+  `strom house add street --town <town> --name "<today>" --was "<before>" | --renumbered "<old → new>"
+  [--since …] --source S… | --url …`.
 - **Since:** research 1.44.0; app 3.39.0 (only a point from a person with the request)
 
 <!-- zdroj: research:a0646e8e, 44138ec8, 7f866176, f9128362 · src/core/housefind.ts houseLocated, mapPointOk (člověk, jistota high/medium; ne guess, ne bod obce), commonsAddress (kategorie obce, hledání ulice+číslo+obec, jen co jmenuje obojí) · src/core/houseauto.ts LOCATE_MAX 20, locateHouses (po obci, přidat do živého neběžícího, řazení compareHouses), createLocateTask (house.locate.*), inheritedTurn (starší strom: pořadí hledání, nikdy next samo), askHousePictureFind (houseLocated s lookPoint, locateAgain), houseBrief/locateLines (bod obce never the house's, zdroje, sousedé, --none), houseDoneLacks lookLocate · src/core/housestreet.ts STREET_POINTS_MAX 5, STREET_NOT_FOUND_MAX 3, streetLines (kostra first, čísla bez ulice: ostatní jen s číslem, odhad z čísel sousedů), locateBasis (body ulice, ulice kostry, mapy obce, čísla), locateAgain, locateNothingNew · src/core/houselocate.ts ADDRESS_STEP_MAX 3, ADDRESS_RETRY_MS 1 h, houseAddressStep (bez sezení, house.look.find.noplace / nonew, pictureSearch) · src/commands/house.ts add location --none (house.locate.none, locationSearch; potvrzený bod: house.confirmed), add street, show --town ui.house.streets · cs.json house.locate.*, house.look.find.* · strom help house add location, house add street · CHANGELOG.cs.md 1.44.0 „Kde dům stojí“ · ověření test/vysledek-1214-vyzkum-145-t17*.md · dirigent:spec/145 T17 + doplnění 14. 12. · app:20d47d21 src/ui/house-portrait-ui.ts houseTaskRefs (bod výzkumu se neposílá) -->
+
+<a id="S10.6.4"></a>
+### S10.6.4 Location not found: a task by hand
+
+When the research does not find a house's location ([S10.6.3](#S10.6.3)), the house gets one task by hand **Set where
+the house stands by hand: <house>** for a person. The agent does not take it; the task waits in **Awaiting action**
+until the house has a point.
+
+- **When it is created:** the agent writes that it did not find the location (`strom house add location --none`), and
+  the house does not have a good enough point. Good enough is a point a person gave or confirmed, or a research point
+  with the certainty high or medium; a guess is not. Houses whose location was not found already with an older
+  research get the task at the next `strom run`, even when House history is off.
+- **What the task carries:** why (“The research did not find where the house stands: <what was gone through>”) and
+  what a person can do: the steps the agent wrote (`--steps`: which map, plan or list and what to look for in it),
+  otherwise “The house's point set on its map in the Strom app (the house's page, its map)”.
+- **One task per house:** a live task only gets the new steps added. A task a person closed or dismissed is not
+  created again until the research looks for the location again.
+- **It closes by itself** as soon as the house has a good enough point (a point from the app, from synchronisation or
+  a certain research point): “Where the house stands is set now”.
+- **In the app:** the house state **location not found**; in the house's row **Location not found** instead of
+  **Location**. The expanded house, the house's ⋯ and the item in **Awaiting action** have **Set the location by
+  hand…**: it opens the house's map to enter the point. The expanded house shows the agent's steps (“Agent: …”) and
+  “The task waits in Awaiting action.” **Look up house location** is not offered at such a house.
+- **Limits:** not in a Strom archive; only a person gives the point, the agent does not take the task.
+- **Controls:** app: **Set the location by hand…**, the house's map ([S10.3.1](#S10.3.1)). Terminal: `strom house add
+  location <house> --none --text "<what was gone through>" --steps "<what a person can do>"`.
+- **Since:** research 1.45.0, app 3.40.0
+
+<!-- zdroj: research:d1cadd2e src/core/houseauto.ts locateHand (wait.human, poznámka = steps nebo house.locate.hand.note, jeden živý, uzavřený od posledního hledání znovu ne, archiv/dry run ne), raiseLocateHand (bez ohledu na nastavení houses), src/core/houses.ts LOCATE_HAND_PREFIX manual:locate:, ownPointOk (user, confirmed, high, medium), locateNotFound, closeLocateHand (house.locate.hand.done), HouseRow.locateTask · src/commands/house.ts add location --none --steps (max 1000) · cs.json house.locate.hand.what/why/why.none/note/done · app:406c7e7a src/ui/house-state-ui.ts (locate-none, locateHand, locateSteps, locateTaskWaits), src/ui/research-overview-ui.ts (Určit polohu ručně… u položky polohy domu), houses-ui.ts (Poloha nenalezena), fdff31f0 ⋯ (poloha ne při nenalezeno) · ověření test/vysledek-1220-145-t31-domy.md (9 úkolů na kopii, druhé volání 0) · dirigent:spec/145 T31 Z3 -->
+
+<a id="S10.6.5"></a>
+### S10.6.5 The window of the family's time
+
+The research of a house goes through the time when the tree's family lived in the house, not the whole history of the
+house. A person decides what comes further.
+
+- **The family's time** is the years from the first to the last fact of the tree's people in the house. In it the
+  agent looks for the holders and residents of that time, one holder before it (from whom the family had the house)
+  and one after it (to whom it passed); nothing earlier or later. The task's brief gives that time.
+- **The period researched** (the window) is written by the research when the house's history task ends as done: the
+  family's time and the years of the holders and residents the task wrote. The window only grows, it never shrinks.
+- **Into the future** nothing is searched once the window reaches into the last roughly 100 years: today's holders
+  and residents never.
+- **A house researched by an older research** has its window computed (the span of the family's facts and of all
+  holders and residents), further in no direction; its research was not bounded.
+- **Extension** (only on a person's word): the task goes one holder further in the chosen direction and to the
+  residents of his time; it searches nothing inside the window again. Both directions narrow to the one where
+  something may still be. Dead ends (when the house came into being, the old number, the time before the first
+  numbering) only an extension into the past searches. When the agent finds nothing further that way (it reached the
+  house's beginning or the first numbering), it writes the end of the window, and nothing more is offered that way.
+- **Limits:** only a house with a researched history can be extended (“The history of the house is not researched
+  yet.”) and only where something may still be (“There is nothing further to look for that way.”). A live history
+  task of the house is taken back and moved to the front. Not in a Strom archive.
+- **Controls:** app: [S10.3.9](#S10.3.9). Terminal: `strom house extend <house…> --dir past|future|both`; one house
+  goes on top of the queue, with `--in-turn` in the usual order; more houses or `--town <town>` (at most 100) with
+  `--next` on top of the queue. It asks first; `--yes` skips the question. Agent: `strom house add window-end <house>
+  --dir past|future --text "<what was gone through>"`.
+- **Since:** research 1.45.0
+- **Enforced by the code:** writing the window, only growing, the end into the future at the last 100 years,
+  extension only on a person's word. **Method only:** one holder before and after, dead ends only in an extension
+  into the past.
+
+<!-- zdroj: research:e4bb1e2b src/core/housewindow.ts houseWindowOf (spočítané okno: past/future none), extendWay (both zúžit), recordWindows (doba rodiny + roky zapsané v sezeních úkolu + dosavadní okno, jen rozšířit), futureClosed (HOUSE_AGE 100), endWindow; src/core/houseauto.ts houseTaskDone, askHouseExtend; src/commands/house.ts house extend (--dir, --town, --next, --in-turn, --many, house.unresearched, house.window.none; jeden dům na vršek, víc nejvýš 100), house add window-end · assets/method/house.md krok 3 „Its time“, krok 5 „Dead ends … only in a task that extends its time to the past“ · research:6350b5f1 (zadání rozšíření s vlastním koncem) · cs.json house.extend.* · strom help house extend · dirigent:spec/145 T35 -->
+
+<a id="S10.6.6"></a>
+### S10.6.6 The house's family outside the tree: hypotheses and follow-up
+
+A holder or resident of a house whom the tree does not know may be a relative of someone in the tree. The research
+never adds them to the tree: it writes a hypothesis that only a person decides ([S10.3.8](#S10.3.8)).
+
+- **Who is in the tree already** gets no hypothesis: a certain match the research links first ([S10.6.7](#S10.6.7)).
+- **By surname (Strom itself, without an agent):** when the house's history task ends as done, the research goes
+  through its holders and residents without a person and without a hypothesis. It takes those who:
+  - have years and do not reach into the last roughly 100 years;
+  - fall into the family's time in the house ±30 years ([S10.6.5](#S10.6.5));
+  - have a surname (the words of the house name do not count) the same as someone of the tree in the house: the birth
+    and the married one, the male and the female form, regardless of diacritics.
+- **To the person** nearest in time. **Relation:** a holder who passed the house to that person by inheritance or
+  marriage (within 2 years) is a **parent** with certainty medium; a holder who took the house over from them by
+  inheritance (within 2 years) a **child** with certainty medium; otherwise a **relative** with a guess.
+- **By a record (agent):** whom a record connects with the family (godparent, witness, a bride from the house) the
+  agent writes as a hypothesis with a source, relation and certainty. The same surname alone Strom finds by itself.
+- **The hypothesis** has two variants: A belongs to the person's family, B is only a resident or holder of the house.
+  Only a person decides it; the agent does not, even when it may otherwise decide hypotheses
+  ([R10.3.2](R10-people-and-hypotheses.md#R10.3.2)).
+- **Follow-up:** a house with unverified hypotheses gets at once one check task (“The family of the house <house>:
+  people of its history off the tree”). The agent reads only records of the family's time (a baptism or birth in the
+  house, parents in the entry, a marriage, a death) and closes each hypothesis with a result: **certainty raised** (a
+  record connects them), **certainty lowered** (nothing connects them), **refuted** (a record says they are not
+  related). Without a result at each hypothesis it does not close the task. A refuted hypothesis the research leaves
+  open and proposes to reject it.
+- **A person's word:** linking the row with a person of the tree decides the hypothesis (a relation: A; “no relation”:
+  B); a link as the very same person only puts it aside ([S10.6.7](#S10.6.7)). The follow-up of one hypothesis goes on
+  top of the queue. **Find family** does the same as Strom after a house's research, also for houses researched earlier,
+  with the follow-up or without it; it leaves out a house not researched and a house where it finds nothing.
+- **Limits:**
+  - nothing new goes into the tree: no person, family or fact; a row is linked with a person only by a person, or by
+    the research at a certain match ([S10.6.7](#S10.6.7));
+  - no follow-up at a decided or abandoned hypothesis nor at a row from the last 100 years;
+  - the texts of hypotheses name a person by name and years, never by a research number; standard GEDCOM does not
+    carry the house's hypotheses;
+  - the time of a follow-up is estimated at 15 minutes per house until the research measures it; the cost is shown
+    only when it is measured.
+- **Controls:** app: [S10.3.8](#S10.3.8). Terminal: `strom house family link <house> --item <row> --person
+  <person> [--relation sibling|parent|child|partner|relative|none]`, `strom house family check <hypothesis>
+  [--in-turn]`, `strom house family find <house…> [--without-check] [--preview] [--next]`. Agent: `strom house family
+  add <house> --item <row> --to <person> --relation … --basis record --certainty … --text "…" --source …`, `strom
+  house family result <hypothesis> --outcome up|down|refuted --certainty … --text "…"`.
+- **Since:** research 1.45.0
+- **Enforced by the code:** the search by surname, ±30 years, the last 100 years without a hypothesis, a check task
+  per house, a result at each hypothesis, a decision only by a person. **Method only:** which records the agent
+  reads.
+
+<!-- zdroj: research:6d9adcdb src/core/housefamily.ts findFamily (bez osoby a hypotézy, s roky, ne recentItem HOUSE_AGE 100, ± HOUSE_SPAN 30, surnameWords bez slov jména domu, surnamesOf rodné i po sňatku, sameFamilyName, foldText), relationOf (parent/child medium do 2 let, jinak relative guess), addFamilyHypothesis (varianty A/B), familyCheckTask (level verify), familyResult, familyLink, familyFind (house.family.unresearched, house.family.none), house.family.done, house.family.recent; src/core/houseauto.ts houseTaskDone → houseFamilyAfter; src/commands/house.ts house family add|result|link|check|find; houseEstimate perFamilyCheck · assets/method/house.md krok 3, „for house-family“ · research:7770f13a familyText, personLabel (bez P…) · research:6350b5f1 · cs.json house.family.* · strom help house family · dirigent:spec/145 T34 -->
+
+<a id="S10.6.7"></a>
+### S10.6.7 People of the house who are in the tree already
+
+Before the research looks for maybe family in a house ([S10.6.6](#S10.6.6)), it links the holders and residents who are
+a person of the tree for certain. It does so by itself, without an agent: when the house's history task ends and at
+**Find family outside the tree**.
+
+- **A certain match** is the given name and surname, and with them one of these:
+  - the husband or wife the record names at the row;
+  - the row's years within the person's life (a tolerance of 2 years) and also a record of theirs in this house, at most
+    30 years from the row's years. The person must have a known birth and the surname as their own, not only by
+    marriage.
+- **Only the name, the town and the years** are not enough, a namesake would fit just as well. The research does not
+  link such a row and only suggests the person in **It is a person of the tree…** ([S10.3.10](#S10.3.10)).
+- **Only one possible:** when two people fit the row, the research links nobody; only a spouse with both the given name
+  and the birth surname matching may decide between them.
+- **Another spouse rules the link out:** a person whose known spouses do not match the one the record names is not
+  linked, not even with a record in this house.
+- **Without a spouse the research does not link** a row that speaks of a son or daughter or gives another year of death
+  (a difference over 2 years), nor the elder and the younger (“st.”, “ml.”) of one house to one person. “st.” and
+  “ml.” themselves do not stand in the way of a match of the name.
+- **Never linked:** a row from the last roughly 100 years, a row of several people or with an uncertain reading of the
+  name, and a row whose record itself leaves a person of the tree open.
+- **A match of the surname alone** is no link; the row stays maybe family.
+- **What the link changes:** the row has a person, its open hypothesis is put aside without a decision. A follow-up not
+  begun yet with nothing else to check is dropped. Nothing is written to the person.
+- **A person's word comes first:** the research does not change a link made by hand; a row whose link a person removed,
+  or whose maybe family they decided, it never links by itself again. The research's own link a person may confirm or
+  give to someone else.
+- **House histories from before** are set right by `house-people`: it links only certain matches by the same rules, free
+  and on a person's word. `strom fixes show house-people` lists every row with the reason, `run` links them after a
+  confirmation, `undo` removes the fix's links and opens the hypotheses; what has changed since stays. In an archive it
+  is not offered.
+- **Controls:** app: [S10.3.10](#S10.3.10). Terminal: `strom house family link <house> --item <row> --person <person>
+  --same` (the row is this person), `strom house family link <house> --item <row> --unlink` (remove the link),
+  `strom fixes show|run|undo house-people`.
+- **Since:** research 1.45.0
+- **Enforced by the code:** the whole rule.
+
+<!-- zdroj: research:7b24b313, 176cc69d, 33b5e001 src/core/housepeople.ts saidName (několik lidí, nejisté čtení → nic; open P…; st./ml.), judge (±2 roky, narození, own, child, died, near HOUSE_SPAN 30), sureOf (manžel/ka, nebo told + years + near; spouse „no“ vyloučen; jediný kandidát nebo jediný manžel/ka s rodným příjmením; jen obec → personCandidates), sureLinks (ne recentItem, ne unlinked, ne rozhodnutá hypotéza, st. × ml.), link (aside, úkol dropped), unlinkItem, applyHousePeople, undoHousePeople; src/core/houseauto.ts houseTaskDone → linkSure; src/core/housefamily.ts familyFind → linkSure; src/commands/house.ts link --same|--unlink; src/commands/fixchecks.ts HOUSE_PEOPLE (agentWork); src/commands/fixes.ts whole (show vypíše vše) · assets/terms/spouses.json · cs.json ui.fixes.house-people.* · CHANGELOG.cs.md 1.45.0 „Domy“ · dirigent:spec/145 T36 -->
 
 <a id="S10.7"></a>
 ## S10.7 The look of the house
@@ -1102,7 +1674,14 @@ follow-up task only when a person asks for one.
   people**; **Give a family tree** → **House locations and maps**, **Stories of houses with living people**, **Book
   settings…**, **Pages settings…**.
 - **Since:** app 3.33.0
+- **From app 3.40.0:** family pages with house pages have the page **House gallery** under the **Index of houses**,
+  with the same houses and pictures ([S10.2.3](#S10.2.3)).
+- **From app 3.40.0:** holders and residents go by years in the book ([S10.3](#S10.3)); a name outside the tree is
+  in italics, and at a house with such a name stands once under its first table of people “Names in italics are not
+  in the family tree.” The book has neither the maybe family nor the window of the period researched
+  ([S10.3.2](#S10.3.2)).
 
+<!-- zdroj 3.40.0: app:b3ad421c src/book-houses.ts who (kurzíva bez osoby), outside (u každého domu: book.housesOutside pod tabulkou držitelů, jinak obyvatel) · app:e4345dcd houseHoldersChronological -->
 <!-- zdroj: app:src/book-options.ts (book.dlg.kind.house, kindHint.house, chooseHouse, housesHistory, housesOther, dlg.houseScope, houseRecent, bookHouseRecent, parts.houses, parts.houseIndex, bookHouseDefaults, unavailable.houses, unavailable.houseIndexChapter, unavailable.houseIndex), src/book-houses.ts, src/book.ts houseOutputFilter, book.houseIndexProtected, src/lineage.ts case 'house' · src/family-pages.ts 709 outputHouses (overThreshold), src/ui/book-ui.ts 521 familyPages.housesRow, housesOpt.pages/mention/none · page.openInBook · commity 26a28e96, ffc93153, a9f8f9cd, d7db62b4, 5b4d880a, 230afefd, f5b46c5b, 8d93f0d5 · dirigent:spec/145 T6 · T3 poloha v knize: app:438de916 (book.houseChapterProtected) · T4 vyprávění v knize: app:d7f65e13 src/book-houses.ts · T8 koncept a fotky: app:45d99711 src/book-houses.ts picturesHtml, src/book.ts webPhotos, src/family-pages.ts webPhotos · nález N10 (výstupy podle prahu × kniha i s hotovou historií) · 1128: app:28099151 src/book.ts houseStoryForOutput (houseStoriesLiving), src/family-pages-html.ts setStoryHouses, src/ui/book-ui.ts book-house-stories · T10: app:51223455 src/ui/book-ui.ts book-house-maps (outputHouseLocation.housesSwitch; kniha bookHouseMapsState, stránky housesWithLocation), src/house-privacy.ts houseOutputFilter (locationBy manual|output), book.houseChapterProtected · app:6ec8204e src/gift-package.ts (env.pages, env.book z paměti knihy, houseMaps: settings.houseLocations), src/ui/gift-tree-ui.ts giftHouseShots (houseResearch () => null) · 3.33.0: app:a2df1910 src/gift-package.ts houseResearch (most, loadBookHouseResearch), houseShots s výsledky výzkumu (houseOutputFilter: user.location, jinak research.location), webPhotos a embedWeb podle Nastavení, houseStoriesLiving false · 3.35.0: app:d51df223 src/gift-package.ts (settings.photos: bez webových obrázků a výřezů; houseStoriesLiving z GiftSettings; kniha bookHouseDefaults finishedHouses), src/ui/gift-tree-ui.ts gift-house-stories (treeHasHouses, pages nebo book), pagesSettings, src/gift-memory.ts, src/__tests__/gift-houses-outputs.test.ts · CHANGELOG.cs.md 3.35.0 · dirigent:spec/145 T8 -->
 
 <a id="S10.11"></a>
@@ -1159,6 +1738,10 @@ follow-up task only when a person asks for one.
 | `strom house picture <house>` | taking over pictures of the house (from research 1.44.0, [S10.7.2](#S10.7.2)); `--find`: looking for a picture of the house ([S10.7.3](#S10.7.3)) |
 | `strom house candidates <house>` | pictures of the house from open services and whether a view from the map is possible (from research 1.44.0, [S10.7.3](#S10.7.3)) |
 | `strom house manual <house> --panorama` | a manual task: a snapshot of a street panorama (from research 1.44.0, [S10.3.6](#S10.3.6)) |
+| `strom house extend <house…> --dir past\|future\|both` | the house's history one holder further, on a person's word (from research 1.45.0, [S10.6.5](#S10.6.5)); the agent writes the end of the window with `strom house add window-end` |
+| `strom house family add\|result` | agent: maybe family by a record, the result of a follow-up (from research 1.45.0, [S10.6.6](#S10.6.6)) |
+| `strom house family link\|check\|find` | a person: link a row with a person of the tree (`--same` it is them, `--unlink` remove, [S10.6.7](#S10.6.7)), the follow-up of a hypothesis, find family in researched houses (from research 1.45.0, [S10.6.6](#S10.6.6)) |
+| `strom fixes show\|run\|undo house-people` | people of houses written earlier who are in the tree already (from research 1.45.0, [S10.6.7](#S10.6.7)) |
 | `strom fixes house-numbers` | houses written in two ways |
 
 - **Reference to a house:** `A0001`, the key (`lhota|16`), `L12 16` or `Lhota 16`. The research refuses an ambiguous

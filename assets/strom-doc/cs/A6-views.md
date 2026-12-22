@@ -668,8 +668,8 @@ stránkách a v dárku.
 - **Místa osoby:** místa údajů osoby s rokem: narození, úmrtí, sňatky, rozvody, vlastní události osoby a události
   jejích svazků. Místo obřadu nebo listiny se nepočítá: **Křest**, **Biřmování**, **První svaté přijímání**,
   **Bar micva**, **Bat micva**, **Svěcení**, **Pohřeb**, **Kremace**, **Závěť**, **Pozůstalostní řízení**,
-  **Kmotrovství** a **Svědek při sňatku**. Osobě bez narození zastoupí narození první křest: s místem narození,
-  když je zapsané, jinak s místem křtu.
+  **Kmotrovství** a **Svědek při sňatku**, od aplikace 3.40.0 i **Exhumace**. Osobě bez narození zastoupí
+  narození první křest: s místem narození, když je zapsané, jinak s místem křtu.
 - **Léta na místě:** od 5 let před prvním údajem na místě do 5 let po posledním, nejdřív od roku 1600 a nejdéle do
   letoška. Období (bydliště od–do) se počítá do svého posledního roku. Osoba může v jednom roce žít na dvou místech.
   - S rokem úmrtí nejdéle do roku úmrtí; místo úmrtí tak platí do konce života.
@@ -706,6 +706,7 @@ stránkách a v dárku.
 - **Platí od:** aplikace 3.36.0
 
 <!-- zdroj: app:b7150631, b37cbd6a, 236607e3, 3b9f2791, d45046d1, 1a84d85b (ověřeno na cc8fc500) · src/history.ts residencePoints (RESIDENCE_KINDS, první křest za narození), LIVED_MARGIN 5, PRESENT_YEARS 30, HISTORY_EARLIEST_YEAR 1600, lifeEndYear, livedSpan, placesInYear, personLived (kraj ze všech míst v letech vazby), livedYearOf (jen v lo–hi), parentResidences (jen rodiče, každý do konce svého života), lifeBounds (lo = narození ?? první údaj), computePersonHistory (každá událost jednou), computeTimelineHistory, computeTimelineDetailHistory · src/events.ts:146 NOT_RESIDENCE_EVENT_TYPES · src/person-page.ts:772 (parents jen mimo chráněnou žijící), historyNoPlace · src/book-blocks.ts:629 historyMax 3 / 6 · src/ui/history-card-ui.ts:323 · src/ui/timeline-detail-ui.ts:631–634 · src/rod-timeline.ts buildRodTimeline (členové a manželé, bez rodičů, chráněná osoba se nepočítá) · strings.ts history.byParents, byParentsNote, stateNoPlace, timeline.detail.secHist, eventTypes.* · CHANGELOG.cs.md 3.36.0 „Dějiny za života“ · dirigent:spec/166 K2.6, N8, N9, D7 -->
+<!-- zdroj 3.40.0: app:ed9c045b src/events.ts NOT_RESIDENCE_EVENT_TYPES (+exhumation), src/ui/table-view/table-events.ts lifeCategory (exhumation → death) · CHANGELOG.cs.md 3.40.0 „Exhumace“ (místo není místem pobytu) -->
 
 <a id="A6.3.9"></a>
 ### A6.3.9 Sloupec jmen
@@ -2103,7 +2104,7 @@ Tabulka událostí má řádek na každou událost stromu: kdo, kdy, kde, v jak�
   u sčítání lidu); ve výchozím pohledu není. U povolání a titulu je poznámka hodnotou ve sloupci **Údaj** a buňka
   **Poznámka** je prázdná. Úprava v buňce změní všechny kopie sdílené události, jako **Datum** a **Místo**.
 - **Čipy:** **Narození a křty** (i narození z údajů osoby), **Sňatky** (i zasnoubení, ohlášky, povolení, smlouva),
-  **Úmrtí a pohřby** (i kremace), **Ostatní události**, **Bez pramene**.
+  **Úmrtí a pohřby** (i kremace, od aplikace 3.40.0 i exhumace), **Ostatní události**, **Bez pramene**.
 - **Filtr podle účastníka:** klik na jméno účastníka nabídne „Filtr: kmotr …“ (u osoby stromu i **Otevřít osobu**).
   Filtr je čip „Kmotr: … ×“ (Svědek, Oddávající, křtitel, Přítomen) a nahradí předchozí filtr účastníka. Osobu stromu
   hledá podle osoby, zapsané jméno podle písmen bez ohledu na velikost, diakritiku a mezery.

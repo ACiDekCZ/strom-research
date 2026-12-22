@@ -391,6 +391,7 @@ Co výzkum nepřijme, řekne aplikace u rozporu i s důvodem; nic se nezapíše.
 
 Rozpor mezi prameny jde v aplikaci rozhodnout bez terminálu: vybrat tvrzení, které platí, nebo napsat vlastní
 závěr, a vždy připsat důvod. Rozhodnutí rozporu mezi prameny údaj osoby nemění; výzkum zapíše závěr a důvod.
+Od aplikace 3.40.0 nabídne aplikace po rozhodnutí opravu údaje zvlášť ([R5.6.8](#R5.6.8)).
 
 - **Kde:**
   - **Co ví výzkum** → **Rozpory**: první rozpor, který jde rozhodnout, je otevřený jako karta s volbami. Ostatní
@@ -475,6 +476,63 @@ v kartě.
 - **Platí od:** aplikace 3.37.0 s výzkumem 1.42.0
 - **Od aplikace 3.38.0:** karta rozhodnutá na spárovaném zařízení říká místo „v aplikaci“ jméno zařízení:
   „Rozhodnuto 8. 12. 2026 na zařízení … · …“; bez jména „na jiném zařízení“.
+- **Od aplikace 3.40.0 (výzkum 1.45.0):** kde se údaj osoby od rozhodnutí liší, stojí místo „Údaj osoby zůstal, jak
+  byl: …“ nabídka opravy ([R5.6.8](#R5.6.8)); kde se shoduje, „Údaj osoby odpovídá rozhodnutí: …“.
 
 <!-- zdroj 3.37.0: app:b6c4739d src/ui/conflict-claims-ui.ts researchClaimsAnswered (claimed, claimsElsewhere, gone, conflict.changed → changed, needs-reasoning, unpaired → pairLost, claimsError busy/locked/refused), researchClaimsCardHtml (decidedTag, valid, claimsDecidedLine + claimsInApp, claimsFactKept/Plain, decidedElsewhereBy, reasonNotSent, copyReason, claimsChanged, claimsGone), researchClaimsFoldLater (DECIDED_CARD_MS), researchConflictKeptLoad · src/ui/person-research-ui.ts researchConflictWhyHtml (claimsWhy, decidedBy terminal/app/device/agent, jen s why) · researchClaimsFoldedHtml (decideDown, decideAway) · src/ui/research-overview-ui.ts (waitingClaims, claimsCount) · src/ui/decide-bulk-ui.ts (prs-nobox, claimsOneByOne) · a4e46310 src/gift-research-trace.ts protectResearchRefs (rozpory) · research:47e319a6, 8fa00a01 src/core/decide.ts (409 conflict.decided, conflict.changed s claimsNow, 404 record.none, 400 decide.one-by-one), src/core/waiting.ts archiveWaiting (conflictsApp, claimsApp), src/gedcom/export.ts DECI › _STROM_WHY (reasonWords), _BY, _STROM_DEVICE, _AT localDayOf (opts.decideClaims), src/core/stromapp.ts APP_DECIDES_CLAIMS · src/commands/analysis.ts conflict show (ui.conflict.resolution, ui.conflict.reasoning, data.conflict) · dirigent:spec/177 K1.4–K1.6, N1, N4 -->
 <!-- zdroj: 3.38.0: app:d19fd91a src/ui/conflict-claims-ui.ts claimsDecidedWhere (inDeviceMode → strings.conflict.claimsOnDevice(pairingNow().name), jinak claimsInApp) · strings.ts conflict.claimsOnDevice · src/__tests__/research-conflict-claims.test.ts · CHANGELOG.cs.md 3.38.0 „Rozpory pramenů na telefonu“ · dirigent:spec/177 -->
+
+<a id="R5.6.8"></a>
+### R5.6.8 Oprava údaje osoby po rozhodnutém rozporu
+
+Rozhodnutí rozporu údaj osoby nemění ([R5.6.6](#R5.6.6)). Když rozhodnutý rozpor zvolil datum nebo místo, které se
+od údaje osoby liší, aplikace nabídne údaj opravit. Nic se neopraví samo: opravu potvrdí člověk a zapíše ji výzkum.
+
+- **Kdy se nabídne:**
+  - rozpor je rozhodnutý (mezi prameny i z úpravy) a výzkum k rozhodnutí poslal hodnotu: datum nebo místo podle
+    vzaté strany, zvoleného tvrzení nebo vlastního závěru, který je celé datum. Jméno, pohlaví, rodiče a závěr
+    slovy hodnotu nemají;
+  - údaj je datum nebo místo události osoby (narození, úmrtí a další události) nebo sňatku či rozvodu. Událost
+    toho druhu má osoba jen jednu; u sňatku a rozvodu má osoba jen jeden svazek;
+  - hodnota se od údaje liší. Datum zapsané jinak je totéž datum, místo se porovná bez rozdílu v mezerách. Kde se
+    shodují, karta má „Údaj osoby odpovídá rozhodnutí: …“.
+- **Kde:**
+  - **Co ví výzkum** → **Rozpory**: karta rozhodnutého rozporu ukáže „Údaj osoby: 1850 · podle rozhodnutí: 1851“
+    a tlačítko **Opravit údaj na 1851**. Karta se nesbalí, dokud nabídka nebo její stav trvá. Řádek rozhodnutého
+    rozporu má „Údaj osoby je jiný: 1850“ s odkazem **Opravit údaj na 1851**;
+  - stránka osoby: u rozporu „rozhodnuto 1851, údaj osoby 1850“ a **Opravit údaj**, které otevře **Co ví výzkum**
+    u nabídky.
+- **Potvrzení:** na místě nabídky „Narození – Jan Horák: 1850 → 1851.“ (u sňatku oba partneři) a věta „Oprava se
+  zapíše do výzkumu s pramenem zvoleného tvrzení (…). Aplikace pak převezme novou verzi výzkumu; předtím se uloží
+  záloha.“ (bez pramene „… jako rozhodnutí. …“). **Opravit** opravu pošle, **Zrušit** i Escape ji zahodí. V jednom
+  stromu se opravuje jen jeden údaj najednou; ostatní nabídky jsou do té doby vypnuté.
+- **Odpověď:**
+  - zapsáno: „Údaj opraven: narození 1851.“ a „Přebírá se nová verze výzkumu…“;
+  - údaj se ve výzkumu mezitím změnil: „Údaj osoby se ve výzkumu mezitím změnil; nic se neopravilo.“ a pod tím
+    nabídka podle nové verze, je-li co opravit;
+  - rozpor už ve výzkumu není: „Rozpor už ve výzkumu není.“; rozpor je znovu otevřený: „Rozpor je ve výzkumu znovu
+    otevřený.“;
+  - výzkum zapisuje: „Výzkum právě zapisuje. Za chvíli to půjde.“; bez odpovědi: „Výzkum neodpověděl, nic se
+    neopravilo.“; obojí se **Zkusit znovu** a **Zrušit**;
+  - odmítnutí: „Nejde: …“ slovy aplikace, když rozhodnutí nemá datum ani místo k zápisu nebo když do výzkumu na
+    tomto počítači nejde zapisovat (pečeť klíčem jiného počítače, složka bez práva zápisu, souhlas čekající
+    v terminálu); jiné odmítnutí slovy výzkumu.
+- **Kde opravit nejde:**
+  - výzkum na tomto počítači neběží: hodnoty, „Výzkum teď neběží; opraví se v terminálu.“ a **Opravit ve výzkumu**,
+    které otevře terminál výzkumu; tam se oprava potvrdí;
+  - spárované zařízení, kterému brána výzkumu opravu nedovolí: hodnoty a „Opraví se na počítači
+    s výzkumem.“;
+  - strom jen ke čtení ukáže jen hodnoty, ukázka nabídku zašedí. Starší výzkum nabídku nedá.
+- **Hlídá kód (výzkum):**
+  - výzkum zapíše hodnotu do data nebo místa údaje jako údaj člověka a cituje pramen zvoleného tvrzení. Stará hodnota
+    zůstane v historii údaje;
+  - jiný záznam téhož údaje, který hodnotu nese (druhé narození, alternativní záznam z aplikace
+    [A5.3.1](A5-tree-check.md#A5.3.1)), výzkum stáhne s důvodem a jeho citace převede na údaj; nic se nemaže;
+  - aplikace posílá hodnotu a údaj, jak je ukázala. Liší-li se teď ve výzkumu, výzkum nic nezapíše. Údaj, který
+    hodnotu už má, se nemění. Opravu zapisuje jen člověk, nikdy agent;
+  - `strom conflict resolve` po rozhodnutí řekne, jak údaj opravit, když se od rozhodnutí liší.
+- **Ovládání:** aplikace: **Opravit údaj na …**, **Opravit**, **Zrušit**; stránka osoby **Opravit údaj**; **Opravit ve
+  výzkumu**. Terminál: `strom conflict apply X…` (`--dry-run` ukáže, co by se změnilo).
+- **Platí od:** aplikace 3.40.0 s výzkumem 1.45.0
+
+<!-- zdroj: app:7b9e7308 src/research-conflict-card.ts conflictFixFact (BIRT, DEAT, MARR, DIV, tagy událostí; ne NAME, NPFX, NSFX, SEX, FAMC, PERSON, EVEN), conflictFixSlot (jedna událost druhu, jeden svazek), conflictFixValues (decided.value, celé datum, same), conflictFixStateOf (conflict.changed, no-match, open, research.busy, device.unpaired), src/ui/conflict-decide-ui.ts researchConflictFixHow (showcase, read, device conflict-apply, bridge, terminal), researchConflictFixOffer, researchConflictFixLocked, researchConflictFixHolds, researchConflictFactLineHtml (fixMatches), researchConflictFixHtml, researchConflictFixOtherHtml, src/source-retract.ts conflictApplyOffered, conflictApplyDown · app:4050ae9d src/person-page.ts, src/ui/person-page-ui.ts (decidedDiffers, fixFact) · app:ac1fcc7f conflictFixRefusedText (fixNoValue, fixReadonly podle reasonCode) · strings.ts conflict.fix*, claimsGone, decideBusy, notPossible, personPage.decidedDiffers, fixFact · research:69491cd9 _STROM_VALUE pod 2 DECI, 5cf25203 src/core/conflictapply.ts, strom conflict apply (--value, --expect, --from-app, --dry-run), POST /conflict/apply (conflict.apply), conflict&do=apply · CHANGELOG.cs.md 3.40.0 „Oprava údaje po rozhodnutém rozporu“, výzkum 1.45.0 „Rozhodnutí do údaje“ · dirigent:spec/196 K1.2 -->

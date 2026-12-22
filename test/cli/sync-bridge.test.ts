@@ -159,7 +159,7 @@ test("the menu shows a tree the app sent among what waits: what it brings, then 
   // again, written this time: 3 · 1 · 1 all · Enter · 0 · 0
   receiveTree(root, w.env, marked(text, "app-tree-a", "v2-bbb"));
   const again = await w.run(["menu"], { tty: true, answers: ["3", "1", "1", "", "0", "0"] });
-  assert.match(again.out, /Zapsáno 7 změn z strom-app-.*\.ged/);
+  assert.match(again.out, /Zapsáno 8 změn z strom-app-.*\.ged/);
   assert.equal((await w.ok(["person", "list", "--json"])).json.total, 4);
   w.cleanup();
 });
@@ -218,12 +218,12 @@ test("what the app sends is written at once (the default): additions, a lead cor
     const sent = JSON.parse(r.body);
     assert.equal(sent.inbox, false);
     assert.match(sent.input, /^I\d+$/);
-    assert.equal(sent.applied, 7);
+    assert.equal(sent.applied, 8, "with the question of the person deleted in the app (spec 1222)");
     assert.equal(sent.head, (await w.ok(["history", "--json"])).json[0]?.commit ?? sent.head);
     assert.equal((await w.ok(["person", "list", "--json"])).json.total, 4);
     assert.match((await w.ok(["conflict", "list"])).out, /X0001\s+otevřený/, "the record's fact changed: a conflict for the user, the rest written");
     // the app says whose edit waits for a decision, without comparing the trees
-    assert.equal(sent.conflicts.length, 1, r.body);
+    assert.equal(sent.conflicts.length, 2, r.body); // the record's fact, the person deleted in the app
     assert.equal(sent.conflicts[0].id, "X0001");
     assert.match(sent.conflicts[0].person, /^P\d+$/);
     assert.match(sent.conflicts[0].fact, /^[A-Z]+$/);
@@ -277,7 +277,7 @@ test("strom sync --app (the menu's straight from the Strom app) with sends writt
     assert.equal(data.received, null);
     assert.equal(data.written.state, "written");
     assert.match(data.written.input, /^I\d+$/);
-    assert.equal(data.written.conflicts.length, 1);
+    assert.equal(data.written.conflicts.length, 2, "the record's fact and the person deleted in the app");
     assert.equal((await w.ok(["person", "list", "--json"])).json.total, 4);
     // in words, in the research's language; the same again: nothing new
     const again = w.run(["sync", "--app"]);

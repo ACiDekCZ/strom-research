@@ -5,9 +5,36 @@ English · [Čeština](CHANGELOG.cs.md) · [Deutsch](CHANGELOG.de.md) · [Polski
 The changes of each version in short. The full notes and the install lines are on
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases).
 
+## 1.46.0
+
+*In preparation: the betas up to 1.46.0-beta.1. The section is complete with the release.*
+
+- **Deleted in the Strom app:** what is deleted in the Strom app (a fact, a person, a child or a partner of a
+  couple, a godparent or a witness, a contact, a title, a source's place, a file's date, a note of a house, a
+  place's point) is taken away in the research too, with its history kept. What a record gives, what the research
+  has changed since or what the window may never have had is asked about in What waits, and so is every transcript,
+  page or citation taken off. All of it can be taken back; people joined in the app are no deletion.
+- **Deleted earlier:** what was deleted in the Strom app before this version and only noted by the research is
+  listed whole in What waits: take away the chosen ones or keep them all (`strom sync deleted`, also from the Strom
+  app); it can be undone.
+- **Put back with Undo:** what is deleted in the Strom app, sent and then put back comes back to the research too:
+  notes, names and whole people with their family. The question about the deletion then closes itself.
+- **Two windows of one tree:** an older window of the Strom app no longer sets a newer value back in silence, both
+  values wait for a decision; what one window added and the other never loaded is not taken away, and a file
+  removed in one browser no longer comes back from another.
+- **Notes from the Strom app:** text added at the end of a long note reaches the research, and a new event brings
+  its note (a burial, an exhumation). A change a send left out is tried again with the next one.
+- **Faster taking in:** what the Strom app sends is taken into a large research more than twice as fast.
+- **Two facts of one number:** a fact's number belongs to one fact only, also after an interrupted write; a
+  research that has such a pair already is set right by `strom fixes run fact-numbers`, and both facts keep their
+  sources.
+- **Switching the family tree:** the menu and the conversation go on in the family tree created or chosen in the
+  menu, even when strom was started in another tree's folder; `strom trees use` says when the folder's own tree
+  still applies. Fix: undo of `strom fixes image-pages` gives back the first address also after two rounds.
+
 ## 1.45.0
 
-*In preparation: the betas up to 1.45.0-beta.11. The section is complete with the release.*
+*2026-12-22 · goes with the Strom app 3.40.0.*
 
 - **Answers:** the packing of a research's history gives way to a write, so an answer from the Strom app no longer
   waits minutes for it; the Strom app and the phone set an answer right from its whole words, not only from the

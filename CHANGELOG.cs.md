@@ -5,9 +5,34 @@
 Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (anglicky).
 
+## 1.46.0
+
+*Připravuje se: bety do 1.46.0-beta.1. Oddíl bude úplný s vydáním.*
+
+- **Smazáno v aplikaci Strom:** co se smaže v aplikaci Strom (údaj, osoba, dítě nebo partner z páru, kmotr či
+  svědek, kontakt, titul, umístění v prameni, datum souboru, údaj o domě, poloha místa), odvolá se i ve výzkumu a
+  historie zůstává. Na to, co dokládá záznam, co výzkum mezitím změnil nebo co okno možná nikdy nemělo, se výzkum
+  zeptá v Co čeká, stejně jako na každý smazaný přepis, stranu nebo citaci. Vše jde vrátit; osoby spojené v
+  aplikaci v jednu se za smazané nepovažují.
+- **Smazáno dříve:** co se v aplikaci Strom smazalo před touto verzí a výzkum to jen poznamenal, je celé vypsané v
+  Co čeká: odvolat vybrané, nebo ponechat vše (`strom sync deleted`, i z aplikace Strom); rozhodnutí jde vrátit.
+- **Vráceno přes Zpět:** co se v aplikaci Strom smaže, odešle a pak vrátí, vrátí se i do výzkumu: poznámky, jména i
+  celé osoby s rodinou. Otázka na smazání se pak sama uzavře.
+- **Dvě okna jednoho stromu:** starší okno aplikace Strom už nepřepíše novější hodnotu bez otázky, obě hodnoty
+  čekají na rozhodnutí; co jedno okno přidalo a druhé nikdy nenačetlo, se neodvolá, a soubor odebraný v jednom
+  prohlížeči se už nevrátí z druhého.
+- **Poznámky z aplikace Strom:** text připsaný na konec dlouhé poznámky se dostane do výzkumu a nová událost
+  přinese i svou poznámku (pohřeb, exhumace). Změna, kterou odeslání nezapsalo, se s dalším zkusí znovu.
+- **Rychlejší příjem:** změny z aplikace Strom se u velkého výzkumu přijímají více než dvakrát rychleji.
+- **Dva údaje se stejným číslem:** číslo údaje patří jen jednomu údaji, i po přerušeném zápisu; výzkum, který
+  takovou dvojici už má, opraví `strom fixes run fact-numbers` a oba údaje si nechají své prameny.
+- **Přepnutí rodokmenu:** nabídka i rozhovor pokračují v rodokmenu založeném nebo vybraném v nabídce, i když se
+  strom spustil ze složky jiného rodokmenu; `strom trees use` řekne, když ve složce dál platí její rodokmen.
+  Oprava: `strom fixes undo image-pages` vrátí první adresu i po dvou kolech.
+
 ## 1.45.0
 
-*Připravuje se: bety do 1.45.0-beta.11. Oddíl bude úplný s vydáním.*
+*22. 12. 2026 · patří k aplikaci Strom 3.40.0.*
 
 - **Odpovědi:** balení historie výzkumu ustoupí zápisu, takže odpověď z aplikace Strom už na něj nečeká minuty;
   aplikace Strom i telefon opravují odpověď z jejího celého znění, ne jen ze začátku ukázaného v seznamu;

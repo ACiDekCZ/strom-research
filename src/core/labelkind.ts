@@ -65,7 +65,11 @@ export function altRecordOf(e: { kind: string; label?: string | undefined }): "B
  * The names of an exhumation (spec 196 K5.1): GEDCOM has no tag for it — the Strom app writes 1 EVEN + 2 TYPE in its
  * language (en, cs, de, pl) and reads any of them, or the word exhumation, back; strom knows Slovak too.
  */
-const EXHUMATION = new Set(["Exhumation", "Exhumace", "Exhumierung", "Ekshumacja", "Exhumácia"].map(fold));
+const EXHUMATION_WORDS: Record<string, string> = { en: "Exhumation", cs: "Exhumace", de: "Exhumierung", pl: "Ekshumacja", sk: "Exhumácia" };
+const EXHUMATION = new Set(Object.values(EXHUMATION_WORDS).map(fold));
+
+/** The label of an exhumation in the research's language (no word there: English) — for one the app's JSON names by its type. */
+export const exhumationLabel = (lang: string): string => (Object.hasOwn(EXHUMATION_WORDS, lang) ? EXHUMATION_WORDS[lang]! : EXHUMATION_WORDS.en!);
 
 /**
  * An exhumation: an event of its own whose label names one (EXHUMATION, any case and accents) — after a death by its
@@ -74,4 +78,73 @@ const EXHUMATION = new Set(["Exhumation", "Exhumace", "Exhumierung", "Ekshumacja
  */
 export function isExhumation(e: { kind: string; label?: string | undefined; value?: string | undefined }): boolean {
   return e.kind === "EVEN" && !!e.label && EXHUMATION.has(fold(e.label));
+}
+
+/**
+ * The facts of a person or a couple the Strom app has no field for: it reads them as a line of its note, named in the
+ * language it ran in (its gedcomNotes.factLabels: en, cs, de, pl), "Retirement: <value> · <date> · <place>".
+ */
+const APP_NOTED: Record<string, readonly string[]> = {
+  BLES: ["Blessing", "Požehnání", "Segnung", "Błogosławieństwo"],
+  RETI: ["Retirement", "Odchod na odpočinek", "Ruhestand", "Przejście na emeryturę"],
+  CAST: ["Social standing", "Společenské postavení", "Stand", "Pozycja społeczna"],
+  DSCR: ["Description", "Popis", "Beschreibung", "Opis"],
+  IDNO: ["Identification number", "Identifikační číslo", "Ausweisnummer", "Numer identyfikacyjny"],
+  NCHI: ["Number of children", "Počet dětí", "Kinderzahl", "Liczba dzieci"],
+  NMR: ["Number of marriages", "Počet sňatků", "Anzahl der Ehen", "Liczba małżeństw"],
+  PROP: ["Property", "Majetek", "Besitz", "Majątek"],
+  SSN: ["Social security number", "Číslo pojištěnce", "Sozialversicherungsnummer", "Numer ubezpieczenia"],
+  FACT: ["Fact", "Údaj", "Angabe", "Informacja"],
+};
+const NOTED_LABELS = new Map(Object.entries(APP_NOTED).flatMap(([kind, words]) => words.map((w) => [fold(w), kind] as const)));
+
+/** The words of a date's months and of what stands before it, as the app writes them (en, cs, de, pl) and GEDCOM does. */
+const DATE_WORDS = new Map<string, string>([
+  ...["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].map((w, i) => [w, String(i + 1)] as const),
+  ...["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"].map((w, i) => [w, String(i + 1)] as const),
+  ...[
+    ["styczeń", "stycznia", "styczniem", "styczniu"], ["luty", "lutego", "lutym"], ["marzec", "marca", "marcem", "marcu"], ["kwiecień", "kwietnia", "kwietniem", "kwietniu"],
+    ["maj", "maja", "majem", "maju"], ["czerwiec", "czerwca", "czerwcem", "czerwcu"], ["lipiec", "lipca", "lipcem", "lipcu"], ["sierpień", "sierpnia", "sierpniem", "sierpniu"],
+    ["wrzesień", "września", "wrześniem", "wrześniu"], ["październik", "października", "październikiem", "październiku"], ["listopad", "listopada", "listopadem", "listopadzie"], ["grudzień", "grudnia", "grudniem", "grudniu"],
+  ].flatMap((forms, i) => forms.map((w) => [fold(w), String(i + 1)] as const)),
+  ...["about", "kolem", "um", "ok", "abt", "cal", "est"].map((w) => [w, "~"] as const),
+  ...["before", "před", "vor", "przed", "bef"].map((w) => [fold(w), "<"] as const),
+  ...["after", "po", "nach", "aft"].map((w) => [w, ">"] as const),
+  ...["from", "to", "od", "do", "von", "bis", "ab", "between", "and", "mezi", "a", "zwischen", "und", "między", "bet"].map((w) => [fold(w), ""] as const),
+]);
+/** A date as its numbers and signs in order, whatever language it is written in; `strict`: undefined when a word of it is no date's. */
+function dateSaid(text: string, strict: boolean): string | undefined {
+  const out: string[] = [];
+  for (const w of fold(text).match(/[\p{L}\p{M}]+|\p{N}+|[~<>]/gu) ?? []) {
+    const known = /^\p{N}/u.test(w) ? String(Number(w)) : /^[~<>]$/u.test(w) ? w : DATE_WORDS.get(w);
+    if (known === undefined && strict) return undefined;
+    if (known) out.push(known);
+  }
+  return out.some((x) => /\p{N}/u.test(x)) ? out.join(" ") : undefined;
+}
+
+/**
+ * Whether a line of a note is what the Strom app made of one of these facts it has no field for (APP_NOTED): its name in
+ * any of the app's languages, then nothing but what the fact says — its value, note, date, place. The last line of such
+ * a fact's longer note, its date and place behind it, too. A word or a day more, or another one: the user's line.
+ */
+export function appNotedLine(given: readonly { kind: string; date?: string | undefined }[]): (line: string) => boolean {
+  const facts = given as readonly { kind: string; date?: string | undefined; [k: string]: unknown }[];
+  const noted = facts.filter((f) => Object.hasOwn(APP_NOTED, f.kind));
+  if (!noted.length) return () => false;
+  const key = (t: string) => t.normalize("NFC").replace(/\s+/g, " ").trim();
+  const known = noted.map((f) => ({
+    kind: f.kind,
+    date: f.date ? dateSaid(f.date.replace(/@#[^@]*@/gu, " "), false) : undefined,
+    said: new Set(["value", "label", "place", "house", "cause", "age", "note"].flatMap((k) => (typeof f[k] === "string" ? [...(f[k] as string).split("\n"), f[k] as string] : [])).map(key).filter(Boolean)),
+    note: new Set((typeof f.note === "string" ? f.note.split("\n") : []).map(key).filter(Boolean)),
+  }));
+  return (line) => {
+    const l = key(line);
+    const m = /^([^:]{1,60})(?:: ?(.*))?$/u.exec(l);
+    const kind = m ? NOTED_LABELS.get(fold(m[1])) : undefined;
+    const says = (x: (typeof known)[number], text: string) => x.said.has(text) || text.split(" · ").every((p) => x.said.has(p) || (!!x.date && dateSaid(p, true) === x.date));
+    if (kind && known.some((x) => x.kind === kind && (!m![2] || says(x, m![2])))) return true;
+    return known.some((x) => x.note.has(l.split(" · ")[0]!) && says(x, l));
+  };
 }
