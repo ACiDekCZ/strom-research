@@ -3703,6 +3703,8 @@ export interface Change {
    * research's fact paired as it is (factKey ignores case), only its text written — its ID, citations, status and origin kept.
    */
   cased?: ("place" | "value")[];
+  /** What an earlier send only added to a record's fact is taken back in the app: that send's citation goes with it (1223 H6). */
+  added?: boolean;
   /** source.new: the reading of a document it says it is an entry of (_STROM_READING), as checked — not ok: the app's own source. */
   reading?: { id: string; ok: boolean; entry?: string; code?: ReadingRefusal; edited?: true };
   /** surname.*: a group of a surname's forms or a rejection the user decided in the app, as it changes the research's (core/surnames.ts). */
@@ -4450,7 +4452,7 @@ function factsBack(tree: Tree, incoming: Snapshot, held: () => Snapshot | undefi
   for (const [k, p] of incoming.persons) if (!k.startsWith("x:")) files.set(who(k), { facts: p.facts });
   const couples = new Map(incoming.families.map((f) => [famKey(f.partners.map(who)), f]));
   const records = new Map<string, Person | Family>();
-  const found: { fact: SFact; id: string; rec: Person | Family; partners?: string[] }[] = [];
+  const found: { fact: SFact; id: string; rec: Person | Family; facts: SFact[]; partners?: string[] }[] = [];
   for (const rec of [...tree.list<Person>("person"), ...tree.list<Family>("family")]) {
     if (rec.retracted || rec.mergedInto || (rec.type === "family" && rec.noCouple)) continue;
     const away = rec.events.filter((e) => e.retracted && off.has(e.id)).reverse();
@@ -4463,7 +4465,7 @@ function factsBack(tree: Tree, incoming: Snapshot, held: () => Snapshot | undefi
     const partners = rec.type === "family" ? (file as SFamily | undefined)?.partners.map(who) : undefined;
     for (const e of away) {
       const numbered = file?.facts.filter((x) => (x.eid ?? x.id) === e.id) ?? [];
-      for (const fact of numbered.length ? numbered : (file?.facts.filter((x) => !(x.eid ?? x.id) && kindOf(x.kind) === kindOf(e.kind)) ?? [])) if (!found.some((x) => x.fact === fact || x.id === e.id)) found.push({ fact, id: e.id, rec, ...(partners ? { partners } : {}) });
+      for (const fact of numbered.length ? numbered : (file?.facts.filter((x) => !(x.eid ?? x.id) && kindOf(x.kind) === kindOf(e.kind)) ?? [])) if (!found.some((x) => x.fact === fact || x.id === e.id)) found.push({ fact, id: e.id, rec, facts: file!.facts, ...(partners ? { partners } : {}) });
     }
   }
   const had = found.length ? held() : undefined;
@@ -4480,7 +4482,11 @@ function factsBack(tree: Tree, incoming: Snapshot, held: () => Snapshot | undefi
   for (const x of found) {
     const mine = factsOf(then, x.rec).find((f) => f.id === x.id);
     if (!mine || factKey(mine) !== factKey(x.fact)) continue;
-    if (factsOf(now, x.rec).some((f) => factKey(f) === factKey(mine)) || hadFacts(x).some((f) => factKey(f) === factKey(mine))) continue;
+    // one that says the same is there — unless the file has both, each under its own number (two alike, one deleted and put back: 1223 H4)
+    const numbered = (x.fact.eid ?? x.fact.id) === x.id;
+    const other = (id: string | undefined) => numbered && !!id && id !== x.id && x.facts.some((f) => f.eid === id);
+    const alike = (f: SFact) => factKey(f) === factKey(mine) && !other(f.id ?? f.eid);
+    if (factsOf(now, x.rec).some(alike) || hadFacts(x).some(alike)) continue;
     // the user's fact in its place goes with it — while it is that still: one a record proved since is the research's
     const own = instead.get(x.id);
     const now1 = own ? x.rec.events.find((e) => e.id === own && !e.retracted) : undefined;
@@ -4961,20 +4967,36 @@ function planned(
     const ourKeys = new Set(our.map(factKey));
     const baseKeys = new Set((was ?? []).map(factKey));
     /**
-     * A fact of the file that by its number (`2 _STROM_EID`) is one of the research's, edited in the app so that it says
-     * the same as another of the kind (two burials, one with a day alone: the day taken off) — or the one of the two
-     * given back what it said: that fact as the research has it now, and as the app was given it. Paired by what it
-     * says it would be its twin, the edit lost in silence and its sources the twin's (1223 E1).
+     * The facts of the file that by their number (`2 _STROM_EID`) are the research's of a kind, paired before anything is
+     * paired by what it says: of two burials, two homes, each stays itself, whatever its day or place is now (1223 E1, H1).
+     * Of these the ones that say another thing than the research's: `twins` edited in the app since it was given them
+     * (`mine` the research's now, `given` as the app was given it), `stood` as given, the research's another now (its own
+     * change, or the edit still asked about). A fact without a number looks for its own among the rest only.
      */
+    const numberOf = (b: SFact) => b.id ?? b.eid;
     const twins = new Map<SFact, { mine: SFact; given: SFact }>();
+    const stood = new Map<SFact, { mine: SFact; given: SFact }>();
+    const claimed = new Set<SFact>();
     for (const f of was ? inc : []) {
       const mine = f.eid ? our.find((o) => o.id === f.eid) : undefined;
-      if (!mine || kindOf(mine.kind) !== kindOf(f.kind) || factKey(mine) === factKey(f)) continue;
-      const given = was!.find((b) => (b.id ?? b.eid) === f.eid);
-      if (!given || factKey(given) !== factKey(mine)) continue;
-      if (our.some((o) => o !== mine && [factKey(f), factKey(mine)].includes(factKey(o)))) twins.set(f, { mine, given });
+      if (!mine || kindOf(mine.kind) !== kindOf(f.kind)) continue;
+      const given = was!.find((b) => numberOf(b) === f.eid);
+      if (!given || kindOf(given.kind) !== kindOf(f.kind) || claimed.has(given)) continue;
+      claimed.add(given);
+      if (factKey(mine) !== factKey(f)) (factKey(given) === factKey(f) ? stood : twins).set(f, { mine, given });
     }
     const edited = new Set([...twins.values()].map((x) => x.given));
+    /**
+     * What the user's edit only added to a record's fact (`addsTo`: a place, a day of its year), taken back in the app:
+     * the fact as the research gave it (`_STROM_HEAD`), the last send with the addition, and the fact cites a send for it.
+     * The record never said it — nothing to ask (1223 H6).
+     */
+    const additionBack = (f: SFact, o: SFact): boolean => {
+      if (!twins.has(f) || !base || !incoming.head || mirror || !citesSend(eventById(tree, o.id, owner.person ?? owner.family)?.citations)) return false;
+      if (!headAt) headAt = timed("given", () => snapshotAt(tree, incoming.head!));
+      const then = (owner.person ? headAt?.persons.get(owner.person)?.facts : headAt?.families.find((x) => (x.id ?? x.xref) === owner.family)?.facts)?.find((x) => numberOf(x) === o.id);
+      return !!then && factKey(then) === factKey(f) && addsTo(then, o);
+    };
     const incKeys = new Set(inc.filter((f) => !twins.has(f)).map(factKey));
     const used = new Set<string>();
     const partsOf = (facts: SFact[] | undefined) => (facts ?? []).flatMap((fact) => (fact.parts ?? []).map((part) => ({ fact, part })));
@@ -5087,7 +5109,7 @@ function planned(
       }
     };
     /** The fact as the app was given it (`o` the research's). */
-    const givenOf = (o: SFact) => was?.find((b) => factKey(b) === factKey(o) && (!b.id || b.id === o.id));
+    const givenOf = (o: SFact) => (o.id ? was?.find((b) => numberOf(b) === o.id && factKey(b) === factKey(o)) : undefined) ?? was?.find((b) => factKey(b) === factKey(o) && (!b.id || b.id === o.id));
     /**
      * The note of the research's fact as the file has it (`o`): the user's edit of it in the app. Compared as the app
      * was given it — the words strom says there besides the fact's own note (its status, a quote: the export's), and a
@@ -5257,7 +5279,8 @@ function planned(
     for (const f of inc) {
       const k = factKey(f);
       const twin = twins.get(f);
-      if (ourKeys.has(k) && !twin) {
+      const stands = stood.get(f);
+      if (ourKeys.has(k) && !twin && !stands) {
         // the research has it: what the file says of it besides (its cause, age, house) may be the user's — paired
         // with the same details first (one lived in several houses of a place: each its own fact)
         const sameDetails = (a: SFact, b: SFact) => {
@@ -5288,9 +5311,11 @@ function planned(
         // a detail (cause, age, house) the app was given that its fact no longer has: deleted there
         const lost = !mirror && sure && paired.id ? detailsLost(f, paired, givenOf(paired)) : [];
         if (lost.length) push({ kind: "fact.detail", action: "report", ...owner, fact: f, was: paired, gone: true, text: lost.join(" ") });
-        if (mates.some((x) => sameDetails(f, x)) || was?.some((x) => factKey(x) === k && sameDetails(f, x))) continue;
-        const o = mates.find((x) => !inc.some((i) => factKey(i) === k && sameDetails(i, x))) ?? mates[0]!;
-        const b = was?.find((x) => factKey(x) === k && (!x.id || x.id === o.id));
+        // (by its number: against that very fact, not one alike in another house)
+        const own = byId && was?.find((x) => numberOf(x) === byId.id);
+        if (own ? sameDetails(f, byId) || (factKey(own) === k && sameDetails(f, own)) : mates.some((x) => sameDetails(f, x)) || was?.some((x) => factKey(x) === k && sameDetails(f, x))) continue;
+        const o = own ? byId : (mates.find((x) => !inc.some((i) => factKey(i) === k && sameDetails(i, x))) ?? mates[0]!);
+        const b = own ? (factKey(own) === k ? own : undefined) : was?.find((x) => factKey(x) === k && (!x.id || x.id === o.id));
         const [fd, od, bd] = [detailsOf(f), detailsOf(o), b ? detailsOf(b) : undefined];
         const changed = Object.keys(fd).filter((d) => exact(fd[d]) !== exact(od[d]) && !(bd && exact(fd[d]) === exact(bd[d])));
         if (changed.length) {
@@ -5302,7 +5327,8 @@ function planned(
       }
       const marked = readsMain ? (f.cites ?? []).find((c) => c.main) : undefined;
       if (marked && !retractedGiven(k) && was?.find((b) => factKey(b) === k)?.cites?.find((c) => c.main)?.source !== (sources.get(marked.source) ?? marked.source)) mainsOff.push(f);
-      const less = twin ? (knowsMore(twin.mine, f) ? twin.mine : undefined) : our.find((o) => knowsMore(o, f));
+      const pair = twin ?? stands;
+      const less = pair ? (knowsMore(pair.mine, f) ? pair.mine : undefined) : our.find((o) => knowsMore(o, f));
       if (less) {
         // the file knows less of it (the date lost on the way) — or, against what the app was given, the user took a
         // part of it off, the fact itself kept (B-1, found with the app's 3.11.0-beta.2: a proven death's date taken off,
@@ -5311,16 +5337,17 @@ function planned(
         // older copy, another program: what it lacks it may never have had)
         partsDiff(f, less);
         shareDiff(f, less);
-        const given = less.id && !used.has(factKey(less)) ? was?.find((b) => factKey(b) === factKey(less) && (!b.id || b.id === less.id)) : undefined;
+        const given = twin ? (factKey(twin.given) === factKey(less) ? twin.given : undefined) : less.id && !stands && !used.has(factKey(less)) ? was?.find((b) => factKey(b) === factKey(less) && (!b.id || b.id === less.id)) : undefined;
         const off = given ? (["date", "place", "value"] as const).filter((k) => !!exact(given[k]) && !exact(f[k])) : [];
         if (off.length) {
-          used.add(factKey(less));
-          const action = recordBacked(tree, eventById(tree, less.id, owner.person ?? owner.family)) ? edits : "correct";
-          if (action !== "conflict" || !openConflict(tree, owner.person ?? owner.family, f)) push({ kind: "fact.changed", action, ...owner, fact: f, was: less, off });
+          const added = additionBack(f, less);
+          if (!twin) used.add(factKey(less));
+          const action = recordBacked(tree, eventById(tree, less.id, owner.person ?? owner.family)) && !added ? edits : "correct";
+          if (action !== "conflict" || !openConflict(tree, owner.person ?? owner.family, f)) push({ kind: "fact.changed", action, ...owner, fact: f, was: less, off, ...(added ? { added } : {}) });
         }
         continue;
       }
-      if (was && baseKeys.has(k) && !twin) {
+      if (was && (stands || (baseKeys.has(k) && !twin))) {
         // as it was given: the research took it back since — what the user changed of it is said, nothing written
         const gave = retractedGiven(k);
         if (gave) {
@@ -5333,7 +5360,7 @@ function planned(
         // confirmed in the app since as it was given, the research changed or withdrew it meanwhile: only said
         if (f.confirmed !== undefined && was.find((b) => factKey(b) === k)?.confirmed === undefined)
           push({ kind: "fact.confirm", action: "report", code: "confirm.changed", ...owner, fact: f, confirm: { on: true, day: f.confirmed } });
-        const sent = sentSince && owned ? our.find((o) => kindOf(o.kind) === kindOf(f.kind) && !incKeys.has(factKey(o)) && !used.has(factKey(o)) && sentSince.has(`${owned}|${factKey(o)}`)) : undefined;
+        const sent = sentSince && owned ? (stands ? [stands.mine] : our).find((o) => kindOf(o.kind) === kindOf(f.kind) && !incKeys.has(factKey(o)) && !used.has(factKey(o)) && sentSince.has(`${owned}|${factKey(o)}`)) : undefined;
         if (sent) {
           used.add(factKey(sent));
           // set back to what an earlier send wrote (a copy kept from before, or the user's word: the same file), or
@@ -5343,8 +5370,8 @@ function planned(
           else if (!openConflict(tree, owned, f)) push({ kind: "fact.changed", action: "conflict", asked, ...owner, fact: f, was: sent });
           continue;
         }
-        const given = was.find((b) => factKey(b) === k);
-        const now = our.find((o) => !!o.id && o.id === given?.id);
+        const given = stands?.given ?? was.find((b) => factKey(b) === k);
+        const now = stands?.mine ?? our.find((o) => !!o.id && o.id === given?.id);
         // the research changed it since, the user gave it a source of theirs meanwhile: never lost with it, the user decides
         if (now && newCites(tree, f, [now], [given!], sources, owner).length) {
           if (owned && !openConflict(tree, owned, f)) push({ kind: "fact.changed", action: "conflict", asked: "cited", ...owner, fact: f, was: now });
@@ -5356,9 +5383,9 @@ function planned(
       const kind = kindOf(f.kind);
       // an edit of a fact there is one of: what it was; of a fact there may be more of (an occupation, a residence):
       // the one of its kind the file no longer has, as it was given — the only one, else the one it shares most with
-      const before = twin ? twin.given : ONE.has(kind) ? (was ?? our).find((b) => kindOf(b.kind) === kind && !incKeys.has(factKey(b)) && !used.has(factKey(b))) : was ? editOf(f, was, inc, our) : undefined;
+      const before = twin ? twin.given : ONE.has(kind) ? (was ?? our).find((b) => kindOf(b.kind) === kind && !claimed.has(b) && !incKeys.has(factKey(b)) && !used.has(factKey(b))) : was ? editOf(f, was.filter((b) => !claimed.has(b)), inc.filter((x) => !twins.has(x) && !stood.has(x)), our) : undefined;
       if (before && !twin) used.add(factKey(before));
-      const mine = twin ? twin.mine : before ? our.find((o) => kindOf(o.kind) === kind && (was ? factKey(o) === factKey(before) : true)) : undefined;
+      const mine = twin ? (factKey(twin.given) === factKey(twin.mine) ? twin.mine : undefined) : before ? our.find((o) => kindOf(o.kind) === kind && (was ? factKey(o) === factKey(before) : true)) : undefined;
       // an edit of a fact of a kind there may be more of, whose value the research changed since it was given (a send
       // taken back put its own back): the one the research has in its place, the user's to decide — never a fact beside
       // it (found on Mac: two occupations after an undo, the app showing one)
@@ -5382,7 +5409,7 @@ function planned(
       }
       if (!mine) {
         // the research changed or withdrew it since it was given: the user decides
-        const now = our.find((o) => kindOf(o.kind) === kind);
+        const now = twin?.mine ?? our.find((o) => kindOf(o.kind) === kind);
         push({ kind: "fact.changed", action: now ? "conflict" : "add", ...owner, fact: f, ...(now ? { was: now } : {}) });
         continue;
       }
@@ -5394,12 +5421,13 @@ function planned(
         partsDiff(f, mine);
         continue;
       }
-      const action = recordBacked(tree, e) ? edits : "correct";
+      const added = recordBacked(tree, e) && additionBack(f, mine);
+      const action = recordBacked(tree, e) && !added ? edits : "correct";
       // the user's edit in place of the record's fact takes the people the file names with it
       if (action !== "user") partsDiff(f, mine);
       // asked already: the conflict of this very edit is open
       if (action === "conflict" && openConflict(tree, owner.person ?? owner.family, f)) continue;
-      push({ kind: "fact.changed", action, ...owner, fact: f, was: mine });
+      push({ kind: "fact.changed", action, ...owner, fact: f, was: mine, ...(added ? { added } : {}) });
     }
     for (const f of mainsOff) if (!changes.some((c) => c.kind === "fact.new" && c.fact === f)) push({ kind: "fact.main", action: "report", code: "fact.noMatch", ...owner, fact: f });
     // who the research gave at a fact the file still has, no longer named at it (in no role)
@@ -5422,9 +5450,13 @@ function planned(
         if (!mirror) {
           // …or one the research changed since it was given (the same number, another day or place): asked about; one
           // whose number the file still has is an edit of it, never a deletion
-          const eid = b.id ?? b.eid;
-          const now = our.find((o) => !!o.id && factKey(o) === factKey(b)) ?? (eid ? our.find((o) => o.id === eid) : undefined);
-          if (!now || incKeys.has(factKey(b)) || incKeys.has(factKey(now)) || used.has(factKey(b)) || used.has(factKey(now)) || inc.some((x) => !!x.eid && x.eid === now.id)) continue;
+          const eid = numberOf(b);
+          const byNumber = eid ? our.find((o) => o.id === eid) : undefined;
+          const now = byNumber && factKey(byNumber) === factKey(b) ? byNumber : (our.find((o) => !!o.id && factKey(o) === factKey(b)) ?? byNumber);
+          // one of two that say the same: its number alone tells it is gone, where the file numbers all of the kind (1223 H4)
+          const alike = !!now && now === byNumber && !!incoming.fields && inc.every((x) => kindOf(x.kind) !== kindOf(b.kind) || !!x.eid) && !inc.some((x) => x.eid === eid);
+          if (!now) continue;
+          if (!alike && (incKeys.has(factKey(b)) || incKeys.has(factKey(now)) || used.has(factKey(b)) || used.has(factKey(now)) || inc.some((x) => !!x.eid && x.eid === now.id))) continue;
           if (keptOnce(owner, b, inc, incoming.fields ? was : []) || !appHolds(b, !!owner.family)) continue;
           const key = seenFact(owner.family ? famKey(owner.partners ?? []) : (owner.person ?? ""), b);
           // a kind of fact the file has nowhere is one the app does not keep — unless a file of its own had this very one, or it is an app that keeps them all (_STROM_FIELDS)
@@ -9780,8 +9812,12 @@ export function applySync(
             // taken in, an earlier send) says it no more: its citation goes, kept for an undo (found on Mac: "S0001:
             // kovář" in a conflict, the file saying mlynář)
             const said = c.fact.mark ? [...citeFrom(c.fact.mark, c.fact.kind), ...theirs] : theirs;
-            const more = (said.length ? said : [cite(c.fact.kind)]).filter((x) => !mine.citations.some((y) => y.source === x.source));
-            const stale = mine.citations.filter((x) => x.source !== source.id && !said.some((y) => y.source === x.source) && tree.get<Source>(x.source)?.kind === "family-tree");
+            const more = (said.length ? said : c.added ? [] : [cite(c.fact.kind)]).filter((x) => !mine.citations.some((y) => y.source === x.source));
+            const ofSend = (id: string) => {
+              const input = tree.get<Source>(id)?.input;
+              return !!input && !!tree.get<SyncInput>(input)?.sync;
+            };
+            const stale = c.added ? mine.citations.filter((x) => ofSend(x.source)) : mine.citations.filter((x) => x.source !== source.id && !said.some((y) => y.source === x.source) && tree.get<Source>(x.source)?.kind === "family-tree");
             update<Person | Family>(tree, owner, owner.startsWith("F") ? "family" : "person", (o) => ({ ...o, events: o.events.map((e) => (e.id === mine.id ? { ...e, citations: [...e.citations.filter((x) => !stale.some((y) => y.source === x.source && y.locator === x.locator)), ...more] } : e)) }), {
               op: "event.cite",
               summary: `${mine.id} cites ${more.map((x) => x.source).join(", ") || source.id}${stale.length ? `, no more ${stale.map((x) => x.source).join(", ")} (it gave the value before)` : ""}`,
