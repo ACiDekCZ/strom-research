@@ -3679,7 +3679,7 @@ export interface Change {
   goneWith?: string;
   /** partner.gone, person.gone asked about: what of their couple went with them, waiting for the same answer (Conflict.along). */
   along?: ConflictGone[];
-  /** deletion.back: the question (X…) that closes. */
+  /** deletion.back: the question (X…) that closes; person.cite, family.cite: the one whose answer took the source off. */
   question?: string;
   /** person.gone of an older copy: who edited the person since — another copy of the app, the research, both. */
   editedBy?: "app" | "research" | "both" | "record" | "unseen";
@@ -6278,6 +6278,44 @@ function planned(
     }
   };
 
+  /**
+   * A source the person's word took off a name or a couple (its question answered for the app), cited there again by the
+   * window that took it off: back where it was, though an event of theirs cites it too — so it is no news to citesDiff
+   * (1223 F1). After the names: the one that cited it may come back with this very send.
+   */
+  const citesBack = () => {
+    const taken = tree.list<Conflict>("conflict").filter((x) => x.state === "resolved" && !x.retracted && x.gone?.what === "cite" && x.gone.back && x.gone.text && sideTaken(x) !== "research");
+    const held = taken.length && incoming.standsOn && incoming.standsOn !== "unsure" ? stated() : undefined;
+    if (!held) return;
+    // (a couple's own the app gives under its marriage)
+    const cited = (snap: Snapshot, owner: string): SCite[] | undefined => {
+      const own = ownerIn(tree, snap, owner);
+      return own && [...(own.cites ?? []), ...("names" in own ? [] : own.facts.filter((f) => f.kind === "MARR").flatMap((f) => f.cites ?? []))];
+    };
+    const idOfSource = (c: SCite) => sources.get(c.source) ?? c.source;
+    const done = new Set<string>();
+    for (const x of taken) {
+      const { ref, text } = x.gone!;
+      const rec: Person | Family | undefined = ref.startsWith("F") ? tree.get<Family>(ref) : resolve(tree, ref);
+      if (!rec || rec.retracted || done.has(`${rec.id}|${text}`) || ownCites(rec).some((c) => c.source === text)) continue;
+      const again = cited(incoming, rec.id)?.find((c) => idOfSource(c) === text);
+      if (!again || cited(held, rec.id)?.some((c) => idOfSource(c) === text) !== false) continue;
+      done.add(`${rec.id}|${text}`);
+      // (one change of it, not also as a new one)
+      for (const c of [...changes])
+        if ((c.person ?? c.family) === rec.id && c.action === "add" && (c.kind === "person.cite" || c.kind === "family.cite" || (c.kind === "fact.cite" && c.fact?.kind === "MARR"))) {
+          const cites = (c.kind === "fact.cite" ? c.fact!.cites : c.cites) ?? [];
+          const left = cites.filter((y) => idOfSource(y) !== text);
+          if (left.length === cites.length) continue;
+          if (!left.length) changes.splice(changes.indexOf(c), 1);
+          else if (c.kind === "fact.cite") c.fact = { ...c.fact!, cites: left };
+          else c.cites = left;
+        }
+      push({ kind: rec.type === "person" ? "person.cite" : "family.cite", action: "add", ...(rec.type === "person" ? { person: rec.id, name: ours.persons.get(rec.id)?.names[0] ?? rec.id } : { family: rec.id, partners: rec.partners }), cites: [again], question: x.id });
+    }
+    changes.forEach((c, i) => (c.n = i + 1));
+  };
+
   // witnesses of a couple the research has no marriage of: said — a marriage is never made of them
   for (const { family, part } of noMarriage) {
     const id = ours.families.find((f) => famKey(f.partners) === famKey(family.partners))?.xref;
@@ -6634,6 +6672,7 @@ function planned(
   const mediaCarried = timed("files", () => planMedia(tree, incoming, ours, sources, { based: !!base, whole: !!opts.mediaApp && !partial, ...(incoming.fields ? { dates: says("media.date"), asks: !!base && !mirror && !partial } : {}) }, changes, push));
   if (base && !partial) fieldsGone();
   if (base && !mirror) putBackAgain();
+  if (base && !mirror) citesBack();
   if (incoming.head && opts.takenBack !== false && !sentAgain) takenBack(tree, incoming, edits, changes);
   // a send of the app (`sent`: it came through the bridge) with nothing to stand on (no _STROM_HEAD, no _STROM_SINCE the research still has —
   // found on Mac after the app set itself back to its state before a load): nobody picks from a send the bridge wrote,
@@ -10028,6 +10067,16 @@ export function applySync(
         case "family.cite": {
           // the sources of a person (their names cite them) or of a family (its marriage, else the family itself)
           if (!owner || !c.cites?.length) break;
+          // one the person's word took off, put back in the app: as it was, where it was (a name gone meanwhile: as a new one)
+          const was = c.question ? tree.get<Conflict>(c.question)?.gone : undefined;
+          if (was?.back) {
+            undoSteps(tree, (JSON.parse(was.back) as Applied[]).filter((a) => a.do === "own.uncite"), reason);
+            const now = tree.get<Person | Family>(owner);
+            if (now && ownCites(now).some((x) => x.source === was.text)) {
+              applied.push({ do: c.kind === "person.cite" ? "name.cite" : "family.cite", id: owner, before: JSON.stringify({ sources: [was.text] }) });
+              break;
+            }
+          }
           const add = citesOf({ kind: "", cites: c.cites });
           if (!add.length) break;
           if (c.kind === "person.cite") {
