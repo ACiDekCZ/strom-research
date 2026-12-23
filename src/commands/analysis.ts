@@ -42,7 +42,7 @@ import { foldText } from "../core/text.ts";
 import { FIND_ORDER, findGroups, findInFiles, findRecords, findTypes, parseQuery, type FindHit } from "../core/find.ts";
 import { makeNote, makeNotes, splitText } from "../core/actions.ts";
 import { takeSide } from "../core/sync.ts";
-import { againAllowed, claimOf, isEditConflict, sentDevices, weighedSources } from "../core/conflicts.ts";
+import { againAllowed, claimOf, earlierDecision, isEditConflict, sentDevices, weighedSources } from "../core/conflicts.ts";
 import { proposalKind, proposalNow, reasonWords, staleProposal, opLine } from "../core/proposals.ts";
 import { SETTLED } from "../core/proposalsettle.ts";
 import { currentSession } from "../core/session.ts";
@@ -801,7 +801,7 @@ register(
           again = now;
         }
         if (side) did = takeSide(tree, now, side, String(opts.reasoning));
-        const earlier = again ? [makeNote(tree, truncate(`earlier decided${again.decidedBy ? ` by the ${again.decidedBy}` : ""}${again.taken ? ` (the ${again.taken === "user" ? "user's" : "research's"} value)` : ""}: ${again.resolution ?? ""} — ${again.reasoning ?? ""}`, 480))] : [];
+        const earlier = again ? [makeNote(tree, truncate(earlierDecision(again), 480))] : [];
         const newer = again && sources.length ? [makeNote(tree, truncate(`decided again on ${sources.join(", ")}: ${reason}`, 480))] : [];
         return update<Conflict>(
           tree,
