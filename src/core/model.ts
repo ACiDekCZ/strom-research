@@ -1295,9 +1295,10 @@ export interface Conflict extends BaseRecord {
   edit?: { event: string; date?: string; place?: string; value?: string; cites?: Citation[]; became?: { id: string; was: Event["status"] } };
   /**
    * A conflict of whose child a person is (FAMC) the user's parents opened: the child, the research's family of them and
-   * the parents the user gave — what `strom conflict resolve --take user` writes (the child moved to those parents).
+   * the parents the user gave — what `strom conflict resolve --take user` writes (the child moved to those parents), and
+   * where among the children the child then stood (`at`): back with the research's parents, back in that place.
    */
-  parents?: { child: string; from: string; partners: string[]; to?: string };
+  parents?: { child: string; from: string; partners: string[]; to?: string; at?: number };
   /**
    * A conflict of which name the person is shown by (NAME, the mark Name.primary): each claim's value the name marked
    * ("Given /Surname/"), "" none — what `strom conflict resolve --take` marks.

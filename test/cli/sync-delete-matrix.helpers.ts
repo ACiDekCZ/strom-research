@@ -288,6 +288,8 @@ async function build(): Promise<Matrix> {
   await by("event", "add", "F9", "DIV", "--date", "1911", "--cite", "S4"); // E0019
   await by("family", "add", "--partner", "P23", "--partner", "P24"); // F0010
   await by("event", "add", "F10", "DIV", "--date", "1912"); // E0020
+  for (const [n, s] of [["Bohumil /Lhotenský/", "M"], ["Cecílie /Lhotenská/", "F"], ["Adam /Lhotenský/", "M"], ["Berta /Lhotenská/", "F"], ["Cyril /Lhotenský/", "M"]] as const) await by("person", "add", n, "--sex", s); // P0025–P0029
+  await by("family", "add", "--partner", "P25", "--partner", "P26", "--child", "P27", "--child", "P28", "--child", "P29"); // F0011
   // what the app keeps itself, written by its first send: the files, the stories, a contact, a house
   let t = given(w);
   const h = /^1 _STROM_HEAD (\S+)/mu.exec(t)![1]!;
@@ -635,6 +637,8 @@ export const ROWS: Row[] = [
   { what: "a child a record gives", off: off("F0001", /^1 CHIL @P0003@/u), asks: 1, answeredAsks: 1 },
   { what: "the only child: both parents off it", off: off("F0003", /^1 CHIL/u), olderAsks: 1 },
   { what: "one parent off a child", off: (t) => off("F0001", /^1 CHIL @P0004@/u)(t).replace(/\n(?=0 TRLR)/u, "\n0 @X9@ FAM\n1 WIFE @P0002@\n1 CHIL @P0004@\n"), asks: 1, answeredAsks: 1 },
+  { what: "two children off their parents, the couple with the third", off: (t) => noCouple("F0011")(off("F0011", /^1 CHIL @P0027@/u, /^1 CHIL @P0028@/u)(t)), olderAsks: 2 },
+  { what: "all children off their parents, and their partnership", off: withoutRecord("F0011") },
   // people
   { what: "someone without a family", off: withoutPerson("P0005") },
   { what: "a child of a family", off: withoutPerson("P0010") },
@@ -688,6 +692,8 @@ export const TAKES: Record<string, string[]> = {
   "the name of a house": ["A0001", "+ A0001"],
   "a house": ["A0001", "+ A0001"],
   "a list": ["data/app/lists.json items l-1", "+ data/app/lists.json items l-1"],
+  "two children off their parents, the couple with the third": ["F0011 children #1", "F0011 children #2", "F0011 children #3", "F0011", "+ F0011 children #1", "+ F0011"],
+  "all children off their parents, and their partnership": ["F0011 children #1", "F0011 children #2", "F0011 children #3", "F0011"],
   "a wedding": ["F0001 events E0009 citations #1", "F0001 events E0009 participants #1", "F0001 events E0009"],
   "a divorce": ["F0004 events E0011"],
   "a couple of nothing": ["F0002"],

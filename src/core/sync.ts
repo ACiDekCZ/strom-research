@@ -4283,20 +4283,33 @@ function partnerPlace(tree: Tree, family: string, partner: string): { at: number
   return undefined;
 }
 
-/** Where among the family's children one stood before they were taken from it (none known: only that they were), if they were. */
+/**
+ * Where among the family's children one goes who was taken from it before and is put back (none known: only that they
+ * were), if they were. The order before the removals is made again, the newest first — several taken at once each say
+ * where they stood among those left then (1223 A1).
+ */
 function childPlace(tree: Tree, family: string, child: string): { at?: number } | undefined {
   const all: { at: string; applied: Applied[] }[] = [
     ...tree.list<SyncInput>("input").flatMap((i) => (i.sync && !i.sync.undone ? [{ at: i.created, applied: i.sync.applied }] : [])),
     ...tree.list<Conflict>("conflict").flatMap((x) => (x.state === "resolved" && x.taken === "user" && x.gone?.what === "child" && x.gone.back ? [{ at: x.decidedAt ?? x.updated, applied: JSON.parse(x.gone.back) as Applied[] }] : [])),
+    // (theirs by the user's word: moved to the parents they said)
+    ...tree.list<Conflict>("conflict").flatMap((x) => (x.state === "resolved" && x.taken === "user" && x.parents?.at !== undefined ? [{ at: x.decidedAt ?? x.updated, applied: [{ do: "child.remove" as const, id: x.parents.from, before: JSON.stringify({ person: x.parents.child, at: x.parents.at }) }] }] : [])),
     ...deletionRuns(tree),
   ];
-  for (const run of all.sort((a, b) => b.at.localeCompare(a.at)))
-    for (const a of run.applied)
-      if (a.do === "child.remove" && a.id === family) {
-        const b = JSON.parse(String(a.before ?? "{}")) as { person?: string; at?: number };
-        if (b.person === child) return typeof b.at === "number" ? { at: b.at } : {};
-      }
-  return undefined;
+  const went = all
+    .sort((a, b) => a.at.localeCompare(b.at))
+    .flatMap((run) => run.applied.filter((a) => a.do === "child.remove" && a.id === family).map((a) => JSON.parse(String(a.before ?? "{}")) as { person?: string; at?: number }));
+  if (!went.some((b) => b.person === child)) return undefined;
+  const here = (tree.get<Family>(family)?.children ?? []).map((c) => c.person).filter((x) => x !== child);
+  const order = here.filter((x) => !went.some((b) => b.person === x));
+  for (const b of went.reverse()) {
+    if (!b.person || typeof b.at !== "number") continue;
+    const was = order.indexOf(b.person);
+    if (was >= 0) order.splice(was, 1);
+    order.splice(b.at, 0, b.person);
+  }
+  const at = order.indexOf(child);
+  return at < 0 ? {} : { at: here.filter((x) => order.indexOf(x) < at).length };
 }
 
 /** A family whose couple was deleted, a couple again: these of its facts back, each with its status before. */
@@ -9064,7 +9077,9 @@ function moveChild(tree: Tree, child: string, from: string, to: string, reason: 
     summary: `${from} child ${child} moved to ${to}${empty ? ", the family of one parent left with nothing retracted" : ""}: ${reason}`,
     reason,
   });
-  update<Family>(tree, to, "family", (f) => ({ ...f, children: [...f.children, link] }), { op: "family.child", summary: `${to} +child ${child} (from ${from})` });
+  // (theirs before: to where they stood)
+  const place = childPlace(tree, to, child)?.at ?? fam.children.length;
+  update<Family>(tree, to, "family", (f) => ({ ...f, children: f.children.toSpliced(place, 0, link) }), { op: "family.child", summary: `${to} +child ${child} (from ${from})` });
   return { link, at, retracted: empty };
 }
 
@@ -11177,6 +11192,7 @@ function tookSide(tree: Tree, x: Conflict, side: "user" | "research", reason: st
     const to = target ?? addFamily(tree, { partners, children: [] });
     const done = moveChild(tree, child, from, to.id, `the user's parents (${x.id}): ${reason}`);
     if (!done) throw new UsageError(`${child} is no longer a child of ${from}, or already of ${to.id}`, { hint: `strom family show ${from}`, code: "parents.moved", params: params(from) });
+    update<Conflict>(tree, x.id, "conflict", (c) => ({ ...c, parents: { ...c.parents!, at: done.at } }), { op: "conflict.edit", summary: `${x.id} where ${child} stood in ${from}` });
     return `${child} a child of ${to.id} (${partners.join(" & ")}), no longer of ${from}${done.retracted ? ` — ${from} retracted, nothing left in it` : ""}`;
   }
   if (side === "research" && x.fact === "PERSON" && x.taken === "user") {
