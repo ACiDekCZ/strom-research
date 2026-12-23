@@ -7674,7 +7674,9 @@ function newCites(tree: Tree, f: SFact, ours: SFact[], given: SFact[], sources: 
   const has = new Set([...events.flatMap((e) => e.citations.map((c) => c.source)), ...given.flatMap((g) => (g.cites ?? []).map((c) => c.source))]);
   // a couple: the Strom app keeps one list of the union's sources and gives them back under its marriage (its 3.9) —
   // what the family itself cites (the couple, a child's parents) is no news there
-  if (family) for (const id of citedIn(tree.get<Family>(family))) has.add(id);
+  // (a source the user took off a fact of it is cited there no more: cited again, it is news — 1223 N6)
+  const couple = family ? tree.get<Family>(family) : undefined;
+  if (couple) for (const id of citedIn({ ...couple, events: couple.events.map(({ uncited: _u, ...e }) => e) })) has.add(id);
   return (f.cites ?? []).filter((c) => !has.has(sources.get(c.source) ?? c.source));
 }
 

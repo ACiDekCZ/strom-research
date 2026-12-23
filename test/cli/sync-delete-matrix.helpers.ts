@@ -604,6 +604,7 @@ export const ROWS: Row[] = [
   { what: "a note of a fact", off: (t) => inRecord(t, "P0001", (r) => r.replace("\n3 CONT Zemřel doma.", "")), olderAsks: 1 },
   { what: "a note of a couple", off: off("F0001", /^1 NOTE/u) },
   { what: "a citation", off: off("P0001", /^2 SOUR @S0003@/u), olderAsks: 2, but: READ },
+  { what: "the citation of a wedding", off: off("F0008", /^2 SOUR @S0005@/u), olderAsks: 1 },
   { what: "a source with its citations", off: (t) => withoutRecord("S0003")(t.replace(/\n2 SOUR @S0003@(?:\n[3-9][^\n]*)*/gu, "")), but: SOURCE },
   { what: "an e-mail", off: off("P0005", /^1 EMAIL/u), olderAsks: 1 },
   // files, stories, houses, lists
@@ -675,6 +676,7 @@ export const TAKES: Record<string, string[]> = {
   "a note of a fact": ["P0001 events E0003", "+ P0001 events E0003"],
   "a note of a couple": ["F0001 notes #1"],
   "a citation": ["P0001 events E0003 citations #1", "+ P0001 events E0003 uncited #1"],
+  "the citation of a wedding": ["F0008 events E0016 citations #1", "+ F0008 events E0016 uncited #1"],
   "a wedding with a witness and a source, its fields emptied": ["F0001 events E0009 citations #1", "F0001 events E0009 participants #1", "F0001 events E0009"],
   "an e-mail": ["P0005", "+ P0005"],
   "a portrait": ["I0002 links #1", "I0002"],
