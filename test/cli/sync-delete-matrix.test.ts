@@ -3,8 +3,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { hasGit } from "../helpers.ts";
 import { notesHome, readGedcom, saidIn, snapshotOfTree } from "../../src/core/sync.ts";
+import type { Task } from "../../src/core/model.ts";
 import { Tree } from "../../src/core/tree.ts";
-import { asApp, changed, given, inRecord, matrix, on, runs, send, state, waits, withoutRecord } from "./sync-delete-matrix.helpers.ts";
+import { asApp, changed, given, inRecord, matrix, off, on, open, PERSON, runs, send, state, waits, withoutRecord } from "./sync-delete-matrix.helpers.ts";
 
 runs(0, 4);
 
@@ -33,6 +34,25 @@ test("a file in the app's own words says what the research does, nothing more an
     const tree = Tree.open(w.cwd, w.env);
     const app = notesHome(tree, readGedcom(asApp(given(w, "treeA")), "en", { media: false }));
     assert.deepEqual([...saidIn(app)].sort(), [...saidIn(snapshotOfTree(tree))].sort());
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a question of a deletion closed by putting the thing back leaves the open tasks as they were; decided, they are to look at again", { skip: !hasGit, timeout: 180_000 }, async () => {
+  const { w, text, intake } = await matrix();
+  try {
+    await w.ok(["task", "add", "Najít úmrtí Josefa Lhotáka", "--level", "link", "--where", "matrika zemřelých Lhota", "--why", "doloží rok", "--done-when", "zápis nalezen", "--about", "P1"]);
+    const reviews = () => open(w).list<Task>("task").filter((t) => t.review).length;
+    const birth = off("P0001", /^1 BIRT/u);
+    const gone = await send(w, on(birth(text), intake));
+    assert.equal(waits(w).length, 1);
+    const back = await send(w, on(text, gone.intake));
+    assert.deepEqual(waits(w), []);
+    assert.equal(reviews(), 0);
+    await send(w, on(birth(text), back.intake));
+    await w.ok(["conflict", "resolve", waits(w)[0]!.id, "--take", "user", "--reasoning", "je to tak"], PERSON);
+    assert.equal(reviews(), 1);
   } finally {
     w.cleanup();
   }
