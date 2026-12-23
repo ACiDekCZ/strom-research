@@ -1885,7 +1885,8 @@ function resolvePerson(tree: Tree, id: string): string | undefined {
     seen.add(p.id);
     p = tree.get<Person>(p.mergedInto);
   }
-  return p && !p.retracted ? p.id : undefined;
+  // (only a person: a story's --about may name a conflict or a hypothesis too — K080)
+  return p?.type === "person" && !p.retracted ? p.id : undefined;
 }
 
 /** The sessions on tasks of the history: one at work (running), and when the last one ended. */
