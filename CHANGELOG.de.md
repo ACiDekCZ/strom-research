@@ -7,35 +7,50 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.46.0
 
-*23.12.2026 · gehört zur Strom-App 3.41.0.*
+*24.12.2026 · gehört zur Strom-App 3.41.0.*
 
 - **In der Strom-App gelöscht:** was in der Strom-App gelöscht wird (eine Angabe, eine Person, ein Kind oder
   Partner eines Paares, ein Pate oder Zeuge, ein Kontakt, ein Titel, die Stelle in der Quelle, das Datum einer
   Datei, eine Angabe zu einem Haus, die Lage eines Ortes), wird auch in der Forschung zurückgezogen, und die
   Historie bleibt erhalten. Was ein Eintrag belegt, was die Forschung inzwischen geändert hat oder was das Fenster
   vielleicht nie hatte, wird unter „Was wartet“ gefragt, ebenso jede gelöschte Abschrift, Seite oder Quellenangabe.
-  Alles lässt sich zurücknehmen; in der App zusammengeführte Personen gelten nicht als gelöscht.
+  Alles lässt sich zurücknehmen; in der App zusammengeführte Personen gelten nicht als gelöscht. Mit einer Person,
+  die einen Partner und mit ihm keine Kinder hatte, werden auch Heirat und Scheidung zurückgezogen; belegt sie ein
+  Eintrag, fragt die Forschung zuerst. Eine Quelle, die nichts zitiert, bleibt in der Forschung, und strom sagt es.
 - **Früher gelöscht:** was in der Strom-App vor dieser Version gelöscht und in der Forschung nur vermerkt wurde,
   steht vollständig unter „Was wartet“: ausgewählte Angaben zurückziehen oder alle behalten (`strom sync deleted`,
   auch aus der Strom-App); die Entscheidung lässt sich rückgängig machen.
 - **Mit Rückgängig zurückgeholt:** was in der Strom-App gelöscht, gesendet und dann zurückgeholt wird, kommt auch
   in die Forschung zurück: Notizen, Namen und ganze Personen mit ihrer Familie. Die Frage zur Löschung schließt
-  sich dann von selbst.
+  sich dann von selbst. Zurück kommt genau dasselbe: dieselben Geburten, Heiraten, Quellen, Notizen, Namen, Listen
+  und die Reihenfolge der Kinder. Eine Frage, die für eine Seite, dann mit Worten und dann für die andere Seite
+  entschieden wird, bringt alles zurück oder sagt, warum es nicht geht. Auch eine von einem Namen oder Paar
+  entfernte Quelle kommt zurück, selbst wenn ein Ereignis dieselbe Quelle zitiert.
 - **Zwei Fenster eines Baums:** ein älteres Fenster der Strom-App überschreibt einen neueren Wert nicht mehr ohne
   Rückfrage, beide Werte warten auf die Entscheidung; was ein Fenster hinzugefügt und das andere nie geladen hat,
   wird nicht zurückgezogen, und eine in einem Browser entfernte Datei kommt nicht mehr aus einem anderen zurück.
-- **Notizen aus der Strom-App:** Text, der am Ende einer langen Notiz ergänzt wird, kommt in der Forschung an, und
-  ein neues Ereignis bringt seine Notiz mit (Bestattung, Exhumierung). Eine Änderung, die ein Senden ausließ, wird
-  mit dem nächsten erneut versucht.
-- **Schnellere Übernahme:** Änderungen aus der Strom-App werden bei einer großen Forschung mehr als doppelt so
-  schnell übernommen.
+  Was gelöscht und bestätigt wurde, kommt nicht mehr aus einem anderen Browser zurück, der es nur von früher hat.
+- **Änderungen aus der Strom-App:** Text, der am Ende einer langen Notiz ergänzt wird, kommt in der Forschung an,
+  und ein neues Ereignis bringt seine Notiz mit (Bestattung, Exhumierung). Eine Änderung, die ein Senden ausließ,
+  wird mit dem nächsten erneut versucht. Eine geänderte oder entfernte Einzelheit erreicht das richtige Ereignis:
+  eine von zwei Bestattungen, einen Militärdienst, die Taufe eines Erwachsenen. Das Senden eines unveränderten
+  Baums fügt einer Quelle, die nur ein Paar oder ein Name zitiert, keine Notiz mehr hinzu und fragt nicht nach
+  Angaben, die die App in anderer Form führt, etwa dem Ruhestand. Zwei Ereignisse einer Art (zwei Bestattungen,
+  zwei Wohnorte) behalten jeweils ihren Tag, Ort, ihr Haus und ihre Quellen, auch wenn ihre Tage vertauscht werden
+  oder eines von zwei gleichen gelöscht wird. Eine große Forschung übernimmt Änderungen mehr als doppelt so
+  schnell.
+- **Ein Lauf, der weitergeht:** `strom run` geht weiter, wenn sich der Auftrag einer Aufgabe nicht vorbereiten
+  lässt: die Aufgabe wird mit dem Grund zurückgestellt und die nächste genommen; nach drei in Folge endet der Lauf,
+  und diese Aufgaben kehren in die Warteschlange zurück. Eine Erzählung über einen Widerspruch oder eine Hypothese
+  hält den Lauf nicht mehr an, wenn die Geschichte der Orte eingeschaltet ist.
 - **Zwei Angaben mit einer Nummer:** die Nummer einer Angabe gehört nur zu einer Angabe, auch nach einem
   unterbrochenen Schreibvorgang; eine Forschung, die ein solches Paar schon hat, berichtigt `strom fixes run
   fact-numbers`, und beide Angaben behalten ihre Quellen.
 - **Wechsel des Stammbaums:** Menü und Gespräch gehen in dem Stammbaum weiter, der im Menü angelegt oder gewählt
   wurde, auch wenn strom im Ordner eines anderen Stammbaums gestartet wurde; `strom trees use` sagt, wenn im Ordner
   weiter dessen Stammbaum gilt. Korrektur: `strom fixes undo image-pages` stellt auch nach zwei Runden die erste
-  Adresse wieder her.
+  Adresse wieder her. Die Übernahme eines neuen Wortlauts einer Aufgabe mit mehr als 500 Zeichen schlägt nicht mehr
+  fehl: der ganze Text bleibt erhalten.
 
 ## 1.45.0
 
