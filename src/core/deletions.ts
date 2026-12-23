@@ -42,6 +42,7 @@ import {
   snapshotAt,
   stillSaid,
   storyText,
+  takeCouplesOf,
   STROM_NOTE_LINE,
   SYNC_INBOX,
   takeAway,
@@ -589,7 +590,7 @@ export function answerDeletions(tree: Tree, take: readonly string[]): DeletionsA
     try {
       if (d.gone.what === "person") {
         retractPerson(tree, d.gone.ref, why);
-        applied.push({ do: "person.retract", id: d.gone.ref });
+        applied.push({ do: "person.retract", id: d.gone.ref }, ...takeCouplesOf(tree, d.gone.ref, why));
       } else {
         const did = takeAway(tree, d.gone as ConflictGone, why);
         if (!did.length) {

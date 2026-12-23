@@ -16,12 +16,12 @@ import { receiveTree, receivedAll } from "../../src/core/sync.ts";
 import { markServedWithMedia } from "../../src/core/treemedia.ts";
 import type { Conflict } from "../../src/core/model.ts";
 
-const PERSON = { tty: true };
+export const PERSON = { tty: true };
 const FROM_APP = { env: { STROM_FOR_APP: "1" } };
 const images = path.join(import.meta.dirname, "..", "fixtures", "images");
 
 export const open = (w: World) => Tree.open(w.cwd, w.env);
-const head = (w: World) => execFileSync("git", ["rev-parse", "HEAD"], { cwd: w.cwd, encoding: "utf8" }).trim();
+export const head = (w: World) => execFileSync("git", ["rev-parse", "HEAD"], { cwd: w.cwd, encoding: "utf8" }).trim();
 export const waits = (w: World) => open(w).list<Conflict>("conflict").filter((x) => x.state === "open" && !x.retracted);
 
 // ── the file ─────────────────────────────────────────────────────────────────
@@ -186,6 +186,7 @@ async function build(): Promise<Matrix> {
   await by("source", "add", "Křest Karla Lhotáka 1840", "--kind", "baptism", "--transcript", "Karel, syn Josefa Lhotáka."); // S0002
   await by("source", "add", "Rodokmen od tety Lhotské", "--kind", "family-tree", "--transcript", "Josef a Anna, svatba 1835."); // S0003
   await by("source", "add", "Svatba Tomáše Lhotského 1866", "--kind", "marriage", "--transcript", "Tomáš a Eva."); // S0004
+  await by("source", "add", "Rodokmen Lhotických", "--kind", "family-tree", "--transcript", "Norbert a Hedvika, svatba 1901."); // S0005
   for (const [n, s] of [
     ["Josef /Lhoták/", "M"], ["Anna /Lhotecká/", "F"], ["Karel /Lhoták/", "M"], ["Marie /Lhotáková/", "F"], ["Jan /Lhoták/", "M"], // P0001–P0005
     ["Petr /Lhotský/", "M"], ["Dora /Lhotská/", "F"], // P0006, P0007: a couple of nothing
@@ -221,12 +222,24 @@ async function build(): Promise<Matrix> {
   await by("family", "add", "--partner", "P16", "--partner", "P17", "--child", "P18"); // F0007
   await by("event", "add", "F7", "MARR", "--date", "1890", "--place", "Lhota"); // E0014
   await by("event", "add", "P9", "BIRT", "--date", "1830"); // E0015
+  // couples without children: everything of a couple; a divorce a record gives; a divorce alone
+  for (const [n, s] of [["Norbert /Lhotický/", "M"], ["Hedvika /Lhotická/", "F"], ["Ota /Lhotovský/", "M"], ["Irma /Lhotovská/", "F"], ["Emil /Lhotinský/", "M"], ["Olga /Lhotinská/", "F"]] as const) await by("person", "add", n, "--sex", s); // P0019–P0024
+  await by("family", "add", "--partner", "P19", "--partner", "P20"); // F0008
+  await by("event", "add", "F8", "MARR", "--date", "1901", "--place", "Lhota", "--with", "witness:Václav Lhotický", "--cite", "S5", "--status", "lead"); // E0016
+  await by("event", "add", "F8", "DIV", "--date", "1909"); // E0017
+  await by("note", "add", "F8", "Bydleli u mlýna.");
+  await by("family", "add", "--partner", "P21", "--partner", "P22"); // F0009
+  await by("event", "add", "F9", "MARR", "--date", "1903"); // E0018
+  await by("event", "add", "F9", "DIV", "--date", "1911", "--cite", "S4"); // E0019
+  await by("family", "add", "--partner", "P23", "--partner", "P24"); // F0010
+  await by("event", "add", "F10", "DIV", "--date", "1912"); // E0020
   // what the app keeps itself, written by its first send: the files, the stories, a contact, a house
   let t = given(w);
   const h = /^1 _STROM_HEAD (\S+)/mu.exec(t)![1]!;
   markServedWithMedia(w.cwd, h);
   t = add("P0001", [obje(1, "s0001.jpg", "Josef.jpg", ["_STROM_KIND photo"]), obje(1, "grey.jpg", "list.jpg"), "1 _STORY", "2 TYPE vypraveni", "2 TEXT Josef byl tkadlec."].join("\n"))(t);
   t = add("F0001", [obje(1, "base420.jpg", "svatba.jpg", ["_PRIM Y"]), obje(1, "base444.jpg", "pozvanka.jpg"), "1 _STORY", "2 TYPE vypraveni", "2 TEXT Vzali se ve Lhotě."].join("\n"))(t);
+  t = add("F0008", [obje(1, "restart.jpg", "oddaci.jpg", ["_PRIM Y"]), "1 _STORY", "2 TYPE vypraveni", "2 TEXT Potkali se na pouti."].join("\n"))(t);
   t = add("P0005", "1 EMAIL jan@@example.org")(t);
   t = add("P0015", "1 OCCU švadlena")(t);
   t = t.replace(/\n(?=0 TRLR)/u, "\n0 @H1@ _HOUSE\n1 PLAC Lhota\n1 _NUM čp. 21\n1 NAME U Lhotáků\n" + `${LIST(0, false)}\n`);
@@ -445,7 +458,7 @@ async function weddingAgain({ w, text, intake }: Matrix): Promise<Matrix> {
 const H1 = (t: string) => t.replace(/\n0 @H1@ _HOUSE(?:\n[1-9][^\n]*)*/u, "");
 // What is not so on purpose, or was so before these rules (1.45.0 the same) and only says more, loses nothing:
 /** A part of a fact taken off and put back is an edit and an edit back: the fact stands and cites the app's sync from then on. */
-const EDITED = [{ rules: /^(twice )?(sent|again|back|backAgain)$|^undoBack$/u, lines: /^P0002 events E000[45] citations #1 .*"source":"S0005"/u, why: "an edit of a value of the app cites its sync, the edit back too (the undo takes it off again)" }];
+const EDITED = [{ rules: /^(twice )?(sent|again|back|backAgain)$|^undoBack$/u, lines: /^P0002 events E000[45] citations #1 .*"source":"S0006"/u, why: "an edit of a value of the app cites its sync, the edit back too (the undo takes it off again)" }];
 /** A source cited again after it was taken off reads as the person's own reading of the record: noted at it, the research is to read it. */
 const READ = [{ rules: /./u, lines: /^(S0003 notes #1|T000[1-4]) /u, why: "a citation the user gives a record is a reading of theirs: a note at the source, tasks to verify it" }];
 /** A source is the research's: the app taking it out with every citation is said, never written. */
@@ -506,8 +519,15 @@ export const ROWS: Row[] = [
   // people
   { what: "someone without a family", off: withoutPerson("P0005") },
   { what: "a child of a family", off: withoutPerson("P0010") },
-  // (the person alone: their childless marriage stays with the one left, spouse unknown — a record may prove it)
+  // (their marriage without children goes with them, as in the app; one a record gives: with the answer about them)
   { what: "a partner without children", off: withoutPerson("P0012") },
+  // (its photo stays with the withdrawn couple, as a removed person's files with them: out of the file, back with it)
+  { what: "a partner without children, with a wedding, a divorce, a note, a story and a photo", off: withoutPerson("P0020") },
+  { what: "a partner without children, with a divorce alone", off: withoutPerson("P0024") },
+  { what: "a second wife without children", off: withoutPerson("P0013") },
+  { what: "a partner without children, the wedding a record gives", off: withoutPerson("P0015"), asks: 1 },
+  { what: "a partner without children, the divorce a record gives", off: withoutPerson("P0021"), asks: 1 },
+  { what: "a man of two marriages, the second without children", off: withoutPerson("P0001"), asks: 1 },
   { what: "a mother with her family", off: withoutPerson("P0002"), asks: 1 },
   { what: "someone a record gives", off: withoutPerson("P0003"), asks: 1 },
   // two deletions of one send
@@ -516,6 +536,9 @@ export const ROWS: Row[] = [
   { what: "a child and the partnership of its parents", off: (t) => noCouple("F0001")(off("F0001", /^1 CHIL @P0004@/u)(t)), olderAsks: 3, but: FILES },
   { what: "a wedding and a divorce of one couple", off: off("F0004", /^1 MARR/u, /^1 DIV/u), olderAsks: 2 },
   { what: "someone, and a couple of others", off: (t) => withoutRecord("F0002")(withoutPerson("P0012")(t)) },
+  { what: "both of a couple without children", off: (t) => withoutPerson("P0012")(withoutRecord("P0011")(t).replace("\n1 HUSB @P0011@", "")) },
+  { what: "a partner without children, and their wedding", off: (t) => withoutPerson("P0012")(off("F0004", /^1 MARR/u)(t)) },
+  { what: "a father and his only child", off: (t) => withoutPerson("P0016")(withoutPerson("P0018")(t)) },
   { what: "a partner of parents, and the birth of the other", off: (t) => off("P0009", /^1 BIRT/u)(withoutPartner("F0003", "P0008")(t)), olderAsks: 1 },
 ];
 
@@ -556,12 +579,18 @@ export const TAKES: Record<string, string[]> = {
   "the only child: both parents off it": ["F0003 children #1"],
   "someone without a family": ["P0005 names #1", "P0005 events E0008", "P0005"],
   "a child of a family": ["P0010 names #1", "P0010"],
-  "a partner without children": ["P0012 names #1", "P0012"],
+  "a partner without children": ["F0004 events E0010 citations #1", "F0004 events E0010", "F0004 events E0011", "F0004", "P0012 names #1", "P0012"],
+  "a partner without children, with a wedding, a divorce, a note, a story and a photo": ["F0008 events E0016 citations #1", "F0008 events E0016 participants #1", "F0008 events E0016", "F0008 events E0017", "F0008 notes #1", "F0008", "P0020 names #1", "P0020"],
+  "a partner without children, with a divorce alone": ["F0010 events E0020", "F0010", "P0024 names #1", "P0024"],
+  "a second wife without children": ["F0005 events E0012", "F0005", "P0013 names #1", "P0013"],
+  "both of a couple without children": ["F0004 events E0010 citations #1", "F0004 events E0010", "F0004 events E0011", "F0004", "P0011 names #1", "P0011", "P0012 names #1", "P0012"],
+  "a partner without children, and their wedding": ["F0004 events E0010 citations #1", "F0004 events E0010", "F0004 events E0011", "F0004", "P0012 names #1", "P0012"],
+  "a father and his only child": ["F0007 children #1", "F0007 events E0014", "F0007", "P0016 names #1", "P0016", "P0018 names #1", "P0018"],
   "the only child off its parents, and their marriage": ["F0007 children #1", "F0007 events E0014", "F0007"],
-  "the same, the wedding there once more from before 1.46.0, taken back": ["F0007 children #1", "F0007 events E0018", "F0007"],
+  "the same, the wedding there once more from before 1.46.0, taken back": ["F0007 children #1", "F0007 events E0023", "F0007"],
   "a child and the partnership of its parents": ["F0001 children #2", "F0001 events E0009 citations #1", "F0001 events E0009 participants #1", "F0001 events E0009", "F0001 notes #1", "F0001", "I0004 links #1", "I0004", "I0005 links #1", "I0005", "+ F0001"],
   "a wedding and a divorce of one couple": ["F0004 events E0010 citations #1", "F0004 events E0010", "F0004 events E0011"],
-  "someone, and a couple of others": ["F0002", "P0012 names #1", "P0012"],
+  "someone, and a couple of others": ["F0002", "F0004 events E0010 citations #1", "F0004 events E0010", "F0004 events E0011", "F0004", "P0012 names #1", "P0012"],
   "a partner of parents, and the birth of the other": ["F0003", "P0009 events E0015", "+ F0003"],
 };
 
