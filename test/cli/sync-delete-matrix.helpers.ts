@@ -151,7 +151,8 @@ const eachChild = (r: string): string[] => {
  * research's export back proves nothing of the app's.
  */
 export function asApp(t: string): string {
-  let all = records(t.replace(/\n+$/u, "")).map(appRecord).flatMap((r) => (/^0 @[^@]+@ FAM/u.test(r) ? eachChild(r) : [r]));
+  // (a military service named in English whatever language the app runs in)
+  let all = records(t.replace(/\n+$/u, "").replace(/^2 TYPE Vojenská služba$/gmu, "2 TYPE Military service")).map(appRecord).flatMap((r) => (/^0 @[^@]+@ FAM/u.test(r) ? eachChild(r) : [r]));
   const isFam = (r: string) => /^0 @[^@]+@ FAM/u.test(r);
   const alone = (r: string) => (r.match(/\n1 (?:HUSB|WIFE) /gu) ?? []).length < 2;
   const fams = all.filter(isFam).map((r) => r.replace(/\n1 REFN [^\n]*(?:\n2 [^\n]*)*/gu, ""));

@@ -195,6 +195,8 @@ export interface SSource {
    * its own that one (as an older strom read it), no page the user wrote.
    */
   citedPage?: string;
+  /** The page of its first citation in the file, whoever cites it (a person's name, a couple too): the app's page of a source with none. */
+  firstPage?: string;
   /** The folio or page as the book numbers it (_STROM_FOLIO; the app's JSON `folio`). */
   folio?: string;
   /** The image number(s) (_STROM_IMAGE; the app's JSON `image`). */
@@ -1455,6 +1457,12 @@ export function readGedcom(text: string, lang = "en", opts: ReadOptions = {}): S
     },
   );
   citedDetails(sources, [...persons.values()].flatMap((p) => p.facts).concat(families.flatMap((f) => f.facts)));
+  // the first page in the order of the file, a name's and the couple's own citations too: the one the app takes (1223 E6)
+  const citing = records.filter((r) => r.tag === "INDI" || r.tag === "FAM").flatMap((r) => r.children.flatMap((c) => (c.tag === "SOUR" ? [c] : c.tag === "OBJE" ? [] : children(c, "SOUR"))));
+  for (const c of citing.map(cite)) {
+    const s = c?.page ? sources.get(c.source) : undefined;
+    if (s && s.firstPage === undefined) s.firstPage = c!.page!;
+  }
   // the order of each person's families (spec 152): their FAMS as the file gives them, by the partners; the user's
   // order by hand only of a Strom file (its 1 _STROM_FAMS_ORDER MANUAL)
   const famPartners = new Map(families.filter((f) => f.xref).map((f) => [f.xref!, f.partners]));
@@ -4465,6 +4473,8 @@ function factsBack(tree: Tree, incoming: Snapshot, held: () => Snapshot | undefi
   const all = new Map<string, Person | Family>();
   for (const x of found) all.set(x.rec.id, withEvent(all.get(x.rec.id) ?? x.rec, x.id, off.get(x.id)!));
   const [now, then] = [snapshotOfTree(tree), snapshotOfTree(withBack(tree, new Set(), all))];
+  // (each in the research's shape: the christening of an adult the app keeps as a baptism is that very fact — 1223 E5)
+  sameFactShapes(incoming, [then]);
   const factsOf = (s: Snapshot, rec: Person | Family) => (rec.type === "person" ? s.persons.get(rec.id) : s.families.find((f) => f.xref === rec.id))?.facts ?? [];
   const changes: Change[] = [];
   for (const x of found) {
@@ -4710,6 +4720,8 @@ function planned(
   // _STROM_SINCE stands on its own: a copy the app set back to its state before a load says no _STROM_HEAD (found on
   // Mac: an occupation edited after it added as a second one, two edits left "to pick" with nothing to pick)
   const since = !sentAgain ? timed("since", () => sinceBase(tree, incoming)) : undefined;
+  // …its facts in the research's shape too, as the file's (below): else the same fact is two (1223 E3, E5)
+  if (since) sameFactShapes(since, [ours]);
   // a send taken back, sent again: what it took away it takes away again, whatever the window has seen since (found on
   // Mac: the removal undone, sent again — "applied 0", the person kept as one the window never had)
   const again = sentAgain ? removalsOf(tree, incoming.again!) : new Set<string>();
@@ -4948,7 +4960,22 @@ function planned(
   const factsDiff = (owner: { person?: string; family?: string; partners?: string[]; name?: string }, inc: SFact[], our: SFact[], was: SFact[] | undefined, isOurs: boolean, famCites?: SCite[], theirSaid = "") => {
     const ourKeys = new Set(our.map(factKey));
     const baseKeys = new Set((was ?? []).map(factKey));
-    const incKeys = new Set(inc.map(factKey));
+    /**
+     * A fact of the file that by its number (`2 _STROM_EID`) is one of the research's, edited in the app so that it says
+     * the same as another of the kind (two burials, one with a day alone: the day taken off) — or the one of the two
+     * given back what it said: that fact as the research has it now, and as the app was given it. Paired by what it
+     * says it would be its twin, the edit lost in silence and its sources the twin's (1223 E1).
+     */
+    const twins = new Map<SFact, { mine: SFact; given: SFact }>();
+    for (const f of was ? inc : []) {
+      const mine = f.eid ? our.find((o) => o.id === f.eid) : undefined;
+      if (!mine || kindOf(mine.kind) !== kindOf(f.kind) || factKey(mine) === factKey(f)) continue;
+      const given = was!.find((b) => (b.id ?? b.eid) === f.eid);
+      if (!given || factKey(given) !== factKey(mine)) continue;
+      if (our.some((o) => o !== mine && [factKey(f), factKey(mine)].includes(factKey(o)))) twins.set(f, { mine, given });
+    }
+    const edited = new Set([...twins.values()].map((x) => x.given));
+    const incKeys = new Set(inc.filter((f) => !twins.has(f)).map(factKey));
     const used = new Set<string>();
     const partsOf = (facts: SFact[] | undefined) => (facts ?? []).flatMap((fact) => (fact.parts ?? []).map((part) => ({ fact, part })));
     const [ourParts, baseParts, incParts] = [partsOf(our), partsOf(was), partsOf(inc)];
@@ -5229,7 +5256,8 @@ function planned(
     const mainsOff: SFact[] = [];
     for (const f of inc) {
       const k = factKey(f);
-      if (ourKeys.has(k)) {
+      const twin = twins.get(f);
+      if (ourKeys.has(k) && !twin) {
         // the research has it: what the file says of it besides (its cause, age, house) may be the user's — paired
         // with the same details first (one lived in several houses of a place: each its own fact)
         const sameDetails = (a: SFact, b: SFact) => {
@@ -5274,7 +5302,7 @@ function planned(
       }
       const marked = readsMain ? (f.cites ?? []).find((c) => c.main) : undefined;
       if (marked && !retractedGiven(k) && was?.find((b) => factKey(b) === k)?.cites?.find((c) => c.main)?.source !== (sources.get(marked.source) ?? marked.source)) mainsOff.push(f);
-      const less = our.find((o) => knowsMore(o, f));
+      const less = twin ? (knowsMore(twin.mine, f) ? twin.mine : undefined) : our.find((o) => knowsMore(o, f));
       if (less) {
         // the file knows less of it (the date lost on the way) — or, against what the app was given, the user took a
         // part of it off, the fact itself kept (B-1, found with the app's 3.11.0-beta.2: a proven death's date taken off,
@@ -5292,7 +5320,7 @@ function planned(
         }
         continue;
       }
-      if (was && baseKeys.has(k)) {
+      if (was && baseKeys.has(k) && !twin) {
         // as it was given: the research took it back since — what the user changed of it is said, nothing written
         const gave = retractedGiven(k);
         if (gave) {
@@ -5328,9 +5356,9 @@ function planned(
       const kind = kindOf(f.kind);
       // an edit of a fact there is one of: what it was; of a fact there may be more of (an occupation, a residence):
       // the one of its kind the file no longer has, as it was given — the only one, else the one it shares most with
-      const before = ONE.has(kind) ? (was ?? our).find((b) => kindOf(b.kind) === kind && !incKeys.has(factKey(b)) && !used.has(factKey(b))) : was ? editOf(f, was, inc, our) : undefined;
-      if (before) used.add(factKey(before));
-      const mine = before ? our.find((o) => kindOf(o.kind) === kind && (was ? factKey(o) === factKey(before) : true)) : undefined;
+      const before = twin ? twin.given : ONE.has(kind) ? (was ?? our).find((b) => kindOf(b.kind) === kind && !incKeys.has(factKey(b)) && !used.has(factKey(b))) : was ? editOf(f, was, inc, our) : undefined;
+      if (before && !twin) used.add(factKey(before));
+      const mine = twin ? twin.mine : before ? our.find((o) => kindOf(o.kind) === kind && (was ? factKey(o) === factKey(before) : true)) : undefined;
       // an edit of a fact of a kind there may be more of, whose value the research changed since it was given (a send
       // taken back put its own back): the one the research has in its place, the user's to decide — never a fact beside
       // it (found on Mac: two occupations after an undo, the app showing one)
@@ -5397,7 +5425,7 @@ function planned(
           const eid = b.id ?? b.eid;
           const now = our.find((o) => !!o.id && factKey(o) === factKey(b)) ?? (eid ? our.find((o) => o.id === eid) : undefined);
           if (!now || incKeys.has(factKey(b)) || incKeys.has(factKey(now)) || used.has(factKey(b)) || used.has(factKey(now)) || inc.some((x) => !!x.eid && x.eid === now.id)) continue;
-          if (keptOnce(owner, b, inc) || !appHolds(b, !!owner.family)) continue;
+          if (keptOnce(owner, b, inc, incoming.fields ? was : []) || !appHolds(b, !!owner.family)) continue;
           const key = seenFact(owner.family ? famKey(owner.partners ?? []) : (owner.person ?? ""), b);
           // a kind of fact the file has nowhere is one the app does not keep — unless a file of its own had this very one, or it is an app that keeps them all (_STROM_FIELDS)
           if (!(owner.family ? carriedFam : carried).has(kindOf(b.kind)) && !since && !sentIt("facts", key) && !(incoming.appTree && (incoming.fields || APP_KEEPS.has(b.kind)))) continue;
@@ -5405,7 +5433,7 @@ function planned(
           asGiven.set(changes.at(-1)!, { key, fact: b });
           continue;
         }
-        if (!incKeys.has(factKey(b)) && !used.has(factKey(b)) && (owner.family ? carriedFam : carried).has(kindOf(b.kind)) && ourKeys.has(factKey(b)) && !keptOnce(owner, b, inc) && !!appHolds(b, !!owner.family))
+        if (!edited.has(b) && !incKeys.has(factKey(b)) && !used.has(factKey(b)) && (owner.family ? carriedFam : carried).has(kindOf(b.kind)) && ourKeys.has(factKey(b)) && !keptOnce(owner, b, inc, incoming.fields ? was : []) && !!appHolds(b, !!owner.family))
           push({ kind: "fact.gone", ...gone(had("facts", seenFact(owner.family ? famKey(owner.partners ?? []) : (owner.person ?? ""), b)) || (!!b.id && again.has(b.id))), ...owner, was: b });
       }
   };
@@ -7661,7 +7689,7 @@ function planSources(tree: Tree, incoming: Snapshot, ours: Snapshot, base: Snaps
       const set = mine.recordset ? tree.get<RecordSet>(mine.recordset) : undefined;
       const was = {
         text: [b.text, o?.text, mine.transcript],
-        page: [b.page, b.pageLine, b.citedPage, o?.page, o?.pageLine, o?.citedPage, mine.locator, composedPage(mine, tree.lang), ...cited],
+        page: [b.page, b.pageLine, b.citedPage, b.firstPage, o?.page, o?.pageLine, o?.citedPage, o?.firstPage, mine.locator, composedPage(mine, tree.lang), ...cited],
         folio: [b.folio, o?.folio, mine.folio],
         image: [b.image, o?.image, sourceImage(mine, (id) => tree.get<Media>(id))?.value],
         callNumber: [b.callNumber, o?.callNumber, sourceCallNumber(mine, set)],
@@ -7793,9 +7821,18 @@ function researchPlaces(tree: Tree): Map<string, Place> {
  */
 const UNION_KINDS = new Set(["MARR", "DIV"]);
 
-export function keptOnce(owner: { family?: string }, gone: SFact, file: SFact[]): boolean {
+/**
+ * …so is one missing beside the one the app did have (`given`: the couple's facts as it was given them): of several the
+ * app takes the first with a day or a place, else the first (its parser's isFactUnionRecord). Only that one can be
+ * deleted there — the wedding taken off asks about it alone, never about one the app never showed (1223 E2). An app that
+ * does not say what its file carries: none given, each missing is said.
+ */
+export function keptOnce(owner: { family?: string }, gone: SFact, file: SFact[], given: SFact[]): boolean {
   const kind = kindOf(gone.kind);
-  return !!owner.family && UNION_KINDS.has(kind) && file.some((f) => kindOf(f.kind) === kind);
+  if (!owner.family || !UNION_KINDS.has(kind)) return false;
+  if (file.some((f) => kindOf(f.kind) === kind)) return true;
+  const all = given.filter((f) => kindOf(f.kind) === kind);
+  return all.length > 1 && (all.find((f) => f.date || f.place) ?? all[0]) !== gone;
 }
 
 /**
@@ -11799,7 +11836,9 @@ function ownerSays(tree: Tree, snap: Snapshot, x: Conflict): boolean | undefined
   const value = x.claims[1]!.value;
   if (x.fact === "NAME") return "names" in own && own.names.some((n) => nameKey(n) === nameKey(value));
   if (x.fact === "SEX") return "sex" in own && own.sex === value;
-  return own.facts.some((f) => kindOf(f.kind) === kindOf(x.fact!) && (claimValue(f) === value || !!f.parts?.some((p) => partText(p, snap) === value)));
+  // the very fact asked about, where the file numbers it: another of the kind may say the same (1223 E1)
+  const numbered = x.edit?.event ? own.facts.filter((f) => (f.eid ?? f.id) === x.edit!.event) : [];
+  return (numbered.length ? numbered : own.facts).some((f) => kindOf(f.kind) === kindOf(x.fact!) && (claimValue(f) === value || !!f.parts?.some((p) => partText(p, snap) === value)));
 }
 
 function conflictOfEdit(tree: Tree, applied: Applied[], owner: string, fact: string, title: string, claims: Conflict["claims"], edit?: Conflict["edit"], parents?: Conflict["parents"], primary?: true, gone?: ConflictGone, older?: Conflict["older"]): { was?: string; open?: string } {
