@@ -4256,13 +4256,16 @@ function putBack(tree: Tree, incoming: Snapshot): Change[] {
     });
 }
 
+// What a question's decision took away is kept with it (gone.back, alongBack, edit.became, parents.at) until the
+// research's side puts it back: decided again in words, with no side taken, it is away still.
+
 /** What the newest taking away of a couple did (a send, the person's decision, the deletions answered at once), and the sync (I…) it was. */
 function coupleRemoval(tree: Tree, family: string): { by?: string; applied: Applied[] } | undefined {
   const all: { at: string; by?: string; applied: Applied[] }[] = [];
   for (const i of tree.list<SyncInput>("input")) if (i.sync && !i.sync.undone) all.push({ at: i.created, by: i.id, applied: i.sync.applied });
   for (const x of tree.list<Conflict>("conflict"))
-    if (x.state === "resolved" && x.taken === "user" && x.gone?.what === "couple" && x.gone.ref === family && x.gone.back) all.push({ at: x.decidedAt ?? x.updated, applied: JSON.parse(x.gone.back) as Applied[] });
-    else if (x.state === "resolved" && x.taken === "user" && x.alongBack) all.push({ at: x.decidedAt ?? x.updated, applied: JSON.parse(x.alongBack) as Applied[] });
+    if (x.state === "resolved" && x.taken !== "research" && x.gone?.what === "couple" && x.gone.ref === family && x.gone.back) all.push({ at: x.decidedAt ?? x.updated, applied: JSON.parse(x.gone.back) as Applied[] });
+    else if (x.state === "resolved" && x.taken !== "research" && x.alongBack) all.push({ at: x.decidedAt ?? x.updated, applied: JSON.parse(x.alongBack) as Applied[] });
   for (const run of deletionRuns(tree)) all.push({ at: run.at, applied: run.applied });
   return all.filter((x) => x.applied.some((a) => a.do === "family.couple" && a.id === family)).sort((a, b) => b.at.localeCompare(a.at) || (b.by ?? "").localeCompare(a.by ?? ""))[0];
 }
@@ -4271,7 +4274,7 @@ function coupleRemoval(tree: Tree, family: string): { by?: string; applied: Appl
 function partnerPlace(tree: Tree, family: string, partner: string): { at: number; husb?: string } | undefined {
   const all: { at: string; applied: Applied[] }[] = [
     ...tree.list<SyncInput>("input").flatMap((i) => (i.sync && !i.sync.undone ? [{ at: i.created, applied: i.sync.applied }] : [])),
-    ...tree.list<Conflict>("conflict").flatMap((x) => (x.state === "resolved" && x.taken === "user" && x.gone?.what === "partner" && x.gone.back ? [{ at: x.decidedAt ?? x.updated, applied: JSON.parse(x.gone.back) as Applied[] }] : [])),
+    ...tree.list<Conflict>("conflict").flatMap((x) => (x.state === "resolved" && x.taken !== "research" && x.gone?.what === "partner" && x.gone.back ? [{ at: x.decidedAt ?? x.updated, applied: JSON.parse(x.gone.back) as Applied[] }] : [])),
     ...deletionRuns(tree),
   ];
   for (const run of all.sort((a, b) => b.at.localeCompare(a.at)))
@@ -4291,9 +4294,9 @@ function partnerPlace(tree: Tree, family: string, partner: string): { at: number
 function childPlace(tree: Tree, family: string, child: string): { at?: number } | undefined {
   const all: { at: string; applied: Applied[] }[] = [
     ...tree.list<SyncInput>("input").flatMap((i) => (i.sync && !i.sync.undone ? [{ at: i.created, applied: i.sync.applied }] : [])),
-    ...tree.list<Conflict>("conflict").flatMap((x) => (x.state === "resolved" && x.taken === "user" && x.gone?.what === "child" && x.gone.back ? [{ at: x.decidedAt ?? x.updated, applied: JSON.parse(x.gone.back) as Applied[] }] : [])),
+    ...tree.list<Conflict>("conflict").flatMap((x) => (x.state === "resolved" && x.taken !== "research" && x.gone?.what === "child" && x.gone.back ? [{ at: x.decidedAt ?? x.updated, applied: JSON.parse(x.gone.back) as Applied[] }] : [])),
     // (theirs by the user's word: moved to the parents they said)
-    ...tree.list<Conflict>("conflict").flatMap((x) => (x.state === "resolved" && x.taken === "user" && x.parents?.at !== undefined ? [{ at: x.decidedAt ?? x.updated, applied: [{ do: "child.remove" as const, id: x.parents.from, before: JSON.stringify({ person: x.parents.child, at: x.parents.at }) }] }] : [])),
+    ...tree.list<Conflict>("conflict").flatMap((x) => (x.state === "resolved" && x.taken !== "research" && x.parents?.at !== undefined ? [{ at: x.decidedAt ?? x.updated, applied: [{ do: "child.remove" as const, id: x.parents.from, before: JSON.stringify({ person: x.parents.child, at: x.parents.at }) }] }] : [])),
     ...deletionRuns(tree),
   ];
   const went = all
@@ -4385,11 +4388,11 @@ function couplesBack(tree: Tree, incoming: Snapshot): Change[] {
 function takenOff(tree: Tree): { off: Map<string, string>; instead: Map<string, string> } {
   const all: { at: string; applied: Applied[] }[] = [
     ...tree.list<SyncInput>("input").flatMap((i) => (i.sync && !i.sync.undone ? [{ at: i.created, applied: i.sync.applied }] : [])),
-    ...tree.list<Conflict>("conflict").flatMap((x) => (x.state === "resolved" && x.taken === "user" ? [x.gone?.back, x.alongBack].filter((b) => !!b).map((b) => ({ at: x.decidedAt ?? x.updated, applied: JSON.parse(b!) as Applied[] })) : [])),
+    ...tree.list<Conflict>("conflict").flatMap((x) => (x.state === "resolved" && x.taken !== "research" ? [x.gone?.back, x.alongBack].filter((b) => !!b).map((b) => ({ at: x.decidedAt ?? x.updated, applied: JSON.parse(b!) as Applied[] })) : [])),
     ...deletionRuns(tree),
   ];
   for (const x of tree.list<Conflict>("conflict"))
-    if (x.state === "resolved" && x.taken === "user" && x.edit?.became) all.push({ at: x.decidedAt ?? x.updated, applied: [{ do: "event.retract", id: x.edit.event, before: x.edit.became.was }, { do: "event.add", id: x.edit.became.id, before: x.edit.event }] });
+    if (x.state === "resolved" && x.taken !== "research" && x.edit?.became) all.push({ at: x.decidedAt ?? x.updated, applied: [{ do: "event.retract", id: x.edit.event, before: x.edit.became.was }, { do: "event.add", id: x.edit.became.id, before: x.edit.event }] });
   const off = new Map<string, string>();
   const instead = new Map<string, string>();
   for (const run of all.sort((a, b) => a.at.localeCompare(b.at)))
@@ -11173,7 +11176,7 @@ export function takeSide(tree: Tree, x: Conflict, side: "user" | "research", rea
     // (and their marriages without children)
     if (leaves) done.push(...takeCouplesOf(tree, leaves, why));
     if (done.length) update<Conflict>(tree, x.id, "conflict", (c) => ({ ...c, alongBack: JSON.stringify(done) }), { op: "conflict.edit", summary: `${x.id} what went with them taken away` });
-  } else if (side === "research" && x.taken === "user" && x.alongBack) {
+  } else if (side === "research" && x.alongBack) {
     undoSteps(tree, JSON.parse(x.alongBack) as Applied[], `decided again (${x.id}): ${reason}`);
     update<Conflict>(tree, x.id, "conflict", ({ alongBack: _b, ...c }) => c as Conflict, { op: "conflict.edit", summary: `${x.id} what went with them back` });
   }
@@ -11190,7 +11193,7 @@ function tookSide(tree: Tree, x: Conflict, side: "user" | "research", reason: st
       update<Conflict>(tree, x.id, "conflict", (c) => ({ ...c, gone: { ...c.gone!, back: JSON.stringify(done) } }), { op: "conflict.edit", summary: `${x.id} ${gone.what} of ${what} taken away` });
       return done.length ? `${gone.what} of ${what} taken away` : `${gone.what} of ${what} not in the research any more`;
     }
-    if (x.taken !== "user" || !gone.back) return undefined;
+    if (!gone.back) return undefined;
     undoSteps(tree, JSON.parse(gone.back) as Applied[], `decided again (${x.id}): ${reason}`);
     update<Conflict>(tree, x.id, "conflict", (c) => {
       const { back: _b, ...left } = c.gone!;
@@ -11253,7 +11256,7 @@ function tookSide(tree: Tree, x: Conflict, side: "user" | "research", reason: st
     retractPerson(tree, p.id, `decided again (${x.id}): ${reason}`);
     return `${p.id} removed`;
   }
-  if (side === "research" && x.taken === "user" && x.edit?.became) {
+  if (side === "research" && x.edit?.became) {
     // decided again: the research's fact as it was, the user's no more
     const { became } = x.edit;
     if (!eventById(tree, x.edit.event)?.retracted) return undefined;

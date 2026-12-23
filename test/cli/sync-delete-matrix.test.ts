@@ -3,9 +3,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { hasGit } from "../helpers.ts";
 import { notesHome, readGedcom, saidIn, snapshotOfTree } from "../../src/core/sync.ts";
-import type { Task } from "../../src/core/model.ts";
+import type { Conflict, Person, Task } from "../../src/core/model.ts";
 import { Tree } from "../../src/core/tree.ts";
-import { asApp, changed, copyOf, given, head, inRecord, matrix, off, on, open, PERSON, runs, send, state, waits, withoutRecord } from "./sync-delete-matrix.helpers.ts";
+import { asApp, changed, copyOf, given, head, inRecord, matrix, off, on, open, PERSON, ROWS, runs, send, state, waits, withoutRecord } from "./sync-delete-matrix.helpers.ts";
 
 runs(0, 4);
 
@@ -115,5 +115,64 @@ test("a source nothing cites, deleted in the app: it stays and the send says so,
     assert.deepEqual(state(w), was);
   } finally {
     w.cleanup();
+  }
+});
+
+test("a question of each kind: closed by putting the thing back the open tasks stay as they were, decided in words with no side taken they are to look at again", { skip: !hasGit, timeout: 300_000 }, async () => {
+  const row = (what: string) => ROWS.find((r) => r.what === what)!.off;
+  const kinds = [
+    ["gone", row("a couple a record gives")],
+    ["edit", row("the date of a birth a record gives")],
+    ["parents", row("one parent off a child")],
+  ] as const;
+  const { w: first, text, intake } = await matrix();
+  try {
+    for (const [kind, deleted] of kinds) {
+      const w = copyOf(first);
+      try {
+        await w.ok(["task", "add", "Projít rodinu Lhotákových", "--level", "link", "--where", "matrika Lhota", "--why", "doloží rok", "--done-when", "zápis nalezen", ...open(w).list<Person>("person").flatMap((p) => ["--about", p.id])]);
+        const reviews = () => open(w).list<Task>("task").filter((t) => t.review).length;
+        const gone = await send(w, on(deleted(text), intake));
+        const asked = waits(w).filter((x) => x[kind]);
+        assert.ok(asked.length > 0, `${kind}: asked about`);
+        const back = await send(w, on(text, gone.intake));
+        assert.deepEqual(waits(w).filter((x) => x[kind]), [], `${kind}: put back`);
+        assert.equal(reviews(), 0, `${kind}: put back`);
+        await send(w, on(deleted(text), back.intake));
+        const x = waits(w).find((c) => c[kind])!;
+        await w.ok(["conflict", "resolve", x.id, "--resolution", "zatím nerozhodnuto", "--reasoning", "chybí zápis"], PERSON);
+        assert.equal(open(w).get<Conflict>(x.id)!.taken, undefined);
+        assert.equal(reviews(), 1, `${kind}: decided in words`);
+      } finally {
+        w.cleanup();
+      }
+    }
+  } finally {
+    first.cleanup();
+  }
+});
+
+test("a deletion confirmed, then decided again in words: put back in the app or decided for the research, it is the very same fact again", { skip: !hasGit, timeout: 300_000 }, async () => {
+  const { w: first, text, intake } = await matrix();
+  const before = state(first);
+  try {
+    for (const how of ["app", "research"]) {
+      const w = copyOf(first);
+      try {
+        const gone = await send(w, on(off("P0001", /^1 BIRT/u)(text), intake));
+        const [x] = waits(w);
+        await w.ok(["conflict", "resolve", x!.id, "--take", "user", "--reasoning", "je to tak"], PERSON);
+        const away = state(w);
+        await w.ok(["conflict", "resolve", x!.id, "--resolution", "rok není jistý", "--reasoning", "dva zápisy", "--reason", "nový pohled"], PERSON);
+        assert.deepEqual(changed(away, state(w)), { gone: [], came: [] });
+        if (how === "app") await send(w, on(text, gone.intake));
+        else await w.ok(["conflict", "resolve", x!.id, "--take", "research", "--reasoning", "zápis platí", "--reason", "zpět"], PERSON);
+        assert.deepEqual(changed(before, state(w)), { gone: [], came: [] }, how);
+      } finally {
+        w.cleanup();
+      }
+    }
+  } finally {
+    first.cleanup();
   }
 });

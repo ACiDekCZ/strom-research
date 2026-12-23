@@ -153,8 +153,9 @@ function seen(tree: Tree, prev: AnyRecord | undefined, next: AnyRecord): void {
     }
     case "conflict": {
       const x = next as Conflict;
-      // (a question of an edit or a deletion of the app closed with no side taken — put back there — changed nothing: 1223 N4)
-      if (!x.taken && (x.gone || x.edit || x.parents)) return;
+      // (a question of an edit or a deletion of the app nobody decided, closed as the thing was put back there, changed
+      // nothing: 1223 N4; decided in words with no side taken is a decision — it has its time)
+      if (!x.decidedAt && (x.gone || x.edit || x.parents)) return;
       if (x.state === "resolved" && (prev as Conflict | undefined)?.state === "open") note(tree, { kind: "conflict", id: x.id });
       return;
     }
