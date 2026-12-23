@@ -302,6 +302,8 @@ async function build(): Promise<Matrix> {
   t = t.replace(/\n(?=0 TRLR)/u, "\n0 @H1@ _HOUSE\n1 PLAC Lhota\n1 _NUM čp. 21\n1 NAME U Lhotáků\n" + `${LIST(0, false)}\n`);
   t = inHead(t, "1 _STROM_LISTS Y");
   await send(w, t);
+  await by("source", "add", "Kronika obce Lhota", "--kind", "book", "--transcript", "O rodu Lhotáků nic."); // S0007: nothing cites it
+  t = t.replace(/\n(?=0 TRLR)/u, `\n${records(given(w)).find((x) => x.startsWith("0 @S0007@"))!}\n`);
   // the window loaded anew, everything in the research's own state, and one edit of it sent
   const now = head(w);
   markServedWithMedia(w.cwd, now);
@@ -608,6 +610,7 @@ export const ROWS: Row[] = [
   { what: "a citation", off: off("P0001", /^2 SOUR @S0003@/u), olderAsks: 2, but: READ },
   { what: "the citation of a wedding", off: off("F0008", /^2 SOUR @S0005@/u), olderAsks: 1 },
   { what: "a source with its citations", off: (t) => withoutRecord("S0003")(t.replace(/\n2 SOUR @S0003@(?:\n[3-9][^\n]*)*/gu, "")), but: SOURCE },
+  { what: "a source nothing cites", off: withoutRecord("S0007"), but: SOURCE },
   { what: "an e-mail", off: off("P0005", /^1 EMAIL/u), olderAsks: 1 },
   // files, stories, houses, lists
   { what: "a portrait", off: off("P0001", /^1 OBJE/u), but: FILES },

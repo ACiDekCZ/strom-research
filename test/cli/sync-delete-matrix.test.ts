@@ -57,3 +57,19 @@ test("a question of a deletion closed by putting the thing back leaves the open 
     w.cleanup();
   }
 });
+
+test("a source nothing cites, deleted in the app: it stays and the send says so, the next one says nothing", { skip: !hasGit, timeout: 180_000 }, async () => {
+  const { w, text, intake } = await matrix();
+  try {
+    const was = state(w);
+    const off = withoutRecord("S0007");
+    const gone = await send(w, on(off(text), intake));
+    assert.deepEqual(gone.changes.map((c) => [c.kind, c.action, c.code, c.sourceId]), [["source.retract", "report", "cite.sourceRemoved", "S0007"]]);
+    const again = await send(w, on(off(text), gone.intake));
+    assert.deepEqual(again.changes, []);
+    assert.deepEqual((await send(w, on(text, again.intake))).changes, []);
+    assert.deepEqual(state(w), was);
+  } finally {
+    w.cleanup();
+  }
+});

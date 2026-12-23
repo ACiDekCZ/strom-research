@@ -4830,6 +4830,14 @@ function planned(
                 : undefined;
     push({ kind: "source.retract", ...(why ? { action: "report" as const, code: "source.retract-skipped" as const, retractWhy: why } : { action: "user" as const }), sourceId: id, ...(s?.title ? { text: s.title } : {}) });
   }
+  // a source nothing cites, deleted in the app with no word of its own: it stays, and that is said by the send that lacks
+  // it first (one something cites is said at what cites it; what an earlier send left is tried again without its _STROM_SINCE)
+  if (incoming.appTree && !partial && !sentAgain && (incoming.since || !incoming.standsOn) && incoming.format === "gedcom")
+    for (const key of loaded()?.sources?.keys() ?? []) {
+      const s = key.startsWith("x:") ? undefined : tree.get<Source>(key);
+      if (s?.type !== "source" || s.retracted || inFile.has(key) || namedDeleted.has(key) || citedInFile({ ...loaded()!, sources: undefined }, new Map(), key)) continue;
+      push({ kind: "source.retract", action: "report", code: "cite.sourceRemoved", sourceId: key, text: s.title });
+    }
   const idOf = (key: string) => (key.startsWith("x:") ? key : (resolve(tree, key)?.id ?? key));
   // who the records name at a fact: the same person by their key or a name of theirs; the role "other" is any role
   // (the Strom app has no name for an informant or a midwife)
