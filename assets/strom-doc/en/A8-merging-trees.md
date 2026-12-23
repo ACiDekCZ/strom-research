@@ -633,15 +633,21 @@ decides about sending in step 6.
   5 new people, 2 other people changed, 3 couples, 4 sources.” A linking “?” is not a new person; a new couple is
   counted with its partners, and **Couples** are only the couple's own changes. Without an exact list the sentence
   stays with what the merge brought.
-- **Undo before sending:** the research gets nothing. **After sending:** the research does not delete people by
-  itself. The undo in the app also removes the people to whom the sending gave a research number (the number is not
-  an edit). The dialog says “The merge was sent to the research on {date}, so the research has its people. An undo in
-  the app does not remove them there.” and “In the app the undo happens at once. In the research one step in the
-  research’s terminal is needed:” with the command `strom sync undo I0042` and **Copy**; with a known input number
-  also **Take back in the research**, otherwise `I…` and where to find the number (`strom input list`). The notice
-  “Merge undone…” offers **Take back in the research**. Otherwise the dialog points to the help **A person removed in
-  the app** ([S2.6](S2-edits-from-the-app.md#S2.6)). Until then the research brings the people back with its next
-  version and the app offers them for removal.
+- **Undo before sending:** the research gets nothing. **After sending:** in the app it is undone at once, and what the
+  undo removes goes to the research with the next send as any other deletion
+  ([S2.6](S2-edits-from-the-app.md#S2.6)). The undo in the app also removes the people to whom the sending gave a
+  research number (the number is not an edit).
+  - The dialog says “The merge was sent to the research on {date}, so the research has its people. What the undo removes
+    in the app goes to the research with the next send: the research removes it too, or asks first – when a record
+    supports it, when it was changed there since, or when many people are missing at once.”
+  - The step in the terminal is only another option: “In the app the undo happens at once. The whole send can also be
+    taken back in one step in the research’s terminal:” with the command `strom sync undo I0042` and **Copy**; with a
+    known input number also **Take back in the research**, which the notice “Merge undone…” offers too. Without a known
+    number it shows `I…`, where to find the number (`strom input list`), and a link to the help **A person removed in
+    the app** ([S2.6](S2-edits-from-the-app.md#S2.6)).
+  - A research 1.45.0 or older does not remove the people by itself. The dialog says so (“An undo in the app does not
+    remove them there.”) and the step in the terminal is needed; until then the research brings the people back with
+    its next version and the app offers them for removal.
 - **Limits:**
   - a **New tree** from an import will not be linked to a research; writing into a new tree (a copy of the target with
     the import) is a copy without a research ([S1.10](S1-connecting-app-and-research.md#S1.10));
@@ -656,4 +662,4 @@ decides about sending in step 6.
   its own (an older tree, a tree written by hand, a Strom file): the merge creates one for it. The research holds such
   values as from a family tree, not as confirmed by a person ([S6.10](S6-tree-from-another-program.md#S6.10)).
 
-<!-- zdroj: app:debf50cc src/merge/ui.ts step6Research (mergeHold, unsentMerges), src/merge/research-hold.ts, research-marks.ts, same-people.ts · strings.ts mergeWizard.researchKept, resStep5, resPending, sendRes, keepLocal, notSent, resSendLead, resSendNote, resSent, resUndoStep, resUndoHelp, resUndoHelpLink, resComesBack, copy, resAgent, resOld, resNewTree, resSwap, resSwapBtn, resTwo, resSamePeople, modeNewDesc · src/help/topics.ts:38 HELP_LINKS.mergeUndoResearch = 'S2.6' · undoResearchStep (jen záznam I\d+) · research:src/commands/sync.ts:627 sync undo · spec 134 K9.1–K9.6 · app:7a317a1e resSendLeadList (134 V-N5) · 20fb4782 (134 V-N3: číslo výzkumu není úprava, resSent, resUndoStep) · fd794063, 023879dd src/ui/research-undo-step.ts (Kopírovat, undoStepInput, undoStepRun, hlášení odvolání) · f3c66503 (zápis do nového stromu = kopie bez výzkumu) · 3.33.0: app:46973902 src/merge/merged-import.ts, src/import-origin.ts · research:f19661bb (origin.import) -->
+<!-- zdroj: app:debf50cc src/merge/ui.ts step6Research (mergeHold, unsentMerges), src/merge/research-hold.ts, research-marks.ts, same-people.ts · strings.ts mergeWizard.researchKept, resStep5, resPending, sendRes, keepLocal, notSent, resSendLead, resSendNote, resSent, resUndoStep, resUndoHelp, resUndoHelpLink, resComesBack, copy, resAgent, resOld, resNewTree, resSwap, resSwapBtn, resTwo, resSamePeople, modeNewDesc · src/help/topics.ts:38 HELP_LINKS.mergeUndoResearch = 'S2.6' · undoResearchStep (jen záznam I\d+) · research:src/commands/sync.ts:627 sync undo · spec 134 K9.1–K9.6 · app:7a317a1e resSendLeadList (134 V-N5) · 20fb4782 (134 V-N3: číslo výzkumu není úprava, resSent, resUndoStep) · fd794063, 023879dd src/ui/research-undo-step.ts (Kopírovat, undoStepInput, undoStepRun, hlášení odvolání) · f3c66503 (zápis do nového stromu = kopie bez výzkumu) · 3.33.0: app:46973902 src/merge/merged-import.ts, src/import-origin.ts · research:f19661bb (origin.import) · app:7508fd23 src/merge/undo-view.ts undoResearchView (deletionsGo: resSentGoes, resUndoStepChoice; jinak resSent, resUndoStep, resComesBack), src/ui/deleted-things-ui.ts deletionsTakenByResearch (sync.deleted) -->

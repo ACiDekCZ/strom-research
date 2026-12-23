@@ -182,10 +182,14 @@ function readKept(kept: Map<string, { key: string; bytes: Buffer }>, file: strin
   return bytes;
 }
 
-export function readJson<T = unknown>(file: string): T {
-  const text = (readsKept ? readKept(readsKept, file) : readFileRetrying(file)).toString("utf8");
+/** `seen`: told of the very bytes the value was read of (which version of the file it is: core/tree.ts blobOf). */
+export function readJson<T = unknown>(file: string, seen?: (bytes: Buffer) => void): T {
+  const bytes = readsKept ? readKept(readsKept, file) : readFileRetrying(file);
+  const text = bytes.toString("utf8");
   try {
-    return JSON.parse(text) as T;
+    const value = JSON.parse(text) as T;
+    seen?.(bytes);
+    return value;
   } catch (err) {
     throw new Error(`invalid JSON in ${file}: ${(err as Error).message}`);
   }

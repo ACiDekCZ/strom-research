@@ -354,7 +354,14 @@ ukáže v přepínači stromů.
 - **Ovládání:** aplikace: přepínač stromů; panel výzkumu, řádek **Jinde**
 - **Platí od:** aplikace 3.13.1
 
-<!-- zdroj: app:src/research-others.ts ResearchTreeKind, OTHER_BRIDGES_TIMINGS · src/ui/research-others-ui.ts · strings.ts researchOthers.otherTreeLabel, researchOthers.offReconnect · CHANGELOG.cs.md 3.13.1 -->
+<!-- zdroj: research:aa9c7c45 src/cli/context.ts follow, src/cli/menu.ts goTo, src/commands/trees.ts stillHere, pack.ts · app:src/research-others.ts ResearchTreeKind, OTHER_BRIDGES_TIMINGS · src/ui/research-others-ui.ts · strings.ts researchOthers.otherTreeLabel, researchOthers.offReconnect · CHANGELOG.cs.md 3.13.1 -->
+- **Výzkum novější než 1.45.0, terminál:**
+  - nabídka `strom` i chat z ní pokračují ve stromu, který se v nabídce založil, zvolil, přesunul nebo rozbalil, ať se
+    `strom` spustil z jakékoli složky. Nabídka otevřená přímo pro jeden strom (`--tree`, `STROM_TREE`) u něj zůstane
+    a řekne to;
+  - příkaz pracuje se stromem podle `--tree`, pak `STROM_TREE`, pak složky, ve které se spustil, a teprve pak podle
+    volby `strom trees use`. Když ve složce platí jiný strom než zvolený, založený nebo rozbalený, `strom trees use`,
+    `strom init` a `strom unpack` to řeknou a uvedou, jak pracovat na tom druhém.
 
 <a id="S1.8"></a>
 ## S1.8 Data zůstávají na počítači

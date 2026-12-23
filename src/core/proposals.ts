@@ -46,7 +46,7 @@ export function proposalEvent(tree: Tree, c: Conflict): { owner: Person | Family
     }
     return undefined;
   };
-  return find(c.subject.map((s) => tree.get<Person | Family>(s))) ?? find([...tree.list<Person>("person"), ...tree.list<Family>("family")]);
+  return find(c.subject.map((s) => tree.get<Person | Family>(s))) ?? (tree.factOwners(id).length === 1 ? find(tree.factOwners(id).map((o) => tree.get<Person | Family>(o))) : undefined);
 }
 
 /** What a proposal would change, in words ("birth", "name", "sex", "name shown"). */

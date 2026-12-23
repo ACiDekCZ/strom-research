@@ -52,6 +52,7 @@ import { CONTACT_RESIDENCES_SINCE, contactResidenceFixes, contactResidencesDone,
 import { HOUSE_PEOPLE_SINCE, housePeopleDone, housePeopleFixes, type HousePeopleFix } from "../core/housepeople.ts";
 import { HOUSE_NUMBERS_SINCE, houseNumberFixes, houseNumbersDone, type HouseNumberFix, type HouseNumberLeft } from "../core/housenumberfix.ts";
 import { BOOK_COUNTS_SINCE, bookCountFixes, bookCountsDone, type BookCountFix } from "../core/bookcountfix.ts";
+import { FACT_NUMBERS_SINCE, factNumberFixes, type FactNumberFix, type FactNumberLeft } from "../core/factnumberfix.ts";
 import { IMAGE_PAGES_SINCE, imagePageFixes, imagePagesDone, type ImagePageFix, type ImagePageLeft } from "../core/imagepagefix.ts";
 import { AGAIN_WAITS_SINCE, againWaitFixes, againWaitsDone, type AgainWaitFix } from "../core/againwaitfix.ts";
 import { CHILD_OCCUPATIONS_SINCE, childOccupationFixes, childOccupationsDone, type ChildOccupationFix, type ChildOccupationLeft } from "../core/childoccupationfix.ts";
@@ -107,11 +108,11 @@ export interface FixFindings {
   readings: number;
   /** A check that rewrites (participant-names, app-shapes, street-places, edit-decisions, woken-waits): what it would set
    * right, and how many it found it cannot. */
-  rewrites?: NameRewrite[] | ShapeFix[] | StreetFix[] | EditDecisionFix[] | WokenWaitFix[] | ReaderFix[] | ProvenFix[] | OriginMark[] | VerifyItem[] | NameStatusFix[] | ContactFix[] | HouseNumberFix[] | BookCountFix[] | AgainWaitFix[] | ChildOccupationFix[] | ImagePageFix[] | HousePeopleFix[];
+  rewrites?: NameRewrite[] | ShapeFix[] | StreetFix[] | EditDecisionFix[] | WokenWaitFix[] | ReaderFix[] | ProvenFix[] | OriginMark[] | VerifyItem[] | NameStatusFix[] | ContactFix[] | HouseNumberFix[] | BookCountFix[] | AgainWaitFix[] | ChildOccupationFix[] | ImagePageFix[] | HousePeopleFix[] | FactNumberFix[];
   unsplit?: number;
   /** What it found and leaves as it is, each with why (street-places: a fact whose house says another thing; edit-decisions:
    * the user's value taken, decided again on a new source; woken-waits: taken up since). */
-  left?: StreetLeft[] | EditDecisionLeft[] | WokenWaitLeft[] | ReaderKept[] | ProvenLeft[] | ContactLeft[] | HouseNumberLeft[] | ChildOccupationLeft[] | ImagePageLeft[];
+  left?: StreetLeft[] | EditDecisionLeft[] | WokenWaitLeft[] | ReaderKept[] | ProvenLeft[] | ContactLeft[] | HouseNumberLeft[] | ChildOccupationLeft[] | ImagePageLeft[] | FactNumberLeft[];
   /**
    * Municipalities with numbers alone after the name ("Lhota 16"), set right only once a person says for the whole
    * municipality that they are houses (street-places): counted in what waits.
@@ -1251,8 +1252,28 @@ export const HOUSE_PEOPLE: FixCheck = {
   applied: (tree) => housePeopleDone(tree).length,
 };
 
+/**
+ * Until 1.46.0 a fact could get the number of one there already (K079: the counter behind the data after a process
+ * killed between its writes, or set back by another's rollback): what changed or cited the one by it could reach the
+ * other. Since then a number is never given twice and one of two facts is refused, not taken for the first; the numbers
+ * given twice before (core/factnumberfix.ts) are told apart on a person's word alone: the fact that had it first keeps
+ * it, the others get a new one, what refers to them with them — what could be of either asked of the person. The
+ * person's data: in an archive too. No undo: it would give two facts one number again.
+ */
+export const FACT_NUMBERS: FixCheck = {
+  id: "fact-numbers",
+  since: FACT_NUMBERS_SINCE,
+  paid: false,
+  remedy: "rewrite",
+  unit: "finding",
+  detect: (tree) => {
+    const f = factNumberFixes(tree);
+    return { items: [], exact: 0, estimated: 0, unjudged: 0, readings: 0, rewrites: f.fixes, unsplit: 0, left: f.left };
+  },
+};
+
 /** Every check strom knows, the oldest fix first. */
-export const FIX_CHECKS: readonly FixCheck[] = [BLIND_REDUCED, NEW_MODEL, PARTICIPANT_NAMES, APP_SHAPES, STREET_PLACES, EDIT_DECISIONS, WOKEN_WAITS, READERS, PROVEN_ORIGINALS, ORIGINS, VERIFY_ORIGINALS, NAME_STATUS, CONTACT_RESIDENCES, HOUSE_NUMBERS, BOOK_COUNTS, AGAIN_WAITS, CHILD_OCCUPATIONS, IMAGE_PAGES, HOUSE_PEOPLE];
+export const FIX_CHECKS: readonly FixCheck[] = [BLIND_REDUCED, NEW_MODEL, PARTICIPANT_NAMES, APP_SHAPES, STREET_PLACES, EDIT_DECISIONS, WOKEN_WAITS, READERS, PROVEN_ORIGINALS, ORIGINS, VERIFY_ORIGINALS, NAME_STATUS, CONTACT_RESIDENCES, HOUSE_NUMBERS, BOOK_COUNTS, AGAIN_WAITS, CHILD_OCCUPATIONS, IMAGE_PAGES, HOUSE_PEOPLE, FACT_NUMBERS];
 
 
 /**
@@ -1729,8 +1750,10 @@ export interface AppFixTargets {
 /** The records a check's findings are of, by their kind: the owners of what it rewrites, the sources and images it reads again. */
 export function fixTargets(f: FixFindings): AppFixTargets | undefined {
   const ids = new Set<string>();
-  type Of = { owner?: string; record?: string; subject?: string[] };
-  for (const r of [...(f.rewrites ?? []), ...(f.left ?? [])] as Of[]) for (const id of [r.owner, r.record, ...(r.subject ?? [])]) if (id) ids.add(id);
+  type Of = { owner?: string; record?: string; subject?: string[]; facts?: unknown };
+  // the facts of one number (fact-numbers): each one's owner
+  const owners = (r: Of) => (Array.isArray(r.facts) ? r.facts : []).map((x) => (x as { owner?: string } | null)?.owner);
+  for (const r of [...(f.rewrites ?? []), ...(f.left ?? [])] as Of[]) for (const id of [r.owner, r.record, ...(r.subject ?? []), ...owners(r)]) if (id) ids.add(id);
   for (const t of f.towns ?? []) for (const r of t.fixes) for (const id of [r.owner, r.record]) if (id) ids.add(id);
   for (const i of f.items) {
     for (const s of i.sources) ids.add(s);

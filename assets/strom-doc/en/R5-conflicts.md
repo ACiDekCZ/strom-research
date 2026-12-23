@@ -57,20 +57,25 @@ value of the research.
      the name, and sex;
   5. a child placed with other parents than those the research has as the child's birth parents: always a “parents”
      conflict;
-  6. a person removed in one copy of the app and edited elsewhere meanwhile (in another copy or in the research):
-     a conflict whether the person stays in the tree.
+  6. a person removed in one copy of the app and edited elsewhere meanwhile (in another copy or in the research): a
+     conflict whether the person stays in the tree;
+  7. a fact, a tie or a person deleted in the app: the research retracts it, or asks whether to remove it
+     ([S2.6](S2-edits-from-the-app.md#S2.6));
+  8. a window of the app that has not loaded a newer value sends a different one: a conflict with both values, the
+     newer one is not overwritten. The other edits of the window are written.
 - A fact a record documents is a fact in the state **Proven** or **Probable** that cites a source other than a family
   tree, family memory or the author's own text.
 - Until the decision, the app keeps the value from the app, and the research keeps its own in that place.
-- The same edit sent again does not open a new conflict. An edit changed in another way only overwrites the app's
-  side in the open conflict.
+- The same edit sent again does not open a new conflict. An edit changed in another way only overwrites the app's side
+  in the open conflict when it comes from the window that knows its value there; another window with another value
+  opens a conflict of its own.
 - **Controls:** app: after sending **Written, N conflicts to decide** and **Show**. Terminal: the `strom sync`
   output says at each change **a conflict to decide (the research has it from a record)** or **a conflict to decide
   (the research gives other parents)**. A send can be undone: `strom sync undo I…`.
-- **Since:** research 1.5.0. Refinement without a conflict and the parents conflict from 1.12.0, the conflict of
-  a removed person from 1.20.0.
+- **Since:** research 1.5.0. Refinement without a conflict and the parents conflict from 1.12.0, the conflict of a
+  removed person from 1.20.0, points 7 and 8 and another window's own conflict in a research newer than 1.45.0.
 
-<!-- zdroj: research:src/core/sync.ts:1-19, recordBacked :2238, výběr akce :2406-2520 (refine :2511, addsTo :3475), parentsConflict :2848, openConflict :3486, conflictOfEdit :4888 · src/core/conflicts.ts:19 isEditConflict · cs.json ui.sync.do.conflict, ui.sync.do.parents, ui.sync.do.refine, ui.sync.source.app.day · app:strings.ts sync.flyConflict, sync.showConflicts, sync.writtenConflictsSub · CHANGELOG.cs.md 1.20.0 -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 · research:src/core/sync.ts:1-19, recordBacked :2238, výběr akce :2406-2520 (refine :2511, addsTo :3475), parentsConflict :2848, openConflict :3486, conflictOfEdit :4888 · src/core/conflicts.ts:19 isEditConflict · cs.json ui.sync.do.conflict, ui.sync.do.parents, ui.sync.do.refine, ui.sync.source.app.day · app:strings.ts sync.flyConflict, sync.showConflicts, sync.writtenConflictsSub · CHANGELOG.cs.md 1.20.0 -->
 
 <a id="R5.2.1"></a>
 ### R5.2.1 When the edit from the app wins
@@ -263,14 +268,21 @@ the research.
   - the app offers both only with a research that sends it these conflicts with their sides (the features
     `decide.parents` and `decide.person` in the bridge's `/status`); otherwise **Decide in the research** stays;
   - the research does not create a conflict about a partner: a partner added or removed in the app is written to the
-    research directly and can be undone like another send;
+    research directly and can be undone like another send (about a removed partner a record documents a research newer
+    than 1.45.0 asks);
   - in **Awaiting action** a conflict has the sides in the research's words ("From the app: … · In the research: …");
     a person no longer in the app's tree has the name and the year of birth from the research ("Jan Horák (b. 1820)").
 
 <!-- zdroj 3.37.0: app:f90cc1b7, 8b98cb8d src/research-decide.ts DECIDE_FACTS (FAMC s decide.parents, PERSON s decide.person; nikdy FAMS, HUSB, WIFE), canDecideInApp · src/ui/conflict-decide-ui.ts · strings.ts conflict.parentsHead, keepParents, takeParents, parentUnknownMother, parentUnknownFather, newPair, moveInResearch, moveInApp, personHead, sideEdited, sideDeleted, keepPerson, deletePerson, deletePersonAsk · research:92d093d0, 7576afcb src/core/decide.ts (FAMC take user: rodina páru nebo nová, stará vyřazena vratně jen bez druhého rodiče, události, poznámky a dítěte; take research nic nezapíše; PERSON _STROM_EFFECT keep/remove, vratně) · ZADANI_VYZKUM_rozhodnuti-v-aplikaci odpověď V2, V4, V5 -->
 <!-- zdroj 3.37.0 (strany a osoba): research:5d187c35 src/core/conflicts.ts conflictForApp (values, u PERSON name, born, sent) · app:5d40004f src/research-link.ts waitingConflictPerson, values · strings.ts conflict.waitingSides, personBorn -->
-<!-- zdroj: 3.32.0: app:src/conflict-devices.ts conflictDeviceWords, deviceWords, conflictKeepWords · src/ui/conflict-decide-ui.ts:137-147, 224-303 researchConflictDevices · src/ui/conflict-panel-ui.ts:265 · strings.ts conflict.device, conflict.sideFrom, conflict.keepFrom, conflict.keepNoteFrom, conflict.takeNoteFrom · CHANGELOG.cs.md 3.32.0 Práce s výzkumem -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 strings.ts goneRemove, goneKeep, olderTake, olderKeep · 3.32.0: app:src/conflict-devices.ts conflictDeviceWords, deviceWords, conflictKeepWords · src/ui/conflict-decide-ui.ts:137-147, 224-303 researchConflictDevices · src/ui/conflict-panel-ui.ts:265 · strings.ts conflict.device, conflict.sideFrom, conflict.keepFrom, conflict.keepNoteFrom, conflict.takeNoteFrom · CHANGELOG.cs.md 3.32.0 Práce s výzkumem -->
 <!-- zdroj: research:src/core/conflicts.ts:48-62 BY_SIDE, sidesOf · app:v3.21.2 research-decide.ts:28-66 DECIDE_FACTS, canDecideInApp · ui/research-removed-ui.ts:97-125 · strings.ts conflict.person.* -->
+- **A research newer than 1.45.0 (an app newer than 3.40.0):**
+  - **deleted in the app** ([S2.6](S2-edits-from-the-app.md#S2.6)): **Remove from the research too**, or **Keep in the
+    research**. What is removed stays in the history of the research with the reason; what is kept comes back to the
+    app with the research's version;
+  - **a value from an older window:** **Use the value from the older window**, or **Keep the newer value**. The used
+    one is written and the newer one stays in the history with the reason.
 
 <a id="R5.6.2"></a>
 ### R5.6.2 Pairing the app with the research

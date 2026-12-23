@@ -53,18 +53,23 @@ záznam, proto údaj nepřepíše. Vznikne rozpor mezi hodnotou z aplikace a hod
   4. jiná změna údaje doloženého záznamem: **rozpor**. Totéž u jména, titulu před jménem a za jménem a pohlaví;
   5. dítě zařazené k jiným rodičům, než u kterých ho výzkum vede jako narozené: vždy rozpor „rodiče“;
   6. osoba odebraná v jedné kopii aplikace a mezitím upravená jinde (v jiné kopii nebo ve výzkumu): rozpor, zda
-     zůstane ve stromu.
+     zůstane ve stromu;
+  7. údaj, vazba nebo osoba smazané v aplikaci: výzkum je odvolá, nebo se zeptá, zda je odebrat
+     ([S2.6](S2-edits-from-the-app.md#S2.6));
+  8. okno aplikace, které novější hodnotu nenačetlo, pošle jinou: rozpor s oběma hodnotami, novější se nepřepíše.
+     Ostatní úpravy z okna se zapíšou.
 - Údaj doložený záznamem je údaj ve stavu **Doložené** nebo **Pravděpodobné**, který cituje pramen jiný než rodokmen,
   rodinnou paměť nebo vlastní text autora.
 - Do rozhodnutí zůstává v aplikaci hodnota z aplikace, výzkum má na tom místě svou.
 - Stejná úprava poslaná znovu nový rozpor nezaloží. Jinak změněná úprava jen přepíše stranu aplikace v otevřeném
-  rozporu.
+  rozporu, když ji pošle okno, které svou hodnotu v něm zná; jiné okno s jinou hodnotou založí vlastní rozpor.
 - **Ovládání:** aplikace: po poslání **Zapsáno, N rozporů k rozhodnutí** a **Ukázat**. Terminál: výpis
   `strom sync` u každé změny řekne **rozpor k rozhodnutí (výzkum to má ze záznamu)** nebo **rozpor k rozhodnutí
   (výzkum má jiné rodiče)**. Poslání jde vrátit: `strom sync undo I…`.
-- **Platí od:** výzkum 1.5.0. Zpřesnění bez rozporu a rozpor rodičů od 1.12.0, rozpor odebrané osoby od 1.20.0.
+- **Platí od:** výzkum 1.5.0. Zpřesnění bez rozporu a rozpor rodičů od 1.12.0, rozpor odebrané osoby od 1.20.0, body 7
+  a 8 a vlastní rozpor jiného okna ve výzkumu novějším než 1.45.0.
 
-<!-- zdroj: research:src/core/sync.ts:1-19, recordBacked :2238, výběr akce :2406-2520 (refine :2511, addsTo :3475), parentsConflict :2848, openConflict :3486, conflictOfEdit :4888 · src/core/conflicts.ts:19 isEditConflict · cs.json ui.sync.do.conflict, ui.sync.do.parents, ui.sync.do.refine, ui.sync.source.app.day · app:strings.ts sync.flyConflict, sync.showConflicts, sync.writtenConflictsSub · CHANGELOG.cs.md 1.20.0 -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 · research:src/core/sync.ts:1-19, recordBacked :2238, výběr akce :2406-2520 (refine :2511, addsTo :3475), parentsConflict :2848, openConflict :3486, conflictOfEdit :4888 · src/core/conflicts.ts:19 isEditConflict · cs.json ui.sync.do.conflict, ui.sync.do.parents, ui.sync.do.refine, ui.sync.source.app.day · app:strings.ts sync.flyConflict, sync.showConflicts, sync.writtenConflictsSub · CHANGELOG.cs.md 1.20.0 -->
 
 <a id="R5.2.1"></a>
 ### R5.2.1 Když platí úprava z aplikace
@@ -240,14 +245,19 @@ Volbu strany nabídne aplikace jen u otevřeného rozporu z úpravy, který má 
   - obojí nabízí aplikace jen s výzkumem, který jí tyto rozpory posílá se stranami (funkce `decide.parents`
     a `decide.person` v `/status` mostu); jinak zůstává **Rozhodnout ve výzkumu**;
   - rozpor o partnera výzkum nezakládá: partner přidaný nebo odebraný v aplikaci se do výzkumu zapíše přímo a vrátit
-    ho jde jako jiné poslání;
+    ho jde jako jiné poslání (na odebraného partnera, kterého dokládá záznam, se ptá výzkum novější než 1.45.0);
   - v **Čeká na vyřízení** má rozpor strany slovy výzkumu („Z aplikace: … · Ve výzkumu: …“); osoba, která už ve stromu
     aplikace není, má jméno a rok narození podle výzkumu („Jan Horák (nar. 1820)“).
 
 <!-- zdroj 3.37.0: app:f90cc1b7, 8b98cb8d src/research-decide.ts DECIDE_FACTS (FAMC s decide.parents, PERSON s decide.person; nikdy FAMS, HUSB, WIFE), canDecideInApp · src/ui/conflict-decide-ui.ts · strings.ts conflict.parentsHead, keepParents, takeParents, parentUnknownMother, parentUnknownFather, newPair, moveInResearch, moveInApp, personHead, sideEdited, sideDeleted, keepPerson, deletePerson, deletePersonAsk · research:92d093d0, 7576afcb src/core/decide.ts (FAMC take user: rodina páru nebo nová, stará vyřazena vratně jen bez druhého rodiče, události, poznámky a dítěte; take research nic nezapíše; PERSON _STROM_EFFECT keep/remove, vratně) · ZADANI_VYZKUM_rozhodnuti-v-aplikaci odpověď V2, V4, V5 -->
 <!-- zdroj 3.37.0 (strany a osoba): research:5d187c35 src/core/conflicts.ts conflictForApp (values, u PERSON name, born, sent) · app:5d40004f src/research-link.ts waitingConflictPerson, values · strings.ts conflict.waitingSides, personBorn -->
-<!-- zdroj: 3.32.0: app:src/conflict-devices.ts conflictDeviceWords, deviceWords, conflictKeepWords · src/ui/conflict-decide-ui.ts:137-147, 224-303 researchConflictDevices · src/ui/conflict-panel-ui.ts:265 · strings.ts conflict.device, conflict.sideFrom, conflict.keepFrom, conflict.keepNoteFrom, conflict.takeNoteFrom · CHANGELOG.cs.md 3.32.0 Práce s výzkumem -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 strings.ts goneRemove, goneKeep, olderTake, olderKeep · 3.32.0: app:src/conflict-devices.ts conflictDeviceWords, deviceWords, conflictKeepWords · src/ui/conflict-decide-ui.ts:137-147, 224-303 researchConflictDevices · src/ui/conflict-panel-ui.ts:265 · strings.ts conflict.device, conflict.sideFrom, conflict.keepFrom, conflict.keepNoteFrom, conflict.takeNoteFrom · CHANGELOG.cs.md 3.32.0 Práce s výzkumem -->
 <!-- zdroj: research:src/core/conflicts.ts:48-62 BY_SIDE, sidesOf · app:v3.21.2 research-decide.ts:28-66 DECIDE_FACTS, canDecideInApp · ui/research-removed-ui.ts:97-125 · strings.ts conflict.person.* -->
+- **Výzkum novější než 1.45.0 (aplikace novější než 3.40.0):**
+  - **smazané v aplikaci** ([S2.6](S2-edits-from-the-app.md#S2.6)): **Odebrat i z výzkumu**, nebo **Ponechat ve
+    výzkumu**. Odebrané zůstane v historii výzkumu i s důvodem; ponechané se do aplikace vrátí s verzí výzkumu;
+  - **hodnota ze staršího okna:** **Použít hodnotu ze staršího okna**, nebo **Ponechat novější hodnotu**. Použitá se
+    zapíše a novější zůstane v historii s důvodem.
 
 <a id="R5.6.2"></a>
 ### R5.6.2 Spárování aplikace s výzkumem

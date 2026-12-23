@@ -130,25 +130,34 @@ export function imagePagesDone(tree: Tree): ImagePageFix[] {
 }
 
 /**
- * The fix undone: each source's address the book's again — where it is still the page written; one changed since is
- * left and counted. What the fix kept is emptied.
+ * The fix undone: each source's address the book's again, as before the first round that wrote it — where it is still
+ * the page written; one changed since is left and counted. What the fix kept is emptied.
  */
 export function undoImagePages(tree: Tree, config?: (c: TreeConfig) => void): { restored: number; records: number; left: number } {
   const items = imagePagesDone(tree).reverse();
   if (!items.length) return { restored: 0, records: 0, left: 0 };
-  const records: { rec: Source; summary: string }[] = [];
-  let left = 0;
+  // each source once, back through every round that wrote it (the newest first): its address before the first of them,
+  // not the one the last round found (1222: a source set right twice stayed on the first round's page, what was kept
+  // for the undo gone)
+  const back = new Map<string, { was: Source; url: string | undefined }>();
+  const changed = new Set<string>();
   for (const it of items) {
-    const was = tree.get<Source>(it.source);
-    if (!was || was.retracted || was.url !== it.to || records.some((r) => r.rec.id === it.source)) {
-      left++;
+    if (changed.has(it.source)) continue;
+    const was = back.get(it.source)?.was ?? tree.get<Source>(it.source);
+    const at = back.get(it.source) ?? { was: was!, url: was?.url };
+    if (!was || was.retracted || at.url !== it.to) {
+      changed.add(it.source); // changed between two rounds: back to what the later one found
       continue;
     }
-    const rec: Source = { ...structuredClone(was), updated: now() };
-    if (it.from === undefined) delete rec.url;
-    else rec.url = it.from;
-    records.push({ rec, summary: `${it.source} url: ${it.from === undefined ? "none of its own" : "the book's address"} again (fix image-pages undone)` });
+    back.set(it.source, { was, url: it.from });
   }
+  const records = [...back.values()].map(({ was, url }) => {
+    const rec: Source = { ...structuredClone(was), updated: now() };
+    if (url === undefined) delete rec.url;
+    else rec.url = url;
+    return { rec, summary: `${was.id} url: ${url === undefined ? "none of its own" : "the book's address"} again (fix image-pages undone)` };
+  });
+  const left = [...changed].filter((id) => !back.has(id)).length;
   write(tree, records, { v: 1, runs: [] }, config, "fix image-pages undone", `addresses of sources set right by the fix image-pages: nothing to put back${left ? `, ${left} changed since left` : ""} (fix image-pages undone)`);
   return { restored: records.length, records: records.length, left };
 }

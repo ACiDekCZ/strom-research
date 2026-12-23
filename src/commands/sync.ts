@@ -21,7 +21,7 @@ import { safeFolderName } from "../core/text.ts";
 import { humanAge } from "../core/age.ts";
 import { now, Tree } from "../core/tree.ts";
 import { actsAsArchive } from "../core/state.ts";
-import { appCropsGiven, appNotWritten, appPortraitsOf, mendPortraitKinds, appRefsOf, applySync, asksPerson, mediaWritten, guardedChange, houseWords, discardReceived, nothingSince, notWrittenList, withoutImages, planSync, readTreeFile, treeFileKept, receivedAll, receivedPending, receivedSince, receivedOf, removedByItsDecision, settleReceived, countedReceived, planState, type PlanTimes, SYNC_INBOX, syncConflicts, undoReceived, undoSync, keptLines, keptBy, syncOwners, undoFields, clientLabel, type UndoKept, type Change, type Plan, type Received, type SFact, type SPart, type Skipped, type Snapshot, type SyncInput, type Applied, type NotWritten, type SyncProposal } from "../core/sync.ts";
+import { detailsOf, appCropsGiven, goneWords, appNotWritten, appPortraitsOf, mendPortraitKinds, appRefsOf, applySync, asksPerson, mediaWritten, guardedChange, houseWords, discardReceived, nothingSince, notWrittenList, removedList, unwrittenOf, withoutImages, planSync, readTreeFile, treeFileKept, receivedAll, receivedPending, receivedSince, receivedOf, removedByItsDecision, settleReceived, countedReceived, planState, type PlanTimes, SYNC_INBOX, syncConflicts, undoReceived, undoSync, keptLines, keptBy, syncOwners, undoFields, clientLabel, type UndoKept, type Change, type Plan, type Received, type SFact, type SPart, type Skipped, type Snapshot, type SyncInput, type Applied, type NotWritten, type SyncProposal } from "../core/sync.ts";
 import { takeAppRecords } from "../core/apprecords.ts";
 import { labels, type LabelKey } from "../gedcom/labels.ts";
 import { mediaResolver } from "../core/appmedia.ts";
@@ -29,6 +29,7 @@ import { startLive } from "../core/live.ts";
 import { appSendsChanges, sendAppUrl, stromAppUrl } from "../core/stromapp.ts";
 import { appWindow, openAppIn, replaceGone } from "../core/appbrowser.ts";
 import { isAgent } from "../core/which.ts";
+import { answerDeletions, deletionLine, deletionsNoted, deletionsUntold, undoDeletions } from "../core/deletions.ts";
 import { answerOwn, applySendImport, backupBeforeSendImport, importAnswered, sendInput, sendPlan, undoSendImport, type SendPlan, type SendValue } from "../core/sendimport.ts";
 import { displayName } from "../core/people.ts";
 
@@ -63,6 +64,7 @@ function skippedWhy(x: Skipped, lang: string): string {
   const name = (id: string | undefined) => (id ? (x.names?.[id] ? `${x.names[id]} [${id}]` : id) : "?");
   if (x.code === "child.parents-exist") return ui(lang, "ui.sync.skip.parents", { person: name(x.params?.person), family: name(x.params?.family) });
   if (x.code === "child.in-family") return ui(lang, "ui.sync.skip.infamily", { person: name(x.params?.person), family: name(x.params?.family) });
+  if (x.code === "event.shared-number") return ui(lang, "ui.sync.skip.shared", { event: x.params?.event ?? "?", facts: x.params?.facts ?? "" });
   return x.why;
 }
 
@@ -94,6 +96,12 @@ function newReads(c: Change, incoming: Snapshot): boolean {
 
 /** One change as the user reads it, with what strom does with it. */
 function changeLine(tree: Tree, c: Change, incoming: Snapshot, lang: string, readings?: Plan["readings"], decidePerson = false): string {
+  // an older window of the app over a newer value: the change as it would be, asked about
+  if (c.older) {
+    const { older, asked: _a, ...change } = c;
+    const line = changeLine(tree, { ...change, action: older.action }, incoming, lang, readings, decidePerson);
+    return `${line.slice(0, line.lastIndexOf(" → "))} → ${ui(lang, "ui.sync.do.older")}`;
+  }
   // a group of a surname's forms or a rejection the user decided in the app (core/surnames.ts)
   if (c.surname) {
     const sc = c.surname;
@@ -115,7 +123,7 @@ function changeLine(tree: Tree, c: Change, incoming: Snapshot, lang: string, rea
     return `${ui(lang, key, { n: c.n, name: name(c.person) })} → ${ui(lang, does)}`;
   }
   // what the person said of a house in the app (core/housesync.ts): its name, a number, two joined or told apart, its point and marks, a municipality or a house unknown
-  if (c.house) {
+  if (c.house && !c.deleted) {
     const h = c.house;
     const no = h.number;
     const when = no && (no.from || no.to) ? ` (${no.from ?? "?"}–${no.to ?? ""})` : "";
@@ -158,6 +166,11 @@ function changeLine(tree: Tree, c: Change, incoming: Snapshot, lang: string, rea
     const does = code === "unreadable" && c.media ? "ui.sync.do.media.garbled" : code ? `ui.sync.do.media.${code}` : c.media?.retract ? "ui.sync.do.media.removed" : c.kind === "media.edit" ? "ui.sync.do.media.edit" : c.media?.replaces ? "ui.sync.do.media.version" : "ui.sync.do.media";
     return `${ui(lang, key as UIKey, { n: c.n, who: at, file, kind: kind(c.fact), fields })} → ${ui(lang, does as UIKey)}`;
   }
+  // a field the send says it carries, taken off in the app (_STROM_FIELDS)
+  if (c.kind === "field.gone") {
+    const x = goneWords(tree, c, incoming);
+    return `${ui(lang, "ui.sync.field.gone", { n: c.n, who: x?.who ?? who, what: x?.what ?? "", text: truncate(x?.text ?? c.text ?? "", 80) })} → ${ui(lang, c.kept ? "ui.sync.do.kept" : c.action === "conflict" ? "ui.sync.do.deleted" : "ui.sync.do.remove")}`;
+  }
   // a story written, changed or taken off in the app (spec 195 K5.1)
   if (c.story) {
     const said = (x: { title?: string; text?: string } | undefined) => truncate([x?.title, (x?.text ?? "").replace(/\s*\n\s*/gu, " / ")].filter(Boolean).join(": "), 80) || "—";
@@ -165,6 +178,7 @@ function changeLine(tree: Tree, c: Change, incoming: Snapshot, lang: string, rea
     // an agent's sync writes it as a draft the user approves (core/sync.ts applySync): said so
     const draft = isAgent(tree.env) ? ".draft" : "";
     const does = c.action === "pick" ? "ui.sync.do.pick" : c.code === "gone" ? "ui.sync.do.gone" : c.gone ? "ui.sync.do.remove" : c.kind === "story.new" ? (`ui.sync.do.story${draft}` as const) : (`ui.sync.do.story.changed${draft}` as const);
+    if (c.deleted) return `${ui(lang, key, { n: c.n, who, text: said(c.story.was), old: "", new: "" })} → ${ui(lang, c.action === "conflict" ? "ui.sync.do.deleted" : "ui.sync.do.remove")}`;
     return `${ui(lang, key, { n: c.n, who, text: said(c.kind === "story.gone" ? c.story.was : c.story), old: said(c.story.was), new: said(c.story) })} → ${ui(lang, does)}`;
   }
   const role = (r: string) => labels(lang)(r as LabelKey);
@@ -201,11 +215,18 @@ function changeLine(tree: Tree, c: Change, incoming: Snapshot, lang: string, rea
   // the note of a fact, or of someone the fact names: as the research has it and as the user wrote it in the app (B1)
   const noteSaid = (t: string | undefined) => truncate((t ?? "").replace(/\s*\n\s*/gu, " / "), 80) || "—";
   if (c.kind === "fact.note") Object.assign(v, { old: noteSaid(c.noteWas), new: noteSaid(c.text) });
+  if (c.kind === "fact.detail" && c.gone) {
+    const had = detailsOf(c.was ?? {});
+    const off = new Set((c.text ?? "").split(" "));
+    Object.assign(v, { text: detailText({ ...c.was!, house: off.has("house") ? had.house : undefined, age: off.has("age") ? had.age : undefined, cause: off.has("cause") ? had.cause : undefined, ages: Object.fromEntries(Object.entries(had).filter(([k]) => k.startsWith("ages:") && off.has(k)).map(([k, x]) => [k.slice(5), x])) } as SFact, lang, short) });
+  }
   if (c.kind === "fact.part.note") Object.assign(v, { old: noteSaid(c.wasPart?.note), new: noteSaid(c.part?.note) });
   const key =
     // taken off in the app (spec 195): said as gone, kept
     (c.code === "gone" || c.gone) && (c.kind === "fact.note" || c.kind === "fact.part.note")
       ? `ui.sync.${c.kind}.gone`
+      : c.kind === "fact.detail" && c.gone
+      ? "ui.sync.fact.detail.gone"
       : (c.code === "gone" || c.gone) && c.kind === "name.gone"
       ? "ui.sync.name.other.gone"
       : c.code === "gone" && c.kind === "source.changed"
@@ -240,6 +261,8 @@ function changeLine(tree: Tree, c: Change, incoming: Snapshot, lang: string, rea
   const does =
     c.kept
       ? "ui.sync.do.kept"
+      : c.deleted && !c.takenBack && !guard
+      ? c.action === "conflict" ? "ui.sync.do.deleted" : "ui.sync.do.remove"
       : guard
       ? `ui.sync.do.${guard}`
       : c.asked
@@ -280,6 +303,8 @@ function changeLine(tree: Tree, c: Change, incoming: Snapshot, lang: string, rea
       ? "ui.sync.do.parents"
       : c.kind === "person.removed"
       ? `ui.sync.do.removed${c.action === "conflict" ? ".conflict" : ""}`
+      : c.kind === "person.back" || c.kind === "deletion.back"
+      ? `ui.sync.do.${c.kind}`
       : c.kind === "name.changed" && c.action === "user"
       ? "ui.sync.do.name.user"
       : c.kind === "name.shown"
@@ -538,10 +563,11 @@ register(
       "children the file has and the research not; facts changed in it; what is no longer in it. A file of the Strom app\n" +
       "names the state of the research it was given (_STROM_HEAD): only what was changed since then counts as your edit;\n" +
       "without it (another program, an older export) only additions are taken, differences wait to be picked (--only).\n" +
-      "Nothing is deleted or overwritten: additions are leads citing one source (this sync), a lead is corrected with the\n" +
+      "Nothing is lost without a trace: additions are leads citing one source (this sync), a lead is corrected with the\n" +
       "reason, a change to a fact a record proves is a conflict for you to decide — or, with sync.edits user, your edit\n" +
-      "wins and the record's fact is withdrawn with the reason. A file of another research, or one where few people are\n" +
-      "the research's, is refused. Writes only with --apply; one sync is one commit: strom sync undo I… takes it back.\n" +
+      "wins and the record's fact is withdrawn with the reason. What you deleted in the Strom app and no record gives is\n" +
+      "taken away here too, its history kept, and can be put back; what a record gives is asked about first (What waits).\n" +
+      "A file of another research, or one where few people are the research's, is refused. Writes only with --apply; one sync is one commit: strom sync undo I… takes it back.\n" +
       "--app: the Strom app sends the tree itself — strom opens it (the bridge), the user picks the tree and confirms\n" +
       "there, strom waits for it and shows what it brings; then strom sync <the file it names> --apply.\n" +
       "The app may also send on its own (its bridge's address kept): such a tree waits in the inbox — --inbox lists\n" +
@@ -608,7 +634,9 @@ register(
       // here on is the send's) and how many changes it brings, once planned — the app hears it while it is written
       const tell = ctx.env.STROM_SYNC_TELL === "1" && opts.apply && !tree.dryRun ? (line: string) => ctx.io.stderr(`strom-sync: ${line}\n`) : undefined;
       const writes = !!opts.apply && !tree.dryRun;
-      if (before && !opts.again) {
+      // (…but a send of it that left something out: tried again)
+      const left = before && writes ? receivedAll(tree.root).some((r) => r.input === before.id && !!r.unwritten?.length) : false;
+      if (before && !opts.again && !left) {
         // the app sent the very same tree again: nothing waits of it
         if (writes) {
           countedReceived(tree.root, file, 0);
@@ -650,6 +678,8 @@ register(
       if (writes && sent) tree.withTreeLock(() => mendPortraitKinds(tree));
       const plan = clocked("plan", () => planSync(tree, incoming, edits, { force: !!opts.force, sent, mediaApp, times: planParts }));
       plans++;
+      // what the plan read is that very state (another strom may have committed, or written and taken back, while it read)
+      const read = planned !== undefined && tree.readAsOf(planned);
       // what only the app keeps of its tree (spec 168: its lists, views of the table, portraits' crops): kept as it sent
       // them, whatever else the send brings — never a change shown, numbered or asked; what of it is not written, said
       let appLeft: NotWritten[] = [];
@@ -667,13 +697,13 @@ register(
       // a send of the app that brings nothing the research has not: nothing waits of it any more
       if (writes && !plan.changes.length) {
         takeApp(incoming);
-        clocked("settle", () => settleReceived(tree.root, file, { state: "nothing", ...(appLeft.length ? { notWritten: appLeft } : {}) }));
+        clocked("settle", () => settleReceived(tree.root, file, { state: "nothing", ...(appLeft.length ? { notWritten: appLeft } : {}), waiting: plan.waiting, keptByDecision: plan.decided }));
       }
       if (!opts.apply || !plan.changes.length || tree.dryRun) {
         if (opts.only !== undefined && !opts.apply) throw new UsageError("--only goes with --apply");
         return {
           text: lines(got ? ui(lang, "ui.sync.got") : undefined, ...said, planText(tree, plan, incoming, shownAs, lang, edits, ctx.settings.hypothesesDecide(tree.config) === "person")),
-          data: { ...(got ? { received: got } : {}), ...decoding, base: plan.base, head: plan.head ?? null, partial: plan.partial, changes: plan.changes, strangers: plan.identity.strangers, ...(plan.mended ? { mended: plan.mended } : {}), ...(plan.waiting ? { waiting: plan.waiting } : {}), ...appSaid(), ...timing() },
+          data: { ...(got ? { received: got } : {}), ...decoding, base: plan.base, head: plan.head ?? null, partial: plan.partial, changes: plan.changes, strangers: plan.identity.strangers, ...(plan.mended ? { mended: plan.mended } : {}), ...(plan.waiting ? { waiting: plan.waiting } : {}), ...(plan.decided ? { keptByDecision: plan.decided } : {}), ...appSaid(), ...timing() },
         };
       }
       const only = numbers(opts.only, plan.changes.length);
@@ -689,7 +719,7 @@ register(
         // what another process wrote meanwhile counts: the changes again, now that the tree is ours — the ones picked by
         // number must be the ones shown; all of them are what the file brings now. Nothing written meanwhile (the same
         // commit, nothing of data/ or strom.json apart from it): the plan made holds, with the file as it planned it
-        const held = planned !== undefined && planState(tree) === planned;
+        const held = read && planState(tree) === planned;
         const now1 = held ? incoming : clocked("read", () => readTreeFile(file, tree.config.lang, { media: reading }));
         const fresh = held ? plan : clocked("plan", () => planSync(tree, now1, edits as "conflict" | "user", { force: !!opts.force, sent, mediaApp, times: planParts }));
         if (!held) plans++;
@@ -764,13 +794,16 @@ register(
         phases.apply += performance.now() - applyFrom;
       });
       if (!input) {
-        clocked("settle", () => settleReceived(tree.root, file, { state: "nothing", kept: written.changes.filter((c) => c.kept).length, notWritten: [...notWrittenList(written.changes), ...appLeft], skipped }));
+        clocked("settle", () => settleReceived(tree.root, file, { state: "nothing", kept: written.changes.filter((c) => c.kept).length, notWritten: [...notWrittenList(written.changes), ...appLeft], skipped, unwritten: unwrittenOf(written.changes, skipped, []), waiting: written.waiting, keptByDecision: written.decided }));
         return { text: lines(...said, planText(tree, written, incoming, shownAs, lang, edits), "", ui(lang, "ui.sync.nothing.taken", { file: path.basename(file) })), data: { input: null, ...decoding, applied: [], changes: written.changes, ...appSaid(), ...timing() } };
       }
       // a send of the app waited in the inbox: written now (the app hears it through the bridge)
       // the app's files it wrote, with the records they are (the bridge's answer: `media`)
       const media = mediaWritten(written.changes, skipped);
-      clocked("settle", () => settleReceived(tree.root, file, { state: "written", input: input!.id, kept: written.changes.filter((c) => c.kept).length, notWritten: [...notWrittenList(written.changes), ...appLeft], skipped, media, ...(retracted.length ? { retracted } : {}), ...(written.mediaCarried ? { mediaSent: written.mediaCarried } : {}) }, input!.sync?.applied ?? []));
+      // what the user deleted in the app, taken away with it (an archive mirrors the app: nothing said of it)
+      const removed = actsAsArchive(tree) || only ? [] : removedList(written.changes, skipped);
+      const unwritten = unwrittenOf(written.changes, skipped, input!.sync?.applied ?? []);
+      clocked("settle", () => settleReceived(tree.root, file, { state: "written", input: input!.id, kept: written.changes.filter((c) => c.kept).length, notWritten: [...notWrittenList(written.changes), ...appLeft], skipped, media, removed, unwritten, waiting: written.waiting, keptByDecision: written.decided, ...(retracted.length ? { retracted } : {}), ...(written.mediaCarried ? { mediaSent: written.mediaCarried } : {}) }, input!.sync?.applied ?? []));
       // each send of the app a little more history: packed in the background once it has grown
       compactSoon(tree.root, ctx.env);
       // a question to the person is no change of the research: counted as what it is
@@ -790,7 +823,7 @@ register(
             ? [`${proposed.length} change(s) of the user's or an imported family tree's values proposed, not written — the user decides (strom conflict list):`, ...proposed.map((x) => `  change ${x.n}: ${x.line}`)]
             : []),
         ),
-        data: { input: input.id, ...decoding, applied: input.sync?.applied ?? [], changes: written.changes, conflicts: syncConflicts(tree, input.id), ...(skipped.length ? { skipped } : {}), ...(proposed.length ? { proposed } : {}), ...(media.length ? { media } : {}), ...(retracted.length ? { retracted } : {}), ...appSaid(), ...timing() },
+        data: { input: input.id, ...decoding, applied: input.sync?.applied ?? [], changes: written.changes, conflicts: syncConflicts(tree, input.id), ...(skipped.length ? { skipped } : {}), ...(proposed.length ? { proposed } : {}), ...(media.length ? { media } : {}), ...(removed.length ? { removed } : {}), ...(written.waiting ? { waiting: written.waiting } : {}), ...(written.decided ? { keptByDecision: written.decided } : {}), ...(retracted.length ? { retracted } : {}), ...appSaid(), ...timing() },
       };
     },
   },
@@ -903,6 +936,55 @@ register(
         };
       }
       return { text: asImportPreview(tree, plan, lang), data: { ...plan } };
+    },
+  },
+  {
+    path: ["sync", "deleted"],
+    summary: "What the user deleted in the Strom app earlier and the research only noted: the list; the chosen taken away, or all kept",
+    group: "research",
+    person: "Whether something deleted in the Strom app goes from the research too is the user's own word: strom → What waits, the Strom app, or this command in their own terminal — never an agent",
+    tree: true,
+    writes: true,
+    // the list reads as any read does; --take, --keep and --undo write
+    writesWith: ({ opts }) => !!opts.keep || !!opts.undo || (Array.isArray(opts.take) && opts.take.length > 0),
+    description:
+      "A deletion in the Strom app that an older strom only noted (not written: gone) left the thing in the research. This\n" +
+      "lists each of those the research still has: whose and what, when it was sent, whether a record gives it. Not listed:\n" +
+      "what is gone since, put back in the app, or decided already; an archive mirrors the app and has none. --take takes\n" +
+      "away the ones named, each with its history, and keeps every other one of the list; --keep keeps all. Decided once,\n" +
+      "never asked again; --undo takes the last answer back: what went is there again and the list waits again.",
+    options: [
+      { name: "take", type: "string", value: "<key>", multiple: true, description: "take this one away (d…, as listed); the others of the list are kept" },
+      { name: "keep", type: "boolean", description: "keep all of them" },
+      { name: "undo", type: "boolean", description: "take the last answer back" },
+    ],
+    examples: ["strom sync deleted", "strom sync deleted --take d1a2b3c4d5 --take d0f9e8d7c6", "strom sync deleted --keep", "strom sync deleted --undo"],
+    run(ctx: Context, { opts }) {
+      const tree = ctx.tree();
+      const lang = tree.lang;
+      const take = Array.isArray(opts.take) ? (opts.take as string[]) : [];
+      if ([take.length > 0, opts.keep, opts.undo].filter(Boolean).length > 1) throw new UsageError("one of --take, --keep, --undo", { hint: "strom sync deleted", code: "sync.deleted.options" });
+      if (opts.undo) {
+        const r = tree.withTreeLock(() => undoDeletions(tree));
+        return { text: ui(lang, "ui.sync.deleted.undone", { n: r.restored }), data: { answer: "undo", restored: r.restored } };
+      }
+      if (take.length || opts.keep) {
+        const r = tree.withTreeLock(() => answerDeletions(tree, take));
+        return {
+          text: lines(
+            ui(lang, "ui.sync.deleted.done", { n: r.taken, kept: r.kept }),
+            r.missing.length ? ui(lang, "ui.sync.deleted.missing", { keys: r.missing.join(", ") }) : undefined,
+            ui(lang, "ui.sync.deleted.back"),
+          ),
+          data: { answer: opts.keep ? "keep" : "take", taken: r.taken, kept: r.kept, ...(r.missing.length ? { missing: r.missing } : {}) },
+        };
+      }
+      const items = deletionsNoted(tree);
+      const more = items.length ? deletionsUntold(tree) : 0;
+      return {
+        text: items.length ? lines(...items.map((d) => `${d.key}  ${deletionLine(d, lang)}`), more ? ui(lang, "ui.wait.deleted.more", { n: more }) : undefined, "", ui(lang, "ui.sync.deleted.next")) : ui(lang, "ui.sync.deleted.none"),
+        data: { count: items.length, items, ...(more ? { more } : {}) },
+      };
     },
   },
   {

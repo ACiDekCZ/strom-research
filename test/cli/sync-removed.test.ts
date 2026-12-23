@@ -1,7 +1,7 @@
 // strom sync (spec 195): what the user took off in the Strom app since the research gave the tree — a note of a person
 // or a couple, a fact's note, another name — never "nothing new" and never deleted in silence. A note of a person or
 // a couple the research has as the app was given it is taken back with its history (strom note restore puts it back),
-// one the research changed since only said with the command, a line written over corrected with its history (no
+// one the research changed since the person's question, a line written over corrected with its history (no
 // second note); with no state the file stands on only said; a tree sent back unedited is nothing at all (a long note,
 // an emoji at its end, any script).
 
@@ -115,18 +115,19 @@ test("a person's note taken off in the app, the research's as given: taken back 
   }
 });
 
-test("a note the research changed since it was given, taken off in the app: only said with the command, nothing taken", opts, async () => {
+test("a note the research changed since it was given, taken off in the app: the person's question, nothing taken till they decide", opts, async () => {
   const w = await setUp();
   try {
     const file = send(w, "gone.ged", withoutNote(appFile(w), 1, "Sedlák ze Lhoty"));
     await w.ok(["note", "edit", "P0001", "1", "Sedlák ze Lhoty č. 12, rychtář.", "--reason", "matrika"], PERSON);
     const r = await w.ok(["sync", file, "--json"]);
-    assert.deepEqual(gone(r.json.changes).map((c: any) => `${c.kind} ${c.action} ${c.noteN}`), ["note.gone report 1"], JSON.stringify(r.json.changes));
-    const text = await w.ok(["sync", file]);
-    assert.match(text.out, /strom note retract P0001 1 --reason "odstraněno v aplikaci Strom"/u);
+    assert.deepEqual(gone(r.json.changes).map((c: any) => `${c.kind} ${c.action} ${c.noteN}`), ["note.gone conflict 1"], JSON.stringify(r.json.changes));
     const a = await w.ok(["sync", file, "--apply", "--json"], PERSON);
-    assert.equal(open(w).get<Person>("P0001")!.notes.length, 2);
-    assert.equal(a.json.input, null);
+    const live = () => open(w).get<Person>("P0001")!.notes.map((n) => n.text);
+    assert.ok(live().includes("Sedlák ze Lhoty č. 12, rychtář."));
+    assert.equal(a.json.conflicts.length, 1);
+    await w.ok(["conflict", "resolve", a.json.conflicts[0].id, "--take", "user", "--reasoning", "omyl"], PERSON);
+    assert.ok(!live().includes("Sedlák ze Lhoty č. 12, rychtář."));
   } finally {
     w.cleanup();
   }

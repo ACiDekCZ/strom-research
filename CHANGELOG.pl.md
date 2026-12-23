@@ -5,6 +5,35 @@
 Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia instalacji są na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (po angielsku).
 
+## 1.46.0
+
+*23.12.2026 · współpracuje z aplikacją Strom 3.41.0.*
+
+- **Usunięte w aplikacji Strom:** to, co zostanie usunięte w aplikacji Strom (fakt, osoba, dziecko lub partner z
+  pary, chrzestny lub świadek, kontakt, tytuł, miejsce w źródle, data pliku, informacja o domu, położenie miejsca),
+  zostaje wycofane także w badaniu, a historia pozostaje. O to, co potwierdza wpis, co badanie w międzyczasie
+  zmieniło lub czego okno mogło nigdy nie mieć, badanie pyta w „Co czeka”, podobnie jak o każdą usuniętą
+  transkrypcję, stronę lub cytowanie. Wszystko można cofnąć; osoby połączone w aplikacji w jedną nie są uznawane za
+  usunięte.
+- **Usunięte wcześniej:** to, co usunięto w aplikacji Strom przed tą wersją, a badanie tylko odnotowało, jest w
+  całości wymienione w „Co czeka”: można wycofać wybrane albo zachować wszystko (`strom sync deleted`, także z
+  aplikacji Strom); decyzję można cofnąć.
+- **Przywrócone przez Cofnij:** to, co w aplikacji Strom zostanie usunięte, wysłane, a potem przywrócone, wraca
+  także do badania: notatki, imiona i nazwiska oraz całe osoby z rodziną. Pytanie o usunięcie zamyka się wtedy
+  samo.
+- **Dwa okna jednego drzewa:** starsze okno aplikacji Strom nie nadpisuje już nowszej wartości bez pytania, obie
+  wartości czekają na decyzję; to, co jedno okno dodało, a drugie nigdy nie wczytało, nie zostaje wycofane, a plik
+  usunięty w jednej przeglądarce nie wraca już z drugiej.
+- **Notatki z aplikacji Strom:** tekst dopisany na końcu długiej notatki trafia do badania, a nowe zdarzenie
+  przynosi swoją notatkę (pogrzeb, ekshumacja). Zmiana, której wysłanie nie zapisało, jest ponawiana przy
+  następnym.
+- **Szybsze przyjmowanie:** zmiany z aplikacji Strom są w dużym badaniu przyjmowane ponad dwa razy szybciej.
+- **Dwa fakty o tym samym numerze:** numer faktu należy tylko do jednego faktu, także po przerwanym zapisie;
+  badanie, które ma już taką parę, poprawia `strom fixes run fact-numbers`, a oba fakty zachowują swoje źródła.
+- **Przełączanie drzewa:** menu i rozmowa są kontynuowane w drzewie utworzonym lub wybranym w menu, także gdy strom
+  uruchomiono w folderze innego drzewa; `strom trees use` informuje, gdy w folderze nadal obowiązuje jego drzewo.
+  Poprawka: `strom fixes undo image-pages` przywraca pierwszy adres także po dwóch rundach.
+
 ## 1.45.0
 
 *22.12.2026 · współpracuje z aplikacją Strom 3.40.0.*

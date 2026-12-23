@@ -709,16 +709,23 @@ Forschung geht nichts von selbst. Über das Senden entscheidet der Mensch in Sch
   Horákovi: 5 neue Personen, 2 weitere geänderte Personen, 3 Paare, 4 Quellen.“ Ein verbindendes „?“ ist keine neue
   Person; ein neues Paar wird bei seinen Partnern gezählt, und **Paare** sind nur die eigenen Änderungen des Paars.
   Ohne genaue Liste bleibt der Satz mit dem, was die Zusammenführung brachte.
-- **Zurücknehmen vor dem Senden:** die Forschung bekommt nichts. **Nach dem Senden:** die Forschung löscht Personen
-  nicht von selbst. Das Zurücknehmen in der App entfernt auch die Personen, denen das Senden eine Nummer der Forschung
-  gab (die Nummer ist keine Bearbeitung). Der Dialog sagt „Die Zusammenführung wurde am {Datum} an die Forschung
-  gesendet, die Forschung hat ihre Personen also schon. Das Zurücknehmen in der App entfernt sie dort nicht.“ und „In
-  der App erfolgt das Zurücknehmen sofort. In der Forschung ist ein Schritt im Terminal der Forschung nötig:“ mit dem
-  Befehl `strom sync undo I0042` und **Kopieren**; mit bekannter Nummer der Unterlage auch **In der Forschung
-  zurücknehmen**, sonst `I…` und wo die Nummer zu finden ist (`strom input list`). Die Meldung „Zusammenführung
-  zurückgenommen…“ bietet **In der Forschung zurücknehmen** an. Sonst verweist der Dialog auf die Hilfe **In der App
-  entfernte Person** ([S2.6](S2-edits-from-the-app.md#S2.6)). Bis dahin bringt die Forschung mit ihrer nächsten
-  Version die Personen zurück, und die App bietet sie zum Entfernen an.
+- **Zurücknehmen vor dem Senden:** die Forschung bekommt nichts. **Nach dem Senden:** in der App wird sofort
+  zurückgenommen, und was das Zurücknehmen entfernt, geht mit dem nächsten Senden wie jedes andere Löschen an die
+  Forschung ([S2.6](S2-edits-from-the-app.md#S2.6)). Das Zurücknehmen in der App entfernt auch die Personen, denen das
+  Senden eine Nummer der Forschung gab (die Nummer ist keine Bearbeitung).
+  - Der Dialog sagt „Die Zusammenführung wurde am {Datum} an die Forschung gesendet, die Forschung hat ihre Personen
+    also schon. Was das Zurücknehmen in der App entfernt, geht mit dem nächsten Senden an die Forschung; diese entfernt
+    es ebenfalls oder fragt zuerst – wenn ein Eintrag es belegt, wenn es dort inzwischen geändert wurde oder wenn viele
+    Personen auf einmal fehlen.“
+  - Der Schritt im Terminal ist nur eine weitere Möglichkeit: „In der App erfolgt das Zurücknehmen sofort. Das ganze
+    Senden lässt sich auch mit einem Schritt im Terminal der Forschung zurücknehmen:“ mit dem Befehl
+    `strom sync undo I0042` und **Kopieren**; mit bekannter Nummer der Unterlage auch **In der Forschung
+    zurücknehmen**, das auch die Meldung „Zusammenführung zurückgenommen…“ anbietet. Ohne bekannte Nummer zeigt er
+    `I…`, wo die Nummer zu finden ist (`strom input list`), und einen Link zur Hilfe **In der App entfernte Person**
+    ([S2.6](S2-edits-from-the-app.md#S2.6)).
+  - Eine Forschung 1.45.0 oder älter entfernt die Personen nicht selbst. Der Dialog sagt das („Das Zurücknehmen in der
+    App entfernt sie dort nicht.“), und der Schritt im Terminal ist nötig; bis dahin bringt die Forschung mit ihrer
+    nächsten Version die Personen zurück, und die App bietet sie zum Entfernen an.
 - **Grenzen:**
   - ein **Neuer Stammbaum** aus einem Import wird nicht mit einer Forschung verbunden; das Schreiben in einen neuen
     Stammbaum (Kopie des Ziels mit dem Import) ist eine Kopie ohne Forschung
@@ -737,4 +744,4 @@ Forschung geht nichts von selbst. Über das Senden entscheidet der Mensch in Sch
   Zusammenführen legt ihn an. Die Forschung hält solche Angaben als aus dem Stammbaum, nicht als von einem Menschen
   bestätigt ([S6.10](S6-tree-from-another-program.md#S6.10)).
 
-<!-- zdroj: app:debf50cc src/merge/ui.ts step6Research (mergeHold, unsentMerges), src/merge/research-hold.ts, research-marks.ts, same-people.ts · strings.ts mergeWizard.researchKept, resStep5, resPending, sendRes, keepLocal, notSent, resSendLead, resSendNote, resSent, resUndoStep, resUndoHelp, resUndoHelpLink, resComesBack, copy, resAgent, resOld, resNewTree, resSwap, resSwapBtn, resTwo, resSamePeople, modeNewDesc · src/help/topics.ts:38 HELP_LINKS.mergeUndoResearch = 'S2.6' · undoResearchStep (jen záznam I\d+) · research:src/commands/sync.ts:627 sync undo · spec 134 K9.1–K9.6 · app:7a317a1e resSendLeadList (134 V-N5) · 20fb4782 (134 V-N3: číslo výzkumu není úprava, resSent, resUndoStep) · fd794063, 023879dd src/ui/research-undo-step.ts (Kopírovat, undoStepInput, undoStepRun, hlášení odvolání) · f3c66503 (zápis do nového stromu = kopie bez výzkumu) · 3.33.0: app:46973902 src/merge/merged-import.ts, src/import-origin.ts · research:f19661bb (origin.import) -->
+<!-- zdroj: app:debf50cc src/merge/ui.ts step6Research (mergeHold, unsentMerges), src/merge/research-hold.ts, research-marks.ts, same-people.ts · strings.ts mergeWizard.researchKept, resStep5, resPending, sendRes, keepLocal, notSent, resSendLead, resSendNote, resSent, resUndoStep, resUndoHelp, resUndoHelpLink, resComesBack, copy, resAgent, resOld, resNewTree, resSwap, resSwapBtn, resTwo, resSamePeople, modeNewDesc · src/help/topics.ts:38 HELP_LINKS.mergeUndoResearch = 'S2.6' · undoResearchStep (jen záznam I\d+) · research:src/commands/sync.ts:627 sync undo · spec 134 K9.1–K9.6 · app:7a317a1e resSendLeadList (134 V-N5) · 20fb4782 (134 V-N3: číslo výzkumu není úprava, resSent, resUndoStep) · fd794063, 023879dd src/ui/research-undo-step.ts (Kopírovat, undoStepInput, undoStepRun, hlášení odvolání) · f3c66503 (zápis do nového stromu = kopie bez výzkumu) · 3.33.0: app:46973902 src/merge/merged-import.ts, src/import-origin.ts · research:f19661bb (origin.import) · app:7508fd23 src/merge/undo-view.ts undoResearchView (deletionsGo: resSentGoes, resUndoStepChoice; jinak resSent, resUndoStep, resComesBack), src/ui/deleted-things-ui.ts deletionsTakenByResearch (sync.deleted) -->

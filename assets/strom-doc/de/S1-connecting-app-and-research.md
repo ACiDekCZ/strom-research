@@ -398,7 +398,15 @@ nicht geöffnet sind, und zeigt ihren Status im Stammbaum-Umschalter.
 - **Bedienung:** App: Stammbaum-Umschalter; Panel der Forschung, Zeile **Anderswo**
 - **Gilt seit:** App 3.13.1
 
-<!-- zdroj: app:src/research-others.ts ResearchTreeKind, OTHER_BRIDGES_TIMINGS · src/ui/research-others-ui.ts · strings.ts researchOthers.otherTreeLabel, researchOthers.offReconnect · CHANGELOG.cs.md 3.13.1 -->
+<!-- zdroj: research:aa9c7c45 src/cli/context.ts follow, src/cli/menu.ts goTo, src/commands/trees.ts stillHere, pack.ts · app:src/research-others.ts ResearchTreeKind, OTHER_BRIDGES_TIMINGS · src/ui/research-others-ui.ts · strings.ts researchOthers.otherTreeLabel, researchOthers.offReconnect · CHANGELOG.cs.md 3.13.1 -->
+- **Forschung neuer als 1.45.0, Terminal:**
+  - das Menü `strom` und der Chat daraus machen in dem Stammbaum weiter, der im Menü angelegt, gewählt, verschoben
+    oder entpackt wurde, gleich aus welchem Ordner `strom` gestartet wurde. Ein eigens für einen Stammbaum geöffnetes
+    Menü (`--tree`, `STROM_TREE`) bleibt bei ihm und sagt es;
+  - ein Befehl arbeitet mit dem Stammbaum nach `--tree`, dann `STROM_TREE`, dann nach dem Ordner, in dem er gestartet
+    wurde, und erst dann nach der Wahl mit `strom trees use`. Gilt im Ordner ein anderer Stammbaum als der gewählte,
+    angelegte oder entpackte, sagen es `strom trees use`, `strom init` und `strom unpack` und nennen, wie sich an dem
+    anderen arbeiten lässt.
 
 <a id="S1.8"></a>
 ## S1.8 Die Daten bleiben auf dem Computer

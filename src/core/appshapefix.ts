@@ -96,7 +96,7 @@ function inputAppVersion(tree: Tree, input: SyncInput): string | undefined {
 export function appShapeFixes(tree: Tree): ShapeFix[] {
   const out: ShapeFix[] = [];
   const ownerOf = new Map<string, Person | Family>();
-  for (const o of owners(tree)) if (!o.retracted && !(o as Person).mergedInto) for (const e of o.events) ownerOf.set(e.id, o);
+  for (const o of owners(tree)) if (!o.retracted && !(o as Person).mergedInto) for (const e of o.events) if (tree.factOwners(e.id).length === 1) ownerOf.set(e.id, o); // two of one number: neither (K079)
   const eventOf = (id: string | undefined) => (id ? ownerOf.get(id)?.events.find((e) => e.id === id) : undefined);
   const seen = new Set<string>();
   const inputs = tree.list<SyncInput>("input").filter((i) => i.sync?.applied.length && !i.sync.undone);

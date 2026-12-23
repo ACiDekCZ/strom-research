@@ -64,6 +64,8 @@ i nazwisko, urodzenie, zgon, ślub, zdarzenie, chrzestni, świadkowie), zmienion
 cytowane, pary, miejsca z nowymi współrzędnymi i warianty nazwisk. Każda grupa ma własną sekcję. Po zapisie pokazuje
 w ten sam sposób **Co zostało zapisane** z sekcjami **Zapisano** i **Nie zapisano**.
 
+- **Każde usunięcie z nazwy (aplikacja nowsza niż 3.40.0):** także usunięty plik, dom, lista i widok (sekcje **Domy ·
+  N**, **Listy i widoki · N**). Osoba scalona z inną ma „scalono z: …”.
 - **Granice:** gdy dokładnej listy nie da się policzyć, drzewo wysyła się takie, jakie jest, a badanie zapisuje tylko
   różnice.
 - **Obowiązuje od:** aplikacja 3.14.0
@@ -74,8 +76,12 @@ w ten sam sposób **Co zostało zapisane** z sekcjami **Zapisano** i **Nie zapis
   powie „Wysłano z Chrome · Mac.”. Przeglądarkę bez nazwy zastępuje pierwszych 8 znaków jej identyfikatora. Ze
   starszym badaniem wszystko czyta się jak dotąd.
 
-<!-- zdroj: 3.32.0: app:src/device-client.ts (DEVICE_ID_KEY strom-device-id, browserOf, systemOf, deviceNameOf „Chrome · Mac“), src/research-link.ts:5883-5957 1 _STROM_CLIENT / 2 NAME jen při poslání do mostu, src/conflict-devices.ts otherDeviceWords, deviceWords (ID_SHOWN 8), src/ui/research-ui.ts:838-842, src/ui/research-sync-ui.ts:3556-3560 · strings.ts research.fromDevice, research.sentFromDevice · research:3856505e src/core/sync.ts _STROM_CLIENT · spec 094 K2.4 -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 strings.ts againSection, sectionHouses, sectionLists, mergedInto, asksSection · 3.32.0: app:src/device-client.ts (DEVICE_ID_KEY strom-device-id, browserOf, systemOf, deviceNameOf „Chrome · Mac“), src/research-link.ts:5883-5957 1 _STROM_CLIENT / 2 NAME jen při poslání do mostu, src/conflict-devices.ts otherDeviceWords, deviceWords (ID_SHOWN 8), src/ui/research-ui.ts:838-842, src/ui/research-sync-ui.ts:3556-3560 · strings.ts research.fromDevice, research.sentFromDevice · research:3856505e src/core/sync.ts _STROM_CLIENT · spec 094 K2.4 -->
 <!-- zdroj: app:strings.ts changes.willSendTitle, changes.kind*, changes.inexact, changes.writtenSection, changes.notWrittenSection · CHANGELOG.cs.md 3.14.0 -->
+- **Badanie nowsze niż 1.45.0 (aplikacja nowsza niż 3.40.0):** sekcja **Wcześniej niezapisane, zostanie wysłane
+  ponownie · N** pokazuje zmiany, których badanie nie zapisało z wcześniejszego wysłania: osobę, daną i powód. Liczą
+  się także do liczby przy przycisku **Wyślij**, a dopóki trwają, aplikacja nie mówi, że wszystko jest zgodne. To, co
+  w międzyczasie zmieniono ponownie, ma tylko swój zwykły wiersz. Po zapisie dochodzi sekcja **Czeka na decyzję · N**.
 
 <a id="S2.2.2"></a>
 ### S2.2.2 Folio, skan i sygnatura z aplikacji
@@ -242,9 +248,9 @@ Cytat główny ([A3.2.2](A3-evidence-in-the-app.md#A3.2.2)) i cytat usunięty z 
   - usuwa się tylko cytat, który dana miała w wersji badania, z której wychodzi plik aplikacji. Cytat tego samego
     źródła, który agent dodał później, zostaje.
 - **Granice:**
-  - usunięcie badanie bierze tylko z pliku GEDCOM, który aplikacja wysyła przez most, i tylko przy urodzeniu,
-    zgonie, wydarzeniach osoby, ślubie, wydarzeniach pary i rozwodzie. Cytaty osoby, imienia i rodziny nie są
-    usuwane z aplikacji;
+  - usunięcie badanie bierze tylko z pliku GEDCOM, który aplikacja wysyła przez most, i tylko przy urodzeniu, zgonie,
+    wydarzeniach osoby, ślubie, wydarzeniach pary i rozwodzie. O usunięty cytat osoby, imienia i nazwiska lub pary
+    badanie nowsze niż 1.45.0 zawsze pyta ([S2.6](#S2.6)), starsze go zachowuje;
   - gdy w pliku brakuje całego źródła, nic się nie usuwa: źródło zostaje w badaniu z cytatami i usuwa się je
     w badaniu;
   - aplikacja, która jeszcze nie wysyła usunięć, niczego nie usuwa; cytat zostaje w badaniu;
@@ -355,22 +361,22 @@ przywrócić.
 
 - **Pilnuje kod:**
   - **zmienione po obu stronach:** to, co badanie zmieniło od przekazania, nie zostanie wycofane ani nadpisane.
-    Nadpisana notatka, opowieść, autor lub archiwum źródła są wtedy wyborem w badaniu; usunięte zostanie tylko
-    zgłoszone z poleceniem, którym można to w badaniu usunąć (`strom note retract …`, `strom name retract …`,
+    Nadpisana notatka, opowieść, autor lub archiwum źródła są wtedy wyborem w badaniu; o usunięte badanie pyta
+    ([S2.6](#S2.6)); w badaniu można to usunąć także poleceniem (`strom note retract …`, `strom name retract …`,
     `strom story retract …`, `strom input edit I… --title ""`);
   - **bez stanu, z którego wysłanie wychodzi** (starsze badanie, pierwsze wysłanie): nic nie zostanie wycofane, tylko
     zgłoszone; nadpisana opowieść, autor i archiwum źródła są wyborem w badaniu;
-  - imię i nazwisko z aktu zostaje i zostanie zgłoszone. Transkrypcja i strona źródła usunięte w aplikacji zostaną
-    tylko zgłoszone z `strom source show`: słów aktu wysłanie nigdy nie wycofa;
+  - o imię i nazwisko z aktu, transkrypcję i stronę źródła usunięte w aplikacji badanie pyta: słów aktu wysłanie samo
+    nigdy nie wycofa;
   - za zmianę nie liczy się notatka skrócona przez aplikację ani notatka urodzenia, którą aplikacja trzyma w notatce
     osoby. Plik aplikacji, który nie niesie daty żadnego materiału (na przykład wysłany ręcznie przez `strom sync`),
     nie usunie żadnej daty materiału;
   - wysłanie, w którym czegoś brakuje, a badanie tego nie wycofało, nigdy nie powie „nic nowego”: poda liczbę
-    niezapisanych zmian i polecenie. Niezmienione drzewo to 0 zmian bez komunikatu;
-  - **synchronizacja uruchomiona przez agenta** nie wycofa ani nie nadpisze notatki wydarzenia, notatki uczestnika
-    ani kolejnego imienia i nazwiska użytkownika, tylko to powie. Opowieść, którą przyniesie plik, zapisze jako szkic
-    do zatwierdzenia przez człowieka ([R6.3.2](R6-awaiting-action.md#R6.3.2)); podgląd powie to z góry („zostanie
-    zapisane jako szkic opowieści – zatwierdzi go użytkownik”).
+    niezapisanych zmian z powodem i liczbę pytań. Niezmienione drzewo to 0 zmian bez komunikatu;
+  - **synchronizacja uruchomiona przez agenta** nie wycofa ani nie nadpisze notatki wydarzenia, notatki uczestnika ani
+    kolejnego imienia i nazwiska użytkownika: o usunięte pyta człowieka, o nadpisanym tylko powie. Opowieść, którą
+    przyniesie plik, zapisze jako szkic do zatwierdzenia przez człowieka ([R6.3.2](R6-awaiting-action.md#R6.3.2));
+    podgląd powie to z góry („zostanie zapisane jako szkic opowieści – zatwierdzi go użytkownik”).
 - **Źródło ma autora:** `strom source add|edit --author "…"` (pusty go usuwa), `strom source show`; eksport niesie go
   jako autora źródła. Z aplikacji badanie czyta go z pola autora albo z wiersza notatki źródła „Autor: …”.
 - **W aplikacji:** niezapisana zmiana w **Co zostało zapisane** ([S2.5.1](#S2.5.1)) powie, czego dotyczy:
@@ -379,9 +385,10 @@ przywrócić.
 - **Obsługa:** terminal: `strom note restore`, `strom name restore`, `strom story restore P…`,
   `strom story show P… --history`, `strom person show P…` (opowieść osoby), `strom sync undo I…`. Aplikacja: tylko
   wysłanie.
-- **Obowiązuje od:** badanie 1.44.0; czego dotyczy niezapisana zmiana, od aplikacji 3.39.0
+- **Obowiązuje od:** badanie 1.44.0; pytanie o usunięte w badaniu nowszym niż 1.45.0 (do tego czasu było tylko
+  zgłaszane); czego dotyczy niezapisana zmiana, od aplikacji 3.39.0
 
-<!-- zdroj: research:d2c532b8 (hláška místo „nic nového“), 54b21fae, 76d6d840 (poznámka osoby a páru), 2aecce96 (starší kopie bez _STROM_HEAD), 6bbfc776 (poznámka faktu a účastníka, další jméno, přepis a strana pramene), 10f73327 (agentův sync: poznámka faktu, účastníka, jméno uživatele jen sync.origin), f2c08123, 6902b7ed (materiály, datum jen s daty souborů), 1735c17a (vyprávění: story restore|retract, story show --history, person show), 234da68c (autor a archiv pramene, source add|edit --author, AUTH, řádek „Author|Autor:“), f6279a60, fc6a7170 (agentův sync: vyprávění jako koncept, náhled) · src/core/sync.ts storyDiff, notesDiff, mediaGone · assets/lang/cs.json ui.sync.do.story.draft · app:9d01c92f strings.ts sync.nwWhat · CHANGELOG.cs.md 1.44.0 · dirigent:spec/195 -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 · research:d2c532b8 (hláška místo „nic nového“), 54b21fae, 76d6d840 (poznámka osoby a páru), 2aecce96 (starší kopie bez _STROM_HEAD), 6bbfc776 (poznámka faktu a účastníka, další jméno, přepis a strana pramene), 10f73327 (agentův sync: poznámka faktu, účastníka, jméno uživatele jen sync.origin), f2c08123, 6902b7ed (materiály, datum jen s daty souborů), 1735c17a (vyprávění: story restore|retract, story show --history, person show), 234da68c (autor a archiv pramene, source add|edit --author, AUTH, řádek „Author|Autor:“), f6279a60, fc6a7170 (agentův sync: vyprávění jako koncept, náhled) · src/core/sync.ts storyDiff, notesDiff, mediaGone · assets/lang/cs.json ui.sync.do.story.draft · app:9d01c92f strings.ts sync.nwWhat · CHANGELOG.cs.md 1.44.0 · dirigent:spec/195 -->
 
 <a id="S2.4"></a>
 ## S2.4 Archiwum Strom i badanie bez agenta
@@ -452,11 +459,14 @@ własny wiersz z powodem słowami aplikacji.
 |---|---|
 | starsza aplikacja, która nie wysyła usunięcia cytatu | cytat zostaje w badaniu: ta wersja aplikacji nie wysyła jeszcze usunięć |
 | w pliku brakuje całego źródła | źródło zostaje w badaniu z cytatami; źródło usuwa się w badaniu |
-| źródło zniknęło z całej osoby lub rodziny | cytaty osoby, imienia lub rodziny nie są usuwane z aplikacji |
+| źródło zniknęło z całej osoby lub rodziny | cytat pozostaje w badaniu; można go tam usunąć |
 | cytat główny przy cytacie, którego badanie nie dodało | cytat główny nie ustawiony: badanie nie przyjęło tego cytatu |
 | dana się nie dopasowała | badanie nie znalazło tego faktu (zmieniła się data lub rodzaj) |
 | badanie w międzyczasie wycofało daną | badanie w międzyczasie wycofało ten fakt; nie wróci już do aplikacji |
-| w pliku brakuje osoby, danej, imienia, dziecka lub partnera | brak w pliku; badanie nic nie usuwa, tylko odnotowuje |
+| w pliku brakuje osoby, danej, imienia, dziecka lub partnera, a badanie tego nie wycofało ([S2.6](#S2.6)) | usunięto tutaj, w badaniu zostaje: to okno nie miało tej danej albo badanie nie usuwa tego rodzaju |
+| osoba scalona w aplikacji z inną | osoba jest tutaj połączona z inną; w badaniu są jeszcze dwie |
+| osoba usunięta w międzyczasie gdzie indziej | osoba została w międzyczasie usunięta gdzie indziej; po wczytaniu badania zniknie także tutaj |
+| świadkowie pary, której ślubu badanie nie ma | świadkowie niezapisani: badanie nie ma ślubu tej pary |
 | w tej sprawie czeka już sprzeczność | w tej sprawie czeka już otwarta sprzeczność |
 | późniejsze wysłanie z innego okna | późniejsze wysłanie z innego okna zmieniło fakt; ta kopia jest starsza |
 | potwierdzenie danej, którą badanie w międzyczasie zmieniło | potwierdzenie nieprzyjęte: badanie w międzyczasie zmieniło fakt |
@@ -478,6 +488,9 @@ własny wiersz z powodem słowami aplikacji.
   (nie wróci już do aplikacji)”.
 - Wiersz nowego cytatu, którego badanie nie przyjęło, podaje wszystkie cytowane źródła, które drzewo ma, także
   źródło nowe w aplikacji.
+- To, czego badanie nie zapisało, jest próbowane ponownie z następnym wysłaniem ([S2.2.1](#S2.2.1)), a powód jest
+  podawany za każdym razem. Ile usunięć badanie przyjęło, o ile pyta i ile zachowało, mówią **Usunięto w badaniu: N**,
+  **Czeka na decyzję: N** i **Pozostawiono w badaniu według wcześniejszej decyzji: N**.
 - Późniejszy stan badania uzupełnia tę samą listę bez komunikatu.
 - **Czego dotyczy zmiana:** od aplikacji 3.39.0 wiersz nieprzyjętej zmiany wymienia także opowieść, autora źródła,
   archiwum źródła i dane załącznika ([S2.3.4](#S2.3.4)).
@@ -488,32 +501,52 @@ własny wiersz z powodem słowami aplikacji.
 - **Granice:** badanie bez kodów zachowuje się jak dotąd: wysłanie, z którego nic nie przyjęło, zgłasza „Badanie nie
   przejęło z tej wysyłki niczego nowego.” Powody przy cytatach (pierwsze trzy wiersze tabeli) badanie wysyła tylko
   aplikacji, która czyta cytat główny; starsza aplikacja ich nie dostanie.
-- **Obowiązuje od:** aplikacja 3.29.0 z badaniem 1.34.0; listy osób i widoki tabeli aplikacja 3.37.0 z badaniem 1.42.0
+- **Obowiązuje od:** aplikacja 3.29.0 z badaniem 1.34.0; listy osób i widoki tabeli aplikacja 3.37.0 z badaniem
+  1.42.0; powody i liczby przy usunięciach aplikacja nowsza niż 3.40.0 z badaniem nowszym niż 1.45.0
 
-<!-- zdroj: app:42743a55 src/ui/research-changes-ui.ts nwAppRecordRow · strings.ts sync.nw.app.unreadable, app.tooLarge, typeList, typeView · research:9e415881, 1d553cdc src/core/apprecords.ts notWritten app.unreadable, app.tooLarge -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 strings.ts notWrittenGone, person.merged, witness.noMarriage, cite.notCarried, asksToDecide, goneRemovedN, goneKeptN · app:42743a55 src/ui/research-changes-ui.ts nwAppRecordRow · strings.ts sync.nw.app.unreadable, app.tooLarge, typeList, typeView · research:9e415881, 1d553cdc src/core/apprecords.ts notWritten app.unreadable, app.tooLarge -->
 <!-- zdroj: app:1e10a1dd src/ui/research-sync-ui.ts:1985-2005 (SYNC_NW_CODES_FEATURE, notTakenToast, nothingTakenToast), :2849 notTakenTitle · src/ui/research-changes-ui.ts nwReason, NW_TODAY_WHY · strings.ts sync.notTakenToast, notTakenTitle, nw.*, nwUnknown, nothingTakenToast · research:355df0a5 src/core/sync.ts notWritten codes, skipped codes, /status sends[].notWritten (nejvýš 50) · ZADANI_VYZKUM_hlavni-citace.md V4, V5 · spec 095 K3.4 · event.retracted: app:bcf456ee strings.ts sync.nw.event.retracted (notWritten i skipped), src/ui/research-changes-ui.ts nwRowParts more (cites) · research:4a5887dc src/core/sync.ts retractedDiff (code event.retracted: fact.uncite, fact.main, fact.cite s cites, fact.note, fact.detail, fact.confirm), cli/ui.ts + cs/de/pl.json ui.sync.do.event.retracted · prace/1115-vyzkum-095-retract -->
 
 <a id="S2.6"></a>
 ## S2.6 Osoba usunięta w aplikacji
 
-Badanie z agentem samo nie usuwa osoby ani danej, które zniknęły w aplikacji. Usunięcie tylko odnotowuje, a aplikacja
-przy niezapisanych zmianach podaje: „usunięto tylko tutaj: badanie odnotowało usunięcie, ale samo niczego nie usuwa;
-usunąć można w badaniu”. Archiwum Strom usunięcie odzwierciedla ([S2.4](#S2.4)). Notatki, kolejne imiona
-i nazwiska, opowieści, dane materiałów oraz autora i archiwum źródła usunięte w aplikacji badanie od wersji 1.44.0
-wycofuje z historią ([S2.3.4](#S2.3.4)).
+To, co usunięto w aplikacji, przechodzi z następnym wysłaniem do badania: osoba, dana, jej szczegół, uczestnik,
+dziecko, partner, para, kolejne imię i nazwisko, notatka, opowieść. Badanie to wycofuje i zachowuje w historii
+z powodem; nic nie znika na zawsze, a wysłanie można cofnąć (`strom sync undo`). Gdy daną dokumentuje akt albo nie
+jest pewne, że usunięcie obowiązuje, badanie pyta. Czego nie wycofało, aplikacja wymienia z powodem
+([S2.5.1](#S2.5.1)). Archiwum Strom usunięcie odzwierciedla ([S2.4](#S2.4)).
 
+- **Pilnuje kod:** co badanie robi z usunięciem:
+  - **wycofuje samo**, gdy danej nie dokumentuje akt, badanie jej w międzyczasie nie zmieniło, a wysyłające okno
+    aplikacji na pewno ją miało (była w wersji, z której wychodzą jego dane);
+  - **pyta** w **Czeka na załatwienie** ([R5.6.1](R5-conflicts.md#R5.6.1)), gdy daną dokumentuje akt, gdy badanie ją
+    w międzyczasie zmieniło albo gdy nie jest pewne, że okno ją miało. Pyta też o każdą osobę, gdy naraz zniknęło
+    więcej niż 10 osób i zarazem więcej niż dziesiąta część drzewa, oraz o każde usunięcie, gdy synchronizację
+    uruchomił agent. Transkrypcji i strony źródła ani cytatu osoby, imienia i nazwiska lub pary nigdy nie usuwa bez
+    pytania;
+  - **tylko zgłasza**, gdy okno danej nigdy nie miało, plik jest tylko częścią drzewa albo wysłanie nie niesie wersji,
+    z której wychodzi.
+- Osoba scalona w aplikacji z inną nie jest osobą usuniętą; badanie jej nie wycofuje.
+- O to samo usunięcie badanie pyta raz. To, co ma zostać, zostaje.
+- **Cofnięcie:** usunięcie cofnięte w aplikacji przez **Cofnij** i wysłane z okna, które o usunięciu wie, przywraca
+  daną także w badaniu, a czekające pytanie się zamyka. Okno, które o usunięciu nie wie, wycofanej danej nie
+  przywraca.
+- To, co usunięto wcześniej, a co w badaniu zostało, czeka w jednej pozycji ([R6.1](R6-awaiting-action.md#R6.1)).
 - **Granice:** gdy jedno okno aplikacji usunie osobę, a gdzie indziej w międzyczasie zostanie zmieniona, badanie pyta,
   czy osoba zostanie w drzewie ([R5.2](R5-conflicts.md#R5.2), punkt 6). Aplikacja pokazuje jedno pytanie na osobę:
   - **Usunięto w innym oknie:** **Przywróć do drzewa** albo **Zostaw usuniętą**;
   - **Zmieniono gdzie indziej:** **Usuń z drzewa** albo **Zostaw w drzewie**.
   Decyzję potwierdza badanie. Potem aplikacja wczytuje jego wersję.
-- **Obowiązuje od:** badanie 1.0.0; pytanie o usuniętą osobę od aplikacji 3.16.0 (badanie 1.20.0)
+- **Obowiązuje od:** badanie nowsze niż 1.45.0 z aplikacją nowszą niż 3.40.0. Starsze badanie samo nie usuwa osoby ani
+  danej, tylko odnotowuje usunięcie; notatki, kolejne imiona i nazwiska, opowieści, dane materiałów oraz autora
+  i archiwum źródła wycofuje od wersji 1.44.0 ([S2.3.4](#S2.3.4)). Pytanie o usuniętą osobę od aplikacji 3.16.0
+  (badanie 1.20.0)
 - **Od aplikacji 3.32.0:** to samo dotyczy osób z cofniętego scalenia drzew ([A8.12](A8-merging-trees.md#A8.12)).
-  Scalenie, które jeszcze nie trafiło do badania, cofa się tylko w aplikacji, a badanie nie dostaje niczego.
-  Scalenie już wysłane aplikacja cofa od razu i mówi, że badanie samo osób nie usunie; gdy zna wpis badania, który
-  scalenie przyniosło, podaje krok w terminalu badania `strom sync undo I…` z **Kopiuj**, inaczej odsyła tutaj. Do
-  tego czasu badanie przy następnej wersji osoby przywróci, a aplikacja zaproponuje ich usunięcie
-  ([A8.13](A8-merging-trees.md#A8.13)).
+  Scalenie, które jeszcze nie trafiło do badania, cofa się tylko w aplikacji, a badanie nie dostaje niczego. Scalenie
+  już wysłane aplikacja cofa od razu, a to, co usunęła, trafia do badania z następnym wysłaniem według reguł powyżej.
+  Całe wysłanie można też cofnąć krokiem w terminalu badania `strom sync undo I…` z **Kopiuj**; gdy aplikacja nie zna
+  numeru tego wysłania, odsyła tutaj. Przy badaniu 1.45.0 i starszym ten krok jest potrzebny: do tego czasu badanie przy
+  następnej wersji osoby przywróci, a aplikacja zaproponuje ich usunięcie ([A8.13](A8-merging-trees.md#A8.13)).
 - **Od badania 1.39.0:** brakujący fakt jest zgłaszany („… już tego w nim nie ma – …“) tylko tam, gdzie aplikacja mogła go wysłać:
   - narodzin i miejsca zamieszkania osoby bez daty, miejsca, wartości, przyczyny, wieku, domu, uczestników i źródła
     (notatka najwyżej ze stanem faktu) aplikacja nie wysyła; ich brak nie jest już zgłaszany. Zgon bez niczego i każdy
@@ -522,7 +555,7 @@ wycofuje z historią ([S2.3.4](#S2.3.4)).
     wykształcenie, ani jako usunięte ukończenie;
   - wartość miejsca zamieszkania pary, którą aplikacja trzyma w notatce, nie liczy się jako notatka zmieniona w aplikacji.
 
-<!-- zdroj: research:a164e67c, ca288746 src/core/sync.ts bareFact (BARE_DROPPED BIRT, RESI; ne rodina; STATUS_WORDS lead/possible), planned fact.gone !bareFact, kindOf GRAD → EDUC, snapshotOfTree coupleResi · assets/lang/cs.json ui.sync.fact.gone · test/cli/sync-bare-facts.test.ts · CHANGELOG.md 1.39.0 „Sending the tree from the Strom app“ -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 src/deleted-things.ts · research:a164e67c, ca288746 src/core/sync.ts bareFact (BARE_DROPPED BIRT, RESI; ne rodina; STATUS_WORDS lead/possible), planned fact.gone !bareFact, kindOf GRAD → EDUC, snapshotOfTree coupleResi · assets/lang/cs.json ui.sync.fact.gone · test/cli/sync-bare-facts.test.ts · CHANGELOG.md 1.39.0 „Sending the tree from the Strom app“ · app:7508fd23 src/merge/undo-view.ts undoResearchView (deletionsGo: resSentGoes, resUndoStepChoice; jinak resSent, resUndoStep, resComesBack), src/ui/deleted-things-ui.ts deletionsTakenByResearch (sync.deleted) -->
 <!-- zdroj: research:src/core/sync.ts (v1.25.2) :1-19 „What the app no longer has is only reported“, gone :2355 · app:src/ui/research-removed-ui.ts :1-14 · strings.ts sync.notWrittenReport, conflict.person.* · CHANGELOG.cs.md 3.16.0 · 3.32.0: app:debf50cc src/ui/merge-history-ui.ts (resSent, resUndoStep / resUndoHelp), undoResearchStep (jen záznam I\d+), src/help/topics.ts:38 HELP_LINKS.mergeUndoResearch = 'S2.6' · strings.ts mergeWizard.resSent, resUndoStep, resUndoHelp, resUndoHelpLink, resComesBack, copy · research:src/commands/sync.ts:627 sync undo · spec 134 K9.3 -->
 
 <a id="S2.6.1"></a>
@@ -614,3 +647,5 @@ w aplikacji zmieni albo zniknie.
   wersja wczytuje się bez pytania.
 
 <!-- zdroj: app:src/ui/research-load-ui.ts askResearchLoad (ROWS_SHOWN 8, overwrite: sendMode off nebo nezapsané z posledního poslání → loadOverwrite + research.openCopy), src/ui/research-ui.ts:2377 · 03352a9c src/line-diff.ts diffLines (LCS po řádcích, mezery na konci a CRLF nejsou změna), research-load-ui.ts notes · strings.ts sync.loadTitle, loadColChange, loadMore, loadAdded, loadBackupNote, loadOverwrite, loadOverNotWritten · CHANGELOG.cs.md 3.29.0 „Načíst verzi výzkumu?“ · v3.9.0 (loadColChange) · 3.31.0: app:2e68d373 src/research-changes.ts placeNumberAdded, pageMoved, diffValues numbersAdded; src/ui/research-load-ui.ts (věta pod seznamem, nepočítá se); strings.ts sync.loadImageNumbers, loadFolioNumbers · CHANGELOG.cs.md 3.31.0 „Načtení verze výzkumu“ · 3.32.0: app:1319a508 src/ged-parser.ts (EVEN / TYPE Sčítání lidu → census), src/research-changes.ts pairEvents · dirigent:K052 -->
+- **Od aplikacji nowszej niż 3.40.0:** okno wymienia też to, co usunięto tylko tutaj: „Usunięte tutaj, pozostawione
+  w badaniu: wczytanie je przywróci.”

@@ -188,11 +188,13 @@ lassen sich aus dem Archiv wieder laden, Familienfotos und Originale nicht.
   Paket trägt auch die Stapel aus der App.
 - Die Stapel aus der App gehen ins Paket auch mit Namen, Personen und Notiz; `strom unpack` holt sie samt den Dateien
   des Stapels zurück ([R11.4](R11-material-from-the-user.md#R11.4)).
+- Gilt im Ordner ein anderer Stammbaum als der entpackte, sagt es `strom unpack`
+  ([S1.7](S1-connecting-app-and-research.md#S1.7)).
 - `strom trees remove` bietet zuerst eine Sicherung als Paket mit allen Scans aus Archiven, Familienfotos und
-  Originalen an (zurück holt sie `strom unpack`), fragt dann getrennt nach den Scans und getrennt
-  nach den Familienfotos und Originalen, die kein anderer Stammbaum verwendet; bei den Familienfotos ist die
-  Standardantwort nein. Das Entfernen bestätigt der eingetippte Name des Stammbaums. Die Dateien gehen als ein Ordner
-  „<Name> – Dateien“ in den Papierkorb.
+  Originalen an (zurück holt sie `strom unpack`), fragt dann getrennt nach den Scans und getrennt nach den
+  Familienfotos und Originalen, die kein anderer Stammbaum verwendet; bei den Familienfotos ist die Standardantwort
+  nein. Das Entfernen bestätigt der eingetippte Name des Stammbaums. Die Dateien gehen als ein Ordner „<Name> –
+  Dateien“ in den Papierkorb.
 - **Grenzen:**
   - ein Paket über 4 GB oder über 65 535 Dateien lehnt die Forschung ab, bevor sie etwas schreibt: die Forschung
     überträgt dann der kopierte ganze Ordner (auf ein USB-Laufwerk, in einen Cloud-Ordner). `strom trees remove` sagt

@@ -179,7 +179,7 @@ test("a note cut short is the beginning alone of the longer one: any script, dec
   assert.equal(cutShort("selka", undefined), false, "nothing to be cut of");
 });
 
-test("a note taken away in the app as it was given: taken off, its text in its history, undone back; changed in the research since: only said (spec 195 K4.1); a midwife's note naming her role is no note edit", opts, async () => {
+test("a note taken away in the app as it was given: taken off, its text in its history, undone back; changed in the research since: asked about (spec 1222); a midwife's note naming her role is no note edit", opts, async () => {
   const w = await setUp();
   try {
     await w.ok(["event", "edit", fact(w, "P0002", "BIRT").id, "--with", "midwife:Anna Lhotová (porodní bába)", "--without", "midwife:Anna Lhotová", "--reason", "slovo záznamu"], PERSON);
@@ -197,10 +197,10 @@ test("a note taken away in the app as it was given: taken off, its text in its h
     await w.ok(["sync", "undo", done.json.input as string], PERSON);
     assert.equal(fact(w, "P0001", "CHR").note, before.note);
     assert.equal(fact(w, "P0001", "CHR").noteEdits, undefined);
-    // the research changed it since the app was given it: only said, with the command
+    // the research changed it since the app was given it: asked about
     await w.ok(["note", "edit", before.id, "1", "Kmotr z Horní Lhoty.", "--reason", "matrika"], PERSON);
     const since = await w.ok(["sync", send(w, "gone-since.ged", gone), "--json"]);
-    assert.deepEqual(noteKinds(since.json.changes).map((c) => `${c.kind} ${c.action} ${c.code}`), ["fact.note report gone"], JSON.stringify(since.json.changes));
+    assert.deepEqual(noteKinds(since.json.changes).map((c) => `${c.kind} ${c.action} ${c.code}`), ["fact.note conflict undefined"], JSON.stringify(since.json.changes));
     // the midwife's note says her role: changed into another role's word it is no note of hers changed
     const t = appFile(w);
     assert.match(t, /3 RELA Present\r?\n3 NOTE porodní bába/u, "the app is given her role in the note");
@@ -395,7 +395,7 @@ async function shorterWorld(): Promise<{ w: World; whole: string; short: string;
 const shorterTasks = (w: World) => open(w).list<Task>("task").filter((t) => t.origin === SHORTER_ORIGIN && t.state !== "dropped");
 const godmother = (w: World) => fact(w, "P0001", "CHR").participants?.find((p) => p.role === "godparent")?.note;
 
-test("a godmother's note taken off in the app (an app that gives it whole): taken off, its note in the history of the fact's edit, undone back; changed in the research since: only said (spec 195 K4.1)", opts, async () => {
+test("a godmother's note taken off in the app (an app that gives it whole): taken off, its note in the history of the fact's edit, undone back; changed in the research since: asked about (spec 1222)", opts, async () => {
   const w = await setUp();
   try {
     const version = (t: string, v: string) => t.replace(/^1 SOUR STROM\r?\n2 VERS [^\n]*\n/mu, `1 SOUR STROM\n2 VERS ${v}\n`);
@@ -411,10 +411,10 @@ test("a godmother's note taken off in the app (an app that gives it whole): take
     assert.ok(open(w).readOps().some((op) => op.op === "event.edit" && /selka z Lhoty" taken off/u.test(op.summary)), "its note in the history");
     await w.ok(["sync", "undo", r.input], PERSON);
     assert.deepEqual(fact(w, "P0001", "CHR").participants, before.participants);
-    // changed in the research since: only said
+    // changed in the research since: asked about
     await w.ok(["event", "edit", before.id, "--with", "godparent:Marie Lhotáková (selka z Horní Lhoty)", "--without", "godparent:Marie Lhotáková", "--reason", "slovo záznamu"], PERSON);
     const since = planSync(open(w), readGedcom(gone), "conflict", { partNotes: true });
-    assert.deepEqual(noteKinds(since.changes).map((c) => `${c.kind} ${c.action} ${c.code}`), ["fact.part.note report gone"], JSON.stringify(since.changes));
+    assert.deepEqual(noteKinds(since.changes).map((c) => `${c.kind} ${c.action} ${c.code}`), ["fact.part.note conflict undefined"], JSON.stringify(since.changes));
   } finally {
     w.cleanup();
   }

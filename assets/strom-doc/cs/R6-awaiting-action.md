@@ -21,7 +21,18 @@ Seznam se pokaždé spočítá z výzkumu, nic se do něj nezapisuje.
   který prohlížeč zadržel, a ukládání, jehož sezení skončilo uprostřed ([R6.2.1](#R6.2.1)). Dřív zapsaná čekání se tak
   ukážou samy.
 
-<!-- zdroj: research:src/core/waiting.ts:1-12, waitingFor :303-460 (filtr :321), actsAsArchive (v1.15.0) · src/cli/menu.ts:234, :379 · CHANGELOG.cs.md 1.14.0 · app:src/ui/research-overview-ui.ts research.waiting · 1.37.0: research:81de7cdb src/core/waiting.ts savedByAgentNow (ne ve waitingFor ani v počtech; zadržený snímek a sezení, které už úkol nedrží, čekají na člověka), src/core/ownsave.ts agentSaveWait · aae8f1aa src/cli/menu-waiting.ts (terminál Co čeká bez snímků, které ukládá agent) · 1c8a4380 (vlastní čekání agenta na snímek je hned člověka) -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 src/ui/waiting-deleted-ui.ts, strings.ts deletedAsk · src/commands/sync.ts sync deleted · research:src/core/waiting.ts:1-12, waitingFor :303-460 (filtr :321), actsAsArchive (v1.15.0) · src/cli/menu.ts:234, :379 · CHANGELOG.cs.md 1.14.0 · app:src/ui/research-overview-ui.ts research.waiting · 1.37.0: research:81de7cdb src/core/waiting.ts savedByAgentNow (ne ve waitingFor ani v počtech; zadržený snímek a sezení, které už úkol nedrží, čekají na člověka), src/core/ownsave.ts agentSaveWait · aae8f1aa src/cli/menu-waiting.ts (terminál Co čeká bez snímků, které ukládá agent) · 1c8a4380 (vlastní čekání agenta na snímek je hned člověka) -->
+- **Výzkum novější než 1.45.0 (aplikace novější než 3.40.0):** co se v aplikaci smazalo dřív, výzkum to jen poznamenal
+  a dosud to má, čeká v jedné položce **Smazáno v aplikaci, ve výzkumu zůstává: N** (v terminálu „N údajů smazaných
+  dříve v aplikaci Strom a dosud ve výzkumu – odvolat, nebo ponechat?“):
+  - seznam uvádí osoby, údaje, děti, partnery, jména, poznámky a vyprávění, u každého den odeslání a zda to dokládá
+    záznam. Je úplný; aplikace ukáže prvních 50 a **Ukázat všech N**. Pod ním je počet dalších nezapsaných změn ze
+    stejných odeslání, u kterých už nejde dohledat, o co šlo;
+  - předem není vybráno nic. **Odvolat vybrané** odvolá vybrané, ostatní ve výzkumu zůstanou a výzkum se na ně znovu
+    nezeptá. **Ponechat vše** nechá všechno. Obojí vrátí **Zpět**;
+  - co se mezitím odvolalo, v aplikaci vrátilo nebo už rozhodlo, v seznamu není. Archiv Stromu položku nemá;
+  - terminál: **Co čeká** → položka, nebo `strom sync deleted`, `--take <klíč>`, `--keep`, `--undo`. Rozhoduje člověk,
+    nikdy agent.
 
 <a id="R6.1.1"></a>
 ### R6.1.1 Počet a co je jen v terminálu

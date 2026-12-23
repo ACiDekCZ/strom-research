@@ -70,7 +70,8 @@ register({
     "cites too, else on its own (--fact P….N; facts: with — what each is read together with); a person's name is\n" +
     "asked for with the person whenever it is neither confirmed nor proven. A person's or a family's facts proven\n" +
     "already, or seen — verified against the same originals, the value the same since — are left (left: fact, kind,\n" +
-    "why proven|seen, seen: at, result, reason) unless --again; one fact named is read as asked. --json: each task\n" +
+    "why proven|seen, seen: at, result, reason) unless --again; one fact named is read as asked. A fact whose number\n" +
+    "another fact has too is left always (why shared-number: strom fixes show fact-numbers). --json: each task\n" +
     "(tasks: task, state wait|asked|images|permission, position in the queue only while it waits there, facts),\n" +
     "nearest to its turn first.",
   args: [{ name: "whom", description: "whom: a person (ID or name), a family (F…), a fact (E…), a person's name (P….N); several at once", variadic: true, unless: ["fact"] }],
@@ -109,11 +110,13 @@ register({
       for (const f of r.facts) out.push(ui(lang, f.how === "read" ? "ui.verify.how.read" : "ui.verify.how.search", { fact: f.fact, kind: f.kind }));
       for (const f of r.left)
         out.push(
-          f.why === "proven"
+          f.why === "shared-number"
+            ? ui(lang, "ui.verify.left.shared", { fact: f.fact, kind: f.kind })
+            : f.why === "proven"
             ? ui(lang, "ui.verify.left.proven", { fact: f.fact, kind: f.kind })
             : ui(lang, f.seen?.result === "proven" ? "ui.verify.left.seenProven" : "ui.verify.left.seenKept", { fact: f.fact, kind: f.kind, day: f.seen?.at ?? "", reason: f.seen?.reason ?? "" }),
         );
-      if (r.left.length && !again) out.push(ui(lang, "ui.verify.left.again", { cmd: `strom verify facts ${ref} --again` }));
+      if (r.left.some((f) => f.why !== "shared-number") && !again) out.push(ui(lang, "ui.verify.left.again", { cmd: `strom verify facts ${ref} --again` }));
     }
     const sessions = done.reduce((n, r) => n + r.estimate.sessions, 0);
     const usd = done.every((r) => r.estimate.usd !== undefined) ? Math.round(done.reduce((n, r) => n + r.estimate.usd!, 0) * 100) / 100 : undefined;

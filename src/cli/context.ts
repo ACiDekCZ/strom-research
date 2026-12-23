@@ -55,6 +55,8 @@ export interface IO {
    * included (K059). None (strom run inside another process, a test): the command's own time alone.
    */
   processStartedAt?: number;
+  /** Run from the guided menu, which goes to the family tree chosen or made in it (Context.follow). */
+  menu?: boolean;
 }
 
 /** An option of ctx.choose: its label, and on the same line its state (value) and what it holds (extra). */
@@ -92,7 +94,10 @@ export interface KnownTree {
 
 export class Context {
   readonly env: Env;
-  readonly cwd: string;
+  /** The folder the command works in — in the menu that of the family tree chosen in it (follow). */
+  cwd: string;
+  /** The folder strom was started in: what a relative path the person types means, whatever tree the menu went to. */
+  readonly startedIn: string;
   readonly io: IO;
   readonly settings: Settings;
   readonly json: boolean;
@@ -156,6 +161,7 @@ export class Context {
   }) {
     this.env = opts.env;
     this.cwd = opts.cwd;
+    this.startedIn = opts.cwd;
     this.io = opts.io;
     this.settings = new Settings(opts.env, opts.flags);
     this.json = opts.json;
@@ -773,6 +779,31 @@ export class Context {
     if (all.length === 1 && missing.length) throw this.moved(missing[0]!);
     if (all.length === 1) return all[0]!.root;
     return undefined;
+  }
+
+  /** The tree this strom was started for outright (--tree, STROM_TREE): it goes before any other choice. */
+  get pinnedTree(): string | undefined {
+    return this.treeFlag ?? (this.env.STROM_TREE || undefined);
+  }
+
+  /**
+   * The menu goes on in the family tree chosen or made in it, and so does all it starts: from its folder, as if strom
+   * was started there (the folder a person stands in goes before `strom trees use`: found by a user, a tree made in
+   * the menu of another one's folder — the conversation opened in the other). False: started for a tree outright
+   * (--tree, STROM_TREE), which stays.
+   */
+  follow(root: string): boolean {
+    if (this.pinnedTree) return false;
+    this.cwd = root;
+    this.opened = undefined;
+    return true;
+  }
+
+  /** The tree the menu went to gone from its folder (taken off, moved along with the research's folder): the one worked on now, else where strom was started. */
+  followGone(): void {
+    if (this.cwd === this.startedIn || isTreeDir(this.cwd)) return;
+    const current = this.settings.config.currentTree;
+    this.follow(current && isTreeDir(current) ? current : this.startedIn);
   }
 
   /** The research this command opened, if it did (where an error happened, said in its words). */

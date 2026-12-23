@@ -22,7 +22,19 @@ The list is worked out from the research each time; nothing is written into it.
   image the browser held back and saving whose session ended mid-way wait for a person ([R6.2.1](#R6.2.1)). Waits
   written earlier show so by themselves.
 
-<!-- zdroj: research:src/core/waiting.ts:1-12, waitingFor :303-460 (filtr :321), actsAsArchive (v1.15.0) · src/cli/menu.ts:234, :379 · CHANGELOG.cs.md 1.14.0 · app:src/ui/research-overview-ui.ts research.waiting · 1.37.0: research:81de7cdb src/core/waiting.ts savedByAgentNow (ne ve waitingFor ani v počtech; zadržený snímek a sezení, které už úkol nedrží, čekají na člověka), src/core/ownsave.ts agentSaveWait · aae8f1aa src/cli/menu-waiting.ts (terminál Co čeká bez snímků, které ukládá agent) · 1c8a4380 (vlastní čekání agenta na snímek je hned člověka) -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 src/ui/waiting-deleted-ui.ts, strings.ts deletedAsk · src/commands/sync.ts sync deleted · research:src/core/waiting.ts:1-12, waitingFor :303-460 (filtr :321), actsAsArchive (v1.15.0) · src/cli/menu.ts:234, :379 · CHANGELOG.cs.md 1.14.0 · app:src/ui/research-overview-ui.ts research.waiting · 1.37.0: research:81de7cdb src/core/waiting.ts savedByAgentNow (ne ve waitingFor ani v počtech; zadržený snímek a sezení, které už úkol nedrží, čekají na člověka), src/core/ownsave.ts agentSaveWait · aae8f1aa src/cli/menu-waiting.ts (terminál Co čeká bez snímků, které ukládá agent) · 1c8a4380 (vlastní čekání agenta na snímek je hned člověka) -->
+- **A research newer than 1.45.0 (an app newer than 3.40.0):** what was deleted in the app earlier, only noted by the
+  research and still there, waits in one item **Deleted in the app, still in the research: N** (in the terminal "N
+  things deleted in the Strom app earlier, still in the research – take away, or keep?"):
+  - the list gives people, facts, children, partners, names, notes and stories, each with the day of the send and
+    whether a record gives it. It is complete; the app shows the first 50 and **Show all N**. Below it is the number
+    of further changes not written from the same sends of which it is no longer known what they were;
+  - nothing is selected beforehand. **Retract selected** retracts the selected ones, the others stay in the research
+    and the research does not ask about them again. **Keep all** keeps everything. **Undo** takes either back;
+  - what was meanwhile retracted, brought back in the app or already decided is not in the list. A Strom archive does
+    not have the item;
+  - terminal: **What waits** → the item, or `strom sync deleted`, `--take <key>`, `--keep`, `--undo`. A person
+    decides, never the agent.
 
 <a id="R6.1.1"></a>
 ### R6.1.1 The count and what is only in the terminal

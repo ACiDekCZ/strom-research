@@ -62,8 +62,8 @@ test("--dry-run writes nothing anywhere, for every command that writes", opts, a
   const text = ged([...head0, `1 _STROM_TREE ${id}`, `1 _STROM_HEAD ${at}`, ...people("Karel /Dvořák/").map((l) => (l === "2 DATE 1901" ? "2 DATE 1902" : l))]);
   const sent = receiveTree(w.cwd, w.env, text);
   const written = (await w.ok(["sync", sent.file, "--apply", "--json"])).json.input as string;
-  // the same tree sent again, waiting in the inbox
-  const again = receiveTree(w.cwd, w.env, text);
+  // the tree sent again with one more change, waiting in the inbox (the very same one brings nothing: what it asks waits already)
+  const again = receiveTree(w.cwd, w.env, text.replace("2 DATE 1902", "2 DATE 1903"));
   const other = path.join(w.dir, "other.ged");
   fs.writeFileSync(other, ged([...head0, `1 _STROM_TREE ${id}`, `1 _STROM_HEAD ${at}`, ...people("Karel /Dvořák/").map((l) => (l === "2 DATE 1870" ? "2 DATE 1871" : l))]));
   await w.ok(["task", "add", "Křest Jana", "--level", "locate", "--where", "Týnec", "--why", "a", "--done-when", "b", "--about", "P0003"]);

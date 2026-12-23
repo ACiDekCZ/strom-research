@@ -82,6 +82,7 @@ Opravy: co v tomto výzkumu zanechaly dřívější verze stromu nebo dřívěj�
                       nenalezeno
   image-pages · Prameny s odkazem na knihu, ne na snímek — nic nenalezeno
   house-people · Lidé domů, kteří už ve stromu jsou — nic nenalezeno
+  fact-numbers · Dva údaje s jedním číslem — nic nenalezeno
 Enter vrátí do nabídky. 
 
 -----

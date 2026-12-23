@@ -7,7 +7,7 @@ import { waitingLines } from "./tasks.ts";
 import { register } from "../cli/registry.ts";
 import { Context } from "../cli/context.ts";
 import { lines, table } from "../cli/format.ts";
-import { Tree } from "../core/tree.ts";
+import { findTreeUpwards, Tree } from "../core/tree.ts";
 import { foldText, safeFolderName } from "../core/text.ts";
 import { isValidLang, langName } from "../core/lang.ts";
 import { NeedsConsentError, StromError, UsageError } from "../core/errors.ts";
@@ -25,7 +25,7 @@ import { mb, setTidyOn, sizeOf, tidy, tidyComputer, tidyPlan, TIDY_SAID } from "
 import { installation } from "../core/self.ts";
 import { appDirsInUse, oldVersions, removeOldVersions } from "../core/update.ts";
 import { EXIT } from "../core/errors.ts";
-import { atWork } from "../core/relocate.ts";
+import { atWork, sameFolder } from "../core/relocate.ts";
 import { MODES, isArchive, modeOf, switchMode, type Mode } from "../core/mode.ts";
 import { actsAsArchive, kindOf, stateOf } from "../core/state.ts";
 import { offLineJson, offLineView } from "../core/offline.ts";
@@ -130,6 +130,8 @@ register({
     // in the research's language, also when an agent runs it (found on Mac: English to a Czech research)
     const t = (k: UIKey, v: Record<string, string> = {}) => ui(lang, k, v);
     const waiting = mode !== "archive" && stateOf(tree) === "waiting";
+    // made in another tree's folder: the next command there works on that one
+    const here = stillHere(ctx, root);
     const text = lines(
       t("ui.init.created", { name, path: ctx.display(root) }),
       t(langR.source === "detected" ? "ui.init.lang.detected" : "ui.init.lang", { lang: langName(lang, lang), code: lang }),
@@ -137,8 +139,9 @@ register({
       "",
       // waiting for its agent: no direction to start (it would be refused) — the menu installs the agent
       t("ui.init.next", { command: mode === "archive" ? "strom app" : waiting ? "strom" : placeholders(lang, `strom research new "<research name>" --new-person "<Given /Surname/>" --born "<date>" --born-place "<place>"`) }),
+      here ? stillHereSaid(ctx, lang, name, here) : undefined,
     );
-    return { text, data: { name, root, lang, mode } };
+    return { text, data: { name, root, lang, mode, ...(here ? { here } : {}) } };
   },
 });
 
@@ -186,9 +189,31 @@ register({
   },
 });
 
+/**
+ * The other tree a command given here still works on though `root` was chosen, made or unpacked: the one STROM_TREE
+ * names, or the one whose folder this is (both go before the choice: Context.locateTree). None in the menu — it goes
+ * to the tree itself.
+ */
+export function stillHere(ctx: Context, root: string, menu = ctx.io.menu === true): { name: string; root: string; by: "env" | "folder" } | undefined {
+  if (menu) return undefined;
+  const by = ctx.env.STROM_TREE ? ("env" as const) : ("folder" as const);
+  try {
+    const here = by === "env" ? Context.fromOptions({ env: ctx.env, cwd: ctx.cwd, io: ctx.io, json: ctx.json, values: {} }).locateTree() : findTreeUpwards(ctx.cwd);
+    if (!here || sameFolder(here, root)) return undefined;
+    return { name: Tree.open(here, ctx.env).config.name, root: here, by };
+  } catch {
+    return undefined; // the tree of this place cannot be opened: the next command says why
+  }
+}
+
+/** That, in a sentence: which tree holds here and how to work on the other. */
+export function stillHereSaid(ctx: Context, lang: string, name: string, here: { name: string; root: string; by: "env" | "folder" }): string {
+  return ui(lang, here.by === "env" ? "ui.trees.here.env" : "ui.trees.here.folder", { here: here.name, root: ctx.display(here.root), name });
+}
+
 register({
   path: ["trees", "use"],
-  summary: "Work on this tree from now on, wherever you are (remembered for you)",
+  summary: "Work on this tree from now on, outside the folders of other trees (remembered for you)",
   group: "research",
   description: "Commands find the tree by --tree, STROM_TREE, the folder you are in, this choice, or the only tree there is.",
   args: [{ name: "tree", description: "tree name or folder", required: true }],
@@ -208,7 +233,13 @@ register({
     // seen where it is now (one of the same id gone from another folder: the same tree moved, said no more)
     ctx.knownTrees();
     const tree = Tree.open(root, ctx.env);
-    return { text: ui(tree.lang, "ui.trees.use", { name: tree.config.name, root: ctx.display(root) }), data: { name: tree.config.name, root } };
+    // another tree goes before the choice here: said, never "now working on" what the next command does not work on
+    const here = stillHere(ctx, root);
+    const said = { name: tree.config.name, root: ctx.display(root) };
+    return {
+      text: here ? lines(ui(tree.lang, "ui.trees.chosen", said), stillHereSaid(ctx, tree.lang, tree.config.name, here)) : ui(tree.lang, "ui.trees.use", said),
+      data: { name: tree.config.name, root, ...(here ? { here } : {}) },
+    };
   },
 });
 
@@ -309,7 +340,8 @@ register({
       movedFamily ? ui(lang, "ui.remove.family.done", { n: movedFamily, size: mb(family.bytes, lang) }) : undefined,
       backup ? ui(lang, "ui.remove.backup.back", { file: ctx.display(backup) }) : undefined,
       ui(lang, backup ? "ui.remove.trash" : "ui.remove.trash.alone"),
-      next ? ui(lang, "ui.remove.next", { name: next }) : undefined,
+      // (the folder of another tree goes before the one worked on: not said there, the menu stays in it too)
+      next && !stillHere(ctx, cfg.currentTree!, false) ? ui(lang, "ui.remove.next", { name: next }) : undefined,
     );
     return { text, data: { removed: true, root, images: moved, family: movedFamily, ...(backup ? { backup } : {}), ...(next ? { current: cfg.currentTree } : {}) } };
   },

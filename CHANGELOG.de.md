@@ -5,6 +5,38 @@
 Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Installationszeilen stehen bei
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (auf Englisch).
 
+## 1.46.0
+
+*23.12.2026 · gehört zur Strom-App 3.41.0.*
+
+- **In der Strom-App gelöscht:** was in der Strom-App gelöscht wird (eine Angabe, eine Person, ein Kind oder
+  Partner eines Paares, ein Pate oder Zeuge, ein Kontakt, ein Titel, die Stelle in der Quelle, das Datum einer
+  Datei, eine Angabe zu einem Haus, die Lage eines Ortes), wird auch in der Forschung zurückgezogen, und die
+  Historie bleibt erhalten. Was ein Eintrag belegt, was die Forschung inzwischen geändert hat oder was das Fenster
+  vielleicht nie hatte, wird unter „Was wartet“ gefragt, ebenso jede gelöschte Abschrift, Seite oder Quellenangabe.
+  Alles lässt sich zurücknehmen; in der App zusammengeführte Personen gelten nicht als gelöscht.
+- **Früher gelöscht:** was in der Strom-App vor dieser Version gelöscht und in der Forschung nur vermerkt wurde,
+  steht vollständig unter „Was wartet“: ausgewählte Angaben zurückziehen oder alle behalten (`strom sync deleted`,
+  auch aus der Strom-App); die Entscheidung lässt sich rückgängig machen.
+- **Mit Rückgängig zurückgeholt:** was in der Strom-App gelöscht, gesendet und dann zurückgeholt wird, kommt auch
+  in die Forschung zurück: Notizen, Namen und ganze Personen mit ihrer Familie. Die Frage zur Löschung schließt
+  sich dann von selbst.
+- **Zwei Fenster eines Baums:** ein älteres Fenster der Strom-App überschreibt einen neueren Wert nicht mehr ohne
+  Rückfrage, beide Werte warten auf die Entscheidung; was ein Fenster hinzugefügt und das andere nie geladen hat,
+  wird nicht zurückgezogen, und eine in einem Browser entfernte Datei kommt nicht mehr aus einem anderen zurück.
+- **Notizen aus der Strom-App:** Text, der am Ende einer langen Notiz ergänzt wird, kommt in der Forschung an, und
+  ein neues Ereignis bringt seine Notiz mit (Bestattung, Exhumierung). Eine Änderung, die ein Senden ausließ, wird
+  mit dem nächsten erneut versucht.
+- **Schnellere Übernahme:** Änderungen aus der Strom-App werden bei einer großen Forschung mehr als doppelt so
+  schnell übernommen.
+- **Zwei Angaben mit einer Nummer:** die Nummer einer Angabe gehört nur zu einer Angabe, auch nach einem
+  unterbrochenen Schreibvorgang; eine Forschung, die ein solches Paar schon hat, berichtigt `strom fixes run
+  fact-numbers`, und beide Angaben behalten ihre Quellen.
+- **Wechsel des Stammbaums:** Menü und Gespräch gehen in dem Stammbaum weiter, der im Menü angelegt oder gewählt
+  wurde, auch wenn strom im Ordner eines anderen Stammbaums gestartet wurde; `strom trees use` sagt, wenn im Ordner
+  weiter dessen Stammbaum gilt. Korrektur: `strom fixes undo image-pages` stellt auch nach zwei Runden die erste
+  Adresse wieder her.
+
 ## 1.45.0
 
 *22.12.2026 · gehört zur Strom-App 3.40.0.*

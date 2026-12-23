@@ -69,8 +69,11 @@ Paare, Orte mit neuen Koordinaten und Varianten von Nachnamen. Jede Gruppe hat e
 Schreiben zeigt sie auf dieselbe Weise **Was geschrieben wurde** mit den Abschnitten **Übernommen** und **Nicht
 übernommen**.
 
-- **Grenzen:** lässt sich die genaue Liste nicht berechnen, wird der Stammbaum gesendet, wie er ist, und die
-  Forschung schreibt nur die Unterschiede.
+- **Jedes Löschen namentlich (App neuer als 3.40.0):** auch eine entfernte Datei, ein Haus, eine Liste und eine
+  Ansicht (Abschnitte **Häuser · N**, **Listen und Ansichten · N**). Eine mit einer anderen zusammengeführte Person
+  hat „zusammengeführt mit …“.
+- **Grenzen:** lässt sich die genaue Liste nicht berechnen, wird der Stammbaum gesendet, wie er ist, und die Forschung
+  schreibt nur die Unterschiede.
 - **Gilt seit:** App 3.14.0
 - **Ab App 3.32.0 (Forschung 1.37.0):** eine Sendung sagt, aus welchem Browser sie kam: eine dauerhafte zufällige ID,
   in diesem Browser gespeichert, und ein lesbarer Name aus Browser und System (z. B. „Chrome · Mac“, nicht übersetzt,
@@ -79,8 +82,13 @@ Schreiben zeigt sie auf dieselbe Weise **Was geschrieben wurde** mit den Abschni
   eine zurückgegebene Sendung aus einem anderen Browser sagt „Gesendet von Chrome · Mac.“. Einen Browser ohne Namen
   vertreten die ersten 8 Zeichen seiner ID. Mit einer älteren Forschung liest sich alles wie bisher.
 
-<!-- zdroj: 3.32.0: app:src/device-client.ts (DEVICE_ID_KEY strom-device-id, browserOf, systemOf, deviceNameOf „Chrome · Mac“), src/research-link.ts:5883-5957 1 _STROM_CLIENT / 2 NAME jen při poslání do mostu, src/conflict-devices.ts otherDeviceWords, deviceWords (ID_SHOWN 8), src/ui/research-ui.ts:838-842, src/ui/research-sync-ui.ts:3556-3560 · strings.ts research.fromDevice, research.sentFromDevice · research:3856505e src/core/sync.ts _STROM_CLIENT · spec 094 K2.4 -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 strings.ts againSection, sectionHouses, sectionLists, mergedInto, asksSection · 3.32.0: app:src/device-client.ts (DEVICE_ID_KEY strom-device-id, browserOf, systemOf, deviceNameOf „Chrome · Mac“), src/research-link.ts:5883-5957 1 _STROM_CLIENT / 2 NAME jen při poslání do mostu, src/conflict-devices.ts otherDeviceWords, deviceWords (ID_SHOWN 8), src/ui/research-ui.ts:838-842, src/ui/research-sync-ui.ts:3556-3560 · strings.ts research.fromDevice, research.sentFromDevice · research:3856505e src/core/sync.ts _STROM_CLIENT · spec 094 K2.4 -->
 <!-- zdroj: app:strings.ts changes.willSendTitle, changes.kind*, changes.inexact, changes.writtenSection, changes.notWrittenSection · CHANGELOG.cs.md 3.14.0 -->
+- **Forschung neuer als 1.45.0 (App neuer als 3.40.0):** der Abschnitt **Nicht übernommen, wird erneut gesendet · N**
+  zeigt die Änderungen, die die Forschung aus einer früheren Sendung nicht geschrieben hat: die Person, die Angabe und
+  den Grund. Sie zählen auch in der Zahl an der Schaltfläche **Senden**, und solange sie bestehen, sagt die App nicht,
+  dass alles übereinstimmt. Was inzwischen erneut geändert wurde, hat nur seine gewöhnliche Zeile. Nach dem Schreiben
+  kommt der Abschnitt **Wartet auf Entscheidung · N** hinzu.
 
 <a id="S2.2.2"></a>
 ### S2.2.2 Folio, Bild und Signatur aus der App
@@ -269,8 +277,9 @@ zurücknehmen ([S2.7](#S2.7)), und der Verlauf der Forschung sagt, wer und wann.
     beruht. Eine Zitation derselben Quelle, die der Agent später hinzugefügt hat, bleibt.
 - **Grenzen:**
   - das Entfernen nimmt die Forschung nur aus der GEDCOM-Datei, die die App über die Brücke sendet, und nur bei
-    Geburt, Tod, Ereignissen einer Person, Heirat, Ereignissen eines Paares und Scheidung. Zitationen einer Person,
-    eines Namens und einer Familie werden aus der App nicht entfernt;
+    Geburt, Tod, Ereignissen einer Person, Heirat, Ereignissen eines Paares und Scheidung. Zu einer entfernten
+    Zitation einer Person, eines Namens oder eines Paares fragt eine Forschung neuer als 1.45.0 immer ([S2.6](#S2.6)),
+    eine ältere behält sie;
   - fehlt in der Datei die ganze Quelle, wird nichts entfernt: die Quelle bleibt mit ihren Zitationen in der
     Forschung und wird in der Forschung gelöscht;
   - eine App, die das Entfernen noch nicht sendet, entfernt nichts; die Zitation bleibt in der Forschung;
@@ -390,23 +399,24 @@ wird endgültig gelöscht: der vorige Wortlaut bleibt im Verlauf und lässt sich
 - **Prüft der Code:**
   - **auf beiden Seiten geändert:** was die Forschung seit der Übergabe geändert hat, wird weder zurückgezogen noch
     überschrieben. Eine überschriebene Notiz, Erzählung, ein überschriebener Autor oder ein überschriebenes Archiv der
-    Quelle sind dann eine Wahl in der Forschung; Entferntes wird nur gemeldet, mit dem Befehl, der es in der Forschung
-    entfernt (`strom note retract …`, `strom name retract …`, `strom story retract …`,
+    Quelle sind dann eine Wahl in der Forschung; zu Entferntem fragt die Forschung ([S2.6](#S2.6)); in der Forschung
+    entfernt es auch ein Befehl (`strom note retract …`, `strom name retract …`, `strom story retract …`,
     `strom input edit I… --title ""`);
   - **ohne den Stand, von dem die Sendung ausgeht** (ältere Forschung, erste Sendung): nichts wird zurückgezogen, nur
     gemeldet; eine überschriebene Erzählung, Autor und Archiv der Quelle sind eine Wahl in der Forschung;
-  - ein Name aus einem Eintrag bleibt und wird gemeldet. Eine Transkription und eine Seite der Quelle, in der App
-    entfernt, werden nur gemeldet, mit `strom source show`: die Worte eines Eintrags zieht eine Sendung nie zurück;
+  - zu einem Namen aus einem Eintrag, einer Transkription und einer Seite der Quelle, in der App entfernt, fragt die
+    Forschung: die Worte eines Eintrags zieht eine Sendung nie von selbst zurück;
   - als Änderung zählen weder eine von der App gekürzte Notiz noch die Notiz der Geburt, die die App in der Notiz der
     Person hält. Eine Datei der App, die das Datum keines Materials trägt (etwa von Hand über `strom sync` gesendet),
     entfernt kein Datum eines Materials;
   - eine Sendung, in der etwas fehlt und die Forschung es nicht zurückgezogen hat, sagt nie „nichts Neues“: sie nennt
-    die Zahl der nicht geschriebenen Änderungen und den Befehl. Ein unveränderter Stammbaum sind 0 Änderungen ohne
-    Meldung;
+    die Zahl der nicht geschriebenen Änderungen mit dem Grund und die Zahl der Fragen. Ein unveränderter Stammbaum
+    sind 0 Änderungen ohne Meldung;
   - **ein vom Agenten gestartetes Sync** zieht die Notiz eines Ereignisses, die Notiz eines Beteiligten und einen
-    weiteren Namen des Benutzers weder zurück noch überschreibt es sie, es sagt es nur. Eine Erzählung, die die Datei
-    bringt, schreibt es als Entwurf zur Freigabe durch den Menschen ([R6.3.2](R6-awaiting-action.md#R6.3.2)); die
-    Vorschau sagt es vorher („als Entwurf der Geschichte geschrieben – der Benutzer gibt ihn frei“).
+    weiteren Namen des Benutzers weder zurück noch überschreibt es sie: zu Entferntem fragt es den Menschen,
+    Überschriebenes sagt es nur. Eine Erzählung, die die Datei bringt, schreibt es als Entwurf zur Freigabe durch den
+    Menschen ([R6.3.2](R6-awaiting-action.md#R6.3.2)); die Vorschau sagt es vorher („als Entwurf der Geschichte
+    geschrieben – der Benutzer gibt ihn frei“).
 - **Eine Quelle hat einen Autor:** `strom source add|edit --author "…"` (leer löscht ihn), `strom source show`; der
   Export trägt ihn als Autor der Quelle. Aus der App liest ihn die Forschung aus dem Feld des Autors oder aus der
   Zeile „Autor: …“ der Notiz der Quelle.
@@ -416,9 +426,10 @@ wird endgültig gelöscht: der vorige Wortlaut bleibt im Verlauf und lässt sich
 - **Bedienung:** Terminal: `strom note restore`, `strom name restore`, `strom story restore P…`,
   `strom story show P… --history`, `strom person show P…` (Erzählung der Person), `strom sync undo I…`. App: nur das
   Senden.
-- **Gilt seit:** Forschung 1.44.0; was eine nicht geschriebene Änderung betrifft, ab App 3.39.0
+- **Gilt seit:** Forschung 1.44.0; die Frage zu Entferntem in einer Forschung neuer als 1.45.0 (bis dahin wurde es nur
+  gemeldet); was eine nicht geschriebene Änderung betrifft, ab App 3.39.0
 
-<!-- zdroj: research:d2c532b8 (hláška místo „nic nového“), 54b21fae, 76d6d840 (poznámka osoby a páru), 2aecce96 (starší kopie bez _STROM_HEAD), 6bbfc776 (poznámka faktu a účastníka, další jméno, přepis a strana pramene), 10f73327 (agentův sync: poznámka faktu, účastníka, jméno uživatele jen sync.origin), f2c08123, 6902b7ed (materiály, datum jen s daty souborů), 1735c17a (vyprávění: story restore|retract, story show --history, person show), 234da68c (autor a archiv pramene, source add|edit --author, AUTH, řádek „Author|Autor:“), f6279a60, fc6a7170 (agentův sync: vyprávění jako koncept, náhled) · src/core/sync.ts storyDiff, notesDiff, mediaGone · assets/lang/cs.json ui.sync.do.story.draft · app:9d01c92f strings.ts sync.nwWhat · CHANGELOG.cs.md 1.44.0 · dirigent:spec/195 -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 · research:d2c532b8 (hláška místo „nic nového“), 54b21fae, 76d6d840 (poznámka osoby a páru), 2aecce96 (starší kopie bez _STROM_HEAD), 6bbfc776 (poznámka faktu a účastníka, další jméno, přepis a strana pramene), 10f73327 (agentův sync: poznámka faktu, účastníka, jméno uživatele jen sync.origin), f2c08123, 6902b7ed (materiály, datum jen s daty souborů), 1735c17a (vyprávění: story restore|retract, story show --history, person show), 234da68c (autor a archiv pramene, source add|edit --author, AUTH, řádek „Author|Autor:“), f6279a60, fc6a7170 (agentův sync: vyprávění jako koncept, náhled) · src/core/sync.ts storyDiff, notesDiff, mediaGone · assets/lang/cs.json ui.sync.do.story.draft · app:9d01c92f strings.ts sync.nwWhat · CHANGELOG.cs.md 1.44.0 · dirigent:spec/195 -->
 
 <a id="S2.4"></a>
 ## S2.4 Strom-Archiv und Forschung ohne Agent
@@ -494,11 +505,14 @@ solchen Änderung eine eigene Zeile mit dem Grund in den Worten der App.
 |---|---|
 | eine ältere App, die das Entfernen von Zitaten nicht sendet | Zitat bleibt in der Forschung: diese App-Version sendet Entfernungen noch nicht |
 | in der Datei fehlt die ganze Quelle | die Quelle bleibt mit ihren Zitaten in der Forschung; gelöscht wird eine Quelle in der Forschung |
-| die Quelle ist von einer ganzen Person oder Familie verschwunden | Zitate einer Person, eines Namens oder einer Familie werden aus der App nicht entfernt |
+| die Quelle ist von einer ganzen Person oder Familie verschwunden | das Zitat bleibt in der Forschung; dort lässt es sich entfernen |
 | ein Hauptzitat bei einer Zitation, die die Forschung nicht hinzugefügt hat | Hauptzitat nicht gesetzt: die Forschung hat dieses Zitat nicht übernommen |
 | die Angabe wurde nicht zugeordnet | die Forschung hat diese Angabe nicht gefunden (Datum oder Art geändert) |
 | die Forschung hat die Angabe inzwischen zurückgenommen | die Forschung hat diese Angabe inzwischen zurückgezogen; sie kommt nicht mehr in die App zurück |
-| in der Datei fehlt eine Person, Angabe, ein Name, Kind oder Partner | fehlt in der Datei; die Forschung löscht nichts, sie vermerkt es nur |
+| in der Datei fehlt eine Person, Angabe, ein Name, Kind oder Partner, und die Forschung hat es nicht zurückgezogen ([S2.6](#S2.6)) | hier entfernt, in der Forschung geblieben: Dieses Fenster hatte die Angabe nie, oder die Forschung entfernt diese Art nicht |
+| eine in der App mit einer anderen zusammengeführte Person | die Person ist hier mit einer anderen zusammengeführt; in der Forschung sind es noch zwei |
+| eine inzwischen anderswo entfernte Person | die Person wurde inzwischen anderswo entfernt; nach dem Laden der Forschung verschwindet sie auch hier |
+| Zeugen eines Paares, zu dem die Forschung keine Hochzeit hat | Zeugen nicht geschrieben: Die Forschung hat keine Hochzeit dieses Paares |
 | dazu wartet schon ein Widerspruch | dazu wartet schon ein offener Widerspruch |
 | eine spätere Sendung aus einem anderen Fenster | eine spätere Sendung aus einem anderen Fenster hat die Angabe geändert; diese Kopie ist älter |
 | die Bestätigung einer Angabe, die die Forschung inzwischen geändert hat | Bestätigung nicht übernommen: die Forschung hat die Angabe inzwischen geändert |
@@ -521,6 +535,10 @@ solchen Änderung eine eigene Zeile mit dem Grund in den Worten der App.
   Angabe inzwischen zurückgenommen (sie kommt nicht in die App zurück)“.
 - Die Zeile eines neuen Zitats, das die Forschung nicht übernommen hat, nennt alle zitierten Quellen, die der
   Stammbaum hat, auch eine in der App neue Quelle.
+- Was die Forschung nicht geschrieben hat, wird mit der nächsten Sendung erneut versucht ([S2.2.1](#S2.2.1)), und der
+  Grund wird jedes Mal genannt. Wie viele Löschungen die Forschung übernommen hat, zu wie vielen sie fragt und wie
+  viele sie behalten hat, sagen **In der Forschung entfernt: N**, **Wartet auf Entscheidung: N** und **Nach früherer
+  Entscheidung in der Forschung geblieben: N**.
 - Ein späterer Stand der Forschung ergänzt dieselbe Liste ohne Meldung.
 - **Was die Änderung betrifft:** ab App 3.39.0 nennt die Zeile einer nicht übernommenen Änderung auch eine
   Erzählung, den Autor der Quelle, das Archiv der Quelle und die Angaben des Anhangs ([S2.3.4](#S2.3.4)).
@@ -533,35 +551,57 @@ solchen Änderung eine eigene Zeile mit dem Grund in den Worten der App.
   Zeilen der Tabelle) sendet die Forschung nur einer App, die das Hauptzitat liest; eine ältere App bekommt sie
   nicht.
 - **Gilt seit:** App 3.29.0 mit Forschung 1.34.0; Personenlisten und Tabellenansichten App 3.37.0 mit Forschung
-  1.42.0
+  1.42.0; Gründe und Zahlen bei Löschungen App neuer als 3.40.0 mit Forschung neuer als 1.45.0
 
-<!-- zdroj: app:42743a55 src/ui/research-changes-ui.ts nwAppRecordRow · strings.ts sync.nw.app.unreadable, app.tooLarge, typeList, typeView · research:9e415881, 1d553cdc src/core/apprecords.ts notWritten app.unreadable, app.tooLarge -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 strings.ts notWrittenGone, person.merged, witness.noMarriage, cite.notCarried, asksToDecide, goneRemovedN, goneKeptN · app:42743a55 src/ui/research-changes-ui.ts nwAppRecordRow · strings.ts sync.nw.app.unreadable, app.tooLarge, typeList, typeView · research:9e415881, 1d553cdc src/core/apprecords.ts notWritten app.unreadable, app.tooLarge -->
 <!-- zdroj: app:1e10a1dd src/ui/research-sync-ui.ts:1985-2005 (SYNC_NW_CODES_FEATURE, notTakenToast, nothingTakenToast), :2849 notTakenTitle · src/ui/research-changes-ui.ts nwReason, NW_TODAY_WHY · strings.ts sync.notTakenToast, notTakenTitle, nw.*, nwUnknown, nothingTakenToast · research:355df0a5 src/core/sync.ts notWritten codes, skipped codes, /status sends[].notWritten (nejvýš 50) · ZADANI_VYZKUM_hlavni-citace.md V4, V5 · spec 095 K3.4 · event.retracted: app:bcf456ee strings.ts sync.nw.event.retracted (notWritten i skipped), src/ui/research-changes-ui.ts nwRowParts more (cites) · research:4a5887dc src/core/sync.ts retractedDiff (code event.retracted: fact.uncite, fact.main, fact.cite s cites, fact.note, fact.detail, fact.confirm), cli/ui.ts + cs/de/pl.json ui.sync.do.event.retracted · prace/1115-vyzkum-095-retract -->
 
 <a id="S2.6"></a>
 ## S2.6 In der App entfernte Person
 
-Eine Forschung mit Agent löscht eine Person oder Angabe, die in der App verschwunden ist, nicht selbst. Sie vermerkt
-das Entfernen nur, und die App nennt bei nicht übernommenen Änderungen: „nur hier entfernt: die Forschung hat das
-Entfernen vermerkt, löscht aber nichts von selbst; löschen lässt es sich in der Forschung“. Das Strom-Archiv
-spiegelt das Entfernen ([S2.4](#S2.4)). Notizen, weitere Namen, Erzählungen, Angaben von Materialien sowie Autor
-und Archiv einer Quelle, die in der App entfernt wurden, zieht die Forschung ab Version 1.44.0 mit Verlauf zurück
-([S2.3.4](#S2.3.4)).
+Was in der App gelöscht wird, geht mit der nächsten Sendung in die Forschung: eine Person, eine Angabe, ein Detail
+davon, ein Beteiligter, ein Kind, ein Partner, ein Paar, ein weiterer Name, eine Notiz, eine Erzählung. Die Forschung
+zieht es zurück und behält es mit dem Grund im Verlauf; endgültig verschwindet nichts, und die Sendung lässt sich
+zurücknehmen (`strom sync undo`). Wo ein Eintrag die Angabe belegt oder nicht sicher ist, dass das Löschen gilt, fragt
+die Forschung. Was sie nicht zurückgezogen hat, nennt die App mit dem Grund ([S2.5.1](#S2.5.1)). Das Strom-Archiv
+spiegelt das Entfernen ([S2.4](#S2.4)).
 
+- **Prüft der Code:** was die Forschung mit einem Löschen macht:
+  - **sie zieht selbst zurück**, wenn kein Eintrag die Angabe belegt, die Forschung sie inzwischen nicht geändert hat
+    und das sendende Fenster der App sie nachweislich hatte (sie war in der Version, von der seine Daten ausgehen);
+  - **sie fragt** in **Wartet auf Bearbeitung** ([R5.6.1](R5-conflicts.md#R5.6.1)), wenn ein Eintrag die Angabe
+    belegt, wenn die Forschung sie inzwischen geändert hat oder wenn nicht sicher ist, dass das Fenster sie hatte. Sie
+    fragt auch zu jeder Person, wenn auf einmal mehr als 10 Personen und zugleich mehr als ein Zehntel des Stammbaums
+    verschwunden sind, und zu jedem Löschen, wenn der Agent das Sync gestartet hat. Eine Transkription und eine Seite
+    der Quelle sowie ein Zitat einer Person, eines Namens oder eines Paares entfernt sie nie ohne Frage;
+  - **sie meldet nur**, wenn das Fenster die Angabe nie hatte, die Datei nur ein Teil des Stammbaums ist oder die
+    Sendung die Version nicht trägt, von der sie ausgeht.
+- Eine in der App mit einer anderen zusammengeführte Person ist keine gelöschte Person; die Forschung zieht sie nicht
+  zurück.
+- Zu demselben Löschen fragt die Forschung einmal. Was behalten werden soll, bleibt.
+- **Zurücknehmen:** ein Löschen, das in der App über **Rückgängig** zurückgenommen und aus einem Fenster gesendet
+  wird, das vom Löschen weiß, bringt die Angabe auch in der Forschung zurück, und eine wartende Frage schließt sich.
+  Ein Fenster, das vom Löschen nichts weiß, bringt die zurückgezogene Angabe nicht zurück.
+- Was früher gelöscht wurde und in der Forschung geblieben ist, wartet in einem Eintrag
+  ([R6.1](R6-awaiting-action.md#R6.1)).
 - **Grenzen:** entfernt ein Fenster der App eine Person und wird sie anderswo inzwischen bearbeitet, fragt die
   Forschung, ob die Person im Stammbaum bleibt ([R5.2](R5-conflicts.md#R5.2), Punkt 6). Die App zeigt eine Frage je
   Person:
   - **In einem anderen Fenster entfernt:** **In den Stammbaum zurückholen** oder **Entfernt lassen**;
   - **Anderswo bearbeitet:** **Aus dem Stammbaum entfernen** oder **Im Stammbaum lassen**.
   Die Entscheidung bestätigt die Forschung. Dann lädt die App ihre Version.
-- **Gilt seit:** Forschung 1.0.0; Frage zur entfernten Person seit App 3.16.0 (Forschung 1.20.0)
+- **Gilt seit:** Forschung neuer als 1.45.0 mit App neuer als 3.40.0. Eine ältere Forschung löscht eine Person oder
+  Angabe nicht selbst, sie vermerkt das Entfernen nur; Notizen, weitere Namen, Erzählungen, Angaben von Materialien
+  sowie Autor und Archiv einer Quelle zieht sie ab Version 1.44.0 zurück ([S2.3.4](#S2.3.4)). Frage zur entfernten
+  Person seit App 3.16.0 (Forschung 1.20.0)
 - **Ab App 3.32.0:** dasselbe gilt für die Personen einer zurückgenommenen Zusammenführung von Stammbäumen
   ([A8.12](A8-merging-trees.md#A8.12)). Eine Zusammenführung, die noch nicht an die Forschung gegangen ist, wird nur
   in der App zurückgenommen, und die Forschung bekommt nichts. Eine schon gesendete Zusammenführung nimmt die App
-  sofort zurück und sagt, dass die Forschung die Personen nicht von selbst löscht; kennt sie den Eintrag der
-  Forschung, den die Zusammenführung brachte, gibt sie einen Schritt im Terminal der Forschung
-  `strom sync undo I…` mit **Kopieren**, sonst verweist sie hierher. Bis dahin bringt die Forschung die Personen mit
-  der nächsten Version zurück, und die App bietet sie zum Entfernen an ([A8.13](A8-merging-trees.md#A8.13)).
+  sofort zurück, und was sie entfernt hat, geht mit dem nächsten Senden nach den Regeln oben an die Forschung. Das ganze
+  Senden lässt sich auch mit einem Schritt im Terminal der Forschung zurücknehmen, `strom sync undo I…` mit
+  **Kopieren**; kennt die App die Nummer dieser Sendung nicht, verweist sie hierher. Bei einer Forschung 1.45.0 oder
+  älter ist dieser Schritt nötig: bis dahin bringt die Forschung die Personen mit der nächsten Version zurück, und die
+  App bietet sie zum Entfernen an ([A8.13](A8-merging-trees.md#A8.13)).
 - **Ab Forschung 1.39.0:** eine fehlende Angabe wird („… nicht mehr darin — …“) nur gemeldet, wo die App sie senden konnte:
   - Geburt und Wohnort einer Person ohne Datum, Ort, Wert, Ursache, Alter, Haus, Beteiligte und Quelle (eine Notiz
     höchstens mit dem Status der Angabe) sendet die App nicht; ihr Fehlen wird nicht mehr gemeldet. Einen Tod ohne
@@ -570,7 +610,7 @@ und Archiv einer Quelle, die in der App entfernt wurden, zieht die Forschung ab 
     gelöschter Abschluss;
   - der Wert des Wohnorts eines Paares, den die App in der Notiz hält, zählt nicht als in der App geänderte Notiz.
 
-<!-- zdroj: research:a164e67c, ca288746 src/core/sync.ts bareFact (BARE_DROPPED BIRT, RESI; ne rodina; STATUS_WORDS lead/possible), planned fact.gone !bareFact, kindOf GRAD → EDUC, snapshotOfTree coupleResi · assets/lang/cs.json ui.sync.fact.gone · test/cli/sync-bare-facts.test.ts · CHANGELOG.md 1.39.0 „Sending the tree from the Strom app“ -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 src/deleted-things.ts · research:a164e67c, ca288746 src/core/sync.ts bareFact (BARE_DROPPED BIRT, RESI; ne rodina; STATUS_WORDS lead/possible), planned fact.gone !bareFact, kindOf GRAD → EDUC, snapshotOfTree coupleResi · assets/lang/cs.json ui.sync.fact.gone · test/cli/sync-bare-facts.test.ts · CHANGELOG.md 1.39.0 „Sending the tree from the Strom app“ · app:7508fd23 src/merge/undo-view.ts undoResearchView (deletionsGo: resSentGoes, resUndoStepChoice; jinak resSent, resUndoStep, resComesBack), src/ui/deleted-things-ui.ts deletionsTakenByResearch (sync.deleted) -->
 <!-- zdroj: research:src/core/sync.ts (v1.25.2) :1-19 „What the app no longer has is only reported“, gone :2355 · app:src/ui/research-removed-ui.ts :1-14 · strings.ts sync.notWrittenReport, conflict.person.* · CHANGELOG.cs.md 3.16.0 · 3.32.0: app:debf50cc src/ui/merge-history-ui.ts (resSent, resUndoStep / resUndoHelp), undoResearchStep (jen záznam I\d+), src/help/topics.ts:38 HELP_LINKS.mergeUndoResearch = 'S2.6' · strings.ts mergeWizard.resSent, resUndoStep, resUndoHelp, resUndoHelpLink, resComesBack, copy · research:src/commands/sync.ts:627 sync undo · spec 134 K9.3 -->
 
 <a id="S2.6.1"></a>
@@ -674,3 +714,5 @@ zeigt, was sich in der App ändert oder wegfällt.
   durchgestrichen, und dieselbe Version wird ohne Rückfrage geladen.
 
 <!-- zdroj: app:src/ui/research-load-ui.ts askResearchLoad (ROWS_SHOWN 8, overwrite: sendMode off nebo nezapsané z posledního poslání → loadOverwrite + research.openCopy), src/ui/research-ui.ts:2377 · 03352a9c src/line-diff.ts diffLines (LCS po řádcích, mezery na konci a CRLF nejsou změna), research-load-ui.ts notes · strings.ts sync.loadTitle, loadColChange, loadMore, loadAdded, loadBackupNote, loadOverwrite, loadOverNotWritten · CHANGELOG.cs.md 3.29.0 „Načíst verzi výzkumu?“ · v3.9.0 (loadColChange) · 3.31.0: app:2e68d373 src/research-changes.ts placeNumberAdded, pageMoved, diffValues numbersAdded; src/ui/research-load-ui.ts (věta pod seznamem, nepočítá se); strings.ts sync.loadImageNumbers, loadFolioNumbers · CHANGELOG.cs.md 3.31.0 „Načtení verze výzkumu“ · 3.32.0: app:1319a508 src/ged-parser.ts (EVEN / TYPE Sčítání lidu → census), src/research-changes.ts pairEvents · dirigent:K052 -->
+- **Ab einer App neuer als 3.40.0:** der Dialog nennt auch, was nur hier gelöscht ist: „Hier gelöscht, in der
+  Forschung geblieben: Das Laden bringt es zurück.“

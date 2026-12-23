@@ -159,7 +159,7 @@ export async function askPaths(ctx: Context, lang: string, root: string): Promis
     if (ctx.io.answers !== undefined && ctx.io.answers.length === 0) return undefined;
     const answer = (await ctx.ask(t("ui.intake.path"))).trim();
     if (!answer || answer === "0") return undefined;
-    const resolve = (p: string) => path.resolve(ctx.cwd, expandHome(p, ctx.env));
+    const resolve = (p: string) => path.resolve(ctx.startedIn, expandHome(p, ctx.env));
     let paths = droppedPaths(answer).map(resolve);
     // one path with spaces, typed without quotes
     if (paths.some((p) => !fs.existsSync(p)) && fs.existsSync(resolve(answer))) paths = [resolve(answer)];
@@ -352,7 +352,7 @@ async function syncTree(ctx: Context, run: Run, lang: string, root: string): Pro
     if (outOfAnswers(ctx)) return;
     const answer = (await ctx.ask(t(noApp(ctx) ? "ui.sync.path.noapp" : "ui.sync.path"))).trim();
     if (!answer || answer === "0") return;
-    const resolve = (p: string) => path.resolve(ctx.cwd, expandHome(p, ctx.env));
+    const resolve = (p: string) => path.resolve(ctx.startedIn, expandHome(p, ctx.env));
     const dropped = droppedPaths(answer).map(resolve);
     file = [dropped[0], resolve(answer)].find((p): p is string => !!p && fs.existsSync(p) && fs.statSync(p).isFile());
     if (file) break;

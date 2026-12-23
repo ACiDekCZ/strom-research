@@ -636,14 +636,21 @@ rozstrzyga człowiek w kroku 6.
 - **Co zostanie wysłane:** zdanie wstępne ma te same liczby co lista pod nim: „Do badań Horákovi: 5 nowych osób,
   2 inne zmienione osoby, 3 pary, 4 źródła.” Łączący „?” nie jest nową osobą; nowa para liczy się przy swoich
   partnerach, a **Pary** to tylko własne zmiany pary. Bez dokładnej listy zostaje zdanie z tym, co scalenie wniosło.
-- **Cofnięcie przed wysłaniem:** badanie nic nie dostaje. **Po wysłaniu:** badanie samo osób nie usuwa. Cofnięcie
-  w aplikacji usuwa także osoby, którym wysłanie nadało numer badania (numer nie jest edycją). Okno mówi „Scalenie
-  wysłano do badań {data}, więc badania mają już jego osoby. Cofnięcie w aplikacji nie usunie ich stamtąd.” oraz
-  „W aplikacji cofnięcie nastąpi od razu. W badaniach potrzebny jest jeden krok w terminalu badań:” z poleceniem
-  `strom sync undo I0042` i **Kopiuj**; przy znanym numerze materiału także **Cofnij w badaniu**, w przeciwnym razie
-  `I…` i gdzie numer znaleźć (`strom input list`). Komunikat „Scalenie cofnięte…” proponuje **Cofnij w badaniu**.
-  W przeciwnym razie okno odsyła do pomocy **Osoba usunięta w aplikacji** ([S2.6](S2-edits-from-the-app.md#S2.6)).
-  Do tego czasu badanie przy następnej wersji przywróci osoby, a aplikacja zaproponuje ich usunięcie.
+- **Cofnięcie przed wysłaniem:** badanie nic nie dostaje. **Po wysłaniu:** w aplikacji cofnięcie następuje od razu,
+  a to, co usunie, trafia do badania z następnym wysłaniem jak każde inne usunięcie
+  ([S2.6](S2-edits-from-the-app.md#S2.6)). Cofnięcie w aplikacji usuwa także osoby, którym wysłanie nadało numer
+  badania (numer nie jest edycją).
+  - Okno mówi „Scalenie wysłano do badań {data}, więc badania mają już jego osoby. To, co cofnięcie usunie w aplikacji,
+    trafi do badań z następnym wysłaniem: badania też to usuną albo najpierw zapytają – gdy potwierdza to zapis, gdy
+    w międzyczasie zmieniło się to w badaniach albo gdy naraz brakuje wielu osób.”
+  - Krok w terminalu to tylko dodatkowa możliwość: „W aplikacji cofnięcie nastąpi od razu. Całe wysłanie można też
+    cofnąć jednym krokiem w terminalu badań:” z poleceniem `strom sync undo I0042` i **Kopiuj**; przy znanym numerze
+    materiału także **Cofnij w badaniu**, które proponuje też komunikat „Scalenie cofnięte…”. Bez znanego numeru
+    pokazuje `I…`, gdzie numer znaleźć (`strom input list`), i link do pomocy **Osoba usunięta w aplikacji**
+    ([S2.6](S2-edits-from-the-app.md#S2.6)).
+  - Badanie 1.45.0 i starsze samo osób nie usunie. Okno to mówi („Cofnięcie w aplikacji nie usunie ich stamtąd.”)
+    i krok w terminalu jest potrzebny; do tego czasu badanie przy następnej wersji przywróci osoby, a aplikacja
+    zaproponuje ich usunięcie.
 - **Granice:**
   - **Nowe drzewo** z importu nie będzie połączone z badaniem; zapis do nowego drzewa (kopia celu z importem) to
     kopia bez badania ([S1.10](S1-connecting-app-and-research.md#S1.10));
@@ -656,4 +663,4 @@ rozstrzyga człowiek w kroku 6.
   (starsze drzewo, drzewo wpisane ręcznie, plik Stromu): scalenie mu go zakłada. Badanie trzyma takie dane jako
   z drzewa, nie jako potwierdzone przez człowieka ([S6.10](S6-tree-from-another-program.md#S6.10)).
 
-<!-- zdroj: app:debf50cc src/merge/ui.ts step6Research (mergeHold, unsentMerges), src/merge/research-hold.ts, research-marks.ts, same-people.ts · strings.ts mergeWizard.researchKept, resStep5, resPending, sendRes, keepLocal, notSent, resSendLead, resSendNote, resSent, resUndoStep, resUndoHelp, resUndoHelpLink, resComesBack, copy, resAgent, resOld, resNewTree, resSwap, resSwapBtn, resTwo, resSamePeople, modeNewDesc · src/help/topics.ts:38 HELP_LINKS.mergeUndoResearch = 'S2.6' · undoResearchStep (jen záznam I\d+) · research:src/commands/sync.ts:627 sync undo · spec 134 K9.1–K9.6 · app:7a317a1e resSendLeadList (134 V-N5) · 20fb4782 (134 V-N3: číslo výzkumu není úprava, resSent, resUndoStep) · fd794063, 023879dd src/ui/research-undo-step.ts (Kopírovat, undoStepInput, undoStepRun, hlášení odvolání) · f3c66503 (zápis do nového stromu = kopie bez výzkumu) · 3.33.0: app:46973902 src/merge/merged-import.ts, src/import-origin.ts · research:f19661bb (origin.import) -->
+<!-- zdroj: app:debf50cc src/merge/ui.ts step6Research (mergeHold, unsentMerges), src/merge/research-hold.ts, research-marks.ts, same-people.ts · strings.ts mergeWizard.researchKept, resStep5, resPending, sendRes, keepLocal, notSent, resSendLead, resSendNote, resSent, resUndoStep, resUndoHelp, resUndoHelpLink, resComesBack, copy, resAgent, resOld, resNewTree, resSwap, resSwapBtn, resTwo, resSamePeople, modeNewDesc · src/help/topics.ts:38 HELP_LINKS.mergeUndoResearch = 'S2.6' · undoResearchStep (jen záznam I\d+) · research:src/commands/sync.ts:627 sync undo · spec 134 K9.1–K9.6 · app:7a317a1e resSendLeadList (134 V-N5) · 20fb4782 (134 V-N3: číslo výzkumu není úprava, resSent, resUndoStep) · fd794063, 023879dd src/ui/research-undo-step.ts (Kopírovat, undoStepInput, undoStepRun, hlášení odvolání) · f3c66503 (zápis do nového stromu = kopie bez výzkumu) · 3.33.0: app:46973902 src/merge/merged-import.ts, src/import-origin.ts · research:f19661bb (origin.import) · app:7508fd23 src/merge/undo-view.ts undoResearchView (deletionsGo: resSentGoes, resUndoStepChoice; jinak resSent, resUndoStep, resComesBack), src/ui/deleted-things-ui.ts deletionsTakenByResearch (sync.deleted) -->

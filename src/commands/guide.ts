@@ -359,7 +359,8 @@ THE STROM APP'S EDITS, ANOTHER FAMILY TREE (the user changed the tree in the Str
   strom sync <file> shows what it would take: what the file adds, what the user changed since the research
   gave it (_STROM_HEAD), what is no longer in it. Show the user the list; write it on their yes (--apply, some:
   --only 1,3). Additions become leads; a change to a fact a record proves becomes a conflict (sync.edits: the
-  user's choice). A file of another research, or of few of our people, is refused; the user takes a sync back
+  user's choice). What the user deleted in the app and no record gives is taken away here too, its history kept;
+  what a record gives is asked of them (What waits) — never answer it for them. A file of another research, or of few of our people, is refused; the user takes a sync back
   themselves (strom sync undo I… in their terminal, or the app). After it: the user opens the research in the
   Strom app again to have the tree updated.
   The app's sources come too: an entry the user transcribed in the app becomes a source of the research and its

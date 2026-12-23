@@ -12,6 +12,7 @@ import { foldText } from "./text.ts";
 import { addressText, appResidenceContact, joinEmails, personContact, realAddress, residenceContact, type AppResidence } from "./contact.ts";
 import { eventMarksOf, gedcomRole, participantRole, roleAtMark, roleWord, shareMark, type EventMarks } from "./roles.ts";
 import { labels } from "../gedcom/labels.ts";
+import { exhumationLabel } from "./labelkind.ts";
 import { phrase, type PhraseKey } from "./phrases.ts";
 import { validateRecord } from "./validate.ts";
 import { dateYears, normalizeDate } from "./gdate.ts";
@@ -1094,6 +1095,7 @@ export const APP_EVENTS: Record<string, string> = {
   emigration: "EMIG", immigration: "IMMI", education: "EDUC", religion: "RELI", custom: "EVEN", confirmation: "CONF",
   firstCommunion: "FCOM", barMitzvah: "BARM", batMitzvah: "BASM", ordination: "ORDN", adoption: "ADOP", naturalization: "NATU",
   will: "WILL", probate: "PROB", title: "TITL", nationality: "NATI", cremation: "CREM", census: "CENS",
+  exhumation: "EVEN",
 };
 
 /** The Strom app's events of a couple (its 3.8) → GEDCOM tags. */
@@ -1123,6 +1125,7 @@ export function appPersonEvent(e: { type: string; customLabel?: string }, lang: 
   const tag = Object.hasOwn(APP_EVENTS, e.type) ? APP_EVENTS[e.type]! : undefined;
   if (!tag) return undefined;
   if (tag === "MILI") return { kind: "EVEN", label: own || labels(lang)("MILI") };
+  if (e.type === "exhumation") return { kind: "EVEN", label: own || exhumationLabel(lang) };
   return tag === "EVEN" ? { kind: "EVEN", ...(own ? { label: own } : {}) } : { kind: tag };
 }
 
