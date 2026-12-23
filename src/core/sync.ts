@@ -327,6 +327,8 @@ export interface SFamily {
   said?: string;
   /** Ours and base only. */
   id?: string;
+  /** Of a file: the research's family of a couple one of whom is removed, their children's with the other. */
+  of?: string;
   /** Who the app has as witnesses of a couple with no marriage (1 _STROM_WITNESSES Y under FAM, never beside a MARR): no marriage said by it. */
   witnesses?: SPart[];
   /** The family's mark in the file (ours and base: the research's ID). */
@@ -982,6 +984,10 @@ export function factNote(text: string): string | undefined {
   const lines = text.split(/\r?\n/).map(noteLine).filter((l) => l && !detailLine(l));
   return lines.length ? lines.join("\n") : undefined;
 }
+/** What a fact's note says of its own: without the lines strom writes there for the export (its status, a quote) — the app sends none of those back. */
+const ownWords = (f: SFact | undefined): string => (factNote(f?.note ?? "") ?? "").split("\n").filter((l) => !STROM_NOTE_LINE.test(l) && !exportSays(l)).join("\n");
+/** A fact as a window has it, to tell whether it changed it: its value, details and note, without the lines strom itself puts into the note (the app sends none of them back). */
+const factSaid = (f: SFact) => `${factKey(f)}\n${JSON.stringify(detailsOf(f))}\n${ownWords(f)}`;
 
 /** The words of a line as the user wrote them (lower case, accents kept, a letter alone too): what an edit changes. */
 const lineWords = (t: string) => new Set(t.normalize("NFC").toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []);
@@ -4430,6 +4436,51 @@ function factsBack(tree: Tree, incoming: Snapshot, held: () => Snapshot | undefi
 }
 
 /**
+ * A parent deleted in the app, or taken off the couple: it sends a family of the other alone for each of their children. The research's one
+ * family of them all, without the deleted: one again — else each child's parents would be asked about beside the
+ * deletion itself, and the answers would set brothers and sisters apart.
+ */
+function oneFamilyAgain(tree: Tree, incoming: Snapshot): void {
+  const idIn = (k: string) => (k.startsWith("x:") ? k : (resolve(tree, k)?.id ?? k));
+  const there = new Set([...incoming.persons.keys()].map(idIn));
+  const born = new Map<string, Family>();
+  for (const o of tree.list<Family>("family")) if (!o.retracted && o.partners.length === 2) for (const c of o.children) if (c.relation === "birth" && !c.relations) born.set(c.person, o);
+  const first = new Map<string, SFamily>();
+  const merged = new Set<SFamily>();
+  const ofOne = (f: SFamily): Family | undefined => {
+    if (f.partners.length !== 1 || !f.children.length) return undefined;
+    const of = new Set(f.children.map((c) => born.get(idIn(c))));
+    const o = [...of][0];
+    return of.size === 1 && o?.partners.includes(idIn(f.partners[0]!)) ? o : undefined;
+  };
+  // the other parent is there still, taken off the couple with every child of theirs: one deletion as well
+  const couples = new Set(incoming.families.filter((f) => f.partners.length === 2).map((f) => famKey(f.partners.map(idIn))));
+  const alone = new Map<string, { of: Set<string>; kids: Set<string> }>();
+  for (const f of incoming.families) {
+    const o = ofOne(f);
+    if (!o) continue;
+    const x = alone.get(o.id) ?? { of: new Set(), kids: new Set() };
+    x.of.add(idIn(f.partners[0]!));
+    for (const c of f.children) x.kids.add(idIn(c));
+    alone.set(o.id, x);
+  }
+  const offAll = (o: Family) => !couples.has(famKey(o.partners)) && alone.get(o.id)!.of.size === 1 && o.children.every((c) => !there.has(c.person) || alone.get(o.id)!.kids.has(c.person));
+  for (const f of incoming.families) {
+    const o = ofOne(f);
+    if (!o || (o.partners.every((p) => there.has(p) || !tree.get<Person>(p)) && !offAll(o))) continue;
+    const one = first.get(o.id);
+    if (!one) first.set(o.id, f);
+    else if (!f.facts.length && !f.notes && !f.story && !f.media) {
+      one.children.push(...f.children);
+      if (f.relations) one.relations = { ...one.relations, ...f.relations };
+      if (f.relationsBy) one.relationsBy = { ...one.relationsBy, ...f.relationsBy };
+      merged.add(f);
+    }
+  }
+  if (merged.size) incoming.families = incoming.families.filter((f) => !merged.has(f));
+}
+
+/**
  * The couples someone's deletion takes with them: they and another, no child of them in the research (`gone`: who goes in
  * the same send). In the app the whole partnership goes with a person; left here it would be a marriage to nobody.
  */
@@ -4473,6 +4524,8 @@ export function planSync(
     }
   }
   slowPlanOfTest(tree.env);
+  // (before anything is told by the file: which window sent it is told by what it says where)
+  notesHome(tree, incoming);
   // people an earlier send removed whom this window knows removed and has again: planned as if they were back
   // (once: planned so, nobody of them is away any more; the couples: `restored` says they were looked for)
   const people = putBack(tree, incoming);
@@ -4557,34 +4610,42 @@ function planned(
   // their records (an undo, or the person taking them back, puts them there again), so the file's are left out here
   const removed = new Set([...incoming.persons.keys()].filter((k) => !k.startsWith("x:") && !resolve(tree, k) && removedOf(tree, k, true)));
   if (removed.size) {
-    // a marriage without children that went with them: never made anew with the other alone by a window that has it from
-    // before; what that window did not have before (a fact of the user's, a child) stays
+    // their marriage that went with them: never made anew with the other alone by a window that has it from before; what
+    // that window did not have before (a fact of the user's, a child) stays
     const idIn = (k: string) => (tree.get<Person>(k) ? (resolve(tree, k)?.id ?? removedOf(tree, k)?.id ?? k) : k);
     const keyIn = (x: SFamily) => famKey(x.partners.map(idIn));
-    const withdrawn = new Set(tree.list<Family>("family").filter((x) => !!x.retracted && !x.mergedInto && x.partners.length === 2).map((x) => famKey(x.partners)));
+    // what the research still has of the couple (their children with the other): it stays theirs, and in the file
+    const living = tree.list<Family>("family").filter((x) => !x.retracted && !x.mergedInto);
     const emptied = new Set<SFamily>();
     for (const f of incoming.families) {
-      if (f.partners.length === 2 && f.partners.some((k) => removed.has(k)) && withdrawn.has(keyIn(f))) {
+      if (f.partners.length === 2 && f.partners.some((k) => removed.has(k))) {
         const before = [incoming.head ? snapshotAt(tree, incoming.head) : undefined, opts.held?.()].flatMap((x) => x?.families.filter((y) => keyIn(y) === keyIn(f)) ?? []);
         if (before.length) {
           const lines = (x: SFamily) => (x.notes ?? []).flatMap((n) => n.split("\n")).map(noteLine);
-          const facts = new Set(before.flatMap((x) => x.facts.map(factKey)));
+          const pair = new Set(f.partners.map(idIn));
+          const now = living.filter((x) => x.partners.length > 0 && x.partners.every((p) => pair.has(p)));
+          const has = (x: SFact) => now.some((o) => (o.events ?? []).some((e) => !e.retracted && e.id === (x.eid ?? x.id)));
+          const facts = new Set(before.flatMap((x) => x.facts.filter((y) => !has(y)).map(factSaid)));
           const notes = new Set(before.flatMap(lines));
-          f.facts = f.facts.filter((x) => !facts.has(factKey(x)));
-          if (lines(f).every((n) => notes.has(n))) delete f.notes;
-          if (before.some((x) => noteLine(x.story?.text ?? "") === noteLine(f.story?.text ?? ""))) delete f.story;
+          f.facts = f.facts.filter((x) => has(x) || !facts.has(factSaid(x)));
+          const said = new Set(now.flatMap((x) => (x.notes ?? []).flatMap((n) => n.text.split("\n"))).map(noteLine));
+          if (f.notes && !lines(f).some((n) => said.has(n)) && lines(f).every((n) => notes.has(n))) delete f.notes;
+          if (!now.some((x) => x.story?.text) && before.some((x) => noteLine(x.story?.text ?? "") === noteLine(f.story?.text ?? ""))) delete f.story;
           if (!f.facts.length && !f.notes && !f.story) {
             delete f.cites;
             delete f.union;
             if (!f.children.some((k) => !removed.has(k))) emptied.add(f);
           }
         }
+        const still = living.find((x) => famKey(x.partners) === keyIn(f));
+        if (still) f.of = still.id;
       }
       f.partners = f.partners.filter((k) => !removed.has(k));
       f.children = f.children.filter((k) => !removed.has(k));
     }
     if (emptied.size) incoming.families = incoming.families.filter((f) => !emptied.has(f));
   }
+  oneFamilyAgain(tree, incoming);
   // a copy of the app from before two facts of one number were told apart: the number it keeps is the fact's now
   renumberedSnapshot(tree, incoming, "eid");
   const ours = timed("ours", () => snapshotOfTree(tree));
@@ -4629,6 +4690,7 @@ function planned(
   if (!appKeepsPeriods(incoming.appVersion)) appShapesKept(incoming, [base, ours], (key) => resolve(tree, key)?.id ?? key);
   // a fact of the research's ID sent in another shape of the same kind (1 CENS as 1 EVEN + 2 TYPE Census): that fact
   sameFactShapes(incoming, [base, ours]);
+  notesHome(tree, incoming);
   // the titles an app that reads none keeps in the name (the research gives them in the NAME line): found there, the
   // person's titles still — in a copy of the app it stands on too (a send it kept: _STROM_SINCE)
   for (const [key, b] of base?.persons ?? []) if (!key.startsWith("x:")) titlesInName(b, [ours.persons.get(resolve(tree, key)?.id ?? key)?.titles]);
@@ -5857,7 +5919,7 @@ function planned(
             const then = new Set((own?.notes ?? []).flatMap((n) => n.split("\n")).map(noteLine));
             return (c.text ?? "").split("\n").every((l) => then.has(noteLine(l)));
           }
-          return c.kind === "fact.part.note" ? noteLine(part(fact)?.note ?? "") === noteLine(c.wasPart?.note ?? "") : noteLine(fact?.note ?? "") === noteLine(c.was?.note ?? "");
+          return c.kind === "fact.part.note" ? noteLine(part(fact)?.note ?? "") === noteLine(c.wasPart?.note ?? "") : ownWords(fact) === ownWords(c.was);
         }
         case "story":
           return noteLine(own?.story?.text ?? "") === noteLine(c.story?.was?.text ?? "");
@@ -6150,7 +6212,7 @@ function planned(
     if (incoming.again || partners.length !== 2) return false;
     const was = opts.held?.()?.families.find((x) => !x.noCouple && famKey(x.partners.map(idOf)) === famKey(partners));
     if (!was) return false;
-    const said = (x: SFamily) => new Set([...x.children.map(idOf), ...x.facts.map((y) => `${factKey(y)}\n${JSON.stringify(detailsOf(y))}\n${noteLine(y.note ?? "")}`), ...(x.notes ?? []).flatMap((n) => n.split("\n")).map(noteLine), noteLine(x.story?.text ?? "")]);
+    const said = (x: SFamily) => new Set([...x.children.map(idOf), ...x.facts.map(factSaid), ...(x.notes ?? []).flatMap((n) => n.split("\n")).map(noteLine), noteLine(x.story?.text ?? "")]);
     const then = said(was);
     return [...said(f)].every((x) => then.has(x));
   };
@@ -6549,11 +6611,76 @@ function sinceBase(tree: Tree, incoming: Snapshot): Snapshot | undefined {
       });
       texts?.sends.set(r.intake, text);
     }
-    return readGedcom(text, "en", { media: false });
+    return notesHome(tree, readGedcom(text, "en", { media: false }));
   } catch {
     return undefined;
   }
 }
+
+/**
+ * The notes of a birth, a death, a wedding and a divorce back at their facts: the Strom app keeps them in the person's or
+ * the couple's own note ("Death: he died at home.", its first line alone named; a wedding's not at all), so a send says
+ * none at the fact — one deleted there was never seen gone, and one put back came as a new note of the person (1223 N2).
+ * A line so named goes to the research's fact of that kind that has a note (or had one: taken off, its history), any
+ * other only where that fact says or said it, word for word. A line the owner's own notes have stays theirs.
+ */
+export function notesHome(tree: Tree, snap: Snapshot): Snapshot {
+  const home = (owner: Person | Family | undefined, notes: string[] | undefined, facts: SFact[]): string[] | undefined => {
+    if (!owner || !notes?.length || !facts.length) return notes;
+    const lines = (t: string | undefined) => (t ?? "").split(/\r?\n/u).map(noteLine).filter((l) => l && !STROM_NOTE_LINE.test(l) && !exportSays(l));
+    const all = owner.events
+      .filter((e) => APP_FACT_NOTES[kindOf(e.kind)])
+      .map((e) => ({ e, kind: kindOf(e.kind), said: new Set([...lines(e.note), ...(e.noteEdits ?? []).flatMap((x) => lines(x.text))]) }))
+      .filter((x) => x.said.size)
+      .sort((a, b) => Number(!!a.e.retracted) - Number(!!b.e.retracted));
+    if (!all.length) return notes;
+    const own = new Set((owner.notes ?? []).flatMap((n) => [n.text, ...(n.edits ?? []).map((x) => x.text)]).flatMap(lines));
+    // the file's fact it is: by its ID, else the only one of the kind
+    const factOf = (x: (typeof all)[number]) => {
+      const kind = facts.filter((f) => kindOf(f.kind) === x.kind);
+      return kind.find((f) => f.id === x.e.id || f.eid === x.e.id) ?? (kind.length === 1 && !kind[0]!.id && !kind[0]!.eid ? kind[0] : undefined);
+    };
+    const put = (l: string, x: (typeof all)[number]) => {
+      const f = factOf(x);
+      if (!f) return false;
+      if (!lines(f.note).includes(l)) f.note = f.note ? `${f.note}\n${l}` : l;
+      return true;
+    };
+    return notes.flatMap((n) => {
+      const kept = n.split("\n").filter((line) => {
+        const l = noteLine(line);
+        if (!l || own.has(l)) return true;
+        const m = /^([^:]{1,30}): ?(.+)$/u.exec(l);
+        const kind = m ? Object.keys(APP_FACT_NOTES).find((k) => APP_FACT_NOTES[k]!.some((w) => fold(w) === fold(m[1]!))) : undefined;
+        const named = kind ? all.filter((x) => x.kind === kind) : [];
+        const at = named.find((x) => x.said.has(noteLine(m![2]!)) && factOf(x)) ?? named.find((x) => factOf(x));
+        if (at) return !put(noteLine(m![2]!), at);
+        const said = all.find((x) => x.said.has(l) && factOf(x));
+        return !said || !put(l, said);
+      });
+      const text = kept.join("\n").trim();
+      return text ? [text] : [];
+    });
+  };
+  for (const [key, p] of snap.persons) if (!key.startsWith("x:")) p.notes = home(tree.get<Person>(resolve(tree, key)?.id ?? key), p.notes, p.facts) ?? [];
+  if (snap.families.some((f) => f.notes?.length && f.facts.length)) {
+    const couples = new Map(tree.list<Family>("family").filter((f) => !f.mergedInto && f.partners.length === 2).sort((a, b) => Number(!!b.retracted) - Number(!!a.retracted)).map((f) => [famKey(f.partners), f]));
+    for (const f of snap.families) {
+      if (!f.notes?.length) continue;
+      const notes = home(couples.get(famKey(f.partners.map((k) => resolve(tree, k)?.id ?? k))), f.notes, f.facts);
+      if (notes?.length) f.notes = notes;
+      else delete f.notes;
+    }
+  }
+  return snap;
+}
+/** The facts whose note the Strom app keeps with the person's or the couple's, and its words before one (its gedcomNotes: en, cs, de, pl). */
+const APP_FACT_NOTES: Record<string, readonly string[]> = {
+  BIRT: ["Birth", "Narození", "Geburt", "Urodzenie"],
+  DEAT: ["Death", "Úmrtí", "Tod", "Zgon"],
+  MARR: [],
+  DIV: ["Divorce", "Rozvod", "Scheidung", "Rozwód"],
+};
 
 /**
  * The state a copy without _STROM_SINCE stands on: the research after the last send of its tree of the app written since
@@ -6727,15 +6854,17 @@ function once<T>(f: () => T): () => T {
 }
 
 /** What a state says of its people and families, each a word of its own: facts with their details, names, sexes, titles, notes, stories, ties. */
-function saidIn(s: Snapshot): Set<string> {
+export function saidIn(s: Snapshot): Set<string> {
   const out = new Set<string>();
   const add = (...x: (string | undefined)[]) => out.add(JSON.stringify(x));
+  // ("Occupation — miller: Lead — …", the status of a fact whose value takes its line, is strom's: the app sends none back)
+  const note = (id: string, line: string) => noteLine(line) && !exportSays(noteLine(line).split(": ").at(-1)!) && add(id, "note", noteLine(line));
   const facts = (id: string, list: SFact[]) => {
     for (const f of list) {
       const k = factKey(f);
       add(id, "fact", k);
       for (const [d, v] of Object.entries(detailsOf(f))) if (v) add(id, "detail", k, d, exact(v));
-      if (f.note) add(id, "fact.note", k, noteLine(f.note));
+      if (ownWords(f)) add(id, "fact.note", k, ownWords(f));
     }
   };
   for (const [id, p] of s.persons) {
@@ -6743,7 +6872,7 @@ function saidIn(s: Snapshot): Set<string> {
     if (p.sex) add(id, "sex", p.sex);
     for (const [k, v] of Object.entries(p.titles ?? {})) if (v) add(id, "title", k, exact(v));
     facts(id, p.facts);
-    for (const n of p.notes) for (const l of n.split("\n")) if (l.trim()) add(id, "note", noteLine(l));
+    for (const n of p.notes) for (const l of n.split("\n")) note(id, l);
     if (p.story) add(id, "story", noteLine(p.story.text));
   }
   for (const f of s.families) {
@@ -6751,7 +6880,7 @@ function saidIn(s: Snapshot): Set<string> {
     if (f.partners.length === 2 && !f.noCouple) add(id, "couple");
     facts(id, f.facts);
     for (const c of f.children) add(id, "child", c);
-    for (const n of f.notes ?? []) for (const l of n.split("\n")) if (l.trim()) add(id, "note", noteLine(l));
+    for (const n of f.notes ?? []) for (const l of n.split("\n")) note(id, l);
     if (f.story) add(id, "story", noteLine(f.story.text));
   }
   return out;
@@ -8173,7 +8302,7 @@ function planMedia(tree: Tree, incoming: Snapshot, ours: Snapshot, sources: Map<
   }
   for (const fam of incoming.families) {
     if (!fam.media?.length || !fam.partners.length) continue;
-    const id = fam.partners.every((k) => !k.startsWith("x:")) ? familyOfPartners(tree, fam.partners)?.id : undefined;
+    const id = fam.partners.every((k) => !k.startsWith("x:")) ? (familyOfPartners(tree, fam.partners)?.id ?? fam.of) : undefined;
     const owner = id ?? famKey(fam.partners);
     const at = { partners: fam.partners, ...(id ? { family: id } : {}) };
     for (const pl of fam.media) {

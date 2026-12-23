@@ -2,7 +2,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { hasGit } from "../helpers.ts";
-import { changed, inRecord, matrix, on, runs, send, state, waits, withoutRecord } from "./sync-delete-matrix.helpers.ts";
+import { notesHome, readGedcom, saidIn, snapshotOfTree } from "../../src/core/sync.ts";
+import { Tree } from "../../src/core/tree.ts";
+import { asApp, changed, given, inRecord, matrix, on, runs, send, state, waits, withoutRecord } from "./sync-delete-matrix.helpers.ts";
 
 runs(0, 4);
 
@@ -20,6 +22,17 @@ test("a deleted couple made anew by hand, its wedding without a source: the wedd
     assert.deepEqual((await send(w, on(anew, back.intake))).changes, []);
     assert.deepEqual(state(w), was);
     assert.deepEqual(waits(w), []);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a file in the app's own words says what the research does, nothing more and nothing less", { skip: !hasGit, timeout: 180_000 }, async () => {
+  const { w } = await matrix();
+  try {
+    const tree = Tree.open(w.cwd, w.env);
+    const app = notesHome(tree, readGedcom(asApp(given(w, "treeA")), "en", { media: false }));
+    assert.deepEqual([...saidIn(app)].sort(), [...saidIn(snapshotOfTree(tree))].sort());
   } finally {
     w.cleanup();
   }

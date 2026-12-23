@@ -67,9 +67,64 @@ export const withoutPartner = (id: string, partner: string) => (t: string) => {
 };
 export const add = (id: string, lines: string) => (t: string) => inRecord(t, id, (r) => `${r}\n${lines}`);
 
-/** The file as the app writes it: its own numbers, a family's ID of the research nowhere, one parent's families last. */
+const STATUS = "Vodítko — nedoloženo záznamem.";
+/** The facts whose note the app keeps with the owner's own notes, and the words it says there. */
+const NOTED: Record<string, string> = { BIRT: "Birth: ", DEAT: "Death: ", MARR: "", DIV: "Divorce: " };
+/** A person or a family as the app writes it back (its 3.41.0, compared record by record): what only the research writes left out, the rest in its words. */
+function appRecord(r: string): string {
+  if (!/^0 @[^@]+@ (?:INDI|FAM)/u.test(r)) return r;
+  const [head, ...parts] = r.split(/\n(?=1 )/u);
+  const notes: string[] = [];
+  const cites: string[] = [];
+  let named = 0;
+  const out = parts.flatMap((p) => {
+    const tag = p.split(/[ \n]/u)[1]!;
+    // the fingerprint of a text and the words of a fact's status: the app sends its own mark of the status
+    const status = /\n3 QUAY [23]/u.test(p) ? "probable" : "lead";
+    let x = p.replace(/\n[23] _TXT [^\n]*/gu, "").replace(new RegExp(`\\n2 NOTE ${STATUS}(?:\\n3 CONT ([^\\n]*))?`, "gu"), (_, more?: string) => (more ? `\n2 NOTE ${more}` : ""));
+    if (/^1 NOTE /u.test(x) && x.includes(STATUS)) return [];
+    if (tag === "NAME") {
+      cites.push(...[...x.matchAll(/\n2 SOUR [^\n]*(?:\n[3-9] [^\n]*)*/gu)].map((m) => m[0]));
+      x = x.replace(/\n2 SOUR [^\n]*(?:\n[3-9] [^\n]*)*/gu, "");
+      return named++ ? [`${x.replace(/^1 NAME ([^\n]*)/u, (_, n: string) => `1 NAME ${n.replace(/\//gu, "")}`).replace(/\n2 TYPE [^\n]*/u, "")}\n2 TYPE aka`] : [x];
+    }
+    if (tag === "EMAIL" || tag === "PHON") return [`1 RESI\n${x.replace(/^1/u, "2")}`];
+    if (!/\n2 _STROM_EID /u.test(x)) return [x];
+    // (a page of a record is its locator: the app keeps it once)
+    x = `${x.replace(/^1 CHR\b/u, "1 BAPM").replace(/\n3 DATA\n4 TEXT [^\n]*/gu, "")}\n2 _STROM_STATUS ${status}`;
+    if (tag in NOTED)
+      x = x.replace(/\n2 NOTE ([^\n]*)((?:\n3 [^\n]*)*)/gu, (_, first: string, more: string) => {
+        notes.push(`${NOTED[tag]}${first}${more.replace(/\n3 CON([TC]) /gu, (_l, c: string) => (c === "T" ? "\n" : ""))}`);
+        return "";
+      });
+    return [x];
+  });
+  if (notes.length) {
+    const at = out.findIndex((x) => /^1 NOTE /u.test(x));
+    const all = [...notes, ...(at < 0 ? [] : [out[at]!.slice(7).replace(/\n2 CON([TC]) /gu, (_, c: string) => (c === "T" ? "\n" : ""))])].join("\n");
+    const line = `1 NOTE ${all.replace(/\n/gu, "\n2 CONT ")}`;
+    if (at < 0) out.push(line);
+    else out[at] = line;
+  }
+  out.push(...cites.map((c) => c.slice(1).replace(/^(\d)|\n(\d)/gu, (_, a?: string, b?: string) => (a ? `${+a - 1}` : `\n${+b! - 1}`))));
+  return [head, ...out].join("\n");
+}
+/** A family of one parent as the app has it: a family for each child, what was said of the couple with the first. */
+const eachChild = (r: string): string[] => {
+  const kids = r.match(/\n1 CHIL [^\n]*(?:\n[2-9] [^\n]*)*/gu) ?? [];
+  if (kids.length < 2 || (r.match(/\n1 (?:HUSB|WIFE) /gu) ?? []).length !== 1) return [r];
+  const one = r.replace(/\n1 CHIL [^\n]*(?:\n[2-9] [^\n]*)*/gu, "");
+  const bare = one.split("\n").filter((l) => /^0 |^1 (?:HUSB|WIFE) /u.test(l)).join("\n");
+  return kids.map((k, i) => (i ? `${bare.replace(/^0 @([^@]+)@/u, `0 @$1-${i}@`)}${k}` : `${one}${k}`));
+};
+
+/**
+ * The file as the app writes it (compared with its own exporter, 23. 12.): its own numbers, a family's ID of the research
+ * nowhere, one parent's families last and one for each child, and its own words (`appRecord`) — a test that sends the
+ * research's export back proves nothing of the app's.
+ */
 export function asApp(t: string): string {
-  let all = records(t.replace(/\n+$/u, ""));
+  let all = records(t.replace(/\n+$/u, "")).map(appRecord).flatMap((r) => (/^0 @[^@]+@ FAM/u.test(r) ? eachChild(r) : [r]));
   const isFam = (r: string) => /^0 @[^@]+@ FAM/u.test(r);
   const alone = (r: string) => (r.match(/\n1 (?:HUSB|WIFE) /gu) ?? []).length < 2;
   const fams = all.filter(isFam).map((r) => r.replace(/\n1 REFN [^\n]*(?:\n2 [^\n]*)*/gu, ""));
@@ -288,6 +343,8 @@ export interface Row {
    * and writes nothing (1.46.0; 1.45.0 wrote the old value back unasked). Another browser says nothing of a deletion.
    */
   olderAsks?: number;
+  /** The same after the question was answered as the user's deletion. */
+  answeredAsks?: number;
   /** What is not so on purpose: the rules (their names in `broken`), the lines of the state it is about (none: all), why. */
   but?: { rules: RegExp; lines?: RegExp; why: string }[];
 }
@@ -367,6 +424,30 @@ export async function broken(row: Row): Promise<Record<string, unknown>> {
       w.cleanup();
     }
   }
+  // the first send of a window that only loaded the research (no send of its tree yet): never passed over in silence —
+  // taken off or asked — and put back it is all as before
+  for (const answer of [false, true]) {
+    const { w, text } = await start();
+    try {
+      const was = state(w);
+      const now = head(w);
+      markServedWithMedia(w.cwd, now);
+      const t = text.replace(/^1 _STROM_HEAD \S+/mu, `1 _STROM_HEAD ${now}`).replace("_STROM_APP_TREE treeA", "_STROM_APP_TREE treeC");
+      const gone = await send(w, row.off(t));
+      const asked = waits(w);
+      if (!answer && !asked.length && JSON.stringify(state(w)) === JSON.stringify(was)) say("first", "nothing taken off, nothing asked");
+      if (answer && !asked.length) continue;
+      if (answer) for (const x of asked) await w.ok(["conflict", "resolve", x.id, "--take", "user", "--reasoning", "je to tak"], PERSON);
+      const rule = answer ? "first answered" : "first";
+      const r = await send(w, on(back(t), gone.intake));
+      same(`${rule}, back`, w, was);
+      quiet(`${rule}, back`, w);
+      none(`${rule}, back again`, await send(w, on(back(t), r.intake)));
+      same(`${rule}, back again`, w, was);
+    } finally {
+      w.cleanup();
+    }
+  }
   // a window with the data from before: neither the same tree nor another edit brings it back or takes more
   {
     const { w: first, text, intake } = await start();
@@ -439,6 +520,34 @@ export async function broken(row: Row): Promise<Record<string, unknown>> {
         w.cleanup();
       }
     }
+  // asked and taken off by the answer: a window with the data from before does not bring it back, with another edit either
+  if (asks) {
+    const { w: first, text, intake } = await start();
+    try {
+      const gone = await send(first, on(row.off(text), intake));
+      for (const x of waits(first)) await first.ok(["conflict", "resolve", x.id, "--take", "user", "--reasoning", "je to tak"], PERSON);
+      for (const [who, said] of OLDER) {
+        const w = copyOf(first);
+        try {
+          let at = gone.intake;
+          for (const edit of [false, true]) {
+            const before = state(w);
+            const words = `answered user, older: ${who}${edit ? ", another edit" : ""}`;
+            const r = await send(w, said(edit ? add("P0006", "1 OCCU mlynář")(text) : text, intake, at));
+            at = r.intake;
+            quiet(words, w, said === BROWSER ? 0 : (row.answeredAsks ?? 0));
+            const d = changed(before, state(w));
+            const mine = d.came.filter((x) => !(edit && /^P0006 events E\d+ /u.test(x)));
+            if (d.gone.length || mine.length || (edit && !d.came.some((x) => /^P0006 events E/u.test(x)))) say(words, d);
+          }
+        } finally {
+          w.cleanup();
+        }
+      }
+    } finally {
+      first.cleanup();
+    }
+  }
   return out;
 }
 
@@ -458,11 +567,11 @@ async function weddingAgain({ w, text, intake }: Matrix): Promise<Matrix> {
 const H1 = (t: string) => t.replace(/\n0 @H1@ _HOUSE(?:\n[1-9][^\n]*)*/u, "");
 // What is not so on purpose, or was so before these rules (1.45.0 the same) and only says more, loses nothing:
 /** A part of a fact taken off and put back is an edit and an edit back: the fact stands and cites the app's sync from then on. */
-const EDITED = [{ rules: /^(twice )?(sent|again|back|backAgain)$|^undoBack$/u, lines: /^P0002 events E000[45] citations #1 .*"source":"S0006"/u, why: "an edit of a value of the app cites its sync, the edit back too (the undo takes it off again)" }];
+const EDITED = [{ rules: /^(twice )?(sent|again|back|backAgain)$|^undoBack$|^first( answered)?, back( again)?$/u, lines: /^P0002 events E000[45] citations #1 .*"source":"S0006"/u, why: "an edit of a value of the app cites its sync, the edit back too (the undo takes it off again)" }];
 /** A source cited again after it was taken off reads as the person's own reading of the record: noted at it, the research is to read it. */
 const READ = [{ rules: /./u, lines: /^(S0003 notes #1|T000[1-4]) /u, why: "a citation the user gives a record is a reading of theirs: a note at the source, tasks to verify it" }];
 /** A source is the research's: the app taking it out with every citation is said, never written. */
-const SOURCE = [{ rules: /^(twice )?sent$|changes$|^undo(Back)?$/u, why: "a source of the research deleted whole in the app is only reported (cite.sourceRemoved)" }];
+const SOURCE = [{ rules: /^(twice )?sent$|changes$|^undo(Back)?$|^first$/u, why: "a source of the research deleted whole in the app is only reported (cite.sourceRemoved)" }];
 /** An app before _STROM_BASE says nothing of a file: one it has and the research not is a new one, as in 1.45.0. */
 const FILES = [{ rules: /^older: an app before the word \(3\.40\)$/u, lines: /^I000[2-5] /u, why: "a file of an app before 3.41 cannot be told from one added again" }];
 /** Lists are the app's own records, the later time holds: a send of nothing else writes no input. */
@@ -473,7 +582,7 @@ export const ROWS: Row[] = [
   { what: "a plain fact", off: off("P0005", /^1 EDUC/u), olderAsks: 1 },
   { what: "an occupation", off: off("P0001", /^1 OCCU/u), olderAsks: 1 },
   { what: "a birth", off: off("P0002", /^1 BIRT/u), olderAsks: 1 },
-  { what: "a birth a record gives", off: off("P0001", /^1 BIRT/u), asks: 1 },
+  { what: "a birth a record gives", off: off("P0001", /^1 BIRT/u), asks: 1, answeredAsks: 1 },
   { what: "a death", off: off("P0002", /^1 DEAT/u), olderAsks: 1 },
   { what: "a death with its place, note and cited source", off: off("P0001", /^1 DEAT/u), olderAsks: 1 },
   { what: "the date of a death", off: (t) => inRecord(t, "P0002", (r) => r.replace(/\n2 DATE 1870/u, "")), olderAsks: 1, but: EDITED },
@@ -500,7 +609,7 @@ export const ROWS: Row[] = [
   { what: "a list", off: (t, turn = 0) => list(1 + 2 * turn, true)(t), back: (t, turn = 0) => list(2 + 2 * turn, false)(t), but: LISTS },
   // couples
   { what: "a wedding", off: off("F0001", /^1 MARR/u), olderAsks: 1 },
-  { what: "a wedding a record gives", off: off("F0006", /^1 MARR/u), asks: 1 },
+  { what: "a wedding a record gives", off: off("F0006", /^1 MARR/u), asks: 1, answeredAsks: 1 },
   { what: "a divorce", off: off("F0004", /^1 DIV/u), olderAsks: 1 },
   { what: "a couple of nothing", off: withoutRecord("F0002") },
   { what: "a couple with a wedding and a divorce", off: withoutRecord("F0004") },
@@ -513,9 +622,9 @@ export const ROWS: Row[] = [
   { what: "a partner of parents with a wedding, a note, a story and files", off: withoutPartner("F0001", "P0002"), asks: 1 },
   { what: "the partner of two marriages out of the first", off: withoutPartner("F0001", "P0001"), asks: 1 },
   { what: "a child", off: off("F0001", /^1 CHIL @P0004@/u), olderAsks: 1 },
-  { what: "a child a record gives", off: off("F0001", /^1 CHIL @P0003@/u), asks: 1 },
+  { what: "a child a record gives", off: off("F0001", /^1 CHIL @P0003@/u), asks: 1, answeredAsks: 1 },
   { what: "the only child: both parents off it", off: off("F0003", /^1 CHIL/u), olderAsks: 1 },
-  { what: "one parent off a child", off: (t) => off("F0001", /^1 CHIL @P0004@/u)(t).replace(/\n(?=0 TRLR)/u, "\n0 @X9@ FAM\n1 WIFE @P0002@\n1 CHIL @P0004@\n"), asks: 1 },
+  { what: "one parent off a child", off: (t) => off("F0001", /^1 CHIL @P0004@/u)(t).replace(/\n(?=0 TRLR)/u, "\n0 @X9@ FAM\n1 WIFE @P0002@\n1 CHIL @P0004@\n"), asks: 1, answeredAsks: 1 },
   // people
   { what: "someone without a family", off: withoutPerson("P0005") },
   { what: "a child of a family", off: withoutPerson("P0010") },
