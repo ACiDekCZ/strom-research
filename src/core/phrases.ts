@@ -236,6 +236,7 @@ export const PHRASES = {
   "session.run": "the run stopped before the session ended (interrupted, or the computer went down)",
   "session.chat": "the conversation ended before the session was closed",
   "session.agent": "the agent stopped ({outcome}) without closing the session",
+  "session.brief": "the brief of the task could not be prepared: {why}",
   "session.limit": "the agent's plan limit ran out before the session was closed{resets}",
   "session.taken": "taken over after {minutes, plural, one {# minute} other {# minutes}} without a sign of life; work in progress in {session}",
   "session.taken.dead": "taken over, its process had ended; work in progress in {session}",
