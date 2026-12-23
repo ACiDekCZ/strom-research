@@ -3881,7 +3881,7 @@ function goneIn(tree: Tree, ours: Snapshot, snap: Snapshot, g: ConflictGone, sou
     if (g.what === "detail") return !(g.details ?? []).every((k) => detailsOf(f)[k] === detailsOf(mine)[k]);
     if (g.what === "part") return !part(f);
     if (g.what === "main") return !f.cites?.some((c) => c.main && source(c.source) === g.text);
-    if (g.what === "note") return noteLine((g.role ? part(f)?.note : f.note) ?? "") !== noteLine((g.role ? part(mine)?.note : mine.note) ?? "");
+    if (g.what === "note") return noteLine((g.role ? part(f)?.note : ownWords(f)) ?? "") !== noteLine((g.role ? part(mine)?.note : ownWords(mine)) ?? "");
     return undefined;
   }
   if (g.ref.startsWith("F") && g.what !== "note" && g.what !== "story" && g.what !== "cite") {
@@ -4547,7 +4547,7 @@ export function planSync(
   tree: Tree,
   incoming: Snapshot,
   edits: "conflict" | "user",
-  opts: { force?: boolean; takenBack?: false; sent?: boolean; decidesShares?: boolean; readsMain?: boolean; readsNameStatus?: boolean; sendsUncite?: boolean; partNotes?: boolean; mediaApp?: boolean; times?: PlanTimes; back?: ReadonlySet<string>; restored?: ReadonlyMap<string, Record<string, string>>; held?: () => Snapshot | undefined; on?: () => string | undefined } = {},
+  opts: { force?: boolean; takenBack?: false; sent?: boolean; decidesShares?: boolean; readsMain?: boolean; readsNameStatus?: boolean; sendsUncite?: boolean; partNotes?: boolean; mediaApp?: boolean; times?: PlanTimes; back?: ReadonlySet<string>; restored?: ReadonlyMap<string, Record<string, string>>; instead?: ReadonlySet<string>; held?: () => Snapshot | undefined; on?: () => string | undefined } = {},
 ): Plan {
   if (!texts) {
     texts = { trees: new WeakMap(), sends: new Map() };
@@ -4577,7 +4577,7 @@ export function planSync(
     const restored = new Map(couples.map((c) => [c.family!, c.restores!]));
     for (const c of facts.changes) if (c.family) restored.set(c.family, { ...restored.get(c.family), ...c.restores });
     const view = withBack(seen, new Set(), facts.records);
-    const plan = planSync(view, incoming, edits, { ...opts, back: ids, restored, on, held });
+    const plan = planSync(view, incoming, edits, { ...opts, back: ids, restored, instead: new Set(facts.changes.flatMap((c) => c.replaces ?? [])), on, held });
     const changes = [...back, ...plan.changes];
     changes.forEach((c, i) => (c.n = i + 1));
     return { ...plan, changes };
@@ -4621,7 +4621,7 @@ function planned(
   tree: Tree,
   incoming: Snapshot,
   edits: "conflict" | "user",
-  opts: { force?: boolean; takenBack?: false; sent?: boolean; decidesShares?: boolean; readsMain?: boolean; readsNameStatus?: boolean; sendsUncite?: boolean; partNotes?: boolean; mediaApp?: boolean; atHead?: boolean; back?: ReadonlySet<string>; restored?: ReadonlyMap<string, Record<string, string>>; held?: () => Snapshot | undefined },
+  opts: { force?: boolean; takenBack?: false; sent?: boolean; decidesShares?: boolean; readsMain?: boolean; readsNameStatus?: boolean; sendsUncite?: boolean; partNotes?: boolean; mediaApp?: boolean; atHead?: boolean; back?: ReadonlySet<string>; restored?: ReadonlyMap<string, Record<string, string>>; instead?: ReadonlySet<string>; held?: () => Snapshot | undefined },
   timed: PartClock,
 ): Plan {
   // an archive (or a research waiting for its agent) mirrors the app: the user's word wins, what the app no longer has is withdrawn (with the reason)
@@ -5458,10 +5458,12 @@ function planned(
     const had = new Set([...(b.notes ?? []), ...(then.notes ?? [])].flatMap((t) => t.split(/\n+/)).map(noteLine));
     return earlier.map((t) => t.split(/\n+/).filter((l) => had.has(noteLine(l))).join("\n")).filter(Boolean);
   };
+  /** Someone as the state the window loaded has them; not in it at all (deleted in the app, put back now): nothing of theirs. */
+  const hadThen = (id: string): Pick<SPerson, "names" | "married" | "notes"> | undefined => loaded()?.persons.get(id) ?? (loaded() || opts.back?.has(id) ? { names: [], notes: [] } : undefined);
   /** Whether this window has a name the research took back by the user's own hand (stillThere): neither the state it loaded nor its last send had it. */
   const nameAgain = (id: string, n: string, b: SPerson | undefined): boolean => {
-    const then = base && b ? loaded()?.persons.get(id) : undefined;
-    return !!b && !!then && ![b, then].some((x) => [...x.names, ...(x.married ?? [])].some((m) => nameKey(m) === nameKey(n)));
+    const then = base ? hadThen(id) : undefined;
+    return !!then && ![b ?? { names: [] }, then].some((x: Pick<SPerson, "names" | "married">) => [...x.names, ...(x.married ?? [])].some((m) => nameKey(m) === nameKey(n)));
   };
   const notesDiff = (owner: { person?: string; family?: string; partners?: string[]; name?: string }, inc: string[] | undefined, said: string[], facts: SFact[], mine: Note[] | undefined, given: string[] | undefined, theirs: string) => {
     // (made when a line asks: most people's notes are as the app was given them)
@@ -5784,7 +5786,7 @@ function planned(
     push({ kind: "sex.changed", action: b ? (edits === "user" ? "user" : backed || since || overGuess ? "conflict" : "correct") : "report", person: id, name, text: p.sex });
   }
   // the notes the research took back or corrected since are words it said: an older copy's, no new note of the user's
-  notesDiff({ person: id, name }, p.notes, [o.said, b?.said ?? "", ...stillThere(earlierNoteTexts(tree.get<Person>(id)), b, base && b ? loaded()?.persons.get(id) : undefined)], o.facts, tree.get<Person>(id)?.notes, base ? (b?.notes ?? []) : undefined, p.said);
+  notesDiff({ person: id, name }, p.notes, [o.said, b?.said ?? "", ...stillThere(earlierNoteTexts(tree.get<Person>(id)), b ?? {}, base ? hadThen(id) : undefined)], o.facts, tree.get<Person>(id)?.notes, base ? (b?.notes ?? []) : undefined, p.said);
   storyDiff({ person: id, name }, p.story, o.story, base && b ? (b.story ?? null) : undefined);
   };
 
@@ -6199,7 +6201,9 @@ function planned(
         const child = x.subject[0]!;
         const parents = (snap: Snapshot) => snap.families.filter((f) => f.partners.length && f.children.some((c) => who(c) === child)).map((f) => f.partners.map(who));
         const asked = (snap: Snapshot) => parents(snap).some((p) => (!!x.parents && famKey(p) === famKey(x.parents.partners)) || parentsText(tree, snap, p) === x.claims[1]?.value);
-        if (asked(held) && !asked(incoming) && parents(incoming).some((p) => sameParents(child, p))) close(x);
+        const theirs = (snap: Snapshot) => parents(snap).some((p) => sameParents(child, p));
+        // (the state before may have those asked about no more: a parent deleted meanwhile)
+        if (!theirs(held) && theirs(incoming) && !asked(incoming)) close(x);
         continue;
       }
       // a day or a place of a fact taken off (or changed), as the research has it again
@@ -6214,7 +6218,13 @@ function planned(
       const g: ConflictGone = x.gone ?? { what: "person" as never, ref: x.subject[0]! };
       // (the state it stands on is read without its files: the question this very send of its asked)
       const lacked = g.what === "mediaDate" ? askedBySend(tree, x) === incoming.standsOn : goneIn(tree, ours, held, g, (k) => sources.get(k) ?? k);
-      if (lacked !== true || goneIn(tree, ours, incoming, g, (k) => sources.get(k) ?? k) !== false) continue;
+      // (back as it was before a change of it the user has decided: the earlier one in its place)
+      if (opts.instead?.has(g.ref)) {
+        close(x);
+        continue;
+      }
+      // (undefined: whom or what it is of was not in that state at all — taken off meanwhile, back now with it)
+      if (lacked === false || (lacked === undefined && !/^[PFE]\d/u.test(g.ref)) || goneIn(tree, ours, incoming, g, (k) => sources.get(k) ?? k) !== false) continue;
       close(x);
     }
   };
@@ -6440,11 +6450,12 @@ function planned(
     if (before) continue;
     factsDiff({ family: fam.id, partners: both }, f.facts, o.facts, b?.facts, true, f.cites, f.said ?? "");
     citesDiff({ family: fam.id, partners: both }, f.cites, fam, b?.cites, f.facts);
+    // (no such couple in it at all: put back, or made here, nothing the window has from before)
     // (someone of it put back: the state its window had has the family of the other alone, by a child of theirs)
     const loadedFams = base && b ? loaded()?.families : undefined;
-    const hadIt = loadedFams?.find((x) => x.xref === fam.id || (x.partners.length > 0 && famKey(x.partners) === famKey(o.partners))) ?? (opts.back?.size ? loadedFams?.find((x) => shares(x.children, o.children) && x.partners.every((p) => o.partners.includes(p))) : undefined);
-    notesDiff({ family: fam.id, partners: both }, f.notes, [o.said ?? "", b?.said ?? "", ...stillThere(earlierNoteTexts(fam), b, hadIt)], o.facts, fam.notes, base ? (b?.notes ?? []) : undefined, f.said ?? "");
-    storyDiff({ family: fam.id, partners: both }, f.story, o.story, base && b ? (b.story ?? null) : undefined);
+    const hadIt = loadedFams?.find((x) => x.xref === fam.id || (x.partners.length > 0 && famKey(x.partners) === famKey(o.partners))) ?? loadedFams?.find((x) => shares(x.children, o.children) && x.partners.every((p) => o.partners.includes(p))) ?? (loadedFams ? { notes: [] } : undefined);
+    notesDiff({ family: fam.id, partners: both }, f.notes, [o.said ?? "", b?.said ?? "", ...(base && !b ? [] : stillThere(earlierNoteTexts(fam), b, hadIt))], o.facts, fam.notes, base ? (b?.notes ?? []) : undefined, f.said ?? "");
+    storyDiff({ family: fam.id, partners: both }, f.story, o.story, base ? (b?.story ?? null) : undefined);
     // how the couple is bound (no record proves it): the user's word where it changed since given, or where the research
     // has none; another word with nothing to stand on only said; none in the file takes nothing away (an older app)
     // (the one partner's married or divorced is the couple's facts' to say once the unknown one is named)

@@ -734,3 +734,88 @@ export function runs(part: number, parts: number): void {
       assert.deepEqual(await broken(row), {});
     });
 }
+
+// ── sequences ────────────────────────────────────────────────────────────────
+
+/** Numbers from a seed, always the same (mulberry32). */
+function random(seed: number): (n: number) => number {
+  let a = seed * 0x9e3779b1;
+  return (n) => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) % n;
+  };
+}
+/** The rows that may meet in one file: put back by the plain return of the file, nothing of theirs different on purpose. */
+const MEET = ROWS.filter((r) => !r.but && !r.back && !r.before);
+
+/**
+ * Deletions and returns of a window by chance: of several things at once, sent or not in between, some questions
+ * answered. With everything back the research is as it was, nothing asks and a repeated send says nothing. What does not
+ * hold, with the steps that led there; undefined: all holds.
+ */
+export async function sequence(seed: number, steps = 6): Promise<Record<string, unknown> | undefined> {
+  const pick = random(seed);
+  const { w, text, intake } = await matrix();
+  const did: string[] = [];
+  try {
+    const was = state(w);
+    let at = intake;
+    let off: Row[] = [];
+    // (no children left and no couple, or children of nobody: the app has no such family)
+    // (nor one who names somebody deleted)
+    const file = (rows: Row[]) => {
+      const text1 = rows.reduce((t, r) => r.off(t), text).replace(/\n+$/u, "");
+      const there = new Set([...text1.matchAll(/^0 (@[^@]+@) INDI/gmu)].map((m) => m[1]!));
+      return `${records(text1.replace(/\n1 (?:HUSB|WIFE|CHIL) (@[^@]+@)(?:\n[2-9][^\n]*)*/gu, (l, who: string) => (there.has(who) ? l : ""))).filter((r) => !/^0 @[^@]+@ FAM/u.test(r) || (/\n1 (?:HUSB|WIFE) /u.test(r) && (/\n1 CHIL /u.test(r) || !/\n1 _STROM_NO_COUPLE/u.test(r)))).join("\n")}\n`;
+    };
+    const go = async (rows: Row[]) => {
+      off = rows;
+      const r = await send(w, on(file(off), at));
+      at = r.intake;
+      const left = state(w);
+      const again = await send(w, on(file(off), at));
+      at = again.intake;
+      if (again.changes.length) return { steps: did, again: again.changes.map((c) => `${c.kind} ${c.action} ${c.code ?? ""} ${c.family ?? c.person ?? ""}`) };
+      if (JSON.stringify(left) !== JSON.stringify(state(w))) return { steps: did, again: changed(left, state(w)) };
+      return undefined;
+    };
+    for (let i = 0; i < steps; i++) {
+      let next = [...off];
+      for (let n = 1 + pick(3); n; n--) {
+        const back = next.length > 0 && pick(5) < 2;
+        const row = back ? next[pick(next.length)]! : MEET[pick(MEET.length)]!;
+        if (!back && next.includes(row)) continue;
+        const tried = back ? next.filter((x) => x !== row) : [...next, row];
+        // (two that touch one thing do not go together: the second finds nothing to take off)
+        try {
+          if (!back && file(tried) === file(next)) continue;
+          file(tried);
+        } catch {
+          continue;
+        }
+        next = tried;
+        did.push(`${back ? "back" : "off"}: ${row.what}`);
+      }
+      const bad = await go(next);
+      if (bad) return bad;
+      did.push("sent");
+      for (const x of waits(w))
+        if (pick(3) === 0) {
+          const take = pick(2) ? "user" : "research";
+          const r = await w.run(["conflict", "resolve", x.id, "--take", take, "--reasoning", "je to tak"], PERSON);
+          did.push(`answered ${take}: ${x.title}${r.code ? ` → ${r.err.slice(0, 200)}` : ""}`);
+        }
+    }
+    did.push("everything back");
+    const bad = await go([]);
+    if (bad) return bad;
+    const d = changed(was, state(w));
+    if (d.gone.length || d.came.length) return { steps: did, ...d };
+    if (waits(w).length) return { steps: did, waits: waits(w).map((x) => x.title) };
+    return undefined;
+  } finally {
+    w.cleanup();
+  }
+}
