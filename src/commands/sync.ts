@@ -259,7 +259,9 @@ function changeLine(tree: Tree, c: Change, incoming: Snapshot, lang: string, rea
   // not the person's sync: a value of the user's or an import's only proposed, or not written at all (spec 066 U3)
   const guard = c.kept || c.asked || c.takenBack ? undefined : guardedChange(tree, c, { decidePerson });
   const does =
-    c.kept
+    c.kept && (c.kind === "family.new" || c.kind === "partner.new")
+      ? "ui.sync.do.removed"
+      : c.kept
       ? "ui.sync.do.kept"
       : c.deleted && !c.takenBack && !guard
       ? c.action === "conflict" ? "ui.sync.do.deleted" : "ui.sync.do.remove"

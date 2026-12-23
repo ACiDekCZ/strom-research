@@ -48,7 +48,7 @@ export function retractName(tree: Tree, id: string, text: string, reason: string
         hint: `correct its spelling: strom person edit ${id} --name "<Given /Surname/>" --reason "…"; or add the right name first: strom name add ${id} "<Given /Surname/>" --cite S…`,
         code: "name.only",
       });
-    const gone: RetractedName = { ...name, retracted: retraction(tree, why) };
+    const gone: RetractedName = { ...name, retracted: retraction(tree, why), place: p.names.indexOf(name) };
     const updated: Person = { ...p, names: p.names.filter((n) => n !== name), retractedNames: [...(p.retractedNames ?? []), gone], updated: now() };
     const shown = currentName(updated);
     const moved = name === currentName(p);
@@ -63,7 +63,7 @@ export function retractName(tree: Tree, id: string, text: string, reason: string
 }
 
 /** Put a name taken back among the person's names again (beside the one they are shown by). */
-export function restoreName(tree: Tree, id: string, text: string, reason: string | undefined): { person: Person; name: Name } {
+export function restoreName(tree: Tree, id: string, text: string, reason: string | undefined, inPlace = false): { person: Person; name: Name } {
   const wanted = parseName(text);
   return tree.withTreeLock(() => {
     const p = personFor(tree, id);
@@ -71,11 +71,11 @@ export function restoreName(tree: Tree, id: string, text: string, reason: string
     if (!gone) throw new UsageError(`${id} has no retracted name ${gedcomName(wanted)}`, { hint: `its retracted names: ${nameList(p.retractedNames ?? [])}`, code: "name.none" });
     if (p.names.some((n) => sameName(n, gone))) throw new UsageError(`${id} has the name ${gedcomName(gone)} again`, { hint: `nothing to restore: strom person show ${id}` });
     // the name they were shown by, back as that one unless another is marked since
-    const { retracted: _was, ...back } = gone;
+    const { retracted: _was, place, ...back } = gone;
     const name: Name = back.primary && p.names.some((n) => n.primary) ? withoutMark(back) : back;
     const rest = (p.retractedNames ?? []).filter((n) => n !== gone);
     const { retractedNames: _all, ...base } = p;
-    const updated: Person = { ...base, names: [...p.names, name], ...(rest.length ? { retractedNames: rest } : {}), updated: now() };
+    const updated: Person = { ...base, names: !inPlace || place === undefined ? [...p.names, name] : [...p.names.slice(0, place), name, ...p.names.slice(place)], ...(rest.length ? { retractedNames: rest } : {}), updated: now() };
     tree.put(updated, { op: "name.restore", targets: [id], summary: `${id} name ${gedcomName(name)} restored`, ...(reason?.trim() ? { reason: reason.trim() } : {}) });
     return { person: updated, name };
   });

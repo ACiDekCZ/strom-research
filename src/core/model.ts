@@ -321,6 +321,8 @@ export interface Name {
  */
 export interface RetractedName extends Name {
   retracted: Retraction;
+  /** Its place among the person's names (from 0), to be put back there. */
+  place?: number;
 }
 
 export interface BaseRecord {
@@ -1306,6 +1308,13 @@ export interface Conflict extends BaseRecord {
    * away, `--take research` keeps it. The user's claim has no value ("" with its words in `text`).
    */
   gone?: ConflictGone;
+  /**
+   * A parent the user took off asked about (a partner of a family, a person): what of their couple went from the app with
+   * them — its marriage, notes, story — goes with the same answer; `alongBack` once taken away: what was written, to put
+   * it back when it is decided again (JSON).
+   */
+  along?: ConflictGone[];
+  alongBack?: string;
   /**
    * A value a window of the Strom app that never loaded a newer one would set back over it: what it is of (`slot`, asked
    * about once) and the change as its send would have written it (JSON) — `strom conflict resolve --take user` writes
