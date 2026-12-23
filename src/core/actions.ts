@@ -97,13 +97,10 @@ export function splitText(text: string, max: number): { head: string; rest: stri
   return { head: t.slice(0, cut).trim(), rest: t.slice(cut).trim() };
 }
 
-/**
- * A note as long as it is: over the limit of one note (NOTE_MAX), kept whole as several, each marked "(1/3)" — said
- * under the command's output (K3: a note cut short loses what was searched in vain).
- */
-export function makeNotes(tree: Tree, text: string): Note[] {
+/** The texts of the notes a text is kept in, whole: itself, or over the limit of one note (NOTE_MAX) its parts, "(1/3) …". */
+export function noteParts(text: string): string[] {
   const t = text.trim();
-  if (t.length <= NOTE_MAX) return [makeNote(tree, t)];
+  if (t.length <= NOTE_MAX) return [t];
   const parts: string[] = [];
   let rest = t;
   // room for the mark in front of each part: "(12/12) "
@@ -114,8 +111,19 @@ export function makeNotes(tree: Tree, text: string): Note[] {
     rest = more;
   }
   if (rest) parts.push(rest);
+  return parts.map((p, i) => `(${i + 1}/${parts.length}) ${p}`);
+}
+
+/**
+ * A note as long as it is: over the limit of one note (NOTE_MAX), kept whole as several, each marked "(1/3)" — said
+ * under the command's output (K3: a note cut short loses what was searched in vain).
+ */
+export function makeNotes(tree: Tree, text: string): Note[] {
+  const t = text.trim();
+  const parts = noteParts(t);
+  if (parts.length === 1) return [makeNote(tree, t)];
   tree.notices.push(`note: the note was ${t.length} characters (one note holds ${NOTE_MAX}): kept whole as ${parts.length} notes`);
-  return parts.map((p, i) => makeNote(tree, `(${i + 1}/${parts.length}) ${p}`));
+  return parts.map((p) => makeNote(tree, p));
 }
 
 export function parseStatus(v: string | undefined, fallback: Status): Status {

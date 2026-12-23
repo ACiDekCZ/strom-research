@@ -118,6 +118,37 @@ test("the agent proposes, the person decides: keep, drop, apply and undo; an age
   }
 });
 
+test("a new wording over the limit of one note is taken whole, at once with the others, its brief gives it whole, the undo as before", opts, async () => {
+  // no space to cut at, a character of two halves just where a part ends; sentences; one over the limit
+  const emoji = `x${"🌳".repeat(1999)}`;
+  const long = "Projít matriku farnosti Lhota a hledat Václava. ".repeat(42).trim().slice(0, 1990) + " konec 🌳";
+  for (const text of [`${"a".repeat(500)}b`, long, emoji]) {
+    const w = await world();
+    try {
+      const [t1] = ids(w, "Sňatek Václava");
+      const [t2] = ids(w, "Křest Josefa");
+      await w.ok(["hypothesis", "decide", "H1", "--variant", "B", "--decision", "zápis jmenuje jiné rodiče"]);
+      await w.ok(["task", "review", t1!, "--propose", "reword", "--why", "jinak", "--text", text], AGENT);
+      await w.ok(["task", "review", t2!, "--propose", "keep", "--why", "zůstává"], AGENT);
+      const { updated: _u, ...before } = task(w, t1!);
+      const applied = (await w.ok(["task", "review", "--apply", "--json"])).json;
+      assert.deepEqual(applied.done.map((d: { task: string; did: string }) => [d.task, d.did]).sort(), [[t1, "reworded"], [t2, "kept"]].sort());
+      const notes = task(w, t1!).notes.slice(before.notes.length).map((n) => n.text);
+      assert.ok(notes.length > 1 && notes.every((n) => n.length <= 500 && !/\p{Surrogate}/u.test(n)));
+      const flat = (x: string) => x.replace(/\s+/gu, "");
+      assert.equal(flat(notes.map((n) => n.replace(/^\(\d+\/\d+\) /u, "")).join("")), flat(text));
+      const show = (await w.ok(["task", "show", t1!])).out;
+      const brief = (await w.ok(["brief", t1!])).out;
+      for (const n of notes) assert.ok(show.includes(n) && brief.includes(n), n.slice(0, 20));
+      await w.ok(["task", "review", "--undo", applied.undo]);
+      const { updated: _v, ...after } = task(w, t1!);
+      assert.deepEqual(after, before);
+    } finally {
+      w.cleanup();
+    }
+  }
+});
+
 test("a task done marks the open ones of the same work, not another question in the same book; one added for the same work is refused (its --anyway: other work)", opts, async () => {
   const w = await world();
   try {

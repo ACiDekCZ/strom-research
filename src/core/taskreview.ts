@@ -19,6 +19,7 @@ import { foldText } from "./text.ts";
 import { phrase } from "./phrases.ts";
 import { UsageError } from "./errors.ts";
 import { create } from "./records.ts";
+import { noteParts } from "./actions.ts";
 
 /** What changed (the bridge's ReviewChange.kind). `line` is known to the app, never given (Q6: a line restored only reorders). */
 export const REVIEW_KINDS = ["hypothesis", "conflict", "merge", "detach", "duplicate", "proven", "searched", "line"] as const;
@@ -522,6 +523,8 @@ export function decideReview(tree: Tree, o: { do: ReviewDo; tasks?: string[]; ex
   const done: ReviewDecided["done"] = [];
   const skipped: ReviewDecided["skipped"] = [];
   const doneMark = (t: Task, did: ReviewDid): ReviewDone => ({ undo, at, did, before: snapshot(t) });
+  // whole: a text over the limit of one note in several, never refused (a proposal holds TEXT_MAX)
+  const noted = (text: string): Task["notes"] => noteParts(text).map((x) => ({ text: x, at, by: o.by }));
   const keptKeys = (t: Task) => [...new Set([...(t.reviewKept ?? []), ...(t.review?.changes ?? []).map(changeKey)])].slice(-50);
   for (const id of ids) {
     const t = touched.get(id) ?? tree.get<Task>(id);
@@ -572,9 +575,9 @@ export function decideReview(tree: Tree, o: { do: ReviewDo; tasks?: string[]; ex
         did = "dropped";
         break;
       case "reword": {
-        const text = p!.text ?? t.what;
+        const text = (p!.text ?? t.what).trim();
         const what = clip(text.split("\n")[0]!.trim(), 200);
-        next = { ...base, what, ...(text !== what ? { notes: [...t.notes, { text: clip(text, 2000), at, by: o.by } as Task["notes"][number]] } : {}), reviewKept: keptKeys(t) };
+        next = { ...base, what, ...(text !== what ? { notes: [...t.notes, ...noted(text)] } : {}), reviewKept: keptKeys(t) };
         did = "reworded";
         break;
       }
@@ -590,8 +593,8 @@ export function decideReview(tree: Tree, o: { do: ReviewDo; tasks?: string[]; ex
         delete next.wait;
         delete next.sent;
         delete next.awaits;
-        const noteText = clip(phrase(tree.lang, "review.merged.note", { task: t.id, what: t.what }), 2000);
-        const otherNext: Task = { ...other, notes: [...other.notes, { text: noteText, at, by: o.by } as Task["notes"][number]], reviewDone: other.reviewDone?.undo === undo ? other.reviewDone : { undo, at, did: "noted", before: snapshot(other) }, updated: at };
+        const said = noted(phrase(tree.lang, "review.merged.note", { task: t.id, what: t.what }));
+        const otherNext: Task = { ...other, notes: [...other.notes, ...said], reviewDone: other.reviewDone?.undo === undo ? other.reviewDone : { undo, at, did: "noted", before: snapshot(other) }, updated: at };
         touched.set(into, otherNext);
         did = "merged";
         break;
@@ -637,11 +640,12 @@ export function undoReview(tree: Tree, undo: string, by: string, givenIn?: "app"
   const late = tasks.filter((t) => t.updated !== t.reviewDone!.at);
   if (late.length)
     throw new UsageError(`${late.map((t) => t.id).join(", ")} changed since — the decision is not undone (each task: strom task wake T… for one dropped)`, { code: "review.undo-late", params: { tasks: late.map((t) => t.id).join(", ") } });
+  // (the reason: a note the decision wrote goes with it — else the commit refuses a note removed)
   const at = now();
   const out = tasks.map((t) => ({ ...(t.reviewDone!.before as unknown as Task), updated: at }));
   writing.add(tree);
   try {
-    tree.putMany(out, [], { op: "task.review-undo", targets: out.map((t) => t.id), summary: `the decision ${undo} undone: ${out.map((t) => t.id).join(", ")} as before — ${by}${givenIn === "app" ? " in the Strom app" : ""}` });
+    tree.putMany(out, [], { op: "task.review-undo", targets: out.map((t) => t.id), reason: `the decision ${undo} undone`, summary: `the decision ${undo} undone: ${out.map((t) => t.id).join(", ")} as before — ${by}${givenIn === "app" ? " in the Strom app" : ""}` });
   } finally {
     writing.delete(tree);
   }
