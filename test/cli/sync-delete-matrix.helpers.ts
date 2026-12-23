@@ -321,7 +321,7 @@ export async function matrix(before?: Row["before"]): Promise<Matrix> {
   const m = { w: copyOf(from.w), text: from.text, intake: from.intake };
   return before ? before(m) : m;
 }
-function copyOf(from: World): World {
+export function copyOf(from: World): World {
   const w = new World();
   fs.rmSync(w.dir, { recursive: true, force: true });
   fs.cpSync(from.dir, w.dir, { recursive: true });

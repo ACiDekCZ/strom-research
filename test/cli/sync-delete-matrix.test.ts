@@ -5,7 +5,7 @@ import { hasGit } from "../helpers.ts";
 import { notesHome, readGedcom, saidIn, snapshotOfTree } from "../../src/core/sync.ts";
 import type { Task } from "../../src/core/model.ts";
 import { Tree } from "../../src/core/tree.ts";
-import { asApp, changed, given, inRecord, matrix, off, on, open, PERSON, runs, send, state, waits, withoutRecord } from "./sync-delete-matrix.helpers.ts";
+import { asApp, changed, copyOf, given, inRecord, matrix, off, on, open, PERSON, runs, send, state, waits, withoutRecord } from "./sync-delete-matrix.helpers.ts";
 
 runs(0, 4);
 
@@ -53,6 +53,27 @@ test("a question of a deletion closed by putting the thing back leaves the open 
     await send(w, on(birth(text), back.intake));
     await w.ok(["conflict", "resolve", waits(w)[0]!.id, "--take", "user", "--reasoning", "je to tak"], PERSON);
     assert.equal(reviews(), 1);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a couple deleted and made anew by hand: nobody asks about who was at the wedding that went", { skip: !hasGit, timeout: 180_000 }, async () => {
+  const { w, text, intake } = await matrix();
+  try {
+    const gone = await send(w, on(withoutRecord("F0008")(text), intake));
+    const anew = (more: string) => withoutRecord("F0008")(text).replace(/\n(?=0 TRLR)/u, `\n0 @X9@ FAM\n1 HUSB @P0019@\n1 WIFE @P0020@${more}\n`);
+    for (const more of ["\n1 MARR\n2 DATE 1901\n2 PLAC Lhota", "\n1 MARR\n2 DATE 1902", ""]) {
+      const x = copyOf(w);
+      try {
+        const r = await send(x, on(anew(more), gone.intake));
+        assert.deepEqual([waits(x).map((c) => c.title), r.changes.filter((c) => c.kind === "fact.part").length], [[], 0], more);
+        assert.deepEqual((await send(x, on(anew(more), r.intake))).changes, [], more);
+        assert.deepEqual(waits(x), []);
+      } finally {
+        x.cleanup();
+      }
+    }
   } finally {
     w.cleanup();
   }

@@ -5366,6 +5366,8 @@ function planned(
         if (!mine || said.has(mine.part) || !inc.some((x) => kindOf(x.kind) === kindOf(mine.fact.kind))) continue;
         // (a person not in the file at all is left out of a fact with them: nothing taken off the fact)
         if (!mirror && b.part.person && !incoming.persons.has(b.part.person)) continue;
+        // (a couple made anew by hand after its deletion: who was at its wedding was never there to be taken off)
+        if (owner.family && opts.restored?.get(owner.family)?.[mine.fact.id!] && !inc.some((x) => (x.eid ?? x.id) === mine.fact.id)) continue;
         said.add(mine.part);
         push({ kind: "fact.part", action: mirror ? "remove" : "report", ...owner, was: mine.fact, wasPart: mine.part });
       }
@@ -6229,11 +6231,16 @@ function planned(
     base?.families.find((b) => b.xref === id) ??
     base?.families.find((b) => famKey(b.partners) === famKey(o.partners) && (shares(b.children, o.children) || !o.children.length || !b.children.length));
   // (a couple put back: with the facts that come back with it, as they were when they went)
-  const baseOf = (id: string, o: SFamily): SFamily | undefined => {
+  // (made anew by hand, no fact of it with the research's number: its note and story were never there to be taken off)
+  const baseOf = (id: string, o: SFamily, f?: SFamily): SFamily | undefined => {
     const b = givenOf(id, o);
     const restored = opts.restored?.get(id);
     if (!restored) return b;
     const { noCouple: _n, ...was } = b ?? { ...o, facts: [] };
+    if (f && !f.facts.some((x) => (x.eid ?? x.id ?? "") in restored)) {
+      if (!f.notes?.length) delete was.notes;
+      if (!f.story) delete was.story;
+    }
     return { ...was, facts: [...was.facts, ...o.facts.filter((f) => f.id && f.id in restored)] };
   };
   const taken = new Set<string>();
@@ -6367,7 +6374,7 @@ function planned(
       continue;
     }
     taken.add(fam.id);
-    const b = baseOf(fam.id, o);
+    const b = baseOf(fam.id, o, f);
     // a partner taken from it in another window, this one only having them from before: they and what went with them
     // stay away
     const away = mirror ? [] : partners.filter((p) => !o.partners.includes(p) && !p.startsWith("x:") && !!partnerPlace(tree, fam.id, p));
