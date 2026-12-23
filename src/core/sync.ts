@@ -8143,7 +8143,9 @@ const linkKey = (id: string, l: Pick<MediaLink, "type" | "ref" | "event">) => `$
 
 function mediaBase(tree: Tree, incoming: Snapshot): MediaBase | undefined {
   const head = incoming.head;
-  if (!head || !/^[0-9a-f]{7,64}$/i.test(head) || !servedWithMedia(tree.root, head)) return undefined;
+  if (!head || !/^[0-9a-f]{7,64}$/i.test(head)) return undefined;
+  // (a tree given without its files: of the files the app had only what its own sends since brought — 1223, section H)
+  const served = servedWithMedia(tree.root, head);
   if (git.runGit(tree.root, ["cat-file", "-e", `${head}^{commit}`]).status !== 0) return undefined;
   const parse = (text: string | undefined): Input | undefined => {
     try {
@@ -8159,7 +8161,7 @@ function mediaBase(tree: Tree, incoming: Snapshot): MediaBase | undefined {
     if (rec) atHead.set(idOf(file)!, rec);
   }
   const links = new Set<string>();
-  for (const [id, rec] of atHead) if (!rec.retracted) for (const l of rec.links ?? []) if (!l.retracted) links.add(linkKey(id, l));
+  if (served) for (const [id, rec] of atHead) if (!rec.retracted) for (const l of rec.links ?? []) if (!l.retracted) links.add(linkKey(id, l));
   // the sends of this tree of the app written since its head: the commits that brought their inputs, the oldest first
   const sends = incoming.appTree ? receivedAll(tree.root).filter((r) => r.tree === incoming.appTree && r.state === "written" && r.input && !atHead.has(r.input)) : [];
   const own = new Set(sends.map((r) => r.input!));
@@ -8175,12 +8177,13 @@ function mediaBase(tree: Tree, incoming: Snapshot): MediaBase | undefined {
       }
     for (const rec of tree.list<Input>("input")) for (const l of rec.links ?? []) if (l.input && own.has(l.input)) links.add(linkKey(rec.id, l));
   }
+  if (!served && !links.size) return undefined;
   // what each own send carried of the files its head gave no place in the tree (kept with it, by its input)
   const sentOf = new Map(sends.filter((r) => r.mediaSent).map((r) => [r.input!, r.mediaSent!] as const));
   // the records the app was given: those in its tree at the head (a place there), and those its own sends wrote since —
   // never a record of the material that had no place in the tree (found: the note of a file the app first got in that
   // very send taken as removed by its user, its commit refused, the research stuck for every write after it)
-  const given = new Set([...atHead].filter(([, r]) => !r.retracted && (r.links ?? []).some((l) => !l.retracted)).map(([id]) => id));
+  const given = new Set([...(served ? atHead : [])].filter(([, r]) => !r.retracted && (r.links ?? []).some((l) => !l.retracted)).map(([id]) => id));
   // a record's fields: one given at the head as the head had them, each as the last own send that changed it left it;
   // one the head gave no place in the tree only what the own sends carried — the head's value of it the app was never
   // given (found: a title and kind given in the material, the app's portrait of the file without them, its second send

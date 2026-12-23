@@ -5,7 +5,7 @@ import { hasGit } from "../helpers.ts";
 import { notesHome, readGedcom, saidIn, snapshotOfTree } from "../../src/core/sync.ts";
 import type { Task } from "../../src/core/model.ts";
 import { Tree } from "../../src/core/tree.ts";
-import { asApp, changed, copyOf, given, inRecord, matrix, off, on, open, PERSON, runs, send, state, waits, withoutRecord } from "./sync-delete-matrix.helpers.ts";
+import { asApp, changed, copyOf, given, head, inRecord, matrix, off, on, open, PERSON, runs, send, state, waits, withoutRecord } from "./sync-delete-matrix.helpers.ts";
 
 runs(0, 4);
 
@@ -74,6 +74,29 @@ test("a couple deleted and made anew by hand: nobody asks about who was at the w
         x.cleanup();
       }
     }
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a window given the research without its files: a file it brought and took off again goes, the others stay", { skip: !hasGit, timeout: 180_000 }, async () => {
+  const { w, text } = await matrix();
+  try {
+    await w.ok(["note", "add", "P5", "Odešel do Lhoty."], PERSON);
+    const links = () => state(w).filter((l) => / links /u.test(l));
+    const was = links();
+    const bare = text
+      .replace(/^1 _STROM_HEAD \S+/mu, `1 _STROM_HEAD ${head(w)}`)
+      .replace("_STROM_APP_TREE treeA", "_STROM_APP_TREE treeC")
+      .replace(/\n1 OBJE(?:\n[2-9][^\n]*)*/gu, "")
+      .replace(/(\n0 @P0005@ INDI(?:\n[1-9][^\n]*)*)/u, "$1\n1 NOTE Odešel do Lhoty.");
+    const photo = text.match(/\n1 OBJE(?:\n[2-9][^\n]*)*\n2 TITL list\.jpg/u)![0];
+    const first = await send(w, bare);
+    assert.deepEqual(links(), was);
+    const put = await send(w, on(bare.replace(/(\n0 @P0006@ INDI(?:\n[1-9][^\n]*)*)/u, `$1${photo}`), first.intake));
+    assert.equal(links().length, was.length + 1);
+    await send(w, on(bare, put.intake));
+    assert.deepEqual(links(), was);
   } finally {
     w.cleanup();
   }
