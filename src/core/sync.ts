@@ -4339,16 +4339,19 @@ function couplesBack(tree: Tree, incoming: Snapshot): Change[] {
   const who = (k: string) => (k.startsWith("x:") ? k : (resolve(tree, k)?.id ?? k));
   const key = (f: { partners: string[] }) => famKey(f.partners.map(who));
   const couples = new Map(incoming.families.filter((f) => f.partners.length === 2 && !f.noCouple).map((f) => [key(f), f]));
+  // (a family withdrawn whole, back as parents who are no couple: the same family, its partnership off after)
+  const parents = new Map([...incoming.families.filter((f) => f.partners.length === 2).map((f) => [key(f), f] as const), ...couples]);
   const all = tree.list<Family>("family").filter((f) => f.partners.length === 2 && !f.mergedInto);
   // (with a partner still away — one no window put back — no couple comes back)
   const here = (f: Family) => f.partners.every((p) => !tree.get<Person>(p)?.retracted);
   const live = new Set(all.filter((f) => !f.retracted && !f.noCouple).map(key));
   // (a family withdrawn whole: only by the window's own word that it knows, never a couple made anew after a load)
-  const gone = all.filter((f) => (f.retracted ? !!incoming.since : f.noCouple) && couples.has(key(f)) && !live.has(key(f)) && here(f));
+  const gone = all.filter((f) => (f.retracted ? !!incoming.since && parents.has(key(f)) : f.noCouple && couples.has(key(f))) && !live.has(key(f)) && here(f));
   if (!gone.length) return [];
   const held = incoming.since ? sinceBase(tree, { ...incoming, since: incoming.standsOn! }) : snapshotAt(tree, incoming.head!);
   if (!held) return [];
   const knows = new Set(held.families.filter((f) => f.partners.length === 2 && !f.noCouple).map(key));
+  const knew = new Set(held.families.filter((f) => f.partners.length === 2).map(key));
   // of the facts that went, those the file has
   const again = (f: Family, went: Record<string, string>, file: SFamily): Record<string, string> => {
     if (!Object.keys(went).length) return {};
@@ -4364,12 +4367,12 @@ function couplesBack(tree: Tree, incoming: Snapshot): Change[] {
   };
   const out: Change[] = [];
   for (const f of gone) {
-    if (knows.has(key(f))) continue;
+    if ((f.retracted ? knew : knows).has(key(f))) continue;
     const removal = coupleRemoval(tree, f.id);
     if (f.retracted && !removal) continue;
     const went: Record<string, string> = {};
     for (const a of removal?.applied ?? []) if (a.do === "event.retract" && f.events.some((e) => e.id === a.id && e.retracted)) went[a.id] = String(a.before ?? "lead");
-    const restores = again(f, went, couples.get(key(f))!);
+    const restores = again(f, went, parents.get(key(f))!);
     out.push({ n: 0, kind: "couple.back", action: "add", family: f.id, partners: f.partners, restores, ...(removal?.by ? { removedBy: removal.by } : {}) });
   }
   return out;
@@ -6039,6 +6042,8 @@ function planned(
         c.code = "person.merged";
         continue;
       }
+      // (a family just put back whole that the file gives as parents who are no couple: as this window has it)
+      else if (c.kind === "couple.gone") known ||= !!opts.back?.has(c.family!);
       if (never && !known) continue;
       const same = questions.filter((x) => (person ? x.fact === "PERSON" && x.subject[0] === c.person && x.claims.find((y) => y.note === "the user's edit")?.value === "removed" : sameGone(x.gone, g)));
       const open = same.find((x) => x.state === "open");
@@ -6296,7 +6301,11 @@ function planned(
       const was = free.filter((o) => o.partners.length === 1 && partners.includes(o.partners[0]!) && !o.children.length && !stillAlone(o.partners[0]!));
       if (was.length === 1) return was[0];
     }
-    return free.find((o) => shares(o.children, kids) && !o.children.some((c) => !kids.includes(c) && fileKids.has(c)) && Math.abs(o.partners.length - partners.length) === 1 && (o.partners.every((p) => partners.includes(p)) || partners.every((p) => o.partners.includes(p))) && (o.partners.length || partners.length < 2));
+    const by = free.find((o) => shares(o.children, kids) && !o.children.some((c) => !kids.includes(c) && fileKids.has(c)) && Math.abs(o.partners.length - partners.length) === 1 && (o.partners.every((p) => partners.includes(p)) || partners.every((p) => o.partners.includes(p))) && (o.partners.length || partners.length < 2));
+    if (by || partners.length !== 2) return by;
+    // the couple as it was before one of them was taken from it, the children gone from it too: the same family again (1223 A2)
+    const left = free.filter((o) => o.partners.length === 1 && !o.children.some((c) => fileKids.has(c)) && partners.includes(o.partners[0]!) && partnerPlace(tree, o.xref!, partners.find((p) => p !== o.partners[0])!));
+    return left.length === 1 ? left[0] : undefined;
   };
   // a child the research knows as born to other parents: whose parents they are is the user's to decide against the
   // research's, never a second birth family (the parents written so far stay)
