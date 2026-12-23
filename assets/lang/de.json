@@ -2491,6 +2491,8 @@
   "ui.sync.person.removed": "{n}. {name}: durch ein früheres Senden entfernt",
   "ui.sync.person.back": "{n}. {name}: wieder im Stammbaum (ein früheres Senden hatte die Person entfernt)",
   "ui.sync.do.person.back": "kommt mit Angaben und Familie zurück",
+  "ui.sync.couple.back": "{n}. {who}: wieder ein Paar (ein früheres Senden hatte es aufgelöst)",
+  "ui.sync.do.couple.back": "kommt mit den Angaben zurück, die mit ihm entfernt wurden",
   "ui.sync.deletion.back": "{n}. in der App wiederhergestellt: {text}",
   "ui.sync.do.deletion.back": "die Frage schließt sich von selbst",
   "ui.sync.do.removed": "nichts geschrieben: die Entfernung gilt",

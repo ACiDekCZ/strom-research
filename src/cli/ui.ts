@@ -2289,6 +2289,8 @@ export const UI = {
   "ui.sync.person.removed": "{n}. {name}: removed by an earlier send",
   "ui.sync.person.back": "{n}. {name}: back in the tree (an earlier send removed them)",
   "ui.sync.do.person.back": "put back with their facts and family",
+  "ui.sync.couple.back": "{n}. {who}: a couple again (an earlier send removed the couple)",
+  "ui.sync.do.couple.back": "put back with the facts that went with it",
   "ui.sync.deletion.back": "{n}. put back in the app: {text}",
   "ui.sync.do.deletion.back": "the question closes by itself",
   "ui.sync.do.removed": "nothing written: the removal stands",

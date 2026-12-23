@@ -303,7 +303,7 @@ function changeLine(tree: Tree, c: Change, incoming: Snapshot, lang: string, rea
       ? "ui.sync.do.parents"
       : c.kind === "person.removed"
       ? `ui.sync.do.removed${c.action === "conflict" ? ".conflict" : ""}`
-      : c.kind === "person.back" || c.kind === "deletion.back"
+      : c.kind === "person.back" || c.kind === "couple.back" || c.kind === "deletion.back"
       ? `ui.sync.do.${c.kind}`
       : c.kind === "name.changed" && c.action === "user"
       ? "ui.sync.do.name.user"

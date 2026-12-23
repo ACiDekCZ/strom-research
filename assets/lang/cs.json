@@ -2491,6 +2491,8 @@
   "ui.sync.person.removed": "{n}. {name}: odebrání dřívějším posláním",
   "ui.sync.person.back": "{n}. {name}: zpět ve stromu (dřívější poslání osobu odebralo)",
   "ui.sync.do.person.back": "vrátí se i s údaji a rodinou",
+  "ui.sync.couple.back": "{n}. {who}: znovu pár (dřívější poslání ho zrušilo)",
+  "ui.sync.do.couple.back": "vrátí se i s údaji, které zmizely s ním",
   "ui.sync.deletion.back": "{n}. v aplikaci vráceno zpět: {text}",
   "ui.sync.do.deletion.back": "otázka se sama uzavře",
   "ui.sync.do.removed": "nic se nezapíše: odebrání platí",

@@ -556,6 +556,11 @@ export function deletionLine(d: Deletion, lang: string): string {
   return `${d.name} [${d.family ?? d.person}]${d.text ? ` – ${d.text}` : ""} · ${[ui(lang, "ui.wait.deleted.sent", { day: humanDay(d.sentAt, lang) }), ...(d.backed ? [ui(lang, "ui.wait.deleted.backed")] : [])].join(" · ")}`;
 }
 
+/** What each answer to the list took away, the oldest first (core/sync.ts: a couple put back in the app). */
+export function deletionRuns(tree: Tree): { at: string; applied: Applied[] }[] {
+  return readFile(tree).runs;
+}
+
 export interface DeletionsAnswer {
   taken: number;
   kept: number;

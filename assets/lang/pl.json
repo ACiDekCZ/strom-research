@@ -2491,6 +2491,8 @@
   "ui.sync.person.removed": "{n}. {name}: usunięcie wcześniejszym przesłaniem",
   "ui.sync.person.back": "{n}. {name}: znowu w drzewie (wcześniejsze przesłanie usunęło tę osobę)",
   "ui.sync.do.person.back": "wraca wraz z danymi i rodziną",
+  "ui.sync.couple.back": "{n}. {who}: znowu para (wcześniejsze przesłanie ją usunęło)",
+  "ui.sync.do.couple.back": "wraca wraz z danymi, które zniknęły razem z nią",
   "ui.sync.deletion.back": "{n}. przywrócono w aplikacji: {text}",
   "ui.sync.do.deletion.back": "pytanie zamyka się samo",
   "ui.sync.do.removed": "nic nie zostanie zapisane: usunięcie obowiązuje",
