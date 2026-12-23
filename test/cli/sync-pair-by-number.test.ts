@@ -106,3 +106,28 @@ for (const [what, edit] of EDITS)
         w.cleanup();
       }
     });
+
+for (const both of [false, true])
+  test(`two alike but for the note, ${both ? "one of two equal notes deleted" : "the note moved to the other"}: each note stays its own event's`, opts, async () => {
+    const w = new World();
+    try {
+      await w.withTree("Lhotákovi");
+      await w.ok(["person", "add", "Matouš /Lhoták/", "--sex", "M"], PERSON);
+      await w.ok(["event", "add", "P0001", "EDUC", "--date", "1850", "--note", "Podle zápisu."], PERSON);
+      await w.ok(["event", "add", "P0001", "EDUC", "--date", "1850", ...(both ? ["--note", "Podle zápisu."] : [])], PERSON);
+      const notes = () => open(w).get<Person>("P0001")!.events.map((e) => e.note ?? "");
+      const [text, before] = [given(w), notes()];
+      const start = (await send(w, text)).intake;
+      let changed = fact(text, "P0001", "E0001", (f) => without(f, /^2 NOTE/u));
+      if (!both) changed = fact(changed, "P0001", "E0002", (f) => `${f}\n2 NOTE Podle zápisu.`);
+      assert.notEqual(changed, text);
+      const a = await send(w, on(changed, start));
+      assert.deepEqual(notes(), ["", "Podle zápisu."]);
+      assert.deepEqual((await send(w, on(changed, a.intake))).changes, [], "sent again, nothing new");
+      await send(w, on(text, a.intake));
+      assert.deepEqual(notes(), before, "put back, all as before");
+      assert.deepEqual((await send(w, given(w))).changes, [], "a window opened anew changes nothing");
+    } finally {
+      w.cleanup();
+    }
+  });

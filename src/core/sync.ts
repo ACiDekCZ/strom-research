@@ -5132,7 +5132,9 @@ function planned(
         const given = linesOf(givenOf(o)?.note);
         const own = linesOf(e.note).filter((l) => !STROM_NOTE_LINE.test(l) && !exportSays(l));
         const theirs = linesOf(f.note);
-        const there = noteLine(theirSaid);
+        // (the note of another event of the kind, each under its own number, is that one's: a note moved to it is off here)
+        const others = f.eid === o.id ? inc.filter((x) => x !== f && !!x.eid && x.eid !== o.id && !!x.note && kindOf(x.kind) === kindOf(f.kind)) : [];
+        const there = others.reduce((t, x) => t.replace(noteLine(x.note!), () => ""), noteLine(theirSaid));
         const off = (l: string) => !theirs.includes(l) && !stillSaid(there, l);
         const givenOwn = given.filter((l) => !STROM_NOTE_LINE.test(l) && !exportSays(l));
         if (!own.length || !own.some(off)) return;
