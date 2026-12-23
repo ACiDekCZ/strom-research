@@ -619,6 +619,8 @@ export const ROWS: Row[] = [
   { what: "the name of a house", off: (t) => t.replace("\n1 NAME U Lhotáků", ""), olderAsks: 1 },
   { what: "a house", off: H1, olderAsks: 1 },
   { what: "a list", off: (t, turn = 0) => list(1 + 2 * turn, true)(t), back: (t, turn = 0) => list(2 + 2 * turn, false)(t), but: LISTS },
+  // (the app's undo of its deletion gives a list its old time back)
+  { what: "a list, back by an undo", off: (t, turn = 0) => list(1 + turn, true)(t), but: LISTS },
   // couples
   { what: "a wedding", off: off("F0001", /^1 MARR/u), olderAsks: 1 },
   { what: "a wedding a record gives", off: off("F0006", /^1 MARR/u), asks: 1, answeredAsks: 1 },
@@ -692,6 +694,7 @@ export const TAKES: Record<string, string[]> = {
   "the name of a house": ["A0001", "+ A0001"],
   "a house": ["A0001", "+ A0001"],
   "a list": ["data/app/lists.json items l-1", "+ data/app/lists.json items l-1"],
+  "a list, back by an undo": ["data/app/lists.json items l-1", "+ data/app/lists.json items l-1"],
   "two children off their parents, the couple with the third": ["F0011 children #1", "F0011 children #2", "F0011 children #3", "F0011", "+ F0011 children #1", "+ F0011"],
   "all children off their parents, and their partnership": ["F0011 children #1", "F0011 children #2", "F0011 children #3", "F0011"],
   "a wedding": ["F0001 events E0009 citations #1", "F0001 events E0009 participants #1", "F0001 events E0009"],

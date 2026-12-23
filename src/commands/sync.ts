@@ -21,7 +21,7 @@ import { safeFolderName } from "../core/text.ts";
 import { humanAge } from "../core/age.ts";
 import { now, Tree } from "../core/tree.ts";
 import { actsAsArchive } from "../core/state.ts";
-import { detailsOf, appCropsGiven, goneWords, appNotWritten, appPortraitsOf, mendPortraitKinds, appRefsOf, applySync, asksPerson, mediaWritten, guardedChange, houseWords, discardReceived, nothingSince, notWrittenList, removedList, unwrittenOf, withoutImages, planSync, readTreeFile, treeFileKept, receivedAll, receivedPending, receivedSince, receivedOf, removedByItsDecision, settleReceived, countedReceived, planState, type PlanTimes, SYNC_INBOX, syncConflicts, undoReceived, undoSync, keptLines, keptBy, syncOwners, undoFields, clientLabel, type UndoKept, type Change, type Plan, type Received, type SFact, type SPart, type Skipped, type Snapshot, type SyncInput, type Applied, type NotWritten, type SyncProposal } from "../core/sync.ts";
+import { detailsOf, appCropsGiven, appItemsHeld, goneWords, appNotWritten, appPortraitsOf, mendPortraitKinds, appRefsOf, applySync, asksPerson, mediaWritten, guardedChange, houseWords, discardReceived, nothingSince, notWrittenList, removedList, unwrittenOf, withoutImages, planSync, readTreeFile, treeFileKept, receivedAll, receivedPending, receivedSince, receivedOf, removedByItsDecision, settleReceived, countedReceived, planState, type PlanTimes, SYNC_INBOX, syncConflicts, undoReceived, undoSync, keptLines, keptBy, syncOwners, undoFields, clientLabel, type UndoKept, type Change, type Plan, type Received, type SFact, type SPart, type Skipped, type Snapshot, type SyncInput, type Applied, type NotWritten, type SyncProposal } from "../core/sync.ts";
 import { takeAppRecords } from "../core/apprecords.ts";
 import { labels, type LabelKey } from "../gedcom/labels.ts";
 import { mediaResolver } from "../core/appmedia.ts";
@@ -688,7 +688,7 @@ register(
       const takeApp = (snap: Snapshot, done: readonly Applied[] = []) => {
         if (!writes || !snap.appRecords) return;
         const refs = appRefsOf(tree, snap, done);
-        appLeft = appNotWritten(takeAppRecords(tree, { ...snap.appRecords, ...(snap.head ? { head: snap.head } : {}) }, refs, appPortraitsOf(snap, refs), appCropsGiven(tree, snap, store)).left);
+        appLeft = appNotWritten(takeAppRecords(tree, { ...snap.appRecords, ...(snap.head ? { head: snap.head } : {}), held: () => appItemsHeld(tree, snap) }, refs, appPortraitsOf(snap, refs), appCropsGiven(tree, snap, store)).left);
       };
       const appSaid = () => (appLeft.length ? { appNotWritten: appLeft } : {});
       if (writes) {

@@ -106,6 +106,8 @@ export interface AppRecordsIn {
    * list the app had (mergeListRows).
    */
   head?: string;
+  /** What the window held of them after its last send ("list:<id>" → its `_UPD`), where it says so. */
+  held?: () => Map<string, string> | undefined;
 }
 
 const yes = (v: string | undefined) => /^y(es)?$/iu.test(v?.trim() ?? "");
@@ -360,6 +362,7 @@ export function takeAppRecords(tree: Tree, incoming: AppRecordsIn, refs: AppRefs
     const d = it?.data?.description;
     return { rows: new Set(persons.map((x) => personRef(tree, x)).filter((x): x is string => !!x)), described: isObj(d) && typeof d.at === "string" ? d.at : null };
   };
+  let held: Map<string, string> | null | undefined = null;
   const merge = (kept: AppItem[], kind: AppItemKind, max: number): boolean => {
     let changed = false;
     for (const it of incoming.items.filter((x) => x.kind === kind)) {
@@ -380,7 +383,15 @@ export function takeAppRecords(tree: Tree, incoming: AppRecordsIn, refs: AppRefs
           if (!merged) continue;
           kept[at] = merged;
         } else {
-          if ((timeOf(item.upd) ?? 0) <= (timeOf(was.upd) ?? 0)) continue;
+          const [then, last] = [timeOf(item.upd) ?? 0, timeOf(was.upd) ?? 0];
+          if (then <= last) {
+            // the app's undo sets an item back with its earlier time: taken from the very window that sent the change it
+            // undoes (its own, nothing written by another since); a window that has it from before sets nothing back
+            const own = then < last ? (held === null ? (held = incoming.held?.()) : held)?.get(`${kind}:${it.id}`) : undefined;
+            const near = (t: string) => Math.abs(last - (timeOf(t) ?? 0)) < 1000;
+            if (own === undefined || own === item.upd || !(near(own) || near(item.upd))) continue;
+            item.upd = new Date(last + 1).toISOString();
+          }
           kept[at] = item;
         }
       }

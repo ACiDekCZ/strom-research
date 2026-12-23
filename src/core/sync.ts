@@ -8795,6 +8795,13 @@ export function appPortraitsOf(incoming: Snapshot, refs: AppRefs): PortraitIn[] 
   return out;
 }
 
+/** The lists and views the window's data held after its last send, each with its time: what the app undid since is told by them. */
+export function appItemsHeld(tree: Tree, snap: Snapshot): Map<string, string> | undefined {
+  if (!snap.since || !snap.standsOn || snap.standsOn === "unsure") return undefined;
+  const items = sinceBase(tree, { ...snap, since: snap.standsOn })?.appRecords?.items;
+  return items ? new Map(items.map((x) => [`${x.kind}:${x.id}`, x.upd])) : undefined;
+}
+
 /**
  * Whether the app that sends could hold the research's crop of a person's portrait, so that its portrait coming without
  * one is the person's removal (spec 168; found 15. 12.: a crop whose original the research gave by its name alone — its
