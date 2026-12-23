@@ -70,6 +70,16 @@ export const add = (id: string, lines: string) => (t: string) => inRecord(t, id,
 const STATUS = "Vodítko — nedoloženo záznamem.";
 /** The facts whose note the app keeps with the owner's own notes, and the words it says there. */
 const NOTED: Record<string, string> = { BIRT: "Birth: ", DEAT: "Death: ", MARR: "", DIV: "Divorce: " };
+/** The facts the app has no field for: a line of the owner's note, "Retirement: <value> · <date> · <place>". */
+const LINES: Record<string, string> = { RETI: "Retirement" };
+/** The kinds it writes by another name. */
+const TAG: Record<string, string> = { CHR: "BAPM", CHRA: "BAPM", GRAD: "EDUC" };
+/** What of these facts it has no field for: a line of the note … */
+const TO_NOTE: Record<string, Record<string, string>> = { BIRT: { CAUS: "Cause: " }, MARR: { CAUS: "Cause: " }, DIV: { ADDR: "Address: ", CAUS: "Cause: " } };
+/** … or left out (a divorce's witnesses, the partners' ages at it). */
+const LEFT_OUT: Record<string, RegExp> = { DIV: /\n2 (?:_WITN|_GODP|HUSB|WIFE|_ASSO|ASSO)\b[^\n]*(?:\n[3-9] [^\n]*)*/gu };
+const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+const dateWords = (d: string) => d.replace(/^BEF /u, "before ").replace(/\b([A-Z]{3})\b/gu, (m) => MONTHS.find((x) => x.toUpperCase() === m) ?? m);
 /** A person or a family as the app writes it back (its 3.41.0, compared record by record): what only the research writes left out, the rest in its words. */
 function appRecord(r: string): string {
   if (!/^0 @[^@]+@ (?:INDI|FAM)/u.test(r)) return r;
@@ -91,13 +101,30 @@ function appRecord(r: string): string {
     if (tag === "EMAIL" || tag === "PHON") return [`1 RESI\n${x.replace(/^1/u, "2")}`];
     if (!/\n2 _STROM_EID /u.test(x)) return [x];
     // (a page of a record is its locator: the app keeps it once)
-    x = `${x.replace(/^1 CHR\b/u, "1 BAPM").replace(/\n3 DATA\n4 TEXT [^\n]*/gu, "")}\n2 _STROM_STATUS ${status}`;
+    if (tag in LINES) {
+      const at = (sub: string) => new RegExp(`\\n2 ${sub} ([^\\n]*)`, "u").exec(x)?.[1];
+      const first = [/^1 \S+ ([^\n]+)/u.exec(x)?.[1], at("ADDR"), at("NOTE"), at("DATE") && dateWords(at("DATE")!), at("PLAC")].filter((v) => !!v);
+      notes.push(`${LINES[tag]}: ${first.join(" · ")}`);
+      return [];
+    }
+    x = `${x.replace(/^1 (\S+)/u, (_, k: string) => `1 ${TAG[k] ?? k}`).replace(/^(1 (?!DEAT)\S+) Y(?=\n|$)/u, "$1").replace(/\n2 _STROM_ORIGIN [^\n]*/gu, "").replace(/\n3 DATA\n4 TEXT [^\n]*/gu, "")}\n2 _STROM_STATUS ${status}`;
+    if (LEFT_OUT[tag]) x = x.replace(LEFT_OUT[tag], "");
+    for (const [sub, word] of Object.entries(TO_NOTE[tag] ?? {}))
+      x = x.replace(new RegExp(`\\n2 ${sub} ([^\\n]*)`, "u"), (_, v: string) => {
+        notes.push(`${NOTED[tag] ?? ""}${word}${v}`);
+        return "";
+      });
     if (tag in NOTED)
       x = x.replace(/\n2 NOTE ([^\n]*)((?:\n3 [^\n]*)*)/gu, (_, first: string, more: string) => {
         notes.push(`${NOTED[tag]}${first}${more.replace(/\n3 CON([TC]) /gu, (_l, c: string) => (c === "T" ? "\n" : ""))}`);
         return "";
       });
-    return [x];
+    if (tag === "DEAT" && /\n2 (?!_STROM_)/u.test(x)) x = x.replace(/^1 DEAT Y/u, "1 DEAT");
+    // the people of a birth's or a death's entry: said with an entry of its own beside it too
+    const people = x.match(/\n2 _(?:WITN|GODP) [^\n]*(?:\n[3-9] [^\n]*)*/gu);
+    if ((tag === "BIRT" || tag === "DEAT") && people) return [x, `1 EVEN${(x.match(/\n2 (?:DATE|PLAC) [^\n]*/gu) ?? []).join("")}${people.join("")}\n2 TYPE ${tag === "BIRT" ? "Birth" : "Death"} record`];
+    // (nothing of it left: a birth, a residence known only to have been)
+    return (tag === "BIRT" || (tag === "RESI" && head!.endsWith("INDI"))) && !/\n2 (?!_STROM_)/u.test(x) && !/^1 \S+ /u.test(x) ? [] : [x];
   });
   if (notes.length) {
     const at = out.findIndex((x) => /^1 NOTE /u.test(x));

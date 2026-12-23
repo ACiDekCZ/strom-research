@@ -27,7 +27,7 @@ import { writeFileAtomic } from "./json.ts";
 import {
   APP_KEEPS,
   backedDeletion,
-  bareFact,
+  appHolds,
   closest,
   exportSays,
   factNote,
@@ -319,7 +319,7 @@ function goneBetween(tree: Tree, r: Received, given: Snapshot, sent: Snapshot): 
       if (i >= 0) same = left.splice(i, 1)[0];
       if (!same) {
         // (none the sync itself takes as deleted: a further marriage of a couple, a birth of nothing)
-        if (!keptOnce(of === "family" ? { family: owner } : {}, f, now) && !bareFact(f, of === "family")) missing.push(f);
+        if (!keptOnce(of === "family" ? { family: owner } : {}, f, now) && !!appHolds(f, of === "family")) missing.push(f);
         continue;
       }
       // the whole note of the fact, as the research wrote it (looked up only where a line of it is missing)

@@ -1483,7 +1483,7 @@ export function detailLine(line: string): boolean {
 
 /**
  * A labelled detail line of a fact, as the Strom app writes it back (in
- * Czech, English or German): "Věk: 61 let", "Příčina: …", "Adresa: čp. 13",
+ * Czech, English, German or Polish): "Věk: 61 let", "Příčina: …", "Adresa: čp. 13",
  * "Věk ženicha: 27 let". Put into the fact; false when the line is no such
  * detail (it stays in the note).
  */
@@ -1492,24 +1492,24 @@ function detailInto(ev: Event, line: string, family: boolean, couple: { HUSB?: s
   if (!m) return false;
   const label = foldText(m[1]!);
   const value = m[2]!.trim();
-  if (/^(vek zenicha|age of the husband|alter des brautigams)$/.test(label) || /^(vek nevesty|age of the wife|alter der braut)$/.test(label)) {
-    const who = /zenicha|husband|brautigams/.test(label) ? couple.HUSB : couple.WIFE;
+  if (/^(vek zenicha|age of the husband|alter des brautigams|wiek pana m[łl]odego)$/.test(label) || /^(vek nevesty|age of the wife|alter der braut|wiek panny m[łl]odej)$/.test(label)) {
+    const who = /zenicha|husband|brautigams|pana/.test(label) ? couple.HUSB : couple.WIFE;
     const age = normalizeAge(value);
     if (!family || !who || !age || ev.ages?.[who]) return false;
     ev.ages = { ...ev.ages, [who]: age };
     return true;
   }
-  if (/^(vek|age|alter)$/.test(label)) {
+  if (/^(vek|age|alter|wiek)$/.test(label)) {
     const age = normalizeAge(value);
     if (family || ev.age || !age) return false;
     ev.age = age;
     return true;
   }
-  if (/^(pricina|cause|ursache)$/.test(label) && !ev.cause) {
+  if (/^(pricina|cause|ursache|przyczyna)$/.test(label) && !ev.cause) {
     ev.cause = value;
     return true;
   }
-  if (/^(adresa|address|adresse)$/.test(label) && !ev.house) {
+  if (/^(adresa|address|adresse|adres)$/.test(label) && !ev.house) {
     ev.house = houseOf(value);
     return true;
   }

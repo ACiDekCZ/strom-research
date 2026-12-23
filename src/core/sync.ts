@@ -49,7 +49,7 @@ import { eventMarksOf, gedcomRole, participantRole, roleWord } from "./roles.ts"
 import { LABELS, labels, type LabelKey } from "../gedcom/labels.ts";
 import { eventName, humanDate, humanDay } from "../cli/human.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
-import { APP_WORDS, appNotedLine, isExhumation, kindOfLabel } from "./labelkind.ts";
+import { APP_WORDS, appNotedLine, heldByApp, isExhumation, kindOfLabel } from "./labelkind.ts";
 import { StromError, UsageError } from "./errors.ts";
 import { jsonPrivacyOf, privacyOf } from "../gedcom/privacy.ts";
 import * as git from "./git.ts";
@@ -649,7 +649,7 @@ function cleanFacts(facts: SFact[]): SFact[] {
 
 /** A marriage with nothing known of it: every couple of the Strom app is "married" (its witnesses are something). */
 function bareMarriage(f: SFact): boolean {
-  return f.kind === "MARR" && !f.date && !f.place && !f.value && !f.parts?.length;
+  return f.kind === "MARR" && !f.date && !f.place && !f.value && !f.parts?.length && !Object.keys(detailsOf(f)).length;
 }
 
 /** Participants of two lists, each once (the same person or name in the same role). */
@@ -782,11 +782,21 @@ const STATUS_WORDS = new Set(["en", "cs", "de", "pl", "sk"].flatMap((l) => (["le
  * theirs missing is the user's deletion.
  */
 const BARE_DROPPED = new Set(["BIRT", "RESI"]);
-export function bareFact(f: SFact, family: boolean): boolean {
+function bareFact(f: SFact, family: boolean): boolean {
   if (family || !BARE_DROPPED.has(f.kind)) return false;
   if (f.date || f.place || f.value || f.label || f.cause || f.age || f.house || f.parts?.length || f.cites?.length) return false;
   if (f.ages && Object.keys(f.ages).length) return false;
   return (f.note ?? "").split("\n").every((line) => !line.trim() || STATUS_WORDS.has(fold(line)));
+}
+
+/**
+ * What the Strom app holds of a fact the research gave it, and so sends back when nobody touched it; undefined — nothing:
+ * the whole of it a line of a note (a retirement), or left out (a birth of a cause alone). Only what is held can be
+ * missing by the user's hand: every "gone from the file" — the fact, a detail of it, who was at it — asks here (1223 D1).
+ */
+export function appHolds(f: SFact, family: boolean): SFact | undefined {
+  const held = heldByApp(f);
+  return held && !bareFact(held, family) && !bareMarriage(held) ? held : undefined;
 }
 
 /** What a fact says besides, one entry each: cause, age, house, and "ages:<key>" for a partner's age. */
@@ -4922,9 +4932,10 @@ function planned(
   const detailsLost = (f: SFact, o: SFact, given: SFact | undefined): string[] => {
     if (!given || partial || o.share) return [];
     const [fd, od, bd] = [detailsOf(f), detailsOf(o), detailsOf(given)];
+    const held = detailsOf(heldByApp(given) ?? {});
     const carries = (d: string) => {
-      // the app never sends a birth's cause; a partner's age only where the file has that partner
-      if (d === "cause" && kindOf(f.kind) === "BIRT") return false;
+      // what the app holds of the fact; a partner's age only where the file has that partner
+      if (!Object.hasOwn(held, d)) return false;
       if (d.startsWith("ages:") && !incoming.persons.has(d.slice(5))) return false;
       // (an app that says what it sends keeps them all: the only one of a kind taken off is gone from the file whole — 1223 N3)
       if (since || incoming.fields) return true;
@@ -5367,7 +5378,7 @@ function planned(
     if (was?.length && !partial) {
       const said = new Set<SPart>();
       for (const b of baseParts) {
-        if (incParts.some((x) => sameWho(x.part, incoming, b.part, base!))) continue;
+        if (incParts.some((x) => sameWho(x.part, incoming, b.part, base!)) || !appHolds(b.fact, !!owner.family)?.parts) continue;
         const mine = ourParts.find((x) => x.fact.id && sameWho(x.part, ours, b.part, base!) && sameRole(x.part, b.part));
         if (!mine || said.has(mine.part) || !inc.some((x) => kindOf(x.kind) === kindOf(mine.fact.kind))) continue;
         // (a person not in the file at all is left out of a fact with them: nothing taken off the fact)
@@ -5386,7 +5397,7 @@ function planned(
           const eid = b.id ?? b.eid;
           const now = our.find((o) => !!o.id && factKey(o) === factKey(b)) ?? (eid ? our.find((o) => o.id === eid) : undefined);
           if (!now || incKeys.has(factKey(b)) || incKeys.has(factKey(now)) || used.has(factKey(b)) || used.has(factKey(now)) || inc.some((x) => !!x.eid && x.eid === now.id)) continue;
-          if (keptOnce(owner, b, inc) || bareFact(b, !!owner.family)) continue;
+          if (keptOnce(owner, b, inc) || !appHolds(b, !!owner.family)) continue;
           const key = seenFact(owner.family ? famKey(owner.partners ?? []) : (owner.person ?? ""), b);
           // a kind of fact the file has nowhere is one the app does not keep — unless a file of its own had this very one, or it is an app that keeps them all (_STROM_FIELDS)
           if (!(owner.family ? carriedFam : carried).has(kindOf(b.kind)) && !since && !sentIt("facts", key) && !(incoming.appTree && (incoming.fields || APP_KEEPS.has(b.kind)))) continue;
@@ -5394,7 +5405,7 @@ function planned(
           asGiven.set(changes.at(-1)!, { key, fact: b });
           continue;
         }
-        if (!incKeys.has(factKey(b)) && !used.has(factKey(b)) && (owner.family ? carriedFam : carried).has(kindOf(b.kind)) && ourKeys.has(factKey(b)) && !keptOnce(owner, b, inc) && !bareFact(b, !!owner.family))
+        if (!incKeys.has(factKey(b)) && !used.has(factKey(b)) && (owner.family ? carriedFam : carried).has(kindOf(b.kind)) && ourKeys.has(factKey(b)) && !keptOnce(owner, b, inc) && !!appHolds(b, !!owner.family))
           push({ kind: "fact.gone", ...gone(had("facts", seenFact(owner.family ? famKey(owner.partners ?? []) : (owner.person ?? ""), b)) || (!!b.id && again.has(b.id))), ...owner, was: b });
       }
   };
@@ -6757,7 +6768,7 @@ function emptiedOff(tree: Tree, snap: Snapshot): Snapshot {
       const id = f.eid ?? f.id;
       if (!id || said(f) || f.label || ownWords(f) || !(kindOf(f.kind) in APP_FACT_NOTES)) return true;
       const e = eventById(tree, id);
-      return !e || !said(e) || kindOf(e.kind) !== kindOf(f.kind) || (f.cites ?? []).some((c) => !e.citations.some((x) => x.source === c.source)) || (f.parts?.length ?? 0) > (e.participants?.length ?? 0);
+      return !e || !said(heldByApp(e) ?? {}) || kindOf(e.kind) !== kindOf(f.kind) || (f.cites ?? []).some((c) => !e.citations.some((x) => x.source === c.source)) || (f.parts?.length ?? 0) > (e.participants?.length ?? 0);
     });
   for (const p of snap.persons.values()) p.facts = left(p.facts);
   for (const f of snap.families) f.facts = left(f.facts);
@@ -7891,7 +7902,8 @@ const namedKind = (f: SFact): string | undefined => (f.kind === "EVEN" ? kindOfL
  * A fact the file sends in another shape than the research gave it — `1 CENS` as `1 EVEN` + `2 TYPE Census`, or the
  * other way round (1114 E13: taken as a new fact beside it, the old one gone) — known by the ID the app keeps
  * (`2 _STROM_EID`): written in the research's shape, so that it pairs as that fact and only what it says is compared.
- * Only a shape that names the same kind: another kind under the same ID is the user's edit.
+ * Only a shape that names the same kind: another kind under the same ID is the user's edit. The christening of an adult
+ * (CHRA) the app has as a baptism, the one kind it knows of the two (1223 D1).
  */
 function sameFactShapes(incoming: Snapshot, known: (Snapshot | undefined)[]): void {
   const factsOf = (s: Snapshot) => [...[...s.persons.values()].map((p) => p.facts), ...s.families.map((f) => f.facts)];
@@ -7902,7 +7914,7 @@ function sameFactShapes(incoming: Snapshot, known: (Snapshot | undefined)[]): vo
       const o = f.eid ? byId.get(f.eid) : undefined;
       if (!o || (o.kind === f.kind && (f.kind !== "EVEN" || fold(o.label) === fold(f.label)))) continue;
       const kind = namedKind(f);
-      if (!kind || kind !== namedKind(o)) continue;
+      if (!kind || (kind !== namedKind(o) && !(o.kind === "CHRA" && kind === "BAPM"))) continue;
       // the value an event of its own carries only as its name (1 EVEN Census, no TYPE) goes with its shape
       if (f.kind === "EVEN" && f.value !== undefined && fold(f.value) === fold(f.label)) delete f.value;
       f.kind = o.kind;
