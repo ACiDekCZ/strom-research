@@ -4881,7 +4881,8 @@ function planned(
       // the app never sends a birth's cause; a partner's age only where the file has that partner
       if (d === "cause" && kindOf(f.kind) === "BIRT") return false;
       if (d.startsWith("ages:") && !incoming.persons.has(d.slice(5))) return false;
-      if (since) return true;
+      // (an app that says what it sends keeps them all: the only one of a kind taken off is gone from the file whole — 1223 N3)
+      if (since || incoming.fields) return true;
       detailsSent ??= new Set([...incoming.persons.values(), ...incoming.families].flatMap((x) => x.facts.flatMap((y) => Object.keys(detailsOf(y)).map((k) => k.split(":")[0]!))));
       return detailsSent.has(d.split(":")[0]!);
     };
@@ -5340,8 +5341,8 @@ function planned(
           if (!now || incKeys.has(factKey(b)) || incKeys.has(factKey(now)) || used.has(factKey(b)) || used.has(factKey(now)) || inc.some((x) => !!x.eid && x.eid === now.id)) continue;
           if (keptOnce(owner, b, inc) || bareFact(b, !!owner.family)) continue;
           const key = seenFact(owner.family ? famKey(owner.partners ?? []) : (owner.person ?? ""), b);
-          // a kind of fact the file has nowhere is one the app does not keep — unless a file of its own had this very one
-          if (!(owner.family ? carriedFam : carried).has(kindOf(b.kind)) && !since && !sentIt("facts", key) && !(incoming.appTree && APP_KEEPS.has(b.kind))) continue;
+          // a kind of fact the file has nowhere is one the app does not keep — unless a file of its own had this very one, or it is an app that keeps them all (_STROM_FIELDS)
+          if (!(owner.family ? carriedFam : carried).has(kindOf(b.kind)) && !since && !sentIt("facts", key) && !(incoming.appTree && (incoming.fields || APP_KEEPS.has(b.kind)))) continue;
           push({ kind: "fact.gone", action: "report", ...owner, was: now, ...(factKey(now) !== factKey(b) ? { code: "gone" as const } : {}) });
           asGiven.set(changes.at(-1)!, { key, fact: b });
           continue;
@@ -6378,7 +6379,7 @@ function planned(
       push({ kind: "child.relation", action, family: fam.id, partners, child: c, person: c, name: incoming.persons.get(fileKey(c))?.names[0] ?? c, ties: { [c]: word }, text: shared.map((p) => `${p}:${word[p]}`).join(" "), ...(own ? { gone: true as const } : {}) });
     }
     // the couple deleted in the app, their children with them still (its _STROM_NO_COUPLE): its facts go with it
-    if (!mirror && f.noCouple && partners.length === 2 && o.partners.length === 2 && b?.partners.length === 2 && !b.noCouple && !fam.noCouple && !partial && (b.union || b.facts.length || since))
+    if (!mirror && f.noCouple && partners.length === 2 && o.partners.length === 2 && b?.partners.length === 2 && !b.noCouple && !fam.noCouple && !partial)
       push({ kind: "couple.gone", action: "report", family: fam.id, partners });
     const both = [...new Set([...o.partners, ...partners])];
     if (before) continue;
