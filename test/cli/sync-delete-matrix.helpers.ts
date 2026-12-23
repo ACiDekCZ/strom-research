@@ -577,6 +577,10 @@ const FILES = [{ rules: /^older: an app before the word \(3\.40\)$/u, lines: /^I
 /** Lists are the app's own records, the later time holds: a send of nothing else writes no input. */
 const LISTS = [{ rules: /^undo(Back)?$/u, why: "lists are merged by their time (apprecords.ts), no part of a send's undo" }];
 
+/** A fact with every field emptied, as the app sends one it deleted that something is left of: its kind, sources and witnesses. */
+const emptied = (ref: string, tag: string) => (t: string) =>
+  inRecord(t, ref, (r) => r.replace(new RegExp(`\\n1 ${tag}(?: Y)?(?:\\n[2-9][^\\n]*)*`, "u"), (fact) => fact.replace(/\n2 (?:DATE|PLAC|CAUS|AGE|NOTE|_HOUSE)\b[^\n]*(?:\n[3-9][^\n]*)*/gu, "")));
+
 export const ROWS: Row[] = [
   // facts
   { what: "a plain fact", off: off("P0005", /^1 EDUC/u), olderAsks: 1 },
@@ -588,6 +592,11 @@ export const ROWS: Row[] = [
   { what: "the date of a death", off: (t) => inRecord(t, "P0002", (r) => r.replace(/\n2 DATE 1870/u, "")), olderAsks: 1, but: EDITED },
   { what: "the place of a birth", off: off("P0002", /^2 PLAC Lhota/u), olderAsks: 1, but: EDITED },
   { what: "the cause of a death", off: off("P0002", /^2 CAUS/u), olderAsks: 1, but: EDITED },
+  // what the app leaves of a fact with sources (1223 N5)
+  { what: "a birth a record gives, its fields emptied", off: emptied("P0001", "BIRT"), asks: 1, answeredAsks: 1 },
+  { what: "a wedding a record gives, its fields emptied", off: emptied("F0006", "MARR"), asks: 1, answeredAsks: 1 },
+  { what: "a wedding with a witness and a source, its fields emptied", off: emptied("F0001", "MARR"), olderAsks: 1 },
+  { what: "the date of a birth a record gives", off: (t) => inRecord(t, "P0001", (r) => r.replace(/\n2 DATE 1812/u, "")), asks: 1, answeredAsks: 1 },
   // names, notes, sources
   { what: "another name", off: off("P0001", /^1 NAME Jozef/u) },
   { what: "another name a record gives", off: off("P0001", /^1 NAME Joseph/u), asks: 1 },
@@ -666,6 +675,7 @@ export const TAKES: Record<string, string[]> = {
   "a note of a fact": ["P0001 events E0003", "+ P0001 events E0003"],
   "a note of a couple": ["F0001 notes #1"],
   "a citation": ["P0001 events E0003 citations #1", "+ P0001 events E0003 uncited #1"],
+  "a wedding with a witness and a source, its fields emptied": ["F0001 events E0009 citations #1", "F0001 events E0009 participants #1", "F0001 events E0009"],
   "an e-mail": ["P0005", "+ P0005"],
   "a portrait": ["I0002 links #1", "I0002"],
   "an attachment": ["I0003 links #1", "I0003"],

@@ -1289,9 +1289,10 @@ export interface Conflict extends BaseRecord {
   claims: { source?: string; value: string; note?: string; text?: string; sent?: { input?: string; client?: AppClient } }[];
   /**
    * A conflict of the user's edit in the Strom app with a fact of the research: that fact, the user's value of it and
-   * the sources they gave it — what `strom conflict resolve --take user` writes.
+   * the sources they gave it — what `strom conflict resolve --take user` writes. `became`: the fact then written in its
+   * place, and the status that fact of the research had (decided again, or put back in the app: it is there again).
    */
-  edit?: { event: string; date?: string; place?: string; value?: string; cites?: Citation[] };
+  edit?: { event: string; date?: string; place?: string; value?: string; cites?: Citation[]; became?: { id: string; was: Event["status"] } };
   /**
    * A conflict of whose child a person is (FAMC) the user's parents opened: the child, the research's family of them and
    * the parents the user gave — what `strom conflict resolve --take user` writes (the child moved to those parents).
