@@ -299,7 +299,10 @@ async function makeReport(ctx: Context, opts: Record<string, unknown>): Promise<
     fixed.push(
       readArea("config", masker, () => {
         const c = configArea(config, { archive });
-        if (archive) delete c.runGate;
+        if (archive) {
+          delete c.runGate;
+          delete c.runGateOff;
+        }
         return c;
       }),
     );
