@@ -936,6 +936,7 @@
   "ui.run.gone": "· {session} zamknięta – jej przebieg się zatrzymał{back}",
   "ui.run.back": "; {task} jest z powrotem w kolejce",
   "ui.run.start.session": "▶ {session} · {task} {what}",
+  "ui.run.wrapUp": "  · {session}: wszystko, co znaleziono, jest zapisane; trwa jeszcze kończenie (plik GEDCOM, historia, porządki)",
   "ui.run.parked": "  · {task} odłożone: {n, plural, one {# sesja z rzędu nic nie zapisała} few {# sesje z rzędu nic nie zapisały} many {# sesji z rzędu nic nie zapisało} other {# sesji z rzędu nic nie zapisało}}",
   "ui.run.unprepared": "  · {task} odłożone: nie udało się przygotować polecenia – {why}. Z powrotem do kolejki: strom task wake {task}; raport o błędzie: strom error",
   "ui.run.unprepared.back": "  · {tasks} z powrotem w kolejce: nie udało się przygotować poleceń {n} zadań z rzędu, więc przyczyna jest zapewne wspólna",

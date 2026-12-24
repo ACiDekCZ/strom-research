@@ -936,6 +936,7 @@
   "ui.run.gone": "· {session} geschlossen – ihr Lauf war abgebrochen{back}",
   "ui.run.back": "; {task} ist zurück in der Warteschlange",
   "ui.run.start.session": "▶ {session} · {task} {what}",
+  "ui.run.wrapUp": "  · {session}: alles Gefundene ist eingetragen, der Lauf schließt noch ab (GEDCOM-Datei, Verlauf, Aufräumen)",
   "ui.run.parked": "  · {task} zurückgestellt: {n} Sitzungen hintereinander haben nichts erfasst",
   "ui.run.unprepared": "  · {task} zurückgestellt: ihr Auftrag ließ sich nicht vorbereiten – {why}. Zurück in die Warteschlange: strom task wake {task}; Bericht über den Fehler: strom error",
   "ui.run.unprepared.back": "  · {tasks} wieder in der Warteschlange: bei {n} Aufgaben hintereinander ließ sich der Auftrag nicht vorbereiten, die Ursache ist also wohl eine gemeinsame",

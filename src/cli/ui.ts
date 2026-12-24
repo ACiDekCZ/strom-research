@@ -848,6 +848,7 @@ export const UI = {
   "ui.run.gone": "· {session} closed — its run had stopped{back}",
   "ui.run.back": "; {task} is back in the queue",
   "ui.run.start.session": "▶ {session} · {task} {what}",
+  "ui.run.wrapUp": "  · {session}: everything it found is written down; the run is finishing up (GEDCOM file, history, tidying)",
   "ui.run.parked": "  · {task} parked: {n} sessions in a row recorded nothing",
   "ui.run.unprepared": "  · {task} parked: its brief could not be prepared — {why}. Back to the queue: strom task wake {task}; a report of the error: strom error",
   "ui.run.unprepared.back": "  · {tasks} back in the queue: the briefs of {n} tasks in a row could not be prepared, so the cause is probably a common one",

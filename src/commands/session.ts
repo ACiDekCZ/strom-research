@@ -2196,6 +2196,8 @@ register(
         }
         between.step("frontier");
         if (research) applyFrontier(after, research);
+        // on a large research these take minutes: said, so the session's last step does not look as if still at work
+        out(ui(lang, "ui.run.wrapUp", { session: s.id }));
         between.step("gedcom");
         const geds = writeGedcoms(ctx, after);
         between.step("commit");

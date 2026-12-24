@@ -936,6 +936,7 @@
   "ui.run.gone": "· {session} zavřeno – jeho běh se zastavil{back}",
   "ui.run.back": "; {task} je zpět ve frontě",
   "ui.run.start.session": "▶ {session} · {task} {what}",
+  "ui.run.wrapUp": "  · {session}: vše nalezené je zapsané, běh ještě dokončuje (soubor GEDCOM, historie, úklid)",
   "ui.run.parked": "  · {task} odložen: {n} sezení za sebou nic nezapsalo",
   "ui.run.unprepared": "  · {task} odložen: jeho zadání se nepodařilo připravit – {why}. Zpět do fronty: strom task wake {task}; zpráva o chybě: strom error",
   "ui.run.unprepared.back": "  · {tasks} zpět ve frontě: zadání se nepodařilo připravit u {n} úkolů za sebou, příčina je tedy nejspíš společná",
