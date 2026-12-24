@@ -170,3 +170,19 @@ test("a fact's deletion waits, two of it alike: its person joined into another i
     w.cleanup();
   }
 });
+
+test("a house changed at a record's fact and taken back in the app: its question closes (1224)", opts, async () => {
+  const w = await world([[...HOME, "--house", "14", ...S1]], []);
+  try {
+    const text = given(w);
+    const other = edit(text, "P0001", /^1 RESI/u, (f) => f.replace("čp. 14", "čp. 23"));
+    let r = await send(w, on(other, (await send(w, text)).intake));
+    assert.equal(waits(w).length, 1);
+    r = await send(w, on(other, r.intake));
+    assert.equal(waits(w).length, 1, "sent again: it waits");
+    await send(w, on(text, r.intake));
+    assert.deepEqual([facts(w), waits(w)], [["RESI|1850|14|S0001|"], []]);
+  } finally {
+    w.cleanup();
+  }
+});

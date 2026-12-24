@@ -6523,7 +6523,7 @@ function planned(
         continue;
       }
       // a day or a place of a fact taken off (or changed), as the research has it again
-      const event = x.edit?.event;
+      const event = askedEvent(x);
       if (!x.gone && x.fact !== "PERSON") {
         const mine = event ? [...ours.persons.values(), ...ours.families].flatMap((o) => o.facts).find((f) => f.id === event) : undefined;
         const has = mine ? ownerIn(tree, incoming, x.subject[0]!) : undefined;
@@ -12177,6 +12177,9 @@ function ownerIn(tree: Tree, snap: Snapshot, owner: string): SPerson | SFamily |
   return f && snap.families.find((x) => famKey(x.partners.map(who)) === famKey(f.partners));
 }
 
+/** The research's event a question of the user's edit is of: a detail's (its house, its age) names it in its claim alone. */
+const askedEvent = (x: Conflict): string | undefined => x.edit?.event ?? /^the research: (E\d+)$/u.exec(x.claims[0]?.note ?? "")?.[1];
+
 /** Whether a state of the app says the user's value of a conflict (a fact's, a name, the sex); undefined: not a value it can be asked for. */
 function ownerSays(tree: Tree, snap: Snapshot, x: Conflict): boolean | undefined {
   if (x.older || x.parents || x.gone || !x.fact || ["PERSON", "NPFX", "NSFX", "FAMC"].includes(x.fact)) return undefined;
@@ -12186,7 +12189,8 @@ function ownerSays(tree: Tree, snap: Snapshot, x: Conflict): boolean | undefined
   if (x.fact === "NAME") return "names" in own && own.names.some((n) => nameKey(n) === nameKey(value));
   if (x.fact === "SEX") return "sex" in own && own.sex === value;
   // the very fact asked about, where the file numbers it: another of the kind may say the same (1223 E1)
-  const numbered = x.edit?.event ? own.facts.filter((f) => (f.eid ?? f.id) === x.edit!.event) : [];
+  const event = askedEvent(x);
+  const numbered = event ? own.facts.filter((f) => (f.eid ?? f.id) === event) : [];
   return (numbered.length ? numbered : own.facts).some((f) => (!!numbered.length || kindOf(f.kind) === kindOf(x.fact!)) && (claimValue(f) === value || !!f.parts?.some((p) => partText(p, snap) === value)));
 }
 
