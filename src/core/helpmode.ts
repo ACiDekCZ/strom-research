@@ -52,6 +52,7 @@ export const HELP_READS: ReadonlySet<string> = new Set([
   "task list",
   "task show",
   "task books",
+  "task manual",
   "session list",
   "session show",
   "research list",
