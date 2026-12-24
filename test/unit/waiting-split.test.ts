@@ -4,7 +4,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { inApp, waitingLine, waitingSplit, TERMINAL_ONLY, type Waiting, type WaitingKind } from "../../src/core/waiting.ts";
+import { inApp, waitingCounts, waitingLine, waitingSplit, TERMINAL_ONLY, type Waiting, type WaitingKind } from "../../src/core/waiting.ts";
 
 /** A thing that waits, as waitingFor makes it: its kind and phase, marked when only the terminal shows it. */
 function thing(kind: WaitingKind, phase: "todo" | "sent" = "todo", terminalOnly = false): Waiting {
@@ -49,4 +49,15 @@ test("the line of the menu: what is only here and what waits for a reply said, e
   assert.equal(waitingLine("en", [thing("letter")]), "Waiting: 1");
   // the plan's line: the same split
   assert.equal(waitingLine("cs", mixed, "ui.plan.waiting"), "Čeká: 5 (z toho 2 jen tady v terminálu, 1 čeká na odpověď) · v menu: Co čeká");
+});
+
+test("spec 050 K3.1b: what is to do off the lines said after the count, never within it; one sent stays among those that wait for a reply", () => {
+  const off = (phase: "todo" | "sent" = "todo") => ((w) => ({ ...w, item: { ...w.item, offLine: "occasional" } }))(thing("letter", phase));
+  const items = [...mixed, off(), off(), off("sent")];
+  assert.deepEqual(waitingSplit(items), { all: 8, here: 2, sent: 2, app: 4, off: 2 });
+  assert.deepEqual(waitingCounts(items), { todo: 2, offLine: 2 });
+  assert.equal(waitingLine("cs", items), "Čeká: 6 (z toho 2 jen tady v terminálu, 2 čekají na odpověď) + 2 mimo linie");
+  assert.equal(waitingLine("en", [thing("letter"), off()]), "Waiting: 1 + 1 off the lines");
+  assert.equal(waitingLine("de", [thing("letter"), off()]), "Wartet: 1 + 1 außerhalb der Linien");
+  assert.equal(waitingLine("pl", [thing("letter"), off()]), "Czeka: 1 + 1 poza liniami");
 });

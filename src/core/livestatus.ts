@@ -40,7 +40,7 @@ import { gitEnv, unsafeGitSettings } from "./git.ts";
 
 /** The parts of /status that weigh, each with the fields of /status it carries (GET /status/<part>, feature status.parts). */
 export const STATUS_PARTS = {
-  waiting: ["waiting"],
+  waiting: ["waiting", "waitingCounts"],
   queue: ["queue", "queueMore", "queueCounts"],
   offLine: ["offLine"],
   researches: ["researches"],

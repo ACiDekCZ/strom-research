@@ -58,7 +58,7 @@ import { Settings } from "./config.ts";
 import { censusHidden } from "./census.ts";
 import { houseAutoTask, houseChain, houseHidden } from "./houses.ts";
 import { personQueued, placesFirst } from "./placeid.ts";
-import { branchModeOf, placer, readOffline, type Placed } from "./offline.ts";
+import { branchModeOf, placer, readOffline, reasonOf, type LineReason, type Placed } from "./offline.ts";
 import { isBulkTry, readsOriginals, VERIFY_EVERY, verifiesInTurn, verifyLacksImages } from "./verifyfacts.ts";
 import { booksOfTask } from "./books.ts";
 import { idOrder } from "./idorder.ts";
@@ -83,10 +83,7 @@ const OFF_LINE_GENERATION = 4;
 /** Why a task stands where it does, for the app: the person's own choice, its line, the line it helps, off the lines, its line paused. */
 export type Reason =
   | { kind: "own"; do: "next" | "last" }
-  | { kind: "line"; research: string }
-  | { kind: "helps"; research?: string; by: NonNullable<Placed["helps"]> }
-  | { kind: "off"; mode: "occasional" | "last" | "normal"; branch?: string }
-  | { kind: "paused"; research: string };
+  | LineReason;
 
 export interface Ranked {
   task: Task;
@@ -519,18 +516,7 @@ export function rankTasks(tree: Tree, tasks: Task[], strategy: Strategy = "balan
       recent ? `its line had ${recent} of the last ${RECENT} sessions` : undefined,
       tried ? `tried ${tried}×` : undefined,
     ].filter((x): x is string => !!x);
-    const lineOwn = hist ? undefined : (effectiveDirection(tree, t, all) ?? p.research);
-    const reason: Reason | undefined = mine
-      ? { kind: "own", do: mine }
-      : lineOwn && stopped.has(lineOwn)
-        ? { kind: "paused", research: lineOwn }
-        : p.helps
-          ? { kind: "helps", ...(p.research ? { research: p.research } : {}), by: p.helps }
-          : p.off
-            ? { kind: "off", mode: mode === "never" || !mode ? offLine === "never" ? "last" : offLine : mode, ...(p.branch ? { branch: p.branch } : {}) }
-            : p.research
-              ? { kind: "line", research: p.research }
-              : undefined;
+    const reason: Reason | undefined = mine ? { kind: "own", do: mine } : reasonOf(p, offLine, mode, hist ? new Set() : stopped);
     const extra = {
       ...(reason ? { reason } : {}),
       ...(mode && mode !== "normal" ? { offLine: mode } : {}),

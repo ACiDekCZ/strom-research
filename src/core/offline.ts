@@ -340,6 +340,63 @@ export function branchModeOf(file: OfflineFile, tree: OffLine, branch: string | 
   return c && c.mode !== "line" ? { mode: c.mode, own: true } : { mode: tree, own: false };
 }
 
+/** Why a task stands where it does among the lines, for the app: its line, the line it helps, off the lines, its line paused. */
+export type LineReason =
+  | { kind: "line"; research: string }
+  | { kind: "helps"; research?: string; by: HelpsBy }
+  | { kind: "off"; mode: "occasional" | "last" | "normal"; branch?: string }
+  | { kind: "paused"; research: string };
+
+/**
+ * The reason of a placed task, the one of the queue (core/queue.ts) and of What waits (core/waiting.ts). `offLine`: the
+ * tree's choice, `mode`: how the task off the lines is taken (branchModeOf), `stopped`: the lines paused or ended.
+ * None for a task about nobody.
+ */
+export function reasonOf(p: Placed, offLine: OffLine, mode: OffLine | undefined, stopped: ReadonlySet<string>): LineReason | undefined {
+  if (p.research && stopped.has(p.research)) return { kind: "paused", research: p.research };
+  if (p.helps) return { kind: "helps", ...(p.research ? { research: p.research } : {}), by: p.helps };
+  if (p.off) return { kind: "off", mode: mode === "never" || !mode ? (offLine === "never" ? "last" : offLine) : mode, ...(p.branch ? { branch: p.branch } : {}) };
+  return p.research ? { kind: "line", research: p.research } : undefined;
+}
+
+/** Where a task stands among the lines, as the app reads it on an item of the queue and of What waits. */
+export interface Standing {
+  research?: string;
+  /** Off the lines, helping none: when it comes (nothing while it is taken as the lines' work). */
+  offLine?: Exclude<OffLine, "normal">;
+  helps?: HelpsBy;
+  branch?: string;
+}
+
+/** A placed task's standing: its branch's choice or the tree's says when one off the lines comes. */
+export function standingOf(p: Placed, offLine: OffLine, file: OfflineFile): Standing {
+  const mode = p.off ? branchModeOf(file, offLine, p.branch).mode : undefined;
+  return { ...(p.research ? { research: p.research } : {}), ...(mode && mode !== "normal" ? { offLine: mode } : {}), ...(p.helps ? { helps: p.helps } : {}), ...(p.branch ? { branch: p.branch } : {}) };
+}
+
+/** Whether the research has several lines: only then a task may stand off them. */
+export function severalLines(all: Scope[]): boolean {
+  return counted(all).length >= 2;
+}
+
+/**
+ * Where each task that waits for the person stands among the lines, with the reason — as it would once back in the
+ * queue (feature waiting.offLine). In a research of one line or none only its line, as before. A branch never taken
+ * says no reason: `offLine` never and the branch say it (the queue has no such task, its reasons no such mode).
+ */
+export function waitStanding(tree: Tree, all: Scope[], offLine: OffLine): (t: Task) => Standing & { why?: LineReason } {
+  const file = readOffline(tree);
+  const place = placer(tree, all, file);
+  if (!severalLines(all)) return (t) => ((r) => (r ? { research: r } : {}))(place(t).research);
+  const stopped = new Set(tree.list<Research>("research").filter((r) => r.state !== "active").map((r) => r.id));
+  return (t) => {
+    const p = place(t);
+    const s = standingOf(p, offLine, file);
+    const why = s.offLine === "never" ? undefined : reasonOf(p, offLine, s.offLine ?? (p.off ? "normal" : undefined), stopped);
+    return { ...s, ...(why ? { why } : {}) };
+  };
+}
+
 /** The research's lines as the branches go by them: none taken back. */
 export function researchLines(tree: Tree): Research[] {
   return tree.list<Research>("research").filter((r) => !r.retracted);

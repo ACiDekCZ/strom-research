@@ -11,6 +11,8 @@
 // The order: what is to be done first, what waits for a reply after it (the oldest sent first). To be done: the
 // decisions (they hold the agent up), then images and sites (the person does them at once), then letters and the
 // family, then the rest; the items of one place together, where its first stands; within, the priority, then the age.
+// In a research of several lines what is off them, helping none (`offLine`, as the queue has it), comes after the rest
+// of its place, and a place with nothing else after the others of its section.
 // A task that waits for an archive's permission while its question waits is no item of its own: it is one of the
 // question's `tasks` — nothing counted twice. A task that waits for images saved by hand from that archive stays an item
 // of its own (the person can save them by hand, or talk about them, whatever the question): in the question's `tasks`
@@ -35,7 +37,7 @@ import { censusHidden } from "./census.ts";
 import { houseHidden, keyOfHouse, locateHandOf } from "./houses.ts";
 import { aboutPeople, hypothesisPeople, scopes, type Scope } from "./directions.ts";
 import { agentMoves, moveCommand, moveOffers, pickableInApp, type AgentMove, type MoveOffer } from "./hypolinks.ts";
-import { lineOf, offLineView, type BranchView } from "./offline.ts";
+import { offLineView, waitStanding, type BranchView } from "./offline.ts";
 import { conflictTitle, displayName } from "./people.ts";
 import { claimsForApp, conflictForApp, conflictsToDecide } from "./conflicts.ts";
 import { phrase } from "./phrases.ts";
@@ -158,7 +160,7 @@ function locateItem(tree: Tree, t: Task): { house?: string; houseDo?: "locate" }
 }
 
 /** A house as a person reads it: its municipality and number, its name. */
-function houseName(tree: Tree, h: House): string {
+export function houseName(tree: Tree, h: House): string {
   const p = tree.get<Place>(h.place);
   return `${p?.names[0]?.name ?? h.place} ${h.house}${h.name ? ` (${h.name})` : ""}`;
 }
@@ -211,23 +213,36 @@ export function inApp(w: Waiting): boolean {
 /**
  * How many things wait, split as the Strom app counts them: all of them (the menu's count), those shown only in the
  * terminal, those in the app that wait for a reply (sent — the app counts only what is to do), and what is to do in
- * the app (its number: all − only here − sent).
+ * the app (its number: all − only here − sent), how much of that is off the lines (off; none: nothing).
  */
-export function waitingSplit(items: Waiting[]): { all: number; here: number; sent: number; app: number } {
+export function waitingSplit(items: Waiting[]): { all: number; here: number; sent: number; app: number; off?: number } {
   const here = items.filter((w) => !inApp(w)).length;
   const sent = items.filter((w) => inApp(w) && w.item.phase === "sent").length;
-  return { all: items.length, here, sent, app: items.length - here - sent };
+  const off = waitingCounts(items).offLine;
+  return { all: items.length, here, sent, app: items.length - here - sent, ...(off ? { off } : {}) };
+}
+
+/**
+ * What is to do in the app, split by the lines (/status waitingCounts, feature waiting.offLine): the lines' work and what
+ * has no task, and what is off the lines. Together the app's number (waitingSplit app).
+ */
+export function waitingCounts(items: Waiting[]): { todo: number; offLine: number } {
+  const todo = items.filter((w) => inApp(w) && w.item.phase === "todo");
+  const offLine = todo.filter(offLines).length;
+  return { todo: todo.length - offLine, offLine };
 }
 
 /**
  * The line "Waiting: N" for the person (of the things, or of their count as kept: core/waitkept.ts): what of it is only here in the terminal and what waits for a reply, each said
- * on its own — the rest is the app's number; as it was only when neither is there (N is the app's number then).
+ * on its own — the rest is the app's number; as it was only when neither is there (N is the app's number then). What is
+ * to do off the lines is no part of N: said after it ("+ 5 off the lines"), as the Strom app does.
  */
 export function waitingLine(lang: string, items: Waiting[] | ReturnType<typeof waitingSplit>, key: "ui.menu.waiting" | "ui.plan.waiting" = "ui.menu.waiting"): string {
   const s = Array.isArray(items) ? waitingSplit(items) : items;
   const parts = [...(s.here ? [ui(lang, "ui.waiting.split.here", { n: s.here })] : []), ...(s.sent ? [ui(lang, "ui.waiting.split.reply", { n: s.sent })] : [])];
-  const count = parts.length ? ui(lang, "ui.waiting.split", { n: s.all, parts: parts.join(", ") }) : String(s.all);
-  return ui(lang, key, { count });
+  const n = s.all - (s.off ?? 0);
+  const count = parts.length ? ui(lang, "ui.waiting.split", { n, parts: parts.join(", ") }) : String(n);
+  return ui(lang, key, { count: s.off ? ui(lang, "ui.waiting.split.offline", { count, n: s.off }) : count });
 }
 
 export interface WaitingOptions {
@@ -560,7 +575,9 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   const houseHide = houseHidden(tree, new Settings(tree.env, {}).houses(tree.config));
   const tasks = actsAsArchive(tree) ? [] : tree.list<Task>("task").filter((t) => t.state === "waiting" && !(t.awaitsPermission && !t.awaits && standing.has(t.id)) && !censusHide(t) && !houseHide(t));
   let all = o.scopes;
-  let line: ((t: Task) => string | undefined) | undefined;
+  // where each stands among the lines, as the queue has it: worked out once for all of them (core/offline.ts)
+  let stands: ReturnType<typeof waitStanding> | undefined;
+  const placed = (t: Task) => (stands ??= waitStanding(tree, (all ??= scopes(tree)), new Settings(tree.env, {}).offLine(tree.config)))(t);
   // the books of the research, read once for every wait checked
   let books: BookIndex | undefined;
   // the saves of the agent's browser and the tasks open sessions hold, read once when a task needs them
@@ -576,6 +593,7 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
     // the app (POST <token>/sources/proposal) or at the terminal its link opens
     if (t.proposal) {
       const proposal = proposalJson(tree, t);
+      const at = placed(t);
       out.push({
         task: t,
         item: {
@@ -591,6 +609,8 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
           choices: ["proposal", "keep"],
           ...(proposal ? { proposal } : {}),
           actions: [],
+          // in a research of several lines: where its task stands among them
+          ...(at.why || at.offLine ? at : {}),
         },
       });
       continue;
@@ -605,10 +625,6 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
     const url = taskUrlOf(tree, t, group);
     const to = t.wait?.to?.trim() || (group.kind === "office" ? group.name : undefined);
     const inbox = inboxOf(tree, o.shared, t);
-    all ??= scopes(tree);
-    // its direction, else the one it helps (core/offline.ts)
-    line ??= lineOf(tree, all);
-    const research = line(t);
     // its book (spec 105: the app's groups by book): the one it waits for, else the one its where names
     const book = bookOfTask(tree, t);
     const audit = o.audit && audited(t) ? auditOf(tree, t, { shared: o.shared, index: (books ??= bookIndex(tree)) }) : undefined;
@@ -638,7 +654,9 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
         actions: actionsOf(kind, phase, !!note, !!inbox).filter((a) => !demo || a !== "chat"),
         ...personOf(t),
         ...personsOf(tree, t),
-        ...(research ? { research } : {}),
+        // its direction, else the one it helps; in a research of several lines also how it helps, whether it is off
+        // them and when it comes then, its branch, and why — as in the queue (feature waiting.offLine)
+        ...placed(t),
         ...(book ? { book } : {}),
         // its wait not as strom needs it (and not kept as it is by the person): the codes, the fix strom can make
         // (whole, part, none — GET /waiting/<T…>/fix says it) and what it takes the task to be (POST "expect")
@@ -1055,11 +1073,21 @@ export function moveWaiting(tree: Tree, id: string): Waiting | undefined {
   return ordered(moveItems(tree, "move", id))[0];
 }
 
-/** The items of one place together, where its first stands. */
-function together<T extends { item: { group: WaitGroup } }>(xs: T[]): T[] {
+/** Whether an item's task is off the lines, helping none (as the queue says it; none in a research of one line). */
+export function offLines(w: { item: Record<string, unknown> }): boolean {
+  return w.item.offLine !== undefined;
+}
+
+/**
+ * The items of one place together, where its first stands. What of a place is all off the lines in its section stands
+ * there on its own: never drawn forward by the lines' work the same place has in another section.
+ */
+function together<T extends { item: { group: WaitGroup; section: WaitSection } & Record<string, unknown> }>(xs: T[]): T[] {
   const by = new Map<string, T[]>();
+  const part = (x: T) => `${x.item.section} ${x.item.group.key}`;
+  const ofLines = new Set(xs.filter((x) => !offLines(x)).map(part));
   for (const x of xs) {
-    const k = x.item.group.key;
+    const k = ofLines.has(part(x)) ? `lines ${x.item.group.key}` : `off ${part(x)}`;
     if (!by.has(k)) by.set(k, []);
     by.get(k)!.push(x);
   }
@@ -1073,12 +1101,14 @@ function ordered(xs: Unordered[]): Waiting[] {
     .sort(
       (a, b) =>
         SECTION_RANK[a.item.section] - SECTION_RANK[b.item.section] ||
+        // off the lines after the lines' work and what has no task, within the section (spec 050 V2)
+        Number(offLines(a)) - Number(offLines(b)) ||
         (a.item.section === "decide" ? (DECIDE_RANK[a.item.kind] ?? 4) - (DECIDE_RANK[b.item.kind] ?? 4) : 0) ||
         prio(b) - prio(a) ||
         a.item.at.localeCompare(b.item.at),
     );
   const sentAt = (x: { item: Record<string, unknown> }) => String(x.item.sentAt ?? x.item.at);
-  const sent = xs.filter((x) => x.item.phase === "sent").sort((a, b) => sentAt(a).localeCompare(sentAt(b)));
+  const sent = xs.filter((x) => x.item.phase === "sent").sort((a, b) => Number(offLines(a)) - Number(offLines(b)) || sentAt(a).localeCompare(sentAt(b)));
   return [...together(todo), ...together(sent)].map((x, order) => ({ ...x, item: { ...x.item, order } }));
 }
 

@@ -489,7 +489,8 @@ export async function runMenu(ctx: Context, run: Run): Promise<void> {
         {
           key: "3",
           label: t("ui.menu.waitlist"),
-          ...(waiting ? { value: String(waiting) } : {}),
+          // what is off the lines after the rest, as the line above says it
+          ...(waiting ? { value: waits.off ? `${waiting - waits.off} + ${waits.off}` : String(waiting) } : {}),
           act: async () => {
             if (waiting) return waitingForYou(ctx, run, lang, root!);
             out(t("ui.waiting.none"));

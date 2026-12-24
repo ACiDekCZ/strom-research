@@ -49,7 +49,7 @@ import { browserFix, browserFixWords, type BrowserFix } from "../core/browserfix
 import { PROFILES } from "../agents/profiles.ts";
 import { placeQuestions } from "../core/placesview.ts";
 import { deletionLine, deletionsNoted, deletionsUntold } from "../core/deletions.ts";
-import { importWaiting, inApp, moveWaiting, requestFile, requestTexts, waitingFor, waitingSplit, type Waiting, type WaitSection } from "../core/waiting.ts";
+import { importWaiting, inApp, moveWaiting, requestFile, requestTexts, offLines, waitingFor, waitingSplit, type Waiting, type WaitSection } from "../core/waiting.ts";
 import { sendInput, sendPlan } from "../core/sendimport.ts";
 import { keepWaiting, keptWaiting, waitingStamp, type WaitCount } from "../core/waitkept.ts";
 import { viewModel } from "../core/viewsizes.ts";
@@ -158,6 +158,11 @@ function short(tree: Tree, lang: string, w: Waiting): string {
   return w.task ? humanTask(tree, w.item.what, lang, { asWritten: true }) : w.hypothesis ? humanClaim(tree, w.item.what) : w.item.what;
 }
 
+/** Off the lines, helping none: said in the queue's words (strom plan), a branch never taken in its own. "" for the lines' work. */
+function offMark(t: T, w: Waiting): string {
+  return offLines(w) ? t(w.item.offLine === "never" ? "ui.wait.offline.never" : "ui.plan.offline") : "";
+}
+
 const sentAtOf = (w: Waiting) => String(w.item.sentAt ?? w.item.at);
 
 interface Place {
@@ -187,6 +192,13 @@ function placesOf(items: Waiting[], only = false): Place[] {
 function overviewPlaces(items: Waiting[]): Place[] {
   const here = items.filter((w) => !inApp(w));
   return here.length ? [...placesOf(here, true), ...placesOf(items.filter(inApp))] : placesOf(items);
+}
+
+/** How many to do, what is off the lines said after it as the menu and the Strom app do ("to do 12 + 5 off the lines"). */
+function todoWords(t: T, todo: Waiting[]): string {
+  const off = todo.filter(offLines).length;
+  const count = t("ui.wait.todo.n", { n: todo.length - off });
+  return off ? t("ui.waiting.split.offline", { count, n: off }) : count;
 }
 
 /** A place's line on the overview: the thing itself when it is one, else what is there by kind. */
@@ -243,7 +255,7 @@ export async function waitingForYou(ctx: Context, run: Run, lang: string, root: 
     // kinds with their keys; the places in their parts with their counts in one column; the keys of the page under them
     const style = ctx.style;
     const way = [...(ctx.crumbs.length ? ctx.crumbs : ["Strom", t("ui.menu.waitlist")]), ...(phase === "sent" ? [t("ui.wait.sent.title")] : []), ...(filter ? [sectionName(filter)] : [])];
-    const counts2 = phase === "todo" ? [t("ui.wait.todo.n", { n: todo.length }), ...(sent.length ? [t("ui.wait.sent.n", { n: sent.length })] : [])] : [t("ui.wait.sent.n", { n: sent.length }), ...(todo.length ? [t("ui.wait.todo.n", { n: todo.length })] : [])];
+    const counts2 = phase === "todo" ? [todoWords(t, todo), ...(sent.length ? [t("ui.wait.sent.n", { n: sent.length })] : [])] : [t("ui.wait.sent.n", { n: sent.length }), ...(todo.length ? [todoWords(t, todo)] : [])];
     const screen = ["", crumbLine(way, style), line([{ text: `  ${counts2.join(" · ")}`, role: "text" }], style, 2)];
     if (present.length) {
       const label = `  ${t("ui.wait.kinds")}  `;
@@ -266,7 +278,7 @@ export async function waitingForYou(ctx: Context, run: Run, lang: string, root: 
         const n = places.filter((x) => x.only === p.only).reduce((a, x) => a + x.items.length, 0);
         parts.push({ ...(split ? { heading: { text: t(p.only ? "ui.wait.only.part" : "ui.wait.app.part"), ...(p.only ? { aside: t("ui.wait.only.aside") } : {}), count: String(n) } } : {}), rows: [] });
       }
-      parts[parts.length - 1]!.rows.push({ key: String(from + k + 1), name: p.name, count: String(p.items.length), detail: placeDetail(t, lang, tree, p, phase) });
+      parts[parts.length - 1]!.rows.push({ key: String(from + k + 1), name: p.name, count: String(p.items.length), detail: `${placeDetail(t, lang, tree, p, phase)}${p.items.every(offLines) ? offMark(t, p.items.find((w) => w.item.offLine !== "never") ?? p.items[0]!) : ""}` });
     }
     screen.push(...listLines(parts, style));
     // what can be typed here, only what does something now: the pages in one line, the rest in another
@@ -478,7 +490,7 @@ async function place(ctx: Context, run: Run, lang: string, root: string, key: st
 
 /** A thing's line in its place: what, its kind, its priority — since when a decision waits, when a request went out. */
 function thingLine(t: T, lang: string, tree: Tree, w: Waiting): string {
-  const what = `${truncate(short(tree, lang, w), 60)} · ${kindWord(t, w.item.kind)}`;
+  const what = `${truncate(short(tree, lang, w), 60)}${offMark(t, w)} · ${kindWord(t, w.item.kind)}`;
   if (w.item.phase === "sent") return `${what} · ${sentWords(t, lang, sentAtOf(w))}`;
   if (w.task) return `${what} · ${t("ui.wait.prio", { n: w.task.priority })}`;
   return `${what} · ${t("ui.wait.since", { day: humanDay(w.item.at, lang) })}`;
@@ -514,7 +526,7 @@ async function thing(ctx: Context, run: Run, lang: string, root: string, w: Wait
     const url = typeof it.url === "string" ? it.url : undefined;
     // the way here on top, each time the screen is drawn (after an act too)
     const way = ctx.wayHead(true);
-    const lines = ["", ...(way.length ? [...way, ""] : []), ` ${x.id} · ${kindWord(t, kind)} · ${t("ui.wait.prio", { n: x.priority })}`, ` ${humanTask(tree, x.what, lang, { asWritten: true })}`];
+    const lines = ["", ...(way.length ? [...way, ""] : []), ` ${x.id} · ${kindWord(t, kind)} · ${t("ui.wait.prio", { n: x.priority })}`, ` ${humanTask(tree, x.what, lang, { asWritten: true })}${offMark(t, cur)}`];
     if (x.waitingOn) lines.push(`    ${t("ui.wait.d.on", { on: x.waitingOn })}`);
     if (typeof it.to === "string" && it.to !== it.group.name) lines.push(`    ${t("ui.wait.d.to", { to: it.to })}`);
     lines.push(`    ${t("ui.wait.d.place", { place: it.group.name })}`);
