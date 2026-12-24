@@ -6,61 +6,11 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { World, hasGit } from "../helpers.ts";
-import type { Person } from "../../src/core/model.ts";
-import { PERSON, given, inRecord, on, open, send, waits, without, withoutPerson } from "./sync-delete-matrix.helpers.ts";
+import { hasGit } from "../helpers.ts";
+import { PERSON, given, inRecord, on, send, waits } from "./sync-delete-matrix.helpers.ts";
+import { S1, S2, BURI, HOME, world, factsIn, inOne, bare, joined, facts, said, answer, edit } from "./sync-merge.helpers.ts";
 
 const opts = { skip: !hasGit };
-const S1 = ["--cite", "S1", "--status", "probable"];
-const S2 = ["--cite", "S2", "--status", "probable"];
-const BURI = ["BURI", "--date", "1850-05-01"];
-const HOME = ["RESI", "--date", "1850", "--place", "Lhota"];
-
-/** Matouš (P0001) and Matoušek (P0002), each with these facts, two sources. */
-async function world(one: string[][], two: string[][]): Promise<World> {
-  const w = new World();
-  await w.withTree("Lhotákovi");
-  for (const s of ["Zápis ve Lhotě", "Zápis v Dolní Lhotě"]) await w.ok(["source", "add", s, "--kind", "death", "--transcript", "Zapsáno."], PERSON);
-  for (const [id, n, facts] of [["P0001", "Matouš", one], ["P0002", "Matoušek", two]] as const) {
-    await w.ok(["person", "add", `${n} /Lhoták/`, "--sex", "M"], PERSON);
-    for (const f of facts) await w.ok(["event", "add", id, ...f], PERSON);
-  }
-  return w;
-}
-const factsIn = (r: string) => r.split(/\n(?=1 )/u).filter((f) => /^1 (?:BURI|RESI|OCCU)\b/u.test(f));
-const inOne = (text: string, id: string) => {
-  let out = "";
-  inRecord(text, id, (r) => ((out = r), ""));
-  return out;
-};
-const bare = (f: string) => (/\n2 _STROM_EID/u.test(f) ? without(f, /^2 _STROM_EID/u) : f);
-/** The file of `gone` joined into `kept`: the facts of the one kept first, the other's after them without their numbers. */
-function joined(text: string, kept = "P0001", gone = "P0002"): string {
-  let theirs: string[] = [];
-  inRecord(text, gone, (r) => ((theirs = factsIn(r)), ""));
-  const t = inRecord(withoutPerson(gone)(text), kept, (r) => [r, ...theirs.map(bare)].join("\n"));
-  return t.replace(/^(1 _STROM_HEAD .*\n)/mu, `$11 _STROM_MERGED ${gone}\n2 _INTO ${kept}\n`);
-}
-/** Each fact of a person: its day, place, house, sources of the two (`+` the app's edits), who is at it. */
-const facts = (w: World, id = "P0001") =>
-  open(w)
-    .get<Person>(id)!
-    .events.filter((e) => !e.retracted)
-    .map((e) => [e.kind, e.date ?? "", e.house ?? "", e.citations.map((c) => c.source).filter((s) => s < "S0003").sort().join("+"), (e.participants ?? []).map((p) => p.name).join()].join("|"))
-    .sort();
-const said = (r: { changes: any[] }) => r.changes.filter((c) => c.code !== "person.merged").map((c) => `${c.kind} ${c.action}`);
-const answer = async (w: World, side: "user" | "research") => {
-  for (const x of waits(w)) await w.ok(["conflict", "resolve", x.id, "--take", side, "--reasoning", "The app's word."], PERSON);
-};
-/** The one fact of the file that says this, edited; `""` — taken out. */
-const edit = (text: string, id: string, what: RegExp, by: (f: string) => string) =>
-  inRecord(text, id, (r) => {
-    let n = 0;
-    const out = r.split(/\n(?=1 )/u).flatMap((f) => (what.test(f) ? (n++, [by(f)].filter(Boolean)) : [f]));
-    assert.equal(n, 1, `${what} once`);
-    return out.join("\n");
-  });
-
 for (const numbered of [true, false])
   test(`someone made in the app, joined with one of the research's who has the same burial from a record: its source stays (I3)${numbered ? "" : ", no number in the file"}`, opts, async () => {
     // (a fact of someone else's gives the file its numbers)
@@ -200,6 +150,22 @@ test("the send with such a deletion undone (I4): the question it closed waits ag
     assert.deepEqual(asked(), ["kovář, 1850 > "]);
     await w.ok(["sync", "undo", r.input!, "--reason", "x"], PERSON);
     assert.deepEqual(asked(), ["kovář, 1850 > kolář, 1850"]);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a fact's deletion waits, two of it alike: its person joined into another is no failure of the send (1224)", opts, async () => {
+  const w = await world([BURI], [[...HOME, "--house", "14", ...S2], [...HOME, "--house", "15"]]);
+  try {
+    const text = given(w);
+    const off = edit(text, "P0002", /ADDR čp\. 14/u, () => "");
+    let r = await send(w, on(off, (await send(w, text)).intake));
+    assert.equal(waits(w).length, 1);
+    r = await send(w, on(joined(off), r.intake));
+    assert.deepEqual([facts(w), waits(w).length], [["BURI|1 MAY 1850|||", "RESI|1850|15||"], 1]);
+    await send(w, on(text, r.intake));
+    assert.deepEqual([facts(w), facts(w, "P0002"), waits(w)], [["BURI|1 MAY 1850|||"], ["RESI|1850|14|S0002|", "RESI|1850|15||"], []]);
   } finally {
     w.cleanup();
   }

@@ -3910,8 +3910,10 @@ function goneIn(tree: Tree, ours: Snapshot, snap: Snapshot, g: ConflictGone, sou
     const numbers = !OF_ITS_OWNER.has(kindOf(mine.kind)) && all.some((x) => x.id || x.eid);
     const anew = () => {
       const own = [...snap.persons].find(([k]) => !("partners" in its) && who(k) === who(its.key))?.[1] ?? snap.families.find((f) => "partners" in its && key(f) === key(its));
-      const alike = own?.facts.filter((x) => !x.id && !x.eid && factKey(x) === factKey(mine) && fold(detailsOf(x).house ?? "") === fold(detailsOf(mine).house ?? "")) ?? [];
-      return alike[its.facts.filter((x) => x !== mine && factKey(x) === factKey(mine) && !own!.facts.some((y) => (y.id ?? y.eid) === x.id)).length];
+      // (whoever it is of is not there at all: joined into another in the app, deleted)
+      if (!own) return undefined;
+      const alike = own.facts.filter((x) => !x.id && !x.eid && factKey(x) === factKey(mine) && fold(detailsOf(x).house ?? "") === fold(detailsOf(mine).house ?? ""));
+      return alike[its.facts.filter((x) => x !== mine && factKey(x) === factKey(mine) && !own.facts.some((y) => (y.id ?? y.eid) === x.id)).length];
     };
     const f = all.find((x) => x.id === g.ref || x.eid === g.ref) ?? (numbers ? anew() : all.find((x) => !x.id && !x.eid && factKey(x) === factKey(mine)));
     if (g.what === "fact") return !f;
