@@ -4,6 +4,7 @@
 // description), WHY it matters, and WHEN it is done. A task without "where"
 // is a wish; strom refuses it.
 
+import { framesLeft } from "../core/regions.ts";
 import { isSharedNumber } from "../core/sharednumber.ts";
 import { detectAgent } from "../core/which.ts";
 import { ownRun, reviewListing } from "./taskreview.ts";
@@ -514,10 +515,13 @@ export function finishTask(tree: Tree, ref: string, text: string, produced: stri
     for (const id of new Set([...t.subject, ...t.where]))
       if (typeOfId(id) === "input" && tree.get<Input>(id)?.state === "new")
         update<Input>(tree, id, "input", (i) => ({ ...i, state: "processed" }), { op: "input.done", summary: `${id} processed (${t.id} done)` });
+  // An intake task that was to frame its photos (spec 199): those it did not get to get a find of their own.
+  const left = framesLeft(tree, t.regions ? new Settings(tree.env, {}).shared()?.value : undefined, t);
+  const unframed = left.length ? `note: photos of ${t.id} not looked at for people and houses: ${left.flatMap((x) => x.where).join(", ")} — ${left.map((x) => x.id).join(", ")} proposes their frames` : undefined;
   // The entries it recorded from scans: each with where it is on its image.
   const recorded = (t.produced ?? []).filter((id) => typeOfId(id) === "source").flatMap((id) => tree.get<Source>(id) ?? []);
   const unclipped = recorded.flatMap((s) => [clipNote(tree, s), transcriptNote(tree, s)].filter((n): n is string => !!n));
-  return { task: t, said: [noSearch, handover, ...unclipped].filter((x): x is string => !!x) };
+  return { task: t, said: [noSearch, handover, unframed, ...unclipped].filter((x): x is string => !!x) };
 }
 
 /** What a task's result holds (schema task.result). */

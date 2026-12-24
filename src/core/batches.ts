@@ -17,6 +17,9 @@ import type { Env } from "./paths.ts";
 import type { Tree } from "./tree.ts";
 import { costPartial, sessionCost } from "./session.ts";
 import { listSorts } from "./sort.ts";
+import { autoFind, framesToAsk, REGIONS_TASK_FILES } from "./regions.ts";
+import { withRegions, type SortWhat } from "./sortwhat.ts";
+import { Settings } from "./config.ts";
 
 /**
  * A file of the material sorted already for sorting's sake: one that is a house's (Input.houses: a photo of it, its
@@ -71,6 +74,11 @@ export interface Batch {
    * the material unsorted. Unset: sorted as it was closed (a batch an older strom closed).
    */
   sort?: boolean;
+  /**
+   * What the person asked its sorting to look for (spec 199, feature batch.what): kept whenever said, for a later
+   * sorting too. Unset: as the research's regions.auto says when it is sorted.
+   */
+  what?: SortWhat[];
   /** The user's note to the whole batch (the app's "Note for the research"): told in each of its tasks. */
   note?: string;
   /** Where it came from: a phone (strom phone); none: the Strom app. */
@@ -198,16 +206,25 @@ const IMAGE = /^image\//;
  * Close a batch: with sort, its new files become intake tasks of some 25 each, by the folder they came in (the scans of
  * a book — many numbered images of one folder — said so in the task); without, they wait in the material unsorted
  * (spec 130: intake.auto off, the default). In an archive the tasks wait put aside. A batch closed without its tasks is
- * sorted when asked again with sort (the app's choice for this batch). The caller holds the tree lock and commits.
+ * sorted when asked again with sort (the app's choice for this batch). `what`: what its sorting looks for (else as said
+ * of it before, else as regions.auto has it) — with regions the photos get their frames in the same tasks, of at most
+ * REGIONS_TASK_FILES files; regions alone: finds of its photos, its files unsorted (sort false). The caller holds the
+ * tree lock and commits.
  */
-export function closeBatch(tree: Tree, id: string, opts: { name?: string | undefined; persons?: string[]; expected?: number | undefined; note?: string | undefined; why: "app" | "idle"; sort: boolean }): Batch & { tasks: string[] } {
+export function closeBatch(tree: Tree, id: string, opts: { name?: string | undefined; persons?: string[]; expected?: number | undefined; note?: string | undefined; why: "app" | "idle"; sort: boolean; what?: SortWhat[] | undefined }): Batch & { tasks: string[] } {
   const b = readBatch(tree.root, id);
   if (!b) throw new UsageError(`no batch ${id} here`, { hint: "strom input batch", code: "batch.none", params: { batch: id } });
   if (b.done) {
     const late = b.closed === "idle" && opts.why === "app" && b.from === "phone" ? handOverLate(tree, b, opts) : { ...b, tasks: b.tasks ?? [] };
     // closed unsorted, now asked to sort it: its files still new become its tasks
-    return opts.sort && b.sort === false && !late.tasks.length ? sortLate(tree, late) : late;
+    if (b.sort !== false) return late;
+    const now = { ...late, ...(opts.what ? { what: opts.what } : {}) };
+    if (opts.sort) return sortLate(tree, now);
+    if (opts.what) writeBatch(tree.root, now);
+    return now;
   }
+  const what = opts.what ?? b.what;
+  const sorts = opts.sort && whatFor(tree, what).includes("data");
   const lang = tree.lang;
   const phone = b.from === "phone";
   const name = opts.name?.trim().slice(0, 120) || b.name || phrase(lang, phone ? "batch.unnamed.phone" : "batch.unnamed");
@@ -215,13 +232,13 @@ export function closeBatch(tree: Tree, id: string, opts: { name?: string | undef
   const note = opts.note?.replace(/[\p{Cc}]/gu, " ").replace(/\s+/gu, " ").trim().slice(0, 500) || b.note;
   const inputs = b.inputs.map((i) => tree.get<Input>(i)).filter((i): i is Input => !!i && !i.retracted && i.state === "new");
   // a house's file, one not to sort (notToSort): never a sorting task's (the batch's note it has as any)
-  const tasks = opts.sort ? sortingTasks(tree, b, { name, persons, note, inputs: inputs.filter((i) => !notToSort(i)) }) : [];
+  const tasks = opts.sort ? tasksOf(tree, b, { name, persons, note, inputs: inputs.filter((i) => !notToSort(i)), what }) : [];
   // the user's note to the batch on each of its files too, as theirs (found on Windows: only in the tasks' why)
   if (note && note !== b.note)
     for (const i of inputs)
       if (!i.notes.some((n) => n.text === note))
         update<Input>(tree, i.id, "input", (x) => ({ ...x, notes: [...x.notes, makeNote(tree, note)] }), { op: "input.note", summary: `${i.id}: the batch's note (the Strom app)` });
-  const done: Batch = { ...b, name, ...(persons.length ? { persons } : {}), ...(opts.expected ? { expected: opts.expected } : {}), ...(note ? { note } : {}), done: new Date().toISOString(), closed: opts.why, tasks, ...(opts.sort ? {} : { sort: false }) };
+  const done: Batch = { ...b, name, ...(persons.length ? { persons } : {}), ...(opts.expected ? { expected: opts.expected } : {}), ...(note ? { note } : {}), done: new Date().toISOString(), closed: opts.why, tasks, ...(what ? { what } : {}), ...(sorts ? {} : { sort: false }) };
   writeBatch(tree.root, done);
   return { ...done, tasks };
 }
@@ -229,15 +246,40 @@ export function closeBatch(tree: Tree, id: string, opts: { name?: string | undef
 /** A batch closed unsorted, sorted when asked: its files still new (and not sorted by hand) become its tasks. */
 function sortLate(tree: Tree, b: Batch): Batch & { tasks: string[] } {
   const inputs = b.inputs.map((i) => tree.get<Input>(i)).filter((i): i is Input => !!i && !i.retracted && i.state === "new" && !i.sorted && !notToSort(i));
-  const tasks = sortingTasks(tree, b, { name: b.name ?? phrase(tree.lang, b.from === "phone" ? "batch.unnamed.phone" : "batch.unnamed"), persons: b.persons ?? [], note: b.note, inputs });
+  const made = tasksOf(tree, b, { what: b.what, name: b.name ?? phrase(tree.lang, b.from === "phone" ? "batch.unnamed.phone" : "batch.unnamed"), persons: b.persons ?? [], note: b.note, inputs });
+  const tasks = [...(b.tasks ?? []), ...made];
   const { sort: _unsorted, ...rest } = b;
-  const done: Batch = { ...rest, tasks };
+  const done: Batch = { ...rest, tasks, ...(whatFor(tree, b.what).includes("data") ? {} : { sort: false }) };
   writeBatch(tree.root, done);
   return { ...done, tasks };
 }
 
-/** The sorting tasks of a batch's files: some 25 each, by the folder they came in, in the order they came. */
-function sortingTasks(tree: Tree, b: Batch, { name, persons, note, inputs }: { name: string; persons: string[]; note: string | undefined; inputs: Input[] }): string[] {
+/** What the sorting of a batch looks for: as said of it, else data, and regions with regions.auto on. */
+export function whatFor(tree: Tree, said: SortWhat[] | undefined): SortWhat[] {
+  return said ?? (new Settings(tree.env, {}).regionsAuto(tree.config) ? ["data", "regions"] : ["data"]);
+}
+
+interface BatchFiles {
+  name: string;
+  persons: string[];
+  note: string | undefined;
+  inputs: Input[];
+}
+
+/** The tasks a batch's files get: sorting ones, or — regions alone asked for — finds of its photos. */
+function tasksOf(tree: Tree, b: Batch, { what, ...of }: BatchFiles & { what: SortWhat[] | undefined }): string[] {
+  const looks = whatFor(tree, what);
+  const shared = withRegions(looks) ? new Settings(tree.env, {}).shared()?.value : undefined;
+  // the frames alone: every photo of the batch, also one sorted before
+  if (!looks.includes("data")) return autoFind(tree, shared, b.inputs.map((i) => tree.get<Input>(i)).filter((i): i is Input => !!i && !i.retracted)).map((t) => t.id);
+  return sortingTasks(tree, b, of, new Set(withRegions(looks) ? framesToAsk(tree, shared, of.inputs).map((i) => i.id) : []));
+}
+
+/**
+ * The sorting tasks of a batch's files: some 25 each, by the folder they came in, in the order they came. `framed`: the
+ * photos that get their frames in them too — tasks of fewer files; never the scans of a book.
+ */
+function sortingTasks(tree: Tree, b: Batch, { name, persons, note, inputs }: BatchFiles, framed: ReadonlySet<string>): string[] {
   const lang = tree.lang;
   const phone = b.from === "phone";
   // by folder, in the order they came; each folder in parts of about 25
@@ -246,7 +288,7 @@ function sortingTasks(tree: Tree, b: Batch, { name, persons, note, inputs }: { n
   const groups: { folder: string; files: Input[]; book: boolean }[] = [];
   for (const [folder, files] of byFolder) {
     const book = files.filter((i) => IMAGE.test(i.mime ?? "")).length > BOOK_IMAGES && files.filter((i) => /\d/.test(path.basename(i.path ?? i.name))).length > BOOK_IMAGES;
-    const parts = Math.ceil(files.length / BATCH_TASK_FILES);
+    const parts = Math.ceil(files.length / (!book && files.some((i) => framed.has(i.id)) ? REGIONS_TASK_FILES : BATCH_TASK_FILES));
     const per = Math.ceil(files.length / parts);
     for (let k = 0; k < parts; k++) groups.push({ folder, files: files.slice(k * per, (k + 1) * per), book });
   }
@@ -254,6 +296,7 @@ function sortingTasks(tree: Tree, b: Batch, { name, persons, note, inputs }: { n
   const whoText = who.map((p) => `${[p.names[0]?.given, p.names[0]?.surname].filter(Boolean).join(" ")} [${p.id}]`).join(", ");
   const tasks: string[] = [];
   groups.forEach((g, k) => {
+    const regions = !g.book && g.files.some((i) => framed.has(i.id));
     const what = phrase(lang, "batch.what", {
       name,
       part: k + 1,
@@ -272,10 +315,11 @@ function sortingTasks(tree: Tree, b: Batch, { name, persons, note, inputs }: { n
         what,
         where: g.files.map((i) => i.id),
         why: [phrase(lang, phone ? "batch.why.phone" : "batch.why", { name, who: whoText || phrase(lang, "app.media.nobody") }), g.book ? phrase(lang, "batch.book") : "", note ? phrase(lang, "batch.note", { note }) : ""].filter(Boolean).join(" "),
-        doneWhen: phrase(lang, "batch.done"),
+        doneWhen: [phrase(lang, "batch.done"), regions ? phrase(lang, "task.regions.done") : ""].filter(Boolean).join("; "),
         subject: [...g.files.map((i) => i.id), ...who.map((p) => p.id)],
         state: "open",
         origin: APP_BATCH_ORIGIN,
+        ...(regions ? { regions: true } : {}),
       } as never,
       (tid) => `+${tid} task "sort ${g.files.length} file(s) of the batch ${name.slice(0, 40)}"`,
     );
@@ -356,7 +400,7 @@ export function phoneBatch(root: string, id: string, fresh: () => string): strin
  */
 export function filesSortedBySorts(root: string): Set<string> {
   const out = new Set<string>();
-  for (const s of listSorts(root)) if (s.state === "done") for (const id of s.files) out.add(id);
+  for (const s of listSorts(root)) if (s.state === "done" && (!s.what || s.what.includes("data"))) for (const id of s.files) out.add(id);
   return out;
 }
 
@@ -389,6 +433,7 @@ export function batchStatus(tree: Tree): Record<string, unknown>[] {
       refused: b.refused.length,
       ...(b.nested.length ? { nested: b.nested.length } : {}),
       sorted,
+      ...(b.what ? { what: b.what } : {}),
       ...(kept ? { kept: true } : {}),
       persons,
       tasks: b.tasks ?? [],
@@ -398,8 +443,8 @@ export function batchStatus(tree: Tree): Record<string, unknown>[] {
 }
 
 /**
- * What sorting a batch costs, for the app to say before it is sent: a task takes about BATCH_TASK_FILES files; what one
- * costs is the research's own past intake sessions (three or more), else a typical one. In an archive (or a research waiting for its agent) nothing is sorted.
+ * What sorting a batch costs, for the app to say before it is sent: a task takes about BATCH_TASK_FILES files
+ * (REGIONS_TASK_FILES with regions.auto on); what one costs is the research's own past intake sessions (three or more), else a typical one. In an archive (or a research waiting for its agent) nothing is sorted.
  */
 export function batchEstimate(tree: Tree): Record<string, unknown> | null {
   if (actsAsArchive(tree)) return null;
@@ -410,5 +455,5 @@ export function batchEstimate(tree: Tree): Record<string, unknown> | null {
     .map((s) => sessionCost(s.metrics)!);
   const past = costs.length >= 3;
   const perTask = past ? costs.reduce((a, b) => a + b, 0) / costs.length : 1;
-  return { filesPerTask: BATCH_TASK_FILES, perTask: Math.round(perTask * 100) / 100, currency: "USD", basis: past ? "past" : "typical" };
+  return { filesPerTask: withRegions(whatFor(tree, undefined)) ? REGIONS_TASK_FILES : BATCH_TASK_FILES, perTask: Math.round(perTask * 100) / 100, currency: "USD", basis: past ? "past" : "typical" };
 }

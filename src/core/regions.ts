@@ -20,6 +20,9 @@ import { displayName, lifespan } from "./people.ts";
 import { imageSizeOfFile } from "../image/index.ts";
 import { now, type Tree } from "./tree.ts";
 import { lookedAt } from "./regionslooked.ts";
+import { APP_BATCH_ORIGIN, readBatch } from "./batches.ts";
+import { listSorts, shownSort, SORT_FINAL } from "./sort.ts";
+import { withRegions } from "./sortwhat.ts";
 import { idOrder } from "./idorder.ts";
 
 export { REGIONS_ORIGIN };
@@ -546,6 +549,16 @@ export function findTasks(tree: Tree): Map<string, Task[]> {
   return out;
 }
 
+/** The files of intake tasks waiting or at work that get their frames there too (Task.regions), but of `but`. */
+function framedByTasks(tree: Tree, but?: string): Set<string> {
+  return new Set(tree.list<Task>("task").filter((t) => t.regions && t.id !== but && !t.retracted && liveState(t)).flatMap((t) => t.where));
+}
+
+/** The files a sort of the material queued or at work looks for frames on. */
+function framedBySorts(tree: Tree): Set<string> {
+  return new Set(listSorts(tree.root).filter((s) => withRegions(s.what) && !SORT_FINAL.includes(shownSort(s).state)).flatMap((s) => s.files));
+}
+
 export interface RegionsFind {
   task: string;
   state: "queued" | "running" | "done" | "dropped";
@@ -590,13 +603,14 @@ export interface FindPlan {
 /**
  * What a find of people and houses on these files would do (nothing written): the photos it takes, those it leaves out
  * by why — a photo with frames (unless its proposals are to be replaced: `replaceProposals`), no picture, too small,
- * one with a find already in the queue — and what its tasks would take (measured here, else REGIONS_MINUTES a photo,
+ * one with a find already in the queue (a sort or an intake task that looks for its frames is one too) — and what its tasks would take (measured here, else REGIONS_MINUTES a photo,
  * no price).
  */
 export function findPlan(tree: Tree, shared: string | undefined, raw: string[], how: { replaceProposals?: boolean } = {}): FindPlan {
   if (!raw.length) throw regionsRefused("material.body", "give the files (I…)", {});
   if (raw.length > REGIONS_MOST_FILES) throw regionsRefused("material.body", `at most ${REGIONS_MOST_FILES} files at once (${raw.length} given)`, { most: String(REGIONS_MOST_FILES) });
   const tasks = findTasks(tree);
+  const underWay = new Set([...framedByTasks(tree), ...framedBySorts(tree)]);
   const skipped: Partial<Record<FindSkip, number>> = {};
   const skip = (k: FindSkip) => (skipped[k] = (skipped[k] ?? 0) + 1);
   const photos: Input[] = [];
@@ -609,7 +623,7 @@ export function findPlan(tree: Tree, shared: string | undefined, raw: string[], 
     seen.add(i.id);
     if (!isPicture(i)) skip("notImage");
     else if (tooSmall(tree, shared, i)) skip("small");
-    else if ((tasks.get(i.id) ?? []).some(liveState)) skip("queued");
+    else if (underWay.has(i.id) || (tasks.get(i.id) ?? []).some(liveState)) skip("queued");
     else if (regionsOf(i).length && !how.replaceProposals) skip("has");
     else photos.push(i);
   }
@@ -667,29 +681,62 @@ export function createFindTask(tree: Tree, photos: Input[], next?: string): Task
 
 /**
  * The photos an agent may still look at for people and houses by itself (spec 199): pictures with no frame, no proposal
- * the person turned down, never looked at, big enough, with no find waiting — all else is the person's to ask for.
+ * the person turned down, never looked at, big enough, with no find waiting nor an intake task that frames them (but
+ * the task `of`) — all else is the person's to ask for.
  */
-export function framesMissing(tree: Tree, shared: string | undefined, files: readonly Input[]): Input[] {
+export function framesMissing(tree: Tree, shared: string | undefined, files: readonly Input[], of?: string): Input[] {
   const tasks = findTasks(tree);
+  const others = framedByTasks(tree, of);
   const looked = lookedAt(tree, tasks);
   return files.filter(
-    (i) => !i.retracted && isMaterial(i) && isPicture(i) && !regionsOf(i).length && !i.regionsProposed?.length && !(tasks.get(i.id) ?? []).some(liveState) && !looked(i) && !tooSmall(tree, shared, i),
+    (i) => !i.retracted && isMaterial(i) && isPicture(i) && !regionsOf(i).length && !i.regionsProposed?.length && !others.has(i.id) && !(tasks.get(i.id) ?? []).some(liveState) && !looked(i) && !tooSmall(tree, shared, i),
+  );
+}
+
+/** So many files an intake task takes at most when its photos get their frames too (spec 199). */
+export const REGIONS_TASK_FILES = 12;
+
+/** The files an intake task made now would have frames to propose on: framesMissing, but those a sort looks at. */
+export function framesToAsk(tree: Tree, shared: string | undefined, files: readonly Input[]): Input[] {
+  const sorting = framedBySorts(tree);
+  return framesMissing(tree, shared, files).filter((i) => !sorting.has(i.id));
+}
+
+/** The files of batches the person asked to be sorted alone (Batch.what without regions), while their task is at it. */
+function dataAlone(tree: Tree): Set<string> {
+  const files = new Set(tree.list<Task>("task").filter((t) => t.origin === APP_BATCH_ORIGIN && !t.regions && !t.retracted && liveState(t)).flatMap((t) => t.where));
+  const said = new Map<string, boolean>();
+  return new Set(
+    [...files].filter((id) => {
+      const b = tree.get<Input>(id)?.batch;
+      if (!b) return false;
+      if (!said.has(b)) said.set(b, ((what) => !!what && !withRegions(what))(readBatch(tree.root, b)?.what));
+      return said.get(b)!;
+    }),
   );
 }
 
 /**
- * regions.auto on (spec 188 K2.2): the files just sorted as photos get a find — those framesMissing says, REGIONS_PER_TASK a task, at the end of the queue. Off, in an archive or a research waiting for its agent:
- * nothing. The caller holds the tree's lock.
+ * regions.auto on (spec 188 K2.2): the files just sorted as photos get a find — those framesToAsk says, not those of a
+ * batch asked to be sorted alone —, REGIONS_PER_TASK a task, at the end of the queue. In an archive or a research
+ * waiting for its agent: nothing. The caller holds the tree's lock.
  */
 export function autoFind(tree: Tree, shared: string | undefined, sorted: Input[]): Task[] {
   if (actsAsArchive(tree)) return [];
-  const photos = framesMissing(tree, shared, sorted);
+  const alone = dataAlone(tree);
+  const photos = framesToAsk(tree, shared, sorted.filter((i) => !alone.has(i.id)));
   const out: Task[] = [];
   for (let n = 0; n < photos.length; n += REGIONS_PER_TASK) out.push(createFindTask(tree, photos.slice(n, n + REGIONS_PER_TASK)));
   return out;
 }
 
-/** The frames of a photo in lines, for a person or an agent reading strom input show, material show, the brief. */
+/** An intake task that was to frame its photos is done: those it sorted as photos and never looked at get a find. */
+export function framesLeft(tree: Tree, shared: string | undefined, t: Task): Task[] {
+  if (!t.regions) return [];
+  const files = t.where.map((id) => (/^I\d{4,}$/u.test(id) ? tree.get<Input>(id) : undefined)).filter((i): i is Input => !!i && i.type === "input");
+  return autoFind(tree, shared, files.filter((i) => !i.hidden && (i.sorted ? i.sorted.as === "photo" : i.kind === "photo")));
+}
+
 /**
  * How many people and houses the frames show: a person's head and their figure are two frames of one person, so the
  * people are counted by their heads (figures without a head besides) — what a find is checked by, never the frames.
@@ -732,11 +779,11 @@ export function regionLines(tree: Tree, i: Input): string[] {
  * Whom a photo is of, by name (its people, those it is placed at) and what it says of itself — what an agent finding
  * the people on it may suggest a person from (never from a face): lines of the brief of a find.
  */
-export function regionsContext(tree: Tree, i: Input): string[] {
+export function regionsContext(tree: Tree, i: Input, o: { known?: boolean } = {}): string[] {
   const people = materialPersons(tree, i).map((id) => tree.get<Person>(id)).filter((p): p is Person => !!p && p.type === "person" && !p.retracted);
   const houses = (i.houses ?? []).map((h) => tree.get<House>(h)).filter((h): h is House => !!h && h.type === "house" && !h.retracted);
   return [
-    people.length ? `whom it is of (suggestPersonId only from these or the title, a note, the date — never from a face): ${people.map((p) => `${p.id} ${displayName(p)}${lifespan(p) ? ` (${lifespan(p)})` : ""}`).join("; ")}` : "whom it is of: nobody said — suggest nobody",
+    people.length ? `whom it is of (suggestPersonId only from these or the title, a note, the date — never from a face): ${people.map((p) => `${p.id} ${displayName(p)}${lifespan(p) ? ` (${lifespan(p)})` : ""}`).join("; ")}` : o.known ? "" : "whom it is of: nobody said — suggest nobody",
     houses.length ? `the houses it is of: ${houses.map((h) => `${h.id} ${h.house}${h.name ? ` (${h.name})` : ""}`).join("; ")}` : "",
     i.title ? `its title: ${i.title}` : "",
     i.date ? `its date: ${i.date}` : "",

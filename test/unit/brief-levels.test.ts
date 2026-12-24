@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import "../../src/commands/index.ts";
-import { assetPath, CENSUS_CONDITIONS, HOUSE_CONDITIONS, STORY_CONDITIONS, HOUSE_TAKEOVER, methodFor, methodPage, METHOD_CONDITIONS, METHOD_LINKS } from "../../src/core/assets.ts";
+import { assetPath, CENSUS_CONDITIONS, FRAMES_CONDITION, HOUSE_CONDITIONS, STORY_CONDITIONS, HOUSE_TAKEOVER, methodFor, methodPage, METHOD_CONDITIONS, METHOD_LINKS } from "../../src/core/assets.ts";
 import { commandSheet } from "../../src/brief/sheet.ts";
 import { TASK_LEVELS } from "../../src/core/model.ts";
 import { guideText } from "../../src/commands/guide.ts";
@@ -15,7 +15,7 @@ const sheet = (level: string) => commandSheet(level, { connectors: [{ name: "exa
 const line = (text: string, command: string) => text.split("\n").find((l) => l.startsWith(`  strom ${command} `)) ?? "";
 
 test("method pages: every mark names levels or conditions, is closed, and none nests", () => {
-  const known = new Set<string>([...TASK_LEVELS, METHOD_LINKS, ...METHOD_CONDITIONS, ...CENSUS_CONDITIONS, ...HOUSE_CONDITIONS, ...STORY_CONDITIONS]);
+  const known = new Set<string>([...TASK_LEVELS, METHOD_LINKS, ...METHOD_CONDITIONS, ...CENSUS_CONDITIONS, ...HOUSE_CONDITIONS, ...STORY_CONDITIONS, FRAMES_CONDITION]);
   for (const file of fs.readdirSync(assetPath("method")).filter((f) => f.endsWith(".md"))) {
     let open = false;
     for (const l of fs.readFileSync(assetPath("method", file), "utf8").split("\n")) {
@@ -312,4 +312,11 @@ test("the brief says a search that found something is recorded after its source,
   }
   for (const level of ["link", "verify", "enrich", "locate"])
     assert.match(line(sheet(level), "search add"), /— found: in this order — strom source add … → strom search add … --result found --found <S…> \(in a batch source add … #s, then --found @s\)$/u, level);
+});
+
+test("the frames of an intake task's photos (spec 199): its part only for a task that has them", () => {
+  const part = /## People and houses on the photos of this task/u;
+  assert.match(methodFor("intake", [FRAMES_CONDITION]), part);
+  assert.doesNotMatch(methodFor("intake", []), part);
+  assert.doesNotMatch(methodFor("link", [FRAMES_CONDITION]), part);
 });

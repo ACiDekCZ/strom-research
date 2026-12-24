@@ -23,8 +23,8 @@ import { settledClaim } from "../core/labels.ts";
 import { parseYears } from "../core/years.ts";
 import { langName } from "../core/lang.ts";
 import { dateYears } from "../core/gdate.ts";
-import { HOUSE_TAKEOVER, methodFor, METHOD_HOUSE, METHOD_LINKS, METHOD_REGIONS } from "../core/assets.ts";
-import { isRegionsTask, regionLines, regionsContext } from "../core/regions.ts";
+import { FRAMES_CONDITION, HOUSE_TAKEOVER, methodFor, METHOD_HOUSE, METHOD_LINKS, METHOD_REGIONS } from "../core/assets.ts";
+import { isPicture, isRegionsTask, regionLines, regionsContext } from "../core/regions.ts";
 import { houseRows, houseWork } from "../core/houses.ts";
 import { appHouseKey } from "../core/streets.ts";
 import { houseBrief } from "../core/houseauto.ts";
@@ -1297,6 +1297,8 @@ export function buildBrief(
 
   // a find of people and houses on photos (spec 188): the photos alone, their frames and whom they are of
   const regionsOwn = !!task && isRegionsTask(task);
+  // an intake task that proposes the frames of its photos too (spec 199): whom each is of, the method's part of it
+  const framesToo = !!task?.regions && !regionsOwn;
   // the material of an intake task: shown with it, and what it names brings the lessons of its families
   const inputs = [...new Set([...(task?.subject ?? []), ...(task?.where ?? [])])]
     .map((id) => (/^I\d{4,}$/.test(id) ? tree.get<Input>(id) : undefined))
@@ -1409,7 +1411,7 @@ export function buildBrief(
             i.text ? `text:\n${i.text}` : small ? `text:\n${small}` : "",
             ...regionLines(tree, i),
             // a find of people and houses (spec 188): whom the photo is of, by name — what a suggestion may come from
-            ...(regionsOwn ? regionsContext(tree, i) : []),
+            ...(regionsOwn || (framesToo && isPicture(i)) ? regionsContext(tree, i, { known: framesToo }) : []),
           ].filter(Boolean).join("\n");
         }),
         // whom the names read on it are matched to first (spec 137 K2.2): the people it was sent for, its list's
@@ -1767,6 +1769,7 @@ export function buildBrief(
   // agent propose them — nothing else of them
   const censusNow = new Settings(tree.env, {}).census(tree.config);
   const censusTask = !!task && forCensus(task) && censusNow;
+  if (framesToo) conditions.push(FRAMES_CONDITION);
   if (censusTask) conditions.push("census");
   else if (!censusNow) conditions.push("census-off");
   // the tasks of houses (spec 030): their page, the part of their work — a research of the person's taken over, a

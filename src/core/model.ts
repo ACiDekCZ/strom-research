@@ -968,6 +968,11 @@ export interface Task extends BaseRecord {
    * as read by it (core/review.ts rereadsTaken). Optional: an older strom keeps it (it found the model in the text).
    */
   model?: string;
+  /**
+   * An intake task whose photos get the frames of their people and houses in the same session (spec 199: the person's
+   * regions.auto, or `what` of its batch). Optional: an older strom keeps it and sorts the files alone.
+   */
+  regions?: true;
   /** Put aside because the research is an archive: back in the queue when work with an agent is switched on. */
   heldBy?: "archive";
   /** What it was when the archive put it aside, when it was not open: waiting for the user — waiting again after. */

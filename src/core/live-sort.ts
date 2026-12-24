@@ -180,7 +180,7 @@ export class AppSorts {
     });
   }
 
-  /** POST /material/sort {ids, text}: checked, refused or queued as the person's. */
+  /** POST /material/sort {ids, text, what?}: checked, refused or queued as the person's. */
   private post(req: http.IncomingMessage, res: http.ServerResponse, origin: string | undefined): void {
     if (!origin) {
       req.resume();
@@ -196,9 +196,9 @@ export class AppSorts {
         if (!accepts || (!accepts.ready && NO_AGENT.has(String(accepts.why)))) return this.json(res, 404, refusal("this research sorts no material", "sort.none", accepts ? { why: String(accepts.why) } : {}));
         if (!accepts.ready) return this.json(res, 503, { ...refusal(`no reader can start now (${accepts.why})`, "sort.not-ready", { why: String(accepts.why) }), ...(accepts.resets ? { resets: accepts.resets } : {}), retry: RETRY });
         if (!body) return this.json(res, 400, refusal(`the body: a JSON object of at most ${BODY_MAX / 1024} KB`, "material.body"));
-        let ask: { files: string[]; text: string };
+        let ask: ReturnType<typeof checkSortAsk>;
         try {
-          ask = checkSortAsk(tree, { ids: body.ids, text: body.text }, SORT_RUN_MOST_FILES);
+          ask = checkSortAsk(tree, { ids: body.ids, text: body.text, what: body.what }, SORT_RUN_MOST_FILES);
         } catch (e) {
           if (!(e instanceof StromError)) throw e;
           return this.json(res, e.code === "material.file" ? 404 : 400, refusal(e.message, e.code ?? "material.body", e.params ?? {}));
