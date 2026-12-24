@@ -45,12 +45,12 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   tylko człowiek w terminalu; powrót: `strom config unset run.gate`. O nieustawiony warunek strom pyta jak dotąd.
   Odnośnik z aplikacji otwiera terminal, który podaje, ile przebiegów jednego drzewa może teraz działać naraz, i pyta
   przed zwiększeniem. Telefon ani agent nigdy nie zwiększa tej liczby.
-- **Drobne poprawki:** polecenie zapisujące nie kończy się już czasem błędem, gdy obok czytelnik skanów zapisuje swój
-  raport; na wolne archiwum strom czeka, dopóki ono wysyła, a o ucięty obraz prosi jeszcze raz; kontrola w `strom
-  doctor`, która się nie powiedzie, jest zgłaszana, a pozostałe działają dalej; listy zachowują kolejność numerów
-  także powyżej 9999; `strom run` po zakończeniu sesji mówi, co jeszcze trwa; `live.log` mówi, na co poszedł czas
-  wysyłania; w systemie macOS strom rozpoznaje folder ze znakami diakrytycznymi w nazwie także wtedy, gdy system nie
-  podaje języka.
+- **Drobne poprawki:** Codexowi jako czytelnikowi skanów nie odmawia się już zapisania raportu, więc opłacone czytanie
+  nie przepada; polecenie zapisujące nie kończy się już czasem błędem, gdy obok czytelnik skanów zapisuje swój raport;
+  na wolne archiwum strom czeka, dopóki ono wysyła, a o ucięty obraz prosi jeszcze raz; kontrola w `strom doctor`,
+  która się nie powiedzie, jest zgłaszana, a pozostałe działają dalej; listy zachowują kolejność numerów także powyżej
+  9999; `strom run` po zakończeniu sesji mówi, co jeszcze trwa; `live.log` mówi, na co poszedł czas wysyłania; w
+  systemie macOS strom rozpoznaje folder ze znakami diakrytycznymi w nazwie także wtedy, gdy system nie podaje języka.
 
 ## 1.46.0
 

@@ -42,11 +42,12 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   vede `strom config unset run.gate`. Na nenastavenou podmínku se strom ptá jako dosud. Odkaz z aplikace otevře
   terminál, který řekne, kolik běhů v jednom rodokmenu smí běžet teď, a před zvýšením se zeptá. Telefon ani agent
   počet nikdy nezvýší.
-- **Drobné opravy:** zapisující příkaz už občas neselže, když vedle něj čtenář snímků zapisuje svou zprávu; na pomalý
-  archiv se čeká, dokud posílá, a o useknutý snímek se požádá ještě jednou; kontrola, která ve `strom doctor` selže,
-  se ohlásí a ostatní doběhnou; seznamy drží pořadí podle čísel i nad 9999; `strom run` po konci sezení říká, co se
-  ještě děje; `live.log` říká, kam šel čas odeslání; na macOS strom pozná složku s diakritikou v názvu, i když od
-  systému nedostane jazyk.
+- **Drobné opravy:** Codexu jako čtenáři snímků se už neodmítá zápis zprávy, takže zaplacené čtení nepřijde nazmar;
+  zapisující příkaz už občas neselže, když vedle něj čtenář snímků zapisuje svou zprávu; na pomalý archiv se čeká,
+  dokud posílá, a o useknutý snímek se požádá ještě jednou; kontrola, která ve `strom doctor` selže, se ohlásí a
+  ostatní doběhnou; seznamy drží pořadí podle čísel i nad 9999; `strom run` po konci sezení říká, co se ještě děje;
+  `live.log` říká, kam šel čas odeslání; na macOS strom pozná složku s diakritikou v názvu, i když od systému
+  nedostane jazyk.
 
 ## 1.46.0
 

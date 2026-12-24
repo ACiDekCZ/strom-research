@@ -109,7 +109,7 @@ test("a session asked to finish (strom session finish): its agent is told at eac
 test("resuming an agent to write down what it found: its own session, the same sandbox", () => {
   assert.deepEqual(codexResumeArgs("abc", { cwd: "/t", shared: "/s", model: "gpt-5" }), [
     "exec", "resume", "--json", "--skip-git-repo-check",
-    "-c", 'sandbox_mode="workspace-write"', "-c", "sandbox_workspace_write.network_access=true", "-c", `sandbox_workspace_write.writable_roots=${JSON.stringify([path.join("/t", ".git"), "/s"])}`,
+    "-c", 'sandbox_mode="workspace-write"', "-c", 'approval_policy="never"', "-c", "sandbox_workspace_write.network_access=true", "-c", `sandbox_workspace_write.writable_roots=${JSON.stringify([path.join("/t", ".git"), "/s"])}`,
     "--model", "gpt-5", "abc", "-",
   ]);
   assert.deepEqual(codexResumeArgs("abc", { cwd: "/t", permissions: "full" }), ["exec", "resume", "--json", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox", "abc", "-"]);
