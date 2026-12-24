@@ -30,10 +30,10 @@ register(
       return {
         text: lines(
           gates.length ? table(gates.map((g) => [g.name === setName ? `${g.name} ◀ run.gate${set !== setName ? ` (${set})` : ""}` : g.name, g.manifest.title ?? "", g.manifest.command.join(" ")])) : ui(lang, "ui.gate.none"),
-          set ? ui(lang, "ui.gate.asked", { gate: set }) : ui(lang, "ui.gate.unset"),
+          set ? ui(lang, "ui.gate.asked", { gate: set }) : ui(lang, ctx.settings.runGateOff() ? "ui.gate.off" : "ui.gate.unset"),
           ui(lang, "ui.gate.folder", { folder: ctx.display(gatesDir(s)) }),
         ),
-        data: { folder: gatesDir(s), gate: set ?? null, gates: gates.map((g) => ({ name: g.name, title: g.manifest.title, command: g.manifest.command, dir: g.dir })) },
+        data: { folder: gatesDir(s), gate: set ?? null, ...(ctx.settings.runGateOff() ? { off: true } : {}), gates: gates.map((g) => ({ name: g.name, title: g.manifest.title, command: g.manifest.command, dir: g.dir })) },
       };
     },
   },
@@ -48,7 +48,7 @@ register(
       // a cap that is no cap is said set up or not
       if (name) checkGateSpec(name);
       const s = shared(ctx);
-      if (!name) throw new StromError("no gate named and none set", { hint: "strom gate list — strom gate test <name>" });
+      if (!name) throw new StromError("no gate named and none set", { hint: `${ctx.settings.runGateOff() ? "the gate is switched off (run.gate off) — " : ""}strom gate list — strom gate test <name>` });
       const gate = loadGate(s, name);
       const tree = ctx.hasTree() ? ctx.tree() : undefined;
       const agent = ctx.settings.agent(tree?.config).value;

@@ -98,14 +98,16 @@ export async function asks(ctx: Context, lang: string, root: string, what: strin
  * question is turned on again. Still asked: a question that says a price in money (`priced`), an agent's or a script's
  * own command (only the person in their terminal), and all the rest (consents, deletions, the gate of strom run).
  */
-export async function asksToStart(ctx: Context, lang: string, root: string, what: string, note?: string, suggested = true, priced = false): Promise<boolean> {
+export async function asksToStart(ctx: Context, lang: string, root: string, what: string, note?: string, suggested = true, priced = false, unwatched = false): Promise<boolean> {
+  // work on the queue with the condition switched off by the person (run.gate off, B088): their yes to its use, said in one line
+  const off = unwatched && !priced && ctx.interactive && !isAgent(ctx.env);
   // a device's preview (spec 094 K3.15): a price in money stays the terminal's, run.confirm no starts at once, else the
   // device asks this question itself
-  if (ctx.devicePreview) throw new DevicePreview(priced ? { kind: "computer", why: "price" } : startsUnasked(ctx) ? { kind: "started" } : { kind: "ask", what, note: noteLines(note) });
-  if (!startsUnasked(ctx, priced)) return asks(ctx, lang, root, what, note, suggested);
+  if (ctx.devicePreview) throw new DevicePreview(priced ? { kind: "computer", why: "price" } : startsUnasked(ctx) || off ? { kind: "started" } : { kind: "ask", what, note: noteLines(note) });
+  if (!startsUnasked(ctx, priced) && !off) return asks(ctx, lang, root, what, note, suggested);
   const name = Tree.open(root, ctx.env).config.name;
   const said = what.trim().replace(/[.:]$/u, "");
-  ctx.io.stdout((ctx.deviceYes ? deviceYesLine(ctx.deviceYes, lang, said, name) : translator(lang)("ui.link.noconfirm", { what: said, name })) + "\n");
+  ctx.io.stdout((ctx.deviceYes ? deviceYesLine(ctx.deviceYes, lang, said, name) : translator(lang)(startsUnasked(ctx) ? "ui.link.noconfirm" : "ui.link.unwatched", { what: said, name })) + "\n");
   return true;
 }
 
@@ -730,7 +732,7 @@ export async function workRun(ctx: Context, run: Run, lang: string, root: string
   const queue = taskQueue(tree, { strategy: ctx.settings.strategy(tree.config), ...RUN_TURNS }).filter((x) => !held.has(x.id) && takes(x));
   if (!queue.length) return stop(ctx, t("ui.link.work.empty"));
   let tasks = what === "tasks" ? (n ?? LINK_WORK_DEFAULT) : undefined;
-  if (what === "loop" && !ctx.settings.runGate()) {
+  if (what === "loop" && !ctx.settings.runGate() && !ctx.settings.runGateOff()) {
     // automatic work only under a gate of the person's: none set, not started — n tasks, the gate as in the settings, or nothing
     out(ctx, t("ui.link.work.nogate"));
     const i = await ctx.choose(t("ui.link.work.instead"), [{ label: t("ui.link.work.instead.tasks") }, { label: t("ui.link.work.instead.gate") }], 2, { back: t("ui.link.work.instead.none") });
@@ -748,7 +750,7 @@ export async function workRun(ctx: Context, run: Run, lang: string, root: string
       const { chooseGate } = await import("./menu-settings.ts");
       await chooseGate(ctx, run, lang, root);
       ctx.settings.reload();
-      if (!ctx.settings.runGate()) return stop(ctx, t("ui.link.work.gate.still"));
+      if (!ctx.settings.runGate() && !ctx.settings.runGateOff()) return stop(ctx, t("ui.link.work.gate.still"));
     }
   }
   const fresh = Tree.open(root, ctx.env);
@@ -768,10 +770,27 @@ export async function workRun(ctx: Context, run: Run, lang: string, root: string
     t("ui.link.cost"),
   );
   const said = tasks !== undefined ? t("ui.link.what.work.tasks", { n: tasks }) : t("ui.link.what.work.loop");
-  if (!(await asksToStart(ctx, lang, root, said, note, false))) return false;
+  if (!(await asksToStart(ctx, lang, root, said, note, false, false, ctx.settings.runGateOff()))) return false;
   out(ctx, t("ui.link.work.stop"));
   const of = [...(line ? ["--research", line.id] : []), ...(chosen ? chosen.args : [])];
   return (await run(tasks !== undefined ? ["run", ...of, "--tasks", String(tasks)] : ["run", ...of, "--loop"])) === 0;
+}
+
+/**
+ * How many runs of the agent work at once in one tree, raised from the Strom app (link runs, B087): today's limit, the
+ * new one and what it costs, set (run.parallel) only on the person's yes in their own terminal — asked always, whatever
+ * run.confirm and run.gate say; an agent or a script gets the command for a person. No more than today: only said.
+ */
+export async function runsLimit(ctx: Context, run: Run, lang: string, max: number): Promise<boolean> {
+  const t = translator(lang);
+  ctx.settings.reload();
+  const now = ctx.settings.number("run.parallel", undefined, DEFAULT_RUN_PARALLEL);
+  if (max <= now) return stop(ctx, t("ui.link.runs.same", { now }));
+  if (!ctx.interactive || isAgent(ctx.env) || ctx.deviceYes) return stop(ctx, t("ui.link.runs.person", { max }));
+  if (!(await ctx.confirm(t("ui.link.runs.ask", { now, max }), false))) return false;
+  if ((await run(["config", "set", "run.parallel", String(max)], true)) !== 0) return false;
+  out(ctx, t("ui.link.runs.done", { max }));
+  return true;
 }
 
 /** What a link work asks this run alone to work with (spec 181): each left out as by default. */
@@ -839,7 +858,7 @@ async function workOn(ctx: Context, run: Run, lang: string, root: string, tree: 
     gate ? t("ui.link.work.gate.once", { gate }) : t("ui.link.work.gate.none"),
     t("ui.link.cost"),
   );
-  if (!(await asksToStart(ctx, lang, root, t("ui.link.what.work.picked", { n: open.length }), note, false))) return false;
+  if (!(await asksToStart(ctx, lang, root, t("ui.link.what.work.picked", { n: open.length }), note, false, false, ctx.settings.runGateOff()))) return false;
   out(ctx, t("ui.link.work.stop"));
   return (await run(["run", ...(chosen ? chosen.args : []), "--task", open.map((x) => x.id).join(",")])) === 0;
 }
