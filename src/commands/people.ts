@@ -46,7 +46,7 @@ import { isAgent } from "../core/which.ts";
 import { UI, ui, type UIKey } from "../cli/ui.ts";
 import { eventName, humanDate, humanDay, humanPlace, statusName } from "../cli/human.ts";
 import { removedBySync } from "../core/sync.ts";
-import { changedPerson, checkCited, FACT_PARTS, factChanges, nameRef, ownerOf, personChangedFact, primaryVerdict, proposeFact, proposedLine, proposeName, proposePrimary, proposeRetract, proposeSex, researchChangedFact, revertImported, sexRef, verdictOf } from "../core/origin.ts";
+import { changedPerson, checkCited, FACT_PARTS, factChanges, nameRef, onlyFills, ownerOf, personChangedFact, primaryVerdict, proposeFact, proposedLine, proposeName, proposePrimary, proposeRetract, proposeSex, researchChangedFact, revertImported, sexRef, verdictOf } from "../core/origin.ts";
 import { idOrder } from "../core/idorder.ts";
 
 function list(v: unknown): string[] {
@@ -1212,6 +1212,8 @@ register(
           : before.confirmed
             ? ({ kind: "propose", as: "user", why: "user" } as const)
             : verdictOf(tree, before.origin, changed, before.citations, { cite, decidePerson: ctx.settings.hypothesesDecide(tree.config) === "person" });
+        // more of the user's fact on a record, nothing of theirs changed: no question (B091)
+        if (v.kind === "propose" && v.as === "user" && cite && onlyFills(tree, owner, before, parts, [cite])) return editEvent(tree, id, { ...parts, ...rest, mark: (b, n) => researchChangedFact(tree, b, n, cite) }, reason);
         if (v.kind !== "propose") return editEvent(tree, id, { ...parts, ...rest, mark: (b, n) => researchChangedFact(tree, b, n, cite) }, reason);
         // not the agent's to change: proposed, the rest of the edit (an age, a witness, a note) written as ever
         const x = proposeFact(tree, id, parts, v.as, { cite, reason });

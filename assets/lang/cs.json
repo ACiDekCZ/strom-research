@@ -816,6 +816,7 @@
   "ui.wait.conflict.take.archive": "Převzít hodnotu Archivu Stromu",
   "ui.wait.conflict.open": "Nechat otevřený",
   "ui.conflict.deletedSince": "v aplikaci Strom mezitím smazáno",
+  "ui.conflict.changedAgain": "v aplikaci Strom mezitím změněno znovu",
   "ui.conflict.putBack": "v aplikaci Strom vráceno zpět",
   "ui.conflict.sent": "úprava z {earlier} × úprava z {later}",
   "ui.conflict.device.earlier": "dřívějšího poslání",

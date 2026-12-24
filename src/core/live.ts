@@ -1466,7 +1466,7 @@ import { archivesFile } from "./terms.ts";
 import { keyFile } from "./seal.ts";
 import { claudeInChromeWatch } from "./browser.ts";
 import { HeadWatch } from "./headwatch.ts";
-import { withSendClient, adoptedAt, notWrittenList, adoptedEmpty, adoptionWait, noteAdoptAsked, markSentAgain, undoneSend, undoneSince, failReceived, inboxTrees, markAdopted, noteAdoptFailed, noteNothingSent, pendingAdoption, receiveAdopted, receivedAll, receivedPending, receiveTree, recentSends, refuseReceived, stampAppVersion, syncConflicts, PLAN_PARTS, SYNC_INBOX, SYNC_MAX_BYTES, namesOf, type Change, type MediaWritten, type NotWritten, type SyncRemoved, type PlanTimes, type ReceiveTimes, type Skipped } from "./sync.ts";
+import { withSendClient, writtenCount, adoptedAt, notWrittenList, adoptedEmpty, adoptionWait, noteAdoptAsked, markSentAgain, undoneSend, undoneSince, failReceived, inboxTrees, markAdopted, noteAdoptFailed, noteNothingSent, pendingAdoption, receiveAdopted, receivedAll, receivedPending, receiveTree, recentSends, refuseReceived, stampAppVersion, syncConflicts, PLAN_PARTS, SYNC_INBOX, SYNC_MAX_BYTES, namesOf, type Change, type MediaWritten, type NotWritten, type SyncRemoved, type PlanTimes, type ReceiveTimes, type Skipped } from "./sync.ts";
 import { isArchive, isDemo, modeOf, settleArchive } from "./mode.ts";
 import { actsAsArchive, kindOf, settleWaiting, stateOf } from "./state.ts";
 import { listEstimate, listTaskListed, listTaskPart } from "./applists.ts";
@@ -6870,7 +6870,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     child.on("close", (code) => {
       clearTimeout(timer);
       clock.child = performance.now() - started;
-      let data: { input?: string | null; changes?: Change[]; message?: string; code?: string; params?: Record<string, string>; skipped?: Skipped[]; applied?: { do: string; id: string; before?: unknown }[]; media?: MediaWritten[]; removed?: SyncRemoved[]; waiting?: string[]; keptByDecision?: string[]; missing?: { id: string; count: number; of: number }; retracted?: string[]; appNotWritten?: NotWritten[]; phases?: Record<string, number>; phaseParts?: Record<string, Record<string, number>>; plans?: number; planParts?: PlanTimes } = {};
+      let data: { input?: string | null; changes?: Change[]; again?: number; message?: string; code?: string; params?: Record<string, string>; skipped?: Skipped[]; applied?: { do: string; id: string; before?: unknown }[]; media?: MediaWritten[]; removed?: SyncRemoved[]; waiting?: string[]; keptByDecision?: string[]; missing?: { id: string; count: number; of: number }; retracted?: string[]; appNotWritten?: NotWritten[]; phases?: Record<string, number>; phaseParts?: Record<string, Record<string, number>>; plans?: number; planParts?: PlanTimes } = {};
       try {
         data = JSON.parse(out) as typeof data;
       } catch {
@@ -6943,8 +6943,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           reply(200, {
             ok: true,
             inbox: false,
-            changes: count ?? sent.changes,
-            applied: changes.filter((c) => c.action !== "pick" && c.action !== "report").length - (data.skipped?.length ?? 0),
+            // neither what is kept nor a question open already is a change it brought (`applied`: those written)
+            changes: Math.max(0, (count ?? sent.changes) - changes.filter((c) => c.kept).length - (data.again ?? 0)),
+            applied: writtenCount(changes, data.skipped?.length ?? 0, data.again),
             // the people and sources it brought, under the IDs the research gave them (the app's xref → P…, S…): the app
             // keeps them as their REFN, its next send names them so (as an adoption's answer does)
             ...idsOf(data.applied ?? [], receivedAll(root).find((r) => r.intake === sent.intake)?.known),

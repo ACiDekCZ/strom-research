@@ -48,6 +48,7 @@ import { now, typeOfId, type Tree } from "./tree.ts";
 import { settleProposals } from "./proposalsettle.ts";
 import { joinIds, mergedAway } from "./originalids.ts";
 import { nameStatusAfter, refuseConfirmedName, usersName, withNameStatus } from "./namestatus.ts";
+import { parentsHeld } from "./heldparents.ts";
 
 /** Kinds that only make sense on a couple (a reader drops them on a person). */
 const FAMILY_ONLY = new Set(["MARR", "MARB", "MARC", "MARL", "MARS", "DIV", "DIVF", "ANUL", "ENGA"]);
@@ -538,6 +539,12 @@ export function editFamily(tree: Tree, familyId: string, edit: FamilyEdit, reaso
     }
     if (edit.remove) {
       const was = next.partners.includes(edit.remove) || next.children.some((c) => c.person === edit.remove);
+      if (!tree.personWrites && parentsHeld(tree, edit.remove, familyId))
+        throw new UsageError(`the user gave ${edit.remove} the parents of ${familyId} in the Strom app: an agent does not take the child out of it`, {
+          hint: `a record that names other parents: a hypothesis the user decides — strom hypothesis add "whose child is ${edit.remove}" --about ${edit.remove} …, then strom hypothesis propose; and tell the user in a sentence`,
+          code: "family.held",
+          params: { person: edit.remove, family: familyId },
+        });
       if (!was) throw new UsageError(`${edit.remove} is not in ${familyId}`);
       next.partners = next.partners.filter((p) => p !== edit.remove);
       delete next.husb;

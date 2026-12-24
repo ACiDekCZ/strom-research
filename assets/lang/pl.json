@@ -816,6 +816,7 @@
   "ui.wait.conflict.take.archive": "Przyjęcie wartości z Archiwum Strom",
   "ui.wait.conflict.open": "Pozostaw otwartą",
   "ui.conflict.deletedSince": "tymczasem usunięto w aplikacji Strom",
+  "ui.conflict.changedAgain": "tymczasem ponownie zmieniono w aplikacji Strom",
   "ui.conflict.putBack": "przywrócono w aplikacji Strom",
   "ui.conflict.sent": "zmiana z {earlier} × zmiana z {later}",
   "ui.conflict.device.earlier": "wcześniejszego wysłania",

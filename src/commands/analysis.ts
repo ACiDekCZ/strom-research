@@ -57,6 +57,7 @@ import { hypothesisPeople } from "../core/directions.ts";
 import { keepConflict } from "../core/sourceretract.ts";
 import { applyConflict, applyOffer } from "../core/conflictapply.ts";
 import { BIG_BRANCH, branchJoined } from "../core/kin.ts";
+import { parentsHeld } from "../core/heldparents.ts";
 
 function written(tree: Tree): string {
   return lines(...tree.written.map((o) => opLine(tree, o)));
@@ -1296,7 +1297,8 @@ register(
       if (byAgent && chosen && !actsAsArchive(tree))
         for (const l of chosen.links ?? []) {
           const o = moveOffer(tree, l);
-          if (!o) continue;
+          // the parents the user gave the child in the Strom app: never changed by an agent, the offer waits for the user
+          if (!o || parentsHeld(tree, o.person, o.from)) continue;
           try {
             agentMoved.push(moveByDecision(tree, h, { person: o.person, to: o.to, from: o.from }, `${id} decided for ${chosen.label} by the agent${reason ? `: ${reason}` : ""}`, true));
           } catch (e) {
