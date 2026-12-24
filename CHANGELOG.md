@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.47.0
 
-*In preparation: the betas up to 1.47.0-beta.1. The section is complete with the release.*
+*In preparation: the betas up to 1.47.0-beta.2. The section is complete with the release.*
 
 - **The agent decides the tasks to look at again:** when a change of the tree may have left a task without sense, the
   agent now keeps, rewords, drops or merges it itself, with its reason, and every such decision can be undone, in

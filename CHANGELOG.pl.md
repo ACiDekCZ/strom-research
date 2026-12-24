@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.47.0
 
-*W przygotowaniu: bety do 1.47.0-beta.1. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.47.0-beta.2. Sekcja będzie kompletna z wydaniem.*
 
 - **O zadaniach do ponownej oceny decyduje agent:** gdy zmiana w drzewie mogła odebrać zadaniu sens, agent sam je
   teraz zostawia, przeformułowuje, porzuca lub scala, podaje powód, a każdą taką decyzję można cofnąć, w `strom task

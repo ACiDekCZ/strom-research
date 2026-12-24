@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.47.0
 
-*Připravuje se: bety do 1.47.0-beta.1. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.47.0-beta.2. Oddíl bude úplný s vydáním.*
 
 - **Úkoly k přehodnocení rozhoduje agent:** když změna ve stromu mohla úkolu vzít smysl, agent ho teď sám ponechá,
   přeformuluje, zahodí nebo sloučí, uvede důvod a každé takové rozhodnutí jde vrátit, ve `strom task list --review` i
