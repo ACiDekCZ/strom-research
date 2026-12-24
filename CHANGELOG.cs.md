@@ -27,6 +27,11 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   sama uzavře, když má aplikace zase hodnotu výzkumu.
 - **Soubory ukládané ručně:** `strom task manual` vypíše úkoly, které čekají na soubor uložený z webu: odkaz, složku,
   čísla snímků a co už je uložené (`--short`: jeden řádek na úkol).
+- **Samostatná práce, i z aplikace:** `strom config set run.gate off` vypne podmínku samostatné práce natrvalo: práce
+  spuštěná z aplikace Strom začne hned a spotřebu agenta nic nehlídá. Nastavit to může jen člověk v terminálu, zpět
+  vede `strom config unset run.gate`. Na nenastavenou podmínku se strom ptá jako dosud.
+  Odkaz z aplikace otevře terminál, který řekne, kolik běhů v jednom rodokmenu
+  smí běžet teď, a před zvýšením se zeptá. Telefon ani agent počet nikdy nezvýší.
 - **Drobné opravy:** kontrola, která ve `strom doctor` selže, se ohlásí a ostatní doběhnou; seznamy drží pořadí podle
   čísel i nad 9999; `strom run` po konci sezení říká, co se ještě děje (soubor GEDCOM, historie, úklid); na macOS
   strom pozná složku s diakritikou v názvu, i když od systému nedostane jazyk.

@@ -28,6 +28,11 @@ The changes of each version in short. The full notes and the install lines are o
   a fact's house closes itself when the app has the research's value again.
 - **Files saved by hand:** `strom task manual` lists the tasks that wait for a file saved from a website: the link, the
   folder, the numbers of the images and what is saved already (`--short`: one row a task).
+- **Working alone, from the app too:** `strom config set run.gate off` switches the condition of working alone off
+  for good: work started from the Strom app begins at once, with nothing watching what the agent uses up. Only a person
+  sets it, in the terminal; `strom config unset run.gate` takes it back. A gate never set is asked about as before.
+  A link of the Strom app opens the terminal, which says how many runs of a tree go
+  at once now and asks before it allows more. A phone or an agent never raises the number.
 - **Smaller fixes:** a check of `strom doctor` that fails is reported and the others go on; lists keep the order of
   their numbers past 9999; `strom run` says what goes on after a session ends (the GEDCOM file, the history, the
   tidying); on macOS strom recognizes a folder with an accent in its name also when the system gives it no language.

@@ -29,6 +29,11 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   dwóch, a pytanie o dom przy fakcie zamyka się samo, gdy aplikacja ma znowu wartość z badania.
 - **Pliki zapisywane ręcznie:** `strom task manual` wypisuje zadania, które czekają na plik zapisany ze strony
   internetowej: link, folder, numery obrazów i to, co już zapisano (`--short`: jeden wiersz na zadanie).
+- **Samodzielna praca, także z aplikacji:** `strom config set run.gate off` wyłącza na stałe warunek samodzielnej pracy: praca
+  uruchomiona z aplikacji Strom zaczyna się od razu, a zużycia agenta nic nie pilnuje. Ustawić to może tylko człowiek
+  w terminalu; powrót: `strom config unset run.gate`. O nieustawiony warunek strom pyta jak dotąd.
+  Odnośnik z aplikacji otwiera terminal, który podaje, ile przebiegów
+  jednego drzewa może teraz działać naraz, i pyta przed zwiększeniem. Telefon ani agent nigdy nie zwiększa tej liczby.
 - **Drobne poprawki:** kontrola w `strom doctor`, która się nie powiedzie, jest zgłaszana, a pozostałe działają dalej;
   listy zachowują kolejność numerów także powyżej 9999; `strom run` po zakończeniu sesji mówi, co jeszcze trwa (plik
   GEDCOM, historia, porządkowanie); w systemie macOS strom rozpoznaje folder ze znakami diakrytycznymi w nazwie także
