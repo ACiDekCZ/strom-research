@@ -44,7 +44,7 @@ import { countUnknownAfterSave, liveBook } from "../core/books.ts";
 import { CROP_MAX_AREA, HELD_AFTER_MS, PLAN_TTL_MS, TAKEN_KEEP_MS, findDownload, givenBeforeAnswers, heldBack, loadPlans, neverRan, loadSaves, noteSave, saveCall, savedNothing, saveScript, savePagesScript, SAVE_PAGES_MAX, storeSaves, waitFileBase, type SaveRecord } from "../core/browser.ts";
 import { bookOn, browserGate, netDirOf, otherWay, type WebGate } from "../core/webgate.ts";
 import { allows, browserPace } from "../core/terms.ts";
-import { BATCH_MAX, BATCH_MIN, batchCall, batchCallAnswer, batchChoice, loadBatch, putBatch, type BatchState } from "../core/browserbatch.ts";
+import { BATCH_MAX, BATCH_MIN, batchCall, batchCallAnswer, batchChoice, batchLeft, giveBatch, loadBatch, type BatchState } from "../core/browserbatch.ts";
 import { atArgs, hasMark, markError, markOf, pageOf as pageAt } from "../core/imageat.ts";
 import { phrase } from "../core/phrases.ts";
 import { browserKept, withoutBrowserReason } from "../core/browserhelp.ts";
@@ -1558,7 +1558,7 @@ function saveSeveral(ctx: Context, tree: Tree, t: Task, ns: number[], ats: strin
   const items = ns.map((n, i) => ({ n, url: urls[i]!.href, file: waitFileBase(tree.config.id, t.id, n), again: registered.has(n) }));
   // each page opened at a person's pace (the hook's): time enough for them all
   const until = Date.now() + PLAN_TTL_MS + ns.length * 2 * 60_000;
-  if (choice.batch) return saveBatch(ctx, tree, t, b, g!, { items, ats, until, images, already, leftOut, wasHeld, whole: !!opts.full });
+  if (choice.batch) return saveBatch(ctx, tree, t, b, g!, { items, ats, until, images, want, already, leftOut, wasHeld, whole: !!opts.full });
   if (!tree.dryRun) {
     fs.mkdirSync(path.join(shared, "inbox", inboxFolderFor(b)), { recursive: true });
     if (already.length) tidyDownloads(tree, ctx.settings.downloads());
@@ -1588,6 +1588,7 @@ function saveSeveral(ctx: Context, tree: Tree, t: Task, ns: number[], ats: strin
           ]),
       leftOut.length ? `left out, registered already: images ${runs(leftOut)} (a sharper scan of them: --again)` : undefined,
       restLine,
+      besideBatch(ctx, tree, t.id, ns),
       `After the last: ${then} — once; it takes them all and says which came (never look into the downloads folder yourself). The script answers anything else, or the hook refuses a page: stop there, ${then}, and say at which image and why — never try another way.`,
       `Chrome saves one file of a page by itself; one held back waits until the user allows ${urls[0]!.hostname} to download several files (at the right end of the address bar), in the browser profile your browser tool works in — never change Chrome's settings yourself.`,
     ),
@@ -1595,12 +1596,26 @@ function saveSeveral(ctx: Context, tree: Tree, t: Task, ns: number[], ats: strin
   };
 }
 
+/** How a batch of a task goes on (strom media save --image a-b): the call, or in auto mode strom's command and its script. */
+function batchGoesOn(ctx: Context, tree: Tree, task: string, first: string): string {
+  const how = autoMode(ctx, tree) ? `strom media save ${task} --next-batch and the script it prints` : `the call ${batchCall(task)}`;
+  return `${how} in its tab (that tab gone or on another page: navigate it to ${first} first, once), until it answers "strom-batch done …"`;
+}
+
+/** Images saved one at a time while a batch of their task is not over: how it goes on, so its images are never left behind. */
+function besideBatch(ctx: Context, tree: Tree, task: string, ns: number[]): string | undefined {
+  const batch = batchLeft(tree.root, task, (id) => registeredImages(tree, id));
+  const left = batch?.left.filter((i) => !ns.includes(i.n)) ?? [];
+  if (!left.length) return undefined;
+  return `A batch of ${task} is not over (images ${runs(left.map((i) => i.n))} still to save): never navigate its tab away before it is — first the batch, ${batchGoesOn(ctx, tree, task, left[0]!.url)}.`;
+}
+
 /**
  * The images of strom media save --image a-b in batches strom paces (spec 155 story 6): the agent opens the first image's
  * page once and repeats one short call; the tree's hook gives each call its batch — its size (K6.3), its slots reserved
  * in the shared limiter (K6.1), each image's page loaded in a frame of the tab at its slot — and keeps each answer.
  */
-function saveBatch(ctx: Context, tree: Tree, t: Task, b: RecordSet, g: WebGate, o: { items: { n: number; url: string; file: string; again: boolean }[]; ats: string[]; until: number; images: string; already: number[]; leftOut: number[]; wasHeld: boolean; whole?: boolean }) {
+function saveBatch(ctx: Context, tree: Tree, t: Task, b: RecordSet, g: WebGate, o: { items: { n: number; url: string; file: string; again: boolean }[]; ats: string[]; until: number; images: string; want: number[]; already: number[]; leftOut: number[]; wasHeld: boolean; whole?: boolean }) {
   const { items } = o;
   const first = new URL(items[0]!.url);
   const now = Date.now();
@@ -1610,20 +1625,28 @@ function saveBatch(ctx: Context, tree: Tree, t: Task, b: RecordSet, g: WebGate, 
   // where the hook changes no call (auto, dontAsk), or --full: each call's script from strom, written out by the agent
   const auto = autoMode(ctx, tree) || !!o.whole;
   const next = `strom media save ${t.id} --next-batch`;
+  // a batch of the task still at work in the agent's tab: these images join it, nothing of it forgotten (giveBatch)
+  let joined: { all: number[]; left: number[]; first: string; begun: boolean } | undefined;
   if (!tree.dryRun) {
     fs.mkdirSync(path.join(sharedDir(ctx), "inbox", inboxFolderFor(b)), { recursive: true });
     if (o.already.length) tidyDownloads(tree, ctx.settings.downloads());
     const st: BatchState = { task: t.id, recordset: b.id, host: g.host, origin: first.origin, items: items.map((i) => ({ n: i.n, url: i.url, file: i.file, ...(i.again ? { again: true } : {}) })), at: o.ats, given: now, until, size: 0, okRun: 0, last: now };
-    putBatch(tree.root, st);
+    const given = giveBatch(tree.root, st, new Set(o.want));
     // each image's record: given to a batch — held back by the browser only once its script said it saved it
-    for (const [order, i] of items.entries()) noteSave(tree.root, { task: t.id, n: i.n, recordset: b.id, host: g.host, url: i.url, file: i.file, at: now, until, batch: true, order, ...(i.again ? { again: true } : {}) });
+    for (const [order, i] of items.entries()) if (!given.stay.has(i.n)) noteSave(tree.root, { task: t.id, n: i.n, recordset: b.id, host: g.host, url: i.url, file: i.file, at: now, until, batch: true, order, ...(i.again ? { again: true } : {}) });
     if (o.wasHeld) storeSaves(tree.root, loadSaves(tree.root).map(({ held, ...r }) => (r.task === t.id || !held ? r : { ...r, held })));
+    const left = given.joined ? batchLeft(tree.root, t.id, (id) => registeredImages(tree, id))?.left : undefined;
+    // (one not begun, given again as it was: nothing to say of it)
+    const begun = !!given.st.plan || given.st.size > 0;
+    if (left && (begun || given.st.items.length > items.length)) joined = { all: given.st.items.map((i) => i.n), left: left.map((i) => i.n), first: left[0]!.url, begun };
   }
   return {
     text: lines(
       ...tree.written.map((x) => x.summary),
       `${t.id} · images ${runs(items.map((i) => i.n))} of ${b.id} — saved from ${g.host} through your browser in batches strom gives and paces (a person's pace, its pauses after so many in a row too)${o.already.length ? ` (${runs(o.already)} once more: taken at once — beside it when the same scan, sharper; as the image when another, the one there withdrawn and kept)` : ""}:`,
-      `1. navigate your tab to the page of image ${items[0]!.n}, once: ${items[0]!.url} (strom's hook paces it; never click through the viewer).`,
+      joined?.begun
+        ? `1. a batch of ${t.id} is at work already: these images joined it (images ${runs(joined.all)}; still to save ${runs(joined.left)}, the page of the first: ${joined.first}). Go on in its tab, no navigate there — it would end what the tab does; only when no tab of yours has it: navigate one to that page, once.`
+        : `1. ${joined ? `the batch of ${t.id} given before goes with them (images ${runs(joined.all)}): ` : ""}navigate your tab to the page of image ${joined?.left[0] ?? items[0]!.n}, once: ${joined?.first ?? items[0]!.url} (strom's hook paces it; never click through the viewer).`,
       ...(auto
         ? [
             `2. right after: ${next} — it prints the script of the next batch; run that script, as it is, in that tab with your browser's JavaScript tool (strom's hook gives no call its script here, so strom prints it).`,
@@ -1639,7 +1662,7 @@ function saveBatch(ctx: Context, tree: Tree, t: Task, b: RecordSet, g: WebGate, 
       `It stops at the first image the archive does not give — its check whether a person is there, a login, a refusal, slow down: never pass it, never try another way; ${then}, then tell the user at which image and why.`,
       `Chrome saves one file of a page by itself; the others wait until the user allows ${first.hostname} to download several files (once, at the right end of the address bar), in the browser profile your browser tool works in — never change Chrome's settings yourself.`,
     ),
-    data: { task: t.id, recordset: b.id, images: items.map((i) => ({ n: i.n, url: i.url, file: i.file, ...(i.again ? { again: true } : {}) })), waits: o.images, batch: { ...(auto ? { next } : { call }), first: items[0]!.url }, then, ...(o.leftOut.length ? { registered: o.leftOut } : {}) },
+    data: { task: t.id, recordset: b.id, images: items.map((i) => ({ n: i.n, url: i.url, file: i.file, ...(i.again ? { again: true } : {}) })), waits: o.images, batch: { ...(auto ? { next } : { call }), first: joined?.first ?? items[0]!.url, ...(joined ? { joined: runsArg(joined.all), left: runsArg(joined.left) } : {}) }, then, ...(o.leftOut.length ? { registered: o.leftOut } : {}) },
   };
 }
 
@@ -2471,6 +2494,10 @@ register(
               given.length ? ` (the script of ${runs(given.map((r) => r.n))} given at ${last}: the browser saves it within seconds — this command once more in a moment says whether it came)` : ""
             }. Never look into the downloads folder yourself.`,
           );
+          const batch = batchLeft(tree.root, own.task, (id) => registeredImages(tree, id));
+          const left = batch?.left.filter((i) => missing.includes(i.n)) ?? [];
+          if (left.length)
+            ownLines.push(`⚠ the batch of ${own.task} is not over: image${left.length > 1 ? "s" : ""} ${runs(left.map((i) => i.n))} not saved yet — go on with it: ${batchGoesOn(ctx, tree, own.task, left[0]!.url)}, then this command.`);
           for (const r of unsaved)
             ownLines.push(
               `⚠ image ${r.n} (${own.task}): ${r.answer ? `its script saved nothing — it answered "${r.answer.said ?? ""}"` : neverRan(r, saves) ? "its script never ran (no answer of it, while another of its list answered)" : "nothing of it came, and what its script answered is not known (given by the strom before)"}. Navigate to its page once more, exactly as strom media save gave it, then its call again${unsaved.length > 1 ? " (each of them in turn)" : ""}, then this command; answered so again: stop and tell the user which image — the task waits for it.`,
@@ -2866,6 +2893,7 @@ register(
             ? [`2. Run this call, as it is, in that tab with your browser's JavaScript tool — the tree's hook gives the tool the image's script (never write one yourself); it answers "strom-result ${n}:200:<bytes>" (the file ${file}.jpg in the downloads folder):`, saveCall(t.id, n)]
             : [`2. Run this script in that tab with your browser's JavaScript tool; it answers "strom-result ${n}:200:<bytes>" (the file ${file}.jpg in the downloads folder):`, script]),
           ...(tileWait ? [`   It answers "strom-wait …" while the viewer's tiles still come (browser.tileWait): run the same ${short ? "call" : "script"} again in the same tab, as often as it says so — it goes on where it is.`] : []),
+          besideBatch(ctx, tree, t.id, [n]),
           `3. ${then} — moves it into the task's folder as image ${n}, takes it and says whether it came and where it is now (or that nothing came yet); never look into the downloads folder yourself. Anything else the script answers: tell the user, never try another way.`,
           `Chrome saves one file of a page by itself; one more from the same page waits until the user allows ${u.hostname} to download several files (once, at the right end of the address bar), in the browser profile your browser tool works in — a permission given in another profile does not count. The script said saved and nothing came: tell the user, never change Chrome's settings yourself.`,
         ),
