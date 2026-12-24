@@ -41,8 +41,9 @@ The changes of each version in short. The full notes and the install lines are o
   people and houses proposed on photos* on, the agent does both in the task that sorts new files, at most 12 of them,
   instead of a second task over the same photos, and a photo looked at once is not looked at again unasked. A batch
   can say for itself what is looked for (`strom input batch done … --what`). Frames stay proposals until the person
-  takes them, and a person is suggested only by what the photo is of, never by a face. With the setting off everything
-  works as before.
+  takes them, and a person is suggested only by what the photo is of, never by a face. Accepted in the app, the title,
+  the houses and the frames are saved in one write; Undo puts the file back as it was, and what was changed by hand
+  since stays. With the setting off everything works as before.
 - **The lines first:** tasks off the lines come after the lines' work in What waits, with the reason the queue gives,
   and are counted apart ("Waiting: 5 + 2 off the lines"). The main person of the tree is now the one the most lines
   lead to, so a line outside the family no longer moves it; when it changes, strom says so.

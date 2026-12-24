@@ -48,8 +48,10 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   die neue Dateien sortiert, mit höchstens 12 Dateien, statt in einer zweiten Aufgabe zu denselben Fotos, und ein
   einmal angesehenes Foto wird nicht unaufgefordert noch einmal angesehen. Was gesucht wird, lässt sich auch für einen
   einzelnen Stapel festlegen (`strom input batch done … --what`). Rahmen bleiben Vorschläge, bis ein Mensch sie
-  annimmt, und eine Person wird nur danach vorgeschlagen, wen das Foto betrifft, nie nach dem Gesicht. Bei
-  ausgeschalteter Einstellung bleibt alles wie bisher.
+  annimmt, und eine Person wird nur danach vorgeschlagen, wen das Foto betrifft, nie nach dem Gesicht. In der App
+  angenommen, werden Titel, Häuser und Rahmen in einem Schritt gespeichert; Rückgängig stellt die Datei wieder her,
+  wie sie war, und was seither von Hand geändert wurde, bleibt. Bei ausgeschalteter Einstellung bleibt alles wie
+  bisher.
 - **Zuerst die Linien:** Aufgaben außerhalb der Linien stehen unter „Was wartet“ nach der Arbeit an den Linien, mit
   dem Grund aus der Warteschlange, und werden getrennt gezählt („Wartet: 5 + 2 außerhalb der Linien“). Hauptperson des
   Stammbaums ist jetzt die Person, zu der die meisten Linien führen; eine Linie außerhalb der Familie ändert sie nicht

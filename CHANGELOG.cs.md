@@ -39,7 +39,8 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   nejvýš po 12 souborech, místo druhého úkolu nad stejnými fotkami, a jednou prohlédnutá fotka se bez vyžádání
   neprohlíží znovu. Co se má hledat, jde určit i pro jednu dávku (`strom input batch done … --what`). Rámečky
   zůstávají návrhem, dokud je člověk nepřijme, a osoba se navrhuje jen podle toho, koho se fotka týká, nikdy podle
-  tváře. S vypnutým nastavením funguje vše jako dosud.
+  tváře. Titulek, domy a rámečky přijaté v aplikaci se uloží jedním zápisem; Zpět vrátí soubor přesně do původního
+  stavu a co mezitím někdo změnil ručně, zůstane. S vypnutým nastavením funguje vše jako dosud.
 - **Nejdřív linie:** úkoly mimo linie stojí v Co čeká až za prací na liniích, s důvodem jako ve frontě, a počítají se
   zvlášť („Čeká: 5 + 2 mimo linie“). Hlavní osoba stromu je teď ta, ke které vede nejvíc linií, takže ji linie mimo
   rodinu už nezmění; když se změní, strom to řekne.

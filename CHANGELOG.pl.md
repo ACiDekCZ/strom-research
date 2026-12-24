@@ -43,7 +43,9 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   pliki, najwyżej po 12 plików, zamiast w drugim zadaniu nad tymi samymi zdjęciami, a zdjęcia raz obejrzanego nie
   ogląda ponownie bez prośby. Czego szukać, można ustalić także dla jednej partii (`strom input batch done … --what`).
   Ramki pozostają propozycjami, dopóki człowiek ich nie przyjmie, a osobę proponuje się tylko na podstawie tego, kogo
-  zdjęcie dotyczy, nigdy na podstawie twarzy. Przy wyłączonym ustawieniu wszystko działa jak dotąd.
+  zdjęcie dotyczy, nigdy na podstawie twarzy. Tytuł, domy i ramki przyjęte w aplikacji zapisują się jednym zapisem;
+  Cofnij przywraca plik do poprzedniego stanu, a to, co ktoś w międzyczasie zmienił ręcznie, zostaje. Przy wyłączonym
+  ustawieniu wszystko działa jak dotąd.
 - **Najpierw linie:** zadania poza liniami stoją w „Co czeka” po pracy nad liniami, z powodem takim jak w kolejce, i
   są liczone osobno („Czeka: 5 + 2 poza liniami”). Główną osobą drzewa jest teraz ta, do której prowadzi najwięcej
   linii, więc linia spoza rodziny już jej nie zmienia; gdy się zmieni, strom o tym mówi.
