@@ -1437,6 +1437,7 @@
 import { isSharedNumber } from "./sharednumber.ts";
 import { claudeLoginSeen, type LoginSeen } from "./claudedir.ts";
 import { factIn, factNow, settleVerify, verifyCounts } from "./verify.ts";
+import { settleAppEdits } from "./appeditfix.ts";
 import { settleNameStatus } from "./namestatusfix.ts";
 import { appAsksMissing, appDecidesClaims, appDecidesHere, appShowsMove, appShowsPictureKind } from "./stromapp.ts";
 import { browserState, treeBrowserArchives } from "./browserhelp.ts";
@@ -4950,6 +4951,14 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     if (done) noteLive(root, `how sure a name is: ${counted(done.changed, "name")} made probable in ${counted(done.records, "record")}`);
   } catch (e) {
     noteLive(root, `how sure the names are not set now: ${errorText(e)}`);
+  }
+  // what the person changed in the Strom app holds at once: the questions from before that would not be asked now closed
+  // for them (once; strom fixes undo app-edits puts them back)
+  try {
+    const done = settleAppEdits(Tree.open(root, env));
+    if (done?.changed) noteLive(root, `questions of changes in the Strom app: ${counted(done.changed, "question")} closed for the user (strom fixes show app-edits)`);
+  } catch (e) {
+    noteLive(root, `the questions of changes in the Strom app not closed now: ${errorText(e)}`);
   }
   // an agent's proposals whose value proposed holds now: closed by themselves (no value written)
   try {

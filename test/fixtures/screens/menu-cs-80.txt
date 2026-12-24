@@ -83,6 +83,7 @@ Opravy: co v tomto výzkumu zanechaly dřívější verze stromu nebo dřívěj�
   image-pages · Prameny s odkazem na knihu, ne na snímek — nic nenalezeno
   house-people · Lidé domů, kteří už ve stromu jsou — nic nenalezeno
   fact-numbers · Dva údaje s jedním číslem — nic nenalezeno
+  app-edits · Otázky na změny v aplikaci Strom, které už platí — nic nenalezeno
 Enter vrátí do nabídky. 
 
 -----

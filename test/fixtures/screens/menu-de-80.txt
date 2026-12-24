@@ -95,6 +95,8 @@ Forschung hinterlassen haben
   house-people · Personen von Häusern, die schon im Stammbaum sind — nichts
                  gefunden
   fact-numbers · Zwei Angaben mit einer Nummer — nichts gefunden
+  app-edits · Fragen zu Änderungen in der Strom-App, die jetzt gelten — nichts
+              gefunden
 Mit Enter zurück zum Menü. 
 
 -----

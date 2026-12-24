@@ -623,6 +623,13 @@ export function changeLines(tree: Tree, ops: Op[], subject: string, lang: string
       say(phrase(lang, o.op === "editdecision.fix" ? "log.editdecision.fix" : "log.editdecision.unfix", { n }));
       continue;
     }
+    // questions of what the user changed in the Strom app closed for the user by strom's fix, or open again
+    // (quality/app-edits.json)
+    if (o.op === "appedits.fix" || o.op === "appedits.unfix") {
+      const n = /: (\d+) in /u.exec(o.summary)?.[1] ?? String(o.targets.length);
+      say(phrase(lang, o.op === "appedits.fix" ? "log.appedits.fix" : "log.appedits.unfix", { n }));
+      continue;
+    }
     // tasks images woke though they waited for somebody's answer, set waiting again by strom's fix, or put back in the
     // queue (quality/woken-waits.json)
     if (o.op === "wokenwait.fix" || o.op === "wokenwait.unfix") {

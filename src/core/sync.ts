@@ -12140,7 +12140,9 @@ function tookSide(tree: Tree, x: Conflict, side: "user" | "research", reason: st
   if (!mine || mine.retracted || !owner) throw new UsageError(`the fact of ${x.id} (${x.edit.event}) is no longer in the research`, { hint: `strom conflict show ${x.id}` });
   const user = x.claims.find((c) => c.note === "the user's edit");
   // where the user's value came from: the sources they gave it in the app (where in them), and their edits' source
-  const cited = [...(x.edit.cites ?? []), ...(user?.source && tree.get(user.source)?.type === "source" ? [{ source: user.source, locator: mine.kind }] : [])].filter((c, i, all) => !!tree.get<Source>(c.source) && all.findIndex((y) => y.source === c.source) === i);
+  // (never the records of the fact it goes in the place of: they say that one's value and stay with it, B091)
+  const own = recordBacked(tree, mine) ? new Set(mine.citations.map((c) => c.source)) : new Set<string>();
+  const cited = [...(x.edit.cites ?? []).filter((c) => !own.has(c.source)), ...(user?.source && tree.get(user.source)?.type === "source" ? [{ source: user.source, locator: mine.kind }] : [])].filter((c, i, all) => !!tree.get<Source>(c.source) && all.findIndex((y) => y.source === c.source) === i);
   // a fact that is its value (an occupation) with the value taken off is no fact: withdrawn, nothing in its place (B-1)
   if (bare({ kind: mine.kind, ...(x.edit.value ? { value: x.edit.value } : {}) })) {
     retractEvent(tree, mine.id, `the user's edit wins (${x.id}): ${reason}`);
@@ -13746,7 +13748,7 @@ export function undoSteps(tree: Tree, done: Applied[], reason: string, kept?: Un
 }
 
 /** The person or family a fact is of. */
-function ownerOf(tree: Tree, eventId: string): Person | Family | undefined {
+export function ownerOf(tree: Tree, eventId: string): Person | Family | undefined {
   return [...tree.list<Person>("person"), ...tree.list<Family>("family")].find((o) => o.events.some((e) => e.id === eventId));
 }
 

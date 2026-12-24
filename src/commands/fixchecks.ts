@@ -50,6 +50,7 @@ import { ORIGINS_SINCE, originFixes, originsDone, type OriginMark } from "../cor
 import { VERIFY_SINCE, verifyDone, verifyFixes, verifyQueued, type VerifyItem } from "../core/verify.ts";
 import { NAME_STATUS_SINCE, nameStatusDone, nameStatusFixes, type NameStatusFix } from "../core/namestatusfix.ts";
 import { CONTACT_RESIDENCES_SINCE, contactResidenceFixes, contactResidencesDone, type ContactFix, type ContactLeft } from "../core/contactfix.ts";
+import { APP_EDITS_SINCE, appEditFixes, appEditRecords, appEditsDone, type AppEditFix } from "../core/appeditfix.ts";
 import { HOUSE_PEOPLE_SINCE, housePeopleDone, housePeopleFixes, type HousePeopleFix } from "../core/housepeople.ts";
 import { HOUSE_NUMBERS_SINCE, houseNumberFixes, houseNumbersDone, type HouseNumberFix, type HouseNumberLeft } from "../core/housenumberfix.ts";
 import { BOOK_COUNTS_SINCE, bookCountFixes, bookCountsDone, type BookCountFix } from "../core/bookcountfix.ts";
@@ -110,7 +111,7 @@ export interface FixFindings {
   readings: number;
   /** A check that rewrites (participant-names, app-shapes, street-places, edit-decisions, woken-waits): what it would set
    * right, and how many it found it cannot. */
-  rewrites?: NameRewrite[] | ShapeFix[] | StreetFix[] | EditDecisionFix[] | WokenWaitFix[] | ReaderFix[] | ProvenFix[] | OriginMark[] | VerifyItem[] | NameStatusFix[] | ContactFix[] | HouseNumberFix[] | BookCountFix[] | AgainWaitFix[] | ChildOccupationFix[] | ImagePageFix[] | HousePeopleFix[] | FactNumberFix[];
+  rewrites?: AppEditFix[] | NameRewrite[] | ShapeFix[] | StreetFix[] | EditDecisionFix[] | WokenWaitFix[] | ReaderFix[] | ProvenFix[] | OriginMark[] | VerifyItem[] | NameStatusFix[] | ContactFix[] | HouseNumberFix[] | BookCountFix[] | AgainWaitFix[] | ChildOccupationFix[] | ImagePageFix[] | HousePeopleFix[] | FactNumberFix[];
   unsplit?: number;
   /** What it found and leaves as it is, each with why (street-places: a fact whose house says another thing; edit-decisions:
    * the user's value taken, decided again on a new source; woken-waits: taken up since). */
@@ -127,7 +128,7 @@ export interface FixFindings {
    * What a check applied by itself once found and set right, not undone (verify-originals: the facts it queued, in how
    * many tasks, of how many people): said by strom fixes show once nothing waits. Never counted in what waits.
    */
-  done?: { count: number; records: number; people: number; at?: string; items: VerifyItem[] | OriginMark[]; unit?: "marks" };
+  done?: { count: number; records: number; people: number; at?: string; items: VerifyItem[] | OriginMark[] | AppEditFix[]; unit?: "marks" | "conflicts" };
 }
 
 /** What a check looks with: the shared folder (the images' orientation), the agent and model a reader reads with now. */
@@ -1253,7 +1254,29 @@ export const FACT_NUMBERS: FixCheck = {
 };
 
 /** Every check strom knows, the oldest fix first. */
-export const FIX_CHECKS: readonly FixCheck[] = [BLIND_REDUCED, NEW_MODEL, PARTICIPANT_NAMES, APP_SHAPES, STREET_PLACES, EDIT_DECISIONS, WOKEN_WAITS, READERS, PROVEN_ORIGINALS, ORIGINS, VERIFY_ORIGINALS, NAME_STATUS, CONTACT_RESIDENCES, HOUSE_NUMBERS, BOOK_COUNTS, AGAIN_WAITS, CHILD_OCCUPATIONS, IMAGE_PAGES, HOUSE_PEOPLE, FACT_NUMBERS];
+/**
+ * Until 1.47.0 a value the person changed in the Strom app where a record gave the old one, and a child's parents, always
+ * waited as a question (B091). Since then what they saw and changed holds at once; the questions from before that would
+ * not be asked now, for certain, are closed for them by rules (core/appeditfix.ts). Applied by itself once, at the first
+ * start of this strom after its backup.
+ */
+export const APP_EDITS: FixCheck = {
+  id: "app-edits",
+  since: APP_EDITS_SINCE,
+  paid: false,
+  remedy: "rewrite",
+  unit: "conflict",
+  detect: (tree) => {
+    const f = appEditFixes(tree);
+    // closed by itself: how many, and which
+    const closed = f.fixes.length ? [] : appEditsDone(tree);
+    const done = closed.length ? { count: closed.length, records: appEditRecords(tree), people: new Set(closed.flatMap((x) => x.subject.filter((s) => s.startsWith("P")))).size, items: closed, unit: "conflicts" as const } : undefined;
+    return { items: [], exact: 0, estimated: 0, unjudged: 0, readings: 0, rewrites: f.fixes, unsplit: 0, left: f.left, ...(done ? { done } : {}) };
+  },
+  applied: (tree) => appEditsDone(tree).length,
+};
+
+export const FIX_CHECKS: readonly FixCheck[] = [BLIND_REDUCED, NEW_MODEL, PARTICIPANT_NAMES, APP_SHAPES, STREET_PLACES, EDIT_DECISIONS, WOKEN_WAITS, READERS, PROVEN_ORIGINALS, ORIGINS, VERIFY_ORIGINALS, NAME_STATUS, CONTACT_RESIDENCES, HOUSE_NUMBERS, BOOK_COUNTS, AGAIN_WAITS, CHILD_OCCUPATIONS, IMAGE_PAGES, HOUSE_PEOPLE, FACT_NUMBERS, APP_EDITS];
 
 
 /**

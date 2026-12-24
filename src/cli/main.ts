@@ -27,6 +27,7 @@ import { settleWaiting, stateOf } from "../core/state.ts";
 import { startTiming, stepEnd, stepStart, stopTiming, timed, timingOn } from "../core/timing.ts";
 import { timingSaid } from "./timing.ts";
 import { quiet as nobodyAtWork, raiseHypothesisLinkTasks, settleHypothesisLinks } from "../core/hypolinks.ts";
+import { settleAppEdits } from "../core/appeditfix.ts";
 import { settleReaders } from "../core/readerfix.ts";
 import { settleProven } from "../core/provenfix.ts";
 import { settleHeldProposals, settleOrigins } from "../core/originfix.ts";
@@ -527,6 +528,13 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
           settleNameStatus(Tree.open(k.root, env));
         } catch {
           // another computer's seal, a tree at work: its bridge's start sets them
+        }
+        // …and what the person changed in the Strom app holds at once: the questions from before that would not be asked
+        // now closed for them (once; strom fixes undo app-edits puts them back)
+        try {
+          settleAppEdits(Tree.open(k.root, env));
+        } catch {
+          // another computer's seal, a tree at work: its bridge's start closes them
         }
         // …and an agent's proposals whose value proposed holds now: closed by themselves (no value written)
         try {
