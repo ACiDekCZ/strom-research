@@ -44,12 +44,13 @@ The changes of each version in short. The full notes and the install lines are o
   sets it, in the terminal; `strom config unset run.gate` takes it back. A gate never set is asked about as before. A
   link of the Strom app opens the terminal, which says how many runs of a tree go at once now and asks before it
   allows more. A phone or an agent never raises the number.
-- **Smaller fixes:** Codex as a reader of scans no longer has its report refused, so a reading paid for is not lost; a
-  command that writes no longer fails now and then while a reader of scans beside it writes its report; a slow archive
-  is waited for while it sends, and an image cut short is asked for once more; a check of `strom doctor` that fails is
-  reported and the others go on; lists keep the order of their numbers past 9999; `strom run` says what goes on after
-  a session ends; `live.log` says where the time of a send went; on macOS strom recognizes a folder with an accent in
-  its name also when the system gives it no language.
+- **Smaller fixes:** Codex as a reader of scans no longer has the writing of its report refused; a second reader whose
+  service refuses its model says so and is not started with that model again for an hour; a command that writes no
+  longer fails now and then while a reader of scans beside it writes its report; a slow archive is waited for while it
+  sends, and an image cut short is asked for once more; a check of `strom doctor` that fails is reported and the
+  others go on; lists keep the order of their numbers past 9999; `strom run` says what goes on after a session ends;
+  `live.log` says where the time of a send went; on macOS strom recognizes a folder with an accent in its name also
+  when the system gives it no language.
 
 ## 1.46.0
 
