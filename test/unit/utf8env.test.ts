@@ -8,6 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
+import "../helpers.ts";
 import { gitAtWork } from "../../src/core/gitprocs.ts";
 import { cwdsOf } from "../../src/core/bridgeprocs.ts";
 import { processCwd } from "../../src/core/live.ts";
