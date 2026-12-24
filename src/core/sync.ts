@@ -79,7 +79,7 @@ import { canonicalize } from "./json.ts";
 import { askShorterNote, shorterAsked, shorterWaiting, SHORTER_ORIGIN } from "./shorternote.ts";
 import { appIdBlocks, entryOf, idsAdded, joinIds, livePerson, matchByIds, personIndex, withoutIds, type AddedIds, type IdBlock } from "./originalids.ts";
 import { recordsBySha } from "./shaindex.ts";
-import { APP_CROPS_FILE, cropOfObje, gedAppRecords, type AppCropKept, type AppItemLeft, type AppRecordsIn, type AppRefs, type PortraitIn } from "./apprecords.ts";
+import { APP_CROPS_FILE, appItemsAt, cropOfObje, gedAppRecords, type AppCropKept, type AppItemLeft, type AppRecordsIn, type AppRefs, type PortraitIn } from "./apprecords.ts";
 import { applyHouseChange, gedHouses, givenHouses, housesGone, houseWordsSaid, jsonHouses, planHouses, takeHouseWord, undoHouseAdd, undoHouseEdit, type HouseChange, type SHouse } from "./housesync.ts";
 import { isAgent } from "./which.ts";
 import { idOrder } from "./idorder.ts";
@@ -9171,9 +9171,14 @@ export function appPortraitsOf(incoming: Snapshot, refs: AppRefs): PortraitIn[] 
   return out;
 }
 
-/** The lists and views the window's data held after its last send, each with its time: what the app undid since is told by them. */
+/**
+ * The lists and views the window's data held after its last send, each with its time: what the app undid since is told
+ * by them. With no send of its own since it loaded the research (the app loads it again after each send of its), those
+ * of the research it loaded (_STROM_HEAD): a list deleted, sent, loaded back and then undone comes with its old time.
+ */
 export function appItemsHeld(tree: Tree, snap: Snapshot): Map<string, string> | undefined {
-  if (!snap.since || !snap.standsOn || snap.standsOn === "unsure") return undefined;
+  if (!snap.since) return snap.head && !snap.standsOn ? appItemsAt(tree, snap.head) : undefined;
+  if (!snap.standsOn || snap.standsOn === "unsure") return undefined;
   const items = sinceBase(tree, { ...snap, since: snap.standsOn })?.appRecords?.items;
   return items ? new Map(items.map((x) => [`${x.kind}:${x.id}`, x.upd])) : undefined;
 }

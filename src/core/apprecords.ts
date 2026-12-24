@@ -261,6 +261,18 @@ export function readAppViews(tree: { root: string }): ViewsFile {
   return { items: itemsOf(kept<ViewsFile>(tree, APP_VIEWS_FILE)?.items) };
 }
 
+/** The lists and views the research kept at a commit of its ("list:<id>" → its `_UPD`), none where that commit is not here. */
+export function appItemsAt(tree: { root: string }, commit: string): Map<string, string> | undefined {
+  if (!/^[0-9a-f]{7,64}$/iu.test(commit)) return undefined;
+  try {
+    const files = showFiles(tree.root, commit, [APP_LISTS_FILE, APP_VIEWS_FILE]);
+    const of = (kind: AppItemKind, rel: string) => itemsOf((JSON.parse(files.get(rel) ?? "{}") as { items?: unknown }).items).map((x): [string, string] => [`${kind}:${x.id}`, x.upd]);
+    return new Map([...of("list", APP_LISTS_FILE), ...of("view", APP_VIEWS_FILE)]);
+  } catch {
+    return undefined;
+  }
+}
+
 /** The crops of the portraits the research keeps of the app, by the person (P…). */
 export function readAppCrops(tree: { root: string }): CropsFile {
   const f = kept<CropsFile>(tree, APP_CROPS_FILE);
