@@ -14,6 +14,7 @@ import { World, hasGit } from "../helpers.ts";
 import { encodeImage } from "../../src/image/index.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { queueSort, saveSort } from "../../src/core/sort.ts";
+import { material } from "../../src/core/material.ts";
 import { REGIONS_ORIGIN, type Task } from "../../src/core/model.ts";
 
 const opts = { skip: !hasGit || process.platform === "win32", timeout: 240_000 };
@@ -69,11 +70,16 @@ test("both settings on: the frames in the sorting tasks themselves, of at most 1
   // one framed, one looked at with nobody on it, the others not got to
   await w.ok(["input", "regions", first[0]!, "--propose", '[{"x":0.3,"y":0.2,"w":0.1,"h":0.14}]']);
   await w.ok(["input", "regions", first[1]!, "--propose", "[]"]);
+  // one in parts alone: looked at whole only once its task is done
+  await w.ok(["input", "regions", first[2]!, "--within", "0.5,0,0.5,1", "--propose", '[{"x":0.3,"y":0.2,"w":0.1,"h":0.14}]']);
+  const looked = () => material(Tree.open(w.cwd, w.env), w.env.STROM_SHARED, {}).files.filter((f) => f.regionsLooked).map((f) => f.id).sort();
+  assert.deepEqual(looked(), first.slice(0, 2).sort());
   await w.ok(["input", "sort", ...first, "--as", "photo", "--person", "P0001"]);
   assert.equal(finds(w).length, 0, "sorted within the task: its frames are its own");
   const done = await w.ok(["task", "done", b.tasks[0], "--result", "vše roztříděno"]);
   assert.match(done.out + done.err, /not looked at for people and houses/u);
-  assert.deepEqual(finds(w).map((t) => t.where), [first.slice(2)]);
+  assert.deepEqual(finds(w).map((t) => t.where), [first.slice(3)]);
+  assert.deepEqual(looked(), first.slice(0, 3).sort());
   assert.ok(!ids.some((i) => finds(w).some((t) => t.where.includes(i)) && i === first[1]), "looked at once: never asked again");
   assert.equal((await w.ok(["check"])).code, 0);
 });

@@ -19,7 +19,7 @@ import { runOrder } from "./queue.ts";
 import { displayName, lifespan } from "./people.ts";
 import { imageSizeOfFile } from "../image/index.ts";
 import { now, type Tree } from "./tree.ts";
-import { lookedAt } from "./regionslooked.ts";
+import { lookedAt, noteLooked } from "./regionslooked.ts";
 import { APP_BATCH_ORIGIN, readBatch } from "./batches.ts";
 import { listSorts, shownSort, SORT_FINAL } from "./sort.ts";
 import { withRegions } from "./sortwhat.ts";
@@ -734,6 +734,9 @@ export function autoFind(tree: Tree, shared: string | undefined, sorted: Input[]
 export function framesLeft(tree: Tree, shared: string | undefined, t: Task): Task[] {
   if (!t.regions) return [];
   const files = t.where.map((id) => (/^I\d{4,}$/u.test(id) ? tree.get<Input>(id) : undefined)).filter((i): i is Input => !!i && i.type === "input");
+  // framed part by part alone (--within): no one call saw the photo whole, the task done says it was looked at
+  const seen = lookedAt(tree, findTasks(tree));
+  noteLooked(tree, files.filter((i) => isPicture(i) && !seen(i) && (!!i.regionsProposed?.length || regionsOf(i).some((r) => r.by === "agent"))));
   return autoFind(tree, shared, files.filter((i) => !i.hidden && (i.sorted ? i.sorted.as === "photo" : i.kind === "photo")));
 }
 
