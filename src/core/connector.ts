@@ -26,7 +26,7 @@ import { loadUserConfig, Settings, type RouteChoice } from "./config.ts";
 import { readJsonIfExists, writeJson } from "./json.ts";
 import { readAsset } from "./assets.ts";
 import { foldText } from "./text.ts";
-import { CookieJar, hostAllowed, hostState, NetError, paceOf, paceText, politeRequest, REFUSED_FOREVER, releaseForeground, type NetVerdict, type Pace, type RefusedKind, type ServicePace, type WaitWhy } from "./net.ts";
+import { CookieJar, hostAllowed, hostState, NetError, paceOf, paceText, politeRequest, REFUSED_FOREVER, releaseForeground, type CutWhy, type NetVerdict, type Pace, type RefusedKind, type ServicePace, type WaitWhy } from "./net.ts";
 import { loginOf, redactor } from "./logins.ts";
 import type { Media, RecordSet, Region, Repository, Source, Task } from "./model.ts";
 import { HYPOTHESIS_LINKS_ORIGIN } from "./hypolinks.ts";
@@ -855,6 +855,8 @@ export interface RunReport {
   later?: number;
   /** later: the host left alone after it went silent or asked to slow down (no refusal) — not a limit used up. */
   laterDown?: string;
+  /** It ended at an answer that did not come whole, asked twice (net.ts NetError.cut): the archive answers, slowly. */
+  cut?: CutWhy;
   /**
    * It ended at a refusal: the host refused (401/403 — `now`), was left alone after one, or its robots.txt keeps
    * automated tools off the path (`robots`) — why, and what the agent is told to do (the limiter's hint).
@@ -899,6 +901,8 @@ export interface RunOptions {
   /** strom fetch --background: its requests wait while a fetch in the foreground asks the same host (onYield told). */
   background?: boolean;
   onYield?: (waiting: boolean) => void;
+  /** A piece of an answer came (net.ts NetOptions.onBody). */
+  onBody?: () => void;
 }
 
 /** A minimal environment: the connector gets no secrets of the shell that runs strom. */
@@ -946,7 +950,54 @@ const LOCAL = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const TEXT_MAX = 5 * 1024 * 1024;
 const METHODS = new Set(["GET", "POST", "HEAD"]);
 
+/** What the runs of one fetch share: what came, the images by their content, the hosts asked. */
+interface Shared {
+  report: RunReport;
+  seen: Map<string, number | undefined>;
+  asked: Set<string>;
+}
+
+/** So many images of one fetch are set aside at most because their answer did not come whole; two in a row end it. */
+const CUT_ASIDE = 3;
+
+/**
+ * A run of a connector. An image whose answer did not come whole twice (the archive stopped sending, or sends too
+ * slowly) does not take the others with it: a connector ends with its first request that failed, so it is run again for
+ * the images after it — at the archive's pace as any request, never more than CUT_ASIDE times, and never after two such
+ * in a row (the archive has trouble now: the rest later).
+ */
 export async function runConnector(c: Connector, request: ConnectorRequest, opts: RunOptions): Promise<RunReport> {
+  const shared: Shared = { report: { books: [], images: [], located: [], requests: 0, sent: 0, logs: [] }, seen: new Map(), asked: new Set() };
+  const { report } = shared;
+  if (request.cmd !== "fetch" || opts.maxRequests !== undefined) return runOnce(c, request, opts, shared);
+  const aside: number[] = [];
+  let why: string | undefined;
+  let left = request.images;
+  for (;;) {
+    const before = report.images.length;
+    await runOnce(c, { ...request, images: left }, opts, shared);
+    if (!report.cut || opts.signal?.aborted) break;
+    why = report.stopped;
+    // the one it was at: the first of those asked for that did not come
+    const got = new Set(report.images.map((i) => i.n));
+    const missing = left.filter((n) => !got.has(n));
+    if (!missing.length) break;
+    const again = aside.length > 0 && report.images.length === before;
+    aside.push(missing[0]!);
+    left = missing.slice(1);
+    if (again || !left.length || aside.length >= CUT_ASIDE) break;
+    const line = `image ${missing[0]} did not come whole (${why}) — going on with the others`;
+    report.logs.push(line);
+    opts.onLog?.(line);
+    delete report.stopped;
+    delete report.cut;
+  }
+  // the others came: the run still ended with an image left, and says why
+  if (aside.length && !report.stopped && why) report.stopped = why;
+  return report;
+}
+
+async function runOnce(c: Connector, request: ConnectorRequest, opts: RunOptions, shared: Shared): Promise<RunReport> {
   if (!c.manifest.can.includes(request.cmd)) throw new UsageError(`connector ${c.name} cannot ${request.cmd}`, { hint: `it can: ${c.manifest.can.join(", ")}` });
   // never a program strom cannot fence in without the person's yes to it as it is now, whoever calls this
   if (lockedCode(c) && missingConsents(opts.env, c).code) throw new UsageError(`connector ${c.name} needs the user's consent to its code as it is now`, { hint: `the user, in their terminal: strom allow connector ${c.name}` });
@@ -954,10 +1005,10 @@ export async function runConnector(c: Connector, request: ConnectorRequest, opts
   // real paths: the permission model compares the paths the program uses with these
   const dir = fs.realpathSync(c.dir);
   const workDir = fs.realpathSync(opts.workDir);
-  const report: RunReport = { books: [], images: [], located: [], requests: 0, sent: 0, logs: [] };
+  // seen: the images of this run by their content; asked: the hosts this run has asked — a refusal of its first request
+  // may be one of the client
+  const { report, seen, asked } = shared;
   const cookies = new CookieJar(); // the cookies of this run, and of no other
-  const seen = new Map<string, number | undefined>(); // the images of this run by their content
-  const asked = new Set<string>(); // the hosts this run has asked: a refusal of its first request may be one of the client
   // the user's login, put into requests by strom and taken out of every answer
   const login = c.manifest.login ? loginOf(opts.env, c) : undefined;
   const clean = redactor(login);
@@ -1148,6 +1199,7 @@ export async function runConnector(c: Connector, request: ConnectorRequest, opts
           lane: opts.background ? "background" : "foreground",
           ...(opts.onYield ? { onYield: opts.onYield } : {}),
           ...(opts.signal ? { stop: opts.signal } : {}),
+          ...(opts.onBody ? { onBody: opts.onBody } : {}),
           method: method as "GET" | "POST" | "HEAD",
           headers,
           ...(body !== undefined ? { body } : {}),
@@ -1197,6 +1249,8 @@ export async function runConnector(c: Connector, request: ConnectorRequest, opts
             ...(err.hint ? { hint: err.hint } : {}),
             now: err.failure === "refused",
           };
+        // an answer that did not come whole: the archive answers — the images after this one are still worth asking for
+        if (err.cut && err.cut !== "stopped") report.cut = err.cut;
         // every refusal ends the run: nothing more goes to an archive that said no, or went silent
         refuse(err.failure, clean(err.message));
       }

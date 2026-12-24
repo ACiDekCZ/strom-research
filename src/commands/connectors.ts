@@ -111,7 +111,7 @@ import { stromLauncher } from "../core/self.ts";
 import { spawn } from "node:child_process";
 import type { FetchedImage } from "../core/connector.ts";
 import { now } from "../core/tree.ts";
-import { FetchMeter, metricsDir, recordFetch, requestsPerImage, webDomain } from "../core/metrics.ts";
+import { FetchMeter, metricsDir, msPerImage, recordFetch, requestsPerImage, webDomain } from "../core/metrics.ts";
 import { siteConnector } from "../core/web.ts";
 import { allows, forgetConnector, grantWay, keyHost, latchedPace, liftRefusal, loadArchives, pendingQuestions, termsFor, termsOpen, type ArchiveLevel } from "../core/terms.ts";
 import { onHost, permissionQuestions, setHosts, stillAsked, waitsOnHost, wakeSettledAll } from "../core/archivewait.ts";
@@ -852,13 +852,16 @@ function estimate(ctx: Context, c: Connector, images: number, part?: number, hum
     const secs = Math.round(requestsSpan(n, pace, recent, now) / 1000);
     return secs < 90 ? `${secs} s` : `${Math.round(secs / 60)} min`;
   };
+  // how long its last runs here really took for an image: a slow archive takes far longer than its pace allows
+  const real = ctx.hasTree() && part === undefined ? msPerImage(ctx.tree().root, c.name) : undefined;
+  const slow = real !== undefined && real * images > requestsSpan(asks, pace, recent, now) * 1.5 ? real : undefined;
   const capped = Number.isFinite(pace.perHour) && pace.perHour > 0;
   const left = capped ? Math.max(0, pace.perHour - recent.filter((t) => t > now - 3600_000).length) : Infinity;
   const pacing = `≥${pace.minIntervalMs / 1000} s apart${capped ? `, at most ${pace.perHour} an hour — ${left} left this hour` : ""}`;
   const waits = asks > left;
   const learned = per !== undefined && asks > images ? ` (${nf(per)} requests ${part !== undefined ? "a part" : "an image"}, as its last runs here went)` : "";
   return lines(
-    `${part !== undefined ? `a part of image ${part}` : counted(images, "image")} through ${c.name}: ${learned ? "about" : "at least"} ${counted(asks, "request")} to ${host}${learned}, about ${span(asks)} at its pace (${pacing})`,
+    `${part !== undefined ? `a part of image ${part}` : counted(images, "image")} through ${c.name}: ${learned ? "about" : "at least"} ${counted(asks, "request")} to ${host}${learned}, ${slow !== undefined ? `about ${spanSaid(slow * images)} as its last runs here went (${spanSaid(slow)} an image), at least ${span(asks)}` : `about ${span(asks)}`} at its pace (${pacing})`,
     waits
       ? `  the hourly cap holds the rest back: fetch the whole images first (a request each) and a part only of an image whose entry needs it`
       : undefined,
@@ -2547,6 +2550,9 @@ interface Registered {
   withdrawn: string[];
 }
 
+/** How often an image that comes slowly renews the mark of its fetch. */
+const ALIVE_MS = 30_000;
+
 /**
  * The images of a book registered in batches as they come (FETCH_BATCH, one commit each), where they waited for the
  * whole fetch: strom read of the same book begins on the first ones (core/fetching.ts, its mark says what is coming).
@@ -2604,6 +2610,7 @@ function fetchBatches(ctx: Context, c: Connector, request: Extract<ConnectorRequ
     mark.beat({ registered: done.size });
   };
   let heard = 0;
+  let alive = Date.now();
   // why a fetch in the background stopped before its end (its watch: asked to stop, its session, its run)
   let stopped: string | undefined;
   const onSignal = () => {
@@ -2643,6 +2650,12 @@ function fetchBatches(ctx: Context, c: Connector, request: Extract<ConnectorRequ
     },
     waiting(until: number) {
       mark.beat({ waitUntil: until });
+    },
+    /** Something of an image came: said now and then, never with each piece. */
+    coming() {
+      if (Date.now() - alive < ALIVE_MS) return;
+      alive = Date.now();
+      mark.beat();
     },
     /** One image costs many requests (tiles): its mark says it (strom fetch --status, the brief). */
     heavy(h: FetchHeavy) {
@@ -2783,7 +2796,11 @@ function backgroundOwner(ctx: Context, recordset: string | undefined, given: str
   return { session: s.id, ...(task ? { task } : {}), ...(guessed ? { guessed } : {}), ...(worker && isLiveWorker(tree.root, worker) ? { worker } : {}) };
 }
 
-/** How long the command that starts a fetch in the background waits for it to begin (its mark), or to end soon. */
+/**
+ * How long the command that starts a fetch in the background waits for it to begin (its mark), or to end soon. Not
+ * begun by then on a busy computer: it goes on by itself, and the command says so. (STROM_FETCH_START_MS: made short,
+ * so a test proves a slow start without a slow computer, as STROM_LIVE_START_MS.)
+ */
 const BACKGROUND_START_MS = 15_000;
 
 /**
@@ -2834,9 +2851,9 @@ async function startBackground(ctx: Context, c: Connector, request: Extract<Conn
   let exit: number | null | undefined;
   child.on("exit", (code) => (exit = code ?? 1));
   child.on("error", () => (exit = 1));
-  child.unref();
   const pid = child.pid ?? 0;
-  const startBy = Date.now() + BACKGROUND_START_MS;
+  const startMs = Number(ctx.env.STROM_FETCH_START_MS ?? BACKGROUND_START_MS);
+  const startBy = Date.now() + startMs;
   let began = false;
   while (Date.now() < startBy && exit === undefined) {
     if (activeFetches(tree.root, recordset).some((m) => m.pid === pid)) {
@@ -2845,6 +2862,8 @@ async function startBackground(ctx: Context, c: Connector, request: Extract<Conn
     }
     await new Promise((r) => setTimeout(r, 100));
   }
+  // let go only now: while its beginning or its end was waited for, it held this process
+  child.unref();
   const tail = () => {
     try {
       return fs.readFileSync(log, "utf8").trim().split("\n").slice(-6).join("\n");
@@ -2852,13 +2871,21 @@ async function startBackground(ctx: Context, c: Connector, request: Extract<Conn
       return "";
     }
   };
-  if (!began) {
+  if (!began && exit !== undefined) {
     // ended before it began (nothing to fetch, refused): what it said is the answer
-    if (exit === undefined) exit = await new Promise<number>((r) => (child.exitCode !== null ? r(child.exitCode) : child.once("exit", (code) => r(code ?? 1))));
     const said = tail();
-    return { text: lines(`the fetch in the background ended at once (exit ${exit})${said ? ":" : ""}`, said ? said.split("\n").map((l) => `  ${l}`).join("\n") : undefined, `its log: ${ctx.display(log)}`), data: { pid, exitCode: exit, log }, exitCode: exit === 0 ? 0 : exit ?? 1 };
+    return { text: lines(`the fetch in the background ended at once (exit ${exit})${said ? ":" : ""}`, said ? said.split("\n").map((l) => `  ${l}`).join("\n") : undefined, `its log: ${ctx.display(log)}`), data: { pid, exitCode: exit, log }, exitCode: exit ?? 1 };
   }
   const n = request.images.length;
+  if (!began)
+    // alive, only slow to start (a busy computer): it goes on by itself — never waited for to its end, never a failure
+    return {
+      text: lines(
+        `the fetch of ${counted(n, "image")} of ${recordset} (images ${runs(request.images)}) in the background is still starting — pid ${pid}, for ${owner.task ?? `session ${owner.session}`}: not begun after ${Math.round(startMs / 1000)} s (the computer is busy), it goes on by itself; not to be started again`,
+        `  whether it began and what came: strom fetch --status · once it began: strom read ${recordset} --images ${imagesArg(request.images)} · its log: ${ctx.display(log)}`,
+      ),
+      data: { pid, recordset, images: request.images, session: owner.session, ...(owner.task ? { task: owner.task } : {}), log, starting: true },
+    };
   // the archive takes no request for longer than BACKGROUND_OFFER_MS: the images come only after it — never "read them
   // as they come" (a session stood in strom read for them, 1207); in a run the task comes back once the fetch ended
   const free = archiveFreeAt(ctx, c);
@@ -3136,6 +3163,8 @@ async function fetchWith(ctx: Context, c: Connector, request: ConnectorRequest, 
       ...metered(meter),
       // each request to a restricted archive: a sign of life of its hold (never a request more)
       onRequest: (h: string) => (meter.request(h), held.beat(h)),
+      // an image that comes slowly: the fetch is alive (its mark), however long the archive takes to send it
+      onBody: () => batches?.coming(),
       ...(pages ? { pages } : {}),
       ...pacing(ctx, c, gate.human),
       ...netWords(ctx, c, "levels" in gate ? gate.levels : []),

@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { opts, scans } from "./connectors.helpers.ts";
 import { World, fakeConnector, until } from "../helpers.ts";
@@ -624,5 +625,54 @@ test("--background is for the task the agent works on: --task, else the one task
   } finally {
     w.cleanup();
     await a.close();
+  }
+});
+
+/** strom as a process of its own (never in the test's, whose event loop would keep it alive), the archive still answering. */
+async function asProcess(w: World, argv: string[], env: Record<string, string> = {}): Promise<{ code: number | null; out: string; err: string }> {
+  const child = spawn(process.execPath, [path.join(import.meta.dirname, "..", "..", "src", "cli.ts"), ...argv], { cwd: w.cwd, env: { ...w.env, ...env } as NodeJS.ProcessEnv, stdio: ["ignore", "pipe", "pipe"] });
+  let out = "";
+  let err = "";
+  child.stdout.on("data", (d) => (out += d));
+  child.stderr.on("data", (d) => (err += d));
+  const code = await new Promise<number | null>((r) => child.once("close", r));
+  return { code, out, err };
+}
+
+test("--background on a busy computer: a fetch that has not begun in time goes on, the command says so and ends well — never exit 13", opts, async () => {
+  const a = await bookArchive();
+  const w = await setUp(a);
+  try {
+    await w.ok(["session", "start", "T1"]);
+    // no time at all to begin: as a computer on which it takes longer than the command waits
+    const r = await asProcess(w, ["fetch", "zkusebni", "5359", "--images", "1-3", "--recordset", "B1", "--background", "--json"], { STROM_FETCH_START_MS: "0" });
+    assert.equal(r.code, 0, r.out + r.err);
+    assert.doesNotMatch(r.err, /unsettled top-level await/);
+    const d = JSON.parse(r.out) as { pid: number; starting?: boolean; images: number[]; log: string };
+    started.add(d.pid, FETCH, w.dirs());
+    assert.equal(d.starting, true);
+    assert.deepEqual(d.images, [1, 2, 3]);
+    await until("the fetch that began late ended", async () => !alive(d.pid) && !!(await endedOf(w, d.pid)), { state: () => status(w) });
+    assert.deepEqual(await registered(w), [1, 2, 3], "it went on by itself");
+  } finally {
+    await a.close();
+    w.cleanup();
+  }
+});
+
+test("--background whose fetch ends at once: what it said is the answer, with its exit code", opts, async () => {
+  const a = await bookArchive();
+  const w = await setUp(a);
+  try {
+    await w.ok(["session", "start", "T1"]);
+    // the strom of its own ends before it begins: a program that cannot run in its place
+    const broken = path.join(w.dir, "broken.mjs");
+    fs.writeFileSync(broken, `if (process.env.STROM_FETCH_BG) { console.log("cannot begin"); process.exit(4); }\n`);
+    const r = await asProcess(w, ["fetch", "zkusebni", "5359", "--images", "1-3", "--recordset", "B1", "--background"], { NODE_OPTIONS: `--import=${pathToFileURL(broken).href}` });
+    assert.equal(r.code, 4, r.out + r.err);
+    assert.match(r.out, /the fetch in the background ended at once \(exit 4\):\n {2}cannot begin/);
+  } finally {
+    await a.close();
+    w.cleanup();
   }
 });

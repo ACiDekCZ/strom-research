@@ -145,9 +145,16 @@ export const COOL_OFF_MS = 3600_000;
 export const SILENT_COOL_MS = [COOL_OFF_MS, 2 * COOL_OFF_MS, 4 * COOL_OFF_MS] as const;
 /** How long a silence counts towards the next, longer, time off (SILENT_COOL_MS). */
 const SILENT_RUN_MS = 24 * 3600_000;
+/** No answer at all for this long: silent. In the middle of an answer: nothing more came for this long (BODY_MAX_MS: the whole of it). */
 const TIMEOUT_MS = 60_000;
-/** Attempts per request: a busy server (5xx) a few, "slow down" (429) and silence only one more. */
-const ATTEMPTS = { busy: 3, slowDown: 2, silent: 2 };
+/**
+ * The longest one answer's body is taken in while it keeps coming: a slow archive sends a scan of 5 MB in a minute and
+ * a half, and is waited for — never cut at a time counted from the start. Shorter than anyone waits for a host's lock
+ * and than FETCH_SILENT_MS (core/fetching.ts).
+ */
+const BODY_MAX_MS = 5 * 60_000;
+/** Attempts per request: a busy server (5xx) a few, "slow down" (429), silence and an answer broken off only one more. */
+const ATTEMPTS = { busy: 3, slowDown: 2, silent: 2, cut: 2 };
 
 /** Who asks: strom with its version and its project's address (a site's operators reach its author there, Wikimedia's User-Agent policy). */
 export const USER_AGENT = `strom-research/${VERSION} (+https://github.com/ACiDekCZ/strom-research; genealogy research; one request at a time, paced)`;
@@ -208,6 +215,8 @@ export class NetError extends StromError {
   refusedKind?: RefusedKind;
   /** A path robots.txt keeps automated tools off: its line, the path, whether it is the whole site. */
   robots?: { line: string; path: string; all: boolean };
+  /** The host answered and its answer did not come whole (http): it stopped sending, broke off, or sends too slowly. */
+  cut?: CutWhy;
 
   constructor(failure: NetFailure, host: string, message: string, hint?: string, status?: number, until?: number) {
     super(message, hint ? { hint } : {});
@@ -217,6 +226,83 @@ export class NetError extends StromError {
     this.status = status;
     this.until = until;
   }
+}
+
+/** Why an answer did not come whole: nothing more came (quiet), the connection ended (broken), it still came after BODY_MAX_MS (slow), the run was stopped. */
+export type CutWhy = "quiet" | "broken" | "slow" | "stopped";
+
+/** An answer whose body did not come whole (thrown inside, caught by politeRequest). */
+class CutBody {
+  readonly why: CutWhy;
+  readonly got: number;
+  readonly of: number | undefined;
+  constructor(why: CutWhy, got: number, of: number | undefined) {
+    this.why = why;
+    this.got = got;
+    this.of = of;
+  }
+}
+
+const megabytes = (n: number) => (n < 100_000 ? `${Math.round(n / 1000)} kB` : `${(n / 1_000_000).toFixed(1)} MB`);
+
+/** What came of an answer cut short, in words of the output. */
+function cutText(host: string, c: CutBody): string {
+  const came = c.of !== undefined ? `${megabytes(c.got)} of ${megabytes(c.of)}` : megabytes(c.got);
+  if (c.why === "slow") return `${host} sends slowly: ${came} came in ${Math.round((testHooks.bodyMaxMs ?? BODY_MAX_MS) / 60_000)} min, and strom waits no longer for one answer`;
+  return c.why === "quiet" ? `${host} stopped sending in the middle of an answer (${came} came, then nothing more)` : `${host} broke off in the middle of an answer (${came} came)`;
+}
+
+/**
+ * The body of an answer, taken in as it comes: waited for as long as something comes (TIMEOUT_MS of quiet ends it),
+ * BODY_MAX_MS at most — never a time for the whole request, which cut every scan of a slow archive at its 60th second.
+ */
+async function readBody(res: Response, o: { head: boolean; giveUp: () => void; stop?: AbortSignal; onBody?: () => void }): Promise<Buffer> {
+  if (!res.body) return Buffer.alloc(0);
+  const length = Number(res.headers.get("content-length") ?? NaN);
+  // (the length of what was sent: of a compressed answer it is not the length of what comes out)
+  const of = !o.head && Number.isInteger(length) && length > 0 && !res.headers.get("content-encoding") ? length : undefined;
+  const quietMs = testHooks.bodyQuietMs ?? TIMEOUT_MS;
+  const end = performance.now() + (testHooks.bodyMaxMs ?? BODY_MAX_MS);
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let got = 0;
+  let wake: ((why: CutWhy) => void) | undefined;
+  const onStop = () => wake?.("stopped");
+  o.stop?.addEventListener("abort", onStop, { once: true });
+  const cut = (why: CutWhy) => {
+    o.giveUp();
+    reader.cancel().catch(() => undefined);
+    return new CutBody(why, got, of);
+  };
+  try {
+    for (;;) {
+      if (o.stop?.aborted) throw cut("stopped");
+      const left = end - performance.now();
+      if (left <= 0) throw cut("slow");
+      let timer: NodeJS.Timeout | undefined;
+      const over = new Promise<CutWhy>((resolve) => {
+        wake = resolve;
+        timer = setTimeout(() => resolve(left <= quietMs ? "slow" : "quiet"), Math.min(left, quietMs));
+      });
+      let next: Awaited<ReturnType<typeof reader.read>> | CutWhy;
+      try {
+        next = await Promise.race([reader.read(), over]);
+      } catch {
+        throw cut("broken");
+      } finally {
+        clearTimeout(timer);
+      }
+      if (typeof next === "string") throw cut(next);
+      if (next.done) break;
+      chunks.push(next.value);
+      got += next.value.length;
+      o.onBody?.();
+    }
+  } finally {
+    o.stop?.removeEventListener("abort", onStop);
+  }
+  if (of !== undefined && got < of) throw cut("broken");
+  return Buffer.concat(chunks);
 }
 
 /** A limit used up for longer than a pause: waited for with the host's lock let go (thrown inside, caught by politeRequest). */
@@ -384,8 +470,10 @@ export interface NetOptions {
   // in the background a host left alone after silence or "slow down" (no refusal) is waited for, within waitMs, as a
   // limit used up — the agent goes on meanwhile; in the foreground it ends at once, saying when (exit 7)
   onYield?: (waiting: boolean) => void;
-  /** The run is stopped: a fetch in the background that waits for the foreground asks nothing more. */
+  /** The run is stopped: a fetch in the background that waits for the foreground asks nothing more, an answer still coming is let go. */
   stop?: AbortSignal;
+  /** Something of an answer came (often: each piece of it) — a slow archive's answer is a sign of life. */
+  onBody?: () => void;
 }
 
 /**
@@ -530,7 +618,7 @@ export class CookieJar {
 /** Longer than any of strom's requests holds a host's lock (its pause, its waits within MAX_WAIT_MS, the answer within TIMEOUT_MS): an agent's web fetch takes over one older. */
 export const HOST_LOCK_MAX_AGE_MS = 30 * 60_000;
 
-export const testHooks: { sleep?: (ms: number) => Promise<void>; now?: () => number; /** agentRequest's wait for a host's lock */ lockWaitMs?: number } = {};
+export const testHooks: { sleep?: (ms: number) => Promise<void>; now?: () => number; /** agentRequest's wait for a host's lock */ lockWaitMs?: number; /** TIMEOUT_MS within an answer, BODY_MAX_MS */ bodyQuietMs?: number; bodyMaxMs?: number } = {};
 
 /** The pace a connector gives for its service, on a host the user set nothing for. */
 export function paceOf(asked?: ServicePace): Pace {
@@ -1204,8 +1292,8 @@ export async function politeRequest(url: string, opts: NetOptions, redirects = 0
       human = opts.human ?? opts.robotsPermit;
     }
   }
-  const attempts = robotsAsked ? { busy: 1, slowDown: 1, silent: 1 } : ATTEMPTS;
-  const tries = { busy: 0, slowDown: 0, silent: 0 };
+  const attempts = robotsAsked ? { busy: 1, slowDown: 1, silent: 1, cut: 1 } : ATTEMPTS;
+  const tries = { busy: 0, slowDown: 0, silent: 0, cut: 0 };
   let upgraded = false;
   let pace = hostPace(hostState(opts.stateDir, host, now()), opts.pace, human, host);
   // how long this request may wait for a limit used up, all waits together
@@ -1235,6 +1323,17 @@ export async function politeRequest(url: string, opts: NetOptions, redirects = 0
     let outside: WaitOutside | undefined;
     let refusedAs: RefusedKind | undefined;
     let refusedState: HostState | undefined;
+    // the body of the answer: over HTTP/2 taken in with the host held (as its answer always was), else after it
+    let body: Buffer | CutBody | undefined;
+    const giving = new AbortController();
+    const take = async (r: Response): Promise<Buffer | CutBody> => {
+      try {
+        return await readBody(r, { head: method === "HEAD", giveUp: () => giving.abort(), ...(opts.stop ? { stop: opts.stop } : {}), ...(opts.onBody ? { onBody: opts.onBody } : {}) });
+      } catch (err) {
+        if (err instanceof CutBody) return err;
+        throw err;
+      }
+    };
     try {
       const fresh = !fs.existsSync(file);
       let s = hostState(opts.stateDir, host, now());
@@ -1287,13 +1386,20 @@ export async function politeRequest(url: string, opts: NetOptions, redirects = 0
       const asked = now();
       try {
         // redirects are followed here, one by one, so that each target is checked and paced
-        const body = opts.body !== undefined && method === "POST" ? { body: opts.body } : {};
-        res = viaH2
-          ? await doFetchH2(url, { method, headers, ...body, signal: AbortSignal.timeout(TIMEOUT_MS) })
-          : await doFetch(url, { method, headers, ...body, redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS) });
+        const sent = opts.body !== undefined && method === "POST" ? { body: opts.body } : {};
+        // the time for the answer to begin; what follows is waited for as long as it comes (readBody)
+        const timer = setTimeout(() => giving.abort(new DOMException("The operation was aborted due to timeout", "TimeoutError")), TIMEOUT_MS);
+        try {
+          res = viaH2
+            ? await doFetchH2(url, { method, headers, ...sent, signal: giving.signal })
+            : await doFetch(url, { method, headers, ...sent, redirect: "manual", signal: giving.signal });
+        } finally {
+          clearTimeout(timer);
+        }
       } catch (err) {
         failed = err;
       }
+      if (res && viaH2) body = await take(res);
       took = now() - asked;
       const cool = (ms: number | "silent", reason: string, kind?: RefusedKind) => {
         s = hostState(opts.stateDir, host, now());
@@ -1372,7 +1478,7 @@ export async function politeRequest(url: string, opts: NetOptions, redirects = 0
       const headers = Object.fromEntries(Object.entries(opts.headers ?? {}).filter(([k]) => !own.has(k.toLowerCase()) && (keep || !BODY_HEADERS.has(k.toLowerCase()))));
       return politeRequest(next.toString(), { ...opts, headers, ...(keep ? {} : { method: "GET", body: undefined, private: { headers: opts.private?.headers ?? [], body: false } }) }, redirects + 1);
     }
-    const kind = !res ? "silent" : res.status === 429 ? "slowDown" : res.status >= 500 ? "busy" : undefined;
+    let kind: keyof typeof tries | undefined = !res ? "silent" : res.status === 429 ? "slowDown" : res.status >= 500 ? "busy" : undefined;
     if (res && !kind) {
       // an answer without trouble: back towards the pace, how long it took, a limit the host says is used up
       const cur = hostState(opts.stateDir, host, now());
@@ -1391,11 +1497,19 @@ export async function politeRequest(url: string, opts: NetOptions, redirects = 0
       if (until) cur.waitUntil = until;
       else delete cur.waitUntil;
       writeJson(file, cur);
-      const out: Record<string, string> = {};
-      res.headers.forEach((v, k) => {
-        if (k !== "set-cookie") out[k] = v;
-      });
-      return { status: res.status, contentType: res.headers.get("content-type") ?? "", headers: out, body: Buffer.from(await res.arrayBuffer()), url: res.url || url };
+      body ??= await take(res);
+      if (!(body instanceof CutBody)) {
+        const out: Record<string, string> = {};
+        res.headers.forEach((v, k) => {
+          if (k !== "set-cookie") out[k] = v;
+        });
+        return { status: res.status, contentType: res.headers.get("content-type") ?? "", headers: out, body, url: res.url || url };
+      }
+      if (body.why === "stopped") throw new NetError("http", host, `stopped while ${host} was sending its answer`);
+      // it answered and the answer did not come whole: asked once more as after a silence (slower, after the same
+      // pause), but the host is not left alone for it — it does answer. One that only sends too slowly is not asked again.
+      kind = "cut";
+      if (body.why === "slow") tries.cut = attempts.cut - 1;
     }
     // Busy, "slow down", or no answer: slow down, and try again — a little.
     const cur = hostState(opts.stateDir, host, now());
@@ -1407,11 +1521,16 @@ export async function politeRequest(url: string, opts: NetOptions, redirects = 0
       const left = hostState(opts.stateDir, host, now()).blockedUntil;
       const off = left !== undefined && left > now() ? left : undefined;
       if (kind === "silent") throw new NetError("silent", host, `no answer from ${host} (${(failed as Error)?.message ?? "timeout"}) — it is down, or it blocks this IP; strom leaves it alone${off ? ` until ${clockUp(off)}` : " for an hour"}`, "do not retry: a firewall that drops requests looks exactly like this", undefined, off);
+      if (body instanceof CutBody && kind === "cut") {
+        const err = new NetError("http", host, `${cutText(host, body)}${tries.cut > 1 && body.why !== "slow" ? ", twice" : ""}`, "it answers, only slowly: the same command later");
+        err.cut = body.why;
+        throw err;
+      }
       if (kind === "slowDown") throw new NetError("refused", host, `${host} asked us twice to slow down (429) — strom leaves it alone${off ? ` until ${clockUp(off)}` : " for an hour"}`, "go on with other work; a smaller batch next time", 429, off);
       throw new NetError("http", host, `${host} answered ${res!.status} ${tries.busy} times — the server has trouble; try later`, undefined, res!.status);
     }
-    const asked = res ? retryAfterMs(res.headers.get("retry-after"), now()) : undefined;
-    const wait = asked ?? pace.minIntervalMs * 2 ** (tries.busy + tries.slowDown + tries.silent) * 2;
+    const asked = res && kind !== "cut" ? retryAfterMs(res.headers.get("retry-after"), now()) : undefined;
+    const wait = asked ?? pace.minIntervalMs * 2 ** (tries.busy + tries.slowDown + tries.silent + tries.cut) * 2;
     if (wait > MAX_WAIT_MS) throw new NetError("cap", host, `${host} asks us to wait ${Math.round(wait / 60_000)} min — strom does not wait that long`, "go on with other work and come back later", res?.status);
     await sleep(wait);
   }

@@ -164,12 +164,15 @@ const PER_IMAGE_RUNS = 20;
 /** At most this much of the end of fetch.jsonl is read for it. */
 const PER_IMAGE_TAIL = 512 * 1024;
 
-/**
- * How many requests a connector's run took for each image it got (`fetch`) or each part (`part`), as the hosts' counter
- * took them — redirects, retries and pages of the book included — over this research's last runs that got any. None
- * measured yet: undefined.
- */
-export function requestsPerImage(root: string, connector: string, cmd: "fetch" | "part"): number | undefined {
+/** A run of a connector straight through strom that got images, as fetch.jsonl keeps it. */
+interface FetchedRun {
+  got: unknown[];
+  ms?: unknown;
+  hosts: Record<string, { requests?: unknown; waits?: { ms?: unknown }[] }>;
+}
+
+/** The last `most` runs of a connector that got images (`fetch`) or parts (`part`), the newest first. */
+function lastRuns(root: string, connector: string, cmd: "fetch" | "part", most: number): FetchedRun[] {
   let text: string;
   try {
     const file = path.join(metricsDir(root), "fetch.jsonl");
@@ -184,27 +187,53 @@ export function requestsPerImage(root: string, connector: string, cmd: "fetch" |
       fs.closeSync(fd);
     }
   } catch {
-    return undefined;
+    return [];
   }
-  let requests = 0;
-  let images = 0;
-  let runs = 0;
+  const out: FetchedRun[] = [];
   for (const line of text.split("\n").reverse()) {
-    if (runs >= PER_IMAGE_RUNS) break;
-    let r: { connector?: unknown; cmd?: unknown; via?: unknown; got?: unknown; hosts?: Record<string, { requests?: unknown }> };
+    if (out.length >= most) break;
+    let r: { connector?: unknown; cmd?: unknown; via?: unknown } & Partial<FetchedRun>;
     try {
       r = JSON.parse(line);
     } catch {
       continue;
     }
-    if (r.connector !== connector || r.cmd !== cmd || r.via === "browser" || !Array.isArray(r.got) || !r.got.length || !r.hosts) continue;
-    const sent = Object.values(r.hosts).reduce((n, h) => n + (typeof h?.requests === "number" ? h.requests : 0), 0);
-    if (!sent) continue;
-    requests += sent;
-    images += r.got.length;
-    runs++;
+    if (r?.connector !== connector || r.cmd !== cmd || r.via === "browser" || !Array.isArray(r.got) || !r.got.length || !r.hosts) continue;
+    if (requestsOf(r as FetchedRun)) out.push(r as FetchedRun);
   }
-  return images ? requests / images : undefined;
+  return out;
+}
+
+const requestsOf = (r: FetchedRun) => Object.values(r.hosts).reduce((n, h) => n + (typeof h?.requests === "number" ? h.requests : 0), 0);
+
+/**
+ * How many requests a connector's run took for each image it got (`fetch`) or each part (`part`), as the hosts' counter
+ * took them — redirects, retries and pages of the book included — over this research's last runs that got any. None
+ * measured yet: undefined.
+ */
+export function requestsPerImage(root: string, connector: string, cmd: "fetch" | "part"): number | undefined {
+  const runs = lastRuns(root, connector, cmd, PER_IMAGE_RUNS);
+  const images = runs.reduce((n, r) => n + r.got.length, 0);
+  return images ? runs.reduce((n, r) => n + requestsOf(r), 0) / images : undefined;
+}
+
+/** The runs an image's real time is taken from: the very last ones — an archive slow today was not slow last month. */
+const MS_RUNS = 5;
+
+/**
+ * How long an image really took (ms) in the last runs of a connector here that got any: the whole run, the waits for a
+ * limit used up or a host left alone aside. None measured yet: undefined.
+ */
+export function msPerImage(root: string, connector: string): number | undefined {
+  let ms = 0;
+  let images = 0;
+  for (const r of lastRuns(root, connector, "fetch", MS_RUNS)) {
+    if (typeof r.ms !== "number" || !(r.ms > 0)) continue;
+    const waited = Object.values(r.hosts).reduce((n, h) => n + (Array.isArray(h?.waits) ? h.waits.reduce((m, w) => m + (typeof w?.ms === "number" ? w.ms : 0), 0) : 0), 0);
+    ms += Math.max(0, r.ms - waited);
+    images += r.got.length;
+  }
+  return images ? ms / images : undefined;
 }
 
 /** One reader strom started, written to readers.jsonl. */
