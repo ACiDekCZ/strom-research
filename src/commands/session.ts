@@ -96,6 +96,7 @@ import { calibrationKey, viewModel } from "../core/viewsizes.ts";
 import { claudeLoggedIn, claudeLoginCommand } from "../core/claudedir.ts";
 import { closeCoverage, coverageLine } from "../core/coverage.ts";
 import { fromDevice } from "../core/deviceagent.ts";
+import { idOrder } from "../core/idorder.ts";
 
 function written(tree: Tree): string {
   return lines(...tree.written.map((o) => o.summary));
@@ -961,7 +962,7 @@ function touchedWaits(tree: Tree, s: Session, also: string[], shared: string | u
     }
   }
   const out: { task: string; kinds: string[]; line: string }[] = [];
-  for (const id of [...ids].sort()) {
+  for (const id of [...ids].sort(idOrder)) {
     const t = tree.get<Task>(id);
     if (!t || !audited(t)) continue;
     const a = auditOf(tree, t, { shared });

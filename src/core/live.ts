@@ -1446,6 +1446,7 @@ import { cachedThumb, THUMB_SIZES } from "./thumbs.ts";
 import { checkOriginalMeta, cleanIncoming, freeBytes, knownOriginal, materialWaiting, originalMax, ORIGINAL_RESERVE, ORIGINAL_TYPES, parseRegion } from "./originals.ts";
 import { checkSentList, keepSentList, LIST_BODY_MAX, LIST_ID, readSentList } from "./lists.ts";
 import { BATCH_ID, batchEstimate, batchLimits, batchPath, batchStatus, idleBatches, readBatch } from "./batches.ts";
+import { idOrder } from "./idorder.ts";
 
 /** New images for the app, made for at most so long when the tree changed (the rest the next time). */
 const LIVE_IMAGES_MS = 20_000;
@@ -3430,7 +3431,7 @@ function directionPeople(tree: Tree, all: Scope[]): Record<string, string[]> {
   const lines = all
     .filter((s) => s.research.state !== "done" && !s.research.retracted)
     .map((s) => ({ id: s.research.id, people: s.research.direction === "descendants" || s.research.direction === "question" ? linePeople(tree, s.research) : s.people }))
-    .sort((a, b) => a.people.size - b.people.size || a.id.localeCompare(b.id));
+    .sort((a, b) => a.people.size - b.people.size || idOrder(a.id, b.id));
   for (const s of lines) for (const p of s.people.keys()) (out[p] ??= []).push(s.id);
   return out;
 }
@@ -3723,7 +3724,7 @@ function withHistoryTasks(tree: Tree, settings: Settings, got: HistoryAnswer, ra
       ...(state === "parked" && t.parkedReason ? { reason: t.parkedReason } : {}),
     };
   };
-  const order = (a: HistoryTaskView, b: HistoryTaskView) => (a.state === "doing" ? 0 : 1) - (b.state === "doing" ? 0 : 1) || (a.pos ?? Infinity) - (b.pos ?? Infinity) || a.id.localeCompare(b.id);
+  const order = (a: HistoryTaskView, b: HistoryTaskView) => (a.state === "doing" ? 0 : 1) - (b.state === "doing" ? 0 : 1) || (a.pos ?? Infinity) - (b.pos ?? Infinity) || idOrder(a.id, b.id);
   const ofRegion = new Map<string, HistoryTaskView[]>();
   const ofPlace = new Map<string, HistoryTaskView[]>();
   let mapping: Task | undefined;
@@ -4165,7 +4166,7 @@ function inQueueOrder(v: OffLineView, ranked: Ranked[]): OffLineView {
 function branchInQueueOrder(b: BranchView, ranked: Ranked[]): BranchView {
   const at = new Map(ranked.map((r, i) => [r.task.id, i]));
   const rank = (t: Task) => at.get(t.id) ?? ranked.length;
-  return { ...b, tasks: [...b.tasks].sort((x, y) => rank(x) - rank(y) || x.id.localeCompare(y.id, "en", { numeric: true })) };
+  return { ...b, tasks: [...b.tasks].sort((x, y) => rank(x) - rank(y) || idOrder(x.id, y.id)) };
 }
 
 /**
@@ -6290,7 +6291,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             const list = tree
               .list<Task>("task")
               .filter((x) => instructionListed(x, at, days) || (lists && !isInstruction(x) && listTaskListed(x, at, days)))
-              .sort((a, b) => given(a).localeCompare(given(b)) || a.id.localeCompare(b.id, undefined, { numeric: true }));
+              .sort((a, b) => given(a).localeCompare(given(b)) || idOrder(a.id, b.id));
             json(200, { tasks: list.map((x) => (isInstruction(x) ? instructionView(tree, x, pos.get(x.id)) : listTaskView(tree, x, pos.get(x.id)))) });
           } else if (!act) json(200, isInstruction(one!) ? instructionView(tree, one!, pos.get(one!.id)) : listTaskView(tree, one!, pos.get(one!.id)));
           else if (act === "changes") json(200, taskChanges(tree, one!));

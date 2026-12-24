@@ -82,6 +82,7 @@ import { recordsBySha } from "./shaindex.ts";
 import { APP_CROPS_FILE, cropOfObje, gedAppRecords, type AppCropKept, type AppItemLeft, type AppRecordsIn, type AppRefs, type PortraitIn } from "./apprecords.ts";
 import { applyHouseChange, gedHouses, givenHouses, housesGone, houseWordsSaid, jsonHouses, planHouses, takeHouseWord, undoHouseAdd, undoHouseEdit, type HouseChange, type SHouse } from "./housesync.ts";
 import { isAgent } from "./which.ts";
+import { idOrder } from "./idorder.ts";
 
 // ── snapshots ────────────────────────────────────────────────────────────────
 
@@ -4659,8 +4660,8 @@ export function planSync(
       has.add(k);
       c.n = plan.changes.push(c);
     }
-    const waits = [...new Set([...(plan.waiting ?? []), ...(more.waiting ?? [])])].sort();
-    const decided = [...new Set([...(plan.decided ?? []), ...(more.decided ?? [])])].sort();
+    const waits = [...new Set([...(plan.waiting ?? []), ...(more.waiting ?? [])])].sort(idOrder);
+    const decided = [...new Set([...(plan.decided ?? []), ...(more.decided ?? [])])].sort(idOrder);
     return { ...plan, sources: new Map([...more.sources, ...plan.sources]), ...(waits.length ? { waiting: waits } : {}), ...(decided.length ? { decided } : {}) };
   } finally {
     if (opts.times) opts.times.rest = (opts.times.rest ?? 0) + Math.max(0, performance.now() - started - (timedSum() - before));
@@ -7404,7 +7405,7 @@ function olderWindow(tree: Tree, plan: Plan, incoming: Snapshot, window: Snapsho
   }
   const changes = plan.changes.filter((c) => !drop.has(c));
   changes.forEach((c, i) => (c.n = i + 1));
-  return { ...plan, changes, ...(waiting.size ? { waiting: [...waiting].sort() } : {}), ...(decided.size ? { decided: [...decided].sort() } : {}) };
+  return { ...plan, changes, ...(waiting.size ? { waiting: [...waiting].sort(idOrder) } : {}), ...(decided.size ? { decided: [...decided].sort(idOrder) } : {}) };
 }
 
 /** The open questions of an older window whose value the file still has: they wait, said on every send of it. */
@@ -7442,7 +7443,7 @@ function olderWaiting(tree: Tree, incoming: Snapshot, plan: Plan): void {
         return false;
     }
   });
-  if (found.length) plan.waiting = [...new Set([...(plan.waiting ?? []), ...found.map((x) => x.id)])].sort();
+  if (found.length) plan.waiting = [...new Set([...(plan.waiting ?? []), ...found.map((x) => x.id)])].sort(idOrder);
 }
 
 /** What an older window's change would set back, as its question says it: whose, what, the window's value and the research's. */
@@ -12059,7 +12060,7 @@ export function sentBefore(tree: Tree, event: string): { input: string; client?:
   const sends = tree
     .list<SyncInput>("input")
     .filter((i) => i.sync && !i.sync.undone)
-    .sort((a, b) => b.created.localeCompare(a.created) || b.id.localeCompare(a.id));
+    .sort((a, b) => b.created.localeCompare(a.created) || idOrder(b.id, a.id));
   for (const i of sends) {
     const wrote = i.sync!.applied.filter((a) => a.id === event && (a.do === "event.edit" || a.do === "event.add" || a.do === "event.detail"));
     if (!wrote.length) continue;
@@ -12194,7 +12195,7 @@ export function removedBySync(tree: Tree, person: string): SyncInput | undefined
   return tree
     .list<SyncInput>("input")
     .filter((i) => i.sync && !i.sync.undone && i.sync.applied.some((a) => a.do === "person.retract" && a.id === person))
-    .sort((a, b) => b.created.localeCompare(a.created) || b.id.localeCompare(a.id))[0];
+    .sort((a, b) => b.created.localeCompare(a.created) || idOrder(b.id, a.id))[0];
 }
 
 /**

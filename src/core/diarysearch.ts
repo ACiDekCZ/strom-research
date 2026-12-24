@@ -17,6 +17,7 @@ import { foldText } from "./text.ts";
 import { localDay, partnersOf, whereOf } from "./diary.ts";
 import { eventName, humanDate, humanTask } from "../cli/human.ts";
 import { diaryHouse, diaryHouseName, housesOfTaskRecords, type DiaryHouse } from "./diaryhouses.ts";
+import { idOrder } from "./idorder.ts";
 
 /** The most matches one search gives, the newest first. */
 export const DIARY_SEARCH_MAX = 50;
@@ -300,7 +301,7 @@ export function diarySearch(tree: Tree, q: string, lang: string): DiarySearchRes
       return !h.town && h.name && h.name !== at ? `${name} – ${at}` : name;
     }, { house: found });
   }
-  hits.sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id));
+  hits.sort((a, b) => b.at.localeCompare(a.at) || idOrder(a.id, b.id));
   const matches: DiaryMatch[] = [];
   for (const h of hits) {
     if (matches.length >= DIARY_SEARCH_MAX) break;

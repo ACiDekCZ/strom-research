@@ -38,6 +38,7 @@ import { ui, type UIKey } from "../cli/ui.ts";
 import type { Settings, UserConfig } from "./config.ts";
 import type { Person, RecordSet, Search, Task } from "./model.ts";
 import type { Tree } from "./tree.ts";
+import { idOrder } from "./idorder.ts";
 
 const DAY = 24 * 3600_000;
 
@@ -436,7 +437,7 @@ function peopleToSearch(tree: Tree, searches: Search[], reach = reachOf(tree)): 
       if (!had || task.priority > had.task.priority) out.set(id, { person: p, task });
     }
   }
-  return [...out.values()].sort((a, b) => a.person.id.localeCompare(b.person.id));
+  return [...out.values()].sort((a, b) => idOrder(a.person.id, b.person.id));
 }
 
 /** negatives.weak (D4): negatives found on weak scans, and a sharper copy of them is here now — search them again? */

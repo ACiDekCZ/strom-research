@@ -7,6 +7,7 @@ import type { Tree } from "./tree.ts";
 import { Settings } from "./config.ts";
 import { aboutPeople, hypothesisPeople, variantPeople } from "./directions.ts";
 import { ancestorGenerations, familiesAsChild, familiesAsPartner } from "./people.ts";
+import { idOrder } from "./idorder.ts";
 
 /** How near a person is: 0 an ancestor (or the person the research is for), 1 their family, 2 linked further. Unlinked: none. */
 export type Kin = 0 | 1 | 2;
@@ -15,7 +16,7 @@ function researches(tree: Tree): Research[] {
   return tree
     .list<Research>("research")
     .filter((r) => !r.retracted && tree.get<Person>(r.focus))
-    .sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id));
+    .sort((a, b) => a.priority - b.priority || idOrder(a.id, b.id));
 }
 
 /** Everyone descended from a person, with the generations between (the person: 0). */

@@ -7,6 +7,7 @@ import path from "node:path";
 import type { Op } from "./tree.ts";
 import type { Person, Session, Source } from "./model.ts";
 import type { Tree } from "./tree.ts";
+import { idOrder } from "./idorder.ts";
 
 /** The days a line's finds cover. */
 export const FOUND_DAYS = 7;
@@ -71,7 +72,7 @@ export function foundByLine(tree: Tree, lineOf: (s: Session) => string | undefin
     }
   }
   for (const [line, a] of added)
-    if (a.persons.size || a.sources.size) out.set(line,{ days, sessions: a.sessions.size, persons: a.persons.size, sources: a.sources.size, people: [...a.persons].sort().slice(0, FOUND_PEOPLE) });
+    if (a.persons.size || a.sources.size) out.set(line,{ days, sessions: a.sessions.size, persons: a.persons.size, sources: a.sources.size, people: [...a.persons].sort(idOrder).slice(0, FOUND_PEOPLE) });
   return out;
 }
 

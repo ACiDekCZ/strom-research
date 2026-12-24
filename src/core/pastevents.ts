@@ -56,6 +56,7 @@ import {
   type PlaceWeight,
 } from "./placehistory.ts";
 import { adoptPlaces } from "./placeadopt.ts";
+import { idOrder } from "./idorder.ts";
 
 /** The task of a tree that maps its places to regions (core/queue: level enrich, one a tree). */
 export const HISTORY_PLACES_ORIGIN = "history:places";
@@ -2935,7 +2936,7 @@ export function historyTurn(tree: Tree, shared: string | undefined, settings: Se
   const sessions = tree
     .list<Session>("session")
     .filter((s) => s.task && tasks.has(s.task))
-    .sort((a, b) => a.started.localeCompare(b.started) || a.id.localeCompare(b.id));
+    .sort((a, b) => a.started.localeCompare(b.started) || idOrder(a.id, b.id));
   const ofRegion = (t: Task) => forHistory(t) && t.origin !== HISTORY_PLACES_ORIGIN;
   const lastAt = sessions.findLastIndex((s) => ofRegion(tasks.get(s.task!)!));
   const last = lastAt >= 0 ? sessions[lastAt] : undefined;

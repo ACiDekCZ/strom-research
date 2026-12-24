@@ -11,6 +11,7 @@ import { opsOfFile, type Op, type Tree } from "./tree.ts";
 import { changeLines } from "./changelog.ts";
 import { displayName, lifespan } from "./people.ts";
 import { livingBorn } from "./review.ts";
+import { idOrder } from "./idorder.ts";
 
 /** The records a task's work may write and an undo returns (as strom history back does). */
 export const TASK_RECORD_TYPES: RecordType[] = ["person", "family", "source", "repository", "recordset", "place", "search", "conflict", "hypothesis", "input", "media", "house", "task"];
@@ -61,7 +62,7 @@ export function taskSessions(tree: Tree, id: string): Session[] {
   return tree
     .list<Session>("session")
     .filter((s) => s.task === id)
-    .sort((a, b) => a.started.localeCompare(b.started) || a.id.localeCompare(b.id, undefined, { numeric: true }));
+    .sort((a, b) => a.started.localeCompare(b.started) || idOrder(a.id, b.id));
 }
 
 /** The logs' commits (the commit that added each), from `since` on: log → {hash, at}. */

@@ -29,6 +29,7 @@ import type { Input, Media, Source } from "./model.ts";
 import { putImage, sweepImages } from "./liveimages.ts";
 import { servedCopy, treeMedia } from "./treemedia.ts";
 import type { AppMediaFile } from "../gedcom/export.ts";
+import { idOrder } from "./idorder.ts";
 
 /** How a file for the app carries its images: in it (data URLs, as always) or by reference (spec 071, ?images=ref). */
 export type GedImages = "data" | "ref";
@@ -238,7 +239,7 @@ export function buildGed(ask: GedAsk): GedMade {
   const ended = performance.now();
   if (images) lastTailMs = ended - afterImages;
   const made = { ms: Math.round(ended - started), records, images: images?.report.excerpts ?? 0, later: images?.report.later.length ?? 0, ...(images ? { imagesMs: Math.round(afterImages - started) } : {}) };
-  return { head: h, version: version ?? "", links: offered.join(" "), bytes, left, ...(imageRef ? { images: [...named].sort() } : {}), made };
+  return { head: h, version: version ?? "", links: offered.join(" "), bytes, left, ...(imageRef ? { images: [...named].sort(idOrder) } : {}), made };
 }
 
 /**

@@ -10,6 +10,7 @@ import type { Tree } from "./tree.ts";
 import { UI, ui, type UIKey } from "../cli/ui.ts";
 import { otherKind, otherKindHint } from "./records.ts";
 import { proposalSides, proposalTitle } from "./proposals.ts";
+import { idOrder } from "./idorder.ts";
 
 /**
  * Parse "Jan /Novák/", "Jan Novák" (last word = surname) or "/Novák/". The
@@ -467,7 +468,7 @@ export function ownAncestors(tree: Tree): string[][] {
       const p = top.parents[top.i++]!;
       if (state.get(p) === 1) {
         const circle = path.slice(path.indexOf(p));
-        const key = [...circle].sort()[0]!;
+        const key = [...circle].sort(idOrder)[0]!;
         if (!circles.has(key)) circles.set(key, circle);
       } else if (!state.has(p)) {
         state.set(p, 1);

@@ -25,6 +25,7 @@ import { verifyWaiting } from "./verify.ts";
 import { daysFrom, localDay, sentDay } from "./waitkind.ts";
 import { waitingFor } from "./waiting.ts";
 import { AUDIT_TYPES, decisionsOf, healthRev, lastAiReport, listReports, runInfo, type AuditType, type HealthScope, type RunInfo } from "./audit.ts";
+import { idOrder } from "./idorder.ts";
 
 /** A request with no reply for more days than this is said (as the menu's What waits says it). */
 export const SENT_OLD_DAYS = 30;
@@ -101,7 +102,7 @@ export function changedSince(tree: Tree, head: string): string[] | undefined {
     const m = /(?:^|\/)([A-Z]\d{1,9})\.json$/u.exec(line.trim());
     if (m && !line.includes("/ops/")) ids.add(m[1]!);
   }
-  return [...ids].sort();
+  return [...ids].sort(idOrder);
 }
 
 export interface HealthEstimate {
@@ -342,7 +343,7 @@ export function builtin(tree: Tree, env: Env, o: { scope?: HealthScope; fixes?: 
     : [...safely(() => treeEdges(tree, { named: false }).edges, new Map()).values()]
         .filter((e) => ["unsearched", "no-books", "no-place"].includes(e.end) && e.next === "none" && (!inScope || inScope.has(e.person)))
         .map((e) => e.person)
-        .sort();
+        .sort(idOrder);
 
   const batches = safely(() => batchStatus(tree), []);
   const tasksAudit = archive ? 0 : safely(() => auditTasks(tree, { shared: settings.shared()?.value }).tasks.length, 0);

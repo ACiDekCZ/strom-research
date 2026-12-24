@@ -32,6 +32,7 @@ import { isAgent } from "../core/which.ts";
 import { answerDeletions, deletionLine, deletionsNoted, deletionsUntold, undoDeletions } from "../core/deletions.ts";
 import { answerOwn, applySendImport, backupBeforeSendImport, importAnswered, sendInput, sendPlan, undoSendImport, type SendPlan, type SendValue } from "../core/sendimport.ts";
 import { displayName } from "../core/people.ts";
+import { idOrder } from "../core/idorder.ts";
 
 /**
  * What was written, line by line (the operations' summaries, in English — for an agent or a script); a person at the
@@ -630,7 +631,7 @@ register(
       // the very same file as the last sync written: nothing new — the same as an earlier one, with another written
       // since, is compared (it may set back what that one changed; found on Mac: a value set back, "nothing new", lost)
       const syncs = tree.list<SyncInput>("input").filter((i) => i.sync && !i.sync.undone);
-      const last = syncs.reduce<SyncInput | undefined>((a, i) => (!a || i.id > a.id ? i : a), undefined);
+      const last = syncs.reduce<SyncInput | undefined>((a, i) => (!a || idOrder(i.id, a.id) > 0 ? i : a), undefined);
       const before = last?.sha === sha ? last : undefined;
       // the bridge that leaves a send to this strom to count (STROM_SYNC_TELL): told as it reads it (a refusal from
       // here on is the send's) and how many changes it brings, once planned — the app hears it while it is written

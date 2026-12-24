@@ -29,6 +29,7 @@ import { readers, readersLang, refuseReadersInArchive } from "./readers.ts";
 import { ui } from "../cli/ui.ts";
 import { namesIn } from "./clips.ts";
 import { addReaders } from "../core/session.ts";
+import { idOrder } from "../core/idorder.ts";
 
 /** Entries per reader. */
 const PER_READER = 8;
@@ -103,7 +104,7 @@ register({
       .list<Source>("source")
       .filter((s) => !s.retracted && !s.transcript?.trim() && (s.clips?.length || s.input))
       .filter((s) => (only.size ? only.has(s.id) : rank(s) <= SCOPE_MAX[scope]))
-      .sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id));
+      .sort((a, b) => rank(a) - rank(b) || idOrder(a.id, b.id));
     const away = todo.filter((s) => !cutsOf(s).length);
     todo = todo.filter((s) => cutsOf(s).length);
     const limit = opts.limit === undefined ? undefined : Number(opts.limit);

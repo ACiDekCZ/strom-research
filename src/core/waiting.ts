@@ -57,6 +57,7 @@ import { retryOf, type RetryCache } from "./retry.ts";
 import { runs } from "../cli/format.ts";
 import { deletionsNoted, deletionsUntold, type Deletion } from "./deletions.ts";
 import { importOffers, type ImportOffer } from "./sendimport.ts";
+import { idOrder } from "./idorder.ts";
 
 /** What waits: a task's kind, a question about an archive, a story, and the terminal's own (a send of the app, a question about the reading of scans). */
 export type WaitingKind = WaitKind | "takeover" | "milder" | "story" | "send" | "tune" | "aside" | "conflict" | "place" | "branch" | "hypothesis" | "proven" | "transcript" | "import" | "deleted" | "move" | "moved";
@@ -849,14 +850,14 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
       return { ...(person ? { person } : {}), ...(p ? { proposal: p.abandon || !p.variant ? "none" : p.variant } : {}), ...(pickableInApp(h) ? { pick: true } : {}) };
     };
     const only = hyp.app ? {} : { terminalOnly: true as const };
-    for (const h of all.filter((x) => x.proposal).sort((a, b) => a.proposal!.at.localeCompare(b.proposal!.at) || a.id.localeCompare(b.id)))
+    for (const h of all.filter((x) => x.proposal).sort((a, b) => a.proposal!.at.localeCompare(b.proposal!.at) || idOrder(a.id, b.id)))
       out.push({
         hypothesis: h,
         ...only,
         item: { id: h.id, what: h.question, on: "", at: h.proposal!.at, kind: "hypothesis", section: "decide", group, phase: "todo", actions: [], ...forApp(h) },
       });
     if (hyp.open)
-      for (const h of all.filter((x) => x.state === "open" && !x.proposal && !x.leftOpen).sort((a, b) => a.created.localeCompare(b.created) || a.id.localeCompare(b.id)))
+      for (const h of all.filter((x) => x.state === "open" && !x.proposal && !x.leftOpen).sort((a, b) => a.created.localeCompare(b.created) || idOrder(a.id, b.id)))
         out.push({
           hypothesis: h,
           ...only,

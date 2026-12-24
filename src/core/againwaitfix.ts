@@ -18,6 +18,7 @@ import { loadSaves, type SaveRecord } from "./browser.ts";
 import { registeredImages } from "./inboxwait.ts";
 import { isWhole, parseImageList } from "./media.ts";
 import { runs } from "../cli/format.ts";
+import { idOrder } from "./idorder.ts";
 
 /** The strom that sets them right. */
 export const AGAIN_WAITS_SINCE = "1.38.0";
@@ -130,7 +131,7 @@ export function againWaitFixes(tree: Tree): AgainWaitFix[] {
   if (!tasks.length) return [];
   const media = tree.list<Media>("media").filter((m) => !m.retracted && isWhole(m.part) && m.recordset && m.image !== undefined);
   const out: AgainWaitFix[] = [];
-  for (const t of tasks.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }))) {
+  for (const t of tasks.sort((a, b) => idOrder(a.id, b.id))) {
     const aw = t.awaits!;
     const b = liveBook(tree, aw.recordset);
     if (!b) continue;

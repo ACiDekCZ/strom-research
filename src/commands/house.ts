@@ -74,6 +74,7 @@ import { endWindow, EXTEND_DIRS, houseWindowOf, liveHistoryOf, windowYearsKnown,
 import { addFamilyHypothesis, familyCheckRefusal, familyCheckTask, familyFind, familyItem, familyLink, familyResult, itemHypothesis, recentItem } from "../core/housefamily.ts";
 import { sameLink, unlinkItem } from "../core/housepeople.ts";
 import { now, type Tree } from "../core/tree.ts";
+import { idOrder } from "../core/idorder.ts";
 
 function oneOf<T extends string>(v: unknown, allowed: readonly T[], name: string): T {
   if (!allowed.includes(v as T)) throw new UsageError(`${v === undefined ? "missing" : "invalid"} --${name}${v === undefined ? "" : ` "${String(v)}"`}`, { code: "house.body", hint: allowed.join(", ") });
@@ -142,7 +143,7 @@ function showText(tree: Tree, row: HouseRow, v: Record<string, unknown>): string
   // who named it: the person (in the Strom app, by hand), an import — the research's own name says nothing more
   const named = row.name && h?.name && (h.nameBy === "user" || h.nameBy === "import") ? ` (${ui(lang, `ui.house.nameBy.${h.nameBy}`)})` : "";
   const head = `${row.id ? `${row.id} ` : ""}${row.place.name} ${row.house}${row.name ? ` „${row.name}“${named}` : ""} — ${stateWord(lang, row.state)}${row.task ? ` ${row.task}` : ""}${taskWords(tree, row)}`;
-  const people = row.tree ? [...row.tree.persons].sort() : [];
+  const people = row.tree ? [...row.tree.persons].sort(idOrder) : [];
   return lines(
     head,
     `${ui(lang, "ui.house.key")}: ${row.key}`,

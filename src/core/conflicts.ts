@@ -11,6 +11,7 @@ import { dateYears, normalizeDate } from "./gdate.ts";
 import { settledClaim } from "./labels.ts";
 import { actsAsArchive } from "./state.ts";
 import { PROPOSAL_NOW } from "./origin.ts";
+import { idOrder } from "./idorder.ts";
 
 type Claim = Conflict["claims"][number];
 
@@ -36,7 +37,7 @@ export function conflictsToDecide(tree: Tree): Conflict[] {
   return tree
     .list<Conflict>("conflict")
     .filter((c) => c.state === "open" && !c.retracted && (all || isEditConflict(c)))
-    .sort((a, b) => a.created.localeCompare(b.created) || a.id.localeCompare(b.id));
+    .sort((a, b) => a.created.localeCompare(b.created) || idOrder(a.id, b.id));
 }
 
 /** Which side a claim of a conflict of the user's edit is: the user's, the research's; none in any other conflict. */

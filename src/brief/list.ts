@@ -14,6 +14,7 @@ import { inTree } from "../core/treemedia.ts";
 import { birthEstimate } from "../core/frontier.ts";
 import { livingBorn } from "../core/review.ts";
 import type { Input } from "../core/model.ts";
+import { idOrder } from "../core/idorder.ts";
 
 /** A list's task works the tree alone (spec 190, the method's first rule): the web rule of the brief's head in its place —
  *  a filling in writes only `strom list add`, a description only `strom list describe` (its method says so too). */
@@ -137,7 +138,7 @@ function describeSections(tree: Tree, task: Task, v: ListView, alone: boolean): 
     .list<Input & { sync?: unknown }>("input")
     .filter((i) => isMaterial(i) && i.state !== "skipped" && !i.hidden && inTree(i) && (i.working?.mime ?? i.mime ?? "").startsWith("image/"))
     .map((i) => ({ i, of: materialPersons(tree, i).filter((p) => on.has(p)) }))
-    .sort((a, b) => b.of.length - a.of.length || a.i.id.localeCompare(b.i.id));
+    .sort((a, b) => b.of.length - a.of.length || idOrder(a.i.id, b.i.id));
   const offered = pictures.filter((x) => x.of.length).slice(0, PICTURES_NAMED);
   out.push({
     name: "pictures",

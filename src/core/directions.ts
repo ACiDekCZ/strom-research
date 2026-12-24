@@ -8,6 +8,7 @@ import type { Family, Hypothesis, HypothesisVariant, Person, Research, Task, Var
 import { researchPeople } from "./frontier.ts";
 import { subjectPeople } from "./records.ts";
 import { typeOfId, type Tree } from "./tree.ts";
+import { idOrder } from "./idorder.ts";
 
 /** A research with the people it is about (its scope). */
 export interface Scope {
@@ -78,7 +79,7 @@ export function directionOf(tree: Tree, t: Pick<Task, "subject"> & { research?: 
   if (!about.length) return undefined;
   return all
     .filter((s) => about.some((p) => s.people.has(p)))
-    .sort((a, b) => a.people.size - b.people.size || a.research.id.localeCompare(b.research.id))[0]?.research.id;
+    .sort((a, b) => a.people.size - b.people.size || idOrder(a.research.id, b.research.id))[0]?.research.id;
 }
 
 /**
@@ -96,7 +97,7 @@ export function effectiveDirection(tree: Tree, t: Pick<Task, "subject"> & { rese
   return (
     all
       .filter((s) => s.research.state === "active" && !s.research.retracted && about.some((p) => s.people.has(p)))
-      .sort((a, b) => a.people.size - b.people.size || a.research.id.localeCompare(b.research.id))[0]?.research.id ?? own
+      .sort((a, b) => a.people.size - b.people.size || idOrder(a.research.id, b.research.id))[0]?.research.id ?? own
   );
 }
 

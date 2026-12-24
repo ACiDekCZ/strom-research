@@ -4,6 +4,7 @@
 
 import type { Media, RecordSet } from "./model.ts";
 import type { Tree } from "./tree.ts";
+import { idOrder } from "./idorder.ts";
 
 /** A link as it is compared: no fragment, no trailing slash, the scheme and host in lower case (http = https). */
 export function bookUrlKey(url: string): string {
@@ -46,7 +47,7 @@ export function sameBooks(tree: Tree, of: { url?: string; connector?: string; bo
     out.push({ book: b, images: new Set(mine.filter((m) => !m.part && m.image !== undefined).map((m) => m.image)).size, by });
   }
   // the book registered first is the book: the others are its copies
-  return out.sort((a, b) => a.book.created.localeCompare(b.book.created) || a.book.id.localeCompare(b.book.id));
+  return out.sort((a, b) => a.book.created.localeCompare(b.book.created) || idOrder(a.book.id, b.book.id));
 }
 
 /** "B0169 (148 images here)" */

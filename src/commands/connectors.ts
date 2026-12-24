@@ -123,6 +123,7 @@ import { isWorkerId } from "../core/workers.ts";
 import { refuseInHistorySession } from "../core/pastevents.ts";
 import { askedAgain, noteLeftAlone } from "../core/leftalone.ts";
 import { opsLogsOf } from "../core/opslog.ts";
+import { idOrder } from "../core/idorder.ts";
 
 /** Which session of the research started a connector (strom connector new): its agent may discard it in that session. */
 function madeMarker(root: string, name: string): string {
@@ -2474,7 +2475,7 @@ function sameBookFirst(ctx: Context, c: Connector, request: Extract<ConnectorReq
   const tree = ctx.tree();
   const target = recordset ? tree.get<RecordSet>(recordset) : undefined;
   // the book registered first is fetched into as before: only one registered before the target makes it a copy
-  const before = (b: RecordSet) => !target || b.created.localeCompare(target.created) < 0 || (b.created === target.created && b.id < target.id);
+  const before = (b: RecordSet) => !target || b.created.localeCompare(target.created) < 0 || (b.created === target.created && idOrder(b.id, target.id) < 0);
   const same = sameBooks(tree, { ...(target?.url ? { url: target.url } : {}), connector: c.name, book: String(request.book) }, recordset).filter((x) => before(x.book));
   if (!same.length) return;
   const first = same[0]!.book.id;

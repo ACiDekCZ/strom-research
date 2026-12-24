@@ -30,6 +30,7 @@ import { backupTreeOnce, type BackupRecord } from "./backup.ts";
 import { Settings } from "./config.ts";
 import { ui } from "../cli/ui.ts";
 import { runs } from "../cli/format.ts";
+import { idOrder } from "./idorder.ts";
 
 /** The strom version from which a wait for images registered waits for a sharper copy of them. */
 export const SHARPER_WAITS_SINCE = "1.40.0";
@@ -79,7 +80,7 @@ export function sharperWaitFixes(tree: Tree): { fixes: SharperWaitFix[]; left: s
   const media = tree.list<Media>("media").filter((m) => !m.retracted && m.recordset && m.image !== undefined);
   const out: SharperWaitFix[] = [];
   const left: string[] = [];
-  for (const t of candidates.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }))) {
+  for (const t of candidates.sort((a, b) => idOrder(a.id, b.id))) {
     const aw = t.awaits!;
     const w = waits.get(t.id);
     // the person's own wait: never changed

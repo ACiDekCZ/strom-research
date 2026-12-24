@@ -24,6 +24,7 @@ import { create } from "./records.ts";
 import { noteParts } from "./actions.ts";
 import { Settings } from "./config.ts";
 import { actsAsArchive } from "./state.ts";
+import { idOrder } from "./idorder.ts";
 
 /** What changed (the bridge's ReviewChange.kind). `line` is known to the app, never given (Q6: a line restored only reorders). */
 export const REVIEW_KINDS = ["hypothesis", "conflict", "merge", "detach", "duplicate", "proven", "searched", "line"] as const;
@@ -420,7 +421,7 @@ export function markedTasks(tree: Tree): Task[] {
   return tree
     .list<Task>("task")
     .filter((t) => !t.retracted && t.review && (MARKED_STATES.has(t.state) || (t.state === "dropped" && t.review.proposal?.do === "restore")))
-    .sort((a, b) => latest(b).localeCompare(latest(a)) || a.id.localeCompare(b.id));
+    .sort((a, b) => latest(b).localeCompare(latest(a)) || idOrder(a.id, b.id));
 }
 
 export function reviewItem(tree: Tree, t: Task, kind?: string): ReviewItem {
@@ -785,7 +786,7 @@ export function decidedByAgent(tree: Tree): Task[] {
   return tree
     .list<Task>("task")
     .filter((t) => !t.retracted && t.reviewDone?.by === "agent" && t.reviewDone.did !== "noted")
-    .sort((a, b) => b.reviewDone!.at.localeCompare(a.reviewDone!.at) || a.id.localeCompare(b.id))
+    .sort((a, b) => b.reviewDone!.at.localeCompare(a.reviewDone!.at) || idOrder(a.id, b.id))
     .slice(0, DECIDED_MAX);
 }
 

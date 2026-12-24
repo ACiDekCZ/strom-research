@@ -65,6 +65,7 @@ import { sourcesNamed, storySources } from "../core/storykeep.ts";
 import { deletedSource } from "../core/sourceretract.ts";
 import { writeHouses, type HouseOut } from "../core/housesync.ts";
 import { cropFor, readAppCrops, writeAppRecords, writeAppRecordsHead, writeCrop, type AppRecordsOut } from "../core/apprecords.ts";
+import { idOrder } from "../core/idorder.ts";
 
 export const GED_PROFILES = ["standard", "strom"] as const;
 export type GedProfile = (typeof GED_PROFILES)[number];
@@ -1060,7 +1061,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
       if (p.parent && all.has(p.parent)) todo.push(p.parent);
     }
     const span = (from?: number, to?: number) => (from !== undefined && to !== undefined ? `FROM ${from} TO ${to}` : from !== undefined ? `FROM ${from}` : to !== undefined ? `TO ${to}` : undefined);
-    for (const id of [...out].sort()) {
+    for (const id of [...out].sort(idOrder)) {
       const p = all.get(id)!;
       w.record(x(p.id), "_STROM_PLACE");
       // each name once (core/placeid.ts otherNames); after today's, what it is: a form the facts write, another name

@@ -19,6 +19,7 @@ import { foldText } from "./text.ts";
 import { alive } from "./document.ts";
 import { signRecord, verifyRecord } from "./seal.ts";
 import type { Tree } from "./tree.ts";
+import { idOrder } from "./idorder.ts";
 
 export const SORT_ID = /^sort-\d{14}-[0-9a-f]{4}$/u;
 /** The most files one sort takes, the longest text of the person's (V13). */
@@ -537,7 +538,7 @@ function peopleFor(tree: Tree, files: Input[], text: string): { ids: string[]; m
   // those whose names the person's words or the files' names, titles, paths and notes say
   const words = new Set(wordsOf([text, ...files.flatMap((i) => [i.name, i.title ?? "", i.path ?? "", ...(i.notes ?? []).map((n) => n.text)])].join(" ")));
   if (words.size) for (const p of persons) if (wordsOf(displayName(p)).some((w) => words.has(w))) add(p.id);
-  return { ids: [...out].sort(), more: persons.length - out.size };
+  return { ids: [...out].sort(idOrder), more: persons.length - out.size };
 }
 
 /** What a sort's readers are told of the tree: its people (with their events), couples and sources. */

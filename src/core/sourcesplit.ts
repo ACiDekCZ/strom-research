@@ -14,6 +14,7 @@ import { locatorOverlap, recognizeLocation, sourceImage } from "./sourcefields.t
 import { now, type Tree } from "./tree.ts";
 import { readJsonIfExists } from "./json.ts";
 import { StromError, UsageError } from "./errors.ts";
+import { idOrder } from "./idorder.ts";
 
 export const SOURCE_SPLIT_FILE = "quality/source-split.json";
 /** How many splits can be undone, each by its own ID (the oldest go first). */
@@ -177,7 +178,7 @@ export function applySplit(tree: Tree, mark?: string): { split: SplitOne[]; undo
     file.undo = undo;
     tree.putMany(records, [{ rel: SOURCE_SPLIT_FILE, content: fileContent(file) }], {
       op: "source.split",
-      targets: records.map((r) => r.id).sort(),
+      targets: records.map((r) => r.id).sort(idOrder),
       summary: `the person's split of ${records.length === 1 ? `${records[0]!.id}'s locator` : `${records.length} sources' locators`} into folio and image — undo: strom source split --undo ${undo.id}`,
     });
     return { split: plan.split, undo: undo.id, unrecognized: plan.unrecognized, nothing: plan.nothing };
@@ -216,7 +217,7 @@ export function undoSplit(tree: Tree, id: string): { restored: string[] } {
     if (!file.undos?.length) delete file.undos;
     tree.putMany(records, [{ rel: SOURCE_SPLIT_FILE, content: fileContent(file) }], {
       op: "source.split.undo",
-      targets: records.map((r) => r.id).sort(),
+      targets: records.map((r) => r.id).sort(idOrder),
       summary: `a split of locators undone (${u.id}): ${records.length} sources as they were`,
     });
     return { restored: records.map((r) => r.id) };

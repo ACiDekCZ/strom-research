@@ -23,6 +23,7 @@ import { birthEvent, noName } from "./people.ts";
 import { foldText } from "./text.ts";
 import type { Tree } from "./tree.ts";
 import { children, val, type GedNode } from "../gedcom/parse.ts";
+import { idOrder } from "./idorder.ts";
 
 /** The ID lines read and returned. */
 export const ID_TAGS: ReadonlySet<string> = new Set(["_UID", "UID", "RIN", "EXID", "_FSFTID", "AFN"]);
@@ -398,7 +399,7 @@ export function sameStrongIds(tree: Tree): { a: string; b: string; kind: string 
   for (const [key, ids] of personIndex(tree).strong) {
     if (ids.size < 2) continue;
     const kind = key.slice(0, key.indexOf("|"));
-    const all = [...ids].sort();
+    const all = [...ids].sort(idOrder);
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) if (!out.has(`${all[i]} ${all[j]}`)) out.set(`${all[i]} ${all[j]}`, { a: all[i]!, b: all[j]!, kind });
   }
   return [...out.values()];

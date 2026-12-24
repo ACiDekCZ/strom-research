@@ -17,6 +17,7 @@ import { refusedWrite } from "./transcriptguard.ts";
 import { takesAway, type AddOnly } from "./addonly.ts";
 import { readJson, readJsonIfExists, writeJson, appendJsonLine, writeFileAtomic, renameRetrying, readFileRetrying, removeRetrying, type HeldError } from "./json.ts";
 import { acquireLock, withLock } from "./lock.ts";
+import { idOrder } from "./idorder.ts";
 
 /** How long a writer waits for the tree while another one works (a long intake, a batch). */
 const LOCK_WAIT_MS = 120_000;
@@ -681,7 +682,7 @@ export class Tree {
       if (type === "media" && !this.dryRun) {
         for (const rec of imageRecordsOf(this.root, dir, false)) map.set(rec.id, rec);
       } else if (fs.existsSync(dir)) {
-        for (const f of fs.readdirSync(dir).sort()) {
+        for (const f of fs.readdirSync(dir).sort(idOrder)) {
           if (!f.endsWith(".json")) continue;
           let rec: AnyRecord;
           try {

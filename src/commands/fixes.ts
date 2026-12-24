@@ -85,6 +85,7 @@ import { pool } from "./read.ts";
 import { readerAgent } from "./readers.ts";
 import { findAgent } from "../core/which.ts";
 import { agentCliMissing, cliMissing } from "../core/agentcli.ts";
+import { idOrder } from "../core/idorder.ts";
 
 /** Readings read first, to try it on. */
 export const FIX_TRY = 3;
@@ -156,7 +157,7 @@ function imagesText(g: FixItem[]): string {
 function exampleText(t: T, g: FixItem[]): string {
   const i = g[0]!;
   const unclear = g.reduce((n, x) => n + x.unclear, 0);
-  const src = [...new Set(g.flatMap((x) => x.sources))].sort();
+  const src = [...new Set(g.flatMap((x) => x.sources))].sort(idOrder);
   const sources = src.length ? ` · ${src.slice(0, 3).join(", ")}` : "";
   if (i.before !== undefined)
     return t("ui.fixes.new-model.example", {
