@@ -285,12 +285,13 @@ test("every example in the help runs", opts, async () => {
       // --with-data): in their terminal — this test's own settings (R8)
       const withData = def.path.join(" ") === "error" && argv.includes("--with-data");
       const person = (def.path.join(" ") === "task wake" && argv.some((a) => a === "--answer" || a === "--check")) || def.path.join(" ") === "phone qr" || withData ||
-        ["fixes run", "fixes decline", "fixes reopen", "source reading", "event main", "event revert", "person revert", "sync note", "material sort", "task answer"].includes(def.path.join(" "));
+        ["fixes run", "fixes decline", "fixes reopen", "source reading", "event main", "event revert", "person revert", "sync note", "material sort", "task answer", "agents second"].includes(def.path.join(" "));
       // putting back a family tree's value (the person's): this world imported none — its answer that nothing is to put back
       // a reading again asked about at the person's terminal (no --take): left undecided (0)
       // a report with the data of people: where the problem happened (the default), yes to the data, yes to make it
+      // the second reader turned on (agents second): the person's yes
       // paid readings of a sort: the person's Enter says no — nothing sorted
-      const answers = def.path.join(" ") === "source reading" ? { answers: ["0", ""] } : withData ? { answers: ["", "y", "y"] } : def.path.join(" ") === "material sort" ? { answers: [""] } : {};
+      const answers = def.path.join(" ") === "source reading" ? { answers: ["0", ""] } : withData ? { answers: ["", "y", "y"] } : def.path.join(" ") === "material sort" ? { answers: [""] } : def.path.join(" ") === "agents second" ? { answers: ["y"] } : {};
       // a run at work to be told to stop (strom run stop): present as strom run is, only for its examples
       const leaveRun = def.path.join(" ") === "run stop" ? enterWorker(w.cwd, "run-12345-abc", "Claude Code on its own") : undefined;
       // the person's own instruction (task add --material|--instruction, spec 173): refused inside an agent's session — this
