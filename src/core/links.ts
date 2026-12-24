@@ -29,6 +29,7 @@ import { noLinks, ownSuffix, userHome } from "./paths.ts";
 import { holdsPath, installation, lastingLauncher, mayTakeOver, ownFolder, stromLauncher, type Installation } from "./self.ts";
 import { ICON } from "./shortcut.ts";
 import { browserKind, type BrowserKind } from "./chromium.ts";
+import { RUN_PARALLEL_MAX } from "./config.ts";
 import { normalizeKinds } from "./eventkinds.ts";
 import { HANDOFF } from "./handoffs.ts";
 import { oneLineName } from "./text.ts";
@@ -97,7 +98,7 @@ export const LINK_STORY_DOS = ["final", "keep"] as const;
 /** The research followed live: start: only its bridge started (at its last address), no window of the app opened. */
 export const LINK_LIVE_DOS = ["start"] as const;
 
-export const LINK_ACTIONS = ["send", "excerpt", "app", "open", "chat", "task", "review", "research", "new", "update", "sessions", "conflict", "story", "sync-undo", "setup", "live", "direction", "finish", "sync", "media", "archive", "seal", "experiment", "history", "fixes", "back", "places", "history-kinds", "history-align", "hypothesis", "hypotheses", "work", "book", "house", "ask"] as const;
+export const LINK_ACTIONS = ["send", "excerpt", "app", "open", "chat", "task", "review", "research", "new", "update", "sessions", "conflict", "story", "sync-undo", "setup", "live", "direction", "finish", "sync", "media", "archive", "seal", "experiment", "history", "fixes", "back", "places", "history-kinds", "history-align", "hypothesis", "hypotheses", "work", "book", "house", "ask", "runs"] as const;
 /**
  * A house (spec 030): import — a research of the person's own taken in, in the terminal (strom house import); search —
  * the history of a house of the tree asked for (the estimate and the person's yes in the terminal, strom house request).
@@ -306,6 +307,7 @@ export type Link =
   | { action: "experiment"; tree: string; name: (typeof LINK_EXPERIMENTS)[number]; do: (typeof LINK_EXPERIMENT_DOS)[number] }
   | { action: "history"; tree: string; place: string; do: (typeof LINK_HISTORY_DOS)[number] }
   | { action: "places"; tree: string; do: (typeof LINK_PLACES_DOS)[number]; place?: string }
+  | { action: "runs"; tree: string; max: string }
   | { action: "work"; tree: string; do: (typeof LINK_WORK_DOS)[number]; n?: string; task?: string; research?: string; agent?: string; model?: string; effort?: string }
   | { action: "fixes"; tree: string; id?: (typeof LINK_FIX_IDS)[number]; do?: (typeof LINK_FIX_DOS)[number] }
   | { action: "back"; tree: string; change?: string }
@@ -559,6 +561,13 @@ function linkParts(text: string | undefined, scheme: string): Link {
       const n = q.get("n") ?? "";
       if (!/^\d{1,3}$/.test(n) || Number(n) < 1 || Number(n) > LINK_WORK_MAX) throw new LinkError(`n is 1–${LINK_WORK_MAX}`);
       return { action, tree: id, do: what, n: String(Number(n)), ...run };
+    }
+    case "runs": {
+      // more runs of the agent at once (B087, feature run.limitLink): the new limit alone, a whole number run.parallel
+      // takes — shown beside today's and set only on the person's yes in the terminal
+      const max = q.get("max") ?? "";
+      if (!/^\d{1,2}$/.test(max) || Number(max) < 1 || Number(max) > RUN_PARALLEL_MAX) throw new LinkError(`max is 1–${RUN_PARALLEL_MAX}`);
+      return { action, tree: id, max: String(Number(max)) };
     }
     case "fixes": {
       // strom's fixes: all of them, one of strom's own by its id, or what one set right put back — only shown in the

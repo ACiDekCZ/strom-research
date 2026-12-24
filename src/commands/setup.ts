@@ -10,7 +10,7 @@ import { spawnSync } from "node:child_process";
 import { APP_URL_INVALID_SETTING, register } from "../cli/registry.ts";
 import type { Context } from "../cli/context.ts";
 import { lines, secondsIn, shellArg, table } from "../cli/format.ts";
-import { appWebPages, checkValue, configFile, DEFAULT_BUDGET, IMPORT_ASK, DEFAULT_HISTORY_PACE, DEFAULT_LIVE_IDLE_MINUTES, DEFAULT_READ_PARALLEL, DEFAULT_RUN_MINUTES, DEFAULT_RUN_PARALLEL, HISTORY_PACES, historySwitches, OTHER_ENV, readStored, SETTINGS, settingDef, settingDescription, writeStored, type SettingDef } from "../core/config.ts";
+import { appWebPages, GATE_OFF, checkValue, configFile, DEFAULT_BUDGET, IMPORT_ASK, DEFAULT_HISTORY_PACE, DEFAULT_LIVE_IDLE_MINUTES, DEFAULT_READ_PARALLEL, DEFAULT_RUN_MINUTES, DEFAULT_RUN_PARALLEL, HISTORY_PACES, historySwitches, OTHER_ENV, readStored, SETTINGS, settingDef, settingDescription, writeStored, type SettingDef } from "../core/config.ts";
 import { syncAgentFiles } from "../agents/files.ts";
 import type { Input, Media, Task, TreeConfig } from "../core/model.ts";
 import type { UserConfig } from "../core/config.ts";
@@ -2199,6 +2199,16 @@ async function setUserSetting(ctx: Context, key: string, value: string | number 
     if (!(await ctx.requireHumanYes("Let connectors run without asking first?", `strom config set connectors.consent ${value ?? "off"}`, "connectors.consent", ui(ctx.uiLang(), "ui.consent.connectors.off")))) return false;
   // a gate that is not there (or not a gate), or a cap that is no cap, is said now — before anybody is asked, set up
   // or not, and nothing put on the disk for it (the setup makes the gates folder, a run refreshes it)
+  // Switched off: nothing watches what working alone uses up — the person's alone, in their own terminal (no window: an
+  // agent, the Strom app and a script get the command to run there); taken back (unset) by anyone.
+  if (key === "run.gate" && value === GATE_OFF) {
+    if (s.runGateOff()) return true;
+    if (!(await ctx.requireHumanYes("Switch the gate of working alone off (nothing watches what the agent uses up)?", "strom config set run.gate off", "run.gate", ui(ctx.uiLang(), "ui.consent.gate.off"), { window: false }))) return false;
+    delete s.config.runGate;
+    s.config.runGateOff = true;
+    s.save();
+    return true;
+  }
   if (key === "run.gate" && typeof value === "string") checkGate(s.shared()?.value, value);
   // The gate decides what working alone spends (and runs a program of its own): set and taken away by the user alone,
   // their yes in a terminal too.
@@ -2301,6 +2311,7 @@ async function setUserSetting(ctx: Context, key: string, value: string | number 
       if (!(await ctx.requireHumanYes(`Let the Strom app ask up to ${now.hour} readings of documents an hour and ${now.day} a day?`, value === undefined ? "strom config unset read.app" : `strom config set read.app "${value}"`, "read.app", ui(ctx.uiLang(), "ui.consent.read.app", { hour: now.hour, day: now.day })))) return false;
   }
   writeStored(s.config, key, s.agent(treeSettings(ctx)).value, value);
+  if (key === "run.gate") delete s.config.runGateOff;
   if (pace) writeStored(s.config, "experiments.historyPace", "", pace);
   s.save();
   if (key === "shared" && typeof value === "string") ensureShared(value);

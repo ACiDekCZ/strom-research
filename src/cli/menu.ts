@@ -415,8 +415,10 @@ export async function runMenu(ctx: Context, run: Run): Promise<void> {
             }
             out(t("ui.run.limit", { minutes: ctx.settings.number("run.minutes", fresh.config, DEFAULT_RUN_MINUTES) }));
             // With a gate of the user's (run.gate): on for as long as there is work and the gate lets it.
+            // Switched off by the person (run.gate off): on for as long as there is work.
             const gate = gateTitle(ctx);
-            const ways = [{ label: t("ui.run.queue") }, { label: t("ui.run.pick") }, ...(gate ? [{ label: t("ui.run.loop", { name: gate }) }] : []), ...(history.length ? [{ label: t("ui.run.history", { n: history.length }) }] : [])];
+            const off = !gate && ctx.settings.runGateOff();
+            const ways = [{ label: t("ui.run.queue") }, { label: t("ui.run.pick") }, ...(gate ? [{ label: t("ui.run.loop", { name: gate }) }] : off ? [{ label: t("ui.run.loop.off") }] : []), ...(history.length ? [{ label: t("ui.run.history", { n: history.length }) }] : [])];
             const how = shown.length || history.length ? await ctx.choose(t("ui.run.what"), ways, 0, { back: t("ui.browse.back") }) : 0;
             if (how === undefined) return;
             if (history.length && how === ways.length - 1) {

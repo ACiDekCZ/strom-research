@@ -1113,6 +1113,8 @@ register(
     "A gate with a cap (e.g. run.gate \"claude-usage 15 --cap 95\") is asked before every session of every run, and\n" +
     "no \"start anyway\" goes past the cap: the run ends saying the use and the reset; a session at work is asked to\n" +
     "finish when the agent says the cap's window reached the cap (a cap of 100: 99 %).\n" +
+    "run.gate off (switched off by the user in their terminal): no gate is asked and nothing watches the use; --loop\n" +
+    "and --until wait out the agent's plan limit all the same.\n" +
     "Each answer of the gate is said in one line and recorded (time, gate and its arguments, exit status, verdict,\n" +
     "reason, wait, the plan's limits it was given, what the run did) in .strom/gate.log and the next session's log.\n" +
     "The agent's plan limit cutting off a session of --loop or --until under a gate does not end the run: it waits\n" +
@@ -1257,6 +1259,8 @@ register(
     if (max !== Infinity && (!Number.isInteger(max) || max < 1)) throw new UsageError("--max must be a positive number");
     const minutes = ctx.settings.number("run.minutes", treeCfg, DEFAULT_RUN_MINUTES);
     const gate = await runGate(ctx, opts);
+    // switched off by the person (run.gate off): nothing asked, and a run that goes on by itself waits out the plan's limit as under a gate
+    const gateOff = !gate && !opts["no-gate"] && ctx.settings.runGateOff();
     const budget = ctx.settings.number("brief.budget", treeCfg, DEFAULT_BUDGET);
     // Each run has a name of its own (as a conversation does): several work side by side, never on one task.
     const worker = `run-${process.pid}-${Date.now().toString(36)}`;
@@ -1420,6 +1424,7 @@ register(
       const floorTree = Tree.open(root, runEnv);
       for (const n of floorNotes(ctx.env, { tree: floorTree, ...(ctx.settings.shared()?.value ? { shared: ctx.settings.shared()!.value } : {}) }).filter((x) => treeNames(floorTree, x.host))) out(`· ${floorLine(lang, n)} ${floorWhat(lang, n)}`);
       if (permissions === "full") out(ui(lang, "ui.run.full"));
+      if (gateOff) out(ui(lang, "ui.run.gate.off"));
       const settingsLine = agentSettingsLine(lang, said, (p) => ctx.display(p));
       if (settingsLine) out(settingsLine);
       // The gate holds a run that goes on by itself (--loop, --until). Tasks the user starts themselves (one, --max n,
@@ -1747,12 +1752,12 @@ register(
             by: marked.by,
           };
           out(ui(lang, "ui.run.limit.here", values));
-          if (gateHolds && gate) {
+          if (gateHolds && (gate || gateOff)) {
             if (until && at > until) {
               stopCode = "time";
               break;
             }
-            out(ui(lang, "ui.run.limit.wait", values));
+            out(ui(lang, gate ? "ui.run.limit.wait" : "ui.run.limit.wait.off", values));
             stopAwake(); // nothing to do meanwhile: the computer may sleep
             markPaused(root, worker, { until: new Date(at).toISOString(), reason: ui(lang, "ui.run.limit.why", values), kind: "limit" });
             try {
@@ -2243,7 +2248,7 @@ register(
           const known = limitResume(result, now);
           const at = known.at !== undefined ? known.at + limitReserve(ctx.env) : now + DEFAULT_WAIT_MS;
           markLimit(runShared, runnerId, runEnv, { until: at, by: worker, tree: root, kind: known.kind, now });
-          if (gateHolds && gate) {
+          if (gateHolds && (gate || gateOff)) {
             if (until && at > until) {
               stopCode = "time";
               break;
@@ -2252,7 +2257,7 @@ register(
               at: new Date(at).toLocaleString(lang, { weekday: "short", hour: "2-digit", minute: "2-digit" }),
               kind: known.kind ? ` (${ui(lang, `ui.run.limit.${known.kind}` as UIKey)})` : "",
             };
-            out(ui(lang, known.at !== undefined ? "ui.run.limit.wait" : "ui.run.limit.unknown", values));
+            out(ui(lang, known.at !== undefined ? (gate ? "ui.run.limit.wait" : "ui.run.limit.wait.off") : gate ? "ui.run.limit.unknown" : "ui.run.limit.unknown.off", values));
             stopAwake(); // nothing to do meanwhile: the computer may sleep
             // the Strom app shows the run paused until then, and why
             markPaused(root, worker, { until: new Date(at).toISOString(), reason: ui(lang, "ui.run.limit.why", values), kind: "limit" });
