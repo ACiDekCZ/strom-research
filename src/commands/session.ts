@@ -77,6 +77,7 @@ import { activeFetches, type ActiveFetch } from "../core/fetching.ts";
 import { askRunStop, recordEnded, recordRunEnd, RUN_ID, runEndOf, runStateWriter, runStopAsked, type RunStop } from "../core/runstate.ts";
 import { enterRun, lineRunFilter, runsWithoutLines } from "../core/linerun.ts";
 import { DEFAULT_RUN_PARALLEL } from "../core/config.ts";
+import { changeSecond, firstReader, heldSaid, keepSecond, onlyTurnsOff, readerChoice, sameSecond, SECOND_MODES, SECOND_VERIFY, secondHeld, secondReader, secondState, type SecondReader } from "../core/secondreader.ts";
 import type { Env } from "../core/paths.ts";
 import { assertIntact, snapshot, verifyFast } from "../core/integrity.ts";
 import { guard } from "../core/guard.ts";
@@ -774,6 +775,7 @@ register(
     run(ctx) {
       const tree = ctx.hasTree() ? ctx.tree().config : undefined;
       const active = ctx.settings.agent(tree);
+      const second = secondReader(ctx.settings, ctx.hasTree() ? ctx.tree().root : undefined);
       const found = AGENTS.map((a) => ({
         ...a,
         path: which(a.command, ctx.env),
@@ -788,9 +790,98 @@ register(
           table(found.map((a) => [a.active ? "▸" : " ", a.id, a.name, a.path ? "installed" : "not installed", `delegates ${a.delegation === "native" ? "to its own subagents" : "via strom"}`, tiers(a.models), a.runner ? "" : "(no runner yet)"])),
           "",
           `active: ${active.value} (${active.source}) · change: strom agents use <agent> [--for-tree]  ·  one run: --agent <agent>  ·  models: strom config set model.<tier> <model>`,
+          `second reader of the scans: ${secondState("en", second, ctx.env)}${second.from === "tree" ? " (this tree)" : ""} · change: strom agents second`,
         ),
-        data: { agents: found, active },
+        data: { agents: found, active, secondReader: { mode: second.mode, verify: second.verify, ...(second.reader ? { reader: second.reader } : {}), from: second.from } },
       };
+    },
+  },
+  {
+    path: ["agents", "second"],
+    summary: "The second reader of the scans: another agent or model for blind readings (off, smart, always)",
+    group: "setup",
+    args: [{ name: "mode", description: `${SECOND_MODES.join(", ")}; left out: what holds now` }],
+    description:
+      "Two readers of one agent and model err alike; another one errs elsewhere. With the second reader on, strom read\n" +
+      "--blind (a check, a reading made again) is read by it, whatever --model or --agent an agent gives; not able to read now\n" +
+      "(not here, its limit, signed out), the first reader reads as before and strom says so. off (default): nothing changes.\n" +
+      "smart: a second reading where the first is in doubt — it saves readings, it does not find every error; always: of\n" +
+      "every scan a fact is taken from. Neither asks for a reading by itself yet: now both send it every blind reading.\n" +
+      "Kept in strom's settings of this computer alone, never in the research's folder. Turned on or changed only by the\n" +
+      "person (it works on the subscription or credit of its account); off is anyone's.",
+    options: [
+      { name: "with", type: "string", value: "<agent>", description: `who reads second: ${AGENTS.map((a) => a.id).join(", ")} (alone: with its own model and effort chosen here)` },
+      { name: "model", type: "string", value: "<model>", description: 'its model ("": the agent\'s own)' },
+      { name: "effort", type: "string", value: "<level>", description: 'its reasoning effort ("": the agent\'s own)' },
+      { name: "verify", type: "string", value: "<mode|always>", description: "the checks: as the mode says (default), or always by the second reader" },
+      { name: "for-tree", type: "boolean", description: "only for the current tree on this computer" },
+      { name: "clear-tree", type: "boolean", description: "for every tree, and this tree's own choice taken away" },
+    ],
+    examples: ["strom agents second", "strom agents second smart --with codex", "strom agents second always --with claude --model opus --effort medium --for-tree", "strom agents second off"],
+    async run(ctx, { args, opts }) {
+      const tree = ctx.hasTree() ? ctx.tree() : undefined;
+      const lang = ctx.uiLang();
+      const said = args[0]?.trim().toLowerCase();
+      if (said !== undefined && !(SECOND_MODES as readonly string[]).includes(said)) throw new UsageError(`unknown mode "${args[0]}"`, { hint: SECOND_MODES.join(", ") });
+      const forTree = Boolean(opts["for-tree"]);
+      const clear = Boolean(opts["clear-tree"]);
+      if (forTree && clear) throw new UsageError("--for-tree or --clear-tree, not both", { hint: "strom agents second off --for-tree" });
+      if ((forTree || clear) && !tree) throw new UsageError(`--${forTree ? "for" : "clear"}-tree: not in a research`, { hint: "cd <research> first" });
+      const text = (k: string) => (typeof opts[k] === "string" ? (opts[k] as string).trim() : undefined);
+      const agent = text("with")?.toLowerCase();
+      const model = text("model");
+      const effort = text("effort")?.toLowerCase();
+      const verify = text("verify")?.toLowerCase();
+      const answer = (now: SecondReader, changed?: boolean) => {
+        const held = now.reader && now.mode !== "off" ? secondHeld(tree?.root ?? ctx.cwd, ctx.env, now.reader.agent) : undefined;
+        return {
+          text: lines(
+            changed === false ? ui(lang, "ui.second.unchanged") : undefined,
+            ui(lang, "ui.settings.second", { state: secondState(lang, now, ctx.env) }),
+            now.mode !== "off" ? ui(lang, now.verify === "always" ? "ui.second.blind.checks" : "ui.second.blind") : undefined,
+            ui(lang, now.from === "tree" ? "ui.second.for.tree" : "ui.second.for.all"),
+            held ? ui(lang, "ui.second.instead", { why: heldSaid(lang, held) }) : undefined,
+          ),
+          data: { secondReader: { mode: now.mode, verify: now.verify, ...(now.reader ? { reader: now.reader } : {}), ...(tree ? { first: firstReader(tree, ctx.settings) } : {}), from: now.from, ...(held ? { held } : {}) }, ...(changed === undefined ? {} : { changed }) },
+        };
+      };
+      const here = secondReader(ctx.settings, tree?.root);
+      if (said === undefined && [agent, model, effort, verify].every((x) => x === undefined) && !forTree && !clear) return answer(here);
+      if (agent !== undefined && !AGENTS.some((a) => a.id === agent)) throw new UsageError(`unknown agent "${agent}"`, { hint: AGENTS.map((a) => a.id).join(", ") });
+      if (verify !== undefined && !(SECOND_VERIFY as readonly string[]).includes(verify)) throw new UsageError(`unknown --verify "${verify}"`, { hint: SECOND_VERIFY.join(", ") });
+      // the computer's value is changed from itself; for this tree, or for all with its own taken away, from what holds here
+      const computer = secondReader(ctx.settings);
+      // (all of it off: the computer's, whatever reader the research had of its own)
+      const alone = said === "off" && [agent, model, effort, verify].every((x) => x === undefined);
+      const base = forTree || (clear && !alone) ? here : computer;
+      const next: SecondReader = { ...changeSecond(ctx.settings, base, { ...(said !== undefined ? { mode: said as SecondReader["mode"] } : {}), ...(verify !== undefined ? { verify: verify as SecondReader["verify"] } : {}), ...(agent !== undefined ? { agent } : {}), ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}) }), from: forTree ? "tree" : "computer" };
+      if (!next.reader && (next.mode !== "off" || model !== undefined || effort !== undefined)) throw new UsageError("no second reader chosen", { code: "second.reader", hint: `strom agents second ${next.mode === "off" ? "off" : next.mode} --with <${AGENTS.map((a) => a.id).join("|")}>` });
+      if (next.reader && !readerChoice(next.reader)) {
+        const r = next.reader;
+        const levels = EFFORTS[r.agent];
+        if (r.effort && !levels?.includes(r.effort)) throw new UsageError(`${PROFILES[r.agent]?.name ?? r.agent} takes no reasoning effort "${r.effort}"`, { hint: levels?.join(", ") ?? '--effort ""' });
+        throw new UsageError(`invalid model "${r.model.slice(0, 60)}"`, { hint: "a model's id, e.g. opus, gpt-6-astra; \"\": the agent's own" });
+      }
+      const asIs = forTree ? here.from === "tree" && sameSecond(here, next) : sameSecond(computer, next) && !(clear && here.from === "tree");
+      if (asIs) return answer(here, false);
+      // off is anyone's; on, another reader, more read by it: the person's alone (their switch in the Strom app on this
+      // computer is theirs, the bridge refuses every other)
+      const free = onlyTurnsOff(base, next) && (forTree || onlyTurnsOff(computer, next));
+      if (!free && !(ctx.env.STROM_FOR_APP === "1" && !isAgent(ctx.env))) {
+        const flags = [`strom agents second ${next.mode}`, next.reader ? `--with ${next.reader.agent} --model ${shellArg(next.reader.model)}${hasEffort(next.reader.agent) ? ` --effort ${shellArg(next.reader.effort)}` : ""}` : "", `--verify ${next.verify}`, forTree ? "--for-tree" : clear ? "--clear-tree" : ""].filter(Boolean).join(" ");
+        const how = await ctx.requireHumanYes(
+          `Set the second reader of the scans (${secondState("en", next, ctx.env)}${forTree ? ", for this research" : ", for every research on this computer"})? It works on the subscription or AI credit of its account.`,
+          flags,
+          "second.reader",
+          ui(lang, forTree ? "ui.consent.second.tree" : "ui.consent.second", { state: secondState(lang, next, ctx.env) }),
+        );
+        if (!how) return answer(here, false);
+      }
+      keepSecond(ctx.settings, next, forTree ? { tree: tree!.root } : clear ? { clear: tree!.root } : {});
+      const now = secondReader(ctx.settings, tree?.root);
+      const out = answer(now, true);
+      // this research's own choice hides the computer's just changed: said
+      return forTree || clear || now.from !== "tree" ? out : { ...out, text: lines(ui(lang, "ui.second.hidden", { state: secondState(lang, next, ctx.env) }), out.text) };
     },
   },
   {

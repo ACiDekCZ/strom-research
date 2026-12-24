@@ -24,6 +24,7 @@ import type { Settings } from "../core/config.ts";
 import { configDir, type Env } from "../core/paths.ts";
 import { deadlineOf, finishOf, refuseReadersWhenFinishing } from "../core/clock.ts";
 import { readerSlot, readerSlotWait } from "../core/machine.ts";
+import { limitResets } from "../core/planlimit.ts";
 import { recordReader, tokensOf, usageOpt } from "../core/metrics.ts";
 import { imageSizeOfFile } from "../image/index.ts";
 import { currentSession } from "../core/session.ts";
@@ -567,12 +568,14 @@ export function readers(ctx: Context, tree: Tree, shared: string, kind: string, 
     leaveReaderRoom(own);
     writeFresh(tree.root, report, written);
     // the reader as it went, for the measure of the reading of scans (core/metrics.ts)
+    const resets = limitResets(r);
     recordReader(tree, ctx.env, {
       reader: `${kind}-${stem}-${name}`,
       kind,
       agent: agentId,
       key: sizes.asked ?? sizes.key,
       model,
+      effort,
       reported: r.metrics.model,
       views: views.length,
       // the views it was given, by their file: two readers of one reading (a document read twice) each get their own
@@ -582,6 +585,7 @@ export function readers(ctx: Context, tree: Tree, shared: string, kind: string, 
         return n + (s ? s.width * s.height : 0);
       }, 0),
       outcome: r.outcome,
+      ...(resets ? { resets } : {}),
       // its service went silent after a retry (outcome "error": halted, as an older strom reads it too), and how often
       ...(r.stalled ? { stalled: true } : {}),
       ...(r.stalls ? { stalls: r.stalls } : {}),
