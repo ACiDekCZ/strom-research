@@ -47,6 +47,7 @@ import { UI, ui, type UIKey } from "../cli/ui.ts";
 import { eventName, humanDate, humanDay, humanPlace, statusName } from "../cli/human.ts";
 import { removedBySync } from "../core/sync.ts";
 import { changedPerson, checkCited, FACT_PARTS, factChanges, nameRef, ownerOf, personChangedFact, primaryVerdict, proposeFact, proposedLine, proposeName, proposePrimary, proposeRetract, proposeSex, researchChangedFact, revertImported, sexRef, verdictOf } from "../core/origin.ts";
+import { idOrder } from "../core/idorder.ts";
 
 function list(v: unknown): string[] {
   if (v === undefined) return [];
@@ -369,7 +370,7 @@ register(
         gens = ancestorGenerations(tree, r.focus);
         people = people.filter((p) => gens!.has(p.id));
         if (opts.generation) people = people.filter((p) => gens!.get(p.id) === Number(opts.generation));
-        people.sort((a, b) => gens!.get(a.id)! - gens!.get(b.id)! || a.id.localeCompare(b.id));
+        people.sort((a, b) => gens!.get(a.id)! - gens!.get(b.id)! || idOrder(a.id, b.id));
       }
       if (opts.unproven) return unprovenList(ctx, tree, people, gens);
       const page = paginate(people, ctx.limit, ctx.page);

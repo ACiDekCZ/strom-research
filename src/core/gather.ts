@@ -13,6 +13,7 @@ import { aboutPeople, scopes, type Scope } from "./directions.ts";
 import { researchPeople } from "./frontier.ts";
 import { openSessions } from "./session.ts";
 import { now, type Op, type Tree } from "./tree.ts";
+import { idOrder } from "./idorder.ts";
 
 export const GATHER_OP = "research.gather";
 export const UNGATHER_OP = "research.ungather";
@@ -31,7 +32,7 @@ export function widerLines(tree: Tree, line: Research, all: Scope[] = scopes(tre
   return all
     .filter((s) => s.research.id !== line.id && !s.research.retracted && s.research.state !== "paused" && s.people.has(line.focus))
     .map((s) => s.research)
-    .sort((a, b) => a.id.localeCompare(b.id));
+    .sort((a, b) => idOrder(a.id, b.id));
 }
 
 /** The tasks of the wider lines a line would take: their own, open or waiting, about people all in the line's scope. */
@@ -49,8 +50,8 @@ export function gatherable(tree: Tree, line: Research, all: Scope[] = scopes(tre
       const about = aboutPeople(tree, t.subject);
       return about.length > 0 && about.every((p) => scope.has(p));
     })
-    .sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
-  const from = [...new Set(tasks.map((t) => t.research!))].sort();
+    .sort((a, b) => idOrder(a.id, b.id));
+  const from = [...new Set(tasks.map((t) => t.research!))].sort(idOrder);
   return { tasks, from };
 }
 
@@ -141,6 +142,6 @@ export function ungather(tree: Tree, line: Research): { returned: string[]; to: 
     }
     if (!records.length) return { returned: [], to: [], found: true };
     tree.putMany(records, [], { op: UNGATHER_OP, targets: targetsOf(line.id, groups), summary: said(line.id, groups, true) });
-    return { returned: records.map((t) => t.id).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), to: [...groups.keys()].sort(), found: true };
+    return { returned: records.map((t) => t.id).sort(idOrder), to: [...groups.keys()].sort(idOrder), found: true };
   });
 }

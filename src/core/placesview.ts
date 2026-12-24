@@ -10,6 +10,7 @@ import type { Place, PlaceBy, PlaceNameKind, PlaceQuestion } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { factForms, identifyEstimate, identifyingNow, offMapForms, otherNames, placedForms, placeState, queueBatches, readPlacesFile, recordIndex, type FactForm, type PlaceState, type PlacesFile } from "./placeid.ts";
 import { stringifyCanonical } from "./json.ts";
+import { idOrder } from "./idorder.ts";
 
 /** One place record as the app reads it (GET /places `places[L…]`). */
 export interface PlaceView {
@@ -155,7 +156,7 @@ export function placesView(tree: Tree): PlacesView {
     if (p.parent) todo.push(p.parent);
   }
   const places: Record<string, PlaceView> = {};
-  for (const id of [...shown].sort()) places[id] = view(k, records.get(id)!);
+  for (const id of [...shown].sort(idOrder)) places[id] = view(k, records.get(id)!);
   const forms: PlacesView["forms"] = {};
   for (const [key, f] of [...k.forms].sort((a, b) => a[1].form.localeCompare(b[1].form))) {
     const p = k.recordOf(f.form);
@@ -203,5 +204,5 @@ export function placeQuestions(tree: Tree): PlaceAsked[] {
       ...(years.length ? { years: [Math.min(...years), Math.max(...years)] as [number, number] } : {}),
     });
   }
-  return out.sort((a, b) => a.question.at.localeCompare(b.question.at) || a.place.id.localeCompare(b.place.id));
+  return out.sort((a, b) => a.question.at.localeCompare(b.question.at) || idOrder(a.place.id, b.place.id));
 }

@@ -10,6 +10,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { utf8Env } from "../src/core/utf8env.ts";
 
 export interface NotedBridge {
   pid: number;
@@ -97,7 +98,7 @@ export function cwdOf(pid: number): string | undefined {
       return undefined;
     }
   }
-  const r = spawnSync("lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"], { encoding: "utf8", timeout: 10_000 });
+  const r = spawnSync("lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"], { encoding: "utf8", timeout: 10_000, env: utf8Env() });
   const line = (r.stdout ?? "").split("\n").find((l) => l.startsWith("n"));
   return line ? line.slice(1) : undefined;
 }

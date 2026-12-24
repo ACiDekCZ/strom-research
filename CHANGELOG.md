@@ -5,9 +5,34 @@ English · [Čeština](CHANGELOG.cs.md) · [Deutsch](CHANGELOG.de.md) · [Polski
 The changes of each version in short. The full notes and the install lines are on
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases).
 
-## 1.46.0
+## 1.47.0
 
-*In preparation: the betas up to 1.46.0-beta.2. The section is complete with the release.*
+*In preparation: the betas up to 1.47.0-beta.1. The section is complete with the release.*
+
+- **The agent decides the tasks to look at again:** when a change of the tree may have left a task without sense,
+  the agent now keeps, rewords, drops or merges it itself and nothing waits. Each decision is marked as the agent's
+  with its reason and can be undone, in `strom task list --review` and in the Strom app. The person still decides
+  their own tasks, those the agent is not sure of, those whose decision they took back, and proposals already
+  waiting; a decision of the person is never changed.
+- **One setting for both:** *Who decides hypotheses and tasks to look at again*. **A choice made earlier for the
+  hypotheses now holds for the tasks too**; where nothing was chosen, the agent decides. The person decides both
+  after `strom config set hypotheses.decide person`, and the proposals wait in What waits as before.
+- **No task left outside the queue:** when the agent decides, `strom run` looks again even at one or two such tasks
+  once the queue has nothing else, never over and over.
+- **Edits from the Strom app no longer fail:** a send ended with an error when a question about a deleted fact was
+  waiting and the person it belongs to had meanwhile been joined into another in the app, or deleted. The edits now
+  arrive.
+- **People joined in the Strom app, and Undo:** a source of a fact both people have stays with it. After Undo, what a
+  fact got only by the joining goes again, and a fact edited before it is as it was. A deleted list put back comes
+  back too. A fact deleted while its edit still waits for an answer gives one question, not two, and a question about
+  a fact's house closes itself when the app has the research's value again.
+- **Files saved by hand:** `strom task manual` lists the tasks that wait for a file saved from a website: the link, the
+  folder, the numbers of the images and what is saved already (`--short`: one row a task).
+- **Smaller fixes:** a check of `strom doctor` that fails is reported and the others go on; lists keep the order of
+  their numbers past 9999; `strom run` says what goes on after a session ends (the GEDCOM file, the history, the
+  tidying); on macOS strom recognizes a folder with an accent in its name also when the system gives it no language.
+
+## 1.46.0
 
 *2026-12-24 · goes with the Strom app 3.41.0.*
 

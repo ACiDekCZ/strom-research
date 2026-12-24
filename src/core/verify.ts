@@ -47,6 +47,7 @@ import { setsWithImages } from "./mediaindex.ts";
 import { permissionQuestions } from "./archivewait.ts";
 import { birthOriginals, factChecked, isCheckedId, isNameId, isVerifyTask, NAMED_AT_BIRTH, nameChecked, originalCites, searchesRecord, taskItems, TRY_PRIORITY, VERIFY_ASKED, VERIFY_AUTO, VERIFY_BULK, VERIFY_SEARCH, verifiesInTurn, verifyMark, withChecked, type Checked } from "./verifyfacts.ts";
 import { confirmName, nameUnchanged, namesThePerson, parseNameEid } from "./namestatus.ts";
+import { idOrder as byId } from "./idorder.ts";
 
 export { VERIFY_ASKED, VERIFY_AUTO, VERIFY_BULK, VERIFY_SEARCH } from "./verifyfacts.ts";
 
@@ -133,7 +134,6 @@ function readFile(tree: Tree): VerifyFile {
   }
 }
 
-const byId = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
 
 function fileContent(f: VerifyFile): string {
   const sorted = <T>(r: Record<string, T>) => Object.fromEntries(Object.keys(r).sort(byId).map((k) => [k, r[k]!]));

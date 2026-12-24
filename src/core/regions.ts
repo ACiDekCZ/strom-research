@@ -19,6 +19,7 @@ import { runOrder } from "./queue.ts";
 import { displayName, lifespan } from "./people.ts";
 import { imageSizeOfFile } from "../image/index.ts";
 import { now, type Tree } from "./tree.ts";
+import { idOrder } from "./idorder.ts";
 
 export { REGIONS_ORIGIN };
 /** The most frames on one photo. */
@@ -396,7 +397,7 @@ export function findTasks(tree: Tree): Map<string, Task[]> {
     if (t.retracted || !isRegionsTask(t)) continue;
     for (const w of t.where) if (/^I\d{4,}$/u.test(w)) out.set(w, [...(out.get(w) ?? []), t]);
   }
-  for (const ts of out.values()) ts.sort((a, b) => a.created.localeCompare(b.created) || a.id.localeCompare(b.id));
+  for (const ts of out.values()) ts.sort((a, b) => a.created.localeCompare(b.created) || idOrder(a.id, b.id));
   return out;
 }
 

@@ -32,6 +32,7 @@ import { UsageError } from "./errors.ts";
 import type { SyncInput } from "./sync.ts";
 import { ui } from "../cli/ui.ts";
 import { humanDay } from "../cli/human.ts";
+import { idOrder as byId } from "./idorder.ts";
 
 /** Where the command keeps what it set (for --undo) and the person's answer of each send. */
 export const SEND_IMPORTS_FILE = "quality/send-imports.json";
@@ -354,7 +355,6 @@ export function backupBeforeSendImport(tree: Tree, input: string): TreeBackup | 
   return r;
 }
 
-const byId = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
 
 /**
  * The send's values the plan finds the person's own marked of its family tree, the person's answer "import" kept — one

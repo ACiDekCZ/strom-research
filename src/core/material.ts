@@ -28,6 +28,7 @@ import { now, type Tree } from "./tree.ts";
 import { instructionListed } from "./instruction.ts";
 import { houseIndex, houseRefs, type HouseIndex } from "./houses.ts";
 import { findTasks, queuePlaces, regionsFindOf, regionsOf, regionsVersion, type RegionsFind } from "./regions.ts";
+import { idOrder } from "./idorder.ts";
 
 export interface MaterialFile {
   id: string;
@@ -316,7 +317,7 @@ function sourcesOf(idx: UsesIndex, i: Input, images: Map<string, Media>): Source
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([id, how]) => {
       const s = idx.sources.get(id)!;
-      const cited = [...(idx.citing!.get(id) ?? [])].sort();
+      const cited = [...(idx.citing!.get(id) ?? [])].sort(idOrder);
       return { source: id, via: how, title: s.title, cited: cited.slice(0, CITED_SHOWN), citedCount: cited.length, inTree: !(s.input && idx.syncs!.has(s.input)) };
     });
 }
@@ -341,7 +342,7 @@ function usesFrom(idx: UsesIndex, i: Input): MaterialUses {
   const tasks = idx.tasks.get(i.id) ?? [];
   return {
     excerpts,
-    sources: [...sources.values()].sort((a, b) => a.id.localeCompare(b.id)).map((s) => ({ id: s.id, title: s.title })),
+    sources: [...sources.values()].sort((a, b) => idOrder(a.id, b.id)).map((s) => ({ id: s.id, title: s.title })),
     tasks: tasks.map((t) => ({ id: t.id, title: t.what, state: t.state })),
     of: sourcesOf(idx, i, images),
   };
@@ -380,7 +381,7 @@ export function material(tree: Tree, shared: string | undefined, only: { person?
   const all = tree.list<Input & { sync?: unknown }>("input").filter((i) => isMaterial(i) || (!!only.trees && isTreeFile(i)));
   // the oldest file of each content: the others are the same as it
   const firstOf = new Map<string, Input>();
-  for (const i of [...all].sort((a, b) => a.created.localeCompare(b.created) || a.id.localeCompare(b.id))) if (!firstOf.has(i.sha!)) firstOf.set(i.sha!, i);
+  for (const i of [...all].sort((a, b) => a.created.localeCompare(b.created) || idOrder(a.id, b.id))) if (!firstOf.has(i.sha!)) firstOf.set(i.sha!, i);
   let left: Map<string, NonNullable<MaterialFile["left"]>> | undefined;
   let instructed: Map<string, NonNullable<MaterialFile["tasks"]>> | undefined;
   let index: HouseIndex | undefined;
@@ -436,7 +437,7 @@ export function material(tree: Tree, shared: string | undefined, only: { person?
       here: !!file && fs.existsSync(file),
     });
   }
-  files.sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
+  files.sort((a, b) => a.at.localeCompare(b.at) || idOrder(a.id, b.id));
   const counted = new Map<string, number>();
   for (const f of files) if (f.batch) counted.set(f.batch, (counted.get(f.batch) ?? 0) + 1);
   const out = batches
@@ -462,7 +463,7 @@ export function material(tree: Tree, shared: string | undefined, only: { person?
  */
 export function leftBySorts(tree: Tree, sorts: SortState[] = listSorts(tree.root)): Map<string, NonNullable<MaterialFile["left"]>> {
   const out = new Map<string, NonNullable<MaterialFile["left"]>>();
-  for (const s of sorts.filter((x) => x.state === "done").sort((a, b) => a.since.localeCompare(b.since) || a.id.localeCompare(b.id))) {
+  for (const s of sorts.filter((x) => x.state === "done").sort((a, b) => a.since.localeCompare(b.since) || idOrder(a.id, b.id))) {
     for (const id of s.files) {
       const d = s.decided?.find((x) => x.id === id);
       const u = s.unproposed?.find((x) => x.id === id);
@@ -498,7 +499,7 @@ function takenOver(tree: Tree, p: SortProposal): boolean {
 /** The names of people as the research knows them, shortly with their years: for the app, which may not have them yet. */
 export function peopleOf(tree: Tree, ids: string[]): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const id of [...new Set(ids)].sort()) {
+  for (const id of [...new Set(ids)].sort(idOrder)) {
     const p = tree.get<Person>(id);
     if (!p || p.type !== "person" || p.retracted) continue;
     const span = lifespan(p);
@@ -970,7 +971,7 @@ function instructionsByFile(tree: Tree): Map<string, NonNullable<MaterialFile["t
   const tasks = tree
     .list<Task>("task")
     .filter((t) => instructionListed(t, at))
-    .sort((a, b) => a.instruction!.at.localeCompare(b.instruction!.at) || a.id.localeCompare(b.id, undefined, { numeric: true }));
+    .sort((a, b) => a.instruction!.at.localeCompare(b.instruction!.at) || idOrder(a.id, b.id));
   for (const t of tasks)
     for (const f of t.instruction!.materials) out.set(f, [...(out.get(f) ?? []), { id: t.id, state: t.state, ...(t.undone ? { undone: true as const } : {}) }]);
   return out;

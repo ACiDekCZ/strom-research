@@ -5,9 +5,36 @@
 Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia instalacji są na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (po angielsku).
 
-## 1.46.0
+## 1.47.0
 
-*W przygotowaniu: bety do 1.46.0-beta.2. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.47.0-beta.1. Sekcja będzie kompletna z wydaniem.*
+
+- **O zadaniach do ponownego rozważenia decyduje agent:** gdy zmiana w drzewie mogła odebrać zadaniu sens, agent sam
+  je teraz zostawia, przeformułowuje, porzuca lub scala i nic nie czeka. Każda decyzja jest oznaczona jako decyzja
+  agenta, ma powód i można ją cofnąć, w `strom task list --review` i w aplikacji Strom. Człowiek nadal decyduje o
+  własnych zadaniach, o tych, których agent nie jest pewny, o tych z cofniętą decyzją agenta i o propozycjach, które
+  już czekają; decyzja człowieka nigdy nie jest zmieniana.
+- **Jedno ustawienie dla obu:** *Kto rozstrzyga hipotezy i zadania do ponownego rozważenia*. **Wcześniejszy wybór dla
+  hipotez obowiązuje teraz także dla zadań**; gdzie nic nie wybrano, rozstrzyga agent. Po
+  `strom config set hypotheses.decide person` jedno i drugie rozstrzyga człowiek, a propozycje czekają w „Co czeka”
+  jak dotąd.
+- **Żadne zadanie nie zostaje poza kolejką:** gdy decyduje agent, `strom run` rozważa także jedno lub dwa takie
+  zadania, gdy w kolejce nie ma nic innego, i nigdy w kółko.
+- **Wysyłanie zmian z aplikacji Strom nie kończy się już błędem:** zdarzało się to, gdy czekało pytanie o usunięty
+  fakt, a osobę, do której należy, w międzyczasie połączono w aplikacji z inną lub usunięto. Zmiany trafiają teraz
+  do badania.
+- **Osoby połączone w aplikacji Strom i Cofnij:** źródło faktu, który mają obie osoby, przy nim zostaje. Po cofnięciu
+  znika to, co fakt zyskał tylko przez połączenie, a fakt zmieniony przed nim jest taki, jak był. Wraca też lista
+  usunięta i przywrócona. Fakt usunięty, gdy jego zmiana jeszcze czeka na odpowiedź, daje jedno pytanie zamiast
+  dwóch, a pytanie o dom przy fakcie zamyka się samo, gdy aplikacja ma znowu wartość z badania.
+- **Pliki zapisywane ręcznie:** `strom task manual` wypisuje zadania, które czekają na plik zapisany ze strony
+  internetowej: link, folder, numery obrazów i to, co już zapisano (`--short`: jeden wiersz na zadanie).
+- **Drobne poprawki:** kontrola w `strom doctor`, która się nie powiedzie, jest zgłaszana, a pozostałe działają dalej;
+  listy zachowują kolejność numerów także powyżej 9999; `strom run` po zakończeniu sesji mówi, co jeszcze trwa (plik
+  GEDCOM, historia, porządkowanie); w systemie macOS strom rozpoznaje folder ze znakami diakrytycznymi w nazwie także
+  wtedy, gdy system nie podaje języka.
+
+## 1.46.0
 
 *24.12.2026 · współpracuje z aplikacją Strom 3.41.0.*
 

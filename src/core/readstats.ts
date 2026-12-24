@@ -915,10 +915,17 @@ export function computeUnits(tree: Tree, o: ComputeOptions): Unit[] {
 
   // the views: a reader's to its reader, the rest to the session (or the agent's day) that made them
   const viewsOf = new Map<string, ViewRec[]>();
+  // the readers by who sent them, in their order: thousands of them on a long research, looked through for each view
+  const readersBy = new Map<string, typeof readerUnits>();
+  for (const r of readerUnits) {
+    const of = readersBy.get(r.by);
+    if (of) of.push(r);
+    else readersBy.set(r.by, [r]);
+  }
   for (const v of views) {
     let u: Unit | undefined;
     if (v.reader) {
-      const cands = readerUnits.filter((r) => r.by === v.by && v.t <= r.t && v.t >= r.from);
+      const cands = (readersBy.get(v.by) ?? []).filter((r) => v.t <= r.t && v.t >= r.from);
       // the reader given this very view file (each line of a file two readers were given to one of them), else the one
       // of its image (strom read), else the first (a record of before: as it was)
       const own = cands.find((r) => r.files.has(v.view) && !r.taken.has(v.view)) ?? cands.find((r) => r.files.has(v.view));

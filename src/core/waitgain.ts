@@ -28,6 +28,7 @@ import { kinship } from "./kin.ts";
 import { bookOfTask, bookTasks, type BookTasks } from "./books.ts";
 import { displayName } from "./people.ts";
 import { phrase } from "./phrases.ts";
+import { idOrder as byId } from "./idorder.ts";
 
 /** What each part adds to the score: a new generation, the direct line, each task freed (at most UNBLOCKS_MAX counted). */
 export const GAIN_POINTS = { generation: 50, line: 30, task: 10 } as const;
@@ -50,7 +51,6 @@ export interface GainItem {
   tasks: Task[];
 }
 
-const byId = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
 
 /** The parts said in a language, in their order. */
 export function gainSays(lang: string, parts: GainPart[]): string {

@@ -1068,6 +1068,9 @@
 //                          of its facts, "Itálie, Barolo|1"); keys? [key]: its other keys, each taken for it by
 //                          /houses/<key> and POST /sync — its key of an older strom (1219) (the first part of the place,
 //                          "italie|1"), another form of its municipality one place record names (feature house.keys).
+//                          summary.locationOk (feature house.locationOk), a boolean always: its own point good enough
+//                          (ownPointOk: the person's, a confirmed one, the research's of high or medium certainty) —
+//                          located true and this false: only the municipality's or a guess, still to be set on the map.
 //                          summary.locate? "notFound" (spec 145 T31 Z3, feature house.locate.notFound): where it stands
 //                          looked for and not found (strom house add location --none), its own point not good enough
 //                          since; locateTask? T…: its task by hand for the person alive (waiting, wait.human, origin
@@ -1446,6 +1449,7 @@ import { cachedThumb, THUMB_SIZES } from "./thumbs.ts";
 import { checkOriginalMeta, cleanIncoming, freeBytes, knownOriginal, materialWaiting, originalMax, ORIGINAL_RESERVE, ORIGINAL_TYPES, parseRegion } from "./originals.ts";
 import { checkSentList, keepSentList, LIST_BODY_MAX, LIST_ID, readSentList } from "./lists.ts";
 import { BATCH_ID, batchEstimate, batchLimits, batchPath, batchStatus, idleBatches, readBatch } from "./batches.ts";
+import { idOrder } from "./idorder.ts";
 
 /** New images for the app, made for at most so long when the tree changed (the rest the next time). */
 const LIVE_IMAGES_MS = 20_000;
@@ -1494,7 +1498,7 @@ import { suggestSurnames } from "./surnames.ts";
 import { judgePairs, pairsOf, PAIRS_MAX } from "./duplicates.ts";
 import { askOf, qualityRev, readDismissed } from "./quality.ts";
 import { builtin as healthBuiltin, healthStatus, type FixSeen } from "./health.ts";
-import { LIST_MAX as REVIEW_LIST_MAX, markedTasks, queueMark, reviewItem, reviewRev, reviewStatus, waitingForReview } from "./taskreview.ts";
+import { decidedByAgent, decidedItem, decidedStatus, DECIDED_MAX, LIST_MAX as REVIEW_LIST_MAX, markedTasks, queueMark, reviewItem, reviewRev, reviewStatus, waitingForReview } from "./taskreview.ts";
 import { AUDIT_TYPES, REPORTS_LISTED, decisionsOf, findingView, healthRev, isAuditType, isFindingId, isReportId, listReports, readReport, runInfo, scopeOf, type HealthScope } from "./audit.ts";
 import { BOOKS_MIN_TASKS, BOOKS_MIN_TASKS_MAX, configFile, DEFAULT_RUN_MINUTES, RUN_PARALLEL_MAX, LIVE_IDLE_CHOICES, LIVE_IDLE_MAX_MINUTES, loadUserConfig, readStored, Settings } from "./config.ts";
 import { asideFiles, folderFiles } from "./inboxwait.ts";
@@ -1553,6 +1557,7 @@ import { factsByRecord, placeEstimate, placeKeyOf, placeLabel, placeRecord } fro
 import { PLACE_FLAGS, PLACE_TAKES, REQUEST_MAX } from "./placeid.ts";
 import { placesView, placeView, queueView } from "./placesview.ts";
 import { decodeGedcom, looksLikeGedcom } from "../gedcom/encoding.ts";
+import { utf8Env } from "./utf8env.ts";
 
 export interface LiveInfo {
   port: number;
@@ -1922,7 +1927,7 @@ function sameFolder(a: string, b: string): boolean | undefined {
  * folder, never asked there). Undefined where it cannot be asked (Windows; lsof missing) — then a process is taken for
  * what its note says, as before.
  */
-function processCwd(pid: number): string | undefined {
+export function processCwd(pid: number): string | undefined {
   if (process.platform === "linux") {
     try {
       return fs.readlinkSync(`/proc/${pid}/cwd`);
@@ -1931,7 +1936,7 @@ function processCwd(pid: number): string | undefined {
     }
   }
   if (process.platform !== "darwin") return undefined;
-  const r = spawnSync("lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"], { encoding: "utf8", timeout: 10_000 });
+  const r = spawnSync("lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"], { encoding: "utf8", timeout: 10_000, env: utf8Env() });
   if (r.error || r.status !== 0) return undefined;
   const line = (r.stdout ?? "").split("\n").find((l) => l.startsWith("n"));
   return line ? line.slice(1) : undefined;
@@ -2869,13 +2874,13 @@ export const MEDIA_KNOWN_MAX = 5000;
 /** So many deletions one answer names (POST /waiting/W-D). */
 const DELETED_MAX = 2000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "person.primary.both", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.deleted", "sync.base", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort", "lists.agent", "lists.describe", "tasks.lists", "task.review", "task.review.run", "hypothesis.move", "conflict.apply", "busy.holding", "waiting.answer.whole", "waiting.place.persons", "waiting.detail", "house.keys", "house.request.top", "house.request.town", "house.locate.notFound", "house.queuePos", "material.thumb.kinds", "house.window", "house.extend", "house.family", "house.familyFind", "house.familyCheck", "house.residentLink", "house.residentSame", "sync.deleted", "conflict.gone"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "person.primary.both", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.deleted", "sync.base", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort", "lists.agent", "lists.describe", "tasks.lists", "task.review", "task.review.run", "task.review.agent", "hypothesis.move", "conflict.apply", "busy.holding", "waiting.answer.whole", "waiting.place.persons", "waiting.detail", "house.keys", "house.request.top", "house.request.town", "house.locate.notFound", "house.locationOk", "house.queuePos", "material.thumb.kinds", "house.window", "house.extend", "house.family", "house.familyFind", "house.familyCheck", "house.residentLink", "house.residentSame", "sync.deleted", "conflict.gone"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
  * finds: what an agent found, which an archive never says (GET finds answers none there).
  */
-const AGENT_FEATURES: ReadonlySet<string> = new Set(["agent.login", "material.sort", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "run.choose", "settings.agent", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "house.takePicture", "house.findPicture", "house.locate", "house.requestMany", "house.storyMany", "house.request.top", "house.request.town", "house.extend", "house.familyFind", "house.familyCheck", "health.ai", "health.now", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on", "material.regions.find", "regions.auto", "lists.agent", "lists.describe", "tasks.lists", "task.review.run"]);
+const AGENT_FEATURES: ReadonlySet<string> = new Set(["agent.login", "material.sort", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "run.choose", "settings.agent", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "house.takePicture", "house.findPicture", "house.locate", "house.requestMany", "house.storyMany", "house.request.top", "house.request.town", "house.extend", "house.familyFind", "house.familyCheck", "health.ai", "health.now", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on", "material.regions.find", "regions.auto", "lists.agent", "lists.describe", "tasks.lists", "task.review.run", "task.review.agent"]);
 const withoutAgent = (features: readonly string[]): readonly string[] => features.filter((f) => !AGENT_FEATURES.has(f));
 /**
  * The sample research (strom demo, spec 143 K2.2): looked through as a research, but nothing that starts or offers an
@@ -3429,7 +3434,7 @@ function directionPeople(tree: Tree, all: Scope[]): Record<string, string[]> {
   const lines = all
     .filter((s) => s.research.state !== "done" && !s.research.retracted)
     .map((s) => ({ id: s.research.id, people: s.research.direction === "descendants" || s.research.direction === "question" ? linePeople(tree, s.research) : s.people }))
-    .sort((a, b) => a.people.size - b.people.size || a.id.localeCompare(b.id));
+    .sort((a, b) => a.people.size - b.people.size || idOrder(a.id, b.id));
   for (const s of lines) for (const p of s.people.keys()) (out[p] ??= []).push(s.id);
   return out;
 }
@@ -3722,7 +3727,7 @@ function withHistoryTasks(tree: Tree, settings: Settings, got: HistoryAnswer, ra
       ...(state === "parked" && t.parkedReason ? { reason: t.parkedReason } : {}),
     };
   };
-  const order = (a: HistoryTaskView, b: HistoryTaskView) => (a.state === "doing" ? 0 : 1) - (b.state === "doing" ? 0 : 1) || (a.pos ?? Infinity) - (b.pos ?? Infinity) || a.id.localeCompare(b.id);
+  const order = (a: HistoryTaskView, b: HistoryTaskView) => (a.state === "doing" ? 0 : 1) - (b.state === "doing" ? 0 : 1) || (a.pos ?? Infinity) - (b.pos ?? Infinity) || idOrder(a.id, b.id);
   const ofRegion = new Map<string, HistoryTaskView[]>();
   const ofPlace = new Map<string, HistoryTaskView[]>();
   let mapping: Task | undefined;
@@ -4164,7 +4169,7 @@ function inQueueOrder(v: OffLineView, ranked: Ranked[]): OffLineView {
 function branchInQueueOrder(b: BranchView, ranked: Ranked[]): BranchView {
   const at = new Map(ranked.map((r, i) => [r.task.id, i]));
   const rank = (t: Task) => at.get(t.id) ?? ranked.length;
-  return { ...b, tasks: [...b.tasks].sort((x, y) => rank(x) - rank(y) || x.id.localeCompare(y.id, "en", { numeric: true })) };
+  return { ...b, tasks: [...b.tasks].sort((x, y) => rank(x) - rank(y) || idOrder(x.id, y.id)) };
 }
 
 /**
@@ -6289,7 +6294,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             const list = tree
               .list<Task>("task")
               .filter((x) => instructionListed(x, at, days) || (lists && !isInstruction(x) && listTaskListed(x, at, days)))
-              .sort((a, b) => given(a).localeCompare(given(b)) || a.id.localeCompare(b.id, undefined, { numeric: true }));
+              .sort((a, b) => given(a).localeCompare(given(b)) || idOrder(a.id, b.id));
             json(200, { tasks: list.map((x) => (isInstruction(x) ? instructionView(tree, x, pos.get(x.id)) : listTaskView(tree, x, pos.get(x.id)))) });
           } else if (!act) json(200, isInstruction(one!) ? instructionView(tree, one!, pos.get(one!.id)) : listTaskView(tree, one!, pos.get(one!.id)));
           else if (act === "changes") json(200, taskChanges(tree, one!));
@@ -6347,7 +6352,14 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         else {
           const tree = Tree.open(root, env);
           const tasks = actsAsArchive(tree) ? [] : markedTasks(tree);
-          json(200, { rev: reviewRev(tree, tasks), items: tasks.slice(0, REVIEW_LIST_MAX).map((t) => reviewItem(tree, t, taskKind(t))), ...(tasks.length > REVIEW_LIST_MAX ? { truncated: true } : {}) });
+          // what the agent decided itself (spec 194 K6.6, feature task.review.agent): the latest first, none in an archive
+          const decided = actsAsArchive(tree) ? undefined : decidedByAgent(tree);
+          json(200, {
+            rev: reviewRev(tree, tasks),
+            items: tasks.slice(0, REVIEW_LIST_MAX).map((t) => reviewItem(tree, t, taskKind(t))),
+            ...(tasks.length > REVIEW_LIST_MAX ? { truncated: true } : {}),
+            ...(decided ? { decided: { ...decidedStatus(tree, decided), items: decided.map((t) => decidedItem(tree, t, taskKind(t))), ...(decided.length === DECIDED_MAX ? { truncated: true } : {}) } } : {}),
+          });
         }
       } else if (what === "health" && !act) {
         // the tree check (spec 091, feature health): its reports, one with its findings, the built-in part now — read in
@@ -12735,7 +12747,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const tree = Tree.open(root, env);
         if (actsAsArchive(tree)) return undefined;
         const r = reviewStatus(tree);
-        return `${r.rev}|${r.run?.state ?? ""}|${r.run?.done ?? ""}`;
+        return `${r.rev}|${r.decided.rev}|${r.decides}|${r.run?.state ?? ""}|${r.run?.done ?? ""}`;
       };
       let reviewSeen: string | undefined = safe("the review's state", reviewKey);
       const HISTORY_MS = Number(env.STROM_LIVE_HISTORY_MS ?? 60_000);
@@ -12915,7 +12927,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
               const key = reviewKey();
               if (key !== undefined && key !== reviewSeen) {
                 const r = reviewStatus(Tree.open(root, env));
-                send("review", { rev: r.rev, count: r.count, ...(r.run ? { run: r.run } : {}) });
+                send("review", { rev: r.rev, count: r.count, ...(r.run ? { run: r.run } : {}), person: r.person, decided: r.decided });
               }
               reviewSeen = key;
             });

@@ -6,8 +6,8 @@
 
 import { isSharedNumber } from "../core/sharednumber.ts";
 import { detectAgent } from "../core/which.ts";
-import { reviewListing } from "./taskreview.ts";
-import { openLikeDone } from "../core/taskreview.ts";
+import { ownRun, reviewListing } from "./taskreview.ts";
+import { openLikeDone, refuseDropPastReview } from "../core/taskreview.ts";
 import { agentBrowserAdvice, bookBrowserArchive, browserState } from "../core/browserhelp.ts";
 import { browserFix, browserFixWords, type BrowserFix } from "../core/browserfix.ts";
 import { lastTabOn } from "../core/chromehook.ts";
@@ -22,7 +22,7 @@ import { ui, type UIKey } from "../cli/ui.ts";
 import { wordsFor } from "./people.ts";
 import { register } from "../cli/registry.ts";
 import type { Context } from "../cli/context.ts";
-import { LIST_PAGE_MAX, lines, moreLine, paginate, runs, table, truncate } from "../cli/format.ts";
+import { LIST_PAGE_MAX, lines, moreLine, paginate, runs, runsArg, table, truncate } from "../cli/format.ts";
 import { UsageError } from "../core/errors.ts";
 import { isCheckedId } from "../core/verifyfacts.ts";
 import { ANSWER_MAX, CHECK_ANSWERS, TASK_LEVELS, type CheckAnswer, type PersonAnswer, type Input, type Lesson, type Note, type RecordSet, type Research, type Search, type OffLine, type Session, type Source, type Strategy, type Task } from "../core/model.ts";
@@ -34,7 +34,8 @@ import { foldText } from "../core/text.ts";
 import { browserNames, browserWaitSaid, chosenBrowser, waitsForBrowser } from "../core/browserwait.ts";
 import { now, typeOfId, type Tree } from "../core/tree.ts";
 import { quietMinutes } from "../core/inboxsettle.ts";
-import { laterWords } from "../core/inboxwords.ts";
+import { laterWords, problemWords } from "../core/inboxwords.ts";
+import { manualTask, manualTasks, type ManualTask } from "../core/manualtasks.ts";
 import { resolveResearch } from "./research.ts";
 import { findEventOwner, makeNote, makeNotes, splitText } from "../core/actions.ts";
 import { takeBackAnswered } from "../core/takeback.ts";
@@ -1300,6 +1301,128 @@ register(
     },
   },
   {
+    path: ["task", "manual"],
+    summary: "The manual tasks, listed",
+    description:
+      "The waiting tasks whose result is saved by hand as files into a folder of the shared inbox: what to do, the link,\n" +
+      "the book, the images' numbers, the folder, the name of the file, and the state (what lies there, what is missing,\n" +
+      "what the research has already). Tasks with a site and no folder are only counted. With task IDs: also why, where,\n" +
+      "the goal and the notes; of a task that waits for no file any more, its state and result. Only reads.",
+    group: "tasks",
+    tree: true,
+    args: [{ name: "tasks", description: "task IDs (T0001); none: every manual task", variadic: true }],
+    options: [{ name: "short", type: "boolean", description: "one row a task: its ID, the site, the images missing, what" }],
+    examples: ["strom task manual", "strom task manual --short", "strom task manual T0001", "strom task manual --json"],
+    run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      const shared = ctx.settings.shared()?.value;
+      const t = (key: UIKey, values?: Record<string, string | number>) => ui(tree.lang, key, values);
+      const wide = Math.max(...(["todo", "link", "book", "images", "dir", "file", "state", "why", "where", "goal", "note", "result"] as const).map((k) => t(`ui.task.manual.${k}`).length)) + 1;
+      const field = (key: "todo" | "link" | "book" | "images" | "dir" | "file" | "state" | "why" | "where" | "goal" | "note" | "result", text: string) => `  ${`${t(`ui.task.manual.${key}`)}:`.padEnd(wide)} ${text.trim()}`;
+      const names = (l: string[]) => `${l.slice(0, 8).join(", ")}${l.length > 8 ? ` … (${l.length})` : ""}`;
+      const dirOf = (m: ManualTask) => (shared ? ctx.display(m.dir) : m.dir);
+      const stateOf = (m: ManualTask) =>
+        [
+          m.lying.length ? t("ui.task.manual.state.lying", { files: names(m.lying) }) : "",
+          m.inbox?.problemCode ? problemWords(t, m.inbox) : "",
+          m.inbox?.waitsUntil || m.inbox?.left?.length ? laterWords(t, m.inbox, ctx.env) : "",
+          m.registered.length ? t("ui.task.manual.state.have", { images: runs(m.registered) }) : "",
+          m.missing.length ? t("ui.wait.missing", { missing: runs(m.missing) }) : "",
+          m.other.length ? t("ui.task.manual.state.other", { files: names(m.other) }) : "",
+        ].filter(Boolean).join("; ") || t("ui.task.manual.state.none");
+      const said = (m: ManualTask) => [
+        `${m.task.id}  ${m.task.what}`,
+        field("todo", m.todo || "–"),
+        field("link", m.url ?? t("ui.task.manual.link.none")),
+        field("book", `${m.book.id} ${m.book.title}`),
+        field("images", m.want.length ? runs(m.want) : t("ui.task.manual.images.unknown")),
+        field("dir", `${dirOf(m)}${m.exists ? "" : ` ${t("ui.task.manual.dir.none")}`}`),
+        field("file", t("ui.task.manual.file.name", { file: m.file ?? "12.jpg" })),
+        field("state", stateOf(m)),
+      ];
+      const row = (m: ManualTask) => ({
+        id: m.task.id,
+        what: m.task.what,
+        todo: m.todo,
+        ...(m.url ? { url: m.url } : {}),
+        book: m.book,
+        ...(m.want.length ? { images: runsArg(m.want), registered: runsArg(m.registered), missing: runsArg(m.missing) } : {}),
+        dir: m.dir,
+        exists: m.exists,
+        ...(m.file ? { file: m.file } : {}),
+        lying: m.lying,
+        ...(m.other.length ? { other: m.other } : {}),
+        ...(m.inbox?.problemCode ? { problemCode: m.inbox.problemCode } : {}),
+        ...(m.inbox?.waitsUntil ? { waitsUntil: m.inbox.waitsUntil } : {}),
+        ...(m.inbox?.left?.length ? { left: m.inbox.left } : {}),
+      });
+      if (args.length) {
+        const all = [...new Set(args.map((a) => normId(a, "task")))].map((id) => requireRecord<Task>(tree, id, "task"));
+        const shown = all.map((x) => ({ x, m: manualTask(tree, shared, x) }));
+        if (opts.short)
+          return {
+            text: table(shown.map(({ x, m }) => [x.id, m ? stateOf(m) : t(`ui.task.manual.is.${x.state}`), truncate(x.what, 90)])),
+            data: { tasks: shown.map(({ x, m }) => (m ? row(m) : { id: x.id, what: x.what, state: x.state })) },
+          };
+        const where = (x: Task) =>
+          x.where.map((w) => {
+            const b = /^B\d{4,}$/u.test(w) ? tree.get<RecordSet>(w) : undefined;
+            return b ? `${b.id} ${b.title}${b.url ? ` · ${b.url}` : ""}` : w;
+          });
+        const more = (x: Task) => [
+          field("why", x.why || "–"),
+          ...where(x).map((w) => field("where", w)),
+          field("goal", x.doneWhen || "–"),
+          ...x.notes.map((n) => field("note", n.text)),
+        ];
+        return {
+          text: shown
+            .map(({ x, m }) =>
+              lines(
+                ...(m
+                  ? said(m)
+                  : [
+                      `${x.id}  ${x.what}`,
+                      field("state", t(`ui.task.manual.is.${x.state}`)),
+                      ...(x.state === "waiting" && x.waitingOn ? [field("todo", x.waitingOn)] : []),
+                      ...(x.result ? [field("result", x.result)] : []),
+                    ]),
+                ...more(x),
+              ),
+            )
+            .join("\n\n"),
+          data: {
+            tasks: shown.map(({ x, m }) => ({
+              ...(m ? row(m) : { id: x.id, what: x.what, ...(x.state === "waiting" && x.waitingOn ? { todo: x.waitingOn } : {}) }),
+              state: x.state,
+              why: x.why,
+              where: x.where,
+              doneWhen: x.doneWhen,
+              notes: x.notes.map((n) => n.text),
+              ...(x.result ? { result: x.result } : {}),
+            })),
+          },
+        };
+      }
+      const { tasks, noFolder } = manualTasks(tree, shared);
+      const page = paginate(tasks, Math.min(ctx.limit, LIST_PAGE_MAX), ctx.page);
+      const host = (m: ManualTask) => (m.url ? new URL(m.url).hostname : "–");
+      return {
+        text: lines(
+          tasks.length
+            ? opts.short
+              ? table(page.items.map((m) => [m.task.id, host(m), m.missing.length ? runs(m.missing) : "–", truncate(m.task.what, 90)]))
+              : `${page.items.map((m) => lines(...said(m))).join("\n\n")}\n`
+            : undefined,
+          moreLine(page, `strom task manual${opts.short ? " --short" : ""}`) || undefined,
+          tasks.length ? t("ui.task.manual.n", { n: tasks.length }) : t("ui.task.manual.none"),
+          noFolder ? t("ui.task.manual.nofolder", { n: noFolder }) : undefined,
+        ),
+        data: { total: page.total, noFolder, tasks: page.items.map(row) },
+      };
+    },
+  },
+  {
     path: ["task", "books", "whole"],
     summary: "The whole book at once from an archive: there for the user or not (the user's setting) — every book of it",
     group: "tasks",
@@ -2322,6 +2445,7 @@ register(
       // the person's drop (their terminal, the Strom app's bridge), never an agent's nor a session's: a task of history
       // so dropped is not raised again (spec 171 O4)
       const person = !isAgent(ctx.env) && (!ctx.env.STROM_SESSION || ctx.env.STROM_FOR_APP === "1");
+      if (ownRun(ctx, tree)) refuseDropPastReview(tree.get<Task>(normId(args[0]!, "task")));
       const t = stateChange(tree, args[0]!, "dropped", person ? { droppedBy: "person" } : {}, String(opts.reason), "drop");
       return { text: written(tree), data: { task: t } };
     },

@@ -25,6 +25,7 @@ import { goesOn, publicPage } from "./scanlink.ts";
 import { bookLinks, knownPages, pageFromList, sameAddress, type NoPageWhy } from "./imagepages.ts";
 import { personSources } from "./imagepagefix.ts";
 import { isInstruction } from "./instruction.ts";
+import { idOrder } from "./idorder.ts";
 
 /** The most images of one book's list. */
 export const LIST_MAX_IMAGES = 20_000;
@@ -244,7 +245,7 @@ export function wantedBooks(tree: Tree): WantedBook[] {
     const where = listPageOf(b);
     out.push({ id, title: b.title, ...(b.url ? { url: b.url } : {}), sources, ...("why" in where ? { why: where.why, ...(where.host ? { host: where.host } : {}) } : { host: where.host }), ...(tasks.get(id) ? { task: tasks.get(id) } : {}) });
   }
-  return out.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+  return out.sort((a, b) => idOrder(a.id, b.id));
 }
 
 /** The words that name a book in an instruction to note its list (the command the agent runs). */

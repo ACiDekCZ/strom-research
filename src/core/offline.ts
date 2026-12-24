@@ -38,6 +38,7 @@ import { descendantGenerations, familiesAsChild, familiesAsPartner } from "./peo
 import { personNow } from "./quality.ts";
 import { readJsonIfExists, stringifyCanonical } from "./json.ts";
 import type { Settings } from "./config.ts";
+import { idOrder, idOrder as byId } from "./idorder.ts";
 
 export { OFF_LINE_CHOICES, type OffLine } from "./model.ts";
 
@@ -109,8 +110,6 @@ export function branchKey(raw: unknown): string | undefined {
   return `B-${id.length < 5 ? `P${id.slice(1).padStart(4, "0")}` : id}`;
 }
 
-const idNumber = (id: string) => Number(id.replace(/^\D+/u, "")) || 0;
-const byId = (a: string, b: string) => idNumber(a) - idNumber(b) || a.localeCompare(b);
 
 /** The people of each line, the narrowest line of each (its own people; a line of descendants: the descendants of its person). */
 function linePeople(tree: Tree, lines: Scope[]): Map<string, string> {
@@ -249,7 +248,7 @@ export function placer(tree: Tree, all: Scope[], file?: OfflineFile): (t: Pick<T
     const set = new Set(ps);
     return lines
       .filter((s) => [...set].some((p) => s.people.has(p)))
-      .sort((a, b) => a.people.size - b.people.size || a.research.id.localeCompare(b.research.id))[0]?.research.id;
+      .sort((a, b) => a.people.size - b.people.size || idOrder(a.research.id, b.research.id))[0]?.research.id;
   };
   /** The line nearest to these people by family links (partners, children, parents), the narrowest at the same step. */
   const nearest = (from: string[]): string | undefined => {
@@ -299,7 +298,7 @@ export function placer(tree: Tree, all: Scope[], file?: OfflineFile): (t: Pick<T
     const joining = inTree.length > 0 && inTree.length < all2.length;
     if (joining) {
       const to = new Set(inTree.map((p) => people().get(p) ?? partnerLines().get(p)).filter((x): x is string => !!x));
-      const at = lines.filter((s) => to.has(s.research.id)).sort((a, b) => a.people.size - b.people.size || a.research.id.localeCompare(b.research.id))[0];
+      const at = lines.filter((s) => to.has(s.research.id)).sort((a, b) => a.people.size - b.people.size || idOrder(a.research.id, b.research.id))[0];
       if (at) return { research: at.research.id, helps: "joins" };
     }
     // p) the partner of a person of a line: that line's work

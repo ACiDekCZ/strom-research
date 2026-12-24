@@ -558,22 +558,24 @@ function safe(root: string, item: TidyItem): string | undefined {
 }
 
 /** The plan carried out; what went is logged in .strom/tidy.log. What fails is left as it is. */
-export function tidy(tree: Tree, plan: TidyPlan, how: "person" | "auto", budget: { bytes: number; ms: number } = LIMITS.shrink): { removed: number; shrunk: number; freed: number; left: number } {
+export function tidy(tree: Tree, plan: TidyPlan, how: "person" | "auto", budget: { bytes: number; ms: number } = LIMITS.shrink, summed = false): { removed: number; shrunk: number; freed: number; left: number } {
   let removed = 0;
   let shrunk = 0;
   let freed = 0;
-  // by itself: the logs made smaller within its budget, the newest first (the plan's order), the rest next time
-  const started = Date.now();
   let shrinking = 0;
   let left = 0;
   // the measurements summed up before a journal is shortened or a log of a session goes (what older sessions left is
-  // read from their logs while they are here): the figures outlive them (core/readstats.ts)
-  if (plan.items.some((i) => i.kind === "metrics" || i.kind === "logs" || (i.kind === "views" && i.do === "shrink")))
+  // read from their logs while they are here): the figures outlive them (core/readstats.ts) — not again when the caller
+  // has just done it (summed): on a large research it takes many seconds
+  if (!summed && plan.items.some((i) => i.kind === "metrics" || i.kind === "logs" || (i.kind === "views" && i.do === "shrink")))
     try {
       refreshRollup(tree);
     } catch {
       // a summary is no reason to keep everything
     }
+  // by itself: the logs made smaller within its budget, the newest first (the plan's order), the rest next time — its
+  // time from here on: the summary above never takes it from the logs
+  const started = Date.now();
   for (const item of plan.items) {
     const abs = safe(tree.root, item);
     if (!abs) continue;
@@ -656,15 +658,17 @@ export function autoTidy(tree: Tree, budget: { bytes: number; ms: number } = LIM
     if (tree.dryRun) return;
     // the reading of scans summed up after each session and once a day (core/readstats.ts): free, local — and what only
     // adds accuracy or saves requests to an archive set by itself from it (core/tune.ts; never .strom/tune tidied)
+    let summed = false;
     try {
       const rollup = refreshRollup(tree);
+      summed = true;
       if (rollup) selfTune(tree, { rollup });
     } catch {
       // a summary is no reason to fail
     }
     const plan = tidyPlan(tree);
     if (tidyOn(tree.root)) {
-      tidy(tree, plan, "auto", budget);
+      tidy(tree, plan, "auto", budget, summed);
       return;
     }
     // nothing gathered: in order from now on
@@ -673,7 +677,7 @@ export function autoTidy(tree: Tree, budget: { bytes: number; ms: number } = LIM
       return;
     }
     const items = plan.items.map(unasked).filter((i) => i !== undefined);
-    if (items.length) tidy(tree, { ...plan, items }, "auto", budget);
+    if (items.length) tidy(tree, { ...plan, items }, "auto", budget, summed);
   } catch {
     // order is never a reason to fail
   } finally {

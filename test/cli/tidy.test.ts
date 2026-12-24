@@ -310,6 +310,34 @@ test("by itself, the logs are made smaller within a budget, the newest first, th
   w.cleanup();
 });
 
+test("by itself, the reading is summed up once, and its time is never taken from the logs' budget", opts, async () => {
+  const w = new World();
+  await w.withTree("Lhotákovi");
+  const tree = Tree.open(w.cwd, { ...process.env, ...w.env });
+  const s = (...p: string[]) => path.join(w.cwd, ".strom", ...p);
+  autoTidy(tree);
+  assert.ok(tidyOn(w.cwd));
+  put(s("metrics", "usage", "N0001.jsonl"), `${JSON.stringify({ at: new Date().toISOString(), ctx: 1000 })}\n`.repeat(3), 0);
+  put(s("runs", "N0001.log"), `${"a line of a log\n".repeat(20_000)}`, 1);
+  // each reading of the sessions' use made slow, as on a research with thousands of sessions
+  const open = fs.openSync;
+  let times = 0;
+  (fs as { openSync: unknown }).openSync = (...a: Parameters<typeof open>) => {
+    if (String(a[0]).endsWith(path.join("usage", "N0001.jsonl"))) {
+      times++;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500);
+    }
+    return open(...a);
+  };
+  try {
+    autoTidy(tree, { bytes: 1_000_000, ms: 1000 });
+  } finally {
+    fs.openSync = open;
+  }
+  assert.equal(times, 1, "summed up once");
+  assert.ok(fs.existsSync(s("runs", "N0001.log.gz")), "the log made smaller, however long the summary took");
+});
+
 test("the sorts of the material that ended over 60 days ago go with their cancel mark and readers' reports; one queued, one ended lately and one being written stay", opts, async () => {
   const w = new World();
   await w.withTree("Lhotákovi");

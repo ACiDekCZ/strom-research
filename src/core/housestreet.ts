@@ -11,6 +11,7 @@ import { streetText, townRecord } from "./houses.ts";
 import type { House, HouseStreet } from "./model.ts";
 import { streetKey } from "./streets.ts";
 import type { Tree } from "./tree.ts";
+import { idOrder } from "./idorder.ts";
 
 /** At most so many houses of the street with a point given, the nearest by number; so many not found. */
 export const STREET_POINTS_MAX = 5;
@@ -62,10 +63,10 @@ export function streetLines(tree: Tree, h: House): string[] {
   const peers = streetPeers(tree, h);
   const own = numberOf(labelsOf(h)[0] ?? "");
   const far = (x: House) => (Number.isFinite(own) && Number.isFinite(numberOf(x.house)) ? Math.abs(numberOf(x.house) - own) : Infinity);
-  const located = peers.filter((x) => x.location && houseLocated(tree, x)).sort((a, b) => far(a) - far(b) || a.id.localeCompare(b.id));
+  const located = peers.filter((x) => x.location && houseLocated(tree, x)).sort((a, b) => far(a) - far(b) || idOrder(a.id, b.id));
   const lost = peers
     .filter((x) => !houseLocated(tree, x) && x.locationSearch && !x.locationSearch.found)
-    .sort((a, b) => (b.locationSearch!.at > a.locationSearch!.at ? 1 : b.locationSearch!.at < a.locationSearch!.at ? -1 : a.id.localeCompare(b.id)));
+    .sort((a, b) => (b.locationSearch!.at > a.locationSearch!.at ? 1 : b.locationSearch!.at < a.locationSearch!.at ? -1 : idOrder(a.id, b.id)));
   const whose = keys.size ? "the same street" : "the municipality's other houses of numbers alone";
   if (located.length) {
     const src = (x: House) => {

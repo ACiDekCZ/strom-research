@@ -53,6 +53,7 @@ import { houseLocated } from "./housefind.ts";
 import { FAMILY_CHECK_MINUTES, familyCheckTask, forFamilyCheck, writeFamilyFinds } from "./housefamily.ts";
 import { linkSure } from "./housepeople.ts";
 import { extendWay, historyDoneOf, houseWindowOf, liveHistoryOf, recordWindows, type ExtendDir } from "./housewindow.ts";
+import { idOrder } from "./idorder.ts";
 
 /** How many groups of houses raised by themselves are open at once (their municipalities' tasks besides). */
 export const HOUSE_AUTO_OPEN = 3;
@@ -99,7 +100,7 @@ const thisYear = () => new Date().getFullYear();
 function qualifies(tree: Tree, row: HouseRow, kin: Map<string, number>, year: number): AutoHouse | undefined {
   const th = row.tree;
   if (!th || !row.place.id) return undefined;
-  const persons = [...th.persons].sort();
+  const persons = [...th.persons].sort(idOrder);
   const ancestors = persons.filter((p) => kin.get(p) === 0);
   if (!ancestors.length || !th.years.length) return undefined;
   const from = Math.min(...th.years);

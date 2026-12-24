@@ -50,6 +50,7 @@ import { create, normId, update } from "./records.ts";
 import { recordIndex } from "./placeid.ts";
 import { effectiveState } from "./queue.ts";
 import { Settings } from "./config.ts";
+import { idOrder } from "./idorder.ts";
 
 /** What every task of a house begins its origin with. */
 export const HOUSE_TASK_PREFIX = "house:";
@@ -337,7 +338,7 @@ export function houseIndex(tree: Tree): HouseIndex {
   const list = tree
     .list<House>("house")
     .filter((h) => !h.retracted && !h.town)
-    .sort((a, b) => a.id.localeCompare(b.id));
+    .sort((a, b) => idOrder(a.id, b.id));
   for (const h of list) {
     const p = tree.get<Place>(h.place);
     const own = p ? ofPlace.get(`${p.id}\u0000${appHouseKey(h.house)}`) : undefined;
@@ -453,7 +454,7 @@ function today(): string {
  */
 function stateOf(tasks: Task[], day: string, held: (t: Task) => boolean): Pick<HouseRow, "state" | "at" | "task" | "work" | "question"> {
   const live = tasks.filter((t) => !t.retracted && t.state !== "dropped");
-  const by = (s: Task["state"]) => live.filter((t) => effectiveState(t, day) === s && (s === "doing" || s === "done" || !held(t))).sort((a, b) => a.id.localeCompare(b.id));
+  const by = (s: Task["state"]) => live.filter((t) => effectiveState(t, day) === s && (s === "doing" || s === "done" || !held(t))).sort((a, b) => idOrder(a.id, b.id));
   const pick = (t: Task | undefined, state: HouseState) => (t ? { state, task: t.id, ...(houseWork(t) ? { work: houseWork(t)! } : {}) } : undefined);
   const waiting = by("waiting")[0];
   const doneAll = by("done").sort((a, b) => (b.updated ?? "").localeCompare(a.updated ?? ""));
@@ -462,7 +463,7 @@ function stateOf(tasks: Task[], day: string, held: (t: Task) => boolean): Pick<H
     pick(by("doing")[0], "running") ??
     (waiting ? { ...pick(waiting, "waiting")!, question: { id: waiting.id, text: waiting.waitingOn ?? waiting.what } } : undefined) ??
     pick(by("open")[0], "queued") ??
-    pick(live.filter(held).sort((a, b) => a.id.localeCompare(b.id))[0], "held") ??
+    pick(live.filter(held).sort((a, b) => idOrder(a.id, b.id))[0], "held") ??
     pick(by("parked")[0], "held") ??
     pick(doneAll[0], "done") ?? { state: "none" as const };
   return { ...row, ...(at ? { at } : {}) };
@@ -1066,7 +1067,7 @@ export function houseView(tree: Tree, row: HouseRow, opts: PictureKinds = {}): R
     ...(row.task ? { task: row.task } : {}),
     ...workOut(row.work),
     ...(row.question ? { question: row.question } : {}),
-    persons: row.tree ? [...row.tree.persons].sort() : [],
+    persons: row.tree ? [...row.tree.persons].sort(idOrder) : [],
     ...(row.years ? { years: row.years } : {}),
     numbers: items(h?.numbers.filter((n) => !n.notSame)),
     ...(h?.location ? { location: { ...h.location, confirmed: h.location.confirmed ?? null, ...(h.location.sources ? { sources: sourcesOut(h.location.sources) } : {}) } } : {}),
@@ -1158,7 +1159,9 @@ export function housePicture(h: House | undefined, opts: PictureKinds = {}): Hou
  * 145 T9, features house.located and house.lookKnown; `picture` — the picture of the house itself taken into the
  * research's materials (spec 145 T14, feature house.picture: the first image of its look with house true and a file),
  * none when there is no such; `lookImage` — that there is one (feature house.lookImage, the app's A17; since T14 for
- * every app: a link or an overview alone no more).
+ * every app: a link or an overview alone no more); `locationOk` — that point is good enough (ownPointOk: the person's, a
+ * confirmed one, the research's of high or medium certainty; feature house.locationOk): false with located true = only
+ * the municipality or a guess, where the house stands is still to be set.
  */
 export function houseSummary(
   row: HouseRow,
@@ -1171,6 +1174,7 @@ export function houseSummary(
   materials: number;
   passed: number;
   located: boolean;
+  locationOk: boolean;
   look: boolean;
   lookImage: boolean;
   picture?: HousePictureOut;
@@ -1192,6 +1196,7 @@ export function houseSummary(
     materials: row.materials.length,
     passed: h?.passed.length ?? 0,
     located: !!h?.location,
+    locationOk: !!h && ownPointOk(h),
     look: !!h?.look?.text,
     lookImage: !!picture,
     ...(picture ? { picture } : {}),
@@ -1253,9 +1258,9 @@ export function housesRev(tree: Tree, rows: HouseRow[] = houseRows(tree)): strin
   for (const r of researchHouses(rows)) hash.update(`${r.key}\u0000${r.id ?? ""}\u0000${r.state}\u0000${r.task ?? ""}\u0000${r.at ?? ""}\u0000${r.question?.text ?? ""}\u0000${r.record?.updated ?? ""}\u0000${r.materials.join(",")}\n`);
   // the tasks of houses and the stories of houses (GET /houses/<ref> story.task, spec 145 T4), the tasks by hand to set
   // where a house stands (summary.locateTask, spec 145 T31 Z3)
-  for (const t of tree.list<Task>("task").filter((x) => forHouse(x) || x.origin?.startsWith(HOUSE_STORY_PREFIX) || !!locateHandOf(x) || forFamilyCheck(x)).sort((a, b) => a.id.localeCompare(b.id))) hash.update(`${t.id}\u0000${t.updated}\u0000${t.state}\n`);
+  for (const t of tree.list<Task>("task").filter((x) => forHouse(x) || x.origin?.startsWith(HOUSE_STORY_PREFIX) || !!locateHandOf(x) || forFamilyCheck(x)).sort((a, b) => idOrder(a.id, b.id))) hash.update(`${t.id}\u0000${t.updated}\u0000${t.state}\n`);
   // the hypotheses of the houses' families (spec 145 T34): a detail's family, a row's summary.family
-  for (const x of houseHypotheses(tree).sort((a, b) => a.id.localeCompare(b.id))) hash.update(`${x.id}\u0000${x.updated}\u0000${x.state}\n`);
+  for (const x of houseHypotheses(tree).sort((a, b) => idOrder(a.id, b.id))) hash.update(`${x.id}\u0000${x.updated}\u0000${x.state}\n`);
   for (const i of tree.list<Input>("input")) if (i.houses?.length) hash.update(`${i.id}\u0000${i.updated}\n`);
   // the skeletons of the municipalities (GET /houses/<key> town): a house's answer changes with its municipality's
   for (const h of tree.list<House>("house")) if (h.town) hash.update(`town\u0000${h.id}\u0000${h.updated}\u0000${h.retracted ? 1 : 0}\n`);

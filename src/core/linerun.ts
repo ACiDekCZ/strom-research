@@ -18,6 +18,7 @@ import { placer } from "./offline.ts";
 import { enterWorker, runsAtWork, type Worker } from "./workers.ts";
 import { rememberLineAgent } from "./runstate.ts";
 import type { Tree } from "./tree.ts";
+import { idOrder } from "./idorder.ts";
 
 export { DEFAULT_RUN_PARALLEL, RUN_PARALLEL_MAX } from "./config.ts";
 
@@ -195,7 +196,7 @@ export function runTakers(tree: Tree): ((t: Task) => string | undefined) | undef
   return (t) => {
     const { lines: of, main } = lines(t);
     if (main && holds.has(main)) return holds.get(main)!.worker;
-    for (const g of [...of].sort()) if (holds.has(g)) return holds.get(g)!.worker;
+    for (const g of [...of].sort(idOrder)) if (holds.has(g)) return holds.get(g)!.worker;
     return undefined;
   };
 }

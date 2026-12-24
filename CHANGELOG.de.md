@@ -5,9 +5,39 @@
 Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Installationszeilen stehen bei
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (auf Englisch).
 
-## 1.46.0
+## 1.47.0
 
-*In Vorbereitung: die Betas bis 1.46.0-beta.2. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.47.0-beta.1. Der Abschnitt ist mit dem Release vollständig.*
+
+- **Über Aufgaben zur erneuten Prüfung entscheidet der Agent:** Hat eine Änderung im Stammbaum einer Aufgabe
+  vielleicht den Sinn genommen, behält, formuliert um, verwirft oder führt der Agent sie jetzt selbst zusammen, und
+  nichts wartet. Jede Entscheidung ist als die des Agenten gekennzeichnet, hat einen Grund und lässt sich
+  zurücknehmen, in `strom task list --review` und in der Strom-App. Der Mensch entscheidet weiter über eigene
+  Aufgaben, über die, bei denen der Agent unsicher ist, über die mit zurückgenommener Entscheidung und über bereits
+  wartende Vorschläge; eine Entscheidung des Menschen wird nie geändert.
+- **Eine Einstellung für beides:** *Wer entscheidet Hypothesen und Aufgaben zur erneuten Prüfung*. **Eine frühere
+  Wahl für die Hypothesen gilt jetzt auch für die Aufgaben**; wo nichts gewählt wurde, entscheidet der Agent. Nach
+  `strom config set hypotheses.decide person` entscheidet beides der Mensch, und die Vorschläge warten wie bisher
+  unter „Was wartet“.
+- **Keine Aufgabe bleibt außerhalb der Warteschlange:** Entscheidet der Agent, prüft `strom run` auch eine oder zwei
+  solche Aufgaben, sobald die Warteschlange sonst leer ist, und nie immer wieder.
+- **Änderungen aus der Strom-App scheitern nicht mehr:** Das Senden endete mit einem Fehler, wenn eine Frage zu einer
+  gelöschten Angabe wartete und die Person, zu der sie gehört, in der App inzwischen mit einer anderen
+  zusammengeführt oder gelöscht wurde. Die Änderungen kommen jetzt an.
+- **In der Strom-App zusammengeführte Personen und Rückgängig:** Die Quelle einer Angabe, die beide Personen haben,
+  bleibt bei ihr. Nach Rückgängig geht wieder, was eine Angabe nur durch das Zusammenführen bekam, und eine vorher
+  bearbeitete Angabe ist, wie sie war. Auch eine gelöschte und wiederhergestellte Liste kommt zurück. Eine Angabe,
+  die gelöscht wird, während ihre Bearbeitung noch auf Antwort wartet, ergibt eine Frage statt zwei, und die Frage zum
+  Haus einer Angabe schließt sich selbst, wenn die App wieder den Wert der Forschung hat.
+- **Von Hand gespeicherte Dateien:** `strom task manual` listet die Aufgaben auf, die auf eine von einer Website
+  gespeicherte Datei warten: Link, Ordner, Bildnummern und was schon gespeichert ist (`--short`: eine Zeile je
+  Aufgabe).
+- **Kleinere Korrekturen:** Eine Prüfung von `strom doctor`, die fehlschlägt, wird gemeldet und die anderen laufen
+  weiter; Listen behalten die Reihenfolge ihrer Nummern auch über 9999; `strom run` sagt nach dem Ende einer Sitzung,
+  was noch läuft (die GEDCOM-Datei, der Verlauf, das Aufräumen); unter macOS erkennt strom einen Ordner mit Akzenten
+  im Namen auch dann, wenn das System keine Sprache vorgibt.
+
+## 1.46.0
 
 *24.12.2026 · gehört zur Strom-App 3.41.0.*
 

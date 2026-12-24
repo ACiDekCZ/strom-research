@@ -26,6 +26,7 @@ import fs from "node:fs";
 import { opsLogsOf } from "./opslog.ts";
 import { ownerOf, proposeFact, researchChangedFact, verdictOf } from "./origin.ts";
 import { settleProposals } from "./proposalsettle.ts";
+import { idOrder } from "./idorder.ts";
 
 export const PLACES_IDENTIFY_ORIGIN = "places:identify";
 export const PLACE_QUEUE_FILE = "quality/places.json";
@@ -1049,7 +1050,7 @@ export function mergePlaces(tree: Tree, dupRef: string, intoRef: string, reason:
     unqueue(tree, file, [into, gone, ...parts], [], (e, p) => settledBy(p, e));
     write(tree, [into, gone, ...parts], JSON.stringify(file.queue) !== was ? file : undefined, {
       op: "place.merge",
-      targets: [into.id, dup.id, ...parts.map((x) => x.id)].sort(),
+      targets: [into.id, dup.id, ...parts.map((x) => x.id)].sort(idOrder),
       summary: `${dup.id} ${dup.names[0]!.name} merged into ${into.id} ${into.names[0]!.name}${parts.length ? ` (its parts ${parts.map((x) => x.id).join(", ")} with it)` : ""}`,
       reason: why,
     });
@@ -1217,7 +1218,7 @@ export function rewriteForm(
     unqueue(tree, file, [place], [], (e, x) => settledBy(x, e));
     write(tree, [place, ...records], JSON.stringify(file.queue) !== was ? file : undefined, {
       op: "place.rewrite",
-      targets: [place.id, ...records.map((r) => r.id)].sort(),
+      targets: [place.id, ...records.map((r) => r.id)].sort(idOrder),
       summary: `the facts' place "${form}" → ${name}${to.house ? ` (house ${to.house})` : ""}: ${done.length} facts in ${records.length} records${left.length ? `, ${left.length} left (another house)` : ""}${proposed.length ? `, ${proposed.length} proposed (an imported family tree's)` : ""}`,
       reason,
     });
@@ -1341,7 +1342,7 @@ export function answerPlaces(tree: Tree, ids: string[], take: PlaceTake, opts: {
     keepUndo(file, undo);
     write(tree, [...places, ...records], file, {
       op: "place.answer",
-      targets: [...places.map((p) => p.id), ...records.map((r) => r.id)].sort(),
+      targets: [...places.map((p) => p.id), ...records.map((r) => r.id)].sort(idOrder),
       summary: `the person's answer (${take}) to ${places.length === 1 ? `the question of ${places[0]!.id} ${places[0]!.names[0]!.name}` : `${places.length} questions of places`}${done.length ? `: ${done.length} facts' places set right` : ""}`,
     });
     out.undo = undo.id;
@@ -1398,7 +1399,7 @@ export function undoPlaces(tree: Tree, id: string): { restored: string[]; left: 
     if (!file.undos?.length) delete file.undos;
     write(tree, [...records, ...back.records], file, {
       op: "place.undo",
-      targets: [...restored, ...back.records.map((r) => r.id)].sort(),
+      targets: [...restored, ...back.records.map((r) => r.id)].sort(idOrder),
       summary: `a step on places undone (${u.id}): ${restored.length} places${back.done.length ? `, ${back.done.length} facts' places back` : ""}${queued ? `, ${queued} back in the queue` : ""}`,
     });
     return { restored, left };
@@ -1642,7 +1643,7 @@ export function repairPlaces(tree: Tree): string[] {
   });
   write(tree, records, file, {
     op: "place.repair",
-    targets: records.map((p) => p.id).sort(),
+    targets: records.map((p) => p.id).sort(idOrder),
     // a name read from its syntax, written twice, or without the sentence it stood in is no name lost: the data check
     // takes the step as reasoned
     reason: "what an earlier version wrote into the place records set right, nothing lost (undo kept)",

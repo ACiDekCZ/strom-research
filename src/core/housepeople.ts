@@ -24,6 +24,7 @@ import { actsAsArchive } from "./state.ts";
 import { sameFamily } from "./surnames.ts";
 import { foldText } from "./text.ts";
 import { now, type Tree } from "./tree.ts";
+import { idOrder } from "./idorder.ts";
 
 /** The strom since which a holder or resident who is a person of the tree is linked, not made a hypothesis of the family. */
 export const HOUSE_PEOPLE_SINCE = "1.45.0";
@@ -650,7 +651,7 @@ export function applyHousePeople(tree: Tree, items: HousePeopleFix[], version: s
   const done = new Set(linked.map(key));
   file.back = file.back.filter((b) => !done.has(key(b)));
   const records = c.all();
-  const houses = [...new Set(these.map((l) => l.house))].sort();
+  const houses = [...new Set(these.map((l) => l.house))].sort(idOrder);
   tree.putMany(
     records,
     [{ rel: HOUSE_PEOPLE_FILE, content: fileContent(file) }],
@@ -692,7 +693,7 @@ export function undoHousePeople(tree: Tree, config?: (c: TreeConfig) => void): {
   const file = readFile(tree);
   const back = new Map([...file.back, ...done.filter((l) => !l.off).map(({ house, item, person }) => ({ house, item, person }))].map((b) => [key(b), b]));
   const records = c.all();
-  const houses = [...new Set(done.map((l) => l.house))].sort();
+  const houses = [...new Set(done.map((l) => l.house))].sort(idOrder);
   tree.putMany(
     records,
     [{ rel: HOUSE_PEOPLE_FILE, content: fileContent({ v: 1, runs: [], back: [...back.values()] }) }],

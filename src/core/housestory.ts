@@ -27,6 +27,7 @@ import { now, type Tree } from "./tree.ts";
 import { STORY_NEW_FACTS } from "./stories.ts";
 import { latestVersion, linkKey, linksIn, sourcesNamed, storyLosses, storySources } from "./storykeep.ts";
 import { citableSource } from "./evidence.ts";
+import { idOrder } from "./idorder.ts";
 
 /** The origin of a house's story task: story:house:<A…>. */
 export const HOUSE_STORY_PREFIX = "story:house:";
@@ -330,7 +331,7 @@ export function houseStoryPeople(tree: Tree, h: House, v: Pick<StoryDraft, "fact
  * (task: {id, state}). Nothing when the house has neither a story nor its task.
  */
 export function houseStoryView(tree: Tree, h: House): Record<string, unknown> | undefined {
-  const tasks = tree.list<Task>("task").filter((t) => !t.retracted && houseStoryOf(t) === h.id && t.state !== "dropped").sort((a, b) => b.id.localeCompare(a.id));
+  const tasks = tree.list<Task>("task").filter((t) => !t.retracted && houseStoryOf(t) === h.id && t.state !== "dropped").sort((a, b) => idOrder(b.id, a.id));
   const task = tasks.find((t) => LIVE.has(t.state)) ?? tasks[0];
   if (!h.story && !task) return undefined;
   const version = (v: StoryDraft) => ({

@@ -11,6 +11,7 @@ import { aboutPeople, scopes, type Scope } from "./directions.ts";
 import { personPlaces, readOffline, type Branch, type PersonPlace } from "./offline.ts";
 import { actsAsArchive } from "./state.ts";
 import { SENDABLE, waitGroupOf, waitKindOf, waitPhaseOf, type WaitGroup, type WaitKind, type WaitPhase } from "./waitkind.ts";
+import { idOrder } from "./idorder.ts";
 
 /** A line as the table names it. */
 export interface TableLine {
@@ -69,7 +70,7 @@ export function directionsOf(tree: Tree, all: Scope[] = scopes(tree)): { lines: 
   const file = readOffline(tree);
   const placed = personPlaces(tree, all, file);
   const lines = [...placed.lines]
-    .sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }))
+    .sort((a, b) => idOrder(a.id, b.id))
     .map((r) => ({ id: r.id, name: r.name.normalize("NFC"), direction: r.direction, focus: r.focus, state: r.state }));
   const ids = new Set(lines.map((l) => l.id));
   const branches = [...placed.branches.values()].map((b) => {

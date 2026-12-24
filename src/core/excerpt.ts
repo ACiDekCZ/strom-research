@@ -19,6 +19,7 @@ import { Settings } from "./config.ts";
 import { scanPages } from "./imagepages.ts";
 import { crop, resize, toGrey, upright, type RawImage } from "../image/image.ts";
 import { decodeImage, encodeImage, exifOrientation, formatOf, imageSize } from "../image/index.ts";
+import { idOrder } from "./idorder.ts";
 
 /** How an excerpt is made: its longest side, its pixels at most, JPEG quality, grey or in colour. */
 export interface ExcerptLevel {
@@ -344,7 +345,7 @@ export function planExcerpts(
   for (const s of sources) if (!s.clips?.length && s.media?.length && !given(s) && near.has(s.id)) report.unclipped.push(s.id);
   const clipped = sources.filter((s) => s.clips?.length || given(s));
   const rank = (s: Source) => near.get(s.id)!;
-  const byId = (a: Source, b: Source) => a.id.localeCompare(b.id);
+  const byId = (a: Source, b: Source) => idOrder(a.id, b.id);
   // the entries nobody cites only with "all": the file stays small, the Strom app asks the research for them later
   const uncited = opts.for === "all" ? clipped.filter((s) => !near.has(s.id)).sort(byId) : [];
   const cited = clipped.filter((s) => near.has(s.id));

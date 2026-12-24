@@ -56,6 +56,7 @@ import { FACT_NUMBERS_SINCE, factNumberFixes, type FactNumberFix, type FactNumbe
 import { IMAGE_PAGES_SINCE, imagePageFixes, imagePagesDone, type ImagePageFix, type ImagePageLeft } from "../core/imagepagefix.ts";
 import { AGAIN_WAITS_SINCE, againWaitFixes, againWaitsDone, type AgainWaitFix } from "../core/againwaitfix.ts";
 import { CHILD_OCCUPATIONS_SINCE, childOccupationFixes, childOccupationsDone, type ChildOccupationFix, type ChildOccupationLeft } from "../core/childoccupationfix.ts";
+import { idOrder } from "../core/idorder.ts";
 
 /** One earlier reading of one place, to be read again. */
 export interface FixItem {
@@ -492,7 +493,7 @@ function sourcesOf(sources: Source[], byId: Map<string, Media>, whole: Media, pl
     const on = inWhole(c);
     return !!on && (covered(on, at()) > 0 || covered(at(), on) > 0);
   }));
-  return (over.length ? over : sources.filter((s) => (s.media ?? []).includes(whole.id))).map((s) => s.id).sort();
+  return (over.length ? over : sources.filter((s) => (s.media ?? []).includes(whole.id))).map((s) => s.id).sort(idOrder);
 }
 
 
@@ -811,7 +812,7 @@ function newModelDetect(tree: Tree, env: FixEnv): FixFindings {
     if (byFix.has(d.id)) continue;
     if (key !== UNKNOWN_KEY) known.add(key);
     const { unclear, facts: atStake } = docText(r);
-    const src = sources.filter((s) => s.reading === d.id).map((s) => s.id).sort();
+    const src = sources.filter((s) => s.reading === d.id).map((s) => s.id).sort(idOrder);
     const reasons: Reason[] = [
       ...(unclear ? ["unclear" as const] : []),
       ...(r.readers?.agree === "differ" ? ["differ" as const] : []),
@@ -1763,7 +1764,7 @@ export function fixTargets(f: FixFindings): AppFixTargets | undefined {
   const kinds: [keyof AppFixTargets, string][] = [["persons", "P"], ["families", "F"], ["places", "L"], ["sources", "S"], ["media", "M"]];
   const out: AppFixTargets = {};
   for (const [kind, prefix] of kinds) {
-    const of = [...ids].filter((id) => new RegExp(`^${prefix}\\d+$`, "u").test(id)).sort();
+    const of = [...ids].filter((id) => new RegExp(`^${prefix}\\d+$`, "u").test(id)).sort(idOrder);
     if (of.length) out[kind] = of.slice(0, APP_FIX_TARGETS);
   }
   return Object.keys(out).length ? out : undefined;

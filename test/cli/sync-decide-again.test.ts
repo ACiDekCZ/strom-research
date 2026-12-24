@@ -187,7 +187,8 @@ test("a day of a birth taken off, then the birth, each asked about: the birth ta
     const birth = await send(w, on(off("P0001", /^1 BIRT/u)(text), day.intake));
     const whole = waits(w).find((x) => x.gone?.what === "fact");
     assert.ok(whole, waits(w).map((x) => x.title).join());
-    assert.equal(waits(w).length, 2);
+    // the day taken off before is a part of it: one question of the birth, the last meant (1223 I4)
+    assert.equal(waits(w).length, 1);
     await w.ok(["conflict", "resolve", whole.id, "--take", "user", "--reasoning", "úvaha"], PERSON);
     await send(w, on(text, birth.intake));
     assert.deepEqual(waits(w).map((x) => x.title), []);

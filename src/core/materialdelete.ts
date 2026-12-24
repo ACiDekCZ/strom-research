@@ -29,6 +29,7 @@ import { workingRel } from "./treemedia.ts";
 import { Settings } from "./config.ts";
 import { knownTreesIn, Tree } from "./tree.ts";
 import { canonicalize } from "./json.ts";
+import { idOrder } from "./idorder.ts";
 
 /** How many files one deletion takes. */
 export const DELETE_MOST_FILES = MATERIAL_MOST_EDIT;
@@ -180,29 +181,29 @@ function impactOf(tree: Tree, idx: Index, i: Input, asked: Set<string>, others: 
       s.input === i.id || i.source === s.id || i.sorted?.source === s.id ? "input" : clips ? "excerpt" : (s.media ?? []).some((m) => images.has(m)) ? "media" : undefined;
     if (via) sources.push({ id: s.id, title: s.title, via, citedCount: idx.cited.get(s.id) ?? 0 });
   }
-  sources.sort((a, b) => a.id.localeCompare(b.id));
+  sources.sort((a, b) => idOrder(a.id, b.id));
   const sameAs = idx.liveInputs
     .filter((x) => x.id !== i.id && !asked.has(x.id) && shasOf(x).some((s) => shas.includes(s)))
     .map((x) => x.id)
-    .sort();
+    .sort(idOrder);
   const tasks = tree
     .list<Task>("task")
     .filter((t) => !t.retracted && ACTIVE.includes(t.state) && t.where.includes(i.id))
     .map((t) => t.id)
-    .sort();
+    .sort(idOrder);
   // an image of a book of the same content (a scan registered for a record set) is evidence of its own: a file of the
   // material the same byte for byte never takes it with it, nor its excerpts — the bytes stay while it holds them
-  const bookImages = [...new Set(shas.flatMap((s) => idx.imagesBySha.get(s) ?? []).filter((m) => !!m.recordset).map((m) => m.id))].sort();
+  const bookImages = [...new Set(shas.flatMap((s) => idx.imagesBySha.get(s) ?? []).filter((m) => !!m.recordset).map((m) => m.id))].sort(idOrder);
   const keptWhy = sameAs.length ? "sameAs" : bookImages.length ? "bookImage" : others(shas) ? "otherResearch" : undefined;
   // a family tree's file a source standing was made of (source.input, input.source): never deleted without it (K2.2)
-  const blockedBy = isTreeFile(i) ? idx.sources.filter((s) => s.input === i.id || i.source === s.id).map((s) => s.id).sort() : [];
+  const blockedBy = isTreeFile(i) ? idx.sources.filter((s) => s.input === i.id || i.source === s.id).map((s) => s.id).sort(idOrder) : [];
   return {
     id: i.id,
     name: i.name,
     sha: i.sha!,
     sources,
     excerpts,
-    people: materialPersons(tree, i).sort(),
+    people: materialPersons(tree, i).sort(idOrder),
     links: (i.links ?? []).filter((l) => !l.retracted).length,
     tasks,
     bytes: keptWhy ? "kept" : "deleted",
@@ -231,7 +232,7 @@ export function deleteImpacts(tree: Tree, _shared: string | undefined, ids: stri
  */
 export function refuseLiveSources(impacts: DeleteImpact[], retracting: string[] = []): void {
   const with_ = new Set(retracting);
-  const live = [...new Set(impacts.flatMap((i) => i.blockedBy ?? []))].filter((s) => !with_.has(s)).sort();
+  const live = [...new Set(impacts.flatMap((i) => i.blockedBy ?? []))].filter((s) => !with_.has(s)).sort(idOrder);
   if (live.length)
     throw new UsageError(`a source of the research was made of the file and stands (${live.join(", ")}): the file goes only with it — nothing deleted`, {
       code: "material.source-live",
@@ -323,7 +324,7 @@ export function deleteMaterial(tree: Tree, shared: string | undefined, ids: stri
       const media = (s.media ?? []).filter((m) => !images.has(m));
       const clips = (s.clips ?? []).filter((c) => !images.has(c.media));
       if (media.length === (s.media ?? []).length && clips.length === (s.clips ?? []).length) continue;
-      const lost = [...new Set([...(s.media ?? []), ...(s.clips ?? []).map((c) => c.media)].filter((m) => images.has(m)))].sort();
+      const lost = [...new Set([...(s.media ?? []), ...(s.clips ?? []).map((c) => c.media)].filter((m) => images.has(m)))].sort(idOrder);
       lostImages.push({ source: s.id, images: lost });
       update<Source>(
         tree,
@@ -338,7 +339,7 @@ export function deleteMaterial(tree: Tree, shared: string | undefined, ids: stri
         { op: "source.edit", summary: `${s.id} without the images ${lost.join(", ")} (their file deleted for good)` },
       );
     }
-    for (const id of [...images].sort())
+    for (const id of [...images].sort(idOrder))
       update<Media>(tree, id, "media", (x) => ({ ...x, retracted: { at, reason: "deleted" } }), { op: "media.retract", summary: `${id} retracted: its file deleted for good`, reason: why });
   }
   const tasks = letGo(tree, files.map((i) => i.id), "deleted");

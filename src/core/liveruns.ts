@@ -15,6 +15,7 @@ import { lineHolds, linesOfTasks } from "./linerun.ts";
 import { endedRuns, lineAgents, readRunState, runStopAsked, type EndedRun, type RunStop } from "./runstate.ts";
 import { liveWorkers, runsAtWork, type Worker } from "./workers.ts";
 import { runModelName } from "./runchoice.ts";
+import { idOrder } from "./idorder.ts";
 
 export type { EndedRun };
 
@@ -137,7 +138,7 @@ export function runsNow(tree: Tree, settings: Settings, env: Env): RunsNow {
     if (!holds.size) return undefined;
     const { lines: in_, main } = of(t);
     if (main && holds.has(main)) return holds.get(main)!.worker;
-    for (const g of [...in_].sort()) if (holds.has(g)) return holds.get(g)!.worker;
+    for (const g of [...in_].sort(idOrder)) if (holds.has(g)) return holds.get(g)!.worker;
     return undefined;
   };
   const line = (r: Research, ranked: Task[]) => {

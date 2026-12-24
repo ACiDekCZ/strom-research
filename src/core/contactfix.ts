@@ -20,6 +20,7 @@ import { inputPath } from "./media.ts";
 import type { Event, Input, Person, Source, Status, TreeConfig } from "./model.ts";
 import { phrase } from "./phrases.ts";
 import { now, type Tree } from "./tree.ts";
+import { idOrder } from "./idorder.ts";
 
 /** The strom that sets them right. */
 export const CONTACT_RESIDENCES_SINCE = "1.37.0";
@@ -241,7 +242,7 @@ export function applyContactResidences(tree: Tree, items: ContactFix[], version:
   tree.putMany(
     [...records.values()],
     [{ rel: CONTACT_RESIDENCES_FILE, content: fileContent(file) }],
-    { op: "contact.fix", targets: [...records.keys()].sort(), summary: `contacts out of the residences: ${done.length} in ${records.size} records (fix contact-residences)`, reason },
+    { op: "contact.fix", targets: [...records.keys()].sort(idOrder), summary: `contacts out of the residences: ${done.length} in ${records.size} records (fix contact-residences)`, reason },
     config,
   );
   return { changed: done.length, records: records.size, left };
@@ -299,7 +300,7 @@ export function undoContactResidences(tree: Tree, config?: (c: TreeConfig) => vo
   tree.putMany(
     [...records.values()],
     [{ rel: CONTACT_RESIDENCES_FILE, content: fileContent({ v: 1, runs: [] }) }],
-    { op: "contact.unfix", targets: [...records.keys()].sort(), summary: `residences of contacts put back as they were: ${restored} in ${records.size} records${left ? `, ${left} changed since left` : ""} (fix contact-residences undone)` },
+    { op: "contact.unfix", targets: [...records.keys()].sort(idOrder), summary: `residences of contacts put back as they were: ${restored} in ${records.size} records${left ? `, ${left} changed since left` : ""} (fix contact-residences undone)` },
     config,
   );
   return { restored, records: records.size, left };

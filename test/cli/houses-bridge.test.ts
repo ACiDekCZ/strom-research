@@ -177,6 +177,15 @@ test("the bridge's houses: status, the list and one house, the kind house in the
       assert.deepEqual([r.status, r.body.code], [code, why], JSON.stringify([body, r.body]));
     }
 
+    // its point good enough or only the municipality's, a guess (feature house.locationOk, 1224): the list alone tells it
+    assert.ok(status.features.includes("house.locationOk"));
+    const placed = async () => (({ located, locationOk }) => [located, locationOk])(((await request(`${url}/houses`)).body.houses as Record<string, any>[]).find((h) => h.key === "belokamen|16")!.summary);
+    assert.deepEqual(await placed(), [false, false]);
+    for (const [certainty, ok] of [["guess", false], ["medium", true], ["guess", false]] as const) {
+      await w.ok(["house", "add", "location", b16.id, "--lat", "49.6", "--lon", "15.1", "--how", "other", "--certainty", certainty, "--url", "https://mapy.example/belokamen"], AGENT);
+      assert.deepEqual(await placed(), [true, ok], certainty);
+    }
+
     // confirm: the point of the house, the person's (no window); a house the research has no record of: nothing to confirm
     const point = await request(`${url}/houses/confirm`, "POST", { house: "belokamen|16", what: "location", lat: 49.61, lon: 15.12 });
     assert.equal(point.status, 200, JSON.stringify(point.body));
@@ -185,7 +194,7 @@ test("the bridge's houses: status, the list and one house, the kind house in the
     // the row says it located; the look once the research wrote it (a boolean, the text in the house whole)
     await w.ok(["house", "add", "look", b16.id, "--text", "přízemní chalupa", "--certainty", "guess"], AGENT);
     const row16 = ((await request(`${url}/houses`)).body.houses as Record<string, any>[]).find((h) => h.key === "belokamen|16")!;
-    assert.deepEqual([row16.summary.located, row16.summary.look], [true, true]);
+    assert.deepEqual([row16.summary.located, row16.summary.locationOk, row16.summary.look], [true, true, true]);
     assert.deepEqual(row16.look, { status: "known" });
     // a picture of the house itself (feature house.lookImage, 1211; since spec 145 T14 only one taken into the research's
     // materials): none yet; the municipality's picture is not the house's
@@ -199,7 +208,7 @@ test("the bridge's houses: status, the list and one house, the kind house in the
     // a link alone is no picture taken in (spec 145 T14: house add look-picture, test/cli/house-picture.test.ts)
     assert.deepEqual([pictured.summary.look, pictured.summary.lookImage, pictured.summary.picture], [true, false, undefined], JSON.stringify(pictured.summary));
     const row9 = ((await request(`${url}/houses`)).body.houses as Record<string, any>[]).find((h) => h.key === "lhota|9")!;
-    assert.deepEqual([row9.summary.located, row9.summary.look, row9.summary.lookImage], [false, false, false]);
+    assert.deepEqual([row9.summary.located, row9.summary.locationOk, row9.summary.look, row9.summary.lookImage], [false, false, false, false]);
     for (const [body, code, why] of [
       [{ house: "belokamen|16", what: "maybe" }, 400, "house.body"],
       [{ house: "belokamen|16", what: "location", lat: 49.6 }, 400, "house.body"],

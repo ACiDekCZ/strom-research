@@ -19,6 +19,7 @@ import { foldText } from "./text.ts";
 import { parseYears } from "./years.ts";
 import { weakScans } from "./mediaindex.ts";
 import { costPartial, sessionCost } from "./session.ts";
+import { idOrder } from "./idorder.ts";
 
 /** What is missing above the person: both parents, one of them, or a record that proves the parents recorded. */
 export const EDGE_MISSING = ["parents", "father", "mother", "proof"] as const;
@@ -239,7 +240,7 @@ export function edgeReach(tree: Tree, all: Scope[], kin: Map<string, unknown>): 
     // ── whether the research reaches them ──
     const est = birthEstimate(tree, p, lang);
     const window = birthWindow(est);
-    const reach = all.filter((s) => (s.people.get(p.id) ?? 0) >= 1).sort((a, b) => a.people.size - b.people.size || a.research.id.localeCompare(b.research.id));
+    const reach = all.filter((s) => (s.people.get(p.id) ?? 0) >= 1).sort((a, b) => a.people.size - b.people.size || idOrder(a.research.id, b.research.id));
     const limited = (s: Scope) => {
       const l = s.research.limits;
       return !!((l?.generations && s.people.get(p.id)! >= l.generations) || (l?.before && est.year && est.year < l.before));
@@ -333,7 +334,7 @@ export function treeEdges(tree: Tree, opts: { named?: boolean } = {}): { edges: 
           ...(on ? { on } : {}),
         };
       })
-      .sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9) || a.id.localeCompare(b.id));
+      .sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9) || idOrder(a.id, b.id));
     const tried = mine.filter((t) => FINISHED.has(t.state)).map((t) => t.id);
     const item = through && through.research.state === "active" ? frontierOf(through.research).get(p.id) : undefined;
 

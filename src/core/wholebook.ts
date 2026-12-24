@@ -28,6 +28,7 @@ import { hostOf, wholeBookFor } from "./terms.ts";
 import { liveBook, bookOfTask } from "./books.ts";
 import { inboxFolderFor } from "./media.ts";
 import { wholeState, type WholeState } from "./wholestate.ts";
+import { idOrder } from "./idorder.ts";
 
 export { setWhole, wholeState, wholeWords, type WholeState, type WholeWords } from "./wholestate.ts";
 
@@ -229,7 +230,7 @@ export function wholeFixed(tree: Tree, host: string): string[] {
     .list<Task>("task")
     .filter((t) => t.wholeFix?.host === host && !t.retracted && fixedHolds(t))
     .map((t) => t.id)
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    .sort(idOrder);
 }
 
 /** An archive's whole book as the bridge and --json give it. */

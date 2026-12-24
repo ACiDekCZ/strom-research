@@ -72,7 +72,9 @@ function marksIn(file: string): number {
 }
 
 function fingerprint(): Print {
-  const files = [...names(settings, 3).map((p) => path.join(settings, p)), ...agentFiles].filter((f) => {
+  // readers/ is written by the person's own strom while an agent works: new names there say nothing of the tests
+  const watched = names(settings, 3).filter((p) => p.split(path.sep)[0] !== "readers");
+  const files = [...watched.map((p) => path.join(settings, p)), ...agentFiles].filter((f) => {
     try {
       return fs.statSync(f).isFile();
     } catch {
@@ -86,7 +88,7 @@ function fingerprint(): Print {
     // none
   }
   return {
-    names: [...names(settings, 3).map((p) => path.join(settings, p)), ...names(research, 1).map((p) => path.join(research, p))],
+    names: [...watched.map((p) => path.join(settings, p)), ...names(research, 1).map((p) => path.join(research, p))],
     folders,
     marks: Object.fromEntries(files.map((f) => [f, marksIn(f)])),
   };

@@ -40,6 +40,7 @@ import { foldText } from "./text.ts";
 import { now, type Tree } from "./tree.ts";
 import { create, update } from "./records.ts";
 import { UsageError } from "./errors.ts";
+import { idOrder } from "./idorder.ts";
 
 /** A number of a house as the file gives it: written as is, from and to when. */
 export interface SHouseNumber {
@@ -831,7 +832,7 @@ export function writeHouses(w: GedWriter, tree: Tree, opts: HouseOut & { persons
     seen.add(h.id);
     wanted.push(h);
   };
-  for (const h of tree.list<House>("house").sort((a, b) => a.id.localeCompare(b.id))) {
+  for (const h of tree.list<House>("house").sort((a, b) => idOrder(a.id, b.id))) {
     if (h.retracted || h.town) continue;
     const r = rowOf.get(h.id);
     if (!r || !ofPeople(r) || !personsWord(h, opts.more, appHouseKey(h.house))) continue;

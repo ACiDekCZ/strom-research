@@ -20,6 +20,7 @@ import { createShortcut, openInNewTerminal } from "../../src/core/shortcut.ts";
 import { enterWorker, liveWorkers } from "../../src/core/workers.ts";
 import { writeFileAtomic } from "../../src/core/json.ts";
 import { main } from "../../src/cli/main.ts";
+import { utf8Env } from "../../src/core/utf8env.ts";
 
 const unix = { skip: !hasGit || process.platform === "win32" };
 
@@ -937,7 +938,7 @@ function endBridgesIn(dir: string): number[] {
     try {
       return fs.realpathSync(`/proc/${pid}/cwd`).normalize("NFC");
     } catch {
-      const found = /^n(.+)$/mu.exec(spawnSync("lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"], { encoding: "utf8" }).stdout ?? "");
+      const found = /^n(.+)$/mu.exec(spawnSync("lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"], { encoding: "utf8", env: utf8Env() }).stdout ?? "");
       return found?.[1]?.normalize("NFC");
     }
   };

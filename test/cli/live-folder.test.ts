@@ -11,6 +11,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { World, hasGit } from "../helpers.ts";
 import { bridgeCwd } from "../../src/core/live.ts";
+import { utf8Env } from "../../src/core/utf8env.ts";
 
 const opts = { skip: !hasGit || process.platform === "win32" };
 // what a process holds is asked of the system (lsof on a Mac, /proc on Linux)
@@ -46,7 +47,7 @@ function held(pid: number): { cwd: string; files: string[] } {
     });
     return { cwd: fs.readlinkSync(`/proc/${pid}/cwd`), files };
   }
-  const r = spawnSync("lsof", ["-p", String(pid), "-Ffn"], { encoding: "utf8" });
+  const r = spawnSync("lsof", ["-p", String(pid), "-Ffn"], { encoding: "utf8", env: utf8Env() });
   let fd = "";
   let cwd = "";
   const files: string[] = [];

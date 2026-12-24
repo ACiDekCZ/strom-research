@@ -17,6 +17,7 @@ import { refusedWrite } from "./transcriptguard.ts";
 import { takesAway, type AddOnly } from "./addonly.ts";
 import { readJson, readJsonIfExists, writeJson, appendJsonLine, writeFileAtomic, renameRetrying, readFileRetrying, removeRetrying, type HeldError } from "./json.ts";
 import { acquireLock, withLock } from "./lock.ts";
+import { idOrder } from "./idorder.ts";
 
 /** How long a writer waits for the tree while another one works (a long intake, a batch). */
 const LOCK_WAIT_MS = 120_000;
@@ -39,7 +40,7 @@ export const SEAL_FOREIGN = "seal.foreign";
 
 // between releases the candidate being made (a bridge run from the sources says what it is: the Strom app goes by it);
 // at a release the release's own (package.json)
-export const VERSION = "1.46.0-beta.2";
+export const VERSION = "1.47.0-beta.1";
 
 /** .strom/cut-write.json: the files of a write under way, each with its content and the hash of what it was before (none: not there). */
 interface CutWrite {
@@ -681,7 +682,7 @@ export class Tree {
       if (type === "media" && !this.dryRun) {
         for (const rec of imageRecordsOf(this.root, dir, false)) map.set(rec.id, rec);
       } else if (fs.existsSync(dir)) {
-        for (const f of fs.readdirSync(dir).sort()) {
+        for (const f of fs.readdirSync(dir).sort(idOrder)) {
           if (!f.endsWith(".json")) continue;
           let rec: AnyRecord;
           try {

@@ -11,6 +11,7 @@ import path from "node:path";
 import type { Task, TreeConfig } from "./model.ts";
 import { now, type Op, type Tree } from "./tree.ts";
 import { sentOn, waitKindOf } from "./waitkind.ts";
+import { idOrder } from "./idorder.ts";
 
 /** Where the fix keeps what it changed, for its undo (sealed like the rest of quality/; travels with the research). */
 export const WOKEN_WAITS_FILE = "quality/woken-waits.json";
@@ -79,7 +80,7 @@ export function wokenWaitFixes(tree: Tree): WokenWaitFindings {
         list.push(o);
         opsOf.set(id, list);
       }
-  for (const t of candidates.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }))) {
+  for (const t of candidates.sort((a, b) => idOrder(a.id, b.id))) {
     const ops = (opsOf.get(t.id) ?? []).sort((a, b) => a.at.localeCompare(b.at));
     const wakeAt = ops.findLastIndex((o) => o.op === "task.wake" && IMAGE_WAKE.exec(o.summary)?.[1] === t.id);
     if (wakeAt < 0) continue;
@@ -154,7 +155,7 @@ export function applyWokenWaits(tree: Tree, items: WokenWaitFix[], version: stri
   tree.putMany(
     records,
     [{ rel: WOKEN_WAITS_FILE, content: fileContent(file) }],
-    { op: "wokenwait.fix", targets: records.map((r) => r.id).sort(), summary: `tasks images woke though they waited for somebody's answer set waiting again: ${done.length} in ${records.length} records (fix woken-waits)` },
+    { op: "wokenwait.fix", targets: records.map((r) => r.id).sort(idOrder), summary: `tasks images woke though they waited for somebody's answer set waiting again: ${done.length} in ${records.length} records (fix woken-waits)` },
     config,
   );
   return { changed: done.length, records: records.length, left };
@@ -190,7 +191,7 @@ export function undoWokenWaits(tree: Tree, config?: (c: TreeConfig) => void): { 
   tree.putMany(
     records,
     [{ rel: WOKEN_WAITS_FILE, content: fileContent({ v: 1, runs: [] }) }],
-    { op: "wokenwait.unfix", targets: records.map((r) => r.id).sort(), summary: `tasks set waiting again back in the queue as images woke them: ${records.length} in ${records.length} records${left ? `, ${left} changed since left` : ""} (fix woken-waits undone)` },
+    { op: "wokenwait.unfix", targets: records.map((r) => r.id).sort(idOrder), summary: `tasks set waiting again back in the queue as images woke them: ${records.length} in ${records.length} records${left ? `, ${left} changed since left` : ""} (fix woken-waits undone)` },
     config,
   );
   return { restored: records.length, records: records.length, left };

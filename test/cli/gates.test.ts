@@ -59,6 +59,7 @@ test("tasks the user starts themselves: the gate is asked once, and when it woul
   assert.ok(!fs.existsSync(path.join(w.cwd, "data", "sessions", "N0001.json")));
   // yes: both sessions run, the gate is not asked again
   const yes = await w.ok(["run", "--agent", "script", "--max", "2"], { tty: true, answers: ["a"] });
+  assert.match(yes.out, /N0002: vše nalezené je zapsané, běh ještě dokončuje[^\n]*\n(?:.*\n)*■ N0002 closed/, "what follows a session said before its end line");
   assert.match(yes.out, /■ N0002 closed/);
   assert.ok(fs.existsSync(path.join(w.cwd, "data", "sessions", "N0002.json")));
   assert.equal(fs.readFileSync(path.join(w.gate, "asked.txt"), "utf8").trim().split("\n").length, 2, "asked once per run");

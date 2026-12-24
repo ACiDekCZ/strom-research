@@ -249,6 +249,24 @@ test("sync: the app 3.18.0's file without the mark is the user's 'none' — the 
   w.cleanup();
 });
 
+test("sync: the birth name chosen of someone with no name after a marriage — the app keeps no such choice: its file without the mark takes nothing off (1223 H6)", opts, async () => {
+  for (const other of [[], ["Petr"], ["Petr /Lhoták/"]]) {
+    const w = await world();
+    for (const n of other) await w.ok(["name", "add", "P2", n], { tty: true });
+    await w.ok(["name", "primary", "P2", "Petr /Pěnkavík/"], { tty: true });
+    const marked = shown(await names(w, "P0002"));
+    assert.equal(marked[0], "Pěnkavík*");
+    const t = await exported(w, "strom");
+    // the research's own file has the mark; what the app sends back has not
+    assert.deepEqual((await w.ok(["sync", send(w, asApp(t, "3.40.0")), "--json"])).json.changes, []);
+    const file = send(w, asApp(t.replace("\n2 _STROM_PRIMARY Y", ""), "3.40.0"));
+    assert.deepEqual((await w.ok(["sync", file, "--json"])).json.changes, [], other.join() || "one name");
+    await w.ok(["sync", file, "--apply"]);
+    assert.deepEqual(shown(await names(w, "P0002")), marked);
+    w.cleanup();
+  }
+});
+
 test("sync: the research's file without a mark is 'none chosen' — a mark the research took off since is not put back; without a head only a mark where none is", opts, async () => {
   const w = await world();
   await w.ok(["name", "primary", "P1", "Jana /Pěnkavová/"]);

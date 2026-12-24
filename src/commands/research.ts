@@ -27,6 +27,7 @@ import { gather, gatherable, ungather } from "../core/gather.ts";
 import { closedSuggestions, closeSuggestion, suggestKey, suggestNow, SuggestNone, type ClosedSuggestion, type SuggestItem } from "../core/suggest.ts";
 import { headOf } from "../core/stamp.ts";
 import { humanDay } from "../cli/human.ts";
+import { idOrder } from "../core/idorder.ts";
 
 function int(v: unknown, name: string): number | undefined {
   if (v === undefined) return undefined;
@@ -741,7 +742,7 @@ function unprovenBatch(tree: Tree, existing: Research | undefined, max: number, 
   const order: Record<string, number> = { named: 0, leads: 1, none: 2 };
   const rest = all
     .filter((u) => !keep.includes(u.person.id))
-    .sort((a, b) => Number(before.has(a.person.id)) - Number(before.has(b.person.id)) || order[a.kind]! - order[b.kind]! || a.person.id.localeCompare(b.person.id));
+    .sort((a, b) => Number(before.has(a.person.id)) - Number(before.has(b.person.id)) || order[a.kind]! - order[b.kind]! || idOrder(a.person.id, b.person.id));
   // only those strom has work for: what it would propose for all of them, asked once
   const draft = { ...(existing ?? { id: "G?", type: "research", name: "", direction: "person", state: "active", notes: [] }), review: { ...review, people: rest.map((u) => u.person.id), unproven: true } } as Research;
   const planned = researchProposals(tree, { ...draft, focus: rest[0]?.person.id ?? "" }).map((x) => x.proposal);

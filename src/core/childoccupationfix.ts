@@ -14,6 +14,7 @@ import { childOccupation } from "./childoccupation.ts";
 import type { Person, Status, TreeConfig } from "./model.ts";
 import { phrase } from "./phrases.ts";
 import { now, type Tree } from "./tree.ts";
+import { idOrder } from "./idorder.ts";
 
 /** The strom that sets them right. */
 export const CHILD_OCCUPATIONS_SINCE = "1.43.0";
@@ -125,7 +126,7 @@ export function applyChildOccupations(tree: Tree, items: ChildOccupationFix[], v
     [{ rel: CHILD_OCCUPATIONS_FILE, content: fileContent(file) }],
     {
       op: "childocc.fix",
-      targets: [...records.keys()].sort(),
+      targets: [...records.keys()].sort(idOrder),
       summary: `columns of occupations of children withdrawn: ${done.length} in ${records.size} records (fix child-occupations)`,
       reason: "fix child-occupations",
     },
@@ -169,7 +170,7 @@ export function undoChildOccupations(tree: Tree, config?: (c: TreeConfig) => voi
     [{ rel: CHILD_OCCUPATIONS_FILE, content: fileContent({ v: 1, runs: [] }) }],
     {
       op: "childocc.unfix",
-      targets: [...records.keys()].sort(),
+      targets: [...records.keys()].sort(idOrder),
       summary: `columns of occupations of children put back as they were: ${restored} in ${records.size} records${left ? `, ${left} changed since left` : ""} (fix child-occupations undone)`,
     },
     config,

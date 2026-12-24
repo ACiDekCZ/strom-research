@@ -96,6 +96,7 @@ import { calibrationKey, viewModel } from "../core/viewsizes.ts";
 import { claudeLoggedIn, claudeLoginCommand } from "../core/claudedir.ts";
 import { closeCoverage, coverageLine } from "../core/coverage.ts";
 import { fromDevice } from "../core/deviceagent.ts";
+import { idOrder } from "../core/idorder.ts";
 
 function written(tree: Tree): string {
   return lines(...tree.written.map((o) => o.summary));
@@ -961,7 +962,7 @@ function touchedWaits(tree: Tree, s: Session, also: string[], shared: string | u
     }
   }
   const out: { task: string; kinds: string[]; line: string }[] = [];
-  for (const id of [...ids].sort()) {
+  for (const id of [...ids].sort(idOrder)) {
     const t = tree.get<Task>(id);
     if (!t || !audited(t)) continue;
     const a = auditOf(tree, t, { shared });
@@ -1523,12 +1524,12 @@ register(
         between.step("commit");
         if (tree.uncommitted().length) commitNow(tree, "Tasks of the history of the places");
         // tasks a change of the tree marked (spec 194 Q3): from AUTO_REVIEW_FROM with no proposal, one run of the agent
-        // proposes first (the tree alone) — never with tasks picked, a line, the history or the places alone
+        // proposes (or decides, where the person lets it) first (the tree alone) — never with tasks picked, a line, the history or the places alone
         between.step("review");
         if (!picked.length && !historyOnly && !placesOnly && opts.research === undefined) {
           const auto = autoReviewRun(tree);
           if (auto) {
-            out(ui(lang, "ui.taskreview.auto", { task: auto.task.id, n: auto.tasks.length }));
+            out(ui(lang, auto.decides ? "ui.taskreview.auto.agent" : "ui.taskreview.auto", { task: auto.task.id, n: auto.tasks.length }));
             if (tree.uncommitted().length) commitNow(tree, `Tasks to look at again: ${auto.task.id} first`);
           }
         }
@@ -1596,6 +1597,16 @@ register(
             continue;
           }
         } else task = free();
+        // nothing in the queue now, but one or two marked tasks outside it: where the agent decides them they do not stay
+        // there (spec 194 K6.5) — a run of them, each task only once for a change (never a loop)
+        if (!task && !picked.length && !historyOnly && !placesOnly && opts.research === undefined) {
+          const auto = autoReviewRun(tree, { idle: true });
+          if (auto) {
+            out(ui(lang, "ui.taskreview.auto.agent", { task: auto.task.id, n: auto.tasks.length }));
+            if (tree.uncommitted().length) commitNow(tree, `Tasks to look at again: ${auto.task.id} first`);
+            task = free();
+          }
+        }
         if (!task && research) {
           between.step("frontier");
           applyFrontier(tree, research);
@@ -2185,6 +2196,8 @@ register(
         }
         between.step("frontier");
         if (research) applyFrontier(after, research);
+        // on a large research these take minutes: said, so the session's last step does not look as if still at work
+        out(ui(lang, "ui.run.wrapUp", { session: s.id }));
         between.step("gedcom");
         const geds = writeGedcoms(ctx, after);
         between.step("commit");

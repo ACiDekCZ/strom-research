@@ -16,7 +16,7 @@
 // An archive: only what an archive has — no agent, no conversation.
 
 import { inboxState, inboxWaitOf, type AsideFile, type InboxState } from "../core/inboxwait.ts";
-import { laterWords as laterOf } from "../core/inboxwords.ts";
+import { laterWords as laterOf, problemWords } from "../core/inboxwords.ts";
 import fs from "node:fs";
 import path from "node:path";
 import type { Context } from "./context.ts";
@@ -1123,14 +1123,6 @@ function browserWords(ctx: Context, t: ReturnType<typeof translator>, tree: Tree
 
 /** What lies in a task's folder and is not taken yet, in the person's words (core/inboxwords.ts). */
 export const laterWords = (t: ReturnType<typeof translator>, st: InboxState): string => laterOf(t, st);
-
-/** Why the files saved for a task are not taken, in the person's words. */
-export function problemWords(t: ReturnType<typeof translator>, st: InboxState): string {
-  if (st.ambiguous) return t("ui.wait.inbox.ambiguous", { file: st.ambiguous, n: st.ambiguousNumber ?? st.missing[0] ?? "40" });
-  const first = st.missing[0] ?? 40;
-  // the number padded as a viewer's file names it (__0009.jpg — never __09.jpg)
-  return st.problemCode === "inbox.unnamed" ? t("ui.wait.inbox.unnamed") : t("ui.wait.inbox.count", { files: st.lying, n: st.missing.length || st.want, first, padded: String(first).padStart(4, "0") });
-}
 
 /** What to do for a task that waits: the images to save and where, or what it asks. */
 function whatToDo(ctx: Context, lang: string, tree: Tree, x: Task): string[] {

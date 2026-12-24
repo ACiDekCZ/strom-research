@@ -61,6 +61,7 @@ import { personQueued, placesFirst } from "./placeid.ts";
 import { branchModeOf, placer, readOffline, type Placed } from "./offline.ts";
 import { isBulkTry, readsOriginals, VERIFY_EVERY, verifiesInTurn, verifyLacksImages } from "./verifyfacts.ts";
 import { booksOfTask } from "./books.ts";
+import { idOrder } from "./idorder.ts";
 
 export const LEVEL_ORDER: Record<string, number> = { intake: 0, locate: 1, link: 2, verify: 3, enrich: 4, request: 5, narrate: 6 };
 
@@ -423,7 +424,7 @@ export function rankTasks(tree: Tree, tasks: Task[], strategy: Strategy = "balan
       ? open
           .filter(inTurn)
           .map((t) => ({ t, gen: place(t)?.gen ?? OFF_LINE_GENERATION }))
-          .sort((a, b) => a.gen - b.gen || a.t.created.localeCompare(b.t.created) || a.t.id.localeCompare(b.t.id, undefined, { numeric: true }))[0]?.t.id
+          .sort((a, b) => a.gen - b.gen || a.t.created.localeCompare(b.t.created) || idOrder(a.t.id, b.t.id))[0]?.t.id
       : undefined;
 
   // the tries of a bulk verification (verify bulk --try): one block among the person's "next" choices, at the time of
