@@ -38,6 +38,12 @@ export function limitResume(result: { limits?: AgentLimit[]; resumeAt?: string }
   return { ...(at !== undefined ? { at } : {}), ...(kind ? { kind } : {}) };
 }
 
+/** When the limit that ended a reader resets, as a time kept (ISO); none when it ended otherwise or said no time. */
+export function limitResets(result: { outcome: string; limits?: AgentLimit[]; resumeAt?: string }, now = Date.now()): string | undefined {
+  const at = result.outcome === "limit" ? limitResume(result, now).at : undefined;
+  return at === undefined ? undefined : new Date(at).toISOString();
+}
+
 /**
  * A time in an agent's words: a date and time (ISO, "Oct 12th, 2026 3:05 PM"), "in 2 hours 5 minutes", or a time of
  * day ("7pm", "3:05 PM", "19:00" — the next one after now, in this computer's time; with a zone in brackets only

@@ -32,6 +32,18 @@ export interface SeenTree {
   name: string;
 }
 
+/** The second reader of the scans as it is kept: read back only through core/secondreader.ts, which checks it. */
+export interface SecondReaderValue {
+  mode: "off" | "smart" | "always";
+  /** The checks (a verify task, the check of a batch from the app): as the mode says, or always by the second reader. */
+  verify: "mode" | "always";
+  agent?: string;
+  /** "": the agent's own model. */
+  model?: string;
+  /** "": the agent's own effort. */
+  effort?: string;
+}
+
 export interface UserConfig {
   /** Strom home: default parent of trees and shared data. */
   home?: string;
@@ -52,6 +64,14 @@ export interface UserConfig {
   seenTrees?: SeenTree[];
   /** Default AI agent: claude, codex, antigravity, opencode, grok. */
   agent?: string;
+  /**
+   * The second reader of the scans (strom agents second; core/secondreader.ts): who reads a blind reading, and when a
+   * second reading is asked for. Here alone, written by the person's yes: never a value of a research's own folder (its
+   * strom.json is written by an agent's sandbox too) — none there turns it on or changes it.
+   */
+  secondReader?: SecondReaderValue;
+  /** The same for one research, by its folder on this computer (its choice instead of the computer's). */
+  secondReaders?: Record<string, SecondReaderValue>;
   /** What a new research is: an archive (the person's own choice: the setup wizard, the settings, strom config set mode), else one with an agent. */
   mode?: "archive";
   /** The agent whose steps of the setup wizard were asked (its model, where to talk, what it may do alone…). */

@@ -657,6 +657,10 @@ export function configArea(config: Record<string, unknown>, o: { archive: boolea
         models[agent] = Object.fromEntries(Object.entries(tiers).filter(([t, m]) => /^[a-z]+$/.test(t) && typeof m === "string" && /^[\p{L}\p{N}._:\[\]-]{1,60}$/u.test(m)) as [string, string][]);
     out.models = models;
   }
+  // the second reader of the scans: its mode, never who by which folder (secondReaders is kept by folders: a count)
+  const second = config.secondReader as { mode?: unknown } | undefined;
+  if (!o.archive && second && typeof second === "object" && plain(second.mode)) out.secondReader = second.mode;
+  if (!o.archive && config.secondReaders && typeof config.secondReaders === "object") out.secondReaders = Object.keys(config.secondReaders).length;
   if (Array.isArray(config.hooks)) out.hooks = config.hooks.length;
   if (config.connectorRoutes && typeof config.connectorRoutes === "object")
     out.connectorRoutes = Object.fromEntries(Object.entries(config.connectorRoutes as Record<string, { via?: unknown }>).filter(([n]) => /^[a-z0-9-]{1,60}$/.test(n)).map(([n, r]) => [n, typeof r?.via === "string" ? r.via : "?"]));
