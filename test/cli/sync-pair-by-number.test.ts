@@ -375,7 +375,7 @@ for (const kind of ["BURI", "MILI"])
 
 // any of it by chance, sent after each step: what the window has the research has, or it is asked about; sent again
 // nothing new; all put back, all as before. The seeds are fixed, a failure is made again by its number
-for (const seed of (process.env.STROM_TEST_SEEDS ?? "1,7,11,24,56,99").split(",").map(Number))
+for (const seed of (process.env.STROM_TEST_SEEDS ?? "1,7,11,15,24,32,50,56,99").split(",").map(Number))
   test(`facts edited, deleted, added and put back by chance: none lost without a word (${seed})`, { ...opts, timeout: 180_000 }, async () => {
     const pick = random(seed);
     const DAYS = ["", "1850", "1861", "1870", "1899"];

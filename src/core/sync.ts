@@ -119,6 +119,8 @@ export interface SFact {
    * research's shape (sameFactShapes) — never otherwise used to pair facts.
    */
   eid?: string;
+  /** The number it came under, where the person's own fact stands in the place of that one now (`id`, `eid`): inPlace. */
+  under?: string;
   /** An applied `event.edit`'s before only: where the fact's values came from before (an undo puts it back). */
   prior?: { origin?: Event["origin"]; was?: Event["was"] };
   /**
@@ -2097,7 +2099,7 @@ function withoutNow(n: Name): Name {
  * the export of a research at a state, of a send a copy stands on. Texts only — each asker reads its own snapshot of
  * them (a plan changes the ones it has). None outside a plan.
  */
-let texts: { trees: WeakMap<Tree, string>; sends: Map<string, string> } | undefined;
+let texts: { trees: WeakMap<Tree, string>; sends: Map<string, string>; places: WeakMap<Tree, Map<string, string>> } | undefined;
 
 /** Our records as the app is given them: the export for it, read like any file — with the facts' IDs. */
 export function snapshotOfTree(tree: Tree): Snapshot {
@@ -2133,13 +2135,13 @@ export function snapshotAt(tree: Tree, head: string): Snapshot | undefined {
   // a commit never changes: made once a process (a send with sends taken back since compares each of them too)
   const key = `${tree.root}\u0000${head.toLowerCase()}${wholeHistory.on ? "\u0000whole" : ""}`;
   const known = AT.get(key);
-  if (known) return renumberedSnapshot(tree, structuredClone(known), "id");
+  if (known) return inPlace(tree, renumberedSnapshot(tree, structuredClone(known), "id"));
   const made = rebuiltAt(tree, head);
   if (made) {
     AT.set(key, structuredClone(made));
     if (AT.size > 4) AT.delete(AT.keys().next().value!);
   }
-  return made && renumberedSnapshot(tree, made, "id");
+  return made && inPlace(tree, renumberedSnapshot(tree, made, "id"));
 }
 
 /** A state from before two facts of one number were told apart (fix fact-numbers), the facts under their numbers now: `id` the research's own, `eid` as the Strom app keeps it. */
@@ -2159,6 +2161,53 @@ function renumberedSnapshot(tree: Tree, snap: Snapshot, key: "id" | "eid"): Snap
       snap.families.find((f) => f.partners.some((x) => of.has(x)) && f.facts.some((x) => mine.some((i) => x[key] === i.id && x.kind === i.kind && (x.date ?? "") === (i.date ?? ""))));
     if (facts) renumber(items, owner, facts.facts, key);
   }
+  return snap;
+}
+
+/**
+ * The person's own facts written in the place of a record's (B091), by the number of that one: the app keeps the number it
+ * was given and the research keeps the record's fact withdrawn, so what a copy of the app says under it is said of theirs.
+ */
+function placesTaken(tree: Tree): Map<string, string> {
+  const known = texts?.places.get(tree);
+  if (known) return known;
+  const out = new Map<string, string>();
+  const { instead } = takenOff(tree);
+  if (instead.size)
+    for (const rec of [...tree.list<Person>("person"), ...tree.list<Family>("family")]) {
+      const by = new Map((rec.events ?? []).map((e) => [e.id, e]));
+      for (const e of rec.events ?? []) {
+        // (one edited again and again: the last of them)
+        const seen = new Set<string>();
+        let now: Event | undefined = e;
+        while (now?.retracted && !seen.has(now.id)) {
+          seen.add(now.id);
+          now = by.get(instead.get(now.id) ?? "");
+        }
+        if (now && now !== e && !now.retracted) out.set(e.id, now.id);
+      }
+    }
+  texts?.places.set(tree, out);
+  return out;
+}
+
+/** A copy of the app, or a state it was given, each fact under the number of what stands in its place in this research now (placesTaken). */
+function inPlace(tree: Tree, snap: Snapshot): Snapshot {
+  const places = placesTaken(tree);
+  for (const { facts } of [...snap.persons.values(), ...snap.families])
+    for (const f of facts) {
+      const key = f.id ? "id" : "eid";
+      const under = f.under ?? f[key];
+      if (!under) continue;
+      const to = places.get(under);
+      if (to && !facts.some((x) => x !== f && x[key] === to)) {
+        f[key] = to;
+        f.under = under;
+      } else if (f.under) {
+        f[key] = under;
+        delete f.under;
+      }
+    }
   return snap;
 }
 
@@ -4576,6 +4625,9 @@ function factsBack(tree: Tree, incoming: Snapshot, held: () => Snapshot | undefi
   if (incoming.again) return none;
   const { off, instead } = takenOff(tree);
   if (!off.size) return none;
+  const places = placesTaken(tree);
+  // (as the app says it, never the one in its place)
+  const numberOf = (f: SFact) => f.under ?? f.eid ?? f.id;
   const who = (k: string) => (k.startsWith("x:") ? k : (resolve(tree, k)?.id ?? k));
   const files = new Map<string, { facts: SFact[]; partners?: string[] }>();
   for (const [k, p] of incoming.persons) if (!k.startsWith("x:")) files.set(who(k), { facts: p.facts });
@@ -4590,11 +4642,11 @@ function factsBack(tree: Tree, incoming: Snapshot, held: () => Snapshot | undefi
     const file =
       rec.type === "person"
         ? files.get(rec.id)
-        : (couples.get(famKey(rec.partners)) ?? incoming.families.find((f) => rec.partners.every((p) => f.partners.map(who).includes(p)) && f.facts.some((x) => !!x.eid && away.some((e) => e.id === x.eid))));
+        : (couples.get(famKey(rec.partners)) ?? incoming.families.find((f) => rec.partners.every((p) => f.partners.map(who).includes(p)) && f.facts.some((x) => !!numberOf(x) && away.some((e) => e.id === numberOf(x)))));
     const partners = rec.type === "family" ? (file as SFamily | undefined)?.partners.map(who) : undefined;
     for (const e of away) {
-      const numbered = file?.facts.filter((x) => (x.eid ?? x.id) === e.id) ?? [];
-      for (const fact of numbered.length ? numbered : (file?.facts.filter((x) => !(x.eid ?? x.id) && kindOf(x.kind) === kindOf(e.kind)) ?? [])) if (!found.some((x) => x.fact === fact || x.id === e.id)) found.push({ fact, id: e.id, rec, facts: file!.facts, ...(partners ? { partners } : {}) });
+      const numbered = file?.facts.filter((x) => numberOf(x) === e.id) ?? [];
+      for (const fact of numbered.length ? numbered : (file?.facts.filter((x) => !numberOf(x) && kindOf(x.kind) === kindOf(e.kind)) ?? [])) if (!found.some((x) => x.fact === fact || x.id === e.id)) found.push({ fact, id: e.id, rec, facts: file!.facts, ...(partners ? { partners } : {}) });
     }
   }
   const had = found.length ? held() : undefined;
@@ -4606,6 +4658,7 @@ function factsBack(tree: Tree, incoming: Snapshot, held: () => Snapshot | undefi
   const [now, then] = [snapshotOfTree(tree), snapshotOfTree(withBack(tree, new Set(), all))];
   // (each in the research's shape: the christening of an adult the app keeps as a baptism is that very fact — 1223 E5)
   sameFactShapes(incoming, [then]);
+  sameFactShapes(had, [then]);
   const factsOf = (s: Snapshot, rec: Person | Family) => (rec.type === "person" ? s.persons.get(rec.id) : s.families.find((f) => f.xref === rec.id))?.facts ?? [];
   const changes: Change[] = [];
   for (const x of found) {
@@ -4614,19 +4667,28 @@ function factsBack(tree: Tree, incoming: Snapshot, held: () => Snapshot | undefi
     // its own number and another day, place or value: the user put it back and edited it since — the fact it was, the
     // edit planned against it (1223 G1: else a second fact stood for its number, taken for any that says the same)
     const edited = factKey(mine) !== factKey(x.fact);
-    if (edited && ((x.fact.eid ?? x.fact.id) !== x.id || OF_ITS_OWNER.has(kindOf(mine.kind)) || kindOf(mine.kind) !== kindOf(x.fact.kind))) continue;
+    if (edited && (numberOf(x.fact) !== x.id || OF_ITS_OWNER.has(kindOf(mine.kind)) || kindOf(mine.kind) !== kindOf(x.fact.kind))) continue;
     // one that says the same is there — unless the file has both, each under its own number (two alike, one deleted and put back: 1223 H4)
-    const numbered = (x.fact.eid ?? x.fact.id) === x.id;
-    // (…or the window had it under its own: one deleted there since — 1223 I1)
-    const other = (id: string | undefined) => numbered && !!id && id !== x.id && (x.facts.some((f) => f.eid === id) || hadFacts(x).some((f) => (f.id ?? f.eid) === id));
+    const numbered = numberOf(x.fact) === x.id;
+    // (…or the window had it under its own: one deleted there since — 1223 I1; the person's in the place of another: under that one's)
+    const other = (id: string | undefined) => numbered && !!id && id !== x.id && [...x.facts, ...hadFacts(x)].some((f) => numberOf(f) === id || places.get(numberOf(f) ?? "") === id);
     // …nor is one the user added in the app, without a number: another of theirs
     const byNumber = numbered && !OF_ITS_OWNER.has(kindOf(mine.kind));
-    const theirs = byNumber ? new Set(hadFacts(x).filter((f) => !(f.id ?? f.eid)).map(factKey)) : new Set<string>();
-    const alike = (f: SFact) => factKey(f) === factKey(mine) && !other(f.id ?? f.eid) && !theirs.has(factKey(f));
-    if ((byNumber && hadFacts(x).some((f) => (f.id ?? f.eid) === x.id)) || (!edited && (factsOf(now, x.rec).some(alike) || hadFacts(x).some(alike)))) continue;
+    const theirs = byNumber ? new Set(hadFacts(x).filter((f) => !numberOf(f)).map(factKey)) : new Set<string>();
+    const alike = (f: SFact) => factKey(f) === factKey(mine) && !other(numberOf(f)) && !theirs.has(factKey(f));
     // the user's fact in its place goes with it — while it is that still: one a record proved since is the research's
-    const own = instead.get(x.id);
-    const now1 = own ? x.rec.events.find((e) => e.id === own && !e.retracted) : undefined;
+    const own = places.get(x.id) ?? instead.get(x.id);
+    const its = own ? factsOf(now, x.rec).find((f) => f.id === own) : undefined;
+    // (…nor one the file still has beside it, as a fact the user added there: more of them than others here say it)
+    const had = byNumber ? hadFacts(x).find((f) => numberOf(f) === x.id) : undefined;
+    const says = (f: SFact) => factKey(f) === factKey(its!);
+    const besides = (f: SFact) => f.id !== own && says(f) && !x.facts.some((y) => numberOf(y) === f.id || places.get(numberOf(y) ?? "") === f.id);
+    const beside = byNumber && !!its && x.facts.filter((f) => !numberOf(f) && says(f)).length > factsOf(now, x.rec).filter(besides).length;
+    const now1 = own && !beside ? x.rec.events.find((e) => e.id === own && !e.retracted) : undefined;
+    // the window had the fact, as the person's edit in its place left it, and says what the record gave again: that edit
+    // taken back (B091) — said otherwise it is one more edit of theirs, planned as any
+    const undone = !!had && !edited && !!its && factKey(had) !== factKey(x.fact) && factKey(its) === factKey(had);
+    if (had ? !undone : !edited && (factsOf(now, x.rec).some(alike) || hadFacts(x).some(alike))) continue;
     if (now1 && now1.status !== "possible") continue;
     const back = withEvent(records.get(x.rec.id) ?? x.rec, x.id, off.get(x.id)!);
     records.set(x.rec.id, now1 ? { ...back, events: back.events.map((e) => (e.id === own ? { ...e, status: "retracted", retracted: { at: e.id, reason: x.id } } : e)) } : back);
@@ -4716,7 +4778,7 @@ export function planSync(
   opts: { force?: boolean; takenBack?: false; sent?: boolean; decidesShares?: boolean; readsMain?: boolean; readsNameStatus?: boolean; sendsUncite?: boolean; partNotes?: boolean; mediaApp?: boolean; times?: PlanTimes; back?: ReadonlySet<string>; restored?: ReadonlyMap<string, Record<string, string>>; instead?: ReadonlySet<string>; held?: () => Snapshot | undefined; on?: () => string | undefined } = {},
 ): Plan {
   if (!texts) {
-    texts = { trees: new WeakMap(), sends: new Map() };
+    texts = { trees: new WeakMap(), sends: new Map(), places: new WeakMap() };
     try {
       return planSync(tree, incoming, edits, opts);
     } finally {
@@ -4734,7 +4796,11 @@ export function planSync(
   // copy of; with none since, the research it loaded
   // (told by the file as it came: planning takes out of it who is gone from the research)
   const on = opts.on ?? once(() => windowOf(tree, incoming));
-  const held = opts.held ?? once(() => heldBy(tree, incoming, on()));
+  const held0 = opts.held ?? once(() => heldBy(tree, incoming, on()));
+  const held = () => {
+    const h = held0();
+    return h && inPlace(tree, h);
+  };
   const seen = people.length || couples.length ? withBack(tree, new Set(people.map((c) => c.person!)), new Map(couples.map((c) => [c.family!, coupledAgain(tree.get<Family>(c.family!)!, c.restores!)]))) : tree;
   const facts = opts.restored || opts.takenBack === false ? { changes: [], records: new Map<string, Person | Family>() } : factsBack(seen, incoming, held);
   const back = [...people, ...couples, ...facts.changes];
@@ -4848,6 +4914,7 @@ function planned(
   oneFamilyAgain(tree, incoming);
   // a copy of the app from before two facts of one number were told apart: the number it keeps is the fact's now
   renumberedSnapshot(tree, incoming, "eid");
+  inPlace(tree, incoming);
   const ours = timed("ours", () => snapshotOfTree(tree));
   // characters the app's file damaged (an emoji split on a CONC line: U+FFFD U+FFFD) are not the user's edit: put back
   // from the same field of the same record in what the app was given, else in the research now
@@ -7337,7 +7404,7 @@ function sinceBase(tree: Tree, incoming: Snapshot): Snapshot | undefined {
       });
       texts?.sends.set(r.intake, text);
     }
-    return emptiedOff(tree, notesHome(tree, readGedcom(text, "en", { media: false })));
+    return inPlace(tree, emptiedOff(tree, notesHome(tree, readGedcom(text, "en", { media: false }))));
   } catch {
     return undefined;
   }
@@ -8434,7 +8501,7 @@ function newCites(tree: Tree, f: SFact, ours: SFact[], given: SFact[], sources: 
   if (!events.length) return [];
   const has = new Set([...events.flatMap((e) => e.citations.map((c) => c.source)), ...given.flatMap((g) => (g.cites ?? []).map((c) => c.source))]);
   // the records of the fact the user's went in the place of (the copy names that one still): they stay with it (B091)
-  const before = f.eid && !events.some((e) => e.id === f.eid) ? eventById(tree, f.eid, owner.person ?? owner.family) : undefined;
+  const before = f.under && !events.some((e) => e.id === f.under) ? eventById(tree, f.under, owner.person ?? owner.family) : undefined;
   if (before?.retracted) for (const c of before.citations) has.add(c.source);
   // a couple: the Strom app keeps one list of the union's sources and gives them back under its marriage (its 3.9) —
   // what the family itself cites (the couple, a child's parents) is no news there
@@ -10259,6 +10326,11 @@ export function applySync(
     }
     return out;
   };
+  /** …of a fact of the person's in the place of a record's: never that one's records, which the app still has at it (B091). */
+  const personCites = (f: SFact | undefined, owner: string | undefined): Citation[] => {
+    const before = f?.under && owner ? eventById(tree, f.under, owner) : undefined;
+    return before?.retracted ? citesOf(f).filter((c) => !before.citations.some((x) => x.source === c.source)) : citesOf(f);
+  };
   // the people whose facts now stand on a transcript the research has not read: one task to read them, per person
   const verify = new Map<string, Set<string>>();
   // what the research's sessions read: the same all through the sync (it writes none of it)
@@ -10368,7 +10440,7 @@ export function applySync(
             break;
           }
           const mine = c.was?.id ? eventById(tree, c.was.id) : undefined;
-          const theirs = citesOf(c.fact);
+          const theirs = personCites(c.fact, owner);
           if (c.kind === "fact.new" || !mine || (c.action === "add" && !mine)) {
             // a fact the app marks of an import cites that import's source, any other the day's (or the sources the user gave)
             const citations = c.fact.mark ? [...citeFrom(c.fact.mark, c.fact.kind), ...theirs] : theirs.length ? theirs : [cite(c.fact.kind)];
