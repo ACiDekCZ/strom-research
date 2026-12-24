@@ -200,19 +200,38 @@ export async function send(w: World, text: string): Promise<Sent> {
   const input = receivedAll(w.cwd).find((x) => x.intake === r.intake)?.input;
   return { changes: out.changes ?? [], ...(input ? { input } : {}), intake: r.intake };
 }
+/** The facts of each person of a file there may be more of (a burial, a home, an occupation…), each by what it says. */
+function saidFacts(t: string): Map<string, Map<string, number>> {
+  const out = new Map<string, Map<string, number>>();
+  for (const r of records(t)) {
+    const id = r.match(/^0 @([^@]+)@ INDI/u)?.[1];
+    if (!id) continue;
+    const says = new Map<string, number>();
+    for (const f of r.split(/\n(?=1 )/u).slice(1)) {
+      const [first, ...under] = f.split("\n");
+      if (!/^1 (?:BURI|RESI|OCCU|EDUC|EVEN)\b/u.test(first!)) continue;
+      const k = [first!.replace(/ Y$/u, ""), ...under.filter((l) => /^2 (?:DATE|PLAC|ADDR) \S/u.test(l)).sort()].join(" | ");
+      says.set(k, (says.get(k) ?? 0) + 1);
+    }
+    out.set(id, says);
+  }
+  return out;
+}
+/** The people a send asked or said something of: what the research has of them may differ from the window. */
+const spokenOf = (w: World, changes: any[]) =>
+  new Set([...waits(w).flatMap((x) => x.subject), ...changes.filter((c) => c.action === "conflict" || c.action === "report").map((c) => c.person)]);
 /**
- * Facts of the window there may be more of (a burial, a home, an occupation…) of which the research has fewer after a
- * send, and nothing of the person is asked or said: lost without a word (1223 G1–G5). None: an empty list.
+ * Facts the window has and the research has not after a send, nothing of the person asked or said: lost without a word
+ * (1223 G1–G5). None: an empty list.
  */
 export function lostFacts(w: World, text: string, changes: any[]): string[] {
-  const count = (t: string) =>
-    new Map(records(t).flatMap((r) => {
-      const id = r.match(/^0 @([^@]+)@ INDI/u)?.[1];
-      return id ? ["BURI", "RESI", "OCCU", "EDUC", "EVEN"].map((tag) => [`${id} ${tag}`, r.split(`\n1 ${tag}`).length - 1] as const) : [];
-    }));
-  const said = new Set([...waits(w).flatMap((x) => x.subject), ...changes.filter((c) => c.action === "conflict" || c.action === "report").map((c) => c.person)]);
-  const has = count(given(w));
-  return [...count(text)].filter(([k, n]) => n > (has.get(k) ?? 0) && has.has(k) && !said.has(k.split(" ")[0])).map(([k, n]) => `${k}: ${n} in the window, ${has.get(k)} in the research`);
+  const [has, said] = [saidFacts(given(w)), spokenOf(w, changes)];
+  return [...saidFacts(text)].flatMap(([id, says]) => (said.has(id) || !has.has(id) ? [] : [...says.keys()].filter((k) => !has.get(id)!.has(k)).map((k) => `${id} lost: ${k}`)));
+}
+/** Facts the research has more of after a send than the window: written twice (1223 I2–I4). None: an empty list. */
+export function doubledFacts(w: World, text: string, changes: any[]): string[] {
+  const [window, said] = [saidFacts(text), spokenOf(w, changes)];
+  return [...saidFacts(given(w))].flatMap(([id, says]) => (said.has(id) || !window.has(id) ? [] : [...says].filter(([k, n]) => n > (window.get(id)!.get(k) ?? 0)).map(([k, n]) => `${id} ${n}×, ${window.get(id)!.get(k) ?? 0}× in the window: ${k}`)));
 }
 export const undo = (w: World, input: string) => w.ok(["sync", "undo", input], PERSON);
 

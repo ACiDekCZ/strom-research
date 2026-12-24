@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { World, hasGit } from "../helpers.ts";
 import type { Person } from "../../src/core/model.ts";
-import { PERSON, given, inRecord, lostFacts, on, open, send, random, waits, without } from "./sync-delete-matrix.helpers.ts";
+import { PERSON, doubledFacts, given, inRecord, lostFacts, on, open, send, random, waits, without, withoutPerson } from "./sync-delete-matrix.helpers.ts";
 
 const opts = { skip: !hasGit };
 const KINDS: [string, string[], string[]][] = [
@@ -180,8 +180,11 @@ for (const [what, a] of ADDED)
             const fresh = now.filter((f) => f.id !== x.one && f.id !== x.two);
             const mould = was[a.of - 1]!;
             const wanted = says({ date: a.day, place: mould.place, value: x.kind !== "OCCU" ? "" : a.bare ? "?" : mould.value, house: a.bare ? "" : mould.house });
+            // the same as one of the two: that one, as it is after the edits (1223 I2); the edit in this very send may leave both
+            const own = [a.one, a.two].flatMap((d, i) => (d === null ? [] : [says({ ...was[i]!, date: d ?? was[i]!.date })]));
+            if (own.includes(says({ ...mould, date: a.day })) && !fresh.length) fresh.push({ ...mould, id: "", date: a.day, value: x.kind === "OCCU" ? mould.value : "" });
             // a person has one burial: another in the place of the deleted one is that one corrected, a record's asked about
-            if (x.kind === "BURI" && a.two === null && !steps.startsWith("the")) {
+            if (x.kind === "BURI" && a.two === null && !own.includes(wanted) && !steps.startsWith("the")) {
               const second = now.find((f) => f.id === x.two);
               if (fresh.length || !second || JSON.stringify(now[0]) !== JSON.stringify(was[0]) || second.date !== (x.cited ? was[1]!.date : a.day) || waiting.includes(x.two) !== x.cited)
                 off.push(`BURI${x.cited ? " cited" : ""} in the place of the deleted: ${JSON.stringify(now)}`);
@@ -261,6 +264,115 @@ test("a note written to an occupation and taken back: none is left", opts, async
   }
 });
 
+// ── the same fact is there once, another one is never taken for it (1223 I1–I5)
+const days = (w: World, id: string) => facts(w, id).map((f) => f.date).sort().join();
+
+test("a day moved to the other's, that one deleted; put back, the first deleted; put back, the first another day: both stay (I1)", opts, async () => {
+  const { w, who } = await world();
+  try {
+    const text = given(w);
+    const loose = who.filter((x) => !x.cited);
+    const step = (one: string | null, two: string | null) =>
+      loose.reduce((t, x) => [[x.one, one, "1850"], [x.two, two, "1861"]].reduce((t1, [e, d, was]) => (d === was ? t1 : fact(t1, x.id, e!, d === null ? () => "" : day(d!))), t), text);
+    let at = (await send(w, text)).intake;
+    for (const [one, two, want] of [["1861", null, "1861"], [null, "1861", "1861"], ["1870", "1861", "1861,1870"], ["1850", "1861", "1850,1861"]] as const) {
+      at = (await send(w, on(step(one, two), at))).intake;
+      assert.deepEqual(loose.map((x) => [x.kind, days(w, x.id)]), loose.map((x) => [x.kind, want]), `${one} ${two}`);
+    }
+    assert.deepEqual(asked(w), []);
+  } finally {
+    w.cleanup();
+  }
+});
+
+for (const numbered of [true, false])
+  test(`two people of the same facts merged: each fact is there once (I2)${numbered ? "" : ", without the numbers of the other's"}`, opts, async () => {
+    const w = new World();
+    try {
+      await w.withTree("Lhotákovi");
+      for (const n of ["Matouš", "Matoušek"]) await w.ok(["person", "add", `${n} /Lhoták/`, "--sex", "M"], PERSON);
+      for (const p of ["P1", "P2"]) for (const [kind, a] of KINDS) await w.ok(["event", "add", p, kind, "--date", "1850", ...a], PERSON);
+      const text = given(w);
+      const start = (await send(w, text)).intake;
+      let theirs: string[] = [];
+      inRecord(text, "P0002", (r) => ((theirs = r.split(/\n(?=1 )/u).filter((f) => f.includes("\n2 _STROM_EID "))), ""));
+      assert.equal(theirs.length, KINDS.length);
+      if (!numbered) theirs = theirs.map((f) => without(f, /^2 _STROM_EID/u));
+      const merged = inRecord(withoutPerson("P0002")(text), "P0001", (r) => [r, ...theirs].join("\n"));
+      const sent = await send(w, on(merged, start));
+      assert.equal(facts(w, "P0001").length, KINDS.length);
+      const again = await send(w, on(merged, sent.intake));
+      // (that the other is merged is said each time)
+      assert.deepEqual(again.changes.filter((c: any) => c.code !== "person.merged"), []);
+      assert.equal(facts(w, "P0001").length, KINDS.length);
+    } finally {
+      w.cleanup();
+    }
+  });
+
+test("a fact with a source deleted and written anew the same: its question closes, it is there once (I3)", opts, async () => {
+  const { w, who } = await world();
+  try {
+    const text = given(w);
+    const cited = who.filter((x) => x.cited);
+    const start = (await send(w, text)).intake;
+    const gone = cited.reduce((t, x) => fact(t, x.id, x.one, () => ""), text);
+    const a = await send(w, on(gone, start));
+    assert.deepEqual(asked(w), cited.map((x) => x.one).sort());
+    const anew = cited.reduce((t, x) => inRecord(t, x.id, (r) => `${r}\n${newFact(text, x, { of: 1, day: "1850" })}`), gone);
+    const b = await send(w, on(anew, a.intake));
+    assert.deepEqual(asked(w), []);
+    assert.deepEqual(cited.map((x) => days(w, x.id)), cited.map(() => "1850,1861"));
+    // its day changed (asked about), then the other moved to its old day: that one is not it, the question waits
+    const x = cited.find((y) => y.kind === "BURI")!;
+    const edited = (d: string, other: string) => inRecord(other ? fact(gone, x.id, x.two, day(other)) : gone, x.id, (r) => `${r}\n${newFact(text, x, { of: 1, day: d })}`);
+    const c = await send(w, on(edited("1870", ""), b.intake));
+    assert.equal(asked(w).includes(x.one), true);
+    await send(w, on(edited("1899", "1850"), c.intake));
+    assert.equal(asked(w).includes(x.one), true, "never closed by the other fact");
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a day changed in one window and the fact of that day added in an older one: it is there once (I4)", opts, async () => {
+  const { w, who } = await world();
+  try {
+    const loose = who.filter((x) => !x.cited);
+    const text = given(w);
+    const start = (await send(w, text)).intake;
+    const other = given(w, "treeB");
+    const startB = (await send(w, other)).intake;
+    await send(w, on(loose.reduce((t, x) => fact(t, x.id, x.one, day("1899")), text), start));
+    const older = loose.reduce((t, x) => inRecord(t, x.id, (r) => `${r}\n${newFact(text, x, { of: 1, day: "1899" })}`), other);
+    const b = await send(w, on(older, startB));
+    assert.deepEqual(loose.map((x) => days(w, x.id).split(",").filter((d) => d === "1899").length), loose.map(() => 1));
+    assert.deepEqual((await send(w, on(older, b.intake))).changes, []);
+  } finally {
+    w.cleanup();
+  }
+});
+
+for (const kind of ["BURI", "MILI"])
+  test(`an app that gives no numbers: the day of one of three taken off, none is taken for deleted (${kind}, I5)`, opts, async () => {
+    const w = new World();
+    try {
+      await w.withTree("Lhotákovi");
+      await w.ok(["person", "add", "Matouš /Lhoták/", "--sex", "M"], PERSON);
+      await w.ok(["source", "add", "Zápis ve Lhotě", "--kind", "death", "--transcript", "Zapsáno."], PERSON);
+      for (const [d, ...c] of [["1850", "--cite", "S1", "--status", "probable"], ["1861"], ["1868", "--cite", "S1", "--status", "probable"]]) await w.ok(["event", "add", "P1", kind, "--date", d!, "--place", "Lhota", ...c], PERSON);
+      const plain = (t: string) => t.replace(/\n2 _STROM_EID E[^\n]*(?:\n[3-9] [^\n]*)*/gu, "");
+      const text = given(w);
+      const start = (await send(w, plain(text))).intake;
+      await send(w, on(plain(fact(text, "P0001", "E0002", day(""))), start));
+      assert.equal(days(w, "P0001").replace("1861", "").split(",").filter(Boolean).join(), "1850,1868");
+      assert.equal(facts(w, "P0001").length, 3);
+      assert.deepEqual(asked(w).filter((e) => e !== "E0002"), []);
+    } finally {
+      w.cleanup();
+    }
+  });
+
 // any of it by chance, sent after each step: what the window has the research has, or it is asked about; sent again
 // nothing new; all put back, all as before. The seeds are fixed, a failure is made again by its number
 for (const seed of (process.env.STROM_TEST_SEEDS ?? "1,7,11,24,56,99").split(",").map(Number))
@@ -294,13 +406,18 @@ for (const seed of (process.env.STROM_TEST_SEEDS ?? "1,7,11,24,56,99").split(","
           return f.more.length ? inRecord(edited, x.id, (r) => [r, ...f.more.map((d) => newFact(text, x, { of: 1, day: d }))].join("\n")) : edited;
         }, text);
         const sent = await send(w, on(file, at));
-        const off: unknown[] = lostFacts(w, file, sent.changes);
+        const off: unknown[] = [...lostFacts(w, file, sent.changes), ...doubledFacts(w, file, sent.changes)];
         const waiting = new Set(waits(w).flatMap((x) => x.subject));
         for (const x of who) {
           const f = now.get(x.id)!;
-          const has = facts(w, x.id).map((e) => e.date).sort().join();
-          const want = [...f.own.filter((d) => d !== null), ...f.more].sort().join();
-          if (has !== want && !waiting.has(x.id)) off.push(`${x.id} ${x.kind}${x.cited ? " cited" : ""}: ${has} for ${want}`);
+          // (only an occupation has its value in the file)
+          const says = (e: Omit<Fact, "id" | "sources">) => [e.date, e.place, x.kind === "OCCU" ? e.value : "", e.house].join("|");
+          const has = facts(w, x.id).map(says).sort();
+          const [first, second] = before.get(x.id)!;
+          const want = [...f.own.flatMap((d, i) => (d === null ? [] : [says({ ...[first!, second!][i]!, date: d })])), ...f.more.map((d) => says({ ...first!, date: d }))].sort();
+          const times = (l: string[], k: string) => l.filter((y) => y === k).length;
+          // each there, none more often than the window has it (one said twice there may be one)
+          if ((want.some((k) => !has.includes(k)) || has.some((k) => times(has, k) > times(want, k))) && !waiting.has(x.id)) off.push(`${x.id} ${x.kind}${x.cited ? " cited" : ""}: ${has} for ${want}`);
         }
         assert.deepEqual(off, [], did.join("\n"));
         const again = await send(w, on(file, sent.intake));
