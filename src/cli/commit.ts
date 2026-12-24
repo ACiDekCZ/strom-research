@@ -39,7 +39,11 @@ export function autoCommit(ctx: Context, def: CommandDef): NotCommitted | undefi
   // without it): another strom in the middle of its commit — staged, its log not yet in HEAD — would otherwise be seen
   // half done, its records as edited outside strom (found: a fetch in the foreground ending while one in the
   // background committed its last batch).
-  const blocked = tree.withTreeLock((): NotCommitted | undefined => {
+  // (timed: its check, then git — ctx.clock)
+  let from = 0;
+  let gitFrom = 0;
+  const blocked = ctx.clock.locked<NotCommitted | undefined>((fn) => tree.withTreeLock(fn), "commit", () => {
+    from = performance.now();
     // Incremental gate: records were validated when written; here only what
     // changed since the last commit is checked, so the cost stays flat.
     // open tasks a change of this command leaves to look at again (spec 194, core/taskreview.ts): marked in its commit
@@ -63,6 +67,7 @@ export function autoCommit(ctx: Context, def: CommandDef): NotCommitted | undefi
         problems: errors.map((f) => ({ ...(f.id ? { id: f.id } : {}), ...(f.file ? { file: f.file } : {}), message: f.message })),
       };
     }
+    gitFrom = performance.now();
     // a lock of git's index a git that ended mid-way left (K072: a commit killed with the command that ran it): taken
     // away, and what strom sealed and that write never committed taken with this commit — the check above found every
     // change sealed — never left for strom repair, which would return it to the sealed state
@@ -93,8 +98,10 @@ export function autoCommit(ctx: Context, def: CommandDef): NotCommitted | undefi
     tree.commit(message, [...written, ...free]);
     return undefined;
   });
+  ctx.clock.add("commit", (gitFrom || performance.now()) - from, "check");
   if (blocked) return blocked;
   tree.markCommitted();
   tree.settle();
+  ctx.clock.add("commit", performance.now() - gitFrom, "git");
   return undefined;
 }

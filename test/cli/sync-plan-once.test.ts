@@ -69,7 +69,12 @@ test("strom sync <file> --apply plans once: nothing written meanwhile, the plan 
     const r = await w.ok(["sync", file, "--apply", "--json"]);
     assert.equal(r.json.plans, 1, r.out);
     assert.match(r.json.input, /^I\d+$/);
-    for (const k of ["read", "plan", "lock", "apply", "settle"]) assert.equal(typeof r.json.phases[k], "number", k);
+    assert.deepEqual(Object.keys(r.json.phases), ["start", "check", "read", "plan", "lock", "apply", "app", "settle", "commit"]);
+    for (const [k, ms] of Object.entries(r.json.phases)) assert.ok(Number.isInteger(ms) && (ms as number) >= 0, `${k} ${ms}`);
+    // its own commit, made after the answer was put together, is in it
+    assert.ok(r.json.phases.commit > 0, JSON.stringify(r.json.phases));
+    assert.deepEqual(Object.keys(r.json.phaseParts.lock), ["check", "write", "commit"]);
+    assert.deepEqual(Object.keys(r.json.phaseParts.commit), ["check", "git"]);
     assert.equal(typeof r.json.planParts.ours, "number");
   } finally {
     w.cleanup();
@@ -102,7 +107,7 @@ test("a send written at once is counted by its writer: /status says no count whi
     let log = "";
     await until("its line", () => /send R\S+ [\d.]+ MB: /.test((log = liveLog(w))));
     const line = log.split("\n").find((l) => /send R\S+ [\d.]+ MB: /.test(l))!;
-    assert.match(line, /body [\d.]+ s, decode [\d.]+ s, undone [\d.]+ s, known ids\+file [\d.]+ s, writer [\d.]+ s \(read [\d.]+ s, plan [\d.]+ s \(ours [\d.]+ s.*\), plans 2, lock [\d.]+ s, apply [\d.]+ s, settle [\d.]+ s\), files by reference 0, excerpts without FILE 0, with data 0, answered 200 at [\d.]+ s$/, line);
+    assert.match(line, /body [\d.]+ s, decode [\d.]+ s, undone [\d.]+ s, known ids\+file [\d.]+ s, writer [\d.]+ s \(start [\d.]+ s, check [\d.]+ s, read [\d.]+ s, plan [\d.]+ s \(ours [\d.]+ s.*\), plans 2, lock [\d.]+ s \(check [\d.]+ s, plan [\d.]+ s, write [\d.]+ s, commit [\d.]+ s\), apply [\d.]+ s, app [\d.]+ s, settle [\d.]+ s, commit [\d.]+ s \(check [\d.]+ s, git [\d.]+ s\), other [\d.]+ s\), files by reference 0, excerpts without FILE 0, with data 0, answered 200 at [\d.]+ s$/, line);
     for (const name of ["Lhot", "Vojtěch", "Žofie", "Ludmila", "P000"]) assert.ok(!log.includes(name), `${name} in live.log`);
   } finally {
     await w.ok(["live", "stop"]);

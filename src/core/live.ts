@@ -1590,6 +1590,7 @@ import { PLACE_FLAGS, PLACE_TAKES, REQUEST_MAX } from "./placeid.ts";
 import { placesView, placeView, queueView } from "./placesview.ts";
 import { decodeGedcom, looksLikeGedcom } from "../gedcom/encoding.ts";
 import { utf8Env } from "./utf8env.ts";
+import { WRITE_PHASES } from "./writeclock.ts";
 
 export interface LiveInfo {
   port: number;
@@ -6655,6 +6656,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     /** Its writer's run (ms), and the phases it said (strom sync --json). */
     child?: number;
     phases?: Record<string, number>;
+    phaseParts?: Record<string, Record<string, number>>;
     plans?: number;
     planParts?: PlanTimes;
     answer?: { code: number; at: number };
@@ -6666,6 +6668,17 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   const secs = (ms: number | undefined) => (!ms ? "0 s" : ms < 1000 ? `${(ms / 1000).toFixed(2)} s` : `${(ms / 1000).toFixed(1)} s`);
   const parts = (p: PlanTimes | undefined) =>
     p && Object.keys(p).length ? ` (${PLAN_PARTS.filter((k) => p[k] !== undefined).map((k) => `${k} ${secs(p[k])}`).join(", ")})` : "";
+  /** Its writer's phases in their order (core/writeclock.ts), and what of its run none of them is (`other`). */
+  const writerSaid = (c: SendClock) => {
+    if (!c.phases) return "";
+    const said = WRITE_PHASES.filter((k) => c.phases![k] !== undefined).map((k) => {
+      const of = Object.entries(c.phaseParts?.[k] ?? {}).map(([p, ms]) => `${p} ${secs(ms)}`);
+      const its = k === "plan" ? `${parts(c.planParts)}, plans ${c.plans ?? 0}` : of.length ? ` (${of.join(", ")})` : "";
+      return `${k} ${secs(c.phases![k])}${its}`;
+    });
+    const known = WRITE_PHASES.reduce((n, k) => n + (c.phases![k] ?? 0), 0);
+    return ` (${said.join(", ")}, other ${secs(Math.max(0, (c.child ?? 0) - known))})`;
+  };
   const noteSend = (c: SendClock) => {
     if (c.said || c.writing) return;
     c.said = true;
@@ -6676,7 +6689,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       c.got?.ids !== undefined ? `known ids+file ${secs(c.got.ids)}` : undefined,
       c.got?.plan !== undefined ? `plan ${secs(c.got.plan)}${parts(c.got.planParts)}` : undefined,
       c.child !== undefined
-        ? `writer ${secs(c.child)}${c.phases ? ` (read ${secs(c.phases.read)}, plan ${secs(c.phases.plan)}${parts(c.planParts)}, plans ${c.plans ?? 0}, lock ${secs(c.phases.lock)}, apply ${secs(c.phases.apply)}, settle ${secs(c.phases.settle)})` : ""}`
+        ? `writer ${secs(c.child)}${writerSaid(c)}`
         : undefined,
       c.media ? `files by reference ${c.media.dataRefs}, excerpts without FILE ${c.media.excerptsWithoutFile}, with data ${c.media.withData}` : undefined,
       c.answer ? `answered ${c.answer.code} at ${secs(c.answer.at)}` : "answered before",
@@ -6769,13 +6782,13 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     child.on("close", (code) => {
       clearTimeout(timer);
       clock.child = performance.now() - started;
-      let data: { input?: string | null; changes?: Change[]; message?: string; code?: string; params?: Record<string, string>; skipped?: Skipped[]; applied?: { do: string; id: string; before?: unknown }[]; media?: MediaWritten[]; removed?: SyncRemoved[]; waiting?: string[]; keptByDecision?: string[]; missing?: { id: string; count: number; of: number }; retracted?: string[]; appNotWritten?: NotWritten[]; phases?: Record<string, number>; plans?: number; planParts?: PlanTimes } = {};
+      let data: { input?: string | null; changes?: Change[]; message?: string; code?: string; params?: Record<string, string>; skipped?: Skipped[]; applied?: { do: string; id: string; before?: unknown }[]; media?: MediaWritten[]; removed?: SyncRemoved[]; waiting?: string[]; keptByDecision?: string[]; missing?: { id: string; count: number; of: number }; retracted?: string[]; appNotWritten?: NotWritten[]; phases?: Record<string, number>; phaseParts?: Record<string, Record<string, number>>; plans?: number; planParts?: PlanTimes } = {};
       try {
         data = JSON.parse(out) as typeof data;
       } catch {
         // said by the exit code
       }
-      if (data.phases) Object.assign(clock, { phases: data.phases, plans: data.plans, planParts: data.planParts });
+      if (data.phases) Object.assign(clock, { phases: data.phases, phaseParts: data.phaseParts, plans: data.plans, planParts: data.planParts });
       const why = data.message ?? err.trim().split("\n").find((l) => l.startsWith("error:"))?.slice(6).trim() ?? "the send was not written";
       // the research busy: tried again a while later (the app keeps following it as pending)
       const busy = code === EXIT.locked;

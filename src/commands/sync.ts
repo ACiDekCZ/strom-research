@@ -34,6 +34,7 @@ import { answerMissing, missingAsked, missingItems, undoMissing } from "../core/
 import { answerOwn, applySendImport, backupBeforeSendImport, importAnswered, sendInput, sendPlan, undoSendImport, type SendPlan, type SendValue } from "../core/sendimport.ts";
 import { displayName } from "../core/people.ts";
 import { idOrder } from "../core/idorder.ts";
+import type { WritePhase } from "../core/writeclock.ts";
 
 /**
  * What was written, line by line (the operations' summaries, in English — for an agent or a script); a person at the
@@ -664,19 +665,13 @@ register(
         return { text: ui(lang, "ui.sync.again", { input: before.id }), data: { input: before.id, changes: [], plans: 0 } };
       }
       // where the time goes (ms; the bridge's line in live.log): the file read, planned (each time), the lock waited
-      // for, written, the send settled — planned once: again under the lock only when the research changed meanwhile
-      const phases = { read: 0, plan: 0, lock: 0, apply: 0, settle: 0 };
+      // for, written, what only the app keeps, the send settled; the start, the check of the data and the commit are
+      // cli/main.ts's, into the same clock — planned once: again under the lock only when the research changed meanwhile
+      const clock = ctx.clock;
       const planParts: PlanTimes = {};
       let plans = 0;
-      const clocked = <T>(phase: keyof typeof phases, fn: () => T): T => {
-        const from = performance.now();
-        try {
-          return fn();
-        } finally {
-          phases[phase] += performance.now() - from;
-        }
-      };
-      const timing = () => ({ phases: Object.fromEntries(Object.entries(phases).map(([k, v]) => [k, Math.round(v)])), plans, planParts: Object.fromEntries(Object.entries(planParts).map(([k, v]) => [k, Math.round(v ?? 0)])) });
+      const clocked = <T>(phase: WritePhase, fn: () => T): T => clock.time(phase, fn);
+      const timing = () => ({ phases: clock.phases, phaseParts: clock.parts, plans, planParts: Object.fromEntries(Object.entries(planParts).map(([k, v]) => [k, Math.round(v ?? 0)])) });
       // the research as the plan finds it: the same under the lock, and the plan holds (nothing written between)
       const planned = writes ? planState(tree) : undefined;
       tell?.("reading");
@@ -693,7 +688,7 @@ register(
       // the app said it sends every file of its tree (POST /sync?media=app): a place of one it was given and no longer has goes
       const mediaApp = !!receivedOf(tree.root, file)?.mediaApp;
       // a portrait's kind an earlier send took off (the app keeps none of a portrait, 2. 12.): back before it is planned
-      if (writes && sent) tree.withTreeLock(() => mendPortraitKinds(tree));
+      if (writes && sent) clock.locked((fn) => tree.withTreeLock(fn), "plan", () => clocked("app", () => mendPortraitKinds(tree)));
       const plan = clocked("plan", () => planSync(tree, incoming, edits, { force: !!opts.force, sent, mediaApp, times: planParts }));
       plans++;
       // what the plan read is that very state (another strom may have committed, or written and taken back, while it read)
@@ -714,7 +709,7 @@ register(
       }
       // a send of the app that brings nothing the research has not: nothing waits of it any more
       if (writes && !plan.changes.length) {
-        takeApp(incoming);
+        clocked("app", () => takeApp(incoming));
         clocked("settle", () => settleReceived(tree.root, file, { state: "nothing", ...(appLeft.length ? { notWritten: appLeft } : {}), waiting: plan.waiting, keptByDecision: plan.decided, missing: plan.missing?.people.length ? plan.missing.was : undefined }));
       }
       if (!opts.apply || !plan.changes.length || tree.dryRun) {
@@ -731,9 +726,7 @@ register(
       let proposed: SyncProposal[] = [];
       let retracted: string[] = [];
       let written: Plan = plan;
-      const waited = performance.now();
-      tree.withTreeLock(() => {
-        phases.lock += performance.now() - waited;
+      clock.locked<void>((fn) => tree.withTreeLock(fn), "write", () => {
         // what another process wrote meanwhile counts: the changes again, now that the tree is ours — the ones picked by
         // number must be the ones shown; all of them are what the file brings now. Nothing written meanwhile (the same
         // commit, nothing of data/ or strom.json apart from it): the plan made holds, with the file as it planned it
@@ -741,13 +734,13 @@ register(
         const now1 = held ? incoming : clocked("read", () => readTreeFile(file, tree.config.lang, { media: reading }));
         const fresh = held ? plan : clocked("plan", () => planSync(tree, now1, edits as "conflict" | "user", { force: !!opts.force, sent, mediaApp, times: planParts }));
         if (!held) plans++;
-        const applyFrom = performance.now();
+        let applyFrom = performance.now();
         if (only && (fresh.changes.length !== plan.changes.length || fresh.changes.some((c, i) => c.kind !== plan.changes[i]!.kind || c.person !== plan.changes[i]!.person)))
           throw new UsageError("the research changed while this was shown — look again", { hint: `strom sync ${args[0] ?? file}` });
         written = fresh;
         // nothing to write (only what is said): no input, no commit — a send of the app brought nothing new
         // (a question to the person is written: its task — core/shorternote.ts)
-        if (!fresh.changes.some((c) => (only ? only.has(c.n) : c.action !== "pick") && (c.action !== "report" || asksPerson(c)))) return takeApp(now1);
+        if (!fresh.changes.some((c) => (only ? only.has(c.n) : c.action !== "pick") && (c.action !== "report" || asksPerson(c)))) return clocked("app", () => takeApp(now1));
         const id = tree.peekId("I");
         // the device of the app that sent it (spec 094): named on every operation the send writes, and on its input
         if (now1.client) tree.via = now1.client;
@@ -802,7 +795,9 @@ register(
         skipped = left;
         proposed = open ?? [];
         retracted = gone ?? [];
-        takeApp(now1, done);
+        clock.add("apply", performance.now() - applyFrom);
+        clocked("app", () => takeApp(now1, done));
+        applyFrom = performance.now();
         // many people missing at once: the one question of them all is this send's, in the place of the one that waited
         const missing = missingWritten(fresh, only);
         input = update<SyncInput>(tree, made.id, "input", (i) => ({ ...i, source: source.id, sync: { ...(fresh.head ? { head: fresh.head } : {}), edits: edits as "conflict" | "user", applied: done, ...(asked ? { asked } : {}), ...(now1.client ? { client: now1.client } : {}), ...(missing?.people.length ? { missing: { of: missing.of, people: missing.people } } : {}) } }), {
@@ -813,7 +808,7 @@ register(
           update<SyncInput>(tree, missing.was, "input", (i) => ({ ...i, sync: { ...i.sync!, missing: { ...i.sync!.missing!, closed: made.id } } }), { op: "input.missing", summary: `${missing.was} its question of ${missing.people.length ? "the people missing" : "those missing"} now with ${made.id}` });
         // a fact the sync brought with its original cited: queued to be verified against it (core/verify.ts)
         if (changes) queueVerify(tree);
-        phases.apply += performance.now() - applyFrom;
+        clock.add("apply", performance.now() - applyFrom);
       });
       if (!input) {
         clocked("settle", () => settleReceived(tree.root, file, { state: "nothing", kept: written.changes.filter((c) => c.kept).length, notWritten: [...notWrittenList(written.changes), ...appLeft], skipped, unwritten: unwrittenOf(written.changes, skipped, []), waiting: written.waiting, keptByDecision: written.decided, missing: written.missing?.people.length ? written.missing.was : undefined }));

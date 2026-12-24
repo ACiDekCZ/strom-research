@@ -31,6 +31,7 @@ import { updateChannel } from "../core/update.ts";
 import { stateOf, treeAgentHere } from "../core/state.ts";
 import { canShowDialog, systemDialog, WAIT_SECONDS, type ChoiceText, type DialogText } from "../core/dialog.ts";
 import { UI, ui, type UIKey } from "./ui.ts";
+import { WriteClock } from "../core/writeclock.ts";
 import { DEFAULT_LIMIT } from "./format.ts";
 import { crumbLine, line, optionLines, PLAIN, saidLines, shortLabel, type Option, type Style } from "./screen.ts";
 
@@ -143,6 +144,8 @@ export class Context {
    * (1216: strom session close held the research 48–79 s with its tidy, a frame drawn in the app waited for it).
    */
   readonly afterLock: (() => void)[] = [];
+  /** Where the time of a writing command goes (strom sync --json `phases`, the bridge's line of a send). */
+  readonly clock = new WriteClock();
   /** What a writing command keeps beside the research once its commit is made, the tree's lock still held (strom input save: what a write of the app's did, by its id). */
   readonly afterCommit: (() => void)[] = [];
   /** The way to the screen shown now (Strom › Settings › Maintenance): pushed by within(). */
