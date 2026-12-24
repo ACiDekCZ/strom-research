@@ -9,33 +9,46 @@ The changes of each version in short. The full notes and the install lines are o
 
 *In preparation: the betas up to 1.47.0-beta.1. The section is complete with the release.*
 
-- **The agent decides the tasks to look at again:** when a change of the tree may have left a task without sense,
-  the agent now keeps, rewords, drops or merges it itself and nothing waits. Each decision is marked as the agent's
-  with its reason and can be undone, in `strom task list --review` and in the Strom app. The person still decides
-  their own tasks, those the agent is not sure of, those whose decision they took back, and proposals already
-  waiting; a decision of the person is never changed.
-- **One setting for both:** *Who decides hypotheses and tasks to look at again*. **A choice made earlier for the
-  hypotheses now holds for the tasks too**; where nothing was chosen, the agent decides. The person decides both
-  after `strom config set hypotheses.decide person`, and the proposals wait in What waits as before.
-- **No task left outside the queue:** when the agent decides, `strom run` looks again even at one or two such tasks
-  once the queue has nothing else, never over and over.
-- **Edits from the Strom app no longer fail:** a send ended with an error when a question about a deleted fact was
-  waiting and the person it belongs to had meanwhile been joined into another in the app, or deleted. The edits now
-  arrive.
-- **People joined in the Strom app, and Undo:** a source of a fact both people have stays with it. After Undo, what a
-  fact got only by the joining goes again, and a fact edited before it is as it was. A deleted list put back comes
-  back too. A fact deleted while its edit still waits for an answer gives one question, not two, and a question about
-  a fact's house closes itself when the app has the research's value again.
-- **Files saved by hand:** `strom task manual` lists the tasks that wait for a file saved from a website: the link, the
-  folder, the numbers of the images and what is saved already (`--short`: one row a task).
-- **Working alone, from the app too:** `strom config set run.gate off` switches the condition of working alone off
-  for good: work started from the Strom app begins at once, with nothing watching what the agent uses up. Only a person
-  sets it, in the terminal; `strom config unset run.gate` takes it back. A gate never set is asked about as before.
-  A link of the Strom app opens the terminal, which says how many runs of a tree go
-  at once now and asks before it allows more. A phone or an agent never raises the number.
-- **Smaller fixes:** a check of `strom doctor` that fails is reported and the others go on; lists keep the order of
-  their numbers past 9999; `strom run` says what goes on after a session ends (the GEDCOM file, the history, the
-  tidying); on macOS strom recognizes a folder with an accent in its name also when the system gives it no language.
+- **The agent decides the tasks to look at again:** when a change of the tree may have left a task without sense, the
+  agent now keeps, rewords, drops or merges it itself, with its reason, and every such decision can be undone, in
+  `strom task list --review` and in the Strom app. The person still decides their own tasks, those the agent is not
+  sure of and proposals already waiting. *Who decides hypotheses and tasks to look at again* is one setting: **a
+  choice made earlier for the hypotheses now holds for the tasks too**; `strom config set hypotheses.decide person`
+  gives both to the person. `strom run` looks at even one or two such tasks once the queue has nothing else, and a
+  task is no longer marked once the person is back in the tree or the question open again.
+- **A second reader of the scans:** another agent or model reads the images a second time, blind, and strom compares
+  the two readings at the words and dates the facts stand on; where they differ, it shows both and how to record the
+  conflict. Every entry a fact is written from (`always`), or only where the first reading leaves a doubt (`smart`:
+  fewer readings, but not every error is found). Off by default; only a person turns it on, with `strom agents
+  second`, in the setup or in the Strom app, as it works on the subscription or credit of its account. `strom
+  readings` says who read each image, and `strom readings again` makes tasks of the entries only one reader has read.
+- **Many people missing from a file of the Strom app:** when over ten people and over a tenth of the tree are missing
+  at once, one question asks about all of them, not one about each: keep them all, or go through them one by one.
+  Nothing is taken away before the answer, and the answer can be undone (`strom sync missing`). A person missing no
+  longer brings questions about the parents of their children.
+- **Edits from the Strom app:** a send no longer fails when a question about a deleted fact waits and its person was
+  meanwhile joined into another in the app, or deleted. When people are joined, a source of a fact both have stays
+  with it; Undo takes away only what the joining gave, and a deleted list put back comes back too. A fact deleted
+  while its edit still waits for an answer gives one question, not two, and a question about a fact's house closes
+  itself when the app has the research's value again.
+- **Many files at once, and files saved by hand:** the proposals of a sort accepted together in the Strom app are
+  saved in one write, in seconds instead of minutes; a file that cannot be saved says why, and the others are saved
+  (`strom input save` in the terminal). `strom task manual` lists the tasks that wait for a file saved from a website:
+  the link, the folder, the numbers of the images and what is saved already; `--all` adds the other waiting tasks
+  (sites with no folder, letters, the family), with what is known and how the answer is written.
+- **The lines first:** tasks off the lines come after the lines' work in What waits, with the reason the queue gives,
+  and are counted apart ("Waiting: 5 + 2 off the lines"). The main person of the tree is now the one the most lines
+  lead to, so a line outside the family no longer moves it; when it changes, strom says so.
+- **Working alone, from the app too:** `strom config set run.gate off` switches the condition of working alone off for
+  good: work started from the Strom app begins at once, with nothing watching what the agent uses up. Only a person
+  sets it, in the terminal; `strom config unset run.gate` takes it back. A gate never set is asked about as before. A
+  link of the Strom app opens the terminal, which says how many runs of a tree go at once now and asks before it
+  allows more. A phone or an agent never raises the number.
+- **Smaller fixes:** a command that writes no longer fails now and then while a reader of scans beside it writes its
+  report; a slow archive is waited for while it sends, and an image cut short is asked for once more; a check of
+  `strom doctor` that fails is reported and the others go on; lists keep the order of their numbers past 9999; `strom
+  run` says what goes on after a session ends; `live.log` says where the time of a send went; on macOS strom
+  recognizes a folder with an accent in its name also when the system gives it no language.
 
 ## 1.46.0
 

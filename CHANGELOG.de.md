@@ -10,38 +10,54 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 *In Vorbereitung: die Betas bis 1.47.0-beta.1. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Über Aufgaben zur erneuten Prüfung entscheidet der Agent:** Hat eine Änderung im Stammbaum einer Aufgabe
-  vielleicht den Sinn genommen, behält, formuliert um, verwirft oder führt der Agent sie jetzt selbst zusammen, und
-  nichts wartet. Jede Entscheidung ist als die des Agenten gekennzeichnet, hat einen Grund und lässt sich
-  zurücknehmen, in `strom task list --review` und in der Strom-App. Der Mensch entscheidet weiter über eigene
-  Aufgaben, über die, bei denen der Agent unsicher ist, über die mit zurückgenommener Entscheidung und über bereits
-  wartende Vorschläge; eine Entscheidung des Menschen wird nie geändert.
-- **Eine Einstellung für beides:** *Wer entscheidet Hypothesen und Aufgaben zur erneuten Prüfung*. **Eine frühere
-  Wahl für die Hypothesen gilt jetzt auch für die Aufgaben**; wo nichts gewählt wurde, entscheidet der Agent. Nach
-  `strom config set hypotheses.decide person` entscheidet beides der Mensch, und die Vorschläge warten wie bisher
-  unter „Was wartet“.
-- **Keine Aufgabe bleibt außerhalb der Warteschlange:** Entscheidet der Agent, prüft `strom run` auch eine oder zwei
-  solche Aufgaben, sobald die Warteschlange sonst leer ist, und nie immer wieder.
-- **Änderungen aus der Strom-App scheitern nicht mehr:** Das Senden endete mit einem Fehler, wenn eine Frage zu einer
-  gelöschten Angabe wartete und die Person, zu der sie gehört, in der App inzwischen mit einer anderen
-  zusammengeführt oder gelöscht wurde. Die Änderungen kommen jetzt an.
-- **In der Strom-App zusammengeführte Personen und Rückgängig:** Die Quelle einer Angabe, die beide Personen haben,
-  bleibt bei ihr. Nach Rückgängig geht wieder, was eine Angabe nur durch das Zusammenführen bekam, und eine vorher
-  bearbeitete Angabe ist, wie sie war. Auch eine gelöschte und wiederhergestellte Liste kommt zurück. Eine Angabe,
-  die gelöscht wird, während ihre Bearbeitung noch auf Antwort wartet, ergibt eine Frage statt zwei, und die Frage zum
-  Haus einer Angabe schließt sich selbst, wenn die App wieder den Wert der Forschung hat.
-- **Von Hand gespeicherte Dateien:** `strom task manual` listet die Aufgaben auf, die auf eine von einer Website
-  gespeicherte Datei warten: Link, Ordner, Bildnummern und was schon gespeichert ist (`--short`: eine Zeile je
-  Aufgabe).
-- **Selbstständige Arbeit, auch aus der App:** `strom config set run.gate off` schaltet die Bedingung der selbstständigen
-  Arbeit dauerhaft aus: Aus der Strom-App gestartete Arbeit beginnt sofort, und nichts überwacht den Verbrauch des
-  Agenten. Festlegen kann das nur ein Mensch im Terminal; zurück führt `strom config unset run.gate`. Nach einer nicht
-  festgelegten Bedingung wird wie bisher gefragt.
-  Ein Link der Strom-App öffnet das Terminal, das die jetzige Zahl der Läufe
-  eines Stammbaums nennt und vor einer Erhöhung fragt. Ein Telefon oder ein Agent erhöht die Zahl nie.
-- **Kleinere Korrekturen:** Eine Prüfung von `strom doctor`, die fehlschlägt, wird gemeldet und die anderen laufen
-  weiter; Listen behalten die Reihenfolge ihrer Nummern auch über 9999; `strom run` sagt nach dem Ende einer Sitzung,
-  was noch läuft (die GEDCOM-Datei, der Verlauf, das Aufräumen); unter macOS erkennt strom einen Ordner mit Akzenten
-  im Namen auch dann, wenn das System keine Sprache vorgibt.
+  vielleicht den Sinn genommen, behält, formuliert um, verwirft oder führt der Agent sie jetzt selbst zusammen, mit
+  Begründung, und jede solche Entscheidung lässt sich zurücknehmen, in `strom task list --review` und in der
+  Strom-App. Der Mensch entscheidet weiter über eigene Aufgaben, über die, bei denen der Agent unsicher ist, und über
+  bereits wartende Vorschläge. *Wer entscheidet Hypothesen und Aufgaben zur erneuten Prüfung* ist eine Einstellung:
+  **Eine frühere Wahl für die Hypothesen gilt jetzt auch für die Aufgaben**; nach `strom config set hypotheses.decide
+  person` entscheidet beides der Mensch. `strom run` prüft auch eine oder zwei solche Aufgaben, sobald die
+  Warteschlange sonst leer ist, und die Markierung verschwindet, wenn die Person wieder im Stammbaum oder die Frage
+  wieder offen ist.
+- **Ein zweiter Leser der Scans:** Ein anderer Agent oder ein anderes Modell liest die Bilder ein zweites Mal, blind,
+  und strom vergleicht beide Lesungen bei den Wörtern und Daten, auf denen die Angaben beruhen; wo sie abweichen,
+  zeigt es beide und wie der Widerspruch eingetragen wird. Entweder jeden Eintrag, aus dem eine Angabe geschrieben
+  wird (`always`), oder nur dort, wo die erste Lesung einen Zweifel lässt (`smart`: weniger Lesungen, aber nicht jeder
+  Fehler wird gefunden). Standardmäßig aus; einschalten kann ihn nur ein Mensch, mit `strom agents second`, in der
+  Einrichtung oder in der Strom-App, denn er arbeitet auf das Abonnement oder Guthaben seines Kontos. `strom readings`
+  sagt, wer welches Bild gelesen hat, und `strom readings again` legt Aufgaben für die Einträge an, die nur ein Leser
+  gelesen hat.
+- **Viele fehlende Personen in einer Datei der Strom-App:** Fehlen auf einmal über zehn Personen und über ein Zehntel
+  des Stammbaums, gibt es eine Frage zu allen statt einer je Person: alle behalten oder einzeln durchgehen. Vor der
+  Antwort wird nichts entfernt, und die Antwort lässt sich zurücknehmen (`strom sync missing`). Eine fehlende Person
+  führt nicht mehr zu Fragen nach den Eltern ihrer Kinder.
+- **Änderungen aus der Strom-App:** Das Senden scheitert nicht mehr, wenn eine Frage zu einer gelöschten Angabe wartet
+  und deren Person in der App inzwischen mit einer anderen zusammengeführt oder gelöscht wurde. Beim Zusammenführen
+  bleibt die Quelle einer Angabe, die beide Personen haben, bei ihr; Rückgängig nimmt nur weg, was das Zusammenführen
+  brachte, und auch eine gelöschte und wiederhergestellte Liste kommt zurück. Eine Angabe, die gelöscht wird, während
+  ihre Bearbeitung noch auf Antwort wartet, ergibt eine Frage statt zwei, und die Frage zum Haus einer Angabe schließt
+  sich selbst, wenn die App wieder den Wert der Forschung hat.
+- **Viele Dateien auf einmal und von Hand gespeicherte Dateien:** In der Strom-App gemeinsam angenommene Vorschläge
+  einer Sortierung werden in einem Schritt gespeichert, in Sekunden statt Minuten; eine Datei, die sich nicht
+  speichern lässt, nennt den Grund, und die anderen werden gespeichert (im Terminal `strom input save`). `strom task
+  manual` listet die Aufgaben auf, die auf eine von einer Website gespeicherte Datei warten: Link, Ordner, Bildnummern
+  und was schon gespeichert ist; `--all` zeigt auch die übrigen wartenden Aufgaben (Websites ohne Ordner, Briefe,
+  Familie) mit dem, was bekannt ist, und wie die Antwort eingetragen wird.
+- **Zuerst die Linien:** Aufgaben außerhalb der Linien stehen unter „Was wartet“ nach der Arbeit an den Linien, mit
+  dem Grund aus der Warteschlange, und werden getrennt gezählt („Wartet: 5 + 2 außerhalb der Linien“). Hauptperson des
+  Stammbaums ist jetzt die Person, zu der die meisten Linien führen; eine Linie außerhalb der Familie ändert sie nicht
+  mehr, und wenn sie wechselt, sagt strom es.
+- **Selbstständige Arbeit, auch aus der App:** `strom config set run.gate off` schaltet die Bedingung der
+  selbstständigen Arbeit dauerhaft aus: Aus der Strom-App gestartete Arbeit beginnt sofort, und nichts überwacht den
+  Verbrauch des Agenten. Festlegen kann das nur ein Mensch im Terminal; zurück führt `strom config unset run.gate`.
+  Nach einer nicht festgelegten Bedingung wird wie bisher gefragt. Ein Link der Strom-App öffnet das Terminal, das die
+  jetzige Zahl der Läufe eines Stammbaums nennt und vor einer Erhöhung fragt. Ein Telefon oder ein Agent erhöht die
+  Zahl nie.
+- **Kleinere Korrekturen:** Ein schreibender Befehl scheitert nicht mehr gelegentlich, während daneben ein Leser der
+  Scans seinen Bericht schreibt; auf ein langsames Archiv wird gewartet, solange es sendet, und ein abgeschnittenes
+  Bild wird noch einmal angefordert; eine Prüfung von `strom doctor`, die fehlschlägt, wird gemeldet und die anderen
+  laufen weiter; Listen behalten die Reihenfolge ihrer Nummern auch über 9999; `strom run` sagt nach dem Ende einer
+  Sitzung, was noch läuft; `live.log` sagt, wohin die Zeit eines Sendens ging; unter macOS erkennt strom einen Ordner
+  mit Akzenten im Namen auch dann, wenn das System keine Sprache vorgibt.
 
 ## 1.46.0
 

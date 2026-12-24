@@ -9,35 +9,48 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 *W przygotowaniu: bety do 1.47.0-beta.1. Sekcja będzie kompletna z wydaniem.*
 
-- **O zadaniach do ponownej oceny decyduje agent:** gdy zmiana w drzewie mogła odebrać zadaniu sens, agent sam
-  je teraz zostawia, przeformułowuje, porzuca lub scala i nic nie czeka. Każda decyzja jest oznaczona jako decyzja
-  agenta, ma powód i można ją cofnąć, w `strom task list --review` i w aplikacji Strom. Człowiek nadal decyduje o
-  własnych zadaniach, o tych, których agent nie jest pewny, o tych z cofniętą decyzją agenta i o propozycjach, które
-  już czekają; decyzja człowieka nigdy nie jest zmieniana.
-- **Jedno ustawienie dla obu:** *Kto rozstrzyga hipotezy i zadania do ponownej oceny*. **Wcześniejszy wybór dla
-  hipotez obowiązuje teraz także dla zadań**; gdzie nic nie wybrano, rozstrzyga agent. Po
-  `strom config set hypotheses.decide person` jedno i drugie rozstrzyga człowiek, a propozycje czekają w „Co czeka”
-  jak dotąd.
-- **Żadne zadanie nie zostaje poza kolejką:** gdy decyduje agent, `strom run` rozważa także jedno lub dwa takie
-  zadania, gdy w kolejce nie ma nic innego, i nigdy w kółko.
-- **Wysyłanie zmian z aplikacji Strom nie kończy się już błędem:** zdarzało się to, gdy czekało pytanie o usunięty
-  fakt, a osobę, do której należy, w międzyczasie połączono w aplikacji z inną lub usunięto. Zmiany trafiają teraz
-  do badania.
-- **Osoby połączone w aplikacji Strom i Cofnij:** źródło faktu, który mają obie osoby, przy nim zostaje. Po cofnięciu
-  znika to, co fakt zyskał tylko przez połączenie, a fakt zmieniony przed nim jest taki, jak był. Wraca też lista
-  usunięta i przywrócona. Fakt usunięty, gdy jego zmiana jeszcze czeka na odpowiedź, daje jedno pytanie zamiast
-  dwóch, a pytanie o dom przy fakcie zamyka się samo, gdy aplikacja ma znowu wartość z badania.
-- **Pliki zapisywane ręcznie:** `strom task manual` wypisuje zadania, które czekają na plik zapisany ze strony
-  internetowej: link, folder, numery obrazów i to, co już zapisano (`--short`: jeden wiersz na zadanie).
-- **Samodzielna praca, także z aplikacji:** `strom config set run.gate off` wyłącza na stałe warunek samodzielnej pracy: praca
-  uruchomiona z aplikacji Strom zaczyna się od razu, a zużycia agenta nic nie pilnuje. Ustawić to może tylko człowiek
-  w terminalu; powrót: `strom config unset run.gate`. O nieustawiony warunek strom pyta jak dotąd.
-  Odnośnik z aplikacji otwiera terminal, który podaje, ile przebiegów
-  jednego drzewa może teraz działać naraz, i pyta przed zwiększeniem. Telefon ani agent nigdy nie zwiększa tej liczby.
-- **Drobne poprawki:** kontrola w `strom doctor`, która się nie powiedzie, jest zgłaszana, a pozostałe działają dalej;
-  listy zachowują kolejność numerów także powyżej 9999; `strom run` po zakończeniu sesji mówi, co jeszcze trwa (plik
-  GEDCOM, historia, porządkowanie); w systemie macOS strom rozpoznaje folder ze znakami diakrytycznymi w nazwie także
-  wtedy, gdy system nie podaje języka.
+- **O zadaniach do ponownej oceny decyduje agent:** gdy zmiana w drzewie mogła odebrać zadaniu sens, agent sam je
+  teraz zostawia, przeformułowuje, porzuca lub scala, podaje powód, a każdą taką decyzję można cofnąć, w `strom task
+  list --review` i w aplikacji Strom. Człowiek nadal decyduje o własnych zadaniach, o tych, których agent nie jest
+  pewny, i o propozycjach, które już czekają. *Kto rozstrzyga hipotezy i zadania do ponownej oceny* to jedno
+  ustawienie: **wcześniejszy wybór dla hipotez obowiązuje teraz także dla zadań**; po `strom config set
+  hypotheses.decide person` jedno i drugie rozstrzyga człowiek. `strom run` rozważa także jedno lub dwa takie zadania,
+  gdy w kolejce nie ma nic innego, a oznaczenie znika, gdy osoba wraca do drzewa albo pytanie jest znowu otwarte.
+- **Drugi czytelnik skanów:** inny agent lub model czyta obrazy po raz drugi, w ciemno, a strom porównuje oba odczyty
+  w słowach i datach, na których opierają się fakty; gdzie się różnią, pokazuje oba i sposób zapisania sprzeczności.
+  Albo każdy wpis, z którego zapisywany jest fakt (`always`), albo tylko te, przy których pierwszy odczyt zostawia
+  wątpliwość (`smart`: mniej odczytów, ale nie każdy błąd zostanie znaleziony). Domyślnie wyłączony; włączyć go może
+  tylko człowiek, poleceniem `strom agents second`, w kreatorze ustawień lub w aplikacji Strom, bo pracuje na
+  subskrypcji lub kredycie swojego konta. `strom readings` mówi, kto czytał który obraz, a `strom readings again`
+  tworzy zadania dla wpisów, które czytał tylko jeden czytelnik.
+- **Wiele osób brakujących w pliku z aplikacji Strom:** gdy brakuje naraz ponad dziesięciu osób i ponad jednej
+  dziesiątej drzewa, pojawia się jedno pytanie o wszystkie zamiast pytania o każdą z nich: zostawić wszystkie albo
+  przejrzeć pojedynczo. Przed odpowiedzią nic nie znika, a odpowiedź można cofnąć (`strom sync missing`). Brakująca
+  osoba nie wywołuje już pytań o rodziców swoich dzieci.
+- **Zmiany z aplikacji Strom:** wysyłanie nie kończy się już błędem, gdy czeka pytanie o usunięty fakt, a jego osobę w
+  międzyczasie połączono w aplikacji z inną lub usunięto. Przy łączeniu osób źródło faktu, który mają obie, przy nim
+  zostaje; cofnięcie zabiera tylko to, co dało połączenie, a lista usunięta i przywrócona też wraca. Fakt usunięty,
+  gdy jego zmiana jeszcze czeka na odpowiedź, daje jedno pytanie zamiast dwóch, a pytanie o dom przy fakcie zamyka się
+  samo, gdy aplikacja ma znowu wartość z badania.
+- **Wiele plików naraz i pliki zapisywane ręcznie:** propozycje sortowania przyjęte razem w aplikacji Strom zapisują
+  się jednym zapisem, w sekundy zamiast minut; plik, którego nie da się zapisać, podaje powód, a pozostałe są
+  zapisywane (w terminalu `strom input save`). `strom task manual` wypisuje zadania, które czekają na plik zapisany ze
+  strony internetowej: link, folder, numery obrazów i to, co już zapisano; `--all` pokazuje też pozostałe czekające
+  zadania (strony bez folderu, listy, rodzinę) z tym, co wiadomo i jak zapisać odpowiedź.
+- **Najpierw linie:** zadania poza liniami stoją w „Co czeka” po pracy nad liniami, z powodem takim jak w kolejce, i
+  są liczone osobno („Czeka: 5 + 2 poza liniami”). Główną osobą drzewa jest teraz ta, do której prowadzi najwięcej
+  linii, więc linia spoza rodziny już jej nie zmienia; gdy się zmieni, strom o tym mówi.
+- **Samodzielna praca, także z aplikacji:** `strom config set run.gate off` wyłącza na stałe warunek samodzielnej
+  pracy: praca uruchomiona z aplikacji Strom zaczyna się od razu, a zużycia agenta nic nie pilnuje. Ustawić to może
+  tylko człowiek w terminalu; powrót: `strom config unset run.gate`. O nieustawiony warunek strom pyta jak dotąd.
+  Odnośnik z aplikacji otwiera terminal, który podaje, ile przebiegów jednego drzewa może teraz działać naraz, i pyta
+  przed zwiększeniem. Telefon ani agent nigdy nie zwiększa tej liczby.
+- **Drobne poprawki:** polecenie zapisujące nie kończy się już czasem błędem, gdy obok czytelnik skanów zapisuje swój
+  raport; na wolne archiwum strom czeka, dopóki ono wysyła, a o ucięty obraz prosi jeszcze raz; kontrola w `strom
+  doctor`, która się nie powiedzie, jest zgłaszana, a pozostałe działają dalej; listy zachowują kolejność numerów
+  także powyżej 9999; `strom run` po zakończeniu sesji mówi, co jeszcze trwa; `live.log` mówi, na co poszedł czas
+  wysyłania; w systemie macOS strom rozpoznaje folder ze znakami diakrytycznymi w nazwie także wtedy, gdy system nie
+  podaje języka.
 
 ## 1.46.0
 

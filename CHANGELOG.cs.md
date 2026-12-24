@@ -10,31 +10,43 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 *Připravuje se: bety do 1.47.0-beta.1. Oddíl bude úplný s vydáním.*
 
 - **Úkoly k přehodnocení rozhoduje agent:** když změna ve stromu mohla úkolu vzít smysl, agent ho teď sám ponechá,
-  přeformuluje, zahodí nebo sloučí a nic nečeká. Každé rozhodnutí je označené jako agentovo, má důvod a jde vrátit,
-  ve `strom task list --review` i v aplikaci Strom. Člověk dál rozhoduje o vlastních úkolech, o těch, kde si agent
-  není jistý, o těch, u kterých rozhodnutí agenta vrátil, a o návrzích, které už čekají; rozhodnutí člověka se nikdy
-  nemění.
-- **Jedno nastavení pro obojí:** *Kdo rozhoduje hypotézy a úkoly k přehodnocení*. **Dřívější volba pro hypotézy teď
-  platí i pro úkoly**; kde nebylo zvoleno nic, rozhoduje agent. Po `strom config set hypotheses.decide person`
-  rozhoduje obojí člověk a návrhy čekají v Co čeká jako dosud.
-- **Žádný úkol nezůstane mimo frontu:** když rozhoduje agent, `strom run` přehodnotí i jeden nebo dva takové úkoly,
-  jakmile ve frontě nic jiného není, a nikdy ne pořád dokola.
-- **Odeslání úprav z aplikace Strom už neskončí chybou:** stávalo se to, když čekala otázka na smazaný údaj a osoba,
-  které údaj patří, se mezitím v aplikaci spojila s jinou nebo smazala. Úpravy se teď do výzkumu dostanou.
-- **Osoby spojené v aplikaci Strom a Zpět:** pramen údaje, který mají obě osoby, u něj zůstane. Po Zpět zase odejde
-  to, co údaj získal jen spojením, a údaj upravený před spojením je, jak byl. Vrátí se i smazaný a obnovený seznam.
-  Údaj smazaný ve chvíli, kdy jeho úprava ještě čeká na odpověď, dá jednu otázku místo dvou, a otázka na dům údaje se
-  sama uzavře, když má aplikace zase hodnotu výzkumu.
-- **Soubory ukládané ručně:** `strom task manual` vypíše úkoly, které čekají na soubor uložený z webu: odkaz, složku,
-  čísla snímků a co už je uložené (`--short`: jeden řádek na úkol).
+  přeformuluje, zahodí nebo sloučí, uvede důvod a každé takové rozhodnutí jde vrátit, ve `strom task list --review` i
+  v aplikaci Strom. Člověk dál rozhoduje o vlastních úkolech, o těch, kde si agent není jistý, a o návrzích, které už
+  čekají. *Kdo rozhoduje hypotézy a úkoly k přehodnocení* je jedno nastavení: **dřívější volba pro hypotézy teď platí
+  i pro úkoly**; po `strom config set hypotheses.decide person` rozhoduje obojí člověk. `strom run` přehodnotí i jeden
+  nebo dva takové úkoly, jakmile ve frontě nic jiného není, a označení zmizí, když se osoba do stromu vrátí nebo se
+  otázka znovu otevře.
+- **Druhý čtenář snímků:** jiný agent nebo model přečte snímky podruhé, naslepo, a strom porovná obě čtení ve slovech
+  a datech, na kterých stojí údaje; kde se liší, ukáže obě a jak rozpor zapsat. Buď každý zápis, ze kterého se
+  zapisuje údaj (`always`), nebo jen ty, kde první čtení nechalo pochybnost (`smart`: méně čtení, ale nenajde se každá
+  chyba). Výchozí stav je vypnuto; zapnout ho může jen člověk, příkazem `strom agents second`, v průvodci nastavením
+  nebo v aplikaci Strom, protože pracuje na předplatné nebo kredit svého účtu. `strom readings` říká, kdo který snímek
+  četl, a `strom readings again` založí úkoly na zápisy, které četl jen jeden čtenář.
+- **Mnoho osob chybějících v souboru z aplikace Strom:** chybí-li naráz přes deset osob a přes desetinu stromu, položí
+  se jedna otázka na všechny místo otázky na každou z nich: nechat všechny, nebo projít jednotlivě. Do odpovědi se nic
+  neodebere a odpověď jde vrátit (`strom sync missing`). Chybějící osoba už nevyvolá otázky na rodiče svých dětí.
+- **Úpravy z aplikace Strom:** odeslání už neskončí chybou, když čeká otázka na smazaný údaj a jeho osoba se mezitím v
+  aplikaci spojila s jinou nebo smazala. Při spojení osob zůstane u údaje pramen, který mají obě; Zpět odebere jen to,
+  co přidalo spojení, a vrátí se i smazaný a obnovený seznam. Údaj smazaný ve chvíli, kdy jeho úprava ještě čeká na
+  odpověď, dá jednu otázku místo dvou, a otázka na dům údaje se sama uzavře, když má aplikace zase hodnotu výzkumu.
+- **Víc souborů naráz a soubory ukládané ručně:** návrhy třídění přijaté v aplikaci Strom najednou se uloží jedním
+  zápisem, za sekundy místo minut; soubor, který uložit nejde, řekne proč a ostatní se uloží (v terminálu `strom input
+  save`). `strom task manual` vypíše úkoly, které čekají na soubor uložený z webu: odkaz, složku, čísla snímků a co už
+  je uložené; `--all` přidá i ostatní čekající úkoly (weby bez složky, dopisy, rodinu) s tím, co je známo a jak se
+  zapíše odpověď.
+- **Nejdřív linie:** úkoly mimo linie stojí v Co čeká až za prací na liniích, s důvodem jako ve frontě, a počítají se
+  zvlášť („Čeká: 5 + 2 mimo linie“). Hlavní osoba stromu je teď ta, ke které vede nejvíc linií, takže ji linie mimo
+  rodinu už nezmění; když se změní, strom to řekne.
 - **Samostatná práce, i z aplikace:** `strom config set run.gate off` vypne podmínku samostatné práce natrvalo: práce
   spuštěná z aplikace Strom začne hned a spotřebu agenta nic nehlídá. Nastavit to může jen člověk v terminálu, zpět
-  vede `strom config unset run.gate`. Na nenastavenou podmínku se strom ptá jako dosud.
-  Odkaz z aplikace otevře terminál, který řekne, kolik běhů v jednom rodokmenu
-  smí běžet teď, a před zvýšením se zeptá. Telefon ani agent počet nikdy nezvýší.
-- **Drobné opravy:** kontrola, která ve `strom doctor` selže, se ohlásí a ostatní doběhnou; seznamy drží pořadí podle
-  čísel i nad 9999; `strom run` po konci sezení říká, co se ještě děje (soubor GEDCOM, historie, úklid); na macOS
-  strom pozná složku s diakritikou v názvu, i když od systému nedostane jazyk.
+  vede `strom config unset run.gate`. Na nenastavenou podmínku se strom ptá jako dosud. Odkaz z aplikace otevře
+  terminál, který řekne, kolik běhů v jednom rodokmenu smí běžet teď, a před zvýšením se zeptá. Telefon ani agent
+  počet nikdy nezvýší.
+- **Drobné opravy:** zapisující příkaz už občas neselže, když vedle něj čtenář snímků zapisuje svou zprávu; na pomalý
+  archiv se čeká, dokud posílá, a o useknutý snímek se požádá ještě jednou; kontrola, která ve `strom doctor` selže,
+  se ohlásí a ostatní doběhnou; seznamy drží pořadí podle čísel i nad 9999; `strom run` po konci sezení říká, co se
+  ještě děje; `live.log` říká, kam šel čas odeslání; na macOS strom pozná složku s diakritikou v názvu, i když od
+  systému nedostane jazyk.
 
 ## 1.46.0
 
