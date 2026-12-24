@@ -16,6 +16,7 @@ import { noteSpawn, timed } from "./timing.ts";
 import { waitingOnGit } from "./gitwait.ts";
 import { gitRefusedWhere, gitRefusedWords, gitUnwritable, refusedCode, writeRefusal } from "./writable.ts";
 import { gitAtWork } from "./gitprocs.ts";
+import { sleepSync } from "./lock.ts";
 
 export interface GitResult {
   status: number;
@@ -727,6 +728,31 @@ function commitTree(dir: string, tree: string, parent: string | undefined, messa
 }
 
 /**
+ * What git add says of a file another process changed between git's look at it and git's reading of it: gone (renamed,
+ * removed), or shorter than it was. Nothing is staged then.
+ */
+const CHANGED_MEANWHILE = /short read while indexing|(?:unable to stat '.*'|open\(".*"\)): No such file or directory/u;
+/** How many times git add looks at the paths before a file changing under it counts (a report is written in a moment). */
+const ADD_TRIES = 10;
+
+/**
+ * git add of paths other processes write in meanwhile: the tree's lock holds strom's records, not notes/ — readers
+ * started beside this command write their reports there, the agent its notes. A file changed under git's hands is read
+ * again as it is now, the whole add anew; any other failure, and one that stays, is said as it was.
+ */
+function addAll(dir: string, paths: string[]): void {
+  for (let n = 1; ; n++) {
+    try {
+      git(dir, ["add", "-A", "--", ...paths]);
+      return;
+    } catch (e) {
+      if (n >= ADD_TRIES || !(e instanceof StromError) || !CHANGED_MEANWHILE.test(e.message)) throw e;
+      sleepSync(n * 5);
+    }
+  }
+}
+
+/**
  * Commit everything under the given paths. `seal` receives the git tree hash
  * of the commit-to-be and returns trailer lines (the commit seal).
  * Plumbing (write-tree, commit-tree, update-ref) instead of `git commit`:
@@ -746,7 +772,7 @@ export function commitAll(
   const known = missing.length ? trackedOf(dir, missing) : new Set<string>();
   const specs = pathspec.filter((p) => !missing.includes(p) || known.has(p));
   // in parts: a commit of a big family tree names thousands of files (pathParts)
-  for (const part of pathParts(specs)) git(dir, ["add", "-A", "--", ...part]);
+  for (const part of pathParts(specs)) addAll(dir, part);
   const tree = git(dir, ["write-tree"]).trim();
   const parent = headInfo(dir);
   if (parent && parent.tree === tree && !always) return undefined;

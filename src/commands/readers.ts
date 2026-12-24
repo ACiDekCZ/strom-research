@@ -23,6 +23,7 @@ import type { Tree } from "../core/tree.ts";
 import type { Settings } from "../core/config.ts";
 import { configDir, type Env } from "../core/paths.ts";
 import { deadlineOf, finishOf, refuseReadersWhenFinishing } from "../core/clock.ts";
+import { renameRetrying } from "../core/json.ts";
 import { readerSlot, readerSlotWait } from "../core/machine.ts";
 import { limitResets } from "../core/planlimit.ts";
 import { recordReader, tokensOf, usageOpt } from "../core/metrics.ts";
@@ -180,11 +181,14 @@ export function writeFresh(root: string, file: string, text: string): void {
     throw new StromError(`${dir} leads out of the research (${real(dir)}): strom writes no reading there`, { code: "read.outside", hint: `remove the link at ${dir} (it is no folder of the research's)` });
   }
   // a file of its own beside it (never opened through a link), then put in its place: a link at its name is replaced
-  // itself, never written through; whoever reads the report meanwhile reads it whole
-  const temp = path.join(dir, `.${path.basename(file)}.${process.pid}.${randomBytes(4).toString("hex")}.part`);
+  // itself, never written through; whoever reads the report meanwhile reads it whole. Named .tmp, as every such file of
+  // a research: its .gitignore leaves those out. Under another name (.part) the commit of a reader ending beside this
+  // one, or of any write of the session (notes/ goes with each), listed it, found it renamed and failed: "git add
+  // failed: unable to stat" — what that command wrote taken back
+  const temp = path.join(dir, `.${path.basename(file)}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`);
   try {
     fs.writeFileSync(temp, text, { flag: "wx" });
-    fs.renameSync(temp, file);
+    renameRetrying(temp, file);
   } catch (e) {
     fs.rmSync(temp, { force: true });
     throw e;
