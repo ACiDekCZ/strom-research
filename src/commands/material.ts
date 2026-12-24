@@ -15,22 +15,30 @@ import type { Input } from "../core/model.ts";
 import type { Tree } from "../core/tree.ts";
 import { refuseInArchive } from "../core/state.ts";
 import { material, materialFile } from "../core/material.ts";
-import { regionLines } from "../core/regions.ts";
+import { framesCloser, framesMissing, regionCountsSaid, regionLines, type Box } from "../core/regions.ts";
+import { noteLooked } from "../core/regionslooked.ts";
+import { checkWhat, SORT_WHAT, whatOf, withRegions, type SortWhat } from "../core/sortwhat.ts";
 import { readableFile } from "../core/readable.ts";
-import { makeView } from "../core/views.ts";
+import { makeView, tiles, type View } from "../core/views.ts";
 import { batches, BATCH, READER_MINUTES_HELP } from "../core/reader.ts";
 import { langName } from "../core/lang.ts";
 import { alive } from "../core/document.ts";
 import {
   APP_SORT_FROM,
   appSort,
+  askedOf,
   cancelSort,
   checkSortAsk,
   counted as countedRead,
+  headsTooSmall,
   isTextFile,
   keptProposals,
   loadSort,
+  nameOnlyHead,
+  parsePartsReport,
   parseSortReport,
+  PARTS_MOST,
+  partsPrompt,
   queueSort,
   refuseUnsigned,
   RUN_ID,
@@ -58,6 +66,7 @@ import {
   unstartableSaid,
   type RawProposal,
   type SortFileView,
+  type SortProposal,
   type SortState,
 } from "../core/sort.ts";
 import { noteLive } from "../core/live.ts";
@@ -75,8 +84,9 @@ function sortOf(tree: Tree, id: string): SortState {
 /**
  * A file as its readers are given it: its pictures (a PDF's first pages); a text (.txt, .md) as a copy of its text in
  * the sort's folder (`work`) — its beginning, of a long one (textOfFile); else why it is judged by its name alone.
+ * `framed`: a photo whose people and houses are looked for — its picture with a grid over it, its view kept there.
  */
-function fileView(ctx: Context, tree: Tree, shared: string, i: Input, max: number, min: number, work: string): SortFileView {
+function fileView(ctx: Context, tree: Tree, shared: string, i: Input, max: number, min: number, work: string, framed?: Map<string, View>): SortFileView {
   const file = materialFile(tree, shared, i);
   if (!file || !fs.existsSync(file)) return { input: i, views: [], not: "its file is not on this computer" };
   if (isTextFile(i.name ?? path.basename(file), i.mime)) {
@@ -92,6 +102,11 @@ function fileView(ctx: Context, tree: Tree, shared: string, i: Input, max: numbe
   }
   try {
     const pages = readableFile(tree.root, file, { env: ctx.env }).pages;
+    if (framed) {
+      const v = makeView(tree, file, i.id, { max, min, grid: true }, { kind: "whole", reader: true, capFrom: "default" });
+      framed.set(i.id, v);
+      return { input: i, views: [{ page: 1, view: v.file }], frames: true };
+    }
     const views = Array.from({ length: Math.min(pages, SORT_PDF_PAGES) }, (_, k) => ({
       page: k + 1,
       view: makeView(tree, file, i.id, { max, min, ...(k ? { page: k + 1 } : {}) }, { kind: "whole", reader: true, capFrom: "default" }).file,
@@ -104,7 +119,24 @@ function fileView(ctx: Context, tree: Tree, shared: string, i: Input, max: numbe
   }
 }
 
-/** A sort's readers at work: each a few files, its report read by strom; nothing written to the research. */
+/** A photo's overlapping parts at full size, their pixels as the reader's views take them: at most PARTS_MOST of them. */
+function partsOf(ctx: Context, tree: Tree, shared: string, i: Input, whole: View, max: number, min: number): { n: number; label: string; view: string; within: Box }[] {
+  const file = materialFile(tree, shared, i)!;
+  const { width, height } = whole.original;
+  let size = max;
+  let cut = tiles({ x: 0, y: 0, w: width, h: height }, size);
+  while (cut.length > PARTS_MOST) cut = tiles({ x: 0, y: 0, w: width, h: height }, (size = Math.ceil(size * 1.2)));
+  return cut.map((t, k) => {
+    const v = makeView(tree, file, i.id, { crop: t.crop, max, min, grid: true }, { kind: "split", reader: true, capFrom: "default" });
+    return { n: k + 1, label: t.label.replace(/^part /u, ""), view: v.file, within: { x: v.region.x / width, y: v.region.y / height, w: v.region.w / width, h: v.region.h / height } };
+  });
+}
+
+/**
+ * A sort's readers at work: each a few files, its report read by strom; nothing written to the research. With frames
+ * asked for (spec 199) each photo missing them has a grid over it, and one whose heads are too small in its view has its
+ * parts looked at closer by a reader of its own (headsTooSmall): its file is done only then.
+ */
 async function sortNow(ctx: Context, tree: Tree, s: SortState, opts: Record<string, unknown>): Promise<SortState> {
   const fail = (reason: string, error: string): SortState => {
     const out: SortState = { ...s, state: "failed", since: now(), reason, error };
@@ -114,14 +146,27 @@ async function sortNow(ctx: Context, tree: Tree, s: SortState, opts: Record<stri
   };
   const shared = ctx.settings.shared()?.value;
   if (!shared) return fail("start", "no shared folder is set (strom setup)");
+  const what = whatOf(s.what);
+  const inputs = s.files.map((id) => tree.get<Input>(id)).filter((i): i is Input => !!i && i.type === "input" && !i.retracted);
+  // frames only of the photos missing them, never of a scan the person said is a document
+  const framed = new Set(what.includes("regions") ? framesMissing(tree, shared, inputs).filter((i) => !i.materialKind || i.materialKind === "photo").map((i) => i.id) : []);
+  const given = what.includes("data") ? inputs : inputs.filter((i) => framed.has(i.id));
+  const skipped = new Set(inputs.filter((i) => !given.includes(i)).map((i) => i.id));
+  if (!given.length && skipped.size) {
+    // nothing asked for is missing: no reader starts, nothing paid
+    const out: SortState = { ...s, state: "done", since: now(), filesDone: s.files.length, proposals: [], unproposed: unproposedOf(s.files, [], { proposals: [], dropped: [] }, [], skipped) };
+    delete out.pid;
+    fs.rmSync(sortCancelPath(tree.root, s.id), { force: true });
+    saveSort(tree.root, out);
+    return out;
+  }
   let team;
   try {
     team = readers(ctx, tree, shared, "material sort", "1", opts, sortWorkDir(tree.root, s.id), { stem: s.id });
   } catch (e) {
     return fail("start", (e as Error).message);
   }
-  const inputs = s.files.map((id) => tree.get<Input>(id)).filter((i): i is Input => !!i && i.type === "input" && !i.retracted);
-  s = { ...s, state: "working", since: now(), pid: process.pid, agent: team.agent, ...(team.model ? { model: team.model } : {}), filesDone: 0 };
+  s = { ...s, state: "working", since: now(), pid: process.pid, agent: team.agent, ...(team.model ? { model: team.model } : {}), filesDone: skipped.size };
   saveSort(tree.root, s);
   const stop = new AbortController();
   const look = setInterval(() => {
@@ -130,33 +175,71 @@ async function sortNow(ctx: Context, tree: Tree, s: SortState, opts: Record<stri
   look.unref?.();
   const raw: RawProposal[] = [];
   const stray: RawProposal[] = [];
+  const views = new Map<string, View>();
   try {
-    const files = inputs.map((i) => fileView(ctx, tree, shared, i, team.viewMax, team.viewMin, sortWorkDir(tree.root, s.id)));
-    const context = sortContext(tree, inputs, s.text);
-    const groups = batches(files, BATCH, (f) => Math.max(1, f.views.length));
+    const files = given.map((i) => fileView(ctx, tree, shared, i, team.viewMax, team.viewMin, sortWorkDir(tree.root, s.id), framed.has(i.id) ? views : undefined));
+    const context = sortContext(tree, given, s.text, what);
+    // frames alone asked for: a photo not opened here has nothing to be looked at
+    const readable = what.includes("data") ? files : files.filter((f) => f.frames);
+    s = { ...s, filesDone: (s.filesDone ?? 0) + files.length - readable.length };
+    const groups = batches(readable, BATCH, (f) => Math.max(1, f.views.length));
     const langSaid = langName(s.lang, "en") || s.lang;
     let next = 1;
-    const runOne = async (group: SortFileView[]) => {
-      if (stop.signal.aborted) return;
+    const began = (ids: string[]): number => {
       const n = next++;
-      s = { ...s, readers: [...(s.readers ?? []), { n, files: group.map((f) => f.input.id), began: now() }] };
+      s = { ...s, readers: [...(s.readers ?? []), { n, files: ids, began: now() }] };
       saveSort(tree.root, s);
-      const head = `# Sort ${s.id} · reader ${n}\n\nFiles: ${group.map((f) => f.input.id).join(", ")}\n\n${SORT_NEXT}\n`;
-      // what it may open: the pictures, and the copy of each text file (read as text)
-      const views = group.flatMap((f) => [...f.views.map((v) => v.view), ...(f.text ? [f.text.file] : [])]);
-      const r = await team.read(String(n), views, `Sort ${s.id}`, (report) => sortPrompt(tree, { files: group, text: s.text, lang: s.lang, langName: langSaid, report, context }), { head, signal: stop.signal });
-      // a block of a file another reader was given: only where that reader wrote none (keptProposals: the first stands)
-      for (const p of parseSortReport(r.text)) (group.some((f) => f.input.id === p.id) ? raw : stray).push(p);
-      // its files done, whatever it said of them: the app shows how far the sort is (filesDone)
-      s = { ...s, filesDone: (s.filesDone ?? 0) + group.length, readers: (s.readers ?? []).map((x) => (x.n === n ? { ...x, ended: now(), outcome: r.outcome, ...(r.costUsd !== undefined ? { usd: r.costUsd } : {}), ...(r.costPartial || r.costUsd === undefined ? { partial: true as const } : {}) } : x)) };
+      return n;
+    };
+    // its files done, whatever it said of them: the app shows how far the sort is (filesDone)
+    const ended = (n: number, done: number, r: Awaited<ReturnType<typeof team.read>>) => {
+      s = { ...s, filesDone: (s.filesDone ?? 0) + done, readers: (s.readers ?? []).map((x) => (x.n === n ? { ...x, ended: now(), outcome: r.outcome, ...(r.costUsd !== undefined ? { usd: r.costUsd } : {}), ...(r.costPartial || r.costUsd === undefined ? { partial: true as const } : {}) } : x)) };
       saveSort(tree.root, s);
     };
-    const queue = [...groups];
-    await Promise.all(
-      Array.from({ length: Math.min(queue.length, team.parallel) }, async () => {
-        for (let g = queue.shift(); g; g = queue.shift()) await runOne(g);
-      }),
-    );
+    // photos whose parts are to be looked at closer: the proposal their frames belong to
+    const closer: RawProposal[] = [];
+    const runOne = async (group: SortFileView[]) => {
+      if (stop.signal.aborted) return;
+      const n = began(group.map((f) => f.input.id));
+      const head = `# Sort ${s.id} · reader ${n}\n\nFiles: ${group.map((f) => f.input.id).join(", ")}\n\n${SORT_NEXT}\n`;
+      // what it may open: the pictures, and the copy of each text file (read as text)
+      const open = group.flatMap((f) => [...f.views.map((v) => v.view), ...(f.text ? [f.text.file] : [])]);
+      const r = await team.read(String(n), open, `Sort ${s.id}`, (report) => sortPrompt(tree, { files: group, text: s.text, lang: s.lang, langName: langSaid, report, context, what }), { head, signal: stop.signal });
+      // a block of a file another reader was given: only where that reader wrote none (keptProposals: the first stands)
+      const small: RawProposal[] = [];
+      for (const written of parseSortReport(r.text)) {
+        const own = group.find((f) => f.input.id === written.id);
+        const p = askedOf(written, what, !!own?.frames);
+        (own ? raw : stray).push(p);
+        const view = views.get(p.id);
+        if (own?.frames && view && !p.unrelated && headsTooSmall(p.regions ?? [], view)) small.push(p);
+      }
+      // a reader that did not end well: no second one after it, its frames are of the first look alone
+      if (r.outcome === "ok") closer.push(...small);
+      else for (const p of small) p.regionsPartial = true;
+      ended(n, group.length - (r.outcome === "ok" ? small.length : 0), r);
+    };
+    const runParts = async (p: RawProposal) => {
+      if (stop.signal.aborted) return;
+      const parts = partsOf(ctx, tree, shared, tree.get<Input>(p.id)!, views.get(p.id)!, team.viewMax, team.viewMin);
+      const n = began([p.id]);
+      const head = `# Sort ${s.id} · reader ${n}\n\nFile: ${p.id}, its parts\n\n${SORT_NEXT}\n`;
+      const r = await team.read(String(n), parts.map((t) => t.view), `Sort ${s.id}`, (report) => partsPrompt({ id: p.id, parts, report }), { head, signal: stop.signal });
+      const read = parsePartsReport(r.text);
+      p.regions = framesCloser(p.regions ?? [], parts.map((t) => ({ within: t.within, read: read.get(t.n) ?? [] })));
+      if (r.outcome !== "ok" || parts.some((t) => !read.has(t.n))) p.regionsPartial = true;
+      ended(n, 1, r);
+    };
+    const inTurn = <T>(all: readonly T[], one: (x: T) => Promise<void>) => {
+      const queue = [...all];
+      return Promise.all(
+        Array.from({ length: Math.min(queue.length, team.parallel) }, async () => {
+          for (let g = queue.shift(); g; g = queue.shift()) await one(g);
+        }),
+      );
+    };
+    await inTurn(groups, runOne);
+    await inTurn(closer, runParts);
   } catch (e) {
     clearInterval(look);
     return fail("error", (e as Error).message);
@@ -167,11 +250,14 @@ async function sortNow(ctx: Context, tree: Tree, s: SortState, opts: Record<stri
   fs.rmSync(sortCancelPath(tree.root, s.id), { force: true });
   const ran = s.readers ?? [];
   const kept = keptProposals(tree, s.files, [...raw, ...stray], ran);
+  kept.proposals = kept.proposals.map((p) => nameOnlyHead(tree, p));
   const failedWhy = ran.find((r) => r.outcome && r.outcome !== "ok")?.outcome;
   if (cancelled) s = { ...s, state: "cancelled", since: now() };
   else if (ran.some((r) => r.outcome === "ok") || (ran.length > 0 && kept.proposals.length > 0)) {
     // a file with no proposal says why (never one without a word)
-    const unproposed = unproposedOf(s.files, [...raw, ...stray], kept, ran);
+    const unproposed = unproposedOf(s.files, [...raw, ...stray], kept, ran, skipped);
+    // the photos looked at for people and houses, whatever was found: not looked at again unasked (not all of it: they may be)
+    noteLooked(tree, inputs.filter((i) => views.has(i.id) && raw.some((p) => p.id === i.id && !p.regionsPartial)));
     s = { ...s, state: "done", since: now(), proposals: kept.proposals, ...(kept.dropped.length ? { dropped: kept.dropped } : {}), ...(unproposed.length ? { unproposed } : {}) };
   }
   else s = { ...s, state: "failed", since: now(), reason: failedWhy ?? "error", error: team.failed.join("; ") || "no reader ended" };
@@ -183,15 +269,22 @@ async function sortNow(ctx: Context, tree: Tree, s: SortState, opts: Record<stri
 /** A part of a run said: "part 2 of 3 of run-…" (nothing of a sort of its own). */
 const partSaid = (s: SortState) => (s.run !== undefined ? ` · part ${s.part} of ${s.parts} of ${s.run}` : "");
 
+/** The frames of a proposal in few words: "12 heads, 1 house, 2 unsure". */
+function framesSaid(p: SortProposal): string {
+  const unsure = (p.regions ?? []).filter((r) => r.confidence === "low").length;
+  return `${regionCountsSaid(p.regions ?? [])}${unsure ? `, ${unsure} unsure` : ""}${p.regionsPartial ? " (not all of the photo looked at closer)" : ""}`;
+}
+
 /** A sort said for an agent: its state, and each proposal on a few lines. */
 function said(tree: Tree, s: SortState): string {
   const now = shownSort(s);
   const proposals = now.state === "done" ? keptProposals(tree, now.files, now.proposals ?? []).proposals : [];
-  const head = `${now.id} · ${now.state} · ${counted(now.files.length, "file")}${partSaid(now)}${now.reason ? ` · ${now.reason}` : ""}${now.error ? ` — ${now.error}` : ""}`;
+  const head = `${now.id} · ${now.state} · ${counted(now.files.length, "file")}${partSaid(now)}${withRegions(now.what) ? ` · looks for ${whatOf(now.what).join(" and ")}` : ""}${now.reason ? ` · ${now.reason}` : ""}${now.error ? ` — ${now.error}` : ""}`;
   const out = [head];
   for (const p of proposals) {
     out.push("", `${p.id} (${p.sure})${p.title ? ` · ${p.title}` : ""}${p.date ? ` · ${p.date}` : ""}${p.kind ? ` · ${p.kind}` : ""}${p.unrelated ? " · unrelated (not of the family)" : ""}`);
     for (const l of p.links ?? []) out.push(`  link ${l.type} ${l.ref}${l.event ? ` ${l.event}` : ""}`);
+    if (p.regions || p.regionsPartial) out.push(`  frames: ${framesSaid(p)}`);
     if (p.why) out.push(`  why: ${p.why}`);
   }
   if (now.state === "done") for (const u of now.unproposed ?? []) if (!proposals.some((p) => p.id === u.id)) out.push("", `${u.id} · no proposal: ${u.why}${u.outcome ? ` (${u.outcome})` : ""}${u.said ? ` — ${u.said}` : ""}`);
@@ -250,7 +343,7 @@ const withConfirm = (yes: boolean | "no", out: { text: string; data: Record<stri
 
 /** A queued sort sorted now (the bridge starts it so, detached). */
 async function sortQueued(ctx: Context, tree: Tree, id: string, opts: Record<string, unknown>) {
-  if (opts.text !== undefined || opts.queue) throw new UsageError(`${id} is sorted as it was asked: --text and --queue are not given again`, { hint: `strom material sort ${id}` });
+  if (opts.text !== undefined || opts.queue || opts.what !== undefined) throw new UsageError(`${id} is sorted as it was asked: --text, --what and --queue are not given again`, { hint: `strom material sort ${id}` });
   let s = sortOf(tree, id);
   if (s.state !== "queued") {
     if (SORT_FINAL.includes(s.state)) fs.rmSync(sortCancelPath(tree.root, id), { force: true });
@@ -313,6 +406,7 @@ register({
   args: [{ name: "files", description: "the files: inputs I… of the material; or a sort queued: sort-…", variadic: true }],
   options: [
     { name: "text", type: "string", value: "<text>", description: `what the person knows of the files (at most ${SORT_TEXT_MAX} characters)` },
+    { name: "what", type: "string", value: SORT_WHAT.join(","), description: "what to look for: data (title, date, kind, links), regions (frames of people and houses on photos), or both (default: data, both with regions.auto on)" },
     { name: "model", type: "string", value: "<model>", description: "the readers' model (default: model.vision)" },
     { name: "minutes", type: "string", value: "<n>", description: READER_MINUTES_HELP, mistaken: ["timeout", "time", "time-limit", "max-minutes"] },
     { name: "parallel", type: "string", value: "<n>", description: "readers at once (default 3)" },
@@ -324,11 +418,13 @@ register({
     refuseInArchive(tree, "strom material sort");
     if (args.length === 1 && SORT_ID.test(args[0]!.trim())) return sortQueued(ctx, tree, args[0]!.trim(), opts);
     if (!args.length) throw new UsageError("which files: inputs I… of the material", { code: "material.body", hint: "strom material sort I0004 I0005" });
-    const ask = checkSortAsk(tree, { ids: args, text: opts.text });
+    // what it looks for: said, else as the person's regions.auto has it
+    const what: SortWhat[] = opts.what !== undefined ? checkWhat(String(opts.what).split(",").map((w) => w.trim()).filter(Boolean)) : ctx.settings.regionsAuto(tree.config) ? ["data", "regions"] : ["data"];
+    const ask = checkSortAsk(tree, { ids: args, text: opts.text, what });
     // asked here: never a sort of the app's (only its bridge gives that, signed; its own dialog asked the person) — a
     // worker named so is no app
     const from = ctx.env.STROM_WORKER === APP_SORT_FROM ? undefined : ctx.env.STROM_WORKER;
-    const yes = opts.queue ? true : await personSays(ctx, tree, { files: ask.files, text: ask.text }, ["strom material sort", ...ask.files, ...(ask.text ? ["--text", JSON.stringify(ask.text)] : [])].join(" "));
+    const yes = opts.queue ? true : await personSays(ctx, tree, { files: ask.files, text: ask.text }, ["strom material sort", ...ask.files, ...(opts.what !== undefined ? ["--what", ask.what.join(",")] : []), ...(ask.text ? ["--text", JSON.stringify(ask.text)] : [])].join(" "));
     if (!yes) return notSorted(ctx, ask.files);
     let s = queueSort(tree, ask, { lang: tree.lang, from });
     if (!opts.queue) s = await sortNow(ctx, tree, s, opts);
@@ -360,6 +456,7 @@ register({
           `${f.id} ${f.title ?? f.name}  [${f.kind ?? "?"}${f.date ? ` · ${f.date}` : ""}]`,
           f.persons.length ? `of     ${f.persons.join(", ")}` : undefined,
           ...(f.regions?.length ? regionLines(tree, i) : ["frames none"]),
+          f.regionsLooked ? `looked for people and houses ${f.regionsLooked}` : undefined,
           f.regionsFind ? `find   ${f.regionsFind.task} ${f.regionsFind.state}${f.regionsFind.ahead !== undefined ? ` (${f.regionsFind.ahead} before it)` : ""}` : undefined,
         ),
         data: f,
@@ -376,7 +473,7 @@ register({
     const all = listSorts(tree.root).map(shownSort);
     return {
       text: all.length ? lines(...all.map((s) => `${s.id} · ${s.state} · ${counted(s.files.length, "file")}${partSaid(s)}${s.proposals ? ` · ${counted(s.proposals.length, "proposal")}` : ""}`)) : "no sorts here",
-      data: { sorts: all.map((s) => ({ id: s.id, state: s.state, files: s.files, at: s.at, ...(s.reason ? { reason: s.reason } : {}), ...(s.run !== undefined ? { run: s.run, part: s.part, parts: s.parts } : {}) })) },
+      data: { sorts: all.map((s) => ({ id: s.id, state: s.state, files: s.files, at: s.at, what: whatOf(s.what), ...(s.reason ? { reason: s.reason } : {}), ...(s.run !== undefined ? { run: s.run, part: s.part, parts: s.parts } : {}) })) },
     };
   },
 });

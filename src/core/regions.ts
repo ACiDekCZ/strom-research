@@ -429,6 +429,26 @@ export function framesRead(read: readonly ReadFrame[], there: readonly PhotoRegi
   return out;
 }
 
+/** One head framed twice: as `same`, or each frame's middle within the other (a look closer places it better). */
+function sameHead(a: Box, b: Box): boolean {
+  const within = (p: Box, q: Box) => p.x + p.w / 2 > q.x && p.x + p.w / 2 < q.x + q.w && p.y + p.h / 2 > q.y && p.y + p.h / 2 < q.y + q.h;
+  return same(a, b) || (within(a, b) && within(b, a));
+}
+
+/**
+ * A photo's frames once its parts were looked at closer (spec 199): the heads of the parts, each once; a head of the
+ * first look none of them has stays, as do its houses.
+ */
+export function framesCloser(first: readonly PhotoRegion[], parts: readonly { within: Box; read: readonly ReadFrame[] }[]): PhotoRegion[] {
+  const heads: PhotoRegion[] = [];
+  const add = (r: PhotoRegion) => {
+    if (!heads.some((h) => sameHead(h, r))) heads.push(r);
+  };
+  for (const p of parts) for (const r of framesRead(p.read.filter((f) => f.kind === "person"), [], p.within)) add(r);
+  for (const r of first) if (r.kind === "person") add(r);
+  return [...first.filter((r) => r.kind !== "person"), ...heads].slice(0, REGIONS_MOST);
+}
+
 export interface RegionsProposed {
   id: string;
   added: number;
