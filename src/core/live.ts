@@ -1553,6 +1553,7 @@ import { factsByRecord, placeEstimate, placeKeyOf, placeLabel, placeRecord } fro
 import { PLACE_FLAGS, PLACE_TAKES, REQUEST_MAX } from "./placeid.ts";
 import { placesView, placeView, queueView } from "./placesview.ts";
 import { decodeGedcom, looksLikeGedcom } from "../gedcom/encoding.ts";
+import { utf8Env } from "./utf8env.ts";
 
 export interface LiveInfo {
   port: number;
@@ -1922,7 +1923,7 @@ function sameFolder(a: string, b: string): boolean | undefined {
  * folder, never asked there). Undefined where it cannot be asked (Windows; lsof missing) — then a process is taken for
  * what its note says, as before.
  */
-function processCwd(pid: number): string | undefined {
+export function processCwd(pid: number): string | undefined {
   if (process.platform === "linux") {
     try {
       return fs.readlinkSync(`/proc/${pid}/cwd`);
@@ -1931,7 +1932,7 @@ function processCwd(pid: number): string | undefined {
     }
   }
   if (process.platform !== "darwin") return undefined;
-  const r = spawnSync("lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"], { encoding: "utf8", timeout: 10_000 });
+  const r = spawnSync("lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"], { encoding: "utf8", timeout: 10_000, env: utf8Env() });
   if (r.error || r.status !== 0) return undefined;
   const line = (r.stdout ?? "").split("\n").find((l) => l.startsWith("n"));
   return line ? line.slice(1) : undefined;
