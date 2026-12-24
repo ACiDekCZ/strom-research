@@ -37,8 +37,8 @@ test("the bridge's /status says what works in the research: the sessions open an
     assert.deepEqual(idle.busy, { sessions: 0, runs: 0 });
     // before the link work: no gate set (null: the loop not started, n tasks are), a session's minutes as set
     assert.ok(idle.features.includes("work.link") && idle.features.includes("run.tasks"));
-    // the choice of agent, model and effort (spec 181) rides along: run-choose.test.ts checks it
-    const work = ({ choices, ...rest }: { choices?: unknown }) => (assert.equal(typeof choices, "object"), rest);
+    // the choice of agent, model and effort (spec 181) and the second reader (spec 193) ride along: run-choose.test.ts and second-reader-bridge.test.ts check them
+    const work = ({ choices, secondReader, ...rest }: { choices?: unknown; secondReader?: { mode?: string } }) => (assert.equal(typeof choices, "object"), assert.equal(secondReader?.mode, "off"), rest);
     assert.deepEqual(work(idle.work), { gate: null, minutes: 60, confirm: "ask" });
     await w.ok(["config", "set", "run.minutes", "25"]);
     assert.deepEqual(work((await getJson(`${info.url}/status`)).work), { gate: null, minutes: 25, confirm: "ask" });

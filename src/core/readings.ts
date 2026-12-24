@@ -7,6 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { AGENTS } from "./which.ts";
+import { idOrder } from "./idorder.ts";
 import { loadState, READ_ID } from "./document.ts";
 import { metricsDir } from "./metrics.ts";
 import type { Media, Source } from "./model.ts";
@@ -185,7 +186,7 @@ export function readingsByImage(tree: Tree, readings: Reading[] = loadReadings(t
   return out;
 }
 
-export const oldestFirst = (a: ImageReading, b: ImageReading): number => Date.parse(a.at) - Date.parse(b.at) || a.id.localeCompare(b.id, "en", { numeric: true });
+export const oldestFirst = (a: ImageReading, b: ImageReading): number => Date.parse(a.at) - Date.parse(b.at) || idOrder(a.id, b.id);
 
 /**
  * The readings of an image in a source's documents (strom document read, the app's Read a document): of each its readers
