@@ -183,6 +183,7 @@ function refusedHere(ctx: Context, root: string, link: TreeLink): { key: UIKey; 
     link.action === "history" ||
     link.action === "places" ||
     link.action === "work" ||
+    link.action === "runs" ||
     // a research of a house taken over by the agent (spec 030): nobody researches in an archive
     link.action === "house" ||
     (link.action === "conflict" && link.do === "agent") ||
@@ -382,6 +383,11 @@ async function inTerminal(ctx: Context, link: TreeLink, at?: string) {
       // the agent working on the queue alone: what starts shown here, started in this terminal only on the person's yes
       const { workRun } = await import("../cli/menu-links.ts");
       return end(await workRun(ctx, run, treeLang, root, link.do, link.n === undefined ? undefined : Number(link.n), link.task?.split(","), link.research ? { research: link.research } : undefined, { ...(link.agent ? { agent: link.agent } : {}), ...(link.model !== undefined ? { model: link.model } : {}), ...(link.effort !== undefined ? { effort: link.effort } : {}) }));
+    }
+    case "runs": {
+      // more runs of the agent at once: today's limit and the new one, set only on the person's yes here (B087)
+      const { runsLimit } = await import("../cli/menu-links.ts");
+      return end(await runsLimit(ctx, run, treeLang, Number(link.max)));
     }
     case "fixes": {
       // strom's fixes: shown here; set right or put back only on the person's word, asked by strom fixes itself
@@ -881,7 +887,7 @@ register(
       "  estimate, run one after another (the bridge never starts it).\n" +
       "strom-research://work?tree=<id>&do=loop|tasks[&n=5] — the agent working on the queue alone: n tasks settled (1–100,\n" +
       "  default 5; strom run --tasks n) or for as long as there is work (strom run --loop, only under a gate — none set: n\n" +
-      "  tasks or the gate offered instead); the first tasks, the session's time and the gate shown, started in the terminal\n" +
+      "  tasks or the gate offered instead; run.gate off, switched off by the person: started at once, any of these); the first tasks, the session's time and the gate shown, started in the terminal\n" +
       "  only on the person's yes (no by default; the bridge never starts it). Refused where nobody researches.\n" +
       "  &do=tasks&task=T0003,T0007 (not with n): these tasks alone, one session each in this order (strom run --task) —\n" +
       "  those no longer open or held by another left out, none left: nothing started.\n" +
@@ -889,6 +895,8 @@ register(
       "  window named after the line; its queue shown is the line's. Refused in one sentence: run.parallel reached, the line\n" +
       "  has a run already, a run of an older strom at work, the agent not here. Without agent: the agent of the line's last\n" +
       "  run, else the research's.\n" +
+      "strom-research://runs?tree=<id>&max=3 — up to so many runs of the agent at once (run.parallel, 1–10): today's limit and\n" +
+      "  the new one, raised only on the person's yes in the terminal, asked always; never from a device of the home network.\n" +
       "strom-research://fixes?tree=<id>[&id=street-places][&do=undo] — strom's fixes of the research (strom fixes), one of them\n" +
       "  shown, or what it set right to be put back: set right or put back only on the person's word in the terminal.\n" +
       "strom-research://back?tree=<id>[&change=<hash>] — the research back in time (strom history back): the change named by\n" +

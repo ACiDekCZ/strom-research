@@ -114,7 +114,7 @@ export async function settingsMenu(ctx: Context, run: Run, lang: string, root: s
             return true;
           },
         },
-        ...(archive ? [] : [{ key: "2", ...shaped(t("ui.settings.alone", { minutes, gate: gate ? gateLabel(shared, gate) : t("ui.settings.gate.none") }), { as: "value" }), act: async () => alone(ctx, run, lang, root) }]),
+        ...(archive ? [] : [{ key: "2", ...shaped(t("ui.settings.alone", { minutes, gate: gate ? gateLabel(shared, gate) : t(ctx.settings.runGateOff() ? "ui.settings.gate.off" : "ui.settings.gate.none") }), { as: "value" }), act: async () => alone(ctx, run, lang, root) }]),
         {
           key: "3",
           ...shaped(t("ui.settings.hooks", { state: on.length ? on.join(", ") : t(anyHook ? "ui.settings.off" : "ui.hooks.nothing") }), { as: "value" }),
@@ -494,18 +494,24 @@ export async function chooseGate(ctx: Context, run: Run, lang: string, root: str
   const claude = claudeHere(ctx, tree);
   const gates = listGates(shared).filter((g) => g.name !== "claude-usage" || claude || loadGateName(set ?? "") === g.name);
   out(t("ui.alone.gate.about"));
-  const current = set ? gates.findIndex((g) => g.name === loadGateName(set)) : gates.length;
+  // none, and switched off by the person (run.gate off: nothing watches the use; the yes to it asked by strom config)
+  const off = ctx.settings.runGateOff();
+  const current = set ? gates.findIndex((g) => g.name === loadGateName(set)) : off ? gates.length + 1 : gates.length;
   const i = await ctx.choose(
     t("ui.alone.gate.pick"),
-    [...gates.map((g) => ({ label: g.manifest.title ?? g.name })), { label: t("ui.settings.gate.none") }],
-    current >= 0 ? current : gates.length + 1,
+    [...gates.map((g) => ({ label: g.manifest.title ?? g.name })), { label: t("ui.settings.gate.none") }, { label: t("ui.settings.gate.off") }],
+    current >= 0 ? current : gates.length + 2,
     {
       back: t("ui.browse.back"),
     },
   );
   if (i === undefined) return;
   if (i === gates.length) {
-    if (set) await run(["config", "unset", "run.gate"], true);
+    if (set || off) await run(["config", "unset", "run.gate"], true);
+    return;
+  }
+  if (i === gates.length + 1) {
+    if (!off) await run(["config", "set", "run.gate", "off"], true);
     return;
   }
   const g = gates[i]!;
@@ -554,7 +560,7 @@ async function alone(ctx: Context, run: Run, lang: string, root: string | undefi
     if (shared)
       items.push({
         key: "2",
-        label: t("ui.alone.gate", { gate: set ? gateLabel(shared, set) : t("ui.settings.gate.none") }),
+        label: t("ui.alone.gate", { gate: set ? gateLabel(shared, set) : t(ctx.settings.runGateOff() ? "ui.settings.gate.off" : "ui.settings.gate.none") }),
         act: async () => {
           // with a condition set: the condition, or what happens when it would not start work started by hand
           // (run.gate.anyway) — the nine numbers of this menu are taken, so a choice of two here; 0 back
