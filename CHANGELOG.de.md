@@ -41,7 +41,15 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   speichern lässt, nennt den Grund, und die anderen werden gespeichert (im Terminal `strom input save`). `strom task
   manual` listet die Aufgaben auf, die auf eine von einer Website gespeicherte Datei warten: Link, Ordner, Bildnummern
   und was schon gespeichert ist; `--all` zeigt auch die übrigen wartenden Aufgaben (Websites ohne Ordner, Briefe,
-  Familie) mit dem, was bekannt ist, und wie die Antwort eingetragen wird.
+  Familie) mit dem, was bekannt ist, und wie die Antwort eingetragen wird. Eine Lesung eines Fotos kann jetzt Titel,
+  Datum und Verknüpfungen und zugleich die Rahmen der Personen und Häuser darauf vorschlagen (`strom material sort
+  --what data,regions`); kleine Köpfe auf einem großen Gruppenfoto werden noch einmal in Teilen des Fotos gesucht. Ist
+  *Rahmen für Personen und Häuser auf Fotos vorgeschlagen* eingeschaltet, erledigt der Agent beides in der Aufgabe,
+  die neue Dateien sortiert, mit höchstens 12 Dateien, statt in einer zweiten Aufgabe zu denselben Fotos, und ein
+  einmal angesehenes Foto wird nicht unaufgefordert noch einmal angesehen. Was gesucht wird, lässt sich auch für einen
+  einzelnen Stapel festlegen (`strom input batch done … --what`). Rahmen bleiben Vorschläge, bis ein Mensch sie
+  annimmt, und eine Person wird nur danach vorgeschlagen, wen das Foto betrifft, nie nach dem Gesicht. Bei
+  ausgeschalteter Einstellung bleibt alles wie bisher.
 - **Zuerst die Linien:** Aufgaben außerhalb der Linien stehen unter „Was wartet“ nach der Arbeit an den Linien, mit
   dem Grund aus der Warteschlange, und werden getrennt gezählt („Wartet: 5 + 2 außerhalb der Linien“). Hauptperson des
   Stammbaums ist jetzt die Person, zu der die meisten Linien führen; eine Linie außerhalb der Familie ändert sie nicht

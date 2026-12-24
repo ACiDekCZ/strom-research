@@ -33,7 +33,13 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   zápisem, za sekundy místo minut; soubor, který uložit nejde, řekne proč a ostatní se uloží (v terminálu `strom input
   save`). `strom task manual` vypíše úkoly, které čekají na soubor uložený z webu: odkaz, složku, čísla snímků a co už
   je uložené; `--all` přidá i ostatní čekající úkoly (weby bez složky, dopisy, rodinu) s tím, co je známo a jak se
-  zapíše odpověď.
+  zapíše odpověď. Jedno čtení fotky teď může navrhnout název, datum a vazby i rámečky osob a domů na ní (`strom
+  material sort --what data,regions`); malé hlavy na velké skupinové fotce se hledají ještě jednou po částech. Se
+  zapnutým nastavením *Rámečky osob a domů navržené na fotkách* udělá agent obojí v úkolu, který nové soubory třídí,
+  nejvýš po 12 souborech, místo druhého úkolu nad stejnými fotkami, a jednou prohlédnutá fotka se bez vyžádání
+  neprohlíží znovu. Co se má hledat, jde určit i pro jednu dávku (`strom input batch done … --what`). Rámečky
+  zůstávají návrhem, dokud je člověk nepřijme, a osoba se navrhuje jen podle toho, koho se fotka týká, nikdy podle
+  tváře. S vypnutým nastavením funguje vše jako dosud.
 - **Nejdřív linie:** úkoly mimo linie stojí v Co čeká až za prací na liniích, s důvodem jako ve frontě, a počítají se
   zvlášť („Čeká: 5 + 2 mimo linie“). Hlavní osoba stromu je teď ta, ke které vede nejvíc linií, takže ji linie mimo
   rodinu už nezmění; když se změní, strom to řekne.

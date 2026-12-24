@@ -35,7 +35,14 @@ The changes of each version in short. The full notes and the install lines are o
   saved in one write, in seconds instead of minutes; a file that cannot be saved says why, and the others are saved
   (`strom input save` in the terminal). `strom task manual` lists the tasks that wait for a file saved from a website:
   the link, the folder, the numbers of the images and what is saved already; `--all` adds the other waiting tasks
-  (sites with no folder, letters, the family), with what is known and how the answer is written.
+  (sites with no folder, letters, the family), with what is known and how the answer is written. One reading of a
+  photo can now propose its title, date and links and the frames of the people and houses on it (`strom material sort
+  --what data,regions`); small heads of a large group are looked for once more by parts of the photo. With *Frames of
+  people and houses proposed on photos* on, the agent does both in the task that sorts new files, at most 12 of them,
+  instead of a second task over the same photos, and a photo looked at once is not looked at again unasked. A batch
+  can say for itself what is looked for (`strom input batch done … --what`). Frames stay proposals until the person
+  takes them, and a person is suggested only by what the photo is of, never by a face. With the setting off everything
+  works as before.
 - **The lines first:** tasks off the lines come after the lines' work in What waits, with the reason the queue gives,
   and are counted apart ("Waiting: 5 + 2 off the lines"). The main person of the tree is now the one the most lines
   lead to, so a line outside the family no longer moves it; when it changes, strom says so.

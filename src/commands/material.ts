@@ -387,6 +387,9 @@ register({
     "reader agent, model.vision): for each file a title, a date, a kind (photo, document, record, other) and links to\n" +
     "people, couples, their events and sources of the tree, each with why and how sure (high, medium, low).\n" +
     "--text: what the person knows of them (their words, followed where the files do not say otherwise).\n" +
+    "--what regions (alone, or data,regions in one reading): frames of the people (heads) and houses on the photos that\n" +
+    "have none, each with how sure — proposals the person confirms; heads too small in a view are looked for once more by\n" +
+    "parts of a larger photo. A person is suggested only by what the photo is of, never by a face.\n" +
     `At most ${SORT_MOST_FILES} files, a text of at most ${SORT_TEXT_MAX} characters; of a PDF its first ${SORT_PDF_PAGES} pages, a HEIC\n` +
     `converted, a text file (.txt, .md) read as text (its first ${SORT_TEXT_FILE_MAX} characters); a file no reader opens is\n` +
     "judged by its name, path and notes. A file with no proposal says why (unproposed); while at work filesDone says\n" +

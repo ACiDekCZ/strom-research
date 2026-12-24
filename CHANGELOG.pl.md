@@ -36,7 +36,14 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   się jednym zapisem, w sekundy zamiast minut; plik, którego nie da się zapisać, podaje powód, a pozostałe są
   zapisywane (w terminalu `strom input save`). `strom task manual` wypisuje zadania, które czekają na plik zapisany ze
   strony internetowej: link, folder, numery obrazów i to, co już zapisano; `--all` pokazuje też pozostałe czekające
-  zadania (strony bez folderu, listy, rodzinę) z tym, co wiadomo i jak zapisać odpowiedź.
+  zadania (strony bez folderu, listy, rodzinę) z tym, co wiadomo i jak zapisać odpowiedź. Jeden odczyt zdjęcia może
+  teraz zaproponować tytuł, datę i powiązania, a zarazem ramki osób i domów na nim (`strom material sort --what
+  data,regions`); małych głów na dużym zdjęciu grupowym szuka się jeszcze raz w częściach zdjęcia. Przy włączonym
+  ustawieniu *Ramki osób i domów proponowane na zdjęciach* agent robi jedno i drugie w zadaniu, które sortuje nowe
+  pliki, najwyżej po 12 plików, zamiast w drugim zadaniu nad tymi samymi zdjęciami, a zdjęcia raz obejrzanego nie
+  ogląda ponownie bez prośby. Czego szukać, można ustalić także dla jednej partii (`strom input batch done … --what`).
+  Ramki pozostają propozycjami, dopóki człowiek ich nie przyjmie, a osobę proponuje się tylko na podstawie tego, kogo
+  zdjęcie dotyczy, nigdy na podstawie twarzy. Przy wyłączonym ustawieniu wszystko działa jak dotąd.
 - **Najpierw linie:** zadania poza liniami stoją w „Co czeka” po pracy nad liniami, z powodem takim jak w kolejce, i
   są liczone osobno („Czeka: 5 + 2 poza liniami”). Główną osobą drzewa jest teraz ta, do której prowadzi najwięcej
   linii, więc linia spoza rodziny już jej nie zmienia; gdy się zmieni, strom o tym mówi.
