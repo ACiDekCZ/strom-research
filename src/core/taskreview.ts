@@ -248,7 +248,7 @@ function provenNow(tree: Tree, before: Event[], after: Event[], owner: string): 
   for (const e of after) if (e.status === "proven" && !e.retracted && was.has(e.id) && was.get(e.id) !== "proven") note(tree, { kind: "proven", event: e.id, owner });
 }
 
-Tree.onPut = { types: WATCHED, seen };
+Tree.onPut.push({ types: WATCHED, seen });
 
 // ---------------------------------------------------------------------------------------------------------------
 // the marks

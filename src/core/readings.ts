@@ -10,7 +10,7 @@ import { AGENTS } from "./which.ts";
 import { idOrder } from "./idorder.ts";
 import { loadState, READ_ID } from "./document.ts";
 import { metricsDir } from "./metrics.ts";
-import type { Media, Source } from "./model.ts";
+import type { Media, Region, Source } from "./model.ts";
 import { parseReport, type Finding } from "./reader.ts";
 import { readJournal } from "./readstats.ts";
 import type { Tree } from "./tree.ts";
@@ -88,6 +88,28 @@ export function loadReadings(tree: Tree): Reading[] {
   return all.sort((a, b) => b.stem.slice(0, 10).localeCompare(a.stem.slice(0, 10)) || b.mtime - a.mtime || b.stem.localeCompare(a.stem));
 }
 
+/** The head lines of a report strom wrote of each image read (readHead in read.ts). */
+export function headImages(head: string): { id: string; ref?: string; crop?: string; from?: string }[] {
+  const out: { id: string; ref?: string; crop?: string; from?: string }[] = [];
+  for (const m of head.matchAll(/^Image: (M\d+)(?: \(([Bb]\d+:\d+)\))?(?: · crop ([\d.,]+))?(?: · from (M\d+))?/gmu))
+    out.push({ id: m[1]!, ...(m[2] ? { ref: m[2] } : {}), ...(m[3] ? { crop: m[3] } : {}), ...(m[4] ? { from: m[4] } : {}) });
+  return out;
+}
+
+/** Of a region (fractions), the share another covers. */
+export function covered(r: Region, by: Region): number {
+  const w = Math.min(r.x + r.w, by.x + by.w) - Math.max(r.x, by.x);
+  const h = Math.min(r.y + r.h, by.y + by.h) - Math.max(r.y, by.y);
+  return w > 0 && h > 0 && r.w > 0 && r.h > 0 ? (w * h) / (r.w * r.h) : 0;
+}
+
+/** "0.05,0.4,0.45,0.18" → a region (fractions); anything else undefined. */
+export function cropRegion(v: string | undefined): Region | undefined {
+  const n = (v ?? "").split(",").map((x) => Number(x.trim()));
+  if (n.length !== 4 || n.some((x) => !Number.isFinite(x) || x < 0 || x > 1) || !(n[2]! > 0 && n[3]! > 0)) return undefined;
+  return { x: n[0]!, y: n[1]!, w: n[2]!, h: n[3]! };
+}
+
 /** Who read a report, as its head says it. None of a field: not said. */
 export interface WhoRead {
   /** None: an unknown reader. */
@@ -128,6 +150,8 @@ export interface ImageReading extends WhoRead {
   kind: "first" | "blind";
   /** The model its agent itself said it ran on (kept on the computer that read). */
   ran?: string;
+  /** Only this part of the image was read (as it is shown, by fractions). */
+  crop?: Region;
 }
 
 /** An image by the book and its number (its parts and copies the same one), else by its record. */
@@ -174,7 +198,10 @@ export function readingsByImage(tree: Tree, readings: Reading[] = loadReadings(t
       let one = made.get(b.report);
       if (!one) {
         const k = kept.get(b.report);
-        one = { id: b.report, at: writtenAt(tree.root, b.report, k?.at), kind: r.blind ? "blind" : "first", ...whoRead(r.heads.get(b.report) ?? ""), ...(k?.ran ? { ran: k.ran } : {}) };
+        // a report of one image read in part: which part of it
+        const heads = headImages(r.heads.get(b.report) ?? "");
+        const crop = heads.length === 1 ? cropRegion(heads[0]!.crop) : undefined;
+        one = { id: b.report, at: writtenAt(tree.root, b.report, k?.at), kind: r.blind ? "blind" : "first", ...whoRead(r.heads.get(b.report) ?? ""), ...(k?.ran ? { ran: k.ran } : {}), ...(crop ? { crop } : {}) };
         made.set(b.report, one);
       }
       const list = out.get(key) ?? [];

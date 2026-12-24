@@ -32,6 +32,7 @@ import { familyBrief, forFamilyCheck } from "../core/housefamily.ts";
 import { houseStoryOf } from "../core/housestory.ts";
 import { recentSessions } from "../core/session.ts";
 import { briefClock } from "../core/clock.ts";
+import { owedLine, owedReadings } from "../core/secondowed.ts";
 import { calibrationLine } from "../core/calibration.ts";
 import { taskRecordsets } from "../core/frontier.ts";
 import { reviewItems } from "../core/review.ts";
@@ -1218,6 +1219,29 @@ export const webRule = (perHost: number) =>
 /** The first rule of the brief's head: everything through strom (with webRule, no longer than the two were before: the brief's budget). */
 export const STROM_ONLY = "Work ONLY through `strom`; never edit data/ (it blocks all writing). Record finds as you go.";
 
+/** At most so many images owed a second reading in a brief: the rest comes in the next ones. */
+const OWED_MAX = 5;
+
+function owedSection(tree: Tree, task: Task | undefined, shared: string | undefined): Section | undefined {
+  const state = owedReadings(tree, { settings: new Settings(tree.env, {}), env: tree.env, shared, task });
+  if (!state.owed.length || state.held) return undefined;
+  // this task's own first
+  const own = new Set(task ? [task.id, ...task.where] : []);
+  const list = [...state.owed].sort((a, b) => Number(own.has(b.source)) - Number(own.has(a.source)));
+  return {
+    name: "second",
+    pointer: "strom help read",
+    text: [
+      "## Owed a second reading (the person's setting: another reader reads what facts were written from)",
+      ...list.slice(0, OWED_MAX).map((o) => `  ${owedLine(o)}`),
+      list.length > OWED_MAX ? `  … ${list.length - OWED_MAX} more later` : "",
+      "  Give it no name you expect. The same → go on; another reading → strom says what to do under it.",
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  };
+}
+
 export function buildBrief(
   tree: Tree,
   opts: {
@@ -1326,6 +1350,9 @@ export function buildBrief(
   // 2. a verification against the originals: each fact, its originals and their images, and how (spec 065)
   const verifying = verifySection(tree, task);
   if (verifying) sections.push(verifying);
+  // the images facts were written from that the second reader is still to read (strom agents second), while it can read
+  const owed = owedSection(tree, task, opts.shared);
+  if (owed) sections.push(owed);
 
   // 2a. an imported tree: who in it is probably already in the tree
   const treeInputs = [...new Set([...(task?.subject ?? []), ...(task?.where ?? [])])]

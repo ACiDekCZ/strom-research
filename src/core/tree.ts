@@ -297,9 +297,9 @@ export class Tree {
   static onCommit: ((tree: Tree, ops: Op[], commit: string) => void) | undefined;
   /**
    * Told of each record written of the types it names, with what it was before (core/taskreview.ts: a change that
-   * makes open tasks worth a second look). Never told of a dry run's writes.
+   * makes open tasks worth a second look; core/secondowed.ts: facts written from an image). Never told of a dry run's writes.
    */
-  static onPut: { types: ReadonlySet<string>; seen: (tree: Tree, prev: AnyRecord | undefined, next: AnyRecord) => void } | undefined;
+  static readonly onPut: { types: ReadonlySet<string>; seen: (tree: Tree, prev: AnyRecord | undefined, next: AnyRecord) => void }[] = [];
 
   readonly env: Env;
   /** Bumped on every write; lets derived indexes know they are stale. */
@@ -1102,8 +1102,8 @@ export class Tree {
     this.guard(record, input);
     const facts = record.type === "person" || record.type === "family";
     if (facts) this.refuseSecondFact([{ record, before: () => this.before(record, input) }], takes);
-    const watch = !this.dryRun && Tree.onPut?.types.has(record.type) ? Tree.onPut : undefined;
-    const prev = watch ? this.before(record, input) : undefined;
+    const watch = this.dryRun ? [] : Tree.onPut.filter((w) => w.types.has(record.type));
+    const prev = watch.length ? this.before(record, input) : undefined;
     const file = this.recordPath(record.type, record.id);
     const content = stringifyCanonical(record);
     this.appendOp({ ...op, summary: op.summary.normalize("NFC"), ...(op.reason ? { reason: op.reason.normalize("NFC") } : {}), files: [{ path: this.relative(file), sha: sha256(content) }] });
@@ -1117,7 +1117,7 @@ export class Tree {
     this.single.set(record.id, record);
     this.cache.get(record.type)?.set(record.id, record);
     if (facts && this.facts) this.factsOf(this.facts, record);
-    watch?.seen(this, prev, record);
+    for (const w of watch) w.seen(this, prev, record);
   }
 
   /**
@@ -1153,7 +1153,7 @@ export class Tree {
       if (problems.length > 0)
         throw new UsageError(`invalid ${record.type} ${record.id}: ${problems.map((p) => `${p.path} ${p.message}`).join("; ")}`, { details: problems });
       this.guard(record, input);
-      const prev = !this.dryRun && Tree.onPut?.types.has(record.type) ? this.before(record, input) : undefined;
+      const prev = !this.dryRun && Tree.onPut.some((w) => w.types.has(record.type)) ? this.before(record, input) : undefined;
       return { record, input, prev, file: this.recordPath(record.type, record.id), content: stringifyCanonical(record) };
     });
     const facts = records.filter((r) => r.record.type === "person" || r.record.type === "family");
@@ -1205,8 +1205,7 @@ export class Tree {
       writeFileAtomic(file, cfg);
     }
     if (whole) removeRetrying(this.cutFile);
-    const watch = Tree.onPut;
-    if (watch) for (const r of records) if (watch.types.has(r.record.type)) watch.seen(this, r.prev, r.record);
+    for (const r of records) for (const w of Tree.onPut) if (w.types.has(r.record.type)) w.seen(this, r.prev, r.record);
   }
 
   readOps(): Op[] {
