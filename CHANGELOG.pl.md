@@ -18,6 +18,19 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   jak dotąd.
 - **Żadne zadanie nie zostaje poza kolejką:** gdy decyduje agent, `strom run` rozważa także jedno lub dwa takie
   zadania, gdy w kolejce nie ma nic innego, i nigdy w kółko.
+- **Wysyłanie zmian z aplikacji Strom nie kończy się już błędem:** zdarzało się to, gdy czekało pytanie o usunięty
+  fakt, a osobę, do której należy, w międzyczasie połączono w aplikacji z inną lub usunięto. Zmiany trafiają teraz
+  do badania.
+- **Osoby połączone w aplikacji Strom i Cofnij:** źródło faktu, który mają obie osoby, przy nim zostaje. Po cofnięciu
+  znika to, co fakt zyskał tylko przez połączenie, a fakt zmieniony przed nim jest taki, jak był. Wraca też lista
+  usunięta i przywrócona. Fakt usunięty, gdy jego zmiana jeszcze czeka na odpowiedź, daje jedno pytanie zamiast
+  dwóch, a pytanie o dom przy fakcie zamyka się samo, gdy aplikacja ma znowu wartość z badania.
+- **Pliki zapisywane ręcznie:** `strom task manual` wypisuje zadania, które czekają na plik zapisany ze strony
+  internetowej: link, folder, numery obrazów i to, co już zapisano (`--short`: jeden wiersz na zadanie).
+- **Drobne poprawki:** kontrola w `strom doctor`, która się nie powiedzie, jest zgłaszana, a pozostałe działają dalej;
+  listy zachowują kolejność numerów także powyżej 9999; `strom run` po zakończeniu sesji mówi, co jeszcze trwa (plik
+  GEDCOM, historia, porządkowanie); w systemie macOS strom rozpoznaje folder ze znakami diakrytycznymi w nazwie także
+  wtedy, gdy system nie podaje języka.
 
 ## 1.46.0
 

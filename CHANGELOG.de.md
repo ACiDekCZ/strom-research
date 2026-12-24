@@ -19,6 +19,21 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   unter „Was wartet“.
 - **Keine Aufgabe bleibt außerhalb der Warteschlange:** Entscheidet der Agent, prüft `strom run` auch eine oder zwei
   solche Aufgaben, sobald die Warteschlange sonst leer ist, und nie immer wieder.
+- **Änderungen aus der Strom-App scheitern nicht mehr:** Das Senden endete mit einem Fehler, wenn eine Frage zu einer
+  gelöschten Angabe wartete und die Person, zu der sie gehört, in der App inzwischen mit einer anderen
+  zusammengeführt oder gelöscht wurde. Die Änderungen kommen jetzt an.
+- **In der Strom-App zusammengeführte Personen und Rückgängig:** Die Quelle einer Angabe, die beide Personen haben,
+  bleibt bei ihr. Nach Rückgängig geht wieder, was eine Angabe nur durch das Zusammenführen bekam, und eine vorher
+  bearbeitete Angabe ist, wie sie war. Auch eine gelöschte und wiederhergestellte Liste kommt zurück. Eine Angabe,
+  die gelöscht wird, während ihre Bearbeitung noch auf Antwort wartet, ergibt eine Frage statt zwei, und die Frage zum
+  Haus einer Angabe schließt sich selbst, wenn die App wieder den Wert der Forschung hat.
+- **Von Hand gespeicherte Dateien:** `strom task manual` listet die Aufgaben auf, die auf eine von einer Website
+  gespeicherte Datei warten: Link, Ordner, Bildnummern und was schon gespeichert ist (`--short`: eine Zeile je
+  Aufgabe).
+- **Kleinere Korrekturen:** Eine Prüfung von `strom doctor`, die fehlschlägt, wird gemeldet und die anderen laufen
+  weiter; Listen behalten die Reihenfolge ihrer Nummern auch über 9999; `strom run` sagt nach dem Ende einer Sitzung,
+  was noch läuft (die GEDCOM-Datei, der Verlauf, das Aufräumen); unter macOS erkennt strom einen Ordner mit Akzenten
+  im Namen auch dann, wenn das System keine Sprache vorgibt.
 
 ## 1.46.0
 

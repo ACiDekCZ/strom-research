@@ -17,6 +17,17 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   rozhoduje obojí člověk a návrhy čekají v Co čeká jako dosud.
 - **Žádný úkol nezůstane mimo frontu:** když rozhoduje agent, `strom run` přehodnotí i jeden nebo dva takové úkoly,
   jakmile ve frontě nic jiného není, a nikdy ne pořád dokola.
+- **Odeslání úprav z aplikace Strom už neskončí chybou:** stávalo se to, když čekala otázka na smazaný údaj a osoba,
+  které údaj patří, se mezitím v aplikaci spojila s jinou nebo smazala. Úpravy se teď do výzkumu dostanou.
+- **Osoby spojené v aplikaci Strom a Zpět:** pramen údaje, který mají obě osoby, u něj zůstane. Po Zpět zase odejde
+  to, co údaj získal jen spojením, a údaj upravený před spojením je, jak byl. Vrátí se i smazaný a obnovený seznam.
+  Údaj smazaný ve chvíli, kdy jeho úprava ještě čeká na odpověď, dá jednu otázku místo dvou, a otázka na dům údaje se
+  sama uzavře, když má aplikace zase hodnotu výzkumu.
+- **Soubory ukládané ručně:** `strom task manual` vypíše úkoly, které čekají na soubor uložený z webu: odkaz, složku,
+  čísla snímků a co už je uložené (`--short`: jeden řádek na úkol).
+- **Drobné opravy:** kontrola, která ve `strom doctor` selže, se ohlásí a ostatní doběhnou; seznamy drží pořadí podle
+  čísel i nad 9999; `strom run` po konci sezení říká, co se ještě děje (soubor GEDCOM, historie, úklid); na macOS
+  strom pozná složku s diakritikou v názvu, i když od systému nedostane jazyk.
 
 ## 1.46.0
 
