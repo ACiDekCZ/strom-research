@@ -11,6 +11,10 @@ import type { Media, Source } from "./model.ts";
 import { phrase } from "./phrases.ts";
 import { documentReadings, imageKey, loadReadings, oldestFirst, readingsByImage, type ImageReading, type SkippedWhy } from "./readings.ts";
 import { parseReport } from "./reader.ts";
+import { Settings } from "./config.ts";
+import { clipMark } from "./excerpt.ts";
+import { compareEntry } from "./readcompare.ts";
+import { entryImages, owedReadings, readingsSeen, type ReadingsSeen } from "./secondowed.ts";
 import { AGENTS } from "./which.ts";
 import type { Tree } from "./tree.ts";
 
@@ -35,8 +39,14 @@ export interface AppImageReadings {
   media: string;
   label: string;
   readings: AppReading[];
-  /** The second reader that was to read it and did not (its last blind reading): why. None: nothing to say. */
-  second?: { state: "skipped"; why: SkippedWhy };
+  /**
+   * The second reading: the same as the first at what the facts stand on, or read otherwise (with the conflicts that hold
+   * both); clear: the first one left no doubt, none needed (the mode smart); skipped: the second reader was to read it and
+   * did not, why. None: nothing to say.
+   */
+  second?: { state: "agrees" | "clear" } | { state: "differs"; conflicts: string[] } | { state: "skipped"; why: SkippedWhy };
+  /** The marks (_STROM_CLIP) of the excerpts that are of this image. */
+  clips?: string[];
 }
 
 export interface AppReaders {
@@ -55,11 +65,11 @@ const stampOf = (file: string): string => {
 };
 
 /** The readings of a research by image, kept until its commit, its reports or its record of the readers change. */
-let kept: { key: string; by: Map<string, ImageReading[]> } | undefined;
-function byImageOf(tree: Tree, head: string): Map<string, ImageReading[]> {
+let kept: { key: string; seen: ReadingsSeen } | undefined;
+function seenOf(tree: Tree, head: string): ReadingsSeen {
   const key = [tree.root, head, stampOf(path.join(tree.root, "notes", "readings")), stampOf(path.join(metricsDir(tree.root), "readers.jsonl"))].join("\n");
-  if (kept?.key !== key) kept = { key, by: readingsByImage(tree) };
-  return kept.by;
+  if (kept?.key !== key) kept = { key, seen: readingsSeen(tree) };
+  return kept.seen;
 }
 
 function readingFor(r: ImageReading, archive: boolean): AppReading {
@@ -75,13 +85,36 @@ function readingFor(r: ImageReading, archive: boolean): AppReading {
   };
 }
 
-function imageFor(m: Media, readings: ImageReading[], lang: string, archive: boolean): AppImageReadings {
+/** The second reading of an image as the entries of these sources have it: read otherwise in one of them is said first. */
+function secondOf(tree: Tree, m: Media, readings: ImageReading[], sources: Source[], look: Look): AppImageReadings["second"] {
   const skipped = readings.filter((r) => r.kind === "blind").at(-1)?.instead;
+  if (skipped) return { state: "skipped", why: skipped };
+  const all = sources.flatMap((s) => entryImages(tree, look.shared, s, look.seen).filter((i) => imageKey(i.media) === imageKey(m)).flatMap((i) => compareEntry(tree, s, i) ?? []));
+  const differs = all.filter((c) => c.state === "differs");
+  if (differs.length) return { state: "differs", conflicts: [...new Set(differs.flatMap((c) => c.conflicts))].slice(0, 50) };
+  if (all.length) return { state: "agrees" };
+  return sources.length && sources.every((s) => look.clear().has(s.id)) ? { state: "clear" } : undefined;
+}
+
+interface Look {
+  seen: ReadingsSeen;
+  shared: string | undefined;
+  /** The sources whose first reading left no doubt (smart). */
+  clear: () => Set<string>;
+}
+
+/** At most so many excerpts named of one image. */
+const CLIPS_MAX = 200;
+
+function imageFor(tree: Tree, m: Media, readings: ImageReading[], sources: Source[], look: Look, archive: boolean): AppImageReadings {
+  const second = archive ? undefined : secondOf(tree, m, readings, sources, look);
+  const clips = [...new Set(sources.flatMap((s) => (s.clips ?? []).filter((c) => c.media === m.id).map(clipMark)))].slice(0, CLIPS_MAX);
   return {
     media: m.id,
-    label: m.image !== undefined ? `${phrase(lang, "source.image")} ${m.image}` : m.from ? path.basename(m.from.replaceAll("\\", "/")) : m.id,
+    label: m.image !== undefined ? `${phrase(tree.lang, "source.image")} ${m.image}` : m.from ? path.basename(m.from.replaceAll("\\", "/")) : m.id,
     readings: readings.map((r) => readingFor(r, archive)),
-    ...(skipped && !archive ? { second: { state: "skipped" as const, why: skipped } } : {}),
+    ...(second ? { second } : {}),
+    ...(clips.length ? { clips } : {}),
   };
 }
 
@@ -90,11 +123,16 @@ export function readersFor(tree: Tree, head: string, q: URLSearchParams, archive
   const [source, media] = [q.get("source"), q.get("media")];
   const id = source ?? media ?? "";
   if ((source === null) === (media === null) || [...q.keys()].length !== 1 || !(source !== null ? /^S\d{1,9}$/u : /^M\d{1,9}$/u).test(id)) return { code: 400, reason: "readers.query", why: "?source=S… or ?media=M…, one of them" };
-  const by = () => byImageOf(tree, head);
+  const seen = seenOf(tree, head);
+  const settings = new Settings(tree.env, {});
+  const shared = settings.shared()?.value;
+  let clear: Set<string> | undefined;
+  const look: Look = { seen, shared, clear: () => (clear ??= new Set(owedReadings(tree, { settings, env: tree.env, shared, seen }).clear)) };
   if (media !== null) {
     const m = tree.get<Media>(id);
     if (m?.type !== "media" || m.retracted) return { code: 404, reason: "readers.none", why: `${id}: no such image` };
-    return { code: 200, body: { images: [imageFor(m, by().get(imageKey(m)) ?? [], tree.lang, archive)] } };
+    const of = tree.list<Source>("source").filter((s) => !s.retracted && [...(s.media ?? []), ...(s.clips ?? []).map((c) => c.media)].includes(m.id));
+    return { code: 200, body: { images: [imageFor(tree, m, seen.by.get(imageKey(m)) ?? [], of, look, archive)] } };
   }
   const s = tree.get<Source>(id);
   if (s?.type !== "source" || s.retracted) return { code: 404, reason: "readers.none", why: `${id}: no such source` };
@@ -105,8 +143,8 @@ export function readersFor(tree: Tree, head: string, q: URLSearchParams, archive
   const images = shown.flatMap((x) => {
     const m = tree.get<Media>(x);
     if (m?.type !== "media" || m.retracted) return [];
-    const readings = [...(by().get(imageKey(m)) ?? []), ...documentReadings(tree.root, s, m)].sort(oldestFirst);
-    return [imageFor(m, readings, tree.lang, archive)];
+    const readings = [...(seen.by.get(imageKey(m)) ?? []), ...documentReadings(tree.root, s, m)].sort(oldestFirst);
+    return [imageFor(tree, m, readings, [s], look, archive)];
   });
   return { code: 200, body: { source: s.id, images, ...(more ? { more: true as const } : {}) } };
 }

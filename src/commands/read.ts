@@ -45,6 +45,8 @@ import { finishOf } from "../core/clock.ts";
 import { limitResets } from "../core/planlimit.ts";
 import { VERSION, type Tree } from "../core/tree.ts";
 import { isAgent } from "../core/which.ts";
+import { comparedLines, comparedNow } from "../core/readcompare.ts";
+import { readingsSeen } from "../core/secondowed.ts";
 import { heldSaid, readerSaid, secondHeld, secondReader, type ReaderChoice, type SecondHeld } from "../core/secondreader.ts";
 
 /**
@@ -852,6 +854,8 @@ register({
     const spreads = prepared.filter((p) => p.halves).length;
     // what the readers wrote, compact: the finds and the unclear entries whole, what was illegible where nothing was found, the gaps
     const mine = loadReadings(tree).find((r) => r.stem === stem);
+    // read by the second reader: held against the first reading of the same entries (what the facts stand on)
+    const compared = bySecond.length && mine ? comparedNow(tree, ctx.settings.shared()?.value, bySecond.flatMap((g) => (byMedia.has(g.id) ? [{ media: byMedia.get(g.id)! }] : [])), readingsSeen(tree), new Set(mine.reports)) : [];
     const told = summary(mine?.blocks ?? [], { maxLines: 60, question });
     const text = lines(
       `read ${counted(prepared.length, "image")}${spreads ? ` (${counted(spreads, "double page")} as ${spreads === 1 ? "its" : "their"} halves${why ? `: ${why}` : sides ? "" : ": unclear before"})` : ""} in ${counted(results.length, "batch", "batches")}${by.model ? ` · ${by.model}` : ""}${cost ? ` · $${cost.toFixed(2)}` : ""}`,
@@ -874,6 +878,7 @@ register({
             .map((g) => `strom media view ${g.id}${typeof opts.crop === "string" ? ` --crop ${partCrops.get(g.id) ?? opts.crop}` : ""}`)
             .join(" · ")}${late.flatMap((r) => r.group).length > 3 ? " …" : ""} (or read again, with more time: --minutes <n>)`
         : undefined,
+      ...compared.flatMap((c) => comparedLines(c, `strom media view ${c.media}${typeof opts.crop === "string" ? ` --crop ${partCrops.get(c.media) ?? opts.crop}` : ""}`)),
       ...told.lines,
       told.more ? `  … ${counted(told.more, "more block", "more blocks")}: strom readings ${stem}` : undefined,
       `reports: ${results.length > 3 ? `${ctx.display(path.join(reportsDir, stem))}-1…${results.length}.md` : results.map((r) => ctx.display(r.report)).join(" · ")} — no need to open them: strom readings ${stem} (this again), strom readings ${b ?? stem} --image <n> (one image whole)`,
@@ -889,6 +894,7 @@ register({
         images: prepared.length,
         // a second reader chosen: who read this blind reading (instead: the first one, and why the second did not)
         ...(secondSet ? { reader: { agent: by.agent, model: by.model ?? "", effort: by.effort ?? "" }, second: { ran: bySecond.length > 0, ...secondSet, ...instead, ...(instead && bySecond.length ? { images: bySecond.map((g) => g.id) } : {}) } } : {}),
+        ...(compared.length ? { compared } : {}),
         halves: spreads || undefined,
         found: found.map((f) => ({ image: numberOf(f), media: byId.has(f.image) ? f.image : undefined })),
         unclear: unclear.map(numberOf),
