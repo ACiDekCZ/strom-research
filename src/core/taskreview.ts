@@ -25,6 +25,7 @@ import { noteParts } from "./actions.ts";
 import { Settings } from "./config.ts";
 import { actsAsArchive } from "./state.ts";
 import { idOrder } from "./idorder.ts";
+import { isEditConflict } from "./conflicts.ts";
 
 /** What changed (the bridge's ReviewChange.kind). `line` is known to the app, never given (Q6: a line restored only reorders). */
 export const REVIEW_KINDS = ["hypothesis", "conflict", "merge", "detach", "duplicate", "proven", "searched", "line"] as const;
@@ -137,6 +138,8 @@ type Pending =
   | { kind: "conflict"; id: string }
   | { kind: "merge"; from: string; into: string; tasks: string[] }
   | { kind: "detach"; person: string }
+  /** What marked is no longer so: the person is in the tree again (restored, or in a family again), the conflict open again. */
+  | { kind: "back"; of: "detach" | "conflict"; ref: string; restored?: true }
   | { kind: "task.done"; id: string }
   | { kind: "searched"; id: string }
   | { kind: "proven"; event: string; owner: string };
@@ -188,7 +191,9 @@ function seen(tree: Tree, prev: AnyRecord | undefined, next: AnyRecord): void {
       const x = next as Conflict;
       // (a question of an edit or a deletion of the app nobody decided, closed as the thing was put back there, changed
       // nothing: 1223 N4; decided in words with no side taken is a decision — it has its time)
-      if (!x.decidedAt && (x.gone || x.edit || x.parents)) return;
+      if (!x.decidedAt && isEditConflict(x)) return;
+      // decided and open again (the decision taken back): what it changed is as it was
+      if (x.state === "open" && (prev as Conflict | undefined)?.state === "resolved") note(tree, { kind: "back", of: "conflict", ref: x.id });
       if (x.state === "resolved" && (prev as Conflict | undefined)?.state === "open") note(tree, { kind: "conflict", id: x.id });
       return;
     }
@@ -206,6 +211,7 @@ function seen(tree: Tree, prev: AnyRecord | undefined, next: AnyRecord): void {
         note(tree, { kind: "detach", person: p.id });
         return;
       }
+      if (was.retracted && !p.retracted) note(tree, { kind: "back", of: "detach", ref: p.id, restored: true });
       provenNow(tree, was.events, p.events, p.id);
       return;
     }
@@ -214,6 +220,8 @@ function seen(tree: Tree, prev: AnyRecord | undefined, next: AnyRecord): void {
       const was = prev as Family | undefined;
       if (!was) return;
       const now = new Set([...f.partners, ...f.children.map((c) => c.person)]);
+      const before = new Set(was.retracted ? [] : [...was.partners, ...was.children.map((c) => c.person)]);
+      if (!f.retracted) for (const id of now) if (!before.has(id)) note(tree, { kind: "back", of: "detach", ref: id });
       if (!f.retracted) for (const id of [...was.partners, ...was.children.map((c) => c.person)]) if (!now.has(id)) note(tree, { kind: "detach", person: id });
       if (f.retracted && !was.retracted) for (const id of now) note(tree, { kind: "detach", person: id });
       provenNow(tree, was.events ?? [], f.events ?? [], f.id);
@@ -279,8 +287,29 @@ const titleOf = (tree: Tree, id: string): string | undefined => {
   return t ? clip(t.normalize("NFC"), 200) : undefined;
 };
 
+/** The tasks marked over a change that is no longer so, that change taken off: with no other left the mark goes. */
+function unmarked(tree: Tree, p: Extract<Pending, { kind: "back" }>, at: string): Task[] {
+  if (p.of === "conflict") {
+    if (tree.get<Conflict>(p.ref)?.state !== "open") return [];
+  } else {
+    const person = tree.get<Person>(p.ref);
+    if (!person || person.retracted || person.mergedInto) return [];
+    if (!p.restored && !familiesAsChild(tree, p.ref).length && !familiesAsPartner(tree, p.ref).length) return [];
+  }
+  const its = (c: ReviewChange) => c.kind === p.of && c.ref === p.ref;
+  return tree
+    .list<Task>("task")
+    .filter((t) => !t.retracted && MARKED_STATES.has(t.state) && t.review?.changes.some(its))
+    .map((t) => {
+      const { review, ...bare } = t;
+      const changes = review!.changes.filter((c) => !its(c));
+      // (what the agent proposed weighed the change that is gone: proposed again over what is left)
+      return { ...bare, ...(changes.length ? { review: { at: review!.at, changes, ...(review!.person ? { person: true as const } : {}) } } : {}), updated: at } as Task;
+    });
+}
+
 /** What to mark for one change noted: the tasks and the change each gets. */
-function marksOf(tree: Tree, p: Pending, at: string): { tasks: Task[]; change: ReviewChange; restore?: Task[] }[] {
+function marksOf(tree: Tree, p: Exclude<Pending, { kind: "back" }>, at: string): { tasks: Task[]; change: ReviewChange; restore?: Task[] }[] {
   const open = () => openTasks(tree);
   const touching = (people: Iterable<string>, also?: string) => {
     const set = new Set(people);
@@ -368,6 +397,16 @@ export function applyReviewMarks(tree: Tree): number {
       const key = JSON.stringify(p);
       if (done.has(key)) continue;
       done.add(key);
+      if (p.kind === "back") {
+        const out = unmarked(tree, p, at);
+        if (out.length)
+          tree.putMany(out, [], {
+            op: "task.mark",
+            targets: [p.ref, ...out.map((t) => t.id)],
+            summary: `${out.length === 1 ? out[0]!.id : `${out.length} tasks`} no longer to look at again over ${p.ref}: ${p.of === "detach" ? "in the tree again" : "open again"}`,
+          });
+        continue;
+      }
       for (const m of marksOf(tree, p, at)) {
         const out: Task[] = [];
         const restored: Task[] = [];

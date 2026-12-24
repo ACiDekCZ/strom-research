@@ -5,7 +5,7 @@ import { hasGit } from "../helpers.ts";
 import { notesHome, readGedcom, saidIn, snapshotOfTree } from "../../src/core/sync.ts";
 import type { Conflict, Person, Task } from "../../src/core/model.ts";
 import { Tree } from "../../src/core/tree.ts";
-import { asApp, changed, copyOf, given, head, inRecord, matrix, off, on, open, PERSON, ROWS, runs, send, state, waits, withoutRecord } from "./sync-delete-matrix.helpers.ts";
+import { asApp, changed, copyOf, given, head, inRecord, matrix, off, on, open, PERSON, ROWS, runs, send, state, waits, withoutPerson, withoutRecord } from "./sync-delete-matrix.helpers.ts";
 
 runs(0, 4);
 
@@ -53,6 +53,33 @@ test("a question of a deletion closed by putting the thing back leaves the open 
     await send(w, on(birth(text), back.intake));
     await w.ok(["conflict", "resolve", waits(w)[0]!.id, "--take", "user", "--reasoning", "je to tak"], PERSON);
     assert.equal(reviews(), 1);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("someone deleted in the app and put back: their tasks are not to look at again — a record gives them or not, undone in the app or by strom sync undo", { skip: !hasGit, timeout: 300_000 }, async () => {
+  const { w, text, intake } = await matrix();
+  try {
+    const add = (id: string) => w.ok(["task", "add", `Najít úmrtí ${id}`, "--level", "link", "--where", "matrika zemřelých Lhota", "--why", "doloží rok", "--done-when", "zápis nalezen", "--about", id]);
+    const marks = () => open(w).list<Task>("task").flatMap((t) => (t.review?.changes ?? []).map((c) => [t.id, c.kind, c.ref]));
+    await add("P0001");
+    await add("P0019");
+    // a record gives P0001: asked about, still there; nothing gives P0019: gone at once, the task marked
+    const gone = await send(w, on(withoutPerson("P0019")(withoutPerson("P0001")(text)), intake));
+    const asked = waits(w).find((x) => x.fact === "PERSON")!;
+    assert.deepEqual(asked.subject, ["P0001"]);
+    assert.deepEqual(marks(), [["T0002", "detach", "P0019"]]);
+    const x = copyOf(w);
+    try {
+      await x.ok(["sync", "undo", gone.input!], PERSON);
+      assert.deepEqual(open(x).list<Task>("task").filter((t) => t.review), []);
+    } finally {
+      x.cleanup();
+    }
+    await send(w, on(text, gone.intake));
+    assert.deepEqual(waits(w), []);
+    assert.deepEqual(marks(), []);
   } finally {
     w.cleanup();
   }
