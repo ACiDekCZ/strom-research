@@ -1439,7 +1439,7 @@ import { configDir, userHome, type Env } from "./paths.ts";
 import { noteTestProcess } from "./testnote.ts";
 import { newerTree, now, SEAL_FOREIGN, sealedHere, Tree, TREE_FILE, VERSION, type Op } from "./tree.ts";
 import { readTree } from "./readtree.ts";
-import { readJsonIfExists } from "./json.ts";
+import { keepReads, readJsonIfExists } from "./json.ts";
 import { changeLines, type ChangeKind } from "./changelog.ts";
 import { RETURN_OP } from "./timetravel.ts";
 import { effectiveDirection, scopes, type Scope } from "./directions.ts";
@@ -3096,7 +3096,8 @@ export { notWrittenOf } from "./sync.ts";
 
 /** The commits as the app reads them — what depends on the research now (names, tasks, directions) worked out afresh. */
 function rendered(tree: Tree, raws: RawCommit[]): HistoryEntry[] {
-  const sessions = new Map(tree.list<Session>("session").map((s) => [s.id, s]));
+  // every session only for a commit that names none (the one open at its time); one named: that one read
+  let sessions: Session[] | undefined;
   let all: Scope[] | undefined;
   const now = Date.now();
   const titles = new Map<string, string>();
@@ -3115,8 +3116,8 @@ function rendered(tree: Tree, raws: RawCommit[]): HistoryEntry[] {
       if (m) named.add((m[1] ?? m[2])!);
     }
     const when = Date.parse(at);
-    const open = named.size ? [] : [...sessions.values()].filter((s) => Date.parse(s.started) <= when && when <= (s.ended ? Date.parse(s.ended) : now));
-    const s = named.size === 1 ? sessions.get([...named][0]!) : open.length === 1 ? open[0] : undefined;
+    const open = named.size ? [] : (sessions ??= tree.list<Session>("session")).filter((s) => Date.parse(s.started) <= when && when <= (s.ended ? Date.parse(s.ended) : now));
+    const s = named.size === 1 ? tree.get<Session>([...named][0]!) : open.length === 1 ? open[0] : undefined;
     const lines = changeLines(tree, ops, subject.trim(), tree.lang, undefined, tasks);
     // the directions only when a session needs them (they cost)
     const research = s ? sessionResearch(tree, s, s.research ? [] : (all ??= scopes(tree))) : undefined;
@@ -3213,13 +3214,18 @@ export class OneAtATime<T> {
   }
 }
 
+/** The commits of the periods asked kept at most: the app's pages of one period (six of LOG_MAX). */
+const PERIOD_KEPT = 6 * (LOG_MAX + 1);
+
 /**
  * The history a bridge gives again and again (/log, each change): what git says of a commit is kept by its hash, so
  * after a new commit git is asked about the new ones only — the same entries, in the same order, as history() gives.
  */
 export class HistoryCache {
   private known = new Map<string, RawCommit>();
-  /** How many commits the last log() asked git about (the new ones only, once it knows the rest). */
+  /** Those read for a period (/log?since=), beside the last LOG_MAX: kept apart, so neither pushes the other out. */
+  private older = new Map<string, RawCommit>();
+  /** How many commits the last log() or period() asked git about (the new ones only, once it knows the rest). */
   read = 0;
   private readonly root: string;
   constructor(root: string) {
@@ -3255,8 +3261,38 @@ export class HistoryCache {
    * LOG_MAX, cut when the period holds more (the app asks again with ?until= its oldest's at; both ends in it).
    */
   period(tree: Tree, h: string, p: LogPeriod): { entries: HistoryEntry[]; since?: string; until?: string; cut?: true } {
-    const raws = h ? rawCommits(this.root, [`-n${LOG_MAX + 1}`, ...(p.since ? [`--since=${p.since}`] : []), ...(p.until ? [`--until=${p.until}`] : []), h]) : [];
+    const raws = h ? this.rawsOf([`-n${LOG_MAX + 1}`, ...(p.since ? [`--since=${p.since}`] : []), ...(p.until ? [`--until=${p.until}`] : []), h]) : [];
     return { entries: rendered(tree, raws.slice(0, LOG_MAX)), ...p, ...(raws.length > LOG_MAX ? { cut: true as const } : {}) };
+  }
+
+  /**
+   * The commits of a range, newest first: git lists them (their hashes alone) and says the rest only of those it was not
+   * asked about before. (The app asks for its period again after every commit: a day of a large research read whole each
+   * time was two git logs of 2 to 18 s, found 2026-12-24.)
+   */
+  private rawsOf(range: string[]): RawCommit[] {
+    const listed = runGit(this.root, ["rev-list", ...range]);
+    if (listed.status !== 0) return rawCommits(this.root, range);
+    const order = listed.stdout.split("\n").filter(Boolean);
+    const have = (x: string): RawCommit | undefined => this.known.get(x) ?? this.older.get(x);
+    const missing = order.filter((x) => !have(x));
+    this.read = missing.length;
+    // (at most LOG_MAX + 1 hashes: within Windows' 32 thousand characters of a command)
+    for (const c of missing.length ? rawCommits(this.root, ["--no-walk=unsorted", ...missing]) : []) this.older.set(c.head, c);
+    const raws = order.map(have);
+    if (raws.some((c) => !c)) return rawCommits(this.root, range);
+    // the most recently asked last: the first ones go once more are kept than the app's pages of a period hold
+    for (const x of order) {
+      const c = this.older.get(x);
+      if (!c) continue;
+      this.older.delete(x);
+      this.older.set(x, c);
+    }
+    for (const x of this.older.keys()) {
+      if (this.older.size <= PERIOD_KEPT) break;
+      this.older.delete(x);
+    }
+    return raws as RawCommit[];
   }
 
   /** The commits after `from` up to `to` (a change the app hears), newest first; kept for the next /log. */
@@ -12763,7 +12799,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       // worked out again only then — nobody at work, nothing to read
       let atWorkKey: string | undefined;
       let atWorkNow: ReturnType<typeof working> = [];
-      const atWork = (h: string) => {
+      const atWork = (h: string, opened: () => Tree = () => Tree.open(root, env)) => {
         const present = liveWorkers(root);
         // and the holds (spec 127): an agent working directly, its sign of life, a restricted archive held or waited for
         const holds = holdsStamp(root, holdsShared);
@@ -12771,7 +12807,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (key !== atWorkKey) {
           if (!present.length && !holds) atWorkNow = [];
           else {
-            const tree = Tree.open(root, env);
+            const tree = opened();
             atWorkNow = working(root, tree, scopes(tree));
           }
           atWorkKey = key;
@@ -12961,6 +12997,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       // the inbox's folders looked at once while they are as they were (K071: a whole book saved there, its files
       // stated five times at each look, held a core on Windows)
       keepScans(env);
+      // the records this thread reads (who is at work, the change told, the inbox's tasks) read again only where they
+      // changed, as on its threads: each commit had it open thousands of files again
+      keepReads(64 * 1024 * 1024);
       const inbox = watchInbox({
         root,
         env,
@@ -13033,8 +13072,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       // what GET /quality answered when the bridge began: a mark of the person while nobody followed is told at once
       let qualitySeen: string | undefined = qualityRev({ root }, "0000000");
       // the tasks to look at again as last told (spec 194 V2: the event review {rev, count, run?} when they change)
-      const reviewKey = (): string | undefined => {
-        const tree = Tree.open(root, env);
+      const reviewKey = (tree: Tree = Tree.open(root, env)): string | undefined => {
         if (actsAsArchive(tree)) return undefined;
         const r = reviewStatus(tree);
         return `${r.rev}|${r.decided.rev}|${r.decides}|${r.run?.state ?? ""}|${r.run?.done ?? ""}`;
@@ -13191,6 +13229,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       let qualityStamp: string | undefined;
       const onTip = ({ head: h, at }: { head: string; at?: string }) => {
         if (!streams.size) return;
+        // the research as it is now, read once for all this tick tells (each part opened it anew: seconds on the bridge's
+        // own thread after every commit of a large research, nothing answered meanwhile — found 2026-12-24)
+        let read: Tree | undefined;
+        const opened = (): Tree => (read ??= Tree.open(root, env));
         {
           // a change told once the tree for the app that follows is made (it loads it at once; meanwhile it shows the
           // one before): made when the commits stop coming, told without it after changeWaitMs
@@ -13211,19 +13253,19 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           }
           if (tell) {
             // when the commit was made: the same as in /log, so the app knows it has it; each new commit as /log gives it (its task)
-            const entries = histories.since(Tree.open(root, env), seen ? [`-n${LOG_MAX}`, `${seen}..${h}`] : ["-1", h]);
+            const entries = histories.since(opened(), seen ? [`-n${LOG_MAX}`, `${seen}..${h}`] : ["-1", h]);
             send("change", { head: h, what: subjects(root, seen, h), at: at ?? new Date().toISOString(), entries });
             seen = h;
             untold = undefined;
             safe("the event read", () => {
-              const read = reportsSeen.fresh(() => Tree.open(root, env));
-              if (read) send("read", read);
+              const got = reportsSeen.fresh(opened);
+              if (got) send("read", got);
             });
             // the tasks to look at again changed with it (marked, proposed, decided, a run's state): the event review
             safe("the event review", () => {
-              const key = reviewKey();
+              const key = reviewKey(opened());
               if (key !== undefined && key !== reviewSeen) {
-                const r = reviewStatus(Tree.open(root, env));
+                const r = reviewStatus(opened());
                 send("review", { rev: r.rev, count: r.count, ...(r.run ? { run: r.run } : {}), person: r.person, decided: r.decided });
               }
               reviewSeen = key;
@@ -13236,7 +13278,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           // wrote): the event history {rev}; with a new commit the change said it already (the app reads /status again)
           if (Date.now() - historyChecked >= HISTORY_MS) {
             historyChecked = Date.now();
-            const tree = Tree.open(root, env);
+            const tree = opened();
             const settings = new Settings(env, {});
             const rev = historyShown(tree, settings) ? historyRevNow(tree, settings, h, historyRev(tree, settings.shared()?.value, settings)) : undefined;
             // (a commit made since the head was read changes the rev too: its change says it, never a history of its own)
@@ -13253,7 +13295,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             if (qualitySeen !== undefined && q.slice(8) !== qualitySeen.slice(8)) send("quality", { rev: q });
             qualitySeen = q;
           }
-          const now = atWork(h);
+          const now = atWork(h, opened);
           const w = JSON.stringify(now);
           if (w !== workers) {
             workers = w;

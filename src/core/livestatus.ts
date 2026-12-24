@@ -575,6 +575,12 @@ export class StatusKeeper {
    */
   log(head: string, period?: LogPeriod, gone?: () => boolean): Promise<string | undefined> {
     const here = () => this.o.logHere!(head, period);
+    const failed = (e: Error) => {
+      // the bridge ends (its thread ended under the making): nothing worked out any more — two git logs of a large
+      // research held the end for seconds, for nobody (found 2026-12-24)
+      if (this.ended) throw e;
+      return here();
+    };
     if (this.broken || this.o.env.STROM_LIVE_STATUS_THREAD === "0") return Promise.resolve().then(here);
     const same = `${head}\n${period?.since ?? ""}\n${period?.until ?? ""}`;
     const queued = this.queue.find((j) => j.same === same);
@@ -583,9 +589,9 @@ export class StatusKeeper {
         if (gone) queued.gone.push(gone);
         else delete queued.gone;
       }
-      return (queued.promise as Promise<string | undefined>).catch(here);
+      return (queued.promise as Promise<string | undefined>).catch(failed);
     }
-    return this.enqueue<string | undefined>({ kind: "log", what: period ? "/log of a period" : "/log", same, ...(gone ? { gone: [gone] } : {}), message: (id) => ({ id, log: head, ...(period ? { period } : {}) }) }).catch(here);
+    return this.enqueue<string | undefined>({ kind: "log", what: period ? "/log of a period" : "/log", same, ...(gone ? { gone: [gone] } : {}), message: (id) => ({ id, log: head, ...(period ? { period } : {}) }) }).catch(failed);
   }
 
   private onThread(version: string | undefined, key: string): Promise<StatusMade> {

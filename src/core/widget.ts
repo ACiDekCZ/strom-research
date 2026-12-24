@@ -28,11 +28,10 @@ import { actsAsArchive } from "./state.ts";
 import { foldText } from "./text.ts";
 import { writeFileAtomic, HELD } from "./json.ts";
 import { appUrlSetting } from "./stromapp.ts";
-import { forPhone, PERSON, treeOverview, type NowLine } from "./phone-watch.ts";
+import { forPhone, headOf, overviewAndWaits, PERSON, waitingOf, type NowLine } from "./phone-watch.ts";
 import { treeFinds, type FindGroup, type FindLine } from "./phone-finds.ts";
-import { waitingFor, inApp, type Waiting } from "./waiting.ts";
+import { inApp, type Waiting } from "./waiting.ts";
 import { scopes } from "./directions.ts";
-import { agentsHere } from "./apps.ts";
 import { humanTask } from "../cli/human.ts";
 import { ui } from "../cli/ui.ts";
 import type { Person } from "./model.ts";
@@ -346,15 +345,7 @@ function findItems(tree: Tree, groups: FindGroup[], stems: Set<string>, openUrl:
 }
 
 /** What waits for the person as the Strom app counts it: its /status `waiting`, only what is to do (not sent, waiting for a reply). */
-function pendingOf(tree: Tree, env: Env): Waiting[] {
-  const settings = new Settings(env, {});
-  return waitingFor(tree, {
-    shared: settings.shared()?.value,
-    claude: () => settings.agent(tree.config).value === "claude" && agentsHere(env).some((a) => a.id === "claude" && a.cli),
-    stories: true,
-    scopes: scopes(tree),
-  }).filter((w) => inApp(w) && w.item.phase === "todo");
-}
+const pendingOf = (waits: Waiting[]): Waiting[] => waits.filter((w) => inApp(w) && w.item.phase === "todo");
 
 /**
  * A line of "Now" without names: its direction and the years of whom it is about ("Předci osoby (1784)"); a question,
@@ -374,11 +365,13 @@ function lineNoNames(lang: string, l: NowLine, stems: Set<string>): string {
  */
 export function widgetTree(root: string, env: Env, opts: { running: boolean; now?: number }): WidgetTree | undefined {
   const now = opts.now ?? Date.now();
+  // (the head before the tree is opened: its parts read the same tree while the research is still at it)
+  const head = headOf(root);
   const tree = Tree.open(root, env);
   if (actsAsArchive(tree)) return undefined;
   const lang = tree.lang;
   const openUrl = treeUrl(env, tree.config.name, tree.config.id);
-  const o = treeOverview(root, env);
+  const { overview: o, waits: listed } = overviewAndWaits(root, env, { tree, head });
   const stems = nameStems(tree, o.latest ?? "");
   const lines = o.now.map((l): WidgetLine => {
     const task = l.task;
@@ -396,8 +389,9 @@ export function widgetTree(root: string, env: Env, opts: { running: boolean; now
     };
   });
   const windowStart = now - 24 * 3_600_000;
-  const finds = treeFinds(root, env, new Date(windowStart).toISOString(), now);
-  const waits = pendingOf(tree, env);
+  const finds = treeFinds(root, env, new Date(windowStart).toISOString(), now, undefined, { tree, head });
+  // the list the overview was worked out with; an overview kept from before: what waits now
+  const waits = pendingOf(listed ?? waitingOf(tree, env, scopes(tree)));
   const pendingItems = waits.slice(0, WIDGET_PENDING).map(({ item }) => {
     const text = forPhone(humanTask(tree, item.what, lang, { asWritten: true })) || ui(lang, "ui.phone.waiting.item");
     const none = withoutNames(text, stems);

@@ -231,13 +231,14 @@ export function forPhone(text: string): string {
 
 const taskText = (tree: Tree, t: Task) => forPhone(humanTask(tree, t.what, tree.lang, { asWritten: true }));
 
-function head(root: string): string {
+/** The research's head now ("" with no commit). */
+export function headOf(root: string): string {
   const r = runGit(root, ["rev-parse", "HEAD"]);
   return r.status === 0 ? r.stdout.trim() : "";
 }
 
 /** What waits for the person, as the bridge's /status waiting gives it. */
-function waitingOf(tree: Tree, env: Env, all: Scope[]) {
+export function waitingOf(tree: Tree, env: Env, all: Scope[]) {
   const settings = new Settings(env, {});
   return waitingFor(tree, {
     shared: settings.shared()?.value,
@@ -268,15 +269,24 @@ export function treeMarks(root: string, env: Env, tree?: Tree): TreeMarks {
  * the newest change are asked each time (kept by recent.ts, the head alone).
  */
 export function treeOverview(root: string, env: Env): Overview {
-  const h = head(root);
+  return overviewAndWaits(root, env).overview;
+}
+
+/**
+ * The overview, and the list of what waits it was worked out with when it was worked out now (the widget's own count:
+ * the same list, never made twice); none when the overview is one kept. `opened`: the tree the caller read already at the
+ * head it says, used while the research is still at it.
+ */
+export function overviewAndWaits(root: string, env: Env, opened?: { tree: Tree; head: string }): { overview: Overview; waits?: Waiting[] } {
+  const h = headOf(root);
   const recent = h ? recentNow(root, env, h) : undefined;
   const day = recent ? { day: { persons: recent.persons.added, sources: recent.sources.added, saves: recent.commits } } : {};
   const latest = h ? { latest: h.slice(0, 12) } : {};
   const workers = liveWorkers(root);
   const key = [h, ...workers.map((w) => `${w.id}:${w.since}:${w.paused?.until ?? ""}`)].join("|");
   const kept = overviewKept.get(root);
-  if (kept && kept.key === key && Date.now() - kept.at < OVERVIEW_MS) return { ...kept.value, ...day, ...latest };
-  const tree = Tree.open(root, env);
+  if (kept && kept.key === key && Date.now() - kept.at < OVERVIEW_MS) return { overview: { ...kept.value, ...day, ...latest } };
+  const tree = opened && h && opened.head === h ? opened.tree : Tree.open(root, env);
   let value: Pick<Overview, "now" | "lastWorked" | "waiting" | "lines">;
   let waits: Waiting[] = [];
   if (actsAsArchive(tree)) value = { now: [], waiting: { n: 0, items: [] } };
@@ -313,7 +323,7 @@ export function treeOverview(root: string, env: Env): Overview {
     marksKept.set(root, { at: Date.now(), value: { working: now.some((l) => !l.paused), waiting: waits.length } });
   }
   overviewKept.set(root, { at: Date.now(), key, value, tree, waits });
-  return { ...value, ...day, ...latest };
+  return { overview: { ...value, ...day, ...latest }, waits };
 }
 
 /** One of what waits as the phone shows it, whole; a text of nothing but IDs, paths and links: said in general. */
@@ -337,7 +347,7 @@ export function treeWaiting(root: string, env: Env, from: number, limit: number)
 
 /** The last changes the research saved, newest first, as the bridge's /log gives them (each commit, its lines). */
 export function treeLog(root: string, env: Env, limit = LOG_PHONE): { changes: Change[]; more: boolean } {
-  const h = head(root);
+  const h = headOf(root);
   if (!h) return { changes: [], more: false };
   const kept = logKept.get(root);
   if (kept && kept.head === h && kept.limit === limit) return kept.value;
