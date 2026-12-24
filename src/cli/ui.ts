@@ -717,6 +717,7 @@ export const UI = {
   "ui.wait.conflict.take.research": "Take the research's value",
   "ui.wait.conflict.take.archive": "Take the Strom archive's value",
   "ui.wait.conflict.open": "Leave it open",
+  "ui.conflict.deletedSince": "deleted in the Strom app since",
   "ui.conflict.putBack": "put back in the Strom app",
   "ui.conflict.sent": "edit from {earlier} × edit from {later}",
   "ui.conflict.device.earlier": "an earlier send",

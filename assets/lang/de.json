@@ -805,6 +805,7 @@
   "ui.wait.conflict.take.research": "Wert der Forschung übernehmen",
   "ui.wait.conflict.take.archive": "Wert des Strom-Archivs übernehmen",
   "ui.wait.conflict.open": "Offen lassen",
+  "ui.conflict.deletedSince": "inzwischen in der Strom-App gelöscht",
   "ui.conflict.putBack": "in der Strom-App wiederhergestellt",
   "ui.conflict.sent": "Änderung von {earlier} × Änderung von {later}",
   "ui.conflict.device.earlier": "einer früheren Sendung",

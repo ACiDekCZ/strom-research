@@ -9973,6 +9973,14 @@ export function applySync(
         ], undefined, undefined, undefined, c.deleted);
         askAlong(tree, applied, c);
         if (open) asked.push(open);
+        // an edit of the fact sent before and waiting still: the last the person meant is that it goes — one question of
+        // it, never two whose answers undo each other (1223 I4)
+        if (c.kind === "fact.gone" && c.deleted.ref)
+          for (const y of tree.list<Conflict>("conflict"))
+            if (y.state === "open" && !y.retracted && !y.gone && y.edit?.event === c.deleted.ref) {
+              update<Conflict>(tree, y.id, "conflict", (o) => ({ ...o, state: "resolved", resolution: ui(tree.lang, "ui.conflict.deletedSince") }), { op: "conflict.resolve", summary: `${y.id} resolved: the fact deleted in the Strom app since`, reason });
+              applied.push({ do: "conflict.close", id: y.id });
+            }
         continue;
       }
       if (c.deleted && c.deleted.what !== "person" && c.kind !== "fact.gone" && (c.action === "remove" || c.action === "correct")) {

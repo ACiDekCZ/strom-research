@@ -49,6 +49,9 @@ const facts = (w: World, id = "P0001") =>
     .map((e) => [e.kind, e.date ?? "", e.house ?? "", e.citations.map((c) => c.source).filter((s) => s < "S0003").sort().join("+"), (e.participants ?? []).map((p) => p.name).join()].join("|"))
     .sort();
 const said = (r: { changes: any[] }) => r.changes.filter((c) => c.code !== "person.merged").map((c) => `${c.kind} ${c.action}`);
+const answer = async (w: World, side: "user" | "research") => {
+  for (const x of waits(w)) await w.ok(["conflict", "resolve", x.id, "--take", side, "--reasoning", "The app's word."], PERSON);
+};
 /** The one fact of the file that says this, edited; `""` — taken out. */
 const edit = (text: string, id: string, what: RegExp, by: (f: string) => string) =>
   inRecord(text, id, (r) => {
@@ -154,6 +157,49 @@ test("a source given to a fact in the app, sent, and taken off it again in the s
     r = await send(w, on(text, r.intake, start));
     assert.deepEqual(r.changes.map((c: any) => [c.kind, c.action, c.code]), [["fact.uncite", "report", "sentSince"]]);
     assert.deepEqual(facts(w), ["BURI|1 MAY 1850||S0001+S0002|"]);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a record's fact changed in the app and deleted there before the answer (I4): one question of it, the last meant; taken back, the edit's again; that too, none", opts, async () => {
+  const w = await world([["OCCU", "--value", "kovář", "--date", "1850", ...S1]], []);
+  try {
+    const text = given(w);
+    const start = (await send(w, text)).intake;
+    const other = edit(text, "P0001", /^1 OCCU/u, (f) => f.replaceAll("kovář", "kolář"));
+    const none = edit(text, "P0001", /^1 OCCU/u, () => "");
+    const asked = () => waits(w).map((x) => x.claims.map((c: { value: string }) => c.value).join(" > "));
+    let r = await send(w, on(other, start));
+    assert.deepEqual(asked(), ["kovář, 1850 > kolář, 1850"]);
+    r = await send(w, on(none, r.intake));
+    assert.deepEqual(asked(), ["kovář, 1850 > "]);
+    r = await send(w, on(other, r.intake));
+    assert.deepEqual(asked(), ["kovář, 1850 > kolář, 1850"]);
+    r = await send(w, on(text, r.intake));
+    assert.deepEqual(asked(), []);
+    r = await send(w, on(other, r.intake));
+    r = await send(w, on(none, r.intake));
+    await answer(w, "user");
+    assert.deepEqual(facts(w), [], "gone, as the person said last");
+    assert.deepEqual(waits(w), []);
+    assert.deepEqual((await send(w, given(w))).changes, []);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("the send with such a deletion undone (I4): the question it closed waits again, its own no more", opts, async () => {
+  const w = await world([["OCCU", "--value", "kovář", "--date", "1850", ...S1]], []);
+  try {
+    const text = given(w);
+    const start = (await send(w, text)).intake;
+    const asked = () => waits(w).map((x) => x.claims.map((c: { value: string }) => c.value).join(" > "));
+    let r = await send(w, on(edit(text, "P0001", /^1 OCCU/u, (f) => f.replaceAll("kovář", "kolář")), start));
+    r = await send(w, on(edit(text, "P0001", /^1 OCCU/u, () => ""), r.intake));
+    assert.deepEqual(asked(), ["kovář, 1850 > "]);
+    await w.ok(["sync", "undo", r.input!, "--reason", "x"], PERSON);
+    assert.deepEqual(asked(), ["kovář, 1850 > kolář, 1850"]);
   } finally {
     w.cleanup();
   }
