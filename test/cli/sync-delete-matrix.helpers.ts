@@ -200,6 +200,20 @@ export async function send(w: World, text: string): Promise<Sent> {
   const input = receivedAll(w.cwd).find((x) => x.intake === r.intake)?.input;
   return { changes: out.changes ?? [], ...(input ? { input } : {}), intake: r.intake };
 }
+/**
+ * Facts of the window there may be more of (a burial, a home, an occupation…) of which the research has fewer after a
+ * send, and nothing of the person is asked or said: lost without a word (1223 G1–G5). None: an empty list.
+ */
+export function lostFacts(w: World, text: string, changes: any[]): string[] {
+  const count = (t: string) =>
+    new Map(records(t).flatMap((r) => {
+      const id = r.match(/^0 @([^@]+)@ INDI/u)?.[1];
+      return id ? ["BURI", "RESI", "OCCU", "EDUC", "EVEN"].map((tag) => [`${id} ${tag}`, r.split(`\n1 ${tag}`).length - 1] as const) : [];
+    }));
+  const said = new Set([...waits(w).flatMap((x) => x.subject), ...changes.filter((c) => c.action === "conflict" || c.action === "report").map((c) => c.person)]);
+  const has = count(given(w));
+  return [...count(text)].filter(([k, n]) => n > (has.get(k) ?? 0) && has.has(k) && !said.has(k.split(" ")[0])).map(([k, n]) => `${k}: ${n} in the window, ${has.get(k)} in the research`);
+}
 export const undo = (w: World, input: string) => w.ok(["sync", "undo", input], PERSON);
 
 // ── the research ─────────────────────────────────────────────────────────────
@@ -766,7 +780,7 @@ export function runs(part: number, parts: number): void {
 // ── sequences ────────────────────────────────────────────────────────────────
 
 /** Numbers from a seed, always the same (mulberry32). */
-function random(seed: number): (n: number) => number {
+export function random(seed: number): (n: number) => number {
   let a = seed * 0x9e3779b1;
   return (n) => {
     a = (a + 0x6d2b79f5) | 0;
@@ -802,6 +816,8 @@ export async function sequence(seed: number, steps = 6): Promise<Record<string, 
       off = rows;
       const r = await send(w, on(file(off), at));
       at = r.intake;
+      const lost = lostFacts(w, file(off), r.changes);
+      if (lost.length) return { steps: did, lost };
       const left = state(w);
       const again = await send(w, on(file(off), at));
       at = again.intake;

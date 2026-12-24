@@ -1,13 +1,15 @@
 // Two facts of a kind edited in the Strom app: each stays the fact its number says (`2 _STROM_EID`), whatever its day or
 // place is made to be — a day taken off, changed, both at once, exchanged, made the other's, a place added, one of two
 // alike deleted — by the first send of a window and by a later one; and put back, all is as before, nothing asked (1223
-// H1–H6). Every kind there may be more of, without a source and with one. Made-up names only.
+// H1–H6). And a fact added there beside such an edit (no number: the app's own) is one more, never taken for the one
+// that says or said the same, never the deleted one edited (1223 G1–G5). Every kind there may be more of, without a
+// source and with one. Made-up names only.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { World, hasGit } from "../helpers.ts";
 import type { Person } from "../../src/core/model.ts";
-import { PERSON, given, inRecord, on, open, send, waits, without } from "./sync-delete-matrix.helpers.ts";
+import { PERSON, given, inRecord, lostFacts, on, open, send, random, waits, without } from "./sync-delete-matrix.helpers.ts";
 
 const opts = { skip: !hasGit };
 const KINDS: [string, string[], string[]][] = [
@@ -127,6 +129,188 @@ for (const both of [false, true])
       await send(w, on(text, a.intake));
       assert.deepEqual(notes(), before, "put back, all as before");
       assert.deepEqual((await send(w, given(w))).changes, [], "a window opened anew changes nothing");
+    } finally {
+      w.cleanup();
+    }
+  });
+
+/**
+ * A fact added in the app beside an edit of the two, in one send or after another: as the block of the file it is made
+ * of says, without its number, its sources and strom's own lines.
+ */
+interface Added { one?: string | null; two?: string | null; of: 1 | 2; day: string; bare?: boolean }
+const ADDED: [string, Added][] = [
+  ["alone, saying what the first says", { of: 1, day: "1850" }],
+  ["with the day the first had, the first's day changed (G1)", { one: "1899", of: 1, day: "1850" }],
+  ["with the day the second had, the second's day changed (G1)", { two: "1899", of: 2, day: "1861" }],
+  ["with the day the first had, the first's day taken off (G2)", { one: "", of: 1, day: "1850" }],
+  ["with another day, no value and no house, the second deleted (G3, G5)", { two: null, of: 2, day: "1890", bare: true }],
+  ["with the first's day, the second deleted", { two: null, of: 1, day: "1850" }],
+  ["with the first's day, the days exchanged", { one: "1861", two: "1850", of: 1, day: "1850" }],
+];
+const newFact = (t: string, x: Who, a: Added): string => {
+  const its = t.split(/\n(?=[01] )/u).find((f) => f.includes(`\n2 _STROM_EID ${a.of === 1 ? x.one : x.two}`))!;
+  // (each such line with the lines under it)
+  const drop = (f: string, line: RegExp): string => (line.test(f) ? drop(without(f, line), line) : f);
+  const block = drop(day(a.day)(its), a.bare ? /^2 (?:_STROM_|SOUR|NOTE|SHA|ADDR)/mu : /^2 (?:_STROM_|SOUR|NOTE|SHA|ADDR ?$)/mu);
+  return a.bare && x.kind === "OCCU" ? block.replace(/^1 OCCU [^\n]*/u, "1 OCCU") : block;
+};
+const says = (f: Omit<Fact, "id" | "sources">) => [f.date, f.place, f.value, f.house].join("|");
+
+for (const [what, a] of ADDED)
+  for (const steps of ["in one send", "in one send, a later one", "the addition sent first", "the edit sent first"])
+    for (const fields of steps === "in one send, a later one" && a.two !== null ? [true, false] : [true])
+      test(`a fact added ${what}: ${steps}${fields ? "" : ", an app that does not say what its file carries"}`, opts, async () => {
+        const { w, who } = await world();
+        try {
+          const text = fields ? given(w) : given(w).replace(/\n1 _STROM_FIELDS [^\n]*/u, "");
+          const before = new Map(who.map((x) => [x.id, facts(w, x.id)]));
+          const edit = (t: string) => who.reduce((t1, x) => ([[x.one, a.one], [x.two, a.two]] as const).reduce((t2, [eid, d]) => (d === undefined ? t2 : fact(t2, x.id, eid, d === null ? () => "" : day(d))), t1), t);
+          const add = (t: string) => who.reduce((t1, x) => inRecord(t1, x.id, (r) => `${r}\n${newFact(text, x, a)}`), t);
+          const all = edit(add(text));
+          let start = steps === "in one send" ? undefined : (await send(w, text)).intake;
+          if (steps === "the addition sent first") start = (await send(w, on(add(text), start!))).intake;
+          if (steps === "the edit sent first") start = (await send(w, on(edit(text), start!))).intake;
+          const sent = await send(w, start ? on(all, start) : all);
+          const waiting = asked(w);
+          const off: string[] = [];
+          for (const x of who) {
+            const was = before.get(x.id)!;
+            const now = facts(w, x.id);
+            const fresh = now.filter((f) => f.id !== x.one && f.id !== x.two);
+            const mould = was[a.of - 1]!;
+            const wanted = says({ date: a.day, place: mould.place, value: x.kind !== "OCCU" ? "" : a.bare ? "?" : mould.value, house: a.bare ? "" : mould.house });
+            // a person has one burial: another in the place of the deleted one is that one corrected, a record's asked about
+            if (x.kind === "BURI" && a.two === null && !steps.startsWith("the")) {
+              const second = now.find((f) => f.id === x.two);
+              if (fresh.length || !second || JSON.stringify(now[0]) !== JSON.stringify(was[0]) || second.date !== (x.cited ? was[1]!.date : a.day) || waiting.includes(x.two) !== x.cited)
+                off.push(`BURI${x.cited ? " cited" : ""} in the place of the deleted: ${JSON.stringify(now)}`);
+              continue;
+            }
+            // (only an occupation has its value in the file; of one added without it, not known which: "?")
+            if (fresh.length !== 1 || says(fresh[0]!) !== wanted) off.push(`${x.kind}${x.cited ? " cited" : ""} added ${wanted}: ${JSON.stringify(now)}`);
+            for (const [i, d] of [a.one, a.two].entries()) {
+              const id = i ? x.two : x.one;
+              const mine = now.find((f) => f.id === id);
+              // a record's fact, or a deletion by the first send: asked about under its own number, as it was till then, its sources too
+              const asks = d !== undefined && (x.cited || (d === null && steps === "in one send"));
+              if (waiting.includes(id) !== asks) off.push(`${x.kind}${x.cited ? " cited" : ""} ${id} ${asks ? "not asked" : "asked"}`);
+              const want = asks || d === undefined ? was[i] : d === null ? undefined : { ...was[i], date: d };
+              if (JSON.stringify(mine) !== JSON.stringify(want)) off.push(`${x.kind}${x.cited ? " cited" : ""} ${id}: ${JSON.stringify(mine)}`);
+            }
+          }
+          assert.deepEqual(off, []);
+          assert.deepEqual((await send(w, on(all, sent.intake))).changes.map((c: any) => [c.kind, c.person, c.was?.id]), [], "sent again, nothing new");
+          await send(w, on(text, sent.intake));
+          const bare = (id: string) => facts(w, id).map(({ id: _id, ...f }) => JSON.stringify(f)).sort();
+          assert.deepEqual(who.filter((x) => bare(x.id).join() !== before.get(x.id)!.map(({ id: _id, ...f }) => JSON.stringify(f)).sort().join()).map((x) => [x.kind, x.cited, facts(w, x.id)]), [], "put back, all as before");
+          assert.deepEqual(asked(w), [], "put back, nothing waits");
+          assert.deepEqual((await send(w, given(w))).changes, [], "a window opened anew changes nothing");
+        } finally {
+          w.cleanup();
+        }
+      });
+
+test("an app that gives no numbers: a fact changed and another added with its old day, both are there", opts, async () => {
+  const { w, who } = await world();
+  try {
+    const text = given(w);
+    const plain = (t: string) => t.replace(/\n2 _STROM_EID E[^\n]*(?:\n[3-9] [^\n]*)*/gu, "");
+    const start = (await send(w, plain(text))).intake;
+    const loose = who.filter((x) => !x.cited);
+    const changed = loose.reduce((t, x) => inRecord(fact(t, x.id, x.one, day("1899")), x.id, (r) => `${r}\n${newFact(text, x, { of: 1, day: "1850" })}`), text);
+    await send(w, on(plain(changed), start));
+    assert.deepEqual(loose.filter((x) => facts(w, x.id).map((f) => f.date).sort().join() !== "1850,1861,1899").map((x) => [x.kind, facts(w, x.id)]), []);
+  } finally {
+    w.cleanup();
+  }
+});
+
+for (const first of [true, false])
+  test(`a note written to an occupation alone is taken in (G4): ${first ? "the first send" : "a later send"}`, opts, async () => {
+    const { w, who } = await world();
+    try {
+      const text = given(w);
+      const start = first ? undefined : (await send(w, text)).intake;
+      const jobs = who.filter((x) => x.kind === "OCCU");
+      const changed = jobs.reduce((t, x) => fact(t, x.id, x.two, (f) => `${f}\n2 NOTE Připsáno ve Lhotě.`), text);
+      const a = await send(w, start ? on(changed, start) : changed);
+      const notes = () => jobs.flatMap((x) => open(w).get<Person>(x.id)!.events.map((e) => e.note ?? ""));
+      assert.deepEqual(notes(), ["", "Připsáno ve Lhotě.", "", "Připsáno ve Lhotě."]);
+      assert.deepEqual((await send(w, on(changed, a.intake))).changes, [], "sent again, nothing new");
+      // a window opened now has it with the person's notes: another line written to the occupation is added to it
+      const later = given(w);
+      assert.deepEqual((await send(w, later)).changes, [], "a window opened anew changes nothing");
+      await send(w, jobs.reduce((t, x) => fact(t, x.id, x.two, (f) => `${f}\n2 NOTE A ještě jednou.`), later));
+      assert.deepEqual(notes(), ["", "Připsáno ve Lhotě.\nA ještě jednou.", "", "Připsáno ve Lhotě.\nA ještě jednou."]);
+    } finally {
+      w.cleanup();
+    }
+  });
+
+test("a note written to an occupation and taken back: none is left", opts, async () => {
+  const { w, who } = await world();
+  try {
+    const text = given(w);
+    const job = who.find((x) => x.kind === "OCCU")!;
+    const a = await send(w, fact(text, job.id, job.one, (f) => `${f}\n2 NOTE Připsáno ve Lhotě.`));
+    await send(w, on(text, a.intake));
+    assert.deepEqual(open(w).get<Person>(job.id)!.events.map((e) => e.note ?? ""), ["", ""]);
+  } finally {
+    w.cleanup();
+  }
+});
+
+// any of it by chance, sent after each step: what the window has the research has, or it is asked about; sent again
+// nothing new; all put back, all as before. The seeds are fixed, a failure is made again by its number
+for (const seed of (process.env.STROM_TEST_SEEDS ?? "1,7,11,24,56,99").split(",").map(Number))
+  test(`facts edited, deleted, added and put back by chance: none lost without a word (${seed})`, { ...opts, timeout: 180_000 }, async () => {
+    const pick = random(seed);
+    const DAYS = ["", "1850", "1861", "1870", "1899"];
+    const { w, who } = await world();
+    try {
+      const text = given(w);
+      const before = new Map(who.map((x) => [x.id, facts(w, x.id)]));
+      // the days of the two (null: deleted) and of what was added
+      const now = new Map(who.map((x) => [x.id, { own: ["1850", "1861"] as (string | null)[], more: [] as string[] }]));
+      const did: string[] = [];
+      let at = (await send(w, text)).intake;
+      for (let step = 0; step < 6; step++) {
+        for (const x of who)
+          for (let n = 1 + pick(2); n; n--) {
+            const f = now.get(x.id)!;
+            const i = pick(2);
+            const what = pick(6);
+            if (what < 2) f.own[i] = DAYS[pick(5)]!;
+            else if (what === 2) f.own[i] = null;
+            else if (what === 3) f.own[i] = ["1850", "1861"][i]!;
+            else if (what === 4 && f.more.length < 2) f.more.push(DAYS[1 + pick(4)]!);
+            else if (f.more.length) pick(2) ? f.more.pop() : (f.more[0] = DAYS[1 + pick(4)]!);
+          }
+        did.push(JSON.stringify([...now].map(([id, f]) => [id, f.own, f.more])));
+        const file = who.reduce((t, x) => {
+          const f = now.get(x.id)!;
+          const edited = f.own.reduce<string>((t1, d, i) => (d === ["1850", "1861"][i] ? t1 : fact(t1, x.id, i ? x.two : x.one, d === null ? () => "" : day(d))), t);
+          return f.more.length ? inRecord(edited, x.id, (r) => [r, ...f.more.map((d) => newFact(text, x, { of: 1, day: d }))].join("\n")) : edited;
+        }, text);
+        const sent = await send(w, on(file, at));
+        const off: unknown[] = lostFacts(w, file, sent.changes);
+        const waiting = new Set(waits(w).flatMap((x) => x.subject));
+        for (const x of who) {
+          const f = now.get(x.id)!;
+          const has = facts(w, x.id).map((e) => e.date).sort().join();
+          const want = [...f.own.filter((d) => d !== null), ...f.more].sort().join();
+          if (has !== want && !waiting.has(x.id)) off.push(`${x.id} ${x.kind}${x.cited ? " cited" : ""}: ${has} for ${want}`);
+        }
+        assert.deepEqual(off, [], did.join("\n"));
+        const again = await send(w, on(file, sent.intake));
+        assert.deepEqual(again.changes.map((c: any) => [c.kind, c.action, c.person, c.was?.id]), [], `sent again: ${did.join("\n")}`);
+        at = again.intake;
+      }
+      await send(w, on(text, at));
+      const bare = (list: Fact[]) => list.map(({ id: _id, ...f }) => JSON.stringify(f)).sort();
+      for (const x of who) assert.deepEqual(bare(facts(w, x.id)), bare(before.get(x.id)!), `${x.id} ${x.kind} put back: ${did.join("\n")}`);
+      assert.deepEqual(asked(w), [], did.join("\n"));
     } finally {
       w.cleanup();
     }
