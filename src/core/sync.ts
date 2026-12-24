@@ -62,7 +62,7 @@ import { actsAsArchive } from "./state.ts";
 import { appSides, claimOf, sideTaken } from "./conflicts.ts";
 import { userReading } from "./readers.ts";
 import { applyProposal, changedPerson, deletedImportSource, FACT_PARTS, factChanges, factRef, importSourceFor, importsOfHead, knownImportSource, markUnder, NAME_PARTS, nameRef, originOfMark, personChangedFact, primaryVerdict, proposedLine, proposeFact, proposeName, proposePrimary, proposeRetract, proposeSex, researchChangedFact, sexRef, verdictOf, type FactPart, type ImportMark, type ImportOf } from "./origin.ts";
-import { APP_DATA_FAMS_ORDER, APP_DATA_SEX_UNKNOWN, APP_DATA_SOURCE_FIELDS, appDataDecidesShares, appKnowsFamsOrder, appDataMainCitation, appDataPartNotes, appReadsMainCitation, appReadsNameStatus, appSendsPartNotes, appSendsUncite, appDecidesShares, appKeepsPeriods, appKnowsNoCouple, appKeepsSourceFields, appKnowsPrimaryBoth, appKnowsPrimaryName, appReadsLines, appReadsSurnameGroups, appShowsVerify, isAppVersion } from "./stromapp.ts";
+import { APP_DATA_FAMS_ORDER, APP_DATA_SEX_UNKNOWN, APP_DATA_SOURCE_FIELDS, appDataDecidesShares, appAsksMissing, appKnowsFamsOrder, appDataMainCitation, appDataPartNotes, appReadsMainCitation, appReadsNameStatus, appSendsPartNotes, appSendsUncite, appDecidesShares, appKeepsPeriods, appKnowsNoCouple, appKeepsSourceFields, appKnowsPrimaryBoth, appKnowsPrimaryName, appReadsLines, appReadsSurnameGroups, appShowsVerify, isAppVersion } from "./stromapp.ts";
 import { lineMarkOf, lineMarks, lineagesAt, planLines, setLineMark, undoLineMark, type LineChange, type LineMark } from "./lineages.ts";
 import { Settings } from "./config.ts";
 import { deletionRuns } from "./deletions.ts";
@@ -2316,6 +2316,8 @@ export interface Received {
   /** Written or brought nothing: the questions of earlier sends it would ask again, waiting still or decided to keep (X…). */
   waiting?: string[];
   keptByDecision?: string[];
+  /** Written or brought nothing: the send (I…) whose question of many people missing at once waited after it (its own, or an earlier one's). */
+  missing?: string;
   /** Written: the research's sources the person deleted in the app, deleted with it (spec 117 K1.4, `_STROM_SOURCE_DELETED`). */
   retracted?: string[];
   /**
@@ -2651,7 +2653,7 @@ function decide(root: string, r: Received, to: Partial<Received> & { state: Rece
 export function settleReceived(
   root: string,
   file: string,
-  to: ({ state: "written"; input: string } | { state: "nothing" }) & { kept?: number; notWritten?: NotWritten[]; skipped?: Skipped[]; media?: MediaWritten[]; retracted?: string[]; mediaSent?: MediaCarried; unwritten?: string[]; removed?: SyncRemoved[]; waiting?: string[] | undefined; keptByDecision?: string[] | undefined },
+  to: ({ state: "written"; input: string } | { state: "nothing" }) & { kept?: number; notWritten?: NotWritten[]; skipped?: Skipped[]; media?: MediaWritten[]; retracted?: string[]; mediaSent?: MediaCarried; unwritten?: string[]; removed?: SyncRemoved[]; waiting?: string[] | undefined; keptByDecision?: string[] | undefined; missing?: string | undefined },
   applied: Applied[] = [],
 ): void {
   const r = receivedOf(root, file);
@@ -2664,7 +2666,7 @@ export function settleReceived(
   } catch {
     // its next send takes away as before
   }
-  const { kept, notWritten, skipped, media, unwritten, removed, waiting, keptByDecision, ...rest } = to;
+  const { kept, notWritten, skipped, media, unwritten, removed, waiting, keptByDecision, missing, ...rest } = to;
   decide(root, r, {
     ...rest,
     ...(kept ? { kept } : {}),
@@ -2675,6 +2677,7 @@ export function settleReceived(
     ...(removed?.length ? { removed: removed.slice(0, NOT_WRITTEN_KEPT), removedCount: removed.length } : {}),
     ...(waiting?.length ? { waiting } : {}),
     ...(keptByDecision?.length ? { keptByDecision } : {}),
+    ...(missing ? { missing } : {}),
     ...(media?.length ? { media: media.slice(0, NOT_WRITTEN_KEPT), mediaCount: media.length } : {}),
   });
 }
@@ -2888,7 +2891,7 @@ export function receiveTree(
     return { file, changes: 0, intake: r.intake, counting: true };
   }
   let changes: number;
-  let about: Pick<Received, "waiting" | "keptByDecision"> = {};
+  let about: Pick<Received, "waiting" | "keptByDecision" | "missing"> = {};
   try {
     const t = Tree.open(root, env);
     const planFrom = performance.now();
@@ -2896,7 +2899,7 @@ export function receiveTree(
     try {
       const plan = planSync(t, readTreeFile(file, t.config.lang), "conflict", { ...(opts.mediaApp ? { mediaApp: true } : {}), ...(opts.times ? { times: parts } : {}) });
       changes = plan.changes.length;
-      about = { ...(plan.waiting ? { waiting: plan.waiting } : {}), ...(plan.decided ? { keptByDecision: plan.decided } : {}) };
+      about = { ...(plan.waiting ? { waiting: plan.waiting } : {}), ...(plan.decided ? { keptByDecision: plan.decided } : {}), ...(plan.missing?.people.length && plan.missing.was ? { missing: plan.missing.was } : {}) };
     } finally {
       if (opts.times) Object.assign(opts.times, { plan: performance.now() - planFrom, planParts: parts });
     }
@@ -3115,6 +3118,7 @@ export function inboxTrees(root: string, env: Tree["env"]): InboxTree[] {
 export function recentSends(root: string, tree?: Tree, days = 7, max = 20): Record<string, unknown>[] {
   const since = Date.now() - days * 24 * 60 * 60_000;
   const all = receivedAll(root);
+  const missing = tree && all.some((r) => r.missing) ? missingWaiting(tree) : undefined;
   return all
     .filter((r) => Date.parse(r.decided ?? r.at) >= since)
     .slice(0, max)
@@ -3144,6 +3148,8 @@ export function recentSends(root: string, tree?: Tree, days = 7, max = 20): Reco
       ...(r.removed?.length ? { removed: r.removed, removedCount: r.removedCount ?? r.removed.length } : {}),
       ...(r.waiting?.length ? { waiting: r.waiting } : {}),
       ...(r.keptByDecision?.length ? { keptByDecision: r.keptByDecision } : {}),
+      // many people missing at once, one question of them all: while it waits
+      ...(missing && r.missing === missing.input ? { missing: missingSays(missing) } : {}),
       ...(r.skipped?.length ? { skipped: r.skipped } : {}),
       // the app's files it wrote (spec 108): the first ones, and how many
       ...(r.media?.length ? { media: r.media, mediaCount: r.mediaCount ?? r.media.length } : {}),
@@ -3534,6 +3540,8 @@ export type ChangeKind =
   | "couple.back"
   /** What a question of a deletion (`question`) asks about, put back in the app by the window that deleted it: the question closes (1222 A6). */
   | "deletion.back"
+  /** Many people the file lacks at once (Change.missing): one question of all of them — or, none missing any more, it closes. */
+  | "people.missing"
   | "place.coords"
   | "source.new"
   | "source.changed"
@@ -3693,6 +3701,8 @@ export interface Change {
   question?: string;
   /** person.gone of an older copy: who edited the person since — another copy of the app, the research, both. */
   editedBy?: "app" | "research" | "both" | "record" | "unseen";
+  /** people.missing: whom the file lacks, of how many (Plan.missing). */
+  missing?: MissingPeople;
   /** family.new, partner.new: the two parents are no couple (the Strom app's _STROM_NO_COUPLE). */
   noCouple?: true;
   /** family.new, family.union: how the couple is bound (Family.union); family.union: the research's before ("" none). */
@@ -3833,6 +3843,95 @@ export interface Plan {
   decided?: string[];
   /** What the send carries of its files whose records had no place in the tree at its head (kept with it: Received.mediaSent). */
   mediaCarried?: MediaCarried;
+  /**
+   * The one question of many people missing as this send leaves it: whom (none: it closes), and the send that asked it
+   * before (`was`), which it takes over from. The same people as before are no change of the send, only said here.
+   * `each`: few of them left, a question each now.
+   */
+  missing?: MissingPeople & { was?: string; each?: string[] };
+}
+
+/** Someone a send's file lacks, in the question of many missing at once: as a question of them alone would say it. */
+export interface MissingPerson {
+  id: string;
+  /** Why they are asked about (Change.editedBy). */
+  by: NonNullable<Change["editedBy"]>;
+  /** What of their couple went from the file with them (Conflict.along). */
+  along?: ConflictGone[];
+}
+
+/** Many people a send's file lacks at once, asked about by one question: them, and out of how many. */
+export interface MissingPeople {
+  of: number;
+  people: MissingPerson[];
+}
+
+/** So many people missing at once at most, each is a question of its own; more, and over a tenth of the tree, one for all. */
+export const MISSING_LIMIT = 10;
+
+/** The question of many people missing that waits: the send that asks it, whom of them the research still has. */
+export interface MissingWaiting extends MissingPeople {
+  input: string;
+  at: string;
+  /** What each reason stands on for a removal (the send's source). */
+  source?: string;
+}
+
+/** Whether a send's question of many people missing waits: not answered, its send not taken back, no later one's in its place. */
+export function missingOpen(tree: Tree, i: SyncInput): boolean {
+  const m = i.sync?.missing;
+  if (!m || i.sync!.undone || m.answer) return false;
+  // (one closed by a send taken back since waits again)
+  return !m.closed || !!tree.get<SyncInput>(m.closed)?.sync?.undone;
+}
+
+/** The people of it the research still has as they were (one removed or joined into another since is asked about no more). */
+export function missingHere(tree: Tree, i: SyncInput): MissingPerson[] {
+  return (i.sync?.missing?.people ?? []).filter((x) => {
+    const p = tree.get<Person>(x.id);
+    return !!p && !p.retracted && !p.mergedInto;
+  });
+}
+
+/** The question of many people missing that waits for the person, if any: the newest send's. */
+export function missingWaiting(tree: Tree): MissingWaiting | undefined {
+  for (const i of tree.list<SyncInput>("input").filter((x) => x.sync?.missing).sort((a, b) => idOrder(b.id, a.id))) {
+    if (!missingOpen(tree, i)) continue;
+    const people = missingHere(tree, i);
+    if (people.length) return { input: i.id, at: i.created, of: Math.max(i.sync!.missing!.of, people.length), people, ...(i.source ? { source: i.source } : {}) };
+  }
+  return undefined;
+}
+
+/** The app's mark of that question (GET /waiting, POST /sync `missing`). */
+export const missingKey = (input: string) => `W-N-${input}`;
+
+/** What a send says of the question of many missing it asked, or left waiting (POST /sync, /status sends). */
+export interface MissingSaid {
+  id: string;
+  count: number;
+  of: number;
+}
+export const missingSays = (w: MissingWaiting): MissingSaid => ({ id: missingKey(w.input), count: w.people.length, of: w.of });
+
+/** That of the send of this input: none once it is answered or gone, or a later one's in its place. */
+export function missingSaid(tree: Tree, input: string | undefined): MissingSaid | undefined {
+  const w = input ? missingWaiting(tree) : undefined;
+  return w && w.input === input ? missingSays(w) : undefined;
+}
+
+/**
+ * The question of many people missing as a send being written leaves it — none where it stays as it is: the send taken
+ * back before brings it again, or the person wrote only some of the changes (`only`) and this was none of them.
+ */
+export function missingWritten(plan: Plan, only?: ReadonlySet<number>): Plan["missing"] {
+  const m = plan.missing;
+  if (!m) return undefined;
+  const off = (c: Change) => !!c.takenBack || (!!only && !only.has(c.n));
+  if (plan.changes.some((c) => c.kind === "people.missing" && off(c))) return undefined;
+  // asked one by one from now on: only with every question of them written
+  if (!m.people.length && plan.changes.some((c) => c.kind === "person.gone" && !!m.each?.includes(c.person!) && off(c))) return undefined;
+  return m;
 }
 
 /** A file whose confirmations against the scan do not count (an app that was never given them): none of them read. */
@@ -6203,7 +6302,12 @@ function planned(
   peopleDone();
   let edited0: Map<string, Set<"app" | "research">> | undefined;
   const editedHere = (key: string) => (edited0 ??= editedSince(tree, incoming)).get(key);
-  if (base && !partial)
+  // many people missing at once: one question for all of them, for an app that shows it (APP_ASKS_MISSING) — or while one
+  // waits. A file of less than half the people is asked about so too; of an older app it takes nobody as gone
+  const asked1 = base ? missingWaiting(tree) : undefined;
+  const asksAtOnce = !!base && (!!asked1 || appAsksMissing(new Settings(tree.env, {}), incoming.appVersion));
+  const asksPartial = partial && asksAtOnce && [...base!.persons.keys()].filter((k) => !incoming.persons.has(k) && ours.persons.has(k)).length > MISSING_LIMIT;
+  if (base && (!partial || asksPartial))
     for (const [key, b] of base.persons)
       if (!incoming.persons.has(key) && ours.persons.has(key)) {
         if (!mirror) {
@@ -6238,6 +6342,103 @@ function planned(
         said.add(f.id);
         push({ kind: "couple.gone", action: "remove", family: f.id, partners: f.partners, goneWith: id, deleted: { what: "couple", ref: f.id } });
       }
+  };
+
+  /** What of a couple went from the file with a parent asked about waits for the same answer (Conflict.along): put to them, `drop`ped as a change. */
+  const alongOf = (c: Change) => goneOf(c.kind === "note.gone" || c.kind === "story.gone" ? { ...c, code: "gone" } : c);
+  const gatherAlong = (drop: Set<Change>) => {
+    for (const q of [...changes]) {
+      if (drop.has(q) || q.action !== "conflict" || (q.kind !== "partner.gone" && q.kind !== "person.gone")) continue;
+      for (const c of changes) {
+        if (c === q || drop.has(c) || !c.family || (c.action !== "remove" && c.action !== "correct") || !["fact.gone", "note.gone", "story.gone"].includes(c.kind)) continue;
+        const fam = tree.get<Family>(c.family);
+        if (q.kind === "partner.gone" ? c.family !== q.family : !fam?.partners.includes(q.person!)) continue;
+        const g = alongOf(c);
+        if (!g) continue;
+        (q.along ??= []).push(g);
+        drop.add(c);
+      }
+    }
+  };
+
+  /**
+   * Many people missing at once are one question (V1): those this send would ask about, and those of the question that
+   * waits whom the file still lacks. The same people as it asks about already: no change, it stays. Few of them left:
+   * a question each, as ever; none: it closes.
+   */
+  let missingNow: Plan["missing"];
+  const missingAtOnce = () => {
+    if (!asksAtOnce) return;
+    const here = new Set([...incoming.persons.keys()].map(idOf));
+    const { questions } = askedBefore();
+    const removal = (x: Conflict) => x.fact === "PERSON" && x.claims.find((c) => c.note === "the user's edit")?.value === "removed" && (x.state === "open" || sideTaken(x) === "research");
+    const single = new Set(questions.filter(removal).map((x) => x.subject[0]!));
+    // back in the file: only of the window that knows they were gone (as `putBackAgain`) — another has them from before
+    const held = asked1 && incoming.standsOn && incoming.standsOn !== "unsure" ? stated() : undefined;
+    const back = (id: string) => here.has(id) && !!held && !held.persons.has(id);
+    const people = new Map<string, MissingPerson>();
+    for (const x of asked1?.people ?? []) if (!back(x.id) && !incoming.merged?.has(x.id) && !single.has(x.id)) people.set(x.id, x);
+    const gone = changes.filter((c) => c.kind === "person.gone" && c.code !== "person.merged");
+    const fresh = gone.filter((c) => c.action === "conflict");
+    for (const c of fresh) {
+      const along = [...(people.get(c.person!)?.along ?? [])];
+      for (const g of c.along ?? []) if (!along.some((x) => sameGone(x, g))) along.push(g);
+      people.set(c.person!, { id: c.person!, by: c.editedBy ?? "unseen", ...(along.length ? { along } : {}) });
+    }
+    const lacks = new Set([...people.keys(), ...gone.map((c) => c.person!), ...[...single].filter((id) => !here.has(id) && ours.persons.has(id))]);
+    const of = new Set([...[...base!.persons.keys()].map(idOf).filter((id) => ours.persons.has(id)), ...lacks]).size;
+    const was = asked1 ? { was: asked1.input } : {};
+    if (people.size > MISSING_LIMIT && lacks.size > of / 10) {
+      const all = [...people.values()].sort((a, b) => idOrder(a.id, b.id));
+      missingNow = { of, people: all, ...was };
+      const off = new Set(fresh);
+      changes.splice(0, changes.length, ...changes.filter((c) => !off.has(c)));
+      const same = asked1 && asked1.people.length === all.length && asked1.people.every((x) => people.has(x.id));
+      if (!same) push({ kind: "people.missing", action: "conflict", missing: { of, people: all } });
+    } else if (asked1) {
+      missingNow = { of, people: [], ...was, ...(people.size ? { each: [...people.keys()] } : {}) };
+      const asks = new Set(fresh.map((c) => c.person));
+      for (const x of people.values())
+        if (!asks.has(x.id)) push({ kind: "person.gone", action: "conflict", person: x.id, name: ours.persons.get(x.id)?.names[0] ?? x.id, editedBy: x.by, ...(x.along ? { along: x.along } : {}), deleted: { what: "person", ref: x.id } });
+      if (!people.size) push({ kind: "people.missing", action: "correct", missing: { of, people: [] } });
+    }
+    changes.forEach((c, i) => (c.n = i + 1));
+  };
+
+  /**
+   * An archive takes away unasked what the app no longer has — but many people at once (or any while the question of many
+   * waits) are asked about there too, for an app that shows it: with them what of their couples went with them.
+   */
+  const mirroredGone = () => {
+    const drop = new Set<Change>();
+    if (asksAtOnce) {
+      const people = changes.filter((c) => c.kind === "person.gone" && (c.action === "remove" || c.action === "conflict"));
+      const missing = changes.filter((c) => c.kind === "person.gone").length;
+      const many = people.length > MISSING_LIMIT && missing > base!.persons.size / 10;
+      if (many || partial || asked1) {
+        const asked2 = new Set(people.map((c) => c.person!));
+        const waits = asked1?.people.flatMap((x) => x.along ?? []) ?? [];
+        for (const c of people) {
+          if (c.action !== "remove") continue;
+          c.action = "conflict";
+          c.editedBy = backedDeletion(tree, c, undefined) ? "record" : "unseen";
+        }
+        for (const x of asked1?.people ?? []) asked2.add(x.id);
+        for (const c of changes) {
+          if (c.action !== "remove" && c.action !== "correct") continue;
+          // (a parent who is asked about leaves no couple before the answer)
+          if (c.kind === "partner.gone" && asked2.has(c.person!)) drop.add(c);
+          else if (waits.length) {
+            const g = alongOf(c);
+            if (g && waits.some((x) => sameGone(x, g))) drop.add(c);
+          }
+        }
+        gatherAlong(drop);
+      }
+    }
+    if (drop.size) changes.splice(0, changes.length, ...changes.filter((c) => !drop.has(c)));
+    couplesGone();
+    missingAtOnce();
   };
 
   /**
@@ -6411,7 +6612,8 @@ function planned(
       // the marriage gone, its witnesses still the couple's in the app (_STROM_WITNESSES): not surely meant whole
       if (c.kind === "fact.gone" && c.family && kindOf(c.was?.kind ?? "") === "MARR" && incoming.families.some((f) => f.witnesses?.length && famKey(f.partners.map(idOf)) === famKey(tree.get<Family>(c.family!)?.partners ?? []))) known = false;
       // an agent's sync takes away no more than a fact the research itself wrote (its guard proposes the others)
-      const unasked = known && !backed && !changed && !edited && !many && (own || c.kind === "fact.gone");
+      // (nobody goes unasked while the question of many missing at once waits)
+      const unasked = known && !backed && !changed && !edited && !many && !(person && asked1) && (own || c.kind === "fact.gone");
       c.action = unasked ? "remove" : "conflict";
       if (person && !unasked) c.editedBy = edited ? (edited.size > 1 ? "both" : [...edited][0]!) : backed ? "record" : "unseen";
     }
@@ -6419,27 +6621,17 @@ function planned(
     // a parent asked about (or the question of them waiting): what of their couple went from the file with them waits for
     // the same answer (Conflict.along) — never the marriage gone and the couple there still
     const waits = questions.filter((x) => x.state === "open" || (sideTaken(x) === "research" && Date.parse(x.decidedAt ?? x.updated) >= stands)).flatMap((x) => x.along ?? []);
-    const alongOf = (c: Change) => goneOf(c.kind === "note.gone" || c.kind === "story.gone" ? { ...c, code: "gone" } : c);
+    waits.push(...(asked1?.people.flatMap((x) => x.along ?? []) ?? []));
     if (waits.length)
       for (const c of changes) {
         if (drop.has(c) || (c.action !== "remove" && c.action !== "correct" && c.action !== "conflict")) continue;
         const g = alongOf(c);
         if (g && waits.some((x) => sameGone(x, g))) drop.add(c);
       }
-    for (const q of [...changes]) {
-      if (drop.has(q) || q.action !== "conflict" || (q.kind !== "partner.gone" && q.kind !== "person.gone")) continue;
-      for (const c of changes) {
-        if (c === q || drop.has(c) || !c.family || (c.action !== "remove" && c.action !== "correct") || !["fact.gone", "note.gone", "story.gone"].includes(c.kind)) continue;
-        const fam = tree.get<Family>(c.family);
-        if (q.kind === "partner.gone" ? c.family !== q.family : !fam?.partners.includes(q.person!)) continue;
-        const g = alongOf(c);
-        if (!g) continue;
-        (q.along ??= []).push(g);
-        drop.add(c);
-      }
-    }
+    gatherAlong(drop);
     if (drop.size) changes.splice(0, changes.length, ...changes.filter((c) => !drop.has(c)));
     changes.forEach((c, i) => (c.n = i + 1));
+    missingAtOnce();
   };
 
   /**
@@ -6898,7 +7090,7 @@ function planned(
     changes.forEach((c, i) => (c.n = i + 1));
   }
 
-  if (base) (mirror ? couplesGone : deletedHere)();
+  if (base) (mirror ? mirroredGone : deletedHere)();
 
   // places on the map: no record proves a position, so the user's is taken — set where the research has none,
   // or changed in the app since it was given (the research's as it was given); anything else only when picked
@@ -7028,7 +7220,7 @@ function planned(
         surname: c,
       });
   }
-  return { changes, sources, readings, base: !!base, ...(incoming.head ? { head: incoming.head } : {}), partial, identity, ...(mended ? { mended } : {}), ...(waiting.size ? { waiting: [...waiting].sort() } : {}), ...(decided.size ? { decided: [...decided].sort() } : {}), ...(mediaCarried ? { mediaCarried } : {}) };
+  return { changes, sources, readings, base: !!base, ...(incoming.head ? { head: incoming.head } : {}), partial, identity, ...(mended ? { mended } : {}), ...(waiting.size ? { waiting: [...waiting].sort() } : {}), ...(decided.size ? { decided: [...decided].sort() } : {}), ...(mediaCarried ? { mediaCarried } : {}), ...(missingNow ? { missing: missingNow } : {}) };
 }
 
 /** The day a file was written (its HEAD's DATE, "28 OCT 2026" → 2026-10-28). */
@@ -7435,7 +7627,7 @@ const editKey = (c: Change) => {
 };
 
 /** The changes no older window sets back: IDs only added, somebody or something new, what the app said of an import, files (planned against their own base). */
-const NEVER_OLDER = new Set<ChangeKind>(["person.new", "source.new", "source.retract", "ids.add", "origin.import", "person.gone", "person.removed", "person.back", "couple.back", "deletion.back", "surname.warning"]);
+const NEVER_OLDER = new Set<ChangeKind>(["person.new", "source.new", "source.retract", "ids.add", "origin.import", "person.gone", "person.removed", "person.back", "couple.back", "deletion.back", "people.missing", "surname.warning"]);
 
 /**
  * A plan of a window that never loaded what another one sent since (`windowOf`): planned once more against what it did
@@ -7693,6 +7885,7 @@ const changeKey = (c: Change) =>
     c.place ? [c.place.name, c.place.lat, c.place.lon] : "",
     (c.cites ?? []).map((x) => [x.source, x.page]),
     c.media ? [c.media.file, c.media.link?.type ?? "", c.media.link?.source ?? "", c.media.fields ?? []] : "",
+    ...(c.kind === "people.missing" ? [c.missing!.people.map((x) => x.id)] : []),
     c.house ? [c.house.key, c.house.name ?? "", c.house.number ? [c.house.number.number, c.house.number.from ?? "", c.house.number.to ?? ""] : "", c.house.same?.key ?? "", c.house.location ? [c.house.location.lat, c.house.location.lon, c.house.location.how] : "", c.house.reveal ?? ""] : "",
   ]);
 
@@ -9509,7 +9702,16 @@ export interface SyncProposal {
 export interface SyncInput extends Input {
   /** `asked`: the conflicts open already that the send asked again (the same question): told the app as its own. */
   /** `client`: the device of the Strom app that sent it (spec 094), none of an older app or a file. */
-  sync?: { head?: string; edits: "conflict" | "user"; applied: Applied[]; undone?: string; asked?: string[]; client?: AppClient };
+  sync?: { head?: string; edits: "conflict" | "user"; applied: Applied[]; undone?: string; asked?: string[]; client?: AppClient; missing?: MissingAsked };
+}
+
+/**
+ * Many people the send lacked, asked about at once (core/missing.ts): the person's answer with the questions it wrote,
+ * or the later send (I…) whose question took its place.
+ */
+export interface MissingAsked extends MissingPeople {
+  answer?: { do: "keep" | "each"; at: string; conflicts: string[] };
+  closed?: string;
 }
 
 /**
@@ -10028,7 +10230,7 @@ export function applySync(
           { ...(x.source ? { source: x.source } : {}), value: truncateText(x.text, 400), note: `the research: ${c.deleted.ref}`, text: truncateText(x.text, 400) },
           { source: source.id, value: "", note: "the user's edit", text: x.removed },
         ], undefined, undefined, undefined, c.deleted);
-        askAlong(tree, applied, c);
+        askAlong(tree, applied, c.along);
         if (open) asked.push(open);
         // an edit of the fact sent before and waiting still: the last the person meant is that it goes — one question of
         // it, never two whose answers undo each other (1223 I4)
@@ -10715,6 +10917,9 @@ export function applySync(
           applied.push({ do: "couple.back", id: f.id, before: JSON.stringify(before) });
           break;
         }
+        // many people missing at once: kept with the send (SyncInput.sync.missing), answered by the person (core/missing.ts)
+        case "people.missing":
+          break;
         case "deletion.back": {
           // what the question asks about is in the app again: nothing to decide
           const x = c.question ? tree.get<Conflict>(c.question) : undefined;
@@ -10742,19 +10947,7 @@ export function applySync(
         case "person.gone": {
           if (c.action === "conflict") {
             // removed in an older copy, edited since in another: whether they go, the person's to decide (--take user removes them)
-            const p = c.person ? resolve(tree, c.person) : undefined;
-            if (!p) break;
-            const name = gedcomName(primaryName(p)).replace(/\//g, "").replace(/\s+/g, " ").trim();
-            const by = c.editedBy ?? "app";
-            const ours = ui(tree.lang, by === "app" ? "ui.conflict.removing.ours" : `ui.conflict.removing.${by}`);
-            const plainly = by === "record" || by === "unseen";
-            const theirs = plainly ? phrase(tree.lang, "archive.removed") : ui(tree.lang, "ui.conflict.removing.theirs");
-            const where = by === "app" ? "in another copy" : by === "research" ? "in the research" : "in another copy and in the research";
-            const { open } = conflictOfEdit(tree, applied, p.id, "PERSON", editTitle(tree.lang, name, ui(tree.lang, "ui.conflict.removed"), ours, theirs), [
-              { value: plainly ? "kept" : "edited", note: by === "record" ? "the research: a record gives them" : by === "unseen" ? "the research: not known the copy ever had them" : `the research: edited since ${where}`, text: ours },
-              { source: source.id, value: "removed", note: "the user's edit", text: theirs },
-            ]);
-            askAlong(tree, applied, c);
+            const open = c.person ? askRemoval(tree, applied, { id: c.person, by: c.editedBy ?? "app", ...(c.along ? { along: c.along } : {}) }, source.id) : undefined;
             if (open) asked.push(open);
             break;
           }
@@ -12275,11 +12468,32 @@ function conflictOfEdit(tree: Tree, applied: Applied[], owner: string, fact: str
   return {};
 }
 
+/**
+ * Whether someone the app has no more goes from the research too, asked of the person (`--take user` removes them):
+ * their question (none when it is new: the last of `applied`), the one open already as its ID.
+ */
+export function askRemoval(tree: Tree, applied: Applied[], who: MissingPerson, source: string | undefined): string | undefined {
+  const p = resolve(tree, who.id);
+  if (!p) return undefined;
+  const { by } = who;
+  const name = gedcomName(primaryName(p)).replace(/\//g, "").replace(/\s+/g, " ").trim();
+  const ours = ui(tree.lang, by === "app" ? "ui.conflict.removing.ours" : `ui.conflict.removing.${by}`);
+  const plainly = by === "record" || by === "unseen";
+  const theirs = plainly ? phrase(tree.lang, "archive.removed") : ui(tree.lang, "ui.conflict.removing.theirs");
+  const where = by === "app" ? "in another copy" : by === "research" ? "in the research" : "in another copy and in the research";
+  const { open } = conflictOfEdit(tree, applied, p.id, "PERSON", editTitle(tree.lang, name, ui(tree.lang, "ui.conflict.removed"), ours, theirs), [
+    { value: plainly ? "kept" : "edited", note: by === "record" ? "the research: a record gives them" : by === "unseen" ? "the research: not known the copy ever had them" : `the research: edited since ${where}`, text: ours },
+    { ...(source ? { source } : {}), value: "removed", note: "the user's edit", text: theirs },
+  ]);
+  askAlong(tree, applied, who.along);
+  return open;
+}
+
 /** The question of a parent just asked keeps what of their couple went from the app with them (Conflict.along). */
-function askAlong(tree: Tree, applied: Applied[], c: Change): void {
+function askAlong(tree: Tree, applied: Applied[], along: ConflictGone[] | undefined): void {
   const last = applied.at(-1);
-  if (!c.along?.length || last?.do !== "conflict.add") return;
-  update<Conflict>(tree, last.id, "conflict", (x) => ({ ...x, along: c.along! }), { op: "conflict.edit", summary: `${last.id} what went with them waits too` });
+  if (!along?.length || last?.do !== "conflict.add") return;
+  update<Conflict>(tree, last.id, "conflict", (x) => ({ ...x, along }), { op: "conflict.edit", summary: `${last.id} what went with them waits too` });
 }
 
 /**

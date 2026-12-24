@@ -1403,3 +1403,18 @@ export const APP_SHOWS_MOVE_BETA: string | undefined = undefined;
 export function appShowsMove(settings: Settings, version: string | undefined, gate: string | undefined = APP_SHOWS_MOVE, beta: string | undefined = APP_SHOWS_MOVE_BETA): boolean {
   return appFrom(settings, version, false, gate, beta);
 }
+
+/**
+ * The Strom app shows many people missing from its file at once as one question (the app's
+ * ZADANI_VYZKUM_neuplny-soubor.md: What waits, kind "missing", W-N-I…; `missing` in the answer to POST /sync and in
+ * /status sends): a send of it asks so. A send of an app before asks about each of them, as ever; a question that waits
+ * already is an item "other" there, with its sentence and the terminal's command. The app 3.42.0; beta and development
+ * copies from APP_ASKS_MISSING_BETA. An app of unknown version: not.
+ */
+export const APP_ASKS_MISSING: string | undefined = "3.42.0";
+export const APP_ASKS_MISSING_BETA: string | undefined = "3.42.0-beta.2";
+
+/** Does the Strom app of this version show many people missing at once as one question (What waits, kind missing)? */
+export function appAsksMissing(settings: Settings, version: string | undefined, gate: string | undefined = APP_ASKS_MISSING, beta: string | undefined = APP_ASKS_MISSING_BETA): boolean {
+  return appFrom(settings, version, false, gate, beta);
+}
