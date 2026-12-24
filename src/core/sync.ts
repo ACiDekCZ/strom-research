@@ -5940,14 +5940,16 @@ function planned(
    * where the research has none is taken.
    */
   const primaryDiff = (id: string, name: string, p: SPerson, o: SPerson, b: SPerson | undefined) => {
-    // both surnames (spec 192) as an app sees them: one before APP_KNOWS_PRIMARY_BOTH skipped BOTH — no choice
-    const seen = (v: string) => (!knowsBoth && v.startsWith("both|") ? "none" : v);
-    const theirs = p.primary ?? (knowsPrimary ? "none" : undefined);
-    const mine = seen(o.primary ?? "none");
+    // both surnames (spec 192) as an app sees them: one before APP_KNOWS_PRIMARY_BOTH skipped BOTH — no choice; and
+    // the app keeps a choice only of someone with a name after a marriage: the birth name marked of anyone else is no
+    // choice there — its mark missing in the file takes nothing off (1223 H6)
+    const seen = (x: SPerson) => (x.primary === undefined || (!knowsBoth && x.primary.startsWith("both|")) || (x.primary === "birth" && !x.married?.length) ? "none" : x.primary);
+    const theirs = p.primary !== undefined || knowsPrimary ? seen(p) : undefined;
+    const mine = seen(o);
     if (theirs === undefined || theirs === mine) return;
     let action: ChangeAction;
     if (b) {
-      const given = seen(b.primary ?? "none");
+      const given = seen(b);
       if (theirs === given) return;
       action = mine !== given ? (edits === "user" ? "user" : "conflict") : "correct";
     } else {
