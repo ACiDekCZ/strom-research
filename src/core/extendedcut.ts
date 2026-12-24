@@ -12,6 +12,7 @@
 import type { Tree } from "./tree.ts";
 import type { Hypothesis, Person } from "./model.ts";
 import { treeEdges, type Island } from "./edge.ts";
+import { foldWord, nameFormsCache, nameTokens, wordsAt, wordsOf } from "./nameforms.ts";
 import { displayName, primaryName } from "./people.ts";
 import { aboutPeople, linkPeople } from "./directions.ts";
 import { labels } from "../gedcom/labels.ts";
@@ -199,40 +200,6 @@ function oneLine(s: string | undefined): string {
 
 // ── the names of the protected in the research's texts (the Strom app's livingNames, gift-research-trace.ts) ──
 
-/** A word as names compare it: no diacritics, no case, the letters without a decomposition spelled plainly. */
-function foldWord(w: string): string {
-  return w
-    .normalize("NFD")
-    .replace(/\p{M}+/gu, "")
-    .toLocaleLowerCase()
-    .replace(/[øœæłđßþ]/g, (c) => ({ ø: "o", œ: "oe", æ: "ae", ł: "l", đ: "d", ß: "ss", þ: "th" })[c] ?? c);
-}
-
-/** The endings a name takes in a text after its stem (folded): Czech, Polish and German cases and possessives, the genitive "s". */
-const NAME_ENDINGS = [
-  "a", "e", "i", "o", "u", "y", "em", "ou", "ho", "eho", "emu", "mu", "iho", "imu", "ym", "ymi", "ych", "im", "imi", "ich", "ech", "ami", "ach",
-  "ovi", "ove", "ova", "ovu", "ovo", "ovou", "ovy", "ovych", "ovym", "ovymi", "ovic", "uv",
-  "in", "ina", "ino", "ine", "iny", "inu", "inou", "inych", "inym",
-  "iego", "iemu", "iej", "ego", "ej", "owi", "owa", "owej", "owie", "ow", "ie", "s", "es",
-];
-const SHORT_STEM_ENDINGS = NAME_ENDINGS.filter((e) => e.length >= 2 && e !== "es");
-
-/** The folded forms of a name word in a text: itself, its stem (final vowel, "-ová", a fleeting "e" off) with the endings. */
-function nameForms(word: string): Set<string> {
-  const n = foldWord(word);
-  const forms = new Set<string>([n]);
-  let stem = n;
-  if (n.length >= 6 && n.endsWith("ova")) stem = n.slice(0, -3);
-  else if (/[aeiouy]$/.test(n) && n.length >= 3) stem = n.slice(0, -1);
-  const stems = [stem];
-  if (/[^aeiouy]e[lkcrn]$/.test(n) && n.length >= 4) stems.push(n.slice(0, -2) + n.slice(-1));
-  for (const st of stems) {
-    const endings = st.length >= 3 ? NAME_ENDINGS : st.length === 2 ? SHORT_STEM_ENDINGS : [];
-    for (const e of endings) forms.add(st + e);
-  }
-  return forms;
-}
-
 /** A name word with its other gender (Lhoták → Lhotáková, Černý → Černá): carried by the file, it tells nothing more. */
 function genderForms(word: string): string[] {
   const n = foldWord(word);
@@ -240,10 +207,6 @@ function genderForms(word: string): string[] {
   const out = [n, stem + "ova"];
   if (/[yi]$/.test(n) && n.length >= 3) out.push(stem + "a");
   return out;
-}
-
-function wordsOf(...names: (string | undefined)[]): string[] {
-  return names.flatMap((n) => (n ?? "").split(/[\s,\-‐]+/u)).map((w) => w.trim()).filter((w) => [...w].length > 1);
 }
 
 /** The ways a text writes a person's whole name: given names and surname in either order, also the first given name alone. */
@@ -259,13 +222,6 @@ function wholeNameOrders(p: Person): string[][] {
   }
   return out;
 }
-
-function capitalized(raw: string): boolean {
-  const c = raw.charAt(0);
-  return c !== c.toLocaleLowerCase() && c === c.toLocaleUpperCase();
-}
-
-const NAME_GAP = /^(?:\s+|\s*,\s*|[-‐])$/u;
 
 interface NameMatcher {
   who: string | null;
@@ -293,12 +249,7 @@ function livingNames(tree: Tree, persons: Set<string>, guard: TraceProtection, f
     } else kept.push(p);
   }
   if (!hidden.length) return (s) => s;
-  const cache = new Map<string, Set<string>>();
-  const formsOf = (w: string) => {
-    let f = cache.get(w);
-    if (!f) cache.set(w, (f = nameForms(w)));
-    return f;
-  };
+  const formsOf = nameFormsCache();
   const allWords = (p: Person) => wordsOf(...p.names.flatMap((n) => [n.given, n.surname]));
   const matchers: NameMatcher[] = [];
   const hiddenWords: { who: string; word: string }[] = [];
@@ -326,7 +277,7 @@ function livingNames(tree: Tree, persons: Set<string>, guard: TraceProtection, f
     }
   }
   return (text) => {
-    const tokens = [...text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].map((m) => ({ start: m.index!, end: m.index! + m[0].length, raw: m[0], key: foldWord(m[0]), cap: capitalized(m[0]) }));
+    const tokens = nameTokens(text);
     let out = "";
     let pos = 0;
     const put = (from: number, to: number, value: string) => {
@@ -343,17 +294,9 @@ function livingNames(tree: Tree, persons: Set<string>, guard: TraceProtection, f
       if (!t.cap) continue;
       let hit: { m: NameMatcher; n: number } | undefined;
       for (const m of byFirst.get(t.key) ?? []) {
-        const n = m.words.length;
-        if (i + n > tokens.length) continue;
-        let ok = true;
-        for (let k = 0; k < n && ok; k++) {
-          const tk = tokens[i + k]!;
-          ok = tk.cap && m.words[k]!.has(tk.key) && (k === 0 || NAME_GAP.test(text.slice(tokens[i + k - 1]!.end, tk.start)));
-        }
-        if (ok) {
-          hit = { m, n };
-          break;
-        }
+        if (!wordsAt(m.words, tokens, i, text)) continue;
+        hit = { m, n: m.words.length };
+        break;
       }
       if (hit) {
         if (hit.m.to !== null) put(t.start, tokens[i + hit.n - 1]!.end, hit.m.to);

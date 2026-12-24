@@ -1,0 +1,352 @@
+// The names of the living in the texts of a protected GEDCOM file (B078): a note, a story, an event, a witness or a
+// source of the dead names a protected living person the way the file does ("a letter by J. L."), not whole. The rules
+// are the Strom app's (its living-texts.ts), so the same text ends the same in its outputs and in this file:
+// - a whole name (given name and surname in either order, the birth and the married surname, any case form, another
+//   form recorded for the person), a nickname, a name written short ("J. Lhotáková", "Lhotáková J.") or with a name the
+//   tree does not have ("Jitka Marie Lhotáková") and the research's number (P…): as the file names the person;
+// - a given name or a surname alone stays, and so does a name someone the file names whole may bear as written (a dead
+//   namesake, "J. Lhotáková" of a dead Josefa) — but for the number;
+// - the words of a record (a transcript, a translation, a quote, a source's title): only the whole name and the
+//   number, in square brackets ("[J. L.]"), so an edit of the record's words shows.
+// What tells of a living person without the name stays. Judged on whole texts, never on the lines a file cuts them
+// into (gedcom/privacy.ts joins and cuts them again).
+
+import { NAME_GAP, foldWord, nameFormsCache, nameTokens, wordsAt, wordsOf, type NameToken } from "../core/nameforms.ts";
+
+/** A name of a person as the file has it: `other`, another form ("also known as"); `nickname`, one standing for them alone. */
+export interface TextName {
+  given: string;
+  surname: string;
+  other?: boolean;
+  nickname?: boolean;
+}
+
+/** A person of the whole tree, by their number in the research (P0001). */
+export interface NamedPerson {
+  id: string;
+  sex: "M" | "F" | "U";
+  names: TextName[];
+}
+
+/** A protected person: what the file writes for them, and for their number alone. */
+export interface HiddenPerson extends NamedPerson {
+  to: string;
+  number: string;
+}
+
+/** `free` for what someone wrote, `record` for the words of a record. */
+export interface TextScrub {
+  free: (text: string) => string;
+  record: (text: string) => string;
+}
+
+/** One way a text writes a person's whole name. */
+interface NameOrder {
+  who: NamedPerson;
+  /** What the file writes; null: it names the person whole. */
+  to: string | null;
+  words: string[];
+  /** Which of the words are of the surname (its gender is compared). */
+  surname: boolean[];
+  /** The word a comma may stand after ("Lhotáková, Jitka": the surname's last); -1: none. */
+  comma: number;
+}
+
+/** A name written short: given names (the first at least by its initial), then the surname. */
+interface ShortName {
+  who: NamedPerson;
+  to: string | null;
+  given: string[];
+  surname: string[];
+}
+
+/** A name found in a text: its last word, where it ends, whose it is and what the file writes (null: it stays). */
+interface NameHit {
+  last: number;
+  end: number;
+  who: string | null;
+  to: string | null;
+}
+
+type FormsOf = (word: string) => ReadonlySet<string>;
+type Find = (tokens: readonly NameToken[], i: number, text: string) => NameHit | null;
+
+/** At most so many given names (words or initials) before a surname are read as one name. */
+const GIVENS_MAX = 3;
+/** A person's number in the research. */
+const RESEARCH_NUMBER = /^P\d{1,9}$/u;
+
+/** The names a person goes by, each as its words: given names, surnames, the forms standing for the whole name, nicknames. */
+function namesOf(p: NamedPerson): { given: string[][]; surnames: string[][]; whole: string[][]; nicknames: string[][] } {
+  const lists = { given: [] as string[][], surnames: [] as string[][], whole: [] as string[][], nicknames: [] as string[][] };
+  const add = (to: keyof typeof lists, words: string[]) => {
+    const key = words.map(foldWord).join(" ");
+    if (words.length && !lists[to].some((x) => x.map(foldWord).join(" ") === key)) lists[to].push(words);
+  };
+  for (const n of p.names) {
+    if (!n.other) {
+      add("given", wordsOf(n.given));
+      add("surnames", wordsOf(n.surname));
+      continue;
+    }
+    const words = wordsOf(n.given, n.surname);
+    if (n.nickname) add("nicknames", words);
+    if (words.length > 1) add("whole", words);
+    else {
+      // one word: another given name or another surname (a form does not say which); a name after the house ("U Kovářů"),
+      // which has more words than one as written, no given name
+      if (!/\s/u.test(n.given.trim())) add("given", words);
+      add("surnames", words);
+    }
+  }
+  return lists;
+}
+
+/** The ways a text writes a person's whole name. */
+function ordersOf(who: NamedPerson, to: string | null): NameOrder[] {
+  const { given, surnames, whole } = namesOf(who);
+  const out: NameOrder[] = [];
+  const seen = new Set<string>();
+  const add = (parts: { w: string[]; s: boolean }[], comma = -1) => {
+    const words = parts.flatMap((p) => p.w);
+    const key = words.map(foldWord).join(" ");
+    if (words.length < 2 || seen.has(key)) return;
+    seen.add(key);
+    out.push({ who, to, words, surname: parts.flatMap((p) => p.w.map(() => p.s)), comma });
+  };
+  for (const g of given.flatMap((x) => (x.length > 1 ? [x, ...x.map((w) => [w])] : [x]))) {
+    for (const s of surnames) {
+      add([{ w: g, s: false }, { w: s, s: true }]);
+      add([{ w: s, s: true }, { w: g, s: false }], s.length - 1);
+      // both surnames: "Jitka Nováková Lhotáková"
+      for (const s2 of surnames) if (s2 !== s) add([{ w: g, s: false }, { w: s, s: true }, { w: s2, s: true }]);
+    }
+  }
+  for (const w of whole) {
+    add([{ w, s: false }]);
+    add([{ w: [...w].reverse(), s: false }]);
+  }
+  return out;
+}
+
+function shortNamesOf(who: NamedPerson, to: string | null): ShortName[] {
+  const { given, surnames } = namesOf(who);
+  return given.flatMap((g) => surnames.map((s) => ({ who, to, given: g, surname: s })));
+}
+
+/**
+ * Whether a surname as a text writes it (`key`, folded) can be the person's: the case forms of a surname and of its
+ * other gender overlap ("Jana Nováka" is Jan Novák's, "Jany Novákové" Jana Nováková's). A sex not known fits both.
+ */
+function surnameFits(surname: string, sex: NamedPerson["sex"], key: string): boolean {
+  const w = foldWord(surname);
+  if (key === w || sex === "U") return true;
+  if (sex === "F") {
+    if (w.length >= 6 && w.endsWith("ova")) {
+      const stem = w.slice(0, -3);
+      return key === stem || key === `${stem}s` || (key.startsWith(`${stem}ov`) && key !== `${stem}ovi`);
+    }
+    return !/á$/iu.test(surname.normalize("NFC")) || !/(?:ho|mu|ym|y|i)$/.test(key);
+  }
+  if (/(?:ova|ove|ovou)$/.test(key) && !/(?:ova|ove|ovou)$/.test(w)) return false;
+  return !/[yi]$/.test(w) || !/(?:[ae]|ou)$/.test(key);
+}
+
+/** Whether the words `k` and `k + 1` stand together, both capitalised: one name. */
+const besideName = (tokens: readonly NameToken[], k: number, text: string): boolean =>
+  k >= 0 && k + 1 < tokens.length && tokens[k]!.cap && tokens[k + 1]!.cap && /^\s+$/u.test(text.slice(tokens[k]!.end, tokens[k + 1]!.start));
+
+/** Whether a name stands at `i`: 2 as the person bears it, 1 in another form, 0 not. */
+function orderAt(o: NameOrder, tokens: readonly NameToken[], i: number, text: string, formsOf: FormsOf): 0 | 1 | 2 {
+  if (!wordsAt(o.words.map(formsOf), tokens, i, text)) return 0;
+  for (let k = 0; k < o.words.length - 1; k++) {
+    if (!text.slice(tokens[i + k]!.end, tokens[i + k + 1]!.start).includes(",")) continue;
+    // in a list the comma parts two people: "Eva Lhotáková, Jitka", "Lhotáková, Jitka Nováková"
+    if (k !== o.comma || besideName(tokens, i - 1, text) || besideName(tokens, i + o.words.length - 1, text)) return 0;
+  }
+  if (o.words.every((w, k) => foldWord(w) === tokens[i + k]!.key)) return 2;
+  return o.words.every((w, k) => !o.surname[k] || surnameFits(w, o.who.sex, tokens[i + k]!.key)) ? 1 : 0;
+}
+
+/** An initial with its full stop ("J.", "Ch."). */
+const isInitial = (t: NameToken, text: string): boolean => t.cap && text[t.end] === "." && (t.key.length === 1 || t.key === "ch");
+
+const pushTo = <T>(map: Map<string, T[]>, key: string, value: T): void => {
+  const list = map.get(key);
+  if (list) list.push(value);
+  else map.set(key, [value]);
+};
+
+/**
+ * The scrubbers of a protected file's texts: `hidden`, the living it protects or leaves out (the whole tree's, those
+ * outside a cut too); `kept`, everybody it names whole. Undefined where nobody is protected.
+ */
+export function livingTextScrub(hidden: readonly HiddenPerson[], kept: readonly NamedPerson[]): TextScrub | undefined {
+  if (!hidden.length) return undefined;
+  const formsOf = nameFormsCache();
+  const refs = new Map(hidden.filter((h) => RESEARCH_NUMBER.test(h.id)).map((h) => [h.id, h]));
+
+  // the protected names by the forms of their first word, the short ones by those of the surname; the names of the
+  // others by the first letter of theirs (the case forms change only a name's end) — once a text needs them
+  const orders = new Map<string, NameOrder[]>();
+  const short = new Map<string, ShortName[]>();
+  const nicknames = new Map<string, { who: string; to: string; words: string[] }[]>();
+  const keptOrders = new Map<string, NameOrder[]>();
+  const keptShort = new Map<string, ShortName[]>();
+  let built = false;
+  const build = () => {
+    built = true;
+    const byForms = <T>(map: Map<string, T[]>, word: string, value: T) => {
+      for (const f of formsOf(word)) pushTo(map, f, value);
+    };
+    // a nickname that is someone's plain name ("Jitka") is a given name alone: it stays
+    const plain = new Set<string>();
+    for (const h of hidden) {
+      for (const o of ordersOf(h, h.to)) byForms(orders, o.words[0]!, o);
+      for (const s of shortNamesOf(h, h.to)) byForms(short, s.surname[0]!, s);
+      for (const n of h.names) if (!n.other) for (const w of wordsOf(n.given, n.surname)) plain.add(foldWord(w));
+    }
+    for (const p of kept) {
+      for (const o of ordersOf(p, null)) pushTo(keptOrders, foldWord(o.words[0]!).charAt(0), o);
+      for (const s of shortNamesOf(p, null)) pushTo(keptShort, foldWord(s.surname[0]!).charAt(0), s);
+      for (const n of p.names) for (const w of wordsOf(n.given, n.surname)) plain.add(foldWord(w));
+    }
+    for (const h of hidden) for (const words of namesOf(h).nicknames) if (words.length > 1 || !plain.has(foldWord(words[0]!))) byForms(nicknames, words[0]!, { who: h.id, to: h.to, words });
+    for (const list of orders.values()) list.sort((a, b) => b.words.length - a.words.length);
+  };
+
+  /** The longest protected whole name at `i`, unless someone named whole bears what is written there. */
+  const wholeAt: Find = (tokens, i, text) => {
+    let hit: { o: NameOrder; fit: 1 | 2 } | undefined;
+    for (const o of orders.get(tokens[i]!.key) ?? []) {
+      if (hit && (o.words.length < hit.o.words.length || hit.fit === 2)) break;
+      const fit = orderAt(o, tokens, i, text, formsOf);
+      if (fit && (!hit || fit > hit.fit)) hit = { o, fit };
+    }
+    if (!hit) return null;
+    const last = i + hit.o.words.length - 1;
+    // a kept name over the same words, or a longer one around them ("Marie Jitka Lhotáková")
+    for (let j = i; j >= 0 && j >= i - 2; j--) {
+      for (const k of keptOrders.get(tokens[j]!.key.charAt(0)) ?? []) {
+        const end = j + k.words.length - 1;
+        if (end < last) continue;
+        const fit = orderAt(k, tokens, j, text, formsOf);
+        if (fit && (end > last || j < i || fit >= hit.fit)) return { last: end, end: tokens[end]!.end, who: null, to: null };
+      }
+    }
+    return { last, end: tokens[last]!.end, who: hit.o.who.id, to: hit.o.to };
+  };
+
+  /** A protected name written short at `i`, unless someone named whole may be written so. */
+  const shortAt: Find = (tokens, i, text) => {
+    const gap = (k: number) => text.slice(tokens[k]!.end, tokens[k + 1]!.start);
+    const goesOn = (k: number) => k + 1 < tokens.length && tokens[k + 1]!.cap && (isInitial(tokens[k]!, text) ? /^\.\s*$/u : /^\s+$/u).test(gap(k));
+    const surnameAt = (n: ShortName, at: number) => wordsAt(n.surname.map(formsOf), tokens, at, text) && n.surname.every((w, k) => surnameFits(w, n.who.sex, tokens[at + k]!.key));
+    const givenIs = (n: ShortName, k: number, t: NameToken) => k < n.given.length && (isInitial(t, text) ? foldWord(n.given[k]!).startsWith(t.key) : formsOf(n.given[k]!).has(t.key));
+    const named = (given: readonly NameToken[], at: number): ShortName | undefined => {
+      const key = tokens[at]!.key;
+      const n = short.get(key)?.find((x) => givenIs(x, 0, given[0]!) && surnameAt(x, at));
+      return n && !(keptShort.get(key.charAt(0)) ?? []).some((x) => given.every((t, k) => givenIs(x, k, t)) && surnameAt(x, at)) ? n : undefined;
+    };
+    const t = tokens[i]!;
+    // "M. J. Lhotáková" is read from its first initial only
+    const inside = i > 0 && isInitial(tokens[i - 1]!, text) && /^\.\s*$/u.test(gap(i - 1));
+    const given: NameToken[] = [];
+    for (let k = i; !inside && given.length < GIVENS_MAX && k < tokens.length; k++) {
+      given.push(tokens[k]!);
+      if (!goesOn(k)) break;
+      const n = given.length > 1 || isInitial(t, text) ? named(given, k + 1) : undefined;
+      if (n) {
+        const last = k + n.surname.length;
+        return { last, end: tokens[last]!.end, who: n.who.id, to: n.to };
+      }
+    }
+    // the surname first: "Lhotáková J.", "Lhotáková, J. M." — not in a list ("Eva Lhotáková, J. Veselý")
+    for (const n of short.get(t.key) ?? []) {
+      const at = i + n.surname.length - 1;
+      const first = tokens[at + 1];
+      if (!first || !isInitial(first, text) || !NAME_GAP.test(gap(at)) || !surnameAt(n, i)) continue;
+      if (gap(at).includes(",") && i > 0 && tokens[i - 1]!.cap && /^\.?\s+$/u.test(gap(i - 1))) continue;
+      const after = [first];
+      let last = at + 1;
+      for (; after.length < GIVENS_MAX && goesOn(last) && isInitial(tokens[last + 1]!, text); last++) after.push(tokens[last + 1]!);
+      const who = named(after, i);
+      if (who) return { last, end: tokens[last]!.end + 1, who: who.who.id, to: who.to };
+    }
+    return null;
+  };
+
+  const nicknameAt: Find = (tokens, i, text) => {
+    for (const n of nicknames.get(tokens[i]!.key) ?? []) {
+      if (!wordsAt(n.words.map(formsOf), tokens, i, text)) continue;
+      const last = i + n.words.length - 1;
+      return { last, end: tokens[last]!.end, who: n.who, to: n.to };
+    }
+    return null;
+  };
+
+  /**
+   * Where the person's name starts right before their number in brackets ("J. Lhotáková (P0103)", also of a dead
+   * namesake): the words of their name or their initials with a full stop, not yet written out (from `at`).
+   */
+  const nameBefore = (tokens: readonly NameToken[], i: number, text: string, at: number, who: HiddenPerson): number | undefined => {
+    const words = wordsOf(...who.names.filter((n) => !n.other).flatMap((n) => [n.given, n.surname]));
+    const initials = new Set(words.map((w) => foldWord(w).charAt(0)));
+    let from: number | undefined;
+    let next = tokens[i]!.start;
+    let gap = /^\s*\(\s*$/u;
+    for (let j = i - 1; j >= 0; j--) {
+      const t = tokens[j]!;
+      if (t.start < at || !t.cap) break;
+      const between = text.slice(t.end, next);
+      const initial = [...t.raw].length === 1 && initials.has(t.key);
+      if (initial && !between.startsWith(".")) break;
+      if (!gap.test(initial ? between.slice(1) : between) || !(initial || words.some((w) => formsOf(w).has(t.key)))) break;
+      from = next = t.start;
+      gap = NAME_GAP;
+    }
+    return from;
+  };
+
+  /** A text through the rules: names and numbers of the protected as `write` has them. */
+  const through = (find: Find, write: (to: string) => string, oneStop: boolean) => (text: string): string => {
+    if (!text) return text;
+    if (!built) build();
+    const tokens = nameTokens(text);
+    let out = "";
+    let at = 0;
+    // the person the last replacement named, and where it ended in `out`
+    let named: { who: string; end: number } | undefined;
+    const put = (from: number, to: number, value: string, who: string | null) => {
+      out += text.slice(at, from) + value;
+      // a replacement ending with a full stop ("J. L.") takes the sentence's own with it
+      at = oneStop && value.endsWith(".") && text[to] === "." && text[to + 1] !== "." ? to + 1 : to;
+      named = who ? { who, end: out.length } : undefined;
+    };
+    for (let i = 0; i < tokens.length; i++) {
+      const t = tokens[i]!;
+      const ref = refs.get(t.raw);
+      if (ref) {
+        // "J. L. (P0103)": the number right after the same person's name goes with its brackets
+        const closing = /^\s*\)/u.exec(text.slice(t.end));
+        const from = closing ? nameBefore(tokens, i, text, at, ref) : undefined;
+        if (closing && named?.who === ref.id && named.end === out.length && /^\s*\(\s*$/u.test(text.slice(at, t.start))) {
+          at = t.end + closing[0].length;
+          named = { who: ref.id, end: out.length };
+        } else if (closing && from !== undefined) put(from, t.end + closing[0].length, write(ref.number), ref.id);
+        else put(t.start, t.end, write(ref.number), ref.id);
+        continue;
+      }
+      if (!t.cap) continue;
+      const hit = find(tokens, i, text);
+      if (!hit) continue;
+      if (hit.to !== null) put(t.start, hit.end, write(hit.to), hit.who);
+      i = hit.last;
+    }
+    return out + text.slice(at);
+  };
+  return {
+    free: through((tokens, i, text) => wholeAt(tokens, i, text) ?? shortAt(tokens, i, text) ?? nicknameAt(tokens, i, text), (to) => to, true),
+    record: through(wholeAt, (to) => `[${to}]`, false),
+  };
+}

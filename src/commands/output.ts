@@ -144,7 +144,8 @@ export function writeTreeGed(
   // who is living: judged on the whole tree as its full file says it (a research's file of part of it too), once; the
   // household of the person a file is for, in full
   const full = opts.person?.self ? new Set([...personHousehold(tree, opts.person.id)].map((id) => `@${id}@`)) : undefined;
-  const livingAll = opts.living && opts.living !== "full" ? livingOf(rawRecords(exportGedcom(tree, { for: "standard" }).text), new Date().getFullYear()) : undefined;
+  const whole = opts.living && opts.living !== "full" ? rawRecords(exportGedcom(tree, { for: "standard" }).text) : undefined;
+  const livingAll = whole && livingOf(whole, new Date().getFullYear());
   const guard = opts.living && opts.living !== "full" && livingAll ? { mode: opts.living, living: new Set([...livingAll].filter((x) => !full?.has(x))) } : undefined;
   // the living the file carries in full (--for-self: the person it is for, partner and children): counted among the
   // living it holds (1201 N2: "the output includes N living" said none of them)
@@ -230,7 +231,7 @@ export function writeTreeGed(
   const mediaMb = set?.mb ?? new Settings(tree.env, {}).excerpts(tree.config).mb;
   const media = opts.for === "strom" && opts.images !== false ? inlineMedia(tree, shared, mediaMb * 1024 * 1024) : undefined;
   const made = exportGedcom(tree, { for: opts.for, ...(hidden ? { hidden } : {}), ...(media ? { appMedia: media.appMedia } : {}), ...(surnameGroups ? { surnameGroups } : {}), ...(lines ? { lines } : {}), ...(placeRecords ? { placeRecords } : {}), ...(origins ? { origins } : {}), ...(verify ? { verify } : {}), ...(table ? { table } : {}), ...(sourceFields ? { sourceFields } : {}), ...(mainCitations ? { mainCitations } : {}), ...(nameStatus ? { nameStatus } : {}), stromVersion: opts.stromVersion, ...(persons ? { persons } : {}), ...(opts.person ? { main: opts.person.id, untied: true } : {}), ...(trace ? { trace } : {}), ...(images ? { excerpts: images.of } : {}), ...(clips ? { clips } : {}), ...(research ? { research } : {}), ...(edges ? { edges } : {}), ...(storyDrafts ? { storyDrafts } : {}), ...(coupleResi ? { coupleResi } : {}), ...(sourceReads ? { sourceReads } : {}), ...(confirms ? { confirms } : {}), ...(factStatus ? { factStatus } : {}), ...(archive ? { archive } : {}), ...(turnsExcerpts ? { turnsExcerpts } : {}), ...(noCouple ? { noCouple } : {}), ...(marriageOrder ? { marriageOrder } : {}), ...(houses ? { houses } : {}), ...(appRecords ? { appRecords } : {}), ...(titles ? { titles } : {}), ...(hypothesisLinks ? { hypothesisLinks } : {}), ...(hypothesisDecider ? { hypothesisDecider } : {}), ...(hypothesisPick ? { hypothesisPick } : {}), ...(conflictSides ? { conflictSides } : {}), ...(decideHere ? { decideHere } : {}), ...(decideClaims ? { decideClaims } : {}), ...(readings ? { readings } : {}), ...(original ? { original } : {}), ...(omitted ? { omitted: images.omitted } : {}) });
-  const shielded = guard ? protectGedcom(made.text, { mode: guard.mode, living: guard.living, livingLabel: labels(tree.lang)("livingPerson") }) : undefined;
+  const shielded = guard ? protectGedcom(made.text, { mode: guard.mode, living: guard.living, livingLabel: labels(tree.lang)("livingPerson"), omittedLabel: labels(tree.lang)("traceOmitted"), ...(whole ? { whole } : {}) }) : undefined;
   const result = shielded
     ? { ...made, text: shielded.text, stats: { ...made.stats, persons: made.stats.persons - shielded.left.persons, families: made.stats.families - shielded.left.families, events: made.stats.events - shielded.left.events, sources: made.stats.sources - shielded.left.sources } }
     : made;
@@ -339,7 +340,9 @@ register(
       "the setting gedcom.living says; all their details only with --living full. --living <mode> chooses (the people\n" +
       "living by the rule of the Strom app's outputs: no death, burial or\n" +
       "cremation and born less than 110 years ago, by their own dates, their marriages and their children; unknown:\n" +
-      "living). --living omit leaves them out altogether: no record of them and no link to them, a family of the dead\n" +
+      "living). The texts of the dead (notes, stories, witnesses, sources) name them as the file does: \"J. L.\", in the\n" +
+      "words of a record \"[J. L.]\"; a given name or a surname alone stays, as does what tells of them unnamed.\n" +
+      "--living omit leaves them out altogether: no record of them and no link to them, a family of the dead\n" +
       "whole, a family of the living alone gone, a dead child of a living parent kept with the dead parent alone.\n" +
       "A protected file says so in its header (1 _STROM_PRIVACY) and is never taken back by strom sync.\n" +
       "A person's family tree (--person, only with --out outside the research folder): the cut of the Strom app's\n" +

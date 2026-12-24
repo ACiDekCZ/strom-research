@@ -1,0 +1,248 @@
+// The names of the living in the texts of a protected GEDCOM file (B078): the notes, stories, events, witnesses and
+// sources of the dead name a protected living person as the file does. The made-up people and sentences of the first
+// part are the Strom app's own (its living-texts.test.ts), so the same names end the same in both; then what a file
+// adds — a text cut into CONC lines in the middle of a name, another script, what stays to the byte.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { protectGedcom, rawRecords, type ProtectOptions } from "../../src/gedcom/privacy.ts";
+import { GedWriter, MAX_LINE_BYTES, joinText } from "../../src/gedcom/lines.ts";
+import { SURNAME_GROUPS_MARK } from "../../src/gedcom/export.ts";
+
+const MODES = ["initials", "surname", "hidden", "omit"] as const;
+type Mode = (typeof MODES)[number];
+type Row = { id: string; names: [name: string, type?: string][]; sex: "M" | "F"; dead?: boolean };
+
+/** Jitka Kvrdlišová (living, married Lhotáková, "Jituš") beside the dead Orvald, whose note a test gives. */
+const JITKA: Row = { id: "P0103", names: [["Jitka /Kvrdlišová/", "birth"], ["Jitka /Lhotáková/", "married"], ["Jituš", "aka"]], sex: "F" };
+const ORVALD: Row = { id: "P0001", names: [["Orvald /Tarnweck/"]], sex: "M", dead: true };
+const dead = (id: string, name: string, sex: "M" | "F"): Row => ({ id, names: [[name]], sex, dead: true });
+
+function people(w: GedWriter, rows: Row[], more: (w: GedWriter, r: Row) => void = () => {}): void {
+  for (const r of rows) {
+    w.record(`@${r.id}@`, "INDI");
+    for (const [name, type] of r.names) {
+      w.line(1, "NAME", name);
+      if (type) w.line(2, "TYPE", type);
+    }
+    w.line(1, "SEX", r.sex);
+    if (r.dead) w.line(1, "DEAT", "Y");
+    more(w, r);
+    w.line(1, "REFN", r.id);
+  }
+}
+
+function file(rows: Row[], body: (w: GedWriter, r: Row) => void, after: (w: GedWriter) => void = () => {}): string {
+  const w = new GedWriter();
+  w.line(0, "HEAD");
+  w.line(1, "SOUR", "STROM_RESEARCH");
+  people(w, rows, body);
+  after(w);
+  w.line(0, "TRLR");
+  return w.toString();
+}
+
+const livingIn = (rows: Row[]) => new Set(rows.filter((r) => !r.dead).map((r) => `@${r.id}@`));
+const options = (mode: Mode, rows: Row[]): ProtectOptions => ({ mode, living: livingIn(rows), livingLabel: "Žijící osoba", omittedLabel: "žijící osoba (vynechána)" });
+
+/** The text of the first line of a tag under a record, its CONC and CONT joined. */
+function textAt(ged: string, xref: string, ...tags: string[]): string {
+  let n = rawRecords(ged).find((r) => r.xref === xref)!;
+  for (const t of tags) n = n.children.find((c) => c.tag === t)!;
+  return joinText(n.value, n.children.filter((c) => c.tag === "CONC" || c.tag === "CONT")).replace(/@@/g, "@");
+}
+
+/** The note of the dead Orvald as the file of a mode has it. */
+function noteOut(text: string, mode: Mode = "initials", more: Row[] = [], who: Row = JITKA): string {
+  const rows = [ORVALD, who, ...more];
+  const ged = file(rows, (w, r) => r === ORVALD && w.text(1, "NOTE", text));
+  return textAt(protectGedcom(ged, options(mode, rows)).text, "@P0001@", "NOTE");
+}
+
+test("each mode: a whole name in its case forms, birth and married surname, an initial, a nickname, the number", () => {
+  const text = "Dopis od Jitky Lhotákové, Jitce Kvrdlišové, Lhotáková Jitka, J. Lhotáková; říkali jí Jituš; viz P0103 i P0001.";
+  const said = (to: string, number = to) => `Dopis od ${to}, ${to}, ${to}, ${to}; říkali jí ${to}; viz ${number} i P0001.`;
+  assert.equal(noteOut(text, "initials"), said("J. L."));
+  assert.equal(noteOut(text, "surname"), said("Žijící osoba Kvrdlišová"));
+  assert.equal(noteOut(text, "hidden"), said("Žijící osoba"));
+  assert.equal(noteOut(text, "omit"), said("žijící osoba (vynechána)", "…"));
+});
+
+test("a sentence keeps one full stop, an ellipsis stays", () => {
+  assert.equal(noteOut("Psala Jitka Lhotáková. Pak odešla."), "Psala J. L. Pak odešla.");
+  assert.equal(noteOut("Psala Jitka Lhotáková..."), "Psala J. L....");
+});
+
+test("a given name, a surname or a description alone stays", () => {
+  const text = "Jitka to ví. Lhotákovi bydleli vedle. Dcera, učitelka v Harrowmooru, má dopisy.";
+  for (const mode of MODES) assert.equal(noteOut(text, mode), text, mode);
+});
+
+test("a dead namesake keeps the name; only the living person's number goes, and says who is meant", () => {
+  const namesake = [dead("P0200", "Jitka /Lhotáková/", "F")];
+  assert.equal(noteOut("Kmotra Jitka Lhotáková, dům J. Lhotákové, viz P0103.", "initials", namesake), "Kmotra Jitka Lhotáková, dům J. Lhotákové, viz J. L.");
+  assert.equal(noteOut("Kmotra Jitka Lhotáková (P0103).", "initials", namesake), "Kmotra J. L.");
+  for (const mode of MODES) assert.match(noteOut("Kmotra Jitka Lhotáková.", mode, namesake), /^Kmotra Jitka Lhotáková\.$/u, mode);
+});
+
+test("a short name one of the dead may bear stays, another one goes", () => {
+  const josefa = [dead("P0200", "Josefa /Lhotáková/", "F")];
+  assert.equal(noteOut("J. Lhotáková a Jitka Lhotáková", "initials", josefa), "J. Lhotáková a J. L.");
+  assert.equal(noteOut("Dům J. Lhotákové", "initials", josefa), "Dům J. Lhotákové");
+  assert.equal(noteOut("Dům J. Lhotákové", "initials", [dead("P0200", "Barbora /Lhotáková/", "F")]), "Dům J. L.");
+});
+
+test("case forms do not take a man for a woman of the same stem", () => {
+  const jana: Row = { id: "P0103", names: [["Jana /Tlumivarová/"]], sex: "F" };
+  assert.equal(noteOut("Grunt Jana Tlumivara; list Jany Tlumivarové.", "initials", [dead("P0200", "Jan /Tlumivar/", "M")], jana), "Grunt Jana Tlumivara; list J. T.");
+});
+
+test("a nickname that is someone else's name stays; another spelling of the surname alone too", () => {
+  const who: Row = { id: "P0103", names: [["Kvetomila /Zelvodná/"], ["Velena", "aka"], ["Zelwodna", "aka"]], sex: "F" };
+  assert.equal(noteOut("Velena přišla.", "initials", [dead("P0200", "Velena /Pelvorad/", "F")], who), "Velena přišla.");
+  assert.equal(noteOut("Velena přišla.", "initials", [], who), "K. Z. přišla.");
+  assert.equal(noteOut("Rod Zelwodna; Kvetomila Zelwodna.", "initials", [], who), "Rod Zelwodna; K. Z.");
+});
+
+test("a comma in a list of people joins no name", () => {
+  for (const text of ["Svědci Eva Lhotáková, Jitka a Pavel.", "Svědkyně: Lhotáková, Jitka Nováková.", "Eva, Jitka, Lhotáková."]) assert.equal(noteOut(text), text);
+  assert.equal(noteOut("Svědkyně: Lhotáková, Jitka."), "Svědkyně: J. L.");
+});
+
+test("a name the tree does not have in the middle, initials of both, a number in brackets after a short name", () => {
+  assert.equal(noteOut("Jitka Marie Lhotáková; J. M. Lhotáková; Lhotáková J. M.; J. Lhotáková (P0103)"), "J. L.; J. L.; J. L.; J. L.");
+});
+
+const N = "Jitka Lhotáková";
+
+/** Every kind of text of the dead a file has, each naming the living Jitka. */
+function everyText(n = N, short = "J. Lhotáková"): string {
+  return file(
+    [ORVALD, JITKA],
+    (w, r) => {
+      if (r !== ORVALD) return;
+      w.line(1, "OCCU", `o ${n}`);
+      w.line(1, "EVEN", `v ${n}`);
+      w.line(2, "TYPE", `l ${n}`);
+      w.line(2, "PLAC", "Lhota");
+      w.line(2, "CAUS", `ec ${n}`);
+      w.text(2, "NOTE", `en ${n}`);
+      w.line(2, "_WITN", n);
+      w.text(3, "NOTE", `wn ${n}`);
+      w.line(2, "SOUR", "@S0001@");
+      w.line(3, "PAGE", `fol. 1, ${n}`);
+      w.line(3, "DATA");
+      w.text(4, "TEXT", `${n}, ${short}`);
+      w.line(1, "_STORY");
+      w.line(2, "TITL", `t ${n}`);
+      w.text(2, "TEXT", `x ${n}\n\n${n} y`);
+      w.text(1, "NOTE", `n ${n}`);
+      w.line(1, "OBJE");
+      w.line(2, "FILE", `x/${n}.jpg`);
+      w.line(2, "TITL", `mt ${n}`);
+    },
+    (w) => {
+      w.record("@F0001@", "FAM");
+      w.line(1, "HUSB", "@P0001@");
+      w.text(1, "NOTE", `pn ${n}`);
+      w.record("@S0001@", "SOUR");
+      w.line(1, "TITL", `Letters of ${n}`);
+      w.line(1, "PAGE", `ref ${n}`);
+      w.text(1, "TEXT", `Milá ${n}, ${short}. Jitka.`);
+      w.text(1, "NOTE", `lent by ${n}\n\nPřepis:\nMilá ${n}, ${short}\n\nPřeklad:\nDear ${n}, ${short}`);
+      w.line(1, "OBJE");
+      w.line(2, "TITL", `cap ${n}`);
+    },
+  );
+}
+
+test("every kind of text: by its rule, a record's words only in square brackets", () => {
+  const rows = [ORVALD, JITKA];
+  const out = protectGedcom(everyText(), options("initials", rows)).text;
+  const at = (...tags: string[]) => textAt(out, "@P0001@", ...tags);
+  assert.equal(at("OCCU"), "o J. L.");
+  assert.equal(at("EVEN"), "v J. L.");
+  assert.equal(at("EVEN", "TYPE"), "l J. L.");
+  assert.equal(at("EVEN", "CAUS"), "ec J. L.");
+  assert.equal(at("EVEN", "NOTE"), "en J. L.");
+  assert.equal(at("EVEN", "_WITN"), "J. L.");
+  assert.equal(at("EVEN", "_WITN", "NOTE"), "wn J. L.");
+  assert.equal(at("EVEN", "SOUR"), "@S0001@");
+  assert.equal(at("EVEN", "SOUR", "PAGE"), "fol. 1, [J. L.]");
+  assert.equal(at("EVEN", "SOUR", "DATA", "TEXT"), "[J. L.], J. Lhotáková");
+  assert.equal(at("_STORY", "TITL"), "t J. L.");
+  assert.equal(at("_STORY", "TEXT"), "x J. L.\n\nJ. L. y");
+  assert.equal(at("NOTE"), "n J. L.");
+  assert.equal(at("OBJE", "TITL"), "mt J. L.");
+  assert.equal(textAt(out, "@F0001@", "NOTE"), "pn J. L.");
+  const source = (...tags: string[]) => textAt(out, "@S0001@", ...tags);
+  assert.equal(source("TITL"), "Letters of [J. L.]");
+  assert.equal(source("PAGE"), "ref [J. L.]");
+  assert.equal(source("TEXT"), "Milá [J. L.], J. Lhotáková. Jitka.");
+  assert.equal(source("NOTE"), "lent by J. L.\n\nPřepis:\nMilá [J. L.], J. Lhotáková\n\nPřeklad:\nDear [J. L.], J. Lhotáková");
+  assert.equal(source("OBJE", "TITL"), "cap [J. L.]");
+  for (const mode of MODES) {
+    const text = protectGedcom(everyText(), options(mode, rows)).text;
+    assert.doesNotMatch(text.replace(/^2 FILE .*$/gmu, ""), /Jitka Lhotákov/u, mode);
+    for (const l of text.split("\n")) assert.ok(Buffer.byteLength(l) <= MAX_LINE_BYTES, l);
+  }
+});
+
+test("texts that name nobody living stay to the byte, in every mode", () => {
+  const ged = everyText("Ilvaine Ashgrove", "I. Ashgrove");
+  const own = (text: string) => ["@P0001@", "@F0001@", "@S0001@"].map((x) => new RegExp(`^0 ${x} [^]*?(?=^0 )`, "mu").exec(text)![0]).join("");
+  for (const mode of MODES) assert.equal(own(protectGedcom(ged, options(mode, [ORVALD, JITKA])).text), own(ged), mode);
+});
+
+test("a long text cut in the middle of a name: judged whole, cut again within the line's limit", () => {
+  const rows = [ORVALD, JITKA];
+  let inside = 0;
+  for (let pad = 190; pad < 260; pad++) {
+    const text = `${"ž".repeat(20)} ${"a".repeat(pad - 41)} Jitky Lhotákové a ${"dům ".repeat(90)}Lhotáková Jitka, klíč @ P0103.\nDruhý odstavec.`;
+    const ged = file(rows, (w, r) => r === ORVALD && w.text(1, "NOTE", text));
+    if (!ged.includes("Jitky Lhotákové")) inside++;
+    const out = protectGedcom(ged, options("initials", rows)).text;
+    assert.equal(textAt(out, "@P0001@", "NOTE"), text.replace("Jitky Lhotákové", "J. L.").replace("Lhotáková Jitka", "J. L.").replace("P0103.", "J. L."), String(pad));
+    for (const l of out.split("\n")) assert.ok(Buffer.byteLength(l) <= MAX_LINE_BYTES, String(pad));
+    assert.match(out, /@@/u);
+  }
+  assert.ok(inside > 10, `the name was cut in ${inside} of the files`);
+});
+
+test("another script, a decomposed name and a name with no capitals of its script", () => {
+  const eleni: Row = { id: "P0103", names: [["Ελένη /Λοτάκη/"]], sex: "F" };
+  assert.equal(noteOut("Κουμπάρα Ελένη Λοτάκη, σπίτι.", "initials", [], eleni), "Κουμπάρα Ε. Λ., σπίτι.");
+  const nfd: Row = { ...JITKA, names: JITKA.names.map(([n, t]) => [n.normalize("NFD"), t] as [string, string?]) };
+  const rows = [ORVALD, nfd];
+  const raw = file(rows, () => {}).replace("1 REFN P0001", "1 NOTE U Jitky Lhotákové\n1 REFN P0001".normalize("NFD"));
+  assert.equal(textAt(protectGedcom(raw, options("initials", rows)).text, "@P0001@", "NOTE"), "U J. L.");
+  const hebrew: Row = { id: "P0103", names: [["רבקה /לוטק/"]], sex: "F" };
+  assert.doesNotMatch(noteOut("אצל רבקה לוטק בבית", "hidden", [], hebrew), /רבקה/u);
+});
+
+test("a cut protects the living outside it and keeps a dead namesake outside it", () => {
+  const velena: Row = { id: "P0300", names: [["Velena /Pelvorad/"]], sex: "F" };
+  const all = [ORVALD, JITKA, velena, dead("P0200", "Jitka /Lhotáková/", "F")];
+  const ged = file([ORVALD], (w) => w.text(1, "NOTE", "Psala Jitka Lhotáková a Velena Pelvorad (P0300)."));
+  const whole = rawRecords(file(all, () => {}));
+  for (const mode of MODES) {
+    const out = protectGedcom(ged, { ...options(mode, all), whole });
+    assert.equal(textAt(out.text, "@P0001@", "NOTE"), "Psala Jitka Lhotáková a žijící osoba (vynechána).", mode);
+    assert.equal(out.living, 0, mode);
+  }
+});
+
+test("a living person the file keeps in full stays named, and so does a namesake of theirs", () => {
+  const ged = file([ORVALD, JITKA], (w, r) => r === ORVALD && w.text(1, "NOTE", "Psala Jitka Lhotáková (P0103)."));
+  const out = protectGedcom(ged, { ...options("initials", [ORVALD, JITKA]), living: new Set() }).text;
+  assert.equal(textAt(out, "@P0001@", "NOTE"), "Psala Jitka Lhotáková (P0103).");
+});
+
+test("the header: the tree's name through the rules, the app's list of surname forms as it is", () => {
+  const rows = [ORVALD, JITKA];
+  const list = `${SURNAME_GROUPS_MARK}: Jitka Lhotáková`;
+  const ged = file(rows, () => {}).replace("1 SOUR STROM_RESEARCH", `1 SOUR STROM_RESEARCH\n1 NOTE Rodina Jitky Lhotákové\n1 NOTE ${list}`);
+  const out = protectGedcom(ged, options("initials", rows)).text;
+  assert.match(out, /^1 NOTE Rodina J\. L\.$/mu);
+  assert.ok(out.includes(`1 NOTE ${list}\n`));
+});

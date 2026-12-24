@@ -150,6 +150,23 @@ test("--extended protects the living as the rest of the file: never pointed at, 
   }
 });
 
+test("--extended: a living person's name in the case forms that soften its consonant is none in a hypothesis either (B078)", opts, async () => {
+  const w = await world();
+  try {
+    await w.ok(["person", "add", "Jitka /Lhotáková/", "--sex", "F", "--born", "1961"]);
+    await w.ok(["family", "add", "--partner", "P4", "--child", "P14"]);
+    await w.ok(["hypothesis", "add", "Psala Ludmila Jitce Lhotákové?", "--about", "P4", "--about", "P9", "--variant", "A: ano, Jitčin dopis to říká", "--variant", "B: ne"]);
+    const file = path.join(w.dir, "soft.ged");
+    await w.ok(["export", "gedcom", "--person", "P1", "--extended", "--for", "standard", "--out", file]);
+    const text = fs.readFileSync(file, "utf8");
+    assert.match(text, /Psala Ludmila J\. L\.\?/);
+    assert.match(text, /A – ano, … dopis to říká/);
+    assert.doesNotMatch(text, /Jit[kcč]/);
+  } finally {
+    w.cleanup();
+  }
+});
+
 test("--extended joins by the hypothesis's fields alone: a person named by number in its words only brings no family", opts, async () => {
   const w = await world();
   try {

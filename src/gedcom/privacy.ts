@@ -4,7 +4,10 @@
 // that file judges every person the same. The research's own work (core/review.ts livingBorn) keeps its own rule.
 
 import { MONTHS, normalizeDate } from "../core/gdate.ts";
-import { clipChars } from "./lines.ts";
+import { foldWord } from "../core/nameforms.ts";
+import { LABELS } from "./labels.ts";
+import { GedWriter, clipChars, joinText } from "./lines.ts";
+import { livingTextScrub, type HiddenPerson, type NamedPerson, type TextName, type TextScrub } from "./livingtexts.ts";
 
 /**
  * The modes in the order every output names them (the Strom app's PrivacyMode: minimal = surname, anonymous = hidden;
@@ -205,6 +208,10 @@ export interface ProtectOptions {
   living: Set<string>;
   /** "Living person" in the research's language. */
   livingLabel: string;
+  /** What the texts write for a living person the file does not hold (left out, outside a cut); none: `livingLabel`. */
+  omittedLabel?: string;
+  /** The full file of the whole tree, where `text` is a part of it: whom its texts may name besides the people it holds. */
+  whole?: RawNode[];
 }
 
 /** The facts of a person or a family as a GEDCOM writes them: its events and attributes. */
@@ -219,11 +226,11 @@ const FACT_TAGS = new Set([
  * sex and their links in the families (initials: the year of their birth too) — nothing else of them; a couple with a
  * living partner kept to its partners, children and whether they married or divorced (initials: the year of the
  * marriage, but not where both partners are living — spec 166 B3); no other record points at a living person; a source only the living cite is left out. The dead are as they
- * were. The header says the mode and how many of the living it protects (1 _STROM_PRIVACY, 2 _LIVING) and never ties
+ * were, but the texts of the file name a living person as the file does (gedcom/livingtexts.ts). The header says the mode and how many of the living it protects (1 _STROM_PRIVACY, 2 _LIVING) and never ties
  * the file to the research (_STROM_TREE, _STROM_HEAD, _STROM_LINKS, _STROM_ASOF).
  */
 export function protectGedcom(text: string, opts: ProtectOptions): { text: string; living: number; left: { events: number; sources: number; persons: number; families: number } } {
-  if (opts.mode === "omit") return omitGedcom(text, opts.living);
+  if (opts.mode === "omit") return omitGedcom(text, opts);
   const records = rawRecords(text);
   const living = new Set(records.filter((r) => r.tag === "INDI" && r.xref && opts.living.has(r.xref)).map((r) => r.xref!));
   const citedBy = (rs: RawNode[]) => {
@@ -238,6 +245,7 @@ export function protectGedcom(text: string, opts: ProtectOptions): { text: strin
     return out;
   };
   const citedBefore = citedBy(records);
+  const named = namedPeople(opts.whole ?? records);
 
   /** Lines pointing at a living person, wherever they are — but a family's own partners and children (structure). */
   const unpoint = (n: RawNode, inFamily: boolean) => {
@@ -313,6 +321,7 @@ export function protectGedcom(text: string, opts: ProtectOptions): { text: strin
   }
   const citedAfter = citedBy(records);
   const kept = records.filter((r) => !(r.tag === "SOUR" && r.xref && citedBefore.has(r.xref) && !citedAfter.has(r.xref)));
+  protectTexts(kept, named, living, opts);
   markHead(kept, opts.mode, living.size);
   const lines: string[] = [];
   for (const r of kept) emit(r, lines);
@@ -350,9 +359,10 @@ function markHead(records: RawNode[], mode: Exclude<LivingMode, "full">, living:
  * it goes, and every link to it; so does a family the living leave with one of the dead alone and nothing of its own.
  * A source only the living cite goes with them. The header says omit and how many.
  */
-function omitGedcom(text: string, living0: Set<string>): ReturnType<typeof protectGedcom> {
+function omitGedcom(text: string, opts: ProtectOptions): ReturnType<typeof protectGedcom> {
   const records = rawRecords(text);
-  const living = new Set(records.filter((r) => r.tag === "INDI" && r.xref && living0.has(r.xref)).map((r) => r.xref!));
+  const living = new Set(records.filter((r) => r.tag === "INDI" && r.xref && opts.living.has(r.xref)).map((r) => r.xref!));
+  const named = namedPeople(opts.whole ?? records);
   const facts = (ns: RawNode[]) => ns.filter((c) => c.level === 1 && FACT_TAGS.has(c.tag)).length;
   const citedBy = (rs: RawNode[]) => {
     const out = new Set<string>();
@@ -402,11 +412,122 @@ function omitGedcom(text: string, living0: Set<string>): ReturnType<typeof prote
   }
   const citedAfter = citedBy(kept1);
   const kept = kept1.filter((r) => !(r.tag === "SOUR" && r.xref && citedBefore.has(r.xref) && !citedAfter.has(r.xref)));
+  protectTexts(kept, named, new Set(), opts);
   markHead(kept, "omit", living.size);
   const lines: string[] = [];
   for (const r of kept) emit(r, lines);
   const families = records.filter((r) => r.tag === "FAM").length - kept.filter((r) => r.tag === "FAM").length;
   return { text: `${lines.join("\n")}\n`, living: living.size, left: { events, sources: kept1.length - kept.length, persons: living.size, families } };
+}
+
+/** The people of a full file with every name they go by, by their xrefs. */
+function namedPeople(records: RawNode[]): Map<string, NamedPerson> {
+  const out = new Map<string, NamedPerson>();
+  for (const r of records) {
+    if (r.tag !== "INDI" || !r.xref) continue;
+    const names = kids(r, "NAME").map((n): TextName => {
+      const type = kid(n, "TYPE")?.value.trim().toLowerCase();
+      return { ...nameParts(joined(n)), ...(type === "aka" || type === "religious" ? { other: true } : {}) };
+    });
+    // another form of one word says not what it is: a surname spelled otherwise begins as one of the person's
+    // surnames; any other may stand for the person alone, as a nickname does
+    const first = (s: string) => foldWord(s).charAt(0);
+    const main = names.filter((n) => !n.other);
+    for (const n of names) {
+      if (!n.other || n.surname || !n.given || /\s/u.test(n.given)) continue;
+      if (main.some((m) => first(m.given) === first(n.given)) || !main.some((m) => m.surname && first(m.surname) === first(n.given))) n.nickname = true;
+    }
+    const sex = kid(r, "SEX")?.value.trim().toUpperCase();
+    out.set(r.xref, { id: r.xref.slice(1, -1), sex: sex === "M" || sex === "F" ? sex : "U", names });
+  }
+  return out;
+}
+
+/** A line with the rest of a long value from its CONC lines (a name longer than a line). */
+function joined(n: RawNode): RawNode {
+  return n.children.some((c) => c.tag === "CONC") ? { ...n, value: textOf(n) } : n;
+}
+
+const CONTINUES = (c: RawNode) => c.tag === "CONC" || c.tag === "CONT";
+
+/** The whole text of a line and its CONC and CONT lines, each "@" as it is meant. */
+const textOf = (n: RawNode) => joinText(n.value, n.children.filter(CONTINUES)).replace(/@@/g, "@");
+
+/** Lines that hold no text to name anyone in: names of the dead, dates, places, files, addresses of pages, numbers. */
+const NO_TEXT = new Set([
+  "NAME", "GIVN", "SURN", "NPFX", "NSFX", "SPFX", "SEX", "DATE", "TIME", "PLAC", "MAP", "LATI", "LONG", "FILE", "FORM", "WWW", "EMAIL", "_URL", "_DATA", "REFN", "RIN",
+  "QUAY", "PEDI", "LANG", "CHAR", "VERS", "GEDC", "_MIME", "_SHA", "_STROM_SHA", "_STROM_KIND",
+]);
+/** The words of a record: what a source, its citation and the cut of its scan say as written there. */
+const RECORD_TEXT = new Set(["TITL", "PAGE", "TEXT", "_STROM_LOCATOR", "_STROM_FOLIO"]);
+/** Where a source's note goes on with the words of its record (the transcript, the translation; gedcom/export.ts). */
+const RECORD_PART = new RegExp(`(?:^|\\n[ ]*\\n)(?:${[...new Set(Object.values(LABELS).flatMap((l) => [l.transcript, l.translation]))].map((l) => l.normalize("NFC")).join("|")}):\\n`, "u");
+
+/**
+ * The texts of a protected file with the living named as the file names them: `records` protected already, `named` the
+ * people of the whole tree as they were, `inFile` the living the file holds protected. A text is judged whole and cut
+ * into lines again; one that names nobody protected stays as it was, to the byte.
+ */
+function protectTexts(records: RawNode[], named: Map<string, NamedPerson>, inFile: Set<string>, opts: ProtectOptions): void {
+  const shown = new Map<string, string>();
+  for (const r of records) {
+    if (r.tag !== "INDI" || !r.xref || !inFile.has(r.xref)) continue;
+    // the married name where the file has it (the last), as the Strom app names a person
+    const name = kids(r, "NAME").at(-1)?.value.replace(/\//g, " ").replace(/\s+/gu, " ").trim();
+    shown.set(r.xref, name || opts.livingLabel);
+  }
+  const omitted = opts.omittedLabel ?? opts.livingLabel;
+  const hidden: HiddenPerson[] = [];
+  const kept: NamedPerson[] = [];
+  for (const [xref, p] of named) {
+    const to = shown.get(xref);
+    if (to !== undefined) hidden.push({ ...p, to, number: to });
+    else if (opts.living.has(xref)) hidden.push({ ...p, to: omitted, number: "…" });
+    else kept.push(p);
+  }
+  const scrub = livingTextScrub(hidden, kept);
+  if (!scrub) return;
+  const walk = (n: RawNode, parent: RawNode | undefined, record: RawNode) => {
+    if (!NO_TEXT.has(n.tag) && !pointer(n.value) && !(record.tag === "HEAD" && (n.tag !== "NOTE" || n.value.startsWith(SURNAME_MARK)))) {
+      const was = textOf(n);
+      const now = was && scrubbed(scrub, was, n, parent, record);
+      if (now !== was) rewrite(n, now);
+    }
+    for (const c of n.children) if (!CONTINUES(c)) walk(c, n, record);
+  };
+  for (const r of records) if (!(r.xref && inFile.has(r.xref))) walk(r, undefined, r);
+}
+
+/** The app's header notes with the forms of surnames (gedcom/export.ts SURNAME_GROUPS_MARK, SURNAME_REJECTIONS_MARK): lists, no text. */
+const SURNAME_MARK = "Strom surname-variant ";
+
+function scrubbed(scrub: TextScrub, text: string, n: RawNode, parent: RawNode | undefined, record: RawNode): string {
+  const inSource = record.tag === "SOUR" && parent === record;
+  if (inSource && n.tag === "NOTE") {
+    const at = RECORD_PART.exec(text)?.index ?? text.length;
+    return scrub.free(text.slice(0, at)) + scrub.record(text.slice(at));
+  }
+  // a citation's PAGE and DATA TEXT, an excerpt's caption under the source
+  const cited = parent?.tag === "SOUR" || parent?.tag === "DATA" || (record.tag === "SOUR" && parent?.tag === "OBJE");
+  return RECORD_TEXT.has(n.tag) && (inSource || cited) && record.tag !== "HEAD" ? scrub.record(text) : scrub.free(text);
+}
+
+/** Another text of a line, cut into lines as the file's writer cuts them; what else stands under it stays. */
+function rewrite(n: RawNode, text: string): void {
+  const w = new GedWriter();
+  w.text(n.level, n.tag, text);
+  const [first, ...rest] = rawLines(w.lines, n.level);
+  n.line = n.xref ? `${n.level} ${n.xref} ${first!.line.slice(String(n.level).length + 1)}` : first!.line;
+  n.value = first!.value;
+  n.children = [...rest, ...n.children.filter((c) => !CONTINUES(c))];
+}
+
+/** Written lines of one value as nodes: the value's own, then its CONC and CONT. */
+function rawLines(lines: string[], level: number): RawNode[] {
+  return lines.map((line, i) => {
+    const m = LINE.exec(line)!;
+    return { level: i ? level + 1 : level, tag: m[3]!, value: m[4] ?? "", line, children: [] };
+  });
 }
 
 /** The mode a file says it is protected by (1 _STROM_PRIVACY in its header) and how many of the living — none: a full file. */
