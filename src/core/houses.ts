@@ -1159,7 +1159,9 @@ export function housePicture(h: House | undefined, opts: PictureKinds = {}): Hou
  * 145 T9, features house.located and house.lookKnown; `picture` — the picture of the house itself taken into the
  * research's materials (spec 145 T14, feature house.picture: the first image of its look with house true and a file),
  * none when there is no such; `lookImage` — that there is one (feature house.lookImage, the app's A17; since T14 for
- * every app: a link or an overview alone no more).
+ * every app: a link or an overview alone no more); `locationOk` — that point is good enough (ownPointOk: the person's, a
+ * confirmed one, the research's of high or medium certainty; feature house.locationOk): false with located true = only
+ * the municipality or a guess, where the house stands is still to be set.
  */
 export function houseSummary(
   row: HouseRow,
@@ -1172,6 +1174,7 @@ export function houseSummary(
   materials: number;
   passed: number;
   located: boolean;
+  locationOk: boolean;
   look: boolean;
   lookImage: boolean;
   picture?: HousePictureOut;
@@ -1193,6 +1196,7 @@ export function houseSummary(
     materials: row.materials.length,
     passed: h?.passed.length ?? 0,
     located: !!h?.location,
+    locationOk: !!h && ownPointOk(h),
     look: !!h?.look?.text,
     lookImage: !!picture,
     ...(picture ? { picture } : {}),
