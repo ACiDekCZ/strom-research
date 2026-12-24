@@ -40,8 +40,8 @@ export interface AppImageReadings {
   label: string;
   readings: AppReading[];
   /**
-   * The second reading: the same as the first at what the facts stand on, or read otherwise (with the conflicts that hold
-   * both); clear: the first one left no doubt, none needed (the mode smart); skipped: the second reader was to read it and
+   * The second reading: the same as the first at what the facts stand on, or read otherwise (only with the conflicts that
+   * hold both); clear: the first one left no doubt, none needed (the mode smart); skipped: the second reader was to read it and
    * did not, why. None: nothing to say.
    */
   second?: { state: "agrees" | "clear" } | { state: "differs"; conflicts: string[] } | { state: "skipped"; why: SkippedWhy };
@@ -91,7 +91,9 @@ function secondOf(tree: Tree, m: Media, readings: ImageReading[], sources: Sourc
   if (skipped) return { state: "skipped", why: skipped };
   const all = sources.flatMap((s) => entryImages(tree, look.shared, s, look.seen).filter((i) => imageKey(i.media) === imageKey(m)).flatMap((i) => compareEntry(tree, s, i) ?? []));
   const differs = all.filter((c) => c.state === "differs");
-  if (differs.length) return { state: "differs", conflicts: [...new Set(differs.flatMap((c) => c.conflicts))].slice(0, 50) };
+  // the app says of it that a conflict was made: not said before there is one
+  const conflicts = [...new Set(differs.flatMap((c) => c.conflicts))].slice(0, 50);
+  if (differs.length) return conflicts.length ? { state: "differs", conflicts } : undefined;
   if (all.length) return { state: "agrees" };
   return sources.length && sources.every((s) => look.clear().has(s.id)) ? { state: "clear" } : undefined;
 }

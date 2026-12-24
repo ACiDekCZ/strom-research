@@ -82,7 +82,7 @@ test("another reading: both said with a conflict to add; once it is added GET /r
     assert.match(r.out, /strom conflict add .*--claim "S0001: Dworzak" --claim "S0001: Dworzik"/u);
     const { url } = (await w.ok(["live", "start", "--json"])).json as { url: string };
     const second = async () => (await get(`${url}/readers?source=S0001`)).images[0].second;
-    assert.deepEqual(await second(), { state: "differs", conflicts: [] });
+    assert.equal(await second(), undefined, "no conflict yet: the app would say there is one");
     await w.ok(["conflict", "add", "Rok úmrtí", "--about", "P2", "--fact", "DEAT", "--claim", "S0001: 1849", "--claim", "S0001: 1848"]);
     assert.deepEqual(await second(), { state: "differs", conflicts: ["X0001"] });
     await w.ok(["live", "stop"]);
