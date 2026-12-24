@@ -977,6 +977,7 @@
   "ui.doc.place.cloud.fix": "složku nechat vždy v tomto zařízení (OneDrive: v nabídce složky „Vždy zachovat na tomto zařízení“), nebo výzkum přesunout na disk tohoto počítače (strom setup v terminálu ho přesune); strom sám nic nestahuje",
   "ui.doc.place.cloud.fix.icloud": "výzkum přesunout na disk tohoto počítače mimo iCloud, např. {folder} (strom setup v terminálu ho přesune; předtím složku nechat stáhnout – ve Finderu v nabídce složky); strom sám nic nestahuje",
   "ui.doc.place.network.fix": "výzkum přesunout na disk tohoto počítače (strom setup v terminálu ho přesune)",
+  "ui.doc.crashed": "kontrola sama selhala: {error}",
   "ui.doc.progress": "kontroluje se: {what}…",
   "ui.git.waiting": "čeká se na git… (složka výzkumu se čte pomalu: v iCloudu, v jiném cloudu nebo na síťovém disku? řekne strom doctor)",
   "ui.doc.disk.tree": "{name}: jde uvolnit {size} (v něm: strom tidy)",

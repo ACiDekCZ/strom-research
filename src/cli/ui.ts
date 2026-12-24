@@ -880,6 +880,7 @@ export const UI = {
   "ui.doc.place.cloud.fix": "the folder kept always on this device (OneDrive: in the folder's menu “Always keep on this device”), or the research moved to a disk of this computer (strom setup in a terminal moves it along); strom itself downloads nothing",
   "ui.doc.place.cloud.fix.icloud": "the research moved to a disk of this computer outside iCloud, e.g. {folder} (strom setup in a terminal moves it along; the folder kept downloaded first — Finder, the folder's menu “Keep Downloaded”); strom itself downloads nothing",
   "ui.doc.place.network.fix": "the research moved to a disk of this computer (strom setup in a terminal moves it along)",
+  "ui.doc.crashed": "the check itself failed: {error}",
   "ui.doc.progress": "checking: {what}…",
   "ui.git.waiting": "waiting for git… (the research's folder is slow to read: in iCloud, another cloud or on a network drive? strom doctor says)",
   "ui.doc.disk.tree": "{name}: {size} can be freed (in it: strom tidy)",

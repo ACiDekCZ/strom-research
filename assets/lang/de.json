@@ -977,6 +977,7 @@
   "ui.doc.place.cloud.fix": "den Ordner immer auf diesem Gerät behalten (OneDrive: im Menü des Ordners „Immer auf diesem Gerät beibehalten“), oder die Forschung auf eine Platte dieses Computers verschieben (strom setup im Terminal verschiebt sie mit); strom selbst lädt nichts herunter",
   "ui.doc.place.cloud.fix.icloud": "die Forschung auf eine Platte dieses Computers außerhalb von iCloud verschieben, z. B. {folder} (strom setup im Terminal verschiebt sie mit; vorher den Ordner herunterladen lassen – im Finder, im Menü des Ordners); strom selbst lädt nichts herunter",
   "ui.doc.place.network.fix": "die Forschung auf eine Platte dieses Computers verschieben (strom setup im Terminal verschiebt sie mit)",
+  "ui.doc.crashed": "die Prüfung selbst ist fehlgeschlagen: {error}",
   "ui.doc.progress": "wird geprüft: {what}…",
   "ui.git.waiting": "es wird auf git gewartet… (der Ordner der Forschung liest sich langsam: in iCloud, einer anderen Cloud oder auf einem Netzlaufwerk? strom doctor sagt es)",
   "ui.doc.disk.tree": "{name}: {size} lassen sich freigeben (darin: strom tidy)",

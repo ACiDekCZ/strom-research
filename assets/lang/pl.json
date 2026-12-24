@@ -977,6 +977,7 @@
   "ui.doc.place.cloud.fix": "folder zawsze przechowywany na tym urządzeniu (OneDrive: w menu folderu „Zawsze przechowuj na tym urządzeniu”) albo badanie przeniesione na dysk tego komputera (strom setup w terminalu je przeniesie); strom sam niczego nie pobiera",
   "ui.doc.place.cloud.fix.icloud": "badanie przeniesione na dysk tego komputera poza iCloud, np. {folder} (strom setup w terminalu je przeniesie; wcześniej folder pobrany w całości – w Finderze, w menu folderu); strom sam niczego nie pobiera",
   "ui.doc.place.network.fix": "badanie przeniesione na dysk tego komputera (strom setup w terminalu je przeniesie)",
+  "ui.doc.crashed": "sama kontrola się nie powiodła: {error}",
   "ui.doc.progress": "sprawdzanie: {what}…",
   "ui.git.waiting": "czekanie na gita… (folder badania czyta się powoli: w iCloud, innej chmurze albo na dysku sieciowym? powie strom doctor)",
   "ui.doc.disk.tree": "{name}: można zwolnić {size} (w nim: strom tidy)",
