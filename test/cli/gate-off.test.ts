@@ -11,7 +11,7 @@ import path from "node:path";
 import { readJsonFile, type World } from "../helpers.ts";
 import { opts, world } from "./gates.helpers.ts";
 import { LinkError, linkText, parseLink } from "../../src/core/links.ts";
-import { BRIDGE_FEATURES, workOf } from "../../src/core/live.ts";
+import { BRIDGE_FEATURES, status, workOf } from "../../src/core/live.ts";
 import { Settings } from "../../src/core/config.ts";
 import { Tree } from "../../src/core/tree.ts";
 
@@ -113,6 +113,24 @@ test("the app's link work with run.gate off: a loop, n tasks and the tasks named
     const back = await w.run(["link", "open", link("do=loop")], { tty: true, answers: [""] });
     assert.match(back.out, /Automatická práce běží jen pod podmínkou/u, back.out);
     assert.equal(sessions(w), before);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("the bridge says work.gateOff and run.limitLink where an agent works, never in an archive; its /status says the condition is off", opts, async () => {
+  const w = await world([]);
+  const said = () => {
+    const s = status(w.cwd, w.env) as { features: string[]; work?: { gate: string | null; gateOff?: true } };
+    return { features: ["work.gateOff", "run.limitLink"].map((f) => s.features.includes(f)), work: s.work };
+  };
+  try {
+    assert.deepEqual(said().features, [true, true]);
+    assert.equal(said().work?.gateOff, undefined);
+    await w.ok(OFF, { tty: true, answers: ["a"] });
+    assert.deepEqual([said().work?.gate, said().work?.gateOff], [null, true]);
+    await w.ok(["mode", "archive"], { tty: true });
+    assert.deepEqual(said().features, [false, false]);
   } finally {
     w.cleanup();
   }
