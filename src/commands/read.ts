@@ -267,6 +267,8 @@ register({
     "--until-found, for ONE particular entry (a baptism, a marriage): once a reader reports a find no more readers begin\n" +
     "(those at work finish); the images read are said exactly and only they are searched (--result partial), never\n" +
     "the whole range. Not for every entry of a place or a surname, nor where a namesake may come after the find.\n" +
+    "With a second reader on (strom agents second), --blind goes to it; at the end strom compares its reading with the\n" +
+    "first one at what the facts stand on: the same, or both readings and what to do with them.\n" +
     "It waits for its readers (often ten minutes or more): run it in the foreground and let it finish.\n" +
     "The readers are the agent's CLI (claude, codex, …): where only its desktop app is here, it refuses before anything\n" +
     "is read or estimated (code agent.cli-missing) — Claude: read with this tree's subagent strom-scan-reader instead.\n" +
