@@ -37,7 +37,8 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   tylko para albo nazwisko, i nie pyta o fakty, które aplikacja przechowuje w innej postaci, na przykład przejście
   na emeryturę. Dwa zdarzenia jednego rodzaju (dwa pogrzeby, dwa miejsca zamieszkania) zachowują każde swój dzień,
   miejsce, dom i źródła, także gdy ich dni zostaną zamienione albo jedno z dwóch jednakowych zostanie usunięte.
-  Duże badanie przyjmuje zmiany ponad dwa razy szybciej.
+  Zdarzenie dodane obok zmienionego lub usuniętego tego samego rodzaju jest zawsze przyjmowane, podobnie jak
+  notatka dopisana do zawodu. Duże badanie przyjmuje zmiany ponad dwa razy szybciej.
 - **Przebieg, który trwa dalej:** `strom run` działa dalej, gdy nie da się przygotować polecenia jednego zadania:
   zadanie zostaje odłożone z podaniem powodu i brane jest następne; po trzech z rzędu przebieg się kończy, a te
   zadania wracają do kolejki. Opowieść o sprzeczności lub hipotezie nie zatrzymuje już przebiegu, gdy włączona jest

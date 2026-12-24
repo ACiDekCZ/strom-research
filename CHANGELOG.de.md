@@ -37,8 +37,9 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Baums fügt einer Quelle, die nur ein Paar oder ein Name zitiert, keine Notiz mehr hinzu und fragt nicht nach
   Angaben, die die App in anderer Form führt, etwa dem Ruhestand. Zwei Ereignisse einer Art (zwei Bestattungen,
   zwei Wohnorte) behalten jeweils ihren Tag, Ort, ihr Haus und ihre Quellen, auch wenn ihre Tage vertauscht werden
-  oder eines von zwei gleichen gelöscht wird. Eine große Forschung übernimmt Änderungen mehr als doppelt so
-  schnell.
+  oder eines von zwei gleichen gelöscht wird. Ein Ereignis, das neben einem geänderten oder gelöschten derselben
+  Art hinzugefügt wird, wird immer übernommen, ebenso eine Notiz zu einem Beruf. Eine große Forschung übernimmt
+  Änderungen mehr als doppelt so schnell.
 - **Ein Lauf, der weitergeht:** `strom run` geht weiter, wenn sich der Auftrag einer Aufgabe nicht vorbereiten
   lässt: die Aufgabe wird mit dem Grund zurückgestellt und die nächste genommen; nach drei in Folge endet der Lauf,
   und diese Aufgaben kehren in die Warteschlange zurück. Eine Erzählung über einen Widerspruch oder eine Hypothese

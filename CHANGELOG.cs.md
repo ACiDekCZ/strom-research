@@ -33,7 +33,8 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   dospělého. Odeslání neupraveného stromu už nepřidá poznámku k prameni, který cituje jen pár nebo jméno, a neptá
   se na údaje, které aplikace drží v jiné podobě, třeba odchod do důchodu. Dvě události téhož druhu (dva pohřby,
   dvě bydliště) si nechají každá svůj den, místo, dům i prameny, i když se jejich dny prohodí nebo se jedna ze dvou
-  stejných smaže. Velký výzkum přijímá úpravy více než dvakrát rychleji.
+  stejných smaže. Událost přidaná vedle upravené nebo smazané téhož druhu se zapíše vždy, stejně jako poznámka
+  připsaná k povolání. Velký výzkum přijímá úpravy více než dvakrát rychleji.
 - **Běh, který pokračuje:** `strom run` pokračuje, i když zadání jednoho úkolu nejde připravit: úkol se odloží s
   důvodem a vezme se další; po třech za sebou běh skončí a tyto úkoly se vrátí do fronty. Vyprávění o rozporu nebo
   hypotéze už běh nezastaví, když jsou zapnuté dějiny míst.

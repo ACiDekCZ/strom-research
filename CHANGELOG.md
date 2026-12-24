@@ -33,8 +33,9 @@ The changes of each version in short. The full notes and the install lines are o
   off a detail reaches the right event: one of two burials, a military service, an adult's christening. Sending an
   unedited tree no longer adds a note to a source that only a couple or a name cites, and asks nothing about facts
   the app keeps in another form, such as a retirement. Two events of one kind (two burials, two homes) each keep
-  their own day, place, house and sources, also when their days are exchanged or one of two alike is deleted. A
-  large research takes edits in more than twice as fast.
+  their own day, place, house and sources, also when their days are exchanged or one of two alike is deleted. An
+  event added next to an edited or a deleted one of its kind is always taken in, and so is a note written to an
+  occupation. A large research takes edits in more than twice as fast.
 - **A run that goes on:** `strom run` goes on when the brief of one task cannot be prepared: the task is parked
   with the reason and the next one is taken; after three in a row the run ends and those tasks go back to the
   queue. A story about a conflict or a hypothesis no longer stops the run when the history of the places is on.
