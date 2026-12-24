@@ -25,7 +25,7 @@ test("the export for the Strom app names the research and its state; persons car
   w.cleanup();
 });
 
-test("sync: shown first; the user's edits against what the research gave — a conflict for a record's fact, a lead corrected, additions as leads, a removal only said", opts, async () => {
+test("sync: shown first; the user's edits against what the research gave — a conflict for a record's fact, a lead corrected, additions as leads, a person deleted asked about", opts, async () => {
   const { w, ged } = await world();
   // the research goes on after the export: a fact the app never saw is not the user removing it
   await w.ok(["event", "add", "P1", "OCCU", "--value", "mlynář"]);
@@ -43,7 +43,7 @@ test("sync: shown first; the user's edits against what the research gave — a c
   assert.equal((await w.ok(["person", "list", "--json"])).json.total, 3, "only shown");
 
   const done = await w.ok(["sync", file, "--apply"]);
-  assert.match(done.out, /Zapsáno 7 změn z z-aplikace\.ged \(I0001\) — vrátit: strom sync undo I0001/);
+  assert.match(done.out, /Zapsáno 8 změn z z-aplikace\.ged \(I0001\) — vrátit: strom sync undo I0001/);
   const p1 = (await w.ok(["person", "show", "P1"])).out;
   assert.match(p1, /CHR\s+3 MAR 1885\s+Kamenice\s+\[probable\]/, "the record's fact stays");
   assert.match((await w.ok(["conflict", "list"])).out, /X0001\s+otevřený\s+Josef Novák: Křest – 3\. 3\. 1885, Kamenice × 4\. 3\. 1885, Kam/);
@@ -155,7 +155,7 @@ test("the menu: take in the edits from a file — shown, then written on the per
   assert.match(menu.out, /Odkud\?\n {2}\[1\] {2}Přímo z aplikace Strom \(pošle strom sama\)\n {2}\[2\] {2}Ze souboru \(\.ged, \.json\)/);
   assert.match(menu.out, /Načíst úpravy z aplikace Strom nebo z jiného rodokmenu · \.ged, \.json/);
   assert.match(menu.out, /z-aplikace\.ged: 8 změn proti výzkumu/);
-  assert.match(menu.out, /Zapsáno 7 změn z z-aplikace\.ged/);
+  assert.match(menu.out, /Zapsáno 8 změn z z-aplikace\.ged/);
   assert.match(menu.out, /Otevřít výzkum znovu v aplikaci Strom/);
   assert.equal((await w.ok(["person", "list", "--json"])).json.total, 4);
   w.cleanup();

@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import * as git from "./git.ts";
+import { gitAtWork } from "./gitprocs.ts";
 import { sleepSync, wantedFile } from "./lock.ts";
 import type { Env } from "./paths.ts";
 import { stromLauncher } from "./self.ts";
@@ -189,6 +190,45 @@ function takeTemporary(objects: string, before: ReadonlySet<string>): number {
   }
 }
 
+/** How old a pack with no index must be: one that a git writes right now gets its index within a moment. */
+const ORPHAN_AGE_MS = 60 * 60 * 1000;
+
+/**
+ * A pack left with no index (1222: git ended between giving a new pack its name and giving it its index — .pack, .rev,
+ * .idx last; its gc never removes one: +331 MB on a large research) removed, and its .rev. Only what is surely left:
+ * asked after a git fsck that found nothing wrong — git reads no pack without its index, so all that any ref, reflog
+ * or the index names is whole without it (and a gc takes the packs before away only once the new one has its index);
+ * under the tree's lock, no git at work in the research (or none can be told: nothing removed), written over an hour
+ * ago, no .keep, .promisor, .mtimes or .bitmap beside it, no multi-pack-index. How many bytes went.
+ */
+function takeOrphanPacks(root: string, objects: string): number {
+  const dir = path.join(objects, "pack");
+  let freed = 0;
+  try {
+    const names = new Set(fs.readdirSync(dir));
+    if ([...names].some((n) => n.startsWith("multi-pack-index"))) return 0;
+    const orphans = [...names]
+      .map((n) => /^(pack-(?:[0-9a-f]{40}|[0-9a-f]{64}))\.pack$/.exec(n)?.[1])
+      .filter((b): b is string => !!b && ![".idx", ".keep", ".promisor", ".mtimes", ".bitmap"].some((x) => names.has(b + x)))
+      .filter((b) => {
+        const st = fs.lstatSync(path.join(dir, `${b}.pack`));
+        return st.isFile() && Date.now() - st.mtimeMs > ORPHAN_AGE_MS;
+      });
+    if (!orphans.length || gitAtWork(root) !== false) return 0;
+    for (const b of orphans) {
+      const file = path.join(dir, `${b}.pack`);
+      if (fs.existsSync(path.join(dir, `${b}.idx`))) continue;
+      const bytes = fs.lstatSync(file).size;
+      fs.unlinkSync(file);
+      freed += bytes;
+      fs.rmSync(path.join(dir, `${b}.rev`), { force: true });
+    }
+  } catch {
+    // held, or not ours to remove: another time
+  }
+  return freed;
+}
+
 /**
  * Pack the history now (`now`: whatever its size) — under the tree's lock (nothing written meanwhile), never while
  * somebody is at work, git fsck before (anything wrong: nothing packed) and after. Logged in .strom/tidy.log with the
@@ -243,6 +283,8 @@ export function compactHistory(tree: Tree, env: Env, opts: { now?: boolean } = {
       }
       // git's own grace for what nothing names (gc.pruneExpire, two weeks): never --prune=now
       const objects = path.join(root, ".git", "objects");
+      const orphaned = takeOrphanPacks(root, objects);
+      if (orphaned) said(`a pack left without its index by a git ended before removed (${size_(orphaned)}): git fsck ok without it`);
       const others = new Set(temporaryFiles(objects));
       const gc = gitYielding(root, ["gc", "--quiet"], wanted);
       const left = gc === "yielded" || gc.status !== 0 ? takeTemporary(objects, others) : 0;

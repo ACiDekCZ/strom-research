@@ -60,20 +60,26 @@ zwischen dem Wert aus der App und dem Wert der Forschung.
   5. ein Kind, das anderen Eltern zugeordnet wurde als denen, bei denen die Forschung es als geboren führt: immer ein
      Widerspruch „Eltern“;
   6. eine Person, die in einer Kopie der App entfernt und inzwischen anderswo geändert wurde (in einer anderen Kopie
-     oder in der Forschung): ein Widerspruch, ob sie im Stammbaum bleibt.
+     oder in der Forschung): ein Widerspruch, ob sie im Stammbaum bleibt;
+  7. eine in der App gelöschte Angabe, Verbindung oder Person: die Forschung zieht sie zurück oder fragt, ob sie zu
+     entfernen ist ([S2.6](S2-edits-from-the-app.md#S2.6));
+  8. ein Fenster der App, das einen neueren Wert nicht geladen hat, sendet einen anderen: ein Widerspruch mit beiden
+     Werten, der neuere wird nicht überschrieben. Die übrigen Änderungen des Fensters werden geschrieben.
 - Eine durch einen Eintrag belegte Angabe ist eine Angabe im Zustand **Belegt** oder **Wahrscheinlich**, die eine
   andere Quelle zitiert als einen Stammbaum, die Familienüberlieferung oder einen eigenen Text des Autors.
 - Bis zur Entscheidung bleibt in der App der Wert aus der App, die Forschung hat an dieser Stelle ihren eigenen.
 - Dieselbe Änderung, erneut gesendet, legt keinen neuen Widerspruch an. Eine anders geänderte Änderung überschreibt
-  nur die Seite der App im offenen Widerspruch.
+  nur die Seite der App im offenen Widerspruch, wenn sie aus dem Fenster kommt, das seinen Wert darin kennt; ein
+  anderes Fenster mit einem anderen Wert legt einen eigenen Widerspruch an.
 - **Bedienung:** App: nach dem Senden **Geschrieben, N Widersprüche zu entscheiden** und **Anzeigen**. Terminal: die
   Ausgabe von `strom sync` sagt bei jeder Änderung **ein Widerspruch zum Entscheiden (die Forschung hat es aus einem
   Eintrag)** oder **ein Widerspruch zum Entscheiden (die Forschung hat andere Eltern)**. Das Senden lässt sich
   zurücknehmen: `strom sync undo I…`.
 - **Gilt seit:** Forschung 1.5.0. Präzisierung ohne Widerspruch und Widerspruch der Eltern seit 1.12.0, Widerspruch
-  einer entfernten Person seit 1.20.0.
+  einer entfernten Person seit 1.20.0, die Punkte 7 und 8 und der eigene Widerspruch eines anderen Fensters in einer
+  Forschung neuer als 1.45.0.
 
-<!-- zdroj: research:src/core/sync.ts:1-19, recordBacked :2238, výběr akce :2406-2520 (refine :2511, addsTo :3475), parentsConflict :2848, openConflict :3486, conflictOfEdit :4888 · src/core/conflicts.ts:19 isEditConflict · cs.json ui.sync.do.conflict, ui.sync.do.parents, ui.sync.do.refine, ui.sync.source.app.day · app:strings.ts sync.flyConflict, sync.showConflicts, sync.writtenConflictsSub · CHANGELOG.cs.md 1.20.0 -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 · research:src/core/sync.ts:1-19, recordBacked :2238, výběr akce :2406-2520 (refine :2511, addsTo :3475), parentsConflict :2848, openConflict :3486, conflictOfEdit :4888 · src/core/conflicts.ts:19 isEditConflict · cs.json ui.sync.do.conflict, ui.sync.do.parents, ui.sync.do.refine, ui.sync.source.app.day · app:strings.ts sync.flyConflict, sync.showConflicts, sync.writtenConflictsSub · CHANGELOG.cs.md 1.20.0 -->
 
 <a id="R5.2.1"></a>
 ### R5.2.1 Wenn die Änderung aus der App gilt
@@ -280,15 +286,22 @@ eine Person der Forschung betrifft.
   - beides bietet die App nur mit einer Forschung an, die ihr diese Widersprüche mit den Seiten sendet (die Funktionen
     `decide.parents` und `decide.person` in `/status` der Brücke); sonst bleibt **In der Forschung entscheiden**;
   - einen Widerspruch zum Partner legt die Forschung nicht an: ein in der App hinzugefügter oder entfernter Partner
-    wird direkt in die Forschung geschrieben und lässt sich wie eine andere Sendung zurücknehmen;
+    wird direkt in die Forschung geschrieben und lässt sich wie eine andere Sendung zurücknehmen (zu einem entfernten
+    Partner, den ein Eintrag belegt, fragt eine Forschung neuer als 1.45.0);
   - in **Wartet auf Bearbeitung** hat ein Widerspruch die Seiten in den Worten der Forschung („Aus der App: … · In der
     Forschung: …“); eine Person, die nicht mehr im Stammbaum der App ist, hat Namen und Geburtsjahr aus der Forschung
     („Jan Horák (geb. 1820)“).
 
 <!-- zdroj 3.37.0: app:f90cc1b7, 8b98cb8d src/research-decide.ts DECIDE_FACTS (FAMC s decide.parents, PERSON s decide.person; nikdy FAMS, HUSB, WIFE), canDecideInApp · src/ui/conflict-decide-ui.ts · strings.ts conflict.parentsHead, keepParents, takeParents, parentUnknownMother, parentUnknownFather, newPair, moveInResearch, moveInApp, personHead, sideEdited, sideDeleted, keepPerson, deletePerson, deletePersonAsk · research:92d093d0, 7576afcb src/core/decide.ts (FAMC take user: rodina páru nebo nová, stará vyřazena vratně jen bez druhého rodiče, události, poznámky a dítěte; take research nic nezapíše; PERSON _STROM_EFFECT keep/remove, vratně) · ZADANI_VYZKUM_rozhodnuti-v-aplikaci odpověď V2, V4, V5 -->
 <!-- zdroj 3.37.0 (strany a osoba): research:5d187c35 src/core/conflicts.ts conflictForApp (values, u PERSON name, born, sent) · app:5d40004f src/research-link.ts waitingConflictPerson, values · strings.ts conflict.waitingSides, personBorn -->
-<!-- zdroj: 3.32.0: app:src/conflict-devices.ts conflictDeviceWords, deviceWords, conflictKeepWords · src/ui/conflict-decide-ui.ts:137-147, 224-303 researchConflictDevices · src/ui/conflict-panel-ui.ts:265 · strings.ts conflict.device, conflict.sideFrom, conflict.keepFrom, conflict.keepNoteFrom, conflict.takeNoteFrom · CHANGELOG.cs.md 3.32.0 Práce s výzkumem -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 strings.ts goneRemove, goneKeep, olderTake, olderKeep · 3.32.0: app:src/conflict-devices.ts conflictDeviceWords, deviceWords, conflictKeepWords · src/ui/conflict-decide-ui.ts:137-147, 224-303 researchConflictDevices · src/ui/conflict-panel-ui.ts:265 · strings.ts conflict.device, conflict.sideFrom, conflict.keepFrom, conflict.keepNoteFrom, conflict.takeNoteFrom · CHANGELOG.cs.md 3.32.0 Práce s výzkumem -->
 <!-- zdroj: research:src/core/conflicts.ts:48-62 BY_SIDE, sidesOf · app:v3.21.2 research-decide.ts:28-66 DECIDE_FACTS, canDecideInApp · ui/research-removed-ui.ts:97-125 · strings.ts conflict.person.* -->
+- **Forschung neuer als 1.45.0 (App neuer als 3.40.0):**
+  - **in der App gelöscht** ([S2.6](S2-edits-from-the-app.md#S2.6)): **Auch aus der Forschung entfernen** oder **In
+    der Forschung behalten**. Entferntes bleibt mit dem Grund im Verlauf der Forschung; Behaltenes kommt mit der
+    Version der Forschung in die App zurück;
+  - **ein Wert aus einem älteren Fenster:** **Wert aus dem älteren Fenster verwenden** oder **Neueren Wert behalten**.
+    Der verwendete wird geschrieben, der neuere bleibt mit dem Grund im Verlauf.
 
 <a id="R5.6.2"></a>
 ### R5.6.2 Die App mit der Forschung koppeln

@@ -164,10 +164,12 @@ z archivu stáhnout znovu, rodinné fotky a originály ne.
   rodinné fotky a originály vždy všechny, i se zmenšenými kopiemi souborů stromu. Balík nese i dávky z aplikace.
 - Dávky z aplikace jdou v balíku i s názvem, lidmi a poznámkou; `strom unpack` je vrátí i se soubory dávky
   ([R11.4](R11-material-from-the-user.md#R11.4)).
+- Když v dané složce platí jiný strom než rozbalený, `strom unpack` to řekne
+  ([S1.7](S1-connecting-app-and-research.md#S1.7)).
 - `strom trees remove` nejdřív nabídne zálohu balíkem se všemi skeny z archivů, rodinnými fotkami i originály (vrátí
-  ji `strom unpack`), pak se zeptá zvlášť na skeny a zvlášť na rodinné fotky
-  a originály, které žádný jiný rodokmen nepoužívá; u rodinných fotek je výchozí odpověď ne. Odebrání potvrdí
-  napsaný název rodokmenu. Soubory jdou do koše jako jedna složka „<název> – soubory“.
+  ji `strom unpack`), pak se zeptá zvlášť na skeny a zvlášť na rodinné fotky a originály, které žádný jiný rodokmen
+  nepoužívá; u rodinných fotek je výchozí odpověď ne. Odebrání potvrdí napsaný název rodokmenu. Soubory jdou do koše
+  jako jedna složka „<název> – soubory“.
 - **Hranice:**
   - balík nad 4 GB nebo nad 65 535 souborů výzkum odmítne, než cokoli zapíše: výzkum přenese zkopírovaná celá
     složka (na disk USB, do složky v cloudu). `strom trees remove` to u zálohy řekne a pokračuje bez ní;

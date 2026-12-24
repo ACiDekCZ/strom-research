@@ -475,6 +475,22 @@ test("POST /facts/revert: the family tree's value put back as the user's — a p
     assert.equal(open(w).get<Person>("P0002")!.sex, "F");
     assert.deepEqual(open(w).get<Person>("P0002")!.sexOrigin, { by: "user" });
     assert.match((await w.ok(["check"])).out, /^ok/);
+
+    // two facts of one number (K079, an older strom's): refused with strom's own code, never a fact taken for the other
+    {
+      const tree = open(w);
+      Object.assign(tree, { refuseSecondFact: () => {} });
+      tree.withTreeLock(() => {
+        const p = structuredClone(tree.get<Person>("P0002")!);
+        p.events.push({ id: birt, kind: "RESI", place: "Lhota", status: "lead", citations: [] });
+        tree.put(p, { op: "event.add", targets: ["P0002", birt], summary: `+${birt} RESI P0002` });
+        tree.commit("test: two facts of one number");
+      });
+      const head = gitHead(w);
+      const two = await post({ person: "P0001", ref: birt });
+      assert.deepEqual([two.status, two.body.code, two.body.reasonCode], [500, "revert.failed", "event.shared-number"], JSON.stringify(two.body));
+      assert.equal(gitHead(w), head, "nothing written");
+    }
   } finally {
     if (started) await w.run(["live", "stop"]);
     w.cleanup();

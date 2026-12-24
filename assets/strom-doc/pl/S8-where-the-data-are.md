@@ -175,10 +175,12 @@ można z archiwum pobrać ponownie, rodzinnych zdjęć i oryginałów nie.
   niesie też partie z aplikacji.
 - Partie z aplikacji idą w paczce także z nazwą, osobami i notatką; `strom unpack` przywraca je razem z plikami
   partii ([R11.4](R11-material-from-the-user.md#R11.4)).
+- Gdy w folderze obowiązuje inne drzewo niż rozpakowane, `strom unpack` to mówi
+  ([S1.7](S1-connecting-app-and-research.md#S1.7)).
 - `strom trees remove` najpierw oferuje kopię zapasową paczką ze wszystkimi skanami z archiwów, rodzinnymi zdjęciami
-  i oryginałami (przywraca ją `strom unpack`), potem pyta osobno o skany i osobno o rodzinne zdjęcia
-  i oryginały, których nie używa żadne inne drzewo genealogiczne; przy rodzinnych zdjęciach domyślna odpowiedź to
-  nie. Usunięcie potwierdza wpisana nazwa drzewa. Pliki idą do kosza jako jeden folder „<nazwa> – pliki”.
+  i oryginałami (przywraca ją `strom unpack`), potem pyta osobno o skany i osobno o rodzinne zdjęcia i oryginały,
+  których nie używa żadne inne drzewo genealogiczne; przy rodzinnych zdjęciach domyślna odpowiedź to nie. Usunięcie
+  potwierdza wpisana nazwa drzewa. Pliki idą do kosza jako jeden folder „<nazwa> – pliki”.
 - **Granice:**
   - paczkę powyżej 4 GB lub powyżej 65 535 plików badanie odrzuci, zanim cokolwiek zapisze: badanie przeniesie wtedy
     skopiowany cały folder (na dysk USB, do folderu w chmurze). `strom trees remove` powie to przy kopii zapasowej

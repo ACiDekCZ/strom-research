@@ -321,6 +321,8 @@ export interface Name {
  */
 export interface RetractedName extends Name {
   retracted: Retraction;
+  /** Its place among the person's names (from 0), to be put back there. */
+  place?: number;
 }
 
 export interface BaseRecord {
@@ -1251,6 +1253,27 @@ export interface ProposalWas {
   heldFrom?: string;
 }
 
+/** What of the research the user deleted in the Strom app, asked about (Conflict.gone). */
+export interface ConflictGone {
+  /** A whole fact, a detail of one, who a fact names, a child of a family or how it is tied to them, a partner of one, a couple, a name, a note, a story;
+   * a contact (e-mail), the main citation of a fact, a source's location fields, a file's date, a place's position, the person's word on a house. */
+  what: "fact" | "detail" | "part" | "child" | "relation" | "partner" | "couple" | "name" | "note" | "story" | "contact" | "main" | "source" | "mediaDate" | "place" | "house" | "cite";
+  /** The record it is of: the fact (E…; its note too), the family (F…), the source, file, place or house (S…, I…, L…, A…), else the person or the family (P…, F…). */
+  ref: string;
+  /** child, relation, partner, part (a note's too): the person; part: their role, and the name of one who is no person of the tree. */
+  person?: string;
+  role?: string;
+  name?: string;
+  /** name: the name ("Given /Surname/"); note: the words taken off it; story: its text as asked about; contact: the e-mail; main, cite: the source (S…); mediaDate: the date; place: "lat lon"; house: the name or the point. */
+  text?: string;
+  /** note: the note's time. */
+  at?: string;
+  /** detail: which (cause, age, house, ages:P…); source: folio, image, callNumber; house: the word (core/housesync.ts HouseGone.item). */
+  details?: string[];
+  /** Once taken away: what was written, to put it back when it is decided again (JSON). */
+  back?: string;
+}
+
 export interface Conflict extends BaseRecord {
   type: "conflict";
   title: string;
@@ -1266,19 +1289,40 @@ export interface Conflict extends BaseRecord {
   claims: { source?: string; value: string; note?: string; text?: string; sent?: { input?: string; client?: AppClient } }[];
   /**
    * A conflict of the user's edit in the Strom app with a fact of the research: that fact, the user's value of it and
-   * the sources they gave it — what `strom conflict resolve --take user` writes.
+   * the sources they gave it — what `strom conflict resolve --take user` writes. `became`: the fact then written in its
+   * place, and the status that fact of the research had (decided again, or put back in the app: it is there again).
    */
-  edit?: { event: string; date?: string; place?: string; value?: string; cites?: Citation[] };
+  edit?: { event: string; date?: string; place?: string; value?: string; cites?: Citation[]; became?: { id: string; was: Event["status"] } };
   /**
    * A conflict of whose child a person is (FAMC) the user's parents opened: the child, the research's family of them and
-   * the parents the user gave — what `strom conflict resolve --take user` writes (the child moved to those parents).
+   * the parents the user gave — what `strom conflict resolve --take user` writes (the child moved to those parents), and
+   * where among the children the child then stood (`at`): back with the research's parents, back in that place.
    */
-  parents?: { child: string; from: string; partners: string[]; to?: string };
+  parents?: { child: string; from: string; partners: string[]; to?: string; at?: number };
   /**
    * A conflict of which name the person is shown by (NAME, the mark Name.primary): each claim's value the name marked
    * ("Given /Surname/"), "" none — what `strom conflict resolve --take` marks.
    */
   primary?: true;
+  /**
+   * A conflict of what the user deleted in the Strom app and a record gives, or the research changed since, or no send
+   * of that window had yet: whether it goes is the person's to decide — `strom conflict resolve --take user` takes it
+   * away, `--take research` keeps it. The user's claim has no value ("" with its words in `text`).
+   */
+  gone?: ConflictGone;
+  /**
+   * A parent the user took off asked about (a partner of a family, a person): what of their couple went from the app with
+   * them — its marriage, notes, story — goes with the same answer; `alongBack` once taken away: what was written, to put
+   * it back when it is decided again (JSON).
+   */
+  along?: ConflictGone[];
+  alongBack?: string;
+  /**
+   * A value a window of the Strom app that never loaded a newer one would set back over it: what it is of (`slot`, asked
+   * about once) and the change as its send would have written it (JSON) — `strom conflict resolve --take user` writes
+   * it, `--take research` leaves the newer value; `back` once written: what was, to put it back when decided again (JSON).
+   */
+  older?: { slot: string; change: string; back?: string };
   /**
    * A proposal of an agent (spec 066): a change of a value that came from an import (`kind` import) or the user (`kind`
    * user) — the agent may not change it, so it proposes. Claims: the value now (the user's side), the value proposed

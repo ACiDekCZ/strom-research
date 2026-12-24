@@ -123,6 +123,7 @@ export function storySources(tree: Tree, v: Pick<StoryVersion, "facts" | "source
 export function factLine(tree: Tree, id: string, events?: Map<string, Event>): string {
   const e = events ? events.get(id) : eventOf(tree, id);
   if (!e) return `${id} (no longer exists)`;
+  if (!events && tree.factOwners(id).length > 1) return `${id} (the number of two facts: strom fixes show fact-numbers)`;
   return `${e.id} ${e.kind}${e.date ? ` ${e.date}` : ""}${e.place ? ` ${e.place}` : ""} [${e.status}]`;
 }
 

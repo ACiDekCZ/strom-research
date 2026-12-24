@@ -212,6 +212,15 @@ function religionLine(tree: Tree, p: Person): string[] {
   ];
 }
 
+/** The last three notes of a task — a long one kept in several, "(2/5) …", from its first part (`noteParts`). */
+function lastNotes(task: Task): Task["notes"] {
+  let from = Math.max(0, task.notes.length - 3);
+  const part = /^\((\d+)\/(\d+)\) /u.exec(task.notes[from]?.text ?? "");
+  const first = part ? from - Number(part[1]) + 1 : from;
+  if (part && first >= 0 && task.notes[first]!.text.startsWith(`(1/${part[2]}) `)) from = first;
+  return task.notes.slice(from);
+}
+
 /** Whom the task is about: every fact with its sources, other names, parents, families, the story — and the last notes (in short: the start of the last one). */
 function personBlock(tree: Tree, p: Person, depth: number, short = false): string[] {
   const out = [`  ${label(p)} ${p.sex}`];
@@ -1280,8 +1289,8 @@ export function buildBrief(
         task.subject.length ? `about: ${task.subject.join(" ")}` : "",
         ...scanLists(tree, task),
         ...surnameFormLines(tree, task),
-        ...task.notes.slice(-3).map((n) => `note:  ${n.text}`),
-        task.notes.length > 3 ? `(notes: the last 3 of ${task.notes.length} — all: strom task show ${task.id})` : "",
+        ...lastNotes(task).map((n) => `note:  ${n.text}`),
+        task.notes.length > lastNotes(task).length ? `(notes: the last ${lastNotes(task).length} of ${task.notes.length} — all: strom task show ${task.id})` : "",
         ...personAnswers(tree, task),
         ...filesCame(task),
         // a file its words name that the person put at someone (their portrait, an attachment): who it is of is

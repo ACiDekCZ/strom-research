@@ -420,7 +420,7 @@ function rewrite(tree: Tree, items: NameRewrite[], from: "before" | "after"): { 
   const done: NameRewrite[] = [];
   let left = 0;
   const ownerOf = new Map<string, Person | Family>();
-  for (const o of owners(tree)) for (const e of o.events) ownerOf.set(e.id, o);
+  for (const o of owners(tree)) for (const e of o.events) if (tree.factOwners(e.id).length === 1) ownerOf.set(e.id, o); // two of one number: neither (K079)
   for (const it of items) {
     // the fact where it is now (a merge may have moved it)
     const was = ownerOf.get(it.event);

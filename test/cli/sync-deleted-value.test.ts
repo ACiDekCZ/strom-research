@@ -146,7 +146,7 @@ test("B-1: a couple's marriage date taken off — a conflict of the family", opt
   w.cleanup();
 });
 
-test("B-1 stays: a lead's date taken off is corrected; a fact gone whole only said; a title from no record taken off or added directly", opts, async () => {
+test("B-1 stays: a lead's date taken off is corrected; a record's fact gone whole asked about, kept till decided (spec 1222); a title from no record taken off or added directly", opts, async () => {
   const { w, given } = await world();
   const file = send(w, given, (t) => {
     let x = inRecord(t, "P0002", (r) => r.replace(/\n2 DATE 4 MAY 1870/, "")); // the lead's date
@@ -162,12 +162,12 @@ test("B-1 stays: a lead's date taken off is corrected; a fact gone whole only sa
   assert.equal(await name("P1"), undefined);
   assert.equal(await name("P3"), "Ing.");
 
-  // a proven death gone from the file whole (Marie's still carried): only said, kept
+  // a proven death gone from the file whole (Marie's still carried): the person's question, kept till they decide
   const whole = await world();
   const f2 = send(whole.w, whole.given, (t) => inRecord(t, "P0001", (x) => x.replace(/\n1 DEAT[^\n]*(?:\n[2-9][^\n]*)*/, "")));
   const r2 = (await whole.w.ok(["sync", f2, "--apply", "--json"])).json;
-  assert.deepEqual(r2.conflicts ?? [], []);
-  assert.deepEqual((r2.changes as { kind: string; action: string }[]).map((c) => `${c.kind}:${c.action}`), ["fact.gone:report"]);
+  assert.deepEqual((r2.conflicts as SyncConflict[]).map((c) => [c.person, c.fact, c.sides?.user]), [["P0001", "DEAT", "odebráno v aplikaci Strom"]]);
+  assert.deepEqual((r2.changes as { kind: string; action: string }[]).map((c) => `${c.kind}:${c.action}`), ["fact.gone:conflict"]);
   assert.deepEqual((await facts(whole.w, "P1", "DEAT")).map((e) => [e.date, !!e.retracted]), [["23 OCT 1865", false]]);
   w.cleanup();
   whole.w.cleanup();

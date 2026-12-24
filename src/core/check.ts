@@ -98,7 +98,7 @@ export function check(tree: Tree): Finding[] {
   for (const r of [...persons, ...families])
     for (const e of r.events) {
       const prev = eventOwner.get(e.id);
-      if (prev) out.push({ level: "error", code: "duplicate-id", id: e.id, message: `event in both ${prev} and ${r.id}` });
+      if (prev) out.push({ level: "error", code: "duplicate-id", id: e.id, message: prev === r.id ? `two facts of ${r.id} have this number` : `event in both ${prev} and ${r.id}`, hint: "strom fixes show fact-numbers   (the user sets it right: strom fixes run fact-numbers)" });
       eventOwner.set(e.id, r.id);
     }
 

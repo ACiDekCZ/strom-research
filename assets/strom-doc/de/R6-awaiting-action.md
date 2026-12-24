@@ -23,7 +23,22 @@ nur dort erledigt wird. Die Liste wird jedes Mal aus der Forschung berechnet, in
   hat, und ein Speichern, dessen Sitzung mittendrin endete ([R6.2.1](#R6.2.1)). Früher geschriebene Wartezustände
   zeigen sich so von selbst.
 
-<!-- zdroj: research:src/core/waiting.ts:1-12, waitingFor :303-460 (filtr :321), actsAsArchive (v1.15.0) · src/cli/menu.ts:234, :379 · CHANGELOG.cs.md 1.14.0 · app:src/ui/research-overview-ui.ts research.waiting · 1.37.0: research:81de7cdb src/core/waiting.ts savedByAgentNow (ne ve waitingFor ani v počtech; zadržený snímek a sezení, které už úkol nedrží, čekají na člověka), src/core/ownsave.ts agentSaveWait · aae8f1aa src/cli/menu-waiting.ts (terminál Co čeká bez snímků, které ukládá agent) · 1c8a4380 (vlastní čekání agenta na snímek je hned člověka) -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 src/ui/waiting-deleted-ui.ts, strings.ts deletedAsk · src/commands/sync.ts sync deleted · research:src/core/waiting.ts:1-12, waitingFor :303-460 (filtr :321), actsAsArchive (v1.15.0) · src/cli/menu.ts:234, :379 · CHANGELOG.cs.md 1.14.0 · app:src/ui/research-overview-ui.ts research.waiting · 1.37.0: research:81de7cdb src/core/waiting.ts savedByAgentNow (ne ve waitingFor ani v počtech; zadržený snímek a sezení, které už úkol nedrží, čekají na člověka), src/core/ownsave.ts agentSaveWait · aae8f1aa src/cli/menu-waiting.ts (terminál Co čeká bez snímků, které ukládá agent) · 1c8a4380 (vlastní čekání agenta na snímek je hned člověka) -->
+- **Forschung neuer als 1.45.0 (App neuer als 3.40.0):** was früher in der App gelöscht wurde, was die Forschung nur
+  vermerkt hat und noch hat, wartet in einem Eintrag **In der App gelöscht, in der Forschung noch vorhanden: N** (im
+  Terminal „N Angaben früher in der Strom-App gelöscht, in der Forschung noch vorhanden – zurückziehen oder
+  behalten?“):
+  - die Liste nennt Personen, Angaben, Kinder, Partner, Namen, Notizen und Erzählungen, jeweils mit dem Tag der
+    Sendung und ob ein Eintrag es belegt. Sie ist vollständig; die App zeigt die ersten 50 und **Alle N zeigen**.
+    Darunter steht die Zahl weiterer nicht geschriebener Änderungen derselben Sendungen, bei denen sich nicht mehr
+    feststellen lässt, was es war;
+  - vorab ist nichts ausgewählt. **Ausgewählte widerrufen** zieht die ausgewählten zurück, die übrigen bleiben in der
+    Forschung, und die Forschung fragt nicht erneut danach. **Alle behalten** behält alles. Beides nimmt
+    **Rückgängig** zurück;
+  - was inzwischen zurückgezogen, in der App zurückgeholt oder schon entschieden wurde, steht nicht in der Liste. Ein
+    Strom-Archiv hat den Eintrag nicht;
+  - Terminal: **Was wartet** → Eintrag, oder `strom sync deleted`, `--take <Schlüssel>`, `--keep`, `--undo`. Es
+    entscheidet der Mensch, nie der Agent.
 
 <a id="R6.1.1"></a>
 ### R6.1.1 Die Zahl und was nur im Terminal ist

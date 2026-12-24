@@ -21,7 +21,7 @@ import type { Context } from "../cli/context.ts";
 import { addressesPerson } from "../core/impersonal.ts";
 import { counted, lines, shellArg, table, truncate } from "../cli/format.ts";
 import { humanTask } from "../cli/human.ts";
-import { ArchiveHeld, NeedsConsentError, TaskTaken, UsageError, StromError } from "../core/errors.ts";
+import { ArchiveHeld, Cancelled, InputEnded, LockedError, NeedsConsentError, NeedsInputError, TaskTaken, UsageError, StromError } from "../core/errors.ts";
 import { archiveWaitMs, heldSiteOfTask, heldSites, joinQueue, leaveQueue, siteFor, type Holder } from "../core/archiveholds.ts";
 import type { Person, RecordSet, Research, Session, Task } from "../core/model.ts";
 import { archiveHeldLines, archiveSkip, type ArchiveSkip, claimTask, lifeOf, takeOver, takeOverLapsed, closeSession, costPartial, currentSession, olderBeside, olderBesideLine, openSessions, othersAtWork, sessionCost, sessionNote, startSession, tookOverLine, whichSession, withReaders } from "../core/session.ts";
@@ -927,6 +927,15 @@ function keepDenied(root: string, session: string, denied: string[], whole: Set<
   }
 }
 
+/**
+ * Tasks in a row whose brief could not be made before the run ends (K080): one is that task's own trouble — parked, the
+ * run goes on; as many as this have a cause of their own in common, the tasks go back to the queue.
+ */
+const MAX_UNPREPARED = 3;
+
+/** What is the person's to answer, or a passing lock of the tree: never a fault of one task's brief. */
+const notOfTask = (e: unknown): boolean => e instanceof NeedsConsentError || e instanceof NeedsInputError || e instanceof Cancelled || e instanceof InputEnded || e instanceof LockedError;
+
 /** Sessions in a row that worked on a task without writing anything to the research before it is parked. */
 const MAX_IDLE_SESSIONS = 2;
 
@@ -1084,6 +1093,8 @@ register(
     "get 5 minutes more to write down what they found and close (an unfinished task goes back to the queue); a task\n" +
     "that comes back twice in a row with nothing recorded is parked, and one strom was refused in (the agent's sandbox or\n" +
     "permissions) three sessions in a row — one such at a time, until a session records something; else the run stops.\n" +
+    "A task whose brief cannot be made is parked with the error and the next one taken (three in a row: the run ends\n" +
+    "with an error, those tasks back in the queue).\n" +
     "A task whose session started a fetch in the background (strom fetch --background: an archive's limit) is left\n" +
     "while it fetches: the run works on other tasks, or waits for it when nothing else is left, then takes the task up\n" +
     "again — after the sessions asked too (3 times at most); such a session is not one with nothing recorded.\n" +
@@ -1284,7 +1295,7 @@ register(
     // Why the run stopped: a code for the exit status and for data, words for the user (their language — the run's
     // --lang or STROM_LANG before the tree's own, as for every command)
     const lang = ctx.settings.lang(Tree.open(root, runEnv).config).value;
-    type Stop = "done" | "tasks" | "sessions" | "user" | "time" | "empty" | "asleep" | "web" | "archive" | "problems" | "denied" | "denied.codex" | "limit" | "auth" | "model" | "failed" | "gate" | "gate.error" | "gate.declined" | "gate.cap";
+    type Stop = "done" | "tasks" | "sessions" | "user" | "time" | "empty" | "asleep" | "web" | "archive" | "problems" | "denied" | "denied.codex" | "limit" | "auth" | "model" | "failed" | "gate" | "gate.error" | "gate.declined" | "gate.cap" | "brief";
     // The plan's limits as the agent said them last (Claude Code), for the gate; and the window a cap of the gate holds.
     let lastLimits: AgentLimit[] | undefined;
     let watch: GateAnswer["watch"];
@@ -1307,6 +1318,11 @@ register(
     // it up again FETCH_RESUMES_MAX times, and the tasks parked as their sessions recorded nothing
     let fetchGaveUp: string | undefined;
     const parkedIdle: string[] = [];
+    // the tasks parked as their brief could not be made (K080): all of the run, and those in a row (their reasons)
+    const unprepared: string[] = [];
+    let unpreparedRow: { task: string; why: string }[] = [];
+    // the session begun whose agent has not started yet: closed if the run ends with an error before it does
+    let preparing: string | undefined;
     // Why the run stopped in the user's words.
     const reasonOf = (): string =>
       historyOnly && stopCode === "empty" ? ui(lang, "ui.run.stop.history") : placesOnly && stopCode === "empty" ? ui(lang, "ui.run.stop.places") : ui(lang, (stopCode === "model" && stopValues.agent === "codex" ? "ui.run.stop.model.codex" : `ui.run.stop.${stopCode}`) as UIKey, stopValues);
@@ -1875,6 +1891,7 @@ register(
           continue;
         }
         retaken = false;
+        preparing = session.id;
         between.step("commit started");
         commitNow(tree, `${session.id} session started on ${task.id}`);
         // begun: the next run of this computer may ask its gate (the plan now counts this session)
@@ -1904,14 +1921,67 @@ register(
         // When the agent is stopped: it knows (the brief, strom's reminders near the end), and gets a few minutes more to write down what it found.
         const deadline = Date.now() + minutes * 60_000;
         between.step("brief");
-        // the browser only for a session whose task may need it (a story, a letter, a book served directly: none) —
-        // and then the brief says how it is used
-        const sites = runnerId === "claude" ? briefBrowser(tree, ctx.settings.shared()?.value, session, task) : undefined;
-        // (no "No readers" for Codex's sandbox: this strom starts the session's readers outside it, its relay below)
-        const brief = buildBrief(tree, { task, session, budget, shared: ctx.settings.shared()?.value, deadline, browser: sites });
-        const briefFile = path.join(root, ".strom", "briefs", `${session.id}.md`);
-        fs.mkdirSync(path.dirname(briefFile), { recursive: true });
-        fs.writeFileSync(briefFile, brief.text);
+        let sites: ReturnType<typeof briefBrowser> | undefined;
+        let brief: ReturnType<typeof buildBrief>;
+        let agentsFile: string | undefined;
+        try {
+          // the browser only for a session whose task may need it (a story, a letter, a book served directly: none) —
+          // and then the brief says how it is used
+          sites = runnerId === "claude" ? briefBrowser(tree, ctx.settings.shared()?.value, session, task) : undefined;
+          // (no "No readers" for Codex's sandbox: this strom starts the session's readers outside it, its relay below)
+          brief = buildBrief(tree, { task, session, budget, shared: ctx.settings.shared()?.value, deadline, browser: sites });
+          const briefFile = path.join(root, ".strom", "briefs", `${session.id}.md`);
+          fs.mkdirSync(path.dirname(briefFile), { recursive: true });
+          fs.writeFileSync(briefFile, brief.text);
+          // the tree's scan reader, a subagent with the shell and the file reader only
+          if (runnerId === "claude" && !opts.interactive) agentsFile = claudeAgentsFile(tree, session.started);
+        } catch (e) {
+          if (notOfTask(e)) throw e;
+          // The brief of this one task cannot be made (K080): its session closed as interrupted, the task parked with the
+          // reason, the next one taken — as a task whose sessions record nothing. Several in a row: a cause in common,
+          // so the run ends and gives those tasks back.
+          const why = truncate(((e as Error)?.message || String(e)).split("\n")[0]!.trim(), 200);
+          appendLog(path.join(root, ".strom", "runs", `${session.id}.log`), `\n[strom] the brief of ${task.id} could not be made: ${(e as Error)?.stack ?? String(e)}\n`);
+          const after = Tree.open(root, runEnv);
+          const said = phrase(after.lang, "session.brief", { why });
+          closeSession(after, after.get<Session>(session.id)!, { summary: said, next: "", interrupted: true, endedBy: "run" });
+          preparing = undefined;
+          if (after.get<Task>(task.id)?.state === "open") {
+            update<Task>(after, task.id, "task", ({ parkedFor: _f, ...t }) => ({ ...t, state: "parked", parkedReason: said }), { op: "task.park", summary: `${task.id} park: its brief could not be made`, reason: said });
+            unpreparedRow.push({ task: task.id, why: said });
+          }
+          if (!unprepared.includes(task.id)) unprepared.push(task.id);
+          out(ui(lang, "ui.run.unprepared", { task: task.id, why }));
+          const common = unpreparedRow.length >= MAX_UNPREPARED;
+          if (common) {
+            const back = unpreparedRow.filter((x) => {
+              const t = after.get<Task>(x.task);
+              return t?.state === "parked" && t.parkedReason === x.why;
+            });
+            for (const x of back)
+              update<Task>(after, x.task, "task", ({ parkedReason: _r, ...t }) => ({ ...t, state: "open" }), { op: "task.wake", summary: `${x.task} back to the queue: the briefs of ${unpreparedRow.length} tasks in a row could not be made` });
+            out(ui(lang, "ui.run.unprepared.back", { tasks: back.map((x) => x.task).join(", "), n: unpreparedRow.length }));
+          }
+          const committed = commitNow(after, `${session.id} interrupted: the brief of ${task.id} could not be made`);
+          lookStop();
+          if (common) {
+            stopCode = "brief";
+            stopValues = { why };
+            break;
+          }
+          if (!committed) {
+            stopCode = "problems";
+            break;
+          }
+          if (stop.signal.aborted || finishing || stopAsked) {
+            stopCode = "user";
+            break;
+          }
+          stopValues = { why };
+          if (i >= picked.length) i--; // no session of the run's: the next task
+          continue;
+        }
+        unpreparedRow = [];
         // the session's log begins with what it runs with (a line of text among the agent's events)
         const runsWith = agentSettingsLine("en", said, (p) => ctx.display(p));
         if (runsWith) {
@@ -1958,6 +2028,7 @@ register(
         // an agent in a sandbox that lets no agent start (Codex's below full): its readers started by this strom, outside
         // it (core/relay.ts) — taken away with the session
         const relay = readerRelay(sandboxOfRun(runnerId, permissions), root, session.id, env, ctx.settings.shared()?.value, runLog);
+        preparing = undefined;
         let result = await runner.run({
           cwd: root,
           prompt,
@@ -1975,8 +2046,7 @@ register(
               `then \`strom session close --continue --summary "…" --next "exactly where you stopped"\` (or finish the task, if it is done).`,
           },
           settingsFile: path.join(root, ".claude", "settings.json"),
-          // the tree's scan reader, a subagent with the shell and the file reader only
-          ...(runnerId === "claude" && !opts.interactive ? { agentsFile: claudeAgentsFile(tree, session.started) } : {}),
+          ...(agentsFile ? { agentsFile } : {}),
           shared: ctx.settings.shared()?.value,
           ...(models.lead ? { model: models.lead } : {}),
           ...(effort ? { effort } : {}),
@@ -2251,8 +2321,23 @@ register(
         stopCode = "sessions";
         stopValues = { n: settled.size, max };
       }
+      // nothing done, as no brief could be made: an error, said so
+      if (!report.length && unprepared.length && (stopCode === "done" || stopCode === "empty" || stopCode === "sessions")) stopCode = "brief";
       ended = true;
     } finally {
+      // an error between a session's beginning and its agent's start: the session never left open, its task given back
+      if (preparing) {
+        try {
+          const after = Tree.open(root, runEnv);
+          const s = after.get<Session>(preparing);
+          if (s?.state === "open") {
+            closeSession(after, s, { summary: phrase(after.lang, "session.run"), next: "", interrupted: true, endedBy: "run" });
+            commitNow(after, `${s.id} interrupted: the run ended with an error before its agent started`);
+          }
+        } catch {
+          // the error that ends the run is the one to say; the session is taken over by the next run
+        }
+      }
       releaseTurn();
       clearInterval(beating);
       clearInterval(watching);
@@ -2299,8 +2384,8 @@ register(
         parkedIdle.length ? ui(lang, "ui.run.end.idle", { tasks: parkedIdle.join(", "), n: MAX_IDLE_SESSIONS }) : undefined,
         waiting ? `\n${waiting}` : undefined,
       ),
-      data: { sessions: report, stopped: reason, stop: stopCode, ...(fetchGaveUp ? { fetchGaveUp } : {}), ...(parkedIdle.length ? { parkedIdle } : {}), ...(tasksN !== undefined ? { settled: [...settled] } : {}), ...(gate ? { gate: { name: gate.name, answers: gates } } : {}) },
-      exitCode: ["failed", "problems", "auth", "model", "denied", "denied.codex", "gate.error"].includes(stopCode) ? 1 : 0,
+      data: { sessions: report, stopped: reason, stop: stopCode, ...(fetchGaveUp ? { fetchGaveUp } : {}), ...(parkedIdle.length ? { parkedIdle } : {}), ...(unprepared.length ? { unprepared } : {}), ...(tasksN !== undefined ? { settled: [...settled] } : {}), ...(gate ? { gate: { name: gate.name, answers: gates } } : {}) },
+      exitCode: ["failed", "problems", "auth", "model", "denied", "denied.codex", "gate.error", "brief"].includes(stopCode) ? 1 : 0,
     };
   },
   }),

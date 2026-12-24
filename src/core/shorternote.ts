@@ -40,7 +40,9 @@ function partAt(parts: readonly Participant[], s: ShorterNote): number {
 }
 
 function ownerOfEvent(tree: Tree, event: string): Person | Family | undefined {
-  return [...tree.list<Person>("person"), ...tree.list<Family>("family")].find((o) => !o.retracted && o.events.some((e) => e.id === event && !e.retracted));
+  const owners = tree.factOwners(event);
+  const o = owners.length === 1 ? tree.get<Person | Family>(owners[0]!) : undefined;
+  return o && !o.retracted && o.events.some((e) => e.id === event && !e.retracted) ? o : undefined;
 }
 
 const whoWords = (tree: Tree, s: ShorterNote) => (s.person ? `${tree.get<Person>(s.person) ? displayName(tree.get<Person>(s.person)!) : s.person}` : (s.name ?? "?"));

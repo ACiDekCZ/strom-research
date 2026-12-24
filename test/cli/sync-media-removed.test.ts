@@ -14,10 +14,10 @@ import http from "node:http";
 import path from "node:path";
 import { World, hasGit } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
-import { awaitAdoption, receiveAdopted, restoreTakenOff } from "../../src/core/sync.ts";
+import { awaitAdoption, receiveAdopted, receivedAll, restoreTakenOff } from "../../src/core/sync.ts";
 import { servedWithMedia } from "../../src/core/treemedia.ts";
 import { create, update } from "../../src/core/records.ts";
-import type { Input } from "../../src/core/model.ts";
+import type { Conflict, Input } from "../../src/core/model.ts";
 import { execFileSync } from "node:child_process";
 
 const opts = { skip: !hasGit || process.platform === "win32" };
@@ -679,6 +679,174 @@ test("a portrait given with its kind (3 TYPE photo): the app's send carries a po
     assert.equal(clean(w), "", "committed");
     const ops = execFileSync("git", ["-C", w.cwd, "log", "-p", "-3", "--", "data/ops"], { encoding: "utf8" });
     assert.match(ops, /the kind of the portrait/u);
+  } finally {
+    await w.ok(["live", "stop"]);
+  }
+  w.cleanup();
+});
+
+test("the only date of a file taken off in the app: away when the send says it carries the files' dates (_STROM_FIELDS media.date), nothing when it does not; one the research changed since is asked about", opts, async () => {
+  const { w, url } = await started();
+  const says = (t: string, words: string) => t.replace(/^0 HEAD\n/u, `0 HEAD\n1 _STROM_FIELDS ${words}\n`);
+  const undated = (t: string) => {
+    const out = t.replace(/\n[234] _DATE [^\n]*/gu, "");
+    assert.notEqual(out, t, "a date in the file");
+    return out;
+  };
+  const edits = (got: Answer) => (got.media ?? []).filter((m) => m.kind === "media.edit").map((m) => [m.record, m.fields]);
+  try {
+    const couple = recordOf(w, sha(COUPLE));
+    for (const r of records(w)) if (r.date && r.id !== couple.id) await w.ok(["input", "edit", r.id, "--date", ""]);
+    await w.ok(["input", "edit", couple.id, "--date", "1915"]);
+    const t = await given(w, url);
+    assert.deepEqual(edits(await send(url, says(undated(t), "contact"))), [], "no word of dates");
+    assert.equal(recordOf(w, sha(COUPLE)).date, "1915");
+    assert.deepEqual(edits(await send(url, says(undated(await given(w, url)), "contact,media.date"))), [[couple.id, ["date"]]]);
+    assert.equal(recordOf(w, sha(COUPLE)).date, undefined, "taken off");
+    // dated again, given, and changed by the research since
+    await w.ok(["input", "edit", couple.id, "--date", "1916"]);
+    const older = await given(w, url);
+    await w.ok(["input", "edit", couple.id, "--date", "1917"]);
+    assert.deepEqual(edits(await send(url, says(undated(older), "media.date"))), []);
+    assert.equal(recordOf(w, sha(COUPLE)).date, "1917", "kept until it is decided");
+    const x = Tree.open(w.cwd, w.env).list<Conflict>("conflict").find((c) => c.state === "open" && c.gone?.what === "mediaDate")!;
+    assert.deepEqual([x?.gone?.ref, x?.gone?.text], [couple.id, "1917"]);
+    await w.ok(["conflict", "resolve", x.id, "--take", "user", "--reasoning", "omyl"], { tty: true });
+    assert.equal(recordOf(w, sha(COUPLE)).date, undefined);
+  } finally {
+    await w.ok(["live", "stop"]);
+  }
+  w.cleanup();
+});
+
+test("the only date of a file taken off in the app, sent, put back by its undo and sent: the research's again; from a window that never knew of it: not (1222 A1)", opts, async () => {
+  const { w, url } = await started();
+  const says = (t: string) => t.replace(/^0 HEAD\n/u, "0 HEAD\n1 _STROM_FIELDS contact,media.date\n");
+  const undated = (t: string) => t.replace(/\n[234] _DATE [^\n]*/gu, "");
+  const stands = (t: string, on: string | undefined) => {
+    assert.ok(on, "its mark");
+    return since(t, on).replace(/^(1 _STROM_SINCE .*\n)/mu, `$11 _STROM_BASE ${on}\n`);
+  };
+  try {
+    const couple = recordOf(w, sha(COUPLE));
+    for (const r of records(w)) if (r.date && r.id !== couple.id) await w.ok(["input", "edit", r.id, "--date", ""]);
+    await w.ok(["input", "edit", couple.id, "--date", "1915"]);
+    const t = says(await given(w, url));
+    const off = (await send(url, undated(t))) as Answer & { intake?: string };
+    assert.equal(recordOf(w, sha(COUPLE)).date, undefined, "taken off");
+    for (const older of [t.replace(/^0 HEAD\n/u, "0 HEAD\n1 _STROM_BASE unsure\n"), t.replace("_STROM_APP_TREE T1", "_STROM_APP_TREE T2")]) {
+      await send(url, older);
+      assert.equal(recordOf(w, sha(COUPLE)).date, undefined, "a window that does not know of it sets nothing back");
+    }
+    const back = await send(url, stands(t, off.intake));
+    assert.equal(recordOf(w, sha(COUPLE)).date, "1915", JSON.stringify(back));
+  } finally {
+    await w.ok(["live", "stop"]);
+  }
+  w.cleanup();
+});
+
+// 1222 N3: the send names the head its window loaded, yet a file it was given there and another window took off since
+// was read as added by it — taken off in one browser, back from the other
+const other = (t: string) => t.replace("_STROM_APP_TREE T1", "_STROM_APP_TREE T2");
+/** Every place taken off in the app: the portrait, one at two people, an event's, a couple's photo and attachment, a source's. */
+function bare(t: string): string {
+  let out = drop(t, "P0001", "_STROM_KIND photo");
+  out = drop(out, "P0001", "_STROM_NAME rodina.jpg");
+  out = drop(out, "P0001", "TITL parte.png");
+  out = drop(out, "@F0001@ FAM", "TITL svatba.jpg");
+  out = drop(out, "@F0001@ FAM", "TITL pozvanka.jpg");
+  return drop(out, `${sourceXref(out, "S0001")} SOUR`, "TITL strana-12.png");
+}
+const places = (w: World) => [PORTRAIT, SHARED, DEATH, COUPLE, COUPLE_MORE, PAGE].map((b) => live(recordOf(w, sha(b))));
+
+test("a file taken off in one browser never comes back from another that loaded the research before (N3): every kind of place, sent with its files or without the word; one added there comes; loaded since, put back on purpose", opts, async () => {
+  const { w, url } = await started();
+  try {
+    const t = await given(w, url);
+    const before = places(w);
+    const off = await send(url, bare(t));
+    assert.equal(off.media?.length, 6, JSON.stringify(off));
+    const without = places(w);
+    assert.deepEqual(without, [[], ["person:P0002"], [], [], [], []]);
+    // the other browser, its copy from before: no change — and with a file of its own only that one
+    for (const media of [true, false]) {
+      const r = await send(url, other(t), media);
+      assert.equal(r.changes, 0, JSON.stringify(r));
+      assert.deepEqual(places(w), without);
+    }
+    const added = await send(url, under(other(t), "P0002", obje(1, { data: LATER, titl: "Žofie č. 2".normalize("NFD"), name: "ž.jpg" })));
+    assert.deepEqual(added.media?.map((m) => [m.kind, m.person]), [["media.attachment", "P0002"]], JSON.stringify(added));
+    assert.deepEqual(places(w), without);
+    // a file it was given, put where it never was: its own change
+    const moved = await send(url, under(other(t), "P0002", obje(1, { data: COUPLE_MORE, titl: "pozvanka.jpg" })));
+    assert.deepEqual(moved.media?.filter((m) => m.kind !== "media.attachment.removed").map((m) => [m.kind, m.person]), [["media.attachment", "P0002"]], JSON.stringify(moved));
+    assert.deepEqual(live(recordOf(w, sha(COUPLE_MORE))), ["person:P0002"]);
+    // loaded since, all of it put back by its user: written
+    const now = await given(w, url);
+    const head = /^1 _STROM_HEAD .*$/mu;
+    const back = await send(url, other(t).replace(head, head.exec(now)![0]));
+    assert.ok(back.changes >= 6, JSON.stringify(back));
+    assert.deepEqual(places(w).slice(0, 4), before.slice(0, 4));
+  } finally {
+    await w.ok(["live", "stop"]);
+  }
+  w.cleanup();
+});
+
+test("the same window takes a file off, sends, puts it back (undo) and sends: back in the tree; an older window of the same tree (_STROM_BASE) does not bring it back", opts, async () => {
+  const { w, url } = await started();
+  try {
+    const t = await given(w, url);
+    const mark = (text: string, since: string, base?: string) => text.replace(/^1 _STROM_APP_TREE T1$/mu, `1 _STROM_APP_TREE T1\n1 _STROM_SINCE ${since}${base ? `\n1 _STROM_BASE ${base}` : ""}`);
+    const intake = () => {
+      const all = receivedAll(w.cwd).filter((r) => r.state === "written" && r.tree === "T1");
+      return all.sort((a, b) => (a.intake < b.intake ? -1 : 1)).at(-1)!.intake;
+    };
+    const place = () => live(recordOf(w, sha(PORTRAIT)));
+    const less = drop(t, "P0001", "_STROM_KIND photo");
+    for (const says of [true, false]) {
+      assert.equal((await send(url, less)).media?.length, 1);
+      assert.deepEqual(place(), []);
+      const off = intake();
+      for (const base of ["unsure", "R20200101000000000-0a1b"]) {
+        const r = await send(url, mark(t, off, base));
+        assert.equal(r.changes, 0, `${base}: ${JSON.stringify(r)}`);
+        assert.deepEqual(place(), [], base);
+      }
+      // the window that took it off — an app that does not say what its window holds as before
+      const r = await send(url, mark(t, off, says ? off : undefined));
+      assert.deepEqual(r.media?.map((m) => m.kind), ["media.photo"], JSON.stringify(r));
+      assert.deepEqual(place(), ["personPortrait:P0001"]);
+    }
+  } finally {
+    await w.ok(["live", "stop"]);
+  }
+  w.cleanup();
+});
+
+test("another portrait put by one browser stays when another sends its copy with the one before; a file deleted for good in the research is not made again by it", opts, async () => {
+  const { w, url } = await started();
+  try {
+    const t = await given(w, url);
+    const put = await send(url, under(drop(t, "P0001", "_STROM_KIND photo"), "P0001", obje(1, { data: LATER, titl: "nový.jpg", kind: "photo", prim: "Y" })));
+    assert.ok(put.media?.some((m) => m.kind === "media.photo"), JSON.stringify(put));
+    assert.deepEqual(live(recordOf(w, sha(LATER))), ["personPortrait:P0001"]);
+    const r = await send(url, other(t));
+    assert.equal(r.changes, 0, JSON.stringify(r));
+    assert.deepEqual(live(recordOf(w, sha(LATER))), ["personPortrait:P0001"]);
+    assert.deepEqual(live(recordOf(w, sha(PORTRAIT))), []);
+    const gone = recordOf(w, sha(COUPLE_MORE)).id;
+    const tree = Tree.open(w.cwd, w.env);
+    tree.withTreeLock(() => {
+      const at = "2026-12-22T10:00:00.000Z";
+      update<Input>(tree, gone, "input", (x) => ({ ...x, retracted: { at, reason: "deleted" }, links: x.links!.map((l) => ({ ...l, retracted: { at, reason: "removed" as const } })) }), { op: "input.delete", summary: `${gone} deleted` });
+      tree.commit("deleted");
+    });
+    const n = records(w).filter((x) => x.sha === sha(COUPLE_MORE)).length;
+    const again = await send(url, other(t));
+    assert.equal(again.changes, 0, JSON.stringify(again));
+    assert.equal(records(w).filter((x) => x.sha === sha(COUPLE_MORE)).length, n);
   } finally {
     await w.ok(["live", "stop"]);
   }

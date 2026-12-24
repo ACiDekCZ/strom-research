@@ -10,6 +10,9 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { World, hasGit } from "../helpers.ts";
+import { Tree } from "../../src/core/tree.ts";
+import { applyImagePages, imagePagesDone, undoImagePages } from "../../src/core/imagepagefix.ts";
+import type { Source } from "../../src/core/model.ts";
 
 const opts = { skip: !hasGit, timeout: 180_000 };
 const AGENT = { env: { CLAUDECODE: "1" } };
@@ -137,6 +140,34 @@ test("strom source add|edit with the book's address: said with the image's page 
     const r = await w.ok(["fixes", "run", "image-pages", "--lang", "en"], { tty: true, answers: ["1"] });
     assert.doesNotMatch(r.out, /agent|\bAI\b|Claude|Codex|\bmodel/i);
     assert.equal((await w.ok(["source", "show", "S8", "--json"])).json.source.url, page(44));
+  } finally {
+    w.cleanup();
+  }
+});
+
+// 1222: 19 sources of a real research, set right in two rounds, came back only to the first round's page — what the fix
+// kept emptied, the address they had was only in the history
+test("undone after two rounds over the same source: the address before the first of them, none of its own too; one changed between them back to what the later found, one changed after left", opts, async () => {
+  const w = new World();
+  try {
+    await research(w);
+    const tree = Tree.open(w.cwd, w.env);
+    const url = (id: string) => tree.get<Source>(id)!.url;
+    const fix = (source: string, from: string | undefined, to: string) => ({ source, title: source, image: 1, ...(from ? { from } : {}), to, way: "shape" as const });
+    const round = (...items: ReturnType<typeof fix>[]) => assert.equal(tree.withTreeLock(() => applyImagePages(tree, items, "1.45.0")).changed, items.length);
+    const set = (id: string, to: string | undefined) => {
+      const { url: _u, ...s } = tree.get<Source>(id)!;
+      tree.withTreeLock(() => tree.putMany([{ ...s, ...(to ? { url: to } : {}) } as Source], [], { op: "source.edit", targets: [id], summary: `${id} url` }));
+    };
+    set("S0005", undefined);
+    round(fix("S0001", BOOK, page(4)), fix("S0002", BOOK, page(7)), fix("S0003", `${BOOK}/`, page(3)), fix("S0005", undefined, page(1)));
+    set("S0002", page(8)); // somebody's own address between the two
+    round(fix("S0001", page(4), page(40)), fix("S0002", page(8), page(70)), fix("S0003", page(3), page(30)), fix("S0005", page(1), page(12)));
+    set("S0003", page(31)); // and after them
+    const u = tree.withTreeLock(() => undoImagePages(tree));
+    assert.deepEqual([u.restored, u.records, u.left], [3, 3, 1]);
+    assert.deepEqual([url("S0001"), url("S0002"), url("S0003"), url("S0005")], [BOOK, page(8), page(31), undefined]);
+    assert.deepEqual(imagePagesDone(tree), []);
   } finally {
     w.cleanup();
   }

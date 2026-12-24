@@ -1,7 +1,7 @@
 // A conflict of the user's edit in the Strom app with what the research holds: its two sides, the user's and the
 // research's — what `strom conflict resolve --take user|research` decides by.
 
-import type { AppClient, Conflict, Family, Person } from "./model.ts";
+import type { AppClient, Conflict, ConflictGone, Family, Person } from "./model.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 import { UsageError } from "./errors.ts";
 import type { Tree } from "./tree.ts";
@@ -19,11 +19,12 @@ export const USER_EDIT = "the user's edit";
 
 /**
  * A conflict of the user's edit in the Strom app: a fact's, a child's parents, a name's, a title's or a sex's — or a
- * person removed by one send whom another copy edited (PERSON: whether they come back).
+ * person removed by one send whom another copy edited (PERSON: whether they come back), or anything else they deleted
+ * there that is theirs to decide (`gone`).
  */
 export function isEditConflict(c: Conflict): boolean {
   // an agent's proposal to change a value of the user's or an import's (core/origin.ts) is the user's to decide alike
-  return Boolean(c.proposal || c.edit || c.parents || (["NAME", "SEX", "NPFX", "NSFX", "PERSON"].includes(c.fact ?? "") && c.claims.some((x) => x.note === USER_EDIT)));
+  return Boolean(c.proposal || c.edit || c.parents || c.gone || c.older || (["NAME", "SEX", "NPFX", "NSFX", "PERSON"].includes(c.fact ?? "") && c.claims.some((x) => x.note === USER_EDIT)));
 }
 
 /**
@@ -65,9 +66,9 @@ const BY_SIDE = new Set(["NAME", "SEX", "NPFX", "NSFX", "PERSON"]);
  */
 export function sidesOf(c: Conflict): { user: Claim; research: Claim } | undefined {
   if (!isEditConflict(c)) return undefined;
-  if ((c.fact === "FAMC" || c.parents) && !c.parents?.partners.length) return undefined;
+  if (!c.gone && (c.fact === "FAMC" || c.parents) && !c.parents?.partners.length) return undefined;
   // an agent's proposal (core/origin.ts), its retraction too: the value now against the one proposed
-  if (!c.edit && !c.proposal && !c.parents && !BY_SIDE.has(c.fact ?? "")) return undefined;
+  if (!c.edit && !c.proposal && !c.parents && !c.gone && !c.older && !BY_SIDE.has(c.fact ?? "")) return undefined;
   const user = claimOf(c, "user");
   const research = claimOf(c, "research");
   return user && research ? { user, research } : undefined;
@@ -94,18 +95,20 @@ const TAGGED = new Set(["NAME", "SEX", "NPFX", "NSFX", "FAMC", "PERSON"]);
  * fact: its first partner), for a person removed on one side what each side does to them, and (spec 175, N4) the two
  * sides as the research says them (`values`, the Strom file's VAL) — a person's conflict also with whom it is about
  * (`name`, `born`: their year of birth) where the file has them no more, and the send that removed them (`sent`).
+ * Of anything else the user deleted in the app (`gone`: what of it) — a fact's value to an app that does not know the field.
  * None for one not decided by side.
  */
 export function conflictForApp(
   tree: Tree,
   c: Conflict,
-): { take: true; fact: string; person?: string; sides?: { user: "keep" | "remove"; research: "keep" | "remove" }; values?: { user: string; research: string }; name?: string; born?: number; sent?: string } | undefined {
+): { take: true; fact: string; gone?: ConflictGone["what"]; older?: true; person?: string; sides?: { user: "keep" | "remove"; research: "keep" | "remove" }; values?: { user: string; research: string }; name?: string; born?: number; sent?: string } | undefined {
   if (c.state !== "open" || !sidesOf(c)) return undefined;
-  const fact = TAGGED.has(c.fact ?? "") ? c.fact! : "value";
+  const fact = !c.gone && TAGGED.has(c.fact ?? "") ? c.fact! : "value";
   const family = c.subject.find((s) => s.startsWith("F"));
   const person = c.parents?.child ?? c.subject.find((s) => s.startsWith("P")) ?? (family ? tree.get<Family>(family)?.partners[0] : undefined);
-  const user = sideEffect(c, "user");
-  const research = sideEffect(c, "research");
+  // something deleted in the app: the user's side takes it away, the research's keeps it
+  const user = c.gone ? ("remove" as const) : sideEffect(c, "user");
+  const research = c.gone ? ("keep" as const) : sideEffect(c, "research");
   const values = appSides(tree, c, true)?.sides;
   // whom a person's conflict is about, as the research names them (the record kept when they were removed)
   const p = fact === "PERSON" && person ? tree.get<Person>(person) : undefined;
@@ -117,6 +120,8 @@ export function conflictForApp(
   return {
     take: true,
     fact,
+    ...(c.gone ? { gone: c.gone.what } : {}),
+    ...(c.older ? { older: true as const } : {}),
     ...(person ? { person } : {}),
     ...(user && research ? { sides: { user, research } } : {}),
     ...(values ? { values } : {}),
@@ -192,7 +197,7 @@ export interface ChosenValue {
  * — a place only ever a claim's (words of the person's own are no place).
  */
 export function chosenValue(tree: Tree, c: Conflict): ChosenValue | undefined {
-  if (c.state !== "resolved" || !c.resolution || !c.fact || !APPLIED_FACTS.has(c.fact)) return undefined;
+  if (c.state !== "resolved" || c.gone || !c.resolution || !c.fact || !APPLIED_FACTS.has(c.fact)) return undefined;
   const settled = c.claims.map((x) => settledClaim(tree, c, x));
   const values = settled.map((x) => x.value.trim()).filter(Boolean);
   if (!values.length) return undefined;
@@ -238,7 +243,8 @@ export function reasonWords(lang: string, reasoning: string): string {
  * an empty value empty (a title the user took off) — never a dash.
  */
 export function sideText(tree: Tree, c: Conflict, claim: Claim): string {
-  return claim.value.trim() === "" ? "" : claimText(tree, c, claim);
+  // what the user deleted has no value, its words say so (an app that knows no `gone` shows both sides all the same)
+  return claim.value.trim() === "" && !c.gone ? "" : claimText(tree, c, claim);
 }
 
 /**
@@ -272,6 +278,24 @@ export function weighedSources(tree: Tree, c: Conflict): Set<string> {
   return out;
 }
 
+/** The note a conflict decided again keeps of the decision before: who decided it, for which side (none: in words). */
+export function earlierDecision(c: Conflict): string {
+  return `earlier decided${c.decidedBy ? ` by the ${c.decidedBy}` : ""}${c.taken ? ` (the ${c.taken === "user" ? "user's" : "research's"} value)` : ""}: ${c.resolution ?? ""} — ${c.reasoning ?? ""}`;
+}
+
+/**
+ * The side the research's data stand by: the one taken last. A decision in words alone takes none and writes nothing
+ * (`taken` says only the last decision) — what the side before it did stands, as its note of that decision says.
+ */
+export function sideTaken(c: Conflict): "user" | "research" | undefined {
+  if (c.taken || c.state !== "resolved") return c.taken;
+  for (const n of [...c.notes].reverse()) {
+    const side = /^earlier decided(?: by the (?:user|agent))? \(the (user|research)'s value\): /u.exec(n.text)?.[1];
+    if (side) return side as "user" | "research";
+  }
+  return undefined;
+}
+
 /**
  * Whether a decided conflict may be decided again (strom conflict resolve), else why not: only with a reason; a side
  * once taken is not taken again (its fact is written: changed with the fact commands); what the user decided, an agent
@@ -288,8 +312,13 @@ export function againAllowed(tree: Tree, c: Conflict, how: { reason?: string | u
     });
   // whether a person stays in the tree (PERSON) is decided again either way: taking the other side puts them back or
   // takes them away (the undo of the send that asked does not — found by the verification of U7)
-  if (how.side && c.taken && (c.fact !== "PERSON" || how.side === c.taken))
-    throw new UsageError(`${c.id} took the ${c.taken === "user" ? "user's" : "research's"} value already: its fact is written — change the fact with the fact commands (event edit, event retract), then decide it again with --resolution`, {
+  const taken = sideTaken(c);
+  const wayBack = c.fact === "PERSON" || !!c.gone || !!c.older;
+  // decided in words since: the side that wrote nothing may still give way to the other; what the other wrote and no
+  // record says how to take back is refused as ever, never passed over in silence (1223 D4)
+  const wrote = c.proposal ? "research" : "user";
+  if (how.side && taken && (c.taken ? !wayBack || how.side === taken : !wayBack && !c.edit?.became && taken === wrote && how.side !== taken))
+    throw new UsageError(`${c.id} took the ${taken === "user" ? "user's" : "research's"} value already: its fact is written — change the fact with the fact commands (event edit, event retract), then decide it again with --resolution`, {
       hint: `strom conflict show ${c.id}`,
       code: "conflict.taken",
       params,

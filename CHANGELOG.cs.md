@@ -5,6 +5,48 @@
 Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (anglicky).
 
+## 1.46.0
+
+*24. 12. 2026 · patří k aplikaci Strom 3.41.0.*
+
+- **Smazáno v aplikaci Strom:** co se smaže v aplikaci Strom (údaj, osoba, dítě nebo partner z páru, kmotr či
+  svědek, kontakt, titul, umístění v prameni, datum souboru, údaj o domě, poloha místa), odvolá se i ve výzkumu a
+  historie zůstává. Na to, co dokládá záznam, co výzkum mezitím změnil nebo co okno možná nikdy nemělo, se výzkum
+  zeptá v Co čeká, stejně jako na každý smazaný přepis, stranu nebo citaci. Vše jde vrátit; osoby spojené v
+  aplikaci v jednu se za smazané nepovažují. S osobou, která měla partnera a neměla s ním děti, se odvolá i jejich
+  svatba a rozvod; dokládá-li je záznam, výzkum se nejdřív zeptá. Pramen, který nikdo necituje, ve výzkumu zůstane
+  a strom to řekne.
+- **Smazáno dříve:** co se v aplikaci Strom smazalo před touto verzí a výzkum to jen poznamenal, je celé vypsané v
+  Co čeká: odvolat vybrané, nebo ponechat vše (`strom sync deleted`, i z aplikace Strom); rozhodnutí jde vrátit.
+- **Vráceno přes Zpět:** co se v aplikaci Strom smaže, odešle a pak vrátí, vrátí se i do výzkumu: poznámky, jména i
+  celé osoby s rodinou. Otázka na smazání se pak sama uzavře. Vrátí se přesně totéž: stejná narození, svatby,
+  prameny, poznámky, jména, seznamy i pořadí dětí. Otázka rozhodnutá pro jednu stranu, pak slovy a pak pro druhou
+  stranu vrátí vše, nebo řekne, proč to nejde. Vrátí se i pramen odebraný od jména nebo páru, také když týž pramen
+  cituje událost.
+- **Dvě okna jednoho stromu:** starší okno aplikace Strom už nepřepíše novější hodnotu bez otázky, obě hodnoty
+  čekají na rozhodnutí; co jedno okno přidalo a druhé nikdy nenačetlo, se neodvolá, a soubor odebraný v jednom
+  prohlížeči se už nevrátí z druhého. Co bylo smazáno a potvrzeno, se už nevrátí z jiného prohlížeče, který to má
+  jen z dřívějška.
+- **Úpravy z aplikace Strom:** text připsaný na konec dlouhé poznámky se dostane do výzkumu a nová událost přinese
+  i svou poznámku (pohřeb, exhumace). Změna, kterou odeslání nezapsalo, se s dalším zkusí znovu. Úprava nebo
+  odebrání podrobnosti se dostane ke správné události: k jednomu ze dvou pohřbů, k vojenské službě, ke křtu
+  dospělého. Odeslání neupraveného stromu už nepřidá poznámku k prameni, který cituje jen pár nebo jméno, a neptá
+  se na údaje, které aplikace drží v jiné podobě, třeba odchod do důchodu. Dvě události téhož druhu (dva pohřby,
+  dvě bydliště) si nechají každá svůj den, místo, dům i prameny, i když se jejich dny prohodí nebo se jedna ze dvou
+  stejných smaže. Událost přidaná vedle upravené nebo smazané téhož druhu se zapíše vždy, stejně jako poznámka
+  připsaná k povolání. Událost smazaná a zapsaná znovu stejně se vrátí, jak byla, a spojení dvou záznamů jedné
+  osoby už nezapíše jejich stejnou událost dvakrát. Velký výzkum přijímá úpravy více než dvakrát rychleji.
+- **Běh, který pokračuje:** `strom run` pokračuje, i když zadání jednoho úkolu nejde připravit: úkol se odloží s
+  důvodem a vezme se další; po třech za sebou běh skončí a tyto úkoly se vrátí do fronty. Vyprávění o rozporu nebo
+  hypotéze už běh nezastaví, když jsou zapnuté dějiny míst.
+- **Dva údaje se stejným číslem:** číslo údaje patří jen jednomu údaji, i po přerušeném zápisu; výzkum, který
+  takovou dvojici už má, opraví `strom fixes run fact-numbers` a oba údaje si nechají své prameny.
+- **Přepnutí rodokmenu:** nabídka i rozhovor pokračují v rodokmenu založeném nebo vybraném v nabídce, i když se
+  strom spustil ze složky jiného rodokmenu; `strom trees use` řekne, když ve složce dál platí její rodokmen.
+  Oprava: `strom fixes undo image-pages` vrátí první adresu i po dvou kolech. Přijetí návrhu nového znění úkolu
+  delšího než 500 znaků už neskončí chybou: uloží se celý text. `strom doctor` už nespadne, když jméno čeká na
+  rozhodnutí, jak je jisté, a dvě spojené osoby si ponechají, jak jisté jejich stejné jméno je.
+
 ## 1.45.0
 
 *22. 12. 2026 · patří k aplikaci Strom 3.40.0.*

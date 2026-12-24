@@ -170,10 +170,10 @@ test("a child adopted in the app (PEDI adopted) by one parent is written beside 
 // the app took Marie from Jan's family (the couple's link only: she stays in the tree)
 const withoutMarie = () => [...base().map((l) => (l === "1 FAMS @F1@" ? "" : l)).filter(Boolean), "0 @F1@ FAM", "1 HUSB @I1@", "1 CHIL @I3@", "0 @F2@ FAM", "1 HUSB @I4@", "1 CHIL @I5@"];
 
-test("a parent taken from the family in the app: said, the family kept as it is, nothing written beside it", opts, async () => {
+test("a parent taken from the family in the app: asked about, the family kept as it is till decided, nothing written beside it", opts, async () => {
   const { w, send } = await adopted();
   const plan = (await w.ok(["sync", send(withoutMarie()), "--json"])).json.changes as { kind: string; action: string; family?: string; person?: string }[];
-  assert.deepEqual(plan.map((c) => [c.kind, c.action, c.family, c.person]), [["partner.gone", "report", "F0001", "P0002"]], JSON.stringify(plan));
+  assert.deepEqual(plan.map((c) => [c.kind, c.action, c.family, c.person]), [["partner.gone", "conflict", "F0001", "P0002"]], JSON.stringify(plan));
   const r = (await w.ok(["sync", send(withoutMarie()), "--apply", "--json"])).json;
   assert.deepEqual(r.skipped ?? [], []);
   assert.deepEqual(await familiesOf(w), [["F0001", "P0001+P0002", "P0003"], ["F0002", "P0004", "P0005"]]);

@@ -4,6 +4,7 @@
 // description), WHY it matters, and WHEN it is done. A task without "where"
 // is a wish; strom refuses it.
 
+import { isSharedNumber } from "../core/sharednumber.ts";
 import { detectAgent } from "../core/which.ts";
 import { reviewListing } from "./taskreview.ts";
 import { openLikeDone } from "../core/taskreview.ts";
@@ -797,7 +798,8 @@ function takeBackAsked(tree: Tree, id: string, opts: Record<string, unknown>): s
       let e;
       try {
         e = findEventOwner(tree, x).event;
-      } catch {
+      } catch (err) {
+        if (isSharedNumber(err)) throw err;
         throw new UsageError(`--take-back: no fact ${x} in the research`, { hint: `strom person show <P…> (its facts with their E…)` });
       }
       if (e.retracted || e.status === "retracted") throw new UsageError(`--take-back: ${x} is taken back already`, { hint: `strom task wait ${id} --on "…"` });

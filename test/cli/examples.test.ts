@@ -307,6 +307,9 @@ test("every example in the help runs", opts, async () => {
       // the person's answer set right or taken back (task answer): this world holds none waiting for the agent — its
       // answer says so (run whole in test/cli/waiting-answer-edit.test.ts)
       const noAnswer = def.path.join(" ") === "task answer" && /holds no answer of the person/.test(r.err + r.out);
+      // the deletions an older strom only noted (sync deleted --take|--keep|--undo): this world has none — its answer says
+      // so (run whole in test/cli/sync-deleted-earlier.test.ts)
+      const noDeletion = def.path.join(" ") === "sync deleted" && /no deletion of the Strom app waits|no answer about the deletions/.test(r.err + r.out);
       // a suggested line closed or reopened (research suggest S-… --close|--reopen): this world's tree suggests none — its
       // answer says so (run whole in test/cli/directions-suggest.test.ts)
       const noSuggestion = def.path.join(" ") === "research suggest" && /is not suggested now|is not closed/.test(r.err + r.out);
@@ -328,7 +331,7 @@ test("every example in the help runs", opts, async () => {
       // the family of a house (house family add|result, spec 145 T34): this world's A0001 has no holders or residents
       // and no hypothesis of a house — its answer says so (run whole in test/cli/house-family.test.ts)
       const noFamily = (def.path.join(" ") === "house family add" && /no r3 among the holders and residents of A0001/.test(r.err + r.out)) || (def.path.join(" ") === "house family result" && /no hypothesis of a house H0001/.test(r.err + r.out));
-      if (r.code !== 0 && !notReturned && !notInstruction && !noAnswer && !noSuggestion && !noPoint && !noReview && !notDecided && !noneTakenOff && !notResearched && !noFamily && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
+      if (r.code !== 0 && !notReturned && !notInstruction && !noAnswer && !noDeletion && !noSuggestion && !noPoint && !noReview && !notDecided && !noneTakenOff && !notResearched && !noFamily && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
     }
   }
   assert.deepEqual(failures, []);

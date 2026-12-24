@@ -57,19 +57,24 @@ udokumentował akt, nie nadpisuje więc danej. Powstaje sprzeczność między wa
   5. dziecko przypisane do innych rodziców niż ci, przy których badanie prowadzi je jako urodzone: zawsze sprzeczność
      „rodzice”;
   6. osoba usunięta w jednej kopii aplikacji i w międzyczasie zmieniona gdzie indziej (w innej kopii lub w badaniu):
-     sprzeczność, czy zostanie w drzewie.
+     sprzeczność, czy zostanie w drzewie;
+  7. dana, powiązanie lub osoba usunięte w aplikacji: badanie je wycofuje albo pyta, czy je usunąć
+     ([S2.6](S2-edits-from-the-app.md#S2.6));
+  8. okno aplikacji, które nie wczytało nowszej wartości, wysyła inną: sprzeczność z obiema wartościami, nowsza nie
+     zostaje nadpisana. Pozostałe zmiany z okna zostają zapisane.
 - Dana udokumentowana aktem to dana w stanie **Udokumentowane** lub **Prawdopodobne**, która cytuje źródło inne niż
   drzewo genealogiczne, pamięć rodzinna lub własny tekst autora.
 - Do rozstrzygnięcia w aplikacji zostaje wartość z aplikacji, badanie ma w tym miejscu swoją.
 - Ta sama zmiana wysłana ponownie nie zakłada nowej sprzeczności. Zmiana zmieniona inaczej tylko nadpisuje stronę
-  aplikacji w otwartej sprzeczności.
+  aplikacji w otwartej sprzeczności, gdy wysyła ją okno, które zna w niej swoją wartość; inne okno z inną wartością
+  zakłada własną sprzeczność.
 - **Obsługa:** aplikacja: po wysłaniu **Zapisano, N sprzeczności do rozstrzygnięcia** i **Pokaż**. Terminal: wydruk
   `strom sync` przy każdej zmianie podaje **sprzeczność do rozstrzygnięcia (badanie ma to z aktu)** albo
   **sprzeczność do rozstrzygnięcia (badanie podaje innych rodziców)**. Wysłanie można cofnąć: `strom sync undo I…`.
 - **Obowiązuje od:** badanie 1.5.0. Uściślenie bez sprzeczności i sprzeczność rodziców od 1.12.0, sprzeczność osoby
-  usuniętej od 1.20.0.
+  usuniętej od 1.20.0, punkty 7 i 8 oraz własna sprzeczność innego okna w badaniu nowszym niż 1.45.0.
 
-<!-- zdroj: research:src/core/sync.ts:1-19, recordBacked :2238, výběr akce :2406-2520 (refine :2511, addsTo :3475), parentsConflict :2848, openConflict :3486, conflictOfEdit :4888 · src/core/conflicts.ts:19 isEditConflict · cs.json ui.sync.do.conflict, ui.sync.do.parents, ui.sync.do.refine, ui.sync.source.app.day · app:strings.ts sync.flyConflict, sync.showConflicts, sync.writtenConflictsSub · CHANGELOG.cs.md 1.20.0 -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 · research:src/core/sync.ts:1-19, recordBacked :2238, výběr akce :2406-2520 (refine :2511, addsTo :3475), parentsConflict :2848, openConflict :3486, conflictOfEdit :4888 · src/core/conflicts.ts:19 isEditConflict · cs.json ui.sync.do.conflict, ui.sync.do.parents, ui.sync.do.refine, ui.sync.source.app.day · app:strings.ts sync.flyConflict, sync.showConflicts, sync.writtenConflictsSub · CHANGELOG.cs.md 1.20.0 -->
 
 <a id="R5.2.1"></a>
 ### R5.2.1 Kiedy obowiązuje zmiana z aplikacji
@@ -262,14 +267,20 @@ badania.
   - oba przypadki aplikacja proponuje tylko z badaniem, które wysyła jej te sprzeczności ze stronami (funkcje
     `decide.parents` i `decide.person` w `/status` mostu); w przeciwnym razie zostaje **Rozstrzygnij w badaniu**;
   - sprzeczności dotyczącej partnera badanie nie zakłada: partner dodany lub usunięty w aplikacji zapisuje się do
-    badania bezpośrednio, a cofnąć go można jak inne wysłanie;
+    badania bezpośrednio, a cofnąć go można jak inne wysłanie (o usuniętego partnera, którego dokumentuje akt, pyta
+    badanie nowsze niż 1.45.0);
   - w **Czeka na załatwienie** sprzeczność ma strony słowami badania („Z aplikacji: … · W badaniu: …”); osoba, której
     już nie ma w drzewie aplikacji, ma imię i nazwisko oraz rok urodzenia według badania („Jan Horák (ur. 1820)”).
 
 <!-- zdroj 3.37.0: app:f90cc1b7, 8b98cb8d src/research-decide.ts DECIDE_FACTS (FAMC s decide.parents, PERSON s decide.person; nikdy FAMS, HUSB, WIFE), canDecideInApp · src/ui/conflict-decide-ui.ts · strings.ts conflict.parentsHead, keepParents, takeParents, parentUnknownMother, parentUnknownFather, newPair, moveInResearch, moveInApp, personHead, sideEdited, sideDeleted, keepPerson, deletePerson, deletePersonAsk · research:92d093d0, 7576afcb src/core/decide.ts (FAMC take user: rodina páru nebo nová, stará vyřazena vratně jen bez druhého rodiče, události, poznámky a dítěte; take research nic nezapíše; PERSON _STROM_EFFECT keep/remove, vratně) · ZADANI_VYZKUM_rozhodnuti-v-aplikaci odpověď V2, V4, V5 -->
 <!-- zdroj 3.37.0 (strany a osoba): research:5d187c35 src/core/conflicts.ts conflictForApp (values, u PERSON name, born, sent) · app:5d40004f src/research-link.ts waitingConflictPerson, values · strings.ts conflict.waitingSides, personBorn -->
-<!-- zdroj: 3.32.0: app:src/conflict-devices.ts conflictDeviceWords, deviceWords, conflictKeepWords · src/ui/conflict-decide-ui.ts:137-147, 224-303 researchConflictDevices · src/ui/conflict-panel-ui.ts:265 · strings.ts conflict.device, conflict.sideFrom, conflict.keepFrom, conflict.keepNoteFrom, conflict.takeNoteFrom · CHANGELOG.cs.md 3.32.0 Práce s výzkumem -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 strings.ts goneRemove, goneKeep, olderTake, olderKeep · 3.32.0: app:src/conflict-devices.ts conflictDeviceWords, deviceWords, conflictKeepWords · src/ui/conflict-decide-ui.ts:137-147, 224-303 researchConflictDevices · src/ui/conflict-panel-ui.ts:265 · strings.ts conflict.device, conflict.sideFrom, conflict.keepFrom, conflict.keepNoteFrom, conflict.takeNoteFrom · CHANGELOG.cs.md 3.32.0 Práce s výzkumem -->
 <!-- zdroj: research:src/core/conflicts.ts:48-62 BY_SIDE, sidesOf · app:v3.21.2 research-decide.ts:28-66 DECIDE_FACTS, canDecideInApp · ui/research-removed-ui.ts:97-125 · strings.ts conflict.person.* -->
+- **Badanie nowsze niż 1.45.0 (aplikacja nowsza niż 3.40.0):**
+  - **usunięte w aplikacji** ([S2.6](S2-edits-from-the-app.md#S2.6)): **Usuń także z badania** albo **Zostaw
+    w badaniu**. Usunięte zostaje w historii badania z powodem; zostawione wraca do aplikacji z wersją badania;
+  - **wartość ze starszego okna:** **Użyć wartości ze starszego okna** albo **Zachować nowszą wartość**. Użyta zostaje
+    zapisana, a nowsza pozostaje w historii z powodem.
 
 <a id="R5.6.2"></a>
 ### R5.6.2 Parowanie aplikacji z badaniem

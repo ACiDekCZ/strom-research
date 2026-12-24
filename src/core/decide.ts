@@ -11,7 +11,7 @@ import type { Conflict, Family, Hypothesis, HypothesisWrote, Source, VariantLink
 import type { Tree } from "./tree.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 import { actsAsArchive } from "./state.ts";
-import { chosenValue, claimResolution, isEditConflict, sideEffect } from "./conflicts.ts";
+import { chosenValue, claimResolution, isEditConflict, sideEffect, sideTaken } from "./conflicts.ts";
 import { claimText } from "./people.ts";
 import { settledClaim } from "./labels.ts";
 import { agentDecided, changeKeeps, moveOffer, whyNotWritten } from "./hypolinks.ts";
@@ -277,7 +277,7 @@ export function decidedAnswer(tree: Tree, ask: { kind: "X" | "H"; id: string; cl
     const c = tree.get<Conflict>(ask.id);
     const person = c?.parents?.child ?? c?.subject.find((s) => /^P\d+$/u.test(s));
     // the family a child's parents went to: the one the research wrote (a new one of the pair, or `to`)
-    const family = typeof data.family === "string" ? data.family : c?.parents ? (c.taken === "user" ? parentsNow(tree, c.parents) : c.parents.from) : c?.subject.find((s) => /^F\d+$/u.test(s));
+    const family = typeof data.family === "string" ? data.family : c?.parents ? (sideTaken(c) === "user" ? parentsNow(tree, c.parents) : c.parents.from) : c?.subject.find((s) => /^F\d+$/u.test(s));
     // the conclusion as it was written (the app shows it before it reads the file again), the claim picked (spec 177)
     // …and the value it chose, where the conclusion is a fact's (spec 196 §G.1: what strom conflict apply writes)
     const value = c ? chosenValue(tree, c)?.value : undefined;

@@ -7,6 +7,7 @@
 // Each kind is at most one task per person at a time, and what a task of that
 // kind took up is never proposed again.
 
+import { sharedNumber } from "./sharednumber.ts";
 import { noteWhole } from "./model.ts";
 import type { Conflict, Event, Family, Hypothesis, Lesson, Person, RecordSet, Research, Search, Session, Source, Task } from "./model.ts";
 import { dateYears } from "./gdate.ts";
@@ -18,7 +19,7 @@ import { foldText } from "./text.ts";
 import { weighedSources } from "./conflicts.ts";
 import { loadState } from "./document.ts";
 import { readersSettled, userReading } from "./readers.ts";
-import type { Tree } from "./tree.ts";
+import { sourceWrites, type Tree } from "./tree.ts";
 import { parseYears } from "./years.ts";
 import { originalCites } from "./verifyfacts.ts";
 
@@ -155,7 +156,7 @@ export function readersOf(tree: Tree): Map<string, Set<string>> {
     if (userReading(s)) add(s.id, "user");
   }
   // (the writes of the sources from their own file: the history whole read only for its new logs — K071)
-  for (const op of tree.opsKept("source-writes-1", (o) => o.op === "source.add" || o.op === "source.edit")) {
+  for (const op of sourceWrites(tree)) {
     // a write of "user" is no reading of theirs once the readers are set right (before: as an older strom counted it)
     if (op.by === "user" && settled) continue;
     const who = op.by === "user" ? "user" : (model.get(op.by) ?? "unknown");
@@ -493,7 +494,9 @@ export function reviewItems(tree: Tree, task: Task): string[] {
   return task.where.map((id) => {
     const r = tree.get(id) as (Source | Person | Family | Search | Session | Lesson | Conflict | Hypothesis | undefined);
     if (/^E\d+$/.test(id)) {
-      const hit = [...tree.list<Person>("person"), ...tree.list<Family>("family")].flatMap((o) => o.events).find((e) => e.id === id);
+      const owners = tree.factOwners(id);
+      if (owners.length > 1) return `  ${sharedNumber(tree, id, owners).message.replace(/ — nothing done$/u, "")}`;
+      const hit = owners[0] ? tree.get<Person | Family>(owners[0])?.events.find((e) => e.id === id) : undefined;
       if (!hit) return `  ${id} (no longer there)`;
       const records = hit.citations.map((c) => {
         const s = tree.get<Source>(c.source);
