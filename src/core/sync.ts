@@ -5370,7 +5370,11 @@ function planned(
       // a couple made anew by hand after its deletion, the fact without the research's number: its sources were never
       // there to be taken off — the fact comes back with them
       if (owner.family && !(f.eid ?? f.id) && opts.restored?.get(owner.family)?.[o.id]) return;
-      const here = new Set([...(f.cites ?? []), ...(owner.family ? (famCites ?? []) : [])].map((c) => sources.get(c.source) ?? c.source));
+      // (one that a further copy of the fact cites — of two people joined in the app, each with it, the research with one:
+      // the two are one here, nothing was taken off it)
+      const copies = inc.filter((x) => x !== f && !alive(x.eid) && factKey(x) === factKey(f) && sameDetails(x, f));
+      const further = our.filter((x) => factKey(x) === factKey(o) && sameDetails(x, o)).length <= copies.length ? copies : [];
+      const here = new Set([...[f, ...further].flatMap((x) => x.cites ?? []), ...(owner.family ? (famCites ?? []) : [])].map((c) => sources.get(c.source) ?? c.source));
       for (const id of new Set(given.cites.map((c) => c.source))) {
         // a source the file says the person deleted: said once, as its own line (spec 117 K1.4)
         if (here.has(id) || !e.citations.some((c) => c.source === id) || namedDeleted.has(id)) continue;
