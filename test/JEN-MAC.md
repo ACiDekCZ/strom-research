@@ -5,7 +5,7 @@ A test that cannot run there is never removed or turned off quietly: it skips it
 the developer's folders still runs it (the whole `npm test` before a release). The workflow's step "Skipped here"
 lists what each shard skipped.
 
-On ubuntu-24.04: 44 tests skip (measured 2026-11-22; one more since spec 151, one more since K067). They are:
+On ubuntu-24.04: 41 tests skip (measured 2026-11-22; one more since spec 151, one more since K067; three of the branch `beta` run everywhere since 2026-12-24). They are:
 
 ## macOS itself (12)
 
@@ -30,8 +30,6 @@ app's own parser and exporter read what strom writes. A runner has only this rep
 `test/cli/live-images-ref.test.ts`, `test/cli/edge.test.ts`, `test/unit/living-privacy.test.ts` (the app's copy of the
 table of who is living, `../strom-beta/test/fixtures/living-rule-cases.json`).
 
-## Elsewhere, not on a Mac either (4)
+## Elsewhere, not on a Mac either (1)
 
-- `test/unit/beta-commit.test.ts` (3): skipped on the branch `beta`, whose tree already has the beta's agents' text;
-  they run on `main`.
 - `test/unit/runsync.test.ts` (1): Windows only.

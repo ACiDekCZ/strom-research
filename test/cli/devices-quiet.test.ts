@@ -95,7 +95,7 @@ test("the catalogs of texts offer the devices only by the texts of their own key
     assert.match(section, /devices\.mode off/u, f);
     assert.doesNotMatch(section, /beta/iu, f);
     // on the branch beta the section opens with the note of the betas so far (scripts/beta-commit.ts): no point of it —
-    // the text of main, of the branch beta (its note already there) and of the next beta's commit (a second note on it)
+    // the text of main, of the branch beta (its note already there) and of the next beta's commit (its own note in place of it)
     const note = CHANGELOGS.find(([name]) => name === f)?.[1];
     if (note) {
       const beta = betaChangelog(text, f, note, "1.38.0-beta.9");
