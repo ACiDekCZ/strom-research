@@ -61,6 +61,8 @@ Před ručním posláním ukáže aplikace seznam **Co se pošle**: změněné o
 souřadnicemi a varianty příjmení. Každá skupina má vlastní oddíl. Po zápisu ukáže stejným způsobem **Co se zapsalo**
 s oddíly **Zapsáno** a **Nezapsáno**.
 
+- **Každé smazání jmenovitě (aplikace novější než 3.40.0):** i odebraný soubor, dům, seznam a pohled (oddíly **Domy ·
+  N**, **Seznamy a pohledy · N**). Osoba sloučená s jinou má „sloučeno s: …“.
 - **Hranice:** když přesný seznam nejde spočítat, pošle se strom, jak je, a výzkum zapíše jen rozdíly.
 - **Platí od:** aplikace 3.14.0
 - **Od aplikace 3.32.0 (výzkum 1.37.0):** poslání říká, ze kterého prohlížeče přišlo: trvalé náhodné id uložené
@@ -69,8 +71,12 @@ s oddíly **Zapsáno** a **Nezapsáno**.
   prohlížeče má za sebou „z Chrome · Mac“; vrácené poslání z jiného prohlížeče řekne „Posláno z Chrome · Mac.“. Prohlížeč bez
   jména zastoupí prvních 8 znaků jeho id. Se starším výzkumem se vše čte jako dosud.
 
-<!-- zdroj: 3.32.0: app:src/device-client.ts (DEVICE_ID_KEY strom-device-id, browserOf, systemOf, deviceNameOf „Chrome · Mac“), src/research-link.ts:5883-5957 1 _STROM_CLIENT / 2 NAME jen při poslání do mostu, src/conflict-devices.ts otherDeviceWords, deviceWords (ID_SHOWN 8), src/ui/research-ui.ts:838-842, src/ui/research-sync-ui.ts:3556-3560 · strings.ts research.fromDevice, research.sentFromDevice · research:3856505e src/core/sync.ts _STROM_CLIENT · spec 094 K2.4 -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 strings.ts againSection, sectionHouses, sectionLists, mergedInto, asksSection · 3.32.0: app:src/device-client.ts (DEVICE_ID_KEY strom-device-id, browserOf, systemOf, deviceNameOf „Chrome · Mac“), src/research-link.ts:5883-5957 1 _STROM_CLIENT / 2 NAME jen při poslání do mostu, src/conflict-devices.ts otherDeviceWords, deviceWords (ID_SHOWN 8), src/ui/research-ui.ts:838-842, src/ui/research-sync-ui.ts:3556-3560 · strings.ts research.fromDevice, research.sentFromDevice · research:3856505e src/core/sync.ts _STROM_CLIENT · spec 094 K2.4 -->
 <!-- zdroj: app:strings.ts changes.willSendTitle, changes.kind*, changes.inexact, changes.writtenSection, changes.notWrittenSection · CHANGELOG.cs.md 3.14.0 -->
+- **Výzkum novější než 1.45.0 (aplikace novější než 3.40.0):** oddíl **Dříve nezapsané, pošle se znovu · N** ukáže
+  změny, které výzkum z dřívějšího odeslání nezapsal: osobu, údaj a důvod. Počítají se i do čísla u tlačítka
+  **Odeslat**, a dokud trvají, aplikace neřekne, že je vše v souladu. Věc mezitím znovu upravená má jen svůj běžný
+  řádek. Po zápisu přibude oddíl **Čeká na rozhodnutí · N**.
 
 <a id="S2.2.2"></a>
 ### S2.2.2 Folium, snímek a signatura z aplikace
@@ -227,7 +233,8 @@ Hlavní citaci ([A3.2.2](A3-evidence-in-the-app.md#A3.2.2)) a citaci odebranou o
     kterou agent přidal později, zůstane.
 - **Hranice:**
   - odebrání výzkum bere jen ze souboru GEDCOM, který aplikace posílá přes most, a jen u narození, úmrtí, událostí
-    osoby, sňatku, událostí páru a rozvodu. Citace osoby, jména a rodiny se z aplikace neodebírají;
+    osoby, sňatku, událostí páru a rozvodu. Na odebranou citaci osoby, jména nebo páru se výzkum novější než 1.45.0
+    vždy zeptá ([S2.6](#S2.6)), starší ji ponechá;
   - chybí-li v souboru celý pramen, nic se neodebere: pramen zůstane ve výzkumu i s citacemi a maže se ve výzkumu;
   - aplikace, která odebrání ještě neposílá, nic neodebere; citace ve výzkumu zůstane;
   - ze souboru JSON aplikace výzkum čte hlavní citaci (od verze dat 21), odebrání ne;
@@ -331,22 +338,22 @@ Nic se nemaže natrvalo: předchozí znění zůstane v historii a jde vrátit.
 
 - **Hlídá kód:**
   - **změněno na obou stranách:** co výzkum od předání změnil, se nestáhne ani nepřepíše. Přepsaná poznámka,
-    vyprávění, autor nebo archiv pramene jsou pak volba ve výzkumu; odebrané se jen nahlásí s příkazem, kterým to
-    jde ve výzkumu odebrat (`strom note retract …`, `strom name retract …`, `strom story retract …`,
+    vyprávění, autor nebo archiv pramene jsou pak volba ve výzkumu; na odebrané se výzkum zeptá ([S2.6](#S2.6)); ve
+    výzkumu to jde odebrat i příkazem (`strom note retract …`, `strom name retract …`, `strom story retract …`,
     `strom input edit I… --title ""`);
   - **bez stavu, ze kterého odeslání vychází** (starší výzkum, první odeslání): nic se nestáhne, jen nahlásí; přepsané
     vyprávění, autor a archiv pramene jsou volba ve výzkumu;
-  - jméno ze záznamu zůstává a nahlásí se. Přepis a strana pramene odebrané v aplikaci se jen nahlásí se
-    `strom source show`: slova záznamu odeslání nikdy nestáhne;
+  - na jméno ze záznamu, přepis a stranu pramene odebrané v aplikaci se výzkum zeptá: slova záznamu odeslání samo
+    nikdy nestáhne;
   - za úpravu se nepočítá poznámka zkrácená aplikací ani poznámka narození, kterou aplikace drží v poznámce osoby.
     Soubor aplikace, který nenese datum žádného materiálu (třeba poslaný ručně přes `strom sync`), žádné datum
     materiálu neodebere;
   - odeslání, ve kterém něco chybí a výzkum to nestáhl, nikdy neřekne „nic nového“: řekne počet nezapsaných změn
-    a příkaz. Nezměněný strom je 0 změn bez hlášky;
+    s důvodem a počet otázek. Nezměněný strom je 0 změn bez hlášky;
   - **synchronizace spuštěná agentem** poznámku události, poznámku účastníka ani další jméno uživatele nestáhne
-    a nepřepíše, jen to řekne. Vyprávění, které přinese soubor, zapíše jako koncept ke schválení člověkem
-    ([R6.3.2](R6-awaiting-action.md#R6.3.2)); náhled to řekne předem („zapíše se jako koncept příběhu – schválí ho
-    uživatel“).
+    a nepřepíše: na odebrané se zeptá člověka, přepsané jen řekne. Vyprávění, které přinese soubor, zapíše jako
+    koncept ke schválení člověkem ([R6.3.2](R6-awaiting-action.md#R6.3.2)); náhled to řekne předem („zapíše se jako
+    koncept příběhu – schválí ho uživatel“).
 - **Pramen má autora:** `strom source add|edit --author "…"` (prázdný ho smaže), `strom source show`; export ho nese
   jako autora pramene. Z aplikace ho výzkum čte z pole autora, nebo z řádku poznámky pramene „Autor: …“.
 - **V aplikaci:** nezapsaná změna v **Co se zapsalo** ([S2.5.1](#S2.5.1)) řekne, čeho se týká: **Vyprávění**,
@@ -354,9 +361,10 @@ Nic se nemaže natrvalo: předchozí znění zůstane v historii a jde vrátit.
 - **Ovládání:** terminál: `strom note restore`, `strom name restore`, `strom story restore P…`,
   `strom story show P… --history`, `strom person show P…` (vyprávění osoby), `strom sync undo I…`. Aplikace: jen
   odeslání.
-- **Platí od:** výzkum 1.44.0; druh údaje u nezapsané změny od aplikace 3.39.0
+- **Platí od:** výzkum 1.44.0; otázka na odebrané ve výzkumu novějším než 1.45.0 (do té doby se jen nahlásilo); druh
+  údaje u nezapsané změny od aplikace 3.39.0
 
-<!-- zdroj: research:d2c532b8 (hláška místo „nic nového“), 54b21fae, 76d6d840 (poznámka osoby a páru), 2aecce96 (starší kopie bez _STROM_HEAD), 6bbfc776 (poznámka faktu a účastníka, další jméno, přepis a strana pramene), 10f73327 (agentův sync: poznámka faktu, účastníka, jméno uživatele jen sync.origin), f2c08123, 6902b7ed (materiály, datum jen s daty souborů), 1735c17a (vyprávění: story restore|retract, story show --history, person show), 234da68c (autor a archiv pramene, source add|edit --author, AUTH, řádek „Author|Autor:“), f6279a60, fc6a7170 (agentův sync: vyprávění jako koncept, náhled) · src/core/sync.ts storyDiff, notesDiff, mediaGone · assets/lang/cs.json ui.sync.do.story.draft · app:9d01c92f strings.ts sync.nwWhat · CHANGELOG.cs.md 1.44.0 · dirigent:spec/195 -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 · research:d2c532b8 (hláška místo „nic nového“), 54b21fae, 76d6d840 (poznámka osoby a páru), 2aecce96 (starší kopie bez _STROM_HEAD), 6bbfc776 (poznámka faktu a účastníka, další jméno, přepis a strana pramene), 10f73327 (agentův sync: poznámka faktu, účastníka, jméno uživatele jen sync.origin), f2c08123, 6902b7ed (materiály, datum jen s daty souborů), 1735c17a (vyprávění: story restore|retract, story show --history, person show), 234da68c (autor a archiv pramene, source add|edit --author, AUTH, řádek „Author|Autor:“), f6279a60, fc6a7170 (agentův sync: vyprávění jako koncept, náhled) · src/core/sync.ts storyDiff, notesDiff, mediaGone · assets/lang/cs.json ui.sync.do.story.draft · app:9d01c92f strings.ts sync.nwWhat · CHANGELOG.cs.md 1.44.0 · dirigent:spec/195 -->
 
 <a id="S2.4"></a>
 ## S2.4 Archiv Stromu a výzkum bez agenta
@@ -424,11 +432,14 @@ s důvodem jejími slovy.
 |---|---|
 | starší aplikace, která odebrání citace neposílá | citace ve výzkumu zůstává: tato verze aplikace odebrání ještě neposílá |
 | v souboru chybí celý pramen | pramen zůstává ve výzkumu i s citacemi; pramen se maže ve výzkumu |
-| pramen zmizel z celé osoby nebo rodiny | citace osoby, jména nebo rodiny se z aplikace neodebírají |
+| pramen zmizel z celé osoby nebo rodiny | citace ve výzkumu zůstává; odebrat ji jde tam |
 | hlavní citace u citace, kterou výzkum nepřidal | hlavní citace nenastavena: výzkum tuto citaci nepřevzal |
 | údaj se nespároval | výzkum tento fakt nenašel (změnilo se datum nebo druh) |
 | výzkum údaj mezitím stáhl | výzkum tento fakt mezitím stáhl; do aplikace se už nevrátí |
-| v souboru chybí osoba, údaj, jméno, dítě nebo partner | v souboru chybí; výzkum nemaže, jen hlásí |
+| v souboru chybí osoba, údaj, jméno, dítě nebo partner a výzkum to neodvolal ([S2.6](#S2.6)) | odebráno tady, ve výzkumu zůstává: toto okno údaj nemělo, nebo výzkum tento druh neodebírá |
+| osoba sloučená v aplikaci s jinou | osoba je tady sloučená s jinou; ve výzkumu jsou zatím dvě |
+| osoba odebraná mezitím jinde | osoba byla mezitím odebrána jinde; po načtení výzkumu zmizí i zde |
+| svědci páru, u kterého výzkum svatbu nemá | svědci nezapsáni: výzkum u tohoto páru svatbu nemá |
 | na totéž už čeká rozpor | na totéž už čeká otevřený rozpor |
 | pozdější poslání z jiného okna | pozdější poslání z jiného okna fakt změnilo; tato kopie je starší |
 | potvrzení údaje, který výzkum mezitím změnil | potvrzení nepřevzato: výzkum fakt mezitím změnil |
@@ -450,6 +461,9 @@ s důvodem jejími slovy.
   nevrátí)“.
 - Řádek nové citace, kterou výzkum nepřevzal, uvádí všechny citované prameny, které strom má, i pramen v aplikaci
   nový.
+- Co výzkum nezapsal, zkusí se s dalším odesláním znovu ([S2.2.1](#S2.2.1)) a důvod se řekne pokaždé. Kolik smazání
+  výzkum převzal, na kolik se ptá a kolik jich ponechal, řekne **Odvoláno ve výzkumu: N**, **Čeká na rozhodnutí: N**
+  a **Ponecháno ve výzkumu podle dřívějšího rozhodnutí: N**.
 - Pozdější stav výzkumu doplní tentýž seznam bez hlášky.
 - **Čeho se změna týká:** od aplikace 3.39.0 řádek nezapsané změny pojmenuje i vyprávění, autora pramene, archiv
   pramene a údaje přílohy ([S2.3.4](#S2.3.4)).
@@ -459,32 +473,48 @@ s důvodem jejími slovy.
 - **Hranice:** výzkum bez kódů se chová jako dřív: poslání, ze kterého nic nepřevzal, hlásí „Výzkum z tohoto
   poslání nic nového nepřevzal.“ Důvody u citací (první tři řádky tabulky) posílá výzkum jen aplikaci, která hlavní
   citaci čte; starší aplikace je nedostane.
-- **Platí od:** aplikace 3.29.0 s výzkumem 1.34.0; seznamy osob a pohledy tabulky aplikace 3.37.0 s výzkumem 1.42.0
+- **Platí od:** aplikace 3.29.0 s výzkumem 1.34.0; seznamy osob a pohledy tabulky aplikace 3.37.0 s výzkumem 1.42.0;
+  důvody a počty u smazání aplikace novější než 3.40.0 s výzkumem novějším než 1.45.0
 
-<!-- zdroj: app:42743a55 src/ui/research-changes-ui.ts nwAppRecordRow · strings.ts sync.nw.app.unreadable, app.tooLarge, typeList, typeView · research:9e415881, 1d553cdc src/core/apprecords.ts notWritten app.unreadable, app.tooLarge -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 strings.ts notWrittenGone, person.merged, witness.noMarriage, cite.notCarried, asksToDecide, goneRemovedN, goneKeptN · app:42743a55 src/ui/research-changes-ui.ts nwAppRecordRow · strings.ts sync.nw.app.unreadable, app.tooLarge, typeList, typeView · research:9e415881, 1d553cdc src/core/apprecords.ts notWritten app.unreadable, app.tooLarge -->
 <!-- zdroj: app:1e10a1dd src/ui/research-sync-ui.ts:1985-2005 (SYNC_NW_CODES_FEATURE, notTakenToast, nothingTakenToast), :2849 notTakenTitle · src/ui/research-changes-ui.ts nwReason, NW_TODAY_WHY · strings.ts sync.notTakenToast, notTakenTitle, nw.*, nwUnknown, nothingTakenToast · research:355df0a5 src/core/sync.ts notWritten codes, skipped codes, /status sends[].notWritten (nejvýš 50) · ZADANI_VYZKUM_hlavni-citace.md V4, V5 · spec 095 K3.4 · event.retracted: app:bcf456ee strings.ts sync.nw.event.retracted (notWritten i skipped), src/ui/research-changes-ui.ts nwRowParts more (cites) · research:4a5887dc src/core/sync.ts retractedDiff (code event.retracted: fact.uncite, fact.main, fact.cite s cites, fact.note, fact.detail, fact.confirm), cli/ui.ts + cs/de/pl.json ui.sync.do.event.retracted · prace/1115-vyzkum-095-retract -->
 
 <a id="S2.6"></a>
 ## S2.6 Osoba odebraná v aplikaci
 
-Výzkum s agentem osobu ani údaj, které v aplikaci zmizely, sám nesmaže. Odstranění si jen poznamená a aplikace
-u nezapsaných úprav uvede: „odstraněno jen tady: výzkum si odstranění poznamenal, ale sám nic nemaže; smazat se
-dá ve výzkumu“. Archiv Stromu odebrání zrcadlí ([S2.4](#S2.4)). Poznámky, další jména, vyprávění, údaje
-materiálů a autora a archiv pramene odebrané v aplikaci výzkum od verze 1.44.0 stáhne s historií
-([S2.3.4](#S2.3.4)).
+Co se v aplikaci smaže, přenese se s dalším odesláním do výzkumu: osoba, údaj, jeho podrobnost, účastník, dítě,
+partner, pár, další jméno, poznámka i vyprávění. Výzkum to odvolá a v historii ponechá i s důvodem; natrvalo nezmizí
+nic a odeslání jde vrátit (`strom sync undo`). Kde údaj dokládá záznam nebo není jisté, že smazání platí, výzkum se
+zeptá. Co neodvolal, aplikace jmenuje s důvodem ([S2.5.1](#S2.5.1)). Archiv Stromu odebrání zrcadlí ([S2.4](#S2.4)).
 
+- **Hlídá kód:** co výzkum se smazáním udělá:
+  - **odvolá ho sám**, když údaj nedokládá záznam, výzkum ho mezitím nezměnil a okno aplikace, které posílá, ho
+    prokazatelně mělo (byl ve verzi, ze které jeho data vycházejí);
+  - **zeptá se** v **Čeká na vyřízení** ([R5.6.1](R5-conflicts.md#R5.6.1)), když údaj dokládá záznam, když ho výzkum
+    mezitím změnil, nebo když není jisté, že ho okno mělo. Zeptá se i na každou osobu, když najednou zmizelo víc než
+    10 osob a zároveň víc než desetina stromu, a na každé smazání, když synchronizaci spustil agent. Přepis a stranu
+    pramene a citaci osoby, jména nebo páru nikdy neodebere bez otázky;
+  - **jen to nahlásí**, když okno údaj nikdy nemělo, soubor je jen část stromu, nebo odeslání nenese verzi, ze které
+    vychází.
+- Osoba sloučená v aplikaci s jinou není smazaná osoba; výzkum ji neodvolá.
+- Na totéž smazání se výzkum ptá jednou. Co se rozhodne ponechat, zůstane.
+- **Vrácení:** smazání vrácené v aplikaci přes **Zpět** a odeslané z okna, které o smazání ví, vrátí údaj i ve výzkumu
+  a čekající otázka se uzavře. Okno, které o smazání neví, odvolaný údaj nevrátí.
+- Co se smazalo dřív a ve výzkumu zůstalo, čeká v jedné položce ([R6.1](R6-awaiting-action.md#R6.1)).
 - **Hranice:** když jedno okno aplikace osobu odebere a jinde se mezitím upraví, výzkum se zeptá, zda osoba ve
   stromu zůstane ([R5.2](R5-conflicts.md#R5.2), bod 6). Aplikace ukáže jednu otázku na osobu:
   - **Odebráno v jiném okně:** **Vrátit do stromu**, nebo **Nechat odebranou**;
   - **Upraveno jinde:** **Odebrat ze stromu**, nebo **Nechat ve stromu**.
   Rozhodnutí potvrzuje výzkum. Pak aplikace načte jeho verzi.
-- **Platí od:** výzkum 1.0.0; otázka odebrané osoby od aplikace 3.16.0 (výzkum 1.20.0)
-- **Od aplikace 3.32.0:** totéž platí pro osoby z odvolaného sloučení stromů
-  ([A8.12](A8-merging-trees.md#A8.12)). Sloučení, které do výzkumu ještě neodešlo, se odvolá jen v aplikaci a výzkum
-  nedostane nic. Sloučení už odeslané aplikace odvolá hned a řekne, že výzkum osoby sám nesmaže; když zná zápis
-  výzkumu, který sloučení přinesl, dá krok v terminálu výzkumu `strom sync undo I…` s **Kopírovat**, jinak odkáže
-  sem. Do té doby výzkum při příští verzi osoby vrátí a aplikace je nabídne k odebrání
-  ([A8.13](A8-merging-trees.md#A8.13)).
+- **Platí od:** výzkum novější než 1.45.0 s aplikací novější než 3.40.0. Starší výzkum osobu ani údaj sám nesmaže, jen
+  si odstranění poznamená; poznámky, další jména, vyprávění, údaje materiálů a autora a archiv pramene stáhne od verze
+  1.44.0 ([S2.3.4](#S2.3.4)). Otázka odebrané osoby od aplikace 3.16.0 (výzkum 1.20.0)
+- **Od aplikace 3.32.0:** totéž platí pro osoby z odvolaného sloučení stromů ([A8.12](A8-merging-trees.md#A8.12)).
+  Sloučení, které do výzkumu ještě neodešlo, se odvolá jen v aplikaci a výzkum nedostane nic. Sloučení už odeslané
+  aplikace odvolá hned a co odebrala, přejde do výzkumu s dalším odesláním podle pravidel výše. Celé odeslání jde vzít
+  zpět i krokem v terminálu výzkumu `strom sync undo I…` s **Kopírovat**; když aplikace číslo toho odeslání nezná,
+  odkáže sem. U výzkumu 1.45.0 a staršího je ten krok potřeba: do té doby výzkum při příští verzi osoby vrátí
+  a aplikace je nabídne k odebrání ([A8.13](A8-merging-trees.md#A8.13)).
 - **Od výzkumu 1.39.0:** chybějící údaj se hlásí („… už v něm není — …“) jen tam, kde ho aplikace mohla poslat:
   - narození a bydliště osoby, které nemají datum, místo, hodnotu, příčinu, věk, dům, účastníky ani pramen
     (poznámka nanejvýš se stavem údaje), aplikace neposílá; jejich chybění se už nehlásí. Smrt bez ničeho a každý
@@ -493,7 +523,7 @@ materiálů a autora a archiv pramene odebrané v aplikaci výzkum od verze 1.44
     smazané absolvování;
   - hodnota bydliště páru, kterou aplikace drží v poznámce, se nepočítá za poznámku upravenou v aplikaci.
 
-<!-- zdroj: research:a164e67c, ca288746 src/core/sync.ts bareFact (BARE_DROPPED BIRT, RESI; ne rodina; STATUS_WORDS lead/possible), planned fact.gone !bareFact, kindOf GRAD → EDUC, snapshotOfTree coupleResi · assets/lang/cs.json ui.sync.fact.gone · test/cli/sync-bare-facts.test.ts · CHANGELOG.md 1.39.0 „Sending the tree from the Strom app“ -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 src/deleted-things.ts · research:a164e67c, ca288746 src/core/sync.ts bareFact (BARE_DROPPED BIRT, RESI; ne rodina; STATUS_WORDS lead/possible), planned fact.gone !bareFact, kindOf GRAD → EDUC, snapshotOfTree coupleResi · assets/lang/cs.json ui.sync.fact.gone · test/cli/sync-bare-facts.test.ts · CHANGELOG.md 1.39.0 „Sending the tree from the Strom app“ · app:7508fd23 src/merge/undo-view.ts undoResearchView (deletionsGo: resSentGoes, resUndoStepChoice; jinak resSent, resUndoStep, resComesBack), src/ui/deleted-things-ui.ts deletionsTakenByResearch (sync.deleted) -->
 <!-- zdroj: research:src/core/sync.ts (v1.25.2) :1-19 „What the app no longer has is only reported“, gone :2355 · app:src/ui/research-removed-ui.ts :1-14 · strings.ts sync.notWrittenReport, conflict.person.* · CHANGELOG.cs.md 3.16.0 · 3.32.0: app:debf50cc src/ui/merge-history-ui.ts (resSent, resUndoStep / resUndoHelp), undoResearchStep (jen záznam I\d+), src/help/topics.ts:38 HELP_LINKS.mergeUndoResearch = 'S2.6' · strings.ts mergeWizard.resSent, resUndoStep, resUndoHelp, resUndoHelpLink, resComesBack, copy · research:src/commands/sync.ts:627 sync undo · spec 134 K9.3 -->
 
 <a id="S2.6.1"></a>
@@ -579,3 +609,5 @@ změní nebo zmizí.
   ([A10.7](A10-shared-events.md#A10.7)). Seznam ho už neukazuje přeškrtnuté a tatáž verze se načte bez dotazu.
 
 <!-- zdroj: app:src/ui/research-load-ui.ts askResearchLoad (ROWS_SHOWN 8, overwrite: sendMode off nebo nezapsané z posledního poslání → loadOverwrite + research.openCopy), src/ui/research-ui.ts:2377 · 03352a9c src/line-diff.ts diffLines (LCS po řádcích, mezery na konci a CRLF nejsou změna), research-load-ui.ts notes · strings.ts sync.loadTitle, loadColChange, loadMore, loadAdded, loadBackupNote, loadOverwrite, loadOverNotWritten · CHANGELOG.cs.md 3.29.0 „Načíst verzi výzkumu?“ · v3.9.0 (loadColChange) · 3.31.0: app:2e68d373 src/research-changes.ts placeNumberAdded, pageMoved, diffValues numbersAdded; src/ui/research-load-ui.ts (věta pod seznamem, nepočítá se); strings.ts sync.loadImageNumbers, loadFolioNumbers · CHANGELOG.cs.md 3.31.0 „Načtení verze výzkumu“ · 3.32.0: app:1319a508 src/ged-parser.ts (EVEN / TYPE Sčítání lidu → census), src/research-changes.ts pairEvents · dirigent:K052 -->
+- **Od aplikace novější než 3.40.0:** dialog vyjmenuje i to, co je smazané jen tady: „Smazáno tady, výzkum to
+  ponechal: načtením se vrátí.“

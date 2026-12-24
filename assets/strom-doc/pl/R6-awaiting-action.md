@@ -22,7 +22,20 @@ tylko w nim. Lista jest za każdym razem obliczana z badania, nic się do niej n
   Na człowieka czeka tylko skan, który przeglądarka zatrzymała, i zapisywanie, którego sesja skończyła się w połowie
   ([R6.2.1](#R6.2.1)). Wcześniej zapisane oczekiwania pokazują się tak same.
 
-<!-- zdroj: research:src/core/waiting.ts:1-12, waitingFor :303-460 (filtr :321), actsAsArchive (v1.15.0) · src/cli/menu.ts:234, :379 · CHANGELOG.cs.md 1.14.0 · app:src/ui/research-overview-ui.ts research.waiting · 1.37.0: research:81de7cdb src/core/waiting.ts savedByAgentNow (ne ve waitingFor ani v počtech; zadržený snímek a sezení, které už úkol nedrží, čekají na člověka), src/core/ownsave.ts agentSaveWait · aae8f1aa src/cli/menu-waiting.ts (terminál Co čeká bez snímků, které ukládá agent) · 1c8a4380 (vlastní čekání agenta na snímek je hned člověka) -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 src/ui/waiting-deleted-ui.ts, strings.ts deletedAsk · src/commands/sync.ts sync deleted · research:src/core/waiting.ts:1-12, waitingFor :303-460 (filtr :321), actsAsArchive (v1.15.0) · src/cli/menu.ts:234, :379 · CHANGELOG.cs.md 1.14.0 · app:src/ui/research-overview-ui.ts research.waiting · 1.37.0: research:81de7cdb src/core/waiting.ts savedByAgentNow (ne ve waitingFor ani v počtech; zadržený snímek a sezení, které už úkol nedrží, čekají na člověka), src/core/ownsave.ts agentSaveWait · aae8f1aa src/cli/menu-waiting.ts (terminál Co čeká bez snímků, které ukládá agent) · 1c8a4380 (vlastní čekání agenta na snímek je hned člověka) -->
+- **Badanie nowsze niż 1.45.0 (aplikacja nowsza niż 3.40.0):** to, co wcześniej usunięto w aplikacji, co badanie tylko
+  odnotowało i nadal ma, czeka w jednej pozycji **Usunięte w aplikacji, w badaniu pozostaje: N** (w terminalu „N
+  danych usuniętych wcześniej w aplikacji Strom i nadal w badaniu – wycofać czy zostawić?”):
+  - lista podaje osoby, dane, dzieci, partnerów, imiona i nazwiska, notatki i opowieści, przy każdym dzień wysłania
+    i to, czy dokumentuje to akt. Jest kompletna; aplikacja pokazuje pierwszych 50 i **Pokaż wszystkie (N)**. Pod nią
+    jest liczba dalszych niezapisanych zmian z tych samych wysłań, przy których nie da się już ustalić, czego
+    dotyczyły;
+  - z góry nic nie jest zaznaczone. **Odwołaj zaznaczone** wycofuje zaznaczone, pozostałe zostają w badaniu i badanie
+    nie pyta o nie ponownie. **Zachowaj wszystko** zachowuje wszystko. Jedno i drugie cofa **Cofnij**;
+  - tego, co w międzyczasie wycofano, przywrócono w aplikacji lub już rozstrzygnięto, na liście nie ma. Archiwum Strom
+    tej pozycji nie ma;
+  - terminal: **Co czeka** → pozycja albo `strom sync deleted`, `--take <klucz>`, `--keep`, `--undo`. Decyduje
+    człowiek, nigdy agent.
 
 <a id="R6.1.1"></a>
 ### R6.1.1 Liczba i co jest tylko w terminalu

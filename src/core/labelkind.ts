@@ -96,6 +96,28 @@ const APP_NOTED: Record<string, readonly string[]> = {
   SSN: ["Social security number", "Číslo pojištěnce", "Sozialversicherungsnummer", "Numer ubezpieczenia"],
   FACT: ["Fact", "Údaj", "Angabe", "Informacja"],
 };
+/**
+ * Of the facts it has fields for, what of them it has none for (its parser's factDetailField, compared with its 3.41.0
+ * kind by kind): said in the note of their owner as a line of its own ("Birth: Cause: …"), or left out — never sent back
+ * at the fact.
+ */
+const APP_LEAVES: Record<string, readonly string[]> = {
+  BIRT: ["value", "label", "cause", "note"],
+  DEAT: ["value", "label", "note"],
+  MARR: ["value", "label", "cause", "age", "note"],
+  DIV: ["value", "label", "cause", "age", "ages", "house", "note", "parts"],
+};
+/** A fact as the Strom app holds it: without what it keeps elsewhere or nowhere; undefined — the whole of it a line of a note. */
+export function heldByApp<T extends { kind: string }>(f: T): T | undefined {
+  if (Object.hasOwn(APP_NOTED, f.kind)) return undefined;
+  if (!Object.hasOwn(APP_LEAVES, f.kind)) return f;
+  return Object.fromEntries(Object.entries(f).filter(([k]) => !APP_LEAVES[f.kind]!.includes(k))) as T;
+}
+/** The app's words for a detail of a fact it says in a note (its gedcomNotes cause, address: en, cs, de, pl). */
+const DETAIL_LABELS: Record<string, "cause" | "house"> = Object.fromEntries([
+  ...["Cause", "Příčina", "Ursache", "Przyczyna"].map((w) => [fold(w), "cause"]),
+  ...["Address", "Adresa", "Adresse", "Adres"].map((w) => [fold(w), "house"]),
+]);
 const NOTED_LABELS = new Map(Object.entries(APP_NOTED).flatMap(([kind, words]) => words.map((w) => [fold(w), kind] as const)));
 
 /** The words of a date's months and of what stands before it, as the app writes them (en, cs, de, pl) and GEDCOM does. */
@@ -126,24 +148,38 @@ function dateSaid(text: string, strict: boolean): string | undefined {
 /**
  * Whether a line of a note is what the Strom app made of one of these facts it has no field for (APP_NOTED): its name in
  * any of the app's languages, then nothing but what the fact says — its value, note, date, place. The last line of such
- * a fact's longer note, its date and place behind it, too. A word or a day more, or another one: the user's line.
+ * a fact's longer note, its date and place behind it, too; and a detail it has no field for at its fact (APP_LEAVES:
+ * "Birth: Cause: typhus"). A word or a day more, or another one: the user's line.
  */
 export function appNotedLine(given: readonly { kind: string; date?: string | undefined }[]): (line: string) => boolean {
   const facts = given as readonly { kind: string; date?: string | undefined; [k: string]: unknown }[];
   const noted = facts.filter((f) => Object.hasOwn(APP_NOTED, f.kind));
-  if (!noted.length) return () => false;
   const key = (t: string) => t.normalize("NFC").replace(/\s+/g, " ").trim();
+  // (a house's number goes to the app with its word: "čp. 14")
+  const words = (f: { [k: string]: unknown }, k: string): string[] => {
+    const v = f[k];
+    if (typeof v !== "string") return [];
+    return [v, ...(k === "house" ? Object.keys(LABELS).map((l) => `${labels(l)("house")} ${v}`) : [])];
+  };
+  const left = new Set(facts.flatMap((f) => (["cause", "house"] as const).filter((k) => APP_LEAVES[f.kind]?.includes(k)).flatMap((k) => words(f, k).map((v) => `${k} ${key(v)}`))));
+  const detail = (l: string) => {
+    const m = /^(?:[^:]{1,30}: )?([^:]{1,30}): (.+)$/u.exec(l);
+    const what = m ? DETAIL_LABELS[fold(m[1])] : undefined;
+    return !!what && left.has(`${what} ${m![2]}`);
+  };
+  if (!noted.length) return left.size ? (line) => detail(key(line)) : () => false;
   const known = noted.map((f) => ({
     kind: f.kind,
     date: f.date ? dateSaid(f.date.replace(/@#[^@]*@/gu, " "), false) : undefined,
-    said: new Set(["value", "label", "place", "house", "cause", "age", "note"].flatMap((k) => (typeof f[k] === "string" ? [...(f[k] as string).split("\n"), f[k] as string] : [])).map(key).filter(Boolean)),
+    said: new Set(["value", "label", "place", "house", "cause", "age", "note"].flatMap((k) => words(f, k).flatMap((v) => [...v.split("\n"), v])).map(key).filter(Boolean)),
     note: new Set((typeof f.note === "string" ? f.note.split("\n") : []).map(key).filter(Boolean)),
   }));
   return (line) => {
     const l = key(line);
+    if (left.size && detail(l)) return true;
     const m = /^([^:]{1,60})(?:: ?(.*))?$/u.exec(l);
     const kind = m ? NOTED_LABELS.get(fold(m[1])) : undefined;
-    const says = (x: (typeof known)[number], text: string) => x.said.has(text) || text.split(" · ").every((p) => x.said.has(p) || (!!x.date && dateSaid(p, true) === x.date));
+    const says = (x: (typeof known)[number], text: string) => x.said.has(text) || text.split(" · ").every((p) => p === "Y" || x.said.has(p) || (!!x.date && dateSaid(p, true) === x.date));
     if (kind && known.some((x) => x.kind === kind && (!m![2] || says(x, m![2])))) return true;
     return known.some((x) => x.note.has(l.split(" · ")[0]!) && says(x, l));
   };

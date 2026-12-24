@@ -65,6 +65,8 @@ death, marriage, event, godparents, witnesses), changed sources with the places 
 with new coordinates and surname variants. Each group has its own section. After writing it shows in the same way
 **What was written** with the sections **Written** and **Not written**.
 
+- **Every deletion by name (an app newer than 3.40.0):** a removed file, house, list and view too (sections **Houses ·
+  N**, **Lists and views · N**). A person merged with another has "merged with …".
 - **Limits:** when the exact list cannot be computed, the tree is sent as it is and the research writes only the
   differences.
 - **Since:** app 3.14.0
@@ -75,8 +77,13 @@ with new coordinates and surname variants. Each group has its own section. After
   says "Sent from Chrome · Mac.". A browser without a name is stood for by the first 8 characters of its id. With an
   older research everything reads as before.
 
-<!-- zdroj: 3.32.0: app:src/device-client.ts (DEVICE_ID_KEY strom-device-id, browserOf, systemOf, deviceNameOf „Chrome · Mac“), src/research-link.ts:5883-5957 1 _STROM_CLIENT / 2 NAME jen při poslání do mostu, src/conflict-devices.ts otherDeviceWords, deviceWords (ID_SHOWN 8), src/ui/research-ui.ts:838-842, src/ui/research-sync-ui.ts:3556-3560 · strings.ts research.fromDevice, research.sentFromDevice · research:3856505e src/core/sync.ts _STROM_CLIENT · spec 094 K2.4 -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 strings.ts againSection, sectionHouses, sectionLists, mergedInto, asksSection · 3.32.0: app:src/device-client.ts (DEVICE_ID_KEY strom-device-id, browserOf, systemOf, deviceNameOf „Chrome · Mac“), src/research-link.ts:5883-5957 1 _STROM_CLIENT / 2 NAME jen při poslání do mostu, src/conflict-devices.ts otherDeviceWords, deviceWords (ID_SHOWN 8), src/ui/research-ui.ts:838-842, src/ui/research-sync-ui.ts:3556-3560 · strings.ts research.fromDevice, research.sentFromDevice · research:3856505e src/core/sync.ts _STROM_CLIENT · spec 094 K2.4 -->
 <!-- zdroj: app:strings.ts changes.willSendTitle, changes.kind*, changes.inexact, changes.writtenSection, changes.notWrittenSection · CHANGELOG.cs.md 3.14.0 -->
+- **A research newer than 1.45.0 (an app newer than 3.40.0):** the section **Not written before, sent again · N**
+  shows the changes the research did not write from an earlier send: the person, the fact and the reason. They count
+  in the number at the button **Send** too, and as long as they last the app does not say that all is in agreement. A
+  thing edited again meanwhile has only its ordinary row. After writing there is also the section **Waiting for a
+  decision · N**.
 
 <a id="S2.2.2"></a>
 ### S2.2.2 Folio, image and call number from the app
@@ -251,9 +258,9 @@ research's history says who and when.
   - only a citation the fact had in the research version the app's file comes from is removed. A citation of the
     same source that the agent added later stays.
 - **Limits:**
-  - the research takes a removal only from the GEDCOM file the app sends through the bridge, and only at a birth,
-    a death, a person's events, a marriage, a couple's events and a divorce. Citations of a person, a name and
-    a family are not removed from the app;
+  - the research takes a removal only from the GEDCOM file the app sends through the bridge, and only at a birth, a
+    death, a person's events, a marriage, a couple's events and a divorce. About a removed citation of a person, a
+    name or a couple a research newer than 1.45.0 always asks ([S2.6](#S2.6)), an older one keeps it;
   - when the whole source is missing in the file, nothing is removed: the source stays in the research with its
     citations and is deleted in the research;
   - an app that does not send removals yet removes nothing; the citation stays in the research;
@@ -367,22 +374,23 @@ brought back.
 
 - **Enforced by the code:**
   - **changed on both sides:** what the research changed since the handover is neither retracted nor rewritten. A
-    rewritten note, story, author or archive of a source is then a choice in the research; what was removed is only
-    reported, with the command that removes it in the research (`strom note retract …`, `strom name retract …`,
-    `strom story retract …`, `strom input edit I… --title ""`);
+    rewritten note, story, author or archive of a source is then a choice in the research; about what was removed the
+    research asks ([S2.6](#S2.6)); in the research a command removes it too (`strom note retract …`,
+    `strom name retract …`, `strom story retract …`, `strom input edit I… --title ""`);
   - **without the state the send starts from** (an older research, the first send): nothing is retracted, it is only
     reported; a rewritten story, author and archive of a source are a choice in the research;
-  - a name from a record stays and is reported. A transcription and a page of a source removed in the app are only
-    reported, with `strom source show`: a send never retracts the words of a record;
+  - about a name from a record, a transcription and a page of a source removed in the app the research asks: a send
+    never retracts the words of a record by itself;
   - a note the app shortened and the birth note the app keeps in the person's note do not count as an edit. A file
     of the app that carries the date of no material (sent by hand through `strom sync`, say) removes no date of a
     material;
   - a send in which something is missing and the research did not retract it never says "nothing new": it says the
-    number of changes not written and the command. An unchanged tree is 0 changes with no message;
+    number of changes not written with the reason and the number of questions. An unchanged tree is 0 changes with no
+    message;
   - **a sync started by the agent** neither retracts nor rewrites the note of an event, the note of a participant or
-    the user's further name, it only says so. A story the file brings it writes as a draft for a person to approve
-    ([R6.3.2](R6-awaiting-action.md#R6.3.2)); the preview says so first ("written as a draft of the story — the user
-    approves it").
+    the user's further name: about what was removed it asks a person, what was rewritten it only says. A story the
+    file brings it writes as a draft for a person to approve ([R6.3.2](R6-awaiting-action.md#R6.3.2)); the preview
+    says so first ("written as a draft of the story — the user approves it").
 - **A source has an author:** `strom source add|edit --author "…"` (empty deletes it), `strom source show`; the
   export carries it as the source's author. From the app the research reads it from the author field, or from the
   line "Author: …" of the source's note.
@@ -391,9 +399,10 @@ brought back.
 - **Controls:** terminal: `strom note restore`, `strom name restore`, `strom story restore P…`,
   `strom story show P… --history`, `strom person show P…` (the person's story), `strom sync undo I…`. App: only the
   send.
-- **Since:** research 1.44.0; what a change not written is about since app 3.39.0
+- **Since:** research 1.44.0; the question about what was removed in a research newer than 1.45.0 (until then it was
+  only reported); what a change not written is about since app 3.39.0
 
-<!-- zdroj: research:d2c532b8 (hláška místo „nic nového“), 54b21fae, 76d6d840 (poznámka osoby a páru), 2aecce96 (starší kopie bez _STROM_HEAD), 6bbfc776 (poznámka faktu a účastníka, další jméno, přepis a strana pramene), 10f73327 (agentův sync: poznámka faktu, účastníka, jméno uživatele jen sync.origin), f2c08123, 6902b7ed (materiály, datum jen s daty souborů), 1735c17a (vyprávění: story restore|retract, story show --history, person show), 234da68c (autor a archiv pramene, source add|edit --author, AUTH, řádek „Author|Autor:“), f6279a60, fc6a7170 (agentův sync: vyprávění jako koncept, náhled) · src/core/sync.ts storyDiff, notesDiff, mediaGone · assets/lang/cs.json ui.sync.do.story.draft · app:9d01c92f strings.ts sync.nwWhat · CHANGELOG.cs.md 1.44.0 · dirigent:spec/195 -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 · research:d2c532b8 (hláška místo „nic nového“), 54b21fae, 76d6d840 (poznámka osoby a páru), 2aecce96 (starší kopie bez _STROM_HEAD), 6bbfc776 (poznámka faktu a účastníka, další jméno, přepis a strana pramene), 10f73327 (agentův sync: poznámka faktu, účastníka, jméno uživatele jen sync.origin), f2c08123, 6902b7ed (materiály, datum jen s daty souborů), 1735c17a (vyprávění: story restore|retract, story show --history, person show), 234da68c (autor a archiv pramene, source add|edit --author, AUTH, řádek „Author|Autor:“), f6279a60, fc6a7170 (agentův sync: vyprávění jako koncept, náhled) · src/core/sync.ts storyDiff, notesDiff, mediaGone · assets/lang/cs.json ui.sync.do.story.draft · app:9d01c92f strings.ts sync.nwWhat · CHANGELOG.cs.md 1.44.0 · dirigent:spec/195 -->
 
 <a id="S2.4"></a>
 ## S2.4 A Strom archive and a research without an agent
@@ -464,11 +473,14 @@ such change, with the reason in the app's words.
 |---|---|
 | an older app that does not send removals of citations | citation kept in the research: this version of the app does not send removals yet |
 | the whole source is missing in the file | the source stays in the research with its citations; a source is deleted in the research |
-| the source disappeared from a whole person or family | citations of a person, a name or a family are not removed from the app |
+| the source disappeared from a whole person or family | the citation stays in the research; it can be taken off there |
 | a main citation at a citation the research did not add | main citation not set: the research did not take this citation |
 | the fact did not match | the research did not find this fact (its date or type changed) |
 | the research has taken the fact back since | the research has since withdrawn this fact; it will not come back to the app |
-| a person, fact, name, child or partner is missing in the file | missing in the file; the research deletes nothing, it only notes it |
+| a person, fact, name, child or partner is missing in the file and the research did not retract it ([S2.6](#S2.6)) | removed here; the research keeps it: this window never had it, or the research does not remove this kind |
+| a person merged with another in the app | the person was joined with another one here; in the research the two are still apart |
+| a person removed elsewhere meanwhile | removed elsewhere meanwhile; once the research is loaded, the person goes here too |
+| witnesses of a couple the research has no wedding of | witnesses not written: the research has no wedding of this couple |
 | a conflict already waits on the same thing | an open conflict on this is already waiting |
 | a later send from another window | a later send from another window changed the fact; this copy is older |
 | a confirmation of a fact the research changed meanwhile | confirmation not taken: the research changed the fact meanwhile |
@@ -490,6 +502,9 @@ such change, with the reason in the app's words.
   this fact back since (nothing of it comes back to the app)".
 - The line of a new citation the research did not take names every cited source the tree has, a source new in the
   app too.
+- What the research did not write is tried again with the next send ([S2.2.1](#S2.2.1)) and the reason is said each
+  time. How many deletions the research took, how many it asks about and how many it kept is said by **Removed in the
+  research: N**, **Waiting for a decision: N** and **Kept in the research by an earlier decision: N**.
 - A later state of the research fills in the same list without a message.
 - **What the change is about:** from app 3.39.0 the line of a change not taken also names a story, the author of a
   source, the archive of a source and the details of an attachment ([S2.3.4](#S2.3.4)).
@@ -500,33 +515,54 @@ such change, with the reason in the app's words.
 - **Limits:** a research without codes behaves as before: a send it took nothing from reports “The research took
   nothing new from this send.” The reasons at citations (the first three rows of the table) the research sends only
   to an app that reads the main citation; an older app does not get them.
-- **Since:** app 3.29.0 with research 1.34.0; lists of people and table views app 3.37.0 with research 1.42.0
+- **Since:** app 3.29.0 with research 1.34.0; lists of people and table views app 3.37.0 with research 1.42.0; the
+  reasons and numbers at deletions an app newer than 3.40.0 with a research newer than 1.45.0
 
-<!-- zdroj: app:42743a55 src/ui/research-changes-ui.ts nwAppRecordRow · strings.ts sync.nw.app.unreadable, app.tooLarge, typeList, typeView · research:9e415881, 1d553cdc src/core/apprecords.ts notWritten app.unreadable, app.tooLarge -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 strings.ts notWrittenGone, person.merged, witness.noMarriage, cite.notCarried, asksToDecide, goneRemovedN, goneKeptN · app:42743a55 src/ui/research-changes-ui.ts nwAppRecordRow · strings.ts sync.nw.app.unreadable, app.tooLarge, typeList, typeView · research:9e415881, 1d553cdc src/core/apprecords.ts notWritten app.unreadable, app.tooLarge -->
 <!-- zdroj: app:1e10a1dd src/ui/research-sync-ui.ts:1985-2005 (SYNC_NW_CODES_FEATURE, notTakenToast, nothingTakenToast), :2849 notTakenTitle · src/ui/research-changes-ui.ts nwReason, NW_TODAY_WHY · strings.ts sync.notTakenToast, notTakenTitle, nw.*, nwUnknown, nothingTakenToast · research:355df0a5 src/core/sync.ts notWritten codes, skipped codes, /status sends[].notWritten (nejvýš 50) · ZADANI_VYZKUM_hlavni-citace.md V4, V5 · spec 095 K3.4 · event.retracted: app:bcf456ee strings.ts sync.nw.event.retracted (notWritten i skipped), src/ui/research-changes-ui.ts nwRowParts more (cites) · research:4a5887dc src/core/sync.ts retractedDiff (code event.retracted: fact.uncite, fact.main, fact.cite s cites, fact.note, fact.detail, fact.confirm), cli/ui.ts + cs/de/pl.json ui.sync.do.event.retracted · prace/1115-vyzkum-095-retract -->
 
 <a id="S2.6"></a>
 ## S2.6 A person removed in the app
 
-A research with an agent does not delete by itself a person or a fact that disappeared in the app. It only notes the
-removal, and the app says at the unwritten edits: "removed here only: the research noted the removal but deletes
-nothing by itself; it can be deleted in the research". A Strom archive mirrors the removal ([S2.4](#S2.4)). From
-version 1.44.0 the research retracts, with their history, notes, further names, stories, details of materials and
-the author and archive of a source removed in the app ([S2.3.4](#S2.3.4)).
+What is deleted in the app goes to the research with the next send: a person, a fact, a detail of it, a participant, a
+child, a partner, a couple, a further name, a note, a story. The research retracts it and keeps it in the history with
+the reason; nothing disappears for good and the send can be undone (`strom sync undo`). Where a record documents the
+fact, or it is not certain that the deletion holds, the research asks. What it did not retract the app names with the
+reason ([S2.5.1](#S2.5.1)). A Strom archive mirrors the removal ([S2.4](#S2.4)).
 
+- **Enforced by the code:** what the research does with a deletion:
+  - **it retracts by itself** when no record documents the fact, the research has not changed it meanwhile and the
+    window of the app that sends surely had it (it was in the version its data start from);
+  - **it asks** in **Awaiting action** ([R5.6.1](R5-conflicts.md#R5.6.1)) when a record documents the fact, when the
+    research changed it meanwhile, or when it is not certain that the window had it. It also asks about each person
+    when more than 10 people and more than a tenth of the tree disappeared at once, and about every deletion when the
+    agent started the sync. A transcription and a page of a source and a citation of a person, a name or a couple it
+    never removes without asking;
+  - **it only reports** when the window never had the fact, the file is only a part of the tree, or the send does not
+    carry the version it starts from.
+- A person merged with another in the app is not a deleted person; the research does not retract them.
+- The research asks about the same deletion once. What is decided to be kept stays.
+- **Taking it back:** a deletion taken back in the app with **Undo** and sent from a window that knows of the deletion
+  brings the fact back in the research too, and a waiting question closes. A window that does not know of the deletion
+  does not bring the retracted fact back.
+- What was deleted earlier and stayed in the research waits in one item ([R6.1](R6-awaiting-action.md#R6.1)).
 - **Limits:** when one window of the app removes a person and the person is edited elsewhere meanwhile, the research
   asks whether the person stays in the tree ([R5.2](R5-conflicts.md#R5.2), point 6). The app shows one question per
   person:
   - **Removed in another window:** **Return to the tree**, or **Keep removed**;
   - **Edited elsewhere:** **Remove from the tree**, or **Keep in the tree**.
   The research confirms the decision. Then the app loads its version.
-- **Since:** research 1.0.0; the question about a removed person from app 3.16.0 (research 1.20.0)
-- **From app 3.32.0:** the same holds for the people of an undone merge of trees
-  ([A8.12](A8-merging-trees.md#A8.12)). A merge not yet sent to the research is undone only in the app, and the
-  research gets nothing. A merge already sent the app undoes at once and says that the research does not delete the
-  people by itself; when it knows the research's entry the merge brought, it gives a step in the research's terminal
-  `strom sync undo I…` with **Copy**, otherwise it points here. Until then the research brings the people back with
-  its next version and the app offers them for removal ([A8.13](A8-merging-trees.md#A8.13)).
+- **Since:** a research newer than 1.45.0 with an app newer than 3.40.0. An older research does not delete a person or
+  a fact by itself, it only notes the removal; notes, further names, stories, details of materials and the author and
+  archive of a source it retracts from version 1.44.0 ([S2.3.4](#S2.3.4)). The question about a removed person from
+  app 3.16.0 (research 1.20.0)
+- **From app 3.32.0:** the same holds for the people of an undone merge of trees ([A8.12](A8-merging-trees.md#A8.12)).
+  A merge not yet sent to the research is undone only in the app, and the research gets nothing. A merge already sent
+  the app undoes at once, and what it removed goes to the research with the next send by the rules above. The whole send
+  can also be taken back with a step in the research's terminal, `strom sync undo I…` with **Copy**; when the app does
+  not know the number of that send, it points here. With a research 1.45.0 or older that step is needed: until then the
+  research brings the people back with its next version and the app offers them for removal
+  ([A8.13](A8-merging-trees.md#A8.13)).
 - **From research 1.39.0:** a missing fact is reported („… no longer in it — …“) only where the app could have sent it:
   - a birth and a person's residence with no date, place, value, cause, age, house, participants or source (a note
     at most with the fact's status) the app does not send; their missing is no longer reported. A death of nothing
@@ -535,7 +571,7 @@ the author and archive of a source removed in the app ([S2.3.4](#S2.3.4)).
     deleted graduation;
   - the value of a couple's residence, which the app keeps in the note, does not count as a note edited in the app.
 
-<!-- zdroj: research:a164e67c, ca288746 src/core/sync.ts bareFact (BARE_DROPPED BIRT, RESI; ne rodina; STATUS_WORDS lead/possible), planned fact.gone !bareFact, kindOf GRAD → EDUC, snapshotOfTree coupleResi · assets/lang/cs.json ui.sync.fact.gone · test/cli/sync-bare-facts.test.ts · CHANGELOG.md 1.39.0 „Sending the tree from the Strom app“ -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 src/deleted-things.ts · research:a164e67c, ca288746 src/core/sync.ts bareFact (BARE_DROPPED BIRT, RESI; ne rodina; STATUS_WORDS lead/possible), planned fact.gone !bareFact, kindOf GRAD → EDUC, snapshotOfTree coupleResi · assets/lang/cs.json ui.sync.fact.gone · test/cli/sync-bare-facts.test.ts · CHANGELOG.md 1.39.0 „Sending the tree from the Strom app“ · app:7508fd23 src/merge/undo-view.ts undoResearchView (deletionsGo: resSentGoes, resUndoStepChoice; jinak resSent, resUndoStep, resComesBack), src/ui/deleted-things-ui.ts deletionsTakenByResearch (sync.deleted) -->
 <!-- zdroj: research:src/core/sync.ts (v1.25.2) :1-19 „What the app no longer has is only reported“, gone :2355 · app:src/ui/research-removed-ui.ts :1-14 · strings.ts sync.notWrittenReport, conflict.person.* · CHANGELOG.cs.md 3.16.0 · 3.32.0: app:debf50cc src/ui/merge-history-ui.ts (resSent, resUndoStep / resUndoHelp), undoResearchStep (jen záznam I\d+), src/help/topics.ts:38 HELP_LINKS.mergeUndoResearch = 'S2.6' · strings.ts mergeWizard.resSent, resUndoStep, resUndoHelp, resUndoHelpLink, resComesBack, copy · research:src/commands/sync.ts:627 sync undo · spec 134 K9.3 -->
 
 <a id="S2.6.1"></a>
@@ -628,3 +664,5 @@ what changes or goes in the app.
   without the question.
 
 <!-- zdroj: app:src/ui/research-load-ui.ts askResearchLoad (ROWS_SHOWN 8, overwrite: sendMode off nebo nezapsané z posledního poslání → loadOverwrite + research.openCopy), src/ui/research-ui.ts:2377 · 03352a9c src/line-diff.ts diffLines (LCS po řádcích, mezery na konci a CRLF nejsou změna), research-load-ui.ts notes · strings.ts sync.loadTitle, loadColChange, loadMore, loadAdded, loadBackupNote, loadOverwrite, loadOverNotWritten · CHANGELOG.cs.md 3.29.0 „Načíst verzi výzkumu?“ · v3.9.0 (loadColChange) · 3.31.0: app:2e68d373 src/research-changes.ts placeNumberAdded, pageMoved, diffValues numbersAdded; src/ui/research-load-ui.ts (věta pod seznamem, nepočítá se); strings.ts sync.loadImageNumbers, loadFolioNumbers · CHANGELOG.cs.md 3.31.0 „Načtení verze výzkumu“ · 3.32.0: app:1319a508 src/ged-parser.ts (EVEN / TYPE Sčítání lidu → census), src/research-changes.ts pairEvents · dirigent:K052 -->
+- **From an app newer than 3.40.0:** the dialog also lists what is deleted only here: "Deleted here, kept by the
+  research: loading brings it back."

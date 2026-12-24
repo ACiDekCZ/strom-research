@@ -27,7 +27,7 @@ import { writeFileAtomic } from "./json.ts";
 import {
   APP_KEEPS,
   backedDeletion,
-  bareFact,
+  appHolds,
   closest,
   exportSays,
   factNote,
@@ -42,6 +42,7 @@ import {
   snapshotAt,
   stillSaid,
   storyText,
+  takeCouplesOf,
   STROM_NOTE_LINE,
   SYNC_INBOX,
   takeAway,
@@ -318,7 +319,7 @@ function goneBetween(tree: Tree, r: Received, given: Snapshot, sent: Snapshot): 
       if (i >= 0) same = left.splice(i, 1)[0];
       if (!same) {
         // (none the sync itself takes as deleted: a further marriage of a couple, a birth of nothing)
-        if (!keptOnce(of === "family" ? { family: owner } : {}, f, now) && !bareFact(f, of === "family")) missing.push(f);
+        if (!keptOnce(of === "family" ? { family: owner } : {}, f, now, sent.fields ? was : []) && !!appHolds(f, of === "family")) missing.push(f);
         continue;
       }
       // the whole note of the fact, as the research wrote it (looked up only where a line of it is missing)
@@ -556,6 +557,11 @@ export function deletionLine(d: Deletion, lang: string): string {
   return `${d.name} [${d.family ?? d.person}]${d.text ? ` – ${d.text}` : ""} · ${[ui(lang, "ui.wait.deleted.sent", { day: humanDay(d.sentAt, lang) }), ...(d.backed ? [ui(lang, "ui.wait.deleted.backed")] : [])].join(" · ")}`;
 }
 
+/** What each answer to the list took away, the oldest first (core/sync.ts: a couple put back in the app). */
+export function deletionRuns(tree: Tree): { at: string; applied: Applied[] }[] {
+  return readFile(tree).runs;
+}
+
 export interface DeletionsAnswer {
   taken: number;
   kept: number;
@@ -584,7 +590,7 @@ export function answerDeletions(tree: Tree, take: readonly string[]): DeletionsA
     try {
       if (d.gone.what === "person") {
         retractPerson(tree, d.gone.ref, why);
-        applied.push({ do: "person.retract", id: d.gone.ref });
+        applied.push({ do: "person.retract", id: d.gone.ref }, ...takeCouplesOf(tree, d.gone.ref, why));
       } else {
         const did = takeAway(tree, d.gone as ConflictGone, why);
         if (!did.length) {

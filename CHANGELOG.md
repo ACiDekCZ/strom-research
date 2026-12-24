@@ -7,30 +7,50 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.46.0
 
-*In preparation: the betas up to 1.46.0-beta.1. The section is complete with the release.*
+*In preparation: the betas up to 1.46.0-beta.2. The section is complete with the release.*
+
+*2026-12-24 · goes with the Strom app 3.41.0.*
 
 - **Deleted in the Strom app:** what is deleted in the Strom app (a fact, a person, a child or a partner of a
   couple, a godparent or a witness, a contact, a title, a source's place, a file's date, a note of a house, a
   place's point) is taken away in the research too, with its history kept. What a record gives, what the research
   has changed since or what the window may never have had is asked about in What waits, and so is every transcript,
-  page or citation taken off. All of it can be taken back; people joined in the app are no deletion.
+  page or citation taken off. All of it can be taken back; people joined in the app are no deletion. Someone
+  deleted who had a partner and no children with them takes the marriage and divorce along; when a record gives
+  them, strom asks first. A source nothing cites stays in the research, and strom says so.
 - **Deleted earlier:** what was deleted in the Strom app before this version and only noted by the research is
   listed whole in What waits: take away the chosen ones or keep them all (`strom sync deleted`, also from the Strom
   app); it can be undone.
 - **Put back with Undo:** what is deleted in the Strom app, sent and then put back comes back to the research too:
-  notes, names and whole people with their family. The question about the deletion then closes itself.
+  notes, names and whole people with their family. The question about the deletion then closes itself. What comes
+  back is the very same thing: the same births, weddings, sources, notes, names, lists and order of children. A
+  question decided for one side, then in words, then for the other side brings everything back, or says why it
+  cannot. A source taken off a name or a couple comes back too, also when an event cites the same source.
 - **Two windows of one tree:** an older window of the Strom app no longer sets a newer value back in silence, both
   values wait for a decision; what one window added and the other never loaded is not taken away, and a file
-  removed in one browser no longer comes back from another.
-- **Notes from the Strom app:** text added at the end of a long note reaches the research, and a new event brings
-  its note (a burial, an exhumation). A change a send left out is tried again with the next one.
-- **Faster taking in:** what the Strom app sends is taken into a large research more than twice as fast.
+  removed in one browser no longer comes back from another. What was deleted and confirmed no longer comes back
+  from another browser that only has it from before.
+- **Edits from the Strom app:** text added at the end of a long note reaches the research, and a new event brings
+  its note (a burial, an exhumation). A change a send left out is tried again with the next one. Editing or taking
+  off a detail reaches the right event: one of two burials, a military service, an adult's christening. Sending an
+  unedited tree no longer adds a note to a source that only a couple or a name cites, and asks nothing about facts
+  the app keeps in another form, such as a retirement. Two events of one kind (two burials, two homes) each keep
+  their own day, place, house and sources, also when their days are exchanged or one of two alike is deleted. An
+  event added next to an edited or a deleted one of its kind is always taken in, and so is a note written to an
+  occupation. An event deleted and written again the same comes back as it was, and joining two records of one
+  person no longer writes their same event twice. A large research takes edits in more than twice as fast.
+- **A run that goes on:** `strom run` goes on when the brief of one task cannot be prepared: the task is parked
+  with the reason and the next one is taken; after three in a row the run ends and those tasks go back to the
+  queue. A story about a conflict or a hypothesis no longer stops the run when the history of the places is on.
 - **Two facts of one number:** a fact's number belongs to one fact only, also after an interrupted write; a
   research that has such a pair already is set right by `strom fixes run fact-numbers`, and both facts keep their
   sources.
 - **Switching the family tree:** the menu and the conversation go on in the family tree created or chosen in the
   menu, even when strom was started in another tree's folder; `strom trees use` says when the folder's own tree
-  still applies. Fix: undo of `strom fixes image-pages` gives back the first address also after two rounds.
+  still applies. Fix: undo of `strom fixes image-pages` gives back the first address also after two rounds. Taking
+  a proposed new wording of a task longer than 500 characters no longer fails: the whole text is kept. `strom
+  doctor` no longer fails when a name waits for how sure it is, and two persons joined keep how sure their same
+  name is.
 
 ## 1.45.0
 

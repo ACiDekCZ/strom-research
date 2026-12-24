@@ -597,14 +597,19 @@ v kroku 6.
 - **Co se pošle:** úvodní věta má stejná čísla jako seznam pod ní: „Do výzkumu Horákovi: 5 nových osob, 2 další
   změněné osoby, 3 páry, 4 prameny.“ Spojovací „?“ není nová osoba; nový pár se počítá u svých partnerů a **Páry**
   jsou jen vlastní změny páru. Bez přesného seznamu zůstane věta s tím, co sloučení přineslo.
-- **Odvolání před odesláním:** výzkum nedostane nic. **Po odeslání:** výzkum osoby sám nesmaže. Odvolání v aplikaci
-  odebere i osoby, kterým odeslání dalo číslo výzkumu (číslo není úprava). Dialog řekne „Sloučení bylo {datum}
-  odesláno do výzkumu, takže výzkum jeho osoby už má. Odvolání v aplikaci je odtamtud neodebere.“ a „V aplikaci se
-  odvolání provede hned. Ve výzkumu je potřeba jeden krok v terminálu výzkumu:“ s příkazem `strom sync undo I0042`
-  a **Kopírovat**; se známým číslem vstupu i **Vzít zpět ve výzkumu**, jinak `I…` a kde číslo najít (`strom input
-  list`). Hlášení „Sloučení odvoláno…“ nabídne **Vzít zpět ve výzkumu**. Jinak dialog odkáže na nápovědu **Osoba odebraná v aplikaci**
-  ([S2.6](S2-edits-from-the-app.md#S2.6)). Do té doby výzkum při příští verzi osoby vrátí a aplikace je nabídne
-  k odebrání.
+- **Odvolání před odesláním:** výzkum nedostane nic. **Po odeslání:** v aplikaci se odvolá hned a co odvolání odebere,
+  přejde do výzkumu s dalším odesláním jako jiné smazání ([S2.6](S2-edits-from-the-app.md#S2.6)). Odvolání
+  v aplikaci odebere i osoby, kterým odeslání dalo číslo výzkumu (číslo není úprava).
+  - Dialog řekne „Sloučení bylo {datum} odesláno do výzkumu, takže výzkum jeho osoby už má. Co odvolání v aplikaci
+    odebere, přejde do výzkumu s dalším odesláním: výzkum to odebere také, nebo se nejdřív zeptá – když to dokládá
+    záznam, když se to tam mezitím změnilo, nebo když chybí hodně osob najednou.“
+  - Krok v terminálu je jen další možnost: „V aplikaci se odvolání provede hned. Celé odeslání lze vzít zpět i jedním
+    krokem v terminálu výzkumu:“ s příkazem `strom sync undo I0042` a **Kopírovat**; se známým číslem vstupu
+    i **Vzít zpět ve výzkumu**, které nabídne i hlášení „Sloučení odvoláno…“. Bez známého čísla ukáže `I…`, kde číslo
+    najít (`strom input list`), a odkaz na nápovědu **Osoba odebraná v aplikaci**
+    ([S2.6](S2-edits-from-the-app.md#S2.6)).
+  - Výzkum 1.45.0 a starší osoby sám neodebere. Dialog to řekne („Odvolání v aplikaci je odtamtud neodebere.“) a krok
+    v terminálu je potřeba; do té doby výzkum při příští verzi osoby vrátí a aplikace je nabídne k odebrání.
 - **Hranice:**
   - **Nový strom** z importu na výzkum napojený nebude; zápis do nového stromu (kopie cíle s importem) je kopie bez
     výzkumu ([S1.10](S1-connecting-app-and-research.md#S1.10));
@@ -617,4 +622,4 @@ v kroku 6.
   (starší strom, strom psaný ručně, soubor Stromu): sloučení mu ho založí. Výzkum takové údaje drží jako
   z rodokmenu, ne jako potvrzené člověkem ([S6.10](S6-tree-from-another-program.md#S6.10)).
 
-<!-- zdroj: app:debf50cc src/merge/ui.ts step6Research (mergeHold, unsentMerges), src/merge/research-hold.ts, research-marks.ts, same-people.ts · strings.ts mergeWizard.researchKept, resStep5, resPending, sendRes, keepLocal, notSent, resSendLead, resSendNote, resSent, resUndoStep, resUndoHelp, resUndoHelpLink, resComesBack, copy, resAgent, resOld, resNewTree, resSwap, resSwapBtn, resTwo, resSamePeople, modeNewDesc · src/help/topics.ts:38 HELP_LINKS.mergeUndoResearch = 'S2.6' · undoResearchStep (jen záznam I\d+) · research:src/commands/sync.ts:627 sync undo · spec 134 K9.1–K9.6 · app:7a317a1e resSendLeadList (134 V-N5) · 20fb4782 (134 V-N3: číslo výzkumu není úprava, resSent, resUndoStep) · fd794063, 023879dd src/ui/research-undo-step.ts (Kopírovat, undoStepInput, undoStepRun, hlášení odvolání) · f3c66503 (zápis do nového stromu = kopie bez výzkumu) · 3.33.0: app:46973902 src/merge/merged-import.ts, src/import-origin.ts · research:f19661bb (origin.import) -->
+<!-- zdroj: app:debf50cc src/merge/ui.ts step6Research (mergeHold, unsentMerges), src/merge/research-hold.ts, research-marks.ts, same-people.ts · strings.ts mergeWizard.researchKept, resStep5, resPending, sendRes, keepLocal, notSent, resSendLead, resSendNote, resSent, resUndoStep, resUndoHelp, resUndoHelpLink, resComesBack, copy, resAgent, resOld, resNewTree, resSwap, resSwapBtn, resTwo, resSamePeople, modeNewDesc · src/help/topics.ts:38 HELP_LINKS.mergeUndoResearch = 'S2.6' · undoResearchStep (jen záznam I\d+) · research:src/commands/sync.ts:627 sync undo · spec 134 K9.1–K9.6 · app:7a317a1e resSendLeadList (134 V-N5) · 20fb4782 (134 V-N3: číslo výzkumu není úprava, resSent, resUndoStep) · fd794063, 023879dd src/ui/research-undo-step.ts (Kopírovat, undoStepInput, undoStepRun, hlášení odvolání) · f3c66503 (zápis do nového stromu = kopie bez výzkumu) · 3.33.0: app:46973902 src/merge/merged-import.ts, src/import-origin.ts · research:f19661bb (origin.import) · app:7508fd23 src/merge/undo-view.ts undoResearchView (deletionsGo: resSentGoes, resUndoStepChoice; jinak resSent, resUndoStep, resComesBack), src/ui/deleted-things-ui.ts deletionsTakenByResearch (sync.deleted) -->

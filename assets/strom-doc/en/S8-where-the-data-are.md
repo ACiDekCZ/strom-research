@@ -180,10 +180,12 @@ downloaded from the archive again, the family's photos and originals cannot.
   carries the batches from the app.
 - The batches from the app go in the pack with their name, people and note too; `strom unpack` brings them back
   together with the batch's files ([R11.4](R11-material-from-the-user.md#R11.4)).
+- When a different tree holds in the folder than the unpacked one, `strom unpack` says so
+  ([S1.7](S1-connecting-app-and-research.md#S1.7)).
 - `strom trees remove` first offers a backup as a pack with all the archive scans, the family's photos and the
-  originals (`strom unpack` brings it back), then asks separately about the scans and separately about
-  the family's photos and originals that no other family tree uses; for the family's photos the default answer is no.
-  The removal is confirmed by typing the family tree's name. The files go to the bin as one folder "<name> – files".
+  originals (`strom unpack` brings it back), then asks separately about the scans and separately about the family's
+  photos and originals that no other family tree uses; for the family's photos the default answer is no. The removal
+  is confirmed by typing the family tree's name. The files go to the bin as one folder "<name> – files".
 - **Limits:**
   - a pack over 4 GB or over 65,535 files is refused by the research before anything is written: the research is
     carried by copying the whole folder (to a USB disk, to a cloud folder). `strom trees remove` says so at the backup

@@ -21,7 +21,7 @@ import { safeFolderName } from "../core/text.ts";
 import { humanAge } from "../core/age.ts";
 import { now, Tree } from "../core/tree.ts";
 import { actsAsArchive } from "../core/state.ts";
-import { detailsOf, appCropsGiven, goneWords, appNotWritten, appPortraitsOf, mendPortraitKinds, appRefsOf, applySync, asksPerson, mediaWritten, guardedChange, houseWords, discardReceived, nothingSince, notWrittenList, removedList, unwrittenOf, withoutImages, planSync, readTreeFile, treeFileKept, receivedAll, receivedPending, receivedSince, receivedOf, removedByItsDecision, settleReceived, countedReceived, planState, type PlanTimes, SYNC_INBOX, syncConflicts, undoReceived, undoSync, keptLines, keptBy, syncOwners, undoFields, clientLabel, type UndoKept, type Change, type Plan, type Received, type SFact, type SPart, type Skipped, type Snapshot, type SyncInput, type Applied, type NotWritten, type SyncProposal } from "../core/sync.ts";
+import { detailsOf, appCropsGiven, appItemsHeld, goneWords, appNotWritten, appPortraitsOf, mendPortraitKinds, appRefsOf, applySync, asksPerson, mediaWritten, guardedChange, houseWords, discardReceived, nothingSince, notWrittenList, removedList, unwrittenOf, withoutImages, planSync, readTreeFile, treeFileKept, receivedAll, receivedPending, receivedSince, receivedOf, removedByItsDecision, settleReceived, countedReceived, planState, type PlanTimes, SYNC_INBOX, syncConflicts, undoReceived, undoSync, keptLines, keptBy, syncOwners, undoFields, clientLabel, type UndoKept, type Change, type Plan, type Received, type SFact, type SPart, type Skipped, type Snapshot, type SyncInput, type Applied, type NotWritten, type SyncProposal } from "../core/sync.ts";
 import { takeAppRecords } from "../core/apprecords.ts";
 import { labels, type LabelKey } from "../gedcom/labels.ts";
 import { mediaResolver } from "../core/appmedia.ts";
@@ -259,7 +259,9 @@ function changeLine(tree: Tree, c: Change, incoming: Snapshot, lang: string, rea
   // not the person's sync: a value of the user's or an import's only proposed, or not written at all (spec 066 U3)
   const guard = c.kept || c.asked || c.takenBack ? undefined : guardedChange(tree, c, { decidePerson });
   const does =
-    c.kept
+    c.kept && (c.kind === "family.new" || c.kind === "partner.new")
+      ? "ui.sync.do.removed"
+      : c.kept
       ? "ui.sync.do.kept"
       : c.deleted && !c.takenBack && !guard
       ? c.action === "conflict" ? "ui.sync.do.deleted" : "ui.sync.do.remove"
@@ -303,7 +305,7 @@ function changeLine(tree: Tree, c: Change, incoming: Snapshot, lang: string, rea
       ? "ui.sync.do.parents"
       : c.kind === "person.removed"
       ? `ui.sync.do.removed${c.action === "conflict" ? ".conflict" : ""}`
-      : c.kind === "person.back" || c.kind === "deletion.back"
+      : c.kind === "person.back" || c.kind === "couple.back" || c.kind === "deletion.back"
       ? `ui.sync.do.${c.kind}`
       : c.kind === "name.changed" && c.action === "user"
       ? "ui.sync.do.name.user"
@@ -563,10 +565,11 @@ register(
       "children the file has and the research not; facts changed in it; what is no longer in it. A file of the Strom app\n" +
       "names the state of the research it was given (_STROM_HEAD): only what was changed since then counts as your edit;\n" +
       "without it (another program, an older export) only additions are taken, differences wait to be picked (--only).\n" +
-      "Nothing is deleted or overwritten: additions are leads citing one source (this sync), a lead is corrected with the\n" +
+      "Nothing is lost without a trace: additions are leads citing one source (this sync), a lead is corrected with the\n" +
       "reason, a change to a fact a record proves is a conflict for you to decide — or, with sync.edits user, your edit\n" +
-      "wins and the record's fact is withdrawn with the reason. A file of another research, or one where few people are\n" +
-      "the research's, is refused. Writes only with --apply; one sync is one commit: strom sync undo I… takes it back.\n" +
+      "wins and the record's fact is withdrawn with the reason. What you deleted in the Strom app and no record gives is\n" +
+      "taken away here too, its history kept, and can be put back; what a record gives is asked about first (What waits).\n" +
+      "A file of another research, or one where few people are the research's, is refused. Writes only with --apply; one sync is one commit: strom sync undo I… takes it back.\n" +
       "--app: the Strom app sends the tree itself — strom opens it (the bridge), the user picks the tree and confirms\n" +
       "there, strom waits for it and shows what it brings; then strom sync <the file it names> --apply.\n" +
       "The app may also send on its own (its bridge's address kept): such a tree waits in the inbox — --inbox lists\n" +
@@ -685,7 +688,7 @@ register(
       const takeApp = (snap: Snapshot, done: readonly Applied[] = []) => {
         if (!writes || !snap.appRecords) return;
         const refs = appRefsOf(tree, snap, done);
-        appLeft = appNotWritten(takeAppRecords(tree, { ...snap.appRecords, ...(snap.head ? { head: snap.head } : {}) }, refs, appPortraitsOf(snap, refs), appCropsGiven(tree, snap, store)).left);
+        appLeft = appNotWritten(takeAppRecords(tree, { ...snap.appRecords, ...(snap.head ? { head: snap.head } : {}), held: () => appItemsHeld(tree, snap) }, refs, appPortraitsOf(snap, refs), appCropsGiven(tree, snap, store)).left);
       };
       const appSaid = () => (appLeft.length ? { appNotWritten: appLeft } : {});
       if (writes) {

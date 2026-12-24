@@ -9,7 +9,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { isEditConflict } from "./conflicts.ts";
+import { isEditConflict, sideTaken } from "./conflicts.ts";
 import { NOTE_MAX, type Conflict, type Note, type TreeConfig } from "./model.ts";
 import { phrase } from "./phrases.ts";
 import { now, type Tree } from "./tree.ts";
@@ -71,7 +71,7 @@ export function editDecisionFixes(tree: Tree): EditDecisionFindings {
     const said = { conflict: c.id, subject: [...c.subject], title: c.title };
     // the user's value taken: the fact holds it already — the user's word stands (opened again, deciding for the
     // research would leave the fact as the user's)
-    if (c.taken === "user") out.left.push({ ...said, why: "user" });
+    if (sideTaken(c) === "user") out.left.push({ ...said, why: "user" });
     // decided again after the user's own decision, on a source it did not weigh: allowed then and now
     else if (c.notes.some((n) => n.text.startsWith(AGAIN_AFTER_USER))) out.left.push({ ...said, why: "again" });
     else

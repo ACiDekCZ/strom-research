@@ -321,6 +321,8 @@ export interface Name {
  */
 export interface RetractedName extends Name {
   retracted: Retraction;
+  /** Its place among the person's names (from 0), to be put back there. */
+  place?: number;
 }
 
 export interface BaseRecord {
@@ -1287,14 +1289,16 @@ export interface Conflict extends BaseRecord {
   claims: { source?: string; value: string; note?: string; text?: string; sent?: { input?: string; client?: AppClient } }[];
   /**
    * A conflict of the user's edit in the Strom app with a fact of the research: that fact, the user's value of it and
-   * the sources they gave it — what `strom conflict resolve --take user` writes.
+   * the sources they gave it — what `strom conflict resolve --take user` writes. `became`: the fact then written in its
+   * place, and the status that fact of the research had (decided again, or put back in the app: it is there again).
    */
-  edit?: { event: string; date?: string; place?: string; value?: string; cites?: Citation[] };
+  edit?: { event: string; date?: string; place?: string; value?: string; cites?: Citation[]; became?: { id: string; was: Event["status"] } };
   /**
    * A conflict of whose child a person is (FAMC) the user's parents opened: the child, the research's family of them and
-   * the parents the user gave — what `strom conflict resolve --take user` writes (the child moved to those parents).
+   * the parents the user gave — what `strom conflict resolve --take user` writes (the child moved to those parents), and
+   * where among the children the child then stood (`at`): back with the research's parents, back in that place.
    */
-  parents?: { child: string; from: string; partners: string[]; to?: string };
+  parents?: { child: string; from: string; partners: string[]; to?: string; at?: number };
   /**
    * A conflict of which name the person is shown by (NAME, the mark Name.primary): each claim's value the name marked
    * ("Given /Surname/"), "" none — what `strom conflict resolve --take` marks.
@@ -1306,6 +1310,13 @@ export interface Conflict extends BaseRecord {
    * away, `--take research` keeps it. The user's claim has no value ("" with its words in `text`).
    */
   gone?: ConflictGone;
+  /**
+   * A parent the user took off asked about (a partner of a family, a person): what of their couple went from the app with
+   * them — its marriage, notes, story — goes with the same answer; `alongBack` once taken away: what was written, to put
+   * it back when it is decided again (JSON).
+   */
+  along?: ConflictGone[];
+  alongBack?: string;
   /**
    * A value a window of the Strom app that never loaded a newer one would set back over it: what it is of (`slot`, asked
    * about once) and the change as its send would have written it (JSON) — `strom conflict resolve --take user` writes

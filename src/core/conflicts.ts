@@ -278,6 +278,24 @@ export function weighedSources(tree: Tree, c: Conflict): Set<string> {
   return out;
 }
 
+/** The note a conflict decided again keeps of the decision before: who decided it, for which side (none: in words). */
+export function earlierDecision(c: Conflict): string {
+  return `earlier decided${c.decidedBy ? ` by the ${c.decidedBy}` : ""}${c.taken ? ` (the ${c.taken === "user" ? "user's" : "research's"} value)` : ""}: ${c.resolution ?? ""} — ${c.reasoning ?? ""}`;
+}
+
+/**
+ * The side the research's data stand by: the one taken last. A decision in words alone takes none and writes nothing
+ * (`taken` says only the last decision) — what the side before it did stands, as its note of that decision says.
+ */
+export function sideTaken(c: Conflict): "user" | "research" | undefined {
+  if (c.taken || c.state !== "resolved") return c.taken;
+  for (const n of [...c.notes].reverse()) {
+    const side = /^earlier decided(?: by the (?:user|agent))? \(the (user|research)'s value\): /u.exec(n.text)?.[1];
+    if (side) return side as "user" | "research";
+  }
+  return undefined;
+}
+
 /**
  * Whether a decided conflict may be decided again (strom conflict resolve), else why not: only with a reason; a side
  * once taken is not taken again (its fact is written: changed with the fact commands); what the user decided, an agent
@@ -294,8 +312,13 @@ export function againAllowed(tree: Tree, c: Conflict, how: { reason?: string | u
     });
   // whether a person stays in the tree (PERSON) is decided again either way: taking the other side puts them back or
   // takes them away (the undo of the send that asked does not — found by the verification of U7)
-  if (how.side && c.taken && ((c.fact !== "PERSON" && !c.gone && !c.older) || how.side === c.taken))
-    throw new UsageError(`${c.id} took the ${c.taken === "user" ? "user's" : "research's"} value already: its fact is written — change the fact with the fact commands (event edit, event retract), then decide it again with --resolution`, {
+  const taken = sideTaken(c);
+  const wayBack = c.fact === "PERSON" || !!c.gone || !!c.older;
+  // decided in words since: the side that wrote nothing may still give way to the other; what the other wrote and no
+  // record says how to take back is refused as ever, never passed over in silence (1223 D4)
+  const wrote = c.proposal ? "research" : "user";
+  if (how.side && taken && (c.taken ? !wayBack || how.side === taken : !wayBack && !c.edit?.became && taken === wrote && how.side !== taken))
+    throw new UsageError(`${c.id} took the ${taken === "user" ? "user's" : "research's"} value already: its fact is written — change the fact with the fact commands (event edit, event retract), then decide it again with --resolution`, {
       hint: `strom conflict show ${c.id}`,
       code: "conflict.taken",
       params,

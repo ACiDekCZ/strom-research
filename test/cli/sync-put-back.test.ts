@@ -381,3 +381,148 @@ test("the date and the place taken off a record's birth while another deletion o
     w.cleanup();
   }
 });
+
+// ── a couple deleted in the app and put back (the check of 1.46.0, N1) ───────
+
+/** The partnership deleted in the app, the parents of their children still: nothing of a couple, the app's mark. */
+const noCouple = (t: string, refn: string) => inRecord(t, refn, (r) => r.replace(/\n1 (?:MARR|DIV|_STAT)[^\n]*(?:\n[2-9] [^\n]*)*/gu, "").concat("\n1 _STROM_NO_COUPLE Y"));
+const withoutFamily = (t: string, refn: string) => t.split(/\n(?=0 )/u).filter((r) => !r.startsWith(`0 @${refn}@`)).join("\n");
+const inputOf = (w: World, intake: string) => receivedAll(w.cwd).find((r) => r.intake === intake)!.input!;
+/** The couple as the research has it: its mark, its withdrawal, its facts whole. */
+const couple = (w: World, id: string) => {
+  const f = family(w, id);
+  return { noCouple: f.noCouple, retracted: !!f.retracted, partners: f.partners, children: f.children, events: f.events };
+};
+/** The weddings of F1 and F2 cite a family tree somebody gave (no record: a deletion takes them unasked). */
+async function married(): Promise<{ w: World; text: string; intake: string }> {
+  const w = await setUp();
+  await w.ok(["source", "add", "Rodokmen od tety Lhotské", "--kind", "family-tree", "--transcript", "Josef a Anna, svatba 1835."]); // S0003
+  await w.ok(["cite", "E5", "S3"], PERSON);
+  await w.ok(["cite", "E6", "S3"], PERSON);
+  const { text, intake } = await used(w);
+  return { w, text: on(text, intake), intake };
+}
+
+for (const c of [
+  { what: "with a wedding and children", id: "F0001", off: noCouple },
+  { what: "with children, nothing of its own", id: "F0003", off: noCouple },
+  { what: "with a wedding, no child", id: "F0002", off: withoutFamily },
+])
+  test(`a couple ${c.what}: deleted, sent, put back and sent — the same couple with its facts and their sources; the undo of that send takes it away again`, opts, async () => {
+    const { w, text } = await married();
+    try {
+      const was = couple(w, c.id);
+      const count = open(w).list<Family>("family").length;
+      const gone = await send(w, c.off(text, c.id));
+      assert.deepEqual(said(gone), ["couple.gone remove"], JSON.stringify(gone.changes));
+      const away = couple(w, c.id);
+      assert.ok(away.noCouple || away.retracted);
+      const back = await send(w, on(text, gone.intake));
+      assert.deepEqual(said(back), ["couple.back add"], JSON.stringify(back.changes));
+      assert.deepEqual(couple(w, c.id), was);
+      assert.equal(open(w).list<Family>("family").length, count);
+      assert.doesNotMatch(given(w), /_STROM_NO_COUPLE/u);
+      // the same tree again: nothing — from that send, and loaded anew
+      assert.deepEqual((await send(w, on(text, back.intake))).changes, []);
+      assert.deepEqual((await send(w, given(w))).changes, []);
+      assert.deepEqual(waits(w), []);
+      await w.ok(["sync", "undo", inputOf(w, back.intake)], PERSON);
+      assert.deepEqual(couple(w, c.id), away);
+      assert.equal((await w.run(["check"])).code, 0);
+    } finally {
+      w.cleanup();
+    }
+  });
+
+test("a couple put back with an edit of its wedding: the same wedding edited; without the wedding: a couple, the wedding stays withdrawn", opts, async () => {
+  const { w, text } = await married();
+  try {
+    const gone = await send(w, noCouple(text, "F0001"));
+    const edited = inRecord(text, "F0001", (r) => r.replace("2 DATE 1835", "2 DATE 1836"));
+    const back = await send(w, on(edited, gone.intake));
+    assert.deepEqual(facts(family(w, "F0001"), "MARR").map((e) => [e.id, e.date]), [["E0005", "1836"]], JSON.stringify(back.changes));
+    const off = await send(w, noCouple(on(edited, back.intake), "F0001"));
+    assert.ok(family(w, "F0001").noCouple, JSON.stringify(off.changes));
+    const bare = await send(w, on(inRecord(edited, "F0001", (r) => without(r, /^1 MARR/u)), off.intake));
+    assert.deepEqual(said(bare), ["couple.back add"], JSON.stringify(bare.changes));
+    assert.deepEqual([family(w, "F0001").noCouple, facts(family(w, "F0001"), "MARR")], [undefined, []]);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a couple put back whose partner the research withdrew since: the couple does not come back", opts, async () => {
+  const { w, text } = await married();
+  try {
+    const gone = await send(w, noCouple(text, "F0001"));
+    await w.ok(["person", "retract", "P2", "--reason", "nikdy nežila"], PERSON);
+    const was = couple(w, "F0001");
+    const back = await send(w, on(text, gone.intake));
+    assert.ok(!said(back).some((x) => x.startsWith("couple.back")), JSON.stringify(back.changes));
+    assert.deepEqual([couple(w, "F0001").noCouple, family(w, "F0001").events.find((e) => e.id === "E0005")], [was.noCouple, was.events.find((e) => e.id === "E0005")]);
+  } finally {
+    w.cleanup();
+  }
+});
+
+for (const how of ["what it holds said", "not sure", "nothing said"] as const)
+  test(`a window that has the couple from before its deletion puts none back (${how})`, opts, async () => {
+    const { w, text, intake } = await married();
+    try {
+      const gone = await send(w, withoutFamily(noCouple(noCouple(text, "F0001"), "F0003"), "F0002"));
+      const was = ["F0001", "F0002", "F0003"].map((id) => couple(w, id));
+      assert.ok(was.every((f) => f.noCouple || f.retracted), JSON.stringify(gone.changes));
+      const old = how === "nothing said" ? since(text, gone.intake).replace(/^1 _STROM_BASE .*\r?\n/mu, "") : base(since(text, gone.intake), how === "not sure" ? "unsure" : intake);
+      const late = await send(w, add(old, "P0004", "1 OCCU švadlena"));
+      assert.ok(!said(late).some((x) => x.startsWith("couple.back")), JSON.stringify(late.changes));
+      assert.deepEqual([couple(w, "F0001"), couple(w, "F0003")], [was[0], was[2]], JSON.stringify(late.changes));
+      assert.equal(facts(person(w, "P0004"), "OCCU").length, 1);
+    } finally {
+      w.cleanup();
+    }
+  });
+
+test("parents who are no couple in the state the app loaded: unedited no change; made a couple there, a couple — an app that does not know the mark changes nothing", opts, async () => {
+  const { w, text } = await married();
+  const by = (t: string, v: string) => t.replace(/^1 SOUR STROM\r?\n(?:2 [^\n]*\n)*/mu, `1 SOUR STROM\n2 VERS ${v}\n`);
+  try {
+    const before = given(w, "treeB");
+    await send(w, noCouple(text, "F0001"));
+    // the tree as it was loaded before: the couple it has is no edit
+    const early = await send(w, by(add(before, "P0004", "1 OCCU švadlena"), "3.41.0"));
+    assert.deepEqual(said(early), ["fact.new add"], JSON.stringify(early.changes));
+    assert.ok(family(w, "F0001").noCouple);
+    // loaded now, with the mark
+    const now = exportGedcom(open(w), { for: "strom", head: head(w), verify: new Map(), noCouple: true }).text.replace("1 SOUR STROM_RESEARCH", "1 SOUR STROM").replace(/^(1 _STROM_HEAD .*\r?\n)/mu, "$11 _STROM_APP_TREE treeC\n");
+    assert.match(now, /\n1 _STROM_NO_COUPLE Y/u);
+    assert.deepEqual((await send(w, by(now, "3.41.0"))).changes, []);
+    const two = now.replace(/\n1 _STROM_NO_COUPLE Y/gu, "");
+    assert.deepEqual((await send(w, by(two, "3.8.0"))).changes, []);
+    assert.ok(family(w, "F0001").noCouple);
+    const made = await send(w, by(two, "3.41.0"));
+    assert.deepEqual(said(made), ["couple.back add"], JSON.stringify(made.changes));
+    assert.equal(family(w, "F0001").noCouple, undefined);
+  } finally {
+    w.cleanup();
+  }
+});
+
+for (const c of [
+  { what: "a partner of a couple with a wedding", id: "F0001", off: (t: string) => inRecord(t, "F0001", (r) => without(without(r, /^1 WIFE/u), /^1 MARR/u)) },
+  { what: "a partner, the wedding kept", id: "F0001", off: (t: string) => inRecord(t, "F0001", (r) => without(r, /^1 WIFE/u)) },
+  { what: "a partner of parents with nothing of their own", id: "F0003", off: (t: string) => inRecord(t, "F0003", (r) => without(r, /^1 HUSB/u)) },
+  { what: "a child", id: "F0001", off: (t: string) => inRecord(t, "F0001", (r) => without(r, /^1 CHIL @P0004@/u)) },
+])
+  test(`taken from a family, sent, put back and sent: ${c.what}`, opts, async () => {
+    const { w, text } = await married();
+    try {
+      const was = couple(w, c.id);
+      const gone = await send(w, c.off(text));
+      const back = await send(w, on(text, gone.intake));
+      assert.deepEqual(couple(w, c.id), was, JSON.stringify([gone.changes, back.changes]));
+      assert.deepEqual(waits(w), []);
+      assert.deepEqual((await send(w, on(text, back.intake))).changes, []);
+    } finally {
+      w.cleanup();
+    }
+  });

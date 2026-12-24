@@ -94,6 +94,30 @@ test("story history: the brief of a story lists the events of the years lived at
   }
 });
 
+test("story history: a story about a conflict or a hypothesis too — the brief is made, the history of its people in it (K080)", opts, async () => {
+  const { w } = await world();
+  try {
+    await w.ok(["person", "add", "Rozálie /Hluchavka/", "--sex", "F"]); // P0002
+    const x = (await w.ok(["conflict", "add", "Rok narození", "--about", "P1", "--fact", "BIRT", "--claim", "S0001: 1850", "--claim", "S0001: 1851", "--json"])).json.conflict.id;
+    const h = (await w.ok(["hypothesis", "add", "Kdo byl otec?", "--about", "P1", "--variant", "A: Josef", "--variant", "B: Karel", "--json"])).json.hypothesis.id;
+    const brief = async (...about: string[]) => {
+      const t = (await w.ok(["task", "add", `Vyprávění ${about.join(" ")}`, "--level", "narrate", "--where", "P1", "--why", "a", "--done-when", "b", ...about.flatMap((id) => ["--about", id]), "--json"])).json.task;
+      assert.deepEqual(t.subject, about);
+      return (await w.ok(["brief", t.id])).out;
+    };
+    for (const about of [["P0001", "P0002", x], ["P0001", h]]) {
+      const text = await brief(...about);
+      assert.match(text, /cz-lhota-0001 1866 epidemic/u, about.join(" "));
+      assert.match(text, /L0001 1855 disaster/u, about.join(" "));
+    }
+    // of no person: no history to tell, the brief all the same
+    for (const id of [h, x]) assert.doesNotMatch(await brief(id), /The history of the places/, id);
+    assert.deepEqual(storyHistory(Tree.open(w.cwd, w.env), path.join(w.home, "shared"), x), []);
+  } finally {
+    w.cleanup();
+  }
+});
+
 test("story history: story set cites only the events the brief may give (--history), story show says where each is from; a couple's story has its partners' events", opts, async () => {
   const { w } = await world();
   try {
