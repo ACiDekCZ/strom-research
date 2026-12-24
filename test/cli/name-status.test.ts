@@ -24,6 +24,8 @@ import { applySync, planSync, readGedcom, type Snapshot, type SyncInput } from "
 import { create, update } from "../../src/core/records.ts";
 import { validateRecord as checkRecord } from "../../src/core/validate.ts";
 import type { Name, Person, Source } from "../../src/core/model.ts";
+import { FIX_CHECKS, fixesDoctorLine } from "../../src/commands/fixchecks.ts";
+import { ui, type UIKey } from "../../src/cli/ui.ts";
 
 const opts = { skip: !hasGit };
 const AGENT = { env: { CLAUDECODE: "1" } };
@@ -506,6 +508,69 @@ test("the fix name-status in an archive: set right by itself there too, said not
     } finally {
       fresh.cleanup();
     }
+  } finally {
+    w.cleanup();
+  }
+});
+
+// ── two records of one person joined (K081)
+/** P0001 the kept one, P0002 the other, of one name: the status, origin and confirmation of each as given. */
+async function twoOfAName(kept: Partial<Name>, other: Partial<Name>): Promise<World> {
+  const w = new World();
+  await w.withTree("Lhotákovi");
+  await w.ok(["source", "add", "Křest Jana 1850", "--kind", "baptism", "--transcript", "Jan, syn Matouše Lhotáka."], PERSON);
+  for (let i = 0; i < 2; i++) await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"], AGENT);
+  await w.ok(["cite", "P2", "S1", "--status", "probable"], AGENT);
+  const tree = open(w);
+  tree.withTreeLock(() => {
+    for (const [id, own] of [["P0001", kept], ["P0002", other]] as const) {
+      const p = tree.get<Person>(id)!;
+      const { status: _s, origin: _o, ...n } = p.names[0]!;
+      tree.put({ ...p, names: [{ ...n, ...(id === "P0002" ? { status: "probable" as const } : {}), ...own }] }, { op: "person.edit", targets: [id], summary: "how sure the name is" });
+    }
+    tree.commit("names");
+  });
+  return w;
+}
+
+for (const [what, kept, other, want] of [
+  ["the kept one says none: the other's comes with its record", {}, {}, "probable"],
+  ["the kept one's own stays", { status: "possible" }, {}, "possible"],
+  ["the kept one confirmed by the person: as it is", { confirmed: { at: "2026-01-15T12:00:00.000Z", by: "user" } }, {}, undefined],
+  ["the kept one written by the person: as it is", { origin: { by: "user" } }, {}, undefined],
+] as [string, Partial<Name>, Partial<Name>, string | undefined][])
+  test(`two of one name merged, ${what}; nothing waits and strom doctor passes (K081)`, opts, async () => {
+    const w = await twoOfAName(kept, other);
+    try {
+      await w.ok(["person", "merge", "P1", "P2", "--reason", "týž křest"], AGENT);
+      const n = first(w, "P0001");
+      assert.equal(n.status, want);
+      assert.deepEqual(n.citations?.map((c) => c.source), ["S0001"]);
+      assert.deepEqual(n.confirmed, kept.confirmed);
+      assert.deepEqual(nameStatusFixes(open(w)).fixes, []);
+      assert.equal(fixesDoctorLine(open(w), { env: w.env } as any, "cs").status, "ok");
+      assert.doesNotMatch((await w.run(["doctor"], PERSON)).err, /undefined/u);
+    } finally {
+      w.cleanup();
+    }
+  });
+
+test("a name that waits for its status: strom doctor says so in every language; each unit of a check has its texts (K081)", opts, async () => {
+  const w = await twoOfAName({}, { status: undefined } as Partial<Name>);
+  try {
+    assert.equal(nameStatusFixes(open(w)).fixes.length, 1);
+    const langs = ["en", "cs", "de", "pl"];
+    for (const lang of langs) {
+      const line = fixesDoctorLine(open(w), { env: w.env } as any, lang);
+      assert.equal(line.status, "warn", lang);
+      assert.match(line.text, /1/u);
+      assert.equal(line.fix, "strom fixes show name-status");
+    }
+    const doctor = await w.run(["doctor"], PERSON);
+    assert.match(doctor.out, /strom fixes show name-status/u);
+    for (const unit of new Set(FIX_CHECKS.map((c) => c.unit)))
+      for (const key of unit === "place" ? ["ui.doc.fixes.pending", "ui.fixes.state.pending"] : [`ui.doc.fixes.pending.${unit}s`, `ui.fixes.state.pending.${unit}s`])
+        for (const lang of langs) assert.match(ui(lang, key as UIKey, { name: "X", count: 2 }), /2/u, `${key} ${lang}`);
   } finally {
     w.cleanup();
   }

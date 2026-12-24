@@ -5445,6 +5445,7 @@
   "ui.fixes.state.pending.sources": "{count, plural, one {# źródło czeka} few {# źródła czekają} many {# źródeł czeka} other {# źródeł czeka}} na decyzję",
   "ui.fixes.state.pending.names": "{count, plural, one {# imię czeka} few {# imiona czekają} many {# imion czeka} other {# imion czeka}} na decyzję",
   "ui.doc.fixes.pending.sources": "{name}: {count, plural, one {# źródło czeka} few {# źródła czekają} many {# źródeł czeka} other {# źródeł czeka}} na decyzję",
+  "ui.doc.fixes.pending.names": "{name}: {count, plural, one {# imię czeka} few {# imiona czekają} many {# imion czeka} other {# imion czeka}} na decyzję",
   "ui.fixes.proven-originals.name": "Dane udokumentowane bez oryginału zapisu",
   "ui.fixes.proven-originals.what": "Przed wersją strom {since} dana mogła być udokumentowana także na podstawie odpisu, indeksu, transkrypcji innej ręki albo tego, że aplikacja Strom uznała źródło za oryginał. Od tego czasu udokumentowanie wymaga samego oryginału zapisu z informacją pierwotną; w przeciwnym razie najwyżej prawdopodobne. Dana, którą udokumentował użytkownik, pozostaje bez zmian i czeka w Co czeka na sprawdzenie.",
   "ui.fixes.proven-originals.found": "Znaleziono: {found, plural, one {# daną udokumentowaną} few {# dane udokumentowane} many {# danych udokumentowanych} other {# danych udokumentowanych}} bez oryginału – {split} stanie się prawdopodobnymi, {unsplit} udokumentowanych przez użytkownika poczeka na sprawdzenie",

@@ -5445,6 +5445,7 @@
   "ui.fixes.state.pending.sources": "{count, plural, one {# Quelle wartet} other {# Quellen warten}} auf eine Entscheidung",
   "ui.fixes.state.pending.names": "{count, plural, one {# Name wartet} other {# Namen warten}} auf eine Entscheidung",
   "ui.doc.fixes.pending.sources": "{name}: {count, plural, one {# Quelle wartet} other {# Quellen warten}} auf eine Entscheidung",
+  "ui.doc.fixes.pending.names": "{name}: {count, plural, one {# Name wartet} other {# Namen warten}} auf eine Entscheidung",
   "ui.fixes.proven-originals.name": "Angaben, belegt ohne den Originaleintrag",
   "ui.fixes.proven-originals.what": "Vor strom {since} konnte eine Angabe auch nach einer Abschrift, einem Register, einer Abschrift fremder Hand oder nach dem Wort der Strom-App, eine Quelle sei ein Original, belegt sein. Seitdem braucht belegt den Originaleintrag selbst mit Primärinformation; sonst höchstens wahrscheinlich. Eine Angabe, die der Benutzer belegt hat, bleibt, wie sie ist, und wartet unter Was wartet auf eine Prüfung.",
   "ui.fixes.proven-originals.found": "Gefunden: {found, plural, one {# Angabe} other {# Angaben}} ohne Original belegt – {split} werden wahrscheinlich, {unsplit} vom Benutzer belegt warten auf eine Prüfung",

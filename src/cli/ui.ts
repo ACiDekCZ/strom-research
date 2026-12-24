@@ -1786,6 +1786,7 @@ export const UI = {
   "ui.fixes.state.pending.sources": "{count, plural, one {# source waits} other {# sources wait}} for a decision",
   "ui.fixes.state.pending.names": "{count, plural, one {# name waits} other {# names wait}} for a decision",
   "ui.doc.fixes.pending.sources": "{name}: {count, plural, one {# source waits} other {# sources wait}} for a decision",
+  "ui.doc.fixes.pending.names": "{name}: {count, plural, one {# name waits} other {# names wait}} for a decision",
   "ui.fixes.proven-originals.name": "Facts proven without the original record",
   "ui.fixes.proven-originals.what": "Before strom {since} a fact could be proven on a copy, an index, a transcript of another hand or the Strom app's word that a source is an original. Since then proven needs the original record itself with primary information; otherwise at most probable. A fact the user made proven stays as it is and waits in What waits for a look.",
   "ui.fixes.proven-originals.found": "Found: {found, plural, one {# fact} other {# facts}} proven without the original — {split} to become probable, {unsplit} made proven by the user to wait for a look",

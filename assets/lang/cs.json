@@ -5445,6 +5445,7 @@
   "ui.fixes.state.pending.sources": "{count, plural, one {# pramen čeká} few {# prameny čekají} other {# pramenů čeká}} na rozhodnutí",
   "ui.fixes.state.pending.names": "{count, plural, one {# jméno čeká} few {# jména čekají} other {# jmen čeká}} na rozhodnutí",
   "ui.doc.fixes.pending.sources": "{name}: {count, plural, one {# pramen čeká} few {# prameny čekají} other {# pramenů čeká}} na rozhodnutí",
+  "ui.doc.fixes.pending.names": "{name}: {count, plural, one {# jméno čeká} few {# jména čekají} other {# jmen čeká}} na rozhodnutí",
   "ui.fixes.proven-originals.name": "Údaje doložené bez originálu záznamu",
   "ui.fixes.proven-originals.what": "Před stromem {since} mohl být údaj doložený i podle opisu, rejstříku, přepisu jiné ruky nebo podle toho, že aplikace Strom pramen označila za originál. Od té doby potřebuje doložení samotný originál záznamu s primární informací; jinak nejvýš pravděpodobné. Údaj, který doložil uživatel, zůstává, jak je, a čeká v Co čeká na prověření.",
   "ui.fixes.proven-originals.found": "Nalezeno: {found, plural, one {# údaj doložený} few {# údaje doložené} other {# údajů doložených}} bez originálu – {split} se stane pravděpodobnými, {unsplit} doložených uživatelem počká na prověření",

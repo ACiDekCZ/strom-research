@@ -47,7 +47,7 @@ import { checkParticipant, trailingNote } from "./participants.ts";
 import { now, typeOfId, type Tree } from "./tree.ts";
 import { settleProposals } from "./proposalsettle.ts";
 import { joinIds, mergedAway } from "./originalids.ts";
-import { nameStatusAfter, refuseConfirmedName, withNameStatus } from "./namestatus.ts";
+import { nameStatusAfter, refuseConfirmedName, usersName, withNameStatus } from "./namestatus.ts";
 
 /** Kinds that only make sense on a couple (a reader drops them on a person). */
 const FAMILY_ONLY = new Set(["MARR", "MARB", "MARC", "MARL", "MARS", "DIV", "DIVF", "ANUL", "ENGA"]);
@@ -1181,14 +1181,16 @@ export function mergePersons(tree: Tree, keepId: string, otherId: string, reason
       throw new UsageError(`${keepId} and ${otherId} have different birth parents (${kb.id}, ${ob.id})`, {
         hint: `if they are the same parents, merge the families first: strom family merge ${kb.id} ${ob.id} --reason "…"`,
       });
-    // names: the other's variants join; the same name brings its citations
+    // names: the other's variants join; the same name brings its citations, and how sure they make it where the kept one
+    // says nothing — never the person's own name (namestatus.ts usersName; K081)
     const names = keep.names.map((n) => {
       const same = other.names.find((o) => sameName(o, n));
       const cites = [...(n.citations ?? []), ...(same?.citations ?? []).filter((c) => !(n.citations ?? []).some((x) => x.source === c.source && x.locator === c.locator))];
       // the other shown by this same name, the kept one by none marked: shown by it
       // (with its both surnames, spec 192)
       const mark = same?.primary && !keep.names.some((k) => k.primary) ? { primary: true as const, ...(same.both ? { both: true as const } : {}) } : {};
-      return cites.length ? { ...n, ...mark, citations: cites } : { ...n, ...mark };
+      const own = withNameStatus(n, n.status ?? (usersName(n) || !same?.citations?.length ? undefined : same.status));
+      return cites.length ? { ...own, ...mark, citations: cites } : { ...own, ...mark };
     });
     // a name the person's research took back stays taken back (the other's retracted come along, for the history)
     const retractedNames = [...(keep.retractedNames ?? []), ...(other.retractedNames ?? [])];
