@@ -32,7 +32,7 @@ import { familyBrief, forFamilyCheck } from "../core/housefamily.ts";
 import { houseStoryOf } from "../core/housestory.ts";
 import { recentSessions } from "../core/session.ts";
 import { briefClock } from "../core/clock.ts";
-import { owedLine, owedReadings } from "../core/secondowed.ts";
+import { heldLine, owedLine, owedReadings, READ_AGAIN } from "../core/secondowed.ts";
 import { calibrationLine } from "../core/calibration.ts";
 import { taskRecordsets } from "../core/frontier.ts";
 import { reviewItems } from "../core/review.ts";
@@ -1224,17 +1224,25 @@ const OWED_MAX = 5;
 
 function owedSection(tree: Tree, task: Task | undefined, shared: string | undefined): Section | undefined {
   const state = owedReadings(tree, { settings: new Settings(tree.env, {}), env: tree.env, shared, task });
+  const again = task?.origin === READ_AGAIN;
+  if (again && (state.held || !state.owed.length))
+    return {
+      name: "second",
+      pointer: "strom help read",
+      text: `## The second reading\n  ${state.held ? `not now, the second reader cannot read (${heldLine(state.held)}): strom task park ${task.id} --reason "…"` : state.set.mode === "off" ? `the second reader is off: strom task park ${task.id} --reason "the second reader is off"` : "every entry of this task is read twice already: strom task done"}`,
+    };
   if (!state.owed.length || state.held) return undefined;
   // this task's own first
   const own = new Set(task ? [task.id, ...task.where] : []);
+  const max = again ? Math.max(OWED_MAX, state.owed.filter((o) => own.has(o.source)).length) : OWED_MAX;
   const list = [...state.owed].sort((a, b) => Number(own.has(b.source)) - Number(own.has(a.source)));
   return {
     name: "second",
     pointer: "strom help read",
     text: [
       "## Owed a second reading (the person's setting: another reader reads what facts were written from)",
-      ...list.slice(0, OWED_MAX).map((o) => `  ${owedLine(o)}`),
-      list.length > OWED_MAX ? `  … ${list.length - OWED_MAX} more later` : "",
+      ...list.slice(0, max).map((o) => `  ${owedLine(o)}`),
+      list.length > max ? `  … ${list.length - max} more later` : "",
       "  Give it no name you expect. The same → go on; another reading → strom says what to do under it.",
     ]
       .filter(Boolean)
