@@ -16,6 +16,8 @@ first name) needs a second, independent reading.
   if set) reads it at full resolution. Where it differs from your reading (a
   digit, a name), look there again; what stays uncertain goes into the note,
   and a real disagreement is a conflict, not a choice.
+- An entry strom says is owed a second reading: run its command as it stands;
+  strom compares the two readings.
 - What the user transcribed in the Strom app (a task "Read for the research what
   the user wrote…"): find each record the source names (its book, page, archive),
   register its image, and read it blind yourself. Agreeing → a note on the

@@ -820,8 +820,11 @@ register(
       "Two readers of one agent and model err alike; another one errs elsewhere. With the second reader on, strom read\n" +
       "--blind (a check, a reading made again) is read by it, whatever --model or --agent an agent gives; not able to read now\n" +
       "(not here, its limit, signed out), the first reader reads as before and strom says so. off (default): nothing changes.\n" +
-      "smart: a second reading where the first is in doubt — it saves readings, it does not find every error; always: of\n" +
-      "every scan a fact is taken from. Neither asks for a reading by itself yet: now both send it every blind reading.\n" +
+      "always: every entry a fact is written from is read by it as well. smart: only where the first reading leaves a doubt —\n" +
+      "a mark of doubt or an illegible place in the fact, a name under 80 % certainty, a conflict with the tree, parents given\n" +
+      "to somebody already in it: it saves readings and misses errors the first reader was sure of. strom says the entries owed\n" +
+      "one, with the command, after the write, in the brief and once when the session closes, then compares the two readings.\n" +
+      "Never owed: an image two agents read, or nobody found anything on. Of what was read before: strom readings again.\n" +
       "Kept in strom's settings of this computer alone, never in the research's folder. Turned on or changed only by the\n" +
       "person (it works on the subscription or credit of its account); off is anyone's.",
     options: [
@@ -853,6 +856,7 @@ register(
           text: lines(
             changed === false ? ui(lang, "ui.second.unchanged") : undefined,
             ui(lang, "ui.settings.second", { state: secondState(lang, now, ctx.env) }),
+            now.mode !== "off" ? ui(lang, now.mode === "always" ? "ui.second.facts.always" : "ui.second.facts.smart") : undefined,
             now.mode !== "off" ? ui(lang, now.verify === "always" ? "ui.second.blind.checks" : "ui.second.blind") : undefined,
             ui(lang, now.from === "tree" ? "ui.second.for.tree" : "ui.second.for.all"),
             held ? ui(lang, "ui.second.instead", { why: heldSaid(lang, held) }) : undefined,
