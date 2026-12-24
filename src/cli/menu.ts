@@ -58,6 +58,7 @@ import { waitingLine } from "../core/waiting.ts";
 import { permissionWaitingLines } from "../core/archiveasks.ts";
 import { offerHistory, settingsMenu } from "./menu-settings.ts";
 import { mainPerson } from "../core/kin.ts";
+import { mainPersonChanged, mainPersonLine } from "../core/mainperson.ts";
 import { findAgent } from "../core/which.ts";
 import { agentsHere, hasDesktopApp, waysHere, whereToTalk, type Way } from "../core/apps.ts";
 import { chooseWay, wayName } from "./ways.ts";
@@ -275,6 +276,9 @@ export async function runMenu(ctx: Context, run: Run): Promise<void> {
       // an archive's images wait for the person's decision: one line, only until it is answered
       // (since when, and the tasks that stand on it, once it waits long or holds up much)
       for (const line of timed("menu.permissions", () => permissionWaitingLines(tree, lang))) out(line);
+      // the main person worked out from the lines is somebody else than before: said for two weeks, or until set by hand
+      const moved = timed("menu.main", () => mainPersonChanged(tree));
+      if (moved) out(sentence(mainPersonLine(tree, moved, lang)));
       // much kept beside the research that can go (an older strom never tidied it): said, freed in the settings
       const disk = timed("menu.tidy", () => {
         if (heldDisk?.tree !== tree || heldDisk.ran !== ran) heldDisk = { tree, ran, plan: tidyPlan(tree) };

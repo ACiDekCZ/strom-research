@@ -36,27 +36,35 @@ function descendants(tree: Tree, id: string): Map<string, number> {
 }
 
 /**
- * The main person of a tree: the one set (main.person), else the nearest person descended from the focus
- * of every research (the lines of one person's parents and grandparents lead to that person), else the
- * focus of the first research. Undefined in a tree with no research.
+ * The main person of a tree: the one set (main.person), else the person the most lines lead to — descended from the
+ * focus of the line, or its focus (the lines of one person's parents and grandparents lead to that person) — the
+ * nearest of them; lines that lead to nobody in common: the focus of the first one. A line outside the family changes
+ * nothing. Undefined in a tree with no research.
  */
 export function mainPerson(tree: Tree): string | undefined {
   const set = new Settings(tree.env, {}).mainPerson(tree.config);
   if (set && tree.get<Person>(set) && !tree.get<Person>(set)!.retracted) return set;
   const all = researches(tree);
   if (all.length === 0) return undefined;
-  const focuses = [...new Set(all.map((r) => r.focus))];
-  if (focuses.length > 1) {
-    const trees = focuses.map((f) => descendants(tree, f));
-    let best: { id: string; far: number } | undefined;
-    for (const [id] of trees[0]!) {
-      if (!trees.every((d) => d.has(id))) continue;
-      const far = trees.reduce((n, d) => n + d.get(id)!, 0);
-      if (!best || far < best.far || (far === best.far && id < best.id)) best = { id, far };
+  const focuses = new Map<string, number>();
+  for (const r of all) focuses.set(r.focus, (focuses.get(r.focus) ?? 0) + 1);
+  if (focuses.size === 1) return all[0]!.focus;
+  // of each person: how many lines lead to them, how far they are from the focuses of those, the first of them
+  const led = new Map<string, { lines: number; far: number; first: number }>();
+  let first = 0;
+  for (const [focus, lines] of focuses) {
+    for (const [id, far] of descendants(tree, focus)) {
+      const p = led.get(id);
+      if (!p) led.set(id, { lines, far: far * lines, first });
+      else {
+        p.lines += lines;
+        p.far += far * lines;
+      }
     }
-    if (best) return best.id;
+    first++;
   }
-  return all[0]!.focus;
+  const [best] = [...led].sort(([a, x], [b, y]) => y.lines - x.lines || x.far - y.far || x.first - y.first || idOrder(a, b));
+  return best![0];
 }
 
 /**

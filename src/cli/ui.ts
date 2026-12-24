@@ -1055,6 +1055,7 @@ export const UI = {
   "ui.unproven.list.all": "everyone rests on a record of their own",
   "ui.unproven.list.next": "tasks for them: strom review --unproven (a batch at a time) · strom review P… P… (these) · strom review P… (one)",
   "ui.o.reread": "second reading",
+  "ui.mainperson.changed": "The main person of the tree, worked out from the research lines, changed: {was} before, {now} now. The files for the Strom app and other programs open on them. To set it by hand: {command}",
   "ui.o.reread.offer": "{n, plural, one {# fact rests} other {# facts rest}} only on readings by another model ({models}): {list}; the user reads with {model} now — offer it once, in a sentence: {command} (a task per person; the user decides)",
   "ui.o.stories": "stories",
   "ui.o.mode": "kind",

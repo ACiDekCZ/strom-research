@@ -40,6 +40,7 @@ import { fireHooks, HOOK_INTERFACE } from "../core/hooks.ts";
 import { prependPath } from "../runners/runner.ts";
 import { shimDir } from "../commands/session.ts";
 import { isAgent } from "../core/which.ts";
+import { followMainPerson, mainPersonLine } from "../core/mainperson.ts";
 import { RELAYED_ENV, relayCall, relayedCommand } from "../core/relay.ts";
 import { noteCall } from "../core/sandbox.ts";
 import { sayGitWaiting } from "../core/gitwait.ts";
@@ -649,6 +650,16 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
         const t = writes ? ctx.current() : undefined;
         if (t) t.withTreeLock(() => t.rollback());
         throw err;
+      }
+      // the main person worked out from the lines is somebody else now (a line added, a relation found): said, once
+      if (writes && def.tree && !ctx.dryRun && !blocked && ctx.current()?.written.length) {
+        try {
+          const t = ctx.current()!;
+          const moved = followMainPerson(t);
+          if (moved) t.notices.push(mainPersonLine(t, moved, ctx.io.tty && !isAgent(env) ? t.lang : "en"));
+        } catch {
+          // the write stands; the orientation says it
+        }
       }
       // what it did otherwise than asked (a long note kept as several): said under its output
       const notices = ctx.current()?.notices ?? [];

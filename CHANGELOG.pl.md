@@ -9,12 +9,12 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 *W przygotowaniu: bety do 1.47.0-beta.1. Sekcja będzie kompletna z wydaniem.*
 
-- **O zadaniach do ponownego rozważenia decyduje agent:** gdy zmiana w drzewie mogła odebrać zadaniu sens, agent sam
+- **O zadaniach do ponownej oceny decyduje agent:** gdy zmiana w drzewie mogła odebrać zadaniu sens, agent sam
   je teraz zostawia, przeformułowuje, porzuca lub scala i nic nie czeka. Każda decyzja jest oznaczona jako decyzja
   agenta, ma powód i można ją cofnąć, w `strom task list --review` i w aplikacji Strom. Człowiek nadal decyduje o
   własnych zadaniach, o tych, których agent nie jest pewny, o tych z cofniętą decyzją agenta i o propozycjach, które
   już czekają; decyzja człowieka nigdy nie jest zmieniana.
-- **Jedno ustawienie dla obu:** *Kto rozstrzyga hipotezy i zadania do ponownego rozważenia*. **Wcześniejszy wybór dla
+- **Jedno ustawienie dla obu:** *Kto rozstrzyga hipotezy i zadania do ponownej oceny*. **Wcześniejszy wybór dla
   hipotez obowiązuje teraz także dla zadań**; gdzie nic nie wybrano, rozstrzyga agent. Po
   `strom config set hypotheses.decide person` jedno i drugie rozstrzyga człowiek, a propozycje czekają w „Co czeka”
   jak dotąd.

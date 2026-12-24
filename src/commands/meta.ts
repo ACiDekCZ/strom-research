@@ -51,6 +51,7 @@ import { questionsWaiting } from "../core/tuneask.ts";
 import { connectorFor, permissionsWaiting, tasksStanding, waysOffered } from "../core/archiveasks.ts";
 import { listConnectors } from "../core/connector.ts";
 import { claudeHere } from "../cli/menu-parts.ts";
+import { mainPersonChanged, mainPersonLine, setMainPerson, type MainPersonChange } from "../core/mainperson.ts";
 
 interface Orientation {
   version: string;
@@ -86,6 +87,8 @@ interface Orientation {
   conflicts?: { open: number; ids: string[]; command: string };
   /** Archives whose images wait for the person's decision (asked in strom's menu: What waits) — for the agent to tell them. */
   permissions?: { host: string; title: string; connector?: string; since: string; tries: number; tasks: string[]; command: string }[];
+  /** The main person worked out from the lines is somebody else than before (core/mainperson.ts): for the agent to tell the person. */
+  mainPerson?: MainPersonChange & { command: string };
   next: { why: string; command: string };
 }
 
@@ -130,6 +133,8 @@ function orientation(ctx: Context): Orientation {
     errors: findings.filter((f) => f.level === "error").length,
     warnings: findings.filter((f) => f.level === "warn").length,
   };
+  const moved = mainPersonChanged(tree);
+  if (moved) base.mainPerson = { ...moved, command: setMainPerson(moved.was) };
   const researches = tree.list<Research>("research");
   base.researches = researches.map((r) => ({
     id: r.id,
@@ -300,6 +305,7 @@ register(
               o.researches?.length
                 ? t("ui.o.research") + "\n" + table(o.researches.map((r) => [`  ${r.id}`, r.name, `[${r.state}]`, r.focus]))
                 : t("ui.o.research.none"),
+              o.mainPerson ? mainPersonLine(ctx.tree(), o.mainPerson, lang) : undefined,
               o.working?.length
                 ? t("ui.o.working") + "\n" + table(o.working.map((w) => [`  ${w.who}`, t("ui.o.since", { time: w.since.slice(11, 16) }), w.task ? t("ui.o.on", { task: w.task }) : ""]))
                 : undefined,
