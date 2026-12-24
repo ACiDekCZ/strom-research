@@ -223,6 +223,14 @@
 //                          the same as the phone's page; nothing found by an agent is said there)
 //                          feature finds.person: each person's group, each child line and each family's group (by its
 //                          first partner) says `person` (P…) for "Show in the tree" (spec 094 D3; the phone's page: never)
+//   GET <token>/readers    who read the images of a source (?source=S…) or one image (?media=M…) (spec 193, feature
+//                          readings.who): {source?, images: [{media, label, readings: [{id, at (an ISO time; the day alone
+//                          where the time is not known), kind: first|blind, agent?, name?, model? ("": the agent's own),
+//                          modelName? (as its agent said it), effort?}], second? {state: skipped, why: limit|auth|missing|
+//                          cli|sandbox|model}}], more?}, the oldest first; no agent: an unknown reader; an image nobody
+//                          read: readings []. Over 200 images: more, and only those the source's entry is cut out of. An
+//                          archive, a research waiting for its agent: never by whom (id, at, kind alone). 400
+//                          readers.query, 404 readers.none. New reports: the event read {media: [M…], sources: [S…]}
 //   GET <token>/glance     the app's screen Research on a device before it has the tree (spec 094 K3.13, core/glance.ts;
 //                          feature glance): {head, headAt?, tree {id, name, lang, state, kind?, persons, families, ged?
 //                          {bytes, head}}, day? {persons, sources, saves, since}, now: [{since, sessionSince? (the start
@@ -1045,6 +1053,17 @@
 //                          browser}); 400 settings.agent.body, 400 settings.agent.with {field: agent|model|effort} (not
 //                          offered), 409 settings.agent.ready {why: missing|cli|auth} (a limit passes), 409
 //                          settings.agent.archive (+ reasonCode), 503 research.busy, 500 settings.agent.failed
+//   POST <token>/settings/second-reader  {mode?: off|smart|always, verify?: mode|always, agent?, model?, effort?, for:
+//                          "all" | "tree"} (spec 193, feature settings.secondReader): the second reader of the scans —
+//                          strom agents second … --clear-tree | --for-tree (kept in strom's settings of this computer:
+//                          head = parent) — {secondReader (as /status work.secondReader: mode, verify, reader? {agent,
+//                          model, effort}, first {…}, from: computer|tree, held? {why, resets?}, agents? when
+//                          accepts.read.choices is not said), head, parent}. {"mode": "off"} alone turns off what holds
+//                          here, from anywhere (a paired device: only this); else only the Strom app on this computer:
+//                          403 settings.second.raise {command, reason: device|browser}; 400 settings.second.body |
+//                          .reader (turned on, no reader chosen) | .with {field: agent|model|effort}, 409
+//                          settings.second.ready {why: missing|cli|auth} (a limit passes), 409 settings.second.archive (+
+//                          reasonCode), 503 research.busy, 500 settings.second.failed
 //   POST <token>/live      {idleMinutes: 0…10080}: strom config set live.idleMinutes (this computer's, every bridge takes
 //                          it; nothing committed) — {live: {idleMinutes, idleChoices}} as /status live says it (feature
 //                          live.idle) — or {do: "stop"}: 202 {stopping: true}, ended as strom live stop ends it (end
@@ -1575,6 +1594,9 @@ import { auditOf } from "./taskaudit.ts";
 import { agentsHere } from "./apps.ts";
 import { runLimits, runsLive, runsNow, runNow, type EndedRun, type RunsNow, type RunView } from "./liveruns.ts";
 import { checkRunChoice, EFFORT_ID, MODEL_ID, runChoices, type RunChoices } from "./runchoice.ts";
+import { planSecond, SECOND_MODES, SECOND_VERIFY, secondChoices, secondHeld, secondState, secondStatus, type SecondChange, type SecondStatus } from "./secondreader.ts";
+import { readersFor, ReportsSeen } from "./live-readers.ts";
+import { metricsDir } from "./metrics.ts";
 import { askRunStop, RUN_ID } from "./runstate.ts";
 import { runTakers } from "./linerun.ts";
 import { counted } from "../cli/format.ts";
@@ -2913,13 +2935,13 @@ const DELETED_MAX = 2000;
 /** The most of a body of POST /material/save: 500 files with their titles and people. */
 export const MATERIAL_SAVE_BODY_MAX = 4 * 1024 * 1024;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "person.primary.both", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "waiting.offLine", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.deleted", "waiting.missing", "sync.base", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort", "material.save", "lists.agent", "lists.describe", "tasks.lists", "task.review", "task.review.run", "task.review.agent", "hypothesis.move", "conflict.apply", "busy.holding", "waiting.answer.whole", "waiting.place.persons", "waiting.detail", "house.keys", "house.request.top", "house.request.town", "house.locate.notFound", "house.locationOk", "house.queuePos", "material.thumb.kinds", "house.window", "house.extend", "house.family", "house.familyFind", "house.familyCheck", "house.residentLink", "house.residentSame", "sync.deleted", "conflict.gone", "work.gateOff", "run.limitLink"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "person.primary.both", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "waiting.offLine", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.deleted", "waiting.missing", "sync.base", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort", "material.save", "lists.agent", "lists.describe", "tasks.lists", "task.review", "task.review.run", "task.review.agent", "hypothesis.move", "conflict.apply", "busy.holding", "waiting.answer.whole", "waiting.place.persons", "waiting.detail", "house.keys", "house.request.top", "house.request.town", "house.locate.notFound", "house.locationOk", "house.queuePos", "material.thumb.kinds", "house.window", "house.extend", "house.family", "house.familyFind", "house.familyCheck", "house.residentLink", "house.residentSame", "sync.deleted", "conflict.gone", "work.gateOff", "run.limitLink", "settings.secondReader", "readings.who"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
  * finds: what an agent found, which an archive never says (GET finds answers none there).
  */
-const AGENT_FEATURES: ReadonlySet<string> = new Set(["work.gateOff", "run.limitLink", "agent.login", "material.sort", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "run.choose", "settings.agent", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "house.takePicture", "house.findPicture", "house.locate", "house.requestMany", "house.storyMany", "house.request.top", "house.request.town", "house.extend", "house.familyFind", "house.familyCheck", "health.ai", "health.now", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on", "material.regions.find", "regions.auto", "lists.agent", "lists.describe", "tasks.lists", "task.review.run", "task.review.agent"]);
+const AGENT_FEATURES: ReadonlySet<string> = new Set(["work.gateOff", "run.limitLink", "settings.secondReader", "agent.login", "material.sort", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "run.choose", "settings.agent", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "house.takePicture", "house.findPicture", "house.locate", "house.requestMany", "house.storyMany", "house.request.top", "house.request.town", "house.extend", "house.familyFind", "house.familyCheck", "health.ai", "health.now", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on", "material.regions.find", "regions.auto", "lists.agent", "lists.describe", "tasks.lists", "task.review.run", "task.review.agent"]);
 const withoutAgent = (features: readonly string[]): readonly string[] => features.filter((f) => !AGENT_FEATURES.has(f));
 /**
  * The sample research (strom demo, spec 143 K2.2): looked through as a research, but nothing that starts or offers an
@@ -3002,9 +3024,10 @@ function runTaskText(root: string, env: Env): (task: string) => string | undefin
 /**
  * /status work: the gate the agent works alone under (its title and what it is given), none set null; a session's
  * minutes; gateOff: the person switched the condition off (run.gate off, B088 — feature work.gateOff): a run started
- * from the app is asked nothing for the want of one; whether the terminal asks first; what a run may choose to work with (spec 181, feature run.choose).
+ * from the app is asked nothing for the want of one; whether the terminal asks first; what a run may choose to work with (spec 181, feature run.choose);
+ * the second reader of the scans (spec 193, feature settings.secondReader; `offered`: accepts.read.choices says who may read).
  */
-export function workOf(tree: Tree, settings: Settings, env: Env): { gate: string | null; gateOff?: true; minutes: number; confirm: "ask" | "no"; choices?: RunChoices } {
+export function workOf(tree: Tree, settings: Settings, env: Env, offered = false): { gate: string | null; gateOff?: true; minutes: number; confirm: "ask" | "no"; choices?: RunChoices; secondReader?: SecondStatus } {
   const spec = settings.runGate();
   let choices: RunChoices | undefined;
   try {
@@ -3013,8 +3036,14 @@ export function workOf(tree: Tree, settings: Settings, env: Env): { gate: string
     // never a /status the less for it: the app offers no choice then
     choices = undefined;
   }
+  let second: SecondStatus | undefined;
+  try {
+    second = secondStatus(tree, settings, env, offered);
+  } catch {
+    second = undefined;
+  }
   // whether the terminal asks before the agent starts from the link work (run.confirm, the person's): the app says it (spec 126)
-  return { gate: spec ? gateLabel(settings.shared()?.value, spec) : null, ...(settings.runGateOff() ? { gateOff: true as const } : {}), minutes: settings.number("run.minutes", tree.config, DEFAULT_RUN_MINUTES), confirm: settings.runConfirm(), ...(choices ? { choices } : {}) };
+  return { gate: spec ? gateLabel(settings.shared()?.value, spec) : null, ...(settings.runGateOff() ? { gateOff: true as const } : {}), minutes: settings.number("run.minutes", tree.config, DEFAULT_RUN_MINUTES), confirm: settings.runConfirm(), ...(choices ? { choices } : {}), ...(second ? { secondReader: second } : {}) };
 }
 
 /** /status busy: how many sessions and runs work now. */
@@ -4470,6 +4499,7 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
   const takers = runs?.taker;
   // a newer strom on disk than this bridge runs (it starts again with it in a moment): for the app to say so
   const disk = diskVersion(env);
+  const taken = timed("accepts", () => accepts(tree, settings, env, seen));
   return {
     strom: VERSION,
     // what this bridge does, for an app to go by rather than the version (a bridge run from the sources says the
@@ -4511,7 +4541,7 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
     ...(archive ? {} : { busy: busyOf(tree) }),
     // before the agent works on the queue alone (the link work): the person's gate (run.gate, as the settings name it;
     // none: the loop is not started, n tasks are) and a session's time — none in an archive or a research waiting for its agent
-    ...(archive || demo ? {} : { work: workOf(tree, settings, env) }),
+    ...(archive || demo ? {} : { work: workOf(tree, settings, env, !!(taken.read as { choices?: unknown } | undefined)?.choices) }),
     // what waits for the person, ordered and grouped by the place where it is dealt with (core/waiting.ts): the tasks,
     // a new version of an approved story (for an app that shows it: the _DRAFT gate), an archive's images that wait for
     // the person's decision and the connectors taken over (none in an archive) — the person decides in the terminal a
@@ -4615,7 +4645,7 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
     ...(newer ? { update: { version: newer } } : {}),
     ...(archive ? {} : { spend: timed("spend", () => spendOf(root, tree)) }),
     ...(intake ? { lastIntake: intake } : {}),
-    accepts: timed("accepts", () => accepts(tree, settings, env, seen)),
+    accepts: taken,
     // the documents the app asked to be read and the research's own readings: at work, and ended in the last week
     ...(archive || !seen ? {} : { reads: timed("reads", () => statusReads(seen, settings.agent(tree.config).value)) }),
     // the app's sorts of its material queued or at work (live-sort.ts; what one proposed: GET /material/sort/<id>)
@@ -4664,6 +4694,9 @@ export function statusWatch(root: string, env: Env, made?: Record<string, unknow
   }
   const books = (made?.books as { list?: { folder?: unknown }[] } | undefined)?.list ?? [];
   if (shared) for (const b of books) if (typeof b.folder === "string" && b.folder) out.push(path.join(shared, "inbox", b.folder));
+  // the second reader on: whether it can read now goes by how its last reader here ended
+  const second = (made?.work as { secondReader?: { mode?: unknown } } | undefined)?.secondReader;
+  if (second && second.mode !== "off") out.push(path.join(metricsDir(root), "readers.jsonl"));
   const agent = (made?.agent as { id?: unknown } | undefined)?.id;
   if (agent === "claude") out.push(...claudeInChromeWatch(env));
   // Codex's browser: its hooks here confirmed in its config.toml, its browser plugin's skill in its cache
@@ -5879,6 +5912,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       writeFor(req, res, origin, agentSettingsWrite(req));
       return;
     }
+    // the second reader of the scans (spec 193): off from anywhere, else only the app on this computer
+    if (req.method === "POST" && t === token && what === "settings" && sub === "second-reader" && !act) {
+      writeFor(req, res, origin, secondReaderWrite(req));
+      return;
+    }
     // pictures of a house for private use (spec 145 T15 V7): the tree's setting, the person's in the app
     if (req.method === "POST" && t === token && what === "settings" && sub === "pictures" && !act) {
       writeFor(req, res, origin, picturesSettingWrite());
@@ -6537,6 +6575,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const q = new URLSearchParams((req.url ?? "").split("?")[1] ?? "");
         const text = JSON.stringify(findsForApp(treeFinds(root, env, q.get("since") ?? undefined, Date.now(), q.get("lang") ?? undefined)));
         res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(text);
+      } else if (what === "readers" && !sub) {
+        // who read the images of a source, or one image (spec 193 V4, feature readings.who; core/live-readers.ts)
+        const tree = Tree.open(root, env);
+        const got = readersFor(tree, headHere(), new URLSearchParams((req.url ?? "").split("?")[1] ?? ""), actsAsArchive(tree));
+        res.writeHead(got.code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(got.code === 200 ? got.body : refusal(got.why, got.reason)));
       } else if (what === "diary" && !sub) {
         // the research's diary (spec 142, feature diary; core/diary.ts): the same as strom diary --json, read only. An
         // archive, a research waiting for its agent: no days, as GET finds
@@ -11024,6 +11067,95 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     };
   };
 
+  /**
+   * The second reader of the scans (POST /settings/second-reader {mode?, verify?, agent?, model?, effort?, for: "all" |
+   * "tree"}; spec 193, feature settings.secondReader): strom agents second with --clear-tree (every research on this
+   * computer, this one's own value taken away) or --for-tree; what is left out stays, another agent alone comes with its
+   * own model and effort. Kept in strom's settings of this computer, nothing of the research written: head = parent.
+   * Off alone ({"mode": "off"}, what holds here turned off) from anywhere, a paired device too; turned on, another
+   * reader, more read by it only the Strom app on this computer (it works on another subscription): 403
+   * settings.second.raise {reason: device | browser}. Turned on without a reader 400 settings.second.reader; an agent,
+   * model or effort not offered 400 settings.second.with {field}; an agent that cannot read here 409
+   * settings.second.ready {why: missing | cli | auth} (its limit passes). {secondReader as /status work, head, parent}.
+   */
+  const secondReaderWrite = (req: http.IncomingMessage): AppWrite => {
+    const FIELDS = new Set(["mode", "verify", "agent", "model", "effort", "for"]);
+    const now = (tree: Tree): Record<string, unknown> => {
+      const settings = new Settings(env, {});
+      const offered = !!readAccepts(tree, settings, env)?.choices;
+      const h = headHere();
+      return { secondReader: secondStatus(tree, settings, env, offered), head: h, parent: h };
+    };
+    return {
+      what: "the second reader of the scans",
+      codes: { badBody: "settings.second.body", busy: "research.busy", failed: "settings.second.failed" },
+      busyStatus: 503,
+      ask(tree, body) {
+        const keys = Object.keys(body);
+        const said = <T extends string>(k: string, ok: (v: string) => boolean): T | undefined | null => (body[k] === undefined ? undefined : typeof body[k] === "string" && ok(body[k] as string) ? (body[k] as T) : null);
+        const mode = said<(typeof SECOND_MODES)[number]>("mode", (v) => (SECOND_MODES as readonly string[]).includes(v));
+        const verify = said<(typeof SECOND_VERIFY)[number]>("verify", (v) => (SECOND_VERIFY as readonly string[]).includes(v));
+        const agent = said<string>("agent", (v) => /^[a-z][a-z0-9-]{0,30}$/u.test(v));
+        const model = said<string>("model", (v) => MODEL_ID.test(v) && !v.startsWith("-"));
+        const effort = said<string>("effort", (v) => EFFORT_ID.test(v));
+        const where = said<"all" | "tree">("for", (v) => v === "all" || v === "tree");
+        // off alone: what holds here, wherever it comes from
+        const offAlone = keys.length === 1 && mode === "off";
+        const none = [mode, verify, agent, model, effort].every((x) => x === undefined);
+        if (keys.some((k) => !FIELDS.has(k)) || [mode, verify, agent, model, effort, where].includes(null as never) || none || (where === undefined && !offAlone))
+          return { code: 400, body: refusal(`the body: {"mode"?: "off" | "smart" | "always", "verify"?: "mode" | "always", "agent"?: id, "model"?: id, "effort"?: level, "for": "all" | "tree"} or {"mode": "off"}`, "settings.second.body") };
+        if (actsAsArchive(tree)) return { code: 409, body: { ...refusal("nobody researches here: no second reader", "settings.second.archive"), reasonCode: stateOf(tree) } };
+        const wrong = (field: string, why: string) => ({ code: 400, body: { ...refusal(why, "settings.second.with", { field }), field } });
+        // no agent strom knows (nor a word every object has): before anything is looked up by it
+        if (agent && !Object.hasOwn(PROFILES, agent)) return wrong("agent", `no agent "${agent}"`);
+        const settings = new Settings(env, {});
+        const change: SecondChange = { ...(mode ? { mode } : {}), ...(verify ? { verify } : {}), ...(agent ? { agent } : {}), ...(typeof model === "string" ? { model } : {}), ...(typeof effort === "string" ? { effort } : {}) };
+        const scope = where ?? (planSecond(settings, tree.root, change, "tree").here.from === "tree" ? "tree" : "all");
+        const plan = planSecond(settings, tree.root, change, scope);
+        const reason = lowersFrom(req);
+        if (reason && !(plan.free && (reason !== "device" || offAlone))) {
+          const command = "strom agents second";
+          return { code: 403, body: { ...refusal(`the second reader turned on or changed only by the person, in the terminal or the Strom app on this computer: ${command}`, "settings.second.raise", { reason }), command, reason } };
+        }
+        const { here, next } = plan;
+        if (!next.reader && (next.mode !== "off" || typeof model === "string" || typeof effort === "string")) return { code: 400, body: refusal("no second reader chosen: its agent first", "settings.second.reader") };
+        // what is asked against what is offered (what is kept already stays as it is); off: nothing to check
+        if (next.reader && (next.mode !== "off" || agent || typeof model === "string" || typeof effort === "string")) {
+          const r = next.reader;
+          const held = secondHeld(tree.root, env, r.agent);
+          if (held && held.why !== "limit") return { code: 409, body: { ...refusal(`${PROFILES[r.agent]!.name} cannot read here: ${held.why}`, "settings.second.ready", { agent: r.agent, why: held.why }), why: held.why } };
+          const offer = secondChoices(tree, settings, env).find((a) => a.id === r.agent);
+          if (!offer) return wrong("agent", `${r.agent} is not offered here`);
+          const same = here.reader?.agent === r.agent ? here.reader : undefined;
+          if (typeof model === "string" && model !== same?.model && model !== offer.default.model && !offer.models.some((m) => m.id === model)) return wrong("model", `${offer.name} is not offered with the model "${model}"`);
+          if (typeof effort === "string" && effort !== same?.effort && effort !== "" && !offer.efforts.includes(effort)) return wrong("effort", `${offer.name} is not offered with the effort "${effort}"`);
+        }
+        if (plan.asIs) return { code: 200, body: now(tree) };
+        return {
+          args: [
+            "agents",
+            "second",
+            ...(mode ? [mode] : []),
+            ...(agent ? [`--with=${agent}`] : []),
+            ...(typeof model === "string" ? [`--model=${model}`] : []),
+            ...(typeof effort === "string" ? [`--effort=${effort}`] : []),
+            ...(verify ? [`--verify=${verify}`] : []),
+            scope === "tree" ? "--for-tree" : "--clear-tree",
+          ],
+        };
+      },
+      done(tree) {
+        const out = now(Tree.open(tree.root, env));
+        noteLive(root, `the second reader of the scans set in the Strom app: ${secondState("en", out.secondReader as SecondStatus, env)}`);
+        return out;
+      },
+      refused(tree, code, why) {
+        if (code === "archive" || code === "agent.missing") return { code: 409, body: { ...refusal(why, "settings.second.archive"), reasonCode: stateOf(tree) } };
+        return undefined;
+      },
+    };
+  };
+
   const liveWrite = (): AppWrite => ({
     what: "the bridge's idle time",
     codes: { badBody: "live.body", busy: "research.busy", failed: "live.failed" },
@@ -13048,6 +13180,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       let tipAsked = false;
       // what changed of the readings since the last tick told (the event read)
       let readsUntold: ReturnType<typeof reads.tick> = [];
+      // the images strom read read since: told with the commit of their reports (the event read {media, sources})
+      const reportsSeen = new ReportsSeen(root);
+      safe("the readings", () => void reportsSeen.fresh(() => Tree.open(root, env)));
       let qualityStamp: string | undefined;
       const onTip = ({ head: h, at }: { head: string; at?: string }) => {
         if (!streams.size) return;
@@ -13075,6 +13210,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             send("change", { head: h, what: subjects(root, seen, h), at: at ?? new Date().toISOString(), entries });
             seen = h;
             untold = undefined;
+            safe("the event read", () => {
+              const read = reportsSeen.fresh(() => Tree.open(root, env));
+              if (read) send("read", read);
+            });
             // the tasks to look at again changed with it (marked, proposed, decided, a run's state): the event review
             safe("the event review", () => {
               const key = reviewKey();

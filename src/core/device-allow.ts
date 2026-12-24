@@ -91,6 +91,9 @@ function readAllowed(what: string, sub: string | undefined, act: string | undefi
     case "quality":
     case "surnames":
       return n === 1;
+    case "readers":
+      // who read the images of a source (spec 193 V4): it only reads
+      return n === 1;
     case "diary":
       // the diary, the search in it (spec 142 D3)
       return n === 1 || (n === 2 && sub === "search");
@@ -246,6 +249,8 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       if (n === 2 && sub === "runs") return undefined;
       // a question asked again (sort.confirm, run.confirm: ask) is anyone's; taken away only on the computer (spec 123 P2)
       if (n === 2 && (sub === "sort" || sub === "run")) return only(body?.confirm === "ask" && Object.keys(body).length === 1, `settings.${sub}`);
+      // the second reader of the scans (spec 193): only turned off, what holds here ({"mode": "off"} and nothing else)
+      if (n === 2 && sub === "second-reader") return only(body?.mode === "off" && Object.keys(body).length === 1, "settings.second-reader");
       // the default agent, model and effort (spec 181): the person's on the computer, as every setting
       // pictures for private use (spec 145 T15 V4, V7): the person's on the computer, as every setting
       // frames proposed when photos are sorted (spec 188 §9): the person's on the computer, as the intake's

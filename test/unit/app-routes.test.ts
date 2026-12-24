@@ -309,6 +309,9 @@ const TO_COME: [string, string, unknown][] = [
   // the card of the step for the agent's browser hidden, shown again (spec 156 K3.3): a device's too
   ["POST", "browser/fix", { key: "permit:archive.example.org" }],
   ["POST", "browser/fix", { do: "show" }],
+  // who read the images of a source; the second reader of the scans turned off (spec 193)
+  ["GET", "readers", undefined],
+  ["POST", "settings/second-reader", { mode: "off" }],
 ];
 
 /** The computer's alone, with the action a device's refusal names: a suggestion of a new line closed or offered again (spec 183). */
@@ -317,6 +320,8 @@ const COMPUTER_ACTION: [string, string, unknown, string][] = [
   ["POST", "directions/suggest/S-B-P0012", { do: "reopen" }, "directions.suggest"],
   // frames proposed when photos are sorted: a setting (spec 188 §9); nothing else under a photo's frames
   ["POST", "settings/regions", { auto: false }, "settings.regions"],
+  // the second reader of the scans turned on or changed (spec 193)
+  ["POST", "settings/second-reader", { mode: "smart", agent: "codex", for: "all" }, "settings.second-reader"],
   ["POST", "material/regions/I0007", {}, "material.regions"],
   ["POST", "material/regions/find/now", {}, "material.regions"],
 ];
