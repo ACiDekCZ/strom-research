@@ -426,6 +426,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     path: S({ max: 500 }),
     sorted: { t: "any" },
     declined: { t: "any" },
+    declinedHouses: { t: "any" },
     read: { t: "strings" },
     title: S({ max: 200 }),
     date: S({ date: true }),

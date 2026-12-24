@@ -11,9 +11,10 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { UsageError } from "./errors.ts";
-import { MATERIAL_KINDS, type Family, type Input, type MediaLink, type Person, type Source } from "./model.ts";
-import { checkEdit, declinedOf, filesAsked, live, materialPersons } from "./material.ts";
+import { MATERIAL_KINDS, type Family, type House, type Input, type MediaLink, type Person, type PhotoRegion, type Source } from "./model.ts";
+import { checkEdit, declinedHousesOf, declinedOf, filesAsked, live, materialPersons } from "./material.ts";
 import { listBatches } from "./batches.ts";
+import { isPicture as framable, regionsOf, REGIONS_MOST, sortFrames, type ReadFrame } from "./regions.ts";
 import { displayName, familiesAsChild, familiesAsPartner, lifespan } from "./people.ts";
 import { foldText } from "./text.ts";
 import { alive } from "./document.ts";
@@ -55,9 +56,10 @@ export const SORT_SURE = ["high", "medium", "low"] as const;
  * (`back`, on the proposal of its FRONT, ref the back's I… — another of the files its reader was given, never itself: the
  * Strom app shows it as a chip beside the front) and the person a picture is a portrait of (`portrait`, a P…: the app
  * offers it where the person has no portrait yet) — spec 102 K1.16, the research's answer V6. Never a couple's photo:
- * that one the person chooses in the app.
+ * that one the person chooses in the app. A house it shows (`house`, an A…) only of a sort that looks for frames too
+ * (spec 199): its reader is given the houses.
  */
-export const SORT_LINK_TYPES = ["person", "family", "event", "source", "back", "portrait"] as const;
+export const SORT_LINK_TYPES = ["person", "family", "event", "source", "back", "portrait", "house"] as const;
 /**
  * A sort the Strom app asked (its bridge queues it and starts it). Only the bridge gives it, signed (`sign`): a sort that
  * says it is the app's without the bridge's signature is never sorted (appSort).
@@ -83,7 +85,7 @@ export const SORT_DECIDED = ["accepted", "refused"] as const;
 
 export interface SortLink {
   type: (typeof SORT_LINK_TYPES)[number];
-  /** The person, couple or source; of an event, its owner (P… or F…); of a back, the back's file (I…, the proposal being its front); of a portrait, its person. */
+  /** The person, couple or source; of an event, its owner (P… or F…); of a back, the back's file (I…, the proposal being its front); of a portrait, its person; a house (A…). */
   ref: string;
   event?: string;
 }
@@ -95,8 +97,14 @@ export interface SortProposal {
   date?: string;
   kind?: (typeof MATERIAL_KINDS)[number];
   links?: SortLink[];
-  /** The file is plainly not of the family at all (a screenshot, a receipt…): then no title, date, kind or link. */
+  /** The file is plainly not of the family at all (a screenshot, a receipt…): then no title, date, kind, link or frame. */
   unrelated?: true;
+  /** The people and houses seen on the photo (spec 199): frames, each a proposal of the agent's; only of a photo with none. */
+  regions?: PhotoRegion[];
+  /** The version of the photo's frames these were proposed on (regionsVersion; "" none): given back with the accepted ones. */
+  regionsBase?: string;
+  /** Not the whole photo was looked at for frames (the reader of its parts did not end well), also with none found. */
+  regionsPartial?: true;
   why: string;
   sure: (typeof SORT_SURE)[number];
 }
@@ -627,7 +635,7 @@ function fileLines(tree: Tree, f: SortFileView): string {
   const i = f.input;
   const user = !!i.title && i.titled?.by !== "research";
   const now = (i.links ?? []).filter((l) => !l.retracted).map((l) => `${l.type} ${l.ref}${l.event ? ` ${l.event}` : ""}`);
-  const off = [...new Set([...(i.links ?? []).filter((l) => l.retracted && l.retracted.reason !== "replaced").map((l) => `${l.type} ${l.ref}${l.event ? ` ${l.event}` : ""}`), ...[...declinedOf(tree, i)].map((p) => `person ${p}`)])];
+  const off = [...new Set([...(i.links ?? []).filter(takenOff).map((l) => `${l.type} ${l.ref}${l.event ? ` ${l.event}` : ""}`), ...[...declinedOf(tree, i)].map((p) => `person ${p}`)])];
   const persons = materialPersons(tree, i);
   const out = [`- ${i.id} · "${i.name}"${i.mime ? ` · ${i.mime}` : ""}${i.path ? ` · path in the batch: ${i.path}` : ""}`];
   for (const n of i.notes ?? []) out.push(`  note${n.by === "user" || n.by === "app" ? " by the person" : ""}: ${n.text.replace(/\s+/gu, " ").slice(0, 500)}`);
@@ -725,12 +733,12 @@ Leave out a line you have nothing for. When all files are done, finish with one 
 // ── the report, as strom reads it ──────────────────────────────────────────────────────────────────────────────
 
 /** A proposal as a reader wrote it, not checked yet. */
-export type RawProposal = Omit<SortProposal, "why" | "sure" | "kind"> & { why?: string; sure?: string; kind?: string };
+export type RawProposal = Omit<SortProposal, "why" | "sure" | "kind"> & { why?: string; sure?: string; kind?: string; frames?: ReadFrame[] };
 
 // "## File I0001", also "## File: I0001", "### I0001 — …", "## **File I0001**", "## Soubor I0001"
 const BLOCK = /^#{2,3}\s*\**\s*(?:\p{L}+\s*:?\s*)?([Ii]\d{1,9})(?![\p{L}\p{M}\p{N}])/u;
 const KEY = /^\s*(?:[-*]\s+)?\**(\p{L}+)\**\s*:\**\s*(.*)$/u;
-const ID = /[PpFfSsEe]\d{1,9}(?![\p{L}\p{M}\p{N}])/gu;
+const ID = /[PpFfSsEeAa]\d{1,9}(?![\p{L}\p{M}\p{N}])/gu;
 const FILE = /(?<![\p{L}\p{M}\p{N}])[Ii]\d{1,9}(?![\p{L}\p{M}\p{N}])/u;
 
 /** "unrelated: yes" as a reader may write it (the keys are English, a value now and then the research's language). */
@@ -754,11 +762,28 @@ export function parseLink(v: string): SortLink | undefined {
   const event = ids.find((x) => x.startsWith("E"));
   const owner = ids.find((x) => x.startsWith("P") || x.startsWith("F"));
   if (event) return owner ? { type: "event", ref: owner, event } : undefined;
-  const ref = ids[0];
+  // a house only said so, or alone: never picked out of a line of something else
+  const ref = said === "house" || ids.length === 1 ? ids[0] : ids.find((x) => !x.startsWith("A"));
   if (!ref) return undefined;
-  const type: SortLink["type"] = ref.startsWith("P") ? "person" : ref.startsWith("F") ? "family" : "source";
+  const type: SortLink["type"] = ref.startsWith("P") ? "person" : ref.startsWith("F") ? "family" : ref.startsWith("A") ? "house" : "source";
   if ((SORT_LINK_TYPES as readonly string[]).includes(said) && said !== type) return undefined;
   return { type, ref };
+}
+
+/**
+ * A frame as written: "head 0.31 0.12 0.06 0.08 high", "house 0.05 0.02 0.6 0.55 low A0001" — also with commas, "x 0.31",
+ * a decimal comma ("0,31"). Four numbers, else none; how sure not said or not read: low.
+ */
+export function parseFrame(v: string): ReadFrame | undefined {
+  const said = foldText(v.trim().split(/[\s:,;]+/u)[0] ?? "");
+  const kind = said === "head" || said === "person" ? "person" : said === "house" ? "house" : undefined;
+  if (!kind) return undefined;
+  const house = kind === "house" ? /(?<![\p{L}\p{M}\p{N}])[Aa]\d{1,9}(?![\p{L}\p{M}\p{N}])/u.exec(v)?.[0] : undefined;
+  const nums = [...v.matchAll(/(?<![\p{L}\p{M}\p{N}.,\-−])(?:[01](?:[.,]\d+)?|\.\d+)(?![\p{L}\p{M}\p{N}%]|[.,]\d)/gu)].map((m) => Number(m[0].replace(",", ".")));
+  if (nums.length !== 4) return undefined;
+  const high = v.split(/[\s,;()]+/u).some((w) => foldText(w) === "high");
+  const [x, y, w, h] = nums as [number, number, number, number];
+  return { x, y, w, h, kind, confidence: high ? "high" : "low", ...(house ? { house: pad(house) } : {}) };
 }
 
 /** The proposals of a reader's report, as written (the first block of a file stands). */
@@ -790,6 +815,10 @@ export function parseSortReport(text: string): RawProposal[] {
       const l = parseLink(value);
       if (l) open.links = [...(open.links ?? []), l];
       last = key;
+    } else if (key === "frame") {
+      const f = parseFrame(value);
+      if (f && (open.frames?.length ?? 0) < REGIONS_MOST) open.frames = [...(open.frames ?? []), f];
+      last = key;
     } else if (key === "unrelated") {
       if (YES.includes(foldText(value.replace(/[.!]+$/u, "").trim()))) open.unrelated = true;
       last = key;
@@ -803,13 +832,19 @@ export function parseSortReport(text: string): RawProposal[] {
 }
 
 const sameLink = (a: { type: string; ref: string; event?: string | undefined }, b: { type: string; ref: string; event?: string | undefined }) => a.type === b.type && a.ref === b.ref && (a.event ?? "") === (b.event ?? "");
+/** A place the person took off the file — not one replaced, nor of an accepted proposal taken back (spec 199). */
+const takenOff = (l: MediaLink) => !!l.retracted && l.retracted.reason !== "replaced" && !l.retracted.undone;
 const clean = (t: string, most: number) => [...t.normalize("NFC").replace(/[\p{Cc}]/gu, " ").replace(/\s+/gu, " ").trim()].slice(0, most).join("");
 
-/** Whether a link's record is in the research: a person, a couple, one of their events, a source. */
+/** Whether a link's record is in the research: a person, a couple, one of their events, a source, a house. */
 function linkKnown(tree: Pick<Tree, "get">, l: SortLink): SortLink | undefined {
   if (l.type === "source") {
     const s = tree.get<Source>(l.ref);
     return s && s.type === "source" && !s.retracted ? l : undefined;
+  }
+  if (l.type === "house") {
+    const h = tree.get<House>(l.ref);
+    return h && h.type === "house" && !h.retracted && !h.town ? l : undefined;
   }
   const ref = l.ref.startsWith("P") ? live(tree, l.ref) : l.ref;
   const r = tree.get<Person | Family>(ref);
@@ -873,6 +908,7 @@ export function keptProposals(tree: Pick<Tree, "get">, files: readonly string[],
     if (r.unrelated) {
       for (const what of ["title", "date", "kind"] as const) if (r[what] !== undefined) drop(r.id, what, "unrelated");
       for (const l of r.links ?? []) drop(r.id, `link ${l.type} ${l.ref}${l.event ? ` ${l.event}` : ""}`, "unrelated");
+      if (r.regions?.length) drop(r.id, "frames", "unrelated");
       proposals.push({ ...p, unrelated: true });
       continue;
     }
@@ -922,7 +958,7 @@ export function keptProposals(tree: Pick<Tree, "get">, files: readonly string[],
         const theirs = (i.links ?? []) as MediaLink[];
         const why = !p0 || p0.type !== "person" || p0.retracted ? "not in the research"
           : !isPicture(i) ? "not a picture"
-          : theirs.some((x) => x.type === "personPortrait" && x.ref === person && x.retracted && x.retracted.reason !== "replaced") || declinedOf(tree as Tree, i).has(person!) ? "taken off by the person"
+          : theirs.some((x) => x.type === "personPortrait" && x.ref === person && takenOff(x)) || declinedOf(tree as Tree, i).has(person!) ? "taken off by the person"
           : links.some((x) => x.type === "portrait" && x.ref !== person) ? "one portrait per file" : undefined;
         if (why) drop(r.id, `link ${said}`, why);
         // there already (the person's portrait is this file), or said twice: nothing to propose
@@ -935,16 +971,31 @@ export function keptProposals(tree: Pick<Tree, "get">, files: readonly string[],
         continue;
       }
       const theirs = (i.links ?? []) as MediaLink[];
-      if (theirs.some((x) => x.retracted && x.retracted.reason !== "replaced" && sameLink(x, l)) || (l.type === "person" && declinedOf(tree as Tree, i).has(l.ref))) {
+      if (theirs.some((x) => takenOff(x) && sameLink(x, l)) || (l.type === "person" && declinedOf(tree as Tree, i).has(l.ref)) || (l.type === "house" && declinedHousesOf(i).has(l.ref))) {
         drop(r.id, `link ${said}`, "taken off by the person");
         continue;
       }
       // there already (a place in the app's tree, a person the file is of): nothing to propose
-      if (theirs.some((x) => !x.retracted && sameLink(x, l)) || (l.type === "person" && persons.includes(l.ref)) || links.some((x) => sameLink(x, l))) continue;
+      if (theirs.some((x) => !x.retracted && sameLink(x, l)) || (l.type === "person" && persons.includes(l.ref)) || (l.type === "house" && i.houses?.includes(l.ref)) || links.some((x) => sameLink(x, l))) continue;
       links.push(l);
     }
     if (links.length) p.links = links;
-    if (p.title === undefined && p.kind === undefined && p.date === undefined && !p.links) continue;
+    // frames only of a photo with none (somebody put some there meanwhile: theirs), never one the person turned down
+    if (framable(i) && !regionsOf(i).length) {
+      const turned = new Set((i.regionsProposed ?? []).map((x) => x.id));
+      const off = declinedOf(tree as Tree, i);
+      const frames = sortFrames(tree, r.regions).filter((x) => !turned.has(x.id)).map((x) => {
+        if (!x.suggestPersonId || !off.has(x.suggestPersonId)) return x;
+        const { suggestPersonId: _p, suggestSure: _s, ...rest } = x;
+        return rest;
+      });
+      if (frames.length) {
+        p.regions = frames;
+        p.regionsBase = "";
+      }
+      if (r.regionsPartial) p.regionsPartial = true;
+    }
+    if (p.title === undefined && p.kind === undefined && p.date === undefined && !p.links && !p.regions && !p.regionsPartial) continue;
     const back = links.find((x) => x.type === "back");
     if (back) {
       fronts.add(i.id);
@@ -967,7 +1018,7 @@ export function unproposedOf(files: readonly string[], raw: readonly RawProposal
     const said = raw.find((r) => r.id === id);
     const words = said?.why ? clean(said.why, 1000) : "";
     if (said) {
-      const anything = said.title !== undefined || said.date !== undefined || said.kind !== undefined || !!said.links?.length;
+      const anything = said.title !== undefined || said.date !== undefined || said.kind !== undefined || !!said.links?.length || !!said.frames?.length;
       const why = !anything ? "nothing-said" : kept.dropped.some((d) => d.id === id) ? "dropped" : "nothing-new";
       out.push({ id, why, ...(words ? { said: words } : {}) });
       continue;

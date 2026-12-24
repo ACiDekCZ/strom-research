@@ -1610,6 +1610,8 @@ export interface Input extends BaseRecord {
    * the person, the mark goes.
    */
   declined?: { person: string; at: string; by: string }[];
+  /** The houses the person took off the file (A…, spec 199): never proposed of it again by a sort; put back, the mark goes. */
+  declinedHouses?: { house: string; at: string; by: string }[];
   /** What it is, as whoever sorted the batch found (strom input sort): a record, a document, a photo, nothing of the family. */
   sorted?: { as: (typeof SORT_KINDS)[number]; persons?: string[]; source?: string; reason?: string; at: string; by: string };
   /** The readings of it (strom document read): D… — their results in notes/readings/<D…>.json. */
@@ -1690,6 +1692,8 @@ export interface PhotoRegion {
   confidence?: "high" | "low";
   suggestPersonId?: string;
   suggestHouseId?: string;
+  /** How sure the suggested person or house is (a sort of the material, spec 199): only beside one of them. */
+  suggestSure?: "high" | "medium" | "low";
   /** Confirmed before its file changed (a new working copy): it may not fit. */
   stale?: true;
 }
@@ -2076,7 +2080,8 @@ export interface MediaLink {
   at: string;
   /** The send (I…) that gave it. */
   input?: string;
-  retracted?: { at: string; reason: (typeof LINK_RETRACTIONS)[number]; input?: string };
+  /** `undone`: an accepted proposal of a sort taken back whole (spec 199) — never a place the person took off. */
+  retracted?: { at: string; reason: (typeof LINK_RETRACTIONS)[number]; input?: string; undone?: true };
 }
 
 /** Why a file of the material is hidden: nothing of the family, the same as another. */

@@ -78,6 +78,7 @@ import { cleanTitle, closesCircle, familiesAsPartner, formatName, foundTitles, g
 import { canonicalize } from "./json.ts";
 import { askShorterNote, shorterAsked, shorterWaiting, SHORTER_ORIGIN } from "./shorternote.ts";
 import { appIdBlocks, entryOf, idsAdded, joinIds, livePerson, matchByIds, personIndex, withoutIds, type AddedIds, type IdBlock } from "./originalids.ts";
+import { noteReplacedPhoto } from "./regionslooked.ts";
 import { recordsBySha } from "./shaindex.ts";
 import { APP_CROPS_FILE, appItemsAt, cropOfObje, gedAppRecords, type AppCropKept, type AppItemLeft, type AppRecordsIn, type AppRefs, type PortraitIn } from "./apprecords.ts";
 import { applyHouseChange, gedHouses, givenHouses, housesGone, houseWordsSaid, jsonHouses, planHouses, takeHouseWord, undoHouseAdd, undoHouseEdit, type HouseChange, type SHouse } from "./housesync.ts";
@@ -9240,6 +9241,8 @@ function applyMedia(
         // or dropped (spec 188); the person confirms or moves them again
         if (r.regions?.length) r.regions = r.regions.map((x) => ({ ...x, stale: true as const }));
         if (r.regionsProposed?.length) r.regionsProposed = r.regionsProposed.map((x) => ({ ...x, stale: true as const }));
+        // nor was anybody looked for on it yet (spec 199)
+        noteReplacedPhoto(tree, r, at);
       }
       if (f.orient !== undefined && r.orient === undefined) r.orient = f.orient;
       // the research's own file (strom intake, a connector) keeps none: material of the research (spec 102 M4)
