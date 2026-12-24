@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { World, hasGit, readJsonFile } from "../helpers.ts";
+import { askArgs } from "../../src/commands/links.ts";
 import { LinkError, linkText, parseLink } from "../../src/core/links.ts";
 import { BRIDGE_FEATURES } from "../../src/core/live.ts";
 
@@ -167,15 +168,29 @@ test("the link ask: fixed values (from, app, error) and one line of a question; 
   try {
     const id = w.id;
     assert.deepEqual(parseLink(`strom-research://ask?tree=${id}`), { action: "ask", tree: id });
-    const full = parseLink(`strom-research://ask?tree=${id}&from=tree&app=3.34.1&error=Tree.Changed-Outside&q=${encodeURIComponent("Proč se nezobrazuje\ncelý strom Lhotáků?")}`);
-    assert.deepEqual(full, { action: "ask", tree: id, from: "tree", app: "3.34.1", error: "tree.changed-outside", q: "Proč se nezobrazuje celý strom Lhotáků?" });
+    const full = parseLink(`strom-research://ask?tree=${id}&from=tree&app=3.34.1&error=cite.olderApp&q=${encodeURIComponent("Proč se nezobrazuje\ncelý strom Lhotáků?")}`);
+    assert.deepEqual(full, { action: "ask", tree: id, from: "tree", app: "3.34.1", error: "cite.olderApp", q: "Proč se nezobrazuje celý strom Lhotáků?" });
     assert.deepEqual(parseLink(linkText(full as Exclude<typeof full, { action: "menu" }>)), full, "written again: the same");
     const bad = (url: string) => assert.throws(() => parseLink(url), LinkError, url);
     bad(`strom-research://ask?tree=${id}&from=anywhere`);
     bad(`strom-research://ask?tree=${id}&app=latest`);
-    bad(`strom-research://ask?tree=${id}&error=rm%20-rf`);
+    // what is no code of a message (a bare word of the app's too) is left out, the question kept
+    for (const error of ["rm%20-rf", "gone", "pick", "kept", "", "Tree.Changed", "%C5%BE.kod", `a.${"b".repeat(80)}%0A`])
+      assert.deepEqual(parseLink(`strom-research://ask?tree=${id}&from=error&error=${error}&q=Lhota`), { action: "ask", tree: id, from: "error", q: "Lhota" }, error);
+    // always in a terminal: in the agent's desktop app strom could not keep the help from writing
+    assert.deepEqual(askArgs({ action: "ask", tree: id, error: "cite.olderApp" }), ["ask", "--where", "terminal", "--error", "cite.olderApp"]);
     assert.equal((parseLink(`strom-research://ask?tree=${id}&q=${"Ž".repeat(400)}`) as { q: string }).q.length, 300);
     assert.ok((BRIDGE_FEATURES as readonly string[]).includes("ask"), "/status says the bridge takes it");
+
+    // the agent's desktop app here and chosen: still a terminal (none opens from a test: said), never the app
+    const apps = path.join(w.dir, "Applications");
+    fs.mkdirSync(path.join(apps, "Claude.app"), { recursive: true });
+    w.env.STROM_APP_DIRS = apps;
+    await w.ok(["config", "set", "agent.where", "app"]);
+    assert.match((await w.ok(["ask", "--print"])).out, /^claude:\/\//u, "strom ask alone: the app, as chosen");
+    for (const more of ["", "&q=Lhota"]) assert.match((await w.run(["link", "open", `strom-research://ask?tree=${id}${more}`])).out, /strom nemohl otevřít okno terminálu/u);
+    await w.ok(["config", "set", "agent.where", "terminal"]);
+    delete w.env.STROM_APP_DIRS;
 
     // with a question: shown, asked (no by the person) — nothing started; even run.confirm no asks it
     await w.ok(["config", "set", "run.confirm", "no"], { tty: true, answers: ["a"] });

@@ -433,8 +433,10 @@ function linkParts(text: string | undefined, scheme: string): Link {
       const from = q.has("from") ? oneOf(q, "from", ASK_FROM) : undefined;
       const app = q.get("app") ?? "";
       if (q.has("app") && !isAppVersion(app)) throw new LinkError("no version of the app named");
-      const error = (q.get("error") ?? "").toLowerCase();
-      if (q.has("error") && !ERROR_CODE.test(error)) throw new LinkError("no code of a message named");
+      // a code as the message has it (`cite.olderApp`); what is no code of one — a bare word (`gone`, `kept`: strom doc
+      // finds none), anything else — is left out, the question asked all the same
+      const said = q.get("error") ?? "";
+      const error = ERROR_CODE.test(said) && said.includes(".") ? said : "";
       const question = oneLineName(q.get("q"), ASK_QUESTION_MAX);
       return { action, tree: id, ...(from ? { from } : {}), ...(app ? { app } : {}), ...(error ? { error } : {}), ...(question ? { q: question } : {}) };
     }
