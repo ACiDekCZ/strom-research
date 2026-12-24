@@ -28,6 +28,11 @@ async function world(one: string[][], two: string[][]): Promise<World> {
   return w;
 }
 const factsIn = (r: string) => r.split(/\n(?=1 )/u).filter((f) => /^1 (?:BURI|RESI|OCCU)\b/u.test(f));
+const inOne = (text: string, id: string) => {
+  let out = "";
+  inRecord(text, id, (r) => ((out = r), ""));
+  return out;
+};
 const bare = (f: string) => (/\n2 _STROM_EID/u.test(f) ? without(f, /^2 _STROM_EID/u) : f);
 /** The file of `gone` joined into `kept`: the facts of the one kept first, the other's after them without their numbers. */
 function joined(text: string, kept = "P0001", gone = "P0002"): string {
@@ -44,9 +49,6 @@ const facts = (w: World, id = "P0001") =>
     .map((e) => [e.kind, e.date ?? "", e.house ?? "", e.citations.map((c) => c.source).filter((s) => s < "S0003").sort().join("+"), (e.participants ?? []).map((p) => p.name).join()].join("|"))
     .sort();
 const said = (r: { changes: any[] }) => r.changes.filter((c) => c.code !== "person.merged").map((c) => `${c.kind} ${c.action}`);
-const answer = async (w: World, side: "user" | "research") => {
-  for (const x of waits(w)) await w.ok(["conflict", "resolve", x.id, "--take", side, "--reasoning", "The app's word."], PERSON);
-};
 /** The one fact of the file that says this, edited; `""` — taken out. */
 const edit = (text: string, id: string, what: RegExp, by: (f: string) => string) =>
   inRecord(text, id, (r) => {
@@ -110,3 +112,49 @@ for (const [kept, gone] of [["P0001", "P0002"], ["P0002", "P0001"]] as const)
       w.cleanup();
     }
   });
+
+for (const marked of [true, false])
+  test(`joined, sent and taken back: the source and the witness who came with the other go with them, nothing asked (I6)${marked ? "" : ", an app that says no _STROM_MERGED"}`, opts, async () => {
+    const w = await world([[...BURI, ...S1]], [[...BURI, ...S2, "--with", "priest:Vavřinec Lhoták"]]);
+    try {
+      const text = given(w);
+      const start = (await send(w, text)).intake;
+      const both = marked ? joined(text) : joined(text).replace(/^1 _STROM_MERGED .*\n2 _INTO .*\n/mu, "");
+      let r = await send(w, on(both, start));
+      assert.deepEqual(facts(w), ["BURI|1 MAY 1850||S0001+S0002|Vavřinec Lhoták"]);
+      r = await send(w, on(text, r.intake));
+      assert.deepEqual(facts(w), ["BURI|1 MAY 1850||S0001|"]);
+      assert.deepEqual(facts(w, "P0002"), ["BURI|1 MAY 1850||S0002|Vavřinec Lhoták"]);
+      assert.deepEqual(waits(w), []);
+      assert.deepEqual(said(await send(w, on(text, r.intake))), [], "sent again, nothing new");
+      // joined once more: both again
+      r = await send(w, on(both, r.intake));
+      assert.ok(facts(w)[0]!.includes("Vavřinec Lhoták"), facts(w)[0]);
+    } finally {
+      w.cleanup();
+    }
+  });
+
+test("a source given to a fact in the app, sent, and taken off it again in the same window: it goes; one of another window's stays, said", opts, async () => {
+  const w = await world([[...BURI, ...S1]], [[...BURI, ...S2]]);
+  try {
+    const text = given(w);
+    const start = (await send(w, text)).intake;
+    const cite = /^2 SOUR @S0*2@(?:\n[3-9] .*)*/mu.exec(factsIn(inOne(text, "P0002")).join("\n"))![0];
+    const two = edit(text, "P0001", /^1 BURI/u, (f) => `${f}\n${cite}`);
+    let r = await send(w, on(two, start));
+    assert.deepEqual(facts(w), ["BURI|1 MAY 1850||S0001+S0002|"]);
+    r = await send(w, on(text, r.intake));
+    assert.deepEqual(said(r), ["fact.uncite user"]);
+    assert.deepEqual(facts(w), ["BURI|1 MAY 1850||S0001|"]);
+    assert.deepEqual(said(await send(w, on(text, r.intake))), []);
+    // sent by one window, not in the data of the other (its _STROM_BASE says so)
+    r = await send(w, on(two, r.intake));
+    assert.deepEqual(facts(w), ["BURI|1 MAY 1850||S0001+S0002|"]);
+    r = await send(w, on(text, r.intake, start));
+    assert.deepEqual(r.changes.map((c: any) => [c.kind, c.action, c.code]), [["fact.uncite", "report", "sentSince"]]);
+    assert.deepEqual(facts(w), ["BURI|1 MAY 1850||S0001+S0002|"]);
+  } finally {
+    w.cleanup();
+  }
+});
