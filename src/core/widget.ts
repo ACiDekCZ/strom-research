@@ -23,7 +23,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { configDir, isolated, userHome, type Env } from "./paths.ts";
 import { Settings } from "./config.ts";
-import { Tree, VERSION } from "./tree.ts";
+import { Tree, TREE_FILE, VERSION } from "./tree.ts";
 import { actsAsArchive } from "./state.ts";
 import { foldText } from "./text.ts";
 import { writeFileAtomic, HELD } from "./json.ts";
@@ -366,7 +366,8 @@ function lineNoNames(lang: string, l: NowLine, stems: Set<string>): string {
 export function widgetTree(root: string, env: Env, opts: { running: boolean; now?: number }): WidgetTree | undefined {
   const now = opts.now ?? Date.now();
   // (the head before the tree is opened: its parts read the same tree while the research is still at it)
-  const head = headOf(root);
+  // (a folder that is no research: Tree.open says so, never git)
+  const head = fs.existsSync(path.join(root, TREE_FILE)) ? headOf(root) : "";
   const tree = Tree.open(root, env);
   if (actsAsArchive(tree)) return undefined;
   const lang = tree.lang;
