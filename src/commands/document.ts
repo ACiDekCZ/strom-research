@@ -28,7 +28,7 @@ import { writeFileAtomic } from "../core/json.ts";
 import { addReaders } from "../core/session.ts";
 import { READER_MINUTES_HELP } from "../core/reader.ts";
 import { stamp } from "../core/net.ts";
-import { readerAgent, readTeam, type Readers } from "./readers.ts";
+import { readerAgent, readTeam, writeFresh, type Readers } from "./readers.ts";
 import { readProvider } from "../core/readprovider.ts";
 import { RUNNERS } from "../runners/index.ts";
 import { EFFORTS } from "../agents/effort.ts";
@@ -470,7 +470,9 @@ async function readWith(ctx: Context, tree: Tree, s: ReadState, opts: Record<str
     const head = `# Document ${s.id} · reader ${n}${job.blind ? " (blind)" : ""}\n\nPages: ${mine.map((v) => v.n).join(", ")}\n\n${DOC_NEXT}\n`;
     const r = await by.read(String(n), files, `Document ${s.id}`, (report) => docPrompt({ pages: mine, report, lang: s.lang, note: s.note, blind: job.blind, source: about && aboutFor(about, by.agent, by.model) }), { head, signal: stop.signal, doc: { pages: mine, source: about } });
     try {
-      fs.writeFileSync(r.report, withoutDocNext(fs.readFileSync(r.report, "utf8")).replace(/\n*$/u, "\n"));
+      // put in its place whole: cut short in place, a commit beside it (another reading's, the session's) read it half
+      // written and failed ("short read while indexing")
+      writeFresh(tree.root, r.report, withoutDocNext(fs.readFileSync(r.report, "utf8")).replace(/\n*$/u, "\n"));
     } catch {
       // the report is what it is
     }
