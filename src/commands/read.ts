@@ -42,7 +42,10 @@ import { activeFetches, isRunWorker, lateImages } from "../core/fetching.ts";
 import { clockUp } from "../core/net.ts";
 import { EXIT, StromError } from "../core/errors.ts";
 import { finishOf } from "../core/clock.ts";
-import { VERSION } from "../core/tree.ts";
+import { limitResets } from "../core/planlimit.ts";
+import { VERSION, type Tree } from "../core/tree.ts";
+import { isAgent } from "../core/which.ts";
+import { heldSaid, readerSaid, secondHeld, secondReader, type ReaderChoice, type SecondHeld } from "../core/secondreader.ts";
 
 /**
  * Of an image registered only in parts, the part a crop of the whole image (fractions or pixels of it) is on, and the
@@ -88,6 +91,41 @@ function sharperForReader(ctx: Context, all: Media[], m: Media, crop: string, pa
   return s.part;
 }
 
+/** Who reads of strom read: the agent, its runner, model, effort and the views it takes. */
+interface ReadBy {
+  agent: string;
+  runner: (typeof RUNNERS)[string];
+  model: string | undefined;
+  effort: string | undefined;
+  sizes: ReturnType<typeof viewSizesFor>;
+}
+
+/**
+ * The second reader this reading goes to: a blind one, the second reader on — whatever the command names (--model,
+ * STROM_AGENT: an agent's word, never the person's choice of the second reader); the person's own in their terminal
+ * (--agent, --model typed there) is theirs for that reading.
+ */
+function secondFor(ctx: Context, tree: Tree, opts: Record<string, unknown>): ReaderChoice | undefined {
+  if (!opts.blind) return undefined;
+  const s = secondReader(ctx.settings, tree.root);
+  if (s.mode === "off" || !s.reader) return undefined;
+  const typed = typeof opts.model === "string" || ctx.settings.agent(tree.config).source === "flag";
+  return typed && ctx.interactive && !isAgent(ctx.env) ? undefined : s.reader;
+}
+
+/** Claude Code said outright not signed in (asked now, as before every reader). */
+function loggedOutNow(ctx: Context, agent: string): boolean {
+  try {
+    refuseReadersLoggedOut(ctx, agent, "strom read");
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/** The line Instead of a report's head: the second reader that did not read and why — "codex · gpt-6-astra · medium · limit · <until>". */
+const insteadHead = (r: ReaderChoice, h: SecondHeld): string => [r.agent, r.model || "default", ...(r.effort ? [r.effort] : []), h.why, ...(h.resets ? [h.resets] : [])].join(" · ");
+
 /** The whole image a crop was read of from a sharper copy of it, and that copy's detail (the record of the reading). */
 interface ReadFrom {
   whole: Media;
@@ -105,8 +143,12 @@ function cropFractions(crop: string, W: number, H: number): string {
  * read, the agent and model, and the images — with a crop, each image whole as the crop was asked of it, and the
  * sharper copy it was read from (its id, the crop in it, its detail). Small, nothing of the image itself.
  */
-export function readHead(o: { agent: string; model: string | undefined; images: { id: string; ref?: string; crop?: string; from?: { id: string; crop: string; gain: number } }[] }): string {
+export function readHead(o: { agent: string; model: string | undefined; effort?: string | undefined; instead?: string | undefined; images: { id: string; ref?: string; crop?: string; from?: { id: string; crop: string; gain: number } }[] }): string {
   const lines = [`Strom: ${VERSION}`, `Agent: ${o.agent}`, `Model: ${o.model ?? "default"}`];
+  // the effort strom asked for, and the second reader that could not read in whose place this one read (optional lines:
+  // a reading before strom kept them has none)
+  if (o.effort) lines.push(`Effort: ${o.effort}`);
+  if (o.instead) lines.push(`Instead: ${o.instead}`);
   if (o.images.some((i) => i.crop))
     for (const i of o.images)
       lines.push(`Image: ${i.id}${i.ref ? ` (${i.ref})` : ""}${i.crop ? ` · crop ${i.crop}` : ""}${i.from ? ` · from ${i.from.id} crop ${i.from.crop} (${i.from.gain.toFixed(1)}×)` : ""}`);
@@ -346,16 +388,34 @@ register({
     if (typeof opts.crop === "string") images = images.map((m) => sharperForReader(ctx, all, m, opts.crop as string, partCrops, froms));
     // inside a sandbox that lets no agent start (Codex's): said at once, nothing prepared
     refuseReadersInSandbox(ctx, "strom read");
-    const agentId = readerAgent(ctx, tree);
-    const runner = RUNNERS[agentId];
-    if (!runner) throw noReaderFor(agentId, "strom read");
-    // Claude Code in the terminal said outright not logged in: no reader started, said with how to log in (K040)
-    refuseReadersLoggedOut(ctx, agentId, "strom read");
-    const model = typeof opts.model === "string" ? opts.model : ctx.settings.models(agentId, tree.config).vision;
-    const effort = ctx.settings.effort(agentId, tree.config)?.value;
     // as at the start of the session at work: what strom tuned for the readers' agent and model holds for all of it
     const since = currentSession(tree, ctx.env)?.started;
-    const sizes = viewSizesFor(ctx.settings, agentId, tree.config, model, tree.root);
+    // who reads: the first reader — the research's agent, exactly as its settings say — and of a blind reading the second
+    // one the person chose (core/secondreader.ts), when it can read now; else the first one, and why is said
+    const readBy = (id: string, model: string | undefined, effort: string | undefined): ReadBy => {
+      const runner = RUNNERS[id];
+      if (!runner) throw noReaderFor(id, "strom read");
+      return { agent: id, runner, model, effort, sizes: viewSizesFor(ctx.settings, id, tree.config, model, tree.root) };
+    };
+    const firstBy = (): ReadBy => {
+      const id = readerAgent(ctx, tree);
+      if (!RUNNERS[id]) throw noReaderFor(id, "strom read");
+      // Claude Code in the terminal said outright not logged in: no reader started, said with how to log in (K040)
+      refuseReadersLoggedOut(ctx, id, "strom read");
+      return readBy(id, typeof opts.model === "string" ? opts.model : ctx.settings.models(id, tree.config).vision, ctx.settings.effort(id, tree.config)?.value);
+    };
+    const secondSet = secondFor(ctx, tree, opts);
+    let second: ReadBy | undefined;
+    // the second reader that did not read, and why: each report of the first one in its place says it
+    let instead: SecondHeld | undefined;
+    if (secondSet) {
+      instead = secondHeld(tree.root, ctx.env, secondSet.agent) ?? (loggedOutNow(ctx, secondSet.agent) ? { why: "auth" } : undefined);
+      if (!instead) second = readBy(secondSet.agent, secondSet.model || undefined, secondSet.effort || undefined);
+    }
+    let by: ReadBy = second ?? firstBy();
+    const agentId = by.agent;
+    const model = by.model;
+    const sizes = by.sizes;
     const tuned = treeTuning(tree, ctx.settings);
     // a reader's batch: smaller where the readers of this agent and model lost their context (core/tune.ts, A2)
     const size = opts.batch === undefined ? readingOf(ctx.settings.config, sizes.key, { since, on: tuningOn(ctx.settings), root: tree.root }).readerBatch : Number(opts.batch);
@@ -373,14 +433,14 @@ register({
     // as big as the readers' model takes an image in whole (bigger: the agent shrinks it itself) — or as a person
     // calibrated it for this agent and model (strom media calibrate)
     const cap = sizes.read;
-    const maxAll = opts.max === undefined ? cap : Number(opts.max);
-    if (!(maxAll >= 100)) throw new UsageError(`invalid --max "${String(opts.max)}"`, { hint: `the long side of a view in px, e.g. ${cap}` });
+    const maxAll = opts.max === undefined ? undefined : Number(opts.max);
+    if (maxAll !== undefined && !(maxAll >= 100)) throw new UsageError(`invalid --max "${String(opts.max)}"`, { hint: `the long side of a view in px, e.g. ${cap}` });
     // A double page in halves where reading closely matters: a blind reading, a verify task, an image found unclear before.
     const task = currentSession(tree, ctx.env)?.task;
     const why = opts.blind ? "blind reading" : task && tree.get<Task>(task)?.level === "verify" ? "verification" : undefined;
     const unclearAgo = why || sides || opts.whole || typeof opts.crop === "string" ? new Set<string>() : unclearBefore(tree, images);
     // a book read worse than the others (core/tune.ts, A1): its views as big as the model takes them, a spread in halves
-    const bookSizes = (m: Media) => bookViewSizes(sizes, tuned, m.recordset, since);
+    const bookSizes = (m: Media) => bookViewSizes(by.sizes, tuned, m.recordset, since);
     const sharp = (m: Media) => sides === "both" || (!opts.whole && (Boolean(why) || unclearAgo.has(m.id) || !!bookSizes(m).halves));
 
     // Views at browsing size; the readers may open exactly these. Each recorded as a reader's, its size kept for the
@@ -388,19 +448,25 @@ register({
     // The size of an image's views and where it came from: --max, else its book's where strom tuned it, else the
     // calibration's or the default — the same for its views and for the record of its reader.
     const capOf = (m: Media): { cap: number; capFrom: NonNullable<ViewMeta["capFrom"]> } => {
-      if (opts.max !== undefined) return { cap: maxAll, capFrom: "option" };
+      if (maxAll !== undefined) return { cap: maxAll, capFrom: "option" };
       const book = bookSizes(m);
-      return { cap: book.read, capFrom: book.tuned ? `tuned:${book.tuned}` : sizes.calibrated ? "calibrated" : "default" };
+      return { cap: book.read, capFrom: book.tuned ? `tuned:${book.tuned}` : by.sizes.calibrated ? "calibrated" : "default" };
     };
     const byMedia = new Map(images.map((m) => [m.id, m]));
     const pixels = new Map<string, number>();
     const view =(file: string, m: Media, spec: Parameters<typeof makeView>[3], kind?: "whole" | "half" | "crop" | "split") => {
       // a small crop enlarged as the model takes it, above a calibrated reading size (never above --max asked)
-      const v = makeView(tree, file, m.id, { min: sizes.min, ...(opts.max === undefined ? { liftMax: sizes.max } : {}), ...spec }, { reader: true, capFrom: capOf(m).capFrom, ...(kind ? { kind } : {}) });
+      const v = makeView(tree, file, m.id, { min: by.sizes.min, ...(opts.max === undefined ? { liftMax: by.sizes.max } : {}), ...spec }, { reader: true, capFrom: capOf(m).capFrom, ...(kind ? { kind } : {}) });
       pixels.set(v.file, v.width * v.height);
       return v;
     };
+    // who the views of an image were made for: made again for the first reader where the second one could not read
+    const madeFor = new Map<string, ReadBy>();
     const prepare = (m: Media): ReaderImage => {
+      madeFor.set(m.id, by);
+      return prepareFor(m);
+    };
+    const prepareFor = (m: Media): ReaderImage => {
       // this image's book: bigger where strom tuned it
       const max = capOf(m).cap;
       const b = m.recordset ? tree.get<RecordSet>(m.recordset) : undefined;
@@ -451,6 +517,12 @@ register({
       return { id: whole.id, ...(ref ? { ref } : {}), crop, ...(f ? { from: { id: m.id, crop: partCrops.get(m.id) ?? "", gain: f.gain } } : {}) };
     };
     const progress = (s: string) => (ctx.json ? ctx.io.stderr : ctx.io.stdout)(s + "\n");
+    const saidLang = readersLang(ctx, tree);
+    const whoSaid = (w: ReadBy) => readerSaid({ agent: w.agent, model: w.model ?? "", effort: w.effort ?? "" }, ctx.env);
+    // in the lines as it goes and in the answer: who read second, or that the first one read in its place and why
+    const secondLine = (): string | undefined =>
+      !secondSet ? undefined : instead ? ui(saidLang, "ui.read.second.not", { reader: readerSaid(secondSet, ctx.env), why: heldSaid(saidLang, instead), first: whoSaid(by) }) : ui(saidLang, "ui.read.second", { reader: readerSaid(secondSet, ctx.env) });
+    if (secondSet) progress(secondLine()!);
     // The same images read before: said, never refused (another question, a blind check).
     const earlier = earlierReadings(tree, images);
     for (const l of earlierLines(earlier)) progress(l);
@@ -543,19 +615,44 @@ register({
       const slot = refused ? { release: () => {} } : await readerSlotFor(ctx, tree, `reader ${k + 1}`, parallel, progress, stopped);
       if ("busy" in slot) return { group, report: path.join(reportsDir, `${stem}-${k + 1}.md`), outcome: "error" as const, cost: undefined, findings: [] as Finding[], minutes: 0, stalled: false, busy: slot.busy };
       try {
-        return await readGroupIn(group, k);
+        const r = await readGroupIn(group, k, by);
+        // the second reader stopped with nothing read — its limit, signed out, its model refused: the first one reads
+        // these images, and all that come after (a reader that read something, or took too long, stands as it is)
+        const why = "cannot" in r && second && r.by === second && !r.findings.length ? r.cannot : undefined;
+        if (!why) return r;
+        if (by === second) {
+          let first: ReadBy;
+          try {
+            first = firstBy();
+          } catch {
+            // the first one cannot read either (signed out): the second one's end stands, said as any reader's
+            return r;
+          }
+          instead = why;
+          by = first;
+          progress(secondLine()!);
+        }
+        const again = await readGroupIn(group, k, by);
+        return { ...again, cost: again.cost === undefined && r.cost === undefined ? undefined : (again.cost ?? 0) + (r.cost ?? 0) };
       } finally {
         slot.release();
       }
     };
-    const readGroupIn = async (group: ReaderImage[], k: number) => {
+    const readGroupIn = async (group: ReaderImage[], k: number, who: ReadBy) => {
+      const { agent: agentId, runner, model, effort, sizes } = who;
+      for (const g of group)
+        if (madeFor.get(g.id) !== who) {
+          delete g.parts;
+          delete g.halves;
+          Object.assign(g, prepare(byMedia.get(g.id)!));
+        }
       const report = path.join(reportsDir, `${stem}-${k + 1}.md`);
       const views = group.reduce((n, g) => n + viewCount(g), 0);
       // its time limit: by hand, else by its views and what the readers of this agent and model before it needed
       // (readerLimit: also those of this reading that ended before it began)
       const limit = minutesSaid !== undefined ? { minutes: minutesSaid, from: "option" as const } : readerLimit(tree.root, sizes.key, views);
       const minutes = limit.minutes;
-      if (refused) return { group, report, outcome: "error" as const, cost: undefined, findings: [] as Finding[], minutes };
+      if (refused) return { group, report, outcome: "error" as const, cost: undefined, findings: [] as Finding[], minutes, by: who };
       // Its own files beside the one folder all readers work in (outside the tree and every root an agent writes: readerDesk).
       const own = readerRoomDir(ctx.env, ctx.settings.shared()?.value, tree.root, `${stem}-${k + 1}`);
       // the reader writes its draft there, never into the research an agent's sandbox writes: copied in as it ends (1212)
@@ -567,7 +664,7 @@ register({
       const again = typeof opts.again === "string" ? opts.again.replace(/[\p{Cc}\s]+/gu, " ").trim() : "";
       const context = typeof opts.context === "string" && opts.context.trim() ? `Context: ${opts.context.trim().replace(/\s*\n\s*/g, " ")}\n` : "";
       // a blind reading says so in its head: its "unclear" over a place the researcher looked at before is a check
-      const head = `# Reading ${label} · batch ${k + 1}${fetching ? "" : ` of ${groups.length}`}\nQuestion: ${question.replace(/\s*\n\s*/g, " ")}\n${context}${opts.blind ? "Blind: yes\n" : ""}${again ? `Again: ${again}\n` : ""}${readHead({ agent: agentId, model, images: group.map(readOf) })}\n${NEXT_BLOCK}\n`;
+      const head = `# Reading ${label} · batch ${k + 1}${fetching ? "" : ` of ${groups.length}`}\nQuestion: ${question.replace(/\s*\n\s*/g, " ")}\n${context}${opts.blind ? "Blind: yes\n" : ""}${again ? `Again: ${again}\n` : ""}${readHead({ agent: agentId, model, effort, instead: secondSet && instead && who !== second ? insteadHead(secondSet, instead) : undefined, images: group.map(readOf) })}\n${NEXT_BLOCK}\n`;
       writeFresh(tree.root, report, head);
       fs.writeFileSync(draft, head);
       const mirror = mirrorDraft(tree.root, draft, report);
@@ -598,6 +695,7 @@ register({
         ...usageOpt(tree, `read-${stem}-${k + 1}`, { agent: agentId, key: sizes.asked ?? sizes.key, ...(model ? { model } : {}), ...(effort ? { effort } : {}), reader: "read" }),
       }).finally(() => mirror.stop());
       const ranMs = Date.now() - startedAt;
+      const resets = limitResets(r);
       atWork.delete(k);
       // its draft, then its own folder (settings, room, draft) cleared as it ends
       let text = readDraft(draft, head);
@@ -613,7 +711,7 @@ register({
       if (r.outcome === "error" && !/^##\s/m.test(text) && refusedBySandbox(r.text)) {
         refused = true;
         fs.rmSync(report, { force: true });
-        return { group, report, outcome: r.outcome, cost: r.metrics.costUsd, findings: [] as Finding[], minutes };
+        return { group, report, outcome: r.outcome, cost: r.metrics.costUsd, findings: [] as Finding[], minutes, by: who };
       }
       if (!/^##\s/m.test(text) && r.text.trim()) text += r.text.trim() + "\n";
       writeFresh(tree.root, report, text);
@@ -630,7 +728,11 @@ register({
         agent: agentId,
         key: sizes.asked ?? sizes.key,
         model,
+        effort,
         reported: r.metrics.model,
+        // a blind reading; the second reader's own; the first one's in its place (why)
+        ...(opts.blind ? { blind: true } : {}),
+        ...(who === second ? { second: true } : secondSet && instead ? { instead: { ...secondSet, ...instead } } : {}),
         images: group.length,
         imageIds: group.map((g) => g.id),
         ...(typeof opts.crop === "string" ? { crop: opts.crop } : {}),
@@ -639,6 +741,8 @@ register({
         cap: Math.max(...caps.map((c) => c.cap)),
         capFrom: caps.length === 1 ? caps[0]!.capFrom : "mixed",
         outcome: r.outcome,
+        // when its agent said its limit resets (the second reader is not tried before: core/secondreader.ts)
+        ...(resets ? { resets } : {}),
         // its service went silent after a retry (outcome "error": halted, as an older strom reads it too), and how often
         ...(r.stalled ? { stalled: true } : {}),
         ...(r.stalls ? { stalls: r.stalls } : {}),
@@ -668,7 +772,9 @@ register({
           n: findings.filter((f) => f.result === "found").length,
         }),
       );
-      return { group, report, outcome: r.outcome, cost: r.metrics.costUsd, findings, minutes, stalled: Boolean(r.stalled) };
+      const cannot: SecondHeld | undefined =
+        r.outcome === "limit" ? { why: "limit", ...(resets ? { resets } : {}) } : r.outcome === "auth" ? { why: "auth" } : r.modelRejected ? { why: "model" } : undefined;
+      return { group, report, outcome: r.outcome, cost: r.metrics.costUsd, findings, minutes, stalled: Boolean(r.stalled), by: who, ...(cannot ? { cannot } : {}) };
     };
     const stop = untilFound ? stopped : undefined;
     const results = await (fetching ? streamPool(parallel, nextGroup, readGroup, stop) : pool(groups, parallel, readGroup, stop)).finally(() => clearInterval(look));
@@ -719,7 +825,7 @@ register({
     // refused by the sandbox: the reports never begun go, the agent hears what it does instead
     if (refused) {
       for (const r of results) if (!r.findings.length && fs.existsSync(r.report) && !/^##\s/m.test(fs.readFileSync(r.report, "utf8"))) fs.rmSync(r.report, { force: true });
-      throw noReaderHere({ agent: agentId, name: "the sandbox this agent works in" }, "strom read");
+      throw noReaderHere({ agent: by.agent, name: "the sandbox this agent works in" }, "strom read");
     }
 
     // The reports are working notes of the research: committed with it — and what the readers cost, with the session
@@ -742,12 +848,16 @@ register({
     const late = failed.filter((r) => r.outcome === "timeout");
     const cost = results.reduce((s, r) => s + (r.cost ?? 0), 0);
     const b = images[0]?.recordset;
+    const bySecond = second ? results.filter((r) => "by" in r && r.by === second && r.outcome === "ok").flatMap((r) => r.group) : [];
     const spreads = prepared.filter((p) => p.halves).length;
     // what the readers wrote, compact: the finds and the unclear entries whole, what was illegible where nothing was found, the gaps
     const mine = loadReadings(tree).find((r) => r.stem === stem);
     const told = summary(mine?.blocks ?? [], { maxLines: 60, question });
     const text = lines(
-      `read ${counted(prepared.length, "image")}${spreads ? ` (${counted(spreads, "double page")} as ${spreads === 1 ? "its" : "their"} halves${why ? `: ${why}` : sides ? "" : ": unclear before"})` : ""} in ${counted(results.length, "batch", "batches")}${model ? ` · ${model}` : ""}${cost ? ` · $${cost.toFixed(2)}` : ""}`,
+      `read ${counted(prepared.length, "image")}${spreads ? ` (${counted(spreads, "double page")} as ${spreads === 1 ? "its" : "their"} halves${why ? `: ${why}` : sides ? "" : ": unclear before"})` : ""} in ${counted(results.length, "batch", "batches")}${by.model ? ` · ${by.model}` : ""}${cost ? ` · $${cost.toFixed(2)}` : ""}`,
+      // the second one read some before it stopped: which
+      instead && bySecond.length ? `${ui(saidLang, "ui.read.second", { reader: readerSaid(secondSet!, ctx.env) })} (${runs(bySecond.map((g) => g.image ?? 0))})` : undefined,
+      secondLine(),
       `found on: ${found.length ? runs(found.map(numberOf)) : "none"}`,
       unclear.length
         ? `unclear on: ${runs(unclear.map(numberOf))} — look at that place closer yourself (strom media view ${b ?? "B…"}:${numberOf(unclear[0]!)} --half both, --crop) or read again (a double page then comes in halves): no negative of the range before`
@@ -756,7 +866,7 @@ register({
       missing.length ? `NOT reported: ${runs(missing.map((m) => m.image ?? 0))} — read these again` : undefined,
       failed.length ? ui(readersLang(ctx, tree), "ui.read.failed", { list: failed.map((r) => `${runs(r.group.map((g) => g.image ?? 0))} (${"busy" in r && r.busy ? r.busy : r.stalled ? ui(readersLang(ctx, tree), "ui.read.stalled") : r.outcome === "timeout" ? ui(readersLang(ctx, tree), "ui.read.failed.timeout", { minutes: r.minutes }) : r.outcome})`).join(", ") }) : undefined,
       // not logged in: what to do, never only "auth" (K040)
-      failed.some((r) => r.outcome === "auth") ? readerAuthSaid(ctx, tree, agentId) : undefined,
+      failed.some((r) => r.outcome === "auth") ? readerAuthSaid(ctx, tree, by.agent) : undefined,
       late.length
         ? `a reader stopped at its time limit gave no answer for ${late.length === 1 && late[0]!.group.length === 1 ? "its image" : "its images"}: look at ${late.flatMap((r) => r.group).length === 1 ? "it" : "them"} yourself — ${late
             .flatMap((r) => r.group)
@@ -777,6 +887,8 @@ register({
       text,
       data: {
         images: prepared.length,
+        // a second reader chosen: who read this blind reading (instead: the first one, and why the second did not)
+        ...(secondSet ? { reader: { agent: by.agent, model: by.model ?? "", effort: by.effort ?? "" }, second: { ran: bySecond.length > 0, ...secondSet, ...instead, ...(instead && bySecond.length ? { images: bySecond.map((g) => g.id) } : {}) } } : {}),
         halves: spreads || undefined,
         found: found.map((f) => ({ image: numberOf(f), media: byId.has(f.image) ? f.image : undefined })),
         unclear: unclear.map(numberOf),
@@ -787,7 +899,7 @@ register({
         stoppedAtFind: atFind ? { batch: foundBy! + 1, notRead } : undefined,
         failed: failed.map((r) => ({ images: r.group.map((g) => g.id), outcome: r.outcome, ...(r.outcome === "timeout" ? { minutes: r.minutes } : {}), ...(r.stalled ? { stalled: true } : {}) })),
         // a reader not logged in: the command that logs its agent in (K040)
-        login: failed.some((r) => r.outcome === "auth") ? (agentId === "claude" ? claudeLoginCommand(ctx.env) : runner.command) : undefined,
+        login: failed.some((r) => r.outcome === "auth") ? (by.agent === "claude" ? claudeLoginCommand(ctx.env) : by.runner.command) : undefined,
         reports: results.map((r) => r.report),
         reading: stem,
         blocks: (mine?.blocks ?? []).filter((x) => x.result !== "nothing" || x.illegible?.length || x.gaps?.length || x.section?.length).map((x) => ({ image: x.num, media: x.media, result: x.result, pages: x.pages, entries: x.entries, certainty: x.certainty, illegible: x.illegible, gaps: x.gaps, section: x.section })),

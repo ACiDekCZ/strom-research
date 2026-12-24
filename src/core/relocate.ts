@@ -8,6 +8,7 @@
 // back, another computer's folder) is taken as it is instead, on the person's yes: nothing moves, the old folder
 // stays as it was, its trees out of the list (planUseExisting, useExistingHome).
 
+import { repointSecond } from "./secondreader.ts";
 import fs from "node:fs";
 import path from "node:path";
 import type { Settings } from "./config.ts";
@@ -181,6 +182,7 @@ export function useExistingHome(settings: Settings, from: string, to: string): v
     if (kept.length) cfg.extraTrees = kept;
     else delete cfg.extraTrees;
   }
+  repointSecond(cfg, (p) => (old(p) ? undefined : p));
   if (old(cfg.currentTree)) {
     const id = readJsonIfExists<{ id?: string }>(path.join(cfg.currentTree!, TREE_FILE))?.id;
     const twin = id ? knownTreesIn(settings.trees()?.value, cfg.extraTrees ?? []).find((t) => t.id === id) : undefined;
@@ -202,6 +204,8 @@ export function repointSettings(settings: Settings, env: Env, from: string, to: 
   if (cfg.trees) cfg.trees = move(cfg.trees);
   if (cfg.currentTree) cfg.currentTree = move(cfg.currentTree);
   if (cfg.extraTrees) cfg.extraTrees = cfg.extraTrees.map((p) => move(p)!);
+  // the second reader a research has of its own here goes with its folder
+  repointSecond(cfg, (p) => move(p));
   settings.save();
   const consents = loadConsents(env);
   let changed = false;
