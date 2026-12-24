@@ -17,7 +17,8 @@
 // An agent only adds: a person the person took off the list is refused (list.removed), a row the person put on the list
 // or confirmed is never taken off nor its note rewritten (list.by-person); it takes off only its own proposed rows.
 // A person at a terminal works the list as in the app: a person taken off is remembered as taken off by hand.
-// Lists that keep themselves up to date (an automatic list, the app's ready-made one) are only read.
+// Lists that keep themselves up to date (an automatic list, the app's ready-made one) are only read; so are the app's
+// lists of houses and of the material (spec 191, `of`): no person is ever put on them (list.kind).
 //
 // A list's description (spec 190 W4, N3): `description {text, at, by: agent|person, task?, images?}` — text with headings
 // (`## `), bullets, bold and italics and pictures only of the material of the app's tree, each a line of its own
@@ -28,7 +29,7 @@
 
 import crypto from "node:crypto";
 import { UsageError } from "./errors.ts";
-import { APP_DATA_MAX, APP_LISTS_FILE, APP_LISTS_MAX, LIST_NEVER_SEEN, readAppLists, type AppItem } from "./apprecords.ts";
+import { APP_DATA_MAX, APP_LISTS_FILE, APP_LISTS_MAX, LIST_NEVER_SEEN, listOf, readAppLists, type AppItem, type ListOf } from "./apprecords.ts";
 import { stringifyCanonical } from "./json.ts";
 import { LIST_ORIGIN, type Input, type Person, type Session, type Source, type Task } from "./model.ts";
 
@@ -75,6 +76,10 @@ export interface ListView {
   name: string;
   /** auto: its people come from its rule (an automatic list, the ready-made one): only read. */
   kind: "fixed" | "auto";
+  /** What it holds (spec 191): people, houses, files of the material, or a kind of a newer app (other). */
+  of: ListOf;
+  /** The items of a list of houses or of the material as the app wrote them, in its order (core/listitems.ts); else none. */
+  items: Record<string, unknown>[];
   builtin?: string;
   persons: string[];
   removed: string[];
@@ -142,11 +147,15 @@ export function viewOf(tree: Tree, it: AppItem): ListView | undefined {
   const req = isObj(d.request) && str(d.request.text)?.trim() ? d.request : undefined;
   const origin = isObj(d.origin) ? d.origin : undefined;
   const persons = ids(tree, d.personIds);
+  const of = listOf(d);
+  const items = of === "houses" ? d.houses : of === "media" ? d.media : undefined;
   const desc = isObj(d.description) && str(d.description.text)?.trim() ? d.description : undefined;
   return {
     id: it.id,
     name: str(d.name)?.trim() ?? "",
     kind: autoOf(d) ? "auto" : "fixed",
+    of,
+    items: Array.isArray(items) ? items.filter(isObj) : [],
     ...(str(d.builtin) ? { builtin: str(d.builtin) } : {}),
     persons,
     removed: ids(tree, d.removed),
@@ -298,7 +307,17 @@ function withRows(tree: Tree, item: AppItem, f: { persons?: string[]; removed?: 
   return d;
 }
 
-function refuseAuto(v: ListView): void {
+/** What a list holds, in words (an error's, the brief's). */
+export const listHolds = (v: Pick<ListView, "of">): string =>
+  v.of === "houses" ? "a list of houses" : v.of === "media" ? "a list of materials" : v.of === "other" ? "a list of a kind this strom does not know (a newer Strom app's)" : "a list of people";
+
+/**
+ * The one check before anything of a list is written or a task of it asked: a list of houses or of the material (list.kind)
+ * and one that keeps itself up to date (list.auto) are only read.
+ */
+function refuseReadOnly(v: ListView): void {
+  if (v.of !== "people")
+    throw new UsageError(`'${listName(v) || v.id}' is ${listHolds(v)}; people cannot be added to it. Lists of houses and materials are edited in the Strom app.`, { code: "list.kind", params: { list: v.id, of: v.of }, hint: `strom list show ${v.id} — what is on it` });
   if (v.kind === "auto")
     throw new UsageError(`the list ${v.id} keeps itself up to date (its people come from its rule): only read`, { code: "list.auto", params: { list: v.id }, hint: 'strom list create "<name>" — a fixed list of its own' });
 }
@@ -311,7 +330,7 @@ export interface AddAsk {
 /** Put people on a fixed list (one already on it: as it is). An agent's rows are proposed, each with why (and sources). */
 export function addToList(tree: Tree, ref: string, people: readonly string[], ask: AddAsk): { list: string; added: string[]; already: string[]; upd?: string } {
   const { item, view } = findList(tree, ref);
-  refuseAuto(view);
+  refuseReadOnly(view);
   const agent = writtenByAgent(tree);
   const why = ask.why?.trim() ?? "";
   if (agent && !why)
@@ -354,7 +373,7 @@ export function addToList(tree: Tree, ref: string, people: readonly string[], as
 /** Take people off a fixed list. The person's: remembered as taken off by hand. An agent: only its own proposed rows. */
 export function removeFromList(tree: Tree, ref: string, people: readonly string[]): { list: string; removed: string[]; absent: string[]; upd?: string } {
   const { item, view } = findList(tree, ref);
-  refuseAuto(view);
+  refuseReadOnly(view);
   const agent = writtenByAgent(tree);
   const persons = [...view.persons];
   const off = [...view.removed];
@@ -384,7 +403,7 @@ export function removeFromList(tree: Tree, ref: string, people: readonly string[
 /** A person's note on a list set (empty: taken off). An agent: on its own proposed rows, or where there is none yet. */
 export function noteOnList(tree: Tree, ref: string, person: string, text: string, sources: readonly string[] = []): { list: string; person: string; note: string | null; upd: string } {
   const { item, view } = findList(tree, ref);
-  refuseAuto(view);
+  refuseReadOnly(view);
   const p = personArg(tree, person);
   if (!view.persons.includes(p)) throw new UsageError(`${p} is not on the list ${view.id}`, { code: "list.not-on", params: { list: view.id, person: p }, hint: `strom list add ${view.id} ${p} --why "…"` });
   const agent = writtenByAgent(tree);
@@ -571,7 +590,7 @@ export function askList(tree: Tree, ask: ListTaskAsk): { list: string; task: Tas
   if (ask.list !== undefined) {
     if (ask.name !== undefined || ask.alert !== undefined) throw taskRefused("list.body", "an existing list (--list) takes no name nor highlight: those are set in the app");
     found = findList(tree, ask.list);
-    refuseAuto(found.view);
+    refuseReadOnly(found.view);
     if (ask.request === undefined && !found.view.request) throw taskRefused("list.request", `the list ${found.view.id} has no request yet: say which people belong on it`, { list: found.view.id }, `strom list task ${found.view.id} --request "<which people>"`);
   } else {
     if (ask.name === undefined) throw taskRefused("list.body", "a new list needs its name (or an existing list: its id)", {}, 'strom list task --new "<name>" --request "<which people>"');
@@ -623,7 +642,7 @@ function askDescription(tree: Tree, ask: ListTaskAsk): { list: string; task: Tas
   if (ask.list === undefined) throw taskRefused("list.body", "a list's description is asked of an existing list: its id", {}, "strom list task <list> --describe");
   if (ask.name !== undefined || ask.alert !== undefined || ask.request !== undefined) throw taskRefused("list.body", "the description's task takes the list alone (no name, request nor highlight)", {}, "strom list task <list> --describe");
   const { view } = findList(tree, ask.list);
-  refuseAuto(view);
+  refuseReadOnly(view);
   if (view.description?.by === "person")
     throw taskRefused("list.by-person", `the list ${view.id} has the person's own description: an agent does not rewrite it`, { list: view.id }, "the person changes it in the Strom app");
   const open = openListTask(tree, view.id, "describe");
@@ -725,7 +744,7 @@ export function descriptionText(tree: Tree, raw: string): { text: string; images
  */
 export function describeList(tree: Tree, ref: string, raw: string | null): { list: string; description: ListDescription | null; upd?: string } {
   const { item, view } = findList(tree, ref);
-  refuseAuto(view);
+  refuseReadOnly(view);
   const agent = writtenByAgent(tree);
   const was = view.description;
   if (agent && was?.by === "person")

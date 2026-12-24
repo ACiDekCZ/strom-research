@@ -63,6 +63,19 @@ export interface AppItem {
   base?: string;
 }
 
+/**
+ * What a list of the app holds (spec 191): people (its data says no `kind`, as every list before, or "people"), houses
+ * (`houses`) or files of the material (`media`); other — a kind of a newer app this strom does not know. Only a list of
+ * people is worked by strom; the others are kept and given back as they came.
+ */
+export type ListOf = "people" | "houses" | "media" | "other";
+
+export function listOf(data: Record<string, unknown> | undefined): ListOf {
+  const k = data?.kind;
+  if (typeof k !== "string" || k === "people") return "people";
+  return k === "houses" || k === "media" ? k : "other";
+}
+
 /** The base of a list strom made itself: any version of the app is later. */
 export const LIST_NEVER_SEEN = "1970-01-01T00:00:00.000Z";
 
@@ -404,7 +417,7 @@ export function takeAppRecords(tree: Tree, incoming: AppRecordsIn, refs: AppRefs
             if (own === undefined || own === item.upd || !(near(own) || near(item.upd))) continue;
             item.upd = new Date(last + 1).toISOString();
           }
-          kept[at] = item;
+          kept[at] = keepKind(was, item);
         }
       }
       changed = true;
@@ -476,6 +489,18 @@ function personRef(tree: Tree, v: unknown): string | undefined {
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
 /**
+ * A later version of a list of houses or of the material from an app older than these lists (it leaves out the fields it
+ * does not know: no `kind`): what it carries is taken, its kind, its items and all else it lacks kept from the
+ * research's — written later than it, so the app takes them back. A version that says its kind is taken as it came
+ * (no items: the person took them off).
+ */
+function keepKind(was: AppItem, item: AppItem): AppItem {
+  if (item.del || !item.data || item.data.kind !== undefined || was.del || listOf(was.data) === "people") return item;
+  const upd = new Date(Math.max(timeOf(item.upd) ?? 0, timeOf(was.upd) ?? 0) + 1).toISOString();
+  return { ...item, upd, data: { ...was.data, ...item.data, updated: upd } };
+}
+
+/**
  * A version of the app of a list strom wrote since `was.base` (spec 190 U1): older than that base or the same, nothing
  * (undefined); a deletion later than strom's, taken; else the app's version — all the person did there — with what
  * strom put on the list that the app was never given: the agent's proposed rows, their notes and marks, unless the
@@ -490,6 +515,15 @@ export function mergeListRows(tree: Tree, was: AppItem, incoming: AppItem, given
   if (t(incoming.upd) <= t(was.base)) return undefined;
   if (incoming.del || !incoming.data) return t(incoming.upd) > t(was.upd) ? incoming : undefined;
   const mine = was.data ?? {};
+  if (listOf(mine) !== "people" || listOf(incoming.data) !== "people") {
+    // a list of houses or of the material (spec 191) an older strom put people on: no rows to merge, the app's version
+    // is the list — later than what strom wrote, so the app takes it back
+    const whole = keepKind(was, incoming);
+    const latest = Math.max(t(whole.upd), t(was.upd));
+    if (t(whole.upd) > t(was.upd)) return { id: was.id, upd: whole.upd, data: whole.data! };
+    const upd = new Date(latest + 1).toISOString();
+    return { id: was.id, upd, data: { ...whole.data!, updated: upd } };
+  }
   const theirs = incoming.data;
   const persons = Array.isArray(theirs.personIds) ? [...theirs.personIds] : [];
   const on = new Set(persons.map((x) => personRef(tree, x)));

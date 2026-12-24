@@ -14,6 +14,7 @@ import { listOpt } from "../core/records.ts";
 import { isAgent } from "../core/which.ts";
 import { displayName, lifespan } from "../core/people.ts";
 import { addToList, alertArg, askList, createList, describeList, DESCRIPTION_MAX, findList, LIST_NOTE_MAX, LIST_REQUEST_MAX, listName, listViews, noteOnList, refuseAgentRequest, removeFromList, writtenByAgent, type ListView } from "../core/applists.ts";
+import { listItems, type ListItem } from "../core/listitems.ts";
 import type { Tree } from "../core/tree.ts";
 
 const who = (tree: Tree, id: string): string => {
@@ -25,14 +26,21 @@ const who = (tree: Tree, id: string): string => {
 
 const short = (s: string, n: number) => ([...s].length > n ? `${[...s].slice(0, n - 1).join("")}…` : s);
 
+/** What a list of houses or of the material (spec 191) is called, and how many are on it. */
+const holds = (v: ListView): { what: string; many: string } =>
+  v.of === "houses"
+    ? { what: "houses", many: `${v.items.length} ${v.items.length === 1 ? "house" : "houses"}` }
+    : v.of === "media"
+      ? { what: "materials", many: `${v.items.length} ${v.items.length === 1 ? "file" : "files"}` }
+      : { what: "other", many: "of a newer Strom app" };
+
 function listRow(v: ListView) {
   return {
     id: v.id,
     name: listName(v),
+    of: v.of,
     kind: v.kind,
-    count: v.persons.length,
-    proposed: v.proposed.size,
-    removed: v.removed.length,
+    ...(v.of === "people" ? { count: v.persons.length, proposed: v.proposed.size, removed: v.removed.length } : v.of === "other" ? {} : { count: v.items.length }),
     ...(v.request ? { request: v.request.text, ...(v.request.task ? { task: v.request.task } : {}) } : {}),
     ...(v.description ? { described: v.description.by } : {}),
     byAgent: v.byAgent,
@@ -41,16 +49,40 @@ function listRow(v: ListView) {
   };
 }
 
+/** A list of houses or of the material shown (spec 191): its items as the research knows them; edited in the app only. */
+function showItems(ctx: Context, tree: Tree, v: ListView) {
+  const page = paginate(listItems(tree, v), ctx.limit, ctx.page);
+  const row = (x: ListItem) => [short(x.name || "(no name)", 50), ...(v.of === "houses" ? [x.house ?? ""] : []), x.id ?? (x.known ? "" : "not in the research"), x.note ?? ""];
+  return {
+    text: lines(
+      `${v.id} "${listName(v)}" — ${holds(v).what}, ${holds(v).many} (edited in the Strom app: only read here)`,
+      v.description ? describedLine(v.description) : undefined,
+      page.items.length ? table(page.items.map(row)) : v.of === "other" ? undefined : "nothing on it yet",
+      moreLine(page, `strom list show ${v.id}`),
+    ),
+    data: {
+      list: listRow(v),
+      ...(v.description ? { description: v.description } : {}),
+      ...(v.of === "houses" ? { houses: page.items } : v.of === "media" ? { media: page.items } : {}),
+      page: { page: page.page, pages: page.pages, total: page.total },
+    },
+  };
+}
+
+const describedLine = (d: NonNullable<ListView["description"]>): string =>
+  `description (${d.by === "agent" ? "the agent's" : "the person's"}, ${d.at.slice(0, 10)}): ${short(d.text.replace(/\s+/gu, " "), 120)}`;
+
 register(
   {
     path: ["list", "ls"],
-    summary: "The Strom app's lists of people: which there are, how many on each, the person's request, rows an agent proposed",
+    summary: "The Strom app's lists of people (and of houses, materials): which there are, how many on each, the person's request, rows an agent proposed",
     group: "people",
     tree: true,
     description:
       "A list of the Strom app (its Lists): fixed — people put on it one by one — or automatic (its rule chooses them: only\n" +
       "read here). A list's request is the person's words of which people belong on it (strom list task); proposed rows\n" +
-      "are those an agent put on it that the person has not confirmed yet.",
+      "are those an agent put on it that the person has not confirmed yet. A list of houses or of materials (--json: of)\n" +
+      "is edited in the Strom app only: here it is read, no person is put on it (list.kind).",
     examples: ["strom list ls", "strom list ls --json"],
     run(ctx: Context) {
       const tree = ctx.tree();
@@ -58,7 +90,7 @@ register(
       return {
         text: all.length
           ? table(
-              all.map((v) => [v.id, short(listName(v), 40), v.kind, `${v.persons.length} people`, v.proposed.size ? `${v.proposed.size} proposed` : "", v.request ? `request: ${short(v.request.text.replace(/\s+/gu, " "), 50)}` : ""]),
+              all.map((v) => [v.id, short(listName(v), 40), v.of === "people" ? v.kind : holds(v).what, v.of === "people" ? `${v.persons.length} people` : holds(v).many, v.proposed.size ? `${v.proposed.size} proposed` : "", v.request ? `request: ${short(v.request.text.replace(/\s+/gu, " "), 50)}` : ""]),
             )
           : 'no list in this research (the Strom app\'s lists come with its tree; a new one: strom list create "<name>")',
         data: { lists: all.map(listRow) },
@@ -67,7 +99,7 @@ register(
   },
   {
     path: ["list", "show"],
-    summary: "One list: who is on it and why (the note, proposed or the person's), who was taken off by hand, its request",
+    summary: "One list: who (or which house, file) is on it and why (the note, proposed or the person's), who was taken off by hand, its request",
     group: "people",
     tree: true,
     args: [{ name: "list", required: true, description: "the list: its id (strom list ls) or its whole name" }],
@@ -75,6 +107,7 @@ register(
     run(ctx: Context, { args }) {
       const tree = ctx.tree();
       const { view: v } = findList(tree, args[0]!);
+      if (v.of !== "people") return showItems(ctx, tree, v);
       const page = paginate(v.persons, ctx.limit, ctx.page);
       const row = (p: string) => [p, short(who(tree, p), 50), v.proposed.has(p) ? "proposed" : "", v.notes.get(p) ?? ""];
       return {
@@ -82,7 +115,7 @@ register(
           `${v.id} "${listName(v)}" — ${v.kind === "auto" ? "automatic (its rule chooses the people: only read)" : "fixed"}, ${v.persons.length} people${v.proposed.size ? `, ${v.proposed.size} proposed by an agent` : ""}`,
           v.request ? `request (${v.request.at.slice(0, 10)}${v.request.task ? `, task ${v.request.task}` : ""}):` : undefined,
           ...(v.request ? v.request.text.split("\n").map((l) => `> ${l}`) : []),
-          v.description ? `description (${v.description.by === "agent" ? "the agent's" : "the person's"}, ${v.description.at.slice(0, 10)}): ${short(v.description.text.replace(/\s+/gu, " "), 120)}` : undefined,
+          v.description ? describedLine(v.description) : undefined,
           v.persons.length ? table(page.items.map(row)) : "nobody on it yet",
           moreLine(page, `strom list show ${v.id}`),
           v.removed.length ? `taken off by the person — never put back: ${v.removed.map((p) => `${p} ${short(who(tree, p), 40)}`).join(" · ")}` : undefined,
