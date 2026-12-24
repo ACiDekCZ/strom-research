@@ -20,7 +20,7 @@ test("a setting of the research in words: turned on or off, a number, a choice; 
   assert.equal(settingSaid("tree setting stories = yes", "pl"), "Włączono w badaniu: Opowieści");
   assert.equal(settingSaid("tree setting books.minTasks = 4", "cs"), "Změněno nastavení výzkumu: Úkoly, po kterých se kniha nabídne ke stažení – 4");
   assert.equal(settingSaid("tree setting read.sourceTask = always", "de"), "Einstellung der Forschung geändert: Neue Lesung, die von der Abschrift abweicht – sofort eine Aufgabe");
-  assert.equal(settingSaid("tree setting hypotheses.decide = agent", "cs"), "Změněno nastavení výzkumu: Kdo rozhoduje hypotézy – agent");
+  assert.equal(settingSaid("tree setting hypotheses.decide = agent", "cs"), "Změněno nastavení výzkumu: Kdo rozhoduje hypotézy a úkoly k přehodnocení – agent");
   assert.equal(settingSaid("tree setting census removed", "cs"), "Nastavení výzkumu vráceno na výchozí: Sčítání lidu");
   // a value not said in words (a model, a pace): the name alone
   assert.equal(settingSaid("tree setting queue.strategy = depth", "cs"), "Změněno nastavení výzkumu: Pořadí úkolů");

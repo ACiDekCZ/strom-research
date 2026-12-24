@@ -1167,7 +1167,7 @@ export interface Task extends BaseRecord {
   review?: import("./taskreview.ts").TaskReview;
   /** The changes the person kept the task over (kind:ref:outcome): the same change never marks it again. */
   reviewKept?: string[];
-  /** The person's last decision on its mark (strom task review): the task as before, for its undo. */
+  /** The last decision on its mark (strom task review), the person's or the agent's (`by`): the task as before, for its undo. */
   reviewDone?: import("./taskreview.ts").ReviewDone;
   /** The changes it was dropped over: a decision changed since proposes it back (restore). */
   reviewDropped?: { kind: string; ref: string; outcome?: string }[];

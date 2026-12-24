@@ -5,6 +5,21 @@
 Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Installationszeilen stehen bei
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (auf Englisch).
 
+## 1.47.0
+
+- **Über Aufgaben zur erneuten Prüfung entscheidet der Agent:** Hat eine Änderung im Stammbaum einer Aufgabe
+  vielleicht den Sinn genommen, behält, formuliert um, verwirft oder führt der Agent sie jetzt selbst zusammen, und
+  nichts wartet. Jede Entscheidung ist als die des Agenten gekennzeichnet, hat einen Grund und lässt sich
+  zurücknehmen, in `strom task list --review` und in der Strom-App. Der Mensch entscheidet weiter über eigene
+  Aufgaben, über die, bei denen der Agent unsicher ist, über die mit zurückgenommener Entscheidung und über bereits
+  wartende Vorschläge; eine Entscheidung des Menschen wird nie geändert.
+- **Eine Einstellung für beides:** *Wer entscheidet Hypothesen und Aufgaben zur erneuten Prüfung*. **Eine frühere
+  Wahl für die Hypothesen gilt jetzt auch für die Aufgaben**; wo nichts gewählt wurde, entscheidet der Agent. Nach
+  `strom config set hypotheses.decide person` entscheidet beides der Mensch, und die Vorschläge warten wie bisher
+  unter „Was wartet“.
+- **Keine Aufgabe bleibt außerhalb der Warteschlange:** Entscheidet der Agent, prüft `strom run` auch eine oder zwei
+  solche Aufgaben, sobald die Warteschlange sonst leer ist, und nie immer wieder.
+
 ## 1.46.0
 
 *24.12.2026 · gehört zur Strom-App 3.41.0.*

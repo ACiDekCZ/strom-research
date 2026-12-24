@@ -5,6 +5,19 @@
 Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (anglicky).
 
+## 1.47.0
+
+- **Úkoly k přehodnocení rozhoduje agent:** když změna ve stromu mohla úkolu vzít smysl, agent ho teď sám ponechá,
+  přeformuluje, zahodí nebo sloučí a nic nečeká. Každé rozhodnutí je označené jako agentovo, má důvod a jde vrátit,
+  ve `strom task list --review` i v aplikaci Strom. Člověk dál rozhoduje o vlastních úkolech, o těch, kde si agent
+  není jistý, o těch, u kterých rozhodnutí agenta vrátil, a o návrzích, které už čekají; rozhodnutí člověka se nikdy
+  nemění.
+- **Jedno nastavení pro obojí:** *Kdo rozhoduje hypotézy a úkoly k přehodnocení*. **Dřívější volba pro hypotézy teď
+  platí i pro úkoly**; kde nebylo zvoleno nic, rozhoduje agent. Po `strom config set hypotheses.decide person`
+  rozhoduje obojí člověk a návrhy čekají v Co čeká jako dosud.
+- **Žádný úkol nezůstane mimo frontu:** když rozhoduje agent, `strom run` přehodnotí i jeden nebo dva takové úkoly,
+  jakmile ve frontě nic jiného není, a nikdy ne pořád dokola.
+
 ## 1.46.0
 
 *24. 12. 2026 · patří k aplikaci Strom 3.41.0.*

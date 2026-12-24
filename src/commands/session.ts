@@ -1523,12 +1523,12 @@ register(
         between.step("commit");
         if (tree.uncommitted().length) commitNow(tree, "Tasks of the history of the places");
         // tasks a change of the tree marked (spec 194 Q3): from AUTO_REVIEW_FROM with no proposal, one run of the agent
-        // proposes first (the tree alone) — never with tasks picked, a line, the history or the places alone
+        // proposes (or decides, where the person lets it) first (the tree alone) — never with tasks picked, a line, the history or the places alone
         between.step("review");
         if (!picked.length && !historyOnly && !placesOnly && opts.research === undefined) {
           const auto = autoReviewRun(tree);
           if (auto) {
-            out(ui(lang, "ui.taskreview.auto", { task: auto.task.id, n: auto.tasks.length }));
+            out(ui(lang, auto.decides ? "ui.taskreview.auto.agent" : "ui.taskreview.auto", { task: auto.task.id, n: auto.tasks.length }));
             if (tree.uncommitted().length) commitNow(tree, `Tasks to look at again: ${auto.task.id} first`);
           }
         }
@@ -1596,6 +1596,16 @@ register(
             continue;
           }
         } else task = free();
+        // nothing in the queue now, but one or two marked tasks outside it: where the agent decides them they do not stay
+        // there (spec 194 K6.5) — a run of them, each task only once for a change (never a loop)
+        if (!task && !picked.length && !historyOnly && !placesOnly && opts.research === undefined) {
+          const auto = autoReviewRun(tree, { idle: true });
+          if (auto) {
+            out(ui(lang, "ui.taskreview.auto.agent", { task: auto.task.id, n: auto.tasks.length }));
+            if (tree.uncommitted().length) commitNow(tree, `Tasks to look at again: ${auto.task.id} first`);
+            task = free();
+          }
+        }
         if (!task && research) {
           between.step("frontier");
           applyFrontier(tree, research);

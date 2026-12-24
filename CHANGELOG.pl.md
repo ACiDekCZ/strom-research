@@ -5,6 +5,20 @@
 Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia instalacji są na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (po angielsku).
 
+## 1.47.0
+
+- **O zadaniach do ponownego rozważenia decyduje agent:** gdy zmiana w drzewie mogła odebrać zadaniu sens, agent sam
+  je teraz zostawia, przeformułowuje, porzuca lub scala i nic nie czeka. Każda decyzja jest oznaczona jako decyzja
+  agenta, ma powód i można ją cofnąć, w `strom task list --review` i w aplikacji Strom. Człowiek nadal decyduje o
+  własnych zadaniach, o tych, których agent nie jest pewny, o tych z cofniętą decyzją agenta i o propozycjach, które
+  już czekają; decyzja człowieka nigdy nie jest zmieniana.
+- **Jedno ustawienie dla obu:** *Kto rozstrzyga hipotezy i zadania do ponownego rozważenia*. **Wcześniejszy wybór dla
+  hipotez obowiązuje teraz także dla zadań**; gdzie nic nie wybrano, rozstrzyga agent. Po
+  `strom config set hypotheses.decide person` jedno i drugie rozstrzyga człowiek, a propozycje czekają w „Co czeka”
+  jak dotąd.
+- **Żadne zadanie nie zostaje poza kolejką:** gdy decyduje agent, `strom run` rozważa także jedno lub dwa takie
+  zadania, gdy w kolejce nie ma nic innego, i nigdy w kółko.
+
 ## 1.46.0
 
 *24.12.2026 · współpracuje z aplikacją Strom 3.41.0.*

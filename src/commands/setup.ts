@@ -1425,7 +1425,7 @@ function syncDecisions(ctx: Context, key: string, value: string | number | undef
     const { now, next } = layerChange(ctx, key, value, scope);
     if (next !== now && (next ?? "agent") === "agent" && now !== "agent")
       ctx.requireHuman(
-        "Let the agent decide the hypotheses (the uncertain links between people) itself, once a cited record points to one variant?",
+        "Let the agent decide the hypotheses (the uncertain links between people) itself, once a cited record points to one variant — and the tasks to look at again after a change of the tree?",
         next === undefined ? `strom config unset hypotheses.decide${scope === "tree" ? " --for-tree" : ""}` : `strom config set hypotheses.decide agent${scope === "tree" ? " --for-tree" : ""}`,
         "hypotheses.decide",
         ui(ctx.uiLang(), "ui.consent.hypotheses.agent"),
@@ -2253,7 +2253,10 @@ register(
       "cited record points to one variant (strom hypothesis decide), never changing the user's decision; person — the agent",
       "proposes a decision (strom hypothesis propose), the user decides it in What waits. Back to the person at any time:",
       "strom config set hypotheses.decide person (--for-tree: this tree only); agent again only by the user (in their own",
-      "terminal, or strom setup — it recommends agent). strom config where shows each one.",
+      "terminal, or strom setup — it recommends agent). strom config where shows each one. The same value decides the tasks",
+      "to look at again after a change of the tree (strom task review): agent — its run keeps, rewords, drops or merges them,",
+      "each undone by the user (--undo); the user's own tasks and what it is not sure of it only proposes. A value set for the",
+      "hypotheses before holds for them too; proposals already waiting stay the user's.",
     ].join("\n"),
     options: [{ name: "for-tree", type: "boolean", description: "only for the current tree (saved in its strom.json)" }],
     examples: ["strom config set lang cs", 'strom config set shared "/Volumes/Big/strom-shared"', "strom config set model.vision opus --for-tree", "strom config set run.minutes 45", "strom config set hypotheses.decide person --for-tree"],

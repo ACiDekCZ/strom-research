@@ -5,6 +5,19 @@ English · [Čeština](CHANGELOG.cs.md) · [Deutsch](CHANGELOG.de.md) · [Polski
 The changes of each version in short. The full notes and the install lines are on
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases).
 
+## 1.47.0
+
+- **The agent decides the tasks to look at again:** when a change of the tree may have left a task without sense,
+  the agent now keeps, rewords, drops or merges it itself and nothing waits. Each decision is marked as the agent's
+  with its reason and can be undone, in `strom task list --review` and in the Strom app. The person still decides
+  their own tasks, those the agent is not sure of, those whose decision they took back, and proposals already
+  waiting; a decision of the person is never changed.
+- **One setting for both:** *Who decides hypotheses and tasks to look at again*. **A choice made earlier for the
+  hypotheses now holds for the tasks too**; where nothing was chosen, the agent decides. The person decides both
+  after `strom config set hypotheses.decide person`, and the proposals wait in What waits as before.
+- **No task left outside the queue:** when the agent decides, `strom run` looks again even at one or two such tasks
+  once the queue has nothing else, never over and over.
+
 ## 1.46.0
 
 *2026-12-24 · goes with the Strom app 3.41.0.*

@@ -40,6 +40,7 @@ import { conflictTitle, displayName } from "./people.ts";
 import { claimsForApp, conflictForApp, conflictsToDecide } from "./conflicts.ts";
 import { phrase } from "./phrases.ts";
 import { actsAsArchive } from "./state.ts";
+import { forPerson } from "./taskreview.ts";
 import { isDemo } from "./mode.ts";
 import { placeQuestions, type PlaceAsked } from "./placesview.ts";
 import { provenReviewSince, provenToReview, type ProvenLeft } from "./provenfix.ts";
@@ -787,7 +788,8 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   }
   // the tasks a change of the tree marked to look at again (spec 194 Q7): one item — none in an archive (nobody works there)
   if (o.review !== false && !actsAsArchive(tree)) {
-    const marked = tree.list<Task>("task").filter((t) => !t.retracted && t.review && t.state !== "done" && t.state !== "dropped");
+    // (where the agent decides, those its run has or is due to have wait for nobody: spec 194 K6.6)
+    const marked = forPerson(tree, tree.list<Task>("task").filter((t) => !t.retracted && t.review && t.state !== "done" && t.state !== "dropped"));
     if (marked.length)
       out.push({
         item: {
