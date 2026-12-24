@@ -965,6 +965,8 @@
 //                          parent|other}, nearest?, tasks, persons, samples [{id, text}] (in the order of the queue),
 //                          mode (+ line), line?, own, grows?}]}; a branch that grows waits in /status waiting as kind
 //                          "branch" {id: W-B-P…, branch, person, research?, tasks, persons, at, what}
+//                          (an app from APP_LEADS_TO_BRANCH: a branch an item of waiting names is among the branches
+//                          also when nothing of it is open — tasks 0, never grows; the counts stay)
 //                          A send of the Strom app that added many people as the person's own (an older app marked no
 //                          import; 1127, feature waiting.import, sync.importAsk — default 20, 0 never): kind "import",
 //                          section decide, group app, actions [answer] {id: W-S-I…, input, day, persons, samples [{id,
@@ -1546,7 +1548,7 @@ import { diarySearchAsked } from "./diarysearch.ts";
 import { glanceLocked, glanceOf, withAsking, withRuns, type Glance } from "./glance.ts";
 import { askingNow } from "./deviceagent.ts";
 import { forPhone } from "./phone-watch.ts";
-import { APP_READS_NAME_STATUS, APP_READS_NAME_STATUS_BETA, APP_SHOWS_ORIGIN, APP_SHOWS_ORIGIN_BETA, appReadsMainCitation, appReadsNameStatus, appSendsUncite, appDecidesHypotheses, appOpensLinks, appShowsHouseStory, appShowsOrigin, appShowsStoryDrafts, appReadsReview, appUrlSetting, isAppVersion, isStromAppOrigin, stromAppState } from "./stromapp.ts";
+import { appLeadsToBranch, APP_READS_NAME_STATUS, APP_READS_NAME_STATUS_BETA, APP_SHOWS_ORIGIN, APP_SHOWS_ORIGIN_BETA, appReadsMainCitation, appReadsNameStatus, appSendsUncite, appDecidesHypotheses, appOpensLinks, appShowsHouseStory, appShowsOrigin, appShowsStoryDrafts, appReadsReview, appUrlSetting, isAppVersion, isStromAppOrigin, stromAppState } from "./stromapp.ts";
 import { suggestSurnames } from "./surnames.ts";
 import { judgePairs, pairsOf, PAIRS_MAX } from "./duplicates.ts";
 import { askOf, qualityRev, readDismissed } from "./quality.ts";
@@ -4220,10 +4222,11 @@ function searchQueue<E extends { t: Task; pos?: number }>(tree: Tree, order: { r
 
 /**
  * The work off the lines for /status (only a research of several lines, never an archive): the tree's choice, the
- * branches — each with a few of its tasks in the order of the queue — and which grow (core/offline.ts).
+ * branches — each with a few of its tasks in the order of the queue — and which grow (core/offline.ts). `named`: the
+ * branches the items of What waits name, listed also when nothing of theirs is open (an app that leads to them).
  */
-function offLineOf(tree: Tree, settings: Settings, all: Scope[], ranked: Ranked[]): { offLine?: Record<string, unknown> } {
-  const v = offLineView(tree, settings, all);
+function offLineOf(tree: Tree, settings: Settings, all: Scope[], ranked: Ranked[], named?: ReadonlySet<string>): { offLine?: Record<string, unknown> } {
+  const v = offLineView(tree, settings, all, named);
   return v ? { offLine: offLineJson(inQueueOrder(v, ranked), (t) => humanTask(tree, t.what, tree.lang)) } : {};
 }
 
@@ -4500,6 +4503,8 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
   // a newer strom on disk than this bridge runs (it starts again with it in a moment): for the app to say so
   const disk = diskVersion(env);
   const taken = timed("accepts", () => accepts(tree, settings, env, seen));
+  // the branches off the lines What waits names (filled as it is made below, before offLine)
+  const waitingBranches = new Set<string>();
   return {
     strom: VERSION,
     // what this bridge does, for an app to go by rather than the version (a bridge run from the sources says the
@@ -4550,7 +4555,7 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
     // (an archive, a research waiting for its agent: the sends asked about and the conflicts the person decides in the
     // app, as the terminal has them — spec 177 N1)
     // …and in a research of several lines how much of it is the lines' work and how much is off them (waitingCounts)
-    ...((w) => ({ waiting: w.map((x) => x.item), ...(!archive && severalLines(all) ? { waitingCounts: waitingCounts(w) } : {}) }))(timed("waiting", () => archive ? archiveWaiting(tree, {
+    ...((w) => (w.forEach((x) => typeof x.item.branch === "string" && waitingBranches.add(x.item.branch)), { waiting: w.map((x) => x.item), ...(!archive && severalLines(all) ? { waitingCounts: waitingCounts(w) } : {}) }))(timed("waiting", () => archive ? archiveWaiting(tree, {
       ...(appAsksMissing(settings, version) ? {} : { missing: "other" as const }),
       ...(appDecidesHere(settings, version) ? { conflictsApp: true as const } : {}),
       ...(appDecidesHere(settings, version) && appDecidesClaims(settings, version) ? { claimsApp: true as const } : {}),
@@ -4635,7 +4640,7 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
     // review: the tasks marked to look at again that wait outside the queue (spec 194 V2; the person's own stay in it)
     queueCounts: { ...queueCounts(ranked, order?.parked.length ?? 0, order?.rev, takers), ...(archive ? {} : { review: waitingForReview(tree.list<Task>("task")) }) },
     // the work off the lines of a research of several (spec 038 K7): the tree's choice, the branches, which grow
-    ...(archive ? {} : timed("offLine", () => offLineOf(tree, settings, all, ranked))),
+    ...(archive ? {} : timed("offLine", () => offLineOf(tree, settings, all, ranked, appLeadsToBranch(settings, version) ? waitingBranches : undefined))),
     // the suggestions of new lines (spec 183): kept by the head, the day and the settings — none in an archive, a
     // research waiting for its agent, or with queue.suggestLines no
     ...(archive ? {} : timed("suggest", () => suggestStatus(tree, settings, last.head, new Date(asked).toISOString()))),

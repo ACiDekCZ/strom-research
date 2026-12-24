@@ -102,6 +102,40 @@ test("spec 050 K1.1–K1.3: a task that waits stands among the lines as it does 
   }
 });
 
+test("a branch whose tasks only wait is in /status offLine for an app that leads to it (3.42.0): with no task, no line proposed, the counts as they were; an app before and an unknown one get what they got", opts, async () => {
+  type Off = { offLine: { tasks: number; queued: number; branches: { id: string; tasks: number; persons: number; samples: unknown[]; mode: string; own: boolean; grows?: true }[] } };
+  const w = await world();
+  try {
+    await add(w, "Původ Lhotomíra", "P10"); // T1: B-P0010, open
+    await add(w, "Oddavky Anny", "P4"); // T2: B-P0004, waits
+    await letter(w, "T2", "Úřad Lhota");
+    // three people are enough for a line proposed: not of a branch with nothing open
+    await w.ok(["config", "set", "queue.suggestPersons", "3", "--for-tree"]);
+    const url = ((await w.ok(["live", "start", "--json"])).json as { url: string }).url;
+    const status = (app: string) => get<Status & Off>(`${url}/status${app && `?app=${app}`}`);
+    const old = await status("3.41.0");
+    assert.equal(old.waiting.find((x) => x.id === "T0002")!.branch, "B-P0004");
+    assert.deepEqual(old.offLine.branches.map((b) => b.id), ["B-P0010"]);
+    assert.deepEqual((await status("")).offLine, old.offLine, "an unknown version");
+    const s = await status("3.42.0");
+    const { branches, ...counts } = s.offLine;
+    const { branches: before, ...countsBefore } = old.offLine;
+    assert.deepEqual(counts, countsBefore);
+    assert.deepEqual([s.waitingCounts, s.queue.map((q) => q.id), s.waiting], [old.waitingCounts, old.queue.map((q) => q.id), old.waiting]);
+    assert.deepEqual(branches.filter((b) => b.id !== "B-P0004"), before);
+    const anna = branches.find((b) => b.id === "B-P0004")!;
+    assert.deepEqual([anna.tasks, anna.persons, anna.samples, anna.mode, anna.own, anna.grows], [0, 3, [], "occasional", false, undefined]);
+    // the last open task of all waits too: the branches are there still
+    await letter(w, "T1", "Úřad Lhota");
+    const none = await status("3.42.0");
+    assert.deepEqual([none.offLine.tasks, none.offLine.branches.map((b) => b.id).sort()], [0, ["B-P0004", "B-P0010"]]);
+    assert.deepEqual((await status("3.41.0")).offLine.branches, []);
+  } finally {
+    await w.ok(["live", "stop"]);
+    w.cleanup();
+  }
+});
+
 test("spec 050 K2.1, K2.2: off the lines after the rest of its place, a place with nothing else after the others of its section, the sections as they were; sent the same", opts, async () => {
   const w = await world();
   await add(w, "Dopis pro Annu", "P4", "5"); // T1 off, office A

@@ -1414,6 +1414,20 @@ export function appShowsMove(settings: Settings, version: string | undefined, ga
 export const APP_ASKS_MISSING: string | undefined = "3.42.0";
 export const APP_ASKS_MISSING_BETA: string | undefined = "3.42.0-beta.2";
 
+/**
+ * The Strom app leads from a task that waits off the lines to its branch ("Show the branch", spec 050): it looks for it
+ * in /status offLine.branches, so a branch whose tasks only wait for the person is listed there too. An app before counts
+ * the branches it gets and leads to none: it gets those with an open task or a choice, as ever. The app 3.42.0; beta and
+ * development copies from APP_LEADS_TO_BRANCH_BETA. An app of unknown version: not.
+ */
+export const APP_LEADS_TO_BRANCH: string | undefined = "3.42.0";
+export const APP_LEADS_TO_BRANCH_BETA: string | undefined = "3.42.0-beta.2";
+
+/** Does the Strom app of this version lead from a task that waits to its branch off the lines? */
+export function appLeadsToBranch(settings: Settings, version: string | undefined, gate: string | undefined = APP_LEADS_TO_BRANCH, beta: string | undefined = APP_LEADS_TO_BRANCH_BETA): boolean {
+  return appFrom(settings, version, false, gate, beta);
+}
+
 /** Does the Strom app of this version show many people missing at once as one question (What waits, kind missing)? */
 export function appAsksMissing(settings: Settings, version: string | undefined, gate: string | undefined = APP_ASKS_MISSING, beta: string | undefined = APP_ASKS_MISSING_BETA): boolean {
   return appFrom(settings, version, false, gate, beta);

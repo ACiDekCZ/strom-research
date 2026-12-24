@@ -470,9 +470,10 @@ const openTasks = (tree: Tree) => tree.list<Task>("task").filter((t) => t.state 
 
 /**
  * The work off the lines of a research with several (undefined with fewer): the tree's choice, the branches with a task
- * or a choice of their own — the nearest to a line first —, and which of them grow.
+ * or a choice of their own — the nearest to a line first —, and which of them grow. `also`: branches (B-P…) listed
+ * without either, their tasks only waiting for the person: with no task, never one that grows; the counts stay.
  */
-export function offLineView(tree: Tree, settings: Settings, all: Scope[] = scopesOf(tree)): OffLineView | undefined {
+export function offLineView(tree: Tree, settings: Settings, all: Scope[] = scopesOf(tree), also?: ReadonlySet<string>): OffLineView | undefined {
   if (counted(all).length < 2) return undefined;
   const mode = settings.offLine(tree.config);
   const suggest = settings.suggestLines(tree.config);
@@ -496,10 +497,11 @@ export function offLineView(tree: Tree, settings: Settings, all: Scope[] = scope
   for (const b of found.branches.values()) {
     const own = file.branches[b.person];
     const ts = byBranch.get(b.id) ?? [];
-    if (!ts.length && !own) continue;
+    const named = !ts.length && !own;
+    if (named && !also?.has(b.id)) continue;
     known.add(b.person);
     const v: BranchView = { ...b, tasks: ts, mode: own?.mode ?? mode, ...(own?.mode === "line" && own.line ? { line: own.line } : {}), own: !!own };
-    const g = grows(v, file, mode, suggest);
+    const g = named ? false : grows(v, file, mode, suggest);
     if (g === true) v.grows = true;
     else if (g === "kept") v.kept = true;
     views.push(v);
