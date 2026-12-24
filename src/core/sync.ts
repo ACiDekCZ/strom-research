@@ -5086,10 +5086,15 @@ function planned(
       // (one whose deletion waits for the user's answer is no fact added in the app)
       const asked = new Set(tree.list<Conflict>("conflict").flatMap((x) => (x.state === "open" && !x.retracted && x.gone?.what === "fact" ? [x.gone.ref] : [])));
       const later = free.filter((o) => !numbered.has(o.id) && !asked.has(o.id!));
-      for (const b of sentFacts) {
-        const o = matched(b, later.filter((x) => ![...sentOf.values()].includes(x)), () => true);
-        if (o) sentOf.set(b, o);
-      }
+      // the very same first, then one of another cause, age or house — but never one the research has as it is beside
+      // (of two homes of one place and year, the copy of No. 14 is no edit of No. 15: 1223 I1)
+      const there = (f: SFact) => our.some((o) => factKey(o) === factKey(f) && sameDetails(o, f));
+      for (const loose of [false, true])
+        for (const b of sentFacts) {
+          if (sentOf.has(b)) continue;
+          const o = matched(b, later.filter((x) => ![...sentOf.values()].includes(x)), () => loose && !there(b));
+          if (o) sentOf.set(b, o);
+        }
       const waits = free.filter((o) => asked.has(o.id!));
       const first = [...new Set([...sentOf.values(), ...later, ...free.filter((o) => !asked.has(o.id!)), ...waits])];
       const news = inc.filter(added);
@@ -5110,7 +5115,7 @@ function planned(
             if (b) givenAs.set(f, b);
           }
           if (ownOf.has(f)) continue;
-          const o = matched(f, first.filter((x) => !taken.has(x)), (x) => loose && later.includes(x));
+          const o = matched(f, first.filter((x) => !taken.has(x)), (x) => loose && later.includes(x) && !there(f));
           if (o) {
             ownOf.set(f, o);
             taken.add(o);
