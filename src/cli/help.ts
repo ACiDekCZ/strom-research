@@ -276,7 +276,7 @@ export function helpFor(input: string[], archive: boolean, appUrl: ShownAppUrl, 
 export const HUMAN_COMMANDS = [
   "menu", "status", "setup", "doctor", "error", "update", "uninstall", "shortcut",
   "init", "demo", "trees", "trees use", "trees remove", "trees forget", "lang", "mode",
-  "chat", "ask", "run", "session finish", "research new", "research pause", "research resume", "research done", "research edit", "research order", "research move", "research gather", "research suggest", "review", "verify bulk", "verify stop",
+  "chat", "ask", "run", "session finish", "research new", "research pause", "research resume", "research done", "research edit", "research order", "research move", "research gather", "research suggest", "review", "verify bulk", "verify stop", "readings again",
   "intake", "sync", "sync undo", "sync discard", "sync note", "sync as-import", "sync deleted", "sync missing", "conflict list", "conflict resolve", "conflict leave", "conflict keep", "conflict apply", "event main", "event revert", "person revert", "hypothesis decide", "hypothesis move", "task list", "task manual", "task review", "task wake", "task sent", "task order", "task undo", "story approve", "story discard", "story retract", "story restore",
   "offline list", "offline show", "offline set", "offline answer",
   "stats", "recent", "diary", "plan", "history", "history back", "person card", "person list", "pedigree", "find", "query", "doc",

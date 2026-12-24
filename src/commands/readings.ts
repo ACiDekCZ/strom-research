@@ -12,8 +12,11 @@ import type { Media, RecordSet, Search, Session } from "../core/model.ts";
 import { requireRecord } from "../core/records.ts";
 import { imageRange } from "../core/media.ts";
 import { blockKey, loadReadings, onlyRead, readingsByImage, whoRead, type Block, type ImageReading, type OnlyRead, type Reading, type WhoRead } from "../core/readings.ts";
-import { AGENTS } from "../core/which.ts";
-import { actsAsArchive } from "../core/state.ts";
+import { AGENTS, detectAgent } from "../core/which.ts";
+import { actsAsArchive, refuseInArchive } from "../core/state.ts";
+import { readAgain } from "../core/readagain.ts";
+import { readerSaid, secondReader } from "../core/secondreader.ts";
+import { ui } from "../cli/ui.ts";
 import { listReadings, READ_ID } from "../core/document.ts";
 import { showReading } from "./document.ts";
 import { type Finding } from "../core/reader.ts";
@@ -476,7 +479,7 @@ register({
     "that mention it (the newest 20; --limit for more), the others counted. Nothing is written.\n" +
     "Who read is said by each reading (agent, model, effort; a report without it: an unknown reader). --once, --only-agent\n" +
     "and --only-model: only the images read once, or by one agent or model and no other (any: whichever; unknown: no\n" +
-    "reader of it is known) — what a second reader has not seen.",
+    "reader of it is known) — what a second reader has not seen; to have those read by it: strom readings again.",
   args: [{ name: "which", description: "a record set (B…), a reading: its report's name or the start of it (a day), or a reading of a document (D…)", readAs: ["recordset"] }],
   options: [
     { name: "images", type: "string", value: "<from-to>", description: "only these image numbers, e.g. 40-69 or 5-113,130-228" },
@@ -593,5 +596,55 @@ register({
     parts.push(...imagesLine);
     parts.push(`one image's whole block: strom readings ${at} --image <n>`);
     return { text: lines(...parts), data: { readings: data, ...(images ? { images } : {}), ...(beyond > 0 ? { more: beyond } : {}), ...(match.length ? { without: silent } : {}) } };
+  },
+});
+
+register({
+  path: ["readings", "again"],
+  summary: "Have the entries only one reader read read again by the second reader: tasks for the queue",
+  group: "sources",
+  tree: true,
+  writes: true,
+  person: "Having the readings read again by the second reader is the user's own (each entry costs a reading): tell the user what --dry-run says, they start it themselves",
+  agentMay: { when: "--dry-run: how many entries it would queue, nothing written", check: (_ctx, { opts }) => !!opts["dry-run"] },
+  description:
+    "The entries facts rest on, on images only one agent read (or as --once, --only-agent and --only-model say, as in\n" +
+    "strom readings), become tasks of up to 8 entries, by book: each entry read blind by the second reader — its own\n" +
+    "agent or model, chosen with strom agents second —, the same noted on the fact, a real difference a conflict with\n" +
+    "both readings. Left out: images two agents read, images nobody found anything on, entries without a fact, entries\n" +
+    "whose reading the user confirmed, and every entry that was in such a task before. Only where the second reader is on.",
+  args: [{ name: "book", description: "only this record set (B…)", readAs: ["recordset"] }],
+  options: [
+    { name: "images", type: "string", value: "<from-to>", description: "only these image numbers, e.g. 40-69 or 5-113,130-228" },
+    { name: "once", type: "boolean", description: "only images read once" },
+    { name: "only-agent", type: "string", value: "<agent>", description: `only images no other agent read: ${AGENTS.map((a) => a.id).join(", ")}, any (the default) or unknown` },
+    { name: "only-model", type: "string", value: "<model>", description: "only images no other model read: a model as the reading says it, default (the agent's own), any or unknown" },
+    { name: "limit", type: "string", value: "<n>", description: "at most this many entries now, the rest left for later" },
+  ],
+  examples: ["strom readings again --dry-run", "strom readings again B0001 --images 40-69 --dry-run", "strom readings again --only-agent claude --limit 20 --dry-run"],
+  run(ctx, { args, opts }) {
+    const tree = ctx.tree();
+    refuseInArchive(tree, "strom readings again", detectAgent(ctx.env) ?? ctx.settings.agent(tree.config).value);
+    const set = secondReader(ctx.settings, tree.root);
+    if (set.mode === "off" || !set.reader) throw new UsageError("the second reader is off: nobody to read them again", { code: "readings.again.off", hint: "the user turns it on: strom agents second smart --with <agent>" });
+    const book = args[0] === undefined ? undefined : requireRecord<RecordSet>(tree, args[0], "recordset").id;
+    const ranges = typeof opts.images === "string" ? parseRanges(opts.images) : undefined;
+    if (typeof opts.images === "string" && !ranges) throw new UsageError(`invalid --images "${opts.images}"`, { hint: "e.g. 40-69 or 5-113,130-228" });
+    const limit = opts.limit === undefined ? undefined : Number(opts.limit);
+    if (limit !== undefined && !(Number.isInteger(limit) && limit > 0)) throw new UsageError(`invalid --limit "${String(opts.limit)}": a whole number, 1 or more`, { hint: "e.g. --limit 20" });
+    const only = onlyAsked(opts, false) ?? { agent: "any" };
+    const dry = tree.dryRun;
+    const r = readAgain(tree, { settings: ctx.settings, env: ctx.env, shared: ctx.settings.shared()?.value, only, book, images: ranges && ((n) => within(n, ranges)), limit, dry });
+    const lang = tree.lang;
+    return {
+      text: lines(
+        r.sources.length
+          ? ui(lang, dry ? "ui.readings.again.would" : "ui.readings.again.queued", { entries: r.sources.length, images: r.images, tasks: r.tasks.length, reader: readerSaid(set.reader, ctx.env) })
+          : ui(lang, "ui.readings.again.none"),
+        r.already ? ui(lang, "ui.readings.again.already", { n: r.already }) : undefined,
+        r.left ? ui(lang, "ui.readings.again.left", { n: r.left }) : undefined,
+      ),
+      data: { dryRun: dry, only, reader: set.reader, ...r },
+    };
   },
 });

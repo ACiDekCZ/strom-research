@@ -284,6 +284,25 @@ export interface OwedAsk {
   /** A task of verification: its facts' originals too, though nothing was written of them yet. */
   task?: Task | undefined;
   seen?: ReadingsSeen;
+  /** These entries alone, every one whatever the mode: what the person had read again (core/readagain.ts). */
+  again?: ReadonlyMap<string, Written[]>;
+}
+
+/** The origin of a task that reads again what only one reader read (core/readagain.ts): its entries are its sources. */
+export const READ_AGAIN = "readings:again";
+
+/** The facts that stand on each source now. */
+export function sourcesWithFacts(tree: Tree): Map<string, Written[]> {
+  const out = new Map<string, Written[]>();
+  const add = (of: Omit<Written, "source" | "at">, ids: readonly string[]) => {
+    for (const source of new Set(ids)) out.set(source, [...(out.get(source) ?? []), { source, at: "", ...of }]);
+  };
+  for (const r of [...tree.list<Person>("person"), ...tree.list<Family>("family")]) {
+    if (r.retracted) continue;
+    for (const e of r.events) if (!e.retracted && !e.confirmed) add({ owner: r.id, event: e.id }, cited(e.citations));
+    add({ owner: r.id }, r.type === "person" ? r.names.flatMap((n) => cited(n.citations)) : cited(r.citations));
+  }
+  return out;
 }
 
 /** The facts of a verification, as written in it. */
@@ -302,7 +321,9 @@ export function owedReadings(tree: Tree, o: OwedAsk): OwedState {
   const set = secondReader(o.settings, tree.root);
   const none: OwedState = { set, owed: [], clear: [] };
   if (set.mode === "off" || !set.reader || isArchive(tree)) return none;
-  const facts = [...load(tree.root), ...toVerify(tree, o.task)].filter((w) => o.session === undefined || w.session === o.session);
+  const task = o.task?.origin === READ_AGAIN ? new Set(o.task.where) : undefined;
+  const again = o.again ?? (task ? new Map([...sourcesWithFacts(tree)].filter(([id]) => task.has(id))) : undefined);
+  const facts = (o.again ? [...o.again.values()].flat() : [...load(tree.root), ...toVerify(tree, o.task), ...(again ? [...again.values()].flat() : [])]).filter((w) => o.session === undefined || w.session === o.session);
   if (!facts.length) return none;
   const first = firstReader(tree, o.settings);
   const seenBy = o.seen ?? readingsSeen(tree);
@@ -318,7 +339,7 @@ export function owedReadings(tree: Tree, o: OwedAsk): OwedState {
     const live = of.filter((f) => standsOn(tree, f));
     const images = entryImages(tree, o.shared, s, seenBy);
     if (!live.length || !images.length) continue;
-    const always = set.mode === "always" || (set.verify === "always" && live.some((f) => f.verify));
+    const always = set.mode === "always" || again?.has(id) || (set.verify === "always" && live.some((f) => f.verify));
     const why = always ? (["always"] as OwedWhy[]) : [...new Set(live.flatMap((f) => reasons(tree, s, f, images, conflicts)))];
     if (!why.length) {
       out.clear.push(id);

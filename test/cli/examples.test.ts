@@ -336,7 +336,10 @@ test("every example in the help runs", opts, async () => {
       // the family of a house (house family add|result, spec 145 T34): this world's A0001 has no holders or residents
       // and no hypothesis of a house — its answer says so (run whole in test/cli/house-family.test.ts)
       const noFamily = (def.path.join(" ") === "house family add" && /no r3 among the holders and residents of A0001/.test(r.err + r.out)) || (def.path.join(" ") === "house family result" && /no hypothesis of a house H0001/.test(r.err + r.out));
-      if (r.code !== 0 && !notReturned && !notInstruction && !noAnswer && !noDeletion && !noMissing && !noSuggestion && !noPoint && !noReview && !notDecided && !noneTakenOff && !notResearched && !noFamily && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
+      // the readings read again by the second reader (readings again, spec 193): this world has none on — its answer says so
+      // (run whole in test/cli/readings-again.test.ts)
+      const noSecond = def.path.join(" ") === "readings again" && /the second reader is off/.test(r.err + r.out);
+      if (r.code !== 0 && !noSecond && !notReturned && !notInstruction && !noAnswer && !noDeletion && !noMissing && !noSuggestion && !noPoint && !noReview && !notDecided && !noneTakenOff && !notResearched && !noFamily && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
     }
   }
   assert.deepEqual(failures, []);
