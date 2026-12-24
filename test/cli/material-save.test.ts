@@ -79,7 +79,7 @@ test("18 files in one write: one commit, one refused stays as it was and says wh
     assert.equal(commits(w.cwd), n + 1);
     assert.equal(git(w.cwd, "status", "--porcelain", "--", "data"), "");
     assert.deepEqual(got.body.results.map((r) => r.id), ids);
-    assert.deepEqual(got.body.results[0], { id: ids[0], ok: true, changed: true, was: { title: "IMG_1", kind: "", date: "" }, added: ["P0001", "P0002"], removed: [] });
+    assert.deepEqual(got.body.results[0], { id: ids[0], ok: true, changed: true, was: { title: "IMG_1", kind: "", date: "" }, added: ["P0001", "P0002"], removed: [], addedHouses: [], removedHouses: [] });
     assert.deepEqual([got.body.results[1]!.added, got.body.results[1]!.removed], [["P0001", "P0002"], ["P0003"]]);
     const { error, ...bad } = got.body.results[4]!;
     assert.deepEqual(bad, { id: ids[4], ok: false, code: "material.person", params: { id: "P0099" } });
@@ -185,7 +185,7 @@ test("a write killed on the way — between its files, before its commit, or com
     try {
       const got = await post(`${url}/material/save`, { op: op(7), items });
       assert.equal(got.status, 200, `${at}: ${JSON.stringify(got.body)}`);
-      assert.deepEqual(got.body.results, ids.map((id, i) => ({ id, ok: true, changed: true, was: { title: `IMG_${i + 1}` }, added: ["P0001"], removed: [] })), String(at));
+      assert.deepEqual(got.body.results, ids.map((id, i) => ({ id, ok: true, changed: true, was: { title: `IMG_${i + 1}` }, added: ["P0001"], removed: [], addedHouses: [], removedHouses: [] })), String(at));
       // (an operation logged whose file never came is written again: one more; all written, one more for the commit)
       assert.equal(opsOf(w), at === "committed" ? 12 : 13, `${at}: nothing written twice`);
       assert.deepEqual(state(w, ids).map((f) => [f.title, f.persons]), ids.map((_, i) => [`Svatba ${i}`, i === 1 ? ["P0001", "P0003"] : ["P0001"]]));

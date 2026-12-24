@@ -224,7 +224,7 @@ export function setRegions(tree: Tree, id: string, raw: unknown, base?: string, 
   const now_ = tree.get<Input>(i.id)!;
   const on = new Set(materialPersons(tree, now_));
   const add = named.filter((p) => !on.has(p));
-  if (add.length) assignMaterial(tree, { files: [i.id], add, remove: [] });
+  if (add.length) assignMaterial(tree, { files: [i.id], add, remove: [], most: REGIONS_MOST });
   return { id: i.id, regions: out, regionsVersion: next, changed: true, assigned: add };
 }
 

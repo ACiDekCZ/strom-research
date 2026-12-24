@@ -546,8 +546,8 @@ export function filesAsked(tree: Tree, ids: string[], how: { trees?: boolean } =
 }
 
 /** The people asked for, as the research knows them now (a duplicate merged away: the one it went into). */
-function peopleAsked(tree: Tree, ids: string[]): string[] {
-  if (ids.length > MATERIAL_MOST_PEOPLE) throw refused("material.body", `at most ${MATERIAL_MOST_PEOPLE} people at once`, { most: String(MATERIAL_MOST_PEOPLE) });
+function peopleAsked(tree: Tree, ids: string[], most: number = MATERIAL_MOST_PEOPLE): string[] {
+  if (ids.length > most) throw refused("material.body", `at most ${most} people at once`, { most: String(most) });
   return [
     ...new Set(
       ids.map((raw) => {
@@ -563,7 +563,7 @@ function peopleAsked(tree: Tree, ids: string[]): string[] {
 }
 
 /** The tasks that hold a file now (to sort, to look at): open, begun, put aside or waiting. */
-function holding(tree: Tree, id: string): Task[] {
+export function holding(tree: Tree, id: string): Task[] {
   return tree.list<Task>("task").filter((t) => !t.retracted && t.where.includes(id) && (t.state === "open" || t.state === "doing" || t.state === "parked" || t.state === "waiting"));
 }
 
@@ -672,6 +672,8 @@ export interface AssignAsk {
   remove: string[];
   /** An accepted proposal of a sort taken back whole (spec 199): the people off it are not marked as taken off by the person. */
   undone?: boolean;
+  /** The most people at once where not MATERIAL_MOST_PEOPLE: those the frames of a photo name (up to one a frame). */
+  most?: number;
 }
 
 export interface Assigned {
@@ -694,8 +696,8 @@ export interface Assigned {
  */
 export function assignMaterial(tree: Tree, ask: AssignAsk): Assigned {
   if (!ask.add.length && !ask.remove.length) throw refused("material.body", "give the people to add or to take off (P…)");
-  const add = peopleAsked(tree, ask.add);
-  const remove = peopleAsked(tree, ask.remove);
+  const add = peopleAsked(tree, ask.add, ask.most);
+  const remove = peopleAsked(tree, ask.remove, ask.most);
   const both = add.find((p) => remove.includes(p));
   if (both) throw refused("material.body", `${both} both added and taken off`, { id: both });
   let batch = ask.batch ? readBatch(tree.root, ask.batch) : undefined;
@@ -1005,12 +1007,12 @@ export function editMaterial(tree: Tree, ids: string[], ask: EditAsk, by: string
  * What a write of the app's asks, checked against the research as it is now before a strom of its own writes it (the
  * bridge): the first file, person or batch it does not have refused as strom input assign|hide would refuse it.
  */
-export function checkAsked(tree: Tree, ask: { files?: string[]; batch?: string; add?: string[]; remove?: string[] }): void {
+export function checkAsked(tree: Tree, ask: { files?: string[]; batch?: string; add?: string[]; remove?: string[]; most?: number }): void {
   if (ask.batch !== undefined) {
     if (!readBatch(tree.root, ask.batch)) throw refused("material.batch", `the research has no batch ${ask.batch.slice(0, 60)}`, { batch: ask.batch.slice(0, 60) });
   } else filesAsked(tree, ask.files ?? []);
-  const add = peopleAsked(tree, ask.add ?? []);
-  const remove = peopleAsked(tree, ask.remove ?? []);
+  const add = peopleAsked(tree, ask.add ?? [], ask.most);
+  const remove = peopleAsked(tree, ask.remove ?? [], ask.most);
   const both = add.find((p) => remove.includes(p));
   if (both) throw refused("material.body", `${both} both added and taken off`, { id: both });
 }

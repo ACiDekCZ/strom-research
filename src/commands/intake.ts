@@ -149,6 +149,11 @@ function materialLines(tree: Tree, before: Map<string, string[]>, batch?: string
         !was.includes("date") ? "" : i?.date ? ui(lang, "ui.input.edit.date", { value: i.date }) : ui(lang, "ui.input.edit.nodate"),
       ].filter(Boolean);
       out.push(ui(lang, "ui.input.edit.line", { id, changes: parts.join(", ") }));
+    } else if (o.op === "input.back" && id) out.push(ui(lang, "ui.input.back", { id }));
+    else if (o.op === "input.houses" && id) out.push(ui(lang, "ui.input.houses.now", { id, houses: tree.get<Input>(id)?.houses?.join(", ") || "–" }));
+    else if (o.op === "input.regions" && id) {
+      const frames = tree.get<Input>(id)?.regions ?? [];
+      out.push(ui(lang, "ui.input.frames.now", { id, n: frames.length, confirmed: frames.filter((r) => r.state === "confirmed").length }));
     }
   }
   return out;
@@ -706,17 +711,24 @@ register(
   },
   {
     path: ["input", "save"],
-    summary: "Give many files of the material their titles, kinds, dates and people in one write (the bridge runs it when the Strom app takes a sort's proposals)",
+    summary: "Give many files of the material their titles, kinds, dates, people, houses and frames in one write (the bridge runs it when the Strom app takes a sort's proposals)",
     group: "inputs",
     tree: true,
     writes: true,
     description:
-      `The files as JSON: [{"id": "I…", "title"?, "kind"?, "date"?, "add"?: ["P…"], "remove"?: ["P…"]}] (1 to ${MATERIAL_MOST_SAVE}, each\n` +
-      "file once) — the values as strom input edit takes them (\"\" takes one off), the people as strom input assign. One\n" +
-      "commit for all. Each file is written whole or not at all: one refused (a person or a file the research does not\n" +
-      "have, a date it cannot read) is said with why and the others are written. --json: results in the order given, with what\n" +
-      "each file was (was, added, removed: the same command with was, add: removed, remove: added takes it back). --op: the\n" +
-      "write's own id (a UUID): the same again within two days writes nothing and answers what the first one did.",
+      `The files as JSON: [{"id": "I…", "title"?, "kind"?, "date"?, "add"?: ["P…"], "remove"?: ["P…"],\n` +
+      `"addHouses"?: ["A…"], "removeHouses"?: ["A…"], "regions"?: […], "regionsBase"?: "", "sort"?: "sort-…"}] (1 to ${MATERIAL_MOST_SAVE}, each\n` +
+      "file once) — the values as strom input edit takes them (\"\" takes one off), the people as strom input assign; a house\n" +
+      "added makes no task of it. regions: the photo's whole list of frames as strom input regions --set takes it, made of\n" +
+      "the version regionsBase (\"\" for none); sort: the sort whose proposals are taken — its frames may be among them, one\n" +
+      "left out is turned down. Frames and a sort's proposals are the person's: refused in an agent's session (app.only).\n" +
+      "One commit for all. Each file is written whole or not at all: one refused (a person, a house or a file the research\n" +
+      "does not have, a date it cannot read, frames changed since: material.regions-changed) is said with why and the others\n" +
+      "are written. --json: results in the order given, with what each file was (was, added, removed, addedHouses,\n" +
+      "removedHouses, regionsVersion): the same command with was (without its regionsVersion), add: removed, remove: added,\n" +
+      "addHouses: removedHouses, removeHouses: addedHouses, regionsBase: regionsVersion takes it back. --op: the write's own\n" +
+      "id (a UUID): the same again within two days writes nothing and answers what the first one did, and the last one of a\n" +
+      "file taken back leaves no mark; what somebody changed since a sort's proposal was taken stays theirs.",
     options: [
       { name: "items", type: "string", value: "<file|-|json>", description: "the files and what to write of each (JSON: a file, - for stdin, or the list itself)" },
       { name: "op", type: "string", value: "<uuid>", description: "the write's own id: sent again, it is not written twice" },
@@ -737,7 +749,7 @@ register(
         throw new UsageError("--items: no JSON", { code: "material.body", hint: "strom help input save" });
       }
       const ask = checkSave({ items, op: opts.op }, { op: false });
-      const { saved, committed } = tree.withTreeLock(() => saveMaterial(tree, ask, fileBy(tree, ctx.env)));
+      const { saved, committed } = tree.withTreeLock(() => saveMaterial(tree, ask, fileBy(tree, ctx.env), { agent: isAgent(ctx.env) }));
       ctx.afterCommit.push(committed);
       const before = new Map(saved.results.flatMap((r) => (r.ok && r.changed ? [[`edit:${normId(r.id, "input")}`, Object.keys(r.was)] as [string, string[]]] : [])));
       const refused = saved.results.flatMap((r) => (r.ok ? [] : [ui(tree.lang, "ui.input.save.refused", { id: r.id, why: r.error })]));
