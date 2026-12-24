@@ -20,7 +20,7 @@ import { claudeLoginSeen } from "./claudedir.ts";
 import { sandboxOf } from "./sandbox.ts";
 import { metricsDir } from "./metrics.ts";
 import { readJournal } from "./readstats.ts";
-import { modelName, offeredModels, readerDefault } from "./readchoice.ts";
+import { modelName, offeredModels, readChoices, readerDefault, type ChoiceAgent } from "./readchoice.ts";
 import { BUILTIN_MODELS } from "../agents/models.ts";
 import { ui } from "../cli/ui.ts";
 import { EFFORTS, hasEffort, offeredEfforts, RECOMMENDED_EFFORT } from "../agents/effort.ts";
@@ -215,4 +215,51 @@ function clockSaid(iso: string): string {
   const two = (n: number) => String(n).padStart(2, "0");
   const clock = `${two(d.getHours())}:${two(d.getMinutes())}`;
   return new Date().toDateString() === d.toDateString() ? clock : `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${clock}`;
+}
+
+/** What a change comes to: the value it is changed from, the one it makes, whether that holds already and whether it is anyone's. */
+export interface SecondPlan {
+  /** What holds here now. */
+  here: SecondReader;
+  next: SecondReader;
+  /** As it is already: nothing to write. */
+  asIs: boolean;
+  /** It only turns off (less is read): anyone's. Else the person's alone. */
+  free: boolean;
+}
+
+/** A change planned: for the research alone (`tree`), for every one with this research's own value taken away (`all`), or the computer's. */
+export function planSecond(settings: Settings, root: string | undefined, c: SecondChange, scope: "tree" | "all" | "computer"): SecondPlan {
+  const here = secondReader(settings, root);
+  const computer = secondReader(settings);
+  // the computer's value is changed from itself; for this tree, or for all with its own taken away, from what holds here
+  // (all of it off: the computer's, whatever reader the research had of its own)
+  const alone = c.mode === "off" && [c.agent, c.model, c.effort, c.verify].every((x) => x === undefined);
+  const base = scope === "tree" || (scope === "all" && !alone) ? here : computer;
+  const next: SecondReader = { ...changeSecond(settings, base, c), from: scope === "tree" ? "tree" : "computer" };
+  return {
+    here,
+    next,
+    asIs: scope === "tree" ? here.from === "tree" && sameSecond(here, next) : sameSecond(computer, next) && !(scope === "all" && here.from === "tree"),
+    free: onlyTurnsOff(base, next) && (scope === "tree" || onlyTurnsOff(computer, next)),
+  };
+}
+
+/** /status work.secondReader (feature settings.secondReader): what holds here, the first reader beside it, why the second cannot read now. */
+export interface SecondStatus extends SecondReader {
+  first: ReaderChoice;
+  held?: SecondHeld;
+  /** The readers to choose from, only when accepts.read.choices does not say them. */
+  agents?: ChoiceAgent[];
+}
+
+export function secondStatus(tree: Tree, settings: Settings, env: Env, offered: boolean): SecondStatus {
+  const s = secondReader(settings, tree.root);
+  const held = s.reader && s.mode !== "off" ? secondHeld(tree.root, env, s.reader.agent) : undefined;
+  return { ...s, first: firstReader(tree, settings), ...(held ? { held } : {}), ...(offered ? {} : { agents: secondChoices(tree, settings, env) }) };
+}
+
+/** The readers the person may choose from: the same as a document's (accepts.read.choices), as each can read now. */
+export function secondChoices(tree: Tree, settings: Settings, env: Env): ChoiceAgent[] {
+  return readChoices(tree, settings, env, settings.agent(tree.config).value, (agent) => secondHeld(tree.root, env, agent)).agents;
 }

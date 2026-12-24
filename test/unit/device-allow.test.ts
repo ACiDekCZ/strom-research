@@ -23,6 +23,8 @@ const ALLOWED: Case[] = [
   ["GET", "whats-new"],
   // what the research found since the person last looked (its since and lang in the envelope's query, never the path)
   ["GET", "finds"],
+  // who read the images of a source (spec 193)
+  ["GET", "readers"],
   ["GET", "diary"],
   // the whole research searched (spec 142 D3; q in the query)
   ["GET", "diary/search"],
@@ -153,6 +155,8 @@ const ALLOWED: Case[] = [
   // a question asked again (spec 123 P2): anyone's
   ["POST", "settings/sort", { confirm: "ask" }],
   ["POST", "settings/run", { confirm: "ask" }],
+  // the second reader of the scans turned off, nothing else of it (spec 193)
+  ["POST", "settings/second-reader", { mode: "off" }],
 ];
 
 const DENIED: [...Case, string][] = [
@@ -212,6 +216,13 @@ const DENIED: [...Case, string][] = [
   ["POST", "settings/run", {}, "settings.run"],
   // the default agent, its model and effort (spec 181): the computer's alone
   ["POST", "settings/agent", { agent: "codex", for: "all" }, "settings.agent"],
+  ["POST", "settings/second-reader", { mode: "smart" }, "settings.second-reader"],
+  ["POST", "settings/second-reader", { mode: "always", agent: "codex", for: "all" }, "settings.second-reader"],
+  ["POST", "settings/second-reader", { mode: "off", for: "all" }, "settings.second-reader"],
+  ["POST", "settings/second-reader", { mode: "off", verify: "always" }, "settings.second-reader"],
+  ["POST", "settings/second-reader", {}, "settings.second-reader"],
+  ["GET", "readers/x", undefined, "readers"],
+  ["POST", "readers", {}, "readers"],
   ["POST", "settings/other", { confirm: "ask" }, "settings"],
   ["POST", "adopt", {}, "adopt"],
   ["GET", "adopt", undefined, "adopt"],

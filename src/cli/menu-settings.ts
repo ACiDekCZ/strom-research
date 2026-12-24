@@ -38,6 +38,7 @@ import { archivePermissions, archiveState, browserOnlyHere } from "./menu-archiv
 import { chooseTerminal, terminalState } from "./terminals.ts";
 import { phoneState } from "../core/phone.ts";
 import { devicesList, devicesOn } from "../core/devices.ts";
+import { SECOND_MODES, secondChoices, secondReader, secondState } from "../core/secondreader.ts";
 import { fixEnv, pendingCount, pendingFixes, quietCheck } from "../commands/fixchecks.ts";
 import { isArchive as archiveHere } from "../core/mode.ts";
 import { isAgent } from "../core/which.ts";
@@ -103,6 +104,8 @@ export async function settingsMenu(ctx: Context, run: Run, lang: string, root: s
               if (root) parts.push({ label: housesLabel(ctx, lang, root), act: () => housesStep(ctx, run, lang, root) });
               // the batches from the app sorted by the agent by themselves (spec 130): the person's switch, off by default
               if (root) parts.push({ label: t("ui.settings.intake", { state: t(ctx.settings.intakeAuto(Tree.open(root, ctx.env).config) ? "ui.settings.on" : "ui.settings.off") }), act: () => intakeStep(ctx, run, lang, root) });
+              // the second reader of the scans (spec 193): the person's switch, off by default
+              if (root) parts.push({ label: t("ui.settings.second", { state: secondState(lang, secondReader(ctx.settings, root), ctx.env) }), act: () => secondStep(ctx, run, lang, root) });
             }
             if (parts.length) {
               const i = await ctx.choose(t("ui.settings.wizard.what"), [shaped(t("ui.settings.wizard.all")), ...parts.map((p) => shaped(p.label, { as: "value" }))], 0, { back: t("ui.browse.back") });
@@ -344,6 +347,34 @@ async function runConfirmStep(ctx: Context, run: Run, lang: string): Promise<voi
   if (values[i] === "ask") return void (await run(["config", "unset", "run.confirm"], true));
   ctx.io.stdout(t("ui.runconfirm.about") + "\n");
   await run(["config", "set", "run.confirm", "no"], true);
+}
+
+/**
+ * The second reader of the scans (strom agents second, spec 193): off, smart or always, then who reads and with which
+ * model (what is chosen now first offered; its effort the agent's own choice, strom agents second --effort for another).
+ * Changed where what holds here comes from: this research's own value, or the computer's.
+ */
+async function secondStep(ctx: Context, run: Run, lang: string, root: string): Promise<void> {
+  const t = translator(lang);
+  const now = secondReader(ctx.settings, root);
+  const back = { back: t("ui.browse.back") };
+  const m = await ctx.choose(t("ui.second.pick"), SECOND_MODES.map((mode) => ({ label: t(`ui.second.choice.${mode}`) })), SECOND_MODES.indexOf(now.mode), back);
+  if (m === undefined) return;
+  const mode = SECOND_MODES[m]!;
+  const where = now.from === "tree" ? ["--for-tree"] : [];
+  if (mode === "off") return now.mode === "off" ? undefined : void (await run(["agents", "second", "off", ...where], true));
+  const offered = secondChoices(Tree.open(root, ctx.env), ctx.settings, ctx.env);
+  // nobody to choose from: the command says what is missing
+  if (!offered.length) return void (await run(["agents", "second", mode, ...where], true));
+  const a = await ctx.choose(t("ui.second.who"), offered.map((x) => ({ label: x.name })), Math.max(0, offered.findIndex((x) => x.id === now.reader?.agent)), back);
+  if (a === undefined) return;
+  const agent = offered[a]!;
+  const kept = now.reader?.agent === agent.id ? now.reader.model : agent.default.model;
+  const models = [...new Set([kept, ...agent.models.map((x) => x.id), ""])];
+  const said = (id: string) => (id === "" ? t("ui.second.model.own") : (agent.models.find((x) => x.id === id)?.name ?? id));
+  const i = await ctx.choose(t("ui.second.model"), models.map((id) => ({ label: said(id) })), 0, back);
+  if (i === undefined) return;
+  await run(["agents", "second", mode, `--with=${agent.id}`, ...(models[i] === kept ? [] : [`--model=${models[i]}`]), ...where], true);
 }
 
 /**
