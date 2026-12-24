@@ -27,6 +27,7 @@ import { runGit } from "../core/git.ts";
 import { READER_MS_MAX, readExpectDefault } from "../core/live-read.ts";
 import { foldText } from "../core/text.ts";
 import { loadReadings, type Block, type Reading } from "./readings.ts";
+import { covered, cropRegion, headImages } from "../core/readings.ts";
 import { isArchive } from "../core/mode.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 import type { Context } from "../cli/context.ts";
@@ -227,29 +228,7 @@ interface ViewRec {
 
 const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 
-/** Of a region (fractions), the share another covers. */
-function covered(r: Region, by: Region): number {
-  const w = Math.min(r.x + r.w, by.x + by.w) - Math.max(r.x, by.x);
-  const h = Math.min(r.y + r.h, by.y + by.h) - Math.max(r.y, by.y);
-  return w > 0 && h > 0 && r.w > 0 && r.h > 0 ? (w * h) / (r.w * r.h) : 0;
-}
-
-/** "0.05,0.4,0.45,0.18" → a region (fractions); anything else undefined. */
-export function cropRegion(v: string | undefined): Region | undefined {
-  const n = (v ?? "").split(",").map((x) => Number(x.trim()));
-  if (n.length !== 4 || n.some((x) => !Number.isFinite(x) || x < 0 || x > 1) || !(n[2]! > 0 && n[3]! > 0)) return undefined;
-  return { x: n[0]!, y: n[1]!, w: n[2]!, h: n[3]! };
-}
-
 const cropText = (r: Region) => [r.x, r.y, r.w, r.h].map((v) => Number(v.toFixed(4))).join(",");
-
-/** The head lines of a report strom wrote of each image read (readHead in read.ts). */
-export function headImages(head: string): { id: string; ref?: string; crop?: string; from?: string }[] {
-  const out: { id: string; ref?: string; crop?: string; from?: string }[] = [];
-  for (const m of head.matchAll(/^Image: (M\d+)(?: \(([Bb]\d+:\d+)\))?(?: · crop ([\d.,]+))?(?: · from (M\d+))?/gmu))
-    out.push({ id: m[1]!, ...(m[2] ? { ref: m[2] } : {}), ...(m[3] ? { crop: m[3] } : {}), ...(m[4] ? { from: m[4] } : {}) });
-  return out;
-}
 
 /** The uncertain and illegible places of a reader's block. */
 export function unclearOf(b: Pick<Finding, "entries" | "illegible" | "text">): number {

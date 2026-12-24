@@ -41,6 +41,7 @@ import { prependPath } from "../runners/runner.ts";
 import { shimDir } from "../commands/session.ts";
 import { isAgent } from "../core/which.ts";
 import { followMainPerson, mainPersonLine } from "../core/mainperson.ts";
+import { owedAfterWrite } from "../core/secondowed.ts";
 import { RELAYED_ENV, relayCall, relayedCommand } from "../core/relay.ts";
 import { noteCall } from "../core/sandbox.ts";
 import { sayGitWaiting } from "../core/gitwait.ts";
@@ -671,6 +672,15 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
           if (moved) t.notices.push(mainPersonLine(t, moved, ctx.io.tty && !isAgent(env) ? t.lang : "en"));
         } catch {
           // the write stands; the orientation says it
+        }
+      }
+      // facts an agent wrote from images the second reader is to read as well (strom agents second): kept, said with the command
+      if (writes && def.tree && !ctx.dryRun && !blocked && isAgent(env) && ctx.current()?.written.length) {
+        try {
+          const t = ctx.current()!;
+          t.notices.push(...owedAfterWrite(t, { settings: ctx.settings, env, shared: ctx.settings.shared()?.value }));
+        } catch {
+          // the write stands; what is owed is found again with the next one
         }
       }
       // what it did otherwise than asked (a long note kept as several): said under its output

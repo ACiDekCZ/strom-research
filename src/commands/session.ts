@@ -66,7 +66,8 @@ import { askGate, checkGateSpec, DEFAULT_WAIT_MS, ensureGatesDir, gateLogLine, g
 import { limitReserve, limitResume } from "../core/planlimit.ts";
 import { gateTurn, limitMark, markLimit } from "../core/machine.ts";
 import { keepAwake } from "../core/awake.ts";
-import { askFinish, deadlineOf, earlyClose, finishAsked, finishByLimit, WRAP_UP_MS } from "../core/clock.ts";
+import { askFinish, clockLine, deadlineOf, earlyClose, finishAsked, finishByLimit, finishOf, WRAP_UP_MS } from "../core/clock.ts";
+import { owedLine, owedReadings } from "../core/secondowed.ts";
 import { openUnclear } from "./readings.ts";
 import { OWN_GROUP } from "../runners/runner.ts";
 import { stromLauncher, unpinShim, writeShim } from "../core/self.ts";
@@ -416,6 +417,20 @@ register(
           hint: `the context full or another reason to stop: the same command again closes it (or with --reason "…")`,
           code: "session.early-close",
         });
+      }
+      // facts of this session whose images the second reader is to read and has not (strom agents second): said once,
+      // closed on the second call or with --reason — never when it cannot read now, nor with the time running out
+      if (done && !clockLine(ctx.env) && !finishOf(tree.root, s.id) && !(typeof opts.reason === "string" && opts.reason.trim())) {
+        const asked = path.join(tree.root, ".strom", "clock", `${s.id}.second`);
+        const state = fs.existsSync(asked) ? undefined : owedReadings(tree, { settings: ctx.settings, env: ctx.env, shared: ctx.settings.shared()?.value, session: s.id });
+        if (state?.owed.length && !state.held) {
+          fs.mkdirSync(path.dirname(asked), { recursive: true });
+          fs.writeFileSync(asked, new Date().toISOString() + "\n");
+          throw new UsageError(`not closed — ${counted(state.owed.length, "image")} this session wrote facts from ${state.owed.length === 1 ? "waits" : "wait"} for the second reader`, {
+            hint: lines(...state.owed.slice(0, 5).map(owedLine), state.owed.length > 5 ? `… ${state.owed.length - 5} more: strom brief` : undefined, `compare, then close again — or the same command again closes it as it is (--reason "…")`),
+            code: "session.second-owed",
+          });
+        }
       }
       let finished: { task: Task; said: string[] } | undefined;
       if (done) {

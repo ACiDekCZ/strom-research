@@ -7,7 +7,10 @@ import { World, readJsonFile } from "./helpers.ts";
 
 const images = path.join(import.meta.dirname, "fixtures", "images");
 
-/** A stand-in reader: keeps its command line, then what FAKE_<NAME> says — reads (writes its report), or ends in its plan's limit. */
+/**
+ * A stand-in reader: keeps its command line, then what FAKE_<NAME> says — reads (writes its report), or ends in its plan's
+ * limit. FAKE_<NAME>_BLOCK: what it writes of each image (none: nothing found).
+ */
 const AGENT = `import fs from "node:fs";
 const name = process.argv[2], args = process.argv.slice(3);
 if (args.includes("--version") || args[0] === "auth" || args[0] === "login") { console.log("9.9.9"); process.exit(0); }
@@ -15,9 +18,10 @@ let stdin = "";
 try { stdin = fs.readFileSync(0, "utf8"); } catch {}
 fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify({ name, args }) + "\\n");
 const said = process.env["FAKE_" + name.toUpperCase()] ?? "reads";
+const block = process.env["FAKE_" + name.toUpperCase() + "_BLOCK"] ?? "result: nothing\\nentries: žádný zápis Lhoták\\n";
 const print = (o) => console.log(JSON.stringify(o));
 const p = stdin + "\\n" + args.join("\\n");
-const blocks = [...new Set([...p.matchAll(/^- (M\\d{4}) · image (\\d+)/gm)].map((m) => "## Image " + m[2] + " · " + m[1] + "\\nresult: nothing\\nentries: žádný zápis Lhoták\\n"))].join("\\n");
+const blocks = [...new Set([...p.matchAll(/^- (M\\d{4}) · image (\\d+)/gm)].map((m) => "## Image " + m[2] + " · " + m[1] + "\\n" + block))].join("\\n");
 if (name === "codex") {
   print({ type: "thread.started", thread_id: "t" });
   if (said !== "reads") {

@@ -17,7 +17,7 @@ import type { Env } from "./paths.ts";
 import { AGENTS, findAgent } from "./which.ts";
 import { hasDesktopApp } from "./apps.ts";
 import { claudeLoginSeen } from "./claudedir.ts";
-import { sandboxOf } from "./sandbox.ts";
+import { readersSandbox } from "./sandbox.ts";
 import { metricsDir } from "./metrics.ts";
 import { readJournal } from "./readstats.ts";
 import { modelName, offeredModels, readChoices, readerDefault, type ChoiceAgent } from "./readchoice.ts";
@@ -176,7 +176,7 @@ export function firstReader(tree: Tree, settings: Settings): ReaderChoice {
  * last reader here — until another of its readers reads.
  */
 export function secondHeld(root: string, env: Env, agent: string, now = Date.now()): SecondHeld | undefined {
-  if (sandboxOf(env)) return { why: "sandbox" };
+  if (readersSandbox(env)) return { why: "sandbox" };
   const known = AGENTS.find((a) => a.id === agent);
   if (!known || !findAgent(known.command, env)) return { why: known && hasDesktopApp(agent, env) ? "cli" : "missing" };
   const login = agent === "claude" ? claudeLoginSeen(env) : undefined;
