@@ -165,7 +165,7 @@ test("GET /readers and the event read: who read each image of a source, a report
     const none = await readers("?source=S0001");
     assert.deepEqual([none.status, none.body.source, none.body.images], [200, "S0001", [{ media: "M0001", label: none.body.images[0].label, readings: [] }]]);
     assert.match(none.body.images[0].label, /\p{L}+ 1$/u);
-    for (const q of ["", "?source=S0001&media=M0001", "?source=M0001", "?media=../x", "?source=S0001&more=1", "?source=S0001&source=S0002"]) {
+    for (const q of ["", "?source=S0001&media=M0001", "?source=M0001", "?media=../x", "?source=S0001&more=1", "?source=S0001&source=S0002", "?app=3.42.0", "?source=S0001&app=3.42.0&more=1"]) {
       const r = await readers(q);
       assert.deepEqual([r.status, r.body.code], [400, "readers.query"], q);
     }

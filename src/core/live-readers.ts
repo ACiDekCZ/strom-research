@@ -120,11 +120,11 @@ function imageFor(tree: Tree, m: Media, readings: ImageReading[], sources: Sourc
   };
 }
 
-/** What GET /readers answers: ?source=S… or ?media=M…, one of them. */
+/** What GET /readers answers: ?source=S… or ?media=M…, one of them; app: the version the app says with every request. */
 export function readersFor(tree: Tree, head: string, q: URLSearchParams, archive: boolean): { code: 200; body: AppReaders } | { code: 400 | 404; why: string; reason: "readers.query" | "readers.none" } {
   const [source, media] = [q.get("source"), q.get("media")];
   const id = source ?? media ?? "";
-  if ((source === null) === (media === null) || [...q.keys()].length !== 1 || !(source !== null ? /^S\d{1,9}$/u : /^M\d{1,9}$/u).test(id)) return { code: 400, reason: "readers.query", why: "?source=S… or ?media=M…, one of them" };
+  if ((source === null) === (media === null) || [...q.keys()].filter((k) => k !== "app").length !== 1 || !(source !== null ? /^S\d{1,9}$/u : /^M\d{1,9}$/u).test(id)) return { code: 400, reason: "readers.query", why: "?source=S… or ?media=M…, one of them" };
   const seen = seenOf(tree, head);
   const settings = new Settings(tree.env, {});
   const shared = settings.shared()?.value;
