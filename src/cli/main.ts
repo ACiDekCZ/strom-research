@@ -644,6 +644,13 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
         // its commit is part of it: one that fails (found on Windows: _counters.json held by another program, its IDs
         // not written) takes back what the command wrote — a person or an agent running it again gets no second record
         if (writes) blocked = autoCommit(ctx, def);
+        for (const fn of blocked ? [] : ctx.afterCommit.splice(0)) {
+          try {
+            fn();
+          } catch {
+            // the write stands
+          }
+        }
         if (parent !== undefined && !blocked && result.data && typeof result.data === "object" && !Array.isArray(result.data)) result.data = { ...(result.data as object), commit: { head: headNow(), parent } };
       } catch (err) {
         // A writing command is a transaction: on failure nothing it wrote remains.

@@ -172,7 +172,7 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       // the frames of people and houses on a photo, drawn by touch (spec 188 §12 P1); people and houses found on photos
       // by the agent at once, the question before it the app's (as a sort, K3.15)
       if (sub === "regions") return only(n === 2 || (n === 3 && act === "find"), "material.regions");
-      return only(n === 2 && (sub === "assign" || sub === "hide" || sub === "edit" || sub === "delete"), "material");
+      return only(n === 2 && (sub === "assign" || sub === "hide" || sub === "edit" || sub === "save" || sub === "delete"), "material");
     case "read":
       // a record read at once, read again, a reading cancelled (K3.15)
       return only(n === 1 || (n === 3 && (act === "again" || act === "cancel")), "read");

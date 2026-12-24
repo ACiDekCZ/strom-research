@@ -3764,6 +3764,8 @@
   "ui.input.task.of": "zadanie {task} – teraz dotyczy też: {who}",
   "ui.input.assign.kept": "{id}: {who} zostaje – należy do całej partii (usunięcie z partii: strom input assign --batch {batch} --remove {person})",
   "ui.input.assign.none": "Nic do zmiany.",
+  "ui.input.save.again": "Ten sam zapis już wykonano – teraz nic nie zapisano.",
+  "ui.input.save.refused": "{id}: nie zapisano – {why}",
   "ui.input.hidden": "{id} ukryto",
   "ui.input.why.unrelated": "nic z rodziny",
   "ui.input.why.duplicate": "to samo co inny plik",

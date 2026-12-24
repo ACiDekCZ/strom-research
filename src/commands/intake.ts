@@ -31,6 +31,7 @@ import { amendInput, checkOriginalMeta, sentByApp } from "../core/originals.ts";
 import { batchStatus, closeBatch, listBatches, readBatch } from "../core/batches.ts";
 import { HIDE_REASONS, MATERIAL_KINDS, SORT_KINDS, type Source } from "../core/model.ts";
 import { assignMaterial, declinedOf, editMaterial, hideMaterial, MATERIAL_MOST_EDIT, MATERIAL_TITLE_MAX, materialPersons, placedAt, placedLine, unhideMaterial } from "../core/material.ts";
+import { checkSave, MATERIAL_MOST_SAVE, saveMaterial } from "../core/materialsave.ts";
 import { checkDeleteConfirm, checkRetractWith, DELETE_MOST_FILES, deleteImpacts, deleteMaterial, deleteSourceImpacts, refuseLiveSources, type DeleteImpact } from "../core/materialdelete.ts";
 import { RETRACT_MOST } from "../core/sourceretract.ts";
 import { wouldLine } from "./sourceretract.ts";
@@ -697,6 +698,53 @@ register(
       const got = tree.withTreeLock(() => editMaterial(tree, ids, { title: value(opts.title), kind: value(opts.kind), date: value(opts.date), noSort }, fileBy(tree, ctx.env)));
       const before = new Map(Object.entries(got.was).map(([id, w]) => [`edit:${id}`, Object.keys(w)]));
       return { text: got.changed.length ? lines(...materialLines(tree, before)) : ui(tree.lang, "ui.input.assign.none"), data: got };
+    },
+  },
+  {
+    path: ["input", "save"],
+    summary: "Give many files of the material their titles, kinds, dates and people in one write (the bridge runs it when the Strom app takes a sort's proposals)",
+    group: "inputs",
+    tree: true,
+    writes: true,
+    description:
+      `The files as JSON: [{"id": "I…", "title"?, "kind"?, "date"?, "add"?: ["P…"], "remove"?: ["P…"]}] (1 to ${MATERIAL_MOST_SAVE}, each\n` +
+      "file once) — the values as strom input edit takes them (\"\" takes one off), the people as strom input assign. One\n" +
+      "commit for all. Each file is written whole or not at all: one refused (a person or a file the research does not\n" +
+      "have, a date it cannot read) is said with why and the others are written. --json: results in the order given, with what\n" +
+      "each file was (was, added, removed: the same command with was, add: removed, remove: added takes it back). --op: the\n" +
+      "write's own id (a UUID): the same again within two days writes nothing and answers what the first one did.",
+    options: [
+      { name: "items", type: "string", value: "<file|-|json>", description: "the files and what to write of each (JSON: a file, - for stdin, or the list itself)" },
+      { name: "op", type: "string", value: "<uuid>", description: "the write's own id: sent again, it is not written twice" },
+    ],
+    examples: ["strom input save --items items.json", `strom input save --items '[{"id":"I0003","kind":"photo","add":["P0001"]},{"id":"I0005","date":"ABT 1930"}]'`],
+    run(ctx, { opts }) {
+      const tree = ctx.tree();
+      if (typeof opts.items !== "string") throw new UsageError("give the files: --items <file|-|json>", { code: "material.body", hint: "strom help input save" });
+      const from = opts.items;
+      const inline = /^\s*[[{]/u.test(from) && !fs.existsSync(ctx.resolvePath(from));
+      const text = from === "-" ? (ctx.io.stdinText?.() ?? "") : inline ? from : fs.existsSync(ctx.resolvePath(from)) ? fs.readFileSync(ctx.resolvePath(from), "utf8") : undefined;
+      if (text === undefined) throw notFound(from);
+      let items: unknown;
+      try {
+        const v = JSON.parse(text) as unknown;
+        items = v && typeof v === "object" && !Array.isArray(v) && "items" in v ? (v as { items: unknown }).items : v;
+      } catch {
+        throw new UsageError("--items: no JSON", { code: "material.body", hint: "strom help input save" });
+      }
+      const ask = checkSave({ items, op: opts.op }, { op: false });
+      const { saved, committed } = tree.withTreeLock(() => saveMaterial(tree, ask, fileBy(tree, ctx.env)));
+      ctx.afterCommit.push(committed);
+      const before = new Map(saved.results.flatMap((r) => (r.ok && r.changed ? [[`edit:${normId(r.id, "input")}`, Object.keys(r.was)] as [string, string[]]] : [])));
+      const refused = saved.results.flatMap((r) => (r.ok ? [] : [ui(tree.lang, "ui.input.save.refused", { id: r.id, why: r.error })]));
+      return {
+        text: lines(
+          saved.again ? ui(tree.lang, "ui.input.save.again") : saved.changed.length ? lines(...materialLines(tree, before)) : ui(tree.lang, "ui.input.assign.none"),
+          ...saved.kept.map((k) => ui(tree.lang, "ui.input.assign.kept", { id: k.id, who: whoOf(tree, [k.person]), batch: k.batch, person: k.person })),
+          ...refused,
+        ),
+        data: saved,
+      };
     },
   },
   {

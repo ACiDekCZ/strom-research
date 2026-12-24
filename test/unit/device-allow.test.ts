@@ -69,6 +69,7 @@ const ALLOWED: Case[] = [
   ["POST", "material/assign", {}],
   ["POST", "material/hide", {}],
   ["POST", "material/edit", {}],
+  ["POST", "material/save", {}],
   ["POST", "material/delete", {}],
   // sources
   ["POST", "source/retract", {}],

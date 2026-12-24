@@ -3764,6 +3764,8 @@
   "ui.input.task.of": "úkol {task} – nově se týká i: {who}",
   "ui.input.assign.kept": "{id}: {who} zůstává – patří k celé dávce (odebrat z dávky: strom input assign --batch {batch} --remove {person})",
   "ui.input.assign.none": "Nic ke změně.",
+  "ui.input.save.again": "Stejný zápis už proběhl – teď se nic nezapsalo.",
+  "ui.input.save.refused": "{id}: nezapsáno – {why}",
   "ui.input.hidden": "{id} skryto",
   "ui.input.why.unrelated": "nic z rodiny",
   "ui.input.why.duplicate": "totéž jako jiný soubor",

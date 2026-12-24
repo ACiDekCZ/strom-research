@@ -951,6 +951,18 @@ export class Tree {
     return new Date(lastStamp).toISOString();
   }
 
+  /** The operation log this process writes to now (tree-relative). */
+  get opsLog(): string {
+    return this.relative(this.opsFile());
+  }
+
+  /**
+   * Logs of a write known to have ended before its commit (tree-relative; strom input save brought to its end by the
+   * same write sent again): the next commit takes them with their files at once, not only once they lie untouched long
+   * enough to be nobody's (core/integrity.ts leftBehind).
+   */
+  readonly endedLogs = new Set<string>();
+
   /** Operation logs appended to by this process (tree-relative). */
   opsFilesTouched(): string[] {
     return [...this.touchedOps].map((f) => this.relative(f));

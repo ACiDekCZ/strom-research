@@ -503,6 +503,7 @@ function leftBehindOf(tree: Tree, opsChanged: git.Change[], lastLog: Map<string,
   const stale = new Set<string>();
   for (const c of opsChanged) {
     if (indexOdd.has(c.path)) continue;
+    if (tree.endedLogs.has(c.path)) stale.add(c.path);
     try {
       if (fs.statSync(path.join(tree.root, c.path)).mtimeMs < old) stale.add(c.path);
     } catch {

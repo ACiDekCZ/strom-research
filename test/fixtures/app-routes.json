@@ -192,6 +192,7 @@
   {"method": "POST", "route": "material/assign", "example": "material/assign", "body": {}},
   {"method": "POST", "route": "material/hide", "example": "material/hide", "body": {}},
   {"method": "POST", "route": "material/edit", "example": "material/edit", "body": {}},
+  {"method": "POST", "route": "material/save", "example": "material/save", "body": {}},
   {"method": "POST", "route": "material/delete", "example": "material/delete", "body": {"dryRun": true}},
   {"method": "POST", "route": "material/delete", "example": "material/delete", "body": {"confirm": "x"}},
   {"method": "POST", "route": "material/sort", "example": "material/sort", "body": {}},

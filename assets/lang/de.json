@@ -3764,6 +3764,8 @@
   "ui.input.task.of": "Aufgabe {task} – betrifft jetzt auch: {who}",
   "ui.input.assign.kept": "{id}: {who} bleibt – gehört zum ganzen Stapel (vom Stapel entfernen: strom input assign --batch {batch} --remove {person})",
   "ui.input.assign.none": "Nichts zu ändern.",
+  "ui.input.save.again": "Derselbe Schreibvorgang ist schon erfolgt – jetzt wurde nichts geschrieben.",
+  "ui.input.save.refused": "{id}: nicht geschrieben – {why}",
   "ui.input.hidden": "{id} ausgeblendet",
   "ui.input.why.unrelated": "nichts von der Familie",
   "ui.input.why.duplicate": "dasselbe wie eine andere Datei",

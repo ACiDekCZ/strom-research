@@ -3552,6 +3552,8 @@ export const UI = {
   "ui.input.task.of": "task {task} – now also about: {who}",
   "ui.input.assign.kept": "{id}: {who} stays – the whole batch is of them (off the batch: strom input assign --batch {batch} --remove {person})",
   "ui.input.assign.none": "Nothing to change.",
+  "ui.input.save.again": "Written already by the same write – nothing written now.",
+  "ui.input.save.refused": "{id}: not written – {why}",
   "ui.input.hidden": "{id} hidden",
   "ui.input.why.unrelated": "nothing of the family",
   "ui.input.why.duplicate": "the same as another file",

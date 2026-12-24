@@ -121,6 +121,8 @@ const DEVICE = [
   "POST material/assign {}",
   "POST material/hide {}",
   "POST material/edit {}",
+  // many files in one write (1224)
+  "POST material/save {}",
   "POST material/delete {\"dryRun\":true}",
   "POST material/delete {\"confirm\":\"x\"}",
   "POST material/sort {}",

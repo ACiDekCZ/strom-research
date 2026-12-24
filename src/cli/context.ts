@@ -143,6 +143,8 @@ export class Context {
    * (1216: strom session close held the research 48–79 s with its tidy, a frame drawn in the app waited for it).
    */
   readonly afterLock: (() => void)[] = [];
+  /** What a writing command keeps beside the research once its commit is made, the tree's lock still held (strom input save: what a write of the app's did, by its id). */
+  readonly afterCommit: (() => void)[] = [];
   /** The way to the screen shown now (Strom › Settings › Maintenance): pushed by within(). */
   crumbs: string[] = [];
   /** The way last shown above a question: said again only when it changed (or a submenu draws its screen). */
