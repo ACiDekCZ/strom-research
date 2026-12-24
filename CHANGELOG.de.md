@@ -32,6 +32,12 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 - **Von Hand gespeicherte Dateien:** `strom task manual` listet die Aufgaben auf, die auf eine von einer Website
   gespeicherte Datei warten: Link, Ordner, Bildnummern und was schon gespeichert ist (`--short`: eine Zeile je
   Aufgabe).
+- **Selbstständige Arbeit, auch aus der App:** `strom config set run.gate off` schaltet die Bedingung der selbstständigen
+  Arbeit dauerhaft aus: Aus der Strom-App gestartete Arbeit beginnt sofort, und nichts überwacht den Verbrauch des
+  Agenten. Festlegen kann das nur ein Mensch im Terminal; zurück führt `strom config unset run.gate`. Nach einer nicht
+  festgelegten Bedingung wird wie bisher gefragt.
+  Ein Link der Strom-App öffnet das Terminal, das die jetzige Zahl der Läufe
+  eines Stammbaums nennt und vor einer Erhöhung fragt. Ein Telefon oder ein Agent erhöht die Zahl nie.
 - **Kleinere Korrekturen:** Eine Prüfung von `strom doctor`, die fehlschlägt, wird gemeldet und die anderen laufen
   weiter; Listen behalten die Reihenfolge ihrer Nummern auch über 9999; `strom run` sagt nach dem Ende einer Sitzung,
   was noch läuft (die GEDCOM-Datei, der Verlauf, das Aufräumen); unter macOS erkennt strom einen Ordner mit Akzenten
