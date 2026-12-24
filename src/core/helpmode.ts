@@ -196,8 +196,8 @@ export const REPOS = {
  */
 export const UNCLEAR_ERRORS: ReadonlySet<string> = new Set(["tree.changed-outside", "tree.git-damaged", "tree.index-leftovers", "seal.other-key", "tree.history-reverted"]);
 
-/** An error code a help conversation is asked about (strom ask --error): a code of strom's, nothing else. */
-export const ERROR_CODE = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/u;
+/** An error code a help conversation is asked about (strom ask --error): a code of strom's (`cite.olderApp` too), nothing else. */
+export const ERROR_CODE = /^[a-z][A-Za-z0-9]*(?:[.-][A-Za-z0-9]+)*$/u;
 
 /** Where the person came from to ask (the Strom app's link ask&from=): fixed values only, never a text. */
 export const ASK_FROM = ["error", "dialog", "doc", "help", "tree", "research", "settings", "waiting", "menu"] as const;

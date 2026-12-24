@@ -523,11 +523,10 @@ async function withoutTerminal(ctx: Context, link: TreeLink, root: string) {
     return { text: "", data: { done: startBridge(ctx, root), action: "live", do: "start", tree: root } };
   }
   if (link.action === "live") return { text: "", data: { done: (await run(["app", "--live"], true)) === 0, action: "live", tree: root } };
-  if (link.action !== "chat" && link.action !== "ask" && !(link.action === "conflict" && link.do === "agent")) return undefined;
+  // Strom's help (strom ask) always in a terminal: in the agent's desktop app strom cannot keep it from writing (spec 099)
+  if (link.action !== "chat" && !(link.action === "conflict" && link.do === "agent")) return undefined;
   const tree = Tree.open(root, ctx.env);
   if (whereToTalk(ctx.settings.agent(tree.config).value, ctx.settings.agentWhere(), ctx.env) !== "app") return undefined;
-  // Strom's help in the agent's desktop app: a question the link brings goes through the terminal (shown, asked first)
-  if (link.action === "ask") return link.q ? undefined : { text: "", data: { done: (await run(askArgs(link), true)) === 0, action: link.action, tree: root } };
   let first: string | undefined;
   if (link.action === "conflict") {
     first = aboutConflict(root, ctx, link.id);
@@ -545,9 +544,9 @@ async function withoutTerminal(ctx: Context, link: TreeLink, root: string) {
   return { text: "", data: { done: (await run(["chat", ...(first ? [`--say=${first}`] : [])], true)) === 0, action: link.action, tree: root } };
 }
 
-/** strom ask as a link of the app asks for it (spec 099): its fixed values checked already, the question after --. */
+/** strom ask as a link of the app asks for it (spec 099): in the terminal, its fixed values checked already, the question after --. */
 export function askArgs(link: Extract<Link, { action: "ask" }>): string[] {
-  return ["ask", ...(link.error ? ["--error", link.error] : []), ...(link.app ? ["--app", link.app] : []), ...(link.from ? ["--from", link.from] : []), ...(link.q ? ["--", link.q] : [])];
+  return ["ask", "--where", "terminal", ...(link.error ? ["--error", link.error] : []), ...(link.app ? ["--app", link.app] : []), ...(link.from ? ["--from", link.from] : []), ...(link.q ? ["--", link.q] : [])];
 }
 
 /** An excerpt in full: the first research here that has it. */

@@ -237,7 +237,9 @@ register({
   examples: ["strom ask", 'strom ask "Why does the app not show the whole tree?"', "strom ask --error tree.changed-outside", "strom ask --print"],
   run: (ctx: Context, { args, opts }) => {
     const question = args.join(" ").trim();
-    const error = typeof opts.error === "string" && opts.error.trim() ? opts.error.trim().toLowerCase() : undefined;
+    // (the code as given; typed in capitals, in small letters)
+    const said = typeof opts.error === "string" && opts.error.trim() ? opts.error.trim() : undefined;
+    const error = said === undefined || ERROR_CODE.test(said) ? said : said.toLowerCase();
     if (error !== undefined && !ERROR_CODE.test(error)) throw new UsageError(`--error takes the code of a message of strom's (tree.changed-outside), not "${truncate(error, 40)}"`, { hint: "strom ask --error tree.changed-outside", code: "ask.error-code" });
     const app = typeof opts.app === "string" && opts.app.trim() ? opts.app.trim() : undefined;
     if (app !== undefined && !isAppVersion(app)) throw new UsageError(`--app takes a version of the Strom app (3.34.1), not "${truncate(app, 40)}"`, { hint: "strom ask --app 3.34.1", code: "ask.app-version" });
