@@ -6717,7 +6717,16 @@ function planned(
     if (relation || child.startsWith("x:")) return undefined;
     return [...ourFamilies.values()].find((x) => x.id !== family && x.children.some((c) => c.person === child && c.relation === "birth" && !c.relations));
   };
+  // the parents the file gives such a child are the research's but for one it has nowhere: the child was taken from
+  // nobody, the person is gone from the file — asked about as a person, never a question about the parents of each child
+  // (a file missing people: 17 questions of parents beside those of the people)
+  const inTheFile = new Set([...incoming.persons.keys()].map(idOf));
+  const onlyGone = (child: string, partners: string[]) =>
+    [...ourFamilies.values()].some(
+      (x) => x.partners.length > partners.length && x.children.some((c) => c.person === child && c.relation === "birth") && partners.every((p) => x.partners.includes(p)) && x.partners.every((p) => partners.includes(p) || !inTheFile.has(p)),
+    );
   const parentsConflict = (child: string, partners: string[], family: string | undefined) => {
+    if (onlyGone(child, partners)) return;
     // asked once: the same parents in a conflict still open are nothing new
     const theirs = parentsText(tree, incoming, partners);
     if (tree.list<Conflict>("conflict").some((x) => x.state === "open" && x.fact === "FAMC" && x.subject[0] === child && x.claims[1]?.value === theirs)) return;

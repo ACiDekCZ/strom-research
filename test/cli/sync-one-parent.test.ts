@@ -281,3 +281,39 @@ test("a \"?\" family married in the app keeps its union whatever its children: t
   }
   w.cleanup();
 });
+
+test("a file that lacks a parent asks nothing of the parents of the children: the parent's own absence is what is asked; a child taken from a parent the file has is asked about still", opts, async () => {
+  const w = new World();
+  await w.withTree("Lhotákovi");
+  // Ondřej with two wives: with Běta Matěj and Klement, with Rozina Jan
+  const people = (gone: number[]) => {
+    const all: [number, string, string][] = [[1, "Ondřej /Lhoták/", "M"], [2, "Běta /Lhotská/", "F"], [3, "Rozina /Lhotecká/", "F"], [4, "Matěj /Lhoták/", "M"], [5, "Klement /Lhoták/", "M"], [6, "Jan /Lhoták/", "M"]];
+    return all.filter(([n]) => !gone.includes(n)).flatMap(([n, name, sex]) => indi(n, name, sex, ["1 BIRT", `2 DATE ${1800 + n}`]));
+  };
+  const whole = ["0 @F1@ FAM", "1 HUSB @I1@", "1 WIFE @I2@", "1 CHIL @I4@", "1 CHIL @I5@", "0 @F2@ FAM", "1 HUSB @I1@", "1 WIFE @I3@", "1 CHIL @I6@"];
+  const adopt = path.join(w.dir, "adopt.ged");
+  fs.writeFileSync(adopt, ged([...head0, ...people([]), ...whole]));
+  await w.ok(["sync", adopt, "--apply", "--force"]);
+  const tree = JSON.parse(fs.readFileSync(path.join(w.cwd, "strom.json"), "utf8")).id as string;
+  const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: w.cwd, encoding: "utf8" }).trim();
+  const plan = async (gone: number[], families: string[]) => {
+    const out = path.join(w.dir, "send.ged");
+    const lines = people(gone).flatMap((l) => {
+      const m = /^0 @I(\d+)@ INDI$/.exec(l);
+      return m ? [l, `1 REFN P000${m[1]}`, "2 TYPE strom-research"] : [l];
+    });
+    fs.writeFileSync(out, ged([...head0, `1 _STROM_TREE ${tree}`, `1 _STROM_HEAD ${head}`, ...lines, ...families]));
+    const changes = (await w.ok(["sync", out, "--json"])).json.changes as { kind: string; child?: string }[];
+    return changes.filter((c) => c.kind === "child.parents").map((c) => c.child);
+  };
+  assert.deepEqual(await plan([], whole), []);
+  // both wives missing: a family of him alone for each of the children, as the app sends them, or one of all
+  assert.deepEqual(await plan([2, 3], ["0 @F1@ FAM", "1 HUSB @I1@", "1 CHIL @I4@", "0 @F2@ FAM", "1 HUSB @I1@", "1 CHIL @I6@", "0 @F3@ FAM", "1 HUSB @I1@", "1 CHIL @I5@"]), []);
+  assert.deepEqual(await plan([2, 3], ["0 @F1@ FAM", "1 HUSB @I1@", "1 CHIL @I4@", "1 CHIL @I5@", "1 CHIL @I6@"]), []);
+  // one missing, her children beside the other wife's
+  assert.deepEqual(await plan([2], ["0 @F1@ FAM", "1 HUSB @I1@", "1 CHIL @I4@", "0 @F3@ FAM", "1 HUSB @I1@", "1 CHIL @I5@", "0 @F2@ FAM", "1 HUSB @I1@", "1 WIFE @I3@", "1 CHIL @I6@"]), []);
+  // the file has Běta, Klement is hers no more: asked; and Běta missing, her child given to the other wife: asked
+  assert.deepEqual(await plan([], ["0 @F1@ FAM", "1 HUSB @I1@", "1 WIFE @I2@", "1 CHIL @I4@", "0 @F2@ FAM", "1 HUSB @I1@", "1 WIFE @I3@", "1 CHIL @I6@", "0 @F3@ FAM", "1 HUSB @I1@", "1 CHIL @I5@"]), ["P0005"]);
+  assert.deepEqual(await plan([2], ["0 @F2@ FAM", "1 HUSB @I1@", "1 WIFE @I3@", "1 CHIL @I6@", "1 CHIL @I5@", "0 @F1@ FAM", "1 HUSB @I1@", "1 CHIL @I4@"]), ["P0005"]);
+  w.cleanup();
+});
