@@ -116,3 +116,101 @@ test("strom task manual T…: also why, where, the goal and the notes; a task ba
     w.cleanup();
   }
 });
+
+interface Other { section?: string; id: string; kind: string; what: string; todo: string; url?: string; to?: string; about?: { id: string; name: string }[]; books?: { id: string }[]; known?: string[]; human?: true; humanBy?: string; send?: string; write?: string; state?: string }
+interface All { total: number; sections: Record<string, number>; counted: Record<string, number>; tasks: Other[] }
+
+/** The world with one more of each kind: the family, other, a request sent, a site to check, one whose site's terms keep tools off. */
+async function wide(): Promise<Awaited<ReturnType<typeof world>> & { all: (...a: string[]) => Promise<All> }> {
+  const x = await world();
+  const { w } = x;
+  const list = path.join(w.dir, "archives-test.json");
+  fs.writeFileSync(list, JSON.stringify({ archives: [{ host: "rucne-lhota.example", level: "manual", name: "Archiv ručně" }] }));
+  w.env.STROM_ARCHIVES_FILE = list;
+  const add = (what: string) => w.ok(["task", "add", what, "--level", "link", "--where", "vzpomínky a fotky", "--why", "rodiče Vojtěcha", "--done-when", "nalezeno", "--about", "P1", "--anyway"]);
+  for (const what of ["Vzpomínka na mlýn", "Rozhodnout o jménu", "Žádost odeslaná", "Kontrola webu", "Web jen ručně"]) await add(what); // T7–T11
+  await w.ok(["task", "wait", "T7", "--kind", "family", "--on", "Co ví rodina o mlýně?"]);
+  await w.ok(["task", "wait", "T8", "--kind", "other", "--on", "Které jméno psát?"]);
+  await w.ok(["task", "wait", "T9", "--kind", "letter", "--to", "úřad ve Lhotě", "--on", "Odpověď úřadu."]);
+  await w.ok(["task", "sent", "T9"]);
+  await w.ok(["task", "wait", "T10", "--kind", "web", "--on", "Je tam kniha?"]);
+  update<Task>(Tree.open(w.cwd, w.env), "T0010", "task", (t) => ({ ...t, wait: undefined, awaitsCheck: { url: "https://kontrola-lhota.example/", ask: "Je tam kniha?" } }) as never, { op: "task.edit", summary: "test" });
+  await w.ok(["task", "wait", "T11", "--kind", "web", "--url", "https://rucne-lhota.example/hledani", "--on", "Najít v rejstříku."]);
+  return { ...x, all: async (...a) => JSON.parse((await w.ok(["task", "manual", "--all", ...a, "--json"])).out) as All };
+}
+
+test("strom task manual --all: every waiting task listed in its section or counted by why; one only a person does marked; nothing written; without it as before", opts, async () => {
+  const { w, list, all } = await wide();
+  try {
+    for (const text of ["První poznámka", "Druhá poznámka", "Třetí poznámka", "Mlýn stál u řeky"]) await w.ok(["task", "edit", "T7", "--note", text]);
+    const before = files(w.dir);
+    const a = await all();
+    assert.deepEqual(a.tasks.map((t) => [t.id, t.section, t.kind]), [
+      ["T0001", "folder", "images"], ["T0002", "folder", "web"],
+      ["T0003", "web", "web"], ["T0006", "web", "web"], ["T0011", "web", "web"],
+      ["T0004", "letter", "letter"], ["T0007", "family", "family"], ["T0008", "other", "other"],
+    ]);
+    assert.deepEqual([a.total, a.sections, a.counted], [8, { folder: 2, web: 3, letter: 1, family: 1, other: 1 }, { sent: 1, check: 1 }]);
+    const waiting = Tree.open(w.cwd, w.env).list<Task>("task").filter((t) => t.state === "waiting").length;
+    assert.equal(a.total + Object.values(a.counted).reduce((x, y) => x + y, 0), waiting, "none left out");
+    assert.deepEqual(a.tasks.filter((t) => t.human).map((t) => [t.id, t.humanBy]), [["T0006", "task"], ["T0011", "terms"]]);
+    const by = (id: string) => a.tasks.find((t) => t.id === id)!;
+    assert.deepEqual([by("T0003").url, by("T0003").todo, by("T0003").write, by("T0003").send], ["https://mapa-lhota.example/", "Podívat se na mapu.", 'strom task wake T0003 --answer "…"', undefined]);
+    assert.deepEqual([by("T0004").to, by("T0004").books!.map((b) => b.id), by("T0004").about, by("T0004").send], ["úřad ve Lhotě", ["B0001"], [{ id: "P0001", name: "Vojtěch Lhoták" }], "strom task sent T0004"]);
+    assert.equal(by("T0007").known!.length, 4);
+    const text = (await w.ok(["task", "manual", "--all"])).out;
+    for (const s of [
+      "Soubory k uložení do složky (2)", "Web bez složky (3)", "Dopis nebo e-mail (1)", "Rodina (1)", "Ostatní (1)",
+      "T0006  Snímek panoramatu  [jen člověk]", "T0011  Web jen ručně  [jen člověk]", "T0003  Dům na mapě\n", "P0001 Vojtěch Lhoták", "B0001 Lhota 3, N 1784–1820",
+      "Mlýn stál u řeky", "… (4): strom task manual T0007", 'strom task wake T0008 --answer "…" (odpověď dává člověk)', "8 čekajících úkolů", "Jen počtem: odeslané žádosti 1, kontroly webů 1",
+    ]) assert.ok(text.includes(s), `${s}\n${text}`);
+    assert.ok(!text.includes("První poznámka") && !text.includes("Vynecháno"), text);
+    const short = (await w.ok(["task", "manual", "--all", "--short"])).out.split("\n");
+    assert.match(short[0]!, /^T0001 +snímky +archiv-lhota\.example +4–6, 9 +Křest Vojtěcha$/u);
+    assert.match(short[3]!, /^T0006 +web +mapa-lhota\.example +– +Snímek panoramatu {2}\[jen člověk\]$/u);
+    assert.match(short[5]!, /^T0004 +dopis +úřad ve Lhotě +– +Dopis na úřad$/u);
+    // a page of it: the sections it reaches, with their whole counts; the next said with the same switch
+    const page = (await w.ok(["task", "manual", "--all", "--limit", "3", "--page", "2"])).out;
+    assert.ok(page.includes("Web bez složky (3)") && page.includes("Dopis nebo e-mail (1)") && !page.includes("Soubory k uložení"), page);
+    assert.match(page, /strom task manual --all --limit 3 --page 3/u);
+    // without the switch: the same tasks as ever, no more fields
+    const l = await list();
+    assert.deepEqual([l.total, l.noFolder, l.tasks.map((t) => t.id)], [2, 2, ["T0001", "T0002"]]);
+    assert.ok(!("kind" in l.tasks[0]!) && !("counted" in l));
+    assert.match((await w.ok(["task", "manual"])).out, /Vynecháno: 2 úkoly s webem bez složky \(potřeba je odpověď, ne soubor\); ukáže je strom task manual --all$/mu);
+    assert.deepEqual(files(w.dir), before);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("strom task manual --all: census tasks held by the setting and a transcript to decide counted, a merged person said as the one they are now, a couple by both", opts, async () => {
+  const { w, all } = await wide();
+  try {
+    await w.ok(["person", "add", "Žofie /Lhotská/".normalize("NFD"), "--sex", "F"]); // P2
+    await w.ok(["person", "add", "Žofie /Lhotská/", "--sex", "F"]); // P3
+    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]);
+    await w.ok(["person", "merge", "P2", "P3", "--reason", "táž osoba"]);
+    const tree = Tree.open(w.cwd, w.env);
+    update<Task>(tree, "T0008", "task", (t) => ({ ...t, subject: ["F0001", "P0003"] }), { op: "task.edit", summary: "test" });
+    update<Task>(tree, "T0007", "task", (t) => ({ ...t, origin: "census:P0001:1910" }), { op: "task.edit", summary: "test" });
+    update<Task>(tree, "T0003", "task", (t) => ({ ...t, proposal: { source: "S0001", text: "x", by: "test", at: "2026-12-24T10:00:00.000Z" } }) as never, { op: "task.edit", summary: "test" });
+    const a = await all();
+    assert.deepEqual(a.tasks.find((t) => t.id === "T0008")!.about, [{ id: "F0001", name: "Vojtěch Lhoták & Žofie Lhotská" }, { id: "P0002", name: "Žofie Lhotská" }]);
+    assert.deepEqual([a.total, a.counted], [6, { sent: 1, check: 1, transcript: 1, held: 1 }]);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("strom task manual T… of a task that waits for an answer: its kind, the link, whom it is about, how the answer is written; one only a person does marked", opts, async () => {
+  const { w } = await wide();
+  try {
+    const r = JSON.parse((await w.ok(["task", "manual", "T3", "T4", "T6", "T10", "--json"])).out) as { tasks: Other[] };
+    assert.deepEqual(r.tasks.map((t) => [t.id, t.kind, t.human, t.state, !!t.write]), [["T0003", "web", undefined, "waiting", true], ["T0004", "letter", undefined, "waiting", true], ["T0006", "web", true, "waiting", true], ["T0010", undefined, undefined, "waiting", false]]);
+    const text = (await w.ok(["task", "manual", "T4", "T6"])).out;
+    for (const s of ["T0006  Snímek panoramatu  [jen člověk]", "úřad ve Lhotě", "P0001 Vojtěch Lhoták", "strom task sent T0004", "rodiče Vojtěcha", "nalezeno"]) assert.ok(text.includes(s), `${s}\n${text}`);
+  } finally {
+    w.cleanup();
+  }
+});

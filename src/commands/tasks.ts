@@ -35,7 +35,7 @@ import { browserNames, browserWaitSaid, chosenBrowser, waitsForBrowser } from ".
 import { now, typeOfId, type Tree } from "../core/tree.ts";
 import { quietMinutes } from "../core/inboxsettle.ts";
 import { laterWords, problemWords } from "../core/inboxwords.ts";
-import { manualTask, manualTasks, type ManualTask } from "../core/manualtasks.ts";
+import { COUNTED, everyWaiting, manualTask, manualTasks, onlyPerson, OTHER_SECTIONS, otherTask, type ManualTask, type OtherTask } from "../core/manualtasks.ts";
 import { resolveResearch } from "./research.ts";
 import { findEventOwner, makeNote, makeNotes, splitText } from "../core/actions.ts";
 import { takeBackAnswered } from "../core/takeback.ts";
@@ -908,6 +908,9 @@ function censusOrigin(ctx: Context, tree: Tree, given: unknown): string | undefi
   return `${CENSUS_PREFIX}${v}`;
 }
 
+/** How many notes of what is known strom task manual --all shows of a task (the last ones). */
+const KNOWN_SHOWN = 3;
+
 register(
   {
     path: ["task", "add"],
@@ -1306,13 +1309,19 @@ register(
     description:
       "The waiting tasks whose result is saved by hand as files into a folder of the shared inbox: what to do, the link,\n" +
       "the book, the images' numbers, the folder, the name of the file, and the state (what lies there, what is missing,\n" +
-      "what the research has already). Tasks with a site and no folder are only counted. With task IDs: also why, where,\n" +
-      "the goal and the notes; of a task that waits for no file any more, its state and result. Only reads.",
+      "what the research has already). Tasks with a site and no folder are only counted. --all: the other waiting tasks\n" +
+      "too, by what they wait for — a site with no folder, a letter or an e-mail, the family, other: what to find out, the\n" +
+      "link, the people and books it is about, what is known, how the answer is written (a person gives it); one that only\n" +
+      "a person does is marked. Requests sent, sites to check and archives' permissions are only counted. With task IDs:\n" +
+      "also why, where, the goal and the notes; of a task that waits for nothing any more, its state and result. Only reads.",
     group: "tasks",
     tree: true,
     args: [{ name: "tasks", description: "task IDs (T0001); none: every manual task", variadic: true }],
-    options: [{ name: "short", type: "boolean", description: "one row a task: its ID, the site, the images missing, what" }],
-    examples: ["strom task manual", "strom task manual --short", "strom task manual T0001", "strom task manual --json"],
+    options: [
+      { name: "all", type: "boolean", description: "the other waiting tasks too: a site with no folder, a letter, the family, other" },
+      { name: "short", type: "boolean", description: "one row a task: its ID, the site, the images missing, what (--all: its kind too)" },
+    ],
+    examples: ["strom task manual", "strom task manual --all", "strom task manual --short", "strom task manual T0001", "strom task manual --json"],
     run(ctx, { args, opts }) {
       const tree = ctx.tree();
       const shared = ctx.settings.shared()?.value;
@@ -1356,13 +1365,47 @@ register(
         ...(m.inbox?.waitsUntil ? { waitsUntil: m.inbox.waitsUntil } : {}),
         ...(m.inbox?.left?.length ? { left: m.inbox.left } : {}),
       });
+      // a waiting task that waits for no file of a folder (--all, and each asked for by its number)
+      const wideOther = Math.max(wide, ...(["to", "about", "known", "write"] as const).map((k) => t(`ui.task.manual.${k}`).length + 1));
+      const line = (key: "todo" | "link" | "to" | "about" | "book" | "known" | "write", text: string) => `  ${`${t(`ui.task.manual.${key}`)}:`.padEnd(wideOther)} ${text.trim()}`;
+      const marked = (human: unknown) => (human ? `  [${t("ui.task.manual.only")}]` : "");
+      const writeOf = (o: OtherTask) => (!o.write ? t("ui.task.manual.write.self") : o.send ? t("ui.task.manual.write.sent", { send: o.send, cmd: o.write }) : t("ui.task.manual.write.answer", { cmd: o.write }));
+      const factsOf = (o: OtherTask) => [
+        ...(o.url ? [line("link", o.url)] : []),
+        ...(o.to ? [line("to", o.to)] : []),
+        ...o.about.map((x) => line("about", `${x.id} ${x.name}`)),
+        ...o.books.map((b) => line("book", `${b.id} ${b.title}`)),
+      ];
+      // what is known in short: the last notes; all of them with the task's number
+      const knownOf = (o: OtherTask) => [
+        ...o.known.slice(-KNOWN_SHOWN).map((x) => line("known", truncate(x.replace(/\s+/gu, " "), 240))),
+        ...(o.known.length > KNOWN_SHOWN ? [line("known", `… (${o.known.length}): strom task manual ${o.task.id}`)] : []),
+      ];
+      const saidOther = (o: OtherTask) => [`${o.task.id}  ${o.task.what}${marked(o.human)}`, line("todo", o.todo || "–"), ...factsOf(o), ...knownOf(o), line("write", writeOf(o))];
+      const rowOther = (o: OtherTask) => ({
+        id: o.task.id,
+        kind: o.kind,
+        what: o.task.what,
+        todo: o.todo,
+        ...(o.url ? { url: o.url } : {}),
+        ...(o.to ? { to: o.to } : {}),
+        about: o.about,
+        books: o.books,
+        known: o.known,
+        ...(o.human ? { human: true, humanBy: o.human } : {}),
+        ...(o.send ? { send: o.send } : {}),
+        ...(o.write ? { write: o.write } : {}),
+      });
       if (args.length) {
         const all = [...new Set(args.map((a) => normId(a, "task")))].map((id) => requireRecord<Task>(tree, id, "task"));
-        const shown = all.map((x) => ({ x, m: manualTask(tree, shared, x) }));
+        const shown = all.map((x) => {
+          const m = manualTask(tree, shared, x);
+          return { x, m, o: m ? undefined : otherTask(tree, x) };
+        });
         if (opts.short)
           return {
             text: table(shown.map(({ x, m }) => [x.id, m ? stateOf(m) : t(`ui.task.manual.is.${x.state}`), truncate(x.what, 90)])),
-            data: { tasks: shown.map(({ x, m }) => (m ? row(m) : { id: x.id, what: x.what, state: x.state })) },
+            data: { tasks: shown.map(({ x, m, o }) => (m ? row(m) : { ...(o ? rowOther(o) : { id: x.id, what: x.what }), state: x.state })) },
           };
         const where = (x: Task) =>
           x.where.map((w) => {
@@ -1377,14 +1420,15 @@ register(
         ];
         return {
           text: shown
-            .map(({ x, m }) =>
+            .map(({ x, m, o }) =>
               lines(
                 ...(m
                   ? said(m)
                   : [
-                      `${x.id}  ${x.what}`,
+                      `${x.id}  ${x.what}${marked(o?.human)}`,
                       field("state", t(`ui.task.manual.is.${x.state}`)),
                       ...(x.state === "waiting" && x.waitingOn ? [field("todo", x.waitingOn)] : []),
+                      ...(o ? [...factsOf(o), line("write", writeOf(o))] : []),
                       ...(x.result ? [field("result", x.result)] : []),
                     ]),
                 ...more(x),
@@ -1392,8 +1436,8 @@ register(
             )
             .join("\n\n"),
           data: {
-            tasks: shown.map(({ x, m }) => ({
-              ...(m ? row(m) : { id: x.id, what: x.what, ...(x.state === "waiting" && x.waitingOn ? { todo: x.waitingOn } : {}) }),
+            tasks: shown.map(({ x, m, o }) => ({
+              ...(m ? row(m) : o ? rowOther(o) : { id: x.id, what: x.what, ...(x.state === "waiting" && x.waitingOn ? { todo: x.waitingOn } : {}) }),
               state: x.state,
               why: x.why,
               where: x.where,
@@ -1404,9 +1448,43 @@ register(
           },
         };
       }
+      const host = (m: { url?: string }) => (m.url ? new URL(m.url).hostname : "–");
+      if (opts.all) {
+        const { folder, others, counted } = everyWaiting(tree, shared);
+        const every = [...folder.map((m) => ({ section: "folder" as const, m, human: onlyPerson(tree, m.task, m.url) })), ...others.map((o) => ({ section: o.section, o, human: o.human }))];
+        const page = paginate(every, Math.min(ctx.limit, LIST_PAGE_MAX), ctx.page);
+        const sections = (["folder", ...OTHER_SECTIONS] as const).map((s) => ({ s, n: every.filter((x) => x.section === s).length })).filter((x) => x.n);
+        const blocks = sections.flatMap(({ s, n }) => {
+          const here = page.items.filter((x) => x.section === s);
+          return here.length ? [`${t(`ui.task.manual.section.${s}`)} (${n})\n\n${here.map((x) => lines(...("m" in x ? ((l) => [`${l[0]}${marked(x.human)}`, ...l.slice(1)])(said(x.m)) : saidOther(x.o)))).join("\n\n")}`] : [];
+        });
+        const parts = COUNTED.filter((k) => counted[k]).map((k) => t(`ui.task.manual.counted.${k}`, { n: counted[k]! }));
+        return {
+          text: lines(
+            every.length
+              ? opts.short
+                ? table(
+                    page.items.map((x) => {
+                      const task = "m" in x ? x.m.task : x.o.task;
+                      return [task.id, t(`ui.wait.kind.${"m" in x ? waitKindOf(task) : x.o.kind}` as UIKey), "m" in x ? host(x.m) : (x.o.to ?? host(x.o)), "m" in x && x.m.missing.length ? runs(x.m.missing) : "–", `${truncate(task.what, 90)}${marked(x.human)}`];
+                    }),
+                  )
+                : `${blocks.join("\n\n")}\n`
+              : undefined,
+            moreLine(page, `strom task manual --all${opts.short ? " --short" : ""}`) || undefined,
+            every.length ? t("ui.task.manual.all.n", { n: every.length }) : t("ui.task.manual.all.none"),
+            parts.length ? t("ui.task.manual.counted", { parts: parts.join(", ") }) : undefined,
+          ),
+          data: {
+            total: page.total,
+            sections: Object.fromEntries(sections.map((x) => [x.s, x.n])),
+            counted,
+            tasks: page.items.map((x) => ({ section: x.section, ...("m" in x ? { kind: waitKindOf(x.m.task), ...row(x.m), ...(x.human ? { human: true, humanBy: x.human } : {}) } : rowOther(x.o)) })),
+          },
+        };
+      }
       const { tasks, noFolder } = manualTasks(tree, shared);
       const page = paginate(tasks, Math.min(ctx.limit, LIST_PAGE_MAX), ctx.page);
-      const host = (m: ManualTask) => (m.url ? new URL(m.url).hostname : "–");
       return {
         text: lines(
           tasks.length
