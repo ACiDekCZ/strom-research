@@ -30,7 +30,7 @@ import { archiveQuestions, archiveWaitingItems, levelWords } from "./archiveasks
 import type { PendingQuestion } from "./terms.ts";
 import { onHost } from "./archivewait.ts";
 import { storiesToApprove } from "./stories.ts";
-import { receivedPending, type Received } from "./sync.ts";
+import { missingKey, missingWaiting, receivedPending, type MissingWaiting, type Received } from "./sync.ts";
 import { tuneQuestions, type Question } from "./tuneask.ts";
 import { Settings } from "./config.ts";
 import { censusHidden } from "./census.ts";
@@ -58,11 +58,12 @@ import { heldTasks } from "./holdsview.ts";
 import { retryOf, type RetryCache } from "./retry.ts";
 import { runs } from "../cli/format.ts";
 import { deletionsNoted, deletionsUntold, type Deletion } from "./deletions.ts";
+import { missingItems } from "./missing.ts";
 import { importOffers, type ImportOffer } from "./sendimport.ts";
 import { idOrder } from "./idorder.ts";
 
 /** What waits: a task's kind, a question about an archive, a story, and the terminal's own (a send of the app, a question about the reading of scans). */
-export type WaitingKind = WaitKind | "takeover" | "milder" | "story" | "send" | "tune" | "aside" | "conflict" | "place" | "branch" | "hypothesis" | "proven" | "transcript" | "import" | "deleted" | "move" | "moved";
+export type WaitingKind = WaitKind | "takeover" | "milder" | "story" | "send" | "tune" | "aside" | "conflict" | "place" | "branch" | "hypothesis" | "proven" | "transcript" | "import" | "deleted" | "missing" | "move" | "moved";
 export type WaitSection = "decide" | "images" | "letter" | "family" | "web" | "other";
 /** What a link of the Strom app does with an item (strom-research://task?…&do=): answer, a file to it, the request's text, the folder, sent, a conversation. */
 export type WaitAction = "answer" | "file" | "note" | "folder" | "images" | "sent" | "chat";
@@ -86,6 +87,7 @@ const SECTION: Record<string, WaitSection> = {
   // a child an agent's decision moved (spec 194 K5.1, changed 2026-12-18): said, with Undo
   moved: "decide",
   deleted: "decide",
+  missing: "decide",
   place: "decide",
   branch: "decide",
   proven: "decide",
@@ -107,7 +109,7 @@ export function sectionOf(kind: string): WaitSection {
 /** To be done: the decisions, then images and sites, then letters and the family, then the rest. */
 const SECTION_RANK: Record<WaitSection, number> = { decide: 0, images: 1, web: 1, letter: 2, family: 2, other: 3 };
 /** Among the decisions: the person's own edits first, the archives (they hold work up), then the rest. */
-const DECIDE_RANK: Record<string, number> = { send: 0, conflict: 0, hypothesis: 0, move: 0, moved: 0, permission: 1, takeover: 2, milder: 3, check: 4, story: 5, place: 5, branch: 5, proven: 5, aside: 4, tune: 6, transcript: 0, import: 0, deleted: 0 };
+const DECIDE_RANK: Record<string, number> = { send: 0, conflict: 0, hypothesis: 0, move: 0, moved: 0, permission: 1, takeover: 2, milder: 3, check: 4, story: 5, place: 5, branch: 5, proven: 5, aside: 4, tune: 6, transcript: 0, import: 0, deleted: 0, missing: 0 };
 
 /** The actions each kind of task allows (those links do now: ACTIONS_OFFERED). */
 function actionsOf(kind: WaitingKind, phase: WaitPhase, note: boolean, inbox: boolean): WaitAction[] {
@@ -187,6 +189,8 @@ export interface Waiting {
   importSend?: ImportOffer;
   /** What was deleted in the Strom app earlier and the research only noted (core/deletions.ts, 1222): one item for all. */
   deleted?: Deletion[];
+  /** Many people a send of the Strom app lacks at once (core/missing.ts): one question of all of them. */
+  missing?: MissingWaiting;
   /** A child the person may move after a decision of a hypothesis (spec 194 K5.1): the hypothesis and the move. */
   move?: { hypothesis: Hypothesis; offer: MoveOffer };
   /** A child an agent's decision moved (spec 194 K5.1): the hypothesis and the move, undone or left so by the person. */
@@ -301,6 +305,11 @@ export interface WaitingOptions {
    * shows them, APP_SHOWS_MOVE), or for an older app kind "other" with the sentence and the terminal's command.
    */
   moves?: "move" | "other";
+  /**
+   * Many people a send of the Strom app lacks at once (core/missing.ts): always an item kind "missing" — but for an app
+   * before APP_ASKS_MISSING kind "other", with the sentence and the terminal's command.
+   */
+  missing?: "other";
   /** The research's directions, when the caller has them. */
   scopes?: Scope[];
   /**
@@ -831,6 +840,8 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   out.push(...importItems(tree));
   // what was deleted in the app earlier and an older strom only noted (1222): the person's, never in an archive
   out.push(...deletedItems(tree));
+  // many people a send of the app lacks at once: one question of all of them, in an archive too (archiveWaiting)
+  out.push(...missingAskedItems(tree, o.missing));
   // what the Strom app sent on its own, waiting to be written or thrown away: the person's own edits
   if (o.sends)
     for (const r of receivedPending(tree.root))
@@ -989,6 +1000,26 @@ function deletedItems(tree: Tree): Unordered[] {
     },
   ];
 }
+/**
+ * Many people a send of the Strom app lacks at once (core/missing.ts): W-N-I…, one item for all of them while the person
+ * said nothing — in the terminal (strom sync missing) or in the app (GET /waiting/W-N-I…/preview, POST {do: keep|each|undo}).
+ */
+function missingAskedItems(tree: Tree, as?: "other"): Unordered[] {
+  const w = missingWaiting(tree);
+  if (!w) return [];
+  const what = ui(tree.lang, "ui.waiting.missing", { count: w.people.length, of: w.of });
+  const group = { key: "app", name: phrase(tree.lang, "wait.group.app"), kind: "other" as const };
+  const id = missingKey(w.input);
+  return [
+    {
+      missing: w,
+      item:
+        as === "other"
+          ? { id, what: `${what}: strom sync missing ${w.input}`, on: "", at: w.at, kind: "other", section: "other", group, phase: "todo", actions: [] }
+          : { id, what, on: "", at: w.at, kind: "missing", section: "decide", group, phase: "todo", actions: ["answer"], input: w.input, day: w.at.slice(0, 10), count: w.people.length, of: w.of, samples: missingItems(tree, w, 3).map(({ id: person, name }) => ({ id: person, name })) },
+    },
+  ];
+}
 /** The one item of the deletions noted. */
 export const DELETED_ITEM = "W-D";
 
@@ -1022,8 +1053,8 @@ function conflictItems(tree: Tree, o: Pick<WaitingOptions, "conflicts" | "confli
  * and the open conflicts the person decides there, as the terminal has them (spec 177 N1) — those the app decides
  * (conflictsApp: by side; with claimsApp a conflict between sources too); nothing of an agent, the rest is none there.
  */
-export function archiveWaiting(tree: Tree, o: Pick<WaitingOptions, "conflictsApp" | "claimsApp"> = {}): Waiting[] {
-  return ordered([...importItems(tree), ...(o.conflictsApp ? conflictItems(tree, { conflictsApp: true, ...(o.claimsApp ? { claimsApp: true as const } : {}) }) : [])]);
+export function archiveWaiting(tree: Tree, o: Pick<WaitingOptions, "conflictsApp" | "claimsApp" | "missing"> = {}): Waiting[] {
+  return ordered([...importItems(tree), ...missingAskedItems(tree, o.missing), ...(o.conflictsApp ? conflictItems(tree, { conflictsApp: true, ...(o.claimsApp ? { claimsApp: true as const } : {}) }) : [])]);
 }
 
 /**

@@ -960,6 +960,13 @@
 //                          d… (10 hex digits), what: person|fact|child|partner|name|note|story, person?, family?, event?,
 //                          fact?, child?, name, text, sentAt, backed?: true}], more?: how many changes more those sends
 //                          did not write that nothing tells any more}; 404 waiting.none, 503 research.busy
+//                          Many people a send lacks at once (feature waiting.missing; an app before APP_ASKS_MISSING: kind
+//                          "other" with the terminal's command): one item kind "missing", section decide, group app,
+//                          actions [answer] {id: W-N-I…, input, day, at, count, of, samples [{id, name}] (3), what} — in an
+//                          archive too; a later send asks in its place. In the answer to POST /sync and in /status sends
+//                          `missing` {id, count, of} while it waits, one of `applied`, none of them in `conflicts`
+//   GET <token>/waiting/W-N-I…/preview  {input, day, count, of, items: [{id, name, backed?: true (a record gives them)}]
+//                          (500 at most), more?}; 404 waiting.none, 503 research.busy (+ Retry-After)
 //   GET <token>/offline/<B-…>   one branch and all its open tasks (those not taken too): {branch, tasks: [{id, text,
 //                          pos?, person?, own?}]}; 404 offline.none, 409 directions.archive, 503 research.busy
 //   GET <token>/queue      a page of the whole queue (feature queue.page): ?from=<0…> (among the tasks the filter
@@ -1330,6 +1337,12 @@
 //                          missing? (no longer in the list), head, parent}; keep {answer: keep, taken: 0, kept, …}; undo
 //                          — the last answer back, the item waits again {answer: undo, restored, …}. strom sync
 //                          deleted, always the person's. 400 waiting.body, 404 waiting.none, 503, 423, 507 as above
+//   POST <token>/waiting/W-N-I…  {do: keep} | {do: each} | {do: undo} (feature waiting.missing): keep — all of them stay,
+//                          decided for each (the next send of that window asks nothing) {ok, kept, undo (the terminal's
+//                          command), head, parent}; each — a question each, among the conflicts {ok, asked, undo, head,
+//                          parent}; undo — the answer back, the item waits again {ok, waiting, head, parent}, 409
+//                          missing.decided once one of them was decided or a later send asks. strom sync missing, always the
+//                          person's. 400 waiting.body, 404 waiting.none, 503, 423, 507 as above
 //   POST <token>/waiting/W-B-…  {do: line|keep|never, line?: G…}: strom offline answer (a new line for it: POST
 //                          /directions with branch) — {branch, answer, head, parent}; 400 offline.body, 404 waiting.none
 //                          (it waits no more), offline.none, directions.none. Every write off the lines: 409
@@ -1373,7 +1386,7 @@ import { isSharedNumber } from "./sharednumber.ts";
 import { claudeLoginSeen, type LoginSeen } from "./claudedir.ts";
 import { factIn, factNow, settleVerify, verifyCounts } from "./verify.ts";
 import { settleNameStatus } from "./namestatusfix.ts";
-import { appDecidesClaims, appDecidesHere, appShowsMove, appShowsPictureKind } from "./stromapp.ts";
+import { appAsksMissing, appDecidesClaims, appDecidesHere, appShowsMove, appShowsPictureKind } from "./stromapp.ts";
 import { browserState, treeBrowserArchives } from "./browserhelp.ts";
 import { browserFix, hideBrowserFix } from "./browserfix.ts";
 import { opsLogsOf } from "./opslog.ts";
@@ -1536,6 +1549,7 @@ import { ANSWER_MAX, HIDE_REASONS, OFF_LINE_CHOICES, type AppClient, type Family
 import { normId } from "./records.ts";
 import { confirmCheck, type ConfirmRefusal } from "./confirm.ts";
 import { deletionsNoted, deletionsUntold } from "./deletions.ts";
+import { MISSING_LISTED, missingAsked, missingItems } from "./missing.ts";
 import { answersInApp, archiveWaiting, DELETED_ITEM, importWaiting, requestTexts, savedByAgentNow, waitingCounts, waitingFor } from "./waiting.ts";
 import { sendInput, sendPlan } from "./sendimport.ts";
 import { RETRY_MAX, retryOf, type RetryView } from "./retry.ts";
@@ -2881,7 +2895,7 @@ export const MEDIA_KNOWN_MAX = 5000;
 /** So many deletions one answer names (POST /waiting/W-D). */
 const DELETED_MAX = 2000;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "person.primary.both", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "waiting.offLine", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.deleted", "sync.base", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort", "lists.agent", "lists.describe", "tasks.lists", "task.review", "task.review.run", "task.review.agent", "hypothesis.move", "conflict.apply", "busy.holding", "waiting.answer.whole", "waiting.place.persons", "waiting.detail", "house.keys", "house.request.top", "house.request.town", "house.locate.notFound", "house.locationOk", "house.queuePos", "material.thumb.kinds", "house.window", "house.extend", "house.family", "house.familyFind", "house.familyCheck", "house.residentLink", "house.residentSame", "sync.deleted", "conflict.gone"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "person.primary.both", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "waiting.offLine", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.deleted", "waiting.missing", "sync.base", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort", "lists.agent", "lists.describe", "tasks.lists", "task.review", "task.review.run", "task.review.agent", "hypothesis.move", "conflict.apply", "busy.holding", "waiting.answer.whole", "waiting.place.persons", "waiting.detail", "house.keys", "house.request.top", "house.request.town", "house.locate.notFound", "house.locationOk", "house.queuePos", "material.thumb.kinds", "house.window", "house.extend", "house.family", "house.familyFind", "house.familyCheck", "house.residentLink", "house.residentSame", "sync.deleted", "conflict.gone"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
@@ -4488,6 +4502,7 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
     // app, as the terminal has them — spec 177 N1)
     // …and in a research of several lines how much of it is the lines' work and how much is off them (waitingCounts)
     ...((w) => ({ waiting: w.map((x) => x.item), ...(!archive && severalLines(all) ? { waitingCounts: waitingCounts(w) } : {}) }))(timed("waiting", () => archive ? archiveWaiting(tree, {
+      ...(appAsksMissing(settings, version) ? {} : { missing: "other" as const }),
       ...(appDecidesHere(settings, version) ? { conflictsApp: true as const } : {}),
       ...(appDecidesHere(settings, version) && appDecidesClaims(settings, version) ? { claimsApp: true as const } : {}),
     }) : waitingFor(tree, {
@@ -4503,6 +4518,8 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
       // the children a decision offers to move (spec 194 K5.1): kind move for an app that shows it (APP_SHOWS_MOVE), an
       // older one the same offer as other with the terminal's command
       moves: appShowsMove(settings, version) ? ("move" as const) : ("other" as const),
+      // many people a send lacks at once, one question (APP_ASKS_MISSING): alike
+      ...(appAsksMissing(settings, version) ? {} : { missing: "other" as const }),
       ...(appDecidesHere(settings, version) ? { conflictsApp: true as const } : {}),
       // …a conflict between sources too, for an app that decides one (spec 177; where the terminal has it)
       ...(appDecidesHere(settings, version) && appDecidesClaims(settings, version) ? { claimsApp: true as const } : {}),
@@ -5810,7 +5827,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       // a branch that grows (W-B-…: answered as strom offline answer), a send asked about (W-S-I…: strom sync as-import),
       // else a task's request marked sent
       const id = decoded(sub);
-      writeFor(req, res, origin, /^W-B-/iu.test(id) ? branchAnswerWrite(id) : /^W-S-/iu.test(id) ? importAnswerWrite(id) : id.toUpperCase() === DELETED_ITEM ? deletedAnswerWrite() : waitingWrite(id));
+      writeFor(req, res, origin, /^W-B-/iu.test(id) ? branchAnswerWrite(id) : /^W-S-/iu.test(id) ? importAnswerWrite(id) : id.toUpperCase() === DELETED_ITEM ? deletedAnswerWrite() : /^W-N-/iu.test(id) ? missingAnswerWrite(id) : waitingWrite(id));
       return;
     }
     // the bridge itself: how long it runs on with nobody asking (this computer's choice), or ended now from the app
@@ -6437,14 +6454,14 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (writing || adopting || personWriting || heldByOther(holder))
           res.writeHead(503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "5" }).end(JSON.stringify({ ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5, holding: holdingKind(holder) }));
         else giveFixes(req, res);
-      } else if (what === "waiting" && sub && act === "preview" && !rest && /^W-(?:S-|D$)/iu.test(decoded(sub))) {
+      } else if (what === "waiting" && sub && act === "preview" && !rest && /^W-(?:[SN]-|D$)/iu.test(decoded(sub))) {
         // what the answer "from a family tree" changes of a send asked about (strom sync as-import's preview): read only,
         // from the history — never while the research is written
         const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
         if (writing || adopting || personWriting || heldByOther(holder))
           res.writeHead(503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "5" }).end(JSON.stringify({ ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5, holding: holdingKind(holder) }));
         else {
-          const got = decoded(sub).toUpperCase() === DELETED_ITEM ? deletedPreview() : importPreview(decoded(sub));
+          const got = decoded(sub).toUpperCase() === DELETED_ITEM ? deletedPreview() : /^W-N-/iu.test(decoded(sub)) ? missingPreview(decoded(sub)) : importPreview(decoded(sub));
           res.writeHead(got.code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(got.body));
         }
       } else if (what === "waiting" && sub && act === "fix" && !rest) {
@@ -6734,7 +6751,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     child.on("close", (code) => {
       clearTimeout(timer);
       clock.child = performance.now() - started;
-      let data: { input?: string | null; changes?: Change[]; message?: string; code?: string; params?: Record<string, string>; skipped?: Skipped[]; applied?: { do: string; id: string; before?: unknown }[]; media?: MediaWritten[]; removed?: SyncRemoved[]; waiting?: string[]; keptByDecision?: string[]; retracted?: string[]; appNotWritten?: NotWritten[]; phases?: Record<string, number>; plans?: number; planParts?: PlanTimes } = {};
+      let data: { input?: string | null; changes?: Change[]; message?: string; code?: string; params?: Record<string, string>; skipped?: Skipped[]; applied?: { do: string; id: string; before?: unknown }[]; media?: MediaWritten[]; removed?: SyncRemoved[]; waiting?: string[]; keptByDecision?: string[]; missing?: { id: string; count: number; of: number }; retracted?: string[]; appNotWritten?: NotWritten[]; phases?: Record<string, number>; plans?: number; planParts?: PlanTimes } = {};
       try {
         data = JSON.parse(out) as typeof data;
       } catch {
@@ -6784,7 +6801,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       if (sent.counting && code === 0 && count === 0) {
         noteLive(root, `the send ${sent.intake} brought nothing new${data.input ? ` (the same as ${data.input})` : ""}`);
         // …but a list or view of its own it could not keep (spec 168): said as any change not written
-        if (!answered) reply(200, { ok: true, changes: 0, file: path.basename(sent.file), inbox: false, head: headHere(), conflicts: [], intake: sent.intake, ...(data.appNotWritten?.length ? { notWritten: data.appNotWritten } : {}), ...(data.waiting?.length ? { waiting: data.waiting } : {}), ...(data.keptByDecision?.length ? { keptByDecision: data.keptByDecision } : {}) });
+        if (!answered) reply(200, { ok: true, changes: 0, file: path.basename(sent.file), inbox: false, head: headHere(), conflicts: [], intake: sent.intake, ...(data.appNotWritten?.length ? { notWritten: data.appNotWritten } : {}), ...(data.waiting?.length ? { waiting: data.waiting } : {}), ...(data.keptByDecision?.length ? { keptByDecision: data.keptByDecision } : {}), ...(data.missing ? { missing: data.missing } : {}) });
         return done();
       }
       if (code !== 0) noteLive(root, `the send ${sent.intake} was not written (exit ${code}${busy ? ", the research busy: tried again later" : ""}): ${why}`);
@@ -6825,6 +6842,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             ...(data.skipped?.length ? { skipped: data.skipped } : {}),
             // the app's files it wrote (spec 108): each change with the place it is of and the record the file is (I…)
             ...(data.media?.length ? { media: data.media } : {}),
+            // many people the file lacks at once: one question of all of them (feature waiting.missing), none in `conflicts`
+            ...(data.missing ? { missing: data.missing } : {}),
             // what the user deleted in the app taken away from the research (its history kept); the questions of earlier
             // sends this one would ask again: waiting still, or decided to keep (spec 1222)
             ...(data.removed?.length ? { removed: data.removed } : {}),
@@ -11182,6 +11201,38 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   };
 
   /**
+   * The answer about many people a send lacks at once (POST /waiting/W-N-I… {do: keep|each|undo}): strom sync missing
+   * I… --keep (all kept), --each (a question each), --undo (the answer back, while none of it was decided). The
+   * person's alone, as importAnswerWrite; no "take all away". 404 waiting.none; 409 missing.decided.
+   */
+  const missingAnswerWrite = (raw: string): AppWrite => {
+    const id = raw.slice(0, 32).toUpperCase();
+    const input = /^W-N-(I\d{1,9})$/u.exec(id)?.[1];
+    let before = "";
+    let said = "";
+    return {
+      what: `the answer for ${id}`,
+      codes: { badBody: "waiting.body", busy: "research.busy", failed: "waiting.failed" },
+      busyStatus: 503,
+      ask(tree, body) {
+        if (Object.keys(body).length !== 1 || (body.do !== "keep" && body.do !== "each" && body.do !== "undo")) return { code: 400, body: refusal(`the body: {"do": "keep"}, {"do": "each"} or {"do": "undo"}`, "waiting.body") };
+        if (!input || (body.do !== "undo" && !missingAsked(tree, input))) return noMissing(id);
+        before = headHere();
+        said = body.do;
+        return { args: ["sync", "missing", input, `--${said}`] };
+      },
+      done: (_tree, data, h) => ({
+        ok: true,
+        ...(said === "keep" ? { kept: data.kept ?? 0, undo: data.undo } : said === "each" ? { asked: data.asked ?? 0, undo: data.undo } : { waiting: data.waiting ?? 0 }),
+        head: h,
+        parent: before,
+      }),
+      refused: (_tree, code, why) =>
+        code === "sync.missing.none" ? { code: 404, body: refusal(why, "waiting.none", { id }) } : code === "missing.decided" ? { code: 409, body: refusal(why, "missing.decided", { id }) } : undefined,
+    };
+  };
+
+  /**
    * The answer to a branch that grows (POST /waiting/W-B-… {"do": "line"|"keep"|"never", "line"?: "G…"}): strom offline
    * answer B-… — line: added to the nearest line (or the one named); keep: as it is, proposed again at twice the size;
    * never: not researched. A new line for it: POST /directions with "branch". {branch, answer, head, parent}; 404
@@ -12317,6 +12368,19 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     const items = actsAsArchive(tree) ? [] : deletionsNoted(tree);
     const more = items.length ? deletionsUntold(tree) : 0;
     return items.length ? { code: 200, body: { count: items.length, items, ...(more ? { more } : {}) } } : noDeleted();
+  };
+
+  const noMissing = (id: string) => ({ code: 404, body: refusal(`${id} waits no more: answered, or a later send asks in its place`, "waiting.none", { id }) });
+
+  /** GET /waiting/W-N-I…/preview: whom a send lacks, at most MISSING_LISTED of them (strom sync missing I… --json). */
+  const missingPreview = (raw: string): { code: number; body: Record<string, unknown> } => {
+    const id = raw.slice(0, 32).toUpperCase();
+    const input = /^W-N-(I\d{1,9})$/u.exec(id)?.[1];
+    const tree = Tree.open(root, env);
+    const w = input ? missingAsked(tree, input) : undefined;
+    if (!w) return noMissing(id);
+    const items = missingItems(tree, w, MISSING_LISTED);
+    return { code: 200, body: { input: w.input, day: w.at.slice(0, 10), count: w.people.length, of: w.of, items, ...(w.people.length > items.length ? { more: w.people.length - items.length } : {}) } };
   };
 
   /** GET /group/<key>/note: the request texts of the place's waiting tasks joined for one e-mail — each file once. */

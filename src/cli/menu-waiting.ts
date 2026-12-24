@@ -49,6 +49,7 @@ import { browserFix, browserFixWords, type BrowserFix } from "../core/browserfix
 import { PROFILES } from "../agents/profiles.ts";
 import { placeQuestions } from "../core/placesview.ts";
 import { deletionLine, deletionsNoted, deletionsUntold } from "../core/deletions.ts";
+import { missingAsked, missingItems } from "../core/missing.ts";
 import { importWaiting, inApp, moveWaiting, requestFile, requestTexts, offLines, waitingFor, waitingSplit, type Waiting, type WaitSection } from "../core/waiting.ts";
 import { sendInput, sendPlan } from "../core/sendimport.ts";
 import { keepWaiting, keptWaiting, waitingStamp, type WaitCount } from "../core/waitkept.ts";
@@ -68,7 +69,7 @@ const NO_REPLY_DAYS = 30;
 /** The sections, in the order of the app's chips. */
 const SECTIONS: readonly WaitSection[] = ["decide", "images", "letter", "family", "web", "other"];
 /** The kinds a word is said for (anything else: "other"). */
-const KINDS = ["images", "letter", "family", "web", "check", "permission", "takeover", "milder", "story", "send", "tune", "aside", "conflict", "hypothesis", "place", "branch", "proven", "transcript", "import", "deleted", "move", "moved", "other"] as const;
+const KINDS = ["images", "letter", "family", "web", "check", "permission", "takeover", "milder", "story", "send", "tune", "aside", "conflict", "hypothesis", "place", "branch", "proven", "transcript", "import", "deleted", "missing", "move", "moved", "other"] as const;
 
 type T = ReturnType<typeof translator>;
 
@@ -648,6 +649,7 @@ async function decide(ctx: Context, run: Run, lang: string, root: string, w: Wai
   if (w.proven) return decideProven(ctx, run, lang, root);
   if (w.importSend) return decideImport(ctx, run, lang, root, w.item.id);
   if (w.deleted) return decideDeleted(ctx, run, lang, root);
+  if (w.missing) return decideMissing(ctx, run, lang, root, w.missing.input);
   if (w.move || w.moved) return decideMove(ctx, run, lang, root, w.item.id);
   if (w.send) return void (await decideSent(ctx, run, lang, root, w.send));
   if (w.tune) return decideTune(ctx, run, lang, w.tune);
@@ -925,6 +927,38 @@ async function decideDeleted(ctx: Context, run: Run, lang: string, root: string)
     if (unknown === undefined && picked.length) return void (await run(["sync", "deleted", ...picked.flatMap((n) => ["--take", list[n - 1]!.key])]));
     out(` ${t("ui.wait.deleted.unknown", { x: unknown ?? typed, n: list.length })}`);
   }
+}
+
+/** So many of the people missing at once are named before the choice. */
+const MISSING_SHOWN = 10;
+
+/**
+ * Many people a send of the Strom app lacks at once: how many of how many, the first of them; all kept (strom sync
+ * missing --keep) or a question each (--each). 0 and Enter leave it waiting.
+ */
+async function decideMissing(ctx: Context, run: Run, lang: string, root: string, input: string): Promise<void> {
+  const t = translator(lang);
+  const out = (line = "") => ctx.io.stdout(line + "\n");
+  const tree = Tree.open(root, ctx.env);
+  const w = missingAsked(tree, input);
+  if (!w) return void out(t("ui.wait.deleted.gone"));
+  const named = missingItems(tree, w, MISSING_SHOWN);
+  const more = w.people.length - named.length;
+  out(
+    [
+      "",
+      ` ${kindWord(t, "missing")} · ${t("ui.waiting.missing", { count: w.people.length, of: w.of })} · ${t("ui.wait.deleted.sent", { day: humanDay(w.at, lang) })}`,
+      `    ${t("ui.wait.missing.why")}`,
+      "",
+      ...named.map((x) => `    ${x.name} [${x.id}]${x.backed ? ` · ${t("ui.wait.deleted.backed")}` : ""}`),
+      ...(more > 0 ? [`    ${t("ui.wait.missing.more", { n: more })}`] : []),
+    ]
+      .flatMap((l) => saidLines(l, ctx.style))
+      .join("\n"),
+  );
+  const i = await ctx.choose("", [{ label: t("ui.wait.missing.keep") }, { label: t("ui.wait.missing.each") }], 3, { back: t("ui.browse.back") });
+  if (i === undefined || i > 1) return;
+  await run(["sync", "missing", input, i === 0 ? "--keep" : "--each"]);
 }
 
 /**
