@@ -186,3 +186,18 @@ test("a house changed at a record's fact and taken back in the app: its question
     w.cleanup();
   }
 });
+
+test("someone's fact changed before the two are joined: all taken back at once, it is as it was (1224)", opts, async () => {
+  const w = await world([BURI], [BURI]);
+  try {
+    const text = given(w);
+    const other = edit(text, "P0002", /^1 BURI/u, (f) => f.replace("1 MAY 1850", "1865"));
+    let r = await send(w, on(other, (await send(w, text)).intake));
+    assert.deepEqual(facts(w, "P0002"), ["BURI|1865|||"]);
+    r = await send(w, on(joined(other), r.intake));
+    await send(w, on(text, r.intake));
+    assert.deepEqual([facts(w), facts(w, "P0002"), waits(w)], [["BURI|1 MAY 1850|||"], ["BURI|1 MAY 1850|||"], []]);
+  } finally {
+    w.cleanup();
+  }
+});

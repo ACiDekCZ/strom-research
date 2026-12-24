@@ -4769,6 +4769,10 @@ function planned(
   // …unless the window says which send its data hold (_STROM_BASE): that state
   const stated = () => (!incoming.standsOn || !incoming.since || sentAgain ? undefined : incoming.standsOn === incoming.since ? since : sinceBase(tree, { ...incoming, since: incoming.standsOn }));
   const loaded = () => (loaded0 === null ? (loaded0 = stated() ?? (incoming.head ? snapshotAt(tree, incoming.head) : undefined)) : loaded0);
+  /** Who is apart again in this file from someone they were joined into (`base` has them from an earlier send). */
+  const apart = new Set<string>();
+  /** What the sends of the two as one cited at a fact ("E… S…"): the fact edited since, its copy is in none of them any more. */
+  const citedJoined = new Set<string>();
   /**
    * What came to a person's fact with another joined into them in the app, once the two are apart again there (the join
    * undone): somebody the copy this one stands on had not is back, and the same fact of theirs says it. Gone from the
@@ -4777,7 +4781,7 @@ function planned(
   const cameWith = (person: string | undefined, o: SFact, has: (f: SFact) => boolean): boolean => {
     if (!person || !base) return false;
     for (const [id, p] of incoming.persons)
-      if (id !== person && !base.persons.has(id) && ours.persons.has(id) && p.facts.some((f) => factKey(f) === factKey(o) && sameDetails(f, o) && has(f))) return true;
+      if (id !== person && (!base.persons.has(id) || apart.has(id)) && ours.persons.has(id) && p.facts.some((f) => factKey(f) === factKey(o) && sameDetails(f, o) && has(f))) return true;
     return false;
   };
   /** The questions of what the user deleted, and since when the copy stands on its state: a decision after it is about this very deletion. */
@@ -4788,6 +4792,17 @@ function planned(
     return (asked0 = { stands: Date.parse(from ?? "") || 0, questions: tree.list<Conflict>("conflict").filter((x) => !x.retracted && (x.gone || x.fact === "PERSON")) });
   };
   const base = sentAgain && incoming.head ? timed("given", () => snapshotAt(tree, incoming.head!)) : (since ?? after?.base);
+  // someone joined into another in the app and apart again: the send this copy stands on had them not — what they were
+  // is what the last send with them said (an edit of theirs that waits, one written since: never a second fact, 1223 I)
+  if (base && base === since)
+    for (const id of base.merged?.keys() ?? []) {
+      if (base.persons.has(id) || !incoming.persons.has(id) || !ours.persons.has(id)) continue;
+      const before = lastWith(tree, incoming, id, citedJoined) ?? loaded()?.persons.get(id);
+      if (before) {
+        base.persons.set(id, before);
+        apart.add(id);
+      }
+    }
   // a send that wrote damaged characters into the research before: what it gave the app is mended alike
   if (base) mended += timed("mend", () => mendAll(base, () => [ours]));
   // a period sent back as a range, an age without its units of nothing (a Strom app before 3.17.0-beta.9, or one whose
@@ -5376,6 +5391,12 @@ function planned(
       const still = (f.cites ?? []).find((c) => (sources.get(c.source) ?? c.source) === mine);
       if (still) push({ kind: "fact.main", action: "user", mainOff: true, ...owner, fact: f, was: o, source: still.source, sourceId: mine, cites: [still] });
     };
+    /** The sources a send of two people joined gave the fact, theirs again in this file (`f`), the two apart. */
+    const joinedCites = (f: SFact, o: SFact): string[] => {
+      const e = citedJoined.size && o.id ? eventById(tree, o.id, owner.person ?? owner.family) : undefined;
+      const says = (x: SFact, s: string) => !!x.cites?.some((y) => (sources.get(y.source) ?? y.source) === s);
+      return [...new Set((e?.citations ?? []).map((c) => c.source))].filter((s) => citedJoined.has(`${o.id} ${s}`) && !says(f, s) && cameWith(owner.person, f, (x) => says(x, s)));
+    };
     /**
      * The citations the user removed from the research's fact in the app (spec 095 K3.1): a source the fact cited when
      * the app was given it (`_STROM_HEAD`) and cites still, that the file no longer gives it (nor its couple — the app's
@@ -5386,13 +5407,16 @@ function planned(
       if (!incoming.head || !was || partial || !o.id) return;
       const e = eventById(tree, o.id, owner.person ?? owner.family);
       const given = givenOf(o);
-      if (!e || e.retracted || !given) return;
-      const had = new Set((given.cites ?? []).map((c) => c.source));
+      // (none of its day: changed in the app, asked about — its sources of two people joined are told by their sends below)
+      if (!e || e.retracted || (!given && !citedJoined.size)) return;
+      const had = new Set((given?.cites ?? []).map((c) => c.source));
       // of two people joined, the copy of the fact had its own sources: written to the one fact here, theirs again once
       // the two are apart
       for (const b of was)
-        if (b !== given && !numberOf(b) && factKey(b) === factKey(o) && sameDetails(b, o))
+        if (given && b !== given && !numberOf(b) && factKey(b) === factKey(o) && sameDetails(b, o))
           for (const c of b.cites ?? []) if (cameWith(owner.person, o, (x) => !!x.cites?.some((y) => (sources.get(y.source) ?? y.source) === c.source))) had.add(c.source);
+      const came = new Set(joinedCites(f, o).filter((s) => !had.has(s)));
+      for (const s of came) had.add(s);
       if (!had.size) return;
       // a couple made anew by hand after its deletion, the fact without the research's number: its sources were never
       // there to be taken off — the fact comes back with them
@@ -5415,7 +5439,7 @@ function planned(
         // it goes; by another one's this never had — it stays, said
         if (locators && !locators.length) {
           const then = owner.person ? loaded()?.persons.get(owner.person)?.facts : loaded()?.families.find((x) => x.xref === owner.family)?.facts;
-          if (!then?.some((x) => (numberOf(x) === o.id || (!numberOf(x) && factKey(x) === factKey(o))) && x.cites?.some((c) => c.source === id))) {
+          if (!came.has(id) && !then?.some((x) => (numberOf(x) === o.id || (!numberOf(x) && factKey(x) === factKey(o))) && x.cites?.some((c) => c.source === id))) {
             push({ kind: "fact.uncite", action: "report", kept: true, code: "sentSince", ...owner, fact: f, was: o, sourceId: id });
             continue;
           }
@@ -5655,6 +5679,7 @@ function planned(
       // asked already: the conflict of this very edit is open
       if (action === "conflict" && openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? mine.id : undefined)) continue;
       push({ kind: "fact.changed", action, ...owner, fact: f, was: mine, ...(back ? { added: back } : {}) });
+      if (action !== "conflict") for (const s of joinedCites(f, mine)) push({ kind: "fact.uncite", action: "user", ...owner, fact: f, was: mine, sourceId: s });
     }
     for (const f of mainsOff) if (!changes.some((c) => c.kind === "fact.new" && c.fact === f)) push({ kind: "fact.main", action: "report", code: "fact.noMatch", ...owner, fact: f });
     // who the research gave at a fact the file still has, no longer named at it (in no role)
@@ -7052,6 +7077,25 @@ function sinceBase(tree: Tree, incoming: Snapshot): Snapshot | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Someone as the last send before this copy (`from`) that had them said them; none: undefined. What the sends without
+ * them cited at a fact goes to `cited` ("E… S…").
+ */
+function lastWith(tree: Tree, from: Snapshot, id: string, cited: Set<string>): SPerson | undefined {
+  const sends = receivedAll(tree.root);
+  const seen = new Set<string>();
+  for (let s: Snapshot | undefined = from; s?.since && !seen.has(s.since); ) {
+    seen.add(s.since);
+    const input = sends.find((r) => r.intake === s!.since)?.input;
+    s = sinceBase(tree, s);
+    const p = s?.persons.get(id);
+    if (p) return p;
+    for (const a of (input && tree.get<SyncInput>(input)?.sync?.applied) || [])
+      if (a.do === "event.cite" && typeof a.before === "string") for (const x of (JSON.parse(a.before) as { sources?: string[] }).sources ?? []) cited.add(`${a.id} ${x}`);
+  }
+  return undefined;
 }
 
 /**

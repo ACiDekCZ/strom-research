@@ -250,7 +250,7 @@ test("sync: the app 3.18.0's file without the mark is the user's 'none' — the 
 });
 
 test("sync: the birth name chosen of someone with no name after a marriage — the app keeps no such choice: its file without the mark takes nothing off (1223 H6)", opts, async () => {
-  for (const other of [[], ["Petr"], ["Petr /Pěnkava/"]]) {
+  for (const other of [[], ["Petr"], ["Petr /Lhoták/"]]) {
     const w = await world();
     for (const n of other) await w.ok(["name", "add", "P2", n], { tty: true });
     await w.ok(["name", "primary", "P2", "Petr /Pěnkavík/"], { tty: true });
