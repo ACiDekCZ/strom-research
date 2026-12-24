@@ -11,85 +11,17 @@ import { UsageError } from "../core/errors.ts";
 import type { Media, RecordSet, Search, Session } from "../core/model.ts";
 import { requireRecord } from "../core/records.ts";
 import { imageRange } from "../core/media.ts";
+import { blockKey, loadReadings, onlyRead, readingsByImage, whoRead, type Block, type ImageReading, type OnlyRead, type Reading, type WhoRead } from "../core/readings.ts";
+import { AGENTS } from "../core/which.ts";
+import { actsAsArchive } from "../core/state.ts";
 import { listReadings, READ_ID } from "../core/document.ts";
 import { showReading } from "./document.ts";
-import { parseReport, type Finding } from "../core/reader.ts";
+import { type Finding } from "../core/reader.ts";
 import { foldText } from "../core/text.ts";
 import type { Tree } from "../core/tree.ts";
 import { REDUCED_BELOW, viewRegion } from "../core/views.ts";
 
-export interface Block extends Finding {
-  /** The report it is in (its file name without .md). */
-  report: string;
-  /** The image number in its record set. */
-  num?: number | undefined;
-  recordset?: string | undefined;
-}
-
-export interface Reading {
-  /** The name every report of one strom read shares: notes/readings/<stem>-<n>.md */
-  stem: string;
-  question?: string | undefined;
-  context?: string | undefined;
-  /** A blind reading (strom read --blind: "Blind: yes" in its head) — a check of what the researcher read. */
-  blind?: boolean;
-  /** The earlier reading it reads again (strom fixes run: "Again: <stem>" in its head) — never offered by a fix itself. */
-  again?: string;
-  /** The head of each report, by its name: what strom wrote of the reading (Strom:, Agent:, Model:, Image: lines). */
-  heads: Map<string, string>;
-  reports: string[];
-  blocks: Block[];
-  mtime: number;
-}
-
-/** A line of a report's head: "Question: …". */
-function headLine(head: string, key: string): string | undefined {
-  return new RegExp(`^${key}:\\s*(.+)$`, "m").exec(head)?.[1]?.trim() || undefined;
-}
-
-/** Reports of the readers of strom clips and transcripts (readers.ts: <day>-clips-…, <day>-transcripts-…). */
-const OTHER_READERS = /^\d{4}-\d{2}-\d{2}-(?:clips|transcripts)(?:-run\d+)?-/u;
-
-/** The reports strom read wrote ("# Reading …"), by reading — the newest first. Those of strom clips and transcripts are not readings. */
-export function loadReadings(tree: Tree): Reading[] {
-  const dir = path.join(tree.root, "notes", "readings");
-  if (!fs.existsSync(dir)) return [];
-  const media = new Map(tree.list<Media>("media").map((m) => [m.id, m]));
-  const byStem = new Map<string, Reading>();
-  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".md")).sort()) {
-    const full = path.join(dir, file);
-    let text: string;
-    try {
-      text = fs.readFileSync(full, "utf8");
-    } catch {
-      continue;
-    }
-    const name = file.slice(0, -3);
-    // a reader may write its report whole, its head in the research language ("# Čtení …", found live): a report of
-    // image blocks under the name strom read gave it is a reading all the same — those of strom clips and transcripts
-    // are not
-    if (!text.startsWith("# Reading") && (OTHER_READERS.test(name) || !parseReport(text).length)) continue;
-    const stem = /^(.*)-\d+$/.exec(name)?.[1] ?? name;
-    const head = text.split(/^##\s/m)[0] ?? "";
-    const book = /^# Reading ([Bb]\d+)-/.exec(head)?.[1]?.toUpperCase();
-    const r = byStem.get(stem) ?? { stem, question: headLine(head, "Question"), context: headLine(head, "Context"), ...(/^yes$/i.test(headLine(head, "Blind") ?? "") ? { blind: true } : {}), ...(headLine(head, "Again") ? { again: headLine(head, "Again")! } : {}), heads: new Map<string, string>(), reports: [], blocks: [], mtime: 0 };
-    r.reports.push(name);
-    r.heads.set(name, head);
-    r.mtime = Math.max(r.mtime, fs.statSync(full).mtimeMs);
-    for (const f of parseReport(text)) {
-      const m = f.media ? media.get(f.media) : undefined;
-      r.blocks.push({ ...f, report: name, num: f.number ?? m?.image, recordset: m?.recordset ?? book });
-    }
-    byStem.set(stem, r);
-  }
-  const all = [...byStem.values()];
-  for (const r of all) {
-    r.reports.sort((a, b) => Number(/-(\d+)$/.exec(a)?.[1] ?? 0) - Number(/-(\d+)$/.exec(b)?.[1] ?? 0));
-    r.blocks.sort((a, b) => (a.num ?? 0) - (b.num ?? 0));
-  }
-  // newest first: the day in the name, then when it was written
-  return all.sort((a, b) => b.stem.slice(0, 10).localeCompare(a.stem.slice(0, 10)) || b.mtime - a.mtime || b.stem.localeCompare(a.stem));
-}
+export { loadReadings, type Block, type Reading } from "../core/readings.ts";
 
 /** "5-113,130-228" → [[5,113],[130,228]] (en dashes too). */
 export function parseRanges(v: string): [number, number][] | undefined {
@@ -180,6 +112,24 @@ function readingHead(r: Reading, blocks: Block[]): string[] {
     r.question ? `question: ${truncate(r.question, 300)}` : undefined,
     r.context ? `context: ${truncate(r.context, 300)}` : undefined,
   ].filter((l): l is string => Boolean(l));
+}
+
+/** A reader as an agent reads it: "claude · opus · high" (the agent's own model: "default"; nobody said: an unknown reader). */
+function whoSaid(w: WhoRead): string {
+  if (!w.agent) return "an unknown reader";
+  return [w.agent, w.model === undefined ? undefined : w.model || "default", w.effort].filter(Boolean).join(" · ");
+}
+
+/** Who read these reports of a reading, each reader once: "read by claude · opus · high (blind)", why the second one did not. */
+function whoLine(r: Reading, reports: string[]): string {
+  const all = reports.map((name) => whoRead(r.heads.get(name) ?? ""));
+  const why = [...new Set(all.map((w) => w.instead).filter(Boolean))];
+  return `read by ${[...new Set(all.map(whoSaid))].join(", ")}${r.blind ? " (blind)" : ""}${why.length ? ` — the second reader did not: ${why.join(", ")}` : ""}`;
+}
+
+/** Of a reading in --json: which reading it is and who read each report (none: not said). */
+function whoData(r: Reading, reports: string[]): { kind: "first" | "blind"; who: ({ report: string } & WhoRead)[] } {
+  return { kind: r.blind ? "blind" : "first", who: reports.map((report) => ({ report, ...whoRead(r.heads.get(report) ?? "") })) };
 }
 
 /** Earlier readings and searches by readers of these images — for a word before they are read again. */
@@ -461,6 +411,55 @@ export function earlierLines(e: ReturnType<typeof earlierReadings>): string[] {
   ];
 }
 
+/** The reports of a reading these blocks are of (all of them where none is). */
+const reportsOf = (r: Reading, blocks: Block[]): string[] => {
+  const of = new Set(blocks.map((b) => b.report));
+  const names = r.reports.filter((name) => of.has(name));
+  return names.length ? names : r.reports;
+};
+
+/** --once, --only-agent and --only-model as asked, checked; none of them: undefined. */
+function onlyAsked(opts: Record<string, unknown>, archive: boolean): OnlyRead | undefined {
+  const text = (k: string) => (typeof opts[k] === "string" ? (opts[k] as string).trim() : undefined);
+  const agent = text("only-agent")?.toLowerCase();
+  const model = text("only-model");
+  if (archive && (agent !== undefined || model !== undefined)) throw new UsageError("an archive does not say who read its images", { hint: "strom readings --once" });
+  if (agent !== undefined && agent !== "any" && agent !== "unknown" && !AGENTS.some((a) => a.id === agent)) throw new UsageError(`unknown agent "${text("only-agent")}"`, { hint: [...AGENTS.map((a) => a.id), "any", "unknown"].join(", ") });
+  if (model === "") throw new UsageError('invalid --only-model ""', { hint: "a model as the reading says it, default (the agent's own), any or unknown" });
+  if (!opts.once && agent === undefined && model === undefined) return undefined;
+  return { ...(opts.once ? { once: true } : {}), ...(agent !== undefined ? { agent } : {}), ...(model !== undefined ? { model } : {}) };
+}
+
+const onlyFlags = (o: OnlyRead | undefined): string[] => [...(o?.once ? ["--once"] : []), ...(o?.agent ? [`--only-agent ${o.agent}`] : []), ...(o?.model ? [`--only-model ${shellArg(o.model)}`] : [])];
+
+/** "once", "only by claude", "only by one agent, once" — how the images asked for were read. */
+function onlySaid(o: OnlyRead): string {
+  const by = (what: string, v: string | undefined) => (v === undefined ? undefined : v === "any" ? `only by one ${what}` : v === "unknown" ? `by an unknown ${what}` : what === "model" && v === "default" ? "only by the agent's own model" : `only by ${v}`);
+  return [o.once ? "once" : undefined, by("agent", o.agent), by("model", o.model)].filter(Boolean).join(", ");
+}
+
+/** The images of these blocks, each once, with who read them (an archive: how many times alone). */
+function onlyImages(blocks: Block[], byImage: Map<string, ImageReading[]>, archive: boolean): { recordset?: string | undefined; image?: number | undefined; media?: string | undefined; readings: ({ id: string; at: string; kind: string } & WhoRead)[] }[] {
+  const seen = new Map<string, Block>();
+  for (const b of blocks) {
+    const key = blockKey(b);
+    if (key !== undefined && !seen.has(key)) seen.set(key, b);
+  }
+  return [...seen]
+    .map(([key, b]) => ({ recordset: b.recordset, image: b.num, media: b.media, readings: byImage.get(key)!.map(({ ran: _ran, ...r }) => (archive ? { id: r.id, at: r.at, kind: r.kind } : r)) }))
+    .sort((a, b) => (a.recordset ?? "").localeCompare(b.recordset ?? "") || (a.image ?? 0) - (b.image ?? 0) || (a.media ?? "").localeCompare(b.media ?? ""));
+}
+
+/** "B0001 3–7, 12 · M0040": images by their books. */
+function imageRuns(images: { recordset?: string | undefined; image?: number | undefined; media?: string | undefined }[]): string {
+  const books = new Map<string, number[]>();
+  const alone: string[] = [];
+  for (const i of images)
+    if (i.recordset && i.image !== undefined) books.set(i.recordset, [...(books.get(i.recordset) ?? []), i.image]);
+    else if (i.media) alone.push(i.media);
+  return [...[...books].map(([b, n]) => `${b} ${runs(n)}`), ...(alone.length ? [alone.join(" ")] : [])].join(" · ");
+}
+
 /** The readings strom readings --match shows at most unless --limit says otherwise (the newest first). */
 const MATCH_READINGS = 20;
 
@@ -474,17 +473,23 @@ register({
     "blocks with nothing found only what the reader could not read (a possible match is often there), the gaps in\n" +
     "the page numbering and the parts of the book they saw. One image's block word for word: --image N.\n" +
     "Default: the newest reading; with --images, --image or --match all of them — with --match only the readings\n" +
-    "that mention it (the newest 20; --limit for more), the others counted. Nothing is written.",
+    "that mention it (the newest 20; --limit for more), the others counted. Nothing is written.\n" +
+    "Who read is said by each reading (agent, model, effort; a report without it: an unknown reader). --once, --only-agent\n" +
+    "and --only-model: only the images read once, or by one agent or model and no other (any: whichever; unknown: no\n" +
+    "reader of it is known) — what a second reader has not seen.",
   args: [{ name: "which", description: "a record set (B…), a reading: its report's name or the start of it (a day), or a reading of a document (D…)", readAs: ["recordset"] }],
   options: [
     { name: "images", type: "string", value: "<from-to>", description: "only these image numbers, e.g. 40-69 or 5-113,130-228" },
     { name: "image", type: "string", value: "<n>", description: "that image's whole block, word for word (a few: 35-38)" },
     { name: "match", type: "string", multiple: true, value: "<words>", description: "only blocks that mention it — any spelling of accents (repeatable: variants)" },
+    { name: "once", type: "boolean", description: "only images read once" },
+    { name: "only-agent", type: "string", value: "<agent>", description: `only images no other agent read: ${AGENTS.map((a) => a.id).join(", ")}, any or unknown` },
+    { name: "only-model", type: "string", value: "<model>", description: "only images no other model read: a model as the reading says it, default (the agent's own), any or unknown" },
     { name: "list", type: "boolean", description: "the readings there are, one line each" },
     { name: "limit", type: "string", value: "<n>", description: `at most this many readings (with --match: ${MATCH_READINGS} unless said)` },
     { name: "full", type: "boolean", description: "the whole text, however long (else cut at ~20 kB, said how to narrow it; --json always whole)" },
   ],
-  examples: ["strom readings", "strom readings B0001 --images 40-69 --match Novák --match Nowak", "strom readings B0001 --image 57", "strom readings D20260101120000-ab12", "strom readings --list"],
+  examples: ["strom readings", "strom readings B0001 --images 40-69 --match Novák --match Nowak", "strom readings B0001 --image 57", "strom readings D20260101120000-ab12", "strom readings --list", "strom readings B0001 --only-agent claude --list"],
   run(ctx, { args, opts }) {
     const tree = ctx.tree();
     const which = args[0]?.trim();
@@ -519,9 +524,12 @@ register({
     const match = (Array.isArray(opts.match) ? opts.match : typeof opts.match === "string" ? [opts.match] : []).map(String).filter((m) => m.trim());
     const limit = opts.limit === undefined ? undefined : Number(opts.limit);
     if (limit !== undefined && !(Number.isInteger(limit) && limit > 0)) throw new UsageError(`invalid --limit "${String(opts.limit)}": a whole number, 1 or more`, { hint: "e.g. --limit 40" });
+    // who read the images (spec 193): an archive says nothing of an agent
+    const archive = actsAsArchive(tree);
+    const only = onlyAsked(opts, archive);
     // a text within the budget unless --full (a longer one is kept in a file the agent may not read: N0991, N1009, N1014);
     // its last line says what was left out, how to narrow it and how to get it all
-    const command = ["strom readings", ...(which ? [shellArg(which)] : []), ...(typeof opts.images === "string" ? [`--images ${shellArg(opts.images)}`] : []), ...(opts.image !== undefined ? [`--image ${shellArg(String(opts.image))}`] : []), ...match.map((m) => `--match ${shellArg(m)}`), ...(opts.list ? ["--list"] : []), ...(limit !== undefined ? [`--limit ${limit}`] : [])].join(" ");
+    const command = ["strom readings", ...(which ? [shellArg(which)] : []), ...(typeof opts.images === "string" ? [`--images ${shellArg(opts.images)}`] : []), ...(opts.image !== undefined ? [`--image ${shellArg(String(opts.image))}`] : []), ...onlyFlags(only), ...match.map((m) => `--match ${shellArg(m)}`), ...(opts.list ? ["--list"] : []), ...(limit !== undefined ? [`--limit ${limit}`] : [])].join(" ");
     const cut = (rows: string[]): string[] => {
       if (opts.full) return rows;
       const { kept, left } = withinBudget(rows);
@@ -529,39 +537,47 @@ register({
       const filters = [!which && "<B…>", typeof opts.images !== "string" && opts.image === undefined && "--images <from-to>", opts.image === undefined && "--image <n>", "--match <words>"];
       return [...kept, narrowLine(`+${counted(left, "more line")}`, command, filters, "--full")!];
     };
-    const pick = (r: Reading) => r.blocks.filter((b) => (!book || b.recordset === book) && (!ranges || within(b.num, ranges)) && (image === undefined || (b.num !== undefined && image.has(b.num))));
+    // counted over every reading of the image, whatever else is asked
+    const byImage = only ? readingsByImage(tree) : undefined;
+    const wanted = byImage ? new Set([...byImage].filter(([, list]) => onlyRead(list, only!)).map(([key]) => key)) : undefined;
+    const pick = (r: Reading) => r.blocks.filter((b) => (!wanted || wanted.has(blockKey(b) ?? "")) && (!book || b.recordset === book) && (!ranges || within(b.num, ranges)) && (image === undefined || (b.num !== undefined && image.has(b.num))));
     const picked = all.map((r) => ({ r, blocks: pick(r) })).filter((x) => x.blocks.length);
     // words looked for: only the readings that mention them (the rest counted), the newest first, at most the limit
     const readings = match.length ? picked.filter(({ r, blocks }) => select(blocks, { match, question: r.question }).length) : picked;
     const silent = picked.length - readings.length;
     // nothing asked: the newest reading only
-    const every = which || ranges || image !== undefined || match.length || opts.list ? readings : readings.slice(0, 1);
+    const every = which || ranges || image !== undefined || match.length || only || opts.list ? readings : readings.slice(0, 1);
     const cap = limit ?? (match.length ? MATCH_READINGS : Infinity);
     const shown = every.slice(0, cap);
     const beyond = every.length - shown.length;
     if (shown.length === 0 && match.length && picked.length)
       return { text: `no reading mentions ${match.map((m) => `"${m}"`).join(" or ")} (${counted(picked.length, "reading")} looked through) · strom grep for the notes too`, data: { readings: [], without: picked.length } };
+    if (shown.length === 0 && only) return { text: `no image read ${onlySaid(only)}${book ? ` in ${book}` : ""}`, data: { readings: [], images: [] } };
     if (shown.length === 0) return { text: `no reader reported ${image !== undefined ? `image ${runs([...image])}` : "these images"}${book ? ` of ${book}` : ""} · strom readings --list`, data: { readings: [] } };
 
+    // the images themselves, with --once or --only-…: by book, each once
+    const images = only ? onlyImages(every.flatMap(({ blocks }) => blocks), byImage!, archive) : undefined;
+    const imagesLine = images ? [`${counted(images.length, "image")} read ${onlySaid(only!)}: ${imageRuns(images)}`] : [];
     if (opts.list) {
-      const docs = which || ranges || image !== undefined || match.length ? [] : documents();
-      const text = lines(...cut([...shown.flatMap(({ r, blocks }) => readingHead(r, blocks)[0]!.concat(r.question ? ` · "${truncate(r.question, 60)}"` : "")), ...docs.map((d) => d.line)]));
-      return { text, data: { readings: shown.map(({ r, blocks }) => ({ stem: r.stem, question: r.question, reports: r.reports, images: blocks.map((b) => b.num) })), ...(docs.length ? { documents: docs.map((d) => d.data) } : {}) } };
+      const docs = which || ranges || image !== undefined || match.length || only ? [] : documents();
+      const text = lines(...cut([...shown.flatMap(({ r, blocks }) => readingHead(r, blocks)[0]!.concat(r.question ? ` · "${truncate(r.question, 60)}"` : "", archive ? "" : ` · ${whoLine(r, reportsOf(r, blocks))}`)), ...imagesLine, ...docs.map((d) => d.line)]));
+      return { text, data: { readings: shown.map(({ r, blocks }) => ({ stem: r.stem, question: r.question, reports: r.reports, images: blocks.map((b) => b.num), ...(archive ? {} : whoData(r, reportsOf(r, blocks))) })), ...(images ? { images } : {}), ...(docs.length ? { documents: docs.map((d) => d.data) } : {}) } };
     }
     if (image !== undefined) {
-      const text = lines(...cut(shown.flatMap(({ r, blocks }) => blocks.flatMap((b) => [`${b.report}${b.recordset ? ` · ${b.recordset}` : ""}${r.question ? ` · question: ${truncate(r.question, 120)}` : ""}`, ...`## ${b.text}`.split("\n"), ""])).slice(0, -1)));
-      return { text: text.trimEnd(), data: { blocks: shown.flatMap(({ r, blocks }) => blocks.map((b) => ({ reading: r.stem, report: b.report, recordset: b.recordset, image: b.num, media: b.media, result: b.result, text: `## ${b.text}` }))) } };
+      const text = lines(...cut(shown.flatMap(({ r, blocks }) => blocks.flatMap((b) => [`${b.report}${b.recordset ? ` · ${b.recordset}` : ""}${archive ? "" : ` · ${whoLine(r, [b.report])}`}${r.question ? ` · question: ${truncate(r.question, 120)}` : ""}`, ...`## ${b.text}`.split("\n"), ""])).slice(0, -1)));
+      return { text: text.trimEnd(), data: { blocks: shown.flatMap(({ r, blocks }) => blocks.map((b) => ({ reading: r.stem, report: b.report, recordset: b.recordset, image: b.num, media: b.media, result: b.result, ...(archive ? {} : { kind: r.blind ? "blind" : "first", who: whoRead(r.heads.get(b.report) ?? "") }), text: `## ${b.text}` }))), ...(images ? { images } : {}) } };
     }
     const parts: string[] = [];
     const data = shown.map(({ r, blocks }) => {
       const s = summary(blocks, { match, question: r.question });
-      parts.push(...readingHead(r, blocks), ...(s.lines.length ? s.lines : [match.length ? "  (no block mentions it)" : "  (no finds, nothing illegible reported)"]), "");
+      parts.push(...readingHead(r, blocks), ...(archive ? [] : [whoLine(r, reportsOf(r, blocks))]), ...(s.lines.length ? s.lines : [match.length ? "  (no block mentions it)" : "  (no finds, nothing illegible reported)"]), "");
       const block = ({ block: b, said }: Shown) => ({ image: b.num, media: b.media, report: b.report, result: b.result, pages: b.pages, ...(said ? { said } : { entries: b.entries, certainty: b.certainty, illegible: b.illegible }) });
       return {
         stem: r.stem,
         question: r.question,
         context: r.context,
         reports: r.reports,
+        ...(archive ? {} : whoData(r, reportsOf(r, blocks))),
         images: blocks.map((b) => b.num),
         found: s.shown.filter((x) => x.block.result === "found").map(block),
         unclear: s.shown.filter((x) => x.block.result === "unclear").map(block),
@@ -574,7 +590,8 @@ register({
     parts.splice(0, parts.length, ...cut(parts.join("\n").split("\n")));
     if (beyond > 0) parts.push(`… ${counted(beyond, "more reading")}${match.length ? " mention it" : ""}: --limit ${every.length}`);
     if (silent > 0) parts.push(`${counted(silent, "other reading")} ${silent === 1 ? "does" : "do"} not mention it`);
+    parts.push(...imagesLine);
     parts.push(`one image's whole block: strom readings ${at} --image <n>`);
-    return { text: lines(...parts), data: { readings: data, ...(beyond > 0 ? { more: beyond } : {}), ...(match.length ? { without: silent } : {}) } };
+    return { text: lines(...parts), data: { readings: data, ...(images ? { images } : {}), ...(beyond > 0 ? { more: beyond } : {}), ...(match.length ? { without: silent } : {}) } };
   },
 });

@@ -77,7 +77,7 @@ import { activeFetches, type ActiveFetch } from "../core/fetching.ts";
 import { askRunStop, recordEnded, recordRunEnd, RUN_ID, runEndOf, runStateWriter, runStopAsked, type RunStop } from "../core/runstate.ts";
 import { enterRun, lineRunFilter, runsWithoutLines } from "../core/linerun.ts";
 import { DEFAULT_RUN_PARALLEL } from "../core/config.ts";
-import { changeSecond, firstReader, heldSaid, keepSecond, onlyTurnsOff, readerChoice, sameSecond, SECOND_MODES, SECOND_VERIFY, secondHeld, secondReader, secondState, type SecondReader } from "../core/secondreader.ts";
+import { firstReader, heldSaid, keepSecond, planSecond, readerChoice, SECOND_MODES, SECOND_VERIFY, secondHeld, secondReader, secondState, type SecondReader } from "../core/secondreader.ts";
 import type { Env } from "../core/paths.ts";
 import { assertIntact, snapshot, verifyFast } from "../core/integrity.ts";
 import { guard } from "../core/guard.ts";
@@ -849,12 +849,12 @@ register(
       if (said === undefined && [agent, model, effort, verify].every((x) => x === undefined) && !forTree && !clear) return answer(here);
       if (agent !== undefined && !AGENTS.some((a) => a.id === agent)) throw new UsageError(`unknown agent "${agent}"`, { hint: AGENTS.map((a) => a.id).join(", ") });
       if (verify !== undefined && !(SECOND_VERIFY as readonly string[]).includes(verify)) throw new UsageError(`unknown --verify "${verify}"`, { hint: SECOND_VERIFY.join(", ") });
-      // the computer's value is changed from itself; for this tree, or for all with its own taken away, from what holds here
-      const computer = secondReader(ctx.settings);
-      // (all of it off: the computer's, whatever reader the research had of its own)
-      const alone = said === "off" && [agent, model, effort, verify].every((x) => x === undefined);
-      const base = forTree || (clear && !alone) ? here : computer;
-      const next: SecondReader = { ...changeSecond(ctx.settings, base, { ...(said !== undefined ? { mode: said as SecondReader["mode"] } : {}), ...(verify !== undefined ? { verify: verify as SecondReader["verify"] } : {}), ...(agent !== undefined ? { agent } : {}), ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}) }), from: forTree ? "tree" : "computer" };
+      const { next, asIs, free } = planSecond(
+        ctx.settings,
+        tree?.root,
+        { ...(said !== undefined ? { mode: said as SecondReader["mode"] } : {}), ...(verify !== undefined ? { verify: verify as SecondReader["verify"] } : {}), ...(agent !== undefined ? { agent } : {}), ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}) },
+        forTree ? "tree" : clear ? "all" : "computer",
+      );
       if (!next.reader && (next.mode !== "off" || model !== undefined || effort !== undefined)) throw new UsageError("no second reader chosen", { code: "second.reader", hint: `strom agents second ${next.mode === "off" ? "off" : next.mode} --with <${AGENTS.map((a) => a.id).join("|")}>` });
       if (next.reader && !readerChoice(next.reader)) {
         const r = next.reader;
@@ -862,11 +862,9 @@ register(
         if (r.effort && !levels?.includes(r.effort)) throw new UsageError(`${PROFILES[r.agent]?.name ?? r.agent} takes no reasoning effort "${r.effort}"`, { hint: levels?.join(", ") ?? '--effort ""' });
         throw new UsageError(`invalid model "${r.model.slice(0, 60)}"`, { hint: "a model's id, e.g. opus, gpt-6-astra; \"\": the agent's own" });
       }
-      const asIs = forTree ? here.from === "tree" && sameSecond(here, next) : sameSecond(computer, next) && !(clear && here.from === "tree");
       if (asIs) return answer(here, false);
       // off is anyone's; on, another reader, more read by it: the person's alone (their switch in the Strom app on this
       // computer is theirs, the bridge refuses every other)
-      const free = onlyTurnsOff(base, next) && (forTree || onlyTurnsOff(computer, next));
       if (!free && !(ctx.env.STROM_FOR_APP === "1" && !isAgent(ctx.env))) {
         const flags = [`strom agents second ${next.mode}`, next.reader ? `--with ${next.reader.agent} --model ${shellArg(next.reader.model)}${hasEffort(next.reader.agent) ? ` --effort ${shellArg(next.reader.effort)}` : ""}` : "", `--verify ${next.verify}`, forTree ? "--for-tree" : clear ? "--clear-tree" : ""].filter(Boolean).join(" ");
         const how = await ctx.requireHumanYes(
