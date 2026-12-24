@@ -1476,7 +1476,7 @@ test("strom run with Codex, Antigravity and OpenCode: headless, their events rea
   assert.equal(r.json.sessions[0].outcome, "ok");
   assert.match(r.err, /\$ strom brief/, "progress from its events");
   const args = fs.readFileSync(path.join(w.dir, "codex.args"), "utf8");
-  assert.match(args, /^exec --json --skip-git-repo-check --sandbox workspace-write -c sandbox_workspace_write\.network_access=true -c sandbox_workspace_write\.writable_roots=\[".*Novákovi\/\.git",".*shared"\] -c features\.plugins=false -c features\.apps=false -c features\.hooks=false -c features\.memories=false -$/m, "working alone without the user's add-ons");
+  assert.match(args, /^exec --json --skip-git-repo-check --sandbox workspace-write -c approval_policy="never" -c sandbox_workspace_write\.network_access=true -c sandbox_workspace_write\.writable_roots=\[".*Novákovi\/\.git",".*shared"\] -c features\.plugins=false -c features\.apps=false -c features\.hooks=false -c features\.memories=false -$/m, "working alone without the user's add-ons");
   assert.match(fs.readFileSync(path.join(w.dir, "codex.brief"), "utf8"), /Křest Jana/, "the brief on stdin");
   const s = (await w.ok(["session", "show", "N0001", "--json"])).json.session;
   assert.equal(s.metrics.inputTokens, 1200);
