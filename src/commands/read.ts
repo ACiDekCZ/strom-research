@@ -413,7 +413,7 @@ register({
     // the second reader that did not read, and why: each report of the first one in its place says it
     let instead: SecondHeld | undefined;
     if (secondSet) {
-      instead = secondHeld(tree.root, ctx.env, secondSet.agent) ?? (loggedOutNow(ctx, secondSet.agent) ? { why: "auth" } : undefined);
+      instead = secondHeld(tree.root, ctx.env, secondSet) ?? (loggedOutNow(ctx, secondSet.agent) ? { why: "auth" } : undefined);
       if (!instead) second = readBy(secondSet.agent, secondSet.model || undefined, secondSet.effort || undefined);
     }
     let by: ReadBy = second ?? firstBy();
@@ -747,6 +747,8 @@ register({
         outcome: r.outcome,
         // when its agent said its limit resets (the second reader is not tried before: core/secondreader.ts)
         ...(resets ? { resets } : {}),
+        // its service refused the model (the second reader is not tried with it for a while)
+        ...(r.modelRejected ? { modelRejected: true } : {}),
         // its service went silent after a retry (outcome "error": halted, as an older strom reads it too), and how often
         ...(r.stalled ? { stalled: true } : {}),
         ...(r.stalls ? { stalls: r.stalls } : {}),

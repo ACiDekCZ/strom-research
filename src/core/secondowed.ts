@@ -353,7 +353,7 @@ export function owedReadings(tree: Tree, o: OwedAsk): OwedState {
   const each = new Map<string, Owed>();
   for (const x of out.owed) each.set(x.command.includes("<") ? `${x.source} ${x.media}` : x.command, x);
   out.owed = [...each.values()];
-  const held = out.owed.length ? secondHeld(tree.root, o.env, set.reader.agent) : undefined;
+  const held = out.owed.length ? secondHeld(tree.root, o.env, set.reader) : undefined;
   return { ...out, ...(held ? { held } : {}) };
 }
 

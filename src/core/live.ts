@@ -11122,7 +11122,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         // what is asked against what is offered (what is kept already stays as it is); off: nothing to check
         if (next.reader && (next.mode !== "off" || agent || typeof model === "string" || typeof effort === "string")) {
           const r = next.reader;
-          const held = secondHeld(tree.root, env, r.agent);
+          const held = secondHeld(tree.root, env, { agent: r.agent });
           if (held && held.why !== "limit") return { code: 409, body: { ...refusal(`${PROFILES[r.agent]!.name} cannot read here: ${held.why}`, "settings.second.ready", { agent: r.agent, why: held.why }), why: held.why } };
           const offer = secondChoices(tree, settings, env).find((a) => a.id === r.agent);
           if (!offer) return wrong("agent", `${r.agent} is not offered here`);

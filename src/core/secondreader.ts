@@ -45,7 +45,7 @@ export interface SecondReader {
   from: "computer" | "tree";
 }
 
-/** Why the second reader cannot read now; model: its service refused the model (known only once it was started). */
+/** Why the second reader cannot read now; model: its service refused the model (known once it was started with it). */
 export type SecondHeldWhy = "limit" | "auth" | "missing" | "cli" | "sandbox" | "model";
 export interface SecondHeld {
   why: SecondHeldWhy;
@@ -173,23 +173,31 @@ export function firstReader(tree: Tree, settings: Settings): ReaderChoice {
 /**
  * Why this agent's readers cannot read now, as far as it is known without starting any: not here (its desktop app
  * alone: cli), a sandbox no reader starts from, its limit used up (until it resets, else an hour) or signed out at its
- * last reader here — until another of its readers reads.
+ * last reader here — until another of its readers reads. Asked of a model too ("": the agent's own): its service refused
+ * it at the last reader here with it, for as long as a limit that says no end — another model is not held.
  */
-export function secondHeld(root: string, env: Env, agent: string, now = Date.now()): SecondHeld | undefined {
+export function secondHeld(root: string, env: Env, { agent, model }: { agent: string; model?: string }, now = Date.now()): SecondHeld | undefined {
   if (readersSandbox(env)) return { why: "sandbox" };
   const known = AGENTS.find((a) => a.id === agent);
   if (!known || !findAgent(known.command, env)) return { why: known && hasDesktopApp(agent, env) ? "cli" : "missing" };
   const login = agent === "claude" ? claudeLoginSeen(env) : undefined;
   if (login && !login.loggedIn && Date.parse(login.at) + AUTH_MS > now) return { why: "auth" };
   let last: Record<string, unknown> | undefined;
-  for (const r of readJournal(path.join(metricsDir(root), "readers.jsonl"))) if (r.agent === agent && typeof r.outcome === "string") last = r;
-  const at = typeof last?.at === "string" ? Date.parse(last.at) : NaN;
-  if (!last || !Number.isFinite(at)) return undefined;
+  let withModel: Record<string, unknown> | undefined;
+  for (const r of readJournal(path.join(metricsDir(root), "readers.jsonl")))
+    if (r.agent === agent && typeof r.outcome === "string") {
+      last = r;
+      if (model !== undefined && (r.model ?? "") === model) withModel = r;
+    }
+  const when = (r: Record<string, unknown> | undefined) => (typeof r?.at === "string" ? Date.parse(r.at) : NaN);
+  const refused: SecondHeld | undefined = withModel?.modelRejected === true && when(withModel) + LIMIT_MS > now ? { why: "model" } : undefined;
+  const at = when(last);
+  if (!last || !Number.isFinite(at)) return refused;
   if (last.outcome === "auth" && at + AUTH_MS > now) return { why: "auth" };
-  if (last.outcome !== "limit") return undefined;
+  if (last.outcome !== "limit") return refused;
   const until = typeof last.resets === "string" ? Date.parse(last.resets) : NaN;
-  if (Number.isFinite(until) && until <= at + RESETS_MAX_MS) return until > now ? { why: "limit", resets: new Date(until).toISOString() } : undefined;
-  return at + LIMIT_MS > now ? { why: "limit" } : undefined;
+  if (Number.isFinite(until) && until <= at + RESETS_MAX_MS) return until > now ? { why: "limit", resets: new Date(until).toISOString() } : refused;
+  return at + LIMIT_MS > now ? { why: "limit" } : refused;
 }
 
 /** A reader as a person reads it: "Codex · gpt-6-astra · medium" (a model or an effort of the agent's own: left out). */
@@ -255,11 +263,11 @@ export interface SecondStatus extends SecondReader {
 
 export function secondStatus(tree: Tree, settings: Settings, env: Env, offered: boolean): SecondStatus {
   const s = secondReader(settings, tree.root);
-  const held = s.reader && s.mode !== "off" ? secondHeld(tree.root, env, s.reader.agent) : undefined;
+  const held = s.reader && s.mode !== "off" ? secondHeld(tree.root, env, s.reader) : undefined;
   return { ...s, first: firstReader(tree, settings), ...(held ? { held } : {}), ...(offered ? {} : { agents: secondChoices(tree, settings, env) }) };
 }
 
 /** The readers the person may choose from: the same as a document's (accepts.read.choices), as each can read now. */
 export function secondChoices(tree: Tree, settings: Settings, env: Env): ChoiceAgent[] {
-  return readChoices(tree, settings, env, settings.agent(tree.config).value, (agent) => secondHeld(tree.root, env, agent)).agents;
+  return readChoices(tree, settings, env, settings.agent(tree.config).value, (agent) => secondHeld(tree.root, env, { agent })).agents;
 }

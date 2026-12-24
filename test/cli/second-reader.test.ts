@@ -110,13 +110,44 @@ test("not able to read: the first reader reads and it is said — its limit met 
   const next = await w.run(["read", "B1", "--images", "1-2", "--question", "Křty Lhotáků", "--blind", "--json"]);
   assert.deepEqual(started().map((s) => s.name), ["claude"]);
   assert.deepEqual([next.json.second.ran, next.json.second.why], [false, "limit"]);
-  assert.equal(secondHeld(w.cwd, w.env, "codex", Date.parse(limit.resets) + 1), undefined);
+  assert.equal(secondHeld(w.cwd, w.env, { agent: "codex" }, Date.parse(limit.resets) + 1), undefined);
 
   // not here
   await w.ok(["agents", "second", "always", "--with", "grok"], HUMAN);
   const missing = await read("--blind");
   assert.match(missing.out, /není na tomto počítači nainstalovaný/u);
   assert.deepEqual(started().map((s) => s.name), ["claude"]);
+  w.cleanup();
+});
+
+test("its service refuses the model: the first reader reads, the settings say why, it is not tried again with that model for a while; another model is", opts, async () => {
+  const { w, started, read, journal } = await world();
+  await w.ok(["agents", "second", "always", "--with", "codex", "--model", "gpt-lhota", "--effort", "high"], HUMAN);
+  w.env.FAKE_CODEX = "The 'gpt-lhota' model is not supported when using Codex with a ChatGPT account.";
+  const met = await read("--blind");
+  assert.equal(met.code, 0, met.err);
+  assert.deepEqual(started().map((s) => s.name), ["codex", "claude"]);
+  assert.match(met.out, /nečetl: jeho služba model odmítla.*Čte první čtenář: Claude Code/u);
+  const [refused, instead] = journal().slice(-2);
+  assert.deepEqual([refused.outcome, refused.modelRejected, instead.instead.why], ["error", true, "model"]);
+  // said where it is set, and in what the Strom app reads
+  assert.match((await w.ok(["agents", "second"])).out, /jeho služba model odmítla/u);
+  assert.deepEqual((await w.ok(["agents", "second", "--json"])).json.secondReader.held, { why: "model" });
+  // not started again with it — also after another model of that agent read
+  const next = await w.run(["read", "B1", "--images", "1-2", "--question", "Křty Lhotáků", "--blind", "--json"]);
+  assert.deepEqual(started().map((s) => s.name), ["claude"]);
+  assert.deepEqual([next.json.second.ran, next.json.second.why], [false, "model"]);
+  const at = Date.parse(refused.at);
+  const lhota = { agent: "codex", model: "gpt-lhota" };
+  assert.deepEqual(secondHeld(w.cwd, w.env, lhota, at + 59 * 60_000), { why: "model" });
+  assert.equal(secondHeld(w.cwd, w.env, lhota, at + 61 * 60_000), undefined);
+  assert.equal(secondHeld(w.cwd, w.env, { agent: "codex" }), undefined, "the agent itself reads");
+  delete w.env.FAKE_CODEX;
+  await w.ok(["agents", "second", "always", "--model", "gpt-lhotka"], HUMAN);
+  assert.equal((await w.ok(["agents", "second", "--json"])).json.secondReader.held, undefined);
+  await read("--blind");
+  assert.deepEqual(started().map((s) => s.name), ["codex"]);
+  assert.deepEqual(secondHeld(w.cwd, w.env, lhota), { why: "model" });
   w.cleanup();
 });
 

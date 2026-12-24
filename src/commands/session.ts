@@ -851,7 +851,7 @@ register(
       const effort = text("effort")?.toLowerCase();
       const verify = text("verify")?.toLowerCase();
       const answer = (now: SecondReader, changed?: boolean) => {
-        const held = now.reader && now.mode !== "off" ? secondHeld(tree?.root ?? ctx.cwd, ctx.env, now.reader.agent) : undefined;
+        const held = now.reader && now.mode !== "off" ? secondHeld(tree?.root ?? ctx.cwd, ctx.env, now.reader) : undefined;
         return {
           text: lines(
             changed === false ? ui(lang, "ui.second.unchanged") : undefined,
