@@ -55,7 +55,7 @@ const refuseAgent = (ctx: Context, what: string) => {
 };
 
 /** The run of strom task review the agent asking works in: the task of its own open session, at work (none: undefined). */
-function ownRun(ctx: Context, tree: Tree): { run: Task; session: Session } | undefined {
+export function ownRun(ctx: Context, tree: Tree): { run: Task; session: Session } | undefined {
   if (!notThePerson(ctx)) return undefined;
   const session = currentSession(tree, ctx.env);
   const run = session?.task ? tree.get<Task>(session.task) : undefined;

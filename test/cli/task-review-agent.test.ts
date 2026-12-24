@@ -245,3 +245,176 @@ test("the person decides: one or two marked tasks begin no run by themselves, as
     w.cleanup();
   }
 });
+
+/** What a task says to a person: its state, wording, notes and mark (its times and undos aside). */
+const seen = (t: Task) => ({ state: t.state, what: t.what, notes: t.notes.map((n) => n.text), marked: !!t.review, result: t.result });
+const decided = async (w: World) => (await review(w)).decided as { undoable: number; items: { task: string; did: string; why: string; undo?: string; was?: string; into?: string }[] };
+const listed = async (w: World) => Object.fromEntries((await decided(w)).items.map((i) => [i.task, [i.did, !!i.undo, i.why]]));
+
+for (const first of ["reword", "keep"] as const)
+  for (const order of ["the merge undone first", "the merge undone last"] as const)
+    test(`a task ${first === "keep" ? "kept" : "reworded"} by the agent, another merged into it: both listed with their reasons, each undone on its own — ${order}`, opts, async () => {
+      const { w, ids } = await world(3);
+      try {
+        const [a, b] = ids as [string, string];
+        const was = { a: seen(task(w, a)), b: seen(task(w, b)) };
+        const agent = await session(w);
+        // a wording of more lines: its rest is a note, the merge's another — neither undo takes the other's
+        const say = first === "keep" ? ["keep"] : ["reword", "--text", "Křest Josefa v jiné rodině\nKniha svazek 2, od roku 1801"];
+        await w.ok(["task", "review", a, "--propose", say[0]!, "--why", "jiná rodina", ...say.slice(1)], agent);
+        const alone = seen(task(w, a));
+        await w.ok(["task", "review", b, "--propose", "merge", "--into", a, "--why", "táž kniha"], agent);
+        const did = first === "keep" ? "kept" : "reworded";
+        assert.deepEqual(await listed(w), { [a]: [did, true, "jiná rodina"], [b]: ["merged", true, "táž kniha"] });
+        const items = (await decided(w)).items;
+        assert.equal(items.find((i) => i.task === a)!.was, first === "reword" ? was.a.what : undefined);
+        const undo = (id: string) => w.ok(["task", "review", "--undo", items.find((i) => i.task === id)!.undo!]);
+        if (order === "the merge undone first") {
+          await undo(b);
+          assert.deepEqual([seen(task(w, a)), seen(task(w, b))], [alone, was.b], "only the merge is back");
+          assert.deepEqual(await listed(w), { [a]: [did, true, "jiná rodina"] });
+          await undo(a);
+        } else {
+          await undo(a);
+          const back = seen(task(w, a));
+          assert.deepEqual([back.what, back.marked, back.notes.length], [was.a.what, true, was.a.notes.length + 1], "the wording is back, the merge's note stays");
+          assert.equal(task(w, b).state, "dropped");
+          assert.deepEqual(await listed(w), { [b]: ["merged", true, "táž kniha"] });
+          await undo(b);
+        }
+        assert.deepEqual([seen(task(w, a)), seen(task(w, b))], [was.a, was.b]);
+        assert.deepEqual([task(w, a).review?.person, task(w, b).review?.person], [true, true], "both wait for the person");
+        assert.deepEqual([task(w, a).reviewDone, task(w, a).reviewNoted], [undefined, undefined]);
+        assert.deepEqual(await listed(w), {});
+      } finally {
+        w.cleanup();
+      }
+    });
+
+test("two tasks merged into one, then that one reworded: three decisions, undone in any order; the task changed since — none is offered", opts, async () => {
+  const { w, ids } = await world(4);
+  try {
+    const [a, b, c] = ids as [string, string, string];
+    const was = Object.fromEntries([a, b, c].map((id) => [id, seen(task(w, id))]));
+    const agent = await session(w);
+    await w.ok(["task", "review", b, "--propose", "merge", "--into", a, "--why", "táž kniha"], agent);
+    await w.ok(["task", "review", c, "--propose", "merge", "--into", a, "--why", "táž osoba"], agent);
+    await w.ok(["task", "review", a, "--propose", "reword", "--text", "Sňatek a křest", "--why", "obojí"], agent);
+    assert.deepEqual(await listed(w), { [a]: ["reworded", true, "obojí"], [b]: ["merged", true, "táž kniha"], [c]: ["merged", true, "táž osoba"] });
+    const undo = Object.fromEntries((await decided(w)).items.map((i) => [i.task, i.undo!]));
+    await w.ok(["task", "review", "--undo", undo[b]!]);
+    assert.equal(task(w, a).notes.length, was[a]!.notes.length + 1, "the other merge's note stays");
+    assert.equal(task(w, a).what, "Sňatek a křest");
+    await w.ok(["task", "review", "--undo", undo[a]!]);
+    assert.equal(task(w, a).notes.length, was[a]!.notes.length + 1, "the undone merge's note does not come back");
+    // the task changed by the person: the last merge can no longer be undone, and says so
+    const kept = task(w, a);
+    await w.ok(["task", "edit", a, "--where", "farnost Lhota, svazek 2"]);
+    assert.deepEqual(await listed(w), { [c]: ["merged", false, "táž osoba"] });
+    assert.match((await w.run(["task", "review", "--undo", undo[c]!, "--json"])).out, /review\.undo-late/u);
+    assert.deepEqual([task(w, c).state, task(w, a).notes.length], ["dropped", kept.notes.length]);
+    assert.deepEqual(seen(task(w, b)), was[b]);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("merged by the agent into a task the person decided on: the person's undo stays theirs, and the other way round", opts, async () => {
+  const { w, ids } = await world(4);
+  try {
+    const [a, b, c] = ids as [string, string, string];
+    const was = Object.fromEntries([a, b, c].map((id) => [id, seen(task(w, id))]));
+    const agent = await session(w);
+    const mine = (await w.ok(["task", "review", "--keep", a, "--json"])).json.undo as string;
+    await w.ok(["task", "review", b, "--propose", "merge", "--into", a, "--why", "táž kniha"], agent);
+    assert.deepEqual(await listed(w), { [b]: ["merged", true, "táž kniha"] });
+    await w.ok(["task", "review", "--undo", mine]);
+    assert.ok(task(w, a).review, "marked again, as before the person's word");
+    // the person decides on it again, after the merge
+    const drop = (await w.ok(["task", "review", "--drop", a, "--json"])).json.undo as string;
+    const undo = (await decided(w)).items.find((i) => i.task === b)!.undo!;
+    await w.ok(["task", "review", "--undo", undo]);
+    assert.deepEqual([task(w, a).state, task(w, a).droppedBy, task(w, b).state], ["dropped", "person", "open"]);
+    await w.ok(["task", "review", "--undo", drop]);
+    for (const id of [a, b, c]) assert.deepEqual(seen(task(w, id)), was[id], id);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("the person takes a merge and a rewording of its target at once: one undo takes both back, whatever their order", opts, async () => {
+  for (const flip of [false, true]) {
+    const { w, ids } = await world(3, { decide: "person" });
+    try {
+      const [a, b] = ids as [string, string];
+      const was = [seen(task(w, a)), seen(task(w, b))];
+      const agent = await session(w);
+      await w.ok(["task", "review", a, "--propose", "reword", "--text", "Sňatek a křest\nsvazek 2", "--why", "obojí"], agent);
+      await w.ok(["task", "review", b, "--propose", "merge", "--into", a, "--why", "táž kniha"], agent);
+      const undo = (await w.ok(["task", "review", "--apply", ...(flip ? [b, a] : [a, b]), "--json"])).json.undo as string;
+      assert.deepEqual([task(w, a).what, task(w, b).state], ["Sňatek a křest", "dropped"]);
+      await w.ok(["task", "review", "--undo", undo]);
+      assert.deepEqual([seen(task(w, a)), seen(task(w, b))], was, `flip ${flip}`);
+    } finally {
+      w.cleanup();
+    }
+  }
+});
+
+test("a merge written by strom 1.46 (the note as the target's own decision) stays undone on its own after a later decision", opts, async () => {
+  const { w, ids } = await world(3);
+  try {
+    const [a, b] = ids as [string, string];
+    const was = [seen(task(w, a)), seen(task(w, b))];
+    const agent = await session(w);
+    await w.ok(["task", "review", b, "--propose", "merge", "--into", a, "--why", "táž kniha"], agent);
+    // as 1.46 wrote it: the whole task before, in place of a decision of its own
+    const now = tree(w);
+    const { reviewNoted, ...rest } = now.get<Task>(a)!;
+    const [x] = reviewNoted!;
+    const before = structuredClone({ ...rest, notes: rest.notes.filter((n) => n.at !== x!.at) }) as unknown as Record<string, unknown>;
+    now.withTreeLock(() => now.putMany([{ ...rest, reviewDone: { undo: x!.undo, at: x!.at, did: "noted", before, by: "agent", why: "táž kniha" } }], [], { op: "task.review", targets: [a], summary: "as strom 1.46" }));
+    assert.deepEqual(await listed(w), { [b]: ["merged", true, "táž kniha"] });
+    await w.ok(["task", "review", a, "--propose", "keep", "--why", "má smysl"], agent);
+    assert.deepEqual(await listed(w), { [a]: ["kept", true, "má smysl"], [b]: ["merged", true, "táž kniha"] });
+    for (const i of (await decided(w)).items) await w.ok(["task", "review", "--undo", i.undo!]);
+    assert.deepEqual([seen(task(w, a)), seen(task(w, b))], was);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a marked task is given up in the review's session only through strom task review; the person and an ordinary session as before", opts, async () => {
+  const { w, ids } = await world(4);
+  try {
+    const [a, b, c] = ids as [string, string, string];
+    const drop = (id: string) => ["task", "drop", id, "--reason", "beze smyslu"];
+    const agent = await session(w);
+    const r = await w.run([...drop(a), "--json"], agent);
+    assert.notEqual(r.code, 0);
+    assert.match(r.out + r.err, /review\.drop/u);
+    assert.match(r.out + r.err, new RegExp(`strom task review ${a} --propose drop`, "u"));
+    assert.deepEqual([task(w, a).state, !!task(w, a).review], ["open", true]);
+    // nor many at once
+    for (const args of [["drop", a, "--reason", "beze smyslu"], ["restore", "--tasks-from", "-"]]) {
+      const many = await w.run(["task", "bulk", ...args, "--json"], { ...agent, stdin: `{"task": "${a}", "state": "dropped"}\n` });
+      assert.match(many.out + many.err, /review\.drop/u, args[0]);
+    }
+    assert.equal(task(w, a).state, "open");
+    // one that only waits for the person neither
+    await w.ok(["task", "review", b, "--propose", "drop", "--unsure", "--why", "nejisté"], agent);
+    assert.notEqual((await w.run(drop(b), agent)).code, 0);
+    // the person, while that session is open
+    await w.ok(drop(c));
+    assert.deepEqual([task(w, c).state, task(w, c).droppedBy], ["dropped", "person"]);
+    await w.ok(["session", "close", "--done", "přehodnoceno", "--next", "nic"], agent);
+    // an agent in a session of another task
+    const other = (await w.ok(["task", "add", "Projít matriku", "--level", "locate", "--where", "farnost Jinde", "--why", "jiná věc", "--done-when", "zápis", "--about", "P1"])).json;
+    const t = other?.task?.id ?? all(w).find((x) => x.what === "Projít matriku")!.id;
+    const s = (await w.ok(["session", "start", t, "--json"], { env: { AI_AGENT: "1" } })).json;
+    await w.ok(drop(a), { env: { AI_AGENT: "1", STROM_SESSION: s.session.id ?? s.session } });
+    assert.equal(task(w, a).state, "dropped");
+  } finally {
+    w.cleanup();
+  }
+});

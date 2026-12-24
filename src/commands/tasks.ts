@@ -6,8 +6,8 @@
 
 import { isSharedNumber } from "../core/sharednumber.ts";
 import { detectAgent } from "../core/which.ts";
-import { reviewListing } from "./taskreview.ts";
-import { openLikeDone } from "../core/taskreview.ts";
+import { ownRun, reviewListing } from "./taskreview.ts";
+import { openLikeDone, refuseDropPastReview } from "../core/taskreview.ts";
 import { agentBrowserAdvice, bookBrowserArchive, browserState } from "../core/browserhelp.ts";
 import { browserFix, browserFixWords, type BrowserFix } from "../core/browserfix.ts";
 import { lastTabOn } from "../core/chromehook.ts";
@@ -2445,6 +2445,7 @@ register(
       // the person's drop (their terminal, the Strom app's bridge), never an agent's nor a session's: a task of history
       // so dropped is not raised again (spec 171 O4)
       const person = !isAgent(ctx.env) && (!ctx.env.STROM_SESSION || ctx.env.STROM_FOR_APP === "1");
+      if (ownRun(ctx, tree)) refuseDropPastReview(tree.get<Task>(normId(args[0]!, "task")));
       const t = stateChange(tree, args[0]!, "dropped", person ? { droppedBy: "person" } : {}, String(opts.reason), "drop");
       return { text: written(tree), data: { task: t } };
     },

@@ -83,8 +83,23 @@ export interface ReviewDone {
   why?: string;
   into?: string;
   run?: string;
+  /** The task's `updated` when another decision wrote on it since (a merge into it, an undo of one): still as decided. */
+  asOf?: string;
 }
 
+/**
+ * What a merge of another task into this one wrote on it: beside the decision on the task itself (reviewDone), so neither
+ * is lost and each has its own undo.
+ */
+export interface ReviewNoted {
+  undo: string;
+  at: string;
+  /** The notes it added (their texts). */
+  notes: string[];
+  asOf?: string;
+}
+
+/** noted: a merge's note on the task it went into, as strom 1.46 wrote it (now ReviewNoted). */
 export type ReviewDid = "kept" | "dropped" | "reworded" | "merged" | "restored" | "noted";
 
 export const WHY_MAX = 300;
@@ -366,7 +381,7 @@ export function applyReviewMarks(tree: Tree): number {
           // dropped by the agent's own decision, and the agent still decides: back in the queue at once — one the person
           // dropped is only proposed back to them (spec 194 K6.3)
           if (agentDropped(t) && agentDecides(tree)) {
-            restored.push({ ...putBack(t), reviewDone: { undo: undoId(), at, did: "restored", before: snapshot(t), by: "agent", why }, updated: at });
+            restored.push(written(t, { ...putBack(t), reviewDone: { undo: undoId(), at, did: "restored", before: snapshot(t), by: "agent", why }, updated: at }));
             continue;
           }
           const next = withChange(t, m.change, { do: "restore", why, at });
@@ -584,10 +599,45 @@ export function dropReason(tree: Tree, t: Task): string {
 
 const undoId = () => `rv-${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`;
 
-/** The task as it was, kept for an undo (its own earlier undo aside). */
+/** The task as it was, kept for an undo (its earlier undo and the merges into it aside: they have undos of their own). */
 const snapshot = (t: Task): Record<string, unknown> => {
-  const { reviewDone: _d, ...rest } = t;
+  const { reviewDone: _d, reviewNoted: _n, ...rest } = t;
   return structuredClone(rest) as Record<string, unknown>;
+};
+
+/** The decision on the task itself and what merges into it wrote (one of strom 1.46, a decision "noted", among them). */
+function decisionsOn(t: Task): { own?: ReviewDone; noted: ReviewNoted[] } {
+  const d = t.reviewDone;
+  const noted = t.reviewNoted ?? [];
+  if (d?.did !== "noted") return { ...(d ? { own: d } : {}), noted };
+  return { noted: [{ undo: d.undo, at: d.at, notes: t.notes.filter((n) => n.at === d.at).map((n) => n.text), ...(d.asOf ? { asOf: d.asOf } : {}) }, ...noted] };
+}
+
+/** Whether the task is still as this decision left it (other decisions and their undos aside). */
+const unchanged = (t: Task, x: { at: string; asOf?: string }): boolean => t.updated === (x.asOf ?? x.at);
+
+/** The task written by a decision or an undo (`next.updated` set): the others on it that could be undone still can. */
+function written(was: Task, next: Task): Task {
+  const on = <T extends { at: string; asOf?: string }>(x: T): T => (unchanged(was, x) && !unchanged(next, x) ? { ...x, asOf: next.updated } : x);
+  const { own, noted } = decisionsOn(next);
+  const { reviewDone: _d, reviewNoted: _n, ...rest } = next;
+  return { ...rest, ...(own ? { reviewDone: on(own) } : {}), ...(noted.length ? { reviewNoted: noted.map(on) } : {}) };
+}
+
+/** The task's notes changed, in the state its own decision's undo brings back too: that undo neither loses nor returns one. */
+function withNotes(t: Task, change: (notes: Task["notes"]) => Task["notes"]): Task {
+  const own = decisionsOn(t).own;
+  return { ...t, notes: change(t.notes), ...(own ? { reviewDone: { ...own, before: { ...own.before, notes: change((own.before.notes ?? []) as Task["notes"]) } } } : {}) };
+}
+
+/** The notes without those a merge added. */
+const without = (notes: Task["notes"], x: ReviewNoted): Task["notes"] => {
+  const left = [...x.notes];
+  return notes.filter((n) => {
+    const i = n.at === x.at ? left.indexOf(n.text) : -1;
+    if (i >= 0) left.splice(i, 1);
+    return i < 0;
+  });
 };
 
 /** A dropped task open again, what its dropping wrote off it. */
@@ -696,8 +746,9 @@ export function decideReview(tree: Tree, o: { do: ReviewDo; tasks?: string[]; ex
         delete next.sent;
         delete next.awaits;
         const said = noted(phrase(tree.lang, "review.merged.note", { task: t.id, what: t.what }));
-        const otherNext: Task = { ...other, notes: [...other.notes, ...said], reviewDone: other.reviewDone?.undo === undo ? other.reviewDone : doneMark(other, "noted"), updated: at };
-        touched.set(into, otherNext);
+        // beside the decision on that task itself, never in its place: each stays listed and undone on its own
+        const own = withNotes(written(other, { ...other, updated: at }), (notes) => [...notes, ...said]);
+        touched.set(into, { ...own, reviewNoted: [...(own.reviewNoted ?? []), { undo, at, notes: said.map((n) => n.text) }] });
         did = "merged";
         break;
       }
@@ -711,7 +762,9 @@ export function decideReview(tree: Tree, o: { do: ReviewDo; tasks?: string[]; ex
     }
     if (agent) delete next.droppedBy;
     next.reviewDone = doneMark(t, did, into);
-    touched.set(id, next);
+    const { noted: merged } = decisionsOn(found);
+    if (merged.length) next.reviewNoted = merged;
+    touched.set(id, written(found, next));
     done.push({ task: id, did, ...(into ? { into } : {}) });
   }
   for (const t of touched.values()) out.push(t);
@@ -733,20 +786,32 @@ export function decideReview(tree: Tree, o: { do: ReviewDo; tasks?: string[]; ex
 /**
  * A decision on marked tasks undone (strom task review --undo, POST /review/undo): every task it wrote as it was before,
  * marks and proposals too — refused whole (review.undo-late) when any of them changed since. A decision of the agent's
- * undone: the task waits for the person with the agent's proposal, never decided by the agent again. Call inside the
- * tree's lock.
+ * undone: the task waits for the person with the agent's proposal, never decided by the agent again. Other decisions on
+ * the same tasks (a merge into one, the decision on the one merged into) stay, with their undos. Call inside the tree's
+ * lock.
  */
 export function undoReview(tree: Tree, undo: string, by: string, givenIn?: "app"): { tasks: string[]; rev: string } {
-  const tasks = tree.list<Task>("task").filter((t) => t.reviewDone?.undo === undo);
+  const of = (t: Task) => {
+    const { own, noted } = decisionsOn(t);
+    return { own: own?.undo === undo ? own : undefined, noted: noted.filter((x) => x.undo === undo) };
+  };
+  const tasks = tree.list<Task>("task").filter((t) => of(t).own || of(t).noted.length);
   if (!tasks.length) throw new UsageError(`no decision ${undo} to undo`, { code: "review.undo-none", hint: "strom task list --review" });
-  const late = tasks.filter((t) => t.updated !== t.reviewDone!.at);
+  const late = tasks.filter((t) => [of(t).own, ...of(t).noted].some((x) => x && !unchanged(t, x)));
   if (late.length)
     throw new UsageError(`${late.map((t) => t.id).join(", ")} changed since — the decision is not undone (each task: strom task wake T… for one dropped)`, { code: "review.undo-late", params: { tasks: late.map((t) => t.id).join(", ") } });
   // (the reason: a note the decision wrote goes with it — else the commit refuses a note removed)
   const at = now();
   const out = tasks.map((t) => {
-    const was = t.reviewDone!.before as unknown as Task;
-    return { ...was, ...(t.reviewDone!.by === "agent" && t.reviewDone!.did !== "noted" && was.review ? { review: { ...was.review, person: true } } : {}), updated: at };
+    const { noted } = of(t);
+    // the notes its merge added, out of the task and of the state its own decision's undo brings back
+    const { reviewNoted: _n, ...bare } = noted.reduce((x, n) => withNotes(x, (notes) => without(notes, n)), t);
+    const left = decisionsOn(t).noted.filter((x) => x.undo !== undo);
+    const own = decisionsOn(bare).own;
+    const { reviewDone: _d, ...rest } = bare;
+    const was = own?.undo === undo ? (own.before as unknown as Task) : { ...rest, ...(own ? { reviewDone: own } : {}) };
+    const person = own?.undo === undo && own.by === "agent" && was.review ? { review: { ...was.review, person: true } } : {};
+    return written(t, { ...was, ...person, ...(left.length ? { reviewNoted: left } : {}), updated: at });
   });
   writing.add(tree);
   try {
@@ -776,9 +841,9 @@ export interface ReviewDecidedItem extends Omit<ReviewItem, "state" | "created" 
 
 /** Whether undoReview takes it back now: the task not changed since, nor the one it was merged into (its note). */
 function undoable(tree: Tree, t: Task): boolean {
-  const same = (x: Task) => x.updated === x.reviewDone!.at;
-  const other = t.reviewDone!.into ? tree.get<Task>(t.reviewDone!.into) : undefined;
-  return same(t) && (other?.reviewDone?.undo !== t.reviewDone!.undo || same(other));
+  const d = t.reviewDone!;
+  const other = d.into ? tree.get<Task>(d.into) : undefined;
+  return unchanged(t, d) && (!other || decisionsOn(other).noted.every((x) => x.undo !== d.undo || unchanged(other, x)));
 }
 
 /** What the agent decided (each task's last decision, the agent's), the latest first, at most DECIDED_MAX. */
@@ -876,6 +941,15 @@ export function openLikeDone(tree: Tree, t: Task): Task[] {
 export const REVIEW_RUN_ORIGIN = "reconsider:";
 /** At most so many marked tasks one run looks at (the rest: the next run). */
 export const RUN_TASKS_MAX = 60;
+
+/**
+ * A marked task given up past strom task review by the agent of its run (strom task drop): refused — its drop would be in
+ * no list of the agent's decisions and would have no undo.
+ */
+export function refuseDropPastReview(t: Task | undefined): void {
+  if (t?.review && t.state !== "dropped" && t.state !== "done")
+    throw new UsageError(`${t.id} is to look at again: in this session it is given up only through strom task review`, { code: "review.drop", hint: `strom task review ${t.id} --propose drop --why "…"` });
+}
 
 export const isReviewRunTask = (t: Pick<Task, "origin"> | undefined): boolean => !!t && typeof t.origin === "string" && t.origin.startsWith(REVIEW_RUN_ORIGIN);
 export const reviewRunOf = (t: Pick<Task, "origin">): string | undefined => (isReviewRunTask(t) ? t.origin.slice(REVIEW_RUN_ORIGIN.length) : undefined);

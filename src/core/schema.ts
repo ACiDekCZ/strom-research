@@ -290,7 +290,8 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
       },
     },
     reviewKept: { t: "strings" },
-    reviewDone: { t: "object", of: { undo: S({ req: true, max: 64 }), at: S({ req: true, max: 40 }), did: S({ req: true, enum: ["kept", "dropped", "reworded", "merged", "restored", "noted"] }), before: { t: "any" }, by: S({ enum: ["agent"] }), why: S({ max: 300 }), into: S({ max: 40 }), run: S({ max: 64 }) } },
+    reviewDone: { t: "object", of: { undo: S({ req: true, max: 64 }), at: S({ req: true, max: 40 }), did: S({ req: true, enum: ["kept", "dropped", "reworded", "merged", "restored", "noted"] }), before: { t: "any" }, by: S({ enum: ["agent"] }), why: S({ max: 300 }), into: S({ max: 40 }), run: S({ max: 64 }), asOf: S({ max: 40 }) } },
+    reviewNoted: { t: "array", of: { undo: S({ req: true, max: 64 }), at: S({ req: true, max: 40 }), notes: { t: "strings" }, asOf: S({ max: 40 }) } },
     reviewDropped: { t: "array", of: { kind: S({ req: true, max: 20 }), ref: S({ req: true, max: 40 }), outcome: S({ max: 40 }) } },
     listAdded: { t: "refs", to: "person" },
     undone: {
