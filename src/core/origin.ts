@@ -36,6 +36,7 @@ import { factValue, factWords, ownerWords, plainName, sexWords, staleProposal } 
 import { whileDeciding } from "./proposalsettle.ts";
 import { deletedSource } from "./sourceretract.ts";
 import { alignCopies } from "./household.ts";
+import * as git from "./git.ts";
 import { nameStatusAfter } from "./namestatus.ts";
 
 export type FactPart = "date" | "place" | "value";
@@ -104,6 +105,43 @@ export function verdictOf<P extends string>(tree: Tree, origin: ValueOrigin<P> |
 /** The parts of a fact a change gives other values (an empty one: taken off; filling one in is a change too). */
 export function factChanges(e: Event, change: Partial<Record<FactPart, string | undefined>>): FactPart[] {
   return FACT_PARTS.filter((k) => change[k] !== undefined && (e[k] ?? "") !== (change[k] ?? "").trim());
+}
+
+/**
+ * Whether an agent's change of a fact of the user's only says more of it on a record (B091): a day or a place where the
+ * fact has none, nothing it has written otherwise, a cited record — written without a question, the fact the user's
+ * still. A part the fact ever had and has no more was taken off: that holds, the change is proposed as any other. So
+ * where the history does not tell.
+ */
+export function onlyFills(tree: Tree, owner: Person | Family, before: Event, change: Partial<Record<FactPart, string | undefined>>, cites: readonly Citation[]): boolean {
+  const changed = factChanges(before, change);
+  if (!changed.length || before.confirmed || !(before.date || before.place)) return false;
+  if (!cites.some((c) => recordSource(tree, c.source))) return false;
+  if (!changed.every((k) => k !== "value" && !before[k] && !!change[k]?.trim())) return false;
+  if (changed.some((k) => before.was?.parts.includes(k))) return false;
+  if (owner.events.some((e) => e.id !== before.id && e.kind === before.kind && e.retracted && changed.some((k) => !!e[k]))) return false;
+  const past = pastOf(tree, owner, before.id);
+  return !!past && !past.some((e) => changed.some((k) => !!e[k]));
+}
+
+/** A fact as every commit that wrote its owner had it — undefined where the history does not tell (none, or too long). */
+function pastOf(tree: Tree, owner: Person | Family, event: string): Event[] | undefined {
+  const file = `data/${owner.type === "person" ? "persons" : "families"}/${owner.id}.json`;
+  const r = git.runGit(tree.root, ["log", "--max-count=1001", "--format=%H", "--", file]);
+  const commits = r.status === 0 ? r.stdout.split("\n").map((x) => x.trim()).filter(Boolean) : [];
+  if (!commits.length || commits.length > 1000) return undefined;
+  const out: Event[] = [];
+  for (const text of git.showAtRevs(tree.root, file, commits)) {
+    // the commit that removed the file, or one of another form: nothing told of the fact there
+    if (text === undefined) return undefined;
+    try {
+      const e = (JSON.parse(text) as Person | Family).events?.find((x) => x.id === event);
+      if (e) out.push(e);
+    } catch {
+      return undefined;
+    }
+  }
+  return out;
 }
 
 // ── values changed: by the research on a record, by the person ────────────────────────────────────────────────────

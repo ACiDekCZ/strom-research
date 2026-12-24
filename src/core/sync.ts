@@ -2267,7 +2267,7 @@ export interface Received {
   client?: AppClient;
   /** How the user's transcripts count (`_STROM_TRANSCRIPTS`): lead unless the app says evidence. */
   transcripts: "lead" | "evidence";
-  /** Changes it brings against the research at `counted` (its head then). */
+  /** Changes it brings against the research at `counted` (its head then); once decided the ones written (writtenCount). */
   changes: number;
   counted: string;
   /**
@@ -2650,11 +2650,18 @@ function decide(root: string, r: Received, to: Partial<Received> & { state: Rece
   return done;
 }
 
+/**
+ * How many changes of a send are the research's now: neither kept, only said nor left to pick, nor skipped, nor a
+ * question open with the very same value already (`again`) — what the app says as written, in the answer to its POST
+ * and in /status alike.
+ */
+export const writtenCount = (changes: readonly Change[], skipped: number, again = 0): number => Math.max(0, changes.filter((c) => c.action !== "pick" && c.action !== "report").length - skipped - again);
+
 /** The send of this file was written into the research (as this sync's input), or it brought nothing it had not. */
 export function settleReceived(
   root: string,
   file: string,
-  to: ({ state: "written"; input: string } | { state: "nothing" }) & { kept?: number; notWritten?: NotWritten[]; skipped?: Skipped[]; media?: MediaWritten[]; retracted?: string[]; mediaSent?: MediaCarried; unwritten?: string[]; removed?: SyncRemoved[]; waiting?: string[] | undefined; keptByDecision?: string[] | undefined; missing?: string | undefined },
+  to: ({ state: "written"; input: string; changes: number } | { state: "nothing"; changes: 0 }) & { kept?: number; notWritten?: NotWritten[]; skipped?: Skipped[]; media?: MediaWritten[]; retracted?: string[]; mediaSent?: MediaCarried; unwritten?: string[]; removed?: SyncRemoved[]; waiting?: string[] | undefined; keptByDecision?: string[] | undefined; missing?: string | undefined },
   applied: Applied[] = [],
 ): void {
   const r = receivedOf(root, file);
@@ -4919,7 +4926,7 @@ function planned(
   // what later sends of this tree of the app wrote, which this copy may never have had: set back in it, a conflict
   const sentSince = after?.sentSince;
   // what earlier sends of it wrote that later ones changed, the copy has as the earlier ones left it
-  const sentBefore = after?.sentBefore;
+  const setBefore = after?.sentBefore;
   // a copy of the app linked to the research that carries few of its people — most of the research's gone, people
   // without its IDs in their place (found on Windows: the app's own copy of a tree it handed over, a person renamed —
   // the whole tree written again beside itself): refused, never taken as new people (the person may, --force). Against
@@ -4943,6 +4950,37 @@ function planned(
       });
   }
   const partial = !!base && incoming.persons.size < base.persons.size / 2;
+  // the one rule of the person's edits (B091): what they saw in the app and changed there is written at once — a record's
+  // value kept beside it with its source; a question only where the research wrote another value since, which the app
+  // never loaded. It holds for their own sync, of a file that says what the app was given and is not cut to a part of
+  // the tree; any other (an agent's, an older app's with nothing to stand on) as sync.edits says.
+  const seesEdits = !!base && !partial && tree.personWrites;
+  /**
+   * Whether the person had this value of the research before them: `same` finds it in a state of the app. The state of the
+   * research after an earlier send (an app that says no _STROM_SINCE) holds what the agents wrote before it as well, which
+   * the app never loaded: there it must be what it loaded (_STROM_HEAD), or what a send of that app wrote itself (`own`).
+   */
+  const saw = (same: (s: Snapshot) => boolean, own?: () => boolean): boolean => {
+    if (!seesEdits) return false;
+    if (!after || opts.atHead) return true;
+    const head = loaded();
+    return !!head && (same(head) || !!own?.());
+  };
+  /** The sends of this tree of the app the research wrote since the state its copy names (_STROM_HEAD). */
+  let ownSends0: Set<string> | undefined;
+  const ownSends = () => (ownSends0 ??= new Set(incoming.head ? sendsAfter(tree, incoming, 30).map((x) => x.input) : []));
+  const sawFact = (owner: string | undefined, o: SFact): boolean =>
+    saw(
+      (s) => !!owner && !!(owner.startsWith("F") ? s.families.find((x) => (x.xref ?? x.id) === owner)?.facts : s.persons.get(owner)?.facts)?.some((f) => (!o.id || !f.id || f.id === o.id) && factKey(f) === factKey(o)),
+      () => !!o.id && ownSends().has(sentBefore(tree, o.id)?.input ?? ""),
+    );
+  /** What becomes of the person's change of what a record says: written where they saw it, else as sync.edits says. */
+  const over = (seen: boolean): "conflict" | "user" => (seen ? "user" : edits);
+  /** …of a person's own (their name, sex, parents). */
+  const waitsFor = (person: string, fact: string, same: (value: string) => boolean): boolean =>
+    tree.list<Conflict>("conflict").some((x) => x.state === "open" && !x.retracted && !x.gone && !x.primary && x.fact === fact && x.subject[0] === person && x.claims[1]?.note === "the user's edit" && same(x.claims[1].value));
+  /** Whether a question of this very value waits for its answer: sent again it is nothing new, never the answer itself. */
+  const waits = (action: string): boolean => action === "conflict" || (action === "user" && edits !== "user" && !mirror);
   // people the user joined into one in the app (_STROM_MERGED): the ties of the one gone stand under them as they were
   if (base && !mirror && incoming.merged) joinedApart(incoming, base, incoming.merged);
   // the witnesses of a couple with no marriage (_STROM_WITNESSES): compared with who the research names at its bare one
@@ -5355,7 +5393,7 @@ function planned(
         if (other) {
           // the same person in another role: the user's edit when the research gave it so
           const given = was?.length && baseParts.some((x) => sameWho(x.part, base!, other.part, ours) && x.part.role === other.part.role);
-          const action = !given ? "pick" : recordBacked(tree, eventById(tree, o.id, owner.person ?? owner.family)) ? edits : "correct";
+          const action = !given ? "pick" : recordBacked(tree, eventById(tree, o.id, owner.person ?? owner.family)) ? over(sawFact(owner.person ?? owner.family, o)) : "correct";
           if (action !== "conflict" || !openClaim(tree, owner.person ?? owner.family, partText(p, incoming)))
             push({ kind: "fact.part", action, ...owner, fact: f, was: o, part: p, wasPart: other.part });
           continue;
@@ -5600,8 +5638,8 @@ function planned(
       if (!parts.length) return;
       const e = eventById(tree, o.id, owner.person ?? owner.family);
       if (!e || e.retracted) return;
-      const action = recordBacked(tree, e) ? edits : "correct";
-      if (action === "conflict" && openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? o.id : undefined)) return;
+      const action = recordBacked(tree, e) ? over(sawFact(owner.person ?? owner.family, o)) : "correct";
+      if (waits(action) && openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? o.id : undefined)) return;
       push({ kind: "fact.changed", action, ...owner, fact: f, was: o, cased: [...parts] });
     };
     // the facts of a main citation the research has not as the file has them (spec 095 K3.4): said, unless one comes new
@@ -5659,8 +5697,8 @@ function planned(
         const changed = Object.keys(fd).filter((d) => exact(fd[d]) !== exact(od[d]) && !(bd && exact(fd[d]) === exact(bd[d])));
         if (changed.length) {
           const added = changed.every((d) => !od[d]);
-          const action = added ? "add" : !was ? "pick" : recordBacked(tree, eventById(tree, o.id, owner.person ?? owner.family)) ? (mirror ? "user" : "conflict") : "correct";
-          if (action !== "conflict" || !openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? o.id : undefined)) push({ kind: "fact.detail", action, ...owner, fact: f, was: o });
+          const action = added ? "add" : !was ? "pick" : recordBacked(tree, eventById(tree, o.id, owner.person ?? owner.family)) ? (mirror || (bd && changed.every((d) => exact(od[d]) === exact(bd[d])) && sawFact(owner.person ?? owner.family, o)) ? "user" : "conflict") : "correct";
+          if (!waits(action) || !openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? o.id : undefined)) push({ kind: "fact.detail", action, ...owner, fact: f, was: o });
         }
         continue;
       }
@@ -5688,9 +5726,11 @@ function planned(
           const back = additionBack(f, less);
           if (!twin) used.add(factKey(less));
           // (another than it was given — an edit of it asked about, the research's own since: the user's to decide)
-          const other = !!twin && factKey(twin.given) !== factKey(less);
-          const action = other ? "conflict" : recordBacked(tree, eventById(tree, less.id, owner.person ?? owner.family)) && !back ? edits : "correct";
-          if (action !== "conflict" || !openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? less.id : undefined)) push({ kind: "fact.changed", action, ...owner, fact: f, was: less, off, ...(back ? { added: back } : {}) });
+          // …only something else of it changed since (the date): what was taken off is as they saw it, and goes
+          const seen = sawFact(owner.person ?? owner.family, { ...less, ...(twin ? twin.given : {}) });
+          const other = !!twin && factKey(twin.given) !== factKey(less) && !(seen && off.every((k) => exact(given![k]) === exact(less[k])));
+          const action = other ? "conflict" : recordBacked(tree, eventById(tree, less.id, owner.person ?? owner.family)) && !back ? over(seen) : "correct";
+          if (!waits(action) || !openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? less.id : undefined)) push({ kind: "fact.changed", action, ...owner, fact: f, was: less, off, ...(back ? { added: back } : {}) });
         }
         continue;
       }
@@ -5713,7 +5753,7 @@ function planned(
           used.add(factKey(sent));
           // set back to what an earlier send wrote (a copy kept from before, or the user's word: the same file), or
           // given a source of the user's since (found on Mac: a citation lost with the value kept): the user decides
-          const asked = sentBefore?.has(`${owned}|${k}`) ? "setBack" : newCites(tree, f, [sent], was.filter((b) => factKey(b) === k), sources, owner).length ? "cited" : undefined;
+          const asked = setBefore?.has(`${owned}|${k}`) ? "setBack" : newCites(tree, f, [sent], was.filter((b) => factKey(b) === k), sources, owner).length ? "cited" : undefined;
           if (!asked) push({ kind: "fact.changed", action: "report", kept: true, code: "sentSince", ...owner, fact: f, was: sent });
           else if (!openConflict(tree, owned, f, numbersFacts ? sent.id : undefined)) push({ kind: "fact.changed", action: "conflict", asked, ...owner, fact: f, was: sent });
           continue;
@@ -5761,6 +5801,12 @@ function planned(
         // the research changed or withdrew it since it was given: the user decides
         const now = twin?.mine ?? (plain ? free.filter((o) => !taken.has(o)) : our).find((o) => kindOf(o.kind) === kind);
         take(f, now);
+        // …to what the person says as well, only less exact, and nothing it took off: they agree, the more exact is written
+        if (now && seesEdits && addsTo(now, f) && (["date", "place", "value"] as const).every((k) => exact(now[k]) === exact(f[k]) || (!exact(now[k]) && !exact((twin?.given ?? before)?.[k])))) {
+          push({ kind: "fact.changed", action: recordBacked(tree, eventById(tree, now.id, owner.person ?? owner.family)) ? "refine" : "correct", ...owner, fact: f, was: now });
+          partsDiff(f, now);
+          continue;
+        }
         push({ kind: "fact.changed", action: now ? "conflict" : "add", ...owner, fact: f, ...(now ? { was: now } : {}) });
         continue;
       }
@@ -5773,11 +5819,11 @@ function planned(
         continue;
       }
       const back = recordBacked(tree, e) && additionBack(f, mine);
-      const action = recordBacked(tree, e) && !back ? edits : "correct";
+      const action = recordBacked(tree, e) && !back ? over(sawFact(owner.person ?? owner.family, mine)) : "correct";
       // the user's edit in place of the record's fact takes the people the file names with it
       if (action !== "user") partsDiff(f, mine);
       // asked already: the conflict of this very edit is open
-      if (action === "conflict" && openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? mine.id : undefined)) continue;
+      if (waits(action) && openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? mine.id : undefined)) continue;
       push({ kind: "fact.changed", action, ...owner, fact: f, was: mine, ...(back ? { added: back } : {}) });
       if (action !== "conflict") for (const s of joinedCites(f, mine)) push({ kind: "fact.uncite", action: "user", ...owner, fact: f, was: mine, sourceId: s });
     }
@@ -6146,7 +6192,7 @@ function planned(
   const both = userRenamed && !renamed;
   if (renamed || both) {
     const shown = primaryName(tree.get<Person>(id)!);
-    push({ kind: "name.changed", action: renamed && !nameBacked(tree, shown) ? "correct" : edits === "user" ? "user" : "conflict", person: id, name, text: now, wasName: mine });
+    push({ kind: "name.changed", action: renamed && !nameBacked(tree, shown) ? "correct" : over(renamed && !waitsFor(id, "NAME", (v) => nameKey(v) === nameKey(now)) && saw((s) => nameKey(s.persons.get(id)?.names[0] ?? "") === nameKey(mine!))), person: id, name, text: now, wasName: mine });
   }
   const theirMarried = new Set(p.married ?? []);
   // a name the research took back (strom name retract) is no name of the user's: an older copy still has it
@@ -6188,7 +6234,7 @@ function planned(
       // taken off: the person's "keep" holds for this copy; one the window that sends never loaded is asked about
       if (!theirs && !mirror && titleKept(id, part)) continue;
       const since = exact(mine) !== exact(given);
-      action = !mine && !since ? "add" : since || nameBacked(tree, primaryName(tree.get<Person>(id)!)) ? (edits === "user" ? "user" : "conflict") : !theirs && !mirror && says("titles") && exact(loaded()?.persons.get(id)?.titles?.[part] ?? "") !== exact(mine) ? "conflict" : "correct";
+      action = !mine && !since ? "add" : since || nameBacked(tree, primaryName(tree.get<Person>(id)!)) ? over(!since && (!!theirs || !says("titles") || exact(loaded()?.persons.get(id)?.titles?.[part] ?? "") === exact(mine)) && saw((s) => exact(s.persons.get(id)?.titles?.[part] ?? "") === exact(mine))) : !theirs && !mirror && says("titles") && exact(loaded()?.persons.get(id)?.titles?.[part] ?? "") !== exact(mine) ? "conflict" : "correct";
     } else {
       if (!theirs) continue;
       action = mine ? "pick" : "add";
@@ -6215,7 +6261,7 @@ function planned(
     // unknown is exact guessed nothing (U01-d): a sex set there for the research's unknown is an edit like M → U, a
     // correction where no record gives the person's facts, the user's to decide where one does
     const overGuess = mySex === "U" && guessed !== undefined && !incoming.sexU;
-    push({ kind: "sex.changed", action: b ? (edits === "user" ? "user" : backed || since || overGuess ? "conflict" : "correct") : "report", person: id, name, text: p.sex });
+    push({ kind: "sex.changed", action: b ? (backed || since || overGuess || edits === "user" ? over(!since && !overGuess && !waitsFor(id, "SEX", (v) => v === p.sex) && saw((s) => (s.persons.get(id)?.sex ?? "U") === mySex)) : "correct") : "report", person: id, name, text: p.sex });
   }
   // the notes the research took back or corrected since are words it said: an older copy's, no new note of the user's
   notesDiff({ person: id, name }, p.notes, [o.said, b?.said ?? "", ...stillThere(earlierNoteTexts(tree.get<Person>(id)), b ?? {}, base ? hadThen(id) : undefined)], o.facts, tree.get<Person>(id)?.notes, base ? (b?.notes ?? []) : undefined, p.said);
@@ -6844,7 +6890,18 @@ function planned(
   const moved = new Set<string>();
   const movable = (child: string, family: string | undefined, relation: string | undefined, partners: string[]) => {
     const x = bornElsewhere(child, family, relation);
-    return x && ((x.partners.length === 1 && partners.length === 2 && partners.includes(x.partners[0]!)) || givenBack(child, family, x, partners)) ? x : undefined;
+    return x && ((x.partners.length === 1 && partners.length === 2 && partners.includes(x.partners[0]!)) || givenBack(child, family, x, partners) || otherParents(child, x, partners)) ? x : undefined;
+  };
+  /**
+   * Whether the person gave the child these parents in the app in place of the research's, having seen them there (B091):
+   * the file has the child with the research's parents no more, the app was given them so. The child goes to the family
+   * given, the family they leave stays with its people and its records.
+   */
+  const otherParents = (child: string, now: Family, partners: string[]): boolean => {
+    if (!partners.length || kidsOfParents.get(famKey(now.partners))?.has(child) || onlyGone(child, partners) || waitsFor(child, "FAMC", (v) => v === parentsText(tree, incoming, partners))) return false;
+    const had = (s: Snapshot) => s.families.some((f) => famKey(f.partners.map(idOf)) === famKey(now.partners) && f.children.some((c) => idOf(c) === child && !f.relations?.[c] && !f.relationsBy?.[c]));
+    if (!had(base ?? incoming) || !saw(had, () => ownSends().size > 0 && tree.list<SyncInput>("input").some((i) => ownSends().has(i.id) && !i.sync?.undone && !!i.sync?.applied.some((a) => a.id === now.id && (a.do === "family.add" || a.do === "child.add" || a.do === "child.move"))))) return false;
+    return !closesCircle(tree, partners.filter((p) => !p.startsWith("x:")), child);
   };
   /**
    * Whether the child went from this family to where it is by the user's word (their parents taken in the question), and
@@ -6961,16 +7018,21 @@ function planned(
       const elsewhere = kids.filter((c) => !home.includes(c) && bornElsewhere(c, undefined, rel(c)) && !moves.some(([m]) => m === c));
       for (const c of elsewhere) parentsConflict(c, partners, undefined);
       const rest = kids.filter((c) => !home.includes(c) && !elsewhere.includes(c) && !moves.some(([m]) => m === c));
+      // (these very parents' family of the research, split in the file: the children moved to it, never to one made anew)
+      const split = partners.length === 2 ? [...ourFamilies.values()].find((x) => famKey(x.partners) === famKey(partners)) : undefined;
       const move = () => {
         for (const [c, x] of moves) {
           moved.add(`${x.id}|${c}`);
-          push({ kind: "child.moved", action: "add", family: x.id, partners, child: c, person: c, name: incoming.persons.get(fileKey(c))?.names[0] ?? c });
+          push({ kind: "child.moved", action: "add", family: x.id, partners, child: c, person: c, name: incoming.persons.get(fileKey(c))?.names[0] ?? c, ...(split ? { text: split.id } : {}) });
         }
       };
       // one parent and none of their children left: nothing of a family to write — unless it is one partner married to
       // somebody unknown (the Strom app's beta.55: a "?" with no child), something of a couple said of it
       const alone = partners.length === 1 && !kids.length && !!(f.union || f.facts.length || f.cites?.length || f.notes?.length);
-      if ((partners.length < 2 || home.length) && !rest.length && !alone) continue;
+      if ((partners.length < 2 || home.length || split) && !rest.length && !alone) {
+        if (split) move();
+        if (split || !moves.length) continue;
+      }
       // a couple deleted in the research or in another window, this one only having it from before: the deletion stands
       if (!mirror && !moves.length && stale(partners, f) && deletedCouple(partners)) {
         push({ kind: "family.new", action: "report", kept: true, partners, text: "" });
@@ -7408,6 +7470,10 @@ function afterSends(tree: Tree, incoming: Snapshot): { base: Snapshot | undefine
     return (r.status === 0 ? r.stdout.split("\n") : []).map((f) => /^data\/persons\/(.+)\.json$/.exec(f.trim())?.[1]).filter((id): id is string => !!id && incoming.persons.has(id));
   });
   const only = new Set(of.flat());
+  const couples = commits.map((c) => {
+    const r = git.runGit(tree.root, ["diff-tree", "--no-commit-id", "--name-only", "-r", `${c}^`, c, "--", "data/families"]);
+    return (r.status === 0 ? r.stdout.split("\n") : []).map((f) => /^data\/families\/(.+)\.json$/.exec(f.trim())?.[1]).filter((id): id is string => !!id);
+  });
   const part = new Map<string, Snapshot | undefined>();
   const partAt = (rev: string) => {
     if (!part.has(rev)) {
@@ -7419,7 +7485,7 @@ function afterSends(tree: Tree, incoming: Snapshot): { base: Snapshot | undefine
   const keysOf = (facts: SFact[] | undefined, kind: string) => (facts ?? []).filter((f) => kindOf(f.kind) === kind).map(factKey).sort().join("\n");
   /** What a state has of a person's facts that the one before lacks (the owner's ID | the fact's key), and where (ID | kind). */
   const wrote = (before: Snapshot, after: Snapshot) => {
-    const out: { id: string; kind: string; key?: string; family?: true }[] = [];
+    const out: { id: string; kind: string; key?: string; family?: true; fact?: SFact }[] = [];
     for (const [id, p] of after.persons) {
       const was = before.persons.get(id);
       if (!was) {
@@ -7433,11 +7499,38 @@ function afterSends(tree: Tree, incoming: Snapshot): { base: Snapshot | undefine
       const was = before.families.find((x) => x.xref === f.xref);
       if (!was || !f.xref) continue;
       const known = new Set(was.facts.map(factKey));
-      for (const x of f.facts) if (!known.has(factKey(x))) out.push({ id: f.xref, kind: kindOf(x.kind), key: factKey(x), family: true });
+      for (const x of f.facts) if (!known.has(factKey(x))) out.push({ id: f.xref, kind: kindOf(x.kind), key: factKey(x), family: true, fact: x });
     }
     return out;
   };
-  const keys = (ws: ReturnType<typeof wrote>) => new Set(ws.filter((w) => w.key).map((w) => `${w.id}|${w.key}`));
+  // between two sends the research works on: what it wrote is no send's, and nothing of the user's is left unwritten by
+  // it (found on Mac: twelve facts of the agents said as "sent since from another window")
+  const couplesAt = (rev: string, ids: string[]) => {
+    const out = new Map<string, Event[]>();
+    for (const [file, text] of git.showFiles(tree.root, rev, ids.map((id) => `data/families/${id}.json`))) if (text) out.set(/([^/]+)\.json$/.exec(file)![1]!, (JSON.parse(text) as Family).events ?? []);
+    return out;
+  };
+  const says = (e: Pick<Event, "kind" | "date" | "place" | "value"> | undefined) => (e ? [kindOf(e.kind), e.date ?? "", e.place ?? "", e.value ?? ""].join("|") : "");
+  /** The facts of these the sends after the `from`-th wrote themselves (the owner's ID | the fact's key). */
+  const keys = (ws: ReturnType<typeof wrote>, from = 0) => {
+    const own = new Set<string>();
+    const ofCouples = new Set<string>();
+    for (let i = from; i <= last; i++) {
+      const c = commits[i]!;
+      if (of[i]!.length) {
+        const [before, after] = [partAt(`${c}^`), partAt(c)];
+        if (before && after) for (const w of wrote(before, after)) if (w.key) own.add(`${w.id}|${w.key}`);
+      }
+      if (couples[i]!.length) {
+        const [before, after] = [couplesAt(`${c}^`, couples[i]!), couplesAt(c, couples[i]!)];
+        for (const [id, events] of after) for (const e of events) {
+          // as the last send left it still: changed by the research in between, it is the research's
+          if (says(e) !== says(before.get(id)?.find((x) => x.id === e.id)) && says(e) === says(couplesAt(commits[last]!, [id]).get(id)?.find((x) => x.id === e.id))) ofCouples.add(`${id}|${e.id}`);
+        }
+      }
+    }
+    return new Set(ws.filter((w) => w.key && (w.family ? ofCouples.has(`${w.id}|${w.fact!.id ?? w.fact!.eid}`) : own.has(`${w.id}|${w.key}`))).map((w) => `${w.id}|${w.key}`));
+  };
   // from the newest send back: the last one whose values the copy has where it wrote (a person it brought, by its ID) —
   // a value it was given as well is no sign (a send that set one back: found on Mac, an occupation)
   const start = partAt(head);
@@ -7454,7 +7547,7 @@ function afterSends(tree: Tree, incoming: Snapshot): { base: Snapshot | undefine
     const base = snapshotAt(tree, commits[i]!);
     if (i === last || !base) return { base };
     const [given, now] = [snapshotAt(tree, head), snapshotAt(tree, commits[last]!)];
-    return { base, ...(now ? { sentSince: keys(wrote(base, now)) } : {}), ...(given ? { sentBefore: keys(wrote(given, base)) } : {}) };
+    return { base, ...(now ? { sentSince: keys(wrote(base, now), i + 1) } : {}), ...(given ? { sentBefore: keys(wrote(given, base)) } : {}) };
   }
   const [given, sent] = [snapshotAt(tree, head), snapshotAt(tree, commits[last]!)];
   if (!given || !sent) return { base: sent ?? given };
@@ -8340,6 +8433,9 @@ function newCites(tree: Tree, f: SFact, ours: SFact[], given: SFact[], sources: 
   const events = ours.map((o) => (o.id ? eventById(tree, o.id, owner.person ?? owner.family) : undefined)).filter((e): e is Event => !!e);
   if (!events.length) return [];
   const has = new Set([...events.flatMap((e) => e.citations.map((c) => c.source)), ...given.flatMap((g) => (g.cites ?? []).map((c) => c.source))]);
+  // the records of the fact the user's went in the place of (the copy names that one still): they stay with it (B091)
+  const before = f.eid && !events.some((e) => e.id === f.eid) ? eventById(tree, f.eid, owner.person ?? owner.family) : undefined;
+  if (before?.retracted) for (const c of before.citations) has.add(c.source);
   // a couple: the Strom app keeps one list of the union's sources and gives them back under its marriage (its 3.9) —
   // what the family itself cites (the couple, a child's parents) is no news there
   // (a source the user took off a fact of it is cited there no more: cited again, it is news — 1223 N6)
@@ -9802,7 +9898,7 @@ export function applySync(
   source: Source,
   only?: Set<number>,
   guard: SyncGuard = { decidePerson: false },
-): { applied: Applied[]; changes: number; skipped: Skipped[]; asked?: string[]; proposed?: SyncProposal[]; retracted?: string[] } {
+): { applied: Applied[]; changes: number; skipped: Skipped[]; again?: number; asked?: string[]; proposed?: SyncProposal[]; retracted?: string[] } {
   const applied: Applied[] = [];
   const knowsSaid = saidBefore(tree, incoming);
   if (knowsSaid) SAID_BEFORE.set(applied, knowsSaid);
@@ -10353,8 +10449,11 @@ export function applySync(
             retractEvent(tree, mine.id, `the user's edit wins: ${reason}`);
             applied.push({ do: "event.retract", id: mine.id, before: mine.status });
             if (bare(c.fact)) break;
-            // the user's word: no record makes it probable — unless it is their reading of one, which counts
-            const citations = c.fact.mark ? [...citeFrom(c.fact.mark, c.fact.kind), ...theirs] : theirs.length ? theirs : [cite(c.fact.kind)];
+            // the user's word: no record makes it probable — unless it is their reading of one, which counts. The records
+            // of the fact it replaces say that one's value, not theirs: they stay with it (B091); a source the user gave
+            // it themselves goes with it
+            const given = theirs.filter((x) => !mine.citations.some((y) => y.source === x.source));
+            const citations = c.fact.mark ? [...citeFrom(c.fact.mark, c.fact.kind), ...given] : given.length ? given : [cite(c.fact.kind)];
             const gr = graded(citations, c.fact);
             const note = newNote(c.fact, gr ? gradeNote(gr) : undefined);
             const { event } = addEvent(tree, owner, { ...fields(c.fact), status: gr ? gr.grade.status : citations.some((x) => reading(x.source)) ? "probable" : "possible", ...(note ? { note } : {}), citations: mainFrom(citations, c.fact), origin: originFrom(c.fact.mark, "fact") });
@@ -11571,6 +11670,36 @@ export function applySync(
     );
     applied.push({ do: "task.add", id: t.id });
   }
+  // a question of the user's edit from before, of what they have changed again and is written now: what they meant last
+  // answers it (B091) — never one of a window that did not know it, nor of an agent's proposal
+  if (person) {
+    // what it asked was in the state the window loaded, or in what it stands on
+    const told = (x: Conflict): boolean => {
+      if (!knowsSaid || knowsSaid(x)) return true;
+      const then = incoming.head ? git.showFile(tree.root, incoming.head, `data/conflicts/${x.id}.json`) : undefined;
+      if (!then) return false;
+      const was = JSON.parse(then) as Conflict;
+      return was.state === "open" && was.claims[1]?.value === x.claims[1]?.value;
+    };
+    const wrote = (id: string | undefined, ...does: Applied["do"][]) => !!id && applied.some((a) => a.id === id && does.includes(a.do));
+    const answered = (x: Conflict): boolean =>
+      plan.changes.some((c) => {
+        if (!taken(c) || c.action === "conflict" || c.action === "report") return false;
+        if (c.kind === "fact.changed" || c.kind === "fact.differs") return !!x.edit && x.edit.event === c.was?.id && wrote(c.was?.id, "event.edit", "event.retract");
+        const p = who(c.child ?? c.person);
+        if (!p || x.subject[0] !== p) return false;
+        if (c.kind === "name.changed") return x.fact === "NAME" && !x.primary && wrote(p, "name.edit", "name.add");
+        if (c.kind === "name.title") return x.fact === titleTag(c.title!.part);
+        if (c.kind === "sex.changed") return x.fact === "SEX" && wrote(p, "sex.edit");
+        return c.kind === "child.moved" && x.fact === "FAMC" && !!x.parents && applied.some((a) => a.do === "child.move" && a.before?.toString().includes(`"child":"${p}"`));
+      });
+    for (const x of tree.list<Conflict>("conflict")) {
+      if (x.state !== "open" || x.retracted || x.gone || x.older || x.proposal || x.claims[1]?.note !== "the user's edit") continue;
+      if (applied.some((a) => a.id === x.id) || !answered(x) || !told(x)) continue;
+      update<Conflict>(tree, x.id, "conflict", (o) => ({ ...o, state: "resolved", resolution: ui(tree.lang, "ui.conflict.changedAgain") }), { op: "conflict.resolve", summary: `${x.id} resolved: changed again in the Strom app since`, reason });
+      applied.push({ do: "conflict.close", id: x.id });
+    }
+  }
   // the groups of a surname's forms and the rejections the user decided in the app (quality/surnames.json)
   for (const c of plan.changes.filter((x) => x.surname && taken(x))) {
     const r = applySurnameChange(tree, c.surname!, reason);
@@ -11687,7 +11816,8 @@ export function applySync(
     }
   }
   // what became a proposal is no change written
-  return { applied, changes: changes - skipped.length - new Set(proposed.map((x) => x.n)).size, skipped, ...(asked.length ? { asked } : {}), ...(proposed.length ? { proposed } : {}), ...(retracted.length ? { retracted } : {}) };
+  const again = ASKED_AGAIN.get(applied)?.size ?? 0;
+  return { applied, changes: Math.max(0, changes - skipped.length - new Set(proposed.map((x) => x.n)).size - again), ...(again ? { again } : {}), skipped, ...(asked.length ? { asked } : {}), ...(proposed.length ? { proposed } : {}), ...(retracted.length ? { retracted } : {}) };
 }
 
 /** Where a task to check a reading of a document confirmed in the app comes from (one per person and its sources). */
@@ -12393,6 +12523,8 @@ function askedBySend(tree: Tree, x: Conflict): string | undefined {
   return input ? receivedAll(tree.root).find((r) => r.input === input)?.intake : undefined;
 }
 
+/** The questions a sync would have asked again, open with the very same value already: nothing written by it. */
+const ASKED_AGAIN = new WeakMap<Applied[], Set<string>>();
 /** Whether the window a sync comes from knows what the user said in an open question (applySync): by the sync's list of what it wrote. */
 const SAID_BEFORE = new WeakMap<Applied[], (open: Conflict) => boolean>();
 /**
@@ -12453,7 +12585,10 @@ function conflictOfEdit(tree: Tree, applied: Applied[], owner: string, fact: str
     .list<Conflict>("conflict")
     .filter((x) => x.state === "open" && x.fact === fact && !!x.primary === !!primary && (x.older?.slot ?? "") === (older?.slot ?? "") && sameGone(x.gone, gone) && x.subject[0] === owner && x.claims.length === 2 && x.claims[0]!.note === ours!.note && x.claims[0]!.value === ours!.value && x.claims[1]!.note === theirs!.note);
   const same = all.find((x) => x.claims[1]!.value === theirs!.value);
-  if (same) return { open: same.id };
+  if (same) {
+    ASKED_AGAIN.set(applied, (ASKED_AGAIN.get(applied) ?? new Set<string>()).add(same.id));
+    return { open: same.id };
+  }
   // another value of the user's: the edit of the window that said the one waiting goes in its place; of a window that
   // never had that one, a question of its own beside it — no value of the user's is ever written over unseen (1222 A7)
   const knows = SAID_BEFORE.get(applied);
