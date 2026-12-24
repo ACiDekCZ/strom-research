@@ -72,7 +72,8 @@ test("strom read of one image started several times at once: each reader its own
     await w.ok(["media", "view", "B1:1"]);
     const n = 10;
     const runs = await Promise.all(Array.from({ length: n }, () => strom(w, ["read", "B1:1", "--whole", "--question", "Křest Jana Nováka (Ткач)", "--agent", "script", "--json"])));
-    for (const r of runs) assert.equal(r.code, 0, r.err);
+    // with --json the reason of a failure is on stdout
+    for (const r of runs) assert.equal(r.code, 0, `${r.err}\n${r.out.slice(0, 2000)}`);
     const stems = runs.map((r) => JSON.parse(r.out).reading as string);
     assert.equal(new Set(stems).size, n, `each reading its own stem: ${stems.join(", ")}`);
     // each reader's report holds what its own reader wrote, once
