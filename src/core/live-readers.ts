@@ -17,6 +17,7 @@ import { compareEntry } from "./readcompare.ts";
 import { entryImages, owedReadings, readingsSeen, type ReadingsSeen } from "./secondowed.ts";
 import { AGENTS } from "./which.ts";
 import type { Tree } from "./tree.ts";
+import { ofOne } from "./remembered.ts";
 
 /** A source of more images: only those it cites (its entry's own parts), and `more`. */
 export const READERS_IMAGES = 200;
@@ -66,6 +67,7 @@ const stampOf = (file: string): string => {
 
 /** The readings of a research by image, kept until its commit, its reports or its record of the readers change. */
 let kept: { key: string; seen: ReadingsSeen } | undefined;
+ofOne(() => (kept = undefined));
 function seenOf(tree: Tree, head: string): ReadingsSeen {
   const key = [tree.root, head, stampOf(path.join(tree.root, "notes", "readings")), stampOf(path.join(metricsDir(tree.root), "readers.jsonl"))].join("\n");
   if (kept?.key !== key) kept = { key, seen: readingsSeen(tree) };

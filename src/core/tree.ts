@@ -33,6 +33,7 @@ import type { Env } from "./paths.ts";
 import { lastBackup } from "./backup.ts";
 import { diskVersion } from "./self.ts";
 import { compareVersions } from "./semver.ts";
+import { ofFolder } from "./remembered.ts";
 
 export const TREE_FILE = "strom.json";
 /** The code of a write refused because the research is sealed on another computer (CLI, the bridge: 409). */
@@ -1319,7 +1320,7 @@ export function sourceWrites(tree: Tree): Op[] {
  * written again once committed, so a process that reads the history again and again (the bridge, after every commit)
  * reads only the logs that are new or grew.
  */
-const opsRead = new Map<string, { size: number; mtimeNs: bigint; ops: Op[] }>();
+const opsRead = ofFolder(new Map<string, { size: number; mtimeNs: bigint; ops: Op[] }>());
 
 export function opsOfFile(file: string): Op[] {
   let st: fs.BigIntStats;

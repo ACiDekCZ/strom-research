@@ -18,6 +18,7 @@ import { waitingOnGit } from "./gitwait.ts";
 import { gitRefusedWhere, gitRefusedWords, gitUnwritable, refusedCode, writeRefusal } from "./writable.ts";
 import { gitAtWork } from "./gitprocs.ts";
 import { sleepSync } from "./lock.ts";
+import { ofFolder } from "./remembered.ts";
 
 export interface GitResult {
   status: number;
@@ -478,7 +479,7 @@ export function ownGitDir(env: Env): string {
   return path.join(env.LOCALAPPDATA ?? path.join(userHome(env), "AppData", "Local"), "Programs", "Strom", "git");
 }
 
-const programs = new Map<string, string | undefined>();
+const programs = ofFolder(new Map<string, string | undefined>());
 
 /**
  * Where git is: STROM_GIT; strom's own (Windows); on PATH; where Git for
@@ -583,7 +584,7 @@ export interface HeadInfo {
  * strom writes under the lock, and what this process wrote since it knows itself. Forgotten as the lock is taken
  * (resetCache) and at a commit.
  */
-const statusHeld = new Map<string, { pathspec: string[]; items: string[] }>();
+const statusHeld = ofFolder(new Map<string, { pathspec: string[]; items: string[] }>());
 
 /** What git status said under the lock (porcelain v1, -z, every untracked file) of these folders, if it covered them. */
 export function heldStatus(dir: string, folders: string[]): string[] | undefined {
@@ -602,7 +603,7 @@ export function heldStatus(dir: string, folders: string[]): string[] | undefined
 }
 
 // HEAD only changes when strom commits, so it is read once per command.
-const headCache = new Map<string, HeadInfo | null>();
+const headCache = ofFolder(new Map<string, HeadInfo | null>());
 
 /**
  * Forget cached git state (when a tree is reopened; everything after git was installed). At the start of a command

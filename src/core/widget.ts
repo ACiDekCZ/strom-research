@@ -35,6 +35,7 @@ import { scopes } from "./directions.ts";
 import { humanTask } from "../cli/human.ts";
 import { ui } from "../cli/ui.ts";
 import type { Person } from "./model.ts";
+import { ofFolder } from "./remembered.ts";
 
 /** The version of the files' shape the widget reads (a newer one: the widget asks for its own update). */
 export const WIDGET_SCHEMA = 1;
@@ -189,7 +190,7 @@ export function waitingUrl(tree: string): string {
 // ── names out of a text ─────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The stems of every name of the tree's people, folded: a word is a name when it is one of them and a few letters more. */
-const stemsKept = new Map<string, { at: string; stems: Set<string> }>();
+const stemsKept = ofFolder(new Map<string, { at: string; stems: Set<string> }>());
 const MIN_STEM = 3;
 const MAX_ENDING = 4;
 

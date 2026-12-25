@@ -9,6 +9,7 @@
 import type { Env } from "./paths.ts";
 import { runGitLater } from "./git.ts";
 import { Tree } from "./tree.ts";
+import { ofFolder } from "./remembered.ts";
 
 /** At most so many IDs of each kind are said (the count is all of them). */
 export const RECENT_IDS = 50;
@@ -107,11 +108,11 @@ async function recentWorkedOut(root: string, env: Env, hours: number, now: numbe
   return { recent, leaves: times.length && Number.isFinite(oldest) ? oldest * 1000 + hours * 3_600_000 : Infinity };
 }
 
-const kept = new Map<string, { value?: Recent; leaves?: number; asking?: boolean }>();
+const kept = ofFolder(new Map<string, { value?: Recent; leaves?: number; asking?: boolean }>());
 /** What the bridge before this one had worked out last (recentTakeOver), taken only while it holds for the commit now. */
-const before = new Map<string, { value: Recent; leaves: number }>();
+const before = ofFolder(new Map<string, { value: Recent; leaves: number }>());
 /** Told each time a summary was worked out anew (the bridge keeps it for the next bridge: recentKept). */
-const workedOut = new Map<string, () => void>();
+const workedOut = ofFolder(new Map<string, () => void>());
 
 /** When a summary worked out at `at` is worked out again (the same commit): the oldest commit leaving, the bounds. */
 function nextAfter(value: Recent, leaves: number): number {

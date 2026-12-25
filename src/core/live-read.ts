@@ -37,6 +37,7 @@ import { readJournal } from "./readstats.ts";
 import type { Input, Media, Person, Source } from "./model.ts";
 import { checkWith, readChoices, whoForApp, withArgs, type AgentHeld, type ReadChoices } from "./readchoice.ts";
 import { notAgain, readingOfSource, sourceReadForApp } from "./sourceread.ts";
+import { ofFolder } from "./remembered.ts";
 
 /** The readings the app may ask, unless the person set others (read.app). */
 export const APP_READ_DEFAULT = { hour: 20, day: 60 } as const;
@@ -453,7 +454,7 @@ export const readExpectDefault = (agent: string): number => (Object.hasOwn(READ_
 export const READER_MS_MAX = DAY_MS;
 /** The readers of documents a reading's time is learned from: the last so many of the agent that read to an end. */
 const EXPECT_LAST = 9;
-const expectSeen = new Map<string, { key: string; secs: Map<string, number[]> }>();
+const expectSeen = ofFolder(new Map<string, { key: string; secs: Map<string, number[]> }>());
 
 /** How long this agent's readers of documents took here (.strom/metrics/readers.jsonl, nothing of the tree), oldest first. */
 function readerSecs(root: string, agent: string): number[] {

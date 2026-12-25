@@ -12,6 +12,7 @@ import { extOfMime, storeRel } from "./appmedia.ts";
 import { formatOf, imageSize } from "../image/index.ts";
 import { writeFileAtomic } from "./json.ts";
 import type { Input, MediaLink } from "./model.ts";
+import { ofFolder } from "./remembered.ts";
 
 /** One file at a place of the tree: its record, a portrait or a couple's photo, the sources it belongs to as well. */
 export interface TreeMediaItem {
@@ -191,7 +192,7 @@ function inputsOf(root: string): Input[] {
   return out;
 }
 
-const served = new Map<string, { key: string; index: Map<string, { file: string; mime: string }>; pending: Input[] }>();
+const served = ofFolder(new Map<string, { key: string; index: Map<string, { file: string; mime: string }>; pending: Input[] }>());
 
 /**
  * The bytes the bridge gives of the records in the tree by their hash (POST /images, GET /image/<sha>): what the app is

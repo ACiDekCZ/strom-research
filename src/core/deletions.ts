@@ -58,6 +58,7 @@ import {
 import { foldText } from "./text.ts";
 import { ui } from "../cli/ui.ts";
 import { humanDay } from "../cli/human.ts";
+import { ofFolder } from "./remembered.ts";
 
 /** Where the person's answers are kept, with what each took away (for --undo). */
 export const DELETIONS_FILE = "quality/deletions.json";
@@ -115,9 +116,9 @@ interface Said {
 }
 
 // a send decided never changes: what it said is read once in a process
-const saidOf = new Map<string, Said[]>();
-const snaps = new Map<string, Snapshot | undefined>();
-const stateHas = new Map<string, boolean>();
+const saidOf = ofFolder(new Map<string, Said[]>());
+const snaps = ofFolder(new Map<string, Snapshot | undefined>());
+const stateHas = ofFolder(new Map<string, boolean>());
 const keep = <V>(m: Map<string, V>, k: string, v: V): V => {
   if (m.size > 2000) m.clear();
   m.set(k, v);
@@ -239,7 +240,7 @@ interface Rest {
 
 /** Of a send, what it deleted beyond the changes it keeps: read once, kept beside the other caches. */
 const REST = (r: Received) => path.join(".strom", "cache", `deleted-${r.intake}.json`);
-const rests = new Map<string, Rest | null>();
+const rests = ofFolder(new Map<string, Rest | null>());
 
 /**
  * What a send deleted beyond the changes it keeps: what the app was given (the research at the file's state) and the file

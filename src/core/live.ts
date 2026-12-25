@@ -1638,6 +1638,7 @@ import { placesView, placeView, queueView } from "./placesview.ts";
 import { decodeGedcom, looksLikeGedcom } from "../gedcom/encoding.ts";
 import { utf8Env } from "./utf8env.ts";
 import { WRITE_PHASES } from "./writeclock.ts";
+import { ofFolder, ofOne } from "./remembered.ts";
 
 export interface LiveInfo {
   port: number;
@@ -3541,7 +3542,7 @@ function directions(tree: Tree, all: Scope[], queued: Task[], workingOn: (string
 }
 
 /** Each line's finds of the last days, worked out again with a new commit (or after a minute: the days move on). */
-const foundCache = new Map<string, { head: string; at: number; found: Map<string, Found> }>();
+const foundCache = ofFolder(new Map<string, { head: string; at: number; found: Map<string, Found> }>());
 function foundNow(tree: Tree, all: Scope[], h: string): Map<string, Found> {
   const had = foundCache.get(tree.root);
   if (had && had.head === h && Date.now() - had.at < 60_000) return had.found;
@@ -3565,7 +3566,7 @@ function directionPeople(tree: Tree, all: Scope[]): Record<string, string[]> {
 }
 
 /** The fingerprint of the lines, the branches and every person's places at a head of each research (core/tablemarks.ts). */
-const directionsRevs = new Map<string, { head: string; rev: string }>();
+const directionsRevs = ofFolder(new Map<string, { head: string; rev: string }>());
 
 /** The fingerprint of GET /directions/people `places` (/status directions.rev): worked out once a head. */
 function directionsRevAt(tree: Tree, h: string): string {
@@ -3577,7 +3578,7 @@ function directionsRevAt(tree: Tree, h: string): string {
 }
 
 /** The suggestions of new lines of each research (spec 183 V4): worked out once a head, a day and the settings. */
-const suggestKept = new Map<string, { key: string; value: SuggestNow }>();
+const suggestKept = ofFolder(new Map<string, { key: string; value: SuggestNow }>());
 
 /**
  * The suggestions of new lines now (undefined with queue.suggestLines no), kept until the head, the day or the settings
@@ -3927,7 +3928,7 @@ function parkedTasks(tree: Tree): Task[] {
  * the lines — and after STROM_LIVE_QUEUE_MS (10 s) for what changes beside them (an archive left alone for a while).
  * rev: the fingerprint of the queue's order and of the research (the app keeps its pages while it stays).
  */
-const rankedCache = new Map<string, { at: number; key: string; ranked: Ranked[]; parked: Task[]; rev: string }>();
+const rankedCache = ofFolder(new Map<string, { at: number; key: string; ranked: Ranked[]; parked: Task[]; rev: string }>());
 function rankedNow(tree: Tree, settings: Settings, h: string): { ranked: Ranked[]; parked: Task[]; rev: string; key: string } {
   const mtime = (file: string) => {
     try {
@@ -4224,7 +4225,7 @@ function taskHay(tree: Tree, t: Task): TaskHay {
  * What the queue's search read of each task, kept for a state of the research — the same key the queue's order is
  * kept by (rankedNow: a new commit, a new day, the settings): a search asked again, or the next page, reads no task.
  */
-const hayCache = new Map<string, { key: string; hay: Map<string, TaskHay> }>();
+const hayCache = ofFolder(new Map<string, { key: string; hay: Map<string, TaskHay> }>());
 function haysOf(tree: Tree, key: string): (t: Task) => TaskHay {
   let kept = hayCache.get(tree.root);
   if (!kept || kept.key !== key) hayCache.set(tree.root, (kept = { key, hay: new Map() }));
@@ -4784,7 +4785,7 @@ export function statusMade(root: string, env: Env, version: string | undefined, 
  * The fingerprint of what GET /history answers (core/pastevents.ts historyRev), worked out again with a new commit or
  * after STROM_LIVE_HISTORY_MS (a minute): a catalog of the shared folder changes without the tree's commits.
  */
-const historyRevs = new Map<string, { at: number; head: string; rev: string }>();
+const historyRevs = ofFolder(new Map<string, { at: number; head: string; rev: string }>());
 function historyRevNow(tree: Tree, settings: Settings, h: string, fresh?: string): string {
   const had = historyRevs.get(tree.root);
   if (fresh === undefined && had && had.head === h && Date.now() - had.at < Number(tree.env.STROM_LIVE_HISTORY_MS ?? 60_000)) return had.rev;
@@ -4841,6 +4842,7 @@ function spendOf(root: string, tree: Tree): Record<string, unknown> {
 
 /** The phone connection for /status, looked at again at most every ten seconds (the app asks every minute, each bridge). */
 let phoneSummarySeen: { at: number; value: ReturnType<typeof phoneSummary> } | undefined;
+ofOne(() => (phoneSummarySeen = undefined));
 function phoneSummaryNow(env: Env): ReturnType<typeof phoneSummary> {
   if (!phoneSummarySeen || Date.now() - phoneSummarySeen.at > 10_000) phoneSummarySeen = { at: Date.now(), value: phoneSummary(env) };
   return phoneSummarySeen.value;

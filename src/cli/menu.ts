@@ -73,6 +73,7 @@ import { restartTiming, timed, timedAsync, timingOn } from "../core/timing.ts";
 import { researchStamp } from "../core/stamp.ts";
 import { timingSaid } from "./timing.ts";
 import { rememberTree } from "../core/remember.ts";
+import { ofFolder } from "../core/remembered.ts";
 
 
 /** Create a family tree and say so in the user's words (init itself talks to agents). */
@@ -105,11 +106,11 @@ function goTo(ctx: Context, lang: string, root: string): boolean {
 }
 
 /** Each tree of the app the installer named is taken once a process (the menu may be entered again). */
-const fromAppDone = new Set<string>();
+const fromAppDone = ofFolder(new Set<string>());
 /** The trees whose bridge the menu brought back (one that ended without a word): once a process. */
-const revived = new Set<string>();
+const revived = ofFolder(new Set<string>());
 /** The researches the menu made sure strom knows: once a process. */
-const remembered = new Set<string>();
+const remembered = ofFolder(new Set<string>());
 /** An installation over kept settings is looked over once a process. */
 let installSettled = false;
 

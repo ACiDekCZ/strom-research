@@ -9,6 +9,7 @@ import { spawnSync } from "node:child_process";
 import { Readable } from "node:stream";
 import { main } from "../src/cli/main.ts";
 import type { ChoiceText } from "../src/core/dialog.ts";
+import { forgetFolder } from "../src/core/remembered.ts";
 import { free, give, keep, type Kept } from "./ready.ts";
 import { BRIDGE, bridgesFolder, endOurs, notedBridges, ourNoted, PHONE, within, type Ours } from "./bridges.ts";
 
@@ -255,6 +256,8 @@ export class World {
       const { has, env, cwd, value } = give(had);
       fs.rmSync(this.folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
       this.folder = had.at;
+      // strom kept in this process what the one before had asked, read and worked out in that folder
+      forgetFolder(path.basename(had.at).slice(-6));
       for (const k of Object.keys(this.env)) if (!(k in env)) delete this.env[k];
       Object.assign(this.env, env);
       this.at = cwd;

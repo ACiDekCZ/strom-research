@@ -27,6 +27,7 @@ import { ownerName } from "./overview.ts";
 import { forPhone, PERSON } from "./phone-watch.ts";
 import { eventName } from "../cli/human.ts";
 import type { Conflict, Family, Hypothesis, Person, Source } from "./model.ts";
+import { ofFolder } from "./remembered.ts";
 
 /** The window when the page asks for none: the last 24 hours. */
 export const FINDS_HOURS = 24;
@@ -83,9 +84,9 @@ export interface Finds {
 const FIND_OPS = new Set(["person.add", "person.import", "person.name", "family.add", "family.import", "family.child", "event.add", "event.edit", "event.cite", "source.add", "conflict.resolve", "hypothesis.decide"]);
 
 /** The finds of one log as they were read, by its size (a log of a commit is never written again). */
-const logsRead = new Map<string, { size: number; ops: Op[] }>();
+const logsRead = ofFolder(new Map<string, { size: number; ops: Op[] }>());
 /** The answers kept, by the tree, its head and the window (a few: two phones may ask for two windows). */
-const kept = new Map<string, Finds>();
+const kept = ofFolder(new Map<string, Finds>());
 const KEPT = 16;
 
 /** Is it a find: an agent's (or a session's), of a kind that is one, not an undo. */

@@ -9,6 +9,7 @@ import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { LockedError } from "./errors.ts";
 import { stepEnd, stepStart } from "./timing.ts";
+import { ofFolder } from "./remembered.ts";
 
 export interface LockInfo {
   pid: number;
@@ -225,7 +226,7 @@ export interface LockOptions {
 const NO_LINK = new Set(["EISDIR", "ENOTSUP", "EXDEV", "ENOSYS", "EPERM"]);
 
 /** Folders whose disk takes no hard links, found in this process: their locks go by exclusiveCreate at once. */
-const linkless = new Set<string>();
+const linkless = ofFolder(new Set<string>());
 
 /** How a hard link is made: a test puts a refusing one in its place (a disk without hard links). */
 let makeLink: (from: string, to: string) => void = (from, to) => fs.linkSync(from, to);

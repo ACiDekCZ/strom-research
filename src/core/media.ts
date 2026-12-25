@@ -14,6 +14,7 @@ import { foldText, safeFolderName } from "./text.ts";
 import { runsArg } from "../cli/format.ts";
 import { formatOf } from "../image/index.ts";
 import { entriesOf } from "./scannames.ts";
+import { ofFolder } from "./remembered.ts";
 
 export const MAX_IN_TREE = 20 * 1024 * 1024;
 
@@ -135,7 +136,7 @@ export function storeExtOf(file: string, mime: string): string {
 }
 
 /** The type of a copy's bytes as read from its file, by its hash (only a type told: a file not here yet is read again). */
-const contentTypes = new Map<string, string>();
+const contentTypes = ofFolder(new Map<string, string>());
 
 /**
  * The type of a registered copy (1124): as its record says; a record that says none (OCTET — a file set aside,

@@ -20,6 +20,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { readJsonIfExists, writeFileAtomic } from "./json.ts";
+import { ofFolder } from "./remembered.ts";
 
 /** The key of what nothing says the agent and model of (an older view outside a session, a report of no session). */
 export const UNKNOWN_KEY = "unknown";
@@ -93,7 +94,7 @@ function aliasSources(root: string): string[] {
   return [aliasesFile(root), path.join(root, ".strom", "metrics", "rollup.json"), path.join(root, ".strom", "tune", "state.json"), path.join(root, ".strom", "tune", "answers.json")];
 }
 
-const cache = new Map<string, { stamp: string; aliases: Aliases }>();
+const cache = ofFolder(new Map<string, { stamp: string; aliases: Aliases }>());
 
 /**
  * The aliases of a research as found so far (none: {}; never fails): its models.json, and what an older strom kept with

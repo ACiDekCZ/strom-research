@@ -17,6 +17,7 @@ import { aliasNow, BUILTIN_MODELS, codexCatalogNewer, modelTitle } from "../agen
 import { EFFORTS, offeredEfforts, RECOMMENDED_EFFORT } from "../agents/effort.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { modelName, offeredModels, type ChoiceAgent } from "./readchoice.ts";
+import { ofOne } from "./remembered.ts";
 
 /** What a run works with ("": the agent's own model or effort, as its own settings say). */
 export interface RunWith {
@@ -42,6 +43,7 @@ export { EFFORT_ID, MODEL_ID } from "./links.ts";
 /** How long what is on this computer is kept (a /status every few seconds looks it up once in a while). */
 const HERE_MS = 30_000;
 let seenHere: { key: string; at: number; here: AgentHere[] } | undefined;
+ofOne(() => (seenHere = undefined));
 
 function here(env: Env): AgentHere[] {
   const key = [env.PATH, env.Path, env.HOME, env.USERPROFILE, env.LOCALAPPDATA, env.APPDATA].join("\u0000");

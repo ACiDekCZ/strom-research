@@ -86,6 +86,7 @@ import { APP_CROPS_FILE, appItemsAt, cropOfObje, gedAppRecords, type AppCropKept
 import { applyHouseChange, gedHouses, givenHouses, housesGone, houseWordsSaid, jsonHouses, planHouses, takeHouseWord, undoHouseAdd, undoHouseEdit, type HouseChange, type SHouse } from "./housesync.ts";
 import { isAgent } from "./which.ts";
 import { idOrder } from "./idorder.ts";
+import { ofFolder } from "./remembered.ts";
 
 // ── snapshots ────────────────────────────────────────────────────────────────
 
@@ -2214,7 +2215,7 @@ function inPlace(tree: Tree, snap: Snapshot): Snapshot {
 }
 
 /** The research at commits of its history, rebuilt (the last few). */
-const AT = new Map<string, Snapshot>();
+const AT = ofFolder(new Map<string, Snapshot>());
 
 /**
  * The records of data/ the export reads as they were at a commit, made of the ones the tree has read and of those that

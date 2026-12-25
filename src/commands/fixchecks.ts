@@ -59,6 +59,7 @@ import { IMAGE_PAGES_SINCE, imagePageFixes, imagePagesDone, type ImagePageFix, t
 import { AGAIN_WAITS_SINCE, againWaitFixes, againWaitsDone, type AgainWaitFix } from "../core/againwaitfix.ts";
 import { CHILD_OCCUPATIONS_SINCE, childOccupationFixes, childOccupationsDone, type ChildOccupationFix, type ChildOccupationLeft } from "../core/childoccupationfix.ts";
 import { idOrder } from "../core/idorder.ts";
+import { ofFolder } from "../core/remembered.ts";
 
 /** One earlier reading of one place, to be read again. */
 export interface FixItem {
@@ -1658,7 +1659,7 @@ export function pendingFixes(tree: Tree, env: FixEnv, o: { kept?: boolean; keep?
 }
 
 /** The trees whose checks this process started looking through in the background: once each. */
-const refreshing = new Set<string>();
+const refreshing = ofFolder(new Set<string>());
 
 /**
  * The checks looked through by a strom of its own (`strom fixes`, which keeps what waits), so that nothing waits for

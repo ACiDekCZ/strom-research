@@ -18,6 +18,7 @@ import { localDay, partnersOf, whereOf } from "./diary.ts";
 import { eventName, humanDate, humanTask } from "../cli/human.ts";
 import { diaryHouse, diaryHouseName, housesOfTaskRecords, type DiaryHouse } from "./diaryhouses.ts";
 import { idOrder } from "./idorder.ts";
+import { ofFolder } from "./remembered.ts";
 
 /** The most matches one search gives, the newest first. */
 export const DIARY_SEARCH_MAX = 50;
@@ -78,7 +79,7 @@ interface FilePart {
 }
 
 /** The index of each data folder, file by file: a bridge's later searches read only the files new or changed. */
-const kept = new Map<string, Map<string, FilePart>>();
+const kept = ofFolder(new Map<string, Map<string, FilePart>>());
 
 /** The operations of a log that the index takes: a line of another is never parsed. */
 const TAKEN = /"op":\s*"(?:person\.add|family\.add|event\.add|search\.add|task\.[a-z.-]+|session\.start|house\.[a-z.-]+|story\.set)"/u;

@@ -25,6 +25,7 @@ import { humanTask } from "../cli/human.ts";
 import { ui } from "../cli/ui.ts";
 import { lifespan } from "./people.ts";
 import { ALL_PREFIXES, type Person, type Research, type Session, type Task } from "./model.ts";
+import { ofFolder } from "./remembered.ts";
 
 /** How long the overview of the tree shown is kept (the page asks every 10 s); the marks of the other trees in the switcher. */
 export const OVERVIEW_MS = 15_000;
@@ -247,10 +248,10 @@ export function waitingOf(tree: Tree, env: Env, all: Scope[]) {
   });
 }
 
-const marksKept = new Map<string, { at: number; value: TreeMarks }>();
+const marksKept = ofFolder(new Map<string, { at: number; value: TreeMarks }>());
 // what waits is kept whole beside the overview: the page asks for more of the same list the overview began
-const overviewKept = new Map<string, { at: number; key: string; value: Pick<Overview, "now" | "lastWorked" | "waiting">; tree?: Tree; waits: Waiting[] }>();
-const logKept = new Map<string, { head: string; limit: number; value: { changes: Change[]; more: boolean } }>();
+const overviewKept = ofFolder(new Map<string, { at: number; key: string; value: Pick<Overview, "now" | "lastWorked" | "waiting">; tree?: Tree; waits: Waiting[] }>());
+const logKept = ofFolder(new Map<string, { head: string; limit: number; value: { changes: Change[]; more: boolean } }>());
 
 /** An agent at work on a tree, and how much waits for the person (none of either in an archive). */
 export function treeMarks(root: string, env: Env, tree?: Tree): TreeMarks {

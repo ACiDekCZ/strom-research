@@ -14,6 +14,7 @@ import { aliasNow, BUILTIN_MODELS, codexCatalogNewer, modelTitle, parseCodex, st
 import { loadAliases } from "./modelkey.ts";
 import { EFFORTS, offeredEfforts, RECOMMENDED_EFFORT } from "../agents/effort.ts";
 import type { ReaderWho } from "./document.ts";
+import { ofOne } from "./remembered.ts";
 
 /** An agent a reader may read with. */
 export interface ChoiceAgent {
@@ -96,6 +97,7 @@ export function readChoices(tree: Tree, settings: Settings, env: Env, agent: str
 /** How long what is installed here is kept (a /status every few seconds looks it up once in a while). */
 const INSTALLED_MS = 30_000;
 let seenInstalled: { key: string; at: number; ids: string[] } | undefined;
+ofOne(() => (seenInstalled = undefined));
 
 /** The agents whose readers read documents (each measured as a reader, 2026-10-20 and 21) installed here: their CLI on PATH. */
 function installed(env: Env): string[] {

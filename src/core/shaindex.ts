@@ -19,6 +19,7 @@ import { readJson, readJsonIfExists, writeFileAtomic, type HeldError } from "./j
 import { headCommit, heldStatus, runGit } from "./git.ts";
 import { STABLE_MS } from "./mediaindex.ts";
 import type { Tree } from "./tree.ts";
+import { ofFolder } from "./remembered.ts";
 
 type ShaType = "media" | "input";
 const TYPES: readonly ShaType[] = ["media", "input"];
@@ -48,7 +49,7 @@ interface Index {
 }
 
 /** The index of each research this process has looked at (a bridge asks again and again): never parsed twice. */
-const indexes = new Map<string, Index>();
+const indexes = ofFolder(new Map<string, Index>());
 /** The trees whose index was checked against the files since they last forgot what they read (Tree.epoch). */
 const checked = new WeakMap<Tree, number>();
 
@@ -191,7 +192,7 @@ function fromStored(s: Stored | undefined): Index | undefined {
 }
 
 /** The researches whose index in memory is newer than the one kept in .strom/cache (read by a process without the lock). */
-const unsaved = new Set<string>();
+const unsaved = ofFolder(new Set<string>());
 
 /**
  * Kept in .strom/cache only by a process that holds the tree's lock (it writes into the research anyway): one that only

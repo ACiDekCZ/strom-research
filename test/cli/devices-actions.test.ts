@@ -104,7 +104,8 @@ test("a device decides as the person through the gateway: a conflict by side, a 
     await w.ok(["task", "wait", "T0001", "--check", "https://refusing.example.org/book/1", "--on", "Je kniha Lhota vidět i se snímky?"], agent);
     await w.ok(["config", "set", "devices.mode", "on"], { tty: true });
     fs.writeFileSync(path.join(w.env.STROM_CONFIG_DIR!, "phone.json"), JSON.stringify({ on: false, port: await freePort() }));
-    const env = { STROM_ISOLATED: "1", STROM_PHONE_TEST_ANSWER: "yes", STROM_PHONE_TEST_ANSWER_MS: "200", STROM_DEVICE_APP_GATE: VERSION, STROM_DEVICE_LOCAL_NAME: "lhota-pc" };
+    // (a research held by another strom is said after ten seconds, not the two minutes a writer waits for it)
+    const env = { STROM_ISOLATED: "1", STROM_LOCK_WAIT_MS: "10000", STROM_PHONE_TEST_ANSWER: "yes", STROM_PHONE_TEST_ANSWER_MS: "200", STROM_DEVICE_APP_GATE: VERSION, STROM_DEVICE_LOCAL_NAME: "lhota-pc" };
     const APP = { Origin: app.origin, "X-Strom-App-Version": VERSION, "Content-Type": "text/plain;charset=UTF-8" };
     const bridge = (await w.ok(["live", "start", "--json"], { env })).json as { url: string };
     assert.equal((await request("POST", `${bridge.url}/phone/on`, "{}", APP)).status, 200);
