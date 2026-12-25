@@ -326,10 +326,10 @@ test("the menu's settings: the history of the houses with its tasks held, what i
     assert.match(look.out, /\[\d+\] {2}Historie domů v tomto výzkumu {2,}vypnuto\n/u, look.out);
     const n = pick(look.out);
     assert.ok(n, look.out);
-    // the line beside census records: nine items at most
+    // the line beside census records: nine items and 0 at most, on a Mac one more (the terminal for the research's windows)
     const what = look.out.slice(look.out.indexOf("Co nastavit?"));
     const parts = what.slice(0, what.indexOf("\nVolba (")).split("\n").filter((l) => /^\s+\[\w+\]\s{2}/u.test(l));
-    assert.ok(parts.length <= 10, look.out);
+    assert.ok(parts.length <= (process.platform === "darwin" ? 11 : 10), look.out);
     // before it is on: what it is, how many houses in how many municipalities, the minutes (no price measured); Enter: nothing
     const no = await w.run([], { tty: true, answers: ["8", "1", n!, "", "0", "0"] });
     assert.match(no.out, /\d+ dom\S* v \d+ obcích, celkem asi \d+ minut práce agenta\./u, no.out);
