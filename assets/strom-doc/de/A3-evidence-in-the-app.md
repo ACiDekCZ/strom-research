@@ -539,6 +539,9 @@ einem Archiv auch die Dateien der Forschung.
   **Im Stammbaum**, **Verwendet**) und **Aufsteigend** / **Absteigend**. Ein Klick auf eine Kopfzeile der Liste ändert
   dieselbe Sortierung. Die Sortierung wird auf diesem Gerät gemerkt. Auf dem Tablet und in einem Fenster bis 1024 px
   ist sie in **Filter**.
+- **App neuer als 3.41.0:** der Filter **Liste** zeigt die Dateien einer Liste von Materialien in ihrer Reihenfolge
+  ([A11.13](A11-lists-of-people.md#A11.13)). Die Reihenfolge lässt sich durch Ziehen oder mit Alt+Pfeiltasten ändern
+  (bei Touchbedienung nicht); der Filter wird nicht gemerkt.
 - **Bedienung:** siehe [A3.5](#A3.5); Dateien auswählen: **Auswählen**, Strg/Cmd+A wählt aus, was die Filter zeigen.
 - **Gilt seit:** App 3.30.0
 - **Ab App 3.31.0:** auf dem Telefon öffnet sich das Fenster auch aus **Mehr → Für die Familie**: die erste Zeile
@@ -725,8 +728,9 @@ Das Fenster **Materialien** geht viele Dateien auf einmal durch: die Filter zeig
 - **Durchgehen (N)** öffnet den Betrachter mit den Feldern der ersten Datei: Enter oder → speichert und geht zur
   nächsten, ← zurück, **Überspringen**, Esc beendet; P verknüpft, S legt eine Quelle an. Auf dem Telefon werden die
   Dateien durch Wischen gewechselt.
-- Eine Auswahl: **Durchgehen**, **Verknüpfen mit…**, **Titel…**, **Art…**, **Datum…**; unter ⋯ **Aus dem Stammbaum
-  entfernen…**, **Person entfernen…** und neben einem Archiv **Einer Person zuordnen…** und **Ausblenden…**.
+- Eine Auswahl: **Durchgehen**, **Diashow** (App neuer als 3.41.0, [A6.9](A6-views.md#A6.9)), **Verknüpfen mit…**,
+  **Titel…**, **Art…**, **Datum…**; unter ⋯ **Aus dem Stammbaum entfernen…**, **Person entfernen…** und neben einem
+  Archiv **Einer Person zuordnen…** und **Ausblenden…**.
 - **Titel…** kann **Nummer nach Reihenfolge im Stapel anhängen**, mit Vorschau. **Art…** und **Datum…** lassen
   Dateien, die schon einen Wert haben, aus, wenn das Ersetzen nicht angehakt ist.
 - **Grenzen:** die Dateien des Stammbaums ändern sich in einem Schritt **Rückgängig**. Dateien der Forschung in
@@ -775,6 +779,26 @@ Vorschlag angenommen ist.
   Datendateien; von Hand ausgewählte Dateien gehen alle ([A3.5.11](#A3.5.11)).
 - Das Band des Sortierens gibt es einmal über dem ganzen Archiv ([A3.5.10](#A3.5.10)); ein Stapel wird aus seinem ⋯
   sortiert.
+- **App neuer als 3.41.0 (Forschung neuer als 1.46.0):** der Menüpunkt heißt **Mit dem Agenten verarbeiten…**, die
+  Schaltfläche des Dialogs **Mit dem Agenten verarbeiten**, und das Band schreibt „Der Agent verarbeitet · k von n“.
+  Ein Lauf kann auch die Rahmen auf Fotos. Mit einer älteren Forschung gelten die Namen und das Verhalten wie oben
+  beschrieben.
+  - **Was der Agent tut:** **Titel, Datum, Zuordnung** (Titel, Datum, Art, Personen, Ereignis, Quelle und Haus) und
+    **Personen und Häuser auf Fotos** (Rahmen um Köpfe und Häuser; Namen nur nach Beschriftungen und bekannten
+    Personen, nicht nach dem Aussehen). Mindestens eine Wahl bleibt eingeschaltet; ohne Foto in der Auswahl geht die
+    zweite nicht. Die Vorgabe entspricht der Einstellung der Forschung
+    ([S4.4.11](S4-research-from-the-app.md#S4.4.11)); **Nächstes Mal genauso** speichert die Wahl dort.
+  - **Vorschlag des Agenten** zeigt bei der Datei auch die Rahmen und **Haus: …**. Titel, Datum, jede Verknüpfung und
+    die Rahmen lassen sich aus dem Vorschlag nehmen (×) und mit **Zurückholen** wieder aufnehmen. Ein Klick auf die
+    Vorschau vergrößert das Foto: ‹ › zur nächsten Zeile, **Nur unsichere**, **Rahmen entfernen**, **Zurück zur
+    Liste**. Die Fußzeile sagt, was geschrieben wird; herausgenommene Teile werden nicht geschrieben.
+  - **Annehmen** schreibt alles zu einer Datei in einem Schreibvorgang, und **Rückgängig** nimmt
+    ihn ganz zurück. Ein unsicherer Rahmen bleibt als Vorschlag auf dem Foto; ein sicherer Rahmen mit
+    unsicherem Namen wird ohne Namen bestätigt. Hat inzwischen jemand die Rahmen des Fotos geändert, wird aus dieser
+    Datei nichts geschrieben, und die Zeile sagt warum.
+  - Titel, Daten, Verknüpfungen und Rahmen, die ein Mensch bestätigt hat, ändert der Agent nicht.
+  - Rahmen, die außerhalb der Verarbeitung vorgeschlagen wurden, meldet das Band „Rahmen zu bestätigen: N Fotos“ mit
+    **Erledigen**.
 - **Grenzen:**
   - nur bei der Forschung 1.35.0 und neuer, die einen Agenten hat, und nur bei laufender Forschung; beim
     Strom-Archiv und bei einer Forschung, die auf einen Agenten wartet, gibt es das Angebot gar nicht;
@@ -792,7 +816,7 @@ Vorschlag angenommen ist.
   [S4.4.13](S4-research-from-the-app.md#S4.4.13)) nennt der Dialog die Kosten vor dem Sortieren nicht. Das Sortieren
   startet weiterhin nur mit der Schaltfläche im Dialog; das Etikett KI und die Zahl der Dateien bleiben.
 
-<!-- zdroj: app:9752aead (jeden pruh nad archivem, pruhy dávek a nabídka nad vším pryč, dávka z ⋯), 2fbab382 src/material-sort.ts sortNext, 1047b9d6 (běh do 1 500 souborů, bez material.sortRun jedna dávka) · app:1affd46e, d5b6ef8e src/ui/material-sort-ui.ts (odeslání jen klikem v dialogu), src/materials.ts SORT_MAX_FILES=50, SORT_MAX_TEXT=2000 · src/ui/materials-window.ts materialSortGate (sel-sort) · src/ui/batch-ui.ts doneSort · app:2a6dd268 pramen z výzkumu s REFN S… · strings.ts materials.agentSort.* (will, keep, privacy, cost, tooMany, errLimit, errQueue, errNotReady, offRun, phone, write, useProposal, undoRow) · research:87376d11 POST /material/sort, cc709045 material.sort jen s agentem · app:32f1e29f src/ui/material-sort-ui.ts (counted jen s job.filesDone: run k z n, progressbar aria-valuenow; jinak runFiles, is-indeterminate; runNote), strings.ts agentSort.queued, run, runFiles, runNote · app:30688d6b src/materials.ts parseSortUnproposed, material-sort-ui.ts (unassigned && !p → unproposed[why], said na jednom řádku s title), strings.ts agentSort.unproposed.* · research:ae866bb7 filesDone, unproposed, čtení textu · app:8a8131be src/material-sort.ts sortNeedy, sortWholeOffered (narrowed, remembered, jedna dávka se stejným počtem), materials-window.ts sortWholeClosed, strings.ts agentSort.stripWhole, closeWhole · app:a947b426 sortCandidates (dávka, filtr, celé okno: jen bez titulku nebo osoby; výběr vše) · 3.32.0: app:7674ee44 src/ui/material-sort-ui.ts (sort.confirm no: bez věty o ceně) · dirigent:spec/102 U8 -->
+<!-- zdroj: app:9752aead (jeden pruh nad archivem, pruhy dávek a nabídka nad vším pryč, dávka z ⋯), 2fbab382 src/material-sort.ts sortNext, 1047b9d6 (běh do 1 500 souborů, bez material.sortRun jedna dávka) · app:1affd46e, d5b6ef8e src/ui/material-sort-ui.ts (odeslání jen klikem v dialogu), src/materials.ts SORT_MAX_FILES=50, SORT_MAX_TEXT=2000 · src/ui/materials-window.ts materialSortGate (sel-sort) · src/ui/batch-ui.ts doneSort · app:2a6dd268 pramen z výzkumu s REFN S… · strings.ts materials.agentSort.* (will, keep, privacy, cost, tooMany, errLimit, errQueue, errNotReady, offRun, phone, write, useProposal, undoRow) · research:87376d11 POST /material/sort, cc709045 material.sort jen s agentem · app:32f1e29f src/ui/material-sort-ui.ts (counted jen s job.filesDone: run k z n, progressbar aria-valuenow; jinak runFiles, is-indeterminate; runNote), strings.ts agentSort.queued, run, runFiles, runNote · app:30688d6b src/materials.ts parseSortUnproposed, material-sort-ui.ts (unassigned && !p → unproposed[why], said na jednom řádku s title), strings.ts agentSort.unproposed.* · research:ae866bb7 filesDone, unproposed, čtení textu · app:8a8131be src/material-sort.ts sortNeedy, sortWholeOffered (narrowed, remembered, jedna dávka se stejným počtem), materials-window.ts sortWholeClosed, strings.ts agentSort.stripWhole, closeWhole · app:a947b426 sortCandidates (dávka, filtr, celé okno: jen bez titulku nebo osoby; výběr vše) · 3.32.0: app:7674ee44 src/ui/material-sort-ui.ts (sort.confirm no: bez věty o ceně) · dirigent:spec/102 U8 · app:e202b83c, 7d2da946, 71bfb669, a0d48ff1, 2c240764, 3adc418f · research:f07d1fb2 · dirigent:spec/199 -->
 
 <a id="A3.5.9"></a>
 ### A3.5.9 Betrifft nicht die Familie
@@ -862,6 +886,10 @@ Forschung, auch wenn ein Filter nur einen Teil zeigt; unter den Stapeln gibt es 
   - läuft die Forschung nicht, ist das Band aus und sagt warum;
   - eine Forschung ohne Läufe in Stapeln bietet **Die nächsten 50 sortieren…** mit „Der Agent nimmt höchstens 50
     Dateien auf einmal. In Stapeln sortiert eine neuere Version der Forschung.“
+- **App neuer als 3.41.0 (Forschung neuer als 1.46.0):** statt **Weitere sortieren (N)…** steht dort **Weitere
+  verarbeiten (N)…** und statt „Der Agent sortiert“ „Der Agent verarbeitet“. Das Ende des Vorschlags zählt auch die
+  Rahmen („… · f Rahmen“) und bietet **Wer ist auf den Fotos?** mit der Zahl der Köpfe ohne Namen an
+  ([A3.5.20](#A3.5.20)).
 - **Bedienung:** Fenster **Materialien** → das Band des Sortierens; ⋯ eines Stapels → **Mit dem Agenten
   sortieren…**; Fenster **Vorschlag des Agenten**.
 - **Gilt seit:** App 3.30.0, Forschung 1.35.0
@@ -905,11 +933,15 @@ gesendet wird. Die Dateien gehen in Stapeln zu höchstens 50.
   - die Datei einer Quelle erkennt die App nur durch die Forschung. Kopien und Dateien, die der Agent nicht
     zugeordnet hat, sagt die Forschung; kann sie das nicht, erkennt die App Kopien am Inhalt der Dateien, die sie
     kennt, und die nicht zugeordneten an den Vorschlägen, die sie sich merkt.
+- **App neuer als 3.41.0 (Forschung neuer als 1.46.0):** die Kacheln stehen unter der Überschrift **Was verarbeiten**,
+  und neu ist **Fotos ohne Rahmen**: Fotos, auf denen noch niemand nach Personen und Häusern gesucht hat. Bei einer
+  Datei, die Titel und Zuordnung schon hat, werden nur die Rahmen ergänzt. Die Wahl unter ⋯ der Datei ist **Nicht
+  verarbeiten** / **Wieder verarbeiten**.
 - **Bedienung:** Fenster **Materialien**: das Band des Sortierens, eine Auswahl, ⋯ eines Stapels → Dialog **Mit dem
   Agenten sortieren**.
 - **Gilt seit:** App 3.30.0, Forschung 1.35.0
 
-<!-- zdroj: app:1047b9d6 src/ui/material-sort-ui.ts openSortDialog (base: selection | batch | all, 'first' nad SORT_MANY_BATCHES=10, plan, planOne, costBig, overRun, goRun, selWarn, drawLeft s details), src/material-sort.ts SORT_MAX_BATCHES=30, sortRunBatches · app:2fbab382 src/material-sort.ts sortNext (obrázky a PDF první, text poslední jen s withText, dávka a složka, výběr vše bez skrytých; kopie, zdroje, left jen mimo výběr), sortIsText, sortCopyOf (material.sameAs, jinak otisk), sortLeftMap (material.left, jinak paměť aplikace) · strings.ts materials.agentSort.scopeLegend, scopeAll, scopeSel, scopeBatch, scopeFirst, scopeFirstSub, leftCopies, leftText, leftSources, leftLeft, showLeft, details, withText, withTextHint -->
+<!-- zdroj: app:1047b9d6 src/ui/material-sort-ui.ts openSortDialog (base: selection | batch | all, 'first' nad SORT_MANY_BATCHES=10, plan, planOne, costBig, overRun, goRun, selWarn, drawLeft s details), src/material-sort.ts SORT_MAX_BATCHES=30, sortRunBatches · app:2fbab382 src/material-sort.ts sortNext (obrázky a PDF první, text poslední jen s withText, dávka a složka, výběr vše bez skrytých; kopie, zdroje, left jen mimo výběr), sortIsText, sortCopyOf (material.sameAs, jinak otisk), sortLeftMap (material.left, jinak paměť aplikace) · strings.ts materials.agentSort.scopeLegend, scopeAll, scopeSel, scopeBatch, scopeFirst, scopeFirstSub, leftCopies, leftText, leftSources, leftLeft, showLeft, details, withText, withTextHint · app:e202b83c src/material-sort.ts sortFramesNeedy, sortOnlyFrames -->
 
 <a id="A3.5.12"></a>
 ### A3.5.12 Ein Lauf in Stapeln
@@ -1004,13 +1036,18 @@ eingeordnet blieb oder dass sie über eine Quelle eingeordnet ist.
   und öffnen den Assistenten mit ihnen. Ohne Bestätigung im Assistenten wird nichts gesendet.
 - Ein Stapel, der bei offenem Fenster hinzukommt, meldet sich im Band des Sortierens ([A3.5.10](#A3.5.10)), und die
   Liste wird neu geladen.
+- **App neuer als 3.41.0 (Forschung neuer als 1.46.0):** der Schritt des Sendens sagt, was nach dem Hochladen
+  geschieht („**Nach dem Hochladen:** …“): die Dateien warten unter Materialien, oder der Agent verarbeitet sie
+  sofort. **Für diesen Stapel ändern** gilt nur für ihn; **Nächstes Mal genauso** speichert die Wahl in der
+  Einstellung der Forschung, sobald der Stapel abgeschlossen ist (auf einem Gerät gibt es diese Wahl nicht). Im
+  Strom-Archiv und bei einer Forschung ohne Agent gibt es die Zeile nicht.
 - **Grenzen:** nur bei einer Forschung, die Stapel annimmt, und bei einem Stammbaum, der sich ändern lässt; ein
   Stammbaum ohne Forschung hat die Schaltfläche nicht. Auf dem Telefon gibt es kein Ziehen; **Materialien
   hinzufügen…** und **Wo die Dateien liegen** sind dort im ⋯ des Kopfs.
 - **Bedienung:** Fenster **Materialien** → **Materialien hinzufügen…**; Dateien oder Ordner auf das Fenster ziehen.
 - **Gilt seit:** App 3.30.0
 
-<!-- zdroj: app:17585b94 src/ui/materials-window.ts mwAddMaterials (showBatchDialog), mwWireDrop (ne na telefonu), mwFillHeadMenu (telefon: add, where), materialsBatchAdded · src/ui/materials-ui.ts materialsAddOffered (windowAddOffered: model archive, batchAvailable, ne jen ke čtení) · strings.ts materials.addMaterials, dropTitleMaterials, dropSubMaterials, agentSort.stripAdded -->
+<!-- zdroj: app:17585b94 src/ui/materials-window.ts mwAddMaterials (showBatchDialog), mwWireDrop (ne na telefonu), mwFillHeadMenu (telefon: add, where), materialsBatchAdded · src/ui/materials-ui.ts materialsAddOffered (windowAddOffered: model archive, batchAvailable, ne jen ke čtení) · strings.ts materials.addMaterials, dropTitleMaterials, dropSubMaterials, agentSort.stripAdded · app:5124859e · research:f07d1fb2 (batch.what) -->
 
 <a id="A3.5.16"></a>
 ### A3.5.16 Endgültig löschen
@@ -1179,6 +1216,27 @@ angenommen wie abgelehnt. Das nächste Sortieren bietet sie nicht an, und das Ba
 - **Gilt seit:** App 3.33.0, Forschung 1.38.0
 
 <!-- zdroj: app:223a4272 src/material-sort.ts sortLeftIds (decided → why accepted | refused), sortLeftDecided, sortWrite researchId (soubor stromu s file, ne tree; osoby osoby a události), sortLeftMap (material.left, jinak paměť prohlížeče sortLeft) · src/ui/material-sort-ui.ts tell (POST …/decided jen s caps.decided a bridgeUp; Odmítnout refused, Vrátit open, přijetí accepted), bridgeWrite (/material/edit, /material/assign; researchPersonsOf), bridged (sledovaný strom: jen most, ne refused → notWritten), leftItems bez rozhodnutých · src/materials-overview.ts overviewItems (treePersons z rec.persons) · src/materials.ts MATERIAL_DECIDED_FEATURE material.decided, decideMaterialSort, LEFT_WHYS accepted, refused · src/ui/materials-window.ts sortDecided, drawnLeft (štítek hned po zavření návrhu) · strings.ts materials.agentSort.tagAccepted, tagRefused, notWritten · e2e/material-sort-147.spec.ts · research:c673ac14 src/core/material.ts leftBySorts, takenOver; src/core/live-sort.ts decided · research:src/commands/intake.ts (sha256 known), src/core/material.ts sameAs (SHA-256) · dirigent:spec/147 K1–K6 (K7 jen návrh), prace/1127-app-147-materialy, prace/1127-vyzkum-147-prijate -->
+
+<a id="A3.5.20"></a>
+### A3.5.20 Wer ist auf den Fotos
+
+Das Fenster **Wer ist auf den Fotos** geht die bestätigten Rahmen von Personen durch, die keinen Namen haben, einen
+Kopf nach dem anderen. Den Namen wählt immer ein Mensch; nichts ist vorausgewählt.
+
+- **Reihenfolge:** zuerst Fotos, auf denen die wenigsten Köpfe ohne Namen übrig sind; auf dem Foto von links nach
+  rechts. Übersprungene Köpfe kommen erst wieder, wenn keine anderen übrig sind.
+- **Wen es anbietet:** **Möglicher Name vom Agenten**, **Personen am Foto ohne Rahmen**, **Zuletzt gewählt** und die
+  Suche durch Tippen. **+ Neue Person** gibt es nur bei einem Foto, das der Stammbaum selbst hat; das zuletzt getippte
+  Wort gilt als Nachname.
+- **Weitere Möglichkeiten:** den Kopf überspringen, **Foto überspringen** und **Keine Person** (entfernt den Rahmen).
+- **Geschrieben** wird nach ganzen Fotos, und **Rückgängig** nimmt ein ganzes Foto zurück.
+- **Grenzen:** nur, wenn die Forschung läuft. Übersprungene Köpfe und mögliche Namen vom Agenten merkt sich nur dieser
+  Browser.
+- **Bedienung:** Fenster **Materialien**: Zeile der Filter, ⋯ der Auswahl, ⋯ des Stapels; Ende der Vorschläge
+  ([A3.5.10](#A3.5.10)). Tasten: 1–5 wählt ein Angebot, Enter bestätigt, → überspringt, ← zurück, Esc beendet.
+- **Gilt seit:** App neuer als 3.41.0 mit einer Forschung neuer als 1.46.0
+
+<!-- zdroj: app:6f3e067e, fc314dc2, b5071832 src/photo-who.ts (whoQueue, whoApply, WHO_KEEP_MAX 5000), src/ui/photo-who-ui.ts · app:3adc418f · dirigent:spec/199 §7 -->
 
 <a id="A3.6"></a>
 ## A3.6 Quellen einer Person

@@ -182,7 +182,7 @@ na řadu jako první (při samostatné práci agenta). Se strategií priority to
 - chybějí snímky knihy, kterou má číst, a čeká se na rozhodnutí, jak je získat;
 - archiv, ze kterého čte, je dočasně nedostupný;
 - je mimo linie s volbou **nikdy** ([R2.3](#R2.3));
-- ho změna ve stromu označila k přehodnocení a člověk ještě nerozhodl ([R2.2.5](#R2.2.5)); úkol člověka ve frontě
+- ho změna ve stromu označila k přehodnocení a ještě se o něm nerozhodlo ([R2.2.5](#R2.2.5)); úkol člověka ve frontě
   zůstává.
 
 Podklady (úkol typu podklady) a rozdělaný úkol nečekají nikdy.
@@ -218,7 +218,7 @@ Snímky jsou už stažené a agent je čte z disku.
 
 Úkol vzniká z toho, co strom věděl v den založení. Když se pak strom změní, strom sám, zdarma a bez agenta označí
 otevřené úkoly, kterých se změna týká, značkou „k přehodnocení“ s důvodem. Označený úkol čeká mimo frontu, dokud
-ho člověk neponechá, nevzdá nebo nepřijme návrh agenta. Zbytečné sezení se tak nespustí.
+o něm nerozhodne agent, nebo člověk (**Kdo rozhoduje** níže). Zbytečné sezení se tak nespustí.
 
 | Změna ve stromu | Které otevřené úkoly označí | Důvod u úkolu |
 |---|---|---|
@@ -239,26 +239,39 @@ ho člověk neponechá, nevzdá nebo nepřijme návrh agenta. Zbytečné sezení
   - **úkoly člověka** (pokyn člověka, podklady, odeslaná žádost) značku dostanou, ale zůstávají ve frontě na svém
     místě. Vzdávají se a slučují jen jednotlivě, nikdy hromadně podle návrhu;
   - **ponechaný** úkol značku ztratí a táž změna ho už znovu neoznačí; jiná změna ano;
-  - **vzdaný** úkol nese důvod podle poslední změny, vzdal ho člověk. Rozhodne-li se pak hypotéza, kvůli které byl
-    vzdán, jinak (nebo se znovu otevře), dostane vzdaný úkol návrh **obnovit**;
+  - **vzdaný** úkol nese důvod podle poslední změny; vzdal-li ho agent, i důvod agenta. Rozhodne-li se pak hypotéza, kvůli které byl
+    vzdán, jinak (nebo se znovu otevře), dostane vzdaný úkol návrh **obnovit**. Co vzdal
+    agent, agent sám obnoví, pokud dál rozhoduje; co vzdal člověk, to jen navrhne;
   - každé rozhodnutí (i víc úkolů naráz) jde vrátit jako celek, dokud se úkoly mezitím nezměnily.
 - **Přehodnocení agentem:** `strom task review` založí jeden běh agenta nad označenými úkoly bez návrhu a zařadí ho
-  ve frontě první; vezme ho `strom run`. Agent pracuje jen nad stromem (žádný archiv, snímky ani web) a jen navrhuje:
-  ponechat, přeformulovat (nové znění), vzdát, nebo sloučit s jiným otevřeným úkolem, u každého jednou větou proč.
-  Rozhoduje člověk. Jeden běh vezme nejvýš 60 úkolů, zbytek další. `--dry` řekne, kolik úkolů a odhad minut práce
+  ve frontě první; vezme ho `strom run`. Agent pracuje jen nad stromem (žádný archiv, snímky ani web) a u každého
+  úkolu řekne jednou větou proč: ponechat, přeformulovat (nové znění), vzdát, nebo sloučit s jiným otevřeným úkolem.
+  Jeden běh vezme nejvýš 60 úkolů, zbytek další. `--dry` řekne, kolik úkolů a odhad minut práce
   agenta, nic nezapíše; `--stop` čekající běh odloží, rozpracovaný doběhne a hotové návrhy zůstanou.
+- **Kdo rozhoduje** (výzkum novější než 1.46.0): jedna volba společná s hypotézami, **Kdo rozhoduje hypotézy a úkoly
+  k přehodnocení** ([R10.3.2](R10-people-and-hypotheses.md#R10.3.2)). Do výzkumu 1.46.0 rozhoduje vždy člověk.
+  - **Rozhoduje AI** (výchozí): co agent v běhu přehodnocení řekne, se hned provede. Úkol je zpět ve frontě, nebo
+    vzdaný; rozhodnutí je označené jako agentovo, má důvod a čas a člověk ho vrátí;
+  - **Rozhoduje člověk:** agent jen navrhne a návrh čeká na člověka;
+  - **vždy člověk,** i když rozhoduje AI: úkol člověka a sloučení do úkolu člověka; úkol, u kterého si agent není
+    jistý (řekne to a čím); úkol, u kterého člověk rozhodnutí agenta vrátil; úkol, který se změnil až po začátku
+    běhu; obnovení úkolu, který vzdal člověk; a návrhy, které už čekají, i po přepnutí volby;
+  - rozhodnutí člověka agent nemění a mimo běh přehodnocení rozhodovat nemůže. V Archivu Stromu nerozhoduje.
 - **Sám před `strom run`:** čekají-li aspoň 3 označené úkoly bez návrhu, označené od posledního přehodnocení, a žádné
   přehodnocení nečeká ani neběží, `strom run` nejdřív zařadí přehodnocení: „T…: 3 úkoly označila změna ve stromu —
-  nejdřív přehodnocení (jen návrhy)“. Neplatí pro běh s vybranými úkoly, linií, jen dějinami nebo jen místy.
+  nejdřív přehodnocení (jen návrhy)“, nebo „… rozhoduje agent“. Rozhoduje-li agent, stačí i 1 úkol, jakmile fronta
+  nemá co vzít. Úkol, o kterém běh nic neřekl, dostane ještě jeden běh, potom zůstane na člověku; běh, který člověk
+  zastavil, se sám znovu nezačne. Neplatí pro běh s vybranými úkoly, linií, jen dějinami nebo jen místy.
 - **V sezení:** podklady k úkolu uvedou, co se od jeho založení změnilo: rozhodnuté hypotézy, vyřešené rozpory
   a údaje jeho lidí doložené pramenem nalezeným od té doby (nejvýš 8 řádků, nejnovější první). Agent tak zbytečný
   úkol vrátí bez práce v archivu.
-- **Ovládání:** terminál: `strom task list --review` (úkoly, změny a návrhy), `strom task review` (běh agenta,
+- **Ovládání:** terminál: `strom task list --review` (úkoly, změny, návrhy a co rozhodl agent), `strom task review` (běh agenta,
   `--dry`, `--stop`), `--keep T…`, `--drop T…`, `--apply [T…]` (podle návrhu; bez čísel všechny s návrhem),
   `--undo <id>` (id vypíše každé rozhodnutí); menu **Co čeká** → **Úkoly k přehodnocení**. Aplikace:
   [R6.3.6](R6-awaiting-action.md#R6.3.6).
-- **Platí od:** výzkum 1.44.0
+- **Platí od:** výzkum 1.44.0; rozhodování agentem výzkum novější než 1.46.0
 
+<!-- zdroj (rozhoduje agent): research:6a3a7d2f, 381d4688 src/core/taskreview.ts (agentDecides, agentReview LeftToPerson own/unsure/undone/into/changed, review.waits, agentDropped → restored, dueForRun, autoReviewRun idle, undoReview person: true) · src/commands/session.ts autoReviewRun · dirigent:spec/194 K6.1–K6.5 -->
 <!-- zdroj: research:14b7bc31, 9d132914 src/core/taskreview.ts (REVIEW_KINDS, marksOf: hypothesis, conflict, merge, detach — dítě v jiné rodině ne, task.done → duplicate, searched — negativní hledání úkolu v knize, proven — úkoly jmenující E…; CHANGES_MAX 10, isHumanTask instruction/intake/sent, awaitsReview, sameWork SAME_QUESTION/SAME_QUESTION_IN_BOOK, decideReview keep/drop/proposal, dropReason, restore u hypotézy rozhodnuté jinak, undoReview, RUN_TASKS_MAX 60, AUTO_REVIEW_FROM 3, autoReviewRun, stopReviewRun, reviewEstimate, changedSince max 8) · src/core/queue.ts awaitsReview mimo frontu · src/commands/session.ts step review · src/commands/tasks.ts task done openLikeDone · src/brief/taskreview.ts REVIEW_WEB_RULE · assets/lang/cs.json ui.taskreview.* · strom help task review · CHANGELOG.cs.md 1.44.0 „Přehodnocení úkolů“ -->
 
 <a id="R2.3"></a>

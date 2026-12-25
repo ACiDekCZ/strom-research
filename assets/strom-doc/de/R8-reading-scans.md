@@ -41,8 +41,8 @@ ein schärferer Ausschnitt dient und warum zwei Leser lesen, erklärt [R8.10](#R
 > Quelle den Ausschnitt des Eintrags neben der Transkription ([A3.3](A3-evidence-in-the-app.md#A3.3)). Eine vom
 > Menschen kontrollierte Transkription lässt sich als **Abschrift geprüft** markieren
 > ([A3.1.1](A3-evidence-in-the-app.md#A3.1.1), wie die Forschung damit rechnet: [R3.5.1](R3-verification-and-citation.md#R3.5.1)).
-> Eine falsche Angabe lässt sich in der App korrigieren; die Änderung einer Angabe, die ein Eintrag belegt, wird zu
-> einem Widerspruch ([S2](S2-edits-from-the-app.md)).
+> Eine falsche Angabe lässt sich in der App korrigieren; was mit der Änderung einer Angabe geschieht,
+> die ein Eintrag belegt, sagt [R5.2](R5-conflicts.md#R5.2).
 > Eine Abschrift der Forschung, die ein Mensch am Eintrag geprüft hat, lässt sich mit **Abschrift bestätigen**
 > bestätigen ([A3.1.3](A3-evidence-in-the-app.md#A3.1.3)).
 > Das Lesen durch ein Modell ist nur ein Vorschlag: Eine Abschrift, die ein Mensch geschrieben oder bestätigt hat,
@@ -227,7 +227,25 @@ Ansichten und die ganze Frage und schreibt nur seinen Bericht.
     nicht vertrauenswürdig, OpenCode ohne Einstellungen des Projekts, Grok ohne Hooks und MCP-Server anderer Agenten.
     Ein Modell, das mit `-` beginnt, wird abgelehnt. Den Entwurf schreibt der Leser in seinem Raum, und in die
     Forschung kommt er als Kopie, nie über einen Link.
+- **Forschung neuer als 1.46.0: der zweite Leser.** Die blinde zweite Lesung
+  ([R3.5](R3-verification-and-citation.md#R3.5)) kann ein anderer Agent oder ein anderes Modell übernehmen als die
+  erste. Standard ist aus:
+  - `always`: jeder Eintrag, aus dem eine Angabe geschrieben wird, wird ein zweites Mal gelesen; `smart`: nur im
+    Zweifel, also wenn die Angabe ein Zeichen der Unsicherheit oder eine unlesbare Stelle hat, ein Name unter 80 %
+    sicher ist, die Angabe dem Stammbaum widerspricht oder der Eintrag einer Person, die schon im Stammbaum ist, Eltern
+    hinzufügt;
+  - `smart` spart Lesungen, fängt aber keinen Fehler ab, bei dem sich der erste Leser sicher war;
+  - strom vergleicht beide Lesungen. Einen Unterschied zeigt es, damit er als Widerspruch festgehalten wird
+    ([R5](R5-conflicts.md)). Ein Bild, das schon zwei Agenten gelesen haben, und ein Bild ohne Fund werden nicht erneut
+    gelesen;
+  - kann der zweite Leser nicht lesen (Limit, Anmeldung, nicht installiert, abgelehntes Modell), liest der erste, und
+    strom sagt es. Ein abgelehntes Modell wird frühestens nach einer Stunde wieder versucht;
+  - einschalten oder ändern darf ihn nur ein Mensch, denn er nutzt das Abonnement oder Guthaben des zweiten Agenten;
+    ausschalten darf ihn jeder. Die Wahl steht in den Einstellungen am Computer, nicht im Ordner der Forschung;
+  - Terminal: `strom agents second [off|smart|always] --with <agent>`, `--model`, `--effort`, `--verify mode|always`,
+    `--for-tree`, `--clear-tree`. App: [S4.4.17](S4-research-from-the-app.md#S4.4.17).
 
+<!-- zdroj: research:94e3711c src/commands/agents.ts second, src/commands/read.ts, commity 5949b542, 78c49596, 1ab9878f, 59d56555 · strom help agents second -->
 <!-- zdroj: research:1f7423ff src/core/relay.ts (RELAY_ENV STROM_READER_RELAY, .strom/relay/<sezení>, příkazy čtenářů, JSON soubor bez shellu, výstup a kód, bez --args-file, --tree, --home, --trees, --shared, STROM_TREE), src/core/sandbox.ts, src/commands/read.ts (bez relé odmítnutí s celým příkazem), src/brief WITHOUT_READERS · research:02097734 src/commands/readers.ts readerDesk (soukromá složka, vyprázdněná), src/core/reader.ts readerSettings (Claude Code bez hooků, Codex nedůvěřovaná složka, OpenCode bez projektu, Grok bez cizích hooků a MCP), model „-“ odmítnut, koncept přes kopii -->
 
 <!-- zdroj: research:src/core/reader.ts:1-9 · src/commands/read.ts:1-4, :183-200, :226, :304-309, :514-523 · src/commands/readers.ts:73-81 readerDesk, :128 refuseReadersInArchive · src/core/reader.ts:307-313 readerSettings · src/agents/profiles.ts:5, :147 · src/core/config.ts:314 agent.addons · assets/method/reading.md:51-68 -->
@@ -378,7 +396,12 @@ Der Leser schreibt den Bericht fortlaufend, nach jedem Bild, nicht am Ende. Für
 - **Warum:** der Hauptagent hält im Kontext nur, was die Leser gefunden haben, keine Bilder und keine ganzen Berichte.
 - **Bedienung:** Terminal: `strom readings`.
 - **Gilt seit:** Forschung 1.0.0; `strom readings` 1.14.0
+- **Forschung neuer als 1.46.0:** `strom readings` nennt bei jeder Lesung Agent, Modell und Gründlichkeit; wo das nicht
+  erfasst ist, einen unbekannten Leser. `--once`, `--only-agent` und `--only-model` finden Bilder, die nur ein Leser
+  gelesen hat. Mit eingeschaltetem zweitem Leser ([R8.3](#R8.3)) legt `strom readings again` daraus Aufgaben für eine
+  zweite Lesung an, höchstens 8 Einträge je Aufgabe; `--dry-run` zeigt nur, was entstünde.
 
+<!-- zdroj: research:94e3711c strom help readings, readings again -->
 <!-- zdroj: research:src/commands/read.ts:641-689 · src/commands/readings.ts:467-478 · assets/method/reading.md:57-67 · src/core/reader.ts:1-3 -->
 
 <a id="R8.4"></a>

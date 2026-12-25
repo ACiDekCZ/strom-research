@@ -493,6 +493,9 @@ badania.
   (**Tytuł**, **Rodzaj**, **Data**, **Osoby**, **Źródło**, przy archiwum **W drzewie**, **Użyto**) i **Rosnąco** /
   **Malejąco**. Kliknięcie w nagłówek Listy zmienia to samo sortowanie. Sortowanie jest zapamiętane na tym urządzeniu.
   Na tablecie i w oknie do 1024 px jest w **Filtry**.
+- **Aplikacja nowsza niż 3.41.0:** filtr **Lista** pokazuje pliki jednej listy materiałów w jej kolejności
+  ([A11.13](A11-lists-of-people.md#A11.13)). Kolejność można zmieniać przeciąganiem albo Alt+strzałkami (na ekranie
+  dotykowym nie); filtr nie jest zapamiętywany.
 - **Obsługa:** zob. [A3.5](#A3.5); zaznaczanie plików: **Zaznacz**, Ctrl/Cmd+A zaznacza to, co pokazują filtry.
 - **Obowiązuje od:** aplikacja 3.30.0
 - **Od aplikacji 3.31.0:** na telefonie okno otwiera się też z **Więcej → Dla rodziny**: pierwszy wiersz **Materiały**
@@ -663,8 +666,9 @@ zaznaczone pliki jednocześnie.
 - Filtry z liczbami: **Bez tytułu**, **Bez źródła**, obok archiwum **W drzewie** i **Tylko w archiwum**.
 - **Przejrzyj (N)** otwiera podgląd z polami pierwszego pliku: Enter lub → zapisuje i przechodzi do następnego, ←
   wstecz, **Pomiń**, Esc kończy; P łączy, S tworzy źródło. Na telefonie pliki przełącza się przesunięciem.
-- Zaznaczenie: **Przejrzyj**, **Połącz z…**, **Tytuł…**, **Rodzaj…**, **Data…**; pod ⋯ **Usuń z drzewa…**, **Usuń
-  osobę…** i obok archiwum **Przypisz do osoby…** i **Ukryj…**.
+- Zaznaczenie: **Przejrzyj**, **Pokaz slajdów** (aplikacja nowsza niż 3.41.0, [A6.9](A6-views.md#A6.9)), **Połącz
+  z…**, **Tytuł…**, **Rodzaj…**, **Data…**; pod ⋯ **Usuń z drzewa…**, **Usuń osobę…** i obok archiwum **Przypisz do
+  osoby…** i **Ukryj…**.
 - **Tytuł…** umie **Dodaj numer według kolejności w partii**, z podglądem. **Rodzaj…** i **Data…** pomijają pliki,
   które wartość już mają, jeśli nie zaznaczy się zastąpienia.
 - **Granice:** pliki drzewa zmieniają się jednym krokiem **Cofnij**. Pliki badania partiami po 500, powyżej 500
@@ -709,6 +713,23 @@ zaznaczone pliki jednocześnie.
   kopii, plików źródła, plików, których agent ostatnio nie przypisał, oraz plików tekstowych i danych; pliki
   zaznaczone ręcznie idą wszystkie ([A3.5.11](#A3.5.11)).
 - Pasek porządkowania jest jeden nad całym archiwum ([A3.5.10](#A3.5.10)); partię porządkuje się z jej ⋯.
+- **Aplikacja nowsza niż 3.41.0 (badanie nowsze niż 1.46.0):** pozycja menu nazywa się **Przetwórz agentem…**,
+  przycisk okna **Przetwórz agentem**, a pasek pisze „Agent przetwarza · k z n”. Jeden przebieg potrafi też ramki na
+  zdjęciach. Ze starszym badaniem obowiązują nazwy i zachowanie opisane wyżej.
+  - **Co robi agent:** **Tytuł, data, przypisanie** (tytuł, data, rodzaj, osoby, wydarzenie, źródło i dom) oraz
+    **Osoby i domy na zdjęciach** (ramki głów i domów; imiona i nazwiska tylko według podpisów i znanych osób, nie
+    według wyglądu). Co najmniej jedna opcja zostaje włączona; bez zdjęcia w wyborze druga jest niedostępna. Opcja
+    domyślna odpowiada ustawieniu badania ([S4.4.11](S4-research-from-the-app.md#S4.4.11)); **Następnym razem tak
+    samo** zapisuje w nim wybór.
+  - **Propozycja agenta** pokazuje przy pliku także ramki i **Dom: …**. Tytuł, datę, każde powiązanie i ramki można z
+    propozycji wyjąć (×) i znów **Przywróć**. Kliknięcie miniatury powiększa zdjęcie: ‹ › do następnego wiersza,
+    **Tylko niepewne**, **Usuń ramkę**, **Wróć do listy**. Stopka mówi, co się zapisze; wyjęte części się nie zapiszą.
+  - **Przyjmij** zapisuje wszystko przy pliku jednym zapisem, a **Cofnij** cofa go w
+    całości. Niepewna ramka zostaje na zdjęciu jako propozycja; pewna ramka z niepewnym imieniem zostaje potwierdzona
+    bez imienia. Gdy ktoś w międzyczasie zmienił ramki zdjęcia, z tego pliku nic się nie zapisuje, a wiersz mówi
+    dlaczego.
+  - Tytułów, dat, powiązań i ramek potwierdzonych przez człowieka agent nie zmienia.
+  - Ramki zaproponowane poza przetwarzaniem ogłasza pasek „Ramki do potwierdzenia: N zdjęć” z **Przejrzyj**.
 - **Granice:**
   - tylko przy badaniu 1.35.0 i nowszym, które ma agenta, i tylko wtedy, gdy badanie działa; przy Archiwum Strom
     i przy badaniu, które czeka na agenta, oferty w ogóle nie ma;
@@ -724,7 +745,7 @@ zaznaczone pliki jednocześnie.
   kosztu przed porządkowaniem. Porządkowanie nadal startuje tylko przyciskiem w oknie; etykieta AI i liczba plików
   zostają.
 
-<!-- zdroj: app:9752aead (jeden pruh nad archivem, pruhy dávek a nabídka nad vším pryč, dávka z ⋯), 2fbab382 src/material-sort.ts sortNext, 1047b9d6 (běh do 1 500 souborů, bez material.sortRun jedna dávka) · app:1affd46e, d5b6ef8e src/ui/material-sort-ui.ts (odeslání jen klikem v dialogu), src/materials.ts SORT_MAX_FILES=50, SORT_MAX_TEXT=2000 · src/ui/materials-window.ts materialSortGate (sel-sort) · src/ui/batch-ui.ts doneSort · app:2a6dd268 pramen z výzkumu s REFN S… · strings.ts materials.agentSort.* (will, keep, privacy, cost, tooMany, errLimit, errQueue, errNotReady, offRun, phone, write, useProposal, undoRow) · research:87376d11 POST /material/sort, cc709045 material.sort jen s agentem · app:32f1e29f src/ui/material-sort-ui.ts (counted jen s job.filesDone: run k z n, progressbar aria-valuenow; jinak runFiles, is-indeterminate; runNote), strings.ts agentSort.queued, run, runFiles, runNote · app:30688d6b src/materials.ts parseSortUnproposed, material-sort-ui.ts (unassigned && !p → unproposed[why], said na jednom řádku s title), strings.ts agentSort.unproposed.* · research:ae866bb7 filesDone, unproposed, čtení textu · app:8a8131be src/material-sort.ts sortNeedy, sortWholeOffered (narrowed, remembered, jedna dávka se stejným počtem), materials-window.ts sortWholeClosed, strings.ts agentSort.stripWhole, closeWhole · app:a947b426 sortCandidates (dávka, filtr, celé okno: jen bez titulku nebo osoby; výběr vše) · 3.32.0: app:7674ee44 src/ui/material-sort-ui.ts (sort.confirm no: bez věty o ceně) · dirigent:spec/102 U8 -->
+<!-- zdroj: app:9752aead (jeden pruh nad archivem, pruhy dávek a nabídka nad vším pryč, dávka z ⋯), 2fbab382 src/material-sort.ts sortNext, 1047b9d6 (běh do 1 500 souborů, bez material.sortRun jedna dávka) · app:1affd46e, d5b6ef8e src/ui/material-sort-ui.ts (odeslání jen klikem v dialogu), src/materials.ts SORT_MAX_FILES=50, SORT_MAX_TEXT=2000 · src/ui/materials-window.ts materialSortGate (sel-sort) · src/ui/batch-ui.ts doneSort · app:2a6dd268 pramen z výzkumu s REFN S… · strings.ts materials.agentSort.* (will, keep, privacy, cost, tooMany, errLimit, errQueue, errNotReady, offRun, phone, write, useProposal, undoRow) · research:87376d11 POST /material/sort, cc709045 material.sort jen s agentem · app:32f1e29f src/ui/material-sort-ui.ts (counted jen s job.filesDone: run k z n, progressbar aria-valuenow; jinak runFiles, is-indeterminate; runNote), strings.ts agentSort.queued, run, runFiles, runNote · app:30688d6b src/materials.ts parseSortUnproposed, material-sort-ui.ts (unassigned && !p → unproposed[why], said na jednom řádku s title), strings.ts agentSort.unproposed.* · research:ae866bb7 filesDone, unproposed, čtení textu · app:8a8131be src/material-sort.ts sortNeedy, sortWholeOffered (narrowed, remembered, jedna dávka se stejným počtem), materials-window.ts sortWholeClosed, strings.ts agentSort.stripWhole, closeWhole · app:a947b426 sortCandidates (dávka, filtr, celé okno: jen bez titulku nebo osoby; výběr vše) · 3.32.0: app:7674ee44 src/ui/material-sort-ui.ts (sort.confirm no: bez věty o ceně) · dirigent:spec/102 U8 · app:e202b83c, 7d2da946, 71bfb669, a0d48ff1, 2c240764, 3adc418f · research:f07d1fb2 · dirigent:spec/199 -->
 
 <a id="A3.5.9"></a>
 ### A3.5.9 Nie dotyczy rodziny
@@ -787,6 +808,9 @@ gdy filtr pokazuje tylko część; pod partiami pasków nie ma.
   - gdy badanie nie działa, pasek jest wyłączony i mówi dlaczego;
   - badanie bez przebiegów partiami oferuje **Uporządkuj kolejne 50…** z „Agent bierze naraz najwyżej 50 plików.
     Partiami porządkuje nowsza wersja badania.”
+- **Aplikacja nowsza niż 3.41.0 (badanie nowsze niż 1.46.0):** zamiast **Uporządkuj kolejne (N)…** jest **Przetwórz
+  kolejne (N)…**, a zamiast „Agent porządkuje” „Agent przetwarza”. Koniec propozycji liczy też ramki („… · ramek f”) i
+  oferuje **Kto jest na zdjęciach?** z liczbą głów bez imienia ([A3.5.20](#A3.5.20)).
 - **Obsługa:** okno **Materiały** → pasek porządkowania; ⋯ partii → **Uporządkuj agentem…**; okno **Propozycja
   agenta**.
 - **Obowiązuje od:** aplikacja 3.30.0, badanie 1.35.0
@@ -829,10 +853,14 @@ najwyżej 50.
   - plik źródła aplikacja rozpozna tylko według badania. Kopie i pliki, których agent nie przypisał, mówi badanie;
     gdy tego nie umie, aplikacja rozpozna kopie po treści plików, które zna, a nieprzypisane po propozycjach, które
     pamięta.
+- **Aplikacja nowsza niż 3.41.0 (badanie nowsze niż 1.46.0):** kafelki są pod nagłówkiem **Co przetworzyć** i doszły
+  **Zdjęcia bez ramek**: zdjęcia, na których nikt jeszcze nie szukał osób i domów. Przy pliku, który ma już tytuł i
+  przypisanie, uzupełniane są tylko ramki. Opcja w ⋯ pliku to **Nie przetwarzaj** / **Znów
+  przetwarzać**.
 - **Obsługa:** okno **Materiały**: pasek porządkowania, zaznaczenie, ⋯ partii → okno **Uporządkuj agentem**.
 - **Obowiązuje od:** aplikacja 3.30.0, badanie 1.35.0
 
-<!-- zdroj: app:1047b9d6 src/ui/material-sort-ui.ts openSortDialog (base: selection | batch | all, 'first' nad SORT_MANY_BATCHES=10, plan, planOne, costBig, overRun, goRun, selWarn, drawLeft s details), src/material-sort.ts SORT_MAX_BATCHES=30, sortRunBatches · app:2fbab382 src/material-sort.ts sortNext (obrázky a PDF první, text poslední jen s withText, dávka a složka, výběr vše bez skrytých; kopie, zdroje, left jen mimo výběr), sortIsText, sortCopyOf (material.sameAs, jinak otisk), sortLeftMap (material.left, jinak paměť aplikace) · strings.ts materials.agentSort.scopeLegend, scopeAll, scopeSel, scopeBatch, scopeFirst, scopeFirstSub, leftCopies, leftText, leftSources, leftLeft, showLeft, details, withText, withTextHint -->
+<!-- zdroj: app:1047b9d6 src/ui/material-sort-ui.ts openSortDialog (base: selection | batch | all, 'first' nad SORT_MANY_BATCHES=10, plan, planOne, costBig, overRun, goRun, selWarn, drawLeft s details), src/material-sort.ts SORT_MAX_BATCHES=30, sortRunBatches · app:2fbab382 src/material-sort.ts sortNext (obrázky a PDF první, text poslední jen s withText, dávka a složka, výběr vše bez skrytých; kopie, zdroje, left jen mimo výběr), sortIsText, sortCopyOf (material.sameAs, jinak otisk), sortLeftMap (material.left, jinak paměť aplikace) · strings.ts materials.agentSort.scopeLegend, scopeAll, scopeSel, scopeBatch, scopeFirst, scopeFirstSub, leftCopies, leftText, leftSources, leftLeft, showLeft, details, withText, withTextHint · app:e202b83c src/material-sort.ts sortFramesNeedy, sortOnlyFrames -->
 
 <a id="A3.5.12"></a>
 ### A3.5.12 Przebieg partiami
@@ -922,13 +950,17 @@ albo że jest uporządkowany przez źródło.
   nie zostanie wysłane bez potwierdzenia w kreatorze.
 - Partia dodana przy otwartym oknie ogłasza się w pasku porządkowania ([A3.5.10](#A3.5.10)), a lista wczytuje się
   ponownie.
+- **Aplikacja nowsza niż 3.41.0 (badanie nowsze niż 1.46.0):** krok wysłania mówi, co będzie po przesłaniu („**Po
+  przesłaniu:** …”): pliki poczekają w Materiałach albo agent od razu je przetworzy. **Zmień dla tej paczki**
+  obowiązuje tylko dla niej; **Następnym razem tak samo** zapisuje wybór w ustawieniu badania, gdy tylko partia się
+  zamknie (na urządzeniu tej opcji nie ma). W Archiwum Strom i przy badaniu bez agenta wiersza nie ma.
 - **Granice:** tylko przy badaniu, które przyjmuje partie, i przy drzewie, które da się zmieniać; drzewo bez badania
   przycisku nie ma. Na telefonie nie da się przeciągać; **Dodaj materiały…** i **Gdzie są pliki** są tam w ⋯
   nagłówka.
 - **Obsługa:** okno **Materiały** → **Dodaj materiały…**; przeciągnięcie plików lub folderów na okno.
 - **Obowiązuje od:** aplikacja 3.30.0
 
-<!-- zdroj: app:17585b94 src/ui/materials-window.ts mwAddMaterials (showBatchDialog), mwWireDrop (ne na telefonu), mwFillHeadMenu (telefon: add, where), materialsBatchAdded · src/ui/materials-ui.ts materialsAddOffered (windowAddOffered: model archive, batchAvailable, ne jen ke čtení) · strings.ts materials.addMaterials, dropTitleMaterials, dropSubMaterials, agentSort.stripAdded -->
+<!-- zdroj: app:17585b94 src/ui/materials-window.ts mwAddMaterials (showBatchDialog), mwWireDrop (ne na telefonu), mwFillHeadMenu (telefon: add, where), materialsBatchAdded · src/ui/materials-ui.ts materialsAddOffered (windowAddOffered: model archive, batchAvailable, ne jen ke čtení) · strings.ts materials.addMaterials, dropTitleMaterials, dropSubMaterials, agentSort.stripAdded · app:5124859e · research:f07d1fb2 (batch.what) -->
 
 <a id="A3.5.16"></a>
 ### A3.5.16 Usuń trwale
@@ -1078,6 +1110,26 @@ nieuporządkowanych ani do **Uporządkuj kolejne (N)…**.
 - **Obowiązuje od:** aplikacja 3.33.0, badanie 1.38.0
 
 <!-- zdroj: app:223a4272 src/material-sort.ts sortLeftIds (decided → why accepted | refused), sortLeftDecided, sortWrite researchId (soubor stromu s file, ne tree; osoby osoby a události), sortLeftMap (material.left, jinak paměť prohlížeče sortLeft) · src/ui/material-sort-ui.ts tell (POST …/decided jen s caps.decided a bridgeUp; Odmítnout refused, Vrátit open, přijetí accepted), bridgeWrite (/material/edit, /material/assign; researchPersonsOf), bridged (sledovaný strom: jen most, ne refused → notWritten), leftItems bez rozhodnutých · src/materials-overview.ts overviewItems (treePersons z rec.persons) · src/materials.ts MATERIAL_DECIDED_FEATURE material.decided, decideMaterialSort, LEFT_WHYS accepted, refused · src/ui/materials-window.ts sortDecided, drawnLeft (štítek hned po zavření návrhu) · strings.ts materials.agentSort.tagAccepted, tagRefused, notWritten · e2e/material-sort-147.spec.ts · research:c673ac14 src/core/material.ts leftBySorts, takenOver; src/core/live-sort.ts decided · research:src/commands/intake.ts (sha256 known), src/core/material.ts sameAs (SHA-256) · dirigent:spec/147 K1–K6 (K7 jen návrh), prace/1127-app-147-materialy, prace/1127-vyzkum-147-prijate -->
+
+<a id="A3.5.20"></a>
+### A3.5.20 Kto jest na zdjęciach
+
+Okno **Kto jest na zdjęciach** przechodzi przez potwierdzone ramki osób, które nie mają imienia, jedna głowa po
+drugiej. Imię zawsze wybiera człowiek; nic nie jest wybrane z góry.
+
+- **Kolejność:** najpierw zdjęcia, na których zostało najmniej głów bez imienia; na zdjęciu od lewej do prawej.
+  Pominięte głowy wracają dopiero, gdy innych już nie ma.
+- **Kogo proponuje:** **Możliwe imię od agenta**, **Osoby przy zdjęciu bez ramki**, **Ostatnio wybrane** i
+  wyszukiwanie przez pisanie. **+ Nowa osoba** jest tylko przy zdjęciu, które ma samo drzewo; ostatnie wpisane słowo
+  przyjmuje się jako nazwisko.
+- **Dalsze opcje:** pominięcie głowy, **Pomiń zdjęcie** i **To nie osoba** (usuwa ramkę).
+- **Zapis** idzie całymi zdjęciami, a **Cofnij** cofa całe zdjęcie.
+- **Granice:** tylko gdy badanie działa. Pominięte głowy i możliwe imiona od agenta pamięta tylko ta przeglądarka.
+- **Obsługa:** okno **Materiały**: wiersz filtrów, ⋯ zaznaczenia, ⋯ partii; koniec propozycji ([A3.5.10](#A3.5.10)).
+  Klawisze: 1–5 wybiera propozycję, Enter potwierdza, → pomija, ← wstecz, Esc kończy.
+- **Obowiązuje od:** aplikacja nowsza niż 3.41.0 z badaniem nowszym niż 1.46.0
+
+<!-- zdroj: app:6f3e067e, fc314dc2, b5071832 src/photo-who.ts (whoQueue, whoApply, WHO_KEEP_MAX 5000), src/ui/photo-who-ui.ts · app:3adc418f · dirigent:spec/199 §7 -->
 
 <a id="A3.6"></a>
 ## A3.6 Źródła osoby

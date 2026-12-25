@@ -501,10 +501,13 @@ Liste.
 - **Ab App 3.39.0:** das Detail hat den Abschnitt **Hinweisen** ([A11.11](#A11.11)); eine Liste mit Auftrag für den
   Agenten hat unter dem Namen den Block **Auftrag** und in **⋯** **Dem Agenten übergeben…** oder **Auftrag
   bearbeiten…** ([A11.12](#A11.12)).
+- **App neuer als 3.41.0:** das Fenster heißt **Listen** (die Menüzeile weiter **Personenlisten…**) und enthält auch
+  Listen von Häusern und Materialien. Der Umschalter **Alle** / **Personen** / **Häuser** / **Materialien** erscheint,
+  wenn der Stammbaum eine Liste anderer Art hat ([A11.13](#A11.13)).
 - **Gilt seit:** App 3.30.0; 3.32.0: Regel in Worten, Herkunft der Liste, **Bedingung hinzufügen…**, Frage vor dem
   Löschen einer Liste, die eine andere Liste verwendet
 
-<!-- zdroj: app:src/ui/person-lists-ui.ts (OVERLAY_ID person-lists-modal, SEARCH_FROM 9, LIST_DETAIL_ROWS 200, NARROW_QUERY, přejmenování klik/✎/F2, klávesy ↑↓ Enter Delete) · src/ui/person-list-hooks.ts listMenu (freezeAndChecklistRows, exportRows) · src/data.ts duplicatePersonList (structuredClone, suggestPersonListName), deletePersonList (Vrátit), storePersonList audit (personList.save, :2224 přejmenování, :2254 personList.delete, :2330 zmrazení) · index.html #actions-lists-row · src/ui/bottom-sheet.ts řádek Seznamy osob v listu Více · strings.ts menu.lists, lists.title, search, byName, byChange, changed, left, people, remove, addPerson, openTable, menu.*, large, back, toast.deleted, undo.*, audit.* · app:4acf7a09, 3dc8e709 · ZADANI_DEV §2, §16 (okna 079: WindowEditSink) · 3.31.0 Na mapě: src/ui/person-lists-ui.ts (tlačítko pl-onmap v detailu, ⋯ řádek map za open), src/ui/person-list-hooks.ts showOnMap, src/windows/window-show-on-map.ts, strings.ts lists.onMap, onMapTitle, table.onMapNoMain (app:2a578474, 39020cf1, ZADANI_DEV_vyber-osob §6) · 3.32.0: src/ui/person-lists-ui.ts (pl-rule-t s title, pl-rule-whole: edit-rule nebo whole-rule ve stromu jen ke čtení, listOriginText, add-condition, deletePersonList s listUsedBy: 3 jména a more, showConfirm danger s note), src/person-list-rules.ts customLabel (·, a zároveň / nebo, kromě na konci), src/person-lists.ts listRuleLabel, src/ui/person-list-hooks.ts freezeAndChecklistRows · strings.ts lists.wholeRule, origin.*, addCondition, deleteTitle, deletePeople, deleteUsedBy, deleteUsedNote · app:c76a8954, 5959ed63 · spec 136 K1.4, K1.7 -->
+<!-- zdroj: app:src/ui/person-lists-ui.ts (OVERLAY_ID person-lists-modal, SEARCH_FROM 9, LIST_DETAIL_ROWS 200, NARROW_QUERY, přejmenování klik/✎/F2, klávesy ↑↓ Enter Delete) · src/ui/person-list-hooks.ts listMenu (freezeAndChecklistRows, exportRows) · src/data.ts duplicatePersonList (structuredClone, suggestPersonListName), deletePersonList (Vrátit), storePersonList audit (personList.save, :2224 přejmenování, :2254 personList.delete, :2330 zmrazení) · index.html #actions-lists-row · src/ui/bottom-sheet.ts řádek Seznamy osob v listu Více · strings.ts menu.lists, lists.title, search, byName, byChange, changed, left, people, remove, addPerson, openTable, menu.*, large, back, toast.deleted, undo.*, audit.* · app:4acf7a09, 3dc8e709 · ZADANI_DEV §2, §16 (okna 079: WindowEditSink) · 3.31.0 Na mapě: src/ui/person-lists-ui.ts (tlačítko pl-onmap v detailu, ⋯ řádek map za open), src/ui/person-list-hooks.ts showOnMap, src/windows/window-show-on-map.ts, strings.ts lists.onMap, onMapTitle, table.onMapNoMain (app:2a578474, 39020cf1, ZADANI_DEV_vyber-osob §6) · 3.32.0: src/ui/person-lists-ui.ts (pl-rule-t s title, pl-rule-whole: edit-rule nebo whole-rule ve stromu jen ke čtení, listOriginText, add-condition, deletePersonList s listUsedBy: 3 jména a more, showConfirm danger s note), src/person-list-rules.ts customLabel (·, a zároveň / nebo, kromě na konci), src/person-lists.ts listRuleLabel, src/ui/person-list-hooks.ts freezeAndChecklistRows · strings.ts lists.wholeRule, origin.*, addCondition, deleteTitle, deletePeople, deleteUsedBy, deleteUsedNote · app:c76a8954, 5959ed63 · spec 136 K1.4, K1.7 · app:e70b5542 -->
 
 <a id="A11.3.1"></a>
 ### A11.3.1 Die Zusammenfassung einer Liste
@@ -721,6 +724,8 @@ und jede ihrer Änderungen ist ein Schritt **Rückgängig**.
 - **Ab App 3.39.0 (Datenversion 32)** trägt eine Liste auch den Hinweis und die Notizen zu Personen
   ([A11.11](#A11.11)) sowie den Auftrag und die Vorschläge des Agenten ([A11.12](#A11.12)). Eine ältere App öffnet
   einen solchen Stammbaum schreibgeschützt.
+- **App neuer als 3.41.0 (Datenversion 34)** hat im Stammbaum auch Listen von Häusern und Materialien
+  ([A11.13](#A11.13)).
 - **Gilt seit:** App 3.30.0; 3.32.0: eigene Regel, Herkunft der Liste und Änderungszeit der Person in den Daten
   (Datenversion 26); 3.39.0: Hinweise und Liste vom Agenten (Datenversion 32)
 
@@ -1053,3 +1058,40 @@ Die Forschung kennt die Listen der App, und der Agent arbeitet mit ihnen über d
 - **Gilt seit:** Forschung 1.44.0
 
 <!-- zdroj: research:f895fdf4, 5dd025bc, e8e4f34e src/commands (strom list ls|show|create|add|remove|note|task), `strom help list` a `strom help list <příkaz>` · dirigent:prace/1217-vyzkum-190-u1 Výsledek (model hrozby: list.by-person, list.removed, list.auto, list.session, list.agent, list.large; poznámka ≤ 300, název ≤ 120, zadání ≤ 2000, osoba jen existující P…, prameny S… ≤ 5) · prace/1217-vyzkum-190-u1-opravy (list task a create --request odmítne každého agenta, isAgent) · research:CHANGELOG.cs.md 1.44.0 -->
+
+<a id="A11.13"></a>
+## A11.13 Listen von Häusern und Materialien
+
+Neben Personen lassen sich auch Häuser ([S10](S10-houses.md)) oder Dateien aus dem Fenster **Materialien**
+([A3.5.1](A3-evidence-in-the-app.md#A3.5.1)) in eine Liste legen. Eine Liste hat immer nur eine Art von Einträgen und
+ist immer fest: Regel, Abhaken und Auftrag für den Agenten hat sie nicht.
+
+- **Anlegen:** **Neue Liste…** im Fenster **Listen** hat die Zeile **Art**. Oder **Zur Liste…** bei einem Haus oder
+  einer Datei: ein Klick auf die Liste fügt den Eintrag hinzu, bei einem einzelnen Eintrag nimmt ein zweiter Klick ihn
+  heraus; bei mehreren kommen die hinzu, die in der Liste fehlen.
+- **Sortierung:** Häuser **Manuell**, **Nach Ort und Nummer**, **Alphabetisch**; Materialien **Manuell**, **Nach
+  Datum**, **Alphabetisch**. Das erste Verschieben von Hand schaltet auf die manuelle Sortierung um.
+- **Eine Notiz** zu einem Eintrag hat höchstens 300 Zeichen.
+- **Eine Liste von Häusern kann hinweisen:** die Häuser der Liste erhalten ein Symbol und eine Notiz auf der
+  Hausseite, im Fenster **Häuser** und in der Tabelle. Ein Klick auf das Symbol öffnet die Notiz, und ‹ › führt zum
+  nächsten Haus der Liste. Eine Liste von Materialien weist nicht hin.
+- **Ein Eintrag, den es im Stammbaum nicht mehr gibt,** bleibt in der Liste mit den Worten „Nicht mehr im Stammbaum“
+  und **Entfernen**. Eine entfernte Datei wird nie durch eine andere Datei gleichen Namens ersetzt.
+- **Das Löschen einer Liste** löscht weder Häuser noch Dateien.
+- **Grenzen:**
+  - höchstens 1500 Einträge und 256 KiB je Liste;
+  - die Listen tragen nur die vollständige JSON-Sicherung und das vollständige GEDCOM; eine gespeicherte HTML-Seite
+    und ein Geschenk tragen sie nie;
+  - einen Stammbaum mit einer solchen Liste (Datenversion 34) öffnet eine ältere App nur zum Lesen;
+  - die Forschung bewahrt die Listen auf und gibt sie unverändert zurück ([S2.2.4](S2-edits-from-the-app.md#S2.2.4)).
+    `strom list ls` und `strom list show` zeigen sie; weder eine Person noch eine Aufgabe fügt die Forschung ihnen
+    hinzu. Bearbeitet werden sie nur in der App.
+- **Diashow** im Detail einer Liste von Personen, Häusern oder Materialien (auf dem Telefon unter ⋯) öffnet die
+  Diashow in der Reihenfolge der Liste ([A6.9](A6-views.md#A6.9)).
+- **Bedienung:** **Aktionen → Personenlisten…**. **Zur Liste…**: ⋯ eines Hauses im Fenster **Häuser**, Kachel der
+  Galerie und ⋯ der Hausseite, **Tabelle › Häuser** (auch mehrere ausgewählte); im Fenster **Materialien** die
+  Auswahlleiste, ⋯ der Datei und der Betrachter. Liste von Materialien: **In Materialien öffnen** oder der Filter
+  **Liste**.
+- **Gilt seit:** App neuer als 3.41.0; Aufbewahrung in der Forschung in einer Forschung neuer als 1.46.0
+
+<!-- zdroj: app:1b6a738a, 1dac9cec, 68ed44bf, 7f5ab520, e70b5542, 3f6bd287, 34b9a3ca, 357a91da src/item-lists.ts (ITEM_SORTS, MAX_LIST_ITEMS 1500, MAX_LIST_BYTES 256 KiB), src/list-kinds.ts, src/version.ts v34 · strings.ts lists.items · research:9fb92de1 (lists.kinds) · dirigent:spec/191 -->

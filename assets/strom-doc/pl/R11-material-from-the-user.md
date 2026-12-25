@@ -341,7 +341,14 @@ badania nic się nie zapisuje.
     zapisie porządkowania (`decided`), do badania nic. Taki plik jest załatwiony (`accepted`, `refused`), dopóki
     późniejsze porządkowanie czegoś do niego nie zaproponuje ([A3.5.19](A3-evidence-in-the-app.md#A3.5.19)).
 
-<!-- zdroj: research:acb5d1ce src/core/sort.ts SORT_MOST_FILES=50, SORT_TEXT_MAX=2000, SORT_QUEUE_MAX=3, SORT_PDF_PAGES=10, SORT_FILES_PER_READING=10, typy vazeb person/family/event/source · research:0cc2cfca src/core/sort.ts SORT_LINK_TYPES back, portrait · research:d667304d (souhlas člověka, exit 4) · research:2978645b, 19e525e5, 5b76fb43 (podpis mostu APP_SORT_FROM, platí jednou) · src/commands/material.ts · help material sort · research:ae866bb7 src/core/sort.ts SORT_TEXT_FILE_MAX=20_000, SORT_TEXT_TYPES, isTextFile, textOfFile (UTF-8 / UTF-16 BOM, jinak windows-1252; cut), řádek „read as text (only its first … characters: the file is … KB)“, unproposedOf (nothing-said, nothing-new, dropped, left-out, reader-failed + outcome; said) · src/commands/material.ts filesDone (+ group.length po čtenáři), show „N of M files done“, „no proposal: why (outcome)“ · research:f36b3941 (ve vydání 1.35.0) src/core/sort.ts pokyn čtenáři „unrelated: yes“ (jen soubor zjevně mimo rodinu, nikdy jen nezařazený), YES, keptProposals (unrelated: jen why a sure, ostatní dropped „unrelated“) · src/commands/material.ts show „· unrelated (not of the family)“ · src/core/live.ts GET /material/sort/<id> unrelated?: true („the person hides it, never strom“) · CHANGELOG.md 1.35.0 · 1.37.0: research:5520e0ac src/core/config.ts sort.confirm (ask | no, --for-tree), requireHumanYes, assets/lang/cs.json ui.consent.sort.confirm, src/commands/material.ts (no: třídí hned, confirm no v --json; STROM_NONINTERACTIVE se ptá), src/core/live.ts /status sort, POST /settings/sort (403 sort.raise) · CHANGELOG.cs.md 1.37.0 · dirigent:spec/102 U8 · 1.38.0: research:c673ac14 src/core/material.ts LEFT_WHY (accepted, refused), leftBySorts (decided, unproposed, takenOver; pozdější návrh sundá), takenOver (title, kind, date, osoby; bez osoby taky; unrelated → skipped; jen svazek, událost, pramen, rub ne) · src/core/sort.ts decided · test/cli/material-accepted.test.ts · CHANGELOG.cs.md 1.38.0 (deba1692) · dirigent:spec/147 K1, K2 -->
+- **Od badania nowszego niż 1.46.0:** jeden odczyt zdjęcia potrafi zaproponować także ramki osób i domów na nim.
+  - `strom material sort I… --what data,regions`: `data` to tytuł, data, rodzaj i powiązania (także z domem),
+    `regions` to ramki na zdjęciach. Bez `--what` chodzi o `data`, z włączonym ustawieniem `regions.auto` o oboje.
+  - Małych głów na dużym zdjęciu grupowym szuka się jeszcze raz po częściach. Osobę czytelnik proponuje tylko według
+    tego, kogo zdjęcie dotyczy, nigdy według twarzy.
+  - Zdjęcie, na którym już szukano, bez żądania nie jest przeglądane ponownie.
+  - `strom material show` pokazuje także zaproponowane ramki.
+<!-- zdroj: research:acb5d1ce src/core/sort.ts SORT_MOST_FILES=50, SORT_TEXT_MAX=2000, SORT_QUEUE_MAX=3, SORT_PDF_PAGES=10, SORT_FILES_PER_READING=10, typy vazeb person/family/event/source · research:0cc2cfca src/core/sort.ts SORT_LINK_TYPES back, portrait · research:d667304d (souhlas člověka, exit 4) · research:2978645b, 19e525e5, 5b76fb43 (podpis mostu APP_SORT_FROM, platí jednou) · src/commands/material.ts · help material sort · research:ae866bb7 src/core/sort.ts SORT_TEXT_FILE_MAX=20_000, SORT_TEXT_TYPES, isTextFile, textOfFile (UTF-8 / UTF-16 BOM, jinak windows-1252; cut), řádek „read as text (only its first … characters: the file is … KB)“, unproposedOf (nothing-said, nothing-new, dropped, left-out, reader-failed + outcome; said) · src/commands/material.ts filesDone (+ group.length po čtenáři), show „N of M files done“, „no proposal: why (outcome)“ · research:f36b3941 (ve vydání 1.35.0) src/core/sort.ts pokyn čtenáři „unrelated: yes“ (jen soubor zjevně mimo rodinu, nikdy jen nezařazený), YES, keptProposals (unrelated: jen why a sure, ostatní dropped „unrelated“) · src/commands/material.ts show „· unrelated (not of the family)“ · src/core/live.ts GET /material/sort/<id> unrelated?: true („the person hides it, never strom“) · CHANGELOG.md 1.35.0 · 1.37.0: research:5520e0ac src/core/config.ts sort.confirm (ask | no, --for-tree), requireHumanYes, assets/lang/cs.json ui.consent.sort.confirm, src/commands/material.ts (no: třídí hned, confirm no v --json; STROM_NONINTERACTIVE se ptá), src/core/live.ts /status sort, POST /settings/sort (403 sort.raise) · CHANGELOG.cs.md 1.37.0 · dirigent:spec/102 U8 · 1.38.0: research:c673ac14 src/core/material.ts LEFT_WHY (accepted, refused), leftBySorts (decided, unproposed, takenOver; pozdější návrh sundá), takenOver (title, kind, date, osoby; bez osoby taky; unrelated → skipped; jen svazek, událost, pramen, rub ne) · src/core/sort.ts decided · test/cli/material-accepted.test.ts · CHANGELOG.cs.md 1.38.0 (deba1692) · dirigent:spec/147 K1, K2 · research:f07d1fb2 · dirigent:spec/199 -->
 
 <a id="R11.5.4"></a>
 ### R11.5.4 Materiał przez most
@@ -356,12 +363,14 @@ w terminalu, z tymi samymi granicami.
 | `POST /material/assign` | osoby plików | `strom input assign` |
 | `POST /material/hide` | ukryć i pokazać znowu (przy usuniętym pliku drzewa z miejscami) | `strom input hide`, `unskip` |
 | `POST /material/edit` | tytuł, rodzaj i data, 1–500 plików | `strom input edit` |
+| `POST /material/save` | tytuł, rodzaj, data i osoby wielu plików jednym zapisem, 1–500 plików (badanie nowsze niż 1.46.0) | `strom input save` |
 | `POST /material/sort` | porządkowanie 1–50 plików; postęp `GET /material/sort/<id>`, anulowanie `…/cancel` | `strom material sort` |
 | `POST /material/sort` (51–1 500) | przebieg partiami ([R11.5.5](#R11.5.5)); postęp `GET /material/sort/<run-…>`, anulowanie `…/<run-…>/cancel` | |
 | `POST /material/sort/<id>/decided` | co człowiek zdecydował o propozycjach zakończonego porządkowania lub przebiegu: `accepted`, `refused`, `open` (cofnięcie); tylko z aplikacji Strom | |
 | `POST /material/delete` | usunąć trwale 1–500 plików: najpierw `dryRun` (wykaz i potwierdzenie), potem z potwierdzeniem | `strom input delete` |
 
-- Badanie ogłasza, co umie, w `/status.features`: `media.app`, `material.links`, `material.edit`, `material.uses`
+- Badanie ogłasza, co umie, w `/status.features`: `media.app`, `material.links`, `material.edit`, `material.save`,
+  `material.uses`
   i `material.sort` (tylko tam, gdzie jest agent). Bez nich aplikacja zachowuje się jak ze starszym badaniem.
 - **Od badania 1.35.0:** też `material.sourceOf`, `material.left`, `material.sameAs`, `material.sortRun`
   i `material.delete`. Usuwanie odrzuci zmieniony wykaz (`material.delete-changed` z nowym wykazem), brakujące lub
@@ -374,12 +383,16 @@ w terminalu, z tymi samymi granicami.
   podają przy pliku, który jest materiałem domu, `houses` z listą domów (`id` A… i `key`, te same co w wierszu domu
   w `GET /houses`). Domu wycofanego i zapisu miejscowości na liście nie ma; plik bez domu pola `houses` nie ma. Według
   tego aplikacja pokazuje dom w **Gdzie użyto** ([A3.5.3](A3-evidence-in-the-app.md#A3.5.3)).
+- **Od badania nowszego niż 1.46.0:** `POST /material/sort` i zamknięcie partii przyjmują także `what` (`data`,
+  `regions`). `POST /material/save` zapisuje także domy i ramki: plik w całości albo wcale. Dokładne odwrócenie zapisu
+  jest możliwe w ciągu dwóch dni; co w międzyczasie zmienił człowiek, zostaje. Badanie ogłasza to jako
+  `material.sort.what`, `batch.what` i `material.save.regions`.
 - **Pilnuje kod:** zmiana jest cała albo żadna; zajęte badanie odpowie, że nic nie zmieniło. Porządkowanie odrzuci
   bez agenta, z wyczerpanym limitem czytania, z pełną kolejką i gdy agent teraz nie może pracować.
 - **Obsługa:** aplikacja: okno **Materiały**, z działającym mostem ([S1.1](S1-connecting-app-and-research.md#S1.1)).
 - **Obowiązuje od:** badanie 1.35.0
 
-<!-- zdroj: research:0cc2cfca src/core/live.ts (GET /material uses.of, left {at, sort, why, said}, sameAs; POST /material/sort run 51–1500, GET/POST /material/sort/<run-…>[/cancel]; POST /material/delete dryRun → impacts + confirm, chyby material.delete-changed, material.body, material.file, material.readonly, material.busy, app.only; BRIDGE_FEATURES material.sourceOf, left, sameAs, sortRun, delete) · research:src/core/live.ts:134-160 (GET /material, /material/<I…>/uses, POST /material/assign|hide|edit|sort, chyby material.body|date|file|readonly|busy) · src/core/live-sort.ts (sort.none, sort.limit, sort.queue, sort.not-ready) · research:a7df632d, 87376d11, 7754968e · 1.38.0: research:c673ac14 src/core/live-sort.ts decided (403 app.only, 404 sort.none, 400 material.body, 409 sort.state), src/core/live.ts BRIDGE_FEATURES material.accepted, material.decided, AGENT_FEATURES material.decided, doc GET /material left why accepted|refused · dirigent:spec/147 K2 · research:c29010f7 src/core/houses.ts houseRefs (keyOfHouse, bez retracted a h.town), src/core/material.ts Input.houses, src/core/live.ts BRIDGE_FEATURES material.houses, test/cli/houses-bridge.test.ts · CHANGELOG.cs.md 1.38.0 -->
+<!-- zdroj: research:0cc2cfca src/core/live.ts (GET /material uses.of, left {at, sort, why, said}, sameAs; POST /material/sort run 51–1500, GET/POST /material/sort/<run-…>[/cancel]; POST /material/delete dryRun → impacts + confirm, chyby material.delete-changed, material.body, material.file, material.readonly, material.busy, app.only; BRIDGE_FEATURES material.sourceOf, left, sameAs, sortRun, delete) · research:src/core/live.ts:134-160 (GET /material, /material/<I…>/uses, POST /material/assign|hide|edit|sort, chyby material.body|date|file|readonly|busy) · src/core/live-sort.ts (sort.none, sort.limit, sort.queue, sort.not-ready) · research:a7df632d, 87376d11, 7754968e · 1.38.0: research:c673ac14 src/core/live-sort.ts decided (403 app.only, 404 sort.none, 400 material.body, 409 sort.state), src/core/live.ts BRIDGE_FEATURES material.accepted, material.decided, AGENT_FEATURES material.decided, doc GET /material left why accepted|refused · dirigent:spec/147 K2 · research:c29010f7 src/core/houses.ts houseRefs (keyOfHouse, bez retracted a h.town), src/core/material.ts Input.houses, src/core/live.ts BRIDGE_FEATURES material.houses, test/cli/houses-bridge.test.ts · CHANGELOG.cs.md 1.38.0 · research:f07d1fb2 -->
 
 <a id="R11.5.5"></a>
 ### R11.5.5 Przebieg porządkowania z aplikacji
@@ -469,6 +482,9 @@ sam (`intake.auto`).
   zakłada źródła). Samo wgranie pliku nie może uruchomić pracy AI; dokumenty rodziny wymagają zgody człowieka.
 - **W aplikacji:** przełącznik w ustawieniach badania ([S4.4.11](S4-research-from-the-app.md#S4.4.11)), koniec
   wysyłania partii i **Wyślij materiał…** ([A3.5](A3-evidence-in-the-app.md#A3.5)).
+- **Od badania nowszego niż 1.46.0:** z włączonymi `intake.auto` i `regions.auto` przypisanie oraz szukanie osób i
+  domów na zdjęciach to jedno zadanie, najwyżej po 12 plików. Dla jednej partii wyznacza to
+  `strom input batch done <partia> --what …`.
 - **Obsługa:** terminal: `strom config set intake.auto on|off --for-tree`; menu **Ustawienia** → „Pliki wysłane do
   badania agent przegląda sam: wyłączone”; `strom intake <pliki> --sort` (pliki agent przejrzy od razu); menu
   **Dodaj materiały** pyta „Zlecić przejrzenie agentowi (zadania dla agenta, korzysta z subskrypcji AI)?” (domyślnie
@@ -476,7 +492,7 @@ sam (`intake.auto`).
   {auto}`, `POST /batch/<id>/done` z `sort`.
 - **Obowiązuje od:** badanie 1.36.0
 
-<!-- zdroj: research:da86bbe7, 90f33705 src/core/config.ts:400 intake.auto (tree: true, off|on, výchozí off), :962 intakeAuto · src/commands/setup.ts:1311, :1655-1673 intakeDecision (requireHuman, STROM_FOR_APP bez agenta, off kdokoli) · src/commands/intake.ts:202-225 (--sort, --text vždy úkol), :829-848 input batch done --sort/--no-sort · src/cli/menu-research.ts:110-125 (ui.intake.sort.ask, výchozí ne; ui.intake.done.waits) · src/cli/menu-settings.ts:98, :247-250 · src/core/live.ts:6693 POST /intake, BRIDGE_FEATURES intake.auto · cs.json ui.settings.intake(.about, .on, .off), ui.intake.sort.ask, ui.intake.done.waits · CHANGELOG.cs.md 1.36.0 · dirigent:spec/130 K1.1–K1.3, K2.1, K3.1, K4.1, rozhodnutí 21. 11. · app:docs/ZADANI_VYZKUM_trideni-davek.md (Most, Doplněk K1.3) · app:strings.ts read.menu (položka menu s „…“, titulek read.title bez) · dirigent:prace/1122-app-nalezy-330 -->
+<!-- zdroj: research:da86bbe7, 90f33705 src/core/config.ts:400 intake.auto (tree: true, off|on, výchozí off), :962 intakeAuto · src/commands/setup.ts:1311, :1655-1673 intakeDecision (requireHuman, STROM_FOR_APP bez agenta, off kdokoli) · src/commands/intake.ts:202-225 (--sort, --text vždy úkol), :829-848 input batch done --sort/--no-sort · src/cli/menu-research.ts:110-125 (ui.intake.sort.ask, výchozí ne; ui.intake.done.waits) · src/cli/menu-settings.ts:98, :247-250 · src/core/live.ts:6693 POST /intake, BRIDGE_FEATURES intake.auto · cs.json ui.settings.intake(.about, .on, .off), ui.intake.sort.ask, ui.intake.done.waits · CHANGELOG.cs.md 1.36.0 · dirigent:spec/130 K1.1–K1.3, K2.1, K3.1, K4.1, rozhodnutí 21. 11. · app:docs/ZADANI_VYZKUM_trideni-davek.md (Most, Doplněk K1.3) · app:strings.ts read.menu (položka menu s „…“, titulek read.title bez) · dirigent:prace/1122-app-nalezy-330 · research:f07d1fb2 -->
 
 <a id="R11.7"></a>
 ## R11.7 Materiał do listy osób

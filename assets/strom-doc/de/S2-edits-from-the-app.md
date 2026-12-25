@@ -176,6 +176,8 @@ Stammbaums zurück. Deshalb hat sie auch ein Gerät, das den Stammbaum aus der F
     ([S2.5.1](#S2.5.1)).
 - **Markierungen Kein Fehler** ([A5.7](A5-tree-check.md#A5.7)) gehen nicht in die Datei des Stammbaums. Die Forschung
   bekommt sie getrennt, ab Forschung 1.42.0 auch die Markierungen an Häusern, die keine Personen haben.
+- **App neuer als 3.41.0 (Forschung neuer als 1.46.0):** genauso werden auch Listen von Häusern und Materialien
+  gesendet und zurückgegeben ([A11.13](A11-lists-of-people.md#A11.13)). Eine ältere Forschung bekommt sie nicht.
 - **Gilt seit:** App 3.37.0, Forschung 1.42.0
 
 <!-- zdroj: app:0a1c0a22, c34a8e7a, 4017e647 src/ged-lists.ts (hlavička _STROM_LISTS/_VIEWS/_CROPS/_NOTERRS, _STROM_LIST, _STROM_VIEW, _STROM_CROP pod OBJE, MAX_LISTS 1000, MAX_VIEWS 200, MAX_DATA_CHARS, mergeAppItems novější _UPD, _DEL, MISSING_PERSON_ID) · src/research-link.ts APP_RECORDS_FEATURE app.records, researchMediaOut · src/ged-exporter.ts:1274 appRecords jen bez privacy a backTo · src/quality-dismiss.ts QUALITY_HOUSE_FEATURE · research:9e415881 src/core/apprecords.ts (data/app/lists.json, views.json, crops.json; APP_LISTS_MAX 1000, APP_VIEWS_MAX 200, APP_DATA_MAX 256 KiB UTF-8; agent nevidí; _STROM_NOTERR projde, značky jen /quality; app.unreadable, app.tooLarge) · src/core/stromapp.ts appReadsAppRecords (brána APP_READS_APP_RECORDS) · src/gedcom/export.ts:186 · 1d553cdc (_STROM_CROPS Y až po první synchronizaci s výřezy, 168 D1) · src/core/live.ts:710 quality.house · CHANGELOG.cs.md 3.37.0 „Domy, seznamy a výzkum“ · dirigent:spec/168 K1.1, P2, O3–O5 · prace/1206-app-168-u3, 1207-app-168-u4, 1206-vyzkum-168-u2, 1207-vyzkum-168-d1 -->
@@ -185,7 +187,8 @@ Stammbaums zurück. Deshalb hat sie auch ein Gerät, das den Stammbaum aus der F
 
 Eine Forschung mit Agent schreibt ein Senden sofort. Eine neue Angabe oder Person aus der App ist immer **Hinweis**
 mit der Quelle „Änderungen in der Strom-App“, nie Belegt. Die Änderung einer durch einen Eintrag belegten Angabe wird
-zum Widerspruch. Die genauen Regeln stehen in [R5.2](R5-conflicts.md#R5.2); Abschriften von Quellen aus der App in
+zum Widerspruch; in einer Forschung neuer als 1.46.0 gilt sie sofort, und eine Frage entsteht nur ausnahmsweise. Die
+genauen Regeln stehen in [R5.2](R5-conflicts.md#R5.2); Abschriften von Quellen aus der App in
 [R3.5.1](R3-verification-and-citation.md#R3.5.1).
 
 - **Grenzen:**
@@ -233,6 +236,11 @@ zum Widerspruch. Die genauen Regeln stehen in [R5.2](R5-conflicts.md#R5.2); Absc
     Ereignisses korrigiert nie ein anderes; bei zwei gleichen Ereignissen einer Person (gleiche Art, gleicher Tag und
     gleiche Quelle), die nichts davon unterscheidet, wird bei keinem die Notiz übernommen. Ein unbearbeiteter
     Stammbaum aus der App ändert keine Notiz.
+  - **Beschreibung eines benannten Ereignisses und des Militärdienstes (Forschung neuer als 1.46.0):** sie geht als
+    Zeile der Notiz des Ereignisses in die App. Eine in der App überschriebene Beschreibung ersetzt in der Forschung
+    die alte, eine gelöschte verschwindet auch dort, und eine dazugeschriebene Zeile ist eine Notiz. Hat inzwischen
+    auch die Forschung die Beschreibung geändert, entscheidet ein Mensch. Eine Beschreibung, die in einer Datei fehlt,
+    die sie nie enthielt, wird nicht entfernt.
   - **Notiz eines Beteiligten:** die Notiz eines Beteiligten eines Ereignisses (Pate, Zeuge…) übernimmt die
     Forschung 1.34.0 aus der App nicht; ab Forschung 1.35.0 übernimmt sie sie nach [S2.3.2](#S2.3.2).
   - **Notizen, die zu einem ähnlichen Ereignis geschrieben wurden:** `strom sync` einer Forschung älter als 1.34.0
@@ -546,6 +554,8 @@ solchen Änderung eine eigene Zeile mit dem Grund in den Worten der App.
   die Zeile „Personenliste“ oder „Tabellenansicht“ · Name und den Grund: „die Forschung konnte es nicht lesen; es
   bleibt nur hier in der App“ oder „über der Grenze der Forschung (Größe oder Anzahl der Listen und Ansichten); es
   bleibt nur hier in der App“. Gilt ab App 3.37.0 mit Forschung 1.42.0.
+- **Den Agenten fragen:** bei nicht übernommenen Änderungen hat eine App neuer als 3.41.0 einen Link, der eine Frage
+  dazu an den Agenten der Forschung übergibt ([A1.7](A1-the-app-in-brief.md#A1.7)).
 - **Grenzen:** eine Forschung ohne Codes verhält sich wie bisher: eine Sendung, aus der sie nichts übernommen hat,
   meldet „Die Forschung hat aus dieser Sendung nichts Neues übernommen.“ Die Gründe bei Zitationen (die ersten drei
   Zeilen der Tabelle) sendet die Forschung nur einer App, die das Hauptzitat liest; eine ältere App bekommt sie
@@ -554,7 +564,7 @@ solchen Änderung eine eigene Zeile mit dem Grund in den Worten der App.
   1.42.0; Gründe und Zahlen bei Löschungen App neuer als 3.40.0 mit Forschung neuer als 1.45.0
 
 <!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 strings.ts notWrittenGone, person.merged, witness.noMarriage, cite.notCarried, asksToDecide, goneRemovedN, goneKeptN · app:42743a55 src/ui/research-changes-ui.ts nwAppRecordRow · strings.ts sync.nw.app.unreadable, app.tooLarge, typeList, typeView · research:9e415881, 1d553cdc src/core/apprecords.ts notWritten app.unreadable, app.tooLarge -->
-<!-- zdroj: app:1e10a1dd src/ui/research-sync-ui.ts:1985-2005 (SYNC_NW_CODES_FEATURE, notTakenToast, nothingTakenToast), :2849 notTakenTitle · src/ui/research-changes-ui.ts nwReason, NW_TODAY_WHY · strings.ts sync.notTakenToast, notTakenTitle, nw.*, nwUnknown, nothingTakenToast · research:355df0a5 src/core/sync.ts notWritten codes, skipped codes, /status sends[].notWritten (nejvýš 50) · ZADANI_VYZKUM_hlavni-citace.md V4, V5 · spec 095 K3.4 · event.retracted: app:bcf456ee strings.ts sync.nw.event.retracted (notWritten i skipped), src/ui/research-changes-ui.ts nwRowParts more (cites) · research:4a5887dc src/core/sync.ts retractedDiff (code event.retracted: fact.uncite, fact.main, fact.cite s cites, fact.note, fact.detail, fact.confirm), cli/ui.ts + cs/de/pl.json ui.sync.do.event.retracted · prace/1115-vyzkum-095-retract -->
+<!-- zdroj: app:1e10a1dd src/ui/research-sync-ui.ts:1985-2005 (SYNC_NW_CODES_FEATURE, notTakenToast, nothingTakenToast), :2849 notTakenTitle · src/ui/research-changes-ui.ts nwReason, NW_TODAY_WHY · strings.ts sync.notTakenToast, notTakenTitle, nw.*, nwUnknown, nothingTakenToast · research:355df0a5 src/core/sync.ts notWritten codes, skipped codes, /status sends[].notWritten (nejvýš 50) · ZADANI_VYZKUM_hlavni-citace.md V4, V5 · spec 095 K3.4 · event.retracted: app:bcf456ee strings.ts sync.nw.event.retracted (notWritten i skipped), src/ui/research-changes-ui.ts nwRowParts more (cites) · research:4a5887dc src/core/sync.ts retractedDiff (code event.retracted: fact.uncite, fact.main, fact.cite s cites, fact.note, fact.detail, fact.confirm), cli/ui.ts + cs/de/pl.json ui.sync.do.event.retracted · prace/1115-vyzkum-095-retract · app:abfaf2ea -->
 
 <a id="S2.6"></a>
 ## S2.6 In der App entfernte Person

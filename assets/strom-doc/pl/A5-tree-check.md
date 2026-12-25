@@ -1239,6 +1239,8 @@ Sprawdza, czy wszystkie osoby drzewa są połączone w jedną rodzinę.
 
 - **Czego szuka:** grup osób, które nie są ze sobą połączone przez rodziców, dzieci ani związki. Częścią jest też
   jedna osoba bez żadnej relacji. Liczą się tylko grupy z rzeczywistą osobą.
+- **Aplikacja nowsza niż 3.41.0:** także pary, która powstała tylko przez dodanie rodzica i nie ma dzieci
+  ([A9.11](A9-using-the-app.md#A9.11)).
 - **Przykład:** do drzewa Horáków doszła rodzina siostry Marie Vlkovej, ale nikt jej nie dołączył. Wiersz „24 związki
   · 2 niepołączone części”, krok „Niepołączone części: 2” („1 rodzina bez połączenia z resztą drzewa.”), w **Co
   hamuje rozwój drzewa** „1 rodzina nie jest połączona z drzewem”.

@@ -112,6 +112,10 @@ z niej zadania do posortowania, tak samo jak przy **Dodaj materiały…** ([S4](
   w Materiałach nieuporządkowane, a uporządkować je można w aplikacji na komputerze (**Uporządkuj agentem…**,
   [A3.5.8](A3-evidence-in-the-app.md#A3.5.8)).
 
+- **Od badania nowszego niż 1.46.0 (aplikacja nowsza niż 3.41.0)** ustawienie nazywa się **Przetwarzanie materiałów
+  agentem**, a opcja **Samo po przesłaniu** ([S4.4.11](S4-research-from-the-app.md#S4.4.11)); zdjęcia, które
+  poczekały, przetwarza **Przetwórz agentem…**.
+
 - **Granice:** zdjęcia zapisują się bez zmian, w pełnej rozdzielczości i poza historią drzewa. Pliku, który badanie
   już ma, nie wysyła się ponownie („już jest w badaniu, nie jest wysyłane”). Jedno zdjęcie może mieć najwyżej
   500 MB. Gdzie komputer nie potrafi przekształcić formatu HEIC, strona przyjmuje tylko JPEG. Partia, której nikt nie
@@ -544,6 +548,8 @@ to po wczytaniu kolejnej wersji z badania.
   - oznaczenia **To nie błąd** nie idą w pliku drzewa: urządzenie bierze je od badania oddzielnie, tak jak komputer.
 - **Granice:** tylko z badaniem, które te zapisy przechowuje, i z aplikacją, której badanie je zwraca. W przeciwnym
   razie urządzenie ma tylko te listy, widoki i kadry, które samo utworzyło.
+- **Aplikacja nowsza niż 3.41.0 (badanie nowsze niż 1.46.0):** to samo dotyczy list domów i materiałów
+  ([A11.13](A11-lists-of-people.md#A11.13)).
 - **Obowiązuje od:** aplikacja 3.37.0, badanie 1.42.0
 
 <!-- zdroj: app:0a1c0a22, c34a8e7a, 4017e647, e4562735 src/ged-lists.ts mergeAppItems (_UPD, _DEL, chybějící nic nesmaže, bez značky hlavičky dnešní keep*), src/research-link.ts carryOverMedia (_STROM_CROPS Y), APP_RECORDS_FEATURE · src/quality-dismiss.ts quality.house · e2e/app-records-real-bridge.spec.ts (zařízení 390×844: Whole photo, Crop, More → Lists of people, Table → pohled, Kontrola stromu bez nálezu, změna ze zařízení na počítač, starší tree.ged nic nesmaže) · strings.ts personPage.wholePhoto, labels.photoRecrop · research:9e415881 src/core/apprecords.ts, src/core/stromapp.ts appReadsAppRecords, 1d553cdc (_STROM_CROPS Y až po prvním odeslání) · CHANGELOG.cs.md 3.37.0 · dirigent:spec/168 K1.1, O1, O2 · prace/1207-app-168-u4 -->

@@ -33,7 +33,7 @@ Części R (badanie), A (aplikacja) i S (aplikacja i badanie razem) są zatwierd
 - [A3 Udokumentowanie w aplikacji](A3-evidence-in-the-app.md): źródła, cytowania, wycinki, załączniki, materiały i gdzie brakuje dowodów
 - [A4 Rody i nazwiska](A4-surnames-and-families.md): ród i założyciel, osoby wżenione, żeńskie formy nazwisk, wyszukiwanie imion
 - [A5 Kontrola drzewa](A5-tree-check.md): czego aplikacja pilnuje w drzewie, z jakimi progami, oraz To nie błąd
-- [A6 Widoki i wybór osób](A6-views.md): Rodzina, kolejność małżeństw, Potomkowie, Oś czasu, Wachlarz, Mapa, ród w widoku, Tabela i widok w osobnym oknie
+- [A6 Widoki i wybór osób](A6-views.md): Rodzina, kolejność małżeństw, Potomkowie, Oś czasu, Wachlarz, Mapa, ród w widoku, Tabela, widok w osobnym oknie i pokaz drzewa, zdjęć i domów
 - [A7 Księga, strony i eksport](A7-book-pages-and-export.md): księga rodu, strony, zapisany HTML, podarować rodowód osoby, zakres eksportu Rodowód osoby
 - [A8 Scalanie drzew](A8-merging-trees.md): kreator scalania pliku, drzewa lub wyboru z drzewem, parowanie osób, historia i cofanie scalenia
 - [A9 Obsługa aplikacji](A9-using-the-app.md): gdzie co jest, czytelne nazwy elementów, edycja podczas śledzenia badania, agent w aplikacji, dolny pasek na telefonie i tablecie, skróty klawiszowe, tryb przeglądania

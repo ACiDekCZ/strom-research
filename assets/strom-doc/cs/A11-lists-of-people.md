@@ -448,10 +448,13 @@ Všechny seznamy stromu jsou na jednom místě, v dialogu **Seznamy osob**: vlev
   přehled a seznam střídají na celé obrazovce (‹ **Zpět na seznamy**), **⋯** je panel zdola.
 - **Od aplikace 3.39.0:** detail má oddíl **Upozorňovat** ([A11.11](#A11.11)); seznam se zadáním pro agenta má
   pod jménem blok **Zadání** a v **⋯** **Zadat agentovi…** nebo **Upravit zadání…** ([A11.12](#A11.12)).
+- **Aplikace novější než 3.41.0:** okno se jmenuje **Seznamy** (řádek nabídky dál **Seznamy osob…**) a drží i seznamy
+  domů a materiálů. Přepínač **Vše** / **Osoby** / **Domy** / **Materiály** se ukáže, když strom seznam jiného druhu
+  má ([A11.13](#A11.13)).
 - **Platí od:** aplikace 3.30.0; 3.32.0: pravidlo slovy, původ seznamu, **Přidat podmínku…**, otázka před smazáním
   seznamu, který používá jiný seznam
 
-<!-- zdroj: app:src/ui/person-lists-ui.ts (OVERLAY_ID person-lists-modal, SEARCH_FROM 9, LIST_DETAIL_ROWS 200, NARROW_QUERY, přejmenování klik/✎/F2, klávesy ↑↓ Enter Delete) · src/ui/person-list-hooks.ts listMenu (freezeAndChecklistRows, exportRows) · src/data.ts duplicatePersonList (structuredClone, suggestPersonListName), deletePersonList (Vrátit), storePersonList audit (personList.save, :2224 přejmenování, :2254 personList.delete, :2330 zmrazení) · index.html #actions-lists-row · src/ui/bottom-sheet.ts řádek Seznamy osob v listu Více · strings.ts menu.lists, lists.title, search, byName, byChange, changed, left, people, remove, addPerson, openTable, menu.*, large, back, toast.deleted, undo.*, audit.* · app:4acf7a09, 3dc8e709 · ZADANI_DEV §2, §16 (okna 079: WindowEditSink) · 3.31.0 Na mapě: src/ui/person-lists-ui.ts (tlačítko pl-onmap v detailu, ⋯ řádek map za open), src/ui/person-list-hooks.ts showOnMap, src/windows/window-show-on-map.ts, strings.ts lists.onMap, onMapTitle, table.onMapNoMain (app:2a578474, 39020cf1, ZADANI_DEV_vyber-osob §6) · 3.32.0: src/ui/person-lists-ui.ts (pl-rule-t s title, pl-rule-whole: edit-rule nebo whole-rule ve stromu jen ke čtení, listOriginText, add-condition, deletePersonList s listUsedBy: 3 jména a more, showConfirm danger s note), src/person-list-rules.ts customLabel (·, a zároveň / nebo, kromě na konci), src/person-lists.ts listRuleLabel, src/ui/person-list-hooks.ts freezeAndChecklistRows · strings.ts lists.wholeRule, origin.*, addCondition, deleteTitle, deletePeople, deleteUsedBy, deleteUsedNote · app:c76a8954, 5959ed63 · spec 136 K1.4, K1.7 -->
+<!-- zdroj: app:src/ui/person-lists-ui.ts (OVERLAY_ID person-lists-modal, SEARCH_FROM 9, LIST_DETAIL_ROWS 200, NARROW_QUERY, přejmenování klik/✎/F2, klávesy ↑↓ Enter Delete) · src/ui/person-list-hooks.ts listMenu (freezeAndChecklistRows, exportRows) · src/data.ts duplicatePersonList (structuredClone, suggestPersonListName), deletePersonList (Vrátit), storePersonList audit (personList.save, :2224 přejmenování, :2254 personList.delete, :2330 zmrazení) · index.html #actions-lists-row · src/ui/bottom-sheet.ts řádek Seznamy osob v listu Více · strings.ts menu.lists, lists.title, search, byName, byChange, changed, left, people, remove, addPerson, openTable, menu.*, large, back, toast.deleted, undo.*, audit.* · app:4acf7a09, 3dc8e709 · ZADANI_DEV §2, §16 (okna 079: WindowEditSink) · 3.31.0 Na mapě: src/ui/person-lists-ui.ts (tlačítko pl-onmap v detailu, ⋯ řádek map za open), src/ui/person-list-hooks.ts showOnMap, src/windows/window-show-on-map.ts, strings.ts lists.onMap, onMapTitle, table.onMapNoMain (app:2a578474, 39020cf1, ZADANI_DEV_vyber-osob §6) · 3.32.0: src/ui/person-lists-ui.ts (pl-rule-t s title, pl-rule-whole: edit-rule nebo whole-rule ve stromu jen ke čtení, listOriginText, add-condition, deletePersonList s listUsedBy: 3 jména a more, showConfirm danger s note), src/person-list-rules.ts customLabel (·, a zároveň / nebo, kromě na konci), src/person-lists.ts listRuleLabel, src/ui/person-list-hooks.ts freezeAndChecklistRows · strings.ts lists.wholeRule, origin.*, addCondition, deleteTitle, deletePeople, deleteUsedBy, deleteUsedNote · app:c76a8954, 5959ed63 · spec 136 K1.4, K1.7 · app:e70b5542 -->
 
 <a id="A11.3.1"></a>
 ### A11.3.1 Souhrn seznamu
@@ -640,6 +643,7 @@ Seznamy jsou součástí stromu (verze dat 22): jdou se stromem do zálohy a př
   ([A6.7.7](A6-views.md#A6.7.7)). Strom uložený aplikací 3.32.0 (verze dat 26) otevře starší aplikace jen ke čtení.
 - **Od aplikace 3.39.0 (verze dat 32)** nese seznam i upozornění a poznámky osob ([A11.11](#A11.11)) a zadání,
   návrhy agenta ([A11.12](#A11.12)). Starší aplikace takový strom otevře jen ke čtení.
+- **Aplikace novější než 3.41.0 (verze dat 34)** má ve stromu i seznamy domů a materiálů ([A11.13](#A11.13)).
 - **Platí od:** aplikace 3.30.0; 3.32.0: vlastní pravidlo, původ seznamu a čas změny osoby v datech (verze dat 26);
   3.39.0: upozornění a seznam od agenta (verze dat 32)
 
@@ -940,3 +944,35 @@ Výzkum zná seznamy aplikace a agent s nimi pracuje příkazy `strom list`.
 - **Platí od:** výzkum 1.44.0
 
 <!-- zdroj: research:f895fdf4, 5dd025bc, e8e4f34e src/commands (strom list ls|show|create|add|remove|note|task), `strom help list` a `strom help list <příkaz>` · dirigent:prace/1217-vyzkum-190-u1 Výsledek (model hrozby: list.by-person, list.removed, list.auto, list.session, list.agent, list.large; poznámka ≤ 300, název ≤ 120, zadání ≤ 2000, osoba jen existující P…, prameny S… ≤ 5) · prace/1217-vyzkum-190-u1-opravy (list task a create --request odmítne každého agenta, isAgent) · research:CHANGELOG.cs.md 1.44.0 -->
+
+<a id="A11.13"></a>
+## A11.13 Seznamy domů a materiálů
+
+Vedle osob jde do seznamu dát i domy ([S10](S10-houses.md)) nebo soubory z okna **Materiály**
+([A3.5.1](A3-evidence-in-the-app.md#A3.5.1)). Seznam má vždy jen jeden druh položek a je vždy pevný: pravidlo,
+odškrtávání ani zadání pro agenta nemá.
+
+- **Vznik:** **Nový seznam…** v okně **Seznamy** má řádek **Druh**. Nebo **Do seznamu…** u domu či souboru: klik na
+  seznam položku přidá, u jedné položky druhý klik ji odebere; u více položek se přidají ty, které v seznamu chybí.
+- **Řazení:** domy **Ručně**, **Podle obce a čísla**, **Abecedně**; materiály **Ručně**, **Podle data**, **Abecedně**.
+  První ruční přesun přepne řazení na ruční.
+- **Poznámka** k položce má nejvýš 300 znaků.
+- **Seznam domů může upozorňovat:** domy ze seznamu dostanou symbol a poznámku na stránce domu, v okně **Domy** a v
+  Tabulce. Klik na symbol otevře poznámku a ‹ › přejde na další dům seznamu. Seznam materiálů neupozorňuje.
+- **Položka, která ve stromu už není,** v seznamu zůstane se slovy „Ve stromu už není“ a **Odebrat**. Odebraný soubor
+  se nikdy nenahradí jiným souborem téhož jména.
+- **Smazání seznamu** domy ani soubory nemaže.
+- **Hranice:**
+  - nejvýš 1500 položek a 256 KiB na seznam;
+  - seznamy nese jen plná záloha JSON a plný GEDCOM; uložená stránka HTML a Dárek je nenesou nikdy;
+  - strom s takovým seznamem (verze dat 34) otevře starší aplikace jen ke čtení;
+  - výzkum seznamy uchová a vrátí beze změny ([S2.2.4](S2-edits-from-the-app.md#S2.2.4)). `strom list ls` a `strom
+    list show` je ukážou; osobu ani úkol k nim výzkum nepřidá. Upravují se jen v aplikaci.
+- **Promítat** v detailu seznamu osob, domů i materiálů (na telefonu v ⋯) otevře průlet v pořadí seznamu
+  ([A6.9](A6-views.md#A6.9)).
+- **Ovládání:** **Akce → Seznamy osob…**. **Do seznamu…**: ⋯ domu v okně **Domy**, dlaždice galerie a ⋯ stránky domu,
+  **Tabulka › Domy** (i víc vybraných); v okně **Materiály** lišta výběru, ⋯ souboru a prohlížeč. Seznam materiálů:
+  **Otevřít v Materiálech** nebo filtr **Seznam**.
+- **Platí od:** aplikace novější než 3.41.0; uložení ve výzkumu novějším než 1.46.0
+
+<!-- zdroj: app:1b6a738a, 1dac9cec, 68ed44bf, 7f5ab520, e70b5542, 3f6bd287, 34b9a3ca, 357a91da src/item-lists.ts (ITEM_SORTS, MAX_LIST_ITEMS 1500, MAX_LIST_BYTES 256 KiB), src/list-kinds.ts, src/version.ts v34 · strings.ts lists.items · research:9fb92de1 (lists.kinds) · dirigent:spec/191 -->

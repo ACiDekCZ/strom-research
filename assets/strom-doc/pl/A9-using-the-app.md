@@ -425,7 +425,7 @@ W miejscu edycji są rzeczy do czytania.
 | **Źródła** osoby i drzewa, podgląd źródła | tylko do odczytu: bez edycji, usunięcia i dodania źródła, cytowania, szukania źródła w badaniu, dodania wycinka i materiału, bez obrazów z badania i etykiet wiarygodności; wiersz źródła otwiera podgląd tylko do odczytu. **Źródła** w menu **Akcje** we własnej aplikacji i także w prezencie i pliku HTML ([A9.9.3](#A9.9.3)), tylko gdy drzewo ma jakieś źródło |
 | **Opowieść** | do czytania: bez zatwierdzenia szkicu i porównania nowej wersji |
 | **Co wie badanie** ([S3.2](S3-what-the-research-knows.md#S3.2)) | sprzeczności z wartościami i źródłami, hipotezy jako tekst i przeszukane źródła; bez rozstrzygnięcia sprzeczności, przekazania agentowi, menu hipotez, oczekiwania i kolejki |
-| menu **Akcje** (⋯) | w tej kolejności: **Tryb przeglądania**, **Rocznice**, **Listy osób…**, **Materiały**, **Źródła**, **Eksport…**, **Dla rodziny ›** (**Podarować rodowód…** tylko we własnej aplikacji, **Księga rodu**, strony, **Plakat…**, **Przelot przez drzewo (TV)**), **Przegląd drzewa**, **Jak działa Strom**, **Ustawienia**. Bez **Drzewo:** i **Badanie** |
+| menu **Akcje** (⋯) | w tej kolejności: **Tryb przeglądania**, **Rocznice**, **Listy osób…**, **Materiały**, **Źródła**, **Eksport…**, **Dla rodziny ›** (**Podarować rodowód…** tylko we własnej aplikacji, **Księga rodu**, strony, **Plakat…**, **Przelot przez drzewo (TV)…**, [A6.9](A6-views.md#A6.9)), **Przegląd drzewa**, **Jak działa Strom**, **Ustawienia**. Bez **Drzewo:** i **Badanie** |
 | Tabela ([A6.7](A6-views.md#A6.7)) | bez kolumn grup **Kontrole** i **Wiarygodność i badanie**, kolumn kompletności i oznaczeń w komórkach; zapisany widok, który je ma, tylko ich nie pokazuje, a po **Edytuj** pokazuje je znowu. Wierszy ani komórek nie można edytować, widoku ani reguły zapisać; kolumny, filtry i sortowanie można zmieniać tylko na tę chwilę. Kliknięcie edycji wiersza otwiera szczegół do czytania |
 | **Przegląd drzewa** | nagłówek i sekcje poza **Na czym się skupić** i **Jakość danych** |
 | Domy, Materiały, Mapa | **Domy**: ⋯ przy domu oferuje tylko **Strona domu**, bez pytań i działań badania, punktu domu nie można przesunąć, **Zapisz stronę domu** zostaje; **Materiały**: bez dodawania, upuszczania, działań zbiorczych, porządkowania przez agenta i chipów kontroli; **Mapa**: bez wyszukiwania i potwierdzania położeń i bez okna **Miejsca** |
@@ -499,10 +499,10 @@ HTML ([A7.7](A7-book-pages-and-export.md#A7.7)) tylko z włączonym przełączni
   - starszy prezent i plik bez przełącznika otwierają się jak dotąd: tylko do odczytu z paskiem **Plik na razie
     tylko do odczytu** i z powitaniem **Tylko podgląd** / **Uzupełnię, co wiem**.
 - **Obsługa:** **Eksport… › Aplikacja z danymi (HTML)**: przełącznik **Otwórz w trybie przeglądania** (przy całym
-  drzewie, widoku, osobie i przy wszystkich drzewach; nie przy szybkim zapisie). Domyślnie jest wyłączony i nie jest
-  zapamiętywany: przy każdym otwarciu okna jest wyłączony. **Podarować rodowód…** przełącznika nie ma; w kroku
-  **Podgląd i utworzenie** stoi przy aplikacji „Aplikacja otworzy się w trybie przeglądania; edycję można włączyć
-  przyciskiem Edytuj.”
+  drzewie, widoku, osobie i przy wszystkich drzewach; nie przy szybkim zapisie). Do aplikacji 3.41.0 jest przy każdym
+  otwarciu okna wyłączony, w nowszej włączony; nie jest zapamiętywany. **Podarować rodowód…** przełącznika nie ma;
+  w kroku **Podgląd i utworzenie** stoi przy aplikacji „Aplikacja otworzy się w trybie przeglądania; edycję można
+  włączyć przyciskiem Edytuj.”
 - **Obowiązuje od:** aplikacja 3.33.0
 - **Od aplikacji 3.37.0:** znaczniki wiarygodności przy danych są także w trybie przeglądania; dymek znacznika jest
   bez akcji. Zapisany HTML i aplikacja z prezentu pokazują znaczniki według pliku, nie według Ustawień obdarowanego;
@@ -514,10 +514,33 @@ HTML ([A7.7](A7-book-pages-and-export.md#A7.7)) tylko z włączonym przełączni
   robocze w trybie przeglądania nie są widoczne.
 - **Od aplikacji 3.40.0:** plik w trybie przeglądania zaczyna się zamiast powitania wprowadzeniem dla obdarowanego
   ([A9.9.4](#A9.9.4)).
+- **Aplikacja nowsza niż 3.41.0:** plik z drzewem otwiera się bez pasków:
+  - opcja **Otwórz w trybie przeglądania** jest włączona przy każdym otwarciu okna. Szybki zapis jej nie ma, a jego
+    plik otwiera się w trybie przeglądania;
+  - opcja wyłączona: plik otwiera się od razu do edycji. Drzewo zapisuje się od razu w przeglądarce, a krótki komunikat
+    mówi, że zmiany zostaną tylko w niej. Gdy drzewo z tego samego pliku jest już w przeglądarce, okno pyta jak dotąd;
+  - przejście na stromapp.info jest w dymku trybu przeglądania i w **O aplikacji**. Pasek ma tylko plik z nowszej
+    wersji aplikacji;
+  - pliki zapisane starszą aplikacją się nie zmieniają.
+- **Rocznice w pliku (aplikacja nowsza niż 3.41.0):** w trybie przeglądania raz dziennie po zamknięciu wstępu pokazuje
+  się karta **Tego dnia**, a w ⋯ jest liczba dzisiejszych rocznic. Czy przypominane są też zgony, wyznacza przy nowo
+  utworzonym prezencie jego autor; przy eksporcie HTML i starszym prezencie ten, kto plik czyta.
+- **Rocznice tylko bliskich osób (aplikacja nowsza niż 3.41.0):** **Ustawienia → Powiadomienia → Tylko krewni osoby
+  domyślnej i ich partnerzy** (domyślnie wyłączone) zawęża listę **Rocznice**, kartę **Tego dnia**, liczbę w menu
+  i rocznice w **Przeglądzie drzewa**. Obowiązuje we własnej aplikacji; plik i prezent tej opcji nie mają i pokazują
+  rocznice wszystkich:
+  - zostają krewni osoby domyślnej drzewa ([A6.1.1](A6-views.md#A6.1.1)) w dowolnym stopniu pokrewieństwa i ich
+    partnerzy; ślub, gdy co najmniej jedno z pary jest krewnym;
+  - drzewo bez **Konkretnej osoby** (także z **Ostatnio wyświetlaną**), lub gdy tej osoby nie ma już w drzewie,
+    pokazuje rocznice wszystkich, a Ustawienia o tym mówią;
+  - pozostałe drzewa na karcie **Tego dnia** kierują się każde swoją osobą domyślną;
+  - gdy na liście nic nie zostanie, okno mówi, ile rocznic dalszych osób jest ukrytych, i proponuje **Otwórz
+    Ustawienia**.
 
+<!-- zdroj: app:78bdac63 src/ui/encryption-ui.ts (exportViewMode), strings.ts exportHint, offToastLocal, localOnly, goOnline -->
 <!-- zdroj 3.39.0: app:da1e3412, 3b635a9e src/ui/person-list-alert-ui.ts (recommend jen isBrowse), src/gift-alerts.ts relations · strings.ts lists.alert.recommend, recommendRow · dirigent:spec/189 K1.7 -->
 <!-- zdroj 3.37.0: app:001ec1a6 (režim prohlížení: značky jako v úpravách, bublina bez akcí), app:3ccfe6ca DataManager.fileReliability, app:c87c1c87 DataManager.fileShielded · dirigent:spec/167 §4 -->
-<!-- zdroj: app:37a1d381 src/types.ts EmbeddedDataEnvelope.viewMode, src/data.ts handleEmbeddedData browseFromFile, importAllEmbeddedTrees keepBrowse · 539a937f src/export.ts buildFocusAppBlob (viewMode: true vždy), exportApp, exportFocusAsApp, exportAllAsApp viewMode · src/ui/encryption-ui.ts setupExportViewMode (jen html a ne quick, vždy aria-checked false), readExportViewMode · src/ui/import-export.ts · src/ui/gift-tree-ui.ts review.appBrowse (část app) · src/ui/share-ui.ts syncShareWelcomeBrowse · src/ui/app-mode.ts initViewMode (isBrowseFromFile → bez showViewModeBanner), stayWithFile (showExistingExportDialog), importAsNew · src/ui/browse-mode-ui.ts leaveBrowse, saveBrowseFileHere, showBrowseEditHint · index.html body.browse-mode.browse-file (#unsaved-copy-indicator, #file-link-indicator) · 2a20cbd5 tree-management.ts isSourcesMenuOffered + vw-file-row (Prameny i v souboru), bottom-sheet.ts showMoreMenuSheet sheet-stats (viewMode && browse), index.html body.view-mode.browse-file .vw-file-row · strings.ts viewMode.exportSwitch, exportHint, localOnly, offToastLocal, saveHere, goOnline, banner, share.welcomeBrowse, welcomeEdit, welcomeView, giftTree.review.appBrowse, viewMode.existingTitle · dirigent:spec/153 K2.1, K2.3 -->
+<!-- zdroj: app:37a1d381 src/types.ts EmbeddedDataEnvelope.viewMode, src/data.ts handleEmbeddedData browseFromFile, importAllEmbeddedTrees keepBrowse · 539a937f src/export.ts buildFocusAppBlob (viewMode: true vždy), exportApp, exportFocusAsApp, exportAllAsApp viewMode · src/ui/encryption-ui.ts setupExportViewMode (jen html a ne quick, vždy aria-checked false), readExportViewMode · src/ui/import-export.ts · src/ui/gift-tree-ui.ts review.appBrowse (část app) · src/ui/share-ui.ts syncShareWelcomeBrowse · src/ui/app-mode.ts initViewMode (isBrowseFromFile → bez showViewModeBanner), stayWithFile (showExistingExportDialog), importAsNew · src/ui/browse-mode-ui.ts leaveBrowse, saveBrowseFileHere, showBrowseEditHint · index.html body.browse-mode.browse-file (#unsaved-copy-indicator, #file-link-indicator) · 2a20cbd5 tree-management.ts isSourcesMenuOffered + vw-file-row (Prameny i v souboru), bottom-sheet.ts showMoreMenuSheet sheet-stats (viewMode && browse), index.html body.view-mode.browse-file .vw-file-row · strings.ts viewMode.exportSwitch, exportHint, localOnly, offToastLocal, saveHere, goOnline, banner, share.welcomeBrowse, welcomeEdit, welcomeView, giftTree.review.appBrowse, viewMode.existingTitle · dirigent:spec/153 K2.1, K2.3 · app:98710e09 -->
 
 <a id="A9.9.4"></a>
 ### A9.9.4 Wprowadzenie dla obdarowanego
@@ -736,6 +759,15 @@ z istniejącą osobą**).
   do imienia. Zdanie znika, gdy tylko coś zostanie wpisane lub wybrane. Wstępnie wypełnione nazwisko i miejsce, które
   zostały po **Dodaj i kolejne dziecko**, ani odgadnięta płeć nie liczą się jako wypełnienie. Wcześniej pusty
   formularz dodawał osobę bez imienia („?”); drugi rodzic „?” w oknie **Dodawanie dziecka** zostaje.
+- **Cofnij po dodaniu rodzica (aplikacja nowsza niż 3.41.0):** para, która powstała tylko przez dodanie rodzica, znika
+  w tym samym kroku, w którym traci ostatnie dziecko, także przez **Przenieś…**. Zostaje para z własnymi danymi, para
+  wprowadzona przez człowieka lub przejęta z importu i para, której dziecko usunięto z drzewa całkowicie. Puste pary
+  powstałe wcześniej znajduje kontrola drzewa ([A5.11.3](A5-tree-check.md#A5.11.3)).
+- **Zdjęcie i Dodaj i kontynuuj (aplikacja nowsza niż 3.41.0):**
+  - kółko w nagłówku okna wybiera zdjęcie nowej osoby od razu, tak samo jak w oknie **Dodaj osobę** ([A9.14](#A9.14));
+  - **Dodaj i kontynuuj** dodaje osobę z relacją jako jeden krok **Cofnij** i otwiera okno jej edycji z wydarzeniami,
+    źródłami i załącznikami. Po zamknięciu wraca okno, z którego się dodawało, także z niezapisanymi zmianami. Przy
+    łączeniu istniejącej osoby nie jest proponowane.
 - **Obsługa:** aplikacja: menu osoby, karta, okno **Relacje: {imię}** › **+ Dodaj …**; w oknie **Dodaj i kolejne
   dziecko**, **Bliźnię poprzedniego dziecka**, **Ślub**.
 - **Obowiązuje od:** aplikacja 3.38.0
@@ -845,6 +877,15 @@ Osoba, która właśnie przybyła, pokazuje się w drzewie; osoby można otworzy
 - **Wyszukiwanie:** każdy wiersz osoby w wynikach **Szukaj w drzewie…** ma ołówek „Edytuj {imię}” (zawsze widoczny; na
   ekranie dotykowym i telefonie 44 px), który od razu otwiera edycję osoby; Shift+Enter na podświetlonym wierszu robi
   to samo ([A9.10](#A9.10)).
+- **Nowa osoba za jednym razem (aplikacja nowsza niż 3.41.0):** okno **Dodaj osobę** przyjmuje wszystko naraz:
+  - **zdjęcie** można wybrać od razu, także przed imieniem: kliknięciem kółka w nagłówku, przeciągnięciem na nie
+    obrazu albo wklejeniem ze schowka, gdy kółko jest zaznaczone;
+  - **Zapisz i kontynuuj** (Ctrl+Enter, na Macu ⌘+Enter) zapisuje osobę jako jeden krok **Cofnij**, a to samo okno
+    przechodzi do jej edycji: wydarzenia, źródła, załączniki i relacje;
+  - **Cofnij** w nagłówku usuwa zapisaną osobę i przywraca wypełniony formularz razem ze zdjęciem, dopóki jej dodanie
+    jest ostatnią zmianą;
+  - zamknięcie przed zapisaniem pyta, bo odrzuca cały formularz razem ze zdjęciem; po zapisaniu odrzuca tylko zmiany
+    od zapisania.
 - **Obsługa:** aplikacja: karta, **Pokaż** w powiadomieniu, **+ Rodzina**, ołówek w wynikach wyszukiwania.
 - **Obowiązuje od:** aplikacja 3.38.0
 

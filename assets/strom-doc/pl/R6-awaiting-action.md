@@ -36,6 +36,20 @@ tylko w nim. Lista jest za każdym razem obliczana z badania, nic się do niej n
     tej pozycji nie ma;
   - terminal: **Co czeka** → pozycja albo `strom sync deleted`, `--take <klucz>`, `--keep`, `--undo`. Decyduje
     człowiek, nigdy agent.
+- **Badanie nowsze niż 1.46.0 (aplikacja nowsza niż 3.41.0):** gdy w wysłanym pliku brakuje ponad 10 osób i zarazem
+  ponad jednej dziesiątej osób badania, czeka jedna pozycja **W wysłanym pliku brakuje N z M osób** (w terminalu
+  „W pliku brakuje N osób z M”) zamiast pytania o każdą osobę:
+  - zwykle jest to niepełna kopia, a nie usuwanie. Do czasu decyzji nic nie znika z badania;
+  - **Zachowaj wszystkie** (w terminalu **Zostawić wszystkie**) zachowuje wszystkie osoby i badanie nie pyta o nie
+    ponownie. **Przejrzyj pojedynczo** (w terminalu **Przejrzeć pojedynczo**) zadaje pytanie o każdą z nich. Usunięcie
+    wszystkich naraz nie jest możliwe. **Cofnij** cofa odpowiedź, dopóki o żadnym z tych pytań nie zdecydowano;
+  - kolejne wysłanie zastępuje pozycję własną; gdy osoby wracają do pliku, pozycja znika sama;
+  - przy mniejszym ubytku i przy wysłaniu ze starszej aplikacji pytania są o osoby, jak dotąd. Pozycję ma też Archiwum
+    Strom;
+  - terminal: **Co czeka** → pozycja albo `strom sync missing`, `--keep`, `--each`, `--undo`. Decyduje człowiek, nigdy
+    agent.
+
+<!-- zdroj: research:94e3711c src/core/missing.ts (MISSING_LIMIT 10, zároveň > 1/10), src/core/sync.ts people.missing, src/core/waiting.ts missingAskedItems, src/commands/sync.ts sync missing, src/cli/menu-waiting.ts decideMissing · app:78bdac63 src/ui/waiting-missing-ui.ts, strings.ts missingAsk -->
 
 <a id="R6.1.1"></a>
 ### R6.1.1 Liczba i co jest tylko w terminalu
@@ -96,6 +110,14 @@ Rodzaj oczekiwania wyznacza sekcję, grupę i możliwe akcje: **skany**, **witry
 - Po zapisaniu skanów do badania zadanie się budzi z notatką, których skanów brakuje ([R6.7.2](#R6.7.2)).
 - **Obsługa:** terminal: `strom task wait T… --images B…:<od>-<do>`, potem `strom media add --inbox`; w **Co czeka**
   **Otwórz folder (zapisano M/N)**. Aplikacja: **Otwórz folder** (od aplikacji 3.23.0; wcześniej **Folder**).
+- **Lista w terminalu** (badanie nowsze niż 1.46.0): `strom task manual` wypisze zadania, które czekają na pliki
+  zapisane ręcznie do folderu: co zrobić, link, księgę, numery skanów, folder, nazwę pliku i stan (co leży w folderze,
+  czego brakuje, co badanie już ma). `--short` daje jeden wiersz na zadanie: numer, stronę, brakujące skany i co
+  zrobić. Z numerami zadań (`strom task manual T0001`) doda dlaczego, gdzie, cel i notatki. Zadania ze stroną, ale bez
+  folderu tylko policzy. Tylko czyta. Z `--all` doda też pozostałe czekające zadania według tego, na co czekają (strona
+  bez folderu, list lub e-mail, rodzina, inne): czego się dowiedzieć, link, osoby i księgi, co wiadomo i jak zapisuje
+  się odpowiedź. Zadanie, które wykona tylko człowiek, jest oznaczone; wysłane prośby, strony do sprawdzenia i zgody
+  archiwów tylko liczy.
 - Archiwa tylko przez przeglądarkę, skany z aplikacji i co robi człowiek: [R9.6](R9-archives.md#R9.6), [R9.9](R9-archives.md#R9.9).
 - **Od aplikacji 3.30.0:** otwarta pozycja w aplikacji zaczyna się blokiem **Dostarczyć** (które skany i do którego
   folderu) z krokami **Strona archiwum ↗** → **Otwórz folder księgi** albo **Otwórz folder** → **Dodaj skany**
@@ -123,6 +145,7 @@ Rodzaj oczekiwania wyznacza sekcję, grupę i możliwe akcje: **skany**, **witry
   Przy Codexie tylko to, że skany zapisuje się ręcznie.
 - **Obowiązuje od:** badanie 1.0.0. Budzenie po zapisaniu od 1.15.0.
 
+<!-- zdroj: research:src/core/manualtasks.ts manualTask, manualTasks (noFolder) · strom help task manual -->
 <!-- zdroj: research:fd3172b6 src/core/browserfix.ts browserFix, browserFixWords · src/commands/tasks.ts fixOf · src/cli/menu-waiting.ts browserFixHere · dirigent:spec/156 -->
 <!-- zdroj: research:62e335eb, 6fee0f71 src/core/inboxwait.ts (000.jpg jednou, pořadí složky po 20 min, částečný příchod) · 81de7cdb src/core/waiting.ts waitOnNow, ownSaveSaid (browser.wait.held, browser.wait.stopped) · 1.39.0: research:9cdc7b7e src/core/retry.ts resumeStoppedSaves (retryLimit), src/commands/session.ts resumeStopped · 48d079a1, 476f065d src/commands/media.ts heldSaves (savedNothing), src/core/waiting.ts ownWaitNow · src/commands/tasks.ts:1000-1025 (--images, inbox) · src/commands/media.ts:135-170 wakeWaiting · assets/method/waiting.md · app:src/research-waiting.ts:251 waitingActions (folder) · src/ui/research-overview-ui.ts:1023, src/ui/waiting-task-ui.ts:231 · src/strings.ts waitingTask.openFolder -->
 
@@ -322,6 +345,17 @@ ponownej oceny po zmianie w drzewie: strom task list --review”), aplikacja Str
   zadaniu „Agent właśnie je ocenia…”) i **Zatrzymaj**; ponowna ocena, którą badanie uruchomiło samo, „Badanie ocenia
   samo przed dalszą pracą: 2 z 5”. Na końcu „Propozycje do 5 zadań są gotowe.” Badanie bez agenta: „to badanie nie
   ma teraz agenta”.
+- **Gdy rozstrzyga agent** (aplikacja nowsza niż 3.41.0 z badaniem nowszym niż 1.46.0; kto rozstrzyga i co zawsze zostaje
+  człowiekowi: [R2.2.5](R2-lines-and-queue.md#R2.2.5)):
+  - do czekających, także na telefonie, liczą się tylko zadania, które czekają na człowieka; przy pozostałych jest
+    „2 rozstrzygnie agent” i „Rozstrzygnie agent przy następnym uruchomieniu; zdecydować można też od razu.”;
+  - propozycja, której agent nie jest pewny, ma „Agent nie ma pewności:” i powód;
+  - **Rozstrzygnął agent** to zwinięta lista zaraz za grupą, od najnowszych, najwyżej 100 zadań. Nic z niej nie czeka.
+    Przy każdym zadaniu jest, co się z nim stało (**zachowane**, **treść zmieniona**, **porzucone**, **scalone z T…**,
+    **przywrócone**), powód agenta i dzień; przy zmienionej treści także zmiana słów;
+  - **Cofnij** zwraca zadanie do **Zadania do ponownej oceny** z propozycją agenta i etykietą „decyzja agenta cofnięta –
+    rozstrzyga człowiek”. Gdy zadanie od tego czasu się zmieniło: „Nie da się już cofnąć: zadanie zmieniło się od tego
+    czasu.”
 - **Gdzie indziej w aplikacji:**
   - **Kolejka** powie „Poza kolejką do ponownej oceny: 5” z **Pokaż ›**; zadanie człowieka, które w kolejce zostaje,
     ma etykietę **do oceny**;
@@ -329,13 +363,15 @@ ponownej oceny po zmianie w drzewie: strom task list --review”), aplikacja Str
   - karta rozstrzygniętej hipotezy: „Rozstrzygnięcie oznaczyło 3 zadania do ponownej oceny ›” otworzy grupę;
   - **telefon i inne urządzenia:** grupa **Do oceny** w **Czeka** z **Wszystko wg propozycji** i opcjami przy
     zadaniach; przebieg agenta tylko na komputerze („Ocena z agentem działa na komputerze z badaniem.”).
-- **Granice:** rozstrzyga tylko człowiek; agent tylko proponuje. Aplikacja starsza niż 3.39.0 dostanie tylko pozycję
+- **Granice:** z badaniem do 1.46.0 rozstrzyga tylko człowiek, a agent tylko proponuje. Aplikacja starsza niż 3.39.0 dostanie tylko pozycję
   z poleceniem do terminala. Badanie starsze niż 1.44.0 zadań nie oznacza i grupy nie ma. W Archiwum Strom grupy nie
   ma.
 - **Obsługa:** aplikacja: **Czeka na załatwienie** → **Zadania do ponownej oceny**; terminal: **Co czeka**,
   `strom task review` ([R2.2.5](R2-lines-and-queue.md#R2.2.5)).
-- **Obowiązuje od:** badanie 1.44.0 z aplikacją 3.39.0
+- **Obowiązuje od:** badanie 1.44.0 z aplikacją 3.39.0; **Rozstrzygnął agent** badanie nowsze niż 1.46.0 z aplikacją
+  nowszą niż 3.41.0
 
+<!-- zdroj (rozhodl agent): app:b2a8e554 src/ui/review-waiting-ui.ts (reviewTodoCount, reviewDecidedOf, reviewDecidedRow, reviewDecidedUndo), strings.ts research.reconsider.sumAgent, byAgentNext, unsure, returned, decided.* · research:6a3a7d2f src/core/taskreview.ts DECIDED_MAX 100, forPerson · dirigent:spec/194 K6.6 -->
 <!-- zdroj: research:14b7bc31 src/core/waiting.ts (W-review, wait.group.review, section decide; ne v archivu; APP_READS_REVIEW) · assets/lang/cs.json review.waiting · app:af618ee2, 3399dcde, a7bedeb3, 7231e600, 3a4d8971, fc5d2c76, 1dfba24f src/ui/review-waiting-ui.ts (volby podle návrhu :1070–1088, Vše podle návrhu, askHuman), src/ui/table-view/table-research-bubble.ts (reconsider), src/ui/person-research-ui.ts cardLine, src/ui/phone-research-ui.ts, src/ui/phone-review.ts · strings.ts research.reconsider.*, decideOneGroup · CHANGELOG.cs.md 3.39.0 „Odpověď na úkol a úkoly k přehodnocení v aplikaci“ -->
 
 <a id="R6.4"></a>
@@ -374,7 +410,12 @@ wiadomością.
   i **[k]  księgi z największą liczbą zadań N** we własnych wierszach i **[0]  Wstecz** ostatni; z filtrem
   **[0]  Bez filtra**. Grupa pokazuje drogę do siebie (**Strom › Co czeka › Matriční úřad …**, długa nazwa skrócona
   „…”) także po każdej akcji. Treść i kolejność się nie zmieniły.
+- **Badanie nowsze niż 1.46.0:** w badaniu z dwiema i więcej liniami zadania poza liniami, które żadnej linii nie
+  pomagają, stoją w **Co czeka** dopiero za pracą na liniach, z powodem jak w kolejce
+  ([R2.3](R2-lines-and-queue.md#R2.3)). Liczą się osobno („5 + 2”). Aplikacja:
+  [S4.4](S4-research-from-the-app.md#S4.4).
 
+<!-- zdroj: research:94e3711c src/core/waiting.ts offLines, waitingCounts, ordered, src/core/offline.ts waitStanding, ui.waiting.split.offline -->
 <!-- zdroj: research:src/core/waiting.ts:73 SECTION_RANK, :75 DECIDE_RANK, :468 together, :478-492 ordered · src/core/waitkind.ts:238 waitGroupOf · assets/lang/cs.json:2313-2320 wait.group.* (:2359) · src/cli/menu-waiting.ts:205-232 · app:strings.ts:11958 waitingFilterLabel · 1.38.0: research:0a1e3780, ccb2942f, 99d46a56 src/cli/menu-waiting.ts, src/cli/screen.ts listLines, crumbLine · cs.json ui.wait.kinds, ui.wait.f.sent, ui.wait.f.todo, ui.wait.f.back, ui.wait.f.unfilter, ui.wait.c.books, ui.wait.prompt · test/fixtures/screens/waiting-cs-80.txt · dirigent:spec/144 K5 -->
 
 <a id="R6.4.1"></a>

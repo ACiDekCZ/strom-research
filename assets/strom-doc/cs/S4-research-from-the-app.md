@@ -993,8 +993,10 @@ se linie jen čtou; každá změna se potvrzuje v terminálu výzkumu.
 S výzkumem, který to umí, zapisuje aplikace změny linií přímo přes most. Terminál se neotevírá a nic se neplatí.
 
 - **Hranice:**
-  - **+ Nová linie** (formulář **Nová linie**: **Druh** Předci / Potomci / Otázka, **Osoba**, **Otázka**, **Název**,
-    **Omezit…**). Založení nic nestojí a agent na linii začne při dalším běhu. Nová linie jde na konec pořadí.
+  - **+ Nová linie** (formulář **Nová linie**: **Druh** Předci / Potomci / Otázka, **Osoba**, **Otázka** nebo **Co je
+    o osobě známo (pro agenta)**, **Název**, **Omezit…**). **Otázka** je jen u druhu Otázka a je povinná; u Předků
+    a Potomků je místo ní **Co je o osobě známo (pro agenta)**. Přepnutí druhu napsaný text zachová (do aplikace 3.41.0
+    byla otázka u všech druhů, u Předků a Potomků nepovinná). Založení nic nestojí a agent na linii začne při dalším běhu. Nová linie jde na konec pořadí.
   - **Upravit**: druh a osobu změnit nejde (jiná osoba = nová linie). Úprava platí od dalšího výběru úkolu.
   - Pořadí linií: tažením, šipkami nebo **Přesunout na začátek**. Pod seznamem stojí, jak výzkum pořadí bere:
     **Výzkum se věnuje nejvíc liniím nahoře, ostatní nestojí.** nebo **Výzkum bere linie popořadě.**
@@ -1023,6 +1025,7 @@ S výzkumem, který to umí, zapisuje aplikace změny linií přímo přes most.
   první známý, a bez údajů „bez dalších údajů“. Jen údaje, které strom už ukazuje; dlouhý řádek se zkrátí a celý je
   v popisku.
 
+<!-- zdroj (pole podle druhu): app:145cba1b src/ui/direction-form-ui.ts (asks, known), src/direction-form.ts switchKindTexts · strings.ts live.dirKnown, dirQuestionRequired -->
 <!-- zdroj: app:HEAD src/ui/research-directions-ui.ts:372 DIRECTIONS_WRITE_SINCE, :628 · src/research-directions-write.ts createDirection, editDirection, setDirectionState, writeDirectionOrder · src/ui/research-actions-ui.ts:1015-1024, :1067 openDirectionForm · strings.ts live.dirNew, dirFormNew, dirFree, dirEditFree, dirLocked, dirOrderWeight, dirOrderStrict, dirArchive, dirPhoneOnly, dirBridgeDown, dirOldResearch, dirBusy, dirRetry, dirDupActive, dirShowIt, dirAnyway · research:src/core/live.ts /directions · 3.33.0: app:878ea5e8 src/person-disambiguation.ts personHints, hintLine, generationsFrom · src/ui/direction-form-ui.ts renderDirectionFormPicks · strings.ts personPicker.distJob, distGeneration, distChild, distNone -->
 
 <a id="S4.3.2"></a>
@@ -1166,6 +1169,9 @@ a co jen ve výzkumu, říká [R6.5](R6-awaiting-action.md#R6.5).
   - má-li kartička dvě nebo tři značky, klik nabídne, co otevřít ([S4.4.1](#S4.4.1)).
 - **Hypotézy:** s výzkumem, který je umí rozhodnout v aplikaci, jsou hypotézy k rozhodnutí ve skupině **Hypotézy k rozhodnutí** (čip **Rozhodnutí**),
   i s přijetím návrhů agenta najednou ([S3.5.2](S3-what-the-research-knows.md#S3.5.2)).
+- **Aplikace novější než 3.41.0:** rozpor z úpravy v aplikaci jde rozhodnout přímo v řádku: ukáže obě hodnoty a
+  tlačítka **Ponechat z aplikace** a **Převzít z výzkumu**. Platí v Přehledu výzkumu, v panelu, ve vlastním okně i na
+  telefonu.
 - **Ovládání:** aplikace: panel, oddíl **Čeká na vyřízení**; menu **Výzkum → Čeká na vyřízení**; značka **!** na
   kartičce a **Odpovědět · N čeká** v nabídce osoby.
 - **Platí od:** aplikace 3.4.0. Otázky k místům od výzkumu 1.25.0. Značka **!** a **Odpovědět · N čeká** takto od
@@ -1268,7 +1274,17 @@ a co jen ve výzkumu, říká [R6.5](R6-awaiting-action.md#R6.5).
 - **Od aplikace 3.40.0:** pod **Rozhodnutím** v **Přehledu výzkumu** není rámeček „Čeká na“: na co položka čeká,
   stojí v jednom tlumeném řádku pod jejím nadpisem a „celý výzkum“ jen jednou. Otázka k místu říká, koho a kterých let
   se týká ([R4.5](R4-places.md#R4.5)). Oddíl končí odkazy **Úkoly pro agenta** ([S4.4.19](#S4.4.19)).
+- **Aplikace novější než 3.41.0 (výzkum novější než 1.46.0), výzkum se dvěma a více liniemi:** práce na liniích je
+  první a práce mimo linie stojí stranou:
+  - řádek i detail říká, ke které linii úkol patří nebo které pomáhá, u ostatních větev;
+  - nadpis oddílu a fáze počítají práci na liniích a zvlášť **+ N mimo linie**. Počty v menu a u čipů jsou jen práce na
+    liniích;
+  - práce mimo linie je na konci své skupiny sbalená pod **Mimo linie (N)**. V časovém pořadí, při hledání a při zúžení
+    na jednu osobu stojí položky na svém místě. Skupiny jen s prací mimo linie jsou za ostatními;
+  - malý panel položky mimo linie neukazuje, má na ně odkaz;
+  - **Ukázat větev ›** v detailu (jen na počítači) otevře **Linie** a větev na 10 sekund zvýrazní.
 
+<!-- zdroj: app:78bdac63 strings.ts waitingOffLineFold, waitingOffLineMore, waitingShowBranch, src/ui/research-overview-ui.ts · research:94e3711c feature waiting.offLine -->
 <!-- zdroj: app:4d689f7c src/ui/research-overview-ui.ts (taskNo v meta řádku detailu, waitingDoneGoneEl na vrcholu oddílu, waitingDoneLineEl jen sent v detailu; clearWaitingDone při zavření), src/waiting-done.ts (WAITING_DONE_MAX 20, jedna poznámka na položku, forgetWaitingDone), src/ui/research-waiting-write-ui.ts noteWaitingDone (answered, retried, images při woken, sent) · strings.ts live.waitingTask.taskNo, doneList, done.* · e2e/waiting-done-line.spec.ts -->
 <!-- zdroj: app:7cbdb386 src/person-page.ts waitingOpen (i bez sledování, researchBridgeUp), src/ui/person-page-ui.ts (openWaitingScope person) -->
 <!-- zdroj: 3.38.0 (1209): app:5fd52189 src/ui/research-ui.ts showPersonWaitingItems (live, jinak overviewDrawsResearch: viewing nebo researchBridgeUp; jinak showPersonWaiting) · src/ui/research-overview-ui.ts openWaitingScope (sledovaný, jinak overviewViewing; neotevřený → openResearchOverview; group: i phase: pryč), sectionPartOpen fáze při scope person · src/research-waiting.ts waitingGroupOpenByDefault(person) · src/ui/research-offline-ui.ts answerGrowingBranch, changeBranchMode, showBranchTasks přes researchSession · app:74110722 src/research-device.ts noteResearchWaiting (personIds), src/ui/overview-window-view.ts setWindowWaitingFocus (extras.waitingFocus) · strings.ts live.waitingPhaseTodo, waitingPhaseSent · e2e/card-waiting-answer.spec.ts · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1209-app-drobnosti-338, 338b -->
@@ -1276,7 +1292,7 @@ a co jen ve výzkumu, říká [R6.5](R6-awaiting-action.md#R6.5).
 <!-- zdroj: app:e4360924 src/research-waiting.ts WaitingScope (line/person), waitingInScope, scopedWaiting, waitingNames (person + personIds) · src/ui/research-overview-ui.ts štítek waitingScopeLine/waitingScopePerson, waitingScopeClear, waitingScopeNone (scope před druhy, fázemi, místy a hledáním) · src/ui/overview-window-ui.ts, overview-window-view.ts (okno se ptá hlavního) · src/ui/research-ui.ts researchCardInfo, todoWaiting (person a personIds jednou) · src/ui/person-page-ui.ts (research:waiting → closePersonPage, openWaitingScope kind person) · src/person-page.ts waitingOpen (jen groups.research, c.app) · src/research-link.ts persons · strings.ts live.waitingScope*, personPage waitingOpen · e2e/card-waiting-answer.spec.ts · research:1bc0d87c src/core/waiting.ts personsOf (subject, pořadí, bez duplicit; mergedInto, retracted vynechán; bez nich pole chybí), src/core/live.ts BRIDGE_FEATURES waiting.persons · app:6112d1eb (den odeslání) -->
 <!-- zdroj: app:7d7c0783 src/ui/research-overview-ui.ts overviewWaitingGroupHead, overviewWaitingBookHead (pás .research-overview__waiting-grouphead, akce skupiny v pásu, ul.is-grouped; bez skupin a Bez knihy bez linky), src/ui/waiting-order-ui.ts groupTitleMoreEl (strop GROUP_TITLE_LINES 3, telefon, panel a úzký sloupec 4; víc/méně stav title:<skupina>, stopPropagation), src/ui/research-ui.ts (panel: pás, víc, is-grouped), appendWaitingWebHost, strings.ts live.titleMore, titleLess, waitingWebHostAria · app:1176f465 overviewWaitingRow (text celý v řádku, detail ho neopakuje), overviewWaitingOnBox (waitsOnUser → bez bloku; appendLinkedText; waitingOnMoreEl 10 / na šířku 3 řádky; waitingToLabel Adresát), strings.ts live.waitingOnLabel, waitingToLabel · app:96b35bbd src/research-link.ts sanitizeWaiting MAX_WAITING_ON 1500, panel .live-waiting-on 2 řádky + title · CHANGELOG.cs.md 3.30.0 · dirigent:prace/1117-app-knihy-zahlavi, 1117-app-cekana-cely-text · app:docs/ZADANI_DEV_knihy-zahlavi.md §1–§3 -->
 
-<!-- zdroj: app:v3.21.2 src/ui/research-ui.ts renderLivePanel (waiting) · strings.ts research.answerWhere, research.answerHere, research.answerMixed · app:7cf409bd src/ui/card-signals-ui.ts answerPersonWaiting (vyprávění → porovnání; 1 položka → waitingAnswerAction; jinak showPersonWaiting, why jen když žádná nejde), personSignalsMenuHtml (dotyk: menuWaiting → signal-waiting-list) · src/ui/research-ui.ts showPersonWaiting (telefon, sbalený/skrytý oddíl, otevřený přehled → přehled), waitingWhyEl · src/research-waiting.ts personWaiting, panelWaiting (focus první) · src/ui/waiting-task-ui.ts waitingAnswerAction · src/card-signals.ts ACTION_GLYPH waiting '!' · strings.ts card.menuAnswer, card.menuWaiting, card.tipClickAnswer, live.waitingNoAnswerHere · e2e/card-waiting-answer.spec.ts · hypotézy: app:src/ui/hypothesis-waiting-ui.ts (commit 8d7f1597), research:src/core/waiting.ts hypothesesApp -->
+<!-- zdroj: app:v3.21.2 src/ui/research-ui.ts renderLivePanel (waiting) · strings.ts research.answerWhere, research.answerHere, research.answerMixed · app:7cf409bd src/ui/card-signals-ui.ts answerPersonWaiting (vyprávění → porovnání; 1 položka → waitingAnswerAction; jinak showPersonWaiting, why jen když žádná nejde), personSignalsMenuHtml (dotyk: menuWaiting → signal-waiting-list) · src/ui/research-ui.ts showPersonWaiting (telefon, sbalený/skrytý oddíl, otevřený přehled → přehled), waitingWhyEl · src/research-waiting.ts personWaiting, panelWaiting (focus první) · src/ui/waiting-task-ui.ts waitingAnswerAction · src/card-signals.ts ACTION_GLYPH waiting '!' · strings.ts card.menuAnswer, card.menuWaiting, card.tipClickAnswer, live.waitingNoAnswerHere · e2e/card-waiting-answer.spec.ts · hypotézy: app:src/ui/hypothesis-waiting-ui.ts (commit 8d7f1597), research:src/core/waiting.ts hypothesesApp · app:d46a72f6, 9e7f77e8, dbb1e946 -->
 
 <a id="S4.4.1"></a>
 ### S4.4.1 Více značek na kartě osoby
@@ -1699,11 +1715,19 @@ vypnout i v aplikaci. Zapisuje se přes most hned po kliknutí, oběma směry, a
   - odmítnutí řekne důvod pod řádkem a přepínač zůstane, jak ho má výzkum (zaneprázdněný nebo zamčený výzkum,
     zápis drží jiný, plný disk);
   - přepínač platí pro tento strom; stejné nastavení platí i pro fotky z telefonu ([S5.4](S5-phone.md#S5.4)).
+- **Aplikace novější než 3.41.0 (výzkum novější než 1.46.0):** místo skupiny **Materiály** je **Zpracování materiálů
+  agentem**. Dosavadní nastavení zůstává, jak bylo; se starším výzkumem jsou řádky jako dosud.
+  - **Kdy:** **Jen na kliknutí** (soubory počkají v Materiálech), nebo **Samo po nahrání** (čerpá předplatné nebo
+    kredit bez dalšího dotazu; titulky a vazby se zapíšou rovnou, rámečky počkají jako návrh). Je to dosavadní volba,
+    že soubory projde agent sám.
+  - **Co:** titulek, datum a zařazení vždy; **Osoby a domy na fotkách** jde zapnout (`regions.auto`). Podle toho se
+    předvyplní dialog **Zpracovat agentem…** ([A3.5.8](A3-evidence-in-the-app.md#A3.5.8)).
+  - **Při ručním spuštění:** **Před ručním spuštěním uvést cenu** ([S4.4.13](#S4.4.13)).
 - **Ovládání:** aplikace: **Výzkum → Další → Výzkum u tohoto stromu… → Materiály → Soubory poslané do výzkumu
   projde agent sám**. Terminál: [R11.6](R11-material-from-the-user.md#R11.6).
 - **Platí od:** výzkum 1.36.0, aplikace 3.31.0
 
-<!-- zdroj: app:74d06317 src/ui/research-tree-settings-ui.ts renderResearchIntakeRow (features intake.auto, /status.intake, researchAgentlessFor, storiesBridgeDown, pend), setResearchIntake (POST /intake, archive → gone, busy, held, locked, full) · src/research-link.ts postBridgeIntake · strings.ts history.intakeSection, intakeTitle, intakeDesc · research:src/core/live.ts POST /intake (intake.body, intake.archive), /status intake · dirigent:spec/130 K2.1 -->
+<!-- zdroj: app:74d06317 src/ui/research-tree-settings-ui.ts renderResearchIntakeRow (features intake.auto, /status.intake, researchAgentlessFor, storiesBridgeDown, pend), setResearchIntake (POST /intake, archive → gone, busy, held, locked, full) · src/research-link.ts postBridgeIntake · strings.ts history.intakeSection, intakeTitle, intakeDesc · research:src/core/live.ts POST /intake (intake.body, intake.archive), /status intake · dirigent:spec/130 K2.1 · app:69260176, 320d40c7 -->
 
 <a id="S4.4.12"></a>
 ### S4.4.12 Výzkum u stromu › Nejvýš agentů najednou
@@ -1723,7 +1747,11 @@ pracovat najednou, běh celé fronty i běhy linií dohromady ([R7.10.1](R7-when
 - **Ovládání:** aplikace: **Výzkum → Další → Výzkum u tohoto stromu… → Nejvýš agentů najednou**. Terminál:
   `strom config set run.parallel <n>`.
 - **Platí od:** aplikace 3.31.0 (výzkum 1.36.0)
+- **Aplikace novější než 3.41.0 (výzkum novější než 1.46.0):** zvýšení nabídne tlačítko **Zvýšit na N** s větou „Teď
+  platí N. Zvýšení potvrdí terminál výzkumu.“ Otevře terminál, kde ho člověk potvrdí
+  ([R7.10.1](R7-when-the-agent-works.md#R7.10.1)). Telefon ani agent počet nezvýší.
 
+<!-- zdroj: app:78bdac63 strings.ts runsMaxRaiseTo, runsMaxNow · research:94e3711c run.limitLink -->
 <!-- zdroj: app:4de0835a src/ui/research-tree-settings-ui.ts renderResearchRunsRow (pod dl.research-tree-agent; bez run.limit, v archivu a bez agenta se nekreslí; RUN_LIMIT_MIN 1, cap z výzkumu), setResearchRunsMax (POST settings/runs, 403 runs.raise → runsMaxRaise + příkaz) · src/research-runs.ts atRunLimit · strings.ts research.runsMax, runsMaxHint, runsMaxRaise, live.runsLimitReached, runsSettingsLink · research:src/core/live.ts runsLimitWrite, src/core/liveruns.ts runLimits (cap 10) · app:docs/ZADANI_DEV_beh-po-liniich.md §5 · dirigent:spec/126 K2.3 -->
 
 <a id="S4.4.13"></a>
@@ -1750,11 +1778,14 @@ nebo v terminálu výzkumu.
     souborů zůstanou ([A3.5.8](A3-evidence-in-the-app.md#A3.5.8));
   - jen s výzkumem, který nastavení nabízí; ne v Archivu Stromu ani u výzkumu, který čeká na agenta. Bez mostu je
     přepínač neaktivní jako u **Soubory poslané do výzkumu projde agent sám** ([S4.4.11](#S4.4.11)).
+- **Aplikace novější než 3.41.0 (výzkum novější než 1.46.0):** přepínač se jmenuje **Před ručním spuštěním uvést
+  cenu** a je obrácený: zapnutý znamená totéž co dosud vypnuté **Třídit agentem bez ptaní**. Vypnutí se zeptá
+  **Spouštět bez uvedení ceny?** s **Neuvádět** a jde jen na počítači s výzkumem; zapnout jde odkudkoli.
 - **Ovládání:** aplikace: **Výzkum → Další → Výzkum u tohoto stromu… → Materiály → Třídit agentem bez ptaní**.
   Terminál: `strom config set sort.confirm no|ask --for-tree`.
 - **Platí od:** aplikace 3.32.0 (výzkum 1.37.0)
 
-<!-- zdroj: app:7674ee44 src/ui/research-tree-settings-ui.ts sortConfirm, showSort (SORT_CONFIRM_FEATURE, /status.sort, ne bez agenta), setResearchSortConfirm (POST /settings/sort ask hned; 403 sort.raise → příkaz, přepínač vypnutý, dokud status neřekne no; bez mostu storiesBridgeDown) · src/research-link.ts postBridgeSortConfirm · src/ui/material-sort-ui.ts (no: bez ceny, jen tlačítkem, štítek AI a počet) · strings.ts history.sortConfirmTitle, sortConfirmDesc, sortConfirmRaise · research:5520e0ac src/core/live.ts POST /settings/sort (403 sort.raise {command}, 409 sort.archive), /status sort · dirigent:spec/102 U8 · zapnutí z aplikace: app:e02c706d switchResearchConfirm (s SORT_CONFIRM_APP_FEATURE showConfirm sortConfirmAskText/Title, confirmSwitchOn; Zrušit nic), raiseNote (403 sort.raise → sortConfirmRaise + příkaz), bez sort.confirm.app sortConfirmTerminalOnly a bez dialogu · strings.ts history.sortConfirmAskTitle, sortConfirmAskText, confirmSwitchOn · research:ce89202a src/core/live.ts sortConfirmWrite (lowersFrom: jen fetch prohlížeče na tomto počítači, jinak 403 sort.raise {command}), noteLive ui.live.unasked.sort · BRIDGE_FEATURES sort.confirm.app · dirigent:spec/123 P2 K2.1–K2.6 -->
+<!-- zdroj: app:7674ee44 src/ui/research-tree-settings-ui.ts sortConfirm, showSort (SORT_CONFIRM_FEATURE, /status.sort, ne bez agenta), setResearchSortConfirm (POST /settings/sort ask hned; 403 sort.raise → příkaz, přepínač vypnutý, dokud status neřekne no; bez mostu storiesBridgeDown) · src/research-link.ts postBridgeSortConfirm · src/ui/material-sort-ui.ts (no: bez ceny, jen tlačítkem, štítek AI a počet) · strings.ts history.sortConfirmTitle, sortConfirmDesc, sortConfirmRaise · research:5520e0ac src/core/live.ts POST /settings/sort (403 sort.raise {command}, 409 sort.archive), /status sort · dirigent:spec/102 U8 · zapnutí z aplikace: app:e02c706d switchResearchConfirm (s SORT_CONFIRM_APP_FEATURE showConfirm sortConfirmAskText/Title, confirmSwitchOn; Zrušit nic), raiseNote (403 sort.raise → sortConfirmRaise + příkaz), bez sort.confirm.app sortConfirmTerminalOnly a bez dialogu · strings.ts history.sortConfirmAskTitle, sortConfirmAskText, confirmSwitchOn · research:ce89202a src/core/live.ts sortConfirmWrite (lowersFrom: jen fetch prohlížeče na tomto počítači, jinak 403 sort.raise {command}), noteLive ui.live.unasked.sort · BRIDGE_FEATURES sort.confirm.app · dirigent:spec/123 P2 K2.1–K2.6 · app:69260176, 320d40c7 -->
 
 <a id="S4.4.14"></a>
 ### S4.4.14 Zkusit znovu přes agenta
@@ -1901,7 +1932,19 @@ samostatná práce, běhy linií, rozhovor i práce spuštěná z aplikace. Zapi
   **Jen pro tento strom**. Terminál: `strom agents use <agent> --model … --effort … [--for-tree]`
   ([R12.11](R12-where-the-agent-works.md#R12.11)).
 - **Platí od:** aplikace 3.38.0 (výzkum 1.43.0)
+- **Aplikace novější než 3.41.0 (výzkum novější než 1.46.0):** skupina **Druhý čtenář snímků** zapne druhé, nezávislé
+  čtení snímků jiným agentem nebo modelem ([R8.3](R8-reading-scans.md#R8.3)):
+  - **Vypnuto** (výchozí), **Při nejistotě** (podruhé jen snímky, kde je první čtení nejisté nebo nesedí se stromem)
+    a **Vždy** (každý snímek, ze kterého se zapisují údaje; čerpá nejvíc). K tomu agent, model a důkladnost, **U
+    ověřovacích úkolů vždy** (jen u **Při nejistotě**) a **Jen pro tento strom**;
+  - zapisuje se hned; první zapnutí čeká na výběr agenta. Čtenář, který teď číst nemůže, zůstane vybraný s důvodem
+    a výzkum zatím pokračuje bez kontroly navíc;
+  - zapnout nebo změnit ho jde jen na počítači s výzkumem, ne na zařízení. V Archivu Stromu a u výzkumu bez agenta
+    skupina není;
+  - kdo snímek četl a zda se čtení shodují, stojí u pramene pod přepisem („Četl …, nezávisle … · Čtení se shodují.“).
+    Do exportů to nejde.
 
+<!-- zdroj: app:78bdac63 src/ui/second-reader-view.ts, src/second-reader-text.ts, strings.ts secondGroup, secondOff, secondSmart, secondAlways, secondVerify, secondWait, secondHeld, secondRaise, whoBoth, whoAgree · research:94e3711c feature druhého čtenáře -->
 <!-- zdroj: app:e49ea768, 795d1b55, 212fdb4d src/ui/research-tree-settings-ui.ts renderResearchAgentRows (agentSelect jen se 2+ agenty, model a effort výběry, bez effort řádku, scope přepínač; zařízení: text + agentOnPc), pickResearchAgentDefault, setResearchAgentDefault (POST settings/agent, zamčeno, agentSaved, odmítnutí zpět s důvodem, busy → dirRetry), src/ui/agent-default-view.ts · strings.ts install.agentRowLabel, read.colModel, read.colThorough, read.thorough, read.bySettings, research.agentForTree, agentScopeAll, agentScopeTree, agentWhyMissing, agentWhyCli, agentWhyOther, agentDefaultDown, agentSaved, agentOnPc · research:198013dc src/core/live.ts POST <token>/settings/agent {agent, model?, effort?, for: all|tree} (jen aplikace v prohlížeči na tomto počítači; zařízení 403), /status work.choices · dirigent:spec/181 -->
 
 <a id="S4.4.18"></a>

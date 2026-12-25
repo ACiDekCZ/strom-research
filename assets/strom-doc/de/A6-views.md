@@ -73,6 +73,10 @@ Womit sich der Stammbaum öffnet, bestimmt die Stammbaum-Einstellung **Standardp
 
 - **Grenzen:** ohne Einstellung öffnet sich der Stammbaum bei der ersten Person des Stammbaums. Ein Neuladen der Seite
   behält Stammbaum, Ansicht und zentrale Person.
+- **App neuer als 3.41.0 (Forschung neuer als 1.46.0):** bei einem Stammbaum mit Forschung ist die erste Person des
+  Stammbaums die Hauptperson der Forschung. Die App übernimmt sie beim Laden aus der Forschung und beim Verfolgen von
+  selbst, ohne Frage und ohne Schritt **Rückgängig**, nur wenn der Stammbaum mit der Forschung übereinstimmt.
+  **Bestimmte Person:** und **Zuletzt fokussiert** gelten weiter.
 - **Bedienung:** Verwaltung der Stammbäume, beim Stammbaum **Standardperson und -ansicht**.
 - **Gilt seit:** Standardperson App 1.0.0; Wahl der Ansicht und Neuladen der Seite App 3.21.0
 
@@ -882,6 +886,12 @@ Der Fächer zeigt die Vorfahren der zentralen Person in Kreissegmenten, Generati
 
 - **Form:** **Halbkreis** · **Vollkreis** · **Beidseitig** (Vorfahren und Nachkommen).
 - **Generationen** der Vorfahren 3–10, Standard 5. In der Form Beidseitig **Nachkommen** 1–5, Standard 3.
+  - **App neuer als 3.41.0:** die Wahl geht von 3 bis zum entferntesten bekannten Vorfahren der zentralen Person,
+    dahinter steht **Alle**. **Alle** richtet sich nach der Person in der Mitte: nach dem Zentrieren einer anderen
+    Person zeigt sie alle deren Generationen. Eine gewählte Zahl bleibt, auch wenn die neue Person nicht so viele
+    Generationen hat; die äußeren Ringe sind dann leer. Druck und Poster haben so viele Generationen wie der
+    Bildschirm, der Fächer im Geschenk alle ([A7.9](A7-book-pages-and-export.md#A7.9)), der Fächer in den
+    Familienseiten höchstens 10 ([A7.4.3](A7-book-pages-and-export.md#A7.4.3)).
 - Nummerierung der Vorfahren: 1 ist die zentrale Person, der Vater der Person n hat die Nummer 2n, die Mutter 2n+1.
   Die Linie des Vaters ist links. Nummern an den Segmenten schaltet die Einstellung **Fächerdiagramm**
   „Kekulé-(Ahnen-)Nummern anzeigen“ ein (Standard aus).
@@ -1961,14 +1971,22 @@ den Angaben in Spalten. Sie dient dazu, Lücken, Widersprüche und Befunde der P
 finden. Sie hängt nicht von der Tiefe **Vorfahren** und **Nachkommen** ab. Die Ansicht Tabelle beruht auf einer
 Tabelle von Ondřej Chrpa.
 
-- **Zeilen:** Umschalter **Zeilen**: **Personen** · **Verbindungen** · **Ereignisse** · **Quellen**. Jede Zeilenart
-  hat eigene Spalten, Filter und Sortierung.
+- **Zeilen:** Umschalter **Zeilen**: **Personen** · **Verbindungen** · **Ereignisse** · **Quellen** · **Häuser**. Jede
+  Zeilenart hat eigene Spalten, Filter und Sortierung.
   - **Personen:** eine Zeile je Person des Stammbaums; Platzhalterpersonen (leerer Platz für einen unbekannten
     Elternteil) werden ausgelassen.
   - **Verbindungen:** eine Zeile je Verbindung, die mindestens einen echten Partner hat. **Partner 1** ist der aus
     dem Paar, der mit der Hauptperson blutsverwandt ist; sonst der erste Partner der Verbindung.
   - **Ereignisse:** eine Zeile je Ereignis des Stammbaums ([A6.7.10](#A6.7.10)).
   - **Quellen:** eine Zeile je Quelle des Stammbaums ([A6.7.11](#A6.7.11)).
+  - **Häuser** (App neuer als 3.41.0): eine Zeile je Haus des Stammbaums ([S10](S10-houses.md)), nur zum Lesen. Spalten
+    **Gemeinde**, **Hausnummer** (auch ältere), **Hausname**, **Bewohner**, **Zeitraum** und **Lage** (genau, nur nach
+    der Gemeinde oder keine); unter **Spalten** lassen sich **Aussehen**, **Familien** und bei einem Stammbaum mit
+    Forschung **Forschungsstand** hinzufügen. Ein Klick auf die Nummer öffnet die Seite des Hauses. Suche, Filter,
+    Gruppierung nach Gemeinde, gespeicherte Ansichten und der Export CSV und XLSX arbeiten wie sonst, **Umfang**
+    betrifft Häuser nicht. Ein Export mit Schutz lebender Personen lässt Personen und Ereignisse etwa der letzten 100
+    Jahre weg, ebenso ein Haus, das nur neuere Einträge hat. Ausgewählte Häuser kommen mit **Zur Liste…** in eine
+    Liste ([A11.13](A11-lists-of-people.md#A11.13)).
 - Die **Hauptperson** ist die zentrale Person des Stammbaums ([A6.1](#A6.1)). Nach ihr werden die Spalte **Beziehung
   zur Hauptperson** und der Chip **Blutsverwandte** berechnet: die Vorfahren der Hauptperson (auch sie selbst) und
   alle ihre Nachkommen. Partner, die durch Heirat in die Familie kamen, gehören nicht dazu.
@@ -2010,6 +2028,7 @@ Tabelle von Ondřej Chrpa.
   1024 px **Tabelle** in der unteren Leiste ([A9.5](A9-using-the-app.md#A9.5); bis App 3.27.0 **Mehr → Ansicht → Tabelle**). Die Ansicht wird wie die anderen gespeichert ([A6.1.1](#A6.1.1)).
 - **Gilt seit:** App 3.27.0
 
+<!-- zdroj: app:78bdac63 src/ui/table-view/table-columns.ts HOUSE_COLUMNS, table-houses.ts, strings.ts table.rows.houses · spec 198 -->
 <!-- zdroj: 3.36.0: app:cc8fc500 src/ui/search.ts:100 revealTablePerson (pole placeholderTree) -->
 <!-- zdroj: app:src/ui/table-view/table-model.ts ROW_TYPES, buildTableModel (isPlaceholder ven, svazek aspoň s jedním skutečným partnerem), bloodOf (předci hlavní osoby a všichni jejich potomci), makeContext (homeId, isLivingPerson) · table-columns.ts unionPartners (pokrevní partner jako Partner 1), gen (assignGenerations + 1), kin (findRelationship, kinSelf) · src/ui/table-view/table-ui.ts tableReadOnly (isReadOnly: viewMode, isLocked, isNewerData) · src/data.ts:655 isReadOnly · src/ui/bottom-sheet.ts:443 (do 3.27.0 Více → Pohled: Vějíř, Mapa, Tabulka; od 3.28.0 app:4b1373a7 index.html bb-view-table, commit bb5e4d12) · table-bar.ts countText, sortText · perf-budget test 5 000 osob · strings.ts viewModeSwitch.table, table.rows, rowType, rowTypeNote, countOf, sortedBy, readOnly, readOnlyShort · commity c34c47ff, 1b72e6d8 · spec 073 U2 · Události a Prameny (spec 073 U3 P2, K5.1–K5.4): commity 8de751c2, 63ed9def, 1a3a49f1, 3cf69ffa, strings.ts table.rows.events, rows.sources, perf-budget 5 000 osob (Události) a 2 000 pramenů · poděkování: Milan 10. 11. (dirigent:prace/1110-doc-tabulka, bod 4) · CHANGELOG.cs.md 3.27.0 · dirigent:prace/1110-app-tabulka-p1 · Žijící: strings.ts table.col.living, table.living (commit 7e648e24) · ústřední osoba mezi pohledy: commit 75de3a9b (T54 F1) · ↩ ↪ a Alt+šipky v Tabulce skryté: commity 79764eba, b1cbe546 (T54 G14) · režim prohlížení: app:ae207f3a, e8557654 src/ui/table-view/table-columns.ts checkColumn, columnKept, table-ui.ts setChecksOffer(!isBrowse), coverage, conflictAt, issueAt, tableRuleList, tableRowAction edit → detail -->
 
@@ -3369,3 +3388,87 @@ Fensterverwaltung. Die App braucht sie nur, um Fenster auf dem zweiten Bildschir
 - **Gilt seit:** App 3.35.0
 
 <!-- zdroj: app:d2281cb1 src/windows/window-screens.ts placeRemembered (here, other, missing, ask, denied, silent: bez API), findScreen podle label, clampToScreen, rememberScreenStep, offPrimaryScreen, currentScreenOf (jen granted) · src/windows/window-screen-ask.ts askScreenFirst (screenPermission, continue, cancel; SCREEN_ASK_MS 60 s), openWithScreenAsk (screenDeniedOne, screenOpenClick, openWindowNow; SCREEN_SAY_MS 10 s) · src/windows/window-restore.ts placeOf, showAsk, finish (screenMissing, screenNotAllowed + screenAllowHow), showBar (screenDenied místo restoreOnePerClick) · src/windows/window-menu.ts rememberDeps (rememberedNoScreen) · strings.ts win.screenPermission, continue, screenDenied, screenMissing, screenNotAllowed, screenAllowHow, screenDeniedOne, rememberedNoScreen, screenOpenClick, openWindowNow · e2e/windows-layout.spec.ts (dva podvržené monitory) · dirigent:spec/162 Omezení prohlížeče, Rozhodnutí 2. 12. (monitor) · prace/1202-app-162-monitor -->
+
+<a id="A6.9"></a>
+## A6.9 Diashow von Stammbaum, Fotos und Häusern
+
+Die Diashow zeigt Personen, Fotos oder Häuser im Vollbild, eine Station nach der anderen, auf dem Fernseher oder
+Beamer bei einem Familientreffen. Stammbaum und Listen ändert sie nicht; nach dem Ende sind Ansicht und zentrale
+Person wie vorher.
+
+| Art | Woher |
+|---|---|
+| **Diashow durch den Stammbaum (TV)** | **Aktionen › Für die Familie › Diashow durch den Stammbaum (TV)…** öffnet den Dialog; das Menü der Person **Diashow ›** Stammlinie / Vorfahren / Nachkommen startet sie sofort mit der letzten Wahl; eine Personenliste **Diashow** |
+| **Diashow der Häuser (TV)** | Fenster **Häuser** **Diashow** (angezeigte Häuser); **Tabelle › Häuser** mit zwei oder mehr ausgewählten Zeilen: Statuszeile oder rechte Maustaste; eine Häuserliste **Diashow** |
+| **Foto-Diashow (TV)** | Fenster **Materialien** **Diashow** (angezeigte Dateien) oder dasselbe in der Auswahlleiste (ausgewählte); eine Liste von Materialien **Diashow** |
+
+- **Inhalt der Diashow** bei Personen: die Stammlinie, die Vorfahren oder die Nachkommen einer Person, **Personen auf
+  dem Bildschirm** oder eine **Liste**; für eine Liste nur vorgeschlagene Personen werden nicht gezeigt. Bei Häusern
+  und Fotos die angezeigten oder ausgewählten Einträge, oder eine **Liste**. Unter der Wahl steht, wie viele Einträge
+  die Diashow hat, wie viele davon lebend sind, wie viele übersprungen werden und wie viele Minuten sie dauert.
+- **Reihenfolge:** eine Stammlinie nach Generationen ab der ältesten; Vorfahren von der Person zurück; Nachkommen von
+  der Person abwärts, Geschwister nach Geburt; Personen auf dem Bildschirm ab der ältesten; eine Liste in ihrer
+  eigenen Reihenfolge. Jede Person kommt einmal vor.
+- **Weiterschalten:** **Automatisch** (Standard) oder **Per Klick**: weiter mit Klick, Leertaste, Pfeil oder
+  Presenter.
+- **Tempo** beim automatischen Weiterschalten: **Langsam**, **Mittel** (Standard), **Schnell**. Ein Foto steht 15, 8
+  oder 5 s, eine Person bei mittlerem Tempo 5 bis 12 s je nach Länge des Textes.
+- **Inhalt und Datenschutz › Angezeigte Angaben:** der Dialog bietet nur an, was mindestens ein Eintrag hat, und sagt,
+  wie viele es haben.
+
+  | Station | Standard | Zuschaltbar |
+  |---|---|---|
+  | Person | **Jahre und Orte**, **Beruf**, **Partner und Kinder**, **Geschichte** | **Verwandtschaft**, **Haus**, **Karte des Geburtsorts**, **Weitere Fotos**, **Kirchenbucheintrag**, **Zeitleiste** |
+  | Haus | **Wer hier lebte**, **Zeitraum** | **Wer hier geboren wurde**, **Frühere Nummern** |
+  | Foto | **Datum** | **Namen bei Gesichtern**, **Zoom auf Gesichter**, **Alter der Personen**, **Haus**, **Zwischentitel mit Jahr** (nur bei nach Datum geordneten Fotos) |
+
+  Name und Porträt hat eine Person immer. Von den Ergänzungen **Weitere Fotos**, **Karte des Geburtsorts**, **Haus**,
+  **Kirchenbucheintrag** und **Zeitleiste** zeigt eine Station höchstens eine, in dieser Reihenfolge. Das
+  **Startbild** mit dem Namen der Diashow ist eingeschaltet.
+- **Geschichte** sind höchstens die ersten zwei Sätze der Erzählung der Person, freigegeben oder nicht, ohne
+  Kennzeichnung. Wartet neben einer freigegebenen Erzählung eine neue Fassung, erscheint die freigegebene. Eine Person
+  ohne Erzählung hat einen Satz aus den Angaben.
+- **Was nie erscheint:** Zitate, Signaturen, Nummern der Forschung, Hypothesen, Notizen und Dateinamen. Eine Angabe,
+  die als Hinweis oder nur als möglich gekennzeichnet ist, wird ausgelassen. Einen Namen beim Gesicht gibt nur ein
+  Rahmen, den ein Mensch bestätigt hat.
+- **Lebende Personen:**
+
+  | Wahl | Was geschieht |
+  |---|---|
+  | **Alles zeigen** (Standard) | Lebende erscheinen wie die anderen |
+  | **Nur Name und Foto** | die Station einer lebenden Person hat nur Name und Porträt |
+  | **Auslassen** | Lebende haben keine Station, und ihre Namen stehen auch bei Fotos und Häusern nicht; in Erzählungen und Titeln steht statt des vollen Namens „lebende Person (ausgelassen)“. Ein Vorname oder Nachname allein bleibt im Text, ebenso die Fotos, auf denen Lebende sind |
+
+  Ein Kirchenbucheintrag, in dem eine lebende Person stehen kann, erscheint bei keiner Wahl.
+- **Flug über die Karte:** zwischen den Häusern fliegt die Diashow über die Karte. Ein Haus ohne genaue Lage erscheint
+  nur in seiner Gemeinde, ohne Punkt. Ohne Internet stehen statt der Karte die Umrisse der Länder.
+- **Fotos, die nur die Forschung hat:** läuft die Forschung, erscheint die ganze Datei (bis 40 MB), sonst eine
+  Vorschau. Eine Datei ohne beides und eine Datei, die kein Bild ist, werden übersprungen.
+- **Während der Diashow:**
+
+  | Was | Taste oder Bewegung |
+  |---|---|
+  | anhalten und fortsetzen | Leertaste, Mausklick (bei **Automatisch**) |
+  | weiter | →, Bild ab; bei **Per Klick** auch Leertaste, Klick und Tippen |
+  | zurück | ←, Bild auf; bei **Per Klick** auch Tippen ins linke Drittel |
+  | Bewegen auf dem Touchscreen | seitliches Wischen |
+  | Ende | Esc, **Diashow beenden** |
+
+  Die Schaltflächen und die Position („4 von 21“) kommen mit einer Mausbewegung oder Berührung und verschwinden nach 3
+  s. Der Bildschirm schaltet sich während der Diashow nicht ab.
+- **Ende:** das letzte Bild bleibt mit **Noch einmal** und **Beenden** stehen und sagt, wie viele Fotos nicht geladen
+  wurden.
+- **Grenzen:**
+  - die Wahl merkt sich das Gerät für jeden Stammbaum und jede Art der Diashow; in einer HTML-Datei und im
+    Ansichtsmodus nur bis zum Schließen der Seite;
+  - die Diashow durch den Stammbaum läuft in der Ansicht **Familie**; aus Fächer, Zeitleiste und Karte schaltet sie
+    dorthin um und kehrt nach dem Ende zurück;
+  - mit reduzierter Bewegung im System gibt es keinen Flug, und die Bilder wechseln nur;
+  - ein Paarfoto erscheint in der Diashow durch den Stammbaum nicht
+    ([A12.4](A12-portrait-and-couple-photo.md#A12.4)).
+- **Bedienung:** App: die Stellen in der ersten Tabelle; im Dialog **Starten** (Enter). Auf dem Telefon ist
+  **Diashow** bei einer Liste unter ⋯, in den Fenstern **Häuser** und **Materialien** nur als Symbol.
+- **Gilt seit:** App neuer als 3.41.0. Bis 3.41.0 ging die Diashow nur durch die Personen auf dem Bildschirm, ohne
+  Dialog und ohne Wahl.
+
+<!-- zdroj: app:6b4f2dde, b62ffe69, c4d391d0, 34abb282, ab430142, 96d8af29, a5266d52, fe8ef202, da1880a3, f4226817, 8d5eb18e, 4c4d3539, 7a1e4444, 9afd6fa0, 0fc7cda0, 56a57c93 src/slideshow-items.ts (pořadí), src/slideshow-stop.ts (SLIDESHOW_DETAILS, SLIDESHOW_DEFAULT_DETAILS, storyLine, isTold, personStop extra, registerEntry), src/slideshow-tempo.ts, src/slideshow-prefs.ts (strom.slideshow.v1), src/slideshow-map.ts, src/ui/slideshow.ts slideshowKey, onSlideshowClick, src/ui/slideshow-dialog.ts, slideshow-files.ts, slideshow-houses.ts · strings.ts slideshow.* · SPEC.md 1225-app-056-* · dirigent:spec/056 -->

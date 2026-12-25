@@ -193,7 +193,7 @@ A task is not taken while:
 - the images of the book it should read are missing, and a decision on how to get them is awaited;
 - the archive it reads from is temporarily unavailable;
 - it is work off the lines with the choice **never** ([R2.3](#R2.3));
-- a change of the tree marked it to reconsider and a person has not decided yet ([R2.2.5](#R2.2.5)); a person's
+- a change of the tree marked it to reconsider and it is not decided yet ([R2.2.5](#R2.2.5)); a person's
   task stays in the queue.
 
 Material (a task of the kind material) and a task in progress never wait.
@@ -231,7 +231,7 @@ of the same book first. The images are already downloaded and the agent reads th
 
 A task comes from what the tree knew on the day it was created. When the tree then changes, strom itself, free and
 without the agent, marks the open tasks the change concerns as "to look at again", with the reason. A marked task
-waits outside the queue until a person keeps it, drops it or accepts the agent's proposal. A needless session is not
+waits outside the queue until the agent or a person decides on it (**Who decides** below). A needless session is not
 started that way.
 
 | Change in the tree | Which open tasks it marks | Reason at the task |
@@ -255,29 +255,44 @@ started that way.
   - **a person's tasks** (a person's instruction, material, a sent request) get the mark but stay in the queue in
     their place. They are dropped and merged only one by one, never in bulk as proposed;
   - a **kept** task loses the mark and the same change does not mark it again; another change does;
-  - a **dropped** task carries the reason of the latest change; a person dropped it. If the hypothesis it was dropped
-    for is then decided otherwise (or reopened), the dropped task gets the proposal **restore**;
+  - a **dropped** task carries the reason of the latest change; dropped by the agent, the agent's reason too. If the hypothesis it was dropped
+    for is then decided otherwise (or reopened), the dropped task gets the proposal **restore**. What the agent
+    dropped the agent restores itself, as long as it still decides; what a person dropped it only proposes;
   - each decision (several tasks at once too) can be undone as a whole, as long as the tasks have not changed
     meanwhile.
 - **Reconsidering by the agent:** `strom task review` creates one run of the agent over the marked tasks without a
   proposal and puts it first in the queue; `strom run` takes it. The agent works only on the tree (no archive, images
-  or web) and only proposes: keep, reword (a new wording), drop, or merge with another open task, each with one
-  sentence why. A person decides. One run takes at most 60 tasks, the next one the rest. `--dry` says how many tasks
+  or web) and says one sentence why for each task: keep, reword (a new wording), drop, or merge with another open
+  task. One run takes at most 60 tasks, the next one the rest. `--dry` says how many tasks
   and an estimate of the agent's minutes of work, and writes nothing; `--stop` puts a waiting run aside, a run in
   progress finishes and the proposals made stay.
+- **Who decides** (research newer than 1.46.0): one choice shared with hypotheses, **Who decides hypotheses and tasks
+  to look at again** ([R10.3.2](R10-people-and-hypotheses.md#R10.3.2)). Up to research 1.46.0 a person always decides.
+  - **The AI decides** (the default): what the agent says in the run of reconsidering is done at once. The task is back
+    in the queue, or dropped; the decision is marked as the agent's, has a reason and a time, and a person can undo it;
+  - **The user decides:** the agent only proposes and the proposal waits for a person;
+  - **always a person,** even when the AI decides: a person's task and a merge into a person's task; a task the agent
+    is not sure of (it says so, and of what); a task where a person undid the agent's decision; a task that changed
+    after the run began; restoring a task a person dropped; and the proposals that already wait, also after the choice
+    is switched;
+  - the agent does not change a person's decision, and outside a run of reconsidering it cannot decide. In a Strom
+    archive it does not decide.
 - **By itself before `strom run`:** when at least 3 marked tasks without a proposal wait, marked since the last
   reconsidering, and no reconsidering waits or runs, `strom run` first puts a reconsidering in the queue: "T…: 3 tasks
-  a change of the tree marked — looked at again first (proposals only)". This does not hold for a run with chosen
+  a change of the tree marked — looked at again first (proposals only)", or "… the agent decides". When the agent
+  decides, 1 task is enough once the queue has nothing to take. A task the run said nothing about gets one more run, then
+  it stays with a person; a run a person stopped does not start again by itself. This does not hold for a run with chosen
   tasks, a line, local history only or places only.
 - **In a session:** the brief for a task says what changed since it was created: decided hypotheses, resolved
   conflicts and facts of its people proven by a source found since then (at most 8 lines, newest first). The agent
   thus returns a needless task without work in the archive.
-- **Controls:** terminal: `strom task list --review` (tasks, changes and proposals), `strom task review` (the agent's
+- **Controls:** terminal: `strom task list --review` (tasks, changes, proposals and what the agent decided), `strom task review` (the agent's
   run, `--dry`, `--stop`), `--keep T…`, `--drop T…`, `--apply [T…]` (as proposed; without numbers all with a
   proposal), `--undo <id>` (each decision prints the id); the menu **What waits** → **Tasks to look at again**. App:
   [R6.3.6](R6-awaiting-action.md#R6.3.6).
-- **Since:** research 1.44.0
+- **Since:** research 1.44.0; decisions by the agent research newer than 1.46.0
 
+<!-- zdroj (rozhoduje agent): research:6a3a7d2f, 381d4688 src/core/taskreview.ts (agentDecides, agentReview LeftToPerson own/unsure/undone/into/changed, review.waits, agentDropped → restored, dueForRun, autoReviewRun idle, undoReview person: true) · src/commands/session.ts autoReviewRun · dirigent:spec/194 K6.1–K6.5 -->
 <!-- zdroj: research:14b7bc31, 9d132914 src/core/taskreview.ts (REVIEW_KINDS, marksOf: hypothesis, conflict, merge, detach — dítě v jiné rodině ne, task.done → duplicate, searched — negativní hledání úkolu v knize, proven — úkoly jmenující E…; CHANGES_MAX 10, isHumanTask instruction/intake/sent, awaitsReview, sameWork SAME_QUESTION/SAME_QUESTION_IN_BOOK, decideReview keep/drop/proposal, dropReason, restore u hypotézy rozhodnuté jinak, undoReview, RUN_TASKS_MAX 60, AUTO_REVIEW_FROM 3, autoReviewRun, stopReviewRun, reviewEstimate, changedSince max 8) · src/core/queue.ts awaitsReview mimo frontu · src/commands/session.ts step review · src/commands/tasks.ts task done openLikeDone · src/brief/taskreview.ts REVIEW_WEB_RULE · assets/lang/cs.json ui.taskreview.* · strom help task review · CHANGELOG.cs.md 1.44.0 „Přehodnocení úkolů“ -->
 
 <a id="R2.3"></a>

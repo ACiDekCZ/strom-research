@@ -112,6 +112,10 @@ and the research makes tasks to sort it out, the same as with **Add materials…
   otherwise the photos wait in Materials, not sorted yet, and they can be sorted in the app on a computer (**Sort
   with the agent…**, [A3.5.8](A3-evidence-in-the-app.md#A3.5.8)).
 
+- **From a research newer than 1.46.0 (an app newer than 3.41.0)** the setting is called **Processing materials with
+  the agent** and the choice **By itself after upload** ([S4.4.11](S4-research-from-the-app.md#S4.4.11)); photos that
+  waited are processed with **Process with the agent…**.
+
 - **Limits:** photos are saved unchanged, in full resolution and outside the tree's history. A file the research
   already has is not sent again ("already in the research, not sent"). One photo may have at most 500 MB. Where the
   computer cannot convert the HEIC format, the page accepts only JPEG. A batch nobody hands over is handed over by
@@ -554,6 +558,8 @@ computer has it once it loads the next version from the research.
     the computer does.
 - **Limits:** only with a research that stores these records and with an app it gives them back to. Otherwise a
   device has only the lists, views and crops it made itself.
+- **An app newer than 3.41.0 (a research newer than 1.46.0):** the same holds for lists of houses and materials
+  ([A11.13](A11-lists-of-people.md#A11.13)).
 - **Since:** app 3.37.0, research 1.42.0
 
 <!-- zdroj: app:0a1c0a22, c34a8e7a, 4017e647, e4562735 src/ged-lists.ts mergeAppItems (_UPD, _DEL, chybějící nic nesmaže, bez značky hlavičky dnešní keep*), src/research-link.ts carryOverMedia (_STROM_CROPS Y), APP_RECORDS_FEATURE · src/quality-dismiss.ts quality.house · e2e/app-records-real-bridge.spec.ts (zařízení 390×844: Whole photo, Crop, More → Lists of people, Table → pohled, Kontrola stromu bez nálezu, změna ze zařízení na počítač, starší tree.ged nic nesmaže) · strings.ts personPage.wholePhoto, labels.photoRecrop · research:9e415881 src/core/apprecords.ts, src/core/stromapp.ts appReadsAppRecords, 1d553cdc (_STROM_CROPS Y až po prvním odeslání) · CHANGELOG.cs.md 3.37.0 · dirigent:spec/168 K1.1, O1, O2 · prace/1207-app-168-u4 -->

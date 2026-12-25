@@ -71,6 +71,10 @@ What a tree opens with is set by the tree setting **Default person and view**.
 
 - **Limits:** without the setting the tree opens on the tree's first person. Reloading the page keeps the tree, the
   view and the central person.
+- **An app newer than 3.41.0 (a research newer than 1.46.0):** in a tree with a research the tree's first person is
+  the main person of the research. The app takes it over by itself when loading from the research and when following
+  it, without a question and without an **Undo** step, only when the tree is in step with the research. **Specific
+  person:** and **Last focused** still hold.
 - **Controls:** tree management, at the tree **Default person and view**.
 - **Since:** default person app 1.0.0; the choice of view and reloading the page app 3.21.0
 
@@ -826,6 +830,12 @@ The Fan shows the central person's ancestors in circular segments, generation by
 
 - **Shape:** **Half circle** · **Full circle** · **Two-way** (ancestors and descendants).
 - **Generations** of ancestors 3–10, default 5. In the shape Two-way, **Descendants** 1–5, default 3.
+  - **An app newer than 3.41.0:** the choice goes from 3 up to the most distant known ancestor of the central person,
+    and after it is **All**. **All** follows the person in the middle: after recentering it shows all their
+    generations. A chosen number stays even when the new person does not have so many generations; the outer rings are
+    then empty. The print and the poster have as many generations as the screen, the fan in a gift all of them
+    ([A7.9](A7-book-pages-and-export.md#A7.9)), the fan in the family pages at most 10
+    ([A7.4.3](A7-book-pages-and-export.md#A7.4.3)).
 - Numbering of ancestors: 1 is the central person, the father of person n has the number 2n, the mother 2n+1. The
   father's line is on the left. The numbers on the segments are turned on by the setting **Fan chart** "Show Kekulé
   (ancestor) numbers" (off by default).
@@ -1854,14 +1864,21 @@ The Table shows the whole tree in rows: each person, each union, each event or e
 columns. It serves for finding gaps, contradictions and findings of the check across the tree. It does not depend on
 the depth **Ancestors** and **Descendants**. The Table view is based on a table by Ondřej Chrpa.
 
-- **Rows:** the switch **Rows**: **People** · **Unions** · **Events** · **Sources**. Each row type has its own
-  columns, filter and sort.
+- **Rows:** the switch **Rows**: **People** · **Unions** · **Events** · **Sources** · **Houses**. Each row type has its
+  own columns, filter and sort.
   - **People:** one row per person of the tree; placeholder persons (an empty place for an unknown parent) are left
     out.
   - **Unions:** one row per union that has at least one real partner. **Partner 1** is the one of the couple who is a
     blood relative of the home person; otherwise the union's first partner.
   - **Events:** one row per event of the tree ([A6.7.10](#A6.7.10)).
   - **Sources:** one row per source of the tree ([A6.7.11](#A6.7.11)).
+  - **Houses** (an app newer than 3.41.0): one row per house of the tree ([S10](S10-houses.md)), to read only. The
+    columns **Town**, **House number** (the older ones too), **House name**, **People**, **Period** and **Location**
+    (exact, only by the municipality, or none); in **Columns** also **Look**, **Families** and, for a tree with a
+    research, **Research** can be added. A click on the number opens the page of the house. Search, filters, grouping
+    by town, saved views and the CSV and XLSX export work as elsewhere; **Scope** does not concern houses. An export
+    protecting living people leaves out people and events of roughly the last 100 years, and a house with recent
+    records only. Selected houses go **Add to list…** ([A11.13](A11-lists-of-people.md#A11.13)).
 - The **home person** is the central person of the tree ([A6.1](#A6.1)). From them the column **Relationship to home
   person** and the chip **Blood relatives** are counted: the home person's ancestors (the home person too) and all
   their descendants. Partners who came into the family by marriage are not among them.
@@ -1900,6 +1917,7 @@ the depth **Ancestors** and **Descendants**. The Table view is based on a table 
   The view is remembered like the others ([A6.1.1](#A6.1.1)).
 - **Since:** app 3.27.0
 
+<!-- zdroj: app:78bdac63 src/ui/table-view/table-columns.ts HOUSE_COLUMNS, table-houses.ts, strings.ts table.rows.houses · spec 198 -->
 <!-- zdroj: 3.36.0: app:cc8fc500 src/ui/search.ts:100 revealTablePerson (pole placeholderTree) -->
 <!-- zdroj: app:src/ui/table-view/table-model.ts ROW_TYPES, buildTableModel (isPlaceholder ven, svazek aspoň s jedním skutečným partnerem), bloodOf (předci hlavní osoby a všichni jejich potomci), makeContext (homeId, isLivingPerson) · table-columns.ts unionPartners (pokrevní partner jako Partner 1), gen (assignGenerations + 1), kin (findRelationship, kinSelf) · src/ui/table-view/table-ui.ts tableReadOnly (isReadOnly: viewMode, isLocked, isNewerData) · src/data.ts:655 isReadOnly · src/ui/bottom-sheet.ts:443 (do 3.27.0 Více → Pohled: Vějíř, Mapa, Tabulka; od 3.28.0 app:4b1373a7 index.html bb-view-table, commit bb5e4d12) · table-bar.ts countText, sortText · perf-budget test 5 000 osob · strings.ts viewModeSwitch.table, table.rows, rowType, rowTypeNote, countOf, sortedBy, readOnly, readOnlyShort · commity c34c47ff, 1b72e6d8 · spec 073 U2 · Události a Prameny (spec 073 U3 P2, K5.1–K5.4): commity 8de751c2, 63ed9def, 1a3a49f1, 3cf69ffa, strings.ts table.rows.events, rows.sources, perf-budget 5 000 osob (Události) a 2 000 pramenů · poděkování: Milan 10. 11. (dirigent:prace/1110-doc-tabulka, bod 4) · CHANGELOG.cs.md 3.27.0 · dirigent:prace/1110-app-tabulka-p1 · Žijící: strings.ts table.col.living, table.living (commit 7e648e24) · ústřední osoba mezi pohledy: commit 75de3a9b (T54 F1) · ↩ ↪ a Alt+šipky v Tabulce skryté: commity 79764eba, b1cbe546 (T54 G14) · režim prohlížení: app:ae207f3a, e8557654 src/ui/table-view/table-columns.ts checkColumn, columnKept, table-ui.ts setChecksOffer(!isBrowse), coverage, conflictAt, issueAt, tableRuleList, tableRowAction edit → detail -->
 
@@ -3165,3 +3183,83 @@ browser's question; the person grants it.
 - **Since:** app 3.35.0
 
 <!-- zdroj: app:d2281cb1 src/windows/window-screens.ts placeRemembered (here, other, missing, ask, denied, silent: bez API), findScreen podle label, clampToScreen, rememberScreenStep, offPrimaryScreen, currentScreenOf (jen granted) · src/windows/window-screen-ask.ts askScreenFirst (screenPermission, continue, cancel; SCREEN_ASK_MS 60 s), openWithScreenAsk (screenDeniedOne, screenOpenClick, openWindowNow; SCREEN_SAY_MS 10 s) · src/windows/window-restore.ts placeOf, showAsk, finish (screenMissing, screenNotAllowed + screenAllowHow), showBar (screenDenied místo restoreOnePerClick) · src/windows/window-menu.ts rememberDeps (rememberedNoScreen) · strings.ts win.screenPermission, continue, screenDenied, screenMissing, screenNotAllowed, screenAllowHow, screenDeniedOne, rememberedNoScreen, screenOpenClick, openWindowNow · e2e/windows-layout.spec.ts (dva podvržené monitory) · dirigent:spec/162 Omezení prohlížeče, Rozhodnutí 2. 12. (monitor) · prace/1202-app-162-monitor -->
+
+<a id="A6.9"></a>
+## A6.9 Slideshow of the tree, photos and houses
+
+The slideshow shows people, photos or houses on the full screen, one stop after another, on a TV or a projector at a
+family gathering. It changes neither the tree nor the lists; after the end the view and the central person are as
+before.
+
+| Kind | From where |
+|---|---|
+| **Tree slideshow (TV)** | **Actions › For the family › Tree slideshow (TV)…** opens the dialog; the person menu **Tree slideshow ›** family line / ancestors / descendants starts it at once with the last choices; a list of people **Slideshow** |
+| **House slideshow (TV)** | the window **Houses** **Slideshow** (the houses shown); **Table › Houses** with two or more rows selected: the status bar or the right button; a list of houses **Slideshow** |
+| **Photo slideshow (TV)** | the window **Materials** **Slideshow** (the files shown) or the same in the selection bar (the selected ones); a list of materials **Slideshow** |
+
+- **What to show** for people: the family line, the ancestors or the descendants of a person, **People on screen** or
+  a **List**; people only proposed for a list are not shown. For houses and photos the items shown or selected, or a
+  **List**. Under the choice stands how many items the slideshow has, how many of them are living, how many are
+  skipped and how many minutes it takes.
+- **Order:** a family line by generations from the oldest; ancestors from the person back; descendants from the person
+  down, siblings by birth; people on screen from the oldest; a list in its own order. Everybody is there once.
+- **Advance:** **Automatic** (default), or **On click**: on by a click, the space bar, an arrow or a presentation
+  remote.
+- **Pace** when advancing automatically: **Slow**, **Medium** (default), **Fast**. A photo stands 15, 8 or 5 s, a
+  person at the medium pace 5 to 12 s by the length of the text.
+- **Content and privacy › Details shown:** the dialog offers only what at least one item has, and says how many have
+  it.
+
+  | Stop | Default | Can be turned on |
+  |---|---|---|
+  | person | **Years and places**, **Occupation**, **Partner and children**, **Story** | **Relationship**, **House**, **Birthplace map**, **More photos**, **Register entry**, **Timeline** |
+  | house | **Who lived here**, **Period** | **Who was born here**, **Earlier numbers** |
+  | photo | **Date** | **Names at faces**, **Zoom to faces**, **Ages**, **House**, **Year title cards** (only for photos ordered by date) |
+
+  A person always has the name and the portrait. Of the additions **More photos**, **Birthplace map**, **House**,
+  **Register entry** and **Timeline** a stop shows at most one, in this order. The **Opening slide** with the name of
+  the slideshow is on.
+- **Story** is at most the first two sentences of the person's story, approved or not, without a mark. When a new
+  version waits beside an approved story, the approved one shows. A person without a story has a sentence made of the
+  facts.
+- **What never shows:** citations, archive references, numbers of the research, hypotheses, notes and file names. A
+  fact marked as a lead or only as possible is left out. Only a frame a person confirmed gives a name at a face.
+- **Living people:**
+
+  | Choice | What happens |
+  |---|---|
+  | **Show everything** (default) | the living show like the others |
+  | **Name and photo only** | the stop of a living person has only the name and the portrait |
+  | **Leave out** | the living have no stop and their names are not written at photos and houses either; in stories and titles “living person (left out)” stands for the full name. A given name or a surname alone stays in the text, and so do the photos the living are in |
+
+  A register entry that may name a living person does not show with any choice.
+- **Flight over the map:** between houses the slideshow flies over the map. A house without an exact location shows
+  only in its municipality, without a point. Without the internet the outlines of countries stand for the map.
+- **Photos only the research has:** when the research runs, the whole file shows (up to 40 MB), otherwise a preview. A
+  file with neither and a file that is not a picture are skipped.
+- **During the slideshow:**
+
+  | What | Key or movement |
+  |---|---|
+  | pause and go on | the space bar, a mouse click (with **Automatic**) |
+  | next | →, Page Down; with **On click** also the space bar, a click and a tap |
+  | previous | ←, Page Up; with **On click** also a tap in the left third |
+  | moving on a touch screen | a swipe sideways |
+  | end | Esc, **Exit slideshow** |
+
+  The buttons and the position (“4 of 21”) come with a move of the mouse or a touch and go away after 3 s. The display
+  does not turn off during the slideshow.
+- **The end:** the last slide stays with **Again** and **End** and says how many photos did not load.
+- **Limits:**
+  - the device remembers the choices for each tree and kind of slideshow; in an HTML file and in view mode only until
+    the page is closed;
+  - the tree slideshow runs in the **Family** view; from the Fan, the Timeline and the Map it switches there and goes
+    back after the end;
+  - with reduced motion in the system there is no flight and the slides are only exchanged;
+  - a couple's photo does not show in the tree slideshow ([A12.4](A12-portrait-and-couple-photo.md#A12.4)).
+- **Controls:** app: the places in the first table; in the dialog **Start** (Enter). On a phone **Slideshow** is under
+  ⋯ at a list, and only as an icon in the windows **Houses** and **Materials**.
+- **Since:** an app newer than 3.41.0. Up to 3.41.0 the slideshow went only through the people on the screen, without
+  a dialog and without choices.
+
+<!-- zdroj: app:6b4f2dde, b62ffe69, c4d391d0, 34abb282, ab430142, 96d8af29, a5266d52, fe8ef202, da1880a3, f4226817, 8d5eb18e, 4c4d3539, 7a1e4444, 9afd6fa0, 0fc7cda0, 56a57c93 src/slideshow-items.ts (pořadí), src/slideshow-stop.ts (SLIDESHOW_DETAILS, SLIDESHOW_DEFAULT_DETAILS, storyLine, isTold, personStop extra, registerEntry), src/slideshow-tempo.ts, src/slideshow-prefs.ts (strom.slideshow.v1), src/slideshow-map.ts, src/ui/slideshow.ts slideshowKey, onSlideshowClick, src/ui/slideshow-dialog.ts, slideshow-files.ts, slideshow-houses.ts · strings.ts slideshow.* · SPEC.md 1225-app-056-* · dirigent:spec/056 -->

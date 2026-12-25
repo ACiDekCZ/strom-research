@@ -69,6 +69,10 @@ Z czym otwiera się drzewo, określa ustawienie drzewa **Domyślna osoba i widok
 
 - **Granice:** bez ustawienia drzewo otwiera się na pierwszej osobie drzewa. Odświeżenie strony zachowuje drzewo,
   widok i osobę w centrum.
+- **Aplikacja nowsza niż 3.41.0 (badanie nowsze niż 1.46.0):** w drzewie z badaniem pierwszą osobą drzewa jest główna
+  osoba badania. Aplikacja przejmuje ją sama przy wczytaniu z badania i przy śledzeniu, bez pytania i bez kroku
+  **Cofnij**, tylko gdy drzewo jest zgodne z badaniem. **Konkretna osoba:** i **Ostatnio wyświetlana** obowiązują
+  dalej.
 - **Obsługa:** zarządzanie drzewami, przy drzewie **Domyślna osoba i widok**.
 - **Obowiązuje od:** domyślna osoba aplikacja 1.0.0; wybór widoku i odświeżenie strony aplikacja 3.21.0
 
@@ -805,6 +809,11 @@ Wachlarz pokazuje przodków osoby w centrum w wycinkach koła, pokolenie po poko
 
 - **Kształt:** **Półkole** · **Pełne koło** · **Dwustronny** (przodkowie i potomkowie).
 - **Pokolenia** przodków 3–10, domyślnie 5. W kształcie Dwustronny **Potomkowie** 1–5, domyślnie 3.
+  - **Aplikacja nowsza niż 3.41.0:** wybór sięga od 3 do najdalszego znanego przodka osoby w centrum, a za nim jest
+    **Wszystkie**. **Wszystkie** zależy od osoby w środku: po wyśrodkowaniu innej pokazuje wszystkie jej pokolenia.
+    Wybrana liczba zostaje, nawet gdy nowa osoba tylu pokoleń nie ma; zewnętrzne kręgi są wtedy puste. Wydruk i plakat
+    mają tyle pokoleń co ekran, wachlarz w prezencie wszystkie ([A7.9](A7-book-pages-and-export.md#A7.9)), wachlarz na
+    stronach rodzinnych najwyżej 10 ([A7.4.3](A7-book-pages-and-export.md#A7.4.3)).
 - Numeracja przodków: 1 to osoba w centrum, ojciec osoby n ma numer 2n, matka 2n+1. Linia ojca jest po lewej.
   Numery przy wycinkach włącza ustawienie **Wachlarz** „Wyświetlanie numerów Kekulégo (ahnentafel) przodków”
   (domyślnie wyłączone).
@@ -1793,13 +1802,20 @@ w kolumnach. Służy do szukania luk, sprzeczności i ustaleń kontroli w całym
 **Przodkowie** i **Potomkowie**.
 Widok Tabela opiera się na tabeli Ondřeja Chrpy.
 
-- **Wiersze:** przełącznik **Wiersze**: **Osoby** · **Związki** · **Wydarzenia** · **Źródła**. Każdy typ wierszy ma
-  własne kolumny, filtr i sortowanie.
+- **Wiersze:** przełącznik **Wiersze**: **Osoby** · **Związki** · **Wydarzenia** · **Źródła** · **Domy**. Każdy typ
+  wierszy ma własne kolumny, filtr i sortowanie.
   - **Osoby:** jeden wiersz na osobę drzewa; osoby zastępcze (puste miejsce dla nieznanego rodzica) się pomija.
   - **Związki:** jeden wiersz na związek, który ma co najmniej jednego rzeczywistego partnera. **Partner 1** to ten
     z pary, kto jest krewnym osoby głównej; w przeciwnym razie pierwszy partner związku.
   - **Wydarzenia:** jeden wiersz na wydarzenie drzewa ([A6.7.10](#A6.7.10)).
   - **Źródła:** jeden wiersz na źródło drzewa ([A6.7.11](#A6.7.11)).
+  - **Domy** (aplikacja nowsza niż 3.41.0): jeden wiersz na dom drzewa ([S10](S10-houses.md)), tylko do odczytu.
+    Kolumny **Miejscowość**, **Numer domu** (także starsze), **Nazwa domu**, **Mieszkańcy**, **Okres** i **Położenie**
+    (dokładne, tylko według miejscowości albo brak); w **Kolumnach** można dodać **Wygląd**, **Rody** i przy drzewie
+    z badaniem **Stan badania**. Kliknięcie numeru otwiera stronę domu. Wyszukiwanie, filtry, grupowanie według
+    miejscowości, zapisane widoki oraz eksport CSV i XLSX działają jak gdzie indziej, **Zakres** domów nie dotyczy.
+    Eksport z ochroną osób żyjących pomija osoby i wydarzenia mniej więcej z ostatnich 100 lat oraz dom, który ma tylko
+    niedawne wpisy. Zaznaczone domy idą **Do listy…** ([A11.13](A11-lists-of-people.md#A11.13)).
 - **Osoba główna** to osoba w centrum drzewa ([A6.1](#A6.1)). Według niej liczy się kolumnę **Pokrewieństwo z osobą
   główną** i chip **Krewni**: przodkowie osoby głównej (także ona sama) i wszyscy ich potomkowie. Partnerzy, którzy
   weszli do rodziny przez małżeństwo, do nich nie należą.
@@ -1836,6 +1852,7 @@ Widok Tabela opiera się na tabeli Ondřeja Chrpy.
   na dolnym pasku ([A9.5](A9-using-the-app.md#A9.5); do aplikacji 3.27.0 **Więcej → Widok → Tabela**). Widok jest zapamiętywany jak pozostałe ([A6.1.1](#A6.1.1)).
 - **Obowiązuje od:** aplikacja 3.27.0
 
+<!-- zdroj: app:78bdac63 src/ui/table-view/table-columns.ts HOUSE_COLUMNS, table-houses.ts, strings.ts table.rows.houses · spec 198 -->
 <!-- zdroj: 3.36.0: app:cc8fc500 src/ui/search.ts:100 revealTablePerson (pole placeholderTree) -->
 <!-- zdroj: app:src/ui/table-view/table-model.ts ROW_TYPES, buildTableModel (isPlaceholder ven, svazek aspoň s jedním skutečným partnerem), bloodOf (předci hlavní osoby a všichni jejich potomci), makeContext (homeId, isLivingPerson) · table-columns.ts unionPartners (pokrevní partner jako Partner 1), gen (assignGenerations + 1), kin (findRelationship, kinSelf) · src/ui/table-view/table-ui.ts tableReadOnly (isReadOnly: viewMode, isLocked, isNewerData) · src/data.ts:655 isReadOnly · src/ui/bottom-sheet.ts:443 (do 3.27.0 Více → Pohled: Vějíř, Mapa, Tabulka; od 3.28.0 app:4b1373a7 index.html bb-view-table, commit bb5e4d12) · table-bar.ts countText, sortText · perf-budget test 5 000 osob · strings.ts viewModeSwitch.table, table.rows, rowType, rowTypeNote, countOf, sortedBy, readOnly, readOnlyShort · commity c34c47ff, 1b72e6d8 · spec 073 U2 · Události a Prameny (spec 073 U3 P2, K5.1–K5.4): commity 8de751c2, 63ed9def, 1a3a49f1, 3cf69ffa, strings.ts table.rows.events, rows.sources, perf-budget 5 000 osob (Události) a 2 000 pramenů · poděkování: Milan 10. 11. (dirigent:prace/1110-doc-tabulka, bod 4) · CHANGELOG.cs.md 3.27.0 · dirigent:prace/1110-app-tabulka-p1 · Žijící: strings.ts table.col.living, table.living (commit 7e648e24) · ústřední osoba mezi pohledy: commit 75de3a9b (T54 F1) · ↩ ↪ a Alt+šipky v Tabulce skryté: commity 79764eba, b1cbe546 (T54 G14) · režim prohlížení: app:ae207f3a, e8557654 src/ui/table-view/table-columns.ts checkColumn, columnKept, table-ui.ts setChecksOffer(!isBrowse), coverage, conflictAt, issueAt, tableRuleList, tableRowAction edit → detail -->
 
@@ -3083,3 +3100,81 @@ przeglądarki; zgodę daje człowiek.
 - **Obowiązuje od:** aplikacja 3.35.0
 
 <!-- zdroj: app:d2281cb1 src/windows/window-screens.ts placeRemembered (here, other, missing, ask, denied, silent: bez API), findScreen podle label, clampToScreen, rememberScreenStep, offPrimaryScreen, currentScreenOf (jen granted) · src/windows/window-screen-ask.ts askScreenFirst (screenPermission, continue, cancel; SCREEN_ASK_MS 60 s), openWithScreenAsk (screenDeniedOne, screenOpenClick, openWindowNow; SCREEN_SAY_MS 10 s) · src/windows/window-restore.ts placeOf, showAsk, finish (screenMissing, screenNotAllowed + screenAllowHow), showBar (screenDenied místo restoreOnePerClick) · src/windows/window-menu.ts rememberDeps (rememberedNoScreen) · strings.ts win.screenPermission, continue, screenDenied, screenMissing, screenNotAllowed, screenAllowHow, screenDeniedOne, rememberedNoScreen, screenOpenClick, openWindowNow · e2e/windows-layout.spec.ts (dva podvržené monitory) · dirigent:spec/162 Omezení prohlížeče, Rozhodnutí 2. 12. (monitor) · prace/1202-app-162-monitor -->
+
+<a id="A6.9"></a>
+## A6.9 Pokaz drzewa, zdjęć i domów
+
+Pokaz wyświetla na pełnym ekranie osoby, zdjęcia lub domy, jeden przystanek po drugim, na telewizorze lub projektorze
+podczas spotkania rodzinnego. Drzewa ani list nie zmienia; po zakończeniu widok i osoba w centrum są jak wcześniej.
+
+| Rodzaj | Skąd |
+|---|---|
+| **Przelot przez drzewo (TV)** | **Akcje › Dla rodziny › Przelot przez drzewo (TV)…** otwiera okno; menu osoby **Przelot przez drzewo ›** ród / przodkowie / potomkowie uruchamia go od razu z ostatnim wyborem; lista osób **Pokaz slajdów** |
+| **Przelot po domach (TV)** | okno **Domy** **Pokaz slajdów** (wyświetlone domy); **Tabela › Domy** z dwoma lub więcej zaznaczonymi wierszami: pasek stanu albo prawy przycisk; lista domów **Pokaz slajdów** |
+| **Pokaz zdjęć (TV)** | okno **Materiały** **Pokaz slajdów** (wyświetlone pliki) albo to samo na pasku zaznaczenia (zaznaczone); lista materiałów **Pokaz slajdów** |
+
+- **Co pokazać** przy osobach: ród, przodkowie lub potomkowie osoby, **Osoby na ekranie** albo **Lista**; osoby na
+  liście tylko proponowane nie są pokazywane. Przy domach i zdjęciach pozycje wyświetlone lub zaznaczone, albo
+  **Lista**. Pod wyborem widać, ile pozycji ma pokaz, ile z nich to osoby żyjące, ile zostanie pominiętych i ile minut
+  potrwa.
+- **Kolejność:** ród według pokoleń od najstarszego; przodkowie od osoby wstecz; potomkowie od osoby w dół, rodzeństwo
+  według urodzenia; osoby na ekranie od najstarszej; lista we własnej kolejności. Każda osoba jest w pokazie raz.
+- **Przechodzenie:** **Automatycznie** (domyślnie) albo **Po kliknięciu**: dalej kliknięciem, spacją, strzałką lub
+  pilotem do prezentacji.
+- **Tempo** przy automatycznym przechodzeniu: **Wolne**, **Średnie** (domyślnie), **Szybkie**. Zdjęcie stoi 15, 8 lub
+  5 s, osoba przy średnim tempie od 5 do 12 s zależnie od długości tekstu.
+- **Treść i prywatność › Pokazywane dane:** okno proponuje tylko to, co ma co najmniej jedna pozycja, i mówi, ile ich
+  jest.
+
+  | Przystanek | Domyślnie | Do włączenia |
+  |---|---|---|
+  | osoba | **Lata i miejsca**, **Zawód**, **Partner i dzieci**, **Historia** | **Pokrewieństwo**, **Dom**, **Mapa miejsca urodzenia**, **Więcej zdjęć**, **Wpis z księgi metrykalnej**, **Oś czasu** |
+  | dom | **Kto tu mieszkał**, **Okres** | **Kto się tu urodził**, **Wcześniejsze numery** |
+  | zdjęcie | **Data** | **Imiona przy twarzach**, **Zbliżenie na twarze**, **Wiek osób**, **Dom**, **Plansze z rokiem** (tylko przy zdjęciach ułożonych według daty) |
+
+  Imię i nazwisko oraz portret osoba ma zawsze. Z dodatków **Więcej zdjęć**, **Mapa miejsca urodzenia**, **Dom**,
+  **Wpis z księgi metrykalnej** i **Oś czasu** przystanek pokazuje najwyżej jeden, w tej kolejności. **Plansza
+  początkowa** z nazwą pokazu jest włączona.
+- **Historia** to najwyżej dwa pierwsze zdania opowieści osoby, zatwierdzonej lub nie, bez oznaczenia. Gdy obok
+  zatwierdzonej opowieści czeka nowa wersja, widać zatwierdzoną. Osoba bez opowieści ma zdanie ułożone z danych.
+- **Czego nie widać nigdy:** cytatów, sygnatur, numerów badania, hipotez, notatek i nazw plików. Dana oznaczona jako
+  trop lub tylko możliwa jest pomijana. Imię przy twarzy daje tylko ramka potwierdzona przez człowieka.
+- **Osoby żyjące:**
+
+  | Opcja | Co się dzieje |
+  |---|---|
+  | **Pokaż wszystko** (domyślnie) | osoby żyjące widać jak pozostałe |
+  | **Tylko imię i zdjęcie** | przystanek osoby żyjącej ma tylko imię i nazwisko oraz portret |
+  | **Pomiń** | osoby żyjące nie mają przystanku, a ich imion i nazwisk nie ma też przy zdjęciach i domach; w opowieściach i tytułach zamiast pełnego imienia i nazwiska jest „osoba żyjąca (pominięta)”. Samo imię lub nazwisko w tekście zostaje, podobnie jak zdjęcia, na których są osoby żyjące |
+
+  Wpisu z księgi, w którym może być osoba żyjąca, nie widać przy żadnej opcji.
+- **Lot nad mapą:** między domami pokaz leci nad mapą. Dom bez dokładnego położenia widać tylko w jego miejscowości,
+  bez punktu. Bez internetu zamiast mapy są kontury krajów.
+- **Zdjęcia, które ma tylko badanie:** gdy badanie działa, widać cały plik (do 40 MB), w przeciwnym razie podgląd.
+  Plik bez obu i plik, który nie jest obrazem, jest pomijany.
+- **Podczas pokazu:**
+
+  | Co | Klawisz lub ruch |
+  |---|---|
+  | wstrzymanie i wznowienie | spacja, kliknięcie myszą (przy **Automatycznie**) |
+  | następny | →, Page Down; przy **Po kliknięciu** także spacja, kliknięcie i dotknięcie |
+  | poprzedni | ←, Page Up; przy **Po kliknięciu** także dotknięcie lewej jednej trzeciej ekranu |
+  | przesuwanie na ekranie dotykowym | przeciągnięcie w bok |
+  | koniec | Esc, **Zakończ prezentację** |
+
+  Przyciski i pozycja („4 z 21”) pojawiają się po ruchu myszy lub dotyku i znikają po 3 s. Ekran podczas pokazu nie
+  gaśnie.
+- **Koniec:** ostatnia plansza zostaje z **Ponownie** i **Zakończ** i mówi, ilu zdjęć nie wczytano.
+- **Granice:**
+  - wybór zapamiętuje urządzenie dla każdego drzewa i rodzaju pokazu; w pliku HTML i w trybie przeglądania tylko do
+    zamknięcia strony;
+  - przelot przez drzewo działa w widoku **Rodzina**; z Wachlarza, Osi czasu i Mapy przełącza się na niego, a po
+    zakończeniu wraca;
+  - przy ograniczonym ruchu w systemie lotu nie ma, a plansze tylko się zmieniają;
+  - zdjęcia pary w przelocie przez drzewo nie widać ([A12.4](A12-portrait-and-couple-photo.md#A12.4)).
+- **Obsługa:** aplikacja: miejsca z pierwszej tabeli; w oknie **Rozpocznij** (Enter). Na telefonie **Pokaz slajdów**
+  jest przy liście w ⋯, a w oknach **Domy** i **Materiały** tylko jako ikona.
+- **Obowiązuje od:** aplikacja nowsza niż 3.41.0. Do 3.41.0 pokaz szedł tylko po osobach na ekranie, bez okna i bez
+  opcji.
+
+<!-- zdroj: app:6b4f2dde, b62ffe69, c4d391d0, 34abb282, ab430142, 96d8af29, a5266d52, fe8ef202, da1880a3, f4226817, 8d5eb18e, 4c4d3539, 7a1e4444, 9afd6fa0, 0fc7cda0, 56a57c93 src/slideshow-items.ts (pořadí), src/slideshow-stop.ts (SLIDESHOW_DETAILS, SLIDESHOW_DEFAULT_DETAILS, storyLine, isTold, personStop extra, registerEntry), src/slideshow-tempo.ts, src/slideshow-prefs.ts (strom.slideshow.v1), src/slideshow-map.ts, src/ui/slideshow.ts slideshowKey, onSlideshowClick, src/ui/slideshow-dialog.ts, slideshow-files.ts, slideshow-houses.ts · strings.ts slideshow.* · SPEC.md 1225-app-056-* · dirigent:spec/056 -->

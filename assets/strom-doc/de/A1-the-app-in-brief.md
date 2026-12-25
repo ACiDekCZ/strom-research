@@ -104,6 +104,12 @@ Regel.
   **Grundlagen der Ahnenforschung: der Einstieg ↗**. Beide öffnen in einem neuen Fenster den Leitfaden zur
   Familienforschung für Einsteiger auf stromapp.info in der Sprache der App (`/cs/learn/`, `/de/learn/`, `/pl/learn/`,
   sonst Englisch `/learn/`); anders als dieses Fenster brauchen sie das Internet.
+- **App neuer als 3.41.0:** mit einer verbundenen Forschung lässt sich eine Frage an ihren Agenten übergeben: **Den
+  Agenten zu Strom fragen** unter dem **Begriffsverzeichnis** oder „Den Agenten zu „…“ fragen“, wenn die Suche nichts
+  findet. Es öffnet sich das Terminal der Forschung mit dem Agenten (ein Agent, der nur eine Desktop-App ist, öffnet
+  sich in ihr). Beim Link steht, was übergeben wird.
+  - Der Agent berät nur, die Daten des Stammbaums ändert er nicht. Er nutzt das Abo oder Guthaben.
+  - Nur mit Forschung 1.40.0 und neuer, die einen Agenten hat.
 - **Gilt seit:** App 3.24.0
 
-<!-- zdroj: app:src/help/help-data.ts, src/help/topics.ts HELP_TOPICS · src/ui/help-mark.ts · strings.ts help.title, index, search, searchPh, web, back, unknown, verRes, topics · vendor/strom-doc/PIN · prace/1105-app-napoveda-impl (§1–§11, e2e help.spec: otevření okna bez síťového požadavku) · 3.35.0: app:6b1067e5 src/about-links.ts learnGuideUrl (cs, de, pl pod předponou, jinak /learn/), src/ui/help-ui.ts help-learn za help.install, index.html empty-state-learn, src/ui/misc.ts · strings.ts help.learn, emptyState.learn · CHANGELOG.cs.md 3.35.0 · dirigent:spec/101 U6 -->
+<!-- zdroj: app:src/help/help-data.ts, src/help/topics.ts HELP_TOPICS · src/ui/help-mark.ts · strings.ts help.title, index, search, searchPh, web, back, unknown, verRes, topics · vendor/strom-doc/PIN · prace/1105-app-napoveda-impl (§1–§11, e2e help.spec: otevření okna bez síťového požadavku) · 3.35.0: app:6b1067e5 src/about-links.ts learnGuideUrl (cs, de, pl pod předponou, jinak /learn/), src/ui/help-ui.ts help-learn za help.install, index.html empty-state-learn, src/ui/misc.ts · strings.ts help.learn, emptyState.learn · CHANGELOG.cs.md 3.35.0 · dirigent:spec/101 U6 · app:abfaf2ea src/ui/help-ask-ui.ts -->

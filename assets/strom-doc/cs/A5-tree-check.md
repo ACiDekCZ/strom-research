@@ -1163,6 +1163,8 @@ Zjistí, zda jsou všechny osoby stromu propojené do jedné rodiny.
 
 - **Co hledá:** skupiny osob, které spolu nejsou spojené rodiči, dětmi ani partnerstvím. Část je i jedna osoba bez
   jediné vazby. Počítají se jen skupiny se skutečnou osobou.
+- **Aplikace novější než 3.41.0:** i pár vzniklý jen přidáním rodiče, který nemá děti
+  ([A9.11](A9-using-the-app.md#A9.11)).
 - **Příklad:** do stromu Horáků přibyla rodina sestry Marie Vlkové, ale nikdo ji nepřipojil. Řádek „24 svazků ·
   2 nespojené části“, krok „Nepropojené části: 2“ („1 rodina bez spojení se zbytkem stromu.“), v **Co brzdí růst
   stromu** „1 rodina není propojená se stromem“.

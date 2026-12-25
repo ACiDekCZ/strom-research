@@ -1245,6 +1245,8 @@ Finds out whether all the people of the tree are connected into one family.
 
 - **What it looks for:** groups of people not linked to each other by parents, children or partnership. A single
   person without any link is a part too. Only groups with a real person count.
+- **An app newer than 3.41.0:** also a couple that arose only by adding a parent and has no children
+  ([A9.11](A9-using-the-app.md#A9.11)).
 - **Example:** the family of Marie Vlková's sister was added to the Horák tree, but nobody connected it. The row
   "24 unions · 2 unconnected parts", the step "Unconnected parts: 2" ("1 family without a link to the rest of the
   tree."), in **What holds the tree back** "1 family is not connected with the tree".

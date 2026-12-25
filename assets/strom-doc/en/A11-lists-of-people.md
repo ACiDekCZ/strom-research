@@ -468,10 +468,13 @@ on the right.
 - **From app 3.39.0:** the detail has the section **Highlight** ([A11.11](#A11.11)); a list with a brief for the agent
   has the block **Brief** under its name and in **⋯** **Give to the agent…** or **Edit the brief…**
   ([A11.12](#A11.12)).
+- **An app newer than 3.41.0:** the window is called **Lists** (the menu row stays **Lists of people…**) and also
+  holds lists of houses and materials. The switch **All** / **People** / **Houses** / **Materials** shows when the
+  tree has a list of another kind ([A11.13](#A11.13)).
 - **Since:** app 3.30.0; 3.32.0: the rule in words, the origin of a list, **Add condition…**, the question before
   deleting a list another list uses
 
-<!-- zdroj: app:src/ui/person-lists-ui.ts (OVERLAY_ID person-lists-modal, SEARCH_FROM 9, LIST_DETAIL_ROWS 200, NARROW_QUERY, přejmenování klik/✎/F2, klávesy ↑↓ Enter Delete) · src/ui/person-list-hooks.ts listMenu (freezeAndChecklistRows, exportRows) · src/data.ts duplicatePersonList (structuredClone, suggestPersonListName), deletePersonList (Vrátit), storePersonList audit (personList.save, :2224 přejmenování, :2254 personList.delete, :2330 zmrazení) · index.html #actions-lists-row · src/ui/bottom-sheet.ts řádek Seznamy osob v listu Více · strings.ts menu.lists, lists.title, search, byName, byChange, changed, left, people, remove, addPerson, openTable, menu.*, large, back, toast.deleted, undo.*, audit.* · app:4acf7a09, 3dc8e709 · ZADANI_DEV §2, §16 (okna 079: WindowEditSink) · 3.31.0 Na mapě: src/ui/person-lists-ui.ts (tlačítko pl-onmap v detailu, ⋯ řádek map za open), src/ui/person-list-hooks.ts showOnMap, src/windows/window-show-on-map.ts, strings.ts lists.onMap, onMapTitle, table.onMapNoMain (app:2a578474, 39020cf1, ZADANI_DEV_vyber-osob §6) · 3.32.0: src/ui/person-lists-ui.ts (pl-rule-t s title, pl-rule-whole: edit-rule nebo whole-rule ve stromu jen ke čtení, listOriginText, add-condition, deletePersonList s listUsedBy: 3 jména a more, showConfirm danger s note), src/person-list-rules.ts customLabel (·, a zároveň / nebo, kromě na konci), src/person-lists.ts listRuleLabel, src/ui/person-list-hooks.ts freezeAndChecklistRows · strings.ts lists.wholeRule, origin.*, addCondition, deleteTitle, deletePeople, deleteUsedBy, deleteUsedNote · app:c76a8954, 5959ed63 · spec 136 K1.4, K1.7 -->
+<!-- zdroj: app:src/ui/person-lists-ui.ts (OVERLAY_ID person-lists-modal, SEARCH_FROM 9, LIST_DETAIL_ROWS 200, NARROW_QUERY, přejmenování klik/✎/F2, klávesy ↑↓ Enter Delete) · src/ui/person-list-hooks.ts listMenu (freezeAndChecklistRows, exportRows) · src/data.ts duplicatePersonList (structuredClone, suggestPersonListName), deletePersonList (Vrátit), storePersonList audit (personList.save, :2224 přejmenování, :2254 personList.delete, :2330 zmrazení) · index.html #actions-lists-row · src/ui/bottom-sheet.ts řádek Seznamy osob v listu Více · strings.ts menu.lists, lists.title, search, byName, byChange, changed, left, people, remove, addPerson, openTable, menu.*, large, back, toast.deleted, undo.*, audit.* · app:4acf7a09, 3dc8e709 · ZADANI_DEV §2, §16 (okna 079: WindowEditSink) · 3.31.0 Na mapě: src/ui/person-lists-ui.ts (tlačítko pl-onmap v detailu, ⋯ řádek map za open), src/ui/person-list-hooks.ts showOnMap, src/windows/window-show-on-map.ts, strings.ts lists.onMap, onMapTitle, table.onMapNoMain (app:2a578474, 39020cf1, ZADANI_DEV_vyber-osob §6) · 3.32.0: src/ui/person-lists-ui.ts (pl-rule-t s title, pl-rule-whole: edit-rule nebo whole-rule ve stromu jen ke čtení, listOriginText, add-condition, deletePersonList s listUsedBy: 3 jména a more, showConfirm danger s note), src/person-list-rules.ts customLabel (·, a zároveň / nebo, kromě na konci), src/person-lists.ts listRuleLabel, src/ui/person-list-hooks.ts freezeAndChecklistRows · strings.ts lists.wholeRule, origin.*, addCondition, deleteTitle, deletePeople, deleteUsedBy, deleteUsedNote · app:c76a8954, 5959ed63 · spec 136 K1.4, K1.7 · app:e70b5542 -->
 
 <a id="A11.3.1"></a>
 ### A11.3.1 The summary of a list
@@ -671,6 +674,8 @@ of them has an **Undo** step.
 - **From app 3.39.0 (data version 32)** a list also carries the highlight and the notes on people
   ([A11.11](#A11.11)), the brief and the agent's proposals ([A11.12](#A11.12)). An older app opens such a tree
   read-only.
+- **An app newer than 3.41.0 (data version 34)** also has lists of houses and materials in the tree
+  ([A11.13](#A11.13)).
 - **Since:** app 3.30.0; 3.32.0: custom rule, origin of a list and change time of a person in the data (data version
   26); 3.39.0: highlights and a list from the agent (data version 32)
 
@@ -982,3 +987,38 @@ The research knows the app's lists, and the agent works with them through the co
 - **Since:** research 1.44.0
 
 <!-- zdroj: research:f895fdf4, 5dd025bc, e8e4f34e src/commands (strom list ls|show|create|add|remove|note|task), `strom help list` a `strom help list <příkaz>` · dirigent:prace/1217-vyzkum-190-u1 Výsledek (model hrozby: list.by-person, list.removed, list.auto, list.session, list.agent, list.large; poznámka ≤ 300, název ≤ 120, zadání ≤ 2000, osoba jen existující P…, prameny S… ≤ 5) · prace/1217-vyzkum-190-u1-opravy (list task a create --request odmítne každého agenta, isAgent) · research:CHANGELOG.cs.md 1.44.0 -->
+
+<a id="A11.13"></a>
+## A11.13 Lists of houses and materials
+
+Besides people, houses ([S10](S10-houses.md)) or files from the window **Materials**
+([A3.5.1](A3-evidence-in-the-app.md#A3.5.1)) can be put into a list too. A list always has only one kind of item and
+is always fixed: it has no rule, no ticking off and no brief for the agent.
+
+- **Creating one:** **New list…** in the window **Lists** has the row **Kind**. Or **Add to list…** at a house or a
+  file: a click on a list adds the item, with a single item a second click removes it; with more items those missing
+  from the list are added.
+- **Order:** houses **Manual**, **By place and number**, **Alphabetically**; materials **Manual**, **By date**,
+  **Alphabetically**. The first move by hand switches the order to manual.
+- **A note** on an item has at most 300 characters.
+- **A list of houses can highlight:** the houses of the list get a symbol and a note on the house page, in the window
+  **Houses** and in the Table. A click on the symbol opens the note, and ‹ › goes to the next house of the list. A
+  list of materials does not highlight.
+- **An item no longer in the tree** stays in the list with the words "No longer in the tree" and **Remove**. A removed
+  file is never replaced by another file of the same name.
+- **Deleting a list** deletes neither houses nor files.
+- **Limits:**
+  - at most 1500 items and 256 KiB per list;
+  - only a full JSON backup and a full GEDCOM carry the lists; a saved HTML page and a gift never carry them;
+  - a tree with such a list (data version 34) opens in an older app for reading only;
+  - the research keeps the lists and returns them unchanged ([S2.2.4](S2-edits-from-the-app.md#S2.2.4)).
+    `strom list ls` and `strom list show` show them; the research adds neither a person nor a task to them. They are
+    edited only in the app.
+- **Slideshow** in the detail of a list of people, houses or materials (on a phone under ⋯) opens the slideshow in the
+  list's order ([A6.9](A6-views.md#A6.9)).
+- **Controls:** **Actions → Lists of people…**. **Add to list…**: ⋯ of a house in the window **Houses**, a gallery
+  tile and ⋯ of the house page, **Table › Houses** (several selected ones too); in the window **Materials** the
+  selection bar, ⋯ of a file and the viewer. A list of materials: **Open in Materials** or the filter **List**.
+- **Since:** an app newer than 3.41.0; keeping in the research in a research newer than 1.46.0
+
+<!-- zdroj: app:1b6a738a, 1dac9cec, 68ed44bf, 7f5ab520, e70b5542, 3f6bd287, 34b9a3ca, 357a91da src/item-lists.ts (ITEM_SORTS, MAX_LIST_ITEMS 1500, MAX_LIST_BYTES 256 KiB), src/list-kinds.ts, src/version.ts v34 · strings.ts lists.items · research:9fb92de1 (lists.kinds) · dirigent:spec/191 -->

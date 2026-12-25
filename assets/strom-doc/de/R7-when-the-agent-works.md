@@ -177,7 +177,11 @@ Menschen gesetzt, für den ganzen Computer. Ohne Bedingung läuft der Lauf weite
   beides bestätigt der Mensch. App: die **Forschungsübersicht** zeigt bei einem wartenden Lauf **Pausiert** und
   **weiter um …**.
 - **Gilt seit:** Forschung 1.2.0, App 3.5.0 (Zustand Pausiert)
+- **Forschung neuer als 1.46.0:** `strom config set run.gate off` schaltet die Bedingung aus: ein Lauf beginnt sofort,
+  und nichts überwacht den Verbrauch. Ausschalten darf sie nur ein Mensch im Terminal, zurück mit
+  `strom config unset run.gate`. Eine App neuer als 3.41.0 schreibt dazu „ohne Überwachung des Verbrauchs“.
 
+<!-- zdroj: research:94e3711c cs.json ui.run.gate.off · app:78bdac63 strings.ts queueWorkGateOff -->
 <!-- zdroj: research:src/core/gate.ts:27-34 DEFAULT_TIMEOUT_S, DEFAULT_WAIT_MS, MIN_WAIT_MS, askGate :209-254, SHIPPED :124 · session.ts:911 gateHolds, :1038-1063 wait, markPaused, runGate :1357-1380 · config.ts run.gate tree:false · setup.ts:1537-1548 · app:v3.21.2 research-overview-ui.ts:340-347, strings.ts live.statePaused, live.pausedUntil -->
 
 <a id="R7.4.1"></a>

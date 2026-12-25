@@ -110,6 +110,10 @@ jako jedna dávka. K dávce jde připsat poznámku a osobu. **Předat výzkumu**
   neroztříděné a roztřídit je jde v aplikaci na počítači (**Roztřídit agentem…**,
   [A3.5.8](A3-evidence-in-the-app.md#A3.5.8)).
 
+- **Od výzkumu novějšího než 1.46.0 (aplikace novější než 3.41.0)** se nastavení jmenuje **Zpracování materiálů
+  agentem** a volba **Samo po nahrání** ([S4.4.11](S4-research-from-the-app.md#S4.4.11)); počkané fotky zpracuje
+  **Zpracovat agentem…**.
+
 - **Hranice:** fotky se ukládají beze změny, v plném rozlišení a mimo historii stromu. Soubor, který výzkum už má,
   se znovu neposílá („už ve výzkumu je, neposílá se“). Jedna fotka smí mít nejvýš 500 MB. Kde počítač neumí převést
   formát HEIC, přijme stránka jen JPEG. Dávka, kterou nikdo nepředá, se předá sama hodinu po poslední fotce.
@@ -517,6 +521,8 @@ po načtení další verze z výzkumu.
   - značky **Není chyba** nejdou v souboru stromu: zařízení je bere od výzkumu zvlášť, jako počítač.
 - **Hranice:** jen s výzkumem, který tyto záznamy ukládá, a s aplikací, které je výzkum vrací. Jinak má zařízení
   seznamy, pohledy a výřezy jen ty, které samo vytvořilo.
+- **Aplikace novější než 3.41.0 (výzkum novější než 1.46.0):** totéž platí pro seznamy domů a materiálů
+  ([A11.13](A11-lists-of-people.md#A11.13)).
 - **Platí od:** aplikace 3.37.0, výzkum 1.42.0
 
 <!-- zdroj: app:0a1c0a22, c34a8e7a, 4017e647, e4562735 src/ged-lists.ts mergeAppItems (_UPD, _DEL, chybějící nic nesmaže, bez značky hlavičky dnešní keep*), src/research-link.ts carryOverMedia (_STROM_CROPS Y), APP_RECORDS_FEATURE · src/quality-dismiss.ts quality.house · e2e/app-records-real-bridge.spec.ts (zařízení 390×844: Whole photo, Crop, More → Lists of people, Table → pohled, Kontrola stromu bez nálezu, změna ze zařízení na počítač, starší tree.ged nic nesmaže) · strings.ts personPage.wholePhoto, labels.photoRecrop · research:9e415881 src/core/apprecords.ts, src/core/stromapp.ts appReadsAppRecords, 1d553cdc (_STROM_CROPS Y až po prvním odeslání) · CHANGELOG.cs.md 3.37.0 · dirigent:spec/168 K1.1, O1, O2 · prace/1207-app-168-u4 -->

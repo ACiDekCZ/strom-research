@@ -95,6 +95,12 @@ treści części A, R i S, **Słowniczek pojęć** i wyszukiwanie według słowa
   Oba otwierają w nowym oknie przewodnik po genealogii dla początkujących na stromapp.info w języku aplikacji
   (`/cs/learn/`, `/de/learn/`, `/pl/learn/`, poza tym angielski `/learn/`); w odróżnieniu od tego okna potrzebują
   internetu.
+- **Aplikacja nowsza niż 3.41.0:** z podłączonym badaniem pytanie można przekazać jego agentowi: **Zapytaj agenta o
+  Strom** pod **Słowniczkiem pojęć** albo „Zapytaj agenta o „…””, gdy wyszukiwanie nic nie znajdzie. Otwiera się
+  terminal badania z agentem (agent, który jest tylko aplikacją desktopową, otwiera się w niej). Przy odnośniku stoi,
+  co się przekazuje.
+  - Agent tylko doradza, danych drzewa nie zmienia. Zużywa subskrypcję lub kredyt.
+  - Tylko z badaniem 1.40.0 i nowszym, które ma agenta.
 - **Obowiązuje od:** aplikacja 3.24.0
 
-<!-- zdroj: app:src/help/help-data.ts, src/help/topics.ts HELP_TOPICS · src/ui/help-mark.ts · strings.ts help.title, index, search, searchPh, web, back, unknown, verRes, topics · vendor/strom-doc/PIN · prace/1105-app-napoveda-impl (§1–§11, e2e help.spec: otevření okna bez síťového požadavku) · 3.35.0: app:6b1067e5 src/about-links.ts learnGuideUrl (cs, de, pl pod předponou, jinak /learn/), src/ui/help-ui.ts help-learn za help.install, index.html empty-state-learn, src/ui/misc.ts · strings.ts help.learn, emptyState.learn · CHANGELOG.cs.md 3.35.0 · dirigent:spec/101 U6 -->
+<!-- zdroj: app:src/help/help-data.ts, src/help/topics.ts HELP_TOPICS · src/ui/help-mark.ts · strings.ts help.title, index, search, searchPh, web, back, unknown, verRes, topics · vendor/strom-doc/PIN · prace/1105-app-napoveda-impl (§1–§11, e2e help.spec: otevření okna bez síťového požadavku) · 3.35.0: app:6b1067e5 src/about-links.ts learnGuideUrl (cs, de, pl pod předponou, jinak /learn/), src/ui/help-ui.ts help-learn za help.install, index.html empty-state-learn, src/ui/misc.ts · strings.ts help.learn, emptyState.learn · CHANGELOG.cs.md 3.35.0 · dirigent:spec/101 U6 · app:abfaf2ea src/ui/help-ask-ui.ts -->

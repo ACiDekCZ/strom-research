@@ -35,6 +35,20 @@ The list is worked out from the research each time; nothing is written into it.
     not have the item;
   - terminal: **What waits** → the item, or `strom sync deleted`, `--take <key>`, `--keep`, `--undo`. A person
     decides, never the agent.
+- **A research newer than 1.46.0 (an app newer than 3.41.0):** when a file sent lacks more than 10 people and also more
+  than a tenth of the research's people, one item **Missing from the file sent: N of M people** (in the terminal “N
+  people of M missing from the file”) waits instead of a question for each person:
+  - usually it is an incomplete copy, not a deletion. Until it is decided, nothing is taken away from the research;
+  - **Keep all** keeps all the people and the research does not ask about them again. **Go through one by one** asks a
+    question about each of them. Taking all of them away at once is not possible. **Undo** takes the answer back while
+    none of those questions has been decided;
+  - a further send replaces the item with its own; when the people are back in the file, the item goes by itself;
+  - a smaller loss, and a send from an older app, is asked about person by person as before. A Strom archive has the
+    item too;
+  - terminal: **What waits** → the item, or `strom sync missing`, `--keep`, `--each`, `--undo`. A person decides, never
+    the agent.
+
+<!-- zdroj: research:94e3711c src/core/missing.ts (MISSING_LIMIT 10, zároveň > 1/10), src/core/sync.ts people.missing, src/core/waiting.ts missingAskedItems, src/commands/sync.ts sync missing, src/cli/menu-waiting.ts decideMissing · app:78bdac63 src/ui/waiting-missing-ui.ts, strings.ts missingAsk -->
 
 <a id="R6.1.1"></a>
 ### R6.1.1 The count and what is only in the terminal
@@ -96,6 +110,14 @@ archive's permission**, **letter**, **family**, **web**, **other**.
   ([R6.7.2](#R6.7.2)).
 - **Controls:** terminal: `strom task wait T… --images B…:<from>-<to>`, then `strom media add --inbox`; in **What
   waits** **Open the folder (M/N saved)**. App: **Open folder** (from app 3.23.0; before, **Folder**).
+- **The list in the terminal** (research newer than 1.46.0): `strom task manual` lists the tasks that wait for files
+  saved by hand into a folder: what to do, the link, the book, the image numbers, the folder, the file name and the
+  state (what lies in the folder, what is missing, what the research already has). `--short` gives one row a task: its
+  number, the site, the missing images and what to do. With task numbers (`strom task manual T0001`) it adds why,
+  where, the goal and the notes. Tasks with a site but no folder are only counted. It only reads. With `--all` it adds
+  the other waiting tasks by what they wait for (a site with no folder, a letter or an e-mail, the family, other): what
+  to find out, the link, the people and books, what is known and how the answer is written. A task only a person does
+  is marked; requests sent, sites to check and permissions of archives are only counted.
 - Browser-only archives, images from the app and what a person does: [R9.6](R9-archives.md#R9.6), [R9.9](R9-archives.md#R9.9).
 - **From app 3.30.0:** the opened item in the app begins with the block **Deliver** (which images and into which
   folder) with the steps **Archive website ↗** → **Open the book’s folder** or **Open folder** → **Add images**
@@ -123,6 +145,7 @@ archive's permission**, **letter**, **family**, **web**, **other**.
   ([R9.4.3](R9-archives.md#R9.4.3)). At Codex only that the images are saved by hand.
 - **Since:** research 1.0.0. Waking after saving from 1.15.0.
 
+<!-- zdroj: research:src/core/manualtasks.ts manualTask, manualTasks (noFolder) · strom help task manual -->
 <!-- zdroj: research:fd3172b6 src/core/browserfix.ts browserFix, browserFixWords · src/commands/tasks.ts fixOf · src/cli/menu-waiting.ts browserFixHere · dirigent:spec/156 -->
 <!-- zdroj: research:62e335eb, 6fee0f71 src/core/inboxwait.ts (000.jpg jednou, pořadí složky po 20 min, částečný příchod) · 81de7cdb src/core/waiting.ts waitOnNow, ownSaveSaid (browser.wait.held, browser.wait.stopped) · 1.39.0: research:9cdc7b7e src/core/retry.ts resumeStoppedSaves (retryLimit), src/commands/session.ts resumeStopped · 48d079a1, 476f065d src/commands/media.ts heldSaves (savedNothing), src/core/waiting.ts ownWaitNow · src/commands/tasks.ts:1000-1025 (--images, inbox) · src/commands/media.ts:135-170 wakeWaiting · assets/method/waiting.md · app:src/research-waiting.ts:251 waitingActions (folder) · src/ui/research-overview-ui.ts:1023, src/ui/waiting-task-ui.ts:231 · src/strings.ts waitingTask.openFolder -->
 
@@ -322,6 +345,17 @@ task.
   the run "Reconsidering 2 of 5" (at the task "The agent is reconsidering it now…") and **Stop**; a reconsidering the
   research started by itself, "The research reconsiders before its next work: 2 of 5". At the end "Proposals for 5
   tasks are ready." A research without an agent: "this research has no agent now".
+- **When the agent decides** (app newer than 3.41.0 with research newer than 1.46.0; who decides and what always stays
+  with a person: [R2.2.5](R2-lines-and-queue.md#R2.2.5)):
+  - only the tasks that wait for a person count as waiting, on the phone too; the others say "2 for the agent to decide"
+    and "The agent decides it at its next run; deciding now is possible too.";
+  - a proposal the agent is not sure of has "The agent is not sure:" and the reason;
+  - **Decided by the agent** is a folded list right after the group, newest first, at most 100 tasks. Nothing in it
+    waits. Each task says what became of it (**kept**, **reworded**, **dropped**, **merged with T…**, **restored**), the
+    agent's reason and the day; a reworded one also the change of words;
+  - **Undo** puts the task back among **Tasks to reconsider** with the agent's proposal and the tag "the agent's decision
+    was taken back – a person decides". If the task has changed since: "Undo is no longer possible: the task has changed
+    since."
 - **Elsewhere in the app:**
   - the **Queue** says "Out of the queue to reconsider: 5" with **Show ›**; a person's task that stays in the queue
     has the tag **to reconsider**;
@@ -331,13 +365,15 @@ task.
   - **phone and other devices:** the group **To reconsider** in **Waiting** with **All as proposed** and the choices at
     the tasks; the agent's run only on the computer ("Reconsidering with the agent works on the computer with the
     research.").
-- **Limits:** only a person decides; the agent only proposes. An app older than 3.39.0 gets only the item with the
+- **Limits:** with research up to 1.46.0 only a person decides and the agent only proposes. An app older than 3.39.0 gets only the item with the
   command for the terminal. A research older than 1.44.0 does not mark tasks and the group does not exist. In a Strom
   archive the group does not exist.
 - **Controls:** app: **Awaiting action** → **Tasks to reconsider**; terminal: **What waits**, `strom task review`
   ([R2.2.5](R2-lines-and-queue.md#R2.2.5)).
-- **Since:** research 1.44.0 with app 3.39.0
+- **Since:** research 1.44.0 with app 3.39.0; **Decided by the agent** research newer than 1.46.0 with app newer than
+  3.41.0
 
+<!-- zdroj (rozhodl agent): app:b2a8e554 src/ui/review-waiting-ui.ts (reviewTodoCount, reviewDecidedOf, reviewDecidedRow, reviewDecidedUndo), strings.ts research.reconsider.sumAgent, byAgentNext, unsure, returned, decided.* · research:6a3a7d2f src/core/taskreview.ts DECIDED_MAX 100, forPerson · dirigent:spec/194 K6.6 -->
 <!-- zdroj: research:14b7bc31 src/core/waiting.ts (W-review, wait.group.review, section decide; ne v archivu; APP_READS_REVIEW) · assets/lang/cs.json review.waiting · app:af618ee2, 3399dcde, a7bedeb3, 7231e600, 3a4d8971, fc5d2c76, 1dfba24f src/ui/review-waiting-ui.ts (volby podle návrhu :1070–1088, Vše podle návrhu, askHuman), src/ui/table-view/table-research-bubble.ts (reconsider), src/ui/person-research-ui.ts cardLine, src/ui/phone-research-ui.ts, src/ui/phone-review.ts · strings.ts research.reconsider.*, decideOneGroup · CHANGELOG.cs.md 3.39.0 „Odpověď na úkol a úkoly k přehodnocení v aplikaci“ -->
 
 <a id="R6.4"></a>
@@ -376,7 +412,12 @@ message.
   N**) and **[b]  books with the most tasks N** on lines of their own and **[0]  Back** last; with a filter
   **[0]  Without the filter**. A group shows the way to itself (**Strom › What waits › Matriční úřad …**, a long name
   cut short with “…”) also after every action. The content and the order have not changed.
+- **A research newer than 1.46.0:** in a research with two or more lines, tasks off the lines that help none of them
+  stand in **What waits** after the work on the lines, with the reason as in the queue
+  ([R2.3](R2-lines-and-queue.md#R2.3)). They are counted apart (“5 + 2”). The app:
+  [S4.4](S4-research-from-the-app.md#S4.4).
 
+<!-- zdroj: research:94e3711c src/core/waiting.ts offLines, waitingCounts, ordered, src/core/offline.ts waitStanding, ui.waiting.split.offline -->
 <!-- zdroj: research:src/core/waiting.ts:73 SECTION_RANK, :75 DECIDE_RANK, :468 together, :478-492 ordered · src/core/waitkind.ts:238 waitGroupOf · assets/lang/cs.json:2313-2320 wait.group.* (:2359) · src/cli/menu-waiting.ts:205-232 · app:strings.ts:11958 waitingFilterLabel · 1.38.0: research:0a1e3780, ccb2942f, 99d46a56 src/cli/menu-waiting.ts, src/cli/screen.ts listLines, crumbLine · cs.json ui.wait.kinds, ui.wait.f.sent, ui.wait.f.todo, ui.wait.f.back, ui.wait.f.unfilter, ui.wait.c.books, ui.wait.prompt · test/fixtures/screens/waiting-cs-80.txt · dirigent:spec/144 K5 -->
 
 <a id="R6.4.1"></a>

@@ -42,19 +42,20 @@ by a majority of records.
 <!-- zdroj: research:assets/method/core.md:15-22 „A namesake is not your person“ · assets/method/recording.md:74-76 -->
 
 <a id="R5.2"></a>
-## R5.2 An edit from the app to a fact a record documents becomes a conflict
+## R5.2 An edit from the app to a fact a record documents
 
-The research writes edits sent from the Strom app so that nothing it relies on disappears. A change to a fact that
-a record documented therefore does not overwrite the fact. A conflict arises between the value from the app and the
-value of the research.
+The research writes edits sent from the Strom app so that nothing it relies on disappears. Up to research 1.46.0 a
+change to a fact that a record documented does not overwrite the fact, and a conflict arises between the value from
+the app and the value of the research. In a newer research the edit holds at once, and a conflict arises only in the
+cases listed (below).
 
 - **Limits:** what happens to an edit from the app:
   1. a new fact or person: written as a **Lead** with the source “Edits in the Strom app (…)”;
   2. a change to a fact no record documents: the fact is corrected (with a reason);
   3. a refinement of a fact a record documents (a place where there was none, a day to a year, a more detailed
      place): added to the fact, without a conflict;
-  4. any other change to a fact a record documents: a **conflict**. The same for the name, the title before and after
-     the name, and sex;
+  4. any other change to a fact a record documents: up to research 1.46.0 a **conflict**, in a newer one the edit
+     holds. The same for the name, the title before and after the name, and sex;
   5. a child placed with other parents than those the research has as the child's birth parents: always a “parents”
      conflict;
   6. a person removed in one copy of the app and edited elsewhere meanwhile (in another copy or in the research): a
@@ -69,13 +70,28 @@ value of the research.
 - The same edit sent again does not open a new conflict. An edit changed in another way only overwrites the app's side
   in the open conflict when it comes from the window that knows its value there; another window with another value
   opens a conflict of its own.
+- **From a research newer than 1.46.0:** an edit from the app holds at once, also at a fact a record documents. The
+  original fact is set aside with its source and can be brought back (`strom sync undo I…`).
+  - **A question stays when:**
+    - the research itself has changed the fact since the last handover;
+    - a person deleted in the app a fact a record documents;
+    - a part of the fact (date, place, description) is missing from the edit and it cannot be told that a person
+      removed it: the file comes from an app older than 3.41.0 or names no version, or the part is missing at all
+      facts of the same kind;
+    - the research has meanwhile written beside it another birth, baptism, death, burial, cremation, marriage or
+      divorce.
+  - **Not counted as an edit:** merely another form of writing, or words moved to a note.
+  - A fact deleted in the app whose edit already has a question waiting has one question, not two.
+  - **Older open questions** that would not arise under these rules are closed by the research itself at its first
+    start. It makes a backup first; when it cannot, it closes nothing and tries again next time. A question where the
+    edit only lacks a date, a place or a description stays open. Back: `strom fixes undo app-edits`.
 - **Controls:** app: after sending **Written, N conflicts to decide** and **Show**. Terminal: the `strom sync`
   output says at each change **a conflict to decide (the research has it from a record)** or **a conflict to decide
   (the research gives other parents)**. A send can be undone: `strom sync undo I…`.
 - **Since:** research 1.5.0. Refinement without a conflict and the parents conflict from 1.12.0, the conflict of a
   removed person from 1.20.0, points 7 and 8 and another window's own conflict in a research newer than 1.45.0.
 
-<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 · research:src/core/sync.ts:1-19, recordBacked :2238, výběr akce :2406-2520 (refine :2511, addsTo :3475), parentsConflict :2848, openConflict :3486, conflictOfEdit :4888 · src/core/conflicts.ts:19 isEditConflict · cs.json ui.sync.do.conflict, ui.sync.do.parents, ui.sync.do.refine, ui.sync.source.app.day · app:strings.ts sync.flyConflict, sync.showConflicts, sync.writtenConflictsSub · CHANGELOG.cs.md 1.20.0 -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 · research:src/core/sync.ts:1-19, recordBacked :2238, výběr akce :2406-2520 (refine :2511, addsTo :3475), parentsConflict :2848, openConflict :3486, conflictOfEdit :4888 · src/core/conflicts.ts:19 isEditConflict · cs.json ui.sync.do.conflict, ui.sync.do.parents, ui.sync.do.refine, ui.sync.source.app.day · app:strings.ts sync.flyConflict, sync.showConflicts, sync.writtenConflictsSub · CHANGELOG.cs.md 1.20.0 · research:c8d30936, 01301cbd, bb64db20, b0f1f301, a93df659, f985f54d, 466566ba, 84946a33, acd382c5, b113e568, da48a5c6 src/core/sync.ts sameFactShapes -->
 
 <a id="R5.2.1"></a>
 ### R5.2.1 When the edit from the app wins
@@ -85,13 +101,16 @@ A tree setting decides what happens to a change of a fact a record documents:
 - **a conflict to decide** (default): the research keeps the value from the record and opens a conflict;
 - **the edit wins:** the fact from the record is withdrawn with a reason and the edit holds. Nothing is deleted; it
   stays in the history.
+- **From a research newer than 1.46.0** an edit from the app holds even without this setting ([R5.2](#R5.2)). The
+  setting then decides only about a fact the research itself has changed meanwhile: **a conflict to decide** asks,
+  **the edit wins** takes the edit.
 - **Limits:** a Strom archive and a research waiting for its agent always take edits from the app as valid. The
   parents conflict and the conflict of a removed person arise there too.
 - **Controls:** terminal: `strom config set sync.edits conflict|user`. The setting holds for one tree. Only a person
   may switch on **the edit wins**: strom asks “Let edits in the Strom app win over what a record says?”.
 - **Since:** research 1.5.0; the Strom archive and the question to a person from 1.12.0.
 
-<!-- zdroj: research:v1.25.2 src/core/config.ts:283 sync.edits · src/commands/setup.ts:1163-1167 syncDecisions requireHuman · src/core/sync.ts:2283-2285 mirror · src/core/state.ts:44 actsAsArchive · cs.json ui.sync.mode.conflict, ui.sync.mode.user, ui.sync.edits.archive, ui.consent.edits.user -->
+<!-- zdroj: research:v1.25.2 src/core/config.ts:283 sync.edits · src/commands/setup.ts:1163-1167 syncDecisions requireHuman · src/core/sync.ts:2283-2285 mirror · src/core/state.ts:44 actsAsArchive · cs.json ui.sync.mode.conflict, ui.sync.mode.user, ui.sync.edits.archive, ui.consent.edits.user · research:c8d30936 -->
 
 <a id="R5.3"></a>
 ## R5.3 Who decides a conflict

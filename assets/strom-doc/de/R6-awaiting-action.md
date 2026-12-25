@@ -39,6 +39,22 @@ nur dort erledigt wird. Die Liste wird jedes Mal aus der Forschung berechnet, in
     Strom-Archiv hat den Eintrag nicht;
   - Terminal: **Was wartet** → Eintrag, oder `strom sync deleted`, `--take <Schlüssel>`, `--keep`, `--undo`. Es
     entscheidet der Mensch, nie der Agent.
+- **Forschung neuer als 1.46.0 (App neuer als 3.41.0):** fehlen in einer gesendeten Datei mehr als 10 Personen und
+  zugleich mehr als ein Zehntel der Personen der Forschung, wartet ein Eintrag **In der gesendeten Datei fehlen N von M
+  Personen** (im Terminal „In der Datei fehlen N Personen von M“) statt einer Frage je Person:
+  - meist ist es eine unvollständige Kopie, keine Löschung. Bis zur Entscheidung wird aus der Forschung nichts
+    entfernt;
+  - **Alle behalten** behält alle Personen, und die Forschung fragt nicht erneut nach ihnen. **Einzeln durchgehen**
+    stellt zu jeder eine Frage. Alle auf einmal zu entfernen ist nicht möglich. **Rückgängig** nimmt die Antwort
+    zurück, solange keine dieser Fragen entschieden ist;
+  - eine weitere Sendung ersetzt den Eintrag durch ihren eigenen; sind die Personen wieder in der Datei, verschwindet
+    er von selbst;
+  - bei einem kleineren Verlust und bei einer Sendung aus einer älteren App wird wie bisher je Person gefragt. Auch ein
+    Strom-Archiv hat den Eintrag;
+  - Terminal: **Was wartet** → Eintrag, oder `strom sync missing`, `--keep`, `--each`, `--undo`. Es entscheidet der
+    Mensch, nie der Agent.
+
+<!-- zdroj: research:94e3711c src/core/missing.ts (MISSING_LIMIT 10, zároveň > 1/10), src/core/sync.ts people.missing, src/core/waiting.ts missingAskedItems, src/commands/sync.ts sync missing, src/cli/menu-waiting.ts decideMissing · app:78bdac63 src/ui/waiting-missing-ui.ts, strings.ts missingAsk -->
 
 <a id="R6.1.1"></a>
 ### R6.1.1 Die Zahl und was nur im Terminal ist
@@ -102,6 +118,15 @@ gebraucht wird. Die Art des Wartens bestimmt den Abschnitt, die Gruppe und die m
   ([R6.7.2](#R6.7.2)).
 - **Bedienung:** Terminal: `strom task wait T… --images B…:<von>-<bis>`, danach `strom media add --inbox`; in **Was
   wartet** **Den Ordner öffnen (M/N gespeichert)**. App: **Ordner öffnen** (seit App 3.23.0; vorher **Ordner**).
+- **Die Liste im Terminal** (Forschung neuer als 1.46.0): `strom task manual` listet die Aufgaben auf, die auf von Hand
+  in einen Ordner gespeicherte Dateien warten: was zu tun ist, Link, Buch, Bildnummern, Ordner, Dateiname und Stand
+  (was im Ordner liegt, was fehlt, was die Forschung schon hat). `--short` gibt eine Zeile je Aufgabe: Nummer, Website,
+  fehlende Bilder und was zu tun ist. Mit Aufgabennummern (`strom task manual T0001`) kommen warum, wo, Ziel und
+  Notizen dazu. Aufgaben mit einer Website, aber ohne Ordner werden nur gezählt. Der Befehl liest nur. Mit `--all`
+  kommen die übrigen wartenden Aufgaben dazu, danach geordnet, worauf sie warten (Website ohne Ordner, Brief oder
+  E-Mail, Familie, anderes): was herauszufinden ist, Link, Personen und Bücher, was bekannt ist und wie die Antwort
+  eingetragen wird. Eine Aufgabe, die nur ein Mensch erledigt, ist gekennzeichnet; gesendete Anfragen, zu prüfende
+  Websites und Genehmigungen der Archive werden nur gezählt.
 - Archive nur über den Browser, Bilder aus der App und was der Mensch tut: [R9.6](R9-archives.md#R9.6), [R9.9](R9-archives.md#R9.9).
 - **Ab App 3.30.0:** der geöffnete Eintrag in der App beginnt mit dem Block **Liefern** (welche Bilder und in welchen
   Ordner) mit den Schritten **Archiv-Website ↗** → **Ordner des Buchs öffnen** oder **Ordner öffnen** → **Bilder
@@ -131,6 +156,7 @@ gebraucht wird. Die Art des Wartens bestimmt den Abschnitt, die Gruppe und die m
   und `strom doctor` ([R9.4.3](R9-archives.md#R9.4.3)). Bei Codex nur, dass die Bilder von Hand gespeichert werden.
 - **Gilt seit:** Forschung 1.0.0. Wecken nach dem Speichern seit 1.15.0.
 
+<!-- zdroj: research:src/core/manualtasks.ts manualTask, manualTasks (noFolder) · strom help task manual -->
 <!-- zdroj: research:fd3172b6 src/core/browserfix.ts browserFix, browserFixWords · src/commands/tasks.ts fixOf · src/cli/menu-waiting.ts browserFixHere · dirigent:spec/156 -->
 <!-- zdroj: research:62e335eb, 6fee0f71 src/core/inboxwait.ts (000.jpg jednou, pořadí složky po 20 min, částečný příchod) · 81de7cdb src/core/waiting.ts waitOnNow, ownSaveSaid (browser.wait.held, browser.wait.stopped) · 1.39.0: research:9cdc7b7e src/core/retry.ts resumeStoppedSaves (retryLimit), src/commands/session.ts resumeStopped · 48d079a1, 476f065d src/commands/media.ts heldSaves (savedNothing), src/core/waiting.ts ownWaitNow · src/commands/tasks.ts:1000-1025 (--images, inbox) · src/commands/media.ts:135-170 wakeWaiting · assets/method/waiting.md · app:src/research-waiting.ts:251 waitingActions (folder) · src/ui/research-overview-ui.ts:1023, src/ui/waiting-task-ui.ts:231 · src/strings.ts waitingTask.openFolder -->
 
@@ -313,10 +339,10 @@ zu entscheiden**, siehe [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Entsc
 <a id="R6.3.6"></a>
 ### R6.3.6 Aufgaben zur Überprüfung
 
-Aufgaben, die eine Änderung im Stammbaum zur Überprüfung markiert hat ([R2.2.5](R2-lines-and-queue.md#R2.2.5)),
-warten in der Gruppe **Aufgaben zur Überprüfung** (im Terminal **Aufgaben neu zu bewerten**). Das Terminal zeigt sie
-als einen Eintrag mit der Anzahl und dem Befehl („3 Aufgaben nach einer Änderung im Stammbaum neu zu bewerten: strom
-task list --review“), die App Strom Aufgabe für Aufgabe.
+Aufgaben, die eine Änderung im Stammbaum zur Überprüfung markiert hat ([R2.2.5](R2-lines-and-queue.md#R2.2.5)), warten
+in der Gruppe **Aufgaben zur Überprüfung** (im Terminal **Aufgaben zur erneuten Prüfung**). Das Terminal zeigt sie als
+einen Eintrag mit der Anzahl und dem Befehl („3 Aufgaben nach einer Änderung im Stammbaum neu zu bewerten: strom task
+list --review“), die App Strom Aufgabe für Aufgabe.
 
 - **In der App:** **Wartet auf Bearbeitung** → **Aufgaben zur Überprüfung** („5 Aufgaben · 3 mit Vorschlag des
   Agenten“). Bei jeder Aufgabe ihr Wortlaut, wann sie angelegt wurde, was sich seitdem geändert hat (**Seit dem
@@ -343,6 +369,18 @@ task list --review“), die App Strom Aufgabe für Aufgabe.
   **Anhalten**; eine Überprüfung, die die Forschung selbst gestartet hat, „Die Forschung überprüft selbst vor der
   nächsten Arbeit: 2 von 5“. Am Ende „Vorschläge zu 5 Aufgaben sind fertig.“ Forschung ohne Agenten: „diese
   Forschung hat gerade keinen Agenten“.
+- **Entscheidet der Agent** (App neuer als 3.41.0 mit Forschung neuer als 1.46.0; wer entscheidet und was immer beim
+  Menschen bleibt: [R2.2.5](R2-lines-and-queue.md#R2.2.5)):
+  - als wartend zählen, auch am Telefon, nur Aufgaben, die auf einen Menschen warten; bei den anderen steht „über
+    2 entscheidet der Agent“ und „Der Agent entscheidet beim nächsten Lauf; eine Entscheidung ist auch gleich möglich.“;
+  - ein Vorschlag, bei dem der Agent sich nicht sicher ist, hat „Der Agent ist sich nicht sicher:“ und den Grund;
+  - **Vom Agenten entschieden** ist eine eingeklappte Liste gleich nach der Gruppe, die neuesten zuerst, höchstens
+    100 Aufgaben. Nichts darin wartet. Bei jeder Aufgabe steht, was aus ihr wurde (**behalten**, **Wortlaut geändert**,
+    **aufgegeben**, **mit T… zusammengeführt**, **wiederhergestellt**), der Grund des Agenten und der Tag; bei geändertem
+    Wortlaut auch die Änderung der Wörter;
+  - **Rückgängig** bringt die Aufgabe zurück unter **Aufgaben zur Überprüfung**, mit dem Vorschlag des Agenten und dem
+    Etikett „Entscheidung des Agenten zurückgenommen – ein Mensch entscheidet“. Hat sich die Aufgabe seitdem geändert:
+    „Rückgängig ist nicht mehr möglich: Die Aufgabe hat sich seitdem geändert.“
 - **Anderswo in der App:**
   - die **Warteschlange** sagt „Außerhalb der Warteschlange zur Überprüfung: 5“ mit **Zeigen ›**; die Aufgabe eines
     Menschen, die in der Warteschlange bleibt, hat das Etikett **zur Überprüfung**;
@@ -353,13 +391,15 @@ task list --review“), die App Strom Aufgabe für Aufgabe.
   - **Telefon und andere Geräte:** die Gruppe **Zur Überprüfung** in **Wartet** mit **Alle nach Vorschlag** und den
     Wahlmöglichkeiten bei den Aufgaben; der Lauf des Agenten nur am Computer („Mit Agent überprüfen geht am Computer
     mit der Forschung.“).
-- **Grenzen:** es entscheidet nur der Mensch; der Agent schlägt nur vor. Eine App älter als 3.39.0 bekommt nur den
+- **Grenzen:** mit Forschung bis 1.46.0 entscheidet nur der Mensch, und der Agent schlägt nur vor. Eine App älter als 3.39.0 bekommt nur den
   Eintrag mit dem Befehl fürs Terminal. Eine Forschung älter als 1.44.0 markiert keine Aufgaben, und die Gruppe gibt
   es nicht. Im Strom-Archiv gibt es die Gruppe nicht.
 - **Bedienung:** App: **Wartet auf Bearbeitung** → **Aufgaben zur Überprüfung**; Terminal: **Was wartet**,
   `strom task review` ([R2.2.5](R2-lines-and-queue.md#R2.2.5)).
-- **Gilt seit:** Forschung 1.44.0 mit App 3.39.0
+- **Gilt seit:** Forschung 1.44.0 mit App 3.39.0; **Vom Agenten entschieden** Forschung neuer als 1.46.0 mit App neuer
+  als 3.41.0
 
+<!-- zdroj (rozhodl agent): app:b2a8e554 src/ui/review-waiting-ui.ts (reviewTodoCount, reviewDecidedOf, reviewDecidedRow, reviewDecidedUndo), strings.ts research.reconsider.sumAgent, byAgentNext, unsure, returned, decided.* · research:6a3a7d2f src/core/taskreview.ts DECIDED_MAX 100, forPerson · dirigent:spec/194 K6.6 -->
 <!-- zdroj: research:14b7bc31 src/core/waiting.ts (W-review, wait.group.review, section decide; ne v archivu; APP_READS_REVIEW) · assets/lang/cs.json review.waiting · app:af618ee2, 3399dcde, a7bedeb3, 7231e600, 3a4d8971, fc5d2c76, 1dfba24f src/ui/review-waiting-ui.ts (volby podle návrhu :1070–1088, Vše podle návrhu, askHuman), src/ui/table-view/table-research-bubble.ts (reconsider), src/ui/person-research-ui.ts cardLine, src/ui/phone-research-ui.ts, src/ui/phone-review.ts · strings.ts research.reconsider.*, decideOneGroup · CHANGELOG.cs.md 3.39.0 „Odpověď na úkol a úkoly k přehodnocení v aplikaci“ -->
 
 <a id="R6.4"></a>
@@ -397,7 +437,12 @@ Nachricht erledigen lassen.
   **[?]  zu erledigen N**) und **[k]  Bücher mit den meisten Aufgaben N** in eigenen Zeilen und **[0]  Zurück**
   zuletzt; mit Filter **[0]  Filter aufheben**. Eine Gruppe zeigt den Weg zu sich (**Strom › Was wartet › Matriční
   úřad …**, ein langer Name mit „…“ gekürzt) auch nach jeder Aktion. Inhalt und Reihenfolge sind unverändert.
+- **Forschung neuer als 1.46.0:** in einer Forschung mit zwei und mehr Linien stehen Aufgaben außerhalb der Linien, die
+  keiner Linie helfen, in **Was wartet** erst nach der Arbeit an den Linien, mit dem Grund wie in der Warteschlange
+  ([R2.3](R2-lines-and-queue.md#R2.3)). Sie werden getrennt gezählt („5 + 2“). Die App:
+  [S4.4](S4-research-from-the-app.md#S4.4).
 
+<!-- zdroj: research:94e3711c src/core/waiting.ts offLines, waitingCounts, ordered, src/core/offline.ts waitStanding, ui.waiting.split.offline -->
 <!-- zdroj: research:src/core/waiting.ts:73 SECTION_RANK, :75 DECIDE_RANK, :468 together, :478-492 ordered · src/core/waitkind.ts:238 waitGroupOf · assets/lang/cs.json:2313-2320 wait.group.* (:2359) · src/cli/menu-waiting.ts:205-232 · app:strings.ts:11958 waitingFilterLabel · 1.38.0: research:0a1e3780, ccb2942f, 99d46a56 src/cli/menu-waiting.ts, src/cli/screen.ts listLines, crumbLine · cs.json ui.wait.kinds, ui.wait.f.sent, ui.wait.f.todo, ui.wait.f.back, ui.wait.f.unfilter, ui.wait.c.books, ui.wait.prompt · test/fixtures/screens/waiting-cs-80.txt · dirigent:spec/144 K5 -->
 
 <a id="R6.4.1"></a>

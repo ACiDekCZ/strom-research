@@ -92,6 +92,11 @@ a S, **Rejstřík pojmů** a hledání podle slova nebo čísla pravidla.
   rodopisem na webu ↗** a prázdný strom pod ukázkami odkaz **Základy bádání: jak začít s rodopisem ↗**. Oba otevřou
   v novém okně průvodce rodopisem pro začátečníky na stromapp.info v jazyce aplikace (`/cs/learn/`, `/de/learn/`,
   `/pl/learn/`, jinak anglický `/learn/`); na rozdíl od tohoto okna potřebují internet.
+- **Aplikace novější než 3.41.0:** s připojeným výzkumem jde otázku předat jeho agentovi: **Zeptat se agenta na
+  Strom** pod **Rejstříkem pojmů**, nebo „Zeptat se agenta na „…““, když hledání nic nenajde. Otevře se terminál
+  výzkumu s agentem (agent, který je jen desktopová aplikace, se otevře v ní). U odkazu stojí, co se předává.
+  - Agent jen radí, data stromu nemění. Čerpá předplatné nebo kredit.
+  - Jen s výzkumem 1.40.0 a novějším, který má agenta.
 - **Platí od:** aplikace 3.24.0
 
-<!-- zdroj: app:src/help/help-data.ts, src/help/topics.ts HELP_TOPICS · src/ui/help-mark.ts · strings.ts help.title, index, search, searchPh, web, back, unknown, verRes, topics · vendor/strom-doc/PIN · prace/1105-app-napoveda-impl (§1–§11, e2e help.spec: otevření okna bez síťového požadavku) · 3.35.0: app:6b1067e5 src/about-links.ts learnGuideUrl (cs, de, pl pod předponou, jinak /learn/), src/ui/help-ui.ts help-learn za help.install, index.html empty-state-learn, src/ui/misc.ts · strings.ts help.learn, emptyState.learn · CHANGELOG.cs.md 3.35.0 · dirigent:spec/101 U6 -->
+<!-- zdroj: app:src/help/help-data.ts, src/help/topics.ts HELP_TOPICS · src/ui/help-mark.ts · strings.ts help.title, index, search, searchPh, web, back, unknown, verRes, topics · vendor/strom-doc/PIN · prace/1105-app-napoveda-impl (§1–§11, e2e help.spec: otevření okna bez síťového požadavku) · 3.35.0: app:6b1067e5 src/about-links.ts learnGuideUrl (cs, de, pl pod předponou, jinak /learn/), src/ui/help-ui.ts help-learn za help.install, index.html empty-state-learn, src/ui/misc.ts · strings.ts help.learn, emptyState.learn · CHANGELOG.cs.md 3.35.0 · dirigent:spec/101 U6 · app:abfaf2ea src/ui/help-ask-ui.ts -->

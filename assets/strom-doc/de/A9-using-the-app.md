@@ -458,7 +458,7 @@ An der Stelle des Bearbeitens steht, was sich lesen lässt.
 | **Quellen** der Person und des Stammbaums, die Ansicht einer Quelle | nur zum Lesen: ohne Bearbeiten, Löschen und Hinzufügen einer Quelle, Zitieren, Suchen der Quelle in der Forschung, Hinzufügen eines Ausschnitts und Materials, ohne Bilder aus der Forschung und Etiketten der Verlässlichkeit; die Zeile einer Quelle öffnet die Ansicht nur zum Lesen. **Quellen** im Menü **Aktionen** in der eigenen App und auch in einem Geschenk und einer HTML-Datei ([A9.9.3](#A9.9.3)), nur wenn der Stammbaum eine Quelle hat |
 | **Erzählung** | zum Lesen: ohne Freigabe eines Entwurfs und Vergleich einer neuen Version |
 | **Was die Forschung weiß** ([S3.2](S3-what-the-research-knows.md#S3.2)) | Widersprüche mit Werten und Quellen, Hypothesen als Text und durchsuchte Quellen; ohne Entscheiden eines Widerspruchs, Überlassen an den Agenten, Angebot von Hypothesen, Warten und Warteschlange |
-| das Menü **Aktionen** (⋯) | in dieser Reihenfolge: **Ansichtsmodus**, **Jahrestage**, **Personenlisten…**, **Materialien**, **Quellen**, **Export…**, **Für die Familie ›** (**Stammbaum verschenken…** nur in der eigenen App, **Familienbuch**, Seiten, **Poster…**, **Diashow (TV-Modus)**), **Stammbaum-Überblick**, **So funktioniert Strom**, **Einstellungen**. Ohne **Stammbaum:** und **Forschung** |
+| das Menü **Aktionen** (⋯) | in dieser Reihenfolge: **Ansichtsmodus**, **Jahrestage**, **Personenlisten…**, **Materialien**, **Quellen**, **Export…**, **Für die Familie ›** (**Stammbaum verschenken…** nur in der eigenen App, **Familienbuch**, Seiten, **Poster…**, **Diashow durch den Stammbaum (TV)…**, [A6.9](A6-views.md#A6.9)), **Stammbaum-Überblick**, **So funktioniert Strom**, **Einstellungen**. Ohne **Stammbaum:** und **Forschung** |
 | die Tabelle ([A6.7](A6-views.md#A6.7)) | ohne Spalten der Gruppen **Prüfungen** und **Verlässlichkeit und Forschung**, Spalten der Vollständigkeit und Zeichen in Zellen; eine gespeicherte Ansicht, die sie hat, zeigt sie nur nicht und nach **Bearbeiten** wieder. Zeilen und Zellen lassen sich nicht bearbeiten, Ansicht und Regel nicht speichern; Spalten, Filter und Sortierung lassen sich nur für den Moment ändern. Ein Klick auf das Bearbeiten einer Zeile öffnet das Lesedetail |
 | der **Stammbaum-Überblick** | der Kopf und die Abschnitte außer **Worauf achten** und **Datenqualität** |
 | Häuser, Materialien, Karte | **Häuser**: ⋯ bei einem Haus bietet nur **Hausseite**, ohne Fragen und Aktionen der Forschung, der Punkt eines Hauses lässt sich nicht verschieben, **Hausseite speichern** bleibt; **Materialien**: ohne Hinzufügen, Ablegen, Sammelaktionen, Sortieren durch den Agenten und Chips der Prüfung; **Karte**: ohne Suchen und Bestätigen von Lagen und ohne **Orte** |
@@ -535,10 +535,10 @@ Die App im Geschenk ([A7.9](A7-book-pages-and-export.md#A7.9)) öffnet sich imme
   - ein älteres Geschenk und eine Datei ohne den Schalter öffnen sich wie bisher: nur zum Lesen mit der Leiste
     **Datei vorerst nur zum Lesen** und mit der Begrüßung **Nur umsehen** / **Ergänzen, was ich weiß**.
 - **Bedienung:** **Export… › App mit den Daten (HTML)**: der Schalter **Im Ansichtsmodus öffnen** (beim ganzen
-  Stammbaum, bei der Ansicht, der Person und bei allen Stammbäumen; nicht beim schnellen Speichern). Standard ist aus,
-  und er wird nicht gespeichert: bei jedem Öffnen des Dialogs ist er aus. **Stammbaum verschenken…** hat keinen
-  Schalter; im Schritt **Vorschau und erstellen** steht bei der App „Die App öffnet sich im Ansichtsmodus; Bearbeiten
-  lässt sich mit „Bearbeiten“ einschalten.“
+  Stammbaum, bei der Ansicht, der Person und bei allen Stammbäumen; nicht beim schnellen Speichern). Bis App 3.41.0 ist
+  er bei jedem Öffnen des Dialogs aus, in einer neueren an; er wird nicht gespeichert. **Stammbaum verschenken…** hat
+  keinen Schalter; im Schritt **Vorschau und erstellen** steht bei der App „Die App öffnet sich im Ansichtsmodus;
+  Bearbeiten lässt sich mit „Bearbeiten“ einschalten.“
 - **Gilt seit:** App 3.33.0
 - **Ab App 3.37.0:** die Marken der Verlässlichkeit bei den Angaben gibt es auch im Ansichtsmodus; das Popup der Marke
   ist ohne Aktionen. Das gespeicherte HTML und die App aus dem Geschenk zeigen die Marken nach der Datei, nicht nach
@@ -550,10 +550,35 @@ Die App im Geschenk ([A7.9](A7-book-pages-and-export.md#A7.9)) öffnet sich imme
   Arbeitslisten sind im Ansichtsmodus nicht zu sehen.
 - **Ab App 3.40.0:** eine Datei im Ansichtsmodus beginnt statt mit der Begrüßung mit dem Einstieg der beschenkten
   Person ([A9.9.4](#A9.9.4)).
+- **App neuer als 3.41.0:** eine Datei mit einem Stammbaum öffnet sich ohne Leisten:
+  - die Option **Im Ansichtsmodus öffnen** ist bei jedem Öffnen des Dialogs an. Das schnelle Speichern hat sie nicht,
+    und seine Datei öffnet sich im Ansichtsmodus;
+  - Option aus: die Datei öffnet sich direkt zum Bearbeiten. Der Stammbaum wird sofort im Browser gespeichert, und eine
+    kurze Meldung sagt, dass Änderungen nur dort bleiben. Ist ein Stammbaum aus derselben Datei schon im Browser, fragt
+    der Dialog wie bisher;
+  - der Weg zu stromapp.info steht in der Blase des Ansichtsmodus und in **Über die App**. Eine Leiste hat nur eine
+    Datei aus einer neueren Version der App;
+  - mit einer älteren App gespeicherte Dateien ändern sich nicht.
+- **Jahrestage in der Datei (App neuer als 3.41.0):** im Ansichtsmodus zeigt sich einmal am Tag nach dem Schließen des
+  Einstiegs die Karte **An diesem Tag**, und unter ⋯ steht die Zahl der heutigen Jahrestage. Ob auch an Todestage
+  erinnert wird, bestimmt bei einem neu erstellten Geschenk sein Autor; beim HTML-Export und bei einem älteren
+  Geschenk, wer die Datei liest.
+- **Jahrestage nur naher Personen (App neuer als 3.41.0):** **Einstellungen → Hinweise → Nur Verwandte der
+  Standardperson und ihre Partner** (Standard aus) begrenzt die Liste **Jahrestage**, die Karte **An diesem Tag**, die
+  Zahl im Menü und die Jahrestage im **Stammbaum-Überblick**. Es gilt in der eigenen App; Datei und Geschenk haben die
+  Wahl nicht und zeigen die Jahrestage aller:
+  - es bleiben die Blutsverwandten der Standardperson des Stammbaums ([A6.1.1](A6-views.md#A6.1.1)) in jedem Grad und
+    ihre Partner; eine Hochzeit, wenn mindestens einer des Paares blutsverwandt ist;
+  - ein Stammbaum ohne **Bestimmte Person** (auch mit **Zuletzt fokussiert**), oder wenn diese Person nicht mehr im
+    Stammbaum ist, zeigt die Jahrestage aller, und die Einstellungen sagen es;
+  - die anderen Stammbäume in der Karte **An diesem Tag** richten sich jeder nach seiner Standardperson;
+  - bleibt in der Liste nichts übrig, sagt das Fenster, wie viele Jahrestage entfernterer Personen ausgeblendet sind,
+    und bietet **Einstellungen öffnen** an.
 
+<!-- zdroj: app:78bdac63 src/ui/encryption-ui.ts (exportViewMode), strings.ts exportHint, offToastLocal, localOnly, goOnline -->
 <!-- zdroj 3.39.0: app:da1e3412, 3b635a9e src/ui/person-list-alert-ui.ts (recommend jen isBrowse), src/gift-alerts.ts relations · strings.ts lists.alert.recommend, recommendRow · dirigent:spec/189 K1.7 -->
 <!-- zdroj 3.37.0: app:001ec1a6 (režim prohlížení: značky jako v úpravách, bublina bez akcí), app:3ccfe6ca DataManager.fileReliability, app:c87c1c87 DataManager.fileShielded · dirigent:spec/167 §4 -->
-<!-- zdroj: app:37a1d381 src/types.ts EmbeddedDataEnvelope.viewMode, src/data.ts handleEmbeddedData browseFromFile, importAllEmbeddedTrees keepBrowse · 539a937f src/export.ts buildFocusAppBlob (viewMode: true vždy), exportApp, exportFocusAsApp, exportAllAsApp viewMode · src/ui/encryption-ui.ts setupExportViewMode (jen html a ne quick, vždy aria-checked false), readExportViewMode · src/ui/import-export.ts · src/ui/gift-tree-ui.ts review.appBrowse (část app) · src/ui/share-ui.ts syncShareWelcomeBrowse · src/ui/app-mode.ts initViewMode (isBrowseFromFile → bez showViewModeBanner), stayWithFile (showExistingExportDialog), importAsNew · src/ui/browse-mode-ui.ts leaveBrowse, saveBrowseFileHere, showBrowseEditHint · index.html body.browse-mode.browse-file (#unsaved-copy-indicator, #file-link-indicator) · 2a20cbd5 tree-management.ts isSourcesMenuOffered + vw-file-row (Prameny i v souboru), bottom-sheet.ts showMoreMenuSheet sheet-stats (viewMode && browse), index.html body.view-mode.browse-file .vw-file-row · strings.ts viewMode.exportSwitch, exportHint, localOnly, offToastLocal, saveHere, goOnline, banner, share.welcomeBrowse, welcomeEdit, welcomeView, giftTree.review.appBrowse, viewMode.existingTitle · dirigent:spec/153 K2.1, K2.3 -->
+<!-- zdroj: app:37a1d381 src/types.ts EmbeddedDataEnvelope.viewMode, src/data.ts handleEmbeddedData browseFromFile, importAllEmbeddedTrees keepBrowse · 539a937f src/export.ts buildFocusAppBlob (viewMode: true vždy), exportApp, exportFocusAsApp, exportAllAsApp viewMode · src/ui/encryption-ui.ts setupExportViewMode (jen html a ne quick, vždy aria-checked false), readExportViewMode · src/ui/import-export.ts · src/ui/gift-tree-ui.ts review.appBrowse (část app) · src/ui/share-ui.ts syncShareWelcomeBrowse · src/ui/app-mode.ts initViewMode (isBrowseFromFile → bez showViewModeBanner), stayWithFile (showExistingExportDialog), importAsNew · src/ui/browse-mode-ui.ts leaveBrowse, saveBrowseFileHere, showBrowseEditHint · index.html body.browse-mode.browse-file (#unsaved-copy-indicator, #file-link-indicator) · 2a20cbd5 tree-management.ts isSourcesMenuOffered + vw-file-row (Prameny i v souboru), bottom-sheet.ts showMoreMenuSheet sheet-stats (viewMode && browse), index.html body.view-mode.browse-file .vw-file-row · strings.ts viewMode.exportSwitch, exportHint, localOnly, offToastLocal, saveHere, goOnline, banner, share.welcomeBrowse, welcomeEdit, welcomeView, giftTree.review.appBrowse, viewMode.existingTitle · dirigent:spec/153 K2.1, K2.3 · app:98710e09 -->
 
 <a id="A9.9.4"></a>
 ### A9.9.4 Einstieg der beschenkten Person
@@ -784,6 +809,18 @@ verknüpft eine Person, die schon im Stammbaum ist (**Vorhandene Person verknüp
   gewählt wird. Ein vorausgefüllter Nachname und Ort, die nach **Hinzufügen und weiteres Kind** geblieben sind, und
   das geschätzte Geschlecht zählen nicht als Ausfüllen. Früher fügte ein leeres Formular eine Person ohne Namen („?“)
   hinzu; der zweite Elternteil „?“ bei **Kind hinzufügen** bleibt.
+- **Rückgängig nach dem Hinzufügen eines Elternteils (App neuer als 3.41.0):** ein Paar, das nur durch das Hinzufügen
+  eines Elternteils entstand, verschwindet im selben Schritt, in dem es das letzte Kind verliert, auch über
+  **Umhängen…**. Es bleiben ein Paar mit eigenen Angaben, ein von einem Menschen eingegebenes oder aus einem Import
+  übernommenes Paar und ein Paar, dessen Kind ganz aus dem Stammbaum gelöscht wurde. Früher entstandene leere Paare
+  findet die Prüfung des Stammbaums ([A5.11.3](A5-tree-check.md#A5.11.3)).
+- **Foto und Hinzufügen und weiter (App neuer als 3.41.0):**
+  - der Kreis im Kopf des Dialogs wählt das Foto der neuen Person sofort, wie im Fenster **Person hinzufügen**
+    ([A9.14](#A9.14));
+  - **Hinzufügen und weiter** fügt die Person mit der Beziehung als einen Schritt **Rückgängig** hinzu und öffnet das
+    Fenster zu ihrer Bearbeitung mit Ereignissen, Quellen und Anhängen. Nach dem Schließen kommt das Fenster zurück,
+    aus dem hinzugefügt wurde, auch mit ungespeicherten Änderungen. Bei **Vorhandene Person verknüpfen** wird es nicht
+    angeboten.
 - **Bedienung:** App: Menü der Person, Karte, Fenster **Beziehungen: {Name}** › **+ … hinzufügen**; im Dialog
   **Hinzufügen und weiteres Kind**, **Zwilling des vorigen Kindes**, **Heirat**.
 - **Gilt seit:** App 3.38.0
@@ -905,6 +942,15 @@ der Suche öffnen.
 - **Suche:** jede Zeile einer Person in den Ergebnissen von **Im Stammbaum suchen…** hat einen Stift „{Name}
   bearbeiten“ (immer sichtbar; bei Touch und auf dem Telefon 44 px), der das Bearbeiten der Person sofort öffnet;
   Umschalt+Enter auf der hervorgehobenen Zeile tut dasselbe ([A9.10](#A9.10)).
+- **Neue Person in einem Zug (App neuer als 3.41.0):** das Fenster **Person hinzufügen** nimmt alles auf einmal auf:
+  - ein **Foto** lässt sich sofort wählen, auch vor dem Namen: per Klick auf den Kreis im Kopf, durch Ziehen eines
+    Bildes darauf oder durch Einfügen aus der Zwischenablage, wenn der Kreis ausgewählt ist;
+  - **Speichern und weiter** (Strg+Enter, auf dem Mac ⌘+Enter) speichert die Person als einen Schritt **Rückgängig**,
+    und dasselbe Fenster geht mit ihrer Bearbeitung weiter: Ereignisse, Quellen, Anhänge und Beziehungen;
+  - **Rückgängig** im Kopf nimmt die gespeicherte Person wieder weg und bringt das ausgefüllte Formular samt Foto
+    zurück, solange ihr Hinzufügen die letzte Änderung ist;
+  - das Schließen vor dem Speichern fragt nach, weil das ganze Formular samt Foto verworfen wird; nach dem Speichern
+    werden nur die Änderungen seit dem Speichern verworfen.
 - **Bedienung:** App: Karte, **Zeigen** in der Meldung, **+ Familie**, Stift in den Suchergebnissen.
 - **Gilt seit:** App 3.38.0
 

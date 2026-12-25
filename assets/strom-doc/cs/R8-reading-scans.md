@@ -36,7 +36,7 @@ výřez a proč čtou dva čtenáři, vysvětluje [R8.10](#R8.10).
 > ([A3.1.1](A3-evidence-in-the-app.md#A3.1.1), jak s ním výzkum počítá: [R3.5.1](R3-verification-and-citation.md#R3.5.1));
 > přepis výzkumu, který člověk podle zápisu zkontroloval, jde potvrdit **Potvrdit přepis**
 > ([A3.1.3](A3-evidence-in-the-app.md#A3.1.3)).
-> Chybný údaj jde opravit v aplikaci; úprava údaje doloženého záznamem se stane rozporem ([S2](S2-edits-from-the-app.md)).
+> Chybný údaj jde opravit v aplikaci; co se stane s úpravou údaje doloženého záznamem, říká [R5.2](R5-conflicts.md#R5.2).
 > Čtení modelem je jen návrh: přepis, který člověk napsal nebo potvrdil, nezmění nikdo jiný než člověk, ani nové čtení
 > ([R3.4.1](R3-verification-and-citation.md#R3.4.1)).
 
@@ -193,7 +193,22 @@ se kterým pracuje výzkum) s čistým kontextem. Dostane dávku pohledů a celo
     bez hooků, čtenář Codexu složku jako nedůvěryhodnou, OpenCode bez nastavení projektu, Grok bez hooků a serverů MCP
     jiných agentů. Model začínající `-` se odmítne. Koncept čtenář píše ve svém pokoji a do výzkumu se přenese
     kopií, nikdy přes odkaz.
+- **Výzkum novější než 1.46.0: druhý čtenář.** Slepé druhé čtení ([R3.5](R3-verification-and-citation.md#R3.5)) může
+  dělat jiný agent nebo model než první. Výchozí je vypnuto:
+  - **vždy** (`always`): podruhé se čte každý zápis, ze kterého se zapisuje údaj; **chytře** (`smart`): jen při
+    pochybnosti, tedy když je v údaji značka nejistoty nebo nečitelné místo, jméno má jistotu pod 80 %, údaj je
+    v rozporu se stromem nebo zápis přidává rodiče osobě, která už ve stromu je;
+  - **chytře** šetří čtení, ale nezachytí chybu, kterou si byl první čtenář jistý;
+  - strom obě čtení porovná. Rozdíl ukáže k zápisu jako rozpor ([R5](R5-conflicts.md)). Snímek, který už četli dva
+    agenti, a snímek bez nálezu se znovu nečte;
+  - když druhý čtenář číst nemůže (limit, přihlášení, není nainstalován, odmítnutý model), čte první a strom to řekne.
+    Odmítnutý model se zkusí nejdřív za hodinu;
+  - zapnout nebo změnit ho smí jen člověk, protože čerpá předplatné nebo kredit druhého agenta; vypnout kdokoli. Volba
+    je v nastavení na počítači, ne ve složce výzkumu;
+  - terminál: `strom agents second [off|smart|always] --with <agent>`, `--model`, `--effort`, `--verify mode|always`,
+    `--for-tree`, `--clear-tree`. Aplikace: [S4.4.17](S4-research-from-the-app.md#S4.4.17).
 
+<!-- zdroj: research:94e3711c src/commands/agents.ts second, src/commands/read.ts, commity 5949b542, 78c49596, 1ab9878f, 59d56555 · strom help agents second -->
 <!-- zdroj: research:1f7423ff src/core/relay.ts (RELAY_ENV STROM_READER_RELAY, .strom/relay/<sezení>, příkazy čtenářů, JSON soubor bez shellu, výstup a kód, bez --args-file, --tree, --home, --trees, --shared, STROM_TREE), src/core/sandbox.ts, src/commands/read.ts (bez relé odmítnutí s celým příkazem), src/brief WITHOUT_READERS · research:02097734 src/commands/readers.ts readerDesk (soukromá složka, vyprázdněná), src/core/reader.ts readerSettings (Claude Code bez hooků, Codex nedůvěřovaná složka, OpenCode bez projektu, Grok bez cizích hooků a MCP), model „-“ odmítnut, koncept přes kopii -->
 
 <!-- zdroj: research:src/core/reader.ts:1-9 · src/commands/read.ts:1-4, :183-200, :226, :304-309, :514-523 · src/commands/readers.ts:73-81 readerDesk, :128 refuseReadersInArchive · src/core/reader.ts:307-313 readerSettings · src/agents/profiles.ts:5, :147 · src/core/config.ts:314 agent.addons · assets/method/reading.md:51-68 -->
@@ -328,7 +343,12 @@ se kterým pracuje výzkum) s čistým kontextem. Dostane dávku pohledů a celo
 - **Proč:** hlavní agent drží v kontextu jen to, co čtenáři našli, ne obrázky ani celé zprávy.
 - **Ovládání:** terminál: `strom readings`.
 - **Platí od:** výzkum 1.0.0; `strom readings` 1.14.0
+- **Výzkum novější než 1.46.0:** `strom readings` u každého čtení řekne agenta, model a důkladnost; kde to zapsáno
+  není, neznámého čtenáře. `--once`, `--only-agent` a `--only-model` najdou snímky, které četl jen jeden. Se zapnutým
+  druhým čtenářem ([R8.3](#R8.3)) z nich `strom readings again` založí úkoly na druhé čtení, nejvýš 8 zápisů v úkolu;
+  `--dry-run` jen ukáže, co by vzniklo.
 
+<!-- zdroj: research:94e3711c strom help readings, readings again -->
 <!-- zdroj: research:src/commands/read.ts:641-689 · src/commands/readings.ts:467-478 · assets/method/reading.md:57-67 · src/core/reader.ts:1-3 -->
 
 <a id="R8.4"></a>

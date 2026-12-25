@@ -496,6 +496,9 @@ research's files too.
   (**Title**, **Type**, **Date**, **People**, **Source**, with an archive **In the tree**, **Used**) and **Ascending** /
   **Descending**. A click on a header of the List changes the same sort. The sort is remembered on this device. On a
   tablet and in a window up to 1024 px it is in **Filters**.
+- **An app newer than 3.41.0:** the filter **List** shows the files of one list of materials in its order
+  ([A11.13](A11-lists-of-people.md#A11.13)). The order can be changed by dragging or with Alt+arrows (not on a touch
+  screen); the filter is not remembered.
 - **Controls:** see [A3.5](#A3.5); selecting files: **Select**, Ctrl/Cmd+A selects what the filters show.
 - **Since:** app 3.30.0
 - **From app 3.31.0:** on a phone the window also opens from **More → For the family**: the first row **Materials**
@@ -672,8 +675,9 @@ selected files together.
   archive**.
 - **Go through (N)** opens the viewer with the fields of the first file: Enter or → saves and goes to the next, ←
   back, **Skip**, Esc ends; P links, S creates a source. On a phone the files are switched by swiping.
-- A selection: **Go through**, **Link to…**, **Title…**, **Kind…**, **Date…**; under ⋯ **Remove from the tree…**,
-  **Remove a person…** and beside an archive **Assign to a person…** and **Hide…**.
+- A selection: **Go through**, **Slideshow** (an app newer than 3.41.0, [A6.9](A6-views.md#A6.9)), **Link to…**,
+  **Title…**, **Kind…**, **Date…**; under ⋯ **Remove from the tree…**, **Remove a person…** and beside an archive
+  **Assign to a person…** and **Hide…**.
 - **Title…** can **Add a number in the batch's order**, with a preview. **Kind…** and **Date…** skip files that
   already have a value unless overwriting is ticked.
 - **Limits:** the tree's files change in one step of **Undo**. The research's files in batches of 500, over 500 with
@@ -716,6 +720,23 @@ kind and links (people, event, source) with a short reason. Nothing is written u
   without copies, files of a source, files the agent left unassigned last time, and text and data files; files
   selected by hand all go ([A3.5.11](#A3.5.11)).
 - The sorting band is one above the whole archive ([A3.5.10](#A3.5.10)); a batch is sorted from its ⋯.
+- **An app newer than 3.41.0 (a research newer than 1.46.0):** the menu item is called **Process with the agent…**,
+  the button of the dialog **Process with the agent**, and the band says "The agent is processing · k of n". One run
+  can do frames on photos too. With an older research the names and the behaviour described above apply.
+  - **What the agent does:** **Title, date, links** (title, date, kind, people, event, source and house) and **People
+    and houses in photos** (frames of heads and houses; names only from captions and known people, not from looks). At
+    least one choice stays on; without a photo in the selection the second is not possible. The default follows the
+    research's setting ([S4.4.11](S4-research-from-the-app.md#S4.4.11)); **Same next time** saves the choice into it.
+  - **The agent's proposal** also shows at a file the frames and **House: …**. The title, the date, each link and the
+    frames can be taken out of the proposal (×) and put back with **Put back**. A click on the preview enlarges the
+    photo: ‹ › to the next row, **Uncertain only**, **Remove frame**, **Back to the list**. The footer says what will
+    be written; the parts taken out are not written.
+  - **Accept** writes everything at a file in one write, and **Undo** takes it all back.
+    An uncertain frame stays on the photo as a proposal; a certain frame with an uncertain name is confirmed without
+    the name. When somebody has changed the photo's frames meanwhile, nothing from that file is written and the row
+    says why.
+  - Titles, dates, links and frames confirmed by a person are not changed by the agent.
+  - Frames proposed outside processing are announced by the band "Frames to confirm: N photos" with **Go through**.
 - **Limits:**
   - only with the research 1.35.0 and newer that has an agent, and only while the research runs; with the Strom
     archive and with a research waiting for an agent the offer is not there at all;
@@ -732,7 +753,7 @@ kind and links (people, event, source) with a short reason. Nothing is written u
   dialog does not say the cost before sorting. Sorting still starts only by the button in the dialog; the AI tag and
   the number of files stay.
 
-<!-- zdroj: app:9752aead (jeden pruh nad archivem, pruhy dávek a nabídka nad vším pryč, dávka z ⋯), 2fbab382 src/material-sort.ts sortNext, 1047b9d6 (běh do 1 500 souborů, bez material.sortRun jedna dávka) · app:1affd46e, d5b6ef8e src/ui/material-sort-ui.ts (odeslání jen klikem v dialogu), src/materials.ts SORT_MAX_FILES=50, SORT_MAX_TEXT=2000 · src/ui/materials-window.ts materialSortGate (sel-sort) · src/ui/batch-ui.ts doneSort · app:2a6dd268 pramen z výzkumu s REFN S… · strings.ts materials.agentSort.* (will, keep, privacy, cost, tooMany, errLimit, errQueue, errNotReady, offRun, phone, write, useProposal, undoRow) · research:87376d11 POST /material/sort, cc709045 material.sort jen s agentem · app:32f1e29f src/ui/material-sort-ui.ts (counted jen s job.filesDone: run k z n, progressbar aria-valuenow; jinak runFiles, is-indeterminate; runNote), strings.ts agentSort.queued, run, runFiles, runNote · app:30688d6b src/materials.ts parseSortUnproposed, material-sort-ui.ts (unassigned && !p → unproposed[why], said na jednom řádku s title), strings.ts agentSort.unproposed.* · research:ae866bb7 filesDone, unproposed, čtení textu · app:8a8131be src/material-sort.ts sortNeedy, sortWholeOffered (narrowed, remembered, jedna dávka se stejným počtem), materials-window.ts sortWholeClosed, strings.ts agentSort.stripWhole, closeWhole · app:a947b426 sortCandidates (dávka, filtr, celé okno: jen bez titulku nebo osoby; výběr vše) · 3.32.0: app:7674ee44 src/ui/material-sort-ui.ts (sort.confirm no: bez věty o ceně) · dirigent:spec/102 U8 -->
+<!-- zdroj: app:9752aead (jeden pruh nad archivem, pruhy dávek a nabídka nad vším pryč, dávka z ⋯), 2fbab382 src/material-sort.ts sortNext, 1047b9d6 (běh do 1 500 souborů, bez material.sortRun jedna dávka) · app:1affd46e, d5b6ef8e src/ui/material-sort-ui.ts (odeslání jen klikem v dialogu), src/materials.ts SORT_MAX_FILES=50, SORT_MAX_TEXT=2000 · src/ui/materials-window.ts materialSortGate (sel-sort) · src/ui/batch-ui.ts doneSort · app:2a6dd268 pramen z výzkumu s REFN S… · strings.ts materials.agentSort.* (will, keep, privacy, cost, tooMany, errLimit, errQueue, errNotReady, offRun, phone, write, useProposal, undoRow) · research:87376d11 POST /material/sort, cc709045 material.sort jen s agentem · app:32f1e29f src/ui/material-sort-ui.ts (counted jen s job.filesDone: run k z n, progressbar aria-valuenow; jinak runFiles, is-indeterminate; runNote), strings.ts agentSort.queued, run, runFiles, runNote · app:30688d6b src/materials.ts parseSortUnproposed, material-sort-ui.ts (unassigned && !p → unproposed[why], said na jednom řádku s title), strings.ts agentSort.unproposed.* · research:ae866bb7 filesDone, unproposed, čtení textu · app:8a8131be src/material-sort.ts sortNeedy, sortWholeOffered (narrowed, remembered, jedna dávka se stejným počtem), materials-window.ts sortWholeClosed, strings.ts agentSort.stripWhole, closeWhole · app:a947b426 sortCandidates (dávka, filtr, celé okno: jen bez titulku nebo osoby; výběr vše) · 3.32.0: app:7674ee44 src/ui/material-sort-ui.ts (sort.confirm no: bez věty o ceně) · dirigent:spec/102 U8 · app:e202b83c, 7d2da946, 71bfb669, a0d48ff1, 2c240764, 3adc418f · research:f07d1fb2 · dirigent:spec/199 -->
 
 <a id="A3.5.9"></a>
 ### A3.5.9 Not about the family
@@ -796,6 +817,10 @@ research, even when a filter shows only a part; there are no bands under the bat
   - when the research is not running, the band is off and says why;
   - a research without runs in batches offers **Sort the next 50…** with "The agent takes at most 50 files at once.
     A newer version of the research sorts in batches."
+- **An app newer than 3.41.0 (a research newer than 1.46.0):** instead of **Sort the next (N)…** there is **Process
+  more (N)…**, and instead of "The agent is sorting" "The agent is processing". The end of the proposal counts frames
+  too ("… · f frames") and offers **Who is in the photos?** with the number of heads without a name
+  ([A3.5.20](#A3.5.20)).
 - **Controls:** the window **Materials** → the sorting band; ⋯ of a batch → **Sort with the agent…**; the window
   **The agent's proposal**.
 - **Since:** app 3.30.0, research 1.35.0
@@ -838,11 +863,15 @@ batches of at most 50.
   - the app knows a file of a source only from the research. Copies and files the agent left unassigned are told by
     the research; when it cannot, the app knows copies by the content of the files it knows and the unassigned ones
     by the proposals it remembers.
+- **An app newer than 3.41.0 (a research newer than 1.46.0):** the tiles are under the heading **What to process**,
+  and **Photos without frames** is new: photos in which nobody has looked for people and houses yet. A file that
+  already has its title and links gets only the frames. The choice in ⋯ of a file is **Don’t process** / **Process
+  again**.
 - **Controls:** the window **Materials**: the sorting band, a selection, ⋯ of a batch → the dialog **Sort with the
   agent**.
 - **Since:** app 3.30.0, research 1.35.0
 
-<!-- zdroj: app:1047b9d6 src/ui/material-sort-ui.ts openSortDialog (base: selection | batch | all, 'first' nad SORT_MANY_BATCHES=10, plan, planOne, costBig, overRun, goRun, selWarn, drawLeft s details), src/material-sort.ts SORT_MAX_BATCHES=30, sortRunBatches · app:2fbab382 src/material-sort.ts sortNext (obrázky a PDF první, text poslední jen s withText, dávka a složka, výběr vše bez skrytých; kopie, zdroje, left jen mimo výběr), sortIsText, sortCopyOf (material.sameAs, jinak otisk), sortLeftMap (material.left, jinak paměť aplikace) · strings.ts materials.agentSort.scopeLegend, scopeAll, scopeSel, scopeBatch, scopeFirst, scopeFirstSub, leftCopies, leftText, leftSources, leftLeft, showLeft, details, withText, withTextHint -->
+<!-- zdroj: app:1047b9d6 src/ui/material-sort-ui.ts openSortDialog (base: selection | batch | all, 'first' nad SORT_MANY_BATCHES=10, plan, planOne, costBig, overRun, goRun, selWarn, drawLeft s details), src/material-sort.ts SORT_MAX_BATCHES=30, sortRunBatches · app:2fbab382 src/material-sort.ts sortNext (obrázky a PDF první, text poslední jen s withText, dávka a složka, výběr vše bez skrytých; kopie, zdroje, left jen mimo výběr), sortIsText, sortCopyOf (material.sameAs, jinak otisk), sortLeftMap (material.left, jinak paměť aplikace) · strings.ts materials.agentSort.scopeLegend, scopeAll, scopeSel, scopeBatch, scopeFirst, scopeFirstSub, leftCopies, leftText, leftSources, leftLeft, showLeft, details, withText, withTextHint · app:e202b83c src/material-sort.ts sortFramesNeedy, sortOnlyFrames -->
 
 <a id="A3.5.12"></a>
 ### A3.5.12 A run in batches
@@ -933,13 +962,17 @@ over the window ([R11.4](R11-material-from-the-user.md#R11.4)).
   Nothing is sent without confirming in the wizard.
 - A batch added while the window is open is announced in the sorting band ([A3.5.10](#A3.5.10)) and the list is
   loaded again.
+- **An app newer than 3.41.0 (a research newer than 1.46.0):** the sending step says what happens after the upload
+  ("**After upload:** …"): the files wait in Materials, or the agent processes them at once. **Change for this batch**
+  holds for that batch only; **Same next time** saves the choice into the research's setting once the batch is closed
+  (a device does not have this choice). In a Strom archive and at a research without an agent the row is not there.
 - **Limits:** only with a research that takes batches and with a tree that can be changed; a tree without a
   research has no button. On a phone there is no dragging; **Add materials…** and **Where the files are** are in
   the header's ⋯ there.
 - **Controls:** the window **Materials** → **Add materials…**; dragging files or folders onto the window.
 - **Since:** app 3.30.0
 
-<!-- zdroj: app:17585b94 src/ui/materials-window.ts mwAddMaterials (showBatchDialog), mwWireDrop (ne na telefonu), mwFillHeadMenu (telefon: add, where), materialsBatchAdded · src/ui/materials-ui.ts materialsAddOffered (windowAddOffered: model archive, batchAvailable, ne jen ke čtení) · strings.ts materials.addMaterials, dropTitleMaterials, dropSubMaterials, agentSort.stripAdded -->
+<!-- zdroj: app:17585b94 src/ui/materials-window.ts mwAddMaterials (showBatchDialog), mwWireDrop (ne na telefonu), mwFillHeadMenu (telefon: add, where), materialsBatchAdded · src/ui/materials-ui.ts materialsAddOffered (windowAddOffered: model archive, batchAvailable, ne jen ke čtení) · strings.ts materials.addMaterials, dropTitleMaterials, dropSubMaterials, agentSort.stripAdded · app:5124859e · research:f07d1fb2 (batch.what) -->
 
 <a id="A3.5.16"></a>
 ### A3.5.16 Delete permanently
@@ -1093,6 +1126,27 @@ in **Sort the next (N)…**.
 - **Since:** app 3.33.0, research 1.38.0
 
 <!-- zdroj: app:223a4272 src/material-sort.ts sortLeftIds (decided → why accepted | refused), sortLeftDecided, sortWrite researchId (soubor stromu s file, ne tree; osoby osoby a události), sortLeftMap (material.left, jinak paměť prohlížeče sortLeft) · src/ui/material-sort-ui.ts tell (POST …/decided jen s caps.decided a bridgeUp; Odmítnout refused, Vrátit open, přijetí accepted), bridgeWrite (/material/edit, /material/assign; researchPersonsOf), bridged (sledovaný strom: jen most, ne refused → notWritten), leftItems bez rozhodnutých · src/materials-overview.ts overviewItems (treePersons z rec.persons) · src/materials.ts MATERIAL_DECIDED_FEATURE material.decided, decideMaterialSort, LEFT_WHYS accepted, refused · src/ui/materials-window.ts sortDecided, drawnLeft (štítek hned po zavření návrhu) · strings.ts materials.agentSort.tagAccepted, tagRefused, notWritten · e2e/material-sort-147.spec.ts · research:c673ac14 src/core/material.ts leftBySorts, takenOver; src/core/live-sort.ts decided · research:src/commands/intake.ts (sha256 known), src/core/material.ts sameAs (SHA-256) · dirigent:spec/147 K1–K6 (K7 jen návrh), prace/1127-app-147-materialy, prace/1127-vyzkum-147-prijate -->
+
+<a id="A3.5.20"></a>
+### A3.5.20 Who is in the photos
+
+The window **Who is in the photos** goes through the confirmed frames of people that have no name, one head after
+another. The name is always chosen by a person; nothing is preselected.
+
+- **Order:** first the photos with the fewest heads without a name left; on a photo from left to right. Skipped heads
+  come again only when no others are left.
+- **Whom it offers:** **Possible name from the agent**, **People of the photo without a frame**, **Recently chosen**
+  and a search by typing. **+ New person** is only at a photo the tree itself has; the last word typed is taken as the
+  surname.
+- **Other choices:** skip the head, **Skip photo** and **Not a person** (removes the frame).
+- **Writing** goes by whole photos, and **Undo** takes back a whole photo.
+- **Limits:** only while the research is running. Skipped heads and possible names from the agent are remembered by
+  this browser only.
+- **Controls:** the window **Materials**: the row of filters, ⋯ of the selection, ⋯ of a batch; the end of the
+  proposals ([A3.5.10](#A3.5.10)). Keys: 1–5 chooses an offer, Enter confirms, → skips, ← back, Esc ends.
+- **Since:** an app newer than 3.41.0 with a research newer than 1.46.0
+
+<!-- zdroj: app:6f3e067e, fc314dc2, b5071832 src/photo-who.ts (whoQueue, whoApply, WHO_KEEP_MAX 5000), src/ui/photo-who-ui.ts · app:3adc418f · dirigent:spec/199 §7 -->
 
 <a id="A3.6"></a>
 ## A3.6 Sources of a person

@@ -149,6 +149,8 @@ v každé další verzi stromu. Proto je má i zařízení, které strom otevře
     v aplikaci a přehled změn ho jmenuje ([S2.5.1](#S2.5.1)).
 - **Značky Není chyba** ([A5.7](A5-tree-check.md#A5.7)) do souboru stromu nejdou. Výzkum je dostává zvlášť,
   od výzkumu 1.42.0 i značky u domu, které osoby nemají.
+- **Aplikace novější než 3.41.0 (výzkum novější než 1.46.0):** stejně se posílají a vracejí i seznamy domů a materiálů
+  ([A11.13](A11-lists-of-people.md#A11.13)). Starší výzkum je nedostane.
 - **Platí od:** aplikace 3.37.0, výzkum 1.42.0
 
 <!-- zdroj: app:0a1c0a22, c34a8e7a, 4017e647 src/ged-lists.ts (hlavička _STROM_LISTS/_VIEWS/_CROPS/_NOTERRS, _STROM_LIST, _STROM_VIEW, _STROM_CROP pod OBJE, MAX_LISTS 1000, MAX_VIEWS 200, MAX_DATA_CHARS, mergeAppItems novější _UPD, _DEL, MISSING_PERSON_ID) · src/research-link.ts APP_RECORDS_FEATURE app.records, researchMediaOut · src/ged-exporter.ts:1274 appRecords jen bez privacy a backTo · src/quality-dismiss.ts QUALITY_HOUSE_FEATURE · research:9e415881 src/core/apprecords.ts (data/app/lists.json, views.json, crops.json; APP_LISTS_MAX 1000, APP_VIEWS_MAX 200, APP_DATA_MAX 256 KiB UTF-8; agent nevidí; _STROM_NOTERR projde, značky jen /quality; app.unreadable, app.tooLarge) · src/core/stromapp.ts appReadsAppRecords (brána APP_READS_APP_RECORDS) · src/gedcom/export.ts:186 · 1d553cdc (_STROM_CROPS Y až po první synchronizaci s výřezy, 168 D1) · src/core/live.ts:710 quality.house · CHANGELOG.cs.md 3.37.0 „Domy, seznamy a výzkum“ · dirigent:spec/168 K1.1, P2, O3–O5 · prace/1206-app-168-u3, 1207-app-168-u4, 1206-vyzkum-168-u2, 1207-vyzkum-168-d1 -->
@@ -157,7 +159,8 @@ v každé další verzi stromu. Proto je má i zařízení, které strom otevře
 ## S2.3 Co výzkum s poslanými úpravami udělá
 
 Výzkum s agentem zapíše poslání hned. Nový údaj nebo osoba z aplikace je vždy **Vodítko** s pramenem „Úpravy
-v aplikaci Strom“, nikdy Doložené. Změna údaje doloženého záznamem se stane rozporem. Podrobná pravidla jsou
+v aplikaci Strom“, nikdy Doložené. Změna údaje doloženého záznamem se stane rozporem;
+ve výzkumu novějším než 1.46.0 platí hned a otázka vznikne jen výjimečně. Podrobná pravidla jsou
 v [R5.2](R5-conflicts.md#R5.2); přepisy pramenů z aplikace v [R3.5.1](R3-verification-and-citation.md#R3.5.1).
 
 - **Hranice:**
@@ -195,6 +198,10 @@ v [R5.2](R5-conflicts.md#R5.2); přepisy pramenů z aplikace v [R3.5.1](R3-verif
     které soubor aplikace nese, pak podle podrobností a názvu. Poznámka jedné události nikdy neopraví jinou; u dvou
     stejných událostí jedné osoby (stejný typ, den a pramen), které nic z toho nerozliší, se poznámka nebere u žádné.
     Strom z aplikace bez úprav žádnou poznámku nezmění.
+  - **Popis pojmenované události a vojenské služby (výzkum novější než 1.46.0):** do aplikace jde jako řádek poznámky
+    události. Popis přepsaný v aplikaci nahradí ve výzkumu starý, smazaný zmizí i tam a řádek připsaný k němu je
+    poznámka. Když popis mezitím změnil i výzkum, rozhodne člověk. Popis chybějící v souboru, který ho nikdy nenesl, se
+    neodebere.
   - **Poznámka účastníka:** poznámku účastníka události (kmotra, svědka…) z aplikace výzkum 1.34.0 nebere; od
     výzkumu 1.35.0 ji bere podle [S2.3.2](#S2.3.2).
   - **Poznámky zapsané k podobné události:** `strom sync` výzkumu staršího než 1.34.0 mohl k události zapsat poznámku
@@ -470,6 +477,8 @@ s důvodem jejími slovy.
 - **Seznam osob a pohled tabulky** ([S2.2.4](#S2.2.4)), které výzkum nevzal, mají řádek „seznam osob“ nebo „pohled
   tabulky“ · název a důvod: „výzkum ho nedokázal přečíst; zůstává jen tady v aplikaci“, nebo „přes limit výzkumu
   (velikost nebo počet seznamů a pohledů); zůstává jen tady v aplikaci“. Platí od aplikace 3.37.0 s výzkumem 1.42.0.
+- **Zeptat se agenta:** aplikace novější než 3.41.0 má u nepřevzatých změn odkaz, který otázku na ně předá agentovi
+  výzkumu ([A1.7](A1-the-app-in-brief.md#A1.7)).
 - **Hranice:** výzkum bez kódů se chová jako dřív: poslání, ze kterého nic nepřevzal, hlásí „Výzkum z tohoto
   poslání nic nového nepřevzal.“ Důvody u citací (první tři řádky tabulky) posílá výzkum jen aplikaci, která hlavní
   citaci čte; starší aplikace je nedostane.
@@ -477,7 +486,7 @@ s důvodem jejími slovy.
   důvody a počty u smazání aplikace novější než 3.40.0 s výzkumem novějším než 1.45.0
 
 <!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 strings.ts notWrittenGone, person.merged, witness.noMarriage, cite.notCarried, asksToDecide, goneRemovedN, goneKeptN · app:42743a55 src/ui/research-changes-ui.ts nwAppRecordRow · strings.ts sync.nw.app.unreadable, app.tooLarge, typeList, typeView · research:9e415881, 1d553cdc src/core/apprecords.ts notWritten app.unreadable, app.tooLarge -->
-<!-- zdroj: app:1e10a1dd src/ui/research-sync-ui.ts:1985-2005 (SYNC_NW_CODES_FEATURE, notTakenToast, nothingTakenToast), :2849 notTakenTitle · src/ui/research-changes-ui.ts nwReason, NW_TODAY_WHY · strings.ts sync.notTakenToast, notTakenTitle, nw.*, nwUnknown, nothingTakenToast · research:355df0a5 src/core/sync.ts notWritten codes, skipped codes, /status sends[].notWritten (nejvýš 50) · ZADANI_VYZKUM_hlavni-citace.md V4, V5 · spec 095 K3.4 · event.retracted: app:bcf456ee strings.ts sync.nw.event.retracted (notWritten i skipped), src/ui/research-changes-ui.ts nwRowParts more (cites) · research:4a5887dc src/core/sync.ts retractedDiff (code event.retracted: fact.uncite, fact.main, fact.cite s cites, fact.note, fact.detail, fact.confirm), cli/ui.ts + cs/de/pl.json ui.sync.do.event.retracted · prace/1115-vyzkum-095-retract -->
+<!-- zdroj: app:1e10a1dd src/ui/research-sync-ui.ts:1985-2005 (SYNC_NW_CODES_FEATURE, notTakenToast, nothingTakenToast), :2849 notTakenTitle · src/ui/research-changes-ui.ts nwReason, NW_TODAY_WHY · strings.ts sync.notTakenToast, notTakenTitle, nw.*, nwUnknown, nothingTakenToast · research:355df0a5 src/core/sync.ts notWritten codes, skipped codes, /status sends[].notWritten (nejvýš 50) · ZADANI_VYZKUM_hlavni-citace.md V4, V5 · spec 095 K3.4 · event.retracted: app:bcf456ee strings.ts sync.nw.event.retracted (notWritten i skipped), src/ui/research-changes-ui.ts nwRowParts more (cites) · research:4a5887dc src/core/sync.ts retractedDiff (code event.retracted: fact.uncite, fact.main, fact.cite s cites, fact.note, fact.detail, fact.confirm), cli/ui.ts + cs/de/pl.json ui.sync.do.event.retracted · prace/1115-vyzkum-095-retract · app:abfaf2ea -->
 
 <a id="S2.6"></a>
 ## S2.6 Osoba odebraná v aplikaci

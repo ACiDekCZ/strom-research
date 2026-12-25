@@ -684,10 +684,10 @@ konci. Všechny mají definice ve všech čtyřech jazycích.
 
 | Jazyk | Termín | Definice |
 |---|---|---|
-| cs | údaj doložený záznamem | Údaj ve stavu Doložené nebo Pravděpodobné, který cituje pramen jiný než rodokmen, rodinnou paměť nebo vlastní text. Úprava z aplikace ho nepřepíše. |
-| en | fact a record proves (`ui.sync.edits`) | A fact in the state Proven or Probable that cites a source other than a family tree, family memory or the author's own text. An edit from the app does not overwrite it. |
-| de | Angabe, die ein Eintrag belegt (`ui.sync.edits`) | Eine Angabe im Zustand Belegt oder Wahrscheinlich, die eine andere Quelle zitiert als einen Stammbaum, die Familienüberlieferung oder einen eigenen Text. Eine Änderung aus der App überschreibt sie nicht. |
-| pl | dane potwierdzone aktem (`ui.sync.edits`) | Dana w stanie Udokumentowane lub Prawdopodobne, która cytuje źródło inne niż drzewo genealogiczne, pamięć rodzinna lub własny tekst. Zmiana z aplikacji jej nie nadpisuje. |
+| cs | údaj doložený záznamem | Údaj ve stavu Doložené nebo Pravděpodobné, který cituje pramen jiný než rodokmen, rodinnou paměť nebo vlastní text. Úprava z aplikace ho do výzkumu 1.46.0 nepřepíše (vznikne rozpor); v novějším platí a původní údaj zůstane odložený s pramenem. |
+| en | fact a record proves (`ui.sync.edits`) | A fact in the state Proven or Probable that cites a source other than a family tree, family memory or the author's own text. Up to research 1.46.0 an edit from the app does not overwrite it (it becomes a conflict); in a newer one the edit holds and the original fact stays set aside with its source. |
+| de | Angabe, die ein Eintrag belegt (`ui.sync.edits`) | Eine Angabe im Zustand Belegt oder Wahrscheinlich, die eine andere Quelle zitiert als einen Stammbaum, die Familienüberlieferung oder einen eigenen Text. Bis Forschung 1.46.0 überschreibt eine Änderung aus der App sie nicht (es entsteht ein Widerspruch); in einer neueren gilt die Änderung, und die ursprüngliche Angabe bleibt mit ihrer Quelle zurückgelegt. |
+| pl | dane potwierdzone aktem (`ui.sync.edits`) | Dana w stanie Udokumentowane lub Prawdopodobne, która cytuje źródło inne niż drzewo genealogiczne, pamięć rodzinna lub własny tekst. Do badania 1.46.0 zmiana z aplikacji jej nie nadpisuje (powstaje sprzeczność); w nowszym zmiana obowiązuje, a pierwotna dana pozostaje odłożona ze swoim źródłem. |
 
 - **Genealogicky:** údaj podložený pramenem (původním nebo odvozeným), ne jen cizím rodokmenem nebo vzpomínkou.
 - **Čísla:** [R5.2](cs/R5-conflicts.md#R5.2), R5.2.1
@@ -1706,6 +1706,18 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 
 - **Čísla:** [A9.9](cs/A9-using-the-app.md#A9.9), A9.9.1, A9.9.2, A9.9.3, A9.9.4, A7.7, A7.9
 
+<a id="slideshow"></a>
+### Průlet stromem
+
+| Jazyk | Termín | Definice |
+|---|---|---|
+| cs | Průlet stromem (TV) · Průlet po domech (TV) · Promítání fotek (TV) · Promítat | Promítání osob, domů nebo fotek na celou obrazovku, jedna zastávka po druhé, samo nebo na klik. Strom ani seznamy nemění. |
+| en | Tree slideshow (TV) · House slideshow (TV) · Photo slideshow (TV) · Slideshow | People, houses or photos shown on the full screen, one stop after another, by itself or on click. It changes neither the tree nor the lists. |
+| de | Diashow durch den Stammbaum (TV) · Diashow der Häuser (TV) · Foto-Diashow (TV) · Diashow | Personen, Häuser oder Fotos im Vollbild, eine Station nach der anderen, von selbst oder per Klick. Stammbaum und Listen ändert sie nicht. |
+| pl | Przelot przez drzewo (TV) · Przelot po domach (TV) · Pokaz zdjęć (TV) · Pokaz slajdów | Osoby, domy lub zdjęcia na pełnym ekranie, jeden przystanek po drugim, samoczynnie albo na kliknięcie. Nie zmienia drzewa ani list. |
+
+- **Čísla:** [A6.9](cs/A6-views.md#A6.9), A11.13, A3.5.7, A9.9.1
+
 <a id="family-line"></a>
 ### Rod
 
@@ -1748,12 +1760,12 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 
 | Jazyk | Termín | Definice |
 |---|---|---|
-| cs | Roztřídit agentem… (app) · `strom material sort` | Agent výzkumu navrhne k souborům titulek, datum, druh a vazby s důvodem. Nic se nezapíše, dokud člověk návrh nepřijme; titulky a vazby od člověka agent nemění. |
-| en | Sort with the agent… (app) · `strom material sort` | The research's agent proposes a title, date, kind and links for files, with a reason. Nothing is written until a person accepts the proposal; the agent does not change titles and links set by a person. |
-| de | Mit dem Agenten sortieren… (app) · `strom material sort` | Der Agent der Forschung schlägt zu Dateien Titel, Datum, Art und Verknüpfungen mit Begründung vor. Nichts wird geschrieben, bevor ein Mensch den Vorschlag annimmt; Titel und Verknüpfungen von Menschen ändert der Agent nicht. |
-| pl | Uporządkuj agentem… (app) · `strom material sort` | Agent badania proponuje dla plików tytuł, datę, rodzaj i połączenia z uzasadnieniem. Nic się nie zapisze, dopóki człowiek nie przyjmie propozycji; tytułów i połączeń nadanych przez człowieka agent nie zmienia. |
+| cs | Zpracovat agentem… · dřív Roztřídit agentem… (app) · `strom material sort` | Agent výzkumu navrhne k souborům titulek, datum, druh a vazby s důvodem. Nic se nezapíše, dokud člověk návrh nepřijme; titulky a vazby od člověka agent nemění. |
+| en | Process with the agent… · earlier Sort with the agent… (app) · `strom material sort` | The research's agent proposes a title, date, kind and links for files, with a reason. Nothing is written until a person accepts the proposal; the agent does not change titles and links set by a person. |
+| de | Mit dem Agenten verarbeiten… · früher Mit dem Agenten sortieren… (app) · `strom material sort` | Der Agent der Forschung schlägt zu Dateien Titel, Datum, Art und Verknüpfungen mit Begründung vor. Nichts wird geschrieben, bevor ein Mensch den Vorschlag annimmt; Titel und Verknüpfungen von Menschen ändert der Agent nicht. |
+| pl | Przetwórz agentem… · dawniej Uporządkuj agentem… (app) · `strom material sort` | Agent badania proponuje dla plików tytuł, datę, rodzaj i połączenia z uzasadnieniem. Nic się nie zapisze, dopóki człowiek nie przyjmie propozycji; tytułów i połączeń nadanych przez człowieka agent nie zmienia. |
 
-- **Čísla:** [A3.5.8](cs/A3-evidence-in-the-app.md#A3.5.8), A3.5.10–A3.5.13, R11.5.3, R11.5.5, S4.4.13
+- **Čísla:** [A3.5.8](cs/A3-evidence-in-the-app.md#A3.5.8), A3.5.10–A3.5.13, R11.5.3, R11.5.5, S4.4.11, S4.4.13
 
 <a id="census-records"></a>
 ### Sčítání lidu
@@ -1801,7 +1813,7 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 | de | Personenliste · fest · automatisch · Arbeitsliste | Ausgewählte Personen des Stammbaums unter einem Namen. Eine feste Liste hält ihre Personen und ändert sich von Hand; eine automatische Liste ist eine gespeicherte Regel (Stamm, Vorfahren, Nachkommen, Forschungslinie, Tabellenfilter, im Zeitraum hinzugefügt), deren Personen jedes Mal neu berechnet werden; eine Arbeitsliste ist eine feste Liste mit Abhaken des Erledigten. Sie dient als Umfang der Tabelle und im Export. |
 | pl | Lista osób · stała · automatyczna · robocza | Wybrane osoby drzewa pod jedną nazwą. Lista stała trzyma swoje osoby i zmienia się ręcznie; automatyczna to zapisana reguła (ród, przodkowie, potomkowie, linia badania, filtr tabeli, dodane w okresie), której osoby są za każdym razem wyliczane na nowo; robocza to lista stała z odhaczaniem gotowych. Służy jako zakres tabeli i w eksporcie. |
 
-- **Čísla:** [A11](cs/A11-lists-of-people.md), A11.1, A11.2, A11.3, A11.4, A11.5, A11.6, A11.7, A11.8, A11.9, A11.10, A11.11, A11.12, A6.7.19, S2.2.4, S5.18
+- **Čísla:** [A11](cs/A11-lists-of-people.md), A11.1, A11.2, A11.3, A11.4, A11.5, A11.6, A11.7, A11.8, A11.9, A11.10, A11.11, A11.12, A11.13, A6.7.19, S2.2.4, S5.18
 
 <a id="list-with-highlights"></a>
 ### Seznam s upozorněním
@@ -2096,10 +2108,10 @@ Pojmy aplikace a jejího spojení s výzkumem, v abecedním pořadí.
 
 | Jazyk | Termín | Definice |
 |---|---|---|
-| cs | Třídit agentem bez ptaní (app) · `sort.confirm no` | Nastavení výzkumu, se kterým třídění materiálu agentem neříká cenu před každým tříděním; spustí se dál jen na požádání. Zapnout ho jde v terminálu výzkumu, nebo po potvrzení v aplikaci na počítači s výzkumem; vypnout i v aplikaci. |
-| en | Sort with the agent without asking (app) · `sort.confirm no` | A setting of the research with which sorting material with the agent does not say the cost before each sorting; it still starts only when asked. It can be switched on in the research terminal, or after a confirmation in the app on the computer with the research; switched off in the app too. |
-| de | Mit dem Agenten sortieren ohne Nachfrage (app) · `sort.confirm no` | Eine Einstellung der Forschung, mit der das Sortieren von Material mit dem Agenten die Kosten nicht vor jedem Sortieren nennt; es startet weiterhin nur auf Anforderung. Einschalten lässt es sich im Terminal der Forschung oder nach einer Bestätigung in der App auf dem Computer mit der Forschung; ausschalten auch in der App. |
-| pl | Porządkowanie agentem bez pytania (app) · `sort.confirm no` | Ustawienie badania, z którym porządkowanie materiałów agentem nie podaje kosztu przed każdym porządkowaniem; nadal startuje tylko na żądanie. Włączyć je można w terminalu badania albo po potwierdzeniu w aplikacji na komputerze z badaniem; wyłączyć także w aplikacji. |
+| cs | Třídit agentem bez ptaní · nově vypnuté Před ručním spuštěním uvést cenu (app) · `sort.confirm no` | Nastavení výzkumu, se kterým třídění materiálu agentem neříká cenu před každým tříděním; spustí se dál jen na požádání. Zapnout ho jde v terminálu výzkumu, nebo po potvrzení v aplikaci na počítači s výzkumem; vypnout i v aplikaci. |
+| en | Sort with the agent without asking · now State the cost before a manual start switched off (app) · `sort.confirm no` | A setting of the research with which sorting material with the agent does not say the cost before each sorting; it still starts only when asked. It can be switched on in the research terminal, or after a confirmation in the app on the computer with the research; switched off in the app too. |
+| de | Mit dem Agenten sortieren ohne Nachfrage · neu ausgeschaltetes Kosten vor manuellem Start nennen (app) · `sort.confirm no` | Eine Einstellung der Forschung, mit der das Sortieren von Material mit dem Agenten die Kosten nicht vor jedem Sortieren nennt; es startet weiterhin nur auf Anforderung. Einschalten lässt es sich im Terminal der Forschung oder nach einer Bestätigung in der App auf dem Computer mit der Forschung; ausschalten auch in der App. |
+| pl | Porządkowanie agentem bez pytania · teraz wyłączone Podać koszt przed ręcznym uruchomieniem (app) · `sort.confirm no` | Ustawienie badania, z którym porządkowanie materiałów agentem nie podaje kosztu przed każdym porządkowaniem; nadal startuje tylko na żądanie. Włączyć je można w terminalu badania albo po potwierdzeniu w aplikacji na komputerze z badaniem; wyłączyć także w aplikacji. |
 
 - **Čísla:** [S4.4.13](cs/S4-research-from-the-app.md#S4.4.13), R11.5.3, A3.5.8
 

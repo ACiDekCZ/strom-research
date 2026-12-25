@@ -40,7 +40,7 @@ a sharper crop is for and why two readers read is explained in [R8.10](#R8.10).
 > the excerpt of the entry beside the transcript at the source ([A3.3](A3-evidence-in-the-app.md#A3.3)). A transcript
 > checked by a person can be marked **Transcription verified** ([A3.1.1](A3-evidence-in-the-app.md#A3.1.1); how the
 > research counts it: [R3.5.1](R3-verification-and-citation.md#R3.5.1)). A wrong fact can be corrected in the app;
-> an edit of a fact backed by a record becomes a conflict ([S2](S2-edits-from-the-app.md)).
+> what happens to an edit of a fact backed by a record is said in [R5.2](R5-conflicts.md#R5.2).
 > A research transcription a person checked against the entry can be confirmed with **Confirm transcription**
 > ([A3.1.3](A3-evidence-in-the-app.md#A3.1.3)).
 > Reading by a model is only a proposal: a transcription a person wrote or confirmed is changed by nobody but a
@@ -220,7 +220,23 @@ question and writes only its report.
     only the user's settings without hooks, the Codex reader treats the folder as untrusted, OpenCode works without
     the project's settings, Grok without hooks and MCP servers of other agents. A model starting with `-` is refused.
     A reader writes its draft in its own room and it is moved into the research as a copy, never through a link.
+- **A research newer than 1.46.0: the second reader.** The blind second reading
+  ([R3.5](R3-verification-and-citation.md#R3.5)) can be done by another agent or model than the first. The default is
+  off:
+  - `always`: every entry a fact is written from is read a second time; `smart`: only in doubt, that is when the fact
+    has a mark of uncertainty or an unreadable spot, a name is less than 80% certain, the fact conflicts with the tree,
+    or the entry adds parents to a person already in the tree;
+  - `smart` saves readings, but does not catch an error the first reader was sure of;
+  - strom compares both readings. It shows a difference to be written down as a conflict ([R5](R5-conflicts.md)). An
+    image two agents have already read and an image without a find are not read again;
+  - when the second reader cannot read (a limit, the sign-in, not installed, a refused model), the first one reads and
+    strom says so. A refused model is tried again after an hour at the earliest;
+  - only a person may turn it on or change it, because it uses the subscription or credit of the second agent; anybody
+    may turn it off. The choice is in the settings on the computer, not in the research folder;
+  - terminal: `strom agents second [off|smart|always] --with <agent>`, `--model`, `--effort`, `--verify mode|always`,
+    `--for-tree`, `--clear-tree`. The app: [S4.4.17](S4-research-from-the-app.md#S4.4.17).
 
+<!-- zdroj: research:94e3711c src/commands/agents.ts second, src/commands/read.ts, commity 5949b542, 78c49596, 1ab9878f, 59d56555 · strom help agents second -->
 <!-- zdroj: research:1f7423ff src/core/relay.ts (RELAY_ENV STROM_READER_RELAY, .strom/relay/<sezení>, příkazy čtenářů, JSON soubor bez shellu, výstup a kód, bez --args-file, --tree, --home, --trees, --shared, STROM_TREE), src/core/sandbox.ts, src/commands/read.ts (bez relé odmítnutí s celým příkazem), src/brief WITHOUT_READERS · research:02097734 src/commands/readers.ts readerDesk (soukromá složka, vyprázdněná), src/core/reader.ts readerSettings (Claude Code bez hooků, Codex nedůvěřovaná složka, OpenCode bez projektu, Grok bez cizích hooků a MCP), model „-“ odmítnut, koncept přes kopii -->
 
 <!-- zdroj: research:src/core/reader.ts:1-9 · src/commands/read.ts:1-4, :183-200, :226, :304-309, :514-523 · src/commands/readers.ts:73-81 readerDesk, :128 refuseReadersInArchive · src/core/reader.ts:307-313 readerSettings · src/agents/profiles.ts:5, :147 · src/core/config.ts:314 agent.addons · assets/method/reading.md:51-68 -->
@@ -366,7 +382,12 @@ A reader writes its report as it goes, after each image, not at the end. For eac
 - **Why:** the main agent keeps in its context only what the readers found, not images or whole reports.
 - **Controls:** terminal: `strom readings`.
 - **Since:** research 1.0.0; `strom readings` 1.14.0
+- **A research newer than 1.46.0:** `strom readings` says the agent, the model and the thoroughness of each reading;
+  where that is not recorded, an unknown reader. `--once`, `--only-agent` and `--only-model` find images only one
+  reader read. With the second reader on ([R8.3](#R8.3)), `strom readings again` makes tasks for a second reading from
+  them, at most 8 entries in a task; `--dry-run` only shows what would be made.
 
+<!-- zdroj: research:94e3711c strom help readings, readings again -->
 <!-- zdroj: research:src/commands/read.ts:641-689 · src/commands/readings.ts:467-478 · assets/method/reading.md:57-67 · src/core/reader.ts:1-3 -->
 
 <a id="R8.4"></a>

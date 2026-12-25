@@ -459,6 +459,9 @@ výzkumu.
   **Druh**, **Datum**, **Osoby**, **Pramen**, u archivu **Ve stromu**, **Použito**) a **Vzestupně** / **Sestupně**.
   Klik na záhlaví Seznamu mění totéž řazení. Řazení se pamatuje na tomto zařízení. Na tabletu a v okně do 1024 px je
   v **Filtry**.
+- **Aplikace novější než 3.41.0:** filtr **Seznam** ukáže soubory jednoho seznamu materiálů v jeho pořadí
+  ([A11.13](A11-lists-of-people.md#A11.13)). Pořadí jde měnit tažením nebo Alt+šipkami (na dotyku ne); filtr se
+  nepamatuje.
 - **Ovládání:** viz [A3.5](#A3.5); výběr souborů: **Vybrat**, Ctrl/Cmd+A vybere, co filtry ukazují.
 - **Platí od:** aplikace 3.30.0
 - **Od aplikace 3.31.0:** na telefonu se okno otevírá i z **Více → Pro rodinu**: první řádek **Materiály** s počtem
@@ -624,7 +627,7 @@ najednou.
 - Filtry s počty: **Bez titulku**, **Bez pramene**, vedle archivu **Ve stromu** a **Jen v archivu**.
 - **Projít (N)** otevře prohlížeč s poli prvního souboru: Enter nebo → uloží a jde na další, ← zpět, **Přeskočit**,
   Esc skončí; P připojí, S vytvoří pramen. Na telefonu se soubory přepínají tažením.
-- Výběr: **Projít**, **Připojit k…**, **Titulek…**, **Druh…**, **Datum…**; pod ⋯ **Odstranit ze stromu…**,
+- Výběr: **Projít**, **Promítat** (aplikace novější než 3.41.0, [A6.9](A6-views.md#A6.9)), **Připojit k…**, **Titulek…**, **Druh…**, **Datum…**; pod ⋯ **Odstranit ze stromu…**,
   **Odebrat osobu…** a vedle archivu **Přiřadit k osobě…** a **Skrýt…**.
 - **Titulek…** umí **Přidat číslo podle pořadí v dávce**, s náhledem. **Druh…** a **Datum…** soubory, které hodnotu
   už mají, vynechají, pokud se nezaškrtne přepsání.
@@ -665,6 +668,21 @@ najednou.
   zdrojů pramene, souborů, které agent minule nezařadil, a textových a datových souborů; ručně vybrané soubory jdou
   všechny ([A3.5.11](#A3.5.11)).
 - Pruh třídění je jeden nad celým archivem ([A3.5.10](#A3.5.10)); dávka se třídí z jejího ⋯.
+- **Aplikace novější než 3.41.0 (výzkum novější než 1.46.0):** nabídka se jmenuje **Zpracovat agentem…**, tlačítko
+  dialogu **Zpracovat agentem** a pruh píše „Agent zpracovává · k z n“. Jeden běh umí i rámečky na fotkách. Se starším
+  výzkumem platí názvy a chování popsané výše.
+  - **Co má agent udělat:** **Titulek, datum, zařazení** (titulek, datum, druh, osoby, událost, pramen a dům) a
+    **Osoby a domy na fotkách** (rámečky hlav a domů; jména jen podle popisků a známých osob, ne podle podoby). Aspoň
+    jedna volba zůstává zapnutá; bez fotky ve výběru druhá nejde. Výchozí volba odpovídá nastavení výzkumu
+    ([S4.4.11](S4-research-from-the-app.md#S4.4.11)); **Příště stejně** ji do něj uloží.
+  - **Návrh agenta** ukáže u souboru i rámečky a **Dům: …**. Titulek, datum, každou vazbu i rámečky jde z návrhu
+    odebrat (×) a znovu **Vrátit**. Klik na náhled fotku zvětší: ‹ › na další řádek, **Jen nejisté**, **Odebrat
+    rámeček**, **Zpět na seznam**. Patička řekne, co se zapíše; odebrané části se nezapíšou.
+  - **Přijmout** zapíše všechno u souboru jedním zápisem a **Zpět** i **Vrátit** ho celý vrátí. Nejistý rámeček
+    zůstane na fotce jako návrh; jistý rámeček s nejistým jménem se potvrdí beze jména. Když rámečky fotky mezitím
+    někdo změnil, z toho souboru se nezapíše nic a řádek řekne proč.
+  - Titulky, data, vazby a rámečky potvrzené člověkem agent nemění.
+  - Rámečky navržené mimo zpracování ohlásí pruh „Rámečky k potvrzení: N fotek“ s **Vyřídit**.
 - **Hranice:**
   - jen u výzkumu 1.35.0 a novějšího, který má agenta, a jen když výzkum běží; u Archivu Stromu a u výzkumu, který
     čeká na agenta, není nabídka vůbec;
@@ -679,7 +697,7 @@ najednou.
   nebo v terminálu, [S4.4.13](S4-research-from-the-app.md#S4.4.13)) dialog cenu před tříděním neříká. Třídění se dál spustí jen
   tlačítkem v dialogu; štítek AI a počet souborů zůstanou.
 
-<!-- zdroj: app:9752aead (jeden pruh nad archivem, pruhy dávek a nabídka nad vším pryč, dávka z ⋯), 2fbab382 src/material-sort.ts sortNext, 1047b9d6 (běh do 1 500 souborů, bez material.sortRun jedna dávka) · app:1affd46e, d5b6ef8e src/ui/material-sort-ui.ts (odeslání jen klikem v dialogu), src/materials.ts SORT_MAX_FILES=50, SORT_MAX_TEXT=2000 · src/ui/materials-window.ts materialSortGate (sel-sort) · src/ui/batch-ui.ts doneSort · app:2a6dd268 pramen z výzkumu s REFN S… · strings.ts materials.agentSort.* (will, keep, privacy, cost, tooMany, errLimit, errQueue, errNotReady, offRun, phone, write, useProposal, undoRow) · research:87376d11 POST /material/sort, cc709045 material.sort jen s agentem · app:32f1e29f src/ui/material-sort-ui.ts (counted jen s job.filesDone: run k z n, progressbar aria-valuenow; jinak runFiles, is-indeterminate; runNote), strings.ts agentSort.queued, run, runFiles, runNote · app:30688d6b src/materials.ts parseSortUnproposed, material-sort-ui.ts (unassigned && !p → unproposed[why], said na jednom řádku s title), strings.ts agentSort.unproposed.* · research:ae866bb7 filesDone, unproposed, čtení textu · app:8a8131be src/material-sort.ts sortNeedy, sortWholeOffered (narrowed, remembered, jedna dávka se stejným počtem), materials-window.ts sortWholeClosed, strings.ts agentSort.stripWhole, closeWhole · app:a947b426 sortCandidates (dávka, filtr, celé okno: jen bez titulku nebo osoby; výběr vše) · 3.32.0: app:7674ee44 src/ui/material-sort-ui.ts (sort.confirm no: bez věty o ceně) · dirigent:spec/102 U8 -->
+<!-- zdroj: app:9752aead (jeden pruh nad archivem, pruhy dávek a nabídka nad vším pryč, dávka z ⋯), 2fbab382 src/material-sort.ts sortNext, 1047b9d6 (běh do 1 500 souborů, bez material.sortRun jedna dávka) · app:1affd46e, d5b6ef8e src/ui/material-sort-ui.ts (odeslání jen klikem v dialogu), src/materials.ts SORT_MAX_FILES=50, SORT_MAX_TEXT=2000 · src/ui/materials-window.ts materialSortGate (sel-sort) · src/ui/batch-ui.ts doneSort · app:2a6dd268 pramen z výzkumu s REFN S… · strings.ts materials.agentSort.* (will, keep, privacy, cost, tooMany, errLimit, errQueue, errNotReady, offRun, phone, write, useProposal, undoRow) · research:87376d11 POST /material/sort, cc709045 material.sort jen s agentem · app:32f1e29f src/ui/material-sort-ui.ts (counted jen s job.filesDone: run k z n, progressbar aria-valuenow; jinak runFiles, is-indeterminate; runNote), strings.ts agentSort.queued, run, runFiles, runNote · app:30688d6b src/materials.ts parseSortUnproposed, material-sort-ui.ts (unassigned && !p → unproposed[why], said na jednom řádku s title), strings.ts agentSort.unproposed.* · research:ae866bb7 filesDone, unproposed, čtení textu · app:8a8131be src/material-sort.ts sortNeedy, sortWholeOffered (narrowed, remembered, jedna dávka se stejným počtem), materials-window.ts sortWholeClosed, strings.ts agentSort.stripWhole, closeWhole · app:a947b426 sortCandidates (dávka, filtr, celé okno: jen bez titulku nebo osoby; výběr vše) · 3.32.0: app:7674ee44 src/ui/material-sort-ui.ts (sort.confirm no: bez věty o ceně) · dirigent:spec/102 U8 · app:e202b83c, 7d2da946, 71bfb669, a0d48ff1, 2c240764, 3adc418f · research:f07d1fb2 · dirigent:spec/199 -->
 
 <a id="A3.5.9"></a>
 ### A3.5.9 Netýká se rodiny
@@ -740,6 +758,9 @@ ukazuje jen část; pod dávkami pruhy nejsou.
   - když výzkum neběží, je pruh vypnutý a řekne proč;
   - výzkum bez běhů po dávkách nabídne **Roztřídit dalších 50…** s „Agent vezme naráz nejvýš 50 souborů. Po dávkách
     třídí novější verze výzkumu.“
+- **Aplikace novější než 3.41.0 (výzkum novější než 1.46.0):** místo **Roztřídit další (N)…** stojí **Zpracovat další
+  (N)…** a místo „Agent třídí“ „Agent zpracovává“. Konec návrhu počítá i rámečky („… · rámečků f“) a nabídne **Kdo je
+  na fotkách?** s počtem hlav beze jména ([A3.5.20](#A3.5.20)).
 - **Ovládání:** okno **Materiály** → pruh třídění; ⋯ dávky → **Roztřídit agentem…**; okno **Návrh agenta**.
 - **Platí od:** aplikace 3.30.0, výzkum 1.35.0
 - **Od aplikace 3.33.0:**
@@ -777,10 +798,13 @@ po nejvýš 50.
   - výzkum bez běhů po dávkách vezme jednu dávku (50 souborů);
   - zdroj pramene pozná aplikace jen podle výzkumu. Kopie a soubory, které agent nezařadil, říká výzkum; když to
     neumí, pozná kopie podle obsahu souborů, které zná, a nezařazené podle návrhů, které si pamatuje.
+- **Aplikace novější než 3.41.0 (výzkum novější než 1.46.0):** dlaždice jsou pod nadpisem **Co zpracovat** a přibyla
+  **Fotky bez rámečků**: fotky, na kterých ještě nikdo osoby a domy nehledal. U souboru, který titulek a zařazení už
+  má, se doplní jen rámečky. Volba v ⋯ souboru je **Nezpracovávat** / **Znovu zpracovávat**.
 - **Ovládání:** okno **Materiály**: pruh třídění, výběr, ⋯ dávky → dialog **Roztřídit agentem**.
 - **Platí od:** aplikace 3.30.0, výzkum 1.35.0
 
-<!-- zdroj: app:1047b9d6 src/ui/material-sort-ui.ts openSortDialog (base: selection | batch | all, 'first' nad SORT_MANY_BATCHES=10, plan, planOne, costBig, overRun, goRun, selWarn, drawLeft s details), src/material-sort.ts SORT_MAX_BATCHES=30, sortRunBatches · app:2fbab382 src/material-sort.ts sortNext (obrázky a PDF první, text poslední jen s withText, dávka a složka, výběr vše bez skrytých; kopie, zdroje, left jen mimo výběr), sortIsText, sortCopyOf (material.sameAs, jinak otisk), sortLeftMap (material.left, jinak paměť aplikace) · strings.ts materials.agentSort.scopeLegend, scopeAll, scopeSel, scopeBatch, scopeFirst, scopeFirstSub, leftCopies, leftText, leftSources, leftLeft, showLeft, details, withText, withTextHint -->
+<!-- zdroj: app:1047b9d6 src/ui/material-sort-ui.ts openSortDialog (base: selection | batch | all, 'first' nad SORT_MANY_BATCHES=10, plan, planOne, costBig, overRun, goRun, selWarn, drawLeft s details), src/material-sort.ts SORT_MAX_BATCHES=30, sortRunBatches · app:2fbab382 src/material-sort.ts sortNext (obrázky a PDF první, text poslední jen s withText, dávka a složka, výběr vše bez skrytých; kopie, zdroje, left jen mimo výběr), sortIsText, sortCopyOf (material.sameAs, jinak otisk), sortLeftMap (material.left, jinak paměť aplikace) · strings.ts materials.agentSort.scopeLegend, scopeAll, scopeSel, scopeBatch, scopeFirst, scopeFirstSub, leftCopies, leftText, leftSources, leftLeft, showLeft, details, withText, withTextHint · app:e202b83c src/material-sort.ts sortFramesNeedy, sortOnlyFrames -->
 
 <a id="A3.5.12"></a>
 ### A3.5.12 Běh po dávkách
@@ -865,12 +889,16 @@ je zařazený přes pramen.
 - Soubory a složky přetažené na okno ukážou „Pustit sem: přidat do materiálů“ a otevřou průvodce s nimi. Nic se
   nepošle bez potvrzení v průvodci.
 - Dávka přidaná při otevřeném okně se ohlásí v pruhu třídění ([A3.5.10](#A3.5.10)) a seznam se načte znovu.
+- **Aplikace novější než 3.41.0 (výzkum novější než 1.46.0):** krok odeslání řekne, co bude po nahrání („**Po
+  nahrání:** …“): soubory počkají v Materiálech, nebo je agent hned zpracuje. **Změnit pro tuto dávku** platí jen pro
+  ni; **Příště stejně** volbu uloží do nastavení výzkumu, jakmile se dávka uzavře (na zařízení tato volba není). V
+  Archivu Stromu a u výzkumu bez agenta řádek není.
 - **Hranice:** jen u výzkumu, který přijímá dávky, a u stromu, který jde měnit; strom bez výzkumu tlačítko nemá. Na
   telefonu nejde přetahovat; **Přidat materiály…** a **Kde soubory jsou** jsou tam v ⋯ záhlaví.
 - **Ovládání:** okno **Materiály** → **Přidat materiály…**; přetažení souborů nebo složek na okno.
 - **Platí od:** aplikace 3.30.0
 
-<!-- zdroj: app:17585b94 src/ui/materials-window.ts mwAddMaterials (showBatchDialog), mwWireDrop (ne na telefonu), mwFillHeadMenu (telefon: add, where), materialsBatchAdded · src/ui/materials-ui.ts materialsAddOffered (windowAddOffered: model archive, batchAvailable, ne jen ke čtení) · strings.ts materials.addMaterials, dropTitleMaterials, dropSubMaterials, agentSort.stripAdded -->
+<!-- zdroj: app:17585b94 src/ui/materials-window.ts mwAddMaterials (showBatchDialog), mwWireDrop (ne na telefonu), mwFillHeadMenu (telefon: add, where), materialsBatchAdded · src/ui/materials-ui.ts materialsAddOffered (windowAddOffered: model archive, batchAvailable, ne jen ke čtení) · strings.ts materials.addMaterials, dropTitleMaterials, dropSubMaterials, agentSort.stripAdded · app:5124859e · research:f07d1fb2 (batch.what) -->
 
 <a id="A3.5.16"></a>
 ### A3.5.16 Smazat natrvalo
@@ -1014,6 +1042,25 @@ nepočítá.
 - **Platí od:** aplikace 3.33.0, výzkum 1.38.0
 
 <!-- zdroj: app:223a4272 src/material-sort.ts sortLeftIds (decided → why accepted | refused), sortLeftDecided, sortWrite researchId (soubor stromu s file, ne tree; osoby osoby a události), sortLeftMap (material.left, jinak paměť prohlížeče sortLeft) · src/ui/material-sort-ui.ts tell (POST …/decided jen s caps.decided a bridgeUp; Odmítnout refused, Vrátit open, přijetí accepted), bridgeWrite (/material/edit, /material/assign; researchPersonsOf), bridged (sledovaný strom: jen most, ne refused → notWritten), leftItems bez rozhodnutých · src/materials-overview.ts overviewItems (treePersons z rec.persons) · src/materials.ts MATERIAL_DECIDED_FEATURE material.decided, decideMaterialSort, LEFT_WHYS accepted, refused · src/ui/materials-window.ts sortDecided, drawnLeft (štítek hned po zavření návrhu) · strings.ts materials.agentSort.tagAccepted, tagRefused, notWritten · e2e/material-sort-147.spec.ts · research:c673ac14 src/core/material.ts leftBySorts, takenOver; src/core/live-sort.ts decided · research:src/commands/intake.ts (sha256 known), src/core/material.ts sameAs (SHA-256) · dirigent:spec/147 K1–K6 (K7 jen návrh), prace/1127-app-147-materialy, prace/1127-vyzkum-147-prijate -->
+
+<a id="A3.5.20"></a>
+### A3.5.20 Kdo je na fotkách
+
+Okno **Kdo je na fotkách** projde potvrzené rámečky osob, které nemají jméno, jednu hlavu po druhé. Jméno vždy vybere
+člověk; nic není předvybrané.
+
+- **Pořadí:** nejdřív fotky, na kterých hlav beze jména zbývá nejméně; na fotce zleva doprava. Přeskočené hlavy
+  přijdou znovu, až když jiné nezbývají.
+- **Koho nabídne:** **Možné jméno od agenta**, **Osoby u fotky bez rámečku**, **Naposledy vybrané** a hledání psaním.
+  **+ Nová osoba** je jen u fotky, kterou má samotný strom; poslední napsané slovo se vezme jako příjmení.
+- **Další volby:** přeskočit hlavu, **Přeskočit fotku** a **Není to osoba** (rámeček odebere).
+- **Zápis** jde po celých fotkách a **Zpět** vrátí celou fotku.
+- **Hranice:** jen když běží výzkum. Přeskočené hlavy a možná jména od agenta si pamatuje jen tento prohlížeč.
+- **Ovládání:** okno **Materiály**: řádek filtrů, ⋯ výběru, ⋯ dávky; konec návrhů ([A3.5.10](#A3.5.10)). Klávesy: 1–5
+  vybere nabídku, Enter potvrdí, → přeskočí, ← zpět, Esc konec.
+- **Platí od:** aplikace novější než 3.41.0 s výzkumem novějším než 1.46.0
+
+<!-- zdroj: app:6f3e067e, fc314dc2, b5071832 src/photo-who.ts (whoQueue, whoApply, WHO_KEEP_MAX 5000), src/ui/photo-who-ui.ts · app:3adc418f · dirigent:spec/199 §7 -->
 
 <a id="A3.6"></a>
 ## A3.6 Prameny osoby

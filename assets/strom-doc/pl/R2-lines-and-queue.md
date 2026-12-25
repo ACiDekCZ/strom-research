@@ -197,7 +197,7 @@ Zadania nie bierze się, dopóki:
 - brakuje skanów księgi, którą ma czytać, i czeka się na decyzję, jak je zdobyć;
 - archiwum, z którego czyta, jest chwilowo niedostępne;
 - jest poza liniami z wyborem **nigdy** ([R2.3](#R2.3));
-- zmiana w drzewie oznaczyła je do ponownej oceny, a człowiek jeszcze nie zdecydował ([R2.2.5](#R2.2.5)); zadanie
+- zmiana w drzewie oznaczyła je do ponownej oceny, a decyzji jeszcze nie ma ([R2.2.5](#R2.2.5)); zadanie
   człowieka zostaje w kolejce.
 
 Materiały (zadanie typu materiały) i zadanie rozpoczęte nie czekają nigdy.
@@ -234,7 +234,7 @@ tej samej księgi. Skany są już pobrane, a agent czyta je z dysku.
 
 Zadanie powstaje z tego, co drzewo wiedziało w dniu jego utworzenia. Gdy drzewo potem się zmieni, strom sam, za darmo
 i bez agenta oznaczy otwarte zadania, których zmiana dotyczy, jako „do ponownej oceny”, z powodem. Oznaczone zadanie
-czeka poza kolejką, dopóki człowiek go nie zachowa, nie porzuci albo nie przyjmie propozycji agenta. Zbędna sesja się
+czeka poza kolejką, dopóki nie rozstrzygnie o nim agent albo człowiek (**Kto rozstrzyga** niżej). Zbędna sesja się
 tak nie uruchomi.
 
 | Zmiana w drzewie | Które otwarte zadania oznaczy | Powód przy zadaniu |
@@ -258,30 +258,46 @@ tak nie uruchomi.
   - **zadania człowieka** (polecenie człowieka, materiały, wysłany wniosek) dostają oznaczenie, ale zostają w kolejce
     na swoim miejscu. Porzuca się je i scala tylko pojedynczo, nigdy hurtem według propozycji;
   - **zachowane** zadanie traci oznaczenie i ta sama zmiana już go ponownie nie oznaczy; inna zmiana tak;
-  - **porzucone** zadanie nosi powód według ostatniej zmiany; porzucił je człowiek. Jeśli hipoteza, z powodu której
+  - **porzucone** zadanie nosi powód według ostatniej zmiany; jeśli porzucił je agent, także powód agenta. Jeśli hipoteza, z powodu której
     zostało porzucone, zostanie potem rozstrzygnięta inaczej (albo ponownie otwarta), porzucone zadanie dostanie
-    propozycję **przywrócić**;
+    propozycję **przywrócić**. Co porzucił agent, agent sam przywróci, jeśli nadal rozstrzyga; co porzucił człowiek,
+    to tylko zaproponuje;
   - każdą decyzję (także o kilku zadaniach naraz) można cofnąć w całości, dopóki zadania w międzyczasie się nie
     zmieniły.
 - **Ponowna ocena przez agenta:** `strom task review` tworzy jeden przebieg agenta nad oznaczonymi zadaniami bez
   propozycji i stawia go w kolejce na pierwszym miejscu; weźmie go `strom run`. Agent pracuje tylko na drzewie (żadne
-  archiwum, skany ani sieć) i tylko proponuje: zachować, przeformułować (nowa treść), porzucić albo scalić z innym
-  otwartym zadaniem, przy każdym jednym zdaniem dlaczego. Rozstrzyga człowiek. Jeden przebieg weźmie najwyżej
+  archiwum, skany ani sieć) i przy każdym zadaniu jednym zdaniem powie dlaczego: zachować, przeformułować (nowa
+  treść), porzucić albo scalić z innym otwartym zadaniem. Jeden przebieg weźmie najwyżej
   60 zadań, resztę następny. `--dry` poda, ile zadań, i szacunek minut pracy agenta, niczego nie zapisze; `--stop`
   odłoży czekający przebieg, rozpoczęty dobiegnie do końca, a gotowe propozycje zostaną.
+- **Kto rozstrzyga** (badanie nowsze niż 1.46.0): jeden wybór wspólny z hipotezami, **Kto rozstrzyga hipotezy i zadania
+  do ponownej oceny** ([R10.3.2](R10-people-and-hypotheses.md#R10.3.2)). Do badania 1.46.0 zawsze rozstrzyga człowiek.
+  - **Rozstrzyga AI** (domyślnie): co agent powie w przebiegu ponownej oceny, zostaje od razu wykonane. Zadanie wraca do
+    kolejki albo jest porzucone; rozstrzygnięcie jest oznaczone jako agenta, ma powód i czas, a człowiek może je cofnąć;
+  - **Rozstrzyga człowiek:** agent tylko proponuje, a propozycja czeka na człowieka;
+  - **zawsze człowiek,** także gdy rozstrzyga AI: zadanie człowieka i scalenie z zadaniem człowieka; zadanie, którego
+    agent nie jest pewny (powie to i czego); zadanie, przy którym człowiek cofnął rozstrzygnięcie agenta; zadanie, które
+    zmieniło się dopiero po rozpoczęciu przebiegu; przywrócenie zadania, które porzucił człowiek; oraz propozycje, które
+    już czekają, także po przełączeniu wyboru;
+  - rozstrzygnięcia człowieka agent nie zmienia, a poza przebiegiem ponownej oceny rozstrzygać nie może. W Archiwum Strom
+    nie rozstrzyga.
 - **Samo przed `strom run`:** gdy czekają co najmniej 3 oznaczone zadania bez propozycji, oznaczone od ostatniej
   ponownej oceny, i żadna ponowna ocena nie czeka ani nie trwa, `strom run` najpierw zakolejkuje ponowną ocenę: „T…:
-  3 zadania oznaczone przez zmianę w drzewie — najpierw ponowna ocena (tylko propozycje)”. Nie dotyczy przebiegu
+  3 zadania oznaczone przez zmianę w drzewie — najpierw ponowna ocena (tylko propozycje)” albo „…
+  decyduje agent”. Gdy rozstrzyga agent, wystarczy i 1 zadanie, gdy tylko kolejka nie ma czego wziąć. Zadanie, o którym
+  przebieg nic nie powiedział, dostanie jeszcze jeden przebieg, potem zostaje człowiekowi; przebieg zatrzymany przez
+  człowieka sam się ponownie nie zacznie. Nie dotyczy przebiegu
   z wybranymi zadaniami, linią, tylko dziejami albo tylko miejscami.
 - **W sesji:** brief zadania poda, co się zmieniło od jego utworzenia: rozstrzygnięte hipotezy, rozwiązane
   sprzeczności i dane jego osób potwierdzone źródłem znalezionym od tamtej pory (najwyżej 8 wierszy, najnowsze
   pierwsze). Agent tak zwróci zbędne zadanie bez pracy w archiwum.
-- **Obsługa:** terminal: `strom task list --review` (zadania, zmiany i propozycje), `strom task review` (przebieg
+- **Obsługa:** terminal: `strom task list --review` (zadania, zmiany, propozycje i co rozstrzygnął agent), `strom task review` (przebieg
   agenta, `--dry`, `--stop`), `--keep T…`, `--drop T…`, `--apply [T…]` (według propozycji; bez numerów wszystkie
   z propozycją), `--undo <id>` (id wypisuje każda decyzja); menu **Co czeka** → **Zadania do ponownej oceny**.
   Aplikacja: [R6.3.6](R6-awaiting-action.md#R6.3.6).
-- **Obowiązuje od:** badanie 1.44.0
+- **Obowiązuje od:** badanie 1.44.0; rozstrzyganie przez agenta badanie nowsze niż 1.46.0
 
+<!-- zdroj (rozhoduje agent): research:6a3a7d2f, 381d4688 src/core/taskreview.ts (agentDecides, agentReview LeftToPerson own/unsure/undone/into/changed, review.waits, agentDropped → restored, dueForRun, autoReviewRun idle, undoReview person: true) · src/commands/session.ts autoReviewRun · dirigent:spec/194 K6.1–K6.5 -->
 <!-- zdroj: research:14b7bc31, 9d132914 src/core/taskreview.ts (REVIEW_KINDS, marksOf: hypothesis, conflict, merge, detach — dítě v jiné rodině ne, task.done → duplicate, searched — negativní hledání úkolu v knize, proven — úkoly jmenující E…; CHANGES_MAX 10, isHumanTask instruction/intake/sent, awaitsReview, sameWork SAME_QUESTION/SAME_QUESTION_IN_BOOK, decideReview keep/drop/proposal, dropReason, restore u hypotézy rozhodnuté jinak, undoReview, RUN_TASKS_MAX 60, AUTO_REVIEW_FROM 3, autoReviewRun, stopReviewRun, reviewEstimate, changedSince max 8) · src/core/queue.ts awaitsReview mimo frontu · src/commands/session.ts step review · src/commands/tasks.ts task done openLikeDone · src/brief/taskreview.ts REVIEW_WEB_RULE · assets/lang/cs.json ui.taskreview.* · strom help task review · CHANGELOG.cs.md 1.44.0 „Přehodnocení úkolů“ -->
 
 <a id="R2.3"></a>

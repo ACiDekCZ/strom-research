@@ -120,11 +120,17 @@ Jede Ausgabe nach außen bietet dieselben Stufen in derselben Reihenfolge.
   ihnen nennt ([A7.9.3](A7-book-pages-and-export.md#A7.9.3)).
 - **Verstorbene:** bleiben in allen Ausgaben und bei jeder Stufe vollständig, auch mit Quellen, Zitaten und Anhängen.
   Eine Quelle, die nur eine lebende Person zitiert, fällt weg; Anhänge Lebender und ihrer Verbindungen fallen weg.
+- **Lebende in den Texten Verstorbener (App neuer als 3.41.0):** der volle Name einer geschützten lebenden Person
+  (auch gebeugt), ihr Spitzname und ihre Nummer in der Forschung werden in Notizen, Erzählungen, Ereignissen, Zeugen
+  und Quellen Verstorbener so geschrieben, wie der Schutz sie schreibt („J. H.“). Ein Vorname oder Nachname allein und
+  der Name eines verstorbenen Namensvetters bleiben. Der Stammbaum in der App und Alle Angaben ändern sich nicht;
+  kehrt eine geteilte Datei in den Stammbaum zurück, überschreibt der gekürzte Text den ursprünglichen nicht.
 - **Außerdem:** der Verlauf der Zusammenführungen kommt nicht in eine geschützte Ausgabe; ein Haus, in dem Menschen der
   letzten etwa 100 Jahre lebten, verliert seinen Namen ([S10.3.2](S10-houses.md#S10.3.2)).
 - **Grenzen:** bei den ersten vier Stufen bleibt die Struktur immer: Personen, Beziehungen und Geschlecht. Der Text
-  von Erzählungen wird nicht umgeschrieben: die Erzählung einer lebenden Person fällt mit ihren Angaben weg, die
-  Geschichte eines Hauses steuert der Schalter der Ausgabe ([S10.14.2](S10-houses.md#S10.14.2)).
+  von Erzählungen wird bis App 3.41.0 nicht umgeschrieben, in einer neueren nur die Namen geschützter lebender
+  Personen (oben): die Erzählung einer lebenden Person fällt mit ihren Angaben weg, die Geschichte eines Hauses
+  steuert der Schalter der Ausgabe ([S10.14.2](S10-houses.md#S10.14.2)).
 - **Lebende weglassen** (ab App 3.35.0) nimmt die Lebenden ganz heraus, auch aus der Struktur. Der Satz der Stufe:
   „Lebende sind nicht in der Ausgabe: eine Datei lässt sie weg, eine Zeichnung behält eine leere Karte ohne Text, ein
   Text erwähnt sie nicht.“
@@ -179,7 +185,7 @@ Jede Ausgabe nach außen bietet dieselben Stufen in derselben Reihenfolge.
 <!-- zdroj: app:61f9b492 src/privacy.ts PRIVACY_ORDER, privacyModeLabel, stripDetails, stripPartnershipDetails, applyLivingPrivacy (merges, house name, keepDeceasedSources) · fe52bfb2 applyOutputPrivacy (keepDeceasedSources: true všude) · src/ui/privacy-block.ts privacyBlockHtml, privacyDescText · strings.ts privacy.label, modeFull, modeInitials, modeMinimal, modeAnonymous, short, desc.*, deceasedStay, livingPerson · app:24f94c3e nápověda bloku a řádku Nastavení → S11 · dirigent:spec/151 K1.2, K1.4, Mimo rozsah (vyprávění) -->
 <!-- zdroj: 3.36.0: app:a9d624e0 src/privacy.ts stripPartnershipDetails (Iniciály: rok jen bez dvou chráněných žijících) · aaafe612 src/privacy.ts (účastník odkázaný na chráněnou žijící osobu: role a odkaz, bez jména a poznámky z matriky; omit → účastník pryč), src/ged-exporter.ts _WITN · CHANGELOG.cs.md 3.36.0 „Ochrana žijících ve všech výstupech“ · dirigent:spec/166 K1.1, B3 -->
 <!-- zdroj: app:a85c48b3 src/privacy.ts PRIVACY_ORDER (omit páté), textPrivacyMode, omitLivingPersons (pár zemřelých celý, „?“ místo žijícího partnera s dětmi, osiřelá zástupná vypadne), omitLivingForText (i kmotři a svědci), applyOutputPrivacy omitAsBlank (kresba: prázdná karta) · src/ui/privacy-block.ts privacyCountText (omit → outputOmitted, jinak outputCount) · src/ui/table-view/table-privacy.ts (omit bez řádku) · src/family-pages-html.ts:216, src/book.ts:237, src/person-page.ts:575, src/house-page.ts:389 omitLiving · strings.ts privacy.modeOmit, short.omit, desc.omit, outputCount, outputOmitted · CHANGELOG.cs.md 3.35.0 „Vynechat žijící“ · dirigent:spec/151 P2 -->
-<!-- zdroj: app:93007c71 src/privacy.ts applyOutputPrivacy (mode ≠ full → protectResearchRefs, whole → cutOutside), cutOutside · src/gift-research-trace.ts protectResearchRefs (čísla z joins, join, island.hypos, links/inTree verzí; scrubTexts hypotéz), livingNames (celé jméno → shownName v souboru / omitted, P… → jméno nebo „…“, slovo samo → „…“ jen bez nositele v souboru, NAME_ENDINGS, capitalized, deceased mimo výřez zůstanou) · src/gift-tree.ts giftProtectedData · src/export.ts:431 (share.whole) · strings.ts giftTree.trace.omitted · dirigent:prace/1203-app-163-vyrez-opravy, 1203-app-163-texty-zijicich, 1203-app-163-zijici-mimo-vyrez, 1203-app-163-nositele-jmen · dirigent:spec/163 K1.4 -->
+<!-- zdroj: app:93007c71 src/privacy.ts applyOutputPrivacy (mode ≠ full → protectResearchRefs, whole → cutOutside), cutOutside · src/gift-research-trace.ts protectResearchRefs (čísla z joins, join, island.hypos, links/inTree verzí; scrubTexts hypotéz), livingNames (celé jméno → shownName v souboru / omitted, P… → jméno nebo „…“, slovo samo → „…“ jen bez nositele v souboru, NAME_ENDINGS, capitalized, deceased mimo výřez zůstanou) · src/gift-tree.ts giftProtectedData · src/export.ts:431 (share.whole) · strings.ts giftTree.trace.omitted · dirigent:prace/1203-app-163-vyrez-opravy, 1203-app-163-texty-zijicich, 1203-app-163-zijici-mimo-vyrez, 1203-app-163-nositele-jmen · dirigent:spec/163 K1.4 · app:b09c4c6e, 75439ba2 -->
 
 <a id="S11.3"></a>
 ## S11.3 Der Standardschutz aus den Einstellungen
@@ -453,6 +459,8 @@ Ausgaben der App.
   Geschwister und Seitenzweige lässt sie weg. Lebende schützt nur `--living`; beide Optionen gehen zusammen.
 - **Grenzen:** `output/tree.ged` bleibt vollständig und in der Historie wie bisher. Die App ruft nichts davon auf; es
   geht nur um das Terminal.
+- **Ab einer Forschung neuer als 1.46.0:** `--living` schreibt auch die Namen Lebender in den Texten Verstorbener so,
+  wie der Schutz es vorgibt, genau wie die App ([S11.2](#S11.2)).
 - **Bedienung:** Terminal: `strom export gedcom --living [Stufe]`, `--out`; `strom config set gedcom.living <Stufe>`
   (auch `--for-tree`, die Variable `STROM_GEDCOM_LIVING`); Beispiele `strom export gedcom --living --out
   ~/Desktop/horakovi.ged` und `strom export gedcom --for standard --living surname`.
@@ -461,7 +469,7 @@ Ausgaben der App.
 
 <!-- zdroj: research:330e7f7d src/commands/output.ts export gedcom (out bez living: settingSet ? setting : holdsPath ? full : initials; beside jen s nastavením), help --out, src/core/config.ts gedcom.living (popis nenastaveného) · 84ac31c4 src/commands/setup.ts GEDCOM_LIVING_UNSET, FALLBACKS gedcom.living · b6d5bc7c src/gedcom/privacy.ts protectGedcom (bothLiving → MARR bez DATE) · CHANGELOG.cs.md výzkumu 1.41.0 „Žijící chránění v souboru ven“ · dirigent:spec/166 K1.7, B3 -->
 <!-- zdroj: research:96d9f9d6 src/gedcom/privacy.ts (omit: bez záznamu žijících a odkazů, rodina zemřelých celá, rodina žijících pryč, zemřelé dítě se zemřelým rodičem, rodina jedné osoby pryč), _STROM_PRIVACY omit + _LIVING · src/core/config.ts gedcom.living omit · assets/lang/cs.json ui.export.living, ui.export.living.omit, ui.living.mode.omit, ui.error.export.living.mode.hint · strom help export gedcom (97f24e5a) · CHANGELOG.cs.md výzkumu 1.40.0 „Rodokmen osoby v souboru“ -->
-<!-- zdroj: research:ccfe4110 src/gedcom/privacy.ts LIVING_MODES, MODE_ALIASES, livingModeOf, protectGedcom · src/commands/output.ts gedFile (-<režim>), IGNORE (output/*-<režim>.ged), export gedcom (setting, living, beside, holdsPath, pathForms, export.living.in-tree, export.living.mode, inTree bez living, ui.export.living, ui.living.all, ui.export.living.hint), help --research, --living, --out · 8a0fed12 (vlastní soubor output/ pod jiným zápisem, odkazy) · src/core/config.ts:376 gedcom.living (STROM_GEDCOM_LIVING, tree, výchozí full) · src/core/phrases.ts log.setting.name.gedcom.living · assets/lang/de.json ui.living.mode.*, ui.error.export.living.in-tree · strom help export gedcom -->
+<!-- zdroj: research:ccfe4110 src/gedcom/privacy.ts LIVING_MODES, MODE_ALIASES, livingModeOf, protectGedcom · src/commands/output.ts gedFile (-<režim>), IGNORE (output/*-<režim>.ged), export gedcom (setting, living, beside, holdsPath, pathForms, export.living.in-tree, export.living.mode, inTree bez living, ui.export.living, ui.living.all, ui.export.living.hint), help --research, --living, --out · 8a0fed12 (vlastní soubor output/ pod jiným zápisem, odkazy) · src/core/config.ts:376 gedcom.living (STROM_GEDCOM_LIVING, tree, výchozí full) · src/core/phrases.ts log.setting.name.gedcom.living · assets/lang/de.json ui.living.mode.*, ui.error.export.living.in-tree · strom help export gedcom · research:1d1c4da0 -->
 
 <a id="S11.8"></a>
 ## S11.8 Stammbaum einer Person aus der Datei der Forschung

@@ -158,6 +158,12 @@ seine Entscheidung ist gekennzeichnet, und der Mensch kann sie jederzeit ändern
 schlägt nur vor, und die Entscheidung wartet in **Was wartet**. Zurück zur Entscheidung durch den Menschen:
 `strom config set hypotheses.decide person`.
 
+In einer Forschung neuer als 1.46.0 gilt dieselbe Wahl auch für Aufgaben zur Überprüfung
+([R2.2.5](R2-lines-and-queue.md#R2.2.5)) und heißt **Wer entscheidet Hypothesen und Aufgaben zur erneuten Prüfung**, in
+einer App neuer als 3.41.0 **Wer über Hypothesen und Aufgaben zur Überprüfung entscheidet**. Eine früher für Hypothesen
+gespeicherte Wahl gilt auch für die Aufgaben. Das Umschalten ändert nichts bereits Entschiedenes, und Vorschläge, die
+schon warten, entscheidet der Mensch.
+
 - **Prüft der Code:**
   - ohne gespeicherte Wahl entscheidet die KI: in einer neuen Forschung, in einer früher eingerichteten Forschung (bis
     Version 1.28.0 gab es die Wahl nicht), bei einer Einrichtung ohne Terminal und wenn ein Agent die Einrichtung
@@ -208,6 +214,7 @@ schlägt nur vor, und die Entscheidung wartet in **Was wartet**. Zurück zur Ent
   **Hypothesen**: **Auf „Die KI entscheidet“ umstellen**, **Ausblenden**.
 - **Gilt seit:** Forschung 1.29.0, App 3.25.0
 
+<!-- zdroj (úkoly k přehodnocení): research:6a3a7d2f assets/lang/cs.json ui.setup.hypotheses, ui.settings.hypotheses, ui.link.hypotheses.agent.done · app:b2a8e554 strings.ts hypoDecideTasksTitle, hypoDecideTasksDesc, hypoDecideTasksNotRetro -->
 <!-- zdroj: research:src/core/config.ts:301 hypotheses.decide (choices person|agent, tree: true), hypothesesDecide · src/commands/setup.ts:1203 requireHuman (ui.consent.hypotheses.agent), :1686 help config set · src/cli/wizard.ts 5c (ctx.interactive && !isAgent) · src/cli/menu-settings.ts:87 hypothesesStep · src/commands/analysis.ts agentMayDecide (hypothesis.user, hypothesis.evidence, hypothesis.branch), citedInSupport · src/core/kin.ts BIG_BRANCH=10, branchJoined · src/core/model.ts:730 decidedByAgent, decidedAt · src/core/changelog.ts:360 · src/core/live.ts:2039 /status.hypotheses, :4647 POST /hypotheses (person hned, agent 403 hypotheses.link) · src/core/links.ts:112 · assets/lang/cs.json ui.setup.hypotheses, ui.hypotheses.decide.*, ui.settings.hypotheses, ui.consent.hypotheses.agent, ui.wait.hypothesis.byAgent, log.hypothesis.decide.agent, log.hypothesis.abandon.agent · CHANGELOG.cs.md 1.29.0 · app:src/strings.ts research.hypoDecideTitle/Person/Agent, hypoDecideConfirm(Link), hypoByAgent, hypoReason, research.treeSettings · src/ui/research-tree-settings-ui.ts · CHANGELOG.cs.md 3.25.0 · spec 060 K1.1–K1.5, K2.1 · výchozí AI (výzkum 1.29.0): research:src/core/config.ts hypothesesDecide (=== person ? person : agent), getDefault hypotheses.decide agent · src/commands/setup.ts syncDecisions/layerChange (agent nebo unset tam, kde je person → requireHuman) · src/cli/wizard.ts 5c (was = stored === person ? 0 : 1; druhé ano jen při uloženém person; person uloženo; ui.setup.model.recommended, ui.setup.hypotheses.recommended) · src/cli/menu-settings.ts hypothesesStep (bez doporučení) · CHANGELOG.cs.md 1.29.0 „Kde nic zvoleno není, rozhoduje AI“ · spec 060 K1.9 · nabídka: app:src/ui/person-research-ui.ts HYPOTHESES_OFFER_MIN = 10, researchHypothesesOffer (HYPOTHESES_DECIDE_FEATURE, hypothesesDecide === person, isOpenHypothesis celého stromu, activeResearchLink hypotheses decide=agent), hideHypothesesOffer (localStorage na výzkum) · strings.ts research.hypoOfferAgent, hypoOfferSwitch, hypoOfferHide · spec 060 K1.6–K1.8 -->
 
 <a id="R10.3.3"></a>

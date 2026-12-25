@@ -159,6 +159,8 @@ i zwraca w każdej kolejnej wersji drzewa. Dlatego ma je też urządzenie, któr
     zostaje tylko w aplikacji, a przegląd zmian go wymienia ([S2.5.1](#S2.5.1)).
 - **Oznaczenia To nie błąd** ([A5.7](A5-tree-check.md#A5.7)) nie trafiają do pliku drzewa. Badanie dostaje je
   oddzielnie, od badania 1.42.0 także oznaczenia przy domu, które osób nie mają.
+- **Aplikacja nowsza niż 3.41.0 (badanie nowsze niż 1.46.0):** tak samo wysyłane i zwracane są także listy domów i
+  materiałów ([A11.13](A11-lists-of-people.md#A11.13)). Starsze badanie ich nie dostaje.
 - **Obowiązuje od:** aplikacja 3.37.0, badanie 1.42.0
 
 <!-- zdroj: app:0a1c0a22, c34a8e7a, 4017e647 src/ged-lists.ts (hlavička _STROM_LISTS/_VIEWS/_CROPS/_NOTERRS, _STROM_LIST, _STROM_VIEW, _STROM_CROP pod OBJE, MAX_LISTS 1000, MAX_VIEWS 200, MAX_DATA_CHARS, mergeAppItems novější _UPD, _DEL, MISSING_PERSON_ID) · src/research-link.ts APP_RECORDS_FEATURE app.records, researchMediaOut · src/ged-exporter.ts:1274 appRecords jen bez privacy a backTo · src/quality-dismiss.ts QUALITY_HOUSE_FEATURE · research:9e415881 src/core/apprecords.ts (data/app/lists.json, views.json, crops.json; APP_LISTS_MAX 1000, APP_VIEWS_MAX 200, APP_DATA_MAX 256 KiB UTF-8; agent nevidí; _STROM_NOTERR projde, značky jen /quality; app.unreadable, app.tooLarge) · src/core/stromapp.ts appReadsAppRecords (brána APP_READS_APP_RECORDS) · src/gedcom/export.ts:186 · 1d553cdc (_STROM_CROPS Y až po první synchronizaci s výřezy, 168 D1) · src/core/live.ts:710 quality.house · CHANGELOG.cs.md 3.37.0 „Domy, seznamy a výzkum“ · dirigent:spec/168 K1.1, P2, O3–O5 · prace/1206-app-168-u3, 1207-app-168-u4, 1206-vyzkum-168-u2, 1207-vyzkum-168-d1 -->
@@ -167,8 +169,9 @@ i zwraca w każdej kolejnej wersji drzewa. Dlatego ma je też urządzenie, któr
 ## S2.3 Co badanie zrobi z wysłanymi zmianami
 
 Badanie z agentem zapisuje wysłanie od razu. Nowa dana lub osoba z aplikacji jest zawsze **Wskazówka** ze źródłem
-„Zmiany w aplikacji Strom”, nigdy Udokumentowane. Zmiana danej udokumentowanej zapisem staje się sprzecznością.
-Szczegółowe zasady są w [R5.2](R5-conflicts.md#R5.2); transkrypcje źródeł z aplikacji
+„Zmiany w aplikacji Strom”, nigdy Udokumentowane. Zmiana danej udokumentowanej zapisem staje się sprzecznością;
+w badaniu nowszym niż 1.46.0 obowiązuje od razu, a pytanie powstaje tylko wyjątkowo. Szczegółowe zasady
+są w [R5.2](R5-conflicts.md#R5.2); transkrypcje źródeł z aplikacji
 w [R3.5.1](R3-verification-and-citation.md#R3.5.1).
 
 - **Granice:**
@@ -209,6 +212,10 @@ w [R3.5.1](R3-verification-and-citation.md#R3.5.1).
     który niesie plik aplikacji, potem po szczegółach i nazwie. Notatka jednego wydarzenia nigdy nie poprawi innego;
     przy dwóch takich samych wydarzeniach jednej osoby (ten sam typ, dzień i źródło), których nic z tego nie
     rozróżnia, notatka nie jest brana przy żadnym. Drzewo z aplikacji bez zmian nie zmienia żadnej notatki.
+  - **Opis nazwanego wydarzenia i służby wojskowej (badanie nowsze niż 1.46.0):** trafia do aplikacji jako wiersz
+    notatki wydarzenia. Opis nadpisany w aplikacji zastępuje w badaniu stary, usunięty znika i tam, a wiersz dopisany
+    obok niego jest notatką. Gdy opis zmieniło tymczasem także badanie, decyduje człowiek. Opis, którego brakuje w
+    pliku, który go nigdy nie niósł, nie jest usuwany.
   - **Notatka uczestnika:** notatki uczestnika wydarzenia (chrzestnego, świadka…) z aplikacji badanie 1.34.0 nie
     bierze; od badania 1.35.0 bierze ją według [S2.3.2](#S2.3.2).
   - **Notatki zapisane do podobnego wydarzenia:** `strom sync` badania starszego niż 1.34.0 mógł zapisać do wydarzenia
@@ -498,6 +505,8 @@ własny wiersz z powodem słowami aplikacji.
   tabeli” · nazwa i powód: „badanie nie mogło tego odczytać; zostaje tylko tutaj w aplikacji” albo „ponad limit badania
   (rozmiar lub liczba list i widoków); zostaje tylko tutaj w aplikacji”. Obowiązuje od aplikacji 3.37.0 z badaniem
   1.42.0.
+- **Zapytaj agenta:** aplikacja nowsza niż 3.41.0 ma przy nieprzejętych zmianach odnośnik, który pytanie o nie
+  przekazuje agentowi badania ([A1.7](A1-the-app-in-brief.md#A1.7)).
 - **Granice:** badanie bez kodów zachowuje się jak dotąd: wysłanie, z którego nic nie przyjęło, zgłasza „Badanie nie
   przejęło z tej wysyłki niczego nowego.” Powody przy cytatach (pierwsze trzy wiersze tabeli) badanie wysyła tylko
   aplikacji, która czyta cytat główny; starsza aplikacja ich nie dostanie.
@@ -505,7 +514,7 @@ własny wiersz z powodem słowami aplikacji.
   1.42.0; powody i liczby przy usunięciach aplikacja nowsza niż 3.40.0 z badaniem nowszym niż 1.45.0
 
 <!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 strings.ts notWrittenGone, person.merged, witness.noMarriage, cite.notCarried, asksToDecide, goneRemovedN, goneKeptN · app:42743a55 src/ui/research-changes-ui.ts nwAppRecordRow · strings.ts sync.nw.app.unreadable, app.tooLarge, typeList, typeView · research:9e415881, 1d553cdc src/core/apprecords.ts notWritten app.unreadable, app.tooLarge -->
-<!-- zdroj: app:1e10a1dd src/ui/research-sync-ui.ts:1985-2005 (SYNC_NW_CODES_FEATURE, notTakenToast, nothingTakenToast), :2849 notTakenTitle · src/ui/research-changes-ui.ts nwReason, NW_TODAY_WHY · strings.ts sync.notTakenToast, notTakenTitle, nw.*, nwUnknown, nothingTakenToast · research:355df0a5 src/core/sync.ts notWritten codes, skipped codes, /status sends[].notWritten (nejvýš 50) · ZADANI_VYZKUM_hlavni-citace.md V4, V5 · spec 095 K3.4 · event.retracted: app:bcf456ee strings.ts sync.nw.event.retracted (notWritten i skipped), src/ui/research-changes-ui.ts nwRowParts more (cites) · research:4a5887dc src/core/sync.ts retractedDiff (code event.retracted: fact.uncite, fact.main, fact.cite s cites, fact.note, fact.detail, fact.confirm), cli/ui.ts + cs/de/pl.json ui.sync.do.event.retracted · prace/1115-vyzkum-095-retract -->
+<!-- zdroj: app:1e10a1dd src/ui/research-sync-ui.ts:1985-2005 (SYNC_NW_CODES_FEATURE, notTakenToast, nothingTakenToast), :2849 notTakenTitle · src/ui/research-changes-ui.ts nwReason, NW_TODAY_WHY · strings.ts sync.notTakenToast, notTakenTitle, nw.*, nwUnknown, nothingTakenToast · research:355df0a5 src/core/sync.ts notWritten codes, skipped codes, /status sends[].notWritten (nejvýš 50) · ZADANI_VYZKUM_hlavni-citace.md V4, V5 · spec 095 K3.4 · event.retracted: app:bcf456ee strings.ts sync.nw.event.retracted (notWritten i skipped), src/ui/research-changes-ui.ts nwRowParts more (cites) · research:4a5887dc src/core/sync.ts retractedDiff (code event.retracted: fact.uncite, fact.main, fact.cite s cites, fact.note, fact.detail, fact.confirm), cli/ui.ts + cs/de/pl.json ui.sync.do.event.retracted · prace/1115-vyzkum-095-retract · app:abfaf2ea -->
 
 <a id="S2.6"></a>
 ## S2.6 Osoba usunięta w aplikacji
