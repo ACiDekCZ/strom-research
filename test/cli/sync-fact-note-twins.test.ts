@@ -40,14 +40,16 @@ function send(w: World, name: string, text: string): string {
 /** Václav with two events of one day, cited at one page of one source, each with its note and its witness's note. */
 async function setUp(labels: [string, string]): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"], PERSON); // P0001
-  await w.ok(["source", "add", "Kniha usedlíků", "--kind", "other", "--date", "1900"], PERSON); // S0001
-  await w.ok(["event", "add", "P0001", "EVEN", "--label", labels[0], "--date", "23 DEC 1900", "--cite", "S0001", "--locator", "fol. 5", "--with", "witness:Jan Lhota (soused)"], PERSON); // E0001
-  await w.ok(["event", "add", "P0001", "EVEN", "--label", labels[1], "--date", "23 DEC 1900", "--cite", "S0001", "--locator", "fol. 5", "--with", "witness:Jan Lhota (kovář z Lhoty)"], PERSON); // E0002
-  await w.ok(["event", "edit", "E0001", "--note", "Poznámka A k odvodu"], PERSON);
-  await w.ok(["event", "edit", "E0002", "--note", "Poznámka B — Записано в книге"], PERSON);
+  await w.ready(`setUp ${JSON.stringify([labels])}`, async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"], PERSON); // P0001
+    await w.ok(["source", "add", "Kniha usedlíků", "--kind", "other", "--date", "1900"], PERSON); // S0001
+    await w.ok(["event", "add", "P0001", "EVEN", "--label", labels[0], "--date", "23 DEC 1900", "--cite", "S0001", "--locator", "fol. 5", "--with", "witness:Jan Lhota (soused)"], PERSON); // E0001
+    await w.ok(["event", "add", "P0001", "EVEN", "--label", labels[1], "--date", "23 DEC 1900", "--cite", "S0001", "--locator", "fol. 5", "--with", "witness:Jan Lhota (kovář z Lhoty)"], PERSON); // E0002
+    await w.ok(["event", "edit", "E0001", "--note", "Poznámka A k odvodu"], PERSON);
+    await w.ok(["event", "edit", "E0002", "--note", "Poznámka B — Записано в книге"], PERSON);
+  });
   return w;
 }
 

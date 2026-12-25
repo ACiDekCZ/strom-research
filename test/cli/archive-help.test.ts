@@ -23,10 +23,12 @@ const NO_WORK = /\btasks?\b|\bqueue\b|\bsessions?\b|task wake|úkol|fronta|front
 
 async function archive(): Promise<World> {
   const w = new World();
-  noAgent(w);
-  await w.ok(["setup", "--yes"]);
-  await w.ok(["init", "Archiv", "--mode", "archive"]);
-  w.cwd = w.treeDir("Archiv");
+  await w.ready("archive", async () => {
+    noAgent(w);
+    await w.ok(["setup", "--yes"]);
+    await w.ok(["init", "Archiv", "--mode", "archive"]);
+    w.cwd = w.treeDir("Archiv");
+  });
   return w;
 }
 

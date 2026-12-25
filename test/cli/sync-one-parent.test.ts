@@ -33,10 +33,12 @@ const refn = (lines: string[]) => lines.flatMap((l) => {
 
 async function adopted(): Promise<{ w: World; send: (lines: string[]) => string }> {
   const w = new World();
-  await w.withTree("Dvořákovi");
-  const file = path.join(w.dir, "adopt.ged");
-  fs.writeFileSync(file, ged([...head0, ...base(), ...families]));
-  await w.ok(["sync", file, "--apply", "--force"]);
+  await w.ready("adopted", async () => {
+    await w.withTree("Dvořákovi");
+    const file = path.join(w.dir, "adopt.ged");
+    fs.writeFileSync(file, ged([...head0, ...base(), ...families]));
+    await w.ok(["sync", file, "--apply", "--force"]);
+  });
   const tree = JSON.parse(fs.readFileSync(path.join(w.cwd, "strom.json"), "utf8")).id as string;
   let n = 0;
   const send = (lines: string[]) => {

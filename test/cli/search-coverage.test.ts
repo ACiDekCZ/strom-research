@@ -14,21 +14,23 @@ const opts = { skip: !hasGit };
 /** A research of the Lhoták family: the book of baptisms of Lhota 1732–1784, Lhotimír born ABT 1761, images 66–85 searched. */
 async function world(margin?: number): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  w.env.STROM_LANG = "en";
-  w.env.STROM_NONINTERACTIVE = "1";
-  if (margin !== undefined) await w.ok(["config", "set", "search.ageMargin", String(margin), "--for-tree"]);
-  await w.ok(["person", "add", "Lhotimír /Lhoták/", "--sex", "M"]); // P0001
-  await w.ok(["event", "add", "P0001", "BIRT", "--date", "ABT 1761", "--place", "Lhota"]);
-  await w.ok(["person", "add", "Lhotislav /Lhoták/", "--sex", "M"]); // P0002: no date estimated
-  await w.ok(["recordset", "add", "Lhota, křty 1732–1784", "--kinds", "baptism", "--places", "Lhota", "--years", "1732-1784", "--images", "251"]); // B0001
-  await w.ok(["task", "add", "Křest Lhotimíra", "--level", "link", "--where", "B0001", "--why", "rodiče", "--done-when", "nalezen", "--about", "P0001"]); // T0001
-  await w.ok(["task", "add", "Křest Lhotislava", "--level", "link", "--where", "B0001", "--why", "rodiče", "--done-when", "nalezen", "--about", "P0002"]); // T0002
-  await w.ok(["session", "start", "T0001"]);
-  // the siblings found: both searches found something, none negative (as in the run it comes from)
-  await w.ok(["source", "add", "Křest Lhotomila Lhotáka 1759", "--kind", "baptism", "--recordset", "B0001", "--image", "68"]); // S0001
-  await w.ok(["search", "add", "Křty Lhoták 1758–1764", "--recordset", "B0001", "--pages", "66-80", "--years", "1758-1764", "--method", "page-by-page", "--result", "found", "--found", "S0001"]); // Q0001
-  await w.ok(["search", "add", "Křty Lhoták 1764–1767", "--recordset", "B0001", "--pages", "81–85", "--years", "1764-1767", "--method", "page-by-page", "--result", "found", "--found", "S0001"]); // Q0002
+  await w.ready(`world ${JSON.stringify([margin])}`, async () => {
+    await w.withTree("Lhotákovi");
+    w.env.STROM_LANG = "en";
+    w.env.STROM_NONINTERACTIVE = "1";
+    if (margin !== undefined) await w.ok(["config", "set", "search.ageMargin", String(margin), "--for-tree"]);
+    await w.ok(["person", "add", "Lhotimír /Lhoták/", "--sex", "M"]); // P0001
+    await w.ok(["event", "add", "P0001", "BIRT", "--date", "ABT 1761", "--place", "Lhota"]);
+    await w.ok(["person", "add", "Lhotislav /Lhoták/", "--sex", "M"]); // P0002: no date estimated
+    await w.ok(["recordset", "add", "Lhota, křty 1732–1784", "--kinds", "baptism", "--places", "Lhota", "--years", "1732-1784", "--images", "251"]); // B0001
+    await w.ok(["task", "add", "Křest Lhotimíra", "--level", "link", "--where", "B0001", "--why", "rodiče", "--done-when", "nalezen", "--about", "P0001"]); // T0001
+    await w.ok(["task", "add", "Křest Lhotislava", "--level", "link", "--where", "B0001", "--why", "rodiče", "--done-when", "nalezen", "--about", "P0002"]); // T0002
+    await w.ok(["session", "start", "T0001"]);
+    // the siblings found: both searches found something, none negative (as in the run it comes from)
+    await w.ok(["source", "add", "Křest Lhotomila Lhotáka 1759", "--kind", "baptism", "--recordset", "B0001", "--image", "68"]); // S0001
+    await w.ok(["search", "add", "Křty Lhoták 1758–1764", "--recordset", "B0001", "--pages", "66-80", "--years", "1758-1764", "--method", "page-by-page", "--result", "found", "--found", "S0001"]); // Q0001
+    await w.ok(["search", "add", "Křty Lhoták 1764–1767", "--recordset", "B0001", "--pages", "81–85", "--years", "1764-1767", "--method", "page-by-page", "--result", "found", "--found", "S0001"]); // Q0002
+  });
   return w;
 }
 

@@ -39,27 +39,30 @@ interface Setup {
 /** Two photos and a text of the material, three people, a house; a sort done that proposes all of I0001. */
 async function setUp(): Promise<Setup> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  for (const [name, sex] of [["Václav /Lhoták/", "M"], ["Евa /Лхотакова/", "F"], ["Marie /Lhotáková/", "F"]] as const) await w.ok(["person", "add", name, "--sex", sex]);
-  await w.ok(["place", "add", "Horní Lhota"]);
-  await w.ok(["house", "add", "L1", "12"]);
-  const jpg = fs.readFileSync(path.join(pictures, fs.readdirSync(pictures).find((f) => /\.jpe?g$/u.test(f))!));
-  const files = ["chalupa z Лготы.jpg", "svatba.jpg", "vzpomínky.txt"].map((n) => path.join(w.dir, n));
-  fs.writeFileSync(files[0]!, jpg);
-  fs.writeFileSync(files[1]!, Buffer.concat([jpg, Buffer.from("x")]));
-  fs.writeFileSync(files[2]!, "Vyprávění o Lhotě\n");
-  for (const f of files) await w.ok(["intake", f]);
   const open = () => Tree.open(w.cwd, w.env);
   const input = (id = "I0001") => open().get<Input>(id)!;
-  const tree = open();
-  const raw = { id: "I0001", title: "Před chalupou", date: "1932", kind: "photo" as const, links: [{ type: "house" as const, ref: "A0001" }], why: "čp. 12", sure: "high" as const, regions: framesRead(parseSortReport("## File I0001\nwhy: dva lidé\nframe: head 0.3 0.1 0.1 0.1 high\nframe: head 0.6 0.1 0.1 0.1 low\n")[0]!.frames ?? []) };
-  const proposals = keptProposals(tree, ["I0001"], [raw]).proposals;
-  const at = "2026-12-24T10:00:00.000Z";
-  saveSort(tree.root, { id: SORT, state: "done", files: ["I0001", "I0002"], text: "", lang: "cs", at, since: at, proposals } as SortState);
-  const p = proposals[0]!;
-  const [a, b] = p.regions as [PhotoRegion, PhotoRegion];
-  const taken: Item = { id: "I0001", title: "Před chalupou", date: "1932", addHouses: ["A0001"], add: ["P0002"], regions: [{ ...a, state: "confirmed", personId: "P0001" }, b], regionsBase: "", sort: SORT };
   const save = async (n: number, items: Item[], env?: Record<string, string>) => ((await w.ok(["input", "save", "--items", JSON.stringify(items), "--op", op(n), "--json"], env ? { env } : undefined)).json as { results: SaveResult[] }).results;
+  const { p, taken } = await w.ready("setUp", async () => {
+    await w.withTree("Lhotákovi");
+    for (const [name, sex] of [["Václav /Lhoták/", "M"], ["Евa /Лхотакова/", "F"], ["Marie /Lhotáková/", "F"]] as const) await w.ok(["person", "add", name, "--sex", sex]);
+    await w.ok(["place", "add", "Horní Lhota"]);
+    await w.ok(["house", "add", "L1", "12"]);
+    const jpg = fs.readFileSync(path.join(pictures, fs.readdirSync(pictures).find((f) => /\.jpe?g$/u.test(f))!));
+    const files = ["chalupa z Лготы.jpg", "svatba.jpg", "vzpomínky.txt"].map((n) => path.join(w.dir, n));
+    fs.writeFileSync(files[0]!, jpg);
+    fs.writeFileSync(files[1]!, Buffer.concat([jpg, Buffer.from("x")]));
+    fs.writeFileSync(files[2]!, "Vyprávění o Lhotě\n");
+    for (const f of files) await w.ok(["intake", f]);
+    const tree = open();
+    const raw = { id: "I0001", title: "Před chalupou", date: "1932", kind: "photo" as const, links: [{ type: "house" as const, ref: "A0001" }], why: "čp. 12", sure: "high" as const, regions: framesRead(parseSortReport("## File I0001\nwhy: dva lidé\nframe: head 0.3 0.1 0.1 0.1 high\nframe: head 0.6 0.1 0.1 0.1 low\n")[0]!.frames ?? []) };
+    const proposals = keptProposals(tree, ["I0001"], [raw]).proposals;
+    const at = "2026-12-24T10:00:00.000Z";
+    saveSort(tree.root, { id: SORT, state: "done", files: ["I0001", "I0002"], text: "", lang: "cs", at, since: at, proposals } as SortState);
+    const p = proposals[0]!;
+    const [a, b] = p.regions as [PhotoRegion, PhotoRegion];
+    const taken: Item = { id: "I0001", title: "Před chalupou", date: "1932", addHouses: ["A0001"], add: ["P0002"], regions: [{ ...a, state: "confirmed", personId: "P0001" }, b], regionsBase: "", sort: SORT };
+    return { p, taken };
+  });
   const commits = () => Number(execFileSync("git", ["-C", w.cwd, "rev-list", "--count", "HEAD"], { encoding: "utf8" }));
   return { w, open, input, p, taken, save, commits };
 }

@@ -13,13 +13,15 @@ const opts = { skip: !hasGit };
 /** Jan (P1), his parents Josef (P2) and Marie (P3), Josef's father Václav (P4). */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Novák/", "--sex", "M"]);
-  await w.ok(["person", "add", "Josef /Novák/", "--sex", "M"]);
-  await w.ok(["person", "add", "Marie /Dvořáková/", "--sex", "F"]);
-  await w.ok(["person", "add", "Václav /Novák/", "--sex", "M"]);
-  await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]);
-  await w.ok(["family", "add", "--partner", "P4", "--child", "P2"]);
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Novák/", "--sex", "M"]);
+    await w.ok(["person", "add", "Josef /Novák/", "--sex", "M"]);
+    await w.ok(["person", "add", "Marie /Dvořáková/", "--sex", "F"]);
+    await w.ok(["person", "add", "Václav /Novák/", "--sex", "M"]);
+    await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]);
+    await w.ok(["family", "add", "--partner", "P4", "--child", "P2"]);
+  });
   return w;
 }
 

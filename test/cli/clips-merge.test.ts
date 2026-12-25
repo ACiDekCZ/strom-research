@@ -31,12 +31,14 @@ const commits = (w: World) => Number(execFileSync("git", ["rev-list", "--count",
 /** A research with a book of three scans (M0001–M0003). */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["recordset", "add", "Matrika N Lhota 1850-1870", "--kinds", "baptism", "--places", "Lhota", "--years", "1850-1870"]);
-  const scans = path.join(w.dir, "kniha");
-  fs.mkdirSync(scans);
-  for (const f of ["s0001.jpg", "s0002.jpg", "s0003.jpg"]) fs.copyFileSync(path.join(fixtures, f), path.join(scans, f));
-  await w.ok(["media", "add", scans, "--recordset", "B1"]);
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["recordset", "add", "Matrika N Lhota 1850-1870", "--kinds", "baptism", "--places", "Lhota", "--years", "1850-1870"]);
+    const scans = path.join(w.dir, "kniha");
+    fs.mkdirSync(scans);
+    for (const f of ["s0001.jpg", "s0002.jpg", "s0003.jpg"]) fs.copyFileSync(path.join(fixtures, f), path.join(scans, f));
+    await w.ok(["media", "add", scans, "--recordset", "B1"]);
+  });
   return w;
 }
 

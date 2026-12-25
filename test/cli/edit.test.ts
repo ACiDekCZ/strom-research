@@ -12,11 +12,13 @@ const opts = { skip: !hasGit };
 
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["repo", "add", "MZA Brno", "--country", "CZ"]); // R1
-  await w.ok(["recordset", "add", "Sloup 782", "--repo", "R1", "--kinds", "baptism", "--places", "Sloup", "--years", "1847-1868"]); // B1
-  await w.ok(["place", "add", "Vavřinec", "--kind", "village"]); // L1
-  await w.ok(["source", "add", "Křest Františka 1862", "--kind", "baptism", "--recordset", "B1", "--locator", "pag. 228", "--transcript", "Franz, Sohn des Anton Brdišek"]); // S1
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["repo", "add", "MZA Brno", "--country", "CZ"]); // R1
+    await w.ok(["recordset", "add", "Sloup 782", "--repo", "R1", "--kinds", "baptism", "--places", "Sloup", "--years", "1847-1868"]); // B1
+    await w.ok(["place", "add", "Vavřinec", "--kind", "village"]); // L1
+    await w.ok(["source", "add", "Křest Františka 1862", "--kind", "baptism", "--recordset", "B1", "--locator", "pag. 228", "--transcript", "Franz, Sohn des Anton Brdišek"]); // S1
+  });
   return w;
 }
 

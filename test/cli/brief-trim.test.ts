@@ -27,22 +27,24 @@ function section(brief: string, heading: string): string {
  */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["research", "new", "Předci Kryštofa", "--new-person", "Kryštof /Žďárský/", "--sex", "M", "--born", "1801"]); // P1
-  await w.ok(["person", "add", "Matouš /Žďárský/", "--sex", "M"]); // P2
-  await w.ok(["person", "add", "Ludmila /Žďárská/", "--sex", "F"]); // P3
-  await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]); // F1
-  await w.ok(["person", "add", "Ludmila /Žďárská/", "--sex", "F"]); // P4
-  await w.ok(["family", "child", "F1", "P4"]);
-  await w.ok(["person", "add", "Ludmila /Žďárská/", "--sex", "F"]); // P5
-  await w.ok(["family", "child", "F1", "P5"]);
-  await w.ok(["person", "add", "Олег /Петренко/", "--sex", "M"]); // P6
-  // what tells them apart: the mother's other form (decomposed), the sisters' days, the father's house
-  await w.ok(["name", "add", "P3", "Lidmila /Zďárská/".normalize("NFD")]);
-  await w.ok(["event", "add", "P4", "BIRT", "--date", "2 FEB 1803", "--place", "Dolní Ořechov"]);
-  await w.ok(["event", "add", "P5", "BIRT", "--date", "9 SEP 1806", "--place", "Dolní Ořechov"]);
-  await w.ok(["event", "add", "P2", "RESI", "--place", "Dolní Ořechov", "--house", "7", "--date", "1801"]);
-  await w.ok(["recordset", "add", "Dolní Ořechov N 1790-1820", "--places", "Dolní Ořechov", "--years", "1790-1820", "--access", "online-free"]); // B1
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["research", "new", "Předci Kryštofa", "--new-person", "Kryštof /Žďárský/", "--sex", "M", "--born", "1801"]); // P1
+    await w.ok(["person", "add", "Matouš /Žďárský/", "--sex", "M"]); // P2
+    await w.ok(["person", "add", "Ludmila /Žďárská/", "--sex", "F"]); // P3
+    await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]); // F1
+    await w.ok(["person", "add", "Ludmila /Žďárská/", "--sex", "F"]); // P4
+    await w.ok(["family", "child", "F1", "P4"]);
+    await w.ok(["person", "add", "Ludmila /Žďárská/", "--sex", "F"]); // P5
+    await w.ok(["family", "child", "F1", "P5"]);
+    await w.ok(["person", "add", "Олег /Петренко/", "--sex", "M"]); // P6
+    // what tells them apart: the mother's other form (decomposed), the sisters' days, the father's house
+    await w.ok(["name", "add", "P3", "Lidmila /Zďárská/".normalize("NFD")]);
+    await w.ok(["event", "add", "P4", "BIRT", "--date", "2 FEB 1803", "--place", "Dolní Ořechov"]);
+    await w.ok(["event", "add", "P5", "BIRT", "--date", "9 SEP 1806", "--place", "Dolní Ořechov"]);
+    await w.ok(["event", "add", "P2", "RESI", "--place", "Dolní Ořechov", "--house", "7", "--date", "1801"]);
+    await w.ok(["recordset", "add", "Dolní Ořechov N 1790-1820", "--places", "Dolní Ořechov", "--years", "1790-1820", "--access", "online-free"]); // B1
+  });
   return w;
 }
 

@@ -26,12 +26,14 @@ const NOW = new Date().getFullYear();
 /** Jan Lhoták, born 1850 at Lhota, died 1925 at Lhota: the place in cz-lhota from 1600. */
 async function world(name = "Lhotákovi", born = "1850", died = "1925"): Promise<World> {
   const w = new World();
-  await w.withTree(name);
-  await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", born, "--born-place", "Lhota"]);
-  await w.ok(["event", "add", "P0001", "DEAT", "--date", died, "--place", "Lhota"]);
-  await w.ok(["config", "set", "experiments.history", "on"], { tty: true, answers: ["a"] });
-  await w.ok(["history", "region", "cz-lhota", ...NAMES]);
-  await w.ok(["history", "map", "Lhota", "--region", "cz-lhota:1600-"]);
+  await w.ready(`world ${JSON.stringify([name, born, died])}`, async () => {
+    await w.withTree(name);
+    await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", born, "--born-place", "Lhota"]);
+    await w.ok(["event", "add", "P0001", "DEAT", "--date", died, "--place", "Lhota"]);
+    await w.ok(["config", "set", "experiments.history", "on"], { tty: true, answers: ["a"] });
+    await w.ok(["history", "region", "cz-lhota", ...NAMES]);
+    await w.ok(["history", "map", "Lhota", "--region", "cz-lhota:1600-"]);
+  });
   return w;
 }
 

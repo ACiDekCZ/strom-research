@@ -27,10 +27,12 @@ const refn = (lines: string[]) => lines.flatMap((l) => {
 /** A research made from the app's tree; send() = the app's copy of it as it sends it (the research's IDs and state). */
 async function adopted(marie?: string): Promise<{ w: World; send: (karel: string, marie?: string) => string }> {
   const w = new World();
-  await w.withTree("Dvořákovi");
-  const file = path.join(w.dir, "adopt.ged");
-  fs.writeFileSync(file, ged([...head0, ...people("Karel /Dvořák/", marie)]));
-  await w.ok(["sync", file, "--apply", "--force"]);
+  await w.ready(`adopted ${JSON.stringify([marie])}`, async () => {
+    await w.withTree("Dvořákovi");
+    const file = path.join(w.dir, "adopt.ged");
+    fs.writeFileSync(file, ged([...head0, ...people("Karel /Dvořák/", marie)]));
+    await w.ok(["sync", file, "--apply", "--force"]);
+  });
   const tree = JSON.parse(fs.readFileSync(path.join(w.cwd, "strom.json"), "utf8")).id as string;
   let n = 0;
   const send = (karel: string, m?: string) => {

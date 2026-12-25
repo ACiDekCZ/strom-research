@@ -19,25 +19,27 @@ interface Listed { total: number; noFolder: number; tasks: Row[] }
 
 async function world(): Promise<{ w: World; list: (...a: string[]) => Promise<Listed>; dir: (b: string) => string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]);
-  await w.ok(["recordset", "add", "Lhota 3, N 1784–1820", "--access", "online-free", "--url", "https://archiv-lhota.example/kniha/3", "--images", "20"]); // B0001
-  await w.ok(["recordset", "add", "Матрика Lhotíčky O 1800–1850".normalize("NFD"), "--access", "online-login", "--url", "https://archiv-lhota.example/kniha/4"]); // B0002
   const add = async (what: string, ...where: string[]) => {
     await w.ok(["task", "add", what, "--level", "link", ...where.flatMap((b) => ["--where", b]), "--why", "rodiče Vojtěcha", "--done-when", "nalezeno", "--about", "P1", "--anyway"]);
   };
-  await add("Křest Vojtěcha", "B1"); // T1: images by their numbers
-  await add("Svatba ve Lhotíčce", "B2"); // T2: a site with its book
-  await add("Dům na mapě", "mapa Lhoty"); // T3: a site with no book
-  await add("Dopis na úřad", "B1"); // T4: a letter
-  await add("Křest sestry", "B1"); // T5: not waiting
-  await add("Snímek panoramatu", "B1"); // T6: only a person does it
-  await w.ok(["task", "wait", "T1", "--images", "B0001:4-6,9", "--on", "Snímky 4–6 a 9 k uložení ručně."]);
-  await w.ok(["task", "wait", "T2", "--kind", "web", "--url", "https://jinde-lhota.example/hledani", "--on", "Najít svatbu v knize."]);
-  await w.ok(["task", "wait", "T3", "--kind", "web", "--url", "https://mapa-lhota.example/", "--on", "Podívat se na mapu."]);
-  await w.ok(["task", "wait", "T4", "--kind", "letter", "--to", "úřad ve Lhotě", "--on", "Dopis na úřad."]);
-  await w.ok(["task", "wait", "T6", "--kind", "web", "--url", "https://mapa-lhota.example/", "--on", "Snímek ulice."]);
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]);
+    await w.ok(["recordset", "add", "Lhota 3, N 1784–1820", "--access", "online-free", "--url", "https://archiv-lhota.example/kniha/3", "--images", "20"]); // B0001
+    await w.ok(["recordset", "add", "Матрика Lhotíčky O 1800–1850".normalize("NFD"), "--access", "online-login", "--url", "https://archiv-lhota.example/kniha/4"]); // B0002
+    await add("Křest Vojtěcha", "B1"); // T1: images by their numbers
+    await add("Svatba ve Lhotíčce", "B2"); // T2: a site with its book
+    await add("Dům na mapě", "mapa Lhoty"); // T3: a site with no book
+    await add("Dopis na úřad", "B1"); // T4: a letter
+    await add("Křest sestry", "B1"); // T5: not waiting
+    await add("Snímek panoramatu", "B1"); // T6: only a person does it
+    await w.ok(["task", "wait", "T1", "--images", "B0001:4-6,9", "--on", "Snímky 4–6 a 9 k uložení ručně."]);
+    await w.ok(["task", "wait", "T2", "--kind", "web", "--url", "https://jinde-lhota.example/hledani", "--on", "Najít svatbu v knize."]);
+    await w.ok(["task", "wait", "T3", "--kind", "web", "--url", "https://mapa-lhota.example/", "--on", "Podívat se na mapu."]);
+    await w.ok(["task", "wait", "T4", "--kind", "letter", "--to", "úřad ve Lhotě", "--on", "Dopis na úřad."]);
+    await w.ok(["task", "wait", "T6", "--kind", "web", "--url", "https://mapa-lhota.example/", "--on", "Snímek ulice."]);
+  });
   const tree = Tree.open(w.cwd, w.env);
   update<Task>(tree, "T0006", "task", (t) => ({ ...t, wait: { ...t.wait, human: true as const } }), { op: "task.edit", summary: "test" });
   const shared = new Settings(w.env, {}).shared()!.value;

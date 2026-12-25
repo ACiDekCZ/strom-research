@@ -24,12 +24,14 @@ type N = { given: string; surname: string; kind?: string; primary?: true };
 /** Jana born Lhotová (P1, her baptism S1), married Pěnkavová (F1 with Petr Pěnkavík, P2). */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotovi");
-  await w.ok(["source", "add", "Křest Jany 1931", "--kind", "baptism"]); // S1
-  await w.ok(["person", "add", "Jana /Lhotová/", "--sex", "F", "--cite", "S1"]); // P1
-  await w.ok(["name", "add", "P1", "Jana /Pěnkavová/", "--kind", "married"]);
-  await w.ok(["person", "add", "Petr /Pěnkavík/", "--sex", "M"]); // P2
-  await w.ok(["family", "add", "--partner", "P2", "--partner", "P1"]); // F1
+  await w.ready("world", async () => {
+    await w.withTree("Lhotovi");
+    await w.ok(["source", "add", "Křest Jany 1931", "--kind", "baptism"]); // S1
+    await w.ok(["person", "add", "Jana /Lhotová/", "--sex", "F", "--cite", "S1"]); // P1
+    await w.ok(["name", "add", "P1", "Jana /Pěnkavová/", "--kind", "married"]);
+    await w.ok(["person", "add", "Petr /Pěnkavík/", "--sex", "M"]); // P2
+    await w.ok(["family", "add", "--partner", "P2", "--partner", "P1"]); // F1
+  });
   return w;
 }
 

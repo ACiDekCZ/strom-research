@@ -25,25 +25,27 @@ const H = 1331;
 /** Images 1–2 of B0001, W×H (a scan reduced); of image 1 the part 0.03,0.46,0.47,0.27 at 2000×895 (M0003, 2.5×). */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  // the readings below were read by the script agent, as it reads now: no other model to offer them to (new-model)
-  w.env.STROM_AGENT = "script";
-  await w.ok(["recordset", "add", "Kniha oddaných 1801–1830", "--kinds", "marriage"]);
-  const dir = path.join(w.dir, "skeny");
-  fs.mkdirSync(dir);
-  const img = (name: string, width: number, height: number, grey: number) =>
-    fs.writeFileSync(path.join(dir, name), encodeImage({ width, height, channels: 3, data: new Uint8Array(width * height * 3).fill(grey) }, "jpeg"));
-  img("s0001.jpg", W, H, 200);
-  img("s0002.jpg", W, H, 180);
-  await w.ok(["media", "add", dir, "--recordset", "B1"]);
-  const part = path.join(w.dir, "výřez ř.jpg");
-  fs.writeFileSync(part, encodeImage({ width: 2000, height: 895, channels: 3, data: new Uint8Array(2000 * 895 * 3).fill(120) }, "jpeg"));
-  await w.ok(["media", "add", part, "--recordset", "B1", "--image", "1", "--crop", "0.03,0.46,0.47,0.27"]);
-  // registered before the readings below (as a fetch weeks back), through the tree as strom writes it
-  const tree = Tree.open(w.cwd, w.env);
-  tree.withTreeLock(() => {
-    for (const id of ["M0001", "M0002", "M0003"]) tree.put({ ...tree.get<Media>(id)!, created: "2026-10-01T08:00:00.000Z" }, { op: "media.update", targets: [id], summary: `${id} registered weeks back` });
-    tree.commit("Images registered weeks back");
+  await w.ready("world", async () => {
+    await w.withTree();
+    // the readings below were read by the script agent, as it reads now: no other model to offer them to (new-model)
+    w.env.STROM_AGENT = "script";
+    await w.ok(["recordset", "add", "Kniha oddaných 1801–1830", "--kinds", "marriage"]);
+    const dir = path.join(w.dir, "skeny");
+    fs.mkdirSync(dir);
+    const img = (name: string, width: number, height: number, grey: number) =>
+      fs.writeFileSync(path.join(dir, name), encodeImage({ width, height, channels: 3, data: new Uint8Array(width * height * 3).fill(grey) }, "jpeg"));
+    img("s0001.jpg", W, H, 200);
+    img("s0002.jpg", W, H, 180);
+    await w.ok(["media", "add", dir, "--recordset", "B1"]);
+    const part = path.join(w.dir, "výřez ř.jpg");
+    fs.writeFileSync(part, encodeImage({ width: 2000, height: 895, channels: 3, data: new Uint8Array(2000 * 895 * 3).fill(120) }, "jpeg"));
+    await w.ok(["media", "add", part, "--recordset", "B1", "--image", "1", "--crop", "0.03,0.46,0.47,0.27"]);
+    // registered before the readings below (as a fetch weeks back), through the tree as strom writes it
+    const tree = Tree.open(w.cwd, w.env);
+    tree.withTreeLock(() => {
+      for (const id of ["M0001", "M0002", "M0003"]) tree.put({ ...tree.get<Media>(id)!, created: "2026-10-01T08:00:00.000Z" }, { op: "media.update", targets: [id], summary: `${id} registered weeks back` });
+      tree.commit("Images registered weeks back");
+    });
   });
   return w;
 }

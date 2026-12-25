@@ -32,18 +32,20 @@ const values = (e: Event | undefined) => [e?.date, e?.place, e?.value];
  */
 async function setUp(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["source", "add", "Narození Josefa Lhotáka 1812", "--kind", "birth", "--transcript", "Josef, syn Jana Lhotáka."]); // S0001
-  await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M", "--cite", "S1"], AGENT);
-  await w.ok(["event", "add", "P1", "BIRT", "--date", "3 MAR 1812", "--place", "Lhota", "--cite", "S1"], AGENT); // E0001
-  await w.ok(["event", "add", "P1", "OCCU", "--date", "1850", "--value", "Převzal úřad rychtáře.", "--cite", "S1"], AGENT); // E0002
-  await w.ok(["person", "add", "Anna /Lhotecká/", "--sex", "F"], AGENT);
-  await w.ok(["person", "add", "Karel /Lhoták/", "--sex", "M"], AGENT);
-  await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", "--child", "P3"], AGENT);
-  await w.ok(["event", "add", "F1", "MARR", "--date", "1835", "--place", "Lhota", "--cite", "S1"], AGENT); // E0003
-  for (const [n, s] of [["Tomáš /Lhotský/", "M"], ["Eva /Lhotská/", "F"], ["Vít /Lhotský/", "M"]] as const) await w.ok(["person", "add", n, "--sex", s], PERSON); // P0004–P0006
-  await w.ok(["family", "add", "--partner", "P4", "--partner", "P5", "--child", "P6"], PERSON);
+  await w.ready("setUp", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["source", "add", "Narození Josefa Lhotáka 1812", "--kind", "birth", "--transcript", "Josef, syn Jana Lhotáka."]); // S0001
+    await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M", "--cite", "S1"], AGENT);
+    await w.ok(["event", "add", "P1", "BIRT", "--date", "3 MAR 1812", "--place", "Lhota", "--cite", "S1"], AGENT); // E0001
+    await w.ok(["event", "add", "P1", "OCCU", "--date", "1850", "--value", "Převzal úřad rychtáře.", "--cite", "S1"], AGENT); // E0002
+    await w.ok(["person", "add", "Anna /Lhotecká/", "--sex", "F"], AGENT);
+    await w.ok(["person", "add", "Karel /Lhoták/", "--sex", "M"], AGENT);
+    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", "--child", "P3"], AGENT);
+    await w.ok(["event", "add", "F1", "MARR", "--date", "1835", "--place", "Lhota", "--cite", "S1"], AGENT); // E0003
+    for (const [n, s] of [["Tomáš /Lhotský/", "M"], ["Eva /Lhotská/", "F"], ["Vít /Lhotský/", "M"]] as const) await w.ok(["person", "add", n, "--sex", s], PERSON); // P0004–P0006
+    await w.ok(["family", "add", "--partner", "P4", "--partner", "P5", "--child", "P6"], PERSON);
+  });
   return w;
 }
 

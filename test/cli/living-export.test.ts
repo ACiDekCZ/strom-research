@@ -26,15 +26,17 @@ after(() => clock.stop());
 
 async function family(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["person", "add", "Čeněk /Lhoták/", "--sex", "M", "--born", "1890", "--died", "1960"]); // P0001
-  await w.ok(["person", "add", "Ľubomír /Lhoták/", "--sex", "M", "--born", "14 FEB 1950", "--born-place", "Lhota"]); // P0002
-  await w.ok(["person", "add", "Věra /Lhotová/", "--sex", "F", "--born", "1952"]); // P0003
-  await w.ok(["person", "add", "Hedvika /Lhotová/", "--sex", "F", "--born", "1978"]); // P0004
-  await w.ok(["person", "add", "Tereza /Lhotová/", "--sex", "F", "--born", "1950", "--died", "2001"]); // P0005
-  await w.ok(["family", "add", "--partner", "P0001", "--child", "P0002"]);
-  await w.ok(["family", "add", "--partner", "P0002", "--partner", "P0003", "--child", "P0004"]);
-  await w.ok(["event", "add", "F0002", "MARR", "--date", "12 JUL 1975", "--place", "Lhota"]);
+  await w.ready("family", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["person", "add", "Čeněk /Lhoták/", "--sex", "M", "--born", "1890", "--died", "1960"]); // P0001
+    await w.ok(["person", "add", "Ľubomír /Lhoták/", "--sex", "M", "--born", "14 FEB 1950", "--born-place", "Lhota"]); // P0002
+    await w.ok(["person", "add", "Věra /Lhotová/", "--sex", "F", "--born", "1952"]); // P0003
+    await w.ok(["person", "add", "Hedvika /Lhotová/", "--sex", "F", "--born", "1978"]); // P0004
+    await w.ok(["person", "add", "Tereza /Lhotová/", "--sex", "F", "--born", "1950", "--died", "2001"]); // P0005
+    await w.ok(["family", "add", "--partner", "P0001", "--child", "P0002"]);
+    await w.ok(["family", "add", "--partner", "P0002", "--partner", "P0003", "--child", "P0004"]);
+    await w.ok(["event", "add", "F0002", "MARR", "--date", "12 JUL 1975", "--place", "Lhota"]);
+  });
   return w;
 }
 
@@ -272,20 +274,22 @@ test("the mode hidden named as the Strom app names it, in every language (151 K1
  * and their dead child; his living second wife, no child. */
 async function omitFamily(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["person", "add", "Čeněk /Lhoták/", "--sex", "M", "--born", "1890", "--died", "1960"]); // P0001
-  await w.ok(["person", "add", "Anna /Lhotová/", "--sex", "F", "--born", "1895", "--died", "1970"]); // P0002
-  await w.ok(["person", "add", "Ľubomír /Lhoták/", "--sex", "M", "--born", "1950"]); // P0003
-  await w.ok(["person", "add", "Kašpar /Lhoták/", "--sex", "M", "--born", "1920", "--died", "1990"]); // P0004
-  await w.ok(["person", "add", "Věra /Lhotová/", "--sex", "F", "--born", "1935"]); // P0005
-  await w.ok(["person", "add", "Hugo /Lhoták/", "--sex", "M", "--born", "1960", "--died", "1975"]); // P0006
-  await w.ok(["person", "add", "Lucie /Lhotová/", "--sex", "F", "--born", "1940"]); // P0007
-  await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002", "--child", "P0004", "--child", "P0003"]);
-  await w.ok(["family", "add", "--partner", "P0004", "--partner", "P0005", "--child", "P0006"]);
-  await w.ok(["family", "add", "--partner", "P0004", "--partner", "P0007"]);
-  await w.ok(["event", "add", "F0001", "MARR", "--date", "1915", "--place", "Lhota"]);
-  await w.ok(["event", "add", "F0002", "MARR", "--date", "1958"]);
-  await w.ok(["event", "add", "F0003", "MARR", "--date", "1985"]);
+  await w.ready("omitFamily", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["person", "add", "Čeněk /Lhoták/", "--sex", "M", "--born", "1890", "--died", "1960"]); // P0001
+    await w.ok(["person", "add", "Anna /Lhotová/", "--sex", "F", "--born", "1895", "--died", "1970"]); // P0002
+    await w.ok(["person", "add", "Ľubomír /Lhoták/", "--sex", "M", "--born", "1950"]); // P0003
+    await w.ok(["person", "add", "Kašpar /Lhoták/", "--sex", "M", "--born", "1920", "--died", "1990"]); // P0004
+    await w.ok(["person", "add", "Věra /Lhotová/", "--sex", "F", "--born", "1935"]); // P0005
+    await w.ok(["person", "add", "Hugo /Lhoták/", "--sex", "M", "--born", "1960", "--died", "1975"]); // P0006
+    await w.ok(["person", "add", "Lucie /Lhotová/", "--sex", "F", "--born", "1940"]); // P0007
+    await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002", "--child", "P0004", "--child", "P0003"]);
+    await w.ok(["family", "add", "--partner", "P0004", "--partner", "P0005", "--child", "P0006"]);
+    await w.ok(["family", "add", "--partner", "P0004", "--partner", "P0007"]);
+    await w.ok(["event", "add", "F0001", "MARR", "--date", "1915", "--place", "Lhota"]);
+    await w.ok(["event", "add", "F0002", "MARR", "--date", "1958"]);
+    await w.ok(["event", "add", "F0003", "MARR", "--date", "1985"]);
+  });
   return w;
 }
 

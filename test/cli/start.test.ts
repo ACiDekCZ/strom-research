@@ -1005,7 +1005,8 @@ test("the live bridge: the Strom app reads the tree and hears what changes — t
         });
       });
       req.on("error", reject);
-      setTimeout(() => (req.destroy(), reject(new Error(`no change heard: ${text}`))), 8000);
+      const clock = setTimeout(() => (req.destroy(), reject(new Error(`no change heard: ${text}`))), 8000);
+      req.on("close", () => clearTimeout(clock)); // left running it keeps this process alive after the last test
     });
     assert.match(heard, /event: change\ndata: .*Karel/);
     // when: the commit's own time, as /log gives it

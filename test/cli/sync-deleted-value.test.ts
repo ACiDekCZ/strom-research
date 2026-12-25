@@ -25,20 +25,23 @@ type SyncConflict = { id: string; fact: string; take?: boolean; sides?: { user: 
  */
 async function world(): Promise<{ w: World; given: string }> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["lang", "cs"]);
-  await w.ok(["source", "add", "Úmrtí Tomáše Horáka 1865", "--kind", "death", "--transcript", "Tomáš Horák, tkadlec, zemřel."]); // S1
-  await w.ok(["source", "add", "Sňatek Tomáše a Marie 1840", "--kind", "marriage"]); // S2
-  await w.ok(["person", "add", "Tomáš /Horák/", "--sex", "M", "--prefix", "Mgr."]); // P1
-  await w.ok(["event", "add", "P1", "DEAT", "--date", "23 OCT 1865", "--place", "Žďár nad Sázavou", "--cite", "S1"]);
-  await w.ok(["event", "add", "P1", "OCCU", "--value", "tkadlec", "--date", "1865", "--cite", "S1"]);
-  await w.ok(["person", "add", "Marie /Horáková/", "--sex", "F"]); // P2
-  await w.ok(["event", "add", "P2", "DEAT", "--date", "4 MAY 1870", "--place", "Nové Město na Moravě"]); // a lead
-  await w.ok(["person", "add", "Jan /Horák/", "--sex", "M"]); // P3
-  await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
-  await w.ok(["event", "add", "F1", "MARR", "--date", "12 FEB 1840", "--place", "Žďár nad Sázavou", "--cite", "S2"]);
-  const given = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
+  const { given } = await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["lang", "cs"]);
+    await w.ok(["source", "add", "Úmrtí Tomáše Horáka 1865", "--kind", "death", "--transcript", "Tomáš Horák, tkadlec, zemřel."]); // S1
+    await w.ok(["source", "add", "Sňatek Tomáše a Marie 1840", "--kind", "marriage"]); // S2
+    await w.ok(["person", "add", "Tomáš /Horák/", "--sex", "M", "--prefix", "Mgr."]); // P1
+    await w.ok(["event", "add", "P1", "DEAT", "--date", "23 OCT 1865", "--place", "Žďár nad Sázavou", "--cite", "S1"]);
+    await w.ok(["event", "add", "P1", "OCCU", "--value", "tkadlec", "--date", "1865", "--cite", "S1"]);
+    await w.ok(["person", "add", "Marie /Horáková/", "--sex", "F"]); // P2
+    await w.ok(["event", "add", "P2", "DEAT", "--date", "4 MAY 1870", "--place", "Nové Město na Moravě"]); // a lead
+    await w.ok(["person", "add", "Jan /Horák/", "--sex", "M"]); // P3
+    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
+    await w.ok(["event", "add", "F1", "MARR", "--date", "12 FEB 1840", "--place", "Žďár nad Sázavou", "--cite", "S2"]);
+    const given = path.join(w.dir, "given.ged");
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
+    return { given };
+  });
   return { w, given };
 }
 

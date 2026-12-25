@@ -16,17 +16,19 @@ const commits = (w: World) => Number(execFileSync("git", ["-C", w.cwd, "rev-list
 /** Žofie Lhotáková (P0001) and her father Jan (P0002); Václav Lhoták (P0003) of another family; a question in Cyrillic. */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Žofie /Lhotáková/", "--sex", "F", "--born", "1890"]); // P0001
-  await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M", "--born", "1860"]); // P0002
-  await w.ok(["family", "add", "--partner", "P0002", "--child", "P0001"]);
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1870"]); // P0003
-  // a task about Jan before any line: none named on it — it belongs to the line its people are in
-  await w.ok(["task", "add", "Křest Jana Lhotáka", "--level", "locate", "--where", "Lhota", "--why", "a", "--done-when", "b", "--about", "P0002"]); // T0001
-  await w.ok(["research", "new", "Předci Žofie", "--person", "P0001"]); // G0001
-  await w.ok(["research", "new", "Předci Václava", "--person", "P0003"]); // G0002
-  await w.ok(["research", "new", "Кто была Žofie?", "--person", "P0001", "--direction", "question", "--question", "Кто была Žofie Lhotáková?"]); // G0003
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Žofie /Lhotáková/", "--sex", "F", "--born", "1890"]); // P0001
+    await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M", "--born", "1860"]); // P0002
+    await w.ok(["family", "add", "--partner", "P0002", "--child", "P0001"]);
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1870"]); // P0003
+    // a task about Jan before any line: none named on it — it belongs to the line its people are in
+    await w.ok(["task", "add", "Křest Jana Lhotáka", "--level", "locate", "--where", "Lhota", "--why", "a", "--done-when", "b", "--about", "P0002"]); // T0001
+    await w.ok(["research", "new", "Předci Žofie", "--person", "P0001"]); // G0001
+    await w.ok(["research", "new", "Předci Václava", "--person", "P0003"]); // G0002
+    await w.ok(["research", "new", "Кто была Žofie?", "--person", "P0001", "--direction", "question", "--question", "Кто была Žofie Lhotáková?"]); // G0003
+  });
   return w;
 }
 

@@ -30,30 +30,33 @@ const verifyTasks = (w: World) => open(w).list<Task>("task").filter((t) => t.ori
  */
 async function lhotaci() {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "1880"]); // P1
-  await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M"]); // P2
-  await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P3
-  await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]); // F1
-  await w.ok(["recordset", "add", "Lhota 1, N Z 1840-1920", "--kinds", "baptism,death", "--places", "Lhota", "--years", "1840-1920"]); // B1
-  await w.ok(["recordset", "add", "Lhotka 2, N 1840-1870", "--kinds", "baptism", "--places", "Lhotka", "--years", "1840-1870"]); // B2
-  const scan = path.join(w.dir, "0012.jpg");
-  fs.copyFileSync(path.join(fixtures, "s0001.jpg"), scan);
-  await w.ok(["media", "add", scan, "--recordset", "B0001", "--image", "12"]); // M1
   const original = (title: string, kind: string, set: string, ...more: string[]) => ["source", "add", title, "--kind", kind, "--recordset", set, "--locator", "fol. 12", "--information", "primary", ...more];
-  await w.ok(original("Křest Josefa Lhotáka 1850", "baptism", "B0001", "--media", "M0001", "--clip", "M0001@0.1,0.2,0.5,0.3")); // S1
-  await w.ok(original("Úmrtí Josefa Lhotáka 1910", "death", "B0001")); // S2
-  await w.ok(original("Křest Marie Lhotové 1852", "baptism", "B0002")); // S3
-  await w.ok(["source", "add", "Index křtů Lhota", "--kind", "index", "--information", "primary"]); // S4
   const add = async (owner: string, kind: string, ...more: string[]) => (await w.ok(["event", "add", owner, kind, ...more, "--json"])).json.event.id as string;
-  const f = {
-    josefBirth: await add("P2", "BIRT", "--date", "1850", "--place", "Lhota", "--cite", "S0001", "--locator", "fol. 12"),
-    josefDeath: await add("P2", "DEAT", "--date", "1910", "--place", "Лхота", "--cite", "S0002", "--locator", "fol. 80"),
-    marieBirth: await add("P3", "BIRT", "--date", "1852", "--place", "Lhotka", "--cite", "S0003", "--locator", "fol. 3"),
-    janBirth: await add("P1", "BIRT", "--date", "1880", "--place", "Lhota", "--cite", "S0004"), // an index only
-  };
-  await w.ok(["frontier", "--research", "G0001", "--apply"]);
+  const { f } = await w.ready("lhotaci", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "1880"]); // P1
+    await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M"]); // P2
+    await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P3
+    await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]); // F1
+    await w.ok(["recordset", "add", "Lhota 1, N Z 1840-1920", "--kinds", "baptism,death", "--places", "Lhota", "--years", "1840-1920"]); // B1
+    await w.ok(["recordset", "add", "Lhotka 2, N 1840-1870", "--kinds", "baptism", "--places", "Lhotka", "--years", "1840-1870"]); // B2
+    const scan = path.join(w.dir, "0012.jpg");
+    fs.copyFileSync(path.join(fixtures, "s0001.jpg"), scan);
+    await w.ok(["media", "add", scan, "--recordset", "B0001", "--image", "12"]); // M1
+    await w.ok(original("Křest Josefa Lhotáka 1850", "baptism", "B0001", "--media", "M0001", "--clip", "M0001@0.1,0.2,0.5,0.3")); // S1
+    await w.ok(original("Úmrtí Josefa Lhotáka 1910", "death", "B0001")); // S2
+    await w.ok(original("Křest Marie Lhotové 1852", "baptism", "B0002")); // S3
+    await w.ok(["source", "add", "Index křtů Lhota", "--kind", "index", "--information", "primary"]); // S4
+    const f = {
+      josefBirth: await add("P2", "BIRT", "--date", "1850", "--place", "Lhota", "--cite", "S0001", "--locator", "fol. 12"),
+      josefDeath: await add("P2", "DEAT", "--date", "1910", "--place", "Лхота", "--cite", "S0002", "--locator", "fol. 80"),
+      marieBirth: await add("P3", "BIRT", "--date", "1852", "--place", "Lhotka", "--cite", "S0003", "--locator", "fol. 3"),
+      janBirth: await add("P1", "BIRT", "--date", "1880", "--place", "Lhota", "--cite", "S0004"), // an index only
+    };
+    await w.ok(["frontier", "--research", "G0001", "--apply"]);
+    return { f };
+  });
   return { w, f };
 }
 

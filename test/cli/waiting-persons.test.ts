@@ -16,16 +16,18 @@ const bridged = { skip: !hasGit || process.platform === "win32" };
 /** Ondřej Lhoták (P1), his wife Marie (P2), his father Vojtěch (P3); T1 about P1 and P2, T2 about P1, T3 about none, T4 about P3. */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "Předci Lhotáka", "--new-person", "Ondřej /Lhoták/", "--sex", "M", "--born", "1902"]);
-  await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F"]);
-  await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]);
-  const add = (what: string, about: string[]) => w.ok(["task", "add", what, "--level", "request", "--where", "matrika Lhota", "--why", "rodiče", "--done-when", "odpověď", ...about.flatMap((a) => ["--about", a]), "--anyway"]);
-  await add("Opis sňatku Ondřeje a Marie", ["P1", "P2"]);
-  await add("Opis křtu Ondřeje", ["P1"]);
-  await add("Vzpomínky rodiny na Lhotu", []);
-  await add("Opis křtu Vojtěcha", ["P3"]);
-  for (const id of ["T1", "T2", "T3", "T4"]) await w.ok(["task", "wait", id, "--on", "Odpověď matriky v Lhotě.", "--kind", "letter", "--to", "Matriční úřad Lhota"]);
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "Předci Lhotáka", "--new-person", "Ondřej /Lhoták/", "--sex", "M", "--born", "1902"]);
+    await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F"]);
+    await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]);
+    const add = (what: string, about: string[]) => w.ok(["task", "add", what, "--level", "request", "--where", "matrika Lhota", "--why", "rodiče", "--done-when", "odpověď", ...about.flatMap((a) => ["--about", a]), "--anyway"]);
+    await add("Opis sňatku Ondřeje a Marie", ["P1", "P2"]);
+    await add("Opis křtu Ondřeje", ["P1"]);
+    await add("Vzpomínky rodiny na Lhotu", []);
+    await add("Opis křtu Vojtěcha", ["P3"]);
+    for (const id of ["T1", "T2", "T3", "T4"]) await w.ok(["task", "wait", id, "--on", "Odpověď matriky v Lhotě.", "--kind", "letter", "--to", "Matriční úřad Lhota"]);
+  });
   return w;
 }
 

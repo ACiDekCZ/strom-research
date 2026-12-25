@@ -66,7 +66,9 @@ async function refusedAgainNextDay(w: World): Promise<void> {
 
 async function world(policy?: Record<string, unknown>): Promise<{ w: World; s: Site }> {
   const w = new World();
-  await w.withTree();
+  await w.ready(`world ${JSON.stringify([policy])}`, async () => {
+    await w.withTree();
+  });
   const s = await site();
   await fakeConnector(w, "zkusebni", s.base, policy);
   return { w, s };

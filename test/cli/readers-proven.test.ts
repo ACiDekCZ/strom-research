@@ -82,8 +82,10 @@ function oldProven(w: World, person: string, source: string, by: string): string
 
 async function lhotaci(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
+  await w.ready("lhotaci", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+  });
   return w;
 }
 

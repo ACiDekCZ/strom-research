@@ -79,13 +79,15 @@ function floor(w: World, host: string, r: Rec): void {
  */
 async function reporter(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
-  await w.ok(["recordset", "add", "Lhota N 1784–1820", "--kinds", "baptism", "--places", "Lhota", "--years", "1784-1820", "--access", "online-free", "--url", BOOK]); // B1
-  await w.ok(["task", "add", "Křest Jan", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
-  await w.ok(["task", "wait", "T1", "--images", "B1:1-2", "--on", "snímky 1–2 knihy narozených"]);
-  assert.ok(grantWay(w.env, ["www.mza.cz"], "browser", { by: "terminal" }));
-  floor(w, "www.mza.cz", { floor: "manual", floorBy: "strom", floorAt: "2026-11-13T20:47:14.000Z" });
+  await w.ready("reporter", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
+    await w.ok(["recordset", "add", "Lhota N 1784–1820", "--kinds", "baptism", "--places", "Lhota", "--years", "1784-1820", "--access", "online-free", "--url", BOOK]); // B1
+    await w.ok(["task", "add", "Křest Jan", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
+    await w.ok(["task", "wait", "T1", "--images", "B1:1-2", "--on", "snímky 1–2 knihy narozených"]);
+    assert.ok(grantWay(w.env, ["www.mza.cz"], "browser", { by: "terminal" }));
+    floor(w, "www.mza.cz", { floor: "manual", floorBy: "strom", floorAt: "2026-11-13T20:47:14.000Z" });
+  });
   return w;
 }
 

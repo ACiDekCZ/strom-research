@@ -234,10 +234,12 @@ test("Codex: no command rules strom writes in a tree — what its sandbox lets t
 /** A research with a task whose site refused strom, and a session at work on it. */
 async function blocked(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["recordset", "add", "Týnec N 1784–1820", "--url", "https://refusing.example.org/book/5359"]); // B0001
-  await w.ok(["task", "add", "Křest Jana", "--level", "locate", "--where", "B0001", "--why", "rodiče", "--done-when", "zápis"]); // T0001
-  await w.ok(["session", "start", "T0001"], { env: { CLAUDECODE: "1" } });
+  await w.ready("blocked", async () => {
+    await w.withTree();
+    await w.ok(["recordset", "add", "Týnec N 1784–1820", "--url", "https://refusing.example.org/book/5359"]); // B0001
+    await w.ok(["task", "add", "Křest Jana", "--level", "locate", "--where", "B0001", "--why", "rodiče", "--done-when", "zápis"]); // T0001
+    await w.ok(["session", "start", "T0001"], { env: { CLAUDECODE: "1" } });
+  });
   return w;
 }
 

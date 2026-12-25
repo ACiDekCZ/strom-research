@@ -51,11 +51,14 @@ const refn = (lines: string[], ids: Record<string, string>) =>
 /** A research with Lhotákovi sent unmarked (the file in NFD where asked); its input, and a later send made of lines. */
 async function sentUnmarked(o: { nfd?: boolean } = {}): Promise<{ w: World; input: string; send: (lines: string[], head?: string[]) => string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  const file = path.join(w.dir, "adopt.ged");
-  const text = ged([...appHead, ...tree0]);
-  fs.writeFileSync(file, o.nfd ? text.normalize("NFD") : text);
-  const r = await w.ok(["sync", file, "--apply", "--force", "--json"], FROM_APP);
+  const { r } = await w.ready(`sentUnmarked ${JSON.stringify([o])}`, async () => {
+    await w.withTree("Lhotákovi");
+    const file = path.join(w.dir, "adopt.ged");
+    const text = ged([...appHead, ...tree0]);
+    fs.writeFileSync(file, o.nfd ? text.normalize("NFD") : text);
+    const r = await w.ok(["sync", file, "--apply", "--force", "--json"], FROM_APP);
+    return { r };
+  });
   const tree = JSON.parse(fs.readFileSync(path.join(w.cwd, "strom.json"), "utf8")).id as string;
   const ids = { I1: named(w, "Václav").id, I2: named(w, "Ludmila").id, I3: named(w, "Ondřej").id, I4: named(w, "Ярослав").id };
   let n = 0;

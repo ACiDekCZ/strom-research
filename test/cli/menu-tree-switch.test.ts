@@ -38,9 +38,11 @@ const current = (w: World) => JSON.parse(fs.readFileSync(path.join(w.env.STROM_C
 /** Lhotákovi and Žížalovi, the person standing in the folder of Lhotákovi. */
 async function world(): Promise<World> {
   const w = new World();
-  noteAgent(w);
-  await w.withTree("Lhotákovi");
-  await w.ok(["init", "Žížalovi"], { cwd: w.dir });
+  await w.ready("world", async () => {
+    noteAgent(w);
+    await w.withTree("Lhotákovi");
+    await w.ok(["init", "Žížalovi"], { cwd: w.dir });
+  });
   return w;
 }
 

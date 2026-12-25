@@ -20,14 +20,17 @@ const damaged = (t: string) => t.replace(/[\u{10000}-\u{10FFFF}]/gu, "��");
 
 async function world(): Promise<{ w: World; ged: string }> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["lang", "cs"]);
-  await w.ok(["source", "add", TITLE, "--kind", "marriage"]); // S1
-  await w.ok(["person", "add", "Josef /Novák/", "--sex", "M", "--note", PERSON_NOTE]); // P1
-  await w.ok(["person", "add", "Anna /Dvořáková/", "--sex", "F"]); // P2
-  await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", "--note", FAMILY_NOTE]); // F1
-  const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
+  const { ged } = await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["lang", "cs"]);
+    await w.ok(["source", "add", TITLE, "--kind", "marriage"]); // S1
+    await w.ok(["person", "add", "Josef /Novák/", "--sex", "M", "--note", PERSON_NOTE]); // P1
+    await w.ok(["person", "add", "Anna /Dvořáková/", "--sex", "F"]); // P2
+    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", "--note", FAMILY_NOTE]); // F1
+    const ged = path.join(w.dir, "strom.ged");
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
+    return { ged };
+  });
   return { w, ged };
 }
 

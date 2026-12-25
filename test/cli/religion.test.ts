@@ -13,14 +13,16 @@ const opts = { skip: !hasGit };
 
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "24 JUN 1885"]); // P1, E1
-  await w.ok(["repo", "add", "Archiv Lhota", "--country", "cz", "--automation", "manual"]);
-  // the book of a Catholic parish: never the person's religion by itself
-  await w.ok(["recordset", "add", "Římskokatolická farnost Lhota, N 1880-1950", "--repo", "R1", "--kinds", "baptism,death", "--places", "Lhota", "--years", "1880-1950", "--access", "online-free"]);
-  await w.ok(["source", "add", "Křest Jana Lhotáka 1885", "--kind", "baptism", "--recordset", "B1", "--locator", "fol. 12", "--information", "primary",
-    "--transcript", "Jan, syn Josefa Lhotáka, rolníka v Lhotě č. 7. Náboženství: katol. Pohlaví: chlapec"]); // S1
-  await w.ok(["cite", "E1", "S1", "--locator", "fol. 12"]);
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "24 JUN 1885"]); // P1, E1
+    await w.ok(["repo", "add", "Archiv Lhota", "--country", "cz", "--automation", "manual"]);
+    // the book of a Catholic parish: never the person's religion by itself
+    await w.ok(["recordset", "add", "Římskokatolická farnost Lhota, N 1880-1950", "--repo", "R1", "--kinds", "baptism,death", "--places", "Lhota", "--years", "1880-1950", "--access", "online-free"]);
+    await w.ok(["source", "add", "Křest Jana Lhotáka 1885", "--kind", "baptism", "--recordset", "B1", "--locator", "fol. 12", "--information", "primary",
+      "--transcript", "Jan, syn Josefa Lhotáka, rolníka v Lhotě č. 7. Náboženství: katol. Pohlaví: chlapec"]); // S1
+    await w.ok(["cite", "E1", "S1", "--locator", "fol. 12"]);
+  });
   return w;
 }
 

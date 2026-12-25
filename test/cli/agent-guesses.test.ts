@@ -18,10 +18,12 @@ const AGENT = { CLAUDECODE: "1" };
 
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  w.env.STROM_LANG = "en";
-  await w.ok(["repo", "add", "Zemský archiv"]);
-  await w.ok(["recordset", "add", "Matrika Dolní Lhota N 1850–1870", "--repo", "R0001", "--kinds", "baptism", "--places", "Dolní Lhota", "--years", "1850-1870", "--images", "40"]); // B0001
+  await w.ready("world", async () => {
+    await w.withTree();
+    w.env.STROM_LANG = "en";
+    await w.ok(["repo", "add", "Zemský archiv"]);
+    await w.ok(["recordset", "add", "Matrika Dolní Lhota N 1850–1870", "--repo", "R0001", "--kinds", "baptism", "--places", "Dolní Lhota", "--years", "1850-1870", "--images", "40"]); // B0001
+  });
   return w;
 }
 

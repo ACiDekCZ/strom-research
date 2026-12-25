@@ -39,22 +39,24 @@ const send = (w: World, text: string, name: string) => {
  */
 async function twice(dates: { first?: string; second?: string } = { first: "1905", second: "1920" }) {
   const w = new World();
-  await w.withTree();
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Anna /Pěnkavová/", "--sex", "F", "--born", "1884"]); // P1
-  await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"]); // P2
-  await w.ok(["person", "add", "Petr /Lhotecký/", "--sex", "M"]); // P3
-  await w.ok(["family", "add", "--partner", "P2", "--partner", "P1", ...(dates.first ? ["--married", dates.first] : [])]); // F1
-  await w.ok(["family", "add", "--partner", "P3", "--partner", "P1", ...(dates.second ? ["--married", dates.second] : [])]); // F2
-  // decomposed (NFD) as some systems type it: the same name
-  await w.ok(["name", "add", "P0001", `Anna /${"Lhotecká".normalize("NFD")}/`, "--kind", "married"]);
-  await w.ok(["name", "add", "P0001", "Anna /Lhotáková/", "--kind", "married"]);
   let n = 0;
   const given = async () => {
     const out = path.join(w.dir, `given-${++n}.ged`);
     await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
     return fs.readFileSync(out, "utf8");
   };
+  await w.ready(`twice ${JSON.stringify([dates])}`, async () => {
+    await w.withTree();
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Anna /Pěnkavová/", "--sex", "F", "--born", "1884"]); // P1
+    await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"]); // P2
+    await w.ok(["person", "add", "Petr /Lhotecký/", "--sex", "M"]); // P3
+    await w.ok(["family", "add", "--partner", "P2", "--partner", "P1", ...(dates.first ? ["--married", dates.first] : [])]); // F1
+    await w.ok(["family", "add", "--partner", "P3", "--partner", "P1", ...(dates.second ? ["--married", dates.second] : [])]); // F2
+    // decomposed (NFD) as some systems type it: the same name
+    await w.ok(["name", "add", "P0001", `Anna /${"Lhotecká".normalize("NFD")}/`, "--kind", "married"]);
+    await w.ok(["name", "add", "P0001", "Anna /Lhotáková/", "--kind", "married"]);
+  });
   return { w, given };
 }
 

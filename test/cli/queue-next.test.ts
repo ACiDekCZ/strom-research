@@ -33,11 +33,13 @@ function request(url: string, method = "GET", body?: unknown): Promise<Answer> {
 /** Jan Lhoták (P1) and four tasks of his line, T1 the highest priority. */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]);
-  for (const [what, priority] of [["Křest Jana", "5"], ["Oddavky rodičů", "4"], ["Křest otce", "3"], ["Úmrtí děda", "2"]] as const)
-    await w.ok(["task", "add", what, "--level", "locate", "--where", "katalog archivu Lhota", "--why", "rodiče", "--done-when", "zápis", "--about", "P1", "--priority", priority]);
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]);
+    for (const [what, priority] of [["Křest Jana", "5"], ["Oddavky rodičů", "4"], ["Křest otce", "3"], ["Úmrtí děda", "2"]] as const)
+      await w.ok(["task", "add", what, "--level", "locate", "--where", "katalog archivu Lhota", "--why", "rodiče", "--done-when", "zápis", "--about", "P1", "--priority", priority]);
+  });
   return w;
 }
 

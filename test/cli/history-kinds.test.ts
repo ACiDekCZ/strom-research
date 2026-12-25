@@ -22,11 +22,13 @@ const TEXTS = ["--text-cs", "Událost", "--text-en", "An event", "--text-de", "E
 /** Jan Lhoták born 1850 at Lhota (in cz-lhota from 1800), the history of the regions on for every research here. */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "1850", "--born-place", "Lhota"]);
-  await w.ok(["config", "set", "experiments.history", "on"], { tty: true, answers: ["a"] });
-  await w.ok(["history", "region", "cz-lhota", ...NAMES]);
-  await w.ok(["history", "map", "Lhota", "--region", "cz-lhota:1800-"]);
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "1850", "--born-place", "Lhota"]);
+    await w.ok(["config", "set", "experiments.history", "on"], { tty: true, answers: ["a"] });
+    await w.ok(["history", "region", "cz-lhota", ...NAMES]);
+    await w.ok(["history", "map", "Lhota", "--region", "cz-lhota:1800-"]);
+  });
   return w;
 }
 

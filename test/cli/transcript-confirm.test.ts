@@ -81,9 +81,11 @@ function change(w: World, id: string, how: (s: Source) => Source, summary: strin
 
 async function lhotaci(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]); // P1
+  await w.ready("lhotaci", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]); // P1
+  });
   return w;
 }
 

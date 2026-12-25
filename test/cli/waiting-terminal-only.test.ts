@@ -20,20 +20,22 @@ const unix = { skip: !hasGit || process.platform === "win32" };
  */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Dvořákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Kryštof /Žďárský/", "--sex", "M", "--born", "1902"]); // P1
   const add = async (what: string, ...wait: string[]) => {
     const r = (await w.ok(["task", "add", what, "--level", "request", "--where", "matrika Lhota", "--why", "rodiče", "--done-when", "odpověď", "--about", "P1", "--anyway", "--json"])).json;
     const id = String(r.id ?? r.task?.id);
     await w.ok(["task", "wait", id, ...wait]);
     return id;
   };
-  await add("Opis křtu Kryštofa", "--kind", "letter", "--to", "MěÚ Třeboň", "--on", "Odpověď matriky.");
-  await add("Vzpomínky na Kryštofa", "--kind", "family", "--on", "Vzpomínky rodiny.");
-  const sent = await add("Opis oddavek", "--kind", "letter", "--to", "SOA Třeboň", "--on", "Odpověď archivu.");
-  await w.ok(["task", "sent", sent]);
-  await w.ok(["conflict", "add", "Jméno Kryštofa", "--about", "P1", "--fact", "BIRT", "--claim", "výzkum: 1902", "--claim", "aplikace: 1903"]); // X1
+  await w.ready("world", async () => {
+    await w.withTree("Dvořákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Kryštof /Žďárský/", "--sex", "M", "--born", "1902"]); // P1
+    await add("Opis křtu Kryštofa", "--kind", "letter", "--to", "MěÚ Třeboň", "--on", "Odpověď matriky.");
+    await add("Vzpomínky na Kryštofa", "--kind", "family", "--on", "Vzpomínky rodiny.");
+    const sent = await add("Opis oddavek", "--kind", "letter", "--to", "SOA Třeboň", "--on", "Odpověď archivu.");
+    await w.ok(["task", "sent", sent]);
+    await w.ok(["conflict", "add", "Jméno Kryštofa", "--about", "P1", "--fact", "BIRT", "--claim", "výzkum: 1902", "--claim", "aplikace: 1903"]); // X1
+  });
   const tree = Tree.open(w.cwd, w.env);
   tree.withTreeLock(() => {
     // the user's own edit in the Strom app: decided by the person, in the terminal alone

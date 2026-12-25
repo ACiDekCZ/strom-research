@@ -29,36 +29,38 @@ const decision = (w: World) => JSON.parse(fs.readFileSync(path.join(w.cwd, "stro
  */
 async function lhotaci(app?: string): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["lang", "cs"]);
-  await w.ok(["source", "add", "Soupis obyvatel Lhoty 1871", "--kind", "census"]); // S1
-  await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]); // P1
-  await w.ok(["event", "add", "P1", "RESI", "--date", "ABT 1871", "--place", "Lhota", "--house", "6", "--cite", "S1"]); // E1
-  await w.ok(["event", "add", "P1", "OCCU", "--value", "nádeník", "--date", "ABT 1875", "--place", "Lhota", "--cite", "S1"]); // E2
-  await w.ok(["event", "add", "P1", "OCCU", "--value", "dělník", "--date", "TO 8 AUG 1893", "--place", "Lhota"]); // E3, a lead
-  await w.ok(["person", "add", "Ondřej /Lhoták/", "--sex", "M"]); // P2
-  await w.ok(["event", "add", "P2", "DEAT", "--date", "1901", "--place", "Lhota", "--age", "54y 0m 3d"]); // E4, a lead
-  await w.ok(["event", "add", "P2", "OCCU", "--value", "chalupník", "--date", "ABT 1885", "--place", "Lhota", "--cite", "S1"]); // E5
-  const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
-  const sent = fs
-    .readFileSync(ged, "utf8")
-    .replace("2 DATE ABT 1875", "2 DATE BET 22 MAR 1871 AND 22 MAR 1882")
-    .replace("2 DATE ABT 1885", "2 DATE BET 1 JAN 1880 AND 1 JAN 1890")
-    .replace("2 DATE TO 8 AUG 1893", "2 DATE BEF 9 AUG 1893")
-    .replace("2 AGE 54y 0m 3d", "2 AGE 54y 4d")
-    .replace(/(1 RESI\n2 DATE ABT 1871\n(?:[2-9] .*\n)*)/, "$11 RESI\n2 DATE BET 22 MAR 1871 AND 22 MAR 1882\n2 PLAC Lhota\n2 ADDR čp. 6\n");
-  const file = path.join(w.dir, "z-aplikace.ged");
-  // the Strom app of this version, as its HEAD names it (1 SOUR STROM, 2 VERS)
-  fs.writeFileSync(file, app ? sent.replace(/^1 SOUR STROM_RESEARCH\n2 VERS .*\n2 NAME .*\n/m, `1 SOUR STROM\n2 VERS ${app}\n2 NAME Strom\n`) : sent);
-  // what the app sends now is the research's own (strom sync since 1.22.0): written here as an older strom took it
-  await w.ok(["sync", file, "--apply"]);
-  // the research reads the records (at the person's terminal: a value a sync wrote is the user's, an agent only proposes)
-  await w.ok(["event", "edit", "E1", "--date", "FROM 22 MAR 1871 TO 22 MAR 1882", "--reason", "the census"], PERSON);
-  await w.ok(["event", "edit", "E2", "--date", "FROM 22 MAR 1871 TO 22 MAR 1882", "--reason", "the census"], PERSON);
-  await w.ok(["event", "edit", "E3", "--date", "BEF 8 AUG 1893", "--reason", "the record"], PERSON);
-  await w.ok(["event", "edit", "E4", "--age", "54y 3d", "--reason", "the record"], PERSON);
-  await w.ok(["event", "edit", "E5", "--date", "FROM 1 JAN 1880 TO 1 JAN 1891", "--reason", "the census"], PERSON);
+  await w.ready(`lhotaci ${JSON.stringify([app])}`, async () => {
+    await w.withTree();
+    await w.ok(["lang", "cs"]);
+    await w.ok(["source", "add", "Soupis obyvatel Lhoty 1871", "--kind", "census"]); // S1
+    await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]); // P1
+    await w.ok(["event", "add", "P1", "RESI", "--date", "ABT 1871", "--place", "Lhota", "--house", "6", "--cite", "S1"]); // E1
+    await w.ok(["event", "add", "P1", "OCCU", "--value", "nádeník", "--date", "ABT 1875", "--place", "Lhota", "--cite", "S1"]); // E2
+    await w.ok(["event", "add", "P1", "OCCU", "--value", "dělník", "--date", "TO 8 AUG 1893", "--place", "Lhota"]); // E3, a lead
+    await w.ok(["person", "add", "Ondřej /Lhoták/", "--sex", "M"]); // P2
+    await w.ok(["event", "add", "P2", "DEAT", "--date", "1901", "--place", "Lhota", "--age", "54y 0m 3d"]); // E4, a lead
+    await w.ok(["event", "add", "P2", "OCCU", "--value", "chalupník", "--date", "ABT 1885", "--place", "Lhota", "--cite", "S1"]); // E5
+    const ged = path.join(w.dir, "strom.ged");
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
+    const sent = fs
+      .readFileSync(ged, "utf8")
+      .replace("2 DATE ABT 1875", "2 DATE BET 22 MAR 1871 AND 22 MAR 1882")
+      .replace("2 DATE ABT 1885", "2 DATE BET 1 JAN 1880 AND 1 JAN 1890")
+      .replace("2 DATE TO 8 AUG 1893", "2 DATE BEF 9 AUG 1893")
+      .replace("2 AGE 54y 0m 3d", "2 AGE 54y 4d")
+      .replace(/(1 RESI\n2 DATE ABT 1871\n(?:[2-9] .*\n)*)/, "$11 RESI\n2 DATE BET 22 MAR 1871 AND 22 MAR 1882\n2 PLAC Lhota\n2 ADDR čp. 6\n");
+    const file = path.join(w.dir, "z-aplikace.ged");
+    // the Strom app of this version, as its HEAD names it (1 SOUR STROM, 2 VERS)
+    fs.writeFileSync(file, app ? sent.replace(/^1 SOUR STROM_RESEARCH\n2 VERS .*\n2 NAME .*\n/m, `1 SOUR STROM\n2 VERS ${app}\n2 NAME Strom\n`) : sent);
+    // what the app sends now is the research's own (strom sync since 1.22.0): written here as an older strom took it
+    await w.ok(["sync", file, "--apply"]);
+    // the research reads the records (at the person's terminal: a value a sync wrote is the user's, an agent only proposes)
+    await w.ok(["event", "edit", "E1", "--date", "FROM 22 MAR 1871 TO 22 MAR 1882", "--reason", "the census"], PERSON);
+    await w.ok(["event", "edit", "E2", "--date", "FROM 22 MAR 1871 TO 22 MAR 1882", "--reason", "the census"], PERSON);
+    await w.ok(["event", "edit", "E3", "--date", "BEF 8 AUG 1893", "--reason", "the record"], PERSON);
+    await w.ok(["event", "edit", "E4", "--age", "54y 3d", "--reason", "the record"], PERSON);
+    await w.ok(["event", "edit", "E5", "--date", "FROM 1 JAN 1880 TO 1 JAN 1891", "--reason", "the census"], PERSON);
+  });
   return w;
 }
 

@@ -34,13 +34,15 @@ const shown = (plan: { changes: { kind: string; action: string; code?: string; s
  */
 async function research(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["source", "add", "Úmrtí Prokopa Lhotáka", "--kind", "death", "--date", "12 MAR 1911"]); // S0001
-  await w.ok(["source", "add", "Křest Prokopa Lhotáka", "--kind", "baptism", "--date", "3 FEB 1850"]); // S0002
-  await w.ok(["source", "add", "Index narozených Lhota", "--kind", "index", "--date", "1900"]); // S0003
-  await w.ok(["person", "add", "Prokop /Lhoták/", "--sex", "M"]); // P0001
-  await w.ok(["event", "add", "P0001", "BIRT", "--date", "1 FEB 1850", "--place", "Lhota", "--cite", "S0001", "--locator", "fol. 3"]); // E0001
-  await w.ok(["cite", "E0001", "S0002", "--locator", "fol. 7"]);
+  await w.ready("research", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["source", "add", "Úmrtí Prokopa Lhotáka", "--kind", "death", "--date", "12 MAR 1911"]); // S0001
+    await w.ok(["source", "add", "Křest Prokopa Lhotáka", "--kind", "baptism", "--date", "3 FEB 1850"]); // S0002
+    await w.ok(["source", "add", "Index narozených Lhota", "--kind", "index", "--date", "1900"]); // S0003
+    await w.ok(["person", "add", "Prokop /Lhoták/", "--sex", "M"]); // P0001
+    await w.ok(["event", "add", "P0001", "BIRT", "--date", "1 FEB 1850", "--place", "Lhota", "--cite", "S0001", "--locator", "fol. 3"]); // E0001
+    await w.ok(["cite", "E0001", "S0002", "--locator", "fol. 7"]);
+  });
   return w;
 }
 

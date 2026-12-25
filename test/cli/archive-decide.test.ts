@@ -26,20 +26,22 @@ const menu = (w: World, answers: string[]) => w.run([], { tty: true, answers });
  */
 async function asked(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await fakeConnector(w, "zkusebni", "", { automation: "restricted", terms: "https://archive.example.org/terms", termsSummary: "Snímky jen jednotlivě, standardními prostředky prohlížeče." });
-  await w.ok(["recordset", "add", "Týnec N 1784–1820", "--url", "https://archive.example.org/book/5359"]); // B0001
-  await w.ok(["recordset", "add", "Týnec O 1784–1820", "--url", "https://archive.example.org/book/5360"]); // B0002
-  for (const n of ["1", "2"]) await w.ok(["task", "add", `Křest ${n}`, "--level", "locate", "--where", "Týnec", "--why", "a", "--done-when", "b"]);
-  await w.ok(["task", "wait", "T0001", "--images", "B0001:1-2", "--on", "snímky 1–2 knihy narozených"]);
-  await w.ok(["task", "wait", "T0002", "--images", "B0002:3", "--on", "snímek 3 knihy oddaných"]);
-  // the person saved T0002's image by hand meanwhile
-  const shared = path.join(w.home, "shared");
-  const folder = fs.readdirSync(path.join(shared, "inbox")).find((f) => f.startsWith("B0002"))!;
-  fs.writeFileSync(path.join(shared, "inbox", folder, "3.jpg"), "a scan");
-  const r = await w.run(["fetch", "zkusebni", "5359", "--images", "1-2", "--recordset", "B1", "--json"]);
-  assert.equal(r.code, 4, r.out + r.err);
-  assert.equal(r.json.needs, "permission");
+  await w.ready("asked", async () => {
+    await w.withTree();
+    await fakeConnector(w, "zkusebni", "", { automation: "restricted", terms: "https://archive.example.org/terms", termsSummary: "Snímky jen jednotlivě, standardními prostředky prohlížeče." });
+    await w.ok(["recordset", "add", "Týnec N 1784–1820", "--url", "https://archive.example.org/book/5359"]); // B0001
+    await w.ok(["recordset", "add", "Týnec O 1784–1820", "--url", "https://archive.example.org/book/5360"]); // B0002
+    for (const n of ["1", "2"]) await w.ok(["task", "add", `Křest ${n}`, "--level", "locate", "--where", "Týnec", "--why", "a", "--done-when", "b"]);
+    await w.ok(["task", "wait", "T0001", "--images", "B0001:1-2", "--on", "snímky 1–2 knihy narozených"]);
+    await w.ok(["task", "wait", "T0002", "--images", "B0002:3", "--on", "snímek 3 knihy oddaných"]);
+    // the person saved T0002's image by hand meanwhile
+    const shared = path.join(w.home, "shared");
+    const folder = fs.readdirSync(path.join(shared, "inbox")).find((f) => f.startsWith("B0002"))!;
+    fs.writeFileSync(path.join(shared, "inbox", folder, "3.jpg"), "a scan");
+    const r = await w.run(["fetch", "zkusebni", "5359", "--images", "1-2", "--recordset", "B1", "--json"]);
+    assert.equal(r.code, 4, r.out + r.err);
+    assert.equal(r.json.needs, "permission");
+  });
   return w;
 }
 

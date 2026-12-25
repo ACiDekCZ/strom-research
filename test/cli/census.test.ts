@@ -51,9 +51,11 @@ const addTask = (w: World, what: string, more: string[] = []) =>
 /** Lhotákovi: P0001 Vojtěch Lhoták; T0001 an ordinary task. */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "Předci Vojtěcha", "--new-person", "Vojtěch /Lhoták/", "--sex", "M", "--born", "1890"]);
-  await addTask(w, "Křest Vojtěcha Lhotáka v Lhotě");
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "Předci Vojtěcha", "--new-person", "Vojtěch /Lhoták/", "--sex", "M", "--born", "1890"]);
+    await addTask(w, "Křest Vojtěcha Lhotáka v Lhotě");
+  });
   return w;
 }
 

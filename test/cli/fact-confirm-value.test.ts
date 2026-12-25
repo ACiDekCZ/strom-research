@@ -49,16 +49,19 @@ async function add(w: World, owner: string, kind: string, ...more: string[]): Pr
 /** Josef Lhoták (P1) born in Čáslav (typed in NFD), died in Лхота; married Marie Kroutilová (P2) in F1. */
 async function lhotaci() {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Josef /Lhoták/".normalize("NFD"), "--sex", "M"]); // P1
-  await w.ok(["person", "add", "Marie /Kroutilová/", "--sex", "F"]); // P2
-  await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
-  const f = {
-    birth: await add(w, "P1", "BIRT", "--date", "1850", "--place", "Čáslav".normalize("NFD")),
-    death: await add(w, "P1", "DEAT", "--date", "1910", "--place", "Лхота"),
-    marriage: await add(w, "F1", "MARR", "--date", "1875", "--place", "Čáslav"),
-  };
+  const f = await w.ready("lhotaci", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Josef /Lhoták/".normalize("NFD"), "--sex", "M"]); // P1
+    await w.ok(["person", "add", "Marie /Kroutilová/", "--sex", "F"]); // P2
+    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
+    const f = {
+      birth: await add(w, "P1", "BIRT", "--date", "1850", "--place", "Čáslav".normalize("NFD")),
+      death: await add(w, "P1", "DEAT", "--date", "1910", "--place", "Лхота"),
+      marriage: await add(w, "F1", "MARR", "--date", "1875", "--place", "Čáslav"),
+    };
+    return f;
+  });
   return { w, f };
 }
 

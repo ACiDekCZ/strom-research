@@ -22,16 +22,19 @@ function append(file: string, lines: Record<string, unknown>[]): void {
 /** A research with books of `n` scans each (titles in Czech, German, Cyrillic): their media IDs. */
 async function books(titles: [string, string][], n: number): Promise<{ w: World; media: string[][] }> {
   const w = new World();
-  await w.withTree();
-  const media: string[][] = [];
-  for (const [i, [title, extra]] of titles.entries()) {
-    await w.ok(["recordset", "add", title, ...extra.split(" ").filter(Boolean)]);
-    const dir = path.join(w.dir, `kniha ${i + 1} ř`);
-    fs.mkdirSync(dir);
-    for (let k = 1; k <= n; k++) fs.writeFileSync(path.join(dir, `s${String(k).padStart(4, "0")}.jpg`), encodeImage(blank(300, 200, 1, (i * 37 + k * 3) % 250), "jpeg"));
-    await w.ok(["media", "add", dir, "--recordset", `B${String(i + 1).padStart(4, "0")}`]);
-    media.push((await w.ok(["media", "list", "--recordset", `B${i + 1}`, "--json", "--limit", "500"])).json.media.map((m: { id: string }) => m.id));
-  }
+  const { media } = await w.ready(`books ${JSON.stringify([titles, n])}`, async () => {
+    await w.withTree();
+    const media: string[][] = [];
+    for (const [i, [title, extra]] of titles.entries()) {
+      await w.ok(["recordset", "add", title, ...extra.split(" ").filter(Boolean)]);
+      const dir = path.join(w.dir, `kniha ${i + 1} ř`);
+      fs.mkdirSync(dir);
+      for (let k = 1; k <= n; k++) fs.writeFileSync(path.join(dir, `s${String(k).padStart(4, "0")}.jpg`), encodeImage(blank(300, 200, 1, (i * 37 + k * 3) % 250), "jpeg"));
+      await w.ok(["media", "add", dir, "--recordset", `B${String(i + 1).padStart(4, "0")}`]);
+      media.push((await w.ok(["media", "list", "--recordset", `B${i + 1}`, "--json", "--limit", "500"])).json.media.map((m: { id: string }) => m.id));
+    }
+    return { media };
+  });
   return { w, media };
 }
 

@@ -30,32 +30,34 @@ const decision = (w: World) => JSON.parse(fs.readFileSync(path.join(w.cwd, "stro
  */
 async function lhotaci(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["source", "add", "Křty Lhota 1880–1890", "--kind", "baptism"]); // S1
-  await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]); // P1
-  await w.ok(["event", "add", "P1", "CHR", "--date", "3 MAR 1885", "--place", "Lhota", "--cite", "S1"]); // E1
-  await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F"]); // P2
-  await w.ok(["event", "add", "P2", "CHR", "--date", "7 MAY 1887", "--place", "Lhota", "--cite", "S1"]); // E2
-  await w.ok(["person", "add", "Ondřej /Lhoták/", "--sex", "M"]); // P3
-  await w.ok(["event", "add", "P3", "CHR", "--date", "9 JUN 1889", "--place", "Lhota", "--cite", "S1"]); // E3
-  const out = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
-  const sent = path.join(w.dir, "app.ged");
-  fs.writeFileSync(sent, fs.readFileSync(out, "utf8").replace("2 DATE 3 MAR 1885", "2 DATE 4 MAR 1885").replace("2 DATE 7 MAY 1887", "2 DATE 8 MAY 1887").replace("2 DATE 9 JUN 1889", "2 DATE 10 JUN 1889"));
-  await w.ok(["sync", sent, "--apply"]);
-  for (const x of ["X1", "X2", "X3"]) await w.ok(["conflict", "leave", x]);
-  await w.ok(["conflict", "resolve", "X1", "--take", "research", "--reasoning", "matrika je jasná"], agent);
-  await w.ok(["conflict", "resolve", "X2", "--take", "user", "--reasoning", "uživatel to řekl v rozhovoru"], agent);
-  await w.ok(["conflict", "resolve", "X3", "--take", "research", "--reasoning", "zápis je čitelný"], agent);
-  // an older strom: no mark of the user leaving it to the agent
-  const tree = Tree.open(w.cwd, w.env);
-  tree.withTreeLock(() => {
-    for (const c of tree.list<Conflict>("conflict")) {
-      const { leftToAgent: _, ...rest } = c;
-      tree.put(rest as Conflict, { op: "conflict.update", targets: [c.id], summary: `${c.id} as an older strom wrote it` });
-    }
-    tree.commit("The conflicts as an older strom wrote them");
+  await w.ready("lhotaci", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["source", "add", "Křty Lhota 1880–1890", "--kind", "baptism"]); // S1
+    await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]); // P1
+    await w.ok(["event", "add", "P1", "CHR", "--date", "3 MAR 1885", "--place", "Lhota", "--cite", "S1"]); // E1
+    await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F"]); // P2
+    await w.ok(["event", "add", "P2", "CHR", "--date", "7 MAY 1887", "--place", "Lhota", "--cite", "S1"]); // E2
+    await w.ok(["person", "add", "Ondřej /Lhoták/", "--sex", "M"]); // P3
+    await w.ok(["event", "add", "P3", "CHR", "--date", "9 JUN 1889", "--place", "Lhota", "--cite", "S1"]); // E3
+    const out = path.join(w.dir, "given.ged");
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
+    const sent = path.join(w.dir, "app.ged");
+    fs.writeFileSync(sent, fs.readFileSync(out, "utf8").replace("2 DATE 3 MAR 1885", "2 DATE 4 MAR 1885").replace("2 DATE 7 MAY 1887", "2 DATE 8 MAY 1887").replace("2 DATE 9 JUN 1889", "2 DATE 10 JUN 1889"));
+    await w.ok(["sync", sent, "--apply"]);
+    for (const x of ["X1", "X2", "X3"]) await w.ok(["conflict", "leave", x]);
+    await w.ok(["conflict", "resolve", "X1", "--take", "research", "--reasoning", "matrika je jasná"], agent);
+    await w.ok(["conflict", "resolve", "X2", "--take", "user", "--reasoning", "uživatel to řekl v rozhovoru"], agent);
+    await w.ok(["conflict", "resolve", "X3", "--take", "research", "--reasoning", "zápis je čitelný"], agent);
+    // an older strom: no mark of the user leaving it to the agent
+    const tree = Tree.open(w.cwd, w.env);
+    tree.withTreeLock(() => {
+      for (const c of tree.list<Conflict>("conflict")) {
+        const { leftToAgent: _, ...rest } = c;
+        tree.put(rest as Conflict, { op: "conflict.update", targets: [c.id], summary: `${c.id} as an older strom wrote it` });
+      }
+      tree.commit("The conflicts as an older strom wrote them");
+    });
   });
   return w;
 }

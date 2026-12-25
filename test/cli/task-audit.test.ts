@@ -25,11 +25,13 @@ const TEXT = "Snímky 57–58 z knihy Lhota 3, N 1784–1820 a snímek 14 z knih
 /** A research with three books: B0001, B0002 of Podhradí, B0003 of Lhota. */
 async function world(): Promise<{ w: World; shared: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "Předci Vojtěcha", "--new-person", "Vojtěch /Lhoták/", "--sex", "M", "--born", "1790"]);
-  await w.ok(["recordset", "add", "Podhradí 1, N 1700–1750", "--access", "online-free", "--url", "https://archive.example.org/podhradi/1"]);
-  await w.ok(["recordset", "add", "Podhradí 2, O 1750–1800", "--access", "online-free", "--url", "https://archive.example.org/podhradi/2"]);
-  await w.ok(["recordset", "add", LHOTA, "--access", "online-free", "--url", "https://archive.example.org/lhota/3"]);
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "Předci Vojtěcha", "--new-person", "Vojtěch /Lhoták/", "--sex", "M", "--born", "1790"]);
+    await w.ok(["recordset", "add", "Podhradí 1, N 1700–1750", "--access", "online-free", "--url", "https://archive.example.org/podhradi/1"]);
+    await w.ok(["recordset", "add", "Podhradí 2, O 1750–1800", "--access", "online-free", "--url", "https://archive.example.org/podhradi/2"]);
+    await w.ok(["recordset", "add", LHOTA, "--access", "online-free", "--url", "https://archive.example.org/lhota/3"]);
+  });
   return { w, shared: path.join(w.home, "shared") };
 }
 

@@ -13,11 +13,13 @@ const opts = { skip: !hasGit };
 
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["research", "new", "Předci", "--new-person", "Antonín /Brdíšek/", "--sex", "M"]); // P1
-  await w.ok(["person", "add", "Markéta", "--sex", "F"]); // P2, surname unknown
-  await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
-  await w.ok(["source", "add", "Křest Františka 1862", "--kind", "baptism", "--information", "primary"]); // S1
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["research", "new", "Předci", "--new-person", "Antonín /Brdíšek/", "--sex", "M"]); // P1
+    await w.ok(["person", "add", "Markéta", "--sex", "F"]); // P2, surname unknown
+    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
+    await w.ok(["source", "add", "Křest Františka 1862", "--kind", "baptism", "--information", "primary"]); // S1
+  });
   return w;
 }
 

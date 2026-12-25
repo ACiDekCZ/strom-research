@@ -20,17 +20,20 @@ const WORDS: Record<string, { altBirth: string; altDeath: string; birthRecord: s
 /** A research of the Lhotáks in Polish: a man of two births and two deaths the records give. */
 async function lhotak(): Promise<{ w: World; ged: string }> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["lang", "pl"]);
-  await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]); // P1
-  await w.ok(["event", "add", "P1", "BIRT", "--date", "3 MAR 1850", "--place", "Lhota"]);
-  await w.ok(["event", "add", "P1", "BIRT", "--date", "1851", "--place", "Lhotka"]);
-  await w.ok(["event", "add", "P1", "DEAT", "--date", "9 SEP 1910", "--place", "Lhota"]);
-  await w.ok(["event", "add", "P1", "DEAT", "--date", "1911"]);
-  await w.ok(["person", "add", "Ludmila /Lhotáková/", "--sex", "F", "--born", "1888"]); // P2
-  await w.ok(["event", "add", "P2", "DEAT", "--date", "1960", "--place", "Lhota"]);
-  const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
+  const { ged } = await w.ready("lhotak", async () => {
+    await w.withTree();
+    await w.ok(["lang", "pl"]);
+    await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]); // P1
+    await w.ok(["event", "add", "P1", "BIRT", "--date", "3 MAR 1850", "--place", "Lhota"]);
+    await w.ok(["event", "add", "P1", "BIRT", "--date", "1851", "--place", "Lhotka"]);
+    await w.ok(["event", "add", "P1", "DEAT", "--date", "9 SEP 1910", "--place", "Lhota"]);
+    await w.ok(["event", "add", "P1", "DEAT", "--date", "1911"]);
+    await w.ok(["person", "add", "Ludmila /Lhotáková/", "--sex", "F", "--born", "1888"]); // P2
+    await w.ok(["event", "add", "P2", "DEAT", "--date", "1960", "--place", "Lhota"]);
+    const ged = path.join(w.dir, "strom.ged");
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
+    return { ged };
+  });
   return { w, ged };
 }
 

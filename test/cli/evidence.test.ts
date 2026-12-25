@@ -11,10 +11,12 @@ const opts = { skip: !hasGit };
 
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["research", "new", "Předci Jana Nováka", "--new-person", "Jan /Novák/", "--sex", "M", "--born", "ABT 1905"]);
-  await w.ok(["repo", "add", "SOA Praha (eBadatelna)", "--country", "cz", "--automation", "manual"]);
-  await w.ok(["recordset", "add", "Týnec nad Labem 17, N 1903-1920", "--repo", "R1", "--kinds", "baptism", "--places", "Týnec nad Labem", "--years", "1903-1920", "--access", "online-free"]);
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["research", "new", "Předci Jana Nováka", "--new-person", "Jan /Novák/", "--sex", "M", "--born", "ABT 1905"]);
+    await w.ok(["repo", "add", "SOA Praha (eBadatelna)", "--country", "cz", "--automation", "manual"]);
+    await w.ok(["recordset", "add", "Týnec nad Labem 17, N 1903-1920", "--repo", "R1", "--kinds", "baptism", "--places", "Týnec nad Labem", "--years", "1903-1920", "--access", "online-free"]);
+  });
   return w;
 }
 

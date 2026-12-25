@@ -23,20 +23,22 @@ const FILES = ["I0001", "I0002", "I0003", "I0004"];
 /** Václav Lhoták (P1), Eva (P2), their daughter Anna (P3), her husband Josef (P4), Anna and Josef (F2); the four files of the report. */
 async function setUp(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1890"]);
-  await w.ok(["person", "add", "Eva /Lhotáková/".normalize("NFD"), "--sex", "F", "--born", "1893"]);
-  await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]);
-  await w.ok(["person", "add", "Anna /Lhotová/", "--sex", "F", "--born", "1920"]);
-  await w.ok(["person", "add", "Josef /Lhota/", "--sex", "M", "--born", "1915"]);
-  await w.ok(["family", "add", "--partner", "P4", "--partner", "P3"]);
-  const box = path.join(w.dir, "krabice z Лготы");
-  fs.mkdirSync(box);
-  const names = ["parte.txt", "svatba.txt", "rub.txt", "dopis.txt"];
-  names.forEach((n, k) => fs.writeFileSync(path.join(box, n), `Soubor ${k + 1} z Lhoty.\n`));
-  const got = (await w.ok(["intake", ...names.map((n) => path.join(box, n)), "--json"])).json as { inputs: { id: string }[] };
-  assert.deepEqual(got.inputs.map((i) => i.id), FILES);
+  await w.ready("setUp", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1890"]);
+    await w.ok(["person", "add", "Eva /Lhotáková/".normalize("NFD"), "--sex", "F", "--born", "1893"]);
+    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]);
+    await w.ok(["person", "add", "Anna /Lhotová/", "--sex", "F", "--born", "1920"]);
+    await w.ok(["person", "add", "Josef /Lhota/", "--sex", "M", "--born", "1915"]);
+    await w.ok(["family", "add", "--partner", "P4", "--partner", "P3"]);
+    const box = path.join(w.dir, "krabice z Лготы");
+    fs.mkdirSync(box);
+    const names = ["parte.txt", "svatba.txt", "rub.txt", "dopis.txt"];
+    names.forEach((n, k) => fs.writeFileSync(path.join(box, n), `Soubor ${k + 1} z Lhoty.\n`));
+    const got = (await w.ok(["intake", ...names.map((n) => path.join(box, n)), "--json"])).json as { inputs: { id: string }[] };
+    assert.deepEqual(got.inputs.map((i) => i.id), FILES);
+  });
   return w;
 }
 

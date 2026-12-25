@@ -61,21 +61,24 @@ interface Dry {
  */
 async function lhotakovi() {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  const file = path.join(w.dir, "lhotakovi.ged");
-  fs.writeFileSync(file, GED);
-  await w.ok(["intake", file], { env: AGENT });
-  await w.ok(["repo", "add", "Archiv Lhota", "--automation", "manual"]);
-  await w.ok(["recordset", "add", "Lhota 1, N 1800-1900", "--repo", "R0001", "--kinds", "baptism", "--places", "Lhota", "--years", "1800-1900", "--access", "online-free"]);
   const original = async (title: string) => (await w.ok(["source", "add", title, "--kind", "baptism", "--recordset", "B0001", "--locator", "fol. 2", "--information", "primary", "--json"])).json.source.id as string;
-  const anna = await original("Křest Anny Lhotákové 1845");
-  const jan = await original("Křest Jana Lhotáka 1841");
   const birthOf = (id: string) => open(w).get<Person>(id)!.events.find((e) => e.kind === "BIRT")!.id;
-  const f = { annaBirth: birthOf("P0002"), janBirth: birthOf("P0001"), anna, jan };
-  await w.ok(["cite", f.annaBirth, anna, "--locator", "fol. 2", "--status", "proven"], { env: AGENT });
-  await w.ok(["cite", "P0002", anna, "--locator", "fol. 2", "--quote", "Anna filia Josephi Lhota".normalize("NFD")], { env: AGENT });
-  await w.ok(["cite", f.janBirth, jan, "--locator", "fol. 2"], { env: AGENT });
+  const { f } = await w.ready("lhotakovi", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    const file = path.join(w.dir, "lhotakovi.ged");
+    fs.writeFileSync(file, GED);
+    await w.ok(["intake", file], { env: AGENT });
+    await w.ok(["repo", "add", "Archiv Lhota", "--automation", "manual"]);
+    await w.ok(["recordset", "add", "Lhota 1, N 1800-1900", "--repo", "R0001", "--kinds", "baptism", "--places", "Lhota", "--years", "1800-1900", "--access", "online-free"]);
+    const anna = await original("Křest Anny Lhotákové 1845");
+    const jan = await original("Křest Jana Lhotáka 1841");
+    const f = { annaBirth: birthOf("P0002"), janBirth: birthOf("P0001"), anna, jan };
+    await w.ok(["cite", f.annaBirth, anna, "--locator", "fol. 2", "--status", "proven"], { env: AGENT });
+    await w.ok(["cite", "P0002", anna, "--locator", "fol. 2", "--quote", "Anna filia Josephi Lhota".normalize("NFD")], { env: AGENT });
+    await w.ok(["cite", f.janBirth, jan, "--locator", "fol. 2"], { env: AGENT });
+    return { f };
+  });
   return { w, f };
 }
 

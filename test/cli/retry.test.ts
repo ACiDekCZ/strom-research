@@ -80,37 +80,39 @@ function held(w: World, task: string, recordset: string, n: number, more: Record
  */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  const file = path.join(w.dir, "archives-test.json");
-  fs.writeFileSync(
-    file,
-    JSON.stringify({
-      archives: [
-        { host: LHOTA.host, name: "Archiv Lhota", level: "restricted", browserOnly: true, screenOnly: ["/aron/"], checked: "2026-11-01" },
-        { host: PODHRADI.host, name: "Archiv Podhradí", level: "restricted", browserOnly: true, checked: "2026-11-01" },
-      ],
-    }),
-  );
-  w.env.STROM_ARCHIVES_FILE = file;
-  assert.ok(grantWay(w.env, [LHOTA.host], "browser", { by: "terminal" }));
-  extension(w);
-  await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
-  await w.ok(["recordset", "add", "Lhota N 1784–1820", "--url", LHOTA.page(11, 1)]); // B1
-  await w.ok(["recordset", "add", "Podhradí N 1790–1830", "--url", PODHRADI.page(22, 1)]); // B2
-  const add = (what: string, where: string, ...more: string[]) => w.ok(["task", "add", what, "--level", "link", "--where", where, "--why", "rodiče", "--done-when", "zápis nalezen", ...more]);
-  await add("Křest Jana Lhotáka", "B0001"); // T1
-  await w.ok(["task", "wait", "T1", "--images", "B1:5-7", "--on", "Snímky 5–7 knihy Lhota N 1784–1820 uložit ručně"]);
-  await w.ok(["task", "add", "Opis oddacího zápisu", "--level", "request", "--where", "matrika Lhota", "--why", "rodiče", "--done-when", "odpověď", "--anyway"]); // T2
-  await w.ok(["task", "wait", "T2", "--on", "Odpověď matriky na žádost o opis.", "--kind", "letter", "--to", "Matriční úřad Lhota"]);
-  await add("Pozemková kniha Lhota", "pozemkové knihy", "--anyway"); // T3
-  await w.ok(["task", "wait", "T3", "--on", `Pozemková kniha ${ARON} – jen v prohlížeči archivu`]);
-  await add("Úmrtí Jana Lhotáka", "B0001", "--anyway"); // T4
-  await w.ok(["task", "wait", "T4", "--images", "B1:8", "--on", "Snímek 8 knihy Lhota"]);
-  held(w, "T0004", "B0001", 8);
-  await add("Křest v Podhradí", "B0002", "--anyway"); // T5
-  await w.ok(["task", "wait", "T5", "--images", "B2:3", "--on", "Snímek 3 knihy Podhradí uložit ručně"]);
-  await w.ok(["task", "add", "Vzpomínky na Jana", "--level", "locate", "--where", "rodina", "--why", "a", "--done-when", "b", "--anyway"]); // T6
-  await w.ok(["task", "wait", "T6", "--on", "Vzpomínky rodiny na Jana.", "--kind", "family"]);
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    const file = path.join(w.dir, "archives-test.json");
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        archives: [
+          { host: LHOTA.host, name: "Archiv Lhota", level: "restricted", browserOnly: true, screenOnly: ["/aron/"], checked: "2026-11-01" },
+          { host: PODHRADI.host, name: "Archiv Podhradí", level: "restricted", browserOnly: true, checked: "2026-11-01" },
+        ],
+      }),
+    );
+    w.env.STROM_ARCHIVES_FILE = file;
+    assert.ok(grantWay(w.env, [LHOTA.host], "browser", { by: "terminal" }));
+    extension(w);
+    await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
+    await w.ok(["recordset", "add", "Lhota N 1784–1820", "--url", LHOTA.page(11, 1)]); // B1
+    await w.ok(["recordset", "add", "Podhradí N 1790–1830", "--url", PODHRADI.page(22, 1)]); // B2
+    const add = (what: string, where: string, ...more: string[]) => w.ok(["task", "add", what, "--level", "link", "--where", where, "--why", "rodiče", "--done-when", "zápis nalezen", ...more]);
+    await add("Křest Jana Lhotáka", "B0001"); // T1
+    await w.ok(["task", "wait", "T1", "--images", "B1:5-7", "--on", "Snímky 5–7 knihy Lhota N 1784–1820 uložit ručně"]);
+    await w.ok(["task", "add", "Opis oddacího zápisu", "--level", "request", "--where", "matrika Lhota", "--why", "rodiče", "--done-when", "odpověď", "--anyway"]); // T2
+    await w.ok(["task", "wait", "T2", "--on", "Odpověď matriky na žádost o opis.", "--kind", "letter", "--to", "Matriční úřad Lhota"]);
+    await add("Pozemková kniha Lhota", "pozemkové knihy", "--anyway"); // T3
+    await w.ok(["task", "wait", "T3", "--on", `Pozemková kniha ${ARON} – jen v prohlížeči archivu`]);
+    await add("Úmrtí Jana Lhotáka", "B0001", "--anyway"); // T4
+    await w.ok(["task", "wait", "T4", "--images", "B1:8", "--on", "Snímek 8 knihy Lhota"]);
+    held(w, "T0004", "B0001", 8);
+    await add("Křest v Podhradí", "B0002", "--anyway"); // T5
+    await w.ok(["task", "wait", "T5", "--images", "B2:3", "--on", "Snímek 3 knihy Podhradí uložit ručně"]);
+    await w.ok(["task", "add", "Vzpomínky na Jana", "--level", "locate", "--where", "rodina", "--why", "a", "--done-when", "b", "--anyway"]); // T6
+    await w.ok(["task", "wait", "T6", "--on", "Vzpomínky rodiny na Jana.", "--kind", "family"]);
+  });
   return w;
 }
 

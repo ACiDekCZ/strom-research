@@ -41,11 +41,13 @@ else {
 /** Jan Lhoták (P1) and `tasks` tasks of his line, T1 first; the agent as AGENT_PLAN says. */
 async function world(tasks: number, plan: Record<string, string[]>): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]);
-  for (let i = 0; i < tasks; i++)
-    await w.ok(["task", "add", `Zápis ${i + 1} v Lhotě`, "--level", "locate", "--where", "katalog archivu Lhota", "--why", "rodiče", "--done-when", "zápis", "--about", "P1", "--priority", String(5 - i)]);
+  await w.ready(`world ${JSON.stringify([tasks, plan])}`, async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]);
+    for (let i = 0; i < tasks; i++)
+      await w.ok(["task", "add", `Zápis ${i + 1} v Lhotě`, "--level", "locate", "--where", "katalog archivu Lhota", "--why", "rodiče", "--done-when", "zápis", "--about", "P1", "--priority", String(5 - i)]);
+  });
   const agent = path.join(w.home, "agent-plan.mjs");
   fs.writeFileSync(agent, AGENT);
   Object.assign(w.env, { STROM_RUNNER_SCRIPT: agent, AGENT_PLAN: JSON.stringify(plan), AGENT_SEEN: path.join(w.home, "agent-seen.txt") });

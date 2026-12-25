@@ -14,13 +14,15 @@ const opts = { skip: !hasGit };
 /** P0001 the person; parents P0002 × P0003; the father's parents P0004 × P0005; the mother's P0006 × P0007; P0008, P0009 of nobody's. */
 async function family(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  w.env.STROM_LANG = "en";
-  for (const [name, sex] of [["Petr /Lhoták/", "M"], ["Jan /Lhoták/", "M"], ["Anna /Lhotová/", "F"], ["Josef /Lhoták/", "M"], ["Marie /Lhotská/", "F"], ["Karel /Lhota/", "M"], ["Eva /Lhotecká/", "F"], ["Adam /Lhotka/", "M"], ["Emil /Lhotecký/", "M"]] as const)
-    await w.ok(["person", "add", name, "--sex", sex]);
-  await w.ok(["family", "add", "--partner", "P0002", "--partner", "P0003", "--child", "P0001"]);
-  await w.ok(["family", "add", "--partner", "P0004", "--partner", "P0005", "--child", "P0002"]);
-  await w.ok(["family", "add", "--partner", "P0006", "--partner", "P0007", "--child", "P0003"]);
+  await w.ready("family", async () => {
+    await w.withTree();
+    w.env.STROM_LANG = "en";
+    for (const [name, sex] of [["Petr /Lhoták/", "M"], ["Jan /Lhoták/", "M"], ["Anna /Lhotová/", "F"], ["Josef /Lhoták/", "M"], ["Marie /Lhotská/", "F"], ["Karel /Lhota/", "M"], ["Eva /Lhotecká/", "F"], ["Adam /Lhotka/", "M"], ["Emil /Lhotecký/", "M"]] as const)
+      await w.ok(["person", "add", name, "--sex", sex]);
+    await w.ok(["family", "add", "--partner", "P0002", "--partner", "P0003", "--child", "P0001"]);
+    await w.ok(["family", "add", "--partner", "P0004", "--partner", "P0005", "--child", "P0002"]);
+    await w.ok(["family", "add", "--partner", "P0006", "--partner", "P0007", "--child", "P0003"]);
+  });
   return w;
 }
 const line = (w: World, name: string, person: string) => w.ok(["research", "new", name, "--person", person]);

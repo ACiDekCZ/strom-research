@@ -26,14 +26,16 @@ const AGENT = { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "lhotak-pokyn" };
 /** Václav Lhoták (P1, born 1890 in Lhota), a task of the research's own (T1), two files of the material (I1, I2). */
 async function setUp(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1890"]);
-  await w.ok(["task", "add", "Křest Václava Lhotáka", "--level", "locate", "--where", "matriky Lhoty", "--why", "otec", "--done-when", "zápis nalezen", "--about", "P1"]);
-  const box = path.join(w.dir, "kresba z Лготы");
-  fs.mkdirSync(box);
-  for (const n of ["rodokmen.txt", "dopis.txt"]) fs.writeFileSync(path.join(box, n), `Kresba rodokmenu z Lhoty: ${n}\n`);
-  await w.ok(["intake", path.join(box, "rodokmen.txt"), path.join(box, "dopis.txt")]);
+  await w.ready("setUp", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1890"]);
+    await w.ok(["task", "add", "Křest Václava Lhotáka", "--level", "locate", "--where", "matriky Lhoty", "--why", "otec", "--done-when", "zápis nalezen", "--about", "P1"]);
+    const box = path.join(w.dir, "kresba z Лготы");
+    fs.mkdirSync(box);
+    for (const n of ["rodokmen.txt", "dopis.txt"]) fs.writeFileSync(path.join(box, n), `Kresba rodokmenu z Lhoty: ${n}\n`);
+    await w.ok(["intake", path.join(box, "rodokmen.txt"), path.join(box, "dopis.txt")]);
+  });
   return w;
 }
 

@@ -23,26 +23,28 @@ const opts = { skip: !hasGit };
  */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["research", "new", "Předci Josefa", "--new-person", "Josef /Lhoták/", "--sex", "M"]); // P1
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]); // P2
-  await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P3
-  await w.ok(["person", "add", "Anna /Lhotová/", "--sex", "F"]); // P4
-  await w.ok(["person", "add", "Jakub /Lhoták/", "--sex", "M"]); // P5
-  await w.ok(["person", "add", "Rozálie /Lhotová/", "--sex", "F"]); // P6
-  await w.ok(["family", "add", "--partner", "P5", "--partner", "P6"]); // F1
-  await w.ok(["person", "add", "Tomáš /Lhoták/", "--sex", "M"]); // P7
-  await w.ok(["family", "child", "F1", "P7"]);
-  await w.ok(["source", "add", "Křest Josefa 1850 v Lhotě", "--kind", "baptism"]); // S1
-  await w.ok(["source", "add", "Oddání Josefa a Anny 1875", "--kind", "marriage"]); // S2
-  await w.ok(["hypothesis", "add", "Čí syn je Josef?", "--about", "P1", "--variant", "A: syn Václava a Marie", "--variant", "B: neznámých rodičů"]); // H1
-  await w.ok(["hypothesis", "link", "H1", "A", "--child", "P1", "--parents", "P2", "P3"]);
-  await w.ok(["hypothesis", "argue", "H1", "A", "--for", "křest S0001 jmenuje Václava a Marii"]);
-  await w.ok(["hypothesis", "add", "Koho si Josef vzal?", "--about", "P1", "--variant", "A: Annu", "--variant", "B: jinou"]); // H2
-  await w.ok(["hypothesis", "link", "H2", "A", "--partners", "P1", "P4"]);
-  await w.ok(["hypothesis", "argue", "H2", "A", "--for", "oddání S2"]);
-  await w.ok(["hypothesis", "add", "Čí syn je Tomáš?", "--about", "P7", "--variant", "A: syn Václava a Marie", "--variant", "B: Jakuba a Rozálie"]); // H3
-  await w.ok(["hypothesis", "link", "H3", "A", "--child", "P7", "--parents", "P2", "P3"]);
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["research", "new", "Předci Josefa", "--new-person", "Josef /Lhoták/", "--sex", "M"]); // P1
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]); // P2
+    await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P3
+    await w.ok(["person", "add", "Anna /Lhotová/", "--sex", "F"]); // P4
+    await w.ok(["person", "add", "Jakub /Lhoták/", "--sex", "M"]); // P5
+    await w.ok(["person", "add", "Rozálie /Lhotová/", "--sex", "F"]); // P6
+    await w.ok(["family", "add", "--partner", "P5", "--partner", "P6"]); // F1
+    await w.ok(["person", "add", "Tomáš /Lhoták/", "--sex", "M"]); // P7
+    await w.ok(["family", "child", "F1", "P7"]);
+    await w.ok(["source", "add", "Křest Josefa 1850 v Lhotě", "--kind", "baptism"]); // S1
+    await w.ok(["source", "add", "Oddání Josefa a Anny 1875", "--kind", "marriage"]); // S2
+    await w.ok(["hypothesis", "add", "Čí syn je Josef?", "--about", "P1", "--variant", "A: syn Václava a Marie", "--variant", "B: neznámých rodičů"]); // H1
+    await w.ok(["hypothesis", "link", "H1", "A", "--child", "P1", "--parents", "P2", "P3"]);
+    await w.ok(["hypothesis", "argue", "H1", "A", "--for", "křest S0001 jmenuje Václava a Marii"]);
+    await w.ok(["hypothesis", "add", "Koho si Josef vzal?", "--about", "P1", "--variant", "A: Annu", "--variant", "B: jinou"]); // H2
+    await w.ok(["hypothesis", "link", "H2", "A", "--partners", "P1", "P4"]);
+    await w.ok(["hypothesis", "argue", "H2", "A", "--for", "oddání S2"]);
+    await w.ok(["hypothesis", "add", "Čí syn je Tomáš?", "--about", "P7", "--variant", "A: syn Václava a Marie", "--variant", "B: Jakuba a Rozálie"]); // H3
+    await w.ok(["hypothesis", "link", "H3", "A", "--child", "P7", "--parents", "P2", "P3"]);
+  });
   return w;
 }
 

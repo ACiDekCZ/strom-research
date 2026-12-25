@@ -19,9 +19,11 @@ const opts = { skip: !hasGit || process.platform === "win32", timeout: 120_000 }
 /** Jan Lhoták (P0001) in a research of the Lhotáks, cwd inside; Claude Code here notes its arguments and STROM_HELP. */
 async function world(): Promise<World & { id: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M", "--born", "1905"]);
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M", "--born", "1905"]);
+  });
   const noted = path.join(w.dir, "claude.calls");
   fs.writeFileSync(path.join(w.dir, "agents", "claude"), `#!/bin/sh\nprintf '%s\\n' "STROM_HELP=$STROM_HELP" "$@" > '${noted}'\nexit 0\n`, { mode: 0o755 });
   return Object.assign(w, { id: readJsonFile(path.join(w.cwd, "strom.json")).id as string });

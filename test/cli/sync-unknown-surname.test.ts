@@ -17,19 +17,21 @@ const shown = async (w: World, id: string) => ((await w.ok(["person", "show", id
 /** A research of Jan Novák (P0001), "?" with the surname Unknown (P0002), "?" of no surname (P0003), "?" with the surname unknown (P0004). */
 async function research(): Promise<{ w: World; given: (standard?: boolean) => Promise<string> }> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["person", "add", "Jan /Novák/", "--sex", "M", "--born", "1901"]);
-  const ged = ["0 HEAD", "1 SOUR OTHER_PROGRAM", "1 GEDC", "2 VERS 5.5.1", "1 CHAR UTF-8"];
-  for (const [i, name] of ["? /Unknown/", "? //", "? /unknown/"].entries()) ged.push(`0 @I${i + 1}@ INDI`, `1 NAME ${name}`, "1 SEX F", "1 BIRT", `2 DATE ${1930 + i}`);
-  ged.push("0 TRLR");
-  fs.writeFileSync(path.join(w.dir, "people.ged"), ged.join("\n") + "\n");
-  await w.ok(["intake", path.join(w.dir, "people.ged")]);
   let n = 0;
   const given = async (standard = false) => {
     const out = path.join(w.dir, `given-${++n}.ged`);
     await w.ok(["export", "gedcom", "--living", "full", ...(standard ? ["--for", "standard"] : ["--for", "strom", "--images-for", "none"]), "--out", out]);
     return out;
   };
+  await w.ready("research", async () => {
+    await w.withTree();
+    await w.ok(["person", "add", "Jan /Novák/", "--sex", "M", "--born", "1901"]);
+    const ged = ["0 HEAD", "1 SOUR OTHER_PROGRAM", "1 GEDC", "2 VERS 5.5.1", "1 CHAR UTF-8"];
+    for (const [i, name] of ["? /Unknown/", "? //", "? /unknown/"].entries()) ged.push(`0 @I${i + 1}@ INDI`, `1 NAME ${name}`, "1 SEX F", "1 BIRT", `2 DATE ${1930 + i}`);
+    ged.push("0 TRLR");
+    fs.writeFileSync(path.join(w.dir, "people.ged"), ged.join("\n") + "\n");
+    await w.ok(["intake", path.join(w.dir, "people.ged")]);
+  });
   return { w, given };
 }
 

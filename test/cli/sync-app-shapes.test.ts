@@ -12,23 +12,26 @@ import { opts } from "./sync.helpers.ts";
 /** A research of the Lhotáks: periods of a residence and an occupation, a child's death at an age of no years. */
 async function lhotaci(): Promise<{ w: World; ged: string }> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["lang", "cs"]);
-  await w.ok(["source", "add", "Soupis obyvatel Lhoty 1871", "--kind", "census"]); // S1
-  await w.ok(["source", "add", "Úmrtí ve Lhotě 1866", "--kind", "death"]); // S2
-  await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]); // P1
-  await w.ok(["event", "add", "P1", "RESI", "--date", "FROM 22 MAR 1871 TO 22 MAR 1882", "--place", "Lhota", "--house", "6", "--cite", "S1"]);
-  await w.ok(["event", "add", "P1", "RESI", "--date", "FROM 2 SEP 1888 TO 8 AUG 1893", "--place", "Lhota", "--house", "13", "--cite", "S1"]);
-  await w.ok(["event", "add", "P1", "RESI", "--date", "19 FEB 1855", "--place", "Lhota", "--house", "3", "--cite", "S1"]);
-  await w.ok(["event", "add", "P1", "RESI", "--date", "FROM 1895", "--place", "Lhota", "--house", "21"]); // a lead
-  await w.ok(["event", "add", "P1", "OCCU", "--value", "nádeník", "--date", "FROM 22 MAR 1871 TO 22 MAR 1882", "--place", "Lhota", "--cite", "S1"]);
-  await w.ok(["event", "add", "P1", "OCCU", "--value", "dělník", "--date", "TO 8 AUG 1893", "--place", "Lhota"]); // a lead
-  await w.ok(["person", "add", "Ludmila /Lhotáková/", "--sex", "F"]); // P2
-  await w.ok(["event", "add", "P2", "DEAT", "--date", "9 SEP 1866", "--place", "Lhota", "--house", "16", "--age", "0y 2m 26d", "--cause", "psotník", "--cite", "S2"]);
-  await w.ok(["person", "add", "Ondřej /Lhoták/", "--sex", "M"]); // P3
-  await w.ok(["event", "add", "P3", "DEAT", "--date", "1901", "--place", "Lhota", "--age", "54y 0m 3d"]); // a lead
-  const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
+  const { ged } = await w.ready("lhotaci", async () => {
+    await w.withTree();
+    await w.ok(["lang", "cs"]);
+    await w.ok(["source", "add", "Soupis obyvatel Lhoty 1871", "--kind", "census"]); // S1
+    await w.ok(["source", "add", "Úmrtí ve Lhotě 1866", "--kind", "death"]); // S2
+    await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]); // P1
+    await w.ok(["event", "add", "P1", "RESI", "--date", "FROM 22 MAR 1871 TO 22 MAR 1882", "--place", "Lhota", "--house", "6", "--cite", "S1"]);
+    await w.ok(["event", "add", "P1", "RESI", "--date", "FROM 2 SEP 1888 TO 8 AUG 1893", "--place", "Lhota", "--house", "13", "--cite", "S1"]);
+    await w.ok(["event", "add", "P1", "RESI", "--date", "19 FEB 1855", "--place", "Lhota", "--house", "3", "--cite", "S1"]);
+    await w.ok(["event", "add", "P1", "RESI", "--date", "FROM 1895", "--place", "Lhota", "--house", "21"]); // a lead
+    await w.ok(["event", "add", "P1", "OCCU", "--value", "nádeník", "--date", "FROM 22 MAR 1871 TO 22 MAR 1882", "--place", "Lhota", "--cite", "S1"]);
+    await w.ok(["event", "add", "P1", "OCCU", "--value", "dělník", "--date", "TO 8 AUG 1893", "--place", "Lhota"]); // a lead
+    await w.ok(["person", "add", "Ludmila /Lhotáková/", "--sex", "F"]); // P2
+    await w.ok(["event", "add", "P2", "DEAT", "--date", "9 SEP 1866", "--place", "Lhota", "--house", "16", "--age", "0y 2m 26d", "--cause", "psotník", "--cite", "S2"]);
+    await w.ok(["person", "add", "Ondřej /Lhoták/", "--sex", "M"]); // P3
+    await w.ok(["event", "add", "P3", "DEAT", "--date", "1901", "--place", "Lhota", "--age", "54y 0m 3d"]); // a lead
+    const ged = path.join(w.dir, "strom.ged");
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
+    return { ged };
+  });
   return { w, ged };
 }
 

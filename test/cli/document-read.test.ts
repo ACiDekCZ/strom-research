@@ -63,10 +63,12 @@ const counts = (r: { who?: unknown }) => {
 
 async function setUp(): Promise<{ w: World; dir: string; photo: string }> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["person", "add", "Josef /Novák/", "--sex", "M", "--born", "1815"]); // P0001
-  await w.ok(["person", "add", "Josefa /Nováková/", "--sex", "F", "--born", "1816"]); // P0002: another sex
-  await w.ok(["place", "add", "Lhota", "--kind", "village", "--unlocated", "test"]); // L0001
+  await w.ready("setUp", async () => {
+    await w.withTree();
+    await w.ok(["person", "add", "Josef /Novák/", "--sex", "M", "--born", "1815"]); // P0001
+    await w.ok(["person", "add", "Josefa /Nováková/", "--sex", "F", "--born", "1816"]); // P0002: another sex
+    await w.ok(["place", "add", "Lhota", "--kind", "village", "--unlocated", "test"]); // L0001
+  });
   const dir = path.join(w.dir, "doklady ř");
   fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir, "reader.mjs"), READER);

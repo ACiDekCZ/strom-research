@@ -54,11 +54,13 @@ const TEXTS = (cs: string, en: string, de: string) => ["--text-cs", cs, "--text-
 
 async function world(name = "Lhotákovi"): Promise<World> {
   const w = new World();
-  await w.withTree(name);
-  await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"]); // P0001
-  await w.ok(["event", "add", "P0001", "BIRT", "--date", "1850", "--place", "Lhota"]);
-  await w.ok(["event", "add", "P0001", "DEAT", "--date", "1925", "--place", "Lhota u Brna"]);
-  await w.ok(["config", "set", "experiments.history", "on"], { tty: true, answers: ["a"] });
+  await w.ready(`world ${JSON.stringify([name])}`, async () => {
+    await w.withTree(name);
+    await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"]); // P0001
+    await w.ok(["event", "add", "P0001", "BIRT", "--date", "1850", "--place", "Lhota"]);
+    await w.ok(["event", "add", "P0001", "DEAT", "--date", "1925", "--place", "Lhota u Brna"]);
+    await w.ok(["config", "set", "experiments.history", "on"], { tty: true, answers: ["a"] });
+  });
   return w;
 }
 

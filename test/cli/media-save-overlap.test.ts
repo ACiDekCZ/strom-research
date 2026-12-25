@@ -30,15 +30,18 @@ const CLAUDE = { CLAUDECODE: "1", STROM_TEST_HUMAN_PACE_MS: "1000" };
 
 async function research(): Promise<{ w: World; downloads: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
-  const downloads = path.join(w.dir, "Stažené soubory");
-  fs.mkdirSync(downloads);
-  await w.ok(["config", "set", "browser.downloads", downloads], { tty: true });
-  await w.ok(["recordset", "add", "Lhota N 1850–1870", "--url", PAGE(1)]); // B1
-  await w.ok(["task", "add", "Křest Jana", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
-  await w.ok(["allow", "archive", "genbaza.pl", "--way", "browser"], { tty: true });
-  await w.ok(["session", "start", "T1"]);
+  const { downloads } = await w.ready("research", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
+    const downloads = path.join(w.dir, "Stažené soubory");
+    fs.mkdirSync(downloads);
+    await w.ok(["config", "set", "browser.downloads", downloads], { tty: true });
+    await w.ok(["recordset", "add", "Lhota N 1850–1870", "--url", PAGE(1)]); // B1
+    await w.ok(["task", "add", "Křest Jana", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
+    await w.ok(["allow", "archive", "genbaza.pl", "--way", "browser"], { tty: true });
+    await w.ok(["session", "start", "T1"]);
+    return { downloads };
+  });
   return { w, downloads };
 }
 

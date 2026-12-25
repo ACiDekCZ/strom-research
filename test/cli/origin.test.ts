@@ -69,11 +69,13 @@ const commits = (w: World) => Number(execFileSync("git", ["rev-list", "--count",
 /** Lhotákovi with the family tree of another program imported (S0001: P0001 Jan, P0002 Anna) and a register (S0002). */
 async function imported(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  const file = path.join(w.dir, "lhotakovi.ged");
-  fs.writeFileSync(file, GED);
-  await w.ok(["intake", file], AGENT);
-  await w.ok(["source", "add", "Křest Jana Lhotáka 1841", "--kind", "baptism"], AGENT); // S0002
+  await w.ready("imported", async () => {
+    await w.withTree("Lhotákovi");
+    const file = path.join(w.dir, "lhotakovi.ged");
+    fs.writeFileSync(file, GED);
+    await w.ok(["intake", file], AGENT);
+    await w.ok(["source", "add", "Křest Jana Lhotáka 1841", "--kind", "baptism"], AGENT); // S0002
+  });
   return w;
 }
 

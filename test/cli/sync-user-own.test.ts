@@ -28,10 +28,12 @@ const done = ["1 _STORY", "2 TYPE vypraveni", "2 TITL Mlynář z Lhoty", "2 STAT
 
 async function adopted(): Promise<{ w: World; send: (vaclav: string, story?: string[]) => string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  const file = path.join(w.dir, "adopt.ged");
-  fs.writeFileSync(file, ged([...head0, ...people("Václav /Lhoták/")]));
-  await w.ok(["sync", file, "--apply", "--force"]);
+  await w.ready("adopted", async () => {
+    await w.withTree("Lhotákovi");
+    const file = path.join(w.dir, "adopt.ged");
+    fs.writeFileSync(file, ged([...head0, ...people("Václav /Lhoták/")]));
+    await w.ok(["sync", file, "--apply", "--force"]);
+  });
   const tree = JSON.parse(fs.readFileSync(path.join(w.cwd, "strom.json"), "utf8")).id as string;
   let n = 0;
   const send = (vaclav: string, story: string[] = []) => {

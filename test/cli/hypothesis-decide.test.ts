@@ -23,15 +23,17 @@ const AGENT = { env: { AI_AGENT: "1" } };
  */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["research", "new", "Předci Josefa", "--new-person", "Josef /Horák/", "--sex", "M"]); // P1
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]); // P2
-  await w.ok(["person", "add", "Marie /Vlková/", "--sex", "F"]); // P3
-  await w.ok(["family", "add", "--partner", "P2", "--partner", "P3"]); // F1
-  await w.ok(["source", "add", "Křest Josefa 1850 v Lhotě", "--kind", "baptism"]); // S1
-  await w.ok(["hypothesis", "add", "Čí syn je Josef?", "--about", "P1", "--variant", "A: syn Václava a Marie", "--variant", "B: z jiné rodiny"]); // H1
-  await w.ok(["hypothesis", "link", "H1", "A", "--child", "P1", "--of", "F1"]);
-  await w.ok(["hypothesis", "add", "Kde se Josef narodil?", "--about", "P1", "--variant", "A: v Lhotě", "--variant", "B: jinde"]); // H2
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["research", "new", "Předci Josefa", "--new-person", "Josef /Horák/", "--sex", "M"]); // P1
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]); // P2
+    await w.ok(["person", "add", "Marie /Vlková/", "--sex", "F"]); // P3
+    await w.ok(["family", "add", "--partner", "P2", "--partner", "P3"]); // F1
+    await w.ok(["source", "add", "Křest Josefa 1850 v Lhotě", "--kind", "baptism"]); // S1
+    await w.ok(["hypothesis", "add", "Čí syn je Josef?", "--about", "P1", "--variant", "A: syn Václava a Marie", "--variant", "B: z jiné rodiny"]); // H1
+    await w.ok(["hypothesis", "link", "H1", "A", "--child", "P1", "--of", "F1"]);
+    await w.ok(["hypothesis", "add", "Kde se Josef narodil?", "--about", "P1", "--variant", "A: v Lhotě", "--variant", "B: jinde"]); // H2
+  });
   return w;
 }
 

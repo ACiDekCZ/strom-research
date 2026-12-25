@@ -38,17 +38,19 @@ const LONG = `Statek ze Lhoty předán synovi; ${"výměnek s právem bydlení v
 /** Lhotákovi: Václav with two notes and another name, Ludmila, their marriage with a note, Václav's baptism with one. */
 async function setUp(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"], PERSON); // P0001
-  await w.ok(["note", "add", "P0001", "Sedlák ze Lhoty č. 12."], PERSON);
-  await w.ok(["note", "add", "P0001", LONG], PERSON);
-  await w.ok(["name", "add", "P0001", "Wenzel /Lhottak/"], PERSON);
-  await w.ok(["source", "add", "Křest Václava Lhotáka 1871", "--kind", "baptism", "--transcript", "Václav, syn Jana Lhotáka ze Lhoty č. 12.", "--locator", "fol. 12"], PERSON); // S0001
-  await w.ok(["event", "add", "P0001", "CHR", "--date", "3 MAR 1871", "--place", "Lhota", "--note", "Kmotr z Lhoty.", "--cite", "S0001", "--locator", "fol. 12"], PERSON);
-  await w.ok(["person", "add", "Ludmila /Lhotáková/", "--sex", "F"], PERSON); // P0002
-  await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002"], PERSON); // F0001
-  await w.ok(["note", "add", "F0001", "Svatba ve Lhotě."], PERSON);
+  await w.ready("setUp", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"], PERSON); // P0001
+    await w.ok(["note", "add", "P0001", "Sedlák ze Lhoty č. 12."], PERSON);
+    await w.ok(["note", "add", "P0001", LONG], PERSON);
+    await w.ok(["name", "add", "P0001", "Wenzel /Lhottak/"], PERSON);
+    await w.ok(["source", "add", "Křest Václava Lhotáka 1871", "--kind", "baptism", "--transcript", "Václav, syn Jana Lhotáka ze Lhoty č. 12.", "--locator", "fol. 12"], PERSON); // S0001
+    await w.ok(["event", "add", "P0001", "CHR", "--date", "3 MAR 1871", "--place", "Lhota", "--note", "Kmotr z Lhoty.", "--cite", "S0001", "--locator", "fol. 12"], PERSON);
+    await w.ok(["person", "add", "Ludmila /Lhotáková/", "--sex", "F"], PERSON); // P0002
+    await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002"], PERSON); // F0001
+    await w.ok(["note", "add", "F0001", "Svatba ve Lhotě."], PERSON);
+  });
   return w;
 }
 

@@ -36,11 +36,13 @@ async function until(what: () => boolean, ms = 60_000): Promise<void> {
 /** Two lines of two people of no kin (G0001 Jan, G0002 Мария), a task of each and one about nobody. */
 async function twoLines(): Promise<{ w: World; dir: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "ABT 1885", "--born-place", "Lhota"]);
-  await w.ok(["research", "new", "Предки Марии", "--new-person", "Мария /Лхотакова/", "--sex", "F", "--born", "ABT 1890", "--born-place", "Лхота"]);
-  await w.ok(["task", "add", "Křest Jana", "--level", "locate", "--where", "Lhota", "--why", "rodiče", "--done-when", "zápis", "--about", "P0001"]);
-  await w.ok(["task", "add", "Крещение Марии", "--level", "locate", "--where", "Лхота", "--why", "родители", "--done-when", "запись", "--about", "P0002"]);
+  await w.ready("twoLines", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "ABT 1885", "--born-place", "Lhota"]);
+    await w.ok(["research", "new", "Предки Марии", "--new-person", "Мария /Лхотакова/", "--sex", "F", "--born", "ABT 1890", "--born-place", "Лхота"]);
+    await w.ok(["task", "add", "Křest Jana", "--level", "locate", "--where", "Lhota", "--why", "rodiče", "--done-when", "zápis", "--about", "P0001"]);
+    await w.ok(["task", "add", "Крещение Марии", "--level", "locate", "--where", "Лхота", "--why", "родители", "--done-when", "запись", "--about", "P0002"]);
+  });
   const dir = path.join(w.home, "agent");
   fs.mkdirSync(dir, { recursive: true });
   Object.assign(w.env, { STROM_RUNNER_SCRIPT: AGENT, AGENT_MODE: "wait", AGENT_DIR: dir });

@@ -26,47 +26,50 @@ const PERMISSION_HOST = "digi.example.net";
  */
 async function world(): Promise<{ w: World; id: string; shared: string }> {
   const w = new World();
-  await w.withTree("Dvořákovi");
-  await w.ok(["research", "new", "Předci Kryštofa", "--new-person", "Kryštof /Žďárský/", "--sex", "M", "--born", "1902"]);
-  await w.ok(["repo", "add", "Zkušební archiv", "--url", "https://www.archiv.example.org/"]); // R0001
-  await w.ok(["recordset", "add", "Lhota N 1890–1910", "--repo", "R0001", "--url", "https://www.archiv.example.org/book/17"]); // B0001
-  await w.ok(["recordset", "add", "Lhota O 1890–1910", "--url", `https://${PERMISSION_HOST}/book/4`]); // B0002
   const add = (what: string, priority: string, where = "matrika Lhota") => w.ok(["task", "add", what, "--level", "request", "--where", where, "--why", "rodiče", "--done-when", "odpověď", "--about", "P1", "--priority", priority, "--anyway"]);
-  await add("Snímky křtů Lhota", "3", "B0001"); // T1
-  await add("Opis křtu z archivu", "3"); // T2
-  await add("Opis oddacího zápisu", "3"); // T3
-  await add("Vzpomínky na Kryštofa", "4"); // T4
-  await add("Pozemková kniha", "5"); // T5
-  await add("Ověřit knihu oddaných", "3"); // T6
-  await add("Oddavky Lhota", "3", "B0002"); // T7
-  await add("Snímky oddavek Lhota", "2", "B0002"); // T8
-  fs.mkdirSync(path.join(w.cwd, "notes"), { recursive: true });
-  fs.writeFileSync(path.join(w.cwd, "notes", "žádost-lhota.md"), "Žádost o opis křestního zápisu.\n");
-  await w.ok(["task", "wait", "T1", "--images", "B0001:9-12", "--on", "Snímky 9–12 knihy Lhota N k uložení ručně."]);
-  await w.ok(["task", "wait", "T2", "--on", "Odpověď archivu na žádost o opis.", "--kind", "letter", "--to", "Zkušební archiv", "--request", "notes/žádost-lhota.md"]);
-  // an office named in decomposed form (a macOS shell): the same place
-  await w.ok(["task", "wait", "T3", "--on", "Odpověď matričního úřadu Lhota.", "--kind", "letter", "--to", "Matriční úřad Lhota".normalize("NFD")]);
-  await w.ok(["task", "sent", "T3"]);
-  await w.ok(["task", "wait", "T4", "--on", "Vzpomínky rodiny na Kryštofa.", "--kind", "family"]);
-  await w.ok(["task", "wait", "T5", "--on", "Pozemková kniha na webu.", "--kind", "web", "--url", "https://www.familysearch.org/search/catalog/1"]);
-  await w.ok(["search", "add", "Kniha oddaných", "--method", "web", "--result", "inconclusive", "--task", "T6", "--note", "closed.example.com refused automated access"]);
-  await w.ok(["task", "wait", "T6", "--check", "https://closed.example.com/book/1", "--on", "Je kniha oddaných vidět i se snímky?"]);
-  await w.ok(["task", "wait", "T7", "--on", "Rozhodnutí o snímcích archivu."]);
-  await w.ok(["task", "wait", "T8", "--images", "B0002:3-4", "--on", "Snímky 3–4 knihy Lhota O k uložení ručně."]);
-  // the archive's question waits for the person; T7 waits for it
-  const at = new Date(Date.now() - 3_600_000).toISOString();
-  fs.writeFileSync(
-    path.join(w.env.STROM_CONFIG_DIR!, "archives.json"),
-    JSON.stringify({ archives: {}, pending: [{ kind: "permission", key: `permission:${PERMISSION_HOST}`, at, host: PERMISSION_HOST, title: "Digitální archiv Lhota" }] }),
-  );
-  const tree = Tree.open(w.cwd, w.env);
-  tree.withTreeLock(() => {
-    update<Task>(tree, "T0007", "task", (t) => ({ ...t, awaitsPermission: { hosts: [PERMISSION_HOST], since: at, title: "Digitální archiv Lhota" } }), { op: "task.edit", summary: "T0007 waits for the archive's decision" });
-    tree.commit("T0007 waits for the archive's decision");
+  const { tree, shared, inbox } = await w.ready("world", async () => {
+    await w.withTree("Dvořákovi");
+    await w.ok(["research", "new", "Předci Kryštofa", "--new-person", "Kryštof /Žďárský/", "--sex", "M", "--born", "1902"]);
+    await w.ok(["repo", "add", "Zkušební archiv", "--url", "https://www.archiv.example.org/"]); // R0001
+    await w.ok(["recordset", "add", "Lhota N 1890–1910", "--repo", "R0001", "--url", "https://www.archiv.example.org/book/17"]); // B0001
+    await w.ok(["recordset", "add", "Lhota O 1890–1910", "--url", `https://${PERMISSION_HOST}/book/4`]); // B0002
+    await add("Snímky křtů Lhota", "3", "B0001"); // T1
+    await add("Opis křtu z archivu", "3"); // T2
+    await add("Opis oddacího zápisu", "3"); // T3
+    await add("Vzpomínky na Kryštofa", "4"); // T4
+    await add("Pozemková kniha", "5"); // T5
+    await add("Ověřit knihu oddaných", "3"); // T6
+    await add("Oddavky Lhota", "3", "B0002"); // T7
+    await add("Snímky oddavek Lhota", "2", "B0002"); // T8
+    fs.mkdirSync(path.join(w.cwd, "notes"), { recursive: true });
+    fs.writeFileSync(path.join(w.cwd, "notes", "žádost-lhota.md"), "Žádost o opis křestního zápisu.\n");
+    await w.ok(["task", "wait", "T1", "--images", "B0001:9-12", "--on", "Snímky 9–12 knihy Lhota N k uložení ručně."]);
+    await w.ok(["task", "wait", "T2", "--on", "Odpověď archivu na žádost o opis.", "--kind", "letter", "--to", "Zkušební archiv", "--request", "notes/žádost-lhota.md"]);
+    // an office named in decomposed form (a macOS shell): the same place
+    await w.ok(["task", "wait", "T3", "--on", "Odpověď matričního úřadu Lhota.", "--kind", "letter", "--to", "Matriční úřad Lhota".normalize("NFD")]);
+    await w.ok(["task", "sent", "T3"]);
+    await w.ok(["task", "wait", "T4", "--on", "Vzpomínky rodiny na Kryštofa.", "--kind", "family"]);
+    await w.ok(["task", "wait", "T5", "--on", "Pozemková kniha na webu.", "--kind", "web", "--url", "https://www.familysearch.org/search/catalog/1"]);
+    await w.ok(["search", "add", "Kniha oddaných", "--method", "web", "--result", "inconclusive", "--task", "T6", "--note", "closed.example.com refused automated access"]);
+    await w.ok(["task", "wait", "T6", "--check", "https://closed.example.com/book/1", "--on", "Je kniha oddaných vidět i se snímky?"]);
+    await w.ok(["task", "wait", "T7", "--on", "Rozhodnutí o snímcích archivu."]);
+    await w.ok(["task", "wait", "T8", "--images", "B0002:3-4", "--on", "Snímky 3–4 knihy Lhota O k uložení ručně."]);
+    // the archive's question waits for the person; T7 waits for it
+    const at = new Date(Date.now() - 3_600_000).toISOString();
+    fs.writeFileSync(
+      path.join(w.env.STROM_CONFIG_DIR!, "archives.json"),
+      JSON.stringify({ archives: {}, pending: [{ kind: "permission", key: `permission:${PERMISSION_HOST}`, at, host: PERMISSION_HOST, title: "Digitální archiv Lhota" }] }),
+    );
+    const tree = Tree.open(w.cwd, w.env);
+    tree.withTreeLock(() => {
+      update<Task>(tree, "T0007", "task", (t) => ({ ...t, awaitsPermission: { hosts: [PERMISSION_HOST], since: at, title: "Digitální archiv Lhota" } }), { op: "task.edit", summary: "T0007 waits for the archive's decision" });
+      tree.commit("T0007 waits for the archive's decision");
+    });
+    const shared = new Settings(w.env, {}).shared()!.value;
+    // two images saved by hand already (and a note beside them, no image)
+    const inbox = path.join(shared, "inbox", (await w.ok(["task", "show", "T1", "--json"])).json.task.awaits.folder);
+    return { tree, shared, inbox };
   });
-  const shared = new Settings(w.env, {}).shared()!.value;
-  // two images saved by hand already (and a note beside them, no image)
-  const inbox = path.join(shared, "inbox", (await w.ok(["task", "show", "T1", "--json"])).json.task.awaits.folder);
   fs.mkdirSync(inbox, { recursive: true });
   for (const f of ["9.jpg", "10.JPG", "poznámka.txt"]) fs.writeFileSync(path.join(inbox, f), "x");
   return { w, id: tree.config.id, shared };

@@ -16,14 +16,16 @@ const opts = { skip: !hasGit };
 
 async function tree(): Promise<World> {
   const w = new World();
-  await w.withTree("Dvořákovi");
-  await w.ok(["research", "new", "Předci Kryštofa", "--new-person", "Kryštof /Žďárský/", "--sex", "M", "--born", "1902"]);
-  await w.ok(["repo", "add", "Zkušební archiv", "--url", "https://www.archiv.example.org/"]); // R0001
-  await w.ok(["recordset", "add", "Lhota 1", "--repo", "R0001"]); // B0001
-  for (const what of ["Opis křtu Kryštofa", "Vzpomínky na Kryštofa", "Snímky křtů"])
-    await w.ok(["task", "add", what, "--level", "request", "--where", "matrika Lhota", "--why", "rodiče", "--done-when", "odpověď", "--about", "P1", "--anyway"]);
-  fs.mkdirSync(path.join(w.cwd, "notes"), { recursive: true });
-  fs.writeFileSync(path.join(w.cwd, "notes", "žádost-lhota.md"), "Žádost o opis křestního zápisu.\n");
+  await w.ready("tree", async () => {
+    await w.withTree("Dvořákovi");
+    await w.ok(["research", "new", "Předci Kryštofa", "--new-person", "Kryštof /Žďárský/", "--sex", "M", "--born", "1902"]);
+    await w.ok(["repo", "add", "Zkušební archiv", "--url", "https://www.archiv.example.org/"]); // R0001
+    await w.ok(["recordset", "add", "Lhota 1", "--repo", "R0001"]); // B0001
+    for (const what of ["Opis křtu Kryštofa", "Vzpomínky na Kryštofa", "Snímky křtů"])
+      await w.ok(["task", "add", what, "--level", "request", "--where", "matrika Lhota", "--why", "rodiče", "--done-when", "odpověď", "--about", "P1", "--anyway"]);
+    fs.mkdirSync(path.join(w.cwd, "notes"), { recursive: true });
+    fs.writeFileSync(path.join(w.cwd, "notes", "žádost-lhota.md"), "Žádost o opis křestního zápisu.\n");
+  });
   return w;
 }
 

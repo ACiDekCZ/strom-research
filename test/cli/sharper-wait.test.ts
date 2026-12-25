@@ -24,15 +24,18 @@ const small = (seed: number) => encodeJpeg(resize(big(seed), 600, 800), 80);
 
 async function world(): Promise<{ w: World; shared: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
-  await w.ok(["recordset", "add", "Lhota N 1850–1870", "--url", PAGE(1)]); // B1
-  await w.ok(["task", "add", "Křest Jana Lhotáka", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
-  const shared = path.join(w.home, "shared");
-  const first = path.join(shared, "inbox", "lhota-n");
-  fs.mkdirSync(first, { recursive: true });
-  for (const n of [23, 24, 25]) fs.writeFileSync(path.join(first, `${n}.jpg`), small(n));
-  await w.ok(["media", "add", "--inbox", "lhota-n", "--recordset", "B1"]);
+  const { shared } = await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
+    await w.ok(["recordset", "add", "Lhota N 1850–1870", "--url", PAGE(1)]); // B1
+    await w.ok(["task", "add", "Křest Jana Lhotáka", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
+    const shared = path.join(w.home, "shared");
+    const first = path.join(shared, "inbox", "lhota-n");
+    fs.mkdirSync(first, { recursive: true });
+    for (const n of [23, 24, 25]) fs.writeFileSync(path.join(first, `${n}.jpg`), small(n));
+    await w.ok(["media", "add", "--inbox", "lhota-n", "--recordset", "B1"]);
+    return { shared };
+  });
   return { w, shared };
 }
 

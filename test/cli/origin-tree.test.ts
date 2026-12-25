@@ -48,10 +48,12 @@ const commits = (w: World) => Number(execFileSync("git", ["rev-list", "--count",
 /** Kroutilovi with the Strom app's file taken in. */
 async function fromApp(): Promise<World> {
   const w = new World();
-  await w.withTree("Kroutilovi");
-  const file = path.join(w.dir, "strom.ged");
-  fs.writeFileSync(file, APP_GED);
-  await w.ok(["intake", file], AGENT);
+  await w.ready("fromApp", async () => {
+    await w.withTree("Kroutilovi");
+    const file = path.join(w.dir, "strom.ged");
+    fs.writeFileSync(file, APP_GED);
+    await w.ok(["intake", file], AGENT);
+  });
   return w;
 }
 

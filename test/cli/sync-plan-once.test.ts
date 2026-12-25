@@ -17,15 +17,18 @@ const app = { Origin: "https://beta.stromapp.info" };
 
 async function lhota(): Promise<{ w: World; ged: string }> {
   const w = new World();
-  await w.withTree("Test");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["source", "add", "Křest Vojtěcha Lhotáka 1885", "--kind", "baptism", "--transcript", "Vojtěch, syn Jana Lhotáka."]); // S1
-  await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]); // P1
-  await w.ok(["event", "add", "P1", "CHR", "--date", "3 MAR 1885", "--place", "Lhota", "--cite", "S1"]);
-  await w.ok(["person", "add", "Žofie /Lhotová/", "--sex", "F", "--born", "1888"]); // P2
-  await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
-  const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
+  const { ged } = await w.ready("lhota", async () => {
+    await w.withTree("Test");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["source", "add", "Křest Vojtěcha Lhotáka 1885", "--kind", "baptism", "--transcript", "Vojtěch, syn Jana Lhotáka."]); // S1
+    await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]); // P1
+    await w.ok(["event", "add", "P1", "CHR", "--date", "3 MAR 1885", "--place", "Lhota", "--cite", "S1"]);
+    await w.ok(["person", "add", "Žofie /Lhotová/", "--sex", "F", "--born", "1888"]); // P2
+    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
+    const ged = path.join(w.dir, "strom.ged");
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
+    return { ged };
+  });
   return { w, ged };
 }
 

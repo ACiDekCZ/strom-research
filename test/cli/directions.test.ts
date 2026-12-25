@@ -10,13 +10,15 @@ const opts = { skip: !hasGit };
 /** Two directions: the ancestors of Josef (tasks proposed by strom) and one question with a task of its own. */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["lang", "cs"]);
-  await w.ok(["recordset", "add", "Křty Kamenice 1880-1890", "--kinds", "baptism", "--places", "Kamenice nad Lipou", "--years", "1880-1890"]);
-  await w.ok(["research", "new", "Předci Josefa", "--new-person", "Josef /Novák/", "--sex", "M", "--born", "ABT 1885", "--born-place", "Kamenice nad Lipou"]);
-  await w.ok(["frontier", "--apply", "--research", "G0001"]);
-  await w.ok(["research", "new", "Kdo byla Anna?", "--new-person", "Anna /Horáková/", "--sex", "F", "--direction", "question", "--question", "Who was Anna?"]);
-  await w.ok(["task", "add", "Oddavky Anny", "--level", "locate", "--where", "Kamenice", "--why", "a", "--done-when", "b", "--about", "P0002", "--research", "G0002"]);
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["lang", "cs"]);
+    await w.ok(["recordset", "add", "Křty Kamenice 1880-1890", "--kinds", "baptism", "--places", "Kamenice nad Lipou", "--years", "1880-1890"]);
+    await w.ok(["research", "new", "Předci Josefa", "--new-person", "Josef /Novák/", "--sex", "M", "--born", "ABT 1885", "--born-place", "Kamenice nad Lipou"]);
+    await w.ok(["frontier", "--apply", "--research", "G0001"]);
+    await w.ok(["research", "new", "Kdo byla Anna?", "--new-person", "Anna /Horáková/", "--sex", "F", "--direction", "question", "--question", "Who was Anna?"]);
+    await w.ok(["task", "add", "Oddavky Anny", "--level", "locate", "--where", "Kamenice", "--why", "a", "--done-when", "b", "--about", "P0002", "--research", "G0002"]);
+  });
   return w;
 }
 

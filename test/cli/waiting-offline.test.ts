@@ -21,24 +21,26 @@ const opts = { skip, timeout: 240_000 };
  */
 async function world(lines = 2): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]);
-  await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M"]); // P2
-  await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P3
-  await w.ok(["person", "add", "Anna /Lhotáková/", "--sex", "F"]); // P4
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]); // P5
-  await w.ok(["person", "add", "Karel /Lhotský/", "--sex", "M"]); // P6
-  await w.ok(["person", "add", "Žofie /Lhotská/".normalize("NFD"), "--sex", "F"]); // P7
-  await w.ok(["person", "add", "Жофия /Лгота/", "--sex", "F"]); // P8, linked to nobody
-  await w.ok(["person", "add", "Ludmila /Lhotová/", "--sex", "F"]); // P9
-  await w.ok(["person", "add", "Lhotomír /Lhota/", "--sex", "M"]); // P10
-  await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]);
-  await w.ok(["family", "add", "--partner", "P5", "--child", "P2", "--child", "P4"]);
-  await w.ok(["family", "add", "--partner", "P4", "--partner", "P6", "--child", "P7"]);
-  await w.ok(["family", "add", "--partner", "P2", "--partner", "P9"]);
-  await w.ok(["family", "add", "--partner", "P9", "--partner", "P10"]);
-  if (lines > 1) await w.ok(["research", "new", "Předci Marie", "--person", "P3"]);
+  await w.ready(`world ${JSON.stringify([lines])}`, async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]);
+    await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M"]); // P2
+    await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P3
+    await w.ok(["person", "add", "Anna /Lhotáková/", "--sex", "F"]); // P4
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]); // P5
+    await w.ok(["person", "add", "Karel /Lhotský/", "--sex", "M"]); // P6
+    await w.ok(["person", "add", "Žofie /Lhotská/".normalize("NFD"), "--sex", "F"]); // P7
+    await w.ok(["person", "add", "Жофия /Лгота/", "--sex", "F"]); // P8, linked to nobody
+    await w.ok(["person", "add", "Ludmila /Lhotová/", "--sex", "F"]); // P9
+    await w.ok(["person", "add", "Lhotomír /Lhota/", "--sex", "M"]); // P10
+    await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]);
+    await w.ok(["family", "add", "--partner", "P5", "--child", "P2", "--child", "P4"]);
+    await w.ok(["family", "add", "--partner", "P4", "--partner", "P6", "--child", "P7"]);
+    await w.ok(["family", "add", "--partner", "P2", "--partner", "P9"]);
+    await w.ok(["family", "add", "--partner", "P9", "--partner", "P10"]);
+    if (lines > 1) await w.ok(["research", "new", "Předci Marie", "--person", "P3"]);
+  });
   return w;
 }
 

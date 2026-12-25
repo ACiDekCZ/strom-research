@@ -19,23 +19,26 @@ const PEOPLE = ["Sňatek Václava", "Křest Josefa", "Úmrtí Marie", "Vojna Vá
 /** H1 asks whose son Josef Lhoták (P1) is: of Václav and Marie (P2, P3, F1) or another's; `n` tasks about Josef and Václav, H1 decided. */
 async function world(n: number, o: { instruction?: boolean; decide?: "person" } = {}): Promise<{ w: World; ids: string[]; own: string }> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["research", "new", "Předci Josefa", "--new-person", "Josef /Lhoták/", "--sex", "M"]);
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]);
-  await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]);
-  await w.ok(["family", "add", "--partner", "P2", "--partner", "P3"]);
-  await w.ok(["hypothesis", "add", "Čí syn je Josef?", "--about", "P1", "--variant", "A: syn Václava a Marie", "--variant", "B: z jiné rodiny"]);
-  await w.ok(["hypothesis", "link", "H1", "A", "--child", "P1", "--of", "F1"]);
-  for (const t of ((await w.ok(["task", "list", "--json"])).json.tasks as { id: string }[]) ?? []) await w.ok(["task", "drop", t.id, "--reason", "test"]);
-  for (const what of PEOPLE.slice(0, n)) await w.ok(["task", "add", what, "--level", "locate", "--where", `farnost ${what}`, "--why", "rodiče Josefa", "--done-when", "zápis", "--about", "P1", "--about", "P2"]);
-  let own = "";
-  if (o.instruction) {
-    await w.ok(["task", "add", "Projít matriku Lhoty kvůli Josefovi", "--instruction"]);
-    own = all(w).find((t) => t.origin === "instruction")!.id;
-    await w.ok(["task", "edit", own, "--about", "P1"]);
-  }
-  if (o.decide) await w.ok(["config", "set", "hypotheses.decide", o.decide, "--for-tree"]);
-  await w.ok(["hypothesis", "decide", "H1", "--variant", "B", "--decision", "zápis jmenuje jiné rodiče"]);
+  const { own } = await w.ready(`world ${JSON.stringify([n, o])}`, async () => {
+    await w.withTree();
+    await w.ok(["research", "new", "Předci Josefa", "--new-person", "Josef /Lhoták/", "--sex", "M"]);
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]);
+    await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]);
+    await w.ok(["family", "add", "--partner", "P2", "--partner", "P3"]);
+    await w.ok(["hypothesis", "add", "Čí syn je Josef?", "--about", "P1", "--variant", "A: syn Václava a Marie", "--variant", "B: z jiné rodiny"]);
+    await w.ok(["hypothesis", "link", "H1", "A", "--child", "P1", "--of", "F1"]);
+    for (const t of ((await w.ok(["task", "list", "--json"])).json.tasks as { id: string }[]) ?? []) await w.ok(["task", "drop", t.id, "--reason", "test"]);
+    for (const what of PEOPLE.slice(0, n)) await w.ok(["task", "add", what, "--level", "locate", "--where", `farnost ${what}`, "--why", "rodiče Josefa", "--done-when", "zápis", "--about", "P1", "--about", "P2"]);
+    let own = "";
+    if (o.instruction) {
+      await w.ok(["task", "add", "Projít matriku Lhoty kvůli Josefovi", "--instruction"]);
+      own = all(w).find((t) => t.origin === "instruction")!.id;
+      await w.ok(["task", "edit", own, "--about", "P1"]);
+    }
+    if (o.decide) await w.ok(["config", "set", "hypotheses.decide", o.decide, "--for-tree"]);
+    await w.ok(["hypothesis", "decide", "H1", "--variant", "B", "--decision", "zápis jmenuje jiné rodiče"]);
+    return { own };
+  });
   return { w, ids: PEOPLE.slice(0, n).map((p) => all(w).find((t) => t.what === p)!.id), own };
 }
 

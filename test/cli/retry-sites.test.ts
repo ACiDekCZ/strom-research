@@ -81,49 +81,51 @@ const shared = (w: World) => path.join(w.home, "shared");
  */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  assert.ok(grantWay(w.env, ["www.mza.cz"], "browser", { by: "terminal" }));
-  extension(w);
-  await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
-  await w.ok(["recordset", "add", "Lhota N 1784–1820", "--url", BOOK]); // B1
-  await w.ok(["recordset", "add", "Lhota O 1790–1830", "--url", BOOK2]); // B2
-  const add = (what: string, where: string) => w.ok(["task", "add", what, "--level", "link", "--where", where, "--why", "rodiče", "--done-when", "zápis nalezen", "--anyway"]);
-  // T1: image 5 of B1 registered, a sharper copy of it set aside — another wait asks which to keep
-  const first = path.join(w.dir, "in", "5.jpg");
-  jpeg(first, 40);
-  await w.ok(["media", "add", first, "--recordset", "B1"]);
-  const b1 = Tree.open(w.cwd, w.env).get<RecordSet>("B0001")!;
-  jpeg(path.join(shared(w), "inbox", inboxFolderFor(b1), "5.jpg.other-than-M0001"), 120);
-  await add("Ostřejší kopie knihy Lhota", "B0001"); // T1
-  await w.ok(["task", "wait", "T1", "--kind", "other", "--on", "Rozhodnutí: převzít ostřejší kopii snímku 5 místo snímku obrazovky (starou kopii žádný zdroj necituje)"]);
-  await add("Křest Jana Lhotáka", "B0001"); // T2
-  await w.ok(["search", "add", "Křest Jana", "--method", "web", "--result", "inconclusive", "--task", "T2", "--note", "www.mza.cz: stahovač zastavilo ověření"]);
-  await w.ok(["task", "wait", "T2", "--check", BOOK, "--on", "Ověření „nejste robot“ – stahovač nevydá snímky 62–66 a 1–5"]);
-  await add("Oddíl Lhota", "B0002"); // T3
-  await w.ok(["task", "wait", "T3", "--kind", "web", "--book", "B0002", "--url", `${MZA}/actapublica/`, "--on", "Uložit snímky prohlížečem tohoto počítače; čísla snímků ještě nejsou známa"]);
-  await add("Úmrtí Jana Lhotáka", "B0001"); // T4
-  await w.ok(["task", "wait", "T4", "--kind", "web", "--url", BOOK, "--on", "Ruční uložení snímků – prohlížeč chrání ověření proti robotům"]);
-  await add("Pozemková kniha Lhota", "pozemkové knihy"); // T5
-  await w.ok(["task", "wait", "T5", "--kind", "web", "--url", `${MZA}/aron`, "--on", "Je potřeba prohlížeč tohoto počítače: připojeny jsou dva prohlížeče"]);
-  await add("Svazek pozemkové knihy", "pozemkové knihy"); // T6
-  await w.ok(["search", "add", "Svazek", "--method", "web", "--result", "inconclusive", "--task", "T6", "--note", "www.mza.cz/aron: jen v prohlížeči"]);
-  await w.ok(["task", "wait", "T6", "--check", `${MZA}/aron/apu/90003`, "--on", "Dohledat svazek, odkaz a počet snímků"]);
-  await add("Sňatek Jana Lhotáka", "B0002"); // T7
-  await w.ok(["task", "wait", "T7", "--on", `Snímky sňatku na ${BOOK2} – jen v prohlížeči archivu`]);
-  // not offered
-  await add("Sčítání Lhota 1880", "sčítací operáty"); // T8
-  await w.ok(["search", "add", "Sčítání", "--method", "web", "--result", "inconclusive", "--task", "T8", "--note", "www.mza.cz/scitacioperaty: automatický přístup nepovolen"]);
-  await w.ok(["task", "wait", "T8", "--check", `${MZA}/scitacioperaty/`, "--on", "Automatický přístup tam strom nepovoluje"]);
-  await add("Katalog FamilySearch", "katalog"); // T9
-  await w.ok(["task", "wait", "T9", "--kind", "web", "--url", "https://www.familysearch.org/search/catalog/1", "--on", "Katalog po přihlášení"]);
-  await add("Mapa Lhota", "mapy"); // T10
-  await w.ok(["task", "wait", "T10", "--kind", "web", "--url", "https://ags.cuzk.gov.cz/archiv/", "--on", "Císařský otisk Lhoty"]);
-  await add("Opis oddacího zápisu", "matrika Lhota"); // T11
-  await w.ok(["task", "wait", "T11", "--kind", "letter", "--to", "Matriční úřad Lhota", "--url", BOOK, "--on", "Odpověď matriky na žádost o opis"]);
-  await add("Vzpomínky na Jana", "rodina"); // T12
-  await w.ok(["task", "wait", "T12", "--kind", "family", "--on", "Vzpomínky rodiny na Jana"]);
-  await add("Který Jan", "B0002"); // T13
-  await w.ok(["task", "wait", "T13", "--kind", "other", "--on", "Který z obou Janů je otec?"]);
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    assert.ok(grantWay(w.env, ["www.mza.cz"], "browser", { by: "terminal" }));
+    extension(w);
+    await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
+    await w.ok(["recordset", "add", "Lhota N 1784–1820", "--url", BOOK]); // B1
+    await w.ok(["recordset", "add", "Lhota O 1790–1830", "--url", BOOK2]); // B2
+    const add = (what: string, where: string) => w.ok(["task", "add", what, "--level", "link", "--where", where, "--why", "rodiče", "--done-when", "zápis nalezen", "--anyway"]);
+    // T1: image 5 of B1 registered, a sharper copy of it set aside — another wait asks which to keep
+    const first = path.join(w.dir, "in", "5.jpg");
+    jpeg(first, 40);
+    await w.ok(["media", "add", first, "--recordset", "B1"]);
+    const b1 = Tree.open(w.cwd, w.env).get<RecordSet>("B0001")!;
+    jpeg(path.join(shared(w), "inbox", inboxFolderFor(b1), "5.jpg.other-than-M0001"), 120);
+    await add("Ostřejší kopie knihy Lhota", "B0001"); // T1
+    await w.ok(["task", "wait", "T1", "--kind", "other", "--on", "Rozhodnutí: převzít ostřejší kopii snímku 5 místo snímku obrazovky (starou kopii žádný zdroj necituje)"]);
+    await add("Křest Jana Lhotáka", "B0001"); // T2
+    await w.ok(["search", "add", "Křest Jana", "--method", "web", "--result", "inconclusive", "--task", "T2", "--note", "www.mza.cz: stahovač zastavilo ověření"]);
+    await w.ok(["task", "wait", "T2", "--check", BOOK, "--on", "Ověření „nejste robot“ – stahovač nevydá snímky 62–66 a 1–5"]);
+    await add("Oddíl Lhota", "B0002"); // T3
+    await w.ok(["task", "wait", "T3", "--kind", "web", "--book", "B0002", "--url", `${MZA}/actapublica/`, "--on", "Uložit snímky prohlížečem tohoto počítače; čísla snímků ještě nejsou známa"]);
+    await add("Úmrtí Jana Lhotáka", "B0001"); // T4
+    await w.ok(["task", "wait", "T4", "--kind", "web", "--url", BOOK, "--on", "Ruční uložení snímků – prohlížeč chrání ověření proti robotům"]);
+    await add("Pozemková kniha Lhota", "pozemkové knihy"); // T5
+    await w.ok(["task", "wait", "T5", "--kind", "web", "--url", `${MZA}/aron`, "--on", "Je potřeba prohlížeč tohoto počítače: připojeny jsou dva prohlížeče"]);
+    await add("Svazek pozemkové knihy", "pozemkové knihy"); // T6
+    await w.ok(["search", "add", "Svazek", "--method", "web", "--result", "inconclusive", "--task", "T6", "--note", "www.mza.cz/aron: jen v prohlížeči"]);
+    await w.ok(["task", "wait", "T6", "--check", `${MZA}/aron/apu/90003`, "--on", "Dohledat svazek, odkaz a počet snímků"]);
+    await add("Sňatek Jana Lhotáka", "B0002"); // T7
+    await w.ok(["task", "wait", "T7", "--on", `Snímky sňatku na ${BOOK2} – jen v prohlížeči archivu`]);
+    // not offered
+    await add("Sčítání Lhota 1880", "sčítací operáty"); // T8
+    await w.ok(["search", "add", "Sčítání", "--method", "web", "--result", "inconclusive", "--task", "T8", "--note", "www.mza.cz/scitacioperaty: automatický přístup nepovolen"]);
+    await w.ok(["task", "wait", "T8", "--check", `${MZA}/scitacioperaty/`, "--on", "Automatický přístup tam strom nepovoluje"]);
+    await add("Katalog FamilySearch", "katalog"); // T9
+    await w.ok(["task", "wait", "T9", "--kind", "web", "--url", "https://www.familysearch.org/search/catalog/1", "--on", "Katalog po přihlášení"]);
+    await add("Mapa Lhota", "mapy"); // T10
+    await w.ok(["task", "wait", "T10", "--kind", "web", "--url", "https://ags.cuzk.gov.cz/archiv/", "--on", "Císařský otisk Lhoty"]);
+    await add("Opis oddacího zápisu", "matrika Lhota"); // T11
+    await w.ok(["task", "wait", "T11", "--kind", "letter", "--to", "Matriční úřad Lhota", "--url", BOOK, "--on", "Odpověď matriky na žádost o opis"]);
+    await add("Vzpomínky na Jana", "rodina"); // T12
+    await w.ok(["task", "wait", "T12", "--kind", "family", "--on", "Vzpomínky rodiny na Jana"]);
+    await add("Který Jan", "B0002"); // T13
+    await w.ok(["task", "wait", "T13", "--kind", "other", "--on", "Který z obou Janů je otec?"]);
+  });
   return w;
 }
 

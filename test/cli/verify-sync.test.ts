@@ -60,28 +60,31 @@ function scans(w: World, n: number): string {
  */
 async function lhotaci(o: { images?: boolean; sweep?: boolean } = {}) {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]); // P1
-  await w.ok(["person", "add", "Josef /Lhoták/".normalize("NFD"), "--sex", "M"]); // P2
-  await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P3
-  await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]); // F1
-  await w.ok(["repo", "add", "Archiv Lhota", "--automation", "manual"]);
-  await w.ok(["recordset", "add", "Lhota 1, N O Z 1840-1910", "--repo", "R1", "--kinds", "baptism,marriage,death", "--places", "Lhota", "--years", "1840-1910", "--access", "online-free"]); // B1
   const original = (title: string, kind: string) => ["source", "add", title, "--kind", kind, "--recordset", "B0001", "--locator", "fol. 1", "--information", "primary"];
-  await w.ok(original("Křest Josefa Lhotáka 1850", "baptism")); // S1
-  await w.ok(original("Úmrtí Josefa Lhotáka 1910", "death")); // S2
-  await w.ok(original("Oddavky Josefa a Marie 1875", "marriage")); // S3
-  await w.ok(["source", "add", "Index křtů Lhota", "--kind", "index", "--information", "primary"]); // S4, no original
   const cite = (s: string) => ["--cite", s, "--locator", "fol. 1"];
-  const f = {
-    josefBirth: await add(w, "P2", "BIRT", "--date", "1850", "--place", "Lhota", ...cite("S0001")),
-    josefDeath: await add(w, "P2", "DEAT", "--date", "1910", "--place", "Лхота", ...cite("S0002")),
-    marriage: await add(w, "F1", "MARR", "--date", "1875", "--place", "Lhota", ...cite("S0003")),
-    janBirth: await add(w, "P1", "BIRT", "--date", "1880", "--place", "Lhota", "--cite", "S0004"),
-  };
-  if (o.images !== false) await w.ok(["media", "add", scans(w, 3), "--recordset", "B0001"]);
-  if (o.sweep !== false) await w.ok(["frontier", "--research", "G0001", "--apply"]); // the sweep: Josef's facts, the marriage
+  const { f } = await w.ready(`lhotaci ${JSON.stringify([o])}`, async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]); // P1
+    await w.ok(["person", "add", "Josef /Lhoták/".normalize("NFD"), "--sex", "M"]); // P2
+    await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P3
+    await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]); // F1
+    await w.ok(["repo", "add", "Archiv Lhota", "--automation", "manual"]);
+    await w.ok(["recordset", "add", "Lhota 1, N O Z 1840-1910", "--repo", "R1", "--kinds", "baptism,marriage,death", "--places", "Lhota", "--years", "1840-1910", "--access", "online-free"]); // B1
+    await w.ok(original("Křest Josefa Lhotáka 1850", "baptism")); // S1
+    await w.ok(original("Úmrtí Josefa Lhotáka 1910", "death")); // S2
+    await w.ok(original("Oddavky Josefa a Marie 1875", "marriage")); // S3
+    await w.ok(["source", "add", "Index křtů Lhota", "--kind", "index", "--information", "primary"]); // S4, no original
+    const f = {
+      josefBirth: await add(w, "P2", "BIRT", "--date", "1850", "--place", "Lhota", ...cite("S0001")),
+      josefDeath: await add(w, "P2", "DEAT", "--date", "1910", "--place", "Лхота", ...cite("S0002")),
+      marriage: await add(w, "F1", "MARR", "--date", "1875", "--place", "Lhota", ...cite("S0003")),
+      janBirth: await add(w, "P1", "BIRT", "--date", "1880", "--place", "Lhota", "--cite", "S0004"),
+    };
+    if (o.images !== false) await w.ok(["media", "add", scans(w, 3), "--recordset", "B0001"]);
+    if (o.sweep !== false) await w.ok(["frontier", "--research", "G0001", "--apply"]); // the sweep: Josef's facts, the marriage
+    return { f };
+  });
   return { w, f };
 }
 

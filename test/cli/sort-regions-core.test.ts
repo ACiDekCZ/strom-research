@@ -19,12 +19,14 @@ const picture = path.join(import.meta.dirname, "..", "fixtures", "images");
 
 async function setUp(): Promise<{ w: World; open: () => Tree }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1890"]);
-  const jpg = fs.readdirSync(picture).find((f) => /\.jpe?g$/u.test(f))!;
-  const photo = path.join(w.dir, "chalupa z Лготы.jpg");
-  fs.copyFileSync(path.join(picture, jpg), photo);
-  await w.ok(["intake", photo]);
+  await w.ready("setUp", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1890"]);
+    const jpg = fs.readdirSync(picture).find((f) => /\.jpe?g$/u.test(f))!;
+    const photo = path.join(w.dir, "chalupa z Лготы.jpg");
+    fs.copyFileSync(path.join(picture, jpg), photo);
+    await w.ok(["intake", photo]);
+  });
   return { w, open: () => Tree.open(w.cwd, w.env) };
 }
 

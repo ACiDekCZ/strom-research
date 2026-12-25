@@ -20,31 +20,33 @@ const opts = { skip: !hasGit };
 /** A research with ancestors, six books, tasks that read them and images in some of them (some taken back). */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Novák/", "--sex", "M"]);
-  await w.ok(["person", "add", "Josef /Novák/", "--sex", "M"]);
-  await w.ok(["person", "add", "Marie /Dvořáková/", "--sex", "F"]);
-  await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]);
-  for (let b = 1; b <= 6; b++) await w.ok(["recordset", "add", `Kniha ${b} Žďár`, "--kinds", "baptism", "--places", "Žďár", "--years", "1850-1870"]);
-  let n = 0;
-  for (const level of ["link", "verify", "locate"])
-    for (let b = 1; b <= 6; b++)
-      await w.ok(["task", "add", `Úkol ${++n} 東京`, "--level", level, "--where", `B${b}`, "--why", "a", "--done-when", "b", "--about", `P${1 + (n % 3)}`, "--priority", String(1 + (n % 5))]);
-  // images: many in B1, B3 and B5, one in B6 taken back below; B2 and B4 none
-  const tree = Tree.open(w.cwd, w.env);
-  tree.withTreeLock(() => {
-    const at = now();
-    const add = (recordset: string, image: number) => {
-      const id = tree.allocate("M");
-      const m: Media = { id, type: "media", created: at, updated: at, sha: id.padEnd(64, "0"), file: `media/${id}.jpg`, mime: "image/jpeg", size: 1, recordset, image, notes: [] };
-      tree.put(m, { op: "media.add", targets: [id], summary: `image ${id}` });
-    };
-    for (let i = 1; i <= 60; i++) add(["B0001", "B0003", "B0005"][i % 3]!, i);
-    add("B0006", 1);
-    add("B0005", 7); // the same image again: counted once among the numbers
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Novák/", "--sex", "M"]);
+    await w.ok(["person", "add", "Josef /Novák/", "--sex", "M"]);
+    await w.ok(["person", "add", "Marie /Dvořáková/", "--sex", "F"]);
+    await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]);
+    for (let b = 1; b <= 6; b++) await w.ok(["recordset", "add", `Kniha ${b} Žďár`, "--kinds", "baptism", "--places", "Žďár", "--years", "1850-1870"]);
+    let n = 0;
+    for (const level of ["link", "verify", "locate"])
+      for (let b = 1; b <= 6; b++)
+        await w.ok(["task", "add", `Úkol ${++n} 東京`, "--level", level, "--where", `B${b}`, "--why", "a", "--done-when", "b", "--about", `P${1 + (n % 3)}`, "--priority", String(1 + (n % 5))]);
+    // images: many in B1, B3 and B5, one in B6 taken back below; B2 and B4 none
+    const tree = Tree.open(w.cwd, w.env);
+    tree.withTreeLock(() => {
+      const at = now();
+      const add = (recordset: string, image: number) => {
+        const id = tree.allocate("M");
+        const m: Media = { id, type: "media", created: at, updated: at, sha: id.padEnd(64, "0"), file: `media/${id}.jpg`, mime: "image/jpeg", size: 1, recordset, image, notes: [] };
+        tree.put(m, { op: "media.add", targets: [id], summary: `image ${id}` });
+      };
+      for (let i = 1; i <= 60; i++) add(["B0001", "B0003", "B0005"][i % 3]!, i);
+      add("B0006", 1);
+      add("B0005", 7); // the same image again: counted once among the numbers
+    });
+    tree.commit("images");
+    await w.ok(["media", "retract", "M0061", "--reason", "obraz jiné knihy"]);
   });
-  tree.commit("images");
-  await w.ok(["media", "retract", "M0061", "--reason", "obraz jiné knihy"]);
   return w;
 }
 

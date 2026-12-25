@@ -34,16 +34,19 @@ const named = (w: World, n: number) => waitFileBase((JSON.parse(fs.readFileSync(
 
 async function research(env: Record<string, string> = {}): Promise<{ w: World; downloads: string }> {
   const w = new World();
-  Object.assign(w.env, env);
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
-  const downloads = path.join(w.dir, "Stažené soubory");
-  fs.mkdirSync(downloads);
-  await w.ok(["config", "set", "browser.downloads", downloads], { tty: true });
-  await w.ok(["recordset", "add", "Lhota N 1850–1870", "--url", PAGE(1)]); // B1
-  await w.ok(["task", "add", "Křest Jana", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
-  await w.ok(["allow", "archive", "genbaza.pl", "--way", "browser"], { tty: true });
-  await w.ok(["session", "start", "T1"]);
+  const { downloads } = await w.ready(`research ${JSON.stringify([env])}`, async () => {
+    Object.assign(w.env, env);
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
+    const downloads = path.join(w.dir, "Stažené soubory");
+    fs.mkdirSync(downloads);
+    await w.ok(["config", "set", "browser.downloads", downloads], { tty: true });
+    await w.ok(["recordset", "add", "Lhota N 1850–1870", "--url", PAGE(1)]); // B1
+    await w.ok(["task", "add", "Křest Jana", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
+    await w.ok(["allow", "archive", "genbaza.pl", "--way", "browser"], { tty: true });
+    await w.ok(["session", "start", "T1"]);
+    return { downloads };
+  });
   return { w, downloads };
 }
 

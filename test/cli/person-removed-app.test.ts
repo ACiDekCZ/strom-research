@@ -20,23 +20,26 @@ function noAgent(w: World): void {
 /** Jan and Marie, their son Karel (P3) and Jiří (P4, retracted by hand); the app then sends the tree without Karel. */
 async function world(): Promise<{ w: World; sync: string }> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Jan /Novák/", "--sex", "M", "--born", "1850"]); // P1
-  await w.ok(["person", "add", "Marie /Nováková/", "--sex", "F"]); // P2
-  await w.ok(["person", "add", "Karel /Novák/", "--sex", "M", "--born", "1880"]); // P3
-  await w.ok(["person", "add", "Jiří /Novák/", "--sex", "M"]); // P4
-  await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", "--child", "P3", "--child", "P4"]); // F1
-  await w.ok(["person", "retract", "P4", "--reason", "Špatně přečtený zápis"]);
-  const given = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
-  let t = fs.readFileSync(given, "utf8");
-  const xref = /0 @([^@]+)@ INDI\r?\n1 NAME Karel \/Novák\/\r?\n/.exec(t)![1]!;
-  t = t.replace(/0 @[^@]+@ INDI\r?\n1 NAME Karel \/Novák\/\r?\n(?:[1-9].*\r?\n)*/, "").replace(new RegExp(`1 CHIL @${xref}@\\r?\\n`), "");
-  const sent = path.join(w.dir, "app.ged");
-  fs.writeFileSync(sent, t);
-  noAgent(w);
-  const sync = (await w.ok(["sync", sent, "--apply", "--json"])).json.input as string;
+  const { sync } = await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Jan /Novák/", "--sex", "M", "--born", "1850"]); // P1
+    await w.ok(["person", "add", "Marie /Nováková/", "--sex", "F"]); // P2
+    await w.ok(["person", "add", "Karel /Novák/", "--sex", "M", "--born", "1880"]); // P3
+    await w.ok(["person", "add", "Jiří /Novák/", "--sex", "M"]); // P4
+    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", "--child", "P3", "--child", "P4"]); // F1
+    await w.ok(["person", "retract", "P4", "--reason", "Špatně přečtený zápis"]);
+    const given = path.join(w.dir, "given.ged");
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
+    let t = fs.readFileSync(given, "utf8");
+    const xref = /0 @([^@]+)@ INDI\r?\n1 NAME Karel \/Novák\/\r?\n/.exec(t)![1]!;
+    t = t.replace(/0 @[^@]+@ INDI\r?\n1 NAME Karel \/Novák\/\r?\n(?:[1-9].*\r?\n)*/, "").replace(new RegExp(`1 CHIL @${xref}@\\r?\\n`), "");
+    const sent = path.join(w.dir, "app.ged");
+    fs.writeFileSync(sent, t);
+    noAgent(w);
+    const sync = (await w.ok(["sync", sent, "--apply", "--json"])).json.input as string;
+    return { sync };
+  });
   return { w, sync };
 }
 

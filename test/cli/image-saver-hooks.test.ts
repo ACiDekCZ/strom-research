@@ -59,13 +59,15 @@ function extension(w: World): void {
 /** A tree with two archives only a person's browser goes to: Lhota allowed through the browser, Podhradí not. */
 async function tree(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  const file = path.join(w.dir, "archives-test.json");
-  fs.writeFileSync(file, JSON.stringify({ archives: [LHOTA, PODHRADI].map((host) => ({ host, name: `Archiv ${host}`, level: "restricted", browserOnly: true, checked: "2026-11-01" })) }));
-  w.env.STROM_ARCHIVES_FILE = file;
-  assert.ok(grantWay(w.env, [LHOTA], "browser", { by: "terminal" }));
-  extension(w);
-  await w.ok(["config", "set", "web.perHost", "4"]);
+  await w.ready("tree", async () => {
+    await w.withTree("Lhotákovi");
+    const file = path.join(w.dir, "archives-test.json");
+    fs.writeFileSync(file, JSON.stringify({ archives: [LHOTA, PODHRADI].map((host) => ({ host, name: `Archiv ${host}`, level: "restricted", browserOnly: true, checked: "2026-11-01" })) }));
+    w.env.STROM_ARCHIVES_FILE = file;
+    assert.ok(grantWay(w.env, [LHOTA], "browser", { by: "terminal" }));
+    extension(w);
+    await w.ok(["config", "set", "web.perHost", "4"]);
+  });
   return w;
 }
 

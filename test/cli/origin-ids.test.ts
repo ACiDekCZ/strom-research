@@ -60,8 +60,10 @@ const MH = ged([
 /** A research of the MyHeritage-like tree taken in by intake (S0001, key R1). */
 async function intaken(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["intake", write(w, "lhotakovi.ged", MH)], AGENT);
+  await w.ready("intaken", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["intake", write(w, "lhotakovi.ged", MH)], AGENT);
+  });
   return w;
 }
 

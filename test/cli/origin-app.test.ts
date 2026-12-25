@@ -57,10 +57,12 @@ const refn = (lines: string[], ids: Record<string, string>) =>
 /** Lhotákovi adopted from the Strom app's file with its marks of an import; a send of the app made of the same lines. */
 async function adopted(): Promise<{ w: World; send: (lines: string[]) => string; ids: Record<string, string> }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  const file = path.join(w.dir, "adopt.ged");
-  fs.writeFileSync(file, ged([...appHead, ...IMPORT_HEAD, ...appPeople]));
-  await w.ok(["sync", file, "--apply", "--force"], FROM_APP);
+  await w.ready("adopted", async () => {
+    await w.withTree("Lhotákovi");
+    const file = path.join(w.dir, "adopt.ged");
+    fs.writeFileSync(file, ged([...appHead, ...IMPORT_HEAD, ...appPeople]));
+    await w.ok(["sync", file, "--apply", "--force"], FROM_APP);
+  });
   const tree = JSON.parse(fs.readFileSync(path.join(w.cwd, "strom.json"), "utf8")).id as string;
   const ids = { I1: named(w, "Václav").id, I2: named(w, "Ludmila").id, I3: named(w, "Ondřej").id };
   let n = 0;
@@ -289,16 +291,19 @@ const GED = [
 /** Lhotákovi of another program's family tree (S0001, R1; P0001 Jan, P0002 Anna), a register (S0002), Jan's birth changed by an agent on it. */
 async function corrected(): Promise<{ w: World; birt: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  const file = path.join(w.dir, "lhotakovi.ged");
-  fs.writeFileSync(file, ged(GED));
-  await w.ok(["intake", file], AGENT);
-  await w.ok(["source", "add", "Křest Jana Lhotáka 1841", "--kind", "baptism"], AGENT); // S0002
-  const birt = fact(open(w).get<Person>("P0001")!, "BIRT").id;
-  await w.ok(["event", "edit", birt, "--date", "14 MAR 1841", "--place", "Lhota", "--cite", "S0002", "--locator", "fol. 3", "--reason", "matrika"], AGENT);
-  // the user's own: Anna's death typed at the terminal; Anna's name the person corrected
-  await w.ok(["event", "add", "P0002", "DEAT", "--date", "1910", "--place", "Lhota"], PERSON);
-  await w.ok(["person", "edit", "P0002", "--name", "Anna /Lhotakova/", "--reason", "pravopis"], PERSON);
+  const { birt } = await w.ready("corrected", async () => {
+    await w.withTree("Lhotákovi");
+    const file = path.join(w.dir, "lhotakovi.ged");
+    fs.writeFileSync(file, ged(GED));
+    await w.ok(["intake", file], AGENT);
+    await w.ok(["source", "add", "Křest Jana Lhotáka 1841", "--kind", "baptism"], AGENT); // S0002
+    const birt = fact(open(w).get<Person>("P0001")!, "BIRT").id;
+    await w.ok(["event", "edit", birt, "--date", "14 MAR 1841", "--place", "Lhota", "--cite", "S0002", "--locator", "fol. 3", "--reason", "matrika"], AGENT);
+    // the user's own: Anna's death typed at the terminal; Anna's name the person corrected
+    await w.ok(["event", "add", "P0002", "DEAT", "--date", "1910", "--place", "Lhota"], PERSON);
+    await w.ok(["person", "edit", "P0002", "--name", "Anna /Lhotakova/", "--reason", "pravopis"], PERSON);
+    return { birt };
+  });
   return { w, birt };
 }
 

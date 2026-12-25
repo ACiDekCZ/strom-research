@@ -29,14 +29,16 @@ const NOON = () => new Date(2026, 10, 27, 12, 0, 0).getTime();
 /** Letters to the registry office of Lhota (T1, T2), one to Lhotice (T3), the family (T4). */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "Předci Lhotáka", "--new-person", "Ondřej /Lhoták/", "--sex", "M", "--born", "1902"]);
-  const add = (what: string) => w.ok(["task", "add", what, "--level", "request", "--where", "matrika Lhota", "--why", "rodiče", "--done-when", "odpověď", "--about", "P1", "--anyway"]);
-  for (const what of ["Opis křtu Ondřeje", "Opis sňatku rodičů", "Opis z Lhotic", "Vzpomínky na Ondřeje"]) await add(what);
-  await w.ok(["task", "wait", "T1", "--on", "Odpověď matriky na žádost o opis křtu.", "--kind", "letter", "--to", "Matriční úřad Lhota"]);
-  await w.ok(["task", "wait", "T2", "--on", "Odpověď matriky na žádost o opis sňatku.", "--kind", "letter", "--to", "Matriční úřad Lhota"]);
-  await w.ok(["task", "wait", "T3", "--on", "Odpověď matriky v Lhoticích.", "--kind", "letter", "--to", "Matriční úřad Lhotice"]);
-  await w.ok(["task", "wait", "T4", "--on", "Vzpomínky rodiny.", "--kind", "family"]);
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "Předci Lhotáka", "--new-person", "Ondřej /Lhoták/", "--sex", "M", "--born", "1902"]);
+    const add = (what: string) => w.ok(["task", "add", what, "--level", "request", "--where", "matrika Lhota", "--why", "rodiče", "--done-when", "odpověď", "--about", "P1", "--anyway"]);
+    for (const what of ["Opis křtu Ondřeje", "Opis sňatku rodičů", "Opis z Lhotic", "Vzpomínky na Ondřeje"]) await add(what);
+    await w.ok(["task", "wait", "T1", "--on", "Odpověď matriky na žádost o opis křtu.", "--kind", "letter", "--to", "Matriční úřad Lhota"]);
+    await w.ok(["task", "wait", "T2", "--on", "Odpověď matriky na žádost o opis sňatku.", "--kind", "letter", "--to", "Matriční úřad Lhota"]);
+    await w.ok(["task", "wait", "T3", "--on", "Odpověď matriky v Lhoticích.", "--kind", "letter", "--to", "Matriční úřad Lhotice"]);
+    await w.ok(["task", "wait", "T4", "--on", "Vzpomínky rodiny.", "--kind", "family"]);
+  });
   return w;
 }
 

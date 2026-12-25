@@ -23,30 +23,32 @@ after(() => clock.stop());
  */
 async function world(): Promise<World> {
   const w = new World();
-  Object.assign(w.env, clock.env);
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "Předci Žofie", "--new-person", "Žofie /Lhotáková/", "--sex", "F", "--born", "1990"]);
-  await w.ok(["person", "add", "Karel /Lhoták/", "--sex", "M", "--born", "1955"]);
-  await w.ok(["person", "add", "Marta /Hrubá/", "--sex", "F", "--born", "1958", "--died", "2010"]);
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1920", "--died", "1990"]);
-  await w.ok(["person", "add", "Eva /Malá/", "--sex", "F", "--born", "1925", "--died", "1999"]);
-  await w.ok(["person", "add", "Ivo /Malý/", "--sex", "M", "--born", "1895", "--died", "1960"]);
-  await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]);
-  await w.ok(["family", "add", "--partner", "P4", "--child", "P2"]);
-  await w.ok(["family", "add", "--partner", "P4", "--partner", "P5"]);
-  await w.ok(["family", "add", "--partner", "P6", "--child", "P5"]);
-  await w.ok(["person", "add", "Matouš /Lhoták/", "--sex", "M", "--born", "1890", "--died", "1950"]);
-  await w.ok(["person", "add", "Anna /Tichá/", "--sex", "F", "--born", "1893", "--died", "1960"]);
-  await w.ok(["person", "add", "Ludmila /Lhotáková/", "--sex", "F", "--born", "1922", "--died", "2001"]);
-  await w.ok(["family", "add", "--partner", "P7", "--partner", "P8", "--child", "P9"]);
-  await w.ok(["person", "add", "Ondřej /Lhoták/", "--sex", "M", "--born", "1950"]);
-  await w.ok(["person", "add", "Jiří /Lhoták/", "--sex", "M", "--born", "1921", "--died", "1980"]);
-  await w.ok(["family", "add", "--partner", "P11", "--child", "P10"]);
-  await w.ok(["person", "add", "Tomáš /Malý/", "--sex", "M", "--born", "1897", "--died", "1970"]);
-  await w.ok(["person", "add", "Oto /Lhota/", "--sex", "M", "--born", "1880", "--died", "1940"]);
-  await w.ok(["hypothesis", "add", "Byl Matouš Lhoták otcem Václava?", "--about", "P4", "--about", "P7", "--variant", "A: ano, a dědem Karla Lhotáka (P0002)", "--variant", "B: ne"]);
-  await w.ok(["hypothesis", "add", "Je Ondřej bratrancem Karla?", "--about", "P2", "--about", "P10", "--variant", "A: ano", "--variant", "B: ne"]);
-  await w.ok(["hypothesis", "add", "Byl Tomáš bratrem Iva?", "--about", "P6", "--about", "P12", "--variant", "A: ano", "--variant", "B: ne"]);
+  await w.ready("world", async () => {
+    Object.assign(w.env, clock.env);
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "Předci Žofie", "--new-person", "Žofie /Lhotáková/", "--sex", "F", "--born", "1990"]);
+    await w.ok(["person", "add", "Karel /Lhoták/", "--sex", "M", "--born", "1955"]);
+    await w.ok(["person", "add", "Marta /Hrubá/", "--sex", "F", "--born", "1958", "--died", "2010"]);
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1920", "--died", "1990"]);
+    await w.ok(["person", "add", "Eva /Malá/", "--sex", "F", "--born", "1925", "--died", "1999"]);
+    await w.ok(["person", "add", "Ivo /Malý/", "--sex", "M", "--born", "1895", "--died", "1960"]);
+    await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]);
+    await w.ok(["family", "add", "--partner", "P4", "--child", "P2"]);
+    await w.ok(["family", "add", "--partner", "P4", "--partner", "P5"]);
+    await w.ok(["family", "add", "--partner", "P6", "--child", "P5"]);
+    await w.ok(["person", "add", "Matouš /Lhoták/", "--sex", "M", "--born", "1890", "--died", "1950"]);
+    await w.ok(["person", "add", "Anna /Tichá/", "--sex", "F", "--born", "1893", "--died", "1960"]);
+    await w.ok(["person", "add", "Ludmila /Lhotáková/", "--sex", "F", "--born", "1922", "--died", "2001"]);
+    await w.ok(["family", "add", "--partner", "P7", "--partner", "P8", "--child", "P9"]);
+    await w.ok(["person", "add", "Ondřej /Lhoták/", "--sex", "M", "--born", "1950"]);
+    await w.ok(["person", "add", "Jiří /Lhoták/", "--sex", "M", "--born", "1921", "--died", "1980"]);
+    await w.ok(["family", "add", "--partner", "P11", "--child", "P10"]);
+    await w.ok(["person", "add", "Tomáš /Malý/", "--sex", "M", "--born", "1897", "--died", "1970"]);
+    await w.ok(["person", "add", "Oto /Lhota/", "--sex", "M", "--born", "1880", "--died", "1940"]);
+    await w.ok(["hypothesis", "add", "Byl Matouš Lhoták otcem Václava?", "--about", "P4", "--about", "P7", "--variant", "A: ano, a dědem Karla Lhotáka (P0002)", "--variant", "B: ne"]);
+    await w.ok(["hypothesis", "add", "Je Ondřej bratrancem Karla?", "--about", "P2", "--about", "P10", "--variant", "A: ano", "--variant", "B: ne"]);
+    await w.ok(["hypothesis", "add", "Byl Tomáš bratrem Iva?", "--about", "P6", "--about", "P12", "--variant", "A: ano", "--variant", "B: ne"]);
+  });
   return w;
 }
 

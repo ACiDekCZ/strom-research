@@ -14,8 +14,10 @@ const fixtures = path.join(import.meta.dirname, "..", "fixtures", "images");
 
 async function world(): Promise<{ w: World; scans: string }> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["recordset", "add", "Sloup 782, N 1847-1868", "--kinds", "baptism", "--places", "Vavřinec", "--years", "1847-1868"]);
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["recordset", "add", "Sloup 782, N 1847-1868", "--kinds", "baptism", "--places", "Vavřinec", "--years", "1847-1868"]);
+  });
   const scans = path.join(w.dir, "sloup782");
   fs.mkdirSync(scans);
   for (const f of ["s0001.jpg", "s0002.jpg", "s0003.jpg"]) fs.copyFileSync(path.join(fixtures, f), path.join(scans, f));

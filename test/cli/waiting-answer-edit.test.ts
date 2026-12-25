@@ -42,15 +42,17 @@ function put(url: string, body: Buffer, headers: Record<string, string>): Promis
 /** A letter to the registry of Lhota sent (T1), another letter (T2), the family (T3, T4), an open task (T5). */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/"]);
-  const add = (what: string) => w.ok(["task", "add", what, "--level", "request", "--where", "matrika Lhota", "--why", "rodiče", "--done-when", "odpověď", "--about", "P1", "--anyway"]);
-  for (const what of ["Opis křtu Jana", "Opis sňatku Jana", "Vzpomínky na Jana", "Fotografie Jana", "Křest Jana"]) await add(what);
-  await w.ok(["task", "wait", "T1", "--on", "Odpověď matriky na žádost o opis křtu.", "--kind", "letter", "--to", "Matriční úřad Lhota"]);
-  await w.ok(["task", "wait", "T2", "--on", "Odpověď matriky na žádost o opis sňatku.", "--kind", "letter", "--to", "Matriční úřad Lhota"]);
-  await w.ok(["task", "wait", "T3", "--on", "Vzpomínky rodiny na Jana.", "--kind", "family"]);
-  await w.ok(["task", "wait", "T4", "--on", "Fotografie Jana od rodiny.", "--kind", "family"]);
-  await w.ok(["task", "sent", "T1"]);
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/"]);
+    const add = (what: string) => w.ok(["task", "add", what, "--level", "request", "--where", "matrika Lhota", "--why", "rodiče", "--done-when", "odpověď", "--about", "P1", "--anyway"]);
+    for (const what of ["Opis křtu Jana", "Opis sňatku Jana", "Vzpomínky na Jana", "Fotografie Jana", "Křest Jana"]) await add(what);
+    await w.ok(["task", "wait", "T1", "--on", "Odpověď matriky na žádost o opis křtu.", "--kind", "letter", "--to", "Matriční úřad Lhota"]);
+    await w.ok(["task", "wait", "T2", "--on", "Odpověď matriky na žádost o opis sňatku.", "--kind", "letter", "--to", "Matriční úřad Lhota"]);
+    await w.ok(["task", "wait", "T3", "--on", "Vzpomínky rodiny na Jana.", "--kind", "family"]);
+    await w.ok(["task", "wait", "T4", "--on", "Fotografie Jana od rodiny.", "--kind", "family"]);
+    await w.ok(["task", "sent", "T1"]);
+  });
   return w;
 }
 

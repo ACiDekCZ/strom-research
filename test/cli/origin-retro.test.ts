@@ -55,10 +55,12 @@ const refn = (lines: string[], ids: Record<string, string>) =>
 /** Lhotákovi sent by an app that marked nothing (everything the user's); a send of the app made of lines, with the import named in its HEAD. */
 async function sentUnmarked(): Promise<{ w: World; send: (lines: string[], o?: { nfd?: boolean }) => string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  const file = path.join(w.dir, "adopt.ged");
-  fs.writeFileSync(file, ged([...appHead, ...unmarked]));
-  await w.ok(["sync", file, "--apply", "--force"], FROM_APP);
+  await w.ready("sentUnmarked", async () => {
+    await w.withTree("Lhotákovi");
+    const file = path.join(w.dir, "adopt.ged");
+    fs.writeFileSync(file, ged([...appHead, ...unmarked]));
+    await w.ok(["sync", file, "--apply", "--force"], FROM_APP);
+  });
   const tree = JSON.parse(fs.readFileSync(path.join(w.cwd, "strom.json"), "utf8")).id as string;
   const ids = { I1: named(w, "Václav").id, I2: named(w, "Ludmila").id, I3: named(w, "Ondřej").id, I4: named(w, "Ярослав").id };
   let n = 0;

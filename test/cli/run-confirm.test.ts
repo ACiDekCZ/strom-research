@@ -15,11 +15,14 @@ const opts = { skip: !hasGit };
 
 async function world() {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  const id = Tree.open(w.cwd, w.env).config.id;
-  await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M", "--born", "1822"]);
-  // the task in decomposed text (NFD), as a person's input may come
-  await w.ok(["task", "add", "Porovnat čtení křtu".normalize("NFD"), "--level", "verify", "--where", "matrika Lhota", "--why", "dvě čtení", "--done-when", "rozdíly rozhodnuté", "--about", "P1"]); // T1
+  const { id } = await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    const id = Tree.open(w.cwd, w.env).config.id;
+    await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M", "--born", "1822"]);
+    // the task in decomposed text (NFD), as a person's input may come
+    await w.ok(["task", "add", "Porovnat čtení křtu".normalize("NFD"), "--level", "verify", "--where", "matrika Lhota", "--why", "dvě čtení", "--done-when", "rozdíly rozhodnuté", "--about", "P1"]); // T1
+    return { id };
+  });
   // the conversation in the agent's desktop app: opened, nothing written
   const apps = path.join(w.dir, "apps");
   fs.mkdirSync(path.join(apps, "Claude.app"), { recursive: true });

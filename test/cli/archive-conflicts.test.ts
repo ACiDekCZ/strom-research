@@ -37,19 +37,21 @@ const baptism = async (w: World): Promise<string[]> =>
  */
 async function world(how: "archive" | "waiting"): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["lang", "cs"]);
-  await w.ok(["source", "add", "Křest Josefa Nováka 1885", "--kind", "baptism", "--transcript", "Josef, syn Jana Nováka."]); // S1
-  await w.ok(["person", "add", "Josef /Novák/", "--sex", "M", "--cite", "S1"]); // P1
-  await w.ok(["event", "add", "P1", "CHR", "--date", "3 MAR 1885", "--place", "Kamenice", "--cite", "S1"]);
-  const given = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
-  const sent = path.join(w.dir, "app.ged");
-  fs.writeFileSync(sent, fs.readFileSync(given, "utf8").replace("2 DATE 3 MAR 1885", "2 DATE 4 MAR 1885"));
-  await w.ok(["sync", sent, "--apply"]); // X0001
-  await w.ok(["conflict", "add", "Rok narození Josefa", "--about", "P1", "--fact", "BIRT", "--claim", "S1: 1885", "--claim", "S1: 1884"]); // X0002
-  noAgent(w);
-  if (how === "archive") await w.ok(["mode", "archive"], { tty: true, answers: ["", "", ""] });
+  await w.ready(`world ${JSON.stringify([how])}`, async () => {
+    await w.withTree();
+    await w.ok(["lang", "cs"]);
+    await w.ok(["source", "add", "Křest Josefa Nováka 1885", "--kind", "baptism", "--transcript", "Josef, syn Jana Nováka."]); // S1
+    await w.ok(["person", "add", "Josef /Novák/", "--sex", "M", "--cite", "S1"]); // P1
+    await w.ok(["event", "add", "P1", "CHR", "--date", "3 MAR 1885", "--place", "Kamenice", "--cite", "S1"]);
+    const given = path.join(w.dir, "given.ged");
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
+    const sent = path.join(w.dir, "app.ged");
+    fs.writeFileSync(sent, fs.readFileSync(given, "utf8").replace("2 DATE 3 MAR 1885", "2 DATE 4 MAR 1885"));
+    await w.ok(["sync", sent, "--apply"]); // X0001
+    await w.ok(["conflict", "add", "Rok narození Josefa", "--about", "P1", "--fact", "BIRT", "--claim", "S1: 1885", "--claim", "S1: 1884"]); // X0002
+    noAgent(w);
+    if (how === "archive") await w.ok(["mode", "archive"], { tty: true, answers: ["", "", ""] });
+  });
   return w;
 }
 

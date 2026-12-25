@@ -14,16 +14,19 @@ const agent = { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "s-data" };
 /** A research of two made-up people, a source cited by the first, a family of both and a book. */
 async function dataWorld(): Promise<{ w: World; downloads: string }> {
   const w = new World();
-  const downloads = path.join(w.env.HOME!, "Downloads");
-  fs.mkdirSync(downloads);
-  await w.withTree("Lhotákovi");
-  await w.ok(["recordset", "add", "Lhota N 1840–1860", "--kinds", "baptism"]);
-  await w.ok(["source", "add", "Matrika Lhota 1850", "--kind", "baptism"]);
-  await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M", "--born", "1850", "--born-place", "Lhota", "--cite", "S0001"]);
-  await w.ok(["person", "add", "Anežka /Lhotáková/".normalize("NFD"), "--sex", "F"]);
-  await w.ok(["person", "add", "Анна /Лотакова/", "--sex", "F"]);
-  await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002"]);
-  await w.ok(["note", "add", "P1", "Babička vyprávěla o mlýně."]);
+  const { downloads } = await w.ready("dataWorld", async () => {
+    const downloads = path.join(w.env.HOME!, "Downloads");
+    fs.mkdirSync(downloads);
+    await w.withTree("Lhotákovi");
+    await w.ok(["recordset", "add", "Lhota N 1840–1860", "--kinds", "baptism"]);
+    await w.ok(["source", "add", "Matrika Lhota 1850", "--kind", "baptism"]);
+    await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M", "--born", "1850", "--born-place", "Lhota", "--cite", "S0001"]);
+    await w.ok(["person", "add", "Anežka /Lhotáková/".normalize("NFD"), "--sex", "F"]);
+    await w.ok(["person", "add", "Анна /Лотакова/", "--sex", "F"]);
+    await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002"]);
+    await w.ok(["note", "add", "P1", "Babička vyprávěla o mlýně."]);
+    return { downloads };
+  });
   return { w, downloads };
 }
 

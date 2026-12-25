@@ -69,11 +69,14 @@ function people(n: number): string[] {
 /** A research in Czech the app sent `n` people to, unmarked (the app's bridge writes it: the person's); its input. */
 async function sent(n: number): Promise<{ w: World; input: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  const file = path.join(w.dir, "send.ged");
-  fs.writeFileSync(file, ged([...appHead, ...people(n)]));
-  const r = await w.ok(["sync", file, "--apply", "--force", "--json"], FROM_APP);
+  const { r } = await w.ready(`sent ${JSON.stringify([n])}`, async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    const file = path.join(w.dir, "send.ged");
+    fs.writeFileSync(file, ged([...appHead, ...people(n)]));
+    const r = await w.ok(["sync", file, "--apply", "--force", "--json"], FROM_APP);
+    return { r };
+  });
   return { w, input: r.json.input as string };
 }
 

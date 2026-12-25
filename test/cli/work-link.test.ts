@@ -27,11 +27,13 @@ strom("session", "close", "--summary", "hotovo", "--next", "další");
 /** Jan Lhoták (P1), seven tasks of his line, a gate "Zkouška" here (not set), the scripted agent. */
 async function world(): Promise<World & { id: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]);
-  for (let i = 1; i <= 7; i++)
-    await w.ok(["task", "add", `Zápis ${i} v Lhotě`, "--level", "locate", "--where", "katalog archivu Lhota", "--why", "rodiče", "--done-when", "zápis", "--about", "P1", "--priority", String(Math.max(1, 5 - i))]);
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]);
+    for (let i = 1; i <= 7; i++)
+      await w.ok(["task", "add", `Zápis ${i} v Lhotě`, "--level", "locate", "--where", "katalog archivu Lhota", "--why", "rodiče", "--done-when", "zápis", "--about", "P1", "--priority", String(Math.max(1, 5 - i))]);
+  });
   const gate = path.join(w.home, "shared", "plugins", "gates", "zkouska");
   fs.mkdirSync(gate, { recursive: true });
   fs.writeFileSync(path.join(gate, "gate.json"), JSON.stringify({ interface: 1, title: "Zkouška", command: ["node", "gate.ts"] }));

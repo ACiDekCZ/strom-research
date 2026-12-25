@@ -10,8 +10,10 @@ const opts = { skip: !hasGit };
 /** A hook "zapis" that writes what it got — and what strom says of the first target — into its folder. */
 async function world(events?: string[]): Promise<World & { hook: string }> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["research", "new", "Předci Josefa", "--new-person", "Josef /Novák/", "--sex", "M", "--born", "ABT 1885"]);
+  await w.ready(`world ${JSON.stringify([events])}`, async () => {
+    await w.withTree();
+    await w.ok(["research", "new", "Předci Josefa", "--new-person", "Josef /Novák/", "--sex", "M", "--born", "ABT 1885"]);
+  });
   const hook = path.join(w.home, "shared", "plugins", "hooks", "zapis");
   fs.mkdirSync(hook, { recursive: true });
   fs.writeFileSync(path.join(hook, "hook.json"), JSON.stringify({ interface: 1, title: "Zápis", command: ["node", "hook.ts"], ...(events ? { events } : {}) }));

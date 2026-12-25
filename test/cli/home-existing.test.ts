@@ -22,13 +22,16 @@ function snapshot(dir: string): Map<string, string> {
 /** The research in the old home (the tree Lhotákovi), and another one's home beside it (the tree Lhotovi, set up by its own settings). */
 async function twoHomes(): Promise<{ w: World; old: string; other: string; config: () => any }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"]);
-  const old = w.home;
-  const other = path.join(w.dir, "Výzkum z disku", "Strom");
-  const elsewhere = { STROM_CONFIG_DIR: path.join(w.dir, "config of the other") };
-  await w.ok(["setup", "--yes", "--home", other], { env: elsewhere });
-  await w.ok(["init", "Lhotovi"], { env: elsewhere, cwd: w.dir });
+  const { old, other } = await w.ready("twoHomes", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"]);
+    const old = w.home;
+    const other = path.join(w.dir, "Výzkum z disku", "Strom");
+    const elsewhere = { STROM_CONFIG_DIR: path.join(w.dir, "config of the other") };
+    await w.ok(["setup", "--yes", "--home", other], { env: elsewhere });
+    await w.ok(["init", "Lhotovi"], { env: elsewhere, cwd: w.dir });
+    return { old, other };
+  });
   return { w, old, other, config: () => readJsonFile(path.join(w.env.STROM_CONFIG_DIR!, "config.json")) };
 }
 

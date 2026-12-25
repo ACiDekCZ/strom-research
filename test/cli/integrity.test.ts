@@ -11,9 +11,11 @@ const opts = { skip: !hasGit };
 
 async function seeded(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["person", "add", "Jan /Novák/", "--sex", "M", "--born", "1905"]);
-  await w.ok(["person", "add", "Josef /Novák/", "--sex", "M"]);
+  await w.ready("seeded", async () => {
+    await w.withTree();
+    await w.ok(["person", "add", "Jan /Novák/", "--sex", "M", "--born", "1905"]);
+    await w.ok(["person", "add", "Josef /Novák/", "--sex", "M"]);
+  });
   return w;
 }
 

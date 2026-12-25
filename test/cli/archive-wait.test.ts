@@ -23,7 +23,9 @@ const fetchOne = (w: World, o: { cwd?: string; env?: Record<string, string>; cho
 /** A research whose baptisms lie on an archive whose terms restrict automation (no network: it is never reached). */
 async function world(name = "Novákovi"): Promise<World> {
   const w = new World();
-  await w.withTree(name);
+  await w.ready(`world ${JSON.stringify([name])}`, async () => {
+    await w.withTree(name);
+  });
   await fakeConnector(w, "zkusebni", "", { automation: "restricted", terms: "https://archive.example.org/terms" });
   await researchHere(w);
   return w;

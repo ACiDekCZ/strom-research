@@ -24,16 +24,18 @@ const PER_HOST = 6;
 /** A research with a task on SITE (T0001, first by its priority) and, unless `alone`, one on another site (T0002). */
 async function research(alone = false) {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["config", "set", "web.perHost", String(PER_HOST)]);
-  await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "ABT 1790", "--born-place", "Lhota"]);
-  await w.ok(["recordset", "add", "Lhota N 1784–1820", "--kinds", "baptism", "--url", `https://www.${SITE}/kniha/5359`]); // B0001
-  await w.ok(["task", "add", "Křest Jana Lhotáka", "--level", "locate", "--where", "B1", "--why", "rodiče", "--done-when", "zápis", "--about", "P1", "--priority", "5"]);
-  if (!alone) {
-    await w.ok(["recordset", "add", "Lhota O 1784–1820", "--kinds", "marriage", "--url", "https://archiv-lhota.example/book/77"]); // B0002
-    await w.ok(["task", "add", "Sňatek rodičů Jana Lhotáka", "--level", "locate", "--where", "B2", "--why", "rodiče", "--done-when", "zápis", "--about", "P1", "--priority", "1"]);
-  }
-  Object.assign(w.env, { STROM_RUNNER_SCRIPT: agent, AGENT_MODE: "echo" });
+  await w.ready(`research ${JSON.stringify([alone])}`, async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["config", "set", "web.perHost", String(PER_HOST)]);
+    await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "ABT 1790", "--born-place", "Lhota"]);
+    await w.ok(["recordset", "add", "Lhota N 1784–1820", "--kinds", "baptism", "--url", `https://www.${SITE}/kniha/5359`]); // B0001
+    await w.ok(["task", "add", "Křest Jana Lhotáka", "--level", "locate", "--where", "B1", "--why", "rodiče", "--done-when", "zápis", "--about", "P1", "--priority", "5"]);
+    if (!alone) {
+      await w.ok(["recordset", "add", "Lhota O 1784–1820", "--kinds", "marriage", "--url", "https://archiv-lhota.example/book/77"]); // B0002
+      await w.ok(["task", "add", "Sňatek rodičů Jana Lhotáka", "--level", "locate", "--where", "B2", "--why", "rodiče", "--done-when", "zápis", "--about", "P1", "--priority", "1"]);
+    }
+    Object.assign(w.env, { STROM_RUNNER_SCRIPT: agent, AGENT_MODE: "echo" });
+  });
   return w;
 }
 

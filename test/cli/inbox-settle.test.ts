@@ -33,11 +33,13 @@ function saved(from: string, to: string): void {
 
 async function waiting(images: string): Promise<{ w: World; shared: string; dir: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
-  await w.ok(["recordset", "add", "Lhota N 1798–1799", "--url", "https://archive.example.org/book/77"]); // B1
-  await w.ok(["task", "add", "Křest Jana", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
-  await w.ok(["task", "wait", "T1", "--images", `B1:${images}`, "--on", "skeny ročníků 1798–1799 v prohlížeči, první sken = 1"]);
+  await w.ready(`waiting ${JSON.stringify([images])}`, async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
+    await w.ok(["recordset", "add", "Lhota N 1798–1799", "--url", "https://archive.example.org/book/77"]); // B1
+    await w.ok(["task", "add", "Křest Jana", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
+    await w.ok(["task", "wait", "T1", "--images", `B1:${images}`, "--on", "skeny ročníků 1798–1799 v prohlížeči, první sken = 1"]);
+  });
   const shared = path.join(w.home, "shared");
   const dir = path.join(shared, "inbox", inboxFolderFor({ id: "B0001", title: "Lhota N 1798–1799" }));
   fs.mkdirSync(dir, { recursive: true });

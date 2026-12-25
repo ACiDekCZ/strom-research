@@ -16,8 +16,10 @@ const opts = { skip: !hasGit };
 /** A Czech research with one person, its seal key then taken away: as a folder copied to another computer. */
 async function foreign(): Promise<{ w: World; id: string; key: string }> {
   const w = new World();
-  await w.withTree("Novákovi");
-  await w.ok(["person", "add", "Jan /Novák/", "--sex", "M"]);
+  await w.ready("foreign", async () => {
+    await w.withTree("Novákovi");
+    await w.ok(["person", "add", "Jan /Novák/", "--sex", "M"]);
+  });
   const id = readJsonFile(path.join(w.cwd, "strom.json")).id as string;
   const key = path.join(w.env.STROM_CONFIG_DIR!, "keys", `${id}.key`);
   assert.ok(fs.existsSync(key), key);

@@ -23,10 +23,12 @@ const people = (marie: string, extra: string[] = []) => [
 
 async function adopted(): Promise<{ w: World; send: (lines: string[]) => string }> {
   const w = new World();
-  await w.withTree("Dvořákovi");
-  const file = path.join(w.dir, "adopt.ged");
-  fs.writeFileSync(file, ged(["0 HEAD", "1 SOUR STROM", "1 GEDC", "2 VERS 5.5.1", "1 CHAR UTF-8", ...people("Marie /Dvořáková/")]));
-  await w.ok(["sync", file, "--apply", "--force"]);
+  await w.ready("adopted", async () => {
+    await w.withTree("Dvořákovi");
+    const file = path.join(w.dir, "adopt.ged");
+    fs.writeFileSync(file, ged(["0 HEAD", "1 SOUR STROM", "1 GEDC", "2 VERS 5.5.1", "1 CHAR UTF-8", ...people("Marie /Dvořáková/")]));
+    await w.ok(["sync", file, "--apply", "--force"]);
+  });
   const tree = JSON.parse(fs.readFileSync(path.join(w.cwd, "strom.json"), "utf8")).id as string;
   const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: w.cwd, encoding: "utf8" }).trim();
   // the app's copy, as it sends it: its own xrefs, no REFN of ours, linked to the research

@@ -45,28 +45,30 @@ const task = (what: string, book: string) => ["task", "add", what, "--level", "r
  */
 async function lhotaci(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["recordset", "add", "Matrika Lhota N 1850–1870", "--kinds", "baptism", "--places", "Lhota", "--years", "1850-1870"]); // B1
-  await w.ok(["recordset", "add", "Matrika Lhota O 1850–1870", "--kinds", "marriage", "--places", "Lhota", "--years", "1850-1870"]); // B2
-  await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]); // P1
-  await w.ok(task("Žádost o opis křtu Vojtěcha Lhotáka", "B1")); // T1
-  await w.ok(["task", "wait", "T1", "--kind", "letter", "--to", "matriční úřad Lhota", "--on", "odpověď matričního úřadu Lhota na žádost o opis"]);
-  await w.ok(["task", "sent", "T1"]);
-  // its day put right (spec 149): the day given goes back with it, never the moment it was written
-  await w.ok(["task", "sent", "T1", "--date", "2020-01-15"]);
-  await w.ok(task("Kniha křtů Lhota na stránkách archivu", "B1")); // T2
-  await w.ok(["search", "add", "Kniha křtů Lhota", "--method", "web", "--result", "inconclusive", "--task", "T2", "--note", "closed.example.org refused automated access"]);
-  await w.ok(["task", "wait", "T2", "--check", "https://closed.example.org/book/1", "--on", "Je kniha vidět i se snímky?"]);
-  await w.ok(task("Opis sňatku rodičů Vojtěcha Lhotáka", "B2")); // T3
-  await w.ok(["task", "wait", "T3", "--kind", "letter", "--to", "archiv", "--on", "odpověď archivu se snímky knihy B0002"]);
-  await w.ok(task("Dotaz na rodinu Lhotákových", "B1")); // T4
-  await w.ok(["task", "wait", "T4", "--kind", "letter", "--to", "farní úřad Lhota", "--on", "odpověď farního úřadu Lhota"]);
-  oldWake(w, "T0001", "B0001");
-  oldWake(w, "T0002", "B0001");
-  oldWake(w, "T0003", "B0002");
-  oldWake(w, "T0004", "B0001");
-  await w.ok(["note", "add", "T4", "Farní úřad odpověděl telefonicky, opis pošle."]);
+  await w.ready("lhotaci", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["recordset", "add", "Matrika Lhota N 1850–1870", "--kinds", "baptism", "--places", "Lhota", "--years", "1850-1870"]); // B1
+    await w.ok(["recordset", "add", "Matrika Lhota O 1850–1870", "--kinds", "marriage", "--places", "Lhota", "--years", "1850-1870"]); // B2
+    await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]); // P1
+    await w.ok(task("Žádost o opis křtu Vojtěcha Lhotáka", "B1")); // T1
+    await w.ok(["task", "wait", "T1", "--kind", "letter", "--to", "matriční úřad Lhota", "--on", "odpověď matričního úřadu Lhota na žádost o opis"]);
+    await w.ok(["task", "sent", "T1"]);
+    // its day put right (spec 149): the day given goes back with it, never the moment it was written
+    await w.ok(["task", "sent", "T1", "--date", "2020-01-15"]);
+    await w.ok(task("Kniha křtů Lhota na stránkách archivu", "B1")); // T2
+    await w.ok(["search", "add", "Kniha křtů Lhota", "--method", "web", "--result", "inconclusive", "--task", "T2", "--note", "closed.example.org refused automated access"]);
+    await w.ok(["task", "wait", "T2", "--check", "https://closed.example.org/book/1", "--on", "Je kniha vidět i se snímky?"]);
+    await w.ok(task("Opis sňatku rodičů Vojtěcha Lhotáka", "B2")); // T3
+    await w.ok(["task", "wait", "T3", "--kind", "letter", "--to", "archiv", "--on", "odpověď archivu se snímky knihy B0002"]);
+    await w.ok(task("Dotaz na rodinu Lhotákových", "B1")); // T4
+    await w.ok(["task", "wait", "T4", "--kind", "letter", "--to", "farní úřad Lhota", "--on", "odpověď farního úřadu Lhota"]);
+    oldWake(w, "T0001", "B0001");
+    oldWake(w, "T0002", "B0001");
+    oldWake(w, "T0003", "B0002");
+    oldWake(w, "T0004", "B0001");
+    await w.ok(["note", "add", "T4", "Farní úřad odpověděl telefonicky, opis pošle."]);
+  });
   return w;
 }
 

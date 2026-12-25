@@ -16,16 +16,18 @@ const PLACE = "Lhotečka";
 /** Jan Lhoták (P1, the research's focus, born and dead on records) and Marie (P2), wed on a record (F1), one child (P3). */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["config", "set", "stories.sources", "no"]);
-  await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M"]); // P1
-  await w.ok(["source", "add", "Matrika Lhotečky", "--kind", "baptism", "--information", "primary"]); // S1
-  await w.ok(["event", "add", "P1", "BIRT", "--date", "1850", "--place", PLACE, "--cite", "S1", "--status", "proven"]);
-  await w.ok(["event", "add", "P1", "OCCU", "--value", "mlynář", "--cite", "S1", "--status", "proven"]);
-  await w.ok(["event", "add", "P1", "DEAT", "--date", "1925", "--place", PLACE, "--cite", "S1", "--status", "proven"]);
-  await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F"]); // P2
-  await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", "--married", "1875", "--married-place", PLACE, "--cite", "S1"]); // F1
-  await child(w, "Josef /Lhoták/", "1876");
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["config", "set", "stories.sources", "no"]);
+    await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M"]); // P1
+    await w.ok(["source", "add", "Matrika Lhotečky", "--kind", "baptism", "--information", "primary"]); // S1
+    await w.ok(["event", "add", "P1", "BIRT", "--date", "1850", "--place", PLACE, "--cite", "S1", "--status", "proven"]);
+    await w.ok(["event", "add", "P1", "OCCU", "--value", "mlynář", "--cite", "S1", "--status", "proven"]);
+    await w.ok(["event", "add", "P1", "DEAT", "--date", "1925", "--place", PLACE, "--cite", "S1", "--status", "proven"]);
+    await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F"]); // P2
+    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", "--married", "1875", "--married-place", PLACE, "--cite", "S1"]); // F1
+    await child(w, "Josef /Lhoták/", "1876");
+  });
   return w;
 }
 

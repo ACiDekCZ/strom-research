@@ -43,29 +43,31 @@ function put(url: string, body: Buffer, headers: Record<string, string>): Promis
  */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Dvořákovi");
-  await w.ok(["research", "new", "Předci Kryštofa", "--new-person", "Kryštof /Žďárský/", "--sex", "M", "--born", "1902"]); // P1
-  await w.ok(["person", "add", "Мария /Иванова/", "--sex", "F"]); // P2
-  const add = (what: string, about = "P1") => w.ok(["task", "add", what, "--level", "request", "--where", "matrika Lhota", "--why", "rodiče", "--done-when", "odpověď", "--about", about, "--anyway"]);
-  await add("Opis křtu Kryštofa"); // T1
-  await add("Opis oddacího zápisu rodičů"); // T2
-  await add("Opis úmrtí dědy", "P2"); // T3
-  await add("Opis z jiné matriky"); // T4
-  await add("Vzpomínky na Kryštofa"); // T5
-  await add("Ověřit knihu oddaných"); // T6
-  await add("Křest Kryštofa"); // T7, open
-  fs.mkdirSync(path.join(w.cwd, "notes"), { recursive: true });
-  fs.writeFileSync(path.join(w.cwd, "notes", "žádost-lhota.md"), "Žádost o opisy křtu a sňatku.\n");
-  fs.writeFileSync(path.join(w.cwd, "notes", "žádost-úmrtí.md"), "﻿Žádost o opis úmrtního zápisu.\n");
-  const office = "Matriční úřad Lhota";
-  await w.ok(["task", "wait", "T1", "--on", "Odpověď matriky na žádost o opis křtu.", "--kind", "letter", "--to", office, "--request", "notes/žádost-lhota.md"]);
-  await w.ok(["task", "wait", "T2", "--on", "Odpověď matriky na žádost o opis sňatku.", "--kind", "letter", "--to", office.normalize("NFD"), "--request", "notes/žádost-lhota.md"]);
-  await w.ok(["task", "wait", "T3", "--on", "Odpověď matriky na žádost o opis úmrtí.", "--kind", "letter", "--to", office, "--request", "notes/žádost-úmrtí.md"]);
-  await w.ok(["task", "wait", "T4", "--on", "Odpověď jiné matriky.", "--kind", "letter", "--to", "Matriční úřad Týnec"]);
-  await w.ok(["task", "wait", "T5", "--on", "Vzpomínky rodiny na Kryštofa.", "--kind", "family"]);
-  await w.ok(["search", "add", "Kniha oddaných", "--method", "web", "--result", "inconclusive", "--task", "T6", "--note", "closed.example.com refused automated access"]);
-  await w.ok(["task", "wait", "T6", "--check", "https://closed.example.com/book/1", "--on", "Je kniha oddaných vidět i se snímky?"]);
-  await w.ok(["task", "sent", "T1"]); // A, sent before
+  await w.ready("world", async () => {
+    await w.withTree("Dvořákovi");
+    await w.ok(["research", "new", "Předci Kryštofa", "--new-person", "Kryštof /Žďárský/", "--sex", "M", "--born", "1902"]); // P1
+    await w.ok(["person", "add", "Мария /Иванова/", "--sex", "F"]); // P2
+    const add = (what: string, about = "P1") => w.ok(["task", "add", what, "--level", "request", "--where", "matrika Lhota", "--why", "rodiče", "--done-when", "odpověď", "--about", about, "--anyway"]);
+    await add("Opis křtu Kryštofa"); // T1
+    await add("Opis oddacího zápisu rodičů"); // T2
+    await add("Opis úmrtí dědy", "P2"); // T3
+    await add("Opis z jiné matriky"); // T4
+    await add("Vzpomínky na Kryštofa"); // T5
+    await add("Ověřit knihu oddaných"); // T6
+    await add("Křest Kryštofa"); // T7, open
+    fs.mkdirSync(path.join(w.cwd, "notes"), { recursive: true });
+    fs.writeFileSync(path.join(w.cwd, "notes", "žádost-lhota.md"), "Žádost o opisy křtu a sňatku.\n");
+    fs.writeFileSync(path.join(w.cwd, "notes", "žádost-úmrtí.md"), "﻿Žádost o opis úmrtního zápisu.\n");
+    const office = "Matriční úřad Lhota";
+    await w.ok(["task", "wait", "T1", "--on", "Odpověď matriky na žádost o opis křtu.", "--kind", "letter", "--to", office, "--request", "notes/žádost-lhota.md"]);
+    await w.ok(["task", "wait", "T2", "--on", "Odpověď matriky na žádost o opis sňatku.", "--kind", "letter", "--to", office.normalize("NFD"), "--request", "notes/žádost-lhota.md"]);
+    await w.ok(["task", "wait", "T3", "--on", "Odpověď matriky na žádost o opis úmrtí.", "--kind", "letter", "--to", office, "--request", "notes/žádost-úmrtí.md"]);
+    await w.ok(["task", "wait", "T4", "--on", "Odpověď jiné matriky.", "--kind", "letter", "--to", "Matriční úřad Týnec"]);
+    await w.ok(["task", "wait", "T5", "--on", "Vzpomínky rodiny na Kryštofa.", "--kind", "family"]);
+    await w.ok(["search", "add", "Kniha oddaných", "--method", "web", "--result", "inconclusive", "--task", "T6", "--note", "closed.example.com refused automated access"]);
+    await w.ok(["task", "wait", "T6", "--check", "https://closed.example.com/book/1", "--on", "Je kniha oddaných vidět i se snímky?"]);
+    await w.ok(["task", "sent", "T1"]); // A, sent before
+  });
   return w;
 }
 

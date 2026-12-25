@@ -15,9 +15,11 @@ const opts = { skip: !hasGit };
 /** Jan Lhoták born about 1905 in Lhota: the research as it is first given. */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"]); // P1
-  await w.ok(["event", "add", "P1", "BIRT", "--date", "ABT 1905", "--place", "Lhota"]);
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"]); // P1
+    await w.ok(["event", "add", "P1", "BIRT", "--date", "ABT 1905", "--place", "Lhota"]);
+  });
   return w;
 }
 

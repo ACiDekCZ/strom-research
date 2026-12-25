@@ -73,17 +73,19 @@ function before(w: World, but: string[] = []): void {
 /** Josef, Karel, Marie (P1–P3), births of S1; Karel's parents F1 (P4, P5: a marriage of S1), another couple F2 (P6, P7). */
 async function setUp(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["source", "add", "Narození Lhota 1812–1820", "--kind", "birth", "--transcript", "Josef, Karel a Marie."]); // S0001
-  for (const [i, [n, s]] of [["Josef /Lhoták/", "M"], ["Karel /Lhoták/", "M"], ["Marie /Lhotáková/", "F"]].entries()) {
-    await w.ok(["person", "add", n!, "--sex", s!], AGENT);
-    await w.ok(["event", "add", `P${i + 1}`, "BIRT", "--date", `${i + 1} MAR 1812`, "--place", "Lhota", "--cite", "S1"], AGENT); // E0001–E0003
-  }
-  for (const [n, s] of [["Jan /Lhoták/", "M"], ["Anna /Lhotecká/", "F"], ["Tomáš /Lhotský/", "M"], ["Eva /Lhotská/", "F"]]) await w.ok(["person", "add", n!, "--sex", s!], AGENT);
-  await w.ok(["family", "add", "--partner", "P4", "--partner", "P5", "--child", "P2"], AGENT);
-  await w.ok(["event", "add", "F1", "MARR", "--date", "1811", "--place", "Lhota", "--cite", "S1"], AGENT);
-  await w.ok(["family", "add", "--partner", "P6", "--partner", "P7"], AGENT);
+  await w.ready("setUp", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["source", "add", "Narození Lhota 1812–1820", "--kind", "birth", "--transcript", "Josef, Karel a Marie."]); // S0001
+    for (const [i, [n, s]] of [["Josef /Lhoták/", "M"], ["Karel /Lhoták/", "M"], ["Marie /Lhotáková/", "F"]].entries()) {
+      await w.ok(["person", "add", n!, "--sex", s!], AGENT);
+      await w.ok(["event", "add", `P${i + 1}`, "BIRT", "--date", `${i + 1} MAR 1812`, "--place", "Lhota", "--cite", "S1"], AGENT); // E0001–E0003
+    }
+    for (const [n, s] of [["Jan /Lhoták/", "M"], ["Anna /Lhotecká/", "F"], ["Tomáš /Lhotský/", "M"], ["Eva /Lhotská/", "F"]]) await w.ok(["person", "add", n!, "--sex", s!], AGENT);
+    await w.ok(["family", "add", "--partner", "P4", "--partner", "P5", "--child", "P2"], AGENT);
+    await w.ok(["event", "add", "F1", "MARR", "--date", "1811", "--place", "Lhota", "--cite", "S1"], AGENT);
+    await w.ok(["family", "add", "--partner", "P6", "--partner", "P7"], AGENT);
+  });
   return w;
 }
 

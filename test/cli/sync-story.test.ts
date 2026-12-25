@@ -31,13 +31,15 @@ const LONG = `Václav převzal statek ve Lhotě po otci.\n\n${"Hospodařil na dv
 /** Lhotákovi: Václav (a story of the research), Ludmila (none), their marriage (none). */
 async function setUp(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"], PERSON); // P0001
-  await w.ok(["event", "add", "P0001", "BIRT", "--date", "1871", "--place", "Lhota"], PERSON); // E0001
-  await w.ok(["story", "set", "P0001", "--title", "Statek ve Lhotě", "--text", LONG, "--fact", "E0001"], PERSON);
-  await w.ok(["person", "add", "Ludmila /Lhotáková/", "--sex", "F"], PERSON); // P0002
-  await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002"], PERSON); // F0001
+  await w.ready("setUp", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"], PERSON); // P0001
+    await w.ok(["event", "add", "P0001", "BIRT", "--date", "1871", "--place", "Lhota"], PERSON); // E0001
+    await w.ok(["story", "set", "P0001", "--title", "Statek ve Lhotě", "--text", LONG, "--fact", "E0001"], PERSON);
+    await w.ok(["person", "add", "Ludmila /Lhotáková/", "--sex", "F"], PERSON); // P0002
+    await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002"], PERSON); // F0001
+  });
   return w;
 }
 

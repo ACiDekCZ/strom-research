@@ -57,15 +57,17 @@ function regionFile(w: World, id: string): string {
 /** A tree of Lhota whose facts span the region's years, the experiment on, the run's catalog in its shared folder. */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"]); // P0001
-  await w.ok(["event", "add", "P0001", "BIRT", "--date", "1840", "--place", "Lhota"]);
-  await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F"]); // P0002
-  await w.ok(["event", "add", "P0002", "BIRT", "--date", "1905", "--place", "Lhota u Brna"]);
-  await w.ok(["event", "add", "P0002", "DEAT", "--date", "2021", "--place", "Lhota"]);
-  await w.ok(["config", "set", "experiments.history", "on"], { tty: true, answers: ["a"] });
-  fs.mkdirSync(path.dirname(regionFile(w, "cz-bohemia")), { recursive: true });
-  fs.copyFileSync(FIXTURE, regionFile(w, "cz-bohemia"));
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"]); // P0001
+    await w.ok(["event", "add", "P0001", "BIRT", "--date", "1840", "--place", "Lhota"]);
+    await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F"]); // P0002
+    await w.ok(["event", "add", "P0002", "BIRT", "--date", "1905", "--place", "Lhota u Brna"]);
+    await w.ok(["event", "add", "P0002", "DEAT", "--date", "2021", "--place", "Lhota"]);
+    await w.ok(["config", "set", "experiments.history", "on"], { tty: true, answers: ["a"] });
+    fs.mkdirSync(path.dirname(regionFile(w, "cz-bohemia")), { recursive: true });
+    fs.copyFileSync(FIXTURE, regionFile(w, "cz-bohemia"));
+  });
   return w;
 }
 

@@ -44,33 +44,36 @@ async function add(w: World, owner: string, kind: string, ...more: string[]): Pr
  */
 async function lhotaci() {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]); // P1
-  await w.ok(["person", "add", "Josef /Lhoták/".normalize("NFD"), "--sex", "M"]); // P2
-  await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P3
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]); // P4
-  await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]); // F1
-  await w.ok(["family", "add", "--partner", "P4", "--child", "P2"]); // F2
-  await w.ok(["repo", "add", "Archiv Lhota", "--automation", "manual"]);
-  await w.ok(["recordset", "add", "Lhota 1, N O Z 1800-1910", "--repo", "R1", "--kinds", "baptism,marriage,death", "--places", "Lhota", "--years", "1800-1910", "--access", "online-free"]); // B1
   const original = (title: string, kind: string) => ["source", "add", title, "--kind", kind, "--recordset", "B0001", "--locator", "fol. 1", "--information", "primary"];
-  await w.ok(original("Křest Josefa Lhotáka 1850", "baptism")); // S1
-  await w.ok(original("Oddavky Josefa a Marie 1875", "marriage")); // S2
-  await w.ok(original("Křest Marie Lhotové 1852", "baptism")); // S3
-  await w.ok(original("Křest Jana Lhotáka 1880", "baptism")); // S4
-  await w.ok(original("Křest Václava Lhotáka 1820", "baptism")); // S5
   const cite = (s: string) => ["--cite", s, "--locator", "fol. 1"];
-  const f = {
-    janBirth: await add(w, "P1", "BIRT", "--date", "1880", "--place", "Lhota", ...cite("S0004")),
-    josefBirth: await add(w, "P2", "BIRT", "--date", "1850", "--place", "Лхота", ...cite("S0001")),
-    marieBirth: await add(w, "P3", "BIRT", "--date", "1852", "--place", "Lhota", ...cite("S0003")),
-    vaclavBirth: await add(w, "P4", "CHR", "--date", "1820", "--place", "Lhota", ...cite("S0005")),
-  };
-  await w.ok(["cite", "P0001", "S0004", "--locator", "fol. 1", "--quote", "Joannes Lhoták"], { env: AGENT });
-  await w.ok(["cite", "P0002", "S0001", "--locator", "fol. 1", "--quote", "Josephus Lhoták".normalize("NFD")], { env: AGENT });
-  await w.ok(["cite", "P0003", "S0002", "--locator", "fol. 1", "--quote", "Maria Lhotová"], { env: AGENT });
-  await w.ok(["cite", "P0004", "S0005", "--locator", "fol. 1", "--quote", "Wenceslaus Lhoták", "--status", "proven"], { env: AGENT });
+  const { f } = await w.ready("lhotaci", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]); // P1
+    await w.ok(["person", "add", "Josef /Lhoták/".normalize("NFD"), "--sex", "M"]); // P2
+    await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P3
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]); // P4
+    await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]); // F1
+    await w.ok(["family", "add", "--partner", "P4", "--child", "P2"]); // F2
+    await w.ok(["repo", "add", "Archiv Lhota", "--automation", "manual"]);
+    await w.ok(["recordset", "add", "Lhota 1, N O Z 1800-1910", "--repo", "R1", "--kinds", "baptism,marriage,death", "--places", "Lhota", "--years", "1800-1910", "--access", "online-free"]); // B1
+    await w.ok(original("Křest Josefa Lhotáka 1850", "baptism")); // S1
+    await w.ok(original("Oddavky Josefa a Marie 1875", "marriage")); // S2
+    await w.ok(original("Křest Marie Lhotové 1852", "baptism")); // S3
+    await w.ok(original("Křest Jana Lhotáka 1880", "baptism")); // S4
+    await w.ok(original("Křest Václava Lhotáka 1820", "baptism")); // S5
+    const f = {
+      janBirth: await add(w, "P1", "BIRT", "--date", "1880", "--place", "Lhota", ...cite("S0004")),
+      josefBirth: await add(w, "P2", "BIRT", "--date", "1850", "--place", "Лхота", ...cite("S0001")),
+      marieBirth: await add(w, "P3", "BIRT", "--date", "1852", "--place", "Lhota", ...cite("S0003")),
+      vaclavBirth: await add(w, "P4", "CHR", "--date", "1820", "--place", "Lhota", ...cite("S0005")),
+    };
+    await w.ok(["cite", "P0001", "S0004", "--locator", "fol. 1", "--quote", "Joannes Lhoták"], { env: AGENT });
+    await w.ok(["cite", "P0002", "S0001", "--locator", "fol. 1", "--quote", "Josephus Lhoták".normalize("NFD")], { env: AGENT });
+    await w.ok(["cite", "P0003", "S0002", "--locator", "fol. 1", "--quote", "Maria Lhotová"], { env: AGENT });
+    await w.ok(["cite", "P0004", "S0005", "--locator", "fol. 1", "--quote", "Wenceslaus Lhoták", "--status", "proven"], { env: AGENT });
+    return { f };
+  });
   return { w, f };
 }
 

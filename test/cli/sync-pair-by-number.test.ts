@@ -29,25 +29,28 @@ interface Who { id: string; kind: string; cited: boolean; one: string; two: stri
  */
 async function world(same = false, kept = false): Promise<{ w: World; who: Who[] }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["source", "add", "Zápis ve Lhotě", "--kind", "death", "--transcript", "Zapsáno."], PERSON);
-  await w.ok(["source", "add", "Zápis v Dolní Lhotě", "--kind", "death", "--transcript", "Zapsáno."], PERSON);
-  const who: Who[] = [];
-  let e = 0;
-  const no = (n: number, p: string) => `${p}${String(n).padStart(4, "0")}`;
-  for (const cited of [false, true])
-    for (const [kind, a, b] of KINDS) {
-      const id = no(who.length + 1, "P");
-      await w.ok(["person", "add", `Matouš${who.length} /Lhoták/`, "--sex", "M"], PERSON);
-      const from = (s: string) => (cited ? ["--cite", s, "--status", "probable"] : []);
-      await w.ok(["event", "add", id, kind, "--date", "1850", ...a, ...from("S1")], PERSON);
-      await w.ok(["event", "add", id, kind, "--date", same ? "1850" : "1861", ...(same ? a : b), ...from("S2")], PERSON);
-      who.push({ id, kind, cited, one: no(++e, "E"), two: no(++e, "E") });
+  const who = await w.ready(`world ${same} ${kept}`, async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["source", "add", "Zápis ve Lhotě", "--kind", "death", "--transcript", "Zapsáno."], PERSON);
+    await w.ok(["source", "add", "Zápis v Dolní Lhotě", "--kind", "death", "--transcript", "Zapsáno."], PERSON);
+    const who: Who[] = [];
+    let e = 0;
+    const no = (n: number, p: string) => `${p}${String(n).padStart(4, "0")}`;
+    for (const cited of [false, true])
+      for (const [kind, a, b] of KINDS) {
+        const id = no(who.length + 1, "P");
+        await w.ok(["person", "add", `Matouš${who.length} /Lhoták/`, "--sex", "M"], PERSON);
+        const from = (s: string) => (cited ? ["--cite", s, "--status", "probable"] : []);
+        await w.ok(["event", "add", id, kind, "--date", "1850", ...a, ...from("S1")], PERSON);
+        await w.ok(["event", "add", id, kind, "--date", same ? "1850" : "1861", ...(same ? a : b), ...from("S2")], PERSON);
+        who.push({ id, kind, cited, one: no(++e, "E"), two: no(++e, "E") });
+      }
+    if (kept) {
+      await w.ok(["person", "add", "Matěj /Lhotecký/", "--sex", "M"], PERSON);
+      for (const [i, [kind, a]] of KINDS.entries()) await w.ok(["event", "add", no(who.length + 1, "P"), kind, "--date", `${1870 + i}`, ...a], PERSON);
     }
-  if (kept) {
-    await w.ok(["person", "add", "Matěj /Lhotecký/", "--sex", "M"], PERSON);
-    for (const [i, [kind, a]] of KINDS.entries()) await w.ok(["event", "add", no(who.length + 1, "P"), kind, "--date", `${1870 + i}`, ...a], PERSON);
-  }
+    return who;
+  });
   return { w, who };
 }
 type Fact = { id: string; date: string; place: string; value: string; house: string; sources: string };

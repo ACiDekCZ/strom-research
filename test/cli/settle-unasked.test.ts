@@ -32,13 +32,15 @@ function keyOf(w: World): { away: () => void; back: () => void } {
 /** Two parents and a child; older hypotheses whose claims leave doubt — the settle would add a task (a new T…). */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["person", "add", "Ondřej /Kubát/", "--sex", "M"]); // P1
-  await w.ok(["person", "add", "Řehoř /Šimek/", "--sex", "M"]); // P2
-  await w.ok(["person", "add", "Ludmila /Šimková/", "--sex", "F"]); // P3
-  await w.ok(["family", "add", "--partner", "P2", "--partner", "P3"]); // F1
-  await w.ok(["hypothesis", "add", "Odkud Ondřej?", "--about", "P1", "--variant", "A: nic", "--variant", "B: syn P0002 nebo P0003"]); // H1
-  await w.ok(["hypothesis", "add", "Чей сын?", "--about", "P1", "--variant", "A: nic", "--variant", "B: syn P0002 a jeho ženy P0003"]); // H2
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["person", "add", "Ondřej /Kubát/", "--sex", "M"]); // P1
+    await w.ok(["person", "add", "Řehoř /Šimek/", "--sex", "M"]); // P2
+    await w.ok(["person", "add", "Ludmila /Šimková/", "--sex", "F"]); // P3
+    await w.ok(["family", "add", "--partner", "P2", "--partner", "P3"]); // F1
+    await w.ok(["hypothesis", "add", "Odkud Ondřej?", "--about", "P1", "--variant", "A: nic", "--variant", "B: syn P0002 nebo P0003"]); // H1
+    await w.ok(["hypothesis", "add", "Чей сын?", "--about", "P1", "--variant", "A: nic", "--variant", "B: syn P0002 a jeho ženy P0003"]); // H2
+  });
   return w;
 }
 
@@ -102,12 +104,14 @@ test("hypotheses' links: a failure on the way leaves nothing behind — the link
 /** An archive an older strom made: two open tasks left (not put aside). */
 async function olderArchive(): Promise<World> {
   const w = new World();
-  await w.withTree("Dvořákovi");
-  for (const what of ["Křest Jana", "Sňatek Marie"]) await w.ok(["task", "add", what, "--level", "locate", "--where", "Týnec", "--why", "a", "--done-when", "b"]);
-  const tree = Tree.open(w.cwd, w.env);
-  tree.withTreeLock(() => {
-    tree.updateConfig((c) => void (c.mode = "archive"), { op: "config.set", summary: "the research is an archive" });
-    tree.commit("The research is an archive");
+  await w.ready("olderArchive", async () => {
+    await w.withTree("Dvořákovi");
+    for (const what of ["Křest Jana", "Sňatek Marie"]) await w.ok(["task", "add", what, "--level", "locate", "--where", "Týnec", "--why", "a", "--done-when", "b"]);
+    const tree = Tree.open(w.cwd, w.env);
+    tree.withTreeLock(() => {
+      tree.updateConfig((c) => void (c.mode = "archive"), { op: "config.set", summary: "the research is an archive" });
+      tree.commit("The research is an archive");
+    });
   });
   return w;
 }

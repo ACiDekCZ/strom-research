@@ -53,16 +53,19 @@ const conflicts = (w: World) => open(w).list<Conflict>("conflict");
  */
 async function setUp(): Promise<{ w: World; ged: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  const file = path.join(w.dir, "lhotakovi.ged");
-  fs.writeFileSync(file, GED);
-  await w.ok(["intake", file], AGENT);
-  await w.ok(["event", "edit", factOf(w, "P0001", "BIRT").id, "--date", "13 MAR 1841", "--reason", "rodinná bible"], PERSON);
-  assert.deepEqual(factOf(w, "P0001", "BIRT").origin, { by: "user" });
-  await w.ok(["event", "add", "P0001", "DEAT", "--date", "1900", "--place", "Lhota"], AGENT);
-  assert.equal(factOf(w, "P0001", "DEAT").origin, undefined);
-  const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
+  const { ged } = await w.ready("setUp", async () => {
+    await w.withTree("Lhotákovi");
+    const file = path.join(w.dir, "lhotakovi.ged");
+    fs.writeFileSync(file, GED);
+    await w.ok(["intake", file], AGENT);
+    await w.ok(["event", "edit", factOf(w, "P0001", "BIRT").id, "--date", "13 MAR 1841", "--reason", "rodinná bible"], PERSON);
+    assert.deepEqual(factOf(w, "P0001", "BIRT").origin, { by: "user" });
+    await w.ok(["event", "add", "P0001", "DEAT", "--date", "1900", "--place", "Lhota"], AGENT);
+    assert.equal(factOf(w, "P0001", "DEAT").origin, undefined);
+    const ged = path.join(w.dir, "strom.ged");
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
+    return { ged };
+  });
   return { w, ged };
 }
 

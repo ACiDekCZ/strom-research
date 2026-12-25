@@ -21,14 +21,17 @@ const SHA = "a".repeat(64);
 /** Václav Lhoták (P1) and Eva Lhotáková (P2), married in Lhota (F1); the Strom file as the app was given it. */
 async function world(): Promise<{ w: World; given: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1890"]); // P1
-  await w.ok(["person", "add", "Eva /Lhotáková/", "--sex", "F", "--born", "1893"]); // P2
-  await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
-  await w.ok(["event", "add", "F1", "MARR", "--date", "1915", "--place", "Lhota"]);
-  const given = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
+  const { given } = await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1890"]); // P1
+    await w.ok(["person", "add", "Eva /Lhotáková/", "--sex", "F", "--born", "1893"]); // P2
+    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
+    await w.ok(["event", "add", "F1", "MARR", "--date", "1915", "--place", "Lhota"]);
+    const given = path.join(w.dir, "given.ged");
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
+    return { given };
+  });
   return { w, given };
 }
 

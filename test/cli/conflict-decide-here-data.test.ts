@@ -48,11 +48,13 @@ const headOf = (w: World) => execFileSync("git", ["rev-parse", "HEAD"], { cwd: w
 /** The tree taken from the app: its HEAD then, the copy every send below starts from. */
 async function adopted(): Promise<{ w: World; head: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  const file = path.join(w.dir, "adopt.ged");
-  fs.writeFileSync(file, ged([...head0, ...base(), ...families]));
-  await w.ok(["sync", file, "--apply", "--force"]);
+  await w.ready("adopted", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    const file = path.join(w.dir, "adopt.ged");
+    fs.writeFileSync(file, ged([...head0, ...base(), ...families]));
+    await w.ok(["sync", file, "--apply", "--force"]);
+  });
   return { w, head: headOf(w) };
 }
 

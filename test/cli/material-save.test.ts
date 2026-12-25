@@ -37,10 +37,12 @@ const op = (n: number) => `3f0c0000-0000-4000-a000-${String(n).padStart(12, "0")
 /** A research with `n` files of the material and three people; I0002 is P0003's already. */
 async function research(n: number): Promise<{ w: World; ids: string[] }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1890"]);
-  await w.ok(["person", "add", "Евa /Лхотакова/", "--sex", "F"]);
-  await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F"]);
+  await w.ready(`research ${JSON.stringify([n])}`, async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1890"]);
+    await w.ok(["person", "add", "Евa /Лхотакова/", "--sex", "F"]);
+    await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F"]);
+  });
   const tree = Tree.open(w.cwd, w.env);
   const ids: string[] = [];
   tree.withTreeLock(() => {

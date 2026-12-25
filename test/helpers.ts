@@ -1,6 +1,7 @@
 // Test helpers: every test builds its own throw-away world (home, config,
 // trees) in a temp folder whose path contains a space and diacritics.
 
+import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -8,6 +9,7 @@ import { spawnSync } from "node:child_process";
 import { Readable } from "node:stream";
 import { main } from "../src/cli/main.ts";
 import type { ChoiceText } from "../src/core/dialog.ts";
+import { give, keep, type Kept } from "./ready.ts";
 import { BRIDGE, bridgesFolder, endOurs, notedBridges, ourNoted, PHONE, within, type Ours } from "./bridges.ts";
 
 /** The answer of a window with choices: the key chosen, none (null: later, Esc, no answer in time) — or one given by what it says. */
@@ -63,7 +65,19 @@ export interface RunResult {
   json: any;
 }
 
+/** What was made of a world by World.ready, in this test file: by what it is and the environment it was made in. */
+const kept = new Map<string, Kept<unknown>>();
+interface Made<T> {
+  /** What it was made of itself (a tree of withTree): the same research too. */
+  has: string[];
+  env: Record<string, string>;
+  cwd: string;
+  value: T;
+}
+
 export class World {
+  /** What World.ready gave it. */
+  private readonly has = new Set<string>();
   readonly dir: string;
   readonly env: Record<string, string>;
   cwd: string;
@@ -182,13 +196,48 @@ export class World {
     return r;
   }
 
-  /** Home set up and one tree created; cwd inside the tree. */
+  /** Home set up and one tree created; cwd inside the tree. (What it makes of a world as it began: ready.) */
   async withTree(name = "Novákovi"): Promise<string> {
-    await this.ok(["setup", "--yes"]);
-    this.historyAsked();
-    await this.ok(["init", name]);
-    this.cwd = this.treeDir(name);
+    await this.ready(`tree ${name}`, async () => {
+      await this.ok(["setup", "--yes"]);
+      this.historyAsked();
+      await this.ok(["init", name]);
+      this.cwd = this.treeDir(name);
+    });
     return this.cwd;
+  }
+
+  /**
+   * What `make` makes of this world, made once in this test file and then given as a copy (test/ready.ts) — to a world
+   * still as it began, with the same environment, by the real clock, while no other world here has the same research;
+   * else made. `what` names it in the file. `make` leaves nothing running and gives only what JSON holds.
+   */
+  async ready<T>(what: string, make: () => Promise<T>): Promise<T> {
+    const real = /\[native code\]/u.test(Function.prototype.toString.call(Date));
+    if (!real || this.cwd !== this.dir || !this.untouched()) return make();
+    const key = `${what}\n${JSON.stringify(this.env).replaceAll(path.basename(this.dir), "")}`;
+    const had = kept.get(key) as Kept<Made<T>> | undefined;
+    if (had?.used()) return make();
+    if (had) {
+      const { has, env, cwd, value } = give(had, this.dir);
+      for (const k of Object.keys(this.env)) if (!(k in env)) delete this.env[k];
+      Object.assign(this.env, env);
+      this.cwd = cwd;
+      for (const h of has) this.has.add(h);
+      return value;
+    }
+    const value = await make();
+    if (value !== undefined) assert.deepEqual(JSON.parse(JSON.stringify(value)), value, `${what}: what it gives is not what JSON holds, a copy would lose it`);
+    this.has.add(key);
+    const has = [...this.has];
+    kept.set(key, keep<Made<T>>(this.dir, { has, env: this.env, cwd: this.cwd, value }, () => [...worlds].some((w) => has.some((h) => w.has.has(h)))));
+    return value;
+  }
+
+  /** Nothing in the world's folder but what it began with. */
+  private untouched(): boolean {
+    const names = (dir: string) => fs.readdirSync(path.join(this.dir, dir)).sort().join();
+    return names("") === "agents,user home" && names("user home") === "" && ["claude", "claude.cmd"].includes(names("agents"));
   }
 
   /**
@@ -248,6 +297,19 @@ export function shellWords(line: string): string[] {
   const out: string[] = [];
   for (const m of line.matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+)/gu)) out.push(m[1] !== undefined ? m[1].replace(/\\(.)/gu, "$1") : (m[2] ?? m[3]!));
   return out;
+}
+
+/**
+ * What a promise gives, or `late` when it has not in `ms`. The clock ends with it: one left running keeps the test's
+ * process alive after its last test (a minute of nothing for each file, found 2026-12-25).
+ */
+export async function atMost<T, L>(promise: Promise<T>, ms: number, late: L): Promise<T | L> {
+  let clock: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([promise, new Promise<L>((r) => (clock = setTimeout(() => r(late), ms)))]);
+  } finally {
+    clearTimeout(clock);
+  }
 }
 
 /**

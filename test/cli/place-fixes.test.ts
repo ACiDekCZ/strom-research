@@ -44,13 +44,15 @@ function queued(w: World): string[] {
 /** Jan Lhoták born at "Lhoty" 1850, living at "Nové Lhoty" 1875, his son at "Lhotsberg am Lhotbach" and "Lhotsberg n.Lhotkou, Lhotsko". */
 async function world(lang?: string): Promise<World> {
   const w = new World();
-  if (lang) w.env.STROM_LANG = lang;
-  await w.withTree("Lhotákovi");
-  await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M", "--born", "1850", "--born-place", "Lhoty"]); // P0001
-  await w.ok(["event", "add", "P0001", "RESI", "--date", "1875", "--place", "Nové Lhoty"]);
-  await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M", "--born", "1880", "--born-place", "Lhotsberg am Lhotbach"]); // P0002
-  await w.ok(["event", "add", "P0002", "RESI", "--date", "1900", "--place", "Lhotsberg n.Lhotkou, Lhotsko"]);
-  await w.ok(["event", "add", "P0002", "DEAT", "--date", "1910", "--place", "Лготовo"]);
+  await w.ready(`world ${JSON.stringify([lang])}`, async () => {
+    if (lang) w.env.STROM_LANG = lang;
+    await w.withTree("Lhotákovi");
+    await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M", "--born", "1850", "--born-place", "Lhoty"]); // P0001
+    await w.ok(["event", "add", "P0001", "RESI", "--date", "1875", "--place", "Nové Lhoty"]);
+    await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M", "--born", "1880", "--born-place", "Lhotsberg am Lhotbach"]); // P0002
+    await w.ok(["event", "add", "P0002", "RESI", "--date", "1900", "--place", "Lhotsberg n.Lhotkou, Lhotsko"]);
+    await w.ok(["event", "add", "P0002", "DEAT", "--date", "1910", "--place", "Лготовo"]);
+  });
   return w;
 }
 

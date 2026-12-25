@@ -11,12 +11,14 @@ const opts = { skip: !hasGit };
 
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  w.env.STROM_LANG = "en";
-  w.env.STROM_NONINTERACTIVE = "1";
-  await w.ok(["person", "add", "Šimon /Ševčík/", "--sex", "M"]);
-  await w.ok(["task", "add", "Křest Šimona", "--level", "link", "--where", "matrika Týnec", "--why", "rodiče", "--done-when", "nalezen", "--about", "P0001"]);
-  await w.ok(["task", "add", "Sňatek Šimona", "--level", "link", "--where", "matrika Týnec", "--why", "manželka", "--done-when", "nalezen", "--about", "P0001"]);
+  await w.ready("world", async () => {
+    await w.withTree();
+    w.env.STROM_LANG = "en";
+    w.env.STROM_NONINTERACTIVE = "1";
+    await w.ok(["person", "add", "Šimon /Ševčík/", "--sex", "M"]);
+    await w.ok(["task", "add", "Křest Šimona", "--level", "link", "--where", "matrika Týnec", "--why", "rodiče", "--done-when", "nalezen", "--about", "P0001"]);
+    await w.ok(["task", "add", "Sňatek Šimona", "--level", "link", "--where", "matrika Týnec", "--why", "manželka", "--done-when", "nalezen", "--about", "P0001"]);
+  });
   return w;
 }
 

@@ -59,15 +59,17 @@ function noteOf(b: string): string {
  */
 async function research(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Prokop /Lhoták/", "--sex", "M", "--born", "1850"]); // P0001
-  await w.ok(["person", "add", "Terezie /Lhotáková/", "--sex", "F", "--born", "1855"]); // P0002
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1880"]); // P0003
-  await w.ok(["person", "add", "Ludmila /Lhotová/", "--sex", "F", "--born", "1990"]); // P0004
-  await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F", "--born", "1872"]); // P0005
-  await w.ok(["source", "add", "Sčítání lidu 1890, Lhota", "--kind", "census"]); // S0001
-  await w.ok(["source", "add", "Matrika N Lhota 1870–1890", "--kind", "baptism"]); // S0002
+  await w.ready("research", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Prokop /Lhoták/", "--sex", "M", "--born", "1850"]); // P0001
+    await w.ok(["person", "add", "Terezie /Lhotáková/", "--sex", "F", "--born", "1855"]); // P0002
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1880"]); // P0003
+    await w.ok(["person", "add", "Ludmila /Lhotová/", "--sex", "F", "--born", "1990"]); // P0004
+    await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F", "--born", "1872"]); // P0005
+    await w.ok(["source", "add", "Sčítání lidu 1890, Lhota", "--kind", "census"]); // S0001
+    await w.ok(["source", "add", "Matrika N Lhota 1870–1890", "--kind", "baptism"]); // S0002
+  });
   return w;
 }
 

@@ -37,12 +37,14 @@ test("a child's age at a date: only where certainly under 15, read as loosely as
 /** Jan Lhoták born 1942 (P1) and his mother Marie born 1910 (P2), both on a home certificate of 1948 (S1). */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "Lhotákovi z Lhoty", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "12 MAR 1942"]); // P1
-  await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F", "--born", "1910"]); // P2
-  await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M"]); // P3, birth not known
-  await w.ok(["source", "add", "Domovský list Lhota 1948", "--kind", "certificate", "--date", "5 MAY 1948", "--information", "primary",
-    "--transcript", "Jan Lhoták, nar. 12. 3. 1942, povolání: v domácnosti. Marie Lhotáková, nar. 1910, povolání: v domácnosti."]); // S1
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "Lhotákovi z Lhoty", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "12 MAR 1942"]); // P1
+    await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F", "--born", "1910"]); // P2
+    await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M"]); // P3, birth not known
+    await w.ok(["source", "add", "Domovský list Lhota 1948", "--kind", "certificate", "--date", "5 MAY 1948", "--information", "primary",
+      "--transcript", "Jan Lhoták, nar. 12. 3. 1942, povolání: v domácnosti. Marie Lhotáková, nar. 1910, povolání: v domácnosti."]); // S1
+  });
   return w;
 }
 

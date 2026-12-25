@@ -48,12 +48,14 @@ function placesTask(w: World): Task | undefined {
 /** Jan Lhoták born at "H. Lhota", living at "Horní Lhota", died at "Lhota, Dlouhá"; Anna at "Лгота" and "Lhotákov" (NFD). */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "1850", "--born-place", "H. Lhota"]); // P0001
-  await w.ok(["event", "add", "P0001", "RESI", "--date", "1870", "--place", "Horní Lhota"]);
-  await w.ok(["event", "add", "P0001", "DEAT", "--date", "1925", "--place", "Lhota, Dlouhá"]);
-  await w.ok(["person", "add", "Anna /Lhotáková/", "--sex", "F", "--born", "1852", "--born-place", "Лгота"]); // P0002
-  await w.ok(["event", "add", "P0002", "RESI", "--date", "1880", "--place", "Lhotákov".normalize("NFD")]);
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "1850", "--born-place", "H. Lhota"]); // P0001
+    await w.ok(["event", "add", "P0001", "RESI", "--date", "1870", "--place", "Horní Lhota"]);
+    await w.ok(["event", "add", "P0001", "DEAT", "--date", "1925", "--place", "Lhota, Dlouhá"]);
+    await w.ok(["person", "add", "Anna /Lhotáková/", "--sex", "F", "--born", "1852", "--born-place", "Лгота"]); // P0002
+    await w.ok(["event", "add", "P0002", "RESI", "--date", "1880", "--place", "Lhotákov".normalize("NFD")]);
+  });
   return w;
 }
 

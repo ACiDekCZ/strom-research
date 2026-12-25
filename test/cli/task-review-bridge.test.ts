@@ -37,17 +37,19 @@ const ask = (url: string, method = "GET", body?: unknown): Promise<{ status: num
 /** Josef Lhoták (P1), whose parents H1 asks; Václav Lhoták + Marie Lhotová (P2, P3, F1); a task about P2 and one about P1 and P3. */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["research", "new", "Předci Josefa", "--new-person", "Josef /Lhoták/", "--sex", "M"]);
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]);
-  await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]);
-  await w.ok(["family", "add", "--partner", "P2", "--partner", "P3"]);
-  await w.ok(["hypothesis", "add", "Čí syn je Josef?", "--about", "P1", "--variant", "A: syn Václava a Marie", "--variant", "B: z jiné rodiny"]);
-  await w.ok(["hypothesis", "link", "H1", "A", "--child", "P1", "--of", "F1"]);
-  for (const t of ((await w.ok(["task", "list", "--json"])).json.tasks as { id: string }[]) ?? []) await w.ok(["task", "drop", t.id, "--reason", "test"]);
-  await w.ok(["task", "add", "Sňatek Václava", "--level", "locate", "--where", "farnost Lhota", "--why", "rodiče Josefa", "--done-when", "zápis", "--about", "P2"]);
-  await w.ok(["task", "add", "Křest Josefa u Marie", "--level", "locate", "--where", "farnost Lhota", "--why", "matka", "--done-when", "zápis", "--about", "P1", "--about", "P3"]);
-  await w.ok(["hypothesis", "decide", "H1", "--variant", "B", "--decision", "zápis jmenuje jiné rodiče"]);
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["research", "new", "Předci Josefa", "--new-person", "Josef /Lhoták/", "--sex", "M"]);
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]);
+    await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]);
+    await w.ok(["family", "add", "--partner", "P2", "--partner", "P3"]);
+    await w.ok(["hypothesis", "add", "Čí syn je Josef?", "--about", "P1", "--variant", "A: syn Václava a Marie", "--variant", "B: z jiné rodiny"]);
+    await w.ok(["hypothesis", "link", "H1", "A", "--child", "P1", "--of", "F1"]);
+    for (const t of ((await w.ok(["task", "list", "--json"])).json.tasks as { id: string }[]) ?? []) await w.ok(["task", "drop", t.id, "--reason", "test"]);
+    await w.ok(["task", "add", "Sňatek Václava", "--level", "locate", "--where", "farnost Lhota", "--why", "rodiče Josefa", "--done-when", "zápis", "--about", "P2"]);
+    await w.ok(["task", "add", "Křest Josefa u Marie", "--level", "locate", "--where", "farnost Lhota", "--why", "matka", "--done-when", "zápis", "--about", "P1", "--about", "P3"]);
+    await w.ok(["hypothesis", "decide", "H1", "--variant", "B", "--decision", "zápis jmenuje jiné rodiče"]);
+  });
   return w;
 }
 

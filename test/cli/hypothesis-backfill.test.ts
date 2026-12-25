@@ -21,18 +21,20 @@ const opts = { skip: !hasGit };
  */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["research", "new", "Předci Ondřeje", "--new-person", "Ondřej /Kubát/", "--sex", "M"]); // P1
-  await w.ok(["person", "add", "Tomáš /Kubát/", "--sex", "M", "--born", "1815", "--born-place", "Horní Ves"]); // P2
-  await w.ok(["family", "add", "--partner", "P2", "--child", "P1"]); // F1
-  await w.ok(["person", "add", "Řehoř /Šimek/", "--sex", "M"]); // P3
-  await w.ok(["person", "add", "Ludmila /Šimková/", "--sex", "F"]); // P4
-  await w.ok(["family", "add", "--partner", "P3", "--partner", "P4"]); // F2
-  await w.ok(["person", "add", "Žofie /Kubátová/", "--sex", "F"]); // P5
-  await w.ok(["person", "add", "Kašpar /Lang/", "--sex", "M"]); // P6
-  await w.ok(["person", "add", "Dorota /Langová/", "--sex", "F"]); // P7
-  await w.ok(["person", "add", "Václav /Kubát/", "--sex", "M", "--born", "1830"]); // P8
-  await w.ok(["source", "add", "Sňatek Tomáše 1840", "--kind", "marriage"]); // S1
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["research", "new", "Předci Ondřeje", "--new-person", "Ondřej /Kubát/", "--sex", "M"]); // P1
+    await w.ok(["person", "add", "Tomáš /Kubát/", "--sex", "M", "--born", "1815", "--born-place", "Horní Ves"]); // P2
+    await w.ok(["family", "add", "--partner", "P2", "--child", "P1"]); // F1
+    await w.ok(["person", "add", "Řehoř /Šimek/", "--sex", "M"]); // P3
+    await w.ok(["person", "add", "Ludmila /Šimková/", "--sex", "F"]); // P4
+    await w.ok(["family", "add", "--partner", "P3", "--partner", "P4"]); // F2
+    await w.ok(["person", "add", "Žofie /Kubátová/", "--sex", "F"]); // P5
+    await w.ok(["person", "add", "Kašpar /Lang/", "--sex", "M"]); // P6
+    await w.ok(["person", "add", "Dorota /Langová/", "--sex", "F"]); // P7
+    await w.ok(["person", "add", "Václav /Kubát/", "--sex", "M", "--born", "1830"]); // P8
+    await w.ok(["source", "add", "Sňatek Tomáše 1840", "--kind", "marriage"]); // S1
+  });
   return w;
 }
 
