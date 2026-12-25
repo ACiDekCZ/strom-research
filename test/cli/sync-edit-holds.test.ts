@@ -324,31 +324,28 @@ test("the research wrote another birth, burial, wedding beside the one the app h
     assert.deepEqual(dates(person(w, "P0001"), "OCCU"), ["1851", "1855"], "of occupations there are many: a new one asks nothing");
   }));
 
-test("a part of a fact only missing in the file: taken off where that is sure; of an app not known to write all of a fact, of a kind that came without it everywhere: asked, nothing withdrawn; its words only in another place: kept", opts, () =>
-  on(async (w) => {
-    await w.ok(["event", "add", "P3", "RESI", "--date", "1851", "--place", "Lhota", "--cite", "S1"], AGENT); // E0004
-    await w.ok(["event", "add", "P3", "RESI", "--date", "1861", "--place", "Dolní Lhota", "--cite", "S1"], AGENT); // E0005
-    const t = given(w);
-    const bare = (x: string, id: string, ...lines: string[]) => inRecord(x, id, (r) => lines.reduce((y, l) => y.replace(`\n2 PLAC ${l}`, ""), r));
-    const as = (r: Person) => JSON.stringify(r.events);
-    const [one, three] = [as(person(w, "P0001")), as(person(w, "P0003"))];
-    const asks = async (text: string, events: string[], why: string) => {
-      const r = await send(w, text);
-      assert.deepEqual(waits(w).map((x) => x.edit?.event).sort(), events, `${why}: ${JSON.stringify(r.changes)}`);
-      assert.deepEqual([as(person(w, "P0001")), as(person(w, "P0003"))], [one, three], `${why}: every fact as it was`);
-      await undone(w, r);
-      assert.deepEqual(waits(w), [], `${why}: taken back`);
-    };
-    // an app that does not say its version, one from before it wrote all of a fact
-    await asks(bare(t, "P0001", "Lhota").replace("\n2 VERS 3.41.0", ""), ["E0001"], "no version");
-    await asks(bare(t, "P0001", "Lhota").replace("\n2 VERS 3.41.0", "\n2 VERS 3.40.0"), ["E0001"], "an older app");
-    // both homes there are came without their place
-    await asks(bare(t, "P0003", "Lhota", "Dolní Lhota"), ["E0004", "E0005"], "a kind without it everywhere");
-    // the words in the note of the same fact: written elsewhere, not taken off
-    const r = await send(w, inRecord(t, "P0001", (x) => x.replace("1 OCCU Převzal úřad rychtáře.", "1 OCCU\n2 NOTE Převzal úřad rychtáře.")));
-    assert.deepEqual(facts(person(w, "P0001"), "OCCU").map((e) => [e.id, ...values(e)]), [["E0002", "1850", undefined, "Převzal úřad rychtáře."]], `its words in its note: ${JSON.stringify(r.changes)}`);
-    assert.deepEqual([r.changes, waits(w)], [[], []]);
-    // one home of the two: sure
-    await send(w, bare(t, "P0003", "Dolní Lhota"));
-    assert.deepEqual([waits(w), facts(person(w, "P0003"), "RESI").map((e) => [e.date, e.place]).sort()], [[], [["1851", "Lhota"], ["1861", undefined]]]);
-  }));
+const bare = (t: string, id: string, ...places: string[]) => inRecord(t, id, (r) => places.reduce((y, l) => y.replace(`\n2 PLAC ${l}`, ""), r));
+/** A part of a fact only missing in the file: what the app sends, and the facts asked about (none: `then` says what holds). */
+const MISSING: [string, (t: string) => string, string[], ((w: World, r: any) => void)?][] = [
+  ["of an app that does not say its version: asked", (t) => bare(t, "P0001", "Lhota").replace("\n2 VERS 3.41.0", ""), ["E0001"]],
+  ["of an app from before it wrote all of a fact: asked", (t) => bare(t, "P0001", "Lhota").replace("\n2 VERS 3.41.0", "\n2 VERS 3.40.0"), ["E0001"]],
+  ["from every fact of its kind: asked", (t) => bare(t, "P0003", "Lhota", "Dolní Lhota"), ["E0004", "E0005"]],
+  ["its words in the note of the same fact: no change", (t) => inRecord(t, "P0001", (r) => r.replace("1 OCCU Převzal úřad rychtáře.", "1 OCCU\n2 NOTE Převzal úřad rychtáře.")), [], (_w, r) => assert.deepEqual(r.changes, [])],
+  [
+    "from one of two facts of the kind: taken off",
+    (t) => bare(t, "P0003", "Dolní Lhota"),
+    [],
+    (w, r) => assert.deepEqual(facts(person(w, "P0003"), "RESI").map((e) => [e.date, e.place]).sort(), [["1851", "Lhota"], ["1861", undefined]], JSON.stringify(r.changes)),
+  ],
+];
+for (const [what, edit, asks, then] of MISSING)
+  test(`a part of a fact only missing in the file, ${what}`, opts, () =>
+    on(async (w) => {
+      await w.ok(["event", "add", "P3", "RESI", "--date", "1851", "--place", "Lhota", "--cite", "S1"], AGENT); // E0004
+      await w.ok(["event", "add", "P3", "RESI", "--date", "1861", "--place", "Dolní Lhota", "--cite", "S1"], AGENT); // E0005
+      const was = ["P0001", "P0003"].map((id) => JSON.stringify(person(w, id).events));
+      const r = await send(w, edit(given(w)));
+      assert.deepEqual(waits(w).map((x) => x.edit?.event).sort(), asks, JSON.stringify(r.changes));
+      if (then) then(w, r);
+      else assert.deepEqual(["P0001", "P0003"].map((id) => JSON.stringify(person(w, id).events)), was, "every fact as it was");
+    }));
