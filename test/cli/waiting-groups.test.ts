@@ -27,7 +27,7 @@ const PERMISSION_HOST = "digi.example.net";
 async function world(): Promise<{ w: World; id: string; shared: string }> {
   const w = new World();
   const add = (what: string, priority: string, where = "matrika Lhota") => w.ok(["task", "add", what, "--level", "request", "--where", where, "--why", "rodiče", "--done-when", "odpověď", "--about", "P1", "--priority", priority, "--anyway"]);
-  const { tree, shared, inbox } = await w.ready("world", async () => {
+  const { id, shared, inbox } = await w.ready("world", async () => {
     await w.withTree("Dvořákovi");
     await w.ok(["research", "new", "Předci Kryštofa", "--new-person", "Kryštof /Žďárský/", "--sex", "M", "--born", "1902"]);
     await w.ok(["repo", "add", "Zkušební archiv", "--url", "https://www.archiv.example.org/"]); // R0001
@@ -68,11 +68,11 @@ async function world(): Promise<{ w: World; id: string; shared: string }> {
     const shared = new Settings(w.env, {}).shared()!.value;
     // two images saved by hand already (and a note beside them, no image)
     const inbox = path.join(shared, "inbox", (await w.ok(["task", "show", "T1", "--json"])).json.task.awaits.folder);
-    return { tree, shared, inbox };
+    return { id: tree.config.id, shared, inbox };
   });
   fs.mkdirSync(inbox, { recursive: true });
   for (const f of ["9.jpg", "10.JPG", "poznámka.txt"]) fs.writeFileSync(path.join(inbox, f), "x");
-  return { w, id: tree.config.id, shared };
+  return { w, id, shared };
 }
 
 test("what waits, in order: decisions, images and sites, letters and the family, the rest; one place together; sent last; fields and actions of each; a permission's task once", opts, async () => {

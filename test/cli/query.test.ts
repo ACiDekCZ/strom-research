@@ -25,10 +25,10 @@ interface Family {
 async function family(): Promise<Family> {
   const w = new World();
   const person = async (name: string, sex: string, born: string) => (await w.ok(["person", "add", name, "--sex", sex, "--born", born, "--json"])).json.person.id as string;
-  const fact = async (key: string, args: string[]) => (e[key] = (await w.ok(["event", "add", ...args, "--json"])).json.event.id as string);
   const { e } = await w.ready("family", async () => {
     await w.withTree("Lhotákovi");
     const e: Record<string, string> = {};
+    const fact = async (key: string, args: string[]) => (e[key] = (await w.ok(["event", "add", ...args, "--json"])).json.event.id as string);
     assert.equal(await person("Eva /Lhotáková/", "F", "1990"), "P0001");
     await person("Jan /Lhoták/", "M", "1960");
     await person("Marie /Lhotáková/", "F", "1962");

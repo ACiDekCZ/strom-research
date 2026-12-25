@@ -102,8 +102,9 @@ test("a commit's object whose bytes are not those of its name is never believed"
     const file = (h: string) => path.join(dir, ".git", "objects", h.slice(0, 2), h.slice(2));
     fs.rmSync(file(last), { force: true });
     fs.copyFileSync(file(first), file(last));
-    git.resetCache();
-    assert.notEqual(git.headInfo(dir)?.message.trim(), "První");
+    const r = both(dir);
+    assert.equal(r.processes, 1, "git asked, what it says is its own");
+    assert.deepEqual(r.strom, r.git);
   }));
 
 test("a message in another encoding, a worktree: git is asked", opts, () =>
