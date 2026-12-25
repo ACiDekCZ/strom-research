@@ -258,6 +258,15 @@ test("the shards checked against the commit: every file once in its own shard an
     "tests: 32 counted = 32 the shards' sums say, shard by shard",
   ]);
 
+  // tests written in a module two files import are named by the module: counted, but no file of the commit is it
+  const helped = structuredClone(shards) as unknown as Report["shards"];
+  for (const i of [1, 4]) helped[i]!.files.push({ file: "test/unit/rows.helpers.ts", testsMs: 50, tests: 3, failed: 0 } as never);
+  assert.deepEqual(check({ shards: helped, expected, jobs }).problems, []);
+  // a test file stopped before it ended has no time either, and is one that ran
+  const stopped = structuredClone(shards) as unknown as Report["shards"];
+  delete stopped[0]!.files[0]!.wallMs;
+  assert.deepEqual(check({ shards: stopped, expected, jobs }).problems, []);
+
   const bad = structuredClone(shards) as typeof shards;
   bad[2] = { shard: 3, source: "none" as never, files: [], tests: 0, failed: 0, skipped: 0, sums: undefined as never, unmapped: 0 };
   bad[4]!.files.pop();

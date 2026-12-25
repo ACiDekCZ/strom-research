@@ -8,8 +8,9 @@
 //   node scripts/ci-times.ts --shard <times.jsonl>      a shard's slowest files, for its summary on the run's page
 //   node scripts/ci-times.ts <run> --weights > scripts/test-weights.json   the files' times, for the weighted shards
 //
-// Which files a shard ran is checked against the plan of the run (scripts/test-shards.ts): its mode as the shards
-// wrote it (shard.txt beside the TAP; a run without one split them as Node does), the weights of its commit.
+// Which files a shard ran is checked against the plan of the run: the files the weighted shards wrote they were given
+// (shard.txt beside the TAP), every test file of the commit in exactly one of them; where a shard wrote none, the plan
+// scripts/test-shards.ts makes today of the weights of its commit. A run without shard.txt split them as Node does.
 //
 // A shard's times.jsonl (scripts/test-times-reporter.ts, since it was added) names each test's file and the time of
 // the whole file (its process, imports too). An older run has only TAP, which names neither: its tests are put to
@@ -26,7 +27,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { formatWeights, modeOf, parseWeights, plan, testFiles, WEIGHTS_FILE, type Mode, type Weights } from "./test-shards.ts";
+import { formatWeights, modeOf, parseWeights, plan, planProblems, testFiles, WEIGHTS_FILE, type Mode, type Weights } from "./test-shards.ts";
 
 export { testFiles };
 
@@ -450,8 +451,10 @@ export function check(r: Pick<Report, "shards" | "expected" | "jobs">): { checks
   const checks: string[] = [];
   const problems: string[] = [];
   const all = r.expected.flat();
+  // a test written in a module a test file imports is named by that module: no file node --test ran (it has no time)
+  const ranOf = (s: ShardResult) => s.files.filter((f) => f.wallMs !== undefined || s.source !== "times" || testFiles([f.file]).length > 0);
   const seen = new Map<string, number[]>();
-  for (const s of r.shards) for (const f of s.files) seen.set(f.file, [...(seen.get(f.file) ?? []), s.shard]);
+  for (const s of r.shards) for (const f of ranOf(s)) seen.set(f.file, [...(seen.get(f.file) ?? []), s.shard]);
   const read = r.shards.filter((s) => s.source !== "none");
   const readShards = new Set(read.map((s) => s.shard));
   const missing: string[] = [];
@@ -465,7 +468,7 @@ export function check(r: Pick<Report, "shards" | "expected" | "jobs">): { checks
     }
   }
   const extra = [...seen.keys()].filter((f) => !all.includes(f));
-  const ranFiles = read.reduce((n, s) => n + s.files.length, 0);
+  const ranFiles = read.reduce((n, s) => n + ranOf(s).length, 0);
   const expectedFiles = r.expected.filter((_, i) => readShards.has(i + 1)).reduce((n, f) => n + f.length, 0);
   const line = `files: ${ranFiles} with results in ${read.length} shard(s) of ${SHARDS}; the commit has ${all.length} (${expectedFiles} in those shards)`;
   if (missing.length || wrong.length || extra.length) {
@@ -660,8 +663,10 @@ export function build(o: Options): Report {
   const modes = new Set([...written.values()].map((w) => w.mode));
   if (modes.size > 1) throw new Error(`the shards wrote different modes: ${[...modes].join(", ")}`);
   const mode: Mode = [...modes][0] ?? "node";
-  const expected = plan(paths, SHARDS, mode, mode === "weighted" ? weightsAt(info.sha) : {});
-  const planned: string[] = [];
+  // all shards wrote their files: that is the plan of the run, however today's scripts/test-shards.ts would split them
+  const whole = mode === "weighted" && written.size === SHARDS;
+  const expected = whole ? Array.from({ length: SHARDS }, (_, i) => written.get(i + 1)!.files) : plan(paths, SHARDS, mode, mode === "weighted" ? weightsAt(info.sha) : {});
+  const planned: string[] = whole ? planProblems(expected, paths).map((p) => `the plan of the run: ${p}`) : [];
   for (const [i, w] of written) {
     if (w.mode === "weighted" && w.files.join("\n") !== expected[i - 1]!.join("\n")) planned.push(`shard ${i} was given other files than the plan of its commit gives it`);
   }

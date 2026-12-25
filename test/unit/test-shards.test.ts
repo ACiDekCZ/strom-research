@@ -1,6 +1,6 @@
 // The shards of the whole suite on GitHub (scripts/test-shards.ts, .github/workflows/test.yml): every test file of
-// the repository in exactly one shard in either mode, the same plan for the same files and weights, the long files
-// each in a shard of its own, mode node the very split of node --test --test-shard (the way back), a bad plan or mode
+// the repository in exactly one shard in either mode, the same plan for the same files and weights, the shards ending
+// near each other, a new file counted as a long one, weights grown old said and never in the way, mode node the very split of node --test --test-shard (the way back), a bad plan or mode
 // refused before any test runs; scripts/ci-times.ts checks a run against the plan it wrote.
 
 import { test } from "node:test";
@@ -9,7 +9,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { diskTestFiles, formatWeights, modeOf, parseWeights, plan, planProblems, WEIGHTS_FILE } from "../../scripts/test-shards.ts";
+import { diskTestFiles, formatWeights, modeOf, parseWeights, plan, planProblems, shardEnd, SLOTS, staleWeights, unknownSeconds, WEIGHTS_FILE } from "../../scripts/test-shards.ts";
 import { parseShardFile, shardFromTimes, parseTimes, weightsOf } from "../../scripts/ci-times.ts";
 import "../helpers.ts"; // run alone too: never the person's home and settings (it starts node --test of its own)
 
@@ -31,32 +31,102 @@ test("this repository's test files in eight shards, weighted and as Node splits 
   }
 });
 
-test("the files of more than 100 s on GitHub each in a shard of its own, and the shards' weights within a file of each other", () => {
+test("the shards of this repository end near each other by the weights, and no later than the most work of a shard and its longest file allow", () => {
   const files = diskTestFiles(ROOT);
-  const long = files.filter((f) => (weights[f] ?? 0) > 100);
-  assert.ok(long.length >= 2 && long.length <= 8, `long files: ${long.join(", ")}`);
-  const p = plan(files, 8, "weighted", weights);
-  const shardOf = (f: string) => p.findIndex((s) => s.includes(f));
-  assert.equal(new Set(long.map(shardOf)).size, long.length, long.map((f) => `${f} → ${shardOf(f) + 1}`).join(", "));
-  const known = files.map((f) => weights[f]).filter((w): w is number => w !== undefined).sort((a, b) => a - b);
-  const median = known[Math.floor(known.length / 2)]!;
-  const loads = p.map((s) => s.reduce((t, f) => t + (weights[f] ?? median), 0));
-  const biggest = Math.max(...files.map((f) => weights[f] ?? median));
-  assert.ok(Math.max(...loads) - Math.min(...loads) <= biggest, `loads ${loads.map(Math.round).join(", ")}`);
+  const unknown = unknownSeconds(files, weights);
+  const time = (f: string) => weights[f] ?? unknown;
+  const ends = plan(files, 8, "weighted", weights).map((s) => shardEnd(s, time));
+  const even = files.reduce((t, f) => t + time(f), 0) / 8 / SLOTS;
+  const longest = Math.max(...files.map(time));
+  // an even split ends at `even`; one file more on a slot is the most a plan may add
+  assert.ok(Math.max(...ends) <= even + longest / 2, `ends ${ends.map(Math.round).join(", ")}, even ${Math.round(even)}, the longest file ${Math.round(longest)}`);
 });
 
-test("weighted: longest first to the shard with the least so far, ties to the lower shard; a file without a weight counts as the median, a weight without a file is left out", () => {
-  const files = ["test/a.test.ts", "test/b.test.ts", "test/c.test.ts", "test/d.test.ts", "test/nový.test.ts"];
-  const w = { "test/a.test.ts": 100, "test/b.test.ts": 60, "test/c.test.ts": 50, "test/d.test.ts": 10, "test/gone.test.ts": 999 };
-  // the new one counts as the median of 10, 50, 60, 100: 60. a 100 → 1; b 60 → 2; nový 60 → 2 (120); c 50 → 1 (150); d 10 → 2
-  assert.deepEqual(plan(files, 2, "weighted", w), [["test/a.test.ts", "test/c.test.ts"], ["test/b.test.ts", "test/d.test.ts", "test/nový.test.ts"]]);
+test("a shard's end: its files in their order, three at once, the next where one ended", () => {
+  const t: Record<string, number> = { a: 5, b: 1, c: 2, d: 3, e: 10 };
+  const time = (f: string) => t[f]!;
+  assert.equal(shardEnd([], time), 0);
+  assert.equal(shardEnd(["a", "b", "c"], time), 5);
+  assert.equal(shardEnd(["a", "b", "c", "d"], time), 5); // d after b: 1 + 3
+  assert.equal(shardEnd(["a", "b", "c", "d", "e"], time), 12); // e after c: 2 + 10
+  assert.equal(shardEnd(["e", "a", "b", "c", "d"], time), 10); // the long one first runs beside the rest
+});
+
+test("weighted: a long file late in the alphabet does not run on alone at the end of its shard: the other shard takes more of the work", () => {
+  // the same work in both shards would be z and 12 of the short ones against 18 of them: z begins at 40 and ends at 100
+  const short = Array.from({ length: 30 }, (_, i) => `test/a${String(i).padStart(2, "0")}.test.ts`);
+  const w: Record<string, number> = { ...Object.fromEntries(short.map((f) => [f, 10])), "test/z.test.ts": 60 };
+  const time = (f: string) => w[f]!;
+  assert.equal(shardEnd([...short.slice(0, 12), "test/z.test.ts"], time), 100);
+  const p = plan(Object.keys(w), 2, "weighted", w);
+  assert.deepEqual(planProblems(p, Object.keys(w)), []);
+  assert.ok(Math.max(...p.map((s) => shardEnd(s, time))) <= 90, JSON.stringify(p.map((s) => [s.length, shardEnd(s, time)])));
+});
+
+test("weighted: ties to the lower shard; a file without a weight counts as a long one, the weight of a deleted file changes nothing", () => {
+  const known = Array.from({ length: 20 }, (_, i) => `test/k${String(i).padStart(2, "0")}.test.ts`);
+  const w: Record<string, number> = Object.fromEntries(known.map((f, i) => [f, i + 1]));
+  // nine of ten known files are shorter: 19 of 1 … 20, not their median 11
+  assert.equal(unknownSeconds(known, w), 19);
+  assert.equal(unknownSeconds(["test/nový.test.ts"], {}), 1);
+  // the times of files that are gone do not make a new file longer, nor move any other
+  const old = { ...w, "test/gone.test.ts": 999, "test/gone2.test.ts": 999, "test/gone3.test.ts": 999 };
+  const files = [...known, "test/nový.test.ts", "test/名前.test.ts"];
+  assert.equal(unknownSeconds(files, old), 19);
+  assert.deepEqual(plan(files, 4, "weighted", old), plan(files, 4, "weighted", w));
+  assert.deepEqual(planProblems(plan(files, 4, "weighted", old), files), []);
+  // a new file is planned as one of 19 s would be: the two of them apart from each other and from the longest
+  assert.deepEqual(plan(files, 4, "weighted", w), plan(files, 4, "weighted", { ...w, "test/nový.test.ts": 19, "test/名前.test.ts": 19 }));
+  const p = plan(files, 4, "weighted", w);
+  const shardOf = (f: string) => p.findIndex((s) => s.includes(f));
+  assert.equal(new Set(["test/nový.test.ts", "test/名前.test.ts", "test/k19.test.ts"].map(shardOf)).size, 3, JSON.stringify(p));
   // no weights at all: every file the same, so one after another
-  assert.deepEqual(plan(files.slice(0, 4), 2, "weighted"), [["test/a.test.ts", "test/c.test.ts"], ["test/b.test.ts", "test/d.test.ts"]]);
+  const four = known.slice(0, 4);
+  assert.deepEqual(plan(four, 2, "weighted"), [[four[0], four[2]], [four[1], four[3]]]);
   // more shards than files: the rest empty, not a problem then
-  const p = plan(["test/a.test.ts"], 3, "weighted", w);
-  assert.deepEqual(p, [["test/a.test.ts"], [], []]);
-  assert.deepEqual(planProblems(p, ["test/a.test.ts"]), []);
+  const few = plan([known[0]!], 3, "weighted", w);
+  assert.deepEqual(few, [[known[0]], [], []]);
+  assert.deepEqual(planProblems(few, [known[0]!]), []);
   assert.throws(() => plan(files, 0, "weighted"), /not a number of shards/);
+});
+
+test("weights grown old: more than one file of twenty without a time is said with the command that renews them, fewer or a deleted file's time is not", () => {
+  const files = Array.from({ length: 40 }, (_, i) => `test/f${i}.test.ts`);
+  const w = (without: number) => Object.fromEntries(files.slice(without).map((f) => [f, 1]));
+  assert.equal(staleWeights(files, w(0)), undefined);
+  assert.equal(staleWeights(files, w(2)), undefined);
+  assert.equal(staleWeights(files, { ...w(2), "test/gone.test.ts": 5 }), undefined);
+  assert.match(staleWeights(files, w(3))!, /^3 of 40 test files .* node scripts\/ci-times\.ts <run id> --weights > scripts\/test-weights\.json$/);
+});
+
+test("the script with old weights: the warning once for the run, on stderr, an annotation on GitHub; the files printed and the exit code as ever", () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "test-shards-old-")));
+  try {
+    fs.mkdirSync(path.join(dir, "scripts"));
+    fs.mkdirSync(path.join(dir, "test"));
+    const script = path.join(dir, "scripts", "test-shards.ts");
+    fs.copyFileSync(SCRIPT, script);
+    for (const f of ["a", "b", "c", "d"]) fs.writeFileSync(path.join(dir, "test", `${f}.test.ts`), "");
+    fs.writeFileSync(path.join(dir, WEIGHTS_FILE), formatWeights({ "test/a.test.ts": 3, "test/gone.test.ts": 9 }));
+    const runIt = (github: string | undefined, ...args: string[]) => {
+      const env = { ...process.env };
+      delete env.TEST_SHARDS;
+      delete env.GITHUB_ACTIONS;
+      if (github) env.GITHUB_ACTIONS = github;
+      const r = spawnSync(process.execPath, [script, ...args], { cwd: dir, encoding: "utf8", env });
+      assert.equal(r.status, 0, r.stderr);
+      return r;
+    };
+    const first = runIt("true", "1/2");
+    assert.match(first.stderr, /^::warning title=Test weights::3 of 4 test files .*\n$/);
+    const second = runIt("true", "2/2");
+    assert.doesNotMatch(second.stderr, /Test weights|no time in/);
+    assert.deepEqual((first.stdout + second.stdout).split("\n").filter(Boolean).sort(), diskTestFiles(dir));
+    assert.match(runIt(undefined, "--plan", "2").stderr, /^test-shards: 3 of 4 test files /);
+    assert.doesNotMatch(runIt("true", "1/2", "--mode", "node").stderr, /no time in/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("a plan that loses a file, has one twice, one not of the commit or an empty shard is refused, each said", () => {

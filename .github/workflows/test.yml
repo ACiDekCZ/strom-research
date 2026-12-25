@@ -6,7 +6,7 @@
 # - The Node of the package's workflow (npm-beta.yml).
 # - Tests that need macOS skip themselves elsewhere and say why (test/JEN-MAC.md lists them); a Mac still runs them.
 # - Which files a shard runs: TEST_SHARDS below. weighted = by the files' times on GitHub (scripts/test-shards.ts with
-#   scripts/test-weights.json), so the few long files never meet in one shard; node = node --test --test-shard as it
+#   scripts/test-weights.json), so the shards end near each other; node = node --test --test-shard as it
 #   was, the way back. A run started by hand can choose either for itself.
 name: test
 

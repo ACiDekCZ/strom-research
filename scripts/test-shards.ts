@@ -1,9 +1,11 @@
 // Which test files each shard of the whole suite on GitHub runs (`.github/workflows/test.yml`, eight shards).
 //
 //   weighted  the files by their time on GitHub (scripts/test-weights.json, written from a run's times by
-//             `node scripts/ci-times.ts <run> --weights`), the longest first, each to the shard with the least time so
-//             far (ties: the lower shard). The few files of more than a minute or two so land each in a shard of its
-//             own, and the shards end near each other. A file not in the weights (a new one) counts as their median.
+//             `node scripts/ci-times.ts <run> --weights`), the longest first, each to the shard that with it ends the
+//             soonest and has the least work so far (ties: the lower shard). A shard's end is what node --test makes
+//             of its files: sorted, SLOTS at once — so a long file late in the alphabet does not run on alone at the
+//             end. A file not in the weights (a new one) counts as a long one (unknownSeconds: nine files of ten are
+//             shorter), and when many have none, a warning says how to renew them; the run goes on.
 //   node      as `node --test --test-shard=<i>/<n>` splits them: the sorted files, every n-th. The workflow then runs
 //             that very command (TEST_SHARDS: node in test.yml is the way back).
 //
@@ -12,7 +14,7 @@
 // plan on every runner. A shard's files are printed sorted, the order `node --test` runs them in anyway.
 //
 //   node scripts/test-shards.ts <i>/<n> [--mode weighted|node]   shard i's files, one a line (mode: TEST_SHARDS, else weighted)
-//   node scripts/test-shards.ts --plan [<n>] [--mode …] [--json]  every shard: its files' count and their time
+//   node scripts/test-shards.ts --plan [<n>] [--mode …] [--json]  every shard: its files' count, their time and its end
 
 import fs from "node:fs";
 import path from "node:path";
@@ -20,6 +22,10 @@ import { fileURLToPath } from "node:url";
 
 export const MODES = ["weighted", "node"] as const;
 export type Mode = (typeof MODES)[number];
+/** the files node --test runs at once on GitHub's runner: its four processors less one */
+export const SLOTS = 3;
+/** more of the files than this share without a weight: the weights are to be renewed */
+export const UNKNOWN_SHARE = 0.05;
 /** seconds a file took on GitHub (the whole file: its process) */
 export type Weights = Record<string, number>;
 
@@ -67,25 +73,58 @@ export function formatWeights(w: Weights): string {
   return "{\n" + keys.map((k, i) => `  ${JSON.stringify(k)}: ${Math.round(w[k]! * 10) / 10}${i < keys.length - 1 ? "," : ""}`).join("\n") + "\n}\n";
 }
 
+/** What a file without a weight counts as: the seconds nine of ten known files stay under. The median hid the long new
+ *  ones (87 files counted as 339 s took 1905 s), and neither a file's size nor its tests tell its time: a file of three
+ *  lines runs a helper's rows for minutes. One guessed too long costs little, one too short runs on at a shard's end. */
+export function unknownSeconds(files: string[], weights: Weights): number {
+  const known = files.flatMap((f) => (weights[f] === undefined ? [] : [weights[f]!])).sort((a, b) => a - b);
+  return known.length ? known[Math.min(known.length - 1, Math.floor(known.length * 0.9))]! : 1;
+}
+
+/** When node --test ends with these files of a shard, counted from its start: in the order given (it runs them
+ *  sorted), SLOTS at once, the next one where one ended. In the unit of `time`. */
+export function shardEnd(files: string[], time: (f: string) => number): number {
+  const slots = new Array<number>(SLOTS).fill(0);
+  for (const f of files) {
+    let k = 0;
+    for (let i = 1; i < SLOTS; i++) if (slots[i]! < slots[k]!) k = i;
+    slots[k]! += time(f);
+  }
+  return Math.max(...slots);
+}
+
+/** What to say when too many files have no weight; undefined: the weights are fresh enough. */
+export function staleWeights(files: string[], weights: Weights): string | undefined {
+  const without = files.filter((f) => weights[f] === undefined).length;
+  if (without <= files.length * UNKNOWN_SHARE) return undefined;
+  return `${without} of ${files.length} test files have no time in ${WEIGHTS_FILE}, the shards may end far apart; renew it from a green run: node scripts/ci-times.ts <run id> --weights > ${WEIGHTS_FILE}`;
+}
+
 /** The shards' files (shard i at index i-1, each sorted). */
 export function plan(files: string[], n: number, mode: Mode, weights: Weights = {}): string[][] {
   if (!Number.isInteger(n) || n < 1) throw new Error(`not a number of shards: ${n}`);
   const sorted = [...new Set(files)].sort();
   if (mode === "node") return Array.from({ length: n }, (_, i) => sorted.filter((_, k) => k % n === i));
   // tenths of a second as integers: sums the same on every machine
-  const known = sorted.filter((f) => weights[f] !== undefined).map((f) => Math.round(weights[f]! * 10)).sort((a, b) => a - b);
-  const fallback = known.length ? known[Math.floor(known.length / 2)]! : 10;
-  const w = (f: string) => (weights[f] !== undefined ? Math.round(weights[f]! * 10) : fallback);
+  const unknown = unknownSeconds(sorted, weights);
+  const w = (f: string) => Math.round((weights[f] ?? unknown) * 10);
   const order = sorted.map((f) => ({ f, w: w(f) })).sort((a, b) => b.w - a.w || (a.f < b.f ? -1 : a.f > b.f ? 1 : 0));
   const load = new Array<number>(n).fill(0);
   const out: string[][] = Array.from({ length: n }, () => []);
   for (const { f, w: t } of order) {
-    let k = 0;
-    for (let i = 1; i < n; i++) if (load[i]! < load[k]!) k = i;
-    load[k]! += t;
-    out[k]!.push(f);
+    let best: { k: number; cost: number; files: string[] } | undefined;
+    for (let k = 0; k < n; k++) {
+      const s = out[k]!;
+      const at = s.findIndex((x) => x > f);
+      const files = at < 0 ? [...s, f] : [...s.slice(0, at), f, ...s.slice(at)];
+      // its end with the file (never sooner than its work on all slots) and its work so far, both times SLOTS
+      const cost = Math.max(shardEnd(files, w) * SLOTS, load[k]! + t) + load[k]!;
+      if (!best || cost < best.cost) best = { k, cost, files };
+    }
+    load[best!.k]! += t;
+    out[best!.k] = best!.files;
   }
-  return out.map((s) => s.sort());
+  return out;
 }
 
 /** Problems of a plan against the files: one missing, in two shards or not a test file, a shard with nothing. */
@@ -140,14 +179,17 @@ function main(argv: string[]): void {
   const p = plan(files, n, m, weights);
   const problems = planProblems(p, files);
   if (problems.length) throw new Error(`the plan of ${n} shards (${m}) is wrong: ${problems.join(" | ")}`);
+  const stale = m === "weighted" ? staleWeights(files, weights) : undefined;
+  // said once for the run, by its first shard: an annotation on the run's page, on stderr (stdout is the files)
+  if (stale && (!one || one.i === 1)) process.stderr.write(process.env["GITHUB_ACTIONS"] === "true" ? `::warning title=Test weights::${stale}\n` : `test-shards: ${stale}\n`);
   if (one) {
     process.stdout.write(p[one.i - 1]!.map((f) => f + "\n").join(""));
     return;
   }
-  const known = Object.values(weights).sort((a, b) => a - b);
-  const median = known.length ? known[Math.floor(known.length / 2)]! : 1;
-  const rows = p.map((s, i) => ({ shard: i + 1, files: s.length, seconds: Math.round(s.reduce((t, f) => t + (weights[f] ?? median), 0)) }));
-  process.stdout.write(json ? JSON.stringify({ mode: m, shards: rows }, null, 2) + "\n" : rows.map((r) => `${r.shard}\t${r.files} files\t${r.seconds} s\n`).join(""));
+  const unknown = unknownSeconds(files, weights);
+  const time = (f: string) => weights[f] ?? unknown;
+  const rows = p.map((s, i) => ({ shard: i + 1, files: s.length, seconds: Math.round(s.reduce((t, f) => t + time(f), 0)), ends: Math.round(shardEnd(s, time)) }));
+  process.stdout.write(json ? JSON.stringify({ mode: m, shards: rows }, null, 2) + "\n" : rows.map((r) => `${r.shard}\t${r.files} files\t${r.seconds} s of files\tends at ${r.ends} s\n`).join(""));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
