@@ -12788,9 +12788,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           // a folder not to be written: live.json says the bridge
         }
         live = { port, token, pid: process.pid, url: `http://127.0.0.1:${port}/${token}`, started: new Date().toISOString(), version: VERSION };
-        writeLive(root, live);
-        // its address kept as soon as it says it is there (a bridge killed right after its start is brought back at it)
+        // its address kept before it says it is there (a bridge killed right after its start is brought back at it)
         writeLast(root, { port, token, pid: process.pid, started: live.started });
+        writeLive(root, live);
         // the files a bridge before left queued taken over; the warm writer starts with the first write of the app's
         // (a bridge that only answers reads starts no strom of its own and writes nothing into the research)
         media.takeOver();

@@ -1028,6 +1028,22 @@ test("the live bridge: the Strom app reads the tree and hears what changes — t
   w.cleanup();
 });
 
+test("a bridge says it is there only with its address kept: killed right then, it is brought back", { skip: !hasGit }, async () => {
+  const w = new World();
+  try {
+    await w.withTree();
+    const { pid } = (await w.ok(["live", "start", "--json"])).json;
+    const at = (name: string) => path.join(w.cwd, ".strom", name);
+    assert.equal(readJsonFile(at("live-last.json")).pid, pid);
+    // (which of the two was written first: between them the bridge can be killed)
+    const written = (name: string) => fs.statSync(at(name), { bigint: true }).mtimeNs;
+    assert.ok(written("live-last.json") <= written("live.json"), `live.json ${written("live-last.json") - written("live.json")} ns before live-last.json`);
+  } finally {
+    await w.run(["live", "stop"]);
+    w.cleanup();
+  }
+});
+
 test("the live bridge does not end because of one error, says what happened in its log, and comes back on its address", { skip: !hasGit || process.platform === "win32" }, async () => {
   const w = new World();
   let following: http.ClientRequest | undefined;
