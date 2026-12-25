@@ -73,8 +73,8 @@ The changes of each version in short. The full notes and the install lines are o
   reported and the others go on; lists keep the order of their numbers past 9999; `strom run` says what goes on after
   a session ends; `live.log` says where the time of a send went; on macOS strom recognizes a folder with an accent in
   its name also when the system gives it no language; the bridge tells the app the main person of the tree, also when
-  it changes with no change of the tree; `strom ask` in Claude Code no longer asks whether the folder of strom's own
-  code is trusted: the agent may only read it.
+  it changes with no change of the tree; `strom ask` no longer asks whether the folder of strom's own code is trusted:
+  the agent may only read it.
 
 ## 1.46.0
 

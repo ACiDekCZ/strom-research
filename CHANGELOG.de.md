@@ -87,8 +87,8 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   gemeldet und die anderen laufen weiter; Listen behalten die Reihenfolge ihrer Nummern auch über 9999; `strom run`
   sagt nach dem Ende einer Sitzung, was noch läuft; `live.log` sagt, wohin die Zeit eines Sendens ging; unter macOS
   erkennt strom einen Ordner mit Akzenten im Namen auch dann, wenn das System keine Sprache vorgibt; die Brücke nennt
-  der App die Hauptperson des Stammbaums, auch wenn sie ohne Änderung des Stammbaums wechselt; `strom ask` in Claude
-  Code fragt nicht mehr, ob dem Ordner mit dem Code von strom vertraut wird: Der Agent darf ihn nur lesen.
+  der App die Hauptperson des Stammbaums, auch wenn sie ohne Änderung des Stammbaums wechselt; `strom ask` fragt nicht
+  mehr, ob dem Ordner mit dem Code von strom vertraut wird: Der Agent darf ihn nur lesen.
 
 ## 1.46.0
 

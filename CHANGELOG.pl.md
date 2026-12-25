@@ -76,8 +76,8 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   nie powiedzie, jest zgłaszana, a pozostałe działają dalej; listy zachowują kolejność numerów także powyżej 9999;
   `strom run` po zakończeniu sesji mówi, co jeszcze trwa; `live.log` mówi, na co poszedł czas wysyłania; w systemie
   macOS strom rozpoznaje folder ze znakami diakrytycznymi w nazwie także wtedy, gdy system nie podaje języka; most
-  podaje aplikacji główną osobę drzewa, także gdy zmienia się ona bez zmiany drzewa; `strom ask` w Claude Code nie
-  pyta już o zaufanie do folderu z kodem stroma: agent może go tylko czytać.
+  podaje aplikacji główną osobę drzewa, także gdy zmienia się ona bez zmiany drzewa; `strom ask` nie pyta już o
+  zaufanie do folderu z kodem stroma: agent może go tylko czytać.
 
 ## 1.46.0
 

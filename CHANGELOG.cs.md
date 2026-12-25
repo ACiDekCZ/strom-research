@@ -68,8 +68,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   kontrola, která ve `strom doctor` selže, se ohlásí a ostatní doběhnou; seznamy drží pořadí podle čísel i nad 9999;
   `strom run` po konci sezení říká, co se ještě děje; `live.log` říká, kam šel čas odeslání; na macOS strom pozná
   složku s diakritikou v názvu, i když od systému nedostane jazyk; most říká aplikaci hlavní osobu stromu, i když se
-  změní bez změny stromu; `strom ask` v Claude Code se už neptá na důvěru ke složce s kódem stromu: agent ji smí jen
-  číst.
+  změní bez změny stromu; `strom ask` se už neptá na důvěru ke složce s kódem stromu: agent ji smí jen číst.
 
 ## 1.46.0
 
