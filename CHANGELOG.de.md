@@ -12,26 +12,23 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 - **Änderungen aus der Strom-App:** Eine in der App vorgenommene Änderung gilt sofort, auch wenn ein Eintrag die
   Angabe belegt; die frühere Angabe bleibt mit ihrer Quelle aufbewahrt und lässt sich zurückholen. Eine Frage bleibt
   dort, wo die Forschung die Angabe inzwischen geändert hat (nach `strom config set sync.edits user` gilt die Änderung
-  auch dort), und bei einer gelöschten Angabe, die ein Eintrag belegt. Eine Angabe, die die App nur in anderer Form
-  schreibt, gilt nicht als Änderung; wo sich nicht erkennen lässt, ob ein Teil einer Angabe entfernt wurde, bleibt
-  eine Frage. Ältere Fragen, die heute mit Sicherheit nicht mehr entstünden, schließen sich beim ersten Start nach
-  einer Sicherung von selbst; `strom fixes undo app-edits` holt sie zurück. Fehlen in der Datei der App auf einmal
-  über zehn Personen und über ein Zehntel des Stammbaums, gibt es eine Frage zu allen: alle behalten oder einzeln
-  durchgehen; vor der Antwort wird nichts entfernt, und die Antwort lässt sich zurücknehmen (`strom sync missing`).
-  Eine fehlende Person führt nicht mehr zu Fragen nach den Eltern ihrer Kinder. Listen von Häusern und Dateien aus der
-  App bewahrt die Forschung auf und gibt sie unverändert zurück; `strom list` zeigt, was darauf steht, bearbeitet
-  werden sie nur in der App. Das Senden scheitert nicht mehr, wenn eine Frage zu einer gelöschten Angabe wartet und
-  deren Person in der App inzwischen mit einer anderen zusammengeführt oder gelöscht wurde. Beim Zusammenführen bleibt
-  die Quelle einer Angabe, die beide Personen haben, bei ihr; Rückgängig nimmt nur weg, was das Zusammenführen
-  brachte, und auch eine gelöschte und wiederhergestellte Liste kommt zurück. Eine Angabe, die gelöscht wird, während
-  ihre Bearbeitung noch auf Antwort wartet, ergibt eine Frage statt zwei, und die Frage zum Haus einer Angabe schließt
-  sich selbst, wenn die App wieder den Wert der Forschung hat. Der Wert, den ein Mensch durch eine Änderung in der App
-  oder durch das Behalten des Werts der App gewählt hat, bleibt auch nach dem nächsten Laden der erste, selbst wenn
-  ein anderer derselben Art besser belegt ist. Ein eigenes Ereignis mit demselben Tag und Ort wie eine andere Angabe
-  erscheint nach einer Änderung seines Datums in der App nicht mehr doppelt. Die Beschreibung eines benannten
-  Ereignisses und eines Militärdienstes geht jetzt in der Notiz des Ereignisses an die App; bisher kam dort nur der
-  Name an. Eine lange Lesung einer Quelle aus der App wird vollständig gespeichert; bisher wurde sie nur als
-  ausgelassen gezählt.
+  auch dort), bei einer gelöschten Angabe, die ein Eintrag belegt, und wo sich nicht erkennen lässt, ob ein Teil einer
+  Angabe entfernt wurde. Eine Angabe, die die App nur in anderer Form schreibt, gilt nicht als Änderung. Ältere
+  Fragen, die heute mit Sicherheit nicht mehr entstünden, schließen sich beim ersten Start nach einer Sicherung von
+  selbst; `strom fixes undo app-edits` holt sie zurück. Fehlen in der Datei der App auf einmal über zehn Personen und
+  über ein Zehntel des Stammbaums, gibt es eine Frage zu allen: alle behalten oder einzeln durchgehen; vor der Antwort
+  wird nichts entfernt, und die Antwort lässt sich zurücknehmen (`strom sync missing`). Eine fehlende Person führt
+  nicht mehr zu Fragen nach den Eltern ihrer Kinder. Die Beschreibung eines benannten Ereignisses und eines
+  Militärdienstes geht jetzt in der Notiz des Ereignisses an die App; dort umgeschrieben oder gelöscht, ist sie es
+  auch in der Forschung. Ein Ereignis mit dem Namen „Birth record“ oder „Death record“ lässt sich in der App
+  bearbeiten und löschen, und ein Ereignis mit demselben Tag und Ort wie eine andere Angabe erscheint nach einer
+  Änderung seines Datums nicht mehr doppelt. Der Wert, den ein Mensch gewählt hat, bleibt auch nach dem nächsten Laden
+  der erste, selbst wenn ein anderer besser belegt ist. Listen von Häusern und Dateien aus der App werden aufbewahrt
+  und unverändert zurückgegeben (`strom list` zeigt sie, bearbeitet werden sie nur in der App). Eine lange Lesung
+  einer Quelle wird vollständig gespeichert. Beim Zusammenführen bleibt die Quelle einer Angabe, die beide Personen
+  haben, bei ihr, und Rückgängig nimmt nur weg, was das Zusammenführen brachte. Das Senden scheitert nicht mehr, wenn
+  eine Frage zu einer gelöschten Angabe wartet und deren Person in der App inzwischen zusammengeführt oder gelöscht
+  wurde; eine Angabe, die gelöscht wird, während ihre Bearbeitung auf Antwort wartet, ergibt eine Frage statt zwei.
 - **Lebende sind auch in den Texten der Verstorbenen geschützt:** In einer GEDCOM-Datei zum Weitergeben (`strom export
   gedcom --living`) schreiben Notizen, Geschichten, Zeugen und Quellen sie genauso wie ihr eigener Datensatz; bisher
   blieben dort die vollen Namen stehen.
@@ -80,16 +77,17 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Zahl nie.
 - **Kleinere Korrekturen:** Die Brücke zur Strom-App belastet bei einer großen Forschung den Prozessor weniger,
   während Agenten schreiben, und antwortet der App früher; was ein Mensch aus der App schreibt, kommt vor der
-  Berechnung der Übersicht für sie; Codex als Leser der Scans wird das Schreiben seines Berichts nicht mehr
-  verweigert; lehnt der Dienst des zweiten Lesers dessen Modell ab, sagt strom es und startet ihn mit diesem Modell
-  eine Stunde lang nicht wieder; ein schreibender Befehl scheitert nicht mehr gelegentlich, während daneben ein Leser
-  der Scans seinen Bericht schreibt; auf ein langsames Archiv wird gewartet, solange es sendet, und ein
-  abgeschnittenes Bild wird noch einmal angefordert; eine Prüfung von `strom doctor`, die fehlschlägt, wird gemeldet
-  und die anderen laufen weiter; Listen behalten die Reihenfolge ihrer Nummern auch über 9999; `strom run` sagt nach
-  dem Ende einer Sitzung, was noch läuft; `live.log` sagt, wohin die Zeit eines Sendens ging; unter macOS erkennt
-  strom einen Ordner mit Akzenten im Namen auch dann, wenn das System keine Sprache vorgibt; die Brücke nennt der App
-  die Hauptperson des Stammbaums, auch wenn sie ohne Änderung des Stammbaums wechselt; `strom ask` fragt nicht mehr,
-  ob dem Ordner mit dem Code von strom vertraut wird: Der Agent darf ihn nur lesen.
+  Berechnung der Übersicht für sie; eine Brücke, die gleich nach ihrem Start endet, wird wieder gestartet; Codex als
+  Leser der Scans wird das Schreiben seines Berichts nicht mehr verweigert; lehnt der Dienst des zweiten Lesers dessen
+  Modell ab, sagt strom es und startet ihn mit diesem Modell eine Stunde lang nicht wieder; ein schreibender Befehl
+  scheitert nicht mehr gelegentlich, während daneben ein Leser der Scans seinen Bericht schreibt; auf ein langsames
+  Archiv wird gewartet, solange es sendet, und ein abgeschnittenes Bild wird noch einmal angefordert; eine Prüfung von
+  `strom doctor`, die fehlschlägt, wird gemeldet und die anderen laufen weiter; Listen behalten die Reihenfolge ihrer
+  Nummern auch über 9999; `strom run` sagt nach dem Ende einer Sitzung, was noch läuft; `live.log` sagt, wohin die
+  Zeit eines Sendens ging; unter macOS erkennt strom einen Ordner mit Akzenten im Namen auch dann, wenn das System
+  keine Sprache vorgibt; die Brücke nennt der App die Hauptperson des Stammbaums, auch wenn sie ohne Änderung des
+  Stammbaums wechselt; `strom ask` fragt nicht mehr, ob dem Ordner mit dem Code von strom vertraut wird: Der Agent
+  darf ihn nur lesen.
 
 ## 1.46.0
 

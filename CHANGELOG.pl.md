@@ -11,24 +11,22 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 - **Zmiany z aplikacji Strom:** zmiana wprowadzona w aplikacji obowiązuje od razu, nawet gdy fakt potwierdza zapis;
   poprzednia wartość zostaje odłożona razem ze źródłem i można ją przywrócić. Pytanie zostaje tam, gdzie badanie w
-  międzyczasie zmieniło fakt (po `strom config set sync.edits user` zmiana obowiązuje także tam), oraz przy usuniętym
-  fakcie, który potwierdza zapis. Fakt, który aplikacja tylko zapisuje w innej postaci, nie jest traktowany jako
-  zmiana; gdzie nie da się rozpoznać, czy część faktu usunięto, zostaje pytanie. Starsze pytania, które dziś na pewno
-  by nie powstały, zamykają się same przy pierwszym uruchomieniu po kopii zapasowej; przywraca je `strom fixes undo
+  międzyczasie zmieniło fakt (po `strom config set sync.edits user` zmiana obowiązuje także tam), przy usuniętym
+  fakcie, który potwierdza zapis, oraz gdzie nie da się rozpoznać, czy część faktu usunięto. Fakt, który aplikacja
+  tylko zapisuje w innej postaci, nie jest traktowany jako zmiana. Starsze pytania, które dziś na pewno by nie
+  powstały, zamykają się same przy pierwszym uruchomieniu po kopii zapasowej; przywraca je `strom fixes undo
   app-edits`. Gdy w pliku z aplikacji brakuje naraz ponad dziesięciu osób i ponad jednej dziesiątej drzewa, pojawia
   się jedno pytanie o wszystkie: zostawić wszystkie albo przejrzeć pojedynczo; przed odpowiedzią nic nie znika, a
-  odpowiedź można cofnąć (`strom sync missing`). Brakująca osoba nie wywołuje już pytań o rodziców swoich dzieci.
-  Listy domów i plików z aplikacji badanie przechowuje i oddaje bez zmian; `strom list` pokazuje, co na nich jest, a
-  edytuje się je tylko w aplikacji. Wysyłanie nie kończy się już błędem, gdy czeka pytanie o usunięty fakt, a jego
-  osobę w międzyczasie połączono w aplikacji z inną lub usunięto. Przy łączeniu osób źródło faktu, który mają obie,
-  przy nim zostaje; cofnięcie zabiera tylko to, co dało połączenie, a lista usunięta i przywrócona też wraca. Fakt
-  usunięty, gdy jego zmiana jeszcze czeka na odpowiedź, daje jedno pytanie zamiast dwóch, a pytanie o dom przy fakcie
-  zamyka się samo, gdy aplikacja ma znowu wartość z badania. Wartość wybrana przez człowieka, zmianą w aplikacji lub
-  zachowaniem wartości z aplikacji, pozostaje pierwsza także po następnym wczytaniu, nawet gdy inna tego samego
-  rodzaju jest lepiej potwierdzona. Własne zdarzenie z tym samym dniem i miejscem co inny fakt nie pojawia się już dwa
-  razy po zmianie jego daty w aplikacji. Opis nazwanego zdarzenia i służby wojskowej trafia teraz do aplikacji w
-  notatce zdarzenia; dotąd docierała tam tylko nazwa. Długi odczyt źródła wysłany z aplikacji zapisuje się w całości;
-  dotąd był tylko liczony jako pominięty.
+  odpowiedź można cofnąć (`strom sync missing`). Brakująca osoba nie wywołuje już pytań o rodziców swoich dzieci. Opis
+  nazwanego zdarzenia i służby wojskowej trafia teraz do aplikacji w notatce zdarzenia; przepisany lub usunięty w
+  aplikacji zmienia się tak samo w badaniu. Zdarzenie o nazwie „Birth record” lub „Death record” można w aplikacji
+  edytować i usunąć, a zdarzenie z tym samym dniem i miejscem co inny fakt nie pojawia się już dwa razy po zmianie
+  daty. Wartość wybrana przez człowieka pozostaje pierwsza także po następnym wczytaniu, nawet gdy inna jest lepiej
+  potwierdzona. Listy domów i plików z aplikacji są przechowywane i oddawane bez zmian (`strom list` je pokazuje,
+  edytuje się je tylko w aplikacji). Długi odczyt źródła zapisuje się w całości. Przy łączeniu osób źródło faktu,
+  który mają obie, przy nim zostaje, a cofnięcie zabiera tylko to, co dało połączenie. Wysyłanie nie kończy się już
+  błędem, gdy czeka pytanie o usunięty fakt, a jego osobę w międzyczasie połączono w aplikacji z inną lub usunięto;
+  fakt usunięty, gdy jego zmiana czeka na odpowiedź, daje jedno pytanie zamiast dwóch.
 - **Ochrona osób żyjących działa także w tekstach o zmarłych:** w pliku GEDCOM do udostępnienia (`strom export gedcom
   --living`) notatki, historie, świadkowie i źródła zapisują je tak samo jak ich własny rekord; dotąd zostawały tam
   pełne imiona i nazwiska.
@@ -70,15 +68,15 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   przed zwiększeniem. Telefon ani agent nigdy nie zwiększa tej liczby.
 - **Drobne poprawki:** most do aplikacji Strom przy dużym badaniu mniej obciąża procesor, gdy agenci zapisują, i
   szybciej odpowiada aplikacji; zapis człowieka z aplikacji ma pierwszeństwo przed obliczaniem przeglądu dla niej;
-  Codexowi jako czytelnikowi skanów nie odmawia się już zapisania raportu; gdy usługa drugiego czytelnika odrzuci jego
-  model, strom o tym mówi i przez godzinę nie uruchamia go ponownie z tym modelem; polecenie zapisujące nie kończy się
-  już czasem błędem, gdy obok czytelnik skanów zapisuje swój raport; na wolne archiwum strom czeka, dopóki ono wysyła,
-  a o ucięty obraz prosi jeszcze raz; kontrola w `strom doctor`, która się nie powiedzie, jest zgłaszana, a pozostałe
-  działają dalej; listy zachowują kolejność numerów także powyżej 9999; `strom run` po zakończeniu sesji mówi, co
-  jeszcze trwa; `live.log` mówi, na co poszedł czas wysyłania; w systemie macOS strom rozpoznaje folder ze znakami
-  diakrytycznymi w nazwie także wtedy, gdy system nie podaje języka; most podaje aplikacji główną osobę drzewa, także
-  gdy zmienia się ona bez zmiany drzewa; `strom ask` nie pyta już o zaufanie do folderu z kodem stroma: agent może go
-  tylko czytać.
+  most, który kończy się zaraz po starcie, jest uruchamiany ponownie; Codexowi jako czytelnikowi skanów nie odmawia
+  się już zapisania raportu; gdy usługa drugiego czytelnika odrzuci jego model, strom o tym mówi i przez godzinę nie
+  uruchamia go ponownie z tym modelem; polecenie zapisujące nie kończy się już czasem błędem, gdy obok czytelnik
+  skanów zapisuje swój raport; na wolne archiwum strom czeka, dopóki ono wysyła, a o ucięty obraz prosi jeszcze raz;
+  kontrola w `strom doctor`, która się nie powiedzie, jest zgłaszana, a pozostałe działają dalej; listy zachowują
+  kolejność numerów także powyżej 9999; `strom run` po zakończeniu sesji mówi, co jeszcze trwa; `live.log` mówi, na co
+  poszedł czas wysyłania; w systemie macOS strom rozpoznaje folder ze znakami diakrytycznymi w nazwie także wtedy, gdy
+  system nie podaje języka; most podaje aplikacji główną osobę drzewa, także gdy zmienia się ona bez zmiany drzewa;
+  `strom ask` nie pyta już o zaufanie do folderu z kodem stroma: agent może go tylko czytać.
 
 ## 1.46.0
 

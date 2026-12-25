@@ -11,21 +11,20 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 - **Úpravy z aplikace Strom:** úprava provedená v aplikaci platí hned, i když údaj dokládá záznam; původní údaj
   zůstává odložený s pramenem a jde vrátit. Otázka zůstává tam, kde výzkum údaj mezitím změnil (po `strom config set
-  sync.edits user` platí úprava i tam), a u smazaného údaje, který dokládá záznam. Údaj, který aplikace jen zapíše v
-  jiném tvaru, se nebere jako úprava; kde nejde poznat, zda byla část údaje odebrána, zůstává otázka. Starší otázky,
-  které by dnes s jistotou nevznikly, se při prvním spuštění po záloze samy uzavřou; vrátí je `strom fixes undo
-  app-edits`. Chybí-li v souboru z aplikace naráz přes deset osob a přes desetinu stromu, položí se jedna otázka na
-  všechny: nechat všechny, nebo projít jednotlivě; do odpovědi se nic neodebere a odpověď jde vrátit (`strom sync
-  missing`). Chybějící osoba už nevyvolá otázky na rodiče svých dětí. Seznamy domů a souborů výzkum z aplikace uchová
-  a vrátí beze změny; `strom list` ukáže, co na nich je, upravují se jen v aplikaci. Odeslání už neskončí chybou, když
-  čeká otázka na smazaný údaj a jeho osoba se mezitím v aplikaci spojila s jinou nebo smazala. Při spojení osob
-  zůstane u údaje pramen, který mají obě; Zpět odebere jen to, co přidalo spojení, a vrátí se i smazaný a obnovený
-  seznam. Údaj smazaný ve chvíli, kdy jeho úprava ještě čeká na odpověď, dá jednu otázku místo dvou, a otázka na dům
-  údaje se sama uzavře, když má aplikace zase hodnotu výzkumu. Hodnota, kterou zvolil člověk úpravou v aplikaci nebo
-  ponecháním hodnoty z aplikace, zůstane první i po dalším načtení, i když má jiná téhož druhu lepší doklad. Vlastní
-  událost se stejným dnem a místem jako jiný údaj se po úpravě data v aplikaci už nezdvojí. Popis pojmenované události
-  a vojenské služby se nově posílá do aplikace v poznámce události; dosud tam došel jen název. Dlouhé čtení pramene
-  poslané z aplikace se uloží celé; dosud se jen započítalo mezi vynechané.
+  sync.edits user` platí úprava i tam), u smazaného údaje, který dokládá záznam, a kde nejde poznat, zda byla část
+  údaje odebrána. Údaj, který aplikace jen zapíše v jiném tvaru, se nebere jako úprava. Starší otázky, které by dnes s
+  jistotou nevznikly, se při prvním spuštění po záloze samy uzavřou; vrátí je `strom fixes undo app-edits`. Chybí-li v
+  souboru z aplikace naráz přes deset osob a přes desetinu stromu, položí se jedna otázka na všechny: nechat všechny,
+  nebo projít jednotlivě; do odpovědi se nic neodebere a odpověď jde vrátit (`strom sync missing`). Chybějící osoba už
+  nevyvolá otázky na rodiče svých dětí. Popis pojmenované události a vojenské služby se nově posílá do aplikace v
+  poznámce události; přepsaný nebo smazaný v aplikaci se stejně změní i ve výzkumu. Událost s názvem „Birth record“
+  nebo „Death record“ jde v aplikaci upravit i smazat a událost se stejným dnem a místem jako jiný údaj se po úpravě
+  data už nezdvojí. Hodnota, kterou zvolil člověk, zůstane první i po dalším načtení, i když má jiná lepší doklad.
+  Seznamy domů a souborů z aplikace se uchovají a vrátí beze změny (`strom list` je ukáže, upravují se jen v
+  aplikaci). Dlouhé čtení pramene se uloží celé. Při spojení osob zůstane u údaje pramen, který mají obě, a Zpět
+  odebere jen to, co přidalo spojení. Odeslání už neskončí chybou, když čeká otázka na smazaný údaj a jeho osoba se
+  mezitím v aplikaci spojila s jinou nebo smazala; údaj smazaný ve chvíli, kdy jeho úprava čeká na odpověď, dá jednu
+  otázku místo dvou.
 - **Ochrana žijících platí i v textech zemřelých:** poznámky, příběhy, svědci a prameny je v souboru GEDCOM ven
   (`strom export gedcom --living`) píší stejně jako jejich záznam; dosud v nich zůstávala celá jména.
 - **Úkoly k přehodnocení rozhoduje agent:** když změna ve stromu mohla úkolu vzít smysl, agent ho teď sám ponechá,
@@ -62,14 +61,14 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   terminál, který řekne, kolik běhů v jednom rodokmenu smí běžet teď, a před zvýšením se zeptá. Telefon ani agent
   počet nikdy nezvýší.
 - **Drobné opravy:** most k aplikaci Strom u velkého výzkumu méně zatěžuje procesor, když agenti zapisují, a aplikaci
-  odpovídá dřív; zápis člověka z aplikace má přednost před výpočtem přehledu pro ni; Codexu jako čtenáři snímků se už
-  neodmítá zápis zprávy; když služba druhému čtenáři odmítne model, strom to řekne a hodinu ho s tímto modelem znovu
-  nespustí; zapisující příkaz už občas neselže, když vedle něj čtenář snímků zapisuje svou zprávu; na pomalý archiv se
-  čeká, dokud posílá, a o useknutý snímek se požádá ještě jednou; kontrola, která ve `strom doctor` selže, se ohlásí a
-  ostatní doběhnou; seznamy drží pořadí podle čísel i nad 9999; `strom run` po konci sezení říká, co se ještě děje;
-  `live.log` říká, kam šel čas odeslání; na macOS strom pozná složku s diakritikou v názvu, i když od systému
-  nedostane jazyk; most říká aplikaci hlavní osobu stromu, i když se změní bez změny stromu; `strom ask` se už neptá
-  na důvěru ke složce s kódem stromu: agent ji smí jen číst.
+  odpovídá dřív; zápis člověka z aplikace má přednost před výpočtem přehledu pro ni; most, který skončí hned po
+  startu, se zase spustí; Codexu jako čtenáři snímků se už neodmítá zápis zprávy; když služba druhému čtenáři odmítne
+  model, strom to řekne a hodinu ho s tímto modelem znovu nespustí; zapisující příkaz už občas neselže, když vedle něj
+  čtenář snímků zapisuje svou zprávu; na pomalý archiv se čeká, dokud posílá, a o useknutý snímek se požádá ještě
+  jednou; kontrola, která ve `strom doctor` selže, se ohlásí a ostatní doběhnou; seznamy drží pořadí podle čísel i nad
+  9999; `strom run` po konci sezení říká, co se ještě děje; `live.log` říká, kam šel čas odeslání; na macOS strom
+  pozná složku s diakritikou v názvu, i když od systému nedostane jazyk; most říká aplikaci hlavní osobu stromu, i
+  když se změní bez změny stromu; `strom ask` se už neptá na důvěru ke složce s kódem stromu: agent ji smí jen číst.
 
 ## 1.46.0
 
