@@ -446,9 +446,12 @@ strongest model, never by fast or cheap reading.
 - **Why:** a reduced whole image is enough to find an entry for half the tokens, but not to read it. Every view stays
   in the context that opened it. Look at as few pixels as the question needs.
 - **Controls:** terminal: `strom media view B…:57 --grid`, `strom media view B…:57 --crop 0.05,0.40,0.45,0.18`.
+- **A research newer than 1.46.0:** above 2 GB the views are cleaned up even while the agent works, the longest unused
+  first; a view used in the last 3 hours stays. The same command makes a deleted view again.
 - **Since:** research 1.0.0 (views, `--grid`, `--crop`, `--contrast`, `--rotate`); sizes 1400/1568/2000 px,
   `--split`, the limits per call and about 30 views 1.14.0
 
+<!-- zdroj: research:269d71dc úklid .strom/views (při práci agenta nad 2 GB a 3 h bez použití) · assets/method -->
 <!-- zdroj: research:assets/method/reading.md:3-8, :18-50, :86-88 · src/commands/media.ts:239-241 VIEW_MAX_IMAGES, VIEW_MAX_VIEWS, :934-967 · src/agents/images.ts:14-18 OVERVIEW_MAX · src/agents/profiles.ts:43 DEFAULT_READING_NUMBERS viewsStop · src/commands/sources.ts:612-618 recordset calibrate -->
 
 <a id="R8.5.1"></a>

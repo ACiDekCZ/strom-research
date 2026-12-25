@@ -1814,11 +1814,11 @@ Ein Menü wählt die Auswahl des Fensters überall: in der Leiste des Stammbaums
   5. Abschnitt **Vorfahren und Nachkommen**: „Vorfahren: {zentrale Person}“ und „Nachkommen: {zentrale Person}“ mit
      Zahlen, im Kopf **Andere Person…**;
   6. Abschnitt **Forschungslinien**, nur in einem Stammbaum mit Linien;
-  7. Abschnitt **Personenlisten**: Listen nach Namen mit dem Symbol der Art, der Art (bei einer automatischen mit der
+  7. Abschnitt **Listen**: Listen nach Namen mit dem Symbol der Art, der Art (bei einer automatischen mit der
      Regel, bei einer Arbeitsliste „a von b offen“) und der Zahl; ohne Listen „Der Stammbaum hat noch keine Listen.“;
   8. **Auswahl als Liste speichern…** (eine Auswahl, die keine Liste ist; nicht in einem schreibgeschützten
      Stammbaum) öffnet eine neue Liste mit der Regel der Auswahl ([A11.6](A11-lists-of-people.md#A11.6));
-     **Personenlisten…** öffnet die Verwaltung der Listen.
+     **Listen…** öffnet die Verwaltung der Listen.
 - **Suche** geht durch Stammlinien (auch Namensformen), Linien, Listen und Personen, ohne Rücksicht auf diakritische
   Zeichen. Gefundene Personen (höchstens 5, mit Jahren und Ort) stehen im Abschnitt **Personen** mit den Zeilen
   „Vorfahren: …“ und „Nachkommen: …“.
@@ -3001,7 +3001,7 @@ die Zeilen auf die Personen der Liste ein; Filter, Suche und Chips gelten dann i
 - **Grenzen:** ein Stammbaum ohne Listen hat unter **Umfang** nur **Ganzer Stammbaum** und **Listen verwalten…**; in
   einem schreibgeschützten Stammbaum gibt es weder **Listen verwalten…** noch **Erledigt** und **Aus der Liste
   entfernen** als Bearbeitung.
-- **Bedienung:** **Umfang ▾** in der Leiste der Tabelle: **Ganzer Stammbaum**, **Personenlisten** (Symbol der Art,
+- **Bedienung:** **Umfang ▾** in der Leiste der Tabelle: **Ganzer Stammbaum**, **Listen** (Symbol der Art,
   Zahl der Personen, ✓ bei der gewählten), **Listen verwalten…**. Auf dem Computer bleibt die erste Zeile der Leiste
   eine einzige: wo wenig Platz ist, wird die Aufschrift **Umfang** verborgen und der ganze Stammbaum ist nur ein
   Zeichen. Auf dem Telefon **⋯ → Umfang ›**. Aus einer Liste: **In Tabelle öffnen**
@@ -3403,9 +3403,13 @@ Person wie vorher.
 | **Foto-Diashow (TV)** | Fenster **Materialien** **Diashow** (angezeigte Dateien) oder dasselbe in der Auswahlleiste (ausgewählte); eine Liste von Materialien **Diashow** |
 
 - **Inhalt der Diashow** bei Personen: die Stammlinie, die Vorfahren oder die Nachkommen einer Person, **Personen auf
-  dem Bildschirm** oder eine **Liste**; für eine Liste nur vorgeschlagene Personen werden nicht gezeigt. Bei Häusern
+  dem Bildschirm** oder eine **Liste**. Bei Häusern
   und Fotos die angezeigten oder ausgewählten Einträge, oder eine **Liste**. Unter der Wahl steht, wie viele Einträge
   die Diashow hat, wie viele davon lebend sind, wie viele übersprungen werden und wie viele Minuten sie dauert.
+- **Liste** in der Diashow aus dem Menü **Aktionen** und aus dem Menü der Person bietet Listen aller Arten in den
+  Gruppen **Personen**, **Häuser**, **Fotos und Dateien** an. Die Wahl einer Liste von Häusern oder Fotos schaltet den
+  Dialog auf die Diashow dieser Art um, mit deren eigenen Einstellungen.
+- **Personen, die der Agent für eine Liste vorgeschlagen hat,** werden wie die bestätigten gezählt und gezeigt.
 - **Reihenfolge:** eine Stammlinie nach Generationen ab der ältesten; Vorfahren von der Person zurück; Nachkommen von
   der Person abwärts, Geschwister nach Geburt; Personen auf dem Bildschirm ab der ältesten; eine Liste in ihrer
   eigenen Reihenfolge. Jede Person kommt einmal vor.
@@ -3419,7 +3423,7 @@ Person wie vorher.
   | Station | Standard | Zuschaltbar |
   |---|---|---|
   | Person | **Jahre und Orte**, **Beruf**, **Partner und Kinder**, **Geschichte** | **Verwandtschaft**, **Haus**, **Karte des Geburtsorts**, **Weitere Fotos**, **Kirchenbucheintrag**, **Zeitleiste** |
-  | Haus | **Wer hier lebte**, **Zeitraum** | **Wer hier geboren wurde**, **Frühere Nummern** |
+  | Haus | **Wer hier lebte**, **Zeitraum** | **Wer hier geboren wurde**, **Frühere Nummern**, **Geschichte des Hauses** |
   | Foto | **Datum** | **Namen bei Gesichtern**, **Zoom auf Gesichter**, **Alter der Personen**, **Haus**, **Zwischentitel mit Jahr** (nur bei nach Datum geordneten Fotos) |
 
   Name und Porträt hat eine Person immer. Von den Ergänzungen **Weitere Fotos**, **Karte des Geburtsorts**, **Haus**,
@@ -3428,6 +3432,9 @@ Person wie vorher.
 - **Geschichte** sind höchstens die ersten zwei Sätze der Erzählung der Person, freigegeben oder nicht, ohne
   Kennzeichnung. Wartet neben einer freigegebenen Erzählung eine neue Fassung, erscheint die freigegebene. Eine Person
   ohne Erzählung hat einen Satz aus den Angaben.
+- **Geschichte des Hauses** wird aus der laufenden Forschung gelesen, auch wenn die Hausseite noch nicht geöffnet war;
+  die Wahl erscheint im Dialog, sobald sie gelesen ist. Die Diashow wartet nicht auf die Geschichten und läuft ohne
+  sie, wenn die Forschung nicht läuft.
 - **Was nie erscheint:** Zitate, Signaturen, Nummern der Forschung, Hypothesen, Notizen und Dateinamen. Eine Angabe,
   die als Hinweis oder nur als möglich gekennzeichnet ist, wird ausgelassen. Einen Namen beim Gesicht gibt nur ein
   Rahmen, den ein Mensch bestätigt hat.
@@ -3471,4 +3478,5 @@ Person wie vorher.
 - **Gilt seit:** App neuer als 3.41.0. Bis 3.41.0 ging die Diashow nur durch die Personen auf dem Bildschirm, ohne
   Dialog und ohne Wahl.
 
+<!-- zdroj: app:79039ce6 src/slideshow-items.ts, src/ui/slideshow-dialog.ts (listGroups všech druhů, navržené osoby se počítají), src/ui/slideshow-houses.ts readHousesAhead, src/slideshow-stop.ts houseStory · strings.ts slideshow.* -->
 <!-- zdroj: app:6b4f2dde, b62ffe69, c4d391d0, 34abb282, ab430142, 96d8af29, a5266d52, fe8ef202, da1880a3, f4226817, 8d5eb18e, 4c4d3539, 7a1e4444, 9afd6fa0, 0fc7cda0, 56a57c93 src/slideshow-items.ts (pořadí), src/slideshow-stop.ts (SLIDESHOW_DETAILS, SLIDESHOW_DEFAULT_DETAILS, storyLine, isTold, personStop extra, registerEntry), src/slideshow-tempo.ts, src/slideshow-prefs.ts (strom.slideshow.v1), src/slideshow-map.ts, src/ui/slideshow.ts slideshowKey, onSlideshowClick, src/ui/slideshow-dialog.ts, slideshow-files.ts, slideshow-houses.ts · strings.ts slideshow.* · SPEC.md 1225-app-056-* · dirigent:spec/056 -->

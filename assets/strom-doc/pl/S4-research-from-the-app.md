@@ -1856,7 +1856,7 @@ i wyłączać także w aplikacji. Zapis idzie przez most od razu po kliknięciu,
 człowieka w aplikacji.
 
 - **Grupa Materiały** z przełącznikiem **Pliki wysłane do badania agent przejrzy sam** i zdaniem „Pliki wysłane do
-  badania (paczki, pojedyncze pliki, skany źródeł) dostają zadania dla agenta: przypisuje je do osób, nazywa je
+  badania (partie, pojedyncze pliki, skany źródeł) dostają zadania dla agenta: przypisuje je do osób, nazywa je
   i zakłada źródła. Zużywa subskrypcję lub kredyt. Wyłączone: pliki czekają w Materiałach i są sortowane tylko na
   żądanie.” Domyślnie jest wyłączony.
 - **Granice:**

@@ -683,7 +683,7 @@ The ZIP `Family tree – <name> – <year>.zip` holds the folder `Family tree �
   - Lists without highlights and lists not chosen do not go into the gift; the chosen ones go as fixed lists, without
     the brief and the agent's proposals ([A11.12.2](A11-lists-of-people.md#A11.12.2)).
   - The choice is not remembered: each time the lists for recipients are chosen. Without a list with highlights the
-    section links to **Person lists ›**.
+    section links to **Lists ›**.
   - Step 6 sums up “N people in k lists: …” and “Left out: N people – protected living (…).” (a person in several
     lists once), with **Fix in the list ›**.
   - A protected living person is in no list of the gift. A list note or a note on a person that names a protected
@@ -713,7 +713,16 @@ The ZIP `Family tree – <name> – <year>.zip` holds the folder `Family tree �
 - **An app newer than 3.41.0:** the choice **Also private pictures** and the pictures of sources from the research are
   remembered for the recipient. A new recipient starts with the last choice in the same tree; the first gift of a tree
   has it off.
+- **An app newer than 3.41.0:** the switch **Allow for additions from relatives** (only when the package contains the
+  app):
+  - on (default): a copy of the tree from the moment of the gift stays in the browser. What relatives add is compared
+    with it ([A8.5.2](A8-merging-trees.md#A8.5.2));
+  - off: no copy is kept and a reply can only be merged, without the comparison. Copies from earlier gifts stay; they
+    can be deleted in the window **Backup history** ([S6.5](S6-tree-from-another-program.md#S6.5));
+  - the choice is remembered for the recipient; a new recipient starts with the last choice in the same tree. A gift
+    in bulk has one choice for all.
 
+<!-- zdroj: app:79039ce6 src/ui/gift-tree-ui.ts (gift-replies, keepBaseline), src/gift-memory.ts (replies, LAST_REPLIES_KEY) · strings.ts giftTree.pkg.replies, repliesHint -->
 <!-- zdroj rozestupy a předvolba: app:b7fdb71e src/ui/gift-tree-ui.ts giftCardSpacingRow, gift-prev (Zpět zavře vlastní obrazovku), src/gift-memory.ts loadGiftLastCustom (@lastCards), src/gift-tree.ts view.treeSpacing · strings.ts spacing.*, giftTree.pkg.customSpacingScope -->
 <!-- zdroj 3.40.0: app:dfa25986 src/ui/gift-tree-ui.ts (Výš/Níž v kroku 4, nově zaškrtnutý na konec, telefon pod detailem), src/gift-alerts.ts (pořadí výběru do balíčku a souhrnu), src/person-list-alerts.ts (prohlížení drží pořadí dat) · strings.ts giftTree.alert.moveUp, moveDown, orderNote · app:4832e491 src/gift-tree.ts GIFT_CARDS (compact, normal, detailed, register, tree, custom), src/ui/gift-tree-ui.ts giftCardsSub, giftCardsScreen, src/gift-memory.ts @cardLook (staré a vadné → Podrobná), giftCardView · test gift-package.test.ts (chráněný žijící s Vlastní… = Podrobná) · strings.ts giftTree.pkg.cardsH, cardsNote, asTree, custom, customEdit, customH, customNote, customDone, cardDensity.* · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ · dirigent:prace/_drobnosti/app.md ř. 551 -->
 <!-- zdroj 3.39.0: app:3b635a9e src/gift-alerts.ts (výběr: gift předvybrané, nepamatuje se; packageLists jen vybrané jako pevné, automatický ve stavu při vytvoření; bez chráněných; poznámka jmenující chráněnou jménem nebo P-číslem vynechána; souhrn osoba jednou), src/ui/gift-tree-ui.ts (oddíl Upozornění v kroku 4, souhrn v kroku 6, Opravit v seznamu) · src/person-lists-data.ts withoutAgentWork · strings.ts giftTree.alert.head, kindGift, kindWork, count, omitted, autoSaved, note, none, noneLink, review, leftOut, noteHidden, personNotesHidden, fix · ZADANI_DEV_seznam-upozornit.md §13, §16 · dirigent:spec/189 K1.6, K1.7 -->

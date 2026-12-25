@@ -712,7 +712,7 @@ Die ZIP-Datei `Stammbaum – <Name> – <Jahr>.zip` enthält den Ordner `Stammba
   - Listen ohne Hinweis und nicht gewählte gehen nicht ins Geschenk; die gewählten gehen als feste Listen, ohne
     Auftrag und Vorschläge des Agenten ([A11.12.2](A11-lists-of-people.md#A11.12.2)).
   - Die Wahl wird nicht gemerkt: jedes Mal sind die Listen für Beschenkte gewählt. Ohne Liste mit Hinweis verweist
-    der Abschnitt auf **Personenlisten ›**.
+    der Abschnitt auf **Listen ›**.
   - Schritt 6 fasst zusammen: „N Personen in k Listen: …“ und „Weggelassen: N Personen – geschützte Lebende (…).“
     (eine Person in mehreren Listen einmal), mit **In der Liste korrigieren ›**.
   - Eine geschützte lebende Person ist in keiner Liste des Geschenks. Eine Notiz der Liste oder zur Person, die eine
@@ -744,7 +744,17 @@ Die ZIP-Datei `Stammbaum – <Name> – <Jahr>.zip` enthält den Ordner `Stammba
 - **App neuer als 3.41.0:** die Wahl **Auch private Bilder** und die Bilder der Quellen aus der Forschung werden für
   die beschenkte Person gemerkt. Eine neue beschenkte Person beginnt mit der letzten Wahl im selben Stammbaum, beim
   ersten Geschenk des Stammbaums ist sie ausgeschaltet.
+- **App neuer als 3.41.0:** der Schalter **Mit Ergänzungen von Verwandten rechnen** (nur wenn das Paket die App
+  enthält):
+  - ein (Standard): im Browser bleibt eine Kopie des Stammbaums vom Moment des Geschenks. Mit ihr wird verglichen, was
+    Verwandte ergänzt haben ([A8.5.2](A8-merging-trees.md#A8.5.2));
+  - aus: es wird keine Kopie gespeichert, und eine Antwort lässt sich nur ohne Vergleich zusammenführen. Kopien
+    früherer Geschenke bleiben; löschen lassen sie sich im Fenster **Sicherungsverlauf**
+    ([S6.5](S6-tree-from-another-program.md#S6.5));
+  - die Wahl wird für die beschenkte Person gemerkt; eine neue beschenkte Person beginnt mit der letzten Wahl im selben
+    Stammbaum. Das Geschenk in Serie hat eine Wahl für alle.
 
+<!-- zdroj: app:79039ce6 src/ui/gift-tree-ui.ts (gift-replies, keepBaseline), src/gift-memory.ts (replies, LAST_REPLIES_KEY) · strings.ts giftTree.pkg.replies, repliesHint -->
 <!-- zdroj rozestupy a předvolba: app:b7fdb71e src/ui/gift-tree-ui.ts giftCardSpacingRow, gift-prev (Zpět zavře vlastní obrazovku), src/gift-memory.ts loadGiftLastCustom (@lastCards), src/gift-tree.ts view.treeSpacing · strings.ts spacing.*, giftTree.pkg.customSpacingScope -->
 <!-- zdroj 3.40.0: app:dfa25986 src/ui/gift-tree-ui.ts (Výš/Níž v kroku 4, nově zaškrtnutý na konec, telefon pod detailem), src/gift-alerts.ts (pořadí výběru do balíčku a souhrnu), src/person-list-alerts.ts (prohlížení drží pořadí dat) · strings.ts giftTree.alert.moveUp, moveDown, orderNote · app:4832e491 src/gift-tree.ts GIFT_CARDS (compact, normal, detailed, register, tree, custom), src/ui/gift-tree-ui.ts giftCardsSub, giftCardsScreen, src/gift-memory.ts @cardLook (staré a vadné → Podrobná), giftCardView · test gift-package.test.ts (chráněný žijící s Vlastní… = Podrobná) · strings.ts giftTree.pkg.cardsH, cardsNote, asTree, custom, customEdit, customH, customNote, customDone, cardDensity.* · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ · dirigent:prace/_drobnosti/app.md ř. 551 -->
 <!-- zdroj 3.39.0: app:3b635a9e src/gift-alerts.ts (výběr: gift předvybrané, nepamatuje se; packageLists jen vybrané jako pevné, automatický ve stavu při vytvoření; bez chráněných; poznámka jmenující chráněnou jménem nebo P-číslem vynechána; souhrn osoba jednou), src/ui/gift-tree-ui.ts (oddíl Upozornění v kroku 4, souhrn v kroku 6, Opravit v seznamu) · src/person-lists-data.ts withoutAgentWork · strings.ts giftTree.alert.head, kindGift, kindWork, count, omitted, autoSaved, note, none, noneLink, review, leftOut, noteHidden, personNotesHidden, fix · ZADANI_DEV_seznam-upozornit.md §13, §16 · dirigent:spec/189 K1.6, K1.7 -->

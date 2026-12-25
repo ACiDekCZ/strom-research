@@ -528,7 +528,7 @@ nie idzie przez internet. Każde urządzenie ma własny klucz i wszystko między
 Urządzenie dostaje drzewo od badania, a z nim także to, co wcześniej zostawało tylko w aplikacji na komputerze. Po
 otwarciu drzewa jest na urządzeniu tak jak na komputerze:
 
-- listy osób w **Więcej → Listy osób** ([A11](A11-lists-of-people.md));
+- listy osób w **Więcej → Listy** ([A11](A11-lists-of-people.md));
 - zapisane widoki tabeli w menu **Widok** ([A6.7.7](A6-views.md#A6.7.7));
 - portret wykadrowany ze zdjęcia: **Całe zdjęcie** pokazuje oryginał, a **Edytuj kadr** zmienia kadr
   ([A12.3](A12-portrait-and-couple-photo.md#A12.3));

@@ -218,7 +218,8 @@ jednej stronie.
   drzewa, kopie zapasowe i kopie, które go mają. **Kopia całego drzewa** ([A14.3](A14-trees-and-structure.md#A14.3))
   daje pełną, samodzielną kopię drzewa z obrazami, które nie zajmują miejsca drugi raz. Usunięcie kopii lub kopii zapasowej nie usunie obrazu,
   którego używa inne drzewo. Obraz, którego nie używa już żadne drzewo, kopia zapasowa ani otwarte okno, usuwa się
-  przy porządkowaniu po tygodniu.
+  przy porządkowaniu po tygodniu. Obrazy współdzielą też stany zapisane dla uzupełnień od krewnych
+  ([S6.5](S6-tree-from-another-program.md#S6.5)).
 - Ten sam obraz w dwóch drzewach jest przy scalaniu tym samym obrazem, nie różnicą ([A8](A8-merging-trees.md)).
 - **Granice:**
   - księga, strony rodzinne, plakat, paczka zmian i plik chroniony hasłem trzymają obrazy w pamięci w całości,

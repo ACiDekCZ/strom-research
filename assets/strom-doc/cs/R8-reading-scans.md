@@ -405,9 +405,12 @@ model, nikdy rychlé nebo levné čtení.
 - **Proč:** zmenšený celý snímek stačí k nalezení zápisu za polovinu tokenů, ale ne ke čtení. Každý pohled zůstane
   v kontextu, který ho otevřel. Dívat se na tak málo pixelů, kolik otázka potřebuje.
 - **Ovládání:** terminál: `strom media view B…:57 --grid`, `strom media view B…:57 --crop 0.05,0.40,0.45,0.18`.
+- **Výzkum novější než 1.46.0:** nad 2 GB se pohledy uklízejí i během práce agenta, od nejdéle nepoužitých; pohled
+  použitý v posledních 3 hodinách zůstane. Smazaný pohled udělá stejný příkaz znovu.
 - **Platí od:** výzkum 1.0.0 (pohledy, `--grid`, `--crop`, `--contrast`, `--rotate`); velikosti 1400/1568/2000 px,
   `--split`, limity na volání a zhruba 30 pohledů 1.14.0
 
+<!-- zdroj: research:269d71dc úklid .strom/views (při práci agenta nad 2 GB a 3 h bez použití) · assets/method -->
 <!-- zdroj: research:assets/method/reading.md:3-8, :18-50, :86-88 · src/commands/media.ts:239-241 VIEW_MAX_IMAGES, VIEW_MAX_VIEWS, :934-967 · src/agents/images.ts:14-18 OVERVIEW_MAX · src/agents/profiles.ts:43 DEFAULT_READING_NUMBERS viewsStop · src/commands/sources.ts:612-618 recordset calibrate -->
 
 <a id="R8.5.1"></a>

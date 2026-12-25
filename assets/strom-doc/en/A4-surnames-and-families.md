@@ -487,7 +487,7 @@ the moment. The switch **Search scope** is in the header of the expanded results
     of the filter panel adds “direct line only” or “in view only”, on a phone the filter sheet says “Searching the
     direct line only: Jan Horák.”;
   - a scope the picker cannot offer is not shown and the whole tree is searched: **Direct line** without a person,
-    **In view** without a view behind the dialog (another dialog, a person page, the window Lists of people or
+    **In view** without a view behind the dialog (another dialog, a person page, the window Lists or
     Materials covers it) and for a view that shows the whole tree (the timeline with the whole tree);
   - when nobody is in the narrowed scope, the result says “Nobody in the direct line. 3 matches in the whole tree.”
     (or “Nobody in view. …”) with the link **Search the whole tree**; Enter searches there;

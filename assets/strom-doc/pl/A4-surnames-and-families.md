@@ -482,7 +482,7 @@ widoku**.
     filtrem zawęża wyniki, wyróżnienie w drzewie i liczby; stopka panelu filtrów dopisuje „tylko linia prosta” lub
     „tylko w widoku”, na telefonie arkusz filtrów mówi „Wyszukiwanie tylko w linii prostej: Jan Horák.”;
   - zakres, którego wybór nie może zaoferować, się nie pokazuje i szuka się w całym drzewie: **Linia prosta** bez
-    osoby, **W widoku** bez widoku za oknem dialogowym (zasłania go inne okno, strona osoby, okno Listy osób lub
+    osoby, **W widoku** bez widoku za oknem dialogowym (zasłania go inne okno, strona osoby, okno Listy lub
     Materiały) i przy widoku, który pokazuje całe drzewo (oś czasu z całym drzewem);
   - gdy w zawężonym zakresie nikogo nie ma, wynik mówi „W linii prostej nikogo. W całym drzewie 3 wyniki.” (lub „W
     widoku nikogo. …”) z odnośnikiem **Szukaj w całym drzewie**; Enter szuka tam;

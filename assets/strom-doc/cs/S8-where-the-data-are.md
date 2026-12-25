@@ -204,6 +204,7 @@ vidět. Velký strom s mnoha fotkami se tak vejde do paměti, kterou prohlíže�
   stromy, zálohy i kopie, které ho mají. **Kopie celého stromu** ([A14.3](A14-trees-and-structure.md#A14.3)) dá úplnou
   samostatnou kopii stromu s obrázky, které nezabírají místo podruhé. Smazání kopie nebo zálohy nesmaže obrázek, který používá jiný strom.
   Obrázek, který už nepoužívá žádný strom, záloha ani otevřené okno, se smaže při úklidu po týdnu.
+  Obrázky sdílejí i stavy uložené pro doplnění od příbuzných ([S6.5](S6-tree-from-another-program.md#S6.5)).
 - Stejný obrázek ve dvou stromech je při sloučení stejný obrázek, ne rozdíl ([A8](A8-merging-trees.md)).
 - **Hranice:**
   - kniha, rodinné stránky, plakát, balíček změn a soubor pod heslem drží obrázky v paměti celé, proto se ptají dřív

@@ -461,7 +461,7 @@ Výsledky hledání osoby jde zúžit na přímou linii jedné osoby nebo na oso
     výsledky, zvýraznění ve stromu i počty; pata panelu filtrů dopíše „jen přímá linie“ nebo „jen v pohledu“, na
     telefonu list filtrů řekne „Hledá se jen v přímé linii: Jan Horák.“;
   - rozsah, který výběr nabídnout nemůže, se neukáže a hledá se v celém stromu: **Přímá linie** bez osoby,
-    **V pohledu** bez pohledu za dialogem (zakrývá ho jiný dialog, stránka osoby, okno Seznamy osob nebo
+    **V pohledu** bez pohledu za dialogem (zakrývá ho jiný dialog, stránka osoby, okno Seznamy nebo
     Materiály) a u pohledu, který ukazuje celý strom (časová osa s celým stromem);
   - když v zúženém rozsahu nikdo není, výsledek řekne „V přímé linii nikdo. V celém stromu 3 shody.“ (nebo „V
     pohledu nikdo. …“) s odkazem **Hledat v celém stromu**; Enter hledá tam;

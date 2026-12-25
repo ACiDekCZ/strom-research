@@ -221,7 +221,9 @@ storage only when it is visible. A large tree with many photos thus fits into th
 - **Images shared between copies:** each image is in the browser's storage once, by its content, and is shared by all
   the trees, backups and copies that have it. **Copy of the whole tree** ([A14.3](A14-trees-and-structure.md#A14.3))
   gives a complete, separate copy of the tree with images that do not take up space a second time. Deleting a copy or
-  a backup does not delete an image another tree uses. An image no tree, backup or open window uses any longer is deleted at a clean-up after a week.
+  a backup does not delete an image another tree uses. An image no tree, backup or open window uses any longer is deleted at a clean-up
+  after a week.
+  The states kept for additions from relatives share the images too ([S6.5](S6-tree-from-another-program.md#S6.5)).
 - The same image in two trees is the same image when merging, not a difference ([A8](A8-merging-trees.md)).
 - **Limits:**
   - the book, the family pages, the poster, a package of changes and a password-protected file hold the images in

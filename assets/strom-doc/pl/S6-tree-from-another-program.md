@@ -236,7 +236,16 @@ można więc wrócić.
   tylko przy drzewie zapisanym w częściach, zapisuje je znowu w całości, żeby otworzyła je także starsza wersja na tym
   urządzeniu. Potwierdzenie podaje rozmiar; najpierw zapisuje się kopia zapasowa, a bez niej nic się nie zapisuje
   („… Pozostaje w częściach.”). Następna zmiana w tej wersji zapisze drzewo znowu w częściach.
+- **Aplikacja nowsza niż 3.41.0 – Stany zapisane dla uzupełnień od krewnych:** kopie drzewa z chwili prezentu lub
+  udostępnienia mają w oknie **Historia kopii zapasowych** własną rozwijaną część, gdy drzewo jakąś ma. Przy każdej
+  widać, czy pochodzi z prezentu, z udostępnienia czy z drzewa otrzymanego od krewnego, do kogo należy, datę i rozmiar.
+  - Kosz przy wierszu usuwa jedną. **Usuń wszystkie z prezentów (N)** jest tam, gdy z prezentów są co najmniej dwie.
+  - Przy kopiach ze starszej wersji nie wiadomo, czy to prezent, czy udostępnienie; usuwa się je tylko pojedynczo.
+  - Usunięcia nie można cofnąć. Drzewo i utworzone pliki zostają. Odpowiedź krewnego nadal można otworzyć i scalić, ale
+    już nie porównać z tym, co dostał ([A8.5.2](A8-merging-trees.md#A8.5.2)); do usuniętego udostępnienia nie da się już
+    wysłać samych zmian, tylko całe drzewo.
 
+<!-- zdroj: app:79039ce6 src/ui/snapshots-ui.ts (deleteKeptBaselines: gifts aspoň dva, legacy po jednom, deleteChanges), src/snapshots.ts · strings.ts snapshots.baselines -->
 <!-- zdroj 3.37.0: app:d238a71b src/tree-manager.ts (joinParts: záloha, jinak nic), strings.ts treeManager.joinParts, joinPartsHint, joinPartsTitle, joinPartsMessage, joinPartsFailed · dirigent:spec/160 U3a, 337 -->
 <!-- zdroj 3.37.0: app:6c3399f0, 7a9dece3 src/tree-parts.ts (persons 20 000, bytes 40 MB, zpět pod 15 000 a 30 MB, partSize 2000), src/tree-manager.ts backupBeforeParts (createSnapshot 'pre-migration'; selže → jeden záznam), PARTS_DATA_VERSION 29 · strings.ts snapshots pre-migration · dirigent:spec/160 U3a -->
 <!-- zdroj: app:1c9b2392 src/snapshots.ts SnapshotReason pre-import, pre-merge · src/ui/import-export.ts:818, :940 snapshotNow('pre-import') · src/data.ts:892 · src/ui/merge-ui.ts:769 · src/ui/tree-actions.ts:196 · strings.ts snapshots.menu, title, autoLabel, autoHint, inBrowser, budgetNote, createNow, restore, download · 3.27.0: app:5721b016 src/snapshots.ts SnapshotReason pre-migration, src/tree-manager.ts joinQualityOnlySourcesOf, strings.ts pre-migration · 3.32.0: app:debf50cc src/data.ts:2047 backupBeforeMerge (bez ohledu na automatické zálohy, keepFor), snapshotNow pre-import/pre-merge vždy · src/snapshots.ts planRetention (keepFor se nesmaže), retention · src/merge/write.ts:231 · strings.ts snapshots.autoHint, mergeWizard.backupLine, retentionAsk, backupFailed, vsBackup · spec 134 K0.4 · app:e2a6d712 pre-merge-undo „Před odvoláním sloučení“ (134 N5) · e4e3eeea pre-migration před odpojením kopie · 3.33.0: app:11d35186 index.html:40323 snapshots-self, src/ui/snapshots-ui.ts:76 (jen se žijícími), strings.ts privacy.selfOnly -->

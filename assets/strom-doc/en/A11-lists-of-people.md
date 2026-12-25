@@ -30,7 +30,7 @@ saved rule: its people are worked out again each time.
   without edits; the dialog has the badge **Read only**. A locked person can be added to a list.
 - From app 3.32.0 a fixed or automatic list can stand on a custom rule of conditions ([A11.2.4](#A11.2.4)) and a
   fixed list with a rule can be made automatic again (**Keep by the rule**, [A11.2.2](#A11.2.2)).
-- **Controls:** **Actions → Lists of people…** ([A11.3](#A11.3)).
+- **Controls:** **Actions → Lists…** ([A11.3](#A11.3)).
 - **Since:** app 3.30.0; 3.32.0: custom rule, **Keep by the rule**
 
 <!-- zdroj: app:src/person-lists.ts listKind (dynamic → auto, checklist → work), listPersonIds (bez zástupných osob) · src/person-lists-data.ts foldListName, isListNameTaken, suggestListName · src/data.ts:2130 listsReadOnly (isReadOnly || isTreeLocked; isTreeLocked: sledovaný strom liveTreeId, isNewerData, isLocked) · src/ui/person-list-add.ts personListMenuRows (zamčená osoba ano, app:60265541) · strings.ts lists.kind.*, badge.*, rule.key, rule.origin, autoInfo, save.dup, readOnly · ZADANI_DEV §1, §16c, Q1 -->
@@ -65,7 +65,7 @@ A rule says which people belong to the list. A fixed list uses it once when it i
   “except”) is saved as that option's rule. **Edit rule…** of a list with a custom rule opens the building at once.
 - From app 3.32.0 **Ancestors of a person** and **Descendants of a person** have the link **More options: family of a
   person…**: a custom rule with one condition **Family of a person** ([A11.2.6](#A11.2.6)).
-- **Controls:** **Lists of people → New list…** → **Based on**, **Keep up to date**, **Create**; at a list
+- **Controls:** **Lists → New list…** → **Based on**, **Keep up to date**, **Create**; at a list
   **Edit rule…**. Then the dialog opens on the new list with the notice “List “{name}” saved.” From app 3.32.0 the
   line **Based on** also has **Start from a template ▾** on the right ([A11.2.10](#A11.2.10)).
 - **Since:** app 3.30.0; 3.32.0: **Custom rule**, **More options: family of a person…**
@@ -420,7 +420,7 @@ stays and the reference shows as “missing”.
 <a id="A11.3"></a>
 ## A11.3 Managing the lists: Lists of people
 
-All the lists of the tree are in one place, the dialog **Lists of people**: the overview on the left, the chosen list
+All the lists of the tree are in one place, the dialog **Lists**: the overview on the left, the chosen list
 on the right.
 
 - **Overview:** each list with the icon of its kind, its name, the number of people and a line under the name
@@ -462,18 +462,19 @@ on the right.
   - every change of a list is one **Undo** step; making (a duplicate too), renaming, freezing and deleting are
     recorded in the change history;
   - in another window of the app ([A6.8](A6-views.md#A6.8)) a change of a list is saved through the main window.
-- **Controls:** **Actions → Lists of people…**; on a phone **More → Lists of people**; in the Table **Scope ▾ →
+- **Controls:** **Actions → Lists…**; on a phone **More → Lists**; in the Table **Scope ▾ →
   Manage lists…**. Keys in the overview: ↑ ↓ choose, Enter renames, Delete deletes, Esc closes the dialog. On a phone
   the overview and the list take turns on the whole screen (‹ **Back to the lists**), **⋯** is a bottom panel.
 - **From app 3.39.0:** the detail has the section **Highlight** ([A11.11](#A11.11)); a list with a brief for the agent
   has the block **Brief** under its name and in **⋯** **Give to the agent…** or **Edit the brief…**
   ([A11.12](#A11.12)).
-- **An app newer than 3.41.0:** the window is called **Lists** (the menu row stays **Lists of people…**) and also
-  holds lists of houses and materials. The switch **All** / **People** / **Houses** / **Materials** shows when the
+- **An app newer than 3.41.0:** the window and the menu row are called **Lists** (up to 3.41.0 Lists of people), and
+  the window also holds lists of houses and materials. The switch **All** / **People** / **Houses** / **Materials** shows when the
   tree has a list of another kind ([A11.13](#A11.13)).
 - **Since:** app 3.30.0; 3.32.0: the rule in words, the origin of a list, **Add condition…**, the question before
   deleting a list another list uses
 
+<!-- zdroj: app:79039ce6 strings.ts manage, selection.secLists -->
 <!-- zdroj: app:src/ui/person-lists-ui.ts (OVERLAY_ID person-lists-modal, SEARCH_FROM 9, LIST_DETAIL_ROWS 200, NARROW_QUERY, přejmenování klik/✎/F2, klávesy ↑↓ Enter Delete) · src/ui/person-list-hooks.ts listMenu (freezeAndChecklistRows, exportRows) · src/data.ts duplicatePersonList (structuredClone, suggestPersonListName), deletePersonList (Vrátit), storePersonList audit (personList.save, :2224 přejmenování, :2254 personList.delete, :2330 zmrazení) · index.html #actions-lists-row · src/ui/bottom-sheet.ts řádek Seznamy osob v listu Více · strings.ts menu.lists, lists.title, search, byName, byChange, changed, left, people, remove, addPerson, openTable, menu.*, large, back, toast.deleted, undo.*, audit.* · app:4acf7a09, 3dc8e709 · ZADANI_DEV §2, §16 (okna 079: WindowEditSink) · 3.31.0 Na mapě: src/ui/person-lists-ui.ts (tlačítko pl-onmap v detailu, ⋯ řádek map za open), src/ui/person-list-hooks.ts showOnMap, src/windows/window-show-on-map.ts, strings.ts lists.onMap, onMapTitle, table.onMapNoMain (app:2a578474, 39020cf1, ZADANI_DEV_vyber-osob §6) · 3.32.0: src/ui/person-lists-ui.ts (pl-rule-t s title, pl-rule-whole: edit-rule nebo whole-rule ve stromu jen ke čtení, listOriginText, add-condition, deletePersonList s listUsedBy: 3 jména a more, showConfirm danger s note), src/person-list-rules.ts customLabel (·, a zároveň / nebo, kromě na konci), src/person-lists.ts listRuleLabel, src/ui/person-list-hooks.ts freezeAndChecklistRows · strings.ts lists.wholeRule, origin.*, addCondition, deleteTitle, deletePeople, deleteUsedBy, deleteUsedNote · app:c76a8954, 5959ed63 · spec 136 K1.4, K1.7 · app:e70b5542 -->
 
 <a id="A11.3.1"></a>
@@ -701,7 +702,7 @@ show.
   **Highlight…**) is one **Undo** step.
 - **Limits:** in a read-only tree ([A11.1](#A11.1)) the detail has the summary **Highlights** instead of the switch,
   and the notes only as text.
-- **Controls:** **Lists of people** → the list's detail → the switch **Highlight**; from the person menu
+- **Controls:** **Lists** → the list's detail → the switch **Highlight**; from the person menu
   **Highlight…** ([A11.11.2](#A11.11.2)).
 - **Since:** app 3.39.0
 
@@ -737,14 +738,14 @@ A highlight has a symbol, a list note, in a fixed list a note on each person, an
 ### A11.11.2 Highlight… from the person menu
 
 **Highlight…** in the person menu adds the person to a list with a highlight, with a note on the person, without
-going through Lists of people.
+going through the window Lists.
 
 - The window **Highlight a person** offers the fixed lists with the highlight switched on (symbol, name, number of
   people and **for recipients** or **for work**; at a list the person is already in, “already in the list”). Under
   them **Note on the person (optional)**.
 - **+ New highlight…:** a symbol, **List name** (filled in from the symbol), **Where** (**Card in the tree**,
   **Table**, **For recipients**) and the note on the person; **Create and highlight** makes a fixed list with a
-  highlight. The list note and further options can be added in Lists of people.
+  highlight. The list note and further options can be added in the window Lists.
 - A person already in the list: a field with their current note, **Save**, and **Remove from highlights** (removes
   the person from the list).
 - Each action is one **Undo** step with a notice (“{person}: highlighted in {list}”).
@@ -885,7 +886,7 @@ The list can then be edited further by hand.
   agent), the computer with the research and a tree that can be changed. With an older research the action is not
   offered. When the research is not running, it is offered greyed out: “A list from the agent can be asked for while
   the research is running.”
-- **Controls:** **Lists of people** → **New list…** → **Brief for the agent**; ⋯ of a fixed list → **Give to the
+- **Controls:** **Lists** → **New list…** → **Brief for the agent**; ⋯ of a fixed list → **Give to the
   agent…** (a list with a brief: **Edit the brief…**); terminal `strom list`.
 - **Since:** app 3.39.0, research 1.44.0
 
@@ -903,7 +904,7 @@ description”).
 - The list's name is taken from the brief when none is written. On the tile **Highlight** can be switched on at once
   with a symbol and options ([A11.11](#A11.11)), so the list is ready for the Gift straight away.
 - **Create list** gives the task: “Task given. The list “{name}” appears once the agent has worked on it.” The task
-  goes first in the research queue. Until then the list is in the overview of Lists of people with the state
+  goes first in the research queue. Until then the list is in the overview of the window Lists with the state
   **waiting in the queue** or **the agent is working**: “The list appears once the agent has worked on it; it comes
   with the next sync of the tree. Until then only this app keeps it.”
 - In the research's **Queue** the task has the row “List “{name}”: {brief}” with **Open the list ›**. A dropped task:
@@ -915,7 +916,7 @@ description”).
   research is busy, the app tries again (“The research is busy – next try in {s} s.”, **Don’t try again**).
 - **Limits:** only the computer with the research gives the task; on a device ([S5](S5-phone.md)) the brief can only
   be edited (“Adding works on the computer with the research.”). The agent adds only to a fixed list.
-- **Controls:** **Lists of people** → **New list…** → **Brief for the agent** → **Create list**; ⋯ of a list →
+- **Controls:** **Lists** → **New list…** → **Brief for the agent** → **Create list**; ⋯ of a list →
   **Give to the agent…** / **Edit the brief…** (**Save only**, **Save and add**); terminal `strom list task`.
 - **Since:** app 3.39.0, research 1.44.0
 
@@ -932,7 +933,7 @@ the reason (the note on the person) with the tree's sources it rests on, and **�
 - The detail shows the **Brief** (two lines, **Whole brief ›**) and “Given {date} · agent last {date}”.
 - When the agent found nobody: “The agent has not found anyone the brief fits yet.”
 - **Limits:** the reason is at most 300 characters including the names of the sources, at most 5 sources. Outside
-  Lists of people the mark **AI** does not show. The Gift, **Send to a relative** and outputs that protect the living
+  the window Lists the mark **AI** does not show. The Gift, **Send to a relative** and outputs that protect the living
   carry the list without the brief and without proposals, as a finished fixed list; the backup keeps both.
 - **Controls:** the list's detail: **✓ Confirm**, **To check n**, **Confirm all (n)**; terminal `strom list show`.
 - **Since:** app 3.39.0, research 1.44.0
@@ -1016,7 +1017,7 @@ is always fixed: it has no rule, no ticking off and no brief for the agent.
     edited only in the app.
 - **Slideshow** in the detail of a list of people, houses or materials (on a phone under ⋯) opens the slideshow in the
   list's order ([A6.9](A6-views.md#A6.9)).
-- **Controls:** **Actions → Lists of people…**. **Add to list…**: ⋯ of a house in the window **Houses**, a gallery
+- **Controls:** **Actions → Lists…**. **Add to list…**: ⋯ of a house in the window **Houses**, a gallery
   tile and ⋯ of the house page, **Table › Houses** (several selected ones too); in the window **Materials** the
   selection bar, ⋯ of a file and the viewer. A list of materials: **Open in Materials** or the filter **List**.
 - **Since:** an app newer than 3.41.0; keeping in the research in a research newer than 1.46.0

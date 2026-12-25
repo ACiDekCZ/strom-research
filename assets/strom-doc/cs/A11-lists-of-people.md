@@ -30,7 +30,7 @@ uložené pravidlo: jeho osoby se počítají vždy znovu.
   úpravy chybí; správa má štítek **Jen ke čtení**. Zamčená osoba do seznamu přidat jde.
 - Od aplikace 3.32.0 může pevný i automatický seznam stát na vlastním pravidle z podmínek ([A11.2.4](#A11.2.4)) a
   pevný seznam s pravidlem jde znovu udělat automatickým (**Udržovat podle pravidla**, [A11.2.2](#A11.2.2)).
-- **Ovládání:** **Akce → Seznamy osob…** ([A11.3](#A11.3)).
+- **Ovládání:** **Akce → Seznamy…** ([A11.3](#A11.3)).
 - **Platí od:** aplikace 3.30.0; 3.32.0: vlastní pravidlo, **Udržovat podle pravidla**
 
 <!-- zdroj: app:src/person-lists.ts listKind (dynamic → auto, checklist → work), listPersonIds (bez zástupných osob) · src/person-lists-data.ts foldListName, isListNameTaken, suggestListName · src/data.ts:2130 listsReadOnly (isReadOnly || isTreeLocked; isTreeLocked: sledovaný strom liveTreeId, isNewerData, isLocked) · src/ui/person-list-add.ts personListMenuRows (zamčená osoba ano, app:60265541) · strings.ts lists.kind.*, badge.*, rule.key, rule.origin, autoInfo, save.dup, readOnly · ZADANI_DEV §1, §16c, Q1 -->
@@ -65,7 +65,7 @@ Pravidlo říká, které osoby do seznamu patří. Pevný seznam ho použije jed
   pravidlo té volby. **Upravit pravidlo…** seznamu s vlastním pravidlem otevře rovnou sestavení.
 - Od aplikace 3.32.0 mají **Předci osoby** a **Potomci osoby** odkaz **Víc možností: rodina osoby…**: vlastní
   pravidlo s jednou podmínkou **Rodina osoby** ([A11.2.6](#A11.2.6)).
-- **Ovládání:** **Seznamy osob → Nový seznam…** → **Podle**, **Udržovat aktuální**, **Vytvořit**; u seznamu
+- **Ovládání:** **Seznamy → Nový seznam…** → **Podle**, **Udržovat aktuální**, **Vytvořit**; u seznamu
   **Upravit pravidlo…**. Pak se otevře správa s novým seznamem a oznámení „Seznam „{jméno}“ uložen.“ Od aplikace
   3.32.0 je vpravo na řádku **Podle** i **Začít ze šablony ▾** ([A11.2.10](#A11.2.10)).
 - **Platí od:** aplikace 3.30.0; 3.32.0: **Vlastní pravidlo**, **Víc možností: rodina osoby…**
@@ -405,7 +405,7 @@ zůstane a odkaz se ukáže jako „chybí“.
 <a id="A11.3"></a>
 ## A11.3 Správa seznamů: Seznamy osob
 
-Všechny seznamy stromu jsou na jednom místě, v dialogu **Seznamy osob**: vlevo přehled, vpravo vybraný seznam.
+Všechny seznamy stromu jsou na jednom místě, v dialogu **Seznamy**: vlevo přehled, vpravo vybraný seznam.
 
 - **Přehled:** každý seznam s ikonou druhu, jménem, počtem osob a řádkem pod jménem (**pevný · změněno …**,
   **automatický ·** pravidlo, **pracovní · zbývá a z b**). Řazení **Podle jména** nebo **Podle změny**. Od 9 seznamů
@@ -443,17 +443,18 @@ Všechny seznamy stromu jsou na jednom místě, v dialogu **Seznamy osob**: vlev
   - každá změna seznamu je jeden krok **Zpět**; vznik (i duplikát), přejmenování, zmrazení a smazání mají zápis
     v historii změn;
   - v dalším okně aplikace ([A6.8](A6-views.md#A6.8)) se změna seznamu uloží přes hlavní okno.
-- **Ovládání:** **Akce → Seznamy osob…**; na telefonu **Více → Seznamy osob**; v Tabulce **Rozsah ▾ → Spravovat
+- **Ovládání:** **Akce → Seznamy…**; na telefonu **Více → Seznamy**; v Tabulce **Rozsah ▾ → Spravovat
   seznamy…**. Klávesy v přehledu: ↑ ↓ výběr, Enter přejmenovat, Delete smazat, Esc zavře dialog. Na telefonu se
   přehled a seznam střídají na celé obrazovce (‹ **Zpět na seznamy**), **⋯** je panel zdola.
 - **Od aplikace 3.39.0:** detail má oddíl **Upozorňovat** ([A11.11](#A11.11)); seznam se zadáním pro agenta má
   pod jménem blok **Zadání** a v **⋯** **Zadat agentovi…** nebo **Upravit zadání…** ([A11.12](#A11.12)).
-- **Aplikace novější než 3.41.0:** okno se jmenuje **Seznamy** (řádek nabídky dál **Seznamy osob…**) a drží i seznamy
-  domů a materiálů. Přepínač **Vše** / **Osoby** / **Domy** / **Materiály** se ukáže, když strom seznam jiného druhu
+- **Aplikace novější než 3.41.0:** okno i řádek nabídky se jmenují **Seznamy** (do 3.41.0 Seznamy osob) a okno drží
+  i seznamy domů a materiálů. Přepínač **Vše** / **Osoby** / **Domy** / **Materiály** se ukáže, když strom seznam jiného druhu
   má ([A11.13](#A11.13)).
 - **Platí od:** aplikace 3.30.0; 3.32.0: pravidlo slovy, původ seznamu, **Přidat podmínku…**, otázka před smazáním
   seznamu, který používá jiný seznam
 
+<!-- zdroj: app:79039ce6 strings.ts manage, selection.secLists -->
 <!-- zdroj: app:src/ui/person-lists-ui.ts (OVERLAY_ID person-lists-modal, SEARCH_FROM 9, LIST_DETAIL_ROWS 200, NARROW_QUERY, přejmenování klik/✎/F2, klávesy ↑↓ Enter Delete) · src/ui/person-list-hooks.ts listMenu (freezeAndChecklistRows, exportRows) · src/data.ts duplicatePersonList (structuredClone, suggestPersonListName), deletePersonList (Vrátit), storePersonList audit (personList.save, :2224 přejmenování, :2254 personList.delete, :2330 zmrazení) · index.html #actions-lists-row · src/ui/bottom-sheet.ts řádek Seznamy osob v listu Více · strings.ts menu.lists, lists.title, search, byName, byChange, changed, left, people, remove, addPerson, openTable, menu.*, large, back, toast.deleted, undo.*, audit.* · app:4acf7a09, 3dc8e709 · ZADANI_DEV §2, §16 (okna 079: WindowEditSink) · 3.31.0 Na mapě: src/ui/person-lists-ui.ts (tlačítko pl-onmap v detailu, ⋯ řádek map za open), src/ui/person-list-hooks.ts showOnMap, src/windows/window-show-on-map.ts, strings.ts lists.onMap, onMapTitle, table.onMapNoMain (app:2a578474, 39020cf1, ZADANI_DEV_vyber-osob §6) · 3.32.0: src/ui/person-lists-ui.ts (pl-rule-t s title, pl-rule-whole: edit-rule nebo whole-rule ve stromu jen ke čtení, listOriginText, add-condition, deletePersonList s listUsedBy: 3 jména a more, showConfirm danger s note), src/person-list-rules.ts customLabel (·, a zároveň / nebo, kromě na konci), src/person-lists.ts listRuleLabel, src/ui/person-list-hooks.ts freezeAndChecklistRows · strings.ts lists.wholeRule, origin.*, addCondition, deleteTitle, deletePeople, deleteUsedBy, deleteUsedNote · app:c76a8954, 5959ed63 · spec 136 K1.4, K1.7 · app:e70b5542 -->
 
 <a id="A11.3.1"></a>
@@ -667,7 +668,7 @@ seznam upozorňuje. Pracovní upozornění i upozornění pro obdarované jsou t
   jeden krok **Zpět**.
 - **Hranice:** ve stromu jen ke čtení ([A11.1](#A11.1)) je v detailu místo přepínače souhrn **Upozorňuje** a
   poznámky jen jako text.
-- **Ovládání:** **Seznamy osob** → detail seznamu → přepínač **Upozorňovat**; z nabídky
+- **Ovládání:** **Seznamy** → detail seznamu → přepínač **Upozorňovat**; z nabídky
   osoby **Upozornit…** ([A11.11.2](#A11.11.2)).
 - **Platí od:** aplikace 3.39.0
 
@@ -710,7 +711,7 @@ osob.
   (volitelná)**.
 - **+ Nové upozornění…:** symbol, **Název seznamu** (předvyplněný podle symbolu), **Kde** (**Kartička ve stromu**,
   **Tabulka**, **Pro obdarované**) a poznámka osoby; **Vytvořit a upozornit** založí pevný seznam s upozorněním.
-  Poznámku seznamu a další volby jde doplnit v Seznamech osob.
+  Poznámku seznamu a další volby jde doplnit v okně Seznamy.
 - Osoba, která v seznamu už je: pole s její dnešní poznámkou, **Uložit**, a **Odebrat z upozornění** (odebere osobu
   ze seznamu).
 - Každá akce je jeden krok **Zpět** s oznámením („{osoba}: upozornění v seznamu {seznam}“).
@@ -843,7 +844,7 @@ pevného seznamu přidá osoby, na které zadání sedí, každou s důvodem a p
 - **Hranice:** potřebuje Strom Research 1.44.0 nebo novější s agentem (ne Archiv Stromu ani výzkum, který na agenta
   čeká), počítač s výzkumem a strom, který jde měnit. Se starším výzkumem se akce nenabízí. Když výzkum neběží, je
   nabídnutá šedě: „Seznam od agenta jde zadat, když výzkum běží.“
-- **Ovládání:** **Seznamy osob** → **Nový seznam…** → **Zadání pro agenta**; ⋯ pevného seznamu → **Zadat
+- **Ovládání:** **Seznamy** → **Nový seznam…** → **Zadání pro agenta**; ⋯ pevného seznamu → **Zadat
   agentovi…** (seznam se zadáním: **Upravit zadání…**); terminál `strom list`.
 - **Platí od:** aplikace 3.39.0, výzkum 1.44.0
 
@@ -860,7 +861,7 @@ Zadání se napíše v okně **Nový seznam…** na dlaždici **Zadání pro age
 - Jméno seznamu se odvodí ze zadání, když se nenapíše. Na dlaždici jde rovnou zapnout **Upozorňovat** se symbolem
   a volbami ([A11.11](#A11.11)), takže seznam je hned připravený do Dárku.
 - **Vytvořit seznam** zadá úkol: „Úkol zadán. Seznam „{jméno}“ vznikne, až ho agent zpracuje.“ Úkol jde ve frontě
-  výzkumu první. Do té doby je seznam v přehledu Seznamů osob se stavem **čeká ve frontě** nebo **agent pracuje**:
+  výzkumu první. Do té doby je seznam v přehledu okna Seznamy se stavem **čeká ve frontě** nebo **agent pracuje**:
   „Seznam vznikne, až ho agent zpracuje; přijde s další synchronizací stromu. Do té doby si ho pamatuje jen tato
   aplikace.“
 - Ve **Frontě** výzkumu má úkol řádek „Seznam „{jméno}“: {zadání}“ s **Otevřít seznam ›**. Zahozený úkol: „Úkol
@@ -872,7 +873,7 @@ Zadání se napíše v okně **Nový seznam…** na dlaždici **Zadání pro age
   zaneprázdněný – další pokus za {s} s.“, **Nezkoušet znovu**).
 - **Hranice:** úkol zadává jen počítač s výzkumem; na zařízení ([S5](S5-phone.md)) jde zadání jen upravit („Doplnit
   jde na počítači s výzkumem.“). Agent doplňuje jen pevný seznam.
-- **Ovládání:** **Seznamy osob** → **Nový seznam…** → **Zadání pro agenta** → **Vytvořit seznam**; ⋯ seznamu →
+- **Ovládání:** **Seznamy** → **Nový seznam…** → **Zadání pro agenta** → **Vytvořit seznam**; ⋯ seznamu →
   **Zadat agentovi…** / **Upravit zadání…** (**Jen uložit**, **Uložit a doplnit**); terminál `strom list task`.
 - **Platí od:** aplikace 3.39.0, výzkum 1.44.0
 
@@ -888,7 +889,7 @@ osoby) s prameny stromu, o které se opírá, a **✓ Potvrdit**.
 - Úprava poznámky navržené osoby ji potvrdí.
 - Detail ukazuje **Zadání** (dva řádky, **Celé zadání ›**) a „Zadáno {datum} · agent naposledy {datum}“.
 - Agent nikoho nenašel: „Agent zatím nenašel žádnou osobu, na kterou zadání sedí.“
-- **Hranice:** důvod je nejvýš 300 znaků i s názvy pramenů, nejvýš 5 pramenů. Mimo Seznamy osob se značka **AI**
+- **Hranice:** důvod je nejvýš 300 znaků i s názvy pramenů, nejvýš 5 pramenů. Mimo okno Seznamy se značka **AI**
   neukazuje. Dárek, **Poslat rodině** a výstupy, které chrání žijící, nesou seznam bez zadání a bez návrhů, jako
   hotový pevný seznam; záloha drží obojí.
 - **Ovládání:** detail seznamu: **✓ Potvrdit**, **Ke kontrole n**, **Potvrdit vše (n)**; terminál `strom list show`.
@@ -970,7 +971,7 @@ odškrtávání ani zadání pro agenta nemá.
     list show` je ukážou; osobu ani úkol k nim výzkum nepřidá. Upravují se jen v aplikaci.
 - **Promítat** v detailu seznamu osob, domů i materiálů (na telefonu v ⋯) otevře průlet v pořadí seznamu
   ([A6.9](A6-views.md#A6.9)).
-- **Ovládání:** **Akce → Seznamy osob…**. **Do seznamu…**: ⋯ domu v okně **Domy**, dlaždice galerie a ⋯ stránky domu,
+- **Ovládání:** **Akce → Seznamy…**. **Do seznamu…**: ⋯ domu v okně **Domy**, dlaždice galerie a ⋯ stránky domu,
   **Tabulka › Domy** (i víc vybraných); v okně **Materiály** lišta výběru, ⋯ souboru a prohlížeč. Seznam materiálů:
   **Otevřít v Materiálech** nebo filtr **Seznam**.
 - **Platí od:** aplikace novější než 3.41.0; uložení ve výzkumu novějším než 1.46.0

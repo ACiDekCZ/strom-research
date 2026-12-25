@@ -456,7 +456,7 @@ w archiwum**).
     żądanie; koszt jest podawany wcześniej.”;
   - koniec partii mówi „Pliki czekają w Materiałach nieuporządkowane. Agent uporządkuje je tylko na żądanie.” i oferuje
     **Uporządkuj agentem…** dla plików partii; gdy nie da się tego zrobić od razu, odsyła do **Uporządkuj agentem…**
-    w Materiałach. Włączone: „Badanie samo uporządkuje paczkę. …” z liczbą **Zadania porządkowania**;
+    w Materiałach. Włączone: „Badanie samo uporządkuje partię. …” z liczbą **Zadania porządkowania**;
   - plik, którego agent jeszcze nie przejrzał, ma w Materiałach stan **nieuporządkowane** (włączone: **czeka na
     przetworzenie**).
 

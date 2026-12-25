@@ -1713,10 +1713,10 @@ One menu chooses the window's selection everywhere: in the tree's bar, on the se
   5. the section **Ancestors and descendants**: "Ancestors: {central person}" and "Descendants: {central person}" with
      counts, in the heading **Another person…**;
   6. the section **Research lines**, only in a tree with lines;
-  7. the section **Lists of people**: lists by name with the icon of the kind, the kind (an automatic one with its
+  7. the section **Lists**: lists by name with the icon of the kind, the kind (an automatic one with its
      rule, a checklist with "a of b left") and the count; without lists "The tree has no lists yet.";
   8. **Save the selection as a list…** (a selection that is not a list; not in a read-only tree) opens a new list
-     with the selection's rule ([A11.6](A11-lists-of-people.md#A11.6)); **Lists of people…** opens the management of
+     with the selection's rule ([A11.6](A11-lists-of-people.md#A11.6)); **Lists…** opens the management of
      lists.
 - **Search** goes through family lines (also the name's forms), lines, lists and people, regardless of diacritics.
   Found people (at most 5, with years and place) are in the section **People** with the rows "Ancestors: …" and
@@ -2817,7 +2817,7 @@ the people of the list; the filter, the search and the chips then apply within i
   the filter** means all rows of the scope.
 - **Limits:** a tree without lists has in **Scope** only **Whole tree** and **Manage lists…**; a read-only tree has
   neither **Manage lists…** nor **Done** and **Remove from the list** as edits.
-- **Controls:** **Scope ▾** in the table's bar: **Whole tree**, **Lists of people** (the icon of the kind, the number
+- **Controls:** **Scope ▾** in the table's bar: **Whole tree**, **Lists** (the icon of the kind, the number
   of people, ✓ at the chosen one), **Manage lists…**. On a computer the first row of the bar stays one row: where
   space is short, the word **Scope** is hidden and the whole tree is only a mark. On a phone **⋯ → Scope ›**. From a
   list: **Open in Table** ([A11.3](A11-lists-of-people.md#A11.3)).
@@ -3198,9 +3198,13 @@ before.
 | **Photo slideshow (TV)** | the window **Materials** **Slideshow** (the files shown) or the same in the selection bar (the selected ones); a list of materials **Slideshow** |
 
 - **What to show** for people: the family line, the ancestors or the descendants of a person, **People on screen** or
-  a **List**; people only proposed for a list are not shown. For houses and photos the items shown or selected, or a
+  a **List**. For houses and photos the items shown or selected, or a
   **List**. Under the choice stands how many items the slideshow has, how many of them are living, how many are
   skipped and how many minutes it takes.
+- **List** in the slideshow opened from the **Actions** menu and from the person menu offers lists of all kinds in the
+  groups **People**, **Houses**, **Photos and files**. Choosing a list of houses or photos turns the dialog into the
+  slideshow of that kind, with its own choices.
+- **People the agent proposed for a list** are counted and shown like the confirmed ones.
 - **Order:** a family line by generations from the oldest; ancestors from the person back; descendants from the person
   down, siblings by birth; people on screen from the oldest; a list in its own order. Everybody is there once.
 - **Advance:** **Automatic** (default), or **On click**: on by a click, the space bar, an arrow or a presentation
@@ -3213,7 +3217,7 @@ before.
   | Stop | Default | Can be turned on |
   |---|---|---|
   | person | **Years and places**, **Occupation**, **Partner and children**, **Story** | **Relationship**, **House**, **Birthplace map**, **More photos**, **Register entry**, **Timeline** |
-  | house | **Who lived here**, **Period** | **Who was born here**, **Earlier numbers** |
+  | house | **Who lived here**, **Period** | **Who was born here**, **Earlier numbers**, **Story of the house** |
   | photo | **Date** | **Names at faces**, **Zoom to faces**, **Ages**, **House**, **Year title cards** (only for photos ordered by date) |
 
   A person always has the name and the portrait. Of the additions **More photos**, **Birthplace map**, **House**,
@@ -3222,6 +3226,9 @@ before.
 - **Story** is at most the first two sentences of the person's story, approved or not, without a mark. When a new
   version waits beside an approved story, the approved one shows. A person without a story has a sentence made of the
   facts.
+- **Story of the house** is read from the running research even when the house page has not been opened yet; the choice
+  appears in the dialog once it is read. The slideshow does not wait for the stories and runs without them when the
+  research is not running.
 - **What never shows:** citations, archive references, numbers of the research, hypotheses, notes and file names. A
   fact marked as a lead or only as possible is left out. Only a frame a person confirmed gives a name at a face.
 - **Living people:**
@@ -3262,4 +3269,5 @@ before.
 - **Since:** an app newer than 3.41.0. Up to 3.41.0 the slideshow went only through the people on the screen, without
   a dialog and without choices.
 
+<!-- zdroj: app:79039ce6 src/slideshow-items.ts, src/ui/slideshow-dialog.ts (listGroups všech druhů, navržené osoby se počítají), src/ui/slideshow-houses.ts readHousesAhead, src/slideshow-stop.ts houseStory · strings.ts slideshow.* -->
 <!-- zdroj: app:6b4f2dde, b62ffe69, c4d391d0, 34abb282, ab430142, 96d8af29, a5266d52, fe8ef202, da1880a3, f4226817, 8d5eb18e, 4c4d3539, 7a1e4444, 9afd6fa0, 0fc7cda0, 56a57c93 src/slideshow-items.ts (pořadí), src/slideshow-stop.ts (SLIDESHOW_DETAILS, SLIDESHOW_DEFAULT_DETAILS, storyLine, isTold, personStop extra, registerEntry), src/slideshow-tempo.ts, src/slideshow-prefs.ts (strom.slideshow.v1), src/slideshow-map.ts, src/ui/slideshow.ts slideshowKey, onSlideshowClick, src/ui/slideshow-dialog.ts, slideshow-files.ts, slideshow-houses.ts · strings.ts slideshow.* · SPEC.md 1225-app-056-* · dirigent:spec/056 -->

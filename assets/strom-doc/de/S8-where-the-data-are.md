@@ -234,6 +234,8 @@ Browser einer Seite gibt.
   die keinen zweiten Platz belegen. Das Löschen einer
   Kopie oder Sicherung löscht kein Bild, das ein anderer Stammbaum verwendet. Ein Bild, das kein Stammbaum, keine
   Sicherung und kein offenes Fenster mehr verwendet, wird beim Aufräumen nach einer Woche gelöscht.
+  Auch die gespeicherten Stände für Ergänzungen von Verwandten teilen die Bilder
+  ([S6.5](S6-tree-from-another-program.md#S6.5)).
 - Dasselbe Bild in zwei Stammbäumen ist beim Zusammenführen dasselbe Bild, kein Unterschied
   ([A8](A8-merging-trees.md)).
 - **Grenzen:**

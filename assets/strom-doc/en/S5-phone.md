@@ -537,7 +537,7 @@ encrypted.
 A device gets the tree from the research, and with it also what used to stay only in the app on the computer. Once
 the tree is open, the device has, as the computer does:
 
-- lists of people in **More → Lists of people** ([A11](A11-lists-of-people.md));
+- lists of people in **More → Lists** ([A11](A11-lists-of-people.md));
 - saved table views in the menu **View** ([A6.7.7](A6-views.md#A6.7.7));
 - a portrait cut from a photo: **Whole photo** shows the original and **Edit crop** changes the crop
   ([A12.3](A12-portrait-and-couple-photo.md#A12.3));

@@ -255,10 +255,17 @@ posledního sdílení**).
     ([A8.5.3](#A8.5.3)). Náhled balíčku má část „K rozhodnutí: N“ ([A8.5.3](#A8.5.3));
   - **soubor jiného sdílení:** balíček změn, který navazuje na jiné sdílení téhož stromu, se nepoužije
     ([A7.10.1](A7-book-pages-and-export.md#A7.10.1)).
+- **Aplikace novější než 3.41.0 – odpověď bez uloženého stavu** (dárek s vypnutým **Počítat s doplněním od
+  příbuzných**, [A7.9.3](A7-book-pages-and-export.md#A7.9.3), nebo smazaný stav,
+  [S6.5](S6-tree-from-another-program.md#S6.5)):
+  - celý soubor jde otevřít a sloučit jako jiný strom, jen bez porovnání s tím, co bylo posláno. Okno to řekne; jména
+    z iniciál a zkrácená data ani tak nepřepíšou údaje stromu;
+  - balíček změn otevřít nejde: místo něj jde sloučit celý zaslaný strom.
 - **Hranice:** odpověď pozná aplikace v zařízení, kde sdílení vzniklo: tam je strom i uložený obsah sdílení.
 - **Ovládání:** otevřít vrácený soubor, nebo ho importovat do aplikace; okno odpovědi, náhled balíčku změn.
 - **Platí od:** aplikace 1.6.0; balíček změn aplikace 1.8.0
 
+<!-- zdroj: app:79039ce6 src/ui/share-ui.ts · strings.ts share.replyNoBaseline, share.baselineMissing -->
 <!-- zdroj 3.38.0: app:24a07080 src/share.ts replyProtectedIds (privacy null → looksProtected), looksProtected · src/ui/share-ui.ts replyProtection (balíček i celý soubor, replyUnknownPrivacy: privacy === null), replyCountsText, replyHeldHouses, importChangePacket (otherShare) · src/share-diff.ts heldBack domů, keepBackedDetails · strings.ts share.replyCounts, replyUnknownPrivacy, shareDiff.sectionHeldBackHouses, heldBackNoteHouses, heldHouse, sectionToDecide · CHANGELOG.cs.md 3.38.0 · dirigent:spec/179 K5.1–K5.3 · dirigent:prace/1210-app-179-poslat-rodine-2, 1210-app-179-opravy -->
 <!-- zdroj: app:a1418f4b (1.6.0), 60e374bc (1.8.0) · src/share.ts classifyShareFile, replyProtectedIds · src/ui/share-ui.ts maybeShowShareSurface, handleImportedShareEnvelope, showShareReplyDialog, shareReplyMerge (MergerUI.startMerge kind share, replyProtection), shareReplyImport, importChangePacket (treeNotFound, baselineMissing, alreadyApplied jen bez účinku a bez heldBack) · index.html share-reply-modal · strings.ts share.replyTitle, replyIntro, replyMerge, replyView, replyImport, unknownSender, shareDiff.previewTitle, accept, reviewDetail, treeNotFound, baselineMissing, alreadyApplied · 3.38.0: app:9096145a src/tree-manager.ts setLastExportId (sharedExportIds, SHARED_EXPORT_IDS_KEPT 50), findTreeBySharedExportId · 84c91a83 src/merge/matching.ts matchSharedTree (isPlaceholder, gendersCompatible, MERGED_BEFORE_SCORE), strings.ts merge.matchReasons.shared_tree · 0001db69 src/share.ts replyProtectedIds (privacy ≠ full, livingPersonIds), share-baselines getBaselinePrivacy · 7aeea9b2, 51dce35c src/share-diff.ts heldBack, src/ui/share-ui.ts replyProtection, strings.ts shareDiff.sectionHeldBack, heldBackNote, changedFields, mergeWizard.heldBackLabel, heldBackItem · CHANGELOG.cs.md 3.38.0 · dirigent:prace/1210-app-ux-opravy C4, C5, C8, C9 -->
 

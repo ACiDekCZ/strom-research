@@ -503,7 +503,7 @@ internet. Každé zařízení má vlastní klíč a vše mezi ním a počítače
 Zařízení dostane strom od výzkumu, a s ním i to, co dřív zůstávalo jen v aplikaci na počítači. Po otevření stromu
 je na zařízení jako na počítači:
 
-- seznamy osob v **Více → Seznamy osob** ([A11](A11-lists-of-people.md));
+- seznamy osob v **Více → Seznamy** ([A11](A11-lists-of-people.md));
 - uložené pohledy tabulky v nabídce **Pohled** ([A6.7.7](A6-views.md#A6.7.7));
 - portrét vyříznutý z fotky: **Celá fotka** ukáže originál a **Upravit výřez** výřez změní
   ([A12.3](A12-portrait-and-couple-photo.md#A12.3));

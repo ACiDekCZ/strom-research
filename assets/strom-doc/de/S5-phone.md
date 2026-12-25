@@ -574,7 +574,7 @@ Computer ist verschlüsselt.
 Ein Gerät bekommt den Stammbaum von der Forschung und mit ihm auch das, was früher nur in der App auf dem Computer
 blieb. Nach dem Öffnen des Stammbaums ist auf dem Gerät wie auf dem Computer:
 
-- Personenlisten unter **Mehr → Personenlisten** ([A11](A11-lists-of-people.md));
+- Personenlisten unter **Mehr → Listen** ([A11](A11-lists-of-people.md));
 - gespeicherte Tabellenansichten im Menü **Ansicht** ([A6.7.7](A6-views.md#A6.7.7));
 - ein aus einem Foto ausgeschnittenes Porträt: **Ganzes Foto** zeigt das Original, und **Ausschnitt bearbeiten**
   ändert den Ausschnitt ([A12.3](A12-portrait-and-couple-photo.md#A12.3));

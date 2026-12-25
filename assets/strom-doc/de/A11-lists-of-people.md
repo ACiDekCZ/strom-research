@@ -34,7 +34,7 @@ automatische Liste ist eine gespeicherte Regel: ihre Personen werden jedes Mal n
 - Ab App 3.32.0 kann eine feste wie eine automatische Liste auf einer eigenen Regel aus Bedingungen stehen
   ([A11.2.4](#A11.2.4)), und eine feste Liste mit Regel lässt sich wieder automatisch machen (**Nach Regel aktuell
   halten**, [A11.2.2](#A11.2.2)).
-- **Bedienung:** **Aktionen → Personenlisten…** ([A11.3](#A11.3)).
+- **Bedienung:** **Aktionen → Listen…** ([A11.3](#A11.3)).
 - **Gilt seit:** App 3.30.0; 3.32.0: eigene Regel, **Nach Regel aktuell halten**
 
 <!-- zdroj: app:src/person-lists.ts listKind (dynamic → auto, checklist → work), listPersonIds (bez zástupných osob) · src/person-lists-data.ts foldListName, isListNameTaken, suggestListName · src/data.ts:2130 listsReadOnly (isReadOnly || isTreeLocked; isTreeLocked: sledovaný strom liveTreeId, isNewerData, isLocked) · src/ui/person-list-add.ts personListMenuRows (zamčená osoba ano, app:60265541) · strings.ts lists.kind.*, badge.*, rule.key, rule.origin, autoInfo, save.dup, readOnly · ZADANI_DEV §1, §16c, Q1 -->
@@ -72,7 +72,7 @@ automatische jedes Mal.
   eigener Regel öffnet gleich das Zusammensetzen.
 - Ab App 3.32.0 haben **Vorfahren einer Person** und **Nachkommen einer Person** den Link **Mehr Möglichkeiten:
   Familie einer Person…**: eine eigene Regel mit einer Bedingung **Familie einer Person** ([A11.2.6](#A11.2.6)).
-- **Bedienung:** **Personenlisten → Neue Liste…** → **Nach**, **Aktuell halten**, **Erstellen**; bei einer Liste
+- **Bedienung:** **Listen → Neue Liste…** → **Nach**, **Aktuell halten**, **Erstellen**; bei einer Liste
   **Regel bearbeiten…**. Danach öffnet sich die Verwaltung mit der neuen Liste und die Meldung „Liste „{Name}“
   gespeichert.“ Ab App 3.32.0 steht rechts in der Zeile **Nach** auch **Mit Vorlage beginnen ▾**
   ([A11.2.10](#A11.2.10)).
@@ -448,7 +448,7 @@ eine eigene Regel verweist, bleibt die Regel bestehen und der Verweis erscheint 
 <a id="A11.3"></a>
 ## A11.3 Listen verwalten: Personenlisten
 
-Alle Listen des Stammbaums sind an einem Ort, im Dialog **Personenlisten**: links die Übersicht, rechts die gewählte
+Alle Listen des Stammbaums sind an einem Ort, im Dialog **Listen**: links die Übersicht, rechts die gewählte
 Liste.
 
 - **Übersicht:** jede Liste mit dem Symbol der Art, dem Namen, der Zahl der Personen und einer Zeile unter dem Namen
@@ -494,19 +494,20 @@ Liste.
     Löschen haben einen Eintrag im Änderungsverlauf;
   - in einem weiteren Fenster der App ([A6.8](A6-views.md#A6.8)) wird eine Änderung einer Liste über das Hauptfenster
     gespeichert.
-- **Bedienung:** **Aktionen → Personenlisten…**; auf dem Telefon **Mehr → Personenlisten**; in der Tabelle
+- **Bedienung:** **Aktionen → Listen…**; auf dem Telefon **Mehr → Listen**; in der Tabelle
   **Umfang ▾ → Listen verwalten…**. Tasten in der Übersicht: ↑ ↓ Auswahl, Enter umbenennen, Entf löschen, Esc
   schließt den Dialog. Auf dem Telefon wechseln sich Übersicht und Liste auf dem ganzen Bildschirm ab (‹ **Zurück zu
   den Listen**), **⋯** ist ein Panel von unten.
 - **Ab App 3.39.0:** das Detail hat den Abschnitt **Hinweisen** ([A11.11](#A11.11)); eine Liste mit Auftrag für den
   Agenten hat unter dem Namen den Block **Auftrag** und in **⋯** **Dem Agenten übergeben…** oder **Auftrag
   bearbeiten…** ([A11.12](#A11.12)).
-- **App neuer als 3.41.0:** das Fenster heißt **Listen** (die Menüzeile weiter **Personenlisten…**) und enthält auch
-  Listen von Häusern und Materialien. Der Umschalter **Alle** / **Personen** / **Häuser** / **Materialien** erscheint,
+- **App neuer als 3.41.0:** Fenster und Menüzeile heißen **Listen** (bis 3.41.0 Personenlisten), und das Fenster
+  enthält auch Listen von Häusern und Materialien. Der Umschalter **Alle** / **Personen** / **Häuser** / **Materialien** erscheint,
   wenn der Stammbaum eine Liste anderer Art hat ([A11.13](#A11.13)).
 - **Gilt seit:** App 3.30.0; 3.32.0: Regel in Worten, Herkunft der Liste, **Bedingung hinzufügen…**, Frage vor dem
   Löschen einer Liste, die eine andere Liste verwendet
 
+<!-- zdroj: app:79039ce6 strings.ts manage, selection.secLists -->
 <!-- zdroj: app:src/ui/person-lists-ui.ts (OVERLAY_ID person-lists-modal, SEARCH_FROM 9, LIST_DETAIL_ROWS 200, NARROW_QUERY, přejmenování klik/✎/F2, klávesy ↑↓ Enter Delete) · src/ui/person-list-hooks.ts listMenu (freezeAndChecklistRows, exportRows) · src/data.ts duplicatePersonList (structuredClone, suggestPersonListName), deletePersonList (Vrátit), storePersonList audit (personList.save, :2224 přejmenování, :2254 personList.delete, :2330 zmrazení) · index.html #actions-lists-row · src/ui/bottom-sheet.ts řádek Seznamy osob v listu Více · strings.ts menu.lists, lists.title, search, byName, byChange, changed, left, people, remove, addPerson, openTable, menu.*, large, back, toast.deleted, undo.*, audit.* · app:4acf7a09, 3dc8e709 · ZADANI_DEV §2, §16 (okna 079: WindowEditSink) · 3.31.0 Na mapě: src/ui/person-lists-ui.ts (tlačítko pl-onmap v detailu, ⋯ řádek map za open), src/ui/person-list-hooks.ts showOnMap, src/windows/window-show-on-map.ts, strings.ts lists.onMap, onMapTitle, table.onMapNoMain (app:2a578474, 39020cf1, ZADANI_DEV_vyber-osob §6) · 3.32.0: src/ui/person-lists-ui.ts (pl-rule-t s title, pl-rule-whole: edit-rule nebo whole-rule ve stromu jen ke čtení, listOriginText, add-condition, deletePersonList s listUsedBy: 3 jména a more, showConfirm danger s note), src/person-list-rules.ts customLabel (·, a zároveň / nebo, kromě na konci), src/person-lists.ts listRuleLabel, src/ui/person-list-hooks.ts freezeAndChecklistRows · strings.ts lists.wholeRule, origin.*, addCondition, deleteTitle, deletePeople, deleteUsedBy, deleteUsedNote · app:c76a8954, 5959ed63 · spec 136 K1.4, K1.7 · app:e70b5542 -->
 
 <a id="A11.3.1"></a>
@@ -751,7 +752,7 @@ dasselbe; sie unterscheiden sich nur darin, wo sie erscheinen.
   ist ein Schritt **Rückgängig**.
 - **Grenzen:** in einem schreibgeschützten Stammbaum ([A11.1](#A11.1)) steht im Detail statt des Schalters die
   Zusammenfassung **Weist hin**, die Notizen nur als Text.
-- **Bedienung:** **Personenlisten** → Detail der Liste → Schalter **Hinweisen**; aus dem Menü der Person
+- **Bedienung:** **Listen** → Detail der Liste → Schalter **Hinweisen**; aus dem Menü der Person
   **Hinweisen…** ([A11.11.2](#A11.11.2)).
 - **Gilt seit:** App 3.39.0
 
@@ -789,14 +790,14 @@ er erscheint.
 ### A11.11.2 Hinweisen… im Menü der Person
 
 **Hinweisen…** im Menü der Person fügt die Person einer Liste mit Hinweis hinzu, mit einer Notiz zur Person, ohne
-den Weg über die Personenlisten.
+den Weg über das Fenster Listen.
 
 - Das Fenster **Auf eine Person hinweisen** bietet die festen Listen mit eingeschaltetem Hinweis an (Symbol, Name,
   Anzahl der Personen und **für Beschenkte** oder **Arbeitshinweis**; bei einer Liste, in der die Person schon ist,
   „schon in der Liste“). Darunter **Notiz zur Person (optional)**.
 - **+ Neuer Hinweis…:** Symbol, **Name der Liste** (nach dem Symbol vorausgefüllt), **Wo** (**Karte im Baum**,
   **Tabelle**, **Für Beschenkte**) und die Notiz zur Person; **Erstellen und hinweisen** legt eine feste Liste mit
-  Hinweis an. Die Notiz der Liste und weitere Optionen lassen sich in den Personenlisten ergänzen.
+  Hinweis an. Die Notiz der Liste und weitere Optionen lassen sich im Fenster Listen ergänzen.
 - Eine Person, die schon in der Liste ist: ein Feld mit ihrer bisherigen Notiz, **Speichern** und **Aus dem Hinweis
   entfernen** (entfernt die Person aus der Liste).
 - Jede Aktion ist ein Schritt **Rückgängig** mit Meldung („{Person}: Hinweis in der Liste {Liste}“).
@@ -943,7 +944,7 @@ passt, jede mit Grund und Quelle. Die Liste lässt sich danach weiter von Hand b
   einen Agenten wartet), der Computer mit der Forschung und ein Stammbaum, der sich ändern lässt. Mit einer älteren
   Forschung wird die Aktion nicht angeboten. Läuft die Forschung nicht, ist sie grau angeboten: „Eine Liste vom
   Agenten lässt sich anfordern, wenn die Forschung läuft.“
-- **Bedienung:** **Personenlisten** → **Neue Liste…** → **Auftrag für den Agenten**; ⋯ einer festen Liste → **Dem
+- **Bedienung:** **Listen** → **Neue Liste…** → **Auftrag für den Agenten**; ⋯ einer festen Liste → **Dem
   Agenten übergeben…** (eine Liste mit Auftrag: **Auftrag bearbeiten…**); Terminal `strom list`.
 - **Gilt seit:** App 3.39.0, Forschung 1.44.0
 
@@ -962,7 +963,7 @@ Personen nach einer Beschreibung“).
   **Hinweisen** mit Symbol und Optionen einschalten ([A11.11](#A11.11)), so ist die Liste sofort fürs Geschenk bereit.
 - **Liste erstellen** stellt die Aufgabe: „Aufgabe gestellt. Die Liste „{Name}“ entsteht, wenn der Agent sie
   bearbeitet hat.“ Die Aufgabe steht in der Warteschlange der Forschung an erster Stelle. Bis dahin steht die Liste
-  in der Übersicht der Personenlisten mit dem Zustand **wartet in der Warteschlange** oder **der Agent arbeitet**:
+  in der Übersicht des Fensters Listen mit dem Zustand **wartet in der Warteschlange** oder **der Agent arbeitet**:
   „Die Liste entsteht, wenn der Agent sie bearbeitet hat; sie kommt mit dem nächsten Abgleich des Stammbaums. Bis
   dahin kennt sie nur diese App.“
 - In der **Warteschlange** der Forschung hat die Aufgabe die Zeile „Liste „{Name}“: {Auftrag}“ mit **Liste
@@ -977,7 +978,7 @@ Personen nach einer Beschreibung“).
 - **Grenzen:** die Aufgabe stellt nur der Computer mit der Forschung; auf einem Gerät ([S5](S5-phone.md)) lässt sich
   der Auftrag nur bearbeiten („Ergänzen geht am Computer mit der Forschung.“). Der Agent ergänzt nur eine feste
   Liste.
-- **Bedienung:** **Personenlisten** → **Neue Liste…** → **Auftrag für den Agenten** → **Liste erstellen**; ⋯ einer
+- **Bedienung:** **Listen** → **Neue Liste…** → **Auftrag für den Agenten** → **Liste erstellen**; ⋯ einer
   Liste → **Dem Agenten übergeben…** / **Auftrag bearbeiten…** (**Nur speichern**, **Speichern und ergänzen**);
   Terminal `strom list task`.
 - **Gilt seit:** App 3.39.0, Forschung 1.44.0
@@ -997,8 +998,8 @@ Personen, die der Agent hinzugefügt hat, sind Vorschläge: im Detail der Liste 
 - Das Detail zeigt den **Auftrag** (zwei Zeilen, **Ganzer Auftrag ›**) und „Gestellt am {Datum} · Agent zuletzt
   {Datum}“.
 - Hat der Agent niemanden gefunden: „Der Agent hat noch niemanden gefunden, auf den der Auftrag passt.“
-- **Grenzen:** der Grund hat höchstens 300 Zeichen samt den Namen der Quellen, höchstens 5 Quellen. Außerhalb der
-  Personenlisten erscheint das Zeichen **KI** nicht. Das Geschenk, **An Verwandte senden** und Ausgaben, die Lebende
+- **Grenzen:** der Grund hat höchstens 300 Zeichen samt den Namen der Quellen, höchstens 5 Quellen. Außerhalb des
+  Fensters Listen erscheint das Zeichen **KI** nicht. Das Geschenk, **An Verwandte senden** und Ausgaben, die Lebende
   schützen, tragen die Liste ohne Auftrag und ohne Vorschläge, als fertige feste Liste; die Sicherung behält beides.
 - **Bedienung:** Detail der Liste: **✓ Bestätigen**, **Zu prüfen n**, **Alle bestätigen (n)**; Terminal
   `strom list show`.
@@ -1088,7 +1089,7 @@ ist immer fest: Regel, Abhaken und Auftrag für den Agenten hat sie nicht.
     hinzu. Bearbeitet werden sie nur in der App.
 - **Diashow** im Detail einer Liste von Personen, Häusern oder Materialien (auf dem Telefon unter ⋯) öffnet die
   Diashow in der Reihenfolge der Liste ([A6.9](A6-views.md#A6.9)).
-- **Bedienung:** **Aktionen → Personenlisten…**. **Zur Liste…**: ⋯ eines Hauses im Fenster **Häuser**, Kachel der
+- **Bedienung:** **Aktionen → Listen…**. **Zur Liste…**: ⋯ eines Hauses im Fenster **Häuser**, Kachel der
   Galerie und ⋯ der Hausseite, **Tabelle › Häuser** (auch mehrere ausgewählte); im Fenster **Materialien** die
   Auswahlleiste, ⋯ der Datei und der Betrachter. Liste von Materialien: **In Materialien öffnen** oder der Filter
   **Liste**.

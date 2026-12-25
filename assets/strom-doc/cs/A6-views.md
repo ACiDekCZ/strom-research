@@ -1544,10 +1544,10 @@ a na telefonu v listu **Více**.
   5. oddíl **Předci a potomci**: „Předci: {ústřední osoba}“ a „Potomci: {ústřední osoba}“ s počty, v záhlaví **Jiná
      osoba…**;
   6. oddíl **Linie výzkumu**, jen ve stromu s liniemi;
-  7. oddíl **Seznamy osob**: seznamy podle jména s ikonou druhu, druhem (u automatického s pravidlem, u pracovního
+  7. oddíl **Seznamy**: seznamy podle jména s ikonou druhu, druhem (u automatického s pravidlem, u pracovního
      „zbývá a z b“) a počtem; bez seznamů „Strom zatím nemá seznamy.“;
   8. **Uložit výběr jako seznam…** (výběr, který není seznam; ne ve stromu jen ke čtení) otevře nový seznam
-     s pravidlem výběru ([A11.6](A11-lists-of-people.md#A11.6)); **Seznamy osob…** otevře správu seznamů.
+     s pravidlem výběru ([A11.6](A11-lists-of-people.md#A11.6)); **Seznamy…** otevře správu seznamů.
 - **Hledání** prochází rody (i tvary jména), linie, seznamy a osoby, bez ohledu na diakritiku. Nalezené osoby (nejvýš 5,
   s roky a místem) jsou v oddílu **Osoby** s řádky „Předci: …“ a „Potomci: …“.
 - **Nabídka osoby:** **Vybrat ›** nabídne rody osoby (rodný první, pak rody, do kterých se přivdala nebo přiženila,
@@ -2560,7 +2560,7 @@ seznamu; filtr, hledání a čipy pak platí uvnitř něj.
   znamená všechny řádky rozsahu.
 - **Hranice:** strom bez seznamů má v **Rozsah** jen **Celý strom** a **Spravovat seznamy…**; ve stromu jen ke čtení
   není ani **Spravovat seznamy…**, ani **Hotovo** a **Odebrat ze seznamu** jako úpravy.
-- **Ovládání:** **Rozsah ▾** v liště tabulky: **Celý strom**, **Seznamy osob** (ikona druhu, počet osob, ✓ u zvoleného),
+- **Ovládání:** **Rozsah ▾** v liště tabulky: **Celý strom**, **Seznamy** (ikona druhu, počet osob, ✓ u zvoleného),
   **Spravovat seznamy…**. Na počítači zůstane první řádek lišty jeden: kde je místa málo, nápis **Rozsah** se
   skryje a celý strom je jen značka. Na telefonu **⋯ → Rozsah ›**. Ze seznamu: **Otevřít v Tabulce**
   ([A11.3](A11-lists-of-people.md#A11.3)).
@@ -2911,9 +2911,12 @@ setkání. Strom ani seznamy se jím nemění; po konci je pohled i ústřední 
 | **Průlet po domech (TV)** | okno **Domy** **Promítat** (zobrazené domy); **Tabulka › Domy** se dvěma a více vybranými řádky: stavový řádek nebo pravé tlačítko; seznam domů **Promítat** |
 | **Promítání fotek (TV)** | okno **Materiály** **Promítat** (zobrazené soubory) nebo totéž v liště výběru (vybrané); seznam materiálů **Promítat** |
 
-- **Co promítat** u osob: **Rod**, **Předci osoby**, **Potomci osoby**, **Osoby na obrazovce** nebo **Seznam**; osoby,
-  které jsou v seznamu jen navržené, se nepromítají. U domů a fotek zobrazené či vybrané položky, nebo **Seznam**.
+- **Co promítat** u osob: **Rod**, **Předci osoby**, **Potomci osoby**, **Osoby na obrazovce** nebo **Seznam**. U domů
+  a fotek zobrazené či vybrané položky, nebo **Seznam**.
   Pod volbou stojí, kolik položek průlet má, kolik z nich je žijících, kolik se přeskočí a kolik minut bude trvat.
+- **Seznam** v průletu z nabídky **Akce** a z nabídky osoby nabízí seznamy všech druhů ve skupinách **Osoby**,
+  **Domy**, **Fotky a soubory**. Volba seznamu domů nebo fotek přepne dialog na průlet toho druhu i s jeho volbami.
+- **Osoby, které do seznamu navrhl agent,** se počítají a promítají stejně jako potvrzené.
 - **Pořadí:** rod po generacích od nejstarší; předci od osoby dozadu; potomci od osoby dolů, sourozenci podle narození;
   osoby na obrazovce od nejstarší; seznam ve svém pořadí. Každá osoba je v průletu jednou.
 - **Posun:** **Automaticky** (výchozí), nebo **Na klik**: další kliknutím, mezerníkem, šipkou nebo ovladačem
@@ -2925,13 +2928,15 @@ setkání. Strom ani seznamy se jím nemění; po konci je pohled i ústřední 
   | Zastávka | Výchozí | Na zapnutí |
   |---|---|---|
   | osoba | **Roky a místa**, **Povolání**, **Partner a děti**, **Příběh** | **Příbuznost**, **Dům**, **Mapa narození**, **Další fotky**, **Zápis z matriky**, **Časový pás** |
-  | dům | **Kdo tu žil**, **Období** | **Kdo se tu narodil**, **Starší čísla** |
+  | dům | **Kdo tu žil**, **Období** | **Kdo se tu narodil**, **Starší čísla**, **Příběh domu** |
   | fotka | **Datum** | **Jména u tváří**, **Přiblížení na tváře**, **Stáří osob**, **Dům**, **Předěly s rokem** (jen u fotek řazených podle data) |
 
   Jméno a portrét má osoba vždy. Z doplňků **Další fotky**, **Mapa narození**, **Dům**, **Zápis z matriky** a **Časový
   pás** ukáže zastávka nejvýš jeden, v tomto pořadí. **Úvodní snímek** s názvem průletu je zapnutý.
 - **Příběh** jsou nejvýš dvě první věty vyprávění osoby, schváleného i neschváleného, bez označení. Čeká-li vedle
   schváleného vyprávění nová verze, ukáže se schválené. Osoba bez vyprávění má větu sestavenou z údajů.
+- **Příběh domu** se načte z běžícího výzkumu, i když stránka domu ještě nebyla otevřená; volba se v dialogu objeví, až
+  je načtený. Průlet na příběhy nečeká a bez běžícího výzkumu jde bez nich.
 - **Co se neukáže nikdy:** citace, signatury, čísla výzkumu, hypotézy, poznámky a jména souborů. Údaj označený jako
   vodítko nebo jen možný se vynechá. Jméno u tváře má jen rámeček, který potvrdil člověk.
 - **Žijící osoby:**
@@ -2970,4 +2975,5 @@ setkání. Strom ani seznamy se jím nemění; po konci je pohled i ústřední 
 - **Platí od:** aplikace novější než 3.41.0. Do 3.41.0 šel **Průlet stromem (TV)** jen po osobách na obrazovce, bez
   dialogu a bez voleb.
 
+<!-- zdroj: app:79039ce6 src/slideshow-items.ts, src/ui/slideshow-dialog.ts (listGroups všech druhů, navržené osoby se počítají), src/ui/slideshow-houses.ts readHousesAhead, src/slideshow-stop.ts houseStory · strings.ts slideshow.* -->
 <!-- zdroj: app:6b4f2dde, b62ffe69, c4d391d0, 34abb282, ab430142, 96d8af29, a5266d52, fe8ef202, da1880a3, f4226817, 8d5eb18e, 4c4d3539, 7a1e4444, 9afd6fa0, 0fc7cda0, 56a57c93 src/slideshow-items.ts (pořadí), src/slideshow-stop.ts (SLIDESHOW_DETAILS, SLIDESHOW_DEFAULT_DETAILS, storyLine, isTold, personStop extra, registerEntry), src/slideshow-tempo.ts, src/slideshow-prefs.ts (strom.slideshow.v1), src/slideshow-map.ts, src/ui/slideshow.ts slideshowKey, onSlideshowClick, src/ui/slideshow-dialog.ts, slideshow-files.ts, slideshow-houses.ts · strings.ts slideshow.* · SPEC.md 1225-app-056-* · dirigent:spec/056 -->

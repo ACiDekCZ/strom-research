@@ -443,9 +443,12 @@ model, nigdy szybki ani tani odczyt.
 - **Dlaczego:** zmniejszony cały skan wystarczy do odnalezienia wpisu za połowę tokenów, ale nie do czytania. Każdy
   widok zostaje w kontekście, który go otworzył. Patrzeć na tak mało pikseli, ile potrzebuje pytanie.
 - **Obsługa:** terminal: `strom media view B…:57 --grid`, `strom media view B…:57 --crop 0.05,0.40,0.45,0.18`.
+- **Badanie nowsze niż 1.46.0:** powyżej 2 GB widoki są porządkowane także podczas pracy agenta, od najdłużej
+  nieużywanych; widok użyty w ostatnich 3 godzinach zostaje. Usunięty widok to samo polecenie utworzy ponownie.
 - **Obowiązuje od:** badanie 1.0.0 (widoki, `--grid`, `--crop`, `--contrast`, `--rotate`); rozmiary 1400/1568/2000 px,
   `--split`, limity na wywołanie i mniej więcej 30 widoków 1.14.0
 
+<!-- zdroj: research:269d71dc úklid .strom/views (při práci agenta nad 2 GB a 3 h bez použití) · assets/method -->
 <!-- zdroj: research:assets/method/reading.md:3-8, :18-50, :86-88 · src/commands/media.ts:239-241 VIEW_MAX_IMAGES, VIEW_MAX_VIEWS, :934-967 · src/agents/images.ts:14-18 OVERVIEW_MAX · src/agents/profiles.ts:43 DEFAULT_READING_NUMBERS viewsStop · src/commands/sources.ts:612-618 recordset calibrate -->
 
 <a id="R8.5.1"></a>

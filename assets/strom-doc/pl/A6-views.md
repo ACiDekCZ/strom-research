@@ -1664,10 +1664,10 @@ mapy i na telefonie w arkuszu **Więcej**.
   5. sekcja **Przodkowie i potomkowie**: „Przodkowie: {osoba w centrum}” i „Potomkowie: {osoba w centrum}” z liczbami,
      w nagłówku **Inna osoba…**;
   6. sekcja **Linie badań**, tylko w drzewie z liniami;
-  7. sekcja **Listy osób**: listy według nazwy z ikoną rodzaju, rodzajem (przy automatycznej z regułą, przy roboczej
+  7. sekcja **Listy**: listy według nazwy z ikoną rodzaju, rodzajem (przy automatycznej z regułą, przy roboczej
      „zostało a z b”) i liczbą; bez list „Drzewo nie ma jeszcze list.”;
   8. **Zapisz wybór jako listę…** (wybór, który nie jest listą; nie w drzewie tylko do odczytu) otwiera nową listę
-     z regułą wyboru ([A11.6](A11-lists-of-people.md#A11.6)); **Listy osób…** otwiera zarządzanie listami.
+     z regułą wyboru ([A11.6](A11-lists-of-people.md#A11.6)); **Listy…** otwiera zarządzanie listami.
 - **Wyszukiwanie** przechodzi przez rody (także formy nazwiska), linie, listy i osoby, bez względu na znaki
   diakrytyczne. Znalezione osoby (najwyżej 5, z latami i miejscem) są w sekcji **Osoby** z wierszami „Przodkowie: …”
   i „Potomkowie: …”.
@@ -2738,7 +2738,7 @@ listy; filtr, wyszukiwanie i chipy obowiązują wtedy w jego obrębie.
   bez filtru** znaczy wszystkie wiersze zakresu.
 - **Granice:** drzewo bez list ma w **Zakres** tylko **Całe drzewo** i **Zarządzaj listami…**; w drzewie tylko do
   odczytu nie ma ani **Zarządzaj listami…**, ani **Gotowe** i **Usuń z listy** jako edycji.
-- **Obsługa:** **Zakres ▾** na pasku tabeli: **Całe drzewo**, **Listy osób** (ikona rodzaju, liczba osób, ✓ przy
+- **Obsługa:** **Zakres ▾** na pasku tabeli: **Całe drzewo**, **Listy** (ikona rodzaju, liczba osób, ✓ przy
   wybranej), **Zarządzaj listami…**. Na komputerze pierwszy rząd paska zostaje jeden: gdzie jest mało miejsca, napis
   **Zakres** się ukrywa, a całe drzewo jest tylko znakiem. Na telefonie **⋯ → Zakres ›**. Z listy: **Otwórz w tabeli**
   ([A11.3](A11-lists-of-people.md#A11.3)).
@@ -3113,10 +3113,13 @@ podczas spotkania rodzinnego. Drzewa ani list nie zmienia; po zakończeniu widok
 | **Przelot po domach (TV)** | okno **Domy** **Pokaz slajdów** (wyświetlone domy); **Tabela › Domy** z dwoma lub więcej zaznaczonymi wierszami: pasek stanu albo prawy przycisk; lista domów **Pokaz slajdów** |
 | **Pokaz zdjęć (TV)** | okno **Materiały** **Pokaz slajdów** (wyświetlone pliki) albo to samo na pasku zaznaczenia (zaznaczone); lista materiałów **Pokaz slajdów** |
 
-- **Co pokazać** przy osobach: ród, przodkowie lub potomkowie osoby, **Osoby na ekranie** albo **Lista**; osoby na
-  liście tylko proponowane nie są pokazywane. Przy domach i zdjęciach pozycje wyświetlone lub zaznaczone, albo
+- **Co pokazać** przy osobach: ród, przodkowie lub potomkowie osoby, **Osoby na ekranie** albo **Lista**. Przy
+  domach i zdjęciach pozycje wyświetlone lub zaznaczone, albo
   **Lista**. Pod wyborem widać, ile pozycji ma pokaz, ile z nich to osoby żyjące, ile zostanie pominiętych i ile minut
   potrwa.
+- **Lista** w pokazie z menu **Akcje** i z menu osoby proponuje listy wszystkich rodzajów w grupach **Osoby**, **Domy**,
+  **Zdjęcia i pliki**. Wybór listy domów lub zdjęć przełącza okno na pokaz tego rodzaju, z jego własnymi opcjami.
+- **Osoby, które do listy zaproponował agent,** są liczone i pokazywane tak samo jak potwierdzone.
 - **Kolejność:** ród według pokoleń od najstarszego; przodkowie od osoby wstecz; potomkowie od osoby w dół, rodzeństwo
   według urodzenia; osoby na ekranie od najstarszej; lista we własnej kolejności. Każda osoba jest w pokazie raz.
 - **Przechodzenie:** **Automatycznie** (domyślnie) albo **Po kliknięciu**: dalej kliknięciem, spacją, strzałką lub
@@ -3129,7 +3132,7 @@ podczas spotkania rodzinnego. Drzewa ani list nie zmienia; po zakończeniu widok
   | Przystanek | Domyślnie | Do włączenia |
   |---|---|---|
   | osoba | **Lata i miejsca**, **Zawód**, **Partner i dzieci**, **Historia** | **Pokrewieństwo**, **Dom**, **Mapa miejsca urodzenia**, **Więcej zdjęć**, **Wpis z księgi metrykalnej**, **Oś czasu** |
-  | dom | **Kto tu mieszkał**, **Okres** | **Kto się tu urodził**, **Wcześniejsze numery** |
+  | dom | **Kto tu mieszkał**, **Okres** | **Kto się tu urodził**, **Wcześniejsze numery**, **Historia domu** |
   | zdjęcie | **Data** | **Imiona przy twarzach**, **Zbliżenie na twarze**, **Wiek osób**, **Dom**, **Plansze z rokiem** (tylko przy zdjęciach ułożonych według daty) |
 
   Imię i nazwisko oraz portret osoba ma zawsze. Z dodatków **Więcej zdjęć**, **Mapa miejsca urodzenia**, **Dom**,
@@ -3137,6 +3140,9 @@ podczas spotkania rodzinnego. Drzewa ani list nie zmienia; po zakończeniu widok
   początkowa** z nazwą pokazu jest włączona.
 - **Historia** to najwyżej dwa pierwsze zdania opowieści osoby, zatwierdzonej lub nie, bez oznaczenia. Gdy obok
   zatwierdzonej opowieści czeka nowa wersja, widać zatwierdzoną. Osoba bez opowieści ma zdanie ułożone z danych.
+- **Historia domu** jest odczytywana z działającego badania, nawet gdy strona domu nie była jeszcze otwarta; opcja
+  pojawia się w oknie, gdy historia jest odczytana. Pokaz nie czeka na historie, a gdy badanie nie działa, idzie bez
+  nich.
 - **Czego nie widać nigdy:** cytatów, sygnatur, numerów badania, hipotez, notatek i nazw plików. Dana oznaczona jako
   trop lub tylko możliwa jest pomijana. Imię przy twarzy daje tylko ramka potwierdzona przez człowieka.
 - **Osoby żyjące:**
@@ -3177,4 +3183,5 @@ podczas spotkania rodzinnego. Drzewa ani list nie zmienia; po zakończeniu widok
 - **Obowiązuje od:** aplikacja nowsza niż 3.41.0. Do 3.41.0 pokaz szedł tylko po osobach na ekranie, bez okna i bez
   opcji.
 
+<!-- zdroj: app:79039ce6 src/slideshow-items.ts, src/ui/slideshow-dialog.ts (listGroups všech druhů, navržené osoby se počítají), src/ui/slideshow-houses.ts readHousesAhead, src/slideshow-stop.ts houseStory · strings.ts slideshow.* -->
 <!-- zdroj: app:6b4f2dde, b62ffe69, c4d391d0, 34abb282, ab430142, 96d8af29, a5266d52, fe8ef202, da1880a3, f4226817, 8d5eb18e, 4c4d3539, 7a1e4444, 9afd6fa0, 0fc7cda0, 56a57c93 src/slideshow-items.ts (pořadí), src/slideshow-stop.ts (SLIDESHOW_DETAILS, SLIDESHOW_DEFAULT_DETAILS, storyLine, isTold, personStop extra, registerEntry), src/slideshow-tempo.ts, src/slideshow-prefs.ts (strom.slideshow.v1), src/slideshow-map.ts, src/ui/slideshow.ts slideshowKey, onSlideshowClick, src/ui/slideshow-dialog.ts, slideshow-files.ts, slideshow-houses.ts · strings.ts slideshow.* · SPEC.md 1225-app-056-* · dirigent:spec/056 -->

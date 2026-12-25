@@ -523,7 +523,7 @@ Stammbaum**, **Direkte Linie**, **In der Ansicht**.
     sagt die Filterliste „Gesucht wird nur in der direkten Linie: Jan Horák.“;
   - ein Bereich, den die Auswahl nicht anbieten kann, erscheint nicht, und gesucht wird im ganzen Stammbaum:
     **Direkte Linie** ohne Person, **In der Ansicht** ohne Ansicht hinter dem Dialog (ein anderer Dialog, eine
-    Personenseite, das Fenster Personenlisten oder Materialien verdeckt sie) und bei einer Ansicht, die den ganzen
+    Personenseite, das Fenster Listen oder Materialien verdeckt sie) und bei einer Ansicht, die den ganzen
     Stammbaum zeigt (Zeitleiste mit dem ganzen Stammbaum);
   - wenn im eingegrenzten Bereich niemand ist, sagt das Ergebnis „In der direkten Linie niemand. Im ganzen Stammbaum
     3 Treffer.“ (oder „In der Ansicht niemand. …“) mit dem Link **Im ganzen Stammbaum suchen**; Enter sucht dort;

@@ -464,9 +464,13 @@ sich das stärkste Modell, nie ein schnelles oder billiges Lesen.
 - **Warum:** ein verkleinertes ganzes Bild reicht zum Finden des Eintrags für die Hälfte der Tokens, aber nicht zum
   Lesen. Jede Ansicht bleibt im Kontext, der sie geöffnet hat. Auf so wenige Pixel sehen, wie die Frage braucht.
 - **Bedienung:** Terminal: `strom media view B…:57 --grid`, `strom media view B…:57 --crop 0.05,0.40,0.45,0.18`.
+- **Forschung neuer als 1.46.0:** über 2 GB werden die Ansichten auch während der Arbeit des Agenten aufgeräumt, die am
+  längsten unbenutzten zuerst; eine in den letzten 3 Stunden benutzte bleibt. Eine gelöschte Ansicht erstellt derselbe
+  Befehl neu.
 - **Gilt seit:** Forschung 1.0.0 (Ansichten, `--grid`, `--crop`, `--contrast`, `--rotate`); Größen 1400/1568/2000 px,
   `--split`, Limits je Aufruf und etwa 30 Ansichten 1.14.0
 
+<!-- zdroj: research:269d71dc úklid .strom/views (při práci agenta nad 2 GB a 3 h bez použití) · assets/method -->
 <!-- zdroj: research:assets/method/reading.md:3-8, :18-50, :86-88 · src/commands/media.ts:239-241 VIEW_MAX_IMAGES, VIEW_MAX_VIEWS, :934-967 · src/agents/images.ts:14-18 OVERVIEW_MAX · src/agents/profiles.ts:43 DEFAULT_READING_NUMBERS viewsStop · src/commands/sources.ts:612-618 recordset calibrate -->
 
 <a id="R8.5.1"></a>

@@ -221,7 +221,16 @@ vrátit.
   uloženého po částech, ho uloží zase vcelku, aby ho otevřela i starší verze v tomto zařízení. Potvrzení řekne
   velikost; nejdřív se uloží záloha a bez ní se nic nezapíše („… Zůstává po částech.“). Další změna v této verzi strom
   uloží zase po částech.
+- **Aplikace novější než 3.41.0 – Stavy uložené pro doplnění od příbuzných:** kopie stromu z chvíle dárku nebo sdílení
+  jsou v okně **Historie záloh** ve vlastní rozbalovací části, když strom nějakou má. U každé stojí, zda je z dárku,
+  ze sdílení, nebo ze stromu přijatého od příbuzného, komu patří, datum a velikost.
+  - Koš u řádku smaže jednu. **Smazat všechny z dárků (N)** je tam, když jsou z dárků aspoň dvě.
+  - U kopií ze starší verze není známo, zda jde o dárek, nebo sdílení; mažou se jen po jedné.
+  - Smazání nejde vrátit. Strom i vytvořené soubory zůstanou. Odpověď příbuzného půjde dál otevřít a sloučit, ale ne
+    porovnat s tím, co dostal ([A8.5.2](A8-merging-trees.md#A8.5.2)); do smazaného sdílení už nepůjde poslat jen
+    změny, pouze celý strom.
 
+<!-- zdroj: app:79039ce6 src/ui/snapshots-ui.ts (deleteKeptBaselines: gifts aspoň dva, legacy po jednom, deleteChanges), src/snapshots.ts · strings.ts snapshots.baselines -->
 <!-- zdroj 3.37.0: app:d238a71b src/tree-manager.ts (joinParts: záloha, jinak nic), strings.ts treeManager.joinParts, joinPartsHint, joinPartsTitle, joinPartsMessage, joinPartsFailed · dirigent:spec/160 U3a, 337 -->
 <!-- zdroj 3.37.0: app:6c3399f0, 7a9dece3 src/tree-parts.ts (persons 20 000, bytes 40 MB, zpět pod 15 000 a 30 MB, partSize 2000), src/tree-manager.ts backupBeforeParts (createSnapshot 'pre-migration'; selže → jeden záznam), PARTS_DATA_VERSION 29 · strings.ts snapshots pre-migration · dirigent:spec/160 U3a -->
 <!-- zdroj: app:1c9b2392 src/snapshots.ts SnapshotReason pre-import, pre-merge · src/ui/import-export.ts:818, :940 snapshotNow('pre-import') · src/data.ts:892 · src/ui/merge-ui.ts:769 · src/ui/tree-actions.ts:196 · strings.ts snapshots.menu, title, autoLabel, autoHint, inBrowser, budgetNote, createNow, restore, download · 3.27.0: app:5721b016 src/snapshots.ts SnapshotReason pre-migration, src/tree-manager.ts joinQualityOnlySourcesOf, strings.ts pre-migration · 3.32.0: app:debf50cc src/data.ts:2047 backupBeforeMerge (bez ohledu na automatické zálohy, keepFor), snapshotNow pre-import/pre-merge vždy · src/snapshots.ts planRetention (keepFor se nesmaže), retention · src/merge/write.ts:231 · strings.ts snapshots.autoHint, mergeWizard.backupLine, retentionAsk, backupFailed, vsBackup · spec 134 K0.4 · app:e2a6d712 pre-merge-undo „Před odvoláním sloučení“ (134 N5) · e4e3eeea pre-migration před odpojením kopie · 3.33.0: app:11d35186 index.html:40323 snapshots-self, src/ui/snapshots-ui.ts:76 (jen se žijícími), strings.ts privacy.selfOnly -->
