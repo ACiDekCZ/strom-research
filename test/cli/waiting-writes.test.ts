@@ -12,7 +12,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { World, hasGit, readJsonFile } from "../helpers.ts";
+import { World, hasGit, readJsonFile, until } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { history } from "../../src/core/live.ts";
 import type { Input, Media, Task } from "../../src/core/model.ts";
@@ -334,7 +334,10 @@ test("the bridge: a write of the app's waits for a send being written and is wri
     assert.ok(Date.now() - asked >= 3000, `waited ${Date.now() - asked} ms`);
     // …saying what holds the research and since when (1216), in live.log too
     assert.match(JSON.parse(busy.body).text, /^the research is busy \(the send R\S+ being written\) — ask again in a moment$/u);
-    assert.match(fs.readFileSync(path.join(w.cwd, ".strom", "live.log"), "utf8"), /POST \/…\/waiting\/T0004 → 503 · code research\.busy · the research is busy \(the send R\S+ being written\)/u);
+    // (the bridge writes the line once the answer is out: a moment after the app has it)
+    const log = () => fs.readFileSync(path.join(w.cwd, ".strom", "live.log"), "utf8");
+    const said = /POST \/…\/waiting\/T0004 → 503 · code research\.busy · the research is busy \(the send R\S+ being written\)/u;
+    await until("the line of the busy answer in live.log", () => said.test(log()), { ms: 20_000, state: log });
     assert.equal((await task(w, "T4")).sent, undefined);
     // the app gone while its write waits: nothing written for it
     const gone = http.request(`${info.url}/waiting/T0005`, { method: "POST", headers: app });
