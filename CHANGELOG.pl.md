@@ -60,7 +60,8 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   ustawieniu wszystko działa jak dotąd.
 - **Najpierw linie:** zadania poza liniami stoją w „Co czeka” po pracy nad liniami, z powodem takim jak w kolejce, i
   są liczone osobno („Czeka: 5 + 2 poza liniami”). Główną osobą drzewa jest teraz ta, do której prowadzi najwięcej
-  linii, więc linia spoza rodziny już jej nie zmienia; gdy się zmieni, strom o tym mówi.
+  linii, więc linia spoza rodziny już jej nie zmienia; gdy się zmieni, strom mówi o tym raz, z poleceniem, które
+  zachowuje nową osobę na stałe, i z poleceniem, które przywraca poprzednią.
 - **Samodzielna praca, także z aplikacji:** `strom config set run.gate off` wyłącza na stałe warunek samodzielnej
   pracy: praca uruchomiona z aplikacji Strom zaczyna się od razu, a zużycia agenta nic nie pilnuje. Ustawić to może
   tylko człowiek w terminalu; powrót: `strom config unset run.gate`. O nieustawiony warunek strom pyta jak dotąd.
@@ -78,8 +79,12 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   system nie podaje języka; most podaje aplikacji główną osobę drzewa, także gdy zmienia się ona bez zmiany drzewa;
   `strom ask` nie pyta już o zaufanie do folderu z kodem stroma: agent może go tylko czytać; wycinki skanów są
   porządkowane także podczas pracy agentów: powyżej 2 GB usuwane są te nieużywane od trzech godzin, od najstarszych, a
-  potrzebny wycinek powstaje ponownie; gdy wybrany terminal jest zainstalowany, ale nie odpowiada, strom próbuje jeszcze
-  raz, a okno w domyślnym terminalu mówi o tym, zamiast zgłaszać go jako niezainstalowany.
+  potrzebny wycinek powstaje ponownie; gdy wybrany terminal jest zainstalowany, ale nie odpowiada, strom próbuje
+  jeszcze raz, a okno w domyślnym terminalu mówi o tym, zamiast zgłaszać go jako niezainstalowany; menu mówi, ile
+  miejsca na dysku można zwolnić, raz na siedem dni, a nie przy każdym otwarciu (w *Ustawienia → Konserwacja* widać to
+  zawsze); `strom tidy` zostawia wycinki skanów, z którymi w ostatnich czternastu dniach powstawał plik dla aplikacji
+  Strom, więc nie są tworzone wciąż od nowa; a gdy trzeba je zmniejszyć, żeby zmieściły się w limicie, jeden wpis
+  więcej lub mniej nie zmienia już jakości wszystkich.
 
 ## 1.46.0
 

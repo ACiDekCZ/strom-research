@@ -9,7 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { World, hasGit } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
-import { autoTidy, tidyAskAgain, tidyAsked, tidyOn, tidyPlan } from "../../src/core/tidy.ts";
+import { autoTidy, SAY_AGAIN, setTidySaid, tidyAskAgain, tidyAsked, tidyOn, tidyPlan, tidyToSay } from "../../src/core/tidy.ts";
 import { enterWorker } from "../../src/core/workers.ts";
 import { noteLive } from "../../src/core/live.ts";
 
@@ -210,10 +210,19 @@ test("an old tree's first tidy is offered once in the menu: shown, asked (Enter 
   assert.ok(fs.existsSync(big));
   assert.equal(tidyOn(w.cwd), false);
   assert.equal(tidyPlan(tree()).items.length, before);
-  // never asked again: only said
-  const again = await w.run([], { tty: true, answers: ["0"] });
-  assert.doesNotMatch(again.out, /se nastřádalo/);
-  assert.match(again.out, /z toho jde uvolnit/);
+  // never asked again: only said, once a week
+  const said = path.join(w.cwd, ".strom", "tidy-said.json");
+  const open = async (o: { env?: Record<string, string> } = {}) => (await w.run([], { tty: true, answers: ["0"], ...o })).out;
+  assert.doesNotMatch(await open(), /se nastřádalo|jde uvolnit/, "just offered");
+  fs.rmSync(said);
+  const again = await open();
+  assert.doesNotMatch(again, /se nastřádalo/);
+  assert.match(again, /z toho jde uvolnit/);
+  assert.doesNotMatch(await open(), /jde uvolnit/, "not at each opening");
+  // an agent's strom, or nobody at the terminal: said, the person not told by it
+  fs.rmSync(said);
+  assert.match(await open({ env: { CLAUDECODE: "1" } }), /z toho jde uvolnit|can go/);
+  assert.ok(!fs.existsSync(said));
   assert.ok(fs.existsSync(big));
   // an agent's strom never asks
   fs.rmSync(path.join(w.cwd, ".strom", "tidy.json"));
@@ -262,6 +271,7 @@ test("said no, then grown far beyond the research: asked once more in the menu, 
   assert.equal(typeof j.askedAgain, "string");
   assert.equal(tidyAskAgain(w.cwd, tidyPlan(tree())), false);
   // never a third time: only said
+  fs.rmSync(path.join(w.cwd, ".strom", "tidy-said.json"));
   const third = await w.run([], { tty: true, answers: ["0"] });
   assert.doesNotMatch(third.out, /narostlo na|Uvolnit\?/);
   assert.match(third.out, /z toho jde uvolnit/);
@@ -360,4 +370,27 @@ test("the sorts of the material that ended over 60 days ago go with their cancel
   assert.match(done.out, /Dávno skončená třídění|Sorts of the material/u, done.out);
   assert.deepEqual(fs.readdirSync(s()).sort(), ["sort-20260901120000-eeee.json.123.tmp", "sort-20260902120000-bbbb.json", "sort-20261110120000-cccc.json"]);
   w.cleanup();
+});
+
+test("what can go is said once in seven days, sooner only when much more can go", () => {
+  const root = fs.mkdtempSync(path.join(process.env.TMPDIR ?? "/tmp", "strom-said-"));
+  try {
+    const MB = 1024 ** 2;
+    const at = Date.parse("2026-11-18T12:00:00.000Z");
+    assert.equal(tidyToSay(root, 200 * MB, at), true, "never said");
+    setTidySaid(root, 200 * MB, at);
+    assert.equal(tidyToSay(root, 200 * MB, at + 60_000), false);
+    assert.equal(tidyToSay(root, 600 * MB, at + DAY), false, "three times as much, but not much");
+    assert.equal(tidyToSay(root, 200 * MB + SAY_AGAIN.least, at + DAY), true);
+    setTidySaid(root, 4000 * MB, at);
+    assert.equal(tidyToSay(root, 4600 * MB, at + DAY), false, "more, but not by half");
+    assert.equal(tidyToSay(root, 6000 * MB, at + DAY), true);
+    assert.equal(tidyToSay(root, 4000 * MB, at + 7 * DAY - 1), false);
+    assert.equal(tidyToSay(root, 4000 * MB, at + 7 * DAY), true);
+    assert.equal(tidyToSay(root, 4000 * MB, at - DAY), true, "the clock set back: never silent for good");
+    fs.writeFileSync(path.join(root, ".strom", "tidy-said.json"), "null");
+    assert.equal(tidyToSay(root, 4000 * MB, at), true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

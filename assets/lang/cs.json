@@ -1432,7 +1432,7 @@
   "ui.unproven.list.all": "každý stojí na vlastním záznamu",
   "ui.unproven.list.next": "úkoly pro ně: strom review --unproven (po dávkách) · strom review P… P… (tyto osoby) · strom review P… (jedna osoba)",
   "ui.o.reread": "druhé čtení",
-  "ui.mainperson.changed": "Hlavní osoba stromu odvozená z linií výzkumu se změnila: dřív {was}, nyní {now}. Soubory pro aplikaci Strom i jiné programy se otevírají na ní. Napevno se nastavuje příkazem: {command}",
+  "ui.mainperson.changed": "Hlavní osoba stromu odvozená z linií výzkumu se změnila: dřív {was}, nyní {now}. Soubory pro aplikaci Strom i jiné programy se otevírají na ní. Nynější osobu natrvalo ponechá příkaz: {keep}; dřívější vrátí: {back}",
   "ui.o.reread.offer": "{n, plural, one {# údaj stojí} few {# údaje stojí} other {# údajů stojí}} jen na čtení jiným modelem ({models}): {list}; uživatel teď čte modelem {model} – jednou to nabídni, jednou větou: {command} (úkol na osobu; rozhodne uživatel)",
   "ui.o.stories": "vyprávění",
   "ui.o.mode": "druh",

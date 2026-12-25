@@ -159,7 +159,7 @@ export function buildGed(ask: GedAsk): GedMade {
   const settings = new Settings(env, {});
   // the images from the cache; new ones made for a while at most (the rest the next time the tree changes)
   const set = excerptSettings(tree);
-  const images = set ? planExcerpts(tree, set.shared, { quality: set.quality, for: set.for, maxBytes: set.mb * 1024 * 1024, budgetMs: imagesBudget(ask.budgetMs), since }) : undefined;
+  const images = set ? planExcerpts(tree, set.shared, { quality: set.quality, for: set.for, maxBytes: set.mb * 1024 * 1024, budgetMs: imagesBudget(ask.budgetMs), since, steady: true }) : undefined;
   const afterImages = performance.now();
   // what this version of the app reads (the gates of core/stromapp.ts): the file is made by them, not by the version
   const g = gedGates(settings, version);

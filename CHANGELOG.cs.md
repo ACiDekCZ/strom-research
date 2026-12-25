@@ -54,7 +54,8 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   stavu a co mezitím někdo změnil ručně, zůstane. S vypnutým nastavením funguje vše jako dosud.
 - **Nejdřív linie:** úkoly mimo linie stojí v Co čeká až za prací na liniích, s důvodem jako ve frontě, a počítají se
   zvlášť („Čeká: 5 + 2 mimo linie“). Hlavní osoba stromu je teď ta, ke které vede nejvíc linií, takže ji linie mimo
-  rodinu už nezmění; když se změní, strom to řekne.
+  rodinu už nezmění; když se změní, strom to řekne jednou, i s příkazem, který novou osobu ponechá natrvalo, a s
+  příkazem, který vrátí dřívější.
 - **Samostatná práce, i z aplikace:** `strom config set run.gate off` vypne podmínku samostatné práce natrvalo: práce
   spuštěná z aplikace Strom začne hned a spotřebu agenta nic nehlídá. Nastavit to může jen člověk v terminálu, zpět
   vede `strom config unset run.gate`. Na nenastavenou podmínku se strom ptá jako dosud. Odkaz z aplikace otevře
@@ -71,7 +72,10 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   když se změní bez změny stromu; `strom ask` se už neptá na důvěru ke složce s kódem stromu: agent ji smí jen číst;
   výřezy snímků se uklízejí i za běhu agentů: přes 2 GB se mažou ty, které se tři hodiny nepoužily, od nejstarších, a
   potřebný výřez se udělá znovu; když zvolený terminál je nainstalovaný, ale neodpovídá, strom to zkusí ještě jednou a
-  okno ve výchozím terminálu to řekne, místo aby ho hlásilo jako nenainstalovaný.
+  okno ve výchozím terminálu to řekne, místo aby ho hlásilo jako nenainstalovaný; menu říká, kolik místa na disku jde
+  uvolnit, jednou za sedm dní, ne při každém otevření (v *Nastavení → Údržba* je to vidět vždy); `strom tidy` nechává
+  výřezy snímků, se kterými se v posledních čtrnácti dnech dělal soubor pro aplikaci Strom, takže se nevyrábějí pořád
+  dokola; a když se výřezy musí zmenšit, aby se vešly do limitu, jeden zápis navíc nebo méně už nezmění kvalitu všech.
 
 ## 1.46.0
 

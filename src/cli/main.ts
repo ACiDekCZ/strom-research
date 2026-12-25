@@ -42,7 +42,7 @@ import { fireHooks, HOOK_INTERFACE } from "../core/hooks.ts";
 import { prependPath } from "../runners/runner.ts";
 import { shimDir } from "../commands/session.ts";
 import { isAgent } from "../core/which.ts";
-import { followMainPerson, mainPersonLine } from "../core/mainperson.ts";
+import { followMainPerson, mainPersonLine, mainPersonTold } from "../core/mainperson.ts";
 import { owedAfterWrite } from "../core/secondowed.ts";
 import { RELAYED_ENV, relayCall, relayedCommand } from "../core/relay.ts";
 import { noteCall } from "../core/sandbox.ts";
@@ -685,7 +685,10 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
         try {
           const t = ctx.current()!;
           const moved = followMainPerson(t);
-          if (moved) t.notices.push(mainPersonLine(t, moved, ctx.io.tty && !isAgent(env) ? t.lang : "en"));
+          // a person's own command at a terminal tells them; an agent's or an unattended one leaves it to the menu
+          const person = ctx.io.tty && !isAgent(env);
+          if (moved) t.notices.push(mainPersonLine(t, moved, person ? t.lang : "en"));
+          if (moved && person && ctx.interactive && def.path[0] !== "run") mainPersonTold(t, moved);
         } catch {
           // the write stands; the orientation says it
         }

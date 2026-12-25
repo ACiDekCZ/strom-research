@@ -20,6 +20,7 @@ import { scanPages } from "./imagepages.ts";
 import { crop, resize, toGrey, upright, type RawImage } from "../image/image.ts";
 import { decodeImage, encodeImage, exifOrientation, formatOf, imageSize } from "../image/index.ts";
 import { idOrder } from "./idorder.ts";
+import { writeJson } from "./json.ts";
 
 /** How an excerpt is made: its longest side, its pixels at most, JPEG quality, grey or in colour. */
 export interface ExcerptLevel {
@@ -122,6 +123,31 @@ function keep(cache: string, jpeg: Uint8Array): void {
   }
 }
 
+/** An excerpt used renews its time once a day at most: strom tidy keeps the ones used lately (LIMITS.excerpts), and a file of thousands of them is no thousands of writes. */
+const USED_EVERY_MS = 24 * 3600_000;
+
+/** The excerpt kept there, used now (its time renewed): undefined when it is not made, or not whole. */
+function kept(cache: string): { jpeg: Uint8Array; width: number; height: number } | undefined {
+  let jpeg: Uint8Array;
+  try {
+    const st = fs.statSync(cache, { throwIfNoEntry: false });
+    if (!st) return undefined;
+    const now = new Date();
+    if (now.getTime() - st.mtimeMs > USED_EVERY_MS)
+      try {
+        fs.utimesSync(cache, now, now);
+      } catch {
+        // read only: read all the same
+      }
+    jpeg = fs.readFileSync(cache);
+  } catch {
+    // tidied away this moment: made again
+    return undefined;
+  }
+  const size = imageSize(jpeg);
+  return size ? { jpeg, ...size } : undefined;
+}
+
 /** One clip cut out of its scan at a level (cached in .strom/excerpts); undefined when its image is not on this computer. */
 export function renderClip(
   tree: Tree,
@@ -137,11 +163,8 @@ export function renderClip(
   const url = m.url ?? src.url;
   const o = exifOrientation(file);
   const orient = o && o !== 1 ? { orient: o } : {};
-  if (fs.existsSync(cache)) {
-    const jpeg = fs.readFileSync(cache);
-    const size = imageSize(jpeg);
-    if (size) return { media: m.id, from: src.id, jpeg, ...size, url, clip: clipMark(clip), ...orient };
-  }
+  const have = kept(cache);
+  if (have) return { media: m.id, from: src.id, ...have, url, clip: clipMark(clip), ...orient };
   if (cachedOnly) return LATER;
   const bytes = fs.readFileSync(file);
   // a JPEG: only its part under the clip decoded (the same pixels, a fraction of the time: K071); else the whole cropped
@@ -197,11 +220,8 @@ export function renderInput(tree: Tree, id: string, level: ExcerptLevel = LEVELS
   const cache = inputCache(tree, found, level);
   const o = exifOrientation(found.file);
   const orient = o && o !== 1 ? { orient: o } : {};
-  if (fs.existsSync(cache)) {
-    const jpeg = fs.readFileSync(cache);
-    const size = imageSize(jpeg);
-    if (size) return { media: found.input.id, from: found.input.id, jpeg, ...size, clip: INPUT_MARK, ...orient };
-  }
+  const have = kept(cache);
+  if (have) return { media: found.input.id, from: found.input.id, ...have, clip: INPUT_MARK, ...orient };
   if (cachedOnly) return LATER;
   const out = finish(decodeImage(fs.readFileSync(found.file)), level);
   keep(cache, out.jpeg);
@@ -213,11 +233,8 @@ function lower(tree: Tree, e: Excerpt, level: ExcerptLevel, cachedOnly = false):
   // kept by the excerpt it is made of: over the limit every export lowers them all again, minutes in a big research (K071)
   const key = crypto.createHash("sha256").update(e.jpeg).update(JSON.stringify(level)).digest("hex").slice(0, 16);
   const cache = path.join(tree.root, ".strom", "excerpts", `${e.from}-lower-${key}.jpg`);
-  if (fs.existsSync(cache)) {
-    const jpeg = fs.readFileSync(cache);
-    const size = imageSize(jpeg);
-    if (size) return { ...e, jpeg, ...size };
-  }
+  const have = kept(cache);
+  if (have) return { ...e, ...have };
   if (cachedOnly) return LATER;
   const out = finish(decodeImage(e.jpeg), level);
   keep(cache, out.jpeg);
@@ -307,6 +324,39 @@ export function excerptSettings(tree: Tree, settings: Settings = new Settings(tr
   return { shared, ...set };
 }
 
+/** The quality the file of these settings was made at last, when lower than asked for (.strom/excerpts-level.json). */
+interface LevelKept {
+  quality: string;
+  for: string;
+  maxBytes: number;
+  level: string;
+}
+
+const levelFile = (tree: Tree) => path.join(tree.root, ".strom", "excerpts-level.json");
+
+/** Which of LEVELS it was, for the same settings: other ones begin anew. */
+function levelKept(tree: Tree, set: Omit<LevelKept, "level">): number | undefined {
+  try {
+    const k = JSON.parse(fs.readFileSync(levelFile(tree), "utf8")) as Partial<LevelKept>;
+    const at = LEVELS.findIndex((l) => l.name === k.level);
+    return at >= 0 && k.quality === set.quality && k.for === set.for && k.maxBytes === set.maxBytes ? at : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function keepLevel(tree: Tree, k: LevelKept): void {
+  try {
+    if (k.level !== k.quality) writeJson(levelFile(tree), k);
+    else fs.rmSync(levelFile(tree), { force: true });
+  } catch {
+    // nowhere to write it: worked out from the limit alone
+  }
+}
+
+/** A lower quality once reached is raised again only when the images of the higher one take less than this part of the limit. */
+const RAISE_UNDER = 0.8;
+
 /**
  * The excerpts of an export: the entries cited by the people the setting excerpts.for names, nearest to the
  * research first, at the quality asked for — made smaller as far as needed to fit under the limit, and only then
@@ -331,6 +381,12 @@ export function planExcerpts(
      * with a budget of 20 s for the excerpts alone).
      */
     since?: number | undefined;
+    /**
+     * The file made again and again by the settings (the bridge's, the one after a session), not one asked for once: the
+     * quality it reached under the limit is kept — moving round the limit, each entry more or less would make every
+     * image of it another one, for the app to load and its backups to hold again.
+     */
+    steady?: boolean | undefined;
   },
 ): { of: (s: Source) => Excerpt[]; left: (s: Source) => ExcerptLeft | undefined; omitted: (s: Source) => ExcerptOmitted | undefined; report: ExcerptReport } {
   const all = mediaRecords(tree);
@@ -387,8 +443,11 @@ export function planExcerpts(
   // base64 takes a third more
   const bytes = (x: (typeof made)[number]) => x.excerpts.reduce((m, e) => m + Math.ceil(e.jpeg.length / 3) * 4, 0);
   const size = (list: typeof made) => list.reduce((n, x) => n + bytes(x), 0);
-  // over the limit: smaller, as far as it takes
-  while (size(made) > opts.maxBytes && at < LEVELS.length - 1) {
+  // over the limit: smaller, as far as it takes; made smaller the last time: so again, unless a higher quality fits
+  // with room to spare (and all of it is measured: some left for later say nothing of the size)
+  const set = { quality: opts.quality, for: opts.for, maxBytes: opts.maxBytes };
+  const last = opts.steady ? (levelKept(tree, set) ?? at) : at;
+  while (at < LEVELS.length - 1 && (size(made) > opts.maxBytes || (at < last && (report.later.length > 0 || size(made) > RAISE_UNDER * opts.maxBytes)))) {
     at++;
     const level = LEVELS[at]!;
     made = made.map((x) => {
@@ -401,6 +460,7 @@ export function planExcerpts(
     });
   }
   report.level = LEVELS[at]!.name;
+  if (opts.steady && at !== last) keepLevel(tree, { ...set, level: report.level });
   // still over it: the farthest from the research go
   while (made.length && size(made) > opts.maxBytes) {
     const gone = made.pop()!;
@@ -573,7 +633,7 @@ export function fullExcerpt(tree: Tree, shared: string, s: Source, mark: string)
   }
   const key = crypto.createHash("sha256").update(JSON.stringify({ sha: src.sha, region, full: 1 })).digest("hex").slice(0, 16);
   const cache = path.join(tree.root, ".strom", "excerpts", `full-${s.id}-${src.id}-${key}.jpg`);
-  if (fs.existsSync(cache)) return { file: cache };
+  if (kept(cache)) return { file: cache };
   const img = decodeImage(fs.readFileSync(file));
   const px = { x: Math.round(region.x * img.width), y: Math.round(region.y * img.height), w: Math.round(region.w * img.width), h: Math.round(region.h * img.height) };
   const cut = crop(img, px.x, px.y, Math.max(1, Math.min(px.w, img.width - px.x)), Math.max(1, Math.min(px.h, img.height - px.y)));

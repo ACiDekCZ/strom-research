@@ -13,7 +13,7 @@ import type { Context } from "./context.ts";
 import { ui, type UIKey } from "./ui.ts";
 import { isAgent } from "../core/which.ts";
 import { offerAdopt, offerUnite } from "./seal.ts";
-import { mb, setTidyAsked, tidyAskAgain, tidyAsked, tidyOn, tidyPlan, TIDY_SAID } from "../core/tidy.ts";
+import { mb, setTidyAsked, setTidySaid, tidyAskAgain, tidyAsked, tidyOn, tidyPlan, TIDY_SAID, tidyToSay } from "../core/tidy.ts";
 import { calibrationLabel, calibrationOffer } from "../core/viewsizes.ts";
 
 /** A line as a sentence: its first letter capital (a catalog's text that also stands inside a line). */
@@ -58,7 +58,7 @@ import { waitingLine } from "../core/waiting.ts";
 import { permissionWaitingLines } from "../core/archiveasks.ts";
 import { offerHistory, settingsMenu } from "./menu-settings.ts";
 import { mainPerson } from "../core/kin.ts";
-import { mainPersonChanged, mainPersonLine } from "../core/mainperson.ts";
+import { mainPersonChanged, mainPersonLine, mainPersonTold } from "../core/mainperson.ts";
 import { findAgent } from "../core/which.ts";
 import { agentsHere, hasDesktopApp, waysHere, whereToTalk, type Way } from "../core/apps.ts";
 import { chooseWay, wayName } from "./ways.ts";
@@ -277,10 +277,16 @@ export async function runMenu(ctx: Context, run: Run): Promise<void> {
       // an archive's images wait for the person's decision: one line, only until it is answered
       // (since when, and the tasks that stand on it, once it waits long or holds up much)
       for (const line of timed("menu.permissions", () => permissionWaitingLines(tree, lang))) out(line);
-      // the main person worked out from the lines is somebody else than before: said for two weeks, or until set by hand
+      // the main person worked out from the lines is somebody else than before: said to the person once,
+      // whatever changed it (an agent or nobody at the terminal: said, the person not told yet)
+      const person = ctx.interactive && !isAgent(ctx.env);
       const moved = timed("menu.main", () => mainPersonChanged(tree));
-      if (moved) out(sentence(mainPersonLine(tree, moved, lang)));
-      // much kept beside the research that can go (an older strom never tidied it): said, freed in the settings
+      if (moved) {
+        out(sentence(mainPersonLine(tree, moved, lang)));
+        if (person) mainPersonTold(tree, moved);
+      }
+      // much kept beside the research that can go (an older strom never tidied it): said once a week, sooner only when
+      // much more of it can go; freed in the settings, which say it always
       const disk = timed("menu.tidy", () => {
         if (heldDisk?.tree !== tree || heldDisk.ran !== ran) heldDisk = { tree, ran, plan: tidyPlan(tree) };
         return heldDisk.plan;
@@ -291,13 +297,17 @@ export async function runMenu(ctx: Context, run: Run): Promise<void> {
         // grown far beyond the research since (tidyAskAgain): offered once more, never again. Nobody to ask (no
         // terminal, STROM_NONINTERACTIVE): only said, the offer kept for the person
         const again = tidyAskAgain(root, disk);
-        if (!tidyOn(root) && (!tidyAsked(root) || again) && !isAgent(ctx.env) && ctx.interactive) {
+        if (!tidyOn(root) && (!tidyAsked(root) || again) && person) {
           setTidyAsked(root, again);
+          setTidySaid(root, disk.frees);
           out(again ? t("ui.tidy.again", { strom: mb(disk.size.strom, lang), research: mb(disk.size.research, lang), size: mb(disk.frees, lang) }) : t("ui.tidy.first", { size: mb(disk.frees, lang) }));
           out();
           await run(["tidy"]);
           out();
-        } else out(t("ui.tidy.hint", { strom: mb(disk.size.strom, lang), size: mb(disk.frees, lang) }));
+        } else if (!person || tidyToSay(root, disk.frees)) {
+          out(t("ui.tidy.hint", { strom: mb(disk.size.strom, lang), size: mb(disk.frees, lang) }));
+          if (person) setTidySaid(root, disk.frees);
+        }
       }
       // a fix of strom's left something behind here that waits for the person's decision: one line (the settings)
       // (as kept while nothing it is found by changed: else looked through in the background, said at the next look —

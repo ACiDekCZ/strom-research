@@ -57,7 +57,8 @@ The changes of each version in short. The full notes and the install lines are o
   since stays. With the setting off everything works as before.
 - **The lines first:** tasks off the lines come after the lines' work in What waits, with the reason the queue gives,
   and are counted apart ("Waiting: 5 + 2 off the lines"). The main person of the tree is now the one the most lines
-  lead to, so a line outside the family no longer moves it; when it changes, strom says so.
+  lead to, so a line outside the family no longer moves it; when it changes, strom says so once, with the command that
+  keeps the new one for good and the one that brings the one before back.
 - **Working alone, from the app too:** `strom config set run.gate off` switches the condition of working alone off for
   good: work started from the Strom app begins at once, with nothing watching what the agent uses up. Only a person
   sets it, in the terminal; `strom config unset run.gate` takes it back. A gate never set is asked about as before. A
@@ -73,10 +74,13 @@ The changes of each version in short. The full notes and the install lines are o
   on after a session ends; `live.log` says where the time of a send went; on macOS strom recognizes a folder with an
   accent in its name also when the system gives it no language; the bridge tells the app the main person of the tree,
   also when it changes with no change of the tree; `strom ask` no longer asks whether the folder of strom's own code
-  is trusted: the agent may only read it; crops of scans are tidied away while agents work too: over 2 GB of them, those
-  unused for three hours go, the longest unused first, and one needed again is made again; a chosen terminal that is
-  installed but does not answer is asked once more, and the window opened in the default one says so instead of calling
-  it not installed.
+  is trusted: the agent may only read it; crops of scans are tidied away while agents work too: over 2 GB of them,
+  those unused for three hours go, the longest unused first, and one needed again is made again; a chosen terminal
+  that is installed but does not answer is asked once more, and the window opened in the default one says so instead
+  of calling it not installed; the menu says how much disk space can be freed once in seven days, not at each opening
+  (*Settings → Maintenance* shows it always); `strom tidy` leaves the excerpts of scans the file for the Strom app was
+  made with in the last fourteen days, so they are not made again and again; and when they have to be made smaller to
+  fit the limit, one entry more or less no longer changes the quality of them all.
 
 ## 1.46.0
 

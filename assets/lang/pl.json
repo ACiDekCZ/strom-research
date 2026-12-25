@@ -1432,7 +1432,7 @@
   "ui.unproven.list.all": "każda osoba opiera się na własnym zapisie",
   "ui.unproven.list.next": "zadania dla nich: strom review --unproven (partiami) · strom review P… P… (te osoby) · strom review P… (jedna osoba)",
   "ui.o.reread": "drugi odczyt",
-  "ui.mainperson.changed": "Główna osoba drzewa, wyznaczona z linii badań, zmieniła się: wcześniej {was}, teraz {now}. Pliki dla aplikacji Strom i innych programów otwierają się na niej. Ustawienie na stałe: {command}",
+  "ui.mainperson.changed": "Główna osoba drzewa, wyznaczona z linii badań, zmieniła się: wcześniej {was}, teraz {now}. Pliki dla aplikacji Strom i innych programów otwierają się na niej. Zachowanie obecnej na stałe: {keep}; powrót do poprzedniej: {back}",
   "ui.o.reread.offer": "{n, plural, one {# dana opiera się} few {# dane opierają się} many {# danych opiera się} other {# danych opiera się}} tylko na odczytach innego modelu ({models}): {list}; użytkownik czyta teraz modelem {model} – zaproponować to raz, jednym zdaniem: {command} (zadanie na osobę; decyduje użytkownik)",
   "ui.o.stories": "opowieści",
   "ui.o.mode": "rodzaj",

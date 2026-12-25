@@ -26,6 +26,7 @@ import zlib from "node:zlib";
 import type { Session } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { liveWorkers } from "./workers.ts";
+import { writeJson } from "./json.ts";
 import { RUN_ENDS_KEPT } from "./runstate.ts";
 import { receivedAll, resent, SYNC_INBOX } from "./sync.ts";
 import { refreshRollup } from "./readstats.ts";
@@ -54,7 +55,12 @@ export const LIMITS = {
    * (99 % under 51 min); a view used again renews its time (core/views.ts), one gone is made again.
    */
   atWork: { unused: 3 * HOUR, bytes: 2 * 1024 * MB },
-  excerpts: { bytes: 200 * MB },
+  /**
+   * The excerpts for the Strom app (core/excerpt.ts): one used within `days` never goes, whatever they take — an export
+   * uses them all, and those tidied away it would only make again (25. 12.: a large research's file needs 353 MB of
+   * them, each at the quality asked for and at the lower one that fits); the others beyond `bytes`, the longest unused first.
+   */
+  excerpts: { days: 14, bytes: 1024 * MB },
   fetch: { days: 1 },
   /** HEIC photos and PDF pages converted to JPEG for reading (core/readable.ts): made again when needed. */
   converted: { days: 30, bytes: 500 * MB },
@@ -181,6 +187,34 @@ export function tidyAskAgain(root: string, plan: Pick<TidyPlan, "size">): boolea
   if (j.auto === true || typeof j.asked !== "string" || j.askedAgain !== undefined) return false;
   const limit = Math.min(ASK_AGAIN.most, Math.max(ASK_AGAIN.least, ASK_AGAIN.times * plan.size.research));
   return plan.size.strom > limit;
+}
+
+/** The menu says what can go once in so long; sooner only when so much more can go since, and half as much again. */
+export const SAY_AGAIN = { days: 7, least: 500 * MB, times: 1.5 } as const;
+
+const saidFile = (root: string) => path.join(root, ".strom", "tidy-said.json");
+
+/** Whether the menu is to say what can go: not within the week since it did, unless much more can go now. */
+export function tidyToSay(root: string, frees: number, at = Date.now()): boolean {
+  let said: { at?: unknown; frees?: unknown };
+  try {
+    said = JSON.parse(fs.readFileSync(saidFile(root), "utf8")) as typeof said;
+  } catch {
+    return true;
+  }
+  const since = at - Date.parse(String(said?.at));
+  // (a time to come: the computer's clock was set back)
+  if (!(since >= 0 && since < SAY_AGAIN.days * DAY) || typeof said.frees !== "number") return true;
+  return frees >= said.frees + SAY_AGAIN.least && frees >= said.frees * SAY_AGAIN.times;
+}
+
+/** The person was told in the menu how much can go (or offered to free it). */
+export function setTidySaid(root: string, frees: number, at = Date.now()): void {
+  try {
+    writeJson(saidFile(root), { at: new Date(at).toISOString(), frees });
+  } catch {
+    // nowhere to write it: said again at the next opening
+  }
 }
 
 export function setTidyOn(root: string): void {
@@ -339,12 +373,12 @@ export function tidyPlan(tree: Tree, at = Date.now()): TidyPlan {
     }
   }
 
-  // excerpts: made again from the scans
+  // excerpts: made again from the scans — never those the last exports used (their time is renewed: core/excerpt.ts)
   {
     const ex = entries(root, "excerpts").filter((e) => /\.(jpe?g|png)$/i.test(e.rel) && quiet(e)).sort((a, b) => b.mtime - a.mtime);
     let bytes = 0;
     for (const e of ex) {
-      if (bytes + e.bytes > LIMITS.excerpts.bytes) items.push({ kind: "excerpts", path: e.rel, bytes: e.bytes, do: "remove", why: `beyond ${LIMITS.excerpts.bytes / MB} MB of excerpts (made again when needed)` });
+      if (at - e.mtime > LIMITS.excerpts.days * DAY && bytes + e.bytes > LIMITS.excerpts.bytes) items.push({ kind: "excerpts", path: e.rel, bytes: e.bytes, do: "remove", why: `beyond ${LIMITS.excerpts.bytes / MB} MB of excerpts, not used for ${LIMITS.excerpts.days} days (made again when needed)`, mtime: e.mtime });
       else bytes += e.bytes;
     }
   }

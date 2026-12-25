@@ -164,7 +164,7 @@ export function writeTreeGed(
   const set = opts.for !== "strom" || opts.images === false ? undefined : (opts.images ?? excerptSettings(tree));
   const images =
     set && set.for !== "none"
-      ? planExcerpts(tree, set.shared, { quality: set.quality, for: set.for, maxBytes: set.mb * 1024 * 1024, persons, budgetMs: opts.budgetMs })
+      ? planExcerpts(tree, set.shared, { quality: set.quality, for: set.for, maxBytes: set.mb * 1024 * 1024, persons, budgetMs: opts.budgetMs, steady: !opts.images && !persons })
       : undefined;
   // each excerpt's mark, for an app that asks for it in full (a strom-research:// link)
   // an app that opens links shows what the research knows of a person too (the same version)

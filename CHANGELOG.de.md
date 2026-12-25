@@ -68,7 +68,8 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 - **Zuerst die Linien:** Aufgaben außerhalb der Linien stehen unter „Was wartet“ nach der Arbeit an den Linien, mit
   dem Grund aus der Warteschlange, und werden getrennt gezählt („Wartet: 5 + 2 außerhalb der Linien“). Hauptperson des
   Stammbaums ist jetzt die Person, zu der die meisten Linien führen; eine Linie außerhalb der Familie ändert sie nicht
-  mehr, und wenn sie wechselt, sagt strom es.
+  mehr, und wenn sie wechselt, sagt strom es einmal, mit dem Befehl, der die neue dauerhaft behält, und dem, der die
+  vorherige zurückholt.
 - **Selbstständige Arbeit, auch aus der App:** `strom config set run.gate off` schaltet die Bedingung der
   selbstständigen Arbeit dauerhaft aus: Aus der Strom-App gestartete Arbeit beginnt sofort, und nichts überwacht den
   Verbrauch des Agenten. Festlegen kann das nur ein Mensch im Terminal; zurück führt `strom config unset run.gate`.
@@ -87,10 +88,14 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Zeit eines Sendens ging; unter macOS erkennt strom einen Ordner mit Akzenten im Namen auch dann, wenn das System
   keine Sprache vorgibt; die Brücke nennt der App die Hauptperson des Stammbaums, auch wenn sie ohne Änderung des
   Stammbaums wechselt; `strom ask` fragt nicht mehr, ob dem Ordner mit dem Code von strom vertraut wird: Der Agent
-  darf ihn nur lesen; Ausschnitte der Scans werden auch während der Arbeit von Agenten aufgeräumt: Über 2 GB werden die
-  seit drei Stunden unbenutzten gelöscht, die ältesten zuerst, und ein wieder benötigter wird neu erstellt; ist das
-  gewählte Terminal installiert, antwortet aber nicht, versucht strom es noch einmal, und das Fenster im
-  Standardterminal sagt das, statt es als nicht installiert zu melden.
+  darf ihn nur lesen; Ausschnitte der Scans werden auch während der Arbeit von Agenten aufgeräumt: Über 2 GB werden
+  die seit drei Stunden unbenutzten gelöscht, die ältesten zuerst, und ein wieder benötigter wird neu erstellt; ist
+  das gewählte Terminal installiert, antwortet aber nicht, versucht strom es noch einmal, und das Fenster im
+  Standardterminal sagt das, statt es als nicht installiert zu melden; das Menü sagt einmal in sieben Tagen, wie viel
+  Speicherplatz sich freigeben lässt, nicht bei jedem Öffnen (unter *Einstellungen → Wartung* steht es immer); `strom
+  tidy` lässt die Ausschnitte der Scans, mit denen in den letzten vierzehn Tagen die Datei für die Strom-App erstellt
+  wurde, sodass sie nicht immer wieder neu entstehen; und müssen sie verkleinert werden, um in die Grenze zu passen,
+  ändert ein Eintrag mehr oder weniger nicht mehr die Qualität aller.
 
 ## 1.46.0
 
