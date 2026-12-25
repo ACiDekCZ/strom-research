@@ -35,7 +35,7 @@ const DATES = ["1840", "MAR 1840", "4 MAR 1840", "ABT MAR 1840", "CAL 1840", "ES
 const AGES = ["27y", "27y 3m", "0y 2m 26d", "3d", "INFANT", "STILLBORN", "CHILD", "<1y", ">70y"];
 const NAMES: Name[][] = [
   [{ given: "Jan", surname: "Lhoták", prefix: "Ing.", suffix: "ml." }],
-  [{ given: "Anna", surname: "Lhotáková" }, { given: "Anna", surname: "Dvorská", kind: "married" }, { given: "Andulka", surname: "", kind: "alias" }],
+  [{ given: "Anna", surname: "Lhotáková" }, { given: "Anna", surname: "Lhotecká", kind: "married" }, { given: "Anka", surname: "", kind: "alias" }],
   [{ given: "", surname: "Lhotský" }],
   [{ given: "Božena", surname: "" }],
   [{ given: "Josef", surname: "Lhoták" }, { given: "František", surname: "Lhoták", kind: "religious" }],
