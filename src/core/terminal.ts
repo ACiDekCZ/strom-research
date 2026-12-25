@@ -2,9 +2,9 @@
 // conversation handed over): the system's — what opens a .command file — unless
 // the person chose another (terminal, a setting of this computer alone: never a
 // research's strom.json, never a link). macOS only for now: each choice maps to
-// a fixed bundle ID, opened with `open -b`; one not installed: the system's.
-// Windows decides it itself (its default terminal application), Linux keeps its
-// order (core/shortcut.ts).
+// a fixed bundle ID, opened with `open -b`; one not installed, or not
+// answering: the system's. Windows decides it itself (its default terminal
+// application), Linux keeps its order (core/shortcut.ts).
 
 import fs from "node:fs";
 import path from "node:path";

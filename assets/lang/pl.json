@@ -3921,6 +3921,7 @@
   "ui.terminal.windows": "W systemie Windows o terminalu decyduje system: Ustawienia → System → Dla deweloperów → Terminal.",
   "ui.terminal.pick": "W którym terminalu otwierać okna badania?",
   "ui.terminal.missing": "{name} nie jest tu zainstalowany; okno otworzyło się w domyślnym terminalu.",
+  "ui.terminal.silent": "{name} nie odpowiada; okno otworzyło się w domyślnym terminalu. Pomoże zamknięcie i ponowne uruchomienie {name}.",
   "ui.doc.terminal": "terminal dla okien",
   "ui.doc.terminal.missing": "wybrany {name} nie jest tu zainstalowany: okna otwierają się w domyślnym terminalu systemu",
   "ui.doc.terminal.unknown": "terminala „{value}” strom tu nie zna: okna otwierają się w domyślnym terminalu systemu",

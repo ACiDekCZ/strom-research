@@ -11,7 +11,7 @@ import { configDir, desktopDir, userHome } from "./paths.ts";
 import { lastingLauncher } from "./self.ts";
 import { isAgentMark } from "./which.ts";
 import { assetPath } from "./assets.ts";
-import { macTerminal } from "./terminal.ts";
+import { macTerminal, terminalHere } from "./terminal.ts";
 import { OPEN_PATH_VAR, startOpen, windowsOpen, type OpenCommand } from "./open.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 
@@ -117,8 +117,9 @@ export function handoverCommand(file: string): OpenCommand {
 export const HANDOVER_GAP_MS = 15_000;
 
 /**
- * `terminal`: the one the person chose (core/terminal.ts; macOS) — opened by its bundle ID; not installed: the system's,
- * the window saying so first in `lang` ("fallback"). `title`: the window's (a run of a line: Strom · tree · line (G…)).
+ * `terminal`: the one the person chose (core/terminal.ts; macOS) — opened by its bundle ID; not installed or not
+ * answering: the system's, the window saying which first in `lang` ("fallback"). `title`: the window's (a run of a
+ * line: Strom · tree · line (G…)).
  * `key`: windows of one kind (a run of a line: its line) — "recent" only for a window of the same key a moment ago, so
  * runs of two lines open their windows one after the other.
  */
@@ -160,21 +161,39 @@ export function openInNewTerminal(
   }
   const q = (a: string) => `'${a.replace(/'/g, `'\\''`)}'`;
   const file = path.join(dir, `strom-${stamp}.command`);
-  const body = ["#!/bin/sh", 'rm -f -- "$0"', ...(title ? [`printf '\\033]0;%s\\007' ${q(title)}`] : []), ...(marks.length ? [`unset ${marks.join(" ")}`] : []), ...own.map(([k, v]) => `export ${k}=${q(v)}`), "export STROM_HANDOVER=1", `cd ${q(cwd)}`, `exec ${[command, ...args, ...argv].map(q).join(" ")}`, ""];
+  // taken away as it starts, by one window alone: another given the same script ends there
+  const body = ["#!/bin/sh", 'rm -- "$0" 2>/dev/null </dev/null || exit 0', ...(title ? [`printf '\\033]0;%s\\007' ${q(title)}`] : []), ...(marks.length ? [`unset ${marks.join(" ")}`] : []), ...own.map(([k, v]) => `export ${k}=${q(v)}`), "export STROM_HANDOVER=1", `cd ${q(cwd)}`, `exec ${[command, ...args, ...argv].map(q).join(" ")}`, ""];
   fs.writeFileSync(file, body.join("\n"), { mode: 0o755 });
   fs.chmodSync(file, 0o755);
   if (scriptOnly) return true;
   // macOS, a terminal chosen: opened by its bundle ID (LaunchServices, as a double-click: no permission asked); not
-  // installed (open says so), the system's — the window says it first, then goes on
+  // installed, or here and not answering (iTerm2 running and deaf to Apple Events, -1712: found 2026-12-25), the
+  // system's — the window says which of the two first, then goes on
   const chosen = macTerminal(opts.terminal, platform);
   if (chosen) {
-    const r = spawnSync("open", ["-b", chosen.id, file], { stdio: "ignore", timeout: 15_000, env: env as NodeJS.ProcessEnv });
-    if (r.status === 0 || (r.status === null && (r.error as NodeJS.ErrnoException | undefined)?.code !== "ENOENT")) return true;
-    if (r.status === null) return false; // no open here
+    let here: boolean | undefined;
+    for (let attempt = 1; ; attempt++) {
+      const r = spawnSync("open", ["-b", chosen.id, file], { stdio: "ignore", timeout: 15_000, env: env as NodeJS.ProcessEnv });
+      if (r.status === 0) return true;
+      if ((r.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") return false; // no open here
+      // it said no, and ran the script all the same
+      if (!fs.existsSync(file)) return true;
+      here ??= terminalHere(opts.terminal, env, platform);
+      // one more try of one that is here and said no at once; one that kept open waiting to its time had its try
+      if (!here || r.status === null || attempt === 2) break;
+    }
+    // the script taken back before another terminal gets one: the request the chosen one may still answer later finds
+    // nothing to run, and only one of the two can take a script away (its first line) — never strom twice
+    try {
+      fs.unlinkSync(file);
+    } catch {
+      return true; // the chosen terminal has just run it
+    }
     const lang = opts.lang ?? "en";
-    const said = ui(lang, "ui.terminal.missing", { name: ui(lang, `ui.terminal.name.${opts.terminal}` as UIKey) });
-    fs.writeFileSync(file, [body[0], body[1], `printf '%s\\n\\n' ${q(said)}`, ...body.slice(2)].join("\n"), { mode: 0o755 });
-    const o = spawn("open", [file], { detached: true, stdio: "ignore", env: env as NodeJS.ProcessEnv });
+    const said = ui(lang, here ? "ui.terminal.silent" : "ui.terminal.missing", { name: ui(lang, `ui.terminal.name.${opts.terminal}` as UIKey) });
+    const instead = path.join(dir, `strom-${stamp}-2.command`);
+    fs.writeFileSync(instead, [body[0], body[1], `printf '%s\\n\\n' ${q(said)}`, ...body.slice(2)].join("\n"), { mode: 0o755 });
+    const o = spawn("open", [instead], { detached: true, stdio: "ignore", env: env as NodeJS.ProcessEnv });
     o.on("error", () => undefined);
     o.unref();
     return "fallback";

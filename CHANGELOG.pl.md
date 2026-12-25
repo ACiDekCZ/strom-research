@@ -78,7 +78,8 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   system nie podaje języka; most podaje aplikacji główną osobę drzewa, także gdy zmienia się ona bez zmiany drzewa;
   `strom ask` nie pyta już o zaufanie do folderu z kodem stroma: agent może go tylko czytać; wycinki skanów są
   porządkowane także podczas pracy agentów: powyżej 2 GB usuwane są te nieużywane od trzech godzin, od najstarszych, a
-  potrzebny wycinek powstaje ponownie.
+  potrzebny wycinek powstaje ponownie; gdy wybrany terminal jest zainstalowany, ale nie odpowiada, strom próbuje jeszcze
+  raz, a okno w domyślnym terminalu mówi o tym, zamiast zgłaszać go jako niezainstalowany.
 
 ## 1.46.0
 

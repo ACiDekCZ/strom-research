@@ -3921,6 +3921,7 @@
   "ui.terminal.windows": "Na Windows terminál určuje systém: Nastavení → Systém → Pro vývojáře → Terminál.",
   "ui.terminal.pick": "Ve kterém terminálu otevírat okna výzkumu?",
   "ui.terminal.missing": "{name} tu není nainstalovaný, okno se otevřelo ve výchozím terminálu.",
+  "ui.terminal.silent": "{name} neodpovídá, okno se otevřelo ve výchozím terminálu. Pomůže {name} ukončit a znovu spustit.",
   "ui.doc.terminal": "terminál pro okna",
   "ui.doc.terminal.missing": "zvolený {name} tu není nainstalovaný: okna se otevírají ve výchozím systému",
   "ui.doc.terminal.unknown": "terminál „{value}“ tu strom nezná: okna se otevírají ve výchozím systému",

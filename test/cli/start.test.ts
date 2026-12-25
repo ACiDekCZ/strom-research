@@ -301,7 +301,7 @@ test("the handover window: the agent's marks cleared, STROM_HANDOVER set, one wi
   const dir = path.join(cwd, ".strom", "open");
   const [script] = fs.readdirSync(dir);
   const body = fs.readFileSync(path.join(dir, script!), "utf8");
-  assert.match(body, /^#!\/bin\/sh\nrm -f -- "\$0"\nunset CLAUDECODE AI_AGENT CODEX_SANDBOX\n/);
+  assert.match(body, /^#!\/bin\/sh\nrm -- "\$0" 2>\/dev\/null <\/dev\/null \|\| exit 0\nunset CLAUDECODE AI_AGENT CODEX_SANDBOX\n/);
   assert.match(body, /export STROM_LANG='de'\nexport STROM_HANDOVER=1\n/);
   assert.doesNotMatch(body, /CODEX_HOME|STROM_SESSION/, "the user's own settings stay, the agent's session does not go along");
   assert.equal(openInNewTerminal(["chat"], cwd, env, "linux"), "recent", "one window at a time");

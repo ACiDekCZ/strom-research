@@ -3697,6 +3697,7 @@ export const UI = {
   "ui.terminal.windows": "On Windows the system decides the terminal: Settings → System → For developers → Terminal.",
   "ui.terminal.pick": "Which terminal should the research's windows open in?",
   "ui.terminal.missing": "{name} is not installed here; the window opened in the default terminal.",
+  "ui.terminal.silent": "{name} does not answer; the window opened in the default terminal. Quitting {name} and starting it again helps.",
   "ui.doc.terminal": "terminal for the windows",
   "ui.doc.terminal.missing": "{name} chosen, not installed here: the windows open in the system's default",
   "ui.doc.terminal.unknown": "the terminal \"{value}\" is not one strom knows here: the windows open in the system's default",

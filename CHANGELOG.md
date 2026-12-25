@@ -74,7 +74,9 @@ The changes of each version in short. The full notes and the install lines are o
   accent in its name also when the system gives it no language; the bridge tells the app the main person of the tree,
   also when it changes with no change of the tree; `strom ask` no longer asks whether the folder of strom's own code
   is trusted: the agent may only read it; crops of scans are tidied away while agents work too: over 2 GB of them, those
-  unused for three hours go, the longest unused first, and one needed again is made again.
+  unused for three hours go, the longest unused first, and one needed again is made again; a chosen terminal that is
+  installed but does not answer is asked once more, and the window opened in the default one says so instead of calling
+  it not installed.
 
 ## 1.46.0
 

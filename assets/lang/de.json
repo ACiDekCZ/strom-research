@@ -3921,6 +3921,7 @@
   "ui.terminal.windows": "Unter Windows bestimmt das System das Terminal: Einstellungen → System → Für Entwickler → Terminal.",
   "ui.terminal.pick": "In welchem Terminal sollen sich die Fenster der Forschung öffnen?",
   "ui.terminal.missing": "{name} ist hier nicht installiert; das Fenster wurde im Standardterminal geöffnet.",
+  "ui.terminal.silent": "{name} antwortet nicht; das Fenster wurde im Standardterminal geöffnet. Abhilfe: {name} beenden und neu starten.",
   "ui.doc.terminal": "Terminal für die Fenster",
   "ui.doc.terminal.missing": "{name} gewählt, hier nicht installiert: die Fenster öffnen sich im Standard des Systems",
   "ui.doc.terminal.unknown": "das Terminal „{value}“ kennt strom hier nicht: die Fenster öffnen sich im Standard des Systems",

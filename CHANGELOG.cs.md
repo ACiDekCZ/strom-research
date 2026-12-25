@@ -70,7 +70,8 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   pozná složku s diakritikou v názvu, i když od systému nedostane jazyk; most říká aplikaci hlavní osobu stromu, i
   když se změní bez změny stromu; `strom ask` se už neptá na důvěru ke složce s kódem stromu: agent ji smí jen číst;
   výřezy snímků se uklízejí i za běhu agentů: přes 2 GB se mažou ty, které se tři hodiny nepoužily, od nejstarších, a
-  potřebný výřez se udělá znovu.
+  potřebný výřez se udělá znovu; když zvolený terminál je nainstalovaný, ale neodpovídá, strom to zkusí ještě jednou a
+  okno ve výchozím terminálu to řekne, místo aby ho hlásilo jako nenainstalovaný.
 
 ## 1.46.0
 
