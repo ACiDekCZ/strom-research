@@ -9,6 +9,25 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 *In Vorbereitung: die Betas bis 1.47.0-beta.2. Der Abschnitt ist mit dem Release vollständig.*
 
+- **Änderungen aus der Strom-App:** Eine in der App vorgenommene Änderung gilt sofort, auch wenn ein Eintrag die
+  Angabe belegt; die frühere Angabe bleibt mit ihrer Quelle aufbewahrt und lässt sich zurückholen. Eine Frage bleibt
+  dort, wo die Forschung die Angabe inzwischen geändert hat (nach `strom config set sync.edits user` gilt die Änderung
+  auch dort), und bei einer gelöschten Angabe, die ein Eintrag belegt. Ältere Fragen, die heute mit Sicherheit nicht
+  mehr entstünden, schließen sich beim ersten Start nach einer Sicherung von selbst; `strom fixes undo app-edits` holt
+  sie zurück. Fehlen in der Datei der App auf einmal über zehn Personen und über ein Zehntel des Stammbaums, gibt es
+  eine Frage zu allen: alle behalten oder einzeln durchgehen; vor der Antwort wird nichts entfernt, und die Antwort
+  lässt sich zurücknehmen (`strom sync missing`). Eine fehlende Person führt nicht mehr zu Fragen nach den Eltern
+  ihrer Kinder. Listen von Häusern und Dateien aus der App bewahrt die Forschung auf und gibt sie unverändert zurück;
+  `strom list` zeigt, was darauf steht, bearbeitet werden sie nur in der App. Das Senden scheitert nicht mehr, wenn
+  eine Frage zu einer gelöschten Angabe wartet und deren Person in der App inzwischen mit einer anderen
+  zusammengeführt oder gelöscht wurde. Beim Zusammenführen bleibt die Quelle einer Angabe, die beide Personen haben,
+  bei ihr; Rückgängig nimmt nur weg, was das Zusammenführen brachte, und auch eine gelöschte und wiederhergestellte
+  Liste kommt zurück. Eine Angabe, die gelöscht wird, während ihre Bearbeitung noch auf Antwort wartet, ergibt eine
+  Frage statt zwei, und die Frage zum Haus einer Angabe schließt sich selbst, wenn die App wieder den Wert der
+  Forschung hat.
+- **Lebende sind auch in den Texten der Verstorbenen geschützt:** In einer GEDCOM-Datei zum Weitergeben (`strom export
+  gedcom --living`) schreiben Notizen, Geschichten, Zeugen und Quellen sie genauso wie ihr eigener Datensatz; bisher
+  blieben dort die vollen Namen stehen.
 - **Über Aufgaben zur erneuten Prüfung entscheidet der Agent:** Hat eine Änderung im Stammbaum einer Aufgabe
   vielleicht den Sinn genommen, behält, formuliert um, verwirft oder führt der Agent sie jetzt selbst zusammen, mit
   Begründung, und jede solche Entscheidung lässt sich zurücknehmen, in `strom task list --review` und in der
@@ -26,16 +45,6 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Einrichtung oder in der Strom-App, denn er arbeitet auf das Abonnement oder Guthaben seines Kontos. `strom readings`
   sagt, wer welches Bild gelesen hat, und `strom readings again` legt Aufgaben für die Einträge an, die nur ein Leser
   gelesen hat.
-- **Viele fehlende Personen in einer Datei der Strom-App:** Fehlen auf einmal über zehn Personen und über ein Zehntel
-  des Stammbaums, gibt es eine Frage zu allen statt einer je Person: alle behalten oder einzeln durchgehen. Vor der
-  Antwort wird nichts entfernt, und die Antwort lässt sich zurücknehmen (`strom sync missing`). Eine fehlende Person
-  führt nicht mehr zu Fragen nach den Eltern ihrer Kinder.
-- **Änderungen aus der Strom-App:** Das Senden scheitert nicht mehr, wenn eine Frage zu einer gelöschten Angabe wartet
-  und deren Person in der App inzwischen mit einer anderen zusammengeführt oder gelöscht wurde. Beim Zusammenführen
-  bleibt die Quelle einer Angabe, die beide Personen haben, bei ihr; Rückgängig nimmt nur weg, was das Zusammenführen
-  brachte, und auch eine gelöschte und wiederhergestellte Liste kommt zurück. Eine Angabe, die gelöscht wird, während
-  ihre Bearbeitung noch auf Antwort wartet, ergibt eine Frage statt zwei, und die Frage zum Haus einer Angabe schließt
-  sich selbst, wenn die App wieder den Wert der Forschung hat.
 - **Viele Dateien auf einmal und von Hand gespeicherte Dateien:** In der Strom-App gemeinsam angenommene Vorschläge
   einer Sortierung werden in einem Schritt gespeichert, in Sekunden statt Minuten; eine Datei, die sich nicht
   speichern lässt, nennt den Grund, und die anderen werden gespeichert (im Terminal `strom input save`). `strom task
@@ -62,14 +71,15 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Nach einer nicht festgelegten Bedingung wird wie bisher gefragt. Ein Link der Strom-App öffnet das Terminal, das die
   jetzige Zahl der Läufe eines Stammbaums nennt und vor einer Erhöhung fragt. Ein Telefon oder ein Agent erhöht die
   Zahl nie.
-- **Kleinere Korrekturen:** Codex als Leser der Scans wird das Schreiben seines Berichts nicht mehr verweigert; lehnt
-  der Dienst des zweiten Lesers dessen Modell ab, sagt strom es und startet ihn mit diesem Modell eine Stunde lang
-  nicht wieder; ein schreibender Befehl scheitert nicht mehr gelegentlich, während daneben ein Leser der Scans seinen
-  Bericht schreibt; auf ein langsames Archiv wird gewartet, solange es sendet, und ein abgeschnittenes Bild wird noch
-  einmal angefordert; eine Prüfung von `strom doctor`, die fehlschlägt, wird gemeldet und die anderen laufen weiter;
-  Listen behalten die Reihenfolge ihrer Nummern auch über 9999; `strom run` sagt nach dem Ende einer Sitzung, was noch
-  läuft; `live.log` sagt, wohin die Zeit eines Sendens ging; unter macOS erkennt strom einen Ordner mit Akzenten im
-  Namen auch dann, wenn das System keine Sprache vorgibt.
+- **Kleinere Korrekturen:** Die Brücke zur Strom-App belastet bei einer großen Forschung den Prozessor weniger,
+  während Agenten schreiben, und antwortet der App früher; Codex als Leser der Scans wird das Schreiben seines
+  Berichts nicht mehr verweigert; lehnt der Dienst des zweiten Lesers dessen Modell ab, sagt strom es und startet ihn
+  mit diesem Modell eine Stunde lang nicht wieder; ein schreibender Befehl scheitert nicht mehr gelegentlich, während
+  daneben ein Leser der Scans seinen Bericht schreibt; auf ein langsames Archiv wird gewartet, solange es sendet, und
+  ein abgeschnittenes Bild wird noch einmal angefordert; eine Prüfung von `strom doctor`, die fehlschlägt, wird
+  gemeldet und die anderen laufen weiter; Listen behalten die Reihenfolge ihrer Nummern auch über 9999; `strom run`
+  sagt nach dem Ende einer Sitzung, was noch läuft; `live.log` sagt, wohin die Zeit eines Sendens ging; unter macOS
+  erkennt strom einen Ordner mit Akzenten im Namen auch dann, wenn das System keine Sprache vorgibt.
 
 ## 1.46.0
 

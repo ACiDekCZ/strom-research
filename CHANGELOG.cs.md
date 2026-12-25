@@ -9,6 +9,20 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 *Připravuje se: bety do 1.47.0-beta.2. Oddíl bude úplný s vydáním.*
 
+- **Úpravy z aplikace Strom:** úprava provedená v aplikaci platí hned, i když údaj dokládá záznam; původní údaj
+  zůstává odložený s pramenem a jde vrátit. Otázka zůstává tam, kde výzkum údaj mezitím změnil (po `strom config set
+  sync.edits user` platí úprava i tam), a u smazaného údaje, který dokládá záznam. Starší otázky, které by dnes s
+  jistotou nevznikly, se při prvním spuštění po záloze samy uzavřou; vrátí je `strom fixes undo app-edits`. Chybí-li v
+  souboru z aplikace naráz přes deset osob a přes desetinu stromu, položí se jedna otázka na všechny: nechat všechny,
+  nebo projít jednotlivě; do odpovědi se nic neodebere a odpověď jde vrátit (`strom sync missing`). Chybějící osoba už
+  nevyvolá otázky na rodiče svých dětí. Seznamy domů a souborů výzkum z aplikace uchová a vrátí beze změny; `strom
+  list` ukáže, co na nich je, upravují se jen v aplikaci. Odeslání už neskončí chybou, když čeká otázka na smazaný
+  údaj a jeho osoba se mezitím v aplikaci spojila s jinou nebo smazala. Při spojení osob zůstane u údaje pramen, který
+  mají obě; Zpět odebere jen to, co přidalo spojení, a vrátí se i smazaný a obnovený seznam. Údaj smazaný ve chvíli,
+  kdy jeho úprava ještě čeká na odpověď, dá jednu otázku místo dvou, a otázka na dům údaje se sama uzavře, když má
+  aplikace zase hodnotu výzkumu.
+- **Ochrana žijících platí i v textech zemřelých:** poznámky, příběhy, svědci a prameny je v souboru GEDCOM ven
+  (`strom export gedcom --living`) píší stejně jako jejich záznam; dosud v nich zůstávala celá jména.
 - **Úkoly k přehodnocení rozhoduje agent:** když změna ve stromu mohla úkolu vzít smysl, agent ho teď sám ponechá,
   přeformuluje, zahodí nebo sloučí, uvede důvod a každé takové rozhodnutí jde vrátit, ve `strom task list --review` i
   v aplikaci Strom. Člověk dál rozhoduje o vlastních úkolech, o těch, kde si agent není jistý, a o návrzích, které už
@@ -22,13 +36,6 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   chyba). Výchozí stav je vypnuto; zapnout ho může jen člověk, příkazem `strom agents second`, v průvodci nastavením
   nebo v aplikaci Strom, protože pracuje na předplatné nebo kredit svého účtu. `strom readings` říká, kdo který snímek
   četl, a `strom readings again` založí úkoly na zápisy, které četl jen jeden čtenář.
-- **Mnoho osob chybějících v souboru z aplikace Strom:** chybí-li naráz přes deset osob a přes desetinu stromu, položí
-  se jedna otázka na všechny místo otázky na každou z nich: nechat všechny, nebo projít jednotlivě. Do odpovědi se nic
-  neodebere a odpověď jde vrátit (`strom sync missing`). Chybějící osoba už nevyvolá otázky na rodiče svých dětí.
-- **Úpravy z aplikace Strom:** odeslání už neskončí chybou, když čeká otázka na smazaný údaj a jeho osoba se mezitím v
-  aplikaci spojila s jinou nebo smazala. Při spojení osob zůstane u údaje pramen, který mají obě; Zpět odebere jen to,
-  co přidalo spojení, a vrátí se i smazaný a obnovený seznam. Údaj smazaný ve chvíli, kdy jeho úprava ještě čeká na
-  odpověď, dá jednu otázku místo dvou, a otázka na dům údaje se sama uzavře, když má aplikace zase hodnotu výzkumu.
 - **Víc souborů naráz a soubory ukládané ručně:** návrhy třídění přijaté v aplikaci Strom najednou se uloží jedním
   zápisem, za sekundy místo minut; soubor, který uložit nejde, řekne proč a ostatní se uloží (v terminálu `strom input
   save`). `strom task manual` vypíše úkoly, které čekají na soubor uložený z webu: odkaz, složku, čísla snímků a co už
@@ -49,12 +56,13 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   vede `strom config unset run.gate`. Na nenastavenou podmínku se strom ptá jako dosud. Odkaz z aplikace otevře
   terminál, který řekne, kolik běhů v jednom rodokmenu smí běžet teď, a před zvýšením se zeptá. Telefon ani agent
   počet nikdy nezvýší.
-- **Drobné opravy:** Codexu jako čtenáři snímků se už neodmítá zápis zprávy; když služba druhému čtenáři odmítne
-  model, strom to řekne a hodinu ho s tímto modelem znovu nespustí; zapisující příkaz už občas neselže, když vedle něj
-  čtenář snímků zapisuje svou zprávu; na pomalý archiv se čeká, dokud posílá, a o useknutý snímek se požádá ještě
-  jednou; kontrola, která ve `strom doctor` selže, se ohlásí a ostatní doběhnou; seznamy drží pořadí podle čísel i nad
-  9999; `strom run` po konci sezení říká, co se ještě děje; `live.log` říká, kam šel čas odeslání; na macOS strom
-  pozná složku s diakritikou v názvu, i když od systému nedostane jazyk.
+- **Drobné opravy:** most k aplikaci Strom u velkého výzkumu méně zatěžuje procesor, když agenti zapisují, a aplikaci
+  odpovídá dřív; Codexu jako čtenáři snímků se už neodmítá zápis zprávy; když služba druhému čtenáři odmítne model,
+  strom to řekne a hodinu ho s tímto modelem znovu nespustí; zapisující příkaz už občas neselže, když vedle něj čtenář
+  snímků zapisuje svou zprávu; na pomalý archiv se čeká, dokud posílá, a o useknutý snímek se požádá ještě jednou;
+  kontrola, která ve `strom doctor` selže, se ohlásí a ostatní doběhnou; seznamy drží pořadí podle čísel i nad 9999;
+  `strom run` po konci sezení říká, co se ještě děje; `live.log` říká, kam šel čas odeslání; na macOS strom pozná
+  složku s diakritikou v názvu, i když od systému nedostane jazyk.
 
 ## 1.46.0
 

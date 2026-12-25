@@ -9,6 +9,22 @@ The changes of each version in short. The full notes and the install lines are o
 
 *In preparation: the betas up to 1.47.0-beta.2. The section is complete with the release.*
 
+- **Edits from the Strom app:** an edit made in the app holds at once, even where a record gives the fact; the value
+  before is kept aside with its source and can be put back. A question stays where the research has changed the fact
+  since (`strom config set sync.edits user`: the edit holds there too) and for a deleted fact a record gives. Older
+  questions that would certainly not be asked today close by themselves at the first start, after a backup; `strom
+  fixes undo app-edits` brings them back. When over ten people and over a tenth of the tree are missing from the app's
+  file at once, one question asks about all of them: keep them all, or go through them one by one; nothing is taken
+  away before the answer, and the answer can be undone (`strom sync missing`). A person missing no longer brings
+  questions about the parents of their children. The app's lists of houses and files are kept by the research and
+  given back unchanged; `strom list` shows what is on them, and they are edited in the app only. A send no longer
+  fails when a question about a deleted fact waits and its person was meanwhile joined into another in the app, or
+  deleted. When people are joined, a source of a fact both have stays with it; Undo takes away only what the joining
+  gave, and a deleted list put back comes back too. A fact deleted while its edit still waits for an answer gives one
+  question, not two, and a question about a fact's house closes itself when the app has the research's value again.
+- **The living protected in the texts of the dead too:** in a GEDCOM file made to be shared (`strom export gedcom
+  --living`), notes, stories, witnesses and sources write the living the same way as their own record does; until now
+  their full names stayed there.
 - **The agent decides the tasks to look at again:** when a change of the tree may have left a task without sense, the
   agent now keeps, rewords, drops or merges it itself, with its reason, and every such decision can be undone, in
   `strom task list --review` and in the Strom app. The person still decides their own tasks, those the agent is not
@@ -22,15 +38,6 @@ The changes of each version in short. The full notes and the install lines are o
   fewer readings, but not every error is found). Off by default; only a person turns it on, with `strom agents
   second`, in the setup or in the Strom app, as it works on the subscription or credit of its account. `strom
   readings` says who read each image, and `strom readings again` makes tasks of the entries only one reader has read.
-- **Many people missing from a file of the Strom app:** when over ten people and over a tenth of the tree are missing
-  at once, one question asks about all of them, not one about each: keep them all, or go through them one by one.
-  Nothing is taken away before the answer, and the answer can be undone (`strom sync missing`). A person missing no
-  longer brings questions about the parents of their children.
-- **Edits from the Strom app:** a send no longer fails when a question about a deleted fact waits and its person was
-  meanwhile joined into another in the app, or deleted. When people are joined, a source of a fact both have stays
-  with it; Undo takes away only what the joining gave, and a deleted list put back comes back too. A fact deleted
-  while its edit still waits for an answer gives one question, not two, and a question about a fact's house closes
-  itself when the app has the research's value again.
 - **Many files at once, and files saved by hand:** the proposals of a sort accepted together in the Strom app are
   saved in one write, in seconds instead of minutes; a file that cannot be saved says why, and the others are saved
   (`strom input save` in the terminal). `strom task manual` lists the tasks that wait for a file saved from a website:
@@ -52,13 +59,14 @@ The changes of each version in short. The full notes and the install lines are o
   sets it, in the terminal; `strom config unset run.gate` takes it back. A gate never set is asked about as before. A
   link of the Strom app opens the terminal, which says how many runs of a tree go at once now and asks before it
   allows more. A phone or an agent never raises the number.
-- **Smaller fixes:** Codex as a reader of scans no longer has the writing of its report refused; a second reader whose
-  service refuses its model says so and is not started with that model again for an hour; a command that writes no
-  longer fails now and then while a reader of scans beside it writes its report; a slow archive is waited for while it
-  sends, and an image cut short is asked for once more; a check of `strom doctor` that fails is reported and the
-  others go on; lists keep the order of their numbers past 9999; `strom run` says what goes on after a session ends;
-  `live.log` says where the time of a send went; on macOS strom recognizes a folder with an accent in its name also
-  when the system gives it no language.
+- **Smaller fixes:** the bridge to the Strom app takes less of the processor in a large research while agents write,
+  and the app hears from it sooner; Codex as a reader of scans no longer has the writing of its report refused; a
+  second reader whose service refuses its model says so and is not started with that model again for an hour; a
+  command that writes no longer fails now and then while a reader of scans beside it writes its report; a slow archive
+  is waited for while it sends, and an image cut short is asked for once more; a check of `strom doctor` that fails is
+  reported and the others go on; lists keep the order of their numbers past 9999; `strom run` says what goes on after
+  a session ends; `live.log` says where the time of a send went; on macOS strom recognizes a folder with an accent in
+  its name also when the system gives it no language.
 
 ## 1.46.0
 

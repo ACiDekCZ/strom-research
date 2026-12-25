@@ -9,6 +9,23 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 *W przygotowaniu: bety do 1.47.0-beta.2. Sekcja będzie kompletna z wydaniem.*
 
+- **Zmiany z aplikacji Strom:** zmiana wprowadzona w aplikacji obowiązuje od razu, nawet gdy fakt potwierdza zapis;
+  poprzednia wartość zostaje odłożona razem ze źródłem i można ją przywrócić. Pytanie zostaje tam, gdzie badanie w
+  międzyczasie zmieniło fakt (po `strom config set sync.edits user` zmiana obowiązuje także tam), oraz przy usuniętym
+  fakcie, który potwierdza zapis. Starsze pytania, które dziś na pewno by nie powstały, zamykają się same przy
+  pierwszym uruchomieniu po kopii zapasowej; przywraca je `strom fixes undo app-edits`. Gdy w pliku z aplikacji
+  brakuje naraz ponad dziesięciu osób i ponad jednej dziesiątej drzewa, pojawia się jedno pytanie o wszystkie:
+  zostawić wszystkie albo przejrzeć pojedynczo; przed odpowiedzią nic nie znika, a odpowiedź można cofnąć (`strom sync
+  missing`). Brakująca osoba nie wywołuje już pytań o rodziców swoich dzieci. Listy domów i plików z aplikacji badanie
+  przechowuje i oddaje bez zmian; `strom list` pokazuje, co na nich jest, a edytuje się je tylko w aplikacji.
+  Wysyłanie nie kończy się już błędem, gdy czeka pytanie o usunięty fakt, a jego osobę w międzyczasie połączono w
+  aplikacji z inną lub usunięto. Przy łączeniu osób źródło faktu, który mają obie, przy nim zostaje; cofnięcie zabiera
+  tylko to, co dało połączenie, a lista usunięta i przywrócona też wraca. Fakt usunięty, gdy jego zmiana jeszcze czeka
+  na odpowiedź, daje jedno pytanie zamiast dwóch, a pytanie o dom przy fakcie zamyka się samo, gdy aplikacja ma znowu
+  wartość z badania.
+- **Ochrona osób żyjących działa także w tekstach o zmarłych:** w pliku GEDCOM do udostępnienia (`strom export gedcom
+  --living`) notatki, historie, świadkowie i źródła zapisują je tak samo jak ich własny rekord; dotąd zostawały tam
+  pełne imiona i nazwiska.
 - **O zadaniach do ponownej oceny decyduje agent:** gdy zmiana w drzewie mogła odebrać zadaniu sens, agent sam je
   teraz zostawia, przeformułowuje, porzuca lub scala, podaje powód, a każdą taką decyzję można cofnąć, w `strom task
   list --review` i w aplikacji Strom. Człowiek nadal decyduje o własnych zadaniach, o tych, których agent nie jest
@@ -23,15 +40,6 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   tylko człowiek, poleceniem `strom agents second`, w kreatorze ustawień lub w aplikacji Strom, bo pracuje na
   subskrypcji lub kredycie swojego konta. `strom readings` mówi, kto czytał który obraz, a `strom readings again`
   tworzy zadania dla wpisów, które czytał tylko jeden czytelnik.
-- **Wiele osób brakujących w pliku z aplikacji Strom:** gdy brakuje naraz ponad dziesięciu osób i ponad jednej
-  dziesiątej drzewa, pojawia się jedno pytanie o wszystkie zamiast pytania o każdą z nich: zostawić wszystkie albo
-  przejrzeć pojedynczo. Przed odpowiedzią nic nie znika, a odpowiedź można cofnąć (`strom sync missing`). Brakująca
-  osoba nie wywołuje już pytań o rodziców swoich dzieci.
-- **Zmiany z aplikacji Strom:** wysyłanie nie kończy się już błędem, gdy czeka pytanie o usunięty fakt, a jego osobę w
-  międzyczasie połączono w aplikacji z inną lub usunięto. Przy łączeniu osób źródło faktu, który mają obie, przy nim
-  zostaje; cofnięcie zabiera tylko to, co dało połączenie, a lista usunięta i przywrócona też wraca. Fakt usunięty,
-  gdy jego zmiana jeszcze czeka na odpowiedź, daje jedno pytanie zamiast dwóch, a pytanie o dom przy fakcie zamyka się
-  samo, gdy aplikacja ma znowu wartość z badania.
 - **Wiele plików naraz i pliki zapisywane ręcznie:** propozycje sortowania przyjęte razem w aplikacji Strom zapisują
   się jednym zapisem, w sekundy zamiast minut; plik, którego nie da się zapisać, podaje powód, a pozostałe są
   zapisywane (w terminalu `strom input save`). `strom task manual` wypisuje zadania, które czekają na plik zapisany ze
@@ -54,13 +62,14 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   tylko człowiek w terminalu; powrót: `strom config unset run.gate`. O nieustawiony warunek strom pyta jak dotąd.
   Odnośnik z aplikacji otwiera terminal, który podaje, ile przebiegów jednego drzewa może teraz działać naraz, i pyta
   przed zwiększeniem. Telefon ani agent nigdy nie zwiększa tej liczby.
-- **Drobne poprawki:** Codexowi jako czytelnikowi skanów nie odmawia się już zapisania raportu; gdy usługa drugiego
-  czytelnika odrzuci jego model, strom o tym mówi i przez godzinę nie uruchamia go ponownie z tym modelem; polecenie
-  zapisujące nie kończy się już czasem błędem, gdy obok czytelnik skanów zapisuje swój raport; na wolne archiwum strom
-  czeka, dopóki ono wysyła, a o ucięty obraz prosi jeszcze raz; kontrola w `strom doctor`, która się nie powiedzie,
-  jest zgłaszana, a pozostałe działają dalej; listy zachowują kolejność numerów także powyżej 9999; `strom run` po
-  zakończeniu sesji mówi, co jeszcze trwa; `live.log` mówi, na co poszedł czas wysyłania; w systemie macOS strom
-  rozpoznaje folder ze znakami diakrytycznymi w nazwie także wtedy, gdy system nie podaje języka.
+- **Drobne poprawki:** most do aplikacji Strom przy dużym badaniu mniej obciąża procesor, gdy agenci zapisują, i
+  szybciej odpowiada aplikacji; Codexowi jako czytelnikowi skanów nie odmawia się już zapisania raportu; gdy usługa
+  drugiego czytelnika odrzuci jego model, strom o tym mówi i przez godzinę nie uruchamia go ponownie z tym modelem;
+  polecenie zapisujące nie kończy się już czasem błędem, gdy obok czytelnik skanów zapisuje swój raport; na wolne
+  archiwum strom czeka, dopóki ono wysyła, a o ucięty obraz prosi jeszcze raz; kontrola w `strom doctor`, która się
+  nie powiedzie, jest zgłaszana, a pozostałe działają dalej; listy zachowują kolejność numerów także powyżej 9999;
+  `strom run` po zakończeniu sesji mówi, co jeszcze trwa; `live.log` mówi, na co poszedł czas wysyłania; w systemie
+  macOS strom rozpoznaje folder ze znakami diakrytycznymi w nazwie także wtedy, gdy system nie podaje języka.
 
 ## 1.46.0
 
