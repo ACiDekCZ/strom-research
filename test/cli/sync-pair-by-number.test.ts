@@ -22,8 +22,12 @@ const KINDS: [string, string[], string[]][] = [
 ];
 interface Who { id: string; kind: string; cited: boolean; one: string; two: string }
 
-/** People with two facts of a kind each (1850, 1861): each kind without a source and with one. */
-async function world(same = false): Promise<{ w: World; who: Who[] }> {
+/**
+ * People with two facts of a kind each (1850, 1861): each kind without a source and with one. `kept`: one more person with
+ * a dated fact of each kind, never edited — a file in which every fact of a kind came without its day is no sure edit of
+ * the person's (asked about, B091: sync-edit-holds), one in which some kept theirs is.
+ */
+async function world(same = false, kept = false): Promise<{ w: World; who: Who[] }> {
   const w = new World();
   await w.withTree("Lhotákovi");
   await w.ok(["source", "add", "Zápis ve Lhotě", "--kind", "death", "--transcript", "Zapsáno."], PERSON);
@@ -40,6 +44,10 @@ async function world(same = false): Promise<{ w: World; who: Who[] }> {
       await w.ok(["event", "add", id, kind, "--date", same ? "1850" : "1861", ...(same ? a : b), ...from("S2")], PERSON);
       who.push({ id, kind, cited, one: no(++e, "E"), two: no(++e, "E") });
     }
+  if (kept) {
+    await w.ok(["person", "add", "Matěj /Lhotecký/", "--sex", "M"], PERSON);
+    for (const [kind, a] of KINDS) await w.ok(["event", "add", no(who.length + 1, "P"), kind, "--date", "1855", ...a], PERSON);
+  }
   return { w, who };
 }
 type Fact = { id: string; date: string; place: string; value: string; house: string; sources: string };
@@ -71,7 +79,7 @@ const EDITS: [string, Edit][] = [
 for (const [what, edit] of EDITS)
   for (const first of [true, false])
     test(`two facts of a kind, ${what}: ${first ? "the first send" : "a later send"}`, opts, async () => {
-      const { w, who } = await world(edit.same);
+      const { w, who } = await world(edit.same, edit.one === "" && edit.two === "");
       try {
         const text = given(w);
         const before = new Map(who.map((x) => [x.id, facts(w, x.id)]));

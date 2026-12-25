@@ -323,3 +323,31 @@ test("the research wrote another birth, burial, wedding beside the one the app h
     assert.deepEqual(dates(person(w, "P0001"), "BURI"), ["1868"], "nothing beside it: the person's date holds");
     assert.deepEqual(dates(person(w, "P0001"), "OCCU"), ["1851", "1855"], "of occupations there are many: a new one asks nothing");
   }));
+
+test("a part of a fact only missing in the file: taken off where that is sure; of an app not known to write all of a fact, of a kind that came without it everywhere, or with its words in another place: asked, nothing withdrawn", opts, () =>
+  on(async (w) => {
+    await w.ok(["event", "add", "P2", "EVEN", "--value", "Koupila louku u mlýna.", "--date", "1850", "--place", "Lhota", "--cite", "S1"], AGENT); // E0004
+    await w.ok(["event", "add", "P3", "RESI", "--date", "1851", "--place", "Lhota", "--cite", "S1"], AGENT); // E0005
+    await w.ok(["event", "add", "P3", "RESI", "--date", "1861", "--place", "Dolní Lhota", "--cite", "S1"], AGENT); // E0006
+    const t = given(w);
+    const bare = (x: string, id: string, ...lines: string[]) => inRecord(x, id, (r) => lines.reduce((y, l) => y.replace(`\n2 PLAC ${l}`, ""), r));
+    const as = (r: Person) => JSON.stringify(r.events);
+    const [one, two, three] = [as(person(w, "P0001")), as(person(w, "P0002")), as(person(w, "P0003"))];
+    const asks = async (text: string, events: string[], why: string) => {
+      const r = await send(w, text);
+      assert.deepEqual(waits(w).map((x) => x.edit?.event).sort(), events, `${why}: ${JSON.stringify(r.changes)}`);
+      assert.deepEqual([as(person(w, "P0001")), as(person(w, "P0002")), as(person(w, "P0003"))], [one, two, three], `${why}: every fact as it was`);
+      await undone(w, r);
+      assert.deepEqual(waits(w), [], `${why}: taken back`);
+    };
+    // an app that does not say its version, one from before it wrote all of a fact
+    await asks(bare(t, "P0001", "Lhota").replace("\n2 VERS 3.41.0", ""), ["E0001"], "no version");
+    await asks(bare(t, "P0001", "Lhota").replace("\n2 VERS 3.41.0", "\n2 VERS 3.40.0"), ["E0001"], "an older app");
+    // both homes there are came without their place
+    await asks(bare(t, "P0003", "Lhota", "Dolní Lhota"), ["E0005", "E0006"], "a kind without it everywhere");
+    // the words in the note of the same event: written elsewhere, not taken off
+    await asks(inRecord(t, "P0002", (r) => r.replace("1 EVEN Koupila louku u mlýna.", "1 EVEN\n2 TYPE Koupě\n2 NOTE Koupila louku u mlýna.")), ["E0004"], "its words in its note");
+    // one home of the two: sure
+    await send(w, bare(t, "P0003", "Dolní Lhota"));
+    assert.deepEqual([waits(w), facts(person(w, "P0003"), "RESI").map((e) => [e.date, e.place]).sort()], [[], [["1851", "Lhota"], ["1861", undefined]]]);
+  }));
