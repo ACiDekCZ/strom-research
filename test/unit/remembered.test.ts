@@ -34,9 +34,13 @@ const OTHERS = new Set([
   "src/core/readable.ts memo", // a text
   "src/core/receive.ts closing", // while a batch is being closed
   "src/core/sync.ts noteLines", // a text
+  "src/core/streets.ts tokensRead", // a text
+  "src/core/taskaudit.ts nameRes", // a pattern
+  "src/core/terms.ts hostsRead", // an address
   "src/core/terms.ts resolved", // a host
   "src/core/text.ts folded", // a text
   "src/core/timing.ts steps", // a step's name
+  "src/core/waitkind.ts archivesOfSites", // a host, in strom's own list
 ]);
 
 test("every memory of a module by a text is one that is forgotten with its folder, or known to name none", () => {
