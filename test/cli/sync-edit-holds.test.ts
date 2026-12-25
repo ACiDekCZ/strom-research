@@ -9,7 +9,7 @@ import { World, hasGit } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { exportGedcom } from "../../src/gedcom/export.ts";
 import { receivedAll, receiveTree } from "../../src/core/sync.ts";
-import type { Conflict, Event, Family, Person } from "../../src/core/model.ts";
+import type { Conflict, Event, Family, Person, Source } from "../../src/core/model.ts";
 
 const opts = { skip: !hasGit, timeout: 180_000 };
 const PERSON = { tty: true };
@@ -59,6 +59,8 @@ async function send(w: World, text: string, as: { env: Record<string, string> } 
 }
 /** The copy as it is after that send: the further edits stand on it. */
 const since = (text: string, intake: string) => text.replace(/^1 _STROM_SINCE .*\r?\n/mu, "").replace(/^(1 _STROM_APP_TREE .*\r?\n)/mu, `$11 _STROM_SINCE ${intake}\n`);
+/** A record of a file by its number. */
+const record = (t: string, refn: string) => t.split(/\n(?=0 )/u).find((r) => r.startsWith(`0 @${refn}@ `)) ?? "";
 /** A record by its number, edited. */
 const inRecord = (t: string, refn: string, edit: (r: string) => string) => {
   const out = t.split(/\n(?=0 )/u).map((r) => (r.startsWith(`0 @${refn}@ `) ? edit(r) : r)).join("\n");
@@ -326,6 +328,44 @@ test("the research wrote another birth, burial, wedding beside the one the app h
     assert.deepEqual(dates(person(w, "P0001"), "OCCU"), ["1851", "1855"], "of occupations there are many: a new one asks nothing");
   }));
 
+test("the person's answer beside another the research wrote is what the app shows after a load; the others stay (N6)", opts, () =>
+  on(async (w) => {
+    await w.ok(["event", "add", "P1", "DEAT", "--date", "1870", "--place", "Lhota", "--cite", "S1"], AGENT); // E0004
+    const t = given(w);
+    await w.ok(["event", "add", "P1", "BIRT", "--date", "27 MAR 1812", "--place", "Lhota", "--cite", "S1"], AGENT); // E0005
+    await w.ok(["event", "add", "P1", "DEAT", "--date", "1872", "--place", "Lhota", "--cite", "S1"], AGENT); // E0006
+    await w.ok(["event", "add", "F1", "MARR", "--date", "1836", "--place", "Lhota", "--cite", "S1"], AGENT); // E0007
+    const edits: [string, string, string][] = [["P0001", "3 MAR 1812", "20 MAR 1812"], ["P0001", "1870", "1869"], ["F0001", "1835", "1834"]];
+    await send(w, edits.reduce((x, [id, was, date]) => inRecord(x, id, (y) => y.replace(`2 DATE ${was}\n`, `2 DATE ${date}\n`)), t));
+    const asked = waits(w);
+    assert.deepEqual(asked.map((x) => x.edit?.event).sort(), ["E0001", "E0003", "E0004"]);
+    for (const x of asked) await w.ok(["conflict", "resolve", x.id, "--take", "user", "--reasoning", "úvaha"], PERSON);
+    /** The dates of a kind in the order the app reads them: the first is the one it shows. */
+    const shown = (id: string, kind: string) => [...record(given(w), id).matchAll(new RegExp(`^1 ${kind}.*\n(?:[2-9] (?!DATE).*\n)*2 DATE (.+)$`, "gmu"))].map((m) => m[1]);
+    assert.deepEqual([shown("P0001", "BIRT"), shown("P0001", "DEAT"), shown("F0001", "MARR")], [["20 MAR 1812", "27 MAR 1812"], ["1869", "1872"], ["1834", "1836"]]);
+    assert.deepEqual((await send(w, given(w))).changes, [], "loaded and sent again: nothing");
+  }));
+
+test("a record's birth changed in the app beside another it had: the person's is the one shown; the other one changed is no first (N6)", opts, () =>
+  on(async (w) => {
+    await w.ok(["event", "add", "P1", "BIRT", "--date", "27 MAR 1812", "--place", "Lhota", "--cite", "S1"], AGENT); // E0004
+    const first = () => /^1 BIRT.*\n(?:[2-9] (?!DATE).*\n)*2 DATE (.+)$/mu.exec(record(given(w), "P0001"))?.[1];
+    const other = await send(w, birth(given(w), "28 MAR 1812", "27 MAR 1812"));
+    assert.deepEqual([waits(w).length, first()], [0, "3 MAR 1812"]);
+    await undone(w, other);
+    const r = await send(w, birth(given(w), "20 MAR 1812"));
+    assert.deepEqual([waits(w).length, first()], [0, "20 MAR 1812"]);
+    // a better supported one written since: the person's still; changed again and taken back: theirs before it again
+    await w.ok(["event", "add", "P1", "BIRT", "--date", "29 MAR 1812", "--place", "Lhota", "--status", "proven", "--cite", "S1", "--information", "primary"], AGENT);
+    assert.equal(first(), "20 MAR 1812");
+    const later = await send(w, birth(given(w), "21 MAR 1812", "20 MAR 1812"));
+    assert.equal(first(), "21 MAR 1812");
+    await undone(w, later);
+    assert.equal(first(), "20 MAR 1812");
+    await undone(w, r);
+    assert.notEqual(first(), "20 MAR 1812");
+  }));
+
 const bare = (t: string, id: string, ...places: string[]) => inRecord(t, id, (r) => places.reduce((y, l) => y.replace(`\n2 PLAC ${l}`, ""), r));
 /** A part of a fact only missing in the file: what the app sends, and the facts asked about (none: `then` says what holds). */
 const MISSING: [string, (t: string) => string, string[], ((w: World, r: any) => void)?][] = [
@@ -351,3 +391,33 @@ for (const [what, edit, asks, then] of MISSING)
       if (then) then(w, r);
       else assert.deepEqual(["P0001", "P0003"].map((id) => JSON.stringify(person(w, id).events)), was, "every fact as it was");
     }));
+
+test("an event of its own on the day and at the place of another fact: there as it is, its edit in the app no second event", opts, () =>
+  on(async (w) => {
+    await w.ok(["event", "add", "P1", "RESI", "--date", "2 MAY 1840", "--place", "Lhota", "--cite", "S1"], AGENT); // E0004
+    await w.ok(["event", "add", "P1", "EVEN", "--label", "Požár", "--date", "2 MAY 1840", "--place", "Lhota", "--cite", "S1", "--with", "witness:Vít Lhotský"], AGENT); // E0005
+    const t = given(w);
+    const own = () => facts(person(w, "P0001"), "EVEN").map((e) => [e.label, e.date, e.place, e.participants?.map((p) => p.name)]);
+    const home = () => facts(person(w, "P0001"), "RESI").map((e) => [e.id, e.date, e.participants]);
+    const same = await send(w, t);
+    assert.deepEqual([same.changes, own(), home()], [[], [["Požár", "2 MAY 1840", "Lhota", ["Vít Lhotský"]]], [["E0004", "2 MAY 1840", undefined]]]);
+    const r = await send(w, inRecord(given(w), "P0001", (x) => x.replace(/(\n1 EVEN(?:\n[2-9] .*)*?\n2 DATE )2 MAY 1840/u, "$13 MAY 1840")));
+    assert.deepEqual(waits(w).map((x) => x.title), [], JSON.stringify(r.changes));
+    assert.deepEqual([own(), home()], [[["Požár", "3 MAY 1840", "Lhota", ["Vít Lhotský"]]], [["E0004", "2 MAY 1840", undefined]]]);
+    assert.deepEqual((await send(w, given(w))).changes, []);
+  }));
+
+test("a long reading of a record's source from the app: kept whole beside the research's, in as many notes as it takes, taken back whole", opts, () =>
+  on(async (w) => {
+    const words = Array.from({ length: 180 }, (_, i) => `slovo${i}`);
+    const notes = () => open(w).get<Source>("S0001")!.notes.map((n) => n.text);
+    const was = notes();
+    const t = given(w);
+    const r = await send(w, inRecord(t, "S0001", (x) => x.replace("Josef, syn Jana Lhotáka.", words.slice(0, 30).join(" ") + words.slice(30).map((v, i) => (i % 20 ? ` ${v}` : `\n2 CONT ${v}`)).join(""))));
+    assert.deepEqual(r.skipped ?? [], [], JSON.stringify(r));
+    const said = notes().slice(was.length);
+    assert.ok(said.length > 1 && said.every((n) => n.length <= 500), JSON.stringify(said.map((n) => n.length)));
+    assert.deepEqual(said.join(" ").match(/slovo\d+/gu), words);
+    await undone(w, r);
+    assert.deepEqual(notes(), was);
+  }));

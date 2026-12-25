@@ -172,6 +172,12 @@ export interface Event {
   /** The last verification of the fact against its originals by an agent (spec 065, `strom verify done`). */
   verified?: FactVerified;
   /**
+   * When the person chose this value of the facts of a kind there is one of (a birth, a death, a wedding): it counts
+   * before the others of its kind whatever their support, the others stay beside it; of two chosen the later one (the
+   * one before counts again once that is taken back). Optional: no SCHEMA_VERSION raised.
+   */
+  chosen?: string;
+  /**
    * One copy of an event the Strom app shares among people (spec 085: a census of a household, a move) — a person's
    * fact only (`_STROM_SHARE`). Read, kept and given back; the research makes it only of a census household (strom
    * census add, spec 106 K3: an id of its own, the relation as the role) and keeps the copies' common fields alike
@@ -1298,8 +1304,9 @@ export interface Conflict extends BaseRecord {
    * A conflict of the user's edit in the Strom app with a fact of the research: that fact, the user's value of it and
    * the sources they gave it — what `strom conflict resolve --take user` writes. `became`: the fact then written in its
    * place, and the status that fact of the research had (decided again, or put back in the app: it is there again).
+   * `alt`: the fact was not the one the app showed of its kind (its alternative birth): the user's is not either.
    */
-  edit?: { event: string; date?: string; place?: string; value?: string; cites?: Citation[]; became?: { id: string; was: Event["status"] } };
+  edit?: { event: string; alt?: true; date?: string; place?: string; value?: string; cites?: Citation[]; became?: { id: string; was: Event["status"] } };
   /**
    * A conflict of whose child a person is (FAMC) the user's parents opened: the child, the research's family of them and
    * the parents the user gave — what `strom conflict resolve --take user` writes (the child moved to those parents), and

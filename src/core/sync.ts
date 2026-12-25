@@ -35,7 +35,7 @@ import { checkStatus, isCompiled } from "./evidence.ts";
 import { deletedSource, retractSources, restoreSources, RETRACT_MOST } from "./sourceretract.ts";
 import { clearRemoved } from "./citeorder.ts";
 import { phrase } from "./phrases.ts";
-import { addChild, addEvent, addFamily, addName, addNote, editEvent, editPerson, findEventOwner, markPrimaryName, retractEvent, retractPerson } from "./actions.ts";
+import { addChild, addEvent, addFamily, addName, addNote, editEvent, editPerson, findEventOwner, markPrimaryName, noteParts, retractEvent, retractPerson } from "./actions.ts";
 import { exportGedcom, REFN_TYPE } from "../gedcom/export.ts";
 import { children, parseGedcomText, val, type GedNode } from "../gedcom/parse.ts";
 import { bothNamesRead, primaryMarkOf, settleBoth } from "./married.ts";
@@ -643,17 +643,9 @@ function cleanFacts(facts: SFact[]): SFact[] {
       delete f.label;
     }
   }
-  // the Strom app's "Birth record" (an event only to carry a birth's godparents): the same date and place as a fact —
-  // the people it names are that fact's
-  const at = (f: SFact) => `${f.date ?? ""}|${fold(f.place)}`;
-  return out.filter((f) => {
-    const host = f.kind === "EVEN" && (f.date || f.place) ? out.find((o) => o !== f && o.kind !== "EVEN" && at(o) === at(f)) : undefined;
-    if (host) {
-      if (f.parts?.length) host.parts = mergeParts(host.parts, f.parts);
-      return false;
-    }
-    return !bareMarriage(f);
-  });
+  // (an event of its own is that whatever its date and place: a fire on the day of a move, a custody on the day of a
+  // death — left out for being of the same day and place as another fact, its edit in the app made a second event)
+  return out.filter((f) => !bareMarriage(f));
 }
 
 /** A marriage with nothing known of it: every couple of the Strom app is "married" (its witnesses are something). */
@@ -10681,6 +10673,7 @@ export function applySync(
             const { event } = addEvent(tree, owner, { ...fields(c.fact), ...kind, ...unsaid(c.fact, mine, c.was, note), status: gr ? gr.grade.status : citations.some((x) => reading(x.source)) ? "probable" : "possible", citations: mainFrom(citations, c.fact), origin: originFrom(c.fact.mark, "fact") });
             // (in the place of which: put back in the app, that one is there again)
             applied.push({ do: "event.add", id: event.id, before: mine.id });
+            if (shownFact(tree, incoming, owner, c.fact)) countsFirst(tree, owner, event.id);
             if (c.fact.roleAt?.at && !event.roleAt?.at) roleLater.push({ event: event.id, roleAt: c.fact.roleAt });
             toVerify(owner, citations);
             toCheck(owner, gr);
@@ -10689,7 +10682,7 @@ export function applySync(
             conflictOfEdit(tree, applied, owner, c.fact.kind, title, [
               { ...(mine.citations[0] ? { source: mine.citations[0].source } : {}), value: describe(mine), note: `the research: ${mine.id}`, text: factWords(tree, incoming, mine) },
               { source: source.id, value: claimValue(c.fact), note: "the user's edit", text: factWords(tree, incoming, c.fact) },
-            ], { event: mine.id, ...(c.fact.date ? { date: c.fact.date } : {}), ...(c.fact.place ? { place: c.fact.place } : {}), ...(c.fact.value ? { value: c.fact.value } : {}), ...(theirs.length ? { cites: theirs } : {}) });
+            ], { event: mine.id, ...(shownFact(tree, incoming, owner, c.fact) ? {} : { alt: true as const }), ...(c.fact.date ? { date: c.fact.date } : {}), ...(c.fact.place ? { place: c.fact.place } : {}), ...(c.fact.value ? { value: c.fact.value } : {}), ...(theirs.length ? { cites: theirs } : {}) });
           }
           break;
         }
@@ -11190,9 +11183,8 @@ export function applySync(
           const inc = c.source ? incoming.sources?.get(c.source) : undefined;
           if (!s || !inc) break;
           const lang = tree.lang;
-          const n = addNote(
-            tree,
-            s.id,
+          // (whole: a transcript longer than one note is kept as several, never left out for its length)
+          const said = noteParts(
             [
               phrase(lang, "sync.reading.note", { source: source.id }),
               inc.page ? `${phrase(lang, "sync.reading.page")}: ${inc.page}` : "",
@@ -11203,7 +11195,7 @@ export function applySync(
               .filter(Boolean)
               .join("\n"),
           );
-          applied.push({ do: "note.add", id: s.id, before: n.at });
+          for (const part of said) applied.push({ do: "note.add", id: s.id, before: addNote(tree, s.id, part).at });
           for (const o of [...tree.list<Person>("person"), ...tree.list<Family>("family")])
             if (!o.retracted && (o.events.some((e) => !e.retracted && e.citations.some((x) => x.source === s.id)) || (o.type === "person" && o.names.some((m) => m.citations?.some((x) => x.source === s.id)))))
               for (const p of o.type === "family" ? o.partners : [o.id]) (verify.get(p) ?? verify.set(p, new Set()).get(p)!).add(s.id);
@@ -12376,6 +12368,7 @@ function tookSide(tree: Tree, x: Conflict, side: "user" | "research", reason: st
     const value = x.edit.value || (VALUE_KINDS.has(kindOf(mine.kind)) || kindOf(mine.kind) === "EVEN" ? undefined : mine.value);
     const rest = { ...(mine.cause ? { cause: mine.cause } : {}), ...(mine.age ? { age: mine.age } : {}), ...(mine.ages ? { ages: mine.ages } : {}), ...(mine.house ? { house: mine.house } : {}), ...(mine.note ? { note: mine.note } : {}), ...(mine.participants?.length ? { participants: mine.participants } : {}) };
     const { event } = addEvent(tree, owner, { ...rest, kind: mine.kind, ...(x.edit.date ? { date: x.edit.date } : {}), ...(x.edit.place ? { place: x.edit.place } : {}), ...(value ? { value } : {}), ...(mine.label ? { label: mine.label } : {}), status: "possible", citations: cited });
+    if (!x.edit.alt) countsFirst(tree, owner, event.id);
     update<Conflict>(tree, x.id, "conflict", (c) => ({ ...c, edit: { ...c.edit!, became: { id: event.id, was: mine.status } } }), { op: "conflict.edit", summary: `${x.id} ${event.id} instead of ${mine.id}` });
     return `${mine.id} withdrawn, ${event.id} the user's: ${describe(event)}`;
   }
@@ -12384,7 +12377,28 @@ function tookSide(tree: Tree, x: Conflict, side: "user" | "research", reason: st
     ...o,
     events: o.events.map((e) => (e.id === mine.id ? { ...e, citations: [...e.citations.filter((c) => !cited.length || tree.get<Source>(c.source)?.kind !== "family-tree" || cited.some((y) => y.source === c.source)), ...cited.filter((y) => !e.citations.some((c) => c.source === y.source))] } : e)),
   }), { op: "event.cite", summary: `${mine.id} cites what the user's edit came from (${x.id})` });
+  if (!x.edit.alt) countsFirst(tree, owner, mine.id);
   return `${mine.id}: ${describe({ ...mine, ...x.edit })}`;
+}
+
+/** Whether a fact of the file is the one the app shows of its kind: the first one (its alternative births come after). */
+function shownFact(tree: Tree, incoming: Snapshot, owner: string, f: SFact): boolean {
+  const first = ownerIn(tree, incoming, owner)?.facts.find((o) => kindOf(o.kind) === kindOf(f.kind));
+  return !first || factKey(first) === factKey(f);
+}
+
+/**
+ * What the person said of a fact there is one of (a birth, a death, a wedding) counts before the others of its kind the
+ * research has: else a better-supported one was the one the app showed after a load, not the one chosen (N6).
+ */
+function countsFirst(tree: Tree, owner: string, event: string): void {
+  const of = tree.get<Person | Family>(owner);
+  const mine = of?.events.find((e) => e.id === event);
+  if (!of || !mine || !ONE.has(kindOf(mine.kind)) || !of.events.some((e) => e.id !== event && e.kind === mine.kind && !e.retracted)) return;
+  update<Person | Family>(tree, of.id, of.type, (o) => ({
+    ...o,
+    events: o.events.map((e) => (e.id === event ? { ...e, chosen: now() } : e)),
+  }), { op: "event.edit", summary: `${event} the person's choice: before the other ${mine.kind} of ${of.id}` });
 }
 
 /** The index of someone a fact names: a person by their ID, else by the name, in that role. */

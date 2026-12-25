@@ -268,12 +268,13 @@ export function displayName(p: Person): string {
 
 const STATUS_RANK: Record<string, number> = { proven: 0, probable: 1, possible: 2, lead: 3 };
 
-/** Best-supported first: status, then the number of citations, then the order they were added. */
+/** The person's choice (Event.chosen), then best-supported first: status, then the number of citations, then the order they were added. */
 export function byPreference(a: Event, b: Event): number {
+  if ((a.chosen ?? "") !== (b.chosen ?? "")) return (a.chosen ?? "") > (b.chosen ?? "") ? -1 : 1;
   return (STATUS_RANK[a.status] ?? 9) - (STATUS_RANK[b.status] ?? 9) || b.citations.length - a.citations.length;
 }
 
-/** The fact of a kind that counts: the best-supported one that is not retracted or disproven. */
+/** The fact of a kind that counts: the one the person chose, else the best-supported one, not retracted or disproven. */
 export function preferred(events: Event[], kind: string): Event | undefined {
   return events.filter((e) => e.kind === kind && !e.retracted && e.status !== "disproven").sort(byPreference)[0];
 }
