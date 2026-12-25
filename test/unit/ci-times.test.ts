@@ -299,6 +299,10 @@ test("the script's arguments: a run by its id or URL (its repository from the UR
   assert.equal(parseArgs(["--dir", "x", "--sha", "abc"]).dir, "x");
   assert.equal(parseArgs(["--shard", "t.jsonl"]).shard, "t.jsonl");
   assert.throws(() => parseArgs([]), /usage/);
+  assert.equal(parseArgs(["--last", "10", "--weights"]).last, 10);
+  assert.throws(() => parseArgs(["--last", "10"]), /for the weights alone/);
+  assert.throws(() => parseArgs(["123", "--last", "10", "--weights"]), /for the weights alone/);
+  for (const n of ["0", "x", "51"]) assert.throws(() => parseArgs(["--last", n, "--weights"]), /a number of runs, 1 to 50/);
   assert.throws(() => parseArgs(["--frob"]), /unknown option --frob/);
 });
 

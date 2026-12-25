@@ -6,7 +6,9 @@
 //   node scripts/ci-times.ts <run id|run URL> [--repo OWNER/NAME] [--top N] [--all] [--json] [--from-tap]
 //   node scripts/ci-times.ts --dir <folder with tap-N/> --sha <commit> [--jobs <jobs.json>] …   (downloaded before)
 //   node scripts/ci-times.ts --shard <times.jsonl>      a shard's slowest files, for its summary on the run's page
-//   node scripts/ci-times.ts <run> --weights > scripts/test-weights.json   the files' times, for the weighted shards
+//   node scripts/ci-times.ts --last 10 --weights > scripts/test-weights.json   the files' times, for the weighted
+//                                                   shards: of the last green runs, without the speed of their runners
+//   node scripts/ci-times.ts <run> --weights        the files' times of one run, as its runners took them
 //
 // Which files a shard ran is checked against the plan of the run: the files the weighted shards wrote they were given
 // (shard.txt beside the TAP), every test file of the commit in exactly one of them; where a shard wrote none, the plan
@@ -25,9 +27,10 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { formatWeights, modeOf, parseWeights, plan, planProblems, testFiles, WEIGHTS_FILE, type Mode, type Weights } from "./test-shards.ts";
+import { promisify } from "node:util";
+import { diskTestFiles, formatWeights, modeOf, parseWeights, plan, planProblems, testFiles, WEIGHTS_FILE, type Mode, type Weights } from "./test-shards.ts";
 
 export { testFiles };
 
@@ -589,8 +592,61 @@ export function weightsOf(r: Pick<Report, "shards">): Weights {
   return w;
 }
 
+const median = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+};
+
+/** The files' times from shards of several runs, on a runner of the middle speed. GitHub's runners differ up to twice
+ *  in speed, so one run's times say as much of its runners as of the files; a runner's speed is what its files took
+ *  against the same files elsewhere, a file's time the median of its times each at that speed. */
+export function fitWeights(shards: Weights[]): Weights {
+  const speed = shards.map(() => 1);
+  let w: Weights = {};
+  for (let round = 0; round < 40; round++) {
+    const times = new Map<string, number[]>();
+    shards.forEach((s, i) => {
+      for (const [f, t] of Object.entries(s)) times.set(f, [...(times.get(f) ?? []), t / speed[i]!]);
+    });
+    w = Object.fromEntries([...times].map(([f, ts]) => [f, median(ts)]));
+    shards.forEach((s, i) => {
+      // files under a second tell more of the start of a process than of the runner
+      const ratios = Object.entries(s).filter(([f, t]) => t > 1 && w[f]! > 0).map(([f, t]) => t / w[f]!);
+      if (ratios.length) speed[i] = median(ratios);
+    });
+    const middle = Math.exp(speed.reduce((t, x) => t + Math.log(x), 0) / (speed.length || 1));
+    speed.forEach((x, i) => (speed[i] = x / middle));
+  }
+  return w;
+}
+
+/** The files' times of each shard of the last `n` green runs of the whole suite (any branch). A run whose results are
+ *  gone (GitHub keeps them seven days) or not whole is left out and said. */
+async function lastShards(repo: string, n: number): Promise<Weights[]> {
+  const runs = JSON.parse(run("gh", ["api", `repos/${repo}/actions/workflows/test.yml/runs?status=success&per_page=${n}`])).workflow_runs as { id: number }[];
+  const all = await Promise.all(
+    runs.map(async ({ id }) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-times-"));
+      try {
+        await promisify(execFile)("gh", ["run", "download", String(id), "-R", repo, "-D", dir, "-p", "tap-*"]).catch(() => undefined);
+        const files = Array.from({ length: SHARDS }, (_, i) => path.join(dir, `tap-${i + 1}`, "times.jsonl")).filter((p) => fs.existsSync(p));
+        if (files.length === SHARDS) return files.map((p, i) => weightsOf({ shards: [shardFromTimes(i + 1, parseTimes(fs.readFileSync(p, "utf8")))] }));
+        process.stderr.write(`ci-times: run ${id} left out: times of ${files.length} shard(s) of ${SHARDS}\n`);
+        return [];
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }),
+  );
+  process.stderr.write(`ci-times: the times of ${all.filter((s) => s.length).length} run(s)\n`);
+  return all.flat();
+}
+
 export interface Options {
   run?: string;
+  /** the last runs, for --weights */
+  last?: number;
   repo: string;
   dir?: string;
   sha?: string;
@@ -618,6 +674,10 @@ export function parseArgs(argv: string[]): Options {
     else if (a === "--jobs") o.jobsFile = val();
     else if (a === "--top") o.top = Number(val());
     else if (a === "--shard") o.shard = val();
+    else if (a === "--last") {
+      o.last = Number(val());
+      if (!Number.isInteger(o.last) || o.last < 1 || o.last > 50) throw new Error("--last takes a number of runs, 1 to 50");
+    }
     else if (a === "--from-tap") o.fromTap = true;
     else if (a === "--json") o.json = true;
     else if (a === "--all") o.all = true;
@@ -631,7 +691,8 @@ export function parseArgs(argv: string[]): Options {
       if (repo) o.repo = repo[1]!;
     }
   }
-  if (!o.shard && !o.run && !(o.dir && o.sha)) throw new Error("usage: node scripts/ci-times.ts <run id|URL> | --dir <folder> --sha <commit> | --shard <times.jsonl>");
+  if (o.last !== undefined && (!o.weights || o.run || o.dir || o.shard)) throw new Error("--last is for the weights alone: node scripts/ci-times.ts --last 10 --weights");
+  if (!o.shard && !o.run && !o.last && !(o.dir && o.sha)) throw new Error("usage: node scripts/ci-times.ts <run id|URL> | --last <n> --weights | --dir <folder> --sha <commit> | --shard <times.jsonl>");
   return o;
 }
 
@@ -717,6 +778,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const o = parseArgs(process.argv.slice(2));
     if (o.shard) {
       process.stdout.write(fs.existsSync(o.shard) ? shardSummary(parseTimes(fs.readFileSync(o.shard, "utf8")), o.top === 25 ? 10 : o.top) : "No times of files (no times.jsonl).\n");
+    } else if (o.last) {
+      const w = fitWeights(await lastShards(o.repo, o.last));
+      // the files of this folder's commit: one deleted since is left out
+      const here = diskTestFiles(path.resolve(import.meta.dirname, "..")).filter((f) => w[f] !== undefined);
+      if (!here.length) throw new Error("no times of files in these runs (no times.jsonl)");
+      process.stdout.write(formatWeights(Object.fromEntries(here.map((f) => [f, w[f]!]))));
     } else {
       const r = build(o);
       if (o.weights) {

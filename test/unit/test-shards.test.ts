@@ -10,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { diskTestFiles, formatWeights, modeOf, parseWeights, plan, planProblems, shardEnd, SLOTS, staleWeights, unknownSeconds, WEIGHTS_FILE } from "../../scripts/test-shards.ts";
-import { parseShardFile, shardFromTimes, parseTimes, weightsOf } from "../../scripts/ci-times.ts";
+import { fitWeights, parseShardFile, shardFromTimes, parseTimes, weightsOf } from "../../scripts/ci-times.ts";
 import "../helpers.ts"; // run alone too: never the person's home and settings (it starts node --test of its own)
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
@@ -75,11 +75,8 @@ test("weighted: ties to the lower shard; a file without a weight counts as a lon
   assert.equal(unknownSeconds(files, old), 19);
   assert.deepEqual(plan(files, 4, "weighted", old), plan(files, 4, "weighted", w));
   assert.deepEqual(planProblems(plan(files, 4, "weighted", old), files), []);
-  // a new file is planned as one of 19 s would be: the two of them apart from each other and from the longest
+  // a new file is planned as one of 19 s would be
   assert.deepEqual(plan(files, 4, "weighted", w), plan(files, 4, "weighted", { ...w, "test/nový.test.ts": 19, "test/名前.test.ts": 19 }));
-  const p = plan(files, 4, "weighted", w);
-  const shardOf = (f: string) => p.findIndex((s) => s.includes(f));
-  assert.equal(new Set(["test/nový.test.ts", "test/名前.test.ts", "test/k19.test.ts"].map(shardOf)).size, 3, JSON.stringify(p));
   // no weights at all: every file the same, so one after another
   const four = known.slice(0, 4);
   assert.deepEqual(plan(four, 2, "weighted"), [[four[0], four[2]], [four[1], four[3]]]);
@@ -96,7 +93,7 @@ test("weights grown old: more than one file of twenty without a time is said wit
   assert.equal(staleWeights(files, w(0)), undefined);
   assert.equal(staleWeights(files, w(2)), undefined);
   assert.equal(staleWeights(files, { ...w(2), "test/gone.test.ts": 5 }), undefined);
-  assert.match(staleWeights(files, w(3))!, /^3 of 40 test files .* node scripts\/ci-times\.ts <run id> --weights > scripts\/test-weights\.json$/);
+  assert.match(staleWeights(files, w(3))!, /^3 of 40 test files .* node scripts\/ci-times\.ts --last 10 --weights > scripts\/test-weights\.json$/);
 });
 
 test("the script with old weights: the warning once for the run, on stderr, an annotation on GitHub; the files printed and the exit code as ever", () => {
@@ -164,6 +161,20 @@ test("ci-times reads a shard's mode and files from its shard.txt and a run's fil
     parseTimes(`{"file":"test/a.test.ts","kind":"test","name":"t","nesting":0,"ms":5,"ok":true,"skip":false,"todo":false}\n{"file":"test/a.test.ts","kind":"file","ms":1234,"ok":true}\n`),
   );
   assert.deepEqual(weightsOf({ shards: [s] }), { "test/a.test.ts": 1.234 });
+});
+
+test("weights of several runs: each file's time without the speed of the runner it met, a file only one run knows too; one slow runner makes none of its files longer", () => {
+  const took: Record<string, number> = { "test/a.test.ts": 40, "test/b.test.ts": 10, "test/c.test.ts": 20, "test/d.test.ts": 30, "test/ž.test.ts": 5 };
+  const on = (speed: number, ...files: string[]) => Object.fromEntries(files.map((f) => [f, took[f]! * speed]));
+  const [a, b, c, d, z] = Object.keys(took) as [string, string, string, string, string];
+  const w = fitWeights([on(1, a, b), on(1, c, d), on(2, a, c), on(1, b, d), on(1, a, d), on(0.5, b, c, z)]);
+  assert.deepEqual(Object.keys(w).sort(), Object.keys(took).sort());
+  // the same proportions as the files' true times, whatever the runners were
+  for (const f of Object.keys(took)) assert.ok(Math.abs(w[f]! / w[a]! / (took[f]! / took[a]!) - 1) < 0.01, `${f}: ${w[f]} of ${w[a]}`);
+  assert.deepEqual(fitWeights([]), {});
+  // a run alone tells nothing apart: its times as they are, up to the speed all its shards share
+  const one = fitWeights([on(1, a, b), on(1, c, d)]);
+  assert.ok(Math.abs(one[a]! - 40) < 1e-6 && Math.abs(one[d]! - 30) < 1e-6, JSON.stringify(one));
 });
 
 /** The files a node --test run in `dir` gave its tests, from the times reporter. */

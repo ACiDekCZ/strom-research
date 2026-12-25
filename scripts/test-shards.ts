@@ -1,8 +1,9 @@
 // Which test files each shard of the whole suite on GitHub runs (`.github/workflows/test.yml`, eight shards).
 //
-//   weighted  the files by their time on GitHub (scripts/test-weights.json, written from a run's times by
-//             `node scripts/ci-times.ts <run> --weights`), the longest first, each to the shard that with it ends the
-//             soonest and has the least work so far (ties: the lower shard). A shard's end is what node --test makes
+//   weighted  the files by their time on GitHub (scripts/test-weights.json, written from the last runs' times by
+//             `node scripts/ci-times.ts --last 10 --weights`), the longest first, each to the shard that with it ends
+//             the soonest and has the least work so far (ties: the lower shard); of a few ways to weigh the one against
+//             the other, the plan whose last shard ends the soonest. A shard's end is what node --test makes
 //             of its files: sorted, SLOTS at once — so a long file late in the alphabet does not run on alone at the
 //             end. A file not in the weights (a new one) counts as a long one (unknownSeconds: nine files of ten are
 //             shorter), and when many have none, a warning says how to renew them; the run goes on.
@@ -97,7 +98,7 @@ export function shardEnd(files: string[], time: (f: string) => number): number {
 export function staleWeights(files: string[], weights: Weights): string | undefined {
   const without = files.filter((f) => weights[f] === undefined).length;
   if (without <= files.length * UNKNOWN_SHARE) return undefined;
-  return `${without} of ${files.length} test files have no time in ${WEIGHTS_FILE}, the shards may end far apart; renew it from a green run: node scripts/ci-times.ts <run id> --weights > ${WEIGHTS_FILE}`;
+  return `${without} of ${files.length} test files have no time in ${WEIGHTS_FILE}, the shards may end far apart; renew it from the last green runs: node scripts/ci-times.ts --last 10 --weights > ${WEIGHTS_FILE}`;
 }
 
 /** The shards' files (shard i at index i-1, each sorted). */
@@ -109,6 +110,20 @@ export function plan(files: string[], n: number, mode: Mode, weights: Weights = 
   const unknown = unknownSeconds(sorted, weights);
   const w = (f: string) => Math.round((weights[f] ?? unknown) * 10);
   const order = sorted.map((f) => ({ f, w: w(f) })).sort((a, b) => b.w - a.w || (a.f < b.f ? -1 : a.f > b.f ? 1 : 0));
+  let best: { ends: number; shards: string[][] } | undefined;
+  for (const share of LOAD_SHARES) {
+    const shards = greedy(order, n, w, share);
+    const ends = Math.max(...shards.map((s) => shardEnd(s, w)));
+    if (!best || ends < best.ends) best = { ends, shards };
+  }
+  return best!.shards;
+}
+
+/** How much a shard's work so far counts beside its end in the plans tried (halves, so the sums stay exact). */
+const LOAD_SHARES = [1, 0, 0.5, 2, 4, 8];
+
+/** The files, the longest first, each to the shard where its cost is the least. */
+function greedy(order: { f: string; w: number }[], n: number, w: (f: string) => number, share: number): string[][] {
   const load = new Array<number>(n).fill(0);
   const out: string[][] = Array.from({ length: n }, () => []);
   for (const { f, w: t } of order) {
@@ -118,7 +133,7 @@ export function plan(files: string[], n: number, mode: Mode, weights: Weights = 
       const at = s.findIndex((x) => x > f);
       const files = at < 0 ? [...s, f] : [...s.slice(0, at), f, ...s.slice(at)];
       // its end with the file (never sooner than its work on all slots) and its work so far, both times SLOTS
-      const cost = Math.max(shardEnd(files, w) * SLOTS, load[k]! + t) + load[k]!;
+      const cost = Math.max(shardEnd(files, w) * SLOTS, load[k]! + t) + share * load[k]!;
       if (!best || cost < best.cost) best = { k, cost, files };
     }
     load[best!.k]! += t;
