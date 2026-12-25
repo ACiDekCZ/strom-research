@@ -386,7 +386,7 @@ function hadAt(tree: Tree, head: string, g: Gone, owner: string): boolean {
   const k = `${tree.root}|${head}|${g.what}|${g.ref}|${owner}|${(g as ConflictGone).person ?? ""}|${(g as ConflictGone).at ?? ""}|${g.what === "name" ? g.text : ""}`;
   const known = stateHas.get(k);
   if (known !== undefined) return known;
-  if (git.runGit(tree.root, ["cat-file", "-e", `${head}^{commit}`]).status !== 0) return keep(stateHas, k, true);
+  if (!git.hasCommit(tree.root, head)) return keep(stateHas, k, true);
   const rec = recordAt<Both>(tree, head, owner);
   return keep(stateHas, k, !!rec && !rec.retracted && recordHas(rec, g));
 }

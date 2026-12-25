@@ -2125,7 +2125,7 @@ const EXPORTED = ["persons", "families", "sources", "repositories", "places", "r
 /** The research at a commit, as it was given the app — undefined when the history does not have it. */
 export function snapshotAt(tree: Tree, head: string): Snapshot | undefined {
   if (!/^[0-9a-f]{7,64}$/i.test(head)) return undefined;
-  if (git.runGit(tree.root, ["cat-file", "-e", `${head}^{commit}`]).status !== 0) return undefined;
+  if (!git.hasCommit(tree.root, head)) return undefined;
   // the research as it is now, when that is the state the app was given (most sends): read as it is, not rebuilt from
   // the history (a tree of 2 200 people: 4 s of a send's 7)
   // (that every record read is that state's is told by its content: an agent may have committed since HEAD was asked)
@@ -3116,8 +3116,7 @@ function withKnownIds(root: string, env: Tree["env"], text: string): { text: str
 
 /** The research's last commit (empty in a tree with none). */
 function headOf(root: string): string {
-  const r = git.runGit(root, ["rev-parse", "HEAD"]);
-  return r.status === 0 ? String(r.stdout).trim() : "";
+  return git.headCommit(root) ?? "";
 }
 
 /** One send for the app (/status): its tree of the app (else the research's), its mark, and what it brings. */
@@ -9083,7 +9082,7 @@ function mediaBase(tree: Tree, incoming: Snapshot): MediaBase | undefined {
   if (!head || !/^[0-9a-f]{7,64}$/i.test(head)) return undefined;
   // (a tree given without its files: of the files the app had only what its own sends since brought — 1223, section H)
   const served = servedWithMedia(tree.root, head);
-  if (git.runGit(tree.root, ["cat-file", "-e", `${head}^{commit}`]).status !== 0) return undefined;
+  if (!git.hasCommit(tree.root, head)) return undefined;
   const parse = (text: string | undefined): Input | undefined => {
     try {
       return text ? (JSON.parse(text) as Input) : undefined;

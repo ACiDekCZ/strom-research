@@ -73,7 +73,7 @@ export function readLineages(tree: Tree): LineagesFile {
 /** The lists at a commit (what the export at it gave the Strom app); undefined when the history has no such commit. */
 export function lineagesAt(tree: Tree, head: string): LineagesFile | undefined {
   if (!/^[0-9a-f]{7,40}$/u.test(head)) return undefined;
-  if (git.runGit(tree.root, ["cat-file", "-e", `${head}^{commit}`]).status !== 0) return undefined;
+  if (!git.hasCommit(tree.root, head)) return undefined;
   return lineagesOf(git.showFile(tree.root, head, LINEAGES_FILE));
 }
 

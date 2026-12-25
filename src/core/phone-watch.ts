@@ -18,7 +18,7 @@ import { lineOf } from "./offline.ts";
 import { workOrder } from "./order.ts";
 import { waitingFor, type Waiting } from "./waiting.ts";
 import { recentNow } from "./recent.ts";
-import { runGit } from "./git.ts";
+import { headCommit } from "./git.ts";
 import { history, whoAtWork } from "./live.ts";
 import { agentsHere } from "./apps.ts";
 import { humanTask } from "../cli/human.ts";
@@ -233,8 +233,7 @@ const taskText = (tree: Tree, t: Task) => forPhone(humanTask(tree, t.what, tree.
 
 /** The research's head now ("" with no commit). */
 export function headOf(root: string): string {
-  const r = runGit(root, ["rev-parse", "HEAD"]);
-  return r.status === 0 ? r.stdout.trim() : "";
+  return headCommit(root) ?? "";
 }
 
 /** What waits for the person, as the bridge's /status waiting gives it. */

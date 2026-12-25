@@ -7,6 +7,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import zlib from "node:zlib";
 import { EXIT, StromError } from "./errors.ts";
 import type { Env } from "./paths.ts";
 import { configDir, isolated, userHome } from "./paths.ts";
@@ -614,14 +615,77 @@ export function resetCache(dir?: string, at: "command" | "all" = "all"): void {
   } else {
     headCache.clear();
     statusHeld.clear();
+    blobsSaid = undefined;
     for (const [key, found] of programs) if (at === "all" || !found) programs.delete(key);
   }
+}
+
+/** A file a Mac keeps in iCloud alone, only its name here: reading it waits for the download — git does, within its time limit (gitLimit). */
+function onlineOnly(file: string): boolean {
+  if (process.platform !== "darwin") return false;
+  const st = fs.statSync(file);
+  return st.size > 0 && st.blocks === 0;
+}
+
+/** The largest commit object read without git (a commit's message is a few lines). */
+const COMMIT_MAX = 1024 * 1024;
+
+/**
+ * A commit's object read from git's own files, no process started: its bytes whole ("commit <size>\0…"). Only where it is
+ * sure to be what git itself would say: a folder of its own (no worktree), the object loose (what strom committed is,
+ * until the history is packed), its bytes of the hash they are named by, no other object put in its place (refs/replace:
+ * git's status and show would follow it, so the commit checked would not be the one compared with). Undefined: git is asked.
+ */
+function looseCommit(dir: string, hash: string): Buffer | undefined {
+  try {
+    if (!COMMIT_HASH.test(hash)) return undefined;
+    const gitDir = path.join(dir, ".git");
+    if (!fs.lstatSync(gitDir).isDirectory() || fs.existsSync(path.join(gitDir, "commondir")) || fs.existsSync(path.join(gitDir, "refs", "replace"))) return undefined;
+    const packed = path.join(gitDir, "packed-refs");
+    if (fs.existsSync(packed) && fs.readFileSync(packed, "latin1").includes("refs/replace/")) return undefined;
+    const file = path.join(gitDir, "objects", hash.slice(0, 2), hash.slice(2));
+    if (onlineOnly(file)) return undefined;
+    const raw = zlib.inflateSync(fs.readFileSync(file), { maxOutputLength: COMMIT_MAX });
+    if (raw.toString("latin1", 0, 7) !== "commit ") return undefined;
+    return crypto.createHash(hash.length === 40 ? "sha1" : "sha256").update(raw).digest("hex") === hash ? raw : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * HEAD's commit read without a process (looseCommit) — each command that writes asks for it first, and a process costs
+ * more than the rest of a small command (most on Windows). Undefined: git is asked (a message in another encoding too).
+ */
+function headFromFiles(dir: string): HeadInfo | undefined {
+  const hash = headInFiles(dir);
+  const raw = hash ? looseCommit(dir, hash) : undefined;
+  if (!hash || !raw) return undefined;
+  const start = raw.indexOf(0) + 1;
+  const end = raw.indexOf("\n\n", start);
+  if (!start || end < 0) return undefined;
+  const headers = raw.toString("latin1", start, end);
+  const tree = /^tree ([0-9a-f]+)\n/.exec(headers)?.[1];
+  if (!tree || /^encoding /m.test(headers)) return undefined;
+  return { hash, tree, message: raw.toString("utf8", end + 2) };
+}
+
+/** Whether the history has this commit (a hash, whole or its beginning). */
+export function hasCommit(dir: string, rev: string): boolean {
+  return looseCommit(dir, rev) !== undefined || runGit(dir, ["cat-file", "-e", `${rev}^{commit}`]).status === 0;
 }
 
 /** HEAD commit, its tree hash and message (cached until the next commit). */
 export function headInfo(dir: string): HeadInfo | undefined {
   const cached = headCache.get(dir);
   if (cached !== undefined) return cached ?? undefined;
+  // the research's git settings refused as before any git (they are read anew each time)
+  refuseUnsafeGit(dir);
+  const read = headFromFiles(dir);
+  if (read) {
+    headCache.set(dir, read);
+    return read;
+  }
   const r = runGit(dir, ["log", "-1", "--format=%H%x00%T%x00%B"]);
   let info: HeadInfo | null = null;
   if (r.status === 0 && r.stdout) {
@@ -649,6 +713,15 @@ const COMMIT_HASH = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
  * core/readtree.ts): no process each time.
  */
 export function headCommit(dir: string): string | undefined {
+  const read = headInFiles(dir);
+  if (read) return read;
+  const r = runGit(dir, ["rev-parse", "--verify", "-q", "HEAD"]);
+  const v = r.stdout.trim();
+  return r.status === 0 && COMMIT_HASH.test(v) ? v : undefined;
+}
+
+/** HEAD's commit as git's files name it; undefined where they do not say it plainly (git is asked then). */
+function headInFiles(dir: string): string | undefined {
   try {
     const dot = path.join(dir, ".git");
     let gitDir = dot;
@@ -684,11 +757,9 @@ export function headCommit(dir: string): string | undefined {
       // no packed refs
     }
   } catch {
-    // asked of git itself below
+    // git itself is asked
   }
-  const r = runGit(dir, ["rev-parse", "--verify", "-q", "HEAD"]);
-  const v = r.stdout.trim();
-  return r.status === 0 && COMMIT_HASH.test(v) ? v : undefined;
+  return undefined;
 }
 
 export function tracked(dir: string, p: string): boolean {
@@ -703,8 +774,33 @@ export function ignoredOf(dir: string, paths: string[]): Set<string> {
   return new Set(r.status === 0 ? r.stdout.split("\0").filter(Boolean) : []);
 }
 
-/** Which of these paths (files or folders) git knows — one process for all of them. */
-function trackedOf(dir: string, paths: string[]): Set<string> {
+/**
+ * Whether git's index surely holds nothing of this path (a file or a folder), read without a process: every commit names
+ * the free-form folders, and a research without tools/ asked git about it each time. Sure only of a plain index (its
+ * paths written whole: version 2 or 3, no shared or sparse index) and of a path in ASCII (another may be kept in another
+ * Unicode form); the bytes found anywhere — anything else — and git is asked.
+ */
+function surelyUntracked(dir: string): (p: string) => boolean {
+  let index: Buffer;
+  try {
+    const file = path.join(dir, ".git", "index");
+    if (onlineOnly(file)) return () => false;
+    index = fs.readFileSync(file);
+  } catch {
+    return () => false;
+  }
+  if (index.length < 12 || index.toString("latin1", 0, 4) !== "DIRC" || ![2, 3].includes(index.readUInt32BE(4)) || index.includes("link") || index.includes("sdir")) return () => false;
+  return (p) => {
+    const rel = p.replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/$/, "");
+    return /^[\x21-\x7e]+$/.test(rel) && !/[*?[\]:]/.test(rel) && !rel.split("/").some((x) => x === "" || x === "." || x === "..") && !index.includes(rel);
+  };
+}
+
+/** Which of these paths (files or folders) git knows — one process for all of them, none when its index names none. */
+function trackedOf(dir: string, all: string[]): Set<string> {
+  const untracked = surelyUntracked(dir);
+  const paths = all.filter((p) => !untracked(p));
+  if (!paths.length) return new Set();
   const files = pathParts(paths).flatMap((part) => runGit(dir, ["ls-files", "-z", "--", ...part]).stdout.split("\0").filter(Boolean));
   return new Set(paths.filter((p) => {
     const rel = p.replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/$/, "");
@@ -818,8 +914,13 @@ export function blobName(bytes: Buffer): string {
   return crypto.createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
 }
 
+/** The last answer of blobsAt in this command: a send of the app asks for the same commit's files several times, and a commit never changes. */
+let blobsSaid: { key: string; blobs: ReadonlyMap<string, string> } | undefined;
+
 /** Every file a commit has in these folders and its blob; undefined where it cannot be told (no such commit, an entry that is no plain file). */
-export function blobsAt(dir: string, rev: string, folders: string[]): Map<string, string> | undefined {
+export function blobsAt(dir: string, rev: string, folders: string[]): ReadonlyMap<string, string> | undefined {
+  const key = COMMIT_HASH.test(rev) ? JSON.stringify([dir, rev, folders]) : undefined;
+  if (key !== undefined && blobsSaid?.key === key) return blobsSaid.blobs;
   const r = runGit(dir, ["ls-tree", "-r", "-z", rev, "--", ...folders]);
   if (r.status !== 0) return undefined;
   const out = new Map<string, string>();
@@ -829,6 +930,7 @@ export function blobsAt(dir: string, rev: string, folders: string[]): Map<string
     if (!m) return undefined;
     out.set(m[2]!, m[1]!);
   }
+  if (key !== undefined) blobsSaid = { key, blobs: out };
   return out;
 }
 

@@ -655,7 +655,9 @@ export class Tree {
     const held = (rel: string) => specs.some((p) => p === "." || p === "" || rel === p || rel.startsWith(`${p}/`));
     const files = [...new Set([...this.undo.keys(), ...(this.lineUndo?.keys() ?? [])])].filter((f) => held(this.relative(f)));
     if (!files.length) return;
-    const ignored = git.ignoredOf(this.root, files.map((f) => this.relative(f)));
+    // a file there named itself (not by its folder) was taken by git add, which refuses one git ignores: only the rest is asked about
+    const named = new Set(specs);
+    const ignored = git.ignoredOf(this.root, files.filter((f) => !named.has(this.relative(f)) || !fs.existsSync(f)).map((f) => this.relative(f)));
     for (const f of files) {
       if (ignored.has(this.relative(f))) continue;
       this.undo.delete(f);

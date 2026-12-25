@@ -20,7 +20,7 @@ import crypto from "node:crypto";
 import type { Env } from "./paths.ts";
 import { Tree, type Op } from "./tree.ts";
 import { actsAsArchive } from "./state.ts";
-import { runGit } from "./git.ts";
+import { headCommit } from "./git.ts";
 import { factSaid } from "./changelog.ts";
 import { conflictTitle, displayName, lifespan, preferred } from "./people.ts";
 import { ownerName } from "./overview.ts";
@@ -283,8 +283,7 @@ export function findGroups(tree: Tree, ops: Op[], lang = tree.lang): FindGroup[]
 }
 
 function head(root: string): string {
-  const r = runGit(root, ["rev-parse", "HEAD"]);
-  return r.status === 0 ? r.stdout.trim() : "";
+  return headCommit(root) ?? "";
 }
 
 /**
