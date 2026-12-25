@@ -6,14 +6,18 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { World, hasGit } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
+import { backupsMade } from "../../src/core/backup.ts";
 import { changeLines } from "../../src/core/changelog.ts";
 import { exportGedcom } from "../../src/gedcom/export.ts";
 import { proposeFact } from "../../src/core/origin.ts";
-import { receiveTree } from "../../src/core/sync.ts";
-import { APP_EDITS_SETTLED, settleAppEdits } from "../../src/core/appeditfix.ts";
+import { keptSend, receiveTree, type SyncInput } from "../../src/core/sync.ts";
+import { APP_EDITS_SETTLED, appEditFixes, settleAppEdits } from "../../src/core/appeditfix.ts";
 import type { Conflict, Family, Person } from "../../src/core/model.ts";
 
 const opts = { skip: !hasGit, timeout: 180_000 };
@@ -41,6 +45,12 @@ const inRecord = (t: string, id: string, edit: (r: string) => string) => {
 const birth = (t: string, id: string, was: string, date: string) => inRecord(t, id, (r) => r.replace(`2 DATE ${was}`, `2 DATE ${date}`));
 const moved = (t: string, child: string, from: string, to: string) =>
   inRecord(inRecord(inRecord(t, from, (r) => r.replace(`\n1 CHIL @${child}@`, "")), to, (r) => `${r.trimEnd()}\n1 CHIL @${child}@`), child, (r) => r.replace(`1 FAMC @${from}@`, `1 FAMC @${to}@`));
+
+/** The fix by itself, what it says of what it did without the backup it made first (a test of its own below). */
+const settled = (w: World) => {
+  const { backup: _, ...done } = settleAppEdits(open(w)) ?? {};
+  return done;
+};
 
 let sent = 0;
 /** A send as a strom before took it: every change of a record's value a question (as an agent's send is taken now). */
@@ -95,7 +105,7 @@ test("the questions of what the person saw and changed are closed for them once,
     const found = await w.ok(["fixes", "show", "app-edits", "--lang", "en"]);
     assert.match(found.out, /Found: 2 questions that would not be asked now/u);
     // by itself, as at the first start of this strom and a bridge's start
-    assert.deepEqual(settleAppEdits(open(w)), { changed: 2, records: 3, left: 0 });
+    assert.deepEqual(settled(w), { changed: 2, records: 3, left: 0 });
     assert.equal(settleAppEdits(open(w)), undefined);
     assert.deepEqual([births(w, "P0001"), kids(w, "F0001"), kids(w, "F0002"), births(w, "P0003")], [[["11 MAR 1812", "Lhota"]], [], ["P0002"], [["5 MAR 1812", "Lhota"]]]);
     const x = conflict(w, of("P0001"));
@@ -118,7 +128,7 @@ test("the questions of what the person saw and changed are closed for them once,
     assert.equal(said(w), was);
     const tree = open(w);
     const lines = changeLines(tree, tree.readOps().filter((o) => o.op.startsWith("appedits.")), "", tree.lang).map((l) => l.text);
-    assert.deepEqual(lines, ["Otázky na změny v aplikaci Strom uzavřeny údajem z aplikace: 2", "Otázky na změny v aplikaci Strom znovu otevřeny: 2"]);
+    assert.deepEqual(lines, ["Otázky na změny v aplikaci Strom uzavřeny: 2", "Otázky na změny v aplikaci Strom znovu otevřeny: 2"]);
     await w.ok(["check"]);
   } finally {
     w.cleanup();
@@ -140,7 +150,7 @@ test("where it is not certain what the person saw, the question waits: no head, 
     before(w, [of("P0002")]);
     await w.ok(["conflict", "leave", of("P0003")], PERSON);
     const was = said(w);
-    assert.deepEqual(settleAppEdits(open(w)), { changed: 0, records: 0, left: 0 });
+    assert.deepEqual(settled(w), { changed: 0, records: 0, left: 0 });
     assert.equal(said(w), was);
     assert.ok(open(w).config.settled?.includes(APP_EDITS_SETTLED));
   } finally {
@@ -222,5 +232,117 @@ test("what the person changed since the fix stays: the undo leaves it and says s
     assert.ok(open(fresh).config.settled?.includes(APP_EDITS_SETTLED));
   } finally {
     fresh.cleanup();
+  }
+});
+
+/** The question as a strom before wrote it of the app's own shape of an event of words and no name: its words gone. */
+async function ofShape(w: World, text: string, event: string): Promise<string> {
+  await asked(w, text);
+  const tree = open(w);
+  const x = tree.list<Conflict>("conflict").find((c) => c.edit?.event === event)!;
+  tree.actor = "user";
+  tree.withTreeLock(() => {
+    const e = tree.get<Person>(x.subject[0]!)!.events.find((y) => y.id === event)!;
+    const { value: _v, ...edit } = x.edit!;
+    tree.put({ ...x, edit: { ...edit, date: e.date, place: e.place }, claims: [x.claims[0]!, { ...x.claims[1]!, value: `${e.date}, ${e.place}` }] } as Conflict, { op: "conflict.edit", targets: [x.id], summary: `${x.id} as a strom before wrote it` });
+    tree.commit("A question of a strom before");
+  });
+  return x.id;
+}
+
+test("a question of the app's shape alone (an event's words come back as its name) is closed with the research's fact, words and all; without its file, or something changed too, it waits; back exactly", opts, async () => {
+  const w = await setUp();
+  try {
+    await w.ok(["event", "add", "P1", "EVEN", "--value", "Zdědil grunt po otci.", "--date", "1840", "--place", "Lhota", "--cite", "S1"], AGENT); // E0005
+    await w.ok(["event", "add", "P2", "EVEN", "--value", "Koupil pole.", "--date", "1841", "--place", "Lhota", "--cite", "S1"], AGENT); // E0006
+    const shape = (t: string) => t.replace(/^1 EVEN (.+)$/gmu, "1 EVEN\n2 TYPE $1");
+    // the question is made of a changed day, the file kept is then the one of the shape alone
+    const x = await ofShape(w, birth(shape(given(w)), "P0001", "1840", "1850"), "E0005");
+    const y = await ofShape(w, birth(shape(given(w)), "P0002", "1841", "1851"), "E0006");
+    before(w);
+    const input = open(w).list<SyncInput>("input").find((i) => i.sync?.applied.some((a) => a.id === x))!;
+    const kept = keptSend(w.cwd, input.name)!;
+    assert.ok(kept, "the send is kept aside");
+    // another day in the file than the question says: something was changed there — both wait
+    assert.deepEqual(appEditFixes(open(w)).fixes, []);
+    const text = fs.readFileSync(kept, "utf8").replace("2 DATE 1850", "2 DATE 1840");
+    fs.writeFileSync(kept, text);
+    assert.deepEqual(appEditFixes(open(w)).fixes, [], "not the bytes the sync read");
+    const tree = open(w);
+    tree.withTreeLock(() => {
+      tree.put({ ...tree.get<SyncInput>(input.id)!, sha: createHash("sha256").update(text).digest("hex") } as SyncInput, { op: "input.edit", targets: [input.id], summary: "the file of the shape alone" });
+      tree.commit("The file of the shape alone");
+    });
+    before(w);
+    const was = said(w);
+    assert.deepEqual(appEditFixes(open(w)).fixes.map((f) => [f.conflict, f.kind]), [[x, "shape"]]);
+    assert.deepEqual(settled(w), { changed: 1, records: 1, left: 0 });
+    const c = conflict(w, x);
+    assert.deepEqual([c.state, c.taken], ["resolved", "research"]);
+    assert.match(c.resolution ?? "", /Zůstává údaj výzkumu: .*Zdědil grunt po otci/u);
+    const e = open(w).get<Person>("P0001")!.events.find((z) => z.id === "E0005")!;
+    assert.deepEqual([e.value, e.date, !!e.retracted], ["Zdědil grunt po otci.", "1840", false]);
+    assert.equal(conflict(w, y).state, "open", "one with another day in its file waits");
+    await w.ok(["fixes", "undo", "app-edits"], PERSON);
+    assert.equal(said(w), was);
+    fs.rmSync(kept);
+    assert.deepEqual(appEditFixes(open(w)).fixes, [], "its file gone: nobody can tell");
+    await w.ok(["check"]);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a birth beside which the research wrote another since is no question the fix closes", opts, async () => {
+  const w = await setUp();
+  try {
+    await asked(w, birth(birth(given(w), "P0001", "1 MAR 1812", "11 MAR 1812"), "P0003", "3 MAR 1812", "13 MAR 1812"));
+    await w.ok(["event", "add", "P1", "BIRT", "--date", "27 MAR 1812", "--place", "Lhota", "--cite", "S1"], AGENT);
+    before(w);
+    assert.deepEqual(appEditFixes(open(w)).fixes.map((f) => f.subject[0]), ["P0003"]);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("an ordinary update makes no backup: the research is backed up before its questions are closed, at the first start of this strom, once; nothing to close: none; none can be made: nothing closed", opts, async () => {
+  const w = await setUp();
+  try {
+    const config = path.join(w.env.STROM_CONFIG_DIR!, "config.json");
+    const updated = () => fs.writeFileSync(config, JSON.stringify({ ...JSON.parse(fs.readFileSync(config, "utf8")), lastVersion: "1.46.0" }, null, 2));
+    before(w);
+    assert.deepEqual([settled(w), backupsMade(w.env)], [{ changed: 0, records: 0, left: 0 }, []], "nothing to close: no backup");
+    await asked(w, birth(given(w), "P0001", "1 MAR 1812", "11 MAR 1812"));
+    const [x] = open(w).list<Conflict>("conflict");
+    before(w);
+    const was = said(w);
+    // no backup can be made (a file where its folder goes): the question waits, looked at again next time
+    const backups = path.join(w.home, "backups");
+    fs.writeFileSync(backups, "");
+    assert.throws(() => settleAppEdits(open(w)));
+    assert.equal(said(w), was);
+    assert.ok(!open(w).config.settled?.includes(APP_EDITS_SETTLED), "not marked done");
+    fs.rmSync(backups);
+    // the first command after an ordinary update (the same channel), a note of the person's not committed yet
+    fs.mkdirSync(path.join(w.cwd, "notes"), { recursive: true });
+    fs.writeFileSync(path.join(w.cwd, "notes", "rozepsane.md"), "Rozepsaná poznámka.\n");
+    updated();
+    const first = await w.ok(["status"], PERSON);
+    assert.equal(conflict(w, x!.id).state, "resolved");
+    const made = backupsMade(w.env);
+    assert.deepEqual(made.map((b) => b.from), ["1.46.0"]);
+    assert.ok(first.err.includes(made[0]!.path), first.err);
+    const copy = path.join(made[0]!.path, "trees", path.basename(w.cwd));
+    assert.equal(said({ cwd: copy, env: w.env } as World), was, "the research as it was before");
+    assert.equal(fs.readFileSync(path.join(copy, "notes", "rozepsane.md"), "utf8"), "Rozepsaná poznámka.\n", "what was not committed too");
+    assert.ok(fs.existsSync(path.join(copy, ".git")), "with its history");
+    assert.match(fs.readFileSync(path.join(made[0]!.path, "README.txt"), "utf8"), /otázky na změny v aplikaci Strom.*Lhotákovi/su);
+    // once
+    updated();
+    await w.ok(["status"], PERSON);
+    assert.equal(backupsMade(w.env).length, 1);
+    await w.ok(["check"]);
+  } finally {
+    w.cleanup();
   }
 });

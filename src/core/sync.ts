@@ -64,7 +64,7 @@ import { actsAsArchive } from "./state.ts";
 import { appSides, claimOf, sideTaken } from "./conflicts.ts";
 import { userReading } from "./readers.ts";
 import { applyProposal, changedPerson, deletedImportSource, FACT_PARTS, factChanges, factRef, importSourceFor, importsOfHead, knownImportSource, markUnder, NAME_PARTS, nameRef, originOfMark, personChangedFact, primaryVerdict, proposedLine, proposeFact, proposeName, proposePrimary, proposeRetract, proposeSex, researchChangedFact, sexRef, verdictOf, type FactPart, type ImportMark, type ImportOf } from "./origin.ts";
-import { APP_DATA_FAMS_ORDER, APP_DATA_SEX_UNKNOWN, APP_DATA_SOURCE_FIELDS, appDataDecidesShares, appAsksMissing, appKnowsFamsOrder, appDataMainCitation, appDataPartNotes, appReadsMainCitation, appReadsNameStatus, appSendsPartNotes, appSendsUncite, appDecidesShares, appKeepsPeriods, appKnowsNoCouple, appKeepsSourceFields, appKnowsPrimaryBoth, appKnowsPrimaryName, appReadsLines, appReadsSurnameGroups, appShowsVerify, isAppVersion } from "./stromapp.ts";
+import { APP_DATA_FAMS_ORDER, APP_DATA_SEX_UNKNOWN, APP_DATA_SOURCE_FIELDS, appDataDecidesShares, appAsksMissing, appKnowsFamsOrder, appDataMainCitation, appDataPartNotes, appReadsMainCitation, appReadsNameStatus, appSendsPartNotes, appSendsUncite, appDecidesShares, appKeepsPeriods, appKnowsNoCouple, appKeepsSourceFields, appKnowsPrimaryBoth, appKnowsPrimaryName, appReadsLines, appReadsSurnameGroups, appShowsVerify, appWritesWhole, isAppVersion } from "./stromapp.ts";
 import { lineMarkOf, lineMarks, lineagesAt, planLines, setLineMark, undoLineMark, type LineChange, type LineMark } from "./lineages.ts";
 import { Settings } from "./config.ts";
 import { deletionRuns } from "./deletions.ts";
@@ -608,7 +608,7 @@ const ALTERNATIVE = appWords(APP_WORDS.altBirth, APP_WORDS.altDeath);
 const ENTRY = appWords(APP_WORDS.birthRecord, APP_WORDS.deathRecord);
 
 /** Facts there is one of: an edit of one is a change, not a second fact. */
-const ONE = new Set(["BIRT", "BAPM", "DEAT", "BURI", "CREM", "MARR", "DIV"]);
+export const ONE = new Set(["BIRT", "BAPM", "DEAT", "BURI", "CREM", "MARR", "DIV"]);
 
 type GedReaders = { cite?: (n: GedNode) => SCite | undefined; parts?: (n: GedNode) => SPart[]; mark?: (n: GedNode) => ImportMark | undefined; confirmed?: boolean; problems?: string[]; note?: (n: GedNode) => string; objects?: (n: GedNode, f: SFact) => void };
 
@@ -2674,6 +2674,13 @@ export function receivedOf(root: string, file: string): Received | undefined {
 /** A send decided: its file goes (the research keeps what it wrote as the sync's input). */
 /** How many sends of the app are kept once decided or refused (`.strom/sync/kept/`). */
 const KEPT_SENDS = 30;
+
+/** The send of this name kept aside once it was decided, while it is one of the last (KEPT_SENDS). */
+export function keptSend(root: string, name: string | undefined): string | undefined {
+  if (!name || path.basename(name) !== name) return undefined;
+  const file = path.join(root, SYNC_INBOX, "kept", name);
+  return fs.existsSync(file) ? file : undefined;
+}
 
 /** A send's file moved aside (`kept/`, the newest KEPT_SENDS), its name there; none: gone. */
 function keepSent(root: string, from: string, prefix = ""): string | undefined {
@@ -5059,6 +5066,30 @@ function planned(
     );
   /** What becomes of the person's change of what a record says: written where they saw it, else as sync.edits says. */
   const over = (seen: boolean): "conflict" | "user" => (seen ? "user" : edits);
+  // an app that writes the whole of a fact (3.41.0 on, each of its kinds sent there and back in the tests): what is missing
+  // there the person took off; of an older one, or one that does not say what it is, nobody can tell — asked about
+  const writesWhole = !!incoming.fields || appWritesWhole(incoming.appVersion);
+  /** The kinds of facts and their parts (two facts of it at least) that came without that part, every one: `KIND part`. */
+  let lost0: Set<string> | undefined;
+  const lostAll = (kind: string, part: "date" | "place" | "value"): boolean => {
+    if (!lost0) {
+      const had = new Map<string, [number, number]>();
+      const back = new Map<string, SFact>();
+      const all = (s: Snapshot) => [...[...s.persons.values()].flatMap((p) => p.facts), ...s.families.flatMap((f) => f.facts)];
+      for (const f of all(incoming)) if (f.eid) back.set(f.eid, f);
+      for (const b of base ? all(base) : []) {
+        const f = back.get(b.id ?? b.eid ?? "");
+        if (!f || kindOf(f.kind) !== kindOf(b.kind)) continue;
+        for (const k of ["date", "place", "value"] as const) {
+          if (!exact(b[k])) continue;
+          const n = had.get(`${kindOf(b.kind)} ${k}`) ?? [0, 0];
+          had.set(`${kindOf(b.kind)} ${k}`, [n[0] + 1, n[1] + (exact(f[k]) ? 1 : 0)]);
+        }
+      }
+      lost0 = new Set([...had].filter(([, [given, kept]]) => given > 1 && !kept).map(([k]) => k));
+    }
+    return lost0.has(`${kind} ${part}`);
+  };
   /** …of a person's own (their name, sex, parents). */
   const waitsFor = (person: string, fact: string, same: (value: string) => boolean): boolean =>
     tree.list<Conflict>("conflict").some((x) => x.state === "open" && !x.retracted && !x.gone && !x.primary && x.fact === fact && x.subject[0] === person && x.claims[1]?.note === "the user's edit" && same(x.claims[1].value));
@@ -5725,6 +5756,24 @@ function planned(
       if (waits(action) && openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? o.id : undefined)) return;
       push({ kind: "fact.changed", action, ...owner, fact: f, was: o, cased: [...parts] });
     };
+    /**
+     * Of a fact there is one of (a birth, a death, a couple's wedding), another the research wrote beside it since the app
+     * was given it: the value the research says now, which the app never loaded — the person decides (B091).
+     */
+    const writtenBeside = (mine: SFact, f: SFact): SFact | undefined =>
+      was && ONE.has(kindOf(mine.kind))
+        ? our.find((o) => o !== mine && o.id !== mine.id && kindOf(o.kind) === kindOf(mine.kind) && factKey(o) !== factKey(f) && !was.some((b) => (!!o.id && numberOf(b) === o.id) || factKey(b) === factKey(o)))
+        : undefined;
+    /** What the file says of a fact in its fields of words. */
+    const linesIn = (f: SFact): string[] => [f.label, f.note, f.remark, f.house, f.value, f.place].flatMap((x) => (x ?? "").split("\n")).map(noteLine).filter(Boolean);
+    /** The words of a part gone, whole in another field of the same fact: the app's other shape of it, nothing taken off. */
+    const movedWhole = (f: SFact, words: string): boolean => linesIn(f).some((l) => exact(l) === exact(words));
+    /**
+     * Whether a part of a fact the file no longer has (`words`) is one the person took off, for certain: the file is of an
+     * app that writes all of a fact, its words are in nothing else the fact says there, and other facts of the kind have kept
+     * theirs (gone from every one: the app has no place for it). Else the person is asked.
+     */
+    const takenOffSure = (f: SFact, k: "date" | "place" | "value", words: string): boolean => writesWhole && !lostAll(kindOf(f.kind), k) && !linesIn(f).some((l) => stillSaid(l, noteLine(words)));
     // the facts of a main citation the research has not as the file has them (spec 095 K3.4): said, unless one comes new
     const mainsOff: SFact[] = [];
     for (const f of inc) {
@@ -5806,15 +5855,15 @@ function planned(
           // (the research changed it since: by its number, never taken for a deletion of the whole of it — B091)
           (plain ? left : was)?.find((b) => numberOf(b) === less.id && !incKeys.has(factKey(b)) && !used.has(factKey(b)) && knowsMore(b, f))) : undefined;
         take(f, less);
-        const off = given ? (["date", "place", "value"] as const).filter((k) => !!exact(given[k]) && !!exact(less[k]) && !exact(f[k])) : [];
+        const off = given ? (["date", "place", "value"] as const).filter((k) => !!exact(given[k]) && !!exact(less[k]) && !exact(f[k]) && !movedWhole(f, less[k]!)) : [];
         if (off.length) {
           const back = additionBack(f, less);
           if (!twin) for (const x of [less, given!]) used.add(factKey(x));
           // (another than it was given — an edit of it asked about, the research's own since: the user's to decide)
           // …only something else of it changed since (the date): what was taken off is as they saw it, and goes
           const seen = sawFact(owner.person ?? owner.family, { ...less, ...given });
-          const other = factKey(given!) !== factKey(less) && !(seen && off.every((k) => exact(given![k]) === exact(less[k])));
-          const action = other ? "conflict" : recordBacked(tree, eventById(tree, less.id, owner.person ?? owner.family)) && !back ? over(seen) : "correct";
+          const other = (factKey(given!) !== factKey(less) && !(seen && off.every((k) => exact(given![k]) === exact(less[k])))) || !!writtenBeside(less, f);
+          const action = other ? "conflict" : recordBacked(tree, eventById(tree, less.id, owner.person ?? owner.family)) && !back ? over(seen && off.every((k) => takenOffSure(f, k, less[k]!))) : "correct";
           if (!waits(action) || !openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? less.id : undefined)) push({ kind: "fact.changed", action, ...owner, fact: f, was: less, off, ...(back ? { added: back } : {}) });
         }
         continue;
@@ -5904,7 +5953,7 @@ function planned(
         continue;
       }
       const back = recordBacked(tree, e) && additionBack(f, mine);
-      const action = recordBacked(tree, e) && !back ? over(sawFact(owner.person ?? owner.family, mine)) : "correct";
+      const action = recordBacked(tree, e) && !back ? (seesEdits && writtenBeside(mine, f) ? "conflict" : over(sawFact(owner.person ?? owner.family, mine))) : "correct";
       // the user's edit in place of the record's fact takes the people the file names with it
       if (action !== "user") partsDiff(f, mine);
       // asked already: the conflict of this very edit is open
@@ -8706,15 +8755,39 @@ const namedKind = (f: SFact): string | undefined => (f.kind === "EVEN" ? kindOfL
  * (`2 _STROM_EID`): written in the research's shape, so that it pairs as that fact and only what it says is compared.
  * Only a shape that names the same kind: another kind under the same ID is the user's edit. The christening of an adult
  * (CHRA) the app has as a baptism, the one kind it knows of the two (1223 D1).
+ * An event of its own whose words are its name (`1 EVEN words`, no TYPE) comes back as `1 EVEN` + `2 TYPE words`: the
+ * same words in the same place of the research (B091: read as its words taken off, every such event of the tree put
+ * aside by a send of anything). Without the ID, by its words among its owner's own.
  */
 function sameFactShapes(incoming: Snapshot, known: (Snapshot | undefined)[]): void {
   const factsOf = (s: Snapshot) => [...[...s.persons.values()].map((p) => p.facts), ...s.families.map((f) => f.facts)];
   const byId = new Map<string, SFact>();
   for (const s of known) if (s) for (const facts of factsOf(s)) for (const f of facts) if (f.id && !byId.has(f.id.toUpperCase())) byId.set(f.id.toUpperCase(), f);
-  for (const facts of factsOf(incoming))
+  const couple = (f: SFamily) => famKey(f.partners);
+  const theirs = (s: Snapshot | undefined, facts: SFact[]): SFact[] => {
+    if (!s) return [];
+    for (const [key, p] of incoming.persons) if (p.facts === facts) return s.persons.get(key)?.facts ?? [];
+    const fam = incoming.families.find((f) => f.facts === facts);
+    return (fam && s.families.find((f) => couple(f) === couple(fam))?.facts) ?? [];
+  };
+  for (const facts of factsOf(incoming)) {
+    const taken = new Set<SFact>();
     for (const f of facts) {
       const o = f.eid ? byId.get(f.eid) : undefined;
-      if (!o || (o.kind === f.kind && (f.kind !== "EVEN" || fold(o.label) === fold(f.label)))) continue;
+      if (o?.kind === "EVEN" && f.kind === "EVEN" && (wordsAreName(o) || wordsAreName(f) || fold(o.label) === fold(f.label))) {
+        wordsInPlace(f, o);
+        continue;
+      }
+      if (f.kind === "EVEN" && f.value === undefined && !o) {
+        const alike = known.map((s) => theirs(s, facts).filter((x) => x.kind === "EVEN" && fold(x.label) === fold(f.label) && !taken.has(x))).find((x) => x.length);
+        const pick = alike?.find((x) => (x.date ?? "") === (f.date ?? "") && exact(x.place) === exact(f.place)) ?? alike?.[0];
+        if (pick) {
+          taken.add(pick);
+          wordsInPlace(f, pick);
+        }
+        continue;
+      }
+      if (!o || (o.kind === f.kind && f.kind !== "EVEN")) continue;
       const kind = namedKind(f);
       if (!kind || (kind !== namedKind(o) && !(o.kind === "CHRA" && kind === "BAPM"))) continue;
       // the value an event of its own carries only as its name (1 EVEN Census, no TYPE) goes with its shape
@@ -8722,9 +8795,36 @@ function sameFactShapes(incoming: Snapshot, known: (Snapshot | undefined)[]): vo
       f.kind = o.kind;
       if (o.kind === "EVEN") {
         f.label = o.label;
-        if (f.value === undefined && o.value !== undefined && fold(o.value) === fold(o.label)) f.value = o.value;
+        if (f.value === undefined && wordsAreName(o)) f.value = o.value!;
       } else delete f.label;
     }
+  }
+}
+
+/** What the Strom app names an event of its own that has no name (its strings: genericEvent), and none at all. */
+const NAMELESS = new Set(["", "EVEN", "Event", "Událost", "Ereignis", "Zdarzenie"].map(fold));
+
+/** An event of its own whose words are its name: `1 EVEN words`, no TYPE. */
+const wordsAreName = (f: SFact): boolean => f.kind === "EVEN" && f.value !== undefined && fold(f.value) === fold(f.label);
+
+/**
+ * The words of the file's event of its own where the research has them (`o`): its value and name in one, or the name
+ * alone. Words longer than a name of the app's holds come back in two, the rest of them the first of its note.
+ */
+function wordsInPlace(f: SFact, o: SFact): void {
+  if (wordsAreName(o) && f.value === undefined && !NAMELESS.has(fold(f.label))) {
+    const [whole, name] = [noteLine(o.value!), noteLine(f.label ?? "")];
+    if (name.length < whole.length && whole.startsWith(name) && f.note) {
+      const [first = "", ...more] = f.note.split("\n");
+      if (noteLine(whole.slice(name.length)) === noteLine(first)) {
+        f.label = o.label!;
+        const rest = more.join("\n").trim();
+        if (rest) f.note = rest;
+        else delete f.note;
+      }
+    }
+    f.value = fold(f.label) === fold(o.label) ? o.value! : f.label!;
+  } else if (wordsAreName(f) && o.value === undefined) delete f.value;
 }
 
 /**
@@ -10222,9 +10322,11 @@ export function applySync(
     const held: Partial<SFact> = heldByApp({ ...(was ?? f) }) ?? {};
     const out: Partial<Pick<Event, "value" | "label" | "cause" | "age" | "house">> = {};
     for (const k of ["label", "cause", "age", "house"] as const) if (mine[k] && !held[k] && !f[k]) out[k] = mine[k];
+    // …and words the app was never given (an event with a name and words, a military service: its name alone goes there)
+    if (mine.value && !f.value && was && !was.value && !stillSaid(noteLine(was.note ?? ""), noteLine(mine.value))) out.value = mine.value;
     let words = note;
     // the value the app has as a line of the note: taken off there, it is taken off; still there, it is the value again
-    if (mine.value && !f.value && !VALUE_KINDS.has(kindOf(mine.kind)) && kindOf(mine.kind) !== "EVEN") {
+    if (mine.value && !f.value && !out.value && !VALUE_KINDS.has(kindOf(mine.kind)) && kindOf(mine.kind) !== "EVEN") {
       const lines = (note ?? "").split("\n");
       const at = lines.findIndex((l) => noteLine(l) === noteLine(mine.value!));
       if (at >= 0) words = lines.filter((_, i) => i !== at).join("\n") || undefined;
@@ -10574,7 +10676,9 @@ export function applySync(
             const citations = c.fact.mark ? [...citeFrom(c.fact.mark, c.fact.kind), ...given] : given.length ? given : [cite(c.fact.kind)];
             const gr = graded(citations, c.fact);
             const note = newNote(c.fact, gr ? gradeNote(gr) : undefined);
-            const { event } = addEvent(tree, owner, { ...fields(c.fact), ...unsaid(c.fact, mine, c.was, note), status: gr ? gr.grade.status : citations.some((x) => reading(x.source)) ? "probable" : "possible", citations: mainFrom(citations, c.fact), origin: originFrom(c.fact.mark, "fact") });
+            // (a kind the app has as an event of its own of that name — a military service — is that kind still; an event of words and no name has them once)
+            const kind = c.fact.kind === "EVEN" && mine.kind !== "EVEN" && namedKind(c.fact) === kindOf(mine.kind) ? { kind: mine.kind, label: mine.label } : !mine.label && wordsAreName(c.fact) ? { label: undefined } : {};
+            const { event } = addEvent(tree, owner, { ...fields(c.fact), ...kind, ...unsaid(c.fact, mine, c.was, note), status: gr ? gr.grade.status : citations.some((x) => reading(x.source)) ? "probable" : "possible", citations: mainFrom(citations, c.fact), origin: originFrom(c.fact.mark, "fact") });
             // (in the place of which: put back in the app, that one is there again)
             applied.push({ do: "event.add", id: event.id, before: mine.id });
             if (c.fact.roleAt?.at && !event.roleAt?.at) roleLater.push({ event: event.id, roleAt: c.fact.roleAt });

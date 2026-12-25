@@ -5,17 +5,22 @@
 //   fact     a fact's date, place or words: the fact is now just as it was in the state the app had loaded (the send's
 //            _STROM_HEAD) — the person saw it and changed it
 //   parents  a child's parents: the child stood in that family then and stands there now, in no other
+//   shape    no change at all: the file of that send has the same words in another place of the same fact (`1 EVEN words`
+//            come back as its name, `2 TYPE words`), read before as its words taken off — the research's fact stays as it
+//            is; only while that file is still there to be read
 //   more     a proposal that only says more of the person's own fact on a record (core/origin.ts onlyFills): filled in
 // Everything else stays open: a send that did not say what it had loaded, a value the research changed since (also back
-// again is not told apart: as it is now it is what the person saw), a side of the person's that lacks what the fact
-// says (its words, place or date gone: taken off by them, or lost by a file — nobody can tell now),
-// another question of the same fact or child, one left
+// again is not told apart: as it is now it is what the person saw), a fact there is one of (a birth, a wedding) beside
+// which the research wrote another since, a side of the person's that lacks what the fact says (its words, place or date
+// gone: taken off by them, or lost by a file — nobody can tell now), another question of the same fact or child, one left
 // to the agent, a name, a title, a sex, a detail, a deletion, an older window's value. One decided is never touched.
-// Applied by itself once (settleAppEdits: the first start of this strom after its backup, a bridge's start), in one
-// commit; each as it was kept in APP_EDITS_FILE for the undo: the record's fact back with its status, the question open.
+// Applied by itself once (settleAppEdits: the first start of this strom, a bridge's start), the research backed up first
+// where there is a question to close (an ordinary update makes no backup of its own), in one commit; each as it was kept in APP_EDITS_FILE for the undo: the record's fact back with its status, the question open.
 
 import fs from "node:fs";
 import path from "node:path";
+import { backupTreeOnce, type BackupRecord } from "./backup.ts";
+import { Settings } from "./config.ts";
 import { sideTaken, USER_EDIT } from "./conflicts.ts";
 import * as git from "./git.ts";
 import { freshConfig, quiet } from "./hypolinks.ts";
@@ -26,9 +31,11 @@ import type { AnyRecord, Conflict, Event, Family, Person, TreeConfig } from "./m
 import { onlyFills } from "./origin.ts";
 import { phrase } from "./phrases.ts";
 import { update } from "./records.ts";
-import { ownerOf, takeSide, VALUE_KINDS, type SyncInput } from "./sync.ts";
+import { sentFact, sentFile } from "./notefix.ts";
+import { kindOf, noteLine, ONE, ownerOf, takeSide, VALUE_KINDS, type Snapshot, type SyncInput } from "./sync.ts";
 import { now, VERSION, type Tree } from "./tree.ts";
 import { UsageError } from "./errors.ts";
+import { ui } from "../cli/ui.ts";
 
 /** The strom version from which what the person saw and changed in the Strom app holds at once. */
 export const APP_EDITS_SINCE = "1.47.0";
@@ -44,7 +51,7 @@ export interface AppEditFix {
   conflict: string;
   subject: string[];
   title: string;
-  kind: "fact" | "parents" | "more";
+  kind: "fact" | "parents" | "more" | "shape";
   was: string;
   value: string;
   /** The question's `updated` when it was found: one changed since is left. */
@@ -97,6 +104,12 @@ export function appEditFixes(tree: Tree): { fixes: AppEditFix[]; left: never[] }
   const fixes: AppEditFix[] = [];
   if (!open.some((c) => c.edit || c.parents)) return { fixes, left: [] };
   const sends = tree.list<SyncInput>("input").filter((i) => i.sync && !i.sync.undone).sort((a, b) => idOrder(a.id, b.id));
+  const sentBy = (id: string) => sends.findLast((i) => i.sync!.applied.some((a) => SAYS.has(a.do) && a.id === id));
+  const files = new Map<string, Snapshot | undefined>();
+  const fileOf = (i: SyncInput) => {
+    if (!files.has(i.id)) files.set(i.id, sentFile(tree, i)?.snap);
+    return files.get(i.id);
+  };
   let saidBy: Map<string, string> | undefined;
   for (const c of open.sort((a, b) => idOrder(a.id, b.id))) {
     if (c.leftToAgent || c.gone || c.older || c.along?.length || c.claims.length !== 2 || c.edit?.became) continue;
@@ -108,7 +121,12 @@ export function appEditFixes(tree: Tree): { fixes: AppEditFix[]; left: never[] }
     if (c.claims[1]!.note !== USER_EDIT) continue;
     // the send whose value waits (the last that said one): from the app, saying the state it had loaded, the person's own —
     // of one an agent took in, a record's value is asked about now too
-    const send = sends.findLast((i) => i.sync!.applied.some((a) => SAYS.has(a.do) && a.id === c.id))?.sync;
+    const input = sentBy(c.id);
+    const send = input?.sync;
+    if (input && shapeOnly(tree, c, () => fileOf(input))) {
+      fixes.push({ ...said, value: said.was, kind: "shape" });
+      continue;
+    }
     if (!send?.head || !send.client) continue;
     saidBy ??= new Map(tree.opsKept("conflict-says-1", (o) => SAYS.has(o.op)).flatMap((o) => o.targets.map((x) => [x, o.by])));
     if (saidBy.get(c.id) !== "user") continue;
@@ -127,12 +145,27 @@ export function appEditFixes(tree: Tree): { fixes: AppEditFix[]; left: never[] }
     const e = owner?.events.find((x) => x.id === id);
     if (!id || !owner || owner.retracted || !e || e.retracted) continue;
     if (open.some((x) => x.id !== c.id && (x.edit?.event === id || x.claims.some((y) => y.note === `the research: ${id}`)))) continue;
-    const then = recordAt<Person | Family>(tree, send.head, owner)?.events?.find((x) => x.id === id);
-    if (!then || then.retracted || !sameFact(then, e)) continue;
+    const had = recordAt<Person | Family>(tree, send.head, owner)?.events;
+    const then = had?.find((x) => x.id === id);
+    if (!had || !then || then.retracted || !sameFact(then, e)) continue;
+    if (ONE.has(kindOf(e.kind)) && owner.events.some((x) => !x.retracted && x.id !== id && kindOf(x.kind) === kindOf(e.kind) && !had.some((y) => y.id === x.id && !y.retracted && sameFact(y, x)))) continue;
     if (lacks(c.edit!, e)) continue;
     fixes.push({ ...said, kind: "fact" });
   }
   return { fixes, left: [] };
+}
+
+/**
+ * Whether a question of a fact is of no change at all: an event of its own of words and no name, whose words the file of
+ * the send has as its name — its date, place and house the same.
+ */
+function shapeOnly(tree: Tree, c: Conflict, file: () => Snapshot | undefined): boolean {
+  const id = c.edit?.event;
+  const e = id && !c.parents ? ownerOf(tree, id)?.events.find((x) => x.id === id) : undefined;
+  if (!id || !e || e.retracted || e.kind !== "EVEN" || e.label || !e.value || c.edit!.value) return false;
+  if ((c.edit!.date ?? "") !== (e.date ?? "") || (c.edit!.place ?? "") !== (e.place ?? "")) return false;
+  const f = sentFact(file(), id);
+  return !!f && f.kind === "EVEN" && f.value === undefined && noteLine(f.label ?? "") === noteLine(e.value) && (f.date ?? "") === (e.date ?? "") && (f.place ?? "") === (e.place ?? "") && (f.house ?? "") === (e.house ?? "");
 }
 
 /** The person's side lacks a date, a place or words the fact has (words the app has no field for are never missed). */
@@ -171,7 +204,8 @@ function close(tree: Tree, it: AppEditFix): AppEditDone | undefined {
   const x = tree.get<Conflict>(it.conflict);
   if (!x || x.state !== "open" || x.updated !== it.updated) return undefined;
   const before = structuredClone(x);
-  const reason = phrase(tree.lang, it.kind === "more" ? "fix.appedits.more" : "fix.appedits.reason", { since: APP_EDITS_SINCE });
+  const reason = phrase(tree.lang, it.kind === "more" ? "fix.appedits.more" : it.kind === "shape" ? "fix.appedits.shape" : "fix.appedits.reason", { since: APP_EDITS_SINCE });
+  const side = it.kind === "more" || it.kind === "shape" ? "research" : "user";
   const event = x.edit?.event;
   const owner = event ? ownerOf(tree, event) : undefined;
   const was = owner ? structuredClone(owner.events) : [];
@@ -179,19 +213,18 @@ function close(tree: Tree, it: AppEditFix): AppEditDone | undefined {
   const wrote = tree.version;
   const known = new Set(x.parents ? tree.list<Family>("family").map((f) => f.id) : []);
   try {
-    takeSide(tree, x, it.kind === "more" ? "research" : "user", reason);
+    takeSide(tree, x, side, reason);
   } catch (e) {
     // refused before anything was written (two facts of one number, a person gone): it stays open
     if (e instanceof UsageError && tree.version === wrote) return undefined;
     throw e;
   }
-  const side = it.kind === "more" ? "research" : "user";
   const done = update<Conflict>(
     tree,
     x.id,
     "conflict",
-    (c) => ({ ...c, state: "resolved", taken: side, decidedBy: "user", decidedAt: now(), resolution: phrase(tree.lang, it.kind === "more" ? "fix.appedits.filled" : "fix.appedits.holds", { value: it.value || "—" }), reasoning: reason }),
-    { op: "conflict.resolve", summary: `${x.id} resolved — ${side === "user" ? "the user's edit" : "the research's"} taken; why: seen and changed in the Strom app, not asked since strom ${APP_EDITS_SINCE} (fix app-edits)` },
+    (c) => ({ ...c, state: "resolved", taken: side, decidedBy: "user", decidedAt: now(), resolution: phrase(tree.lang, it.kind === "more" ? "fix.appedits.filled" : it.kind === "shape" ? "fix.appedits.stays" : "fix.appedits.holds", { value: it.value || "—" }), reasoning: reason }),
+    { op: "conflict.resolve", summary: `${x.id} resolved — ${side === "user" ? "the user's edit" : "the research's"} taken; why: ${it.kind === "shape" ? "the same words, nothing changed in the Strom app" : `seen and changed in the Strom app, not asked since strom ${APP_EDITS_SINCE}`} (fix app-edits)` },
   );
   const after = owner ? tree.get<Person | Family>(owner.id)!.events : [];
   const facts = after.flatMap((e) => {
@@ -235,7 +268,7 @@ export function applyAppEdits(tree: Tree, items: AppEditFix[], version: string, 
   return { changed: done.length, records: touched(done).size, left: items.length - done.length };
 }
 
-const touched = (items: AppEditDone[]): Set<string> => new Set(items.flatMap((d) => [...d.facts.map((f) => f.owner), ...(d.families ? [d.families.from.id, d.families.to] : [])]));
+const touched = (items: AppEditDone[]): Set<string> => new Set(items.flatMap((d) => [...d.facts.map((f) => f.owner), ...(d.families ? [d.families.from.id, d.families.to] : []), ...(d.kind === "shape" ? d.subject.slice(0, 1) : [])]));
 
 /** What the fix closed and is not undone yet. */
 export function appEditsDone(tree: Tree): AppEditFix[] {
@@ -298,22 +331,69 @@ export function undoAppEdits(tree: Tree, config?: (c: TreeConfig) => void): { re
   return { restored, records: records.size, left: items.length - restored };
 }
 
+/** A local date and time for the backup's README. */
+function when(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
 /**
- * Once per research, at the first start of this strom (after its backup) and at a bridge's start: the fix applied by
- * itself, its decision kept as the person's fixes are (strom fixes undo app-edits puts it back) — in one commit. Also in
- * an archive. Skipped as settleReaders is (somebody at work, another computer's seal, data changed outside strom, a dry
- * run).
+ * The backup of this research before its questions are closed: values of records are changed by themselves, and an
+ * ordinary update makes no backup (only a change of channel or an older version does). As before the notes set right
+ * (core/notefix.ts backupBeforeNotes); throws when it cannot be made.
  */
-export function settleAppEdits(tree: Tree, decision: (c: TreeConfig) => void = fixedDecision("app-edits", VERSION)): { changed: number; records: number } | undefined {
+function backupBeforeAppEdits(tree: Tree, from?: string): BackupRecord | undefined {
+  const settings = new Settings(tree.env, {});
+  const home = settings.home()?.value;
+  if (!home) return undefined;
+  const lang = settings.lang(tree.config).value;
+  const r = backupTreeOnce({
+    home,
+    env: tree.env,
+    root: tree.root,
+    id: tree.config.id,
+    transition: { from: from ?? VERSION, to: VERSION },
+    readme: ui(lang, "ui.backup.readme.appedits", { date: when(new Date()), to: VERSION, since: APP_EDITS_SINCE, tree: tree.config.name }),
+    research: [settings.trees()?.value, settings.shared()?.value].filter((p): p is string => !!p),
+    record: (made, before) => {
+      settings.reload();
+      settings.config.backups = [...before, made];
+      settings.save();
+    },
+  });
+  // the one made now (a backup of the last day that holds it already: none made, none said)
+  return r.made ? r.backup : undefined;
+}
+
+/** What settleAppEdits did: questions closed, in how many records, and the backup made first. */
+export interface AppEditsSettled {
+  changed: number;
+  records: number;
+  backup?: BackupRecord;
+}
+
+/**
+ * Once per research, at the first start of this strom and at a bridge's start: the fix applied by itself, its decision
+ * kept as the person's fixes are (strom fixes undo app-edits puts it back) — in one commit, the research backed up first
+ * when there is a question to close (`from`: the strom that ran before, for the backup's name). Also in an archive.
+ * Skipped as settleReaders is (somebody at work, another computer's seal, data changed outside strom, a dry run); a
+ * backup that cannot be made writes nothing (it throws: tried again next time).
+ */
+export function settleAppEdits(tree: Tree, opts: { from?: string } = {}): AppEditsSettled | undefined {
   const settled = () => !!tree.config.settled?.includes(APP_EDITS_SETTLED);
   if (tree.dryRun || settled() || !quiet(tree)) return undefined;
-  let out: { changed: number; records: number } | undefined;
+  // a question to close: the research backed up first (outside its lock — the backup takes it to copy)
+  const backedUp = appEditFixes(tree).fixes.length > 0 && writableUnasked(tree);
+  const backup = backedUp ? backupBeforeAppEdits(tree, opts.from) : undefined;
+  let out: AppEditsSettled | undefined;
   tree.atomically(() => {
     if (!freshConfig(tree) || settled() || !writableUnasked(tree)) return;
     const found = appEditFixes(tree).fixes;
-    const r = applyAppEdits(tree, found, APP_EDITS_SINCE, found.length ? decision : undefined);
+    // one found only now (asked meanwhile): none closed without the backup — next time
+    if (found.length && !backedUp) return;
+    const r = applyAppEdits(tree, found, APP_EDITS_SINCE, found.length ? fixedDecision("app-edits", VERSION) : undefined);
     tree.commit(r.changed ? `Questions of what the user changed in the Strom app closed for the user: ${r.changed}` : "What the user changed in the Strom app holds at once from now on");
-    out = r;
+    out = { ...r, ...(backup ? { backup } : {}) };
   });
   return out;
 }

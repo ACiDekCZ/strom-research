@@ -84,6 +84,19 @@ export function appKeepsPeriods(version: string | undefined): boolean {
   return !!v && isAppVersion(v) && compareVersions(v, APP_KEEPS_PERIODS) >= 0;
 }
 
+/**
+ * The Strom app whose file gives a fact back whole — its date, place and words of every kind the research writes, each
+ * sent there and back by the tests (test/cli/sync-one-edit.test.ts, B091): what a fact of its file lacks, the person took
+ * off. Of an older one nobody can tell a part taken off from one it lost: asked about. Not a gate: released since.
+ */
+export const APP_WRITES_WHOLE = "3.41.0";
+
+/** Does a file of the Strom app of this version (its HEAD's 2 VERS) give a fact back whole? From 3.41.0 on; no version said: no. */
+export function appWritesWhole(version: string | undefined): boolean {
+  const v = version?.trim();
+  return !!v && isAppVersion(v) && compareVersions(v, APP_WRITES_WHOLE) >= 0;
+}
+
 /** The pages of the Strom app — on the web, its beta, a copy on this computer (its development): the only ones strom opens with a research, and the only ones its bridge lets in. */
 export function isStromAppOrigin(origin: string): boolean {
   return origin === "https://stromapp.info" || origin === "https://beta.stromapp.info" || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);

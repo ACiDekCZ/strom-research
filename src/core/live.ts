@@ -4956,7 +4956,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   // for them (once; strom fixes undo app-edits puts them back)
   try {
     const done = settleAppEdits(Tree.open(root, env));
-    if (done?.changed) noteLive(root, `questions of changes in the Strom app: ${counted(done.changed, "question")} closed for the user (strom fixes show app-edits)`);
+    if (done?.changed) noteLive(root, `questions of changes in the Strom app: ${counted(done.changed, "question")} closed for the user (strom fixes show app-edits)${done.backup ? `; backed up first: ${done.backup.path}` : ""}`);
   } catch (e) {
     noteLive(root, `the questions of changes in the Strom app not closed now: ${errorText(e)}`);
   }

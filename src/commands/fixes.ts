@@ -1293,8 +1293,11 @@ register(
       "since that the app had not loaded. Set right by itself once, as readers, also in an archive: an open question that\n" +
       "would not be asked now is closed with the user's value (the record's fact withdrawn, kept with its source), only\n" +
       "where that is certain — the send said the state it had loaded and the fact, or the child's family, is now as it was\n" +
-      "there; so is a proposal that only fills in the user's fact from a record. A side that lacks a date,\n" +
-      "a place or words the fact has waits (taken off or lost: not known), as the rest does; one decided, or left to the agent, is never touched. strom fixes show app-edits lists each; one operation, one commit; strom fixes undo\n" +
+      "there; so is a proposal that only fills in the user's fact from a record. A question that came only of the app's\n" +
+      "file having the same words elsewhere in the fact is closed with the research's value. A side that lacks a date,\n" +
+      "a place or words the fact has waits (taken off or lost: not known), as does a birth, a wedding or another fact there\n" +
+      "is one of beside which the research wrote another since, and the rest; one decided, or left to the agent, is never\n" +
+      "touched. strom fixes show app-edits lists each; one operation, one commit; strom fixes undo\n" +
       "app-edits puts the values back and opens the questions again.\n" +
       SET_RIGHT_HELP,
     examples: ["strom fixes", "strom fixes show blind-reduced", "strom fixes show new-model", "strom fixes show participant-names", "strom fixes show app-shapes", "strom fixes show street-places", "strom fixes show edit-decisions", "strom fixes show woken-waits", "strom fixes show readers", "strom fixes show proven-originals", "strom fixes show origins", "strom fixes show verify-originals", "strom fixes show name-status", "strom fixes show contact-residences", "strom fixes show house-numbers", "strom fixes show book-counts", "strom fixes show again-waits", "strom fixes show child-occupations", "strom fixes show image-pages", "strom fixes show house-people", "strom fixes --json"],

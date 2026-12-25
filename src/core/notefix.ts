@@ -9,6 +9,7 @@
 // operation, the marker in strom.json, one commit.
 
 import fs from "node:fs";
+import { createHash } from "node:crypto";
 import type { Event, Family, NoteEdit, Participant, Person, Task } from "./model.ts";
 import { now, VERSION, type Tree } from "./tree.ts";
 import { inputPath } from "./media.ts";
@@ -18,7 +19,7 @@ import { create, update } from "./records.ts";
 import { phrase } from "./phrases.ts";
 import { displayName } from "./people.ts";
 import { truncate } from "../cli/format.ts";
-import { factNote, noteLine, readGedcom, readStromJson, type SFact, type Snapshot, type SyncInput } from "./sync.ts";
+import { factNote, keptSend, noteLine, readGedcom, readStromJson, type SFact, type Snapshot, type SyncInput } from "./sync.ts";
 import { compareVersions } from "./semver.ts";
 import { isAppVersion } from "./stromapp.ts";
 import { backupTreeOnce, type BackupRecord } from "./backup.ts";
@@ -98,14 +99,17 @@ export function wrongPartNote(now: Participant, old: Participant, twins: Event[]
 /** The facts of the same person or family alike (what a sync before 1.34.0 paired them by). */
 export const twinsOf = (owner: Person | Family, event: Event): Event[] => owner.events.filter((x) => alike(event, x));
 
-/** The file a sync read, as read again (its text kept, or its file in inputs/ or the shared media); none: undefined. */
-function sentFile(tree: Tree, input: SyncInput): { snap: Snapshot; app?: string } | undefined {
+/** The file a sync read, as read again (its text kept, its file in inputs/ or the shared media, a send of the app kept aside); none: undefined. */
+export function sentFile(tree: Tree, input: SyncInput): { snap: Snapshot; app?: string } | undefined {
   let text = (input as { text?: string }).text;
   if (text === undefined) {
-    const file = inputPath(tree, input);
+    const file = inputPath(tree, input) ?? keptSend(tree.root, input.name);
     if (!file) return undefined;
     try {
-      text = fs.readFileSync(file, "utf8");
+      const bytes = fs.readFileSync(file);
+      // (a send kept aside is found by its name alone: the very bytes the sync read, or none)
+      if (!input.file && createHash("sha256").update(bytes).digest("hex") !== input.sha) return undefined;
+      text = bytes.toString("utf8");
     } catch {
       return undefined;
     }

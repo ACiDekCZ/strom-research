@@ -145,6 +145,9 @@ function dateSaid(text: string, strict: boolean): string | undefined {
   return out.some((x) => /\p{N}/u.test(x)) ? out.join(" ") : undefined;
 }
 
+/** So long at least is what the app has of words it cut (250 characters; one broken at its end left out). */
+const NOTED_CUT = 200;
+
 /**
  * Whether a line of a note is what the Strom app made of one of these facts it has no field for (APP_NOTED): its name in
  * any of the app's languages, then nothing but what the fact says — its value, note, date, place. The last line of such
@@ -179,7 +182,9 @@ export function appNotedLine(given: readonly { kind: string; date?: string | und
     if (left.size && detail(l)) return true;
     const m = /^([^:]{1,60})(?:: ?(.*))?$/u.exec(l);
     const kind = m ? NOTED_LABELS.get(fold(m[1])) : undefined;
-    const says = (x: (typeof known)[number], text: string) => x.said.has(text) || text.split(" · ").every((p) => p === "Y" || x.said.has(p) || (!!x.date && dateSaid(p, true) === x.date));
+    // (words longer than a line of the app's holds: their beginning alone)
+    const begins = (x: (typeof known)[number], p: string) => p.length >= NOTED_CUT && [...x.said].some((s) => s.startsWith(p));
+    const says = (x: (typeof known)[number], text: string) => x.said.has(text) || text.split(" · ").every((p) => p === "Y" || x.said.has(p) || begins(x, p) || (!!x.date && dateSaid(p, true) === x.date));
     if (kind && known.some((x) => x.kind === kind && (!m![2] || says(x, m![2])))) return true;
     return known.some((x) => x.note.has(l.split(" · ")[0]!) && says(x, l));
   };

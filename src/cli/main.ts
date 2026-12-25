@@ -530,9 +530,10 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
           // another computer's seal, a tree at work: its bridge's start sets them
         }
         // …and what the person changed in the Strom app holds at once: the questions from before that would not be asked
-        // now closed for them (once; strom fixes undo app-edits puts them back)
+        // now closed for them (once, backed up first; strom fixes undo app-edits puts them back)
         try {
-          settleAppEdits(Tree.open(k.root, env));
+          const done = settleAppEdits(Tree.open(k.root, env), last ? { from: last } : {});
+          if (done?.backup) io.stderr(`${backupSaid(ctx, done.backup)}\n`);
         } catch {
           // another computer's seal, a tree at work: its bridge's start closes them
         }

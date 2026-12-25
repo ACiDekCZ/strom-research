@@ -1258,7 +1258,7 @@ export const FACT_NUMBERS: FixCheck = {
  * Until 1.47.0 a value the person changed in the Strom app where a record gave the old one, and a child's parents, always
  * waited as a question (B091). Since then what they saw and changed holds at once; the questions from before that would
  * not be asked now, for certain, are closed for them by rules (core/appeditfix.ts). Applied by itself once, at the first
- * start of this strom after its backup.
+ * start of this strom, the research backed up first.
  */
 export const APP_EDITS: FixCheck = {
   id: "app-edits",

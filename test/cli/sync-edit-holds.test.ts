@@ -48,7 +48,7 @@ async function setUp(): Promise<World> {
 }
 
 /** The research as the app is given it, in one tree of the app. */
-const given = (w: World) => exportGedcom(open(w), { for: "strom", head: head(w), verify: new Map() }).text.replace("1 SOUR STROM_RESEARCH", "1 SOUR STROM").replace(/^(1 _STROM_HEAD .*\r?\n)/mu, "$11 _STROM_APP_TREE treeA\n");
+const given = (w: World) => exportGedcom(open(w), { for: "strom", head: head(w), verify: new Map() }).text.replace(/^1 SOUR STROM_RESEARCH\n(?:2 .*\n)*/mu, "1 SOUR STROM\n2 VERS 3.41.0\n").replace(/^(1 _STROM_HEAD .*\r?\n)/mu, "$11 _STROM_APP_TREE treeA\n");
 let sent = 0;
 async function send(w: World, text: string, as: { env: Record<string, string> } = FROM_APP): Promise<any> {
   const r = receiveTree(w.cwd, w.env, text.replace(/^(1 _STROM_APP_TREE .*\r?\n)/mu, `$11 _STROM_SENT s${++sent}\n`), { plan: false });
@@ -301,4 +301,25 @@ test("a child the user gave other parents in the app: an agent does not take it 
     assert.deepEqual(kids(w, "F0002"), ["P0006", "P0003"]);
     await w.ok(["family", "edit", "F2", "--remove", "P3", "--reason", "omyl"], PERSON);
     assert.deepEqual(kids(w, "F0002"), ["P0006"]);
+  }));
+
+test("the research wrote another birth, burial, wedding beside the one the app has, the person changed that one: asked, nothing withdrawn", opts, () =>
+  on(async (w) => {
+    await w.ok(["event", "add", "P1", "BAPM", "--date", "4 MAR 1812", "--place", "Lhota", "--cite", "S1"], AGENT); // E0004
+    await w.ok(["event", "add", "P1", "DEAT", "--date", "1870", "--place", "Lhota", "--cite", "S1"], AGENT); // E0005
+    await w.ok(["event", "add", "P1", "BURI", "--date", "1871", "--place", "Lhota", "--cite", "S1"], AGENT); // E0006
+    const t = given(w);
+    await w.ok(["event", "add", "P1", "BIRT", "--date", "27 MAR 1812", "--place", "Lhota", "--cite", "S1"], AGENT); // E0007
+    await w.ok(["event", "add", "P1", "BAPM", "--date", "28 MAR 1812", "--place", "Lhota", "--cite", "S1"], AGENT); // E0008
+    await w.ok(["event", "add", "P1", "DEAT", "--date", "1872", "--place", "Lhota", "--cite", "S1"], AGENT); // E0009
+    await w.ok(["event", "add", "P1", "OCCU", "--date", "1855", "--value", "mlynář", "--cite", "S1"], AGENT); // E0010
+    await w.ok(["event", "add", "F1", "MARR", "--date", "1836", "--place", "Lhota", "--cite", "S1"], AGENT); // E0011
+    const edits: [string, string, string][] = [["P0001", "3 MAR 1812", "20 MAR 1812"], ["P0001", "4 MAR 1812", "21 MAR 1812"], ["P0001", "1870", "1869"], ["P0001", "1871", "1868"], ["P0001", "1850", "1851"], ["F0001", "1835", "1834"]];
+    const r = await send(w, edits.reduce((x, [id, was, date]) => inRecord(x, id, (y) => y.replace(`2 DATE ${was}\n`, `2 DATE ${date}\n`)), t));
+    assert.deepEqual(waits(w).map((x) => x.edit?.event).sort(), ["E0001", "E0003", "E0004", "E0005"], JSON.stringify(r.changes));
+    const dates = (o: Person | Family, kind: string) => facts(o as Person, kind).map((e) => e.date).sort();
+    assert.deepEqual(dates(person(w, "P0001"), "BIRT"), ["27 MAR 1812", "3 MAR 1812"]);
+    assert.deepEqual(dates(family(w, "F0001"), "MARR"), ["1835", "1836"]);
+    assert.deepEqual(dates(person(w, "P0001"), "BURI"), ["1868"], "nothing beside it: the person's date holds");
+    assert.deepEqual(dates(person(w, "P0001"), "OCCU"), ["1851", "1855"], "of occupations there are many: a new one asks nothing");
   }));
