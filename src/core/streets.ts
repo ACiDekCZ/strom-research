@@ -77,12 +77,21 @@ interface Tok {
   end: number;
 }
 
-function tokens(text: string): Tok[] {
-  return [...text.matchAll(TOKEN)].map((m) => ({ fold: foldText(m[0]), start: m.index, end: m.index + m[0].length }));
+/** The words of the places read lately (the same text, the same words): the bridge reads the facts' places after every commit. */
+const tokensRead = new Map<string, readonly Tok[]>();
+const TOKENS_KEPT = 20_000;
+
+function tokens(text: string): readonly Tok[] {
+  const had = tokensRead.get(text);
+  if (had) return had;
+  const toks = [...text.matchAll(TOKEN)].map((m) => ({ fold: foldText(m[0]), start: m.index, end: m.index + m[0].length }));
+  if (tokensRead.size >= TOKENS_KEPT) tokensRead.clear();
+  tokensRead.set(text, toks);
+  return toks;
 }
 
 /** How many words a marker of a house number takes at `i` ("č. p." two), 0 where none stands. */
-function markerAt(toks: Tok[], i: number): number {
+function markerAt(toks: readonly Tok[], i: number): number {
   for (const m of streetTerms().house) if (m.every((w, k) => toks[i + k]?.fold === w)) return m.length;
   return 0;
 }
@@ -120,7 +129,7 @@ export function numbersOnly(text: string): boolean {
 }
 
 /** Where a house number begins at the end of a part (its marker, or the numbers alone): the index of its first word. */
-function numberTail(toks: Tok[]): { at: number; number: number } | undefined {
+function numberTail(toks: readonly Tok[]): { at: number; number: number } | undefined {
   let i = toks.length;
   while (i > 0 && isNumber(toks[i - 1])) i--;
   if (i === toks.length) return undefined;
@@ -132,7 +141,7 @@ function numberTail(toks: Tok[]): { at: number; number: number } | undefined {
 }
 
 /** A word of a street: one of the words, one ending so, or a last word ("Main St."). */
-function streetWord(toks: Tok[]): boolean {
+function streetWord(toks: readonly Tok[]): boolean {
   const t = streetTerms();
   return toks.some(
     (x, i) =>
@@ -144,7 +153,7 @@ function streetWord(toks: Tok[]): boolean {
 }
 
 /** A street's name folded, without the house number after it ("Dlouhá 12" → "dlouha"); "" when no letter is left. */
-function nameOf(toks: Tok[]): string {
+function nameOf(toks: readonly Tok[]): string {
   const tail = numberTail(toks);
   const words = toks.slice(0, tail ? tail.at : toks.length);
   return words.some((w) => LETTER.test(w.fold)) && !markerAt(words, 0) ? words.map((w) => w.fold).join(" ") : "";
@@ -288,7 +297,7 @@ export function stateFirst(place: string): boolean {
  * The words before a house number without the sentence they stood in: a preposition at the end taken off ("v Lhotici v"
  * of "v Lhotici v čp. 46"), and one in lower case at the beginning ("v Lhotici" → "Lhotici"; "U Lípy", a name, stays).
  */
-function sentenceWords(part: string, toks: Tok[]): { town: string; sentence: boolean } {
+function sentenceWords(part: string, toks: readonly Tok[]): { town: string; sentence: boolean } {
   const prep = streetTerms().prepositions;
   let a = 0;
   let b = toks.length;
@@ -440,7 +449,13 @@ export function streetsOf(tree: Tree): Streets {
       s.add(street);
       known.set(town, s);
     }
-  const byRules = (place: string) => splitStreet(place, (t) => known.get(t));
+  // (a place many facts name: split once)
+  const splits = new Map<string, StreetSplit | undefined>();
+  const byRules = (place: string): StreetSplit | undefined => {
+    if (!splits.has(place)) splits.set(place, splitStreet(place, (t) => known.get(t)));
+    const s = splits.get(place);
+    return s && { ...s };
+  };
   // a number alone after a municipality whose numbers a person said are houses: its house
   const split = (place: string): StreetSplit | undefined => {
     const s = byRules(place);

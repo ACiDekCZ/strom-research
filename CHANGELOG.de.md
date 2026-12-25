@@ -79,16 +79,17 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   jetzige Zahl der Läufe eines Stammbaums nennt und vor einer Erhöhung fragt. Ein Telefon oder ein Agent erhöht die
   Zahl nie.
 - **Kleinere Korrekturen:** Die Brücke zur Strom-App belastet bei einer großen Forschung den Prozessor weniger,
-  während Agenten schreiben, und antwortet der App früher; Codex als Leser der Scans wird das Schreiben seines
-  Berichts nicht mehr verweigert; lehnt der Dienst des zweiten Lesers dessen Modell ab, sagt strom es und startet ihn
-  mit diesem Modell eine Stunde lang nicht wieder; ein schreibender Befehl scheitert nicht mehr gelegentlich, während
-  daneben ein Leser der Scans seinen Bericht schreibt; auf ein langsames Archiv wird gewartet, solange es sendet, und
-  ein abgeschnittenes Bild wird noch einmal angefordert; eine Prüfung von `strom doctor`, die fehlschlägt, wird
-  gemeldet und die anderen laufen weiter; Listen behalten die Reihenfolge ihrer Nummern auch über 9999; `strom run`
-  sagt nach dem Ende einer Sitzung, was noch läuft; `live.log` sagt, wohin die Zeit eines Sendens ging; unter macOS
-  erkennt strom einen Ordner mit Akzenten im Namen auch dann, wenn das System keine Sprache vorgibt; die Brücke nennt
-  der App die Hauptperson des Stammbaums, auch wenn sie ohne Änderung des Stammbaums wechselt; `strom ask` fragt nicht
-  mehr, ob dem Ordner mit dem Code von strom vertraut wird: Der Agent darf ihn nur lesen.
+  während Agenten schreiben, und antwortet der App früher; was ein Mensch aus der App schreibt, kommt vor der
+  Berechnung der Übersicht für sie; Codex als Leser der Scans wird das Schreiben seines Berichts nicht mehr
+  verweigert; lehnt der Dienst des zweiten Lesers dessen Modell ab, sagt strom es und startet ihn mit diesem Modell
+  eine Stunde lang nicht wieder; ein schreibender Befehl scheitert nicht mehr gelegentlich, während daneben ein Leser
+  der Scans seinen Bericht schreibt; auf ein langsames Archiv wird gewartet, solange es sendet, und ein
+  abgeschnittenes Bild wird noch einmal angefordert; eine Prüfung von `strom doctor`, die fehlschlägt, wird gemeldet
+  und die anderen laufen weiter; Listen behalten die Reihenfolge ihrer Nummern auch über 9999; `strom run` sagt nach
+  dem Ende einer Sitzung, was noch läuft; `live.log` sagt, wohin die Zeit eines Sendens ging; unter macOS erkennt
+  strom einen Ordner mit Akzenten im Namen auch dann, wenn das System keine Sprache vorgibt; die Brücke nennt der App
+  die Hauptperson des Stammbaums, auch wenn sie ohne Änderung des Stammbaums wechselt; `strom ask` fragt nicht mehr,
+  ob dem Ordner mit dem Code von strom vertraut wird: Der Agent darf ihn nur lesen.
 
 ## 1.46.0
 

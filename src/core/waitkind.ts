@@ -42,11 +42,19 @@ export interface WaitGroup {
  */
 export function archiveOfSite(host: string | undefined): { key: string; name: string } | undefined {
   if (!host) return undefined;
+  // strom's own list alone: told once for a host (asked of every book's for each task that waits)
+  if (archivesOfSites.has(host)) return archivesOfSites.get(host);
   const k = strictestEntry(shippedTerms().filter((x) => within(host, x.host))) as (KnownTerms & { archive?: string }) | undefined;
   const name = (k?.archive ?? k?.name?.split("(")[0] ?? "").trim();
   const key = foldText(name).replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/gu, "");
-  return key ? { key: `archive:${key}`, name } : undefined;
+  const found = key ? Object.freeze({ key: `archive:${key}`, name }) : undefined;
+  if (archivesOfSites.size >= SITES_MAX) archivesOfSites.clear();
+  archivesOfSites.set(host, found);
+  return found;
 }
+/** The archives of the sites asked about lately (archiveOfSite), at most SITES_MAX: then forgotten all at once. */
+const archivesOfSites = new Map<string, { key: string; name: string } | undefined>();
+const SITES_MAX = 5000;
 
 /** The place of a site strom knows the archive of (archiveOfSite), its address the site's. */
 export function institutionGroup(host: string | undefined): WaitGroup | undefined {

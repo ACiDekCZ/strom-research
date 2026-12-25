@@ -62,13 +62,14 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   terminál, který řekne, kolik běhů v jednom rodokmenu smí běžet teď, a před zvýšením se zeptá. Telefon ani agent
   počet nikdy nezvýší.
 - **Drobné opravy:** most k aplikaci Strom u velkého výzkumu méně zatěžuje procesor, když agenti zapisují, a aplikaci
-  odpovídá dřív; Codexu jako čtenáři snímků se už neodmítá zápis zprávy; když služba druhému čtenáři odmítne model,
-  strom to řekne a hodinu ho s tímto modelem znovu nespustí; zapisující příkaz už občas neselže, když vedle něj čtenář
-  snímků zapisuje svou zprávu; na pomalý archiv se čeká, dokud posílá, a o useknutý snímek se požádá ještě jednou;
-  kontrola, která ve `strom doctor` selže, se ohlásí a ostatní doběhnou; seznamy drží pořadí podle čísel i nad 9999;
-  `strom run` po konci sezení říká, co se ještě děje; `live.log` říká, kam šel čas odeslání; na macOS strom pozná
-  složku s diakritikou v názvu, i když od systému nedostane jazyk; most říká aplikaci hlavní osobu stromu, i když se
-  změní bez změny stromu; `strom ask` se už neptá na důvěru ke složce s kódem stromu: agent ji smí jen číst.
+  odpovídá dřív; zápis člověka z aplikace má přednost před výpočtem přehledu pro ni; Codexu jako čtenáři snímků se už
+  neodmítá zápis zprávy; když služba druhému čtenáři odmítne model, strom to řekne a hodinu ho s tímto modelem znovu
+  nespustí; zapisující příkaz už občas neselže, když vedle něj čtenář snímků zapisuje svou zprávu; na pomalý archiv se
+  čeká, dokud posílá, a o useknutý snímek se požádá ještě jednou; kontrola, která ve `strom doctor` selže, se ohlásí a
+  ostatní doběhnou; seznamy drží pořadí podle čísel i nad 9999; `strom run` po konci sezení říká, co se ještě děje;
+  `live.log` říká, kam šel čas odeslání; na macOS strom pozná složku s diakritikou v názvu, i když od systému
+  nedostane jazyk; most říká aplikaci hlavní osobu stromu, i když se změní bez změny stromu; `strom ask` se už neptá
+  na důvěru ke složce s kódem stromu: agent ji smí jen číst.
 
 ## 1.46.0
 

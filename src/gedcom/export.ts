@@ -615,6 +615,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
   };
 
   // the families written by their ID (a conflict about a family is the partners'): looked up, not searched for each person
+  let knownOf: ReturnType<typeof aboutEach> | undefined;
   const familiesById = new Map<string, Family[]>();
   for (const f of families) (familiesById.get(f.id) ?? familiesById.set(f.id, []).get(f.id)!).push(f);
 
@@ -1278,13 +1279,30 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
   }
 
   /**
+   * What the research knows of each person, found once (every person beside every conflict, hypothesis and search took a
+   * second of a long research, 1225), each list in the order of its records: a conflict about a family is its partners'.
+   */
+  function aboutEach() {
+    const byPerson = <T>(list: T[], people: (x: T) => Iterable<string>) => {
+      const out = new Map<string, T[]>();
+      for (const x of list) for (const id of new Set(people(x))) (out.get(id) ?? out.set(id, []).get(id)!).push(x);
+      return out;
+    };
+    return {
+      conflicts: byPerson(research.conflicts, (c) => c.subject.flatMap((id) => [id, ...(familiesById.get(id) ?? []).flatMap((f) => f.partners)])),
+      hypotheses: byPerson(research.hypotheses, (h) => h.people),
+      searched: byPerson(research.searched, (q) => q.people),
+    };
+  }
+
+  /**
    * The story of a person or a couple: _STORY as Strom reads it (the facts it
    * rests on as DATA lines, the caveat as NOTE); a note in strict GEDCOM.
    */
   /** What the research knows of a person beyond the facts: its conflicts, open hypotheses, what was searched for them. */
   function known(p: Person): void {
-    const about = (subject: string[]) => subject.includes(p.id) || subject.some((id) => !!familiesById.get(id)?.some((f) => f.partners.includes(p.id)));
-    for (const c of research.conflicts.filter((x) => about(x.subject))) {
+    const about = (knownOf ??= aboutEach());
+    for (const c of about.conflicts.get(p.id) ?? []) {
       w.line(1, "_STROM_CONFLICT", c.id);
       // the fact it is about: its tag, else a conflict of the research named by its title
       w.line(2, "TYPE", c.fact ?? "EVEN");
@@ -1363,7 +1381,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
         }
       }
     }
-    for (const { h } of research.hypotheses.filter((x) => x.people.includes(p.id))) {
+    for (const { h } of about.hypotheses.get(p.id) ?? []) {
       w.line(1, "_STROM_HYPO", h.id);
       w.text(2, "TITL", h.question);
       if (opts.hypothesisLinks || opts.hypothesisDecider) {
@@ -1383,7 +1401,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
       w.text(2, "NOTE", h.variants.map((v) => `${v.label}: ${v.claim}`).join("\n"));
       if (opts.hypothesisLinks) for (const v of h.variants) variant(h, v);
     }
-    for (const q of research.searched.filter((x) => x.people.includes(p.id)).map((x) => x.search)) {
+    for (const { search: q } of about.searched.get(p.id) ?? []) {
       w.line(1, "_STROM_SEARCHED");
       w.text(2, "TITL", q.question);
       const years = parseYears(q.scope.years);

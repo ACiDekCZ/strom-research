@@ -2142,12 +2142,10 @@ export function placeRecordOf(records: Place[]): (key: string) => string | undef
  * okres Horní" → "Lhota").
  */
 export function placeNamed(records: Place[]): (key: string) => Place | undefined {
-  const live = records.filter((p) => !p.retracted);
-  return (key) => {
-    const f = foldText(key);
-    const first = foldText(key.split(",")[0]!.trim());
-    return live.find((p) => p.names.some((n) => foldText(n.name) === f)) ?? live.find((p) => p.names.some((n) => foldText(n.name) === first));
-  };
+  // the first record of each name (asked for the place of every fact, over and over)
+  const named = new Map<string, Place>();
+  for (const p of records) if (!p.retracted) for (const n of p.names) if (!named.has(foldText(n.name))) named.set(foldText(n.name), p);
+  return (key) => named.get(foldText(key)) ?? named.get(foldText(key.split(",")[0]!.trim()));
 }
 
 /** A session mapping the places of the facts at work now: so many mapped of so many (the app's header). */

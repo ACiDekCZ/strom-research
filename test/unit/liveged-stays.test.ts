@@ -1,5 +1,6 @@
 // The bridge's one thread that stays (core/liveged.ts, K063): the jobs one after another on the same thread (none
-// started anew, strom's code not loaded again each time); a job that comes while it works on a thread of its own; an
+// started anew, strom's code not loaded again each time); an overview that comes while it works waits for it (1225: on
+// a thread of its own it read the whole research from nothing), an excerpt the person looks at on a thread of its own; an
 // idle thread never holds the process (a test, a strom ending). The tree for the app on one that stays of its own.
 
 import { test } from "node:test";
@@ -9,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import * as liveged from "../../src/core/liveged.ts";
 
-test("jobs one after another on the one thread that stays; two at once: one more thread", async () => {
+test("jobs one after another on the one thread that stays; two at once: the same, an excerpt meanwhile on its own", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "strom-stays Lhoták "));
   try {
     const ask = { root: path.join(dir, "Lhotákovi"), env: { HOME: dir, STROM_CONFIG_DIR: path.join(dir, "config") }, now: Date.UTC(2026, 10, 18, 11) };
@@ -18,7 +19,9 @@ test("jobs one after another on the one thread that stays; two at once: one more
     assert.equal(liveged.threadsStarted - before, 1, "four jobs: one thread");
     const both = await Promise.allSettled([liveged.widgetOnThread(ask), liveged.widgetOnThread(ask)]);
     assert.deepEqual(both.map((r) => r.status), ["rejected", "rejected"]);
-    assert.equal(liveged.threadsStarted - before, 2, "two at once: one of its own beside it");
+    assert.equal(liveged.threadsStarted - before, 1, "two at once: one after the other");
+    await Promise.allSettled([liveged.widgetOnThread(ask), liveged.excerptOnThread({ root: ask.root, env: ask.env, version: "3.40.0", id: "S0001", clip: undefined, level: null, budgetMs: 0, atOnce: 1 })]);
+    assert.equal(liveged.threadsStarted - before, 2, "an excerpt never behind the overview");
     // other settings: a thread of its own (the one that stays was made with the bridge's)
     await assert.rejects(liveged.widgetOnThread({ ...ask, env: { ...ask.env, STROM_LANG: "cs" } }));
     assert.equal(liveged.threadsStarted - before, 3);

@@ -9,6 +9,7 @@ import { register } from "../cli/registry.ts";
 import { counted, lines, table } from "../cli/format.ts";
 import { UsageError } from "../core/errors.ts";
 import { listOpt, normId } from "../core/records.ts";
+import { queueView } from "../core/placesview.ts";
 import { refuseInArchive } from "../core/state.ts";
 import { isAgent } from "../core/which.ts";
 import type { Citation, Place } from "../core/model.ts";
@@ -325,7 +326,7 @@ register(
         );
         raisePlacesTask(tree, actsAsArchive(tree));
         const said = r.skipped.map((s) => `  ${s.form}: ${SKIP_SAID[s.why]}`);
-        return { text: lines(r.queued.length ? `queued: ${counted(r.queued.length, "place")}` : "nothing queued", ...said, queueText(tree)), data: { queued: r.queued, skipped: r.skipped, ...queueData(tree) } };
+        return { text: lines(r.queued.length ? `queued: ${counted(r.queued.length, "place")}` : "nothing queued", ...said, queueText(tree)), data: { queued: r.queued, skipped: r.skipped, ...(json ? { view: queueView(tree) } : {}), ...queueData(tree) } };
       }
       // the queue shown: its task kept with it (a link's run asks for it), never in an archive
       raisePlacesTask(tree, actsAsArchive(tree));
@@ -353,7 +354,7 @@ register(
       raisePlacesTask(tree, actsAsArchive(tree));
       return {
         text: lines(r.cancelled.length ? `taken out: ${counted(r.cancelled.length, "place")}` : "nothing taken out", ...r.skipped.map((s) => `  ${s.form}: ${SKIP_SAID[s.why]}`)),
-        data: r,
+        data: json ? { ...r, view: queueView(tree) } : r,
       };
     },
   },

@@ -564,12 +564,21 @@ export interface LevelInput {
 
 function urlHost(u: string | undefined): string | undefined {
   if (!u) return undefined;
+  // (every book's address for each host asked about, at every /status: an address is read once)
+  if (hostsRead.has(u)) return hostsRead.get(u);
+  let host: string | undefined;
   try {
-    return new URL(u).hostname.toLowerCase();
+    host = new URL(u).hostname.toLowerCase();
   } catch {
-    return undefined;
+    // no address
   }
+  if (hostsRead.size >= HOSTS_READ_MAX) hostsRead.clear();
+  hostsRead.set(u, host);
+  return host;
 }
+/** The hosts of the addresses read lately (urlHost), at most HOSTS_READ_MAX: then forgotten all at once. */
+const hostsRead = new Map<string, string | undefined>();
+const HOSTS_READ_MAX = 10_000;
 
 /** The entries of strom's own list that state the terms of a host (a level other than unknown). */
 function listStating(host: string): KnownTerms[] {
@@ -604,19 +613,31 @@ function treeLevel(tree: LevelInput["tree"], host: string): { level: Level; repo
   if (!repos.length) return undefined;
   const stating = listStating(host);
   const sets = tree.list<RecordSet>("recordset").filter((b) => !b.retracted && b.repository);
+  // the first record set of each archive at the site
+  let atSite: Map<string, { id: string; host: string }> | undefined;
+  const setOf = (repository: string) => {
+    if (!atSite) {
+      atSite = new Map();
+      // (many books, a few hosts)
+      const there = new Map<string, boolean>();
+      for (const b of sets) {
+        const h = atSite.has(b.repository!) ? undefined : urlHost(b.url);
+        if (!h) continue;
+        if (!there.has(h)) there.set(h, webDomain(h) === site);
+        if (there.get(h)) atSite.set(b.repository!, { id: b.id, host: h });
+      }
+    }
+    return atSite.get(repository);
+  };
   let best: { level: Level; repo: Repository; recordset?: { id: string; host: string } } | undefined;
   for (const r of repos) {
     const own = urlHost(r.url);
     let hit: { level: Level; repo: Repository; recordset?: { id: string; host: string } } | undefined;
     if (own && webDomain(own) === site) hit = { level: r.automation as Level, repo: r };
-    else if (!stating.length || listedAsOwn(stating, own))
-      for (const b of sets) {
-        const h = b.repository === r.id ? urlHost(b.url) : undefined;
-        if (h && webDomain(h) === site) {
-          hit = { level: r.automation as Level, repo: r, recordset: { id: b.id, host: h } };
-          break;
-        }
-      }
+    else if (!stating.length || listedAsOwn(stating, own)) {
+      const recordset = setOf(r.id);
+      if (recordset) hit = { level: r.automation as Level, repo: r, recordset };
+    }
     if (!hit) continue;
     if (!best || rank(hit.level) > rank(best.level) || (rank(hit.level) === rank(best.level) && best.recordset && !hit.recordset)) best = hit;
   }

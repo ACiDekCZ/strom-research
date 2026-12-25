@@ -172,6 +172,17 @@ function nameAt(re: RegExp, plain: string): number | undefined {
   return undefined;
 }
 
+/** The names' patterns made before: made and first run again for hundreds of books, they cost every /status a third of a second. */
+const nameRes = new Map<string, RegExp>();
+function nameRe(src: string): RegExp {
+  let re = nameRes.get(src);
+  if (!re) {
+    if (nameRes.size >= 10_000) nameRes.clear();
+    nameRes.set(src, (re = new RegExp(src, "gu")));
+  }
+  return re;
+}
+
 /** The books of the research as they stand (none taken back or merged), by link and by name, once per look. */
 export function bookIndex(tree: Tree): BookIndex {
   const books = tree.list<RecordSet>("recordset").filter((b) => !b.retracted && !b.mergedInto);
@@ -193,7 +204,7 @@ export function bookIndex(tree: Tree): BookIndex {
     // the same words for two books say neither
     if (ids.size !== 1) continue;
     const src = key.split(" ").map(escapeRe).join("[\\s\\-–—‐‑]+");
-    byText.push({ re: new RegExp(src, "gu"), id: [...ids][0]!, len: key.length });
+    byText.push({ re: nameRe(src), id: [...ids][0]!, len: key.length });
     const head = LEADING_WORD.exec(key)![0];
     if (!byHead.has(head)) byHead.set(head, []);
     byHead.get(head)!.push(byText.at(-1)!);

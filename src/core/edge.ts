@@ -262,6 +262,12 @@ export function edgeReach(tree: Tree, all: Scope[], kin: Map<string, unknown>): 
   };
 }
 
+function push<K, V>(to: Map<K, V[]>, key: K, value: V): void {
+  const had = to.get(key);
+  if (had) had.push(value);
+  else to.set(key, [value]);
+}
+
 /**
  * Every edge of the tree with something the research knows of it, and the families nothing links to the tree.
  * `named`: an edge whose parents a variant names (the end named) — off for a Strom app that does not know it yet.
@@ -286,7 +292,35 @@ export function treeEdges(tree: Tree, opts: { named?: boolean } = {}): { edges: 
     if (!frontiers.has(r.id)) frontiers.set(r.id, new Map(frontier(tree, r).map((i) => [i.person.id, i])));
     return frontiers.get(r.id)!;
   };
-  const hypAbout = hypotheses.map((h) => ({ h, about: hypothesisPeople(tree, h) }));
+  // what is about each person, found once: every person beside every task, search, session and conflict took seconds of a
+  // long research after each of its commits (1225) — each list in the order of its records, as a filter gives them
+  const hypsOf = new Map<string, { h: Hypothesis; about: string[] }[]>();
+  for (const h of hypotheses) {
+    const about = hypothesisPeople(tree, h);
+    for (const id of new Set(about)) push(hypsOf, id, { h, about });
+  }
+  const tasksOf = new Map<string, number[]>();
+  tasks.forEach((t, i) => new Set(t.subject).forEach((id) => push(tasksOf, id, i)));
+  const searchesOfTask = new Map<string, number[]>();
+  const searchesOfSurname = new Map<string, number[]>();
+  searches.forEach((q, i) => {
+    if (q.task) push(searchesOfTask, q.task, i);
+    else for (const name of new Set((q.scope.surnames ?? []).map((x) => foldText(x)))) push(searchesOfSurname, name, i);
+  });
+  const sessionsOf = new Map<string, number[]>();
+  sessions.forEach((x, i) => {
+    if (x.task) push(sessionsOf, x.task, i);
+  });
+  const conflictsOf = new Map<string, string[]>();
+  for (const c of conflicts) if (!c.fact || EDGE_FACTS.has(c.fact)) for (const id of new Set(subjectPeople(tree, c.subject))) push(conflictsOf, id, c.id);
+  const inOrder = <T>(of: readonly T[], at: Iterable<number>): T[] => [...new Set(at)].sort((a, b) => a - b).map((i) => of[i]!);
+  // the tasks at work about each hypothesis, or whose words name it
+  const testsOf = new Map<string, string[]>();
+  const testsAbout = (id: string): string[] => {
+    let had = testsOf.get(id);
+    if (!had) testsOf.set(id, (had = tasks.filter((t) => LIVE.has(t.state) && (t.subject.includes(id) || namesId(t.what, id))).map((t) => t.id)));
+    return had;
+  };
 
   const edges = new Map<string, Edge>();
   const reachOf = edgeReach(tree, all, kin);
@@ -303,15 +337,15 @@ export function treeEdges(tree: Tree, opts: { named?: boolean } = {}): { edges: 
       return !y || (y.from <= window.to && y.to >= window.from);
     })());
     const bookIds = new Set(books.map((b) => b.id));
-    const hyps = hypAbout.filter(({ about }) => about.includes(p.id)).map(({ h, about }) => ({ h, about }));
-    const hypIds = new Set(hyps.map(({ h }) => h.id));
-    const onParents = (t: Task) =>
-      (t.subject.includes(p.id) && (FRONTIER_LEVELS.has(t.level) || ((t.level === "verify" || t.level === "enrich") && t.where.some((w) => bookIds.has(w))))) ||
-      t.subject.some((s) => hypIds.has(s));
-    const mine = tasks.filter(onParents);
+    const hyps = hypsOf.get(p.id) ?? [];
+    const onParents = (t: Task) => FRONTIER_LEVELS.has(t.level) || ((t.level === "verify" || t.level === "enrich") && t.where.some((w) => bookIds.has(w)));
+    const mine = inOrder(tasks, [...(tasksOf.get(p.id) ?? []).filter((i) => onParents(tasks[i]!)), ...hyps.flatMap(({ h }) => tasksOf.get(h.id) ?? [])]);
     const mineIds = new Set(mine.map((t) => t.id));
     const surname = foldText(primaryName(p).surname);
-    const sought = searches.filter((q) => (q.task ? mineIds.has(q.task) : !!surname && (q.scope.surnames ?? []).some((s) => foldText(s) === surname) && q.recordsets.some((b) => bookIds.has(b))));
+    const sought = inOrder(searches, [
+      ...mine.flatMap((t) => searchesOfTask.get(t.id) ?? []),
+      ...(surname ? (searchesOfSurname.get(surname) ?? []).filter((i) => searches[i]!.recordsets.some((b) => bookIds.has(b))) : []),
+    ]);
 
     const edgeTasks: EdgeTask[] = mine
       .filter((t) => LIVE.has(effectiveState(t, today)))
@@ -417,7 +451,7 @@ export function treeEdges(tree: Tree, opts: { named?: boolean } = {}): { edges: 
         ...(variants.length ? { variants } : {}),
         ...(each.length ? { each } : {}),
         // a task about it, or one whose words name it ("the baptism … (H0007 B)")
-        tests: tasks.filter((t) => LIVE.has(t.state) && (t.subject.includes(h.id) || namesId(t.what, h.id))).map((t) => t.id),
+        tests: [...testsAbout(h.id)],
       };
     });
     // named, and no task tests the hypotheses that name them: what comes next is the user's decision
@@ -426,10 +460,8 @@ export function treeEdges(tree: Tree, opts: { named?: boolean } = {}): { edges: 
     // (no task at work, waiting or put aside on it, no open hypothesis about them)
     const closed = end === "unnamed" && !edgeTasks.length && !edgeHyps.length;
     const nextNow: Edge["next"] = closed ? "none" : end === "named" && untested && (next === "none" || next === "proposed") ? "decide" : next;
-    const edgeConflicts = conflicts
-      .filter((c) => subjectPeople(tree, c.subject).includes(p.id) && (!c.fact || EDGE_FACTS.has(c.fact)))
-      .map((c) => c.id);
-    const spent = sessions.filter((s) => s.task && mineIds.has(s.task));
+    const edgeConflicts = [...(conflictsOf.get(p.id) ?? [])];
+    const spent = inOrder(sessions, mine.flatMap((t) => sessionsOf.get(t.id) ?? []));
     // what the sessions cost, the readers they started included
     const cost = spent.reduce((n, s) => n + (sessionCost(s.metrics) ?? 0), 0);
     const partial = spent.some((s) => s.state !== "open" && (costPartial(s.metrics) || s.metrics?.costUsd === undefined));

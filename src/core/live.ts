@@ -5175,6 +5175,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     atWork: () => JSON.stringify(liveWorkers(root)) + holdsStamp(root, holdsShared) + (liveHolder(path.join(root, ".strom", "run.lock")) ? "|run" : ""),
     stateNow: () => [now().slice(0, 10), stamp(path.join(root, TREE_FILE)), stamp(configFile(env)), stamp(path.join(root, ...OFFLINE_FILE.split("/"))), historyRevs.get(root)?.rev ?? "", JSON.stringify(agentsHere(env)), diskVersion(env)?.version ?? ""].join("|"),
     known: () => historyRevKnown(root),
+    // the person's write before the making of /status (1225)
+    holds: () => othersWrite(),
     inline: (version, key) => statusMade(root, env, version, reads.seen, key, Date.now(), watchedHere),
     logHere: (h, p) => JSON.stringify(p ? histories.period(Tree.open(root, env), h, p) : { entries: histories.log(Tree.open(root, env), h) }),
     note: (text) => noteLive(root, text),
@@ -8444,7 +8446,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           queued: Array.isArray(data.queued) ? data.queued.length : 0,
           ...(Array.isArray(data.cancelled) ? { cancelled: data.cancelled.length } : {}),
           skipped: Array.isArray(data.skipped) ? data.skipped : [],
-          queue: queueView(tree),
+          // told by the strom that wrote it: every fact's place read again here held the bridge's one thread for seconds
+          queue: data.view && typeof data.view === "object" ? data.view : queueView(tree),
           head,
         };
       },

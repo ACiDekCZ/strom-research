@@ -199,6 +199,15 @@ test("the first run of a newer strom brings back a bridge that was killed once â
       } catch {
         return false; // live.json or live.log not written yet
       }
+    }).catch((e: Error) => {
+      // once in CI it did not come in a minute, why unknown: what the bridges said of themselves
+      let log = "(no live.log)";
+      try {
+        log = liveLog();
+      } catch {
+        // none
+      }
+      throw new Error(`${e.message}\nlive.log:\n${log}`);
     });
     await new Promise((r) => setTimeout(r, 1500));
     assert.equal(starts(), 2, `the first bridge and the one brought back, no more:\n${liveLog()}`);

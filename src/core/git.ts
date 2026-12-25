@@ -912,8 +912,12 @@ export function showFiles(dir: string, rev: string, files: string[]): Map<string
 
 /** The name git gives a content (its blob's hash, in a repository of git's usual SHA-1; in another it equals none). */
 export function blobName(bytes: Buffer): string {
-  return crypto.createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+  let name = blobNames.get(bytes);
+  if (name === undefined) blobNames.set(bytes, (name = crypto.createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex")));
+  return name;
 }
+/** The names told, as long as the very bytes are held (a file kept by core/json.ts keepReads: named once, never changed). */
+const blobNames = new WeakMap<Buffer, string>();
 
 /** The last answer of blobsAt in this command: a send of the app asks for the same commit's files several times, and a commit never changes. */
 let blobsSaid: { key: string; blobs: ReadonlyMap<string, string> } | undefined;

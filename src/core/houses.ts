@@ -256,8 +256,18 @@ export interface RecordHouse {
 
 const most = (m: Map<string, number>): string => [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]![0];
 
-/** Every house of the tree's facts, by its key, and how a place record is written. */
+const indexes = new WeakMap<Tree, { version: number; index: HouseIndex }>();
+
+/** Every house of the tree's facts, by its key, and how a place record is written: worked out once a version of the tree. */
 export function houseIndex(tree: Tree): HouseIndex {
+  const had = indexes.get(tree);
+  if (had && had.version === tree.version) return had.index;
+  const index = indexOf(tree);
+  indexes.set(tree, { version: tree.version, index });
+  return index;
+}
+
+function indexOf(tree: Tree): HouseIndex {
   const placeOf = recordIndex(tree);
   const townRecordOf = (form: string): Place | undefined => {
     const f = form.normalize("NFC").trim();

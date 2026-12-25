@@ -69,15 +69,16 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   Odnośnik z aplikacji otwiera terminal, który podaje, ile przebiegów jednego drzewa może teraz działać naraz, i pyta
   przed zwiększeniem. Telefon ani agent nigdy nie zwiększa tej liczby.
 - **Drobne poprawki:** most do aplikacji Strom przy dużym badaniu mniej obciąża procesor, gdy agenci zapisują, i
-  szybciej odpowiada aplikacji; Codexowi jako czytelnikowi skanów nie odmawia się już zapisania raportu; gdy usługa
-  drugiego czytelnika odrzuci jego model, strom o tym mówi i przez godzinę nie uruchamia go ponownie z tym modelem;
-  polecenie zapisujące nie kończy się już czasem błędem, gdy obok czytelnik skanów zapisuje swój raport; na wolne
-  archiwum strom czeka, dopóki ono wysyła, a o ucięty obraz prosi jeszcze raz; kontrola w `strom doctor`, która się
-  nie powiedzie, jest zgłaszana, a pozostałe działają dalej; listy zachowują kolejność numerów także powyżej 9999;
-  `strom run` po zakończeniu sesji mówi, co jeszcze trwa; `live.log` mówi, na co poszedł czas wysyłania; w systemie
-  macOS strom rozpoznaje folder ze znakami diakrytycznymi w nazwie także wtedy, gdy system nie podaje języka; most
-  podaje aplikacji główną osobę drzewa, także gdy zmienia się ona bez zmiany drzewa; `strom ask` nie pyta już o
-  zaufanie do folderu z kodem stroma: agent może go tylko czytać.
+  szybciej odpowiada aplikacji; zapis człowieka z aplikacji ma pierwszeństwo przed obliczaniem przeglądu dla niej;
+  Codexowi jako czytelnikowi skanów nie odmawia się już zapisania raportu; gdy usługa drugiego czytelnika odrzuci jego
+  model, strom o tym mówi i przez godzinę nie uruchamia go ponownie z tym modelem; polecenie zapisujące nie kończy się
+  już czasem błędem, gdy obok czytelnik skanów zapisuje swój raport; na wolne archiwum strom czeka, dopóki ono wysyła,
+  a o ucięty obraz prosi jeszcze raz; kontrola w `strom doctor`, która się nie powiedzie, jest zgłaszana, a pozostałe
+  działają dalej; listy zachowują kolejność numerów także powyżej 9999; `strom run` po zakończeniu sesji mówi, co
+  jeszcze trwa; `live.log` mówi, na co poszedł czas wysyłania; w systemie macOS strom rozpoznaje folder ze znakami
+  diakrytycznymi w nazwie także wtedy, gdy system nie podaje języka; most podaje aplikacji główną osobę drzewa, także
+  gdy zmienia się ona bez zmiany drzewa; `strom ask` nie pyta już o zaufanie do folderu z kodem stroma: agent może go
+  tylko czytać.
 
 ## 1.46.0
 

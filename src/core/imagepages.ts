@@ -351,8 +351,14 @@ export function scanPages(tree: Tree): {
     }
     return books.get(id);
   };
+  // each image's page worked out once: the excerpts, the sources and their files all ask it (the tree for the app)
+  const pages = new Map<Media, string | undefined>();
   const image = (m: Media | undefined): string | undefined => {
     if (!m) return undefined;
+    if (!pages.has(m)) pages.set(m, pageNow(m));
+    return pages.get(m);
+  };
+  const pageNow = (m: Media): string | undefined => {
     const url = publicPage(m.url);
     const b = bookOf(m.recordset);
     const at = publicPage(b?.url);

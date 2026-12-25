@@ -25,6 +25,10 @@
 //   - the thread's work is queued here, one job at a time, /status before /log (the app's periods of the Diary, each
 //     seconds on a large research, asked again after its patience: they stood before /status); a /log nobody waits
 //     for any more is dropped before it starts, the same /log asked twice made once;
+//   - a /status not begun yet is made once, for the newest state asked: agents that write one commit after another had it
+//     made for each state in turn, the ones nobody asks for any more too (1225: made without a pause for hours);
+//   - while the person's write is written (`holds`) no /status is begun, at most STATUS_HOLD_MS: the write has the
+//     computer, and what would be made is old once it is in;
 //   - a job that took longer than STATUS_SLOW_MS says in the bridge's log what it waited for: the thread busy with what
 //     (and how long), its steps and the disk's calls and the programs they made (core/timing.ts) — a lock waited for and
 //     git are steps of their own; an ask answered busy says what the thread is at that moment.
@@ -224,6 +228,14 @@ export const STATUS_RETRY_S = 5;
 /** A job of the thread that took longer (from asked to made): the bridge's log says what it waited for (STROM_LIVE_STATUS_SLOW_MS). */
 export const STATUS_SLOW_MS = 15_000;
 
+/**
+ * How long at most a /status waits, not begun, for the person's write to be in (KeeperOpts.holds): well under
+ * STATUS_BUSY_MS, so that a long write leaves the time to make it (STROM_LIVE_STATUS_HOLD_MS).
+ */
+export const STATUS_HOLD_MS = 4_000;
+/** How often it is looked whether the write is in. */
+const HOLD_LOOK_MS = 100;
+
 /** /status not made in time (STATUS_BUSY_MS): answered 503 research.busy with Retry-After, the making goes on. */
 export class StatusBusy extends Error {
   readonly retry: number;
@@ -243,6 +255,8 @@ export interface KeeperOpts {
    * the new state, never answered the one before (the app would show a conversation that ended).
    */
   atWork?: () => string;
+  /** Whether the person's write is being written now: no /status begun meanwhile, at most STATUS_HOLD_MS. */
+  holds?: () => boolean;
   /** /status worked out here, when no thread can be had (the same answer, on the bridge's thread). */
   inline: (version: string | undefined, key: string) => StatusMade;
   /** /log at a commit worked out here (no thread): its JSON text. */
@@ -292,6 +306,8 @@ interface ThreadJob {
   message: (id: number) => StatusJob | LogJob;
   /** The same /log asked again while queued: one job for them all. */
   same?: string;
+  /** A /status: the app's version and the state it is made for — a newer one while it is queued. */
+  status?: { version: string | undefined; key: string };
   /** Whether those who asked are gone (a /log nobody waits for: dropped before it starts); none: never gone. */
   gone?: (() => boolean)[];
   queued: number;
@@ -338,6 +354,8 @@ export class StatusKeeper {
   private mustWait = false;
   private waitRound = 0;
   private times: MadeTimes = { count: 0 };
+  /** A look whether the person's write is in (held). */
+  private holding: ReturnType<typeof setTimeout> | undefined;
   ended = false;
 
   /**
@@ -535,6 +553,7 @@ export class StatusKeeper {
   /** The thread ended with the bridge. */
   end(): void {
     this.ended = true;
+    clearTimeout(this.holding);
     const w = this.worker;
     this.worker = undefined;
     if (w) void w.terminate();
@@ -596,11 +615,19 @@ export class StatusKeeper {
 
   private onThread(version: string | undefined, key: string): Promise<StatusMade> {
     if (this.broken || this.o.env.STROM_LIVE_STATUS_THREAD === "0") return Promise.resolve(this.o.inline(version, key));
-    return this.enqueue<StatusMade>({ kind: "status", what: `/status${version ? ` for app ${version}` : ""}`, message: (id) => ({ id, version, key, known: this.o.known?.() }) });
+    // one for that version not begun yet: made for the state now (it reads the research once it begins) — whoever asked
+    // for the state before is answered the newer one
+    const queued = this.queue.find((j) => j.status && j.status.version === version);
+    if (queued) {
+      queued.status!.key = key;
+      return queued.promise as Promise<StatusMade>;
+    }
+    const status = { version, key };
+    return this.enqueue<StatusMade>({ kind: "status", what: `/status${version ? ` for app ${version}` : ""}`, status, message: (id) => ({ id, version, key: status.key, known: this.o.known?.() }) });
   }
 
   /** A job for the thread, queued: sent when the thread is free, /status before /log. */
-  private enqueue<T>(o: Pick<ThreadJob, "kind" | "what" | "message" | "same" | "gone">): Promise<T> {
+  private enqueue<T>(o: Pick<ThreadJob, "kind" | "what" | "message" | "same" | "status" | "gone">): Promise<T> {
     let resolve!: (v: T) => void;
     let reject!: (e: Error) => void;
     const promise = new Promise<T>((ok, no) => {
@@ -615,7 +642,12 @@ export class StatusKeeper {
   /** The next job sent to the thread when it is free: /status first; a /log nobody waits for dropped. */
   private pump(): void {
     while (!this.running && this.queue.length && !this.ended) {
-      const first = this.queue.findIndex((j) => j.kind === "status");
+      let first = this.queue.findIndex((j) => j.kind === "status");
+      // one that waits for the person's write lets a /log go before it
+      if (first >= 0 && this.held(this.queue[first]!)) {
+        first = this.queue.findIndex((j) => j.kind !== "status");
+        if (first < 0) return;
+      }
       const [job] = this.queue.splice(first >= 0 ? first : 0, 1);
       if (!job) return;
       if (job.gone?.length && job.gone.every((g) => g())) {
@@ -633,6 +665,17 @@ export class StatusKeeper {
       this.running = { ...job, id, sent: Date.now() };
       w.postMessage(job.message(id));
     }
+  }
+
+  /** Whether the /status waits for the person's write to be in (looked at again in a moment), at most STATUS_HOLD_MS. */
+  private held(job: ThreadJob): boolean {
+    if (!this.o.holds?.() || Date.now() - job.queued >= Number(this.o.env.STROM_LIVE_STATUS_HOLD_MS ?? STATUS_HOLD_MS)) return false;
+    this.holding ??= setTimeout(() => {
+      this.holding = undefined;
+      this.pump();
+    }, HOLD_LOOK_MS);
+    this.holding.unref?.();
+    return true;
   }
 
   /** The thread's answer to the job it works on; the next one sent. */

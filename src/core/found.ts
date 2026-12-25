@@ -8,6 +8,8 @@ import type { Op } from "./tree.ts";
 import type { Person, Session, Source } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { idOrder } from "./idorder.ts";
+import { closedDays } from "./opslog.ts";
+import { ofFolder } from "./remembered.ts";
 
 /** The days a line's finds cover. */
 export const FOUND_DAYS = 7;
@@ -43,37 +45,77 @@ export function foundByLine(tree: Tree, lineOf: (s: Session) => string | undefin
     a.sessions.add(sid);
     added.set(line, a);
   }
-  for (const file of recentLogs(path.join(tree.root, "data", "ops"), new Set(lineOfSession.keys()), nowMs, days)) {
+  const dir = path.join(tree.root, "data", "ops");
+  const looked = new Set<string>();
+  const closed = closedDays();
+  for (const file of recentLogs(dir, new Set(lineOfSession.keys()), nowMs, days)) {
+    looked.add(file.path);
     const line = lineOfSession.get(file.session)!;
     const a = added.get(line)!;
-    let text: string;
-    try {
-      text = fs.readFileSync(file.path, "utf8");
-    } catch {
-      continue;
-    }
-    for (const row of text.split("\n")) {
-      if (!row.includes('"person.add"') && !row.includes('"source.add"')) continue;
-      let op: Op;
-      try {
-        op = JSON.parse(row) as Op;
-      } catch {
-        continue; // a line being written
-      }
-      const id = op.targets?.[0];
-      if (!id) continue;
-      if (op.op === "person.add") {
-        const p = tree.get<Person>(id);
-        if (p && !p.retracted) a.persons.add(id);
-      } else if (op.op === "source.add") {
-        const s = tree.get<Source>(id);
-        if (s && !s.retracted) a.sources.add(id);
-      }
+    for (const { person, id } of addedIn(file.path, closed(file.path))) {
+      const r = tree.get<Person | Source>(id);
+      if (r && !r.retracted) (person ? a.persons : a.sources).add(id);
     }
   }
+  // the logs the days moved past are kept no more
+  for (const f of addedKept.keys()) if (f.startsWith(dir + path.sep) && !looked.has(f)) addedKept.delete(f);
   for (const [line, a] of added)
-    if (a.persons.size || a.sources.size) out.set(line,{ days, sessions: a.sessions.size, persons: a.persons.size, sources: a.sources.size, people: [...a.persons].sort(idOrder).slice(0, FOUND_PEOPLE) });
+    if (a.persons.size || a.sources.size) out.set(line, { days, sessions: a.sessions.size, persons: a.persons.size, sources: a.sources.size, people: [...a.persons].sort(idOrder).slice(0, FOUND_PEOPLE) });
   return out;
+}
+
+/** What a log added: the people and the sources, in its order. */
+type Added = { person: boolean; id: string }[];
+/**
+ * What each log added, kept while the file is as it was (its size, modification time and inode; a log of a closed day by
+ * its folder, core/opslog.ts closedDay): a commit's log is never written again, and /status asks after every commit of a research — thousands of logs of the last days read anew each
+ * time took most of it (1225).
+ */
+const addedKept = ofFolder(new Map<string, { key: string; day?: string | undefined; added: Added }>());
+/** How many logs were looked at one by one, how many read (tests). */
+export const foundCount = { looked: 0, read: 0 };
+
+/** `day`: the day of the log is closed (core/opslog.ts closedDay) — looked at once, then as it was then. */
+function addedIn(file: string, day: string | undefined): Added {
+  const before = addedKept.get(file);
+  if (day && before?.day === day) return before.added;
+  foundCount.looked++;
+  const keyNow = () => {
+    try {
+      const st = fs.statSync(file, { bigint: true });
+      return `${st.ino}:${st.mtimeNs}:${st.size}`;
+    } catch {
+      return undefined;
+    }
+  };
+  const key = keyNow();
+  if (key === undefined) return [];
+  if (before?.key === key) {
+    before.day = day;
+    return before.added;
+  }
+  let text: string;
+  try {
+    text = fs.readFileSync(file, "utf8");
+  } catch {
+    return [];
+  }
+  foundCount.read++;
+  const added: Added = [];
+  for (const row of text.split("\n")) {
+    if (!row.includes('"person.add"') && !row.includes('"source.add"')) continue;
+    let op: Op;
+    try {
+      op = JSON.parse(row) as Op;
+    } catch {
+      continue; // a line being written
+    }
+    const id = op.targets?.[0];
+    if (id && (op.op === "person.add" || op.op === "source.add")) added.push({ person: op.op === "person.add", id });
+  }
+  // kept only as read whole: a log growing meanwhile is read again the next time
+  if (keyNow() === key) addedKept.set(file, { key, added, ...(day ? { day } : {}) });
+  return added;
 }
 
 /** The operation logs of these sessions written in the last days (and the older one-per-session logs of them). */

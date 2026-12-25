@@ -517,8 +517,11 @@ const running = new Set<Worker>();
  * or two, every minute with the widget): one for the tree for the app, one for the rest (the widget, the fixes, the
  * excerpts) — the tree after a commit came while the widget's overview of the same commit was made, on a thread of its
  * own that read the whole research anew (K071: what a thread that stays read before is read again only where it
- * changed, core/json.ts keepReads). One job at a time on each; a job that comes while it works, or for other settings
- * (env), on a thread of its own as before. It fails or ends: the jobs on it fail, the next one starts another.
+ * changed, core/json.ts keepReads). One job at a time on each. While it works, the widget's overview and the fixes wait
+ * for it (1225: on a thread of their own they read the whole research from nothing, a dozen such threads in ten minutes
+ * while agents wrote, the widget a hundred seconds); the excerpts the person looks at (one source read) and another
+ * tree come on a thread of their own, as does a job for other settings (env). It fails or ends: the jobs on it fail,
+ * the next one starts another.
  */
 type Staying = { w: Worker; env: string; busy: boolean; next: number; waiting: Map<number, { resolve: (d: Done & { ok: true }) => void; reject: (e: Error) => void }> };
 type Lane = "ged" | "other";
@@ -540,13 +543,16 @@ function envOf(job: Job): Record<string, string> {
   return Object.fromEntries(Object.entries(job.ask.env).filter((e): e is [string, string] => typeof e[1] === "string"));
 }
 
+/** Whether a job waits for the thread that stays while it works (what nobody looks at yet, and what reads it all). */
+const waitsFor = (job: Job): boolean => job.job === "widget" || job.job === "fixes";
+
 /** The job's thread that stays, started when there is none (none: it is busy, or made for other settings). */
 function stayingFor(job: Job): Staying | undefined {
   const env = envOf(job);
   const sig = JSON.stringify(env);
   const lane = laneOf(job);
   const had = stays.get(lane);
-  if (had) return had.env === sig && !had.busy ? had : undefined;
+  if (had) return had.env === sig && (!had.busy || waitsFor(job)) ? had : undefined;
   const w = new Worker(WORKER, { workerData: { stays: true }, env });
   threadsStarted++;
   running.add(w);
@@ -577,7 +583,7 @@ function stayingFor(job: Job): Staying | undefined {
   return s;
 }
 
-/** One job on a thread: the one that stays when it is free, else one of its own: what it made, or an error. */
+/** One job on a thread: the one that stays when it is free or worth waiting for, else one of its own: what it made, or an error. */
 function onThread(job: Job): Promise<Done & { ok: true }> {
   const s = stayingFor(job);
   if (s) {

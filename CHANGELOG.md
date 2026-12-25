@@ -66,15 +66,15 @@ The changes of each version in short. The full notes and the install lines are o
   link of the Strom app opens the terminal, which says how many runs of a tree go at once now and asks before it
   allows more. A phone or an agent never raises the number.
 - **Smaller fixes:** the bridge to the Strom app takes less of the processor in a large research while agents write,
-  and the app hears from it sooner; Codex as a reader of scans no longer has the writing of its report refused; a
-  second reader whose service refuses its model says so and is not started with that model again for an hour; a
-  command that writes no longer fails now and then while a reader of scans beside it writes its report; a slow archive
-  is waited for while it sends, and an image cut short is asked for once more; a check of `strom doctor` that fails is
-  reported and the others go on; lists keep the order of their numbers past 9999; `strom run` says what goes on after
-  a session ends; `live.log` says where the time of a send went; on macOS strom recognizes a folder with an accent in
-  its name also when the system gives it no language; the bridge tells the app the main person of the tree, also when
-  it changes with no change of the tree; `strom ask` no longer asks whether the folder of strom's own code is trusted:
-  the agent may only read it.
+  and the app hears from it sooner; what a person writes from the app goes before the overview made for it; Codex as a
+  reader of scans no longer has the writing of its report refused; a second reader whose service refuses its model
+  says so and is not started with that model again for an hour; a command that writes no longer fails now and then
+  while a reader of scans beside it writes its report; a slow archive is waited for while it sends, and an image cut
+  short is asked for once more; a check of `strom doctor` that fails is reported and the others go on; lists keep the
+  order of their numbers past 9999; `strom run` says what goes on after a session ends; `live.log` says where the time
+  of a send went; on macOS strom recognizes a folder with an accent in its name also when the system gives it no
+  language; the bridge tells the app the main person of the tree, also when it changes with no change of the tree;
+  `strom ask` no longer asks whether the folder of strom's own code is trusted: the agent may only read it.
 
 ## 1.46.0
 

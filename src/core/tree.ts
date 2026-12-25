@@ -15,7 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { refusedWrite } from "./transcriptguard.ts";
 import { takesAway, type AddOnly } from "./addonly.ts";
-import { readJson, readJsonIfExists, writeJson, appendJsonLine, writeFileAtomic, renameRetrying, readFileRetrying, removeRetrying, type HeldError } from "./json.ts";
+import { folderStamp, readJson, readJsonIfExists, writeJson, appendJsonLine, writeFileAtomic, renameRetrying, readFileRetrying, removeRetrying, type HeldError } from "./json.ts";
 import { acquireLock, withLock } from "./lock.ts";
 import { idOrder } from "./idorder.ts";
 
@@ -26,7 +26,7 @@ import { factMarksAfter, settledRecord, validateRecord } from "./validate.ts";
 import { imageRecordsOf } from "./mediaindex.ts";
 import { NeedsConsentError, StromError, UsageError } from "./errors.ts";
 import * as git from "./git.ts";
-import { opsLogs } from "./opslog.ts";
+import { closedDays, opsLogs } from "./opslog.ts";
 import { commitSeal, createKey, fingerprint, loadKey, settleKey, sha256, signOp, verifyCommitSeal, verifyOp, type SealedFile } from "./seal.ts";
 import { stringifyCanonical } from "./json.ts";
 import type { Env } from "./paths.ts";
@@ -247,9 +247,9 @@ export function blobOf(rec: AnyRecord): string | undefined {
 }
 
 /** A record's file read, with the content it was read of (blobOf). */
-function readRecord(file: string): AnyRecord {
+function readRecord(file: string, folder?: string): AnyRecord {
   let blob = "";
-  const rec = settledRecord(readJson<AnyRecord>(file, (bytes) => (blob = git.blobName(bytes))));
+  const rec = settledRecord(readJson<AnyRecord>(file, (bytes) => (blob = git.blobName(bytes)), folder));
   readOf.set(rec, blob);
   return rec;
 }
@@ -487,6 +487,7 @@ export class Tree {
     if (this.dryRun) return; // a dry run's own writes live only in memory
     this.cache.clear();
     this.single.clear();
+    this.folders.clear();
     this.facts = undefined;
     this.lastSigs.clear();
     this.version++;
@@ -563,6 +564,7 @@ export class Tree {
       // the files are as they were: read again from them
       this.cache.clear();
       this.single.clear();
+      this.folders.clear();
     }
     this.facts = undefined;
     this.lastSigs.clear();
@@ -611,6 +613,7 @@ export class Tree {
     this.lineUndo = undefined;
     this.cache.clear();
     this.single.clear();
+    this.folders.clear();
     this.facts = undefined;
     this.lastSigs.clear();
     this.touchedOps.clear();
@@ -685,11 +688,18 @@ export class Tree {
       if (type === "media" && !this.dryRun) {
         for (const rec of imageRecordsOf(this.root, dir, false)) map.set(rec.id, rec);
       } else if (fs.existsSync(dir)) {
+        const stamp = this.folderOf(type);
         for (const f of fs.readdirSync(dir).sort(idOrder)) {
           if (!f.endsWith(".json")) continue;
+          // one this process holds already wins below: its file is not read again
+          const held = this.single.get(f.slice(0, -5));
+          if (held && held.type === type) {
+            map.set(held.id, held);
+            continue;
+          }
           let rec: AnyRecord;
           try {
-            rec = readRecord(path.join(dir, f));
+            rec = readRecord(path.join(dir, f), stamp);
           } catch (e) {
             // one another program holds past the waits (Windows): no list without it — said as that, the command stopped
             if ((e as HeldError).heldFile) throw e;
@@ -733,6 +743,7 @@ export class Tree {
   /** The records of a type given instead of read (a state of the history made in memory: core/sync.ts rebuiltAt). */
   hold(type: RecordType, records: readonly AnyRecord[]): void {
     this.cache.set(type, new Map(records.map((r) => [r.id, r])));
+    this.version++;
   }
 
   /** The records of a type this process holds one by one (read or written before the whole type was loaded). */
@@ -747,6 +758,13 @@ export class Tree {
     return this.cache.has(type);
   }
 
+  /** The stamps of the records' folders as this look first asked (core/json.ts folderStamp), let go with what was read. */
+  private readonly folders = new Map<RecordType, string | undefined>();
+  private folderOf(type: RecordType): string | undefined {
+    if (!this.folders.has(type)) this.folders.set(type, folderStamp(path.join(this.dataDir, RECORD_TYPES[type].dir)));
+    return this.folders.get(type);
+  }
+
   /** One record. Reads just its file unless the whole type is already loaded. */
   get<T extends AnyRecord>(id: string): T | undefined {
     const type = typeOfId(id);
@@ -756,7 +774,7 @@ export class Tree {
     let one = this.single.get(id);
     if (one === undefined) {
       try {
-        one = readRecord(this.recordPath(type, id));
+        one = readRecord(this.recordPath(type, id), this.folderOf(type));
       } catch {
         one = null;
       }
@@ -1248,8 +1266,20 @@ export class Tree {
     const logs: typeof stored = {};
     const out: Op[] = [];
     let changed = false;
+    const closed = closedDays();
+    const seen = opsSeen.get(file) ?? opsSeen.set(file, new Map()).get(file)!;
     for (const f of opsLogs(this.dataDir)) {
-      const rel = path.relative(this.dataDir, f).split(path.sep).join("/");
+      const rel = f.slice(this.dataDir.length + 1).split(path.sep).join("/");
+      const day = closed(f);
+      const before = stored[rel];
+      const was = seen.get(rel);
+      // a log of a closed day looked at already: as it was then
+      if (day && before && was?.day === day && was.size === before.size && was.mtimeNs === before.mtimeNs && Array.isArray(before.ops)) {
+        logs[rel] = before;
+        out.push(...before.ops);
+        continue;
+      }
+      opsLooked.count++;
       let st: fs.BigIntStats;
       try {
         st = fs.statSync(f, { bigint: true });
@@ -1260,6 +1290,7 @@ export class Tree {
       const held = stored[rel];
       if (held && held.size === Number(st.size) && held.mtimeNs === String(st.mtimeNs) && Array.isArray(held.ops)) {
         logs[rel] = held;
+        if (day) seen.set(rel, { day, size: held.size, mtimeNs: held.mtimeNs });
         out.push(...held.ops);
         continue;
       }
@@ -1314,6 +1345,11 @@ export class Tree {
 export function sourceWrites(tree: Tree): Op[] {
   return tree.opsKept("source-writes-1", (o) => o.op === "source.add" || o.op === "source.edit");
 }
+
+/** The logs of closed days as opsKept last looked at them, by its file and the log: which day's look, what it was then. */
+const opsSeen = ofFolder(new Map<string, Map<string, { day: string; size: number; mtimeNs: string }>>());
+/** How many logs opsKept looked at one by one (tests). */
+export const opsLooked = { count: 0 };
 
 /**
  * The operations of one log, kept while the file stays as it was (its size and modification time): a log is never

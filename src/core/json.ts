@@ -130,37 +130,82 @@ export function writeJson(file: string, value: unknown): void {
  * disk's cache, a stat of each a tenth of a second (K071: the tree for the app after a commit 31–37 s on a long
  * research). Off unless a thread turns it on (keepReads); each read is parsed anew (no object shared between reads).
  */
-let readsKept: Map<string, { key: string; bytes: Buffer }> | undefined;
+interface ReadKept {
+  key: string;
+  bytes: Buffer;
+  /** The stamp of its folder when the file itself was looked at last, and when that was (folderStamp). */
+  folder?: string | undefined;
+  looked: number;
+}
+let readsKept: Map<string, ReadKept> | undefined;
 let readsKeptBytes = 0;
 let readsKeptMax = 0;
 /** A file changed this recently may change again within the same tick of its clock: read again, not kept. */
 const READ_STABLE_MS = 2000;
 
-/** Turn on keeping the files readJson reads (at most maxBytes of them, the least used go first). */
-export function keepReads(maxBytes = 160 * 1024 * 1024): void {
+/**
+ * How long at most a file is taken as it was by its folder's stamp alone (keepReads `byFolder`). Every strom, git and
+ * iCloud put a file in place of the one before: the folder's stamp is another at once. Only something that writes into
+ * the file where it lies leaves it as it was: that is seen by the file's own stat, never later than this.
+ */
+export const FOLDER_TRUST_MS = 60_000;
+let readsByFolder = false;
+
+/**
+ * The stamp of a folder of records for the reads of one look (Tree: asked once for each folder it reads): a file of it
+ * looked at under this very stamp is as it was, without a stat of its own — twenty thousand of them after every commit
+ * were a third of a /status on a busy computer (1225). None unless the thread asked for it (keepReads), or while the
+ * folder changed a moment ago: each file is looked at then.
+ */
+export function folderStamp(dir: string): string | undefined {
+  if (!readsByFolder) return undefined;
+  try {
+    const st = fs.statSync(dir, { bigint: true });
+    return Date.now() - Number(st.mtimeNs / 1_000_000n) < READ_STABLE_MS ? undefined : keyOf(st);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Turn on keeping the files readJson reads (at most maxBytes of them, the least used go first); byFolder: those of a
+ * folder that did not change are not looked at one by one (folderStamp).
+ */
+export function keepReads(maxBytes = 160 * 1024 * 1024, opts: { byFolder?: boolean } = {}): void {
   readsKept ??= new Map();
+  readsByFolder = !!opts.byFolder;
   readsKeptMax = maxBytes;
 }
 
-/** How many reads were answered from what was kept, and how many read from the disk (tests). */
-export const readsCount = { kept: 0, read: 0 };
+/** How many reads were answered from what was kept (by their folder alone: unlooked), and how many read from the disk (tests). */
+export const readsCount = { kept: 0, read: 0, unlooked: 0 };
 
 function keyOf(st: fs.BigIntStats): string {
   return `${st.ino}:${st.mtimeNs}:${st.ctimeNs}:${st.size}`;
 }
 
-function readKept(kept: Map<string, { key: string; bytes: Buffer }>, file: string): Buffer {
+function readKept(kept: Map<string, ReadKept>, file: string, folder: string | undefined): Buffer {
+  const had = kept.get(file);
+  if (had && folder !== undefined && had.folder === folder && Math.abs(Date.now() - had.looked) < FOLDER_TRUST_MS) {
+    kept.delete(file);
+    kept.set(file, had);
+    readsCount.kept++;
+    readsCount.unlooked++;
+    return had.bytes;
+  }
+  const looked = Date.now();
   let st: fs.BigIntStats | undefined;
   try {
     st = fs.statSync(file, { bigint: true });
   } catch {
     st = undefined;
   }
-  const had = kept.get(file);
   if (had) {
     kept.delete(file);
     if (st && had.key === keyOf(st)) {
       // the most recently used last: the first ones go when there is no more room
+      had.folder = folder;
+      had.looked = looked;
       kept.set(file, had);
       readsCount.kept++;
       return had.bytes;
@@ -172,7 +217,7 @@ function readKept(kept: Map<string, { key: string; bytes: Buffer }>, file: strin
   // kept by what it was before the read: a file written meanwhile (renamed over, or in place) is another the next time
   // (its inode or its times; one written in the same tick of the clock as before is never kept: READ_STABLE_MS)
   if (!st || bytes.length !== Number(st.size) || bytes.length > readsKeptMax / 8 || Date.now() - Number(st.mtimeNs / 1_000_000n) < READ_STABLE_MS) return bytes;
-  kept.set(file, { key: keyOf(st), bytes });
+  kept.set(file, { key: keyOf(st), bytes, folder, looked });
   readsKeptBytes += bytes.length;
   for (const [f, k] of kept) {
     if (readsKeptBytes <= readsKeptMax) break;
@@ -182,9 +227,12 @@ function readKept(kept: Map<string, { key: string; bytes: Buffer }>, file: strin
   return bytes;
 }
 
-/** `seen`: told of the very bytes the value was read of (which version of the file it is: core/tree.ts blobOf). */
-export function readJson<T = unknown>(file: string, seen?: (bytes: Buffer) => void): T {
-  const bytes = readsKept ? readKept(readsKept, file) : readFileRetrying(file);
+/**
+ * `seen`: told of the very bytes the value was read of (which version of the file it is: core/tree.ts blobOf);
+ * `folder`: the stamp of its folder in this look (folderStamp).
+ */
+export function readJson<T = unknown>(file: string, seen?: (bytes: Buffer) => void, folder?: string): T {
+  const bytes = readsKept ? readKept(readsKept, file, folder) : readFileRetrying(file);
   const text = bytes.toString("utf8");
   try {
     const value = JSON.parse(text) as T;

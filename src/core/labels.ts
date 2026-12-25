@@ -7,6 +7,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Conflict } from "./model.ts";
+import { closedDay } from "./opslog.ts";
+import { ofFolder } from "./remembered.ts";
 import type { Op, Tree } from "./tree.ts";
 
 /** A label: a word in any script ("anna", "šimon", "otec_2"), its accents composed or not. */
@@ -25,6 +27,8 @@ type Claim = Conflict["claims"][number];
 
 /** Per tree: the sources each conflict's own change created (its batch's), read once from the history. */
 const createdWith = new WeakMap<Tree, Map<string, string[]>>();
+/** The same of the conflicts made on closed days (core/opslog.ts closedDay), while their logs are as they were. */
+const createdKept = ofFolder(new Map<string, { key: string; sources: string[] }>());
 
 /**
  * A claim as strom reads it: one an older strom left with a batch's label in its value (no source) — its value
@@ -57,6 +61,15 @@ function sourcesCreatedWith(tree: Tree, rec: { id: string; created: string }): s
   const out: string[] = [];
   const made = Date.parse(rec.created);
   const days = Number.isNaN(made) ? [] : [made, made - 86_400_000].map((t) => new Date(t).toISOString());
+  // the logs of days closed long ago: found once by a process that asks after every commit (the bridge)
+  const at = path.join(tree.dataDir, "ops", rec.id);
+  const closed = days.map((day) => closedDay(path.join(tree.dataDir, "ops", day.slice(0, 7), day.slice(8, 10))));
+  const key = closed.length && closed.every((x) => x !== undefined) ? [rec.created, ...closed].join("|") : undefined;
+  const kept = key === undefined ? undefined : createdKept.get(at);
+  if (kept && kept.key === key) {
+    known.set(rec.id, kept.sources);
+    return kept.sources;
+  }
   search: for (const day of days) {
     const dir = path.join(tree.dataDir, "ops", day.slice(0, 7), day.slice(8, 10));
     let files: string[] = [];
@@ -76,6 +89,7 @@ function sourcesCreatedWith(tree: Tree, rec: { id: string; created: string }): s
     }
   }
   known.set(rec.id, out);
+  if (key !== undefined) createdKept.set(at, { key, sources: out });
   return out;
 }
 
