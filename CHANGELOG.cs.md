@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.47.0
 
-*Připravuje se: bety do 1.47.0-beta.3. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.47.0-beta.4. Oddíl bude úplný s vydáním.*
 
 - **Úpravy z aplikace Strom:** úprava provedená v aplikaci platí hned, i když údaj dokládá záznam; původní údaj
   zůstává odložený s pramenem a jde vrátit. Otázka zůstává tam, kde výzkum údaj mezitím změnil (po `strom config set

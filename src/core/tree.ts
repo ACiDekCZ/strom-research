@@ -41,7 +41,7 @@ export const SEAL_FOREIGN = "seal.foreign";
 
 // between releases the candidate being made (a bridge run from the sources says what it is: the Strom app goes by it);
 // at a release the release's own (package.json)
-export const VERSION = "1.47.0-beta.3";
+export const VERSION = "1.47.0-beta.4";
 
 /** .strom/cut-write.json: the files of a write under way, each with its content and the hash of what it was before (none: not there). */
 interface CutWrite {
