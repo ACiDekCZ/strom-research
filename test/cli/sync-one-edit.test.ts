@@ -74,6 +74,29 @@ test("by hand: the app's shape of every kind of fact changes nothing; one edit i
   }
 });
 
+test("the words of an event with a name and of a military service go to the app in its note; a file of an older strom without them takes nothing off", opts, async () => {
+  const a = await allFacts();
+  try {
+    const t = byHand(a.w);
+    const older = t.split(/\n(?=[01] )/u).map((r) => (r.startsWith("1 EVEN\n") ? r.replace(`\n2 NOTE ${VALUE}\n3 CONT `, "\n2 NOTE ").replace(`\n2 NOTE ${VALUE}`, "") : r)).join("\n");
+    assert.notEqual(older, t, "the words are in the file");
+    const facts = ["EVEN both-at", "MILI value-at"];
+    for (const as of facts) assert.ok(t.split(/\n(?=[01] )/u).some((r) => r.includes(`\n2 _STROM_EID ${idOf(a, as)}`) && r.includes(`\n2 NOTE ${VALUE}`)), as);
+    assert.deepEqual(plan(a, t), [], "as given");
+    assert.deepEqual(plan(a, older), [], "as an older strom gave it");
+    const dated = (text: string, year: string) => facts.reduce((x, as) => inFact(x, idOf(a, as), (f) => f.replace(/\n2 DATE .*/u, `\n2 DATE ${year}`)), text);
+    const said = () => facts.map((as) => ownerOf(a, idOf(a, as)).events.filter((e) => !e.retracted).map((e) => [e.value, e.date, e.note]));
+    for (const [text, year] of [[older, "1851"], [t, "1852"]] as const) {
+      const r = await send(a.w, dated(text, year));
+      assert.deepEqual(waits(a.w), []);
+      assert.deepEqual(said(), facts.map(() => [[VALUE, year, undefined]]), `the words once, not in the note too (${year})`);
+      await a.w.ok(["sync", "undo", r.input, "--reason", "zpět"], { tty: true });
+    }
+  } finally {
+    a.w.cleanup();
+  }
+});
+
 type AppFact = Record<string, any>;
 
 test("through the app itself: a send of nothing changed is no change; a note, a date, a name, a new child one each, no other fact touched", { ...opts, skip: opts.skip || !appSrc() }, async () => {

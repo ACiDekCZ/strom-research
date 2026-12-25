@@ -25,7 +25,13 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   die Quelle einer Angabe, die beide Personen haben, bei ihr; Rückgängig nimmt nur weg, was das Zusammenführen
   brachte, und auch eine gelöschte und wiederhergestellte Liste kommt zurück. Eine Angabe, die gelöscht wird, während
   ihre Bearbeitung noch auf Antwort wartet, ergibt eine Frage statt zwei, und die Frage zum Haus einer Angabe schließt
-  sich selbst, wenn die App wieder den Wert der Forschung hat.
+  sich selbst, wenn die App wieder den Wert der Forschung hat. Der Wert, den ein Mensch durch eine Änderung in der App
+  oder durch das Behalten des Werts der App gewählt hat, bleibt auch nach dem nächsten Laden der erste, selbst wenn
+  ein anderer derselben Art besser belegt ist. Ein eigenes Ereignis mit demselben Tag und Ort wie eine andere Angabe
+  erscheint nach einer Änderung seines Datums in der App nicht mehr doppelt. Die Beschreibung eines benannten
+  Ereignisses und eines Militärdienstes geht jetzt in der Notiz des Ereignisses an die App; bisher kam dort nur der
+  Name an. Eine lange Lesung einer Quelle aus der App wird vollständig gespeichert; bisher wurde sie nur als
+  ausgelassen gezählt.
 - **Lebende sind auch in den Texten der Verstorbenen geschützt:** In einer GEDCOM-Datei zum Weitergeben (`strom export
   gedcom --living`) schreiben Notizen, Geschichten, Zeugen und Quellen sie genauso wie ihr eigener Datensatz; bisher
   blieben dort die vollen Namen stehen.
@@ -80,7 +86,9 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   ein abgeschnittenes Bild wird noch einmal angefordert; eine Prüfung von `strom doctor`, die fehlschlägt, wird
   gemeldet und die anderen laufen weiter; Listen behalten die Reihenfolge ihrer Nummern auch über 9999; `strom run`
   sagt nach dem Ende einer Sitzung, was noch läuft; `live.log` sagt, wohin die Zeit eines Sendens ging; unter macOS
-  erkennt strom einen Ordner mit Akzenten im Namen auch dann, wenn das System keine Sprache vorgibt.
+  erkennt strom einen Ordner mit Akzenten im Namen auch dann, wenn das System keine Sprache vorgibt; die Brücke nennt
+  der App die Hauptperson des Stammbaums, auch wenn sie ohne Änderung des Stammbaums wechselt; `strom ask` in Claude
+  Code fragt nicht mehr, ob dem Ordner mit dem Code von strom vertraut wird: Der Agent darf ihn nur lesen.
 
 ## 1.46.0
 

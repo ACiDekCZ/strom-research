@@ -23,7 +23,11 @@ The changes of each version in short. The full notes and the install lines are o
   another in the app, or deleted. When people are joined, a source of a fact both have stays with it; Undo takes away
   only what the joining gave, and a deleted list put back comes back too. A fact deleted while its edit still waits
   for an answer gives one question, not two, and a question about a fact's house closes itself when the app has the
-  research's value again.
+  research's value again. The value a person chose, in an edit in the app or by keeping the app's, stays the first
+  after the next load too, even where another of its kind has better support. An event of its own on the same day and
+  place as another fact no longer comes twice after its date is edited in the app. The description of an event with a
+  name and of a military service now goes to the app, in the event's note; until now the app got the name alone. A
+  long reading of a source sent from the app is kept whole; until now it was only counted as left out.
 - **The living protected in the texts of the dead too:** in a GEDCOM file made to be shared (`strom export gedcom
   --living`), notes, stories, witnesses and sources write the living the same way as their own record does; until now
   their full names stayed there.
@@ -68,7 +72,9 @@ The changes of each version in short. The full notes and the install lines are o
   is waited for while it sends, and an image cut short is asked for once more; a check of `strom doctor` that fails is
   reported and the others go on; lists keep the order of their numbers past 9999; `strom run` says what goes on after
   a session ends; `live.log` says where the time of a send went; on macOS strom recognizes a folder with an accent in
-  its name also when the system gives it no language.
+  its name also when the system gives it no language; the bridge tells the app the main person of the tree, also when
+  it changes with no change of the tree; `strom ask` in Claude Code no longer asks whether the folder of strom's own
+  code is trusted: the agent may only read it.
 
 ## 1.46.0
 

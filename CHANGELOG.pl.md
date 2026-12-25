@@ -23,7 +23,12 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   osobę w międzyczasie połączono w aplikacji z inną lub usunięto. Przy łączeniu osób źródło faktu, który mają obie,
   przy nim zostaje; cofnięcie zabiera tylko to, co dało połączenie, a lista usunięta i przywrócona też wraca. Fakt
   usunięty, gdy jego zmiana jeszcze czeka na odpowiedź, daje jedno pytanie zamiast dwóch, a pytanie o dom przy fakcie
-  zamyka się samo, gdy aplikacja ma znowu wartość z badania.
+  zamyka się samo, gdy aplikacja ma znowu wartość z badania. Wartość wybrana przez człowieka, zmianą w aplikacji lub
+  zachowaniem wartości z aplikacji, pozostaje pierwsza także po następnym wczytaniu, nawet gdy inna tego samego
+  rodzaju jest lepiej potwierdzona. Własne zdarzenie z tym samym dniem i miejscem co inny fakt nie pojawia się już dwa
+  razy po zmianie jego daty w aplikacji. Opis nazwanego zdarzenia i służby wojskowej trafia teraz do aplikacji w
+  notatce zdarzenia; dotąd docierała tam tylko nazwa. Długi odczyt źródła wysłany z aplikacji zapisuje się w całości;
+  dotąd był tylko liczony jako pominięty.
 - **Ochrona osób żyjących działa także w tekstach o zmarłych:** w pliku GEDCOM do udostępnienia (`strom export gedcom
   --living`) notatki, historie, świadkowie i źródła zapisują je tak samo jak ich własny rekord; dotąd zostawały tam
   pełne imiona i nazwiska.
@@ -70,7 +75,9 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   archiwum strom czeka, dopóki ono wysyła, a o ucięty obraz prosi jeszcze raz; kontrola w `strom doctor`, która się
   nie powiedzie, jest zgłaszana, a pozostałe działają dalej; listy zachowują kolejność numerów także powyżej 9999;
   `strom run` po zakończeniu sesji mówi, co jeszcze trwa; `live.log` mówi, na co poszedł czas wysyłania; w systemie
-  macOS strom rozpoznaje folder ze znakami diakrytycznymi w nazwie także wtedy, gdy system nie podaje języka.
+  macOS strom rozpoznaje folder ze znakami diakrytycznymi w nazwie także wtedy, gdy system nie podaje języka; most
+  podaje aplikacji główną osobę drzewa, także gdy zmienia się ona bez zmiany drzewa; `strom ask` w Claude Code nie
+  pyta już o zaufanie do folderu z kodem stroma: agent może go tylko czytać.
 
 ## 1.46.0
 

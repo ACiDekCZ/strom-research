@@ -21,7 +21,11 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   čeká otázka na smazaný údaj a jeho osoba se mezitím v aplikaci spojila s jinou nebo smazala. Při spojení osob
   zůstane u údaje pramen, který mají obě; Zpět odebere jen to, co přidalo spojení, a vrátí se i smazaný a obnovený
   seznam. Údaj smazaný ve chvíli, kdy jeho úprava ještě čeká na odpověď, dá jednu otázku místo dvou, a otázka na dům
-  údaje se sama uzavře, když má aplikace zase hodnotu výzkumu.
+  údaje se sama uzavře, když má aplikace zase hodnotu výzkumu. Hodnota, kterou zvolil člověk úpravou v aplikaci nebo
+  ponecháním hodnoty z aplikace, zůstane první i po dalším načtení, i když má jiná téhož druhu lepší doklad. Vlastní
+  událost se stejným dnem a místem jako jiný údaj se po úpravě data v aplikaci už nezdvojí. Popis pojmenované události
+  a vojenské služby se nově posílá do aplikace v poznámce události; dosud tam došel jen název. Dlouhé čtení pramene
+  poslané z aplikace se uloží celé; dosud se jen započítalo mezi vynechané.
 - **Ochrana žijících platí i v textech zemřelých:** poznámky, příběhy, svědci a prameny je v souboru GEDCOM ven
   (`strom export gedcom --living`) píší stejně jako jejich záznam; dosud v nich zůstávala celá jména.
 - **Úkoly k přehodnocení rozhoduje agent:** když změna ve stromu mohla úkolu vzít smysl, agent ho teď sám ponechá,
@@ -63,7 +67,9 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   snímků zapisuje svou zprávu; na pomalý archiv se čeká, dokud posílá, a o useknutý snímek se požádá ještě jednou;
   kontrola, která ve `strom doctor` selže, se ohlásí a ostatní doběhnou; seznamy drží pořadí podle čísel i nad 9999;
   `strom run` po konci sezení říká, co se ještě děje; `live.log` říká, kam šel čas odeslání; na macOS strom pozná
-  složku s diakritikou v názvu, i když od systému nedostane jazyk.
+  složku s diakritikou v názvu, i když od systému nedostane jazyk; most říká aplikaci hlavní osobu stromu, i když se
+  změní bez změny stromu; `strom ask` v Claude Code se už neptá na důvěru ke složce s kódem stromu: agent ji smí jen
+  číst.
 
 ## 1.46.0
 

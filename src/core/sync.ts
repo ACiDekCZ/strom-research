@@ -10314,9 +10314,18 @@ export function applySync(
     const held: Partial<SFact> = heldByApp({ ...(was ?? f) }) ?? {};
     const out: Partial<Pick<Event, "value" | "label" | "cause" | "age" | "house">> = {};
     for (const k of ["label", "cause", "age", "house"] as const) if (mine[k] && !held[k] && !f[k]) out[k] = mine[k];
-    // …and words the app was never given (an event with a name and words, a military service: its name alone goes there)
+    // …and words the app was never given
     if (mine.value && !f.value && was && !was.value && !stillSaid(noteLine(was.note ?? ""), noteLine(mine.value))) out.value = mine.value;
     let words = note;
+    // the words of an event with a name, of a military service: lines of its note there, and an older strom gave the app
+    // its name alone — not in the file says nothing of the person: they stay, and are never the note's a second time
+    if (mine.value && !f.value && (kindOf(mine.kind) === "MILI" || (kindOf(mine.kind) === "EVEN" && mine.label && fold(mine.label) !== fold(mine.value)))) {
+      out.value = mine.value;
+      const said = mine.value.split(/\r?\n/).map(noteLine).filter(Boolean);
+      const lines = (note ?? "").split("\n");
+      const at = lines.findIndex((_, i) => said.every((l, j) => noteLine(lines[i + j] ?? "") === l));
+      if (at >= 0) words = lines.filter((_, i) => i < at || i >= at + said.length).join("\n") || undefined;
+    }
     // the value the app has as a line of the note: taken off there, it is taken off; still there, it is the value again
     if (mine.value && !f.value && !out.value && !VALUE_KINDS.has(kindOf(mine.kind)) && kindOf(mine.kind) !== "EVEN") {
       const lines = (note ?? "").split("\n");
