@@ -1551,7 +1551,7 @@ function syncDecisions(ctx: Context, key: string, value: string | number | undef
   if (key !== "sync.edits" && key !== "sync.review") return;
   const { now, next } = layerChange(ctx, key, value, scope);
   if (key === "sync.edits" && next === "user" && now !== "user")
-    ctx.requireHuman("Let your edits in the Strom app win over what a record says (the record's fact withdrawn with the reason)?", "strom config set sync.edits user", "sync.edits", ui(ctx.uiLang(), "ui.consent.edits.user"));
+    ctx.requireHuman("Let your edits in the Strom app win over what a record says also where the research changed it since or it is not certain what you saw (the record's fact withdrawn with the reason)?", "strom config set sync.edits user", "sync.edits", ui(ctx.uiLang(), "ui.consent.edits.user"));
   if (key === "sync.review" && next !== "on" && now === "on")
     ctx.requireHuman("Write what the Strom app sends at once, without your word for each send?", "strom config set sync.review off", "sync.review", ui(ctx.uiLang(), "ui.consent.review.off"));
 }

@@ -1,6 +1,7 @@
 // strom fixes app-edits (B091): the questions of what the person changed in the Strom app, asked before strom 1.47.0 where
 // it holds at once since. Closed by itself once for the person — a record's date, a child's parents, a proposal that only
-// says more — only where it is certain that the person saw the value there was; the rest waits, one decided stays as it is;
+// says more — only where it is certain that the person saw the value there was; a side that only lacks what the fact says
+// and the rest wait, one decided stays as it is;
 // the undo puts all back exactly. Also in an archive. Made-up names only.
 
 import { test } from "node:test";
@@ -10,6 +11,7 @@ import { World, hasGit } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { changeLines } from "../../src/core/changelog.ts";
 import { exportGedcom } from "../../src/gedcom/export.ts";
+import { proposeFact } from "../../src/core/origin.ts";
 import { receiveTree } from "../../src/core/sync.ts";
 import { APP_EDITS_SETTLED, settleAppEdits } from "../../src/core/appeditfix.ts";
 import type { Conflict, Family, Person } from "../../src/core/model.ts";
@@ -155,6 +157,45 @@ test("where it is not certain what the person saw, the question waits: no head, 
     assert.equal(said(d), was, "one decided is never touched");
   } finally {
     d.cleanup();
+  }
+});
+
+test("the kinds of a real research together: a side that lacks what the fact says waits, the parents and what a record only adds are closed; twice, and all back", opts, async () => {
+  const w = await setUp();
+  try {
+    // facts of a record in words of their own (E0005, E0006), a wedding day of the person's own (E0007)
+    for (const p of ["P1", "P3"]) await w.ok(["event", "add", p, "EVEN", "--value", "Zdědil grunt po otci.", "--date", "1840", "--place", "Lhota", "--cite", "S1"], AGENT);
+    await w.ok(["event", "add", "F2", "MARR", "--date", "23 DEC 1835"], PERSON);
+    let t = given(w);
+    // its words gone, all else as it was; its words gone and another day; a place gone
+    t = inRecord(t, "P0001", (r) => r.replace("1 EVEN Zdědil grunt po otci.", "1 EVEN"));
+    t = inRecord(t, "P0003", (r) => r.replace("1 EVEN Zdědil grunt po otci.", "1 EVEN").replace("2 DATE 1840", "2 DATE 1841").replace("\n2 PLAC Lhota", ""));
+    t = moved(t, "P0002", "F0001", "F0002");
+    await asked(w, t);
+    const tree = open(w);
+    tree.withTreeLock(() => {
+      proposeFact(tree, "E0007", { place: "Lhota" }, "user", { cite: { source: "S0001" } });
+      tree.commit("A record says where");
+    });
+    const waiting = () => open(w).list<Conflict>("conflict").filter((c) => c.state === "open").map((c) => (c.proposal ? `more ${c.edit!.event}` : c.parents ? `parents ${c.parents.child}` : c.edit!.event)).sort();
+    assert.deepEqual(waiting(), ["E0003", "E0005", "E0006", "more E0007", "parents P0002"]);
+    before(w);
+    const was = said(w);
+    assert.equal(settleAppEdits(open(w))?.changed, 2);
+    assert.deepEqual(waiting(), ["E0003", "E0005", "E0006"]);
+    const words = (p: string) => open(w).get<Person>(p)!.events.filter((e) => e.kind === "EVEN" && !e.retracted).map((e) => [e.value, e.date, e.place]);
+    assert.deepEqual([words("P0001"), words("P0003"), births(w, "P0003")], [[["Zdědil grunt po otci.", "1840", "Lhota"]], [["Zdědil grunt po otci.", "1840", "Lhota"]], [["3 MAR 1812", "Lhota"]]]);
+    const wedding = open(w).get<Family>("F0002")!.events.find((e) => e.id === "E0007")!;
+    assert.deepEqual([wedding.date, wedding.place, kids(w, "F0002"), kids(w, "F0001")], ["23 DEC 1835", "Lhota", ["P0002"], []]);
+    const after = said(w);
+    assert.equal(settleAppEdits(open(w)), undefined);
+    await w.run(["fixes", "run", "app-edits", "--yes"], PERSON);
+    assert.equal(said(w), after, "twice: nothing more");
+    await w.ok(["fixes", "undo", "app-edits"], PERSON);
+    assert.equal(said(w), was, "all as before");
+    await w.ok(["check"]);
+  } finally {
+    w.cleanup();
   }
 });
 

@@ -13,9 +13,11 @@
 //
 // Nothing is overwritten or deleted without a trace: additions go in as leads
 // citing one source ("edits in the Strom app"), a lead is corrected with the
-// reason, a fact a record proves is either kept with a conflict to decide or —
-// the user's choice (sync.edits user) — withdrawn with the reason and replaced
-// by the user's word. What the user deleted in the app
+// reason, a fact a record proves that the user saw in the app and changed there
+// is withdrawn with the reason, its source kept, and the user's word stands in
+// its place (B091). Where the research changed it since, or nobody can tell what
+// the user saw (no _STROM_HEAD, an agent's send): a conflict to decide, or — the
+// user's choice (sync.edits user) — the user's word too. What the user deleted in the app
 // (a state given had it) is taken away with its history, asked about when a record
 // gives it; what the copy never had is only reported. One sync is
 // one input, one source and one commit, and can be undone (strom sync undo).
@@ -1591,7 +1593,7 @@ function citedDetails(sources: Map<string, SSource>, facts: SFact[]): void {
 }
 
 /** Facts whose value is what they are (the GEDCOM tag's value). */
-const VALUE_KINDS = new Set(["OCCU", "RELI", "TITL", "NATI"]);
+export const VALUE_KINDS = new Set(["OCCU", "RELI", "TITL", "NATI"]);
 
 /** Facts the Strom app keeps as fields of the person or of the couple, one of each: written anew there, the same one. */
 const OF_ITS_OWNER = new Set(["BIRT", "DEAT", "MARR", "DIV"]);

@@ -204,6 +204,9 @@ for (const [what, a] of ADDED)
               const second = x.cited ? fresh.pop() : now.find((f) => f.id === x.two);
               if (fresh.length || !second || JSON.stringify(now[0]) !== JSON.stringify(was[0]) || second.date !== a.day || (x.cited && (!!second.sources || now.some((f) => f.id === x.two))) || waiting.includes(x.two))
                 off.push(`BURI${x.cited ? " cited" : ""} in the place of the deleted: ${JSON.stringify(now)}`);
+              const kept = open(w).get<Person>(x.id)!.events.find((e) => e.id === x.two)!;
+              if (x.cited && JSON.stringify([!!kept.retracted, kept.date, kept.citations.map((c) => c.source)]) !== JSON.stringify([true, was[1]!.date, ["S0002"]]))
+                off.push(`BURI cited, the record's not kept withdrawn with its source: ${JSON.stringify(kept)}`);
               continue;
             }
             // (only an occupation has its value in the file; of one added without it, not known which: "?")

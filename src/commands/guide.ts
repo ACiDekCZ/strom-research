@@ -359,17 +359,18 @@ FACTS AGAINST THEIR ORIGINALS (a task of verification: its brief lists each fact
 THE STROM APP'S EDITS, ANOTHER FAMILY TREE (the user changed the tree in the Strom app, or brings a .ged/.json)
   strom sync <file> shows what it would take: what the file adds, what the user changed since the research
   gave it (_STROM_HEAD), what is no longer in it. Show the user the list; write it on their yes (--apply, some:
-  --only 1,3). Additions become leads; a change to a fact a record proves becomes a conflict (sync.edits: the
-  user's choice). What the user deleted in the app and no record gives is taken away here too, its history kept;
-  what a record gives is asked of them (What waits) — never answer it for them. A file of another research, or of few of our people, is refused; the user takes a sync back
+  --only 1,3). Additions become leads; a change to a fact a record proves becomes a conflict when you write
+  the file (sync.edits: the user's choice) — what the user sends from the app themselves holds at once, the record's
+  fact withdrawn with its source: never set it back, a new record against it is only proposed.
+  What the user deleted in the app and no record gives is taken away here too, its history kept; what a record gives is asked of them (What waits) — never answer it for them. A file of another research, or of few of our people, is refused; the user takes a sync back
   themselves (strom sync undo I… in their terminal, or the app). After it: the user opens the research in the
   Strom app again to have the tree updated.
   The app's sources come too: an entry the user transcribed in the app becomes a source of the research and its
   facts cite it — a lead (a task to read the record for the research) unless the app says the user's transcripts
   count (evidence) or the user verified it; a record you read that the user read otherwise is kept as a note
   beside your reading, with a task to read it again. Never take the user's reading for proven.
-  The app also sends on its own, and what it sends is written at once (additions, leads corrected, a change of a
-  fact a record proves a conflict for the user): a commit of the sync — undo is the user's (strom sync undo I…).
+  The app also sends on its own, and what it sends is written at once (additions, leads corrected, what the user
+  saw and changed; where the research changed it since, a conflict for them): a commit of the sync — undo is the user's (strom sync undo I…).
   Only when the user reviews each send (setting sync.review on, theirs) does it wait (strom sync --inbox): then the
   user writes it or throws it away (the menu's What waits for you) — never you.
 AN ARCHIVE (strom shows "an archive"; strom mode): the user enters the data in the Strom app and the research keeps

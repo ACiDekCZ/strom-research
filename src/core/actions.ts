@@ -541,7 +541,7 @@ export function editFamily(tree: Tree, familyId: string, edit: FamilyEdit, reaso
       const was = next.partners.includes(edit.remove) || next.children.some((c) => c.person === edit.remove);
       if (!tree.personWrites && parentsHeld(tree, edit.remove, familyId))
         throw new UsageError(`the user gave ${edit.remove} the parents of ${familyId} in the Strom app: an agent does not take the child out of it`, {
-          hint: `a record that names other parents: a hypothesis the user decides — strom hypothesis add "whose child is ${edit.remove}" --about ${edit.remove} …, then strom hypothesis propose; and tell the user in a sentence`,
+          hint: `a record that names other parents: a hypothesis the user decides — strom hypothesis add "whose child is ${edit.remove}" --about ${edit.remove} --variant "A: …" --variant "B: …", then strom hypothesis propose H… --variant <label> --decision "…"; and tell the user in a sentence`,
           code: "family.held",
           params: { person: edit.remove, family: familyId },
         });

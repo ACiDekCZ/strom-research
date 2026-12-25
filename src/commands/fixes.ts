@@ -1154,7 +1154,7 @@ register(
       "beside the earlier one, a difference becomes a task. The person decides: set it right (strom fixes run), leave it as\n" +
       "it is (strom fixes decline) or later (nothing kept). The decision is kept with the research (strom.json \"fixes\")\n" +
       "and holds on every computer. strom doctor and the menu say when one waits. In an archive only participant-names,\n" +
-      "app-shapes, street-places, contact-residences, house-numbers, book-counts, image-pages and fact-numbers.\n" +
+      "app-shapes, street-places, contact-residences, house-numbers, book-counts, image-pages, fact-numbers and app-edits.\n" +
       "The checks: blind-reduced — a reading of a part of an image (strom read --crop) read from the whole image, reduced,\n" +
       "where a sharper copy of the part was at hand (strom before 1.19.0); where this computer has no record of the\n" +
       "reading's views, the place is estimated from the sources' entries on the image, and said so.\n" +
@@ -1293,8 +1293,8 @@ register(
       "since that the app had not loaded. Set right by itself once, as readers, also in an archive: an open question that\n" +
       "would not be asked now is closed with the user's value (the record's fact withdrawn, kept with its source), only\n" +
       "where that is certain — the send said the state it had loaded and the fact, or the child's family, is now as it was\n" +
-      "there; so is a proposal that only fills in the user's fact from a record. The rest waits; one decided, or left to\n" +
-      "the agent, is never touched. strom fixes show app-edits lists each; one operation, one commit; strom fixes undo\n" +
+      "there; so is a proposal that only fills in the user's fact from a record. A side that lacks a date,\n" +
+      "a place or words the fact has waits (taken off or lost: not known), as the rest does; one decided, or left to the agent, is never touched. strom fixes show app-edits lists each; one operation, one commit; strom fixes undo\n" +
       "app-edits puts the values back and opens the questions again.\n" +
       SET_RIGHT_HELP,
     examples: ["strom fixes", "strom fixes show blind-reduced", "strom fixes show new-model", "strom fixes show participant-names", "strom fixes show app-shapes", "strom fixes show street-places", "strom fixes show edit-decisions", "strom fixes show woken-waits", "strom fixes show readers", "strom fixes show proven-originals", "strom fixes show origins", "strom fixes show verify-originals", "strom fixes show name-status", "strom fixes show contact-residences", "strom fixes show house-numbers", "strom fixes show book-counts", "strom fixes show again-waits", "strom fixes show child-occupations", "strom fixes show image-pages", "strom fixes show house-people", "strom fixes --json"],

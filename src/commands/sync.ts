@@ -583,8 +583,10 @@ register(
       "names the state of the research it was given (_STROM_HEAD): only what was changed since then counts as your edit;\n" +
       "without it (another program, an older export) only additions are taken, differences wait to be picked (--only).\n" +
       "Nothing is lost without a trace: additions are leads citing one source (this sync), a lead is corrected with the\n" +
-      "reason, a change to a fact a record proves is a conflict for you to decide — or, with sync.edits user, your edit\n" +
-      "wins and the record's fact is withdrawn with the reason. What you deleted in the Strom app and no record gives is\n" +
+      "reason. What you saw in the Strom app, changed there and sent yourself holds at once: a record's fact is withdrawn\n" +
+      "with the reason, kept with its source. Where the research changed it since, or it is not certain what you saw (an\n" +
+      "agent's strom sync, a file with no _STROM_HEAD), a change to a fact a record proves is a conflict for you to decide —\n" +
+      "or, with sync.edits user, your edit wins there too. What you deleted in the Strom app and no record gives is\n" +
       "taken away here too, its history kept, and can be put back; what a record gives is asked about first (What waits).\n" +
       "A file of another research, or one where few people are the research's, is refused. Writes only with --apply; one sync is one commit: strom sync undo I… takes it back.\n" +
       "--app: the Strom app sends the tree itself — strom opens it (the bridge), the user picks the tree and confirms\n" +
@@ -604,7 +606,7 @@ register(
       { name: "inbox", type: "boolean", description: "the trees the Strom app sent that wait for the user's word" },
       { name: "apply", type: "boolean", description: "write it (without: only show)" },
       { name: "only", type: "string", value: "<numbers>", description: "with --apply: only these changes of the list (1,3,5-7) — a difference is taken only this way" },
-      { name: "edits", type: "string", value: "<conflict|user>", description: "this once: a change to a fact a record proves is a conflict (default) or your edit wins (setting sync.edits)" },
+      { name: "edits", type: "string", value: "<conflict|user>", description: "this once: a change to a fact a record proves, changed in the research since or not certain to be seen in the app, is a conflict (default) or your edit wins (setting sync.edits)" },
       { name: "force", type: "boolean", description: "the file is the research's though few of its people match" },
       { name: "again", type: "boolean", description: "a file taken in before, once more" },
     ],

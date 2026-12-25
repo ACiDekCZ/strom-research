@@ -7,7 +7,9 @@
 //   parents  a child's parents: the child stood in that family then and stands there now, in no other
 //   more     a proposal that only says more of the person's own fact on a record (core/origin.ts onlyFills): filled in
 // Everything else stays open: a send that did not say what it had loaded, a value the research changed since (also back
-// again is not told apart: as it is now it is what the person saw), another question of the same fact or child, one left
+// again is not told apart: as it is now it is what the person saw), a side of the person's that lacks what the fact
+// says (its words, place or date gone: taken off by them, or lost by a file — nobody can tell now),
+// another question of the same fact or child, one left
 // to the agent, a name, a title, a sex, a detail, a deletion, an older window's value. One decided is never touched.
 // Applied by itself once (settleAppEdits: the first start of this strom after its backup, a bridge's start), in one
 // commit; each as it was kept in APP_EDITS_FILE for the undo: the record's fact back with its status, the question open.
@@ -24,7 +26,7 @@ import type { AnyRecord, Conflict, Event, Family, Person, TreeConfig } from "./m
 import { onlyFills } from "./origin.ts";
 import { phrase } from "./phrases.ts";
 import { update } from "./records.ts";
-import { ownerOf, takeSide, type SyncInput } from "./sync.ts";
+import { ownerOf, takeSide, VALUE_KINDS, type SyncInput } from "./sync.ts";
 import { now, VERSION, type Tree } from "./tree.ts";
 import { UsageError } from "./errors.ts";
 
@@ -127,10 +129,15 @@ export function appEditFixes(tree: Tree): { fixes: AppEditFix[]; left: never[] }
     if (open.some((x) => x.id !== c.id && (x.edit?.event === id || x.claims.some((y) => y.note === `the research: ${id}`)))) continue;
     const then = recordAt<Person | Family>(tree, send.head, owner)?.events?.find((x) => x.id === id);
     if (!then || then.retracted || !sameFact(then, e)) continue;
+    if (lacks(c.edit!, e)) continue;
     fixes.push({ ...said, kind: "fact" });
   }
   return { fixes, left: [] };
 }
+
+/** The person's side lacks a date, a place or words the fact has (words the app has no field for are never missed). */
+const lacks = (edit: NonNullable<Conflict["edit"]>, e: Event): boolean =>
+  (!edit.date && !!e.date) || (!edit.place && !!e.place) || (!edit.value && !!e.value && (e.kind === "EVEN" || VALUE_KINDS.has(e.kind)));
 
 /** A proposal of an agent that only says more of the person's own fact, on a record (written at once since then). */
 function moreOnly(tree: Tree, c: Conflict): boolean {

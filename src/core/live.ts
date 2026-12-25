@@ -4422,7 +4422,7 @@ function lastIntake(root: string, tree: Tree): { id: string; at: string; state: 
 /**
  * What the research takes from the app (a gate the other way: the app shows what it can do by it). mode: an archive
  * (no agent; the app's data written as they come) or a research. sync.auto: what becomes of a send — "write" (at once:
- * additions, leads corrected, a record's fact changed a conflict for the user), "mirror" (an archive: the user's word
+ * additions, leads corrected, what the user saw and changed; a conflict where the research changed it since), "mirror" (an archive: the user's word
  * wins, what the app no longer has withdrawn), "off" (it waits for the user's word: sync.review on); sources: the app's
  * sources and citations are taken; verified: its transcripts weigh as the app says (_STROM_TRANSCRIPTS,
  * _STROM_VERIFIED); media: originals through PUT /media/<sha256> — how large one may be, what room is left, which kinds.
