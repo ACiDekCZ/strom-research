@@ -721,46 +721,55 @@ export function headCommit(dir: string): string | undefined {
   return r.status === 0 && COMMIT_HASH.test(v) ? v : undefined;
 }
 
-/** HEAD's commit as git's files name it; undefined where they do not say it plainly (git is asked then). */
+/** A branch's name with nothing git might read otherwise than as the path of its file. */
+const PLAIN_BRANCH = /^refs\/heads\/[^\s\\:?*[~^\p{Cc}]+$/u;
+
+/** A file of git's as it stands: its text; undefined: not there. Throws for anything but a plain file (a symlink, a folder). */
+function plainFile(file: string): string | undefined {
+  const st = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (!st) return undefined;
+  if (!st.isFile()) throw new Error("no plain file");
+  return fs.readFileSync(file, "utf8");
+}
+
+/**
+ * HEAD's commit as git's files name it; undefined where they do not say it surely: only the shapes git itself writes are
+ * read (a hash in small letters and an end of line, a branch by its name, one line of packed-refs). Anything else — a ref
+ * written by hand in capitals, one that names another, a symlink — and git is asked, never the next place looked at: an
+ * older commit left in packed-refs would hide a commit strom did not make from strom verify.
+ */
 function headInFiles(dir: string): string | undefined {
   try {
     const dot = path.join(dir, ".git");
     let gitDir = dot;
     if (fs.statSync(dot).isFile()) {
-      const m = /^gitdir:\s*(.+?)\s*$/m.exec(fs.readFileSync(dot, "utf8"));
-      if (!m) throw new Error("no gitdir");
+      const m = /^gitdir: ([^\r\n]+)\n?$/.exec(fs.readFileSync(dot, "utf8"));
+      if (!m) return undefined;
       gitDir = path.resolve(dir, m[1]!);
     }
-    let common = gitDir;
-    try {
-      common = path.resolve(gitDir, fs.readFileSync(path.join(gitDir, "commondir"), "utf8").trim());
-    } catch {
-      // no worktree: the folder is its own
-    }
-    const head = fs.readFileSync(path.join(gitDir, "HEAD"), "utf8").trim();
-    if (COMMIT_HASH.test(head)) return head;
-    const ref = /^ref:\s*(\S+)$/.exec(head)?.[1];
-    if (!ref || ref.split("/").includes("..")) throw new Error("no ref");
-    for (const base of [gitDir, common]) {
-      try {
-        const v = fs.readFileSync(path.join(base, ...ref.split("/")), "utf8").trim();
-        if (COMMIT_HASH.test(v)) return v;
-      } catch {
-        // not a loose ref here
-      }
-    }
-    try {
-      for (const line of fs.readFileSync(path.join(common, "packed-refs"), "utf8").split("\n")) {
-        const [hash, name] = line.trim().split(" ");
-        if (name === ref && hash && COMMIT_HASH.test(hash)) return hash;
-      }
-    } catch {
-      // no packed refs
-    }
+    const head = plainFile(path.join(gitDir, "HEAD")) ?? "";
+    // a worktree's branches are in the folder it shares with the others, never in its own
+    const shared = plainFile(path.join(gitDir, "commondir"));
+    const common = shared === undefined ? gitDir : path.resolve(gitDir, shared.trim());
+    // a folder git would not take for its own (it looks for one above), or the branches kept in another format
+    if (!fs.existsSync(path.join(common, "objects")) || !fs.existsSync(path.join(common, "refs")) || fs.existsSync(path.join(common, "reftable"))) return undefined;
+    const detached = hashLine(head);
+    if (detached) return detached;
+    const ref = /^ref: (\S+)\n$/.exec(head)?.[1];
+    if (!ref || !PLAIN_BRANCH.test(ref) || ref.includes("..") || ref.includes("//")) return undefined;
+    const loose = plainFile(path.join(common, ...ref.split("/")));
+    if (loose !== undefined) return hashLine(loose);
+    const lines = (plainFile(path.join(common, "packed-refs")) ?? "").split("\n").filter((l) => l.includes(ref) && l.trimEnd().endsWith(` ${ref}`));
+    const packed = lines.length === 1 && lines[0]!.endsWith(` ${ref}`) ? lines[0]!.slice(0, -ref.length - 1) : "";
+    return COMMIT_HASH.test(packed) ? packed : undefined;
   } catch {
-    // git itself is asked
+    return undefined; // git itself is asked
   }
-  return undefined;
+}
+
+/** The hash a file of git's holds, written as git writes it: the hash and an end of line, nothing more. */
+function hashLine(text: string): string | undefined {
+  return text.endsWith("\n") && COMMIT_HASH.test(text.slice(0, -1)) ? text.slice(0, -1) : undefined;
 }
 
 export function tracked(dir: string, p: string): boolean {

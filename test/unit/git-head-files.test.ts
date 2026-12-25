@@ -4,7 +4,7 @@
 // holds nothing of.
 
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -150,4 +150,80 @@ test("a commit takes the removal of a file and of a folder named, one gone and n
     // again: neither known any more, no process to learn it (the two of git add and git write-tree alone, the commit's)
     assert.equal(git.commitAll(dir, "Nic", ["tools", "nikdy", "zůstane.txt"]), undefined);
     assert.equal(processesStarted(() => git.commitAll(dir, "Nic", ["tools", "nikdy", "zůstane.txt"])), 2);
+  }));
+
+// Where git's files do not say it as git writes it, git is asked — never an older hash found further on.
+const shapes: [string, (dir: string, first: string, last: string, ref: string) => string | void][] = [
+  ["the ref in capitals", (dir, _f, last, ref) => fs.writeFileSync(path.join(dir, ".git", ref), `${last.toUpperCase()}\n`)],
+  ["the ref with more behind the hash", (dir, _f, last, ref) => fs.writeFileSync(path.join(dir, ".git", ref), `${last} x\n`)],
+  ["the ref naming another", (dir, _f, last, ref) => {
+    fs.writeFileSync(path.join(dir, ".git", "refs", "heads", "jiná"), `${last}\n`);
+    fs.writeFileSync(path.join(dir, ".git", ref), "ref: refs/heads/jiná\n");
+  }],
+  ["packed-refs with another end of line", (dir, first, _l, ref) => {
+    fs.rmSync(path.join(dir, ".git", ref));
+    fs.writeFileSync(path.join(dir, ".git", "packed-refs"), `${first} ${ref}\r\n`);
+  }],
+  ["packed-refs with the branch twice", (dir, first, last, ref) => {
+    fs.rmSync(path.join(dir, ".git", ref));
+    fs.writeFileSync(path.join(dir, ".git", "packed-refs"), `# pack-refs with: peeled fully-peeled sorted \n${first} ${ref}\n${last} ${ref}\n`);
+  }],
+  ["HEAD on a tag", (dir) => {
+    said(dir, "tag", "-a", "značka", "-m", "značka");
+    fs.writeFileSync(path.join(dir, ".git", "HEAD"), "ref: refs/tags/značka\n");
+  }],
+  ["a worktree with a branch of its own put in its folder", (dir, first, last) => {
+    const other = `${dir}-vedle`;
+    said(dir, "worktree", "add", "-q", "-b", "vedle", other, first);
+    const own = path.join(dir, ".git", "worktrees", path.basename(other), "refs", "heads");
+    fs.mkdirSync(own, { recursive: true });
+    fs.writeFileSync(path.join(own, "vedle"), `${last}\n`);
+    return other;
+  }],
+  ["a folder .git that is none, inside another research", (dir, first) => {
+    const inner = path.join(dir, "uvnitř");
+    fs.mkdirSync(path.join(inner, ".git", "refs", "heads"), { recursive: true });
+    fs.writeFileSync(path.join(inner, ".git", "HEAD"), "ref: refs/heads/main\n");
+    fs.writeFileSync(path.join(inner, ".git", "refs", "heads", "main"), `${first}\n`);
+    return inner;
+  }],
+];
+// a symlink asks for a right on Windows
+if (process.platform !== "win32")
+  shapes.push(["the ref a symlink out of git's folder", (dir, first, _l, ref) => {
+    fs.writeFileSync(path.join(dir, "ven"), `${first}\n`);
+    fs.rmSync(path.join(dir, ".git", ref));
+    fs.symlinkSync(path.join(dir, "ven"), path.join(dir, ".git", ref));
+  }]);
+
+for (const [name, make] of shapes)
+  test(`HEAD as git says it, packed-refs older: ${name}`, opts, () =>
+    within((dir) => {
+      const first = commit(dir, "První");
+      const last = commit(dir, "Druhý");
+      const ref = said(dir, "symbolic-ref", "HEAD").trim();
+      fs.writeFileSync(path.join(dir, ".git", "packed-refs"), `# pack-refs with: peeled fully-peeled sorted \n${first} ${ref}\n`);
+      const at = make(dir, first, last, ref) ?? dir;
+      try {
+        const ask = (...args: string[]) => spawnSync("git", args, { cwd: at, encoding: "utf8", env }).stdout;
+        assert.equal(git.headCommit(at) ?? "", ask("rev-parse", "--verify", "-q", "HEAD").trim());
+        git.resetCache();
+        assert.equal(git.headInfo(at)?.hash ?? "", ask("log", "-1", "--format=%H").trim());
+      } finally {
+        if (at !== dir) fs.rmSync(at, { recursive: true, force: true, maxRetries: 3 });
+      }
+    }));
+
+test("HEAD on a branch, loose or packed, and on none: read with no process", opts, () =>
+  within((dir) => {
+    commit(dir, "První");
+    const last = commit(dir, "Druhý");
+    const read = () => assert.equal(processesStarted(() => assert.equal(git.headCommit(dir), last)), 0);
+    read();
+    said(dir, "pack-refs", "--all");
+    read();
+    said(dir, "checkout", "-q", "-b", "větev/další");
+    read();
+    said(dir, "checkout", "-q", last);
+    read();
   }));

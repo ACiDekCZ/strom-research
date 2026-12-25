@@ -178,6 +178,28 @@ test("a commit made with git directly is detected and undone by repair", opts, a
   w.cleanup();
 });
 
+test("a commit made with git directly is detected also behind a ref git's own files do not say plainly, packed-refs older", opts, async () => {
+  const w = await seeded();
+  const said = (...args: string[]) => spawnSync("git", args, { cwd: w.cwd, encoding: "utf8" }).stdout.trim();
+  const ref = said("symbolic-ref", "HEAD");
+  const sealed = said("rev-parse", "HEAD");
+  // strom.json alone: no record changed that would be told by itself
+  const file = path.join(w.cwd, "strom.json");
+  fs.writeFileSync(file, `${fs.readFileSync(file, "utf8").trimEnd()}\n\n`);
+  spawnSync("git", ["commit", "-qam", "quick fix"], { cwd: w.cwd });
+  const foreign = said("rev-parse", "HEAD");
+  assert.notEqual(foreign, sealed);
+  const inGit = (name: string, text: string) => fs.writeFileSync(path.join(w.cwd, ".git", name), text);
+  inGit("packed-refs", `# pack-refs with: peeled fully-peeled sorted \n${sealed} ${ref}\n`);
+  inGit("refs/heads/other", `${foreign}\n`);
+  for (const text of [`${foreign}\n`, `${foreign.toUpperCase()}\n`, "ref: refs/heads/other\n"]) {
+    inGit(ref, text);
+    const v = (await w.run(["verify", "--json"])).json;
+    assert.ok(v.findings.some((f: any) => f.code === "foreign-commit"), `${text}${JSON.stringify(v)}`);
+  }
+  w.cleanup();
+});
+
 test("a commit made with git directly that changed nothing sealed (empty, notes only): repair seals it again", opts, async () => {
   for (const make of [
     (w: World) => spawnSync("git", ["commit", "-q", "--allow-empty", "-m", "x"], { cwd: w.cwd }),
