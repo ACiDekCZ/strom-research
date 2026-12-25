@@ -15,7 +15,7 @@ import { normId, requireRecord } from "../core/records.ts";
 import { bookRoute } from "../core/samebook.ts";
 import { pageOf } from "../core/calibration.ts";
 import { coveringPart, findImage, framedApart, IMAGE_RANGE_MAX, imageOfRef, imageRange, onlyParts, regionText, sharperCover, wholeSizeOf } from "../core/media.ts";
-import { cropOf, halves, makeView, mediaOrient, parseCrop, readInHalves, tiles, type ViewMeta } from "../core/views.ts";
+import { cropOf, freshViews, halves, makeView, mediaOrient, parseCrop, readInHalves, tiles, type ViewMeta } from "../core/views.ts";
 import { IMAGE_MAX, IMAGE_MAX_LARGE } from "../agents/images.ts";
 import { viewSizesFor } from "../core/viewsizes.ts";
 import { currentSession } from "../core/session.ts";
@@ -663,6 +663,7 @@ register({
       const draft = draftOf(own, report);
       const settingsFile = path.join(own, "reader-settings.json");
       const seen = group.flatMap((g) => [g.view, ...(g.parts ?? []).map((p) => p.view)]);
+      freshViews(seen);
       fs.writeFileSync(settingsFile, JSON.stringify(readerSettings(seen, draft, permissionPath), null, 2));
       // a reading again of an earlier one (strom fixes run): its stem, one line
       const again = typeof opts.again === "string" ? opts.again.replace(/[\p{Cc}\s]+/gu, " ").trim() : "";

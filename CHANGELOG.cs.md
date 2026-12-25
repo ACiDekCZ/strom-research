@@ -68,7 +68,9 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   jednou; kontrola, která ve `strom doctor` selže, se ohlásí a ostatní doběhnou; seznamy drží pořadí podle čísel i nad
   9999; `strom run` po konci sezení říká, co se ještě děje; `live.log` říká, kam šel čas odeslání; na macOS strom
   pozná složku s diakritikou v názvu, i když od systému nedostane jazyk; most říká aplikaci hlavní osobu stromu, i
-  když se změní bez změny stromu; `strom ask` se už neptá na důvěru ke složce s kódem stromu: agent ji smí jen číst.
+  když se změní bez změny stromu; `strom ask` se už neptá na důvěru ke složce s kódem stromu: agent ji smí jen číst;
+  výřezy snímků se uklízejí i za běhu agentů: přes 2 GB se mažou ty, které se tři hodiny nepoužily, od nejstarších, a
+  potřebný výřez se udělá znovu.
 
 ## 1.46.0
 

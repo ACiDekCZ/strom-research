@@ -191,8 +191,52 @@ function imageOfKey(tree: Tree, key: string): { rs?: string; img?: number; part?
   }
 }
 
+/** Used now: strom tidy keeps what was used lately. False: the file is not there (never made, or tidied away). */
+function touch(file: string): boolean {
+  const at = new Date();
+  try {
+    fs.utimesSync(file, at, at);
+    return true;
+  } catch {
+    // read only: there all the same
+    return fs.existsSync(file);
+  }
+}
+
+/** The views this process made, how each is made again (freshViews): what was asked, never the picture. */
+const made = new Map<string, () => void>();
+
+/**
+ * Views about to be opened by a reader that may have waited hours for its turn (a long strom read, the readers' slots):
+ * their time renewed, one strom tidy took away meanwhile made again. One that cannot be made again (its image gone too)
+ * is left: its reader says it could not open it.
+ */
+export function freshViews(files: string[]): void {
+  for (const f of files)
+    if (!touch(f))
+      try {
+        made.get(f)?.();
+      } catch {
+        // said by the reader
+      }
+}
+
 /** Make (or reuse) a view of an image file. `key` names it (M0012, I0003). */
 export function makeView(tree: Tree, source: string, key: string, spec: ViewSpec, meta: ViewMeta = {}): View {
+  const { view, record } = drawView(tree, source, key, spec, meta);
+  try {
+    fs.appendFileSync(path.join(path.dirname(view.file), "views.jsonl"), JSON.stringify(record) + "\n");
+  } catch {
+    // the record is no reason to fail the view
+  }
+  made.set(view.file, () => void drawView(tree, source, key, spec, meta));
+  // tidied away in the very moment it was found: made now
+  if (!fs.existsSync(view.file)) drawView(tree, source, key, spec, meta);
+  return view;
+}
+
+/** The view made (or found, its time renewed) and what its record says. */
+function drawView(tree: Tree, source: string, key: string, spec: ViewSpec, meta: ViewMeta): { view: View; record: Record<string, unknown> } {
   if (!fs.existsSync(source)) {
     // a research handed over without its images: the archive gives the same scan again
     const m = /^M\d+$/.test(key) ? tree.get<Media>(key) : undefined;
@@ -256,7 +300,7 @@ export function makeView(tree: Tree, source: string, key: string, spec: ViewSpec
   const ext = spec.png ? "png" : "jpg";
   const dir = path.join(tree.root, ".strom", "views");
   const file = path.join(dir, `${key}-${sha.slice(0, 10)}.${ext}`);
-  const cached = fs.existsSync(file);
+  const cached = touch(file);
   let dims = { width: outW, height: outH };
   if (!cached) {
     let img: RawImage = decodeImage(bytes);
@@ -301,12 +345,7 @@ export function makeView(tree: Tree, source: string, key: string, spec: ViewSpec
     ...(orient ? { orient } : {}),
     ...(spec.page && spec.page !== 1 ? { page: spec.page } : {}),
   };
-  try {
-    fs.appendFileSync(path.join(dir, "views.jsonl"), JSON.stringify(record) + "\n");
-  } catch {
-    // the record is no reason to fail the view
-  }
-  return { file, ...dims, scale, original: { width: W, height: H }, region, cached, ...(lifted !== undefined ? { lifted } : {}), ...(orient ? { orient } : {}) };
+  return { view: { file, ...dims, scale, original: { width: W, height: H }, region, cached, ...(lifted !== undefined ? { lifted } : {}), ...(orient ? { orient } : {}) }, record };
 }
 
 /** What a view shows: "1000×1568 px · part 0,0 1200×2000 px of 2400×2000 · 78 %". */

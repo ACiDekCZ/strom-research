@@ -292,7 +292,7 @@ test("by itself, the logs are made smaller within a budget, the newest first, th
   // a budget of two logs: the two newest
   autoTidy(tree(), { bytes: 1_000_000, ms: 60_000 });
   assert.deepEqual(gz(), ["N0004.log.gz", "N0005.log.gz"]);
-  assert.match(fs.readFileSync(path.join(w.cwd, ".strom", "tidy.log"), "utf8"), /kept in order: 0 removed, 2 shrunk, .* 3 logs left for next time/);
+  assert.match(fs.readFileSync(path.join(w.cwd, ".strom", "tidy.log"), "utf8"), /kept in order: 0 removed, 2 shrunk, .* 3 left for next time/);
   // the next time goes on
   autoTidy(tree(), { bytes: 1_000_000, ms: 60_000 });
   assert.deepEqual(gz(), ["N0002.log.gz", "N0003.log.gz", "N0004.log.gz", "N0005.log.gz"]);

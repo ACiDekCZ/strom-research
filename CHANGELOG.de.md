@@ -87,7 +87,8 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Zeit eines Sendens ging; unter macOS erkennt strom einen Ordner mit Akzenten im Namen auch dann, wenn das System
   keine Sprache vorgibt; die Brücke nennt der App die Hauptperson des Stammbaums, auch wenn sie ohne Änderung des
   Stammbaums wechselt; `strom ask` fragt nicht mehr, ob dem Ordner mit dem Code von strom vertraut wird: Der Agent
-  darf ihn nur lesen.
+  darf ihn nur lesen; Ausschnitte der Scans werden auch während der Arbeit von Agenten aufgeräumt: Über 2 GB werden die
+  seit drei Stunden unbenutzten gelöscht, die ältesten zuerst, und ein wieder benötigter wird neu erstellt.
 
 ## 1.46.0
 

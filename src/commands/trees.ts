@@ -495,7 +495,7 @@ register({
       g.bytes += i.bytes;
       groups.set(k, g);
     }
-    const data = { strom: plan.size.strom, research: plan.size.research, frees: plan.frees, quarantine: plan.quarantine, items: plan.items };
+    const data = { strom: plan.size.strom, research: plan.size.research, frees: plan.frees, quarantine: plan.quarantine, items: plan.items.map(({ mtime: _, ...i }) => i) };
     const shown = lines(
       ui(lang, "ui.tidy.title", { name: tree.config.name, research: mb(plan.size.research, lang), strom: mb(plan.size.strom, lang) }),
       ...[...groups.values()].map((g) => ui(lang, "ui.tidy.row", { what: g.what, n: g.n, size: mb(g.bytes, lang), does: g.does })),

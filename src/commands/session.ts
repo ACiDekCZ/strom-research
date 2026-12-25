@@ -2725,7 +2725,7 @@ function freshContext(ctx: Context, tree: Tree, s: Session): string {
   let images = 0;
   try {
     const dir = path.join(tree.root, ".strom", "views");
-    images = fs.readdirSync(dir).filter((f) => fs.statSync(path.join(dir, f)).mtimeMs >= since).length;
+    images = fs.readdirSync(dir).filter((f) => (fs.statSync(path.join(dir, f), { throwIfNoEntry: false })?.mtimeMs ?? 0) >= since).length;
   } catch {
     // no views
   }

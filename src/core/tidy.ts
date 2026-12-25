@@ -18,6 +18,7 @@
 
 import { compactSoon } from "./history.ts";
 import { ImageCut } from "./logimages.ts";
+import { acquireLock } from "./lock.ts";
 import { StringDecoder } from "node:string_decoder";
 import fs from "node:fs";
 import path from "node:path";
@@ -38,13 +39,21 @@ import { devicesOn } from "./devices.ts";
 import { deviceAppFiles, deviceAppRoot, deviceAppState } from "./deviceapp.ts";
 import { DEVICE_VIA_ID } from "./devicevia.ts";
 
-const DAY = 24 * 3600_000;
+const HOUR = 3600_000;
+const DAY = 24 * HOUR;
 const MB = 1024 * 1024;
 
 /** The limits (each kind's): how long, how many, how much. */
 export const LIMITS = {
   logs: { days: 30, count: 50, bytes: 300 * MB },
   views: { days: 14, bytes: 500 * MB, journal: 10 * MB },
+  /**
+   * While somebody is at work (runs one after another never leave a quiet moment: 17.4 GB of views in a research, found
+   * 2026-12-25): the views kept up to `bytes`, the longest unused going first; and never a view or a picture converted
+   * for reading used within `unused` — an agent may have it open. Of 3 397 sessions measured one was longer than 3 h
+   * (99 % under 51 min); a view used again renews its time (core/views.ts), one gone is made again.
+   */
+  atWork: { unused: 3 * HOUR, bytes: 2 * 1024 * MB },
   excerpts: { bytes: 200 * MB },
   fetch: { days: 1 },
   /** HEIC photos and PDF pages converted to JPEG for reading (core/readable.ts): made again when needed. */
@@ -65,8 +74,10 @@ export const LIMITS = {
    * a recent Mac, so 1 GB is a second or two there and still about 20 s on a slow laptop's disk (50 MB/s). The newest
    * first: they stay longest (the oldest are the first a person's yes removes) and the summary reads the last 30 days.
    * A log already begun is finished. The person's strom tidy: everything at once.
+   * And what one tidy by itself removes: as much as goes in `removeMs` (30 000 views take 2–3 s on a recent Mac; a slow
+   * disk, or one watched by an antivirus, many times that), the rest next time.
    */
-  shrink: { bytes: 1024 * MB, ms: 20_000 },
+  shrink: { bytes: 1024 * MB, ms: 20_000, removeMs: 5_000 },
 } as const;
 
 /** The record of the gates' answers (core/gate.ts GATE_LOG), directly in .strom. */
@@ -91,6 +102,15 @@ export interface TidyItem {
   /** remove: goes; shrink: a log kept without the images in it, compressed. */
   do: "remove" | "shrink";
   why: string;
+  /** Its time when the plan was made (a view, a converted picture): used since, it stays. */
+  mtime?: number;
+}
+
+/** What one tidy by itself may take (LIMITS.shrink): logs made smaller, and the time spent removing. */
+export interface TidyBudget {
+  bytes: number;
+  ms: number;
+  removeMs?: number;
 }
 
 export interface TidyPlan {
@@ -267,15 +287,24 @@ export function tidyPlan(tree: Tree, at = Date.now()): TidyPlan {
     if ((s && goneSessions.has(s)) || at - e.mtime > LIMITS.logs.days * DAY) items.push({ kind: "briefs", path: e.rel, bytes: e.bytes, do: "remove", why: "a closed session's brief" });
   }
 
-  // views of the scans: made again whenever needed — never while somebody is at work (an agent may have one open)
-  if (!atWork) {
+  // views of the scans: made again whenever needed — while somebody is at work only those unused for hours (an agent may
+  // have one open), and only beyond a larger limit
+  const inUse = (e: Entry) => atWork && at - e.mtime <= LIMITS.atWork.unused;
+  {
     const views = entries(root, "views").filter((e) => /\.(jpe?g|png)$/i.test(e.rel)).sort((a, b) => b.mtime - a.mtime);
+    const limit = atWork ? LIMITS.atWork.bytes : LIMITS.views.bytes;
+    const go: TidyItem[] = [];
     let bytes = 0;
     for (const e of views) {
-      const old = at - e.mtime > LIMITS.views.days * DAY;
-      if (old || bytes + e.bytes > LIMITS.views.bytes) items.push({ kind: "views", path: e.rel, bytes: e.bytes, do: "remove", why: old ? `a view not looked at for ${LIMITS.views.days} days (made again when needed)` : `beyond ${LIMITS.views.bytes / MB} MB of views` });
+      const old = !atWork && at - e.mtime > LIMITS.views.days * DAY;
+      if (!inUse(e) && (old || bytes + e.bytes > limit)) go.push({ kind: "views", path: e.rel, bytes: e.bytes, do: "remove", why: old ? `a view not looked at for ${LIMITS.views.days} days (made again when needed)` : `beyond ${limit / MB} MB of views`, mtime: e.mtime });
       else bytes += e.bytes;
     }
+    // the longest unused first: a tidy cut short by its time leaves the newer ones
+    items.push(...go.reverse());
+  }
+  // what the agents at work append to is shortened only while nobody is
+  if (!atWork) {
     const journal = entries(root, "views").find((e) => path.basename(e.rel) === "views.jsonl");
     if (journal && journal.bytes > LIMITS.views.journal) items.push({ kind: "views", path: journal.rel, bytes: journal.bytes - LIMITS.views.journal / 2, do: "shrink", why: "the record of views looked at: its newest part kept" });
 
@@ -320,14 +349,14 @@ export function tidyPlan(tree: Tree, at = Date.now()): TidyPlan {
     }
   }
 
-  // the pictures converted for reading (a folder per document): made again when needed — never while somebody is at
-  // work (a reader may be at one)
-  if (!atWork) {
+  // the pictures converted for reading (a folder per document): made again when needed — while somebody is at work never
+  // one used within hours (strom reads them and makes views of them: no agent opens one itself)
+  {
     const conv = entries(root, "converted", true).sort((a, b) => b.mtime - a.mtime);
     let bytes = 0;
     for (const e of conv) {
       const old = at - e.mtime > LIMITS.converted.days * DAY;
-      if (old || bytes + e.bytes > LIMITS.converted.bytes) items.push({ kind: "converted", path: e.rel, bytes: e.bytes, do: "remove", why: old ? `converted for reading, not used for ${LIMITS.converted.days} days (made again when needed)` : `beyond ${LIMITS.converted.bytes / MB} MB converted for reading` });
+      if (!inUse(e) && (old || bytes + e.bytes > LIMITS.converted.bytes)) items.push({ kind: "converted", path: e.rel, bytes: e.bytes, do: "remove", why: old ? `converted for reading, not used for ${LIMITS.converted.days} days (made again when needed)` : `beyond ${LIMITS.converted.bytes / MB} MB converted for reading`, mtime: e.mtime });
       else bytes += e.bytes;
     }
   }
@@ -558,7 +587,7 @@ function safe(root: string, item: TidyItem): string | undefined {
 }
 
 /** The plan carried out; what went is logged in .strom/tidy.log. What fails is left as it is. */
-export function tidy(tree: Tree, plan: TidyPlan, how: "person" | "auto", budget: { bytes: number; ms: number } = LIMITS.shrink, summed = false): { removed: number; shrunk: number; freed: number; left: number } {
+export function tidy(tree: Tree, plan: TidyPlan, how: "person" | "auto", budget: TidyBudget = LIMITS.shrink, summed = false): { removed: number; shrunk: number; freed: number; left: number } {
   let removed = 0;
   let shrunk = 0;
   let freed = 0;
@@ -576,12 +605,28 @@ export function tidy(tree: Tree, plan: TidyPlan, how: "person" | "auto", budget:
   // by itself: the logs made smaller within its budget, the newest first (the plan's order), the rest next time — its
   // time from here on: the summary above never takes it from the logs
   const started = Date.now();
+  // the time spent removing alone, apart from the logs': tens of thousands of views never hold up a session's end
+  const removeMs = budget.removeMs ?? LIMITS.shrink.removeMs;
+  let removing = 0;
   for (const item of plan.items) {
+    if (item.do === "remove" && how === "auto" && removing >= removeMs) {
+      left++;
+      continue;
+    }
+    const began = performance.now();
     const abs = safe(tree.root, item);
     if (!abs) continue;
     try {
       if (item.do === "remove") {
-        fs.rmSync(abs, { recursive: item.kind === "fetch" || item.kind === "converted" || item.kind === "sorts", force: true });
+        // used since the plan was made: it stays
+        if (item.mtime !== undefined && fs.statSync(abs).mtimeMs !== item.mtime) continue;
+        let gone = abs;
+        if (item.kind === "converted") {
+          // out of its place in one step: never a folder with half of its pages found by a reader
+          gone = path.join(path.dirname(abs), `.gone-${process.pid}-${path.basename(abs)}`);
+          fs.renameSync(abs, gone);
+        }
+        fs.rmSync(gone, { recursive: item.kind === "fetch" || item.kind === "converted" || item.kind === "sorts", force: true });
         removed++;
         freed += item.bytes;
       } else if (item.kind === "logs") {
@@ -617,10 +662,12 @@ export function tidy(tree: Tree, plan: TidyPlan, how: "person" | "auto", budget:
       }
     } catch {
       // left as it is: tried again next time
+    } finally {
+      if (item.do === "remove") removing += performance.now() - began;
     }
   }
   if (removed || shrunk) {
-    const line = `${new Date().toISOString()} ${how === "person" ? "strom tidy" : "kept in order"}: ${removed} removed, ${shrunk} shrunk, ${(freed / MB).toFixed(1)} MB freed${left ? `, ${left} logs left for next time` : ""}\n`;
+    const line = `${new Date().toISOString()} ${how === "person" ? "strom tidy" : "kept in order"}: ${removed} removed, ${shrunk} shrunk, ${(freed / MB).toFixed(1)} MB freed${left ? `, ${left} left for next time` : ""}\n`;
     try {
       fs.appendFileSync(path.join(tree.root, ".strom", "tidy.log"), line);
     } catch {
@@ -647,13 +694,14 @@ export const UNASKED = ["views", "fetch", "converted", "thumbs", "briefs"] as co
  * Kept in order by itself (after a session, by the bridge once a day): in every tree what strom makes again (UNASKED)
  * and a closed log made smaller (never removed); all the rest only in a tree the person tidied once (or made by a strom
  * that tidies, or with nothing to tidy at its first look) — nothing else of what an older strom left goes unasked.
- * The logs within a budget each time (LIMITS.shrink: neither a session's end nor the bridge stands for minutes).
- * Never fails.
+ * All of it within a budget each time (LIMITS.shrink: neither a session's end nor the bridge stands for minutes), and
+ * by one at a time: where another session's end or the bridge is at it now, nothing is done twice. Never fails.
  */
-export function autoTidy(tree: Tree, budget: { bytes: number; ms: number } = LIMITS.shrink): void {
+export function autoTidy(tree: Tree, budget: TidyBudget = LIMITS.shrink): void {
   slowTidyOfTest(tree.env);
   // the history too: packed in the background when it has grown (nothing of the research removed: core/history.ts)
   if (!tree.dryRun) compactSoon(tree.root, tree.env);
+  let release: (() => void) | undefined;
   try {
     if (tree.dryRun) return;
     // the reading of scans summed up after each session and once a day (core/readstats.ts): free, local — and what only
@@ -666,6 +714,8 @@ export function autoTidy(tree: Tree, budget: { bytes: number; ms: number } = LIM
     } catch {
       // a summary is no reason to fail
     }
+    // another at it now: it throws, and the order is that one's
+    release = acquireLock(path.join(tree.root, ".strom", "tidy.lock"), { owner: "keeping order", waitMs: 0, machine: true });
     const plan = tidyPlan(tree);
     if (tidyOn(tree.root)) {
       tidy(tree, plan, "auto", budget, summed);
@@ -681,6 +731,7 @@ export function autoTidy(tree: Tree, budget: { bytes: number; ms: number } = LIM
   } catch {
     // order is never a reason to fail
   } finally {
+    release?.();
     if (!tree.dryRun) tidyComputer(tree);
   }
 }

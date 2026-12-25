@@ -18,6 +18,7 @@ import { readerSettings, readerStall } from "../core/reader.ts";
 import { readerLimit } from "../core/readstats.ts";
 import { RUNNERS } from "../runners/index.ts";
 import { permissionPath } from "../agents/files.ts";
+import { freshViews } from "../core/views.ts";
 import { viewSizesFor } from "../core/viewsizes.ts";
 import type { Tree } from "../core/tree.ts";
 import type { Settings } from "../core/config.ts";
@@ -524,6 +525,7 @@ export function readers(ctx: Context, tree: Tree, shared: string, kind: string, 
     }
   };
   const readIn = async (name: string, views: string[], title: string, prompt: (report: string) => string, more: ReadMore = {}) => {
+    freshViews(views);
     const report = path.join(reportsDir, `${stem}-${name}.md`);
     const own = readerRoomDir(ctx.env, shared, tree.root, `${stem}-${name}`);
     // the reader writes its draft in its own room, never into the research an agent's sandbox writes (a link there
