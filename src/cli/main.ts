@@ -3,6 +3,7 @@
 
 import { queueVerify, settleVerify } from "../core/verify.ts";
 import { settleNameStatus } from "../core/namestatusfix.ts";
+import { settleEventWords } from "../core/eventwords.ts";
 import fs from "node:fs";
 import { takeOverConnectors } from "../core/terms.ts";
 import { agentInAncestry, ancestryUnread, notePersonFolder } from "../core/trust.ts";
@@ -522,6 +523,12 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
           settleVerify(Tree.open(k.root, env));
         } catch {
           // another computer's seal, a tree at work: its bridge's start queues them
+        }
+        // …and the words of an event with a name go to the Strom app in its note: said once
+        try {
+          settleEventWords(Tree.open(k.root, env));
+        } catch {
+          // another computer's seal, a tree at work: its bridge's start says it
         }
         // …and how sure a name is: the names a record of the research's names made probable once (spec 066 P5)
         try {

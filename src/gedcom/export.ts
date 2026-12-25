@@ -1264,7 +1264,11 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
     else if (opts.ids && e.confirmed && /^\d{4}-\d{2}-\d{2}/.test(e.confirmed.at)) w.line(2, "_STROM_CONFIRMED", e.confirmed.at.slice(0, 10));
     // the value of an event of its own that is only its name again (1 EVEN Census) says nothing beside the census
     // (an event with a name has its words here, as the app reads them; without one they are on its line already)
-    if (!VALUE_TAGS.has(tag) && e.value && (tag !== "EVEN" || (typeLabel && foldText(e.value) !== foldText(typeLabel))) && !(asCensus && kindOfLabel(e.value) === "CENS")) noteParts.push(e.value);
+    if (!VALUE_TAGS.has(tag) && e.value && (tag !== "EVEN" || (typeLabel && foldText(e.value) !== foldText(typeLabel))) && !(asCensus && kindOfLabel(e.value) === "CENS")) {
+      noteParts.push(e.value);
+      // in memory (strom sync's snapshot): which lines of the note are the event's words
+      if (opts.ids && (tag === "EVEN" || tag === "MILI")) w.text(2, "_WORDS", e.value);
+    }
     // The ages for a Strom older than STROM_READS_TAGS (or with no AGE form), the words of the record always.
     if (!shared && (repeat || ageUntagged) && ageNotes.length) noteParts.push(`${L("age")}: ${ageNotes.join(", ")}`);
     if (!strict) noteParts.push(...quotesOnce(cites.map((c) => c.quote)).map((q) => `${L("quote")}: „${q}“`));

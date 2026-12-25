@@ -1439,6 +1439,7 @@ import { claudeLoginSeen, type LoginSeen } from "./claudedir.ts";
 import { factIn, factNow, settleVerify, verifyCounts } from "./verify.ts";
 import { settleAppEdits } from "./appeditfix.ts";
 import { settleNameStatus } from "./namestatusfix.ts";
+import { settleEventWords } from "./eventwords.ts";
 import { appAsksMissing, appDecidesClaims, appDecidesHere, appShowsMove, appShowsPictureKind } from "./stromapp.ts";
 import { browserState, treeBrowserArchives } from "./browserhelp.ts";
 import { browserFix, hideBrowserFix } from "./browserfix.ts";
@@ -4950,6 +4951,12 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     if (done) noteLive(root, `facts to verify against their originals: ${counted(done.facts, "fact")} of ${counted(done.people, "person", "people")} queued`);
   } catch (e) {
     noteLive(root, `the facts to verify against their originals not queued now: ${errorText(e)}`);
+  }
+  // the words of an event with a name go to the Strom app in the event's note: said once, before the app is given the file
+  try {
+    settleEventWords(Tree.open(root, env));
+  } catch (e) {
+    noteLive(root, `that the words of events go to the Strom app not said now: ${errorText(e)}`);
   }
   // how sure a name is: the names a record of the research's names made probable once (spec 066 P5)
   try {
