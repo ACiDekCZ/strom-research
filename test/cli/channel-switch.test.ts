@@ -329,7 +329,9 @@ test("stable → beta → stable on an isolated installation: each switch backed
     // d) the beta raised the schema (as a migration would)
     const file = path.join(tree, "strom.json");
     fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, "utf8")), schema: SCHEMA_VERSION + 1, migratedWith: BETA }, null, 2) + "\n");
-    spawnSync("git", ["commit", "-qam", "Data brought to the next schema"], { cwd: tree });
+    // no upkeep of git's own after it: its lock (.git/objects/maintenance.lock) came and went between the two states
+    // compared (found 2026-12-25: CI run 51694687946)
+    spawnSync("git", ["-c", "maintenance.auto=false", "-c", "gc.auto=0", "commit", "-qam", "Data brought to the next schema"], { cwd: tree });
     const before = treeHashes(tree);
     const d1 = inst.switchTo("stable");
     assert.equal(d1.json.bridges, 1, "the bridge started again with the stable");
