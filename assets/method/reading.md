@@ -20,8 +20,8 @@ once: after about 30 views write down what you found before you open more, and
 never open again a view cleared from your context — your notes hold it.
 
 - **Look only through views**: `strom media view B0001:57` (record set and
-  image number) makes a file in `.strom/views/` — open that file (gone after
-  hours unused: the same command makes it again). Whole images
+  image number) makes a file in `.strom/views/` — open that file (gone: run it
+  again). Whole images
   (and `--grid`) come reduced: for finding the entry, never for reading it.
   **Transcribe only from a crop** at full resolution (`--crop`, or `--half`
   where the entry fills the page). A whole view unclear, or the entry not where

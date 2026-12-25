@@ -18,6 +18,7 @@ import { now, type Tree } from "./tree.ts";
 import { crop, fileToShown, grid, resize, rotate, shownBoxToFile, shownToFile, stretch, toGrey, turnsAcross, upright, type RawImage } from "../image/image.ts";
 import { decodeImage, encodeImage, exifOrientation, exifOrientationOf, formatOf, ImageFormatError, imageSize } from "../image/index.ts";
 import { readableFile } from "./readable.ts";
+import { ofFolder } from "./remembered.ts";
 import { knownOrient, rememberOrient } from "./orients.ts";
 import { findImage, mediaMime } from "./media.ts";
 import type { Media, Region } from "./model.ts";
@@ -204,7 +205,7 @@ function touch(file: string): boolean {
 }
 
 /** The views this process made, how each is made again (freshViews): what was asked, never the picture. */
-const made = new Map<string, () => void>();
+const made = ofFolder(new Map<string, () => void>());
 
 /**
  * Views about to be opened by a reader that may have waited hours for its turn (a long strom read, the readers' slots):
