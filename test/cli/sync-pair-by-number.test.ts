@@ -46,7 +46,7 @@ async function world(same = false, kept = false): Promise<{ w: World; who: Who[]
     }
   if (kept) {
     await w.ok(["person", "add", "Matěj /Lhotecký/", "--sex", "M"], PERSON);
-    for (const [kind, a] of KINDS) await w.ok(["event", "add", no(who.length + 1, "P"), kind, "--date", "1855", ...a], PERSON);
+    for (const [i, [kind, a]] of KINDS.entries()) await w.ok(["event", "add", no(who.length + 1, "P"), kind, "--date", `${1870 + i}`, ...a], PERSON);
   }
   return { w, who };
 }
