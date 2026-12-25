@@ -12,19 +12,20 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 - **Änderungen aus der Strom-App:** Eine in der App vorgenommene Änderung gilt sofort, auch wenn ein Eintrag die
   Angabe belegt; die frühere Angabe bleibt mit ihrer Quelle aufbewahrt und lässt sich zurückholen. Eine Frage bleibt
   dort, wo die Forschung die Angabe inzwischen geändert hat (nach `strom config set sync.edits user` gilt die Änderung
-  auch dort), und bei einer gelöschten Angabe, die ein Eintrag belegt. Ältere Fragen, die heute mit Sicherheit nicht
-  mehr entstünden, schließen sich beim ersten Start nach einer Sicherung von selbst; `strom fixes undo app-edits` holt
-  sie zurück. Fehlen in der Datei der App auf einmal über zehn Personen und über ein Zehntel des Stammbaums, gibt es
-  eine Frage zu allen: alle behalten oder einzeln durchgehen; vor der Antwort wird nichts entfernt, und die Antwort
-  lässt sich zurücknehmen (`strom sync missing`). Eine fehlende Person führt nicht mehr zu Fragen nach den Eltern
-  ihrer Kinder. Listen von Häusern und Dateien aus der App bewahrt die Forschung auf und gibt sie unverändert zurück;
-  `strom list` zeigt, was darauf steht, bearbeitet werden sie nur in der App. Das Senden scheitert nicht mehr, wenn
-  eine Frage zu einer gelöschten Angabe wartet und deren Person in der App inzwischen mit einer anderen
-  zusammengeführt oder gelöscht wurde. Beim Zusammenführen bleibt die Quelle einer Angabe, die beide Personen haben,
-  bei ihr; Rückgängig nimmt nur weg, was das Zusammenführen brachte, und auch eine gelöschte und wiederhergestellte
-  Liste kommt zurück. Eine Angabe, die gelöscht wird, während ihre Bearbeitung noch auf Antwort wartet, ergibt eine
-  Frage statt zwei, und die Frage zum Haus einer Angabe schließt sich selbst, wenn die App wieder den Wert der
-  Forschung hat.
+  auch dort), und bei einer gelöschten Angabe, die ein Eintrag belegt. Eine Angabe, die die App nur in anderer Form
+  schreibt, gilt nicht als Änderung; wo sich nicht erkennen lässt, ob ein Teil einer Angabe entfernt wurde, bleibt
+  eine Frage. Ältere Fragen, die heute mit Sicherheit nicht mehr entstünden, schließen sich beim ersten Start nach
+  einer Sicherung von selbst; `strom fixes undo app-edits` holt sie zurück. Fehlen in der Datei der App auf einmal
+  über zehn Personen und über ein Zehntel des Stammbaums, gibt es eine Frage zu allen: alle behalten oder einzeln
+  durchgehen; vor der Antwort wird nichts entfernt, und die Antwort lässt sich zurücknehmen (`strom sync missing`).
+  Eine fehlende Person führt nicht mehr zu Fragen nach den Eltern ihrer Kinder. Listen von Häusern und Dateien aus der
+  App bewahrt die Forschung auf und gibt sie unverändert zurück; `strom list` zeigt, was darauf steht, bearbeitet
+  werden sie nur in der App. Das Senden scheitert nicht mehr, wenn eine Frage zu einer gelöschten Angabe wartet und
+  deren Person in der App inzwischen mit einer anderen zusammengeführt oder gelöscht wurde. Beim Zusammenführen bleibt
+  die Quelle einer Angabe, die beide Personen haben, bei ihr; Rückgängig nimmt nur weg, was das Zusammenführen
+  brachte, und auch eine gelöschte und wiederhergestellte Liste kommt zurück. Eine Angabe, die gelöscht wird, während
+  ihre Bearbeitung noch auf Antwort wartet, ergibt eine Frage statt zwei, und die Frage zum Haus einer Angabe schließt
+  sich selbst, wenn die App wieder den Wert der Forschung hat.
 - **Lebende sind auch in den Texten der Verstorbenen geschützt:** In einer GEDCOM-Datei zum Weitergeben (`strom export
   gedcom --living`) schreiben Notizen, Geschichten, Zeugen und Quellen sie genauso wie ihr eigener Datensatz; bisher
   blieben dort die vollen Namen stehen.

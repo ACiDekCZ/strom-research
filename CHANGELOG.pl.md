@@ -12,17 +12,18 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 - **Zmiany z aplikacji Strom:** zmiana wprowadzona w aplikacji obowiązuje od razu, nawet gdy fakt potwierdza zapis;
   poprzednia wartość zostaje odłożona razem ze źródłem i można ją przywrócić. Pytanie zostaje tam, gdzie badanie w
   międzyczasie zmieniło fakt (po `strom config set sync.edits user` zmiana obowiązuje także tam), oraz przy usuniętym
-  fakcie, który potwierdza zapis. Starsze pytania, które dziś na pewno by nie powstały, zamykają się same przy
-  pierwszym uruchomieniu po kopii zapasowej; przywraca je `strom fixes undo app-edits`. Gdy w pliku z aplikacji
-  brakuje naraz ponad dziesięciu osób i ponad jednej dziesiątej drzewa, pojawia się jedno pytanie o wszystkie:
-  zostawić wszystkie albo przejrzeć pojedynczo; przed odpowiedzią nic nie znika, a odpowiedź można cofnąć (`strom sync
-  missing`). Brakująca osoba nie wywołuje już pytań o rodziców swoich dzieci. Listy domów i plików z aplikacji badanie
-  przechowuje i oddaje bez zmian; `strom list` pokazuje, co na nich jest, a edytuje się je tylko w aplikacji.
-  Wysyłanie nie kończy się już błędem, gdy czeka pytanie o usunięty fakt, a jego osobę w międzyczasie połączono w
-  aplikacji z inną lub usunięto. Przy łączeniu osób źródło faktu, który mają obie, przy nim zostaje; cofnięcie zabiera
-  tylko to, co dało połączenie, a lista usunięta i przywrócona też wraca. Fakt usunięty, gdy jego zmiana jeszcze czeka
-  na odpowiedź, daje jedno pytanie zamiast dwóch, a pytanie o dom przy fakcie zamyka się samo, gdy aplikacja ma znowu
-  wartość z badania.
+  fakcie, który potwierdza zapis. Fakt, który aplikacja tylko zapisuje w innej postaci, nie jest traktowany jako
+  zmiana; gdzie nie da się rozpoznać, czy część faktu usunięto, zostaje pytanie. Starsze pytania, które dziś na pewno
+  by nie powstały, zamykają się same przy pierwszym uruchomieniu po kopii zapasowej; przywraca je `strom fixes undo
+  app-edits`. Gdy w pliku z aplikacji brakuje naraz ponad dziesięciu osób i ponad jednej dziesiątej drzewa, pojawia
+  się jedno pytanie o wszystkie: zostawić wszystkie albo przejrzeć pojedynczo; przed odpowiedzią nic nie znika, a
+  odpowiedź można cofnąć (`strom sync missing`). Brakująca osoba nie wywołuje już pytań o rodziców swoich dzieci.
+  Listy domów i plików z aplikacji badanie przechowuje i oddaje bez zmian; `strom list` pokazuje, co na nich jest, a
+  edytuje się je tylko w aplikacji. Wysyłanie nie kończy się już błędem, gdy czeka pytanie o usunięty fakt, a jego
+  osobę w międzyczasie połączono w aplikacji z inną lub usunięto. Przy łączeniu osób źródło faktu, który mają obie,
+  przy nim zostaje; cofnięcie zabiera tylko to, co dało połączenie, a lista usunięta i przywrócona też wraca. Fakt
+  usunięty, gdy jego zmiana jeszcze czeka na odpowiedź, daje jedno pytanie zamiast dwóch, a pytanie o dom przy fakcie
+  zamyka się samo, gdy aplikacja ma znowu wartość z badania.
 - **Ochrona osób żyjących działa także w tekstach o zmarłych:** w pliku GEDCOM do udostępnienia (`strom export gedcom
   --living`) notatki, historie, świadkowie i źródła zapisują je tak samo jak ich własny rekord; dotąd zostawały tam
   pełne imiona i nazwiska.

@@ -11,16 +11,17 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 - **Úpravy z aplikace Strom:** úprava provedená v aplikaci platí hned, i když údaj dokládá záznam; původní údaj
   zůstává odložený s pramenem a jde vrátit. Otázka zůstává tam, kde výzkum údaj mezitím změnil (po `strom config set
-  sync.edits user` platí úprava i tam), a u smazaného údaje, který dokládá záznam. Starší otázky, které by dnes s
-  jistotou nevznikly, se při prvním spuštění po záloze samy uzavřou; vrátí je `strom fixes undo app-edits`. Chybí-li v
-  souboru z aplikace naráz přes deset osob a přes desetinu stromu, položí se jedna otázka na všechny: nechat všechny,
-  nebo projít jednotlivě; do odpovědi se nic neodebere a odpověď jde vrátit (`strom sync missing`). Chybějící osoba už
-  nevyvolá otázky na rodiče svých dětí. Seznamy domů a souborů výzkum z aplikace uchová a vrátí beze změny; `strom
-  list` ukáže, co na nich je, upravují se jen v aplikaci. Odeslání už neskončí chybou, když čeká otázka na smazaný
-  údaj a jeho osoba se mezitím v aplikaci spojila s jinou nebo smazala. Při spojení osob zůstane u údaje pramen, který
-  mají obě; Zpět odebere jen to, co přidalo spojení, a vrátí se i smazaný a obnovený seznam. Údaj smazaný ve chvíli,
-  kdy jeho úprava ještě čeká na odpověď, dá jednu otázku místo dvou, a otázka na dům údaje se sama uzavře, když má
-  aplikace zase hodnotu výzkumu.
+  sync.edits user` platí úprava i tam), a u smazaného údaje, který dokládá záznam. Údaj, který aplikace jen zapíše v
+  jiném tvaru, se nebere jako úprava; kde nejde poznat, zda byla část údaje odebrána, zůstává otázka. Starší otázky,
+  které by dnes s jistotou nevznikly, se při prvním spuštění po záloze samy uzavřou; vrátí je `strom fixes undo
+  app-edits`. Chybí-li v souboru z aplikace naráz přes deset osob a přes desetinu stromu, položí se jedna otázka na
+  všechny: nechat všechny, nebo projít jednotlivě; do odpovědi se nic neodebere a odpověď jde vrátit (`strom sync
+  missing`). Chybějící osoba už nevyvolá otázky na rodiče svých dětí. Seznamy domů a souborů výzkum z aplikace uchová
+  a vrátí beze změny; `strom list` ukáže, co na nich je, upravují se jen v aplikaci. Odeslání už neskončí chybou, když
+  čeká otázka na smazaný údaj a jeho osoba se mezitím v aplikaci spojila s jinou nebo smazala. Při spojení osob
+  zůstane u údaje pramen, který mají obě; Zpět odebere jen to, co přidalo spojení, a vrátí se i smazaný a obnovený
+  seznam. Údaj smazaný ve chvíli, kdy jeho úprava ještě čeká na odpověď, dá jednu otázku místo dvou, a otázka na dům
+  údaje se sama uzavře, když má aplikace zase hodnotu výzkumu.
 - **Ochrana žijících platí i v textech zemřelých:** poznámky, příběhy, svědci a prameny je v souboru GEDCOM ven
   (`strom export gedcom --living`) píší stejně jako jejich záznam; dosud v nich zůstávala celá jména.
 - **Úkoly k přehodnocení rozhoduje agent:** když změna ve stromu mohla úkolu vzít smysl, agent ho teď sám ponechá,

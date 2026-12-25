@@ -11,17 +11,19 @@ The changes of each version in short. The full notes and the install lines are o
 
 - **Edits from the Strom app:** an edit made in the app holds at once, even where a record gives the fact; the value
   before is kept aside with its source and can be put back. A question stays where the research has changed the fact
-  since (`strom config set sync.edits user`: the edit holds there too) and for a deleted fact a record gives. Older
-  questions that would certainly not be asked today close by themselves at the first start, after a backup; `strom
-  fixes undo app-edits` brings them back. When over ten people and over a tenth of the tree are missing from the app's
-  file at once, one question asks about all of them: keep them all, or go through them one by one; nothing is taken
-  away before the answer, and the answer can be undone (`strom sync missing`). A person missing no longer brings
-  questions about the parents of their children. The app's lists of houses and files are kept by the research and
-  given back unchanged; `strom list` shows what is on them, and they are edited in the app only. A send no longer
-  fails when a question about a deleted fact waits and its person was meanwhile joined into another in the app, or
-  deleted. When people are joined, a source of a fact both have stays with it; Undo takes away only what the joining
-  gave, and a deleted list put back comes back too. A fact deleted while its edit still waits for an answer gives one
-  question, not two, and a question about a fact's house closes itself when the app has the research's value again.
+  since (`strom config set sync.edits user`: the edit holds there too) and for a deleted fact a record gives. A fact
+  the app only writes in another shape is not taken for an edit; where nobody can tell whether a part of a fact was
+  taken off, a question stays. Older questions that would certainly not be asked today close by themselves at the
+  first start, after a backup; `strom fixes undo app-edits` brings them back. When over ten people and over a tenth of
+  the tree are missing from the app's file at once, one question asks about all of them: keep them all, or go through
+  them one by one; nothing is taken away before the answer, and the answer can be undone (`strom sync missing`). A
+  person missing no longer brings questions about the parents of their children. The app's lists of houses and files
+  are kept by the research and given back unchanged; `strom list` shows what is on them, and they are edited in the
+  app only. A send no longer fails when a question about a deleted fact waits and its person was meanwhile joined into
+  another in the app, or deleted. When people are joined, a source of a fact both have stays with it; Undo takes away
+  only what the joining gave, and a deleted list put back comes back too. A fact deleted while its edit still waits
+  for an answer gives one question, not two, and a question about a fact's house closes itself when the app has the
+  research's value again.
 - **The living protected in the texts of the dead too:** in a GEDCOM file made to be shared (`strom export gedcom
   --living`), notes, stories, witnesses and sources write the living the same way as their own record does; until now
   their full names stayed there.
