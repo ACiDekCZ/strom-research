@@ -7766,13 +7766,17 @@ function sendsSince(tree: Tree, incoming: Snapshot, max: number): string[] {
 
 /** The same sends, each with the input it is (I…). */
 function sendsAfter(tree: Tree, incoming: Snapshot, max: number): { commit: string; input: string }[] {
-  const head = incoming.head!;
   if (!incoming.appTree) return [];
-  const written = new Set(receivedAll(tree.root).filter((r) => r.tree === incoming.appTree && r.state === "written" && r.input).map((r) => r.input!));
+  return sendsWritten(tree, incoming.head!, (r) => r.tree === incoming.appTree, max) ?? [];
+}
+
+/** These sends the research wrote since a commit of it, the oldest first; none where it does not know the commit. */
+function sendsWritten(tree: Tree, head: string, of: (r: Received) => boolean, max: number): { commit: string; input: string }[] | undefined {
+  const written = new Set(receivedAll(tree.root).filter((r) => r.state === "written" && r.input && of(r)).map((r) => r.input!));
   if (!written.size) return [];
   // the commits since it that brought each input (one send, one commit), the newest first
   const r = git.runGit(tree.root, ["log", "--diff-filter=A", "--name-only", "--format=%x1e%H", `${head}..HEAD`, "--", "data/inputs"]);
-  if (r.status !== 0) return [];
+  if (r.status !== 0) return undefined;
   const out: { commit: string; input: string }[] = [];
   for (const entry of r.stdout.split("\x1e").slice(1)) {
     const [commit, ...files] = entry.trim().split("\n");
@@ -9965,6 +9969,20 @@ export function appItemsHeld(tree: Tree, snap: Snapshot): Map<string, string> | 
   if (!snap.standsOn || snap.standsOn === "unsure") return undefined;
   const items = sinceBase(tree, { ...snap, since: snap.standsOn })?.appRecords?.items;
   return items ? new Map(items.map((x) => [`${x.kind}:${x.id}`, x.upd])) : undefined;
+}
+
+/**
+ * Whether nothing the app sent could know what is on its automatic lists better than this file (spec 202: such a list
+ * comes with the time it had, whatever is on it now): not a send that came again, nor one of a window that stands on an
+ * earlier send, nor one a later send came after; and since the research it was given (_STROM_HEAD) no other device's
+ * send was written — for a file given by hand, no send at all. In doubt no: what is kept stays until the app's next send.
+ */
+export function appSendNewest(tree: Tree, snap: Snapshot, file: string): boolean {
+  if (snap.again || !snap.head || !/^[0-9a-f]{7,64}$/iu.test(snap.head)) return false;
+  if (snap.standsOn && snap.standsOn !== snap.since) return false;
+  const own = receivedOf(tree.root, file);
+  if (own && receivedAll(tree.root).some((r) => r.intake > own.intake && (r.state === "written" || r.state === "nothing"))) return false;
+  return sendsWritten(tree, snap.head, (r) => !own || r.tree !== snap.appTree, 1)?.length === 0;
 }
 
 /**

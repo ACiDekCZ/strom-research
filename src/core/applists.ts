@@ -29,7 +29,7 @@
 
 import crypto from "node:crypto";
 import { UsageError } from "./errors.ts";
-import { APP_DATA_MAX, APP_LISTS_FILE, APP_LISTS_MAX, LIST_NEVER_SEEN, listOf, readAppLists, type AppItem, type ListOf } from "./apprecords.ts";
+import { APP_DATA_MAX, APP_LISTS_FILE, APP_LISTS_MAX, autoOf, LIST_NEVER_SEEN, listOf, readAppLists, type AppItem, type ListOf } from "./apprecords.ts";
 import { stringifyCanonical } from "./json.ts";
 import { LIST_ORIGIN, type Input, type Person, type Session, type Source, type Task } from "./model.ts";
 
@@ -118,14 +118,6 @@ function refPerson(tree: Tree, v: unknown): string | undefined {
 }
 
 const ids = (tree: Tree, v: unknown): string[] => [...new Set((Array.isArray(v) ? v : []).map((x) => refPerson(tree, x)).filter((x): x is string => !!x))];
-
-/** Whether the list keeps itself up to date (its people come from its rule). */
-function autoOf(d: Record<string, unknown>): boolean {
-  if (d.builtin !== undefined) return true;
-  if (d.dynamic === true) return true;
-  const custom = isObj(d.custom) ? d.custom : isObj(d.customUnknown) ? d.customUnknown : undefined;
-  return custom?.auto === true;
-}
 
 /** A kept list as strom reads it (a deletion or one without its JSON: none). */
 export function viewOf(tree: Tree, it: AppItem): ListView | undefined {
