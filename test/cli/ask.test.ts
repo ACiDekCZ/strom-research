@@ -69,7 +69,8 @@ test("strom ask: the agent started as Strom's help — the first message, the co
     assert.equal(args[0], "STROM_HELP=1");
     const line = args.join(" ");
     assert.match(line, /--disallowedTools Edit,Write,NotebookEdit/u);
-    assert.match(line, /--add-dir \//u);
+    assert.match(line, /--allowedTools Read\(\/\/[^)]+\/\*\*\)/u, "strom's code to read");
+    assert.doesNotMatch(line, /--add-dir/u, "never one more folder to work in: Claude Code asks whether it is trusted");
     assert.doesNotMatch(line, /--chrome|--dangerously-skip-permissions|bypassPermissions/u, "no browser, never full permissions");
     assert.match(line, /strom guide ask/u);
     assert.match(line, /3\.34\.1/u);
