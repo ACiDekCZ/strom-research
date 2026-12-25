@@ -11,6 +11,7 @@ import { execFileSync } from "node:child_process";
 import { World, hasGit } from "../helpers.ts";
 
 const opts = { skip: !hasGit };
+const AGENT = { env: { CLAUDECODE: "1" } };
 
 const ged = (lines: string[]) => [...lines, "0 TRLR", ""].join("\n");
 const head0 = ["0 HEAD", "1 SOUR STROM", "1 GEDC", "2 VERS 5.5.1", "1 CHAR UTF-8"];
@@ -98,9 +99,9 @@ test("a child the research knows as born to other parents, given one parent in t
   const { w, send } = await adopted();
   // the app: Jan the son of Petr alone (another family of Petr's: F3)
   const lines = [...base(), "0 @F1@ FAM", "1 HUSB @I1@", "1 WIFE @I2@", "0 @F2@ FAM", "1 HUSB @I4@", "1 CHIL @I5@", "0 @F3@ FAM", "1 HUSB @I4@", "1 CHIL @I3@"];
-  // said in the person's language
-  assert.match((await w.ok(["sync", send(lines)], { tty: true })).out, /Jan Dvořák \[P0003\]: dítě — Petr Novák \[P0004\] → rozpor k rozhodnutí \(výzkum má jiné rodiče\)/);
-  const r = (await w.ok(["sync", send(lines), "--apply", "--json"])).json;
+  // (by an agent's sync: what the person changed in the app is written, B091) said in the person's language
+  assert.match((await w.ok(["sync", send(lines)], AGENT)).out, /Jan Dvořák \[P0003\]: dítě — Petr Novák \[P0004\] → rozpor k rozhodnutí \(výzkum má jiné rodiče\)/);
+  const r = (await w.ok(["sync", send(lines), "--apply", "--json"], AGENT)).json;
   assert.equal(r.conflicts.length, 1, JSON.stringify(r));
   assert.deepEqual({ person: r.conflicts[0].person, fact: r.conflicts[0].fact }, { person: "P0003", fact: "FAMC" });
   assert.deepEqual(await familiesOf(w), [["F0001", "P0001+P0002", "P0003"], ["F0002", "P0004", "P0005"]], "Jan's birth family kept, no other");

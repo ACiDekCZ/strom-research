@@ -123,7 +123,7 @@ test("a send written at once writes what a sync of the same file writes (a twin 
     const r = await post(`${info.url}/sync`, fs.readFileSync(lhotaEdited(a.ged, path.join(a.w.dir, "z-aplikace.ged")), "utf8"), app);
     assert.equal(r.status, 200, r.body);
     const sent = JSON.parse(r.body);
-    const plain = await b.w.ok(["sync", lhotaEdited(b.ged, path.join(b.w.dir, "z-aplikace.ged")), "--apply", "--json"]);
+    const plain = await b.w.ok(["sync", lhotaEdited(b.ged, path.join(b.w.dir, "z-aplikace.ged")), "--apply", "--json"], { env: { STROM_FOR_APP: "1" } }); // (the person's, as the bridge's are)
     assert.equal(sent.changes, plain.json.changes.length);
     assert.equal(sent.conflicts.length, plain.json.conflicts.length);
     assert.deepEqual(await holds(a.w), await holds(b.w));

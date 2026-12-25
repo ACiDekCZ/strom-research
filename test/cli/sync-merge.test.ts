@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { hasGit } from "../helpers.ts";
-import { PERSON, given, inRecord, on, send, waits } from "./sync-delete-matrix.helpers.ts";
+import { ASKS, PERSON, given, inRecord, on, send, waits } from "./sync-delete-matrix.helpers.ts";
 import { S1, S2, BURI, HOME, world, factsIn, inOne, bare, joined, facts, said, answer, edit } from "./sync-merge.helpers.ts";
 
 const opts = { skip: !hasGit };
@@ -120,16 +120,16 @@ test("a record's fact changed in the app and deleted there before the answer (I4
     const other = edit(text, "P0001", /^1 OCCU/u, (f) => f.replaceAll("kovář", "kolář"));
     const none = edit(text, "P0001", /^1 OCCU/u, () => "");
     const asked = () => waits(w).map((x) => x.claims.map((c: { value: string }) => c.value).join(" > "));
-    let r = await send(w, on(other, start));
+    let r = await send(w, on(other, start), ASKS);
     assert.deepEqual(asked(), ["kovář, 1850 > kolář, 1850"]);
-    r = await send(w, on(none, r.intake));
+    r = await send(w, on(none, r.intake), ASKS);
     assert.deepEqual(asked(), ["kovář, 1850 > "]);
-    r = await send(w, on(other, r.intake));
+    r = await send(w, on(other, r.intake), ASKS);
     assert.deepEqual(asked(), ["kovář, 1850 > kolář, 1850"]);
     r = await send(w, on(text, r.intake));
     assert.deepEqual(asked(), []);
-    r = await send(w, on(other, r.intake));
-    r = await send(w, on(none, r.intake));
+    r = await send(w, on(other, r.intake), ASKS);
+    r = await send(w, on(none, r.intake), ASKS);
     await answer(w, "user");
     assert.deepEqual(facts(w), [], "gone, as the person said last");
     assert.deepEqual(waits(w), []);
@@ -145,8 +145,8 @@ test("the send with such a deletion undone (I4): the question it closed waits ag
     const text = given(w);
     const start = (await send(w, text)).intake;
     const asked = () => waits(w).map((x) => x.claims.map((c: { value: string }) => c.value).join(" > "));
-    let r = await send(w, on(edit(text, "P0001", /^1 OCCU/u, (f) => f.replaceAll("kovář", "kolář")), start));
-    r = await send(w, on(edit(text, "P0001", /^1 OCCU/u, () => ""), r.intake));
+    let r = await send(w, on(edit(text, "P0001", /^1 OCCU/u, (f) => f.replaceAll("kovář", "kolář")), start), ASKS);
+    r = await send(w, on(edit(text, "P0001", /^1 OCCU/u, () => ""), r.intake), ASKS);
     assert.deepEqual(asked(), ["kovář, 1850 > "]);
     await w.ok(["sync", "undo", r.input!, "--reason", "x"], PERSON);
     assert.deepEqual(asked(), ["kovář, 1850 > kolář, 1850"]);
@@ -176,9 +176,9 @@ test("a house changed at a record's fact and taken back in the app: its question
   try {
     const text = given(w);
     const other = edit(text, "P0001", /^1 RESI/u, (f) => f.replace("čp. 14", "čp. 23"));
-    let r = await send(w, on(other, (await send(w, text)).intake));
+    let r = await send(w, on(other, (await send(w, text)).intake), ASKS);
     assert.equal(waits(w).length, 1);
-    r = await send(w, on(other, r.intake));
+    r = await send(w, on(other, r.intake), ASKS);
     assert.equal(waits(w).length, 1, "sent again: it waits");
     await send(w, on(text, r.intake));
     assert.deepEqual([facts(w), waits(w)], [["RESI|1850|14|S0001|"], []]);

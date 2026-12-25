@@ -18,6 +18,8 @@ import type { Conflict } from "../../src/core/model.ts";
 
 export const PERSON = { tty: true };
 const FROM_APP = { env: { STROM_FOR_APP: "1" } };
+/** An agent's sync of the file: a record's fact or a child's parents changed there are asked about (the person's own send writes them, B091). */
+export const ASKS = { env: { CLAUDECODE: "1" } };
 const images = path.join(import.meta.dirname, "..", "fixtures", "images");
 
 export const open = (w: World) => Tree.open(w.cwd, w.env);
@@ -194,9 +196,9 @@ export const on = (t: string, since: string, base: string | undefined = since) =
 let sent = 0;
 export interface Sent { changes: any[]; input?: string; intake: string }
 /** A send of the app, all its files with it, written as the bridge writes it. */
-export async function send(w: World, text: string): Promise<Sent> {
+export async function send(w: World, text: string, as: { env: Record<string, string> } = FROM_APP): Promise<Sent> {
   const r = receiveTree(w.cwd, w.env, asApp(inHead(text, `1 _STROM_SENT s${++sent}`)), { plan: false, mediaApp: true });
-  const out = (await w.ok(["sync", r.file, "--apply", "--json"], FROM_APP)).json;
+  const out = (await w.ok(["sync", r.file, "--apply", "--json"], as)).json;
   const input = receivedAll(w.cwd).find((x) => x.intake === r.intake)?.input;
   return { changes: out.changes ?? [], ...(input ? { input } : {}), intake: r.intake };
 }
@@ -410,6 +412,8 @@ export interface Row {
   olderAsks?: number;
   /** The same after the question was answered as the user's deletion. */
   answeredAsks?: number;
+  /** The person's own is written beside what a record gives (B091): made anew each time, it has another number the second time — all else the same. */
+  anew?: true;
   /** What is not so on purpose: the rules (their names in `broken`), the lines of the state it is about (none: all), why. */
   but?: { rules: RegExp; lines?: RegExp; why: string }[];
 }
@@ -432,9 +436,12 @@ export async function broken(row: Row): Promise<Record<string, unknown>> {
   const say = (rule: string, d: unknown) => {
     if (!meant(rule).some((b) => !b.lines)) out[rule] ??= d;
   };
-  const same = (rule: string, w: World, is: string[]) => {
+  const same = (rule: string, w: World, is: string[], start?: string[]) => {
     const less = (x: string[]) => x.filter((l) => !meant(rule).some((b) => b.lines?.test(l)));
-    const [a, b] = [less(is), less(state(w))];
+    // (`start`: what was there before — a number not of it is only "a new one")
+    const had = new Set(start?.join("\n").match(/(?<!\p{L})[EF]\p{N}{4,}/gu));
+    const unnumbered = (x: string[]) => (row.anew && start ? x.map((l) => l.replace(/(?<!\p{L})([EF])\p{N}{4,}/gu, (id, k) => (had.has(id) ? id : `${k} new`))).sort() : x);
+    const [a, b] = [unnumbered(less(is)), unnumbered(less(state(w)))];
     if (JSON.stringify(a) !== JSON.stringify(b)) say(rule, changed(a, b));
   };
   const none = (rule: string, r: Sent) => {
@@ -462,7 +469,7 @@ export async function broken(row: Row): Promise<Record<string, unknown>> {
         const gone = await send(w, on(row.off(text, n), at));
         quiet(`${turn}sent`, w, asks);
         if (asks) same(`${turn}asked`, w, was);
-        else if (away) same("twice sent", w, away);
+        else if (away) same("twice sent", w, away, was);
         else if (JSON.stringify(state(w)) === JSON.stringify(was)) say("sent", "nothing taken off");
         away ??= state(w);
         if (!asks && !n) {
@@ -473,7 +480,7 @@ export async function broken(row: Row): Promise<Record<string, unknown>> {
         }
         const again = await send(w, on(row.off(text, n), gone.intake));
         none(`${turn}again`, again);
-        same(`${turn}again`, w, away);
+        same(`${turn}again`, w, away, was);
         quiet(`${turn}again`, w, asks);
         const r = await send(w, on(back(text, n), again.intake));
         same(`${turn}back`, w, was);
@@ -661,7 +668,7 @@ export const ROWS: Row[] = [
   { what: "a birth a record gives, its fields emptied", off: emptied("P0001", "BIRT"), asks: 1, answeredAsks: 1 },
   { what: "a wedding a record gives, its fields emptied", off: emptied("F0006", "MARR"), asks: 1, answeredAsks: 1 },
   { what: "a wedding with a witness and a source, its fields emptied", off: emptied("F0001", "MARR"), olderAsks: 1 },
-  { what: "the date of a birth a record gives", off: (t) => inRecord(t, "P0001", (r) => r.replace(/\n2 DATE 1812/u, "")), asks: 1, answeredAsks: 1 },
+  { what: "the date of a birth a record gives", off: (t) => inRecord(t, "P0001", (r) => r.replace(/\n2 DATE 1812/u, "")), olderAsks: 1, anew: true },
   // names, notes, sources
   { what: "another name", off: off("P0001", /^1 NAME Jozef/u) },
   { what: "another name a record gives", off: off("P0001", /^1 NAME Joseph/u), asks: 1 },
@@ -702,7 +709,7 @@ export const ROWS: Row[] = [
   { what: "a child", off: off("F0001", /^1 CHIL @P0004@/u), olderAsks: 1 },
   { what: "a child a record gives", off: off("F0001", /^1 CHIL @P0003@/u), asks: 1, answeredAsks: 1 },
   { what: "the only child: both parents off it", off: off("F0003", /^1 CHIL/u), olderAsks: 1 },
-  { what: "one parent off a child", off: (t) => off("F0001", /^1 CHIL @P0004@/u)(t).replace(/\n(?=0 TRLR)/u, "\n0 @X9@ FAM\n1 WIFE @P0002@\n1 CHIL @P0004@\n"), asks: 1, answeredAsks: 1 },
+  { what: "one parent off a child", off: (t) => off("F0001", /^1 CHIL @P0004@/u)(t).replace(/\n(?=0 TRLR)/u, "\n0 @X9@ FAM\n1 WIFE @P0002@\n1 CHIL @P0004@\n"), olderAsks: 1, anew: true },
   { what: "two children off their parents, the couple with the third", off: (t) => noCouple("F0011")(off("F0011", /^1 CHIL @P0027@/u, /^1 CHIL @P0028@/u)(t)), olderAsks: 2 },
   { what: "all children off their parents, and their partnership", off: withoutRecord("F0011") },
   // people
@@ -733,6 +740,9 @@ export const ROWS: Row[] = [
 
 /** What each deletion takes, and nothing else: the lines of the state gone, and come (+, what is left of a record). */
 export const TAKES: Record<string, string[]> = {
+  // (the record's birth is kept withdrawn with its source, the person's own of no source of the record's in its place)
+  "the date of a birth a record gives": ["P0001 events E0001 citations #1", "P0001 events E0001", "+ P0001 events E0023 citations #1", "+ P0001 events E0023"],
+  "one parent off a child": ["F0001 children #2", "+ F0012 children #1", "+ F0012 citations #1", "+ F0012"],
   "a plain fact": ["P0005 events E0008"],
   "an occupation": ["P0001 events E0002"],
   "a birth": ["P0002 events E0004"],

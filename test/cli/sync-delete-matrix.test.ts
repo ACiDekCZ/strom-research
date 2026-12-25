@@ -5,7 +5,7 @@ import { hasGit } from "../helpers.ts";
 import { notesHome, readGedcom, saidIn, snapshotOfTree } from "../../src/core/sync.ts";
 import type { Conflict, Person, Task } from "../../src/core/model.ts";
 import { Tree } from "../../src/core/tree.ts";
-import { asApp, changed, copyOf, given, head, inRecord, matrix, off, on, open, PERSON, ROWS, runs, send, state, waits, withoutPerson, withoutRecord } from "./sync-delete-matrix.helpers.ts";
+import { asApp, ASKS, changed, copyOf, given, head, inRecord, matrix, off, on, open, PERSON, ROWS, runs, send, state, waits, withoutPerson, withoutRecord } from "./sync-delete-matrix.helpers.ts";
 
 runs(0, 4);
 
@@ -159,13 +159,13 @@ test("a question of each kind: closed by putting the thing back the open tasks s
       try {
         await w.ok(["task", "add", "Projít rodinu Lhotákových", "--level", "link", "--where", "matrika Lhota", "--why", "doloží rok", "--done-when", "zápis nalezen", ...open(w).list<Person>("person").flatMap((p) => ["--about", p.id])]);
         const reviews = () => open(w).list<Task>("task").filter((t) => t.review).length;
-        const gone = await send(w, on(deleted(text), intake));
+        const gone = await send(w, on(deleted(text), intake), ASKS);
         const asked = waits(w).filter((x) => x[kind]);
         assert.ok(asked.length > 0, `${kind}: asked about`);
         const back = await send(w, on(text, gone.intake));
         assert.deepEqual(waits(w).filter((x) => x[kind]), [], `${kind}: put back`);
         assert.equal(reviews(), 0, `${kind}: put back`);
-        await send(w, on(deleted(text), back.intake));
+        await send(w, on(deleted(text), back.intake), ASKS);
         const x = waits(w).find((c) => c[kind])!;
         await w.ok(["conflict", "resolve", x.id, "--resolution", "zatím nerozhodnuto", "--reasoning", "chybí zápis"], PERSON);
         assert.equal(open(w).get<Conflict>(x.id)!.taken, undefined);

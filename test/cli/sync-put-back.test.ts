@@ -18,6 +18,8 @@ import { noteWhole, type Conflict, type Family, type Person, type Place } from "
 const opts = { skip: !hasGit, timeout: 180_000 };
 const PERSON = { tty: true };
 const FROM_APP = { env: { STROM_FOR_APP: "1" } };
+/** An agent's sync of the file: a record's fact changed there is asked about (the person's own send writes it, B091). */
+const ASKS = { env: { CLAUDECODE: "1" } };
 
 const open = (w: World) => Tree.open(w.cwd, w.env);
 const head = (w: World) => execFileSync("git", ["rev-parse", "HEAD"], { cwd: w.cwd, encoding: "utf8" }).trim();
@@ -244,7 +246,7 @@ for (const c of [
   test(`taken off a birth a record gives: ${c.what} — asked about, put back the question closes`, opts, async () => {
     const { w, text } = await withWords();
     try {
-      const r = await send(w, inRecord(text, "P0001", c.off));
+      const r = await send(w, inRecord(text, "P0001", c.off), ASKS);
       assert.equal(waits(w).length, 1, JSON.stringify(r.changes));
       assert.equal(facts(person(w, "P0001"), "BIRT")[0]!.date, "1812");
       const back = await send(w, on(text, r.intake));
@@ -332,13 +334,13 @@ test("two windows give a record's birth two other years: both are asked about; t
   try {
     const year = (y: string) => inRecord(text, "P0001", (r) => r.replace("2 DATE 1812", `2 DATE ${y}`));
     const values = () => waits(w).map((x) => x.claims[1]!.value.match(/18\d\d/u)?.[0]).sort();
-    const a = await send(w, year("1813"));
+    const a = await send(w, year("1813"), ASKS);
     assert.deepEqual(values(), ["1813"], JSON.stringify(a.changes));
-    const b = await send(w, base(since(year("1814"), a.intake), intake));
+    const b = await send(w, base(since(year("1814"), a.intake), intake), ASKS);
     assert.deepEqual(values(), ["1813", "1814"], JSON.stringify(b.changes));
-    const c = await send(w, on(year("1815"), b.intake));
+    const c = await send(w, on(year("1815"), b.intake), ASKS);
     assert.deepEqual(values(), ["1813", "1815"], JSON.stringify(c.changes));
-    await send(w, on(year("1815"), c.intake));
+    await send(w, on(year("1815"), c.intake), ASKS);
     assert.deepEqual(values(), ["1813", "1815"]);
     assert.equal((await w.run(["check"])).code, 0);
   } finally {
@@ -351,11 +353,11 @@ test("the second year from a window that sent something else after the first was
   try {
     const year = (t: string, y: string) => inRecord(t, "P0001", (r) => r.replace("2 DATE 1812", `2 DATE ${y}`));
     const values = () => waits(w).map((x) => x.claims[1]!.value.match(/18\d\d/u)?.[0]).sort();
-    const a = await send(w, year(text, "1813"));
+    const a = await send(w, year(text, "1813"), ASKS);
     const more = add(text, "P0004", "1 OCCU švadlena");
     const b = await send(w, base(since(more, a.intake), intake));
     assert.deepEqual(values(), ["1813"], JSON.stringify(b.changes));
-    const c = await send(w, on(year(more, "1814"), b.intake));
+    const c = await send(w, on(year(more, "1814"), b.intake), ASKS);
     assert.deepEqual(values(), ["1813", "1814"], JSON.stringify(c.changes));
   } finally {
     w.cleanup();

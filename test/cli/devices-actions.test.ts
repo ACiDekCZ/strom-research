@@ -171,7 +171,9 @@ test("a device decides as the person through the gateway: a conflict by side, a 
     edited = edited.replace(/(1 BIRT\r?\n(?:[2-9].*\r?\n)*?2 PLAC )Lhota(\r?\n)/, "$1Horní Lhota$2");
     edited = edited.replace(/^(1 _STROM_HEAD .*\r?\n)/m, "$11 _STROM_SENT s1\n1 _STROM_CLIENT dev-cizi\n2 NAME Cizí prohlížeč\n");
     assert.notEqual(edited, gedText);
-    const before = Date.now() - 1000;
+    // the research changed the baptism since, the app has not loaded that: asked about
+    await w.ok(["event", "edit", "E1", "--date", "5 MAR 1885", "--reason", "zápis má 5."], { tty: true });
+    const before = Date.now();
     const sent = await act("sync", edited, { h: { "Content-Type": "text/plain;charset=UTF-8", "X-Strom-App-Version": VERSION, "X-Strom-Device": "dv_bbbbbbbbbbbbbbbb" } });
     assert.equal(sent.s, 200, JSON.stringify(sent.data));
     const input = sent.data.input as string;

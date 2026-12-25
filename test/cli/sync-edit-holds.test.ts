@@ -92,6 +92,55 @@ test("a record's date changed in the app: written at once, the record's kept wit
     assert.deepEqual(facts(person(w, "P0001"), "BIRT").map((e) => [e.id, e.date]), [["E0001", "3 MAR 1812"]]);
   }));
 
+test("a record's fact changed in the app keeps what the app has no field for: an education's value, a cause, a note, a divorce's ages", opts, () =>
+  on(async (w) => {
+    await w.ok(["event", "add", "P1", "EDUC", "--date", "1820", "--value", "obecná škola", "--note", "Dle matriky.", "--cite", "S1"], AGENT); // E0004
+    await w.ok(["event", "add", "P1", "EDUC", "--date", "1825", "--value", "reálka", "--cite", "S1"], AGENT); // E0005
+    await w.ok(["event", "add", "F1", "DIV", "--date", "1840", "--cite", "S1", "--age", "P1:28"], AGENT); // E0006
+    const t = given(w);
+    let changed = inRecord(t, "P0001", (r) => r.replace("2 DATE 1820", "2 DATE 1821").replace("2 DATE 1825", "2 DATE 1826").replace(/\n[23] (?:NOTE|CONT) reálka/u, ""));
+    changed = inRecord(changed, "F0001", (r) => r.replace("2 DATE 1840", "2 DATE 1841"));
+    const r = await send(w, changed);
+    assert.deepEqual(waits(w).map((x) => x.title), [], JSON.stringify(r.changes));
+    const [first, second] = ["1821", "1826"].map((d) => facts(person(w, "P0001"), "EDUC").find((e) => e.date === d));
+    assert.equal(first?.value, "obecná škola");
+    assert.match(first?.note ?? "", /^Dle matriky\.$/mu);
+    assert.doesNotMatch(first?.note ?? "", /obecná škola/u, "the value once, not a line of the note too");
+    assert.equal(second?.value, undefined, "the value taken off in the app is off");
+    const div = facts(family(w, "F0001"), "DIV");
+    assert.deepEqual(div.map((e) => [e.date, e.ages]), [["1841", { P0001: "28y" }]]);
+    await undone(w, r);
+    assert.deepEqual(facts(person(w, "P0001"), "EDUC").map((e) => [e.date, e.value, e.note]), [["1820", "obecná škola", "Dle matriky."], ["1825", "reálka", undefined]]);
+  }));
+
+test("the same copy sent again by an app that numbers no fact: nothing written, the record's source not put to the person's date", opts, () =>
+  on(async (w) => {
+    const t = given(w).replace(/^2 _STROM_EID .*\r?\n(?:3 .*\r?\n)*/gmu, "");
+    const changed = inRecord(t, "P0001", (r) => r.replace("2 DATE 3 MAR 1812", "2 DATE 5 MAR 1812"));
+    assert.notEqual(changed, t);
+    await send(w, changed);
+    const now = () => facts(person(w, "P0001"), "BIRT").map((e) => [e.date, e.citations.some((c) => c.source === "S0001")]);
+    assert.deepEqual(now(), [["5 MAR 1812", false]]);
+    const again = await send(w, changed);
+    assert.deepEqual([again.changes, now()], [[], [["5 MAR 1812", false]]]);
+  }));
+
+test("a record's fact changed in the app, then deleted there: its deletion is asked about as ever, an edit before it lets nothing through", opts, () =>
+  on(async (w) => {
+    const t = given(w);
+    const day = inRecord(t, "P0001", (r) => r.replace("2 DATE 3 MAR 1812", "2 DATE 5 MAR 1812"));
+    const first = await send(w, day);
+    assert.deepEqual(waits(w), []);
+    const none = inRecord(t, "P0001", (r) => r.replace(/\n1 BIRT(?:\n[2-9].*)*/u, ""));
+    await send(w, since(none, first.intake));
+    assert.deepEqual(waits(w).map((x) => x.gone?.what), ["fact"]);
+    assert.deepEqual(facts(person(w, "P0001"), "BIRT").map((e) => e.date), ["5 MAR 1812"], "it stays till the person decides");
+    await w.ok(["conflict", "resolve", waits(w)[0]!.id, "--take", "user", "--reasoning", "úvaha"], PERSON);
+    assert.deepEqual(facts(person(w, "P0001"), "BIRT"), []);
+    const kept = all(person(w, "P0001"), "BIRT").find((e) => e.id === "E0001");
+    assert.deepEqual([kept?.date, kept?.citations.map((c) => c.source)], ["3 MAR 1812", ["S0001"]], "what the record says is kept aside");
+  }));
+
 test("a place taken off, an event's words changed and taken off, a name, a sex: what was seen holds", opts, () =>
   on(async (w) => {
     let t = given(w);

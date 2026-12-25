@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { World, hasGit } from "../helpers.ts";
 import type { Person } from "../../src/core/model.ts";
-import { PERSON, doubledFacts, given, inRecord, lostFacts, on, open, send, random, waits, without, withoutPerson } from "./sync-delete-matrix.helpers.ts";
+import { ASKS, PERSON, doubledFacts, given, inRecord, lostFacts, on, open, send, random, waits, without, withoutPerson } from "./sync-delete-matrix.helpers.ts";
 
 const opts = { skip: !hasGit };
 const KINDS: [string, string[], string[]][] = [
@@ -45,6 +45,8 @@ async function world(same = false): Promise<{ w: World; who: Who[] }> {
 type Fact = { id: string; date: string; place: string; value: string; house: string; sources: string };
 const facts = (w: World, id: string): Fact[] =>
   open(w).get<Person>(id)!.events.filter((e) => !e.retracted).map((e) => ({ id: e.id, date: e.date ?? "", place: e.place ?? "", value: e.value ?? "", house: e.house ?? "", sources: e.citations.map((c) => c.source).filter((s) => s < "S0003").join() }));
+/** Facts as lines in no order. */
+const lines = (all: Fact[]) => all.map((f) => JSON.stringify(f)).sort().join("\n");
 const asked = (w: World) => waits(w).map((x) => x.edit?.event ?? x.gone?.ref ?? "?").sort();
 const fact = (t: string, id: string, eid: string, edit: (f: string) => string) =>
   inRecord(t, id, (r) => r.split(/\n(?=1 )/u).flatMap((f) => (f.includes(`\n2 _STROM_EID ${eid}`) ? [edit(f)].filter(Boolean) : [f])).join("\n"));
@@ -88,10 +90,16 @@ for (const [what, edit] of EDITS)
           const want = (f: Fact, d: string | null | undefined): Fact | undefined => (d === null ? undefined : { ...f, date: d ?? f.date, place: edit.place && f.id === x.two ? f.place || "Horní Lhota" : f.place });
           const wanted = [want(was[0]!, edit.one), want(was[1]!, edit.two)].filter((f) => !!f);
           const now = facts(w, x.id);
-          // a record's fact is asked about, each of its own number, and stays; what only adds to it is taken in
+          // a record's fact deleted is asked about, each of its own number, and stays; its day edited: the person's fact in
+          // its place, of no source of the record's (B091); what only adds to it is taken in
           const [change1, change2] = [edit.one !== undefined, edit.two !== undefined];
           // (a deletion by the first send of a window is always asked about)
-          if ((x.cited && !edit.place) || (first && edit.same)) {
+          if (x.cited && !edit.place && !edit.same) {
+            const [one, two] = [change1, change2].map((c, i) => (c ? { ...wanted[i]!, id: "", sources: "" } : wanted[i]!));
+            const got = now.map((f) => (f.id === x.one || f.id === x.two ? f : { ...f, id: "" }));
+            if (lines(got) !== lines([one!, two!])) off.push(`${x.kind} cited: ${JSON.stringify(now)}`);
+            if (waiting.some((q) => q === x.one || q === x.two)) off.push(`${x.kind} cited: asked about`);
+          } else if ((x.cited && !edit.place) || (first && edit.same)) {
             if (JSON.stringify(now) !== JSON.stringify(was)) off.push(`${x.kind} asked, not taken: ${JSON.stringify(now)}`);
             const asks = [...(change1 ? [x.one] : []), ...(change2 ? [x.two] : [])];
             const got = waiting.filter((q) => q === x.one || q === x.two);
@@ -178,15 +186,23 @@ for (const [what, a] of ADDED)
             const was = before.get(x.id)!;
             const now = facts(w, x.id);
             const fresh = now.filter((f) => f.id !== x.one && f.id !== x.two);
+            // a record's fact edited: the person's in its place under another number, of no source of the record's (B091)
+            const inPlace = [a.one, a.two].map((d, i) => {
+              if (!x.cited || typeof d !== "string") return undefined;
+              const k = fresh.findIndex((f) => !f.sources && says(f) === says({ ...was[i]!, date: d }));
+              if (k < 0) off.push(`${x.kind} cited, edited: ${JSON.stringify(now)}`);
+              return k < 0 ? undefined : fresh.splice(k, 1)[0];
+            });
             const mould = was[a.of - 1]!;
             const wanted = says({ date: a.day, place: mould.place, value: x.kind !== "OCCU" ? "" : a.bare ? "?" : mould.value, house: a.bare ? "" : mould.house });
             // the same as one of the two: that one, as it is after the edits (1223 I2); the edit in this very send may leave both
             const own = [a.one, a.two].flatMap((d, i) => (d === null ? [] : [says({ ...was[i]!, date: d ?? was[i]!.date })]));
             if (own.includes(says({ ...mould, date: a.day })) && !fresh.length) fresh.push({ ...mould, id: "", date: a.day, value: x.kind === "OCCU" ? mould.value : "" });
-            // a person has one burial: another in the place of the deleted one is that one corrected, a record's asked about
+            // a person has one burial: another in the place of the deleted one is that one corrected — a record's kept
+            // withdrawn with its source, the person's in its place of no source of its (B091)
             if (x.kind === "BURI" && a.two === null && !own.includes(wanted) && !steps.startsWith("the")) {
-              const second = now.find((f) => f.id === x.two);
-              if (fresh.length || !second || JSON.stringify(now[0]) !== JSON.stringify(was[0]) || second.date !== (x.cited ? was[1]!.date : a.day) || waiting.includes(x.two) !== x.cited)
+              const second = x.cited ? fresh.pop() : now.find((f) => f.id === x.two);
+              if (fresh.length || !second || JSON.stringify(now[0]) !== JSON.stringify(was[0]) || second.date !== a.day || (x.cited && (!!second.sources || now.some((f) => f.id === x.two))) || waiting.includes(x.two))
                 off.push(`BURI${x.cited ? " cited" : ""} in the place of the deleted: ${JSON.stringify(now)}`);
               continue;
             }
@@ -195,10 +211,10 @@ for (const [what, a] of ADDED)
             for (const [i, d] of [a.one, a.two].entries()) {
               const id = i ? x.two : x.one;
               const mine = now.find((f) => f.id === id);
-              // a record's fact, or a deletion by the first send: asked about under its own number, as it was till then, its sources too
-              const asks = d !== undefined && (x.cited || (d === null && steps === "in one send"));
+              // a record's fact deleted, or a deletion by the first send: asked about under its own number, as it was till then, its sources too
+              const asks = d === null && (x.cited || steps === "in one send");
               if (waiting.includes(id) !== asks) off.push(`${x.kind}${x.cited ? " cited" : ""} ${id} ${asks ? "not asked" : "asked"}`);
-              const want = asks || d === undefined ? was[i] : d === null ? undefined : { ...was[i], date: d };
+              const want = asks || d === undefined ? was[i] : d === null || inPlace[i] ? undefined : { ...was[i], date: d };
               if (JSON.stringify(mine) !== JSON.stringify(want)) off.push(`${x.kind}${x.cited ? " cited" : ""} ${id}: ${JSON.stringify(mine)}`);
             }
           }
@@ -323,12 +339,13 @@ test("a fact with a source deleted and written anew the same: its question close
     const b = await send(w, on(anew, a.intake));
     assert.deepEqual(asked(w), []);
     assert.deepEqual(cited.map((x) => days(w, x.id)), cited.map(() => "1850,1861"));
-    // its day changed (asked about), then the other moved to its old day: that one is not it, the question waits
+    // its day changed (asked about at an agent's sync), then the other moved to its old day: that one is not it, the
+    // question waits
     const x = cited.find((y) => y.kind === "BURI")!;
     const edited = (d: string, other: string) => inRecord(other ? fact(gone, x.id, x.two, day(other)) : gone, x.id, (r) => `${r}\n${newFact(text, x, { of: 1, day: d })}`);
-    const c = await send(w, on(edited("1870", ""), b.intake));
+    const c = await send(w, on(edited("1870", ""), b.intake), ASKS);
     assert.equal(asked(w).includes(x.one), true);
-    await send(w, on(edited("1899", "1850"), c.intake));
+    await send(w, on(edited("1899", "1850"), c.intake), ASKS);
     assert.equal(asked(w).includes(x.one), true, "never closed by the other fact");
   } finally {
     w.cleanup();

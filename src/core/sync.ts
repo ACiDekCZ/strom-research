@@ -4013,6 +4013,20 @@ function recordBacked(tree: Tree, e: Event | undefined): boolean {
   });
 }
 
+/**
+ * Whether the person's fact stands in the place of one a record proved (B091): deleted whole, what the record says is gone
+ * from the tree with it — asked about as that one's own deletion is, never let through by an edit made before it.
+ */
+function inRecordsPlace(tree: Tree, id: string): boolean {
+  const places = [...placesTaken(tree)].filter(([, now]) => now === id).map(([before]) => before);
+  if (!places.length) return false;
+  const { off } = takenOff(tree);
+  return places.some((x) => {
+    const e = eventById(tree, x);
+    return !!e && recordBacked(tree, { ...e, status: (off.get(x) ?? e.status) as Event["status"] });
+  });
+}
+
 /** What of the research a change says the user deleted in the app, as a question of it keeps it. None: nothing deleted. */
 function goneOf(c: Change): ConflictGone | undefined {
   const who = (p: SPart) => ({ role: p.role, ...(p.person ? { person: p.person } : p.name ? { name: p.name } : {}) });
@@ -4136,7 +4150,7 @@ export function backedDeletion(tree: Tree, c: Pick<Change, "person">, g: Conflic
     if (!p) return false;
     return facts(p) || p.names.some((n) => nameBacked(tree, n)) || tree.list<Family>("family").some((f) => !f.retracted && f.partners.includes(p.id) && (facts(f) || cited(f) || f.children.some((x) => born(x.person))));
   }
-  if (g.ref.startsWith("E")) return g.what !== "note" && recordBacked(tree, eventById(tree, g.ref));
+  if (g.ref.startsWith("E")) return (g.what !== "note" && recordBacked(tree, eventById(tree, g.ref))) || (g.what === "fact" && inRecordsPlace(tree, g.ref));
   const rec = tree.get<Person | Family>(g.ref);
   if (!rec) return false;
   if (g.what === "name" && rec.type === "person") return rec.names.some((n) => nameKey(gedcomName(n)) === nameKey(g.text ?? "") && nameBacked(tree, n));
@@ -5786,16 +5800,18 @@ function planned(
         // older copy, another program: what it lacks it may never have had)
         partsDiff(f, less);
         shareDiff(f, less);
-        const given = twin ? twin.given : less.id && !stands && !used.has(factKey(less)) ? (plain ? left : was)?.find((b) => factKey(b) === factKey(less) && mayBe(b, less)) : undefined;
+        const given = twin ? twin.given : less.id && !stands && !used.has(factKey(less)) ? ((plain ? left : was)?.find((b) => factKey(b) === factKey(less) && mayBe(b, less)) ??
+          // (the research changed it since: by its number, never taken for a deletion of the whole of it — B091)
+          (plain ? left : was)?.find((b) => numberOf(b) === less.id && !incKeys.has(factKey(b)) && !used.has(factKey(b)) && knowsMore(b, f))) : undefined;
         take(f, less);
         const off = given ? (["date", "place", "value"] as const).filter((k) => !!exact(given[k]) && !!exact(less[k]) && !exact(f[k])) : [];
         if (off.length) {
           const back = additionBack(f, less);
-          if (!twin) used.add(factKey(less));
+          if (!twin) for (const x of [less, given!]) used.add(factKey(x));
           // (another than it was given — an edit of it asked about, the research's own since: the user's to decide)
           // …only something else of it changed since (the date): what was taken off is as they saw it, and goes
-          const seen = sawFact(owner.person ?? owner.family, { ...less, ...(twin ? twin.given : {}) });
-          const other = !!twin && factKey(twin.given) !== factKey(less) && !(seen && off.every((k) => exact(given![k]) === exact(less[k])));
+          const seen = sawFact(owner.person ?? owner.family, { ...less, ...given });
+          const other = factKey(given!) !== factKey(less) && !(seen && off.every((k) => exact(given![k]) === exact(less[k])));
           const action = other ? "conflict" : recordBacked(tree, eventById(tree, less.id, owner.person ?? owner.family)) && !back ? over(seen) : "correct";
           if (!waits(action) || !openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? less.id : undefined)) push({ kind: "fact.changed", action, ...owner, fact: f, was: less, off, ...(back ? { added: back } : {}) });
         }
@@ -8500,9 +8516,13 @@ function newCites(tree: Tree, f: SFact, ours: SFact[], given: SFact[], sources: 
   const events = ours.map((o) => (o.id ? eventById(tree, o.id, owner.person ?? owner.family) : undefined)).filter((e): e is Event => !!e);
   if (!events.length) return [];
   const has = new Set([...events.flatMap((e) => e.citations.map((c) => c.source)), ...given.flatMap((g) => (g.cites ?? []).map((c) => c.source))]);
-  // the records of the fact the user's went in the place of (the copy names that one still): they stay with it (B091)
-  const before = f.under && !events.some((e) => e.id === f.under) ? eventById(tree, f.under, owner.person ?? owner.family) : undefined;
-  if (before?.retracted) for (const c of before.citations) has.add(c.source);
+  // the records of the fact the user's went in the place of (the copy gives them with it still, by its number or, of an
+  // app without numbers, by what it says): they stay with it (B091)
+  if ((f.cites ?? []).some((c) => !has.has(sources.get(c.source) ?? c.source))) {
+    const gone = (tree.get<Person | Family>(owner.person ?? owner.family ?? "")?.events ?? []).filter((e) => e.retracted && e.citations.length);
+    const places = gone.length ? placesTaken(tree) : undefined;
+    for (const e of gone) if (e.id === f.under || events.some((x) => x.id === places!.get(e.id))) for (const c of e.citations) has.add(c.source);
+  }
   // a couple: the Strom app keeps one list of the union's sources and gives them back under its marriage (its 3.9) —
   // what the family itself cites (the couple, a child's parents) is no news there
   // (a source the user took off a fact of it is cited there no more: cited again, it is news — 1223 N6)
@@ -10191,6 +10211,30 @@ export function applySync(
     ...(f.share ? { share: f.share } : {}),
     ...(f.roleAt ? { roleAt: roleAtOf(f.roleAt) } : {}),
   });
+  /**
+   * What a record's fact says that the file has no way to say of it (`was`: the fact as the app was given it) — an
+   * education's value is a line of its note there, a birth's cause and a wedding's note are kept elsewhere: the user's
+   * fact in its place has it still, never lost with an edit of something else (B091).
+   */
+  const unsaid = (f: SFact, mine: Event, was: SFact | undefined, note: string | undefined) => {
+    const held: Partial<SFact> = heldByApp({ ...(was ?? f) }) ?? {};
+    const out: Partial<Pick<Event, "value" | "label" | "cause" | "age" | "house">> = {};
+    for (const k of ["label", "cause", "age", "house"] as const) if (mine[k] && !held[k] && !f[k]) out[k] = mine[k];
+    let words = note;
+    // the value the app has as a line of the note: taken off there, it is taken off; still there, it is the value again
+    if (mine.value && !f.value && !VALUE_KINDS.has(kindOf(mine.kind)) && kindOf(mine.kind) !== "EVEN") {
+      const lines = (note ?? "").split("\n");
+      const at = lines.findIndex((l) => noteLine(l) === noteLine(mine.value!));
+      if (at >= 0) words = lines.filter((_, i) => i !== at).join("\n") || undefined;
+      if (at >= 0 || !heldByApp({ kind: mine.kind, note: "-" })?.note) out.value = mine.value;
+    }
+    if (mine.note && !heldByApp({ kind: mine.kind, note: "-" })?.note && !(words ?? "").includes(mine.note)) words = [words, mine.note].filter(Boolean).join("\n");
+    // the partners' ages: as the file has them; whose it has no place for (a divorce's), as they were
+    const ages: Record<string, string> = heldByApp({ kind: mine.kind, ages: "-" })?.ages ? {} : { ...mine.ages };
+    for (const [key, age] of Object.entries(f.ages ?? {})) if (age && who(key)) ages[who(key)!] = age;
+    const people = !heldByApp({ kind: mine.kind, parts: "-" })?.parts && !f.parts?.length ? mine.participants : undefined;
+    return { ...out, ...(Object.keys(ages).length ? { ages } : {}), ...(people?.length ? { participants: people } : {}), ...(words ? { note: words } : {}) };
+  };
   const evidence = incoming.transcripts === "evidence";
 
   // the app's sources first: the facts cite them
@@ -10528,7 +10572,7 @@ export function applySync(
             const citations = c.fact.mark ? [...citeFrom(c.fact.mark, c.fact.kind), ...given] : given.length ? given : [cite(c.fact.kind)];
             const gr = graded(citations, c.fact);
             const note = newNote(c.fact, gr ? gradeNote(gr) : undefined);
-            const { event } = addEvent(tree, owner, { ...fields(c.fact), status: gr ? gr.grade.status : citations.some((x) => reading(x.source)) ? "probable" : "possible", ...(note ? { note } : {}), citations: mainFrom(citations, c.fact), origin: originFrom(c.fact.mark, "fact") });
+            const { event } = addEvent(tree, owner, { ...fields(c.fact), ...unsaid(c.fact, mine, c.was, note), status: gr ? gr.grade.status : citations.some((x) => reading(x.source)) ? "probable" : "possible", citations: mainFrom(citations, c.fact), origin: originFrom(c.fact.mark, "fact") });
             // (in the place of which: put back in the app, that one is there again)
             applied.push({ do: "event.add", id: event.id, before: mine.id });
             if (c.fact.roleAt?.at && !event.roleAt?.at) roleLater.push({ event: event.id, roleAt: c.fact.roleAt });
@@ -12222,9 +12266,10 @@ function tookSide(tree: Tree, x: Conflict, side: "user" | "research", reason: st
   }
   if (recordBacked(tree, mine)) {
     retractEvent(tree, mine.id, `the user's edit wins (${x.id}): ${reason}`);
-    // (what the edit is not about stays with it: the app has it still)
+    // (what the edit is not about stays with it: the app has it still, or never had it — a value it has no field for)
+    const value = x.edit.value || (VALUE_KINDS.has(kindOf(mine.kind)) || kindOf(mine.kind) === "EVEN" ? undefined : mine.value);
     const rest = { ...(mine.cause ? { cause: mine.cause } : {}), ...(mine.age ? { age: mine.age } : {}), ...(mine.ages ? { ages: mine.ages } : {}), ...(mine.house ? { house: mine.house } : {}), ...(mine.note ? { note: mine.note } : {}), ...(mine.participants?.length ? { participants: mine.participants } : {}) };
-    const { event } = addEvent(tree, owner, { ...rest, kind: mine.kind, ...(x.edit.date ? { date: x.edit.date } : {}), ...(x.edit.place ? { place: x.edit.place } : {}), ...(x.edit.value ? { value: x.edit.value } : {}), ...(mine.label ? { label: mine.label } : {}), status: "possible", citations: cited });
+    const { event } = addEvent(tree, owner, { ...rest, kind: mine.kind, ...(x.edit.date ? { date: x.edit.date } : {}), ...(x.edit.place ? { place: x.edit.place } : {}), ...(value ? { value } : {}), ...(mine.label ? { label: mine.label } : {}), status: "possible", citations: cited });
     update<Conflict>(tree, x.id, "conflict", (c) => ({ ...c, edit: { ...c.edit!, became: { id: event.id, was: mine.status } } }), { op: "conflict.edit", summary: `${x.id} ${event.id} instead of ${mine.id}` });
     return `${mine.id} withdrawn, ${event.id} the user's: ${describe(event)}`;
   }

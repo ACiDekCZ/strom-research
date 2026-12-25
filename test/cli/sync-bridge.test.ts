@@ -202,7 +202,7 @@ test("strom live stop ends the bridge for good: the next one gets a new secret a
   }
 });
 
-test("what the app sends is written at once (the default): additions, a lead corrected, a record's fact a conflict — the app hears what was written; the same again writes nothing, no commit", { skip: !hasGit || process.platform === "win32" }, async () => {
+test("what the app sends is written at once (the default): additions, a lead corrected, a record's fact changed in the app — the app hears what was written; the same again writes nothing, no commit", { skip: !hasGit || process.platform === "win32" }, async () => {
   const { w, ged } = await world();
   const text = fs.readFileSync(edited(ged, path.join(w.dir, "z-aplikace.ged")), "utf8");
   const info = (await w.ok(["live", "start", "--json"])).json;
@@ -221,12 +221,12 @@ test("what the app sends is written at once (the default): additions, a lead cor
     assert.equal(sent.applied, 8, "with the question of the person deleted in the app (spec 1222)");
     assert.equal(sent.head, (await w.ok(["history", "--json"])).json[0]?.commit ?? sent.head);
     assert.equal((await w.ok(["person", "list", "--json"])).json.total, 4);
-    assert.match((await w.ok(["conflict", "list"])).out, /X0001\s+otevřený/, "the record's fact changed: a conflict for the user, the rest written");
+    assert.match((await w.ok(["conflict", "list"])).out, /X0001\s+otevřený/, "the person deleted in the app: a question for the user, the rest written, the record's fact changed too (B091)");
     // the app says whose edit waits for a decision, without comparing the trees
-    assert.equal(sent.conflicts.length, 2, r.body); // the record's fact, the person deleted in the app
+    assert.equal(sent.conflicts.length, 1, r.body); // the person deleted in the app
     assert.equal(sent.conflicts[0].id, "X0001");
     assert.match(sent.conflicts[0].person, /^P\d+$/);
-    assert.match(sent.conflicts[0].fact, /^[A-Z]+$/);
+    assert.equal(sent.conflicts[0].fact, "PERSON");
     let st = await status();
     assert.deepEqual(st.inbox.trees, [], "nothing waits");
     assert.equal(st.sends[0].state, "written");
@@ -277,7 +277,7 @@ test("strom sync --app (the menu's straight from the Strom app) with sends writt
     assert.equal(data.received, null);
     assert.equal(data.written.state, "written");
     assert.match(data.written.input, /^I\d+$/);
-    assert.equal(data.written.conflicts.length, 2, "the record's fact and the person deleted in the app");
+    assert.equal(data.written.conflicts.length, 1, "the person deleted in the app");
     assert.equal((await w.ok(["person", "list", "--json"])).json.total, 4);
     // in words, in the research's language; the same again: nothing new
     const again = w.run(["sync", "--app"]);
