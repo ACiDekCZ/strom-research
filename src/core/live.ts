@@ -1439,7 +1439,7 @@ import { claudeLoginSeen, type LoginSeen } from "./claudedir.ts";
 import { factIn, factNow, settleVerify, verifyCounts } from "./verify.ts";
 import { settleAppEdits } from "./appeditfix.ts";
 import { settleNameStatus } from "./namestatusfix.ts";
-import { settleEventWords } from "./eventwords.ts";
+import { eventWordsBridge, eventWordsNoBridge, settleEventWords } from "./eventwords.ts";
 import { appAsksMissing, appDecidesClaims, appDecidesHere, appShowsMove, appShowsPictureKind } from "./stromapp.ts";
 import { browserState, treeBrowserArchives } from "./browserhelp.ts";
 import { browserFix, hideBrowserFix } from "./browserfix.ts";
@@ -2501,6 +2501,11 @@ export function dropLiveSecret(root: string, why: string): boolean {
 
 /** The bridge's last address forgotten: the next one gets a new secret (and port) — the address the app kept is dead. */
 export function forgetLive(root: string): void {
+  try {
+    eventWordsNoBridge(root);
+  } catch {
+    // not to be written: begun again at the next start (core/eventwords.ts)
+  }
   fs.rmSync(lastFile(root), { force: true });
   noteLive(root, "its address forgotten (strom live stop --forget): the next bridge gets a new one");
 }
@@ -12776,6 +12781,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       // strom that claims nothing): this one goes, nothing of it written — the check and the notes one step under the
       // tree's owner lock, so no other bridge writes its own between them
       const port = (server.address() as { port: number }).port;
+      let wordsBegun = false;
       const meanwhile = withLiveOwner(root, () => {
         const rival = rivalBridge(root, env);
         if (rival) return rival;
@@ -12788,6 +12794,12 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           // a folder not to be written: live.json says the bridge
         }
         live = { port, token, pid: process.pid, url: `http://127.0.0.1:${port}/${token}`, started: new Date().toISOString(), version: VERSION };
+        // no older strom gives the app its file from here on (before the note below says who runs: core/eventwords.ts)
+        try {
+          wordsBegun = eventWordsBridge(root, live.started);
+        } catch {
+          // a folder not to be written: nothing proven
+        }
         // its address kept before it says it is there (a bridge killed right after its start is brought back at it)
         writeLast(root, { port, token, pid: process.pid, started: live.started });
         writeLive(root, live);
@@ -12803,6 +12815,13 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (meanwhile) endStarter(root, env, meanwhile);
         return resolve(meanwhile);
       }
+      // taken over from an older strom's bridge, which gave its files until now: the app moved on from them at once
+      if (wordsBegun)
+        try {
+          settleEventWords(Tree.open(root, env));
+        } catch (e) {
+          noteLive(root, `that the words of events go to the Strom app not said now: ${errorText(e)}`);
+        }
       // its research gone: no strom.json there, or the .strom it was started with deleted (gone, or another one in its
       // place) — the bridge then ends and makes neither again (noteLive, writeLast make no folder)
       // — and still gone when looked at again a while later (STROM_LIVE_GONE_MS): a disk away for a moment (a network

@@ -526,7 +526,7 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
         }
         // …and the words of an event with a name go to the Strom app in its note: said once
         try {
-          settleEventWords(Tree.open(k.root, env));
+          settleEventWords(Tree.open(k.root, env), last ? { from: last } : {});
         } catch {
           // another computer's seal, a tree at work: its bridge's start says it
         }

@@ -6,6 +6,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { allFacts, givenTo, headOf, open, type AllFacts } from "../all-facts.ts";
 import { hasGit, type World } from "../helpers.ts";
 import { appModule, appSrc } from "../strom-app-src.ts";
@@ -77,6 +79,8 @@ test("by hand: the app's shape of every kind of fact changes nothing; one edit i
 test("the words of an event with a name and of a military service go to the app in its note; a file of an older strom without them takes nothing off", opts, async () => {
   const a = await allFacts();
   try {
+    // a research older than strom 1.47: nothing says that the app was given the words (core/eventwords.ts)
+    fs.rmSync(path.join(a.w.cwd, ".strom", "event-words.json"));
     const t = byHand(a.w);
     const older = t.split(/\n(?=[01] )/u).map((r) => (r.startsWith("1 EVEN\n") ? r.replace(`\n2 NOTE ${VALUE}\n3 CONT `, "\n2 NOTE ").replace(`\n2 NOTE ${VALUE}`, "").replace(/\n2 NOTE Zdědil grunt po otci a .*(?:\n3 CON[CT] .*)*/u, (n) => (r.includes("\n2 TYPE ") ? "" : n)) : r)).join("\n");
     assert.notEqual(older, t, "the words are in the file");

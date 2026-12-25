@@ -59,7 +59,7 @@ import { blobOf, now, sourceWrites, Tree, typeOfId, type Op } from "./tree.ts";
 import { settledRecord } from "./validate.ts";
 import { verifyConfirm } from "./verify.ts";
 import { ORIGINS_SETTLED } from "./originfix.ts";
-import { EVENT_WORDS_SETTLED } from "./eventwords.ts";
+import { eventWordsGiven } from "./eventwords.ts";
 import { nameEid, parseNameEid } from "./namestatus.ts";
 import { actsAsArchive } from "./state.ts";
 import { appSides, claimOf, sideTaken } from "./conflicts.ts";
@@ -473,8 +473,8 @@ export interface Snapshot {
   media?: Map<string, SMediaFile>;
   /** Files whose data could not be read: said, never written (media.unreadable). */
   mediaUnreadable?: MediaUnreadable[];
-  /** A file of the app: whether it was given the words of its events in their notes (wordsFound). */
-  wordsHad?: boolean;
+  /** A file of the app: the state of the research its events' words are told by (wordsFound; its own, else the one of the send it stands on). */
+  wordsHead?: string;
   /** The houses the Strom app keeps (`0 @Hn@ _HOUSE`, its data version 27; its JSON's houses; core/housesync.ts), by their xref (the JSON's: key). */
   houses?: Map<string, SHouse>;
   /**
@@ -8882,56 +8882,77 @@ function hasWords(tree: Tree, snap: Snapshot): boolean {
   return false;
 }
 
-/** Whether the file the app was given at a commit had the words of its events in their notes (a strom before 1.47.0 left them out). */
-function wordsGivenAt(tree: Tree, head: string | undefined): boolean {
-  try {
-    const config = head ? git.showFile(tree.root, head, "strom.json") : undefined;
-    return !!config && !!(JSON.parse(config) as { settled?: string[] }).settled?.includes(EVENT_WORDS_SETTLED);
-  } catch {
-    return false;
-  }
-}
-
 /**
  * The words of the file's events (SFact.words), found in their notes by what the file stands on (`base`): there as they
  * were given, else what stands in their place — a line changed is the words changed, nothing there is the words taken
- * off; every other line is the event's note, one the user wrote beside them too. Where the app was never given them (a
- * file of an older strom, told by the research at that commit and by the file's other events), they are as they were
- * and all the note says is the note.
+ * off; every other line is the event's note, one the user wrote beside them too. Not without a proof that the app had
+ * them (core/eventwords.ts eventWordsGiven: an older strom gave its files without them): then they are as they were and
+ * all the note says is the note.
  */
 function wordsFound(tree: Tree, file: Snapshot, base: Snapshot | undefined): void {
   if (!base) return;
-  const given = new Map<string, SFact>();
-  for (const { facts } of [...base.persons.values(), ...base.families]) for (const f of facts) if (f.words !== undefined && (f.eid ?? f.id)) given.set((f.eid ?? f.id)!, f);
+  const given = givenWords(base);
+  // an event the base has not (deleted in the send before this one, set back here): its words as the app had them last
+  const back = [...file.persons.values(), ...file.families].flatMap((x) => x.facts).flatMap((f) => (f.eid && NOTED_WORDS.has(kindOf(f.kind)) && !given.has(f.eid) ? [f.eid] : []));
+  if (back.length) {
+    const known = factIds(base);
+    const missing = new Set(back.filter((id) => !known.has(id) && NOTED_WORDS.has(kindOf(eventById(tree, id)?.kind ?? ""))));
+    for (const s of missing.size ? statesBefore(tree, file) : []) {
+      const had = givenWords(s);
+      const there = factIds(s);
+      for (const id of missing) {
+        if (!there.has(id)) continue;
+        missing.delete(id);
+        if (had.has(id)) given.set(id, had.get(id)!);
+      }
+      if (!missing.size) break;
+    }
+  }
   if (!given.size) return;
-  const pairs: { f: SFact; g: SFact; was: string[]; words: string[]; now: string[] }[] = [];
+  // (a copy set back to before a load names no state: the one of the send it stands on; asked once, where words are missing)
+  file.wordsHead = file.head ?? base.wordsHead;
+  let proof: boolean | undefined;
+  const had = () => (proof ??= eventWordsGiven(tree.root, file.wordsHead));
   for (const { facts } of [...file.persons.values(), ...file.families])
     for (const f of facts) {
       const g = f.eid ? given.get(f.eid) : undefined;
       // (an event made another kind there, or with a value of its own: nothing of its note is told)
       if (!g || kindOf(g.kind) !== kindOf(f.kind) || f.value !== undefined) continue;
-      pairs.push({ f, g, was: noteLinesOf(g.note), words: noteLinesOf(g.words), now: noteLinesOf(f.note) });
+      const [was, words, now] = [noteLinesOf(g.note), noteLinesOf(g.words), noteLinesOf(f.note)];
+      const rest = withoutWords(f.note, g.words!);
+      let found = { words: g.words!, rest: rest ?? (now.join("\n") || undefined) };
+      // (words the app sends none of back, like strom's own lines there: as they were)
+      if (rest === undefined && wordsAt(was, words) >= 0 && !words.every((l) => exportSays(l) || STROM_NOTE_LINE.test(l)) && had()) found = wordsMoved(was, words, now);
+      // (taken off in the copy it stands on, there again now: set back)
+      const were = !g.words && g.wordsWere ? withoutWords(f.note, g.wordsWere) : undefined;
+      if (were !== undefined) found = { words: g.wordsWere!, rest: were || undefined };
+      f.words = found.words;
+      if (!f.words) f.wordsWere = g.words || g.wordsWere!;
+      if (found.rest) f.rest = found.rest;
+      else delete f.rest;
     }
-  // (so many events and none with a word of its own: a file of an older strom the research went back to for a while)
-  const had = pairs.some((p) => wordsAt(p.now, p.words) >= 0) || (pairs.length < WORDS_GONE_AT_ONCE && (!!base.wordsHad || wordsGivenAt(tree, file.head)));
-  file.wordsHad = had;
-  for (const { f, g, was, words, now } of pairs) {
-    const rest = withoutWords(f.note, g.words!);
-    let found = { words: g.words!, rest: rest ?? (now.join("\n") || undefined) };
-    // (words the app sends none of back, like strom's own lines there: as they were)
-    if (rest === undefined && had && wordsAt(was, words) >= 0 && !words.every((l) => exportSays(l) || STROM_NOTE_LINE.test(l))) found = wordsMoved(was, words, now);
-    // (taken off in the copy it stands on, there again now: set back)
-    const were = !g.words && g.wordsWere ? withoutWords(f.note, g.wordsWere) : undefined;
-    if (were !== undefined) found = { words: g.wordsWere!, rest: were || undefined };
-    f.words = found.words;
-    if (!f.words) f.wordsWere = g.words || g.wordsWere!;
-    if (found.rest) f.rest = found.rest;
-    else delete f.rest;
-  }
 }
 
-/** So many events with words, all of them without their words at once: a file that never had them, no person's work. */
-const WORDS_GONE_AT_ONCE = 5;
+/** The events of a state with their words known, by their number. */
+function givenWords(s: Snapshot): Map<string, SFact> {
+  const out = new Map<string, SFact>();
+  for (const { facts } of [...s.persons.values(), ...s.families]) for (const f of facts) if (f.words !== undefined && (f.eid ?? f.id)) out.set((f.eid ?? f.id)!, f);
+  return out;
+}
+
+const factIds = (s: Snapshot): Set<string> => new Set([...s.persons.values(), ...s.families].flatMap((x) => x.facts).flatMap((f) => f.eid ?? f.id ?? []));
+
+/** The states a copy of the app went through before the send it stands on, the newest first, then what the app loaded. */
+function* statesBefore(tree: Tree, file: Snapshot): Generator<Snapshot> {
+  const seen = new Set<string>();
+  for (let s: Snapshot | undefined = file; s?.since && !seen.has(s.since); ) {
+    seen.add(s.since);
+    s = sinceBase(tree, s);
+    if (s) yield s;
+  }
+  const loaded = file.head ? snapshotAt(tree, file.head) : undefined;
+  if (loaded) yield loaded;
+}
 
 /** What stands in a note (`now`) in the place of words that were lines of it (`was`), and the rest of it. */
 function wordsMoved(was: string[], words: string[], now: string[]): { words: string; rest: string | undefined } {

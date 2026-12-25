@@ -49,7 +49,7 @@ interface CutWrite {
 }
 
 /** What a new research is settled with from the start: nothing an older strom counted otherwise to set right in it. */
-export const NEW_TREE_SETTLED: readonly string[] = ["readers-1", "proven-originals-1", "origins-1", "verify-originals-1", "origins-tree-1", "name-status-1", "app-edits-1", "event-words-1"];
+export const NEW_TREE_SETTLED: readonly string[] = ["readers-1", "proven-originals-1", "origins-1", "verify-originals-1", "origins-tree-1", "name-status-1", "app-edits-1"];
 
 export interface Op {
   at: string;
@@ -346,6 +346,8 @@ export class Tree {
     const tree = new Tree(root, config, env);
     createKey(env, config.id);
     tree.commit(`Create tree "${name}"`);
+    // no older strom ever gave the app a file of it (core/eventwords.ts)
+    writeJson(path.join(root, ".strom", "event-words.json"), { bridge: null });
     return tree;
   }
 
