@@ -78,7 +78,7 @@ test("the words of an event with a name and of a military service go to the app 
   const a = await allFacts();
   try {
     const t = byHand(a.w);
-    const older = t.split(/\n(?=[01] )/u).map((r) => (r.startsWith("1 EVEN\n") ? r.replace(`\n2 NOTE ${VALUE}\n3 CONT `, "\n2 NOTE ").replace(`\n2 NOTE ${VALUE}`, "") : r)).join("\n");
+    const older = t.split(/\n(?=[01] )/u).map((r) => (r.startsWith("1 EVEN\n") ? r.replace(`\n2 NOTE ${VALUE}\n3 CONT `, "\n2 NOTE ").replace(`\n2 NOTE ${VALUE}`, "").replace(/\n2 NOTE Zdědil grunt po otci a .*(?:\n3 CON[CT] .*)*/u, (n) => (r.includes("\n2 TYPE ") ? "" : n)) : r)).join("\n");
     assert.notEqual(older, t, "the words are in the file");
     const facts = ["EVEN both-at", "MILI value-at"];
     for (const as of facts) assert.ok(t.split(/\n(?=[01] )/u).some((r) => r.includes(`\n2 _STROM_EID ${idOf(a, as)}`) && r.includes(`\n2 NOTE ${VALUE}`)), as);
