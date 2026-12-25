@@ -639,11 +639,21 @@ function cleanFacts(facts: SFact[]): SFact[] {
       delete f.label;
     }
   }
-  // the Strom app's entry of a birth or death (an event only to carry the people of the entry where it has no
-  // baptism or burial): theirs are the birth's, the death's — or it is that birth, that death
+  // (an event of its own is that whatever its date and place: a fire on the day of a move, a custody on the day of a
+  // death — left out for being of the same day and place as another fact, its edit in the app made a second event)
+  return entriesHome(facts, false).filter((f) => !bareMarriage(f));
+}
+
+/**
+ * The Strom app's entry of a birth or death (an event only to carry the people of the entry where it has no baptism or
+ * burial): theirs are the birth's, the death's — or it is that birth, that death. The app gives its entries no number;
+ * an event of that name with the research's own is the research's, edited and deleted as any other (`numbered`: those
+ * too, against a file that numbers none — nothing tells them from the app's there).
+ */
+function entriesHome(facts: SFact[], numbered: boolean): SFact[] {
   let out = facts;
   for (const f of facts) {
-    const of = f.kind === "EVEN" && f.label ? ENTRY.get(fold(f.label)) : undefined;
+    const of = f.kind === "EVEN" && f.label && (numbered || !(f.id || f.eid)) ? ENTRY.get(fold(f.label)) : undefined;
     if (!of) continue;
     const host = facts.find((o) => o !== f && o.kind !== "EVEN" && (o.kind === of || kindOf(o.kind) === (of === "BIRT" ? "BAPM" : "BURI")));
     if (host) {
@@ -655,9 +665,7 @@ function cleanFacts(facts: SFact[]): SFact[] {
       delete f.label;
     }
   }
-  // (an event of its own is that whatever its date and place: a fire on the day of a move, a custody on the day of a
-  // death — left out for being of the same day and place as another fact, its edit in the app made a second event)
-  return out.filter((f) => !bareMarriage(f));
+  return out;
 }
 
 /** A marriage with nothing known of it: every couple of the Strom app is "married" (its witnesses are something). */
@@ -5030,7 +5038,13 @@ function planned(
   // the words of an event with a name, which the app has in the event's note: the event's again in every state compared,
   // so an edit of them there is an edit of them — never a note beside the words it was made of
   wordsFound(tree, incoming, base);
-  raise0 = wordsRaised(incoming, base, ours);
+  const words = wordsRaised(incoming, base, ours);
+  // (a file that numbers no fact: the research's events named as the app's entries are read as those there)
+  const unnumbered = ![...incoming.persons.values(), ...incoming.families].some((x) => x.facts.some((f) => !!f.eid));
+  raise0 = (s) => {
+    if (unnumbered) for (const p of s.persons.values()) p.facts = entriesHome(p.facts, true);
+    return words(s);
+  };
   raised(base);
   raised(ours);
   raised(loaded0 ?? undefined);
@@ -5304,7 +5318,7 @@ function planned(
   };
   let detailsSent: Set<string> | undefined;
   /** Does the file number its facts (`2 _STROM_EID`, an app that keeps them): then one without a number is not the research's. */
-  const numbersFacts = [...incoming.persons.values(), ...incoming.families].some((x) => x.facts.some((f) => !!f.eid));
+  const numbersFacts = !unnumbered;
   // an occupation the user added there without saying which: one not known ("?", as an import keeps it), never left out
   // (one of the research's whose value was taken off is no fact any more: bare)
   if (numbersFacts)
