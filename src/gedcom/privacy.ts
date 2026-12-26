@@ -6,7 +6,7 @@
 import { MONTHS, normalizeDate } from "../core/gdate.ts";
 import { LABELS } from "./labels.ts";
 import { GedWriter, clipChars, joinText } from "./lines.ts";
-import { livingTextScrub, markNicknames, type HiddenPerson, type NamedPerson, type TextName, type TextScrub } from "./livingtexts.ts";
+import { addPartners, livingTextScrub, markNicknames, type HiddenPerson, type NamedPerson, type TextName, type TextScrub } from "./livingtexts.ts";
 
 /**
  * The modes in the order every output names them (the Strom app's PrivacyMode: minimal = surname, anonymous = hidden;
@@ -432,6 +432,7 @@ function namedPeople(records: RawNode[]): Map<string, NamedPerson> {
     const sex = kid(r, "SEX")?.value.trim().toUpperCase();
     out.set(r.xref, { id: r.xref.slice(1, -1), sex: sex === "M" || sex === "F" ? sex : "U", names });
   }
+  addPartners(out, records.filter((r) => r.tag === "FAM").map(partnersOf));
   return out;
 }
 

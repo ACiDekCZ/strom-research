@@ -30,7 +30,7 @@ import type {
 } from "./model.ts";
 import { AUTOMATION, INSTRUCTION_ORIGIN } from "./model.ts";
 import { foldWord, wordsOf } from "./nameforms.ts";
-import { livingTextScrub, markNicknames, type NamedPerson, type TextName, type TextScrub } from "../gedcom/livingtexts.ts";
+import { addPartners, livingTextScrub, markNicknames, type NamedPerson, type TextName, type TextScrub } from "../gedcom/livingtexts.ts";
 
 // ---------------------------------------------------------------------------------------------------------- the rules
 
@@ -284,6 +284,7 @@ export function livingIn(records: Iterable<AnyRecord>, ids: ReadonlySet<string>,
   }
 
   const people = all.filter((r): r is Person => r.type === "person").map(namedPerson);
+  addPartners(new Map(people.map((p) => [p.id, p])), [...families.values()].map((f) => f.partners));
   const hidden = people.filter((p) => ids.has(p.id));
   const kept = people.filter((p) => !ids.has(p.id));
   const whole = (list: readonly NamedPerson[]) => new Set(list.flatMap(togetherOf));

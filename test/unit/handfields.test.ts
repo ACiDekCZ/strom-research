@@ -271,6 +271,24 @@ test("a text keeps the names of the dead and what is no name of the living", () 
 
 // ------------------------------------------------------------------------------------------------- records as they are
 
+test("several people under one surname and a name in small letters: none of the living goes", () => {
+  // Jitka's husband; her married name is not recorded
+  const wife: Person = { ...JITKA, names: [JITKA.names[0]!] };
+  const husband: Person = { ...base("P0052"), type: "person", sex: "M", names: [{ given: "Prokop", surname: "Lhoták" }], events: [], notes: [] };
+  const couple: Family = { ...HERS, partners: ["P0052", "P0050"] };
+  const living = livingIn([wife, husband, ORVALD, couple], new Set(["P0050", "P0052"]), { label: "Žijící osoba", tree: TREE });
+  const text = (t: string) => sent({ ...ORVALD, notes: [note(t)] }, living).notes[0]!.text;
+  assert.equal(text("Dopis: Prokop a Jitka Lhotákovi, dům Prokopa a Jitky Lhotákových."), "Dopis: Žijící osoba a Žijící osoba, dům Žijící osoba a Žijící osoba.");
+  assert.equal(text("Orvald a Jitka Lhotákovi; Prokop a Orvald Lhotákovi"), "Orvald Lhoták a Žijící osoba; Žijící osoba a Orvald Lhotákovi");
+  assert.equal(text("volal prokop lhoták, orvald lhoták ne"), "volal Žijící osoba, orvald lhoták ne");
+  assert.equal(text("Orvald a Barbora Lhotákovi, Orvald a Jitka Tarnweckovi"), "Orvald a Barbora Lhotákovi, Orvald a Jitka Tarnweckovi");
+  // the words of a record: what changed shows
+  assert.equal((sent({ ...base("S0009"), type: "source", title: "Prokop a Jitka Lhotákovi, 1985", kind: "other", form: "original", information: "primary", notes: [] } as unknown as AnyRecord, living) as Source).title, "[Žijící osoba] a [Žijící osoba], 1985");
+  // a dead couple of the same given names bears it too
+  const dead = livingIn([wife, husband, ORVALD, STARA, COUPLE, couple], new Set(["P0050", "P0052"]), { label: "Žijící osoba", tree: TREE });
+  assert.equal(sent({ ...ORVALD, notes: [note("Orvald a Jitka Lhotákovi")] }, dead).notes[0]!.text, "Orvald a Jitka Lhotákovi");
+});
+
 test("a living person: a stand-in; her family: who belongs to it, never when or where", () => {
   const p = outgoing(JITKA, "other", LIVING);
   assert.deepEqual(p, { living: ["P0050"], record: { ...base("P0050"), type: "person", names: [{ given: "Žijící osoba", surname: "" }], sex: "F", events: [], notes: [] } });

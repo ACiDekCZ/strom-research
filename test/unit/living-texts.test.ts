@@ -113,6 +113,81 @@ test("a name the tree does not have in the middle, initials of both, a number in
   assert.equal(noteOut("Jitka Marie Lhotáková; J. M. Lhotáková; Lhotáková J. M.; J. Lhotáková (P0103)"), "J. L.; J. L.; J. L.; J. L.");
 });
 
+// ------------------------------------------------------------------------------- several people under one surname
+
+/** Prokop Lhoták, the living husband of Jitka, and their living son Vít. */
+const FAMILY: Row[] = [{ id: "P0104", names: [["Prokop /Lhoták/"]], sex: "M" }, { id: "P0105", names: [["Vít /Lhoták/"]], sex: "M" }];
+const DEAD_LHOTAKS = [dead("P0201", "Orvald /Lhoták/", "M"), dead("P0202", "Barbora /Lhotáková/", "F")];
+
+test("a couple and a list under one surname: every living one of them, in any case and language", () => {
+  const family = (text: string, mode: Mode = "initials") => noteOut(text, mode, [...FAMILY, ...DEAD_LHOTAKS]);
+  for (const [text, out] of [
+    ["Prokop a Jitka Lhotákovi.", "P. L. a J. L."],
+    ["Manželé Jitka a Prokop Lhotákovi žili v Lhotě.", "Manželé J. L. a P. L. žili v Lhotě."],
+    ["Prokop, Jitka a Vít Lhotákovi", "P. L., J. L. a V. L."],
+    ["dům Prokopa a Jitky Lhotákových", "dům P. L. a J. L."],
+    ["Prokopovi a Jitce Lhotákovým, s Prokopem a Jitkou Lhotákovými", "P. L. a J. L., s P. L. a J. L."],
+    ["Prokop & Jitka Lhotákovi; Prokop s Jitkou Lhotákovi", "P. L. & J. L.; P. L. s J. L."],
+    ["Prokop a Jitka Lhotáková", "P. L. a J. L."],
+    ["Prokop und Jitka Lhoták; Prokop u. Jitka Lhoták", "P. L. und J. L.; P. L. u. J. L."],
+    ["Prokop and Jitka Lhotáks, Prokop, Jitka, and Vít Lhoták", "P. L. and J. L., P. L., J. L., and V. L."],
+    ["Prokop i Jitka Lhotákowie", "P. L. i J. L."],
+    ["PROKOP A JITKA LHOTÁKOVI", "P. L. A J. L."],
+    ["Prokop (1950) a Jitka (P0103) Lhotákovi.", "P. L. (1950) a J. L."],
+    ["Lhotákovi Prokop a Jitka", "P. L. a J. L."],
+    ["manželé Lhotákovi (Prokop, Jitka a Vít)", "manželé Lhotákovi (P. L., J. L. a V. L.)"],
+    ["Prokop a Jitka Lhotákovi".normalize("NFD"), "P. L. a J. L."],
+  ] as const) assert.equal(family(text), out, text);
+  assert.equal(family("Prokop a Jitka Lhotákovi.", "hidden"), "Žijící osoba a Žijící osoba.");
+  assert.equal(family("Prokop a Jitka Lhotákovi.", "surname"), "Žijící osoba Lhoták a Žijící osoba Kvrdlišová.");
+  const kowalski: Row = { id: "P0103", names: [["Zyta /Kowalska/"]], sex: "F" };
+  assert.equal(noteOut("Bogdan i Zyta Kowalscy; Bogdana i Zyty Kowalskich", "initials", [{ id: "P0104", names: [["Bogdan /Kowalski/"]], sex: "M" }], kowalski), "B. K. i Z. K.; B. K. i Z. K.");
+});
+
+test("a list of the living and the dead: the dead keep their name and the surname", () => {
+  const family = (text: string) => noteOut(text, "initials", [...FAMILY, ...DEAD_LHOTAKS]);
+  assert.equal(family("Prokop a Barbora Lhotákovi"), "P. L. a Barbora Lhotákovi");
+  assert.equal(family("Orvald a Jitka Lhotákovi žili"), "Orvald Lhoták a J. L. žili");
+  assert.equal(family("dům Orvalda a Jitky Lhotákových"), "dům Orvalda Lhotákových a J. L.");
+  assert.equal(family("Orvald, Jitka a Barbora Lhotákovi"), "Orvald, J. L. a Barbora Lhotákovi");
+  assert.equal(family("Lhotákovi Prokop a Barbora"), "Lhotákovi P. L. a Barbora");
+  // somebody the tree does not have
+  assert.equal(family("Kvido a Jitka Lhotákovi"), "Kvido Lhotákovi a J. L.");
+});
+
+test("a list of the dead, of another surname or of given names alone stays", () => {
+  const family = (text: string) => noteOut(text, "initials", [...FAMILY, ...DEAD_LHOTAKS, dead("P0203", "Jitka /Lhotáková/", "F")], FAMILY[0]);
+  for (const text of [
+    "Orvald a Barbora Lhotákovi", "Lhotákovi Orvald, Barbora a Jitka", "Orvald a Jitka Lhotákovi", "Prokop a Jitka Novákovi", "Prokop a Jitka, Lhota",
+    "Prokop Novák a Barbora Lhotáková", "Barbora Lhotáková, Prokop a Vít", "Prokop z Lhoty u Orvalda Lhotáka", "Prokop a Karel Novák a Barbora Lhotáková",
+  ]) assert.equal(family(text), text);
+  // the genitive of two men is no name of two women; a man's surname names no woman
+  const jana: Row = { id: "P0103", names: [["Jana /Tlumivarová/"]], sex: "F" };
+  const men = (text: string) => noteOut(text, "initials", [dead("P0200", "Jan /Tlumivar/", "M"), dead("P0201", "Horymír /Tlumivar/", "M")], jana);
+  for (const text of ["dům Jana a Horymíra Tlumivarových", "synové Jana (1700) a Jana Tlumivara", "s Janem a Horymírem Tlumivarovými"]) assert.equal(men(text), text);
+  assert.equal(men("dům Jany a Horymíra Tlumivarových"), "dům J. T. a Horymíra Tlumivarových");
+});
+
+test("a couple under the husband's surname the wife has not recorded", () => {
+  const rows: Row[] = [ORVALD, { id: "P0103", names: [["Jitka /Kvrdlišová/"]], sex: "F" }, FAMILY[0]!];
+  const ged = file(rows, (w, r) => r === ORVALD && w.text(1, "NOTE", "Prokop a Jitka Lhotákovi; Prokop a Jitka Kvrdlišovi"), (w) => {
+    w.record("@F0001@", "FAM");
+    w.line(1, "HUSB", "@P0104@");
+    w.line(1, "WIFE", "@P0103@");
+  });
+  assert.equal(textAt(protectGedcom(ged, options("initials", rows)).text, "@P0001@", "NOTE"), "P. L. a J. K.; Prokop Kvrdlišovi a J. K.");
+});
+
+test("a whole name in small letters goes, ordinary words of the same letters stay", () => {
+  const family = (text: string) => noteOut(text, "initials", [...FAMILY, ...DEAD_LHOTAKS]);
+  assert.equal(family("psala jitka lhotáková, lhotáková jitka, jitka lhotakova"), "psala J. L., J. L., J. L.");
+  assert.equal(family("dopis od jitky lhotákové; Jitka lhotáková"), "dopis od J. L.; J. L.");
+  assert.equal(family("orvald lhoták a jitka to ví"), "orvald lhoták a jitka to ví");
+  const dana: Row = { id: "P0103", names: [["Dana /Malá/"]], sex: "F" };
+  for (const text of ["daň daná malá", "daně malé i velké", "Dana malá, sestra větší"]) assert.equal(noteOut(text, "initials", [], dana), text);
+  assert.equal(noteOut("přišla dana malá", "initials", [], dana), "přišla D. M.");
+});
+
 const N = "Jitka Lhotáková";
 
 /** Every kind of text of the dead a file has, each naming the living Jitka. */
