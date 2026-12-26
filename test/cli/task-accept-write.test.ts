@@ -94,10 +94,10 @@ test("what comes together is written under the numbers of here, in one commit; n
     // one operation, one commit right after what stood
     assert.equal(git(x, "rev-list", "--count", `${head}..HEAD`).trim(), "1");
     assert.equal(git(x, "status", "--porcelain", "data", "strom.json").trim(), "");
-    // nothing but the plan: what is new, what got something, the task, the session
+    // nothing but the plan: what is new, what got something, the task, the session, a conflict over the person's own value
     const fresh = ["M900001", "S900001", "L900002", "Q900001", "P900001", "F900001"].map(id);
     assert.deepEqual([...r.created].sort(), [...fresh].sort());
-    assert.deepEqual(changed(before, files(x)), [...fresh, "F0001", "P0002", "T0001", r.session!].sort());
+    assert.deepEqual(changed(before, files(x)), [...fresh, "F0001", "P0002", "T0001", r.session!, ...r.conflicts].sort());
 
     // every link leads to the number of here, in the words too
     for (const rec of fresh.map((f) => t.get<AnyRecord>(f)!)) assert.deepEqual(theirsIn(rec), [], rec.id);
@@ -124,11 +124,12 @@ test("what comes together is written under the numbers of here, in one commit; n
     const entry = done.handovers![0]!.results![0]!;
     assert.deepEqual([entry.seq, entry.head, entry.session], [1, head, r.session]);
 
-    // what the person decides stays as it was, and is kept as not taken
+    // what the person decides stays as it was, and is kept as not taken; their own value against another is a conflict
+    assert.equal(r.conflicts.length, 1);
     assert.equal(born(t.get<Person>("P0003")!).date, "1825");
     assert.equal(born(t.get<Person>("P0004")!).date, "1790");
     assert.deepEqual(plan.items.map((i) => i.id).sort(), ["P0003", "P0004", "T900001"]);
-    assert.equal(entry.left!.length, 3);
+    assert.equal(entry.left!.length, 2);
 
     const errors = (r: { json: any }): string[] => r.json.findings.filter((f: any) => f.level === "error").map((f: any) => `${f.code} ${f.id ?? ""}`);
     assert.deepEqual(errors(await x.w.run(["check", "--json"])), errors(checked));
@@ -143,10 +144,10 @@ test("the same result again offers only what was left; a second one after it onl
   try {
     x.accept();
     const again = x.plan();
-    assert.deepEqual([again.fresh.length, again.facts.length, again.added.length, again.items.map((i) => i.id).sort()], [0, 0, 0, ["P0003", "P0004", "T900001"]]);
+    assert.deepEqual([again.fresh.length, again.facts.length, again.added.length, again.items.map((i) => i.id).sort()], [0, 0, 0, ["P0004", "T900001"]]);
     untouched(x, () => {
       const r = x.accept();
-      assert.deepEqual([r.session, r.created, r.left], [undefined, [], 3]);
+      assert.deepEqual([r.session, r.created, r.left], [undefined, [], 2]);
     });
     // the second holds all of the first and one more
     const more: Partial<Offer> = {
@@ -248,7 +249,7 @@ test("a value given here meanwhile is never written over; a child of another cou
     assert.equal(born(t.get<Person>("P0002")!).place, "Jinde");
     const ids = t.get<Task>("T0001")!.handovers![0]!.results![0]!.ids!;
     assert.deepEqual(t.get<Family>(ids.F900001!)!.children.map((c) => c.person), [ids.P900001]);
-    assert.ok(r.left >= 3, String(r.left));
+    assert.deepEqual([r.left, r.conflicts.length], [2, 1]);
     // and they are offered again, by the numbers of here
     assert.deepEqual(x.plan().added.map((a) => [a.id, a.field]), [[ids.F900001, "children"], [ids.F900001, "children"]]);
   } finally {

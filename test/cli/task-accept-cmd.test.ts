@@ -96,7 +96,7 @@ test("work done there is shown with nothing written here; the whole plan for a p
   assert.match(r.out, /^ {4}\[1\] Matěj Lhoták \(1820–1880\) \[P0002\], narození – datum: 1820 → 1821$/mu);
   const plan = (await accept(x, file, "--json")).json;
   assert.deepEqual([plan.task, plan.from, plan.items.length, plan.fresh[0].id], ["T0001", "Karel Ukázkový", 1, "Q900001"]);
-  assert.match(r.out, new RegExp(`Nic se nezapsalo\\. Plán ${plan.hash}\\s*$`, "u"));
+  assert.match(r.out, new RegExp(`Nic se nezapsalo\\. Plán ${plan.hash}\nZápis: stejný příkaz s --yes --plan ${plan.hash}\nZ očíslovaných: --take <čísla> \\(nebo all, none\\)\\s*$`, "u"));
   // --plan is the same look; with a hash: whether the plan is still that one
   assert.equal((await accept(x, file, "--plan")).out, r.out);
   assert.equal((await accept(x, file, "--plan", plan.hash)).out, r.out);
@@ -188,7 +188,7 @@ test("--yes: the person writes it, in one commit; an agent gets nothing of it; a
     assert.equal(other.code, 1);
     assert.match(other.out, new RegExp(`^⚠ plán 00000000 už neplatí.*${hash}\nNic se nezapsalo\.`, "u"));
     // --plan with no hash is a look
-    assert.match((await accept(x, file, "--yes", "--plan")).out, new RegExp(`Plán ${hash}\\s*$`, "u"));
+    assert.match((await accept(x, file, "--yes", "--plan")).out, new RegExp(`Plán ${hash}\nZápis: `, "u"));
     assert.equal(print(x.w.cwd), before);
 
     const head = git("rev-parse", "HEAD");
@@ -196,8 +196,9 @@ test("--yes: the person writes it, in one commit; an agent gets nothing of it; a
     assert.equal(done.code, 0, done.out + done.err);
     assert.match(done.out, /^✓ Výsledek 1 úkolu T0001 převzatý, od: .*\nnové záznamy: 1 · nové události: 1 · /u);
     // the date alone: a conclusion that came as a lead is written, and nothing the same file would show again
-    assert.match(done.out, /^Úkol T0001 je hotový\.\nNezapsáno, čeká na rozhodnutí: 1\. /mu);
-    assert.deepEqual((await accept(x, file, "--json")).json.items.map((i: { n: number }) => i.n), [1]);
+    // of one's own computer the change comes by itself, of another person's it waits
+    assert.match(done.out, own ? /^změněno: 1 · rozpory: 0 · [^\n]*\nÚkol T0001 je hotový\.\s*$/mu : /^Úkol T0001 je hotový\.\nNezapsáno, čeká na rozhodnutí: 1\. /mu);
+    assert.deepEqual((await accept(x, file, "--json")).json.items.map((i: { n: number }) => i.n), own ? [] : [1]);
     assert.equal(git("rev-list", "--count", `${head}..HEAD`), "1");
     const now = x.tree();
     const task = now.get<Task>("T0001")!;
@@ -205,7 +206,7 @@ test("--yes: the person writes it, in one commit; an agent gets nothing of it; a
     assert.deepEqual([task.state, task.result], ["done", `Matěj byl mlynář (${id}).`]);
     const s = now.get<Source>(id)!;
     assert.deepEqual([s.title, s.transcript], ["Křest Matěje", "Řádek\nLhoták\n"]);
-    assert.equal(now.get<Person>("P0002")!.events.find((e) => e.kind === "BIRT")!.date, "1820");
+    assert.equal(now.get<Person>("P0002")!.events.find((e) => e.kind === "BIRT")!.date, own ? "1821" : "1820");
     await x.w.ok(["verify"]);
 
     // written and never saved in git (killed before its commit): a look says it, the command brings it to its end
@@ -221,6 +222,26 @@ test("--yes: the person writes it, in one commit; an agent gets nothing of it; a
     assert.equal((await accept(x, file, "--yes")).code, 0);
     assert.equal(x.tree().list("source").length, now.list("source").length);
     assert.equal(git("rev-list", "--count", `${head}..HEAD`), "1");
+
+    // what waited, by its number: the words of what is wrong first, and nothing written by them
+    if (own) continue;
+    const waits = print(x.w.cwd);
+    for (const [more, code, said] of [
+      [["--take", "1"], 2, /--yes/u],
+      [["--yes", "--take", "1,x"], 2, /o \[x\] se v tomto výsledku takto rozhodnout nedá\. Nic se nezapsalo\./u],
+      [["--yes", "--take", "7"], 2, /o \[7\]/u],
+      [["--yes", "--same", "1"], 2, /o \[1\]/u],
+    ] as const) {
+      const r = await accept(x, file, ...more);
+      assert.equal(r.code, code, r.out + r.err);
+      assert.match(r.err, said);
+    }
+    assert.equal(print(x.w.cwd), waits);
+    const took = await accept(x, file, "--yes", "--take", "1");
+    assert.match(took.out, /^změněno: 1 · rozpory: 0 · /mu);
+    assert.equal(x.tree().get<Person>("P0002")!.events.find((e) => e.kind === "BIRT")!.date, "1821");
+    assert.equal(git("rev-list", "--count", `${head}..HEAD`), "2");
+    await x.w.ok(["verify"]);
   }
 });
 

@@ -1194,9 +1194,10 @@ export interface Task extends BaseRecord {
     /**
      * The results taken in: `head` the history's head before it, `ids` the numbers its new records and new facts (E…)
      * got here, `left` what the person did not take, `conflicts` what became a conflict or a note instead of a value
-     * (both by the keys of core/taskplan.ts: never offered again), `undone`: taken back whole.
+     * (both by the keys of core/taskplan.ts: never offered again), `refused` of what is left what the person said no to
+     * (offered by the same file only), `undone`: taken back whole.
      */
-    results?: { id: string; seq: number; at: string; session?: string; head?: string; ids?: Record<string, string>; left?: string[]; conflicts?: string[]; undone?: { at: string; by: string } }[];
+    results?: { id: string; seq: number; at: string; session?: string; head?: string; ids?: Record<string, string>; left?: string[]; refused?: string[]; conflicts?: string[]; undone?: { at: string; by: string } }[];
     back?: { at: string; by: string };
   }[];
   /** Its changes undone by the person (strom task undo, core/taskundo.ts): when, by whom, the history's head before. */
@@ -1392,6 +1393,8 @@ export interface Conflict extends BaseRecord {
     sex?: { person: string; sex: Sex };
     /** The fact proposed taken back (its reason). */
     retract?: { event: string; reason: string };
+    /** Of a result of a task handed over (its hand-over, spec 201): somebody else's word, not an agent's. */
+    handover?: string;
     /** The name proposed to be shown by: the person and the index of the name. */
     /** both: the name after a marriage marked with both surnames (spec 192). */
     primary?: { person: string; index: number; both?: true };

@@ -300,7 +300,12 @@ class Said {
         ...this.block("leftout", plan.leftOut.map((l) => oneLine(l))),
       ],
       this.asked(),
-      [this.say("plan", { hash: plan.hash })],
+      [
+        this.say("plan", { hash: plan.hash }),
+        ...(emptyPlan(plan) ? [] : [this.say("how", { hash: plan.hash })]),
+        ...(plan.items.some((x) => ["change", "gone", "back", "task"].includes(x.sort)) ? [this.say("how.take")] : []),
+        ...(plan.items.some((x) => x.sort === "possible") ? [this.say("how.same")] : []),
+      ],
     ].filter((p) => p.length);
     return parts.flatMap((p, i) => (i ? ["", ...p] : p));
   }

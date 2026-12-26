@@ -7,10 +7,11 @@ import { register } from "../cli/registry.ts";
 import { autoCommit } from "../cli/commit.ts";
 import { lines } from "../cli/format.ts";
 import { ui } from "../cli/ui.ts";
-import { EXIT, StromError } from "../core/errors.ts";
+import { EXIT, StromError, UsageError } from "../core/errors.ts";
 import { heldError, openSessions } from "../core/session.ts";
 import { acceptResult } from "../core/taskaccept.ts";
 import { wentOut } from "../core/taskbase.ts";
+import type { Choice } from "../core/taskdecide.ts";
 import { planResult } from "../core/taskplan.ts";
 import { handedOver, openResult } from "../core/taskresultin.ts";
 import { knownTreesIn } from "../core/tree.ts";
@@ -21,6 +22,23 @@ const HELD = "the result can wait: the same command again once the session has e
 
 /** --plan with no hash is a look, whatever else is asked. */
 const writes = (opts: Record<string, unknown>): boolean => !!opts.yes && opts.plan !== "";
+
+/** The numbers of a plan as they are typed: "1,3" or "1 3". */
+function numbers(name: "take" | "same", said: string): number[] {
+  const parts = said.split(/[\s,;]+/u).filter(Boolean);
+  const bad = parts.find((x) => !/^\d{1,6}$/u.test(x)) ?? (parts.length ? undefined : said);
+  if (bad !== undefined)
+    throw new UsageError(`--${name} takes the numbers in brackets of the plan${name === "take" ? ", all or none" : ""}, not "${bad}"`, { hint: "the numbers: the same command without --yes", code: "task.accept-number", params: { n: bad } });
+  return parts.map(Number);
+}
+
+/** What the person says yes to (--take, --same); without --yes it would be lost. */
+function choice(opts: Record<string, unknown>): Choice {
+  const [take, same] = [opts.take, opts.same].map((x) => (x === undefined ? undefined : String(x).trim().toLowerCase()));
+  if ((take !== undefined || same !== undefined) && !writes(opts))
+    throw new UsageError("--take and --same say what is to be written: they go with --yes", { hint: "the numbers: the same command without them; then --yes --take <numbers> --plan <hash>" });
+  return { ...(take === undefined ? {} : { take: take === "all" || take === "none" ? take : numbers("take", take) }), ...(same === undefined ? {} : { same: numbers("same", same) }) };
+}
 
 register({
   path: ["task", "accept"],
@@ -36,18 +54,24 @@ register({
     "what is new and comes together, what is filled in where nothing stood, and, each with a number in brackets, what\n" +
     "waits for a decision — a value changed there, one changed on both sides or given by the user here (never rewritten:\n" +
     "a conflict), what is proposed to be taken back, new people who may be here already. Nothing is written without\n" +
-    "--yes; with it what comes together is, in one go, and what waits for a decision stays in the file to be shown again.",
+    "--yes; with it what comes together is, in one go, and of the numbered what --take names: a changed value, a new task;\n" +
+    "what is proposed to be taken back only as a note at its record, nothing is ever deleted. --same says a new person is\n" +
+    "the one here: what they came with is added to that one. What --take leaves out only the same file shows again; without\n" +
+    "--take it waits, and a later result offers it too. Of the user's own computer changes and tasks come by themselves.",
   args: [{ name: "file.zip", description: "the result, as it was sent back", required: true }],
   options: [
     { name: "plan", type: "string", value: "[<hash>]", bare: "", description: "the plan alone, nothing written; with the hash of one looked at before: says whether it is still the same; with --yes: written only if it is" },
-    { name: "yes", type: "boolean", description: "write what needs no decision (without it: the plan alone)" },
+    { name: "yes", type: "boolean", description: "write what needs no decision, and what --take and --same say (without it: the plan alone)" },
+    { name: "take", type: "string", value: "<numbers|all|none>", description: "the numbered ones to be written, by their numbers in the plan: 1,3 (with --yes); the rest is refused" },
+    { name: "same", type: "string", value: "<numbers>", description: "new people who are the ones here they are shown beside, by their numbers in the plan (with --yes)" },
     { name: "all", type: "boolean", description: "every line of the long lists" },
   ],
-  examples: ['strom task accept "result.zip"', 'strom task accept "result.zip" --all', 'strom task accept "result.zip" --yes --plan 8f3a5c01'],
+  examples: ['strom task accept "result.zip"', 'strom task accept "result.zip" --all', 'strom task accept "result.zip" --yes --take 1,3 --same 4 --plan 8f3a5c01'],
   run(ctx, { args, opts }) {
     const tree = ctx.tree();
     const file = openResult(ctx.resolvePath(args[0]!));
     const m = file.manifest;
+    const said = choice(opts);
     const lang = wordsFor(ctx, tree).lang ?? "en";
     const looked = String(opts.plan ?? "").trim().toLowerCase();
     const known = knownTreesIn(ctx.settings.trees()?.value, ctx.settings.config.extraTrees ?? []);
@@ -63,6 +87,7 @@ register({
     }
     const done = acceptResult(tree, {
       manifest: m,
+      ...said,
       read: (now) => {
         const h = handedOver(now, m, known);
         const base = wentOut(now, h, m);
@@ -84,6 +109,10 @@ register({
       text: lines(
         done.session ? ui(lang, "ui.task.accept.done", of) : ui(lang, "ui.task.accept.none", of),
         done.session ? ui(lang, "ui.task.accept.wrote", { created: done.created.length, facts: done.facts, filled: done.filled, images: done.images, texts: done.texts.length }) : undefined,
+        done.changes || done.conflicts.length || done.noted || done.back || done.asked
+          ? ui(lang, "ui.task.accept.decided", { changes: done.changes, conflicts: done.conflicts.length, noted: done.noted, back: done.back, asked: done.asked })
+          : undefined,
+        done.conflicts.length ? ui(lang, "ui.task.accept.conflicts", { list: done.conflicts.join(" ") }) : undefined,
         done.state ? ui(lang, `ui.task.accept.state.${done.state}`, of) : undefined,
         done.left ? ui(lang, "ui.task.accept.waits", { n: done.left }) : undefined,
       ),

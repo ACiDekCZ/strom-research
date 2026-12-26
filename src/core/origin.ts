@@ -208,7 +208,7 @@ export function personChangedFact(tree: Tree, before: Event, next: Event, cites:
 }
 
 /** A name changed: by the research on a record (the import's kept, its citation gone) or by the person (theirs). */
-function changedName(tree: Tree, before: Name, next: Name, by: "research" | "person", cite: Citation | undefined): Name {
+export function changedName(tree: Tree, before: Name, next: Name, by: "research" | "person", cite: Citation | undefined): Name {
   const changed = NAME_PARTS.filter((k) => before[k] !== next[k]);
   const imported = changed.filter((p) => ownerOf(before.origin, p) === "import");
   const out: Name = { ...next };
@@ -271,6 +271,14 @@ const plain = plainName;
 const capital = (s: string): string => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 const whoOf = ownerWords;
 
+/** What a proposal rests on. */
+export interface Proposed {
+  cite?: Citation | undefined;
+  reason?: string | undefined;
+  /** Of the result of a task handed over (core/taskaccept.ts): the hand-over, and the other records beside `cite`. */
+  more?: { handover: string; cites: Citation[] } | undefined;
+}
+
 interface ProposalInput {
   owner: Person | Family;
   fact: string;
@@ -280,6 +288,7 @@ interface ProposalInput {
   as: "user" | "import";
   cite?: Citation | undefined;
   reason?: string | undefined;
+  more?: Proposed["more"];
   fields: Partial<Pick<Conflict, "edit" | "primary">>;
   proposal: Partial<NonNullable<Conflict["proposal"]>>;
 }
@@ -304,7 +313,7 @@ function openProposal(tree: Tree, input: ProposalInput): { conflict: Conflict; a
           c.claims[0]?.value === input.now.value.slice(0, 500),
       );
     if (same) return { conflict: same, again: true };
-    const cites = input.cite ? [input.cite] : undefined;
+    const cites = input.cite ? [input.cite, ...(input.more?.cites ?? [])] : undefined;
     const title = ui(tree.lang, "ui.conflict.title", { who: whoOf(tree, input.owner), what: capital(input.what), ours: input.now.text, theirs: input.proposed.text }).slice(0, 200);
     const conflict = create<Conflict>(
       tree,
@@ -318,7 +327,7 @@ function openProposal(tree: Tree, input: ProposalInput): { conflict: Conflict; a
           { ...(input.cite ? { source: input.cite.source } : {}), value: input.proposed.value.slice(0, 500), note: `${PROPOSAL_NEW} by ${tree.actor}`, text: input.proposed.text.slice(0, 500) },
         ],
         ...input.fields,
-        proposal: { kind: input.as, by: tree.actor, at: now(), ...(cites ? { cites } : {}), ...input.proposal },
+        proposal: { kind: input.as, by: tree.actor, at: now(), ...(cites ? { cites } : {}), ...(input.more ? { handover: input.more.handover } : {}), ...input.proposal },
         state: "open",
         // the reason as the agent gave it, in no language of strom's (an older strom put "why: " before it)
         ...(input.reason?.trim() ? { note: input.reason.trim().slice(0, 480) } : {}),
@@ -331,7 +340,7 @@ function openProposal(tree: Tree, input: ProposalInput): { conflict: Conflict; a
 }
 
 /** An agent's change of a fact it may not make, proposed: the value now against the one proposed. */
-export function proposeFact(tree: Tree, eventId: string, change: Partial<Record<FactPart, string | undefined>>, as: "user" | "import", opts: { cite?: Citation | undefined; reason?: string | undefined } = {}): { conflict: Conflict; again: boolean } {
+export function proposeFact(tree: Tree, eventId: string, change: Partial<Record<FactPart, string | undefined>>, as: "user" | "import", opts: Proposed = {}): { conflict: Conflict; again: boolean } {
   const { owner, event: e } = findEventOwner(tree, eventId);
   const next: Partial<Record<FactPart, string>> = {};
   for (const k of FACT_PARTS) {
@@ -348,7 +357,8 @@ export function proposeFact(tree: Tree, eventId: string, change: Partial<Record<
     as,
     cite: opts.cite,
     reason: opts.reason,
-    fields: { edit: { event: e.id, ...next, ...(opts.cite ? { cites: [opts.cite] } : {}) } },
+    more: opts.more,
+    fields: { edit: { event: e.id, ...next, ...(opts.cite ? { cites: [opts.cite, ...(opts.more?.cites ?? [])] } : {}) } },
     proposal: {},
   });
 }
@@ -371,7 +381,7 @@ export function proposeRetract(tree: Tree, eventId: string, as: "user" | "import
 }
 
 /** An agent's change of the name a person is shown by (its spelling), proposed. */
-export function proposeName(tree: Tree, p: Person, wanted: { given: string; surname: string }, as: "user" | "import", opts: { cite?: Citation | undefined; reason?: string | undefined } = {}): { conflict: Conflict; again: boolean } {
+export function proposeName(tree: Tree, p: Person, wanted: { given: string; surname: string }, as: "user" | "import", opts: Proposed = {}): { conflict: Conflict; again: boolean } {
   const name = primaryName(p);
   const index = p.names.indexOf(name);
   const next: Name = { ...name, ...wanted };
@@ -384,13 +394,14 @@ export function proposeName(tree: Tree, p: Person, wanted: { given: string; surn
     as,
     cite: opts.cite,
     reason: opts.reason,
+    more: opts.more,
     fields: {},
     proposal: { name: { person: p.id, index, given: wanted.given, surname: wanted.surname } },
   });
 }
 
 /** An agent's change of a person's sex, proposed. */
-export function proposeSex(tree: Tree, p: Person, sex: Sex, as: "user" | "import", opts: { cite?: Citation | undefined; reason?: string | undefined } = {}): { conflict: Conflict; again: boolean } {
+export function proposeSex(tree: Tree, p: Person, sex: Sex, as: "user" | "import", opts: Proposed = {}): { conflict: Conflict; again: boolean } {
   const word = (s: Sex) => sexWords(tree.lang, s);
   return openProposal(tree, {
     owner: p,
@@ -401,6 +412,7 @@ export function proposeSex(tree: Tree, p: Person, sex: Sex, as: "user" | "import
     as,
     cite: opts.cite,
     reason: opts.reason,
+    more: opts.more,
     fields: {},
     proposal: { sex: { person: p.id, sex } },
   });

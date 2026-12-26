@@ -4,9 +4,10 @@
 // Everything is worked out in memory first (Tree.worked), looked at whole (no number of there left, no link to
 // nothing), and only then written.
 //
-// What waits for the person's word — a changed value, one the person gave, what is to be taken back, a lowered
-// conclusion, words that would be a value — is not written: its key stays in `results[].left` and the same file offers
-// it again. Nothing here overwrites a value: what is not empty any more is left too. The writer is the session of the
+// What waits for the person's word — a changed value, what is to be taken back, words that would be a value — is
+// written only when they say yes to it (`take`, `same`; core/taskdecide.ts): else its key stays in `results[].left` and
+// the same file offers it again; what they said no to (`refused`) no later result does. A value the person gave, or one
+// changed on both sides, becomes a conflict whatever is said, never another value. The writer is the session of the
 // taking in (`from`), never the person: what the result says is somebody else's word.
 //
 // The plan is made again under the lock: another one than was looked at, or a session at work, and nothing is written.
@@ -28,10 +29,13 @@ import { phrase } from "./phrases.ts";
 import { removeRetrying } from "./json.ts";
 import { stateChanged } from "./queuebulk.ts";
 import { heldError, openSessions } from "./session.ts";
+import { heldWhereNobody } from "./state.ts";
+import { FIELDS, type Table } from "./handfields.ts";
 import type { WentOut } from "./taskbase.ts";
+import { askSame, backHere, changesHere, chosen, conflictsHere, factAgain, type Choice, type Chosen, type Desk } from "./taskdecide.ts";
 import { noteFiles } from "./taskfound.ts";
 import { factHere, numbered, recordHere, theirsIn, valueHere, wordsHere, type Taking } from "./tasknumbers.ts";
-import { nowOf, planWork, textKey, workKey, type Path, type PlanEntry, type PlanWork, type TaskPlan } from "./taskplan.ts";
+import { nowOf, planWork, textKey, workKey, type Path, type PlanEntry, type PlanItem, type PlanWork, type TaskPlan } from "./taskplan.ts";
 import type { TaskResultManifest } from "./taskresult.ts";
 import { isTheirs, type HandedOver, type TakenResult } from "./taskresultin.ts";
 import { now, opsOfFile, TREE_FILE, VERSION, type Tree } from "./tree.ts";
@@ -45,7 +49,7 @@ const last = (field: string): string => field.slice(field.lastIndexOf(".") + 1);
 const cut = (s: string, max: number): string => (s.length <= max ? s : `${s.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/u, "")}…`);
 
 /** What a result is taken in by. */
-export interface AcceptOptions {
+export interface AcceptOptions extends Choice {
   manifest: TaskResultManifest;
   /** Whose the result is and what it brought, read of this research as it is under the lock. */
   read(tree: Tree): { h: HandedOver; r: TakenResult; base: WentOut };
@@ -68,6 +72,15 @@ export interface Accepted {
   created: string[];
   facts: number;
   filled: number;
+  /** Values changed by the person's yes, facts written again among them. */
+  changes: number;
+  /** What the result says otherwise than the person or than this research since: the new conflicts by their numbers, and how many stand in a note. */
+  conflicts: string[];
+  noted: number;
+  /** Proposed to be taken back, said yes to: words at the record, nothing taken back. */
+  back: number;
+  /** Whether two people are one, asked now (of one's own computer). */
+  asked: number;
   texts: string[];
   images: number;
   /** What became of the task. */
@@ -85,8 +98,11 @@ export function acceptResult(tree: Tree, o: AcceptOptions): Accepted {
     if (busy) throw heldError(tree, busy, h.task.id, "the result can wait: the same command again once the session has ended", "task.accept-held");
     if (!tree.dryRun) finishAccept(tree, h.task.id, o.commit);
     const w = planWork(tree, h, o.manifest, r, base);
-    const none: Accepted = { plan: w.plan, created: [], facts: 0, filled: 0, texts: [], images: 0, left: 0 };
-    if (o.plan !== undefined && o.plan !== w.plan.hash) return { ...none, changed: true };
+    if (o.plan !== undefined && o.plan !== w.plan.hash)
+      return { plan: w.plan, changed: true, created: [], facts: 0, filled: 0, changes: 0, conflicts: [], noted: 0, back: 0, asked: 0, texts: [], images: 0, left: 0 };
+    const said = chosen(w.plan, o);
+    // a new person who is one of here: what they came with is laid beside that one
+    const on = said.same.size ? planWork(tree, h, o.manifest, r, base, said.same) : w;
     // what an earlier result wrote is read between two commits (core/taskbase.ts takenIn): nothing of anyone else's in it
     if (!tree.dryRun && (tree.uncommitted().length || git.changes(tree.root, ["data/", TREE_FILE]).length))
       throw new StromError("the research holds changes not saved in its history yet: nothing of the result was taken", { hint: "strom check", code: "task.accept-unsaved" });
@@ -94,7 +110,7 @@ export function acceptResult(tree: Tree, o: AcceptOptions): Accepted {
     const person = tree.personWrites;
     try {
       tree.personWrites = false;
-      return new Taker(tree, h, r, w, o).take();
+      return { ...new Taker(tree, h, r, on, o, decisions(w.plan, on.plan, said)).take(), plan: w.plan };
     } finally {
       tree.actor = actor;
       tree.personWrites = person;
@@ -115,15 +131,42 @@ function finishAccept(tree: Tree, task: string, commit: () => void): void {
   commit();
 }
 
+/** What the person decided, by the entries of the plan that is written; `seen`: they were in the plan looked at. */
+interface Decisions extends Chosen {
+  seen: ReadonlySet<PlanItem>;
+}
+
+/** Another plan of the same file (somebody joined): an item is the one looked at when it stands at the same place; what only came up now was never asked. */
+function decisions(looked: TaskPlan, on: TaskPlan, said: Chosen): Decisions {
+  if (looked === on) return { ...said, seen: new Set(on.items) };
+  const place = (x: PlanItem): string => JSON.stringify([x.sort, x.id, x.fact, x.field, x.at, x.like, x.into]);
+  const pick = (from: ReadonlySet<PlanItem>): Set<PlanItem> => {
+    const keys = new Set([...from].map((x) => x.key));
+    const places = new Set([...from].map(place));
+    return new Set(on.items.filter((x) => keys.has(x.key) || places.has(place(x))));
+  };
+  return { yes: pick(said.yes), no: pick(said.no), same: said.same, seen: pick(new Set(looked.items)) };
+}
+
+/** A task proposed there as one of here: what only the research that settled it knows of a task is not taken. */
+function proposed(tree: Tree, t: AnyRecord, own: boolean): AnyRecord {
+  const rules = FIELDS.task as Table;
+  const kept = Object.fromEntries(Object.entries(t).filter(([k]) => rules[k] !== "-" && (own || rules[k] !== "V")));
+  return heldWhereNobody(tree, { ...kept, state: "open" }) as unknown as AnyRecord;
+}
+
 /** One taking in. */
-class Taker {
+class Taker implements Desk {
   readonly tree: Tree;
   readonly h: HandedOver;
   readonly r: TakenResult;
   readonly w: PlanWork;
   readonly o: AcceptOptions;
+  readonly d: Decisions;
   readonly at = now();
   readonly left = new Set<string>();
+  /** Of what is left, what the person said no to. */
+  readonly refused = new Set<string>();
   /** Conclusions written as leads: said in the evidence with what is left, no question to anybody and never shown again. */
   readonly leads = new Set<string>();
   /** Decided by the taking in itself: words that became a note, a file of notes. */
@@ -133,12 +176,15 @@ class Taker {
   filled = 0;
   facts = 0;
 
-  constructor(tree: Tree, h: HandedOver, r: TakenResult, w: PlanWork, o: AcceptOptions) {
+  constructor(tree: Tree, h: HandedOver, r: TakenResult, w: PlanWork, o: AcceptOptions, d: Decisions) {
     this.tree = tree;
     this.h = h;
     this.r = r;
-    this.w = w;
+    // a task said yes to is a new record like any other
+    const tasks = w.plan.items.filter((x) => x.sort === "task" && d.yes.has(x)).map((x) => x.to as AnyRecord);
+    this.w = tasks.length ? { ...w, plan: { ...w.plan, fresh: [...w.plan.fresh, ...tasks] } } : w;
     this.o = o;
+    this.d = d;
   }
 
   take(): Accepted {
@@ -150,23 +196,50 @@ class Taker {
     const at = (id: string): string => nowOf(tree, id)?.id ?? id;
     this.ids = numbered(w, { next: (prefix) => tree.allocate(prefix), now: at });
     this.t = { ids: this.ids, now: at, audience: this.h.audience, by: session, at: this.at };
-    for (const x of [...plan.items, ...plan.notes]) this.later(x);
+    for (const x of plan.notes) this.later(x);
+    const { seen, yes, no } = this.d;
+    const said = (...sorts: PlanItem["sort"][]): PlanItem[] => plan.items.filter((x) => sorts.includes(x.sort) && yes.has(x));
+    const against = plan.items.filter((x) => (x.sort === "user" || x.sort === "both") && seen.has(x));
+    const ask = this.h.audience === "own" ? plan.items.filter((x) => x.sort === "possible" && seen.has(x)) : [];
+    for (const x of plan.items) if (!yes.has(x) && !against.includes(x) && !ask.includes(x)) this.later(x);
+    for (const x of no) this.refused.add(this.w.later(x, this.ids));
     for (const x of plan.lowered) this.leads.add(`${x.id}${x.fact ? `/${x.fact}` : ""}/status=${x.from}`);
     const files = this.texts();
     let state: Accepted["state"];
     let wrote = false;
+    let changes = 0;
+    let back = 0;
+    let conflicts: string[] = [];
+    let noted = 0;
     const made = tree.worked(() => {
-      const fresh = plan.fresh.map((r) => recordHere(r, this.t));
+      const fresh = plan.fresh.map((r) => recordHere(r, this.t)).map((r) => (r.type === "task" ? proposed(tree, r, this.h.audience === "own") : r));
       for (const r of fresh) if (r.type !== "family") this.put(r);
       this.fill();
       for (const [i, r] of fresh.entries()) if (r.type === "family") this.family(r, plan.fresh[i]!.id);
-      wrote = !!fresh.length || !!this.facts || !!this.filled || !!files.length;
+      const changed = changesHere(this, said("change"));
+      changes = changed.written;
+      for (const x of said("gone"))
+        if (factAgain(this, x)) {
+          changes++;
+          this.settle(x);
+        } else this.later(x);
+      ({ conflicts, notes: noted } = conflictsHere(this, [...against, ...changed.contested]));
+      // offered till it is taken back here, or refused
+      for (const x of said("back")) {
+        if (backHere(this, x)) back++;
+        this.later(x);
+      }
+      for (const x of ask) {
+        askSame(this, at(this.ids.get(x.id) ?? x.id), at(this.ids.get(x.like!) ?? x.like!));
+        this.settle(x);
+      }
+      wrote = !!fresh.length || !!this.facts || !!this.filled || !!files.length || !!changes || !!back || !!this.settled.length || this.refuses();
       if (plan.again && !wrote) return;
       state = this.task(session, head);
       this.put(this.session(session));
     });
     const accepted: Accepted = {
-      plan, created: plan.fresh.map((r) => this.ids.get(r.id)!), facts: this.facts, filled: this.filled, texts: files.map((f) => f.rel), images: 0, left: this.left.size,
+      plan, created: plan.fresh.map((r) => this.ids.get(r.id)!), facts: this.facts, filled: this.filled, changes, conflicts, noted, back, asked: ask.length, texts: files.map((f) => f.rel), images: 0, left: this.left.size,
       ...(state ? { state } : {}),
     };
     // the same result again and nothing of it to write
@@ -205,13 +278,29 @@ class Taker {
     return { ...accepted, session };
   }
 
-  private put(r: AnyRecord): void {
+  put(r: AnyRecord): void {
     this.tree.put(r, { op: "task.accept", targets: [r.id], summary: r.id });
   }
 
   /** Not written: offered again with the same file. */
-  private later(x: PlanEntry): void {
+  later(x: PlanEntry): void {
     this.left.add(this.w.later(x, this.ids));
+  }
+
+  settle(x: PlanEntry): void {
+    this.settled.push(this.w.later(x, this.ids));
+  }
+
+  /** What of `left` is refused, this time or before: a yes said since takes it back. */
+  private refusals(was: readonly string[] = []): string[] {
+    const yes = new Set([...this.d.yes].map((x) => this.w.later(x, this.ids)));
+    return [...new Set([...was, ...this.refused])].filter((k) => this.left.has(k) && !yes.has(k));
+  }
+
+  /** Whether that is another word than the one kept with this very result. */
+  private refuses(): boolean {
+    const was = this.h.handover.results?.find((x) => x.id === this.w.plan.result.id)?.refused ?? [];
+    return JSON.stringify([...was].sort()) !== JSON.stringify(this.refusals(was).sort());
   }
 
   // ------------------------------------------------------------------------------------------- the records of here
@@ -285,19 +374,19 @@ class Taker {
     return true;
   }
 
-  private citable(e: (Event | Name) & Obj, c: Citation): boolean {
+  citable(e: (Event | Name) & Obj, c: Citation): boolean {
     return !("uncited" in e) || !removedByUser(e as Event, c.source, c.locator ?? "");
   }
 
   /** The record a value rests on, once; never one the person took off the fact. */
-  private cite(e: (Event | Name) & Obj, c: Citation): boolean {
+  cite(e: (Event | Name) & Obj, c: Citation): boolean {
     if (!this.citable(e, c)) return false;
     const list = (e.citations ??= []) as Citation[];
     if (!list.some((x) => x.source === c.source && (x.locator ?? "") === (c.locator ?? ""))) list.push(c);
     return true;
   }
 
-  private carries(e: (Event | Name) & Obj, status: Status): boolean {
+  carries(e: (Event | Name) & Obj, status: Status): boolean {
     try {
       checkStatus(this.tree, status, (e.citations as Citation[] | undefined) ?? []);
       return true;
@@ -347,7 +436,7 @@ class Taker {
     const goesOn = !isHanded(t) && !!h.handover.results?.some((x) => !x.undone);
     let state: Accepted["state"];
     if (!plan.again && !plan.meanwhile && plan.result.finished && (here || goesOn)) {
-      const produced = plan.fresh.filter((r) => r.type !== "search" && r.type !== "media").map((r) => this.ids.get(r.id)!);
+      const produced = plan.fresh.filter((r) => r.type !== "search" && r.type !== "media" && r.type !== "task").map((r) => this.ids.get(r.id)!);
       t = stateChanged(t, "done", { result: result ?? t.result ?? (cut(wordsHere(plan.result.summary, this.t), 1000) || phrase(tree.lang, "handed.done", { to: h.handover.to })), produced: [...new Set([...(t.produced ?? []), ...produced])] }, undefined);
       if (!t.produced?.length) delete t.produced;
       state = "done";
@@ -368,12 +457,15 @@ class Taker {
     }
 
     const given = Object.fromEntries([...plan.fresh.flatMap((r) => [r.id, ...((r as { events?: Event[] }).events ?? []).map((e) => e.id)]), ...plan.facts.map((f) => f.fact.id)].filter(isTheirs).map((id) => [id, this.ids.get(id)!]));
+    for (const [id] of this.d.same) given[id] = this.ids.get(id)!;
     const entry = (x: Result | undefined): Result => {
       const ids = { ...x?.ids, ...given };
       const conflicts = [...new Set([...(x?.conflicts ?? []), ...this.settled])];
+      const refused = this.refusals(x?.refused);
+      const { refused: _r, ...was } = x ?? { id: plan.result.id, seq: plan.result.seq, at: this.at, session, ...(head ? { head } : {}) } as Result;
       return {
-        ...(x ?? { id: plan.result.id, seq: plan.result.seq, at: this.at, session, ...(head ? { head } : {}) }),
-        ...(Object.keys(ids).length ? { ids } : {}), left: [...new Set([...this.left, ...this.leads])], ...(conflicts.length ? { conflicts } : {}),
+        ...was,
+        ...(Object.keys(ids).length ? { ids } : {}), left: [...new Set([...this.left, ...this.leads])], ...(refused.length ? { refused } : {}), ...(conflicts.length ? { conflicts } : {}),
       };
     };
     const handovers = (t.handovers ?? []).map((x) => {

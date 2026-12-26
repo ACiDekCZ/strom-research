@@ -129,7 +129,13 @@ export async function offered(o: Offer): Promise<Offered> {
   };
   const accept: Offered["accept"] = (more = {}, opts = {}) => {
     const now = Tree.open(tree.root, w.env);
-    return acceptResult(now, { manifest: came(now, more).m, read: (t) => came(t, more), shared, commit: () => (now.commit("taken in"), now.markCommitted()), ...opts });
+    try {
+      return acceptResult(now, { manifest: came(now, more).m, read: (t) => came(t, more), shared, commit: () => (now.commit("taken in"), now.markCommitted()), ...opts });
+    } catch (e) {
+      // as the command does (cli/main.ts)
+      now.rollback();
+      throw e;
+    }
   };
   const write: Offered["write"] = (change) => written(Tree.open(tree.root, w.env), change);
   const t = tree.get<Task>(id)!;

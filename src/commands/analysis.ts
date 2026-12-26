@@ -646,7 +646,14 @@ function proposalState(tree: Tree, lang: string, c: Conflict): string | undefine
   // whose the value is now, as it is now (found by the verification of 066 U3: "now from the imported family tree"
   // after the person had written their own) — or that it changed since the proposal
   const now = proposalNow(tree, c, lang);
-  return `${ui(lang, "ui.conflict.proposal")} · ${ui(lang, now?.stale ? "ui.conflict.proposal.stale" : nowKey(now?.kind ?? c.proposal.kind))}`;
+  return `${proposedBy(tree, lang, c)} · ${ui(lang, now?.stale ? "ui.conflict.proposal.stale" : nowKey(now?.kind ?? c.proposal.kind))}`;
+}
+
+/** Whose proposal it is: an agent's, or of the one a task was handed over to (spec 201). */
+function proposedBy(tree: Tree, lang: string, c: Conflict): string {
+  const of = c.proposal?.handover;
+  const handed = of === undefined ? undefined : tree.list<Task>("task").flatMap((t) => t.handovers ?? []).find((h) => h.id === of);
+  return handed ? ui(lang, "ui.conflict.proposal.handed", { from: handed.to }) : ui(lang, "ui.conflict.proposal");
 }
 
 /** Whose a proposal's value is now, in words ("now the user's value"). */
@@ -969,7 +976,7 @@ register(
         : c.claims.map((cl) => claimLine(t("ui.conflict.claim"), cl));
       return {
         text: lines(
-          `${c.id} ${conflictTitle(tree, c)}  [${pr ? `${state} · ${t("ui.conflict.proposal")}` : state}]`,
+          `${c.id} ${conflictTitle(tree, c)}  [${pr ? `${state} · ${proposedBy(tree, tree.lang, c)}` : state}]`,
           `${t("ui.conflict.about")}  ${c.subject.join(" ")}`,
           // two sends of the Strom app (spec 094 K2.2): named by their devices
           sentDevices(tree.lang, c) ? ui(tree.lang, "ui.conflict.sent", sentDevices(tree.lang, c)!) : undefined,
