@@ -102,8 +102,8 @@ test("who is living is the same as judged on the whole GEDCOM file, sources and 
   assert.deepEqual([...livingOfTree(x.tree, y).ids].sort(), whole.sort());
 });
 
-const GIVEN = ["Adéla", "Bořek", "Cecílie", "Dalibor", "Edita", "Filoména", "Gustav", "Hedvika", "Ivo", "Julie", "Kamil", "Leona", "Miloš", "Naděžda", "Oldřich", "Pavlína", "Radovan", "Sabina", "Teodor", "Uršula"];
-const SURNAMES = ["Pokusný", "Domnělý"];
+const GIVEN = ["Zkušmil", "Zkušmila", "Křtislav", "Křtislava", "Pokusoň", "Pokusana", "Domněl", "Domněla", "Tuhoměl", "Tuhoměla", "Žlutimír", "Žlutimíra", "Řadoslav", "Řadoslava", "Šedivěj", "Šedivěja", "Čtvrtmil", "Čtvrtmila", "Ďolimír", "Ďolimíra"];
+const SURNAMES = ["Vymýšlivý", "Smyšleňák"];
 
 test("forty living people: nothing of them in the unpacked file, no key, login, path, address, name or ID of the research", opts, async () => {
   const names = SURNAMES.flatMap((s) => GIVEN.map((g) => [g, s] as const));
@@ -121,14 +121,14 @@ test("forty living people: nothing of them in the unpacked file, no key, login, 
     (r.P0003!.notes as Raw[]).push({ at: AT, by: "user", text: "Uloženo v /Users/zkouska/Rodina/matka.pdf a C:\\Users\\zkouska\\Rodina\\otec.pdf, heslo: tajneheslo123" });
     r.S0001!.url = "https://zkouska:tajneheslo123@archive.example.org/book/77?token=tajneheslo123";
     r.S0001!.media = ["M0001", "M0006"];
-    r.M0006 = image("Pokusný Bořek – svatba", { recordset: "B0001", image: 7, name: "Pokusný Bořek svatba.jpg" });
+    r.M0006 = image("Vymýšlivý Zkušmil – svatba", { recordset: "B0001", image: 7, name: "Vymýšlivý Zkušmil svatba.jpg" });
   });
   const done = write(x, pack(x, "T0001"));
   const files = unpacked(done.file);
   assert.equal(done.manifest.hidden.length, 41);
   // each file as text, and its name (an image of the test is its name: what a scan shows, only the person sees)
   const all = [...files].map(([name, b]) => (name.startsWith("media/") ? name : `${name}\n${b.toString("utf8")}`)).join("\n");
-  for (const s of SURNAMES) assert.doesNotMatch(all, new RegExp(s.slice(0, -1), "iu"));
+  for (const s of SURNAMES) assert.doesNotMatch(all, new RegExp(s.slice(0, -2), "iu"));
   for (const g of GIVEN) assert.doesNotMatch(all, new RegExp(`(?<![\\p{L}])${g}(?![\\p{L}])`, "u"));
   assert.doesNotMatch(all, /example\.org["\s)]|@example|tajneheslo|zkouska|Rodina/u);
   assert.ok(!all.includes(x.tree.config.id!));
