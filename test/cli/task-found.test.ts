@@ -17,7 +17,7 @@ import { foundCommit, foundName, foundTask, handoverToken, noteFiles, type Found
 import { readTaskPack } from "../../src/core/taskopen.ts";
 import { packTask, writeTaskPack } from "../../src/core/taskpack.ts";
 import { knownTreesIn, Tree } from "../../src/core/tree.ts";
-import { FORMAT_1, changed, hash, partsOf, type Parts } from "./task-open.helpers.ts";
+import { FORMAT_1, changed, filesOf, hash, partsOf, zipped, type Parts } from "./task-open.helpers.ts";
 import { image, world, type Raw } from "./task-cut.helpers.ts";
 
 const opts = { skip: !hasGit };
@@ -88,7 +88,7 @@ test("a package becomes a research of its own: whole, checked without a mistake,
     // strom's own checks, those a person runs
     for (const cmd of ["check", "verify"]) {
       const said = await p.w.ok([cmd, "--json"], { cwd: r.root });
-      assert.deepEqual((JSON.parse(said.out).findings ?? []).filter((f: { level: string }) => f.level === "error"), [], cmd);
+      assert.equal((JSON.parse(said.out) as { ok: boolean }).ok, true, `${cmd}: ${said.out}`);
     }
     assert.equal(git(r.root, "status", "--porcelain").trim(), "");
 
@@ -342,4 +342,36 @@ test("the notes: under names every disk takes, none an agent reads as its instru
     assert.equal(new Set(got).size, 2);
     for (const g of got) assert.ok(g.length <= 90 && g.split("/").every((x) => Buffer.byteLength(x) <= 240) && [".md", ".txt"].includes(path.extname(g)), g);
   }
+});
+
+test("a file made to harm, or damaged, leaves nothing on the disk", opts, async () => {
+  const p = await computer();
+  const parts = filesOf(partsOf("own"));
+  const at = (n: number) => path.join(p.w.dir, `vadný ${n}.zip`);
+  const whole = fs.readFileSync(sample("own"));
+  fs.writeFileSync(at(1), whole.subarray(0, whole.length / 2));
+  const files = [
+    at(1),
+    zipped(at(2), [...parts, ["../venku.md", Buffer.from("x")]]),
+    zipped(at(3), [...parts, ["texts/../../venku.md", Buffer.from("x")]]),
+    zipped(at(4), [...parts, parts[0]!]),
+    changed(at(5), "own", (x) => void (x.manifest.minFormat = 99)),
+    changed(at(6), "own", (x) => void (x.manifest.handover.id = "../../venku")),
+  ];
+  const was = state(p);
+  for (const f of files) {
+    assert.throws(() => foundTask(readTaskPack(f), p.o), (e: StromError) => String(e.code).startsWith("taskpack."), path.basename(f));
+    assert.deepEqual(state(p), was, path.basename(f));
+  }
+});
+
+test("the longest names there can be stay within the 260 characters of a path on Windows", opts, async () => {
+  const p = await computer();
+  const file = changed(path.join(p.w.dir, "dlouhý.zip"), "person", (x) => void (x.manifest.title = "Nejdelší zadání úkolu ".repeat(40)));
+  const note = { name: `${"velmi dlouhá složka/".repeat(6)}${"poznámka ".repeat(15)}.md`, text: "x" };
+  const pack = readTaskPack(file);
+  const r = foundTask({ ...pack, notes: [note] }, p.o);
+  const longest = Math.max(...fs.readdirSync(r.root, { recursive: true }).map((f) => path.join(r.root, String(f)).length - p.trees.length));
+  // C:\\Users\\<a name of twenty>\\OneDrive\\Documents\\Strom, with room to spare
+  assert.ok(longest + 90 < 260, String(longest));
 });
