@@ -19,6 +19,7 @@ import type {
 } from "./model.ts";
 import { typeOfId, type Tree } from "./tree.ts";
 import { UsageError } from "./errors.ts";
+import { idOrder } from "./idorder.ts";
 import { FIELDS, OFF, citedBy, livingIn, outgoing, type Audience, type Living, type Rule, type Table } from "./handfields.ts";
 import { hypothesisPeople } from "./directions.ts";
 import { birthEvent, deathEvent, displayName, familiesAsChild, familiesAsPartner, primaryName, sameSurname } from "./people.ts";
@@ -318,7 +319,7 @@ export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
         if ([...cited].some((s) => from.has(s))) (r.type === "person" ? [r.id] : r.partners).forEach((p) => near.add(p));
       }
     // a living one says nothing here, not even that there is one
-    [...near].filter((id) => !(other && living.ids.has(id))).sort().slice(0, PEOPLE_OF_RECORD_MAX).forEach((id) => rings.add(id, 2));
+    [...near].filter((id) => !(other && living.ids.has(id))).sort(idOrder).slice(0, PEOPLE_OF_RECORD_MAX).forEach((id) => rings.add(id, 2));
   }
 
   // ---- the records, each as it goes
@@ -522,14 +523,14 @@ export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
     if (wrong && !validateRecord(tree.get(r.id) ?? r).length)
       throw new UsageError(`${r.id} cannot go with ${t.id}: ${wrong.path} ${wrong.message}`, { hint: `strom check — then strom task hand ${t.id} again`, code: "task.hand-record", params: { task: t.id, id: r.id } });
   }
-  const ringOf = (...n: number[]) => rings.at(...n).filter((id) => out.has(id) && !hidden.has(id)).sort();
+  const ringOf = (...n: number[]) => rings.at(...n).filter((id) => out.has(id) && !hidden.has(id)).sort(idOrder);
   return {
     task: records.find((r) => r.id === task.id) as Task,
     records,
-    whole: ringOf(0, 1), named: ringOf(2), stubs: [...stubs].sort(), hidden: [...hidden].sort(),
-    files: [...taken.values()].sort((a, b) => a.id.localeCompare(b.id)),
-    left: [...left.values()].sort((a, b) => a.id.localeCompare(b.id)),
-    missing: [...missing].sort(),
+    whole: ringOf(0, 1), named: ringOf(2), stubs: [...stubs].sort(idOrder), hidden: [...hidden].sort(idOrder),
+    files: [...taken.values()].sort((a, b) => idOrder(a.id, b.id)),
+    left: [...left.values()].sort((a, b) => idOrder(a.id, b.id)),
+    missing: [...missing].sort(idOrder),
     about, living,
   };
 }

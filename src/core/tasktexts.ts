@@ -6,6 +6,7 @@
 
 import type { AnyRecord, Family, Person } from "./model.ts";
 import type { Tree } from "./tree.ts";
+import { idOrder } from "./idorder.ts";
 import { FIELDS, OFF, namedPerson, type Living, type Rule, type Table } from "./handfields.ts";
 import { addPartners, type NamedPerson } from "../gedcom/livingtexts.ts";
 import { familyForms } from "../gedcom/livingpairs.ts";
@@ -122,7 +123,7 @@ export function leftovers(tree: Tree, texts: readonly OutText[], living: Living)
       const dead = bearers.dead.get(t.key) ?? [];
       // a name a dead person of the tree bears as written is theirs as well: it stays, and is no sign of a living one
       const signs = near.filter((x) => !dead.some((d) => d.own && givenBy(d.who, x, said) === "sure"));
-      const of = [...new Set(theirs.filter((b) => signs.some((x) => givenBy(b.who, x, said))).map((b) => b.who.id))].sort();
+      const of = [...new Set(theirs.filter((b) => signs.some((x) => givenBy(b.who, x, said))).map((b) => b.who.id))].sort(idOrder);
       const place: Place = { id, path, words: around(said, t.start, t.end) };
       if (of.length) out.names.push({ ...place, of });
       const own = theirs.find((b) => b.own);
