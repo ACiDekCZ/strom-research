@@ -153,6 +153,7 @@ export const UI = {
   "ui.menu.otheragent": "Talk with another agent, or elsewhere, this time",
   "ui.menu.run": "Let the agent work on its own",
   "ui.menu.waitlist": "What waits",
+  "ui.menu.handed": "handed over: {n}",
   "ui.menu.settings": "Settings: the agent, working alone, messages, archives, maintenance",
   "ui.menu.doctor": "Check the installation",
   "ui.settings.help": "Help: the commands a person uses",

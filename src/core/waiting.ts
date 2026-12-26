@@ -220,14 +220,16 @@ export function inApp(w: Waiting): boolean {
  * How many things wait, split as the Strom app counts them: all of them (the menu's count), those shown only in the
  * terminal, those in the app that wait for a reply (sent — the app counts only what is to do), and what is to do in
  * the app (its number: all − only here − sent), how much of that is off the lines (off; none: nothing).
- * A task handed over (core/handover.ts) waits for nobody here: counted only once it is long without a result.
+ * A task handed over (core/handover.ts) waits for nobody here: counted only once it is long without a result (`handed`:
+ * how many are not counted — the menu still leads to them).
  */
-export function waitingSplit(all: Waiting[]): { all: number; here: number; sent: number; app: number; off?: number } {
+export function waitingSplit(all: Waiting[]): { all: number; here: number; sent: number; app: number; off?: number; handed?: number } {
   const items = all.filter((w) => !w.task || !isHanded(w.task) || handedLong(w.task));
   const here = items.filter((w) => !inApp(w)).length;
   const sent = items.filter((w) => inApp(w) && w.item.phase === "sent").length;
   const off = waitingCounts(items).offLine;
-  return { all: items.length, here, sent, app: items.length - here - sent, ...(off ? { off } : {}) };
+  const handed = all.length - items.length;
+  return { all: items.length, here, sent, app: items.length - here - sent, ...(off ? { off } : {}), ...(handed ? { handed } : {}) };
 }
 
 /**

@@ -246,6 +246,7 @@
   "ui.menu.start": "Začít výzkum s agentem",
   "ui.menu.run": "Nechat agenta pracovat samotného",
   "ui.menu.waitlist": "Co čeká",
+  "ui.menu.handed": "předáno: {n}",
   "ui.menu.settings": "Nastavení: agent, samostatná práce, zprávy, archivy, údržba",
   "ui.menu.doctor": "Kontrola instalace",
   "ui.settings.help": "Nápověda: příkazy pro člověka",

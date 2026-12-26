@@ -240,6 +240,9 @@ export async function waitingForYou(ctx: Context, run: Run, lang: string, root: 
     const todo = all.filter((w) => w.item.phase === "todo");
     const sent = all.filter((w) => w.item.phase === "sent");
     if (phase === "sent" && !sent.length) phase = "todo";
+    // only tasks handed over: shown at once, nothing to do is no screen to go through
+    const handed = !todo.length && sent.every((w) => w.item.kind === "handed");
+    if (handed) phase = "sent";
     const here = phase === "todo" ? todo : sent;
     const counts = new Map<WaitSection, number>();
     for (const w of here) counts.set(w.item.section, (counts.get(w.item.section) ?? 0) + 1);
@@ -312,7 +315,7 @@ export async function waitingForYou(ctx: Context, run: Run, lang: string, root: 
       if (outOfAnswers(ctx)) return;
       const a = (await ctx.ask(prompt)).trim().toLocaleLowerCase(lang);
       if (a === "") {
-        if (phase === "sent") {
+        if (phase === "sent" && !handed) {
           phase = "todo";
           filter = undefined;
           view = undefined;
@@ -323,7 +326,7 @@ export async function waitingForYou(ctx: Context, run: Run, lang: string, root: 
       }
       if (a === "0") {
         if (filter) filter = undefined;
-        else if (phase === "sent") phase = "todo";
+        else if (phase === "sent" && !handed) phase = "todo";
         else return;
         view = undefined;
         page = 0;

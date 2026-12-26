@@ -220,6 +220,20 @@ test("the menu: a task handed over says to whom and offers only its taking back;
   w.cleanup();
 });
 
+test("the menu: only tasks handed over: What waits says how many and leads right to them, 0 straight back", opts, async () => {
+  const { w } = await world(2);
+  hand(w, "T0001");
+  const r = await w.run(["menu"], { tty: true, answers: ["3", "0", "0"] });
+  assert.match(r.out, /Co čeká.*předáno: 1/u, r.out);
+  assert.doesNotMatch(r.out, /Nic nečeká|Teď není nic k vyřízení/u, r.out);
+  // the place, its task, taken back: then nothing waits
+  const back = await w.run(["menu"], { tty: true, answers: ["3", "1", "1", "0", "0"] });
+  assert.match(back.out, new RegExp(`předáno: ${TO}`, "u"), back.out);
+  assert.match(back.out, /✓ Vzato zpět/u, back.out);
+  assert.match((await w.run(["menu"], { tty: true, answers: ["3", "", "0"] })).out, /Nic nečeká/u);
+  w.cleanup();
+});
+
 test("(e) the bridge refuses every write of a task handed over: 409 task.handed {task, to, since}; none handed over: /status says nothing of it", bridged, async () => {
   const { w } = await world(2);
   const info = (await w.ok(["live", "start", "--json"])).json;

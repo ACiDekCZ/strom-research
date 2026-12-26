@@ -246,6 +246,7 @@
   "ui.menu.start": "Rozpocznij badanie z agentem",
   "ui.menu.run": "Pozwól agentowi pracować samodzielnie",
   "ui.menu.waitlist": "Co czeka",
+  "ui.menu.handed": "przekazane: {n}",
   "ui.menu.settings": "Ustawienia: agent, praca samodzielna, wiadomości, archiwa, konserwacja",
   "ui.menu.doctor": "Sprawdzenie instalacji",
   "ui.settings.help": "Pomoc: polecenia dla człowieka",

@@ -503,9 +503,10 @@ export async function runMenu(ctx: Context, run: Run): Promise<void> {
           key: "3",
           label: t("ui.menu.waitlist"),
           // what is off the lines after the rest, as the line above says it
-          ...(waiting ? { value: waits.off ? `${waiting - waits.off} + ${waits.off}` : String(waiting) } : {}),
+          ...(waiting ? { value: waits.off ? `${waiting - waits.off} + ${waits.off}` : String(waiting) } : waits.handed ? { value: t("ui.menu.handed", { n: waits.handed }) } : {}),
           act: async () => {
-            if (waiting) return waitingForYou(ctx, run, lang, root!);
+            // tasks handed over wait for nobody here: led to all the same (to whom, taken back)
+            if (waiting || waits.handed) return waitingForYou(ctx, run, lang, root!);
             out(t("ui.waiting.none"));
             // nothing waits, yet some books are worth downloading by hand: shown (an overview, Enter after it)
             if (await showBooks(ctx, lang, root!)) return;

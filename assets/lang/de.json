@@ -246,6 +246,7 @@
   "ui.menu.start": "Die Forschung mit dem Agenten beginnen",
   "ui.menu.run": "Den Agenten allein arbeiten lassen",
   "ui.menu.waitlist": "Was wartet",
+  "ui.menu.handed": "übergeben: {n}",
   "ui.menu.settings": "Einstellungen: Agent, allein arbeiten, Nachrichten, Archive, Wartung",
   "ui.menu.doctor": "Installation prüfen",
   "ui.settings.help": "Hilfe: die Befehle für Menschen",
