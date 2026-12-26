@@ -44,6 +44,7 @@ import type { Person, Research, Session } from "../core/model.ts";
 import { liveWorkers, runAlive } from "../core/workers.ts";
 import { label } from "../core/people.ts";
 import { isArchive } from "../core/mode.ts";
+import { isSmall } from "../core/smalltree.ts";
 import { actsAsArchive, stateOf } from "../core/state.ts";
 import { historyOn } from "../core/pastevents.ts";
 import { calibrationLabel, calibrationOffer } from "../core/viewsizes.ts";
@@ -158,7 +159,9 @@ function orientation(ctx: Context): Orientation {
   const told = ctx.settings.config.told ?? {};
   if (fs.existsSync(file)) base.results = { file, app: !wanted ? "not-wanted" : installedStromApp(ctx.env, process.platform, appUrlSetting(ctx.settings).url) ? "installed" : "offer", ...(told.app ? { told: true } : {}) };
   const vision = ctx.settings.models(ctx.settings.agent(tree.config).value, tree.config).vision;
-  if (vision) {
+  // a small research: strom raises no work there of its own (strom review is refused), what follows is of a whole tree
+  const cut = isSmall(tree);
+  if (vision && !cut) {
     const other = readByOtherModels(tree, vision);
     if (other.facts) {
       const people = [...new Set(other.ids.map((x) => x.person))];
@@ -180,8 +183,8 @@ function orientation(ctx: Context): Orientation {
     base.permissions = asked.map((q) => ({ host: q.host!, ...(q.archiveHosts ? { hosts: q.archiveHosts } : {}), title: q.title ?? q.host!, ...(q.connector ? { connector: q.connector } : {}), since: q.at, tries: q.tries ?? 1, tasks: tasksStanding(tree, q), command: `strom allow archive ${q.host} --way ${waysOffered(connectorFor(connectors, q.host!, q.connector), claude, q.way, !!q.browserOnly).join("|")}` }));
   }
   const stories = ctx.settings.stories(tree.config);
-  base.stories = !stories.on ? "off" : stories.said || told.stories ? "on" : "tell";
-  if (!told.ask && base.tree.persons > 0) base.ask = true;
+  if (!cut) base.stories = !stories.on ? "off" : stories.said || told.stories ? "on" : "tell";
+  if (!cut && !told.ask && base.tree.persons > 0) base.ask = true;
   // Given to an agent in a conversation (not a run nobody watches, not a person): told now.
   if (isAgent(ctx.env) && !ctx.env.STROM_SESSION) {
     const now = new Date().toISOString();
