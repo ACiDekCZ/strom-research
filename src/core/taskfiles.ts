@@ -18,12 +18,18 @@ import { ui } from "../cli/ui.ts";
 import { pageOf } from "./calibration.ts";
 import { recordsBySha } from "./shaindex.ts";
 import type { Tree } from "./tree.ts";
+import { handedError, isHanded } from "./handover.ts";
 
 /** Why a task takes no file now: it does not wait, or it waits for what only the person's word answers. */
 export function fileRefused(task: Task | undefined, id: string): { code: string; message: string; hint: string } | undefined {
   if (!task || task.type !== "task" || task.retracted) return { code: "task.none", message: `no task ${id} in this research`, hint: "strom task list --state waiting" };
   if (task.state !== "waiting")
     return { code: "task.not-waiting", message: `${id} does not wait (it is ${task.state}) — a file for it is material: strom intake <file>`, hint: `strom task show ${id}` };
+  // handed over (core/handover.ts): a file for it does not take it back
+  if (isHanded(task)) {
+    const e = handedError(task);
+    return { code: "task.handed", message: e.message, hint: e.hint ?? "" };
+  }
   if (task.awaitsCheck)
     return { code: "task.no-file", message: `${id} waits for the person's check of ${task.awaitsCheck.url} — only their answer brings it back`, hint: "the file as material: strom intake <file>" };
   if (task.awaitsPermission)
@@ -35,7 +41,7 @@ export function fileRefused(task: Task | undefined, id: string): { code: string;
 export function taskForFile(tree: Tree, ref: string): Task {
   const id = normId(ref, "task");
   const why = fileRefused(tree.get<Task>(id), id);
-  if (why) throw new UsageError(why.message, { hint: why.hint, code: why.code });
+  if (why) throw new UsageError(why.message, { hint: why.hint, code: why.code, ...(why.code === "task.handed" ? { params: handedError(tree.get<Task>(id)!).params! } : {}) });
   return requireRecord<Task>(tree, id, "task");
 }
 

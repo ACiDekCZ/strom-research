@@ -62,6 +62,7 @@ import { imageSettings, qualityIn, writeGedcoms, writeTreeGed } from "./output.t
 import { shortcutName } from "../cli/wizard.ts";
 import { refuseInArchive, settleWaiting } from "../core/state.ts";
 import { claudeStateFile, saysDefaultClaudeDir } from "../core/claudedir.ts";
+import { assertNotHanded } from "../core/handover.ts";
 
 /** Has the user trusted this folder in Claude Code already? (Its own record, read only.) */
 function claudeTrusts(root: string, env: Env): boolean {
@@ -145,6 +146,7 @@ const AUDIT_SAY: Record<AuditKind, UIKey> = {
 function aboutWaiting(tree: Tree, ref: string, shared: string | undefined): { id: string; say: string } {
   const t = requireRecord<Task>(tree, ref, "task");
   if (t.type !== "task" || t.retracted) throw new UsageError(`no task ${t.id}`, { hint: "strom task list --state waiting" });
+  assertNotHanded(t);
   const lang = tree.lang;
   // a task in the queue the person wants gone through now (the Strom app's link to it): taken up in the conversation
   if (t.state === "open") return { id: t.id, say: ui(lang, "ui.chat.task.open.say", { task: t.id, what: ((w) => (/[.?!…]$/u.test(w) ? w : `${w}.`))(truncate(t.what, 160)) }) };

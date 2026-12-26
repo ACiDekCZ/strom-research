@@ -79,6 +79,7 @@ import { BATCH_MAX, identifyEstimate, PLACES_IDENTIFY_ORIGIN } from "../core/pla
 import { placeView, queueView } from "../core/placesview.ts";
 import { kindsAdded, kindsOf, kindsSetting } from "../core/eventkinds.ts";
 import { alignEmpty, kindNames, planAlign } from "../core/historyalign.ts";
+import { handedTo, isHanded } from "../core/handover.ts";
 
 /** A note under a question as its lines (what a device's dialog shows). */
 const noteLines = (note: string | undefined): string[] => (note ?? "").split("\n").filter((l) => l.trim());
@@ -138,6 +139,13 @@ function stop(ctx: Context, line: string): false {
   return false;
 }
 
+/** A task handed over to another person or computer (core/handover.ts): said to whom, nothing done. */
+function stopHanded(ctx: Context, lang: string, task: Task): false {
+  const h = handedTo(task)!;
+  const t = translator(lang);
+  return stop(ctx, `${t("ui.error.task.handed", { task: task.id, to: h.to, since: h.since })}\n→ ${t("ui.error.task.handed.hint", { task: task.id })}`);
+}
+
 /** strom in a research's folder (none: where the person is), its output shown or not, or handed to `said`. */
 export type RunIn = (root: string | undefined) => Promise<(argv: string[], quiet?: boolean, said?: (text: string) => void) => Promise<number>>;
 
@@ -147,6 +155,7 @@ export async function taskDo(ctx: Context, run: Run, lang: string, root: string,
   const tree = Tree.open(root, ctx.env);
   const task = tree.get<Task>(id);
   if (!task || task.retracted) return stop(ctx, t("ui.link.task.none", { task: id }));
+  if (isHanded(task)) return stopHanded(ctx, lang, task);
   const can = { park: ["open"], drop: ["open", "parked", "waiting"], wake: ["parked", "waiting"] }[what];
   if (!can.includes(task.state)) return stop(ctx, t("ui.link.task.cannot"));
   if (!(await asks(ctx, lang, root, t(`ui.link.what.task.${what}`, { what: humanTask(tree, task.what, lang) })))) return false;
@@ -231,6 +240,7 @@ export async function waitingDo(ctx: Context, run: Run, lang: string, root: stri
   const task = tree.get<Task>(id);
   if (!task || task.type !== "task" || task.retracted) return stop(ctx, t("ui.link.task.none", { task: id }));
   if (task.state !== "waiting") return stop(ctx, t("ui.link.notask"));
+  if (isHanded(task)) return stopHanded(ctx, lang, task);
   const shown = humanTask(tree, task.what, lang);
   if (what === "chat") {
     if (menu) return (await run(["chat", "--task", task.id])) === 0;

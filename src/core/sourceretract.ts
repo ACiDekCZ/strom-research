@@ -14,6 +14,7 @@ import { phrase } from "./phrases.ts";
 import { sha256, signRecord, verifyRecord } from "./seal.ts";
 import { sourcesNamed, storySources } from "./storykeep.ts";
 import { now, type Tree } from "./tree.ts";
+import { isHanded } from "./handover.ts";
 
 /** The bridge's feature of deleting a source (/status.features): retract, restore, conflict/keep, the marks of review. */
 export const SOURCE_RETRACT_FEATURE = "source.retract";
@@ -264,11 +265,11 @@ function plan(tree: Tree, sources: Source[], at: string, how: { via?: "bridge" |
       } else if (c.subject.some((x) => owners.has(x))) conflicts.push({ id: c.id, status: c.state, becomes: "unchanged" });
     }
     // the tasks of it not ended: given up when it was their only place, else without it (one of a wording proposed to
-    // the person stays: the proposal stays with the source)
+    // the person stays: the proposal stays with the source; one handed over stays as it went)
     const tasks: SourceImpacts["tasks"] = [];
     const taskWas: NonNullable<SourceDeletion["tasks"]> = [];
     for (const t0 of tree.list<Task>("task")) {
-      if (t0.retracted || !ACTIVE.has(t0.state) || t0.proposal) continue;
+      if (t0.retracted || !ACTIVE.has(t0.state) || t0.proposal || isHanded(t0)) continue;
       const t = (changed.get(t0.id) as Task | undefined) ?? t0;
       if (!t.where.includes(id) && !t.subject.includes(id)) continue;
       const where = t.where.filter((w) => w !== id);

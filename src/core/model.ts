@@ -1164,6 +1164,29 @@ export interface Task extends BaseRecord {
    * a change of the method or of its permissions, and only adds (core/addonly.ts). Optional: an older strom keeps it.
    */
   instruction?: TaskInstruction;
+  /**
+   * Handed over to another person or computer (core/handover.ts isHanded: while it waits on `on`, the words it was given
+   * with): `id` of its hand-over, own: the user's own computer, `before`: its state and all it waited for, put back when
+   * it is taken back. Optional: an older strom keeps it and sees a task that waits.
+   */
+  handed?: { id: string; on: string; own?: true; before: Partial<Task> & Pick<Task, "state"> };
+  /**
+   * Its hand-overs, the last one last: to whom, when, by whom; the sha256 of the package's token, the history's head,
+   * the sha256 of each record as it went (sent), the people whose data stayed here (hidden), the results that came and
+   * when it was taken back. Optional: an older strom keeps it and ignores it.
+   */
+  handovers?: {
+    id: string;
+    to: string;
+    at: string;
+    by: string;
+    token?: string;
+    head?: string;
+    sent?: Record<string, string>;
+    hidden?: string[];
+    results?: { id: string; seq: number; at: string; session?: string; head?: string; ids?: Record<string, string>; left?: string[] }[];
+    back?: { at: string; by: string };
+  }[];
   /** Its changes undone by the person (strom task undo, core/taskundo.ts): when, by whom, the history's head before. */
   undone?: TaskUndone;
   /**

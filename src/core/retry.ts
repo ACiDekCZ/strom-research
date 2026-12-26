@@ -31,6 +31,7 @@ import { parseImageList } from "./media.ts";
 import { phrase } from "./phrases.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { humanWhen } from "../cli/human.ts";
+import { isHanded } from "./handover.ts";
 
 /** At most this many returns of one task within RETRY_WINDOW_MS — a cause that lasts never loops. */
 export const RETRY_MAX = 3;
@@ -102,7 +103,7 @@ function viaConnector(tree: Tree, c: RetryCache, url: string | undefined): boole
  */
 export function resumeStoppedSaves(tree: Tree, now = Date.now()): string[] {
   if (isArchive(tree) || tree.dryRun || !tree.key) return [];
-  const waiting = tree.list<Task>("task").filter((t) => t.state === "waiting" && t.awaits && !t.proposal);
+  const waiting = tree.list<Task>("task").filter((t) => t.state === "waiting" && t.awaits && !t.proposal && !isHanded(t));
   if (!waiting.length) return [];
   const saves = loadSaves(tree.root);
   if (!saves.length) return [];
@@ -183,7 +184,7 @@ function missingImages(tree: Tree, c: RetryCache, t: Task): number | undefined {
  * work the agent could manage alone (see the file's head). `group` and `url` as What waits has them, else found here.
  */
 export function retryOf(tree: Tree, t: Task, c: RetryCache = {}, at?: { group?: WaitGroup; url?: string | undefined }): RetryView | undefined {
-  if (t.state !== "waiting" || t.proposal || (t.awaitsPermission && !t.awaits)) return undefined;
+  if (t.state !== "waiting" || t.proposal || isHanded(t) || (t.awaitsPermission && !t.awaits)) return undefined;
   // only a person does it (a snapshot of a street panorama, spec 145 T15): never returned to the agent
   if (t.wait?.human) return undefined;
   if (waitPhaseOf(t) !== "todo") return undefined;

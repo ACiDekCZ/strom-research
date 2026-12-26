@@ -10,6 +10,7 @@ import { ANSWER_MAX, CHECK_ANSWERS, type CheckAnswer } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 import type { DecideAnswer, DecideRun } from "./decide.ts";
+import { handedTo, isHanded } from "./handover.ts";
 
 /** The words of a check's body (any other: refused as a body the action does not take). */
 export const CHECK_TAKES = ["check", "text", "expect"] as const;
@@ -47,6 +48,10 @@ export function checkAsk(tree: Tree, id: string, body: Record<string, unknown>):
   if (body.expect !== undefined && (typeof body.expect !== "string" || !body.expect.trim() || body.expect.length > 40)) return body400(tree, shape);
   const t = tree.get<Task>(id);
   if (!t || t.type !== "task" || t.retracted || t.state !== "waiting") return { status: 404, body: refused(tree, "ui.check.refused.none", "waiting.none", { id }, { id }) };
+  if (isHanded(t)) {
+    const h = handedTo(t)!;
+    return { status: 409, body: refused(tree, "ui.error.task.handed", "task.handed", { task: id, to: h.to, since: h.since }) };
+  }
   if (typeof body.expect === "string" && body.expect !== t.updated) return { status: 409, body: refused(tree, "ui.check.refused.changed", "waiting.changed", { id }, { id, at: t.updated }) };
   if (!t.awaitsCheck) return { status: 409, body: refused(tree, "ui.check.refused.noCheck", "waiting.no-check", { id }, { id }) };
   return { argv: ["task", "wake", id, `--check=${check}`, ...(text ? [`--answer=${text}`] : []), `--expect=${t.updated}`] };

@@ -26,6 +26,7 @@ import { daysFrom, localDay, sentDay } from "./waitkind.ts";
 import { waitingFor } from "./waiting.ts";
 import { AUDIT_TYPES, decisionsOf, healthRev, lastAiReport, listReports, runInfo, type AuditType, type HealthScope, type RunInfo } from "./audit.ts";
 import { idOrder } from "./idorder.ts";
+import { isHanded } from "./handover.ts";
 
 /** A request with no reply for more days than this is said (as the menu's What waits says it). */
 export const SENT_OLD_DAYS = 30;
@@ -298,7 +299,7 @@ export function builtin(tree: Tree, env: Env, o: { scope?: HealthScope; fixes?: 
         .filter((s) => !s.research.retracted && lineOk(s.research.id))
         .map(({ research: r }) => {
           const queued = ranked.filter((x) => lineOfTask(x.task) === r.id).length;
-          const waiting = tasks.filter((t) => t.state === "waiting" && lineOfTask(t) === r.id).length;
+          const waiting = tasks.filter((t) => t.state === "waiting" && !isHanded(t) && lineOfTask(t) === r.id).length;
           return { id: r.id, name: r.name, state: r.state, tasks: queued, waiting, stuck: r.state === "active" && queued === 0 };
         });
   const parked = archive ? 0 : tasks.filter((t) => t.state === "parked" && lineOk(lineOfTask(t))).length;

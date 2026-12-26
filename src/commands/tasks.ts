@@ -87,6 +87,7 @@ import { familyCheckLacks, forFamilyCheck } from "../core/housefamily.ts";
 import { closeCoverage, coverageLine } from "../core/coverage.ts";
 import { loadSaves, storeSaves } from "../core/browser.ts";
 import { RETRY_KEPT, RETRY_MAX, retryOf, type RetryCache } from "../core/retry.ts";
+import { assertNotHanded, handedDays, handedLong, handedTo, isHanded, takeBack } from "../core/handover.ts";
 
 /** A stored time (ISO, UTC) as the clock on the wall shows it here, as the Strom app shows it ("2026-12-07 14:32"). */
 function localAt(iso: string): string {
@@ -154,7 +155,8 @@ export function waitingForUser(tree: Tree): { id: string; what: string; on: stri
   const tasks = tree.list<Task>("task");
   // the images the agent's own browser saves while its session holds the task: the agent's work (1124)
   const agents = savedByAgentNow(tree, tasks);
-  return tasks.filter((t) => t.state === "waiting" && !agents.has(t.id)).map((t) => ({ id: t.id, what: t.what, on: waitOnNow(tree, t) }));
+  // one handed over waits for somebody else, not for the user (core/handover.ts)
+  return tasks.filter((t) => t.state === "waiting" && !agents.has(t.id) && !isHanded(t)).map((t) => ({ id: t.id, what: t.what, on: waitOnNow(tree, t) }));
 }
 
 /** The step for the agent's browser (core/browserfix.ts), for the agent chosen for the research. */
@@ -174,7 +176,10 @@ export function waitingLines(tree: Tree, where: { shared?: string; display?: (p:
   const all = actsAsArchive(tree) ? [] : tree.list<Task>("task");
   // the images the agent's own browser saves while its session holds the task: the agent's work, not the person's (1124)
   const agents = all.length ? savedByAgentNow(tree, all) : new Set<string>();
-  const w = all.filter((t) => t.state === "waiting" && !agents.has(t.id));
+  const w = all.filter((t) => t.state === "waiting" && !agents.has(t.id) && !isHanded(t));
+  // handed over long ago, no result back: said again, one line each (core/handover.ts)
+  const long = all.filter((t) => handedLong(t));
+  const longLines = long.slice(0, max).map((t) => `  ${ui(tree.lang, "ui.wait.handed", { task: t.id, to: handedTo(t)!.to, n: handedDays(t) })}`);
   // the new versions of stories the user approved: they decide (the lock)
   const stories = storiesToApprove(tree, { houses: true }).map((s) => s.id);
   const storyLine = stories.length ? `  ${ui(tree.lang, "ui.wait.stories", { ids: stories.join(" ") })}` : undefined;
@@ -187,8 +192,8 @@ export function waitingLines(tree: Tree, where: { shared?: string; display?: (p:
   // the open conflicts the person decides (an archive: every one — nobody else decides them): how many, how to go through them
   const conflicts = conflictsToDecide(tree).map((c) => c.id);
   const conflictLine = conflicts.length ? `  ${ui(tree.lang, "ui.wait.conflicts", { n: conflicts.length, ids: `${conflicts.slice(0, 5).join(" ")}${conflicts.length > 5 ? " …" : ""}` })}` : undefined;
-  const others = stories.length + sent.length + asked.length + conflicts.length;
-  if (!w.length) return others ? lines(ui(tree.lang, "ui.wait.title", { n: others }), sentLine, conflictLine, askedLine, storyLine) : undefined;
+  const others = stories.length + sent.length + asked.length + conflicts.length + long.length;
+  if (!w.length) return others ? lines(ui(tree.lang, "ui.wait.title", { n: others }), sentLine, conflictLine, askedLine, storyLine, ...longLines) : undefined;
   const show = where.display ?? ((p: string) => p);
   const lang = tree.lang;
   const images = (t: Task) => {
@@ -223,6 +228,7 @@ export function waitingLines(tree: Tree, where: { shared?: string; display?: (p:
     ...shown.flatMap((t) => [`  ${t.id}  ${truncate(waitOnNow(tree, t) || t.what, 150)}`, ...images(t)]),
     w.length > max ? `  … strom task list --state waiting` : undefined,
     storyLine,
+    ...longLines,
     // images waiting by hand the agent would save itself after one step: that step, as the Strom app and What waits say
     // it (spec 156 K3.5) — not once the person hid its card; none with Codex
     ((fix) => (fix && !fix.dismissed ? `  ${browserFixWords(lang, fix)}` : undefined))(fixOf(tree, where.shared)),
@@ -238,6 +244,8 @@ export function waitingLines(tree: Tree, where: { shared?: string; display?: (p:
  */
 export function wakesBy(tree: Tree, shared: string | undefined, t: Task, display: (p: string) => string = (p) => p): string | undefined {
   if (t.state !== "waiting") return undefined;
+  const handed = handedTo(t);
+  if (handed) return `${t.id} is handed to ${handed.to} (${handed.since}): nobody works on it here — the user takes it back`;
   const w = inboxWaitOf(tree, t);
   const dir = w ? (shared ? display(path.join(shared, "inbox", w.folder)) : `the inbox folder "${w.folder}"`) : "";
   if (w?.by === "images")
@@ -395,7 +403,7 @@ export function nextAwake(tree: Tree, filter: { research?: string; strategy?: St
 }
 
 function taskLine(t: Task): string[] {
-  const state = t.state === "waiting" ? `[waiting ${waitKindOf(t)}${t.sent ? " sent" : ""}]` : `[${t.state}]`;
+  const state = isHanded(t) ? `[handed to ${handedTo(t)!.to}]` : t.state === "waiting" ? `[waiting ${waitKindOf(t)}${t.sent ? " sent" : ""}]` : `[${t.state}]`;
   return [t.id, `p${t.priority}`, t.level, t.state === "open" ? "" : state, truncate(t.what, 70)];
 }
 
@@ -419,11 +427,15 @@ export function parkedWhy(tree: Tree, t: Task): string | undefined {
   return last?.reason;
 }
 
+/** A hand-over in a row: to whom, since when, what came of it. */
+const handedSaid = (h: { to: string; since: string; results: number }) => `to ${h.to} · since ${h.since} · ${h.results ? `results ${h.results}` : "no result yet"}`;
+
 function taskDetail(tree: Tree, t: Task): string {
   // the request's text: the file it was given, else the one its words name (a task that waited before it could say so)
   const request = t.state === "waiting" ? requestNote(tree, t) : undefined;
   // a wait for images of the agent's own browser as it is now, as strom media add --inbox --waiting says it (1130)
   const own = t.state === "waiting" ? ownWaitNow(tree, t) : undefined;
+  const handed = handedTo(t);
   const waitingOn = own?.on ?? t.waitingOn;
   const where = t.where.map((w) => {
     const b = /^B\d{4,}$/.test(w) ? tree.get<RecordSet>(w) : undefined;
@@ -447,8 +459,10 @@ function taskDetail(tree: Tree, t: Task): string {
     lessons.length ? "\nlessons for these record sets\n" + lessons.map((l) => `  ${l.id} ${l.rule}`).join("\n") : undefined,
     ...t.notes.map((n) => `note   ${n.text}`),
     t.awaitsCheck ? `check  the person checks ${t.awaitsCheck.url}: ${t.awaitsCheck.ask}` : undefined,
-    t.state === "waiting" ? `waits  ${own?.agent ? `images · the agent's own browser saves them in this task's session — nothing for the user${own.again.length ? `; its script saved nothing of image${own.again.length > 1 ? "s" : ""} ${runs(own.again)}: navigate to its page once more, exactly as strom media save gave it, then its call again, then strom media add --inbox --waiting` : ""}` : waitSaid(tree, t)}` : undefined,
-    t.state === "waiting" && t.wait?.to ? `to     ${t.wait.to}` : undefined,
+    // handed over: to whom and since when, and the way back (the person's)
+    handed ? `handed ${handedSaid(handed)} — the person takes it back: strom task hand ${t.id} --back` : undefined,
+    t.state === "waiting" && !handed ? `waits  ${own?.agent ? `images · the agent's own browser saves them in this task's session — nothing for the user${own.again.length ? `; its script saved nothing of image${own.again.length > 1 ? "s" : ""} ${runs(own.again)}: navigate to its page once more, exactly as strom media save gave it, then its call again, then strom media add --inbox --waiting` : ""}` : waitSaid(tree, t)}` : undefined,
+    t.state === "waiting" && !handed && t.wait?.to ? `to     ${t.wait.to}` : undefined,
     request ? `text   ${request}` : undefined,
     t.state === "waiting" && t.wait?.url ? `url    ${t.wait.url}` : undefined,
     t.state === "waiting" && t.wait?.book ? `book   ${t.wait.book} — the book to be searched` : undefined,
@@ -478,6 +492,7 @@ export function longResult(tree: Tree, text: string): { result: string; more: No
 export function finishTask(tree: Tree, ref: string, text: string, produced: string[]): { task: Task; said: string[] } {
   // a house's research or a municipality's skeleton an agent closes: only once its list of sources was gone through
   // (spec 145 T5) — before anything is written
+  assertNotHanded(tree.get<Task>(normId(ref, "task")));
   const before = isAgent(tree.env) ? tree.get<Task>(normId(ref, "task")) : undefined;
   // a check of a house's family (spec 145 T34): what the records say of each of its hypotheses
   const family = before && before.state !== "done" && forFamilyCheck(before) ? familyCheckLacks(tree, before) : [];
@@ -547,6 +562,8 @@ function decisionAwaited(ctx: Context, tree: Tree, ref: string): Pick<Task, "awa
 function stateChange(tree: Tree, ref: string, state: Task["state"], fields: Partial<Task>, reason: string | undefined, verb: string, notes: Note[] = []): Task {
   const id = normId(ref, "task");
   return update<Task>(tree, id, "task", (t) => {
+    // handed over: nothing here moves it but its taking back (strom task hand T… --back)
+    assertNotHanded(t);
     if (t.state === "done" && state !== "open") throw new UsageError(`${id} is already done`);
     // what belongs to the state it leaves goes with it (core/queuebulk.ts: the same for many at once)
     return stateChanged({ ...t, ...(notes.length ? { notes: [...t.notes, ...notes] } : {}) }, state, fields, reason);
@@ -583,6 +600,7 @@ function retryWake(ctx: Context, args: string[], opts: Record<string, unknown>):
     const cache: RetryCache = { shared, saves, now: Date.parse(at) };
     const before = ids.map((id) => requireRecord<Task>(tree, id, "task"));
     for (const t of before) {
+      assertNotHanded(t);
       if (t.state !== "waiting") throw new UsageError(`${t.id} does not wait (it is ${t.state}) — nothing to return to the agent`, { hint: `strom task show ${t.id}`, code: "task.not-waiting", params: { task: t.id } });
       if (expect !== undefined && expect !== t.updated)
         throw new UsageError(`${t.id} changed since (${t.updated}, not ${expect}) — nothing written`, { hint: `strom task show ${t.id}`, code: "task.changed", params: { task: t.id, at: t.updated } });
@@ -1099,6 +1117,7 @@ register(
       { name: "off-tree", type: "boolean", description: "the open tasks that wait out of the queue: about people nothing links to the tree yet" },
       { name: "book", type: "string", value: "<B…>", description: "the tasks that need this book (open, at work, parked, waiting — open first; with --state only those): strom task books" },
       { name: "full", type: "boolean", description: "--json: whole records instead of one row each" },
+      { name: "handed", type: "boolean", hidden: true, description: "the tasks handed over: to whom, since when, what came of them" },
       { name: "review", type: "boolean", description: "the tasks to look at again after a change of the tree, their changes and proposals (strom task review)" },
       {
         name: "order",
@@ -1112,6 +1131,14 @@ register(
       const tree = ctx.tree();
       // the tasks to look at again (spec 194 K2.1): a listing of its own
       if (input.opts.review) return reviewListing(ctx, tree);
+      // the tasks handed over (core/handover.ts): a listing of its own
+      if (input.opts.handed) {
+        const handed = tree.list<Task>("task").flatMap((t) => ((h) => (h ? [{ task: t, ...h }] : []))(handedTo(t)));
+        return {
+          text: handed.length ? handed.map(({ task: t, to, since, results }) => `${t.id} → ${to} · since ${since} · ${results ? `results ${results}` : "no result yet"}`).join("\n") : "no task is handed over",
+          data: { handed: handed.map(({ task: t, ...h }) => ({ id: t.id, what: t.what, ...h, days: handedDays(t) })) },
+        };
+      }
       if (input.opts.all && input.opts.state !== undefined && input.opts.state !== "all")
         throw new UsageError(`--all is every state, --state ${String(input.opts.state)} one of them — not both`, { hint: `strom task list --state ${String(input.opts.state)}` });
       // --all: what --state all lists
@@ -1710,6 +1737,7 @@ register(
       const waitAsked = ["on", "kind", "to", "request", "url", "book"].filter((k) => opts[k] !== undefined);
       if (waitAsked.length) {
         const before = requireRecord<Task>(tree, id, "task");
+        assertNotHanded(before);
         if (before.state !== "waiting")
           throw new UsageError(`${id} does not wait (it is ${before.state}) — --${waitAsked.join(", --")} say what a waiting task waits for`, {
             hint: `set it waiting: strom task wait ${id} --on "<what it waits for, impersonal>" --kind ${WAIT_KINDS.join("|")}`,
@@ -1726,6 +1754,8 @@ register(
       }
       const note = typeof opts.note === "string" ? makeNotes(tree, opts.note) : undefined;
       const fields = [...Object.keys(change), ...(note ? ["note"] : [])];
+      // one handed over stays as it went: only a note is added to it
+      if (Object.keys(change).length) assertNotHanded(tree.get<Task>(id));
       if (!fields.length) throw new UsageError("nothing to change", { hint: `e.g. strom task edit ${id} --where B0001` });
       const t = update<Task>(tree, id, "task", (t) => ({ ...t, ...change, ...(note ? { notes: [...t.notes, ...note] } : {}) }), {
         op: "task.edit",
@@ -1761,6 +1791,7 @@ register(
       // none: a session opens on it, so every task being worked on has its holder (spec 127) — the sessions of others
       // that gave no sign of life taken over first
       const asked = requireRecord<Task>(tree, id, "task");
+      assertNotHanded(asked);
       if (!["open", "doing", "parked", "waiting"].includes(asked.state)) throw new UsageError(`${asked.id} is ${asked.state}`, { hint: "take another task: strom task next" });
       const claimed = claimTask(tree, { task: asked, next: (busy) => taskQueue(tree, { strategy: ctx.settings.strategy(tree.config) }).find((t) => !busy.has(t.id)) })!;
       const t = claimed.task ?? asked;
@@ -1877,6 +1908,7 @@ register(
         check = c as CheckAnswer;
       }
       const seen = requireRecord<Task>(tree, id, "task");
+      assertNotHanded(seen);
       // a new wording proposed for a transcript the person read: their decision takes it up (core/proposal.ts), never a wake
       if (seen.proposal && seen.state !== "done" && seen.state !== "dropped")
         throw new UsageError(`${id} is the person's decision on a new wording proposed for the transcript of ${seen.proposal.source} — nothing wakes it: the person takes the wording or keeps the transcript (strom's menu, What waits; the Strom app)`, {
@@ -2225,6 +2257,7 @@ register(
       }
       const id = normId(args[0]!, "task");
       const task = tree.get<Task>(id);
+      assertNotHanded(task);
       const where = b && task && !task.where.includes(b.id) ? { where: [...task.where, b.id] } : {};
       const decision = awaitsCheck ? {} : decisionAwaited(ctx, tree, args[0]!);
       // images of a book named in words alone, several books, a book the research does not have: refused, nothing
@@ -2452,6 +2485,7 @@ register(
       const r = tree.withTreeLock((): { task: Task; same: boolean; was?: string }[] => {
         const all = ids.map((id) => {
           const before = requireRecord<Task>(tree, id, "task");
+          assertNotHanded(before);
           if (before.state !== "waiting")
             throw new UsageError(`${id} does not wait (it is ${before.state}) — strom task sent is for a request a waiting task waits on`, {
               hint: `first strom task wait ${id} --on "<what it waits for>" --kind letter|family|other`,
@@ -2514,6 +2548,26 @@ register(
     },
   },
   {
+    // not said in the help before a task can be handed over with its package (spec 201): until then only taken back
+    path: ["task", "hand"],
+    summary: "Take back a task handed over to another person or computer",
+    group: "tasks",
+    tree: true,
+    writes: true,
+    hidden: true,
+    person: "Handing a task over and taking it back is the user's own decision, never an agent's",
+    args: [{ name: "task", description: "task ID", required: true }],
+    options: [{ name: "back", type: "boolean", description: "take the task back: as it was before it was handed over" }],
+    examples: ["strom task hand T0002 --back"],
+    run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      const id = normId(args[0]!, "task");
+      if (!opts.back) throw new UsageError("a task handed over is only taken back here", { hint: `strom task hand ${id} --back`, code: "task.hand-back" });
+      const t = takeBack(tree, id);
+      return { text: lines(written(tree), `${t.id} is back: ${t.state}${t.waitingOn ? ` (${t.waitingOn})` : ""}`), data: { task: t } };
+    },
+  },
+  {
     path: ["task", "drop"],
     summary: "Give up a task (kept, with the reason)",
     group: "tasks",
@@ -2527,6 +2581,7 @@ register(
       // the person's drop (their terminal, the Strom app's bridge), never an agent's nor a session's: a task of history
       // so dropped is not raised again (spec 171 O4)
       const person = !isAgent(ctx.env) && (!ctx.env.STROM_SESSION || ctx.env.STROM_FOR_APP === "1");
+      assertNotHanded(tree.get<Task>(normId(args[0]!, "task")));
       if (ownRun(ctx, tree)) refuseDropPastReview(tree.get<Task>(normId(args[0]!, "task")));
       const t = stateChange(tree, args[0]!, "dropped", person ? { droppedBy: "person" } : {}, String(opts.reason), "drop");
       return { text: written(tree), data: { task: t } };

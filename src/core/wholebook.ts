@@ -29,6 +29,7 @@ import { liveBook, bookOfTask } from "./books.ts";
 import { inboxFolderFor } from "./media.ts";
 import { wholeState, type WholeState } from "./wholestate.ts";
 import { idOrder } from "./idorder.ts";
+import { isHanded } from "./handover.ts";
 
 export { setWhole, wholeState, wholeWords, type WholeState, type WholeWords } from "./wholestate.ts";
 
@@ -135,7 +136,7 @@ export function wholeFixPlan(tree: Tree, host: string, o: { state?: WholeState }
   const left: WholeFixLeft[] = [];
   const byId = (a: { task: string }, b: { task: string }) => a.task.localeCompare(b.task, undefined, { numeric: true });
   for (const t of tree.list<Task>("task")) {
-    if (t.state !== "waiting" || t.proposal || t.retracted) continue;
+    if (t.state !== "waiting" || t.proposal || t.retracted || isHanded(t)) continue;
     const bookId = t.awaits?.recordset ? liveBook(tree, t.awaits.recordset)?.id : bookOfTask(tree, t);
     const b = bookId ? liveBook(tree, bookId) : undefined;
     if (!b || (b.access !== "online-free" && b.access !== "online-login")) continue;

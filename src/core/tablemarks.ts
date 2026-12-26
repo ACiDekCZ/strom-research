@@ -12,6 +12,7 @@ import { personPlaces, readOffline, type Branch, type PersonPlace } from "./offl
 import { actsAsArchive } from "./state.ts";
 import { SENDABLE, waitGroupOf, waitKindOf, waitPhaseOf, type WaitGroup, type WaitKind, type WaitPhase } from "./waitkind.ts";
 import { idOrder } from "./idorder.ts";
+import { isHanded } from "./handover.ts";
 
 /** A line as the table names it. */
 export interface TableLine {
@@ -106,7 +107,7 @@ export function tableMarks(tree: Tree): TableMarks {
   // an archive (a research waiting for its agent too) asks nobody anything: nothing waits (core/waiting.ts)
   if (!actsAsArchive(tree))
     for (const t of tree.list<Task>("task")) {
-      if (t.retracted || t.state !== "waiting" || t.proposal) continue;
+      if (t.retracted || t.state !== "waiting" || t.proposal || isHanded(t)) continue;
       const kind = waitKindOf(t);
       const phase = SENDABLE.includes(kind) ? waitPhaseOf(t) : "todo";
       const wait: TableWait = {

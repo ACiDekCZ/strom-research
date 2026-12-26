@@ -39,6 +39,7 @@ import { placeOfTask, takePlace } from "./placehistory.ts";
 import { PLACES_IDENTIFY_ORIGIN, placesSessionCounts } from "./placeid.ts";
 import { fromDevice } from "./deviceagent.ts";
 import { agentInAncestry, ancestryUnread } from "./trust.ts";
+import { assertNotHanded } from "./handover.ts";
 
 /** Whose pointers: a worker's, an agent's own conversation's ("@<id>": no letter of a worker's name), or anyone else's (""). */
 function pointerName(env: Env): string {
@@ -470,6 +471,7 @@ export function claimTask(tree: Tree, want: Want): Claimed | undefined {
     // the task asked for held by another who lives, or its archive: refused before anything is taken over — a refused
     // command writes nothing, and a takeover it wrote would be taken back with it
     if (want.task) {
+      assertNotHanded(tree.get<Task>(want.task.id) ?? want.task);
       const before = othersAtWork(tree, env, want.runner);
       const holder = before.sessions.find((s) => s.task === want.task!.id);
       if (holder && lifeOf(tree, holder).alive) throw refuse(holder, before.tasks);
@@ -614,12 +616,14 @@ export function assertNotHeld(tree: Tree, env: Env, task: string): void {
 
 /**
  * Fencing (spec 127 K4), before a writing command: a command of one task another's session holds is refused with
- * task.held; any other write of one whose session was taken over, with session.taken — reads pass.
+ * task.held, one of a task handed over with task.handed (a note goes); any other write of one whose session was taken over, with session.taken — reads pass.
  */
 export function fence(tree: Tree, env: Env, cmd: string[], args: string[]): void {
   const name = cmd.join(" ");
   const task = taskOfCommand(cmd, args);
   if (task && name !== "task start" && tree.get<Task>(task)) assertNotHeld(tree, env, task);
+  // a note is no work on it: said of a task handed over too
+  if (task && name !== "note add") assertNotHanded(tree.get<Task>(task));
   if (TAKES_WORK.has(name)) return;
   const taken = takenOf(tree, env);
   if (taken) throw takenError(taken);

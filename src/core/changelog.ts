@@ -79,6 +79,8 @@ const SAID: Record<string, PhraseKey> = {
   "task.drop": "log.task.drop",
   "task.undo": "log.task.undo",
   "task.wait": "log.task.wait",
+  "task.hand": "log.task.hand",
+  "task.back": "log.task.back",
   "task.wake": "log.task.wake",
   "task.answer": "log.task.answer",
   "task.answer.edit": "log.task.answer.edit",

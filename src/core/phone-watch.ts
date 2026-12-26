@@ -26,6 +26,7 @@ import { ui } from "../cli/ui.ts";
 import { lifespan } from "./people.ts";
 import { ALL_PREFIXES, type Person, type Research, type Session, type Task } from "./model.ts";
 import { ofFolder } from "./remembered.ts";
+import { isHanded } from "./handover.ts";
 
 /** How long the overview of the tree shown is kept (the page asks every 10 s); the marks of the other trees in the switcher. */
 export const OVERVIEW_MS = 15_000;
@@ -94,12 +95,12 @@ export function phoneLineKey(tree: Tree, id: string): string {
   return crypto.createHash("sha256").update(`${tree.config.id}:${id}`).digest("hex").slice(0, 12);
 }
 
-/** The lines in the order of work, each with its tasks not finished (its own and those that help it). */
+/** The lines in the order of work, each with its tasks not finished (its own and those that help it; none handed over). */
 function phoneLines(tree: Tree, all: Scope[]): PhoneLine[] {
   const line = lineOf(tree, all);
   const tasks = new Map<string, number>();
   for (const t of tree.list<Task>("task")) {
-    if (!["open", "doing", "parked", "waiting"].includes(t.state)) continue;
+    if (!["open", "doing", "parked", "waiting"].includes(t.state) || isHanded(t)) continue;
     const id = line(t);
     if (id) tasks.set(id, (tasks.get(id) ?? 0) + 1);
   }
@@ -237,7 +238,7 @@ export function headOf(root: string): string {
   return headCommit(root) ?? "";
 }
 
-/** What waits for the person, as the bridge's /status waiting gives it. */
+/** What waits for the person, as the bridge's /status waiting gives it — but the tasks handed over: they wait for others. */
 export function waitingOf(tree: Tree, env: Env, all: Scope[]) {
   const settings = new Settings(env, {});
   return waitingFor(tree, {
@@ -245,7 +246,7 @@ export function waitingOf(tree: Tree, env: Env, all: Scope[]) {
     claude: () => settings.agent(tree.config).value === "claude" && agentsHere(env).some((a) => a.id === "claude" && a.cli),
     stories: true,
     scopes: all,
-  });
+  }).filter((w) => !w.task || !isHanded(w.task));
 }
 
 const marksKept = ofFolder(new Map<string, { at: number; value: TreeMarks }>());

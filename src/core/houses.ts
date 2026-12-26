@@ -51,6 +51,7 @@ import { recordIndex } from "./placeid.ts";
 import { effectiveState } from "./queue.ts";
 import { Settings } from "./config.ts";
 import { idOrder } from "./idorder.ts";
+import { isHanded } from "./handover.ts";
 
 /** What every task of a house begins its origin with. */
 export const HOUSE_TASK_PREFIX = "house:";
@@ -151,10 +152,10 @@ const openNow = (t: Task, day: string): boolean => t.state === "open" || (t.stat
 /**
  * Held because the history of the houses is off (spec 030 part 2, as census records): a task of a house raised by
  * itself, open (or parked until a day gone by) or waiting — never one at work, one the person parked, one asked, a
- * takeover, nor one the person gave material to (its files, a material of its houses). Nothing is written: back once on.
+ * takeover, one handed over, nor one the person gave material to (its files, a material of its houses). Nothing is written: back once on.
  */
 export function houseHeld(t: Task, on: boolean, day: string = today(), material: (t: Task) => boolean = () => false): boolean {
-  if (on || !houseAutoTask(t) || t.files?.length) return false;
+  if (on || !houseAutoTask(t) || t.files?.length || isHanded(t)) return false;
   if (t.state !== "waiting" && !openNow(t, day)) return false;
   return !material(t);
 }

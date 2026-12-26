@@ -294,6 +294,23 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     reviewNoted: { t: "array", of: { undo: S({ req: true, max: 64 }), at: S({ req: true, max: 40 }), notes: { t: "strings" }, asOf: S({ max: 40 }) } },
     reviewDropped: { t: "array", of: { kind: S({ req: true, max: 20 }), ref: S({ req: true, max: 40 }), outcome: S({ max: 40 }) } },
     listAdded: { t: "refs", to: "person" },
+    // a task handed over (spec 201): what it was before is put back as it was, whatever fields it had
+    handed: { t: "object", of: { id: S({ req: true, max: 64 }), on: S({ req: true }), own: { t: "any" }, before: { t: "any" } } },
+    handovers: {
+      t: "array",
+      of: {
+        id: S({ req: true, max: 64 }),
+        to: S({ req: true, max: 300 }),
+        at: S({ req: true, max: 40 }),
+        by: S({ req: true, max: 100 }),
+        token: S({ max: 64 }),
+        head: S({ max: 64 }),
+        sent: { t: "any" },
+        hidden: { t: "strings" },
+        results: { t: "any" },
+        back: { t: "object", of: { at: S({ req: true, max: 40 }), by: S({ req: true, max: 100 }) } },
+      },
+    },
     undone: {
       t: "object",
       of: {

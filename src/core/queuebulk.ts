@@ -10,6 +10,7 @@ import { now, type Tree } from "./tree.ts";
 import { normId } from "./records.ts";
 import { UsageError } from "./errors.ts";
 import { restoredTurn, turnWas } from "./queue.ts";
+import { isHanded } from "./handover.ts";
 import type { Session, Task } from "./model.ts";
 
 /** At most so many tasks in one bulk change (as the history's bulk, HISTORY_BULK_MAX). */
@@ -101,8 +102,8 @@ export interface BulkDone {
 
 export interface BulkSkipped {
   task: string;
-  /** queue.none (no task, or none of the queue), queue.doing (at work), queue.state (not in a state it takes), queue.permission (put aside for the decision about an archive). */
-  code: "queue.none" | "queue.doing" | "queue.state" | "queue.permission";
+  /** queue.none (no task, or none of the queue), queue.doing (at work), queue.state (not in a state it takes), queue.permission (put aside for the decision about an archive), task.handed (handed over: core/handover.ts). */
+  code: "queue.none" | "queue.doing" | "queue.state" | "queue.permission" | "task.handed";
   state?: Task["state"];
   hosts?: string[];
 }
@@ -156,6 +157,8 @@ export function stateChanged(t: Task, state: Task["state"], fields: Partial<Task
   const next: Task = { ...t, state, ...fields };
   // a refusal park of strom run (parkedFor) goes with any change of the state
   delete next.parkedFor;
+  // handed over once and changed by an older strom since (core/handover.ts): no longer
+  delete next.handed;
   if (state !== "dropped" || !fields.droppedBy) delete next.droppedBy;
   if (state !== "parked") {
     delete next.parkedUntil;
@@ -215,6 +218,11 @@ export function bulkQueue(
       }
       if (t.state === "doing") {
         skipped.push({ task: t.id, code: "queue.doing", state: t.state });
+        return [];
+      }
+      // handed over: nothing here moves it, only its taking back
+      if (isHanded(t)) {
+        skipped.push({ task: t.id, code: "task.handed", state: t.state });
         return [];
       }
       // a state given back (restore of a change of state): from any state a bulk change of state leaves

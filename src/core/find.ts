@@ -11,6 +11,7 @@ import { searchFields } from "./searchtext.ts";
 import { foldText, unfoldIndex } from "./text.ts";
 import { grepFiles, grepMatcher, grepTargets } from "./grep.ts";
 import { FIND_TEXT_MAX } from "./links.ts";
+import { isHanded } from "./handover.ts";
 
 /** The groups of a search, in this order: the people first, the research's own working records last. */
 export const FIND_ORDER: readonly RecordType[] = [
@@ -472,7 +473,7 @@ export function findForApp(
       if (!r) continue; // its file gone meanwhile
       const h = findHit(tree, r, ask.q, m.label, false);
       const house = r.type === "house" ? opts.houseKey?.(r) : undefined;
-      const waiting = r.type === "task" && r.state === "waiting";
+      const waiting = r.type === "task" && r.state === "waiting" && !isHanded(r);
       // a house's history, its holders and residents: one part of the house's page (timeline)
       const field = r.type === "house" && (h.field === "holder" || h.field === "resident") ? "timeline" : h.field;
       hits.push({ ...h, field, ...(house ? { house } : {}), ...(waiting ? { waiting: true as const } : {}) });

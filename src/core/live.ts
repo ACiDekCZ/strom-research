@@ -1370,12 +1370,13 @@
 //                          one, wake a parked or dropped one (never one waiting for the person: What waits answers it);
 //                          the reason said in the research's language when none (at most 300 characters) — {task (as
 //                          queue[]; null when dropped), state, head, parent}; 409 queue.state {task, state}, 409
-//                          queue.permission {task, hosts} (put aside for the decision about an archive: the computer's)
+//                          queue.permission {task, hosts} (put aside for the decision about an archive: the computer's);
+//                          any write of a task handed over to another person or computer: 409 task.handed {task, to, since}
 //   POST <token>/queue     many tasks at once (feature queue.bulk, spec 180 K1): {do: next|last|default|park|drop|wake,
 //                          tasks: [T…] (1…500), reason?, until?} | {do: restore, was: [{task, own?, at?}]} — strom task
 //                          bulk: one commit, one line of the history; next in the order of tasks[], all of them before
 //                          those put next before — {done: [{task, state, was ({} | {own, at}; park/drop/wake: {state})}],
-//                          skipped: [{task, code (queue.none|queue.doing|queue.state|queue.permission), state?, hosts?}],
+//                          skipped: [{task, code (queue.none|queue.doing|queue.state|queue.permission|task.handed), state?, hosts?}],
 //                          head, parent} (nothing taken: nothing written, head = parent); 400 queue.body, 503 research.busy
 //   POST <token>/waiting/W-S-I…  {do: import|own} (feature waiting.import): import — strom sync as-import I… --apply (the
 //                          research backed up first; only values unchanged since the send and unconfirmed become the
@@ -1641,6 +1642,7 @@ import { decodeGedcom, looksLikeGedcom } from "../gedcom/encoding.ts";
 import { utf8Env } from "./utf8env.ts";
 import { WRITE_PHASES } from "./writeclock.ts";
 import { ofFolder, ofOne } from "./remembered.ts";
+import { handedError, isHanded } from "./handover.ts";
 
 export interface LiveInfo {
   port: number;
@@ -3529,7 +3531,7 @@ function directions(tree: Tree, all: Scope[], queued: Task[], workingOn: (string
       direction: r.direction,
       focus: r.focus,
       tasks: inQueue,
-      waiting: tasks.filter((t) => t.state === "waiting" && of.get(t.id) === r.id && !censusHide(t) && !(agentSaves ??= savedByAgentNow(tree, tasks)).has(t.id)).length,
+      waiting: tasks.filter((t) => t.state === "waiting" && !isHanded(t) && of.get(t.id) === r.id && !censusHide(t) && !(agentSaves ??= savedByAgentNow(tree, tasks)).has(t.id)).length,
       working: workingOn.includes(r.id),
       ...(reason ? { reason: short(reason) } : {}),
       since: r.stateSince ?? (r.state === "active" ? r.created : r.updated),
@@ -7412,6 +7414,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     // (the app offers the inbox folder then)
     if (forTask) {
       const no = fileRefused(tree.get<Task>(forTask), forTask);
+      if (no?.code === "task.handed") return refuse(409, handedOver(tree.get<Task>(forTask)!).body);
       if (no) return refuse(409, refusal(no.message, no.code === "task.no-file" ? "waiting.no-file" : "waiting.none", { id: forTask }));
     }
     // a file to read: its reading shown under the name it came with now — also when the research had it already
@@ -7821,7 +7824,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             if (code === EXIT.locked) return busy(why);
             // no room on the disk: said as everywhere (507 disk.full)
             if (data.code === DISK_FULL || isDiskFull(why)) return reply(507, diskFullSaid(now.lang, fullWhere(data, root)));
-            const known = typeof data.code === "string" ? how.refused(now, data.code, why, data) : undefined;
+            // a task handed over to another person or computer (core/handover.ts): said the same whatever would change it
+            const known = data.code === "task.handed" ? { code: 409, body: refusalOf(why, data, "task.handed") } : typeof data.code === "string" ? how.refused(now, data.code, why, data) : undefined;
             reply(known?.code ?? 500, known ? saidOf(now, known.body, data.params) : { ...refusal(why, codes.failed), ...(typeof data.code === "string" ? { reasonCode: data.code } : {}) });
           });
         };
@@ -9859,6 +9863,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     };
   };
 
+  /** A write of a task handed over to another person or computer (core/handover.ts): 409 task.handed {task, to, since}. */
+  const handedOver = (t: Task) => {
+    const e = handedError(t);
+    return { code: 409, body: refusal(e.message, "task.handed", e.params ?? {}) };
+  };
   /** Work off the lines' codes (POST /offline…, /queue/<T…>, /waiting/W-B-…): a body that is not one, busy (503), a failure. */
   const OFFLINE_CODES = { badBody: "offline.body", busy: "research.busy", failed: "offline.failed" };
   const badOffline = (why: string) => ({ code: 400, body: refusal(why, "offline.body") });
@@ -11329,6 +11338,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           const t = /^T\d+$/.test(id) ? tree.get<Task>(id) : undefined;
           if (!t || t.type !== "task" || t.retracted) return { code: 404, body: refusal(`${id} is no task of the queue`, "queue.none", { task: id }) };
           if (t.state === "doing") return { code: 409, body: refusal(`${id} is in progress: its session decides it`, "queue.doing", { task: id }) };
+          if (isHanded(t)) return handedOver(t);
           const from: Task["state"][] = how === "park" ? ["open"] : how === "drop" ? ["open", "parked"] : ["parked", "dropped"];
           if (!from.includes(t.state)) return { code: 409, body: { ...refusal(`${id} is ${t.state}: ${how} takes a task that is ${from.join(" or ")}`, "queue.state", { task: id, state: t.state }), task: id, state: t.state } };
           // put aside for the person's decision about an archive: that decision brings it back (strom allow, the
@@ -11356,6 +11366,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         }
         if (actsAsArchive(tree)) return directionsArchive(tree);
         const t = /^T\d+$/.test(id) ? tree.get<Task>(id) : undefined;
+        if (t?.type === "task" && !t.retracted && isHanded(t)) return handedOver(t);
         if (!t || t.type !== "task" || t.retracted || (t.state !== "open" && t.state !== "doing")) return { code: 404, body: refusal(`${id} is no open task`, "queue.none", { task: id }) };
         if (t.state === "doing") return { code: 409, body: refusal(`${id} is in progress: its turn is now`, "queue.doing", { task: id }) };
         before = headHere();
@@ -12460,6 +12471,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       if (a) return { code: 409, body: { ...refusal(`${id} has an answer already, not taken up by the agent yet (${a.at}) — set it right instead (POST tasks/${id}/answer {"do": "edit"})`, "waiting.answered", { id }), answer: { text: a.text, ...(a.cut ? { cut: true } : {}), at: a.at, givenIn: a.givenIn, ...(a.device ? { device: a.device } : {}) } } };
     }
     if (!t || t.type !== "task" || t.retracted || t.state !== "waiting") return { code: 404, body: refusal(`${id} is no task that waits`, "waiting.none", { id }) };
+    if (isHanded(t)) return handedOver(t);
     // changed since only by files of the app (sent with X-Strom-Answer-Follows before the text): the item's at the app saw
     if (typeof body.expect === "string" && body.expect !== t.updated && !onlyAppFiles(t, body.expect)) return { code: 409, body: refusal(`${id} waits for something else since (${t.updated}) — nothing written`, "waiting.changed", { id, at: t.updated }) };
     if (!answersInApp(t)) return { code: 409, body: refusal(`${id} is answered in the terminal (kind ${waitKindOf(t)})`, "waiting.no-answer", { id, kind: waitKindOf(t) }) };
@@ -12482,6 +12494,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     if (body.expect !== undefined && (typeof body.expect !== "string" || !body.expect.trim())) return { code: 400, body: refusal(`the body: "expect" is the item's at`, "waiting.bad-body") };
     const t = /^T\d+$/.test(id) ? tree.get<Task>(id) : undefined;
     if (!t || t.type !== "task" || t.retracted || t.state !== "waiting") return { code: 404, body: refusal(`${id} is no task that waits`, "waiting.none", { id }) };
+    if (isHanded(t)) return handedOver(t);
     if (typeof body.expect === "string" && body.expect !== t.updated) return { code: 409, body: refusal(`${id} waits for something else since (${t.updated}) — nothing written`, "waiting.changed", { id, at: t.updated }) };
     const r = retryOf(tree, t, { shared: new Settings(env, {}).shared()?.value });
     if (!r) return { code: 409, body: refusal(`${id} is not returned to the agent (kind ${waitKindOf(t)})`, "retry.not", { id }) };
@@ -12518,6 +12531,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     const t = /^T\d+$/.test(id) ? tree.get<Task>(id) : undefined;
     // undone or taken back: the task as it is (one the fix woke waits no more); the rest only of a task that waits
     if (!t || t.type !== "task" || t.retracted || (expects && t.state !== "waiting")) return { code: 404, body: refusal(`${id} is no task that waits`, "waiting.none", { id }) };
+    if (isHanded(t)) return handedOver(t);
     if (typeof body.expect === "string" && body.expect.trim() !== `${t.id}@${t.updated}`)
       return { code: 409, body: refusal(`${id} changed since the audit the app saw (${body.expect.trim()}) — nothing written`, "waiting.changed", { id, at: t.updated }) };
     return { args: ["task", "audit", id, `--${act}`, ...(typeof body.expect === "string" ? [`--expect=${body.expect.trim()}`] : [])] };
@@ -12570,6 +12584,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         said = word;
         const t = /^T\d+$/.test(id) ? tree.get<Task>(id) : undefined;
         if (!t || t.type !== "task" || t.retracted || t.state !== "waiting") return { code: 404, body: refusal(`${id} is no task that waits`, "waiting.none", { id }) };
+        if (isHanded(t)) return handedOver(t);
         const kind = waitKindOf(t);
         if (!SENDABLE.includes(kind)) return { code: 409, body: refusal(`${id} waits for no request to send (kind ${kind})`, "waiting.not-sendable", { id, kind }) };
         const at = sentAt(body, word);
@@ -12660,6 +12675,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     const tree = Tree.open(root, env);
     const t = /^T\d+$/.test(id) ? tree.get<Task>(id) : undefined;
     if (!t || t.type !== "task" || t.retracted || t.state !== "waiting") return { code: 404, body: refusal(`${id} is no task that waits`, "waiting.none", { id }) };
+    if (isHanded(t)) return handedOver(t);
     const a = auditOf(tree, t, { shared: new Settings(env, {}).shared()?.value });
     if (!a.findings.length) return { code: 409, body: refusal(`${id}: its wait is as strom needs it`, "audit.none", { id }) };
     return { code: 200, body: { task: a.task, at: a.at, findings: a.findings, fix: a.fix, kept: a.kept, fixed: a.fixed } };

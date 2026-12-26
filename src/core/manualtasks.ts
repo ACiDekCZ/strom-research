@@ -24,6 +24,7 @@ import { censusHidden } from "./census.ts";
 import { houseHidden, locateHandOf } from "./houses.ts";
 import { Settings } from "./config.ts";
 import { hostOf, termsFor } from "./terms.ts";
+import { isHanded } from "./handover.ts";
 
 export interface ManualTask {
   task: Task;
@@ -119,8 +120,8 @@ export function manualTasks(tree: Tree, shared: string | undefined): { tasks: Ma
 export const OTHER_SECTIONS = ["web", "letter", "family", "other"] as const;
 export type OtherSection = (typeof OTHER_SECTIONS)[number];
 
-/** Why a waiting task is only counted: its request went out, a check or a decision of the person's, saved by the agent's browser now, held back by a setting. */
-export const COUNTED = ["sent", "check", "permission", "transcript", "saving", "held"] as const;
+/** Why a waiting task is only counted: its request went out, a check or a decision of the person's, saved by the agent's browser now, held back by a setting, handed over. */
+export const COUNTED = ["sent", "check", "permission", "transcript", "saving", "held", "handed"] as const;
 export type Counted = (typeof COUNTED)[number];
 
 /** Whom a mark "only a person" comes from: the task itself (wait.human), or the terms of the site as strom's list of archives has them. */
@@ -207,6 +208,7 @@ export function otherTask(tree: Tree, t: Task): OtherTask | undefined {
 
 /** Why a waiting task is only counted, by the task alone; undefined: it is listed. */
 function countedAs(t: Task): Exclude<Counted, "saving" | "held"> | undefined {
+  if (isHanded(t)) return "handed";
   if (t.proposal) return "transcript";
   const kind = waitKindOf(t);
   if (t.awaitsCheck || kind === "check") return "check";

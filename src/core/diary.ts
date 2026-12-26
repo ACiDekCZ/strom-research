@@ -16,6 +16,7 @@ import { waitTarget } from "./books.ts";
 import { eventName, humanDate, humanTask } from "../cli/human.ts";
 import { ui } from "../cli/ui.ts";
 import { diaryHouse, houseFound, houseItemsOfOps, housesOfTaskRecords, houseWrites, type DiaryHouse, type DiaryHouseFact } from "./diaryhouses.ts";
+import { isHanded } from "./handover.ts";
 
 /** What came of a session: something found, looked for in vain, waiting for scans, or nothing to say (a conversation). */
 export type DiaryResult = "found" | "not-found" | "waiting-images" | "none";
@@ -393,7 +394,7 @@ function entryOf(tree: Tree, s: Session, ops: Op[], lang: string, items: ReturnT
   const outcome: DiaryOutcome | undefined = task
     ? said
       ? OUTCOME_OPS[said.op]!
-      : task.state === "done" ? "done" : task.state === "parked" ? "parked" : task.state === "waiting" ? "waiting" : task.state === "dropped" ? "dropped" : s.state === "open" ? "open" : "continued"
+      : task.state === "done" ? "done" : task.state === "parked" ? "parked" : task.state === "waiting" && !isHanded(task) ? "waiting" : task.state === "dropped" ? "dropped" : s.state === "open" ? "open" : "continued"
     : undefined;
   const searches: DiarySearch[] = [];
   const persons: Who[] = [];

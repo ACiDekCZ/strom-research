@@ -21,6 +21,7 @@ import { TASK_LEVELS, type Session, type Task } from "./model.ts";
 import { create, update } from "./records.ts";
 import { now, typeOfId, type Tree } from "./tree.ts";
 import { directionOf, scopes } from "./directions.ts";
+import { isHanded } from "./handover.ts";
 
 export const HEALTH_DIR = "quality/health";
 export const AUDIT_FILE = "quality/audit.json";
@@ -250,7 +251,8 @@ export function runState(tree: Tree, r: HealthReport, sessions?: Session[]): Run
   if (open) return "running";
   if (t.state === "done") return "done";
   if (r.stopped) return "stopped";
-  if (t.state === "dropped" || t.state === "waiting" || (t.state === "parked" && !t.parkedUntil)) return "failed";
+  // handed over (core/handover.ts): somebody works on it, elsewhere
+  if (t.state === "dropped" || (t.state === "waiting" && !isHanded(t)) || (t.state === "parked" && !t.parkedUntil)) return "failed";
   return "queued";
 }
 

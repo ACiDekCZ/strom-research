@@ -56,6 +56,7 @@ import { keepWaiting, keptWaiting, waitingStamp, type WaitCount } from "../core/
 import { viewModel } from "../core/viewsizes.ts";
 import { offeredBooks, type BookRow } from "../core/books.ts";
 import { daysFrom, localDay, SENDABLE, sentDay, sentOn, type WaitKind, type WaitPhase } from "../core/waitkind.ts";
+import { isHanded } from "../core/handover.ts";
 
 /** A person for the person reading: "Jan Novák (*1905) [P0001]". */
 const label = (p: Person) => `${displayName(p)}${lifespan(p) ? ` (${lifespan(p)})` : ""} [${p.id}]`;
@@ -69,7 +70,7 @@ const NO_REPLY_DAYS = 30;
 /** The sections, in the order of the app's chips. */
 const SECTIONS: readonly WaitSection[] = ["decide", "images", "letter", "family", "web", "other"];
 /** The kinds a word is said for (anything else: "other"). */
-const KINDS = ["images", "letter", "family", "web", "check", "permission", "takeover", "milder", "story", "send", "tune", "aside", "conflict", "hypothesis", "place", "branch", "proven", "transcript", "import", "deleted", "missing", "move", "moved", "other"] as const;
+const KINDS = ["images", "letter", "family", "web", "check", "permission", "takeover", "milder", "story", "send", "tune", "aside", "conflict", "hypothesis", "place", "branch", "proven", "transcript", "import", "deleted", "missing", "move", "moved", "handed", "other"] as const;
 
 type T = ReturnType<typeof translator>;
 
@@ -553,6 +554,12 @@ async function thing(ctx: Context, run: Run, lang: string, root: string, w: Wait
       });
     const answer = (key: UIKey = "ui.wait.a.answer", prompt: UIKey = "ui.waiting.write") => choices.push({ label: t(key), act: () => answerTask(ctx, run, lang, root, x, prompt) });
     const file = () => choices.push({ label: t("ui.wait.a.file"), act: () => waitingDo(ctx, run, lang, root, x.id, "file", "", true) });
+    // handed over to another person or computer (core/handover.ts): nothing is done on it here but taking it back
+    if (kind === "handed") {
+      const i = await ctx.choose("", [{ label: t("ui.wait.a.handed-back") }], 1, { back: t("ui.browse.back") });
+      if (i === undefined || (await guarded(ctx, lang, () => takeHandedBack(ctx, run, lang, x))) === true) return;
+      continue;
+    }
     if (kind === "images" && !sent) {
       if (url) open("ui.wait.a.archive", url);
       if (inbox)
@@ -1211,6 +1218,13 @@ async function answerTask(ctx: Context, run: Run, lang: string, root: string, x:
   return true;
 }
 
+/** A task handed over taken back by the person: as it was before. */
+async function takeHandedBack(ctx: Context, run: Run, lang: string, x: Task): Promise<boolean> {
+  if ((await run(["task", "hand", x.id, "--back"], true)) !== 0) return false;
+  ctx.io.stdout(translator(lang)("ui.wait.handed-back.done") + "\n");
+  return true;
+}
+
 /**
  * One task that waits, taken up: its folder opened for the images, a site checked, or the person's answer kept with the
  * task and the task back in the queue.
@@ -1218,6 +1232,10 @@ async function answerTask(ctx: Context, run: Run, lang: string, root: string, x:
 async function takeUp(ctx: Context, run: Run, lang: string, root: string, x: Task): Promise<void> {
   if (x.proposal) return void (await decideTranscript(ctx, run, lang, root, x.id));
   const t = translator(lang);
+  if (isHanded(x)) {
+    if ((await ctx.choose("", [{ label: t("ui.wait.a.handed-back") }], 1, { back: t("ui.browse.back") })) !== undefined) await takeHandedBack(ctx, run, lang, x);
+    return;
+  }
   if (x.awaits) {
     const dir = inbox(ctx, x);
     if (dir) openForUser(dir, ctx.env);

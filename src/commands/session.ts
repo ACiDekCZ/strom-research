@@ -99,6 +99,7 @@ import { claudeLoggedIn, claudeLoginCommand } from "../core/claudedir.ts";
 import { closeCoverage, coverageLine } from "../core/coverage.ts";
 import { fromDevice } from "../core/deviceagent.ts";
 import { idOrder } from "../core/idorder.ts";
+import { assertNotHanded } from "../core/handover.ts";
 
 function written(tree: Tree): string {
   return lines(...tree.written.map((o) => o.summary));
@@ -270,6 +271,7 @@ register(
       // The next task nobody else is working on (other agents may be at work in this tree): the sessions whose holder
       // gave no sign of life for task.hold taken over first (core/session.ts claimTask).
       const asked = args[0] ? requireRecord<Task>(tree, args[0], "task") : undefined;
+      assertNotHanded(asked);
       if (asked && !["open", "doing", "parked"].includes(asked.state)) throw new UsageError(`${asked.id} is ${asked.state}`);
       const next = (busy: Set<string>) => taskQueue(tree, { ...(research ? { research: research.id } : {}), strategy: ctx.settings.strategy(tree.config) }).find((t) => !busy.has(t.id));
       const claimed = claimTask(tree, { ...(asked ? { task: asked } : {}), next, ...(research ? { research: research.id } : {}) })!;

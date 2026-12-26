@@ -26,6 +26,7 @@ import { Settings } from "./config.ts";
 import { actsAsArchive } from "./state.ts";
 import { idOrder } from "./idorder.ts";
 import { isEditConflict } from "./conflicts.ts";
+import { isHanded } from "./handover.ts";
 
 /** What changed (the bridge's ReviewChange.kind). `line` is known to the app, never given (Q6: a line restored only reorders). */
 export const REVIEW_KINDS = ["hypothesis", "conflict", "merge", "detach", "duplicate", "proven", "searched", "line"] as const;
@@ -469,12 +470,12 @@ export interface ReviewItem {
   review: TaskReview;
 }
 
-/** The marked tasks: the latest change first, then by T…. Dropped ones only with strom's proposal to restore them. */
+/** The marked tasks: the latest change first, then by T…. Dropped ones only with strom's proposal to restore them; one handed over not until it is back. */
 export function markedTasks(tree: Tree): Task[] {
   const latest = (t: Task) => t.review!.changes.at(-1)?.at ?? t.review!.at;
   return tree
     .list<Task>("task")
-    .filter((t) => !t.retracted && t.review && (MARKED_STATES.has(t.state) || (t.state === "dropped" && t.review.proposal?.do === "restore")))
+    .filter((t) => !t.retracted && t.review && !isHanded(t) && (MARKED_STATES.has(t.state) || (t.state === "dropped" && t.review.proposal?.do === "restore")))
     .sort((a, b) => latest(b).localeCompare(latest(a)) || idOrder(a.id, b.id));
 }
 
@@ -719,6 +720,10 @@ export function decideReview(tree: Tree, o: { do: ReviewDo; tasks?: string[]; ex
     const found = touched.get(id) ?? tree.get<Task>(id);
     if (!found || found.type !== "task" || !found.review || found.retracted) {
       skipped.push({ task: id, code: "review.none" });
+      continue;
+    }
+    if (isHanded(found)) {
+      skipped.push({ task: id, code: "task.handed" });
       continue;
     }
     const review: TaskReview = agent ? { ...found.review, proposal: agent } : found.review;

@@ -14,6 +14,7 @@ import { researchPeople } from "./frontier.ts";
 import { openSessions } from "./session.ts";
 import { now, type Op, type Tree } from "./tree.ts";
 import { idOrder } from "./idorder.ts";
+import { isHanded } from "./handover.ts";
 
 export const GATHER_OP = "research.gather";
 export const UNGATHER_OP = "research.ungather";
@@ -46,7 +47,7 @@ export function gatherable(tree: Tree, line: Research, all: Scope[] = scopes(tre
   const tasks = tree
     .list<Task>("task")
     .filter((t) => {
-      if (!t.research || !wider.has(t.research) || !MOVABLE.has(t.state) || t.retracted || held.has(t.id)) return false;
+      if (!t.research || !wider.has(t.research) || !MOVABLE.has(t.state) || t.retracted || isHanded(t) || held.has(t.id)) return false;
       const about = aboutPeople(tree, t.subject);
       return about.length > 0 && about.every((p) => scope.has(p));
     })

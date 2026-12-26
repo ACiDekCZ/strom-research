@@ -48,6 +48,7 @@ import { permissionQuestions } from "./archivewait.ts";
 import { birthOriginals, factChecked, isCheckedId, isNameId, isVerifyTask, NAMED_AT_BIRTH, nameChecked, originalCites, searchesRecord, taskItems, TRY_PRIORITY, VERIFY_ASKED, VERIFY_AUTO, VERIFY_BULK, VERIFY_SEARCH, verifiesInTurn, verifyMark, withChecked, type Checked } from "./verifyfacts.ts";
 import { confirmName, nameUnchanged, namesThePerson, parseNameEid } from "./namestatus.ts";
 import { idOrder as byId } from "./idorder.ts";
+import { isHanded } from "./handover.ts";
 
 export { VERIFY_ASKED, VERIFY_AUTO, VERIFY_BULK, VERIFY_SEARCH } from "./verifyfacts.ts";
 
@@ -1119,7 +1120,7 @@ export function verifyStop(tree: Tree, o: { bulk?: boolean } = {}): StopResult {
     const records: Task[] = [];
     const facts = new Set<string>();
     for (const t of tree.list<Task>("task")) {
-      if (t.state === "doing" || !HOLDING.has(t.state) || t.retracted || !isVerifyTask(t) || (o.bulk && t.origin !== VERIFY_BULK)) continue;
+      if (t.state === "doing" || !HOLDING.has(t.state) || t.retracted || isHanded(t) || !isVerifyTask(t) || (o.bulk && t.origin !== VERIFY_BULK)) continue;
       records.push({ ...t, state: "dropped", result, updated: at });
       for (const w of t.where) if (isCheckedId(w)) facts.add(w);
     }
@@ -1310,7 +1311,7 @@ export function verifyConfirm(tree: Tree, ref: string, confirm: boolean, opts: {
     const dropped: string[] = [];
     if (confirm)
       for (const t of tree.list<Task>("task")) {
-        if (t.state === "doing" || !HOLDING.has(t.state) || t.retracted || !isVerifyTask(t) || !t.where.includes(item.id)) continue;
+        if (t.state === "doing" || !HOLDING.has(t.state) || t.retracted || isHanded(t) || !isVerifyTask(t) || !t.where.includes(item.id)) continue;
         const where = t.where.filter((w) => w !== item.id);
         if (where.length) {
           const facts = taskItems(tree, { ...t, where }).map((f) => f.item);

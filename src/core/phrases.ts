@@ -447,6 +447,8 @@ export const PHRASES = {
   "log.task.park": "Put aside: {name}",
   "log.task.drop": "Dropped: {name}",
   "log.task.wait": "Waits for an answer: {name}",
+  "log.task.hand": "Handed over: {name}",
+  "log.task.back": "Taken back after a hand-over: {name}",
   "log.task.wake": "Back to the agent: {name}",
   "log.task.edit": "Task changed: {name}",
   "log.task.sent": "Request sent: {name}",
@@ -468,6 +470,9 @@ export const PHRASES = {
   "wait.group.family": "Family",
   "wait.group.other": "Other",
   "wait.group.stories": "Stories",
+  // a task handed over to another person or computer (core/handover.ts): what it waits on
+  "wait.group.handed": "Handed over",
+  "handed.on": "handed to {to} {day}",
   "wait.group.connectors": "Downloaders",
   "browser.wait": "images {images} of {book}, saved by the agent's browser from {url}",
   "browser.save.other": "the browser's tab shows another image than {n}, nothing was saved",

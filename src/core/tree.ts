@@ -14,6 +14,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { refusedWrite } from "./transcriptguard.ts";
+import { refusedHanded } from "./handover.ts";
 import { takesAway, type AddOnly } from "./addonly.ts";
 import { folderStamp, readJson, readJsonIfExists, writeJson, appendJsonLine, writeFileAtomic, renameRetrying, readFileRetrying, removeRetrying, type HeldError } from "./json.ts";
 import { acquireLock, withLock } from "./lock.ts";
@@ -1095,6 +1096,11 @@ export class Tree {
         const original = this.addOnly.original?.(record);
         if (!original || takesAway(original, record, this.addOnly)) throw taken;
       }
+    }
+    // a task handed over: nobody moves it, the person neither — only its taking back does (core/handover.ts)
+    if (record.type === "task") {
+      const handed = refusedHanded(this.before(record, input), record);
+      if (handed) throw handed;
     }
     if (this.personWrites || (record.type !== "source" && record.type !== "task")) return;
     const refused = refusedWrite(this.before(record, input), record, false);

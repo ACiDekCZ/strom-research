@@ -61,6 +61,7 @@ import { deletionsNoted, deletionsUntold, type Deletion } from "./deletions.ts";
 import { missingItems } from "./missing.ts";
 import { importOffers, type ImportOffer } from "./sendimport.ts";
 import { idOrder } from "./idorder.ts";
+import { handedLong, handedTo, isHanded } from "./handover.ts";
 
 /** What waits: a task's kind, a question about an archive, a story, and the terminal's own (a send of the app, a question about the reading of scans). */
 export type WaitingKind = WaitKind | "takeover" | "milder" | "story" | "send" | "tune" | "aside" | "conflict" | "place" | "branch" | "hypothesis" | "proven" | "transcript" | "import" | "deleted" | "missing" | "move" | "moved";
@@ -132,7 +133,8 @@ function actionsOf(kind: WaitingKind, phase: WaitPhase, note: boolean, inbox: bo
  */
 export function answersInApp(t: Task): boolean {
   // a new wording proposed for a transcript is taken or kept (POST /sources/proposal), never answered
-  if (t.state !== "waiting" || t.proposal || t.awaitsCheck || (t.awaitsPermission && !t.awaits)) return false;
+  // …nor one handed over (core/handover.ts): it is taken back, not answered
+  if (t.state !== "waiting" || t.proposal || isHanded(t) || t.awaitsCheck || (t.awaitsPermission && !t.awaits)) return false;
   const kind = waitKindOf(t);
   return kind !== "check" && actionsOf(kind, "todo", false, false).includes("answer");
 }
@@ -218,8 +220,10 @@ export function inApp(w: Waiting): boolean {
  * How many things wait, split as the Strom app counts them: all of them (the menu's count), those shown only in the
  * terminal, those in the app that wait for a reply (sent — the app counts only what is to do), and what is to do in
  * the app (its number: all − only here − sent), how much of that is off the lines (off; none: nothing).
+ * A task handed over (core/handover.ts) waits for nobody here: counted only once it is long without a result.
  */
-export function waitingSplit(items: Waiting[]): { all: number; here: number; sent: number; app: number; off?: number } {
+export function waitingSplit(all: Waiting[]): { all: number; here: number; sent: number; app: number; off?: number } {
+  const items = all.filter((w) => !w.task || !isHanded(w.task) || handedLong(w.task));
   const here = items.filter((w) => !inApp(w)).length;
   const sent = items.filter((w) => inApp(w) && w.item.phase === "sent").length;
   const off = waitingCounts(items).offLine;
@@ -600,6 +604,31 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   // agent on an item, no return to the agent (an app that knows nothing of a sample shows no such button either)
   const demo = isDemo(tree.config);
   for (const t of tasks) {
+    // handed over to another person or computer (core/handover.ts): to whom and since when, nothing to do on it here.
+    // An app that knows no such kind shows it among what waits for a reply (phase sent), with no button (no actions)
+    const handed = handedTo(t);
+    if (handed) {
+      out.push({
+        task: t,
+        item: {
+          id: t.id,
+          what: t.what,
+          on: t.waitingOn ?? "",
+          at: t.updated,
+          kind: "handed",
+          section: "other",
+          group: waitGroupOf(tree, t, lang),
+          phase: "sent",
+          sentAt: t.sent?.at ?? t.updated,
+          sentDay: handed.since,
+          priority: t.priority,
+          handed,
+          actions: [],
+          ...placed(t),
+        },
+      });
+      continue;
+    }
     // a new wording proposed for a transcript the person read: the proposal and the transcript now, taken or kept in
     // the app (POST <token>/sources/proposal) or at the terminal its link opens
     if (t.proposal) {
@@ -930,11 +959,11 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   for (const x of out) if (!names.has(x.item.group.key)) names.set(x.item.group.key, x.item.group.name);
   for (const x of out) x.item.group = { ...x.item.group, name: names.get(x.item.group.key)! };
   // what helps most: worked out once for every item, the tasks behind each — a task's own (never a new wording of a
-  // transcript: a decision, no work in a book), an archive question's tasks
+  // transcript: a decision, no work in a book; nor one handed over), an archive question's tasks
   if (o.gain) {
     const behind = (x: Unordered): Task[] =>
       x.task
-        ? x.task.proposal
+        ? x.task.proposal || isHanded(x.task)
           ? []
           : [x.task]
         : x.item.kind === "permission" && Array.isArray(x.item.tasks)

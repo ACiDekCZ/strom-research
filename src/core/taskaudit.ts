@@ -22,6 +22,7 @@ import { liveBook } from "./books.ts";
 import { runs, runsArg, shellArg, truncate } from "../cli/format.ts";
 import { now, type Tree } from "./tree.ts";
 import { phrase } from "./phrases.ts";
+import { isHanded } from "./handover.ts";
 
 export const AUDIT_KINDS = ["images-as-text", "several-books", "book-unknown", "folder-missing"] as const;
 export type AuditKind = (typeof AUDIT_KINDS)[number];
@@ -586,7 +587,7 @@ export function waitHash(t: Pick<Task, "waitingOn" | "wait" | "awaits">): string
 
 /** Whether a task's wait is checked: waiting, not for a check or a decision, its kind not said to be other than images. */
 export function audited(t: Task): boolean {
-  if (t.state !== "waiting" || t.retracted || t.awaitsCheck || t.awaitsPermission) return false;
+  if (t.state !== "waiting" || t.retracted || isHanded(t) || t.awaitsCheck || t.awaitsPermission) return false;
   const k = t.wait?.kind;
   return !(k === "letter" || k === "family" || k === "other");
 }
