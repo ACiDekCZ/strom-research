@@ -12,6 +12,7 @@ import "./demo.ts";
 import "./backup.ts";
 import "./tasks.ts";
 import "./taskhand.ts";
+import "./taskaccept.ts";
 import "./taskreturn.ts";
 import "./taskreview.ts";
 import "./census.ts";

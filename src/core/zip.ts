@@ -216,8 +216,20 @@ export class ZipOver extends BadZip {
   }
 }
 
-/** Opened again for a while on Windows when another program (an antivirus just after a download) holds it. */
-const openToRead = (file: string): number => retryingHeld(file, process.platform, () => fs.openSync(file, "r"));
+/**
+ * A ZIP opened, read by `fn` and closed; again for a while on Windows when another program holds it: an antivirus just
+ * after a download lets it not be opened, a program with a part of it locked not be read (EBUSY of the reading alone).
+ */
+function reading<T>(file: string, fn: (fd: number) => T): T {
+  return retryingHeld(file, process.platform, () => {
+    const fd = fs.openSync(file, "r");
+    try {
+      return fn(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+  });
+}
 
 /**
  * Whether the list of a ZIP keeps the limits: no name twice (a disk that takes Lhota and lhota for one, a file and a
@@ -249,8 +261,7 @@ function withinLimits(entries: readonly ZipEntry[], size: number, max: ZipLimits
  * somebody else) one over any of the limits is refused too: ZipOver.
  */
 export function readZip(file: string, max?: ZipLimits): ZipEntry[] {
-  const fd = openToRead(file);
-  try {
+  return reading(file, (fd) => {
     const size = fs.fstatSync(fd).size;
     const tail = Buffer.alloc(Math.min(size, 22 + 0xffff));
     fs.readSync(fd, tail, 0, tail.length, size - tail.length);
@@ -298,15 +309,12 @@ export function readZip(file: string, max?: ZipLimits): ZipEntry[] {
     }
     if (max) withinLimits(out, size, max);
     return out;
-  } finally {
-    fs.closeSync(fd);
-  }
+  });
 }
 
 /** The content of one entry, its checksum checked. */
 export function readEntry(file: string, e: ZipEntry): Buffer {
-  const fd = openToRead(file);
-  try {
+  return reading(file, (fd) => {
     const h = Buffer.alloc(30);
     fs.readSync(fd, h, 0, 30, e.offset);
     if (h.readUInt32LE(0) !== LOCAL) throw new BadZip(`a damaged ZIP file (${e.name})`);
@@ -324,9 +332,7 @@ export function readEntry(file: string, e: ZipEntry): Buffer {
     if (!data) throw new BadZip(`${e.name}: a compression strom does not read (${e.method})`);
     if (data.length !== e.size || zlib.crc32(data) !== e.crc) throw new BadZip(`${e.name} is damaged in the ZIP file`);
     return data;
-  } finally {
-    fs.closeSync(fd);
-  }
+  });
 }
 
 /** Unpack into a folder (which must not hold the names already). Links and the system's own litter are left out. */

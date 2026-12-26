@@ -277,7 +277,7 @@ function whoHolds(s: Session, life?: Life): string {
  * A task held by another's open session (spec 127 K1.5): who, since when, the last sign of life and when it is free at the
  * latest — or, held by a live process on this computer, free when it ends.
  */
-export function heldError(tree: Tree, s: Session, task: string, hint = "take another task: strom task next"): TaskTaken {
+export function heldError(tree: Tree, s: Session, task: string, hint = "take another task: strom task next", hintCode?: string): TaskTaken {
   const now = Date.now();
   const life = lifeOf(tree, s, now);
   return new TaskTaken(task, s.id, s.agent, {
@@ -286,6 +286,7 @@ export function heldError(tree: Tree, s: Session, task: string, hint = "take ano
     last: clock(life.lastSign, now),
     ...(life.here || life.until === undefined ? {} : { until: clock(Math.max(life.until, now), now) }),
     hint,
+    ...(hintCode ? { hintCode } : {}),
   });
 }
 

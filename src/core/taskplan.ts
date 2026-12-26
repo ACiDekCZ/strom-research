@@ -93,7 +93,7 @@ export interface TaskPlan {
   added: PlanEntry[];
   items: PlanItem[];
   /** Conclusions that come as leads: no scan of their source came. */
-  lowered: { id: string; fact?: string; from: string }[];
+  lowered: { id: string; fact?: string; kind?: string; from: string }[];
   /** Never written as a value: words for a note. `short`: it went shortened or not at all; `decision`, `lesson`: of another person; `reading`: another reading of a record known here. */
   notes: (PlanEntry & { why: "short" | "decision" | "lesson" | "reading" })[];
   /** What the task itself brought: its result, its new notes and answers. */
@@ -413,7 +413,7 @@ function asTaken(r: AnyRecord, went: AnyRecord | undefined, audience: Audience, 
       if (!before) for (const f of ["confirmed", "verified", "chosen", "origin", "was"]) delete e[f];
       if (audience === "own" || (e.status !== "proven" && e.status !== "probable") || before?.status === e.status) continue;
       if (((e.citations as Citation[] | undefined) ?? []).some((c) => hasScan(c.source))) continue;
-      lowered.push({ id: r.id, ...(typeof e.id === "string" ? { fact: e.id } : {}), from: String(e.status) });
+      lowered.push({ id: r.id, ...(typeof e.id === "string" ? { fact: e.id } : {}), ...(typeof e.kind === "string" && typeof e.id === "string" ? { kind: e.kind } : {}), from: String(e.status) });
       e.status = "lead";
     }
   if (isObj(x.story)) x.story.status = "draft";
