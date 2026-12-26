@@ -114,9 +114,12 @@ export const emptyPlan = (p: TaskPlan): boolean =>
 /** Whose word it is and when it was written make no other value; what somebody confirmed or checked never comes. */
 const NO_VALUE = new Set(["confirmed", "verified", "origin", "created", "updated", "by", "main", "was"]);
 
+const APART = /(?<![\p{L}\p{M}\p{N}/=_.-])([A-Z])-(9\d{5}|\d{7,9})(?![\p{L}\p{M}\p{N}/=_-])/gu;
+
 const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
 const clean = (v: unknown): unknown => {
-  if (typeof v === "string") return v.replace(/\r\n?/gu, "\n").normalize("NFC");
+  // a number of there that names nothing here was written apart (core/tasknumbers.ts): the same words
+  if (typeof v === "string") return v.replace(/\r\n?/gu, "\n").normalize("NFC").replace(APART, "$1$2");
   if (Array.isArray(v)) return v.map(clean);
   if (!isObj(v)) return v;
   return Object.fromEntries(Object.entries(v).filter(([k, x]) => !NO_VALUE.has(k) && !empty(x)).map(([k, x]) => [k, clean(x)]));
@@ -191,7 +194,9 @@ const TAKEN: ReadonlySet<RecordType> = new Set(["person", "family", "source", "r
 
 /** Where a value stands in the record of today: its fields and its places in their lists, -1 one to be added at the end. */
 export type Path = readonly (string | number)[];
-type Found = Omit<PlanItem, "n" | "sort"> & { sort: PlanSort | "added" | "note"; why?: TaskPlan["notes"][number]["why"]; path?: Path };
+type Found = Omit<PlanItem, "n" | "sort"> & { sort: PlanSort | "added" | "note"; why?: TaskPlan["notes"][number]["why"]; path?: Path; later?: Later };
+/** The key an entry will have once what is new has its numbers here. */
+type Later = (ids: ReadonlyMap<string, string>) => string;
 /** Where a value stands. */
 interface At {
   id: string;
@@ -216,6 +221,14 @@ const off = (e: Event): boolean => !!e.retracted || e.status === "retracted";
 const last = (field: string): string => field.slice(field.lastIndexOf(".") + 1);
 const pick = (x: unknown, fields: readonly string[]): Obj | undefined => (isObj(x) ? Object.fromEntries(fields.filter((f) => !empty(x[f])).map((f) => [f, x[f]])) : undefined);
 
+/** The key of one place: its record as the file numbers it, the fact, the field, which of a list, and the value there. */
+function keyOf(at: { key: string; fact?: string; field: string; at?: string }, value: unknown): string {
+  return `${[at.key, at.fact, at.field, at.at].filter((x) => x !== undefined).join("/")}=${sha256(text(value)).slice(0, 8)}`;
+}
+/** The same key when the result is read again: the value names what is new by its numbers here then. */
+const laterKey = (at: { key: string; fact?: string; field: string; at?: string }, value: unknown): Later => (ids) =>
+  keyOf({ ...at, ...(at.at === undefined ? {} : { at: renumbered(at.at, ids) }) }, renumbered(value, ids));
+
 /** A number of there in a text, not a part of a word or of a link. */
 const THEIRS = /(?<![\p{L}\p{M}\p{N}/=_.-])[A-Z]\d{6,9}(?![\p{L}\p{M}\p{N}/=_-])/gu;
 
@@ -229,7 +242,7 @@ function renumbered<T>(v: T, ids: ReadonlyMap<string, string>): T {
 }
 
 /** The record as it is now, a merged one as the one it was merged into. */
-function nowOf(tree: Tree, id: string): AnyRecord | undefined {
+export function nowOf(tree: Tree, id: string): AnyRecord | undefined {
   let r = tree.get<AnyRecord>(id);
   for (let i = 0; r?.mergedInto && r.mergedInto !== r.id && i < 50; i++) r = tree.get<AnyRecord>(r.mergedInto);
   return r && !r.retracted ? r : undefined;
@@ -244,8 +257,11 @@ class Comparison {
   /** Fields whoever worked on the task did not see: missing says nothing of them. */
   readonly unseen: ReadonlySet<string>;
   readonly view: Tree;
+  /** A link to a record of there that was not taken: nothing to write. */
+  readonly nowhere: (v: unknown) => boolean;
 
-  constructor(audience: Audience, unseen: ReadonlySet<string>, view: Tree) {
+  constructor(audience: Audience, unseen: ReadonlySet<string>, view: Tree, nowhere: (v: unknown) => boolean) {
+    this.nowhere = nowhere;
     this.audience = audience;
     this.unseen = unseen;
     this.view = view;
@@ -253,9 +269,8 @@ class Comparison {
 
   private say(sort: Found["sort"], v: Sides, at: At, more: Partial<Found> = {}): void {
     const value = v[THERE];
-    const key = `${[at.key, at.fact, at.field, at.at].filter((x) => x !== undefined).join("/")}=${sha256(text(value)).slice(0, 8)}`;
     this.found.push({
-      sort, key, path: at.path, id: at.id, type: at.type, field: at.field, ...(at.fact ? { fact: at.fact } : {}), ...(at.kind ? { kind: at.kind } : {}), ...(at.at === undefined ? {} : { at: at.at }),
+      sort, key: keyOf(at, value), later: laterKey(at, value), path: at.path, id: at.id, type: at.type, field: at.field, ...(at.fact ? { fact: at.fact } : {}), ...(at.kind ? { kind: at.kind } : {}), ...(at.at === undefined ? {} : { at: at.at }),
       ...(empty(v[NOW]) ? {} : { from: v[NOW] }), ...(empty(v[WENT]) ? {} : { was: v[WENT] }), ...(empty(value) ? {} : { to: value }), ...more,
     });
   }
@@ -266,7 +281,7 @@ class Comparison {
     // what an earlier result wrote is what this one is compared with
     for (let i = TOOK; i < v.length; i += 2) if (!same(v[i], v[i + 1])) v[WENT] = v[THEN] = v[i + 1];
     const [went, there, now, then] = v;
-    if (same(there, went) || same(there, now)) return;
+    if (same(there, went) || same(there, now) || this.nowhere(there)) return;
     const status = last(at.field) === "status";
     if (empty(there)) {
       if (at.fill || empty(now) || this.unseen.has(`${at.type}.${at.field}`)) return;
@@ -426,11 +441,22 @@ function asTaken(r: AnyRecord, went: AnyRecord | undefined, audience: Audience, 
   return x;
 }
 
+/** What the person's decisions are kept by when the task itself brought it. */
+export const workKey = (task: string, field: "result" | "answers", value: unknown): string => keyOf({ key: task, field }, value);
+/** A new person who may be another one: both by the numbers of the reading that found it. */
+const PAIR = /^(P\d{4,9})~(P\d{4,9})$/u;
+
 /** A plan with what its writing needs besides (core/taskaccept.ts); nothing of it is in the plan's hash. */
 export interface PlanWork {
   plan: TaskPlan;
   /** Where each value of `added` and `items` stands, by the entry itself. */
   paths: Map<PlanEntry, Path>;
+  /** The key of an entry left for later, as the next reading will have it (`ids`: the numbers its new records got). */
+  later(entry: PlanEntry, ids: ReadonlyMap<string, string>): string;
+  /** The key of the conclusion an added value came with, as the next reading will have it. */
+  laterStatus(entry: PlanEntry): string;
+  /** The key of a child a family did not get, as the next reading will have it. */
+  laterChild(family: string, child: unknown, ids: ReadonlyMap<string, string>): string;
   /** The numbers there that have one here: of earlier results, of what is here already, of facts known here. */
   ids: Map<string, string>;
 }
@@ -499,7 +525,9 @@ export function planWork(tree: Tree, h: HandedOver, m: TaskResultManifest, r: Ta
 
   // ---- the ones that went, or are known here: field by field
   const view = viewWith(tree, fresh);
-  const c = new Comparison(audience, new Set(m.leftOut ?? []), view);
+  const come = new Set(fresh.map((x) => x.id));
+  const nowhere = (v: unknown): boolean => typeof v === "string" && /^[A-Z]\d{6,9}$/u.test(v) && !v.startsWith("E") && !!typeOfId(v) && isTheirs(v) && !come.has(v);
+  const c = new Comparison(audience, new Set(m.leftOut ?? []), view, nowhere);
   for (const [id, there] of here) {
     if (!TAKEN.has(there.type) || (isTheirs(id) && !all.has(id))) continue;
     const at = all.get(id) ?? id;
@@ -509,7 +537,7 @@ export function planWork(tree: Tree, h: HandedOver, m: TaskResultManifest, r: Ta
     for (const t of took) sides.push(t.before(at), t.after(at));
     const place: At = { id: now?.id ?? at, key: id, type: there.type, field: "", path: [], sure: isTheirs(id) || base.sure(id), ...(known.has(id) ? { fill: "known" as const } : {}) };
     if (!now) {
-      if (!known.has(id)) c.found.push({ sort: "gone", key: `${id}=${sha256(text(there)).slice(0, 8)}`, id: at, type: there.type, field: "" });
+      if (!known.has(id)) c.found.push({ sort: "gone", key: keyOf({ key: id, field: "" }, there), later: laterKey({ key: id, field: "" }, there), id: at, type: there.type, field: "" });
       continue;
     }
     if (!own && there.type === "lesson") {
@@ -547,15 +575,23 @@ export function planWork(tree: Tree, h: HandedOver, m: TaskResultManifest, r: Ta
       if (verdict([d.person.id, d.same.id]).verdict !== "different") found.push({ sort: "possible", key: `${d.person.id}~${d.same.id}`, id: d.person.id, type: "person", field: "", like: d.same.id });
   }
 
+  // one found with an earlier result, nothing said of it since: both are here now
+  const verdict = left.size ? judge(tree) : undefined;
+  for (const key of left) {
+    const [, a, b] = PAIR.exec(key) ?? [];
+    const [x, y] = [a, b].map((id) => (id === undefined ? undefined : nowOf(tree, all.get(id) ?? id)));
+    if (x && y && x.id !== y.id && verdict!([x.id, y.id]).verdict !== "different") found.push({ sort: "possible", key, id: x.id, type: "person", field: "", like: y.id });
+  }
+
   // ---- the task itself
   const work: TaskPlan["work"] = { notes: [], answers: [] };
   const back = here.get(task.id) as Task | undefined;
   if (back) {
     const went = base.records.get(task.id) as Task | undefined;
     const fresher = (list: "notes" | "answers"): unknown[] => ((back[list] ?? []) as unknown[]).filter((x) => ![...((went?.[list] ?? []) as unknown[]), ...((task[list] ?? []) as unknown[])].some((y) => same(x, y)));
-    if (back.result && !same(back.result, went?.result) && !same(back.result, task.result)) work.result = back.result;
+    if (back.result && !settled.has(workKey(task.id, "result", back.result)) && !same(back.result, went?.result) && !same(back.result, task.result)) work.result = back.result;
     work.notes = fresher("notes");
-    work.answers = fresher("answers");
+    work.answers = fresher("answers").filter((x) => !settled.has(workKey(task.id, "answers", x)));
   }
 
   // ---- numbered, what was settled with an earlier result apart
@@ -565,8 +601,10 @@ export function planWork(tree: Tree, h: HandedOver, m: TaskResultManifest, r: Ta
   const asked = open(found.filter((x) => x.sort !== "added")).sort((a, b) => SORTS.indexOf(a.sort as PlanSort) - SORTS.indexOf(b.sort as PlanSort) || order(a, b));
   const meanwhile = task.state === "done" || task.state === "dropped" ? task.state : handover.back ? "back" : undefined;
   const paths = new Map<PlanEntry, Path>();
+  const keys = new Map<PlanEntry, Later>();
   const placed = <T extends PlanEntry>(x: Found, entry: T): T => {
     if (x.path) paths.set(entry, x.path);
+    if (x.later) keys.set(entry, x.later);
     return entry;
   };
   const plan: Omit<TaskPlan, "hash"> = {
@@ -582,11 +620,15 @@ export function planWork(tree: Tree, h: HandedOver, m: TaskResultManifest, r: Ta
     notes: open(notes).sort(order), work: again ? { notes: [], answers: [] } : work,
     texts: again ? [] : r.notes.map((n) => ({ name: n.name, sha256: sha256(n.text) })), absent: again ? [] : r.absent, leftOut: r.leftOut,
   };
-  return { plan: { ...plan, hash: sha256(stringifyCanonical(plan)).slice(0, 8) }, paths, ids: new Map([...all, ...c.twins]) };
+  return { plan: { ...plan, hash: sha256(stringifyCanonical(plan)).slice(0, 8) }, paths, ids: new Map([...all, ...c.twins]),
+    later: (entry, numbers) => keys.get(entry)?.(numbers) ?? entry.key,
+    laterStatus: (x) => keyOf({ key: x.key.split(/[/=]/u)[0]!, ...(x.fact ? { fact: x.fact } : {}), field: x.field.replace(/[^.]+$/u, "status"), ...(x.at === undefined ? {} : { at: x.at }) }, x.status?.to),
+    laterChild: (family, child, numbers) => laterKey({ key: family, field: "children", at: String((child as Obj).person) }, child)(numbers),
+  };
 }
 
 /** An entry without what only the sorting needed. */
 function plain(x: Found): PlanEntry {
-  const { sort: _s, why: _w, reason: _r, into: _i, like: _l, path: _p, ...rest } = x;
+  const { sort: _s, why: _w, reason: _r, into: _i, like: _l, path: _p, later: _t, ...rest } = x;
   return rest;
 }
