@@ -423,6 +423,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     model: S(),
     effort: S(),
     strom: S(),
+    from: { t: "any" },
     endedBy: S({ enum: ["user", "run", "chat", "agent"] }),
     started: S({ req: true }),
     ended: S(),

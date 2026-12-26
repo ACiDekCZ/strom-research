@@ -652,7 +652,12 @@ export function verifyFull(tree: Tree, o: { trust?: Buffer[] } = {}): Integrity 
   }
   // Logs are per session: the last word on a file is the newest operation across all of them.
   all.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
-  for (const op of all) for (const sf of op.files ?? []) latest.set(sf.path, sf.sha);
+  for (const op of all)
+    for (const sf of op.files ?? []) {
+      // notes that came with the result of a task (core/taskaccept.ts): the person's own files from then on, written on as any other
+      if (op.op === "task.accept" && sf.path.startsWith("notes/")) continue;
+      latest.set(sf.path, sf.sha);
+    }
   const present = new Set<string>();
   // what iCloud keeps in the cloud only (records, logs of the history): said once, first — what it holds cannot be judged
   const cloud = new Set(notDownloaded(tree.root));

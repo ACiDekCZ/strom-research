@@ -202,7 +202,7 @@ test("every text of the overview is used, and its counts are said the same in ev
   const dir = path.join(import.meta.dirname, "..", "..", "src", "commands");
   const code = ["taskplansaid.ts", "taskaccept.ts"].map((f) => fs.readFileSync(path.join(dir, f), "utf8")).join("\n");
   const keys = Object.keys(UI).filter((k) => k.startsWith("ui.task.accept."));
-  const made = /^(?:new|of|field|asked|meanwhile|why)\./u;
+  const made = /^(?:new|of|field|asked|meanwhile|why|state)\./u;
   for (const k of keys.map((k) => k.slice("ui.task.accept.".length)).filter((k) => !made.test(k))) assert.match(code, new RegExp(`["\`.]${k.replaceAll(".", "\\.")}["\`]`, "u"), k);
   for (const k of keys)
     for (const lang of ["cs", "de", "pl"]) {

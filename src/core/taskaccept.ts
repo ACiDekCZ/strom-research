@@ -1,0 +1,485 @@
+// Taking the result of a task in (spec 201 U5b): what the plan (core/taskplan.ts) says comes together is written — new
+// records under numbers of this research, new facts, what is filled in where nothing stood, what the task itself
+// brought, its scans and its notes — as one sealed operation and one commit right after `head`, all of it or nothing.
+// Everything is worked out in memory first (Tree.worked), looked at whole (no number of there left, no link to
+// nothing), and only then written.
+//
+// What waits for the person's word — a changed value, one the person gave, what is to be taken back, a lowered
+// conclusion, words that would be a value — is not written: its key stays in `results[].left` and the same file offers
+// it again. Nothing here overwrites a value: what is not empty any more is left too. The writer is the session of the
+// taking in (`from`), never the person: what the result says is somebody else's word.
+//
+// The plan is made again under the lock: another one than was looked at, or a session at work, and nothing is written.
+
+import fs from "node:fs";
+import path from "node:path";
+import { makeNotes } from "./actions.ts";
+import { keepBytes } from "./appmedia.ts";
+import { removedByUser } from "./citeorder.ts";
+import { StromError } from "./errors.ts";
+import { checkStatus } from "./evidence.ts";
+import * as git from "./git.ts";
+import { BEFORE_FIELDS, isHanded } from "./handover.ts";
+import { sharedMediaPath } from "./media.ts";
+import type { AnyRecord, Citation, Event, Family, Name, Note, Person, PersonAnswer, RecordType, Session, Status, Task } from "./model.ts";
+import { ownerOf, type FactPart, type NamePart } from "./origin.ts";
+import { closesCircle, isBirthFamily } from "./people.ts";
+import { phrase } from "./phrases.ts";
+import { removeRetrying } from "./json.ts";
+import { stateChanged } from "./queuebulk.ts";
+import { heldError, openSessions } from "./session.ts";
+import type { WentOut } from "./taskbase.ts";
+import { noteFiles } from "./taskfound.ts";
+import { factHere, numbered, recordHere, theirsIn, valueHere, wordsHere, type Taking } from "./tasknumbers.ts";
+import { nowOf, planWork, textKey, workKey, type Path, type PlanEntry, type PlanWork, type TaskPlan } from "./taskplan.ts";
+import type { TaskResultManifest } from "./taskresult.ts";
+import { isTheirs, type HandedOver, type TakenResult } from "./taskresultin.ts";
+import { now, opsOfFile, TREE_FILE, VERSION, type Tree } from "./tree.ts";
+import { recordRefs } from "./validate.ts";
+
+type Obj = Record<string, unknown>;
+type Result = NonNullable<NonNullable<Task["handovers"]>[number]["results"]>[number];
+const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
+const nothing = (v: unknown): boolean => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length) || (isObj(v) && !Object.keys(v).length);
+const last = (field: string): string => field.slice(field.lastIndexOf(".") + 1);
+const cut = (s: string, max: number): string => (s.length <= max ? s : `${s.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/u, "")}…`);
+
+/** What a result is taken in by. */
+export interface AcceptOptions {
+  manifest: TaskResultManifest;
+  /** Whose the result is and what it brought, read of this research as it is under the lock. */
+  read(tree: Tree): { h: HandedOver; r: TakenResult; base: WentOut };
+  /** The hash of the plan the person looked at: another one now, and nothing is written. */
+  plan?: string;
+  /** The store of the images and files. */
+  shared: string;
+  /** Saves the research (cli/commit.ts); throws when it cannot be: then nothing is left of it. */
+  commit(): void;
+}
+
+export interface Accepted {
+  /** The plan as it was under the lock. */
+  plan: TaskPlan;
+  /** Another plan than the one looked at: nothing was written. */
+  changed?: true;
+  /** The session of the taking in; none: there was nothing to write. */
+  session?: string;
+  /** The new records by their numbers here. */
+  created: string[];
+  facts: number;
+  filled: number;
+  texts: string[];
+  images: number;
+  /** What became of the task. */
+  state?: "done" | "back";
+  /** What waits for the person's word: how many. */
+  left: number;
+}
+
+/** Take a result in. Under the tree's lock from the first read to the commit. */
+export function acceptResult(tree: Tree, o: AcceptOptions): Accepted {
+  return tree.withTreeLock(() => {
+    const { h, r, base } = o.read(tree);
+    // whoever works on it, the person's own session too: what it writes meanwhile would be no part of the plan
+    const busy = openSessions(tree).find((s) => s.task === h.task.id);
+    if (busy) throw heldError(tree, busy, h.task.id, "the result can wait: the same command again once the session has ended", "task.accept-held");
+    if (!tree.dryRun) finishAccept(tree, h.task.id, o.commit);
+    const w = planWork(tree, h, o.manifest, r, base);
+    const none: Accepted = { plan: w.plan, created: [], facts: 0, filled: 0, texts: [], images: 0, left: 0 };
+    if (o.plan !== undefined && o.plan !== w.plan.hash) return { ...none, changed: true };
+    // what an earlier result wrote is read between two commits (core/taskbase.ts takenIn): nothing of anyone else's in it
+    if (!tree.dryRun && (tree.uncommitted().length || git.changes(tree.root, ["data/", TREE_FILE]).length))
+      throw new StromError("the research holds changes not saved in its history yet: nothing of the result was taken", { hint: "strom check", code: "task.accept-unsaved" });
+    const actor = tree.actor;
+    const person = tree.personWrites;
+    try {
+      tree.personWrites = false;
+      return new Taker(tree, h, r, w, o).take();
+    } finally {
+      tree.actor = actor;
+      tree.personWrites = person;
+    }
+  });
+}
+
+/**
+ * A result an ended strom wrote whole and never saved in the history (killed before its commit; whoever writes it holds
+ * the lock till then, so nobody is at it now): saved, before anything is read against it.
+ */
+function finishAccept(tree: Tree, task: string, commit: () => void): void {
+  const logs = git.changes(tree.root, ["data/ops/"]).map((c) => c.path).filter((p) => p.endsWith(".jsonl") && opsOfFile(path.join(tree.root, ...p.split("/"))).some((op) => op.op === "task.accept" && op.targets.includes(task)));
+  if (!logs.length) return;
+  for (const l of logs) tree.endedLogs.add(l);
+  // something of this command's own for a commit to hold
+  tree.put(tree.get<Task>(task)!, { op: "task.accept", targets: [task], summary: `${task}: a result taken in that ended on the way brought to its end` });
+  commit();
+}
+
+/** One taking in. */
+class Taker {
+  readonly tree: Tree;
+  readonly h: HandedOver;
+  readonly r: TakenResult;
+  readonly w: PlanWork;
+  readonly o: AcceptOptions;
+  readonly at = now();
+  readonly left = new Set<string>();
+  /** Decided by the taking in itself: words that became a note, a file of notes. */
+  readonly settled: string[] = [];
+  ids: ReadonlyMap<string, string> = new Map();
+  t!: Taking;
+  filled = 0;
+  facts = 0;
+
+  constructor(tree: Tree, h: HandedOver, r: TakenResult, w: PlanWork, o: AcceptOptions) {
+    this.tree = tree;
+    this.h = h;
+    this.r = r;
+    this.w = w;
+    this.o = o;
+  }
+
+  take(): Accepted {
+    const { tree, w } = this;
+    const { plan } = w;
+    const head = git.head(tree.root);
+    const session = tree.allocate("N");
+    tree.actor = session;
+    const at = (id: string): string => nowOf(tree, id)?.id ?? id;
+    this.ids = numbered(w, { next: (prefix) => tree.allocate(prefix), now: at });
+    this.t = { ids: this.ids, now: at, audience: this.h.audience, by: session, at: this.at };
+    for (const x of [...plan.items, ...plan.notes]) this.later(x);
+    for (const x of plan.lowered) this.left.add(`${x.id}${x.fact ? `/${x.fact}` : ""}/status=${x.from}`);
+    const files = this.texts();
+    let state: Accepted["state"];
+    let wrote = false;
+    const made = tree.worked(() => {
+      const fresh = plan.fresh.map((r) => recordHere(r, this.t));
+      for (const r of fresh) if (r.type !== "family") this.put(r);
+      this.fill();
+      for (const [i, r] of fresh.entries()) if (r.type === "family") this.family(r, plan.fresh[i]!.id);
+      wrote = !!fresh.length || !!this.facts || !!this.filled || !!files.length;
+      if (plan.again && !wrote) return;
+      state = this.task(session, head);
+      this.put(this.session(session));
+    });
+    const accepted: Accepted = {
+      plan, created: plan.fresh.map((r) => this.ids.get(r.id)!), facts: this.facts, filled: this.filled, texts: files.map((f) => f.rel), images: 0, left: this.left.size,
+      ...(state ? { state } : {}),
+    };
+    // the same result again and nothing of it to write
+    if (!made.records.length) {
+      // nor a number given
+      if (!tree.dryRun) tree.unallocate();
+      return accepted;
+    }
+    this.whole(made.records);
+
+    const kept: string[] = [];
+    try {
+      const come = new Set(plan.fresh.map((r) => r.id));
+      for (const f of this.r.files) {
+        if (!come.has(f.id)) continue;
+        accepted.images++;
+        const file = sharedMediaPath(this.o.shared, f.sha, f.ext);
+        if (tree.dryRun || fs.existsSync(file)) continue;
+        const bytes = this.r.read(f);
+        kept.push(file);
+        keepBytes(this.o.shared, f.sha, f.ext, bytes);
+      }
+      const { task, handover } = this.h;
+      tree.putMany(made.records, files, { op: "task.accept", targets: [task.id], summary: `${task.id}: result ${plan.result.seq} from ${handover.to} taken in` }, undefined, { whole: true });
+      if (!tree.dryRun) this.o.commit();
+    } catch (e) {
+      // nothing names them
+      for (const file of kept)
+        try {
+          removeRetrying(file);
+        } catch {
+          // held by another program: what is said is why the result was not taken
+        }
+      throw e;
+    }
+    return { ...accepted, session };
+  }
+
+  private put(r: AnyRecord): void {
+    this.tree.put(r, { op: "task.accept", targets: [r.id], summary: r.id });
+  }
+
+  /** Not written: offered again with the same file. */
+  private later(x: PlanEntry): void {
+    this.left.add(this.w.later(x, this.ids));
+  }
+
+  // ------------------------------------------------------------------------------------------- the records of here
+
+  /** What is filled in and the new facts, into the records of this research. */
+  private fill(): void {
+    const { plan, paths } = this.w;
+    const of = new Map<string, { type: RecordType; added: PlanEntry[]; facts: TaskPlan["facts"] }>();
+    const at = (id: string, type: RecordType) => of.get(id) ?? of.set(id, { type, added: [], facts: [] }).get(id)!;
+    for (const x of plan.added) at(x.id, x.type).added.push(x);
+    for (const x of plan.facts) at(x.id, this.tree.get<AnyRecord>(x.id)!.type).facts.push(x);
+    for (const [id, { type, added, facts }] of of) {
+      const r = structuredClone(this.tree.get<AnyRecord>(id)!) as AnyRecord & Obj;
+      const before = JSON.stringify(r);
+      const children: PlanEntry[] = [];
+      const asked = new Set<string>();
+      for (const x of added) {
+        const p = paths.get(x);
+        if (p && type === "family" && p[0] === "children" && p[1] === -1) children.push(x);
+        else if (p && this.value(r, x, p, asked)) this.filled++;
+        else this.later(x);
+      }
+      for (const x of facts) {
+        const e = factHere(type, x.fact, this.t) as Event | undefined;
+        if (!e) this.left.add(x.key);
+        else {
+          ((r as Person | Family).events ??= []).push(e);
+          this.facts++;
+        }
+      }
+      if (JSON.stringify(r) !== before) this.put({ ...r, updated: this.at } as AnyRecord);
+      for (const x of children) {
+        const link = valueHere("family", ["children", 0], x.to, this.t) as Family["children"][number] | undefined;
+        if (link && this.child(id, link)) this.filled++;
+        else this.later(x);
+      }
+    }
+  }
+
+  /** One value where nothing stands; false: it is not written. */
+  private value(r: AnyRecord & Obj, x: PlanEntry, p: Path, asked: Set<string>): boolean {
+    const value = valueHere(x.type, p, x.to, this.t);
+    if (nothing(value)) return false;
+    const owner = (p[0] === "events" || p[0] === "names") && typeof p[1] === "number" && p[1] >= 0 ? ((r[p[0]] as (Event | Name)[])[p[1]] as (Event | Name) & Obj) : undefined;
+    const field = last(x.field);
+    // an import's value: whose it is after that is a question of its own
+    if (owner && ["date", "place", "value", "given", "surname"].includes(field) && ownerOf(owner.origin as Event["origin"], field as FactPart & NamePart) === "import") return false;
+    if (field === "sex" && (r as Person).sexOrigin) return false;
+    if (field === "citations" && owner) return this.cite(owner, value as Citation);
+    if (field === "story") {
+      const was = (r as Obj).story as Obj | undefined;
+      if (was?.text || !(value as Obj).text) return false;
+      (r as Obj).story = { facts: [], ...was, ...(value as Obj), status: "draft", at: this.at, by: this.t.by };
+      return true;
+    }
+    const cites = (x.cites ?? []).map((c) => valueHere(x.type, [p[0]!, 0, "citations", 0], c, this.t) as Citation | undefined).filter((c) => !!c);
+    // it rests only on a record the person took off this fact
+    if (owner && x.cites?.length && !cites.some((c) => this.citable(owner, c))) return false;
+    if (field === "status" && owner && !this.carries(owner, value as Status)) return false;
+    // one name is the one a person is shown by
+    const put = p[0] === "names" && p[1] === -1 && (r as Person).names.some((n) => n.primary) ? { ...(value as Obj), primary: undefined } : value;
+    if (!into(r, p, p[0] === "names" && isObj(put) ? JSON.parse(JSON.stringify(put)) : put)) return false;
+    if (!owner) return true;
+    for (const c of cites) this.cite(owner, c);
+    if (x.status && !asked.has(`${p[0]}/${p[1]}`)) {
+      asked.add(`${p[0]}/${p[1]}`);
+      const open = this.w.plan.items.some((i) => i.id === x.id && (x.fact ? i.fact === x.fact : i.field.startsWith("names.")));
+      if (!open && !owner.confirmed && owner.status === x.status.from && this.carries(owner, x.status.to as Status)) owner.status = x.status.to as Status;
+      else if (owner.status !== x.status.to) this.left.add(this.w.laterStatus(x));
+    }
+    return true;
+  }
+
+  private citable(e: (Event | Name) & Obj, c: Citation): boolean {
+    return !("uncited" in e) || !removedByUser(e as Event, c.source, c.locator ?? "");
+  }
+
+  /** The record a value rests on, once; never one the person took off the fact. */
+  private cite(e: (Event | Name) & Obj, c: Citation): boolean {
+    if (!this.citable(e, c)) return false;
+    const list = (e.citations ??= []) as Citation[];
+    if (!list.some((x) => x.source === c.source && (x.locator ?? "") === (c.locator ?? ""))) list.push(c);
+    return true;
+  }
+
+  private carries(e: (Event | Name) & Obj, status: Status): boolean {
+    try {
+      checkStatus(this.tree, status, (e.citations as Citation[] | undefined) ?? []);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** A new family, its children one by one: a link that would make somebody their own ancestor, or the child of two couples, is left out. */
+  private family(f: Family, theirs: string): void {
+    this.put({ ...f, children: [] });
+    for (const link of f.children) if (!this.child(f.id, link)) this.left.add(this.w.laterChild(theirs, link, this.ids));
+  }
+
+  private child(family: string, link: Family["children"][number]): boolean {
+    const f = this.tree.get<Family>(family)!;
+    if (f.children.some((c) => c.person === link.person)) return true;
+    const next: Family = { ...f, children: [...f.children, link], updated: this.at };
+    if (closesCircle(this.tree, f.partners, link.person)) return false;
+    if (isBirthFamily(next, link.person) && this.tree.list<Family>("family").some((x) => x.id !== f.id && !x.retracted && isBirthFamily(x, link.person))) return false;
+    this.put(next);
+    return true;
+  }
+
+  // ------------------------------------------------------------------------------------------------- the task itself
+
+  /** The task with what it brought, what became of it, and what a later result is read against. */
+  private task(session: string, head: string | undefined): Accepted["state"] {
+    const { tree, h, w } = this;
+    const { plan } = w;
+    let t = structuredClone(tree.get<Task>(h.task.id)!);
+    const say = (key: Parameters<typeof phrase>[1], params: Record<string, string | number>): Note[] => makeNotes(tree, phrase(tree.lang, key, params));
+    const notes: Note[] = plan.work.notes.flatMap((n) => (valueHere("task", ["notes", 0], n, this.t) as Note | undefined) ?? []);
+    const answers = plan.work.answers as PersonAnswer[];
+    if (h.audience === "own") t.answers = [...(t.answers ?? []), ...answers.flatMap((a) => (valueHere("task", ["answers", 0], a, this.t) as PersonAnswer | undefined) ?? [])];
+    // what somebody else answered is no word of the person of this research
+    else
+      for (const a of answers) {
+        notes.push(...say("handed.answer", { to: h.handover.to, asked: wordsHere(a.asked, this.t), answer: wordsHere(a.whole ?? a.answer ?? a.check ?? "–", this.t) }));
+        this.settled.push(workKey(t.id, "answers", a));
+      }
+    if (!t.answers?.length) delete t.answers;
+
+    // its state: only while it waits for this very hand-over, or for what an earlier result of it left to do
+    const result = plan.work.result === undefined ? undefined : wordsHere(plan.work.result, this.t);
+    const here = isHanded(t) && t.handed!.id === h.handover.id;
+    const goesOn = !isHanded(t) && !!h.handover.results?.some((x) => !x.undone);
+    let state: Accepted["state"];
+    if (!plan.again && !plan.meanwhile && plan.result.finished && (here || goesOn)) {
+      const produced = plan.fresh.filter((r) => r.type !== "search" && r.type !== "media").map((r) => this.ids.get(r.id)!);
+      t = stateChanged(t, "done", { result: result ?? t.result ?? (cut(wordsHere(plan.result.summary, this.t), 1000) || phrase(tree.lang, "handed.done", { to: h.handover.to })), produced: [...new Set([...(t.produced ?? []), ...produced])] }, undefined);
+      if (!t.produced?.length) delete t.produced;
+      state = "done";
+    } else {
+      if (result !== undefined) {
+        notes.push(...say("handed.result", { to: h.handover.to, result }));
+        this.settled.push(workKey(t.id, "result", plan.work.result));
+      }
+      if (!plan.again && !plan.meanwhile && here) {
+        const { before } = t.handed!;
+        for (const k of BEFORE_FIELDS) if (k !== "state") delete t[k];
+        delete t.handed;
+        Object.assign(t, before);
+        state = "back";
+      }
+      const left = plan.again || plan.result.finished ? "" : wordsHere(plan.result.left || plan.result.summary, this.t);
+      if (left) notes.push(...say("handed.left", { to: h.handover.to, left }));
+    }
+
+    const given = Object.fromEntries([...plan.fresh.flatMap((r) => [r.id, ...((r as { events?: Event[] }).events ?? []).map((e) => e.id)]), ...plan.facts.map((f) => f.fact.id)].filter(isTheirs).map((id) => [id, this.ids.get(id)!]));
+    const entry = (x: Result | undefined): Result => {
+      const ids = { ...x?.ids, ...given };
+      const conflicts = [...new Set([...(x?.conflicts ?? []), ...this.settled])];
+      return {
+        ...(x ?? { id: plan.result.id, seq: plan.result.seq, at: this.at, session, ...(head ? { head } : {}) }),
+        ...(Object.keys(ids).length ? { ids } : {}), left: [...this.left], ...(conflicts.length ? { conflicts } : {}),
+      };
+    };
+    const handovers = (t.handovers ?? []).map((x) => {
+      if (x.id !== h.handover.id) return x;
+      const results = x.results ?? [];
+      return { ...x, results: results.some((y) => y.id === plan.result.id) ? results.map((y) => (y.id === plan.result.id ? entry(y) : y)) : [...results, entry(undefined)] };
+    });
+    this.put({ ...t, notes: [...t.notes, ...notes], handovers, updated: this.at });
+    return state;
+  }
+
+  private session(id: string): Session {
+    const { plan } = this.w;
+    const { handover, task } = this.h;
+    const said = plan.again ? "" : wordsHere(plan.result.summary, this.t);
+    return {
+      id, type: "session", state: "closed", task: task.id, strom: VERSION, started: this.at, ended: this.at,
+      from: { name: handover.to, handover: handover.id, seq: plan.result.seq },
+      ...(said ? { summary: cut(said, 2000) } : {}), notes: [], created: this.at, updated: this.at,
+    };
+  }
+
+  // ------------------------------------------------------------------------------------------------- files of notes
+
+  /** The notes kept beside the sources, each under a name nothing here has: a file of this research is never written over. */
+  private texts(): { rel: string; content: string }[] {
+    if (!this.w.plan.texts.length) return [];
+    const wanted = new Set(this.w.plan.texts.map((x) => x.name));
+    const root = path.join(this.tree.root, "notes");
+    const out: { rel: string; content: string }[] = [];
+    const texts = this.r.notes.filter((n) => wanted.has(n.name));
+    for (const [i, n] of noteFiles(texts).entries()) {
+      const content = wordsHere(n.text, this.t);
+      this.settled.push(textKey(texts[i]!));
+      const name = inNotes(root, n.name) ? n.name : path.posix.basename(n.name);
+      const ext = path.posix.extname(name);
+      for (let k = 1; ; k++) {
+        const as = k === 1 ? name : `${name.slice(0, name.length - ext.length)} (${k})${ext}`;
+        const file = path.join(root, ...as.split("/"));
+        const rel = `notes/${as}`;
+        const there = entryAt(file);
+        if (there?.isFile() && fs.readFileSync(file, "utf8") === content) break; // here already
+        if (there || out.some((x) => x.rel.toLowerCase() === rel.toLowerCase())) continue;
+        out.push({ rel, content });
+        break;
+      }
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------------------------------------- before it is written
+
+  /** Refused whole, nothing written: a number of there left in it, a link to nothing. */
+  private whole(records: readonly AnyRecord[]): void {
+    const written = new Set(records.map((r) => r.id));
+    for (const r of records) {
+      const was = this.tree.get<AnyRecord>(r.id);
+      // the evidence of the results names the numbers of there by itself
+      const bare = (x: AnyRecord): AnyRecord => (x.type === "task" ? ({ ...x, handovers: undefined } as unknown as AnyRecord) : x);
+      const had = new Set(was ? theirsIn(bare(was)) : []);
+      const refs = new Set(was ? recordRefs(was).map((x) => x.id) : []);
+      const lost = [...theirsIn(bare(r)).filter((id) => !had.has(id)), ...recordRefs(r).map((x) => x.id).filter((id) => !refs.has(id) && !written.has(id) && !this.tree.get(id))];
+      if (lost.length)
+        throw new StromError(`the result names what does not come with it (${[...new Set(lost)].slice(0, 5).join(", ")} in ${r.id}) — nothing of it was taken`, {
+          hint: "ask for the file again, sent as a file as it is", code: "task.accept-bad", params: { what: this.h.task.id }, details: { record: r.id, lost },
+        });
+    }
+  }
+}
+
+/** Puts a value where nothing stands; false: something does, or there is no such place. */
+function into(r: Obj, p: Path, value: unknown): boolean {
+  let at: unknown = r;
+  for (const [i, k] of p.slice(0, -1).entries()) {
+    if (k === -1 || (!isObj(at) && !Array.isArray(at))) return false;
+    const held = at as Record<string | number, unknown>;
+    if (held[k] === undefined) {
+      if (typeof k === "number") return false;
+      held[k] = typeof p[i + 1] === "number" ? [] : {};
+    }
+    at = held[k];
+  }
+  const k = p.at(-1)!;
+  if (k === -1) {
+    if (!Array.isArray(at)) return false;
+    if (!at.some((x) => JSON.stringify(x) === JSON.stringify(value))) at.push(value);
+    return true;
+  }
+  if (!isObj(at) && !Array.isArray(at)) return false;
+  const held = at as Record<string | number, unknown>;
+  if (!nothing(held[k])) return false;
+  held[k] = value;
+  return true;
+}
+
+function entryAt(file: string): fs.Stats | undefined {
+  try {
+    return fs.lstatSync(file);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether a name leads into notes/ itself: no folder on its way is a file or leads elsewhere. */
+function inNotes(root: string, name: string): boolean {
+  const dirs = name.split("/").slice(0, -1);
+  return dirs.every((_, i) => {
+    const at = entryAt(path.join(root, ...dirs.slice(0, i + 1)));
+    return !at || at.isDirectory();
+  });
+}

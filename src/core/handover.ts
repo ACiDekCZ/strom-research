@@ -78,11 +78,12 @@ const same = (a: unknown, b: unknown): boolean => {
 
 /**
  * The refusal of a write that would move a task handed over, whoever writes it: only its taking back does (its
- * hand-over then says so: `back`). Notes, the priority, what a merge renames go through. None: the write may go.
+ * hand-over then says so: `back`), or the result of that hand-over taken in (`results`: core/taskaccept.ts). Notes, the priority, what a merge renames go through. None: the write may go.
  */
 export function refusedHanded(prev: AnyRecord | undefined, next: AnyRecord): UsageError | undefined {
   if (prev?.type !== "task" || next.type !== "task" || !isHanded(prev)) return undefined;
-  if (next.handovers?.some((h) => h.id === prev.handed!.id && h.back)) return undefined;
+  const known = new Set(prev.handovers?.find((h) => h.id === prev.handed!.id)?.results?.map((x) => x.id));
+  if (next.handovers?.some((h) => h.id === prev.handed!.id && (h.back || h.results?.some((x) => !known.has(x.id))))) return undefined;
   return HELD_FIELDS.every((k) => same(prev[k], next[k])) ? undefined : handedError(prev);
 }
 
@@ -102,6 +103,11 @@ export function assertHandable(t: Task): void {
   if (no) throw new UsageError(no.why, { hint: `strom task show ${t.id}`, code: "task.hand-state", textCode: `task.hand-state.${no.text}`, hintCode: "task.hand-state", params: { task: t.id } });
 }
 
+/** A research opened from the package of a task hands nothing on: its result goes back to whom it came from, and only there is it known. */
+export function assertHandsOver(tree: Tree): void {
+  if (tree.config.handover) throw new UsageError("this research was opened from a task handed over: nothing of it is handed on", { hint: "what was done in it goes back to who sent it: strom task return", code: "task.hand-on" });
+}
+
 /** To whom, as it is kept: one line of text. */
 export function handName(to: string): string {
   const name = to.normalize("NFC").replace(/\s+/gu, " ").trim();
@@ -118,6 +124,7 @@ export function handTask(tree: Tree, id: string, o: { to: string; own?: boolean;
   return tree.withTreeLock(() => {
     const t = tree.get<Task>(id);
     if (t?.type !== "task") throw new UsageError(`no task ${id}`, { hint: "strom task list", code: "task.none", params: { id } });
+    assertHandsOver(tree);
     assertHandable(t);
     const to = handName(o.to);
     const at = now();

@@ -1,16 +1,17 @@
 // strom task accept (spec 201 U5a), by real commands: a task handed over, opened, returned, and its result looked at in
-// the research it was handed over from — nothing written there, whatever the file. Made-up names only (Lhoták, Lhota).
+// the research it was handed over from — nothing written there, whatever the file — and taken in with --yes (U5b). Made-up names only (Lhoták, Lhota).
 
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { hasGit, World } from "../helpers.ts";
-import type { AnyRecord, Person } from "../../src/core/model.ts";
+import type { AnyRecord, Person, Source, Task } from "../../src/core/model.ts";
 import { packResult, writeTaskResult } from "../../src/core/taskresult.ts";
 import { Tree } from "../../src/core/tree.ts";
-import { AT, event, search, world, type Raw } from "./task-cut.helpers.ts";
+import { AT, event, search, source, world, type Raw } from "./task-cut.helpers.ts";
 
 const opts = { skip: !hasGit };
 const tty = { tty: true };
@@ -158,4 +159,76 @@ test("the file held by another program — not to be opened, or not to be read: 
     assert.doesNotMatch(r.err, /poškozený/u, what);
   }
   assert.equal((await accept(x, file)).code, 0);
+});
+
+test("--yes: the person writes it, in one commit; an agent gets nothing of it; another plan is refused and shown; taken once", opts, async (t) => {
+  for (const own of [false, true]) {
+    const x = await two(t, own);
+    const tree = Tree.open(x.small, x.there.env);
+    tree.withTreeLock(() => {
+      const s = JSON.parse(JSON.stringify({ id: "S900001", type: "source", created: AT, updated: AT, ...source("Křest Matěje".normalize("NFD"), { recordset: "B0001", transcript: "Řádek\r\nLhoták\r\n" }) })) as AnyRecord;
+      tree.put(s, { op: "import", targets: [s.id], summary: "source" });
+      const p = structuredClone(tree.get<Person>("P0002")!);
+      p.events.find((e) => e.kind === "BIRT")!.date = "1821";
+      p.events.push({ id: "E900001", kind: "OCCU", date: "1845", value: "mlynář", status: "possible", citations: [{ source: "S900001" }] } as never);
+      tree.put(p, { op: "import", targets: [p.id], summary: "work" });
+      tree.commit("work");
+    });
+    await x.there.ok(["task", "done", "T0001", "--result", "Matěj byl mlynář (S900001)."], { cwd: x.small });
+    const file = path.join(x.w.dir, "výsledek.zip");
+    await x.there.ok(["task", "return", "--out", file], { ...tty, cwd: x.small });
+    const git = (...a: string[]) => execFileSync("git", a, { cwd: x.w.cwd, encoding: "utf8" }).trim();
+    const before = print(x.w.cwd);
+
+    const agent = await x.w.run(["task", "accept", file, "--yes"], { env: { AI_AGENT: "1", STROM_WORKER: "agent-a" } });
+    assert.equal(agent.code, 4, agent.out + agent.err);
+    assert.doesNotMatch(agent.out + agent.err, /mlynář|1821/u);
+    const { hash } = (await accept(x, file, "--json")).json;
+    const other = await accept(x, file, "--yes", "--plan", "00000000");
+    assert.equal(other.code, 1);
+    assert.match(other.out, new RegExp(`^⚠ plán 00000000 už neplatí.*${hash}\nNic se nezapsalo\.`, "u"));
+    // --plan with no hash is a look
+    assert.match((await accept(x, file, "--yes", "--plan")).out, new RegExp(`Plán ${hash}\\s*$`, "u"));
+    assert.equal(print(x.w.cwd), before);
+
+    const head = git("rev-parse", "HEAD");
+    const done = await accept(x, file, "--yes", "--plan", hash);
+    assert.equal(done.code, 0, done.out + done.err);
+    assert.match(done.out, /^✓ Výsledek 1 úkolu T0001 převzatý, od: .*\nnové záznamy: 1 · nové události: 1 · /u);
+    assert.match(done.out, /^Úkol T0001 je hotový\.\nNezapsáno, čeká na rozhodnutí: 1\. /mu);
+    assert.equal(git("rev-list", "--count", `${head}..HEAD`), "1");
+    const now = x.tree();
+    const task = now.get<Task>("T0001")!;
+    const id = task.handovers![0]!.results![0]!.ids!.S900001!;
+    assert.deepEqual([task.state, task.result], ["done", `Matěj byl mlynář (${id}).`]);
+    const s = now.get<Source>(id)!;
+    assert.deepEqual([s.title, s.transcript], ["Křest Matěje", "Řádek\nLhoták\n"]);
+    assert.equal(now.get<Person>("P0002")!.events.find((e) => e.kind === "BIRT")!.date, "1820");
+    await x.w.ok(["verify"]);
+
+    // written and never saved in git (killed before its commit): a look says it, the command brings it to its end
+    git("reset", "-q", "--soft", "HEAD~1");
+    git("reset", "-q");
+    assert.match((await accept(x, file)).err, /dokončení: stejný příkaz s --yes/u);
+    const again = await accept(x, file, "--yes");
+    assert.equal(again.code, 0, again.out + again.err);
+    assert.match(again.out, /^Z výsledku 1 úkolu T0001 už není co převzít bez rozhodnutí\./u);
+    assert.equal(git("status", "--porcelain", "data", "strom.json"), "");
+    assert.equal(git("rev-list", "--count", `${head}..HEAD`), "1");
+    await x.w.ok(["verify"]);
+    assert.equal((await accept(x, file, "--yes")).code, 0);
+    assert.equal(x.tree().list("source").length, now.list("source").length);
+    assert.equal(git("rev-list", "--count", `${head}..HEAD`), "1");
+  }
+});
+
+test("a research opened from the package of a task hands nothing on", opts, async (t) => {
+  const x = await two(t);
+  const before = print(x.small);
+  for (const more of [[], ["--yes"]]) {
+    const r = await x.there.run(["task", "hand", "T0001", "--to", "Někdo Další", ...more], { ...tty, cwd: x.small });
+    assert.equal(r.code, 2, r.out);
+    assert.match(r.err, /vznikl otevřením předaného úkolu[\s\S]*strom task return/u);
+  }
+  assert.equal(print(x.small), before);
 });

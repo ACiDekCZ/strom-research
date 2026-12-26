@@ -957,6 +957,11 @@ export class Tree {
     return formatId(prefix, next);
   }
 
+  /** The numbers given under this lock are used by nothing: as if they were never given. Only where nothing was written. */
+  unallocate(): void {
+    this.counters = undefined;
+  }
+
   /** Preview the next ID without allocating it. */
   peekId(prefix: string): string {
     const counters = this.counters ?? readJsonIfExists<Record<string, number>>(this.countersFile()) ?? {};

@@ -10,7 +10,7 @@ import { autoCommit } from "../cli/commit.ts";
 import { lines, shellArg, truncate } from "../cli/format.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 import { StromError, UsageError } from "../core/errors.ts";
-import { assertHandable, handName, takeBack } from "../core/handover.ts";
+import { assertHandable, assertHandsOver, handName, takeBack } from "../core/handover.ts";
 import type { AnyRecord, Person, Task } from "../core/model.ts";
 import { INSTALL_UNIX, INSTALL_WINDOWS } from "../core/pack.ts";
 import { desktopDir, userHome } from "../core/paths.ts";
@@ -181,6 +181,7 @@ register({
     const to = handName(String(own ? opts.own : opts.to));
     const t = requireRecord<Task>(tree, id, "task");
     assertNotHeld(tree, ctx.env, t.id);
+    assertHandsOver(tree);
     assertHandable(t);
     const files = (o: unknown) => [...new Set(listOpt(o as string[] | undefined).flatMap((x) => x.split(/[\s,]+/u)).filter(Boolean).map((x) => x.toUpperCase().replace(/^([A-Z])(\d{1,3})$/u, (_, a: string, n: string) => a + n.padStart(4, "0"))))];
     const [plus, minus] = [files(opts.with), files(opts.without)];

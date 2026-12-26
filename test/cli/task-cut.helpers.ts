@@ -27,7 +27,7 @@ export const book = (title: string, more: Raw = {}): Raw => ({ title, kinds: ["b
 export const task = (subject: string[], where: string[], more: Raw = {}): Raw => ({ level: "link", priority: 3, what: "Křest Vojtěcha Lhotáka", where, why: "chybí", doneWhen: "nalezen", state: "open", origin: "user", subject, notes: [], ...more });
 export const search = (of: string, books: string[], more: Raw = {}): Raw => ({ question: "Křest", task: of, recordsets: books, scope: {}, method: "page-by-page", result: "negative", findings: [], by: "main", notes: [], ...more });
 /** What stands in the file of an image, by its hash. */
-const CONTENT = new Map<string, string>();
+export const CONTENT = new Map<string, string>();
 export const image = (name: string, more: Raw = {}): Raw => {
   CONTENT.set(sha(name), name);
   return { sha: sha(name), file: `media/${sha(name).slice(0, 2)}/${sha(name).slice(2, 4)}/${sha(name)}.jpg`, mime: "image/jpeg", size: Buffer.byteLength(name), notes: [], ...more };

@@ -114,6 +114,9 @@ export function valueHere(type: RecordType, path: Path, value: unknown, t: Takin
   return path.reduce<unknown>((v, k) => (v as Obj | undefined)?.[typeof k === "number" ? 0 : k], x);
 }
 
+/** Words of the task itself, or a file of notes: the numbers of there as the ones here. */
+export const wordsHere = (words: string, t: Taking): string => told(words, "T", "", t) as string;
+
 /** A new fact of a person or a couple of this research, as it is written here. */
 export const factHere = (type: RecordType, e: Event, t: Taking): Event => valueHere(type, ["events", 0], e, t) as Event;
 

@@ -2236,6 +2236,11 @@ export interface Session extends BaseRecord {
   device?: AppClient;
   /** The version of strom it ran with: its method and its checks. */
   strom?: string;
+  /**
+   * No agent worked in it: it took in the result `seq` of the hand-over `handover`, done by `name` elsewhere
+   * (core/taskaccept.ts) — its words are somebody else's. Optional: an older strom keeps it and sees a closed session.
+   */
+  from?: { name: string; handover: string; seq: number };
   /** Closed by strom, not by its agent: stopped by the user, its run or conversation gone, the agent quit. */
   endedBy?: "user" | "run" | "chat" | "agent";
   started: string;

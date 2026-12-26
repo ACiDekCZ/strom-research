@@ -21,6 +21,7 @@ import { personsHand } from "./placeid.ts";
 import { twoPeople } from "./quality.ts";
 import { userReading } from "./readers.ts";
 import { sameFamily } from "./surnames.ts";
+import { hasCommit } from "./git.ts";
 import { takenIn, wentOut, type TakenIn } from "./taskbase.ts";
 import { knownHere } from "./taskknown.ts";
 import { sha256 } from "./taskpack.ts";
@@ -441,6 +442,9 @@ function asTaken(r: AnyRecord, went: AnyRecord | undefined, audience: Audience, 
   return x;
 }
 
+/** A file of notes, by its name and its words: taken in once. */
+export const textKey = (n: { name: string; text: string }): string => `notes/${n.name}=${sha256(n.text).slice(0, 8)}`;
+
 /** What the person's decisions are kept by when the task itself brought it. */
 export const workKey = (task: string, field: "result" | "answers", value: unknown): string => keyOf({ key: task, field }, value);
 /** A new person who may be another one: both by the numbers of the reading that found it. */
@@ -478,6 +482,9 @@ export function planWork(tree: Tree, h: HandedOver, m: TaskResultManifest, r: Ta
   const mine = accepted.filter((x) => x.id === m.result.id || x.seq < m.result.seq);
   const ids = new Map(mine.flatMap((x) => Object.entries(x.ids ?? {})));
   const took = mine.map((x) => takenIn(tree, task.id, x)).filter((x): x is TakenIn => !!x);
+  // written whole and never saved: an ended strom (core/taskaccept.ts finishAccept)
+  if (took.length < mine.length && mine.some((x) => x.head && hasCommit(tree.root, x.head) && !takenIn(tree, task.id, x)))
+    throw new StromError(`the taking in of a result of ${task.id} ended before it was saved in the history`, { hint: "to bring it to its end: the same command with --yes", code: "task.accept-cut", params: { task: task.id } });
   const settled = new Set(mine.flatMap((x) => x.conflicts ?? []));
   const left = new Set(mine.flatMap((x) => x.left ?? []));
 
@@ -618,7 +625,7 @@ export function planWork(tree: Tree, h: HandedOver, m: TaskResultManifest, r: Ta
     items: asked.map((x, i) => placed(x, { n: i + 1, sort: x.sort as PlanSort, ...plain(x), ...(x.reason ? { reason: x.reason } : {}), ...(x.into ? { into: x.into } : {}), ...(x.like ? { like: x.like } : {}), ...(left.has(x.key) ? { before: true as const } : {}) })),
     lowered: again ? [] : lowered.filter((x) => !all.has(x.id) && !(x.fact && all.has(x.fact))),
     notes: open(notes).sort(order), work: again ? { notes: [], answers: [] } : work,
-    texts: again ? [] : r.notes.map((n) => ({ name: n.name, sha256: sha256(n.text) })), absent: again ? [] : r.absent, leftOut: r.leftOut,
+    texts: again ? [] : r.notes.filter((n) => !settled.has(textKey(n))).map((n) => ({ name: n.name, sha256: sha256(n.text) })), absent: again ? [] : r.absent, leftOut: r.leftOut,
   };
   return { plan: { ...plan, hash: sha256(stringifyCanonical(plan)).slice(0, 8) }, paths, ids: new Map([...all, ...c.twins]),
     later: (entry, numbers) => keys.get(entry)?.(numbers) ?? entry.key,
