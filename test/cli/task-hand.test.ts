@@ -13,6 +13,7 @@ import { Tree } from "../../src/core/tree.ts";
 import type { Input, Task } from "../../src/core/model.ts";
 import { isHanded } from "../../src/core/handover.ts";
 import { cutTask, PEOPLE_OF_RECORD_MAX } from "../../src/core/taskcut.ts";
+import { TASK_PACK_LIMITS } from "../../src/core/taskpack.ts";
 import { shellArg } from "../../src/cli/format.ts";
 import { readEntry, readZip } from "../../src/core/zip.ts";
 import { AT, image, person, sha, source, task, world, type Raw } from "./task-cut.helpers.ts";
@@ -118,6 +119,26 @@ test("a backslash in the file's name: a folder on Windows, a character elsewhere
   assert.ok(fs.existsSync(typed));
   // a name a shell would read as more than a name is not in the command of README.txt
   assert.match(readme(typed), /strom unpack "<file\.zip>"/u);
+  w.cleanup();
+});
+
+test("too much for one package: the preview says so and which images to leave here, --yes writes nothing", opts, async (c) => {
+  const { w } = await world();
+  const desk = desktop(w);
+  const limits = TASK_PACK_LIMITS as unknown as Record<string, number>;
+  const was = { ...limits };
+  c.after(() => void Object.assign(limits, was));
+  const seen = async (): Promise<string> => (await w.ok(["task", "hand", "T1", "--to", TO], tty)).out;
+  limits.images = 1;
+  const images = await seen();
+  assert.match(images, /příliš mnoho záznamů nebo souborů: 2, nejvýš 1\. .*\n→ nejtěžší skeny mohou zůstat tady: --without M000\d --without M000\d/u);
+  assert.doesNotMatch(images, /Předat:/u);
+  const no = await w.run(["task", "hand", "T1", "--to", TO, "--yes", "--json"], tty);
+  assert.equal(no.json.code, "task.hand-big");
+  Object.assign(limits, was, { records: 10 });
+  assert.match(await seen(), /byl příliš velký: 1 MB, nejvýš 1 MB\. Nic se nezapsalo\.\n$/u);
+  assert.deepEqual(fs.readdirSync(desk), []);
+  assert.equal(taskOf(w, "T0001").state, "open");
   w.cleanup();
 });
 
