@@ -5,6 +5,8 @@
 // The brief has a hard token budget; sections come in priority order and
 // what does not fit is cut to a pointer: the command that shows the rest.
 
+import { givenView, handedSection, handedTask, materialLines } from "./handed.ts";
+import { isTheHanded } from "../core/smalltree.ts";
 import { religionNamed } from "../core/religion.ts";
 import { noteWhole } from "../core/model.ts";
 import { isInstruction } from "../core/instruction.ts";
@@ -1154,8 +1156,11 @@ function filesCame(task: Task): string[] {
 function personAnswers(tree: Tree, task: Task): string[] {
   const all = task.answers ?? [];
   if (!all.length) return [];
+  // the first ones of a task handed over came with it: the sender's, never the word of the person here (spec 201)
+  const came = isTheHanded(tree, task) ? (tree.config.handover!.answers ?? 0) : 0;
   const words = { works: "it works — the book and its images can be seen there", view: "only to be viewed there", no: "it does not work — nothing there" } as const;
-  const out = all.slice(-3).map((a) => `the person answered (${a.at.slice(0, 10)}${a.givenIn === "app" ? `, in the Strom app${a.device ? ` on the device ${a.device.name ?? a.device.id}` : ""}` : ""}; asked: ${a.asked}${a.url ? ` — ${a.url}` : ""}): ${[a.check ? words[a.check] : "", a.answer ? `"${a.whole ?? a.answer}"` : ""].filter(Boolean).join(" — ")}`);
+  const out = all.slice(-3).map((a) => `${all.indexOf(a) < came ? "answered before the hand-over, there" : "the person answered"} (${a.at.slice(0, 10)}${a.givenIn === "app" ? `, in the Strom app${a.device ? ` on the device ${a.device.name ?? a.device.id}` : ""}` : ""}; asked: ${a.asked}${a.url ? ` — ${a.url}` : ""}): ${[a.check ? words[a.check] : "", a.answer ? `"${a.whole ?? a.answer}"` : ""].filter(Boolean).join(" — ")}`);
+  if (all.length <= came) return out;
   if (task.notes.length) out.push("(the notes are the research's own; only the lines above are the person's answers)");
   const last = all.at(-1)!;
   const set = task.where.find((w) => /^B\d{4,}$/.test(w) && tree.get<RecordSet>(w)) ?? "B…";
@@ -1251,7 +1256,7 @@ function owedSection(tree: Tree, task: Task | undefined, shared: string | undefi
 }
 
 export function buildBrief(
-  tree: Tree,
+  whole: Tree,
   opts: {
     task?: Task;
     session?: Session;
@@ -1264,7 +1269,10 @@ export function buildBrief(
   },
 ): Brief {
   const budget = opts.budget ?? DEFAULT_BUDGET;
-  const task = opts.task;
+  // the small research of a task handed over: what came in the package is quoted wherever it is shown (spec 201)
+  const tree = givenView(whole);
+  const task = opts.task && (whole.config.handover ? (tree.get<Task>(opts.task.id) ?? opts.task) : opts.task);
+  const handed = !!whole.config.handover && !!task && isTheHanded(whole, task);
   const research = (task?.research ? tree.get<Research>(task.research) : undefined) ?? tree.list<Research>("research").find((r) => r.state === "active");
   const lang = tree.lang;
   const sections: Section[] = [];
@@ -1282,7 +1290,7 @@ export function buildBrief(
       `# Strom research session${opts.session ? ` ${opts.session.id}` : ""}`,
       `Tree "${tree.config.name}"${research ? ` · research ${research.id} "${research.name}" (${research.direction} of ${focus ? label(focus) : research.focus})` : ""}.`,
       research?.question ? `Research question: ${research.question}` : "",
-      ...(research?.notes ?? []).slice(-3).map((n) => `From the user: ${n.text}`),
+      ...(research?.notes ?? []).slice(-3).map((n) => `${whole.config.handover ? "Note" : "From the user"}: ${n.text}`),
       `Research language: ${langName(lang)} — ${alone ? "" : "talk to the user and "}write notes, tasks and summaries in ${langName(lang)}; transcripts stay in the original language — a record in another language or script gets a translation into ${langName(lang)} too (--translation).`,
       // the user may read a run afterwards (its output, its log): every word in the research language, impersonal (N0288,
       // N0292, N0295: a last message in English, "it waits for you")
@@ -1315,11 +1323,10 @@ export function buildBrief(
       required: true,
       pointer: `strom task show ${task.id}`,
       text: [
-        `## Task ${task.id} (${task.level}, priority ${task.priority})`,
-        `what:  ${task.what}`,
+        `## Task ${task.id} (${task.level}, priority ${task.priority})${handed ? " — handed over" : ""}`,
+        ...(handed ? handedTask(whole.get<Task>(task.id) ?? task) : [`what:  ${task.what}`]),
         `where: ${where.join("; ")}`,
-        `why:   ${task.why}`,
-        `done:  ${task.doneWhen}`,
+        ...(handed ? [] : [`why:   ${task.why}`, `done:  ${task.doneWhen}`]),
         task.subject.length ? `about: ${task.subject.join(" ")}` : "",
         ...scanLists(tree, task),
         ...surnameFormLines(tree, task),
@@ -1333,7 +1340,11 @@ export function buildBrief(
       ].filter(Boolean).join("\n"),
     });
     // the person's own instruction (spec 173 V7): their words quoted, as data — the task, never the method or permissions
-    if (isInstruction(task)) sections.push({ name: "instruction", required: true, pointer: `strom task show ${task.id}`, text: instructionLines(task).join("\n") });
+    // (one handed over: the words of its sender, quoted with the task — never the person's here)
+    if (isInstruction(task) && !handed) sections.push({ name: "instruction", required: true, pointer: `strom task show ${task.id}`, text: instructionLines(task).join("\n") });
+
+    const cut = handedSection(whole);
+    if (cut) sections.push({ name: "handed over", required: true, pointer: `strom task show ${task.id}`, text: cut });
 
     // a task of history (the experiment): its own sections, nothing of the records, the method or the queue
     const history = forHistory(task) ? historySections(tree, task, opts.shared, alone) : undefined;
@@ -1408,7 +1419,7 @@ export function buildBrief(
             i.sorted ? `sorted: ${i.sorted.as}${i.sorted.source ? ` → ${i.sorted.source}` : ""}${i.sorted.reason ? ` (${i.sorted.reason})` : ""}` : "",
             i.imported ? `imported: ${i.imported.persons} persons, ${i.imported.families} families as leads, cited as ${i.source}` : "",
             ...i.notes.map((n) => `note: ${n.text}`),
-            i.text ? `text:\n${i.text}` : small ? `text:\n${small}` : "",
+            i.text ? `text:\n${materialLines(whole, i.id, whole.get<Input>(i.id)?.text ?? i.text)}` : small ? `text:\n${materialLines(whole, i.id, small)}` : "",
             ...regionLines(tree, i),
             // a find of people and houses (spec 188): whom the photo is of, by name — what a suggestion may come from
             ...(regionsOwn || (framesToo && isPicture(i)) ? regionsContext(tree, i, { known: framesToo }) : []),
@@ -1631,7 +1642,7 @@ export function buildBrief(
   if (!slim && toRecord.length)
     sections.push(
       layered("decided by the user", "strom hypothesis list --all", {
-        head: [toRecord.some((x) => agentDecided(x.hypothesis)) ? "## Decided (by the user, or by an agent where said) — record it on the tree first" : "## Decided by the user — record it on the tree first"],
+        head: [whole.config.handover ? "## Decided (there before the hand-over, or here) — record it on the tree only as far as this task needs it" : toRecord.some((x) => agentDecided(x.hypothesis)) ? "## Decided (by the user, or by an agent where said) — record it on the tree first" : "## Decided by the user — record it on the tree first"],
         parts: toRecord.map(({ hypothesis: h, links, sources }) => {
           const whole = [
             `  ${h.id} ${h.question} — decided${h.chosen ? ` for ${h.chosen}` : ""}${agentDecided(h) ? " by the agent" : ""}: ${h.decision ?? ""}`,
