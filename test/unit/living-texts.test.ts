@@ -217,7 +217,7 @@ test("a woman under her partner's surname not recorded as hers: alone, in any ca
     ["Prokop a Jitka Lhotákovi; Prokop a Jitka Kvrdlišovi", "P. L. a J. K.; Prokop Kvrdlišovi a J. K."],
     ["Psala Jitka Lhotáková.".normalize("NFD"), "Psala J. K."],
   ] as const) assert.equal(wedded(text), out, text);
-  for (const [his, hers] of [["Černý", "Černá"], ["Kowalski", "Kowalska"], ["Zvonek", "Zvonková"], ["Weber", "Weberová"], ["Hora", "Horová"], ["Jarní", "Jarní"], ["Ashgrove", "Ashgrove"], ["Λοτάκης", "Λοτάκης"]] as const)
+  for (const [his, hers] of [["Kvrdlný", "Kvrdlná"], ["Tlumiwski", "Tlumiwska"], ["Tlumivek", "Tlumivková"], ["Tlumiver", "Tlumiverová"], ["Tlumivra", "Tlumivrová"], ["Jarní", "Jarní"], ["Ashgrove", "Ashgrove"], ["Λοτάκης", "Λοτάκης"]] as const)
     assert.equal(wedded(`Psala Jitka ${hers}, pak odešla`, { husband: his, more: [] }), "Psala J. K., pak odešla", hers);
 });
 

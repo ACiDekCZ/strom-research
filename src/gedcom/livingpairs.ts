@@ -125,7 +125,7 @@ export function pairFinder(hidden: NamesBy, kept: NamesBy, isGiven: (key: string
 
   const joins = (tokens: readonly NameToken[], k: number, text: string): boolean => {
     const after = k + 1 < tokens.length ? text.slice(tokens[k]!.end, tokens[k + 1]!.start) : "";
-    // "Prokop se Zuzanou", not the reflexive "se" ("s Prokopem se minul")
+    // "Prokop se Zitou", not the reflexive "se" ("s Prokopem se minul")
     if (tokens[k]!.key === "se" && !(k + 1 < tokens.length && /(?:em|ou|[iy]m)$/.test(tokens[k + 1]!.key))) return false;
     // the German "u." for "und" — "u" alone is Czech for "at"
     return tokens[k]!.raw === "u" ? /^\.\s+$/u.test(after) : /^\s+$/u.test(after) && JOINS.has(tokens[k]!.raw.normalize("NFC").toLocaleLowerCase());
