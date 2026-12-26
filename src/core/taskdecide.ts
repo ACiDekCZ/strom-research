@@ -96,8 +96,8 @@ export interface Desk {
 }
 
 /** The items of one fact or one name are one change; any other stands by itself. */
-function groups(d: Desk, items: readonly PlanItem[]): PlanItem[][] {
-  const out = new Map<string, PlanItem[]>();
+function groups<T extends PlanEntry>(d: Desk, items: readonly T[]): T[][] {
+  const out = new Map<string, T[]>();
   for (const x of items) {
     const p = d.w.paths.get(x);
     const key = `${x.id}/${p && inOne(p) ? `${p[0]}/${p[1]}` : x.key}`;
@@ -110,13 +110,26 @@ const inOne = (p: Path): boolean => (p[0] === "events" || p[0] === "names") && t
 const valueOf = (d: Desk, x: PlanEntry, p: Path): unknown => valueHere(x.type, p, x.to, d.t);
 
 /** The records the values of a fact or a name came with, each once. */
-function citesOf(d: Desk, items: readonly PlanItem[], list: string): Citation[] {
+function citesOf(d: Desk, items: readonly PlanEntry[], list: string): Citation[] {
   const out: Citation[] = [];
   for (const c of items.flatMap((x) => x.cites ?? [])) {
     const is = valueHere(items[0]!.type, [list, 0, "citations", 0], c, d.t) as Citation | undefined;
     if (is && !out.some((y) => y.source === is.source && (y.locator ?? "") === (is.locator ?? ""))) out.push(is);
   }
   return out;
+}
+
+const PARTS = ["date", "place", "value"] as const;
+
+/**
+ * Whether a fact of a household may not be written: its copies are one event, and the person gave one of these fields on
+ * one of them — or another value of it than the one here, which making the copies alike would write over.
+ */
+export function heldByCopy(tree: Tree, e: Event, fields: readonly string[]): boolean {
+  if (!e.share) return false;
+  const others = copiesOf(tree, e.id).map((c) => c.event);
+  // the status, the age and the role are each copy's own
+  return !!others.length && PARTS.some((k) => (fields.includes(k) && [e, ...others].some((c) => isUsers(c, k))) || others.some((c) => !!c[k] && c[k] !== e[k] && isUsers(c, k)));
 }
 
 /**
@@ -134,7 +147,7 @@ export function changesHere(d: Desk, items: readonly PlanItem[]): { written: num
       const p = d.w.paths.get(group[0]!);
       if (p?.[0] === "events" && inOne(p)) {
         const e = (r as Person | Family).events[p[1] as number]!;
-        if (r.type === "person" && copiesOf(d.tree, e.id).some((c) => group.some((x) => isUsers(c.event, last(x.field))))) {
+        if (heldByCopy(d.tree, e, group.map((x) => last(x.field)))) {
           contested.push(...group);
           continue;
         }
@@ -152,6 +165,8 @@ export function changesHere(d: Desk, items: readonly PlanItem[]): { written: num
     d.put({ ...r, updated: d.at } as AnyRecord);
     const fact = group[0]!.fact;
     if (r.type === "person" && fact) alignCopies(d.tree, fact);
+    // it waits beside the approved one: a later result says it no more
+    if (group[0]!.field === "story" && (r.story as Story).draft) group.forEach((x) => d.settle(x));
     written += group.length;
   }
   return { written, contested };
@@ -247,7 +262,7 @@ const holds = (tree: Tree, f: Family): boolean =>
   f.children.every((c) => !closesCircle(tree, f.partners, c.person) && !(isBirthFamily(f, c.person) && tree.list<Family>("family").some((x) => x.id !== f.id && !x.retracted && isBirthFamily(x, c.person))));
 
 /** Whether a place would be a part of itself. */
-function within(tree: Tree, p: Place): boolean {
+export function within(tree: Tree, p: Place): boolean {
   const seen = new Set([p.id]);
   for (let at = p.parent; at; at = tree.get<Place>(at)?.parent) if (seen.has(at)) return true;
   else seen.add(at);
@@ -293,26 +308,36 @@ const SUBJECT: ReadonlySet<RecordType> = new Set(["person", "family", "place", "
 /** Longer than this it is no value to stand beside another one, but words. */
 const VALUE = 300;
 
-/** What the result says otherwise than the person, or than what was changed here since: the conflicts, by their numbers, and how many notes. */
-export function conflictsHere(d: Desk, items: readonly PlanItem[]): { conflicts: string[]; notes: number } {
+/**
+ * What the result says otherwise than the person, or than what was changed here since: the conflicts, by their numbers,
+ * and how many notes. The copies of a household's fact are one event: one conflict of all of them.
+ */
+export function conflictsHere(d: Desk, items: readonly (PlanEntry & { sort?: PlanSort })[]): { conflicts: string[]; notes: number } {
   const conflicts: string[] = [];
   let notes = 0;
+  const asked = new Set<string>();
   const said = phrase(d.tree.lang, "handed.proposal", { n: d.w.plan.result.seq, task: d.h.task.id, to: d.h.handover.to });
   for (const group of groups(d, items)) {
     const p = d.w.paths.get(group[0]!) ?? [];
-    let rest: readonly PlanItem[] = group;
-    const open = (of: readonly PlanItem[], make: () => { conflict: Conflict; again: boolean }): void => {
+    let rest: readonly PlanEntry[] = group;
+    const open = (of: readonly PlanEntry[], make: () => { conflict: Conflict; again: boolean }): void => {
       const x = make();
       if (!x.again) conflicts.push(x.conflict.id);
       rest = rest.filter((y) => !of.includes(y));
     };
-    const as = (of: readonly PlanItem[]): "user" | "import" => (of.some((x) => x.sort === "user") ? "user" : "import");
+    const as = (of: typeof group): "user" | "import" => (of.some((x) => x.sort === "user") ? "user" : "import");
     const by = (cites: Citation[]): Proposed => ({ cite: cites[0], reason: said, more: { handover: d.h.handover.id, cites: cites.slice(1) } });
     const r = d.tree.get<AnyRecord>(group[0]!.id)!;
-    const texts = (of: readonly PlanItem[]): Partial<Record<string, string>> => Object.fromEntries(of.map((x) => [last(x.field), String(valueOf(d, x, d.w.paths.get(x)!))]));
+    const texts = (of: readonly PlanEntry[]): Partial<Record<string, string>> => Object.fromEntries(of.map((x) => [last(x.field), String(valueOf(d, x, d.w.paths.get(x)!))]));
     if (inOne(p) && p[0] === "events") {
-      const of = group.filter((x) => p.length === 3 && ["date", "place", "value"].includes(last(x.field)) && x.field.split(".").length === 2);
-      if (of.length) open(of, () => proposeFact(d.tree, of[0]!.fact!, texts(of) as Partial<Record<FactPart, string>>, as(of), by(citesOf(d, of, "events"))));
+      const of = group.filter((x) => PARTS.some((k) => x.field === `events.${k}`));
+      const e = (r as Person | Family).events[p[1] as number]!;
+      const one = e.share ? JSON.stringify([e.share.id, Object.entries(texts(of)).sort()]) : "";
+      if (of.length && one && asked.has(one)) rest = rest.filter((x) => !of.includes(x));
+      else if (of.length) open(of, () => proposeFact(d.tree, e.id, texts(of) as Partial<Record<FactPart, string>>, heldByCopy(d.tree, e, of.map((x) => last(x.field))) ? "user" : as(of), by(citesOf(d, of, "events"))));
+      if (one && of.length) asked.add(one);
+      // the records the values rest on are in the conflict
+      if (of.length) rest = rest.filter((x) => x.field !== "events.citations");
     } else if (inOne(p) && r.type === "person" && r.names[p[1] as number] === primaryName(r)) {
       const of = group.filter((x) => ["given", "surname"].includes(last(x.field)));
       const name = primaryName(r);

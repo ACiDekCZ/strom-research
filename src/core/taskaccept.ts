@@ -31,8 +31,9 @@ import { stateChanged } from "./queuebulk.ts";
 import { heldError, openSessions } from "./session.ts";
 import { heldWhereNobody } from "./state.ts";
 import { FIELDS, type Table } from "./handfields.ts";
+import { alignCopies } from "./household.ts";
 import type { WentOut } from "./taskbase.ts";
-import { askSame, backHere, changesHere, chosen, conflictsHere, factAgain, type Choice, type Chosen, type Desk } from "./taskdecide.ts";
+import { askSame, backHere, changesHere, chosen, conflictsHere, factAgain, heldByCopy, within, type Choice, type Chosen, type Desk } from "./taskdecide.ts";
 import { noteFiles } from "./taskfound.ts";
 import { factHere, numbered, recordHere, theirsIn, valueHere, wordsHere, type Taking } from "./tasknumbers.ts";
 import { nowOf, planWork, textKey, workKey, type Path, type PlanEntry, type PlanItem, type PlanWork, type TaskPlan } from "./taskplan.ts";
@@ -214,7 +215,7 @@ class Taker implements Desk {
     const made = tree.worked(() => {
       const fresh = plan.fresh.map((r) => recordHere(r, this.t)).map((r) => (r.type === "task" ? proposed(tree, r, this.h.audience === "own") : r));
       for (const r of fresh) if (r.type !== "family") this.put(r);
-      this.fill();
+      const held = this.fill();
       for (const [i, r] of fresh.entries()) if (r.type === "family") this.family(r, plan.fresh[i]!.id);
       const changed = changesHere(this, said("change"));
       changes = changed.written;
@@ -223,7 +224,7 @@ class Taker implements Desk {
           changes++;
           this.settle(x);
         } else this.later(x);
-      ({ conflicts, notes: noted } = conflictsHere(this, [...against, ...changed.contested]));
+      ({ conflicts, notes: noted } = conflictsHere(this, [...against, ...held, ...changed.contested]));
       // offered till it is taken back here, or refused
       for (const x of said("back")) {
         if (backHere(this, x)) back++;
@@ -305,13 +306,15 @@ class Taker implements Desk {
 
   // ------------------------------------------------------------------------------------------- the records of here
 
-  /** What is filled in and the new facts, into the records of this research. */
-  private fill(): void {
+  /** What is filled in and the new facts, into the records of this research; returned: what the person's copy of a household's fact holds back. */
+  private fill(): PlanEntry[] {
     const { plan, paths } = this.w;
     const of = new Map<string, { type: RecordType; added: PlanEntry[]; facts: TaskPlan["facts"] }>();
     const at = (id: string, type: RecordType) => of.get(id) ?? of.set(id, { type, added: [], facts: [] }).get(id)!;
     for (const x of plan.added) at(x.id, x.type).added.push(x);
     for (const x of plan.facts) at(x.id, this.tree.get<AnyRecord>(x.id)!.type).facts.push(x);
+    const held: PlanEntry[] = [];
+    const shared = new Set<string>();
     for (const [id, { type, added, facts }] of of) {
       const r = structuredClone(this.tree.get<AnyRecord>(id)!) as AnyRecord & Obj;
       const before = JSON.stringify(r);
@@ -319,9 +322,13 @@ class Taker implements Desk {
       const asked = new Set<string>();
       for (const x of added) {
         const p = paths.get(x);
+        const e = p?.[0] === "events" && type === "person" ? (r as Person).events[p[1] as number] : undefined;
         if (p && type === "family" && p[0] === "children" && p[1] === -1) children.push(x);
-        else if (p && this.value(r, x, p, asked)) this.filled++;
-        else this.later(x);
+        else if (e && heldByCopy(this.tree, e, added.filter((y) => y.fact === x.fact).map((y) => last(y.field)))) held.push(x);
+        else if (p && this.value(r, x, p, asked)) {
+          this.filled++;
+          if (e?.share) shared.add(e.id);
+        } else this.later(x);
       }
       for (const x of facts) {
         const e = factHere(type, x.fact, this.t) as Event | undefined;
@@ -338,6 +345,9 @@ class Taker implements Desk {
         else this.later(x);
       }
     }
+    // once every copy has what came for it
+    for (const id of shared) alignCopies(this.tree, id);
+    return held;
   }
 
   /** One value where nothing stands; false: it is not written. */
@@ -363,6 +373,11 @@ class Taker implements Desk {
     // one name is the one a person is shown by
     const put = p[0] === "names" && p[1] === -1 && (r as Person).names.some((n) => n.primary) ? { ...(value as Obj), primary: undefined } : value;
     if (!into(r, p, p[0] === "names" && isObj(put) ? JSON.parse(JSON.stringify(put)) : put)) return false;
+    // a place would be a part of itself
+    if (r.type === "place" && field === "parent" && within(this.tree, r)) {
+      delete r.parent;
+      return false;
+    }
     if (!owner) return true;
     for (const c of cites) this.cite(owner, c);
     if (x.status && !asked.has(`${p[0]}/${p[1]}`)) {

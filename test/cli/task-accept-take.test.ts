@@ -4,50 +4,13 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import crypto from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
 import { hasGit } from "../helpers.ts";
-import { AT, event, person, source, task, type Raw } from "./task-cut.helpers.ts";
-import { offered, short, type Offer, type Offered } from "./task-accept.helpers.ts";
-import { RECORD_TYPES, type AnyRecord, type Conflict, type Event, type Person, type RecordType, type Task } from "../../src/core/model.ts";
-import type { PlanSort, TaskPlan } from "../../src/core/taskplan.ts";
-import { theirsIn } from "../../src/core/tasknumbers.ts";
-import { Tree } from "../../src/core/tree.ts";
+import { source, task } from "./task-cut.helpers.ts";
+import { alive, fact, list, now, numbers as n, of, offered, results, short, sound, untouched, type Offer } from "./task-accept.helpers.ts";
+import type { AnyRecord, Conflict, Person, Task } from "../../src/core/model.ts";
+import type { Tree } from "../../src/core/tree.ts";
 
 const opts = { skip: !hasGit };
-const list = (r: Raw, name: string): Raw[] => r[name] as Raw[];
-const of = (r: Raw, kind: string): Raw => list(r, "events").find((e) => e.kind === kind)!;
-const now = (x: Offered): Tree => Tree.open(x.tree.root, x.w.env);
-const fact = (t: Tree, id: string, kind = "BIRT"): Event => t.get<Person>(id)!.events.find((e) => e.kind === kind)!;
-const results = (t: Tree) => t.get<Task>("T0001")!.handovers![0]!.results!;
-/** The numbers of the items of these kinds, of these records. */
-const n = (p: TaskPlan, sort: PlanSort, id?: string): number[] => p.items.filter((i) => i.sort === sort && (id === undefined || i.id === id)).map((i) => i.n);
-
-const files = (x: Offered): string => {
-  const at = path.join(x.tree.root, "data");
-  const all = (fs.readdirSync(at, { recursive: true, withFileTypes: true }) as fs.Dirent[]).filter((d) => d.isFile()).map((d) => path.join(d.parentPath, d.name)).sort();
-  return all.map((f) => `${f} ${crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex")}`).join("\n");
-};
-const untouched = (x: Offered, act: () => void): void => {
-  const before = files(x);
-  act();
-  assert.equal(files(x), before);
-};
-
-/** Every record that is there, by its number: nothing of them goes by taking a result in. */
-const alive = (t: Tree): string[] => (Object.keys(RECORD_TYPES) as RecordType[]).flatMap((k) => t.list<AnyRecord>(k).filter((r) => !r.retracted && !r.mergedInto).flatMap((r) => [r.id, ...((r as Person).events ?? []).filter((e) => !e.retracted).map((e) => e.id)]));
-
-/** Taken in, and the research sound after it. */
-async function sound(x: Offered): Promise<void> {
-  const t = now(x);
-  for (const k of Object.keys(RECORD_TYPES) as RecordType[]) for (const r of t.list<AnyRecord>(k)) if (r.type !== "task") assert.deepEqual(theirsIn(r), [], r.id);
-  const v = await x.w.run(["verify"]);
-  assert.equal(v.code, 0, v.out + v.err);
-  const c = await x.w.run(["check", "--json"]);
-  assert.deepEqual(c.json.findings.filter((f: any) => f.level === "error").map((f: any) => `${f.code} ${f.id ?? ""} ${f.message}`), []);
-}
-
 /** Of each kind that waits: a value nobody touched here, the user's own, one changed on both sides, one of an import, a task, one to take back. */
 const work: Offer = {
   before: (r) => {
