@@ -110,6 +110,11 @@ npm: `npm install -g strom-research@latest`. What is new in each version:
   double-click the launcher inside (Windows, macOS, Linux): it installs strom
   where it is missing, puts the research in place and takes it over
   (`strom unpack`)
+- Hand one task over instead (`strom task hand`): one file with what its work
+  needs, the living without name and data. The other person or computer works
+  on it in a small research of its own (`strom unpack`) and sends the result
+  back (`strom task return`). `strom task accept` shows what it brings before
+  anything is written and overwrites nothing; `strom task undo` takes it back
 - Take a family tree off the computer (`strom trees remove`): a backup offered
   first, its name typed to confirm, then into the system's trash with the
   images no other tree uses — never deleted for good

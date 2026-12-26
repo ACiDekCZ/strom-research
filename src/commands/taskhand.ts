@@ -7,7 +7,7 @@ import path from "node:path";
 import { register } from "../cli/registry.ts";
 import type { Context } from "../cli/context.ts";
 import { autoCommit } from "../cli/commit.ts";
-import { lines, shellArg, truncate } from "../cli/format.ts";
+import { lines, pasteArg, truncate } from "../cli/format.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 import { StromError, UsageError } from "../core/errors.ts";
 import { assertHandable, assertHandsOver, handName, takeBack } from "../core/handover.ts";
@@ -50,7 +50,7 @@ function defaultFile(ctx: Context, p: TaskPack): string {
 /** What README.txt says: in the research language, and in English when that is another one. */
 function readmeOf(tree: Tree, p: TaskPack, file: string): string {
   // a name a shell would read as more than a name is not put into the command
-  const named = /["$`\\]/u.test(path.basename(file)) ? "<file.zip>" : path.basename(file);
+  const named = /["$`\\“”„]/u.test(path.basename(file)) ? "<file.zip>" : path.basename(file);
   const say = (lang: string) => ui(lang, "ui.task.hand.readme", { task: p.cut.task.id, title: p.cut.task.what, file: named, win: INSTALL_WINDOWS, unix: INSTALL_UNIX });
   const [here, english] = [say(tree.lang), say("en")];
   return here === english ? here : `${here}\n\n----------------------------------------\n\n${english}`;
@@ -59,9 +59,9 @@ function readmeOf(tree: Tree, p: TaskPack, file: string): string {
 /** The same command again, with what was given: what the preview offers to write. */
 function again(p: TaskPack, o: { to: string; own: boolean; with: string[]; without: string[]; out?: string }): string {
   return [
-    `strom task hand ${p.cut.task.id} ${o.own ? "--own" : "--to"} ${shellArg(o.to)}`,
+    `strom task hand ${p.cut.task.id} ${o.own ? "--own" : "--to"} ${pasteArg(o.to, "<name>")}`,
     ...o.with.map((id) => `--with ${id}`), ...o.without.map((id) => `--without ${id}`),
-    o.out ? `--out ${shellArg(o.out)}` : "", p.cut.about.length ? "--about-living" : "", "--yes",
+    o.out ? `--out ${pasteArg(o.out, "<file.zip>")}` : "", p.cut.about.length ? "--about-living" : "", "--yes",
   ].filter(Boolean).join(" ");
 }
 
@@ -143,7 +143,6 @@ register({
   group: "tasks",
   tree: true,
   writes: true,
-  hidden: true,
   // the preview reads only
   writesWith: ({ opts }) => !!opts.yes || !!opts.back,
   person: "Handing a task over and taking it back is the user's own decision, never an agent's",

@@ -65,7 +65,7 @@ test("N1 an archive's help of intake: no task, queue or task wake, no --answers 
   assert.match(english, /--person <P…> \(repeatable\) +the person it is of, as the user says \(repeatable\): kept with them/, english);
   assert.match(english, /Family trees are imported at once/, english);
   // the rest of an archive's catalog: nothing of the work either
-  for (const args of [["help", "find"], ["help", "person", "list"], ["help", "live"]]) {
+  for (const args of [["help", "find"], ["help", "person", "list"], ["help", "live"], ["help", "unpack"], ["help", "--human", "unpack"]]) {
     const out = (await w.ok(args)).out;
     assert.doesNotMatch(out, /not in an archive/, out);
     assert.doesNotMatch(out, NO_WORK, `${args.join(" ")}\n${out}`);
@@ -117,7 +117,12 @@ test("N2 a research waiting for its agent: an archive's help, said as the resear
   assert.match(read, /^strom read: not while the research waits for its agent \(the person installs or chooses it: strom setup\)$/m, read);
   assert.doesNotMatch(read, /archive/, read);
   const human = (await w.ok(["help", "--human"])).out;
-  assert.doesNotMatch(human, /^ {2}strom (chat|run|task) /m, human);
+  assert.doesNotMatch(human, /^ {2}strom (chat|run|task (?!hand|return|accept|undo)\S+) /m, human);
+  // a task handed over is worked on and taken in without an agent too
+  for (const c of ["hand", "return", "accept"]) {
+    assert.match(human, new RegExp(`^ {2}strom task ${c} `, "m"), human);
+    assert.match((await w.ok(["help", "task", c])).out, new RegExp(`^strom task ${c}[^\\n]*\\n\\n[\\s\\S]*Examples:`), c);
+  }
   assert.doesNotMatch(human, /^ {2}strom (stats|pack|setup) .*Archiv/m, "a research waiting is no archive");
   assert.match(human, /^ {2}strom setup +Nastavení: jazyk, složky, git, agent/m, "its way to the agent: the setup");
   const chat = (await w.ok(["help", "--human", "chat"])).out;

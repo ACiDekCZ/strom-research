@@ -49,7 +49,6 @@ register({
   tree: true,
   writes: true,
   writesWith: ({ opts }) => writes(opts),
-  hidden: true,
   person: "What of somebody else's result holds in this research is the user's own decision: the user looks at it in their terminal",
   description:
     "Reads the ZIP file strom task return made and lays it beside what went with the task and what stands here now:\n" +
@@ -64,11 +63,11 @@ register({
   options: [
     { name: "plan", type: "string", value: "[<hash>]", bare: "", description: "the plan alone, nothing written; with the hash of one looked at before: says whether it is still the same; with --yes: written only if it is" },
     { name: "yes", type: "boolean", description: "write what needs no decision, and what --take and --same say (without it: the plan alone; at a terminal it is asked after it, one thing after another)" },
-    { name: "take", type: "string", value: "<numbers|all|none>", description: "the numbered ones to be written, by their numbers in the plan: 1,3 (with --yes); the rest is refused" },
+    { name: "take", type: "string", value: "<numbers|all|none>", description: "the numbered ones to be written, by their numbers in the plan: \"1,3\" (with --yes); the rest is refused" },
     { name: "same", type: "string", value: "<numbers>", description: "new people who are the ones here they are shown beside, by their numbers in the plan (with --yes)" },
     { name: "all", type: "boolean", description: "every line of the long lists" },
   ],
-  examples: ['strom task accept "result.zip"', 'strom task accept "result.zip" --all', 'strom task accept "result.zip" --yes --take 1,3 --same 4 --plan 8f3a5c01'],
+  examples: ['strom task accept "result.zip"', 'strom task accept "result.zip" --all', 'strom task accept "result.zip" --yes --take "1,3" --same "4" --plan 8f3a5c01'],
   async run(ctx, { args, opts }) {
     const tree = ctx.tree();
     const file = openResult(ctx.resolvePath(args[0]!));

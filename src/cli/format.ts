@@ -147,6 +147,16 @@ export function shellArg(arg: string): string {
 }
 
 /**
+ * An argument of a command a person copies, read the same by PowerShell and by a Unix shell (a backslash escapes
+ * nothing in PowerShell, and it takes typographic quotes for quotes): `other` where no quotes do for both.
+ */
+export function pasteArg(arg: string, other: string): string {
+  if (/^[\p{L}\p{M}\p{N}._\/:+][\p{L}\p{M}\p{N}._\/:@+-]*$/u.test(arg)) return arg;
+  if (!/["$`“”„]|\\$|\\\\|[\r\n]/u.test(arg)) return `"${arg}"`;
+  return /['‘’‚‛\r\n]/u.test(arg) ? other : `'${arg}'`;
+}
+
+/**
  * The commands a text names, as a second installation is started (strom-beta doctor, not strom doctor): `strom`
  * before one of strom's own commands (`words`) — never the word in a sentence ("Tento strom ho…"), never a path or a
  * file (strom doctor.txt); at the end of a sentence too (strom chat.).

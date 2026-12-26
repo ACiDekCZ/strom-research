@@ -130,8 +130,7 @@ test("(b) taken back, a task is as it was, but for updated and handovers: from t
   }
   assert.equal((await w.run(["task", "hand", "T1", "--back", "--json"], { tty: true })).json.code, "task.not-handed");
   assert.deepEqual((await w.ok(["task", "list", "--handed", "--json"])).json.handed, []);
-  // the command is not said before a task can be handed over with its package
-  assert.doesNotMatch((await w.ok(["help", "task"])).out, /task hand/u);
+  assert.match((await w.ok(["help", "task"])).out, /task hand .*\n(?:.*\n)*.*task return/u);
   assert.match((await w.ok(["verify"])).out, /./u);
   w.cleanup();
 });

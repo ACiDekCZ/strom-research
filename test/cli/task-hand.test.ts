@@ -14,7 +14,7 @@ import type { Input, Task } from "../../src/core/model.ts";
 import { isHanded } from "../../src/core/handover.ts";
 import { cutTask, PEOPLE_OF_RECORD_MAX } from "../../src/core/taskcut.ts";
 import { TASK_PACK_LIMITS } from "../../src/core/taskpack.ts";
-import { shellArg } from "../../src/cli/format.ts";
+import { pasteArg } from "../../src/cli/format.ts";
 import { readEntry, readZip } from "../../src/core/zip.ts";
 import { AT, image, person, sha, source, task, world, type Raw } from "./task-cut.helpers.ts";
 
@@ -114,7 +114,7 @@ test("a backslash in the file's name: a folder on Windows, a character elsewhere
   desktop(w);
   const typed = `${w.home}${path.sep}ven\\úkol $1.zip`;
   const j = (await w.ok(["task", "hand", "T1", "--to", TO, "--out", typed, "--json"], tty)).json.preview;
-  assert.ok(j.command.includes(`--out ${shellArg(typed)}`), j.command);
+  assert.ok(j.command.includes(`--out ${pasteArg(typed, "")}`), j.command);
   await w.ok(["task", "hand", "T1", "--to", TO, "--out", typed, "--yes"], tty);
   assert.ok(fs.existsSync(typed));
   // a name a shell would read as more than a name is not in the command of README.txt

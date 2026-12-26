@@ -42,11 +42,14 @@ const ARCHIVE_COMMANDS = new Set([
   "setup", "doctor", "error", "update", "config where", "config get", "config set", "config unset", "uninstall", "shortcut",
   "hook list", "hook on", "hook off", "hook test", "link on", "link off", "link status",
 ]);
+/** Beside those of an archive, a research waiting for its agent has a task handed over, worked on by hand, taken in. */
+const WAITING_COMMANDS = new Set(["task hand", "task return", "task accept", "task undo"]);
 const ARCHIVE_SUMMARY: Record<string, string> = {
   doctor: "Check everything strom needs: the program, git, folders, the Strom app, the current tree",
   mode: "An archive of the data from the Strom app, or a research: show it, or switch (the user alone)",
   recent: "What came in lately: new people, facts added or refined, records, stories",
   stats: "The family tree at a glance: people, facts and how sure they are, the ancestors known in each generation",
+  unpack: "Put a family tree someone packed for you in place and take it over on this computer (the person runs this)",
   pack: "Pack the family tree into one ZIP file for someone to go on with it (the tree and the images its records stand on)",
   intake: "Take in material from the family: folders, files, or what they know",
   find: "Full-text search across everything (people, sources, transcripts, notes)",
@@ -59,6 +62,11 @@ const ARCHIVE_SUMMARY: Record<string, string> = {
  * a description that does is left out whole.
  */
 const ARCHIVE_DESCRIPTION: Record<string, string> = {
+  unpack:
+    "The ZIP file of strom pack, or the folder it was unpacked into. The tree goes among the trees (a free name), its\n" +
+    "images into the shared folder (each checked against its SHA-256), its connectors into the plugins where there is\n" +
+    "none of that name (yours stays); the tree is checked whole and taken over on this computer. It adds connectors:\n" +
+    "only the person at the computer runs it.",
   error:
     "The report: this computer and the installation, strom doctor, the connectors, the bridge to the Strom app, the\n" +
     "research in numbers only (counts, strom check, git, downloads) and strom's technical logs of the last days, with\n" +
@@ -165,8 +173,9 @@ function notHere(name: string, waiting: boolean): string {
     : `strom ${name}: not in an archive (research is switched on by the user: strom mode research)`;
 }
 
-export function commandHelp(def: CommandDef, archive: boolean, appUrl: ShownAppUrl, waiting = false, beta = false, devices = false): string {
+export function commandHelp(def: CommandDef, shownAsArchive: boolean, appUrl: ShownAppUrl, waiting = false, beta = false, devices = false): string {
   const name = def.path.join(" ");
+  const archive = shownAsArchive && !(waiting && WAITING_COMMANDS.has(name));
   const summary = archive ? inArchive(def) : devices && name in DEVICES_SUMMARY ? DEVICES_SUMMARY[name] : def.summary;
   if (summary === undefined) return notHere(name, waiting);
   const out: string[] = [usageLine(def), "", summary];
@@ -192,7 +201,7 @@ export function commandHelp(def: CommandDef, archive: boolean, appUrl: ShownAppU
 
 export function groupHelp(prefix: string[], archive = false, waiting = false): string {
   const subs = subcommandsOf(prefix).flatMap((c) => {
-    const summary = archive ? inArchive(c) : c.summary;
+    const summary = archive && !(waiting && WAITING_COMMANDS.has(c.path.join(" "))) ? inArchive(c) : c.summary;
     return summary === undefined ? [] : [[`  ${c.path.join(" ")}`, summary]];
   });
   if (!subs.length) return notHere(prefix.join(" "), waiting);
@@ -280,7 +289,7 @@ export const HUMAN_COMMANDS = [
   "intake", "sync", "sync undo", "sync discard", "sync note", "sync as-import", "sync deleted", "sync missing", "conflict list", "conflict resolve", "conflict leave", "conflict keep", "conflict apply", "event main", "event revert", "person revert", "hypothesis decide", "hypothesis move", "task list", "task manual", "task review", "task wake", "task sent", "task order", "task undo", "story approve", "story discard", "story retract", "story restore",
   "offline list", "offline show", "offline set", "offline answer",
   "stats", "recent", "diary", "plan", "history", "history back", "person card", "person list", "pedigree", "find", "query", "doc",
-  "app", "app install", "live", "live start", "live stop", "phone", "phone on", "phone qr", "phone off", "export gedcom", "pack", "unpack", "seal adopt", "seal accept", "repair undo", "backup", "tidy", "check",
+  "app", "app install", "live", "live start", "live stop", "phone", "phone on", "phone qr", "phone off", "export gedcom", "pack", "unpack", "task hand", "task return", "task accept", "seal adopt", "seal accept", "repair undo", "backup", "tidy", "check",
   "fixes", "fixes show", "fixes run", "fixes decline", "fixes reopen", "fixes undo", "fixes review", "house confirm", "media calibrate", "media renumber",
   "surname accept", "surname reject", "surname group", "surname ungroup", "surname unreject", "occupation add", "occupation list", "occupation remove", "quality dismiss", "quality undo", "health", "health list", "health show", "health stop", "audit accept", "audit dismiss", "audit undo", "place answer", "place undo", "source split", "source retract", "source restore",
   "config get", "config set", "login", "connector add", "connector remove", "connector use", "link on", "link off", "hook on", "hook off",
@@ -304,8 +313,11 @@ export interface HelpAs {
   pointer?: boolean;
 }
 
+/** Whether a person's help here has the command: an archive its own, a research waiting for its agent a few more. */
+const usedHere = (name: string, as: HelpAs): boolean => !as.archive || ARCHIVE_COMMANDS.has(name) || (!!as.waiting && WAITING_COMMANDS.has(name));
+
 function humanOf(name: string, as: HelpAs): string | undefined {
-  if (!HUMAN_COMMANDS.includes(name) || (as.archive && !ARCHIVE_COMMANDS.has(name))) return undefined;
+  if (!HUMAN_COMMANDS.includes(name) || !usedHere(name, as)) return undefined;
   const k = name.replace(/ /g, ".");
   const own = as.archive && !as.waiting && `ui.help.archive.${k}` in UI ? `ui.help.archive.${k}` : as.devices && !as.archive && `ui.help.devices.${k}` in UI ? `ui.help.devices.${k}` : `ui.help.cmd.${k}`;
   return ui(as.lang, own as UIKey);
@@ -331,7 +343,7 @@ function humanCommand(def: CommandDef, as: HelpAs): string {
   const name = def.path.join(" ");
   const said = humanOf(name, as);
   if (!said) return ui(as.lang, notSaid(def, as), { cmd: name });
-  const examples = as.archive ? archiveExamples(def) : (def.examples ?? []);
+  const examples = as.archive && !WAITING_COMMANDS.has(name) ? archiveExamples(def) : (def.examples ?? []);
   // an archive says nothing of an agent: the English details not pointed to there
   return [usageLine(def), "", said, ...(examples.length ? ["", ui(as.lang, "ui.help.examples"), ...examples.map((e) => `  ${e}`)] : []), ...(as.archive ? [] : ["", ui(as.lang, "ui.help.details", { cmd: name })])].join("\n");
 }
@@ -342,7 +354,7 @@ function humanCommand(def: CommandDef, as: HelpAs): string {
  */
 function notSaid(def: CommandDef, as: HelpAs): UIKey {
   const name = def.path.join(" ");
-  if (as.archive && !ARCHIVE_COMMANDS.has(name)) return as.waiting ? "ui.help.notwaiting" : "ui.help.notarchive";
+  if (!usedHere(name, as)) return as.waiting ? "ui.help.notwaiting" : "ui.help.notarchive";
   // the user's own (refused to an agent): never called the agent's, though its help is in English only
   return as.archive || def.person ? "ui.help.english" : "ui.help.agentonly";
 }

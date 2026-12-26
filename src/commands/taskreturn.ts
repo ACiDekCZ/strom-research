@@ -39,7 +39,7 @@ function defaultFile(ctx: Context, tree: Tree, r: TaskResult): string {
 /** What README.txt says: in the research language, and in English when that is another one. */
 function readmeOf(tree: Tree, r: TaskResult, file: string): string {
   // a name a shell would read as more than a name is not put into the command
-  const named = /["$`\\]/u.test(path.basename(file)) ? "<file.zip>" : path.basename(file);
+  const named = /["$`\\“”„]/u.test(path.basename(file)) ? "<file.zip>" : path.basename(file);
   const say = (lang: string) => ui(lang, "ui.task.return.readme", { task: r.handover.task, n: r.seq, file: named });
   const [here, english] = [say(tree.lang), say("en")];
   return here === english ? here : `${here}\n\n----------------------------------------\n\n${english}`;
@@ -97,7 +97,6 @@ register({
   group: "tasks",
   tree: true,
   writes: true,
-  hidden: true,
   person: "What leaves this computer is the user's own to send: the agent closes its session, the user returns the result",
   agentMay: { when: "--dry-run: what would go, nothing written", check: (_ctx, { opts }) => !!opts["dry-run"] },
   description:

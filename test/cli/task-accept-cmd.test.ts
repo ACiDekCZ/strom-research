@@ -72,16 +72,15 @@ test("work done there is shown with nothing written here; the whole plan for a p
   assert.match(r.out, /^ {4}\[1\] Matěj Lhoták \(1820–1880\) \[P0002\], narození – datum: 1820 → 1821$/mu);
   const plan = (await accept(x, file, "--json")).json;
   assert.deepEqual([plan.task, plan.from, plan.items.length, plan.fresh[0].id], ["T0001", "Karel Ukázkový", 1, "Q900001"]);
-  assert.match(r.out, new RegExp(`Nic se nezapsalo\\. Plán ${plan.hash}\nZápis: stejný příkaz s --yes --plan ${plan.hash}\nZ očíslovaných: --take <čísla> \\(nebo all, none\\)\\s*$`, "u"));
+  assert.match(r.out, new RegExp(`Nic se nezapsalo\\. Plán ${plan.hash}\nZápis: stejný příkaz s --yes --plan ${plan.hash}\nZ očíslovaných: --take \"<čísla>\", např\\. \"1,3\" \\(nebo all, none\\)\\s*$`, "u"));
   // --plan is the same look; with a hash: whether the plan is still that one
   assert.equal((await accept(x, file, "--plan")).out, r.out);
   assert.equal((await accept(x, file, "--plan", plan.hash)).out, r.out);
   assert.match((await accept(x, file, "--plan", "00000000")).out, new RegExp(`^⚠ plán 00000000 už neplatí.*${plan.hash}\n`, "u"));
-  // somebody else's file is the user's to look at, never an agent's; and no help says the command yet
+  // somebody else's file is the user's to look at, never an agent's
   const agent = await x.w.run(["task", "accept", file], { env: { AI_AGENT: "1", STROM_WORKER: "agent-a" } });
   assert.equal(agent.code, 4, agent.out + agent.err);
   assert.doesNotMatch(agent.out + agent.err, /1821/u);
-  assert.doesNotMatch((await x.w.ok(["help", "task"])).out, /task accept/u);
   assert.equal(print(x.w.cwd), before);
 });
 
