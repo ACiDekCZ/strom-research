@@ -189,7 +189,9 @@ const STORY = ["title", "text", "note", "facts", "sources"] as const;
 const VALUES: ReadonlySet<string> = new Set(["date", "place", "value", "given", "surname"]);
 const TAKEN: ReadonlySet<RecordType> = new Set(["person", "family", "source", "recordset", "repository", "place", "house", "search", "conflict", "hypothesis", "input", "media", "lesson"]);
 
-type Found = Omit<PlanItem, "n" | "sort"> & { sort: PlanSort | "added" | "note"; why?: TaskPlan["notes"][number]["why"] };
+/** Where a value stands in the record of today: its fields and its places in their lists, -1 one to be added at the end. */
+export type Path = readonly (string | number)[];
+type Found = Omit<PlanItem, "n" | "sort"> & { sort: PlanSort | "added" | "note"; why?: TaskPlan["notes"][number]["why"]; path?: Path };
 /** Where a value stands. */
 interface At {
   id: string;
@@ -200,6 +202,7 @@ interface At {
   at?: string;
   fact?: string;
   kind?: string;
+  path: Path;
   /** What went is surely known. */
   sure: boolean;
   /** What is there comes only to what is empty here; nothing missing there says anything (a record, a fact found twice). */
@@ -235,6 +238,8 @@ function nowOf(tree: Tree, id: string): AnyRecord | undefined {
 class Comparison {
   readonly found: Found[] = [];
   readonly facts: TaskPlan["facts"] = [];
+  /** The new facts that are here already: their number there, the one here. */
+  readonly twins = new Map<string, string>();
   readonly audience: Audience;
   /** Fields whoever worked on the task did not see: missing says nothing of them. */
   readonly unseen: ReadonlySet<string>;
@@ -250,7 +255,7 @@ class Comparison {
     const value = v[THERE];
     const key = `${[at.key, at.fact, at.field, at.at].filter((x) => x !== undefined).join("/")}=${sha256(text(value)).slice(0, 8)}`;
     this.found.push({
-      sort, key, id: at.id, type: at.type, field: at.field, ...(at.fact ? { fact: at.fact } : {}), ...(at.kind ? { kind: at.kind } : {}), ...(at.at === undefined ? {} : { at: at.at }),
+      sort, key, path: at.path, id: at.id, type: at.type, field: at.field, ...(at.fact ? { fact: at.fact } : {}), ...(at.kind ? { kind: at.kind } : {}), ...(at.at === undefined ? {} : { at: at.at }),
       ...(empty(v[NOW]) ? {} : { from: v[NOW] }), ...(empty(v[WENT]) ? {} : { was: v[WENT] }), ...(empty(value) ? {} : { to: value }), ...more,
     });
   }
@@ -281,7 +286,7 @@ class Comparison {
       const rule: Rule | Table | undefined = Object.hasOwn(table, name) ? table[name] : undefined;
       if (rule === undefined || rule === "-" || SKIP.has(name) || (rule === "V" && this.audience === "other") || (typeof rule === "string" && rule.startsWith("R:"))) continue;
       const field = at.field ? `${at.field}.${name}` : name;
-      this.value(inside(v, name), name, rule, { ...at, field });
+      this.value(inside(v, name), name, rule, { ...at, field, path: [...at.path, name] });
     }
   }
 
@@ -294,7 +299,7 @@ class Comparison {
       const item = row[WENT] ?? row[THERE];
       if (row[THERE] === undefined && row[WENT] === undefined) continue;
       const known = isObj(item) ? (typeof item.id === "string" ? item.id : (BY[name]?.(item) ?? (IN_ORDER.has(name) && Array.isArray(v[WENT]) && row[WENT] !== undefined ? String((v[WENT] as unknown[]).indexOf(row[WENT])) : sha256(text(item)).slice(0, 8)))) : String(item);
-      const here: At = { ...at, at: at.at === undefined ? known : `${at.at}/${known}` };
+      const here: At = { ...at, at: at.at === undefined ? known : `${at.at}/${known}`, path: [...at.path, row[NOW] === undefined ? -1 : (v[NOW] as unknown[]).indexOf(row[NOW])] };
       const deep = isObj(item) && typeof rule === "object" && !WHOLE.has(name) && row[THERE] !== undefined && (row[WENT] !== undefined || row[NOW] !== undefined);
       if (!deep) this.leaf(row, here);
       else if (name === "names") this.together(() => this.fields(row, rule, { ...here, user: (f) => isUsers(row[NOW], last(f)) }));
@@ -336,7 +341,7 @@ class Comparison {
           if (!isUsers(today, part)) return false;
           return !!today[part] || !onlyFills(this.view, now, today, { [part]: String(to) }, e.citations ?? []);
         };
-        this.together(() => this.fields(r, table, { ...x, fact: today.id, user }));
+        this.together(() => this.fields(r, table, { ...x, fact: today.id, path: ["events", now.events.findIndex((y) => y.id === today.id)], user }));
       };
       if (kept) {
         if (!row[NOW] || off(row[NOW])) {
@@ -349,6 +354,7 @@ class Comparison {
       const alive = sides[NOW]!.filter((x) => x.kind === e.kind && !off(x) && x.status !== "disproven");
       const twin = alive.find((x) => same([x.date, x.place, x.value], [e.date, e.place, e.value])) ?? (SINGLE_KINDS.has(e.kind) ? alive[0] : undefined);
       if (twin) {
+        this.twins.set(e.id, twin.id);
         const then = sides[THEN]!.find((x) => x.id === twin.id);
         fact([then, e, twin, then], { ...here, fill: "twin" });
       } else this.facts.push({ key: `${at.key}/${e.id}=${sha256(text(e)).slice(0, 8)}`, id: at.id, fact: e });
@@ -373,7 +379,7 @@ class Comparison {
     // a decision is one thing, not its five fields
     const decided = DECISION[at.type];
     if (decided) {
-      this.leaf(v.map((x) => pick(x, decided)), { ...at, field: "decision", sure: at.sure });
+      this.leaf(v.map((x) => pick(x, decided)), { ...at, field: "decision", path: [] });
       const there = { ...(side[THERE] as Obj) };
       for (const f of decided) if ((side[WENT] as Obj | undefined)?.[f] === undefined) delete there[f];
       else there[f] = (side[WENT] as Obj)[f];
@@ -381,7 +387,7 @@ class Comparison {
     }
     this.fields(side, table, { ...at, user });
     // a story comes as a draft whatever it was there, and only where the task was about it
-    if (isObj(v[THERE]) && v[THERE].story) this.leaf(v.map((x) => pick((x as Obj | undefined)?.story, STORY)), { ...at, field: "story" });
+    if (isObj(v[THERE]) && v[THERE].story) this.leaf(v.map((x) => pick((x as Obj | undefined)?.story, STORY)), { ...at, field: "story", path: ["story"] });
     if (facts) this.events(v, facts as Table, at, bad);
   }
 }
@@ -420,8 +426,19 @@ function asTaken(r: AnyRecord, went: AnyRecord | undefined, audience: Audience, 
   return x;
 }
 
+/** A plan with what its writing needs besides (core/taskaccept.ts); nothing of it is in the plan's hash. */
+export interface PlanWork {
+  plan: TaskPlan;
+  /** Where each value of `added` and `items` stands, by the entry itself. */
+  paths: Map<PlanEntry, Path>;
+  /** The numbers there that have one here: of earlier results, of what is here already, of facts known here. */
+  ids: Map<string, string>;
+}
+
 /** The plan of taking a result in: `h` whose it is (handedOver), `r` what it brought (its `take`). */
-export function planResult(tree: Tree, h: HandedOver, m: TaskResultManifest, r: TakenResult, base = wentOut(tree, h, m)): TaskPlan {
+export const planResult = (tree: Tree, h: HandedOver, m: TaskResultManifest, r: TakenResult, base = wentOut(tree, h, m)): TaskPlan => planWork(tree, h, m, r, base).plan;
+
+export function planWork(tree: Tree, h: HandedOver, m: TaskResultManifest, r: TakenResult, base = wentOut(tree, h, m)): PlanWork {
   const { task, handover, audience } = h;
   const bad = (detail: string) => new StromError(`the file is damaged or not one strom made (${detail}) — nothing of it was taken`, { hint: "ask for the file again, sent as a file as it is", code: "task.accept-bad", params: { what: task.id }, details: { detail } });
 
@@ -490,7 +507,7 @@ export function planResult(tree: Tree, h: HandedOver, m: TaskResultManifest, r: 
     const went = base.records.get(at);
     const sides: unknown[] = [isTheirs(id) ? undefined : went, there, now, isTheirs(id) && !known.has(id) ? undefined : (base.here.get(at) ?? undefined)];
     for (const t of took) sides.push(t.before(at), t.after(at));
-    const place: At = { id: now?.id ?? at, key: id, type: there.type, field: "", sure: isTheirs(id) || base.sure(id), ...(known.has(id) ? { fill: "known" as const } : {}) };
+    const place: At = { id: now?.id ?? at, key: id, type: there.type, field: "", path: [], sure: isTheirs(id) || base.sure(id), ...(known.has(id) ? { fill: "known" as const } : {}) };
     if (!now) {
       if (!known.has(id)) c.found.push({ sort: "gone", key: `${id}=${sha256(text(there)).slice(0, 8)}`, id: at, type: there.type, field: "" });
       continue;
@@ -547,6 +564,11 @@ export function planResult(tree: Tree, h: HandedOver, m: TaskResultManifest, r: 
   const order = (a: PlanEntry, b: PlanEntry) => idOrder(a.id, b.id) || idOrder(a.fact ?? "", b.fact ?? "") || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
   const asked = open(found.filter((x) => x.sort !== "added")).sort((a, b) => SORTS.indexOf(a.sort as PlanSort) - SORTS.indexOf(b.sort as PlanSort) || order(a, b));
   const meanwhile = task.state === "done" || task.state === "dropped" ? task.state : handover.back ? "back" : undefined;
+  const paths = new Map<PlanEntry, Path>();
+  const placed = <T extends PlanEntry>(x: Found, entry: T): T => {
+    if (x.path) paths.set(entry, x.path);
+    return entry;
+  };
   const plan: Omit<TaskPlan, "hash"> = {
     task: task.id, from: handover.to, audience,
     result: { id: m.result.id, seq: m.result.seq, created: m.created, finished: m.result.finished, summary: m.result.summary, left: m.result.left },
@@ -554,17 +576,17 @@ export function planResult(tree: Tree, h: HandedOver, m: TaskResultManifest, r: 
     fresh: again ? fresh.filter((x) => left.has(x.id)) : fresh,
     facts: open(c.facts).sort((a, b) => idOrder(a.id, b.id) || idOrder(a.fact.id, b.fact.id)),
     known: [...known].map(([id, is]) => ({ id, is })).sort((a, b) => idOrder(a.id, b.id)),
-    added: open(found.filter((x) => x.sort === "added")).map(plain).sort(order),
-    items: asked.map((x, i) => ({ n: i + 1, sort: x.sort as PlanSort, ...plain(x), ...(x.reason ? { reason: x.reason } : {}), ...(x.into ? { into: x.into } : {}), ...(x.like ? { like: x.like } : {}), ...(left.has(x.key) ? { before: true as const } : {}) })),
+    added: open(found.filter((x) => x.sort === "added")).map((x) => placed(x, plain(x))).sort(order),
+    items: asked.map((x, i) => placed(x, { n: i + 1, sort: x.sort as PlanSort, ...plain(x), ...(x.reason ? { reason: x.reason } : {}), ...(x.into ? { into: x.into } : {}), ...(x.like ? { like: x.like } : {}), ...(left.has(x.key) ? { before: true as const } : {}) })),
     lowered: again ? [] : lowered.filter((x) => !all.has(x.id) && !(x.fact && all.has(x.fact))),
     notes: open(notes).sort(order), work: again ? { notes: [], answers: [] } : work,
     texts: again ? [] : r.notes.map((n) => ({ name: n.name, sha256: sha256(n.text) })), absent: again ? [] : r.absent, leftOut: r.leftOut,
   };
-  return { ...plan, hash: sha256(stringifyCanonical(plan)).slice(0, 8) };
+  return { plan: { ...plan, hash: sha256(stringifyCanonical(plan)).slice(0, 8) }, paths, ids: new Map([...all, ...c.twins]) };
 }
 
 /** An entry without what only the sorting needed. */
 function plain(x: Found): PlanEntry {
-  const { sort: _s, why: _w, reason: _r, into: _i, like: _l, ...rest } = x;
+  const { sort: _s, why: _w, reason: _r, into: _i, like: _l, path: _p, ...rest } = x;
   return rest;
 }
