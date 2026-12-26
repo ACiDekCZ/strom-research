@@ -164,6 +164,8 @@ export function glanceDo(item: Obj): GlanceDo[] {
   const kind = item.kind;
   if (kind === "branch") return ["line", "keep", "never"];
   if (kind === "hypothesis") return ["decide"];
+  // handed over to another person or computer (core/handover.ts): the bridge refuses every write of it
+  if (item.handed) return [];
   if (typeof item.id !== "string" || !/^T\d{1,9}$/u.test(item.id)) return [];
   const actions = Array.isArray(item.actions) ? item.actions : [];
   const out: GlanceDo[] = [];
