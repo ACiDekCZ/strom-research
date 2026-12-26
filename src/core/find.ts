@@ -4,6 +4,7 @@
 
 import type { AnyRecord, House, Person, RecordType } from "./model.ts";
 import { RECORD_TYPES } from "./model.ts";
+import { pieceSaid } from "./theirs.ts";
 import type { Tree } from "./tree.ts";
 import { displayName, lifespan } from "./people.ts";
 import { normId } from "./records.ts";
@@ -314,14 +315,19 @@ export function matchQuery(index: FindIndex, q: string, types: readonly RecordTy
   return out.sort((a, b) => a.rank - b.rank);
 }
 
-/** A record found, said: the field it was found in (one with every word, else the first with the first) and the text round it. */
-export function findHit(tree: Tree, r: AnyRecord, q: string, label: string, multiple: boolean): FindHit {
+/** The field of a record a search found, and the word of it to show. */
+function foundIn(all: { field: string; text: string }[], q: string): { field: { field: string; text: string; folded: string }; at: string } {
   const { words, phrases } = parseQuery(q);
   const tokens = [...phrases, ...words];
-  const fields = fieldsOf(tree, r).map((f) => ({ ...f, folded: foldText(f.text) }));
+  const fields = all.map((f) => ({ ...f, folded: foldText(f.text) }));
   const first = tokens.find((t) => fields.some((f) => f.folded.includes(t))) ?? tokens[0]!;
   const field = fields.find((f) => tokens.every((t) => f.folded.includes(t))) ?? fields.find((f) => f.folded.includes(first)) ?? fields[0] ?? { field: "", text: "", folded: "" };
-  const at = tokens.find((t) => field.folded.includes(t)) ?? first;
+  return { field, at: tokens.find((t) => field.folded.includes(t)) ?? first };
+}
+
+/** A record found, said: the field it was found in (one with every word, else the first with the first) and the text round it. */
+export function findHit(tree: Tree, r: AnyRecord, q: string, label: string, multiple: boolean): FindHit {
+  const { field, at } = foundIn(fieldsOf(tree, r), q);
   return {
     ...(multiple ? { query: q } : {}),
     id: r.id,
@@ -330,6 +336,22 @@ export function findHit(tree: Tree, r: AnyRecord, q: string, label: string, mult
     snippet: snippetOf(field.text, field.folded, at),
     field: field.field,
   };
+}
+
+/** A record found as an agent is told it: the words of somebody else quoted (core/theirs.ts; `view` its research read so). */
+export function hitSaid(tree: Tree, view: Tree, h: FindHit, q: string): FindHit {
+  const r = tree.get<AnyRecord>(h.id);
+  const v = view.get<AnyRecord>(h.id);
+  if (view === tree || !r || !v) return h;
+  const said = recordLabel(view, v);
+  const label = recordLabel(tree, r) === said ? h.label : said;
+  if (r === v) return { ...h, label };
+  const own = fieldsOf(tree, r);
+  const shown = fieldsOf(view, v);
+  // the field it was found in, by its place in the record
+  const { field } = foundIn(own, q);
+  const at = own.findIndex((f) => f.field === field.field && f.text === field.text);
+  return { ...h, label, snippet: at < 0 ? h.snippet : pieceSaid(h.snippet, own[at]!.text, shown[at]?.text ?? "") };
 }
 
 /** Does one of a person's names (the main one or another: a variant, a name at marriage) hold every word and text of the argument? */

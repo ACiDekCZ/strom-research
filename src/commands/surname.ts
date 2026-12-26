@@ -25,7 +25,7 @@ register(
     path: ["surname", "suggest"],
     summary: "Suggest which written forms of a surname are one family's (from the records; the person decides)",
     group: "people",
-    tree: true,
+    tree: true, quotes: true,
     description:
       "Two levels: documented (one person written so in the records, with a citation) and rules (one sound spelled otherwise at one place in the same years). " +
       "Never the surnames of a woman's husband and her father. Groups and rejections the person decided are left out. " +
@@ -51,7 +51,7 @@ register(
     path: ["surname", "list"],
     summary: "The groups of surname forms the person made one family, and the suggestions rejected",
     group: "people",
-    tree: true,
+    tree: true, quotes: true,
     examples: ["strom surname list", "strom surname list --json"],
     run(ctx) {
       const f = readSurnames(ctx.tree());

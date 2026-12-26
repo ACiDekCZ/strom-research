@@ -15,10 +15,11 @@ import { OCCUPATIONS_FILE } from "../core/occupations.ts";
 import { mainPerson } from "../core/kin.ts";
 import { displayName, lifespan, resolvePerson } from "../core/people.ts";
 import { csvOpt, listOpt } from "../core/records.ts";
-import { EVENT_KINDS, eventKind, type Person, type Status } from "../core/model.ts";
+import { EVENT_KINDS, eventKind, type Family, type Person, type Source, type Status } from "../core/model.ts";
 import { relationText } from "../core/relation.ts";
 import { personUrl, treeUrl } from "../core/widget.ts";
 import { wordsFor } from "./people.ts";
+import { pieceSaid, theirsView } from "../core/theirs.ts";
 import type { Tree } from "../core/tree.ts";
 
 const WIDER: Record<KinSet, KinSet | undefined> = { ancestors: "blood", blood: "family", family: "all", all: undefined };
@@ -204,11 +205,28 @@ register({
     const term = (r: FactRow | StoryRow): string | undefined => (r.self ? selfTerm : r.relation ? relationText(r.relation, lang) : undefined);
     const generation = (r: FactRow | StoryRow): number | undefined => r.line ?? r.relation?.generation;
     const open = openOf(ctx, tree);
+    // the words of somebody else quoted in what is shown (core/theirs.ts); found and counted by the words themselves
+    const view = theirsView(tree);
+    const personSaid = (p: Person): Person => view.get<Person>(p.id) ?? p;
+    const factSaid = (r: FactRow): FactRow["fact"] => (view === tree ? r.fact : (view.get<Person | Family>(r.owner.id)?.events.find((e) => e.id === r.fact.id) ?? r.fact));
+    const storySaid = (r: StoryRow): string => {
+      const [was, now] = [tree, view].map((t) => ((o) => o && (r.draft ? (o.story?.draft ?? o.story) : o.story)?.text)(t.get<Person | Family>(r.owner.id)));
+      return pieceSaid(r.snippet, was ?? "", now ?? "");
+    };
     const groupLabel = (key: string, labels: Map<string, string>): string => {
       if (key === "unknown") return say("ui.query.unknown", "unknown");
       if (by === "generation") return key === "side" ? say("ui.query.side", "side branches") : key;
       if (by === "decade") return `${key.slice(0, -1)}–${Number(key.slice(0, -1)) + 9}`;
       return labels.get(key) ?? key;
+    };
+    /** A group's heading as it is read: a place or a surname that only somebody else wrote is quoted. */
+    const heading = (label: string, rows: (FactRow | StoryRow)[]): string => {
+      if (view === tree || (by !== "place" && by !== "surname")) return label;
+      const said = rows.map((r) => {
+        const [was, now] = by === "surname" ? [displayName(r.person), displayName(personSaid(r.person))] : "fact" in r ? [r.fact.place ?? "", factSaid(r).place ?? ""] : ["", ""];
+        return pieceSaid(label, was, now);
+      });
+      return said.includes(label) ? label : (said[0] ?? label);
     };
 
     const relationData = (r: FactRow | StoryRow) => {
@@ -221,10 +239,10 @@ register({
     };
     const whoText = (r: FactRow | StoryRow): string[] => {
       const g = generation(r);
-      return [`${r.person.id} ${personLabel(r.person)}`, `${term(r) ?? say("ui.query.unrelated", "not related")}${g !== undefined ? ` (G${g})` : ""}`];
+      return [`${r.person.id} ${personLabel(personSaid(r.person))}`, `${term(r) ?? say("ui.query.unrelated", "not related")}${g !== undefined ? ` (G${g})` : ""}`];
     };
     const sourcesText = (list: { id: string; title: string }[]): string => {
-      const shown = list.slice(0, 2).map((s) => `${s.id}${s.title ? ` ${truncate(s.title, 40)}` : ""}`);
+      const shown = list.slice(0, 2).map((s) => `${s.id}${s.title ? ` ${truncate(view.get<Source>(s.id)?.title ?? s.title, 40)}` : ""}`);
       return shown.length ? `${shown.join(", ")}${list.length > 2 ? ` +${list.length - 2}` : ""}` : "";
     };
     const pageOf = <R extends FactRow | StoryRow>(rows: R[], grouped: { groups: { key: string; rows: R[] }[] } | undefined, groups: { key: string; label: string; people: number; facts: number }[] | undefined, text: (r: R) => string, count: (people: number, n: number) => string) => {
@@ -239,7 +257,7 @@ register({
           const k = keyOf.get(r)!;
           if (k !== at) {
             const g = groups!.find((x) => x.key === k)!;
-            body.push(`${g.label}: ${count(g.people, g.facts)}`);
+            body.push(`${heading(g.label, grouped.groups.find((x) => x.key === k)!.rows)}: ${count(g.people, g.facts)}`);
             at = k;
           }
           body.push(`  ${text(r)}`);
@@ -277,7 +295,7 @@ register({
       const storyText = (r: StoryRow): string =>
         [
           ...whoText(r),
-          `${r.owner.type === "family" ? `${r.owner.id} ` : ""}${say("ui.query.story.snippet", "story: “{text}”", { text: r.snippet })}`,
+          `${r.owner.type === "family" ? `${r.owner.id} ` : ""}${say("ui.query.story.snippet", "story: “{text}”", { text: storySaid(r) })}`,
           r.draft ? say("ui.query.story.draft", "draft") : "",
           r.sources.length ? (r.basis === "story" ? say("ui.query.story.all", "the story's sources: {list}", { list: sourcesText(r.sources) }) : sourcesText(r.sources)) : "",
         ]
@@ -320,7 +338,7 @@ register({
       const groupsData = groups?.map(({ facts, ...g }) => ({ ...g, stories: facts }));
       if (opts.count)
         return {
-          text: lines(head, ...(groups ?? []).map((g) => `  ${g.label}: ${countStories(g.people, g.facts)}`), elsewhere, listNote),
+          text: lines(head, ...(groups ?? []).map((g, i) => `  ${heading(g.label, grouped!.groups[i]!.rows)}: ${countStories(g.people, g.facts)}`), elsewhere, listNote),
           data: { ...data, ...(groupsData ? { groups: groupsData } : {}) },
         };
       const { page, body } = pageOf(st.rows, grouped, groups, storyText, countStories);
@@ -333,7 +351,7 @@ register({
     const head = `${what ? `${what} · ` : ""}${kinText}: ${countText(fa.people, fa.rows.length)}`;
 
     const rowText = (r: FactRow): string => {
-      const e = r.fact;
+      const e = factSaid(r);
       const kind = w.lang ? eventName(e.kind, w.lang, e.label) : `${e.kind}${e.label ? ` ${e.label}` : ""}`;
       const value = [e.value, e.cause].filter(Boolean).join(", ");
       const where = w.lang ? humanPlace(e.place, e.house, w.lang) : [e.place, e.house ? `house ${e.house}` : ""].filter(Boolean).join(", ");
@@ -405,7 +423,7 @@ register({
     const groups = grouped?.groups.map((g) => ({ key: g.key, label: groupLabel(g.key, grouped.labels), people: g.people, facts: g.facts }));
     if (opts.count) {
       return {
-        text: lines(head, possible, ...(groups ?? []).map((g) => `  ${g.label}: ${countText(g.people, g.facts)}`), elsewhere, occNote, listNote),
+        text: lines(head, possible, ...(groups ?? []).map((g, i) => `  ${heading(g.label, grouped!.groups[i]!.rows)}: ${countText(g.people, g.facts)}`), elsewhere, occNote, listNote),
         data: { ...data, ...(groups ? { groups } : {}) },
       };
     }

@@ -437,6 +437,8 @@ function taskDetail(tree: Tree, t: Task): string {
   // a wait for images of the agent's own browser as it is now, as strom media add --inbox --waiting says it (1130)
   const own = t.state === "waiting" ? ownWaitNow(tree, t) : undefined;
   const handed = handedTo(t);
+  // the answers that came with the task handed over: the sender's, never the person's here
+  const came = isTheHanded(tree, t) ? (tree.config.handover!.answers ?? 0) : 0;
   const waitingOn = own?.on ?? t.waitingOn;
   const where = t.where.map((w) => {
     const b = /^B\d{4,}$/.test(w) ? tree.get<RecordSet>(w) : undefined;
@@ -468,7 +470,7 @@ function taskDetail(tree: Tree, t: Task): string {
     t.state === "waiting" && t.wait?.url ? `url    ${t.wait.url}` : undefined,
     t.state === "waiting" && t.wait?.book ? `book   ${t.wait.book} — the book to be searched` : undefined,
     // the person's own answers (only theirs: strom task wake --answer/--check), apart from the notes
-    ...(t.answers ?? []).map((a) => `person ${a.at.slice(0, 10)} answered${a.givenIn === "app" ? ` in the Strom app${a.device ? ` on the device ${a.device.name ?? a.device.id}` : ""}` : ""}${a.check ? ` ${a.check}` : ""}${a.answer ? `: ${a.whole ?? a.answer}` : ""} (asked: ${truncate(a.asked, 80)})`),
+    ...(t.answers ?? []).map((a, i) => `${i < came ? "there " : "person"} ${a.at.slice(0, 10)} answered${i < came ? " before the hand-over" : ""}${a.givenIn === "app" ? ` in the Strom app${a.device ? ` on the device ${a.device.name ?? a.device.id}` : ""}` : ""}${a.check ? ` ${a.check}` : ""}${a.answer ? `: ${a.whole ?? a.answer}` : ""} (asked: ${truncate(a.asked, 80)})`),
     // the files that came for what it waited for: only that they came (strom intake --answers, the Strom app)
     ...(t.files ?? []).map((f) => `file   ${f.at.slice(0, 10)} ${f.input} came (${f.by}; asked: ${truncate(f.asked, 80)})`),
   );
@@ -1065,7 +1067,7 @@ register(
     summary: "The task to work on now (never asks — the queue is ordered)",
     description: CONVERSATION_ORDER,
     group: "tasks",
-    tree: true,
+    tree: true, quotes: true,
     options: [
       { name: "research", type: "string", value: "<G…>", description: "only this research" },
       { name: "level", type: "string", value: "<level>", description: "only this level" },
@@ -1107,7 +1109,7 @@ register(
       "sinks; depth — stay on the line of the last sessions; priority — strict priority. --json says why for each.\n" +
       CONVERSATION_ORDER,
     group: "tasks",
-    tree: true,
+    tree: true, quotes: true,
     options: [
       { name: "state", type: "string", value: "<state>", description: "open (default queue), doing, done, parked, waiting, dropped, all" },
       { name: "all", type: "boolean", description: "every task, whatever its state (the same as --state all)" },
@@ -1286,7 +1288,7 @@ register(
       "account it approved: whether the user has it is their switch (strom task books whole <archive> yes|no — the user's\n" +
       "alone); after it the waiting tasks whose words say the other way: strom task books fix <archive>.",
     group: "tasks",
-    tree: true,
+    tree: true, quotes: true,
     options: [
       { name: "min", type: "string", value: "<n>", description: `at least this many tasks (default the research's books.minTasks, ${BOOKS_MIN_TASKS} unless set)` },
       { name: "all", type: "boolean", description: "every book some task needs, whatever its access, tasks or images on disk" },
@@ -1347,7 +1349,7 @@ register(
       "a person does is marked. Requests sent, sites to check and archives' permissions are only counted. With task IDs:\n" +
       "also why, where, the goal and the notes; of a task that waits for nothing any more, its state and result. Only reads.",
     group: "tasks",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "tasks", description: "task IDs (T0001); none: every manual task", variadic: true }],
     options: [
       { name: "all", type: "boolean", description: "the other waiting tasks too: a site with no folder, a letter, the family, other" },
@@ -1660,7 +1662,7 @@ register(
     path: ["task", "show"],
     summary: "One task with what was already searched there and lessons for those record sets",
     group: "tasks",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "task", description: "task ID (T0001)", required: true }],
     run(ctx, { args }) {
       const tree = ctx.tree();

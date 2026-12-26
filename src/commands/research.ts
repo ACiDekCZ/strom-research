@@ -187,7 +187,7 @@ register(
     path: ["research", "list"],
     summary: "Researches in this tree, in the order of work (1 = first)",
     group: "research",
-    tree: true,
+    tree: true, quotes: true,
     options: [{ name: "state", type: "string", value: "<state>", description: "active, paused or done" }],
     run(ctx, { opts }) {
       const tree = ctx.tree();
@@ -442,7 +442,7 @@ register(
     path: ["research", "show"],
     summary: "One research: goal, focus person, known ancestors (a line of descendants: the descendants), what is missing",
     group: "research",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "research", description: "ID (G0001) or part of the name (default: the one active research)" }],
     run(ctx, { args }) {
       const tree = ctx.tree();

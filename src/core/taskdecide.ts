@@ -362,7 +362,7 @@ function plainConflict(d: Desk, r: AnyRecord, field: string, ours: string, their
   return { conflict, again: false };
 }
 
-function fieldWord(lang: string, field: string): string {
+export function fieldWord(lang: string, field: string): string {
   const key = `ui.task.accept.field.${last(field)}`;
   return key in UI ? ui(lang, key as UIKey) : ui(lang, "ui.task.accept.field", { field: last(field) });
 }
@@ -381,6 +381,11 @@ function words(tree: Tree, v: unknown): string {
   if (Array.isArray(v)) return v.map((x) => words(tree, x)).filter(Boolean).join(", ");
   if (isObj(v)) return Object.values(v).map((x) => words(tree, x)).filter(Boolean).join(", ");
   return shortValue(tree, v) ?? "";
+}
+
+/** What a decision, a lesson or a reading says, without when and by whom. */
+export function saidWords(tree: Tree, v: unknown): string {
+  return words(tree, isObj(v) ? Object.fromEntries(Object.entries(v).filter(([k]) => !["decidedAt", "decidedBy", "primary"].includes(k))) : v);
 }
 
 /** Words of the result at its record, by the session that takes it in, once; false: they are there. */

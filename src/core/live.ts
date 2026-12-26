@@ -3508,7 +3508,7 @@ function directions(tree: Tree, all: Scope[], queued: Task[], workingOn: (string
   const of = new Map(tasks.map((t) => [t.id, line(t)]));
   const ended = tree
     .list<Session>("session")
-    .filter((s) => s.state !== "open" && s.ended && s.summary)
+    .filter((s) => s.state !== "open" && !s.from && s.ended && s.summary)
     .sort((a, b) => b.ended!.localeCompare(a.ended!));
   // in the order of work (core/order.ts): active, paused and ended alike, each its place
   const places = orderNumbers(all.map((x) => x.research));

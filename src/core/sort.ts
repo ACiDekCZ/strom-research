@@ -20,6 +20,7 @@ import { displayName, familiesAsChild, familiesAsPartner, lifespan } from "./peo
 import { foldText } from "./text.ts";
 import { alive } from "./document.ts";
 import { signRecord, verifyRecord } from "./seal.ts";
+import { cameAlong, theirsView } from "./theirs.ts";
 import type { Tree } from "./tree.ts";
 import { idOrder } from "./idorder.ts";
 
@@ -672,7 +673,9 @@ export const SORT_NEXT = "<!-- next file block -->";
 
 /** `frames`: a sort that looks for frames too — its houses said, and of a picture not to be framed, that. */
 function fileLines(tree: Tree, f: SortFileView, frames = false): string {
-  const i = f.input;
+  // what somebody else wrote of it quoted, and never said to be the person's (spec 201)
+  const i = theirsView(tree).get<Input>(f.input.id) ?? f.input;
+  const there = cameAlong(tree, i.id);
   const user = !!i.title && i.titled?.by !== "research";
   const now = (i.links ?? []).filter((l) => !l.retracted).map((l) => `${l.type} ${l.ref}${l.event ? ` ${l.event}` : ""}`);
   const off = [...new Set([...(i.links ?? []).filter(takenOff).map((l) => `${l.type} ${l.ref}${l.event ? ` ${l.event}` : ""}`), ...[...declinedOf(tree, i)].map((p) => `person ${p}`)])];
@@ -682,7 +685,7 @@ function fileLines(tree: Tree, f: SortFileView, frames = false): string {
   }
   const persons = materialPersons(tree, i);
   const out = [`- ${i.id} · "${i.name}"${i.mime ? ` · ${i.mime}` : ""}${i.path ? ` · path in the batch: ${i.path}` : ""}`];
-  for (const n of i.notes ?? []) out.push(`  note${n.by === "user" || n.by === "app" ? " by the person" : ""}: ${n.text.replace(/\s+/gu, " ").slice(0, 500)}`);
+  for (const n of i.notes ?? []) out.push(`  note${!there && (n.by === "user" || n.by === "app") ? " by the person" : ""}: ${n.text.replace(/\s+/gu, " ").slice(0, 500)}`);
   if (i.title) out.push(`  title: ${i.title}${user ? " (the person's — DONE: propose no title)" : " (proposed before — a better one may be proposed)"}`);
   if (i.materialKind) out.push(`  kind: ${i.materialKind} (the person's — DONE)`);
   if (i.date) out.push(`  date: ${i.date} (DONE)`);

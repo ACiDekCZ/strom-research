@@ -112,21 +112,22 @@ export interface Ranked {
  * The person's own choice of a task's turn as it holds now: "next" only until a session on it ends after it was chosen
  * (strom closes it then; a session ended by an older strom counts too).
  */
-export function ownTurn(t: Task, ended: Pick<Session, "task" | "ended" | "updated">[]): "next" | "last" | undefined {
+export function ownTurn(t: Task, ended: Pick<Session, "task" | "ended" | "updated" | "from">[]): "next" | "last" | undefined {
   const q = t.queueAt;
   if (!q) return undefined;
   if (q.do === "last") return "last";
   // the person's instruction keeps its place at the front until it is done (several sessions of a large one), unless
   // the person moved it (spec 173 V2)
   if (t.origin === INSTRUCTION_ORIGIN && t.instruction && q.at === t.instruction.at) return "next";
-  return ended.some((s) => s.task === t.id && (s.ended ?? s.updated) > q.at) ? undefined : "next";
+  // (the taking in of a result is no session on it)
+  return ended.some((s) => s.task === t.id && !s.from && (s.ended ?? s.updated) > q.at) ? undefined : "next";
 }
 
 /**
  * A task's own turn as it was before the person changed it (POST /queue/<T…> was, strom task order --json): {} when it
  * had none, else its choice and when it was made — "next" only while it holds (ownTurn).
  */
-export function turnWas(t: Task, ended: Pick<Session, "task" | "ended" | "updated">[]): { own?: "next" | "last"; at?: string } {
+export function turnWas(t: Task, ended: Pick<Session, "task" | "ended" | "updated" | "from">[]): { own?: "next" | "last"; at?: string } {
   const own = ownTurn(t, ended);
   return own && t.queueAt ? { own, at: t.queueAt.at } : {};
 }

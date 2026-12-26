@@ -26,6 +26,7 @@ import { pendingIds } from "../core/originfix.ts";
 import { displayName, gedcomName, likelyDuplicates } from "../core/people.ts";
 import { decodeText, safeFolderName } from "../core/text.ts";
 import { decodeGedcom, decodingNote, type DecodingNote } from "../gedcom/encoding.ts";
+import { fileSaid } from "../core/theirs.ts";
 import type { Tree } from "../core/tree.ts";
 import { amendInput, checkOriginalMeta, framesInTask, sentByApp } from "../core/originals.ts";
 import { batchStatus, closeBatch, listBatches, readBatch, whatFor } from "../core/batches.ts";
@@ -493,7 +494,7 @@ register(
     path: ["input", "list"],
     summary: "Inputs of this tree and their state (a send of the Strom app: the device it came from)",
     group: "inputs",
-    tree: true,
+    tree: true, quotes: true,
     options: [{ name: "state", type: "string", value: "<state>", description: "new, processed or skipped" }, { name: "full", type: "boolean", description: "--json: whole records instead of one row each" }],
     run(ctx, { opts }) {
       // a file deleted for good is none (as in the Strom app, GET /material): strom input show <ID> still says when
@@ -511,7 +512,7 @@ register(
     path: ["input", "show"],
     summary: "One input: where the file is (to read it), what came of it",
     group: "inputs",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "input", description: "input ID (I0001)", required: true }],
     run(ctx, { args }) {
       const tree = ctx.tree();
@@ -539,7 +540,7 @@ register(
         i.read?.length ? `read   ${readingsLine(tree, i)}` : undefined,
         ...regionLines(tree, i),
         i.text ? `\n${i.text}` : undefined,
-        !i.text && i.kind === "text" && abs && fs.existsSync(abs) && (i.size ?? 0) < 20_000 && /\.(txt|md|csv)$/i.test(abs) ? `\n${fs.readFileSync(abs, "utf8").trim()}` : undefined,
+        !i.text && i.kind === "text" && abs && fs.existsSync(abs) && (i.size ?? 0) < 20_000 && /\.(txt|md|csv)$/i.test(abs) ? `\n${fileSaid(tree, i.id, fs.readFileSync(abs, "utf8").trim())}` : undefined,
         tasks.length ? `\ntasks\n${table(tasks.map((t) => [`  ${t.id}`, t.state, truncate(t.what, 60)]))}` : undefined,
         ...i.notes.map((n) => `note   ${n.text}`),
         i.kind === "document" && abs && !missing && !readingsOf(tree, i).some((r) => r.state === "done")
@@ -1052,7 +1053,7 @@ register(
     path: ["input", "batch"],
     summary: "Batches of material the Strom app sent: how many files, how far they are sorted",
     group: "inputs",
-    tree: true,
+    tree: true, quotes: true,
     run(ctx) {
       const tree = ctx.tree();
       const all = batchStatus(tree) as { id: string; name?: string; state: string; files: number; known: number; refused: number; sorted: number; kept?: boolean; tasks: string[] }[];

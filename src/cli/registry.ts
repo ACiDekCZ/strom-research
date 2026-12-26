@@ -125,6 +125,12 @@ export interface CommandDef {
   /** Needs a tree to work on. */
   tree?: boolean;
   /**
+   * Shows records: the words of somebody else (a task's result taken in, the package of a small research) quoted under
+   * whose they are, as in the brief (core/theirs.ts). It only reads — never of a command that writes, exports or
+   * searches by what it reads; --json has the records as they are.
+   */
+  quotes?: boolean;
+  /**
    * The user's own, in their terminal: an agent never runs it, whatever options come before it (strom --json seal
    * adopt) — refused before anything is read or written (cli/main.ts). The question, for the agent.
    */

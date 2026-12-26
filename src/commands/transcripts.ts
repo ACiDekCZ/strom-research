@@ -20,6 +20,7 @@ import { exifOrientation } from "../image/index.ts";
 import { inputPath, mediaMime, regionText, sharperPart } from "../core/media.ts";
 import { SCOPE_MAX, sourceNearness, withMargin } from "../core/excerpt.ts";
 import { batches, READER_MINUTES_HELP } from "../core/reader.ts";
+import { theirsView } from "../core/theirs.ts";
 import { checkTranscriptPrompt, parseTranscriptChecks, parseTranscribed, transcribePrompt, type TranscribeJob } from "../core/transcriber.ts";
 import { makeNote } from "../core/actions.ts";
 import { phrase } from "../core/phrases.ts";
@@ -133,10 +134,11 @@ register({
         namesIn(tree, s.id).length ? `people in it: ${namesIn(tree, s.id).join(", ")}` : "",
         s.language ? `language: ${s.language}` : "",
       ].filter(Boolean);
+    const quoted = theirsView(tree);
     const job = (s: Source): TranscribeJob => ({
       source: s.id,
-      title: s.title,
-      facts: facts(s),
+      title: (quoted.get<Source>(s.id) ?? s).title,
+      facts: facts(quoted.get<Source>(s.id) ?? s),
       views: cutsOf(s).map((c) => ({ media: c.media, view: makeView(tree, c.file, c.media, { ...(c.crop ? { crop: c.crop } : {}), max: CUT_MAX, min: viewMin }, { reader: true }).file })),
     });
 

@@ -353,7 +353,7 @@ register({
   path: ["status"],
   summary: "State of the current tree: researches, data, checks, recent changes",
   group: "start",
-  tree: true,
+  tree: true, quotes: true,
   run(ctx) {
     const tree = ctx.tree();
     // in the order of work (core/order.ts), the first first

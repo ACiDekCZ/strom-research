@@ -482,6 +482,7 @@ export const PHRASES = {
   "handed.answer": "Answered at {to}: {asked} — {answer}",
   "handed.proposal": "Result {n} of {task} from {to}",
   "handed.other": "{to} says otherwise – {field}: {value}",
+  "handed.words": "From {to}, nothing rewritten by it:\n{words}",
   "handed.back": "{to} proposes to take back: {what}",
   "handed.back.why": "{to} proposes to take back: {what} – {reason}",
   "handed.same": "Are {a} and {b} one person?",

@@ -109,6 +109,7 @@ export function treeStats(tree: Tree, from?: string): Stats {
   let cost = 0;
   let readers = 0;
   for (const s of tree.list<Session>("session")) {
+    if (s.from) continue; // a result taken in: nobody of here worked
     stats.sessions.count++;
     const at = s.ended ?? s.started;
     if (!stats.sessions.last || at > stats.sessions.last) stats.sessions.last = at;
@@ -281,7 +282,7 @@ export interface Recent {
   stories: Who[];
   tasksDone: number;
   /** costUsd: the session's in all, the readers it started included (readersUsd their part). */
-  sessions: { id: string; at: string; task?: string; summary?: string; costUsd?: number; readersUsd?: number; costPartial?: boolean }[];
+  sessions: { id: string; at: string; task?: string; from?: Session["from"]; summary?: string; costUsd?: number; readersUsd?: number; costPartial?: boolean }[];
 }
 
 /** What the research added and refined since a time (ISO): the operation logs say what, the records how it is now. */
@@ -336,6 +337,7 @@ export function recent(tree: Tree, since: string): Recent {
       id: s.id,
       at: s.ended ?? s.started,
       ...(s.task && tree.get<Task>(s.task) ? { task: tree.get<Task>(s.task)!.what } : {}),
+      ...(s.from ? { from: s.from } : {}),
       ...(s.summary ? { summary: s.summary } : {}),
       ...(sessionCost(s.metrics) !== undefined ? { costUsd: sessionCost(s.metrics)! } : {}),
       ...(s.metrics?.readersUsd !== undefined ? { readersUsd: s.metrics.readersUsd } : {}),

@@ -6,6 +6,7 @@ import { settleNameStatus } from "../core/namestatusfix.ts";
 import { settleEventWords } from "../core/eventwords.ts";
 import fs from "node:fs";
 import { takeOverConnectors } from "../core/terms.ts";
+import { theirsNamed } from "../core/theirs.ts";
 import { agentInAncestry, ancestryUnread, notePersonFolder } from "../core/trust.ts";
 import { netTrust } from "../core/net.ts";
 import { connectorsDir, listConnectors } from "../core/connector.ts";
@@ -651,6 +652,7 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
         return gitHead(root) ?? "";
       };
       const parent = forApp ? headNow() : undefined;
+      if ((shows ?? def).quotes && !writes && !ctx.json) ctx.quoteTheirs();
       try {
         result = await (shows ?? def).run(ctx, { args, opts: v, ...(passthrough.length ? { extra: passthrough } : {}), ...(parsed.seq ? { seq: parsed.seq } : {}) });
         // a write of the Strom app's that wrote something (a source cited, a value reverted …): a fact it gave an
@@ -724,6 +726,11 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
         result.text = undone ? message : result.text ? `${result.text}\n${blocked.message}` : blocked.message;
         result.data = { ...(undone ? {} : ((result.data as object | undefined) ?? {})), status: undone ? "not-written" : "not-committed", code: "commit.blocked", message, problems: blocked.problems, hint: "strom check" };
         result.exitCode = EXIT.error;
+      }
+      // what of it is somebody else's: beside the answer, which stays as it is (core/theirs.ts)
+      if (!writes && ctx.json && def.tree && ((shows ?? def).quotes || def.path[0] === "find" || def.path[0] === "query") && result.data && typeof result.data === "object" && !Array.isArray(result.data)) {
+        const theirs = theirsNamed(ctx.tree(), result.data);
+        if (theirs) result.data = { ...(result.data as object), theirs };
       }
       return result;
     };

@@ -5,7 +5,9 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { quoteInline } from "./foreign.ts";
 import { foldText, unfoldIndex } from "./text.ts";
+import { headOf } from "./theirs.ts";
 import { decodeGedcom } from "../gedcom/encoding.ts";
 import { withoutAppRecords } from "./apprecords.ts";
 
@@ -40,6 +42,8 @@ export interface GrepResult {
   hits: GrepHit[];
   /** Lines found in each file (in the order searched). */
   counts: Map<string, number>;
+  /** Files somebody else wrote (a task's result taken in), by their first line: whose ("from …"). */
+  from: Map<string, string>;
   /** Text files searched. */
   searched: number;
   /** Left out: bigger than GREP_MAX_FILE. */
@@ -252,6 +256,7 @@ export function grepFiles(root: string, targets: string[], match: (line: string)
   const { files, tooBig } = textFiles(targets);
   const hits: GrepHit[] = [];
   const counts = new Map<string, number>();
+  const from = new Map<string, string>();
   let capped = false;
   for (const file of files) {
     if (capped) break;
@@ -276,20 +281,22 @@ export function grepFiles(root: string, targets: string[], match: (line: string)
         ...(context ? { before: around(i - context, i), after: around(i + 1, Math.min(all.length, i + 1 + context)) } : {}),
       });
       counts.set(name, (counts.get(name) ?? 0) + 1);
+      const whose = headOf(all[0]!);
+      if (whose) from.set(name, whose);
       if (hits.length >= GREP_MAX_HITS) {
         capped = true;
         break;
       }
     }
   }
-  return { hits, counts, searched: files.length, tooBig: tooBig.map((f) => rel(root, f)), capped };
+  return { hits, counts, from, searched: files.length, tooBig: tooBig.map((f) => rel(root, f)), capped };
 }
 
 /**
  * The hits as grep shows them: "file:line: text" for a line found, "file-line- text" for a line round it, "--"
  * between stretches that do not touch; a line round two finds is shown once.
  */
-export function grepLines(hits: GrepHit[]): string[] {
+export function grepLines(hits: GrepHit[], from: ReadonlyMap<string, string> = new Map()): string[] {
   const out: string[] = [];
   const shown = new Map<string, number>(); // "file\nline" → its place in out
   const withContext = hits.some((h) => h.before || h.after);
@@ -302,7 +309,7 @@ export function grepLines(hits: GrepHit[]): string[] {
     ];
     for (const r of rows) {
       const key = `${h.file}\n${r.line}`;
-      const row = `${h.file}${r.hit ? ":" : "-"}${r.line}${r.hit ? ":" : "-"} ${r.text}`;
+      const row = `${h.file}${r.hit ? ":" : "-"}${r.line}${r.hit ? ":" : "-"} ${from.has(h.file) ? `${from.get(h.file)}: ${quoteInline(r.text)}` : r.text}`;
       const i = shown.get(key);
       if (i !== undefined) {
         // a line shown round the find before, that is a find itself: marked as one

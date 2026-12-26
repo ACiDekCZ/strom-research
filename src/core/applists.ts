@@ -772,7 +772,7 @@ export function listEstimate(tree: Tree): { min: number; max: number; tasks: num
   if (!done.length) return undefined;
   const byTask = new Map<string, Session[]>();
   for (const s of tree.list<Session>("session"))
-    if (s.task && s.state !== "open" && s.ended && Number.isFinite(Date.parse(s.ended)) && Number.isFinite(Date.parse(s.started))) byTask.set(s.task, [...(byTask.get(s.task) ?? []), s]);
+    if (s.task && !s.from && s.state !== "open" && s.ended && Number.isFinite(Date.parse(s.ended)) && Number.isFinite(Date.parse(s.started))) byTask.set(s.task, [...(byTask.get(s.task) ?? []), s]);
   const people = tree.list<Person>("person").filter((p) => !p.retracted && !p.mergedInto);
   const measured = done
     .map((t) => {

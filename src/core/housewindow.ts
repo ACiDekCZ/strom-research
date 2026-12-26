@@ -103,7 +103,7 @@ export function houseWindowView(tree: Tree, row: HouseRow): Record<string, unkno
  */
 export function recordWindows(tree: Tree, t: Task, rows: HouseRow[]): void {
   if (houseWork(t) !== "house") return;
-  const since = (tree.list<Session>("session").filter((s) => s.task === t.id).map((s) => s.started).sort()[0] ?? t.created).slice(0, 10);
+  const since = (tree.list<Session>("session").filter((s) => s.task === t.id && !s.from).map((s) => s.started).sort()[0] ?? t.created).slice(0, 10);
   for (const id of housesOfTask(t)) {
     const h = tree.get<House>(id);
     if (!h || h.retracted || h.town) continue;

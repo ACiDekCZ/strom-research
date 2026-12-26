@@ -470,7 +470,7 @@ register({
   path: ["readings"],
   summary: "What earlier readers reported (strom read), compact: finds, unclear entries, what was illegible, gaps in the book",
   group: "sources",
-  tree: true,
+  tree: true, quotes: true,
   description:
     "The readers' reports in notes/readings, without reading them whole: each found and unclear block, from the\n" +
     "blocks with nothing found only what the reader could not read (a possible match is often there), the gaps in\n" +

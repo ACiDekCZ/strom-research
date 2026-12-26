@@ -645,7 +645,7 @@ export function askHousePictureFind(
  */
 function recordPictureSearch(tree: Tree, t: Task): void {
   if (!t.lookFind) return;
-  const since = tree.list<Session>("session").filter((s) => s.task === t.id).map((s) => s.started).sort()[0] ?? t.created;
+  const since = tree.list<Session>("session").filter((s) => s.task === t.id && !s.from).map((s) => s.started).sort()[0] ?? t.created;
   for (const id of housesOfTask(t)) {
     const h = tree.get<House>(id);
     if (!h || h.retracted) continue;
@@ -843,7 +843,7 @@ export function houseDoneLacks(tree: Tree, t: Task, settings: Settings = new Set
   const work = houseWork(t);
   if (work === "look" && t.lookLocate) {
     // where the houses stand (spec 145 T17): each house's point, or why none, written in its sessions
-    const since = tree.list<Session>("session").filter((s) => s.task === t.id).map((s) => s.started).sort()[0] ?? t.created;
+    const since = tree.list<Session>("session").filter((s) => s.task === t.id && !s.from).map((s) => s.started).sort()[0] ?? t.created;
     return housesOfTask(t).flatMap((id) => {
       const h = tree.get<House>(id);
       return !h || h.retracted || (h.locationSearch && h.locationSearch.at >= since) ? [] : [`${id}: where it stands — strom house add location ${id} --lat … --lon … --how … --certainty … --source S…|--url …, or why not found: strom house add location ${id} --none --text "<what was looked through>" --steps "<what the person can do by hand>"`];
@@ -851,7 +851,7 @@ export function houseDoneLacks(tree: Tree, t: Task, settings: Settings = new Set
   }
   if (work === "look" && t.lookFind) {
     // a search for its picture (spec 145 T15): one taken in, or the agent's word why none
-    const since = tree.list<Session>("session").filter((s) => s.task === t.id).map((s) => s.started).sort()[0] ?? t.created;
+    const since = tree.list<Session>("session").filter((s) => s.task === t.id && !s.from).map((s) => s.started).sort()[0] ?? t.created;
     return housesOfTask(t).flatMap((id) => {
       const h = tree.get<House>(id);
       const taken = h?.look?.images?.some((i) => i.house === true && !!i.file && (i.at ?? "") >= since);
@@ -859,7 +859,7 @@ export function houseDoneLacks(tree: Tree, t: Task, settings: Settings = new Set
     });
   }
   if (work !== "house" && work !== "town") return [];
-  const sessions = tree.list<Session>("session").filter((s) => s.task === t.id);
+  const sessions = tree.list<Session>("session").filter((s) => s.task === t.id && !s.from);
   const since = sessions.map((s) => s.started.slice(0, 10)).sort()[0] ?? "";
   const town = work === "town" ? townOfTask(t) : undefined;
   const recs = work === "town" ? [town ? townRecord(tree, town) : undefined] : housesOfTask(t).map((id) => tree.get<House>(id));

@@ -12,6 +12,7 @@ import type { Input, Media } from "../core/model.ts";
 import { fileSha256, inputPath, MAX_IN_TREE, mimeOf, storeShared } from "../core/media.ts";
 import { create, normId, requireRecord, update } from "../core/records.ts";
 import { foldText, safeFolderName } from "../core/text.ts";
+import { theirsView } from "../core/theirs.ts";
 import type { Tree } from "../core/tree.ts";
 import { checkOriginalMeta } from "../core/originals.ts";
 import { refuseInArchive } from "../core/state.ts";
@@ -277,7 +278,7 @@ function pagesOf(tree: Tree, records: { id: string; file: string; name: string; 
  */
 function aboutOf(tree: Tree, s: ReadState): SourceAbout | undefined {
   if (!s.source) return undefined;
-  const src = tree.get<Source>(s.source.id);
+  const src = theirsView(tree).get<Source>(s.source.id);
   if (!src || src.type !== "source") return undefined;
   return {
     kind: src.kind,
@@ -948,7 +949,7 @@ register({
   path: ["document", "show"],
   summary: "A reading of a document: its result, or what its readers wrote so far",
   group: "inputs",
-  tree: true,
+  tree: true, quotes: true,
   args: [{ name: "reading", description: "the reading: D…", required: true }],
   examples: ["strom document show D20260101120000-ab12 --json"],
   run: (ctx: Context, { args }) => showReading(ctx, readId(args[0])),
@@ -969,7 +970,7 @@ register({
   path: ["document", "list"],
   summary: "The readings of documents of this research, newest first",
   group: "inputs",
-  tree: true,
+  tree: true, quotes: true,
   examples: ["strom document list --json"],
   run: (ctx: Context) => {
     const tree = ctx.tree();

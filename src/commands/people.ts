@@ -41,6 +41,7 @@ import { CHILD_YEARS, childOccupation, factDate } from "../core/childoccupation.
 import { editNote, notesOf, restoreName, restoreNote, retractName, retractNote } from "../core/retractions.ts";
 import { DEATH_AFTER_YEARS, unprovenPeople, type UnprovenKind } from "../core/review.ts";
 import { foldText } from "../core/text.ts";
+import { bySomebody } from "../core/theirs.ts";
 import type { Tree } from "../core/tree.ts";
 import { isAgent } from "../core/which.ts";
 import { UI, ui, type UIKey } from "../cli/ui.ts";
@@ -345,7 +346,7 @@ register(
     path: ["person", "list"],
     summary: "List people (filter by name, research, generation)",
     group: "people",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "filter", description: "part of a name (diacritics optional)" }],
     options: [
       { name: "research", type: "string", value: "<G…>", description: "only people in scope of this research, with generations" },
@@ -404,7 +405,7 @@ register(
     path: ["person", "show"],
     summary: "Everything about one person: facts, family, notes",
     group: "people",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "person", description: "ID (P0001) or name", required: true }],
     options: [{ name: "history", type: "boolean", description: "also the names and notes taken back and the texts notes had before they were corrected: when, by whom, why" }],
     examples: ["strom person show P0001", 'strom person show "Antonín Brdíšek"', "strom person show P0001 --history"],
@@ -770,7 +771,7 @@ register(
     path: ["family", "show"],
     summary: "One family: partners, facts with their IDs, children",
     group: "people",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "family", description: "family ID (F0001)", required: true }],
     run(ctx, { args }) {
       const tree = ctx.tree();
@@ -983,7 +984,7 @@ register(
     path: ["note", "list"],
     summary: "The notes of a record or a fact, numbered (the number strom note edit and retract take)",
     group: "people",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "id", description: "record ID (P0001, F0001, T0001, S0001 …), a fact (E0001) or person name", required: true }],
     options: [{ name: "history", type: "boolean", description: "also the notes taken back (numbered for strom note restore) and the texts notes had before they were corrected" }],
     examples: ["strom note list P0001", "strom note list T0004 --history"],
@@ -991,13 +992,14 @@ register(
       const tree = ctx.tree();
       const id = noteHolderId(tree, args[0]!);
       const { notes, retracted } = notesOf(tree, id);
+      const lang = isAgent(ctx.env) ? "en" : ctx.uiLang();
       const was = (n: Note) => (opts.history ? (n.edits ?? []).map((e) => `     before ${e.at.slice(0, 10)} (${e.by}): ${e.reason} — ${truncate(e.text, 160)}`) : []);
       const out: (string | undefined)[] = [
         notes.length ? `${id} notes` : `${id} has no notes`,
-        ...notes.flatMap((n, i) => [`  ${i + 1}  ${[n.at.slice(0, 10), n.by].filter(Boolean).join(" ")}  ${noteWhole(n)}`, ...was(n)]),
+        ...notes.flatMap((n, i) => [`  ${i + 1}  ${[n.at.slice(0, 10), n.by && bySomebody(tree, n.by, lang)].filter(Boolean).join(" ")}  ${noteWhole(n)}`, ...was(n)]),
       ];
       if (opts.history && retracted.length)
-        out.push("retracted", ...retracted.flatMap((n, i) => [`  ${i + 1}  ${n.at.slice(0, 10)} ${n.by}  ${noteWhole(n)}`, `     retracted ${n.retracted.at.slice(0, 10)} (${n.retracted.by}): ${n.retracted.reason}`, ...was(n)]));
+        out.push("retracted", ...retracted.flatMap((n, i) => [`  ${i + 1}  ${n.at.slice(0, 10)} ${bySomebody(tree, n.by, lang)}  ${noteWhole(n)}`, `     retracted ${n.retracted.at.slice(0, 10)} (${n.retracted.by}): ${n.retracted.reason}`, ...was(n)]));
       else if (retracted.length) out.push(`retracted: ${retracted.length} — strom note list ${id} --history`);
       return {
         text: lines(...out),

@@ -73,7 +73,7 @@ register(
     path: ["occupation", "list"],
     summary: "The research's own forms of occupations (who added them, when), or one occupation's forms by a word",
     group: "analysis",
-    tree: true,
+    tree: true, quotes: true,
     description:
       "Without a word: the groups of the research's own list, each with who added it (the person by hand, an agent),\n" +
       "the day and the sources. With a word: the forms of its occupation, built in and the research's own (marked *).\n" +

@@ -33,12 +33,13 @@ import { heldWhereNobody } from "./state.ts";
 import { FIELDS, type Table } from "./handfields.ts";
 import { alignCopies } from "./household.ts";
 import type { WentOut } from "./taskbase.ts";
-import { askSame, backHere, changesHere, chosen, conflictsHere, factAgain, heldByCopy, within, type Choice, type Chosen, type Desk } from "./taskdecide.ts";
+import { askSame, backHere, changesHere, chosen, conflictsHere, factAgain, fieldWord, heldByCopy, saidWords, within, type Choice, type Chosen, type Desk } from "./taskdecide.ts";
 import { noteFiles } from "./taskfound.ts";
 import { factHere, numbered, recordHere, theirsIn, valueHere, wordsHere, type Taking } from "./tasknumbers.ts";
 import { nowOf, planWork, textKey, workKey, type Path, type PlanEntry, type PlanItem, type PlanWork, type TaskPlan } from "./taskplan.ts";
 import type { TaskResultManifest } from "./taskresult.ts";
 import { isTheirs, type HandedOver, type TakenResult } from "./taskresultin.ts";
+import { quotable, wordsKey, theirsHead } from "./theirs.ts";
 import { now, opsOfFile, TREE_FILE, VERSION, type Tree } from "./tree.ts";
 import { recordRefs } from "./validate.ts";
 
@@ -149,10 +150,21 @@ function decisions(looked: TaskPlan, on: TaskPlan, said: Chosen): Decisions {
   return { yes: pick(said.yes), no: pick(said.no), same: said.same, seen: pick(new Set(looked.items)) };
 }
 
-/** A task proposed there as one of here: what only the research that settled it knows of a task is not taken. */
-function proposed(tree: Tree, t: AnyRecord, own: boolean): AnyRecord {
+/**
+ * A task proposed there as one of here: what only the research that settled it knows of a task is not taken. Of somebody
+ * else an instruction and an answer are no word of the person of here: said in its notes, the task is any other one.
+ */
+function proposed(tree: Tree, t: Task, own: boolean, to: string, by: string): AnyRecord {
   const rules = FIELDS.task as Table;
-  const kept = Object.fromEntries(Object.entries(t).filter(([k]) => rules[k] !== "-" && (own || rules[k] !== "V")));
+  const kept = Object.fromEntries(Object.entries(t).filter(([k]) => rules[k] !== "-" && (own || (rules[k] !== "V" && k !== "instruction" && k !== "answers"))));
+  if (!own) {
+    const said = [
+      ...(t.instruction?.text ? [phrase(tree.lang, "handed.words", { to, words: t.instruction.text })] : []),
+      ...(t.answers ?? []).map((a) => phrase(tree.lang, "handed.answer", { to, asked: a.asked, answer: a.whole ?? a.answer ?? a.check ?? "–" })),
+    ];
+    kept.notes = [...(t.notes ?? []), ...said.flatMap((text) => makeNotes(tree, text)).map((n) => ({ ...n, by }))];
+    if (t.instruction) kept.origin = "research";
+  }
   return heldWhereNobody(tree, { ...kept, state: "open" }) as unknown as AnyRecord;
 }
 
@@ -197,7 +209,6 @@ class Taker implements Desk {
     const at = (id: string): string => nowOf(tree, id)?.id ?? id;
     this.ids = numbered(w, { next: (prefix) => tree.allocate(prefix), now: at });
     this.t = { ids: this.ids, now: at, audience: this.h.audience, by: session, at: this.at };
-    for (const x of plan.notes) this.later(x);
     const { seen, yes, no } = this.d;
     const said = (...sorts: PlanItem["sort"][]): PlanItem[] => plan.items.filter((x) => sorts.includes(x.sort) && yes.has(x));
     const against = plan.items.filter((x) => (x.sort === "user" || x.sort === "both") && seen.has(x));
@@ -213,7 +224,7 @@ class Taker implements Desk {
     let conflicts: string[] = [];
     let noted = 0;
     const made = tree.worked(() => {
-      const fresh = plan.fresh.map((r) => recordHere(r, this.t)).map((r) => (r.type === "task" ? proposed(tree, r, this.h.audience === "own") : r));
+      const fresh = plan.fresh.map((r) => recordHere(r, this.t)).map((r) => (r.type === "task" ? proposed(tree, r as Task, this.h.audience === "own", this.h.handover.to, this.t.by) : r));
       for (const r of fresh) if (r.type !== "family") this.put(r);
       const held = this.fill();
       for (const [i, r] of fresh.entries()) if (r.type === "family") this.family(r, plan.fresh[i]!.id);
@@ -234,7 +245,7 @@ class Taker implements Desk {
         askSame(this, at(this.ids.get(x.id) ?? x.id), at(this.ids.get(x.like!) ?? x.like!));
         this.settle(x);
       }
-      wrote = !!fresh.length || !!this.facts || !!this.filled || !!files.length || !!changes || !!back || !!this.settled.length || this.refuses();
+      wrote = !!fresh.length || !!this.facts || !!this.filled || !!files.length || !!changes || !!back || !!this.settled.length || !!plan.notes.length || this.refuses();
       if (plan.again && !wrote) return;
       state = this.task(session, head);
       this.put(this.session(session));
@@ -250,6 +261,8 @@ class Taker implements Desk {
       return accepted;
     }
     this.whole(made.records);
+    this.unlocked(made.records);
+    this.foreign(made.records);
 
     const kept: string[] = [];
     try {
@@ -444,6 +457,14 @@ class Taker implements Desk {
         this.settled.push(workKey(t.id, "answers", a));
       }
     if (!t.answers?.length) delete t.answers;
+    // words that would be no value here — a decision, a lesson, another reading of a record: one note at the task
+    if (plan.notes.length) {
+      // a lesson of there got no number here
+      const about = (id: string): string => ((here) => (isTheirs(here) ? "" : `${here} `))(this.ids.get(id) ?? id);
+      const all = plan.notes.map((x) => `${about(x.id)}${fieldWord(tree.lang, x.field)}: ${wordsHere(saidWords(tree, x.to), this.t)}`);
+      notes.push(...say("handed.words", { to: h.handover.to, words: all.join("\n") }));
+      for (const x of plan.notes) this.settle(x);
+    }
 
     // its state: only while it waits for this very hand-over, or for what an earlier result of it left to do
     const result = plan.work.result === undefined ? undefined : wordsHere(plan.work.result, this.t);
@@ -513,7 +534,10 @@ class Taker implements Desk {
     const out: { rel: string; content: string }[] = [];
     const texts = this.r.notes.filter((n) => wanted.has(n.name));
     for (const [i, n] of noteFiles(texts).entries()) {
-      const content = wordsHere(n.text, this.t);
+      // whose it is stands in the file itself: it is read by itself, and by strom grep
+      const head = /\.(?:md|markdown|txt)$/iu.test(n.name) ? `${theirsHead({ name: this.h.handover.to, task: this.h.task.id })}\n\n` : "";
+      const said = wordsHere(n.text, this.t);
+      const content = head + said;
       this.settled.push(textKey(texts[i]!));
       const name = inNotes(root, n.name) ? n.name : path.posix.basename(n.name);
       const ext = path.posix.extname(name);
@@ -522,7 +546,7 @@ class Taker implements Desk {
         const file = path.join(root, ...as.split("/"));
         const rel = `notes/${as}`;
         const there = entryAt(file);
-        if (there?.isFile() && fs.readFileSync(file, "utf8") === content) break; // here already
+        if (there?.isFile() && [content, said].includes(fs.readFileSync(file, "utf8"))) break; // here already
         if (there || out.some((x) => x.rel.toLowerCase() === rel.toLowerCase())) continue;
         out.push({ rel, content });
         break;
@@ -532,6 +556,41 @@ class Taker implements Desk {
   }
 
   // ---------------------------------------------------------------------------------------------- before it is written
+
+  /** Its words put into records of this research, or made a conflict or a question of, are kept as somebody else's (core/theirs.ts). */
+  private foreign(records: readonly AnyRecord[]): void {
+    const { tree, h, w } = this;
+    const fresh = new Set(w.plan.fresh.map((r) => this.ids.get(r.id)!));
+    // what strom itself says of it, the same for every result
+    const ours = new Set([
+      phrase(tree.lang, "handed.done", { to: h.handover.to }), phrase(tree.lang, "handed.same.one"), phrase(tree.lang, "handed.same.two"),
+      phrase(tree.lang, "handed.proposal", { n: w.plan.result.seq, task: h.task.id, to: h.handover.to }),
+    ]);
+    const words = new Set<string>();
+    for (const r of records) {
+      if (r.type === "session" || fresh.has(r.id)) continue;
+      const was = tree.get<AnyRecord>(r.id);
+      // a conflict or a question is new: what its subject said before is of here
+      const before = was ? [was] : (((r as { subject?: string[] }).subject ?? []).flatMap((id) => tree.get<AnyRecord>(id) ?? []));
+      const had = new Set(before.flatMap((x) => [...allTexts(x)]));
+      // the first claim of a conflict made here is the value of here, the notes beside the claims are strom's
+      if (!was && r.type === "conflict") for (const text of allTexts([r.claims[0], r.claims.map((c) => c.note)])) had.add(text);
+      for (const text of quotable(r)) if (!had.has(text) && !ours.has(text)) words.add(wordsKey(r.id, text));
+    }
+    const task = records.find((r): r is Task => r.id === h.task.id);
+    const entry = task?.handovers?.find((x) => x.id === h.handover.id)?.results?.find((x) => x.id === w.plan.result.id);
+    if (entry && words.size) entry.words = [...new Set([...(entry.words ?? []), ...words])];
+  }
+
+  /** Where somebody else put a place is no hand of the person of here (core/placeid.ts personsHand): the research may set it right. */
+  private unlocked(records: readonly AnyRecord[]): void {
+    if (this.h.audience === "own") return;
+    for (const p of records) {
+      if (p.type !== "place" || !p.coords || p.locating) continue;
+      const was = (this.tree.get(p.id) as typeof p | undefined)?.coords;
+      if (was?.lat !== p.coords.lat || was.lon !== p.coords.lon) p.locating = { by: "research", at: this.at };
+    }
+  }
 
   /** Refused whole, nothing written: a number of there left in it, a link to nothing. */
   private whole(records: readonly AnyRecord[]): void {
@@ -549,6 +608,13 @@ class Taker implements Desk {
         });
     }
   }
+}
+
+/** Every text of a record. */
+function allTexts(v: unknown, out = new Set<string>()): Set<string> {
+  if (typeof v === "string") out.add(v);
+  else if (v && typeof v === "object") for (const x of Object.values(v)) allTexts(x, out);
+  return out;
 }
 
 /** Puts a value where nothing stands; false: something does, or there is no such place. */

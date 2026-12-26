@@ -394,7 +394,7 @@ register(
     path: ["history"],
     summary: "What changed recently (one line per change)",
     group: "history",
-    tree: true,
+    tree: true, quotes: true,
     run(ctx) {
       const tree = ctx.tree();
       const commits = git.log(tree.root, ctx.limit);

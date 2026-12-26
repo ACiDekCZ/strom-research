@@ -14,6 +14,7 @@ import { lines, truncate } from "./format.ts";
 import { isArchive } from "../core/mode.ts";
 import type { UIKey } from "./ui.ts";
 import { actsAsArchive, kindOf, type Kind } from "../core/state.ts";
+import { sessionSaid } from "../core/theirs.ts";
 import { Tree } from "../core/tree.ts";
 import { DEFAULT_RUN_MINUTES, DEFAULT_RUN_PARALLEL, readStored } from "../core/config.ts";
 import { lineRunFilter, runRefusal } from "../core/linerun.ts";
@@ -1002,7 +1003,7 @@ export function sessionsView(ctx: Context, lang: string, root: string): void {
   const shown = all.slice(0, 15);
   for (const s of shown) {
     const task = s.task ? tree.get<Task>(s.task) : undefined;
-    const agent = PROFILES[s.agent ?? ""]?.name ?? s.agent ?? "";
+    const agent = sessionSaid(s, lang) ?? PROFILES[s.agent ?? ""]?.name ?? s.agent ?? "";
     const what = truncate(humanTask(tree, task?.what ?? s.summary ?? "", lang), 80);
     const spent = sessionCost(s.metrics);
     const cost = spent !== undefined ? `${humanCost(spent, lang)}${costPartial(s.metrics) ? "+" : ""}` : "";

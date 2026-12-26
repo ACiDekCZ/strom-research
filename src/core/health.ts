@@ -244,7 +244,7 @@ function growthOf(tree: Tree, archive: boolean, at: number): HealthBuiltin["grow
   let facts = persons.reduce((n, p) => n + p.events.filter((e) => !e.retracted).length, 0);
   facts += live(tree.list<Family>("family")).filter(recent).reduce((n, f) => n + f.events.filter((e) => !e.retracted).length, 0);
   facts += opsSince(tree, since).filter((o) => o.op === "event.add" && !o.targets.some((t) => born.has(t))).length;
-  const ended = archive ? undefined : tree.list<Session>("session").map((s) => s.ended ?? (s.state === "open" ? s.started : undefined)).filter((x): x is string => !!x).sort().at(-1);
+  const ended = archive ? undefined : tree.list<Session>("session").filter((s) => !s.from).map((s) => s.ended ?? (s.state === "open" ? s.started : undefined)).filter((x): x is string => !!x).sort().at(-1);
   return { days: 30, persons: persons.length, facts, sources, ...(ended ? { agentLast: ended } : {}) };
 }
 

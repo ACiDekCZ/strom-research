@@ -731,7 +731,8 @@ export function closeSession(tree: Tree, s: Session, input: CloseInput): Session
 export function recentSessions(tree: Tree, research?: string, n = 2): Session[] {
   return tree
     .list<Session>("session")
-    .filter((s) => s.state !== "open" && (!research || !s.research || s.research === research))
+    // (the taking in of a result is nobody's work here: it stands in the task's notes)
+    .filter((s) => s.state !== "open" && !s.from && (!research || !s.research || s.research === research))
     .sort((a, b) => (b.ended ?? b.updated).localeCompare(a.ended ?? a.updated))
     .slice(0, n);
 }
@@ -741,7 +742,7 @@ export function recentSessions(tree: Tree, research?: string, n = 2): Session[] 
  * stopped before it said: its known part) — the readers they started included, and their part apart.
  */
 export function monthSpend(tree: Tree, month: string): { month: string; sessions: number; amount: number; readers?: number } {
-  const of = tree.list<Session>("session").filter((s) => s.started.slice(0, 7) === month);
+  const of = tree.list<Session>("session").filter((s) => !s.from && s.started.slice(0, 7) === month);
   const amount = of.reduce((sum, s) => sum + (sessionCost(s.metrics) ?? 0), 0);
   const readers = of.reduce((sum, s) => sum + (s.metrics?.readersUsd ?? 0), 0);
   return { month, sessions: of.length, amount: cents(amount), ...(readers > 0 ? { readers: cents(readers) } : {}) };

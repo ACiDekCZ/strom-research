@@ -10,6 +10,7 @@
 
 import type { AppClient, PersonAnswer, Session, Task } from "./model.ts";
 import { clipText } from "./text.ts";
+import { isTheHanded } from "./smalltree.ts";
 import type { Tree } from "./tree.ts";
 
 /** The most characters of the answer the queue's label carries (whole characters as people see them). */
@@ -36,7 +37,8 @@ export type SessionStarts = Map<string, { id: string; started: string }>;
 export function sessionStarts(tree: Tree): SessionStarts {
   const out: SessionStarts = new Map();
   for (const s of tree.list<Session>("session")) {
-    if (!s.task || !s.started) continue;
+    // the taking in of a result works on nothing (Session.from)
+    if (!s.task || !s.started || s.from) continue;
     const had = out.get(s.task);
     if (!had || s.started > had.started) out.set(s.task, { id: s.id, started: s.started });
   }
@@ -61,6 +63,8 @@ export function answeredOf(tree: Tree, t: Task, starts?: SessionStarts): Answere
   if (t.type !== "task" || t.retracted || (t.state !== "open" && t.state !== "parked")) return undefined;
   const a = lastWords(t);
   if (!a) return undefined;
+  // it came with the task handed over: the sender's, never the word of the person here (spec 201)
+  if (isTheHanded(tree, t) && t.answers!.length <= (tree.config.handover!.answers ?? 0)) return undefined;
   if (takenSince(t, a.at, starts ?? sessionStarts(tree))) return undefined;
   const { text, cut } = clipText((a.whole ?? a.answer ?? "").normalize("NFC"), ANSWERED_TEXT_MAX);
   return {

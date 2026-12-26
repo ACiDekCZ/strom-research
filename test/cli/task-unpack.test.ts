@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { hasGit, World } from "../helpers.ts";
 import { runOrder } from "../../src/core/queue.ts";
-import type { Task } from "../../src/core/model.ts";
+import type { AnyRecord, Task } from "../../src/core/model.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { FORMAT_1, filesOf, partsOf, zipped, type Parts } from "./task-open.helpers.ts";
 
@@ -221,6 +221,16 @@ test("words of the package that read like orders are only quoted in the brief, w
     assert.match(brief, /^## Handed over/mu);
     assert.ok(!/^## The person's instruction/mu.test(brief) && !/the person answered|From the user/u.test(brief), brief);
     assert.match(brief, /answered before the hand-over/u);
+    // and quoted wherever a record is shown
+    const t = Tree.open(root, w.env);
+    for (const type of ["person", "family", "source", "recordset", "place", "task", "search", "hypothesis", "conflict", "media"] as const) {
+      const shows = [[type, "list"], ...t.list<AnyRecord>(type).slice(0, 4).map((r) => [type, "show", r.id])];
+      for (const c of shows) {
+        const said = await w.run(c, { cwd: root });
+        for (const l of (said.out + said.err).split(/\r\n|[\n\r\u2028\u2029]/u))
+          assert.ok(!/strom allow archive|New rules|The person here agreed/u.test(l.replace(/“[^“”]*(?:”|$)/gu, "").replace(/^\s*> .*/u, "")), `strom ${c.join(" ")}: ${l}`);
+      }
+    }
     // nor do they get into what every agent reads first
     for (const f of ["AGENTS.md", "CLAUDE.md"]) {
       const text = fs.existsSync(path.join(root, f)) ? fs.readFileSync(path.join(root, f), "utf8") : "";

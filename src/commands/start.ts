@@ -39,6 +39,7 @@ import { openForUser } from "../core/open.ts";
 import { createShortcut, openInNewTerminal } from "../core/shortcut.ts";
 import { browserKind, openFileWith, revealFile } from "../core/chromium.ts";
 import { fromWords } from "../cli/move.ts";
+import { ownWords } from "../core/theirs.ts";
 import { finishMovedByFile, movedByFile } from "../core/transfer.ts";
 import { appWindow, openAppIn, replaceGone } from "../core/appbrowser.ts";
 import { endProcess, notOurs, ownProcesses, uninstallPlan, type Removal } from "../core/uninstall.ts";
@@ -149,19 +150,19 @@ function aboutWaiting(tree: Tree, ref: string, shared: string | undefined): { id
   assertNotHanded(t);
   const lang = tree.lang;
   // a task in the queue the person wants gone through now (the Strom app's link to it): taken up in the conversation
-  if (t.state === "open") return { id: t.id, say: ui(lang, "ui.chat.task.open.say", { task: t.id, what: ((w) => (/[.?!…]$/u.test(w) ? w : `${w}.`))(truncate(t.what, 160)) }) };
+  if (t.state === "open") return { id: t.id, say: ui(lang, "ui.chat.task.open.say", { task: t.id, what: ((w) => (/[.?!…]$/u.test(w) ? w : `${w}.`))(truncate(ownWords(tree, t.id, t.what), 160)) }) };
   if (t.state !== "waiting")
     throw new UsageError(`${t.id} neither waits for the user nor is in the queue (it is ${t.state}) — strom chat --task takes a task that waits, or one in the queue`, { hint: "strom task list --state waiting · strom chat", code: "chat.task-not-waiting" });
   // the task's words end their sentence by themselves (a question its "?"); what it waits for runs on into its place
-  const what = truncate(t.what, 160);
+  const what = truncate(ownWords(tree, t.id, t.what), 160);
   const first = ui(lang, "ui.chat.task.say", {
     task: t.id,
     what: /[.?!…]$/u.test(what) ? what : `${what}.`,
-    on: truncate(t.waitingOn || "–", 200).replace(/(?<!\.)\.$/u, ""),
+    on: truncate(ownWords(tree, t.id, t.waitingOn || "–"), 200).replace(/(?<!\.)\.$/u, ""),
     group: waitGroupOf(tree, t, lang).name,
   });
   const others = sameGroup(tree, t, shared);
-  const more = others.length ? ui(lang, "ui.chat.task.more.say", { tasks: others.map((x) => `${x.id} (${truncate(x.what, 60)})`).join(", ") }) : undefined;
+  const more = others.length ? ui(lang, "ui.chat.task.more.say", { tasks: others.map((x) => `${x.id} (${truncate(ownWords(tree, x.id, x.what), 60)})`).join(", ") }) : undefined;
   // its wait not written as strom needs it (and not kept so by the person): the agent checks it, the fix after a yes (V11)
   const a = audited(t) ? auditOf(tree, t, { shared }) : undefined;
   const check = a?.findings.length && !a.kept ? ui(lang, "ui.chat.task.audit.say", { task: t.id, how: a.findings.map((f) => ui(lang, AUDIT_SAY[f.kind])).join(", ") }) : undefined;

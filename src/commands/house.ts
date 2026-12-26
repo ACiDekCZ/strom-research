@@ -182,7 +182,7 @@ register(
     path: ["house", "list"],
     summary: "The houses of the family tree: those the research has a record of (A…) and those the facts name",
     group: "sources",
-    tree: true,
+    tree: true, quotes: true,
     description: [
       "Every house of the research, one row each by its key (the one the Strom app computes: <municipality>|<number>):",
       "the research's records (A…) and the houses the tree's facts give a house number at; with how many people of the",
@@ -217,7 +217,7 @@ register(
     path: ["house", "show"],
     summary: "One house whole: its numbers in time, point, timeline, holders, residents, what was gone through, material",
     group: "sources",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number (L… 16, Lhota 16); none with --town", required: false, variadic: true }],
     options: [{ name: "town", type: "string", value: "<L…|name>", description: "the municipality's skeleton instead: its summary, what was gone through, what is only by hand, its maps" }],
     examples: ["strom house show A0001", 'strom house show "lhota|16" --json', "strom house show L0001 16", "strom house show --town L0001"],
@@ -239,7 +239,7 @@ register(
     path: ["house", "sources"],
     summary: "The list of sources a house's research goes through, for its country (yours, never the house's)",
     group: "sources",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number; none with --town", required: false, variadic: true }],
     options: [
       { name: "town", type: "string", value: "<L…|name>", description: "the list of a municipality's skeleton instead" },
@@ -564,7 +564,7 @@ register(
     path: ["house", "candidates"],
     summary: "The pictures of a house strom finds on the open services (Commons near it, Wikidata, old free pictures) and whether a view from the map can be cut",
     group: "sources",
-    tree: true,
+    tree: true, quotes: true,
     description: [
       "strom asks the services itself — never the agent's web tools: 1 Wikimedia Commons within 150 m of the house's point",
       "and its municipality's category (the house's number), 2 the items of Wikidata near it with an image (a monument, a",

@@ -59,7 +59,7 @@ register(
     path: ["offline", "list"],
     summary: "The branches off the lines: whose, how they hang on a line, their tasks and people, how each is taken",
     group: "tasks",
-    tree: true,
+    tree: true, quotes: true,
     description:
       "A research of several lines: a branch is the person off the lines nearest to one (an ancestor's sister), with\n" +
       "everyone reached only through them (her husband, her children). How its tasks come is the user's choice:\n" +
@@ -81,7 +81,7 @@ register(
     path: ["offline", "show"],
     summary: "One branch off the lines: its people, all its tasks (also those not taken), its choice",
     group: "tasks",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "branch", description: "B-<person ID>, e.g. B-P0006", required: true }],
     examples: ["strom offline show B-P0006"],
     run(ctx, { args }) {

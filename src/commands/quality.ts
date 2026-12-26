@@ -25,7 +25,7 @@ register(
     path: ["person", "compare"],
     summary: "Judge whether two people are one: same, different or unsure, and why (read only)",
     group: "people",
-    tree: true,
+    tree: true, quotes: true,
     description:
       "The first rule that holds decides: unknown-person, merged, decided (the person said they are two), different-sex, parent-child, " +
       "years-apart (birth or baptism more than 3 years apart), life-no-overlap, siblings, different-parents, names-differ (unsure), " +
@@ -56,7 +56,7 @@ register(
     path: ["quality", "list"],
     summary: "The findings of the Strom app's validation the person marked no error",
     group: "people",
-    tree: true,
+    tree: true, quotes: true,
     examples: ["strom quality list", "strom quality list --json"],
     run(ctx) {
       const tree = ctx.tree();

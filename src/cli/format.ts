@@ -90,7 +90,11 @@ export function moreLine(page: Page<unknown>, command: string, lang?: string): s
 
 export function truncate(text: string, max: number): string {
   const one = text.replace(/\s+/g, " ").trim();
-  return [...one].length <= max ? one : [...one].slice(0, max - 1).join("") + "…";
+  if ([...one].length <= max) return one;
+  const kept = [...one].slice(0, max - 1).join("");
+  // the words of somebody else (core/theirs.ts) stay within their quotation marks
+  const from = /(?:^|\s)(?:from|od|von) [^:“”]+: “/u.test(kept) && kept.lastIndexOf("“") > kept.lastIndexOf("”");
+  return `${kept}…${from ? "”" : ""}`;
 }
 
 /** A count with its noun as English says it: "1 image", "2 images" (`many` where the plural is not one more s). */

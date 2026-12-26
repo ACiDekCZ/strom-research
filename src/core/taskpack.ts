@@ -37,7 +37,7 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import type { AnyRecord, Input, Source, Task } from "./model.ts";
-import { SCHEMA_VERSION } from "./model.ts";
+import { SCHEMA_VERSION, TASK_PACK_IDS_FROM } from "./model.ts";
 import { StromError, UsageError } from "./errors.ts";
 import { assertHandable, handTask } from "./handover.ts";
 import { ownText, type Audience, type Living } from "./handfields.ts";
@@ -60,7 +60,7 @@ export const TASK_PACK_MIN_FORMAT = 1;
 /** The formats of a result this strom reads back: the oldest and the newest. */
 export const TASK_RESULT_FORMATS: readonly [number, number] = [1, 1];
 /** Records made there are numbered from here: never a number of the research it came from. */
-export const TASK_PACK_IDS_FROM = 900_001;
+export { TASK_PACK_IDS_FROM };
 
 const MB = 1024 * 1024;
 /** The most a package holds; a reader refuses more before it unpacks anything. */

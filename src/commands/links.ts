@@ -11,6 +11,7 @@ import { lines } from "../cli/format.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 import { readJsonIfExists } from "../core/json.ts";
 import type { AppClient, Conflict, House, Person, Place, Research, Source, Task, TreeConfig } from "../core/model.ts";
+import { ownWords } from "../core/theirs.ts";
 import { Tree } from "../core/tree.ts";
 import { isLinkWindow, LinkError, linkHandlerState, linkScheme, linkStateText, linkText, parseLink, registerLinks, titleLinkWindow, unregisterLinks, type Link, type TakenLink } from "../core/links.ts";
 import { noteHandoff } from "../core/handoffs.ts";
@@ -157,7 +158,7 @@ function aboutDirection(lang: string, r: Research): string {
 function aboutConflict(root: string, ctx: Context, id: string): string | undefined {
   const tree = Tree.open(root, ctx.env);
   const c = tree.get<Conflict>(id);
-  return c && c.type === "conflict" && c.state === "open" ? ui(tree.lang, "ui.link.conflict.say", { id: c.id, title: c.title }) : undefined;
+  return c && c.type === "conflict" && c.state === "open" ? ui(tree.lang, "ui.link.conflict.say", { id: c.id, title: ownWords(tree, c.id, c.title) }) : undefined;
 }
 
 type TreeLink = Exclude<Link, { action: "menu" | "excerpt" | "media" | "new" | "book" }>;

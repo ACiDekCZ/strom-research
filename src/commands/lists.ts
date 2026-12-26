@@ -77,7 +77,7 @@ register(
     path: ["list", "ls"],
     summary: "The Strom app's lists of people (and of houses, materials): which there are, how many on each, the person's request, rows an agent proposed",
     group: "people",
-    tree: true,
+    tree: true, quotes: true,
     description:
       "A list of the Strom app (its Lists): fixed — people put on it one by one — or automatic (its rule chooses them: only\n" +
       "read here). A list's request is the person's words of which people belong on it (strom list task); proposed rows\n" +
@@ -101,7 +101,7 @@ register(
     path: ["list", "show"],
     summary: "One list: who (or which house, file) is on it and why (the note, proposed or the person's), who was taken off by hand, its request",
     group: "people",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "list", required: true, description: "the list: its id (strom list ls) or its whole name" }],
     examples: ['strom list show "Soldiers of the war"', 'strom list show "Soldiers of the war" --json'],
     run(ctx: Context, { args }) {

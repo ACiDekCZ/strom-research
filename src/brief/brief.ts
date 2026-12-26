@@ -5,8 +5,9 @@
 // The brief has a hard token budget; sections come in priority order and
 // what does not fit is cut to a pointer: the command that shows the rest.
 
-import { givenView, handedSection, handedTask, materialLines } from "./handed.ts";
+import { handedSection, handedTask, materialLines, theirsSection } from "./handed.ts";
 import { quoteInline } from "../core/foreign.ts";
+import { theirsView } from "../core/theirs.ts";
 import { isTheHanded } from "../core/smalltree.ts";
 import { religionNamed } from "../core/religion.ts";
 import { noteWhole } from "../core/model.ts";
@@ -1139,12 +1140,14 @@ export function browserImagesLine(env: Env): string {
  * The files that came for what the task waited for (Task.files: strom intake --answers, the Strom app's file to the
  * task) — that they came, never the person's words: read each as the task's next step.
  */
-function filesCame(task: Task): string[] {
+function filesCame(tree: Tree, task: Task): string[] {
   const all = task.files ?? [];
   if (!all.length) return [];
-  const who = (by: string) => (by === "app" ? "from the Strom app" : by === "user" ? "from the user" : `by ${by}`);
+  // in the research of a task handed over what came before it came with it: brought by the person there
+  const opened = tree.config.handover && isTheHanded(tree, task) ? tree.config.created : "";
+  const who = (by: string, at: string) => (at < opened ? "before the hand-over, there" : by === "app" ? "from the Strom app" : by === "user" ? "from the user" : `by ${by}`);
   return [
-    ...all.slice(-5).map((f) => `file came (${f.at.slice(0, 10)}, ${who(f.by)}; asked: ${f.asked}): ${f.input} — strom ${f.input.startsWith("M") ? "media show" : "input show"} ${f.input}`),
+    ...all.slice(-5).map((f) => `file came (${f.at.slice(0, 10)}, ${who(f.by, f.at)}; asked: ${f.asked}): ${f.input} — strom ${f.input.startsWith("M") ? "media show" : "input show"} ${f.input}`),
     all.length > 5 ? `(files: the last 5 of ${all.length} — all: strom task show ${task.id})` : "",
     "read what came first: it is what the task waited for (what it says is recorded as from any material; strom input done <I…> once used)",
   ].filter(Boolean);
@@ -1270,13 +1273,15 @@ export function buildBrief(
   },
 ): Brief {
   const budget = opts.budget ?? DEFAULT_BUDGET;
-  // the small research of a task handed over: what came in the package is quoted wherever it is shown (spec 201)
-  const tree = givenView(whole);
-  const task = opts.task && (whole.config.handover ? (tree.get<Task>(opts.task.id) ?? opts.task) : opts.task);
+  // what somebody else wrote is quoted wherever it is shown: the package of a small research, a result taken in (spec 201)
+  const tree = theirsView(whole);
+  const task = opts.task && (tree === whole ? opts.task : (tree.get<Task>(opts.task.id) ?? opts.task));
   const handed = !!whole.config.handover && !!task && isTheHanded(whole, task);
   const research = (task?.research ? tree.get<Research>(task.research) : undefined) ?? tree.list<Research>("research").find((r) => r.state === "active");
   const lang = tree.lang;
   const sections: Section[] = [];
+  // whose the quoted words of a result taken in are, said before them
+  const assembled = (all: Section[]): Brief => assemble(theirsSaid(whole, all), budget);
   const focus = research ? tree.get<Person>(research.focus) : undefined;
   // a session of strom run: nobody reads it live — what the tree's instructions say of a conversation with the user is
   // not this session's
@@ -1334,7 +1339,7 @@ export function buildBrief(
         ...lastNotes(task).map((n) => `note:  ${n.text}`),
         task.notes.length > lastNotes(task).length ? `(notes: the last ${lastNotes(task).length} of ${task.notes.length} — all: strom task show ${task.id})` : "",
         ...personAnswers(tree, task),
-        ...filesCame(task),
+        ...filesCame(tree, task),
         // a file its words name that the person put at someone (their portrait, an attachment): who it is of is
         // theirs — never asked again (spec 145 T17); one of its material says so with it below
         ...((named) => Object.keys(named.placed).filter((id) => !inputs.some((i) => i.id === id)).map((id) => named.lines.find((l) => l.startsWith(`· ${id}: `))!))(placedNamed(tree, [task.what, ...task.where, task.why, task.waitingOn])),
@@ -1349,19 +1354,19 @@ export function buildBrief(
 
     // a task of history (the experiment): its own sections, nothing of the records, the method or the queue
     const history = forHistory(task) ? historySections(tree, task, opts.shared, alone) : undefined;
-    if (history) return assemble([...sections, ...history], budget);
+    if (history) return assembled([...sections, ...history]);
     // a task of identifying places: its batch and how, nothing of the records, the method or the people's queue
     const places = placesIdentifySections(tree, task, alone, new Settings(tree.env, {}));
-    if (places) return assemble([...sections, ...places], budget);
+    if (places) return assembled([...sections, ...places]);
     // a task of the tree check (spec 091): its method, the checks and the scope, nothing of the records' work
     const auditing = auditSections(tree, task, alone);
-    if (auditing) return assemble([...sections, ...auditing], budget);
+    if (auditing) return assembled([...sections, ...auditing]);
     // a task of a list after the person's request (spec 190): its method, the request and the list, nothing of the records' work
     const listing = listSections(tree, task, alone);
-    if (listing) return assemble([...sections, ...listing], budget);
+    if (listing) return assembled([...sections, ...listing]);
     // a run of strom task review (spec 194 K2): the marked tasks and their changes, proposals only
     const reviewing = reviewRunSections(tree, task, alone);
-    if (reviewing) return assemble([...sections, ...reviewing], budget);
+    if (reviewing) return assembled([...sections, ...reviewing]);
     // what changed of its matter since it was made (spec 194 P2): a decided hypothesis, a resolved conflict, a fact proven
     const changed = changedSinceSection(tree, task);
     if (changed) sections.push(changed);
@@ -1948,9 +1953,9 @@ export function buildBrief(
     const at = sections.findIndex((x) => x.name === "task") + 1;
     const ahead = sections.filter((x) => x.name === "method" || x.name === "house");
     const rest = sections.filter((x) => !ahead.includes(x));
-    return assemble([...rest.slice(0, at), ...ahead, ...rest.slice(at)], budget);
+    return assembled([...rest.slice(0, at), ...ahead, ...rest.slice(at)]);
   }
-  return assemble(sections, budget);
+  return assembled(sections);
 }
 
 /**
@@ -2059,6 +2064,12 @@ function assemble(sections: Section[], budget: number): Brief {
   }
   const text = parts.join("\n\n") + "\n";
   return { text, sections: report, total: tokens(text), budget };
+}
+
+/** The sections with whose words are quoted in them, right after the first one; none quoted: as they are. */
+function theirsSaid(tree: Tree, all: Section[]): Section[] {
+  const text = theirsSection(tree, all.map((s) => s.text).join("\n"));
+  return text ? [all[0]!, { name: "from others", required: true, pointer: "", text }, ...all.slice(1)] : all;
 }
 
 /**

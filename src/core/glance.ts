@@ -260,7 +260,7 @@ export function glanceOf(tree: Tree, from: GlanceFrom): Glance {
       ...(str(w.run) ? { run: str(w.run)! } : {}),
     };
   });
-  const lastWorked = now.length ? undefined : tree.list<Session>("session").map((x) => x.ended ?? x.started).sort().at(-1);
+  const lastWorked = now.length ? undefined : tree.list<Session>("session").filter((x) => !x.from).map((x) => x.ended ?? x.started).sort().at(-1);
 
   const items = from.waiting.map(obj).filter((w): w is Obj => !!w);
   const waiting = items.slice(0, GLANCE_WAITING).map((w): GlanceWaiting => {

@@ -84,6 +84,7 @@ import { assertIntact, snapshot, verifyFast } from "../core/integrity.ts";
 import { guard } from "../core/guard.ts";
 import { hasErrors } from "../core/check.ts";
 import { autoTidy } from "../core/tidy.ts";
+import { sessionSaid } from "../core/theirs.ts";
 import { Tree, VERSION } from "../core/tree.ts";
 import { Stretch } from "../core/timing.ts";
 import { agentBrowser, sessionBrowser, treeBrowserConnectors } from "../core/connector.ts";
@@ -505,12 +506,12 @@ register(
     path: ["session", "list"],
     summary: "Sessions so far: task, outcome, summary, cost",
     group: "research",
-    tree: true,
+    tree: true, quotes: true,
     run(ctx) {
       const all = ctx.tree().list<Session>("session").slice().reverse();
       const cost = (s: Session) => costText(s.metrics);
       return {
-        text: all.length ? table(all.map((s) => [s.id, s.state, s.task ?? "", s.started.slice(0, 16).replace("T", " "), cost(s), truncate(s.summary ?? "", 70)])) : "no sessions yet → strom session start",
+        text: all.length ? table(all.map((s) => [s.id, s.state, s.task ?? "", s.started.slice(0, 16).replace("T", " "), cost(s), truncate([s.summary ? "" : sessionSaid(s), s.summary].filter(Boolean).join(" "), 70)])) : "no sessions yet → strom session start",
         data: { sessions: all.map(withTotal) },
       };
     },
@@ -520,7 +521,7 @@ register(
     aliases: [["session", "status"]],
     summary: "One session: task, summary, handover, metrics, diary",
     group: "research",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "session", description: "session ID (default: the open one or the last)", required: false }],
     run(ctx, { args }) {
       const tree = ctx.tree();
@@ -529,7 +530,7 @@ register(
       const m = s.metrics ?? {};
       return {
         text: lines(
-          `${s.id} ${s.state}${s.task ? ` · task ${s.task}` : ""}${s.runner ? ` · ${s.runner}` : ""}${s.agent && s.agent !== s.runner ? ` · ${s.agent}` : ""}${s.model ? ` · ${s.model}` : ""} · ${s.started.slice(0, 16).replace("T", " ")}${s.ended ? ` – ${s.ended.slice(11, 16)}` : ""}`,
+          `${s.id} ${s.state}${s.from ? ` · ${sessionSaid(s, isAgent(ctx.env) ? "en" : ctx.uiLang())}` : s.task ? ` · task ${s.task}` : ""}${s.runner ? ` · ${s.runner}` : ""}${s.agent && s.agent !== s.runner ? ` · ${s.agent}` : ""}${s.model ? ` · ${s.model}` : ""} · ${s.started.slice(0, 16).replace("T", " ")}${s.ended ? ` – ${s.ended.slice(11, 16)}` : ""}`,
           s.summary ? `summary  ${s.summary}` : undefined,
           s.next ? `next     ${s.next}` : undefined,
           Object.keys(m).length
@@ -635,7 +636,7 @@ register(
     path: ["edge"],
     summary: "Where the tree ends: above whom it does not go on, why (what the records say so far) and what comes next — what the Strom app shows on those cards",
     group: "tasks",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "person", description: "whose edge in full: ID (P0001) or name (default: every edge the research reaches)", variadic: true }],
     options: [{ name: "all", type: "boolean", description: "also the edges no direction reaches: family outside the directions, people off the tree" }],
     examples: ["strom edge", "strom edge P0001", "strom edge --all --json"],
@@ -1188,7 +1189,7 @@ function lastParkOrWake(tree: Tree, taskId: string, from: string): string | unde
  * recorded anything since its last one — a sandbox that refuses everything parks one task, never empties the queue.
  */
 function deniedParkHolds(tree: Tree): Task | undefined {
-  const ended = tree.list<Session>("session").filter((x) => x.state !== "open");
+  const ended = tree.list<Session>("session").filter((x) => x.state !== "open" && !x.from);
   for (const t of tree.list<Task>("task").filter((x) => x.state === "parked" && x.parkedFor === "denied")) {
     const since = ended.filter((x) => x.task === t.id).reduce((at, x) => ((x.ended ?? x.updated) > at ? (x.ended ?? x.updated) : at), "");
     if (!ended.some((x) => (x.ended ?? x.updated) > since && sessionWrites(tree, x.id) > 0)) return t;

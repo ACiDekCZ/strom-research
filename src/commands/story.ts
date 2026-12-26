@@ -253,7 +253,7 @@ register(
     path: ["story", "list"],
     summary: "The stories written: whose, approved or a draft, a new version waiting for the user",
     group: "people",
-    tree: true,
+    tree: true, quotes: true,
     options: [{ name: "draft", type: "boolean", description: "only those waiting for the user: drafts and new versions of approved ones" }],
     examples: ["strom story list", "strom story list --draft"],
     run(ctx, { opts }) {
@@ -292,7 +292,7 @@ register(
     path: ["story", "show"],
     summary: "The story of a person, a couple or a house, with the facts it rests on and the sources under each (title, address)",
     group: "people",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "who", description: WHO, required: true }],
     options: [{ name: "history", type: "boolean", description: "the stories taken off or written over (spec 195), numbered for strom story restore" }],
     run(ctx, { args, opts }) {

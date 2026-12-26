@@ -2905,7 +2905,7 @@ register(
     path: ["media", "list"],
     summary: "Registered images (of one record set, a range of images)",
     group: "sources",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "recordset", description: "only this record set — the same as --recordset (B0001, or B0001:90-120 with the images)" }],
     options: [
       { name: "recordset", type: "string", value: "<B…>", description: "only this record set" },
@@ -2952,7 +2952,7 @@ register(
     path: ["media", "show"],
     summary: "One image: where it is from, its page, the sources on it",
     group: "sources",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "image", description: "M0012 or B0001:57", required: true }],
     run(ctx, { args, opts }) {
       const tree = ctx.tree();

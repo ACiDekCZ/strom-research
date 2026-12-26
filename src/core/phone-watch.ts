@@ -316,7 +316,7 @@ export function overviewAndWaits(root: string, env: Env, opened?: { tree: Tree; 
       };
     });
     const sessions = tree.list<Session>("session");
-    const last = sessions.map((s) => s.ended ?? s.started).sort().at(-1);
+    const last = sessions.filter((s) => !s.from).map((s) => s.ended ?? s.started).sort().at(-1);
     waits = waitingOf(tree, env, all);
     const items = waits.slice(0, WAITING_SHOWN).map((w) => waitingLine(tree, w));
     const lines = phoneLines(tree, all);

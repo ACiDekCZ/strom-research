@@ -15,6 +15,7 @@ import { insideProgram } from "../core/self.ts";
 import { Cancelled, InputEnded, NeedsConsentError, NeedsInputError, StromError, UsageError } from "../core/errors.ts";
 import { migrate } from "../core/migrate.ts";
 import { Tree, VERSION, findTreeUpwards, isTreeDir, knownTreesIn } from "../core/tree.ts";
+import { theirsView } from "../core/theirs.ts";
 import { otherVersionsAtWork } from "../core/workers.ts";
 import { SCHEMA_VERSION, type AnyRecord, type AppClient, type Task, type TreeConfig } from "../core/model.ts";
 import { recordBeforeTask } from "../core/taskchanges.ts";
@@ -809,6 +810,11 @@ export class Context {
     if (this.cwd === this.startedIn || isTreeDir(this.cwd)) return;
     const current = this.settings.config.currentTree;
     this.follow(current && isTreeDir(current) ? current : this.startedIn);
+  }
+
+  /** From now on this command reads the words of somebody else quoted (CommandDef.quotes); it writes nothing. */
+  quoteTheirs(): void {
+    this.opened = theirsView(this.tree(), isAgent(this.env) ? "en" : this.uiLang());
   }
 
   /** The research this command opened, if it did (where an error happened, said in its words). */

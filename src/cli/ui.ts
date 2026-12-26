@@ -2030,6 +2030,8 @@ export const UI = {
   "ui.recent.stories": "Stories written:",
   "ui.recent.tune": "Reading of scans, set by strom itself:",
   "ui.recent.archives": "Archives:",
+  "ui.theirs.session": "from {name} ({task})",
+  "ui.theirs.words": "from {name}",
   "ui.recent.sessions": "What the agent did:",
   "ui.recent.more": "… and {n} more",
   "ui.recent.morechanges": "(and {n, plural, one {# more change} other {# more changes}})",
