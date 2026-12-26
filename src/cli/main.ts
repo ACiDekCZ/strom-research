@@ -168,7 +168,7 @@ function fullAt(file: string | undefined, root: string | undefined): string {
   return root ?? process.cwd();
 }
 
-function printError(io: IO, json: boolean, err: unknown, debug: boolean, lang: string | undefined, env: Env, folder?: string): number {
+function printError(io: IO, json: boolean, err: unknown, debug: boolean, lang: string | undefined, env: Env, folder?: string, quoted: (text: string) => string = (text) => text): number {
   const agent = isAgent(env) && env;
   // no room on the disk, whatever met it (a write of strom's, git, a lock): said one way, the research's folder named,
   // never strom's inner file (found on Mac: "the disk is full: …/.strom/tree.lock.….tmp" in English in a Czech research)
@@ -180,9 +180,11 @@ function printError(io: IO, json: boolean, err: unknown, debug: boolean, lang: s
     else if (e instanceof Cancelled) io.stderr(`${lang ? ui(lang, "ui.cancelled") : e.message}\n`); // the person's Ctrl-C: no error
     else {
       const said = inLanguage(e, lang);
+      said.message = quoted(said.message);
+      if (said.hint) said.hint = quoted(said.hint);
       io.stderr(`${said.prefix ?? "error"}: ${said.message}\n`);
       const cands = (e.details as { candidates?: { label: string }[] } | undefined)?.candidates;
-      if (cands) for (const c of cands) io.stderr(`  ${c.label}\n`);
+      if (cands) for (const c of cands) io.stderr(`  ${quoted(c.label)}\n`);
       if (said.hint) for (const h of said.hint.split("\n")) io.stderr(`→ ${h}\n`);
       if (e.usage) io.stderr(`${e.usage}\n`);
       if (debug && (err as Error).stack) io.stderr((err as Error).stack + "\n");
@@ -752,6 +754,7 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
       result.text = result.text?.trim() ? `${result.text.replace(/\n+$/, "")}\n\n${said}` : said;
       if (result.data && typeof result.data === "object" && !Array.isArray(result.data)) result.data = { ...(result.data as object), dryRun: true };
     }
+    if (def.writes && !ctx.json && result.text) result.text = ctx.saidAgain(result.text, args);
     print(io, ctx, result);
     // the menu said it when it was first shown
     if (timingOn() && command !== "menu") io.stderr(`${timingSaid(isAgent(env) ? "en" : ctx.uiLang())}\n`);
@@ -777,7 +780,7 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
     if (said instanceof UsageError && !said.usage && called?.path.length && callMistake(said, called)) said.usage = usageOf(called, own);
     // the usage is the agent's (or a program's): a person reads the error and its hint in their language, no English
     if (said instanceof StromError && said.usage && !json && !isAgent(env)) said.usage = undefined;
-    const code = printError(io, json, said, debug, lang, env, ran?.openedRoot());
+    const code = printError(io, json, said, debug, lang, env, ran?.openedRoot(), (text) => ran?.saidAgain(text, argv) ?? text);
     // (never from strom ask itself: it is the help offered)
     if (!json && lang && !backgroundOf(env) && !isAgent(env) && called?.path.join(" ") !== "ask") offerHelp(io, said, lang, ran);
     remind(io, ran, command, Date.now() - startedAt);

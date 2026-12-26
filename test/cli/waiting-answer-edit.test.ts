@@ -79,7 +79,7 @@ test("answered.text: at most 200 characters as people see them, NFC, cut at a wh
   for (let i = 0; i < 300; i++) cases.push(Array.from({ length: 150 + rnd(120) }, () => pieces[rnd(pieces.length)]!).join(""));
   for (const whole of cases) {
     const t = { id: "T0001", type: "task", state: "open", answers: [{ by: "person", asked: "x", answer: whole.slice(0, 500), whole, at: "2026-12-13T10:00:00.000Z" }] } as unknown as Task;
-    const a = answeredOf({} as Tree, t, new Map())!;
+    const a = answeredOf({ config: {} } as Tree, t, new Map())!;
     const nfc = whole.normalize("NFC");
     assert.equal(a.text, a.text.normalize("NFC"));
     assert.ok(graphemes(a.text).length <= ANSWERED_TEXT_MAX, `${graphemes(a.text).length} graphemes`);
@@ -97,11 +97,11 @@ test("answered.text: at most 200 characters as people see them, NFC, cut at a wh
   // a check of a site, no words, a task taken up by a session since: nothing answered
   const at = "2026-12-13T10:00:00.000Z";
   const base = { id: "T0002", type: "task", state: "open" } as unknown as Task;
-  assert.equal(answeredOf({} as Tree, { ...base, answers: [{ by: "person", asked: "x", check: "works", at }] } as Task, new Map()), undefined);
-  assert.equal(answeredOf({} as Tree, { ...base, answers: [{ by: "person", asked: "x", answer: " ", at }] } as Task, new Map()), undefined);
-  assert.equal(answeredOf({} as Tree, { ...base, answers: [{ by: "person", asked: "x", answer: "Lhota", at }] } as Task, new Map([["T0002", { id: "N0001", started: at }]])), undefined);
-  assert.equal(answeredOf({} as Tree, { ...base, state: "waiting", answers: [{ by: "person", asked: "x", answer: "Lhota", at }] } as Task, new Map()), undefined);
-  assert.equal(answeredOf({} as Tree, { ...base, answers: [{ by: "person", asked: "x", answer: "Lhota", at }] } as Task, new Map([["T0002", { id: "N0001", started: "2026-12-13T09:00:00.000Z" }]]))?.text, "Lhota");
+  assert.equal(answeredOf({ config: {} } as Tree, { ...base, answers: [{ by: "person", asked: "x", check: "works", at }] } as Task, new Map()), undefined);
+  assert.equal(answeredOf({ config: {} } as Tree, { ...base, answers: [{ by: "person", asked: "x", answer: " ", at }] } as Task, new Map()), undefined);
+  assert.equal(answeredOf({ config: {} } as Tree, { ...base, answers: [{ by: "person", asked: "x", answer: "Lhota", at }] } as Task, new Map([["T0002", { id: "N0001", started: at }]])), undefined);
+  assert.equal(answeredOf({ config: {} } as Tree, { ...base, state: "waiting", answers: [{ by: "person", asked: "x", answer: "Lhota", at }] } as Task, new Map()), undefined);
+  assert.equal(answeredOf({ config: {} } as Tree, { ...base, answers: [{ by: "person", asked: "x", answer: "Lhota", at }] } as Task, new Map([["T0002", { id: "N0001", started: "2026-12-13T09:00:00.000Z" }]]))?.text, "Lhota");
 });
 
 test("strom task answer: first in the queue once answered, answered in show and list, set right, taken back as the wait was (a letter sent: its day); refused: changed since, taken by a session, no wait kept, an agent", opts, async () => {

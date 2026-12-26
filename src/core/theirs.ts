@@ -17,8 +17,8 @@ import { ui } from "../cli/ui.ts";
 import { StromError } from "./errors.ts";
 import { oneLine, quoteInline, quoteLines } from "./foreign.ts";
 import { FIELDS, type Rule, type Table } from "./handfields.ts";
-import { TASK_PACK_IDS_FROM, type AnyRecord, type RecordType, type Session, type Task } from "./model.ts";
-import { clipText } from "./text.ts";
+import { RECORD_TYPES, TASK_PACK_IDS_FROM, type AnyRecord, type Family, type Person, type Place, type RecordType, type Session, type Task } from "./model.ts";
+import { clipText, foldText } from "./text.ts";
 import type { Tree } from "./tree.ts";
 
 type Obj = Record<string, unknown>;
@@ -97,6 +97,8 @@ export interface Theirs {
   of(id: string): Whose | undefined;
   /** Whose the words are, in this record. */
   words(id: string, text: string): Whose | undefined;
+  /** The records known to hold some (a note of theirs at a record of here tells of itself only in the record). */
+  records: Set<string>;
 }
 
 /** What somebody else wrote into this research; undefined: nobody did. */
@@ -119,7 +121,11 @@ export function theirsOf(tree: Tree): Theirs | undefined {
     for (const seen = new Set<string>(); into?.mergedInto && !seen.has(into.id); into = tree.get<AnyRecord>(into.mergedInto)) seen.add(into.id);
     if (into && !ids.has(into.id)) for (const text of quotable(r)) words.set(wordsKey(into.id, text), who);
   }
-  return { of: (id) => ids.get(id), words: (id, text) => (words.size ? words.get(wordsKey(id, text)) : undefined) };
+  return {
+    of: (id) => ids.get(id),
+    words: (id, text) => (words.size ? words.get(wordsKey(id, text)) : undefined),
+    records: new Set([...[...ids.keys()].filter((id) => !/^E\d/u.test(id)), ...[...words.keys()].map((k) => k.split(":")[0]!)]),
+  };
 }
 
 /** A record of this research with the words of somebody else quoted; the same one when it holds none. */
@@ -255,4 +261,98 @@ export function sessionSaid(s: Session | undefined, lang = "en"): string | undef
 /** Who wrote something (`by`), as it is said: the taking in of a result by whose it is, anything else as it is. */
 export function bySomebody(tree: Tree, by: string, lang = "en"): string {
   return (/^N\d/u.test(by) ? sessionSaid(tree.get<Session>(by), lang) : undefined) ?? by;
+}
+
+/** Places as the queue of them writes them (a fact's place, a record's name): somebody else's that reads like none quoted. */
+export function placeForms(tree: Tree, lang = "en"): (form: string) => string {
+  const view = theirsView(tree, lang);
+  const said = new Map<string, string>();
+  const add = (was: string | undefined, as: string | undefined): void => {
+    if (was && as && as !== was) said.set(foldText(was.trim()), as);
+  };
+  if (view !== tree) {
+    for (const type of ["person", "family"] as const)
+      for (const r of tree.list<Person | Family>(type)) {
+        const shownAs = view.get<Person | Family>(r.id)?.events;
+        r.events.forEach((e, i) => add(e.place, shownAs?.[i]?.place));
+      }
+    for (const r of tree.list<Place>("place")) {
+      const shownAs = view.get<Place>(r.id)?.names;
+      r.names.forEach((n, i) => add(n.name, shownAs?.[i]?.name));
+    }
+  }
+  return (form) => said.get(foldText(form.trim())) ?? form;
+}
+
+/** A line that ends, or a character that moves the cursor. */
+const BREAK = /[\p{Zl}\p{Zp}\p{Cc}]/u;
+
+/** A text without its spaces, line ends (/ where a line ended), and characters nobody sees — a message may have changed them — and where each character stands. */
+function bare(text: string): { text: string; at: number[] } {
+  const at: number[] = [];
+  let out = "";
+  for (let i = 0; i < text.length; i++)
+    if (!/[\s/\p{Zl}\p{Zp}\p{Cc}\p{Cf}]/u.test(text[i]!)) {
+      out += text[i];
+      at.push(i);
+    }
+  return { text: out, at };
+}
+
+/** Whether what stands here is within a quotation of strom's already: “…” on its line („…“ of a language is none), or a line after >. */
+function inQuotes(text: string, at: number): boolean {
+  const line = text.slice(0, at).split("\n").at(-1)!;
+  if (/^\s*> /u.test(line)) return true;
+  let open = "";
+  for (const c of line) {
+    if (c === "„") open = "„";
+    else if (c === "“") open = open === "„" ? "" : "“";
+    else if (c === "”") open = "";
+  }
+  return open === "“";
+}
+
+/** Shorter words are a value rather than a text: a line that says them is left alone. */
+const SAID_FROM = 12;
+
+/**
+ * What a writing command or an error says, with the words of somebody else it repeats quoted (a fact there is already,
+ * a name to choose from, a title in a question): such a line is put together from the records themselves, not from the
+ * view. Looked for in the records of theirs and in those the line names (`more`: those of the command). Words quoted
+ * already stay.
+ */
+export function saidAgain(tree: Tree, text: string, more: readonly string[] = [], lang = "en"): string {
+  const small = !!tree.config.handover;
+  const theirs = small ? undefined : theirsOf(tree);
+  if (!text || (!small && !theirs)) return text;
+  const view = theirsView(tree, lang);
+  const ids = new Set(theirs?.records);
+  for (const x of [text, ...more]) for (const m of x.matchAll(/(?<![\p{L}\p{N}])\p{Lu}\d{4,}(?!\p{N})/gu)) ids.add(m[0]);
+  const records = small ? (Object.keys(RECORD_TYPES) as RecordType[]).flatMap((type) => tree.list(type)) : [...ids].flatMap((id) => (/^E\d/u.test(id) ? [] : (tree.get<AnyRecord>(id) ?? [])));
+  const pairs = new Map<string, { was: string; as: string }>();
+  const walk = (was: unknown, as: unknown): void => {
+    if (typeof was === "string") {
+      if (typeof as !== "string" || as === was) return;
+      for (const v of [was, oneLine(was)]) if (bare(v).text.length >= SAID_FROM) pairs.set(bare(v).text, { was, as });
+    } else if (was && as && typeof was === "object") for (const [k, x] of Object.entries(was)) walk(x, (as as Obj)[k]);
+  };
+  for (const r of records) walk(r, view.get(r.id));
+  let out = text;
+  for (const [key, { was, as }] of [...pairs].sort((a, b) => b[0].length - a[0].length)) {
+    const head = key.slice(0, 24);
+    let now = bare(out);
+    for (let at = now.text.indexOf(head); at >= 0; ) {
+      let n = head.length;
+      while (n < key.length && now.text[at + n] === key[n]) n++;
+      const [from, to] = [now.at[at]!, now.at[at + n - 1]! + 1];
+      const piece = out.slice(from, to);
+      const said = !BREAK.test(piece) && inQuotes(out, from) ? piece : pieceSaid(piece, `${was} `, as);
+      const rest = out.length - to;
+      out = out.slice(0, from) + said + out.slice(to);
+      now = bare(out);
+      const next = now.at.findIndex((x) => x >= out.length - rest);
+      at = next < 0 ? -1 : now.text.indexOf(head, next);
+    }
+  }
+  return out;
 }

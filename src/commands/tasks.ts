@@ -66,6 +66,7 @@ import { viaDevice } from "../core/devicevia.ts";
 import { currentSession } from "../core/session.ts";
 import { siteAskedSince, webDomain } from "../core/metrics.ts";
 import { permissionWait } from "../core/archivewait.ts";
+import { oneLine } from "../core/foreign.ts";
 import type { Repository } from "../core/model.ts";
 import { REGIONS_ORIGIN, WAIT_KINDS } from "../core/model.ts";
 import { placedNamed } from "../core/material.ts";
@@ -2441,7 +2442,7 @@ register(
         const t = tree.get<Task>(a.task)!;
         if (!a.findings.length) return [`${a.task} ${t.state === "waiting" ? "its wait is as strom needs it" : `does not wait (${t.state})`}${a.fixed ? ` — fixed by the audit (strom task audit ${a.task} --unfix undoes it)` : ""}`];
         return [
-          `${a.task}${a.kept ? ` kept as it is by ${a.kept.by}` : ""} — ${a.findings.map((f) => f.kind + (f.books?.length ? ` ${f.books.join(", ")}` : "") + (f.unknown?.length ? ` "${f.unknown.map((u) => truncate(u, 50)).join('", "')}"` : "")).join("; ")}`,
+          `${a.task}${a.kept ? ` kept as it is by ${a.kept.by}` : ""} — ${a.findings.map((f) => f.kind + (f.books?.length ? ` ${f.books.join(", ")}` : "") + (f.unknown?.length ? ` "${f.unknown.map((u) => truncate(oneLine(u).replaceAll('"', "'"), 50)).join('", "')}"` : "")).join("; ")}`,
           a.fix.changes.length ? `  fix (${a.fix.can}${a.fix.left.length ? `, leaves ${a.fix.left.join(", ")}` : ""}): ${changesSaid(a.fix).join("; ")} — strom task audit ${a.task} --fix` : `  no fix by strom: the agent writes it`,
           ...waitCommands(tree, t, a.parts).map((c) => `  by hand: ${c}`),
         ];

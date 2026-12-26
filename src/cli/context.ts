@@ -15,7 +15,7 @@ import { insideProgram } from "../core/self.ts";
 import { Cancelled, InputEnded, NeedsConsentError, NeedsInputError, StromError, UsageError } from "../core/errors.ts";
 import { migrate } from "../core/migrate.ts";
 import { Tree, VERSION, findTreeUpwards, isTreeDir, knownTreesIn } from "../core/tree.ts";
-import { theirsView } from "../core/theirs.ts";
+import { saidAgain, theirsView } from "../core/theirs.ts";
 import { otherVersionsAtWork } from "../core/workers.ts";
 import { SCHEMA_VERSION, type AnyRecord, type AppClient, type Task, type TreeConfig } from "../core/model.ts";
 import { recordBeforeTask } from "../core/taskchanges.ts";
@@ -815,6 +815,19 @@ export class Context {
   /** From now on this command reads the words of somebody else quoted (CommandDef.quotes); it writes nothing. */
   quoteTheirs(): void {
     this.opened = theirsView(this.tree(), isAgent(this.env) ? "en" : this.uiLang());
+    this.quoted = true;
+  }
+
+  private quoted = false;
+
+  /** The words of somebody else that a writing command or an error repeats, quoted (core/theirs.ts). */
+  saidAgain(text: string, typed: readonly string[] = []): string {
+    if (!this.opened || this.quoted) return text;
+    try {
+      return saidAgain(this.opened, text, typed, isAgent(this.env) ? "en" : this.uiLang());
+    } catch {
+      return text; // a research that cannot be read says why, never that this failed
+    }
   }
 
   /** The research this command opened, if it did (where an error happened, said in its words). */
