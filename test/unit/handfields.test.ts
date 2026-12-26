@@ -432,6 +432,10 @@ test("a file: its name when it names nobody living, its place by its content; on
   assert.deepEqual(outgoing({ ...i, persons: ["P0050"] }, "other", LIVING), { living: ["P0050"] });
   const m: Media = { ...base("M0001"), type: "media", sha, file: "media/ab/ab/jitka.jpg", mime: "image/jpeg", size: 9, from: "jitka-lhotakova.jpg", url: "https://archiv.example.org/i?token=x", notes: [] };
   assert.deepEqual(sent(m), { ...base("M0001"), type: "media", sha, file: `media/ab/ab/${sha}.jpg`, mime: "image/jpeg", size: 9, url: "https://archiv.example.org/i", notes: [] });
+  // a page of the web and a program go without their ending; an address that opens as no page does not go
+  for (const [name, ext] of [["x.html", ""], ["x.command", ""], ["x.PDF", ".pdf"]] as const) assert.equal(sent({ ...m, file: `media/ab/ab/${name}` }).file, `media/ab/ab/${sha}${ext}`);
+  for (const url of ["javascript:alert(1)", " data:text/html,x", "mailto:jana@example.org", "file:///x"]) assert.equal(sent({ ...m, url }).url, undefined, url);
+  assert.equal(sent({ ...m, url: "archiv.example.org:8080/i" }).url, "archiv.example.org:8080/i");
 });
 
 test("what is taken back or merged goes to nobody; a research goes by its number; an unknown field never", () => {

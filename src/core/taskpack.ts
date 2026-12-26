@@ -44,7 +44,7 @@ import { readFileRetrying, removeRetrying, renameRetrying, stringifyCanonical } 
 import { cutTask, type CutFile, type TaskCut } from "./taskcut.ts";
 import { leftovers, sentences, textsOf, type Leftovers, type OutText } from "./tasktexts.ts";
 import { VERSION, type Tree } from "./tree.ts";
-import { ZipWriter } from "./zip.ts";
+import { ZipWriter, type ZipLimits } from "./zip.ts";
 
 export const TASK_PACK_KIND = "strom-task-pack";
 export const TASK_PACK_MANIFEST = "strom-task.json";
@@ -115,9 +115,11 @@ export interface TaskPack {
   over?: { what: keyof typeof TASK_PACK_LIMITS; is: number; max: number };
 }
 
+/** What of a package a program of the system may unpack or pack anew: never more than this of its list, never packed so small. */
+export const TASK_PACK_ZIP: ZipLimits = { files: TASK_PACK_LIMITS.files, total: TASK_PACK_LIMITS.total, list: 4 * MB, name: TASK_PACK_LIMITS.name, ratio: 200 };
+
 const sha256 = (data: string | Buffer): string => crypto.createHash("sha256").update(data).digest("hex");
-const EXT = /^\.[a-z0-9]{1,5}$/u;
-const mediaName = (f: Pick<CutFile, "sha" | "ext">): string => `media/${f.sha}${EXT.test(f.ext) ? f.ext : ""}`;
+const mediaName = (f: Pick<CutFile, "sha" | "ext">): string => `media/${f.sha}${f.ext}`;
 
 /** What of the research goes with a task, as it goes: read only. */
 export function packTask(tree: Tree, taskId: string, o: PackOptions): TaskPack {
@@ -127,7 +129,7 @@ export function packTask(tree: Tree, taskId: string, o: PackOptions): TaskPack {
     if (f.sha) continue;
     f.sha = sha256(readFileRetrying(f.file));
     const r = cut.records.find((x) => x.id === f.id) as Input | undefined;
-    if (r) Object.assign(r, { sha: f.sha, file: `media:media/${f.sha.slice(0, 2)}/${f.sha.slice(2, 4)}/${f.sha}${EXT.test(f.ext) ? f.ext : ""}` });
+    if (r) Object.assign(r, { sha: f.sha, file: `media:media/${f.sha.slice(0, 2)}/${f.sha.slice(2, 4)}/${f.sha}${f.ext}` });
   }
   const records = stringifyCanonical(cut.records);
   const texts = textsOf(cut.records);

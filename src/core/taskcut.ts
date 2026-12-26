@@ -20,7 +20,7 @@ import type {
 import { typeOfId, type Tree } from "./tree.ts";
 import { UsageError } from "./errors.ts";
 import { idOrder } from "./idorder.ts";
-import { FIELDS, OFF, citedBy, livingIn, outgoing, type Audience, type Living, type Rule, type Table } from "./handfields.ts";
+import { FIELDS, OFF, citedBy, ending, livingIn, outgoing, type Audience, type Living, type Rule, type Table } from "./handfields.ts";
 import { hypothesisPeople } from "./directions.ts";
 import { birthEvent, deathEvent, displayName, familiesAsChild, familiesAsPartner, primaryName, sameSurname } from "./people.ts";
 import { booksOfTask, liveBook } from "./books.ts";
@@ -464,7 +464,7 @@ export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
     const stays = unwanted.has(r.id) ? { why: "without" as const } : wanted.has(r.id) ? undefined : why;
     if (stays) return void left.set(r.id, { id: r.id, bytes: st.size, ...stays });
     const sha = r.sha ?? "";
-    taken.set(r.id, { id: r.id, file: at, sha, ext: path.extname(at).toLowerCase(), bytes: st.size, mime: r.mime ?? "application/octet-stream", of: [of] });
+    taken.set(r.id, { id: r.id, file: at, sha, ext: ending(at), bytes: st.size, mime: r.mime ?? "application/octet-stream", of: [of] });
   };
   for (const { id } of outOf<Source>("source")) {
     const s = tree.get<Source>(id)!;
@@ -496,7 +496,7 @@ export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
     if (r?.type !== "media" && r?.type !== "input") throw new UsageError(`no image or material ${id}`, { hint: `what stays here is in the preview: strom task hand ${t.id} --to <name>`, code: "task.hand-with", params: { task: t.id, id } });
     if (!taken.has(r.id)) file(r, t.id);
     // a material about a living person alone goes on the person's word, what is written of it does not
-    if (r.type === "input" && !out.has(r.id) && taken.has(r.id)) out.set(r.id, { id: r.id, type: "input", created: r.created, updated: r.updated, name: `${r.id}${path.extname(r.name).toLowerCase()}`, kind: r.kind, state: "processed", ...(r.sha ? { sha: r.sha } : {}), ...(r.mime ? { mime: r.mime } : {}), ...(r.size !== undefined ? { size: r.size } : {}), notes: [] } as Input);
+    if (r.type === "input" && !out.has(r.id) && taken.has(r.id)) out.set(r.id, { id: r.id, type: "input", created: r.created, updated: r.updated, name: `${r.id}${ending(r.name)}`, kind: r.kind, state: "processed", ...(r.sha ? { sha: r.sha } : {}), ...(r.mime ? { mime: r.mime } : {}), ...(r.size !== undefined ? { size: r.size } : {}), notes: [] } as Input);
   }
   for (const f of taken.values()) {
     const r = tree.get<Media | Input>(f.id)!;
@@ -595,7 +595,7 @@ const FOREIGN = new Set(["id", "refs", "fetched", "sha", "callNumber", "retracte
 const NEEDED = new Set(["media", "input"]);
 
 /** A record without its links to records that do not go; an item that is nothing without one goes with it. */
-function within(r: AnyRecord, out: ReadonlyMap<string, AnyRecord>, nameOf: (id: string) => string | undefined): AnyRecord {
+export function within(r: AnyRecord, out: ReadonlyMap<string, AnyRecord>, nameOf: (id: string) => string | undefined): AnyRecord {
   const outside = (v: unknown): v is string => typeof v === "string" && ID.test(v) && typeOfId(v) !== undefined && !out.has(v);
   const walk = (v: unknown, rule: Rule | Table | undefined, key: string): unknown => {
     const text = typeof rule === "string" && "TWNU".includes(rule);

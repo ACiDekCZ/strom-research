@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { StromError } from "./errors.ts";
+import { retryingHeld } from "./json.ts";
 
 const LOCAL = 0x04034b50;
 const CENTRAL = 0x02014b50;
@@ -192,9 +193,63 @@ export function zipName(raw: Buffer): string {
   return marks(b) < marks(a) ? b : a;
 }
 
-/** The entries of a ZIP file (what a system's own "compress" makes too). Unsafe names: BadZip. */
-export function readZip(file: string): ZipEntry[] {
-  const fd = fs.openSync(file, "r");
+/** The most a ZIP from somebody else may hold, checked on its list before anything of it is unpacked. */
+export interface ZipLimits {
+  files: number;
+  /** The bytes of all its files unpacked, and of its list. */
+  total: number;
+  list: number;
+  /** Characters of a name. */
+  name: number;
+  /** How many times smaller a file of over a megabyte may be packed. */
+  ratio: number;
+}
+
+/** What a ZIP over the limits is over, by the name of the limit; `name`: the file it is about. */
+export class ZipOver extends BadZip {
+  readonly what: keyof ZipLimits | "twice" | "link" | "packed";
+  readonly entry: string | undefined;
+  constructor(what: ZipOver["what"], message: string, entry?: string) {
+    super(message);
+    this.what = what;
+    this.entry = entry;
+  }
+}
+
+/** Opened again for a while on Windows when another program (an antivirus just after a download) holds it. */
+const openToRead = (file: string): number => retryingHeld(file, process.platform, () => fs.openSync(file, "r"));
+
+/**
+ * Whether the list of a ZIP keeps the limits: no name twice (a disk that takes Lhota and lhota for one, a file and a
+ * folder of one name), no link, and no two files over the same bytes (430 names over one body make 4 GB of 32 kB).
+ */
+function withinLimits(entries: readonly ZipEntry[], size: number, max: ZipLimits): void {
+  const seen = new Map<string, boolean>();
+  let total = 0;
+  let packed = 0;
+  for (const e of entries) {
+    if (e.link) throw new ZipOver("link", `${e.name} is a link`, e.name);
+    if ([...e.name].length > max.name) throw new ZipOver("name", `a name longer than ${max.name} characters: ${e.name.slice(0, 60)}…`, `${e.name.slice(0, 60)}…`);
+    if (e.size > 1024 * 1024 && e.size > max.ratio * Math.max(1, e.csize)) throw new ZipOver("ratio", `${e.name} is packed more than ${max.ratio} times smaller`, e.name);
+    total += e.size;
+    packed += e.csize;
+    const key = e.name.normalize("NFC").toLowerCase().replace(/\/$/u, "");
+    if (seen.has(key)) throw new ZipOver("twice", `${e.name} is in it twice`, e.name);
+    seen.set(key, e.dir);
+  }
+  for (const key of seen.keys())
+    for (let at = key.lastIndexOf("/"); at > 0; at = key.lastIndexOf("/", at - 1))
+      if (seen.get(key.slice(0, at)) === false) throw new ZipOver("twice", `${key.slice(0, at)} is both a file and a folder in it`, key.slice(0, at));
+  if (total > max.total) throw new ZipOver("total", `${total} bytes unpacked, at most ${max.total}`);
+  if (packed > size) throw new ZipOver("packed", "its files say they are longer than the ZIP itself");
+}
+
+/**
+ * The entries of a ZIP file (what a system's own "compress" makes too). Unsafe names: BadZip. With `max` (a ZIP from
+ * somebody else) one over any of the limits is refused too: ZipOver.
+ */
+export function readZip(file: string, max?: ZipLimits): ZipEntry[] {
+  const fd = openToRead(file);
   try {
     const size = fs.fstatSync(fd).size;
     const tail = Buffer.alloc(Math.min(size, 22 + 0xffff));
@@ -210,12 +265,16 @@ export function readZip(file: string): ZipEntry[] {
     const cdSize = tail.readUInt32LE(at + 12);
     const cdStart = tail.readUInt32LE(at + 16);
     if (cdStart === MAX || count === 0xffff) throw new BadZip("a ZIP64 file (over 4 GB) — unpack it with the system and give the folder");
+    // what it says of itself is never believed over the file's own size: no memory is taken for a list it cannot hold
+    if (cdStart + cdSize > size) throw new BadZip("a damaged ZIP file");
+    if (max && count > max.files) throw new ZipOver("files", `${count} files, at most ${max.files}`);
+    if (max && cdSize > max.list) throw new ZipOver("list", `its list is ${cdSize} bytes, at most ${max.list}`);
     const cd = Buffer.alloc(cdSize);
     fs.readSync(fd, cd, 0, cdSize, cdStart);
     const out: ZipEntry[] = [];
     let p = 0;
     for (let i = 0; i < count; i++) {
-      if (cd.readUInt32LE(p) !== CENTRAL) throw new BadZip("a damaged ZIP file");
+      if (p + 46 > cdSize || cd.readUInt32LE(p) !== CENTRAL) throw new BadZip("a damaged ZIP file");
       const flags = cd.readUInt16LE(p + 8);
       const nameLen = cd.readUInt16LE(p + 28);
       const extraLen = cd.readUInt16LE(p + 30);
@@ -237,6 +296,7 @@ export function readZip(file: string): ZipEntry[] {
       });
       p += 46 + nameLen + extraLen + commentLen;
     }
+    if (max) withinLimits(out, size, max);
     return out;
   } finally {
     fs.closeSync(fd);
@@ -245,12 +305,13 @@ export function readZip(file: string): ZipEntry[] {
 
 /** The content of one entry, its checksum checked. */
 export function readEntry(file: string, e: ZipEntry): Buffer {
-  const fd = fs.openSync(file, "r");
+  const fd = openToRead(file);
   try {
     const h = Buffer.alloc(30);
     fs.readSync(fd, h, 0, 30, e.offset);
     if (h.readUInt32LE(0) !== LOCAL) throw new BadZip(`a damaged ZIP file (${e.name})`);
     const start = e.offset + 30 + h.readUInt16LE(26) + h.readUInt16LE(28);
+    if (start + e.csize > fs.fstatSync(fd).size) throw new BadZip(`${e.name} is damaged in the ZIP file`);
     const body = Buffer.alloc(e.csize);
     fs.readSync(fd, body, 0, e.csize, start);
     // never more than it says it holds (a ZIP bomb's lying size stops here)

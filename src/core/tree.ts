@@ -235,7 +235,7 @@ interface FactIndex {
 }
 
 /** The numbers of a record's facts (a person's or a family's; none of any other). */
-const factIds = (r: AnyRecord | undefined): string[] => (r?.type === "person" || r?.type === "family" ? ((r as { events?: { id: string }[] }).events ?? []).map((e) => e.id) : []);
+export const factIds = (r: AnyRecord | undefined): string[] => (r?.type === "person" || r?.type === "family" ? ((r as { events?: { id: string }[] }).events ?? []).map((e) => e.id) : []);
 
 const FACT_NUMBER = /^E(\d+)$/u;
 

@@ -29,6 +29,7 @@ import type {
   Story, Task, TreeConfig, ValueOrigin, VariantLink,
 } from "./model.ts";
 import { AUTOMATION, INSTRUCTION_ORIGIN } from "./model.ts";
+import { HANDED_EXT } from "./media.ts";
 import { foldWord, wordsOf } from "./nameforms.ts";
 import { addPartners, livingTextScrub, markNicknames, type NamedPerson, type TextName, type TextScrub } from "../gedcom/livingtexts.ts";
 
@@ -330,6 +331,8 @@ function togetherOf(p: NamedPerson): string[] {
 const LEFT_OUT = "[…]";
 
 const ADDRESS = /(?:https?|ftp|file|strom[a-z+.-]*):\/\/[^\s<>"„“”]+/giu;
+/** What opens as anything but a page: javascript:, data:, mailto: (host:8080 is none of them). */
+const NO_PAGE = /^\s*(?!https?:|ftp:)[a-z][a-z\d+-]*:(?!\d)/iu;
 const THIS_NETWORK = /^[a-z][a-z+.-]*:\/\/(?:localhost|127(?:\.\d+){3}|0\.0\.0\.0|\[[0-9a-f:]*\]|10(?:\.\d+){3}|192\.168(?:\.\d+){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d+){2}|169\.254(?:\.\d+){2}|[^/?#:]+\.(?:local|lan))(?=[:/?#]|$)/iu;
 /** The parameters of an address that sign someone in (compared without case, - and _). */
 const SIGNS_IN = /^(?:(?:j|php|asp|aspnet)?sess(?:ion)?(?:id|key|token)?|aspsessionid.*|sid|cfid|cftoken|(?:access|id|refresh|auth|csrf|xsrf)?token|auth|authorization|apikey|secret|password|passwd|pwd|pass|login|user(?:name|id)?|e?mail|ticket|jwt|sig|signature|xamz.*)$/iu;
@@ -422,8 +425,11 @@ function storedAt(file: unknown, owner: Obj, before: string): string | undefined
   return `${before}media/${sha.slice(0, 2)}/${sha.slice(2, 4)}/${sha}${ending(file)}`;
 }
 
-/** A file's ending, when it is one: .jpg. */
-const ending = (file: string): string => /\.[a-z0-9]{1,5}$/iu.exec(file)?.[0].toLowerCase() ?? "";
+/** The ending a file goes with: .jpg; none when it says a program or a page of the web (media.ts HANDED_EXT). */
+export function ending(file: string): string {
+  const ext = /\.[a-z0-9]{1,5}$/iu.exec(file)?.[0].toLowerCase() ?? "";
+  return HANDED_EXT.has(ext) ? ext : "";
+}
 
 // ------------------------------------------------------------------------------------------------------ what goes out
 
@@ -544,6 +550,7 @@ function valueOf(v: unknown, rule: Rule, owner: Obj, cx: Reader): unknown {
       return each(v, (s) => fileName(s, owner, cx));
     case "U":
       return each(v, (s) => {
+        if (NO_PAGE.test(s)) return undefined;
         const url = plain(s, cx);
         return url === LEFT_OUT || (cx.other && textOf(url, "free", cx) !== url) ? undefined : url;
       });
