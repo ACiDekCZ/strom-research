@@ -144,10 +144,10 @@ test("the task here meanwhile, the result accepted already, a later one after it
   has(later({ meanwhile: "done" }), "⚠ úkol T0001 je mezitím hotový i tady");
   has(later({ meanwhile: "dropped" }), "⚠ úkol T0001 je tady mezitím zrušený");
   has(later({ meanwhile: "back" }), "⚠ úkol T0001 je tady mezitím vzatý zpět");
-  assert.match(later({ again: { at: AT } }).join("\n"), /^Tento výsledek je už přijatý \(.+\); zbývá rozhodnout: 1$/mu);
+  assert.match(later({ again: { at: AT } }).join("\n"), /^Tento výsledek je už přijatý \(.+\); nezapsáno z něj: 1$/mu);
   assert.match(later({ again: { at: AT }, items: [] }).join("\n"), /^Tento výsledek je už přijatý \(.+\); nic z něj nezbývá$/mu);
   assert.match(later({ since: { seq: 1, at: AT } }).join("\n"), /^Výsledek 1 je přijatý \(.+\): tady jen to, co je od té doby nové$/mu);
-  has(later({ items: [{ ...p.items[0]!, before: true }] }), "[1] Matěj Lhoták (1820–1880) [P0002], narození – datum: 1820 → 1821; už dřív nerozhodnuté");
+  has(later({ items: [{ ...p.items[0]!, before: true }] }), "[1] Matěj Lhoták (1820–1880) [P0002], narození – datum: 1820 → 1821; už dřív nezapsané");
   has(later({ leftOut: ["person.aura"] }), "⚠ tento strom nezná, vynechané (1); novější to možná přečte: strom update", "person.aura");
   has(later({ result: { ...p.result, summary: "Projito 1850–1870.", left: "svatba" } }), "slovy odesílatele: “Projito 1850–1870.”", "zbývá: “svatba”");
 });

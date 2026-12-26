@@ -197,7 +197,7 @@ test("--yes: the person writes it, in one commit; an agent gets nothing of it; a
     assert.match(done.out, /^✓ Výsledek 1 úkolu T0001 převzatý, od: .*\nnové záznamy: 1 · nové události: 1 · /u);
     // the date alone: a conclusion that came as a lead is written, and nothing the same file would show again
     // of one's own computer the change comes by itself, of another person's it waits
-    assert.match(done.out, own ? /^změněno: 1 · rozpory: 0 · [^\n]*\nÚkol T0001 je hotový\.\s*$/mu : /^Úkol T0001 je hotový\.\nNezapsáno, čeká na rozhodnutí: 1\. /mu);
+    assert.match(done.out, own ? /^změněno: 1 · rozpory: 0 · [^\n]*\nÚkol T0001 je hotový\.\s*$/mu : /^Úkol T0001 je hotový\.\nNezapsáno: 1\. /mu);
     assert.deepEqual((await accept(x, file, "--json")).json.items.map((i: { n: number }) => i.n), own ? [] : [1]);
     assert.equal(git("rev-list", "--count", `${head}..HEAD`), "1");
     const now = x.tree();
