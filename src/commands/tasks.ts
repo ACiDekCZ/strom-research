@@ -87,7 +87,7 @@ import { familyCheckLacks, forFamilyCheck } from "../core/housefamily.ts";
 import { closeCoverage, coverageLine } from "../core/coverage.ts";
 import { loadSaves, storeSaves } from "../core/browser.ts";
 import { RETRY_KEPT, RETRY_MAX, retryOf, type RetryCache } from "../core/retry.ts";
-import { assertNotHanded, handedDays, handedLong, handedTo, isHanded, takeBack } from "../core/handover.ts";
+import { assertNotHanded, handedDays, handedLong, handedTo, isHanded } from "../core/handover.ts";
 
 /** A stored time (ISO, UTC) as the clock on the wall shows it here, as the Strom app shows it ("2026-12-07 14:32"). */
 function localAt(iso: string): string {
@@ -2545,26 +2545,6 @@ register(
         return { text, data: { task: t, changed: !r[0]!.same, marked, ...was(r[0]!), ...waitState(tree, t) } };
       }
       return { text, data: { tasks: r.map((x) => ({ id: x.task.id, changed: !x.same, ...was(x), ...waitState(tree, x.task) })), marked } };
-    },
-  },
-  {
-    // not said in the help before a task can be handed over with its package (spec 201): until then only taken back
-    path: ["task", "hand"],
-    summary: "Take back a task handed over to another person or computer",
-    group: "tasks",
-    tree: true,
-    writes: true,
-    hidden: true,
-    person: "Handing a task over and taking it back is the user's own decision, never an agent's",
-    args: [{ name: "task", description: "task ID", required: true }],
-    options: [{ name: "back", type: "boolean", description: "take the task back: as it was before it was handed over" }],
-    examples: ["strom task hand T0002 --back"],
-    run(ctx, { args, opts }) {
-      const tree = ctx.tree();
-      const id = normId(args[0]!, "task");
-      if (!opts.back) throw new UsageError("a task handed over is only taken back here", { hint: `strom task hand ${id} --back`, code: "task.hand-back" });
-      const t = takeBack(tree, id);
-      return { text: lines(written(tree), `${t.id} is back: ${t.state}${t.waitingOn ? ` (${t.waitingOn})` : ""}`), data: { task: t } };
     },
   },
   {

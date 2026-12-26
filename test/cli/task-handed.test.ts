@@ -1,7 +1,7 @@
 // A task handed over to another person or computer (spec 201 U1, core/handover.ts): nothing here takes it up — the
 // queue, a session, a run, saved images, an archive or a browser allowed —, the person's own commands and the bridge
 // refuse it (task.handed), until it is taken back: its record then as before, but for updated and handovers. A record
-// an older strom changed is no longer handed over. No command hands a task over yet: handTask does it here.
+// an older strom changed is no longer handed over. handTask does it here, the command: task-hand.test.ts.
 // Made-up names only (Lhoták, Lhota).
 
 import { test } from "node:test";
@@ -119,9 +119,9 @@ test("(b) taken back, a task is as it was, but for updated and handovers: from t
   const agent = await w.run(["task", "hand", "T1", "--back"], { env: AGENT });
   assert.equal(agent.code, 4, agent.out + agent.err);
   assert.ok(isHanded(task(w, "T0001")));
-  // and nothing is handed over by the command yet
-  const over = await w.run(["task", "hand", "T1", "--json"], { tty: true });
-  assert.equal(over.json.code, "task.hand-back");
+  // one handed over is not handed over again
+  const over = await w.run(["task", "hand", "T1", "--to", TO, "--json"], { tty: true });
+  assert.equal(over.json.code, "task.handed");
   for (const [i, id] of ids.entries()) {
     await w.ok(["task", "hand", id, "--back"], { tty: true });
     assert.equal(kept(w, id), before[i], id);

@@ -475,8 +475,10 @@ export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
   }
   // a file of the person's: with a task about it (or for which it came), else only when the person adds it
   const asked = new Set([...[...seeds.values()].filter((r) => r.type === "input").map((r) => r.id), ...files]);
-  for (const { id } of outOf<Input>("input")) {
-    const i = tree.get<Input>(id)!;
+  // (one about somebody living alone has no record that goes; that it stays here is said all the same)
+  for (const id of inputs) {
+    const i = standing<Input>(tree, id);
+    if (!i) continue;
     const ofLiving = outgoing(i, o.audience, living).living.length > 0 || (!!i.source && shown.has(i.source));
     file(i, i.source ?? i.id, !other ? undefined : ofLiving ? { why: "living" } : asked.has(i.id) ? undefined : { why: "family" });
   }
@@ -490,10 +492,9 @@ export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
     if (set.size) for (const m of tree.list<Media>("media")) if (!OFF(m) && m.recordset === t.awaits.recordset && m.image !== undefined && set.has(m.image)) file(m, t.id, staysFor(m));
   }
   for (const id of wanted) {
-    if (taken.has(id)) continue;
     const r = standing<Media | Input>(tree, id);
     if (r?.type !== "media" && r?.type !== "input") throw new UsageError(`no image or material ${id}`, { hint: `what stays here is in the preview: strom task hand ${t.id} --to <name>`, code: "task.hand-with", params: { task: t.id, id } });
-    file(r, t.id);
+    if (!taken.has(r.id)) file(r, t.id);
     // a material about a living person alone goes on the person's word, what is written of it does not
     if (r.type === "input" && !out.has(r.id) && taken.has(r.id)) out.set(r.id, { id: r.id, type: "input", created: r.created, updated: r.updated, name: `${r.id}${path.extname(r.name).toLowerCase()}`, kind: r.kind, state: "processed", ...(r.sha ? { sha: r.sha } : {}), ...(r.mime ? { mime: r.mime } : {}), ...(r.size !== undefined ? { size: r.size } : {}), notes: [] } as Input);
   }

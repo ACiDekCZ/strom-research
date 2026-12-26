@@ -86,20 +86,20 @@ export function refusedHanded(prev: AnyRecord | undefined, next: AnyRecord): Usa
   return HELD_FIELDS.every((k) => same(prev[k], next[k])) ? undefined : handedError(prev);
 }
 
-/** Why a task cannot be handed over; none: it can. */
-function notHandable(t: Task): string | undefined {
-  if (t.state === "doing") return `${t.id} is in progress: its session decides it`;
-  if (!FROM.includes(t.state) || t.retracted) return `${t.id} is ${t.retracted ? "taken back" : t.state}: only a task still to be done is handed over`;
+/** Why a task cannot be handed over, and the person's sentence of it (ui.error.task.hand-state.…); none: it can. */
+function notHandable(t: Task): { why: string; text: "doing" | "over" | "person" } | undefined {
+  if (t.state === "doing") return { why: `${t.id} is in progress: its session decides it`, text: "doing" };
+  if (!FROM.includes(t.state) || t.retracted) return { why: `${t.id} is ${t.retracted ? "taken back" : t.state}: only a task still to be done is handed over`, text: "over" };
   // the person's own decisions and work by hand: nobody else's
-  if (t.proposal || t.shorterNote || t.wait?.human || t.awaitsCheck || t.origin === "census:propose") return `${t.id} is the person's own decision or work by hand: it is not handed over`;
+  if (t.proposal || t.shorterNote || t.wait?.human || t.awaitsCheck || t.origin === "census:propose") return { why: `${t.id} is the person's own decision or work by hand: it is not handed over`, text: "person" };
   return undefined;
 }
 
 /** Before a task is handed over, or the preview of it shown: one that cannot be is refused. */
 export function assertHandable(t: Task): void {
   assertNotHanded(t);
-  const why = notHandable(t);
-  if (why) throw new UsageError(why, { hint: `strom task show ${t.id}`, code: "task.hand-state", params: { task: t.id } });
+  const no = notHandable(t);
+  if (no) throw new UsageError(no.why, { hint: `strom task show ${t.id}`, code: "task.hand-state", textCode: `task.hand-state.${no.text}`, hintCode: "task.hand-state", params: { task: t.id } });
 }
 
 /** To whom, as it is kept: one line of text. */

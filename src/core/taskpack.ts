@@ -292,11 +292,15 @@ export function fileThere(file: string): UsageError {
 /** Too much for one package, and what weighs the most in it. */
 export function overError(p: TaskPack): UsageError {
   const { what, is, max } = p.over!;
-  const heavy = heaviest(p, 3).map((f) => f.id);
-  const size = what === "count" || what === "images" || what === "files" ? (n: number) => String(n) : (n: number) => `${Math.ceil(n / MB)} MB`;
+  const counted = what === "count" || what === "images" || what === "files";
+  const size = (n: number) => (counted ? String(n) : `${Math.ceil(n / MB)} MB`);
+  // fewer images help a package too big or of too many of them, never one of too many records
+  const heavy = what === "count" || what === "records" ? "" : heaviest(p, 3).map((f) => `--without ${f.id}`).join(" ");
   return new UsageError(`the package of ${p.cut.task.id} would be over what one may hold (${what}: ${size(is)}, at most ${size(max)})`, {
-    hint: heavy.length ? `leave the heaviest images here: --without ${heavy.join(" --without ")}` : `strom task show ${p.cut.task.id}`,
+    ...(heavy ? { hint: `leave the heaviest images here: ${heavy}` } : {}),
     code: "task.hand-big",
-    params: { task: p.cut.task.id, is: size(is), max: size(max), images: heavy.map((x) => `--without ${x}`).join(" ") },
+    ...(counted ? { textCode: "task.hand-big.count" } : {}),
+    hintCode: "task.hand-big",
+    params: { task: p.cut.task.id, is: size(is), max: size(max), images: heavy },
   });
 }
