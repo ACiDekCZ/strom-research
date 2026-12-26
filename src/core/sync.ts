@@ -2383,6 +2383,8 @@ export interface Received {
    * again with it (spec 1222 N1). None in the sends of an older strom: theirs are not brought up by themselves.
    */
   unwritten?: string[];
+  /** What it could not write was tried again with a later send, the app having loaded the research since: not once more. */
+  retried?: true;
   /** Written: the changes of the app's files it wrote (spec 108) — at most NOT_WRITTEN_KEPT, `mediaCount` all. */
   media?: MediaWritten[];
   mediaCount?: number;
@@ -2770,6 +2772,12 @@ export function settleReceived(
     ...(missing ? { missing } : {}),
     ...(media?.length ? { media: media.slice(0, NOT_WRITTEN_KEPT), mediaCount: media.length } : {}),
   });
+}
+
+/** What an earlier send left (Plan.retried) was tried with this one: not again, unless it was left out once more. */
+export function noteRetried(root: string, plan: Pick<Plan, "retried">, skipped: readonly Skipped[] = []): void {
+  const r = plan.retried && !skipped.some((x) => x.kind === "child.moved") ? receivedAll(root).find((x) => x.intake === plan.retried) : undefined;
+  if (r) writeReceived(root, { ...r, retried: true });
 }
 
 /** A send the bridge could not write: so said (the app may send it again); `retry`: the research was busy, tried again later. */
@@ -3938,6 +3946,8 @@ export interface Plan {
    * `each`: few of them left, a question each now.
    */
   missing?: MissingPeople & { was?: string; each?: string[] };
+  /** The earlier send whose change the research could not write is tried again with this one (loadedOver): its intake. */
+  retried?: string;
 }
 
 /** Someone a send's file lacks, in the question of many missing at once: as a question of them alone would say it. */
@@ -4878,12 +4888,20 @@ export function planSync(
     const first = planned(tree, incoming, edits, { ...opts, held }, timed);
     const plan = window ? timed("again", () => olderWindow(tree, first, incoming, window, stands!, edits, { ...opts, held })) : first;
     olderWaiting(tree, incoming, plan);
+    const lost = opts.takenBack !== false ? loadedOver(tree, incoming) : undefined;
+    if (lost) {
+      // (a child the person gave parents in this copy: theirs, nothing of the earlier send's)
+      const said = new Set(plan.changes.flatMap((c) => (c.child ? [c.child] : [])));
+      const earlier = timed("again", () => planned(tree, lost.copy, edits, { ...opts, held: undefined, force: true }, UNTIMED));
+      for (const c of earlier.changes) if (c.kind === "child.moved" && c.action === "add" && !said.has(c.child!) && leftUnwritten(lost.left, c)) c.n = plan.changes.push(c);
+      plan.retried = lost.intake;
+    }
     if (!copy) return plan;
     const has = new Set(plan.changes.map((c) => keyHash(changeKey(c))));
     const more = timed("again", () => planned(tree, copy, edits, { ...opts, held, force: true }, UNTIMED));
     for (const c of more.changes) {
       const k = keyHash(changeKey(c));
-      if (c.media || !retry.has(k) || has.has(k) || plan.changes.some((x) => x.older && editKey(x) === editKey(c))) continue;
+      if (c.media || !leftUnwritten(retry, c) || has.has(k) || plan.changes.some((x) => x.older && editKey(x) === editKey(c))) continue;
       has.add(k);
       c.n = plan.changes.push(c);
     }
@@ -8157,6 +8175,38 @@ export function unwrittenOf(changes: readonly Change[], skipped: readonly Pick<S
     .map((c) => keyHash(key(c)));
 }
 
+/**
+ * Whether a send left this change unwritten (`left`: Received.unwritten). A child it could not move to a family it made
+ * itself was named by that family's people alone, the new one still by the app's marks: known by them, in any order, now
+ * that the family has its ID.
+ */
+function leftUnwritten(left: ReadonlySet<string>, c: Change): boolean {
+  if (left.has(keyHash(changeKey(c)))) return true;
+  if (c.kind !== "child.moved") return false;
+  const { text: _t, ...bare } = c;
+  const key = changeKey(bare);
+  const [a, b] = [...(c.partners ?? [])].sort();
+  return left.has(keyHash(key)) || (!!b && left.has(keyHash(key.replace(JSON.stringify([a, b]), JSON.stringify([b, a])))));
+}
+
+/**
+ * The last send of this tree of the app with a change the research could not write (Received.skipped) that the app no
+ * longer has: it loaded the research since — as it was without that change — so no copy of it brings the change again.
+ * That send as it came, its people under the IDs the research gave them; none, or what it left was tried since: undefined.
+ */
+function loadedOver(tree: Tree, incoming: Snapshot): { intake: string; left: Set<string>; copy: Snapshot } | undefined {
+  if (!incoming.head || !incoming.appTree || incoming.again) return undefined;
+  const r = receivedAll(tree.root)
+    .filter((x) => x.tree === incoming.appTree && x.intake !== incoming.since && x.state === "written" && !!x.keptAs && !!x.input && !!x.skipped?.length && !!x.unwritten?.length && !x.retried)
+    .reduce<Received | undefined>((a, x) => (!a || x.at > a.at ? x : a), undefined);
+  // (a send undone: nothing of it is wanted)
+  if (!r || tree.get<SyncInput>(r.input!)?.sync?.undone) return undefined;
+  const wrote = git.runGit(tree.root, ["log", "--diff-filter=A", "-1", "--format=%H", "--", `data/inputs/${r.input}.json`]).stdout?.trim();
+  if (!wrote || git.runGit(tree.root, ["merge-base", "--is-ancestor", wrote, incoming.head]).status !== 0) return undefined;
+  const copy = sinceBase(tree, { ...incoming, since: r.intake });
+  return copy?.head ? { intake: r.intake, left: new Set(r.unwritten), copy } : undefined;
+}
+
 const keyHash = (key: string) => crypto.createHash("sha256").update(key).digest("hex").slice(0, 16);
 
 const changeKey = (c: Change) =>
@@ -10263,17 +10313,20 @@ export function namesOf(tree: Tree, params: Record<string, string>): Record<stri
 /**
  * A child moved from a family of the research to another one (the other parent added in the app to this child only;
  * the user's parents taken in a conflict): its link with it; the family it leaves, one parent alone with nothing more of
- * its own, retracted with the reason — what an undo puts back.
+ * its own, retracted with the reason — what an undo puts back. Siblings of no known parents: the last one leaves nobody
+ * in the family, so it is retracted whatever it has, and its record keeps that child (as any family retracted keeps its
+ * people: one with no member at all is no valid record, for an older strom either).
  */
 function moveChild(tree: Tree, child: string, from: string, to: string, reason: string): { link: ChildLink; at: number; retracted: boolean } | undefined {
   const [old, fam] = [tree.get<Family>(from), tree.get<Family>(to)];
   const at = old?.children.findIndex((c) => c.person === child) ?? -1;
   if (!old || !fam || old.retracted || fam.retracted || at < 0 || fam.children.some((c) => c.person === child) || fam.partners.includes(child)) return undefined;
   const link = old.children[at]!;
-  const empty = old.children.length === 1 && old.partners.length <= 1 && !old.events.some((e) => !e.retracted) && !old.notes.length && !old.story;
-  update<Family>(tree, from, "family", (f) => ({ ...f, children: f.children.filter((c) => c.person !== child), ...(empty ? { retracted: { at: now(), reason: `its child moved to ${to}: ${reason}` } } : {}) }), {
+  const nobody = old.children.length === 1 && !old.partners.length;
+  const empty = nobody || (old.children.length === 1 && old.partners.length === 1 && !old.events.some((e) => !e.retracted) && !old.notes.length && !old.story);
+  update<Family>(tree, from, "family", (f) => ({ ...f, children: nobody ? f.children : f.children.filter((c) => c.person !== child), ...(empty ? { retracted: { at: now(), reason: `its child moved to ${to}: ${reason}` } } : {}) }), {
     op: "family.edit",
-    summary: `${from} child ${child} moved to ${to}${empty ? ", the family of one parent left with nothing retracted" : ""}: ${reason}`,
+    summary: `${from} child ${child} moved to ${to}${nobody ? ", the family left with nobody retracted" : empty ? ", the family of one parent left with nothing retracted" : ""}: ${reason}`,
     reason,
   });
   // (theirs before: to where they stood)
@@ -12478,7 +12531,8 @@ function tookSide(tree: Tree, x: Conflict, side: "user" | "research", reason: st
     // the user's parents: the child moved to their family (made when the research has none of them)
     const { child, from, partners } = x.parents;
     const named = x.parents.to ? tree.get<Family>(x.parents.to) : undefined;
-    const target = named && named.type === "family" && !named.retracted ? named : undefined;
+    // (not named: this couple's family all the same — the one the send itself made after it asked, never a second one)
+    const target = named && named.type === "family" && !named.retracted ? named : partners.length === 2 ? tree.list<Family>("family").find((f) => !f.retracted && famKey(f.partners) === famKey(partners)) : undefined;
     // refused before anything is written (spec 174 U3 V3), each with its code for the Strom app: the child or a parent no
     // longer in the research, a parent who is the child's descendant, the child moved meanwhile
     const params = (family?: string, person?: string) => ({ id: x.id, child, ...(family ? { family } : {}), ...(person ? { person } : {}) });

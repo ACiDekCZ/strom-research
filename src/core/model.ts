@@ -1550,8 +1550,9 @@ export interface HypothesisWrote {
   /**
    * The child was moved into the family from its other birth parents (strom hypothesis move, spec 194 K5.1): the family
    * it was in, its link there and its place among the children — it goes back there when the decision is undone.
+   * `retracted`: nobody was left in that family (siblings of no known parents, the last one), the move retracted it.
    */
-  moved?: { from: string; child: ChildLink; index: number; byAgent?: true };
+  moved?: { from: string; child: ChildLink; index: number; retracted?: true; byAgent?: true };
   /** When it was written (ISO): anything changed after it on its people or family is other work. */
   at: string;
 }
