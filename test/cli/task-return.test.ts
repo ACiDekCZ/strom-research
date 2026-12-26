@@ -180,6 +180,28 @@ test("an unfinished task goes back too; the next result holds the first one, the
   s.w.cleanup();
 });
 
+test("a version written after the story was approved goes back as the last words of it; one that only came along is no change", opts, async () => {
+  const approved = { status: "final", text: "Schválené vyprávění.", facts: [], at: AT, by: "user" };
+  for (const which of ["person", "own"] as const) {
+    const s = await small(which);
+    const id = s.tree().list<Person>("person")[0]!.id;
+    put(s, { [id]: { ...get<Person>(s, id), story: { ...approved, draft: { text: "Nové vyprávění.", facts: [], at: AT, by: "agent" } } } as unknown as Raw });
+    const went = (JSON.parse(result(s).records) as AnyRecord[]).find((r) => r.id === id) as Person;
+    assert.deepEqual([went.story?.status, went.story?.text, went.story?.draft], ["draft", "Nové vyprávění.", undefined], which);
+    // here it stays as it was
+    assert.deepEqual([get<Person>(s, id).story!.text, get<Person>(s, id).story!.draft!.text], ["Schválené vyprávění.", "Nové vyprávění."]);
+    s.w.cleanup();
+  }
+  let id = "";
+  const s = await small("own", (p) => {
+    id = String(p.records.find((r) => r.type === "person")!.id);
+    p.of(id).story = { ...approved, draft: { text: "Čeká už tam.", facts: [], at: AT, by: "agent" } };
+  });
+  assert.equal(get<Person>(s, id).story?.draft?.text, "Čeká už tam.");
+  assert.ok(result(s).nothing);
+  s.w.cleanup();
+});
+
 test("a fact changed, a fact taken back with its reason; the name given here to a record of which only the name came stays here", opts, async () => {
   const s = await small("person");
   const p = get<Person>(s, "P0002");

@@ -226,7 +226,13 @@ export function packResult(tree: Tree, o: { shared?: string }): TaskResult {
     const here = (all ?? []).slice(answers);
     return here.length ? { ...rest, answers: here } : rest;
   };
-  const out = (r: AnyRecord): AnyRecord | undefined => outgoing(r, audience, living).record;
+  // a version written here after its story was approved waits beside it (Story.draft): what goes back is these last words
+  const told = (r: AnyRecord): AnyRecord => {
+    const story = (r as Person).story;
+    if (!story?.draft || story.draft.text === (came.records.get(r.id) as Person | undefined)?.story?.draft?.text) return r;
+    return { ...r, story: { ...story.draft, status: "draft" } } as AnyRecord;
+  };
+  const out = (r: AnyRecord): AnyRecord | undefined => outgoing(told(r), audience, living).record;
 
   // ---- everything here as it would go, what is new only when something uses it
   const raw = new Map<string, AnyRecord>();
