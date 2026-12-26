@@ -1222,6 +1222,18 @@ export class Tree {
     writeFileAtomic(file, content);
   }
 
+  /** Files taken off notes/ by this command (removeFile): for its commit to hold. */
+  readonly removedFiles = new Set<string>();
+
+  /** Take a file outside data/ off the research: the history keeps it, a command that fails puts it back. Call inside withTreeLock. */
+  removeFile(rel: string): void {
+    if (this.dryRun) return;
+    const file = path.join(this.root, ...rel.split("/"));
+    this.remember(file);
+    removeRetrying(file);
+    this.removedFiles.add(rel);
+  }
+
   /**
    * Several records, files strom alone writes (quality/) and strom.json changed together as one logged, sealed
    * operation (a fix of strom's that sets many facts right at once, and its undo: one step of the history). The

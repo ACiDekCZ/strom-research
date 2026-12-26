@@ -40,6 +40,11 @@ export function handoverOf(t: Task): Handover | undefined {
   return isHanded(t) ? t.handovers?.find((h) => h.id === t.handed!.id) : undefined;
 }
 
+type Taken = NonNullable<Handover["results"]>[number];
+
+/** The results of a hand-over that were taken in and stand: never one undone since (core/acceptundo.ts). */
+export const takenResults = (h: Handover | undefined): Taken[] => (h?.results ?? []).filter((r) => !r.undone);
+
 /** The day of a moment on this computer's clock: YYYY-MM-DD. */
 function dayOf(iso: string): string {
   const d = new Date(iso);
@@ -50,7 +55,7 @@ function dayOf(iso: string): string {
 export function handedTo(t: Task): { to: string; since: string; results: number } | undefined {
   if (!isHanded(t)) return undefined;
   const h = handoverOf(t);
-  return { to: h?.to ?? t.wait?.to ?? "", since: dayOf(h?.at ?? t.sent?.at ?? t.updated), results: h?.results?.length ?? 0 };
+  return { to: h?.to ?? t.wait?.to ?? "", since: dayOf(h?.at ?? t.sent?.at ?? t.updated), results: takenResults(h).length };
 }
 
 /** The refusal of a change of a task handed over (task.handed). */
@@ -82,8 +87,8 @@ const same = (a: unknown, b: unknown): boolean => {
  */
 export function refusedHanded(prev: AnyRecord | undefined, next: AnyRecord): UsageError | undefined {
   if (prev?.type !== "task" || next.type !== "task" || !isHanded(prev)) return undefined;
-  const known = new Set(prev.handovers?.find((h) => h.id === prev.handed!.id)?.results?.map((x) => x.id));
-  if (next.handovers?.some((h) => h.id === prev.handed!.id && (h.back || h.results?.some((x) => !known.has(x.id))))) return undefined;
+  const known = new Set(takenResults(prev.handovers?.find((h) => h.id === prev.handed!.id)).map((x) => x.id));
+  if (next.handovers?.some((h) => h.id === prev.handed!.id && (h.back || takenResults(h).some((x) => !known.has(x.id))))) return undefined;
   return HELD_FIELDS.every((k) => same(prev[k], next[k])) ? undefined : handedError(prev);
 }
 
@@ -179,5 +184,5 @@ export function handedDays(t: Task, nowMs = Date.now()): number {
 /** Handed over long ago, no result back: the person hears of it again. */
 export function handedLong(t: Task, nowMs = Date.now()): boolean {
   const h = handedTo(t);
-  return !!h && !h.results && handedDays(t, nowMs) > HANDED_LONG_DAYS;
+  return !!h && !takenResults(handoverOf(t)).length && handedDays(t, nowMs) > HANDED_LONG_DAYS;
 }

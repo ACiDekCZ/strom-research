@@ -57,7 +57,7 @@ import { handedImages, inboxState, inboxWaitOf, registeredImages } from "../core
 import { actsAsArchive } from "../core/state.ts";
 import { addInstruction, INSTRUCTION_MAX, INSTRUCTION_MOST_FILES, isInstruction } from "../core/instruction.ts";
 import { taskChanges, type TaskChanges } from "../core/taskchanges.ts";
-import { applyTaskUndo, planTaskUndo } from "../core/taskundo.ts";
+import { applyTaskUndo, planTaskUndo, type UndoPlan } from "../core/taskundo.ts";
 import { anyoneAtWork } from "../core/workers.ts";
 import { conflictsToDecide } from "../core/conflicts.ts";
 import { assertNotHeld, claimTask, othersAtWork, tookOverLine } from "../core/session.ts";
@@ -2622,19 +2622,31 @@ function instructionShown(tree: Tree, t: Task, c: TaskChanges): string {
   );
 }
 
+/** What else becomes of an undone result: the task handed over again, its files in notes/. */
+function takenBackSaid(lang: string, task: string, plan: UndoPlan, handed: "handed" | "willhand"): string[] {
+  const { result, notes } = plan;
+  return [
+    ...(result?.handed ? [ui(lang, `ui.task.undo.result.${handed}`, { task, from: result.from })] : []),
+    ...(notes?.gone.length ? [ui(lang, "ui.task.undo.result.gone", { files: notes.gone.join(", ") })] : []),
+    ...(notes?.kept.length ? [ui(lang, "ui.task.undo.result.kept", { files: notes.kept.join(", ") })] : []),
+  ];
+}
+
 register({
   path: ["task", "undo"],
-  summary: "Undo the changes of a task of the person's instruction as a whole (a preview without --yes)",
+  summary: "Undo the changes of a task of the person's instruction, or the taking in of a task's result, as a whole (a preview without --yes)",
   group: "tasks",
-  person: "Undoing what an instruction changed is the person's own: the Strom app, or this command in their own terminal — never an agent",
+  person: "Undoing what an instruction or a result taken in changed is the person's own: the Strom app, or this command in their own terminal — never an agent",
   tree: true,
   writes: true,
   description:
     "Each record the task's sessions wrote goes back to what it was before; what it added is retracted (nothing\n" +
     "deleted), its tasks nobody began are dropped — one change of the history; the way back: strom history back <head>.\n" +
     "Refused as a whole when anything built on its changes since (another session, the person, a send of the Strom app\n" +
-    "changed the same records, or names what it added): each such change said, nothing undone.",
-  args: [{ name: "task", description: "the task of the instruction (T…)", required: true }],
+    "changed the same records, or names what it added): each such change said, nothing undone.\n" +
+    "A task whose result was taken in (strom task accept): that taking in alone, the last one first; what was done on the\n" +
+    "task here before stays, the task is handed over again and the same file can be taken in once more.",
+  args: [{ name: "task", description: "the task of the instruction, or the one whose result was taken in (T…)", required: true }],
   options: [{ name: "yes", type: "boolean", description: "undo now (without it: what would be undone, and what holds it)" }],
   examples: ["strom task undo T0012", "strom task undo T0012 --yes"],
   run(ctx: Context, { args, opts }) {
@@ -2645,7 +2657,9 @@ register({
     if (!opts.yes) {
       const plan = planTaskUndo(tree, t);
       const counts = { task: t.id, back: plan.counts.back, out: plan.counts.out, tasks: plan.counts.tasks };
-      const head = plan.can
+      const head = plan.can && plan.result
+        ? ui(w.lang ?? "en", "ui.task.undo.result.preview", { ...counts, seq: plan.result.seq, from: plan.result.from })
+        : plan.can
         ? w.say("ui.task.undo.preview", `undo ${t.id}: ${plan.counts.back} record(s) back as they were, ${plan.counts.out} it added retracted, ${plan.counts.tasks} task(s) of it dropped → strom task undo ${t.id} --yes`, counts)
         : `${t.id}: ${ui(w.lang ?? "en", `ui.task.refused.${(plan.reasonCode ?? "task.undo.blocked").split(".").pop()}` as UIKey, { count: plan.blocked.length })}`;
       const by = (b: (typeof plan.blocked)[number]) =>
@@ -2663,12 +2677,20 @@ register({
       // the line names its record already (… [P0002]): never twice
       const said = (b: (typeof plan.blocked)[number]) => (b.what.includes(`[${b.id}]`) ? b.what : `${b.id} ${b.what}`);
       return {
-        text: lines(head, ...plan.blocked.slice(0, 20).map((b) => `  ${said(b)}${by(b) ? ` — ${by(b)}` : ""}${b.at ? ` ${localAt(b.at)}` : ""}`)),
+        text: lines(head, ...plan.blocked.slice(0, 20).map((b) => `  ${said(b)}${by(b) ? ` — ${by(b)}` : ""}${b.at ? ` ${localAt(b.at)}` : ""}`), ...(plan.can ? takenBackSaid(w.lang ?? "en", t.id, plan, "willhand") : [])),
         data: { preview: plan },
       };
     }
     const done = tree.withTreeLock(() => applyTaskUndo(tree, requireRecord<Task>(tree, t.id, "task"), ctx.env.STROM_FOR_APP === "1" ? { givenIn: "app" } : {}));
     const c = done.plan.counts;
+    const { result } = done.plan;
+    if (result) {
+      const lang = w.lang ?? "en";
+      return {
+        text: lines(ui(lang, "ui.task.undo.result.done", { task: t.id, seq: result.seq, from: result.from, back: c.back, out: c.out, tasks: c.tasks, head: done.backup.head.slice(0, 8) }), ...takenBackSaid(lang, t.id, done.plan, "handed")),
+        data: { undone: c, result, notes: done.plan.notes, records: done.plan.records, backup: done.backup },
+      };
+    }
     // one line: what the history's operation says, in the person's words (never twice)
     return {
       text: w.say("ui.task.undo.done", `${t.id} undone: ${c.back} back, ${c.out} retracted, ${c.tasks} task(s) dropped — the way back: strom history back ${done.backup.head.slice(0, 8)}`, { task: t.id, back: c.back, out: c.out, tasks: c.tasks, head: done.backup.head.slice(0, 8) }),

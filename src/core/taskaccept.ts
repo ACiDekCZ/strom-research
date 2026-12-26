@@ -20,7 +20,7 @@ import { removedByUser } from "./citeorder.ts";
 import { StromError } from "./errors.ts";
 import { checkStatus } from "./evidence.ts";
 import * as git from "./git.ts";
-import { BEFORE_FIELDS, isHanded } from "./handover.ts";
+import { BEFORE_FIELDS, isHanded, takenResults } from "./handover.ts";
 import { sharedMediaPath } from "./media.ts";
 import type { AnyRecord, Citation, Event, Family, Name, Note, Person, PersonAnswer, RecordType, Session, Status, Task } from "./model.ts";
 import { ownerOf, type FactPart, type NamePart } from "./origin.ts";
@@ -313,7 +313,7 @@ class Taker implements Desk {
 
   /** Whether that is another word than the one kept with this very result. */
   private refuses(): boolean {
-    const was = this.h.handover.results?.find((x) => x.id === this.w.plan.result.id)?.refused ?? [];
+    const was = takenResults(this.h.handover).find((x) => x.id === this.w.plan.result.id)?.refused ?? [];
     return JSON.stringify([...was].sort()) !== JSON.stringify(this.refusals(was).sort());
   }
 
@@ -469,7 +469,7 @@ class Taker implements Desk {
     // its state: only while it waits for this very hand-over, or for what an earlier result of it left to do
     const result = plan.work.result === undefined ? undefined : wordsHere(plan.work.result, this.t);
     const here = isHanded(t) && t.handed!.id === h.handover.id;
-    const goesOn = !isHanded(t) && !!h.handover.results?.some((x) => !x.undone);
+    const goesOn = !isHanded(t) && !!takenResults(h.handover).length;
     let state: Accepted["state"];
     if (!plan.again && !plan.meanwhile && plan.result.finished && (here || goesOn)) {
       const produced = plan.fresh.filter((r) => r.type !== "search" && r.type !== "media" && r.type !== "task").map((r) => this.ids.get(r.id)!);
@@ -507,7 +507,9 @@ class Taker implements Desk {
     const handovers = (t.handovers ?? []).map((x) => {
       if (x.id !== h.handover.id) return x;
       const results = x.results ?? [];
-      return { ...x, results: results.some((y) => y.id === plan.result.id) ? results.map((y) => (y.id === plan.result.id ? entry(y) : y)) : [...results, entry(undefined)] };
+      // undone before, it is taken in as for the first time: an entry of its own
+      const standing = (y: Result): boolean => y.id === plan.result.id && !y.undone;
+      return { ...x, results: results.some(standing) ? results.map((y) => (standing(y) ? entry(y) : y)) : [...results, entry(undefined)] };
     });
     this.put({ ...t, notes: [...t.notes, ...notes], handovers, updated: this.at });
     return state;
@@ -578,7 +580,7 @@ class Taker implements Desk {
       for (const text of quotable(r)) if (!had.has(text) && !ours.has(text)) words.add(wordsKey(r.id, text));
     }
     const task = records.find((r): r is Task => r.id === h.task.id);
-    const entry = task?.handovers?.find((x) => x.id === h.handover.id)?.results?.find((x) => x.id === w.plan.result.id);
+    const entry = takenResults(task?.handovers?.find((x) => x.id === h.handover.id)).find((x) => x.id === w.plan.result.id);
     if (entry && words.size) entry.words = [...new Set([...(entry.words ?? []), ...words])];
   }
 
@@ -642,7 +644,7 @@ function into(r: Obj, p: Path, value: unknown): boolean {
   return true;
 }
 
-function entryAt(file: string): fs.Stats | undefined {
+export function entryAt(file: string): fs.Stats | undefined {
   try {
     return fs.lstatSync(file);
   } catch {
@@ -651,7 +653,7 @@ function entryAt(file: string): fs.Stats | undefined {
 }
 
 /** Whether a name leads into notes/ itself: no folder on its way is a file or leads elsewhere. */
-function inNotes(root: string, name: string): boolean {
+export function inNotes(root: string, name: string): boolean {
   const dirs = name.split("/").slice(0, -1);
   return dirs.every((_, i) => {
     const at = entryAt(path.join(root, ...dirs.slice(0, i + 1)));

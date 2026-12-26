@@ -8,6 +8,7 @@
 // as a note), a story as a finished one; a conclusion without a scan of its source is a lead. Never from anywhere: the
 // state of other tasks, sessions, settings.
 
+import { takenResults } from "./handover.ts";
 import { FIELDS, type Audience, type Rule, type Table } from "./handfields.ts";
 import { SINGLE_KINDS } from "./actions.ts";
 import { judge } from "./duplicates.ts";
@@ -484,7 +485,7 @@ export function planWork(tree: Tree, h: HandedOver, m: TaskResultManifest, r: Ta
   const bad = (detail: string) => new StromError(`the file is damaged or not one strom made (${detail}) — nothing of it was taken`, { hint: "ask for the file again, sent as a file as it is", code: "task.accept-bad", params: { what: task.id }, details: { detail } });
 
   // ---- the results taken in before
-  const accepted = (handover.results ?? []).filter((x) => !x.undone).sort((a, b) => a.seq - b.seq);
+  const accepted = takenResults(handover).sort((a, b) => a.seq - b.seq);
   const again = accepted.find((x) => x.id === m.result.id);
   const latest = accepted.at(-1);
   if (latest && latest.seq > m.result.seq)

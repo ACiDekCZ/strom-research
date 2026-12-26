@@ -81,9 +81,9 @@ function logCommits(root: string, since: string): Map<string, { hash: string; at
   return out;
 }
 
-/** What the task did, read from its sessions' logs and the history (nothing written). */
-export function taskFootprint(tree: Tree, task: Task): Footprint {
-  const sessions = taskSessions(tree, task.id);
+/** What the task did, read from its sessions' logs (or of `sessions` alone) and the history (nothing written). */
+export function taskFootprint(tree: Tree, task: Task, o: { sessions?: Session[] } = {}): Footprint {
+  const sessions = o.sessions ?? taskSessions(tree, task.id);
   const ids = new Set(sessions.map((s) => s.id));
   const all: LoggedOp[] = [];
   for (const f of opsLogs(tree.dataDir)) {
@@ -127,14 +127,27 @@ export function taskFootprint(tree: Tree, task: Task): Footprint {
 
 /** The operation of an undo of a task as a whole (core/taskundo.ts). */
 export const UNDO_OP = "task.undo";
+/** The operation of an undo of a result taken in (core/acceptundo.ts). */
+export const RESULT_UNDO_OP = "task.accept.undo";
 
-/** The operations of the other tasks of the person's instruction undone since: their sessions' writes and their undo. */
+/** The sessions that took in a result undone since. */
+function undoneTakings(tree: Tree): Set<string> {
+  const undone = tree.list<Task>("task").flatMap((t) => (t.handovers ?? []).flatMap((h) => (h.results ?? []).filter((r) => r.undone).map((r) => ({ task: t.id, handover: h.id, seq: r.seq, until: r.undone!.at }))));
+  if (!undone.length) return new Set();
+  return new Set(tree.list<Session>("session").filter((s) => s.from && undone.some((u) => u.task === s.task && u.handover === s.from!.handover && u.seq === s.from!.seq && s.started <= u.until)).map((s) => s.id));
+}
+
+/**
+ * The operations that came to nothing since: of the other tasks of the person's instruction undone (their sessions'
+ * writes and their undo), of the results taken in and undone, of whichever task.
+ */
 function undoneWork(tree: Tree, self: string): (o: LoggedOp) => boolean {
   const tasks = new Set(tree.list<Task>("task").filter((t) => t.id !== self && t.undone).map((t) => t.id));
-  if (!tasks.size) return () => false;
-  const sessions = new Set(tree.list<Session>("session").filter((s) => s.task && tasks.has(s.task)).map((s) => s.id));
+  const takings = undoneTakings(tree);
+  if (!tasks.size && !takings.size) return () => false;
+  const sessions = new Set([...tree.list<Session>("session").filter((s) => s.task && tasks.has(s.task)).map((s) => s.id), ...takings]);
   const logOf = (o: LoggedOp) => path.basename(o.log).split(".")[0] ?? "";
-  return (o) => sessions.has(o.op.by) || sessions.has(logOf(o)) || (o.op.op === UNDO_OP && tasks.has(o.op.targets[0] ?? ""));
+  return (o) => sessions.has(o.op.by) || sessions.has(logOf(o)) || o.op.op === RESULT_UNDO_OP || (o.op.op === UNDO_OP && tasks.has(o.op.targets[0] ?? ""));
 }
 
 /**

@@ -82,7 +82,7 @@ export function autoCommit(ctx: Context, def: CommandDef): NotCommitted | undefi
     // may edit — `git add` then never has to scan the whole data/ tree.
     const written = new Set<string>(["data/_counters.json"]);
     for (const op of more ? tree.uncommitted() : ops) for (const f of op.files) written.add(f.path);
-    for (const f of tree.opsFilesTouched()) written.add(f);
+    for (const f of [...tree.opsFilesTouched(), ...tree.removedFiles]) written.add(f);
     // what an interrupted write left in git's index (core/integrity.ts leftoverOf): its paths with the commit's own, so
     // the commit takes the folder as it is there — never a record or log of nobody's into the history
     for (const f of snap.leftovers) written.add(f);

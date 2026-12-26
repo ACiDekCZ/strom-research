@@ -147,6 +147,6 @@ export function takenIn(tree: Tree, task: string, r: { id: string; head?: string
   const file = `data/${RECORD_TYPES.task.dir}/${task}.json`;
   const revs = git.runGit(tree.root, ["log", "--reverse", "--format=%H", `${r.head}..HEAD`, "--", file]).stdout.split("\n").filter(Boolean);
   const texts = git.showAtRevs(tree.root, file, revs);
-  const i = texts.findIndex((t) => t !== undefined && (JSON.parse(t) as Task).handovers?.some((h) => h.results?.some((x) => x.id === r.id)));
+  const i = texts.findIndex((t) => t !== undefined && (JSON.parse(t) as Task).handovers?.some((h) => h.results?.some((x) => x.id === r.id && !x.undone)));
   return i < 0 ? undefined : { before: at(tree, r.head), after: at(tree, revs[i]) };
 }
