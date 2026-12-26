@@ -24,11 +24,12 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   bearbeiten und löschen, und ein Ereignis mit demselben Tag und Ort wie eine andere Angabe erscheint nach einer
   Änderung seines Datums nicht mehr doppelt. Der Wert, den ein Mensch gewählt hat, bleibt auch nach dem nächsten Laden
   der erste, selbst wenn ein anderer besser belegt ist. Listen von Häusern und Dateien aus der App werden aufbewahrt
-  und unverändert zurückgegeben (`strom list` zeigt sie, bearbeitet werden sie nur in der App). Eine lange Lesung
-  einer Quelle wird vollständig gespeichert. Beim Zusammenführen bleibt die Quelle einer Angabe, die beide Personen
-  haben, bei ihr, und Rückgängig nimmt nur weg, was das Zusammenführen brachte. Das Senden scheitert nicht mehr, wenn
-  eine Frage zu einer gelöschten Angabe wartet und deren Person in der App inzwischen zusammengeführt oder gelöscht
-  wurde; eine Angabe, die gelöscht wird, während ihre Bearbeitung auf Antwort wartet, ergibt eine Frage statt zwei.
+  und unverändert zurückgegeben (`strom list` zeigt sie, bearbeitet werden sie nur in der App). Der Inhalt einer
+  automatischen Liste folgt dem letzten Senden aus der App. Eine lange Lesung einer Quelle wird vollständig
+  gespeichert. Beim Zusammenführen bleibt die Quelle einer Angabe, die beide Personen haben, bei ihr, und Rückgängig
+  nimmt nur weg, was das Zusammenführen brachte. Das Senden scheitert nicht mehr, wenn eine Frage zu einer gelöschten
+  Angabe wartet und deren Person in der App inzwischen zusammengeführt oder gelöscht wurde; eine Angabe, die gelöscht
+  wird, während ihre Bearbeitung auf Antwort wartet, ergibt eine Frage statt zwei.
 - **Lebende sind auch in den Texten der Verstorbenen geschützt:** In einer GEDCOM-Datei zum Weitergeben (`strom export
   gedcom --living`) schreiben Notizen, Geschichten, Zeugen und Quellen sie genauso wie ihr eigener Datensatz; bisher
   blieben dort die vollen Namen stehen.

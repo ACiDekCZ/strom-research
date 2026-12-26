@@ -22,10 +22,11 @@ The changes of each version in short. The full notes and the install lines are o
   An event named "Birth record" or "Death record" can be edited and deleted in the app, and an event on the same day
   and place as another fact no longer comes twice after its date is edited. The value a person chose stays the first
   after the next load too, even where another has better support. The app's lists of houses and files are kept and
-  given back unchanged (`strom list` shows them; they are edited in the app only). A long reading of a source is kept
-  whole. When people are joined, a source of a fact both have stays with it, and Undo takes away only what the joining
-  gave. A send no longer fails when a question about a deleted fact waits and its person was meanwhile joined or
-  deleted in the app; a fact deleted while its edit waits for an answer gives one question, not two.
+  given back unchanged (`strom list` shows them; they are edited in the app only). What is on an automatic list
+  follows the newest send from the app. A long reading of a source is kept whole. When people are joined, a source of
+  a fact both have stays with it, and Undo takes away only what the joining gave. A send no longer fails when a
+  question about a deleted fact waits and its person was meanwhile joined or deleted in the app; a fact deleted while
+  its edit waits for an answer gives one question, not two.
 - **The living protected in the texts of the dead too:** in a GEDCOM file made to be shared (`strom export gedcom
   --living`), notes, stories, witnesses and sources write the living the same way as their own record does; until now
   their full names stayed there.

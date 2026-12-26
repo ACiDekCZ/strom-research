@@ -21,10 +21,10 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   nebo „Death record“ jde v aplikaci upravit i smazat a událost se stejným dnem a místem jako jiný údaj se po úpravě
   data už nezdvojí. Hodnota, kterou zvolil člověk, zůstane první i po dalším načtení, i když má jiná lepší doklad.
   Seznamy domů a souborů z aplikace se uchovají a vrátí beze změny (`strom list` je ukáže, upravují se jen v
-  aplikaci). Dlouhé čtení pramene se uloží celé. Při spojení osob zůstane u údaje pramen, který mají obě, a Zpět
-  odebere jen to, co přidalo spojení. Odeslání už neskončí chybou, když čeká otázka na smazaný údaj a jeho osoba se
-  mezitím v aplikaci spojila s jinou nebo smazala; údaj smazaný ve chvíli, kdy jeho úprava čeká na odpověď, dá jednu
-  otázku místo dvou.
+  aplikaci). Obsah automatického seznamu se řídí posledním odesláním z aplikace. Dlouhé čtení pramene se uloží celé.
+  Při spojení osob zůstane u údaje pramen, který mají obě, a Zpět odebere jen to, co přidalo spojení. Odeslání už
+  neskončí chybou, když čeká otázka na smazaný údaj a jeho osoba se mezitím v aplikaci spojila s jinou nebo smazala;
+  údaj smazaný ve chvíli, kdy jeho úprava čeká na odpověď, dá jednu otázku místo dvou.
 - **Ochrana žijících platí i v textech zemřelých:** poznámky, příběhy, svědci a prameny je v souboru GEDCOM ven
   (`strom export gedcom --living`) píší stejně jako jejich záznam; dosud v nich zůstávala celá jména.
 - **Úkoly k přehodnocení rozhoduje agent:** když změna ve stromu mohla úkolu vzít smysl, agent ho teď sám ponechá,

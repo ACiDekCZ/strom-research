@@ -23,10 +23,11 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   edytować i usunąć, a zdarzenie z tym samym dniem i miejscem co inny fakt nie pojawia się już dwa razy po zmianie
   daty. Wartość wybrana przez człowieka pozostaje pierwsza także po następnym wczytaniu, nawet gdy inna jest lepiej
   potwierdzona. Listy domów i plików z aplikacji są przechowywane i oddawane bez zmian (`strom list` je pokazuje,
-  edytuje się je tylko w aplikacji). Długi odczyt źródła zapisuje się w całości. Przy łączeniu osób źródło faktu,
-  który mają obie, przy nim zostaje, a cofnięcie zabiera tylko to, co dało połączenie. Wysyłanie nie kończy się już
-  błędem, gdy czeka pytanie o usunięty fakt, a jego osobę w międzyczasie połączono w aplikacji z inną lub usunięto;
-  fakt usunięty, gdy jego zmiana czeka na odpowiedź, daje jedno pytanie zamiast dwóch.
+  edytuje się je tylko w aplikacji). Zawartość listy automatycznej odpowiada ostatniemu wysłaniu z aplikacji. Długi
+  odczyt źródła zapisuje się w całości. Przy łączeniu osób źródło faktu, który mają obie, przy nim zostaje, a
+  cofnięcie zabiera tylko to, co dało połączenie. Wysyłanie nie kończy się już błędem, gdy czeka pytanie o usunięty
+  fakt, a jego osobę w międzyczasie połączono w aplikacji z inną lub usunięto; fakt usunięty, gdy jego zmiana czeka na
+  odpowiedź, daje jedno pytanie zamiast dwóch.
 - **Ochrona osób żyjących działa także w tekstach o zmarłych:** w pliku GEDCOM do udostępnienia (`strom export gedcom
   --living`) notatki, historie, świadkowie i źródła zapisują je tak samo jak ich własny rekord; dotąd zostawały tam
   pełne imiona i nazwiska.
