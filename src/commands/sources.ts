@@ -44,7 +44,7 @@ import { yearsOption, yearsOverlap } from "../core/years.ts";
 import type { Tree } from "../core/tree.ts";
 import { readAgainOf, unverifiedReading, type ReadAgain } from "../core/sourceread.ts";
 import { levelWords } from "../core/archiveasks.ts";
-import { bookUrlKey, sameBooks, sameBookText } from "../core/samebook.ts";
+import { bookUrlKey, sameBooks, sameBookText, sameRepository } from "../core/samebook.ts";
 import { handReading, localDayOf, typedByHand, userReading } from "../core/readers.ts";
 import { agentClipped, joinedText, mergeOverlappingClips, researchWritesNow, type JoinedClip } from "../core/clipmerge.ts";
 import { transcriptDiffers } from "../core/transcriptguard.ts";
@@ -477,23 +477,6 @@ function locationOf(tree: Tree, s: Source): { line?: string; image?: { value: st
 }
 
 // ── repositories ───────────────────────────────────────────────────────────
-
-/** The website's host without "www.", lowercase: https://www.FamilySearch.org/search → familysearch.org. */
-function siteOf(url: string | undefined): string | undefined {
-  if (!url) return undefined;
-  try {
-    return new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(url) ? url : `https://${url}`).hostname.toLowerCase().replace(/^www\./, "");
-  } catch {
-    return undefined;
-  }
-}
-
-/** An archive already here under this name or on this website. */
-export function sameRepository(all: Repository[], name: string, url: string | undefined): Repository | undefined {
-  const folded = foldText(name);
-  const site = siteOf(url);
-  return all.find((r) => foldText(r.name) === folded || (site !== undefined && siteOf(r.url) === site));
-}
 
 register(
   {

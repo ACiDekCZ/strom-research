@@ -91,6 +91,8 @@ export interface CutOptions {
   without?: readonly string[];
   living?: Living;
   shared?: string;
+  /** What went once is made again (core/taskbase.ts): the files of these images and materials, no other, whether they are on this computer or not. */
+  went?: readonly string[];
 }
 
 const OF_SOURCES: ReadonlySet<RecordType> = new Set<RecordType>(["source", "recordset", "repository", "input", "media"]);
@@ -422,7 +424,8 @@ export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
   for (const l of tree.list<Lesson>("lesson")) if (!OFF(l) && (l.scope === "method" || (l.target && out.has(l.target)))) go(l);
 
   // ---- the images and the files
-  const wanted = new Set(o.with ?? []);
+  const went = o.went && new Set(o.went);
+  const wanted = new Set([...(o.with ?? []), ...(went ?? [])]);
   const unwanted = new Set(o.without ?? []);
   const shown = other ? citedByLiving(tree, living) : new Set<string>();
   const imagesOf = (s: Source) => [...new Set([...(s.media ?? []), ...(s.clips ?? []).map((c) => c.media)])];
@@ -434,7 +437,7 @@ export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
   const fileOf = (r: Media | Input): string | undefined => (r.type === "input" ? inputPath(tree, r) : o.shared ? path.join(o.shared, r.file) : undefined);
   const levels = new Map<string, string | undefined>();
   const restricted = (m: Media, s?: Source): string | undefined => {
-    if (!other || !isScan(m)) return undefined;
+    if (!other || went || !isScan(m)) return undefined;
     const url = [m.url, s?.url, m.recordset ? liveBook(tree, m.recordset)?.url : undefined].find((u) => u && URL.canParse(u));
     if (!url) return undefined;
     const host = new URL(url).host;
@@ -456,6 +459,10 @@ export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
       if (!had.of.includes(of)) had.of.push(of);
       // one source of it shows a living person: it stays, whichever other cites it
       if (why && !wanted.has(r.id)) taken.delete(r.id), left.set(r.id, { id: r.id, bytes: had.bytes, ...why });
+      return;
+    }
+    if (went) {
+      if (went.has(r.id)) taken.set(r.id, { id: r.id, file: "", sha: r.sha ?? "", ext: ending(r.file ?? ""), bytes: r.size ?? 0, mime: r.mime ?? "application/octet-stream", of: [of] });
       return;
     }
     if (left.has(r.id)) return;
