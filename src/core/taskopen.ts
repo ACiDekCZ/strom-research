@@ -16,7 +16,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { StromError } from "./errors.ts";
+import { StromError, UsageError } from "./errors.ts";
 import { ending, FIELDS, outgoing, type Audience, type Living, type Rule, type Table } from "./handfields.ts";
 import { readFileRetrying, stringifyCanonical } from "./json.ts";
 import { HANDED_EXT, mimeOfForeign } from "./media.ts";
@@ -24,7 +24,7 @@ import { recordsFrom } from "./migrate.ts";
 import { RECORD_TYPES, SCHEMA_VERSION, type AnyRecord, type Input, type Media, type Task } from "./model.ts";
 import { within } from "./taskcut.ts";
 import {
-  TASK_PACK_FORMAT, TASK_PACK_KIND, TASK_PACK_LIMITS as MAX, TASK_PACK_MANIFEST, TASK_PACK_README, TASK_PACK_RECORDS, TASK_PACK_ZIP, type TaskPackManifest,
+  TASK_PACK_FORMAT, TASK_PACK_KIND, TASK_PACK_LIMITS as MAX, TASK_PACK_MANIFEST, TASK_PACK_README, TASK_PACK_RECORDS, TASK_PACK_ZIP, TASK_RESULT_KIND, type TaskPackManifest,
 } from "./taskpack.ts";
 import { clipText, oneLineName } from "./text.ts";
 import { factIds } from "./tree.ts";
@@ -203,6 +203,10 @@ const MANIFEST: Record<keyof TaskPackManifest, readonly string[] | undefined> = 
 function manifestOf(data: Buffer, leftOut: Set<string>): TaskPackManifest {
   const m = jsonIn(data, TASK_PACK_MANIFEST);
   const bad = (what: string) => badPack(TASK_PACK_MANIFEST, `${TASK_PACK_MANIFEST}: ${what}`);
+  if (isObj(m) && m.kind === TASK_RESULT_KIND) {
+    const task = typeof m.task === "string" && /^T\d{4,}$/u.test(m.task) ? m.task : "T…";
+    throw new UsageError(`this file is a result of ${task}, not a package to work on: nothing was opened`, { hint: "it belongs to the research the task was handed over from", code: "taskpack.result", params: { task } });
+  }
   if (!isObj(m) || m.kind !== TASK_PACK_KIND) throw bad("it does not say it is a task of strom");
   // the versions first: what a newer strom changed is not read by the rules of this one
   if (!whole(m.format) || !whole(m.minFormat) || m.minFormat < 1 || m.minFormat > m.format) throw bad("no version");
@@ -243,7 +247,7 @@ function manifestOf(data: Buffer, leftOut: Set<string>): TaskPackManifest {
 // --------------------------------------------------------------------------------------------------------- the records
 
 /** Nobody is living to these rules: who is was judged where the task came from, and does not go. */
-const NOBODY: Living = { ids: new Set(), about: new Map(), sources: new Set(), label: "", together: [] };
+export const NOBODY: Living = { ids: new Set(), about: new Map(), sources: new Set(), label: "", together: [] };
 
 /** The fields of a record that are not taken, by their path: unknown to this strom, or never sent with a task. */
 function notTaken(v: unknown, table: Table, audience: Audience, at: string, out: Set<string>): void {

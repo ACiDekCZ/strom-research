@@ -585,9 +585,9 @@ function wholeOf(v: unknown, cx: Reader): unknown {
   return isObj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, wholeOf(x, cx)])) : v;
 }
 
-/** A text kept beside the records (a reader's report), for the person's own computer: without what is of this one. */
-export function ownText(text: string, living: Living): string {
-  return plain(text, { ...living, other: false });
+/** A text kept beside the records (a reader's report, a session's words): without what is of this computer. */
+export function ownText(text: string, living: Living, audience: Audience = "own"): string {
+  return plain(text, { ...living, other: audience === "other" });
 }
 
 /** A file's name without its folders; one that names a living person, for another: the record's ID. */

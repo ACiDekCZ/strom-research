@@ -135,15 +135,18 @@ function takeBack(env: Env, id: string, half: Half, known: KnownTree[]): void {
   if (!left) go(() => removeRetrying(halfFile(env, id)));
 }
 
+/** What a research keeps of the hand-over it is of; none: it is no small research, or cannot be read. */
+function keptOf(root: string): FoundHandover | undefined {
+  try {
+    return (JSON.parse(fs.readFileSync(path.join(root, "strom.json"), "utf8")) as TreeConfig).handover;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The research of this hand-over among the known ones. */
 function researchOf(id: string, known: KnownTree[]): KnownTree | undefined {
-  return known.find((t) => {
-    try {
-      return (JSON.parse(fs.readFileSync(path.join(t.root, "strom.json"), "utf8")) as TreeConfig).handover?.id === id;
-    } catch {
-      return false;
-    }
-  });
+  return known.find((t) => keptOf(t.root)?.id === id);
 }
 
 /** Take back what openings ended by force left (no opening runs: under the lock of foundTask). */
@@ -290,8 +293,12 @@ export function foundTask(pack: OpenedPack, o: FoundOptions): FoundTask {
     const done = (root: string, name: string, more: Partial<FoundTask> = {}): FoundTask =>
       ({ root, name, task: m.task, already: false, images: 0, imagesHad: 0, notes: 0, leftOut: pack.leftOut, ...more });
     const was = openedBefore(pack, known);
-    if (was) return done(was.root, was.name, { already: true });
     const token = handoverToken(env, id);
+    if (was) {
+      // the research came here from another computer (strom pack): its package proves the results written here too
+      if (token === undefined && keptOf(was.root)?.pack === m.records.sha256) writePrivate(tokenFile(env, id), { task: m.task, token: m.handover.token });
+      return done(was.root, was.name, { already: true });
+    }
     if (token !== undefined && token !== m.handover.token) throw badPack(TASK_PACK_MANIFEST, `${TASK_PACK_MANIFEST}: not the hand-over that was opened here before`);
 
     fs.mkdirSync(treesDir, { recursive: true });

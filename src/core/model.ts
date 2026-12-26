@@ -2330,11 +2330,14 @@ export interface TreeConfig {
    * whether the living are protected in it, the hash of the records it came with, what its sender reads back; who in it
    * is only a name (stubs) and who stands for a living person (hidden). `sent`: the hash of a record as it was sent,
    * for those this strom took in another shape; `leftOut`: what it did not take; `answers`: how many of the task's answers
-   * came with it (the first ones: whoever handed it over got them, not the person here). Never the word that proves a result.
+   * came with it (the first ones: whoever handed it over got them, not the person here). `returned`: the last result
+   * written of it (core/taskresult.ts) — its number and order, the hash of what it said, the records made here that were
+   * in one. Never the word that proves a result.
    */
   handover?: {
     id: string; task: string; for: "person" | "own"; protected: boolean; pack: string; accepts: { format: [number, number]; schema: number };
     stubs: string[]; hidden: string[]; sent?: Record<string, string>; leftOut?: string[]; answers?: number;
+    returned?: { id: string; seq: number; at: string; of: string; new: string[] };
   };
   /** What a newer strom did once in this research (core/hypolinks.ts: "hypothesis-links"); an older one keeps it. */
   settled?: string[];

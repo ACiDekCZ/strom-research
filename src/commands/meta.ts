@@ -225,7 +225,7 @@ function orientation(ctx: Context): Orientation {
     base.next = { why: t("ui.why.research"), command: 'strom research new "<research name>" --new-person "<Given /Surname/>" --born "<date>" --born-place "<place>"' };
   else if (queued === 0 && waitingForUser(tree).length) base.next = { why: t("ui.why.waiting"), command: "strom task list --state waiting" };
   // the task handed over is done with, and nothing here came of it: no frontier of a cut of another research
-  else if (queued === 0 && tree.config.handover) base.next = { why: t("ui.why.small", { task: tree.config.handover.task }), command: `strom task show ${tree.config.handover.task}` };
+  else if (queued === 0 && tree.config.handover) base.next = human ? { why: t("ui.why.small", { task: tree.config.handover.task }), command: "strom task return" } : { why: t("ui.why.small.agent", { task: tree.config.handover.task }), command: "strom task return --dry-run" };
   else if (queued === 0 && tree.count("input") === 0) base.next = { why: t("ui.why.intake"), command: 'strom intake --text "<what the family knows>"' };
   else if (queued > 0) base.next = human ? { why: t("ui.why.run", { n: queued }), command: "strom run" } : { why: t("ui.why.session", { n: queued }), command: "strom session start" };
   else {

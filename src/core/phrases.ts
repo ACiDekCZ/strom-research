@@ -450,6 +450,7 @@ export const PHRASES = {
   "log.task.hand": "Handed over: {name}",
   "log.task.back": "Taken back after a hand-over: {name}",
   "log.task.open": "A task from another research opened: {name}",
+  "log.task.return": "Result written: {name}",
   "log.task.wake": "Back to the agent: {name}",
   "log.task.edit": "Task changed: {name}",
   "log.task.sent": "Request sent: {name}",

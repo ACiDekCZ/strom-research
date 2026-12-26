@@ -26,6 +26,9 @@
 //   - a new kind of package (a whole line, an encrypted one): its word in `needs`. A reader that does not know a word of
 //     `needs` refuses the package and names strom update, so one of a later strom is never opened as something else.
 //   - `accepts` says what the one who handed it over reads back: the result is written in the newest format both know.
+//   - the result (core/taskresult.ts) has formats of its own (TASK_RESULT_FORMATS: read, the last one written), raised by
+//     the same rules. Its records are always of this strom's schema: a SCHEMA_VERSION raised past the `accepts` of
+//     packages already out is to turn them into the older one in that very commit (test/cli/task-return.test.ts).
 // Every format once released is read for ever. test/fixtures/task-pack/format-<n>/ holds a package of each, never made
 // anew after its release; test/cli/task-pack.test.ts fails when what is written has another shape under the same number.
 
@@ -37,7 +40,7 @@ import type { AnyRecord, Input, Source, Task } from "./model.ts";
 import { SCHEMA_VERSION } from "./model.ts";
 import { StromError, UsageError } from "./errors.ts";
 import { assertHandable, handTask } from "./handover.ts";
-import { ownText, type Audience } from "./handfields.ts";
+import { ownText, type Audience, type Living } from "./handfields.ts";
 import { headImages } from "./readings.ts";
 import { idOrder } from "./idorder.ts";
 import { readFileRetrying, removeRetrying, renameRetrying, stringifyCanonical } from "./json.ts";
@@ -47,6 +50,7 @@ import { VERSION, type Tree } from "./tree.ts";
 import { ZipWriter, type ZipLimits } from "./zip.ts";
 
 export const TASK_PACK_KIND = "strom-task-pack";
+export const TASK_RESULT_KIND = "strom-task-result";
 export const TASK_PACK_MANIFEST = "strom-task.json";
 export const TASK_PACK_RECORDS = "records.json";
 export const TASK_PACK_README = "README.txt";
@@ -118,8 +122,8 @@ export interface TaskPack {
 /** What of a package a program of the system may unpack or pack anew: never more than this of its list, never packed so small. */
 export const TASK_PACK_ZIP: ZipLimits = { files: TASK_PACK_LIMITS.files, total: TASK_PACK_LIMITS.total, list: 4 * MB, name: TASK_PACK_LIMITS.name, ratio: 200 };
 
-const sha256 = (data: string | Buffer): string => crypto.createHash("sha256").update(data).digest("hex");
-const mediaName = (f: Pick<CutFile, "sha" | "ext">): string => `media/${f.sha}${f.ext}`;
+export const sha256 = (data: string | Buffer): string => crypto.createHash("sha256").update(data).digest("hex");
+export const mediaName = (f: Pick<CutFile, "sha" | "ext">): string => `media/${f.sha}${f.ext}`;
 
 /** What of the research goes with a task, as it goes: read only. */
 export function packTask(tree: Tree, taskId: string, o: PackOptions): TaskPack {
@@ -133,7 +137,9 @@ export function packTask(tree: Tree, taskId: string, o: PackOptions): TaskPack {
   }
   const records = stringifyCanonical(cut.records);
   const texts = textsOf(cut.records);
-  const notes = o.audience === "own" ? notesOf(tree, cut) : [];
+  const notes = o.audience === "own"
+    ? notesOf(tree, { images: new Set(cut.files.map((f) => f.id)), named: new Set([cut.task.id, ...cut.records.filter((r): r is Source => r.type === "source").map((r) => r.id)]), living: cut.living })
+    : [];
   const files = new Map(cut.files.map((f) => [mediaName(f), f]));
   const recordBytes = Buffer.byteLength(records);
   const noteBytes = notes.reduce((n, t) => n + Buffer.byteLength(t.text), 0);
@@ -163,13 +169,11 @@ const NOTE_MAX = MB;
 const NUMBERS = /(?<![\p{L}\p{M}\p{N}])[ST]\d{4,}(?![\p{L}\p{M}\p{N}])/gu;
 
 /**
- * The notes kept beside the records that belong to what goes: a reader's report of an image that goes along, and a note
- * that names the task or one of its sources. Without what is of this computer.
+ * The notes kept beside the records that belong to what goes: a reader's report of one of `images`, and a note that
+ * names the task or a source of `named`. Without what is of this computer.
  */
-function notesOf(tree: Tree, cut: TaskCut): { name: string; text: string }[] {
+export function notesOf(tree: Tree, { images, named, living }: { images: ReadonlySet<string>; named: ReadonlySet<string>; living: Living }): { name: string; text: string }[] {
   const root = path.join(tree.root, "notes");
-  const images = new Set(cut.files.map((f) => f.id));
-  const named = new Set([cut.task.id, ...cut.records.filter((r): r is Source => r.type === "source").map((r) => r.id)]);
   const out: { name: string; text: string }[] = [];
   const walk = (rel: string): void => {
     let entries: fs.Dirent[];
@@ -189,7 +193,7 @@ function notesOf(tree: Tree, cut: TaskCut): { name: string; text: string }[] {
         const text = readFileRetrying(file).toString("utf8");
         const its = at.startsWith("readings/") ? headImages(text.split(/^##\s/mu)[0]!).some((i) => images.has(i.id)) : (text.match(NUMBERS) ?? []).some((id) => named.has(id));
         // one end of line, whatever a program of Windows wrote: the same note gives the same bytes
-        if (its) out.push({ name: at.normalize("NFC"), text: ownText(text.replace(/\r\n?/gu, "\n"), cut.living) });
+        if (its) out.push({ name: at.normalize("NFC"), text: ownText(text.replace(/\r\n?/gu, "\n"), living) });
       }
     }
   };
@@ -199,6 +203,49 @@ function notesOf(tree: Tree, cut: TaskCut): { name: string; text: string }[] {
 
 /** Every entry of the same package has the same time: when it was made is said by its manifest alone. */
 const ENTRY_TIME = { mtime: new Date(2020, 0, 1), mode: 0o644 };
+
+/** What a package or a result holds, as it is written. */
+export interface PackParts {
+  readme: string;
+  manifest: object;
+  records: string;
+  notes: readonly { name: string; text: string }[];
+  files: readonly CutFile[];
+}
+
+/**
+ * The file of a package or a result, whole or not at all; one that is there is never written over. An image that is not
+ * what its record says is refused by `damaged`.
+ */
+export function writeZip(out: string, p: PackParts, damaged: (f: CutFile) => Error): void {
+  // beside it, under another name: a half of it is never taken for a package
+  const part = path.join(path.dirname(out), `.${crypto.randomBytes(6).toString("hex")}.strom-part`);
+  const zip = new ZipWriter(part);
+  try {
+    const text = (name: string, s: string) => zip.add(name, Buffer.from(s, "utf8"), ENTRY_TIME);
+    // CRLF: Notepad of an older Windows shows it right too
+    text(TASK_PACK_README, p.readme.replace(/\r?\n/gu, "\r\n"));
+    text(TASK_PACK_MANIFEST, stringifyCanonical(p.manifest));
+    text(TASK_PACK_RECORDS, p.records);
+    for (const n of p.notes) text(`texts/${n.name}`, n.text);
+    const done = new Set<string>();
+    for (const f of p.files) {
+      const name = mediaName(f);
+      if (done.has(name)) continue;
+      done.add(name);
+      const data = readFileRetrying(f.file);
+      // another file under its name, or one a disk damaged, never goes out as the image it is not
+      if (sha256(data) !== f.sha || data.length !== f.bytes) throw damaged(f);
+      zip.add(name, data, ENTRY_TIME);
+    }
+    zip.close();
+    if (fs.existsSync(out)) throw fileThere(out);
+    renameRetrying(part, out);
+  } catch (e) {
+    zip.abort();
+    throw e;
+  }
+}
 
 export interface WriteOptions {
   to: string;
@@ -235,38 +282,12 @@ export function writeTaskPack(tree: Tree, p: TaskPack, out: string, o: WriteOpti
       media,
       ...(p.notes.length ? { texts: p.notes.map((n) => `texts/${n.name}`) } : {}),
     };
-    // beside it, under another name: a half of it is never taken for a package
-    const part = path.join(path.dirname(out), `.${crypto.randomBytes(6).toString("hex")}.strom-part`);
-    const zip = new ZipWriter(part);
-    try {
-      const text = (name: string, s: string) => zip.add(name, Buffer.from(s, "utf8"), ENTRY_TIME);
-      // CRLF: Notepad of an older Windows shows it right too
-      text(TASK_PACK_README, o.readme.replace(/\r?\n/gu, "\r\n"));
-      text(TASK_PACK_MANIFEST, stringifyCanonical(manifest));
-      text(TASK_PACK_RECORDS, p.records);
-      for (const n of p.notes) text(`texts/${n.name}`, n.text);
-      const done = new Set<string>();
-      for (const f of cut.files) {
-        const name = mediaName(f);
-        if (done.has(name)) continue;
-        done.add(name);
-        const data = readFileRetrying(f.file);
-        // another file under its name, or one a disk damaged, never goes out as the image it is not
-        if (sha256(data) !== f.sha || data.length !== f.bytes)
-          throw new StromError(`${f.id} on the disk is not the image its record says`, {
-            hint: `leave it here: --without ${f.id} — what is wrong with it: strom check`,
-            code: "task.hand-image",
-            params: { task: was.id, id: f.id },
-          });
-        zip.add(name, data, ENTRY_TIME);
-      }
-      zip.close();
-      if (fs.existsSync(out)) throw fileThere(out);
-      renameRetrying(part, out);
-    } catch (e) {
-      zip.abort();
-      throw e;
-    }
+    writeZip(out, { readme: o.readme, manifest, records: p.records, notes: p.notes, files: cut.files }, (f) =>
+      new StromError(`${f.id} on the disk is not the image its record says`, {
+        hint: `leave it here: --without ${f.id} — what is wrong with it: strom check`,
+        code: "task.hand-image",
+        params: { task: was.id, id: f.id },
+      }));
     try {
       const task = handTask(tree, was.id, {
         to: o.to, ...(p.audience === "own" ? { own: true } : {}), id,

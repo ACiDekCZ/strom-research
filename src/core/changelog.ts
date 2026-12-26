@@ -82,6 +82,7 @@ const SAID: Record<string, PhraseKey> = {
   "task.hand": "log.task.hand",
   "task.back": "log.task.back",
   "task.open": "log.task.open",
+  "task.return": "log.task.return",
   "task.wake": "log.task.wake",
   "task.answer": "log.task.answer",
   "task.answer.edit": "log.task.answer.edit",

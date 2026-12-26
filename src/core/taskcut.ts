@@ -548,7 +548,7 @@ function awaited(t: Task): number[] {
 }
 
 /** Whether an archive's terms keep its images from being passed on unasked: known, and not simply allowed. */
-function notToPassOn(tree: Tree, url: string, shared: string | undefined): boolean {
+export function notToPassOn(tree: Tree, url: string, shared: string | undefined): boolean {
   try {
     const { level } = archiveLevel(tree.env, { url, tree, readOnly: true, ...(shared ? { net: path.join(shared, "net") } : {}) });
     return level === "restricted" || level === "manual" || level === "forbidden";
@@ -582,7 +582,7 @@ function nameFor(tree: Tree, id: string, living: Living | undefined): string | u
 }
 
 const ORDER = Object.keys(FIELDS);
-const byTypeAndNumber = (a: AnyRecord, b: AnyRecord): number => ORDER.indexOf(a.type) - ORDER.indexOf(b.type) || Number(a.id.slice(1)) - Number(b.id.slice(1));
+export const byTypeAndNumber = (a: AnyRecord, b: AnyRecord): number => ORDER.indexOf(a.type) - ORDER.indexOf(b.type) || Number(a.id.slice(1)) - Number(b.id.slice(1));
 
 // ------------------------------------------------------------------------------------------- no link to what stays behind
 

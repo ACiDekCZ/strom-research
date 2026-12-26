@@ -8,3 +8,8 @@ What raises the format is said at the head of `core/taskpack.ts`.
   a new format with a folder of its own.
 - `format-1/` may still change until the first beta that carries `strom task hand` is out; from then on it stays as it is.
   Until then: `STROM_MAKE_TASK_PACK=1 node --test test/cli/task-pack.test.ts`.
+
+`format-<n>/result-person.zip` and `format-<n>/result-own.zip` are results of those two packages as `strom task return`
+writes them (`core/taskresult.ts`): a find, a fact taken back, a note beside the sources. The formats of packages and of
+results are counted apart (`TASK_PACK_FORMAT`, `TASK_RESULT_FORMATS`); the same rule holds for both. Until the first beta:
+`STROM_MAKE_TASK_PACK=1 node --test test/cli/task-return.test.ts`.

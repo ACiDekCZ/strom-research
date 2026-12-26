@@ -94,6 +94,7 @@ export function handedSection(tree: Tree): string | undefined {
     h.hidden.length ? `  living, without name and data on purpose: ${some(h.hidden)} — never look up who they are` : "",
     ...(left.length ? [`  this strom left out of the package (${left.length}):`, ...left.slice(0, LEFT).map((l) => `    ${quoteInline(clipText(l, 200).text)}`)] : []),
     "  strom raises no tasks by itself here; what the task itself opens: strom task add.",
+    "  The result goes back as one file, written by the person: strom task return. Yours is to close the session with what came of it and what is left.",
   ]
     .filter(Boolean)
     .join("\n");

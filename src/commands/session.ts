@@ -492,6 +492,8 @@ register(
           ged ? `GEDCOM ${geds.map((g) => ctx.display(g.file)).join(" · ")}: ${ged.stats.persons} persons, ${ged.stats.families} families` : byRun ? "GEDCOM: exported by strom run when the session ends" : undefined,
           newTasks.length ? `${counted(newTasks.length, "new task")} from the research frontier` : undefined,
           offMap(tree),
+          // its result leaves this computer by the person alone
+          isSmall(tree) && !tree.dryRun ? `the result of ${tree.config.handover!.task} goes back once the user writes it (strom task return, theirs): say so, with what came of it` : undefined,
           // In a conversation, the next task is best begun in a fresh context: all of this one is in strom.
           !s.runner && ctx.env.STROM_NONINTERACTIVE !== "1" ? freshContext(ctx, tree, s) : undefined,
         ),

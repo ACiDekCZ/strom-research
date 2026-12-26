@@ -1,0 +1,479 @@
+// The result of a task handed over (spec 201 U4, K2.1, K3.7): what the small research holds more than, or other than,
+// the package it was opened from, as one ZIP file for whoever handed the task over. Always the whole difference: the
+// second result holds the first one, so none of them has to come. packResult says what would go (read only),
+// writeTaskResult writes it: the file and what the research remembers of it, both or neither.
+//
+//   strom-task.json      the manifest (TaskResultManifest)
+//   records.json         the new and the changed records, whole, in the canonical form
+//   media/<sha256>.<ext> the new images and materials a record that goes uses
+//   texts/<path>         to the person's own computer alone: the notes kept beside the new sources
+//   README.txt           what it is and what to do with it
+//
+// Compared is what may go out of here, on both sides (core/handfields.ts): the state of the queue, sessions, who did it
+// on which device never make a change, nor does how a file is written (CRLF). Both sides stand in the schema of this
+// strom; the hashes in `changed` are of the records as they came, in the schema named beside them.
+//
+// Never in it: sessions, settings, leaves given to archives, the seal's key, logins, a path of the disk, the name or the
+// ID of the small research, the new name of a record of whom only the name came (the other research has the right one).
+// What raises the format: core/taskpack.ts.
+
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { StromError, UsageError } from "./errors.ts";
+import * as git from "./git.ts";
+import { ending, OFF, outgoing, ownText, type Audience, type Living } from "./handfields.ts";
+import { idOrder } from "./idorder.ts";
+import { readFileRetrying, removeRetrying, stringifyCanonical } from "./json.ts";
+import { inputPath } from "./media.ts";
+import { recordsFrom } from "./migrate.ts";
+import { RECORD_TYPES, SCHEMA_VERSION, type AnyRecord, type Event, type Input, type Media, type Person, type RecordSet, type RecordType, type Session, type Source, type Task } from "./model.ts";
+import { isScan } from "./pack.ts";
+import { displayName } from "./people.ts";
+import { openSessions } from "./session.ts";
+import { byTypeAndNumber, notToPassOn, within, type CutFile } from "./taskcut.ts";
+import { foundCommit, handoverToken, type FoundHandover } from "./taskfound.ts";
+import { NOBODY } from "./taskopen.ts";
+import { fileThere, mediaName, notesOf, sha256, TASK_PACK_LIMITS as MAX, TASK_RESULT_FORMATS, TASK_RESULT_KIND, writeZip } from "./taskpack.ts";
+import { VERSION, type Tree } from "./tree.ts";
+import { settledRecord, validateRecord } from "./validate.ts";
+
+/** A record or a fact that came with the package, or went in an earlier result, and holds no more here. */
+export interface TakenBack {
+  id: string;
+  /** The person or the family of the fact. */
+  of?: string;
+  reason: string;
+  /** Merged into this one. */
+  into?: string;
+}
+
+export interface TaskResultManifest {
+  kind: typeof TASK_RESULT_KIND;
+  format: number;
+  minFormat: number;
+  needs: string[];
+  /** The schema of the records. */
+  schema: number;
+  strom: string;
+  created: string;
+  /** The hand-over it is of: its number, the word that proves it, the hash of the package's records, the schema they came in. */
+  handover: { id: string; token: string; pack: string; schema: number };
+  /** The same work written twice has one id; `seq` grows with each result, a later one holds all of those before. */
+  result: { id: string; seq: number; finished: boolean; summary: string; left: string };
+  task: string;
+  /** The records that came and are different now: the hash of each as it came; `sent`, where it was sent in another shape. */
+  changed: Record<string, { base: string; sent?: string }>;
+  new: string[];
+  removed: TakenBack[];
+  /** What the strom here did not take of the package: whoever worked on the task did not see it. */
+  leftOut?: string[];
+  records: { count: number; sha256: string };
+  media: { id: string; file: string; sha256: string; bytes: number; mime: string }[];
+  texts?: string[];
+}
+
+/** An image that would belong to the result and does not go: its archive's terms, its file not on this computer. */
+export interface StaysHere {
+  id: string;
+  why: "archive" | "missing";
+  host?: string;
+}
+
+export interface ResultCounts {
+  sources: number;
+  scans: number;
+  people: number;
+  factsAdded: number;
+  factsChanged: number;
+  found: number;
+  notFound: number;
+  /** Other new records, other changed ones. */
+  otherNew: number;
+  otherChanged: number;
+  removed: number;
+}
+
+/** What would go back, before anything is written. */
+export interface TaskResult {
+  handover: FoundHandover;
+  audience: Audience;
+  finished: boolean;
+  summary: string;
+  left: string;
+  changed: TaskResultManifest["changed"];
+  new: string[];
+  removed: TakenBack[];
+  count: number;
+  /** The bytes of records.json. */
+  records: string;
+  /** The schema the package's records came in. */
+  schema: number;
+  files: CutFile[];
+  notes: { name: string; text: string }[];
+  stays: StaysHere[];
+  /** New images no record uses. */
+  unused: string[];
+  counts: ResultCounts;
+  /** Its number: that of the last result when nothing came since. */
+  seq: number;
+  /** The last result said the same. */
+  same: boolean;
+  /** Its content, by which two results are one. */
+  of: string;
+  bytes: number;
+  /** Nothing differs from the package, nobody worked on it. */
+  nothing: boolean;
+}
+
+// ------------------------------------------------------------------------------------------------------- what came
+
+interface Came {
+  records: Map<string, AnyRecord>;
+  /** The hash of each as it came, in the schema of then. */
+  hashes: Map<string, string>;
+  schema: number;
+  notes: Map<string, string>;
+}
+
+const RECORD_FILE = new RegExp(`^data/(?:${Object.values(RECORD_TYPES).map((t) => t.dir).join("|")})/[A-Z]+\\d+\\.json$`, "u");
+const eol = (text: string): string => text.replace(/\r\n?/gu, "\n");
+
+/** The research as the package was opened into it: its first commit with the task, by the schema of this strom. */
+function cameWith(tree: Tree, task: string): Came {
+  const lost = () =>
+    new StromError(`the history of this research does not hold how ${task} came: what was done here cannot be told from it`, {
+      hint: "open the package once more on this computer; what was found here stays in this research",
+      code: "task.return-base",
+      params: { task },
+    });
+  const rev = foundCommit(tree);
+  if (!rev) throw lost();
+  const names = git.listFiles(tree.root, rev, "data").filter((f) => RECORD_FILE.test(f));
+  const notes = git.listFiles(tree.root, rev, "notes");
+  const got = git.showFiles(tree.root, rev, ["strom.json", ...names, ...notes]);
+  let schema: number;
+  let raw: AnyRecord[];
+  try {
+    schema = (JSON.parse(got.get("strom.json")!) as { schema: number }).schema;
+    raw = names.map((f) => JSON.parse(got.get(f)!) as AnyRecord);
+  } catch {
+    throw lost();
+  }
+  const hashes = new Map(raw.map((r) => [r.id, sha256(stringifyCanonical(settledRecord(r)))]));
+  const records = recordsFrom(raw, schema) as AnyRecord[];
+  return { records: new Map(records.map((r) => [r.id, r])), hashes, schema, notes: new Map(notes.map((f) => [f.slice("notes/".length).normalize("NFC"), eol(got.get(f) ?? "")])) };
+}
+
+// ----------------------------------------------------------------------------------------------------- what differs
+
+/** Kinds that never go back: the sessions here, and the research the task was put into here. */
+const STAY: ReadonlySet<RecordType> = new Set(["session", "research"]);
+/** Over with here: nobody there is to be offered it as work. */
+const over = (r: AnyRecord): boolean => r.type === "task" && (r.state === "done" || r.state === "dropped");
+type WithEvents = AnyRecord & { events?: Event[] };
+const events = (r: AnyRecord | undefined): Event[] => (r as WithEvents | undefined)?.events ?? [];
+const eventOff = (e: Event): boolean => !!e.retracted || e.status === "retracted";
+
+/** What makes a record another one: not when it was written, nor how strom here saw its file. */
+function gist(r: AnyRecord): string {
+  const { created: _c, updated: _u, ...rest } = r;
+  if (r.type === "media" || r.type === "input") {
+    const { file: _f, mime: _m, size: _s, ...own } = rest as Partial<Media>;
+    return stringifyCanonical(own);
+  }
+  return stringifyCanonical(rest);
+}
+
+/** The images and the materials something names. */
+function filesIn(v: unknown, out: Set<string>): void {
+  if (typeof v === "string") return void (/^[MI]\d{4,}$/u.test(v) && out.add(v));
+  if (Array.isArray(v)) return v.forEach((x) => filesIn(x, out));
+  if (v && typeof v === "object") for (const x of Object.values(v)) filesIn(x, out);
+}
+
+const count = <T>(of: Iterable<T>, ok: (x: T) => boolean): number => [...of].filter(ok).length;
+
+function factsOf(was: AnyRecord, now: AnyRecord): { added: number; changed: number } {
+  const before = new Map(events(was).map((e) => [e.id, stringifyCanonical(e)]));
+  const added = count(events(now), (e) => !before.has(e.id));
+  const changed = count(events(now), (e) => before.has(e.id) && before.get(e.id) !== stringifyCanonical(e));
+  const names = (r: AnyRecord) => (r.type === "person" ? r.names.map((n) => stringifyCanonical(n)) : []);
+  const [a, b] = [names(was), names(now)];
+  const more = Math.max(0, b.length - a.length);
+  return { added: added + more, changed: changed + Math.max(0, count(b, (n) => !a.includes(n)) - more) };
+}
+
+/** What of the small research goes back, as it goes: read only. A session at work in it: refused. */
+export function packResult(tree: Tree, o: { shared?: string }): TaskResult {
+  const h = tree.config.handover;
+  if (!h) throw notSmall();
+  const open = openSessions(tree)[0];
+  if (open)
+    throw new UsageError(`${h.task} is being worked on now (${open.id}): its result is written once the session is closed`, {
+      hint: `strom session close ${open.id} --done "<what came of it>"`,
+      code: "task.return-session",
+      params: { task: h.task, session: open.id },
+    });
+  const came = cameWith(tree, h.task);
+  const audience: Audience = h.for === "own" ? "own" : "other";
+  const living: Living = { ...NOBODY, ...(tree.config.id ? { tree: tree.config.id } : {}) };
+  const onlyName = new Set([...h.stubs, ...h.hidden]);
+  // the answers that came with the task are the other research's
+  const own = (r: AnyRecord, answers: number): AnyRecord => {
+    if (r.id !== h.task) return r;
+    const { answers: all, ...rest } = r as Task;
+    const here = (all ?? []).slice(answers);
+    return here.length ? { ...rest, answers: here } : rest;
+  };
+  const out = (r: AnyRecord): AnyRecord | undefined => outgoing(r, audience, living).record;
+
+  // ---- everything here as it would go, what is new only when something uses it
+  const raw = new Map<string, AnyRecord>();
+  const now = new Map<string, AnyRecord>();
+  for (const type of Object.keys(RECORD_TYPES) as RecordType[]) {
+    if (STAY.has(type)) continue;
+    for (const r of tree.list<AnyRecord>(type)) {
+      raw.set(r.id, r);
+      if (OFF(r) || (!came.records.has(r.id) && over(r))) continue;
+      const x = out(own(r, h.answers ?? 0));
+      if (x) now.set(r.id, x);
+    }
+  }
+  const files = new Map<string, CutFile>();
+  const stays: StaysHere[] = [];
+  const unused: string[] = [];
+  const used = new Set<string>();
+  for (const [id, x] of now) if (came.records.has(id) || (x.type !== "media" && x.type !== "input")) filesIn({ ...x, id: "" }, used);
+  const ofSource = new Map<string, Source[]>();
+  for (const x of now.values()) if (x.type === "source") for (const id of [...(x.media ?? []), ...(x.clips ?? []).map((c) => c.media)]) ofSource.set(id, [...(ofSource.get(id) ?? []), x]);
+  for (const [id, x] of [...now].sort(([a], [b]) => idOrder(a, b))) {
+    if (came.records.has(id) || (x.type !== "media" && x.type !== "input")) continue;
+    const r = raw.get(id) as Media | Input;
+    // a material says itself whom it is of
+    if (!used.has(id) && !(r.type === "input" && (r.source || r.persons?.length || r.families?.length || r.links?.length))) {
+      now.delete(id);
+      if (r.type === "media") unused.push(id);
+      continue;
+    }
+    const at = r.type === "input" ? inputPath(tree, r) : o.shared ? path.join(o.shared, ...r.file.split("/")) : undefined;
+    const st = at ? fs.statSync(at, { throwIfNoEntry: false }) : undefined;
+    const host = r.type === "media" && audience === "other" ? restricted(tree, r, ofSource.get(id) ?? [], o.shared) : undefined;
+    if (host || !at || !st?.isFile()) {
+      if (r.type === "input" && !r.file) continue; // it never had one
+      stays.push({ id, why: host ? "archive" : "missing", ...(host ? { host } : {}) });
+      if (r.type === "media") now.delete(id);
+      else delete (x as Input).file;
+      continue;
+    }
+    const sha = r.sha || sha256(readFileRetrying(at));
+    const f: CutFile = { id, file: at, sha, ext: ending(at), bytes: st.size, mime: r.mime ?? "application/octet-stream", of: (ofSource.get(id) ?? []).map((s) => s.id) };
+    files.set(id, f);
+    if (x.type === "input") Object.assign(x, { sha, file: `media:media/${sha.slice(0, 2)}/${sha.slice(2, 4)}/${sha}${f.ext}` });
+  }
+
+  // ---- the two sides, each naming only what whoever reads it has
+  const there = new Map<string, AnyRecord>([...came.records, ...now]);
+  const nameOf = (id: string): string | undefined => {
+    const p = raw.get(id);
+    return p?.type === "person" ? displayName(p) : undefined;
+  };
+  const whole = (x: AnyRecord, of: AnyRecord): AnyRecord => {
+    // what a table of fields leaves to the caller: whose work it was, the research of the task
+    if (x.type === "search" && of.type === "search" && of.task) x = { ...x, task: of.task };
+    if (x.type === "task" && of.type === "task" && of.research && came.records.has(of.research)) x = { ...x, research: of.research };
+    return within(x, there, nameOf);
+  };
+  const changed: TaskResult["changed"] = {};
+  const made: string[] = [];
+  const removed: TakenBack[] = [];
+  const records: AnyRecord[] = [];
+  const facts = { added: 0, changed: 0 };
+  let otherChanged = 0;
+  for (const [id, x] of now) {
+    const was = came.records.get(id);
+    const is = whole(x, raw.get(id)!);
+    if (!was) {
+      made.push(id);
+      records.push(is);
+      continue;
+    }
+    const before = whole(out(own(was, h.answers ?? 0)) ?? was, was);
+    if (is.type === "person" && before.type === "person" && onlyName.has(id)) is.names = before.names;
+    if ((is.type === "media" || is.type === "input") && "file" in before) is.file = before.file;
+    if (gist(is) === gist(before)) continue;
+    const sent = h.sent?.[id];
+    changed[id] = { base: came.hashes.get(id)!, ...(sent ? { sent } : {}) };
+    records.push(is);
+    const f = factsOf(before, is);
+    facts.added += f.added;
+    facts.changed += f.changed;
+    if (!f.added && !f.changed && id !== h.task) otherChanged++;
+    // a fact taken back here: said with its reason, never only missing
+    for (const e of events(raw.get(id))) {
+      if (!eventOff(e) || events(was).every((w) => w.id !== e.id || eventOff(w))) continue;
+      removed.push({ id: e.id, of: id, reason: ownText(e.retracted?.reason ?? "", living, audience) });
+    }
+  }
+  const gone = (id: string): void => {
+    const r = raw.get(id) as (AnyRecord & { retracted?: { reason?: string }; mergedInto?: string }) | undefined;
+    const reason = r?.retracted?.reason ?? (r && over(r) ? (r as Task).state : "");
+    removed.push({ id, reason: ownText(reason, living, audience), ...(r?.mergedInto ? { into: r.mergedInto } : {}) });
+  };
+  for (const [id, r] of came.records) if (!STAY.has(r.type) && !now.has(id)) gone(id);
+  // an earlier result had it, this one does not: the reader of both learns why
+  for (const id of h.returned?.new ?? []) if (!now.has(id)) gone(id);
+
+  records.sort(byTypeAndNumber);
+  for (const r of records) {
+    const wrong = validateRecord(r)[0];
+    if (wrong && !validateRecord(raw.get(r.id)!).length)
+      throw new UsageError(`${r.id} cannot go with the result of ${h.task}: ${wrong.path} ${wrong.message}`, { hint: "strom check", code: "task.return-record", params: { task: h.task, id: r.id } });
+  }
+
+  // ---- its words: those of the last session that ended here
+  const last = tree.list<Session>("session").filter((s) => s.state === "closed").sort((a, b) => ((a.ended ?? "") < (b.ended ?? "") ? -1 : (a.ended ?? "") > (b.ended ?? "") ? 1 : idOrder(a.id, b.id))).at(-1);
+  const task = raw.get(h.task) as Task | undefined;
+  const finished = task?.state === "done";
+  const words = (s: string | undefined) => ownText((s ?? "").trim(), living, audience);
+  const summary = words(last?.summary || (finished ? task.result : undefined));
+  // of a finished task too: what the session saw to be done next is a find of its own
+  const left = words(last?.next);
+
+  const newSources = made.filter((id) => now.get(id)!.type === "source");
+  const cut = [...files.values()];
+  const notes = audience === "own"
+    ? notesOf(tree, { images: new Set([...there.values()].filter((r) => r.type === "media").map((r) => r.id)), named: new Set([h.task, ...[...there.values()].filter((r) => r.type === "source").map((r) => r.id)]), living })
+        .filter((n) => came.notes.get(n.name) !== n.text)
+    : [];
+  const text = stringifyCanonical(records);
+  made.sort(idOrder);
+  removed.sort((a, b) => idOrder(a.of ?? a.id, b.of ?? b.id) || idOrder(a.id, b.id));
+  const of = sha256(stringifyCanonical({ records: text, changed, new: made, removed, finished, summary, left, notes, files: cut.map((f) => f.sha) }));
+  const same = h.returned?.of === of;
+  const newOf = (type: RecordType) => made.map((id) => now.get(id)!).filter((r) => r.type === type);
+  const searches = newOf("search") as Extract<AnyRecord, { type: "search" }>[];
+  const notFound = count(searches, (s) => s.result === "negative");
+  const counted: ReadonlySet<RecordType> = new Set(["source", "person", "search", "media"]);
+  const bytes = new Map(cut.map((f) => [f.sha, f.bytes]));
+  return {
+    handover: h, audience, finished, summary, left, changed, new: made, removed, count: records.length, records: text, schema: came.schema,
+    files: cut, notes, stays, unused,
+    counts: {
+      sources: newSources.length, scans: files.size, people: newOf("person").length, factsAdded: facts.added, factsChanged: facts.changed,
+      found: searches.length - notFound, notFound,
+      otherNew: count(made, (id) => !counted.has(now.get(id)!.type)), otherChanged, removed: removed.length,
+    },
+    seq: (h.returned?.seq ?? 0) + (same ? 0 : 1), same, of,
+    bytes: Buffer.byteLength(text) + notes.reduce((n, x) => n + Buffer.byteLength(x.text), 0) + [...bytes.values()].reduce((n, x) => n + x, 0),
+    nothing: !records.length && !removed.length && !notes.length && !finished && !summary && !left,
+  };
+}
+
+/** The archive whose terms do not let a new image be passed on unasked. */
+function restricted(tree: Tree, m: Media, sources: Source[], shared: string | undefined): string | undefined {
+  if (!isScan(m)) return undefined;
+  const url = [m.url, ...sources.map((s) => s.url), m.recordset ? tree.get<RecordSet>(m.recordset)?.url : undefined].find((u) => u && URL.canParse(u));
+  return url && notToPassOn(tree, url, shared) ? new URL(url).host : undefined;
+}
+
+// ------------------------------------------------------------------------------------------------------- the refusals
+
+export function notSmall(): UsageError {
+  return new UsageError("this research did not come as a task handed over: there is nothing to return from it", {
+    hint: "the research of the task: strom trees, then strom trees use <name>",
+    code: "task.return-no-task",
+  });
+}
+
+/** The word that proves a result is of the hand-over is on the computer the package was opened on, nowhere else. */
+function tokenOf(tree: Tree, h: FoundHandover): string {
+  const token = handoverToken(tree.env, h.id);
+  if (token === undefined)
+    throw new StromError(`the package of ${h.task} was not opened on this computer: what proves the result is of it stayed where it was`, {
+      hint: "return it from the computer the package was opened on, or open the package once more here: strom unpack <file.zip>",
+      code: "task.return-token",
+      params: { task: h.task },
+    });
+  return token;
+}
+
+/** The newest format both know: the reader said what it reads when it handed the task over. */
+export function resultFormat(h: Pick<FoundHandover, "task" | "accepts">, known: readonly [number, number] = TASK_RESULT_FORMATS): number {
+  const format = Math.min(known[1], h.accepts.format[1]);
+  if (format < h.accepts.format[0] || format < known[0])
+    throw new StromError(`the research ${h.task} came from reads results of another version of strom (formats ${h.accepts.format.join("–")}, this one writes ${known.join("–")})`, {
+      hint: "strom update here, and where the task came from",
+      code: "task.return-version",
+      params: { task: h.task },
+    });
+  return format;
+}
+
+const MB = 1024 * 1024;
+function tooBig(r: TaskResult): void {
+  const names = new Set(r.files.map(mediaName));
+  const is: [keyof typeof MAX, number][] = [
+    ["count", r.count], ["records", Buffer.byteLength(r.records)], ["images", names.size], ["image", r.files.reduce((n, f) => Math.max(n, f.bytes), 0)],
+    ["files", names.size + r.notes.length + 3], ["total", r.bytes + MAX.manifest],
+  ];
+  const [what, n] = is.find(([w, x]) => x > MAX[w]) ?? [];
+  if (!what) return;
+  const size = (x: number) => (what === "count" || what === "images" || what === "files" ? String(x) : `${Math.ceil(x / MB)} MB`);
+  throw new UsageError(`the result of ${r.handover.task} would be over what one may hold (${what}: ${size(n!)}, at most ${size(MAX[what])})`, {
+    code: "task.return-big",
+    params: { task: r.handover.task, is: size(n!), max: size(MAX[what]) },
+  });
+}
+
+/** What keeps a result from being written, said before anybody is told it can be. */
+export function assertReturnable(tree: Tree, r: TaskResult): { token: string; format: number } {
+  tooBig(r);
+  return { token: tokenOf(tree, r.handover), format: resultFormat(r.handover) };
+}
+
+/** Whoever handed the task over has an older strom than the records here: it reads them once it is updated. */
+export const readerIsOlder = (h: Pick<FoundHandover, "accepts">): boolean => h.accepts.schema < SCHEMA_VERSION;
+
+// --------------------------------------------------------------------------------------------------------- the file
+
+/**
+ * Write the result to `out`, which must not be there, and remember its number: both or neither. `commit` saves the
+ * research (cli/commit.ts) and throws when it cannot. The same content again is the same result, nothing is remembered.
+ */
+export function writeTaskResult(tree: Tree, r: TaskResult, out: string, o: { readme: string; commit: () => void }): { file: string; bytes: number; manifest: TaskResultManifest } {
+  return tree.withTreeLock(() => {
+    const h = r.handover;
+    const { token, format } = assertReturnable(tree, r);
+    if (fs.existsSync(out)) throw fileThere(out);
+    const id = r.same ? h.returned!.id : crypto.randomUUID();
+    const at = new Date().toISOString();
+    const manifest: TaskResultManifest = {
+      kind: TASK_RESULT_KIND, format, minFormat: format, needs: [], schema: SCHEMA_VERSION, strom: VERSION, created: at,
+      handover: { id: h.id, token, pack: h.pack, schema: r.schema },
+      result: { id, seq: r.seq, finished: r.finished, summary: r.summary, left: r.left },
+      task: h.task, changed: r.changed, new: r.new, removed: r.removed,
+      ...(h.leftOut?.length ? { leftOut: h.leftOut } : {}),
+      records: { count: r.count, sha256: sha256(r.records) },
+      media: r.files.map((f) => ({ id: f.id, file: mediaName(f), sha256: f.sha, bytes: f.bytes, mime: f.mime })),
+      ...(r.notes.length ? { texts: r.notes.map((n) => `texts/${n.name}`) } : {}),
+    };
+    writeZip(out, { readme: o.readme, manifest, records: r.records, notes: r.notes, files: r.files }, (f) =>
+      new StromError(`${f.id} on the disk is not the image its record says: nothing was written`, { hint: "strom check", code: "task.return-image", params: { task: h.task, id: f.id } }));
+    try {
+      if (!r.same) {
+        const made = [...new Set([...(h.returned?.new ?? []), ...r.new])].sort(idOrder);
+        tree.updateConfig((c) => void (c.handover!.returned = { id, seq: r.seq, at, of: r.of, new: made }), { op: "task.return", summary: `${h.task}: result ${r.seq}` });
+        o.commit();
+      }
+      return { file: out, bytes: fs.statSync(out).size, manifest };
+    } catch (e) {
+      try {
+        removeRetrying(out);
+      } catch {
+        // held by another program: what is said is why it was not saved
+      }
+      throw e;
+    }
+  });
+}
