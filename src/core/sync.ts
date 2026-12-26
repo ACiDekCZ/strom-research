@@ -10307,9 +10307,19 @@ export function namesOf(tree: Tree, params: Record<string, string>): Record<stri
 }
 
 /**
- * Write the changes (all but those only reported; with `only`, those numbers — differences only when picked).
- * Returns what was written. The caller holds the tree lock and commits.
+ * A child taken out of a family: what an undo puts back. The last of siblings of no known parents leaves nobody in it:
+ * the family retracted, its record keeping that child (as moveChild does).
  */
+function removeChild(tree: Tree, fam: Family, link: ChildLink, why: string): Applied {
+  const nobody = fam.children.length === 1 && !fam.partners.length;
+  update<Family>(tree, fam.id, "family", (f) => (nobody ? { ...f, retracted: { at: now(), reason: why } } : { ...f, children: f.children.filter((x) => x.person !== link.person) }), {
+    op: "family.edit",
+    summary: `${fam.id} child ${link.person} removed${nobody ? ", the family left with nobody retracted" : ""}: ${phrase(tree.lang, "archive.removed")}`,
+    reason: why,
+  });
+  return { do: "child.remove", id: fam.id, before: JSON.stringify({ ...link, at: fam.children.indexOf(link), ...(nobody ? { retracted: true } : {}) }) };
+}
+
 /**
  * A child moved from a family of the research to another one (the other parent added in the app to this child only;
  * the user's parents taken in a conflict): its link with it; the family it leaves, one parent alone with nothing more of
@@ -10354,6 +10364,10 @@ function tiedLink(partners: string[], link: ChildLink, by: Record<string, string
   return { person: link.person, relation, ...(Object.keys(relations).length ? { relations } : {}) };
 }
 
+/**
+ * Write the changes (all but those only reported; with `only`, those numbers — differences only when picked).
+ * Returns what was written. The caller holds the tree lock and commits.
+ */
 export function applySync(
   tree: Tree,
   plan: Plan,
@@ -11577,12 +11591,7 @@ export function applySync(
           const fam = c.action === "remove" && c.family ? tree.get<Family>(c.family) : undefined;
           const link = fam?.children.find((x) => x.person === c.child);
           if (!fam || !link) break;
-          update<Family>(tree, fam.id, "family", (f) => ({ ...f, children: f.children.filter((x) => x.person !== link.person) }), {
-            op: "family.edit",
-            summary: `${fam.id} child ${link.person} removed: ${phrase(tree.lang, "archive.removed")}`,
-            reason: `${phrase(tree.lang, "archive.removed")}: ${reason}`,
-          });
-          applied.push({ do: "child.remove", id: fam.id, before: JSON.stringify({ ...link, at: fam.children.indexOf(link) }) });
+          applied.push(removeChild(tree, fam, link, `${phrase(tree.lang, "archive.removed")}: ${reason}`));
           break;
         }
         case "name.new": {
@@ -12838,8 +12847,7 @@ export function takeAway(tree: Tree, g: ConflictGone, why: string): Applied[] {
     if (g.what === "child") {
       const link = rec.children.find((x) => x.person === g.person);
       if (!link) return out;
-      update<Family>(tree, rec.id, "family", (f) => ({ ...f, children: f.children.filter((x) => x.person !== link.person) }), { op: "family.edit", summary: `${rec.id} child ${link.person} removed: ${phrase(tree.lang, "archive.removed")}`, reason: why });
-      return [{ do: "child.remove", id: rec.id, before: JSON.stringify({ ...link, at: rec.children.indexOf(link) }) }];
+      return [removeChild(tree, rec, link, why)];
     }
     if (g.what === "partner") {
       const at = rec.partners.indexOf(g.person ?? "");
@@ -14105,9 +14113,9 @@ export function undoSteps(tree: Tree, done: Applied[], reason: string, kept?: Un
         update<Person>(tree, a.id, "person", ({ retracted: _r, ...p }) => p as Person, { op: "person.restore", summary: `${a.id} restored: ${reason}`, reason });
         break;
       case "child.remove": {
-        const { at, ...link } = JSON.parse(String(a.before ?? "{}")) as Family["children"][number] & { at?: number };
+        const { at, retracted, ...link } = JSON.parse(String(a.before ?? "{}")) as Family["children"][number] & { at?: number; retracted?: boolean };
         if (link.person)
-          update<Family>(tree, a.id, "family", (f) => (f.children.some((x) => x.person === link.person) ? f : { ...f, children: f.children.toSpliced(at ?? f.children.length, 0, link) }), { op: "family.edit", summary: `${a.id} child ${link.person} back: ${reason}`, reason });
+          update<Family>(tree, a.id, "family", ({ retracted: was, ...f }) => ({ ...f, ...(was && !retracted ? { retracted: was } : {}), children: f.children.some((x) => x.person === link.person) ? f.children : f.children.toSpliced(at ?? f.children.length, 0, link) }), { op: "family.edit", summary: `${a.id} child ${link.person} back${retracted ? ", the family back" : ""}: ${reason}`, reason });
         break;
       }
       case "source.retract":

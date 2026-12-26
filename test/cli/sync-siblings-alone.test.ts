@@ -206,6 +206,48 @@ test("a decision that moves the last of them: a conflict's (the user's parents),
   }
 });
 
+/** The app's file with the siblings of `left` (1…) still in their family, the others theirs no longer. */
+const without = (w: World, n: number, left: number[]) =>
+  file(w, n, [])
+    .replace(/^1 CHIL @I(\d)@\n/gmu, (l, i) => (left.includes(Number(i)) ? l : ""))
+    .replace(/(@I(\d)@ INDI\n(?:[1-9] .*\n)*?)1 FAMC @F1@\n/gu, (l, rec, i) => (left.includes(Number(i)) ? l : rec));
+
+for (const n of [1, 2])
+  test(`an archive: ${n} of no known parents taken out of their family in the app, the last one too — the family retracted; undone back as it was`, opts, async () => {
+    const w = await siblings(n);
+    try {
+      await w.ok(["mode", "archive"], { tty: true, answers: ["a"] });
+      const before = whole(w);
+      const r = await send(w, "R1", without(w, n, []));
+      assert.deepEqual(r.skipped ?? [], [], JSON.stringify(r.skipped));
+      assert.equal(r.changes.filter((c: any) => c.kind === "child.gone").length, n);
+      assert.deepEqual(alive(w), []);
+      assert.deepEqual(open(w).get<Family>("F0001")!.children.map((c) => c.person), [`P000${n}`]);
+      await w.ok(["check"]);
+      assert.deepEqual((await send(w, "R2", without(w, n, []))).changes, [], "the same tree again: nothing more");
+      await w.ok(["sync", "undo", r.input]);
+      assert.deepEqual(whole(w), before);
+      await w.ok(["check"]);
+    } finally {
+      w.cleanup();
+    }
+  });
+
+test("a research: the siblings taken out of their family in the app, each decided by the person, the last one too", opts, async () => {
+  const w = await siblings(2);
+  try {
+    const r = await send(w, "R1", without(w, 2, []));
+    assert.deepEqual(r.conflicts.map((c: any) => [c.id, c.gone]), [["X0001", "child"], ["X0002", "child"]]);
+    await w.ok(["conflict", "resolve", "X1", "--take", "user", "--reasoning", "matrika"]);
+    assert.deepEqual(alive(w), [["F0001", "", "P0002"]]);
+    await w.ok(["conflict", "resolve", "X2", "--take", "user", "--reasoning", "matrika"]);
+    assert.deepEqual(alive(w), []);
+    await w.ok(["check"]);
+  } finally {
+    w.cleanup();
+  }
+});
+
 test("through the app itself: both given parents there, sent as it sends them; the same tree sent again brings nothing", { skip: opts.skip || !appSrc() }, async () => {
   const w = new World();
   try {
