@@ -1183,6 +1183,9 @@ export interface Task extends BaseRecord {
     token?: string;
     head?: string;
     sent?: Record<string, string>;
+    /** The schema the texts under `sent` were of, and the sha256 of the package's records.json (core/taskpack.ts). */
+    schema?: number;
+    pack?: string;
     hidden?: string[];
     results?: { id: string; seq: number; at: string; session?: string; head?: string; ids?: Record<string, string>; left?: string[] }[];
     back?: { at: string; by: string };

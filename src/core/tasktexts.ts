@@ -1,0 +1,146 @@
+// The texts that go out with a task handed over (spec 201 U2b), and what is still in them of the living: the names of
+// the living are taken out by rules (gedcom/livingtexts.ts), and rules miss some — a shortened couple ("P. a J.
+// Lhotákovi"), a wife named between two words, a married name nobody recorded, a pet form. Here nothing is changed:
+// the preview shows the person where a living one may still be named, before the file is made. It only points; what it
+// does not find (a living person who is not in the tree, a description without a name) only reading the texts tells.
+
+import type { AnyRecord, Family, Person } from "./model.ts";
+import type { Tree } from "./tree.ts";
+import { FIELDS, OFF, namedPerson, type Living, type Rule, type Table } from "./handfields.ts";
+import { addPartners, type NamedPerson } from "../gedcom/livingtexts.ts";
+import { familyForms } from "../gedcom/livingpairs.ts";
+import { foldWord, nameTokens, wordsOf, type NameToken } from "./nameforms.ts";
+
+/** A text of a record that goes: whose, where in it. */
+export interface OutText {
+  id: string;
+  /** The field, an item by its own number ("events.E0012.note") or its order from 1 ("notes.2.text"). */
+  path: string;
+  /** Written by someone, the words of a record, a file's name, an address. */
+  kind: "free" | "record" | "name" | "url";
+  text: string;
+}
+
+const KINDS: Partial<Record<Rule, OutText["kind"]>> = { T: "free", W: "record", N: "name", U: "url" };
+/** Values rather than sentences: a day, a place — shown among the texts to nobody. */
+const VALUES = new Set(["place", "date", "from", "to", "years", "places", "surnames", "where", "label", "role"]);
+
+/** Every text of the records, in their order. */
+export function textsOf(records: readonly AnyRecord[]): OutText[] {
+  const out: OutText[] = [];
+  const walk = (id: string, v: unknown, rule: Rule | Table | undefined, at: string[]): void => {
+    if (typeof v === "string") {
+      const kind = typeof rule === "string" ? KINDS[rule] : undefined;
+      if (kind && v.trim()) out.push({ id, path: at.join("."), kind, text: v });
+    } else if (Array.isArray(v)) v.forEach((x, i) => walk(id, x, rule, [...at, typeof (x as { id?: unknown })?.id === "string" ? (x as { id: string }).id : String(i + 1)]));
+    else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) walk(id, x, typeof rule === "object" ? rule[k] : rule, [...at, k]);
+  };
+  for (const r of records) for (const [k, v] of Object.entries(r)) walk(r.id, v, (FIELDS[r.type] as Table)[k], [k]);
+  return out;
+}
+
+/** The field a text is in, without the numbers of its items. */
+const field = (t: OutText): string => t.path.split(".").filter((x) => !/^(?:\d+|[A-Z]\d+)$/u.test(x)).at(-1)!;
+
+/** The texts a person reads through before they go: sentences and names, no day, no place, no address. */
+export const sentences = (texts: readonly OutText[]): OutText[] => texts.filter((t) => t.kind !== "url" && !VALUES.has(field(t)));
+
+export interface Place {
+  id: string;
+  path: string;
+  /** The words around it. */
+  words: string;
+}
+
+export interface Leftovers {
+  /** Where a surname stands near the given name or the initial of a living person who bears it (or married into it). */
+  names: (Place & { of: string[] })[];
+  /** Every surname of a living person that stands alone; `dead`: some dead person of the tree bore it too. */
+  surnames: { surname: string; dead: boolean; at: Place[] }[];
+  /** What looks like a telephone number. */
+  phones: Place[];
+}
+
+/** How many words apart a given name and a surname may stand and still be of one person. */
+const NEAR = 6;
+const PHONE = /(?<![\p{L}\p{N}])(?:(?:\+|00)\d{1,3}[\s\u00a0()/.-]{0,2}\d[\d\s\u00a0()/.-]{6,}\d|(?:tel|phone|mobil|handy|telefon)\p{L}*[.:\s]{1,3}\d[\d\s\u00a0()/.-]{6,}\d)/giu;
+
+const around = (text: string, from: number, to: number): string => {
+  const [a, z] = [Math.max(0, from - 30), Math.min(text.length, to + 30)];
+  return `${a ? "…" : ""}${text.slice(a, z).replace(/\s+/gu, " ").trim()}${z < text.length ? "…" : ""}`;
+};
+
+interface Bearer {
+  who: NamedPerson;
+  surname: string;
+  /** Recorded for the person (else a partner's). */
+  own: boolean;
+}
+
+/** What may still name a living person in the texts that go to another person. */
+export function leftovers(tree: Tree, texts: readonly OutText[], living: Living): Leftovers {
+  const people = tree.list<Person>("person").filter((p) => !OFF(p)).map(namedPerson);
+  addPartners(new Map(people.map((p) => [p.id, p])), tree.list<Family>("family").filter((f) => !OFF(f)).map((f) => f.partners));
+  const forms = new Map<string, Set<string>>();
+  const formsOf = (word: string): Set<string> => {
+    const key = foldWord(word);
+    let f = forms.get(key);
+    if (!f) forms.set(key, (f = familyForms(word)));
+    return f;
+  };
+  const bearers = { living: new Map<string, Bearer[]>(), dead: new Map<string, Bearer[]>() };
+  const said = new Set(texts.flatMap((t) => nameTokens(t.text).map((x) => x.key)));
+  for (const who of people) {
+    const into = living.ids.has(who.id) ? bearers.living : bearers.dead;
+    const add = (words: string[], own: boolean) => {
+      for (const w of new Set(words)) for (const f of formsOf(w)) if (said.has(f)) into.set(f, [...(into.get(f) ?? []), { who, surname: w, own }]);
+    };
+    add(who.names.filter((n) => !n.other).flatMap((n) => wordsOf(n.surname)), true);
+    add((who.partners ?? []).flatMap((s) => wordsOf(s)), false);
+  }
+
+  /** Whether a word can be a given name of a person: a form of it, its initial, or another shape of it (Prokopius). */
+  const givenBy = (who: NamedPerson, t: NameToken, text: string): "sure" | "maybe" | undefined => {
+    const given = who.names.flatMap((n) => wordsOf(n.given));
+    if ([...t.raw].length === 1) return t.cap && text[t.end] === "." && given.some((g) => foldWord(g).charAt(0) === t.key) ? "sure" : undefined;
+    if (given.some((g) => formsOf(g).has(t.key))) return "sure";
+    return given.some((g) => [...foldWord(g)].length > 4 && t.key.startsWith(foldWord(g).slice(0, 4))) ? "maybe" : undefined;
+  };
+
+  const out: Leftovers = { names: [], surnames: [], phones: [] };
+  const alone = new Map<string, { surname: string; dead: boolean; at: Place[] }>();
+  for (const { id, path, text, kind } of texts) {
+    if (kind !== "url") for (const m of text.matchAll(PHONE)) out.phones.push({ id, path, words: around(text, m.index, m.index + m[0].length) });
+    // an address keeps its words in escapes
+    const said = kind === "url" ? decoded(text) : text;
+    const tokens = nameTokens(said);
+    for (let i = 0; i < tokens.length; i++) {
+      const t = tokens[i]!;
+      const theirs = bearers.living.get(t.key);
+      if (!theirs) continue;
+      const near = tokens.slice(Math.max(0, i - NEAR), i + NEAR + 1).filter((x) => x !== t);
+      const dead = bearers.dead.get(t.key) ?? [];
+      // a name a dead person of the tree bears as written is theirs as well: it stays, and is no sign of a living one
+      const signs = near.filter((x) => !dead.some((d) => d.own && givenBy(d.who, x, said) === "sure"));
+      const of = [...new Set(theirs.filter((b) => signs.some((x) => givenBy(b.who, x, said))).map((b) => b.who.id))].sort();
+      const place: Place = { id, path, words: around(said, t.start, t.end) };
+      if (of.length) out.names.push({ ...place, of });
+      const own = theirs.find((b) => b.own);
+      if (!own || of.length || (!t.cap && kind !== "name" && kind !== "url")) continue;
+      const key = foldWord(own.surname);
+      const a = alone.get(key) ?? { surname: own.surname, dead: dead.some((d) => d.own), at: [] };
+      a.at.push(place);
+      alone.set(key, a);
+    }
+  }
+  out.surnames = [...alone.values()].sort((a, b) => Number(a.dead) - Number(b.dead) || a.surname.localeCompare(b.surname));
+  return out;
+}
+
+function decoded(url: string): string {
+  try {
+    return decodeURIComponent(url.replace(/\+/gu, " "));
+  } catch {
+    return url;
+  }
+}

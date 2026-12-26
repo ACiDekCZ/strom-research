@@ -2,7 +2,7 @@
 // queue, an agent, an automatic step nor the person's own wake or answer — until it is taken back (takeBack). The one
 // place that says whether a task is handed over (isHanded) and the one check where every record is written (Tree.put,
 // Tree.putMany: refusedHanded). What it was before (its state, what it waited for) is kept in `handed.before`, out of
-// sight of all that wakes tasks, and put back whole. No package is written here yet: only the state.
+// sight of all that wakes tasks, and put back whole. Only the state is here: the package is core/taskpack.ts.
 //
 // Everything is in optional fields (the schema stays 4). An older strom sees a task that waits; one it changed (woken,
 // waiting for something else) is no longer handed over here, and what still comes back counts as taken back.
@@ -95,22 +95,34 @@ function notHandable(t: Task): string | undefined {
   return undefined;
 }
 
+/** Before a task is handed over, or the preview of it shown: one that cannot be is refused. */
+export function assertHandable(t: Task): void {
+  assertNotHanded(t);
+  const why = notHandable(t);
+  if (why) throw new UsageError(why, { hint: `strom task show ${t.id}`, code: "task.hand-state", params: { task: t.id } });
+}
+
+/** To whom, as it is kept: one line of text. */
+export function handName(to: string): string {
+  const name = to.normalize("NFC").replace(/\s+/gu, " ").trim();
+  if (!name) throw new UsageError("to whom — the name of the person or the computer", { code: "task.hand-to" });
+  return name;
+}
+
 /**
- * Hand a task over: it waits for `to` from now on, what it was before is kept whole. No command does it yet (the
- * package comes with it). Under the tree's lock; the caller commits.
+ * Hand a task over: it waits for `to` from now on, what it was before is kept whole. `id`: the hand-over's, as its
+ * package says it (core/taskpack.ts); `sent`: each person and family as it went, by the hash of its canonical text of
+ * schema `schema`; `pack`: the hash of the package's records. Under the tree's lock; the caller commits.
  */
-export function handTask(tree: Tree, id: string, o: { to: string; own?: boolean; sent?: Record<string, string>; hidden?: string[]; token?: string }): Task {
+export function handTask(tree: Tree, id: string, o: { to: string; own?: boolean; id?: string; sent?: Record<string, string>; schema?: number; pack?: string; hidden?: string[]; token?: string }): Task {
   return tree.withTreeLock(() => {
     const t = tree.get<Task>(id);
     if (t?.type !== "task") throw new UsageError(`no task ${id}`, { hint: "strom task list", code: "task.none", params: { id } });
-    assertNotHanded(t);
-    const why = notHandable(t);
-    if (why) throw new UsageError(why, { hint: `strom task show ${t.id}`, code: "task.hand-state", params: { task: t.id } });
-    const to = o.to.normalize("NFC").replace(/\s+/gu, " ").trim();
-    if (!to) throw new UsageError("to whom — the name of the person or the computer", { code: "task.hand-to" });
+    assertHandable(t);
+    const to = handName(o.to);
     const at = now();
     const on = phrase(tree.lang, "handed.on", { to, day: dayOf(at) });
-    const uuid = crypto.randomUUID();
+    const uuid = o.id ?? crypto.randomUUID();
     const head = git.head(tree.root);
     const before = { state: t.state, ...Object.fromEntries(BEFORE_FIELDS.filter((k) => t[k] !== undefined).map((k) => [k, t[k]])) };
     const next: Task = { ...t };
@@ -122,7 +134,7 @@ export function handTask(tree: Tree, id: string, o: { to: string; own?: boolean;
       wait: { kind: "other", to, human: true },
       sent: { at, by: tree.actor },
       handed: { id: uuid, on, ...(o.own ? { own: true } : {}), before },
-      handovers: [...(t.handovers ?? []), { id: uuid, to, at, by: tree.actor, ...(o.token ? { token: o.token } : {}), ...(head ? { head } : {}), ...(o.sent ? { sent: o.sent } : {}), ...(o.hidden?.length ? { hidden: o.hidden } : {}) }],
+      handovers: [...(t.handovers ?? []), { id: uuid, to, at, by: tree.actor, ...(o.token ? { token: o.token } : {}), ...(head ? { head } : {}), ...(o.sent ? { sent: o.sent } : {}), ...(o.schema ? { schema: o.schema } : {}), ...(o.pack ? { pack: o.pack } : {}), ...(o.hidden?.length ? { hidden: o.hidden } : {}) }],
       updated: at,
     } satisfies Partial<Task>);
     tree.put(next, { op: "task.hand", targets: [t.id], summary: `${t.id} handed to ${to}` });

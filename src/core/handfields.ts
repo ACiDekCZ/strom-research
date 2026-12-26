@@ -250,7 +250,7 @@ export interface Living {
   together: readonly string[];
 }
 
-const OFF = (r: { retracted?: unknown; mergedInto?: unknown }): boolean => !!r.retracted || !!r.mergedInto;
+export const OFF = (r: { retracted?: unknown; mergedInto?: unknown }): boolean => !!r.retracted || !!r.mergedInto;
 const PERSON_IDS = /(?<![\p{L}\p{M}\p{N}])P\d{4,}(?![\p{L}\p{M}\p{N}])/gu;
 const SOURCE_ID = /^S\d{4,}$/;
 
@@ -304,7 +304,7 @@ export function livingIn(records: Iterable<AnyRecord>, ids: ReadonlySet<string>,
 }
 
 /** The sources a record stands on (what was taken back or never cited is none). */
-function citedBy(v: unknown, out: { add: (id: string) => unknown }): void {
+export function citedBy(v: unknown, out: { add: (id: string) => unknown }): void {
   if (typeof v === "string") return void (SOURCE_ID.test(v) && out.add(v));
   if (Array.isArray(v)) return v.forEach((x) => citedBy(x, out));
   if (!v || typeof v !== "object" || (v as { retracted?: unknown }).retracted) return;
@@ -312,7 +312,7 @@ function citedBy(v: unknown, out: { add: (id: string) => unknown }): void {
 }
 
 /** A person with every name they go by, those taken back too, as the texts of a protected file know them. */
-function namedPerson(p: Person): NamedPerson {
+export function namedPerson(p: Person): NamedPerson {
   const names = [...p.names, ...(p.retractedNames ?? [])].map((n): TextName => ({ given: n.given, surname: n.surname, ...(n.kind === "alias" || n.kind === "religious" ? { other: true } : {}) }));
   markNicknames(names);
   return { id: p.id, sex: p.sex, names };
@@ -576,6 +576,11 @@ function wholeOf(v: unknown, cx: Reader): unknown {
   if (typeof v === "string") return plain(v, cx, false);
   if (Array.isArray(v)) return v.map((x) => wholeOf(x, cx));
   return isObj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, wholeOf(x, cx)])) : v;
+}
+
+/** A text kept beside the records (a reader's report), for the person's own computer: without what is of this one. */
+export function ownText(text: string, living: Living): string {
+  return plain(text, { ...living, other: false });
 }
 
 /** A file's name without its folders; one that names a living person, for another: the record's ID. */

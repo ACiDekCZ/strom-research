@@ -306,6 +306,8 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
         token: S({ max: 64 }),
         head: S({ max: 64 }),
         sent: { t: "any" },
+        schema: { t: "number", int: true, min: 1 },
+        pack: S({ max: 64 }),
         hidden: { t: "strings" },
         results: { t: "any" },
         back: { t: "object", of: { at: S({ req: true, max: 40 }), by: S({ req: true, max: 100 }) } },

@@ -55,7 +55,8 @@ export class ZipWriter {
   }
 
   private write(b: Buffer): void {
-    fs.writeSync(this.fd, b);
+    // a disk nearly full takes a part of it without an error: the rest is asked for again, and that says so
+    for (let at = 0; at < b.length; ) at += fs.writeSync(this.fd, b, at);
     this.offset += b.length;
   }
 
