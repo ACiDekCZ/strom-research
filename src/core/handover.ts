@@ -112,9 +112,9 @@ export function handName(to: string): string {
 /**
  * Hand a task over: it waits for `to` from now on, what it was before is kept whole. `id`: the hand-over's, as its
  * package says it (core/taskpack.ts); `sent`: each person as they went, by the hash of the canonical text of
- * schema `schema`; `pack`: the hash of the package's records. Under the tree's lock; the caller commits.
+ * schema `schema`; `pack`: the hash of the package's records; `files`: whose files went. Under the tree's lock; the caller commits.
  */
-export function handTask(tree: Tree, id: string, o: { to: string; own?: boolean; id?: string; sent?: Record<string, string>; schema?: number; pack?: string; hidden?: string[]; token?: string }): Task {
+export function handTask(tree: Tree, id: string, o: { to: string; own?: boolean; id?: string; sent?: Record<string, string>; schema?: number; pack?: string; hidden?: string[]; files?: string[]; token?: string }): Task {
   return tree.withTreeLock(() => {
     const t = tree.get<Task>(id);
     if (t?.type !== "task") throw new UsageError(`no task ${id}`, { hint: "strom task list", code: "task.none", params: { id } });
@@ -134,7 +134,7 @@ export function handTask(tree: Tree, id: string, o: { to: string; own?: boolean;
       wait: { kind: "other", to, human: true },
       sent: { at, by: tree.actor },
       handed: { id: uuid, on, ...(o.own ? { own: true } : {}), before },
-      handovers: [...(t.handovers ?? []), { id: uuid, to, at, by: tree.actor, ...(o.token ? { token: o.token } : {}), ...(head ? { head } : {}), ...(o.sent ? { sent: o.sent } : {}), ...(o.schema ? { schema: o.schema } : {}), ...(o.pack ? { pack: o.pack } : {}), ...(o.hidden?.length ? { hidden: o.hidden } : {}) }],
+      handovers: [...(t.handovers ?? []), { id: uuid, to, at, by: tree.actor, ...(o.token ? { token: o.token } : {}), ...(head ? { head } : {}), ...(o.sent ? { sent: o.sent } : {}), ...(o.schema ? { schema: o.schema } : {}), ...(o.pack ? { pack: o.pack } : {}), ...(o.hidden?.length ? { hidden: o.hidden } : {}), ...(o.own ? { own: true as const } : {}), ...(o.files ? { files: o.files } : {}) }],
       updated: at,
     } satisfies Partial<Task>);
     tree.put(next, { op: "task.hand", targets: [t.id], summary: `${t.id} handed to ${to}` });

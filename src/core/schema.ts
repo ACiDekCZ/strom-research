@@ -309,6 +309,8 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
         schema: { t: "number", int: true, min: 1 },
         pack: S({ max: 64 }),
         hidden: { t: "strings" },
+        own: { t: "any" },
+        files: { t: "strings" },
         results: { t: "any" },
         back: { t: "object", of: { at: S({ req: true, max: 40 }), by: S({ req: true, max: 100 }) } },
       },

@@ -292,7 +292,7 @@ export function writeTaskPack(tree: Tree, p: TaskPack, out: string, o: WriteOpti
       const task = handTask(tree, was.id, {
         to: o.to, ...(p.audience === "own" ? { own: true } : {}), id,
         sent: Object.fromEntries(cut.records.filter((r: AnyRecord) => r.type === "person").map((r) => [r.id, sha256(stringifyCanonical(r))])),
-        schema: SCHEMA_VERSION, pack: recordsSha, hidden: cut.hidden, token: sha256(token),
+        schema: SCHEMA_VERSION, pack: recordsSha, hidden: cut.hidden, files: cut.files.map((f) => f.id), token: sha256(token),
       });
       o.commit();
       return { file: out, bytes: fs.statSync(out).size, manifest, task };

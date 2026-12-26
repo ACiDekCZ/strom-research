@@ -45,7 +45,7 @@ export function zipped(file: string, entries: Iterable<readonly [string, Buffer]
 }
 
 /** A package of format 1 with what `change` changes. */
-export function changed(file: string, of: "person" | "own", change: (p: Parts) => void): string {
+export function changed(file: string, of: string, change: (p: Parts) => void): string {
   const p = partsOf(of);
   change(p);
   return zipped(file, filesOf(p));

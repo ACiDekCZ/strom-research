@@ -75,7 +75,7 @@ export function badPack(what: string, detail: string): StromError {
   });
 }
 
-function overPack(what: string, detail: string): StromError {
+export function overPack(what: string, detail: string): StromError {
   return new StromError(`the file holds more than the package of a task may (${detail}) — nothing of it was taken`, {
     hint: "ask for the file again, with fewer images",
     code: "taskpack.over",
@@ -95,7 +95,7 @@ function newerPack(m: Obj, detail: string): StromError {
 }
 
 /** What reading the file threw, said as what is wrong with the package; a file another program holds stays that. */
-function asRefusal(e: unknown, what: string): unknown {
+export function asRefusal(e: unknown, what: string): unknown {
   if (e instanceof ZipOver) return ["twice", "link", "packed"].includes(e.what) ? badPack(e.entry ?? what, e.message) : overPack(e.entry ?? what, e.message);
   if (e instanceof BadZip) return badPack(what, e.message);
   if (e instanceof StromError || (e as NodeJS.ErrnoException)?.code) return e;
@@ -105,7 +105,7 @@ function asRefusal(e: unknown, what: string): unknown {
 
 // ------------------------------------------------------------------------------------------------- where it is read from
 
-interface Box {
+export interface Box {
   entries: { name: string; size: number }[];
   read(name: string): Buffer;
 }
@@ -143,6 +143,9 @@ function folderBox(dir: string): Box {
   return { entries, read: (name) => readFileRetrying(path.join(dir, ...name.split("/"))) };
 }
 
+/** A ZIP file, or the folder a system made of it. */
+export const boxOf = (src: string): Box => (fs.statSync(src).isDirectory() ? folderBox(src) : zipBox(src));
+
 /** Whether a ZIP file or a folder is the package of a task: its manifest lies on its top. Nothing else of it is read. */
 export function isTaskPack(src: string): boolean {
   try {
@@ -155,13 +158,13 @@ export function isTaskPack(src: string): boolean {
 
 // ----------------------------------------------------------------------------------------------------------- its texts
 
-type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
+export type Obj = Record<string, unknown>;
+export const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
 
 /** Without what would command a terminal; one end of line, whatever wrote it. */
 const clean = (s: string): string => s.replace(/\r\n?/gu, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/gu, "").normalize("NFC");
 
-function textIn(data: Buffer, what: string): string {
+export function textIn(data: Buffer, what: string): string {
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(data);
   } catch {
@@ -170,7 +173,7 @@ function textIn(data: Buffer, what: string): string {
 }
 
 /** JSON of the package, its texts clean; half of a character is damage, never a name written another way. */
-function jsonIn(data: Buffer, what: string): unknown {
+export function jsonIn(data: Buffer, what: string): unknown {
   let half = false;
   const text = (s: string): string => {
     half ||= /[\ud800-\udfff]/u.test(s);
@@ -187,11 +190,11 @@ function jsonIn(data: Buffer, what: string): unknown {
 
 // -------------------------------------------------------------------------------------------------------- the manifest
 
-const SHA = /^[0-9a-f]{64}$/u;
-const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
+export const SHA = /^[0-9a-f]{64}$/u;
+export const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
 const PERSON = /^P\d{4,9}$/u;
-const whole = (v: unknown, max: number = Number.MAX_SAFE_INTEGER): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
-const texts = (v: unknown, one: (s: string) => boolean): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string" && one(x));
+export const whole = (v: unknown, max: number = Number.MAX_SAFE_INTEGER): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
+export const texts = (v: unknown, one: (s: string) => boolean): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string" && one(x));
 
 /** The fields of the manifest this strom knows, and those of what is in it. */
 const MANIFEST: Record<keyof TaskPackManifest, readonly string[] | undefined> = {
@@ -199,6 +202,42 @@ const MANIFEST: Record<keyof TaskPackManifest, readonly string[] | undefined> = 
   created: undefined, lang: undefined, handover: ["id", "token", "for", "protected"], task: undefined, title: undefined, ids: ["from"],
   stubs: undefined, hidden: undefined, records: ["count", "sha256"], media: ["id", "file", "sha256", "bytes", "mime"], texts: undefined,
 };
+
+/** The versions before anything else (K3.7): what a newer strom changed is not read by the rules of this one. */
+export function readable(m: Obj, bad: (what: string) => StromError): void {
+  if (!whole(m.format) || !whole(m.minFormat) || m.minFormat < 1 || m.minFormat > m.format) throw bad("no version");
+  if (m.minFormat > TASK_PACK_FORMAT) throw newerPack(m, `format ${m.format}, readable from ${m.minFormat}`);
+  if (!texts(m.needs, () => true)) throw bad("needs");
+  const unknown = m.needs.filter((w) => !KNOWN_NEEDS.has(w));
+  if (unknown.length) throw newerPack(m, `it needs ${unknown.join(", ").slice(0, 100)}`);
+  if (!whole(m.schema) || m.schema < 1) throw bad("no schema");
+  if (m.schema > SCHEMA_VERSION) throw newerPack(m, `records of schema ${m.schema}, this strom knows ${SCHEMA_VERSION}`);
+}
+
+/** The records and the files a manifest tells of, within the limits. */
+export function told(m: Obj, bad: (what: string) => StromError): void {
+  const { records: r, media } = m;
+  if (!isObj(r) || !whole(r.count) || typeof r.sha256 !== "string" || !SHA.test(r.sha256)) throw bad("records");
+  if (r.count > MAX.count) throw overPack(`> ${MAX.count}`, `${r.count} records, at most ${MAX.count}`);
+  if (m.texts !== undefined && !texts(m.texts, () => true)) throw bad("texts");
+  if (!Array.isArray(media)) throw bad("media");
+  if (media.length > MAX.images) throw overPack(`> ${MAX.images}`, `${media.length} images, at most ${MAX.images}`);
+  for (const f of media)
+    if (!isObj(f) || typeof f.id !== "string" || typeof f.file !== "string" || typeof f.sha256 !== "string" || !SHA.test(f.sha256) || !whole(f.bytes) || typeof f.mime !== "string") throw bad("media");
+}
+
+/** A manifest with the fields this strom knows; the others are said in `leftOut`. */
+export function knownFields(m: Obj, shape: Record<string, readonly string[] | undefined>, leftOut: Set<string>): Obj {
+  const only = (v: Obj, known: readonly string[], at: string): Obj =>
+    Object.fromEntries(Object.entries(v).filter(([k]) => known.includes(k) || (leftOut.add(`${at}${k}`), false)));
+  const out = only(m, Object.keys(shape), `${TASK_PACK_MANIFEST}: `);
+  for (const [k, known] of Object.entries(shape)) {
+    if (!known || out[k] === undefined) continue;
+    const at = `${TASK_PACK_MANIFEST}: ${k}.`;
+    out[k] = Array.isArray(out[k]) ? (out[k] as Obj[]).map((x) => only(x, known, at)) : only(out[k] as Obj, known, at);
+  }
+  return out;
+}
 
 function manifestOf(data: Buffer, leftOut: Set<string>): TaskPackManifest {
   const m = jsonIn(data, TASK_PACK_MANIFEST);
@@ -208,40 +247,18 @@ function manifestOf(data: Buffer, leftOut: Set<string>): TaskPackManifest {
     throw new UsageError(`this file is a result of ${task}, not a package to work on: nothing was opened`, { hint: "it belongs to the research the task was handed over from", code: "taskpack.result", params: { task } });
   }
   if (!isObj(m) || m.kind !== TASK_PACK_KIND) throw bad("it does not say it is a task of strom");
-  // the versions first: what a newer strom changed is not read by the rules of this one
-  if (!whole(m.format) || !whole(m.minFormat) || m.minFormat < 1 || m.minFormat > m.format) throw bad("no version");
-  if (m.minFormat > TASK_PACK_FORMAT) throw newerPack(m, `format ${m.format}, readable from ${m.minFormat}`);
-  if (!texts(m.needs, () => true)) throw bad("needs");
-  const unknown = m.needs.filter((w) => !KNOWN_NEEDS.has(w));
-  if (unknown.length) throw newerPack(m, `it needs ${unknown.join(", ").slice(0, 100)}`);
-  if (!whole(m.schema) || m.schema < 1) throw bad("no schema");
-  if (m.schema > SCHEMA_VERSION) throw newerPack(m, `records of schema ${m.schema}, this strom knows ${SCHEMA_VERSION}`);
+  readable(m, bad);
 
-  const { accepts: a, handover: h, ids, records: r, media } = m;
+  const { accepts: a, handover: h, ids } = m;
   if (!isObj(h) || typeof h.id !== "string" || !UUID.test(h.id) || typeof h.token !== "string" || !/^[\w-]{20,200}$/u.test(h.token)) throw bad("handover");
   if ((h.for !== "person" && h.for !== "own") || typeof h.protected !== "boolean") throw bad("handover");
   if (!isObj(a) || !Array.isArray(a.format) || a.format.length !== 2 || !a.format.every((n) => whole(n)) || !whole(a.schema)) throw bad("accepts");
   if (!isObj(ids) || !whole(ids.from, 999_999_999)) throw bad("ids");
-  if (!isObj(r) || !whole(r.count) || typeof r.sha256 !== "string" || !SHA.test(r.sha256)) throw bad("records");
-  if (r.count > MAX.count) throw overPack(`> ${MAX.count}`, `${r.count} records, at most ${MAX.count}`);
+  told(m, bad);
   if (typeof m.task !== "string" || !/^T\d{4,9}$/u.test(m.task) || typeof m.title !== "string" || typeof m.created !== "string" || typeof m.strom !== "string") throw bad("the task");
   if (typeof m.lang !== "string" || !/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/u.test(m.lang)) throw bad("lang");
   if (!texts(m.stubs, (s) => PERSON.test(s)) || !texts(m.hidden, (s) => PERSON.test(s))) throw bad("stubs");
-  if (m.texts !== undefined && !texts(m.texts, () => true)) throw bad("texts");
-  if (!Array.isArray(media)) throw bad("media");
-  if (media.length > MAX.images) throw overPack(`> ${MAX.images}`, `${media.length} images, at most ${MAX.images}`);
-  for (const f of media)
-    if (!isObj(f) || typeof f.id !== "string" || typeof f.file !== "string" || typeof f.sha256 !== "string" || !SHA.test(f.sha256) || !whole(f.bytes) || typeof f.mime !== "string") throw bad("media");
-
-  const only = (v: Obj, known: readonly string[], at: string): Obj =>
-    Object.fromEntries(Object.entries(v).filter(([k]) => known.includes(k) || (leftOut.add(`${at}${k}`), false)));
-  const out = only(m, Object.keys(MANIFEST), `${TASK_PACK_MANIFEST}: `);
-  for (const [k, known] of Object.entries(MANIFEST)) {
-    if (!known) continue;
-    const at = `${TASK_PACK_MANIFEST}: ${k}.`;
-    out[k] = Array.isArray(out[k]) ? (out[k] as Obj[]).map((x) => only(x, known, at)) : only(out[k] as Obj, known, at);
-  }
-  return out as unknown as TaskPackManifest;
+  return knownFields(m, MANIFEST, leftOut) as unknown as TaskPackManifest;
 }
 
 // --------------------------------------------------------------------------------------------------------- the records
@@ -268,14 +285,18 @@ function sentOf(data: Buffer): Map<string, string> {
   return out;
 }
 
-function recordsOf(data: Buffer, m: TaskPackManifest, audience: Audience, leftOut: Set<string>): AnyRecord[] {
+const badRecord = (r: Obj, what: string) => badPack(typeof r.id === "string" ? r.id.slice(0, 20) : TASK_PACK_RECORDS, what);
+
+/**
+ * The records of a package or a result as this strom takes them, by their IDs, their links not yet cut: each valid, by
+ * the rules it went out by. `foreign`: whether a number cannot be of a record (of a fact of one) of this file.
+ */
+export function takenRecords(data: Buffer, m: { records: { count: number; sha256: string }; schema: number }, audience: Audience, leftOut: Set<string>, foreign: (id: string, of?: string) => boolean): Map<string, AnyRecord> {
   if (sha256(data) !== m.records.sha256) throw badPack(TASK_PACK_RECORDS, `${TASK_PACK_RECORDS} is not the one the manifest names`);
   const all = jsonIn(data, TASK_PACK_RECORDS);
   if (!Array.isArray(all) || all.length !== m.records.count) throw badPack(TASK_PACK_RECORDS, "not as many records as the manifest says");
-  const bad = (r: Obj, what: string) => badPack(typeof r.id === "string" ? r.id.slice(0, 20) : TASK_PACK_RECORDS, what);
   const out = new Map<string, AnyRecord>();
   const facts = new Set<string>();
-  const mine = (id: string) => Number(id.slice(1)) >= m.ids.from;
   for (const r of recordsFrom(all, m.schema)) {
     if (!isObj(r)) throw badPack(TASK_PACK_RECORDS, "a record that is none");
     if (typeof r.type !== "string" || !Object.hasOwn(RECORD_TYPES, r.type)) {
@@ -283,32 +304,46 @@ function recordsOf(data: Buffer, m: TaskPackManifest, audience: Audience, leftOu
       continue;
     }
     const wrong = validateRecord(r)[0];
-    if (wrong) throw bad(r, `${String(r.id)}: ${wrong.path} ${wrong.message}`);
+    if (wrong) throw badRecord(r, `${String(r.id)}: ${wrong.path} ${wrong.message}`);
     const was = r as unknown as AnyRecord;
-    if (out.has(was.id)) throw bad(r, `${was.id} is in it twice`);
-    // the numbers from ids.from on are of what is found there
-    if (mine(was.id)) throw bad(r, `${was.id} is a number of the records to come`);
+    if (out.has(was.id)) throw badRecord(r, `${was.id} is in it twice`);
+    if (foreign(was.id)) throw badRecord(r, `${was.id} is a number that cannot be in it`);
     for (const id of factIds(was)) {
-      if (facts.has(id) || mine(id)) throw bad(r, `the fact ${id} of ${was.id} has a number that is another's`);
+      if (facts.has(id) || foreign(id, was.id)) throw badRecord(r, `the fact ${id} of ${was.id} has a number that is another's`);
       facts.add(id);
     }
-    notTaken(r, FIELDS[was.type] as Table, audience, was.type, leftOut);
-    const { record } = outgoing(was, audience, NOBODY);
-    if (!record) {
-      leftOut.add(was.type);
-      continue;
-    }
-    // set by the cut, not by the rules (taskcut.ts)
-    if (record.type === "search" && was.type === "search" && was.task) record.task = was.task;
-    if (record.type === "task" && was.type === "task" && was.research) record.research = was.research;
-    if (record.type === "research") record.notes ??= [];
-    out.set(record.id, record);
+    const record = takenRecord(was, audience, leftOut);
+    if (record) out.set(record.id, record);
   }
-  const records = [...out.values()].map((r) => within(r, out, () => undefined));
-  for (const r of records) {
+  return out;
+}
+
+/** One record as reading takes it: by the rules it went out by, what is not taken said in `leftOut`. */
+export function takenRecord(was: AnyRecord, audience: Audience, leftOut: Set<string>): AnyRecord | undefined {
+  notTaken(was, FIELDS[was.type] as Table, audience, was.type, leftOut);
+  const { record } = outgoing(was, audience, NOBODY);
+  if (!record) return void leftOut.add(was.type);
+  // set by the cut, not by the rules (taskcut.ts)
+  if (record.type === "search" && was.type === "search" && was.task) record.task = was.task;
+  if (record.type === "task" && was.type === "task" && was.research) record.research = was.research;
+  if (record.type === "research") record.notes ??= [];
+  return record;
+}
+
+/** The records with no link to one that is not in `there`; each valid without them. */
+export function linkedWithin(records: Iterable<AnyRecord>, there: ReadonlyMap<string, AnyRecord>): AnyRecord[] {
+  const out = [...records].map((r) => within(r, there, () => undefined));
+  for (const r of out) {
     const wrong = validateRecord(r)[0];
-    if (wrong) throw bad(r as unknown as Obj, `${r.id}: ${wrong.path} ${wrong.message}`);
+    if (wrong) throw badRecord(r as unknown as Obj, `${r.id}: ${wrong.path} ${wrong.message}`);
   }
+  return out;
+}
+
+function recordsOf(data: Buffer, m: TaskPackManifest, audience: Audience, leftOut: Set<string>): AnyRecord[] {
+  // the numbers from ids.from on are of what is found there
+  const out = takenRecords(data, m, audience, leftOut, (id) => Number(id.slice(1)) >= m.ids.from);
+  const records = linkedWithin(out.values(), out);
   if (records.filter((r) => r.type === "task").map((r) => r.id).join() !== m.task) throw badPack(m.task, `the one task in it is not ${m.task}`);
   if (records.filter((r) => r.type === "research").length > 1) throw badPack(TASK_PACK_RECORDS, "more than one research");
   for (const id of [...m.stubs, ...m.hidden]) if (out.get(id)?.type !== "person") throw badPack(id, `${id} is named in the manifest and is not in it`);
@@ -320,7 +355,8 @@ function recordsOf(data: Buffer, m: TaskPackManifest, audience: Audience, leftOu
 const isMedia = (r: AnyRecord): r is Media | Input => r.type === "media" || r.type === "input";
 const MEDIA_FILE = /^media\/([0-9a-f]{64})(\.[a-z0-9]{1,5})?$/u;
 
-function filesOf(m: TaskPackManifest, records: AnyRecord[], names: ReadonlyMap<string, number>): TaskPackFile[] {
+/** The files the manifest names, each of a record; `absent`: what a record says of a file that did not come. */
+export function filesOf(m: Pick<TaskPackManifest, "media">, records: AnyRecord[], names: ReadonlyMap<string, number>, absent: (r: Media | Input) => void): TaskPackFile[] {
   const of = new Map(records.filter(isMedia).map((r) => [r.id, r]));
   const out: TaskPackFile[] = [];
   for (const f of m.media) {
@@ -337,7 +373,7 @@ function filesOf(m: TaskPackManifest, records: AnyRecord[], names: ReadonlyMap<s
   const here = new Map(out.map((f) => [f.id, f]));
   for (const r of of.values()) {
     const f = here.get(r.id);
-    if (!f && r.file) throw badPack(r.id, `the file of ${r.id} did not come`);
+    if (!f && r.file) absent(r);
     // kept under the ending it came with
     if (f && (!r.file || ending(r.file) !== f.ext)) r.file = `${r.type === "input" ? "media:" : ""}media/${f.sha.slice(0, 2)}/${f.sha.slice(2, 4)}/${f.sha}${f.ext}`;
   }
@@ -353,7 +389,7 @@ function noteName(name: string): string | undefined {
   return out.every(Boolean) ? out.join("/") : undefined;
 }
 
-function notesIn(box: Box, m: TaskPackManifest, audience: Audience, leftOut: Set<string>): { name: string; text: string }[] {
+export function notesIn(box: Box, m: Pick<TaskPackManifest, "texts">, audience: Audience, leftOut: Set<string>): { name: string; text: string }[] {
   const out = new Map<string, string>();
   const named = new Set((m.texts ?? []).map((t) => t.replace(/\\/gu, "/").normalize("NFC")));
   for (const e of box.entries) {
@@ -376,46 +412,60 @@ function notesIn(box: Box, m: TaskPackManifest, audience: Audience, leftOut: Set
 
 // ----------------------------------------------------------------------------------------------------------- the whole
 
+/** A file of the box that must be there and within its limit. */
+export function partOf(box: Box, name: string, max: number): Buffer {
+  const n = box.entries.find((e) => e.name === name)?.size;
+  if (n === undefined) throw badPack(name, `no ${name}`);
+  if (n > max) throw overPack(`${name} > ${max / MB} MB`, `${name} is ${n} bytes`);
+  return box.read(name);
+}
+
+/** A file by its hash, refused when it is another one by now. */
+export function fileIn(box: Box, f: TaskPackFile): Buffer {
+  const data = box.read(f.name);
+  if (data.length !== f.bytes || sha256(data) !== f.sha) throw badPack(f.id, `the file of ${f.id} is not the one its record names`);
+  return data;
+}
+
+/** Every file checked by its hash, its record told what it is by what it holds. */
+export function checkFiles(box: Box, files: readonly TaskPackFile[], records: readonly AnyRecord[]): void {
+  const heads = new Map<string, Buffer>();
+  for (const f of files) {
+    if (!heads.has(f.name)) heads.set(f.name, Buffer.from(fileIn(box, f).subarray(0, 16)));
+    const r = records.find((x) => x.id === f.id) as Media | Input;
+    r.mime = mimeOfForeign(heads.get(f.name)!, f.ext, r.mime ?? "");
+    r.size = f.bytes;
+  }
+}
+
+/** What was not taken as lines fit to be shown; a file no part of it names is one of them. */
+export function saidLeftOut(box: Box, leftOut: Set<string>): string[] {
+  for (const e of box.entries)
+    if (![TASK_PACK_MANIFEST, TASK_PACK_RECORDS, TASK_PACK_README].includes(e.name) && !/^(?:media|texts)\//u.test(e.name)) leftOut.add(e.name);
+  return [...new Set([...leftOut].map((s) => clipText(oneLineName(s, 200), 80).text))].filter(Boolean).sort().slice(0, 100);
+}
+
 /** The package of a task, checked whole (above); refused with why, nothing written. */
 export function readTaskPack(src: string): OpenedPack {
   const file = path.basename(src);
   try {
-    const box = fs.statSync(src).isDirectory() ? folderBox(src) : zipBox(src);
+    const box = boxOf(src);
     const names = new Map(box.entries.map((e) => [e.name, e.size]));
     const leftOut = new Set<string>();
-    const size = (name: string, max: number) => {
-      const n = names.get(name);
-      if (n === undefined) throw badPack(name, `no ${name}`);
-      if (n > max) throw overPack(`${name} > ${max / MB} MB`, `${name} is ${n} bytes`);
-    };
-    size(TASK_PACK_MANIFEST, MAX.manifest);
-    const manifest = manifestOf(box.read(TASK_PACK_MANIFEST), leftOut);
-    size(TASK_PACK_RECORDS, MAX.records);
+    const manifest = manifestOf(partOf(box, TASK_PACK_MANIFEST, MAX.manifest), leftOut);
     const audience: Audience = manifest.handover.for === "own" ? "own" : "other";
-    const data = box.read(TASK_PACK_RECORDS);
+    const data = partOf(box, TASK_PACK_RECORDS, MAX.records);
     const records = recordsOf(data, manifest, audience, leftOut);
-    const files = filesOf(manifest, records, names);
-    const read = (f: TaskPackFile): Buffer => {
-      const data = box.read(f.name);
-      if (data.length !== f.bytes || sha256(data) !== f.sha) throw badPack(f.id, `the file of ${f.id} is not the one its record names`);
-      return data;
-    };
-    const heads = new Map<string, Buffer>();
-    for (const f of files) {
-      if (!heads.has(f.name)) heads.set(f.name, Buffer.from(read(f).subarray(0, 16)));
-      const r = records.find((x) => x.id === f.id) as Media | Input;
-      r.mime = mimeOfForeign(heads.get(f.name)!, f.ext, r.mime ?? "");
-      r.size = f.bytes;
-    }
+    const files = filesOf(manifest, records, names, (r) => {
+      throw badPack(r.id, `the file of ${r.id} did not come`);
+    });
+    checkFiles(box, files, records);
     const notes = notesIn(box, manifest, audience, leftOut);
-    for (const e of box.entries)
-      if (![TASK_PACK_MANIFEST, TASK_PACK_RECORDS, TASK_PACK_README].includes(e.name) && !/^(?:media|texts)\//u.test(e.name)) leftOut.add(e.name);
     return {
-      manifest, audience, records, task: records.find((r) => r.id === manifest.task) as Task, files, notes, sent: sentOf(data),
-      leftOut: [...new Set([...leftOut].map((s) => clipText(oneLineName(s, 200), 80).text))].filter(Boolean).sort().slice(0, 100),
+      manifest, audience, records, task: records.find((r) => r.id === manifest.task) as Task, files, notes, sent: sentOf(data), leftOut: saidLeftOut(box, leftOut),
       read(f) {
         try {
-          return read(f);
+          return fileIn(box, f);
         } catch (e) {
           throw asRefusal(e, f.id);
         }

@@ -1173,7 +1173,9 @@ export interface Task extends BaseRecord {
   /**
    * Its hand-overs, the last one last: to whom, when, by whom; the sha256 of the package's token, the history's head,
    * the sha256 of each record as it went (sent), the people whose data stayed here (hidden), the results that came and
-   * when it was taken back. Optional: an older strom keeps it and ignores it.
+   * when it was taken back. `own`: to the person's own computer; none said: by the rules for another person. `files`:
+   * the images and materials whose files went, so that what went is made again as it was (core/taskbase.ts). Optional:
+   * an older strom keeps it and ignores it.
    */
   handovers?: {
     id: string;
@@ -1187,7 +1189,14 @@ export interface Task extends BaseRecord {
     schema?: number;
     pack?: string;
     hidden?: string[];
-    results?: { id: string; seq: number; at: string; session?: string; head?: string; ids?: Record<string, string>; left?: string[] }[];
+    own?: true;
+    files?: string[];
+    /**
+     * The results taken in: `head` the history's head before it, `ids` the numbers its new records got here, `left` what
+     * the person did not take, `conflicts` what became a conflict (both by the keys of core/taskplan.ts), `undone`:
+     * taken back whole.
+     */
+    results?: { id: string; seq: number; at: string; session?: string; head?: string; ids?: Record<string, string>; left?: string[]; conflicts?: string[]; undone?: { at: string; by: string } }[];
     back?: { at: string; by: string };
   }[];
   /** Its changes undone by the person (strom task undo, core/taskundo.ts): when, by whom, the history's head before. */
