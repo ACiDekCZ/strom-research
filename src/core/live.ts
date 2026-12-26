@@ -97,6 +97,10 @@
 //                          (strom-research://…&handoff=<uuid>) taken in the last minute — a terminal came up for it, or
 //                          what needs none was done (core/handoffs.ts) — newest first, [] with none; read at each ask,
 //                          with parts=1 too, never part of a state kept.
+//                          theirs (spec 201 U6; no feature, none where nobody else's result was taken in): [{ids, from,
+//                          task}] — which items of queue and waiting are, or hold words that are, somebody else's: the
+//                          records' numbers (of W-X0001: X0001), the name given when the task was handed over, the task.
+//                          The items themselves as ever. The same beside GET /queue, /tasks, /tasks/<T…> and /find.
 //                          features: what the bridge does that the app may ask about (BRIDGE_FEATURES, bridgeFeatures:
 //                          a few only for an app of the version that reads what they need; an archive's without the
 //                          agent's). name-status (spec 066 P5) only for an app of APP_READS_NAME_STATUS, whose /tree.ged
@@ -1643,6 +1647,7 @@ import { utf8Env } from "./utf8env.ts";
 import { WRITE_PHASES } from "./writeclock.ts";
 import { ofFolder, ofOne } from "./remembered.ts";
 import { handedError, isHanded } from "./handover.ts";
+import { theirsBeside } from "./theirs.ts";
 
 export interface LiveInfo {
   port: number;
@@ -4153,7 +4158,7 @@ export function queuePage(
   const holds = page.length ? queueHolds(tree, settings) : undefined;
   const items = page.map((e) => queueItem(tree, place, offLine, file, e.r ? "next" : "parked", e.t, e.r, e.pos, holds));
   const end = ask.from + page.length;
-  const answer = { items, total: rows.length, from: ask.from, ...(end < rows.length ? { next: end } : {}), rev: order.rev, counts };
+  const answer = { items, total: rows.length, from: ask.from, ...(end < rows.length ? { next: end } : {}), rev: order.rev, counts, ...theirsBeside(tree, items) };
   if (!found) return answer;
   const match = Object.fromEntries(page.flatMap((e) => (found.match.has(e.t.id) ? [[e.t.id, found.match.get(e.t.id)!]] : [])));
   return { ...answer, q: ask.q, ...(Object.keys(match).length ? { match } : {}), ...(found.elsewhere ? { elsewhere: found.elsewhere } : {}) };
@@ -4571,7 +4576,7 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
   const taken = timed("accepts", () => accepts(tree, settings, env, seen));
   // the branches off the lines What waits names (filled as it is made below, before offLine)
   const waitingBranches = new Set<string>();
-  return {
+  const made: Record<string, unknown> = {
     strom: VERSION,
     // what this bridge does, for an app to go by rather than the version (a bridge run from the sources says the
     // candidate it is, found on Mac: an app took 1.11.0 for an old research)
@@ -4734,6 +4739,8 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
     // the phone connection, this computer's (an archive's too: the person sends photos into it)
     phone: timed("phone", () => phoneSummaryNow(env)),
   };
+  // whose the words of the queue and What waits are, where somebody else's result was taken in (spec 201 U6): beside them
+  return { ...made, ...timed("theirs", () => theirsBeside(tree, [...((made.queue as { id?: unknown }[]) ?? []), ...((made.waiting as { id?: unknown }[]) ?? [])])) };
 }
 
 /**
@@ -6470,8 +6477,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
               .list<Task>("task")
               .filter((x) => instructionListed(x, at, days) || (lists && !isInstruction(x) && listTaskListed(x, at, days)))
               .sort((a, b) => given(a).localeCompare(given(b)) || idOrder(a.id, b.id));
-            json(200, { tasks: list.map((x) => (isInstruction(x) ? instructionView(tree, x, pos.get(x.id)) : listTaskView(tree, x, pos.get(x.id)))) });
-          } else if (!act) json(200, isInstruction(one!) ? instructionView(tree, one!, pos.get(one!.id)) : listTaskView(tree, one!, pos.get(one!.id)));
+            json(200, { tasks: list.map((x) => (isInstruction(x) ? instructionView(tree, x, pos.get(x.id)) : listTaskView(tree, x, pos.get(x.id)))), ...theirsBeside(tree, list) });
+          } else if (!act) json(200, { ...(isInstruction(one!) ? instructionView(tree, one!, pos.get(one!.id)) : listTaskView(tree, one!, pos.get(one!.id))), ...theirsBeside(tree, [one!]) });
           else if (act === "changes") json(200, taskChanges(tree, one!));
           else {
             const plan = planTaskUndo(tree, one!);

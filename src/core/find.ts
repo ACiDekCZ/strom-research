@@ -4,7 +4,7 @@
 
 import type { AnyRecord, House, Person, RecordType } from "./model.ts";
 import { RECORD_TYPES } from "./model.ts";
-import { pieceSaid } from "./theirs.ts";
+import { pieceSaid, theirsBeside } from "./theirs.ts";
 import type { Tree } from "./tree.ts";
 import { displayName, lifespan } from "./people.ts";
 import { normId } from "./records.ts";
@@ -464,6 +464,8 @@ export interface FindAnswer {
   total: number;
   hits: FindAppHit[];
   groups: { type: string; total: number }[];
+  /** Whose words are in the hits that hold somebody else's (theirsBeside; none: nobody's). */
+  theirs?: { ids: string[]; from: string; task?: string }[];
   files?: { count: number; lines: number };
 }
 
@@ -503,5 +505,5 @@ export function findForApp(
   opts.stop?.();
   const plain = parseQuery(ask.q).plain;
   const files = opts.files ? opts.files(plain) : findInFiles(tree.root, plain);
-  return { total: found.length, hits, groups, ...(files.count ? { files } : {}) };
+  return { total: found.length, hits, groups, ...(files.count ? { files } : {}), ...theirsBeside(tree, hits) };
 }

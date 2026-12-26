@@ -239,6 +239,19 @@ export function theirsNamed(tree: Tree, data: unknown): { ids: string[]; from: s
   return by.size ? [...by.values()].map((x) => ({ ...x, ids: [...x.ids] })) : undefined;
 }
 
+/**
+ * The same for the Strom app, beside an answer of the bridge: {theirs: [{ids, from, task}]}, the name as the person gave
+ * it when handing over — for `items` with a record of their own (`id`, in What waits `W-` before it). {}: nothing in them
+ * is somebody else's, or the research took no result in (the answer then as ever). Not of a small research: all it came
+ * with is of the research that handed the task over, whose name is not known here.
+ */
+export function theirsBeside(tree: Tree, items: readonly { id?: unknown }[]): { theirs?: { ids: string[]; from: string; task?: string }[] } {
+  if (tree.config.handover) return {};
+  const ids = items.flatMap((x) => (typeof x.id === "string" ? [{ id: x.id.replace(/^W-/u, "") }] : []));
+  const theirs = ids.length ? theirsNamed(tree, ids) : undefined;
+  return theirs ? { theirs } : {};
+}
+
 /** Whose words a record of this research holds besides its own. */
 function wordsOf(r: AnyRecord, theirs: Theirs): Whose[] {
   const out = [...quotable(r)].flatMap((text) => theirs.words(r.id, text) ?? []);
