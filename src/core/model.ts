@@ -1192,9 +1192,9 @@ export interface Task extends BaseRecord {
     own?: true;
     files?: string[];
     /**
-     * The results taken in: `head` the history's head before it, `ids` the numbers its new records got here, `left` what
-     * the person did not take, `conflicts` what became a conflict (both by the keys of core/taskplan.ts), `undone`:
-     * taken back whole.
+     * The results taken in: `head` the history's head before it, `ids` the numbers its new records and new facts (E…)
+     * got here, `left` what the person did not take, `conflicts` what became a conflict or a note instead of a value
+     * (both by the keys of core/taskplan.ts: never offered again), `undone`: taken back whole.
      */
     results?: { id: string; seq: number; at: string; session?: string; head?: string; ids?: Record<string, string>; left?: string[]; conflicts?: string[]; undone?: { at: string; by: string } }[];
     back?: { at: string; by: string };
