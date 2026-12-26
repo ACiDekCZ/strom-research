@@ -7,7 +7,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.47.0
 
-*In Vorbereitung: die Betas bis 1.47.0-beta.6. Der Abschnitt ist mit dem Release vollständig.*
+*In Vorbereitung: die Betas bis 1.47.0-beta.7. Der Abschnitt ist mit dem Release vollständig.*
 
 - **Änderungen aus der Strom-App:** Eine in der App vorgenommene Änderung gilt sofort, auch wenn ein Eintrag die
   Angabe belegt; die frühere Angabe bleibt mit ihrer Quelle aufbewahrt und lässt sich zurückholen. Eine Frage bleibt

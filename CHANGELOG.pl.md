@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.47.0
 
-*W przygotowaniu: bety do 1.47.0-beta.6. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.47.0-beta.7. Sekcja będzie kompletna z wydaniem.*
 
 - **Zmiany z aplikacji Strom:** zmiana wprowadzona w aplikacji obowiązuje od razu, nawet gdy fakt potwierdza zapis;
   poprzednia wartość zostaje odłożona razem ze źródłem i można ją przywrócić. Pytanie zostaje tam, gdzie badanie w

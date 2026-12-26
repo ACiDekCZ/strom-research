@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.47.0
 
-*In preparation: the betas up to 1.47.0-beta.6. The section is complete with the release.*
+*In preparation: the betas up to 1.47.0-beta.7. The section is complete with the release.*
 
 - **Edits from the Strom app:** an edit made in the app holds at once, even where a record gives the fact; the value
   before is kept aside with its source and can be put back. A question stays where the research has changed the fact
