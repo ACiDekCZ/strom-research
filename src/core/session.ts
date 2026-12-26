@@ -19,7 +19,7 @@ import { effectiveDirection, scopes } from "./directions.ts";
 import { now, VERSION, type Tree } from "./tree.ts";
 import { makeNote, makeNotes } from "./actions.ts";
 import type { Env } from "./paths.ts";
-import { detectAgent } from "./which.ts";
+import { detectAgent, isAgent } from "./which.ts";
 import { finishAsked, finishByLimit, finishFile, timeSaidFile } from "./clock.ts";
 import { isLiveWorker, isWorkerId, otherVersionsAtWork } from "./workers.ts";
 import { compareVersions } from "./semver.ts";
@@ -149,6 +149,21 @@ export function currentSession(tree: Tree, env: Env, refs: string[] = []): Sessi
   const own = ownSessions(tree, env);
   if (own.length <= 1) return own[0];
   return sessionOf(tree, own, refs) ?? own.at(-1);
+}
+
+/**
+ * The session an agent running strom is at work in: the one strom run started it for (open or closed already), else its
+ * own open one here. Undefined for a person, and for a conversation (strom chat) with no session open.
+ */
+export function atWorkIn(env: Env, tree: () => Tree | undefined): string | undefined {
+  if (env.STROM_SESSION) return env.STROM_SESSION;
+  if (!isAgent(env)) return undefined;
+  try {
+    const here = tree();
+    return here && currentSession(here, env)?.id;
+  } catch {
+    return undefined; // no research to be at work in, or one that cannot be opened: what doctor is for
+  }
 }
 
 /** Several sessions of this agent and nothing the command names to tell which: the ones to choose from. */

@@ -3208,7 +3208,7 @@ export const UI = {
   "ui.error.git.index-locked.hint": "the command run again in a few minutes   (a lock no git holds any more strom takes away by itself once it is 10 minutes old)",
   "ui.error.git.index-locked.at-work.hint": "the command run again once the other git has ended   (another strom, or a program working with git; a lock no git holds any more strom takes away by itself)",
   "ui.error.git.slow": "git {command} did not finish within {minutes, plural, one {# minute} other {# minutes}} and was stopped: the research's folder is slow to read — most likely it lies in iCloud (Documents on a Mac) or another cloud, its files kept only online and downloaded one by one, or on a network drive",
-  "ui.error.git.slow.hint": "strom doctor   (says where the research lies and what to do: the folder kept downloaded, or the research moved to a disk of this computer with strom setup); nothing was changed — the command run again once the files are downloaded",
+  "ui.error.git.slow.hint": "nothing was changed — run the command again once the files are downloaded; for the user: the folder kept downloaded, or the research moved to a disk of this computer with strom setup (strom doctor says where it lies)",
   "ui.error.repair.index": "git could not put its index back to the sealed state",
   "ui.error.repair.index.hint": "programs that may hold the research's folder closed (a sync tool, an antivirus scan, another git), then strom repair again",
   "ui.error.tree.changed-outside": "the research's data was changed outside strom ({n, plural, one {# problem} other {# problems}}): nothing written",

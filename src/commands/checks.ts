@@ -22,7 +22,8 @@ import { ACCEPT_HINT, acceptWay, guardOrDamaged, applyAccept, nothingToAccept, p
 import { humanWhen, verifyWaitsMore } from "../cli/human.ts";
 import { verifyCounts } from "../core/verify.ts";
 import { isAgent } from "../core/which.ts";
-import { writeProblems } from "../core/writable.ts";
+import { noPermission, writeProblems } from "../core/writable.ts";
+import type { Env } from "../core/paths.ts";
 import type { Tree } from "../core/tree.ts";
 import type { RecordType } from "../core/model.ts";
 import { applyReturn, planReturn, resolveTarget, type ReturnPlan } from "../core/timetravel.ts";
@@ -97,7 +98,8 @@ function sealWay(tree: Tree): Finding[] {
  * A research that cannot be written is no "ok" (found on Windows: check said ok where every write failed) — its
  * .strom and .git tried; what and why strom doctor says.
  */
-function unwritable(tree: Tree, agent: boolean): Finding[] {
+function unwritable(tree: Tree, env: Env): Finding[] {
+  const agent = isAgent(env);
   return writeProblems(tree.root, agent)
     .filter((p) => p.cause !== "nolink")
     .map((p) => ({
@@ -105,7 +107,8 @@ function unwritable(tree: Tree, agent: boolean): Finding[] {
       code: "unwritable",
       file: path.relative(tree.root, p.where) || ".",
       message: p.cause === "sandbox" ? "writing refused — strom runs under an agent, most likely its sandbox forbids it" : "writing refused — no right to write there",
-      hint: "strom doctor",
+      // an agent reads the cause and what to do at once: strom doctor is the user's
+      hint: agent ? (noPermission(p.where, env).hint ?? "strom doctor") : "strom doctor",
     }));
 }
 
@@ -124,7 +127,7 @@ register(
       const lang = agent ? "en" : tree.lang;
       // the shared folder's files of this research (its material, the images nobody fetches again): only here and in
       // strom verify, never before a command (each file asked whether it is there)
-      const checked = report([...sealWay(tree), ...check(tree), ...guardOrDamaged(tree, () => guard(tree)), ...unwritable(tree, agent), ...sharedMissing(tree)], ui(lang, "ui.check.ok"), lang, !agent);
+      const checked = report([...sealWay(tree), ...check(tree), ...guardOrDamaged(tree, () => guard(tree)), ...unwritable(tree, ctx.env), ...sharedMissing(tree)], ui(lang, "ui.check.ok"), lang, !agent);
       // much kept beside the research that can go (an older strom never tidied it): a sentence, in that language —
       // none where .strom cannot be listed (found on Windows: a folder denied to strom ended check with "no permission"
       // instead of its finding; unwritable says it)

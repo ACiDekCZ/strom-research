@@ -328,7 +328,7 @@ function gitTimedOut(args: string[], error: Error | undefined, cwd?: string, lim
   const cmd = gitCommand(args) ?? args[0];
   if (limit?.reads && cwd) return gitSlowError(cmd ?? "", cwd, limit.ms);
   return new StromError(`git ${cmd} did not finish within ${GIT_INPUT_TIMEOUT_MS / 60_000} minutes and was stopped`, {
-    hint: "strom doctor checks git; run the command again",
+    hint: "run the command again; when it stops again, the user has git checked: strom doctor",
   });
 }
 
@@ -344,7 +344,7 @@ export function gitSlowError(cmd: string, cwd: string, ms: number): StromError {
   return new StromError(
     `git ${cmd} did not finish within ${time} and was stopped: the research's folder is slow to read — most likely it lies in iCloud (Documents on a Mac) or another cloud, its files kept only online and downloaded one by one, or on a network drive`,
     {
-      hint: "strom doctor   (says where the research lies and what to do: the folder kept downloaded, or the research moved to a disk of this computer with strom setup); nothing was changed — run the command again once the files are downloaded",
+      hint: "nothing was changed — run the command again once the files are downloaded; for the user: the folder kept downloaded, or the research moved to a disk of this computer with strom setup (strom doctor says where it lies)",
       code: "git.slow",
       params: { command: cmd, minutes: String(Math.max(1, Math.round(ms / 60_000))) },
       details: { folder: cwd },

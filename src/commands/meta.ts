@@ -23,7 +23,7 @@ import { codeFolder, helpGuideText } from "../core/helpmode.ts";
 import { gitVersion } from "../core/git.ts";
 import { linuxGitCommand } from "../core/deps.ts";
 import { verifyFast } from "../core/integrity.ts";
-import { currentSession, openSessions } from "../core/session.ts";
+import { atWorkIn, currentSession, openSessions } from "../core/session.ts";
 import { readByOtherModels } from "../core/review.ts";
 
 /** At most so many people in the review the hint of a second reading gives (the rest come after). */
@@ -385,9 +385,11 @@ register(
         (c) => c.path.length > 0 && (!prefix || c.group === prefix || c.path.join(" ") === prefix || c.path.join(" ").startsWith(`${prefix} `)),
       );
       if (defs.length === 0) throw new UsageError(`no commands match "${prefix}"`, { hint: `groups: ${Object.keys(GROUPS).join(", ")}` });
+      // the check of the computer is the user's: not among what an agent at work is offered (asked for by name, it is)
+      const working = !prefix && !!atWorkIn(ctx.env, () => (ctx.hasTree() ? ctx.tree() : undefined));
       const text = Object.entries(GROUPS)
         .map(([g, title]) => {
-          const inGroup = defs.filter((c) => c.group === g);
+          const inGroup = defs.filter((c) => c.group === g && !(working && c.path[0] === "doctor"));
           return inGroup.length ? `${title}:\n${table(inGroup.map((c) => [`  ${c.path.join(" ")}`, c.summary]))}` : "";
         })
         .filter(Boolean)
@@ -410,7 +412,8 @@ register(
       // the agent's help, whoever asks — a person's only with --human (Milan, 2026-10-04); a person at a terminal is told
       // how in a line of their language
       const human = Boolean(input.opts.human) && !input.opts.agent;
-      const text = helpAs(input.args, { ...ctx.helpShown(), human, lang: ctx.uiLang(), appUrl: appUrlShown(ctx.settings), pointer: !human && ctx.io.tty && !isAgent(ctx.env) });
+      const working = !!atWorkIn(ctx.env, () => (ctx.hasTree() ? ctx.tree() : undefined));
+      const text = helpAs(input.args, { ...ctx.helpShown(), working, human, lang: ctx.uiLang(), appUrl: appUrlShown(ctx.settings), pointer: !human && ctx.io.tty && !isAgent(ctx.env) });
       return { text, data: { help: text } };
     },
   },

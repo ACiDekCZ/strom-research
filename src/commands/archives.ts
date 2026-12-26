@@ -740,7 +740,7 @@ register({
     const floors = (): FloorNote[] => floorNotes(ctx.env, { ...(ctx.hasTree() ? { tree: ctx.tree() } : {}), ...(shared(ctx) ? { shared: shared(ctx)! } : {}) }).filter((n) => n.ask && hosts.includes(n.host));
     if (opts.keep) {
       // nothing is known of what strom keeps while its settings cannot be read: never written whole over them
-      if (loadArchives(ctx.env).broken) throw new UsageError("the settings of archives (archives.json) cannot be read — nothing changed", { hint: "strom doctor" });
+      if (loadArchives(ctx.env).broken) throw new UsageError("the settings of archives (archives.json) cannot be read — nothing changed", { hint: "for the user: strom doctor says which file and what to do" });
       const milder = loadArchives(ctx.env).pending.filter((p) => p.kind === "milder" && connectors.some((c) => c.name === p.connector) && hosts.includes(p.host ?? ""));
       const asked = floors();
       if (!milder.length && asked.length) {
@@ -775,7 +775,7 @@ register({
       const stricter = rank(level) >= rank(now);
       // a store that cannot be read is never written whole over what it held (permissions, refusals, floors) — stricter
       // neither: what it held is not known, so neither is what stricter means
-      if (loadArchives(ctx.env).broken) throw new UsageError("the settings of archives (archives.json) cannot be read — nothing changed", { hint: "strom doctor" });
+      if (loadArchives(ctx.env).broken) throw new UsageError("the settings of archives (archives.json) cannot be read — nothing changed", { hint: "for the user: strom doctor says which file and what to do" });
       if (!stricter)
         ctx.requireHuman(`Make ${title} (${hosts.join(", ")}) ${level} — milder than ${now} now?`, `strom allow archive ${target} --level ${level}`, `archive:level:${hosts.join(",")}`, ui(lang, "ui.archive.level.milder", { title, level: levelWords(lang, level), now: levelWords(lang, now) }));
       // milder by the person: the connectors' readings as they are taken with it (else the latch keeps the old one)

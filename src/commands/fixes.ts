@@ -994,7 +994,7 @@ function requireReady(ctx: Context, tree: Tree, command: string): void {
   // none can: its CLI missing said as strom read says it (agent.cli-missing), before anything is asked or estimated
   if (!ready.length && cliMissing(agent, ctx.env)) throw agentCliMissing(agent, ctx.env, command);
   throw new UsageError(`${agent} cannot read here: ${why}`, {
-    hint: ready.length ? `ready to read here: ${ready.join(", ")} — ${command} --agent ${ready[0]}` : "no agent can read here — strom doctor says what is missing",
+    hint: ready.length ? `ready to read here: ${ready.join(", ")} — ${command} --agent ${ready[0]}` : "no agent can read here — what is missing, strom doctor tells the user",
   });
 }
 

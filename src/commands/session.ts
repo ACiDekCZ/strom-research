@@ -102,6 +102,7 @@ import { fromDevice } from "../core/deviceagent.ts";
 import { idOrder } from "../core/idorder.ts";
 import { assertNotHanded } from "../core/handover.ts";
 import { isSmall, refuseInSmall } from "../core/smalltree.ts";
+import { sessionFindingLines, sessionFindings } from "../core/sessioncheck.ts";
 
 function written(tree: Tree): string {
   return lines(...tree.written.map((o) => o.summary));
@@ -458,6 +459,8 @@ register(
       });
       // the waits it touched not written as strom needs them: said to the agent, never in the way of the close (K1.2)
       const audits = touchedWaits(tree, s, also, ctx.settings.shared()?.value);
+      // what its facts say against each other or against the tree: said to the agent, never in the way of the close
+      const unfit = opts.interrupted ? [] : sessionFindings(tree, s);
       // the years its task's people's estimated dates ask for, not all searched (spec 131): said once a session and book
       const coverage = opts.interrupted ? [] : closeCoverage(tree, s.task, s.id, ctx.settings.ageMargin(tree.config));
       const research = s.research ? tree.get<Research>(s.research) : undefined;
@@ -483,6 +486,7 @@ register(
           wrote,
           ...(finished?.said ?? []),
           ...alsoDone.flatMap((a) => a.said),
+          ...sessionFindingLines(unfit),
           ...coverage.map(coverageLine),
           ...looks.map((id) => `${id}: the look of the house follows its research (its look check)`),
           // its task waits: what brings it back, as strom does it (never a promise strom does not keep)
@@ -498,7 +502,7 @@ register(
           // In a conversation, the next task is best begun in a fresh context: all of this one is in strom.
           !s.runner && ctx.env.STROM_NONINTERACTIVE !== "1" ? freshContext(ctx, tree, s) : undefined,
         ),
-        data: { session: closed, ...(finished ? { task: finished.task } : {}), ...(alsoDone.length ? { alsoDone: alsoDone.map((a) => a.task) } : {}), ...(audits.length ? { audit: audits.map((a) => ({ task: a.task, kinds: a.kinds })) } : {}), ...(coverage.length ? { coverage } : {}), newTasks, ged: ged?.file, geds: geds.map((g) => g.file) },
+        data: { session: closed, ...(finished ? { task: finished.task } : {}), ...(alsoDone.length ? { alsoDone: alsoDone.map((a) => a.task) } : {}), ...(unfit.length ? { findings: unfit } : {}), ...(audits.length ? { audit: audits.map((a) => ({ task: a.task, kinds: a.kinds })) } : {}), ...(coverage.length ? { coverage } : {}), newTasks, ged: ged?.file, geds: geds.map((g) => g.file) },
       };
     },
   },

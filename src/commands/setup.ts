@@ -23,6 +23,8 @@ import { openForUser } from "../core/open.ts";
 import { isValidLang, langName } from "../core/lang.ts";
 import { detectAgent, isAgent, withoutAgentMarks } from "../core/which.ts";
 import { agentName, sandboxHere, writeProblems } from "../core/writable.ts";
+import { inHelp } from "../core/helpmode.ts";
+import { atWorkIn } from "../core/session.ts";
 import { agentInAncestry } from "../core/trust.ts";
 import { agentsHere, DESKTOP_APPS, inDesktopApp, whereToTalk } from "../core/apps.ts";
 import { codexBrowserSkill, codexHookState } from "../core/codexhook.ts";
@@ -993,6 +995,10 @@ async function repair(ctx: Context, checks: Check[], out: (line: string) => void
   }
 }
 
+const NOT_FOR_WORK =
+  "Nothing to check here: strom doctor looks over this computer, for the user. What a session writes strom checks itself —\n" +
+  "each write as it is made, and how it fits together when the session closes (strom session close).";
+
 register({
   path: ["doctor"],
   summary: "Check everything strom needs: the program, git, folders, AI agents, what they know and may do, the Strom app, the current tree",
@@ -1004,12 +1010,18 @@ register({
     "(Claude without Claude Code in the terminal) is a warning, check cli (code agent.cli-missing in --json): working\n" +
     "alone, reading scans and work from the Strom app need the CLI; --fix offers to install Claude Code. What strom watches\n" +
     "of each way of working (the desktop apps' browsers, computer use, Codex's hooks — check codexhooks, codes codex.hooks.*):\n" +
-    "strom doc R12.",
-  options: [{ name: "fix", type: "boolean", description: "put right what strom can, with the user's yes" }],
+    "strom doc R12. In a session's work it checks nothing: it is about the computer, not about what was written.",
+  options: [
+    { name: "fix", type: "boolean", description: "put right what strom can, with the user's yes" },
+    { name: "asked", type: "boolean", description: "in a conversation with a session open: the user asked how this computer is" },
+  ],
   examples: ["strom doctor", "strom doctor --fix", "strom doctor --json"],
   async run(ctx, { opts }) {
     const lang = ctx.uiLang();
     const t = (key: UIKey, values: Record<string, string | number> = {}) => ui(lang, key, values);
+    // an agent at work ran it as the last check of what it wrote (44 times in a week, two minutes each): not what it is for
+    const session = opts.fix || inHelp(ctx.env) ? undefined : atWorkIn(ctx.env, () => (ctx.hasTree() ? ctx.tree() : undefined));
+    if (session && (ctx.env.STROM_SESSION || !opts.asked)) return { text: lines(NOT_FOR_WORK, ctx.env.STROM_SESSION ? undefined : "The user asked how this computer is: strom doctor --asked"), data: { skipped: "session", session } };
     await newerVersion(ctx.settings, ctx.env, { fresh: true, timeoutMs: 3000 });
     // an archive: nothing of an agent or AI checked or said (Milan's decision, 2026-10-03)
     const archive = ctx.archiveHere();

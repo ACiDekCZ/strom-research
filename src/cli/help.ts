@@ -235,11 +235,11 @@ function wrapped(head: string, words: string[], width = 110): string {
  * Overview of all commands, grouped — their names only (an agent reads it whole: a few kB, never the whole catalog);
  * each with its summary: strom commands [<group>], one command: strom help <command>.
  */
-export function overview(archive = false): string {
+export function overview(archive = false, working = false): string {
   const out: string[] = [archive ? "strom <command> [options]" : "strom <command> [options]      (strom guide — how to do research with strom)", ""];
   for (const [group, title] of Object.entries(GROUPS)) {
     const names = commands()
-      .filter((c) => c.group === group && c.path.length > 0 && (!archive || inArchive(c) !== undefined))
+      .filter((c) => c.group === group && c.path.length > 0 && (!archive || inArchive(c) !== undefined) && !(working && c.path[0] === "doctor"))
       .map((c) => c.path.join(" "));
     if (names.length === 0) continue;
     out.push(wrapped(`${title} [${group}]: `, names));
@@ -259,10 +259,10 @@ function renamedHelp(words: string[]): { old: string; now: string } | undefined 
   return words.length === 1 && Object.hasOwn(RENAMED, words[0]!) ? { old: words[0]!, now: RENAMED[words[0]!]! } : undefined;
 }
 
-export function helpFor(input: string[], archive: boolean, appUrl: ShownAppUrl, waiting = false, beta = false, devices = false): string {
+export function helpFor(input: string[], archive: boolean, appUrl: ShownAppUrl, waiting = false, beta = false, devices = false, working = false): string {
   // "strom help 'research new'" — one quoted argument with several words.
   const words = input.flatMap((w) => w.trim().split(/\s+/)).filter(Boolean);
-  if (words.length === 0) return overview(archive);
+  if (words.length === 0) return overview(archive, working);
   const found = match(words);
   if (found && found.used === words.length) return commandHelp(found.def, archive, appUrl, waiting, beta, devices);
   if (subcommandsOf(words).length > 0) return groupHelp(words, archive, waiting);
@@ -300,6 +300,8 @@ export interface HelpAs {
   archive: boolean;
   /** A research waiting for its agent (not on this computer): an archive's help, said as the research's. */
   waiting?: boolean;
+  /** An agent at work in a session: the check of the computer is not offered among the commands (the user's). */
+  working?: boolean;
   /** A strom on the beta channel: the options of the beta channel shown too (OptionDef.beta). */
   beta?: boolean;
   /** The gateway of the devices of the home network on (devices.mode not off): the phone's help offers a phone, a tablet, another computer. */
@@ -382,7 +384,7 @@ function pointer(words: string[], as: HelpAs): string {
  */
 export function helpAs(input: string[], as: HelpAs): string {
   const words = input.flatMap((w) => w.trim().split(/\s+/)).filter(Boolean);
-  if (!as.human) return helpFor(words, as.archive, as.appUrl, as.waiting, as.beta, as.devices) + pointer(words, as);
+  if (!as.human) return helpFor(words, as.archive, as.appUrl, as.waiting, as.beta, as.devices, as.working) + pointer(words, as);
   if (words.length === 0) return humanOverview(as);
   const found = match(words);
   if (found && found.used === words.length) return humanCommand(found.def, as);
