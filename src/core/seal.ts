@@ -16,7 +16,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { configDir, type Env } from "./paths.ts";
-import { canonicalize } from "./json.ts";
+import { canonicalize, removeRetrying } from "./json.ts";
 import { oldKeys, oldSettingsDir } from "./oldsettings.ts";
 
 export interface SealedFile {
@@ -113,6 +113,12 @@ export function createKey(env: Env, treeId: string): Buffer {
   fs.writeFileSync(file, key.toString("hex") + "\n", { mode: 0o600, flag: "wx" });
   mirrorKey(env, treeId, key);
   return key;
+}
+
+/** The key of a research that never came to be (core/taskfound.ts), where createKey put it. */
+export function removeKey(env: Env, treeId: string): void {
+  const old = oldSettingsDir(env);
+  for (const file of [keyFile(env, treeId), ...(old ? [path.join(old, "keys", `${treeId}.key`)] : [])]) removeRetrying(file);
 }
 
 /** Short public fingerprint of a key, stored on each operation. */

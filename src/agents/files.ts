@@ -310,8 +310,8 @@ export function permissionPath(abs: string): string {
 }
 
 /** What strom keeps in its settings folder that no agent reads or edits: the seal keys, the person's settings,
- * consents, permissions, logins, the phone's connection and the phones paired. */
-const SETTINGS_KEPT = ["keys", "config.json", "consents.json", "archives.json", "logins.json", "agents-taught.json", "shortcut", "phone.json", "phones.json", "phone-run.json", "phone-ask.json"];
+ * consents, permissions, logins, the words of the tasks handed over, the phone's connection and the phones paired. */
+const SETTINGS_KEPT = ["keys", "handovers", "config.json", "consents.json", "archives.json", "logins.json", "agents-taught.json", "shortcut", "phone.json", "phones.json", "phone-run.json", "phone-ask.json"];
 
 /**
  * The parts of strom's settings folder kept from the agents, each with whether it is a folder. The whole folder —
@@ -331,7 +331,7 @@ export function settingsKeptFrom(dir: string, research: string[], platform: Node
   const names = [...new Set([...SETTINGS_KEPT, ...entries])].filter((n) => !keep.some((p) => within(p, path.join(dir, n), platform)));
   return names.sort().map((n) => {
     const p = path.join(dir, n);
-    let folder = n === "keys";
+    let folder = n === "keys" || n === "handovers";
     try {
       folder = fs.statSync(p).isDirectory();
     } catch {

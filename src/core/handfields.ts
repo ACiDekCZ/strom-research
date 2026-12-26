@@ -227,7 +227,7 @@ export const TREE_FIELDS = {
   runMinutes: "-", webPerHost: "-", readParallel: "-", queueStrategy: "-", queueOffLine: "-", queueOffLineShare: "-", queueSuggestLines: "-",
   queueSuggestTasks: "-", queueSuggestPersons: "-", queueSuggestAgainDays: "-", booksMinTasks: "-", syncImportAsk: "-", searchAgeMargin: "-",
   queueSameBook: "-", experimentsHistoryPace: "-", experimentsHistoryMode: "-", historyKinds: "-", census: "-", excerptsQuality: "-",
-  excerptsFor: "-", excerptsMb: "-", settled: "-", fixes: "-",
+  excerptsFor: "-", excerptsMb: "-", settled: "-", fixes: "-", handover: "-",
 } as const satisfies Fields<TreeConfig>;
 
 // ---------------------------------------------------------------------------------------------------------- the living

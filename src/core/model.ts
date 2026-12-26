@@ -2321,6 +2321,16 @@ export interface TreeConfig {
   excerptsQuality?: string;
   excerptsFor?: string;
   excerptsMb?: number;
+  /**
+   * The small research of a task handed over (core/taskfound.ts): the hand-over's number, its task, for whom it is and
+   * whether the living are protected in it, the hash of the records it came with, what its sender reads back; who in it
+   * is only a name (stubs) and who stands for a living person (hidden). `sent`: the hash of a record as it was sent,
+   * for those this strom took in another shape; `leftOut`: what it did not take. Never the word that proves a result.
+   */
+  handover?: {
+    id: string; task: string; for: "person" | "own"; protected: boolean; pack: string; accepts: { format: [number, number]; schema: number };
+    stubs: string[]; hidden: string[]; sent?: Record<string, string>; leftOut?: string[];
+  };
   /** What a newer strom did once in this research (core/hypolinks.ts: "hypothesis-links"); an older one keeps it. */
   settled?: string[];
   /** The person's decision about each check of strom's fixes (commands/fixchecks.ts), by its id; an older strom keeps it. */

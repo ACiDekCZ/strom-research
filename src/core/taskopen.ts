@@ -18,7 +18,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { StromError } from "./errors.ts";
 import { ending, FIELDS, outgoing, type Audience, type Living, type Rule, type Table } from "./handfields.ts";
-import { readFileRetrying } from "./json.ts";
+import { readFileRetrying, stringifyCanonical } from "./json.ts";
 import { HANDED_EXT, mimeOfForeign } from "./media.ts";
 import { recordsFrom } from "./migrate.ts";
 import { RECORD_TYPES, SCHEMA_VERSION, type AnyRecord, type Input, type Media, type Task } from "./model.ts";
@@ -26,6 +26,7 @@ import { within } from "./taskcut.ts";
 import {
   TASK_PACK_FORMAT, TASK_PACK_KIND, TASK_PACK_LIMITS as MAX, TASK_PACK_MANIFEST, TASK_PACK_README, TASK_PACK_RECORDS, TASK_PACK_ZIP, type TaskPackManifest,
 } from "./taskpack.ts";
+import { clipText, oneLineName } from "./text.ts";
 import { factIds } from "./tree.ts";
 import { validateRecord } from "./validate.ts";
 import { BadZip, readEntry, readZip, ZipOver, type ZipEntry } from "./zip.ts";
@@ -51,8 +52,10 @@ export interface OpenedPack {
   files: TaskPackFile[];
   /** The notes of the person's own computer, their path under notes/. */
   notes: { name: string; text: string }[];
-  /** What this strom does not know, or what never goes with a task: not taken. */
+  /** What this strom does not know, or what never goes with a task: not taken. Lines fit to be shown, not all of a great many. */
   leftOut: string[];
+  /** Each record as it was sent, by the hash of its canonical text: reading may have taken it in another shape. */
+  sent: ReadonlyMap<string, string>;
   /** A file of the package once more, by its hash: refused when it is another one by now. */
   read(f: TaskPackFile): Buffer;
 }
@@ -254,6 +257,13 @@ function notTaken(v: unknown, table: Table, audience: Audience, at: string, out:
   }
 }
 
+/** The hash of each record as it stands in the package, nothing in it put right. */
+function sentOf(data: Buffer): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const r of JSON.parse(textIn(data, TASK_PACK_RECORDS)) as unknown[]) if (isObj(r) && typeof r.id === "string") out.set(clean(r.id), sha256(stringifyCanonical(r)));
+  return out;
+}
+
 function recordsOf(data: Buffer, m: TaskPackManifest, audience: Audience, leftOut: Set<string>): AnyRecord[] {
   if (sha256(data) !== m.records.sha256) throw badPack(TASK_PACK_RECORDS, `${TASK_PACK_RECORDS} is not the one the manifest names`);
   const all = jsonIn(data, TASK_PACK_RECORDS);
@@ -378,7 +388,8 @@ export function readTaskPack(src: string): OpenedPack {
     const manifest = manifestOf(box.read(TASK_PACK_MANIFEST), leftOut);
     size(TASK_PACK_RECORDS, MAX.records);
     const audience: Audience = manifest.handover.for === "own" ? "own" : "other";
-    const records = recordsOf(box.read(TASK_PACK_RECORDS), manifest, audience, leftOut);
+    const data = box.read(TASK_PACK_RECORDS);
+    const records = recordsOf(data, manifest, audience, leftOut);
     const files = filesOf(manifest, records, names);
     const read = (f: TaskPackFile): Buffer => {
       const data = box.read(f.name);
@@ -396,7 +407,8 @@ export function readTaskPack(src: string): OpenedPack {
     for (const e of box.entries)
       if (![TASK_PACK_MANIFEST, TASK_PACK_RECORDS, TASK_PACK_README].includes(e.name) && !/^(?:media|texts)\//u.test(e.name)) leftOut.add(e.name);
     return {
-      manifest, audience, records, task: records.find((r) => r.id === manifest.task) as Task, files, notes, leftOut: [...leftOut].sort(),
+      manifest, audience, records, task: records.find((r) => r.id === manifest.task) as Task, files, notes, sent: sentOf(data),
+      leftOut: [...new Set([...leftOut].map((s) => clipText(oneLineName(s, 200), 80).text))].filter(Boolean).sort().slice(0, 100),
       read(f) {
         try {
           return read(f);

@@ -330,14 +330,14 @@ export class Tree {
   }
 
   /** Create a new tree folder with a git repository and a first commit. */
-  static create(root: string, name: string, lang: string, env: Env): Tree {
+  static create(root: string, name: string, lang: string, env: Env, o: { id?: string } = {}): Tree {
     if (fs.existsSync(root) && fs.readdirSync(root).length > 0)
       throw new UsageError(`folder is not empty: ${root}`, { hint: "choose a new folder name" });
     if (!git.gitVersion()) throw git.gitMissingError();
     fs.mkdirSync(root, { recursive: true });
     // a new research has nothing an older strom counted otherwise: the readers and proven facts are right from the start
     // (core/readers.ts READERS_SETTLED, core/provenfix.ts PROVEN_SETTLED — literal here, the same words a test checks)
-    const config: TreeConfig = { schema: SCHEMA_VERSION, id: crypto.randomUUID(), name, lang, created: now(), createdWith: VERSION, settled: [...NEW_TREE_SETTLED] };
+    const config: TreeConfig = { schema: SCHEMA_VERSION, id: o.id ?? crypto.randomUUID(), name, lang, created: now(), createdWith: VERSION, settled: [...NEW_TREE_SETTLED] };
     writeJson(path.join(root, TREE_FILE), config);
     for (const d of ["data", "output", "notes", "inputs"]) fs.mkdirSync(path.join(root, d), { recursive: true });
     writeJson(path.join(root, "data", "_counters.json"), {});

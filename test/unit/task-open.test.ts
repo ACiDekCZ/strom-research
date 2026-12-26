@@ -2,13 +2,13 @@
 // open; a newer strom's is refused or read poorer as the numbers of its manifest say (K3.7); what is not as strom writes
 // a package is refused before anything of it is written; what is in it is data alone. Made-up names only.
 
-import { after, test } from "node:test";
+import { after, test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { StromError } from "../../src/core/errors.ts";
-import { stringifyCanonical } from "../../src/core/json.ts";
+import { stringifyCanonical, type HeldError } from "../../src/core/json.ts";
 import { MIGRATIONS, recordsFrom } from "../../src/core/migrate.ts";
 import { SCHEMA_VERSION, type Input, type Media, type Repository } from "../../src/core/model.ts";
 import { isTaskPack, readTaskPack } from "../../src/core/taskopen.ts";
@@ -300,4 +300,36 @@ test("the notes: names every system takes, one end of line; for another person n
   for (const name of ["texts/.profile.md", "texts/spustit.sh", "texts/.git/config.md"]) refused(make((x) => note(x, name), "own"), "bad", name);
   const other = readTaskPack(make((x) => ((x.manifest.texts = []), note(x, "texts/x.md"))));
   assert.deepEqual([other.notes, other.leftOut], [[], ["texts/x.md"]]);
+});
+
+/** Windows, the file at `file` held by another program for the first `times` openings. */
+function heldOnWindows(t: TestContext, file: string, times: number, code: string): () => number {
+  const was = Object.getOwnPropertyDescriptor(process, "platform")!;
+  Object.defineProperty(process, "platform", { ...was, value: "win32" });
+  t.after(() => Object.defineProperty(process, "platform", was));
+  const open = fs.openSync;
+  let asked = 0;
+  t.mock.method(fs, "openSync", (f: fs.PathLike, ...rest: [fs.OpenMode, fs.Mode?]) => {
+    if (String(f) === file && ++asked <= times) throw Object.assign(new Error(`${code}: resource busy or locked, open '${file}'`), { code, path: file });
+    return open(f, ...rest);
+  });
+  return () => asked;
+}
+
+test("a file another program holds for a moment (an antivirus after the download) is read once it lets go", (t) => {
+  const file = make(() => undefined);
+  const whole = readTaskPack(file);
+  for (const code of ["EBUSY", "EPERM"]) {
+    const asked = heldOnWindows(t, file, 3, code);
+    assert.deepEqual(readTaskPack(file).records, whole.records);
+    assert.ok(asked() > 3, code);
+    t.mock.restoreAll();
+  }
+});
+
+test("one held for good is said to be held, not damaged", (t) => {
+  const file = make(() => undefined);
+  heldOnWindows(t, file, Infinity, "EBUSY");
+  // what strom says of it in every language: ui.error.fs.held (test/cli/held-file.test.ts)
+  assert.throws(() => readTaskPack(file), (e: HeldError) => !(e instanceof StromError) && e.code === "EBUSY" && e.heldFile === file);
 });
