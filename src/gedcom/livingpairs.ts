@@ -7,6 +7,7 @@
 // - a name one of the others may bear as written stays, as everywhere in these texts;
 // - the surname stays with those who stay: "Jiří a Kateřina Lhotákovi" of a dead Jiří and a living Kateřina is
 //   "Jiří Lhoták a K. L.", of a living Jiří and a dead Kateřina "J. L. a Kateřina Lhotákovi".
+// The Strom app's living-pairs.ts has the same rules: one is changed in both.
 
 import { foldWord, nameForms, type NameToken } from "../core/nameforms.ts";
 
@@ -21,6 +22,8 @@ export interface BorneName {
   surname: string[];
   /** Whether the surname as written (folded) can be this very person's, not only the family's. */
   fits: (word: string, key: string) => boolean;
+  /** The surname is a partner's: a woman bears it in her own form. */
+  partner?: true;
 }
 
 /** What is written in place of the words up to `last`: from, to, the text (none: they stay as they are) and whose name it is. */
@@ -73,7 +76,7 @@ const DECLINED = /(?:ych|ym|ymi|ich|imi|um|om|ow)$/;
  * Whether a given name in another form (`key`) can be of a person of this sex: the case forms of Jan and Jana overlap,
  * but "Jany" and "Janou" are only hers, "Janem" and "Janovi" only his.
  */
-function givenFits(name: string, sex: BorneName["sex"], key: string): boolean {
+export function givenFits(name: string, sex: BorneName["sex"], key: string): boolean {
   if (sex === "M" && /[^aeiouy]$/.test(name)) return !new Set([`${name}y`, `${name}ou`, `${name}e`]).has(key);
   if (sex === "F" && name.endsWith("a")) return !/(?:em|ovi|uv)$/.test(key);
   return true;
@@ -97,6 +100,13 @@ interface Member {
   declined?: boolean;
 }
 
+/** Whose name some words are, and how: 2 as the person bears it, 1 in another form (`table`: of another language). */
+interface NameFit {
+  name: BorneName;
+  fit: 1 | 2;
+  table: boolean;
+}
+
 /** How the words go on after one: a space, a comma, a word that joins — and the word that comes then. */
 interface Next {
   how: "space" | "comma" | "and" | "end";
@@ -105,13 +115,18 @@ interface Next {
   bracket?: number;
 }
 
-/** Finds the lists of people under one surname that begin at a word. */
-export function pairFinder(hidden: NamesBy, kept: NamesBy, isGiven: (key: string) => boolean, formsOf: FormsOf): (tokens: readonly NameToken[], i: number, text: string) => PairFound | null {
+/**
+ * Finds the lists of people under one surname that begin at a word. `tableOf`: the forms of a given name in another
+ * language of the registers ("Georgius" of Jiří), a weaker match which says nothing of the list's case.
+ */
+export function pairFinder(hidden: NamesBy, kept: NamesBy, isGiven: (key: string) => boolean, formsOf: FormsOf, tableOf: FormsOf): (tokens: readonly NameToken[], i: number, text: string) => PairFound | null {
   const cache = new Map<string, Set<string>>();
   const family = (w: string) => cache.get(w) ?? cache.set(w, familyForms(w)).get(w)!;
 
   const joins = (tokens: readonly NameToken[], k: number, text: string): boolean => {
     const after = k + 1 < tokens.length ? text.slice(tokens[k]!.end, tokens[k + 1]!.start) : "";
+    // "Prokop se Zuzanou", not the reflexive "se" ("s Prokopem se minul")
+    if (tokens[k]!.key === "se" && !(k + 1 < tokens.length && /(?:em|ou|[iy]m)$/.test(tokens[k + 1]!.key))) return false;
     // the German "u." for "und" — "u" alone is Czech for "at"
     return tokens[k]!.raw === "u" ? /^\.\s+$/u.test(after) : /^\s+$/u.test(after) && JOINS.has(tokens[k]!.raw.normalize("NFC").toLocaleLowerCase());
   };
@@ -158,15 +173,19 @@ export function pairFinder(hidden: NamesBy, kept: NamesBy, isGiven: (key: string
   };
 
   /** Whose of these names the words are: 2 as the person bears it, 1 in another form. */
-  const best = (names: readonly BorneName[], tokens: readonly NameToken[], from: number, to: number): { name: BorneName; fit: 1 | 2 } | undefined => {
-    let found: { name: BorneName; fit: 1 | 2 } | undefined;
+  const best = (names: readonly BorneName[], tokens: readonly NameToken[], from: number, to: number): NameFit | undefined => {
+    let found: NameFit | undefined;
     for (const name of names) {
       let fit: 0 | 1 | 2 = 2;
+      let table = false;
       for (let k = from; k <= to && fit; k++) {
         const key = tokens[k]!.key;
-        if (!name.keys.includes(key)) fit = name.given.some((g, x) => formsOf(g).has(key) && givenFits(name.keys[x]!, name.sex, key)) ? 1 : 0;
+        if (name.keys.includes(key)) continue;
+        const own = name.given.some((g, x) => formsOf(g).has(key) && givenFits(name.keys[x]!, name.sex, key));
+        if (!own && name.given.some((g) => tableOf(g).has(key))) table = true;
+        fit = own || table ? 1 : 0;
       }
-      if (fit && (!found || fit > found.fit)) found = { name, fit };
+      if (fit && (!found || fit > found.fit || (found.table && !table))) found = { name, fit, table };
       if (found?.fit === 2) break;
     }
     return found;
@@ -185,7 +204,8 @@ export function pairFinder(hidden: NamesBy, kept: NamesBy, isGiven: (key: string
     // the one right before the surname: a title before the name, another given name after it
     for (let k = from; last && !hit && k <= to; k++) if ((hit = best(living, tokens, k, k))) start = k;
     const other = best(others(), tokens, from, to);
-    const said = Math.max(hit?.fit ?? 0, other?.fit ?? 0) === 1 ? { declined: true } : {};
+    const inCase = (f: NameFit | undefined): boolean => f?.fit === 1 && !f.table;
+    const said = Math.max(hit?.fit ?? 0, other?.fit ?? 0) === 1 && (inCase(hit) || inCase(other)) ? { declined: true } : {};
     if (hit && !(other && (declined || other.fit >= hit.fit))) return { from: start, to, hidden: hit.name, ...said };
     return { from, to, ...(other ? { kept: other.name, exact: other.fit === 2 } : {}), ...said };
   };
@@ -263,10 +283,13 @@ export function pairFinder(hidden: NamesBy, kept: NamesBy, isGiven: (key: string
       const stop = tokens[last]!.end;
       if (end.apart === undefined) pieces.set(one.from, { ...pieces.get(one.from)!, last, end: stop });
       else pieces.set(end.surname, { last, from: end.apart, end: stop, value: () => "" });
-      // the surname of those who stay goes to the last of them, unless it is written as this person's own alone
+      // the surname of those who stay goes to the last of them, unless it is written as this person's own alone: a
+      // woman's form, or one the other does not bear as written ("Orvald und Jitka Lhoták" is his too)
       const stays = people.findLast((m) => !m.hidden);
-      if (stays && (plural || !own(one.hidden, tokens, end.surname))) {
-        const own = stays.kept && stays.exact && stays.kept.surname.length === 1 ? stays.kept.surname[0]! : text.slice(tokens[end.surname]!.start, stop);
+      const said = text.slice(tokens[end.surname]!.start, stop);
+      const theirs = stays?.kept && stays.kept.surname.length === 1 ? stays.kept.surname[0]! : undefined;
+      if (stays && (plural || !own(one.hidden, tokens, end.surname) || (theirs !== undefined && foldWord(theirs) === key && !/(?:ov[aá]|á)$/iu.test(said.normalize("NFC"))))) {
+        const own = theirs !== undefined && stays.exact && !stays.kept!.partner ? theirs : said;
         const t = tokens[stays.to]!;
         pieces.set(stays.to, { last: stays.to, from: t.start, end: t.end, value: (write) => `${t.raw} ${write(own)}` });
       }

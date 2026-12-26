@@ -189,6 +189,96 @@ test("a whole name in small letters goes, ordinary words of the same letters sta
   assert.equal(noteOut("přišla dana malá", "initials", [], dana), "přišla D. M.");
 });
 
+// ------------------------------------------------------------ a partner's surname, a given name in another language
+
+/** Orvald's note over Jitka Kvrdlišová, her living husband Prokop Lhoták and their son; `couples` more, of the dead. */
+function wedded(text: string, o: { more?: Row[]; couples?: [string, string][]; wife?: Row; husband?: string } = {}): string {
+  const wife: Row = o.wife ?? { id: "P0103", names: [["Jitka /Kvrdlišová/"]], sex: "F" };
+  const rows: Row[] = [ORVALD, wife, { ...FAMILY[0]!, names: [[`Prokop /${o.husband ?? "Lhoták"}/`]] }, FAMILY[1]!, ...(o.more ?? DEAD_LHOTAKS)];
+  const ged = file(rows, (w, r) => r === ORVALD && w.text(1, "NOTE", text), (w) => {
+    for (const [i, [husband, wife]] of ([["P0104", "P0103"], ...(o.couples ?? [])] as [string, string][]).entries()) {
+      w.record(`@F000${i + 1}@`, "FAM");
+      w.line(1, "HUSB", `@${husband}@`);
+      w.line(1, "WIFE", `@${wife}@`);
+    }
+  });
+  return textAt(protectGedcom(ged, options("initials", rows)).text, "@P0001@", "NOTE");
+}
+
+test("a woman under her partner's surname not recorded as hers: alone, in any case, with another name", () => {
+  for (const [text, out] of [
+    ["Psala Jitka Lhotáková.", "Psala J. K."],
+    ["dopis od Jitky Lhotákové, s Jitkou Lhotákovou", "dopis od J. K., s J. K."],
+    ["Lhotáková Jitka; Lhotáková, Jitka", "J. K.; J. K."],
+    ["Jitka Kvrdlišová Lhotáková, Jitka Lhotáková Kvrdlišová", "J. K., J. K."],
+    ["Jitka Marie Lhotáková", "J. K."],
+    ["Jitka Lhoták; Jitka Lhotáks Brief", "J. K.; J. K. Brief"],
+    ["psala jitka lhotáková", "psala J. K."],
+    ["Prokop a Jitka Lhotákovi; Prokop a Jitka Kvrdlišovi", "P. L. a J. K.; Prokop Kvrdlišovi a J. K."],
+    ["Psala Jitka Lhotáková.".normalize("NFD"), "Psala J. K."],
+  ] as const) assert.equal(wedded(text), out, text);
+  for (const [his, hers] of [["Černý", "Černá"], ["Kowalski", "Kowalska"], ["Zvonek", "Zvonková"], ["Weber", "Weberová"], ["Hora", "Horová"], ["Jarní", "Jarní"], ["Ashgrove", "Ashgrove"], ["Λοτάκης", "Λοτάκης"]] as const)
+    assert.equal(wedded(`Psala Jitka ${hers}, pak odešla`, { husband: his, more: [] }), "Psala J. K., pak odešla", hers);
+});
+
+test("a partner's surname: a dead namesake, a man of a like name, a short name or either word alone stay", () => {
+  for (const text of ["Kmotra Jitka Lhotáková", "od Jitky Lhotákové", "Lhotáková Jitka", "jitka lhotáková"])
+    assert.equal(wedded(text, { more: [dead("P0203", "Jitka /Lhotáková/", "F")] }), text);
+  for (const text of ["J. Lhotáková", "Jitka a Lhotákovi", "Jitka, Lhotáková", "Barbora Lhotáková", "Eva Lhotáková, Jitka"]) assert.equal(wedded(text), text);
+  const jana: Row = { id: "P0103", names: [["Jana /Kvrdlišová/"]], sex: "F" };
+  assert.equal(wedded("grunt Jana Lhotáka, Janem Lhotákem; Jany Lhotákové", { wife: jana, more: [] }), "grunt Jana Lhotáka, Janem Lhotákem; J. K.");
+});
+
+test("a dead woman who would bear a partner's surname only by the same guess does not keep it", () => {
+  const more = [dead("P0203", "Jitka /Tlumivarová/", "F"), ...DEAD_LHOTAKS];
+  assert.equal(wedded("Jitka Lhotáková", { more, couples: [["P0201", "P0203"]] }), "J. K.");
+});
+
+test("a given name in another language of the registers goes beside the surname only", () => {
+  const jiri: Row = { id: "P0103", names: [["Jiří /Lhoták/"]], sex: "M" };
+  const out = (text: string, more: Row[] = DEAD_LHOTAKS, who = jiri) => noteOut(text, "initials", more, who);
+  for (const [text, want] of [
+    ["Georgius Lhoták, Georg Lhoták; Lhoták Georgius", "J. L., J. L.; J. L."],
+    ["dům Georga Lhotáka", "dům J. L."],
+    ["Georgius a Lhoták; Georg Novák; Georg", "Georgius a Lhoták; Georg Novák; Georg"],
+    ["Georgius a Barbora Lhotákovi", "J. L. a Barbora Lhotákovi"],
+  ] as const) assert.equal(out(text), want, text);
+  // a dead man of that name in any language keeps it, and so does another name of the same letters
+  for (const first of ["Georg", "Jiří"]) assert.equal(out("Georgius Lhoták", [dead("P0203", `${first} /Lhoták/`, "M")]), "Georgius Lhoták", first);
+  const named = (first: string): Row => ({ ...jiri, names: [[`${first} /Lhoták/`]] });
+  for (const text of ["Johanna Lhoták", "Johanna Lhotáková", "Josef Lhoták"]) assert.equal(out(text, [], named("Jan")), text);
+  assert.equal(out("Paula Lhoták", [], named("Pavel")), "Paula Lhoták");
+  assert.equal(wedded("Catharina Lhotáková", { wife: { id: "P0103", names: [["Kateřina /Kvrdlišová/"]], sex: "F" } }), "K. K.");
+});
+
+test("who stays of a list keeps the surname written as theirs too, never the husband's form after a wife", () => {
+  const family = (text: string) => noteOut(text, "initials", [...FAMILY, ...DEAD_LHOTAKS]);
+  assert.equal(family("Orvald und Jitka Lhoták"), "Orvald Lhoták und J. L.");
+  assert.equal(family("Orvald a Jitka Lhotáková"), "Orvald a J. L.");
+  const anna = { more: [...DEAD_LHOTAKS, dead("P0203", "Anna /Tlumivarová/", "F")], couples: [["P0201", "P0203"]] as [string, string][] };
+  assert.equal(wedded("Anna a Jitka Lhotáková", anna), "Anna a J. K.");
+  assert.equal(wedded("Anna a Jitka Lhotákovi", anna), "Anna Lhotákovi a J. K.");
+});
+
+test("the Czech reflexive \"se\" joins nobody", () => {
+  const shed: Row = { id: "P0103", names: [["Vít /Kůlna/"]], sex: "M" };
+  const text = "S VÍTEM [čp. 5] SE V KŮLNĚ NIKDO NESEŠEL";
+  assert.equal(noteOut(text, "initials", [], shed), text);
+  assert.equal(noteOut("Zuzana se Vítem Kůlnou", "initials", [{ id: "P0104", names: [["Zuzana /Kůlna/"]], sex: "F" }], shed), "Z. K. se V. K.");
+});
+
+test("the words of a record: a partner's surname and another language in square brackets", () => {
+  const rows: Row[] = [ORVALD, { id: "P0103", names: [["Kateřina /Kvrdlišová/"]], sex: "F" }, FAMILY[0]!];
+  const ged = file(rows, () => {}, (w) => {
+    w.record("@F0001@", "FAM");
+    w.line(1, "HUSB", "@P0104@");
+    w.line(1, "WIFE", "@P0103@");
+    w.record("@S0001@", "SOUR");
+    w.line(1, "TITL", "Kateřina Lhotáková, Procopius Lhoták, 1985");
+  });
+  assert.equal(textAt(protectGedcom(ged, options("initials", rows)).text, "@S0001@", "TITL"), "[K. K.], [P. L.], 1985");
+});
+
 const N = "Jitka Lhotáková";
 
 /** Every kind of text of the dead a file has, each naming the living Jitka. */

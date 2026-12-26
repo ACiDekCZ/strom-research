@@ -208,3 +208,17 @@ test("what may still name a living person is shown with its place; a dead namesa
   assert.ok(l.surnames[0]!.at.some((p) => p.id === "P0002" && /Dům Vymyšlených/u.test(p.words)));
   assert.deepEqual(l.phones.map((p) => p.id), ["P0002"]);
 });
+
+test("what may still name a living person knows a given name in another language of the registers; a dead one bears it too", opts, async () => {
+  const left = async (sister: string) => {
+    const x = await world((r) => {
+      (r.P0010!.names as Raw[])[0]!.given = "Kateřina";
+      (r.P0013!.names as Raw[])[0]!.given = sister;
+      r.P0002!.notes = [{ at: AT, by: "user", text: "Catharina, nejmladší z rodiny Vymyšlených." }];
+    });
+    const c = cut(x, "T0001");
+    return leftovers(x.tree, textsOf(c.records), c.living).names.filter((n) => n.id === "P0002").map((n) => n.of);
+  };
+  assert.deepEqual(await left("Alžběta"), [["P0010"]]);
+  assert.deepEqual(await left("Katharina"), []);
+});

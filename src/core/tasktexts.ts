@@ -1,6 +1,6 @@
 // The texts that go out with a task handed over (spec 201 U2b), and what is still in them of the living: the names of
 // the living are taken out by rules (gedcom/livingtexts.ts), and rules miss some — a shortened couple ("P. a J.
-// Lhotákovi"), a wife named between two words, a married name nobody recorded, a pet form. Here nothing is changed:
+// Lhotákovi"), a wife named between two words, a pet form, a Latin case. Here nothing is changed:
 // the preview shows the person where a living one may still be named, before the file is made. It only points; what it
 // does not find (a living person who is not in the tree, a description without a name) only reading the texts tells.
 
@@ -10,6 +10,7 @@ import { idOrder } from "./idorder.ts";
 import { FIELDS, OFF, namedPerson, type Living, type Rule, type Table } from "./handfields.ts";
 import { addPartners, type NamedPerson } from "../gedcom/livingtexts.ts";
 import { familyForms } from "../gedcom/livingpairs.ts";
+import { otherGivenCases } from "./givennames.ts";
 import { foldWord, nameTokens, wordsOf, type NameToken } from "./nameforms.ts";
 
 /** A text of a record that goes: whose, where in it. */
@@ -108,14 +109,14 @@ export function leftovers(tree: Tree, texts: readonly OutText[], living: Living)
       const given = who.names.flatMap((n) => wordsOf(n.given));
       const folded = given.map(foldWord);
       givens.set(who, (g = {
-        forms: new Set(given.flatMap((w) => [...formsOf(w)])),
+        forms: new Set(given.flatMap((w) => [...formsOf(w), ...otherGivenCases(w)])),
         initials: new Set(folded.map((w) => w.charAt(0))),
         starts: folded.filter((w) => [...w].length > 4).map((w) => w.slice(0, 4)),
       }));
     }
     return g;
   };
-  /** Whether a word can be a given name of a person: a form of it, its initial, or another shape of it (Prokopius). */
+  /** Whether a word can be a given name of a person: a form of it, in another language too (Georgius of Jiří), its initial, or another shape of it (Prokopius). */
   const givenBy = (who: NamedPerson, t: NameToken, text: string): "sure" | "maybe" | undefined => {
     const g = givenOf(who);
     if ([...t.raw].length === 1) return t.cap && text[t.end] === "." && g.initials.has(t.key) ? "sure" : undefined;

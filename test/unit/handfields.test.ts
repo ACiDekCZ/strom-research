@@ -284,6 +284,9 @@ test("several people under one surname and a name in small letters: none of the 
   assert.equal(text("Orvald a Barbora Lhotákovi, Orvald a Jitka Tarnweckovi"), "Orvald a Barbora Lhotákovi, Orvald a Jitka Tarnweckovi");
   // the words of a record: what changed shows
   assert.equal((sent({ ...base("S0009"), type: "source", title: "Prokop a Jitka Lhotákovi, 1985", kind: "other", form: "original", information: "primary", notes: [] } as unknown as AnyRecord, living) as Source).title, "[Žijící osoba] a [Žijící osoba], 1985");
+  // alone under his surname, and a given name in another language of the registers
+  assert.equal(text("Psala Jitka Lhotáková, jitka lhotáková; Procopius Lhoták"), "Psala Žijící osoba, Žijící osoba; Žijící osoba");
+  assert.equal(text("Procopius Novák, Jitka, Barbora Lhotáková"), "Procopius Novák, Jitka, Barbora Lhotáková");
   // a dead couple of the same given names bears it too
   const dead = livingIn([wife, husband, ORVALD, STARA, COUPLE, couple], new Set(["P0050", "P0052"]), { label: "Žijící osoba", tree: TREE });
   assert.equal(sent({ ...ORVALD, notes: [note("Orvald a Jitka Lhotákovi")] }, dead).notes[0]!.text, "Orvald a Jitka Lhotákovi");
