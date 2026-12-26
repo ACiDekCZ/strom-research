@@ -580,6 +580,46 @@ export class Tree {
     this.epoch++;
   }
 
+  /**
+   * What `write` would write, with nothing written: the usual functions run in memory alone, each seeing what the one
+   * before it did, and the records and files they put come back to be written by the caller as one whole (putMany
+   * `whole`). The research is after it as it was before — in memory too, a record changed in place read again — but for
+   * the numbers handed out, which stay handed out. Who writes (`actor`, `personWrites`) is the caller's to set.
+   */
+  worked(write: () => void): { records: AnyRecord[]; files: { rel: string; content: string }[] } {
+    if (this.lockDepth === 0) throw new StromError("internal: worked() outside withTreeLock()");
+    if (this.collected || this.lineUndo || (this.dryRun && this.written.length)) throw new StromError("internal: worked() within another work");
+    const dry = this.dryRun;
+    const notices = this.notices.length;
+    const config = JSON.stringify(this.config);
+    const out = (this.collected = { records: new Map<string, AnyRecord>(), files: new Map<string, string>() });
+    const sp = this.savepoint();
+    this.dryRun = true;
+    try {
+      write();
+      if (JSON.stringify(this.config) !== config) throw new StromError("internal: worked() does not hold a change of the settings");
+      return { records: [...out.records.values()], files: [...out.files].map(([rel, content]) => ({ rel, content })) };
+    } finally {
+      const counters = this.counters;
+      this.collected = undefined;
+      this.dryRun = dry;
+      this.restore(sp);
+      this.counters = counters;
+      this.notices.length = notices;
+      if (JSON.stringify(this.config) !== config) {
+        for (const k of Object.keys(this.config)) delete (this.config as unknown as Record<string, unknown>)[k];
+        Object.assign(this.config, JSON.parse(config));
+      }
+      // of a dry run too: what was changed in place is in no file
+      this.cache.clear();
+      this.single.clear();
+      this.folders.clear();
+    }
+  }
+
+  /** What the work in memory put so far (worked). */
+  private collected: { records: Map<string, AnyRecord>; files: Map<string, string> } | undefined;
+
   /** Undo every change this command made — a failed command leaves nothing behind. */
   rollback(): string[] {
     const restored: string[] = [];
@@ -1155,6 +1195,7 @@ export class Tree {
       writeFileAtomic(file, content);
     }
     this.version++;
+    this.collected?.records.set(record.id, record);
     this.single.set(record.id, record);
     this.cache.get(record.type)?.set(record.id, record);
     if (facts && this.facts) this.factsOf(this.facts, record);
@@ -1169,6 +1210,7 @@ export class Tree {
     const file = path.join(this.root, ...rel.split("/"));
     this.appendOp({ ...op, summary: op.summary.normalize("NFC"), files: [{ path: rel, sha: sha256(content) }] });
     this.version++;
+    this.collected?.files.set(rel, content);
     if (this.dryRun) return;
     this.remember(file);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -1224,7 +1266,9 @@ export class Tree {
       ],
     });
     this.version++;
+    for (const f of files) this.collected?.files.set(f.rel, f.content);
     for (const r of records) {
+      this.collected?.records.set(r.record.id, r.record);
       this.single.set(r.record.id, r.record);
       this.cache.get(r.record.type)?.set(r.record.id, r.record);
       if (this.facts) this.factsOf(this.facts, r.record);
