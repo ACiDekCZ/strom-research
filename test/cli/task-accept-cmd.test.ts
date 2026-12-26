@@ -195,7 +195,9 @@ test("--yes: the person writes it, in one commit; an agent gets nothing of it; a
     const done = await accept(x, file, "--yes", "--plan", hash);
     assert.equal(done.code, 0, done.out + done.err);
     assert.match(done.out, /^✓ Výsledek 1 úkolu T0001 převzatý, od: .*\nnové záznamy: 1 · nové události: 1 · /u);
+    // the date alone: a conclusion that came as a lead is written, and nothing the same file would show again
     assert.match(done.out, /^Úkol T0001 je hotový\.\nNezapsáno, čeká na rozhodnutí: 1\. /mu);
+    assert.deepEqual((await accept(x, file, "--json")).json.items.map((i: { n: number }) => i.n), [1]);
     assert.equal(git("rev-list", "--count", `${head}..HEAD`), "1");
     const now = x.tree();
     const task = now.get<Task>("T0001")!;

@@ -72,7 +72,7 @@ export interface Accepted {
   images: number;
   /** What became of the task. */
   state?: "done" | "back";
-  /** What waits for the person's word: how many. */
+  /** What waits for the person's word, shown by the same file again: how many. */
   left: number;
 }
 
@@ -124,6 +124,8 @@ class Taker {
   readonly o: AcceptOptions;
   readonly at = now();
   readonly left = new Set<string>();
+  /** Conclusions written as leads: said in the evidence with what is left, no question to anybody and never shown again. */
+  readonly leads = new Set<string>();
   /** Decided by the taking in itself: words that became a note, a file of notes. */
   readonly settled: string[] = [];
   ids: ReadonlyMap<string, string> = new Map();
@@ -149,7 +151,7 @@ class Taker {
     this.ids = numbered(w, { next: (prefix) => tree.allocate(prefix), now: at });
     this.t = { ids: this.ids, now: at, audience: this.h.audience, by: session, at: this.at };
     for (const x of [...plan.items, ...plan.notes]) this.later(x);
-    for (const x of plan.lowered) this.left.add(`${x.id}${x.fact ? `/${x.fact}` : ""}/status=${x.from}`);
+    for (const x of plan.lowered) this.leads.add(`${x.id}${x.fact ? `/${x.fact}` : ""}/status=${x.from}`);
     const files = this.texts();
     let state: Accepted["state"];
     let wrote = false;
@@ -371,7 +373,7 @@ class Taker {
       const conflicts = [...new Set([...(x?.conflicts ?? []), ...this.settled])];
       return {
         ...(x ?? { id: plan.result.id, seq: plan.result.seq, at: this.at, session, ...(head ? { head } : {}) }),
-        ...(Object.keys(ids).length ? { ids } : {}), left: [...this.left], ...(conflicts.length ? { conflicts } : {}),
+        ...(Object.keys(ids).length ? { ids } : {}), left: [...new Set([...this.left, ...this.leads])], ...(conflicts.length ? { conflicts } : {}),
       };
     };
     const handovers = (t.handovers ?? []).map((x) => {
