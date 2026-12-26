@@ -10,12 +10,14 @@
  * gift-research-trace.ts: their names in the hypotheses' texts too.
  */
 import type { Tree } from "./tree.ts";
-import type { Hypothesis, Person } from "./model.ts";
+import type { Family, Hypothesis, Person } from "./model.ts";
 import { treeEdges, type Island } from "./edge.ts";
-import { foldWord, nameFormsCache, nameTokens, wordsAt, wordsOf } from "./nameforms.ts";
+import { namedPerson } from "./handfields.ts";
+import { foldWord, nameFormsCache, wordsAt, wordsOf } from "./nameforms.ts";
 import { displayName, primaryName } from "./people.ts";
 import { aboutPeople, linkPeople } from "./directions.ts";
 import { labels } from "../gedcom/labels.ts";
+import { addPartners, livingTextScrub, type Find, type HiddenPerson, type NamedPerson } from "../gedcom/livingtexts.ts";
 import type { LivingMode } from "../gedcom/privacy.ts";
 
 /** A family off the tree the extended cut takes: its people, the people of the cut it would be joined to, by which hypotheses. */
@@ -233,29 +235,37 @@ interface NameMatcher {
  * A text with the names and numbers of the protected as the file writes them: a protected person of the file by
  * their protected name, a living person the file leaves out (the cut's, or the tree's outside it) as left out, a
  * word of their names alone as "…" unless someone the file names as they are carries it. The names of the others
- * (the dead of the whole tree too) stay. Only words starting with a capital count.
+ * (the dead of the whole tree too) stay. Several people under one surname, a whole name in small letters, a woman
+ * under her partner's surname, a given name in another language and a nickname are found by the rules of every text of
+ * a protected file (gedcom/livingtexts.ts).
  */
 function livingNames(tree: Tree, persons: Set<string>, guard: TraceProtection, fileName: (id: string) => string, omitted: string): (text: string) => string {
   const everyone = tree.list<Person>("person").filter((p) => !p.retracted);
+  const names = new Map(everyone.map((p) => [p.id, namedPerson(p)]));
+  addPartners(names, tree.list<Family>("family").filter((f) => !f.retracted).map((f) => f.partners));
   const hidden: { p: Person; to: string }[] = [];
   const kept: Person[] = [];
-  const refs = new Map<string, { who: string; to: string }>();
+  const people: { hidden: HiddenPerson[]; kept: NamedPerson[] } = { hidden: [], kept: [] };
   for (const p of everyone) {
     const there = persons.has(p.id) && !(guard.mode === "omit" && guard.protectedIds.has(p.id));
     if (there ? guard.protectedIds.has(p.id) : guard.living.has(p.id)) {
       const to = there ? fileName(p.id) : omitted;
       hidden.push({ p, to });
-      refs.set(p.id, { who: p.id, to: there ? to : "…" });
-    } else kept.push(p);
+      people.hidden.push({ ...names.get(p.id)!, to, number: there ? to : "…" });
+    } else {
+      kept.push(p);
+      people.kept.push(names.get(p.id)!);
+    }
   }
-  if (!hidden.length) return (s) => s;
+  const scrub = livingTextScrub(people.hidden, people.kept);
+  if (!scrub) return (s) => s;
   const formsOf = nameFormsCache();
   const allWords = (p: Person) => wordsOf(...p.names.flatMap((n) => [n.given, n.surname]));
   const matchers: NameMatcher[] = [];
-  const hiddenWords: { who: string; word: string }[] = [];
+  const hiddenWords: string[] = [];
   for (const { p, to } of hidden) {
     for (const order of wholeNameOrders(p)) if (order.length > 1) matchers.push({ who: p.id, words: order.map(formsOf), to });
-    for (const w of allWords(p)) hiddenWords.push({ who: p.id, word: w });
+    hiddenWords.push(...allWords(p));
   }
   const fileWords = new Set<string>();
   for (const p of kept) {
@@ -268,43 +278,13 @@ function livingNames(tree: Tree, persons: Set<string>, guard: TraceProtection, f
   const byFirst = new Map<string, NameMatcher[]>();
   for (const m of matchers) for (const f of m.words[0]!) byFirst.set(f, [...(byFirst.get(f) ?? []), m]);
   const fileKeys = new Set([...fileWords].map(foldWord));
-  const singleOf = new Map<string, string | null>();
-  for (const h of hiddenWords) {
-    if (carried.has(foldWord(h.word))) continue;
-    for (const f of formsOf(h.word)) {
-      if (fileKeys.has(f)) continue;
-      singleOf.set(f, singleOf.has(f) && singleOf.get(f) !== h.who ? null : h.who);
-    }
-  }
-  return (text) => {
-    const tokens = nameTokens(text);
-    let out = "";
-    let pos = 0;
-    const put = (from: number, to: number, value: string) => {
-      out += text.slice(pos, from) + value;
-      pos = to;
-    };
-    for (let i = 0; i < tokens.length; i++) {
-      const t = tokens[i]!;
-      const ref = refs.get(t.raw);
-      if (ref) {
-        put(t.start, t.end, ref.to);
-        continue;
-      }
-      if (!t.cap) continue;
-      let hit: { m: NameMatcher; n: number } | undefined;
-      for (const m of byFirst.get(t.key) ?? []) {
-        if (!wordsAt(m.words, tokens, i, text)) continue;
-        hit = { m, n: m.words.length };
-        break;
-      }
-      if (hit) {
-        if (hit.m.to !== null) put(t.start, tokens[i + hit.n - 1]!.end, hit.m.to);
-        i += hit.n - 1;
-        continue;
-      }
-      if (singleOf.has(t.key)) put(t.start, t.end, "…");
-    }
-    return out + text.slice(pos);
+  const alone = new Set<string>();
+  for (const w of hiddenWords) if (!carried.has(foldWord(w))) for (const f of formsOf(w)) if (!fileKeys.has(f)) alone.add(f);
+  const find: Find = (tokens, i, text) => {
+    const m = byFirst.get(tokens[i]!.key)?.find((x) => wordsAt(x.words, tokens, i, text));
+    if (!m) return null;
+    const last = i + m.words.length - 1;
+    return { last, end: tokens[last]!.end, who: m.who, to: m.to };
   };
+  return scrub.strict(find, alone);
 }

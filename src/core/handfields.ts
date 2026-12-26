@@ -245,7 +245,7 @@ export interface Living {
   label: string;
   /** The tree's ID: never in a text. */
   tree?: string;
-  scrub?: TextScrub;
+  scrub?: Pick<TextScrub, "free" | "record">;
   /** The whole names of the living written together, folded (jitkalhotakova), none of them a dead person's. */
   together: readonly string[];
 }

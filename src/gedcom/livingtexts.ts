@@ -74,6 +74,11 @@ export interface HiddenPerson extends NamedPerson {
 export interface TextScrub {
   free: (text: string) => string;
   record: (text: string) => string;
+  /**
+   * What the research wrote of its work (core/extendedcut.ts), read more strictly: the caller's own whole names first
+   * (`find`), a longer name of these rules before them, and a word of a name alone gone as "…" (`alone`, by its form).
+   */
+  strict: (find: Find, alone: ReadonlySet<string>) => (text: string) => string;
 }
 
 /** One way a text writes a person's whole name. */
@@ -103,7 +108,7 @@ interface ShortName {
 }
 
 /** A name found in a text: its last word, where it ends, whose it is and what the file writes (null: it stays). */
-interface NameHit {
+export interface NameHit {
   last: number;
   end: number;
   who: string | null;
@@ -111,7 +116,7 @@ interface NameHit {
 }
 
 type FormsOf = (word: string) => ReadonlySet<string>;
-type Find = (tokens: readonly NameToken[], i: number, text: string) => NameHit | null;
+export type Find = (tokens: readonly NameToken[], i: number, text: string) => NameHit | null;
 
 /** At most so many given names (words or initials) before a surname are read as one name. */
 const GIVENS_MAX = 3;
@@ -576,12 +581,27 @@ export function livingTextScrub(hidden: readonly HiddenPerson[], kept: readonly 
     return from;
   };
 
+  /** Whether the word at `i` is of a name written short right before the person's number in brackets, which goes with it ("J. Lhotáková (P0103)"). */
+  const shortAhead = (tokens: readonly NameToken[], i: number, text: string, at: number): boolean => {
+    for (let j = i + 1; j < tokens.length; j++) {
+      const t = tokens[j]!;
+      const between = text.slice(tokens[j - 1]!.end, t.start);
+      const ref = refs.get(t.raw);
+      if (ref && /^\.?\s*\(\s*$/u.test(between) && /^\s*\)/u.test(text.slice(t.end))) {
+        const from = nameBefore(tokens, j, text, at, ref);
+        return from !== undefined && from <= tokens[i]!.start && tokens.some((x, k) => k < j && x.start >= from && [...x.raw].length === 1);
+      }
+      if (!t.cap || !NAME_GAP.test(between.replace(/^\./u, ""))) return false;
+    }
+    return false;
+  };
+
   /** A text through the rules: names and numbers of the protected as `write` has them. */
-  const through = (find: Find, write: (to: string) => string, oneStop: boolean) => (text: string): string => {
+  const through = (find: Find, write: (to: string) => string, oneStop: boolean, alone?: ReadonlySet<string>) => (text: string): string => {
     if (!text) return text;
     if (!built) build();
     const tokens = nameTokens(text);
-    if (!tokens.some((t) => signs.has(t.key) || refs.has(t.raw))) return text;
+    if (!tokens.some((t) => signs.has(t.key) || refs.has(t.raw) || alone?.has(t.key))) return text;
     let out = "";
     let at = 0;
     // the person the last replacement named, and where it ended in `out`
@@ -600,7 +620,8 @@ export function livingTextScrub(hidden: readonly HiddenPerson[], kept: readonly 
       const t = tokens[i]!;
       if (surnames && t.cap && !(pairs && i <= pairs.last)) pairs = pairAt(tokens, i, text) ?? pairs;
       const piece: PairPiece | undefined = pairs?.pieces.get(i);
-      if (piece) {
+      // one of the list who stays gets the surname, unless either word goes when alone
+      if (piece && !(piece.adds !== undefined && (alone?.has(t.key) || alone?.has(foldWord(piece.adds))))) {
         if (piece.value) put(piece.from, piece.end, piece.value(write), piece.who ?? null);
         i = piece.last;
         continue;
@@ -618,7 +639,10 @@ export function livingTextScrub(hidden: readonly HiddenPerson[], kept: readonly 
         continue;
       }
       const hit = (t.cap ? find(tokens, i, text) : null) ?? smallAt(tokens, i, text);
-      if (!hit) continue;
+      if (!hit) {
+        if (t.cap && alone?.has(t.key) && !shortAhead(tokens, i, text, at)) put(t.start, t.end, "…", null);
+        continue;
+      }
       if (hit.to !== null) put(t.start, hit.end, write(hit.to), hit.who);
       i = hit.last;
     }
@@ -627,5 +651,11 @@ export function livingTextScrub(hidden: readonly HiddenPerson[], kept: readonly 
   return {
     free: through((tokens, i, text) => nameAt(tokens, i, text) ?? shortAt(tokens, i, text) ?? nicknameAt(tokens, i, text), (to) => to, true),
     record: through(nameAt, (to) => `[${to}]`, false),
+    strict: (find, alone) => through((tokens, i, text) => {
+      const own = find(tokens, i, text);
+      if (own && own.to === null) return own;
+      const more = nameAt(tokens, i, text) ?? nicknameAt(tokens, i, text);
+      return own && !(more && more.last > own.last) ? own : more;
+    }, (to) => to, false, alone),
   };
 }

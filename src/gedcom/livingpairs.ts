@@ -33,6 +33,8 @@ export interface PairPiece {
   end: number;
   value?: (write: (to: string) => string) => string;
   who?: string;
+  /** The surname given to one of the list who stays. */
+  adds?: string;
 }
 
 /** The list found: its last word and what is written, by the first word of each piece. */
@@ -291,7 +293,7 @@ export function pairFinder(hidden: NamesBy, kept: NamesBy, isGiven: (key: string
       if (stays && (plural || !own(one.hidden, tokens, end.surname) || (theirs !== undefined && foldWord(theirs) === key && !/(?:ov[aá]|á)$/iu.test(said.normalize("NFC"))))) {
         const own = theirs !== undefined && stays.exact && !stays.kept!.partner ? theirs : said;
         const t = tokens[stays.to]!;
-        pieces.set(stays.to, { last: stays.to, from: t.start, end: t.end, value: (write) => `${t.raw} ${write(own)}` });
+        pieces.set(stays.to, { last: stays.to, from: t.start, end: t.end, value: (write) => `${t.raw} ${write(own)}`, adds: own });
       }
     }
     return { last, pieces };
