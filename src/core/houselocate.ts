@@ -16,6 +16,7 @@ import { phrase } from "./phrases.ts";
 import { actsAsArchive } from "./state.ts";
 import { now, type Tree } from "./tree.ts";
 import type { House, Task } from "./model.ts";
+import { isSmall } from "./smalltree.ts";
 
 /** At most so many houses looked up a step (each a few polite requests, 2 s apart). */
 export const ADDRESS_STEP_MAX = 3;
@@ -53,7 +54,7 @@ export interface AddressStep {
 /** One step (strom run, between its sessions): what it did. Never in an archive or a dry run. */
 export async function houseAddressStep(tree: Tree, opts: { shared: string; env: NodeJS.ProcessEnv; privatePictures: boolean; max?: number }): Promise<AddressStep> {
   const out: AddressStep = { closed: [], found: [], locate: [], failed: [] };
-  if (tree.dryRun || actsAsArchive(tree)) return out;
+  if (tree.dryRun || isSmall(tree) || actsAsArchive(tree)) return out;
   const due = addressDue(tree);
   if (!due.length) return out;
   // made by an older strom: where the house stands was never looked for, no task for it ever (one the person dropped

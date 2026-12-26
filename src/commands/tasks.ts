@@ -82,6 +82,7 @@ import { BOOKS_MIN_TASKS, bookOfTask, bookRows, booksOfTask, liveBook, minTasksO
 import { parseTaskKind, TASK_KINDS, taskKind } from "../core/taskkind.ts";
 import { CENSUS_PREFIX, censusHeld, censusProposal } from "../core/census.ts";
 import { houseHidden } from "../core/houses.ts";
+import { isTheHanded } from "../core/smalltree.ts";
 import { houseDoneLacks, houseTaskDone } from "../core/houseauto.ts";
 import { familyCheckLacks, forFamilyCheck } from "../core/housefamily.ts";
 import { closeCoverage, coverageLine } from "../core/coverage.ts";
@@ -273,7 +274,7 @@ export function rankedQueue(tree: Tree, filter: { research?: string; level?: str
   const line = scope ? lineOf(tree, all) : undefined;
   const tasks = tree
     .list<Task>("task")
-    .filter((t) => !filter.research || (scope ? ofResearch(tree, t, scope) || line!(t) === scope.research.id : t.research === filter.research))
+    .filter((t) => !filter.research || isTheHanded(tree, t) || (scope ? ofResearch(tree, t, scope) || line!(t) === scope.research.id : t.research === filter.research))
     .filter((t) => !filter.level || t.level === filter.level);
   return rankTasks(tree, tasks, filter.strategy, { storyTurn: filter.storyTurn, awake: filter.awake, history: filter.history });
 }

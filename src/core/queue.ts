@@ -62,6 +62,7 @@ import { branchModeOf, placer, readOffline, reasonOf, type LineReason, type Plac
 import { isBulkTry, readsOriginals, VERIFY_EVERY, verifiesInTurn, verifyLacksImages } from "./verifyfacts.ts";
 import { booksOfTask } from "./books.ts";
 import { idOrder } from "./idorder.ts";
+import { inHandedWork, isSmall } from "./smalltree.ts";
 
 export const LEVEL_ORDER: Record<string, number> = { intake: 0, locate: 1, link: 2, verify: 3, enrich: 4, request: 5, narrate: 6 };
 
@@ -342,7 +343,11 @@ export function rankTasks(tree: Tree, tasks: Task[], strategy: Strategy = "balan
   };
   // "only": the tasks of history alone, in their order whatever the pace (strom run --history, the person's word)
   // a new wording proposed for a transcript the person read is their decision alone, never work of the queue (core/proposal.ts)
-  const open = tasks.filter((t) => !t.proposal && ["open", "doing"].includes(effectiveState(t, today)) && (forHistory(t) ? history(t) : opts.history !== "only" && !waits(t)));
+  // the small research of a task handed over (core/smalltree.ts): that task and what came of it here, whoever they are
+  // about — the settings of this computer (houses, census, work off the lines) hold back none of them
+  const small = isSmall(tree);
+  const waitsSmall = (t: Task) => !inHandedWork(tree, t) || (t.state !== "doing" && (awaitsReview(t) || (stopped.size > 0 && stopped.has(effectiveDirection(tree, t, all) ?? "")) || !!decision(t) || !!asleep(t)));
+  const open = tasks.filter((t) => !t.proposal && ["open", "doing"].includes(effectiveState(t, today)) && (small ? opts.history !== "only" && !waitsSmall(t) : forHistory(t) ? history(t) : opts.history !== "only" && !waits(t)));
   const lines = new Map<string, Map<string, { gen: number; line: string }>>();
   const linesOf = (researchId: string | undefined) => {
     const r = researches.find((x) => x.id === researchId) ?? (researches.length === 1 ? researches[0] : undefined);

@@ -49,6 +49,7 @@ import { birthOriginals, factChecked, isCheckedId, isNameId, isVerifyTask, NAMED
 import { confirmName, nameUnchanged, namesThePerson, parseNameEid } from "./namestatus.ts";
 import { idOrder as byId } from "./idorder.ts";
 import { isHanded } from "./handover.ts";
+import { isSmall } from "./smalltree.ts";
 
 export { VERIFY_ASKED, VERIFY_AUTO, VERIFY_BULK, VERIFY_SEARCH } from "./verifyfacts.ts";
 
@@ -391,7 +392,8 @@ export function queueVerify(tree: Tree, opts: { items?: VerifyItem[]; op?: strin
     if (actsAsArchive(tree)) return out;
     const file = readFile(tree);
     const held = heldFacts(tree);
-    const items = (opts.items ?? verifyCandidates(tree, undefined, file)).filter((i) => !held.has(i.event));
+    // the small research of a task handed over raises no work of its own (core/smalltree.ts)
+    const items = (isSmall(tree) ? [] : (opts.items ?? verifyCandidates(tree, undefined, file))).filter((i) => !held.has(i.event));
     const records: Task[] = [];
     const at = now();
     // the sweep's tasks whose facts are all resolved before anyone took them: dropped

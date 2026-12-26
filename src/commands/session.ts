@@ -100,6 +100,7 @@ import { closeCoverage, coverageLine } from "../core/coverage.ts";
 import { fromDevice } from "../core/deviceagent.ts";
 import { idOrder } from "../core/idorder.ts";
 import { assertNotHanded } from "../core/handover.ts";
+import { isSmall, refuseInSmall } from "../core/smalltree.ts";
 
 function written(tree: Tree): string {
   return lines(...tree.written.map((o) => o.summary));
@@ -138,6 +139,8 @@ type Proposal = Omit<Task, "id" | "type" | "created" | "updated" | "notes" | "st
  */
 export function researchProposals(tree: Tree, research: Research): { proposal: Proposal; kind: string }[] {
   const out: { proposal: Proposal; kind: string }[] = [];
+  // the small research of a task handed over raises no work of its own (core/smalltree.ts)
+  if (isSmall(tree)) return out;
   if (!isArchive(tree)) for (const proposal of afterDeathProposals(tree, research)) out.push({ proposal, kind: "after-death" });
   for (const item of frontier(tree, research)) if (item.proposal) out.push({ proposal: { ...item.proposal, origin: "frontier" }, kind: "frontier" });
   for (const proposal of reviewProposals(tree, research)) out.push({ proposal, kind: "review" });
@@ -148,7 +151,7 @@ export function researchProposals(tree: Tree, research: Research): { proposal: P
 /** Create the tasks strom proposes for a research; returns their IDs. */
 export function applyFrontier(tree: Tree, research: Research, opts: { verify?: boolean } = {}): string[] {
   // a direction paused or ended proposes nothing (resumed: what it would, at once)
-  if (research.state !== "active") return [];
+  if (research.state !== "active" || isSmall(tree)) return [];
   // what the person marked no error since, or a date corrected: its task waiting is done first
   settleAfterDeath(tree);
   const ids = researchProposals(tree, research).map(({ proposal, kind }) => create<Task>(tree, "task", { ...proposal, state: "open" }, (id) => `+${id} task "${truncate(proposal.what, 60)}" (${kind})`).id);
@@ -587,6 +590,7 @@ register(
       const r = researchOf(tree, opts.research);
       if (!r) throw new UsageError("which research?", { hint: "strom frontier --research G0001" });
       if (opts.apply) {
+        refuseInSmall(tree, "strom frontier --apply");
         const ids = applyFrontier(tree, r);
         const text = ids.length ? written(tree) : "nothing to add — every frontier person has a task";
         // the tasks of history too (the experiment): strom run's, not said here
@@ -595,6 +599,8 @@ register(
         keepPlacesTask(tree);
         return { text, data: { created: ids } };
       }
+      if (isSmall(tree))
+        return { text: `no tasks are proposed here: the small research of a task handed over (${tree.config.handover!.task}) — what is to be looked into as well: strom task add …`, data: { frontier: [], stories: [] } };
       const items = frontier(tree, r);
       const stories = ctx.settings.stories(tree.config).on ? storyProposals(tree, r) : [];
       const storyLine = stories.length ? `\nstories to write: ${stories.length} (${stories.map((p) => p.subject[0]).join(" ")}) → strom frontier --apply` : undefined;

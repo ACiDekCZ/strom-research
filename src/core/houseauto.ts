@@ -54,6 +54,7 @@ import { FAMILY_CHECK_MINUTES, familyCheckTask, forFamilyCheck, writeFamilyFinds
 import { linkSure } from "./housepeople.ts";
 import { extendWay, historyDoneOf, houseWindowOf, liveHistoryOf, recordWindows, type ExtendDir } from "./housewindow.ts";
 import { idOrder } from "./idorder.ts";
+import { isSmall } from "./smalltree.ts";
 
 /** How many groups of houses raised by themselves are open at once (their municipalities' tasks besides). */
 export const HOUSE_AUTO_OPEN = 3;
@@ -943,7 +944,7 @@ function townTask(tree: Tree, place: Place, tasks: Task[], asked?: string): { ta
  * (HOUSE_GROUP_MAX) and its municipality's skeleton before it. Inside the tree's lock. What it made: T… and A….
  */
 export function raiseHouseTasks(tree: Tree, settings: Settings = new Settings(tree.env, {})): string[] {
-  if (tree.dryRun || actsAsArchive(tree)) return [];
+  if (tree.dryRun || isSmall(tree) || actsAsArchive(tree)) return [];
   // the houses not found before get their task by hand (spec 145 T31 Z3), whatever the setting houses says: it waits
   // for the person alone, no agent's work
   const hand = raiseLocateHand(tree);

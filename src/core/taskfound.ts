@@ -227,6 +227,24 @@ function handedFrom(id: string, task: string, known: KnownTree[]): KnownTree | u
   });
 }
 
+/**
+ * The research a package was opened into before, on this computer; none: it was not. A package handed over from a
+ * research of this computer is refused.
+ */
+export function openedBefore(pack: OpenedPack, known: KnownTree[]): KnownTree | undefined {
+  const m = pack.manifest;
+  const was = researchOf(m.handover.id, known);
+  if (was) return was;
+  const own = handedFrom(m.handover.id, m.task, known);
+  if (own)
+    throw new UsageError(`${m.task} is of this very research (${own.name}): it was handed over from here — nothing was opened`, {
+      hint: `its result comes back into it; to go on with it here: strom task hand ${m.task} --back`,
+      code: "taskpack.own",
+      params: { task: m.task, name: own.name },
+    });
+  return undefined;
+}
+
 /** What is kept of the package in the research: nothing that proves a result, only what the way back and the brief need. */
 function handoverKept(pack: OpenedPack): FoundHandover {
   const m = pack.manifest;
@@ -240,6 +258,7 @@ function handoverKept(pack: OpenedPack): FoundHandover {
     stubs: m.stubs, hidden: m.hidden,
     ...(Object.keys(sent).length ? { sent } : {}),
     ...(pack.leftOut.length ? { leftOut: pack.leftOut } : {}),
+    ...(pack.task.answers?.length ? { answers: pack.task.answers.length } : {}),
   };
 }
 
@@ -270,15 +289,8 @@ export function foundTask(pack: OpenedPack, o: FoundOptions): FoundTask {
     clearHalfFound(env, known);
     const done = (root: string, name: string, more: Partial<FoundTask> = {}): FoundTask =>
       ({ root, name, task: m.task, already: false, images: 0, imagesHad: 0, notes: 0, leftOut: pack.leftOut, ...more });
-    const was = researchOf(id, known);
+    const was = openedBefore(pack, known);
     if (was) return done(was.root, was.name, { already: true });
-    const own = handedFrom(id, m.task, known);
-    if (own)
-      throw new UsageError(`${m.task} is of this very research (${own.name}): it was handed over from here — nothing was opened`, {
-        hint: `its result comes back into it; to go on with it here: strom task hand ${m.task} --back`,
-        code: "taskpack.own",
-        params: { task: m.task, name: own.name },
-      });
     const token = handoverToken(env, id);
     if (token !== undefined && token !== m.handover.token) throw badPack(TASK_PACK_MANIFEST, `${TASK_PACK_MANIFEST}: not the hand-over that was opened here before`);
 

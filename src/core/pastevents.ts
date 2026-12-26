@@ -57,6 +57,7 @@ import {
 } from "./placehistory.ts";
 import { adoptPlaces } from "./placeadopt.ts";
 import { idOrder } from "./idorder.ts";
+import { isSmall } from "./smalltree.ts";
 
 /** The task of a tree that maps its places to regions (core/queue: level enrich, one a tree). */
 export const HISTORY_PLACES_ORIGIN = "history:places";
@@ -3195,7 +3196,7 @@ export function historyHeld(tree: Tree, shared: string | undefined, settings: Se
  */
 export function raiseHistoryTasks(tree: Tree, shared: string | undefined, settings: Settings = new Settings(tree.env, {})): string[] {
   // no kind of events looked for (history.kinds none): no task of history arises
-  if (tree.dryRun || !shared || !historyOn(tree, settings) || actsAsArchive(tree) || !treeKinds(tree, settings).length) return [];
+  if (tree.dryRun || !shared || isSmall(tree) || !historyOn(tree, settings) || actsAsArchive(tree) || !treeKinds(tree, settings).length) return [];
   return tree.withTreeLock(() => {
     const lang = tree.lang;
     const tasks = tree.list<Task>("task").filter(forHistory);

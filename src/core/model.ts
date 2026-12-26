@@ -1220,6 +1220,10 @@ export interface Task extends BaseRecord {
 export const INSTRUCTION_ORIGIN = "instruction";
 /** The origin of a task of a list after the person's request, `list:<the list's id>` (spec 190, core/applists.ts). */
 export const LIST_ORIGIN = "list:";
+/** The origin of the task of a run of strom task review: `reconsider:<its id>` (spec 194, core/taskreview.ts). */
+export const REVIEW_RUN_ORIGIN = "reconsider:";
+/** The origin of a task recording a baptism a decision rests on (spec 194 K5.3, core/hypolinks.ts): one open per child and source. */
+export const HYPOTHESIS_BAPTISM_ORIGIN = "hypothesis:baptism";
 /** The origin of a task finding people and houses on photos of the material (spec 188). */
 export const REGIONS_ORIGIN = "regions";
 
@@ -2325,11 +2329,12 @@ export interface TreeConfig {
    * The small research of a task handed over (core/taskfound.ts): the hand-over's number, its task, for whom it is and
    * whether the living are protected in it, the hash of the records it came with, what its sender reads back; who in it
    * is only a name (stubs) and who stands for a living person (hidden). `sent`: the hash of a record as it was sent,
-   * for those this strom took in another shape; `leftOut`: what it did not take. Never the word that proves a result.
+   * for those this strom took in another shape; `leftOut`: what it did not take; `answers`: how many of the task's answers
+   * came with it (the first ones: whoever handed it over got them, not the person here). Never the word that proves a result.
    */
   handover?: {
     id: string; task: string; for: "person" | "own"; protected: boolean; pack: string; accepts: { format: [number, number]; schema: number };
-    stubs: string[]; hidden: string[]; sent?: Record<string, string>; leftOut?: string[];
+    stubs: string[]; hidden: string[]; sent?: Record<string, string>; leftOut?: string[]; answers?: number;
   };
   /** What a newer strom did once in this research (core/hypolinks.ts: "hypothesis-links"); an older one keeps it. */
   settled?: string[];

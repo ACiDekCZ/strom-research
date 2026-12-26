@@ -27,6 +27,7 @@ import { opsLogsOf } from "./opslog.ts";
 import { ownerOf, proposeFact, researchChangedFact, verdictOf } from "./origin.ts";
 import { settleProposals } from "./proposalsettle.ts";
 import { idOrder } from "./idorder.ts";
+import { isSmall } from "./smalltree.ts";
 
 export const PLACES_IDENTIFY_ORIGIN = "places:identify";
 export const PLACE_QUEUE_FILE = "quality/places.json";
@@ -1456,7 +1457,7 @@ export function convertHistoryUnlocated(tree: Tree, entries: Record<string, { st
  * the open one done when the queue is empty. Returns the task made, if any.
  */
 export function raisePlacesTask(tree: Tree, archive: boolean): string | undefined {
-  if (tree.dryRun || archive) return undefined;
+  if (tree.dryRun || archive || isSmall(tree)) return undefined;
   return tree.withTreeLock(() => {
     // what an earlier version left in the queue of places dealt with already: out first, so the count is right
     settleQueue(tree);
@@ -1793,7 +1794,7 @@ export function placesSessionCounts(tree: Tree, sessionId: string): string {
  * queue. Never in an archive or a dry run.
  */
 export function keepPlacesTask(tree: Tree): string | undefined {
-  if (tree.dryRun || actsAsArchive(tree)) return undefined;
+  if (tree.dryRun || isSmall(tree) || actsAsArchive(tree)) return undefined;
   tree.withTreeLock(() => convertHistoryUnlocated(tree, readPlaces(tree)));
   tree.withTreeLock(() => repairPlaces(tree));
   return raisePlacesTask(tree, false);

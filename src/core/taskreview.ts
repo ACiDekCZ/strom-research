@@ -13,7 +13,7 @@
 import crypto from "node:crypto";
 import { Tree, now, typeOfId } from "./tree.ts";
 import type { AnyRecord, Conflict, Event, Family, Hypothesis, Person, RecordSet, Search, Source, Task } from "./model.ts";
-import { INSTRUCTION_ORIGIN } from "./model.ts";
+import { INSTRUCTION_ORIGIN, REVIEW_RUN_ORIGIN } from "./model.ts";
 import { aboutPeople, hypothesisPeople, namesId } from "./directions.ts";
 import { familiesAsChild, familiesAsPartner } from "./people.ts";
 import { isArchive } from "./mode.ts";
@@ -27,6 +27,7 @@ import { actsAsArchive } from "./state.ts";
 import { idOrder } from "./idorder.ts";
 import { isEditConflict } from "./conflicts.ts";
 import { isHanded } from "./handover.ts";
+import { isSmall } from "./smalltree.ts";
 
 /** What changed (the bridge's ReviewChange.kind). `line` is known to the app, never given (Q6: a line restored only reorders). */
 export const REVIEW_KINDS = ["hypothesis", "conflict", "merge", "detach", "duplicate", "proven", "searched", "line"] as const;
@@ -981,8 +982,7 @@ export function openLikeDone(tree: Tree, t: Task): Task[] {
 // ---------------------------------------------------------------------------------------------------------------
 // the agent's run over the marked tasks (strom task review, POST /review/run; before strom run by itself, Q3)
 
-/** The origin of the task of a run of strom task review: reconsider:<its id>. */
-export const REVIEW_RUN_ORIGIN = "reconsider:";
+export { REVIEW_RUN_ORIGIN };
 /** At most so many marked tasks one run looks at (the rest: the next run). */
 export const RUN_TASKS_MAX = 60;
 
@@ -1097,6 +1097,8 @@ const changedAt = (t: Task): string => t.review!.changes.at(-1)?.at ?? t.review!
  */
 function dueForRun(tree: Tree, marked: Task[]): Task[] {
   const runs = runTasks(tree);
+  // the small research of a task handed over: no run raised by itself — the person decides them, or starts one
+  if (isSmall(tree)) return [];
   const todo = unproposed(marked);
   if (!agentDecides(tree)) return todo.filter((t) => !runs[0] || changedAt(t) > runs[0].created);
   return todo.filter((t) => {

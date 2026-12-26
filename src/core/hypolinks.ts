@@ -9,6 +9,7 @@
 
 import path from "node:path";
 import type { ChildLink, Family, Hypothesis, HypothesisPrevious, HypothesisVariant, HypothesisWrote, Person, Source, Task, VariantLink } from "./model.ts";
+import { HYPOTHESIS_BAPTISM_ORIGIN } from "./model.ts";
 import { UsageError } from "./errors.ts";
 import { create, normId, update } from "./records.ts";
 import { birthEvent, closesCircle, familiesAsChild, familiesAsPartner, isBirthFamily } from "./people.ts";
@@ -20,6 +21,7 @@ import { readJson } from "./json.ts";
 import { writableUnasked } from "./integrity.ts";
 import { now, TREE_FILE, typeOfId, VERSION, type Tree } from "./tree.ts";
 import { addChild, addFamily } from "./actions.ts";
+import { isSmall } from "./smalltree.ts";
 
 /**
  * A variant whose link the tree records already: it gets none (nothing uncertain to show — strom hypothesis show marks
@@ -500,7 +502,7 @@ const shortText = (t: string, n: number) => ([...t].length > n ? `${[...t].slice
  * changed outside strom (next time); never in a dry run. A failure on the way leaves nothing written.
  */
 export function settleHypothesisLinks(tree: Tree): SettledLinks | undefined {
-  if (tree.dryRun) return undefined;
+  if (tree.dryRun || isSmall(tree)) return undefined;
   if (tree.config.settled?.includes(HYPOTHESIS_LINKS_SETTLED)) return undefined;
   if (!olderHypotheses(tree).some((h) => h.variants.some((v) => toLink(tree, h, v)))) return undefined;
   if (!quiet(tree)) return undefined;
@@ -600,7 +602,7 @@ function behind(tree: Tree): Task[] {
  * strom, a dry run. The raised task IDs, else undefined.
  */
 export function raiseHypothesisLinkTasks(tree: Tree): string[] | undefined {
-  if (tree.dryRun) return undefined;
+  if (tree.dryRun || isSmall(tree)) return undefined;
   if (tree.config.settled?.includes(HYPOTHESIS_LINKS_FIRST)) return undefined;
   if (!behind(tree).length) return undefined;
   if (!quiet(tree)) return undefined;
@@ -1119,8 +1121,7 @@ export function moveByDecision(tree: Tree, h: Hypothesis, ask: { person: string;
   });
 }
 
-/** Where the tasks to record a baptism a decision rests on come from (spec 194 K5.3): one open per child and source. */
-export const HYPOTHESIS_BAPTISM_ORIGIN = "hypothesis:baptism";
+export { HYPOTHESIS_BAPTISM_ORIGIN };
 const BAPTISM_EVENTS = ["BIRT", "CHR", "BAPM"];
 const OPEN_TASK = ["open", "doing", "waiting", "parked"];
 

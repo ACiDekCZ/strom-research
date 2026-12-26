@@ -28,6 +28,7 @@ import { closedSuggestions, closeSuggestion, suggestKey, suggestNow, SuggestNone
 import { headOf } from "../core/stamp.ts";
 import { humanDay } from "../cli/human.ts";
 import { idOrder } from "../core/idorder.ts";
+import { refuseInSmall } from "../core/smalltree.ts";
 
 function int(v: unknown, name: string): number | undefined {
   if (v === undefined) return undefined;
@@ -618,6 +619,7 @@ register({
     const tree = ctx.tree();
     // its tasks are the agent's work: refused where nobody researches, before anything is asked or written
     refuseInArchive(tree, "strom review", detectAgent(ctx.env) ?? ctx.settings.agent(tree.config).value);
+    refuseInSmall(tree, "strom review");
     const unproven = !!opts.unproven;
     if (unproven && args.length) throw new UsageError("--unproven reviews the people without a record — no person with it", { hint: "strom review --unproven · or strom review <person>" });
     if (!unproven && !args.length) throw new UsageError("whom? a person, several, or --unproven", { hint: "strom review P0001 · strom review P0001 P0002 · strom review --unproven" });

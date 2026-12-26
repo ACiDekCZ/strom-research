@@ -18,6 +18,7 @@ import { syncAgentFiles } from "../agents/files.ts";
 import { setupWizard } from "../cli/wizard.ts";
 import { isAgent } from "../core/which.ts";
 import { ensureShared } from "./setup.ts";
+import { taskPackAt, unpackTask } from "./taskunpack.ts";
 import { stillHere, stillHereSaid } from "./trees.ts";
 
 /** Where a package goes unless named: the desktop (else the home), the tree's name and the day, a free name. */
@@ -148,14 +149,18 @@ register({
   async run(ctx, { args }) {
     const lang = ctx.uiLang();
     const src = ctx.resolvePath(args[0]!);
+    // one task handed over (spec 201), not a whole research
+    const task = taskPackAt(src);
+    const person = task ? "ui.unpack.task.person" : "ui.unpack.person";
     // the English an agent (and a program) goes by; a person (a script, a launcher) reads it in their language
-    if (!ctx.interactive) throw new NeedsConsentError([{ key: "unpack", kind: "consent", question: ui("en", "ui.unpack.person"), set: `strom unpack "${src}"` }], ui(lang, "ui.unpack.person"));
+    if (!ctx.interactive) throw new NeedsConsentError([{ key: "unpack", kind: "consent", question: ui("en", person), set: `strom unpack "${src}"` }], ui(lang, person));
     // someone new to strom (a launcher of the package installed it just now): the setup wizard first
     if (!ctx.settings.home() && !isAgent(ctx.env)) {
       await setupWizard(ctx);
       ctx.settings.reload();
     }
     await ctx.requireHome();
+    if (task) return unpackTask(ctx, task);
     const treesDir = ctx.settings.trees()!.value;
     const shared = ctx.settings.shared()!.value;
     const pack = findPack(src);

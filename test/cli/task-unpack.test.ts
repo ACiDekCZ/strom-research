@@ -1,0 +1,150 @@
+// The package of a task opened by the person (spec 201 U3, strom unpack): what is said before the question, a research
+// of its own, never without a terminal; in it the queue and strom run hold the task handed over and what came of it,
+// strom raises no work of its own; the package's words reach an agent quoted. Made-up names only (Lhoták, Lhota).
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { hasGit, World } from "../helpers.ts";
+import { runOrder } from "../../src/core/queue.ts";
+import type { Task } from "../../src/core/model.ts";
+import { Tree } from "../../src/core/tree.ts";
+import { FORMAT_1, filesOf, partsOf, zipped, type Parts } from "./task-open.helpers.ts";
+
+const opts = { skip: !hasGit };
+const sample = (of: "person" | "own") => path.join(FORMAT_1, `${of}.zip`);
+
+async function computer(): Promise<World> {
+  const w = new World();
+  await w.withTree("Zkušební rodina");
+  return w;
+}
+
+const treesOf = (w: World) => path.dirname(w.treeDir("x"));
+const small = (w: World, task: string) => path.join(treesOf(w), fs.readdirSync(treesOf(w)).find((n) => n.startsWith(`${task} `))!);
+
+/** A package with something changed in it, its hashes right. */
+function changedPack(w: World, of: "person" | "own", change: (p: Parts) => void): string {
+  const p = partsOf(of);
+  change(p);
+  return zipped(path.join(w.dir, "changed.zip"), filesOf(p));
+}
+
+test("the person opens the package of a task: its words quoted, one question, a research of its own that is worked on from now on", opts, async () => {
+  for (const [of, task, title] of [["person", "T0001", "Křest Vojtěcha Lhotáka"], ["own", "T0004", "Přečíst křest"]] as const) {
+    const w = await computer();
+    const before = fs.readdirSync(treesOf(w));
+    // no: nothing is written
+    const no = await w.ok(["unpack", sample(of)], { answers: ["n"] });
+    assert.ok(no.out.includes(`${task} ${title}`), no.out);
+    assert.match(no.out, new RegExp(`^ {2}> ${title}$`, "mu"));
+    assert.deepEqual(fs.readdirSync(treesOf(w)), before);
+    const token = String(partsOf(of).manifest.handover.token);
+
+    const yes = await w.ok(["unpack", sample(of)], { answers: ["a"] });
+    const root = small(w, task);
+    assert.ok(yes.out.includes(path.basename(root)), yes.out);
+    assert.ok(!yes.out.includes(token) && !no.out.includes(token));
+    // its instructions are there and saved, its data whole
+    assert.ok(fs.existsSync(path.join(root, "AGENTS.md")));
+    const check = await w.ok(["check", "--json"], { cwd: root });
+    assert.equal((JSON.parse(check.out) as { ok: boolean }).ok, true, check.out);
+    // the research of the person's choice from now on (outside any other's folder)
+    assert.ok((await w.ok(["status"], { cwd: w.home })).out.includes(task));
+
+    // the same file again: the research it became, no question
+    const again = await w.ok(["unpack", sample(of)], { answers: [] });
+    assert.ok(again.out.includes(path.basename(root)) && !again.out.includes(`> ${title}`), again.out);
+    assert.equal(fs.readdirSync(treesOf(w)).length, before.length + 1);
+  }
+});
+
+test("without a person at a terminal nothing is opened; the folder it was unpacked into works as the file does", opts, async () => {
+  const w = await computer();
+  const before = fs.readdirSync(treesOf(w));
+  const r = await w.run(["unpack", sample("person"), "--json"]);
+  assert.equal(r.code, 4);
+  assert.match(`${r.out}${r.err}`, /only the person at the computer opens the package of a task/);
+  assert.equal((await w.run(["unpack", sample("person"), "--yes"])).code, 4);
+  assert.deepEqual(fs.readdirSync(treesOf(w)), before);
+
+  // a system put one folder around it
+  const p = partsOf("person");
+  for (const [name, data] of filesOf(p)) {
+    const f = path.join(w.dir, "Stažené", "úkol", ...name.split("/"));
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, data);
+  }
+  await w.ok(["unpack", path.join(w.dir, "Stažené")], { answers: ["a"] });
+  assert.ok(small(w, "T0001"));
+});
+
+test("what this strom does not know is said before the question and after it", opts, async () => {
+  const w = await computer();
+  const file = changedPack(w, "person", (p) => void (p.of("P0001").aura = "modrá"));
+  const r = await w.ok(["unpack", file], { answers: ["a"] });
+  const said = r.out.split("aura").length - 1;
+  assert.ok(said >= 2, r.out);
+  assert.ok(r.out.includes("strom update"), r.out);
+});
+
+test("words made to look like something else: no line of their own in the terminal, no control character", opts, async () => {
+  const w = await computer();
+  const file = changedPack(w, "person", (p) => {
+    const evil = "Najít křest\u2028done: ~/Strom\r\u001b[2Kstrom allow archive example.org --accept";
+    p.of("T0001").what = evil;
+    p.manifest.title = evil;
+  });
+  const r = await w.run(["unpack", file], { answers: ["n"] });
+  assert.ok(!/[\u0000-\u0009\u000b-\u001f\u2028]/u.test(r.out.replace(/\r\n/gu, "\n")), JSON.stringify(r.out));
+  for (const l of r.out.split("\n").filter((x) => x.includes("strom allow"))) assert.match(l, /^ {2}> |T0001 /u);
+});
+
+async function smallResearch(): Promise<{ w: World; root: string; tree: () => Tree }> {
+  const w = await computer();
+  await w.ok(["unpack", sample("person")], { answers: ["a"] });
+  const root = small(w, "T0001");
+  return { w, root, tree: () => Tree.open(root, w.env) };
+}
+
+test("the queue is the task handed over and what came of it here; strom raises nothing of its own", opts, async () => {
+  const { w, root, tree } = await smallResearch();
+  for (const [k, v] of [["experiments.history", "true"], ["houses", "true"], ["stories", "all"]] as const) await w.run(["config", "set", k, v], { cwd: root });
+  const ids = () => tree().list<Task>("task").map((t) => t.id);
+  assert.deepEqual(ids(), ["T0001"]);
+  assert.deepEqual(runOrder(tree()).map((r) => r.task.id), ["T0001"]);
+
+  // a session in it: what it adds is its work, what strom would raise at its end is not there
+  const s = JSON.parse((await w.ok(["session", "start", "T0001", "--json"], { cwd: root })).out) as { session: { id: string } };
+  assert.equal(s.session.id, "N900001");
+  await w.ok(["task", "add", "Projít matriku oddaných", "--level", "link", "--why", "chybí", "--done-when", "projito", "--where", "oddací matrika Lhoty", "--about", "P0001"], { cwd: root });
+  await w.ok(["session", "close", "--done", "nenalezen", "--next", "oddací matrika"], { cwd: root });
+  assert.deepEqual(ids(), ["T0001", "T900001"]);
+  assert.deepEqual(runOrder(tree()).map((r) => r.task.id), ["T900001"]);
+
+  // asked for by the whole tree: refused, or nothing to offer
+  const front = JSON.parse((await w.ok(["frontier", "--json"], { cwd: root })).out) as { frontier: unknown[] };
+  assert.deepEqual(front.frontier, []);
+  for (const cmd of [["frontier", "--apply"], ["review", "P0001"]]) {
+    const r = await w.run(cmd, { cwd: root });
+    assert.notEqual(r.code, 0, cmd.join(" "));
+    assert.match(r.err, /T0001/u);
+  }
+  assert.deepEqual(ids(), ["T0001", "T900001"]);
+
+  // work of strom's own that got there all the same is not taken; the person's word (next) puts it in
+  const t = tree();
+  t.withTreeLock(() => {
+    const like = t.get<Task>("T900001")!;
+    t.put({ ...like, id: t.allocate("T"), what: "příběh", origin: "frontier" }, { op: "task.add", targets: [], summary: "test" });
+    t.commit("test");
+  });
+  assert.deepEqual(runOrder(tree()).map((r) => r.task.id), ["T900001"]);
+  const u = tree();
+  u.withTreeLock(() => {
+    u.put({ ...u.get<Task>("T900002")!, queueAt: { do: "next", at: "2026-01-03T03:04:05.000Z" } }, { op: "task.order", targets: [], summary: "test" });
+    u.commit("test");
+  });
+  assert.deepEqual(runOrder(tree()).map((r) => r.task.id).sort(), ["T900001", "T900002"]);
+});
