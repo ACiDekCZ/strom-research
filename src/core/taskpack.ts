@@ -1,0 +1,302 @@
+// The package of a task handed over (spec 201 U2b, K1.3, K1.4, K3.7): one ZIP file with the records its work needs
+// (core/taskcut.ts), their images and two words on what it is. What it says before it is written is packTask, the file
+// itself writeTaskPack: written under another name beside it, renamed when whole, then the task handed over — any
+// failure on the way leaves neither the file nor the state.
+//
+//   strom-task.json      the manifest (TaskPackManifest)
+//   records.json         the records in the canonical form, each once, by type and number: the same research gives the
+//                        same bytes
+//   media/<sha256>.<ext> the images and the materials, by their content — never the name they had
+//   texts/<path>         the person's own computer alone: the notes kept beside its sources (their path under notes/)
+//   README.txt           what it is and how it is opened
+//
+// Never in it: the seal's key, logins, leaves given to archives, settings, the history, the log of operations, a path of
+// the disk, the research's name or ID, whom it goes to or from.
+//
+// THE VERSIONS (K3.7) — three numbers, never mixed:
+//   format  the shape of this file (what stands above and the manifest)
+//   schema  the shape of the records (SCHEMA_VERSION; its migrations are core/migrate.ts)
+//   strom   for a person to read; nothing is decided by it
+// What raises which:
+//   - a new optional field of the manifest, a new kind of file a reader may leave out: nothing. An older reader says what
+//     it left out.
+//   - a field or a file without which an older reader would understand the package WRONG, a changed meaning, one gone:
+//     format AND minFormat, both to the new number.
+//   - a change an older reader still reads rightly, only poorer: format alone; minFormat stays.
+//   - a new kind of package (a whole line, an encrypted one): its word in `needs`. A reader that does not know a word of
+//     `needs` refuses the package and names strom update, so one of a later strom is never opened as something else.
+//   - `accepts` says what the one who handed it over reads back: the result is written in the newest format both know.
+// Every format once released is read for ever. test/fixtures/task-pack/format-<n>/ holds a package of each, never made
+// anew after its release; test/cli/task-pack.test.ts fails when what is written has another shape under the same number.
+
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import zlib from "node:zlib";
+import type { AnyRecord, Input, Source, Task } from "./model.ts";
+import { SCHEMA_VERSION } from "./model.ts";
+import { StromError, UsageError } from "./errors.ts";
+import { assertHandable, handTask } from "./handover.ts";
+import { ownText, type Audience } from "./handfields.ts";
+import { headImages } from "./readings.ts";
+import { idOrder } from "./idorder.ts";
+import { readFileRetrying, removeRetrying, renameRetrying, stringifyCanonical } from "./json.ts";
+import { cutTask, type CutFile, type TaskCut } from "./taskcut.ts";
+import { leftovers, sentences, textsOf, type Leftovers, type OutText } from "./tasktexts.ts";
+import { VERSION, type Tree } from "./tree.ts";
+import { ZipWriter } from "./zip.ts";
+
+export const TASK_PACK_KIND = "strom-task-pack";
+export const TASK_PACK_MANIFEST = "strom-task.json";
+export const TASK_PACK_RECORDS = "records.json";
+export const TASK_PACK_README = "README.txt";
+/** The format written, and the oldest reader that understands it (above: what raises which). */
+export const TASK_PACK_FORMAT = 1;
+export const TASK_PACK_MIN_FORMAT = 1;
+/** The formats of a result this strom reads back: the oldest and the newest. */
+export const TASK_RESULT_FORMATS: readonly [number, number] = [1, 1];
+/** Records made there are numbered from here: never a number of the research it came from. */
+export const TASK_PACK_IDS_FROM = 900_001;
+
+const MB = 1024 * 1024;
+/** The most a package holds; a reader refuses more before it unpacks anything. */
+export const TASK_PACK_LIMITS = { manifest: MB, records: 50 * MB, count: 5000, images: 2000, image: 100 * MB, total: 1024 * MB, files: 2500, name: 200 } as const;
+
+export interface TaskPackManifest {
+  kind: typeof TASK_PACK_KIND;
+  format: number;
+  minFormat: number;
+  /** What a reader has to know to read it; a word it does not know: refused. */
+  needs: string[];
+  /** What the one who handed it over reads back. */
+  accepts: { format: [number, number]; schema: number };
+  /** The schema of the records. */
+  schema: number;
+  strom: string;
+  created: string;
+  lang: string;
+  /** Its number, the word that proves a result is of it, for whom it is, whether the living are protected in it. */
+  handover: { id: string; token: string; for: "person" | "own"; protected: boolean };
+  task: string;
+  title: string;
+  ids: { from: number };
+  /** People of whom only the name goes, and the living of whom nothing does. */
+  stubs: string[];
+  hidden: string[];
+  records: { count: number; sha256: string };
+  media: { id: string; file: string; sha256: string; bytes: number; mime: string }[];
+  /** The notes under texts/; the person's own computer alone. */
+  texts?: string[];
+}
+
+export interface PackOptions {
+  audience: Audience;
+  with?: readonly string[];
+  without?: readonly string[];
+  shared?: string;
+  cut?: TaskCut;
+}
+
+/** What would go, before anything is written: the preview shows it, writeTaskPack writes it. */
+export interface TaskPack {
+  audience: Audience;
+  cut: TaskCut;
+  /** The bytes of records.json. */
+  records: string;
+  /** The notes of the person's own computer, their path under notes/. */
+  notes: { name: string; text: string }[];
+  /** Every text of the records that goes out. */
+  texts: OutText[];
+  /** Where a living person may still be named (for another person). */
+  names: Leftovers;
+  /** About how big the file is. */
+  bytes: number;
+  /** What it has too much of (the limits above); none: it can be written. */
+  over?: { what: keyof typeof TASK_PACK_LIMITS; is: number; max: number };
+}
+
+const sha256 = (data: string | Buffer): string => crypto.createHash("sha256").update(data).digest("hex");
+const EXT = /^\.[a-z0-9]{1,5}$/u;
+const mediaName = (f: Pick<CutFile, "sha" | "ext">): string => `media/${f.sha}${EXT.test(f.ext) ? f.ext : ""}`;
+
+/** What of the research goes with a task, as it goes: read only. */
+export function packTask(tree: Tree, taskId: string, o: PackOptions): TaskPack {
+  const cut = o.cut ?? cutTask(tree, taskId, o);
+  // a material registered before strom kept the hash of its content: known by it from here on
+  for (const f of cut.files) {
+    if (f.sha) continue;
+    f.sha = sha256(readFileRetrying(f.file));
+    const r = cut.records.find((x) => x.id === f.id) as Input | undefined;
+    if (r) Object.assign(r, { sha: f.sha, file: `media:media/${f.sha.slice(0, 2)}/${f.sha.slice(2, 4)}/${f.sha}${EXT.test(f.ext) ? f.ext : ""}` });
+  }
+  const records = stringifyCanonical(cut.records);
+  const texts = textsOf(cut.records);
+  const notes = o.audience === "own" ? notesOf(tree, cut) : [];
+  const files = new Map(cut.files.map((f) => [mediaName(f), f]));
+  const recordBytes = Buffer.byteLength(records);
+  const noteBytes = notes.reduce((n, t) => n + Buffer.byteLength(t.text), 0);
+  const mediaBytes = [...files.values()].reduce((n, f) => n + f.bytes, 0);
+  const biggest = cut.files.reduce((n, f) => Math.max(n, f.bytes), 0);
+  const is: [keyof typeof TASK_PACK_LIMITS, number][] = [
+    ["count", cut.records.length], ["records", recordBytes], ["images", files.size], ["image", biggest], ["files", files.size + notes.length + 3],
+    ["total", mediaBytes + recordBytes + noteBytes + TASK_PACK_LIMITS.manifest],
+  ];
+  const over = is.find(([what, n]) => n > TASK_PACK_LIMITS[what]);
+  return {
+    audience: o.audience, cut, records, notes, texts,
+    names: o.audience === "other" ? leftovers(tree, texts, cut.living) : { names: [], surnames: [], phones: [] },
+    bytes: mediaBytes + zlib.deflateRawSync(records).length + noteBytes,
+    ...(over ? { over: { what: over[0], is: over[1], max: TASK_PACK_LIMITS[over[0]] } } : {}),
+  };
+}
+
+/** The texts a person reads through before they go. */
+export const textsToRead = (p: TaskPack): OutText[] => sentences(p.texts);
+
+/** The images and materials that weigh the most, heaviest first. */
+export const heaviest = (p: TaskPack, n = 5): CutFile[] => [...p.cut.files].sort((a, b) => b.bytes - a.bytes || idOrder(a.id, b.id)).slice(0, n);
+
+const NOTE = /\.(?:md|txt)$/iu;
+const NOTE_MAX = MB;
+const NUMBERS = /(?<![\p{L}\p{M}\p{N}])[ST]\d{4,}(?![\p{L}\p{M}\p{N}])/gu;
+
+/**
+ * The notes kept beside the records that belong to what goes: a reader's report of an image that goes along, and a note
+ * that names the task or one of its sources. Without what is of this computer.
+ */
+function notesOf(tree: Tree, cut: TaskCut): { name: string; text: string }[] {
+  const root = path.join(tree.root, "notes");
+  const images = new Set(cut.files.map((f) => f.id));
+  const named = new Set([cut.task.id, ...cut.records.filter((r): r is Source => r.type === "source").map((r) => r.id)]);
+  const out: { name: string; text: string }[] = [];
+  const walk = (rel: string): void => {
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(path.join(root, ...rel.split("/").filter(Boolean)), { withFileTypes: true });
+    } catch {
+      return; // no notes kept
+    }
+    for (const e of entries.sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const at = rel ? `${rel}/${e.name}` : e.name;
+      if (e.name.startsWith(".")) continue;
+      // the lists of the research are not its sources'
+      if (e.isDirectory()) at !== "lists" && walk(at);
+      else if (e.isFile() && NOTE.test(e.name) && at.length <= TASK_PACK_LIMITS.name - 6) {
+        const file = path.join(root, ...at.split("/"));
+        if (fs.statSync(file).size > NOTE_MAX) continue;
+        const text = readFileRetrying(file).toString("utf8");
+        const its = at.startsWith("readings/") ? headImages(text.split(/^##\s/mu)[0]!).some((i) => images.has(i.id)) : (text.match(NUMBERS) ?? []).some((id) => named.has(id));
+        // one end of line, whatever a program of Windows wrote: the same note gives the same bytes
+        if (its) out.push({ name: at.normalize("NFC"), text: ownText(text.replace(/\r\n?/gu, "\n"), cut.living) });
+      }
+    }
+  };
+  walk("");
+  return out;
+}
+
+/** Every entry of the same package has the same time: when it was made is said by its manifest alone. */
+const ENTRY_TIME = { mtime: new Date(2020, 0, 1), mode: 0o644 };
+
+export interface WriteOptions {
+  to: string;
+  /** What README.txt says. */
+  readme: string;
+  /** The commit of the hand-over (cli/commit.ts); it throws: neither the file nor the state stays. */
+  commit: () => void;
+}
+
+/**
+ * Write the package and hand the task over, as one: `out` must not be there. The caller holds what a failure takes
+ * back of the records (a writing command is a transaction); the file is taken back here.
+ */
+export function writeTaskPack(tree: Tree, p: TaskPack, out: string, o: WriteOptions): { file: string; bytes: number; manifest: TaskPackManifest; task: Task } {
+  return tree.withTreeLock(() => {
+    const { cut } = p;
+    const was = tree.get<Task>(cut.task.id)!;
+    assertHandable(was);
+    if (p.over) throw overError(p);
+    if (fs.existsSync(out)) throw fileThere(out);
+    const id = crypto.randomUUID();
+    const token = crypto.randomBytes(32).toString("base64url");
+    const recordsSha = sha256(p.records);
+    const media = cut.files.map((f) => ({ id: f.id, file: mediaName(f), sha256: f.sha, bytes: f.bytes, mime: f.mime }));
+    const manifest: TaskPackManifest = {
+      kind: TASK_PACK_KIND, format: TASK_PACK_FORMAT, minFormat: TASK_PACK_MIN_FORMAT, needs: [],
+      accepts: { format: [...TASK_RESULT_FORMATS], schema: SCHEMA_VERSION },
+      schema: SCHEMA_VERSION, strom: VERSION, created: new Date().toISOString(), lang: tree.lang,
+      handover: { id, token, for: p.audience === "own" ? "own" : "person", protected: p.audience === "other" },
+      task: cut.task.id, title: cut.task.what,
+      ids: { from: TASK_PACK_IDS_FROM },
+      stubs: cut.stubs, hidden: cut.hidden,
+      records: { count: cut.records.length, sha256: recordsSha },
+      media,
+      ...(p.notes.length ? { texts: p.notes.map((n) => `texts/${n.name}`) } : {}),
+    };
+    // beside it, under another name: a half of it is never taken for a package
+    const part = path.join(path.dirname(out), `.${crypto.randomBytes(6).toString("hex")}.strom-part`);
+    const zip = new ZipWriter(part);
+    try {
+      const text = (name: string, s: string) => zip.add(name, Buffer.from(s, "utf8"), ENTRY_TIME);
+      // CRLF: Notepad of an older Windows shows it right too
+      text(TASK_PACK_README, o.readme.replace(/\r?\n/gu, "\r\n"));
+      text(TASK_PACK_MANIFEST, stringifyCanonical(manifest));
+      text(TASK_PACK_RECORDS, p.records);
+      for (const n of p.notes) text(`texts/${n.name}`, n.text);
+      const done = new Set<string>();
+      for (const f of cut.files) {
+        const name = mediaName(f);
+        if (done.has(name)) continue;
+        done.add(name);
+        const data = readFileRetrying(f.file);
+        // another file under its name, or one a disk damaged, never goes out as the image it is not
+        if (sha256(data) !== f.sha || data.length !== f.bytes)
+          throw new StromError(`${f.id} on the disk is not the image its record says`, {
+            hint: `leave it here: --without ${f.id} — what is wrong with it: strom check`,
+            code: "task.hand-image",
+            params: { task: was.id, id: f.id },
+          });
+        zip.add(name, data, ENTRY_TIME);
+      }
+      zip.close();
+      if (fs.existsSync(out)) throw fileThere(out);
+      renameRetrying(part, out);
+    } catch (e) {
+      zip.abort();
+      throw e;
+    }
+    try {
+      const task = handTask(tree, was.id, {
+        to: o.to, ...(p.audience === "own" ? { own: true } : {}), id,
+        sent: Object.fromEntries(cut.records.filter((r: AnyRecord) => r.type === "person").map((r) => [r.id, sha256(stringifyCanonical(r))])),
+        schema: SCHEMA_VERSION, pack: recordsSha, hidden: cut.hidden, token: sha256(token),
+      });
+      o.commit();
+      return { file: out, bytes: fs.statSync(out).size, manifest, task };
+    } catch (e) {
+      try {
+        removeRetrying(out);
+      } catch {
+        // held by another program: what is said is why the task was not handed over
+      }
+      throw e;
+    }
+  });
+}
+
+/** The person's file of the same name is never written over. */
+export function fileThere(file: string): UsageError {
+  return new UsageError(`${file} is there already`, { hint: "another --out, or without it", code: "task.hand-file", params: { file } });
+}
+
+/** Too much for one package, and what weighs the most in it. */
+export function overError(p: TaskPack): UsageError {
+  const { what, is, max } = p.over!;
+  const heavy = heaviest(p, 3).map((f) => f.id);
+  const size = what === "count" || what === "images" || what === "files" ? (n: number) => String(n) : (n: number) => `${Math.ceil(n / MB)} MB`;
+  return new UsageError(`the package of ${p.cut.task.id} would be over what one may hold (${what}: ${size(is)}, at most ${size(max)})`, {
+    hint: heavy.length ? `leave the heaviest images here: --without ${heavy.join(" --without ")}` : `strom task show ${p.cut.task.id}`,
+    code: "task.hand-big",
+    params: { task: p.cut.task.id, is: size(is), max: size(max), images: heavy.map((x) => `--without ${x}`).join(" ") },
+  });
+}

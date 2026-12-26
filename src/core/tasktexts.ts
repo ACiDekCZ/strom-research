@@ -100,12 +100,27 @@ export function leftovers(tree: Tree, texts: readonly OutText[], living: Living)
     add((who.partners ?? []).flatMap((s) => wordsOf(s)), false);
   }
 
+  // a person is asked about at every word near a surname they bear: their given names worked out once
+  const givens = new Map<NamedPerson, { forms: Set<string>; initials: Set<string>; starts: string[] }>();
+  const givenOf = (who: NamedPerson) => {
+    let g = givens.get(who);
+    if (!g) {
+      const given = who.names.flatMap((n) => wordsOf(n.given));
+      const folded = given.map(foldWord);
+      givens.set(who, (g = {
+        forms: new Set(given.flatMap((w) => [...formsOf(w)])),
+        initials: new Set(folded.map((w) => w.charAt(0))),
+        starts: folded.filter((w) => [...w].length > 4).map((w) => w.slice(0, 4)),
+      }));
+    }
+    return g;
+  };
   /** Whether a word can be a given name of a person: a form of it, its initial, or another shape of it (Prokopius). */
   const givenBy = (who: NamedPerson, t: NameToken, text: string): "sure" | "maybe" | undefined => {
-    const given = who.names.flatMap((n) => wordsOf(n.given));
-    if ([...t.raw].length === 1) return t.cap && text[t.end] === "." && given.some((g) => foldWord(g).charAt(0) === t.key) ? "sure" : undefined;
-    if (given.some((g) => formsOf(g).has(t.key))) return "sure";
-    return given.some((g) => [...foldWord(g)].length > 4 && t.key.startsWith(foldWord(g).slice(0, 4))) ? "maybe" : undefined;
+    const g = givenOf(who);
+    if ([...t.raw].length === 1) return t.cap && text[t.end] === "." && g.initials.has(t.key) ? "sure" : undefined;
+    if (g.forms.has(t.key)) return "sure";
+    return g.starts.some((s) => t.key.startsWith(s)) ? "maybe" : undefined;
   };
 
   const out: Leftovers = { names: [], surnames: [], phones: [] };

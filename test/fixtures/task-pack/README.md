@@ -1,0 +1,10 @@
+# Packages of a task handed over, one folder for each format
+
+`format-<n>/person.zip` (for another person, the living protected) and `format-<n>/own.zip` (for the person's own
+computer) are packages as `core/taskpack.ts` writes them, of the made-up research of `test/cli/task-cut.helpers.ts`.
+What raises the format is said at the head of `core/taskpack.ts`.
+
+- **A released format is never made anew**: people have files of it, and every later strom reads them. A changed shape is
+  a new format with a folder of its own.
+- `format-1/` may still change until the first beta that carries `strom task hand` is out; from then on it stays as it is.
+  Until then: `STROM_MAKE_TASK_PACK=1 node --test test/cli/task-pack.test.ts`.

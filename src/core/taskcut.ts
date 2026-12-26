@@ -93,9 +93,15 @@ export interface CutOptions {
   shared?: string;
 }
 
+const OF_SOURCES: ReadonlySet<RecordType> = new Set<RecordType>(["source", "recordset", "repository", "input", "media"]);
+
 /** Who is living, judged on the whole research as its GEDCOM file says it (spec 151: no data is living). */
 export function livingOfTree(tree: Tree, currentYear = new Date().getFullYear()): Living {
-  const ids = new Set([...livingOf(rawRecords(exportGedcom(tree, { for: "standard" }).text), currentYear)].map((x) => x.slice(1, -1)));
+  // a person is living by their facts and their kin's: the thousands of sources, books and materials a long research has
+  // say nothing of it in the file, and are not read for it
+  const view = Object.create(tree) as Tree;
+  view.list = <T extends AnyRecord>(type: RecordType) => (OF_SOURCES.has(type) ? [] : tree.list<T>(type));
+  const ids = new Set([...livingOf(rawRecords(exportGedcom(view, { for: "standard" }).text), currentYear)].map((x) => x.slice(1, -1)));
   // the same answer as over every record: the others name nobody a rule of the living asks about
   const read: RecordType[] = ["person", "family", "conflict", "hypothesis", "house"];
   return livingIn(read.flatMap((t) => tree.list<AnyRecord>(t)), ids, { label: labels(tree.lang)("livingPerson"), ...(tree.config.id ? { tree: tree.config.id } : {}) });

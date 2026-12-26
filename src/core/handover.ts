@@ -111,7 +111,7 @@ export function handName(to: string): string {
 
 /**
  * Hand a task over: it waits for `to` from now on, what it was before is kept whole. `id`: the hand-over's, as its
- * package says it (core/taskpack.ts); `sent`: each person and family as it went, by the hash of its canonical text of
+ * package says it (core/taskpack.ts); `sent`: each person as they went, by the hash of the canonical text of
  * schema `schema`; `pack`: the hash of the package's records. Under the tree's lock; the caller commits.
  */
 export function handTask(tree: Tree, id: string, o: { to: string; own?: boolean; id?: string; sent?: Record<string, string>; schema?: number; pack?: string; hidden?: string[]; token?: string }): Task {
