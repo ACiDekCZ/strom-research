@@ -20,7 +20,8 @@
 
 import { NAME_GAP, foldWord, nameForms, nameFormsCache, nameTokens, wordsAt, wordsOf, type NameToken } from "../core/nameforms.ts";
 import { otherGivenCases, otherGivenForms } from "../core/givennames.ts";
-import { familyForms, givenFits, pairFinder, type BorneName, type PairFound, type PairPiece } from "./livingpairs.ts";
+import { isListedGiven } from "../core/givennamelists.ts";
+import { familyForms, givenFits, pairFinder, placeTest, type BorneName, type PairFound, type PairPiece } from "./livingpairs.ts";
 
 /** A name of a person as the file has it: `other`, another form ("also known as"); `nickname`, one standing for them alone. */
 export interface TextName {
@@ -344,6 +345,9 @@ function smallFit(o: NameOrder, tokens: readonly NameToken[], i: number, text: s
   return o.words.every((w, k) => w.length >= (o.surname[k] ? 5 : 4) && (plain || small(tokens[i + k]!.raw).startsWith(small(w).slice(0, Math.max(3, w.length - 2))))) ? 1 : 0;
 }
 
+/** A word written whole in capitals. */
+const inCapitals = (raw: string): boolean => /^(?:\p{Lu}\p{M}*){2,}$/u.test(raw);
+
 /** An initial with its full stop ("J.", "Ch."). */
 const isInitial = (t: NameToken, text: string): boolean => t.cap && text[t.end] === "." && (t.key.length === 1 || t.key === "ch");
 
@@ -445,6 +449,18 @@ export function livingTextScrub(hidden: readonly HiddenPerson[], kept: readonly 
     return keptAny.get(key.charAt(0)) ?? [];
   };
 
+  /** Whether a word is anybody's given name, of the tree or of the lists; the forms of those named whole once a place may stand there. */
+  let keptGiven: Set<string> | undefined;
+  const isName = (key: string): boolean => {
+    if (givenForms.has(key) || isListedGiven(key)) return true;
+    if (!keptGiven) {
+      const words = new Set(kept.flatMap((p) => p.names.filter((n) => !n.other).flatMap((n) => wordsOf(n.given))));
+      keptGiven = new Set([...words].flatMap((w) => [...anyLanguage(w)]));
+    }
+    return keptGiven.has(key);
+  };
+  const isPlace = placeTest(isName);
+
   /** The longest protected whole name at `i`, unless someone named whole bears what is written there. */
   const wholeAt: Find = (tokens, i, text) => {
     let hit: { o: NameOrder; fit: 1 | 2 } | undefined;
@@ -500,13 +516,18 @@ export function livingTextScrub(hidden: readonly HiddenPerson[], kept: readonly 
       const n = short.get(key)?.find((x) => !(x.partner && isInitial(given[0]!, text)) && isGiven(x, 0, given[0]!) && surnameAt(x, at));
       return n && !(keptShort.get(key.charAt(0)) ?? []).some((x) => given.every((t, k) => isGiven(x, k, t)) && surnameAt(x, at)) ? n : undefined;
     };
+    // "OTA A MALÁ ÚLEHLA": in capitals an "A" with no full stop, before an adjective of a place, is the word "and", not a
+    // middle initial. "OTA A ÚLEHLA" can be either and stays a name, as does an "A" before a given name or a protected surname
+    const isAnd = (k: number): boolean =>
+      k > i && k + 1 < tokens.length && tokens[k]!.raw === "A" && !isInitial(tokens[k]!, text) && inCapitals(tokens[k - 1]!.raw) && inCapitals(tokens[k + 1]!.raw) &&
+      !short.has(tokens[k + 1]!.key) && isPlace(tokens[k + 1]!.raw, tokens[k + 1]!);
     const t = tokens[i]!;
     // "M. J. Lhotáková" is read from its first initial only
     const inside = i > 0 && isInitial(tokens[i - 1]!, text) && /^\.\s*$/u.test(gap(i - 1));
     const given: NameToken[] = [];
     for (let k = i; !inside && given.length < GIVENS_MAX && k < tokens.length; k++) {
       given.push(tokens[k]!);
-      if (!goesOn(k)) break;
+      if (!goesOn(k) || isAnd(k)) break;
       const n = given.length > 1 || isInitial(t, text) ? named(given, k + 1) : undefined;
       if (n) {
         const last = k + n.surname.length;
@@ -528,7 +549,7 @@ export function livingTextScrub(hidden: readonly HiddenPerson[], kept: readonly 
     return null;
   };
 
-  const pairAt = pairFinder((key) => borne.hidden.get(key) ?? [], (key) => borne.kept.get(key.charAt(0)) ?? [], (key) => givenForms.has(key), formsOf, tableOf);
+  const pairAt = pairFinder((key) => borne.hidden.get(key) ?? [], (key) => borne.kept.get(key.charAt(0)) ?? [], (key) => givenForms.has(key), isPlace, formsOf, tableOf);
 
   /** A protected whole name in small letters at `i`, unless someone named whole may be written so. */
   const smallAt: Find = (tokens, i, text) => {

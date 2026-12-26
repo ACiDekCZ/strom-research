@@ -8,6 +8,9 @@ import assert from "node:assert/strict";
 import { protectGedcom, rawRecords, type ProtectOptions } from "../../src/gedcom/privacy.ts";
 import { GedWriter, MAX_LINE_BYTES, joinText } from "../../src/gedcom/lines.ts";
 import { SURNAME_GROUPS_MARK } from "../../src/gedcom/export.ts";
+import { isListedGiven, listedGivenNames } from "../../src/core/givennamelists.ts";
+import { foldWord } from "../../src/core/nameforms.ts";
+import { appModule, appSrc } from "../strom-app-src.ts";
 
 const MODES = ["initials", "surname", "hidden", "omit"] as const;
 type Mode = (typeof MODES)[number];
@@ -167,6 +170,71 @@ test("a list of the dead, of another surname or of given names alone stays", () 
   const men = (text: string) => noteOut(text, "initials", [dead("P0200", "Jan /Tlumivar/", "M"), dead("P0201", "Horymír /Tlumivar/", "M")], jana);
   for (const text of ["dům Jana a Horymíra Tlumivarových", "synové Jana (1700) a Jana Tlumivara", "s Janem a Horymírem Tlumivarovými"]) assert.equal(men(text), text);
   assert.equal(men("dům Jany a Horymíra Tlumivarových"), "dům J. T. a Horymíra Tlumivarových");
+});
+
+test("a place joined with a given name is no list of people; a real list of the same surname is", () => {
+  const rough: Row = { id: "P0103", names: [["Alžběta /Hrubá/"]], sex: "F" };
+  const more: Row[] = [
+    { id: "P0104", names: [["Jiří /Brod/"]], sex: "M" }, { id: "P0105", names: [["Prokop /Hrubý/"]], sex: "M" }, { id: "P0106", names: [["Jitka /Lhotáková/"]], sex: "F" },
+    dead("P0205", "Kunhilda /Tarnwecková/", "F"),
+  ];
+  const out = (text: string) => noteOut(text, "initials", more, rough);
+  // a surname in the shape of an adjective before a word that is nobody's given name, in any case
+  for (const text of ["Hrubá Skála a Alžběta", "z Hrubé Skály a Alžběty", "v Hrubé Skále, Alžběta a Prokop", "Alžběta a Dolní Hrubá", "Jiří a Český Brod"]) assert.equal(out(text), text);
+  assert.equal(out("Hrubá Skála a Alžběta".normalize("NFD")).normalize("NFC"), "Hrubá Skála a Alžběta");
+  for (const [text, want] of [
+    // a given name of the tree or of the lists, whoever bears it
+    ["Hrubá Kunhilda a Alžběta", "Hrubá Kunhilda a A. H."],
+    ["Hrubá Marcela a Alžběta", "Hrubá Marcela a A. H."],
+    ["Alžběta a Marcela Hrubá", "A. H. a Marcela Hrubá"],
+    ["Hrubá Alžběta a Marcela", "A. H. a Marcela"],
+    // the plural, a surname of another shape, anything but a space between
+    ["u Hrubých Kvida a Alžběty", "u Hrubých Kvida a A. H."],
+    ["Lhotáková Norberta a Jitka", "Lhotáková Norberta a J. L."],
+    ["Hrubá K a Alžběta", "Hrubá K a A. H."],
+    ["Hrubá P0109 a Alžběta", "Hrubá P0109 a A. H."],
+    ["Jitka a Tarnweckové Lhotáková", "J. L. a Tarnweckové Lhotáková"],
+    ["Hrubá: Norberta a Alžběta", "Hrubá: Norberta a A. H."],
+    ["Alžběta a Prokop Hrubí", "A. H. a P. H."],
+    ["Kolín Zálabí a Jiří Brod", "Kolín Zálabí a J. B."],
+  ] as const) assert.equal(out(text), want, text);
+  // another script has no such adjectives: a list as before
+  const boris: Row = { id: "P0103", names: [["Борис /Лхотак/"]], sex: "M" };
+  assert.equal(noteOut("Борис и Вера Лхотак", "initials", [], boris), "Б. Л. и Вера Лхотак");
+});
+
+test("a common given name or pet name is no place, though nobody in the tree bears it", () => {
+  const rough: Row = { id: "P0103", names: [["Bohdana /Škvrnitá/"]], sex: "F" };
+  const out = (text: string) => noteOut(text, "initials", [], rough);
+  for (const n of ["Květa", "Jarka", "Vanesa", "Máňa", "Maruška", "Bětka", "Míla"]) assert.equal(out(`Škvrnitá ${n} a Bohdana`), `Škvrnitá ${n} a B. Š.`);
+  assert.equal(out("Škvrnitá Skála a Bohdana"), "Škvrnitá Skála a Bohdana");
+});
+
+test("in capitals an \"A\" between a name and a place is the word \"and\", else a middle initial", () => {
+  const ota: Row = { id: "P0103", names: [["Ota /Úlehla/"]], sex: "M" };
+  const out = (text: string, more: Row[] = []) => noteOut(text, "initials", more, ota);
+  for (const text of ["OTA A MALÁ ÚLEHLA – VÝLET", "VÝLET: OTA A DOLNÍ ÚLEHLA"]) assert.equal(out(text), text);
+  assert.equal(out("OTA A MALÁ ÚLEHLA".normalize("NFD")).normalize("NFC"), "OTA A MALÁ ÚLEHLA");
+  for (const [text, want] of [
+    // an initial: with its full stop, before the surname, before a given name or a word that is no adjective
+    ["OTA A. MALÁ ÚLEHLA", "O. Ú."],
+    ["OTA A ÚLEHLA", "O. Ú."],
+    ["OTA A NORBERT ÚLEHLA", "O. Ú. A NORBERT ÚLEHLA"],
+    ["OTA A NORWIN ÚLEHLA", "O. Ú. A NORWIN ÚLEHLA"],
+    ["Ota A Malá Úlehla", "O. Ú."],
+  ] as const) assert.equal(out(text), want, text);
+  const more: Row[] = [{ id: "P0104", names: [["Alžběta /Hrubá/"]], sex: "F" }, { id: "P0105", names: [["Jana /Malá/"], ["Jana /Kvrdlišová/", "married"]], sex: "F" }];
+  assert.equal(out("HRUBÁ A. A ALŽBĚTA", more), "A. H. A ALŽBĚTA");
+  // the adjective is a protected surname
+  assert.equal(out("JANA A MALÁ – VÝLET", more), "J. K. – VÝLET");
+});
+
+test("the lists of given names are the Strom app's, form by form (only where the app's folder is here)", { skip: !appSrc() }, async () => {
+  const app = await appModule<{ GIVEN_NAME_GENDER: Record<string, string>; AMBIGUOUS_GIVEN_NAMES: string[] }>("given-name-gender.ts");
+  const names = [...Object.keys(app!.GIVEN_NAME_GENDER), ...app!.AMBIGUOUS_GIVEN_NAMES];
+  assert.ok(names.length > 2900);
+  assert.deepEqual(names.filter((n) => !isListedGiven(foldWord(n))), []);
+  assert.deepEqual([...listedGivenNames()].filter((n) => !names.some((x) => foldWord(x) === foldWord(n))), []);
 });
 
 test("a couple under the husband's surname the wife has not recorded", () => {
