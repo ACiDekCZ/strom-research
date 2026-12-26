@@ -21,6 +21,19 @@ export interface TextName {
   nickname?: boolean;
 }
 
+/**
+ * Marks which of a person's other forms stand for them alone, as a nickname does. Another form of one word says not what
+ * it is: a surname spelled otherwise begins as one of the person's surnames; any other may stand for the person.
+ */
+export function markNicknames(names: TextName[]): void {
+  const first = (s: string) => foldWord(s).charAt(0);
+  const main = names.filter((n) => !n.other);
+  for (const n of names) {
+    if (!n.other || n.surname || !n.given || /\s/u.test(n.given)) continue;
+    if (main.some((m) => first(m.given) === first(n.given)) || !main.some((m) => m.surname && first(m.surname) === first(n.given))) n.nickname = true;
+  }
+}
+
 /** A person of the whole tree, by their number in the research (P0001). */
 export interface NamedPerson {
   id: string;

@@ -4,10 +4,9 @@
 // that file judges every person the same. The research's own work (core/review.ts livingBorn) keeps its own rule.
 
 import { MONTHS, normalizeDate } from "../core/gdate.ts";
-import { foldWord } from "../core/nameforms.ts";
 import { LABELS } from "./labels.ts";
 import { GedWriter, clipChars, joinText } from "./lines.ts";
-import { livingTextScrub, type HiddenPerson, type NamedPerson, type TextName, type TextScrub } from "./livingtexts.ts";
+import { livingTextScrub, markNicknames, type HiddenPerson, type NamedPerson, type TextName, type TextScrub } from "./livingtexts.ts";
 
 /**
  * The modes in the order every output names them (the Strom app's PrivacyMode: minimal = surname, anonymous = hidden;
@@ -429,14 +428,7 @@ function namedPeople(records: RawNode[]): Map<string, NamedPerson> {
       const type = kid(n, "TYPE")?.value.trim().toLowerCase();
       return { ...nameParts(joined(n)), ...(type === "aka" || type === "religious" ? { other: true } : {}) };
     });
-    // another form of one word says not what it is: a surname spelled otherwise begins as one of the person's
-    // surnames; any other may stand for the person alone, as a nickname does
-    const first = (s: string) => foldWord(s).charAt(0);
-    const main = names.filter((n) => !n.other);
-    for (const n of names) {
-      if (!n.other || n.surname || !n.given || /\s/u.test(n.given)) continue;
-      if (main.some((m) => first(m.given) === first(n.given)) || !main.some((m) => m.surname && first(m.surname) === first(n.given))) n.nickname = true;
-    }
+    markNicknames(names);
     const sex = kid(r, "SEX")?.value.trim().toUpperCase();
     out.set(r.xref, { id: r.xref.slice(1, -1), sex: sex === "M" || sex === "F" ? sex : "U", names });
   }
