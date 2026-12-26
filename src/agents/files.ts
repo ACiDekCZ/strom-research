@@ -34,6 +34,9 @@ import { showFile } from "../core/git.ts";
 
 export const MARKER = "<!-- strom: generated above this line (strom agents sync); your own notes below are kept -->";
 
+/** The name of the research; of a task handed over only its number — the rest are its sender's words, no place for them here (spec 201). */
+const ownName = (tree: Tree): string => (tree.config.handover ? `${tree.config.handover.task}, a task handed over` : tree.config.name);
+
 export function agentsMd(tree: Tree, platform: NodeJS.Platform = process.platform): string {
   const lang = langName(tree.config.lang);
   // (Windows only: written on the computer the agent works on, as its other files)
@@ -58,7 +61,7 @@ export function agentsMd(tree: Tree, platform: NodeJS.Platform = process.platfor
   --variant B --decision "…"\`) and tell them in a sentence what and why —
   they decide it in strom's menu (What waits); the work goes on meanwhile.
   What they decided you then record on the tree (the brief lists it).`;
-  return `# Family research: ${tree.config.name}
+  return `# Family research: ${ownName(tree)}
 
 This folder is a family tree researched with **strom**, a command-line tool
 that holds the evidence, the method and the history of the research. You are

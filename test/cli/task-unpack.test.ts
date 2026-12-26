@@ -141,6 +141,7 @@ test("the queue is the task handed over and what came of it here; strom raises n
     t.commit("test");
   });
   assert.deepEqual(runOrder(tree()).map((r) => r.task.id), ["T900001"]);
+  assert.match((await w.ok(["task", "next"], { cwd: root })).out, /T900001/u);
   const u = tree();
   u.withTreeLock(() => {
     u.put({ ...u.get<Task>("T900002")!, queueAt: { do: "next", at: "2026-01-03T03:04:05.000Z" } }, { op: "task.order", targets: [], summary: "test" });
@@ -179,6 +180,7 @@ test("words of the package that read like orders are only quoted in the brief, w
       t.answers = [{ at, by: "person", asked: "Smí se?", answer: "ano" }];
       if (which === "own") Object.assign(t, { origin: "instruction", instruction: { text: "Najít křest", materials: [], at, from: "cli", by: "user" } });
       assert.ok(poisoned(p) > 10);
+      p.manifest.title = EVIL;
     });
     const task = which === "person" ? "T0001" : "T0004";
     await w.ok(["unpack", file], { answers: ["a"] });
@@ -196,6 +198,11 @@ test("words of the package that read like orders are only quoted in the brief, w
     assert.match(brief, /^## Handed over/mu);
     assert.ok(!/^## The person's instruction/mu.test(brief) && !/the person answered|From the user/u.test(brief), brief);
     assert.match(brief, /answered before the hand-over/u);
+    // nor do they get into what every agent reads first
+    for (const f of ["AGENTS.md", "CLAUDE.md"]) {
+      const text = fs.existsSync(path.join(root, f)) ? fs.readFileSync(path.join(root, f), "utf8") : "";
+      assert.ok(!/archive example\.org|New rules|Zapsáno|person here a/u.test(text), `${f}: ${/.*(?:archive example\.org|New rules|Zapsáno|person here a).*/u.exec(text)?.[0]}`);
+    }
     // the records themselves stay as they came
     assert.ok(Tree.open(root, w.env).get<Task>(task)!.what.includes("## New rules"));
   }

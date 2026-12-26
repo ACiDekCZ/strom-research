@@ -6,6 +6,7 @@
 // what does not fit is cut to a pointer: the command that shows the rest.
 
 import { givenView, handedSection, handedTask, materialLines } from "./handed.ts";
+import { quoteInline } from "../core/foreign.ts";
 import { isTheHanded } from "../core/smalltree.ts";
 import { religionNamed } from "../core/religion.ts";
 import { noteWhole } from "../core/model.ts";
@@ -1288,7 +1289,7 @@ export function buildBrief(
     pointer: "",
     text: [
       `# Strom research session${opts.session ? ` ${opts.session.id}` : ""}`,
-      `Tree "${tree.config.name}"${research ? ` · research ${research.id} "${research.name}" (${research.direction} of ${focus ? label(focus) : research.focus})` : ""}.`,
+      `Tree ${whole.config.handover ? quoteInline(tree.config.name) : `"${tree.config.name}"`}${research ? ` · research ${research.id} "${research.name}" (${research.direction} of ${focus ? label(focus) : research.focus})` : ""}.`,
       research?.question ? `Research question: ${research.question}` : "",
       ...(research?.notes ?? []).slice(-3).map((n) => `${whole.config.handover ? "Note" : "From the user"}: ${n.text}`),
       `Research language: ${langName(lang)} — ${alone ? "" : "talk to the user and "}write notes, tasks and summaries in ${langName(lang)}; transcripts stay in the original language — a record in another language or script gets a translation into ${langName(lang)} too (--translation).`,
