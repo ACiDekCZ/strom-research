@@ -211,7 +211,7 @@ export function packResult(tree: Tree, o: { shared?: string }): TaskResult {
   const open = openSessions(tree)[0];
   if (open)
     throw new UsageError(`${h.task} is being worked on now (${open.id}): its result is written once the session is closed`, {
-      hint: `strom session close ${open.id} --done "<what came of it>"`,
+      hint: `strom session close ${open.id} --done "<what came of it>" --next "<what is left>"`,
       code: "task.return-session",
       params: { task: h.task, session: open.id },
     });

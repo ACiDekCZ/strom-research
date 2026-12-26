@@ -1542,7 +1542,7 @@
   "ui.error.task.return-no-task": "to badanie nie powstało z przekazanego zadania: nie ma z niego czego zwracać",
   "ui.error.task.return-no-task.hint": "badanie tego zadania: strom trees, potem strom trees use <nazwa>",
   "ui.error.task.return-session": "nad zadaniem {task} trwa teraz praca ({session}): wynik można zapisać po zakończeniu sesji",
-  "ui.error.task.return-session.hint": "zakończenie z tym, co z pracy wynikło: strom session close {session} --done \"<tekst>\"\nsesja, w której nikt już nie pracuje: strom session close {session} --interrupted",
+  "ui.error.task.return-session.hint": "zakończenie z tym, co z pracy wynikło: strom session close {session} --done \"<tekst>\" --next \"<tekst>\"\nsesja, w której nikt już nie pracuje: strom session close {session} --interrupted",
   "ui.error.task.return-base": "w historii tego badania nie ma stanu, w jakim przyszło {task}, więc nie można rozpoznać, co tu zrobiono",
   "ui.error.task.return-base.hint": "nic z tego, co tu znaleziono, nie przepadło; co jest nie tak: strom check",
   "ui.error.task.return-token": "pakiet zadania {task} otwarto na innym komputerze. To, czym potwierdza się wynik, zostało tam",

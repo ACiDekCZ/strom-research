@@ -113,7 +113,8 @@ test("a finished task through its session: what came of it, the words of the ses
   // a session at work: not yet
   const busy = await s.w.run(["task", "return"], { ...tty, ...cwd });
   assert.equal(busy.code, 2, busy.err);
-  assert.match(busy.err, /N900001/u);
+  // the command it says closes the session: whole, and good to paste into PowerShell too
+  assert.match(busy.err, /strom session close N900001 --done "[^"$`]*" --next "[^"$`]*"/u);
   found(s);
   const closed = await s.w.ok(["session", "close", "--done", "Křest nalezen na obrázku 7.", "--next", "Oddací matrika."], cwd);
   assert.match(closed.out, /strom task return/u);
@@ -280,6 +281,10 @@ test("refused: a research that is no task handed over, an agent, a computer with
   const wrong = await s.w.run(["unpack", out], { answers: ["a"] });
   assert.notEqual(wrong.code, 0);
   assert.match(wrong.err, /T0001/u);
+  // a name a shell would read as more than a name is not put into the command
+  const odd = await returned(s, "cena $HOME.zip");
+  assert.match(odd.files.get("README.txt")!.toString("utf8"), /strom task accept "<file\.zip>"/u);
+  assert.ok(!odd.files.get("README.txt")!.toString("utf8").includes("$HOME"));
   // a file there is never written over
   const there = await s.w.run(["task", "return", "--out", out], { ...tty, cwd: s.root });
   assert.notEqual(there.code, 0);

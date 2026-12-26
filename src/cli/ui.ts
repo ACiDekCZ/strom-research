@@ -1176,7 +1176,7 @@ export const UI = {
   "ui.error.task.return-no-task": "this research did not come as a task handed over: there is nothing to return from it",
   "ui.error.task.return-no-task.hint": "the research of the task: strom trees, then strom trees use <name>",
   "ui.error.task.return-session": "{task} is being worked on now ({session}): its result can be written once the session is over",
-  "ui.error.task.return-session.hint": "to end it with what came of it: strom session close {session} --done \"<text>\"\na session nobody works in any more: strom session close {session} --interrupted",
+  "ui.error.task.return-session.hint": "to end it with what came of it: strom session close {session} --done \"<text>\" --next \"<text>\"\na session nobody works in any more: strom session close {session} --interrupted",
   "ui.error.task.return-base": "the history of this research does not hold how {task} came, so what was done here cannot be told from it",
   "ui.error.task.return-base.hint": "nothing of what was found here is lost; what is wrong: strom check",
   "ui.error.task.return-token": "the package of {task} was opened on another computer. What proves the result belongs to it stayed there",

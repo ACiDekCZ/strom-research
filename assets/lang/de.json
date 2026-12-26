@@ -1542,7 +1542,7 @@
   "ui.error.task.return-no-task": "diese Forschung entstand nicht aus einer übergebenen Aufgabe: aus ihr ist nichts zurückzugeben",
   "ui.error.task.return-no-task.hint": "die Forschung der Aufgabe: strom trees, dann strom trees use <Name>",
   "ui.error.task.return-session": "an {task} wird gerade gearbeitet ({session}): das Ergebnis lässt sich schreiben, sobald die Sitzung beendet ist",
-  "ui.error.task.return-session.hint": "beenden mit dem, was dabei herauskam: strom session close {session} --done \"<Text>\"\neine Sitzung, in der niemand mehr arbeitet: strom session close {session} --interrupted",
+  "ui.error.task.return-session.hint": "beenden mit dem, was dabei herauskam: strom session close {session} --done \"<Text>\" --next \"<Text>\"\neine Sitzung, in der niemand mehr arbeitet: strom session close {session} --interrupted",
   "ui.error.task.return-base": "die Geschichte dieser Forschung enthält nicht, wie {task} kam; was hier getan wurde, lässt sich daher nicht erkennen",
   "ui.error.task.return-base.hint": "nichts von dem hier Gefundenen ist verloren; was nicht stimmt: strom check",
   "ui.error.task.return-token": "das Paket der Aufgabe {task} wurde auf einem anderen Computer geöffnet. Was das Ergebnis ausweist, blieb dort",

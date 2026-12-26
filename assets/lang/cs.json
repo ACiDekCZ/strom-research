@@ -1542,7 +1542,7 @@
   "ui.error.task.return-no-task": "tento výzkum nevznikl z předaného úkolu: není z něj co vracet",
   "ui.error.task.return-no-task.hint": "výzkum toho úkolu: strom trees, potom strom trees use <název>",
   "ui.error.task.return-session": "na úkolu {task} se teď pracuje ({session}): výsledek jde zapsat, až sezení skončí",
-  "ui.error.task.return-session.hint": "ukončení s tím, co z práce vzešlo: strom session close {session} --done \"<text>\"\nsezení, ve kterém už nikdo nepracuje: strom session close {session} --interrupted",
+  "ui.error.task.return-session.hint": "ukončení s tím, co z práce vzešlo: strom session close {session} --done \"<text>\" --next \"<text>\"\nsezení, ve kterém už nikdo nepracuje: strom session close {session} --interrupted",
   "ui.error.task.return-base": "v historii tohoto výzkumu není, jak úkol {task} přišel, takže nejde poznat, co se tu udělalo",
   "ui.error.task.return-base.hint": "nic z toho, co se tu našlo, se neztratilo; co je špatně: strom check",
   "ui.error.task.return-token": "balíček úkolu {task} se otevřel na jiném počítači. To, čím se výsledek prokáže, zůstalo tam",
