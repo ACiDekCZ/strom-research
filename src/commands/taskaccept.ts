@@ -5,6 +5,7 @@
 
 import { register } from "../cli/registry.ts";
 import { autoCommit } from "../cli/commit.ts";
+import { main } from "../cli/main.ts";
 import { lines } from "../cli/format.ts";
 import { ui } from "../cli/ui.ts";
 import { EXIT, StromError, UsageError } from "../core/errors.ts";
@@ -12,11 +13,12 @@ import { heldError, openSessions } from "../core/session.ts";
 import { acceptResult } from "../core/taskaccept.ts";
 import { wentOut } from "../core/taskbase.ts";
 import type { Choice } from "../core/taskdecide.ts";
-import { planResult } from "../core/taskplan.ts";
+import { emptyPlan, planResult } from "../core/taskplan.ts";
 import { handedOver, openResult } from "../core/taskresultin.ts";
 import { knownTreesIn } from "../core/tree.ts";
 import { wordsFor } from "./people.ts";
-import { planSaid } from "./taskplansaid.ts";
+import { askedOf } from "./taskacceptasks.ts";
+import { howSaid, itemSaid, planSaid } from "./taskplansaid.ts";
 
 const HELD = "the result can wait: the same command again once the session has ended";
 
@@ -61,13 +63,13 @@ register({
   args: [{ name: "file.zip", description: "the result, as it was sent back", required: true }],
   options: [
     { name: "plan", type: "string", value: "[<hash>]", bare: "", description: "the plan alone, nothing written; with the hash of one looked at before: says whether it is still the same; with --yes: written only if it is" },
-    { name: "yes", type: "boolean", description: "write what needs no decision, and what --take and --same say (without it: the plan alone)" },
+    { name: "yes", type: "boolean", description: "write what needs no decision, and what --take and --same say (without it: the plan alone; at a terminal it is asked after it, one thing after another)" },
     { name: "take", type: "string", value: "<numbers|all|none>", description: "the numbered ones to be written, by their numbers in the plan: 1,3 (with --yes); the rest is refused" },
     { name: "same", type: "string", value: "<numbers>", description: "new people who are the ones here they are shown beside, by their numbers in the plan (with --yes)" },
     { name: "all", type: "boolean", description: "every line of the long lists" },
   ],
   examples: ['strom task accept "result.zip"', 'strom task accept "result.zip" --all', 'strom task accept "result.zip" --yes --take 1,3 --same 4 --plan 8f3a5c01'],
-  run(ctx, { args, opts }) {
+  async run(ctx, { args, opts }) {
     const tree = ctx.tree();
     const file = openResult(ctx.resolvePath(args[0]!));
     const m = file.manifest;
@@ -83,6 +85,14 @@ register({
       if (busy) throw heldError(tree, busy, h.task.id, HELD, "task.accept-held");
       const base = wentOut(tree, h, m);
       const plan = planResult(tree, h, m, file.take(h.audience, base.records), base);
+      // at a terminal the same is asked, one after another; a plan asked for (--plan) is only looked at
+      if (opts.plan === undefined && ctx.interactive && !emptyPlan(plan)) {
+        ctx.io.stdout(`${lines(...planSaid(tree, plan, lang, !!opts.all, true))}\n\n`);
+        const yes = await askedOf(ctx, lang, plan, h.audience === "own", (x) => itemSaid(tree, plan, lang, x));
+        if (!yes) return { text: lines(...howSaid(tree, plan, lang)), data: plan };
+        const said = (["take", "same"] as const).flatMap((k) => (yes[k] === undefined ? [] : [`--${k}`, String(yes[k])]));
+        return { text: "", data: plan, exitCode: await main(["task", "accept", ctx.resolvePath(args[0]!), "--yes", "--plan", plan.hash, ...said, "--tree", tree.root], ctx.io, ctx.env, ctx.cwd) };
+      }
       return { text: lines(looked && looked !== plan.hash ? other(plan.hash) : undefined, ...planSaid(tree, plan, lang, !!opts.all)), data: plan };
     }
     const done = acceptResult(tree, {

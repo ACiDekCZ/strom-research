@@ -285,7 +285,7 @@ class Said {
     ];
   }
 
-  lines(): string[] {
+  lines(asks = false): string[] {
     const { plan } = this;
     const known = plan.known.map((k) => this.who(k.is));
     const parts = [
@@ -300,16 +300,28 @@ class Said {
         ...this.block("leftout", plan.leftOut.map((l) => oneLine(l))),
       ],
       this.asked(),
-      [
-        this.say("plan", { hash: plan.hash }),
-        ...(emptyPlan(plan) ? [] : [this.say("how", { hash: plan.hash })]),
-        ...(plan.items.some((x) => ["change", "gone", "back", "task"].includes(x.sort)) ? [this.say("how.take")] : []),
-        ...(plan.items.some((x) => x.sort === "possible") ? [this.say("how.same")] : []),
-      ],
+      ...(asks ? [] : [this.how()]),
     ].filter((p) => p.length);
     return parts.flatMap((p, i) => (i ? ["", ...p] : p));
   }
+
+  /** That nothing is written yet, and how it is. */
+  how(): string[] {
+    const { plan } = this;
+    return [
+      this.say("plan", { hash: plan.hash }),
+      ...(emptyPlan(plan) ? [] : [this.say("how", { hash: plan.hash })]),
+      ...(plan.items.some((x) => ["change", "gone", "back", "task"].includes(x.sort)) ? [this.say("how.take")] : []),
+      ...(plan.items.some((x) => x.sort === "possible") ? [this.say("how.same")] : []),
+    ];
+  }
 }
 
-/** The lines of a plan in a language; `all`: no list shortened. */
-export const planSaid = (tree: Tree, plan: TaskPlan, lang: string, all = false): string[] => new Said(tree, plan, lang, all).lines();
+/** The lines of a plan in a language; `all`: no list shortened; `asks`: without how it is written, the person is asked next. */
+export const planSaid = (tree: Tree, plan: TaskPlan, lang: string, all = false, asks = false): string[] => new Said(tree, plan, lang, all).lines(asks);
+
+/** Its last lines alone: nothing is written, and how it is. */
+export const howSaid = (tree: Tree, plan: TaskPlan, lang: string): string[] => new Said(tree, plan, lang, false).how();
+
+/** One numbered line of it, as the plan says it: what a question at the terminal is about. */
+export const itemSaid = (tree: Tree, plan: TaskPlan, lang: string, x: PlanItem): string => new Said(tree, plan, lang, false).item(x);
