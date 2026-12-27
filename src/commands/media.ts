@@ -1441,6 +1441,14 @@ function saveGate(ctx: Context, tree: Tree, t: Task, b: RecordSet, w: InboxWait 
   const none = noBrowserHere(ctx.env, tree.dryRun ? undefined : tree.root, g.level?.host ?? g.host, g.level?.title ?? g.host, t.id);
   if (none) throw none;
   if (g.blocked) throw new UsageError(`strom: ${g.host} is left alone now${g.blocked.reason ? ` — ${g.blocked.reason}` : ""}: nothing goes to it before then, through your browser either. Go on with other work.`, asked1);
+  // let in for the person's consent alone: the hook before the page and strom net web --check know the task by its open
+  // session — with none of it the page would be refused right after this said to open it
+  const mine = runner && g.level?.signed ? currentSession(tree, ctx.env)?.task : undefined;
+  if (runner && g.level?.signed && mine !== t.id && !browserGate({ env: ctx.env, tree, url: u.href, shared, runner, ...(mine ? { task: mine } : {}) }).allow)
+    throw new UsageError(`strom: ${g.level.title ?? g.host} — your browser opens an image of it only for the task of your open session: ${mine ? `this one works on ${mine}` : "none is open"}. Nothing opened yet.`, {
+      hint: `${mine ? "close it first (strom session close), then " : ""}strom session start ${t.id} — then the same strom media save again`,
+      code: "browser.session",
+    });
   if (g.level && !tree.dryRun) sayDefaultWay(ctx, [g.level]);
   return g;
 }

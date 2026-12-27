@@ -81,7 +81,7 @@ function sign(w: World): void {
   fs.writeFileSync(file(w), JSON.stringify({ version: 1, ...s }));
 }
 
-async function world(signed = true, more: Record<string, unknown> = {}): Promise<World> {
+async function world(signed = true, more: Record<string, unknown> = {}, started = true): Promise<World> {
   const w = new World();
   await w.withTree("Lhotákovi");
   list(w, more);
@@ -91,7 +91,7 @@ async function world(signed = true, more: Record<string, unknown> = {}): Promise
   const profile = process.platform === "darwin" ? path.join(home, "Library", "Application Support", "Google", "Chrome") : process.platform === "win32" ? path.join(w.env.LOCALAPPDATA ?? path.join(home, "AppData", "Local"), "Google", "Chrome", "User Data") : path.join(home, ".config", "google-chrome");
   fs.mkdirSync(path.join(profile, "Default", "Extensions", "fcoeoabgfenejglbffodgkkbkcdhcgfn"), { recursive: true });
   if (signed) sign(w);
-  await w.ok(["session", "start", "T1"], { env: AGENT });
+  if (started) await w.ok(["session", "start", "T1"], { env: AGENT });
   return w;
 }
 
@@ -152,6 +152,31 @@ test("signed, stopped, ended, taken back, settings not the person's: the run, th
     list(w, { checked: "2026-11-17" });
     const { said: _d, ...dated } = await decisions(w);
     assert.deepEqual(dated, all(true), "a new date of the check alone");
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("signed, the task's session not open: media save says to start it, never to open a page the hook would refuse", opts, async () => {
+  const w = await world(true, {}, false);
+  try {
+    const { said, ...none } = await decisions(w);
+    assert.deepEqual([none.save, none.check, none.hook], [false, false, false], "no session: all of them the same");
+    const r = await save(w, 4);
+    assert.match(r.err, /none is open\. Nothing opened yet\.[\s\S]*strom session start T0001 — then the same strom media save again/);
+    assert.doesNotMatch(r.out + r.err, /podpis|\bsigned?\b|signature/iu);
+    assert.match(said, /strom session start T0001/);
+    assert.equal(fs.existsSync(path.join(w.cwd, ".strom", "browser-saves.json")), false, "nothing kept of it");
+    // another task's session: said which
+    await w.ok(["task", "add", "Křest Marie", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T0002
+    await w.ok(["session", "start", "T2"], { env: AGENT });
+    const other = await save(w, 4);
+    assert.notEqual(other.code, 0);
+    assert.match(other.err, /this one works on T0002[\s\S]*close it first \(strom session close\), then strom session start T0001/);
+    await w.ok(["session", "close", "--summary", "x", "--next", "y", "--continue"], { env: AGENT });
+    await w.ok(["session", "start", "T1"], { env: AGENT });
+    const { said: _s, ...signed } = await decisions(w);
+    assert.deepEqual(signed, all(true), "started: open everywhere");
   } finally {
     w.cleanup();
   }
