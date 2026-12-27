@@ -56,6 +56,9 @@ test("a task put aside: whole or not at all, what is in it said, opened already 
     assert.match(said.since, /^\d{4}-\d{2}-\d{2}$/);
     assert.ok(said.counts.full >= 1 && said.counts.named >= 1 && said.counts.sources >= 1 && said.counts.scans >= 1, JSON.stringify(said.counts));
     assert.doesNotMatch(JSON.stringify(said), /Jitk/u);
+    // as many people as the sender was told (the same task of the same research)
+    const sent = (await a.get("handover/preview?task=T0001&to=person")).json.counts;
+    assert.deepEqual([said.counts.full, said.counts.named], [sent.full, sent.named]);
 
     // whom it is from, a long assignment, what this strom does not know
     const more = fs.readFileSync(changed(path.join(a.w.dir, "více.zip"), "person", (p) => {

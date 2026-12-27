@@ -204,8 +204,16 @@ function packSaid(known: KnownTree[], file: string): Record<string, unknown> {
   const m = pack.manifest;
   const opened = openedBefore(pack, known);
   const hidden = new Set(m.hidden);
+  // whole went whom the task is about and their nearest (core/taskcut.ts), even one the research there knows little of
+  const near = new Set(pack.task.subject);
+  for (const f of pack.records) {
+    if (f.type !== "family") continue;
+    const all = [...f.partners, ...f.children.map((c) => c.person)];
+    if (all.some((id) => pack.task.subject.includes(id))) all.forEach((id) => near.add(id));
+  }
+  const stubs = new Set(m.stubs);
   const people = pack.records.filter((r): r is Person => r.type === "person" && !hidden.has(r.id));
-  const named = people.filter(byNameOnly).length;
+  const named = people.filter((p) => stubs.has(p.id) || (!near.has(p.id) && byNameOnly(p))).length;
   return {
     kind: "task", ...(m.from ? { from: m.from } : {}), since: m.created.slice(0, 10), tasks: [taskSaid(pack.task)],
     counts: { full: people.length - named, named, sources: pack.records.filter((r) => r.type === "source").length, scans: pack.files.length },
