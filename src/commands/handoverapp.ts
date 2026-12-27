@@ -38,6 +38,7 @@ import { damagedImage, halfOf, handPack, manifestOf, settleHalf, writeHalf, type
 import { assertReturnable, damagedResult, packResult, rememberResult, resultId, resultManifest } from "../core/taskresult.ts";
 import { knownTreesIn, Tree } from "../core/tree.ts";
 import { syncAgentFiles } from "../agents/files.ts";
+import { lookPlan, lookScan, planMore, planPage } from "./acceptapp.ts";
 import { ensureShared } from "./setup.ts";
 
 const PERSON = "Handing a task over and taking it back is the user's own decision, never an agent's";
@@ -58,8 +59,8 @@ register({
   description: "The preview of a hand-over, the texts that go, a file somebody sent and the preview of a result, for the Strom app;\n" +
     "it writes nothing. In the terminal: strom task hand, strom task return --dry-run.",
   args: [
-    { name: "what", description: "preview | texts | unread | file | return", required: true },
-    { name: "task", description: "task ID; file: the SHA-256 of one put aside; return: task IDs with commas, none for the one there is", required: false },
+    { name: "what", description: "preview | texts | unread | file | plan | plan-new | scan | return", required: true },
+    { name: "task", description: "task ID; file, plan, plan-new, scan: the SHA-256 of a file put aside; return: task IDs with commas, none for the one there is", required: false },
   ],
   options: [
     { name: "to", type: "string", value: "<person|computer>", description: "for another person, or a computer of one's own" },
@@ -67,21 +68,34 @@ register({
     { name: "without", type: "string", multiple: true, value: "<M…|I…>", description: "images and files left here" },
     { name: "drop", type: "string", multiple: true, value: "<key>", description: "texts left here, by their keys" },
     { name: "again", type: "string", value: "<hand-over>", description: "the hand-over a new file is made instead of" },
+    { name: "base", type: "string", value: "<hash>", description: "plan-new: the plan it goes on from" },
+    { name: "from", type: "string", value: "<n>", description: "plan-new: how many of the new ones the app has" },
+    { name: "scan", type: "string", value: "<M…>", description: "scan: which one of the file" },
   ],
   examples: ["strom handover look preview T0002 --to person"],
   run(ctx, { args, opts }) {
     appOnly(ctx);
     const tree = ctx.tree();
     if (args[0] === "file") return { text: "", data: fileSaid(tree, knownTreesIn(ctx.treesDir(), ctx.settings.config.extraTrees ?? []), sharedOf(ctx), args[1] ?? "") };
+    if (args[0] === "plan" || args[0] === "plan-new" || args[0] === "scan") {
+      const known = knownTreesIn(ctx.treesDir(), ctx.settings.config.extraTrees ?? []);
+      const file = args[1] ?? "";
+      if (args[0] === "scan") {
+        const { data, name } = lookScan(tree, known, sharedOf(ctx), file, String(opts.scan ?? ""));
+        return { text: "", data: { name, data: data.toString("base64") } };
+      }
+      const plan = lookPlan(tree, known, sharedOf(ctx), file);
+      return { text: "", data: args[0] === "plan" ? planPage(plan) : planMore(plan, String(opts.base ?? ""), Number(opts.from ?? 0)) };
+    }
     if (args[0] === "return") return { text: "", data: returnPreview(tree, ids(args[1] === undefined ? [] : [args[1]]), sharedOf(ctx)) };
-    if (args[1] === undefined) throw new UsageError("strom handover look preview|texts|unread|file <task>", { code: "handover.body" });
+    if (args[1] === undefined) throw new UsageError("strom handover look preview|texts|unread|file|plan|plan-new|scan <task>", { code: "handover.body" });
     const a: HandAsk = {
       task: normId(args[1], "task"), to: opts.to === "computer" ? "computer" : "person",
       with: ids(opts.with), without: ids(opts.without), drop: ids(opts.drop), ...(opts.again === undefined ? {} : { again: String(opts.again) }),
     };
     if (args[0] === "texts") return { text: "", data: { texts: texts(tree, ctx.env, a, sharedOf(ctx)) } };
     if (args[0] === "unread") return { text: "", data: { unread: texts(tree, ctx.env, a, sharedOf(ctx)).filter((t) => !t.read).length } };
-    if (args[0] !== "preview") throw new UsageError("strom handover look preview|texts|unread|file <task>", { code: "handover.body" });
+    if (args[0] !== "preview") throw new UsageError("strom handover look preview|texts|unread|file|plan|plan-new|scan <task>", { code: "handover.body" });
     return { text: "", data: preview(tree, ctx.env, a, sharedOf(ctx)) };
   },
 });

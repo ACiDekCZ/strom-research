@@ -1365,6 +1365,10 @@
 //                          whole) | handover.over, 507 disk.full. GET the same → what is in it, checked whole: {file, kind:
 //                          task|result, name, bytes, from?, since, tasks: [{id, what, words?}], leftOut, counts?,
 //                          opened?, research?}; 404 handover.file-gone, 409 handover.newer | own | other-research | not-ours
+//   /handover/files/<sha256>/plan  what taking a result in would do (commands/acceptapp.ts): {base, result {id, n, done,
+//                          from, at}, tasks, counts, new (200 at most, newMore), changes, same, conflicts, leads, notes,
+//                          again, before, leftOut}, each item with a `key` that stays; …/plan/new?base=&from=200 → {new,
+//                          next}, 409 result.moved {plan}. …/scan/<M…>  an image as it is in the file
 //   POST <token>/device/x  sealed by the app paired here (core/live-here.ts), device/handover/<act>: hand, again → 202 {job}
 //                          (409 handover.moved {preview} | handover.busy {job} | task.hand-living, 413 handover.too-big, 403
 //                          handover.locked), take-back, hand-again, snooze → {task, head, undo?, until?}, reveal → {shown}.
@@ -6124,7 +6128,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     }
     // the Strom app paired here: its pairing, its sealed requests (a decision of the person's own), the list of them
     if (t === token && what === "device" && here.answer(req, res, origin, sub, act, rest)) return;
-    if (t === token && what === "handover" && taskHands.answer(req, res, origin, sub, act, rest)) return;
+    if (t === token && what === "handover" && taskHands.answer(req, res, origin, sub, act, rest, tail, past)) return;
     if (req.method === "POST" && t === token && what === "conflict" && sub && !act) {
       // the bridge cannot tell the app from an agent on this computer (the secret is in the research's folder, an Origin
       // is a header any program sets): a conflict is the person's to decide, in the terminal its link opens — refused

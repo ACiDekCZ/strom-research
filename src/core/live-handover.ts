@@ -17,6 +17,7 @@ import type { DecideAnswer } from "./decide.ts";
 import { EXIT, isDiskFull } from "./errors.ts";
 import { FROM_NAME_MAX } from "./handfile.ts";
 import { cameAs, FILE_SHA, putAside, putFile } from "./handin.ts";
+import { mimeOfForeign } from "./media.ts";
 import { cancelJob, JOB_ID, jobRuns, jobSaid, listJobs, newJobId, readJob, settleJobs, type SettleOptions } from "./handjobs.ts";
 import { answeredBefore, askedWhat, forgetOld, handoverDir, issueTicket, keepAnswer, keptFile, markRead, TICKET_ENV, type Keyed } from "./handkept.ts";
 import { taskOfHandover } from "./handover.ts";
@@ -72,6 +73,8 @@ const FILE_ID = /^[MI]\d{4,9}$/;
 const KEY = /^[0-9a-f]{16}$/;
 const HANDOVER = /^[A-Za-z0-9][\w-]{0,63}$/;
 const STATE = /^[0-9a-f]{64}$/;
+/** The hash of a plan (core/taskplan.ts). */
+const PLAN = /^[0-9a-f]{8}$/;
 const NAME_MAX = 200;
 const LIST_MAX = 2000;
 
@@ -84,11 +87,11 @@ const bad = (what: string, field: string): DecideAnswer => [400, refusal(`the re
 /** The status of a refusal, by its code. */
 function statusOf(code: string): number {
   if (code === "handover.person" || code === "handover.locked") return 403;
-  if (code === "task.none" || code === "handover.none" || code === "handover.file-gone") return 404;
+  if (code === "task.none" || code === "handover.none" || code === "handover.file-gone" || code === "handover.no-scan") return 404;
   if (code === "handover.too-big" || code === "task.return-big") return 413;
   if (code === "disk.full") return 507;
   if (code === "handover.body" || code === "handover.broken" || code === "handover.over" || code === "handover.app") return 400;
-  return /^(?:task|handover|archive|agent)(?:\.|$)/.test(code) ? 409 : 400;
+  return /^(?:task|handover|archive|agent|result)(?:\.|$)/.test(code) ? 409 : 400;
 }
 
 /** How the terminal does it. */
@@ -126,7 +129,7 @@ const nameOk = (v: unknown, max: number, empty = false): v is string => typeof v
 
 export interface HandoverRoutes {
   /** A plain request below <token>/handover (true: answered). */
-  answer: (req: http.IncomingMessage, res: http.ServerResponse, origin: string | undefined, sub: string | undefined, act: string | undefined, rest: string | undefined) => boolean;
+  answer: (req: http.IncomingMessage, res: http.ServerResponse, origin: string | undefined, ...path: (string | undefined)[]) => boolean;
   /** The person's request the paired app sealed: POST device/handover/<act>. */
   act: (parts: readonly string[], body: Json, writing: (what: string, fn: () => Promise<DecideAnswer>) => Promise<DecideAnswer | undefined>) => Promise<DecideAnswer | undefined>;
   /** What a strom that ended by force left (as the bridge starts). */
@@ -360,6 +363,18 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
       look(["unread", body.task, "--to", to], res, (a) => send(res, a));
     });
 
+  /** The bytes of a scan of the file, as the image they are; what is none is only a file to be saved. */
+  const sendScan = (res: http.ServerResponse, { data, name }: Json, id: string) => {
+    if (res.headersSent || res.destroyed) return;
+    const bytes = Buffer.from(String(data), "base64");
+    const mime = mimeOfForeign(bytes.subarray(0, 16), "", "");
+    const shows = mime.startsWith("image/");
+    res.writeHead(200, {
+      "Content-Type": shows ? mime : "application/octet-stream", "Content-Length": String(bytes.length), "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+      ...(shows ? {} : { "Content-Disposition": `attachment; filename="${id}${path.extname(String(name)).replace(/[^.\w]/gu, "").slice(0, 8)}"` }),
+    }).end(bytes);
+  };
+
   const settling: SettleOptions = { note: b.note, opened: (id) => settleFound(b.env, b.known, id) };
 
   /** A job as it is; one whose strom ended by force is settled first (never while the research is written: asked again in a second). */
@@ -374,7 +389,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
     return [200, jobSaid(j)];
   };
 
-  const answer: HandoverRoutes["answer"] = (req, res, origin, sub, act, rest) => {
+  const answer: HandoverRoutes["answer"] = (req, res, origin, sub, act, rest, tail, past) => {
     const get = req.method === "GET";
     const say = (a: DecideAnswer) => (req.resume(), send(res, a), true);
     // (never read, whatever it carries and whoever says it is)
@@ -408,6 +423,20 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
       if (held) return say(held);
       req.resume();
       look(["file", act], res, (a) => send(res, a));
+      return true;
+    }
+    // what taking a result in would do, the rest of its new ones, a scan as it is in the file (spec 201 U5)
+    if (get && sub === "files" && act && !past && ((rest === "plan" && (!tail || tail === "new")) || (rest === "scan" && tail))) {
+      if (!FILE_SHA.test(act)) return say(bad("files/<sha256>", "file"));
+      const q = new URL(req.url ?? "", "http://x").searchParams;
+      const [base, from] = [q.get("base") ?? "", q.get("from") ?? ""];
+      if (tail === "new" && rest === "plan" && (!PLAN.test(base) || !/^\d{1,7}$/.test(from))) return say(bad("plan/new?base=<the plan's>&from=200", PLAN.test(base) ? "from" : "base"));
+      if (rest === "scan" && !FILE_ID.test(tail!)) return say(bad("scan/<M…>", "scan"));
+      const held = closedNow(true) ?? (putAside(b.shared(), act) ? busyNow() : fileGone);
+      if (held) return say(held);
+      req.resume();
+      if (rest === "plan") look(tail ? ["plan-new", act, "--base", base, "--from", from] : ["plan", act], res, (a) => send(res, a));
+      else look(["scan", act, "--scan", tail!], res, (a) => (a[0] === 200 ? sendScan(res, a[1] as Json, tail!) : send(res, a)));
       return true;
     }
     if (req.method !== "POST" && req.method !== "PUT") return false;

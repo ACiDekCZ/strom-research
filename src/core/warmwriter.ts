@@ -46,8 +46,9 @@ export function spawnRun(cwd: string, env: NodeJS.ProcessEnv, track: (child: Chi
     let stdout = "";
     let stderr = "";
     let said = false;
-    child.stdout!.on("data", (d: Buffer) => (stdout += d.toString("utf8")));
-    child.stderr!.on("data", (d: Buffer) => (stderr += d.toString("utf8")));
+    // (a letter may come in two parts of a long answer)
+    child.stdout!.setEncoding("utf8").on("data", (d: string) => (stdout += d));
+    child.stderr!.setEncoding("utf8").on("data", (d: string) => (stderr += d));
     child.on("error", (e) => {
       if (said) return;
       said = true;

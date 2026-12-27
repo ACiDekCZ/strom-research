@@ -50,12 +50,13 @@ const BRACKET = /[[\]]/u;
 /** What an ask waits for, in the order it is said. */
 const SORTS: readonly PlanSort[] = ["change", "both", "user", "gone", "back", "possible", "task"];
 
-class Said {
+/** `short`, `quoted`, `tagged`: how the terminal says a value; the Strom app has it whole, unquoted, its record beside it (commands/acceptapp.ts). */
+export class Said {
   readonly tree: Tree;
   readonly plan: TaskPlan;
   readonly lang: string;
   readonly all: boolean;
-  private readonly fresh: Map<string, AnyRecord>;
+  protected readonly fresh: Map<string, AnyRecord>;
 
   constructor(tree: Tree, plan: TaskPlan, lang: string, all: boolean) {
     this.tree = tree;
@@ -74,13 +75,32 @@ class Said {
     return Number.isNaN(Date.parse(iso)) ? "" : humanDayHere(iso, this.lang);
   }
 
+  /** A stranger's words on one line, no longer than there is room for. */
+  short(s: string, max: number): string {
+    return truncate(oneLine(s), max);
+  }
+
+  protected quoted(s: string): string {
+    return quoteInline(s);
+  }
+
+  /** A record of this research is told by its number too. */
+  protected tagged(name: string, id: string): string {
+    return `${name} [${id}]`.trim();
+  }
+
   // ------------------------------------------------------------------------------------------------------ the names
 
-  private record(id: string): AnyRecord | undefined {
+  protected record(id: string): AnyRecord | undefined {
     return this.fresh.get(id) ?? this.tree.get<AnyRecord>(id);
   }
 
-  private named(r: AnyRecord): string {
+  /** A record of the plan or of this research. */
+  known(id: string): AnyRecord | undefined {
+    return this.record(id);
+  }
+
+  protected named(r: AnyRecord): string {
     if (r.type === "family") return r.partners.map((id) => this.record(id)).map((p) => (p?.type === "person" ? displayName(p) : "?")).join(" & ");
     if (r.type === "place") return placeLabel(r, this.lang);
     if (r.type === "house") {
@@ -94,16 +114,16 @@ class Said {
     return recordLabel(this.tree, r);
   }
 
-  private kind(type: RecordType): string {
+  protected kind(type: RecordType): string {
     return ui(this.lang, `ui.task.accept.of.${type}` as UIKey);
   }
 
   /** A record by its name; its number only where it is one of this research. */
   who(id: string): string {
     const r = this.record(id);
-    const name = r ? truncate(oneLine(this.named(r)), NAME) : "";
-    if (isTheirs(id)) return BRACKET.test(name) ? quoteInline(name) : name || (r ? this.kind(r.type) : "?");
-    return `${name || (r ? this.kind(r.type) : "")} [${id}]`.trim();
+    const name = r ? this.short(this.named(r), NAME) : "";
+    if (isTheirs(id)) return BRACKET.test(name) ? this.quoted(name) : name || (r ? this.kind(r.type) : "?");
+    return this.tagged(name || (r ? this.kind(r.type) : ""), id);
   }
 
   field(name: string): string {
@@ -117,7 +137,7 @@ class Said {
   fact(e: Event): string {
     const where = humanPlace(e.place, e.house, this.lang);
     const rest = [e.date ? humanDate(e.date, this.lang) : "", e.value ? this.value("value", e.value) : "", where].filter(Boolean).join(", ");
-    return truncate(oneLine(`${eventName(e.kind, this.lang, e.label)}${rest ? ` ${rest}` : ""}`), VALUE);
+    return this.short(`${eventName(e.kind, this.lang, e.label)}${rest ? ` ${rest}` : ""}`, VALUE);
   }
 
   /** A value as a person reads it, on one line, however it is made. */
@@ -125,12 +145,12 @@ class Said {
     if (nothing(v)) return this.say("nothing");
     if (Array.isArray(v)) return `${v.slice(0, NAMED).map((x) => this.value(field, x)).join(", ")}${v.length > NAMED ? ` +${v.length - NAMED}` : ""}`;
     if (typeof v === "string") {
-      if (field === "date") return truncate(oneLine(humanDate(v, this.lang)), VALUE);
-      if (field === "status") return truncate(oneLine(statusName(v, this.lang)), VALUE);
+      if (field === "date") return this.short(humanDate(v, this.lang), VALUE);
+      if (field === "status") return this.short(statusName(v, this.lang), VALUE);
       const sex = `ui.show.sex.${v}`;
       if (field === "sex" && sex in UI) return ui(this.lang, sex as UIKey);
       if (/^[A-Z]\d{4,9}$/u.test(v) && typeOfId(v) && this.record(v)) return this.who(v);
-      return PLAIN.has(field) && [...v].length <= VALUE && !BRACKET.test(v) ? oneLine(v) : quoteInline(truncate(oneLine(v), VALUE));
+      return PLAIN.has(field) && [...v].length <= VALUE && !BRACKET.test(v) ? this.short(v, VALUE) : this.quoted(this.short(v, VALUE));
     }
     if (!isObj(v)) return String(v);
     const x = v as Obj & { status?: string };
@@ -138,7 +158,7 @@ class Said {
     if (isClip(x)) return this.say("clip", { scan: this.who(x.media) });
     if (typeof x.source === "string") return this.value("source", x.source);
     if (typeof x.person === "string") return this.value("person", x.person);
-    if (field === "names" && typeof x.surname === "string") return truncate(oneLine(formatName(x as unknown as Parameters<typeof formatName>[0])), NAME);
+    if (field === "names" && typeof x.surname === "string") return this.short(formatName(x as unknown as Parameters<typeof formatName>[0]), NAME);
     // the words of it: a note, a story, a decision, a lesson
     for (const f of ["text", "decision", "resolution", "reasoning", "chosen", "rule", "name", "title", "claim", "value"]) if (typeof x[f] === "string" && x[f]) return this.value(f === "name" ? "name" : "text", x[f]);
     const leaves: string[] = [];
@@ -148,7 +168,7 @@ class Said {
       else if (isObj(y)) Object.values(y).forEach(walk);
     };
     walk(x);
-    return truncate(oneLine(leaves.join(", ")), VALUE);
+    return this.short(leaves.join(", "), VALUE);
   }
 
   /** Where a value stands: "Josef Lhoták [P0031], birth – date". */
