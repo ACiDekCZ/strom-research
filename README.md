@@ -115,6 +115,9 @@ npm: `npm install -g strom-research@latest`. What is new in each version:
   on it in a small research of its own (`strom unpack`) and sends the result
   back (`strom task return`). `strom task accept` shows what it brings before
   anything is written and overwrites nothing; `strom task undo` takes it back
+- Several tasks or a whole line of them go as one file too (`strom task hand
+  T0002 T0005`, `strom task hand G0003`), what they share once in it; what is
+  done comes back in parts, the rest stays handed over
 - Take a family tree off the computer (`strom trees remove`): a backup offered
   first, its name typed to confirm, then into the system's trash with the
   images no other tree uses — never deleted for good

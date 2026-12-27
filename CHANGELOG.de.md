@@ -40,12 +40,16 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   Zurückschicken. `strom task accept` zeigt vor dem Schreiben, was das Ergebnis bringt; was vom Hiesigen abweicht,
   wartet auf die Entscheidung des Menschen, nur Änderungen vom eigenen Computer kommen sofort, und nichts wird gelöscht.
   `strom task undo` nimmt die ganze Übernahme zurück; danach ist die Forschung in der Strom-App neu zu laden, bevor dort
-  etwas bearbeitet wird. Bis das Ergebnis kommt, arbeitet hier niemand an der Aufgabe (`strom task list --handed` listet
+  etwas bearbeitet wird. Auch mehrere Aufgaben oder eine ganze Linie gehen in einer Datei (`strom task hand T0002 T0005`
+  oder `strom task hand G0003`): Gemeinsames steht einmal darin; bei einer Aufgabe, die nicht mitgehen kann, steht der
+  Grund, und die übrigen gehen. Auf der anderen Seite sind sie die Warteschlange einer Forschung; Fertiges kann
+  jederzeit zurückgehen, der Rest bleibt übergeben, das Ergebnis ist eine Übersicht nach Aufgaben, und das nächste
+  bringt nur das Neue. Bis das Ergebnis kommt, arbeitet hier niemand an der Aufgabe (`strom task list --handed` listet
   solche Aufgaben, `strom task hand T0002 --back` holt eine zurück). In der Strom-App (ab 3.42.0) auf diesem Computer
-  geht all das ohne Terminal: eine Aufgabe mit derselben Vorschau übergeben, eine erhaltene Datei öffnen, das Ergebnis
-  zurückschicken, es ganz oder nur in Teilen übernehmen, mit dem Bild der Quelle daneben, und die Übernahme
-  zurücknehmen. Was offen blieb, wartet in der App; ob zwei Personen dieselbe sind, entscheidet nur der Mensch. Angabe,
-  Quelle und Suche nennen ihre Herkunft nur in der App: Keine Datei zum Weitergeben nennt einen Helfer.
+  geht all das mit einer Aufgabe ohne Terminal: eine Aufgabe mit derselben Vorschau übergeben, eine erhaltene Datei
+  öffnen, das Ergebnis zurückschicken, es ganz oder nur in Teilen übernehmen, mit dem Bild der Quelle daneben, und die
+  Übernahme zurücknehmen. Was offen blieb, wartet in der App; ob zwei Personen dieselbe sind, entscheidet nur der
+  Mensch. Angabe, Quelle und Suche nennen ihre Herkunft nur in der App: Keine Datei zum Weitergeben nennt einen Helfer.
 - **Lebende sind auch in den Texten der Verstorbenen geschützt:** In einer GEDCOM-Datei zum Weitergeben (`strom export
   gedcom --living`) und in einer an eine andere Person übergebenen Aufgabe schreiben Notizen, Geschichten, Zeugen und
   Quellen sie genauso wie ihr eigener Datensatz; bisher blieben dort die vollen Namen stehen. Erkannt werden sie auch

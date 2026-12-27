@@ -58,7 +58,9 @@ register({
     "--yes; with it what comes together is, in one go, and of the numbered what --take names: a changed value, a new task;\n" +
     "what is proposed to be taken back only as a note at its record, nothing is ever deleted. --same says a new person is\n" +
     "the one here: what they came with is added to that one. What --take leaves out only the same file shows again; without\n" +
-    "--take it waits, and a later result offers it too. Of the user's own computer changes and tasks come by themselves.",
+    "--take it waits, and a later result offers it too. Of the user's own computer changes and tasks come by themselves.\n" +
+    "Of several tasks that went as one file one plan, said task by task, what they share once, and one yes; those that\n" +
+    "did not come back stay handed over.",
   args: [{ name: "file.zip", description: "the result, as it was sent back", required: true }],
   options: [
     { name: "plan", type: "string", value: "[<hash>]", bare: "", description: "the plan alone, nothing written; with the hash of one looked at before: says whether it is still the same; with --yes: written only if it is" },

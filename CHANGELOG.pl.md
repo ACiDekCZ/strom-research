@@ -36,13 +36,17 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   jako małe osobne badanie, a `strom task return` zapisuje wynik do jednego pliku do odesłania. `strom task accept`
   przed zapisem pokazuje, co wynik wnosi; co różni się od tutejszego, czeka na decyzję człowieka, tylko zmiany z
   własnego komputera przychodzą od razu, i nic nie jest usuwane. `strom task undo` cofa całe przejęcie; potem trzeba
-  wczytać badanie w aplikacji Strom ponownie, zanim coś się w niej zmieni. Dopóki wynik nie przyjdzie, nikt tu nad
-  zadaniem nie pracuje (`strom task list --handed` wypisuje takie zadania, `strom task hand T0002 --back` bierze zadanie
-  z powrotem). W aplikacji Strom (od 3.42.0) na tym komputerze można zrobić to samo bez terminala: przekazać zadanie z
-  tym samym podglądem, otworzyć otrzymany plik, odesłać wynik, przyjąć go w całości lub tylko wybrane, z obrazem źródła
-  obok, i cofnąć przyjęcie. To, co zostało nierozstrzygnięte, czeka w aplikacji; o tym, czy dwie osoby to jedna,
-  decyduje tylko człowiek. Fakt, źródło i wyszukiwanie mówią, od kogo pochodzą, tylko w aplikacji: żaden plik do
-  udostępnienia nie wymienia pomocnika.
+  wczytać badanie w aplikacji Strom ponownie, zanim coś się w niej zmieni. W jednym pliku można przekazać też kilka
+  zadań albo całą linię (`strom task hand T0002 T0005` lub `strom task hand G0003`): to, co wspólne, jest w nim raz, a
+  przy zadaniu, którego nie da się przekazać, podany jest powód i pozostałe wychodzą. Po drugiej stronie tworzą kolejkę
+  jednego badania; gotowe można odesłać w każdej chwili, a reszta zostaje przekazana, wynik to jeden przegląd według
+  zadań, a następny wnosi tylko to, co nowe. Dopóki wynik nie przyjdzie, nikt tu nad zadaniem nie pracuje (`strom task
+  list --handed` wypisuje takie zadania, `strom task hand T0002 --back` bierze zadanie z powrotem). W aplikacji Strom
+  (od 3.42.0) na tym komputerze można zrobić to samo z jednym zadaniem bez terminala: przekazać zadanie z tym samym
+  podglądem, otworzyć otrzymany plik, odesłać wynik, przyjąć go w całości lub tylko wybrane, z obrazem źródła obok, i
+  cofnąć przyjęcie. To, co zostało nierozstrzygnięte, czeka w aplikacji; o tym, czy dwie osoby to jedna, decyduje tylko
+  człowiek. Fakt, źródło i wyszukiwanie mówią, od kogo pochodzą, tylko w aplikacji: żaden plik do udostępnienia nie
+  wymienia pomocnika.
 - **Ochrona osób żyjących działa także w tekstach o zmarłych:** w pliku GEDCOM do udostępnienia (`strom export gedcom
   --living`) i w zadaniu przekazanym innej osobie notatki, historie, świadkowie i źródła zapisują je tak samo jak ich
   własny rekord; dotąd zostawały tam pełne imiona i nazwiska. Są rozpoznawane także w wyliczeniu („Jiří i Kateřina

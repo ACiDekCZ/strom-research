@@ -36,13 +36,16 @@ The changes of each version in short. The full notes and the install lines are o
   return` writes the result as one file to send back. `strom task accept` shows what the result brings before anything
   is written; what differs from what is here waits for the person's decision, only changes from one's own computer come
   at once, and nothing is deleted. `strom task undo` undoes the whole of it; the research is then to be loaded in the
-  Strom app again before anything is edited there. Until the result comes, nobody here works on the task (`strom task
-  list --handed` lists such tasks, `strom task hand T0002 --back` takes one back). The Strom app (from 3.42.0) on this
-  computer does all of it without the terminal: a task is handed over there with the same preview, a file that came is
-  opened, the result is sent back and taken in, whole or only what is chosen, with the image of a source beside it, and
-  the taking in is undone. What was left undecided waits in the app; whether two people are one is decided only by the
-  person. A fact, a source and a search say whom they came from, in the app alone: no file made to be shared names a
-  helper.
+  Strom app again before anything is edited there. Several tasks, or a whole line, go as one file too (`strom task hand
+  T0002 T0005`, or `strom task hand G0003`): what they share is in it once, one that cannot go says why and the others
+  go. At the other end they are the queue of one research; those that are done can go back at any time and the others
+  stay handed over, the result is one overview by task and only what is new comes with the next one. Until the result
+  comes, nobody here works on the task (`strom task list --handed` lists such tasks, `strom task hand T0002 --back`
+  takes one back). The Strom app (from 3.42.0) on this computer does all of it with one task without the terminal: a
+  task is handed over there with the same preview, a file that came is opened, the result is sent back and taken in,
+  whole or only what is chosen, with the image of a source beside it, and the taking in is undone. What was left
+  undecided waits in the app; whether two people are one is decided only by the person. A fact, a source and a search
+  say whom they came from, in the app alone: no file made to be shared names a helper.
 - **The living protected in the texts of the dead too:** in a GEDCOM file made to be shared (`strom export gedcom
   --living`) and in a task handed over to another person, notes, stories, witnesses and sources write the living the
   same way as their own record does; until now their full names stayed there. They are known in a list too ("Jiří and

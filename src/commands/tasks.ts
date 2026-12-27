@@ -1186,7 +1186,7 @@ register(
       { name: "off-tree", type: "boolean", description: "the open tasks that wait out of the queue: about people nothing links to the tree yet" },
       { name: "book", type: "string", value: "<B…>", description: "the tasks that need this book (open, at work, parked, waiting — open first; with --state only those): strom task books" },
       { name: "full", type: "boolean", description: "--json: whole records instead of one row each" },
-      { name: "handed", type: "boolean", description: "the tasks handed over: to whom, since when, what came of them" },
+      { name: "handed", type: "boolean", description: "the tasks handed over: to whom, since when, what came of them (of several sent as one file: how many came back)" },
       { name: "review", type: "boolean", description: "the tasks to look at again after a change of the tree, their changes and proposals (strom task review)" },
       {
         name: "order",
@@ -2729,7 +2729,8 @@ register({
     "changed the same records, or names what it added): each such change said, nothing undone.\n" +
     "A task whose result was taken in (strom task accept): that taking in alone, the last one first; what was done on the\n" +
     "task here before stays, the task is handed over again and the same file can be taken in once more. The user then\n" +
-    "loads the research in the Strom app again before editing there: a page opened earlier would send back what was undone.",
+    "loads the research in the Strom app again before editing there: a page opened earlier would send back what was undone.\n" +
+    "A result of several tasks is undone whole, whichever of them is named.",
   args: [{ name: "task", description: "the task of the instruction, or the one whose result was taken in (T…)", required: true }],
   options: [{ name: "yes", type: "boolean", description: "undo now (without it: what would be undone, and what holds it)" }],
   examples: ["strom task undo T0012", "strom task undo T0012 --yes"],

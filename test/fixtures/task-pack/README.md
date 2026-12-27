@@ -13,3 +13,8 @@ What raises the format is said at the head of `core/taskpack.ts`.
 writes them (`core/taskresult.ts`): a find, a fact taken back, a note beside the sources. The formats of packages and of
 results are counted apart (`TASK_PACK_FORMAT`, `TASK_RESULT_FORMATS`); the same rule holds for both. Until the first beta:
 `STROM_MAKE_TASK_PACK=1 node --test test/cli/task-return.test.ts`.
+
+`tasks/person.zip` and `tasks/result-person.zip` are of several tasks handed over as one file (`needs: ["tasks"]`, still
+format 1: a strom that does not know the word refuses the file and says to update): three tasks, two of them in the
+result, one done and one not. The same rule holds: not made anew once a beta that writes them is out. Until then:
+`STROM_MAKE_TASK_PACK=1 node --test test/cli/task-many-kept.test.ts`.
