@@ -19,6 +19,7 @@ import { register, type CommandDef } from "../cli/registry.ts";
 import { ui } from "../cli/ui.ts";
 import { DISK_FULL, EXIT, isDiskFull, StromError, UsageError } from "../core/errors.ts";
 import { appTexts, assertHands, lockedScans, overSaid, packAsked, preview, previewSaid, texts, type HandAsk } from "../core/handapp.ts";
+import { fileSaid } from "../core/handin.ts";
 import { fromNameOf, handFile, handFolder, handReadme } from "../core/handfile.ts";
 import { CalledOff, calledOff, clearPart, jobRuns, listJobs, newJobId, openJob, saveJob, settleJobs, startSaving, type HandJob } from "../core/handjobs.ts";
 import { keepFile, takeTicket } from "../core/handkept.ts";
@@ -29,7 +30,7 @@ import { freeBytes, ORIGINAL_RESERVE } from "../core/originals.ts";
 import type { Env } from "../core/paths.ts";
 import { listOpt, normId } from "../core/records.ts";
 import { damagedImage, halfOf, handPack, manifestOf, settleHalf, writeHalf, type TaskPack } from "../core/taskpack.ts";
-import type { Tree } from "../core/tree.ts";
+import { knownTreesIn, type Tree } from "../core/tree.ts";
 
 const PERSON = "Handing a task over and taking it back is the user's own decision, never an agent's";
 
@@ -48,8 +49,8 @@ register({
   hidden: true,
   description: "The preview of a hand-over and the texts that go, for the Strom app; it writes nothing. In the terminal: strom task hand.",
   args: [
-    { name: "what", description: "preview | texts | unread", required: true },
-    { name: "task", description: "task ID", required: true },
+    { name: "what", description: "preview | texts | unread | file", required: true },
+    { name: "task", description: "task ID; file: the SHA-256 of one put aside", required: true },
   ],
   options: [
     { name: "to", type: "string", value: "<person|computer>", description: "for another person, or a computer of one's own" },
@@ -62,13 +63,14 @@ register({
   run(ctx, { args, opts }) {
     appOnly(ctx);
     const tree = ctx.tree();
+    if (args[0] === "file") return { text: "", data: fileSaid(tree, knownTreesIn(ctx.treesDir(), ctx.settings.config.extraTrees ?? []), sharedOf(ctx), args[1]!) };
     const a: HandAsk = {
       task: normId(args[1]!, "task"), to: opts.to === "computer" ? "computer" : "person",
       with: ids(opts.with), without: ids(opts.without), drop: ids(opts.drop), ...(opts.again === undefined ? {} : { again: String(opts.again) }),
     };
     if (args[0] === "texts") return { text: "", data: { texts: texts(tree, ctx.env, a, sharedOf(ctx)) } };
     if (args[0] === "unread") return { text: "", data: { unread: texts(tree, ctx.env, a, sharedOf(ctx)).filter((t) => !t.read).length } };
-    if (args[0] !== "preview") throw new UsageError("strom handover look preview|texts|unread <task>", { code: "handover.body" });
+    if (args[0] !== "preview") throw new UsageError("strom handover look preview|texts|unread|file <task>", { code: "handover.body" });
     return { text: "", data: preview(tree, ctx.env, a, sharedOf(ctx)) };
   },
 });

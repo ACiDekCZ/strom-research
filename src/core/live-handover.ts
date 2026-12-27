@@ -16,6 +16,7 @@ import { revealFile } from "./chromium.ts";
 import type { DecideAnswer } from "./decide.ts";
 import { EXIT, isDiskFull } from "./errors.ts";
 import { FROM_NAME_MAX } from "./handfile.ts";
+import { cameAs, FILE_SHA, putAside, putFile } from "./handin.ts";
 import { cancelJob, JOB_ID, jobRuns, jobSaid, listJobs, newJobId, readJob, settleJobs } from "./handjobs.ts";
 import { answeredBefore, askedWhat, forgetOld, handoverDir, issueTicket, keepAnswer, keptFile, markRead, TICKET_ENV, type Keyed } from "./handkept.ts";
 import { taskOfHandover } from "./handover.ts";
@@ -34,6 +35,8 @@ export interface HandoverBridge {
   note: (text: string) => void;
   track: (child: ChildProcess) => void;
   head: () => string;
+  /** The folder of the shared images. */
+  shared: () => string;
   /** The research is being written now, by whoever: why it is not read. */
   busy: () => Json | undefined;
   /** Nobody researches here (an archive, the sample, a research waiting for its agent): why nothing is handed over. */
@@ -113,6 +116,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
   const send = (res: http.ServerResponse, [status, body, headers]: DecideAnswer) => {
     if (!res.headersSent && !res.destroyed) res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers }).end(JSON.stringify(body));
   };
+  const fileGone: DecideAnswer = [404, refusal("the file is not here any more: choose it again", "handover.file-gone")];
   const personOnly = (what: string): DecideAnswer => {
     let lang = "en";
     try {
@@ -345,12 +349,33 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
       return true;
     }
     if (get && sub === "jobs" && act && !rest) return say(JOB_ID.test(act) ? jobNow(act) : [404, refusal("no such file is being made", "handover.none", { job: act.slice(0, 40) })]);
+    if (get && sub === "files" && act && !rest) {
+      if (!FILE_SHA.test(act)) return say(bad("files/<sha256>", "file"));
+      const held = closedNow() ?? (putAside(b.shared(), act) ? busyNow() : fileGone);
+      if (held) return say(held);
+      req.resume();
+      look(["file", act], res, (a) => send(res, a));
+      return true;
+    }
     if (req.method !== "POST" && req.method !== "PUT") return false;
     if (!origin) return say([403, refusal("only the Strom app may write here", "app.only")]);
     if (req.method === "POST" && sub === "texts-read" && !act) {
       const held = closedNow() ?? busyNow();
       if (held) return say(held);
       textsRead(req, res);
+      return true;
+    }
+    if (req.method === "PUT" && sub === "files" && act && !rest) {
+      if (!FILE_SHA.test(act)) return say(bad("files/<sha256>", "file"));
+      const shut = closedNow();
+      if (shut) return say(shut);
+      let name: string | undefined;
+      try {
+        name = decodeURIComponent(String(req.headers["x-strom-name"] ?? ""));
+      } catch {
+        return say(bad("X-Strom-Name: the file's name as encodeURIComponent writes it", "name"));
+      }
+      putFile(req, b.shared(), act, cameAs(name, act), (s) => send(res, "code" in s ? [s.status, refusal(s.why, s.code, s.params as never)] : [s.status, { file: act, bytes: s.bytes }]));
       return true;
     }
     if (req.method === "POST" && sub === "jobs" && act && rest === "cancel") {

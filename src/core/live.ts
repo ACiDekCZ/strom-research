@@ -1353,6 +1353,11 @@
 //                          drop?, marks?}]}. POST /handover/texts-read {task, keys, to?} → {unread} (.strom/handover)
 //   /handover/jobs/<job>  a file being made: {id, kind, tasks, state, phase, done?, total?, cancel?, file?, handover?, whatOut?,
 //                          code?, params?}. POST …/cancel → the same; 409 handover.too-late once it is being saved
+//   PUT <token>/handover/files/<sha256>  a task or a result put aside (handover-in/ beside the shared images, a day):
+//                          the ZIP as it is, X-Strom-Name → 201 {file, bytes}, there already 200; 400 handover.broken (not
+//                          whole) | handover.over, 507 disk.full. GET the same → what is in it, checked whole: {file, kind:
+//                          task|result, name, bytes, from?, since, tasks: [{id, what, words?}], leftOut, counts?,
+//                          opened?, research?}; 404 handover.file-gone, 409 handover.newer | own | other-research | not-ours
 //   POST <token>/device/x  sealed by the app paired here (core/live-here.ts), device/handover/<act>: hand, again → 202 {job}
 //                          (409 handover.moved {preview} | handover.busy {job} | task.hand-living, 413 handover.too-big, 403
 //                          handover.locked), take-back, hand-again, snooze → {task, head, undo?, until?}, reveal → {shown}.
@@ -1538,6 +1543,7 @@ import { endWork, excerptAnswer, excerptOnThread, fixesOnThread, gedOnThread, ge
 import { IMAGE_MIME, IMAGE_SHA, imageFile, readImage } from "./liveimages.ts";
 import { markServedWithMedia, treeMediaFile } from "./treemedia.ts";
 import { isStatusPart, secs, splitStatus, stampOne, stampPaths, StatusBusy, StatusKeeper, STATUS_PARTS, type ArchivesMade, type LogPeriod, type StatusMade, type StatusPart, type SignSaid, withJobs, withSign } from "./livestatus.ts";
+import { cleanHandIn, HAND_IN } from "./handin.ts";
 import { anyJobs, jobsShown } from "./handjobs.ts";
 import { timed } from "./timing.ts";
 import { archivesFile } from "./terms.ts";
@@ -5944,6 +5950,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     note: (text) => noteLive(root, text),
     track,
     head: headHere,
+    shared: () => new Settings(env, {}).shared()!.value,
     busy: () => {
       const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
       return writing || adopting || personWriting || heldByOther(holder) ? { holding: holdingKind(holder) } : undefined;
@@ -13584,6 +13591,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           incomingCleaned = Date.now();
           const shared = new Settings(env, {}).shared()?.value;
           const gone = shared ? cleanIncoming(shared) : 0;
+          const aside = shared ? cleanHandIn(shared) : 0;
+          if (aside) noteLive(root, `${counted(aside, "file")} of a task put aside a day ago and not used removed (${HAND_IN})`);
           if (gone) noteLive(root, `${counted(gone, "upload")} cut short a day ago removed (media/.incoming)`);
           // this research's queued files no job names any more (never another research's, never one a job waits for)
           const orphans = shared ? safe("the queue's files", () => cleanQueued(shared, root, queueTag(readTree(root, env).config.id))) ?? 0 : 0;

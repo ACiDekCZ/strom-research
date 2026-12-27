@@ -62,8 +62,8 @@ export interface App {
 export const newAsk = (): string => crypto.randomUUID();
 
 /** The research with its bridge and the paired app; `done` ends it. */
-export async function app(o: { env?: Record<string, string>; change?: (r: Record<string, Raw>) => void; before?: (w: World) => void | Promise<void> } = {}): Promise<App> {
-  const { w } = await world(o.change);
+export async function app(o: { env?: Record<string, string>; change?: (r: Record<string, Raw>) => void; made?: { w: World }; before?: (w: World) => void | Promise<void> } = {}): Promise<App> {
+  const { w } = o.made ?? (await world(o.change));
   const desk = path.join(w.env.HOME!, "Desktop");
   fs.mkdirSync(desk, { recursive: true });
   Object.assign(w.env, { STROM_ISOLATED: "1", STROM_NO_OPEN: "1", ...o.env });

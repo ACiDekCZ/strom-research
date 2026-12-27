@@ -201,7 +201,7 @@ class Rings {
 /** An event of someone of whom only the least goes: when and where, by no source. */
 const bareEvent = (e: Event): Event => ({ id: e.id, kind: e.kind, ...(e.date ? { date: e.date } : {}), ...(e.place ? { place: e.place } : {}), status: "possible", citations: [] });
 
-function namedOnly(p: Person): Person {
+export function namedOnly(p: Person): Person {
   const n = primaryName(p);
   const events = [birthEvent(p), deathEvent(p)].filter((e): e is Event => !!e).map(bareEvent);
   return { id: p.id, type: "person", created: p.created, updated: p.updated, names: [{ given: n.given, surname: n.surname }], sex: p.sex, events, notes: [] };

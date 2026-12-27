@@ -213,9 +213,9 @@ function rebuildable(parts: string[]): boolean {
   return (parts[1] === "views" || parts[1] === "excerpts") && parts.length > 2 && /\.(jpe?g|png)$/i.test(parts.at(-1)!);
 }
 
-/** What of the shared folder is not copied: what strom makes again (its cache, the pace of hosts), a lock — the images apart. */
+/** What of the shared folder is not copied: what strom makes again (its cache, the pace of hosts), a file put aside for a day, a lock — the images apart. */
 function sharedSkipped(parts: string[]): boolean {
-  if (parts[0] === "cache" || parts[0] === "net" || parts[0] === "media") return true;
+  if (parts[0] === "cache" || parts[0] === "net" || parts[0] === "handover-in" || parts[0] === "media") return true;
   return /\.lock$/.test(parts.at(-1)!);
 }
 

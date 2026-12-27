@@ -363,7 +363,7 @@ test("the shared folder goes with the backup: its images linked (no room twice, 
   const tree = path.join(home, "Novákovi");
   const shared = path.join(home, "shared");
   const cfg = path.join(dir, "cfg");
-  for (const d of [path.join(tree, "data"), path.join(shared, "media", "0f"), path.join(shared, "media", "e1"), path.join(shared, "plugins", "connectors", "archiv"), path.join(shared, "inbox"), path.join(shared, "cache"), path.join(shared, "net"), cfg]) fs.mkdirSync(d, { recursive: true });
+  for (const d of [path.join(tree, "data"), path.join(shared, "media", "0f"), path.join(shared, "media", "e1"), path.join(shared, "plugins", "connectors", "archiv"), path.join(shared, "inbox"), path.join(shared, "cache"), path.join(shared, "net"), path.join(shared, "handover-in"), cfg]) fs.mkdirSync(d, { recursive: true });
   fs.writeFileSync(path.join(tree, "data", "person.jsonl"), "{}\n");
   const images = [path.join(shared, "media", "0f", "0f".padEnd(64, "1")), path.join(shared, "media", "e1", "e1".padEnd(64, "2"))];
   images.forEach((f, i) => fs.writeFileSync(f, Buffer.alloc(1000 * (i + 1), i)));
@@ -371,6 +371,7 @@ test("the shared folder goes with the backup: its images linked (no room twice, 
   fs.writeFileSync(path.join(shared, "inbox", "čeká.json"), "{}");
   fs.writeFileSync(path.join(shared, "cache", "c"), "c");
   fs.writeFileSync(path.join(shared, "net", "pace.json"), "{}");
+  fs.writeFileSync(path.join(shared, "handover-in", "a.zip"), "somebody's task, here for a day");
   fs.writeFileSync(path.join(shared, "media.lock"), "{}");
   // an upload of the app still coming (or cut short): no image of the backup, never linked to grow on there (N3)
   fs.mkdirSync(path.join(shared, "media", ".incoming"));
