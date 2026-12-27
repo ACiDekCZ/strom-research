@@ -890,10 +890,11 @@
 //                          sessions, groups, text, summary?, commits, undone?}); 503 research.busy while written
 //   GET <token>/tasks/<T…>/undo  what undoing its changes would do (nothing written): {task, head, can, reasonCode?,
 //                          reason?, counts {back, out, tasks}, records [{id, type, how: back|out|drop}], blocked [{id, what,
-//                          by {session?, task?, user?, send?, agent?}, at}]} (feature task.undo)
+//                          by {session?, task?, user?, send?, agent?}, at, name?, head?: of /log}]} (feature task.undo). Of a
+//                          task whose result was taken in too, that taking in alone: result {id, seq, from, handed}
 //   POST <token>/tasks/<T…>/undo  {confirm: true}: strom task undo T… --yes, the person's — {undone {back, out, tasks},
 //                          backup {head, at}, head, parent}; 404 task.none, 409 task.undo.blocked {blocked} | running |
-//                          done | state | inbox | unsaved (feature task.undo). Devices read /tasks; both POSTs are the computer's
+//                          done | state | inbox | unsaved, 403 handover.person: the taking in of a result (feature task.undo). Devices read /tasks; both POSTs are the computer's
 //   POST <token>/tasks/<T…>/answer  {"do": "edit", "text", "expect": answered.at} | {"do": "undo", "expect"}: the person's
 //                          answer set right or taken back while no session took the task (spec 185, feature
 //                          waiting.answer.edit; strom task answer) → {task, state: open, answered} | {task, state:
@@ -1358,7 +1359,7 @@
 //                          returnapp.ts): {n, prev?, task, to, for, can, nothing, bytes, state, counts, sincePrev?, examples
 //                          [{kind, id, title}], living, stays [{id, why, host?}], unused, summary, done, left}; can: false —
 //                          {…, code: task.return-…, params?}. 404 handover.none (no such research, another task)
-//   /handover/jobs/<job>  what is being made: {id, kind: hand|return|open, tasks, state, phase, done?, total?, cancel?, file?,
+//   /handover/jobs/<job>  what is being made: {id, kind: hand|return|open|accept, tasks, state, phase, done?, total?, cancel?, file?,
 //                          handover?, whatOut?, result?, research? {id, name, already}, code?, params?}. POST …/cancel → the same; 409 handover.too-late once it is being saved
 //   PUT <token>/handover/files/<sha256>  a task or a result put aside (handover-in/ beside the shared images, a day):
 //                          the ZIP as it is, X-Strom-Name → 201 {file, bytes}, there already 200; 400 handover.broken (not
@@ -1369,12 +1370,19 @@
 //                          from, at}, tasks, counts, new (200 at most, newMore), changes, same, conflicts, leads, notes,
 //                          again, before, leftOut}, each item with a `key` that stays; …/plan/new?base=&from=200 → {new,
 //                          next}, 409 result.moved {plan}. …/scan/<M…>  an image as it is in the file
+//   /handover/results/<r>  what became of a result taken in (commands/resultapp.ts): {result, state: none|accepted|undone,
+//                          at, tasks, written {new, changes, conflicts, scans}, left, undo?, decisions [{title, person?,
+//                          choice: take|skip|same|other|later, by, source?}]}
 //   POST <token>/device/x  sealed by the app paired here (core/live-here.ts), device/handover/<act>: hand, again → 202 {job}
 //                          (409 handover.moved {preview} | handover.busy {job} | task.hand-living, 413 handover.too-big, 403
 //                          handover.locked), take-back, hand-again, snooze → {task, head, undo?, until?}, reveal → {shown}.
 //                          open {file: <sha256>}: that task a research of its own, by whichever research's bridge → 202
 //                          {job}; return {tasks: [{id, done, left?}], state?} → 202 {job} (409 handover.nothing |
 //                          handover.moved {preview} | task.return-session, 413 handover.too-big); reveal {result} its file.
+//                          accept {file, base, take: [key], same?: {key: same|other|later}} | {file, own: true} → 200 {result,
+//                          written, left, tasks, undo?, head}, 202 {job} past two seconds (409 result.moved {plan} |
+//                          task.accept-held); undo {result}: that taking in undone, the last one → {undone {back, out, tasks},
+//                          tasks, backup?, head} (409 task.undo.blocked {blocked} | …)
 //                          Each with an `ask`: the same one again is answered, not done. Plainly, POST /handover/<act>: 403
 //                          handover.person {pair}
 //   GET <token>/archives  the archives and the way the agent's images go there (spec 206 K1.1, core/archivesview.ts): {rev,
@@ -1639,6 +1647,7 @@ import { humanTask } from "../cli/human.ts";
 import { INSTRUCTION_DAYS, instructionListed, isInstruction } from "./instruction.ts";
 import { taskChanges, taskSessions } from "./taskchanges.ts";
 import { planTaskUndo } from "./taskundo.ts";
+import { lastUndone, standingResult } from "./acceptundo.ts";
 import { foldText } from "./text.ts";
 import { knownNewerVersion, updateChannel } from "./update.ts";
 import { whatsNew } from "./whatsnew.ts";
@@ -6640,7 +6649,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const one = id ? tree.get<Task>(id) : undefined;
         if (writing || adopting || personWriting || heldByOther(holder)) json(503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5, holding: holdingKind(holder) }, 5);
         else if (!sub && (!Number.isInteger(days) || days < 1 || days > 90)) json(400, taskSaid(tree, refusal("?days=1…90: how long ended tasks are listed", "task.query")));
-        else if (sub && (!one || one.type !== "task" || !(isInstruction(one) || (!act && !actsAsArchive(tree) && listTaskListed(one, now(), 90))) || (act && act !== "changes" && act !== "undo")))
+        else if (sub && (!one || one.type !== "task" || !(isInstruction(one) || (!act && !actsAsArchive(tree) && listTaskListed(one, now(), 90)) || (act === "undo" && resultUndone(tree, one, byDevice))) || (act && act !== "changes" && act !== "undo")))
           json(404, taskSaid(tree, refusal(`no task of the person's instruction: ${sub.slice(0, 20)}`, "task.none", { task: sub.slice(0, 20) })));
         else {
           const ranked = rankedNow(tree, new Settings(env, {}), headHere()).ranked;
@@ -8857,6 +8866,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     };
   };
 
+  /** A result of the task taken in stands here, or was undone: what undoing it would do is said, without an agent too — never to a device, in an archive nor the demo. */
+  const resultUndone = (tree: Tree, t: Task, byDevice = false): boolean => !byDevice && !isArchive(tree) && !isDemo(tree.config) && (standingResult(t) !== undefined || lastUndone(t) !== undefined);
+
   /**
    * The changes of a task of the person's instruction undone as a whole (spec 173 V5: POST /tasks/<T…>/undo {confirm:
    * true}): strom task undo T… --yes — answered {undone: {back, out, tasks}, backup: {head, at}, head, parent}. Refused:
@@ -8870,6 +8882,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       if (Object.keys(body).some((k) => k !== "confirm") || body.confirm !== true) return { code: 400, body: refusal(`the body: {"confirm": true}`, "task.body") };
       const id = /^T\d{1,9}$/iu.test(raw) ? `T${raw.slice(1).padStart(4, "0")}` : "";
       const t = id ? tree.get<Task>(id) : undefined;
+      // the taking in of a result is undone by the person in the paired app alone (POST device/handover/undo, spec 201 2.9)
+      if (t?.type === "task" && standingResult(t)) return { code: 403, body: refusal("only the person, in the Strom app paired on this computer", "handover.person", { task: t.id }) };
       if (!t || t.type !== "task" || !isInstruction(t)) return { code: 404, body: refusal(`no task of the person's instruction: ${raw.slice(0, 20)}`, "task.none", { task: raw.slice(0, 20) }) };
       return { args: ["task", "undo", t.id, "--yes"] };
     },

@@ -52,11 +52,11 @@ export const HAND_BODY_MAX = 64 * 1024;
 const SMALL_BODY_MAX = 4096;
 /** What only the person does, in the paired app; those a later strom does are refused the same. */
 const PERSONS = new Set(["hand", "open", "return", "accept", "undo", "again", "take-back", "hand-again", "snooze", "reveal"]);
-const ACTS = new Set(["hand", "open", "return", "accept", "again", "take-back", "hand-again", "snooze", "reveal"]);
+const ACTS = new Set(["hand", "open", "return", "accept", "undo", "again", "take-back", "hand-again", "snooze", "reveal"]);
 /** Those a strom of its own makes for a while: a job the app follows. */
 const MAKES = new Set(["hand", "again", "return", "open", "accept"]);
 /** What needs no agent here: a research waiting for one opens a task sent to the person, and its result is returned. */
-const AGENTLESS = new Set(["open", "return", "accept", "reveal"]);
+const AGENTLESS = new Set(["open", "return", "accept", "undo", "reveal"]);
 /** A result says in words what is left, one taken in what the person decided of each thing; what opens a file names it alone. */
 const LONG_BODY = new Set(["hand", "again", "return", "accept"]);
 /** What a job was, for the bridge's log. */
@@ -118,7 +118,10 @@ function refusalFrom({ code, stdout, stderr }: Pick<StromResult, "code" | "stdou
   else if (said === "taskpack.result") Object.assign(params, { field: "file" }), (said = "handover.body");
   else if (["task.hand-to", "task.hand-from", "task.hand-with", "record.unknown", "usage"].includes(said)) said = "handover.body";
   const status = statusOf(said);
-  return [status, { error: why, code: said, text: why, ...(Object.keys(params).length ? { params } : {}) }];
+  // as POST tasks/<T>/undo says it
+  const blocked = said === "task.undo.blocked" ? params.blocked : undefined;
+  if (blocked) delete params.blocked;
+  return [status, { error: why, code: said, text: why, ...(Object.keys(params).length ? { params } : {}), ...(blocked ? { blocked } : {}) }];
 }
 
 function jsonOf(text: string): Json | undefined {
@@ -317,6 +320,9 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
     } else if (what === "reveal" && body.result !== undefined) {
       if (typeof body.result !== "string" || !HANDOVER.test(body.result) || body.handover !== undefined) return bad('"result": the result it is about, without "handover"', "result");
       request = { result: body.result };
+    } else if (what === "undo") {
+      if (typeof body.result !== "string" || !HANDOVER.test(body.result)) return bad('"result": the result it is about', "result");
+      request = { result: body.result };
     } else {
       if (typeof body.handover !== "string" || !HANDOVER.test(body.handover)) return bad('"handover": the hand-over it is about', "handover");
       request = { handover: body.handover };
@@ -337,7 +343,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
     const job = makes ? listJobs(t).find((j) => j.ask === ask) : undefined;
     if (job) return job.what === asked ? [202, { job: job.id }] : other();
     const answer = (async () => {
-      const got = what === "reveal" ? reveal(t, request) : await writing(`${what} ${String(request.task ?? request.handover ?? (what === "accept" ? "a result" : "a task somebody sent"))}`, () => (makes ? makeIt(t, what, { ...request, ask, what: asked, job: newJobId() }) : doIt(t, what, request)));
+      const got = what === "reveal" ? reveal(t, request) : await writing(`${what} ${String(request.task ?? request.handover ?? (what === "undo" ? "a result" : what === "accept" ? "a result" : "a task somebody sent"))}`, () => (makes ? makeIt(t, what, { ...request, ask, what: asked, job: newJobId() }) : doIt(t, what, request)));
       if (got && got[0] < 300) keepAnswer(t, { ask, what: asked, at: Date.now(), status: got[0], body: got[1] as Json });
       return got;
     })();

@@ -38,6 +38,7 @@ import { askSame, backHere, changesHere, chosen, conflictsHere, factAgain, field
 import { noteFiles } from "./taskfound.ts";
 import { factHere, numbered, recordHere, theirsIn, valueHere, wordsHere, type Taking } from "./tasknumbers.ts";
 import { nowOf, planWork, textKey, workKey, type Path, type PlanEntry, type PlanItem, type PlanWork, type TaskPlan } from "./taskplan.ts";
+import { RESULT_UNDO_OP } from "./taskchanges.ts";
 import type { TaskResultManifest } from "./taskresult.ts";
 import { isTheirs, type HandedOver, type TakenResult } from "./taskresultin.ts";
 import { quotable, wordsKey, theirsHead } from "./theirs.ts";
@@ -132,18 +133,18 @@ export function acceptResult(tree: Tree, o: AcceptOptions): Accepted {
 }
 
 /**
- * A result an ended strom wrote whole and never saved in the history (killed before its commit; whoever writes it holds
+ * A result an ended strom wrote whole, or its undo (`undone`), and never saved in the history (killed before its commit; whoever writes it holds
  * the lock till then, so nobody is at it now): saved, before anything is read against it.
  */
-export function finishAccept(tree: Tree, task: string, commit: () => void): void {
-  const logs = git.changes(tree.root, ["data/ops/"]).map((c) => c.path).filter((p) => p.endsWith(".jsonl") && opsOfFile(path.join(tree.root, ...p.split("/"))).some((op) => op.op === "task.accept" && op.targets.includes(task)));
+export function finishAccept(tree: Tree, task: string, commit: () => void, undone = false): void {
+  const kind = undone ? RESULT_UNDO_OP : "task.accept";
+  const logs = git.changes(tree.root, ["data/ops/"]).map((c) => c.path).filter((p) => p.endsWith(".jsonl") && opsOfFile(path.join(tree.root, ...p.split("/"))).some((op) => op.op === kind && op.targets.includes(task)));
   if (!logs.length) return;
   for (const l of logs) tree.endedLogs.add(l);
   // something of this command's own for a commit to hold
-  tree.put(tree.get<Task>(task)!, { op: "task.accept", targets: [task], summary: `${task}: a result taken in that ended on the way brought to its end` });
+  tree.put(tree.get<Task>(task)!, { op: kind, targets: [task], summary: `${task}: a result ${undone ? "undone" : "taken in"} that ended on the way brought to its end` });
   commit();
 }
-
 
 /** Another plan of the same file (somebody joined): an item is the one looked at when it stands at the same place; what only came up now was never asked. */
 function decisions(looked: TaskPlan, on: TaskPlan, said: Chosen): Chosen {

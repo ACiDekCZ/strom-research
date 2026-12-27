@@ -1207,7 +1207,7 @@ export interface Task extends BaseRecord {
      * of it was written, as the person counts it; `waits`: of what is left what nobody decided yet; `decided`: what the
      * person said, one by one (what it was about, never the words of the result).
      */
-    results?: { id: string; seq: number; at: string; session?: string; head?: string; ids?: Record<string, string>; joined?: string[]; words?: string[]; left?: string[]; refused?: string[]; conflicts?: string[]; unfinished?: string; undone?: { at: string; by: string }; written?: ResultWritten; waits?: string[]; decided?: ResultDecided[] }[];
+    results?: { id: string; seq: number; at: string; session?: string; head?: string; ids?: Record<string, string>; joined?: string[]; words?: string[]; left?: string[]; refused?: string[]; conflicts?: string[]; unfinished?: string; undone?: { at: string; by: string; back?: number; out?: number; tasks?: number }; written?: ResultWritten; waits?: string[]; decided?: ResultDecided[] }[];
     back?: { at: string; by: string };
   }[];
   /** Its changes undone by the person (strom task undo, core/taskundo.ts): when, by whom, the history's head before. */

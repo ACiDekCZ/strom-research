@@ -77,7 +77,7 @@ for (const to of ["other", "own"] as const)
         assert.notDeepEqual(alive(now(x)), lives);
 
         const looked = planTaskUndo(now(x), task(now(x)));
-        assert.deepEqual([looked.can, looked.blocked, looked.result], [true, [], { seq: 1, from: "Karel Ukázkový", handed: true }]);
+        assert.deepEqual([looked.can, looked.blocked, looked.result], [true, [], { id: results(now(x))[0]!.id, seq: 1, from: "Karel Ukázkový", handed: true }]);
         undo(x);
         asBefore(x, before);
         const gone = (id: string): boolean => /^N/u.test(id) || now(x).get<Task>(id)?.state === "dropped";
@@ -134,7 +134,7 @@ test("results 1 and 2 taken in, 2 undone: as after 1; then 1 undone too: as befo
     x.accept({ there: two, seq: 2, finished: true });
     assert.equal(task(now(x)).state, "done");
 
-    assert.deepEqual(planTaskUndo(now(x), task(now(x))).result, { seq: 2, from: "Karel Ukázkový", handed: false });
+    assert.deepEqual(planTaskUndo(now(x), task(now(x))).result, { id: results(now(x))[1]!.id, seq: 2, from: "Karel Ukázkový", handed: false });
     undo(x);
     asBefore(x, after1);
     assert.equal(task(now(x)).state, "open");

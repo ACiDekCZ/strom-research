@@ -8,7 +8,7 @@
 import { eventName } from "../cli/human.ts";
 import { ui } from "../cli/ui.ts";
 import { standingResult } from "../core/acceptundo.ts";
-import { StromError } from "../core/errors.ts";
+import { StromError, UsageError } from "../core/errors.ts";
 import { yearLabel } from "../core/gdate.ts";
 import { fileRefusal } from "../core/handin.ts";
 import { isHanded } from "../core/handover.ts";
@@ -18,6 +18,7 @@ import { recordLabel } from "../core/find.ts";
 import { acceptResult, type AcceptOptions } from "../core/taskaccept.ts";
 import { fieldWord, type Choice } from "../core/taskdecide.ts";
 import { nowOf } from "../core/taskplan.ts";
+import { applyTaskUndo } from "../core/taskundo.ts";
 import { clipText } from "../core/text.ts";
 import type { KnownTree, Tree } from "../core/tree.ts";
 import { appPlan, isOffered, keySaid, movedError, resultAside } from "./acceptapp.ts";
@@ -126,6 +127,25 @@ export function resultSaid(tree: Tree, id: string): Json {
     ...(!r.undone && standingResult(task)?.result === r ? { undo: true } : {}),
     decisions: (r.decided ?? []).map((d) => decisionSaid(tree, d)),
   };
+}
+
+/**
+ * Its taking in undone, as the person asks by its number (strom handover do undo): the one that stands, no other. Undone
+ * by now — the same said twice, a strom ended before it answered —, what was done then.
+ */
+export function undoResult(tree: Tree, id: string, save: (task: string) => void): Json {
+  const found = resultOf(tree, id);
+  if (!found) throw new UsageError("no such result taken in here", { hint: "strom task list --handed", code: "handover.none" });
+  const said = (undone: Json, more: Json = {}): Json => ({ undone, tasks: [taskSaid(tree.get<Task>(found.task.id)!)], ...more });
+  if (found.result.undone) {
+    save(found.task.id);
+    const { back = 0, out = 0, tasks = 0 } = found.result.undone;
+    return said({ back, out, tasks });
+  }
+  if (standingResult(found.task)?.result !== found.result)
+    throw new UsageError(`another result of ${found.task.id} was taken in after it: that one first`, { hint: `strom task undo ${found.task.id}`, code: "task.undo.state", params: { task: found.task.id } });
+  const { plan, backup } = applyTaskUndo(tree, found.task, { givenIn: "app" });
+  return said(plan.counts, { backup });
 }
 
 const NAME_MAX = 120;

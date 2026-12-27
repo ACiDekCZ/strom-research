@@ -2,7 +2,8 @@
 // bridge runs it. The terminal's way is strom task hand, strom task return and strom unpack; these three are hidden and the app's alone.
 //
 //   look  what would go: the preview, its texts — reads, changes nothing
-//   do    a task handed over: taken back, that undone, its reminder put off; what a strom ended by force left, settled
+//   do    a task handed over: taken back, that undone, its reminder put off; a result's taking in undone;
+//         what a strom ended by force left, settled
 //   make  the file and the hand-over, the file of a result, a task somebody sent opened as a research, a result taken in — in a strom of
 //         its own (detached: the bridge may end), a job core/handjobs.ts keeps
 //
@@ -40,7 +41,7 @@ import { knownTreesIn, Tree } from "../core/tree.ts";
 import { syncAgentFiles } from "../agents/files.ts";
 import { finishAccept } from "../core/taskaccept.ts";
 import { lookPlan, lookScan, planMore, planPage } from "./acceptapp.ts";
-import { acceptAside, resultSaid, type AcceptAsk } from "./resultapp.ts";
+import { acceptAside, resultSaid, undoResult, type AcceptAsk } from "./resultapp.ts";
 import { ensureShared } from "./setup.ts";
 
 const PERSON = "Handing a task over and taking it back is the user's own decision, never an agent's";
@@ -116,18 +117,24 @@ register({
   hidden: true,
   person: PERSON,
   description: "Only the Strom app paired on this computer, through its bridge, once for each request. In the terminal: strom task hand <task> --back.",
-  args: [{ name: "act", description: "take-back | hand-again | snooze | settle", required: true }],
+  args: [{ name: "act", description: "take-back | hand-again | snooze | undo | settle", required: true }],
   examples: ["strom handover do take-back"],
   run(ctx, { args }) {
     appOnly(ctx);
     const tree = ctx.tree();
     const act = args[0]!;
-    if (!["take-back", "hand-again", "snooze", "settle"].includes(act)) throw new UsageError("strom handover do take-back|hand-again|snooze|settle", { code: "handover.body" });
+    if (!["take-back", "hand-again", "snooze", "undo", "settle"].includes(act)) throw new UsageError("strom handover do take-back|hand-again|snooze|undo|settle", { code: "handover.body" });
     if (act === "settle") {
       const { task } = takeTicket(tree, ctx.env, act) as { task?: string };
       if (task) finishAccept(tree, task, () => commitAccept(ctx, task));
       settle(ctx, tree);
       return { text: "", data: { settled: true } };
+    }
+    if (act === "undo") {
+      const { result } = takeTicket(tree, ctx.env, act) as { result: string };
+      const data = tree.withTreeLock(() => undoResult(tree, result, (task) => finishAccept(tree, task, () => commitAccept(ctx, task), true)));
+      standAt(ctx.env, "undone");
+      return { text: "", data };
     }
     const { handover } = takeTicket(tree, ctx.env, act) as { handover: string };
     const found = taskOfHandover(tree, handover);
@@ -174,7 +181,10 @@ interface HandRequest {
 function standAt(env: Env, phase: string): void {
   const said = env.STROM_TEST_HANDOVER_HOLD;
   if (!said?.startsWith(`${phase}:`)) return;
-  while (fs.existsSync(said.slice(phase.length + 1))) sleepSync(20);
+  const file = said.slice(phase.length + 1);
+  // (a strom the bridge waits for: ended by force there, once)
+  if (env.STROM_TEST_HANDOVER_DIE && fs.existsSync(file)) fs.rmSync(file), process.kill(process.pid, "SIGKILL");
+  while (fs.existsSync(file)) sleepSync(20);
 }
 
 /** Everything that would be written, whatever it is made of: the same again, nothing changed meanwhile. */

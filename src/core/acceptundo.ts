@@ -72,7 +72,7 @@ function without<T>(now: T[] | undefined, before: T[] | undefined, after: T[] | 
  * The task as it was before the result, with what others wrote on it since; `held`: a value the taking in changed was
  * changed again. `out`: the records the undo retracts — only of those the evidence still says whose they are.
  */
-export function taskBefore(tree: Tree, task: Task, s: Standing, fp: Footprint, out: ReadonlySet<string>, at: string): { task: Task; held: boolean } {
+export function taskBefore(tree: Tree, task: Task, s: Standing, fp: Footprint, out: ReadonlySet<string>, at: string, counts?: { back: number; out: number; tasks: number }): { task: Task; held: boolean } {
   const rel = `data/${RECORD_TYPES.task.dir}/${task.id}.json`;
   const read = (rev: string): Task | undefined => {
     const text = git.showFile(tree.root, rev, rel);
@@ -99,7 +99,7 @@ export function taskBefore(tree: Tree, task: Task, s: Standing, fp: Footprint, o
     // what is retracted is somebody else's still; what stands as before is of here, its words written again here too
     const kept = Object.entries(ids ?? {}).filter(([, id]) => out.has(id));
     const said = (words ?? []).filter((k) => out.has(k.split(":")[0]!));
-    return { ...was, ...(kept.length ? { ids: Object.fromEntries(kept) } : {}), ...(said.length ? { words: said } : {}), undone: { at, by: tree.actor } };
+    return { ...was, ...(kept.length ? { ids: Object.fromEntries(kept) } : {}), ...(said.length ? { words: said } : {}), undone: { at, by: tree.actor, ...counts } };
   };
   next.handovers = task.handovers!.map((h) => (h.id === s.handover.id ? { ...h, results: h.results!.map((r) => (r.id === s.result.id && !r.undone ? undone(r) : r)) } : h));
   next.updated = at;

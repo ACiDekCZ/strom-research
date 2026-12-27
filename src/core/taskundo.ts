@@ -19,10 +19,12 @@ import fs from "node:fs";
 import path from "node:path";
 import * as git from "./git.ts";
 import { StromError, UsageError } from "./errors.ts";
-import type { AnyRecord, Session, Task } from "./model.ts";
+import type { AnyRecord, Person, Session, Task } from "./model.ts";
 import { now, TREE_FILE, type Tree } from "./tree.ts";
 import { isHanded } from "./handover.ts";
 import { isInstruction } from "./instruction.ts";
+import { recordLabel } from "./find.ts";
+import { displayName } from "./people.ts";
 import { receivedPending } from "./sync.ts";
 import { changeLines } from "./changelog.ts";
 import { phrase } from "./phrases.ts";
@@ -44,6 +46,10 @@ export interface UndoBlock {
    */
   by: { session?: string; task?: string; user?: true; send?: true; agent?: true; via?: "app" | "terminal" };
   at: string;
+  /** What the record is called: a person's name, the couple of a family, a source as it is quoted; none of a task and the settings. */
+  name?: string;
+  /** The change of the history that wrote it, as /log says it (spec 201 V3); none: not saved in it yet. */
+  head?: string;
 }
 
 export interface UndoPlan {
@@ -55,7 +61,7 @@ export interface UndoPlan {
   records: { id: string; type: string; how: "back" | "out" | "drop" }[];
   blocked: UndoBlock[];
   /** The result taken in that is undone (its number, whose it is, whether the task is handed over again); none: the changes of an instruction. */
-  result?: { seq: number; from: string; handed: boolean };
+  result?: { id: string; seq: number; from: string; handed: boolean };
   /** Its files in notes/: those that go, those written in since that stay. */
   notes?: { gone: string[]; kept: string[] };
 }
@@ -118,19 +124,30 @@ function stateRefusal(tree: Tree, task: Task, fp: Footprint, taken?: Standing): 
   return undefined;
 }
 
+/** The name of a record a change since holds, as the person knows it. */
+function nameOf(tree: Tree, id: string): { name?: string } {
+  const r = tree.get<AnyRecord>(id);
+  const name = !r || r.type === "task" ? "" : r.type === "person" ? displayName(r as Person) : recordLabel(tree, r);
+  return name ? { name } : {};
+}
+
 /** What an undo of the task's changes would do, and what holds it (nothing written). */
 export function planTaskUndo(tree: Tree, task: Task): UndoPlan {
   if (!isInstruction(task) && !standingResult(task) && !lastUndone(task))
     throw undoRefused("task.none", `${task.id} is no task of the person's instruction and no result of it was taken in: only those are undone as a whole`, { task: task.id });
   const head = git.runGit(tree.root, ["rev-parse", "HEAD"]).stdout.trim();
   const { fp, taken } = printOf(tree, task);
-  const base: UndoPlan = { task: task.id, head, can: false, counts: { back: 0, out: 0, tasks: 0 }, records: [], blocked: [], ...(taken ? { result: { seq: taken.result.seq, from: taken.handover.to, handed: false } } : {}) };
+  const base: UndoPlan = { task: task.id, head, can: false, counts: { back: 0, out: 0, tasks: 0 }, records: [], blocked: [], ...(taken ? { result: { id: taken.result.id, seq: taken.result.seq, from: taken.handover.to, handed: false } } : {}) };
   const stop = stateRefusal(tree, task, fp, taken);
   if (stop) return { ...base, reasonCode: stop.code };
   // what a later task's undo took back builds on nothing any more: its sessions' writes and the undo itself (spec 173 V5)
   const others = othersSince(tree, fp);
   const touched = fp.touched.filter((t) => t.id !== task.id);
   const blocked: UndoBlock[] = [];
+  const held = (id: string, what: string, o: LoggedOp): void => {
+    const head = fp.savedIn(o.log);
+    blocked.push({ id, ...nameOf(tree, id), what, by: who(tree, o), at: o.op.at, ...(head ? { head } : {}) });
+  };
   const records: UndoPlan["records"] = [];
   const counts = { back: 0, out: 0, tasks: 0 };
   const made = new Set<string>();
@@ -139,7 +156,7 @@ export function planTaskUndo(tree: Tree, task: Task): UndoPlan {
     // written by anyone else after the task's first write of it
     const later = others.find((o) => o.op.at > t.firstAt && o.op.files.some((f) => f.path === t.rel));
     if (later) {
-      blocked.push({ id: t.id, what: written(tree, t.id, later), by: who(tree, later), at: later.op.at });
+      held(t.id, written(tree, t.id, later), later);
       continue;
     }
     let content: string | undefined;
@@ -149,7 +166,7 @@ export function planTaskUndo(tree: Tree, task: Task): UndoPlan {
       content = undefined;
     }
     if (content === undefined || !sameWritten(content, t.lastSha)) {
-      blocked.push({ id: t.id, what: phrase(tree.lang, "log.undo.outside", { id: t.id }), by: {}, at: "" });
+      blocked.push({ id: t.id, ...nameOf(tree, t.id), what: phrase(tree.lang, "log.undo.outside", { id: t.id }), by: {}, at: "" });
       continue;
     }
     const rec = JSON.parse(content) as AnyRecord;
@@ -186,7 +203,7 @@ export function planTaskUndo(tree: Tree, task: Task): UndoPlan {
           continue;
         }
         const named = madeIds.find((id) => content.includes(`"${id}"`));
-        if (named) blocked.push({ id: r.id, what: written(tree, r.id, o, named), by: who(tree, o), at: o.op.at });
+        if (named) held(r.id, written(tree, r.id, o, named), o);
       }
   // the research's data brought to a newer format since: what was before is of the older one
   const first = touched.map((t) => t.beforeAt).find(Boolean);
@@ -202,7 +219,8 @@ export function planTaskUndo(tree: Tree, task: Task): UndoPlan {
     if (was.held) {
       const rel = fp.touched.find((t) => t.id === task.id)?.rel;
       const later = others.filter((o) => o.op.at > fp.ops[0]!.op.at && o.op.files.some((f) => f.path === rel)).at(-1);
-      blocked.push(later ? { id: task.id, what: written(tree, task.id, later), by: who(tree, later), at: later.op.at } : { id: task.id, what: phrase(tree.lang, "log.undo.outside", { id: task.id }), by: {}, at: "" });
+      if (later) held(task.id, written(tree, task.id, later), later);
+      else blocked.push({ id: task.id, what: phrase(tree.lang, "log.undo.outside", { id: task.id }), by: {}, at: "" });
     }
   }
   const can = blocked.length === 0;
@@ -239,7 +257,7 @@ export function applyTaskUndo(tree: Tree, task: Task, o: { givenIn?: "app" } = {
   if (!plan.head) throw new StromError("the research has no history to undo from");
   const targets = [task.id, ...plan.records.map((r) => r.id)];
   if (taken) {
-    inputs.push(taskBefore(tree, tree.get<Task>(task.id) ?? task, taken, fp, retractedBy(plan.records), at).task);
+    inputs.push(taskBefore(tree, tree.get<Task>(task.id) ?? task, taken, fp, retractedBy(plan.records), at, plan.counts).task);
     const summary = `${from} undone: ${plan.counts.back} record(s) as they were, ${plan.counts.out} it added retracted, ${plan.counts.tasks} task(s) of it dropped`;
     tree.putMany(inputs, [], { op: RESULT_UNDO_OP, targets, summary, reason }, undefined, { whole: true });
     for (const rel of plan.notes!.gone) tree.removeFile(rel);

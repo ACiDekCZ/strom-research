@@ -53,6 +53,8 @@ export interface Footprint {
   /** Every operation of the research (whoever's) since the task's first, oldest first. */
   since: LoggedOp[];
   touched: Touched[];
+  /** The change of the history a log of the research was saved in (each commit has a log of its own); none: not saved yet. */
+  savedIn: (log: string) => string | undefined;
   /** The commits of its work (one per log), oldest first. */
   commits: { head: string; at: string }[];
 }
@@ -122,7 +124,7 @@ export function taskFootprint(tree: Tree, task: Task, o: { sessions?: Session[] 
     }
   }
   const commits = [...new Map(ops.map((o) => [o.log, commitsOf.get(o.log)])).values()].filter((c): c is { hash: string; at: string } => !!c).map((c) => ({ head: c.hash, at: c.at }));
-  return { task, sessions, ops, since, touched: [...byRel.values()], commits: [...new Map(commits.map((c) => [c.head, c])).values()] };
+  return { task, sessions, ops, since, touched: [...byRel.values()], savedIn: (log) => commitsOf.get(log)?.hash, commits: [...new Map(commits.map((c) => [c.head, c])).values()] };
 }
 
 /** The operation of an undo of a task as a whole (core/taskundo.ts). */
