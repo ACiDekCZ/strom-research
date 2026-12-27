@@ -198,6 +198,10 @@
 //                          it; a return in time: kind "return", to: the change it went back to, toAt: when that was —
 //                          feature history.back); run: the run (strom run, its worker run-…) whose session it was
 //                          (feature run.lines; never in an archive) — a run's start and end are no entries here.
+//                          accept: the result of a task handed over it took in (spec 201 V3; never in an archive) {result, n,
+//                          from {name, kind}, tasks, by: human, written {new, changes, conflicts, scans} of this change, left
+//                          (undecided now), undo? true (the last one that stands), undone? true} — what the person decided:
+//                          GET handover/results/<result>
 //                          ?since=ISO&until=ISO (either, both ends in it; feature log.since): the commits of that period
 //                          alone, at most 500, {entries, since?, until?, cut?} — cut: more of the period are older
 //                          (asked again with ?until= the oldest's at, the same commit again at its edge); 400 log.since
@@ -1573,7 +1577,7 @@ import { IMAGE_MIME, IMAGE_SHA, imageFile, readImage } from "./liveimages.ts";
 import { markServedWithMedia, treeMediaFile } from "./treemedia.ts";
 import { isStatusPart, secs, splitStatus, stampOne, stampPaths, StatusBusy, StatusKeeper, STATUS_PARTS, type ArchivesMade, type LogPeriod, type StatusMade, type StatusPart, type SignSaid, withJobs, withSign } from "./livestatus.ts";
 import { cleanHandIn, HAND_IN } from "./handin.ts";
-import { keepLeft } from "./handleft.ts";
+import { acceptOf, keepLeft, type AcceptLogged } from "./handleft.ts";
 import { anyJobs, jobsShown } from "./handjobs.ts";
 import { archivesLet, recipientSaid } from "./recipient.ts";
 import { timed } from "./timing.ts";
@@ -3256,7 +3260,7 @@ function rendered(tree: Tree, raws: RawCommit[]): HistoryEntry[] {
     const sources = lines.some((l) => l.sources?.length) ? { sources: lines.map((l) => l.sources ?? []) } : {};
     // the run whose session it was (spec 126: the app's follow-up of a run); never in an archive
     const run = tasks && s?.worker?.startsWith("run-") ? { run: s.worker } : {};
-    return { head, at, what: saved(subject.trim(), body), text: lines.map((l) => l.text), kinds: lines.map((l) => l.kind), ...sources, ...taskOf(s), ...(research ? { research } : {}), ...run, ...viaOf(ops), ...returnOf(ops) };
+    return { head, at, what: saved(subject.trim(), body), text: lines.map((l) => l.text), kinds: lines.map((l) => l.kind), ...sources, ...taskOf(s), ...(research ? { research } : {}), ...run, ...viaOf(ops), ...returnOf(ops), ...((accept) => (accept ? { accept } : {}))(isArchive(tree) ? undefined : acceptOf(tree, ops)) };
   });
 }
 
@@ -3290,6 +3294,8 @@ export interface HistoryEntry {
   run?: string;
   /** The device of the Strom app whose send it wrote (spec 094): its ID and name. */
   via?: AppClient;
+  /** The result of a task handed over it took in (spec 201 V3): how much, what is left of it, whether it can be undone here. */
+  accept?: AcceptLogged;
   /** A return in time (strom history back): `to` the change it went back to (its first 8), `toAt` when that was. */
   kind?: "return";
   to?: string;

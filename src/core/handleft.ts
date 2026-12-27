@@ -5,14 +5,15 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { standingResult, type Standing } from "./acceptundo.ts";
+import { resultSessions, standingResult, type Standing } from "./acceptundo.ts";
 import { yearLabel } from "./gdate.ts";
 import { FILE_SHA, handInFile, keepHandIn } from "./handin.ts";
-import type { Event, Hypothesis, Task } from "./model.ts";
+import type { Event, Hypothesis, ResultWritten, Session, Task } from "./model.ts";
 import { birthEvent, deathEvent, displayName } from "./people.ts";
+import { idOrder } from "./idorder.ts";
 import { nowOf } from "./taskplan.ts";
 import { clipText } from "./text.ts";
-import type { Tree } from "./tree.ts";
+import type { Op, Tree } from "./tree.ts";
 
 const KEEP_LEFT_MS = 180 * 24 * 3_600_000;
 const NAME_MAX = 120;
@@ -84,6 +85,44 @@ export function resultsLeft(tree: Tree): ResultLeft[] {
     const items = s?.result.waits?.length ?? 0;
     return !s || !items ? [] : [{ task: task.id, result: s.result.id, from: fromSaid(s), at: s.result.at, items, ...(s.result.file && FILE_SHA.test(s.result.file) ? { file: s.result.file } : {}) }];
   });
+}
+
+/** A change of the history that took a result in, as the app shows it (/log `accept`). */
+export interface AcceptLogged {
+  result: string;
+  n: number;
+  from: FromSaid;
+  tasks: string[];
+  by: "human";
+  /** How much this change wrote (one result may be taken in at several goes). */
+  written?: ResultWritten;
+  /** How much of the result nobody decided yet, now. */
+  left: number;
+  /** The last one taken in that stands: its undo is offered here. */
+  undo?: true;
+  /** Undone since. */
+  undone?: true;
+}
+
+/** What result a commit took in, as it is now; undefined: none. */
+export function acceptOf(tree: Tree, ops: readonly Op[]): AcceptLogged | undefined {
+  for (const op of ops) {
+    if (op.op !== "task.accept") continue;
+    const session = tree.get<Session>(op.by);
+    const from = session?.from;
+    const task = session?.task ? tree.get<Task>(session.task) : undefined;
+    const handover = from && task?.handovers?.find((h) => h.id === from.handover);
+    // taken in, undone and taken in once more: an entry of its own each time, the last one begun before this session
+    const result = handover?.results?.filter((r) => r.seq === from!.seq && (!r.session || idOrder(r.session, session!.id) <= 0)).at(-1);
+    if (!from || !task || !handover || !result) continue;
+    const s = { handover, result };
+    const undo = standingResult(task)?.result === result && resultSessions(tree, task, s).at(-1)?.id === session!.id;
+    return {
+      result: result.id, n: result.seq, from: fromSaid(s), tasks: [task.id], by: "human", ...(from.written ? { written: from.written } : {}),
+      left: result.undone ? 0 : (result.waits?.length ?? 0), ...(undo ? { undo: true as const } : {}), ...(result.undone ? { undone: true as const } : {}),
+    };
+  }
+  return undefined;
 }
 
 /** Its file as it lies there; only looked at (asked about, one stays another day: core/handin.ts putAside). */

@@ -136,3 +136,36 @@ test("an older app: the hypothesis as any other, the rest a line with the termin
     await done(a);
   }
 });
+
+test("the history says which result a change took in, how much, what is left of it, and where its undo is; undone, that it was", opts, async () => {
+  const { a, file, R } = await taken();
+  try {
+    const logged = async (): Promise<Said[]> => ((await a.get("log")).json.entries as Said[]).filter((e) => e.accept);
+    const from = { name: task(a).handovers![0]!.to, kind: "computer" };
+    const head = a.head();
+    const [first, ...more] = await logged();
+    assert.equal(more.length, 0);
+    const { written, ...said } = first!.accept;
+    assert.deepEqual([first!.head, said], [head, { result: R, n: 1, from, tasks: ["T0004"], by: "human", left: 1, undo: true }]);
+    assert.deepEqual(written, task(a).handovers![0]!.results![0]!.written);
+    assert.match(first!.task, /^T0004 /u);
+
+    // the rest decided: another change of the same result, nothing left in either, its undo at the last one
+    const { json: plan } = await a.get(`handover/files/${file}/plan`);
+    assert.equal((await a.sealed("accept", { ask: newAsk(), file, base: plan.base, take: [] })).status, 200);
+    const both = (await logged()).map((e) => [e.accept.result, e.accept.left, e.accept.undo, e.accept.undone, e.accept.written.new]);
+    assert.deepEqual(both, [[R, 0, true, undefined, 0], [R, 0, undefined, undefined, written!.new]]);
+
+    assert.equal((await a.sealed("undo", { ask: newAsk(), result: R })).status, 200);
+    assert.deepEqual((await logged()).map((e) => [e.accept.undo, e.accept.undone]), [[undefined, true], [undefined, true]]);
+    // taken in once more: that one alone stands
+    assert.equal((await a.sealed("accept", { ask: newAsk(), file, own: true })).status, 200);
+    assert.deepEqual((await logged()).map((e) => [e.accept.undo, e.accept.undone]), [[true, undefined], [undefined, true], [undefined, true]]);
+    // nothing of the file nor of this computer
+    assert.doesNotMatch(JSON.stringify(await logged()), /token|handover-in|\/Users\/|\.zip/u);
+    await a.w.ok(["mode", "archive"], { tty: true, answers: ["a"] });
+    assert.deepEqual(await logged(), []);
+  } finally {
+    await done(a);
+  }
+});
