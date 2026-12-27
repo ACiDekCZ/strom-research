@@ -20,10 +20,10 @@ import { handedOver, openResult } from "../core/taskresultin.ts";
 import { knownTreesIn } from "../core/tree.ts";
 import { keySaid } from "./acceptapp.ts";
 import { wordsFor } from "./people.ts";
-import { proposalsOf, runReview, stopReview } from "./resultreview.ts";
+import { newOnes, proposalsOf, runReview, stopReview, withProposals } from "./resultreview.ts";
 import { reviewLines } from "./reviewsaid.ts";
 import { askedOf } from "./taskacceptasks.ts";
-import { howSaid, itemSaid, planSaid } from "./taskplansaid.ts";
+import { howSaid, itemSaid, newSaid, planSaid } from "./taskplansaid.ts";
 
 const HELD = "the result can wait: the same command again once the session has ended";
 
@@ -31,7 +31,7 @@ const HELD = "the result can wait: the same command again once the session has e
 const writes = (opts: Record<string, unknown>): boolean => !!opts.yes && opts.plan !== "";
 
 /** The numbers of a plan as they are typed: "1,3" or "1 3". */
-function numbers(name: "take" | "same", said: string): number[] {
+function numbers(name: "take" | "same" | "other", said: string): number[] {
   const parts = said.split(/[\s,;]+/u).filter(Boolean);
   const bad = parts.find((x) => !/^\d{1,6}$/u.test(x)) ?? (parts.length ? undefined : said);
   if (bad !== undefined)
@@ -47,12 +47,15 @@ function reviewed(plan: TaskPlan, said: string): string[] {
   });
 }
 
-/** What the person says yes to (--take, --same); without --yes it would be lost. */
+/** The new details left out, by their keys in brackets. */
+const leftOut = (opts: Record<string, unknown>): string[] => String(opts.skip ?? "").split(/[\s,;]+/u).filter(Boolean);
+
+/** What the person says (--take, --same, --other, --skip); without --yes it would be lost. */
 function choice(opts: Record<string, unknown>): Choice {
-  const [take, same] = [opts.take, opts.same].map((x) => (x === undefined ? undefined : String(x).trim().toLowerCase()));
-  if ((take !== undefined || same !== undefined) && !writes(opts))
-    throw new UsageError("--take and --same say what is to be written: they go with --yes", { hint: "the numbers: the same command without them; then --yes --take <numbers> --plan <hash>" });
-  return { ...(take === undefined ? {} : { take: take === "all" || take === "none" ? take : numbers("take", take) }), ...(same === undefined ? {} : { same: numbers("same", same) }) };
+  const [take, same, other] = [opts.take, opts.same, opts.other].map((x) => (x === undefined ? undefined : String(x).trim().toLowerCase()));
+  if ([take, same, other, opts.skip].some((x) => x !== undefined) && !writes(opts))
+    throw new UsageError("--take, --same, --other and --skip say what is to be written: they go with --yes", { hint: "the numbers: the same command without them; then --yes --take <numbers> --plan <hash>" });
+  return { ...(take === undefined ? {} : { take: take === "all" || take === "none" ? take : numbers("take", take) }), ...(same === undefined ? {} : { same: numbers("same", same) }), ...(other === undefined ? {} : { other: numbers("other", other) }) };
 }
 
 register({
@@ -72,6 +75,8 @@ register({
     "what is proposed to be taken back only as a note at its record, nothing is ever deleted. --same says a new person is\n" +
     "the one here: what they came with is added to that one. What --take leaves out only the same file shows again; without\n" +
     "--take it waits, and a later result offers it too. Of the user's own computer changes and tasks come by themselves.\n" +
+    "--other says it is somebody else: nothing is asked of the two again. --skip leaves out one new detail — a fact, a\n" +
+    "value — by the key in brackets a proposal shows it with; no result offers it again.\n" +
     "--review has an agent read the scans and compare them with the result before the user decides: it only proposes, and\n" +
     "what it proposed is filled in and explained when the same command then asks at a terminal.\n" +
     "Of several tasks that went as one file one plan, said task by task, what they share once, and one yes; those that\n" +
@@ -79,9 +84,11 @@ register({
   args: [{ name: "file.zip", description: "the result, as it was sent back", required: true }],
   options: [
     { name: "plan", type: "string", value: "[<hash>]", bare: "", description: "the plan alone, nothing written; with the hash of one looked at before: says whether it is still the same; with --yes: written only if it is" },
-    { name: "yes", type: "boolean", description: "write what needs no decision, and what --take and --same say (without it: the plan alone; at a terminal it is asked after it, one thing after another)" },
+    { name: "yes", type: "boolean", description: "write what needs no decision, and what --take, --same, --other and --skip say (without it: the plan alone; at a terminal it is asked after it, one thing after another)" },
     { name: "take", type: "string", value: "<numbers|all|none>", description: "the numbered ones to be written, by their numbers in the plan: \"1,3\" (with --yes); the rest is refused" },
     { name: "same", type: "string", value: "<numbers>", description: "new people who are the ones here they are shown beside, by their numbers in the plan (with --yes)" },
+    { name: "other", type: "string", value: "<numbers>", description: "new people who are somebody else than the ones they are shown beside, by their numbers in the plan (with --yes)" },
+    { name: "skip", type: "string", value: "<keys>", description: "single new details not to be written, by their keys in brackets (with --yes)" },
     { name: "review", type: "string", value: "[<items>]", bare: "", description: "an agent looks at the result first and proposes an answer to each change, person, conflict and new detail with a scan (it uses the plan the agent runs on); only some of them again: by their numbers or keys" },
     { name: "review-stop", type: "boolean", description: "stop the look at work on this file (what it proposed by then stays)" },
     { name: "all", type: "boolean", description: "every line of the long lists" },
@@ -122,16 +129,16 @@ register({
       // at a terminal the same is asked, one after another; a plan asked for (--plan) is only looked at
       if (opts.plan === undefined && ctx.interactive && !emptyPlan(plan)) {
         ctx.io.stdout(`${lines(...planSaid(tree, plan, lang, !!opts.all, true), ...proposed)}\n\n`);
-        const yes = await askedOf(ctx, lang, plan, h.audience === "own", (x) => itemSaid(tree, plan, lang, x));
+        const yes = await askedOf(ctx, lang, plan, h.audience === "own", (x) => itemSaid(tree, plan, lang, x), { review, fresh: (key) => newSaid(tree, plan, lang, newOnes(plan).get(key)!) });
         if (!yes) return { text: lines(...howSaid(tree, plan, lang)), data: plan };
-        const said = (["take", "same"] as const).flatMap((k) => (yes[k] === undefined ? [] : [`--${k}`, String(yes[k])]));
+        const said = (["take", "same", "other", "skip"] as const).flatMap((k) => (yes[k] === undefined ? [] : [`--${k}`, String(yes[k])]));
         return { text: "", data: plan, exitCode: await main(["task", "accept", ctx.resolvePath(args[0]!), "--yes", "--plan", plan.hash, ...said, "--tree", tree.root], ctx.io, ctx.env, ctx.cwd) };
       }
       return { text: lines(looked && looked !== plan.hash ? other(plan.hash) : undefined, ...planSaid(tree, plan, lang, !!opts.all), ...proposed), data };
     }
     const done = acceptResult(tree, {
       manifest: m,
-      ...said,
+      choose: (plan, h, r) => ({ ...said, ...withProposals(plan, proposalsOf(tree, sha, { plan, h, r }), leftOut(opts), (k) => new UsageError(`${k.slice(0, 20)} is no single new detail of this result that can be left out`, { hint: "the keys: the same command without --yes", code: "task.accept-skip", params: { key: k.slice(0, 20) } })) }),
       read: (now) => {
         const h = handedOver(now, m, known);
         const base = wentOut(now, h, m);
@@ -156,6 +163,7 @@ register({
         done.changes || done.conflicts.length || done.noted || done.back || done.asked
           ? ui(lang, "ui.task.accept.decided", { changes: done.changes, conflicts: done.conflicts.length, noted: done.noted, back: done.back, asked: done.asked })
           : undefined,
+        done.review && done.review.agent + done.review.human ? ui(lang, "ui.task.accept.review.went", done.review) : undefined,
         done.conflicts.length ? ui(lang, "ui.task.accept.conflicts", { list: done.conflicts.join(" ") }) : undefined,
         done.state ? ui(lang, `ui.task.accept.state.${done.state}`, of) : undefined,
         ...(done.tasks ?? []).map((t) => (t.state ? ui(lang, `ui.task.accept.state.${t.state}`, { ...of, task: t.id }) : undefined)),

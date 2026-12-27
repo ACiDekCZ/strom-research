@@ -17,7 +17,7 @@ import path from "node:path";
 import { makeNotes } from "./actions.ts";
 import { keepBytes } from "./appmedia.ts";
 import { removedByUser } from "./citeorder.ts";
-import { StromError } from "./errors.ts";
+import { StromError, UsageError } from "./errors.ts";
 import { checkStatus } from "./evidence.ts";
 import * as git from "./git.ts";
 import { keptItem } from "./guard.ts";
@@ -35,10 +35,10 @@ import { heldWhereNobody } from "./state.ts";
 import { FIELDS, type Table } from "./handfields.ts";
 import { alignCopies } from "./household.ts";
 import type { WentOut } from "./taskbase.ts";
-import { askSame, backHere, changesHere, chosen, conflictsHere, factAgain, fieldWord, heldByCopy, saidWords, within, type Choice, type Chosen, type Desk } from "./taskdecide.ts";
+import { askSame, backHere, changesHere, chosen, conflictsHere, factAgain, fieldWord, heldByCopy, saidWords, within, type AgentSaid, type Choice, type Chosen, type Desk } from "./taskdecide.ts";
 import { noteFiles } from "./taskfound.ts";
 import { factHere, numbered, recordHere, theirsIn, valueHere, wordsHere, type Taking } from "./tasknumbers.ts";
-import { hasWords, nowOf, planWork, tasksOf, textKey, workKey, type Path, type PlanEntry, type PlanItem, type PlanTask, type PlanWork, type TaskPlan } from "./taskplan.ts";
+import { hasWords, nowOf, planWork, skippable, tasksOf, textKey, workKey, type Path, type PlanEntry, type PlanItem, type PlanTask, type PlanWork, type TaskPlan } from "./taskplan.ts";
 import { RESULT_UNDO_OP } from "./taskchanges.ts";
 import type { TaskResultManifest } from "./taskresult.ts";
 import { isTheirs, type HandedOver, type TakenResult } from "./taskresultin.ts";
@@ -106,6 +106,8 @@ export interface Accepted {
   said?: ResultWritten;
   /** What of `left` nobody said anything of yet. */
   waits: number;
+  /** Of what an agent proposed: how much the person went by, how much they decided otherwise. */
+  review?: { agent: number; human: number };
 }
 
 /** Whoever is at work now on a task the result is of. */
@@ -163,7 +165,22 @@ function decisions(looked: TaskPlan, on: TaskPlan, said: Chosen): Chosen {
     const places = new Set([...from].map(place));
     return new Set(on.items.filter((x) => keys.has(x.key) || places.has(place(x))));
   };
-  return { yes: pick(said.yes), no: pick(said.no), same: said.same, ask: pick(said.ask), seen: pick(said.seen), said: said.said };
+  // a new detail by its key, or by where it stands: one left out and not found would be written after all
+  const spot = (x: PlanEntry): string => JSON.stringify([x.id, x.fact, x.field, x.at]);
+  const [was, is] = [skippable(looked), skippable(on)];
+  const places = new Map([...is].map(([k, x]) => [spot(x), k]));
+  const skip = new Set([...said.skip].map((k) => {
+    const now = is.has(k) ? k : places.get(spot(was.get(k)!));
+    if (!now) throw new UsageError(`${k} cannot be left out once those people are one`, { hint: "the same without it, or without --same", code: "task.accept-skip", params: { key: k } });
+    return now;
+  }));
+  const items = new Map(looked.items.map((x) => [x.key, x]));
+  const agent = new Map([...said.agent].flatMap(([k, a]) => {
+    const x = items.get(k);
+    const now = x ? (x.sort === "possible" ? x : on.items.find((y) => y.key === k || place(y) === place(x)))?.key : is.has(k) ? k : places.get(spot(was.get(k) ?? ({} as PlanEntry)));
+    return now ? [[now, a] as const] : [];
+  }));
+  return { ...said, yes: pick(said.yes), no: pick(said.no), ask: pick(said.ask), seen: pick(said.seen), skip, agent };
 }
 
 /**
@@ -202,6 +219,8 @@ class Taker implements Desk {
   readonly answered = new Set<string>();
   /** The records and the places in their lists a value was written over, by what is said yes to or was empty. */
   readonly written: { id: string; path: Path }[] = [];
+  /** The new details the person left out, each as the next reading will know it: never offered again, by whatever result. */
+  readonly skipped: { x: PlanEntry; key: string }[] = [];
   /** ResultDecided by the taking in itself: words that became a note, a file of notes. */
   readonly settled: string[] = [];
   ids: ReadonlyMap<string, string> = new Map();
@@ -218,7 +237,17 @@ class Taker implements Desk {
   filled = 0;
   facts = 0;
 
-  constructor(tree: Tree, h: HandedOver, r: TakenResult, w: PlanWork, o: AcceptOptions, d: Chosen) {
+  /** The new details the person left out: of the plan no more. */
+  private readonly out: PlanEntry[];
+  /** The new details taken that an agent spoke of. */
+  private readonly spoken: PlanEntry[];
+
+  constructor(tree: Tree, h: HandedOver, r: TakenResult, whole: PlanWork, o: AcceptOptions, d: Chosen) {
+    const single = skippable(whole.plan);
+    this.out = [...d.skip].map((k) => single.get(k)!);
+    this.spoken = [...single.values()].filter((x) => d.agent.has(x.key) && !d.skip.has(x.key));
+    const stays = (x: { key: string }): boolean => !d.skip.has(x.key);
+    const w = d.skip.size ? { ...whole, plan: { ...whole.plan, facts: whole.plan.facts.filter(stays), added: whole.plan.added.filter(stays) } } : whole;
     this.tree = tree;
     this.h = h;
     this.r = r;
@@ -245,6 +274,11 @@ class Taker implements Desk {
     const ask = [...this.d.ask];
     for (const x of plan.items) if (!yes.has(x) && !against.includes(x) && !this.d.ask.has(x)) this.later(x);
     for (const x of no) this.refused.add(this.w.later(x, this.ids));
+    for (const x of this.out) {
+      const key = x.field === "events" ? w.laterFact({ key: x.key, id: x.id, fact: x.to as Event }, this.ids) : w.later(x, this.ids);
+      this.skipped.push({ x, key });
+      this.settled.push(key);
+    }
     for (const x of plan.lowered) this.leads.add(`${x.id}${x.fact ? `/${x.fact}` : ""}/status=${x.from}`);
     const files = this.texts();
     let state: Accepted["state"];
@@ -293,7 +327,7 @@ class Taker implements Desk {
     });
     const accepted: Accepted = {
       plan, created: plan.fresh.map((r) => this.ids.get(r.id)!), facts: this.facts, filled: this.filled, changes, conflicts, noted, back, asked: ask.length, texts: files.map((f) => f.rel), images: 0, left: this.left.size, waits: this.waits().length,
-      ...(this.wrote ? { said: this.wrote } : {}),
+      ...(this.wrote ? { said: this.wrote } : {}), ...(this.d.review ? { review: this.d.review } : {}),
       ...(state ? { state } : {}), ...(plan.tasks ? { tasks: this.became } : {}),
     };
     // the same result again and nothing of it to write
@@ -389,19 +423,25 @@ class Taker implements Desk {
   /** What the person said, one by one: no words of the result, only what it was about here. */
   private decided(): ResultDecided[] {
     const { yes, no, ask, same } = this.d;
-    const about = (x: PlanItem, choice: ResultDecided["choice"]): ResultDecided => {
+    const about = (x: PlanEntry, choice: ResultDecided["choice"]): ResultDecided => {
       const here = (id: string | undefined): string | undefined => ((now) => (now && !isTheirs(now) ? now : undefined))(id && (this.ids.get(id) ?? id));
-      const [id, like, source] = [here(x.id), here(x.like), here(x.cites?.[0]?.source)];
-      return { key: this.w.later(x, this.ids), choice, type: x.type, ...(id ? { id } : {}), ...(like ? { like } : {}), ...(x.kind ? { kind: x.kind } : {}), ...(x.field ? { field: x.field } : {}), ...(source ? { source } : {}) };
+      const [id, like, source] = [here(x.id), here((x as Partial<PlanItem>).like), here(x.cites?.[0]?.source)];
+      return { key: this.skipped.find((y) => y.x === x)?.key ?? this.w.later(x, this.ids), choice, type: x.field === "events" ? (this.tree.get(x.id)?.type ?? x.type) : x.type, ...(id ? { id } : {}), ...(like ? { like } : {}), ...(x.kind ? { kind: x.kind } : {}), ...(x.field ? { field: x.field } : {}), ...(source ? { source } : {}), ...proposed(x.key) };
     };
+    const proposed = (key: string): Pick<ResultDecided, "agent"> => ((a) => (a ? { agent: { choice: a.choice, reason: a.reason, ...(a.source ? { source: a.source } : {}) } } : {}))(this.d.agent.get(key));
     if (this.d.said.unseen) return [];
     return [
       ...(this.d.said.take ? [...yes].map((x) => about(x, "take")) : []),
       ...[...no].map((x) => about(x, x.sort === "possible" ? "other" : "skip")),
       // (asked by itself, of one's own computer: nobody said so)
       ...(this.d.said.ask ? [...ask].map((x) => about(x, "later")) : []),
-      ...[...same].map(([id, like]): ResultDecided => ({ key: `same:${like}`, choice: "same", type: "person", id: this.ids.get(id) ?? like, like })),
+      ...[...same].map(([id, like]): ResultDecided => ({ key: `same:${like}`, choice: "same", type: "person", id: this.ids.get(id) ?? like, like, ...proposed(`${id}~${like}`) })),
+      ...this.skipped.map(({ x }) => about(x, "skip")), ...this.spoken.map((x) => about(x, "take")),
     ];
+  }
+
+  agent(x: PlanEntry): AgentSaid | undefined {
+    return this.d.agent.get(x.key);
   }
 
   /** Whether that is another word than the one kept with this very result. */
@@ -653,6 +693,7 @@ class Taker implements Desk {
         ...(holds ? { tasks: holds, of: { ...x?.of, ...of } } : {}),
         ...(Object.keys(ids).length ? { ids } : {}), ...(joined.length ? { joined } : {}), left: [...new Set([...this.left, ...this.leads])], ...(refused.length ? { refused } : {}), ...(conflicts.length ? { conflicts } : {}),
         written, ...(waits.length ? { waits } : {}), ...(decided.length ? { decided } : {}), ...(questions.length ? { questions } : {}), ...(this.o.sha ? { file: this.o.sha } : {}),
+        ...(this.d.review ? { review: { agent: (x?.review?.agent ?? 0) + this.d.review.agent, human: (x?.review?.human ?? 0) + this.d.review.human } } : {}),
       };
     };
     return (t.handovers ?? []).map((x) => {

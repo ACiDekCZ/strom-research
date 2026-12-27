@@ -494,6 +494,22 @@ export const workKey = (task: string, field: "result" | "answers", value: unknow
 /** A new person who may be another one: both by the numbers of the reading that found it. */
 const PAIR = /^(P\d{4,9})~(P\d{4,9})$/u;
 
+/**
+ * The new details one of which may be left out by itself (spec 201 U18), by their keys: a fact, a value of a person or a
+ * family. Not a record, and not what something else of the result stands on: the tie to a person who only comes with it,
+ * a fact another record or value is about.
+ */
+export function skippable(plan: TaskPlan): Map<string, PlanEntry> {
+  const come = new Set(plan.fresh.filter((r) => r.type === "person" || r.type === "family").map((r) => r.id));
+  const named = (v: unknown, ids: { has(id: string): boolean }): boolean => (typeof v === "string" ? ids.has(v) : Array.isArray(v) ? v.some((x) => named(x, ids)) : isObj(v) && Object.values(v).some((x) => named(x, ids)));
+  const facts = plan.facts.map((f): PlanEntry => ({ key: f.key, id: f.id, type: f.id.startsWith("F") ? "family" : "person", fact: f.fact.id, kind: f.fact.kind, field: "events", to: f.fact, cites: f.fact.citations }));
+  const others = [...plan.fresh, ...plan.added.map((x) => x.to), ...plan.items.map((x) => [x.to, x.into])];
+  return new Map([
+    ...plan.added.filter((x) => (x.type === "person" || x.type === "family") && !named(x.to, come)),
+    ...facts.filter((f) => !named({ ...(f.to as Event), id: undefined }, come) && !others.some((x) => named(x, new Set([f.fact!])))),
+  ].map((x) => [x.key, x]));
+}
+
 /** A plan with what its writing needs besides (core/taskaccept.ts); nothing of it is in the plan's hash. */
 export interface PlanWork {
   plan: TaskPlan;
@@ -501,6 +517,8 @@ export interface PlanWork {
   paths: Map<PlanEntry, Path>;
   /** The key of an entry left for later, as the next reading will have it (`ids`: the numbers its new records got). */
   later(entry: PlanEntry, ids: ReadonlyMap<string, string>): string;
+  /** The key of a new fact not taken, as the next reading will have it. */
+  laterFact(of: TaskPlan["facts"][number], ids: ReadonlyMap<string, string>): string;
   /** The key of the conclusion an added value came with, as the next reading will have it. */
   laterStatus(entry: PlanEntry): string;
   /** The key of a child a family did not get, as the next reading will have it. */
@@ -695,6 +713,7 @@ export function planWork(tree: Tree, h: HandedOver, m: TaskResultManifest, r: Ta
   };
   return { plan: { ...plan, hash: sha256(stringifyCanonical(plan)).slice(0, 8) }, paths, ids: new Map([...all, ...c.twins]),
     later: (entry, numbers) => keys.get(entry)?.(numbers) ?? entry.key,
+    laterFact: (f, numbers) => `${f.key.slice(0, f.key.lastIndexOf("="))}=${sha256(text(renumbered(f.fact, numbers))).slice(0, 8)}`,
     laterStatus: (x) => keyOf({ key: x.key.split(/[/=]/u)[0]!, ...(x.fact ? { fact: x.fact } : {}), field: x.field.replace(/[^.]+$/u, "status"), ...(x.at === undefined ? {} : { at: x.at }) }, x.status?.to),
     laterChild: (family, child, numbers) => laterKey({ key: family, field: "children", at: String((child as Obj).person) }, child)(numbers),
   };

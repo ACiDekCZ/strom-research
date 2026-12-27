@@ -1,5 +1,6 @@
 // search · searched · conflict · hypothesis · lesson · find · gaps
 
+import { weighedLine } from "./reviewsaid.ts";
 import { bySaid } from "../core/decide.ts";
 import { actsAsArchive } from "../core/state.ts";
 import { register } from "../cli/registry.ts";
@@ -983,6 +984,7 @@ register(
           sentDevices(tree.lang, c) ? ui(tree.lang, "ui.conflict.sent", sentDevices(tree.lang, c)!) : undefined,
           taskLines(tree, c.id),
           ...claims,
+          c.weighed && c.state === "open" ? weighedLine(tree.lang, c.weighed) : undefined,
           c.resolution ? `\n${t("ui.conflict.resolution")}  ${c.resolution}${decidedWhere(tree, c)}\n${t("ui.conflict.reasoning")}  ${reasoningWords(tree.lang, c.reasoning)}` : undefined,
           ...c.notes.map((n) => `${t("ui.conflict.note")}  ${decisionNote(tree.lang, pr ? reasonWords(tree, tree.lang, n.text) : n.text)}`),
           pr && c.state === "open" ? `\n${ui(tree.lang, now?.stale ? "ui.conflict.proposal.stale.how" : "ui.conflict.proposal.how", { id: c.id })}` : undefined,

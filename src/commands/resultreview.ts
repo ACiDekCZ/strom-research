@@ -16,7 +16,8 @@ import {
   askStop, forgetStop, holdReview, keepReview, parseReview, printOf, proposalOf, reviewBatches, reviewBefore, reviewOf, reviewPrompt, reviewsDir, reviewSaid, stopAsked,
   type Judged, type JudgeItem, type JudgeKind, type ReviewKept, type ReviewSaid, type SourceSaid, type Unseen,
 } from "../core/resultreview.ts";
-import type { PlanEntry, PlanItem, TaskPlan } from "../core/taskplan.ts";
+import type { AgentSaid, Choice } from "../core/taskdecide.ts";
+import { skippable, type PlanEntry, type PlanItem, type TaskPlan } from "../core/taskplan.ts";
 import type { HandedOver, TakenResult } from "../core/taskresultin.ts";
 import { clipText } from "../core/text.ts";
 import type { Tree } from "../core/tree.ts";
@@ -64,10 +65,8 @@ class Judge {
     this.plan = plan;
     this.s = new SaidToApp(tree, plan, new Set(r.files.map((f) => f.id)));
     const items = new Map(plan.items.map((x) => [keySaid(x.key), x]));
-    const added = new Map<string, PlanEntry>([
-      ...plan.added.map((x) => [keySaid(x.key), x] as const),
-      ...plan.facts.map((f) => [keySaid(f.key), { key: f.key, id: f.id, type: tree.get(f.id)?.type ?? "person", fact: f.fact.id, kind: f.fact.kind, field: "events", to: f.fact, cites: f.fact.citations } as PlanEntry] as const),
-    ]);
+    // only what can be left out by itself: a "leave it out" of anything else could not be kept
+    const added = newOnes(plan);
     const of = (all: readonly Obj[], from: ReadonlyMap<string, PlanEntry>): Raw[] =>
       all.flatMap((said) => {
         const x = from.get(String(said.key)) as Raw["x"] | undefined;
@@ -152,6 +151,28 @@ export function proposalsOf(tree: Tree, sha: string, read: PlanRead, said?: AppP
   const before = reviewBefore(tree, sha, read.h.handover.id, read.plan.result.seq);
   if (!own && !before) return reviewSaid(undefined, []);
   return reviewSaid(own, judgedOf(tree, read, said), before);
+}
+
+/** The new details one of which may be left out by itself, by the keys the agent and the app know them by. */
+export const newOnes = (plan: TaskPlan): Map<string, PlanEntry> => new Map([...skippable(plan).values()].map((x) => [keySaid(x.key), x]));
+
+/**
+ * What of the proposals still holds, for the taking in: said beside what the person decided (core/taskdecide.ts); and
+ * the new details the person leaves out. `bad`: a key that is none of them.
+ */
+export function withProposals(plan: TaskPlan, r: ReviewSaid | undefined, skip: readonly string[] = [], bad: (key: string) => Error = () => new UsageError("no such new detail")): Pick<Choice, "skip" | "proposed"> {
+  const fresh = newOnes(plan);
+  const keys = new Map([...plan.items.map((x) => [keySaid(x.key), x.key] as const), ...[...fresh].map(([k, x]) => [k, x.key] as const)]);
+  const proposed = new Map((r?.proposals ?? []).flatMap((p): [string, AgentSaid][] => {
+    const key = keys.get(p.key);
+    return p.valid && key !== undefined ? [[key, { choice: p.choice, reason: p.reason, ...(p.source ? { source: { title: p.source.title, ...(p.source.page ? { page: p.source.page } : {}) } } : {}), by: r!.agent ?? "agent" }]] : [];
+  }));
+  const out = [...new Set(skip)].map((k) => {
+    const x = fresh.get(k);
+    if (!x) throw bad(k);
+    return x.key;
+  });
+  return { ...(out.length ? { skip: out } : {}), ...(proposed.size ? { proposed } : {}) };
 }
 
 /** The scans of a result as views a reader opens: those in the file from it, one known here from the store. */

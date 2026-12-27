@@ -15,7 +15,8 @@ import { closesCircle, isBirthFamily, primaryName } from "./people.ts";
 import { phrase } from "./phrases.ts";
 import { create } from "./records.ts";
 import { factHere, valueHere, type Taking } from "./tasknumbers.ts";
-import { DECISION, isUsers, type Path, type PlanEntry, type PlanItem, type PlanSort, type PlanWork, type TaskPlan } from "./taskplan.ts";
+import type { ProposedChoice } from "./resultreview.ts";
+import { DECISION, isUsers, skippable, type Path, type PlanEntry, type PlanItem, type PlanSort, type PlanWork, type TaskPlan } from "./taskplan.ts";
 import { isTheirs, type HandedOver } from "./taskresultin.ts";
 import type { Tree } from "./tree.ts";
 import { validateRecord } from "./validate.ts";
@@ -37,8 +38,21 @@ export interface Choice {
   other?: readonly number[];
   /** Of every other such pair it is asked from now on, whoever sent the result (`same`, `other` in the app: not known now). */
   ask?: true;
+  /** The new details left out, by their keys in the plan (core/taskplan.ts skippable); every other one comes. */
+  skip?: readonly string[];
+  /** What an agent that looked at it proposed and still holds, by the keys of the plan: said beside what the person decided. */
+  proposed?: ReadonlyMap<string, AgentSaid>;
   /** Nobody looked at the plan (the app, a result of the person's own computer): a conflict waits for them, unwritten. */
   unseen?: true;
+}
+
+/** What an agent proposed of one item (core/resultreview.ts): its choice, why, and the source it leans on. */
+export interface AgentSaid {
+  choice: ProposedChoice;
+  reason: string;
+  source?: { title: string; page?: string };
+  /** Which agent. */
+  by: string;
 }
 
 export interface Chosen {
@@ -53,6 +67,11 @@ export interface Chosen {
   seen: ReadonlySet<PlanItem>;
   /** What of it the person said: what is taken, and that they do not know now; the rest comes of itself. `unseen`: they said nothing. */
   said: { take: boolean; ask: boolean; unseen: boolean };
+  /** The new details left out, and those taken an agent spoke of. */
+  skip: ReadonlySet<string>;
+  /** The agent's proposals by the keys of the plan; and how many of them the person went by, how many they changed. */
+  agent: ReadonlyMap<string, AgentSaid>;
+  review?: { agent: number; human: number };
 }
 
 /** What a yes writes; the rest is a conflict whatever is said, or a person (--same). */
@@ -61,7 +80,7 @@ const TICKED: ReadonlySet<PlanSort> = new Set(["change", "gone", "back", "task"]
 const OWN: ReadonlySet<PlanSort> = new Set(["change", "task"]);
 
 /** The numbers read against the plan: one that is none, or of another kind, refuses the whole of it. */
-export function chosen(plan: TaskPlan, { take, same, other, ask, unseen }: Choice): Chosen {
+export function chosen(plan: TaskPlan, { take, same, other, ask, unseen, skip, proposed }: Choice): Chosen {
   const refuse = (n: number, text: string, hint: string): never => {
     throw new UsageError(text, { hint, code: "task.accept-number", params: { n: String(n) } });
   };
@@ -89,13 +108,31 @@ export function chosen(plan: TaskPlan, { take, same, other, ask, unseen }: Choic
     if (x.sort !== "possible" || same?.includes(n)) refuse(n, `[${n}] is no person who may be here already, or is said to be one of here`, "the numbers of such pairs, each said once");
     no.add(x);
   }
+  const single = skippable(plan);
+  for (const k of skip ?? []) if (!single.has(k)) throw new UsageError(`${k} is no single new detail of this result: only a fact or a value can be left out, never a source, a person or what something else stands on`, { hint: "the keys: the same command without --yes", code: "task.accept-skip", params: { key: k } });
+  const out = new Set(skip ?? []);
+  const agent = proposed ?? new Map<string, AgentSaid>();
   const pair = (x: PlanItem): boolean => x.sort === "possible" && !no.has(x) && !(same ?? []).includes(x.n);
   return {
     yes, no, same: pairs,
     ask: new Set(plan.audience === "own" || ask ? plan.items.filter(pair) : []),
     seen: new Set(unseen ? plan.items.filter((x) => x.sort !== "user" && x.sort !== "both") : plan.items),
     said: { take: take !== undefined, ask: ask === true, unseen: unseen === true },
+    skip: out, agent, ...(agent.size ? { review: tally(plan, agent, { yes, no, same: new Set(same ?? []), skip: out }) } : {}),
   };
+}
+
+/** How many of the proposals the person went by, and how many they decided otherwise: a conflict and an "I cannot tell" are neither. */
+function tally(plan: TaskPlan, agent: ReadonlyMap<string, AgentSaid>, c: { yes: ReadonlySet<PlanItem>; no: ReadonlySet<PlanItem>; same: ReadonlySet<number>; skip: ReadonlySet<string> }): { agent: number; human: number } {
+  const items = new Map(plan.items.map((x) => [x.key, x]));
+  const out = { agent: 0, human: 0 };
+  for (const [key, p] of agent) {
+    const x = items.get(key);
+    if (p.choice === "later" || x?.sort === "both" || x?.sort === "user") continue;
+    const is = !x ? (c.skip.has(key) ? "skip" : "take") : x.sort === "possible" ? (c.same.has(x.n) ? "same" : c.no.has(x) ? "other" : "later") : c.yes.has(x) ? "take" : "skip";
+    out[is === p.choice ? "agent" : "human"]++;
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------------- what comes of it
@@ -108,6 +145,8 @@ export interface Desk {
   readonly t: Taking;
   readonly at: string;
   put(r: AnyRecord): void;
+  /** What an agent proposed of it before the person decided (spec 201 U18). */
+  agent(x: PlanEntry): AgentSaid | undefined;
   /** The record a value rests on; false: the person took it off. */
   cite(e: (Event | Name) & Obj, c: Citation): boolean;
   citable(e: (Event | Name) & Obj, c: Citation): boolean;
@@ -351,6 +390,8 @@ export function conflictsHere(d: Desk, items: readonly (PlanEntry & { sort?: Pla
     const open = (of: readonly PlanEntry[], make: () => { conflict: Conflict; again: boolean }): void => {
       const x = make();
       if (!x.again) conflicts.push(x.conflict.id);
+      const agent = of.map((y) => d.agent(y)).find((y) => y);
+      if (agent) d.put({ ...d.tree.get<Conflict>(x.conflict.id)!, weighed: { ...agent, at: d.at }, updated: d.at } as Conflict);
       rest = rest.filter((y) => !of.includes(y));
     };
     const as = (of: typeof group): "user" | "import" => (of.some((x) => x.sort === "user") ? "user" : "import");

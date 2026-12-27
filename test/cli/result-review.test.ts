@@ -46,7 +46,7 @@ test("each change, person, conflict and new detail with a scan gets a proposal; 
 
   const said = await x.w.ok(["task", "accept", x.file], tty);
   assert.match(said.out, /Návrhy agenta, nic ještě není rozhodnuto: 4\n {2}\[1\] agent: zapsat – “souhlasí”\n/u);
-  assert.match(said.out, /\] Vojtěch Lhoták .*pohřeb 12\. 3\. 1911, Lhota agent: nezapsat – “Na skenu je jiný den\.”; na skenu je něco jiného: “11\. März 1911”; pramen: Lhota Z 1900–1920/u);
+  assert.match(said.out, /\] Vojtěch Lhoták .*pohřeb 12\. 3\. 1911, Lhota · agent: nezapsat – “Na skenu je jiný den\.”; na skenu je něco jiného: “11\. März 1911”; pramen: Lhota Z 1900–1920/u);
 });
 
 test("the words of a result are data between marks nobody could know; an answer an item cannot have is none", opts, async (t) => {

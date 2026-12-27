@@ -59,10 +59,10 @@ export interface Judged extends Two {
 
 /**
  * The result: a day of death changed; an occupation changed here and there; a new person who may be the one here; a new fact
- * with a scan, one without. `agents`: which there are on this computer.
+ * with a scan, one without. `agents`: which there are on this computer; `ids`: the tasks handed over as one.
  */
-export async function judged(t: TestContext, agents: string[] = ["claude"]): Promise<Judged> {
-  const x = await two(t);
+export async function judged(t: TestContext, agents: string[] = ["claude"], ids?: string[]): Promise<Judged> {
+  const x = await two(t, false, undefined, ids);
   const { w, there } = x;
   const o = { cwd: x.small };
   w.env.PATH = [path.join(w.dir, "agents"), "/usr/bin", "/bin"].join(path.delimiter);
@@ -100,7 +100,7 @@ export async function judged(t: TestContext, agents: string[] = ["claude"]): Pro
   const again = async (...lines: string[][]): Promise<void> => {
     for (const l of lines) await there.ok(l, o);
     fs.rmSync(file, { force: true });
-    await there.ok(["task", "return", "--out", file], { ...tty, ...o });
+    await there.ok(["task", "return", ...(ids ?? []), "--out", file, ...(ids ? ["--yes"] : [])], { ...tty, ...o });
   };
   await again();
   const started = (): Asked[] => {

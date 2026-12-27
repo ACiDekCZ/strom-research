@@ -3,21 +3,16 @@
 
 import { ui, type UIKey } from "../cli/ui.ts";
 import { humanWhen } from "../cli/human.ts";
+import type { Conflict } from "../core/model.ts";
 import type { ProposalSaid, ReviewSaid } from "../core/resultreview.ts";
-import type { PlanEntry, PlanItem, TaskPlan } from "../core/taskplan.ts";
+import type { PlanItem, TaskPlan } from "../core/taskplan.ts";
 import { quoteInline } from "../core/foreign.ts";
 import type { Tree } from "../core/tree.ts";
 import { keySaid } from "./acceptapp.ts";
+import { newOnes } from "./resultreview.ts";
 import { newSaid } from "./taskplansaid.ts";
 
 const say = (lang: string, key: string, params: Record<string, string | number> = {}): string => ui(lang, `ui.task.accept.review.${key}` as UIKey, params);
-
-/** The new details of a plan by the keys the agent and the app know them by. */
-export const newOnes = (plan: TaskPlan): Map<string, PlanEntry> =>
-  new Map<string, PlanEntry>([
-    ...plan.added.map((x) => [keySaid(x.key), x] as const),
-    ...plan.facts.map((f) => [keySaid(f.key), { key: f.key, id: f.id, type: "person", fact: f.fact.id, kind: f.fact.kind, field: "events", to: f.fact, cites: f.fact.citations } as PlanEntry] as const),
-  ]);
 
 /** What is proposed of one item, on a line; one that no longer holds says so and nothing else. */
 export function proposalLine(lang: string, p: ProposalSaid): string {
@@ -27,11 +22,14 @@ export function proposalLine(lang: string, p: ProposalSaid): string {
   return `${say(lang, "says", { choice: say(lang, `choice.${p.choice}`), reason: quoteInline(p.reason) })}${scan}${source}`;
 }
 
+/** What the agent thinks of a conflict the result made: it decides nothing (strom conflict show). */
+export const weighedLine = (lang: string, w: NonNullable<Conflict["weighed"]>): string => proposalLine(lang, { key: "", choice: w.choice as ProposalSaid["choice"], reason: w.reason, ...(w.source ? { source: w.source } : {}), valid: true });
+
 /** The proposals of a plan: the numbered ones by their numbers, new details whole; those that agree with their scan are counted alone. */
 export function reviewLines(tree: Tree, plan: TaskPlan, lang: string, r: ReviewSaid, all = false): string[] {
   const items = new Map<string, PlanItem>(plan.items.map((x) => [keySaid(x.key), x]));
   const fresh = newOnes(plan);
-  const at = (p: ProposalSaid): string => ((x) => (x ? `[${x.n}]` : `[${p.key}] ${newSaid(tree, plan, lang, fresh.get(p.key)!)}`))(items.get(p.key));
+  const at = (p: ProposalSaid): string => ((x) => (x ? `[${x.n}]` : `[${p.key}] ${newSaid(tree, plan, lang, fresh.get(p.key)!)} ·`))(items.get(p.key));
   const known = r.proposals.filter((p) => items.has(p.key) || fresh.has(p.key));
   const agrees = known.filter((p) => !all && fresh.has(p.key) && p.valid && p.choice === "take" && p.match !== false);
   const shown = known.filter((p) => !agrees.includes(p)).sort((a, b) => (items.get(a.key)?.n ?? 1e9) - (items.get(b.key)?.n ?? 1e9));

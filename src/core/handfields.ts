@@ -170,7 +170,7 @@ export const FIELDS = {
     ...BASE, fact: "+", subject: "D", state: "+", decidedAt: "+", decidedBy: "+", primary: "D", title: "T", resolution: "T", reasoning: "T", notes: NOTE,
     parents: { child: "D!", from: "D!", partners: "D!", to: "D!", at: "+" },
     claims: { source: "D", value: "T", note: "T", text: "T", sent: { input: "V", client: "-" } },
-    edit: "V", gone: "V", along: "V", alongBack: "V", older: "V", proposal: "V", leftToAgent: "V", taken: "V", review: "V",
+    edit: "V", gone: "V", along: "V", alongBack: "V", older: "V", proposal: "V", leftToAgent: "V", taken: "V", review: "V", weighed: "-",
     decidedIn: "-", decidedVia: "-",
   } satisfies Fields<Conflict>,
   hypothesis: {

@@ -20,6 +20,7 @@ import { nowOf } from "../core/taskplan.ts";
 import { applyTaskUndo } from "../core/taskundo.ts";
 import type { KnownTree, Tree } from "../core/tree.ts";
 import { appPlan, isOffered, keySaid, movedError, resultAside } from "./acceptapp.ts";
+import { proposalsOf, withProposals } from "./resultreview.ts";
 
 type Json = Record<string, unknown>;
 
@@ -34,6 +35,9 @@ export interface AcceptAsk {
   base?: string;
   take?: string[];
   same?: Record<string, (typeof SAME)[number]>;
+  /** The new details left out; and whether what an agent proposed stands behind the choices (kept with what was decided). */
+  skip?: string[];
+  review?: boolean;
 }
 
 export interface AcceptWith {
@@ -77,7 +81,8 @@ export function acceptAside(tree: Tree, ask: AcceptAsk, o: AcceptWith): Json {
             return { n: x.n, is };
           });
           const of = (is: string): number[] => said.filter((x) => x.is === is).map((x) => x.n);
-          choice = { take, same: of("same"), other: of("other"), ask: true };
+          choice = { take, same: of("same"), other: of("other"), ask: true,
+            ...withProposals(plan, ask.review ? proposalsOf(tree, ask.file, { plan, h, r }) : undefined, ask.skip, (k) => bad(`"skip": ${k} is no single new detail of the plan`, "skip")) };
         }
         const come = new Set(plan.fresh.map((x) => x.id));
         o.begin({ task: h.task.id, ...(plan.tasks ? { tasks: plan.tasks.map((t) => t.id) } : {}), handover: h.handover.id, result: manifest.result.id, scans: r.files.filter((f) => come.has(f.id)).length });
@@ -94,7 +99,7 @@ export function acceptAside(tree: Tree, ask: AcceptAsk, o: AcceptWith): Json {
   // its file lies there till the rest is decided
   keepLeft(tree, o.shared);
   return {
-    result: manifest.result.id, written: done.said ?? NOTHING, left: done.waits, tasks: (done.plan.tasks ?? [task]).map((t) => taskSaid(tree.get<Task>(t.id)!)),
+    result: manifest.result.id, written: done.said ?? NOTHING, ...(done.review && ask.review ? { review: done.review } : {}), left: done.waits, tasks: (done.plan.tasks ?? [task]).map((t) => taskSaid(tree.get<Task>(t.id)!)),
     ...((done.plan.tasks ?? [task]).some((t) => standingOf(tree, tree.get<Task>(t.id)!)?.result.id === manifest.result.id) ? { undo: true } : {}),
   };
 }
@@ -132,7 +137,7 @@ export function resultSaid(tree: Tree, id: string): Json {
   const left = r.waits?.length ?? 0;
   return {
     result: id, state: r.undone ? "undone" : "accepted", at: r.undone?.at ?? r.at, tasks: allSaid(tree, task, r),
-    ...(r.written ? { written: r.written } : {}), left,
+    ...(r.written ? { written: r.written } : {}), ...(r.review ? { review: r.review } : {}), left,
     ...(!r.undone && lastOf(tree, found) ? { undo: true } : {}),
     decisions: (r.decided ?? []).map((d) => decisionSaid(tree, d)),
   };
@@ -173,6 +178,7 @@ function decisionSaid(tree: Tree, d: ResultDecided): Json {
   const [first = "", ...rest] = [...(title || ui(lang, d.type === "task" ? "ui.result.task" : "ui.result.other"))];
   return {
     title: first.toLocaleUpperCase(lang) + rest.join(""), ...(person ? { person } : {}), choice: d.choice, by: "human",
-    ...(s?.type === "source" ? { source: { title: oneLine(recordLabel(tree, s), TITLE_MAX), ...(s.folio ?? s.locator ? { page: oneLine(String(s.folio ?? s.locator), 80) } : {}) } } : {}),
+    ...(d.agent ? { agentChoice: d.agent.choice, reason: d.agent.reason } : {}),
+    ...(d.agent?.source ? { source: d.agent.source } : s?.type === "source" ? { source: { title: oneLine(recordLabel(tree, s), TITLE_MAX), ...(s.folio ?? s.locator ? { page: oneLine(String(s.folio ?? s.locator), 80) } : {}) } } : {}),
   };
 }
