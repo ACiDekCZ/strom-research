@@ -13,7 +13,7 @@ import { agentBrowserAdvice, bookBrowserArchive, browserState } from "../core/br
 import { browserFix, browserFixWords, type BrowserFix } from "../core/browserfix.ts";
 import { lastTabOn } from "../core/chromehook.ts";
 import { knownScreenOnly } from "../core/knownterms.ts";
-import { knownTerms } from "../core/terms.ts";
+import { knownTerms, troubleOver } from "../core/terms.ts";
 import { loadUserConfig, saveUserConfig, Settings } from "../core/config.ts";
 import { finishRegionOf, forHistory, refuseInHistorySession } from "../core/pastevents.ts";
 import { opsLogs } from "../core/opslog.ts";
@@ -90,6 +90,7 @@ import { closeCoverage, coverageLine } from "../core/coverage.ts";
 import { loadSaves, storeSaves } from "../core/browser.ts";
 import { RETRY_KEPT, RETRY_MAX, retryOf, type RetryCache } from "../core/retry.ts";
 import { assertNotHanded, handedDays, handedLong, handedTo, isHanded } from "../core/handover.ts";
+import { askTrouble, browserMissing, levelAt, troubleOf } from "../core/archivetrouble.ts";
 
 /** A stored time (ISO, UTC) as the clock on the wall shows it here, as the Strom app shows it ("2026-12-07 14:32"). */
 function localAt(iso: string): string {
@@ -563,6 +564,19 @@ function decisionAwaited(ctx: Context, tree: Tree, ref: string): Pick<Task, "awa
   }
 }
 
+/**
+ * Images waited for of an archive whose default way does not go on without the person (no browser for the agent, a
+ * refusal, a login…, spec 205 K2.2): the archive's one question asked, the task under it — back in the queue once it is
+ * over; "by hand" leaves it waiting for the images, an item of its own then.
+ */
+function troubleAwaited(ctx: Context, tree: Tree, id: string, b: RecordSet): Pick<Task, "awaitsPermission"> {
+  const a = tree.dryRun ? undefined : levelAt(tree, liveBook(tree, b.id)?.url ?? b.url, ctx.settings.shared()?.value);
+  if (!a) return {};
+  const x = troubleOf(ctx.env, a.host)?.trouble ?? browserMissing(a, tree.root);
+  if (!x || !askTrouble(ctx.env, tree, a, x, { task: id })) return {};
+  return { awaitsPermission: { hosts: [a.host], since: now(), ...(a.title ? { title: a.title } : {}) } };
+}
+
 function stateChange(tree: Tree, ref: string, state: Task["state"], fields: Partial<Task>, reason: string | undefined, verb: string, notes: Note[] = []): Task {
   const id = normId(ref, "task");
   return update<Task>(tree, id, "task", (t) => {
@@ -629,6 +643,8 @@ function retryWake(ctx: Context, args: string[], opts: Record<string, unknown>):
     if (!tree.dryRun) {
       const rest = saves.filter((r) => !ids.includes(r.task) || r.taken !== undefined);
       if (rest.length < saves.length) storeSaves(tree.root, rest);
+      // returned by the person: the browser lets the files through now — its question over, unless others are held still
+      for (const host of new Set(saves.filter((r) => r.held && ids.includes(r.task)).map((r) => r.host))) if (!rest.some((r) => r.held && r.host === host)) troubleOver(ctx.env, host, ["downloads"]);
     }
     return { text: written(tree), data: { tasks: done, at, ...(done.length === 1 ? { task: done[0] } : {}) } };
   });
@@ -2263,7 +2279,7 @@ register(
       const task = tree.get<Task>(id);
       assertNotHanded(task);
       const where = b && task && !task.where.includes(b.id) ? { where: [...task.where, b.id] } : {};
-      const decision = awaitsCheck ? {} : decisionAwaited(ctx, tree, args[0]!);
+      const decision = awaitsCheck ? {} : { ...(b ? troubleAwaited(ctx, tree, id, b) : {}), ...decisionAwaited(ctx, tree, args[0]!) };
       // images of a book named in words alone, several books, a book the research does not have: refused, nothing
       // written — images saved by hand would not bring it back (K1.1)
       if (task && task.state !== "done") {

@@ -18,7 +18,7 @@ import { isAgent } from "../core/which.ts";
 import { canShowDialog, systemChoice, WAIT_SECONDS, type ChoiceText } from "../core/dialog.ts";
 import { markAsking } from "../core/deviceagent.ts";
 import { bareHost, listConnectors, routeOf, routesOf, type Connector } from "../core/connector.ts";
-import { hostAllowed, hostPace, hostState, netTrust, paceText, robotsNow, ROBOTS_MS, type NetVerdict, type Pace } from "../core/net.ts";
+import { hostAllowed, clearBlock, hostPace, hostState, netTrust, paceText, robotsNow, ROBOTS_MS, type NetVerdict, type Pace } from "../core/net.ts";
 import { settingsTrust } from "../core/trust.ts";
 import { readJsonIfExists, writeJson } from "../core/json.ts";
 import { Tree, findTreeUpwards } from "../core/tree.ts";
@@ -63,9 +63,13 @@ import {
   type AutoWay,
   type Level,
   type PendingQuestion,
+  type Shut,
+  type Trouble,
+  troubleDone,
   type Route,
   type Way,
 } from "../core/terms.ts";
+import { askTrouble, browserMissing, troubleOf, troubleSaid, troubleWays } from "../core/archivetrouble.ts";
 
 /** The images (or pages) of an archive wait for the person's decision: nothing was asked of the archive. */
 export class NeedsPermissionError extends StromError {
@@ -167,9 +171,12 @@ async function freshRobots(ctx: Context, c: Connector, levels: ArchiveLevel[], m
   if (!net) return false;
   let read = false;
   for (const a of levels) {
-    if (a.browserOnly?.by !== "robots" || a.level === "forbidden") continue;
-    const s = hostState(net, a.host);
+    // (a path its robots.txt kept strom's own way off: read again the same, so that the way straight there comes back)
+    const shut = a.shut?.why === "robots" ? a.shut.host : undefined;
+    if ((a.browserOnly?.by !== "robots" && !shut) || a.level === "forbidden") continue;
+    const s = hostState(net, shut ?? a.host);
     if (s.robots && Date.now() - s.robots.at < ROBOTS_MS) continue;
+    if (shut && !s.robots?.origin) continue;
     const open = c.manifest.browser?.open && URL.canParse(c.manifest.browser.open) ? new URL(c.manifest.browser.open) : undefined;
     const origin = s.robots?.origin ?? (open?.hostname === a.host ? open.origin : `https://${a.host}`);
     try {
@@ -192,6 +199,8 @@ export function levelText(a: ArchiveLevel): string {
           : `${a.refused?.host ?? a.host} refused strom's client — left alone until the person lifts it (strom allow host ${a.refused?.host ?? a.host} --unblock)`
         : f === "robots"
           ? `its robots.txt keeps automated tools off the whole site ("${a.browserOnly?.line ?? "Disallow: /"}"): only through a person's browser`
+          : f === "check"
+          ? "it checks whether a person is there: only through a person's browser"
           : f === "terms" && a.browserOnly?.by === "terms"
             ? "strom's known terms of the archive: only through a person's browser"
             : f === "terms" ? `strom's known terms of the archive${a.scope ? ` — ${a.scope}` : ""}` : f === "tree" ? treeArchive(a) : f === "pages" ? "a bot check (browser.pages)" : f === "new connector" ? "a connector the user has not confirmed yet" : f === "kept" ? "the connector's earlier reading (it says now it may do more: the user decides)" : f === "floor" ? "the strictest level strom saw for it" : "the connector's reading",
@@ -202,6 +211,7 @@ export function levelText(a: ArchiveLevel): string {
 
 /** Why an archive goes only through a person's browser, in words for the agent: its robots.txt, or strom's known terms. */
 function browserWhy(a: ArchiveLevel): string {
+  if (a.browserOnly?.by === "check") return `it checks whether a person is there${a.browserOnly.line ? ` (${a.browserOnly.line})` : ""}`;
   return a.browserOnly?.by === "robots" ? `its robots.txt keeps automated tools off the whole site ("${a.browserOnly.line ?? "Disallow: /"}")` : "strom's known terms of the archive";
 }
 
@@ -385,7 +395,7 @@ export function paceFor(ctx: Context, host: string, c?: Connector): Pace {
  */
 function waysHere(ctx: Context, c: Connector, a: ArchiveLevel, way: "slow" | "browser"): Way[] {
   const tree = ctx.hasTree() ? ctx.tree() : undefined;
-  return waysOffered(c, claudeHere(ctx, tree?.config), way, !!a.browserOnly);
+  return waysOffered(c, claudeHere(ctx, tree?.config), way, !!a.browserOnly && a.browserOnly.by !== "check");
 }
 
 /**
@@ -513,6 +523,23 @@ export function browserOnlyRefusal(ctx: Context, c: Connector, a: ArchiveLevel, 
   });
 }
 
+/** An archive's trouble kept as its one question for the person, with this command's task: what the agent is told of it. */
+export function tellTrouble(ctx: Context, a: ArchiveLevel, x: Trouble, c?: Connector): string | undefined {
+  if (ctx.current()?.dryRun) return undefined;
+  const session = sessionHere(ctx);
+  const asked = askTrouble(ctx.env, ctx.hasTree() ? ctx.tree() : undefined, a, x, { ...(c ? { connector: c.name } : {}), ...(session ? { session } : {}) });
+  return asked ? troubleSaid(x, a.title ?? a.host, session?.task) : undefined;
+}
+
+/**
+ * Strom's own way straight there ended at its robots.txt or its check whether a person is there, and the default way
+ * goes on through the browser: one sentence — to the person in their language, to an agent to tell the user once.
+ */
+export function sayTurned(ctx: Context, a: ArchiveLevel, why: Shut["why"]): void {
+  const said = ui(ctx.uiLang(), why === "check" ? "ui.archive.turned.check" : "ui.archive.turned.robots", { title: a.title ?? a.host });
+  ctx.io.stderr(agentRuns(ctx) ? `note: ${a.title ?? a.host}: strom's way straight there is over (${why === "check" ? "the site checks whether a person is there" : "its robots.txt keeps strom off the images"}) — its images go through the browser from now on, nobody was asked. Tell the user once: "${said}"\n` : `${said}\n`);
+}
+
 /**
  * The first images of an archive by strom's default way (nobody decided for it): which way, and where it is changed —
  * one sentence, once for the archive and its way on this computer. To the person in their language; to an agent, to tell
@@ -560,11 +587,13 @@ export async function gateArchive(
   // a site only a browser goes to by its robots.txt, read more than a day ago: read again first (it may let tools in now)
   if (!o.readOnly && !ctx.current()?.dryRun && (await freshRobots(ctx, c, levels))) levels = levelsOf(ctx, c, o.readOnly);
   const refused = levels.find((a) => a.level === "forbidden" && a.refused);
-  if (refused)
+  if (refused) {
+    const asked = o.readOnly || refused.refused!.unreadable ? undefined : tellTrouble(ctx, refused, { kind: "refused", host: refused.refused!.host, ...(refused.refused!.until ? { until: refused.refused!.until } : {}) }, c);
     throw new UsageError(`${refused.title ?? refused.host} (${refused.refused!.host}): ${levelText({ ...refused, from: ["refused"] })} — no requests through a connector, a probe, your web tools or a browser`, {
-      hint: `go on with another way to the same records (another archive, the parish, an index, a catalogue), or the user saves what the research needs by hand: ${byHand(ctx, o.images)}`,
+      hint: `go on with another way to the same records (another archive, the parish, an index, a catalogue)${asked ? `; ${asked}` : `, or the user saves what the research needs by hand: ${byHand(ctx, o.images)}`}`,
       code: "archive.refused",
     });
+  }
   const forbidden = levels.find((a) => a.level === "forbidden");
   if (forbidden)
     throw new UsageError(`${treeSaid(forbidden) ?? `${forbidden.title ?? forbidden.host} (${forbidden.host}) allows no automated access at all — ${levelText(forbidden)}`} — no requests through a connector, a probe, your web tools or a browser`, {
@@ -579,7 +608,14 @@ export async function gateArchive(
       ...(a.auto && a.level !== "manual" ? { details: { host: a.host, default: a.auto } } : {}),
     });
   const m = manual(levels);
-  if (m) throw refuseManual(m);
+  if (m) {
+    // only a browser goes there and the agent has none: one question for the archive, whatever its way later
+    const missing = o.readOnly ? undefined : browserMissing(m, ctx.hasTree() ? ctx.tree().root : undefined);
+    const asked = missing && tellTrouble(ctx, m, missing, c);
+    const refusal = refuseManual(m);
+    if (!asked) throw refusal;
+    throw new UsageError(refusal.message, { ...(refusal.code ? { code: refusal.code } : {}), ...(refusal.details ? { details: refusal.details } : {}), hint: `${asked}. ${refusal.hint ?? ""}` });
+  }
   // only a person's browser goes there: nothing straight through strom — a connector without the browser's pages has no way
   const browserOnly = levels.find((a) => a.browserOnly && (!pages || !allows(a, activity, route).ok && (allows(a, activity, route) as { why: string }).why === "browser"));
   if (browserOnly) throw browserOnlyRefusal(ctx, c, browserOnly, o.images, pages, activity === "catalogue");
@@ -717,6 +753,13 @@ function targetHosts(ctx: Context, target: string, floorToo = false): { hosts: s
       return { hosts: hs, connectors: [], bare: levels.reduce((x, y) => (rank(y.level) > rank(x.level) ? y : x)) };
     }
   }
+  // no connector, yet a question of the archive waits (it refused strom, a login in the browser): its hosts
+  const waits = hosts.length ? undefined : troubleOf(ctx.env, given);
+  if (waits) {
+    const tree = ctx.hasTree() ? ctx.tree() : undefined;
+    const net = netHere(ctx);
+    return { hosts: questionHosts(waits), connectors: [], bare: archiveLevel(ctx.env, { url: `https://${waits.host}/`, ...(tree ? { tree } : {}), ...(net ? { net } : {}), readOnly: true }) };
+  }
   if (!hosts.length)
     throw new UsageError(`no connector reaches ${given}`, { hint: all.length ? `connectors: ${all.map((c) => `${c.name} (${c.manifest.hosts.join(", ")})`).join(", ")}` : "none yet: strom connector list" });
   const reached = new Set(connectors.flatMap((c) => c.manifest.hosts.map(bareHost)));
@@ -754,6 +797,7 @@ register({
     { name: "way", type: "string", value: "<slow|browser|manual>", description: "the person's permission for its images" },
     { name: "revoke", type: "boolean", description: "forget the permission: strom's default way again (or asked, or by hand: archive.way)" },
     { name: "level", type: "string", value: "<allowed|restricted|manual|forbidden>", description: "the archive's level: stricter by anyone, milder by the person" },
+    { name: "done", type: "boolean", description: "an archive's trouble over for the person: they logged in, answered the site's check or let the browser save its files — its tasks come back; after a refusal: left as it is, not asked again" },
     { name: "accept", type: "boolean", description: "accept the connectors' readings as they are now (without a target: those taken over)" },
     { name: "keep", type: "boolean", description: "keep what strom kept of a connector that says now the archive allows more, or a level strom keeps stricter than its list: not asked again" },
   ],
@@ -784,7 +828,7 @@ register({
           ...defaults.map(([h, d]) => `${h}: strom's default, not the person's decision — ${WAY_TEXT[d.way]}${d.why === "default" ? "" : ` (${autoReason(d.why)})`}; only the person decides otherwise: strom allow archive ${h} --way slow|browser|manual`),
           rows.length ? table(rows.map(([h, r]) => [h, r.way ? WAY_TEXT[r.way] : "no permission", r.floor ? `level ≥ ${r.floor}${r.floorBy ? ` (${r.floorBy}${r.floorAt ? ` ${r.floorAt.slice(0, 10)}` : ""})` : ""}` : "", Object.keys(r.seen ?? {}).join(", ")])) : "no archive decided yet",
           ...floors.map((n) => `${n.host}: strom keeps ${n.floor} since ${n.at?.slice(0, 10) ?? "?"} (${floorSource(n)}) — strom's list of its terms (checked ${n.checked ?? "?"}): ${n.list}${n.browserOnly ? ", only through a person's browser" : ""}; ${n.holds.length ? `still held by ${n.holds.map(holdText).join(", ")}` : n.ask ? `the person decides (What waits): strom allow archive ${n.host} --level ${n.list} (as its terms) or --keep` : `milder only by the person: strom allow archive ${n.host} --level ${n.list}`}`),
-          s.pending.length ? `waiting for the person: ${s.pending.map((p) => p.kind === "takeover" ? `confirm the connectors taken over (${p.connectors?.join(", ")}): strom allow archive --accept` : p.kind === "milder" ? `${p.connector} says ${p.host} allows ${p.to} (kept ${p.from}): strom allow archive ${p.connector} --accept` : `${p.title ?? p.host}: strom allow archive ${p.host} --way ${ways(p)}`).join(" · ")}` : undefined,
+          s.pending.length ? `waiting for the person: ${s.pending.map((p) => p.kind === "takeover" ? `confirm the connectors taken over (${p.connectors?.join(", ")}): strom allow archive --accept` : p.kind === "milder" ? `${p.connector} says ${p.host} allows ${p.to} (kept ${p.from}): strom allow archive ${p.connector} --accept` : `${p.title ?? p.host}${p.trouble ? ` (${p.trouble.kind === "refused" ? "it refused strom" : p.trouble.kind === "browser" ? "no browser for the agent" : p.trouble.kind === "downloads" ? "the browser holds its files back" : p.trouble.kind === "login" ? "it asks for a login in the browser" : "it checks whether a person is there"})` : ""}: strom allow archive ${p.host} --way ${p.trouble ? troubleWays(p.trouble).join("|") : ways(p)}${p.trouble && p.trouble.kind !== "browser" ? " or --done" : ""}`).join(" · ")}` : undefined,
         ),
         data: { archives: s.archives, pending: s.pending, mode, ...(defaults.length ? { defaults: Object.fromEntries(defaults) } : {}), ...(floors.length ? { floors } : {}) },
       };
@@ -796,6 +840,24 @@ register({
       ctx.requireHuman(`Accept the archives' levels of the connectors taken over (${names.join(", ")}) as their connector.json say them?`, "strom allow archive --accept", "archive:accept", ui(lang, "ui.archive.accept", { names: all.map((c) => `${c.manifest.title} (${levelWords(lang, claimOf(c))})`).join(", ") }));
       acceptConnectors(ctx.env, all);
       return { text: `accepted as they say: ${all.map((c) => `${c.name} ${claimOf(c)}`).join(", ")}`, data: { accepted: all.map((c) => c.name) } };
+    }
+    if (opts.done) {
+      const q = troubleOf(ctx.env, hostOf(target!));
+      if (!q) return { text: `${target}: no trouble of it waits for the person — nothing to do`, data: { hosts: [], done: false } };
+      const x = q.trouble!;
+      if (x.kind === "browser") throw new UsageError(`${q.title ?? q.host}: its question ends by itself once a browser is connected for the agent`, { hint: `for the user: strom agents says how; or by hand: strom allow archive ${q.host} --way manual` });
+      const title = q.title ?? q.host!;
+      ctx.requireHuman(x.kind === "refused" ? `Leave ${title} (${x.host}) as it is?` : `Go on at ${title} (${x.host})?`, `strom allow archive ${q.host} --done`, `archive:done:${q.host}`, ui(lang, x.kind === "refused" ? "ui.archive.trouble.way.leave" : "ui.archive.trouble.way.done", { title }));
+      const gone = troubleDone(ctx.env, [q.host!]);
+      const net = netHere(ctx);
+      // the pause strom kept for the login or the check the person has just done — no other (a refusal, "slow down")
+      if (gone.length && net && (x.kind === "login" || x.kind === "check") && x.until && hostState(net, x.host).blockedUntil === x.until) clearBlock(net, x.host);
+      // a refusal left: a task that waited for the decision comes back (its search says so), one for images by hand waits on
+      const woken = gone.length ? wakeAfterDecision(ctx, questionHosts(q), x.kind === "refused" ? "manual" : "browser") : [];
+      return {
+        text: lines(ui(lang, x.kind === "refused" ? "ui.archive.trouble.left" : "ui.archive.trouble.done", { title }), ...wokenLines(lang, woken, rootHere(ctx))),
+        data: { hosts: questionHosts(q), done: true, trouble: x.kind, woken: woken.map((r) => ({ tree: r.name, path: r.root, woken: r.woken, inbox: r.inbox, kept: r.kept })) },
+      };
     }
     const { hosts, connectors, bare } = targetHosts(ctx, target!, !!(opts.keep || level));
     const named = connectors.length === 1 ? connectors[0] : connectors.find((c) => c.name === target);
@@ -884,16 +946,19 @@ register({
     const closed = levels.find((a) => a.level === "manual" || a.level === "forbidden");
     if (closed && way !== "manual")
       throw new UsageError(`${closed.title ?? closed.host} is ${levelText(closed)} — a permission does not open it`, { hint: closed.refused ? `only the person lifts the refusal: strom allow host ${closed.refused.host} --unblock` : `only the person lifts its level: strom allow archive ${target} --level restricted` });
-    const viaBrowser = levels.find((a) => a.browserOnly);
+    // (a check strom only met: "slowly" is the person's word to try straight there again)
+    const viaBrowser = levels.find((a) => a.browserOnly && a.browserOnly.by !== "check");
     if (viaBrowser && way === "slow")
       throw new UsageError(`${viaBrowser.title ?? viaBrowser.host} lets automated tools in only through a person's browser (${browserWhy(viaBrowser)}) — never slowly through strom`, { hint: `strom allow archive ${target} --way browser · or by hand: strom allow archive ${target} --way manual` });
     const a = levels[0] ?? { host: hosts[0]!, level: "restricted" as const, from: [], title };
     const says =
       way === "manual" ? ui(lang, "ui.archive.consent.manual", { title: a.title ?? title }) : permissionText(ctx, a, way, named);
     const how = ctx.requireHuman(`${way === "manual" ? "" : "Allow "}${title} (${hosts.join(", ")}): ${WAY_TEXT[way]}?`, `strom allow archive ${target} --way ${way}`, `archive:${hosts.join(",")}`, says);
-    grantWay(ctx.env, hosts, way, { by: how === "window" ? "window" : "terminal", ...(named ? { connector: named } : {}) });
+    // "through the browser" while the agent still has none: the question stays, its tasks wait until it is connected
+    const without = way === "browser" ? hosts.map((h) => troubleOf(ctx.env, h)).find((q) => q?.trouble?.kind === "browser") : undefined;
+    grantWay(ctx.env, hosts, way, { by: how === "window" ? "window" : "terminal", ...(named ? { connector: named } : {}), ...(without ? { keep: without } : {}) });
     // the tasks that waited for the archive, in every research here (by hand: those for images by hand keep waiting)
-    const woken = wakeAfterDecision(ctx, hosts, way);
+    const woken = without ? [] : wakeAfterDecision(ctx, hosts, way);
     const synced = way === "browser" || levels.some((x) => wayOf(x) === "browser") ? syncTrees(ctx) : [];
     const switchable = connectors.filter((c) => routesOf(c).includes("browser") && routeOf(ctx.env, c).via !== "browser");
     const p = paceFor(ctx, hosts[0]!, named);
@@ -906,6 +971,7 @@ register({
         // only a person's browser reaches — the agent's browser saves its images there, one at a time
         way === "browser" && switchable.length ? `  through the browser: strom connector use ${(switchable.find((c) => c === named) ?? switchable[0]!).name} --via browser` : undefined,
         way === "browser" && viaBrowser && !switchable.length && connectors.length ? `  ${connectors.map((c) => c.name).join(", ")} ${connectors.length === 1 ? "goes" : "go"} only directly: never there — the agent's browser saves its images one at a time (strom media save)` : undefined,
+        without ? `  ${ui(lang, "ui.archive.trouble.browser.still")}` : undefined,
         !needed ? "  (its terms need no permission now — kept for when they do)" : undefined,
         synced.length ? `  the agents' permissions updated in ${synced.join(", ")} — the permission is this computer's, for every research here` : undefined,
         ...wokenLines(lang, woken, rootHere(ctx)),

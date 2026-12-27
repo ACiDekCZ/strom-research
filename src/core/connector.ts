@@ -34,7 +34,7 @@ import type { Tree } from "./tree.ts";
 import { decodeImage, encodeImage, imageSize, imageSizeOfFile } from "../image/index.ts";
 import { blank, paste, toRgb, type RawImage } from "../image/image.ts";
 import { botCheck, VIEWERS, type PageAnswer, type PageRequest, type Viewer } from "./browser.ts";
-import { allows, archiveLevel, browserPermitted, termsOpen } from "./terms.ts";
+import { allows, archiveLevel, browserPermitted, termsOpen, shutOf } from "./terms.ts";
 import { bookBrowserArchive, treeBrowserArchives } from "./browserhelp.ts";
 
 /** The newest version of the contract. */
@@ -309,6 +309,8 @@ export function routesOf(c: Connector): Route[] {
 export function routeOf(env: Env, c: Connector): { via: Route; chosen?: RouteChoice } {
   const chosen = loadUserConfig(env).connectorRoutes?.[c.name];
   const routes = routesOf(c);
+  // strom's own way straight there met its robots.txt or its check (never where the person decided "slowly"): the browser
+  if (routes.includes("browser") && shutOf(env, c)) return { via: "browser", ...(chosen?.via === "browser" ? { chosen } : {}) };
   if (chosen && routes.includes(chosen.via)) return { via: chosen.via, chosen };
   if (routes[0] === "browser" && routes.includes("direct") && !browserPermitted(env, c)) return { via: "direct" };
   return { via: routes[0]! };
@@ -863,6 +865,8 @@ export interface RunReport {
    */
   /** origin: the scheme, host and port of the address refused (a check of the site by the person goes there). */
   refused?: { host: string; origin?: string; kind?: RefusedKind; status?: number; until?: number; robots?: { line: string; path: string; all: boolean }; hint?: string; now: boolean };
+  /** It ended at the site's check whether a person is there (stopAtCheck): the host, the path asked, and whose check it is. */
+  check?: { host: string; name: string; path: string };
 }
 
 export interface RunOptions {
@@ -871,6 +875,8 @@ export interface RunOptions {
   workDir: string;
   /** <shared>/net — the limiter's state. */
   netDir: string;
+  /** The hosts whose check whether a person is there ends the run (strom's default way: the browser is next), not only said. */
+  stopAtCheck?: (host: string) => boolean;
   /** At most this many requests (a test run). */
   maxRequests?: number;
   onLog?: (line: string) => void;
@@ -1221,6 +1227,10 @@ async function runOnce(c: Connector, request: ConnectorRequest, opts: RunOptions
           },
         });
         const check = botCheck(res.body, res.headers);
+        if (check && opts.stopAtCheck?.(reqHost)) {
+          report.check = { host: reqHost, name: check, path: new URL(h.url).pathname };
+          return refuse("refused", `${reqHost} answered with ${check}'s check whether a person is there, not the page — strom asks it nothing more this way`);
+        }
         if (check)
           log(`${new URL(h.url).hostname} answered with ${check}'s check whether a person is there, not the page — it gives its pages to a real browser only: "browser": {"pages": true} (the contract, section 5)`);
         const answer = { id, status: res.status, type: res.contentType, headers: Object.fromEntries(Object.entries(res.headers).map(([k, v]) => [k, clean(v)])), url: clean(res.url) };

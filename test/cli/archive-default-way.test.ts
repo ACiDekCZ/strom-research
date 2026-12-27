@@ -163,7 +163,7 @@ test("strom's list: every archive by hand by default is restricted or unknown, a
   for (const a of by) {
     assert.ok(["restricted", "unknown"].includes(a.level), a.host);
     assert.equal(a.byDefault.way, "manual", a.host);
-    assert.ok(["consent", "ai"].includes(a.byDefault.why), a.host);
+    assert.ok(["consent", "ai", "account"].includes(a.byDefault.why), a.host);
     const rest = JSON.stringify({ ...a, byDefault: undefined });
     assert.ok(rest.includes(JSON.stringify(a.byDefault.says).slice(1, -1)), `${a.host}: its words are in its entry`);
   }

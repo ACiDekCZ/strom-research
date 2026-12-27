@@ -19,7 +19,7 @@ import type { Context } from "../cli/context.ts";
 import { counted, lines, moreLine, numberIn, paginate, runs, secondsIn, shellArg, table } from "../cli/format.ts";
 import { EXIT, StromError, UsageError } from "../core/errors.ts";
 import { deadlineOf, REMIND_MS } from "../core/clock.ts";
-import { isAgent } from "../core/which.ts";
+import { detectAgent, isAgent } from "../core/which.ts";
 import { RECORD_TYPES, type Media, type RecordSet, type Region, type Repository, type Search, type Session, type Source, type Task } from "../core/model.ts";
 import { normId, requireRecord, update } from "../core/records.ts";
 import { bookRoute, sameBooks, sameBookText } from "../core/samebook.ts";
@@ -113,10 +113,12 @@ import type { FetchedImage } from "../core/connector.ts";
 import { now } from "../core/tree.ts";
 import { FetchMeter, metricsDir, msPerImage, recordFetch, requestsPerImage, webDomain } from "../core/metrics.ts";
 import { siteConnector } from "../core/web.ts";
-import { allows, autoReason, forgetConnector, grantWay, keyHost, latchedPace, liftRefusal, loadArchives, pendingQuestions, termsFor, termsOpen, type ArchiveLevel } from "../core/terms.ts";
+import { allows, autoReason, forgetConnector, grantWay, keyHost, latchedPace, liftRefusal, loadArchives, noteShut, pendingQuestions, questionHosts, termsFor, termsOpen, troubleOver, type ArchiveLevel, type Shut } from "../core/terms.ts";
 import { onHost, permissionQuestions, setHosts, stillAsked, waitsOnHost, wakeSettledAll } from "../core/archivewait.ts";
 import { waysOffered } from "../core/archiveasks.ts";
-import { archivesOverview, browserOnlyRefusal, checkEnvironment, gateArchive, levelsOf, levelText, NeedsPermissionError, permissionText, robotsPermits, syncTrees, taskHere, verdictKeeper } from "./archives.ts";
+import { browserMissing } from "../core/archivetrouble.ts";
+import { agentBrowserAdvice } from "../core/browserhelp.ts";
+import { archivesOverview, browserOnlyRefusal, checkEnvironment, gateArchive, levelsOf, levelText, NeedsPermissionError, permissionText, robotsPermits, sayTurned, syncTrees, taskHere, tellTrouble, verdictKeeper, wakeAfterDecision } from "./archives.ts";
 import { currentSession, lifeOf, othersAtWork } from "../core/session.ts";
 import { archiveWaitMs, BULK, cappedConnector, claimSite, holderWords, joinQueue, leaveQueue, releaseSite, restrictedLevel, siteOf, type Holder, type SiteClaim } from "../core/archiveholds.ts";
 import { isWorkerId } from "../core/workers.ts";
@@ -686,7 +688,7 @@ function waitChecks(): boolean {
  * what to do next — another way to the same records first, and only when this source stays necessary for the task the
  * ready command of a task that waits for the person's check of the site. strom founds no task itself.
  */
-export function refusalAdvice(ctx: Context, c: Connector, f: NonNullable<RunReport["refused"]>, place?: string): string {
+export function refusalAdvice(ctx: Context, c: Connector, f: NonNullable<RunReport["refused"]>, place?: string, asked?: string): string {
   const h = f.host;
   const st = hostState(netDir(ctx), h);
   const around = "Never round it (another connector, your web tools, the browser).";
@@ -714,8 +716,75 @@ export function refusalAdvice(ctx: Context, c: Connector, f: NonNullable<RunRepo
   return lines(
     head,
     `next: (1) another way to the same records — another archive or fonds of the jurisdiction, the parish, an index, a catalogue: strom recordset list --place ${p} · strom place show ${p} · strom repo list; record the search: strom search add "…" --result inconclusive --note "${h} refused automated access"`,
-    `(2) only if this source stays necessary for the task (the only book for the place and years, a check without which the conclusion cannot close): ${wait}`,
+    asked ? `(2) ${asked}` : `(2) only if this source stays necessary for the task (the only book for the place and years, a check without which the conclusion cannot close): ${wait}`,
   );
+}
+
+/**
+ * A refusal of the archive (401/403) — one question for the person, by hand or leave it (spec 205 K2.3): never another
+ * way of strom's. A login of a connector run out, and robots.txt, are none. What the agent is told of the question.
+ */
+function refusalAsked(ctx: Context, c: Connector, f: RunReport["refused"]): string | undefined {
+  if (!f || f.robots || !f.kind || f.kind === "login") return undefined;
+  const until = f.until ?? hostState(netDir(ctx), f.host).blockedUntil;
+  const a = levelsOf(ctx, c, true).find((x) => x.host === keyHost(c, f.host));
+  return a && tellTrouble(ctx, a, { kind: "refused", host: f.host, ...(until ? { until } : {}), ...(f.status ? { status: f.status } : {}) }, c);
+}
+
+/** What the browser got from the archive instead of its page or image: a refusal kept (net.ts refusedBy), and its question for the person. */
+function refusedThere(ctx: Context, c: Connector, host: string, status: number): string | undefined {
+  const why = refusedBy(netDir(ctx), host, status);
+  const x = why && (status === 401 || status === 403) ? { host, status, kind: "load" as const } : undefined;
+  const asked = x && refusalAsked(ctx, c, x as NonNullable<RunReport["refused"]>);
+  return asked ? `${why}; ${asked}` : why;
+}
+
+/**
+ * Strom's default way straight to the archive ended at its robots.txt or at its check whether a person is there (spec
+ * 205 K2.1): kept, so that every command goes the browser's way from now on. None: another way ended it — the person's
+ * "slowly", a robots.txt that names AI tools (by hand), an archive of no restriction.
+ */
+function shutNow(ctx: Context, c: Connector, levels: ArchiveLevel[], r: RunReport, images: boolean): { host: string; why: Shut["why"] } | undefined {
+  const met = r.check?.host ?? r.refused?.robots ? (r.check?.host ?? r.refused!.host) : undefined;
+  if (!met) return undefined;
+  const host = keyHost(c, met);
+  if (!levels.some((a) => a.host === host && a.auto && a.auto.way !== "manual")) return undefined;
+  if (r.check) return noteShut(ctx.env, host, { why: "check", host: met, name: r.check.name }) ? { host, why: "check" } : undefined;
+  const now = levelsOf(ctx, c, true).find((a) => a.host === host);
+  if (!now || now.auto?.why === "ai") return undefined;
+  const robots = r.refused!.robots!;
+  // the whole site: its verdict is kept already (core/terms.ts keepNetVerdict); a path of the images: here
+  if (robots.all) return { host, why: "robots" };
+  if (!images) return undefined;
+  return noteShut(ctx.env, host, { why: "robots", host: met, line: robots.line, path: robots.path }) ? { host, why: "robots" } : undefined;
+}
+
+/**
+ * The way on once strom's own way is shut (shutNow): the images left through the browser — a connector that says where
+ * they are plans it, else the agent's browser saves them from the archive's pages (strom media save); no browser here:
+ * the one question for the person. Nothing more is asked of the archive straight.
+ */
+async function goThroughBrowser(ctx: Context, c: Connector, request: ConnectorRequest, recordset: string | undefined, shut: { host: string; why: Shut["why"] }, got: Result, task?: string): Promise<Result> {
+  const tree = ctx.tree();
+  const a = levelsOf(ctx, c, true).find((x) => x.host === shut.host);
+  const merged = (text: string | undefined, more: Partial<Result> = {}): Result => ({ ...got, ...more, text: lines(got.text, text), data: { ...((got.data ?? {}) as Record<string, unknown>), turned: { host: shut.host, why: shut.why, way: a?.auto?.way ?? "manual" }, ...((more.data ?? {}) as Record<string, unknown>) } });
+  if (!a) return got;
+  const missing = browserMissing(a, tree.root);
+  const asked = missing && tellTrouble(ctx, a, missing, c);
+  if (a.auto?.way !== "browser")
+    return merged(`→ ${a.title ?? a.host}: ${shut.why === "check" ? "it checks whether a person is there" : "its robots.txt keeps strom off"}, and ${asked ? `only a browser goes on there — strom keeps none for this agent here. ${asked}` : `no other way of strom's is open: by hand (${autoReason(a.auto?.why ?? "closed")})`}`);
+  sayTurned(ctx, a, shut.why);
+  if ((request.cmd === "fetch" || request.cmd === "part") && !a.browserOnly && routeOf(ctx.env, c).via === "browser" && c.manifest.can.includes("locate")) {
+    try {
+      const next = await fetchWith(ctx, c, request, recordset, true, true, undefined, task);
+      return merged(next.text, { ...(next.exitCode !== undefined ? { exitCode: next.exitCode } : { exitCode: 0 }), ...(next.data ? { data: next.data as Record<string, unknown> } : {}) });
+    } catch (err) {
+      if (!(err instanceof StromError)) throw err;
+      return merged(lines(`→ through the browser: ${err.message}`, err.hint));
+    }
+  }
+  const agent = detectAgent(ctx.env) ?? ctx.settings.agent(tree.config).value;
+  return merged(`→ ${agentBrowserAdvice(ctx.env, agent, { host: a.host, ...(a.title ? { title: a.title } : {}), permitted: true }, taskHere(ctx), recordset, true, tree.root)}`);
 }
 
 /**
@@ -737,10 +806,12 @@ function refusalSaid(ctx: Context, c: Connector, f: RunReport["refused"]): void 
 }
 
 /** The options of a run that tell the limiter the person's word for paths robots.txt keeps off, and keep its verdicts. */
-function netWords(ctx: Context, c: Connector, levels: ArchiveLevel[], images = true): { robotsPermitFor?: (host: string) => Pace | undefined; refuseNamedAiFor?: (host: string) => boolean; onVerdict: ReturnType<typeof verdictKeeper> } {
+function netWords(ctx: Context, c: Connector, levels: ArchiveLevel[], images = true): { robotsPermitFor?: (host: string) => Pace | undefined; refuseNamedAiFor?: (host: string) => boolean; stopAtCheck?: (host: string) => boolean; onVerdict: ReturnType<typeof verdictKeeper> } {
   // images by strom's default way: a robots.txt that names AI tools, read just before the first request, keeps them back
   const auto = new Set(images ? levels.filter((a) => a.auto).map((a) => a.host) : []);
-  return { ...robotsPermits(ctx, c, levels), ...(auto.size ? { refuseNamedAiFor: (host: string) => auto.has(keyHost(c, host)) } : {}), onVerdict: verdictKeeper(ctx, c, (rec) => measure(ctx, c, undefined, rec)) };
+  // strom's default way: a check whether a person is there ends it (its browser is the way on, never the check rounded)
+  const byDefault = new Set(c.manifest.browser?.pages ? [] : levels.filter((a) => a.auto && a.auto.way !== "manual").map((a) => a.host));
+  return { ...robotsPermits(ctx, c, levels), ...(byDefault.size ? { stopAtCheck: (host: string) => byDefault.has(keyHost(c, host)) } : {}), ...(auto.size ? { refuseNamedAiFor: (host: string) => auto.has(keyHost(c, host)) } : {}), onVerdict: verdictKeeper(ctx, c, (rec) => measure(ctx, c, undefined, rec)) };
 }
 
 /** Up to this many books, each comes with the command to register it; more, one line each. */
@@ -1767,6 +1838,8 @@ register(
         clearBlock(netDir(ctx), host);
         // a refusal of strom's client kept in the person's settings too: lifted with it
         liftRefusal(ctx.env, host);
+        // its question for the person is over with it: the tasks that waited come back
+        for (const q of troubleOver(ctx.env, host, ["refused", "login", "check"])) wakeAfterDecision(ctx, questionHosts(q), "slow");
         return { text: ui(lang, "ui.host.unblocked", { host }), data: { host, unblocked: true } };
       }
       const c = listConnectors(ctx.settings.shared()?.value).find((x) => x.manifest.hosts.some((h) => hostAllowed(host, [h])));
@@ -2305,7 +2378,7 @@ async function takePages(ctx: Context, c: Connector, plans: BrowserPlan[], resul
         if (said?.failed) notes.push(`${pg.url}: the browser could not ask for it (no network, or the site closed the connection) — run the script again`);
         else if (said?.status === 200) notes.push(`${pg.url}: the browser got it but saved nothing into ${ctx.display(dir)} — Chrome lets a site download one file until the user allows automatic downloads for it (at the right end of the address bar)`);
         else if (said?.status && [401, 403, 429].includes(said.status)) {
-          const why = refusedBy(netDir(ctx), plan.host, said.status);
+          const why = refusedThere(ctx, c, plan.host, said.status);
           if (why) notes.push(why);
           stop = true;
         }
@@ -2325,7 +2398,7 @@ async function takePages(ctx: Context, c: Connector, plans: BrowserPlan[], resul
         continue;
       }
       if ([401, 403, 429].includes(page.status)) {
-        const why = refusedBy(netDir(ctx), plan.host, page.status);
+        const why = refusedThere(ctx, c, plan.host, page.status);
         notes.push(why ?? `${plan.host} answered ${page.status}`);
         stop = true;
         continue;
@@ -3035,6 +3108,13 @@ async function fetchStop(ctx: Context, names: string[]): Promise<Result> {
 
 /** strom fetch, once the request is known: checked against the archive's terms, then through strom or the user's browser. */
 async function fetchWith(ctx: Context, c: Connector, request: ConnectorRequest, recordset: string | undefined, noIndex = false, again = false, background?: { again?: string | undefined }, task?: string): Promise<Result> {
+  const met: { shut?: { host: string; why: Shut["why"] } } = {};
+  const got = await fetchOnce(ctx, c, request, recordset, noIndex, again, background, task, met);
+  // strom's own way is over there: the browser goes on, in the same command (its hold and its mark are off by now)
+  return met.shut ? goThroughBrowser(ctx, c, request, recordset, met.shut, got, task) : got;
+}
+
+async function fetchOnce(ctx: Context, c: Connector, request: ConnectorRequest, recordset: string | undefined, noIndex: boolean, again: boolean, background: { again?: string | undefined } | undefined, task: string | undefined, met: { shut?: { host: string; why: Shut["why"] } }): Promise<Result> {
   const tree = ctx.tree();
   // strom fetch --background: the agent's command starts a strom of its own (the child), which fetches
   const child = request.cmd === "fetch" && recordset ? backgroundOf(ctx.env) : undefined;
@@ -3119,7 +3199,7 @@ async function fetchWith(ctx: Context, c: Connector, request: ConnectorRequest, 
     const browser = via === "browser" && (request.cmd === "fetch" || request.cmd === "part");
     return { text: `dry run: would ${what} through ${c.name}${browser ? ", in your browser" : ""} — nothing was fetched`, data: { dryRun: true, request, recordset, via } };
   }
-  if (via === "browser" && (request.cmd === "fetch" || request.cmd === "part")) return planBrowser(ctx, c, request, recordset, gate.human, "levels" in gate ? gate.levels : []);
+  if (via === "browser" && (request.cmd === "fetch" || request.cmd === "part")) return planBrowser(ctx, c, request, recordset, gate.human, "levels" in gate ? gate.levels : [], met);
   if (!(await ensureAllowed(ctx, c))) return { text: "not allowed — nothing was fetched", exitCode: 1 };
   if (!(await ensureLogin(ctx, c))) return { text: "no login — nothing was fetched", exitCode: 1 };
   if (request.cmd === "fetch") ctx.io.stderr(estimate(ctx, c, request.images.length, undefined, gate.human) + "\n");
@@ -3178,7 +3258,9 @@ async function fetchWith(ctx: Context, c: Connector, request: ConnectorRequest, 
     if (r.stopped && !batches?.interrupted()) cut = r.stopped;
     refusalSaid(ctx, c, r.refused);
     // what the agent does after a refusal: another way first, the person's check only when the source stays necessary
-    const advice = r.refused ? refusalAdvice(ctx, c, r.refused, request.cmd === "find" ? request.place : undefined) : undefined;
+    const shut = shutNow(ctx, c, "levels" in gate ? gate.levels : [], r, images);
+    if (shut) met.shut = shut;
+    const advice = r.refused && !shut ? refusalAdvice(ctx, c, r.refused, request.cmd === "find" ? request.place : undefined, refusalAsked(ctx, c, r.refused)) : undefined;
     // a host near its hourly cap: said to the agent, and to the person once at each share reached
     const near = capSaid(ctx, c, new Map([...meter.hosts].map(([h, l]) => [h, l.requests])), gate.human);
     // what it asked of the archive (a part's gain once it is registered, below)
@@ -3558,7 +3640,7 @@ export async function locateBook(ctx: Context, c: Connector, book: string, recor
   return { located: r.located.filter((l) => !l.region), images, requests };
 }
 
-async function planBrowser(ctx: Context, c: Connector, request: Extract<ConnectorRequest, { cmd: "fetch" | "part" }>, recordset: string | undefined, human: Map<string, Pace> = new Map(), levels: ArchiveLevel[] = []): Promise<Result> {
+async function planBrowser(ctx: Context, c: Connector, request: Extract<ConnectorRequest, { cmd: "fetch" | "part" }>, recordset: string | undefined, human: Map<string, Pace> = new Map(), levels: ArchiveLevel[] = [], met: { shut?: { host: string; why: Shut["why"] } } = {}): Promise<Result> {
   const tree = ctx.tree();
   if (!c.manifest.can.includes("locate")) throw new UsageError(`connector ${c.name} cannot say where its images are (can: locate) — the browser has no addresses to fetch`, { hint: `strom connector use ${c.name} --via direct` });
   if (!(await ensureAllowed(ctx, c))) return { text: "not allowed — nothing was planned", exitCode: 1 };
@@ -3579,7 +3661,9 @@ async function planBrowser(ctx: Context, c: Connector, request: Extract<Connecto
   if (!r.located.length) {
     // a limit used up while it located them: when, and other work meanwhile (no fetch in the background this way)
     const wait = later(r, "the same command", undefined, { session: !!currentSession(tree, ctx.env), run: deadlineOf(ctx.env) !== undefined });
-    return { text: lines(describeRun(r, "locate"), r.refused ? refusalAdvice(ctx, c, r.refused) : "no image located — nothing planned", wait.line), data: { ...r, ...wait.data }, exitCode: wait.exitCode ?? 1 };
+    const shut = shutNow(ctx, c, levels, r, false);
+    if (shut) met.shut = shut;
+    return { text: lines(describeRun(r, "locate"), shut ? undefined : r.refused ? refusalAdvice(ctx, c, r.refused, undefined, refusalAsked(ctx, c, r.refused)) : "no image located — nothing planned", wait.line), data: { ...r, ...wait.data }, exitCode: wait.exitCode ?? 1 };
   }
   // one site at a time: the script fetches from the page it runs on
   const first = new URL(r.located[0]!.src);
@@ -3726,7 +3810,7 @@ async function takeOverPlans(ctx: Context, c: Connector, result: string | undefi
   for (const g of got) {
     const plan = plans.find((p) => p.items.some((i) => i.n === g.n)) ?? plans.at(-1)!;
     if (g.failed) notes.push(plan.viewer ? `image ${g.n}: not saved from the archive's viewer${why ? ` — ${why}` : ""}` : `image ${g.n}: the browser could not fetch it — no answer, or the site does not let this page fetch it`);
-    else if (g.status && g.status >= 400) notes.push(refusedBy(netDir(ctx), plan.host, g.status) ?? `image ${g.n}: HTTP ${g.status}`);
+    else if (g.status && g.status >= 400) notes.push(refusedThere(ctx, c, plan.host, g.status) ?? `image ${g.n}: HTTP ${g.status}`);
   }
   const taken: { plan: BrowserPlan; item: PlanItem; file: string; others: string[] }[] = [];
   const missing: { plan: BrowserPlan; item: PlanItem; unfinished: boolean }[] = [];

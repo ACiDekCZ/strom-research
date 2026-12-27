@@ -627,6 +627,8 @@ export function restCommand(st: BatchState, rest: number[], runsArg: (n: number[
 }
 
 export interface BatchHookContext {
+  /** The archive stopped the browser (a refusal, its check, a login): kept as its one question for the person. */
+  stopped?: (host: string, what: number | "check" | "login") => void;
   root: string;
   /** The tab's page as the hook last let it go (the image the tab shows itself). */
   tabUrl?: string;
@@ -799,7 +801,7 @@ export function batchPage(root: string, call: { task: string }): { url: string; 
  * login, a check elsewhere) ends the batch for one at a time now (the host's problem, never its frames), an image that
  * failed is given once more, alone. What the agent does next, said beside the tool's answer (none: the script's own answer says it).
  */
-export function batchAfter(task: string, answer: string, c: Pick<BatchHookContext, "root" | "netDir" | "registered" | "runs" | "runsArg" | "now" | "downloads"> & { /** Claude Code's auto mode: each call's script from strom media save --next-batch */ auto?: boolean }): string | undefined {
+export function batchAfter(task: string, answer: string, c: Pick<BatchHookContext, "root" | "netDir" | "registered" | "runs" | "runsArg" | "now" | "downloads" | "stopped"> & { /** Claude Code's auto mode: each call's script from strom media save --next-batch */ auto?: boolean }): string | undefined {
   const st = loadBatch(c.root, task);
   if (!st) return undefined;
   const same = c.auto ? `strom media save ${task} --next-batch, then the script it prints, in this tab` : "the same call again in this tab";
@@ -862,6 +864,7 @@ export function batchAfter(task: string, answer: string, c: Pick<BatchHookContex
   const stop = fresh.map((r) => ({ r, what: stopOf(r) })).find((x) => x.what !== undefined);
   if (stop) {
     const said = browserStopped(c.netDir, st.host, stop.what!, () => c.now);
+    c.stopped?.(st.host, stop.what!);
     return done("stop", `${st.host} stopped your browser at image ${stop.r.n} (${a.why ?? "its answer"}) — ${said}; nothing goes there meanwhile, through your browser either. strom media add --inbox --waiting takes what came; then tell the user, and go on with other work — never try another way`);
   }
   // strom's word came before the call (held back, refused): the plan stopped in the tab — what it saved kept, the rest said

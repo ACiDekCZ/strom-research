@@ -573,12 +573,14 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   // the person decides in the terminal its link opens (archive&host=)
   const questions = archiveQuestions(tree);
   const standing = new Set<string>();
+  // of an archive's trouble (no browser, a refusal): its tasks that wait for images by hand too — one item, the archive's
+  const troubled = new Set<string>();
   for (const x of archiveWaitingItems(tree, o.shared, o.claude ?? (() => false))) {
     const q = questions.find((p) => p.key === x.id);
     const kind = x.kind as "permission" | "takeover";
     const group: WaitGroup =
       kind === "permission" ? archiveGroup(tree, String(x.host), typeof x.title === "string" ? x.title : undefined) : { key: "connectors", name: phrase(lang, "wait.group.connectors"), kind: "other" };
-    if (kind === "permission" && Array.isArray(x.tasks)) for (const id of x.tasks) standing.add(String(id));
+    if (kind === "permission" && Array.isArray(x.tasks)) for (const id of x.tasks) (standing.add(String(id)), q?.trouble && troubled.add(String(id)));
     out.push({ ...(q ? { question: q } : {}), item: { ...(x as { id: string; what: string; on: string; at: string }), kind, section: "decide", group, phase: "todo", actions: [] } });
   }
   // an archive (a research waiting for its agent too) asks the person nothing: none waits (put aside at its next write, settleArchive); a task that waits for
@@ -588,7 +590,7 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   const censusHide = censusHidden(new Settings(tree.env, {}).census(tree.config));
   // the history of the houses off: its tasks raised by themselves held, none of them waits for the person (spec 030 part 2)
   const houseHide = houseHidden(tree, new Settings(tree.env, {}).houses(tree.config));
-  const tasks = actsAsArchive(tree) ? [] : tree.list<Task>("task").filter((t) => t.state === "waiting" && !(t.awaitsPermission && !t.awaits && standing.has(t.id)) && !censusHide(t) && !houseHide(t));
+  const tasks = actsAsArchive(tree) ? [] : tree.list<Task>("task").filter((t) => t.state === "waiting" && !(t.awaitsPermission && !t.awaits && standing.has(t.id)) && !(t.awaits && !t.awaitsCheck && troubled.has(t.id)) && !censusHide(t) && !houseHide(t));
   let all = o.scopes;
   // where each stands among the lines, as the queue has it: worked out once for all of them (core/offline.ts)
   let stands: ReturnType<typeof waitStanding> | undefined;

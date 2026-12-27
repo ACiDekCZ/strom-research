@@ -185,6 +185,32 @@ test("K6.3: an image that did not save is given once more, alone; the batch one 
   }
 });
 
+for (const [what, answer, kind] of [
+  ["a login", "3:login — image 3: the archive asks for a login", "login"],
+  ["its check whether a person is there", "3:check — image 3: a check whether a person is there", "check"],
+  ["a refusal", "3:403 — image 3: the archive answered HTTP 403", "refused"],
+  ["slow down", "3:429 — image 3: the archive answered HTTP 429", undefined],
+] as const)
+  test(`spec 205 K2: ${what} in the agent's browser — ${kind ? "the archive's one question for the person, with the task" : "nobody asked anything"}`, opts, async () => {
+    const { w } = await research();
+    try {
+      await begun(w);
+      const g = await call(w, "b0");
+      await hookAfter(w, String(g.updatedInput?.text), `strom-batch over 2:200:41234 ${answer}`, "b0");
+      const f = path.join(w.env.STROM_CONFIG_DIR!, "archives.json");
+      const asked = ((JSON.parse(fs.readFileSync(f, "utf8")) as { pending?: { trouble?: { kind: string }; tasks?: { task: string }[]; choices?: string[] }[] }).pending ?? []).filter((p) => p.trouble);
+      assert.deepEqual(asked.map((p) => [p.trouble!.kind, p.choices]), kind ? [[kind, kind === "refused" ? ["manual"] : ["browser", "manual"]]] : []);
+      if (kind === "login" || kind === "check") {
+        // done by the person: the hour's pause strom kept for it goes with the question
+        assert.ok((netState(w).blockedUntil ?? 0) > Date.now());
+        await w.ok(["allow", "archive", "genbaza.pl", "--done"], { tty: true });
+        assert.ok(!((netState(w).blockedUntil ?? 0) > Date.now()));
+      }
+    } finally {
+      w.cleanup();
+    }
+  });
+
 test("K6.4: the archive's refusal in a batch (HTTP 429) stops everything — the host left alone (the browser too), the slots not used given back, the next call refused; never another way", opts, async () => {
   const { w } = await research();
   try {

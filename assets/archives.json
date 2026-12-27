@@ -1220,6 +1220,7 @@
       "browserOnly": true,
       "robots": "403 — Cloudflare \"Access denied … Browser Validation\" even for robots.txt (2026-11-04)",
       "scope": "paid subscription behind the person's login and a bot check that refuses strom even its robots.txt: only the person's browser; the person saves an image, the agent reads the saved file",
+      "byDefault": { "way": "manual", "why": "account", "says": "paid subscription behind the person's login" },
       "checked": "2026-11-04"
     },
     {
@@ -1229,6 +1230,7 @@
       "browserOnly": true,
       "robots": "403 — Cloudflare \"Access denied … Browser Validation\" even for robots.txt (2026-11-04)",
       "scope": "as ancestry.com: paid, behind the person's login and a bot check — only the person's browser",
+      "byDefault": { "way": "manual", "why": "account", "says": "paid, behind the person's login" },
       "checked": "2026-11-04"
     },
     {

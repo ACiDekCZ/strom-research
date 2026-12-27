@@ -44,6 +44,7 @@ import { byHandOnly, listConnectors, missingConsents, readyConnectors, routeOf, 
 import { clock, clockUp, hostAllowed, hostState, leftAloneFor, REFUSED_FOREVER } from "../core/net.ts";
 import { archiveLevel, archivesMode, autoReason, browserPace, wayOf, type PendingQuestion } from "../core/terms.ts";
 import type { Env } from "../core/paths.ts";
+import { troubleAsks } from "../core/archivetrouble.ts";
 import { onHost, permissionQuestions, setHosts } from "../core/archivewait.ts";
 import { runs, runsArg, shellArg } from "../cli/format.ts";
 import { readingsLine, readingsOf } from "../core/readsync.ts";
@@ -948,13 +949,19 @@ function fetchingLines(tree: Tree): string[] {
     (m) =>
       `- ${m.recordset}: ${m.registered}/${m.images.length} images registered (${m.background ? `in the background${m.task ? `, for ${m.task}` : ""}` : "in the foreground"}) — strom read ${m.recordset} --images ${runsArg(m.images)} reads them as they come; not fetched again${m.heavy ? `\n  · ${heavySaid(m.heavy, m.background ? `strom fetch --stop ${m.recordset}` : undefined)}` : ""}`,
   );
+  // an archive whose question waits for the person (it refused strom, its check, no browser): no fetch said again there
+  const asked = permissionQuestions(tree.env).filter((q) => q.trouble);
+  const held = (rs: string) => {
+    const url = asked.length ? tree.get<RecordSet>(rs)?.url : undefined;
+    return !!url && URL.canParse(url) && asked.some((q) => onHost(new URL(url).hostname.toLowerCase(), q.host!));
+  };
   for (const e of endedFetches(root).map((x) => withRegistered(x, has(x.recordset))))
     if (e.missed.length && !active.some((m) => m.recordset === e.recordset))
       out.push(
         e.interrupted
           ? // its process ended without a word (killed, the computer stopped): what it registered stays
             `- ${e.recordset}: a fetch ${e.background ? "in the background" : "in the foreground"} was interrupted (${e.interrupted === "gone" ? "its process ended without a word" : "nothing heard of it for long"}) with images ${runs(e.missed)} not fetched — strom fetch ${e.connector} ${shellArg(e.book)} --images ${runsArg(e.missed)} --recordset ${e.recordset}${e.background ? " --background" : ""} if they are needed (what is registered is not fetched again)`
-          : `- ${e.recordset}: a fetch ${e.background ? "in the background" : "in the foreground"} ended with images ${runs(e.missed)} not fetched${e.stopped ? ` (stopped: ${e.stopped})` : ""} — strom fetch ${e.connector} ${shellArg(e.book)} --images ${runsArg(e.missed)} --recordset ${e.recordset} if they are needed`,
+          : `- ${e.recordset}: a fetch ${e.background ? "in the background" : "in the foreground"} ended with images ${runs(e.missed)} not fetched${e.stopped ? ` (stopped: ${e.stopped})` : ""}${held(e.recordset) ? " — not asked for again until the person answers the archive's question" : ` — strom fetch ${e.connector} ${shellArg(e.book)} --images ${runsArg(e.missed)} --recordset ${e.recordset} if they are needed`}`,
         ...(e.heavy ? [`  · ${heavySaid(e.heavy)}`] : []),
       );
   return out;
@@ -1109,18 +1116,21 @@ function archiveLine(tree: Tree, b: RecordSet, repo: Repository | undefined, sha
     return "";
   }
   const parts: string[] = [];
+  const trouble = qs.find((x) => x.trouble && onHost(a.host, x.host!));
   if (a.level !== "allowed") parts.push(`${a.level}${a.browserOnly ? " — only through a person's browser" : a.level === "manual" ? " — images by hand only" : a.level === "forbidden" ? " — no automated request at all" : ""}`);
   if (a.level === "restricted" || a.level === "unknown")
     parts.push(
       a.permission
         ? `the person's permission: ${a.permission === "slow" ? "images slowly" : a.permission === "browser" ? "through the browser" : "by hand only"}`
-        : a.auto
+        : a.auto && !trouble
           ? a.auto.way === "manual"
             ? `strom's default way there: images by hand (${autoReason(a.auto.why)}) — nobody is asked; only the person decides otherwise (strom allow archive ${a.host})`
             : `strom's default way there, the person decided nothing and is not asked: images ${a.auto.way === "slow" ? "slowly" : "through your browser"}`
           : ((q) =>
-            q
-              ? `the person's decision on its images waits since ${q.at.slice(0, 10)}`
+            q?.trouble
+              ? "nothing of its images now"
+              : q
+                ? `the person's decision on its images waits since ${q.at.slice(0, 10)}`
               : // an archive only a person's browser goes to: no fetch there at all, so none asks — the way is the person's
                 a.browserOnly
                 ? `no decision of the person's yet: its images through your browser only once they allow it (strom allow archive ${a.host} --way browser — the person's, never yours), else the person saves them by hand`
@@ -1129,10 +1139,11 @@ function archiveLine(tree: Tree, b: RecordSet, repo: Repository | undefined, sha
                   : "no decision of the person's yet: a fetch of its images asks them once, and the question then waits — never fetch there again until they decide")(qs.find((x) => onHost(a.host, x.host!))),
     );
   else if (a.permission === "manual") parts.push("the person: images by hand only");
+  if (trouble) parts.push(`one question waits for the person since ${trouble.at.slice(0, 10)}: ${troubleAsks(trouble.trouble!)} — go on with other work until then`);
   // a restricted archive's images allowed slowly: sparing (the method's "Fetch only what you read"); through the agent's
   // browser: the images the task needs, a range of them too, at a person's pace strom keeps (Milan, 29 November 2026)
-  if ((a.level === "restricted" || a.level === "unknown") && wayOf(a) === "slow" && !a.browserOnly) parts.push("fetch sparingly: an index by halving, a page to its image by 1–2 images, an entry ±1");
-  else if ((a.level === "restricted" || a.level === "unknown") && wayOf(a) === "browser") parts.push(browserImagesLine(tree.env));
+  if ((a.level === "restricted" || a.level === "unknown") && wayOf(a) === "slow" && !a.browserOnly && !trouble) parts.push("fetch sparingly: an index by halving, a page to its image by 1–2 images, an entry ±1");
+  else if ((a.level === "restricted" || a.level === "unknown") && wayOf(a) === "browser" && !trouble) parts.push(browserImagesLine(tree.env));
   if (a.refused) parts.push(`${a.refused.host} refused strom's client — left alone ${a.refused.until && a.refused.until < REFUSED_FOREVER ? `until ${clock(a.refused.until)}` : "until the person lifts it"}; not through your web tools or a browser either`);
   else if (net) {
     try {

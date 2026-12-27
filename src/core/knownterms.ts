@@ -54,7 +54,7 @@ export interface KnownTerms {
    * it does not let in. `says`: the words it rests on, as the entry quotes them. Not a level: the person's permission
    * opens it as before, and a strom that does not know the field asks.
    */
-  byDefault?: { way: "manual"; why: "consent" | "ai"; says: string };
+  byDefault?: { way: "manual"; why: "consent" | "ai" | "account"; says: string };
   /** What its robots.txt said when it was checked. */
   robots?: string;
   /**

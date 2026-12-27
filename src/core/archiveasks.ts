@@ -11,9 +11,11 @@ import { actsAsArchive } from "./state.ts";
 import { waitsOnHost, type Woken } from "./archivewait.ts";
 import { waitsForDecision } from "./queue.ts";
 export { savedInInbox } from "./archivewait.ts";
-import { claimOf, pendingQuestions, questionHosts, termsFor, type Claim, type PendingQuestion, type Way } from "./terms.ts";
+import { claimOf, pendingQuestions, questionHosts, termsFor, type Claim, type PendingQuestion, type Trouble, type Way } from "./terms.ts";
 import { bareHost, listConnectors, routesOf, type Connector } from "./connector.ts";
-import { ui } from "../cli/ui.ts";
+import { ui, type UIKey } from "../cli/ui.ts";
+import { CLAUDE_IN_CHROME_URL } from "./browser.ts";
+import { troubleWays } from "./archivetrouble.ts";
 import { humanDate, humanDay } from "../cli/human.ts";
 import { floorNotes, floorSince, listWords } from "./floor.ts";
 
@@ -124,6 +126,17 @@ export function waysOffered(c: Connector | undefined, claude: boolean, asked?: "
   return [...ways, "manual"];
 }
 
+/** The item of an archive's trouble (no browser, a login, a check, files held back, a refusal) in the person's words; none: a question of its terms. */
+export function troubleWhat(lang: string, q: PendingQuestion): string | undefined {
+  return q.trouble && ui(lang, `ui.archive.trouble.what.${q.trouble.kind}` as UIKey, { title: q.title ?? q.host!, host: q.trouble.host });
+}
+
+/** What happened there, and what the person does about it (where to log in, where to let the browser save the files). */
+export function troubleText(lang: string, x: Trouble, claude: boolean): string {
+  if (x.kind === "browser") return claude ? ui(lang, "ui.archive.trouble.on.browser", { url: CLAUDE_IN_CHROME_URL }) : ui(lang, "ui.archive.trouble.on.browser.agent");
+  return ui(lang, `ui.archive.trouble.on.${x.kind}` as UIKey, { host: x.host });
+}
+
 /** What the person reads of the archive's terms: strom's quote with its address, else the connector's reading (said so). */
 export function termsText(lang: string, env: Env, q: { host?: string; quote?: string; terms?: string; quoteBy?: "strom" | "connector" | "robots" | "reply"; replied?: string }): string {
   const known = q.host && !q.quoteBy ? termsFor(env, q.host) : undefined;
@@ -161,6 +174,7 @@ const FROM_TERMS = ["terms", "connector", "kept"];
  */
 export function levelWords(lang: string, l: Claim, robots = false, from?: readonly string[]): string {
   // a level the site's robots.txt gives (automated tools only through a person's browser): said so, not as its terms
+  if (from?.includes("check") && (l === "restricted" || l === "unknown")) return ui(lang, "ui.archive.level.check");
   if (robots && (l === "restricted" || l === "unknown")) return ui(lang, "ui.archive.level.robots");
   if (l === "forbidden" && from?.includes("refused")) return ui(lang, "ui.archive.level.refused");
   if ((l === "manual" || l === "forbidden") && from && !from.some((f) => FROM_TERMS.includes(f))) return ui(lang, `ui.archive.level.${l}.set`);
@@ -187,8 +201,8 @@ export function archiveWaitingItems(tree: Tree, shared: string | undefined, clau
         {
           kind: "permission",
           id: q.key,
-          what: ui(lang, "ui.archive.item", { title, host: questionHosts(q).join(", ") }),
-          on: termsText(lang, tree.env, q),
+          what: troubleWhat(lang, q) ?? ui(lang, "ui.archive.item", { title, host: questionHosts(q).join(", ") }),
+          on: q.trouble ? troubleText(lang, q.trouble, isClaude) : termsText(lang, tree.env, q),
           at: q.at,
           since: q.at,
           tries: q.tries ?? 1,
@@ -198,7 +212,7 @@ export function archiveWaitingItems(tree: Tree, shared: string | undefined, clau
           ...(q.terms ? { terms: q.terms } : {}),
           ...(q.quote ? { quote: q.quote } : {}),
           tasks: tasksStanding(tree, q),
-          choices: waysOffered(c, isClaude, q.way, !!q.browserOnly),
+          choices: q.trouble ? troubleWays(q.trouble) : waysOffered(c, isClaude, q.way, !!q.browserOnly),
         },
       ];
     }

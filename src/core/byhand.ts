@@ -8,7 +8,7 @@ import type { Tree } from "./tree.ts";
 import { archiveLevel, connectorLevels, wayOf, type ArchiveLevel, type ConnectorLike } from "./terms.ts";
 
 /** The archive's host and how strom knows, when a book's address leads to an archive only a person's browser reaches. */
-export function browserOnlyArchive(tree: Tree, url: string | undefined, shared: string | undefined): { host: string; title?: string; by: "robots" | "terms" } | undefined {
+export function browserOnlyArchive(tree: Tree, url: string | undefined, shared: string | undefined): { host: string; title?: string; by: "robots" | "terms" | "check" } | undefined {
   if (!url || !URL.canParse(url)) return undefined;
   try {
     const net = shared ? path.join(shared, "net") : undefined;
@@ -21,8 +21,8 @@ export function browserOnlyArchive(tree: Tree, url: string | undefined, shared: 
 }
 
 /** What a book of such an archive says for its access (the agent's words). */
-export function browserOnlyAccess(access: string, a: { host: string; title?: string }): string {
-  return `${access === "online-free" ? "online, free to view — " : `${access} — `}only through a person's browser (${a.title ?? a.host}, strom's list of archives): its images by the person's hand, strom task wait T… --images B…:<numbers>`;
+export function browserOnlyAccess(access: string, a: { host: string; title?: string; by?: string }): string {
+  return `${access === "online-free" ? "online, free to view — " : `${access} — `}only through a person's browser (${a.title ?? a.host}, ${a.by === "check" ? "it checks whether a person is there" : "strom's list of archives"}): its images by the person's hand, strom task wait T… --images B…:<numbers>`;
 }
 
 /**

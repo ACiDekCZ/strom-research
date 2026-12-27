@@ -210,7 +210,7 @@ export function webGate(o: { env: Env; tree?: Tree; url: string; shared: string 
   if (a.browserOnly) {
     if (robotsTxt) return out({ allow: true, why: "robots.txt" });
     const book = bookOn(o.tree, o.task, host, o.url);
-    const by = a.browserOnly.by === "robots" ? `its robots.txt keeps automated tools off the whole site ("${a.browserOnly.line ?? "Disallow: /"}")` : "strom's list of archives' terms says only a person's browser goes there";
+    const by = a.browserOnly.by === "robots" ? `its robots.txt keeps automated tools off the whole site ("${a.browserOnly.line ?? "Disallow: /"}")` : a.browserOnly.by === "check" ? `it checks whether a person is there${a.browserOnly.line ? ` (${a.browserOnly.line})` : ""}` : "strom's list of archives' terms says only a person's browser goes there";
     // by hand only (its terms, the person's word, or a path strom's list keeps every automated tool off): the agent's
     // browser neither — no permission that could help
     const known = knownDisallow(host);
@@ -307,6 +307,25 @@ export function netDirOf(shared: string | undefined, tree: Tree | undefined): st
 }
 
 /**
+ * A path its robots.txt keeps programs off, where strom's own way straight to the images ended at it and the way there
+ * is a person's browser now (spec 205 K2.1): open to it — never where robots.txt says so to an AI tool by name.
+ */
+function turnedByRobots(o: Parameters<typeof webGate>[0], g: WebGate): boolean {
+  const a = g.level!;
+  if (a.shut?.why !== "robots" || wayOf(a) !== "browser") return false;
+  const dir = netDirOf(o.shared, o.tree);
+  try {
+    const read = dir ? hostState(dir, g.host).robots : undefined;
+    const named = (read?.groups ?? []).filter((x) => !x.agents.includes("*"));
+    if (!read || !named.length) return true;
+    const u = new URL(o.url);
+    return toolRobotsVerdict({ ...read, groups: named }, `${u.pathname}${u.search}`, Object.values(AGENT_TOOL_TOKENS).flat()).allowed;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * What strom would let the agent's browser (Claude in Chrome's navigate) open now at an address, and why: read only.
  * The web fetch's gate (webGate) on the route of a person's browser — a closed archive, a refusal of strom's client, a
  * path its robots.txt keeps automated tools off stay closed; an archive only a person's browser goes to, and the images
@@ -315,7 +334,7 @@ export function netDirOf(shared: string | undefined, tree: Tree | undefined): st
  */
 export function browserGate(o: Parameters<typeof webGate>[0]): WebGate {
   const g = webGate(o);
-  if (g.allow || !g.level || (g.why !== "browser" && g.why !== "images")) return g;
+  if (g.allow || !g.level || (g.why !== "browser" && g.why !== "images" && !(g.why === "robots" && turnedByRobots(o, g)))) return g;
   const a = g.level;
   const image = imageUrl(o.url);
   const may = allows(a, image ? "images" : "pages", "browser");
@@ -337,7 +356,7 @@ export function browserGate(o: Parameters<typeof webGate>[0]): WebGate {
       return { ...g, why: "robots", robots: { line: v.line!, path: target }, reason: `strom: strom's list of archives keeps automated tools off ${target} of ${g.host} ("${v.line}") — not through the browser either. ${otherWay(g.host, o.url, o.task)}` };
   }
   if (!may.ok) {
-    if (g.why === "images") return g;
+    if (g.why === "images" || g.why === "robots") return g;
     const book = bookOn(o.tree, o.task, g.host, o.url);
     return {
       ...g,

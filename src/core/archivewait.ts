@@ -79,7 +79,9 @@ export function heldOn(tree: Tree, t: Task, qs: PendingQuestion[]): PendingQuest
 
 /** Do a host's images still wait for the person's decision: a question of it (or of its archive's hosts) waits, no way kept for it? */
 export function stillAsked(env: Env, host: string, qs: PendingQuestion[] = permissionQuestions(env)): boolean {
-  return undecided(env, host) && qs.some((q) => questionHosts(q).some((h) => onHost(host, h)));
+  const of = qs.filter((q) => questionHosts(q).some((h) => onHost(host, h)));
+  // (a way decided before is no answer to a refusal that came since)
+  return of.some((q) => q.trouble) || (of.length > 0 && undecided(env, host));
 }
 
 /** Has the person decided nothing for the host yet (no way kept: slowly, browser, by hand)? */
@@ -142,7 +144,7 @@ export function clearSessionWait(root: string, session: string): void {
 export function permissionWait(tree: Tree, t: Task, session: string | undefined, o: { queue?: boolean } = {}): NonNullable<Task["awaitsPermission"]> | undefined {
   const met = session ? sessionWait(tree.root, session) : undefined;
   const asked = met?.task === t.id ? permissionQuestions(tree.env) : [];
-  const hosts = met?.task === t.id ? met.hosts.filter((h) => undecided(tree.env, h.host) && asked.some((q) => onHost(h.host, q.host!))) : [];
+  const hosts = met?.task === t.id ? met.hosts.filter((h) => stillAsked(tree.env, h.host, asked) || (undecided(tree.env, h.host) && asked.some((q) => onHost(h.host, q.host!)))) : [];
   if (hosts.length) return { hosts: hosts.map((h) => h.host), since: hosts[0]!.at, ...(hosts[0]!.title ? { title: hosts[0]!.title } : {}) };
   if (!o.queue) return undefined;
   const q = heldOn(tree, t, permissionQuestions(tree.env));

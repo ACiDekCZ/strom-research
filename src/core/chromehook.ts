@@ -54,7 +54,7 @@ import { APP_BROWSER_NAVIGATE, APP_BROWSER_PAGE_TOOLS, APP_BROWSER_PREFIXES, CHR
 import { bridgeMarks, bridgeRefusal, reachesBridge } from "./bridgeguard.ts";
 import { readJsonIfExists, writeJson } from "./json.ts";
 import { metricsDir, samePage, webHost } from "./metrics.ts";
-import { clock } from "./net.ts";
+import { clock, hostState } from "./net.ts";
 import { Settings } from "./config.ts";
 import { currentSession } from "./session.ts";
 import { findTreeUpwards, Tree } from "./tree.ts";
@@ -70,6 +70,7 @@ import { netDirOf } from "./webgate.ts";
 import { registeredImages } from "./inboxwait.ts";
 import { runs, runsArg, shellArg } from "../cli/format.ts";
 import type { Env } from "./paths.ts";
+import { askTrouble, levelAt } from "./archivetrouble.ts";
 
 /** One call of a tool of Claude in Chrome (or of the desktop app's built-in browser) as Claude Code's hook gives it. */
 export interface ChromeEvent {
@@ -583,7 +584,7 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
     const task = batchMarkOf(ev.text);
     if (task) {
       try {
-        const context = batchAfter(task, ev.answer, { ...batchContext(root, ev, o.env, now()), ...(hookMayNotChange(ev.mode) || hookChangeRefused(root, ev.agentSession, now(), ev.mode) || !hookChanged(root, ev.toolUse) ? { auto: true } : {}) });
+        const context = batchAfter(task, ev.answer, { ...batchContext(root, ev, o.env, now()), stopped: (host, what) => stoppedThere(root, o.env, task, host, what), ...(hookMayNotChange(ev.mode) || hookChangeRefused(root, ev.agentSession, now(), ev.mode) || !hookChanged(root, ev.toolUse) ? { auto: true } : {}) });
         return context ? { context, event: "PostToolUse" } : {};
       } catch {
         return {};
@@ -680,6 +681,25 @@ function batchContext(root: string, ev: ChromeEvent, env: Env, now: number): Omi
   if (!netDir) throw new Error("no shared folder: no limiter for a batch");
   const tabUrl = tabOf(root, ev)?.url;
   return { root, netDir, pace: browserPace(env), downloads: settings.downloads(), registered: (rs) => registeredImages(tree, rs), runs, runsArg, now, ...(tabUrl ? { tabUrl } : {}) };
+}
+
+/**
+ * The archive stopped the agent's browser: a refusal, a login or its check whether a person is there — its one question
+ * for the person (core/archivetrouble.ts), the batch's task waits for it. "Slow down" asks nobody anything.
+ */
+function stoppedThere(root: string, env: Env, task: string, host: string, what: number | "check" | "login"): void {
+  const kind = what === "check" || what === "login" ? what : what === 401 || what === 403 ? "refused" : undefined;
+  if (!kind) return;
+  try {
+    const tree = Tree.open(root, env);
+    const shared = new Settings(env, {}).shared()?.value;
+    const a = levelAt(tree, `https://${host}/`, shared);
+    const netDir = netDirOf(shared, tree);
+    const until = netDir ? hostState(netDir, host).blockedUntil : undefined;
+    if (a) askTrouble(env, tree, a, { kind, host, ...(until ? { until } : {}), ...(typeof what === "number" ? { status: what } : {}) }, { task });
+  } catch {
+    // not kept: the batch's answer says it all the same, and the task's wait asks it
+  }
 }
 
 /** How the refusal names where the hook may not change a call: the mode, or what Claude Code did in this session. */

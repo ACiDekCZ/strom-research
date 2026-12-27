@@ -43,7 +43,7 @@ import { readableFile } from "../core/readable.ts";
 import { countUnknownAfterSave, liveBook } from "../core/books.ts";
 import { CROP_MAX_AREA, HELD_AFTER_MS, PLAN_TTL_MS, TAKEN_KEEP_MS, findDownload, givenBeforeAnswers, heldBack, loadPlans, neverRan, loadSaves, noteSave, saveCall, savedNothing, saveScript, savePagesScript, SAVE_PAGES_MAX, storeSaves, waitFileBase, type SaveRecord } from "../core/browser.ts";
 import { bookOn, browserGate, netDirOf, otherWay, type WebGate } from "../core/webgate.ts";
-import { allows, autoReason, browserPace } from "../core/terms.ts";
+import { allows, autoReason, browserPace, pendingQuestions, troubleOver } from "../core/terms.ts";
 import { BATCH_MAX, BATCH_MIN, batchCall, batchCallAnswer, batchChoice, batchLeft, giveBatch, loadBatch, type BatchState } from "../core/browserbatch.ts";
 import { atArgs, hasMark, markError, markOf, pageOf as pageAt } from "../core/imageat.ts";
 import { phrase } from "../core/phrases.ts";
@@ -61,6 +61,7 @@ import { jobsOf, takeBatchFile, takeQueued } from "../core/mediaqueue.ts";
 import { saveNeverOpened } from "../core/ownsave.ts";
 import { lastTabOn, pageShownSince, wholeScripts } from "../core/chromehook.ts";
 import { sayDefaultWay } from "./archives.ts";
+import { askTrouble, browserMissing, levelAt, refusalOf, troubleSaid } from "../core/archivetrouble.ts";
 
 const IMAGE_EXT = IMAGE_FILE_EXT;
 
@@ -1202,6 +1203,15 @@ export function heldSaves(tree: Tree, shared: string, downloads: string, now = D
         }
       });
     storeSaves(tree.root, keep.map((r) => (held.includes(r) ? { ...r, held: true } : r)));
+    // one question for the archive (spec 205 K2.2): the person lets the browser save its files; over once none is held
+    for (const r of new Map(fresh.map((x) => [`${x.host} ${x.task}`, x])).values()) {
+      const a = levelAt(tree, r.url, shared);
+      if (a) askTrouble(tree.env, tree, a, { kind: "downloads", host: r.host }, { task: r.task });
+    }
+    // (one saved once more keeps no mark of it: a file that came after the question says the browser saves again)
+    const asked = pendingQuestions(tree.env).filter((q) => q.trouble?.kind === "downloads");
+    const came = (r: SaveRecord) => asked.some((q) => q.trouble!.host === r.host && (r.taken ?? 0) > Date.parse(q.at));
+    for (const host of new Set([...saves, ...keep].filter((r) => r.held || came(r)).map((r) => r.host))) if (!held.some((r) => r.host === host)) troubleOver(tree.env, host, ["downloads"]);
   }
   return held;
 }
@@ -1411,7 +1421,11 @@ function saveGate(ctx: Context, tree: Tree, t: Task, b: RecordSet, w: InboxWait 
     const more = !missing.length ? "" : ` ${missing.length === 1 ? `Image ${missing[0]}` : `Images ${runs(missing)}`} too, only if the task needs ${missing.length === 1 ? "it" : "them"}: strom task wait ${t.id} --images ${b.id}:${runsArg([...want, ...missing])} --on "<the book, its link, which images — impersonal, in the research language>".`;
     throw new UsageError(`strom: ${g.level!.title ?? g.host} — its images by a person's hand only, not through your browser${byDefault}: ${t.id} waits for images of ${b.id} saved by hand already${want.length ? ` (${runs(want)})` : ""}.${more} Go on with other work.`, { code: `browser.${g.why ?? "manual"}` });
   }
-  if (!g.allow) throw new UsageError(g.reason ?? `strom: not through the browser: ${u.href}`, { code: `browser.${g.why ?? "refused"}` });
+  // what holds strom's way up there: the archive's one question for the person, this task with it (spec 205 K2.2, K2.3)
+  const refused = refusalOf(netDirOf(shared, tree), g.host);
+  const trouble = g.level && !tree.dryRun ? (refused ?? (g.allow ? undefined : browserMissing(g.level, tree.root))) : undefined;
+  const asked1 = trouble && askTrouble(ctx.env, tree, g.level!, trouble, { task: t.id }) ? { hint: troubleSaid(trouble, g.level!.title ?? g.host, t.id) } : {};
+  if (!g.allow) throw new UsageError(g.reason ?? `strom: not through the browser: ${u.href}`, { ...asked1, code: `browser.${g.why ?? "refused"}` });
   if (!may.ok)
     throw new UsageError(
       may.why === "permission"
@@ -1419,7 +1433,7 @@ function saveGate(ctx: Context, tree: Tree, t: Task, b: RecordSet, w: InboxWait 
         : `strom: ${g.level!.title ?? g.host} — no image of it through your browser (${may.why}): ${t.id} stays for the person to save by hand`,
       { code: `browser.${may.why}` },
     );
-  if (g.blocked) throw new UsageError(`strom: ${g.host} is left alone now${g.blocked.reason ? ` — ${g.blocked.reason}` : ""}: nothing goes to it before then, through your browser either. Go on with other work.`);
+  if (g.blocked) throw new UsageError(`strom: ${g.host} is left alone now${g.blocked.reason ? ` — ${g.blocked.reason}` : ""}: nothing goes to it before then, through your browser either. Go on with other work.`, asked1);
   if (g.level && !tree.dryRun) sayDefaultWay(ctx, [g.level]);
   return g;
 }
