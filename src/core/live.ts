@@ -1923,7 +1923,8 @@ function listTaskView(tree: Tree, t: Task, pos?: number): Record<string, unknown
  *   "keep" | "unkeep"} (a group's unsent: with its "tasks"; an answer: its "text", 1–4000 characters; "expect" only with
  *   an answer, a retry, fix or keep)
  * - a retry: `retry.not` 409 {id} — the agent could not manage it alone (no `retry` on its item: a letter, the family, a
- *   check, an archive's permission, images only the person saves); `retry.limit` 409 {id, until} — returned 3 times
+ *   check, an archive's permission, images only the person saves; its `retry` with `can` false and no `until`:
+ *   archive-refused, the archive refused the agent's browser); `retry.limit` 409 {id, until} — returned 3 times
  *   within a day, again from `until`; `waiting.changed` 409 {id, at}
  * - an answer: `waiting.changed` 409 {id, at} — the task waits for something else since the item's `at` the app sent
  *   as "expect" (nothing written; changed only by the app's files sent with X-Strom-Answer-Follows: taken); `waiting.no-answer`
@@ -12527,7 +12528,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     if (isHanded(t)) return handedOver(t);
     if (typeof body.expect === "string" && body.expect !== t.updated) return { code: 409, body: refusal(`${id} waits for something else since (${t.updated}) — nothing written`, "waiting.changed", { id, at: t.updated }) };
     const r = retryOf(tree, t, { shared: new Settings(env, {}).shared()?.value });
-    if (!r) return { code: 409, body: refusal(`${id} is not returned to the agent (kind ${waitKindOf(t)})`, "retry.not", { id }) };
+    if (!r || (!r.can && !r.until)) return { code: 409, body: refusal(`${id} is not returned to the agent (kind ${waitKindOf(t)})`, "retry.not", { id }) };
     if (!r.can) return { code: 409, body: refusal(`${id} was returned to the agent ${RETRY_MAX} times within a day — again from ${r.until}`, "retry.limit", { id, until: r.until ?? "" }) };
     return { args: ["task", "wake", id, "--retry", ...(typeof body.expect === "string" ? [`--expect=${body.expect}`] : [])] };
   };

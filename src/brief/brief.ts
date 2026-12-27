@@ -21,7 +21,7 @@ import { inboxFolders, inMediaStore, inputPath, inputView } from "../core/media.
 import { placedAt, placedLine, placedNamed } from "../core/material.ts";
 import { asideFiles, inboxState, inboxWaits, type AsideFile } from "../core/inboxwait.ts";
 import { browserOnlyArchive, browserOnlyShut } from "../core/byhand.ts";
-import { bookBrowserArchive, browserAdviceFor, browserState } from "../core/browserhelp.ts";
+import { bookBrowserArchive, browserAdviceFor, browserState, signedImages } from "../core/browserhelp.ts";
 import { sessionWithoutBrowser } from "../core/browsernext.ts";
 import { displayName, familiesAsChild, familiesAsPartner, formatName, label, lifespan, likelyDuplicates, parentsOf, primaryName, sameFamilyName, surnameForms } from "../core/people.ts";
 import { settledClaim } from "../core/labels.ts";
@@ -884,7 +884,7 @@ function asideBookLine(b: RecordSet, aside: AsideFile[]): string {
 }
 
 /** How many images of a record set are registered, how to look at them, and how the others come. */
-function imagesLines(tree: Tree, b: RecordSet, route: BookRoute | undefined, shape: boolean, finder?: Finder, noSharper = false, waiting?: string, handOnly = false, saveAgain?: string, wayHand = false): string[] {
+function imagesLines(tree: Tree, b: RecordSet, route: BookRoute | undefined, shape: boolean, finder?: Finder, noSharper = false, waiting?: string, handOnly = false, saveAgain?: string, wayHand = false, oneByOne?: string): string[] {
   // each image once: its parts and other copies are the same image
   const nums = imagesIndex(tree).sets.get(b.id)?.images ?? [];
   const repo = b.repository ? tree.get<Repository>(b.repository) : undefined;
@@ -900,6 +900,7 @@ function imagesLines(tree: Tree, b: RecordSet, route: BookRoute | undefined, sha
   if (nums.length === 0) {
     // the person's decision about its archive waits: no fetch, nothing that would ask again
     if (waiting) return [`    no images here yet — ${waiting}`];
+    if (oneByOne) return [`    no images here yet — ${oneByOne}`];
     if (wayHand && !handOnly)
       return [`    no images here yet — the user saves them by hand (this archive's images come that way; its catalogue ${route ? `through strom fetch ${route.connector} --find, --list` : "on its own site"}): ${byHandAsk(b, true)} — saved into the inbox folder strom makes, they bring the task back by themselves; take the next task meanwhile`];
     if (route) return [`    no images here yet — the connector fetches the ones you need`, fetch!];
@@ -928,7 +929,7 @@ function imagesLines(tree: Tree, b: RecordSet, route: BookRoute | undefined, sha
         }`
       : "",
     // the others: through the connector, else as the archive allows (the person's decision waiting: not fetched)
-    (waiting ? `    more: ${waiting}` : undefined) ??
+    (waiting ? `    more: ${waiting}` : oneByOne ? `    more: ${oneByOne}` : undefined) ??
       (wayHand ? undefined : fetch) ??
       (byHand
         ? `    more: by the user's hand — ${byHandAsk(b, false)}`
@@ -1117,9 +1118,10 @@ function archiveLine(tree: Tree, b: RecordSet, repo: Repository | undefined, sha
     return "";
   }
   const parts: string[] = [];
+  const consented = signedImages(a);
   const trouble = qs.find((x) => x.trouble && onHost(a.host, x.host!));
-  if (a.level !== "allowed") parts.push(`${a.level}${a.browserOnly ? " — only through a person's browser" : a.level === "manual" ? " — images by hand only" : a.level === "forbidden" ? " — no automated request at all" : ""}`);
-  if (a.level === "restricted" || a.level === "unknown")
+  if (a.level !== "allowed") parts.push(`${a.level}${consented ? " — the person let your browser save the images this task needs, each on its own page; nothing else of it" : a.browserOnly ? " — only through a person's browser" : a.level === "manual" ? " — images by hand only" : a.level === "forbidden" ? " — no automated request at all" : ""}`);
+  if (!consented && (a.level === "restricted" || a.level === "unknown"))
     parts.push(
       a.permission
         ? `the person's permission: ${a.permission === "slow" ? "images slowly" : a.permission === "browser" ? "through the browser" : "by hand only"}`
@@ -1139,7 +1141,7 @@ function archiveLine(tree: Tree, b: RecordSet, repo: Repository | undefined, sha
                   ? "nobody is asked: its images by strom fetch with its connector, slowly"
                   : "no decision of the person's yet: a fetch of its images asks them once, and the question then waits — never fetch there again until they decide")(qs.find((x) => onHost(a.host, x.host!))),
     );
-  else if (a.permission === "manual") parts.push("the person: images by hand only");
+  else if (a.permission === "manual" && !consented) parts.push("the person: images by hand only");
   if (trouble) parts.push(`one question waits for the person since ${trouble.at.slice(0, 10)}: ${troubleAsks(trouble.trouble!)} — go on with other work until then`);
   // a restricted archive's images allowed slowly: sparing (the method's "Fetch only what you read"); through the agent's
   // browser: the images the task needs, a range of them too, at a person's pace strom keeps (Milan, 29 November 2026)
@@ -1725,7 +1727,14 @@ export function buildBrief(
   const saveFor = (b: RecordSet) => {
     const repo = b.repository ? tree.get<Repository>(b.repository) : undefined;
     const a = bookBrowserArchive(tree, [b.url, repo?.url].find((x) => !!x && URL.canParse(x)), opts.shared);
+    if (a?.imagesOnly && browserState(tree.env, tuneAgent, tree.root).state === "ready") return `strom media save ${task?.id ?? "T…"} --image <n> --recordset ${b.id} --at <the archive's page of that image>`;
     return a?.permitted && browserState(tree.env, tuneAgent, tree.root).state === "ready" ? `strom media save ${task?.id ?? "T…"} --image <n> --at <the archive's page of that image> (several: all the task needs in one call, ranges with a gap too — --image 70-119 or 1-5,62-66 --at "<the page with a mark where the number goes: {n} as it is, {n*10:5} times 10 in 5 digits, {n-1} one less>", or one --at each in their order — strom decides batches or one at a time)` : undefined;
+  };
+  // an archive by hand whose images the person's consent opens: the ones the task needs, one after another
+  const oneByOneFor = (b: RecordSet) => {
+    const repo = b.repository ? tree.get<Repository>(b.repository) : undefined;
+    const save = bookBrowserArchive(tree, [b.url, repo?.url].find((x) => !!x && URL.canParse(x)), opts.shared)?.imagesOnly ? saveFor(b) : undefined;
+    return save ? `the ones the task needs through your browser, one after another: ${save}, then strom media add --inbox --waiting; the page of an image not known: the user saves it by hand — ${byHandAsk(b, false)}` : undefined;
   };
   const finders = new Map(sets.map((b) => [b.id, routes.get(b.id) ? undefined : bookFinder(tree, b, installed, opts.shared, saveFor(b))]));
   const aside = opts.shared && sets.length ? asideFiles(tree, opts.shared) : [];
@@ -1757,7 +1766,7 @@ export function buildBrief(
             task && !located.guessed && needsBooks(task) ? `    ${sameBookLine(tree, task, b.id) ?? ""}`.trimEnd() : "",
             b.layout ? `    layout: ${b.layout}` : "",
             calibrationLine(b) ? `    ${calibrationLine(b)}` : "",
-            ...imagesLines(tree, b, routes.get(b.id), b.id === shapeFor, finders.get(b.id), !!(tuning && bookTuned(tuning.state, tuning.key, b.id, tuning.since).noSharper), waitsFor(b), hand, saveAgainFor(b), wayByHand(tree, b, repo, opts.shared, installed)),
+            ...imagesLines(tree, b, routes.get(b.id), b.id === shapeFor, finders.get(b.id), !!(tuning && bookTuned(tuning.state, tuning.key, b.id, tuning.since).noSharper), waitsFor(b), hand, saveAgainFor(b), wayByHand(tree, b, repo, opts.shared, installed), oneByOneFor(b)),
             asideBookLine(b, aside),
             ...tunedBookLines(tuning, b, routes.get(b.id), opts.shared),
           ].filter(Boolean).join("\n");

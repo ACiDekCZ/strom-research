@@ -72,7 +72,7 @@ import {
   type Route,
   type Way,
 } from "../core/terms.ts";
-import { askTrouble, browserMissing, refusalOf, troubleOf, troubleSaid, troubleWays } from "../core/archivetrouble.ts";
+import { askTrouble, browserMissing, refusalOf, troubleOf, troubleSaid, waysOf } from "../core/archivetrouble.ts";
 
 /** The images (or pages) of an archive wait for the person's decision: nothing was asked of the archive. */
 export class NeedsPermissionError extends StromError {
@@ -868,7 +868,7 @@ register({
           ...refused.map(([h, x]) => `${h}: ${refusedSaid(x)}; only the person decides otherwise: strom allow archive ${h} --way manual`),
           rows.length ? table(rows.map(([h, r]) => [h, r.way ? WAY_TEXT[r.way] : "no permission", r.floor ? `level ≥ ${r.floor}${r.floorBy ? ` (${r.floorBy}${r.floorAt ? ` ${r.floorAt.slice(0, 10)}` : ""})` : ""}` : "", Object.keys(r.seen ?? {}).join(", ")])) : "no archive decided yet",
           ...floors.map((n) => `${n.host}: strom keeps ${n.floor} since ${n.at?.slice(0, 10) ?? "?"} (${floorSource(n)}) — strom's list of its terms (checked ${n.checked ?? "?"}): ${n.list}${n.browserOnly ? ", only through a person's browser" : ""}; ${n.holds.length ? `still held by ${n.holds.map(holdText).join(", ")}` : n.ask ? `the person decides (What waits): strom allow archive ${n.host} --level ${n.list} (as its terms) or --keep` : `milder only by the person: strom allow archive ${n.host} --level ${n.list}`}`),
-          s.pending.length ? `waiting for the person: ${s.pending.map((p) => p.kind === "takeover" ? `confirm the connectors taken over (${p.connectors?.join(", ")}): strom allow archive --accept` : p.kind === "milder" ? `${p.connector} says ${p.host} allows ${p.to} (kept ${p.from}): strom allow archive ${p.connector} --accept` : `${p.title ?? p.host}${p.trouble ? ` (${p.trouble.kind === "refused" ? "it refused strom" : p.trouble.kind === "browser" ? "no browser for the agent" : p.trouble.kind === "downloads" ? "the browser holds its files back" : p.trouble.kind === "login" ? "it asks for a login in the browser" : "it checks whether a person is there"})` : ""}: strom allow archive ${p.host} --way ${p.trouble ? troubleWays(p.trouble).join("|") : ways(p)}${p.trouble && p.trouble.kind !== "browser" ? " or --done" : ""}`).join(" · ")}` : undefined,
+          s.pending.length ? `waiting for the person: ${s.pending.map((p) => p.kind === "takeover" ? `confirm the connectors taken over (${p.connectors?.join(", ")}): strom allow archive --accept` : p.kind === "milder" ? `${p.connector} says ${p.host} allows ${p.to} (kept ${p.from}): strom allow archive ${p.connector} --accept` : `${p.title ?? p.host}${p.trouble ? ` (${p.trouble.kind === "refused" ? "it refused strom" : p.trouble.kind === "browser" ? "no browser for the agent" : p.trouble.kind === "downloads" ? "the browser holds its files back" : p.trouble.kind === "login" ? "it asks for a login in the browser" : "it checks whether a person is there"})` : ""}: strom allow archive ${p.host} --way ${p.trouble ? waysOf(p).join("|") : ways(p)}${p.trouble && p.trouble.kind !== "browser" ? " or --done" : ""}`).join(" · ")}` : undefined,
         ),
         data: { archives: s.archives, pending: s.pending, mode, ...(defaults.length ? { defaults: Object.fromEntries(defaults) } : {}), ...(refused.length ? { refused: Object.fromEntries(refused) } : {}), ...(floors.length ? { floors } : {}) },
       };

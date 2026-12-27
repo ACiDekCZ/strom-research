@@ -34,9 +34,10 @@ import type { Tree } from "./tree.ts";
 import { decodeImage, encodeImage, imageSize, imageSizeOfFile } from "../image/index.ts";
 import { blank, paste, toRgb, type RawImage } from "../image/image.ts";
 import { botCheck, VIEWERS, type PageAnswer, type PageRequest, type Viewer } from "./browser.ts";
-import { allows, archiveLevel, browserPermitted, termsOpen, shutOf, wayOf } from "./terms.ts";
+import { allows, archiveLevel, browserPermitted, knownTerms, termsOpen, shutOf, wayOf } from "./terms.ts";
+import { archiveEntries } from "./signed.ts";
 import { browserNext, browserNextHosts } from "./browsernext.ts";
-import { bookBrowserArchive, treeBrowserArchives } from "./browserhelp.ts";
+import { bookBrowserArchive, signedImages, treeBrowserArchives } from "./browserhelp.ts";
 
 /** The newest version of the contract. */
 export const INTERFACE = 1;
@@ -347,15 +348,20 @@ export function treeBrowserConnectors(tree: Tree, shared: string | undefined): C
 
 /** The sites of the archives a tree's records name (repositories, record sets, sources with an address). */
 function treeSites(tree: Tree): string[] {
+  return [...new Set(treeHosts(tree).map(siteOf))];
+}
+
+/** The hosts those records name. */
+function treeHosts(tree: Tree): string[] {
   const hosts = new Set<string>();
   for (const r of [...tree.list<Repository>("repository"), ...tree.list<RecordSet>("recordset"), ...tree.list<Source>("source")])
     if (r.url && !r.retracted)
       try {
-        hosts.add(siteOf(new URL(r.url).hostname));
+        hosts.add(new URL(r.url).hostname.toLowerCase());
       } catch {
         // not an address
       }
-  return [...hosts];
+  return [...hosts].filter(Boolean);
 }
 
 /**
@@ -372,6 +378,9 @@ export function agentBrowser(tree: Tree, shared: string | undefined): { on: bool
   // an archive of the tree only a person's browser goes to, which the person allowed "through the browser"
   const archives = treeBrowserArchives(tree, shared).filter((a) => a.permitted);
   for (const a of archives) hosts.add(a.host);
+  // one by hand whose images the person let the browser save (core/signed.ts): every host of it, its viewer's too
+  const signed = signedHosts(tree, shared);
+  for (const h of signed) hosts.add(h);
   const net = shared ? path.join(shared, "net") : undefined;
   // an archive a session without the browser met, its task handed over to one with it (core/browsernext.ts)
   const next = browserNextHosts(tree.root).filter((h) => throughBrowser(tree, shared, h));
@@ -393,7 +402,26 @@ export function agentBrowser(tree: Tree, shared: string | undefined): { on: bool
       return false;
     }
   };
-  return { on: always || via.length > 0 || archives.length > 0 || next.length > 0, hosts: [...hosts].filter((h) => !paused(h)), always };
+  return { on: always || via.length > 0 || archives.length > 0 || signed.length > 0 || next.length > 0, hosts: [...hosts].filter((h) => !paused(h)), always };
+}
+
+/** The hosts of the tree's archives whose images the person's consent opens to the agent's browser now — each archive whole. */
+function signedHosts(tree: Tree, shared: string | undefined): string[] {
+  const out = new Set<string>();
+  const net = shared ? path.join(shared, "net") : undefined;
+  let known: ReturnType<typeof knownTerms> | undefined;
+  for (const host of treeHosts(tree)) {
+    if (out.has(host)) continue;
+    try {
+      const a = archiveLevel(tree.env, { url: `https://${host}/`, tree, readOnly: true, ...(net ? { net } : {}) });
+      if (!signedImages(a)) continue;
+      out.add(a.host);
+      for (const k of archiveEntries((known ??= knownTerms(tree.env)), a.host)) out.add(k.host);
+    } catch {
+      // what strom keeps of it cannot be read: closed
+    }
+  }
+  return [...out];
 }
 
 /** Is the browser the way of an archive's images now (the person's word, else strom's default way)? */
@@ -404,7 +432,7 @@ function throughBrowser(tree: Tree, shared: string | undefined, host: string): b
     // a connector the person set to the browser, at an archive of no restriction
     if (connector && browserConnectors(tree.env, shared).some((c) => c.name === connector.name)) return true;
     const a = archiveLevel(tree.env, { url: `https://${host}/`, tree, readOnly: true, ...(connector ? { connector } : {}), ...(shared ? { net: path.join(shared, "net") } : {}) });
-    return !a.refused && !a.handOnly && wayOf(a) === "browser";
+    return signedImages(a) || (!a.refused && !a.handOnly && wayOf(a) === "browser");
   } catch {
     return false;
   }
@@ -451,7 +479,8 @@ export function sessionBrowser(tree: Tree, shared: string | undefined, task: Pic
     const sites = [urlSite(b.url), urlSite(b.repository ? tree.get<Repository>(b.repository)?.url : undefined)].filter((x): x is string => !!x);
     const fetched = fetchedBy.get(b.id) ?? new Set<string>();
     if (via.some((c) => fetched.has(c.name) || c.manifest.hosts.some((h) => sites.includes(siteOf(h))))) return { on: true, why: `${b.id} is served through the browser` };
-    if (bookBrowserArchive(tree, b.url, shared)?.permitted) return { on: true, why: `${b.id} is of an archive only a person's browser goes to, allowed "through the browser"` };
+    const open = bookBrowserArchive(tree, b.url, shared);
+    if (open?.permitted) return { on: true, why: open.imagesOnly ? `the person let the browser save the images the task needs of ${b.id}` : `${b.id} is of an archive only a person's browser goes to, allowed "through the browser"` };
     if (!sites.length && !fetched.size) unknown = true;
   }
   return unknown ? { on: true, why: "a record set whose archive is not known: it may be one served through the browser" } : { on: false, why: "its record sets are served without the browser" };

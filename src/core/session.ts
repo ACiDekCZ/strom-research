@@ -33,6 +33,7 @@ import { clearBrowserNext } from "./browsernext.ts";
 import { forgetLeftAlone } from "./leftalone.ts";
 import { Settings } from "./config.ts";
 import { unsavedOwnWait } from "./ownsave.ts";
+import { consentSavesByHand } from "./signedsave.ts";
 import { runs } from "../cli/format.ts";
 import { claimSite, heldSiteOfTask, heldSites, holderWords, releaseHolder, restrictedSiteOfTask, transferSite, type Holder, type SiteClaim } from "./archiveholds.ts";
 import { forGaps, regionOfTask, takeRegion } from "./pastevents.ts";
@@ -698,6 +699,8 @@ export function closeSession(tree: Tree, s: Session, input: CloseInput): Session
       // waiting for images its own agent's browser was to save, none of which came (core/ownsave.ts): back in the queue
       // with the images left — a wait no file would ever end, never the person's
       const settings = new Settings(tree.env, {});
+      // (given under the person's consent to the archive's images that holds no more: theirs to save by hand)
+      consentSavesByHand(tree);
       const left = unsavedOwnWait(tree, task, { shared: settings.shared()?.value, downloads: settings.downloads() });
       if (left) {
         const images = runs(left.map((r) => r.n));

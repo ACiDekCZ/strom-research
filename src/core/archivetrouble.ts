@@ -18,6 +18,11 @@ export function troubleWays(x: Trouble): Way[] {
   return x.kind === "refused" ? ["manual"] : ["browser", "manual"];
 }
 
+/** Those of a question kept: fewer where the archive takes no milder way than by hand (its question says which). */
+export function waysOf(q: PendingQuestion): Way[] {
+  return troubleWays(q.trouble!).filter((w) => !q.choices?.length || q.choices.includes(w));
+}
+
 /** The question about an archive's trouble that waits for the person now, of a host (or of its archive). */
 export function troubleOf(env: Env, host: string): PendingQuestion | undefined {
   try {
@@ -34,13 +39,17 @@ export function troubleOf(env: Env, host: string): PendingQuestion | undefined {
  */
 export function askTrouble(env: Env, tree: Tree | undefined, a: ArchiveLevel, trouble: Trouble, o: { connector?: string; task?: string; session?: Pick<Session, "id" | "task"> } = {}): boolean {
   if (tree && (tree.dryRun || isArchive(tree))) return false;
-  if (archivesMode(env) === "manual") return false;
+  // the archive refused at work and the person's consent to its images stopped with it: by hand, nobody asked a way
+  if (a.paused && trouble.kind === "refused") return false;
+  // one whose images the person let the browser save: a login, a check, the site's files held back are theirs to do there
+  const signed = !!a.signed;
+  if (archivesMode(env) === "manual" && !signed) return false;
   // by hand already: its terms, the person's word — nothing to decide
-  if (a.permission === "manual" || (a.level === "manual" && trouble.kind !== "refused") || (a.level === "forbidden" && !a.refused)) return false;
+  if ((a.permission === "manual" && !signed) || (a.level === "manual" && !signed && trouble.kind !== "refused") || (a.level === "forbidden" && !a.refused)) return false;
   // the person left this refusal as it is, a browser is there: nothing to ask
   if (!troubleStands(env, loadArchives(env), { key: "", kind: "permission", at: "", host: a.host, trouble } as PendingQuestion)) return false;
   const task = o.task ?? o.session?.task;
-  askLater(env, a, { ...(o.connector ? { connector: o.connector } : {}), way: "browser", choices: troubleWays(trouble), ...(tree ? { tree: tree.config.id } : {}), ...(task ? { task } : {}), trouble });
+  askLater(env, a, { ...(o.connector ? { connector: o.connector } : {}), way: "browser", choices: signed ? ["manual"] : troubleWays(trouble), ...(tree ? { tree: tree.config.id } : {}), ...(task ? { task } : {}), trouble });
   if (!troubleOf(env, a.host)) return false;
   if (tree && o.session?.task) noteSessionWait(tree.root, o.session.id, o.session.task, [{ host: a.host, ...(a.title ? { title: a.title } : {}) }]);
   return true;

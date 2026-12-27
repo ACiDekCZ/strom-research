@@ -174,7 +174,7 @@ export async function answerCodexEvent(ev: CodexEvent, o: { env: Env; cwd: strin
         };
     }
     for (const [i, url] of urls.entries()) {
-      const chrome: ChromeEvent = { ...base, name: "navigate", url, ...(ev.toolUse ? { toolUse: i ? `${ev.toolUse}#${i}` : ev.toolUse } : {}) };
+      const chrome: ChromeEvent = { ...base, name: "navigate", url, code: ev.code, ...(ev.toolUse ? { toolUse: i ? `${ev.toolUse}#${i}` : ev.toolUse } : {}) };
       const a = await answerChromeEvent(chrome, opts);
       // Codex takes no question from a hook: what strom would ask the person is refused here
       if (a.decision === "ask")
@@ -188,7 +188,7 @@ export async function answerCodexEvent(ev: CodexEvent, o: { env: Env; cwd: strin
   }
   if (!browserWork(ev.code)) return {};
   // a page of the session's last address let through: kept off a host strom must leave alone, as a tab's page tools
-  const page: ChromeEvent = { ...base, name: "javascript_tool", ...(ev.toolUse ? { toolUse: ev.toolUse } : {}) };
+  const page: ChromeEvent = { ...base, name: "javascript_tool", code: ev.code, ...(ev.toolUse ? { toolUse: ev.toolUse } : {}) };
   const a = await answerChromeEvent(page, opts);
   if (a.decision) return a;
   // nothing strom can see an address in: never refused — written down as unwatched, the agent told once in its session

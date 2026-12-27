@@ -625,7 +625,7 @@ function retryWake(ctx: Context, args: string[], opts: Record<string, unknown>):
       if (expect !== undefined && expect !== t.updated)
         throw new UsageError(`${t.id} changed since (${t.updated}, not ${expect}) — nothing written`, { hint: `strom task show ${t.id}`, code: "task.changed", params: { task: t.id, at: t.updated } });
       const r = retryOf(tree, t, cache);
-      if (!r)
+      if (!r || (!r.can && !r.until))
         throw new UsageError(`${t.id} waits for what the agent cannot manage alone (a letter, the family, an archive's permission, a request sent, a site or images its browser may not go to) — not returned to the agent`, {
           hint: `strom task show ${t.id}`,
           code: "task.retry-not",
@@ -748,6 +748,8 @@ function refuseOwnBrowserWait(ctx: Context, tree: Tree, id: string, w: { on: str
   if (!url || !URL.canParse(url)) return;
   const a = bookBrowserArchive(tree, url, ctx.settings.shared()?.value);
   if (!a?.permitted) return;
+  // an archive by hand whose images alone the person let the browser save: only a wait for those is the browser's
+  if (a.imagesOnly && (!w.awaits || knownScreenOnly(url, knownTerms(ctx.env)))) return;
   const agent = detectAgent(ctx.env) ?? ctx.settings.agent(tree.config).value;
   if (browserState(ctx.env, agent, tree.root).state !== "ready") return;
   // no browser in this session: the next one has it; none there either, the wait stands
@@ -763,10 +765,12 @@ function refuseOwnBrowserWait(ctx: Context, tree: Tree, id: string, w: { on: str
   const screen = knownScreenOnly(url, knownTerms(ctx.env));
   const how = screen
     ? `read it from the screen in your own tab (its viewer strom media save does not know: no image is saved) — ${url}`
+    : a.imagesOnly
+      ? `strom media save ${id} --image <n> --at <the archive's page of that image> (its address not known: the book's own page, ${url}, opened first)`
     : w.awaits
       ? `strom media save ${id} --image <n> --at <the archive's page of that image> (several: --image 40-49 with one --at with {n})`
       : `open ${url} in your own tab — what a person would do there is yours: save or read its images (strom media save ${id} --image <n> --at <its page>), find the volume and its link, see what is online`;
-  throw new UsageError(`${id} not set waiting: your browser goes to ${archive} (the person allowed it "through the browser") and is ready, and has opened no page there in this session — go there yourself: ${how}`, {
+  throw new UsageError(`${id} not set waiting: your browser goes to ${archive} (${a.imagesOnly ? "the person let it save the images this task needs" : `the person allowed it "through the browser"`}) and is ready, and has opened no page there in this session — go there yourself: ${how}`, {
     hint: `a wait for the person only once your browser could not there (a check the archive asks of a person, a login, the archive stopped it) — then strom task wait ${id} … again, saying what stopped it`,
     code: "task.wait-own-browser",
     params: { task: id, host: a.host },

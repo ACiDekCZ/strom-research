@@ -24,7 +24,7 @@ import { IMAGE_MAX, IMAGE_MAX_LARGE, OVERVIEW_MAX } from "../agents/images.ts";
 import { viewSizesFor, type ViewSizes } from "../core/viewsizes.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { detectAgent } from "../core/which.ts";
-import { bookBrowserArchive, browserState } from "../core/browserhelp.ts";
+import { bookBrowserArchive, browserState, signedImages } from "../core/browserhelp.ts";
 import { waitKindOf } from "../core/waitkind.ts";
 import { byHandOnly, listConnectors, missingConsents } from "../core/connector.ts";
 import { now, type Tree } from "../core/tree.ts";
@@ -43,7 +43,7 @@ import { readableFile } from "../core/readable.ts";
 import { countUnknownAfterSave, liveBook } from "../core/books.ts";
 import { CROP_MAX_AREA, HELD_AFTER_MS, PLAN_TTL_MS, TAKEN_KEEP_MS, findDownload, givenBeforeAnswers, heldBack, loadPlans, neverRan, loadSaves, noteSave, saveCall, savedNothing, saveScript, savePagesScript, SAVE_PAGES_MAX, storeSaves, waitFileBase, type SaveRecord } from "../core/browser.ts";
 import { bookOn, browserGate, netDirOf, otherWay, type WebGate } from "../core/webgate.ts";
-import { allows, autoReason, browserPace, pendingQuestions, troubleOver } from "../core/terms.ts";
+import { allows, autoReason, browserPace, pauseSigned, pendingQuestions, settleSigned, troubleOver } from "../core/terms.ts";
 import { BATCH_MAX, BATCH_MIN, batchCall, batchCallAnswer, batchChoice, batchLeft, giveBatch, loadBatch, type BatchState } from "../core/browserbatch.ts";
 import { atArgs, hasMark, markError, markOf, pageOf as pageAt } from "../core/imageat.ts";
 import { phrase } from "../core/phrases.ts";
@@ -63,6 +63,7 @@ import { saveNeverOpened } from "../core/ownsave.ts";
 import { lastTabOn, pageShownSince, wholeScripts } from "../core/chromehook.ts";
 import { sayDefaultWay } from "./archives.ts";
 import { askTrouble, browserMissing, levelAt, refusalOf, troubleSaid } from "../core/archivetrouble.ts";
+import { consentSavesByHand, scriptPrint } from "../core/signedsave.ts";
 
 const IMAGE_EXT = IMAGE_FILE_EXT;
 
@@ -1405,13 +1406,15 @@ export function notYetRegistered(tree: Tree, recordset: string, n: number): { me
  */
 function saveGate(ctx: Context, tree: Tree, t: Task, b: RecordSet, w: InboxWait | undefined, u: URL, asked: number[]): WebGate {
   const shared = sharedDir(ctx);
-  let g = browserGate({ env: ctx.env, tree, url: u.href, shared, task: t.id });
+  // the person's consent to an archive's images as it holds now: gone where the archive says more, or refused strom
+  if (!tree.dryRun) settleSigned(ctx.env, u.hostname, netDirOf(shared, tree));
+  let g = browserGate({ env: ctx.env, tree, url: u.href, shared, task: t.id, image: true });
   const runner = detectAgent(ctx.env);
   // an agent whose browser strom does not keep: never at an archive only a person's browser goes to
-  if (runner && !browserKept(runner, tree.root, ctx.env) && g.level?.browserOnly && (g.allow || g.why === "browser"))
+  if (runner && !browserKept(runner, tree.root, ctx.env) && (g.level?.browserOnly || g.level?.signed) && (g.allow || g.why === "browser"))
     g = { ...g, allow: false, why: "browser", reason: withoutBrowserReason(g.level, g.level.title ?? g.host, t.id, bookOn(tree, t.id, g.host, u.href), otherWay(g.host, u.href, t.id), runner) };
   // what the script saves is an image of the archive: its images through the browser, as the person allowed
-  const may = g.level ? allows(g.level, "images", "browser") : { ok: true as const };
+  const may = g.level ? allows(g.level, "images", "browser", g.level.signed) : { ok: true as const };
   // its images by a person's hand only, and the task waits for images of this book already: nothing to tell it to
   // wait for — only that it waits (and the one image more it is to wait for, when this one is not among them yet)
   if (!g.allow && !may.ok && may.why === "manual" && w?.by === "images" && w.recordset === b.id) {
@@ -1440,6 +1443,39 @@ function saveGate(ctx: Context, tree: Tree, t: Task, b: RecordSet, w: InboxWait 
   if (g.blocked) throw new UsageError(`strom: ${g.host} is left alone now${g.blocked.reason ? ` — ${g.blocked.reason}` : ""}: nothing goes to it before then, through your browser either. Go on with other work.`, asked1);
   if (g.level && !tree.dryRun) sayDefaultWay(ctx, [g.level]);
   return g;
+}
+
+/** Whether an address is of an archive by hand whose images the person's consent opens (core/signed.ts). */
+function consentAt(ctx: Context, tree: Tree, url: string | undefined): boolean {
+  const a = url && URL.canParse(url) ? levelAt(tree, url, sharedDir(ctx)) : undefined;
+  return !!a && signedImages(a);
+}
+
+/**
+ * strom media save T --refused --at <page>: the agent says the archive's page refused its browser. It only makes things
+ * stricter: the person's consent to the archive's images stops (core/signedsave.ts), the task waits for the images
+ * saved by hand; at any other archive nothing is kept, the way on is as ever.
+ */
+function pageRefused(ctx: Context, tree: Tree, t: Task, ats: string[]) {
+  const url = ats[0]?.trim();
+  if (ats.length !== 1 || !url || !URL.canParse(url) || !/^https?:$/u.test(new URL(url).protocol)) throw new UsageError("--refused takes the page that refused: --at <url>, one", { hint: `strom media save ${t.id} --refused --at https://…` });
+  const host = new URL(url).hostname;
+  const shared = sharedDir(ctx);
+  const a = levelAt(tree, url, shared);
+  const book = bookOn(tree, t.id, host, url);
+  const stopped = !tree.dryRun && pauseSigned(ctx.env, host, "access denied");
+  if (stopped) consentSavesByHand(tree);
+  const now = tree.get<Task>(t.id)!;
+  const waits = now.state === "waiting" && !!now.awaits;
+  const on = `strom task wait ${t.id} --images ${book}:<numbers> --on "<the book, its link, which images — impersonal, in the research language>"`;
+  return {
+    text: lines(
+      ...tree.written.map((o) => o.summary),
+      `${a?.title ?? host}: its page refused your browser — nothing of it is opened again, no other way is tried.`,
+      waits ? `${t.id} waits for images ${now.awaits!.images} of ${now.awaits!.recordset}, saved by the person. Go on with other work.` : `The images ${t.id} needs are the person's to save by hand: ${on}. Then other work.`,
+    ),
+    data: { task: t.id, host, refused: true, ...(waits ? { waits: now.awaits!.images, recordset: now.awaits!.recordset } : { next: on }) },
+  };
 }
 
 /**
@@ -1486,7 +1522,8 @@ function saveSeveral(ctx: Context, tree: Tree, t: Task, ns: number[], ats: strin
   // batches in auto mode too: each call's script from strom media save --next-batch (the hook changes no call there); and
   // with --full (1130: a range in a row given whole, one page and one ~16,000-character script per image, ~54 s each) —
   // the batch's script from --next-batch is the whole script there
-  const mayBatch = detectAgent(ctx.env) === "claude" && known && !tileWait && !!session;
+  // an archive by hand whose images the person's consent opens: each on its own page, never a batch
+  const mayBatch = detectAgent(ctx.env) === "claude" && known && !tileWait && !!session && !consentAt(ctx, tree, ats[0]);
   if (ns.length > (mayBatch ? BATCH_MAX : SAVE_PAGES_MAX))
     throw new UsageError(`at most ${mayBatch ? BATCH_MAX : SAVE_PAGES_MAX} images a call: ${ns.length} given`, { hint: `strom media save ${t.id} --image ${runsArg(ns.slice(0, SAVE_PAGES_MAX))} --at <their pages>; the rest by the same command after` });
   const wrongMark = ats.map(markError).find(Boolean);
@@ -1581,14 +1618,14 @@ function saveSeveral(ctx: Context, tree: Tree, t: Task, ns: number[], ats: strin
   // each page opened at a person's pace (the hook's): time enough for them all
   const until = Date.now() + PLAN_TTL_MS + ns.length * 2 * 60_000;
   if (choice.batch) return saveBatch(ctx, tree, t, b, g!, { items, ats, until, images, want, already, leftOut, wasHeld, whole: !!opts.full });
+  const script = savePagesScript({ pages: items, until, task: t.id }, tileWait ? { tileWaitMs: tileWait } : {});
   if (!tree.dryRun) {
     fs.mkdirSync(path.join(shared, "inbox", inboxFolderFor(b)), { recursive: true });
     if (already.length) tidyDownloads(tree, ctx.settings.downloads());
     const at = Date.now();
-    for (const [order, i] of items.entries()) noteSave(tree.root, { task: t.id, n: i.n, recordset: b.id, host: urls[0]!.hostname, url: i.url, file: i.file, at, until, paged: true, order, ...(i.again ? { again: true } : {}) });
+    for (const [order, i] of items.entries()) noteSave(tree.root, { task: t.id, n: i.n, recordset: b.id, host: urls[0]!.hostname, url: i.url, file: i.file, at, until, paged: true, order, ...(i.again ? { again: true } : {}), ...(g!.level?.signed ? { consent: true, script: scriptPrint(script) } : {}) });
     if (wasHeld) storeSaves(tree.root, loadSaves(tree.root).map(({ held, ...r }) => (r.task === t.id || !held ? r : { ...r, held })));
   }
-  const script = savePagesScript({ pages: items, until, task: t.id }, tileWait ? { tileWaitMs: tileWait } : {});
   const then = "strom media add --inbox --waiting";
   const restAt = marked ? `--at "${ats[0]}"` : atArgs(rest.map((n) => ({ n, url: allUrls[allNs.indexOf(n)]!.href })));
   const restLine = rest.length
@@ -2797,12 +2834,14 @@ register(
       { name: "crop", type: "string", value: "<x,y,w,h>", description: `an image registered already, only the entry: this part of it (fractions of the registered image, or its pixels — as strom media view --crop takes it; at most a quarter of the page) saved zoomed in, as sharp as the archive's image — registered as a part of it at once, nothing to answer; the way to a sharper scan before any wait for the person` },
       { name: "full", type: "boolean", description: "the whole script for --image, as other agents get it — in Claude Code only when its short call answered that the tree's hook did not give it its script (or the hook refused it); a range in a row goes in batches still, each script from --next-batch" },
       { name: "next-batch", type: "boolean", description: "the script of a batch's next call, printed (where the tree's hook may not give the call its batch: Claude Code's auto and dontAsk modes, --full): run it as it is in the tab, then what strom says beside its answer" },
+      { name: "refused", type: "boolean", description: "the archive's page of --at refused your browser (access denied, blocked — never a login, a check or \"slow down\"): said to strom, no image saved; strom says what the task does then" },
     ],
     examples: ["strom media save T0007 --image 40 --at \"https://archive.example.org/viewer/book-17?image=40\"", "strom media save T0007 --image 40 --recordset B0003 --at \"https://archive.example.org/viewer/book-17?image=40\" --again", "strom media save T0007 --image 40-45 --recordset B0003 --at \"https://archive.example.org/viewer/book-17?image={n}\" --again", "strom media save T0007 --image 40 --recordset B0003 --at \"https://archive.example.org/viewer/book-17?image=40\" --crop 0.05,0.4,0.5,0.2"],
     run(ctx, { args, opts }) {
       const tree = ctx.tree();
       const t = requireRecord<Task>(tree, normId(args[0]!), "task");
       if (opts["next-batch"]) return nextBatchScript(ctx, tree, t);
+      if (opts.refused) return pageRefused(ctx, tree, t, listOpt(opts.at));
       // several images, each on a page of its own (1124): one call, one script for them all
       const several = parseImageList(String(opts.image ?? "").trim());
       let ats = listOpt(opts.at);
@@ -2892,16 +2931,16 @@ register(
       if (!tree.dryRun) fs.mkdirSync(dir, { recursive: true });
       const file = waitFileBase(tree.config.id, t.id, n);
       const until = Date.now() + PLAN_TTL_MS;
-      if (!tree.dryRun) {
-        // saved once more: strom's late copies of the earlier save tidied first — never taken for the new one
-        if (again) tidyDownloads(tree, ctx.settings.downloads());
-        noteSave(tree.root, { task: t.id, n, recordset: b.id, host: u.hostname, url: u.href, file, at: Date.now(), until, ...(again ? { again: true } : {}), ...(part ? { part } : {}) });
-        // the task's other images held back before: asked of the person once more by this wait, so said anew
-        if (wasHeld) storeSaves(tree.root, loadSaves(tree.root).map(({ held, ...r }) => (r.task === t.id || !held ? r : { ...r, held })));
-      }
       // browser.tileWait: the viewer's tiles waited for while they come, the script run again while it answers strom-wait
       const tileWait = ctx.settings.tileWaitMs();
       const script = saveScript({ url: u.href, file, n, task: t.id, until, other: phrase(lang, "browser.save.other", { n: String(n), url: u.href }), ...(part ? { region: part } : {}) }, tileWait ? { tileWaitMs: tileWait } : {});
+      if (!tree.dryRun) {
+        // saved once more: strom's late copies of the earlier save tidied first — never taken for the new one
+        if (again) tidyDownloads(tree, ctx.settings.downloads());
+        noteSave(tree.root, { task: t.id, n, recordset: b.id, host: u.hostname, url: u.href, file, at: Date.now(), until, ...(again ? { again: true } : {}), ...(part ? { part } : {}), ...(g.level?.signed ? { consent: true, script: scriptPrint(script) } : {}) });
+        // the task's other images held back before: asked of the person once more by this wait, so said anew
+        if (wasHeld) storeSaves(tree.root, loadSaves(tree.root).map(({ held, ...r }) => (r.task === t.id || !held ? r : { ...r, held })));
+      }
       const then = "strom media add --inbox --waiting";
       const short = shortCalls(ctx, tree, opts);
       return {

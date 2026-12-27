@@ -15,7 +15,7 @@ import { claimOf, pendingQuestions, questionHosts, termsFor, type Claim, type Pe
 import { bareHost, listConnectors, routesOf, type Connector } from "./connector.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 import { CLAUDE_IN_CHROME_URL } from "./browser.ts";
-import { troubleWays } from "./archivetrouble.ts";
+import { waysOf } from "./archivetrouble.ts";
 import { humanDate, humanDay } from "../cli/human.ts";
 import { floorNotes, floorSince, listWords } from "./floor.ts";
 
@@ -212,7 +212,7 @@ export function archiveWaitingItems(tree: Tree, shared: string | undefined, clau
           ...(q.terms ? { terms: q.terms } : {}),
           ...(q.quote ? { quote: q.quote } : {}),
           tasks: tasksStanding(tree, q),
-          choices: q.trouble ? troubleWays(q.trouble) : waysOffered(c, isClaude, q.way, !!q.browserOnly),
+          choices: q.trouble ? waysOf(q) : waysOffered(c, isClaude, q.way, !!q.browserOnly),
         },
       ];
     }

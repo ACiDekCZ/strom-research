@@ -436,6 +436,9 @@ export function troubleStands(env: Env, store: ArchivesStore, q: PendingQuestion
   const x = q.trouble;
   if (!x || !q.host) return false;
   const rec = store.archives[q.host] ?? {};
+  // (an archive by hand whose images the person's consent lets the browser save: theirs to log in, to let its files through)
+  if (rec.signed && x.kind !== "refused" && x.kind !== "browser") return !!signStateOf(env, store, q.host, [])?.signed;
+  if (rec.paused && x.kind === "refused") return false;
   if (rec.way === "manual") return false;
   // ("slowly" is their word to go straight there again: the browser's trouble is over)
   if (x.kind !== "refused" && rec.way === "slow") return false;

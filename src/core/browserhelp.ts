@@ -95,6 +95,11 @@ export interface BrowserArchive {
   title?: string;
   /** The agent's browser may go there: the person allowed it "through the browser", or it is strom's default way. */
   permitted: boolean;
+  /**
+   * An archive by hand with the person's consent to its images (core/signed.ts): the agent's browser opens the images its
+   * task needs there, one at a time, and nothing else — never a search, another book, a batch.
+   */
+  imagesOnly?: true;
 }
 
 /**
@@ -117,6 +122,8 @@ export function treeBrowserArchives(tree: Tree, shared: string | undefined, o: {
     try {
       const a = archiveLevel(tree.env, { url, tree, readOnly: true, ...(net ? { net } : {}) });
       if (!a.browserOnly || a.refused || out.has(a.host) || (a.handOnly && !o.byHand)) continue;
+      // (one the person signed for is by hand to everybody who looks: nothing of it is told apart here)
+      if (a.signed && !o.byHand) continue;
       // the person's "through the browser" would open it: else the agent's browser never helps there
       if (!allows({ ...a, permission: "browser" }, "images", "browser").ok) continue;
       if (knownDisallow(host).includes("/")) continue;
@@ -128,12 +135,18 @@ export function treeBrowserArchives(tree: Tree, shared: string | undefined, o: {
   return [...out.values()];
 }
 
+/** Whether the person's consent opens this archive's images to the agent's browser now (core/signed.ts). */
+export function signedImages(a: ArchiveLevel): boolean {
+  return !!a.signed && !a.refused && allows(a, "images", "browser", a.signed).ok;
+}
+
 /** The same for one book's address (a waiting task's record set, the brief of a task). */
 export function bookBrowserArchive(tree: Tree, url: string | undefined, shared: string | undefined): BrowserArchive | undefined {
   if (!url || !URL.canParse(url)) return undefined;
   const net = shared ? path.join(shared, "net") : undefined;
   try {
     const a = archiveLevel(tree.env, { url, tree, readOnly: true, ...(net ? { net } : {}) });
+    if (signedImages(a)) return { host: a.host, ...(a.title ? { title: a.title } : {}), permitted: true, imagesOnly: true };
     if (!a.browserOnly || a.refused || a.handOnly || !allows({ ...a, permission: "browser" }, "images", "browser").ok) return undefined;
     // a path strom's list keeps every automated tool off (the census of an archive whose registers it lets the
     // browser to): the agent's browser never goes there either (core/webgate.ts)
@@ -167,6 +180,10 @@ export function agentBrowserAdvice(env: Env, agent: string | undefined, a: Brows
   }
   // Codex: its js tool named, and that running strom's script there is work through strom — in a strom run (1130 V4b) Codex
   // took "Work ONLY through strom" and the ChatGPT app's unwatched browser for a ban on its own and saved nothing
+  if (a.imagesOnly) {
+    const tool = agent === "claude" ? "Claude in Chrome" : "your `js` tool";
+    return `through your browser (${tool}), only the images this task needs, each on its own page, one after another at a person's pace strom keeps (its hook paces each page and holds a pause; past it other work): strom media save ${task} --image <n> --recordset ${book} --at <the archive's page of that image> gives what saves it in your tab, then ${SAVED_TAKEN}. Nothing else of the archive goes there: no search, no catalogue, no other book, no paging by clicks, no script of your own, no web fetch — a page's address not known: the person saves the image by hand${wait}. The page refuses you (access denied, blocked): stop there, never another way — strom media save ${task} --refused --at <that page>.`;
+  }
   const yours = agent === "claude" ? "Claude in Chrome" : `your \`js\` tool — Codex's browser in the terminal, strom's hook before each page (the ChatGPT app's browser is another, unwatched); its address written out in your code, tab.goto("<the page>") — strom's hook sees only an address it can read`;
   return `through your browser (${yours}), the images the task needs — a range of them too — image after image at a person's pace strom keeps (its hook paces each page; past the archive's hour: other work, else strom session close --continue and on later — never the person's hand for it): strom media save ${task} --image <n> --at <the archive's page of that image> gives what saves it in your tab${agent === "claude" ? " (a short call the tree's hook gives its script, or the whole script where the hook may not — run what it prints; never a script of your own, nor clicks or a script to find the images' pages)" : " (its script — running it in your tab with your `js` tool is work through strom, never around it)"}, then ${SAVED_TAKEN}; several: --image 40-49 (or 40,41,45, ranges with a gap 1-5,62-66) with one --at with a mark where the number goes ({n} as it is, {n*10:5} times 10 in 5 digits, {n-1} one less) or one --at each, ${agent === "claude" ? `all the task needs in one call (at most ${BATCH_MAX}; strom decides batches or one at a time)` : `at most ${SAVE_PAGES_MAX} a call, the next call after it, each page opened in turn`}${agent === "claude" ? ` — more than ${IMAGE_SAVER_FROM}: this tree's subagent ${IMAGE_SAVER} saves them, straight away (it runs strom media save itself — never that command first yourself)` : ""}; never the whole book. By hand only when your browser cannot reach it (none connected, the archive stopped it)${wait}.`;
 }
@@ -206,7 +223,10 @@ export function browserCould(a: ArchiveLevel): boolean {
  * none for a person (no agent known).
  */
 export function browserAdviceFor(env: Env, agent: string | undefined, a: ArchiveLevel, task?: string, book?: string, root?: string): string | undefined {
-  if (!agent || !a.browserOnly) return undefined;
+  if (!agent) return undefined;
+  // the person's consent to its images: said only where it holds, an archive without one never hears of it
+  if (signedImages(a)) return agentBrowserAdvice(env, agent, { host: a.host, ...(a.title ? { title: a.title } : {}), permitted: true, imagesOnly: true }, task, book, false, root);
+  if (!a.browserOnly) return undefined;
   // by hand for a reason of the archive's own: nothing of a browser said, the refusal beside it says by hand
   if (ownHandSaid(a)) return undefined;
   if (!browserHelps(a)) return browserKept(agent, root, env) ? undefined : `strom does not keep your browser or computer use and does not recommend them: not of your own accord there. ${ON_REQUEST}`;

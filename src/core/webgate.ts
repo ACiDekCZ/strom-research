@@ -56,6 +56,8 @@ export interface WebGate {
   termsToday?: number;
   /** Through a person's browser (browserGate): at a person's pace (terms.ts humanPace), the slower of it and the host's. */
   human?: true;
+  /** Open for the person's consent to the images of an archive by hand alone (core/signed.ts): this page, nothing done on it but the save. */
+  consent?: true;
 }
 
 /** An address of an image (or a scan's file): what an archive's images are, never a page. */
@@ -300,7 +302,7 @@ function signedReason(o: { env: Env; tree?: Tree; url: string; agent?: string; t
   const only = `strom: ${name} — not this address: the person let your browser save the images the task needs there, one after another at a person's pace, and nothing else (no web fetch, no catalogue, no paging through the book; the page strom media save gave and the address of the task's book alone).`;
   const save = `strom media save ${o.task ?? "T…"} --image <n> --recordset ${book} --at <the archive's page of that image>`;
   if (!agent) return `${only} An image of the task: ${save}.`;
-  if (browserState(o.env, agent, o.tree?.root).state !== "ready") return `${only} ${agentBrowserAdvice(o.env, agent, { host: a.host, ...(a.title ? { title: a.title } : {}), permitted: true }, o.task, book, true, o.tree?.root)}`;
+  if (browserState(o.env, agent, o.tree?.root).state !== "ready") return `${only} ${agentBrowserAdvice(o.env, agent, { host: a.host, ...(a.title ? { title: a.title } : {}), permitted: true, imagesOnly: true }, o.task, book, true, o.tree?.root)}`;
   return `${only} An image of the task: ${save}, then as it says. Never the archive's other pages for it; the page's address not known: the person saves it by hand (strom task wait ${o.task ?? "T…"} --images ${book}:<numbers> --on "<the book, its link, which images — impersonal, in the research language>").`;
 }
 
@@ -309,18 +311,19 @@ function signedReason(o: { env: Env; tree?: Tree; url: string; agent?: string; t
  * image the task asked for through strom media save (`image`: it asks now; else as its record says, not taken yet), or
  * the address of a book the task works in. The image files a page loads come with it; nothing else of the archive does.
  */
-function openedBySigned(o: { tree?: Tree; url: string; task?: string; image?: boolean; now?: number }): boolean {
-  if (!o.tree || !o.task) return false;
-  if (o.image) return true;
+function openedBySigned(o: { tree?: Tree; url: string; task?: string; image?: boolean; now?: number }): "image" | "book" | undefined {
+  if (!o.tree || !o.task) return undefined;
+  if (o.image) return "image";
   const { tree, task } = o;
   try {
-    if (loadSaves(tree.root).some((r) => r.task === task && r.taken === undefined && (r.until ?? Infinity) > (o.now ?? Date.now()) && samePage(r.url, o.url))) return true;
-    return (tree.get<Task>(task)?.where ?? []).some((w) => {
+    if (loadSaves(tree.root).some((r) => r.task === task && r.taken === undefined && (r.until ?? Infinity) > (o.now ?? Date.now()) && samePage(r.url, o.url))) return "image";
+    const book = (tree.get<Task>(task)?.where ?? []).some((w) => {
       const b = tree.get<RecordSet>(w);
       return b?.type === "recordset" && !b.retracted && !!b.url && samePage(b.url, o.url);
     });
+    return book ? "book" : undefined;
   } catch {
-    return false;
+    return undefined;
   }
 }
 
@@ -371,9 +374,10 @@ export function browserGate(o: Parameters<typeof webGate>[0] & { /** strom media
   const g = webGate(o);
   // an archive by hand with the person's consent to its images: the task's own pages alone, over what its robots.txt and
   // strom's list keep off for everything else — anything more of it is as without the consent
-  if (g.level?.signed && allows(g.level, "images", "browser", g.level.signed).ok && openedBySigned(o)) {
+  const by = g.level?.signed && allows(g.level, "images", "browser", g.level.signed).ok ? openedBySigned(o) : undefined;
+  if (g.level && by) {
     const blocked = hostBlocked(netDirOf(o.shared, o.tree), g.host, o.now ?? Date.now());
-    return { allow: true, host: g.host, url: g.url, level: g.level, human: true, ...(blocked ? { blocked } : {}) };
+    return { allow: true, host: g.host, url: g.url, level: g.level, human: true, ...(by === "image" || !g.allow ? { consent: true } : {}), ...(blocked ? { blocked } : {}) };
   }
   if (g.allow || !g.level || (g.why !== "browser" && g.why !== "images" && !(g.why === "robots" && turnedByRobots(o, g)))) return g;
   const a = g.level;

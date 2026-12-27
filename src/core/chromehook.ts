@@ -71,6 +71,7 @@ import { registeredImages } from "./inboxwait.ts";
 import { runs, runsArg, shellArg } from "../cli/format.ts";
 import type { Env } from "./paths.ts";
 import { askTrouble, levelAt } from "./archivetrouble.ts";
+import { refusedUnderConsent, signedToolRefused } from "./signedsave.ts";
 
 /** One call of a tool of Claude in Chrome (or of the desktop app's built-in browser) as Claude Code's hook gives it. */
 export interface ChromeEvent {
@@ -91,6 +92,10 @@ export interface ChromeEvent {
   url?: string;
   /** javascript_tool: its script. */
   text?: string;
+  /** computer: its action (screenshot, left_click, key …). */
+  action?: string;
+  /** Codex: the whole code of the call, its page's address in it or not. */
+  code?: string;
   /** javascript_tool: the tool's whole input as the agent gave it (a short call of strom's given back expanded — 1129). */
   input?: Record<string, unknown>;
   /** javascript_tool, after it ran: what it answered (strom's save script: kept on its image's record, 1130). */
@@ -137,6 +142,10 @@ export function chromeEvent(text: string): ChromeEvent | undefined {
     const url = str(input.url);
     if (!url) return undefined;
     ev.url = url;
+  }
+  if (name === "computer") {
+    const action = str(input.action);
+    if (action) ev.action = action;
   }
   if (name === "javascript_tool") {
     const script = typeof input.text === "string" ? input.text : undefined;
@@ -544,6 +553,11 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
     if (ev.app && loopbackHost(u.hostname)) return {};
     const host = webHost(url);
     if (!host) return {};
+    // Codex: what else the call's code does on that page, before anything is asked of the archive
+    if (ev.code !== undefined && !ev.phase) {
+      const no = notUnderConsent(root, o.env, url, ev, now);
+      if (no) return { decision: "deny", reason: no };
+    }
     const web: WebEvent = {
       agent: ev.codex ? "codex" : "claude",
       tool: ev.tool,
@@ -584,14 +598,18 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
     const task = batchMarkOf(ev.text);
     if (task) {
       try {
-        const context = batchAfter(task, ev.answer, { ...batchContext(root, ev, o.env, now()), stopped: (host, what) => stoppedThere(root, o.env, task, host, what), ...(hookMayNotChange(ev.mode) || hookChangeRefused(root, ev.agentSession, now(), ev.mode) || !hookChanged(root, ev.toolUse) ? { auto: true } : {}) });
+        const context = batchAfter(task, ev.answer, { ...batchContext(root, ev, o.env, now()), stopped: (host, what) => void stoppedThere(root, o.env, task, host, what), ...(hookMayNotChange(ev.mode) || hookChangeRefused(root, ev.agentSession, now(), ev.mode) || !hookChanged(root, ev.toolUse) ? { auto: true } : {}) });
         return context ? { context, event: "PostToolUse" } : {};
       } catch {
         return {};
       }
     }
     try {
-      noteSaveAnswer(root, { script: ev.text, answer: ev.answer, tabUrl: tabOf(root, ev)?.url, at: now(), same: samePage });
+      const rec = noteSaveAnswer(root, { script: ev.text, answer: ev.answer, tabUrl: tabOf(root, ev)?.url, at: now(), same: samePage });
+      // at an archive by hand whose images the person's consent opens: refused there, it stops at once
+      const no = rec?.consent ? /strom-result\s+\d{1,6}:(401|403)(?!\d)/u.exec(ev.answer)?.[1] : undefined;
+      if (rec && no && stoppedThere(root, o.env, rec.task, rec.host, Number(no)))
+        return { context: `strom: ${rec.host} refused (${no}) — stop there, never another way and never its page again: ${rec.task} waits for its images saved by the person now. Go on with other work.`, event: "PostToolUse" };
     } catch {
       // not kept: the image is said as before (held back once its page was shown)
     }
@@ -662,6 +680,15 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
   const shared = settings.shared()?.value;
   const taken = shared ? takeSiteFor(shared, { env: o.env, tree, host: g.host, ...(g.level ? { level: g.level } : {}), ...(g.human ? { human: true } : {}), ...(session ? { session } : {}), ...(ev.agentSession ? { agentSession: ev.agentSession } : {}) }) : undefined;
   if (taken && !taken.ok) return refuse(archiveHeldText(g.host, taken, root));
+  if (g.level?.signed && (g.consent || !g.allow)) {
+    // the person's consent to the images alone (core/signedsave.ts) — never what is open there without it: the page of the image given, strom's save of it
+    if (!g.allow) return refuse(g.reason ?? `strom: ${g.host} — not through the browser.`);
+    const rec = call ? loadSaves(root).find((r) => r.task === call.task && r.n === call.n) : undefined;
+    if (call && !(rec?.consent && samePage(rec.url, tab.url)))
+      return refuse(`strom: this tab is not on the page of image ${call.n} of ${call.task} — navigate to it as strom media save gave it, then the same call.`);
+    const no = call ? undefined : signedToolRefused(root, { ...toolOf(ev), ...(session?.task ? { task: session.task } : {}), title: g.level.title ?? g.host });
+    if (no) return refuse(no);
+  }
   // a plan's script as strom media save --next-batch printed it, let go: it begins now — its slots moved to when its
   // pages will go (it keeps each pause, later than the command reserved them)
   if (script)
@@ -683,15 +710,30 @@ function batchContext(root: string, ev: ChromeEvent, env: Env, now: number): Omi
   return { root, netDir, pace: browserPace(env), downloads: settings.downloads(), registered: (rs) => registeredImages(tree, rs), runs, runsArg, now, ...(tabUrl ? { tabUrl } : {}) };
 }
 
+/** What a page tool's call does, as core/signedsave.ts reads it. */
+const toolOf = (ev: ChromeEvent) => ({ name: ev.name, ...(ev.action ? { action: ev.action } : {}), ...(ev.code !== undefined ? { code: ev.code } : ev.text ? { script: ev.text } : {}) });
+
+/** Why code that opens a page itself (Codex) does not run at an archive whose images alone the person's consent opens. */
+function notUnderConsent(root: string, env: Env, url: string, ev: ChromeEvent, now: () => number): string | undefined {
+  const tree = Tree.open(root, env);
+  const task = currentSession(tree, env)?.task;
+  const shared = new Settings(env, {}).shared()?.value;
+  const { level: a, consent } = browserGate({ env, tree, url, shared, agent: "codex", ...(task ? { task } : {}), now: now() });
+  if (!a || !consent) return undefined;
+  return signedToolRefused(root, { ...toolOf(ev), ...(task ? { task } : {}), title: a.title ?? a.host });
+}
+
 /**
  * The archive stopped the agent's browser: a refusal, a login or its check whether a person is there — its one question
- * for the person (core/archivetrouble.ts), the batch's task waits for it. "Slow down" asks nobody anything.
+ * for the person (core/archivetrouble.ts), the batch's task waits for it. "Slow down" asks nobody anything. True: a
+ * refusal that stopped the person's consent to its images (core/signedsave.ts) — nothing asked, by hand from now on.
  */
-function stoppedThere(root: string, env: Env, task: string, host: string, what: number | "check" | "login"): void {
+function stoppedThere(root: string, env: Env, task: string, host: string, what: number | "check" | "login"): boolean {
   const kind = what === "check" || what === "login" ? what : what === 401 || what === 403 ? "refused" : undefined;
-  if (!kind) return;
+  if (!kind) return false;
   try {
     const tree = Tree.open(root, env);
+    if (kind === "refused" && refusedUnderConsent(tree, env, host, what === 401 ? "401 Unauthorized" : "403 Forbidden")) return true;
     const shared = new Settings(env, {}).shared()?.value;
     const a = levelAt(tree, `https://${host}/`, shared);
     const netDir = netDirOf(shared, tree);
@@ -700,6 +742,7 @@ function stoppedThere(root: string, env: Env, task: string, host: string, what: 
   } catch {
     // not kept: the batch's answer says it all the same, and the task's wait asks it
   }
+  return false;
 }
 
 /** How the refusal names where the hook may not change a call: the mode, or what Claude Code did in this session. */

@@ -933,6 +933,10 @@ export interface SaveRecord {
    * zoomed in on it, as sharp as the archive's image (at most VIEWER_PART_PX), registered as a part of image n.
    */
   part?: Region;
+  /** Given at an archive by hand whose images the person's consent opens (core/signed.ts): good only while that holds. */
+  consent?: true;
+  /** With `consent`: the print of its script (core/signedsave.ts scriptPrint) — the one script that runs there. */
+  script?: string;
 }
 
 /** How long a record of an image registered is kept for a late copy of its file to be tidied. */

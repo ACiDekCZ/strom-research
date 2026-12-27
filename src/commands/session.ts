@@ -93,6 +93,7 @@ import { browserNote } from "./connectors.ts";
 import { reviewProposals } from "../core/review.ts";
 import { refuseInArchive, settleWaiting } from "../core/state.ts";
 import { resumeStoppedSaves } from "../core/retry.ts";
+import { settleConsentSaves } from "../core/signedsave.ts";
 import { isArchive } from "../core/mode.ts";
 import { afterDeathProposals, settleAfterDeath } from "../core/afterdeath.ts";
 import { usageOpt, webOpt } from "../core/metrics.ts";
@@ -2802,5 +2803,7 @@ function resumeStopped(ctx: Context, tree: Tree): void {
   } catch {
     return;
   }
+  // what was given under the person's consent to an archive's images that holds no more: theirs by hand, never resumed
+  settleConsentSaves(tree);
   resumeStoppedSaves(tree);
 }
