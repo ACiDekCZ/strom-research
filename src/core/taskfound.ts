@@ -25,8 +25,9 @@ import { ALL_PREFIXES, RECORD_TYPES, type Task, type TreeConfig } from "./model.
 import { freeRoot, sharedFilesOf } from "./pack.ts";
 import { configDir, type Env } from "./paths.ts";
 import { removeKey } from "./seal.ts";
+import { handedName } from "./smalltree.ts";
 import { badPack, type OpenedPack } from "./taskopen.ts";
-import { TASK_PACK_MANIFEST } from "./taskpack.ts";
+import { TASK_PACK_MANIFEST, type TaskPackManifest } from "./taskpack.ts";
 import { clipText, oneLineName } from "./text.ts";
 import { knownTreesIn, Tree, type KnownTree } from "./tree.ts";
 import { settledRecord } from "./validate.ts";
@@ -37,6 +38,8 @@ export interface FoundTask {
   root: string;
   name: string;
   task: string;
+  /** All of several (that one first); one alone: not said. */
+  tasks?: string[];
   /** The package was opened here before: this is that research, nothing was written. */
   already: boolean;
   /** Images written into the shared folder, and those that were there. */
@@ -187,8 +190,8 @@ export function settleFound(env: Env, known: () => KnownTree[], id: string): Kno
 const NAME_MAX = 48;
 const NOTE_MAX = 90;
 
-/** What the small research is called: the number and the words of its task. */
-export const foundName = (m: { task: string; title: string }): string => clipText(oneLineName(`${m.task} ${m.title}`, 500), NAME_MAX).text;
+/** What the small research is called: the number and the words of its task; of several the first one's, and how many more. */
+export const foundName = (m: Pick<TaskPackManifest, "task" | "title" | "tasks">): string => clipText(oneLineName(`${handedName(m)} ${m.title}`, 500), NAME_MAX).text;
 
 /** Files an agent reads as its instructions wherever they lie: a note of a package is never one. */
 const INSTRUCTIONS = /^(?:agents|claude|gemini|grok|opencode|copilot-instructions|skill)(?:\.[^/]*)?\.(?:md|txt)$/iu;
@@ -282,6 +285,7 @@ function handoverKept(pack: OpenedPack): FoundHandover {
     ...(Object.keys(sent).length ? { sent } : {}),
     ...(pack.leftOut.length ? { leftOut: pack.leftOut } : {}),
     ...(pack.task.answers?.length ? { answers: pack.task.answers.length } : {}),
+    ...(m.tasks ? { tasks: pack.tasks.map((t) => ({ id: t.id, ...(t.answers?.length ? { answers: t.answers.length } : {}) })) } : {}),
     ...(from ? { from } : {}), ...(Number.isNaN(Date.parse(m.created)) ? {} : { since: m.created }),
   };
 }
@@ -312,7 +316,7 @@ export function foundTask(pack: OpenedPack, o: FoundOptions): FoundTask {
     const known = o.known();
     clearHalfFound(env, known);
     const done = (root: string, name: string, more: Partial<FoundTask> = {}): FoundTask =>
-      ({ root, name, task: m.task, already: false, images: 0, imagesHad: 0, notes: 0, leftOut: pack.leftOut, ...more });
+      ({ root, name, task: m.task, ...(m.tasks ? { tasks: m.tasks.map((t) => t.id) } : {}), already: false, images: 0, imagesHad: 0, notes: 0, leftOut: pack.leftOut, ...more });
     const was = openedBefore(pack, known);
     const token = handoverToken(env, id);
     if (was) {
@@ -354,14 +358,14 @@ export function foundTask(pack: OpenedPack, o: FoundOptions): FoundTask {
       tree.withTreeLock(() => {
         // whatever is found here has a number of its own, above every one of the research it came from
         writeJson(path.join(tree.dataDir, "_counters.json"), Object.fromEntries(Object.values(ALL_PREFIXES).map((p) => [p, m.ids.from - 1])));
-        tree.putMany(pack.records, [], { op: "task.open", targets: [m.task], summary: `${m.task} opened from the package of a task handed over` }, (c) => void (c.handover = handoverKept(pack)), { whole: true });
+        tree.putMany(pack.records, [], { op: "task.open", targets: pack.tasks.map((t) => t.id), summary: `${handedName(m)} opened from the package of ${m.tasks ? "tasks" : "a task"} handed over` }, (c) => void (c.handover = handoverKept(pack)), { whole: true });
         for (const n of notes) {
           const file = path.join(inside, "notes", ...n.name.split("/"));
           fs.mkdirSync(path.dirname(file), { recursive: true });
           fs.writeFileSync(file, n.text);
         }
         at("written");
-        tree.commit(`Task ${m.task} handed over: ${pack.records.length} records`);
+        tree.commit(`${m.tasks ? "Tasks" : "Task"} ${handedName(m)} handed over: ${pack.records.length} records`);
       });
       const wrong = verifyFull(tree).findings.find((f) => f.level === "error");
       if (wrong) throw new StromError(`the research of ${m.task} did not come out whole (${wrong.message}) — nothing of it was kept`, { hint: "the same again; if it stays: strom doctor", code: "taskpack.broken", params: { task: m.task } });

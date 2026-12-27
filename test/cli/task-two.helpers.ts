@@ -12,8 +12,8 @@ const tty = { tty: true };
 /** The research here, and the small one of the task on another computer. */
 export interface Two { w: World; there: World; small: string; tree(): Tree }
 
-/** The research with a task handed over by the commands, and the small research opened from its package on another computer. */
-export async function two(t: TestContext, own = false, change?: (r: Record<string, Raw>) => void): Promise<Two> {
+/** The research with a task (or several, `ids`) handed over by the commands, and the small research opened from its package on another computer. */
+export async function two(t: TestContext, own = false, change?: (r: Record<string, Raw>) => void, ids: string[] = ["T0001"]): Promise<Two> {
   const variants = [{ label: "A", claim: "křest ve Lhotě", support: [], against: [] }, { label: "B", claim: "křest jinde", support: [], against: [] }];
   const { w } = await world((r) => {
     // a record of each kind that goes with the task, its texts as people write them
@@ -25,12 +25,12 @@ export async function two(t: TestContext, own = false, change?: (r: Record<strin
   });
   t.after(() => w.cleanup());
   const pack = path.join(w.dir, "úkol.zip");
-  await w.ok(["task", "hand", "T0001", own ? "--own" : "--to", own ? "notebook" : "Karel Ukázkový", "--yes", "--out", pack], tty);
+  await w.ok(["task", "hand", ...ids, own ? "--own" : "--to", own ? "notebook" : "Karel Ukázkový", "--yes", "--out", pack], tty);
   const there = new World();
   t.after(() => there.cleanup());
   await there.withTree("Zkušební rodina");
   await there.ok(["unpack", pack], { answers: ["a"] });
   const trees = path.dirname(there.treeDir("x"));
-  const small = path.join(trees, fs.readdirSync(trees).find((n) => n.startsWith("T0001 "))!);
+  const small = path.join(trees, fs.readdirSync(trees).find((n) => (ids[0]!.startsWith("G") ? /^T\d+ /u.test(n) : n.startsWith(`${ids[0]!} `)))!);
   return { w, there, small, tree: () => Tree.open(w.cwd, w.env) };
 }

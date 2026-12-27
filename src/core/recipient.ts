@@ -5,9 +5,19 @@
 import type { ArchivesView } from "./archivesview.ts";
 import { TASK_PACK_IDS_FROM, type Family, type Person, type Session, type Task } from "./model.ts";
 import { openSessions } from "./session.ts";
+import { handedIds } from "./smalltree.ts";
+import type { FoundHandover } from "./taskfound.ts";
 import { LEFT_MAX, packResult } from "./taskresult.ts";
 import { oneLineName } from "./text.ts";
 import type { Tree } from "./tree.ts";
+
+/** One task of the small research: not begun, being worked on, ended here, or gone back — `returnedIn`: the last result it was in. */
+export interface HandedTaskSaid {
+  id: string;
+  what: string;
+  state: "open" | "working" | "done" | "returned";
+  returnedIn?: { n: number; at: string; finished: boolean; left?: string };
+}
 
 export interface RecipientSaid {
   /** Whom the file said it is from; left out where it carries no name. */
@@ -15,6 +25,8 @@ export interface RecipientSaid {
   /** The day the file was made. */
   since: string;
   task: { id: string; what: string };
+  /** All of several handed over in one file (`task`: the first of them), each with how far it is. */
+  tasks?: HandedTaskSaid[];
   /** The archives the person here let strom go to: nothing of it came in the file. */
   archives: number;
   started: boolean;
@@ -26,6 +38,31 @@ export interface RecipientSaid {
 }
 
 const WHAT_MAX = 500;
+/** The last result a task was in: of one handed over alone every result is its. */
+function lastResult(h: FoundHandover, id: string): HandedTaskSaid["returnedIn"] {
+  const r = h.tasks ? h.tasks.find((t) => t.id === id)?.returned : h.returned;
+  return r && { n: r.seq, at: r.at, finished: !!r.finished, ...(r.left && !r.finished ? { left: r.left } : {}) };
+}
+
+/**
+ * How far each task handed over is, the first of the file first. Work begun after its last result is work again: what
+ * went back is not all of it any more (`returnedIn` still says what went).
+ */
+export function handedTasks(tree: Tree): HandedTaskSaid[] {
+  const h = tree.config.handover;
+  if (!h) return [];
+  const sessions = tree.list<Session>("session");
+  return handedIds(tree).map((id) => {
+    const t = tree.get<Task>(id);
+    const last = lastResult(h, id);
+    const its = sessions.filter((s) => s.task === id);
+    const over = !t || !!t.retracted || t.state === "done" || t.state === "dropped";
+    const since = !!last && its.some((s) => (s.ended ?? s.started) > last.at);
+    const state = its.some((s) => s.state === "open") ? "working" : last && !since ? "returned" : over ? "done" : its.some((s) => s.state === "closed" && (!last || (s.ended ?? "") > last.at)) ? "working" : "open";
+    return { id, what: oneLineName(t?.what ?? "", WHAT_MAX), state, ...(last ? { returnedIn: last } : {}) };
+  });
+}
+
 const isDay = (s: string | undefined): s is string => !!s && /^\d{4}-\d{2}-\d{2}/.test(s);
 const madeHere = (id: string | undefined): boolean => !!id && Number(id.slice(1)) >= TASK_PACK_IDS_FROM;
 
@@ -63,9 +100,11 @@ export function recipientSaid(tree: Tree, o: { archives: () => number; shared?: 
   const left = (last && !changed ? (last.finished ? undefined : last.left) : ended?.next)?.trim().slice(0, LEFT_MAX);
   const name = oneLineName(h.from ?? "", WHAT_MAX);
   const day = isDay(h.since) ? h.since : tree.config.created;
+  const tasks = h.tasks && handedTasks(tree);
   return {
     ...(name ? { name } : {}), since: (day ?? "").slice(0, 10),
     task: { id: h.task, what: oneLineName(tree.get<Task>(h.task)?.what ?? "", WHAT_MAX) },
+    ...(tasks ? { tasks } : {}),
     archives: o.archives(), started: sessions.length > 0, working: openSessions(tree).length > 0,
     found: {
       sources: tree.list("source").filter((r) => madeHere(r.id)).length, facts,

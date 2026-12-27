@@ -44,7 +44,7 @@ import type { Person, Research, Session } from "../core/model.ts";
 import { liveWorkers, runAlive } from "../core/workers.ts";
 import { label } from "../core/people.ts";
 import { isArchive } from "../core/mode.ts";
-import { isSmall } from "../core/smalltree.ts";
+import { handedName, isSmall } from "../core/smalltree.ts";
 import { actsAsArchive, stateOf } from "../core/state.ts";
 import { historyOn } from "../core/pastevents.ts";
 import { calibrationLabel, calibrationOffer } from "../core/viewsizes.ts";
@@ -228,7 +228,7 @@ function orientation(ctx: Context): Orientation {
     base.next = { why: t("ui.why.research"), command: 'strom research new "<research name>" --new-person "<Given /Surname/>" --born "<date>" --born-place "<place>"' };
   else if (queued === 0 && waitingForUser(tree).length) base.next = { why: t("ui.why.waiting"), command: "strom task list --state waiting" };
   // the task handed over is done with, and nothing here came of it: no frontier of a cut of another research
-  else if (queued === 0 && tree.config.handover) base.next = human ? { why: t("ui.why.small", { task: tree.config.handover.task }), command: "strom task return" } : { why: t("ui.why.small.agent", { task: tree.config.handover.task }), command: "strom task return --dry-run" };
+  else if (queued === 0 && tree.config.handover) base.next = human ? { why: t(tree.config.handover.tasks ? "ui.why.small.many" : "ui.why.small", { task: handedName(tree.config.handover) }), command: "strom task return" } : { why: t(tree.config.handover.tasks ? "ui.why.small.agent.many" : "ui.why.small.agent", { task: handedName(tree.config.handover) }), command: "strom task return --dry-run" };
   else if (queued === 0 && tree.count("input") === 0) base.next = { why: t("ui.why.intake"), command: 'strom intake --text "<what the family knows>"' };
   else if (queued > 0) base.next = human ? { why: t("ui.why.run", { n: queued }), command: "strom run" } : { why: t("ui.why.session", { n: queued }), command: "strom session start" };
   else {

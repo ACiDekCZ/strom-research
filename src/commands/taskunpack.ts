@@ -11,6 +11,8 @@ import { ui } from "../cli/ui.ts";
 import { oneLine, quoteLines } from "../core/foreign.ts";
 import { foundTask, openedBefore, type FoundTask } from "../core/taskfound.ts";
 import { isTaskPack, readTaskPack, type OpenedPack } from "../core/taskopen.ts";
+import type { Task } from "../core/model.ts";
+import { handedName } from "../core/smalltree.ts";
 import { clipText } from "../core/text.ts";
 import { PACK_MANIFEST } from "../core/pack.ts";
 import { knownTreesIn, Tree } from "../core/tree.ts";
@@ -19,6 +21,9 @@ import { stillHere, stillHereSaid } from "./trees.ts";
 
 /** Lines of the task's words before the question; the whole is in the research (strom task show). */
 const WORDS = 12;
+/** Of several tasks: so many of them named, so many lines of the words of each. */
+const MANY = 20;
+const WORDS_EACH = 3;
 /** A line of them, and what was not taken, at most so long and so many. */
 const WIDE = 400;
 const LEFT = 8;
@@ -39,16 +44,26 @@ const cut = (s: string): string => clipText(s, WIDE).text;
 
 /** What the person reads before they say yes. */
 function whatItIs(lang: string, pack: OpenedPack): string[] {
-  const { task, records, manifest: m } = pack;
-  const words = [task.what, task.instruction?.text, task.why, task.doneWhen].filter((x): x is string => !!x?.trim());
+  const { task, tasks, records, manifest: m } = pack;
+  const words = (t: Task) => [t.what, t.instruction?.text, t.why, t.doneWhen].filter((x): x is string => !!x?.trim()).join("\n");
+  const title = (t: Task, i: number) => cut(oneLine(m.tasks?.[i]?.title || t.what));
   const people = records.filter((r) => r.type === "person" && !m.hidden.includes(r.id)).length;
   return [
-    ui(lang, "ui.unpack.task.what", { task: task.id, title: cut(oneLine(m.title || task.what)), people, files: pack.files.length }),
-    ui(lang, "ui.unpack.task.words"),
-    ...quoteLines(words.join("\n"), WORDS).map((l) => `  ${cut(l)}`),
+    ...(m.tasks
+      ? [
+          ui(lang, "ui.unpack.task.what.many", { n: tasks.length, people, files: pack.files.length }),
+          ui(lang, "ui.unpack.task.words"),
+          ...tasks.slice(0, MANY).flatMap((t, i) => [`  ${t.id} ${title(t, i)}`, ...quoteLines(words(t), WORDS_EACH).map((l) => `    ${cut(l)}`)]),
+          ...(tasks.length > MANY ? [`  +${tasks.length - MANY}`] : []),
+        ]
+      : [
+          ui(lang, "ui.unpack.task.what", { task: task.id, title: cut(oneLine(m.title || task.what)), people, files: pack.files.length }),
+          ui(lang, "ui.unpack.task.words"),
+          ...quoteLines(words(task), WORDS).map((l) => `  ${cut(l)}`),
+        ]),
     ...(m.hidden.length ? [ui(lang, "ui.unpack.task.living", { n: m.hidden.length })] : []),
     ...leftOut(lang, pack.leftOut, "ui.unpack.task.left"),
-    ui(lang, "ui.unpack.task.own"),
+    ui(lang, m.tasks ? "ui.unpack.task.own.many" : "ui.unpack.task.own"),
   ];
 }
 
@@ -68,7 +83,7 @@ export async function unpackTask(ctx: Context, src: string): Promise<{ text: str
   // opened here before, or handed over from here: nothing to ask
   if (!openedBefore(pack, known())) {
     ctx.io.stdout(whatItIs(lang, pack).join("\n") + "\n");
-    if (!(await ctx.confirm(ui(lang, "ui.unpack.task.ask"), true))) return { text: "", data: { unpacked: false } };
+    if (!(await ctx.confirm(ui(lang, pack.manifest.tasks ? "ui.unpack.task.ask.many" : "ui.unpack.task.ask"), true))) return { text: "", data: { unpacked: false } };
     ensureShared(shared);
   }
   const r: FoundTask = foundTask(pack, { treesDir, shared, env: ctx.env, known });
@@ -80,14 +95,16 @@ export async function unpackTask(ctx: Context, src: string): Promise<{ text: str
   ctx.settings.save();
   const here = stillHere(ctx, r.root);
   const root = ctx.display(r.root);
+  const task = handedName(pack.manifest);
+  const next = ui(lang, r.tasks ? "ui.unpack.task.next.many" : "ui.unpack.task.next");
   const text = r.already
-    ? lines(ui(lang, "ui.unpack.task.already", { task: r.task, root }), here ? stillHereSaid(ctx, lang, r.name, here) : ui(lang, "ui.unpack.task.next"))
+    ? lines(ui(lang, "ui.unpack.task.already", { task, root }), here ? stillHereSaid(ctx, lang, r.name, here) : next)
     : lines(
-        ui(lang, "ui.unpack.task.done", { task: r.task, root }),
+        ui(lang, "ui.unpack.task.done", { task, root }),
         r.images || r.imagesHad ? ui(lang, "ui.unpack.images", { n: r.images, had: r.imagesHad ? ui(lang, "ui.unpack.had", { n: r.imagesHad }) : "" }) : undefined,
         ...leftOut(lang, r.leftOut, "ui.unpack.task.left.done"),
         "",
-        here ? stillHereSaid(ctx, lang, r.name, here) : ui(lang, "ui.unpack.task.next"),
+        here ? stillHereSaid(ctx, lang, r.name, here) : next,
       );
   return { text, data: { unpacked: !r.already, ...r, ...(here ? { here } : {}) } };
 }

@@ -8,7 +8,7 @@
 import { handedSection, handedTask, materialLines, theirsSection } from "./handed.ts";
 import { quoteInline } from "../core/foreign.ts";
 import { theirsView } from "../core/theirs.ts";
-import { isTheHanded } from "../core/smalltree.ts";
+import { answersCame, isTheHanded } from "../core/smalltree.ts";
 import { religionNamed } from "../core/religion.ts";
 import { noteWhole } from "../core/model.ts";
 import { isInstruction } from "../core/instruction.ts";
@@ -1202,7 +1202,7 @@ function personAnswers(tree: Tree, task: Task): string[] {
   const all = task.answers ?? [];
   if (!all.length) return [];
   // the first ones of a task handed over came with it: the sender's, never the word of the person here (spec 201)
-  const came = isTheHanded(tree, task) ? (tree.config.handover!.answers ?? 0) : 0;
+  const came = answersCame(tree, task.id);
   const words = { works: "it works — the book and its images can be seen there", view: "only to be viewed there", no: "it does not work — nothing there" } as const;
   const out = all.slice(-3).map((a) => `${all.indexOf(a) < came ? "answered before the hand-over, there" : "the person answered"} (${a.at.slice(0, 10)}${a.givenIn === "app" ? `, in the Strom app${a.device ? ` on the device ${a.device.name ?? a.device.id}` : ""}` : ""}; asked: ${a.asked}${a.url ? ` — ${a.url}` : ""}): ${[a.check ? words[a.check] : "", a.answer ? `"${a.whole ?? a.answer}"` : ""].filter(Boolean).join(" — ")}`);
   if (all.length <= came) return out;

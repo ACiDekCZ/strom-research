@@ -31,11 +31,12 @@ import { codexWindowsRule } from "../core/writable.ts";
 import { gitBash, windowsShellRule } from "../core/winshell.ts";
 import { writableUnasked } from "../core/integrity.ts";
 import { showFile } from "../core/git.ts";
+import { handedName } from "../core/smalltree.ts";
 
 export const MARKER = "<!-- strom: generated above this line (strom agents sync); your own notes below are kept -->";
 
 /** The name of the research; of a task handed over only its number — the rest are its sender's words, no place for them here (spec 201). */
-const ownName = (tree: Tree): string => (tree.config.handover ? `${tree.config.handover.task}, a task handed over` : tree.config.name);
+const ownName = (tree: Tree): string => (tree.config.handover ? `${handedName(tree.config.handover)}, ${tree.config.handover.tasks ? "tasks" : "a task"} handed over` : tree.config.name);
 
 export function agentsMd(tree: Tree, platform: NodeJS.Platform = process.platform): string {
   const lang = langName(tree.config.lang);

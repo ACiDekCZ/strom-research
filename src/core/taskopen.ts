@@ -17,6 +17,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { StromError, UsageError } from "./errors.ts";
+import { HAND_TASKS_MAX } from "./handover.ts";
 import { ending, FIELDS, outgoing, type Audience, type Living, type Rule, type Table } from "./handfields.ts";
 import { readFileRetrying, stringifyCanonical } from "./json.ts";
 import { HANDED_EXT, mimeOfForeign } from "./media.ts";
@@ -24,7 +25,7 @@ import { recordsFrom } from "./migrate.ts";
 import { RECORD_TYPES, SCHEMA_VERSION, type AnyRecord, type Input, type Media, type Task } from "./model.ts";
 import { within } from "./taskcut.ts";
 import {
-  TASK_PACK_FORMAT, TASK_PACK_KIND, TASK_PACK_LIMITS as MAX, TASK_PACK_MANIFEST, TASK_PACK_README, TASK_PACK_RECORDS, TASK_PACK_ZIP, TASK_RESULT_KIND, type TaskPackManifest,
+  NEEDS_TASKS, TASK_PACK_FORMAT, TASK_PACK_KIND, TASK_PACK_LIMITS as MAX, TASK_PACK_MANIFEST, TASK_PACK_README, TASK_PACK_RECORDS, TASK_PACK_ZIP, TASK_RESULT_KIND, type TaskPackManifest,
 } from "./taskpack.ts";
 import { clipText, oneLineName } from "./text.ts";
 import { factIds } from "./tree.ts";
@@ -32,7 +33,7 @@ import { validateRecord } from "./validate.ts";
 import { BadZip, readEntry, readZip, ZipOver, type ZipEntry } from "./zip.ts";
 
 /** The words of `needs` this strom knows (taskpack.ts: what raises which). */
-const KNOWN_NEEDS: ReadonlySet<string> = new Set();
+const KNOWN_NEEDS: ReadonlySet<string> = new Set([NEEDS_TASKS]);
 
 export interface TaskPackFile {
   id: string;
@@ -49,6 +50,8 @@ export interface OpenedPack {
   /** The records as this strom takes them, the task among them. */
   records: AnyRecord[];
   task: Task;
+  /** All of them, that one first; one alone: only it. */
+  tasks: Task[];
   files: TaskPackFile[];
   /** The notes of the person's own computer, their path under notes/. */
   notes: { name: string; text: string }[];
@@ -193,6 +196,7 @@ export function jsonIn(data: Buffer, what: string): unknown {
 export const SHA = /^[0-9a-f]{64}$/u;
 export const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
 const PERSON = /^P\d{4,9}$/u;
+export const TASK = /^T\d{4,9}$/u;
 export const whole = (v: unknown, max: number = Number.MAX_SAFE_INTEGER): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
 export const texts = (v: unknown, one: (s: string) => boolean): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string" && one(x));
 
@@ -212,6 +216,21 @@ export function readable(m: Obj, bad: (what: string) => StromError): void {
   if (unknown.length) throw newerPack(m, `it needs ${unknown.join(", ").slice(0, 100)}`);
   if (!whole(m.schema) || m.schema < 1) throw bad("no schema");
   if (m.schema > SCHEMA_VERSION) throw newerPack(m, `records of schema ${m.schema}, this strom knows ${SCHEMA_VERSION}`);
+}
+
+/**
+ * The tasks a manifest of several names: said by its `needs` and listed, or neither — a list a reader of one task would
+ * have taken for a word it does not know is no list. The one of `task` first, none twice, never one alone, at most
+ * HAND_TASKS_MAX.
+ */
+export function severalOf(m: Obj, bad: (what: string) => StromError): void {
+  const says = (m.needs as string[]).includes(NEEDS_TASKS);
+  if (says !== (m.tasks !== undefined)) throw bad("tasks");
+  if (!says) return;
+  if (!Array.isArray(m.tasks) || !m.tasks.every((t) => isObj(t) && typeof t.id === "string" && TASK.test(t.id))) throw bad("tasks");
+  const ids = (m.tasks as { id: string }[]).map((t) => t.id);
+  if (ids.length > HAND_TASKS_MAX) throw overPack(`> ${HAND_TASKS_MAX}`, `${ids.length} tasks, at most ${HAND_TASKS_MAX}`);
+  if (ids.length < 2 || ids[0] !== m.task || new Set(ids).size !== ids.length) throw bad("tasks");
 }
 
 /** The records and the files a manifest tells of, within the limits. */
@@ -255,7 +274,9 @@ function manifestOf(data: Buffer, leftOut: Set<string>): TaskPackManifest {
   if (!isObj(a) || !Array.isArray(a.format) || a.format.length !== 2 || !a.format.every((n) => whole(n)) || !whole(a.schema)) throw bad("accepts");
   if (!isObj(ids) || !whole(ids.from, 999_999_999)) throw bad("ids");
   told(m, bad);
-  if (typeof m.task !== "string" || !/^T\d{4,9}$/u.test(m.task) || typeof m.title !== "string" || typeof m.created !== "string" || typeof m.strom !== "string") throw bad("the task");
+  if (typeof m.task !== "string" || !TASK.test(m.task) || typeof m.title !== "string" || typeof m.created !== "string" || typeof m.strom !== "string") throw bad("the task");
+  severalOf(m, bad);
+  if ((m.tasks as Obj[] | undefined)?.some((t) => typeof t.title !== "string")) throw bad("tasks");
   if (m.from !== undefined && typeof m.from !== "string") throw bad("from");
   if (typeof m.lang !== "string" || !/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/u.test(m.lang)) throw bad("lang");
   if (!texts(m.stubs, (s) => PERSON.test(s)) || !texts(m.hidden, (s) => PERSON.test(s))) throw bad("stubs");
@@ -345,8 +366,11 @@ function recordsOf(data: Buffer, m: TaskPackManifest, audience: Audience, leftOu
   // the numbers from ids.from on are of what is found there
   const out = takenRecords(data, m, audience, leftOut, (id) => Number(id.slice(1)) >= m.ids.from);
   const records = linkedWithin(out.values(), out);
-  if (records.filter((r) => r.type === "task").map((r) => r.id).join() !== m.task) throw badPack(m.task, `the one task in it is not ${m.task}`);
-  if (records.filter((r) => r.type === "research").length > 1) throw badPack(TASK_PACK_RECORDS, "more than one research");
+  const named = m.tasks?.map((t) => t.id) ?? [m.task];
+  const there = records.filter((r) => r.type === "task").map((r) => r.id);
+  if (there.length !== named.length || !named.every((id) => there.includes(id))) throw badPack(m.task, named.length > 1 ? "the tasks in it are not those it names" : `the one task in it is not ${m.task}`);
+  // each line whose task is in it, never more
+  if (records.filter((r) => r.type === "research").length > named.length) throw badPack(TASK_PACK_RECORDS, "more than one research");
   for (const id of [...m.stubs, ...m.hidden]) if (out.get(id)?.type !== "person") throw badPack(id, `${id} is named in the manifest and is not in it`);
   return records;
 }
@@ -463,7 +487,7 @@ export function readTaskPack(src: string): OpenedPack {
     checkFiles(box, files, records);
     const notes = notesIn(box, manifest, audience, leftOut);
     return {
-      manifest, audience, records, task: records.find((r) => r.id === manifest.task) as Task, files, notes, sent: sentOf(data), leftOut: saidLeftOut(box, leftOut),
+      manifest, audience, records, task: records.find((r) => r.id === manifest.task) as Task, tasks: (manifest.tasks?.map((t) => t.id) ?? [manifest.task]).map((id) => records.find((r) => r.id === id) as Task), files, notes, sent: sentOf(data), leftOut: saidLeftOut(box, leftOut),
       read(f) {
         try {
           return fileIn(box, f);

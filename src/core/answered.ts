@@ -10,7 +10,7 @@
 
 import type { AppClient, PersonAnswer, Session, Task } from "./model.ts";
 import { clipText } from "./text.ts";
-import { isTheHanded } from "./smalltree.ts";
+import { answersCame } from "./smalltree.ts";
 import type { Tree } from "./tree.ts";
 
 /** The most characters of the answer the queue's label carries (whole characters as people see them). */
@@ -64,7 +64,7 @@ export function answeredOf(tree: Tree, t: Task, starts?: SessionStarts): Answere
   const a = lastWords(t);
   if (!a) return undefined;
   // it came with the task handed over: the sender's, never the word of the person here (spec 201)
-  if (isTheHanded(tree, t) && t.answers!.length <= (tree.config.handover!.answers ?? 0)) return undefined;
+  if (t.answers!.length <= answersCame(tree, t.id)) return undefined;
   if (takenSince(t, a.at, starts ?? sessionStarts(tree))) return undefined;
   const { text, cut } = clipText((a.whole ?? a.answer ?? "").normalize("NFC"), ANSWERED_TEXT_MAX);
   return {

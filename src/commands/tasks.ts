@@ -85,7 +85,7 @@ import { BOOKS_MIN_TASKS, bookOfTask, bookRows, booksOfTask, liveBook, minTasksO
 import { parseTaskKind, TASK_KINDS, taskKind } from "../core/taskkind.ts";
 import { CENSUS_PREFIX, censusHeld, censusProposal } from "../core/census.ts";
 import { houseHidden } from "../core/houses.ts";
-import { isTheHanded } from "../core/smalltree.ts";
+import { answersCame, isTheHanded } from "../core/smalltree.ts";
 import { houseDoneLacks, houseTaskDone } from "../core/houseauto.ts";
 import { familyCheckLacks, forFamilyCheck } from "../core/housefamily.ts";
 import { closeCoverage, coverageLine } from "../core/coverage.ts";
@@ -447,7 +447,7 @@ function taskDetail(tree: Tree, t: Task): string {
   const own = t.state === "waiting" ? ownWaitNow(tree, t) : undefined;
   const handed = handedTo(t);
   // the answers that came with the task handed over: the sender's, never the person's here
-  const came = isTheHanded(tree, t) ? (tree.config.handover!.answers ?? 0) : 0;
+  const came = answersCame(tree, t.id);
   const waitingOn = own?.on ?? t.waitingOn;
   const where = t.where.map((w) => {
     const b = /^B\d{4,}$/.test(w) ? tree.get<RecordSet>(w) : undefined;

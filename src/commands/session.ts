@@ -103,7 +103,7 @@ import { closeCoverage, coverageLine } from "../core/coverage.ts";
 import { fromDevice } from "../core/deviceagent.ts";
 import { idOrder } from "../core/idorder.ts";
 import { assertNotHanded } from "../core/handover.ts";
-import { isSmall, refuseInSmall } from "../core/smalltree.ts";
+import { handedName, isSmall, refuseInSmall } from "../core/smalltree.ts";
 import { sessionFindingLines, sessionFindings } from "../core/sessioncheck.ts";
 
 function written(tree: Tree): string {
@@ -502,7 +502,7 @@ register(
           newTasks.length ? `${counted(newTasks.length, "new task")} from the research frontier` : undefined,
           isSmall(tree) ? undefined : offMap(tree),
           // its result leaves this computer by the person alone
-          isSmall(tree) && !tree.dryRun ? `the result of ${tree.config.handover!.task} goes back once the user writes it (strom task return, theirs): say so, with what came of it` : undefined,
+          isSmall(tree) && !tree.dryRun ? `the result of ${handedName(tree.config.handover!)} goes back once the user writes it (strom task return, theirs): say so, with what came of it` : undefined,
           // In a conversation, the next task is best begun in a fresh context: all of this one is in strom.
           !s.runner && ctx.env.STROM_NONINTERACTIVE !== "1" ? freshContext(ctx, tree, s) : undefined,
         ),
@@ -611,7 +611,7 @@ register(
         return { text, data: { created: ids } };
       }
       if (isSmall(tree))
-        return { text: `no tasks are proposed here: the small research of a task handed over (${tree.config.handover!.task}) — what is to be looked into as well: strom task add …`, data: { frontier: [], stories: [] } };
+        return { text: `no tasks are proposed here: the small research of a task handed over (${handedName(tree.config.handover!)}) — what is to be looked into as well: strom task add …`, data: { frontier: [], stories: [] } };
       const items = frontier(tree, r);
       const stories = ctx.settings.stories(tree.config).on ? storyProposals(tree, r) : [];
       const storyLine = stories.length ? `\nstories to write: ${stories.length} (${stories.map((p) => p.subject[0]).join(" ")}) → strom frontier --apply` : undefined;
