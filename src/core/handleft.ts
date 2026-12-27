@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { resultSessions, standingOf, type Standing } from "./acceptundo.ts";
-import { wholeHandover } from "./handover.ts";
+import { takenResults, wholeHandover } from "./handover.ts";
 import { yearLabel } from "./gdate.ts";
 import { FILE_SHA, handInFile, keepHandIn } from "./handin.ts";
 import type { Event, Hypothesis, ResultWritten, Session, Task } from "./model.ts";
@@ -14,7 +14,9 @@ import { birthEvent, deathEvent, displayName } from "./people.ts";
 import { idOrder } from "./idorder.ts";
 import { nowOf } from "./taskplan.ts";
 import { clipText } from "./text.ts";
-import type { Op, Tree } from "./tree.ts";
+import { Tree, type Op } from "./tree.ts";
+import type { Env } from "./paths.ts";
+import { keptNames, reviewOf, reviewsDir, type ReviewKept } from "./resultreview.ts";
 
 const KEEP_LEFT_MS = 180 * 24 * 3_600_000;
 const NAME_MAX = 120;
@@ -102,6 +104,8 @@ export interface AcceptLogged {
   by: "human";
   /** How much this change wrote (one result may be taken in at several goes). */
   written?: ResultWritten;
+  /** Of what an agent proposed (core/resultreview.ts), how much the person went by in this change and how much otherwise. */
+  review?: { agent: number; human: number };
   /** How much of the result nobody decided yet, now. */
   left: number;
   /** The last one taken in that stands: its undo is offered here. */
@@ -126,7 +130,7 @@ export function acceptOf(tree: Tree, ops: readonly Op[]): AcceptLogged | undefin
     const s = { handover, result };
     const undo = standingOf(tree, task)?.result === result && resultSessions(tree, s).at(-1)?.id === session!.id;
     return {
-      result: result.id, n: result.seq, from: fromSaid(s), tasks: from.tasks ?? [task.id], by: "human", ...(from.written ? { written: from.written } : {}),
+      result: result.id, n: result.seq, from: fromSaid(s), tasks: from.tasks ?? [task.id], by: "human", ...(from.written ? { written: from.written } : {}), ...(from.review ? { review: from.review } : {}),
       left: result.undone ? 0 : (result.waits?.length ?? 0), ...(undo ? { undo: true as const } : {}), ...(result.undone ? { undone: true as const } : {}),
     };
   }
@@ -135,6 +139,39 @@ export function acceptOf(tree: Tree, ops: readonly Op[]): AcceptLogged | undefin
 
 /** Its file as it lies there; only looked at (asked about, one stays another day: core/handin.ts putAside). */
 export const liesThere = (shared: string, sha: string): boolean => !!fs.lstatSync(path.resolve(handInFile(shared, sha)), { throwIfNoEntry: false })?.isFile();
+
+/** The look at a result of a task handed over, as the tasks that wait for it say it (`waiting[].handed.review`). */
+export interface HandedReview {
+  file: string;
+  result: string;
+  state: string;
+  auto: boolean;
+  done: number;
+  total: number;
+}
+
+let shown: { root: string; sig: string; of: Map<string, HandedReview> } | undefined;
+
+/**
+ * How the agent's looks stand, by the hand-over: the one at work, else the one of the last result that is not taken in,
+ * while its file lies there. Asked at every /status: read again only when something of them moved (`head`: the research's).
+ */
+export function handedReviews(root: string, env: Env, shared: () => string, head: () => string): ReadonlyMap<string, HandedReview> {
+  const names = keptNames(root);
+  const none = new Map<string, HandedReview>();
+  if (!names.length) return none;
+  const sig = [head(), ...names.map((n) => `${n} ${fs.statSync(path.join(reviewsDir(root), `${n}.json`), { throwIfNoEntry: false })?.mtimeMs}`)].join("\n");
+  const at = shared();
+  if (shown?.root === root && shown.sig === sig && [...shown.of.values()].every((r) => r.state !== "running" && liesThere(at, r.file))) return shown.of;
+  const tree = Tree.open(root, env);
+  const takenIn = (r: ReviewKept): boolean => !!tree.get<Task>(r.tasks[0] ?? "")?.handovers?.some((h) => h.id === r.handover && takenResults(h).some((y) => y.id === r.result));
+  const all = names.flatMap((n) => reviewOf(tree, n) ?? []).filter((r) => r.state === "running" || (liesThere(at, r.file) && !takenIn(r)));
+  const last = (r: ReviewKept): number[] => [r.state === "running" ? 1 : 0, r.seq, r.started];
+  all.sort((a, b) => last(a).map((x, i) => x - last(b)[i]!).find((d) => d) ?? 0);
+  const of = new Map(all.map((r) => [r.handover, { file: r.file, result: r.result, state: r.state, auto: r.auto, done: r.done, total: r.total }]));
+  shown = { root, sig, of };
+  return of;
+}
 
 /** The files of this research's results that stay, and those that need not any more: as a result is taken in or undone, and once an hour. */
 export function keepLeft(tree: Tree, shared: string): void {

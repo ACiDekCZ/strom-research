@@ -5,7 +5,8 @@
 //   do    a task handed over: taken back, that undone, its reminder put off; a result's taking in undone;
 //         what a strom ended by force left, settled
 //   make  the file and the hand-over, the file of a result, a task somebody sent opened as a research, a result taken in — in a strom of
-//         its own (detached: the bridge may end), a job core/handjobs.ts keeps
+//         its own (detached: the bridge may end), a job core/handjobs.ts keeps; the agent's look at a result (review)
+//         goes on the same way, how it stands kept by core/resultreview.ts
 //
 // What writes needs a ticket of the bridge (core/handkept.ts): one request the paired app sealed with the key only the
 // person's confirmation gave it. The variables that say "for the app" are anybody's to set; the ticket is not. Never
@@ -43,6 +44,7 @@ import { syncAgentFiles } from "../agents/files.ts";
 import { finishAccept } from "../core/taskaccept.ts";
 import { lookPlan, lookScan, planMore, planPage } from "./acceptapp.ts";
 import { acceptAside, resultSaid, undoResult, type AcceptAsk } from "./resultapp.ts";
+import { lookJudged, reviewAside } from "./resultreview.ts";
 import { ensureShared } from "./setup.ts";
 
 const PERSON = "Handing a task over and taking it back is the user's own decision, never an agent's";
@@ -71,8 +73,8 @@ register({
   description: "The preview of a hand-over, the texts that go, a file somebody sent and the preview of a result, for the Strom app;\n" +
     "it writes nothing. In the terminal: strom task hand, strom task return --dry-run.",
   args: [
-    { name: "what", description: "preview | texts | unread | file | plan | plan-new | scan | result | return", required: true },
-    { name: "task", description: "task ID; file, plan, plan-new, scan: the SHA-256 of a file put aside; result: its number; return: task IDs with commas, none for the one there is", required: false },
+    { name: "what", description: "preview | texts | unread | file | plan | plan-new | scan | review | result | return", required: true },
+    { name: "task", description: "task ID; file, plan, plan-new, scan, review: the SHA-256 of a file put aside; result: its number; return: task IDs with commas, none for the one there is", required: false },
   ],
   options: [
     { name: "several", type: "boolean", description: "task IDs with commas, or a line's (G…): said task by task" },
@@ -100,16 +102,17 @@ register({
       const plan = lookPlan(tree, known, sharedOf(ctx), file);
       return { text: "", data: args[0] === "plan" ? planPage(plan) : planMore(plan, String(opts.base ?? ""), Number(opts.from ?? 0)) };
     }
+    if (args[0] === "review") return { text: "", data: lookJudged(tree, knownOf(ctx), sharedOf(ctx), args[1] ?? "") };
     if (args[0] === "return") return { text: "", data: returnPreview(tree, ids(args[1] === undefined ? [] : [args[1]]), sharedOf(ctx)) };
     if (args[0] === "result") return { text: "", data: resultSaid(tree, args[1] ?? "") };
-    if (args[1] === undefined) throw new UsageError("strom handover look preview|texts|unread|file|plan|plan-new|scan|result <task>", { code: "handover.body" });
+    if (args[1] === undefined) throw new UsageError("strom handover look preview|texts|unread|file|plan|plan-new|scan|review|result <task>", { code: "handover.body" });
     const a: HandAsk = {
       ...(opts.several ? { tasks: severalOf(tree, args[1]), several: true as const } : { tasks: [normId(args[1], "task")] }), to: opts.to === "computer" ? "computer" : "person",
       with: ids(opts.with), without: ids(opts.without), drop: ids(opts.drop), ...(opts.again === undefined ? {} : { again: String(opts.again) }),
     };
     if (args[0] === "texts") return { text: "", data: { texts: texts(tree, ctx.env, a, sharedOf(ctx)) } };
     if (args[0] === "unread") return { text: "", data: { unread: texts(tree, ctx.env, a, sharedOf(ctx)).filter((t) => !t.read).length } };
-    if (args[0] !== "preview") throw new UsageError("strom handover look preview|texts|unread|file|plan|plan-new|scan|result <task>", { code: "handover.body" });
+    if (args[0] !== "preview") throw new UsageError("strom handover look preview|texts|unread|file|plan|plan-new|scan|review|result <task>", { code: "handover.body" });
     return { text: "", data: preview(tree, ctx.env, a, sharedOf(ctx)) };
   },
 });
@@ -226,7 +229,7 @@ function standAt(env: Env, phase: string): void {
 /** Everything that would be written, whatever it is made of: the same again, nothing changed meanwhile. */
 const printOf = (p: TaskPack): string => crypto.createHash("sha256").update(JSON.stringify([p.records, p.notes, p.cut.files.map((f) => [f.id, f.sha])])).digest("hex");
 
-const MAKES = ["hand", "again", "return", "open", "accept"];
+const MAKES = ["hand", "again", "return", "open", "accept", "review"];
 
 const make: CommandDef = {
   path: ["handover", "make"],
@@ -240,14 +243,16 @@ const make: CommandDef = {
   description:
     "Only the Strom app paired on this computer, through its bridge, once for each request. In the terminal:\n" +
     "strom task hand <task> --to <name> --yes, strom task return, strom unpack <file.zip>, strom task accept <file.zip>.",
-  args: [{ name: "act", description: "hand | again | return | open | accept", required: true }],
+  args: [{ name: "act", description: "hand | again | return | open | accept | review", required: true }],
   examples: ["strom handover make hand"],
   async run(ctx, { args }) {
     appOnly(ctx);
     const act = args[0]!;
-    if (!MAKES.includes(act)) throw new UsageError("strom handover make hand|again|return|open|accept", { code: "handover.body" });
+    if (!MAKES.includes(act)) throw new UsageError("strom handover make hand|again|return|open|accept|review", { code: "handover.body" });
     const tree = ctx.tree();
     const asked = takeTicket(tree, ctx.env, act);
+    // (no job: how it stands is in what it keeps, core/resultreview.ts — it writes nothing into the research)
+    if (act === "review") return { text: "", data: await reviewAside(ctx, tree, knownOf(ctx), sharedOf(ctx), asked as { file: string; base: string; items?: string[] }) };
     if (act === "accept") return accepting(ctx, tree, asked as unknown as AcceptRequest);
     const work = act === "open" ? opening(ctx, tree, asked as unknown as OpenRequest) : act === "return" ? returning(ctx, tree, asked as unknown as ReturnRequest) : handing(ctx, tree, asked as unknown as HandRequest);
     const job = work.job;

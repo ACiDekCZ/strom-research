@@ -2,7 +2,8 @@
 // file off and putting one aside are plain requests of the bridge. What hands a task over, takes it back or shows a file
 // is the person's: only a request the app paired on this computer sealed (POST <token>/device/x, core/live-here.ts) gets
 // here (`act`); the same asked plainly is refused, whoever says it — the address and an Origin are what any program on
-// this computer may say.
+// this computer may say. The agent's look at a result (spec 201 U18) is started and stopped plainly: it only proposes, and
+// nothing it proposes is written but by a sealed `accept`.
 //
 // Nothing here writes into the research. A strom of its own does (commands/handoverapp.ts), with a ticket for this one
 // request (core/handkept.ts); the one that makes a file goes on when the bridge ends.
@@ -14,7 +15,7 @@ import path from "node:path";
 import { ui } from "../cli/ui.ts";
 import { revealFile } from "./chromium.ts";
 import type { DecideAnswer } from "./decide.ts";
-import { EXIT, isDiskFull } from "./errors.ts";
+import { EXIT, isDiskFull, StromError } from "./errors.ts";
 import { FROM_NAME_MAX } from "./handfile.ts";
 import { cameAs, FILE_SHA, putAside, putFile } from "./handin.ts";
 import { mimeOfForeign } from "./media.ts";
@@ -23,6 +24,7 @@ import { answeredBefore, askedWhat, forgetOld, handoverDir, issueTicket, keepAns
 import { HAND_TASKS_MAX, taskOfHandover } from "./handover.ts";
 import type { Env } from "./paths.ts";
 import { committed, errorText, forApp, refusal } from "./receive.ts";
+import { keptNames, reviewAtWork, reviewBefore, reviewOf, reviewSaid, reviewState, stopReview, type Judged } from "./resultreview.ts";
 import { stromLauncher } from "./self.ts";
 import { settleFound } from "./taskfound.ts";
 import { LEFT_MAX } from "./taskresult.ts";
@@ -66,6 +68,10 @@ const MADE: Record<string, [done: string, not: string]> = {
 const BEGIN_MS = 60_000;
 /** A result is taken in at once, most of the time: the app waits so long for it, then follows the job. */
 const QUICK_MS = 2000;
+/** How long a look at a result has to begin before it is said to be on its way (the app waits 15 s for an answer). */
+const QUEUED_MS = 10_000;
+/** How long what a look at work is of is not read again: the app asks how it stands every two seconds. */
+const JUDGED_MS = 30_000;
 
 const ASK = /^[\w-]{8,64}$/;
 const TASK = /^T\d{4,9}$/;
@@ -81,6 +87,8 @@ const LIST_MAX = 2000;
 /** An item of a plan, by the key that stays (commands/acceptapp.ts). */
 const ITEM = /^[0-9a-f]{12}$/;
 const ITEMS_MAX = 5000;
+/** Items of a plan, each once. */
+const itemsOf = (v: unknown): string[] | undefined => (Array.isArray(v) && v.length <= ITEMS_MAX && v.every((x) => typeof x === "string" && ITEM.test(x)) ? [...new Set(v as string[])] : undefined);
 const SAME = new Set(["same", "other", "later"]);
 
 const isObj = (v: unknown): v is Json => !!v && typeof v === "object" && !Array.isArray(v);
@@ -96,9 +104,10 @@ function statusOf(code: string): number {
   if (code === "handover.person" || code === "handover.locked") return 403;
   if (code === "task.none" || code === "handover.none" || code === "handover.file-gone" || code === "handover.no-scan") return 404;
   if (code === "handover.too-big" || code === "task.return-big") return 413;
+  if (code === "review.none") return 404;
   if (code === "disk.full") return 507;
   if (code === "handover.body" || code === "handover.broken" || code === "handover.over" || code === "handover.app") return 400;
-  return /^(?:task|handover|archive|agent|result)(?:\.|$)/.test(code) ? 409 : 400;
+  return /^(?:task|handover|archive|agent|result|review)(?:\.|$)/.test(code) ? 409 : 400;
 }
 
 /** How the terminal does it. */
@@ -213,15 +222,30 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
       if (status !== 200) b.note(`a result taken in that ended on the way was not settled: ${String((said as Json).code)}`);
     }));
 
-  /** The strom that makes a file: its answer is that it makes it, or why it does not; it goes on whatever becomes of the bridge. */
+  /** A strom that goes on whatever becomes of the bridge; `ended`: what it said, or that it did not start. */
+  const detached = (t: Keyed, act: string, request: Json, name: string, ended: (r: Pick<StromResult, "code" | "stdout" | "stderr"> | Error) => void): ChildProcess => {
+    const dir = path.join(handoverDir(b.root), "out");
+    fs.mkdirSync(dir, { recursive: true });
+    const [out, err] = [path.join(dir, `${name}.json`), path.join(dir, `${name}.err`)];
+    const fds = [fs.openSync(out, "w"), fs.openSync(err, "w")] as const;
+    const { command, args } = stromLauncher();
+    const child = spawn(command, [...args, "handover", "make", act, "--json"], {
+      cwd: b.root, env: { ...forApp(b.env, b.root), [TICKET_ENV]: issueTicket(t, act, request) }, stdio: ["ignore", ...fds], detached: true, windowsHide: true,
+    });
+    fds.forEach((fd) => fs.closeSync(fd));
+    child.on("error", ended);
+    child.on("exit", (code) => {
+      const said = { code, stdout: fs.readFileSync(out, "utf8"), stderr: fs.readFileSync(err, "utf8") };
+      [out, err].forEach((f) => fs.rmSync(f, { force: true }));
+      ended(said);
+    });
+    child.unref();
+    return child;
+  };
+
+  /** The strom that makes a file: its answer is that it makes it, or why it does not. */
   const makeIt = (t: Keyed, act: string, request: Json & { job: string }) =>
     new Promise<DecideAnswer>((resolve) => {
-      const dir = path.join(handoverDir(b.root), "out");
-      fs.mkdirSync(dir, { recursive: true });
-      const out = path.join(dir, `${request.job}.json`);
-      const err = path.join(dir, `${request.job}.err`);
-      const fds = [fs.openSync(out, "w"), fs.openSync(err, "w")] as const;
-      const { command, args } = stromLauncher();
       let answered = false;
       const answer = (a: DecideAnswer) => {
         if (answered) return;
@@ -229,11 +253,15 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
         clearInterval(looking);
         resolve(a);
       };
-      const text = (f: string) => fs.readFileSync(f, "utf8");
-      const child = spawn(command, [...args, "handover", "make", act, "--json"], {
-        cwd: b.root, env: { ...forApp(b.env, b.root), [TICKET_ENV]: issueTicket(t, act, request) }, stdio: ["ignore", ...fds], detached: true, windowsHide: true,
+      const child = detached(t, act, request, request.job, (said) => {
+        if (said instanceof Error) return answer([500, refusal(errorText(said), "handover.failed")]);
+        const j = readJob(t, request.job);
+        const [done, not] = MADE[act]!;
+        b.note(j ? `${j.id} (${j.tasks.join(", ")} ${done} by the Strom app): ${j.state}${j.code ? ` — ${j.code}` : ""}` : `${not} by the Strom app: ${String(refusalFrom(said)[1].code)}`);
+        const data = act === "accept" && said.code === 0 ? jsonOf(said.stdout) : undefined;
+        if (data) return answer([200, { ...data, head: b.head() }]);
+        answer(j && act !== "accept" ? [202, { job: j.id }] : refusalFrom(said));
       });
-      fds.forEach((fd) => fs.closeSync(fd));
       const from = Date.now();
       // (for tests alone: how long, whatever else the computer does)
       const quick = Number(b.env.STROM_TEST_HANDOVER_QUICK ?? QUICK_MS);
@@ -241,19 +269,92 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
         if ((act !== "accept" || Date.now() - from > quick) && readJob(t, request.job)) answer([202, { job: request.job }]);
         else if (Date.now() - from > BEGIN_MS) child.kill(), answer([503, { ...refusal("the research did not come free in time", "research.busy"), retry: 5 }, { "Retry-After": "5" }]);
       }, 40);
-      child.on("error", (e) => answer([500, refusal(errorText(e), "handover.failed")]));
-      child.on("exit", (code) => {
-        const said = { code, stdout: text(out), stderr: text(err) };
-        [out, err].forEach((f) => fs.rmSync(f, { force: true }));
-        const j = readJob(t, request.job);
-        const [done, not] = MADE[act]!;
-        b.note(j ? `${j.id} (${j.tasks.join(", ")} ${done} by the Strom app): ${j.state}${j.code ? ` — ${j.code}` : ""}` : `${not} by the Strom app: ${String(refusalFrom(said)[1].code)}`);
-        const data = act === "accept" && code === 0 ? jsonOf(said.stdout) : undefined;
-        if (data) return answer([200, { ...data, head: b.head() }]);
-        answer(j && act !== "accept" ? [202, { job: j.id }] : refusalFrom(said));
-      });
-      child.unref();
     });
+
+  // ------------------------------------------------------------------------------------- the agent's look at a result
+
+  /** The looks on their way: asked for, their strom not at work yet; `begun` once it is, or why it will not be. */
+  const starting = new Map<string, Promise<DecideAnswer>>();
+  /** A look that was on its way when the app was answered, and did not begin after all. */
+  const fell = new Map<string, { at: number; code: string }>();
+  /** What a look at work is of, as it was read last. */
+  let judged: { sha: string; head: string; at: number; of: Aside } | undefined;
+  interface Aside { handover: string; seq: number; items: Judged[] }
+
+  const QUEUED = { state: "queued", auto: false, done: 0, total: 0 };
+
+  /** Start the look; one at the same file already at work is that one, whatever it is of. */
+  const startReview = async (sha: string, request: Json): Promise<DecideAnswer> => {
+    const t = tree();
+    if (!t.key) return [409, refusal("the research has no seal key on this computer: nothing of it is handed over from here", "handover.no-key")];
+    let begun = starting.get(sha);
+    if (!begun) {
+      const now = reviewAtWork(t);
+      if (now?.file === sha) return [202, reviewState(t, sha)];
+      const other = now?.file ?? [...starting.keys()][0];
+      if (other) return [409, refusal("the agent is looking at another result of this research", "review.running", { file: other })];
+      fell.delete(sha);
+      begun = beginReview(t, sha, request).finally(() => starting.delete(sha));
+      starting.set(sha, begun);
+      void begun.then(([status, said]) => status === 202 || fell.set(sha, { at: Date.now(), code: String((said as Json).code) }));
+    }
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<DecideAnswer>((resolve) => (timer = setTimeout(() => resolve([202, QUEUED]), Number(b.env.STROM_TEST_REVIEW_QUEUED ?? QUEUED_MS))));
+    const got = await Promise.race([begun, late]);
+    clearTimeout(timer);
+    // (said now: it is no news later)
+    if (got[0] !== 202) fell.delete(sha);
+    return got;
+  };
+
+  const beginReview = (t: Keyed, sha: string, request: Json) =>
+    new Promise<DecideAnswer>((resolve) => {
+      const from = Date.now();
+      const begun = (): boolean => (reviewOf(t, sha)?.started ?? 0) >= from;
+      const looking = setInterval(() => begun() && over([202, reviewState(t, sha)]), 40);
+      const over = (a: DecideAnswer) => (clearInterval(looking), resolve(a));
+      const failed = (e: unknown): DecideAnswer => [500, refusal(errorText(e), "handover.failed")];
+      try {
+        detached(t, "review", request, `review-${sha.slice(0, 16)}-${from}`, (said) => {
+          const r = begun() ? reviewState(t, sha) : undefined;
+          const no = r ? undefined : said instanceof Error ? failed(said) : refusalFrom(said);
+          b.note(r ? `a result looked at by the agent: ${r.state}, ${r.done}/${r.total}${r.code ? ` — ${r.code}` : ""}` : `a result was not looked at: ${String((no![1] as Json).code)}`);
+          over(no ?? [202, r!]);
+        });
+      } catch (e) {
+        over(failed(e));
+      }
+    });
+
+  /** How the look stands and what it proposes over the plan as it is now. */
+  const reviewNow = (sha: string, res: http.ServerResponse, done: (a: DecideAnswer) => void) => {
+    const t = tree();
+    if (starting.has(sha)) return done([200, { ...QUEUED, proposals: [], skipped: [] }]);
+    const no = fell.get(sha);
+    if (no && !((reviewOf(t, sha)?.started ?? 0) > no.at)) return done([200, { ...QUEUED, state: "failed", proposals: [], skipped: [], code: "review.failed", params: { reason: no.code } }]);
+    // (none was ever looked at: nothing is read)
+    if (!keptNames(b.root).length) return done([200, { ...reviewSaid(undefined, []) }]);
+    const say = (of: Aside) => done([200, { ...reviewSaid(reviewOf(t, sha), of.items, reviewBefore(t, sha, of.handover, of.seq)) }]);
+    const head = b.head();
+    if (judged?.sha === sha && judged.head === head && Date.now() - judged.at < JUDGED_MS && reviewOf(t, sha)?.state === "running") return say(judged.of);
+    const busy = busyNow();
+    if (busy) return done(busy);
+    look(["review", sha], res, (a) => {
+      if (a[0] !== 200) return done(a);
+      judged = { sha, head, at: Date.now(), of: a[1] as unknown as Aside };
+      say(judged.of);
+    });
+  };
+
+  const stopNow = async (sha: string): Promise<DecideAnswer> => {
+    // (one on its way is stopped once it is there to be)
+    await starting.get(sha);
+    try {
+      return [200, await stopReview(tree(), sha)];
+    } catch (e) {
+      return e instanceof StromError && e.code === "review.none" ? [404, refusal(e.message, e.code)] : [500, refusal(errorText(e), "handover.failed")];
+    }
+  };
 
   // ------------------------------------------------------------------------------------------------- the person's
 
@@ -293,14 +394,18 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
 
   /** The request of `accept`: the plan the person saw and what they said of its items, or a result of their own computer. */
   const acceptBody = (body: Json): Json | DecideAnswer => {
-    const { file, own, base, take, same } = body;
+    const { file, own, base, take, same, skip, review } = body;
     if (typeof file !== "string" || !FILE_SHA.test(file)) return bad('"file": the SHA-256 of the file put aside', "file");
     if (own !== undefined && typeof own !== "boolean") return bad('"own": true or false', "own");
-    if (own) return take === undefined && same === undefined ? { file, own } : bad('"own": without "take" and "same", nobody was asked', "own");
+    if (own) return [take, same, skip, review].every((x) => x === undefined) ? { file, own } : bad('"own": without "take", "same", "skip" and "review", nobody was asked', "own");
     if (typeof base !== "string" || !PLAN.test(base)) return bad('"base": the one of the plan', "base");
-    if (!Array.isArray(take) || take.length > ITEMS_MAX || !take.every((x) => typeof x === "string" && ITEM.test(x))) return bad('"take": the keys of the changes taken', "take");
+    const taken = itemsOf(take);
+    if (!taken) return bad('"take": the keys of the changes taken', "take");
     if (same !== undefined && (!isObj(same) || !Object.entries(same).every(([k, v]) => ITEM.test(k) && SAME.has(String(v))))) return bad('"same": {"<key>": "same" | "other" | "later"}', "same");
-    return { file, base, take: [...new Set(take as string[])], ...(same === undefined ? {} : { same }) };
+    const out = skip === undefined ? [] : itemsOf(skip);
+    if (!out) return bad('"skip": the keys of the new details left out', "skip");
+    if (review !== undefined && typeof review !== "boolean") return bad('"review": true or false', "review");
+    return { file, base, take: taken, ...(same === undefined ? {} : { same }), ...(out.length ? { skip: out } : {}), ...(review ? { review } : {}) };
   };
 
   /** The answers being made, by their `ask`: the same one asked again meanwhile waits for the same answer. */
@@ -505,12 +610,37 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
       else look(["scan", act, "--scan", tail!], res, (a) => (a[0] === 200 ? sendScan(res, a[1] as Json, tail!) : send(res, a)));
       return true;
     }
+    // the agent's look at a result: how it stands, what it proposes
+    if (get && sub === "files" && act && rest === "review" && !tail) {
+      if (!FILE_SHA.test(act)) return say(bad("files/<sha256>", "file"));
+      const held = closedNow() ?? (putAside(b.shared(), act) ? undefined : fileGone);
+      if (held) return say(held);
+      req.resume();
+      reviewNow(act, res, (a) => send(res, a));
+      return true;
+    }
     if (req.method !== "POST" && req.method !== "PUT") return false;
     if (!origin) return say([403, refusal("only the Strom app may write here", "app.only")]);
     if (req.method === "POST" && sub === "texts-read" && !act) {
       const held = closedNow() ?? busyNow();
       if (held) return say(held);
       textsRead(req, res);
+      return true;
+    }
+    if (req.method === "POST" && sub === "files" && act && rest === "review" && (!tail || (tail === "stop" && !past))) {
+      if (!FILE_SHA.test(act)) return say(bad("files/<sha256>", "file"));
+      const shut = closedNow();
+      if (shut) return say(shut);
+      if (tail) return req.resume(), void stopNow(act).then((a) => send(res, a)), true;
+      readJson(req, HAND_BODY_MAX, (body) => {
+        const { base, items } = body ?? {};
+        const keys = itemsOf(items ?? []);
+        if (typeof base !== "string" || !PLAN.test(base)) return send(res, bad('"base": the one of the plan', "base"));
+        if (!keys || (items !== undefined && !keys.length)) return send(res, bad('"items": the keys of the items looked at again', "items"));
+        const held = putAside(b.shared(), act) ? busyNow() : fileGone;
+        if (held) return send(res, held);
+        startReview(act, { file: act, base, ...(items === undefined ? {} : { items: keys }) }).then((a) => send(res, a), (e: unknown) => send(res, [500, refusal(errorText(e), "handover.failed")]));
+      });
       return true;
     }
     if (req.method === "PUT" && sub === "files" && act && !rest) {

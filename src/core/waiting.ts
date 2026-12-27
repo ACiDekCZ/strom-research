@@ -39,6 +39,7 @@ import { aboutPeople, hypothesisPeople, scopes, type Scope } from "./directions.
 import { agentMoves, moveCommand, moveOffers, pickableInApp, type AgentMove, type MoveOffer } from "./hypolinks.ts";
 import { offLineView, waitStanding, type BranchView } from "./offline.ts";
 import { conflictTitle, displayName } from "./people.ts";
+import { isArchive } from "./mode.ts";
 import { claimsForApp, conflictForApp, conflictsToDecide } from "./conflicts.ts";
 import { phrase } from "./phrases.ts";
 import { actsAsArchive } from "./state.ts";
@@ -1066,6 +1067,8 @@ export function importWaiting(tree: Tree, id: string): Waiting | undefined {
  * not decide the terminal's alone), with conflictsApp those a Strom app decides, with what it needs of each.
  */
 function conflictItems(tree: Tree, o: Pick<WaitingOptions, "conflicts" | "conflictsApp" | "claimsApp">): Unordered[] {
+  // what an agent proposed of it (core/taskdecide.ts): an archive says nothing of any
+  const proposed = !isArchive(tree);
   const out: Unordered[] = [];
   for (const c of conflictsToDecide(tree)) {
     const app = o.conflictsApp ? (conflictForApp(tree, c) ?? (o.claimsApp ? claimsForApp(tree, c) : undefined)) : undefined;
@@ -1073,7 +1076,7 @@ function conflictItems(tree: Tree, o: Pick<WaitingOptions, "conflicts" | "confli
     out.push({
       conflict: c,
       ...(app ? {} : { terminalOnly: true as const }),
-      item: { id: c.id, what: conflictTitle(tree, c), on: "", at: c.created, kind: "conflict", section: "decide", group: { key: "conflicts", name: phrase(tree.lang, "wait.group.conflicts"), kind: "other" }, phase: "todo", actions: [], ...app },
+      item: { id: c.id, what: conflictTitle(tree, c), on: "", at: c.created, kind: "conflict", section: "decide", group: { key: "conflicts", name: phrase(tree.lang, "wait.group.conflicts"), kind: "other" }, phase: "todo", actions: [], ...app, ...(proposed && c.weighed ? { proposal: c.weighed } : {}) },
     });
   }
   return out;

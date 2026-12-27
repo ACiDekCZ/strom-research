@@ -140,7 +140,7 @@ test("strom demo: the sample apart from the person's own trees and settings, mar
   const shown = status(sample, demoEnv({ ...process.env, ...w.env } as Record<string, string>)) as Shown;
   assert.equal(shown.tree.demo, true);
   assert.equal(shown.tree.state, "research");
-  for (const f of ["work.link", "run.tasks", "work.tasks", "run.lines", "material.sort", "house.request", "waiting.retry", "verify.bulk", "verify.tryFirst", "task.handover", "task.handover.many", "archives.app", "archives.device"]) assert.ok(!shown.features.includes(f), `${f} not said for the sample`);
+  for (const f of ["work.link", "run.tasks", "work.tasks", "run.lines", "material.sort", "house.request", "waiting.retry", "verify.bulk", "verify.tryFirst", "task.handover", "task.handover.many", "task.handover.review", "archives.app", "archives.device"]) assert.ok(!shown.features.includes(f), `${f} not said for the sample`);
   assert.equal(shown.work, undefined);
   assert.equal(shown.agent, undefined);
   // what waits stays to look through and answer, with no chat with the agent and no return to it (an app that knows

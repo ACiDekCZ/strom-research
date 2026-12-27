@@ -713,7 +713,7 @@ class Taker implements Desk {
     const said = plan.again ? "" : wordsHere(summary, this.t);
     return {
       id, type: "session", state: "closed", task: parts?.[0]!.id ?? task.id, strom: VERSION, started: this.at, ended: this.at,
-      from: { name: handover.to, handover: handover.id, seq: plan.result.seq, ...(this.wrote ? { written: this.wrote } : {}), ...(parts ? { tasks: parts.map((t) => t.id) } : {}) },
+      from: { name: handover.to, handover: handover.id, seq: plan.result.seq, ...(this.wrote ? { written: this.wrote } : {}), ...(this.d.review ? { review: this.d.review } : {}), ...(parts ? { tasks: parts.map((t) => t.id) } : {}) },
       ...(said ? { summary: cut(said, 2000) } : {}), notes: [], created: this.at, updated: this.at,
     };
   }

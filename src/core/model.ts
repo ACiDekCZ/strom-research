@@ -2286,10 +2286,10 @@ export interface Session extends BaseRecord {
   /**
    * No agent worked in it: it took in the result `seq` of the hand-over `handover`, done by `name` elsewhere
    * (core/taskaccept.ts) — its words are somebody else's; `written`: how much of it this one wrote,
-   * `tasks`: of several handed over in one file those it wrote of (`task`: the first of them). Optional: an older
+   * `review`: of what an agent proposed, how much of this one went by it and how much otherwise, `tasks`: of several handed over in one file those it wrote of (`task`: the first of them). Optional: an older
    * strom keeps it and sees a closed session.
    */
-  from?: { name: string; handover: string; seq: number; written?: ResultWritten; tasks?: string[] };
+  from?: { name: string; handover: string; seq: number; written?: ResultWritten; review?: { agent: number; human: number }; tasks?: string[] };
   /** Closed by strom, not by its agent: stopped by the user, its run or conversation gone, the agent quit. */
   endedBy?: "user" | "run" | "chat" | "agent";
   started: string;

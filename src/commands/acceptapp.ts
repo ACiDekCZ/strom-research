@@ -323,15 +323,20 @@ export function resultAside(known: KnownTree[], shared: string, sha: string): As
   }
 }
 
-/** The plan of a file put aside. */
-export function lookPlan(tree: Tree, known: KnownTree[], shared: string, sha: string): AppPlan {
-  const aside = resultAside(known, shared, sha);
+/** The plan of a file put aside, with what it was read of. */
+export function planOfAside(tree: Tree, aside: AsideResult): { plan: TaskPlan; h: HandedOver; r: TakenResult } {
   try {
     const { h, base, r } = aside.read(tree);
-    return appPlan(tree, planResult(tree, h, aside.file.manifest, r, base), h.handover, r);
+    return { plan: planResult(tree, h, aside.file.manifest, r, base), h, r };
   } catch (e) {
     throw fileRefusal(e);
   }
+}
+
+/** The same for the app. */
+export function lookPlan(tree: Tree, known: KnownTree[], shared: string, sha: string): AppPlan {
+  const { plan, h, r } = planOfAside(tree, resultAside(known, shared, sha));
+  return appPlan(tree, plan, h.handover, r);
 }
 
 /** A scan of the file as it is in it, its content checked; its bytes for the bridge. */

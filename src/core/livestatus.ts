@@ -183,6 +183,30 @@ export function withJobs(made: StatusMade, jobs: readonly object[]): { rev: stri
   return { rev, text: JSON.stringify({ ...o, rev, handover }) };
 }
 
+/** The items that wait with how the agent's look at a result stands, on each task handed over it is of; undefined: none is of any. */
+export function reviewedItems(items: unknown, reviews: ReadonlyMap<string, object>): object[] | undefined {
+  if (!reviews.size || !Array.isArray(items)) return undefined;
+  let any = false;
+  const out = (items as { handed?: { handover?: string } }[]).map((w) => {
+    const review = w.handed?.handover === undefined ? undefined : reviews.get(w.handed.handover);
+    if (!review) return w;
+    any = true;
+    return { ...w, handed: { ...w.handed, review } };
+  });
+  return any ? out : undefined;
+}
+
+/** The part of what waits with those looks (core/handleft.ts handedReviews), reckoned at each ask as the files being made are. */
+export function withReviews(made: StatusMade, reviews: ReadonlyMap<string, object>): { rev: string; text: string } {
+  const part = made.parts.waiting;
+  if (!reviews.size) return part;
+  const o = JSON.parse(part.text) as Record<string, unknown>;
+  const waiting = reviewedItems(o.waiting, reviews);
+  if (!waiting) return part;
+  const rev = revOf(`${part.rev}${JSON.stringify([...reviews])}`);
+  return { rev, text: JSON.stringify({ ...o, rev, waiting }) };
+}
+
 /** What the thread is asked: /status for the app of that version, for the state key. */
 export interface StatusJob {
   id: number;

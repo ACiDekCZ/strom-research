@@ -13,18 +13,19 @@ import { mediaMime, regionText } from "../core/media.ts";
 import type { Citation, Event, Family, Media, Person, Region, Source } from "../core/model.ts";
 import { familiesAsChild, familiesAsPartner } from "../core/people.ts";
 import {
-  askStop, forgetStop, holdReview, keepReview, parseReview, printOf, proposalOf, reviewBatches, reviewBefore, reviewOf, reviewPrompt, reviewsDir, reviewSaid, stopAsked,
+  forgetStop, holdReview, keepReview, parseReview, printOf, proposalOf, reviewBatches, reviewBefore, reviewOf, reviewPrompt, reviewsDir, reviewSaid, stopAsked,
   type Judged, type JudgeItem, type JudgeKind, type ReviewKept, type ReviewSaid, type SourceSaid, type Unseen,
 } from "../core/resultreview.ts";
 import type { AgentSaid, Choice } from "../core/taskdecide.ts";
 import { skippable, type PlanEntry, type PlanItem, type TaskPlan } from "../core/taskplan.ts";
 import type { HandedOver, TakenResult } from "../core/taskresultin.ts";
 import { clipText } from "../core/text.ts";
-import type { Tree } from "../core/tree.ts";
+import type { KnownTree, Tree } from "../core/tree.ts";
 import { makeView } from "../core/views.ts";
 import { limitResets } from "../core/planlimit.ts";
 import { AGENTS } from "../core/which.ts";
-import { appPlan, isOffered, keySaid, SaidToApp, type AppPlan } from "./acceptapp.ts";
+import { fileRefusal } from "../core/handin.ts";
+import { appPlan, isOffered, keySaid, movedError, planOfAside, resultAside, SaidToApp, type AppPlan } from "./acceptapp.ts";
 import { pool } from "./read.ts";
 import { readers } from "./readers.ts";
 
@@ -153,6 +154,23 @@ export function proposalsOf(tree: Tree, sha: string, read: PlanRead, said?: AppP
   return reviewSaid(own, judgedOf(tree, read, said), before);
 }
 
+/** What a file put aside has to be looked at, for the bridge: it says itself how the look stands (core/resultreview.ts reviewSaid). */
+export function lookJudged(tree: Tree, known: KnownTree[], shared: string, sha: string): { handover: string; seq: number; items: Judged[] } {
+  const read = planOfAside(tree, resultAside(known, shared, sha));
+  return { handover: read.h.handover.id, seq: read.plan.result.seq, items: judgedOf(tree, read) };
+}
+
+/** The look the person asked for in the Strom app, over the plan they saw: another one by now is said, nothing is looked at. */
+export async function reviewAside(ctx: Context, tree: Tree, known: KnownTree[], shared: string, ask: { file: string; base: string; items?: string[] }): Promise<ReviewSaid> {
+  const read = planOfAside(tree, resultAside(known, shared, ask.file));
+  if (read.plan.hash !== ask.base) throw movedError(appPlan(tree, read.plan, read.h.handover, read.r));
+  try {
+    return await runReview(ctx, tree, { ...read, sha: ask.file, shared, ...(ask.items ? { items: ask.items } : {}) });
+  } catch (e) {
+    throw fileRefusal(e);
+  }
+}
+
 /** The new details one of which may be left out by itself, by the keys the agent and the app know them by. */
 export const newOnes = (plan: TaskPlan): Map<string, PlanEntry> => new Map([...skippable(plan).values()].map((x) => [keySaid(x.key), x]));
 
@@ -263,7 +281,7 @@ export async function runReview(ctx: Context, tree: Tree, o: ReviewAsk): Promise
     const was = reviewOf(tree, o.sha);
     const keys = judged.filter((x) => asked.has(x.key)).map((x) => x.key);
     const kept: ReviewKept = {
-      file: o.sha, handover: o.h.handover.id, seq: o.plan.result.seq, tasks: o.plan.tasks?.map((t) => t.id) ?? [o.plan.task], state: "running", auto: o.auto === true, base: o.plan.hash, agent: "",
+      file: o.sha, handover: o.h.handover.id, result: o.plan.result.id, seq: o.plan.result.seq, tasks: o.plan.tasks?.map((t) => t.id) ?? [o.plan.task], state: "running", auto: o.auto === true, base: o.plan.hash, agent: "",
       started: now, beat: now, pid: process.pid, keys, done: 0, total: keys.length, proposals: { ...was?.proposals }, unseen: Object.fromEntries(keys.map((k) => [k, "noAnswer" as Unseen])),
     };
     const before = reviewBefore(tree, o.sha, o.h.handover.id, o.plan.result.seq);
@@ -369,12 +387,4 @@ export async function runReview(ctx: Context, tree: Tree, o: ReviewAsk): Promise
     fs.rmSync(dir, { recursive: true, force: true });
     release();
   }
-}
-
-/** The person stops the look at work: how far it came. What it proposed by then stays. */
-export async function stopReview(tree: Tree, sha: string, waitMs = 10_000): Promise<{ state: string; done: number; total: number }> {
-  if (askStop(tree, sha)) for (const until = Date.now() + waitMs; Date.now() < until && reviewOf(tree, sha)?.state === "running"; ) await new Promise((r) => setTimeout(r, 200));
-  const r = reviewOf(tree, sha);
-  if (!r) throw new StromError("nobody looked at this result yet", { code: "review.none", hint: "strom task accept <file.zip> --review" });
-  return { state: r.state === "running" ? "stopped" : r.state, done: r.done, total: r.total };
 }

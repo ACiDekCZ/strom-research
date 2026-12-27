@@ -82,6 +82,8 @@ export interface ReviewKept {
   /** The SHA-256 of the file. */
   file: string;
   handover: string;
+  /** The result's own number, as its file says it. */
+  result: string;
   seq: number;
   tasks: string[];
   state: ReviewState;
@@ -133,16 +135,19 @@ export function reviewOf(tree: Keyed, sha: string, nowMs = Date.now()): ReviewKe
   return { ...r, state: "failed", code: "review.failed" };
 }
 
+/** The files looked at here, by their SHA-256. */
+export function keptNames(root: string): string[] {
+  try {
+    return fs.readdirSync(reviewsDir(root)).flatMap((n) => (n.endsWith(".json") ? [n.slice(0, -5)] : []));
+  } catch {
+    return [];
+  }
+}
+
 /** The latest look at an earlier file of the same hand-over: what of it still holds need not be looked at again. */
 export function reviewBefore(tree: Keyed, sha: string, handover: string, seq: number): ReviewKept | undefined {
-  let names: string[] = [];
-  try {
-    names = fs.readdirSync(reviewsDir(tree.root));
-  } catch {
-    return undefined;
-  }
-  return names
-    .flatMap((n) => (n.endsWith(".json") && n !== `${sha}.json` ? [reviewOf(tree, n.slice(0, -5))] : []))
+  return keptNames(tree.root)
+    .map((n) => (n === sha ? undefined : reviewOf(tree, n)))
     .filter((r): r is ReviewKept => !!r && r.handover === handover && r.seq <= seq)
     .sort((a, b) => b.seq - a.seq || b.started - a.started)[0];
 }
@@ -172,6 +177,19 @@ export function askStop(tree: Keyed, sha: string): boolean {
   if (reviewOf(tree, sha)?.state !== "running") return false;
   fs.writeFileSync(stopFile(tree.root, sha), "");
   return true;
+}
+
+/** The look at work in this research, whatever file it is of. */
+export function reviewAtWork(tree: Keyed): ReviewKept | undefined {
+  return keptNames(tree.root).map((n) => reviewOf(tree, n)).find((r) => r?.state === "running");
+}
+
+/** Stop the look at work: how far it came. What it proposed by then stays. */
+export async function stopReview(tree: Keyed, sha: string, waitMs = 10_000): Promise<{ state: string; done: number; total: number }> {
+  if (askStop(tree, sha)) for (const until = Date.now() + waitMs; Date.now() < until && reviewOf(tree, sha)?.state === "running"; ) await new Promise((r) => setTimeout(r, 200));
+  const r = reviewOf(tree, sha);
+  if (!r) throw new StromError("nobody looked at this result yet", { code: "review.none", hint: "strom task accept <file.zip> --review" });
+  return { state: r.state === "running" ? "stopped" : r.state, done: r.done, total: r.total };
 }
 export const stopAsked = (root: string, sha: string): boolean => fs.existsSync(stopFile(root, sha));
 export const forgetStop = (root: string, sha: string): void => forget(stopFile(root, sha));
