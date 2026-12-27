@@ -362,6 +362,11 @@ async function inTerminal(ctx: Context, link: TreeLink, at?: string) {
       return end(await finishSession(ctx, run, treeLang, root, link.session));
     }
     case "archive": {
+      // the app's request the person answers in this window, and nowhere else
+      if (link.req) {
+        const { signAsked } = await import("../cli/menu-sign.ts");
+        return end(await signAsked(ctx, treeLang, root, link.host, link.req));
+      }
       // an archive's question, as What waits asks it — only for an archive a downloader here reaches (an archive of the
       // data from the app asks nothing of the kind); the answer is the person's, here
       const { archiveAsked } = await import("../cli/menu-links.ts");

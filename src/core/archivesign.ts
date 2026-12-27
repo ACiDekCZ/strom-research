@@ -20,6 +20,7 @@
 import crypto from "node:crypto";
 import path from "node:path";
 import { readJsonIfExists, writeJson } from "./json.ts";
+import { REQ } from "./links.ts";
 import { clearBlock, readHostState, REFUSED_FOREVER } from "./net.ts";
 import { configDir, type Env } from "./paths.ts";
 import { signBasis } from "./signed.ts";
@@ -53,7 +54,7 @@ export const SIGN_SAID_MS = 60 * 60_000;
 /** A request of a clock a little ahead still waits; one of later than that is over. */
 const CLOCK_AHEAD_MS = 60_000;
 
-export const REQ = /^[A-Za-z0-9-]{8,40}$/u;
+export { REQ };
 
 export const signFile = (env: Env): string => path.join(configDir(env), "archive-sign.json");
 

@@ -213,6 +213,8 @@ export const FIND_TEXT_MAX = 200;
 const RECORD_ID = new RegExp(`^[${Object.values(RECORD_TYPES).map((t) => t.prefix).join("")}]\\d{1,9}$`, "u");
 const HOUSE_KEY = /^[^|,\p{C}]{1,120}\|[^|,\p{C}]{1,80}$/u;
 const HOST = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
+/** The id of a request the app keeps for this computer (core/archivesign.ts): it links a window to it, no more. */
+export const REQ = /^[A-Za-z0-9-]{8,40}$/u;
 /** The name the app gives the tree's file of a move (its strom-prenos-<8 of its mark>.json). */
 const TRANSFER_NAME = /^strom-prenos-[A-Za-z0-9_-]{8}\.json$/;
 /** The app's own mark of a tree it hands over (32 random bytes, base64url). */
@@ -303,7 +305,7 @@ export type Link =
   | { action: "direction"; tree: string; id: string; do: (typeof LINK_DIRECTION_DOS)[number] }
   | { action: "finish"; tree: string; session: string }
   | { action: "finish"; tree: string; run: string }
-  | { action: "archive"; tree: string; host: string }
+  | { action: "archive"; tree: string; host: string; do?: "sign"; req?: string }
   | { action: "experiment"; tree: string; name: (typeof LINK_EXPERIMENTS)[number]; do: (typeof LINK_EXPERIMENT_DOS)[number] }
   | { action: "history"; tree: string; place: string; do: (typeof LINK_HISTORY_DOS)[number] }
   | { action: "places"; tree: string; do: (typeof LINK_PLACES_DOS)[number]; place?: string }
@@ -517,6 +519,12 @@ function linkParts(text: string | undefined, scheme: string): Link {
       // the archive whose question the person answers in the terminal — only its host, never the answer
       const host = (q.get("host") ?? "").toLowerCase();
       if (!HOST.test(host)) throw new LinkError("no archive named");
+      // the app's request the person answers there (core/archivesign.ts): its id beside it, one never without the other
+      if (q.has("do") || q.has("req")) {
+        const req = q.get("req") ?? "";
+        if (q.get("do") !== "sign" || !REQ.test(req)) throw new LinkError("no request named");
+        return { action, tree: id, host, do: "sign", req };
+      }
       return { action, tree: id, host };
     }
     case "experiment":
