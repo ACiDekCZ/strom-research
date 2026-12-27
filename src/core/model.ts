@@ -2400,7 +2400,8 @@ export interface TreeConfig {
    * written of it (core/taskresult.ts) — its number and order, the hash of what it said, the records made here that were
    * in one; `work`: the hash of what it held without the words it was sent with, those words (`finished`, `left`) as the
    * person said them, `head`: the commit before it — what came since is told from them, `had`: the facts made here and the
-   * records changed here that were in one — taken back since, the next result says so. `from`: whom the file said it is
+   * records changed here that were in one — taken back since, the next result says so; `byFact`: of several tasks the
+   * facts of one not returned stayed here in every result so far. `from`: whom the file said it is
    * from, `since`: the day it was made. Never the word that proves a result. `tasks`: all of several handed over in one
    * file, the one of `task` first — how many answers came with each, and the last result that said something new of it
    * (none: in none yet; `work`: the hash of what the sessions said of it).
@@ -2408,7 +2409,7 @@ export interface TreeConfig {
   handover?: {
     id: string; task: string; for: "person" | "own"; protected: boolean; pack: string; accepts: { format: [number, number]; schema: number };
     stubs: string[]; hidden: string[]; sent?: Record<string, string>; leftOut?: string[]; answers?: number;
-    returned?: { id: string; seq: number; at: string; of: string; new: string[]; work?: string; finished?: boolean; left?: string; head?: string; had?: string[] };
+    returned?: { id: string; seq: number; at: string; of: string; new: string[]; work?: string; finished?: boolean; left?: string; head?: string; had?: string[]; byFact?: true };
     from?: string; since?: string;
     tasks?: { id: string; answers?: number; returned?: { seq: number; at: string; work: string; finished: boolean; left?: string } }[];
   };

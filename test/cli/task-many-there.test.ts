@@ -48,7 +48,7 @@ test("opened: one research, every task in its queue, the first answers of each t
 
   // one after another
   await there.ok(["session", "start", "T4"], cwd);
-  assert.deepEqual(handedTasks(open()).map((x) => x.state), ["open", "working", "open"]);
+  assert.deepEqual(handedTasks(open()).map((x) => [x.state, x.begun]), [["open", undefined], ["working", undefined], ["open", undefined]]);
   await there.ok(["session", "close", open().list("session")[0]!.id, "--done", "Přečteno", "--next", "-"], cwd);
   assert.deepEqual(handedTasks(open()).map((x) => x.state), ["open", "done", "open"]);
   assert.deepEqual(runOrder(open()).map((x) => x.task.id).sort(), ["T0001", "T0008"]);

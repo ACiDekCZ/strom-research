@@ -13,7 +13,7 @@ import { scanTitle } from "./handapp.ts";
 import type { AnyRecord, Family, Person } from "./model.ts";
 import { handedIds, handedName } from "./smalltree.ts";
 import { livingOfTree } from "./taskcut.ts";
-import { assertReturnable, notSmall, packResult, type ResultCounts, type TaskResult } from "./taskresult.ts";
+import { assertReturnable, notSmall, packResult, type TaskResult } from "./taskresult.ts";
 import { oneLineName } from "./text.ts";
 import type { Tree } from "./tree.ts";
 
@@ -63,13 +63,12 @@ function livingIn(tree: Tree, r: TaskResult): number {
   return people.filter((id) => ids.has(id) && !hidden.has(id)).length;
 }
 
-/** What is new since the last result: told from the research as it stood then; undefined where its history lacks it. */
-function sincePrev(tree: Tree, shared: string | undefined, tasks: Asked): (ResultCounts & { notes: number }) | undefined {
+/** What is new since the last result, as a result of that alone: told from the research as it stood then; undefined where its history lacks it. */
+function sincePrev(tree: Tree, shared: string | undefined, tasks: Asked): TaskResult | undefined {
   const head = tree.config.handover?.returned?.head;
   if (!head || !git.hasCommit(tree.root, head)) return undefined;
   try {
-    const r = packResult(tree, { ...(shared ? { shared } : {}), since: head, ...tasks });
-    return { ...r.counts, notes: r.notes.length };
+    return packResult(tree, { ...(shared ? { shared } : {}), since: head, ...tasks });
   } catch {
     return undefined;
   }
@@ -111,8 +110,9 @@ export function returnPreview(tree: Tree, asked: readonly string[], shared: stri
       // each of several with its own words
       ...(r.tasks ? { tasks: r.tasks.map((t) => ({ id: t.id, n: t.n, done: t.finished, left: t.left || null, summary: t.summary })), waits: r.waits } : {}),
       bytes: r.bytes, state: r.work,
-      counts: { ...r.counts, notes: r.notes.length }, ...(since ? { sincePrev: since } : {}),
-      examples: examples(tree, r), living: livingIn(tree, r),
+      counts: { ...r.counts, notes: r.notes.length }, ...(since ? { sincePrev: { ...since.counts, notes: since.notes.length } } : {}),
+      // (of a further result what is new in it: the rest went before)
+      examples: examples(tree, since ?? r), living: livingIn(tree, r),
       stays: r.stays, unused: r.unused.length, summary: r.summary, done: r.finished, left: r.left || null,
     };
   } catch (e) {

@@ -96,6 +96,13 @@ test("all of it, whether they are one person not known now: a new one and a ques
     assert.deepEqual([none.status, none.json.written, none.json.left], [200, { new: x.plan.counts.new, changes: 0, conflicts: 1, scans: 1 }, 0], JSON.stringify(none.json));
     assert.deepEqual([people(b).length, tree(b).list<Hypothesis>("hypothesis").length, record(b, "P0002").events[0]!.date], [2, 0, "1820"]);
     await clean(b);
+    // two people said to be two: the same file asks of them never more, whatever else of it is taken in then
+    const { plan: rest, body: again } = await looked(b);
+    assert.deepEqual([rest.same, rest.changes.map((c: Said) => c.key).sort()], [[], x.plan.changes.map((c: Said) => c.key).sort()]);
+    const later = await b.sealed("accept", again({ take: [rest.changes.find((c: Said) => c.person?.id === "P0002").key] }));
+    assert.equal(later.status, 200, JSON.stringify(later.json));
+    assert.deepEqual((await looked(b)).plan.same, []);
+    assert.equal(people(b).length, 2);
   } finally {
     await Promise.all([done(a), done(b)]);
   }

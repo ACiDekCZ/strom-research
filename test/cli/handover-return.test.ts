@@ -83,6 +83,8 @@ test("returned unfinished, then done: the preview says all of it and what is new
     const more = await preview(b);
     assert.deepEqual([more.n, more.prev.n, more.nothing, more.counts.sources, more.counts.scans], [3, 2, false, 2, 2], JSON.stringify(more));
     assert.deepEqual([more.sincePrev.sources, more.sincePrev.scans, more.sincePrev.factsAdded, more.sincePrev.notFound], [1, 1, 0, 0], JSON.stringify(more.sincePrev));
+    // what is new in it alone, not what went before
+    assert.deepEqual(more.examples.map((e: Said) => e.id), ["S900002", "M900003"], JSON.stringify(more.examples));
     fs.rmSync(path.join(b.desk, job.file.name));
     const gone = await b.sealed("reveal", { ask: newAsk(), result: job.result });
     assert.deepEqual([gone.status, gone.json.code], [404, "handover.file-gone"]);

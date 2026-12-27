@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { hasGit } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
-import type { AnyRecord } from "../../src/core/model.ts";
+import type { AnyRecord, Person } from "../../src/core/model.ts";
 import { handedTasks } from "../../src/core/recipient.ts";
 import { returnPreview } from "../../src/core/returnapp.ts";
 import type { TaskResultManifest } from "../../src/core/taskresult.ts";
@@ -30,7 +30,7 @@ test("a part of it: those done go, each with its words; the finds of another tas
   assert.match((await say("--dry-run")).out, /strom task return T…/u);
   const s1 = await worked(x, "T1", "Matrika Lhota 1850", ["--done", "Křest nalezen", "--next", "ověřit kmotry"]);
   const s4 = await worked(x, "T4", "Matrika Lhota 1851", ["--continue", "--summary", "Zatím nic", "--next", "listy 5–9"]);
-  assert.deepEqual(handedTasks(Tree.open(x.small, x.there.env)).map((a) => a.state), ["done", "working", "open"]);
+  assert.deepEqual(handedTasks(Tree.open(x.small, x.there.env)).map((a) => [a.state, a.begun]), [["done", undefined], ["working", true], ["open", undefined]], "ended for now: nobody is at it");
 
   const said = await say("--dry-run");
   assert.match(said.out, /T0004, T0008/u);
@@ -120,4 +120,66 @@ test("a result whose list of tasks is not as strom writes it is refused whole", 
     const bad = changed(path.join(x.there.dir, `${cases.findIndex((c) => c[0] === name)}.zip`), file, (p: Parts) => change(p.manifest as unknown as M));
     assert.throws(() => openResult(bad), (e: { code?: string }) => e.code === "task.accept-bad", name);
   }
+});
+
+const personIn = (file: string, id: string) => (partsOf(file).records as unknown as Person[]).find((r) => r.id === id);
+const factsIn = (p: Person | undefined): string[] => (p?.events ?? []).map((e) => e.value ?? e.kind);
+
+test("a fact of a task not returned stays with its source, though its person goes for another; it goes with its own task, once", opts, async (t) => {
+  const x = await two(t, false, undefined, IDS);
+  const o = { cwd: x.small, tty: true };
+  const at = (n: string) => path.join(x.there.dir, n);
+  const say = (...a: string[]) => x.there.ok(["task", "return", ...a], o);
+  const now = () => Tree.open(x.small, x.there.env);
+  const s1 = await worked(x, "T1", "Matrika Lhota 1850", ["--continue", "--summary", "Křest nalezen", "--next", "-"], [["event", "add", "P1", "OCCU", "--value", "mlynář", "--cite", "$S"]]);
+  const came = now().get<Person>("P0001")!.events[0]!;
+  const s4 = await worked(x, "T4", "Matrika Lhota 1851", ["--continue", "--summary", "Zatím nic", "--next", "listy 5–9"], [
+    ["event", "add", "P1", "OCCU", "--value", "tkadlec", "--cite", "$S", "--status", "lead"], ["event", "add", "P1", "OCCU", "--value", "soused", "--cite", "$S"], ["event", "edit", came.id, "--place", "Lhota u mlýna", "--reason", "podle zápisu"],
+  ]);
+  const [weaver, neighbour] = ["tkadlec", "soused"].map((v) => now().get<Person>("P0001")!.events.find((e) => e.value === v)!.id);
+  // what both of them wrote goes: it cannot be told apart
+  await worked(x, "T1", "Matrika Lhota 1849", ["--continue", "--summary", "Křest nalezen", "--next", "-"], [["person", "edit", "P1", "--sex", "M", "--reason", "podle zápisu"], ["event", "edit", neighbour!, "--date", "1851", "--reason", "podle zápisu"]]);
+
+  const said = packResult(now(), { tasks: [{ id: "T0001" }] });
+  assert.equal(said.facts.filter((f) => f.of === "P0001").length, 2, JSON.stringify(said.facts));
+  await say("T1", "--done", "--out", at("1.zip"));
+  const one = personIn(at("1.zip"), "P0001");
+  assert.deepEqual([factsIn(one).filter((v) => !/^[A-Z]{4}$/u.test(v)), one!.events[0]!.place], [["mlynář", "soused"], came.place]);
+  assert.ok(manifest(at("1.zip")).new.includes(s1) && recordsIn(at("1.zip")).includes(s4), "the source of what both wrote goes with it");
+  assert.equal(now().config.handover!.returned!.had!.includes(weaver!), false);
+  assert.equal(now().get<Person>("P0001")!.events.length, one!.events.length + 1, "here nothing changed");
+  // the same again is the same result; more of the first task alone keeps the rest here still
+  assert.ok(packResult(now(), {}).same);
+  await worked(x, "T1", "Matrika Lhota 1848", ["--continue", "--summary", "Křest nalezen", "--next", "-"]);
+  await say("T1", "--done", "--out", at("2.zip"));
+  assert.deepEqual([factsIn(personIn(at("2.zip"), "P0001")), personIn(at("2.zip"), "P0001")!.events[0]!.place], [factsIn(one), came.place]);
+
+  // its own task returned: all of it, nothing twice, nothing said to be taken back
+  await say("T4", "--done", "--out", at("3.zip"));
+  const last = personIn(at("3.zip"), "P0001")!;
+  assert.deepEqual([last.events.length, new Set(last.events.map((e) => e.id)).size, last.events[0]!.place], [one!.events.length + 1, one!.events.length + 1, "Lhota u mlýna"]);
+  assert.deepEqual(manifest(at("3.zip")).removed, []);
+  assert.deepEqual(manifest(at("3.zip")).of![weaver!], ["T0004"]);
+});
+
+test("the source of a lead of a task not returned stays with the lead", opts, async (t) => {
+  const x = await two(t, false, undefined, IDS);
+  const o = { cwd: x.small, tty: true };
+  const at = (n: string) => path.join(x.there.dir, n);
+  const s1 = await worked(x, "T1", "Matrika Lhota 1850", ["--done", "Křest nalezen", "--next", "-"], [["event", "add", "P1", "OCCU", "--value", "mlynář", "--cite", "$S"]]);
+  const s4 = await worked(x, "T4", "Matrika Lhota 1851", ["--continue", "--summary", "Zatím nic", "--next", "listy 5–9"], [["event", "add", "P1", "RESI", "--date", "1849", "--cite", "$S", "--status", "lead"]]);
+  await x.there.ok(["task", "return", "--out", at("1.zip")], o);
+  assert.deepEqual([manifest(at("1.zip")).new, recordsIn(at("1.zip")).includes(s4)], [[s1], false]);
+  assert.equal(factsIn(personIn(at("1.zip"), "P0001")).includes("RESI"), false);
+  await x.there.ok(["task", "return", "T4", "--done", "--out", at("2.zip")], o);
+  assert.deepEqual(manifest(at("2.zip")).new.sort(), [s1, s4].sort());
+  assert.equal(factsIn(personIn(at("2.zip"), "P0001")).filter((v) => v === "RESI").length, 1);
+
+  // and taken in there one after the other: the lead once, with its source
+  const tty = { tty: true };
+  await x.w.ok(["task", "accept", at("1.zip"), "--yes", "--take", "all"], tty);
+  const facts = () => x.tree().get<Person>("P0001")!.events.filter((e) => !e.retracted).map((e) => e.value ?? e.kind);
+  assert.deepEqual([facts().includes("mlynář"), facts().includes("RESI")], [true, false]);
+  await x.w.ok(["task", "accept", at("2.zip"), "--yes", "--take", "all"], tty);
+  assert.deepEqual([facts().filter((v) => v === "mlynář").length, facts().filter((v) => v === "RESI").length], [1, 1]);
 });

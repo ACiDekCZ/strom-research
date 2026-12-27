@@ -673,7 +673,8 @@ export function planWork(tree: Tree, h: HandedOver, m: TaskResultManifest, r: Ta
   };
 
   // ---- numbered, what was settled with an earlier result apart
-  const open = <T extends { key: string }>(list: T[]): T[] => list.filter((x) => !settled.has(x.key) && (again ? left.has(x.key) : !refused.has(x.key)));
+  // (what was said no to the same file offers again; two people said to be two it asks of never more)
+  const open = <T extends { key: string; sort?: string }>(list: T[]): T[] => list.filter((x) => !settled.has(x.key) && !(refused.has(x.key) && (!again || x.sort === "possible")) && (!again || left.has(x.key)));
   const SORTS: PlanSort[] = ["change", "both", "user", "gone", "back", "possible", "task"];
   const order = (a: PlanEntry, b: PlanEntry) => idOrder(a.id, b.id) || idOrder(a.fact ?? "", b.fact ?? "") || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
   const asked = open(found.filter((x) => x.sort !== "added")).sort((a, b) => SORTS.indexOf(a.sort as PlanSort) - SORTS.indexOf(b.sort as PlanSort) || order(a, b));

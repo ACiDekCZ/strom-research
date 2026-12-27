@@ -36,7 +36,7 @@ import { byTypeAndNumber, notToPassOn, within, type CutFile } from "./taskcut.ts
 import { foundCommit, handoverToken, type FoundHandover } from "./taskfound.ts";
 import { NOBODY } from "./taskopen.ts";
 import { fileThere, mediaName, NEEDS_TASKS, notesOf, sha256, TASK_PACK_LIMITS as MAX, TASK_RESULT_FORMATS, TASK_RESULT_KIND, writeZip } from "./taskpack.ts";
-import { goesWith, handedWork, isOver } from "./taskwork.ts";
+import { handedWork, isOver, madeHere, partOf } from "./taskwork.ts";
 import { factIds, VERSION, type Tree } from "./tree.ts";
 import { settledRecord, validateRecord } from "./validate.ts";
 
@@ -331,8 +331,25 @@ export function packResult(tree: Tree, o: { shared?: string; said?: ReturnSaid; 
       if (x) now.set(r.id, x);
     }
   }
-  // of several tasks only some go: what the others alone wrote stays here, as if it were not written yet
-  const goes = work && goesWith(work, raw, new Set(going!.map((g) => g.id)), others);
+  // of several tasks only some go: what the others alone wrote stays here, as if it were not written yet — a fact of
+  // theirs in a record that goes too: one made here is not in it, one that came is as it came
+  const without = (r: AnyRecord, apart: ReadonlySet<string>): AnyRecord => {
+    const was = new Map(events(came.records.get(r.id)).map((e) => [e.id, e]));
+    return { ...r, events: events(r).flatMap((e) => (!apart.has(e.id) ? [e] : !madeHere(e.id) && was.has(e.id) ? [was.get(e.id)!] : [])) } as AnyRecord;
+  };
+  // (what an earlier result had is in this one as well; one that did not tell the facts apart had the whole record)
+  const sent = new Set((h.returned?.had ?? []).filter((id) => /^E/u.test(id) || !h.returned!.byFact));
+  const part = work && partOf(work, raw, new Set(going!.map((g) => g.id)), others, { sent, without });
+  const goes = part?.goes;
+  if (part)
+    for (const id of new Set([...raw.values()].flatMap((r) => (factIds(r).some((f) => part.apart.has(f)) ? [r.id] : [])))) {
+      const r = without(raw.get(id)!, part.apart);
+      raw.set(id, r);
+      const x = now.has(id) ? out(own(r)) : undefined;
+      if (x) now.set(id, x);
+      const was = came.records.get(id);
+      if (was) came.records.set(id, without(was, part.apart));
+    }
   if (goes) {
     // what an earlier result had is in this one as well
     for (const id of h.returned?.new ?? []) goes.add(id);
@@ -613,7 +630,7 @@ export function rememberResult(tree: Tree, r: TaskResult, m: TaskResultManifest)
         const kept = c.handover!.tasks!.find((x) => x.id === t.id)!;
         if (t.n === r.seq) kept.returned = { seq: r.seq, at: m.created, work: t.work, finished: t.finished, ...(t.left ? { left: t.left } : {}) };
       }
-      c.handover!.returned = { id: m.result.id, seq: r.seq, at: m.created, of: r.of, new: made, work: r.work, finished: r.finished, left: r.left, ...(had.length ? { had } : {}), ...(head ? { head } : {}) };
+      c.handover!.returned = { id: m.result.id, seq: r.seq, at: m.created, of: r.of, new: made, work: r.work, finished: r.finished, left: r.left, ...(had.length ? { had } : {}), ...(r.tasks && (!h.returned || h.returned.byFact) ? { byFact: true as const } : {}), ...(head ? { head } : {}) };
     },
     { op: "task.return", summary: `${r.tasks ? r.tasks.map((t) => t.id).join(" ") : h.task}: result ${r.seq}` },
   );

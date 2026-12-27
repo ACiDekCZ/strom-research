@@ -12,11 +12,16 @@ import { isOver } from "./taskwork.ts";
 import { oneLineName } from "./text.ts";
 import type { Tree } from "./tree.ts";
 
-/** One task of the small research: not begun, being worked on, ended here, or gone back — `returnedIn`: the last result it was in. */
+/**
+ * One task of the small research: not begun, being worked on, ended here, or gone back — `returnedIn`: the last result
+ * it was in. `begun`: worked on before and not ended, nobody is at it now (`state` says working of it too: an app of
+ * before knows no other word).
+ */
 export interface HandedTaskSaid {
   id: string;
   what: string;
   state: "open" | "working" | "done" | "returned";
+  begun?: true;
   returnedIn?: { n: number; at: string; finished: boolean; left?: string };
 }
 
@@ -59,8 +64,9 @@ export function handedTasks(tree: Tree): HandedTaskSaid[] {
     const its = sessions.filter((s) => s.task === id);
     const over = isOver(t);
     const since = !!last && its.some((s) => (s.ended ?? s.started) > last.at);
-    const state = its.some((s) => s.state === "open") ? "working" : last && !since ? "returned" : over ? "done" : its.some((s) => s.state === "closed" && (!last || (s.ended ?? "") > last.at)) ? "working" : "open";
-    return { id, what: oneLineName(t?.what ?? "", WHAT_MAX), state, ...(last ? { returnedIn: last } : {}) };
+    const now = its.some((s) => s.state === "open");
+    const state = now ? "working" : last && !since ? "returned" : over ? "done" : its.some((s) => s.state === "closed" && (!last || (s.ended ?? "") > last.at)) ? "working" : "open";
+    return { id, what: oneLineName(t?.what ?? "", WHAT_MAX), state, ...(state === "working" && !now ? { begun: true as const } : {}), ...(last ? { returnedIn: last } : {}) };
   });
 }
 
