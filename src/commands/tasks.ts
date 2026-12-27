@@ -1121,7 +1121,7 @@ register(
       { name: "off-tree", type: "boolean", description: "the open tasks that wait out of the queue: about people nothing links to the tree yet" },
       { name: "book", type: "string", value: "<B…>", description: "the tasks that need this book (open, at work, parked, waiting — open first; with --state only those): strom task books" },
       { name: "full", type: "boolean", description: "--json: whole records instead of one row each" },
-      { name: "handed", type: "boolean", hidden: true, description: "the tasks handed over: to whom, since when, what came of them" },
+      { name: "handed", type: "boolean", description: "the tasks handed over: to whom, since when, what came of them" },
       { name: "review", type: "boolean", description: "the tasks to look at again after a change of the tree, their changes and proposals (strom task review)" },
       {
         name: "order",
