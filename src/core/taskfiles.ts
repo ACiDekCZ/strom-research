@@ -32,7 +32,8 @@ export function fileRefused(task: Task | undefined, id: string): { code: string;
   }
   if (task.awaitsCheck)
     return { code: "task.no-file", message: `${id} waits for the person's check of ${task.awaitsCheck.url} — only their answer brings it back`, hint: "the file as material: strom intake <file>" };
-  if (task.awaitsPermission)
+  // (images waited for under the archive's question: saved by hand meanwhile, they are what it waits for)
+  if (task.awaitsPermission && !task.awaits)
     return { code: "task.no-file", message: `${id} waits for the person's decision about an archive — only the decision brings it back`, hint: "the file as material: strom intake <file>" };
   return undefined;
 }

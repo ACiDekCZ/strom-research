@@ -15,6 +15,7 @@ import type { Task } from "../../src/core/model.ts";
 import * as terms from "../../src/core/terms.ts";
 import { askTrouble, troubleOf } from "../../src/core/archivetrouble.ts";
 import { Tree } from "../../src/core/tree.ts";
+import { fileRefused } from "../../src/core/taskfiles.ts";
 import { waitingFor } from "../../src/core/waiting.ts";
 
 const HOST = "127.0.0.1";
@@ -201,7 +202,10 @@ test("K2.2 no browser, by hand chosen: the question goes, each task waits for it
     await fetchImages(w, "1");
     await w.ok(["task", "wait", "T1", "--images", "B1:1", "--on", "snímek knihy Lhota"], agent);
     assert.equal(items(w).length, 1);
+    assert.deepEqual(taskState(w, "T1").awaitsPermission?.hosts, [HOST]);
+    assert.equal(fileRefused(taskState(w, "T1"), "T0001"), undefined, "its image saved by hand meanwhile is taken");
     await w.ok(["allow", "archive", HOST, "--way", "manual"], { tty: true });
+    assert.equal(taskState(w, "T1").awaitsPermission, undefined, "decided: the images alone are waited for");
     assert.deepEqual(asked(w), []);
     const left = items(w);
     assert.equal(left.length, 1);

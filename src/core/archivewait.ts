@@ -227,7 +227,16 @@ export function wakeForArchive(env: Env, roots: string[], host: string, o: { sha
         ? look()
         : tree.withTreeLock(() => {
             const r = look();
-            if (!r.woken.length) return r;
+            // "by hand" answers the decision: what is left to wait for is the images alone
+            const settled = r.kept.filter((id) => tree.get<Task>(id)?.awaitsPermission);
+            for (const id of settled) {
+              const { awaitsPermission: _p, ...rest } = tree.get<Task>(id)!;
+              tree.put({ ...rest, updated: now() } as Task, { op: "task.wait", targets: [id], summary: `${id} wait: the images of ${host} by hand, the person decided` });
+            }
+            if (!r.woken.length) {
+              if (settled.length) tree.commit(`Tasks wait for images saved by hand: the person decided the images of ${host} (${settled.join(", ")})`);
+              return r;
+            }
             for (const id of r.woken) {
               const t = tree.get<Task>(id)!;
               const { waitingOn: _w, awaits: _a, awaitsPermission: _p, parkedUntil: _u, parkedReason: _r, wait: _k, sent: _s, ...rest } = t;
