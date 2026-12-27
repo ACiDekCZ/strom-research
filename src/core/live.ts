@@ -1486,9 +1486,11 @@ import { excerptLevel, excerptSizes, INPUT_MARK, LEVELS, turned } from "./excerp
 import { endWork, excerptAnswer, excerptOnThread, fixesOnThread, gedOnThread, gedSizeKnown, gedVariant, storedGed, storeGed, threadsStarted, tidyStoredGeds, widgetOnThread, type GedImages, type GedMade } from "./liveged.ts";
 import { IMAGE_MIME, IMAGE_SHA, imageFile, readImage } from "./liveimages.ts";
 import { markServedWithMedia, treeMediaFile } from "./treemedia.ts";
-import { isStatusPart, secs, splitStatus, stampOne, stampPaths, StatusBusy, StatusKeeper, STATUS_PARTS, type LogPeriod, type StatusMade, type StatusPart } from "./livestatus.ts";
+import { isStatusPart, secs, splitStatus, stampOne, stampPaths, StatusBusy, StatusKeeper, STATUS_PARTS, type ArchivesMade, type LogPeriod, type StatusMade, type StatusPart } from "./livestatus.ts";
 import { timed } from "./timing.ts";
 import { archivesFile } from "./terms.ts";
+import { connectorsDir } from "./connector.ts";
+import { archivesMade, archivesSaid, archivesSum, archivesView } from "./archivesview.ts";
 import { keyFile } from "./seal.ts";
 import { claudeInChromeWatch } from "./browser.ts";
 import { HeadWatch } from "./headwatch.ts";
@@ -4530,7 +4532,7 @@ function treesRootOf(env: Env, settings: Settings = new Settings(env, {})): { tr
  * bridge's own thread, which answers everything else meanwhile).
  */
 /** `asked`: the moment of the state (ms; the ask of /status, default now) — what is said "at" it carries it. */
-export function status(root: string, env: Env, version?: string, seen?: ReadingsSeen, asked: number = Date.now()): Record<string, unknown> {
+export function status(root: string, env: Env, version?: string, seen?: ReadingsSeen, asked: number = Date.now(), beside: { archives?: ArchivesMade } = {}): Record<string, unknown> {
   // a research a newer strom wrote (a beta's, this strom back on the releases): said, never opened
   const refused = newerTree(root, env);
   if (refused) {
@@ -4735,6 +4737,10 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
     // in Chrome), no extension (its address), or an agent whose browser strom does not keep — and the tree's archives
     // where it would help, with the person's permission "through the browser" or not (none in an archive)
     ...(archive ? {} : { browser: timed("browser", () => browserStatus(tree, env, agent, settings.shared()?.value)) }),
+    // the archives in the app (spec 206): how many, how many of this research, the way of those without a decision and
+    // the fingerprint of GET /archives, made here at once (beside) — nothing of a signature; none in an archive, a
+    // research waiting for its agent, the sample research
+    ...(archive || demo ? {} : { archives: timed("archives", () => archivesNow(tree, env, settings.shared()?.value, ranked, beside)) }),
     inbox: timed("inbox", () => ({ trees: inboxTrees(root, env), material: materialWaiting(tree) })),
     sends: timed("sends", () => recentSends(root, tree)),
     batches: timed("batches", () => batchStatus(tree)),
@@ -4777,6 +4783,16 @@ export function statusWatch(root: string, env: Env, made?: Record<string, unknow
   }
   const books = (made?.books as { list?: { folder?: unknown }[] } | undefined)?.list ?? [];
   if (shared) for (const b of books) if (typeof b.folder === "string" && b.folder) out.push(path.join(shared, "inbox", b.folder));
+  // a connector put in, changed or taken away: its archive's row (spec 206)
+  if (shared) {
+    const dir = connectorsDir(shared);
+    out.push(dir);
+    try {
+      for (const d of fs.readdirSync(dir, { withFileTypes: true })) if (d.isDirectory() && !d.name.startsWith(".")) out.push(path.join(dir, d.name));
+    } catch {
+      // none yet
+    }
+  }
   // the second reader on: whether it can read now goes by how its last reader here ended
   const second = (made?.work as { secondReader?: { mode?: unknown } } | undefined)?.secondReader;
   if (second && second.mode !== "off") out.push(path.join(metricsDir(root), "readers.jsonl"));
@@ -4796,10 +4812,11 @@ export function statusWatch(root: string, env: Env, made?: Record<string, unknow
  */
 export function statusMade(root: string, env: Env, version: string | undefined, seen: ReadingsSeen | undefined, key: string, at: number, watched: { paths: string[] }): StatusMade {
   const before = timed("watch", () => new Map([...watched.paths, ...statusWatch(root, env)].map((p) => [p, stampOne(p)])));
-  const made = status(root, env, version, seen, at);
+  const beside: { archives?: ArchivesMade } = {};
+  const made = status(root, env, version, seen, at, beside);
   const paths = timed("watch", () => statusWatch(root, env, made));
   watched.paths = paths;
-  return timed("split", () => splitStatus(made, key, at, { paths, stamp: stampPaths(paths, before) }));
+  return timed("split", () => splitStatus(made, key, at, { paths, stamp: stampPaths(paths, before) }, beside.archives));
 }
 
 /**
@@ -6669,6 +6686,29 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             (made) => res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(made.parts[part].text),
             (e) => failed(req, res, e),
           );
+      } else if (what === "archives" && !sub) {
+        // the archives of the list, the connectors and the research (spec 206 K1.1), made with /status: its rev is that
+        // of /status archives. Which may be signed for: only to the person's own browser on this computer
+        const json = (code: number, body: unknown) => res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(body));
+        const tree = Tree.open(root, env);
+        if (lowersFrom(req) === "device") json(403, { ...refusal("only on the computer: archives", "device.computer-only", { action: "archives" }), action: "archives" });
+        else if (actsAsArchive(tree) || isDemo(tree.config)) json(409, { ...refusal("nobody researches here: no archive is asked", "archives.archive"), reasonCode: isDemo(tree.config) ? "demo" : stateOf(tree) });
+        else
+          keeper
+            .get(version)
+            .then(async (made) => {
+              if (made.archives) return made;
+              // what the bridge before this one made (kept without them): made again
+              keeper.forget(true);
+              return keeper.get(version);
+            })
+            .then(
+              (made) => {
+                if (!made.archives) return failed(req, res, new StatusBusy());
+                res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(archivesSaid(made.archives, !lowersFrom(req)));
+              },
+              (e) => failed(req, res, e),
+            );
       } else if (what === "whats-new") {
         // what is new in this strom, from the changelog shipped with it (the app's window "What's new")
         const lang = new URLSearchParams((req.url ?? "").split("?")[1] ?? "").get("lang");
@@ -13519,6 +13559,13 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
 function loginOf(env: Env): { login?: LoginSeen } {
   const seen = claudeLoginSeen(env);
   return seen ? { login: seen } : {};
+}
+
+/** The archives as the app shows them, their sum for /status; GET /archives' answer left beside. */
+function archivesNow(tree: Tree, env: Env, shared: string | undefined, ranked: Ranked[], beside: { archives?: ArchivesMade }): ReturnType<typeof archivesSum> {
+  const view = archivesView({ env, tree, ranked, person: true, ...(shared ? { shared } : {}) });
+  beside.archives = archivesMade(view);
+  return archivesSum(view);
 }
 
 function browserStatus(tree: Tree, env: Env, agent: string | undefined, shared: string | undefined): Record<string, unknown> {

@@ -49,6 +49,7 @@ export const STATUS_PARTS = {
   offLine: ["offLine"],
   researches: ["researches"],
   books: ["books"],
+  archives: ["archives"],
 } as const;
 export type StatusPart = keyof typeof STATUS_PARTS;
 
@@ -75,6 +76,20 @@ export interface StatusMade {
    * hours, the phone's server alive, whether the links lead here): set anew at each ask (core/live.ts statusNow).
    */
   said?: { free?: number; recentAt?: string; phone?: string; links?: string };
+  /**
+   * What GET /archives answers, made with the sum /status says of it (spec 206): its text without a word of a signature
+   * that may be given, those keys beside it (said to the person's own browser alone) — never kept on disk (storeKept).
+   */
+  archives?: ArchivesMade;
+  /** When a time in it is over (an archive's pause): made again from then on, though no file changed (ms). */
+  until?: number;
+}
+
+/** GET /archives as made with /status: the answer's text, the archives that may be signed for, when a time in it ends. */
+export interface ArchivesMade {
+  text: string;
+  signable: string[];
+  until?: number;
 }
 
 /** A file's or a folder's stamp (a folder's changes with what is put in it or taken away: strom writes whole, renamed over). */
@@ -98,7 +113,7 @@ function revOf(text: string): string {
 }
 
 /** /status as worked out, made into the answers (made where it is worked out: on the thread). */
-export function splitStatus(status: Record<string, unknown>, key: string, at = Date.now(), watch?: { paths: string[]; stamp: string }): StatusMade {
+export function splitStatus(status: Record<string, unknown>, key: string, at = Date.now(), watch?: { paths: string[]; stamp: string }, archives?: ArchivesMade): StatusMade {
   const parts = {} as StatusMade["parts"];
   const lite: Record<string, unknown> = { ...status };
   const revs: Record<string, string> = {};
@@ -131,6 +146,7 @@ export function splitStatus(status: Record<string, unknown>, key: string, at = D
     ...(status.limits !== undefined ? { runs: true } : {}),
     ...(watch ? { watch: watch.paths, watchStamp: watch.stamp } : {}),
     ...(Object.keys(said).length ? { said } : {}),
+    ...(archives ? { archives, ...(archives.until ? { until: archives.until } : {}) } : {}),
   };
 }
 
@@ -406,7 +422,7 @@ export class StatusKeeper {
       return;
     }
     this.storing = true;
-    const made = Object.fromEntries([...this.made].sort((a, b) => b[1].at - a[1].at).slice(0, KEPT_VERSIONS));
+    const made = Object.fromEntries([...this.made].sort((a, b) => b[1].at - a[1].at).slice(0, KEPT_VERSIONS).map(([v, { archives: _a, ...m }]) => [v, m]));
     const part = `${k.file}.${process.pid}.part`;
     void fs.promises
       .mkdir(path.dirname(k.file), { recursive: true })
@@ -464,13 +480,13 @@ export class StatusKeeper {
       // commit, who is at work and settings, its files as they were, younger than STATUS_OLD_MS); else as if none were
       // made — never an older state said for the one now
       this.before.delete(had);
-      if (had.key !== key || Date.now() - had.at > oldMs || (had.watch && stampPaths(had.watch) !== had.watchStamp)) {
+      if (had.key !== key || Date.now() - had.at > oldMs || (had.until && Date.now() >= had.until) || (had.watch && stampPaths(had.watch) !== had.watchStamp)) {
         this.made.delete(v);
         had = undefined;
       }
     }
     const age = had ? Date.now() - had.at : Infinity;
-    if (had && had.key === key && !this.stale && age <= oldMs && (!had.watch || stampPaths(had.watch) === had.watchStamp)) return had;
+    if (had && had.key === key && !this.stale && age <= oldMs && !(had.until && Date.now() >= had.until) && (!had.watch || stampPaths(had.watch) === had.watchStamp)) return had;
     this.stale = false;
     const fresh = this.make(version, key);
     if (this.mustWait) {

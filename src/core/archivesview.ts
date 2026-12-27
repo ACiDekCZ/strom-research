@@ -31,6 +31,7 @@ import { setsWithImages } from "./mediaindex.ts";
 import { taskRecordsets } from "./frontier.ts";
 import type { RecordSet, Repository, Source, Task } from "./model.ts";
 import { REFUSED_FOREVER } from "./net.ts";
+import type { ArchivesMade } from "./livestatus.ts";
 import type { Env } from "./paths.ts";
 import { settingsTrust } from "./trust.ts";
 import type { Tree } from "./tree.ts";
@@ -97,6 +98,8 @@ export interface ViewInput {
   now?: number;
   /** The one who asks may make an archive milder (the app in a browser of this computer): only then `signable` is said. */
   person?: boolean;
+  /** The queue in the order strom run takes it, where it is worked out already (/status). */
+  ranked?: readonly { task: { id: string } }[];
 }
 
 export const ITEMS_MAX = 400;
@@ -312,7 +315,7 @@ function hostsOfTree(tree: Tree): { used: Set<string>; named: Set<string> } {
 }
 
 /** The tasks of the research that stand on an archive's images: to be done, waiting, put aside — in the queue's order. */
-function tasksByHost(tree: Tree, today: string): { task: Task; on: (hosts: string[]) => boolean }[] {
+function tasksByHost(tree: Tree, today: string, ranked?: ViewInput["ranked"]): { task: Task; on: (hosts: string[]) => boolean }[] {
   const all = tree.list<Task>("task").filter((t) => !t.retracted);
   const withImages = setsWithImages(tree);
   const out: { task: Task; on: (hosts: string[]) => boolean }[] = [];
@@ -324,7 +327,7 @@ function tasksByHost(tree: Tree, today: string): { task: Task; on: (hosts: strin
       if (t.awaits || t.awaitsPermission) out.push({ task: t, on: (hosts) => hosts.some((h) => !!waitsOnHost(tree, t, h)) });
     } else if (ASKS_ARCHIVE.has(t.level) && lacksImages(tree, t, withImages)) open.push(t);
   }
-  const order = open.length > 1 ? new Map(runOrder(tree).map((r, i) => [r.task.id, i])) : new Map<string, number>();
+  const order = open.length > 1 ? new Map((ranked ?? runOrder(tree)).map((r, i) => [r.task.id, i])) : new Map<string, number>();
   const sorted = [...open].sort((a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9) || a.id.localeCompare(b.id));
   const first = sorted.flatMap((t) => {
     const { sets, guessed } = taskRecordsets(tree, t);
@@ -350,7 +353,7 @@ export function archivesView(o: ViewInput): ArchivesView {
   const seen = browserState(env, agent, tree.root).state;
   const browser: ViewItem["browser"] = seen === "ready" ? "ok" : seen === "no-extension" ? "not-connected" : "agent-cannot";
   const { used, named } = hostsOfTree(tree);
-  const tasks = tasksByHost(tree, iso.slice(0, 10));
+  const tasks = tasksByHost(tree, iso.slice(0, 10), o.ranked);
   let until: number | undefined;
   const rows = groupsOf(env, tree, connectors, named).map((g): ViewRow => {
     const hosts = [...g.hosts, ...g.images];
@@ -424,6 +427,24 @@ function revOf(mode: ArchiveWaySetting, rows: ViewRow[]): string {
 /** `status.archives`: how many, how many of them the research uses, the common choice — nothing of a signature. */
 export function archivesSum(v: ArchivesView): { total: number; used: number; common: ArchiveWaySetting; commonAffected: number; rev: string } {
   return { total: v.rows.length, used: v.rows.filter((r) => r.item.used).length, common: v.common, commonAffected: v.commonAffected, rev: v.rev };
+}
+
+/**
+ * What GET archives answers, made together with /status (spec 206 K1.1): the text says nothing of a signature, the
+ * archives that may be signed for stand beside it — said to the person's own browser alone (archivesSaid).
+ */
+export function archivesMade(v: ArchivesView): ArchivesMade {
+  const { items, ...rest } = archivesAnswer(v);
+  const text = JSON.stringify({ ...rest, items: items.map(({ signable: _s, ...i }) => i) });
+  return { text, signable: items.filter((i) => i.signable).map((i) => i.key), ...(v.until ? { until: v.until } : {}) };
+}
+
+/** The answer for the one who asks: which archives may be signed for only to the person (person). */
+export function archivesSaid(made: ArchivesMade, person: boolean): string {
+  if (!person || !made.signable.length) return made.text;
+  const keys = new Set(made.signable);
+  const said = JSON.parse(made.text) as ReturnType<typeof archivesAnswer>;
+  return JSON.stringify({ ...said, items: said.items.map((i) => (keys.has(i.key) ? { ...i, signable: true } : i)) });
 }
 
 /** `GET archives`. */
