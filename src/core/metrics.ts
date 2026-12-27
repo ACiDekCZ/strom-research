@@ -372,6 +372,18 @@ export const PUBLIC_SECOND_LEVEL: ReadonlySet<string> = new Set([
  * "mzk.cz"); no port; an IP address, localhost or a name of one label as it is; punycode as webHost gives it.
  */
 export function webDomain(host: string): string {
+  // (the same few hosts asked about for every book and task, at every /status)
+  let d = domains.get(host);
+  if (d === undefined) {
+    if (domains.size >= DOMAINS_MAX) domains.clear();
+    domains.set(host, (d = domainOf(host)));
+  }
+  return d;
+}
+const domains = new Map<string, string>();
+const DOMAINS_MAX = 10_000;
+
+function domainOf(host: string): string {
   let h = host.toLowerCase().trim();
   if (h.startsWith("[")) return h.replace(/\]:\d+$/, "]");
   h = h.replace(/:\d+$/, "").replace(/\.$/, "");

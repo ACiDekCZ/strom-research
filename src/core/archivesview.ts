@@ -24,8 +24,9 @@ import { Settings, type ArchiveWaySetting } from "./config.ts";
 import { browserState } from "./browserhelp.ts";
 import { bare, refusalQuote, strictestEntry, within, type KnownTerms, type SaidMore } from "./knownterms.ts";
 import { signable, type Lapsed, type Paused, type Signed } from "./signed.ts";
-import { archiveLevel, archivesMode, knownTerms, loadArchives, type ArchiveLevel, type ArchiveRecord, type LevelInput, type Way } from "./terms.ts";
+import { archiveLevel, archivesMode, knownTerms, loadArchives, treeSites, type ArchiveLevel, type ArchiveRecord, type LevelInput, type Way } from "./terms.ts";
 import { setHosts, waitsOnHost } from "./archivewait.ts";
+import { idOrder } from "./idorder.ts";
 import { ASKS_ARCHIVE, effectiveState, lacksImages, runOrder } from "./queue.ts";
 import { setsWithImages } from "./mediaindex.ts";
 import { taskRecordsets } from "./frontier.ts";
@@ -328,7 +329,7 @@ function tasksByHost(tree: Tree, today: string, ranked?: ViewInput["ranked"]): {
     } else if (ASKS_ARCHIVE.has(t.level) && lacksImages(tree, t, withImages)) open.push(t);
   }
   const order = open.length > 1 ? new Map((ranked ?? runOrder(tree)).map((r, i) => [r.task.id, i])) : new Map<string, number>();
-  const sorted = [...open].sort((a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9) || a.id.localeCompare(b.id));
+  const sorted = [...open].sort((a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9) || idOrder(a.id, b.id));
   const first = sorted.flatMap((t) => {
     const { sets, guessed } = taskRecordsets(tree, t);
     const its = guessed ? [] : sets.flatMap((b) => setHosts(tree, b).map(bare));
@@ -339,13 +340,16 @@ function tasksByHost(tree: Tree, today: string, ranked?: ViewInput["ranked"]): {
 
 /** Every archive of the list, the connectors and the research, as the app shows it. */
 export function archivesView(o: ViewInput): ArchivesView {
-  const { env, tree } = o;
+  const { tree } = o;
+  // (a plain copy: the process's own environment is slow to read, and each host's level reads it several times)
+  const env: Env = { ...o.env };
   const at = o.now ?? Date.now();
   const iso = new Date(at).toISOString();
   const connectors = listConnectors(o.shared, env);
   const net = o.shared ? path.join(o.shared, "net") : undefined;
   const mode = archivesMode(env);
   const store = loadArchives(env);
+  const sites = treeSites(tree);
   const trust = settingsTrust(env);
   const known = knownTerms(env);
   const agent = detectAgent(env) ?? new Settings(env, {}).agent(tree.config).value;
@@ -363,7 +367,7 @@ export function archivesView(o: ViewInput): ArchivesView {
     const hosts = [...g.hosts, ...g.images];
     const statesOf = (h: string): HostState[] => {
       const by = g.connectors.filter((c) => c.manifest.hosts.map(bare).includes(h));
-      const input = { tree, ...(net ? { net } : {}) };
+      const input = { tree, sites, store, ...(net ? { net } : {}) };
       return by.length ? by.map((c) => hostState({ ...input, connector: c }, env, h, mode)) : [hostState(input, env, h, mode)];
     };
     const main = [...g.hosts].flatMap(statesOf);

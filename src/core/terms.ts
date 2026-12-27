@@ -749,6 +749,9 @@ export interface LevelInput {
    * way (core/archivesview.ts: what the archive allows, strom's own way there). Only said, never gone by: read only.
    */
   without?: { refused?: boolean; way?: boolean };
+  /** Read once for the levels of many hosts at one moment (core/archivesview.ts); the settings only with readOnly. */
+  sites?: TreeSites;
+  store?: ArchivesStore;
 }
 
 function urlHost(u: string | undefined): string | undefined {
@@ -795,42 +798,50 @@ function listedAsOwn(stating: KnownTerms[], own: string | undefined): boolean {
  * or where the list gives the portal the terms of that very archive (its own portal under another domain; K051 N1).
  * At the same level its own address before a record set's.
  */
-function treeLevel(tree: LevelInput["tree"], host: string): { level: Level; repo: Repository; recordset?: { id: string; host: string } } | undefined {
-  if (!tree) return undefined;
+function treeLevel(tree: LevelInput["tree"], host: string, sites: TreeSites | undefined = tree && treeSites(tree)): { level: Level; repo: Repository; recordset?: { id: string; host: string } } | undefined {
+  if (!sites?.repos.length) return undefined;
   const site = webDomain(host);
-  const repos = tree.list<Repository>("repository").filter((r) => !r.retracted && r.automation !== "unknown");
-  if (!repos.length) return undefined;
+  const { repos } = sites;
   const stating = listStating(host);
-  const sets = tree.list<RecordSet>("recordset").filter((b) => !b.retracted && b.repository);
-  // the first record set of each archive at the site
-  let atSite: Map<string, { id: string; host: string }> | undefined;
-  const setOf = (repository: string) => {
-    if (!atSite) {
-      atSite = new Map();
-      // (many books, a few hosts)
-      const there = new Map<string, boolean>();
-      for (const b of sets) {
-        const h = atSite.has(b.repository!) ? undefined : urlHost(b.url);
-        if (!h) continue;
-        if (!there.has(h)) there.set(h, webDomain(h) === site);
-        if (there.get(h)) atSite.set(b.repository!, { id: b.id, host: h });
-      }
-    }
-    return atSite.get(repository);
-  };
   let best: { level: Level; repo: Repository; recordset?: { id: string; host: string } } | undefined;
   for (const r of repos) {
     const own = urlHost(r.url);
     let hit: { level: Level; repo: Repository; recordset?: { id: string; host: string } } | undefined;
     if (own && webDomain(own) === site) hit = { level: r.automation as Level, repo: r };
     else if (!stating.length || listedAsOwn(stating, own)) {
-      const recordset = setOf(r.id);
+      const recordset = sites.first(site, r.id);
       if (recordset) hit = { level: r.automation as Level, repo: r, recordset };
     }
     if (!hit) continue;
     if (!best || rank(hit.level) > rank(best.level) || (rank(hit.level) === rank(best.level) && best.recordset && !hit.recordset)) best = hit;
   }
   return best;
+}
+
+/** The archives of a tree that say a level, and the first record set of each at a site (its registrable domain). */
+export interface TreeSites {
+  repos: Repository[];
+  first: (site: string, repository: string) => { id: string; host: string } | undefined;
+}
+
+/** Read once for the levels of many hosts of one tree (LevelInput.sites): its record sets are gone through once, when asked. */
+export function treeSites(tree: Pick<Tree, "list">): TreeSites {
+  let at: Map<string, { id: string; host: string }> | undefined;
+  const key = (site: string, repository: string) => `${repository} ${site}`;
+  return {
+    repos: tree.list<Repository>("repository").filter((r) => !r.retracted && r.automation !== "unknown"),
+    first(site, repository) {
+      if (!at) {
+        at = new Map();
+        for (const b of tree.list<RecordSet>("recordset")) {
+          const h = b.retracted || !b.repository ? undefined : urlHost(b.url);
+          const k = h && key(webDomain(h), b.repository!);
+          if (k && !at.has(k)) at.set(k, { id: b.id, host: h! });
+        }
+      }
+      return at.get(key(site, repository));
+    },
+  };
 }
 
 /** The host a connector keeps its level and permission for: the one of its hosts the address is on. */
@@ -848,7 +859,7 @@ export function keyHost(c: ConnectorLike | undefined, url: string): string {
  * stricter — unless readOnly; a store it cannot write changes nothing of the answer.
  */
 export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
-  let store = loadArchives(env);
+  let store = (input.readOnly && input.store) || loadArchives(env);
   if (!store.takeover && !input.readOnly && !input.without && input.all) {
     const all = input.all();
     // written for the next one; the first look holds for this command whatever happens to the file
@@ -890,7 +901,7 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
     if (c.manifest.browser?.pages) from.push({ level: "restricted", by: "pages" });
   }
   if (known) from.push({ level: known.level, by: "terms" });
-  const t = treeLevel(input.tree, host);
+  const t = treeLevel(input.tree, host, input.sites);
   if (t) from.push({ level: t.level, by: "tree" });
   const live = strictest(...from.map((f) => f.level));
   const floor = rec.floor || other.floor ? asLevel(strictest(rec.floor, other.floor)) : undefined;

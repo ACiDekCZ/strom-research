@@ -37,8 +37,13 @@ export function detectAgent(env: Env): string | undefined {
   if (env.GROK_AGENT === "1") return "grok";
   if (env.CLAUDECODE) return "claude";
   // (never the person's own folder of the agent, CODEX_HOME: set in a person's shell too)
-  if (Object.keys(env).some((k) => k.startsWith("ANTIGRAVITY_") && !k.endsWith("_HOME"))) return "antigravity";
-  if (Object.keys(env).some((k) => k.startsWith("CODEX_") && !k.endsWith("_HOME"))) return "codex";
+  // (the names gone through once: asked for every archive at each /status, the process's own environment is slow to list)
+  let codex = false;
+  for (const k of Object.keys(env)) {
+    if (k.startsWith("ANTIGRAVITY_") && !k.endsWith("_HOME")) return "antigravity";
+    codex ||= k.startsWith("CODEX_") && !k.endsWith("_HOME");
+  }
+  if (codex) return "codex";
   if (env.OPENCODE === "1" || env.OPENCODE_PID) return "opencode";
   // Cursor's agents — also xAI's Grok Bot, on Cursor's platform (found live): not one strom starts, but an agent
   if (env.CURSOR_AGENT) return "cursor";

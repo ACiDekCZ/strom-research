@@ -10,7 +10,7 @@ import path from "node:path";
 import type { Env } from "./paths.ts";
 import type { RecordSet, Repository, Source } from "./model.ts";
 import type { Tree } from "./tree.ts";
-import { allows, archiveLevel, ownHandSaid, wayOf, type ArchiveLevel } from "./terms.ts";
+import { allows, archiveLevel, loadArchives, ownHandSaid, treeSites, wayOf, type ArchiveLevel } from "./terms.ts";
 import { knownDisallow } from "./knownterms.ts";
 import { toolRobotsVerdict } from "./net.ts";
 import { claudeInChrome, CLAUDE_IN_CHROME_URL, SAVE_PAGES_MAX } from "./browser.ts";
@@ -115,12 +115,14 @@ export function treeBrowserArchives(tree: Tree, shared: string | undefined, o: {
   const urls: string[] = [];
   for (const r of [...tree.list<RecordSet>("recordset"), ...tree.list<Repository>("repository"), ...tree.list<Source>("source")])
     if (r.url && !r.retracted && URL.canParse(r.url)) urls.push(r.url);
+  // (read once for all of them: asked at every /status, a long research names many hosts)
+  const once = { tree, readOnly: true, sites: treeSites(tree), store: loadArchives(tree.env), ...(net ? { net } : {}) };
   for (const url of urls) {
     const host = new URL(url).hostname.toLowerCase();
     if (seen.has(host)) continue;
     seen.add(host);
     try {
-      const a = archiveLevel(tree.env, { url, tree, readOnly: true, ...(net ? { net } : {}) });
+      const a = archiveLevel(tree.env, { ...once, url });
       if (!a.browserOnly || a.refused || out.has(a.host) || (a.handOnly && !o.byHand)) continue;
       // (one the person signed for is by hand to everybody who looks: nothing of it is told apart here)
       if (a.signed && !o.byHand) continue;
