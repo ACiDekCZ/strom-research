@@ -148,6 +148,16 @@ export function refuseInHelp(env: Env, command: readonly string[], o: { writes: 
   });
 }
 
+/** The mark of an agent that looks at a result of somebody else's (commands/resultreview.ts): its report is all it writes. */
+export const JUDGE_ENV = "STROM_JUDGE";
+
+/** Such an agent has no strom: what it was given is all it needs, and no text of the result makes it do anything here. A second layer: it has no shell, or one in a sandbox. */
+export function refuseInJudge(env: Env, command: readonly string[]): void {
+  if (env[JUDGE_ENV] !== "1") return;
+  const name = ["strom", ...command].join(" ");
+  throw new UsageError(`${name}: not allowed while a result is looked at — propose an answer to each item in the report, nothing else`, { code: "review.read-only", params: { command: name }, hint: "write the report; the person decides" });
+}
+
 /** Letters and digits of any script, as a word's edge (never \b: CLAUDE.md). */
 const EDGE = "[^\\p{L}\\p{M}\\p{N}_]";
 

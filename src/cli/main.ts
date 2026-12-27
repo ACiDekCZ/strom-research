@@ -49,7 +49,7 @@ import { owedAfterWrite } from "../core/secondowed.ts";
 import { RELAYED_ENV, relayCall, relayedCommand } from "../core/relay.ts";
 import { noteCall } from "../core/sandbox.ts";
 import { sayGitWaiting } from "../core/gitwait.ts";
-import { ERROR_CODE, refuseInHelp, UNCLEAR_ERRORS } from "../core/helpmode.ts";
+import { ERROR_CODE, refuseInHelp, refuseInJudge, UNCLEAR_ERRORS } from "../core/helpmode.ts";
 import { noPermission } from "../core/writable.ts";
 import { completePath, pathOf, pathToRemember } from "../core/userpath.ts";
 import { appUrlShown, noticeStromApp } from "../core/stromapp.ts";
@@ -335,6 +335,7 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
     // What the user does in their own terminal (a login, the seal, a plugin installed): refused to an agent here, after
     // every option is read — the agents' rules match only what follows the command's name (strom --json seal adopt
     // passed Codex's), so they are a second layer and strom the first
+    refuseInJudge(env, def.path);
     if (def.refusesFirst) def.refusesFirst(ctx, { args: parsed.positionals, opts: v });
     // a help conversation (strom ask) reads only: strom refuses the rest itself, whatever the agent's permissions
     refuseInHelp(env, def.path, { writes: def.writes === true, dryRun: v["dry-run"] === true, options: Object.keys(v).filter((k) => v[k] !== undefined && v[k] !== false), hook: hookCall });

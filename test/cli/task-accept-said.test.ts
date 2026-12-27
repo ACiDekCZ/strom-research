@@ -239,10 +239,10 @@ test("a large result fits a screen or two, each long list saying how many more; 
 
 test("every text of the overview is used, and its counts are said the same in every language", () => {
   const dir = path.join(import.meta.dirname, "..", "..", "src", "commands");
-  const code = ["taskplansaid.ts", "taskaccept.ts", "taskacceptasks.ts"].map((f) => fs.readFileSync(path.join(dir, f), "utf8")).join("\n");
+  const code = ["taskplansaid.ts", "taskaccept.ts", "taskacceptasks.ts", "reviewsaid.ts"].map((f) => fs.readFileSync(path.join(dir, f), "utf8")).join("\n");
   const keys = Object.keys(UI).filter((k) => k.startsWith("ui.task.accept."));
-  const made = /^(?:new|of|field|asked|meanwhile|why|state)\./u;
-  for (const k of keys.map((k) => k.slice("ui.task.accept.".length)).filter((k) => !made.test(k))) assert.match(code, new RegExp(`["\`.]${k.replaceAll(".", "\\.")}["\`]`, "u"), k);
+  const made = /^(?:new|of|field|asked|meanwhile|why|state|review\.(?:choice|fell))\.|^review\.(?:running|done|stopped)$/u;
+  for (const k of keys.map((k) => k.slice("ui.task.accept.".length)).filter((k) => !made.test(k))) assert.match(code, new RegExp(`["\`.]${k.replace(/^review\./u, "").replaceAll(".", "\\.")}["\`]`, "u"), k);
   for (const k of keys)
     for (const lang of ["cs", "de", "pl"]) {
       const params = (l: string) => [...ui(l, k as keyof typeof UI, {}).matchAll(/\{(\w+)\}/gu)].map((m) => m[1]).sort();

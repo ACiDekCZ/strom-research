@@ -214,6 +214,11 @@ export class Said {
     return `[${x.n}] ${said()}${this.cites(x)}${this.status(x)}${more}`;
   }
 
+  /** What comes to a place where nothing stood: "Josef Lhoták [P0031]: birth 12. 3. 1843, Lhota". */
+  comes(x: PlanEntry): string {
+    return `${this.where(x)}: ${this.value(last(x.field), x.to)}`;
+  }
+
   /** The lines of a list, the rest of a long one only counted. */
   list(items: readonly string[], indent: string): string[] {
     const shown = this.all ? items : items.slice(0, LIST);
@@ -324,7 +329,7 @@ export class Said {
     const known = plan.known.map((k) => this.who(k.is));
     return [
       this.together(),
-      this.block("added", plan.added.map((x) => `${this.where(x)}: ${this.value(last(x.field), x.to)}${this.cites(x)}${this.status(x)}`)),
+      this.block("added", plan.added.map((x) => `${this.comes(x)}${this.cites(x)}${this.status(x)}`)),
       [
         ...this.words(),
         ...this.lowered(),
@@ -388,3 +393,6 @@ export const howSaid = (tree: Tree, plan: TaskPlan, lang: string): string[] => n
 
 /** One numbered line of it, as the plan says it: what a question at the terminal is about. */
 export const itemSaid = (tree: Tree, plan: TaskPlan, lang: string, x: PlanItem): string => new Said(tree, plan, lang, false).item(x);
+
+/** A new detail on one line, without what it rests on. */
+export const newSaid = (tree: Tree, plan: TaskPlan, lang: string, x: PlanEntry): string => new Said(tree, plan, lang, false).comes(x);

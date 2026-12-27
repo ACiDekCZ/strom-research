@@ -70,7 +70,7 @@ const EVENT: Record<string, string> = {
 const NAMED: Record<string, string> = { names: "name", label: "name" };
 
 /** What the app shows is whole and unquoted: whose words they are it says beside them. */
-class SaidToApp extends Said {
+export class SaidToApp extends Said {
   private readonly files: ReadonlySet<string>;
   /** The number here → the one in the file, of a scan known here already. */
   private readonly inFile: ReadonlyMap<string, string>;

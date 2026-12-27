@@ -3,6 +3,7 @@
 // Without --yes it reads only; how the file is read and checked: core/taskresultin.ts, what would come of it:
 // core/taskplan.ts, how it is written: core/taskaccept.ts.
 
+import fs from "node:fs";
 import { register } from "../cli/registry.ts";
 import { autoCommit } from "../cli/commit.ts";
 import { main } from "../cli/main.ts";
@@ -13,10 +14,14 @@ import { heldError, openSessions } from "../core/session.ts";
 import { acceptResult, busyWith } from "../core/taskaccept.ts";
 import { wentOut } from "../core/taskbase.ts";
 import type { Choice } from "../core/taskdecide.ts";
-import { emptyPlan, planResult } from "../core/taskplan.ts";
+import { sha256 } from "../core/seal.ts";
+import { emptyPlan, planResult, type TaskPlan } from "../core/taskplan.ts";
 import { handedOver, openResult } from "../core/taskresultin.ts";
 import { knownTreesIn } from "../core/tree.ts";
+import { keySaid } from "./acceptapp.ts";
 import { wordsFor } from "./people.ts";
+import { proposalsOf, runReview, stopReview } from "./resultreview.ts";
+import { reviewLines } from "./reviewsaid.ts";
 import { askedOf } from "./taskacceptasks.ts";
 import { howSaid, itemSaid, planSaid } from "./taskplansaid.ts";
 
@@ -32,6 +37,14 @@ function numbers(name: "take" | "same", said: string): number[] {
   if (bad !== undefined)
     throw new UsageError(`--${name} takes the numbers in brackets of the plan${name === "take" ? ", all or none" : ""}, not "${bad}"`, { hint: "the numbers: the same command without --yes", code: "task.accept-number", params: { n: bad } });
   return parts.map(Number);
+}
+
+/** The items to be looked at again, by their numbers in the plan or their keys. */
+function reviewed(plan: TaskPlan, said: string): string[] {
+  return said.split(/[\s,;]+/u).filter(Boolean).map((k) => {
+    const x = /^\d{1,6}$/u.test(k) ? plan.items.find((i) => i.n === Number(k)) : undefined;
+    return x ? keySaid(x.key) : k;
+  });
 }
 
 /** What the person says yes to (--take, --same); without --yes it would be lost. */
@@ -59,6 +72,8 @@ register({
     "what is proposed to be taken back only as a note at its record, nothing is ever deleted. --same says a new person is\n" +
     "the one here: what they came with is added to that one. What --take leaves out only the same file shows again; without\n" +
     "--take it waits, and a later result offers it too. Of the user's own computer changes and tasks come by themselves.\n" +
+    "--review has an agent read the scans and compare them with the result before the user decides: it only proposes, and\n" +
+    "what it proposed is filled in and explained when the same command then asks at a terminal.\n" +
     "Of several tasks that went as one file one plan, said task by task, what they share once, and one yes; those that\n" +
     "did not come back stay handed over.",
   args: [{ name: "file.zip", description: "the result, as it was sent back", required: true }],
@@ -67,15 +82,24 @@ register({
     { name: "yes", type: "boolean", description: "write what needs no decision, and what --take and --same say (without it: the plan alone; at a terminal it is asked after it, one thing after another)" },
     { name: "take", type: "string", value: "<numbers|all|none>", description: "the numbered ones to be written, by their numbers in the plan: \"1,3\" (with --yes); the rest is refused" },
     { name: "same", type: "string", value: "<numbers>", description: "new people who are the ones here they are shown beside, by their numbers in the plan (with --yes)" },
+    { name: "review", type: "string", value: "[<items>]", bare: "", description: "an agent looks at the result first and proposes an answer to each change, person, conflict and new detail with a scan (it uses the plan the agent runs on); only some of them again: by their numbers or keys" },
+    { name: "review-stop", type: "boolean", description: "stop the look at work on this file (what it proposed by then stays)" },
     { name: "all", type: "boolean", description: "every line of the long lists" },
   ],
-  examples: ['strom task accept "result.zip"', 'strom task accept "result.zip" --all', 'strom task accept "result.zip" --yes --take "1,3" --same "4" --plan 8f3a5c01'],
+  examples: ['strom task accept "result.zip"', 'strom task accept "result.zip" --all', 'strom task accept "result.zip" --yes --take "1,3" --same "4" --plan 8f3a5c01', 'strom task accept "result.zip" --review'],
   async run(ctx, { args, opts }) {
     const tree = ctx.tree();
     const file = openResult(ctx.resolvePath(args[0]!));
     const m = file.manifest;
     const said = choice(opts);
     const lang = wordsFor(ctx, tree).lang ?? "en";
+    const sha = sha256(fs.readFileSync(ctx.resolvePath(args[0]!)));
+    if (opts["review-stop"]) {
+      const r = await stopReview(tree, sha);
+      return { text: ui(lang, "ui.task.accept.review.stopped", { done: r.done, total: r.total }), data: r };
+    }
+    const looks = opts.review !== undefined && !writes(opts);
+    if (looks && opts.plan !== undefined) throw new UsageError("--review looks at the result as it is now: it goes without --plan", { hint: "strom task accept <file.zip> --review" });
     const looked = String(opts.plan ?? "").trim().toLowerCase();
     const known = knownTreesIn(ctx.settings.trees()?.value, ctx.settings.config.extraTrees ?? []);
     const other = (hash: string): string => ui(lang, "ui.task.accept.other", { was: looked.slice(0, 20), hash });
@@ -85,16 +109,25 @@ register({
       const busy = busyWith(tree, h);
       if (busy) throw heldError(tree, busy, busy.task!, HELD, "task.accept-held");
       const base = wentOut(tree, h, m);
-      const plan = planResult(tree, h, m, file.take(h.audience, base.records), base);
+      const r = file.take(h.audience, base.records);
+      const plan = planResult(tree, h, m, r, base);
+      const review = looks
+        ? await runReview(ctx, tree, {
+            sha, plan, h, r, shared: ctx.settings.shared()!.value, ...(opts.review === "" ? {} : { items: reviewed(plan, String(opts.review)) }),
+            begin: (x) => (ctx.json ? ctx.io.stderr : ctx.io.stdout)(`${ui(lang, x.total ? "ui.task.accept.review.begins" : "ui.task.accept.review.nothing", { n: x.total, agent: x.agent })}\n`),
+          })
+        : proposalsOf(tree, sha, { plan, h, r });
+      const proposed = review.proposals.length || review.state !== "idle" ? ["", ...reviewLines(tree, plan, lang, review, !!opts.all)] : [];
+      const data = proposed.length ? { ...plan, review } : plan;
       // at a terminal the same is asked, one after another; a plan asked for (--plan) is only looked at
       if (opts.plan === undefined && ctx.interactive && !emptyPlan(plan)) {
-        ctx.io.stdout(`${lines(...planSaid(tree, plan, lang, !!opts.all, true))}\n\n`);
+        ctx.io.stdout(`${lines(...planSaid(tree, plan, lang, !!opts.all, true), ...proposed)}\n\n`);
         const yes = await askedOf(ctx, lang, plan, h.audience === "own", (x) => itemSaid(tree, plan, lang, x));
         if (!yes) return { text: lines(...howSaid(tree, plan, lang)), data: plan };
         const said = (["take", "same"] as const).flatMap((k) => (yes[k] === undefined ? [] : [`--${k}`, String(yes[k])]));
         return { text: "", data: plan, exitCode: await main(["task", "accept", ctx.resolvePath(args[0]!), "--yes", "--plan", plan.hash, ...said, "--tree", tree.root], ctx.io, ctx.env, ctx.cwd) };
       }
-      return { text: lines(looked && looked !== plan.hash ? other(plan.hash) : undefined, ...planSaid(tree, plan, lang, !!opts.all)), data: plan };
+      return { text: lines(looked && looked !== plan.hash ? other(plan.hash) : undefined, ...planSaid(tree, plan, lang, !!opts.all), ...proposed), data };
     }
     const done = acceptResult(tree, {
       manifest: m,

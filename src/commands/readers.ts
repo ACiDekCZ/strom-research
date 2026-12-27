@@ -75,6 +75,8 @@ export interface ReadMore {
   head?: string;
   /** Stops the reader (a reading cancelled): its outcome is "stopped". */
   signal?: AbortSignal;
+  /** What its environment holds besides (JUDGE_ENV: every strom refused there). */
+  env?: Record<string, string>;
   /** A document read (strom document read): its pages as viewed and what the research knows of its source — what a service reads by. */
   doc?: { pages: DocPageView[]; source?: SourceAbout | undefined };
 }
@@ -551,7 +553,7 @@ export function readers(ctx: Context, tree: Tree, shared: string, kind: string, 
       kickoff: text,
       name: readerSessionName(tree, ctx.env, title),
       // (not the marks of the agent that ran strom read: the reader is an agent of its own)
-      env: { ...withoutAgentMarks(env), STROM_NONINTERACTIVE: "1", STROM_READER: "1" },
+      env: { ...withoutAgentMarks(env), STROM_NONINTERACTIVE: "1", STROM_READER: "1", ...more.env },
       settingsFile,
       reader: true,
       readerFiles: { views, report: draft, room: own },
