@@ -48,6 +48,7 @@ import { BATCH_MAX, BATCH_MIN, batchCall, batchCallAnswer, batchChoice, batchLef
 import { atArgs, hasMark, markError, markOf, pageOf as pageAt } from "../core/imageat.ts";
 import { phrase } from "../core/phrases.ts";
 import { browserKept, withoutBrowserReason } from "../core/browserhelp.ts";
+import { noBrowserHere } from "../core/browsernext.ts";
 import { goesAhead } from "../core/queue.ts";
 import { localDayOf } from "../core/readers.ts";
 import { scanLikeness } from "../core/samescan.ts";
@@ -1433,6 +1434,9 @@ function saveGate(ctx: Context, tree: Tree, t: Task, b: RecordSet, w: InboxWait 
         : `strom: ${g.level!.title ?? g.host} — no image of it through your browser (${may.why}): ${t.id} stays for the person to save by hand`,
       { code: `browser.${may.why}` },
     );
+  // a session strom started without the browser: nothing to save with, the task goes to the next one (core/browsernext.ts)
+  const none = noBrowserHere(ctx.env, tree.dryRun ? undefined : tree.root, g.level?.host ?? g.host, g.level?.title ?? g.host, t.id);
+  if (none) throw none;
   if (g.blocked) throw new UsageError(`strom: ${g.host} is left alone now${g.blocked.reason ? ` — ${g.blocked.reason}` : ""}: nothing goes to it before then, through your browser either. Go on with other work.`, asked1);
   if (g.level && !tree.dryRun) sayDefaultWay(ctx, [g.level]);
   return g;

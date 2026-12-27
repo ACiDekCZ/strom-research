@@ -10,10 +10,12 @@ import { detectAgent } from "../core/which.ts";
 import { ownRun, reviewListing } from "./taskreview.ts";
 import { openLikeDone, refuseDropPastReview } from "../core/taskreview.ts";
 import { agentBrowserAdvice, bookBrowserArchive, browserState } from "../core/browserhelp.ts";
+import { browserInNext, browserNext, browserNextSaid, sessionWithoutBrowser } from "../core/browsernext.ts";
 import { browserFix, browserFixWords, type BrowserFix } from "../core/browserfix.ts";
 import { lastTabOn } from "../core/chromehook.ts";
 import { knownScreenOnly } from "../core/knownterms.ts";
-import { knownTerms, troubleOver } from "../core/terms.ts";
+import { knownTerms, troubleOver, wayOf } from "../core/terms.ts";
+import { agentBrowser } from "../core/connector.ts";
 import { loadUserConfig, saveUserConfig, Settings } from "../core/config.ts";
 import { finishRegionOf, forHistory, refuseInHistorySession } from "../core/pastevents.ts";
 import { opsLogs } from "../core/opslog.ts";
@@ -691,6 +693,7 @@ function refuseSharperWait(ctx: Context, tree: Tree, id: string, b: RecordSet, a
   if (!a?.permitted || knownScreenOnly(url, knownTerms(ctx.env))) return;
   const agent = detectAgent(ctx.env) ?? ctx.settings.agent(tree.config).value;
   if (browserState(ctx.env, agent, tree.root).state !== "ready") return;
+  if (sessionWithoutBrowser(ctx.env)) return refuseWaitInsteadOfNext(ctx, tree, id, a.host, a.title ?? a.host);
   const session = currentSession(tree, ctx.env, ctx.refs);
   if (!session) return;
   const since = Date.parse(session.started);
@@ -708,6 +711,34 @@ function refuseSharperWait(ctx: Context, tree: Tree, id: string, b: RecordSet, a
   );
 }
 
+/**
+ * A wait for the person's browser, or for images by the person's hand, in a session strom started without the browser
+ * though the archive's way is the browser: nothing for the person to do — the task goes to its next session, which has
+ * it (core/browsernext.ts). Once: a session that has none either, after one handed the task over, waits as asked.
+ */
+function refuseWaitInsteadOfNext(ctx: Context, tree: Tree, id: string, host: string, name: string): void {
+  const next = browserInNext(ctx.env, tree.dryRun ? undefined : tree.root, host, id);
+  if (next !== "next") return;
+  const x = browserNextSaid(next, name, ctx.env, id);
+  throw new UsageError(`${id} not set waiting — ${x.said}`, { hint: x.hint, code: "task.wait-next-session", params: { task: id, ...(host ? { host } : {}) } });
+}
+
+/** strom task wait --browser none there: for the archive the task's session met, that of its books, else any the research goes to so. */
+function refuseBrowserNoneWait(ctx: Context, tree: Tree, id: string): void {
+  if (!isAgent(ctx.env) || !sessionWithoutBrowser(ctx.env)) return;
+  const agent = detectAgent(ctx.env) ?? ctx.settings.agent(tree.config).value;
+  if (browserState(ctx.env, agent, tree.root).state !== "ready") return;
+  const shared = ctx.settings.shared()?.value;
+  const met = Object.keys(browserNext(tree.root, id)?.hosts ?? {})[0];
+  if (met !== undefined) return refuseWaitInsteadOfNext(ctx, tree, id, met, met || "the archive");
+  for (const w of tree.get<Task>(id)?.where ?? []) {
+    const url = tree.get<RecordSet>(liveBook(tree, w)?.id ?? w)?.url;
+    const a = url ? levelAt(tree, url, shared) : undefined;
+    if (a && wayOf(a) === "browser") return refuseWaitInsteadOfNext(ctx, tree, id, a.host, a.title ?? a.host);
+  }
+  if (agentBrowser(tree, shared).on) refuseWaitInsteadOfNext(ctx, tree, id, "", "the archive");
+}
+
 function refuseOwnBrowserWait(ctx: Context, tree: Tree, id: string, w: { on: string; wait?: Task["wait"]; awaits?: Task["awaits"]; awaitsCheck?: Task["awaitsCheck"]; book?: RecordSet }): void {
   if (!isAgent(ctx.env)) return;
   const kind = w.awaits ? "images" : w.awaitsCheck ? "check" : (w.wait?.kind ?? "other");
@@ -719,6 +750,8 @@ function refuseOwnBrowserWait(ctx: Context, tree: Tree, id: string, w: { on: str
   if (!a?.permitted) return;
   const agent = detectAgent(ctx.env) ?? ctx.settings.agent(tree.config).value;
   if (browserState(ctx.env, agent, tree.root).state !== "ready") return;
+  // no browser in this session: the next one has it; none there either, the wait stands
+  if (sessionWithoutBrowser(ctx.env)) return refuseWaitInsteadOfNext(ctx, tree, id, a.host, a.title ?? a.host);
   const session = currentSession(tree, ctx.env, ctx.refs);
   if (!session) return;
   const since = Date.parse(session.started);
@@ -2290,6 +2323,7 @@ register(
         delete would.awaitsBrowser;
         delete would.wait;
         refuseWait(tree, { ...would, ...(wait ? { wait } : {}), ...(awaits ? { awaits } : {}), ...(awaitsCheck ? { awaitsCheck } : {}), ...decision });
+        if (awaitsBrowser && !awaitsBrowser.names) refuseBrowserNoneWait(ctx, tree, id);
         if (!awaitsBrowser) refuseOwnBrowserWait(ctx, tree, id, { on, ...(wait ? { wait } : {}), ...(awaits ? { awaits } : {}), ...(awaitsCheck ? { awaitsCheck } : {}), ...(b ? { book: b } : {}) });
         if (awaits?.again && b) refuseSharperWait(ctx, tree, id, b, parseImageList(awaits.again) ?? []);
       }

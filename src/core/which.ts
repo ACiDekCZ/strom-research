@@ -51,7 +51,7 @@ export function detectAgent(env: Env): string | undefined {
 
 /** What says an agent runs strom (detectAgent) — not the user's own settings of an agent (…_HOME). */
 export function isAgentMark(k: string): boolean {
-  return ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "AI_AGENT", "STROM_IN_AGENT", "OPENCODE", "OPENCODE_PID", "GROK_AGENT", "GROK_SESSION_ID", "CURSOR_AGENT"].includes(k) || (/^(CODEX|ANTIGRAVITY)_/.test(k) && !/_HOME$/.test(k));
+  return ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "AI_AGENT", "STROM_IN_AGENT", "STROM_SESSION_BROWSER", "OPENCODE", "OPENCODE_PID", "GROK_AGENT", "GROK_SESSION_ID", "CURSOR_AGENT"].includes(k) || (/^(CODEX|ANTIGRAVITY)_/.test(k) && !/_HOME$/.test(k));
 }
 
 /**

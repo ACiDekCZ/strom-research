@@ -29,6 +29,7 @@ import { clock } from "./net.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { readCodexConfig } from "../agents/effort.ts";
 import { clearSessionWait, permissionWait, waitingForDecision } from "./archivewait.ts";
+import { clearBrowserNext } from "./browsernext.ts";
 import { forgetLeftAlone } from "./leftalone.ts";
 import { Settings } from "./config.ts";
 import { unsavedOwnWait } from "./ownsave.ts";
@@ -735,6 +736,9 @@ export function closeSession(tree: Tree, s: Session, input: CloseInput): Session
     fs.rmSync(takenFile(tree.root, closed.id), { force: true });
     fs.rmSync(finishFile(tree.root, closed.id), { force: true });
     clearSessionWait(tree.root, closed.id);
+    // done with: no session of it needs the browser any more
+    const ended = closed.task ? tree.get<Task>(closed.task)?.state : undefined;
+    if (closed.task && (ended === "done" || ended === "dropped")) clearBrowserNext(tree.root, closed.task);
     forgetLeftAlone(tree.root, closed.id);
     // the time it was told (core/clock.ts timeLine) and an early close said once: gone with it
     for (const f of [timeSaidFile(tree.root, closed.id), timeSaidFile(tree.root, closed.id).replace(/\.json$/, ".close")]) fs.rmSync(f, { force: true });

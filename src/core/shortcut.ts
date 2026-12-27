@@ -135,7 +135,7 @@ export function openInNewTerminal(
   const scriptOnly = env.STROM_TERMINAL_TEST === "script" && env.STROM_ISOLATED === "1";
   if (env.STROM_NO_OPEN === "1" && !scriptOnly) return false;
   const { command, args } = lastingLauncher();
-  const skip = new Set(["STROM_WORKER", "STROM_SESSION", "STROM_IN_AGENT", "STROM_NONINTERACTIVE", "STROM_HANDOVER", "STROM_ADDONS", OPEN_PATH_VAR]);
+  const skip = new Set(["STROM_WORKER", "STROM_SESSION", "STROM_IN_AGENT", "STROM_SESSION_BROWSER", "STROM_NONINTERACTIVE", "STROM_HANDOVER", "STROM_ADDONS", OPEN_PATH_VAR]);
   const own = Object.entries(env).filter(([k, v]) => k.startsWith("STROM_") && !skip.has(k) && v !== undefined) as [string, string][];
   const marks = Object.keys(env).filter(isAgentMark);
   const dir = path.join(cwd, ".strom", "open");

@@ -257,6 +257,13 @@ for (const status of [401, 403])
       assert.deepEqual(images(s), ["/img/5359/1.jpg", "/img/5359/2.jpg"], "ended at the refusal");
       assert.equal(store(w).archives[HOST]?.shut, undefined, "never turned to the browser");
       assert.doesNotMatch(r.out + r.err, /from now on|strom media save/);
+      // the listing and the connector: left alone, not strom's default way
+      assert.doesNotMatch(r.err, /the first images of/);
+      for (const cmd of [["allow", "archive"], ["connector", "show", "lhota"]]) {
+        const said = (await w.ok(cmd)).out;
+        assert.match(said, /127\.0\.0\.1: [^\n]*it refused strom — left alone/);
+        assert.doesNotMatch(said, /images slowly/);
+      }
       s.hits.length = 0;
       for (const n of ["3", "4"]) assert.notEqual((await fetchImages(w, n)).code, 0);
       const save = await w.run(["media", "save", "T1", "--recordset", "B1", "--image", "3", "--url", `${s.base}/book/5359`], agent);

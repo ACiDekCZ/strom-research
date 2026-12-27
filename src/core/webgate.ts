@@ -22,10 +22,10 @@
 
 import path from "node:path";
 import type { Env } from "./paths.ts";
-import { allows, archiveLevel, archivesMode, autoReason, keyHost, loadArchives, termsFor, termsOpen, wayOf, type ArchiveLevel, type ConnectorLike } from "./terms.ts";
+import { allows, archiveLevel, archivesMode, autoReason, ownHandSaid, keyHost, loadArchives, termsFor, termsOpen, wayOf, type ArchiveLevel, type ConnectorLike } from "./terms.ts";
 import { AGENT_TOOL_TOKENS, clock, hostAllowed, hostState, REFUSED_FOREVER, robotsYields, toolRobotsVerdict, type RobotsState } from "./net.ts";
 import { knownDisallow } from "./knownterms.ts";
-import { agentBrowserAdvice, browserState } from "./browserhelp.ts";
+import { agentBrowserAdvice, browserState, handOnlyReason } from "./browserhelp.ts";
 import { listConnectors } from "./connector.ts";
 import { metricsDir, termsPagesToday } from "./metrics.ts";
 import { settingsTrust } from "./trust.ts";
@@ -215,15 +215,17 @@ export function webGate(o: { env: Env; tree?: Tree; url: string; shared: string 
     // browser neither — no permission that could help
     const known = knownDisallow(host);
     const listed = known.length > 0 && !toolRobotsVerdict({ at: 0, status: 200, groups: [{ agents: ["*"], allow: [], disallow: known }] }, target, []).allowed;
+    const hand = ownHandSaid(a);
+    if (hand) return out({ allow: false, why: "browser", reason: handOnlyReason(hand, name, o.task, book, otherWay(host, o.url, o.task)) });
     // strom's default there is the browser, only none is here for this agent: said as it is (what would bring it)
-    if (a.level !== "manual" && !listed && a.auto?.why === "no-browser" && !a.permission)
+    if (!listed && a.auto?.why === "no-browser" && !a.permission)
       return out({ allow: false, why: "browser", reason: `strom: ${name} lets automated tools in only through a person's browser — ${by}: no web fetch. ${throughBrowser(o, a, book)} ${otherWay(host, o.url, o.task)}` });
-    if (a.level === "manual" || wayOf(a) === "manual" || listed)
+    if (wayOf(a) === "manual" || listed)
       return out({
         allow: false,
         why: "browser",
         reason:
-          `strom: ${name} lets automated tools in only through a person's browser — ${by} — and ${listed && a.level !== "manual" && wayOf(a) !== "manual" ? `strom's list of archives keeps every automated tool off ${target}` : a.permission === "manual" && a.level !== "manual" ? "the person chose its images by hand" : a.level !== "manual" && a.auto ? `nobody decided for it, so by hand (${autoReason(a.auto.why)}${a.auto.why === "closed" ? "" : `; the person alone changes it: strom allow archive ${a.host} --way browser`})` : "its terms keep it for a person's hand"}: no web fetch, not through your browser either. ` +
+          `strom: ${name} lets automated tools in only through a person's browser — ${by} — and ${listed && wayOf(a) !== "manual" ? `strom's list of archives keeps every automated tool off ${target}` : a.permission === "manual" ? "the person chose its images by hand" : `nobody decided for it, so by hand (${autoReason(a.auto!.why)}; the person alone changes it: strom allow archive ${a.host} --way browser)`}: no web fetch, not through your browser either. ` +
           `The person saves what is needed by hand: strom task wait ${o.task ?? "T…"} --images ${book}:<numbers> --on "<the book, its link, which images — impersonal, in the research language>" (strom makes the inbox folder they go into; saved there, they bring the task back by themselves). ${otherWay(host, o.url, o.task)}`,
       });
     // the person allowed it "through the browser" already (or its level lets a browser in): the way on is the agent's

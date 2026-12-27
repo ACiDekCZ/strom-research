@@ -25,6 +25,7 @@ import { modeEnv } from "../runners/claude.ts";
 import { globalTargets, installGlobal, isInstalled, uninstallGlobal } from "../agents/global.ts";
 import { syncAgentFiles } from "../agents/files.ts";
 import { AGENTS, findAgent, isAgent, withoutAgentMarks } from "../core/which.ts";
+import { SESSION_BROWSER_ENV } from "../core/browsernext.ts";
 import { withoutSecret } from "../core/bridgeguard.ts";
 import { DESKTOP_APPS, agentsHere, whereToTalk } from "../core/apps.ts";
 import { codexHookState } from "../core/codexhook.ts";
@@ -445,6 +446,8 @@ async function converse(ctx: Context, opts: Record<string, string | boolean | st
       const path0 = prependPath(withoutAgentMarks(ctx.env), shimDir(tree, { pin: true }));
       const env: Record<string, string | undefined> = { ...(help ? prependPath(path0, helpShimDir(tree.root)) : path0), ...agentEnv, STROM_WORKER: worker, STROM_IN_AGENT: agent, ...(base.model ? { STROM_MODEL: base.model } : {}), ...(base.effort ? { STROM_MODEL_EFFORT: base.effort } : {}) };
       delete env.STROM_HANDOVER;
+      // whether it has the browser: what it is told of an archive only a browser goes to (core/browsernext.ts)
+      if (agent === "claude" && !help) env[SESSION_BROWSER_ENV] = base.chrome ? "on" : "off";
       // Codex below full works in its sandbox, which lets no reader start: this strom starts them for it, outside it, while
       // the conversation lasts (core/relay.ts) — never for a help conversation, which reads only
       relay = help ? undefined : readerRelay(sandboxOfRun(agent, level), tree.root, worker, env, shared);

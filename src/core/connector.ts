@@ -34,7 +34,8 @@ import type { Tree } from "./tree.ts";
 import { decodeImage, encodeImage, imageSize, imageSizeOfFile } from "../image/index.ts";
 import { blank, paste, toRgb, type RawImage } from "../image/image.ts";
 import { botCheck, VIEWERS, type PageAnswer, type PageRequest, type Viewer } from "./browser.ts";
-import { allows, archiveLevel, browserPermitted, termsOpen, shutOf } from "./terms.ts";
+import { allows, archiveLevel, browserPermitted, termsOpen, shutOf, wayOf } from "./terms.ts";
+import { browserNext, browserNextHosts } from "./browsernext.ts";
 import { bookBrowserArchive, treeBrowserArchives } from "./browserhelp.ts";
 
 /** The newest version of the contract. */
@@ -321,7 +322,9 @@ export function routeOf(env: Env, c: Connector): { via: Route; chosen?: RouteCho
  * allow no automation, nor of one that restricts it without the person's permission "through the browser".
  */
 export function browserConnectors(env: Env, shared: string | undefined): Connector[] {
-  return listConnectors(shared).filter((c) => !byHandOnly(c) && routeOf(env, c).via === "browser" && browserPermitted(env, c));
+  // (strom's own way straight there shut — its robots.txt, its check: the browser saves the images from the archive's
+  // pages though the connector itself knows no way through it)
+  return listConnectors(shared).filter((c) => !byHandOnly(c) && (routeOf(env, c).via === "browser" || !!shutOf(env, c)) && browserPermitted(env, c));
 }
 
 /** A site as written anywhere: lower case, without "*." or "www.". */
@@ -370,6 +373,9 @@ export function agentBrowser(tree: Tree, shared: string | undefined): { on: bool
   const archives = treeBrowserArchives(tree, shared).filter((a) => a.permitted);
   for (const a of archives) hosts.add(a.host);
   const net = shared ? path.join(shared, "net") : undefined;
+  // an archive a session without the browser met, its task handed over to one with it (core/browsernext.ts)
+  const next = browserNextHosts(tree.root).filter((h) => throughBrowser(tree, shared, h));
+  for (const h of next) hosts.add(h);
   if (always) {
     // never the sites whose terms allow no automation, nor those that restrict it without the person's "through the browser",
     // nor one that refused strom's client (core/terms.ts reads the limiter's state)
@@ -387,7 +393,21 @@ export function agentBrowser(tree: Tree, shared: string | undefined): { on: bool
       return false;
     }
   };
-  return { on: always || via.length > 0 || archives.length > 0, hosts: [...hosts].filter((h) => !paused(h)), always };
+  return { on: always || via.length > 0 || archives.length > 0 || next.length > 0, hosts: [...hosts].filter((h) => !paused(h)), always };
+}
+
+/** Is the browser the way of an archive's images now (the person's word, else strom's default way)? */
+function throughBrowser(tree: Tree, shared: string | undefined, host: string): boolean {
+  if (!host) return false;
+  try {
+    const connector = listConnectors(shared, tree.env).find((c) => c.manifest.hosts.map(bareHost).includes(host));
+    // a connector the person set to the browser, at an archive of no restriction
+    if (connector && browserConnectors(tree.env, shared).some((c) => c.name === connector.name)) return true;
+    const a = archiveLevel(tree.env, { url: `https://${host}/`, tree, readOnly: true, ...(connector ? { connector } : {}), ...(shared ? { net: path.join(shared, "net") } : {}) });
+    return !a.refused && !a.handOnly && wayOf(a) === "browser";
+  } catch {
+    return false;
+  }
 }
 
 /** The site of an address, or nothing when it is none. */
@@ -410,10 +430,13 @@ const FETCHES_NOTHING: readonly Task["level"][] = ["narrate", "request"];
  * through the browser; a task that names no record set, or one whose site is not known, as the tree (it may search
  * an archive through the browser). Readers and the scan reader never get them (their own tools).
  */
-export function sessionBrowser(tree: Tree, shared: string | undefined, task: Pick<Task, "level" | "origin" | "where">): { on: boolean; why: string } {
+export function sessionBrowser(tree: Tree, shared: string | undefined, task: Pick<Task, "level" | "origin" | "where"> & { id?: string }): { on: boolean; why: string } {
   const web = agentBrowser(tree, shared);
   if (!web.on) return { on: false, why: "no archive of this research goes through the browser" };
   if (web.always) return { on: true, why: "agent.browser always" };
+  // handed over by a session that had no browser ("": the agent needed one, the archive not said)
+  const met = task.id ? Object.keys(browserNext(tree.root, task.id)?.hosts ?? {}).find((h) => !h || throughBrowser(tree, shared, h)) : undefined;
+  if (met !== undefined) return { on: true, why: `handed over by a session without the browser${met ? ` (${met})` : ""}` };
   if (FETCHES_NOTHING.includes(task.level) || task.origin === HYPOTHESIS_LINKS_ORIGIN) return { on: false, why: `a ${task.origin === HYPOTHESIS_LINKS_ORIGIN ? "hypothesis-links" : task.level} task fetches nothing` };
   if (typeof task.origin === "string" && task.origin.startsWith("reconsider:")) return { on: false, why: "a review of tasks fetches nothing" };
   const books = task.where.map((w) => tree.get<RecordSet>(w)).filter((b): b is RecordSet => b?.type === "recordset");

@@ -61,6 +61,7 @@ import { runDefault } from "../core/runchoice.ts";
 import { RUNNERS } from "../runners/index.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { AGENTS, detectAgent, isAgent, which, withoutAgentMarks } from "../core/which.ts";
+import { browserNext, SESSION_BROWSER_ENV, sessionWithoutBrowser } from "../core/browsernext.ts";
 import { requireAgentCli } from "../core/agentcli.ts";
 import { askGate, checkGateSpec, DEFAULT_WAIT_MS, ensureGatesDir, gateLogLine, gateRecord, loadGate, recordGate, type Gate, type GateAnswer, type GateRecord } from "../core/gate.ts";
 import { limitReserve, limitResume } from "../core/planlimit.ts";
@@ -115,6 +116,8 @@ function written(tree: Tree): string {
  */
 export function briefBrowser(tree: Tree, shared: string | undefined, session: Session | undefined, task: Task | undefined): string[] | undefined {
   if ((session?.runner ?? session?.agent) !== "claude") return undefined;
+  // the brief asked for in a session started without it: its archive's way may have become the browser since
+  if (sessionWithoutBrowser(tree.env)) return undefined;
   const web = agentBrowser(tree, shared);
   if (!web.on || (session?.runner && task && !sessionBrowser(tree, shared, task).on)) return undefined;
   return web.hosts;
@@ -1113,6 +1116,7 @@ const RUN_GONE = "the run stopped before the session ended (interrupted, or the 
 function idleSessions(tree: Tree, taskId: string): number {
   // the sessions whose fetch in the background is at work: their images come — nothing recorded yet is no failure (1207)
   const fetching = new Set(activeFetches(tree.root).filter((f) => f.background && f.session).map((f) => f.session!));
+  const handed = Object.values(browserNext(tree.root, taskId)?.hosts ?? {}).map((h) => h.by);
   const sessions = tree
     .list<Session>("session")
     .filter((x) => x.task === taskId && x.state !== "open")
@@ -1128,6 +1132,8 @@ function idleSessions(tree: Tree, taskId: string): number {
     if (x.metrics?.limit) continue;
     // it started a fetch in the background that is at work: its images still come (an archive's limit, 1207)
     if (fetching.has(x.id)) continue;
+    // it had no browser and handed the task over to one that has it (core/browsernext.ts)
+    if (handed.includes(x.id)) continue;
     n++;
   }
   return n;
@@ -1389,7 +1395,7 @@ register(
     const worker = `run-${process.pid}-${Date.now().toString(36)}`;
     // Working alone without the person's add-ons (agent.addons off): said to what the agent runs of strom too — Codex
     // then goes without its browser (runners/codex.ts switches node_repl off), whatever its hooks (core/browserhelp.ts)
-    const runEnv: Env = { ...ctx.env, STROM_WORKER: worker, ...(!opts.interactive && !ctx.settings.agentAddons(treeCfg) ? { STROM_ADDONS: "off" } : {}) };
+    const runEnv: Env = { ...ctx.env, [SESSION_BROWSER_ENV]: undefined, STROM_WORKER: worker, ...(!opts.interactive && !ctx.settings.agentAddons(treeCfg) ? { STROM_ADDONS: "off" } : {}) };
     // Present in the tree for the others at work (conversations with agents): strom shows who works.
     // the line of a run of one line (spec 126): held while the run lives — a second run of it is refused, as a run past
     // run.parallel (the person's: default 3) and a run of a line beside a run of a strom that knows no lines
@@ -1579,6 +1585,10 @@ register(
       // the task taken up again next, its fetch ended (or ending): FETCH_RESUMES_MAX at most beyond the sessions asked
       let resume: string | undefined;
       let resumes = 0;
+      // the tasks handed over by a session without the browser, taken up again with it: each once in a run
+      const handedToBrowser = new Set<string>();
+      // the agent's settings let its browser tools in (written at the run's start, else before the first session with them)
+      let browserAllowed = !!web?.on;
       /** Wait for the fetches (`of` a task, else any of this run's) to end: false when the run stops meanwhile (stopCode set). */
       const waitFetches = async (of?: string): Promise<boolean> => {
         const now = ownFetches(of);
@@ -2067,6 +2077,12 @@ register(
           // the browser only for a session whose task may need it (a story, a letter, a book served directly: none) —
           // and then the brief says how it is used
           sites = runnerId === "claude" ? briefBrowser(tree, ctx.settings.shared()?.value, session, task) : undefined;
+          if (sites && !browserAllowed) {
+            // an archive's way became the browser during the run: the agent's settings let its tools in from now on
+            browserAllowed = true;
+            const files = syncAgentFiles(tree);
+            if (files.length) tree.withTreeLock(() => tree.commit(`Agent instructions: ${files.join(", ")}`, files));
+          }
           // (no "No readers" for Codex's sandbox: this strom starts the session's readers outside it, its relay below)
           brief = buildBrief(tree, { task, session, budget, shared: ctx.settings.shared()?.value, deadline, browser: sites });
           const briefFile = path.join(root, ".strom", "briefs", `${session.id}.md`);
@@ -2147,6 +2163,8 @@ register(
           STROM_SESSION: session.id,
           // which agent strom runs in, should its sandbox hide the agent's own marks (core/which.ts)
           STROM_IN_AGENT: runnerId,
+          // whether it has the browser: what it is told of an archive only a browser goes to (core/browsernext.ts)
+          ...(runnerId === "claude" ? { [SESSION_BROWSER_ENV]: sites ? "on" : "off" } : {}),
           STROM_DEADLINE: new Date(deadline).toISOString(),
           STROM_MINUTES: String(minutes),
           // the model it works with, for what strom does inside the session (readers, the size of views) — as a
@@ -2435,6 +2453,15 @@ register(
         }
         // taken up again so many times, its fetch still at work with nothing yet: the run ends — said why, and where to look
         if (i + 1 >= max && again && resumes >= FETCH_RESUMES_MAX) fetchGaveUp = again;
+        // The task handed over by a session without the browser (core/browsernext.ts): taken up again at once by one with
+        // it — once in a run, beyond the sessions asked where this was the last (or a task the user named)
+        const handed = sites === undefined && runnerId === "claude" && after.get<Task>(task.id)?.state === "open" ? browserNext(root, task.id) : undefined;
+        if (handed && !handedToBrowser.has(task.id) && Object.values(handed.hosts).some((h) => h.by === session.id)) {
+          handedToBrowser.add(task.id);
+          resume = task.id;
+          if (i + 1 >= max || i < picked.length) i--;
+          continue;
+        }
         // A tree check the user named (--task T, the Strom app's "now", spec 184 K3a) given back unfinished (the time
         // limit, --continue): taken up again at once, up to its estimate's sessions and one more in this run — not one
         // done, stopped (strom health stop) or put aside; held by another run meanwhile: left out, as any task named

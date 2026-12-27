@@ -410,7 +410,8 @@ export function pendingQuestions(env: Env): PendingQuestion[] {
   return oneArchive(
     store.pending.flatMap((q) => {
       if (q.kind === "permission" && q.trouble) return troubleStands(env, store, q) ? [q] : [];
-      if (q.kind === "permission" && !asks && q.host && !store.archives[q.host]?.way) return [];
+      // (nor one by hand for a reason of its own in strom's list: nothing to choose there, whatever the setting)
+      if (q.kind === "permission" && (!asks || (q.host && handByList(env, q.host))) && q.host && !store.archives[q.host]?.way) return [];
       if (q.kind !== "takeover" || !q.hosts) return [q];
       const left = (q.connectors ?? []).filter((n) => !q.hosts?.[n] || !coveredByTerms(env, q.hosts[n]!));
       return left.length ? [{ ...q, connectors: left }] : [];
@@ -623,6 +624,15 @@ export function autoReason(why: AutoWhy): string {
           : "it keeps automated tools off, a browser too";
 }
 
+/**
+ * Why an archive is by a person's hand only for a reason of its own — its terms, or strom's default way there
+ * (ArchiveLevel.handOnly): no way through a browser is offered nor hinted (spec 205 N2). None: another way is open,
+ * or the hand is the person's own choice, or only a browser is missing here.
+ */
+export function ownHandSaid(a: Pick<ArchiveLevel, "level" | "handOnly">): string | undefined {
+  return a.level === "manual" ? "its terms keep it for a person's hand" : a.handOnly ? autoReason(a.handOnly) : undefined;
+}
+
 /** The way an archive's images go: the person's decision, else strom's default. */
 export function wayOf(a: Pick<ArchiveLevel, "permission" | "auto">): Way | undefined {
   return a.permission ?? a.auto?.way;
@@ -638,6 +648,12 @@ export interface ArchiveLevel {
   permission?: Way;
   /** The way strom takes its images where the person decided nothing (never their permission, never written). */
   auto?: AutoWay;
+  /**
+   * By hand for a reason of the archive's own (its terms name AI, its written consent, an account, closed to tools),
+   * nothing milder decided by the person: no way through a browser is offered nor hinted there, to anybody. Not a
+   * browser missing here, nor the person's "by hand" where the archive allows more.
+   */
+  handOnly?: AutoWhy;
   /**
    * The level rests on terms nobody has read yet: a connector that found none (or one the person has not confirmed),
    * and the floor strom kept of that same reading — restricted as a floor, still not terms that restrict.
@@ -860,6 +876,7 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
   // the person's permission: from settings verified as theirs; their "by hand" from every place (stricter is anybody's)
   const permission: Way | undefined = rec.way === "manual" || other.way === "manual" ? "manual" : trust.verified ? rec.way : undefined;
   const auto = permission || refused || rank(level) !== rank("restricted") ? undefined : autoWay(env, input, { host, browserOnly: !!browserOnly, shut: !!shut || shutBeside(store, c, host), namesAi: !!net?.robotsAi });
+  const handOnly = refused || rank(level) !== rank("restricted") || (permission && permission !== "manual") ? undefined : ownHand(env, input, { host, browserOnly: !!browserOnly, shut: !!shut || shutBeside(store, c, host), namesAi: !!net?.robotsAi });
   const by = [...new Set(from.filter((f) => rank(f.level) === rank(level) && (rank(level) > 0 || f.level === "allowed")).map((f) => f.by))];
   // the floor kept of this connector's own reading (not one it read restricted once), of no other place
   const floorOfIt = !!c && rec.floorBy === "strom" && rec.floorConnector === c.name && rec.seen?.[c.name]?.level !== "restricted" && !other.floor;
@@ -897,6 +914,7 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
     ...(termsUnknown ? { termsUnknown: true as const } : {}),
     ...(permission ? { permission } : {}),
     ...(auto ? { auto } : {}),
+    ...(handOnly ? { handOnly } : {}),
     ...(!trust.verified ? { unverified: trust.why ?? "the settings are not verified as the person's" } : {}),
     // through a record set the archive is not the site's: never named by it (K051)
     title: known?.name ?? (t && !t.recordset ? t.repo.name : undefined) ?? c?.manifest.title ?? host,
@@ -985,27 +1003,56 @@ export function archivesMode(env: Env): ArchiveWaySetting {
   return ARCHIVE_WAYS[Math.max(0, ...said.map((w) => ARCHIVE_WAYS.indexOf(w as ArchiveWaySetting)))]!;
 }
 
-/**
- * The default way of a restricted archive's images where the person decided nothing — undefined: strom asks (the
- * setting), or nothing here takes images there (no connector, an archive any browser may read).
- */
-function autoWay(env: Env, input: LevelInput, o: { host: string; browserOnly: boolean; shut: boolean; namesAi: boolean }): AutoWay | undefined {
-  const mode = archivesMode(env);
-  if (mode === "ask") return undefined;
-  if (mode === "manual") return { way: "manual", why: "setting" };
-  const byList = knownTerms(env).find((k) => k.byDefault?.way === "manual" && within(o.host, k.host));
-  if (byList) return { way: "manual", why: byList.byDefault!.why };
-  if (o.namesAi) return { way: "manual", why: "ai" };
+/** What an archive's way is decided on beside its level: its host, and what its robots.txt and strom's own way there met. */
+interface WayFacts {
+  host: string;
+  browserOnly: boolean;
+  shut: boolean;
+  namesAi: boolean;
+}
+
+/** The routes of a connector to an archive's images: whether it takes any, and whether straight there. */
+function routesOf(env: Env, input: LevelInput, o: WayFacts): { takes: boolean; direct: boolean; browser: boolean } {
   const c = input.connector;
   const m = c?.manifest;
   const takes = !!m && (m.can === undefined || m.can.some((x) => x === "fetch" || x === "part" || x === "locate"));
-  if (!o.browserOnly && !takes) return undefined;
   const routes: readonly string[] = m?.routes?.length ? m.routes : ["direct"];
   // the route the person switched the connector to holds; nothing straight where only a browser goes
   const switched = c ? loadUserConfig(env).connectorRoutes?.[c.name]?.via : undefined;
-  if (takes && !o.browserOnly && !o.shut && !m!.browser?.pages && routes.includes("direct") && !(switched === "browser" && routes.includes("browser"))) return { way: "slow", why: "default" };
-  if (!o.browserOnly && !o.shut && !routes.includes("browser")) return { way: "manual", why: "closed" };
-  if (knownDisallow(o.host).includes("/")) return { way: "manual", why: "closed" };
+  const browser = routes.includes("browser");
+  return { takes, browser, direct: takes && !o.browserOnly && !o.shut && !m!.browser?.pages && routes.includes("direct") && !(switched === "browser" && browser) };
+}
+
+/** Strom's list of archives' terms keeps this one for a person's hand unless they decide otherwise: why. */
+function handByList(env: Env, host: string): AutoWhy | undefined {
+  return knownTerms(env).find((k) => k.byDefault?.way === "manual" && within(host, k.host))?.byDefault?.why;
+}
+
+/** Why an archive's images are by hand for a reason of its own (strom's list, its robots.txt, closed to tools), if so. */
+function ownHand(env: Env, input: LevelInput, o: WayFacts): AutoWhy | undefined {
+  const byList = handByList(env, o.host);
+  if (byList) return byList;
+  if (o.namesAi) return "ai";
+  const r = routesOf(env, input, o);
+  if ((!o.browserOnly && !r.takes) || r.direct) return undefined;
+  if (!o.browserOnly && !o.shut && !r.browser) return "closed";
+  return knownDisallow(o.host).includes("/") ? "closed" : undefined;
+}
+
+/**
+ * The default way of a restricted archive's images where the person decided nothing — undefined: strom asks (the
+ * setting; never for one by hand for a reason of its own), or nothing here takes images there (no connector, an archive any browser may read).
+ */
+function autoWay(env: Env, input: LevelInput, o: WayFacts): AutoWay | undefined {
+  const mode = archivesMode(env);
+  if (mode === "manual") return { way: "manual", why: "setting" };
+  // by hand for a reason of the archive's own: nothing to ask the person either
+  const own = ownHand(env, input, o);
+  if (own) return { way: "manual", why: own };
+  if (mode === "ask") return undefined;
+  const r = routesOf(env, input, o);
+  if (!o.browserOnly && !r.takes) return undefined;
+  if (r.direct) return { way: "slow", why: "default" };
   const tree = input.tree as Partial<Tree> | undefined;
   const agent = detectAgent(env) ?? new Settings(env, {}).agent(tree?.config).value;
   return browserState(env, agent, tree?.root).state === "ready" ? { way: "browser", why: "default" } : { way: "manual", why: "no-browser" };

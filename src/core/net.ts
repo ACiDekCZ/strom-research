@@ -1281,7 +1281,7 @@ export async function politeRequest(url: string, opts: NetOptions, redirects = 0
         "robots",
         host,
         `${host}/robots.txt keeps AI tools off by name ("User-agent: ${named}") — nobody decided for this archive, so strom did not ask it`,
-        `by hand, or the person's decision: strom allow archive ${host} --way slow`,
+        "the user saves what is needed by hand",
         undefined,
         { robots: { line: `User-agent: ${named}`, path: `${u.pathname}${u.search}`, all: false } },
       );

@@ -4,7 +4,7 @@
 // (the agent neither sees nor clicks it), and when nobody can be asked the question waits in strom's menu while the
 // work goes on with other sources. An agent may make an archive stricter; nothing milder is ever its to decide.
 
-import { browserAdviceFor, browserHelps, browserKept, browserState, treeBrowserArchives } from "../core/browserhelp.ts";
+import { agentBrowserAdvice, browserAdviceFor, browserCould, browserHelps, browserKept, browserState, treeBrowserArchives } from "../core/browserhelp.ts";
 import { floorNotes, floorSource, holdText, type FloorNote } from "../core/floor.ts";
 import { detectAgent } from "../core/which.ts";
 import fs from "node:fs";
@@ -17,8 +17,9 @@ import { EXIT, StromError, UsageError } from "../core/errors.ts";
 import { isAgent } from "../core/which.ts";
 import { canShowDialog, systemChoice, WAIT_SECONDS, type ChoiceText } from "../core/dialog.ts";
 import { markAsking } from "../core/deviceagent.ts";
+import { noBrowserHere } from "../core/browsernext.ts";
 import { bareHost, listConnectors, routeOf, routesOf, type Connector } from "../core/connector.ts";
-import { hostAllowed, clearBlock, hostPace, hostState, netTrust, paceText, robotsNow, ROBOTS_MS, type NetVerdict, type Pace } from "../core/net.ts";
+import { hostAllowed, clearBlock, hostPace, hostState, netTrust, paceText, REFUSED_FOREVER, robotsNow, ROBOTS_MS, type NetVerdict, type Pace } from "../core/net.ts";
 import { settingsTrust } from "../core/trust.ts";
 import { readJsonIfExists, writeJson } from "../core/json.ts";
 import { Tree, findTreeUpwards } from "../core/tree.ts";
@@ -36,6 +37,7 @@ import {
   keepReadings,
   askLater,
   autoReason,
+  ownHandSaid,
   archivesMode,
   claimOf,
   connectorLevels,
@@ -69,7 +71,7 @@ import {
   type Route,
   type Way,
 } from "../core/terms.ts";
-import { askTrouble, browserMissing, troubleOf, troubleSaid, troubleWays } from "../core/archivetrouble.ts";
+import { askTrouble, browserMissing, refusalOf, troubleOf, troubleSaid, troubleWays } from "../core/archivetrouble.ts";
 
 /** The images (or pages) of an archive wait for the person's decision: nothing was asked of the archive. */
 export class NeedsPermissionError extends StromError {
@@ -506,7 +508,7 @@ export function browserOnlyRefusal(ctx: Context, c: Connector, a: ArchiveLevel, 
     hint:
       find +
       `go on with another way to the same records (another archive, the parish, an index, a catalogue), or the user saves what the research needs by hand: ${manual}` +
-      `${pages ? "" : " — only a connector whose pages come from the person's browser (browser.pages) goes there, with the person's permission"}` +
+      `${pages || ownHandSaid(a) ? "" : " — only a connector whose pages come from the person's browser (browser.pages) goes there, with the person's permission"}` +
       `${advice ? `; ${advice}` : browser && wayOf(a) !== "browser" ? `; its images through the agent's browser, one at a time, only with the person's permission "through the browser" (${allow} — the person's)` : ""}`,
     code: "archive.browser",
     details: {
@@ -523,6 +525,17 @@ export function browserOnlyRefusal(ctx: Context, c: Connector, a: ArchiveLevel, 
   });
 }
 
+/** The archive refused strom a while ago and is left alone now: its host that did, and until when. */
+export function refusedNow(ctx: Context, host: string): Trouble | undefined {
+  return pendingQuestions(ctx.env).find((q) => q.host === host && q.trouble?.kind === "refused")?.trouble ?? refusalOf(netHere(ctx), host);
+}
+
+/** The same in one clause, for an agent's eyes. */
+export function refusedSaid(x: Trouble): string {
+  const until = x.until !== undefined && x.until < REFUSED_FOREVER ? ` until ${new Date(x.until).toISOString().slice(0, 16)}Z` : "";
+  return `it refused strom — left alone${until}, no images of it by any way of strom's`;
+}
+
 /** An archive's trouble kept as its one question for the person, with this command's task: what the agent is told of it. */
 export function tellTrouble(ctx: Context, a: ArchiveLevel, x: Trouble, c?: Connector): string | undefined {
   if (ctx.current()?.dryRun) return undefined;
@@ -537,29 +550,35 @@ export function tellTrouble(ctx: Context, a: ArchiveLevel, x: Trouble, c?: Conne
  */
 export function sayTurned(ctx: Context, a: ArchiveLevel, why: Shut["why"]): void {
   const said = ui(ctx.uiLang(), why === "check" ? "ui.archive.turned.check" : "ui.archive.turned.robots", { title: a.title ?? a.host });
+  // the one sentence of the way there: the default way's own is not said beside it, nor at the next image
+  const net = netHere(ctx);
+  if (net) wayFresh(net, a.host, "browser");
   ctx.io.stderr(agentRuns(ctx) ? `note: ${a.title ?? a.host}: strom's way straight there is over (${why === "check" ? "the site checks whether a person is there" : "its robots.txt keeps strom off the images"}) — its images go through the browser from now on, nobody was asked. Tell the user once: "${said}"\n` : `${said}\n`);
+}
+
+/** Is this way to an archive new on this computer — kept from now on (<net>/ways): lost, it is only said again. */
+function wayFresh(net: string, host: string, way: Way): boolean {
+  const file = path.join(net, "ways", `${host.replace(/[^\p{L}\p{N}.-]/gu, "_")}.json`);
+  try {
+    if (readJsonIfExists<{ way?: string }>(file)?.way === way) return false;
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    writeJson(file, { way, at: new Date().toISOString() });
+  } catch {
+    // not kept: said again at the next fetch
+  }
+  return true;
 }
 
 /**
  * The first images of an archive by strom's default way (nobody decided for it): which way, and where it is changed —
  * one sentence, once for the archive and its way on this computer. To the person in their language; to an agent, to tell
- * the user once. Kept beside the limiter's state (<shared>/net/ways): lost, it is only said again.
+ * the user once. Kept beside the limiter's state (wayFresh).
  */
 export function sayDefaultWay(ctx: Context, levels: ArchiveLevel[]): void {
   const net = netHere(ctx);
   const by = levels.filter((a) => a.auto && a.auto.way !== "manual" && !a.permission);
   if (!net || !by.length) return;
-  const fresh = by.filter((a) => {
-    const file = path.join(net, "ways", `${a.host.replace(/[^\p{L}\p{N}.-]/gu, "_")}.json`);
-    try {
-      if (readJsonIfExists<{ way?: string }>(file)?.way === a.auto!.way) return false;
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      writeJson(file, { way: a.auto!.way, at: new Date().toISOString() });
-    } catch {
-      // not kept: said again at the next fetch
-    }
-    return true;
-  });
+  const fresh = by.filter((a) => wayFresh(net, a.host, a.auto!.way));
   const a = fresh[0];
   if (!a) return;
   const lang = ctx.uiLang();
@@ -573,12 +592,13 @@ export function sayDefaultWay(ctx: Context, levels: ArchiveLevel[]): void {
  * asked (their terminal, a window) — nobody to ask, or no answer: the question waits in strom's menu and the command
  * ends with needs-permission (exit 4), nothing asked of the archive. What may go: the hosts at a person's pace.
  * `ask: false` (taking over what a browser fetched): nobody asked, the question kept. `closedOnly`: only what the
- * terms forbid is refused (before anything else is looked at).
+ * terms forbid is refused (before anything else is looked at). `sayWay: false`: the caller says the default way itself,
+ * once it is known to hold (sayDefaultWay) — a fetch whose way straight there ends at its first request says the new one.
  */
 export async function gateArchive(
   ctx: Context,
   c: Connector,
-  o: { activity: "catalogue" | "images"; route?: Route; images?: string; book?: string; ask?: boolean; readOnly?: boolean; closedOnly?: boolean; reroute?: boolean },
+  o: { activity: "catalogue" | "images"; route?: Route; images?: string; book?: string; ask?: boolean; readOnly?: boolean; closedOnly?: boolean; reroute?: boolean; sayWay?: boolean },
 ): Promise<{ levels: ArchiveLevel[]; human: Map<string, Pace>; rerouted?: Way }> {
   const pages = !!c.manifest.browser?.pages;
   const activity = pages && o.activity === "catalogue" ? "pages" : o.activity;
@@ -603,7 +623,7 @@ export async function gateArchive(
   const manual = (ls: ArchiveLevel[]) => ls.find((a) => !allows(a, activity, route).ok && (allows(a, activity, route) as { why: string }).why === "manual");
   const refuseManual = (a: ArchiveLevel) =>
     new UsageError(`${a.permission !== "manual" && !(a.auto && a.level !== "manual") && treeSaid(a) ? `${treeSaid(a)} — no images downloaded through a connector` : `${a.title ?? a.host} does not allow automated download (${a.permission === "manual" && a.level !== "manual" ? "the user chose: images by hand" : a.auto && a.level !== "manual" ? `nobody decided for it, so by hand by default: ${autoReason(a.auto.why)}` : levelText(a)}) — no images through a connector`}${activity === "pages" || route === "browser" || a.browserOnly ? ", through the browser neither" : ""}`, {
-      hint: `the user saves them by hand: ${byHand(ctx, o.images)}${a.browserOnly ? " (only a person's browser goes there: no request through strom, finding books neither — the person finds the book on its site)" : ` (finding books and their links still works — the link: strom fetch ${c.name} ${o.book ? shellArg(o.book) : "<book>"} --list)`}${a.auto && a.level !== "manual" ? `; only the person decides otherwise for it: strom allow archive ${a.host} --way ${a.browserOnly ? "browser" : "slow"}` : ""}`,
+      hint: `the user saves them by hand: ${byHand(ctx, o.images)}${a.browserOnly ? " (only a person's browser goes there: no request through strom, finding books neither — the person finds the book on its site)" : ` (finding books and their links still works — the link: strom fetch ${c.name} ${o.book ? shellArg(o.book) : "<book>"} --list)`}${a.auto && !a.handOnly && a.level !== "manual" ? `; only the person decides otherwise for it: strom allow archive ${a.host} --way ${a.browserOnly ? "browser" : "slow"}` : ""}`,
       code: "archive.manual",
       ...(a.auto && a.level !== "manual" ? { details: { host: a.host, default: a.auto } } : {}),
     });
@@ -612,6 +632,11 @@ export async function gateArchive(
     // only a browser goes there and the agent has none: one question for the archive, whatever its way later
     const missing = o.readOnly ? undefined : browserMissing(m, ctx.hasTree() ? ctx.tree().root : undefined);
     const asked = missing && tellTrouble(ctx, m, missing, c);
+    // by hand for a reason of its own, known since a question of it was kept (its robots.txt read): nothing to ask any more
+    if (m.handOnly && !m.permission && !o.readOnly && !ctx.current()?.dryRun) {
+      const settled = settlePending(ctx.env, [m.host]);
+      if (settled.length) wakeAfterDecision(ctx, settled, "manual");
+    }
     const refusal = refuseManual(m);
     if (!asked) throw refusal;
     throw new UsageError(refusal.message, { ...(refusal.code ? { code: refusal.code } : {}), ...(refusal.details ? { details: refusal.details } : {}), hint: `${asked}. ${refusal.hint ?? ""}` });
@@ -627,8 +652,15 @@ export async function gateArchive(
   // strom's default way is another than this command's (a plan of the browser made before): nobody is asked for it
   if (missing.length && missing.every((a) => a.auto)) {
     const a = missing[0]!;
+    // a connector that goes there straight only: the images one by one through the agent's browser, from the archive's
+    // pages — in a session without the browser, the task's next one (core/browsernext.ts); the same fetch never helps
+    const agent = detectAgent(ctx.env);
+    const root = ctx.hasTree() ? ctx.tree().root : undefined;
+    const byBrowser = a.auto!.way === "browser" && route !== "browser" && routeOf(ctx.env, c).via !== "browser";
+    const none = byBrowser && agent && !o.readOnly ? noBrowserHere(ctx.env, root, a.host, a.title ?? a.host, taskHere(ctx)) : undefined;
+    if (none) throw none;
     throw new UsageError(`${a.title ?? a.host} (${a.host}): nobody decided for it, and strom's default way there is ${WAY_TEXT[a.auto!.way]} — not ${route === "browser" ? "through the browser" : "straight through strom"}`, {
-      hint: `strom fetch ${c.name} ${o.book ? shellArg(o.book) : "<book>"} --images <from-to> goes the default way; only the person decides otherwise: strom allow archive ${a.host} --way slow|browser|manual`,
+      hint: `${byBrowser ? `${c.name} goes there straight only: ${agentBrowserAdvice(ctx.env, agent ?? ctx.settings.agent(ctx.hasTree() ? ctx.tree().config : undefined).value, { host: a.host, ...(a.title ? { title: a.title } : {}), permitted: true }, taskHere(ctx), undefined, true, root)}` : `strom fetch ${c.name} ${o.book ? shellArg(o.book) : "<book>"} --images <from-to> goes the default way`}; only the person decides otherwise: strom allow archive ${a.host} --way slow|browser|manual`,
       code: "archive.default",
       details: { host: a.host, default: a.auto! },
     });
@@ -680,7 +712,7 @@ export async function gateArchive(
     const settled = settlePending(ctx.env, levels.map((a) => a.host));
     // the images may come now: the tasks that waited for the question come back too
     if (settled.length) wakeAfterDecision(ctx, settled, "slow");
-    if (o.ask !== false) sayDefaultWay(ctx, levels);
+    if (o.ask !== false && o.sayWay !== false) sayDefaultWay(ctx, levels);
   }
   return { levels, human: activity === "catalogue" ? new Map() : humanPaces(ctx, levels, activity, route) };
 }
@@ -739,7 +771,7 @@ function targetHosts(ctx: Context, target: string, floorToo = false): { hosts: s
     // one decision, else the permission would miss the books' own host
     if (bare) {
       const tree = ctx.hasTree() ? ctx.tree() : undefined;
-      const named = tree ? treeBrowserArchives(tree, shared(ctx)).map((a) => a.host).filter((h) => within(h, given)) : [];
+      const named = tree ? treeBrowserArchives(tree, shared(ctx), { byHand: true }).map((a) => a.host).filter((h) => within(h, given)) : [];
       return { hosts: [...new Set([bare.host, ...named])], connectors: [], bare };
     }
     // a level of an archive of strom's list no downloader here reaches (its floor stricter than the list: by hand
@@ -820,17 +852,21 @@ register({
       // a level strom keeps stricter than strom's list of the archive's terms: whose, since when, what holds it, what to do
       const floors = floorNotes(ctx.env, { ...(tree ? { tree } : {}), ...(shared(ctx) ? { shared: shared(ctx)! } : {}), all: true });
       // where nobody decided: the way strom takes by itself now, one line a host
-      const defaults = [...new Map(archivesOverview(ctx).flatMap((r) => (r.auto ? [[r.host, r.auto] as const] : []))).entries()].sort(([a], [b]) => a.localeCompare(b));
+      const autos = [...new Map(archivesOverview(ctx).flatMap((r) => (r.auto ? [[r.host, r.auto] as const] : []))).entries()].sort(([a], [b]) => a.localeCompare(b));
+      // one that refused strom takes no way now: left alone, and until when
+      const refused = autos.flatMap(([h]) => (refusedNow(ctx, h) ? [[h, refusedNow(ctx, h)!] as const] : []));
+      const defaults = autos.filter(([h]) => !refused.some(([r]) => r === h));
       const mode = archivesMode(ctx.env);
       return {
         text: lines(
           `archives nobody decided for (archive.way ${mode}): ${{ auto: "strom's default way", ask: "the person is asked first", manual: "by hand" }[mode]}`,
           ...defaults.map(([h, d]) => `${h}: strom's default, not the person's decision — ${WAY_TEXT[d.way]}${d.why === "default" ? "" : ` (${autoReason(d.why)})`}; only the person decides otherwise: strom allow archive ${h} --way slow|browser|manual`),
+          ...refused.map(([h, x]) => `${h}: ${refusedSaid(x)}; only the person decides otherwise: strom allow archive ${h} --way manual`),
           rows.length ? table(rows.map(([h, r]) => [h, r.way ? WAY_TEXT[r.way] : "no permission", r.floor ? `level ≥ ${r.floor}${r.floorBy ? ` (${r.floorBy}${r.floorAt ? ` ${r.floorAt.slice(0, 10)}` : ""})` : ""}` : "", Object.keys(r.seen ?? {}).join(", ")])) : "no archive decided yet",
           ...floors.map((n) => `${n.host}: strom keeps ${n.floor} since ${n.at?.slice(0, 10) ?? "?"} (${floorSource(n)}) — strom's list of its terms (checked ${n.checked ?? "?"}): ${n.list}${n.browserOnly ? ", only through a person's browser" : ""}; ${n.holds.length ? `still held by ${n.holds.map(holdText).join(", ")}` : n.ask ? `the person decides (What waits): strom allow archive ${n.host} --level ${n.list} (as its terms) or --keep` : `milder only by the person: strom allow archive ${n.host} --level ${n.list}`}`),
           s.pending.length ? `waiting for the person: ${s.pending.map((p) => p.kind === "takeover" ? `confirm the connectors taken over (${p.connectors?.join(", ")}): strom allow archive --accept` : p.kind === "milder" ? `${p.connector} says ${p.host} allows ${p.to} (kept ${p.from}): strom allow archive ${p.connector} --accept` : `${p.title ?? p.host}${p.trouble ? ` (${p.trouble.kind === "refused" ? "it refused strom" : p.trouble.kind === "browser" ? "no browser for the agent" : p.trouble.kind === "downloads" ? "the browser holds its files back" : p.trouble.kind === "login" ? "it asks for a login in the browser" : "it checks whether a person is there"})` : ""}: strom allow archive ${p.host} --way ${p.trouble ? troubleWays(p.trouble).join("|") : ways(p)}${p.trouble && p.trouble.kind !== "browser" ? " or --done" : ""}`).join(" · ")}` : undefined,
         ),
-        data: { archives: s.archives, pending: s.pending, mode, ...(defaults.length ? { defaults: Object.fromEntries(defaults) } : {}), ...(floors.length ? { floors } : {}) },
+        data: { archives: s.archives, pending: s.pending, mode, ...(defaults.length ? { defaults: Object.fromEntries(defaults) } : {}), ...(refused.length ? { refused: Object.fromEntries(refused) } : {}), ...(floors.length ? { floors } : {}) },
       };
     }
     if (opts.accept && !target) {
@@ -994,7 +1030,7 @@ export function bareArchive(ctx: Context, host: string): ArchiveLevel | undefine
   const net = netHere(ctx);
   const a = archiveLevel(ctx.env, { url: `https://${host}/`, ...(tree ? { tree } : {}), ...(net ? { net } : {}), readOnly: true });
   // where no permission could help (by hand only, robots.txt keeping automated tools off it all): nothing to allow
-  return a.browserOnly && browserHelps(a) ? a : undefined;
+  return a.browserOnly && browserCould(a) ? a : undefined;
 }
 
 /** The archives for strom consents: each connector host with its level, the person's permission and its pace. */

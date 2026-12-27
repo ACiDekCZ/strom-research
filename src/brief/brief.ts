@@ -22,6 +22,7 @@ import { placedAt, placedLine, placedNamed } from "../core/material.ts";
 import { asideFiles, inboxState, inboxWaits, type AsideFile } from "../core/inboxwait.ts";
 import { browserOnlyArchive, browserOnlyShut } from "../core/byhand.ts";
 import { bookBrowserArchive, browserAdviceFor, browserState } from "../core/browserhelp.ts";
+import { sessionWithoutBrowser } from "../core/browsernext.ts";
 import { displayName, familiesAsChild, familiesAsPartner, formatName, label, lifespan, likelyDuplicates, parentsOf, primaryName, sameFamilyName, surnameForms } from "../core/people.ts";
 import { settledClaim } from "../core/labels.ts";
 import { parseYears } from "../core/years.ts";
@@ -1124,7 +1125,7 @@ function archiveLine(tree: Tree, b: RecordSet, repo: Repository | undefined, sha
         ? `the person's permission: ${a.permission === "slow" ? "images slowly" : a.permission === "browser" ? "through the browser" : "by hand only"}`
         : a.auto && !trouble
           ? a.auto.way === "manual"
-            ? `strom's default way there: images by hand (${autoReason(a.auto.why)}) — nobody is asked; only the person decides otherwise (strom allow archive ${a.host})`
+            ? `strom's default way there: images by hand (${autoReason(a.auto.why)}) — nobody is asked${a.handOnly ? "" : `; only the person decides otherwise (strom allow archive ${a.host})`}`
             : `strom's default way there, the person decided nothing and is not asked: images ${a.auto.way === "slow" ? "slowly" : "through your browser"}`
           : ((q) =>
             q?.trouble
@@ -1143,7 +1144,8 @@ function archiveLine(tree: Tree, b: RecordSet, repo: Repository | undefined, sha
   // a restricted archive's images allowed slowly: sparing (the method's "Fetch only what you read"); through the agent's
   // browser: the images the task needs, a range of them too, at a person's pace strom keeps (Milan, 29 November 2026)
   if ((a.level === "restricted" || a.level === "unknown") && wayOf(a) === "slow" && !a.browserOnly && !trouble) parts.push("fetch sparingly: an index by halving, a page to its image by 1–2 images, an entry ±1");
-  else if ((a.level === "restricted" || a.level === "unknown") && wayOf(a) === "browser" && !trouble) parts.push(browserImagesLine(tree.env));
+  else if ((a.level === "restricted" || a.level === "unknown") && wayOf(a) === "browser" && !trouble)
+    parts.push(sessionWithoutBrowser(tree.env) ? "this session was started without the browser: strom media save says how the task goes on in the next one" : browserImagesLine(tree.env));
   if (a.refused) parts.push(`${a.refused.host} refused strom's client — left alone ${a.refused.until && a.refused.until < REFUSED_FOREVER ? `until ${clock(a.refused.until)}` : "until the person lifts it"}; not through your web tools or a browser either`);
   else if (net) {
     try {
