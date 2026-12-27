@@ -91,6 +91,9 @@ function readAllowed(what: string, sub: string | undefined, act: string | undefi
     case "quality":
     case "surnames":
       return n === 1;
+    case "archives":
+      // the archives and the way the agent's images go there (spec 206 K1.3), without what is the computer's alone
+      return n === 1;
     case "readers":
       // who read the images of a source (spec 193 V4): it only reads
       return n === 1;
@@ -269,12 +272,16 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       if (n === 1) return undefined;
       if (n === 2 && sub === "undo") return undefined;
       return deny(sub === "stop" ? "review.stop" : "review.run");
+    case "archives":
+      // the way of an archive and the common one: stricter only, which the bridge judges (403 archives.raise {device});
+      // what was signed taken back (spec 206 K1.3, P3) — never the request to sign, neither made nor called off
+      return only(n === 2 && (sub === "route" || sub === "common" || sub === "revoke"), sub === "sign" ? "archives.sign" : "archives");
     case "health":
     case "audit":
       // the AI checks asked or stopped, findings decided: only the computer with the research (spec 091 Q9)
       return deny(what === "health" ? (sub === "stop" ? "health.stop" : "health.run") : "audit.decide");
     default:
-      // archives (their ways, spec 206: the person's on the computer), hypotheses, stories, experiments, intake, sourceTask, live, offline, books, census, adopt, transfer, phone,
+      // hypotheses, stories, experiments, intake, sourceTask, live, offline, books, census, adopt, transfer, phone,
       // and anything not known
       return deny(what === "books" && sub === "aside" ? "books.aside" : what);
   }

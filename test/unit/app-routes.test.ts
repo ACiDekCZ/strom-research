@@ -186,6 +186,12 @@ const DEVICE = [
   "POST houses/family {}",
   "POST houses/extend {}",
   "POST houses/resident {}",
+  // the archives, their ways made stricter (the bridge refuses what is milder), what was signed taken back (spec 206 V5)
+  "GET archives",
+  "POST archives/route {\"route\":\"manual\"}",
+  "POST archives/route {\"route\":\"browser\"}",
+  "POST archives/common {}",
+  "POST archives/revoke {}",
 ];
 // only on the computer: a setting, a consent, the bridge and the phone themselves, what is decided at the computer alone
 const COMPUTER = [
@@ -272,14 +278,9 @@ const COMPUTER = [
   "POST review/run {\"dry\":true}",
   "POST review/run {}",
   "POST review/stop {}",
-  // the archives and their ways (spec 206 V3): on the computer alone, by hand neither from a device
-  "GET archives",
-  "POST archives/route {\"route\":\"manual\"}",
-  "POST archives/route {\"route\":\"browser\"}",
-  "POST archives/common {}",
-  // the app's request the person answers in the research's window, and what was signed taken back (spec 206 V4)
+  // the app's request the person answers in the research's window (spec 206 V4)
   "POST archives/sign {\"do\":\"start\"}",
-  "POST archives/revoke {}",
+  "POST archives/sign {\"do\":\"cancel\"}",
 ];
 // the gateway's own: the device's actions in the tunnel, its pairing, the tunnel itself
 const GATEWAY = [
@@ -324,6 +325,14 @@ const TO_COME: [string, string, unknown][] = [
 
 /** The computer's alone, with the action a device's refusal names: a suggestion of a new line closed or offered again (spec 183). */
 const COMPUTER_ACTION: [string, string, unknown, string][] = [
+  // the request to sign for an archive, made or called off (spec 206 §9.1); nothing else under archives
+  ["POST", "archives/sign", { key: "rucni.example", do: "start" }, "archives.sign"],
+  ["POST", "archives/sign", { key: "rucni.example", do: "cancel", req: "7f3c9a10-5d1e" }, "archives.sign"],
+  ["POST", "archives/sign/x", {}, "archives.sign"],
+  ["POST", "archives", {}, "archives"],
+  ["POST", "archives/route/x", {}, "archives"],
+  ["POST", "archives/ask", {}, "archives"],
+  ["GET", "archives/sign", undefined, "archives"],
   ["POST", "directions/suggest/S-A-P0007", { do: "close" }, "directions.suggest"],
   ["POST", "directions/suggest/S-B-P0012", { do: "reopen" }, "directions.suggest"],
   // frames proposed when photos are sorted: a setting (spec 188 §9); nothing else under a photo's frames

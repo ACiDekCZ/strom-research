@@ -53,3 +53,6 @@ export async function archivesWorld(w: World, clockEnv: Record<string, string>, 
   return { w, url: (JSON.parse(fs.readFileSync(path.join(w.cwd, ".strom", "live.json"), "utf8")) as { url: string }).url };
 }
 export const item = (list: any, key: string) => list.items.find((i: { key: string }) => i.key === key);
+
+/** The words of a signature for an archive, in each language: said nowhere but in its own window and at an archive signed already. A book's own signature (its call number) is another word. */
+export const SIGN_WORDS = /signable|do=sign|archive-sign|archives (?:ask|revoke)|menu-sign|at own risk|own responsibility|podepsat|podpis(?:u|em|y)? (?:u |pro |archiv)|na vlastní odpovědnost|unterschreib|unterschrift|auf eigene Verantwortung|podpisać|podpisan|własną odpowiedzialność/iu;

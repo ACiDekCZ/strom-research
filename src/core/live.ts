@@ -1345,7 +1345,7 @@
 //                          started waits for its first one); signable: true said to the person's own browser on this
 //                          computer alone. /status archives {total, used, common, commonAffected, rev}: the same rev; not in
 //                          an archive, the demo nor a research waiting for its agent. 409 archives.archive (+ reasonCode);
-//                          a paired device: 403 device.computer-only {action: archives}. No feature says it yet
+//                          a paired device reads it too, without signable (feature archives.device)
 //   POST <token>/archives/route  {key, route: direct|slow|browser|manual|default} (exactly; spec 206 K2): the person's way
 //                          for an archive, as strom allow archive in the terminal — all its hosts, every research here, the
 //                          tasks that waited back in their queues — {item (as GET archives has it now), requeued, rev};
@@ -1353,7 +1353,7 @@
 //                          browser on this computer (one line in live.log): 403 archives.raise {command, reason:
 //                          device|browser}; never milder than the archive lets: 409 archives.not-allowed {item}. 400
 //                          archives.body, 404 archives.unknown, 409 archives.archive | archives.settings {file}, 503
-//                          research.busy, 500 archives.failed; a device as GET archives. Never signs for an archive
+//                          research.busy, 500 archives.failed; a paired device: stricter only. Never signs for an archive
 //   POST <token>/archives/sign  {key, do: start} | {key, do: cancel, req} (exactly; spec 206 V4): the app's request that
 //                          the person signs for an archive in the research's own window (strom://archive?…&do=sign&req=…,
 //                          core/archivesign.ts) — 202 {req, host, until}: nothing opens, nothing is signed, the one before
@@ -1364,7 +1364,7 @@
 //                          waiting|signed|declined|cancelled|timeout|not-opened, at, opened?}, said to that browser alone and
 //                          reckoned at each ask: in the rev of the part, never in archives.rev
 //   POST <token>/archives/revoke  {key} (exactly): what the person signed taken back at once — {item, rev}; none there: the
-//                          same. Stricter alone: from any program here; refusals as archives/route
+//                          same. Stricter alone: from any program here, a paired device too; refusals as archives/route
 //   POST <token>/archives/common  {value: auto|ask|manual} (exactly; spec 206 K3): archive.way, the way of the archives
 //                          nobody decided for, for every research here — {common, affected (archives it moves), requeued,
 //                          rev}; milder and the refusals as archives/route
@@ -6742,8 +6742,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         // of /status archives. Which may be signed for: only to the person's own browser on this computer
         const json = (code: number, body: unknown) => res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(body));
         const tree = Tree.open(root, env);
-        if (lowersFrom(req) === "device") json(403, { ...refusal("only on the computer: archives", "device.computer-only", { action: "archives" }), action: "archives" });
-        else if (actsAsArchive(tree) || isDemo(tree.config)) json(409, { ...refusal("nobody researches here: no archive is asked", "archives.archive"), reasonCode: isDemo(tree.config) ? "demo" : stateOf(tree) });
+        if (actsAsArchive(tree) || isDemo(tree.config)) json(409, { ...refusal("nobody researches here: no archive is asked", "archives.archive"), reasonCode: isDemo(tree.config) ? "demo" : stateOf(tree) });
         else
           keeper
             .get(version)
@@ -11044,20 +11043,28 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
 
   const ARCHIVE_KEY = /^[\p{L}\p{N}][\p{L}\p{M}\p{N}.:_-]{0,252}$/u;
   const ARCHIVES_CODES = { badBody: "archives.body", busy: "research.busy", failed: "archives.failed" };
-  /** Before a write of the archives: a device of the home network never; nobody researches here (an archive, the demo): none. */
-  const archivesClosed = (req: http.IncomingMessage, tree: Tree, action = "archives"): { code: number; body: Record<string, unknown> } | undefined => {
-    if (lowersFrom(req) === "device") return { code: 403, body: { ...refusal("only on the computer: archives", "device.computer-only", { action }), action } };
+  /** Before a write of the archives: nobody researches here (an archive, the demo): none. */
+  const archivesClosed = (tree: Tree): { code: number; body: Record<string, unknown> } | undefined => {
     if (actsAsArchive(tree) || isDemo(tree.config)) return { code: 409, body: { ...refusal("nobody researches here: no archive is asked", "archives.archive"), reasonCode: isDemo(tree.config) ? "demo" : stateOf(tree) } };
     return undefined;
   };
-  /** What strom archives route | common | ask | revoke refused, as the app is told it — of an archive by hand never a word of a signature. */
-  const archivesRefused: AppWrite["refused"] = (tree, code, why, data) => {
+  /** A row of the archives as the one who asks is told it: that it may be signed for only to the person's own browser here. */
+  const itemFor = (req: http.IncomingMessage, item: unknown): unknown => {
+    if (!lowersFrom(req) || !item || typeof item !== "object") return item;
+    const { signable: _s, ...rest } = item as Record<string, unknown>;
+    return rest;
+  };
+  /**
+   * What strom archives route | common | ask | revoke refused, as the app is told it — of an archive by hand never a word
+   * of a signature; a device of the home network is told no file of this computer.
+   */
+  const archivesRefused = (req: http.IncomingMessage): AppWrite["refused"] => (tree, code, why, data) => {
     const params = (data.params ?? {}) as Record<string, string>;
     if (code === "archives.body") return { code: 400, body: refusal(why, code) };
     if (code === "archives.unknown") return { code: 404, body: refusal(why, code) };
     if (code === "archives.raise") return { code: 403, body: { ...refusal(why, code, { reason: params.reason ?? "browser" }), command: params.command, reason: params.reason } };
-    if (code === "archives.not-allowed" || code === "archives.sign.none") return { code: 409, body: { ...refusal(why, code), item: (data.details as { item?: unknown } | undefined)?.item } };
-    if (code === "archives.settings") return { code: 409, body: { ...refusal(why, code), file: params.file } };
+    if (code === "archives.not-allowed" || code === "archives.sign.none") return { code: 409, body: { ...refusal(why, code), item: itemFor(req, (data.details as { item?: unknown } | undefined)?.item) } };
+    if (code === "archives.settings") return { code: 409, body: { ...refusal(why, code), ...(lowersFrom(req) === "device" ? {} : { file: params.file }) } };
     if (code === "archive" || code === "agent.missing") return { code: 409, body: { ...refusal(why, "archives.archive"), reasonCode: stateOf(tree) } };
     return undefined;
   };
@@ -11069,14 +11076,14 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    * computer alone (said in live.log), else 403 archives.raise {command, reason: device | browser}. {item (as GET
    * /archives has it now), requeued, rev (of the next /status)}; as it is already: requeued 0, nothing written. 400
    * archives.body; 404 archives.unknown; 409 archives.not-allowed {item: as it is now} | archives.archive {reasonCode} |
-   * archives.settings {file: they cannot be read or written}. A device: 403 device.computer-only.
+   * archives.settings {file: they cannot be read or written; none said to a device}.
    */
   const archiveRouteWrite = (req: http.IncomingMessage): AppWrite => ({
     what: "the way of an archive",
     codes: ARCHIVES_CODES,
     busyStatus: 503,
     ask(tree, body) {
-      const closed = archivesClosed(req, tree);
+      const closed = archivesClosed(tree);
       if (closed) return closed;
       const { key, route } = body;
       if (Object.keys(body).length !== 2 || typeof key !== "string" || !ARCHIVE_KEY.test(key) || typeof route !== "string" || !["direct", "slow", "browser", "manual", "default"].includes(route))
@@ -11087,9 +11094,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     done(_tree, data) {
       const eased = data.eased as { name: string; host: string; way: string } | undefined;
       if (eased) noteLive(root, ui(langOf(root, env), "ui.live.eased.archive", { name: eased.name, host: eased.host, way: eased.way }));
-      return { item: data.item, requeued: data.requeued, rev: data.rev };
+      return { item: itemFor(req, data.item), requeued: data.requeued, rev: data.rev };
     },
-    refused: archivesRefused,
+    refused: archivesRefused(req),
   });
 
   /**
@@ -11107,7 +11114,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     status: 202,
     quiet: true,
     ask(tree, body) {
-      const closed = archivesClosed(req, tree, "archives.sign");
+      if (lowersFrom(req) === "device") return { code: 403, body: { ...refusal("only on the computer: archives.sign", "device.computer-only", { action: "archives.sign" }), action: "archives.sign" } };
+      const closed = archivesClosed(tree);
       if (closed) return closed;
       const { key, do: what, req: asked } = body;
       const start = what === "start" && Object.keys(body).length === 2;
@@ -11120,7 +11128,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       return state ? { code: 200, body: { state } } : { code: 409, body: { ...refusal("the settings of archives cannot be written", "archives.settings", { file: archivesFile(env) }), file: archivesFile(env) } };
     },
     done: (_tree, data) => ({ req: data.req, host: data.host, until: data.until }),
-    refused: archivesRefused,
+    refused: archivesRefused(req),
   });
 
   /**
@@ -11134,13 +11142,13 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     busyStatus: 503,
     quiet: true,
     ask(tree, body) {
-      const closed = archivesClosed(req, tree);
+      const closed = archivesClosed(tree);
       if (closed) return closed;
       if (Object.keys(body).length !== 1 || typeof body.key !== "string" || !ARCHIVE_KEY.test(body.key)) return { code: 400, body: refusal(`the body: {"key": "<the archive's>"}`, "archives.body") };
       return { args: ["archives", "revoke", body.key] };
     },
-    done: (_tree, data) => ({ item: data.item, rev: data.rev }),
-    refused: archivesRefused,
+    done: (_tree, data) => ({ item: itemFor(req, data.item), rev: data.rev }),
+    refused: archivesRefused(req),
   });
 
   /**
@@ -11153,7 +11161,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     codes: ARCHIVES_CODES,
     busyStatus: 503,
     ask(tree, body) {
-      const closed = archivesClosed(req, tree);
+      const closed = archivesClosed(tree);
       if (closed) return closed;
       const { value } = body;
       if (Object.keys(body).length !== 1 || (value !== "auto" && value !== "ask" && value !== "manual")) return { code: 400, body: refusal(`the body: {"value": "auto" | "ask" | "manual"}`, "archives.body") };
@@ -11164,7 +11172,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       if (data.eased) noteLive(root, ui(langOf(root, env), "ui.live.eased.common", { way: String(data.common) }));
       return { common: data.common, affected: data.affected, requeued: data.requeued, rev: data.rev };
     },
-    refused: archivesRefused,
+    refused: archivesRefused(req),
   });
 
   /**

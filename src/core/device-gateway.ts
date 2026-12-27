@@ -521,6 +521,7 @@ export function statusForDevice(status: Record<string, unknown>, device: Pick<De
     const { settings: _bs, ...kept } = books;
     rest.books = kept;
   }
+  if (rest.archives) rest.archives = archivesForDevice(rest.archives);
   const prefixes = computerPaths(opts.root, opts.env);
   const scheme = typeof status.linkScheme === "string" ? status.linkScheme : "strom-research";
   const scrubbed = scrub(rest, prefixes, scheme) as Record<string, unknown>;
@@ -532,6 +533,13 @@ export function statusForDevice(status: Record<string, unknown>, device: Pick<De
     // a research this strom cannot open: nothing of the agent
   }
   return { ...scrubbed, device: { id: device.id, name: device.name, kind: device.kind, actions: deviceActions(device, { ...(opts.host ? { host: opts.host } : {}), local: opts.local ?? null, research }), others } };
+}
+
+/** An answer about the archives (spec 206 §9.1) without what the computer alone is told, once more after the bridge: which may be signed for, the request that waits, a file of its settings. */
+export function archivesForDevice(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(archivesForDevice);
+  if (!v || typeof v !== "object") return v;
+  return Object.fromEntries(Object.entries(v as Record<string, unknown>).flatMap(([k, x]) => (k === "signable" || k === "sign" || k === "file" ? [] : [[k, archivesForDevice(x)]])));
 }
 
 /** The folders of this computer a value must not name (the research, its trees, the shared folder, home, settings). */
@@ -1201,6 +1209,10 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
             const name = localName(env);
             bytes = Buffer.from(JSON.stringify(statusForDevice(parsed as Record<string, unknown>, device, { root: tree.root, env, host: ask.host, local: name ? `${name}:${ask.port}` : null })));
           }
+        }
+        if (first === "archives" && bytes) {
+          const parsed = parseJson(bytes);
+          if (parsed && typeof parsed === "object") bytes = Buffer.from(JSON.stringify(archivesForDevice(parsed)));
         }
         sealed(responseOf(got.status, headers, bytes, { identity }));
       })().catch((e) => {

@@ -11,7 +11,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import type { AddressInfo } from "node:net";
-import { appGate, computerName, deviceActions, deviceGateway, localName, preparingLang, preparingPage, statusForDevice, TUNNEL_BODY_MAX } from "../../src/core/device-gateway.ts";
+import { appGate, archivesForDevice, computerName, deviceActions, deviceGateway, localName, preparingLang, preparingPage, statusForDevice, TUNNEL_BODY_MAX } from "../../src/core/device-gateway.ts";
 import { deviceAppRoot } from "../../src/core/deviceapp.ts";
 import { remoteAllowed } from "../../src/core/phone.ts";
 import { DEVICE_CONNECTED_MS, deviceById, deviceCode, deviceKey, devicePairCode, devicesList, fromB64url, openPair, openResponse, pairDevice, pairProof, responseBody, sealRequest, type RequestEnvelope } from "../../src/core/devices.ts";
@@ -163,6 +163,22 @@ test("/status as a device is told it: no folder of the computer, no agent's work
     assert.deepEqual(out.said, ["čisté"]);
     assert.deepEqual((out.waiting as any[]).map((w) => [w.id, w.text, w.note]), [["T0001", "Napsat archivu v Lhotě", undefined], ["T0002", undefined, "Лхота — обычный текст"]]);
     assert.deepEqual(out.features, ["phone", "device.gateway"]);
+  } finally {
+    s.done();
+  }
+});
+
+test("the archives as a device is told them: what the bridge would let through is taken out once more — in the list, a row, an error, /status (spec 206 §9.1)", () => {
+  const s = scratch(true);
+  try {
+    const row = { key: "rucni.example", name: "Архив Лгота", route: "manual", signable: true, signed: { at: "2026-12-01T10:00:00Z" } };
+    const clean = { key: "rucni.example", name: "Архив Лгота", route: "manual", signed: { at: "2026-12-01T10:00:00Z" } };
+    assert.deepEqual(archivesForDevice({ common: "auto", rev: "a1", items: [row, { ...row }] }), { common: "auto", rev: "a1", items: [clean, clean] });
+    assert.deepEqual(archivesForDevice({ item: row, requeued: 0, rev: "a1" }), { item: clean, requeued: 0, rev: "a1" });
+    assert.deepEqual(archivesForDevice({ code: "archives.settings", error: "x", file: `${s.dir}/config/archives.json` }), { code: "archives.settings", error: "x" });
+    const sign = { req: "7f3c9a10", key: "rucni.example", state: "waiting", at: "2026-12-01T10:00:00Z" };
+    const out = statusForDevice({ tree: { id: "t1" }, archives: { rev: "a1", common: "auto", manual: 1, sign } }, { id: "dv_aaaaaaaaaaaaaaaa", name: "Telefon Lhotáků", kind: "phone" }, { root: s.dir, env: s.env });
+    assert.deepEqual(out.archives, { rev: "a1", common: "auto", manual: 1 });
   } finally {
     s.done();
   }

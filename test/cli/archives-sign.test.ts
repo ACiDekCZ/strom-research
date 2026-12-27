@@ -141,8 +141,11 @@ test("the errors of the request (§6.5): its body, an archive not here, one ther
     const far = await sign(body, device);
     assert.deepEqual([far.status, far.body.code, far.body.action, far.body.command], [403, "device.computer-only", "archives.sign", undefined]);
   }
-  const back = await revoke(HAND, device);
-  assert.deepEqual([back.status, back.body.code, back.body.action], [403, "device.computer-only", "archives"]);
+  // taking back what is not signed: nothing written; that it may be signed for only to the person's own browser
+  for (const [headers, signable] of [[device, undefined], [program, undefined], [undefined, true]] as const) {
+    const back = await revoke(HAND, headers);
+    assert.deepEqual([back.status, back.body.item.key, back.body.item.signable], [200, HAND, signable]);
+  }
   for (const body of [{}, { key: HAND, yes: true }, { key: "-x" }]) assert.equal((await request("POST", `${url}/archives/revoke`, body)).body.code, "archives.body");
   assert.equal((await revoke("nikde.example")).status, 404);
   assert.equal(fs.existsSync(signFile(w.env)), false);

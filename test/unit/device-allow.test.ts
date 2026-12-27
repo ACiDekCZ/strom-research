@@ -37,6 +37,12 @@ const ALLOWED: Case[] = [
   ["GET", "material"],
   ["GET", `material/${SHA}/uses`],
   ["GET", "queue"],
+  // the archives and their ways, stricter only by the bridge (spec 206 V5)
+  ["GET", "archives"],
+  ["GET", "status/archives"],
+  ["POST", "archives/route", { key: "lhotka", route: "manual" }],
+  ["POST", "archives/common", { value: "manual" }],
+  ["POST", "archives/revoke", { key: "rucni.example" }],
   ["GET", "directions/people"],
   ["GET", "places"],
   ["GET", "quality"],

@@ -86,7 +86,7 @@ test("POST /archives/route: all the archive's hosts, the tasks back in every res
   assert.doesNotMatch(text(w), /signed/u);
 });
 
-test("milder only by the person's own browser; no way the archive does not let in; the body exactly; a device not at all", opts, async () => {
+test("milder only by the person's own browser; no way the archive does not let in; the body exactly; a device stricter only", opts, async () => {
   const { w, url } = await setUp();
   const program = {};
   const route = (key: unknown, to: unknown, headers?: Record<string, string>) => request("POST", `${url}/archives/route`, { key, route: to }, headers);
@@ -122,7 +122,8 @@ test("milder only by the person's own browser; no way the archive does not let i
     assert.deepEqual([no.status, no.body.code], [400, "archives.body"], JSON.stringify(body));
   }
   for (const body of [{}, { value: "slow" }, { value: "auto", more: 1 }]) assert.equal((await request("POST", `${url}/archives/common`, body)).body.code, "archives.body");
-  for (const r of [await route("lhotka", "slow", device), await common("ask", device)]) assert.deepEqual([r.status, r.body.code, r.body.action], [403, "device.computer-only", "archives"]);
+  // a device of the home network: milder never, its reason said; what is stricter it may (test/cli/archives-device.test.ts)
+  for (const r of [await route("lhotka", "slow", device), await common("ask", device)]) assert.deepEqual([r.status, r.body.code, r.body.reason], [403, "archives.raise", "device"]);
   assert.equal(text(w), was);
   assert.doesNotMatch(text(w), /signed/u);
 

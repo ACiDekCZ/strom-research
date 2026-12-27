@@ -1,6 +1,6 @@
 // The archives in the Strom app (spec 206 K1.1, K2): the sum in /status and GET /archives of the bridge — the same
 // print, a change from the terminal seen by it, what may be signed for said to the person's own browser alone, nothing
-// of a signature anywhere else, none for a device of the home network nor in an archive.
+// of a signature anywhere else, none for a device of the home network (the list itself it reads); none in an archive.
 
 import { after, afterEach, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -95,9 +95,11 @@ test("a signature: which archives may be signed for only to the person's own bro
   const list = await request("GET", `${again}/archives`);
   assert.equal(list.status, 200, list.text);
   assert.equal(item(list.body, "rucni.example").signable, true);
-  // a device of the home network: not at all
+  // a device of the home network: the same list, never which may be signed for
   const dev = await request("GET", `${again}/archives`, undefined, device);
-  assert.deepEqual([dev.status, dev.body.code, dev.body.action], [403, "device.computer-only", "archives"]);
+  assert.equal(dev.status, 200, dev.text);
+  assert.doesNotMatch(dev.text, /signable/u);
+  assert.deepEqual([dev.body.rev, dev.body.items.length], [list.body.rev, list.body.items.length]);
 });
 
 test("an archive has no archives to ask: no sum in /status, 409 archives.archive", opts, async () => {
