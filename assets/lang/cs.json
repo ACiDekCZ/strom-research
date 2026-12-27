@@ -3787,6 +3787,8 @@
   "ui.link.which.one": "Tento výzkum je tu vícekrát. Který?",
   "ui.link.noterminal.any": "strom nemohl otevřít okno terminálu. Spustit {strom} (výzkum {name}) a pokračovat z jeho nabídky.",
   "ui.link.noterminal.new": "strom nemohl otevřít okno terminálu. Spustit {strom} a pak to zkusit z aplikace Strom znovu.",
+  "ui.link.handover.title": "Úkol od někoho jiného",
+  "ui.link.handover.what": "Ze souboru ZIP vznikne samostatný výzkum, ostatní výzkumy zůstanou beze změny.",
   "ui.link.asks": "Aplikace Strom žádá: {what}\nVýzkum: {name}",
   "ui.link.go": "Pokračovat?",
   "ui.live.unasked.sort": "Dotaz před tříděním materiálu tohoto výzkumu vypnut v aplikaci Strom na tomto počítači (znovu zapnout: strom config set sort.confirm ask --for-tree).",

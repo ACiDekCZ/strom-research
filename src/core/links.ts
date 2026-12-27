@@ -91,14 +91,17 @@ export function isLinkWindow(tty: boolean, env: Env, platform: NodeJS.Platform =
  * earlier changes to pick from, or the one the app names by its hash: the preview, then the person's yes in the terminal);
  * a hypothesis decided, left open or its decision changed (the person's, in the terminal; a variant picked in the app,
  * none holds, left open or the decision taken back — only confirmed there), and who decides the hypotheses (the agent
- * only on the person's yes in the terminal) or the agent's proposals of several taken (listed, then the person's yes).
+ * only on the person's yes in the terminal) or the agent's proposals of several taken (listed, then the person's yes); a task
+ * somebody sent (its file asked for in the terminal, what is in it shown, opened on the person's yes: strom unpack).
  */
 /** A story: approved (or, beside an approved one, its new version approved in its place), or that new version not wanted. */
 export const LINK_STORY_DOS = ["final", "keep"] as const;
 /** The research followed live: start: only its bridge started (at its last address), no window of the app opened. */
 export const LINK_LIVE_DOS = ["start"] as const;
 
-export const LINK_ACTIONS = ["send", "excerpt", "app", "open", "chat", "task", "review", "research", "new", "update", "sessions", "conflict", "story", "sync-undo", "setup", "live", "direction", "finish", "sync", "media", "archive", "seal", "experiment", "history", "fixes", "back", "places", "history-kinds", "history-align", "hypothesis", "hypotheses", "work", "book", "house", "ask", "runs"] as const;
+export const LINK_ACTIONS = ["send", "excerpt", "app", "open", "chat", "task", "review", "research", "new", "update", "sessions", "conflict", "story", "sync-undo", "setup", "live", "direction", "finish", "sync", "media", "archive", "seal", "experiment", "history", "fixes", "back", "places", "history-kinds", "history-align", "hypothesis", "hypotheses", "work", "book", "house", "ask", "runs", "handover"] as const;
+/** A task somebody sent (spec 201): open — its file asked for in the terminal, then as strom unpack; of no research here. */
+export const LINK_HANDOVER_DOS = ["open"] as const;
 /**
  * A house (spec 030): import — a research of the person's own taken in, in the terminal (strom house import); search —
  * the history of a house of the tree asked for (the estimate and the person's yes in the terminal, strom house request).
@@ -319,6 +322,7 @@ export type Link =
   | { action: "history-kinds"; tree: string; scope: (typeof LINK_KINDS_SCOPES)[number]; kinds?: string; inherit?: "1" }
   | { action: "history-align"; tree: string; prune?: "1" }
   | { action: "new"; app: string; browser?: BrowserKind; file?: string; name?: string }
+  | { action: "handover"; do: (typeof LINK_HANDOVER_DOS)[number] }
   | { action: "menu" };
 
 /**
@@ -381,7 +385,9 @@ function linkParts(text: string | undefined, scheme: string): Link {
   // strom-research://send?… — and the forms systems make of it: …//send/?…, strom-research:send?…
   const action = (url.host || url.pathname).replace(/^\/+|\/+$/g, "").toLowerCase();
   const q = url.searchParams;
-  // the one link without a research: a tree of the app becomes one
+  // the links without a research: a task somebody sent becomes one — the file is asked for in the terminal, never named
+  // by the link (whatever else it carries is not read) —, or a tree of the app
+  if (action === "handover") return { action, do: oneOf(q, "do", LINK_HANDOVER_DOS) };
   if (action === "new") {
     const app = q.get("app") ?? "";
     if (!APP_TOKEN.test(app)) throw new LinkError("no tree of the app named");

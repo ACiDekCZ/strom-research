@@ -3787,6 +3787,8 @@
   "ui.link.which.one": "To badanie jest tu więcej niż raz. Które?",
   "ui.link.noterminal.any": "strom nie mógł otworzyć okna terminala. Uruchomić {strom} (badanie {name}) i kontynuować z jego menu.",
   "ui.link.noterminal.new": "strom nie mógł otworzyć okna terminala. Uruchomić {strom}, a potem spróbować ponownie z aplikacji Strom.",
+  "ui.link.handover.title": "Zadanie od kogoś innego",
+  "ui.link.handover.what": "Z pliku ZIP powstanie osobne badanie, pozostałe badania zostają bez zmian.",
   "ui.link.asks": "Prośba z aplikacji Strom: {what}\nBadanie: {name}",
   "ui.link.go": "Kontynuować?",
   "ui.live.unasked.sort": "Pytanie przed sortowaniem materiałów tego badania wyłączono w aplikacji Strom na tym komputerze (ponowne włączenie: strom config set sort.confirm ask --for-tree).",

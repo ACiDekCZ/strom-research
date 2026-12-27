@@ -7,7 +7,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Context } from "./context.ts";
-import { outOfAnswers, translator, type Run } from "./menu-parts.ts";
+import { droppedPaths, outOfAnswers, pause, translator, type Run } from "./menu-parts.ts";
+import { expandHome } from "../core/paths.ts";
 import { askPaths, directionTasks, offerChat, setDirection } from "./menu-research.ts";
 import { humanClaim, humanCost, humanDay, humanTask, humanWhen, whoSaid } from "./human.ts";
 import { lines, truncate } from "./format.ts";
@@ -1467,6 +1468,28 @@ export function treesToOpen(ctx: Context): { name: string; root: string; kind: K
     }
   }
   return found;
+}
+
+/**
+ * A task somebody sent (strom-research://handover?do=open, spec 201 U9): its file asked for — dragged into the window —,
+ * then as strom unpack: what is in it, the person's yes. A file that is no such one is said and asked for again.
+ */
+export async function openTaskFile(ctx: Context, runIn: RunIn): Promise<boolean> {
+  const lang = ctx.uiLang();
+  const t = translator(lang);
+  out(ctx, t("ui.link.handover.title"));
+  out(ctx, t("ui.link.handover.what"));
+  const run = await runIn(undefined);
+  const at = (p: string) => path.resolve(ctx.startedIn, expandHome(p, ctx.env));
+  for (;;) {
+    out(ctx, "");
+    const answer = (await ctx.ask(t("ui.unpack.file"))).trim();
+    if (!answer || answer === "0") return false;
+    const dropped = droppedPaths(answer).map(at);
+    if ((await run(["unpack", dropped.length === 1 && fs.existsSync(dropped[0]!) ? dropped[0]! : at(answer)])) === 0) break;
+  }
+  await pause(ctx, lang, "ui.enter.close");
+  return true;
 }
 
 /**

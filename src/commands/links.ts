@@ -163,7 +163,7 @@ function aboutConflict(root: string, ctx: Context, id: string): string | undefin
   return c && c.type === "conflict" && c.state === "open" ? ui(tree.lang, "ui.link.conflict.say", { id: c.id, title: ownWords(tree, c.id, c.title) }) : undefined;
 }
 
-type TreeLink = Exclude<Link, { action: "menu" | "excerpt" | "media" | "new" | "book" }>;
+type TreeLink = Exclude<Link, { action: "menu" | "excerpt" | "media" | "new" | "book" | "handover" }>;
 
 /**
  * What a link asks of an agent — a conversation, tasks written for it — refused where nobody researches (an archive, a
@@ -605,6 +605,19 @@ async function openLink(ctx: Context, link: TakenLink, handed: { on: boolean }):
     if (opened === false) return say(ctx, "ui.link.noterminal.new", {}, { action: "new", trees });
     return { text: "", data: { done: true, action: "new", trees, ...fellBack(opened) } };
   }
+  // a task somebody sent, where no research runs to send its file to (spec 201 U9): always in a terminal, which asks for it
+  if (link.action === "handover") {
+    const where = ctx.settings.home()?.value ?? configDir(ctx.env);
+    fs.mkdirSync(where, { recursive: true });
+    if (ctx.io.tty) {
+      const { openTaskFile } = await import("../cli/menu-links.ts");
+      return { text: "", data: { done: await openTaskFile(ctx, runnerOf(ctx)), action: link.action, do: link.do } };
+    }
+    const opened = openInNewTerminal(["link", "open", linkText(link, linkScheme(ctx.env))], where, ctx.env, process.platform, windowOf(ctx));
+    handed.on = opened !== false;
+    if (opened === false) return say(ctx, "ui.link.noterminal.new", {}, { action: link.action });
+    return { text: "", data: { done: true, action: link.action, do: link.do, ...fellBack(opened) } };
+  }
   if (link.action === "book") {
     // a book's folder of the shared inbox (spec 105): opened, made first when not there — no terminal, nothing
     // written in the research; the images saved there are taken by the bridge or the next session (K1.4)
@@ -914,6 +927,8 @@ register(
       "tree to its bridge (?adopt=, GET/POST /adopt), taken in as leads, sent back to the app. name= (one line, at most 120\n" +
       "characters) is only the name suggested in the terminal, the person keeps it or writes another. Family trees here already:\n" +
       "opening one of them in the app (strom app) is offered first; with no terminal the result lists them (trees).\n" +
+      "strom-research://handover?do=open — a task somebody sent (strom task hand), where no research runs to take its file: the\n" +
+      "  terminal asks for the file and goes on as strom unpack. Of no research; the link never names a file.\n" +
       "What writes tasks or starts the agent is said and asked in the terminal first; with run.confirm no (the person's,\n" +
       "this computer's) what only starts the agent on the subscription or AI credit starts at once, one line says so — a\n" +
       "price in money (save the history of a house asked for, its estimate one line), a consent, a deletion, a request sent, the gate\n" +

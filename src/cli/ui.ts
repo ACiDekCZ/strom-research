@@ -3563,6 +3563,8 @@ export const UI = {
   "ui.link.which.one": "This research is here more than once. Which one?",
   "ui.link.noterminal.any": "strom could not open a terminal window. Start {strom} (the research {name}) and go on from its menu.",
   "ui.link.noterminal.new": "strom could not open a terminal window. Start {strom}, then try again from the Strom app.",
+  "ui.link.handover.title": "A task somebody sent",
+  "ui.link.handover.what": "Its ZIP file becomes a research of its own here; the other researches stay as they are.",
   "ui.link.asks": "The Strom app asks for: {what}\nResearch: {name}",
   "ui.link.go": "Go on?",
   "ui.live.unasked.sort": "The question before the material of this research is sorted was turned off in the Strom app on this computer (on again: strom config set sort.confirm ask --for-tree).",
