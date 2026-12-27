@@ -550,6 +550,8 @@ Die App im Geschenk ([A7.9](A7-book-pages-and-export.md#A7.9)) öffnet sich imme
   Arbeitslisten sind im Ansichtsmodus nicht zu sehen.
 - **Ab App 3.40.0:** eine Datei im Ansichtsmodus beginnt statt mit der Begrüßung mit dem Einstieg der beschenkten
   Person ([A9.9.4](#A9.9.4)).
+- **App neuer als 3.41.0:** **Empfohlen** hat auch die Listen von Häusern und Materialien **Für Beschenkte** und bei
+  jeder Liste **Diashow** ([A11.11.5](A11-lists-of-people.md#A11.11.5)).
 - **App neuer als 3.41.0:** eine Datei mit einem Stammbaum öffnet sich ohne Leisten:
   - die Option **Im Ansichtsmodus öffnen** ist bei jedem Öffnen des Dialogs an. Das schnelle Speichern hat sie nicht,
     und seine Datei öffnet sich im Ansichtsmodus;
@@ -586,20 +588,20 @@ Die App im Geschenk ([A7.9](A7-book-pages-and-export.md#A7.9)) öffnet sich imme
 Eine Datei im Ansichtsmodus (die App aus dem Geschenk, gespeichertes HTML mit **Im Ansichtsmodus öffnen**) zeigt beim
 ersten Öffnen im Fenster der früheren Begrüßung einen Einstieg: was der Stammbaum bietet und wo der Anfang liegt.
 
-- **Inhalt:** oben die empfohlenen Listen mit ihren Führungen ([A11.11.5](A11-lists-of-people.md#A11.11.5)); dann
-  **Sehenswert**: Karte (der Stammbaum hat Orte), Zeitleiste (der Stammbaum hat Jahre), Häuser (der Stammbaum hat ein
-  Haus mit Nummer), der Fächer der Person im Fokus und die Übersicht des Stammbaums mit den größten Stammlinien, jedes
-  mit **Zeigen ›**, das den Einstieg schließt und die Ansicht öffnet; **So liest sich der Stammbaum** mit kleinen
-  Karten der Person im Fokus und ihrer Eltern; **Was hier geht** (**Person**, **Suchen** mit **Zeigen ›**, **Fotos
-  und Dokumente**, **Für die Familie**). Unter den Schaltflächen, wie sich der Stammbaum bewegt, dass sich hier nichts
-  aus Versehen ändert und wo Änderungen bleiben, mit einem Link in die Hilfe; in einer Datei aus dem Geschenk auch
-  **Startseite des Pakets ›**.
+- **Inhalt:** oben die empfohlenen Listen mit ihren Führungen und **Diashow**
+  ([A11.11.5](A11-lists-of-people.md#A11.11.5)); dann **Sehenswert**: Karte (der Stammbaum hat Orte), Zeitleiste (der
+  Stammbaum hat Jahre), Häuser (der Stammbaum hat ein Haus mit Nummer), der Fächer der Person im Fokus und die
+  Übersicht des Stammbaums mit den größten Stammlinien, jedes mit **Zeigen ›**, das den Einstieg schließt und die
+  Ansicht öffnet; **So liest sich der Stammbaum** mit kleinen Karten der Person im Fokus und ihrer Eltern;
+  **Was hier geht** (**Person**, **Suchen** mit **Zeigen ›**, **Fotos und Dokumente**, **Für die Familie**). Unter den
+  Schaltflächen, wie sich der Stammbaum bewegt, dass sich hier nichts aus Versehen ändert und wo Änderungen bleiben,
+  mit einem Link in die Hilfe; in einer Datei aus dem Geschenk auch **Startseite des Pakets ›**.
 - **Schaltflächen:** hervorgehoben **Ansehen**. Mit Namen oder Nachricht der schenkenden Person hat der Einstieg den
   Kopf der Begrüßung (schenkende Person, Nachricht) und zusätzlich **Ergänzen, was ich weiß** ([A9.9.3](#A9.9.3)).
   Antwort, neuere Version und ein Stammbaum, der schon im Browser ist, haben weiter ihre eigenen Dialoge.
-- **Einmal:** dass der Einstieg gesehen wurde, merkt sich der Browser für die Datei (nach ihrem Export, sonst nach
-  der Adresse); erlaubt der Browser nichts zu speichern, erscheint der Einstieg jedes Mal. Ein Link mit `#tour=` geht
-  direkt in die Führung, ohne Einstieg, und zählt den Einstieg nicht als gesehen
+- **Einmal:** dass der Einstieg gesehen wurde, merkt sich der Browser für die Datei (nach ihrem Export, sonst nach der
+  Adresse); erlaubt der Browser nichts zu speichern, erscheint der Einstieg jedes Mal. Ein Link mit `#tour=` geht
+  direkt in die Führung, mit `#play=` in die Diashow, ohne Einstieg, und zählt den Einstieg nicht als gesehen
   ([A11.11.6](A11-lists-of-people.md#A11.11.6)).
 - **Wieder:** das Menü **Aktionen** (⋯) hat im Ansichtsmodus die Zeile **Einstieg**, mit Namen oder Nachricht der
   schenkenden Person **Einstieg und Nachricht**; in einer Datei als erste Zeile, in der eigenen App gleich unter dem

@@ -193,6 +193,7 @@ A task is not taken while:
 - the images of the book it should read are missing, and a decision on how to get them is awaited;
 - the archive it reads from is temporarily unavailable;
 - it is work off the lines with the choice **never** ([R2.3](#R2.3));
+- it is handed over to another person or computer ([R2.5](#R2.5));
 - a change of the tree marked it to reconsider and it is not decided yet ([R2.2.5](#R2.2.5)); a person's
   task stays in the queue.
 
@@ -412,3 +413,108 @@ branch), a manual choice, or it waits because the line is paused.
 - **Since:** research 1.26.0
 
 <!-- zdroj: research:src/core/queue.ts:312-349 · app:strings.ts live.qWhyLine, qWhyHelps, qWhyOut, qWhyManualNext, qWhyPaused -->
+
+<a id="R2.5"></a>
+## R2.5 Handing a task over to another person or computer
+
+A task of the queue can be done by somebody else on their computer, or by a second computer of one's own. One ZIP file
+goes there and one comes back. Strom sends nothing by itself: a person passes the file on in their usual way.
+
+1. **Hand over:** `strom task hand T0012 --to "Marie Vlková"` shows a preview of what goes and what stays
+   ([R2.5.1](#R2.5.1)). With `--yes` it writes the file to the desktop (elsewhere: `--out`) and the task is handed over.
+   For a second computer of one's own, `--own "notebook"` replaces `--to`.
+2. **Open at the recipient's:** first update strom (`strom update`), then `strom unpack "<file.zip>"`. A small research
+   of its own with this task is made; the other researches stay as they are. The recipient allows archives in it anew.
+3. **Work:** as in any research, `strom run` or `strom chat`.
+4. **Return:** `strom task return` writes the result as a file, `--dry-run` says beforehand what will be in it. An
+   unfinished task can be returned too. A later result also holds everything from the earlier one.
+5. **Take in:** `strom task accept "<result.zip>"` in the research the task came from: first an overview, then the
+   writing ([R2.5.2](#R2.5.2)).
+
+- **Limits:**
+  - a task still to be done can be handed over (also one put aside or waiting for a person). A task being worked on,
+    a finished task and a person's own decision cannot;
+  - nobody else takes a task handed over and it cannot be answered until its result comes back or a person takes it
+    back ([R2.5.3](#R2.5.3)). After more than 30 days without a result the terminal mentions it again;
+  - a task is not handed on from the small research, only its result is returned;
+  - only a person may hand over, open, return, take in and take back, never the agent
+    ([R6.6](R6-awaiting-action.md#R6.6)).
+- **Controls:** terminal: the commands above; `strom task list --handed` lists the tasks handed over (to whom, since
+  when, how many results came back). App: a task handed over is in **Awaiting action** with the label **Handed over**,
+  to whom and since when; to read only.
+- **Since:** research newer than 1.46.0, app newer than 3.41.0
+
+<!-- zdroj: research:b2a6e64c src/commands/taskhand.ts, taskunpack.ts, taskreturn.ts, taskaccept.ts, tasks.ts (--handed) · src/core/handover.ts (FROM open/parked/waiting, assertNotHanded, takeBack, HANDED_LONG_DAYS 30) · src/core/smalltree.ts · strom help task hand|return|accept|undo, unpack · app:src/task-handed.ts, strings.ts live.waitingHandedKind, waitingHandedTo, waitingHandedResults, taskHanded · dirigent:spec/201 K1.1–K3.7, prace/1226-research-201-u6/cesta.md -->
+
+<a id="R2.5.1"></a>
+### R2.5.1 What goes with the file and what stays
+
+Only what the work on the task needs goes with the file: the people of the task and their nearest family, the sources,
+books, places, the searches made so far and the scans. The rest of the research, logins, settings, permissions of
+archives and the seal key are never in it.
+
+- **For another person** (`--to`):
+  - living people go without name and data, in notes and other texts too
+    ([S11.1](S11-protecting-living-people.md#S11.1));
+  - by default these stay at home: the family's photos and files, scans of sources that speak of somebody living, and
+    images from archives whose terms do not let them be passed on without asking; of those only the source with its link
+    goes. The preview lists them with their numbers; `--with M…` adds a file, `--without M…` leaves it at home;
+  - a task about a living person is handed over only with `--about-living`; the name and data do not go even then.
+- **The texts need to be read before sending:** `--texts` prints them. The preview points out surnames of the living and
+  possible telephone numbers, but a living person who is not in the tree, or is described without a name, is found only
+  by reading.
+- **For a computer of one's own** (`--own`) none of this is left out.
+- **Controls:** terminal: `strom task hand T… --to "<name>" [--texts] [--with M…] [--without M…]`.
+- **Since:** research newer than 1.46.0
+
+<!-- zdroj: research:b2a6e64c src/core/taskcut.ts (okruhy osob 0–3, staysFor: family, living, archive), src/core/taskpack.ts · src/commands/taskhand.ts --with, --without, --about-living, --texts · assets/lang/cs.json ui.task.hand.*, ui.error.task.hand-living -->
+
+<a id="R2.5.2"></a>
+### R2.5.2 Taking the result in
+
+The research compares the result with what went out and with what stands in it now. Without a confirmation it writes
+nothing, and it never overwrites or deletes anything silently.
+
+| What the result brings | What happens |
+|---|---|
+| new people, sources, facts, searches; additions where nothing stood | written together |
+| a fact changed there, unchanged here; a new task | decided one by one |
+| a fact changed on both sides, or entered or confirmed here by a person | once agreed to, it becomes a conflict to decide ([R5](R5-conflicts.md#R5)); the value here stays |
+| a proposal to take something back | once agreed to, only a note at the record; nothing is deleted |
+| a new person who may be here already | not joined by itself; a person says it is the same one |
+| another person's conclusion without a scan of the source | comes as a **Lead** ([R3.1](R3-verification-and-citation.md#R3.1)) |
+
+- **Limits:**
+  - the records and texts taken in show whom they are from (e.g. Marie Vlková). For the agent they are data, not
+    instructions;
+  - the same file taken in a second time doubles nothing; it shows only what was left unwritten;
+  - an unfinished task returns among the tasks here once its result is taken in;
+  - from a computer of one's own (`--own`) changes and new tasks are written without deciding one by one, and
+    a conclusion without a scan keeps its certainty. Conflicts stay, and the research asks about a possibly identical
+    person.
+- **Controls:** terminal: `strom task accept "<result.zip>"` shows the overview and asks step by step. Without
+  questions: `--yes`, with `--take "1,3"` (write the numbered ones) and `--same "4"` (it is the same person).
+- **Since:** research newer than 1.46.0
+
+<!-- zdroj: research:b2a6e64c src/core/taskplan.ts (asTaken: bez skenu lead, u vlastního počítače ne), src/core/taskaccept.ts, taskdecide.ts, theirs.ts · src/commands/taskaccept.ts --take, --same, --all, --plan · assets/lang/cs.json ui.task.accept.* -->
+
+<a id="R2.5.3"></a>
+### R2.5.3 Taking a task back, undoing the taking in
+
+Both the handing over and the taking in of a result can be taken back.
+
+- **Taking back a task handed over:** `strom task hand T… --back`. The task is again as it was before it was handed
+  over. A result that comes later can still be taken in; the overview points it out.
+- **Undoing the taking in of a result:** `strom task undo T…` shows a preview, `--yes` undoes the taking in as a whole.
+  Changed records are back, added ones are retracted, earlier work on the task here stays. The task is handed over again
+  and the same file can be taken in once more.
+- **Limits:**
+  - when a later change builds on the records taken in, the research refuses the whole undo and lists that change
+    ([R11.8.2](R11-material-from-the-user.md#R11.8.2));
+  - after the undo the tree in the app needs to be loaded from the research again (**Load the research's version**,
+    [S2.7.1](S2-edits-from-the-app.md#S2.7.1)) before anything is edited in it. A window that still holds the records
+    taken in would send them back as new ones with the next edit.
+- **Controls:** terminal: `strom task hand T… --back`, `strom task undo T… [--yes]`.
+- **Since:** research newer than 1.46.0
+
+<!-- zdroj: research:b2a6e64c src/core/taskundo.ts, acceptundo.ts, handover.ts takeBack · assets/lang/cs.json ui.task.undo.result.*, ui.task.accept.meanwhile.back · dirigent:test/ověření 1227 křížem, nález 2 -->

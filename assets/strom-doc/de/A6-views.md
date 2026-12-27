@@ -3402,6 +3402,8 @@ Person wie vorher.
 | **Diashow der Häuser (TV)** | Fenster **Häuser** **Diashow** (angezeigte Häuser); **Tabelle › Häuser** mit zwei oder mehr ausgewählten Zeilen: Statuszeile oder rechte Maustaste; eine Häuserliste **Diashow** |
 | **Foto-Diashow (TV)** | Fenster **Materialien** **Diashow** (angezeigte Dateien) oder dasselbe in der Auswahlleiste (ausgewählte); eine Liste von Materialien **Diashow** |
 
+- **Empfohlene Listen:** im Ansichtsmodus startet auch **Diashow** im Einstieg und im Panel **Zum Ansehen empfohlen**
+  die Diashow einer Liste ([A11.11.5](A11-lists-of-people.md#A11.11.5)).
 - **Inhalt der Diashow** bei Personen: die Stammlinie, die Vorfahren oder die Nachkommen einer Person, **Personen auf
   dem Bildschirm** oder eine **Liste**. Bei Häusern
   und Fotos die angezeigten oder ausgewählten Einträge, oder eine **Liste**. Unter der Wahl steht, wie viele Einträge

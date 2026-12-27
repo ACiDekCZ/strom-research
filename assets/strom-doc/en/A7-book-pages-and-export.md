@@ -75,6 +75,10 @@ In the export, next to privacy, the **Content** is chosen: what is saved into th
   ([S11.2](S11-protecting-living-people.md#S11.2)). The block **Protecting living people** starts with the default
   mode from Settings, the JSON backup with Full details ([S11.3](S11-protecting-living-people.md#S11.3),
   [S11.5](S11-protecting-living-people.md#S11.5)).
+- **An app newer than 3.41.0:** the file carries also the source images that are only in the research, when the research
+  is running; so do the book ([A7.4](#A7.4)), the family pages ([A7.5](#A7.5)), a person's saved page ([A7.6](#A7.6))
+  and the saved HTML ([A7.7](#A7.7)). How many are missing is told by the window
+  ([A3.8](A3-evidence-in-the-app.md#A3.8)).
 - **From app 3.36.0:** **List of people** in **What to export** also goes to **Send to a relative**, **App with data
   (HTML)**, **Poster**, **Family book**, **Linked pages** and **Person table (CSV)**, as **Current view only**: the
   output has the people of the list and protects the living the same way
@@ -639,6 +643,10 @@ The ZIP `Family tree – <name> – <year>.zip` holds the folder `Family tree �
 - Every part except the cover letter can be turned off; by default all are on, with photos. The guide shows an
   estimate of the compressed size, also without photos and without the app.
 - The book has the book settings ([A7.4](#A7.4), **Book settings…**), the fan its look (**Fan look…**).
+- **An app newer than 3.41.0:** the switch **Include source images from the research (N)** is on beforehand for a
+  package with photos. Images the app does not have are loaded while the package is made; when the research is not
+  running, the step tells how many will not be in the package, and the end tells how many could not be loaded
+  ([A3.8](A3-evidence-in-the-app.md#A3.8)).
 - The file names are in the language of the cover letter; the ZIP's name can be changed in step 6.
 - **Limits:** on a Mac the ZIP is unpacked correctly by the Finder; the `unzip` tool in the terminal cannot handle
   names with diacritics.
@@ -721,7 +729,17 @@ The ZIP `Family tree – <name> – <year>.zip` holds the folder `Family tree �
     can be deleted in the window **Backup history** ([S6.5](S6-tree-from-another-program.md#S6.5));
   - the choice is remembered for the recipient; a new recipient starts with the last choice in the same tree. A gift
     in bulk has one choice for all.
+- **An app newer than 3.41.0:** the section **Highlights** offers, together with the lists of people, also lists of
+  houses and materials with highlights on ([A11.13](A11-lists-of-people.md#A11.13)); those **For recipients** are
+  preselected.
+  - at the list stands how much of it the gift will carry (“2 of 4 houses in the family tree”);
+  - it goes into the gift as a fixed list and only with the houses and files that really are in the gift. No file is
+    added because of a list; without photos in the package a list of materials has nothing to carry;
+  - a list with nothing in the gift is left out, and when it was chosen, step 6 says so (“List … left out – none of
+    its houses is in the gift.”);
+  - a note on a list, a house or a file that names a protected living person is left out, and step 6 says so.
 
+<!-- zdroj seznamy domů a materiálů: app:f4c77953, 49f1d534 src/gift-alerts.ts planGiftItemLists (z chráněných dat Dárku), orderedGiftPlans, giftAlertSummary (empty, itemNotesHidden), src/ui/gift-tree-ui.ts (bez fotek media {}) · strings.ts giftTree.alert.countItems, emptyList, itemNotesHidden · dirigent:spec/203 K2.1–K2.3, K4.1 -->
 <!-- zdroj: app:79039ce6 src/ui/gift-tree-ui.ts (gift-replies, keepBaseline), src/gift-memory.ts (replies, LAST_REPLIES_KEY) · strings.ts giftTree.pkg.replies, repliesHint -->
 <!-- zdroj rozestupy a předvolba: app:b7fdb71e src/ui/gift-tree-ui.ts giftCardSpacingRow, gift-prev (Zpět zavře vlastní obrazovku), src/gift-memory.ts loadGiftLastCustom (@lastCards), src/gift-tree.ts view.treeSpacing · strings.ts spacing.*, giftTree.pkg.customSpacingScope -->
 <!-- zdroj 3.40.0: app:dfa25986 src/ui/gift-tree-ui.ts (Výš/Níž v kroku 4, nově zaškrtnutý na konec, telefon pod detailem), src/gift-alerts.ts (pořadí výběru do balíčku a souhrnu), src/person-list-alerts.ts (prohlížení drží pořadí dat) · strings.ts giftTree.alert.moveUp, moveDown, orderNote · app:4832e491 src/gift-tree.ts GIFT_CARDS (compact, normal, detailed, register, tree, custom), src/ui/gift-tree-ui.ts giftCardsSub, giftCardsScreen, src/gift-memory.ts @cardLook (staré a vadné → Podrobná), giftCardView · test gift-package.test.ts (chráněný žijící s Vlastní… = Podrobná) · strings.ts giftTree.pkg.cardsH, cardsNote, asTree, custom, customEdit, customH, customNote, customDone, cardDensity.* · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ · dirigent:prace/_drobnosti/app.md ř. 551 -->
@@ -769,7 +787,12 @@ rest.
     a click, the map, the timeline, the fan (and houses, when the cut has numbered houses), the recommended lists
     under ⭐ in the bar, and that nothing changes there by mistake; the introduction
     ([A9.9.4](A9-using-the-app.md#A9.9.4)) opens again from the **Actions** menu, on a phone from the **More** sheet.
+- **An app newer than 3.41.0:** the section also has the chosen lists of houses (at most 5 houses with their notes)
+  and of materials (only the count). With the app in the package each list has the link **Slideshow in the app ›**,
+  which opens the app straight in the slideshow of the list ([A6.9](A6-views.md#A6.9)); a list of materials only when
+  it has at least one picture.
 
+<!-- zdroj seznamy domů a materiálů: app:a870f20d src/gift-cover.ts coverLists (plays: aspoň jeden obrázek), recommendSectionHtml, #play= · strings.ts giftTree.cover.recommendPlayGo · dirigent:spec/203 K3.3 -->
 <!-- zdroj 3.40.0: app:dfa25986 src/gift-cover.ts (odkaz #tour=<seznam> jen s aplikací, pořadí dárce) · test gift-alerts-189.test.ts · app:06caefdd, 679f9aac src/gift-cover.ts inAppHtml (inApp1–inApp4, domy jen s domem s číslem, ⭐ jen se seznamem) · strings.ts giftTree.cover.recommendListGo, inAppH, inApp1, inApp2, inApp3, inApp4, browseStart.menuIntro -->
 <!-- zdroj 3.39.0: app:3b635a9e src/gift-cover.ts recommendSectionHtml (COVER_LIST_PEOPLE 5, cardYears, alertRelations, alertPages, recommendMore jen s aplikací, recommendGo), src/gift-package.ts alertPages · strings.ts giftTree.cover.recommendH, recommendMore, recommendGo · ZADANI_DEV_seznam-upozornit.md §15 · dirigent:spec/189 K1.7 -->
 <!-- zdroj 3.37.0: app:001ec1a6 src/gift-cover.ts (oddíl #znacky, outputLegendHtml) · strings.ts giftCover.marksLead · dirigent:spec/167 §4 -->
@@ -978,6 +1001,7 @@ Photos are the heaviest part of the file. The dialog tells the file's size befor
 - **A change file** carries only new and changed photos (“Only new and changed photos: 3 photos, smaller.”), with **No
   photos** none (“New and changed photos stay out of the file.”). A smaller copy of a photo that did not change in the
   tree is not a change.
+- **Source images** that are only in the research are not in the file ([A3.8](A3-evidence-in-the-app.md#A3.8)).
 - **Controls:** **Send to a relative** › **Photos**; at the relative **Send back** the same.
 - **Since:** app 3.38.0
 

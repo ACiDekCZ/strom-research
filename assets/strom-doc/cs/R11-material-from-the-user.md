@@ -591,6 +591,8 @@ které úkoly se vyřadí, a co vrácení brání.
 - **Ovládání:** terminál: `strom task undo T…` (náhled), `strom task undo T… --yes`. Výsledek: „Změny úkolu T…
   vráceny: … Cesta zpět: strom history back …“. Aplikace: **Vrátit změny úkolu…** ([S4.9.4](S4-research-from-the-app.md#S4.9.4)).
 - **Platí od:** výzkum 1.42.0
+- **Výzkum novější než 1.46.0:** týž příkaz vrátí i převzatý výsledek předaného úkolu
+  ([R2.5.3](R2-lines-and-queue.md#R2.5.3)).
 
 <!-- zdroj: research:9c8ed4ae src/commands/tasks.ts localAt (čas navázané změny místním časem, dřív UTC bez označení) -->
 <!-- zdroj: research:4614407f, 4c379ef6, 72ea02ae src/core/taskundo.ts (UndoCode task.none, running, done, state, unsaved, inbox, blocked; records back/out/drop; blocked[].what, by.via), src/commands/tasks.ts undo (--yes, user-only) · assets/lang/cs.json ui.task.undo.preview, done, by.person.app, by.person.terminal · strom help task undo · CHANGELOG.cs.md 1.42.0 „Úkol vlastními slovy“ · dirigent:spec/173 V5 -->

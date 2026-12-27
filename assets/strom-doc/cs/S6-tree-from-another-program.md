@@ -190,7 +190,13 @@ vrátit.
     vezme také;
   - zálohy žijí v tomto prohlížeči, ne v souboru se stromem: zmizí s vymazáním dat prohlížeče a na jiném počítači
     nejsou. Trvalou kopii dá export stromu do souboru;
-  - u velkých záloh se nejstarší mažou dřív; tři nejnovější zůstávají vždy.
+  - strom má nejvýš 20 záloh a vyhrazené místo; co se nevejde, se maže, tři nejnovější zůstávají vždy. Aplikace novější
+    než 3.41.0 maže nejdřív nejstarší automatické zálohy (i před importem a sloučením), pak zálohy zavřeného nebo jiného
+    okna a ručně vytvořené až poslední; do 3.41.0 šly od nejstarší bez ohledu na druh;
+  - automatické ubývají bez hlášky: kolik jich ustoupilo a kdy naposledy, stojí v okně **Historie záloh** pod počtem
+    záloh. Smazání ručně vytvořené zálohy nebo zálohy okna aplikace ohlásí s jejím datem. Když je téměř plné celé
+    úložiště prohlížeče, zůstanou jen tři nejnovější a aplikace to řekne jednou; nejdřív ale ustoupí obrazy načtené
+    z výzkumu ([A3.8](A3-evidence-in-the-app.md#A3.8)).
 - **Ovládání:** aplikace: nabídka stromu → **Zálohy** → okno **Historie záloh**: **Vytvořit zálohu teď**,
   **Obnovit**, **Stáhnout**; přepínač **Automatické zálohy tohoto stromu**.
 - **Platí od:** aplikace 3.26.0 (záloha před **Vložit do stromu**)
@@ -230,6 +236,7 @@ vrátit.
     porovnat s tím, co dostal ([A8.5.2](A8-merging-trees.md#A8.5.2)); do smazaného sdílení už nepůjde poslat jen
     změny, pouze celý strom.
 
+<!-- zdroj: app:eb3a44b6 src/snapshots.ts (MAX_SNAPSHOTS_PER_TREE 20, MIN_SNAPSHOTS_KEPT 3, backupRank, planRetention, enforceRetention), src/backup-trims.ts · strings.ts snapshots.trimmedNote, trimmedOwn, trimmedWhyFull -->
 <!-- zdroj: app:79039ce6 src/ui/snapshots-ui.ts (deleteKeptBaselines: gifts aspoň dva, legacy po jednom, deleteChanges), src/snapshots.ts · strings.ts snapshots.baselines -->
 <!-- zdroj 3.37.0: app:d238a71b src/tree-manager.ts (joinParts: záloha, jinak nic), strings.ts treeManager.joinParts, joinPartsHint, joinPartsTitle, joinPartsMessage, joinPartsFailed · dirigent:spec/160 U3a, 337 -->
 <!-- zdroj 3.37.0: app:6c3399f0, 7a9dece3 src/tree-parts.ts (persons 20 000, bytes 40 MB, zpět pod 15 000 a 30 MB, partSize 2000), src/tree-manager.ts backupBeforeParts (createSnapshot 'pre-migration'; selže → jeden záznam), PARTS_DATA_VERSION 29 · strings.ts snapshots pre-migration · dirigent:spec/160 U3a -->

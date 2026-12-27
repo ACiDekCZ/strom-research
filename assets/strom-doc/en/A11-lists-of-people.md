@@ -186,7 +186,7 @@ and **From the tree and the Table**, in the order of the table.
 | **Age at death** | the age at death as the Table's column | up to 5 years; 0–130 |
 | **Living / deceased** | living or deceased people as the Table's chip | living |
 | **Place and surroundings** | birth, death, marriage or residence in the place and its surroundings ([A11.2.7](#A11.2.7)) | all four events, **place only** |
-| **Lived in the house** | a birth, marriage, census, residence or death in one house of the tree ([S10](S10-houses.md)) | the house is chosen; **in the years** optional |
+| **Lived in the house** | a birth, marriage, census, residence or death in one house of the tree ([S10](S10-houses.md)); in an app newer than 3.41.0 also in any house of a list of houses ([A11.13](#A11.13)) | the house or the list of houses is chosen; **in the years** optional |
 | **Has a house** | the same in any house of the tree | no setting |
 | **Lived in a house with history** | the same in a house over the threshold (2 generations or 30 years) | **in the years** optional |
 | **Married into a house** | who came into the house by marriage | **any house** or one house; **in the years** optional |
@@ -326,6 +326,7 @@ finds now.
 
 - A list through which the rule would lead back to the list being edited (through other lists too) is unavailable in
   the choice, with the path of the loop: “would make a loop: {A → B → A}”. A rule with a loop cannot be saved.
+  A loop is recognised through lists of houses and materials too ([A11.13](#A11.13)).
 - From 9 lists the choice has a field **Search**.
 - Deleting a list that another list uses asks first ([A11.3](#A11.3)); the condition then shows as “missing”
   ([A11.2.11](#A11.2.11)).
@@ -828,7 +829,17 @@ recipients** show, read-only; lists for work are not visible.
   - a file in view mode starts with an introduction with the recommended lists
     ([A9.9.4](A9-using-the-app.md#A9.9.4)); ⭐ **Recommended** is highlighted for a while after the introduction
     closes.
+- **An app newer than 3.41.0:** lists of houses and materials **For recipients** ([A11.13](#A11.13)) are recommended
+  too, in the introduction and in the panel; the count at **Recommended** includes them. The button is there even
+  without a list of people. Saved HTML still has only lists of people.
+  - **Slideshow** at each list starts its slideshow at once, with the last choices and without the dialog
+    ([A6.9](A6-views.md#A6.9)). The introduction or the panel stays open under it, and at the end the focus returns to
+    the button;
+  - **Open ›** at a list of houses opens the window **Houses** with the houses of the list only, at a list of
+    materials the window **Materials**;
+  - only lists of people have a tour, as before.
 
+<!-- zdroj Promítnout: app:a870f20d, 963e9154 src/ui/person-list-alert-ui.ts recommended, recommendActs, recommendStartHtml, playRecommended, openRecommendedItems, src/ui/browse-start-ui.ts · strings.ts lists.alert.recommendPlay, recommendOpen · dirigent:spec/203 K3.1–K3.3 -->
 <!-- zdroj: app:da1e3412 src/ui/person-list-alert-ui.ts (recommend: jen isBrowse, tourSteps: seznamy v pořadí alertLists, osoba jednou s notes všech, listNote u první), src/person-list-alerts.ts alertIndex mode browse (jen gift) · app:3b635a9e src/gift-alerts.ts (V3 relations při tvorbě), startAlertTour (konec vrátí obdarovaného), D3 vztah ne ve vlastním stromu · strings.ts lists.alert.recommend, recommendAria, recommendTitle, recommendRow, recommendLead, tourStart, tourEnd, tourPrev, tourNext, tourClose, tourAlso, tourPos · ZADANI_DEV_seznam-upozornit.md §11, §14 · dirigent:prace/1217-app-189-u4 (pořadí prohlídky = pořadí panelu: pro obdarované, pak podle názvu) -->
 
 <!-- zdroj 3.40.0: app:dfa25986 src/person-list-alerts.ts (pořadí podle režimu: prohlížení pořadí dat, úpravy podle názvu), src/ui/person-list-alert-ui.ts (řádek seznamu s vlastní prohlídkou, tourAll) · strings.ts lists.alert.recommendLead, tourAll · app:06caefdd src/ui/rec-light.ts (⭐ po zavření úvodu) · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ -->
@@ -839,10 +850,12 @@ recipients** show, read-only; lists for work are not visible.
 The tour of the recommended people ([A11.11.5](#A11.11.5)) goes through one list or through all of them and remembers
 where it ended.
 
-- **Scope:** the panel **Recommended to look at** with several lists has **Tour ▶** at each list (a tour of that
-  list only) and the main button **Tour of all · n ▶**; with one list **Tour of N people ▶**. The tour's card names
-  its list by a button with ▾ (**List of the tour**): it chooses **All lists · n** or one list (a menu, on a phone
-  a sheet). Under it “1 of n” and a bar with a part for each list of the chosen scope.
+- **Scope:** the panel **Recommended to look at** with several lists has **Tour ▶** at each list (a tour of that list
+  only) and the main button **Tour of all · n ▶**; with one list **Tour of N people ▶**. The tour's card names its
+  list by a button with ▾ (**List of the tour**): it chooses **All lists · n** or one list (a menu, on a phone a
+  sheet). Under it “1 of n” and a bar with a part for each list of the chosen scope. When lists of houses or materials
+  are among the recommended ones (an app newer than 3.41.0), the main button reads **Tour of N people ▶** instead of
+  **Tour of all · n ▶**: the tour goes through people only.
 - **Card:** name, years, relationship (in the Gift), the note of the list and of the person; a note longer than 4
   lines (on a phone 2) is collapsed with **Whole note** / **Shorter**. **Open person** and **Story** (when the person
   has one) open a window over the card; the card hides and comes back at the same step when the window closes.
@@ -861,6 +874,8 @@ where it ended.
 - **Link into the tour:** the app's address with `#tour=<list>` or `#tour=all` starts the tour as soon as the tree
   is drawn, without the introduction, and removes it from the address; an unknown list opens the app as without it.
   The Gift's cover letter has such links ([A7.9.4](A7-book-pages-and-export.md#A7.9.4)).
+- **Link into the slideshow** (an app newer than 3.41.0): `#play=<list>` starts the slideshow of a recommended list in
+  the same way.
 - **Phone and tablet:** the card stands above the bottom bar, on a phone at most 40 % of the height with the bar in
   one line (**End** · ‹ · **Next ›**) and ⭐ with the count in the top bar; on a phone in landscape the card is a
   panel on the right.
@@ -993,33 +1008,75 @@ The research knows the app's lists, and the agent works with them through the co
 ## A11.13 Lists of houses and materials
 
 Besides people, houses ([S10](S10-houses.md)) or files from the window **Materials**
-([A3.5.1](A3-evidence-in-the-app.md#A3.5.1)) can be put into a list too. A list always has only one kind of item and
-is always fixed: it has no rule, no ticking off and no brief for the agent.
+([A3.5.1](A3-evidence-in-the-app.md#A3.5.1)) can be put into a list too. A list always has only one kind of item. It is
+**fixed** or **automatic**: an automatic one keeps itself up to date by a rule. It has no ticking off and no brief for
+the agent.
 
 - **Creating one:** **New list…** in the window **Lists** has the row **Kind**. Or **Add to list…** at a house or a
   file: a click on a list adds the item, with a single item a second click removes it; with more items those missing
   from the list are added.
+- **A rule** is put together like the custom rule of a list of people: groups **All apply** / **Any applies** and
+  “except” ([A11.2.4](#A11.2.4)). A ready choice can be the start too (**Houses of a family line**, **Houses of people
+  in a list**, **With a picture**; **Items of a family line**, **Items of people in a list**). Conditions:
+
+  | List | Conditions |
+  |---|---|
+  | houses | people at the house (of a family line, a research line, a list of people or one person; optionally at least N people and a period) · **Someone married into it** · **Has a fact** (picture, location, story, history from research, own name; has or has not) · **House with history** · **Count** of people or generations · **Town or surroundings** · **Recorded in a period** · **A particular house** · **Another list of houses** · **Text in the name** |
+  | materials | people in the material (of a family line, a research line, a list of people or one person) · **Without a person** · **Belongs to a house** (any house, one house or a list of houses) · **Kind** · **Batch** · **Date in a period** (the whole span of the date lies in the period; without a date it does not belong) · **Added in a period** · **A particular file** · **Another list of items** · **Text in the name or description** (the title, the file name, the folder, the notes) |
+
+- **Keep up to date** makes the list automatic; switched off (the default) it picks the items once and **Add from the
+  rule** adds to them later. An item that starts or stops matching the rule appears in an automatic list or leaves it
+  by itself. A hidden file is never in it.
+- **An automatic list is not filled by hand.** One more item is added by the condition **A particular house** /
+  **A particular file** with “or”, and left out by “except”. ⋯ → **Freeze** makes it fixed with its present content;
+  **Keep by the rule** turns it back.
+- **A link to another list:** houses and materials can point to a list of people, materials also to a list of houses,
+  and people to a list of houses (**Lived in the house**, [A11.2.5](#A11.2.5)). A rule that would lead to a loop
+  cannot be saved, not even when the loop goes through lists of different kinds.
+- **What the research knows:** the story and history of a house and the materials of the research are known only to
+  the research. The location, picture and name of a house are taken by the rule from the tree and from the research.
+  Until the app loads what it needs from the research, or while the research is not connected, the list shows the last
+  saved content, the count can be “–” and the list cannot be frozen. In a tree without research the location, picture
+  and name from the tree apply.
+- **Town or surroundings** with surroundings in km measures from the point where the map draws the house: the point
+  set by a person, otherwise the one from the research, and only without a point the town. A house with a point
+  outside the circle does not belong to the list, even when its town is inside.
+- **Save filter as a list…** in the windows **Materials** and **Houses** makes a rule from the filter that is set;
+  **Keep up to date** is switched on beforehand here. It works only for a filter the rule can express exactly:
+  otherwise the choice is unavailable and tells which part of the filter is in the way (in the window **Houses** for
+  example the search or the ancestors' houses).
 - **Order:** houses **Manual**, **By place and number**, **Alphabetically**; materials **Manual**, **By date**,
   **Alphabetically**. The first move by hand switches the order to manual.
 - **A note** on an item has at most 300 characters.
 - **A list of houses can highlight:** the houses of the list get a symbol and a note on the house page, in the window
-  **Houses** and in the Table. A click on the symbol opens the note, and ‹ › goes to the next house of the list. A
-  list of materials does not highlight.
+  **Houses** and in the Table. A click on the symbol opens the note, and ‹ › goes to the next house of the list.
+- **A list of materials** gives the files no mark anywhere; its symbol and note are only for the gift and view mode.
+- **For recipients (gift and browse mode)** in the section **Highlight** is there for a list of houses and of
+  materials, off by default. Such a list is preselected in the gift ([A7.9.3](A7-book-pages-and-export.md#A7.9.3)) and
+  among the recommended ones it can be opened and played as a slideshow ([A11.11.5](#A11.11.5)).
 - **An item no longer in the tree** stays in the list with the words "No longer in the tree" and **Remove**. A removed
   file is never replaced by another file of the same name.
 - **Deleting a list** deletes neither houses nor files.
 - **Limits:**
-  - at most 1500 items and 256 KiB per list;
-  - only a full JSON backup and a full GEDCOM carry the lists; a saved HTML page and a gift never carry them;
+  - at most 1500 items and 256 KiB per fixed list; an automatic one that gives more cannot be frozen;
+  - a full JSON backup and a full GEDCOM carry the lists; a saved HTML page never does. A gift carries only the chosen
+    lists with highlights, as fixed and only with what is in it ([A7.9.3](A7-book-pages-and-export.md#A7.9.3)). A list
+    of people whose rule leads to a list of houses goes into HTML and a gift as fixed, with the people it has at that
+    moment;
   - a tree with such a list (data version 34) opens in an older app for reading only;
   - the research keeps the lists and returns them unchanged ([S2.2.4](S2-edits-from-the-app.md#S2.2.4)).
-    `strom list ls` and `strom list show` show them; the research adds neither a person nor a task to them. They are
+    `strom list ls` and `strom list show` show them, an automatic one with the content from the last sending from the
+    app; the research adds neither a person nor a task to them. They are
     edited only in the app.
 - **Slideshow** in the detail of a list of people, houses or materials (on a phone under ⋯) opens the slideshow in the
   list's order ([A6.9](A6-views.md#A6.9)).
 - **Controls:** **Actions → Lists…**. **Add to list…**: ⋯ of a house in the window **Houses**, a gallery
   tile and ⋯ of the house page, **Table › Houses** (several selected ones too); in the window **Materials** the
   selection bar, ⋯ of a file and the viewer. A list of materials: **Open in Materials** or the filter **List**.
+  **Save filter as a list…**: the window **Materials** → **List ▾** (on a phone **Filters** → **List**), the window
+  **Houses** → **⋯**.
 - **Since:** an app newer than 3.41.0; keeping in the research in a research newer than 1.46.0
 
+<!-- zdroj: app:f4c77953 src/ui/person-list-alert-detail.ts itemAlertSectionHtml (giftHint) · app:3a47985b src/item-list-rules.ts askedOfResearch, NO_HOUSE_RESEARCH, hiddenOut (hNear: bod mapy, jinak obec), src/map-houses.ts mapHouseLocation · strings.ts lists.rules.unknownHint · dirigent:spec/203, spec/202 -->
+<!-- zdroj: app:eb3a44b6 src/item-list-rules.ts, src/item-list-rules-media.ts, src/item-list-filter-rule.ts, src/lists-out.ts withListsPinned · strings.ts lists.items, lists.rules.h, lists.rules.m · research:f9a18dee src/core/apprecords.ts autoOf · dirigent:spec/202 -->
 <!-- zdroj: app:1b6a738a, 1dac9cec, 68ed44bf, 7f5ab520, e70b5542, 3f6bd287, 34b9a3ca, 357a91da src/item-lists.ts (ITEM_SORTS, MAX_LIST_ITEMS 1500, MAX_LIST_BYTES 256 KiB), src/list-kinds.ts, src/version.ts v34 · strings.ts lists.items · research:9fb92de1 (lists.kinds) · dirigent:spec/191 -->

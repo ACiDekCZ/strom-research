@@ -1224,6 +1224,15 @@ komputerze.
     komputerze; lista źródeł sama niczego nie wczytuje;
   - eksport oferuje **Obrazy źródeł**: **Bez obrazów źródeł**, **Tylko te w aplikacji** albo **Wszystkie z badania**
     (wczytają się przed eksportem, tylko gdy badanie działa na tym komputerze).
+- **Wyniki (aplikacja nowsza niż 3.41.0):** eksport (JSON, HTML, GEDCOM), księga, strony rodu, zapisana strona osoby
+  i Prezent niosą także obrazy, których aplikacja nie ma: gdy badanie działa, wczytują się podczas tworzenia;
+  w eksporcie jest więc z góry wybrane **Wszystkie z badania**. Ilu obrazów w wyniku brakuje, mówi zdanie w oknie, nie
+  plik („Badanie nie działa: w wyniku brakuje 3 obrazów źródeł.”). Obrazy źródeł, które pomija ochrona osób żyjących,
+  nie są wczytywane. **Wyślij rodzinie** obrazów, które są tylko w badaniu, nie wysyła.
+- **Zwalnianie miejsca (aplikacja nowsza niż 3.41.0):** gdy pamięć przeglądarki jest zapełniona w 80%, obrazy wczytane
+  z badania same z niej ustępują, najpierw te najdłużej nieotwierane, aż zapełnienie spadnie do 70%. Można je wczytać
+  ponownie; obrazy, których badanie już nie ma, obrazy z pliku badania, zdjęcia ani załączniki nie ustępują. Podczas
+  tworzenia wyniku nic nie jest zwalniane.
 - **Obsługa:** aplikacja: **Źródła** → filtr **Obraz tylko w badaniu** → **Wczytaj wszystkie z badania…**; przy źródle
   **Wczytaj obraz z badania**, **Więcej opcji → Usuń z aplikacji**; **Ustawienia → Obrazy źródeł** (**Wczytywanie
   obrazu źródła przy otwarciu**, **Usuń z aplikacji…**, **Wczytaj wszystkie…**); **Badanie → Obrazy tylko w badaniu ·
@@ -1232,6 +1241,7 @@ komputerze.
 - **Od aplikacji 3.25.0:** filtr i etykieta nazywają się **Obraz tylko w badaniu** (wcześniej **Obraz w badaniu**),
   wiersz pod filtrem mówi, gdzie obrazy są, a **?** otwiera tę regułę.
 
+<!-- zdroj: app:eb3a44b6 src/output-research-images.ts missingImageKeys, src/research-images.ts freeResearchImages, imagesToFree, src/storage-space.ts (0,8 → 0,7) · strings.ts researchImages.output, export -->
 <!-- zdroj: app:src/strings.ts researchImages.* (held.scope/limit/later, heldTag, filter, bulkLine, bulkLoad, bulkSummary, bulkReady, bulkSpace, bulkCanClose, bulkLeft, menuRow, removeFromApp(Note), heldBridgeOff, heldDevice, settings.section/auto/autoDesc/remove/loadAll/removeKeep, export.legend/none/app/all/allOff) · src/help/topics.ts imagesHeld · CHANGELOG.cs.md 3.14.0, 3.25.0 · commit 68b31a48 -->
 
 <a id="A3.9"></a>

@@ -485,6 +485,8 @@ Aplikace v dárku ([A7.9](A7-book-pages-and-export.md#A7.9)) se otevře v režim
   ([A11.11.5](A11-lists-of-people.md#A11.11.5)). V Dárku stojí u osob vztah k obdarovanému. Pracovní seznamy
   v režimu prohlížení vidět nejsou.
 - **Od aplikace 3.40.0:** soubor v režimu prohlížení začne místo uvítání úvodem obdarovaného ([A9.9.4](#A9.9.4)).
+- **Aplikace novější než 3.41.0:** **Doporučujeme** má i seznamy domů a materiálů **Pro obdarované** a u každého
+  seznamu **Promítnout** ([A11.11.5](A11-lists-of-people.md#A11.11.5)).
 - **Aplikace novější než 3.41.0:** soubor se stromem se otevře bez pruhů:
   - volba **Otevřít v režimu prohlížení** je při každém otevření dialogu zapnutá. Rychlé uložení ji nemá a jeho soubor
     se otevře v režimu prohlížení;
@@ -518,18 +520,18 @@ Aplikace v dárku ([A7.9](A7-book-pages-and-export.md#A7.9)) se otevře v režim
 Soubor v režimu prohlížení (aplikace z Dárku, uložené HTML s **Otevřít v režimu prohlížení**) se při prvním otevření
 ukáže v okně dřívějšího uvítání jako úvod: co strom nabízí a kde začít.
 
-- **Obsah:** nahoře doporučené seznamy s prohlídkami ([A11.11.5](A11-lists-of-people.md#A11.11.5)); pak **Na co se
-  podívat**: mapa (strom má místa), časová osa (strom má roky), domy (strom má dům s číslem), vějíř osoby v zaměření
-  a přehled stromu s největšími rody, každé s **Ukázat ›**, které úvod zavře a pohled otevře; **Jak číst strom**
-  s malými kartami osoby v zaměření a jejích rodičů; **Co tu jde** (**Osoba**, **Hledat** s **Ukázat ›**, **Fotky
-  a dokumenty**, **Pro rodinu**). Pod tlačítky jak se strom posouvá, že se tu nic omylem nezmění a kde zůstanou
-  změny, s odkazem do nápovědy; v souboru z Dárku i **Úvodní stránka balíčku ›**.
+- **Obsah:** nahoře doporučené seznamy s prohlídkami a s **Promítnout** ([A11.11.5](A11-lists-of-people.md#A11.11.5));
+  pak **Na co se podívat**: mapa (strom má místa), časová osa (strom má roky), domy (strom má dům s číslem), vějíř
+  osoby v zaměření a přehled stromu s největšími rody, každé s **Ukázat ›**, které úvod zavře a pohled otevře;
+  **Jak číst strom** s malými kartami osoby v zaměření a jejích rodičů; **Co tu jde** (**Osoba**, **Hledat** s
+  **Ukázat ›**, **Fotky a dokumenty**, **Pro rodinu**). Pod tlačítky jak se strom posouvá, že se tu nic omylem nezmění
+  a kde zůstanou změny, s odkazem do nápovědy; v souboru z Dárku i **Úvodní stránka balíčku ›**.
 - **Tlačítka:** hlavní **Prohlížet**. Se jménem nebo vzkazem dárce má úvod hlavičku uvítání (dárce, vzkaz) a navíc
   **Doplnit, co vím** ([A9.9.3](#A9.9.3)). Odpověď, novější verze a strom, který už v prohlížeči je, mají dál své
   dialogy.
 - **Jednou:** že byl úvod vidět, si prohlížeč pamatuje pro soubor (podle jeho exportu, jinak podle adresy); když
-  prohlížeč nic uložit nedovolí, ukáže se úvod pokaždé. Odkaz s `#tour=` jde rovnou do prohlídky, bez úvodu, a úvod
-  za viděný nepočítá ([A11.11.6](A11-lists-of-people.md#A11.11.6)).
+  prohlížeč nic uložit nedovolí, ukáže se úvod pokaždé. Odkaz s `#tour=` jde rovnou do prohlídky, s `#play=` do
+  průletu, bez úvodu, a úvod za viděný nepočítá ([A11.11.6](A11-lists-of-people.md#A11.11.6)).
 - **Znovu:** menu **Akce** (⋯) má v režimu prohlížení řádek **Úvod**, se jménem nebo vzkazem dárce **Úvod a vzkaz**;
   v souboru jako první řádek, ve vlastní aplikaci hned pod přepínačem režimu prohlížení. Dále je v bublině oka a na
   telefonu v listu stavu pod **Upravovat** a v listu **Více** u **Doporučujeme prohlédnout**. Znovu otevřený úvod má

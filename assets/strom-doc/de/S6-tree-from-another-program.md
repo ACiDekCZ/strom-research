@@ -221,7 +221,15 @@ Zustand vor dem Import lässt sich so zurückkehren.
   - Sicherungen leben in diesem Browser, nicht in der Datei mit dem Stammbaum: sie verschwinden, wenn die Daten des
     Browsers gelöscht werden, und auf einem anderen Computer sind sie nicht. Eine dauerhafte Kopie gibt der Export des
     Stammbaums in eine Datei;
-  - bei großen Sicherungen werden die ältesten früher gelöscht; die drei neuesten bleiben immer.
+  - ein Stammbaum hat höchstens 20 Sicherungen und einen festgelegten Platz; was nicht hineinpasst, wird gelöscht, die
+    drei neuesten bleiben immer. Eine App neuer als 3.41.0 löscht zuerst die ältesten automatischen Sicherungen (auch
+    die vor einem Import und Zusammenführen), dann die Sicherungen eines geschlossenen oder anderen Fensters und die von
+    Hand erstellten zuletzt; bis 3.41.0 gingen die ältesten zuerst, gleich welcher Art;
+  - automatische verschwinden ohne Meldung: wie viele gewichen sind und wann zuletzt, steht im Fenster
+    **Sicherungsverlauf** unter der Zahl der Sicherungen. Das Löschen einer von Hand erstellten Sicherung oder der
+    Sicherung eines Fensters meldet die App mit deren Datum. Ist der ganze Speicher des Browsers fast voll, bleiben nur
+    die drei neuesten, und die App sagt es einmal; vorher weichen aber aus der Forschung geladene Bilder
+    ([A3.8](A3-evidence-in-the-app.md#A3.8)).
 - **Bedienung:** App: Angebot des Stammbaums → **Sicherungen** → Fenster **Sicherungsverlauf**: **Jetzt Sicherung
   erstellen**, **Wiederherstellen**, **Herunterladen**; der Schalter **Automatische Sicherungen dieses Stammbaums**.
 - **Gilt seit:** App 3.26.0 (Sicherung vor **In Stammbaum einfügen**)
@@ -271,6 +279,7 @@ Zustand vor dem Import lässt sich so zurückkehren.
     ([A8.5.2](A8-merging-trees.md#A8.5.2)); zu einer gelöschten Freigabe lassen sich nicht mehr nur die Änderungen
     schicken, sondern nur der ganze Stammbaum.
 
+<!-- zdroj: app:eb3a44b6 src/snapshots.ts (MAX_SNAPSHOTS_PER_TREE 20, MIN_SNAPSHOTS_KEPT 3, backupRank, planRetention, enforceRetention), src/backup-trims.ts · strings.ts snapshots.trimmedNote, trimmedOwn, trimmedWhyFull -->
 <!-- zdroj: app:79039ce6 src/ui/snapshots-ui.ts (deleteKeptBaselines: gifts aspoň dva, legacy po jednom, deleteChanges), src/snapshots.ts · strings.ts snapshots.baselines -->
 <!-- zdroj 3.37.0: app:d238a71b src/tree-manager.ts (joinParts: záloha, jinak nic), strings.ts treeManager.joinParts, joinPartsHint, joinPartsTitle, joinPartsMessage, joinPartsFailed · dirigent:spec/160 U3a, 337 -->
 <!-- zdroj 3.37.0: app:6c3399f0, 7a9dece3 src/tree-parts.ts (persons 20 000, bytes 40 MB, zpět pod 15 000 a 30 MB, partSize 2000), src/tree-manager.ts backupBeforeParts (createSnapshot 'pre-migration'; selže → jeden záznam), PARTS_DATA_VERSION 29 · strings.ts snapshots pre-migration · dirigent:spec/160 U3a -->

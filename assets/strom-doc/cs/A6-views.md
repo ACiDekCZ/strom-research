@@ -2911,6 +2911,8 @@ setkání. Strom ani seznamy se jím nemění; po konci je pohled i ústřední 
 | **Průlet po domech (TV)** | okno **Domy** **Promítat** (zobrazené domy); **Tabulka › Domy** se dvěma a více vybranými řádky: stavový řádek nebo pravé tlačítko; seznam domů **Promítat** |
 | **Promítání fotek (TV)** | okno **Materiály** **Promítat** (zobrazené soubory) nebo totéž v liště výběru (vybrané); seznam materiálů **Promítat** |
 
+- **Doporučené seznamy:** v režimu prohlížení spustí průlet seznamu i **Promítnout** v úvodu a v panelu
+  **Doporučujeme prohlédnout** ([A11.11.5](A11-lists-of-people.md#A11.11.5)).
 - **Co promítat** u osob: **Rod**, **Předci osoby**, **Potomci osoby**, **Osoby na obrazovce** nebo **Seznam**. U domů
   a fotek zobrazené či vybrané položky, nebo **Seznam**.
   Pod volbou stojí, kolik položek průlet má, kolik z nich je žijících, kolik se přeskočí a kolik minut bude trvat.

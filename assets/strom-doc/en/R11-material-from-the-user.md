@@ -633,6 +633,8 @@ research shows a preview: what goes back, what is retracted, which tasks are dro
   undone: … The way back: strom history back …". App: **Undo the task's changes…**
   ([S4.9.4](S4-research-from-the-app.md#S4.9.4)).
 - **Since:** research 1.42.0
+- **Research newer than 1.46.0:** the same command also undoes the taking in of the result of a task handed over
+  ([R2.5.3](R2-lines-and-queue.md#R2.5.3)).
 
 <!-- zdroj: research:9c8ed4ae src/commands/tasks.ts localAt (čas navázané změny místním časem, dřív UTC bez označení) -->
 <!-- zdroj: research:4614407f, 4c379ef6, 72ea02ae src/core/taskundo.ts (UndoCode task.none, running, done, state, unsaved, inbox, blocked; records back/out/drop; blocked[].what, by.via), src/commands/tasks.ts undo (--yes, user-only) · assets/lang/cs.json ui.task.undo.preview, done, by.person.app, by.person.terminal · strom help task undo · CHANGELOG.cs.md 1.42.0 „Úkol vlastními slovy“ · dirigent:spec/173 V5 -->

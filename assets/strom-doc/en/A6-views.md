@@ -3197,6 +3197,8 @@ before.
 | **House slideshow (TV)** | the window **Houses** **Slideshow** (the houses shown); **Table › Houses** with two or more rows selected: the status bar or the right button; a list of houses **Slideshow** |
 | **Photo slideshow (TV)** | the window **Materials** **Slideshow** (the files shown) or the same in the selection bar (the selected ones); a list of materials **Slideshow** |
 
+- **Recommended lists:** in view mode **Slideshow** in the introduction and in the panel **Recommended to look at**
+  starts the slideshow of a list too ([A11.11.5](A11-lists-of-people.md#A11.11.5)).
 - **What to show** for people: the family line, the ancestors or the descendants of a person, **People on screen** or
   a **List**. For houses and photos the items shown or selected, or a
   **List**. Under the choice stands how many items the slideshow has, how many of them are living, how many are

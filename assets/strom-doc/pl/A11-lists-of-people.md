@@ -191,7 +191,7 @@ i z Tabeli**, w kolejności tabeli.
 | **Wiek w chwili śmierci** | wiek w chwili śmierci jak kolumna Tabeli | do 5 lat; 0–130 |
 | **Żyjący / zmarły** | osoby żyjące albo zmarłe jak chip Tabeli | żyjący |
 | **Miejsce i okolica** | urodzenie, śmierć, ślub albo zamieszkanie w miejscu i jego okolicy ([A11.2.7](#A11.2.7)) | wszystkie cztery wydarzenia, **tylko miejsce** |
-| **Mieszkał(a) w domu** | urodzenie, ślub, spis, zamieszkanie lub zgon w jednym domu drzewa ([S10](S10-houses.md)) | dom się wybiera; **w latach** opcjonalnie |
+| **Mieszkał(a) w domu** | urodzenie, ślub, spis, zamieszkanie lub zgon w jednym domu drzewa ([S10](S10-houses.md)); w aplikacji nowszej niż 3.41.0 także w dowolnym domu z listy domów ([A11.13](#A11.13)) | wybiera się dom lub listę domów; **w latach** opcjonalnie |
 | **Ma dom** | to samo w dowolnym domu drzewa | bez ustawień |
 | **Mieszkał(a) w domu z historią** | to samo w domu powyżej progu (2 pokolenia lub 30 lat) | **w latach** opcjonalnie |
 | **Wszedł(a) do domu przez ślub** | kto przyszedł do domu przez ślub | **dowolny dom** albo jeden dom; **w latach** opcjonalnie |
@@ -329,6 +329,7 @@ teraz.
 
 - Lista, przez którą reguła prowadziłaby z powrotem do edytowanej listy (także przez kolejne listy), jest w wyborze
   niedostępna, z drogą pętli: „utworzyłoby pętlę: {A → B → A}”. Reguły z pętlą nie da się zapisać.
+  Pętla jest rozpoznawana także przez listy domów i materiałów ([A11.13](#A11.13)).
 - Od 9 list wybór ma pole **Szukaj**.
 - Usunięcie listy, której używa inna lista, najpierw pyta ([A11.3](#A11.3)); warunek pokaże się potem jako „brak”
   ([A11.2.11](#A11.2.11)).
@@ -816,7 +817,17 @@ tylko listy **Dla obdarowanych**, tylko do odczytu; listy robocze nie są widocz
     oprowadzanie pamięta, gdzie się skończyło ([A11.11.6](#A11.11.6));
   - plik w trybie przeglądania zaczyna się wprowadzeniem z polecanymi listami ([A9.9.4](A9-using-the-app.md#A9.9.4));
     ⭐ **Polecamy** po zamknięciu wprowadzenia na chwilę się wyróżni.
+- **Aplikacja nowsza niż 3.41.0:** polecane są także listy domów i materiałów **Dla obdarowanych**
+  ([A11.13](#A11.13)), we wprowadzeniu i w panelu; liczba przy **Polecamy** je obejmuje. Przycisk jest także bez listy
+  osób. W zapisanym HTML są nadal tylko listy osób.
+  - **Pokaz slajdów** przy każdej liście uruchamia jej pokaz od razu, z ostatnim wyborem i bez okna wyboru
+    ([A6.9](A6-views.md#A6.9)). Wprowadzenie lub panel zostaje pod nim otwarte, a po zakończeniu fokus wraca na
+    przycisk;
+  - **Otwórz ›** przy liście domów otwiera okno **Domy** tylko z domami listy, przy liście materiałów okno
+    **Materiały**;
+  - oprowadzanie mają nadal tylko listy osób.
 
+<!-- zdroj Promítnout: app:a870f20d, 963e9154 src/ui/person-list-alert-ui.ts recommended, recommendActs, recommendStartHtml, playRecommended, openRecommendedItems, src/ui/browse-start-ui.ts · strings.ts lists.alert.recommendPlay, recommendOpen · dirigent:spec/203 K3.1–K3.3 -->
 <!-- zdroj: app:da1e3412 src/ui/person-list-alert-ui.ts (recommend: jen isBrowse, tourSteps: seznamy v pořadí alertLists, osoba jednou s notes všech, listNote u první), src/person-list-alerts.ts alertIndex mode browse (jen gift) · app:3b635a9e src/gift-alerts.ts (V3 relations při tvorbě), startAlertTour (konec vrátí obdarovaného), D3 vztah ne ve vlastním stromu · strings.ts lists.alert.recommend, recommendAria, recommendTitle, recommendRow, recommendLead, tourStart, tourEnd, tourPrev, tourNext, tourClose, tourAlso, tourPos · ZADANI_DEV_seznam-upozornit.md §11, §14 · dirigent:prace/1217-app-189-u4 (pořadí prohlídky = pořadí panelu: pro obdarované, pak podle názvu) -->
 
 <!-- zdroj 3.40.0: app:dfa25986 src/person-list-alerts.ts (pořadí podle režimu: prohlížení pořadí dat, úpravy podle názvu), src/ui/person-list-alert-ui.ts (řádek seznamu s vlastní prohlídkou, tourAll) · strings.ts lists.alert.recommendLead, tourAll · app:06caefdd src/ui/rec-light.ts (⭐ po zavření úvodu) · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ -->
@@ -828,10 +839,12 @@ Oprowadzanie po polecanych osobach ([A11.11.5](#A11.11.5)) idzie po jednej liśc
 się skończyło.
 
 - **Zakres:** panel **Polecamy obejrzeć** z kilkoma listami ma przy każdej liście **Oprowadzanie ▶** (oprowadzanie
-  tylko po tej liście) i główny przycisk **Oprowadzanie po wszystkich · n ▶**; z jedną listą **Oprowadzanie po
-  N osobach ▶**. Karta oprowadzania wymienia swoją listę przyciskiem z ▾ (**Lista oprowadzania**): wybiera
-  **Wszystkie listy · n** albo jedną listę (menu, na telefonie arkusz). Pod nim „1 z n” i pasek z częścią za każdą
-  listę wybranego zakresu.
+  tylko po tej liście) i główny przycisk **Oprowadzanie po wszystkich · n ▶**; z jedną listą
+  **Oprowadzanie po N osobach ▶**. Karta oprowadzania wymienia swoją listę przyciskiem z ▾ (**Lista oprowadzania**):
+  wybiera **Wszystkie listy · n** albo jedną listę (menu, na telefonie arkusz). Pod nim „1 z n” i pasek z częścią za
+  każdą listę wybranego zakresu. Gdy wśród polecanych są też listy domów lub materiałów (aplikacja nowsza niż 3.41.0),
+  główny przycisk zamiast **Oprowadzanie po wszystkich · n ▶** ma tekst **Oprowadzanie po N osobach ▶**: oprowadzanie
+  obejmuje tylko osoby.
 - **Karta:** imię i nazwisko, lata, pokrewieństwo (w Prezencie), notatka listy i osoby; notatka dłuższa niż 4 wiersze
   (na telefonie 2) jest zwinięta z **Cała notatka** / **Krócej**. **Otwórz osobę** i **Opowieść** (gdy osoba ją ma)
   otwierają okno nad kartą; karta się chowa i po zamknięciu okna wraca na tym samym kroku. **Mniejsza karta** zwija
@@ -850,6 +863,7 @@ się skończyło.
 - **Odnośnik do oprowadzania:** adres aplikacji z `#tour=<lista>` lub `#tour=all` uruchamia oprowadzanie, gdy tylko
   drzewo jest narysowane, bez wprowadzenia, i usuwa go z adresu; nieznana lista otwiera aplikację jak bez niego. Takie
   odnośniki ma list przewodni Prezentu ([A7.9.4](A7-book-pages-and-export.md#A7.9.4)).
+- **Odnośnik do pokazu** (aplikacja nowsza niż 3.41.0): `#play=<lista>` tak samo uruchamia pokaz polecanej listy.
 - **Telefon i tablet:** karta stoi nad dolnym paskiem, na telefonie najwyżej 40 % wysokości z paskiem w jednym wierszu
   (**Koniec** · ‹ · **Następna ›**) i ⭐ z liczbą na górnym pasku; na telefonie trzymanym poziomo karta jest panelem
   po prawej.
@@ -983,31 +997,72 @@ Badanie zna listy aplikacji, a agent pracuje z nimi poleceniami `strom list`.
 ## A11.13 Listy domów i materiałów
 
 Oprócz osób na listę można dać także domy ([S10](S10-houses.md)) albo pliki z okna **Materiały**
-([A3.5.1](A3-evidence-in-the-app.md#A3.5.1)). Lista ma zawsze tylko jeden rodzaj pozycji i jest zawsze stała: reguły,
-odhaczania ani zlecenia dla agenta nie ma.
+([A3.5.1](A3-evidence-in-the-app.md#A3.5.1)). Lista ma zawsze tylko jeden rodzaj pozycji. Jest
+**stała** albo **automatyczna**: automatyczna aktualizuje się sama według reguły. Odhaczania ani zlecenia dla agenta
+nie ma.
 
 - **Tworzenie:** **Nowa lista…** w oknie **Listy** ma wiersz **Rodzaj**. Albo **Do listy…** przy domu lub pliku:
   kliknięcie listy dodaje pozycję, przy jednej pozycji drugie kliknięcie ją usuwa; przy kilku dodawane są te, których
   na liście brakuje.
+- **Regułę** składa się tak jak własną regułę listy osób: grupy **Wszystkie** / **Którykolwiek** i „oprócz”
+  ([A11.2.4](#A11.2.4)). Zacząć można też od gotowego wyboru (**Domy rodu**, **Domy osób z listy**, **Z obrazem**;
+  **Materiały rodu**, **Materiały osób z listy**). Warunki:
+
+  | Lista | Warunki |
+  |---|---|
+  | domy | osoby przy domu (rodu, linii badania, listy osób albo jedna osoba; opcjonalnie co najmniej N osób i okres) · **Ktoś wszedł do niego przez ślub** · **Ma informację** (obraz, położenie, opowieść, historia z badania, własna nazwa; ma albo nie ma) · **Dom z historią** · **Liczba** osób lub pokoleń · **Miejscowość lub okolica** · **Udokumentowany w okresie** · **Konkretny dom** · **Inna lista domów** · **Tekst w nazwie** |
+  | materiały | osoby przy materiale (rodu, linii badania, listy osób albo jedna osoba) · **Bez osoby** · **Należy do domu** (dowolny dom, jeden dom albo lista domów) · **Rodzaj** · **Partia** · **Data w okresie** (cała rozpiętość daty mieści się w okresie; bez daty nie należy) · **Dodano w okresie** · **Konkretny plik** · **Inna lista materiałów** · **Tekst w nazwie lub opisie** (tytuł, nazwa pliku, folder, notatki) |
+
+- **Aktualizuj automatycznie** czyni listę automatyczną; wyłączone (domyślnie) wybiera pozycje raz, a **Uzupełnij według
+  reguły** później je uzupełnia. Pozycja, która zaczyna lub przestaje spełniać regułę, na liście automatycznej sama się
+  pojawia albo znika. Ukrytego pliku nigdy na niej nie ma.
+- **Listy automatycznej nie wypełnia się ręcznie.** Jedną pozycję więcej dodaje warunek **Konkretny dom** / **Konkretny
+  plik** z „lub”, a wyłącza ją „oprócz”. ⋯ → **Zamroź** robi z niej listę stałą z obecną zawartością; **Utrzymuj według
+  reguły** przywraca automatyczną.
+- **Odwołanie do innej listy:** domy i materiały mogą odwoływać się do listy osób, materiały także do listy domów,
+  a osoby do listy domów (**Mieszkał(a) w domu**, [A11.2.5](#A11.2.5)). Reguły, która prowadziłaby do pętli, nie da się
+  zapisać, także gdy pętla biegnie przez listy różnych rodzajów.
+- **Co wie badanie:** opowieść i historię domu oraz materiały badania zna tylko badanie. Położenie, obraz i nazwę domu
+  reguła bierze z drzewa i z badania. Dopóki aplikacja nie wczyta potrzebnej informacji z badania albo badanie nie
+  jest połączone, lista pokazuje ostatnio zapisaną zawartość, zamiast liczby może być „–”, a zamrozić jej nie można. W
+  drzewie bez badania obowiązują położenie, obraz i nazwa z drzewa.
+- **Miejscowość lub okolica** z okolicą w km mierzy od punktu, w którym mapa rysuje dom: punkt od człowieka, w
+  przeciwnym razie z badania, a dopiero bez punktu miejscowość. Dom z punktem poza promieniem do listy nie należy,
+  nawet gdy jego miejscowość leży w promieniu.
+- **Zapisz filtr jako listę…** w oknach **Materiały** i **Domy** robi z ustawionego filtra regułę; **Aktualizuj
+  automatycznie** jest tu z góry włączone. Działa to tylko przy filtrze, który reguła wyraża dokładnie: w przeciwnym
+  razie wybór jest niedostępny i mówi, która część filtra przeszkadza (w oknie **Domy** np. wyszukiwanie albo domy
+  przodków).
 - **Sortowanie:** domy **Ręcznie**, **Według miejscowości i numeru**, **Alfabetycznie**; materiały **Ręcznie**,
   **Według daty**, **Alfabetycznie**. Pierwsze ręczne przesunięcie przełącza sortowanie na ręczne.
 - **Notatka** do pozycji ma najwyżej 300 znaków.
 - **Lista domów może wyróżniać:** domy z listy dostają symbol i notatkę na stronie domu, w oknie **Domy** i w Tabeli.
-  Kliknięcie symbolu otwiera notatkę, a ‹ › przechodzi do następnego domu listy. Lista materiałów nie wyróżnia.
+  Kliknięcie symbolu otwiera notatkę, a ‹ › przechodzi do następnego domu listy.
+- **Lista materiałów** nigdzie nie daje plikom znacznika; jej symbol i notatka są tylko dla Prezentu i trybu
+  przeglądania.
+- **Dla obdarowanych (prezent i tryb przeglądania)** w sekcji **Wyróżniaj** ma lista domów i materiałów, domyślnie
+  wyłączone. Taka lista jest w Prezencie zaznaczona ([A7.9.3](A7-book-pages-and-export.md#A7.9.3)), a wśród polecanych
+  można ją otworzyć i wyświetlić jako pokaz ([A11.11.5](#A11.11.5)).
 - **Pozycja, której w drzewie już nie ma,** zostaje na liście ze słowami „Nie ma już w drzewie” i **Usuń**. Usuniętego
   pliku nigdy nie zastępuje inny plik o tej samej nazwie.
 - **Usunięcie listy** nie usuwa domów ani plików.
 - **Granice:**
-  - najwyżej 1500 pozycji i 256 KiB na listę;
-  - listy niesie tylko pełna kopia zapasowa JSON i pełny GEDCOM; zapisana strona HTML i Prezent nie niosą ich nigdy;
+  - najwyżej 1500 pozycji i 256 KiB na listę stałą; automatycznej, która daje więcej, nie można zamrozić;
+  - listy niesie pełna kopia zapasowa JSON i pełny GEDCOM; zapisana strona HTML nigdy. Prezent niesie tylko wybrane
+    listy z wyróżnieniem, jako stałe i tylko z tym, co w nim jest ([A7.9.3](A7-book-pages-and-export.md#A7.9.3)).
+    Lista osób, której reguła prowadzi do listy domów, trafia do HTML i do Prezentu jako stała, z osobami, które ma w
+    tej chwili;
   - drzewo z taką listą (wersja danych 34) starsza aplikacja otwiera tylko do odczytu;
   - badanie listy przechowuje i oddaje bez zmian ([S2.2.4](S2-edits-from-the-app.md#S2.2.4)). `strom list ls` i
-    `strom list show` je pokazują; osoby ani zadania badanie do nich nie dodaje. Zmienia się je tylko w aplikacji.
+    `strom list show` je pokazują, automatyczną z zawartością z ostatniego wysłania z aplikacji; osoby ani zadania badanie do nich nie dodaje. Zmienia się je tylko w aplikacji.
 - **Pokaz slajdów** w szczegółach listy osób, domów lub materiałów (na telefonie w ⋯) otwiera pokaz w kolejności listy
   ([A6.9](A6-views.md#A6.9)).
 - **Obsługa:** **Akcje → Listy…**. **Do listy…**: ⋯ domu w oknie **Domy**, kafelek galerii i ⋯ strony domu,
   **Tabela › Domy** (także kilka zaznaczonych); w oknie **Materiały** pasek zaznaczenia, ⋯ pliku i przeglądarka
-  plików. Lista materiałów: **Otwórz w Materiałach** albo filtr **Lista**.
+  plików. Lista materiałów: **Otwórz w Materiałach** albo filtr **Lista**. **Zapisz filtr jako listę…**: okno
+  **Materiały** → **Lista ▾** (na telefonie **Filtry** → **Lista**), okno **Domy** → **⋯**.
 - **Obowiązuje od:** aplikacja nowsza niż 3.41.0; przechowywanie w badaniu nowszym niż 1.46.0
 
+<!-- zdroj: app:f4c77953 src/ui/person-list-alert-detail.ts itemAlertSectionHtml (giftHint) · app:3a47985b src/item-list-rules.ts askedOfResearch, NO_HOUSE_RESEARCH, hiddenOut (hNear: bod mapy, jinak obec), src/map-houses.ts mapHouseLocation · strings.ts lists.rules.unknownHint · dirigent:spec/203, spec/202 -->
+<!-- zdroj: app:eb3a44b6 src/item-list-rules.ts, src/item-list-rules-media.ts, src/item-list-filter-rule.ts, src/lists-out.ts withListsPinned · strings.ts lists.items, lists.rules.h, lists.rules.m · research:f9a18dee src/core/apprecords.ts autoOf · dirigent:spec/202 -->
 <!-- zdroj: app:1b6a738a, 1dac9cec, 68ed44bf, 7f5ab520, e70b5542, 3f6bd287, 34b9a3ca, 357a91da src/item-lists.ts (ITEM_SORTS, MAX_LIST_ITEMS 1500, MAX_LIST_BYTES 256 KiB), src/list-kinds.ts, src/version.ts v34 · strings.ts lists.items · research:9fb92de1 (lists.kinds) · dirigent:spec/191 -->

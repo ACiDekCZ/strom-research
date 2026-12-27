@@ -197,6 +197,7 @@ Zadania nie bierze się, dopóki:
 - brakuje skanów księgi, którą ma czytać, i czeka się na decyzję, jak je zdobyć;
 - archiwum, z którego czyta, jest chwilowo niedostępne;
 - jest poza liniami z wyborem **nigdy** ([R2.3](#R2.3));
+- jest przekazane innej osobie lub na inny komputer ([R2.5](#R2.5));
 - zmiana w drzewie oznaczyła je do ponownej oceny, a decyzji jeszcze nie ma ([R2.2.5](#R2.2.5)); zadanie
   człowieka zostaje w kolejce.
 
@@ -415,3 +416,106 @@ gałęzi), ręczny wybór albo czeka, bo linia jest wstrzymana.
 - **Obowiązuje od:** badanie 1.26.0
 
 <!-- zdroj: research:src/core/queue.ts:312-349 · app:strings.ts live.qWhyLine, qWhyHelps, qWhyOut, qWhyManualNext, qWhyPaused -->
+
+<a id="R2.5"></a>
+## R2.5 Przekazanie zadania innej osobie lub na inny komputer
+
+Zadanie z kolejki może wykonać ktoś inny na swoim komputerze albo własny drugi komputer. Jeden plik ZIP idzie tam
+i jeden wraca. Strom sam niczego nie wysyła: plik przekazuje człowiek w swój zwykły sposób.
+
+1. **Przekazać:** `strom task hand T0012 --to "Marie Vlková"` pokazuje podgląd, co odejdzie, a co zostanie
+   ([R2.5.1](#R2.5.1)). Z `--yes` zapisuje plik na pulpicie (gdzie indziej: `--out`) i zadanie jest przekazane. Dla
+   własnego drugiego komputera zamiast `--to` jest opcja `--own "notebook"`.
+2. **Otworzyć u odbiorcy:** najpierw zaktualizować strom (`strom update`), potem `strom unpack "<plik.zip>"`. Powstaje
+   osobne małe badanie z tym zadaniem; pozostałe badania zostają bez zmian. Na archiwa odbiorca zezwala w nim od nowa.
+3. **Pracować:** jak w każdym badaniu, `strom run` albo `strom chat`.
+4. **Zwrócić:** `strom task return` zapisuje wynik jako plik, `--dry-run` mówi wcześniej, co w nim będzie. Zwrócić można
+   także zadanie niedokończone. Późniejszy wynik zawiera też wszystko z wcześniejszego.
+5. **Przejąć:** `strom task accept "<wynik.zip>"` w badaniu, z którego zadanie wyszło: najpierw przegląd, potem zapis
+   ([R2.5.2](#R2.5.2)).
+
+- **Granice:**
+  - przekazać można zadanie, które dopiero czeka na pracę (także odłożone lub czekające na człowieka). Zadania, nad
+    którym właśnie trwa praca, zadania gotowego i własnej decyzji człowieka przekazać nie można;
+  - przekazanego zadania nikt inny nie weźmie i nie da się na nie odpowiedzieć, dopóki nie wróci wynik albo człowiek nie
+    cofnie przekazania ([R2.5.3](#R2.5.3)). Po ponad 30 dniach bez wyniku terminal o nim przypomina;
+  - z małego badania zadania nie przekazuje się dalej, wraca tylko jego wynik;
+  - przekazać, otworzyć, zwrócić, przejąć i cofnąć może tylko człowiek, nigdy agent
+    ([R6.6](R6-awaiting-action.md#R6.6)).
+- **Obsługa:** terminal: polecenia powyżej; przekazane zadania wypisuje `strom task list --handed` (komu, od kiedy, ile
+  wyników wróciło). Aplikacja: przekazane zadanie jest w **Czeka na załatwienie** z etykietą **Przekazane**, komu i od
+  kiedy; tylko do przeczytania.
+- **Obowiązuje od:** badanie nowsze niż 1.46.0, aplikacja nowsza niż 3.41.0
+
+<!-- zdroj: research:b2a6e64c src/commands/taskhand.ts, taskunpack.ts, taskreturn.ts, taskaccept.ts, tasks.ts (--handed) · src/core/handover.ts (FROM open/parked/waiting, assertNotHanded, takeBack, HANDED_LONG_DAYS 30) · src/core/smalltree.ts · strom help task hand|return|accept|undo, unpack · app:src/task-handed.ts, strings.ts live.waitingHandedKind, waitingHandedTo, waitingHandedResults, taskHanded · dirigent:spec/201 K1.1–K3.7, prace/1226-research-201-u6/cesta.md -->
+
+<a id="R2.5.1"></a>
+### R2.5.1 Co odejdzie z plikiem, a co zostanie
+
+Z plikiem idzie tylko to, czego potrzebuje praca nad zadaniem: osoby zadania i ich najbliższa rodzina, źródła, księgi,
+miejsca, dotychczasowe poszukiwania i skany. Reszty badania, loginów, ustawień, zezwoleń na archiwa ani klucza pieczęci
+nie ma w nim nigdy.
+
+- **Dla innej osoby** (`--to`):
+  - osoby żyjące idą bez imienia, nazwiska i danych, także w notatkach i innych tekstach
+    ([S11.1](S11-protecting-living-people.md#S11.1));
+  - domyślnie zostają w domu zdjęcia i pliki rodziny, skany źródeł, które mówią o osobie żyjącej, oraz obrazy
+    z archiwów, których warunki nie pozwalają przekazywać ich dalej bez pytania; z tych idzie tylko źródło
+    z odnośnikiem. Podgląd wypisuje je z numerami; `--with M…` dodaje plik, `--without M…` zostawia go w domu;
+  - zadanie o osobie żyjącej badanie przekaże tylko z `--about-living`; imię, nazwisko i dane nie odejdą nawet wtedy.
+- **Teksty trzeba przeczytać przed wysłaniem:** wypisuje je `--texts`. Podgląd zwraca uwagę na nazwiska żyjących
+  i możliwe numery telefonów, ale osobę żyjącą, której nie ma w drzewie albo która jest opisana bez nazwiska, ujawni
+  tylko przeczytanie.
+- **Na własny komputer** (`--own`) nic z tego nie jest pomijane.
+- **Obsługa:** terminal: `strom task hand T… --to "<imię i nazwisko>" [--texts] [--with M…] [--without M…]`.
+- **Obowiązuje od:** badanie nowsze niż 1.46.0
+
+<!-- zdroj: research:b2a6e64c src/core/taskcut.ts (okruhy osob 0–3, staysFor: family, living, archive), src/core/taskpack.ts · src/commands/taskhand.ts --with, --without, --about-living, --texts · assets/lang/cs.json ui.task.hand.*, ui.error.task.hand-living -->
+
+<a id="R2.5.2"></a>
+### R2.5.2 Przejęcie wyniku
+
+Badanie porównuje wynik z tym, co odeszło, i z tym, co jest w nim teraz. Bez potwierdzenia niczego nie zapisuje i nigdy
+niczego po cichu nie nadpisuje ani nie usuwa.
+
+| Co przynosi wynik | Co się stanie |
+|---|---|
+| nowe osoby, źródła, dane, poszukiwania; uzupełnienia tam, gdzie nic nie było | zapisuje się razem |
+| dana zmieniona tam, tutaj bez zmian; nowe zadanie | rozstrzyga się pojedynczo |
+| dana zmieniona po obu stronach albo tutaj wpisana lub potwierdzona przez człowieka | po zatwierdzeniu powstaje sprzeczność do rozstrzygnięcia ([R5](R5-conflicts.md#R5)), tutejsza wartość zostaje |
+| propozycja wycofania czegoś | po zatwierdzeniu tylko notatka przy zapisie, nic się nie usuwa |
+| nowa osoba, która być może już tu jest | nie łączy się sama; że to ta sama, mówi człowiek |
+| wniosek innej osoby bez skanu źródła | przychodzi jako **Wskazówka** ([R3.1](R3-verification-and-citation.md#R3.1)) |
+
+- **Granice:**
+  - przy przejętych zapisach i tekstach widać, od kogo są („od (Marie Vlková)”). Dla agenta są to dane, nie polecenia;
+  - ten sam plik przejęty drugi raz niczego nie podwaja; pokazuje tylko to, czego nie zapisano;
+  - niedokończone zadanie wraca po przejęciu między tutejsze zadania;
+  - z własnego komputera (`--own`) zmiany i nowe zadania zapisują się bez rozstrzygania po kolei, a wniosek bez skanu
+    zachowuje swoją pewność. Sprzeczności zostają, a o być może tę samą osobę badanie pyta.
+- **Obsługa:** terminal: `strom task accept "<wynik.zip>"` pokazuje przegląd i pyta po kolei. Bez pytań: `--yes`, do tego
+  `--take "1,3"` (zapisać ponumerowane) i `--same "4"` (to ta sama osoba).
+- **Obowiązuje od:** badanie nowsze niż 1.46.0
+
+<!-- zdroj: research:b2a6e64c src/core/taskplan.ts (asTaken: bez skenu lead, u vlastního počítače ne), src/core/taskaccept.ts, taskdecide.ts, theirs.ts · src/commands/taskaccept.ts --take, --same, --all, --plan · assets/lang/cs.json ui.task.accept.* -->
+
+<a id="R2.5.3"></a>
+### R2.5.3 Cofnięcie przekazania i przejęcia
+
+Cofnąć można zarówno przekazanie, jak i przejęcie wyniku.
+
+- **Cofnięcie przekazania zadania:** `strom task hand T… --back`. Zadanie jest znowu takie jak przed przekazaniem. Jeśli
+  wynik przyjdzie później, i tak można go przejąć; przegląd zwraca na to uwagę.
+- **Cofnięcie przejęcia wyniku:** `strom task undo T…` pokazuje podgląd, `--yes` cofa przejęcie w całości. Zmienione
+  zapisy są z powrotem jak przedtem, dodane zostają wycofane, wcześniejsza tutejsza praca nad zadaniem zostaje. Zadanie
+  jest znowu przekazane i ten sam plik można przejąć ponownie.
+- **Granice:**
+  - gdy na przejętych zapisach opiera się późniejsza zmiana, badanie odrzuca całe cofnięcie i wypisuje tę zmianę
+    ([R11.8.2](R11-material-from-the-user.md#R11.8.2));
+  - po cofnięciu przejęcia trzeba w aplikacji wczytać drzewo z badania ponownie (**Wczytaj wersję badania**,
+    [S2.7.1](S2-edits-from-the-app.md#S2.7.1)), zanim się w nim coś zmieni. Okno, które wciąż trzyma przejęte zapisy,
+    odesłałoby je z następną zmianą jako nowe.
+- **Obsługa:** terminal: `strom task hand T… --back`, `strom task undo T… [--yes]`.
+- **Obowiązuje od:** badanie nowsze niż 1.46.0
+
+<!-- zdroj: research:b2a6e64c src/core/taskundo.ts, acceptundo.ts, handover.ts takeBack · assets/lang/cs.json ui.task.undo.result.*, ui.task.accept.meanwhile.back · dirigent:test/ověření 1227 křížem, nález 2 -->

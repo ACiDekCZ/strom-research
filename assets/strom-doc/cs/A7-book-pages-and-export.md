@@ -73,6 +73,9 @@ Při exportu se vedle ochrany volí **Obsah**: co se uloží do souboru.
   prameny, citace a přílohy zemřelých zůstávají ve všech formátech ([S11.2](S11-protecting-living-people.md#S11.2)).
   Blok **Ochrana žijících osob** začíná výchozím režimem z Nastavení, záloha JSON Plnými daty
   ([S11.3](S11-protecting-living-people.md#S11.3), [S11.5](S11-protecting-living-people.md#S11.5)).
+- **Aplikace novější než 3.41.0:** soubor nese i obrazy pramenů, které jsou jen ve výzkumu, když výzkum běží; stejně
+  kniha ([A7.4](#A7.4)), stránky rodu ([A7.5](#A7.5)), uložená stránka osoby ([A7.6](#A7.6)) a uložené HTML
+  ([A7.7](#A7.7)). Kolik jich chybí, řekne okno ([A3.8](A3-evidence-in-the-app.md#A3.8)).
 - **Od aplikace 3.36.0:** **Seznam osob** v **Co exportovat** jde i do **Poslat rodině**, **Aplikace i s daty
   (HTML)**, **Plakát**, **Kniha rodu**, **Propojené stránky** a **Tabulka osob (CSV)**, jako **Jen aktuální pohled**:
   výstup má osoby seznamu a žijící chrání stejně ([S11.2](S11-protecting-living-people.md#S11.2)).
@@ -594,6 +597,9 @@ ZIP `Rodokmen – <jméno> – <rok>.zip` má uvnitř složku `Rodokmen – <jm�
 - Každou část kromě průvodního listu jde vypnout; výchozí jsou všechny zapnuté, s fotkami. Průvodce ukazuje odhad
   velikosti po kompresi, i bez fotek a bez aplikace.
 - Kniha má nastavení knihy ([A7.4](#A7.4), **Nastavení knihy…**), vějíř vzhled vějíře (**Vzhled vějíře…**).
+- **Aplikace novější než 3.41.0:** přepínač **Přibalit obrazy pramenů z výzkumu (N)** je u balíčku s fotkami předem
+  zapnutý. Obrazy, které aplikace nemá, se načtou při vytváření balíčku; když výzkum neběží, krok řekne, kolik jich
+  v balíčku nebude, a kolik se jich nenačetlo, řekne závěr ([A3.8](A3-evidence-in-the-app.md#A3.8)).
 - Jména souborů jsou v jazyce průvodního listu; jméno ZIPu jde v kroku 6 přepsat.
 - **Hranice:** na Macu rozbalí ZIP správně Finder; nástroj `unzip` v terminálu neumí jména s diakritikou.
 - **Ovládání:** krok **Co v balíčku bude**: **Části balíčku**, **Fotky** (**S fotkami** / **Bez fotek**), **Obsah
@@ -669,7 +675,16 @@ ZIP `Rodokmen – <jméno> – <rok>.zip` má uvnitř složku `Rodokmen – <jm�
     je jde v okně **Historie záloh** ([S6.5](S6-tree-from-another-program.md#S6.5));
   - volba se pamatuje pro obdarovaného, nový obdarovaný začne poslední volbou v témž stromu. Hromadný Dárek má jednu
     pro všechny.
+- **Aplikace novější než 3.41.0:** oddíl **Upozornění** nabízí spolu se seznamy osob i seznamy domů a materiálů se
+  zapnutým upozorněním ([A11.13](A11-lists-of-people.md#A11.13)); **Pro obdarované** jsou předvybrané.
+  - u seznamu stojí, kolik z něj Dárek ponese („2 ze 4 domů v rodokmenu“);
+  - do Dárku jde jako pevný a jen s domy a soubory, které v Dárku opravdu jsou. Žádný soubor kvůli seznamu nepřibude;
+    bez fotek v balíčku seznam materiálů nemá co nést;
+  - seznam, ze kterého v Dárku nic není, se vynechá, a když byl vybraný, krok 6 to řekne („Seznam … vynechán – žádný
+    jeho dům v Dárku není.“);
+  - poznámka seznamu, domu nebo souboru, která jmenuje chráněnou žijící osobu, se vynechá a krok 6 to řekne.
 
+<!-- zdroj seznamy domů a materiálů: app:f4c77953, 49f1d534 src/gift-alerts.ts planGiftItemLists (z chráněných dat Dárku), orderedGiftPlans, giftAlertSummary (empty, itemNotesHidden), src/ui/gift-tree-ui.ts (bez fotek media {}) · strings.ts giftTree.alert.countItems, emptyList, itemNotesHidden · dirigent:spec/203 K2.1–K2.3, K4.1 -->
 <!-- zdroj: app:79039ce6 src/ui/gift-tree-ui.ts (gift-replies, keepBaseline), src/gift-memory.ts (replies, LAST_REPLIES_KEY) · strings.ts giftTree.pkg.replies, repliesHint -->
 <!-- zdroj rozestupy a předvolba: app:b7fdb71e src/ui/gift-tree-ui.ts giftCardSpacingRow, gift-prev (Zpět zavře vlastní obrazovku), src/gift-memory.ts loadGiftLastCustom (@lastCards), src/gift-tree.ts view.treeSpacing · strings.ts spacing.*, giftTree.pkg.customSpacingScope -->
 <!-- zdroj 3.40.0: app:dfa25986 src/ui/gift-tree-ui.ts (Výš/Níž v kroku 4, nově zaškrtnutý na konec, telefon pod detailem), src/gift-alerts.ts (pořadí výběru do balíčku a souhrnu), src/person-list-alerts.ts (prohlížení drží pořadí dat) · strings.ts giftTree.alert.moveUp, moveDown, orderNote · app:4832e491 src/gift-tree.ts GIFT_CARDS (compact, normal, detailed, register, tree, custom), src/ui/gift-tree-ui.ts giftCardsSub, giftCardsScreen, src/gift-memory.ts @cardLook (staré a vadné → Podrobná), giftCardView · test gift-package.test.ts (chráněný žijící s Vlastní… = Podrobná) · strings.ts giftTree.pkg.cardsH, cardsNote, asTree, custom, customEdit, customH, customNote, customDone, cardDensity.* · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ · dirigent:prace/_drobnosti/app.md ř. 551 -->
@@ -713,7 +728,11 @@ ZIP `Rodokmen – <jméno> – <rok>.zip` má uvnitř složku `Rodokmen – <jm�
   - vedle karty aplikace a v tištěné části stojí oddíl **V aplikaci**: osoba se otevře klepnutím nebo klikem, mapa,
     časová osa, vějíř (a domy, mají-li výřez domy s číslem), doporučené seznamy pod ⭐ v liště a že se tam nic omylem
     nezmění; úvod ([A9.9.4](A9-using-the-app.md#A9.9.4)) se znovu otevře v menu **Akce**, na telefonu v listu **Více**.
+- **Aplikace novější než 3.41.0:** oddíl má i vybrané seznamy domů (nejvýš 5 domů s poznámkou) a materiálů (jen
+  počet). S aplikací v balíčku má každý seznam odkaz **Promítnout v aplikaci ›**, který otevře aplikaci rovnou v
+  průletu seznamu ([A6.9](A6-views.md#A6.9)); seznam materiálů jen tehdy, když je v něm aspoň jeden obrázek.
 
+<!-- zdroj seznamy domů a materiálů: app:a870f20d src/gift-cover.ts coverLists (plays: aspoň jeden obrázek), recommendSectionHtml, #play= · strings.ts giftTree.cover.recommendPlayGo · dirigent:spec/203 K3.3 -->
 <!-- zdroj 3.40.0: app:dfa25986 src/gift-cover.ts (odkaz #tour=<seznam> jen s aplikací, pořadí dárce) · test gift-alerts-189.test.ts · app:06caefdd, 679f9aac src/gift-cover.ts inAppHtml (inApp1–inApp4, domy jen s domem s číslem, ⭐ jen se seznamem) · strings.ts giftTree.cover.recommendListGo, inAppH, inApp1, inApp2, inApp3, inApp4, browseStart.menuIntro -->
 <!-- zdroj 3.39.0: app:3b635a9e src/gift-cover.ts recommendSectionHtml (COVER_LIST_PEOPLE 5, cardYears, alertRelations, alertPages, recommendMore jen s aplikací, recommendGo), src/gift-package.ts alertPages · strings.ts giftTree.cover.recommendH, recommendMore, recommendGo · ZADANI_DEV_seznam-upozornit.md §15 · dirigent:spec/189 K1.7 -->
 <!-- zdroj 3.37.0: app:001ec1a6 src/gift-cover.ts (oddíl #znacky, outputLegendHtml) · strings.ts giftCover.marksLead · dirigent:spec/167 §4 -->
@@ -905,6 +924,7 @@ Fotky jsou v souboru nejtěžší. Dialog řekne velikost souboru ještě předt
   a **Bez fotek**, u sdílení, kterému jdou jen změny, i **Poslat jen změny**. Soubor jde uložit i tak.
 - **Soubor se změnami** nese jen nové a změněné fotky („Fotky jen nové a změněné: 3 fotky, zmenšené.“), s **Bez fotek**
   žádné („Nové a změněné fotky do souboru nepůjdou.“). Zmenšená kopie fotky, která se ve stromu nezměnila, není změna.
+- **Obrazy pramenů,** které jsou jen ve výzkumu, soubor nenese ([A3.8](A3-evidence-in-the-app.md#A3.8)).
 - **Ovládání:** **Poslat rodině** › **Fotky**; u příbuzného **Poslat zpět** stejně.
 - **Platí od:** aplikace 3.38.0
 

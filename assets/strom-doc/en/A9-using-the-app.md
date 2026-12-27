@@ -513,6 +513,8 @@ The app in a gift ([A7.9](A7-book-pages-and-export.md#A7.9)) always opens in vie
   Lists for work are not visible in view mode.
 - **From app 3.40.0:** a file in view mode starts with the recipient's introduction instead of the welcome
   ([A9.9.4](#A9.9.4)).
+- **An app newer than 3.41.0:** **Recommended** also has the lists of houses and materials **For recipients**, and
+  **Slideshow** at each list ([A11.11.5](A11-lists-of-people.md#A11.11.5)).
 - **An app newer than 3.41.0:** a file with a tree opens without bars:
   - the option **Open in view mode** is on each time the dialog opens. A quick save does not have it and its file opens
     in view mode;
@@ -548,20 +550,21 @@ The app in a gift ([A7.9](A7-book-pages-and-export.md#A7.9)) always opens in vie
 A file in view mode (the app from the Gift, saved HTML with **Open in view mode**) shows at its first opening, in the
 window of the former welcome, an introduction: what the tree offers and where to start.
 
-- **Contents:** at the top the recommended lists with their tours ([A11.11.5](A11-lists-of-people.md#A11.11.5));
-  then **What to look at**: the map (the tree has places), the timeline (the tree has years), houses (the tree has
-  a numbered house), the fan of the person in focus and the tree overview with the largest family lines, each with
-  **View ›**, which closes the introduction and opens the view; **How the tree reads** with small cards of the person
-  in focus and their parents; **What works here** (**Person**, **Search** with **View ›**, **Photos and documents**,
-  **For the family**). Under the buttons how the tree moves, that nothing changes here by mistake and where changes
-  stay, with a link into the help; in a file from the Gift also **The package's start page ›**.
+- **Contents:** at the top the recommended lists with their tours and **Slideshow**
+  ([A11.11.5](A11-lists-of-people.md#A11.11.5)); then **What to look at**: the map (the tree has places), the timeline
+  (the tree has years), houses (the tree has a numbered house), the fan of the person in focus and the tree overview
+  with the largest family lines, each with **View ›**, which closes the introduction and opens the view;
+  **How the tree reads** with small cards of the person in focus and their parents; **What works here** (**Person**,
+  **Search** with **View ›**, **Photos and documents**, **For the family**). Under the buttons how the tree moves,
+  that nothing changes here by mistake and where changes stay, with a link into the help; in a file from the Gift also
+  **The package's start page ›**.
 - **Buttons:** the main **Browse**. With the giver's name or message the introduction has the welcome's header
   (giver, message) and also **Add what I know** ([A9.9.3](#A9.9.3)). A reply, a newer version and a tree already in
   the browser keep their own dialogs.
-- **Once:** that the introduction was seen is remembered by the browser for the file (by its export, otherwise by
-  its address); when the browser allows nothing to be saved, the introduction shows every time. A link with `#tour=`
-  goes straight into the tour, without the introduction, and does not count the introduction as seen
-  ([A11.11.6](A11-lists-of-people.md#A11.11.6)).
+- **Once:** that the introduction was seen is remembered by the browser for the file (by its export, otherwise by its
+  address); when the browser allows nothing to be saved, the introduction shows every time. A link with `#tour=` goes
+  straight into the tour, with `#play=` into the slideshow, without the introduction, and does not count the
+  introduction as seen ([A11.11.6](A11-lists-of-people.md#A11.11.6)).
 - **Again:** the **Actions** menu (⋯) has in view mode the row **Introduction**, with the giver's name or message
   **Introduction and message**; in a file as the first row, in one's own app right under the view mode switch. It is
   also in the eye's bubble and on a phone in the state sheet under **Edit** and in the **More** sheet at

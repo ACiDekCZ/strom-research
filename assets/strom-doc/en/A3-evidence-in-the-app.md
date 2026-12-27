@@ -1243,6 +1243,16 @@ running on this computer.
     computer; the source list loads nothing by itself;
   - the export offers **Source images**: **No source images**, **Only those in the app**, or **All from the research** (loaded before
     the export, only while the research runs on this computer).
+- **Outputs (an app newer than 3.41.0):** an export (JSON, HTML, GEDCOM), the book, the family pages, a person's saved
+  page and a gift carry also the images the app does not have: while the research runs, they are loaded as the output
+  is made; in the export **All from the research** is therefore chosen beforehand. How many images the output lacks is
+  told by a sentence in the window, not by the file (“The research is not running: 3 source images are missing from the
+  output.”). Images of sources left out by the protection of the living are not loaded. **Send to a relative** does not
+  send images that are only in the research.
+- **Freeing space (an app newer than 3.41.0):** when the browser's storage is 80% full, images loaded from the research
+  give way by themselves, those not opened for the longest time first, until it falls to 70%. They can be loaded again;
+  images the research no longer has, images from the research file, photos and attachments do not give way. Nothing is
+  freed while an output is being made.
 - **Controls:** app: **Sources** → the filter **Image only in the research** → **Load all from the research…**; at a
   source **Load image from the research**, **More options → Remove from the app**; **Settings → Source images**
   (**Load a source’s image when it is opened**, **Remove from the app…**, **Load all…**); **Research → Images only in
@@ -1251,6 +1261,7 @@ running on this computer.
 - **From app 3.25.0:** the filter and the tag are called **Image only in the research** (before, **Image in
   research**), the line under the filter says where the images are, and **?** opens this rule.
 
+<!-- zdroj: app:eb3a44b6 src/output-research-images.ts missingImageKeys, src/research-images.ts freeResearchImages, imagesToFree, src/storage-space.ts (0,8 → 0,7) · strings.ts researchImages.output, export -->
 <!-- zdroj: app:src/strings.ts researchImages.* (held.scope/limit/later, heldTag, filter, bulkLine, bulkLoad, bulkSummary, bulkReady, bulkSpace, bulkCanClose, bulkLeft, menuRow, removeFromApp(Note), heldBridgeOff, heldDevice, settings.section/auto/autoDesc/remove/loadAll/removeKeep, export.legend/none/app/all/allOff) · src/help/topics.ts imagesHeld · CHANGELOG.cs.md 3.14.0, 3.25.0 · commit 68b31a48 -->
 
 <a id="A3.9"></a>

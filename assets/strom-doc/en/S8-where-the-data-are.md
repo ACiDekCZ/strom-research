@@ -186,6 +186,7 @@ downloaded from the archive again, the family's photos and originals cannot.
   originals (`strom unpack` brings it back), then asks separately about the scans and separately about the family's
   photos and originals that no other family tree uses; for the family's photos the default answer is no. The removal
   is confirmed by typing the family tree's name. The files go to the bin as one folder "<name> – files".
+- One task instead of the whole research is handed over by `strom task hand` ([R2.5](R2-lines-and-queue.md#R2.5)).
 - **Limits:**
   - a pack over 4 GB or over 65,535 files is refused by the research before anything is written: the research is
     carried by copying the whole folder (to a USB disk, to a cloud folder). `strom trees remove` says so at the backup
@@ -229,7 +230,8 @@ storage only when it is visible. A large tree with many photos thus fits into th
   - the book, the family pages, the poster, a package of changes and a password-protected file hold the images in
     memory whole, so they ask sooner than an export image by image;
   - the limit concerns the page's memory, not space on the disk: space in the browser's storage is watched by the
-    backups and the window **Where the data is** ([S8.1](#S8.1)).
+    backups and the window **Where the data is** ([S8.1](#S8.1)); source images loaded from the research give way by
+    themselves when space runs short ([A3.8](A3-evidence-in-the-app.md#A3.8)).
 - **Controls:** the notice "The tree “…” is close to the memory this browser gives the app…"; the question **Memory
   may not be enough**; **Change structure…** → **Copy of the whole tree**. Manage trees shows "· images shared" at the
   size of such a tree ([A14.1](A14-trees-and-structure.md#A14.1)).

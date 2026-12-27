@@ -625,6 +625,8 @@ co zostanie wycofane, które zadania zostaną odrzucone i co cofnięciu przeszka
   cofnięte: … Droga powrotna: strom history back …”. Aplikacja: **Cofnięcie zmian zadania…**
   ([S4.9.4](S4-research-from-the-app.md#S4.9.4)).
 - **Obowiązuje od:** badanie 1.42.0
+- **Badanie nowsze niż 1.46.0:** to samo polecenie cofa też przejęcie wyniku przekazanego zadania
+  ([R2.5.3](R2-lines-and-queue.md#R2.5.3)).
 
 <!-- zdroj: research:9c8ed4ae src/commands/tasks.ts localAt (čas navázané změny místním časem, dřív UTC bez označení) -->
 <!-- zdroj: research:4614407f, 4c379ef6, 72ea02ae src/core/taskundo.ts (UndoCode task.none, running, done, state, unsaved, inbox, blocked; records back/out/drop; blocked[].what, by.via), src/commands/tasks.ts undo (--yes, user-only) · assets/lang/cs.json ui.task.undo.preview, done, by.person.app, by.person.terminal · strom help task undo · CHANGELOG.cs.md 1.42.0 „Úkol vlastními slovy“ · dirigent:spec/173 V5 -->

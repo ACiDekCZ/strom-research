@@ -3113,6 +3113,8 @@ podczas spotkania rodzinnego. Drzewa ani list nie zmienia; po zakończeniu widok
 | **Przelot po domach (TV)** | okno **Domy** **Pokaz slajdów** (wyświetlone domy); **Tabela › Domy** z dwoma lub więcej zaznaczonymi wierszami: pasek stanu albo prawy przycisk; lista domów **Pokaz slajdów** |
 | **Pokaz zdjęć (TV)** | okno **Materiały** **Pokaz slajdów** (wyświetlone pliki) albo to samo na pasku zaznaczenia (zaznaczone); lista materiałów **Pokaz slajdów** |
 
+- **Polecane listy:** w trybie przeglądania pokaz listy uruchamia także **Pokaz slajdów** we wprowadzeniu i w panelu
+  **Polecamy obejrzeć** ([A11.11.5](A11-lists-of-people.md#A11.11.5)).
 - **Co pokazać** przy osobach: ród, przodkowie lub potomkowie osoby, **Osoby na ekranie** albo **Lista**. Przy
   domach i zdjęciach pozycje wyświetlone lub zaznaczone, albo
   **Lista**. Pod wyborem widać, ile pozycji ma pokaz, ile z nich to osoby żyjące, ile zostanie pominiętych i ile minut

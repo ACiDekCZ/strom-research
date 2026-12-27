@@ -1150,6 +1150,14 @@ Pramen v aplikaci je i bez něj; obraz se ukáže po načtení z výzkumu, kter�
     seznam pramenů sám nic nenačítá;
   - export nabízí **Obrazy pramenů**: **Bez obrazů pramenů**, **Jen v aplikaci**, nebo **Všechny z výzkumu** (načtou
     se před exportem, jen když výzkum na tomto počítači běží).
+- **Výstupy (aplikace novější než 3.41.0):** export (JSON, HTML, GEDCOM), kniha, stránky rodu, uložená stránka osoby
+  a Dárek nesou i obrazy, které aplikace nemá: když výzkum běží, načtou se při vytváření; v exportu je proto předem
+  zvoleno **Všechny z výzkumu**. Kolik obrazů ve výstupu chybí, řekne věta v okně, ne soubor („Výzkum neběží: 3 obrazy
+  pramenů ve výstupu chybí.“). Obrazy pramenů, které vynechá ochrana žijících, se nenačítají. **Poslat rodině** obrazy,
+  které jsou jen ve výzkumu, neposílá.
+- **Uvolnění místa (aplikace novější než 3.41.0):** když je úložiště prohlížeče zaplněné z 80 %, obrazy načtené
+  z výzkumu z něj samy ustoupí, nejdéle neotevřené první, dokud zaplnění neklesne na 70 %. Jdou načíst znovu; obrazy,
+  které výzkum už nemá, obrazy ze souboru výzkumu, fotky ani přílohy neustoupí. Během výstupu se nic neuvolňuje.
 - **Ovládání:** aplikace: **Prameny** → filtr **Obraz jen ve výzkumu** → **Načíst všechny z výzkumu…**; u pramene
   **Načíst obraz z výzkumu**, **Další volby → Odebrat z aplikace**; **Nastavení → Obrazy pramenů** (**Načítat obraz
   pramene při otevření**, **Odebrat z aplikace…**, **Načíst všechny…**); **Výzkum → Obrazy jen ve výzkumu · N**.
@@ -1157,6 +1165,7 @@ Pramen v aplikaci je i bez něj; obraz se ukáže po načtení z výzkumu, kter�
 - **Od aplikace 3.25.0:** filtr a štítek se jmenují **Obraz jen ve výzkumu** (dřív **Obraz ve výzkumu**), řádek pod
   filtrem říká, kde obrazy jsou, a **?** otevře toto pravidlo.
 
+<!-- zdroj: app:eb3a44b6 src/output-research-images.ts missingImageKeys, src/research-images.ts freeResearchImages, imagesToFree, src/storage-space.ts (0,8 → 0,7) · strings.ts researchImages.output, export -->
 <!-- zdroj: app:src/strings.ts researchImages.* (held.scope/limit/later, heldTag, filter, bulkLine, bulkLoad, bulkSummary, bulkReady, bulkSpace, bulkCanClose, bulkLeft, menuRow, removeFromApp(Note), heldBridgeOff, heldDevice, settings.section/auto/autoDesc/remove/loadAll/removeKeep, export.legend/none/app/all/allOff) · src/help/topics.ts imagesHeld · CHANGELOG.cs.md 3.14.0, 3.25.0 · commit 68b31a48 -->
 
 <a id="A3.9"></a>

@@ -182,6 +182,7 @@ na řadu jako první (při samostatné práci agenta). Se strategií priority to
 - chybějí snímky knihy, kterou má číst, a čeká se na rozhodnutí, jak je získat;
 - archiv, ze kterého čte, je dočasně nedostupný;
 - je mimo linie s volbou **nikdy** ([R2.3](#R2.3));
+- je předaný jinému člověku nebo na jiný počítač ([R2.5](#R2.5));
 - ho změna ve stromu označila k přehodnocení a ještě se o něm nerozhodlo ([R2.2.5](#R2.2.5)); úkol člověka ve frontě
   zůstává.
 
@@ -386,3 +387,101 @@ nebo čeká, protože je linie pozastavená.
 - **Platí od:** výzkum 1.26.0
 
 <!-- zdroj: research:src/core/queue.ts:312-349 · app:strings.ts live.qWhyLine, qWhyHelps, qWhyOut, qWhyManualNext, qWhyPaused -->
+
+<a id="R2.5"></a>
+## R2.5 Předání úkolu jinému člověku nebo na jiný počítač
+
+Úkol z fronty může udělat někdo jiný na svém počítači, nebo vlastní druhý počítač. Přenáší se jeden soubor ZIP tam
+a jeden zpět. Strom sám nic neposílá: soubor předá člověk, jak je zvyklý.
+
+1. **Předat:** `strom task hand T0012 --to "Marie Vlková"` ukáže náhled, co odejde a co zůstane
+   ([R2.5.1](#R2.5.1)). S `--yes` zapíše soubor na plochu (jinam `--out`) a úkol je předaný. Na vlastní druhý počítač
+   je místo `--to` volba `--own "notebook"`.
+2. **Otevřít u příjemce:** nejdřív aktualizovat strom (`strom update`), pak `strom unpack "<soubor.zip>"`. Vznikne
+   samostatný malý výzkum s tímto úkolem; ostatní výzkumy zůstanou, jak jsou. Archivy v něm povoluje příjemce znovu.
+3. **Pracovat:** jako v každém výzkumu, `strom run` nebo `strom chat`.
+4. **Vrátit:** `strom task return` zapíše výsledek jako soubor, `--dry-run` předem řekne, co v něm bude. Vrátit jde
+   i nedokončený úkol. Pozdější výsledek obsahuje i všechno z dřívějšího.
+5. **Převzít:** `strom task accept "<výsledek.zip>"` ve výzkumu, odkud úkol odešel: nejdřív přehled, pak zápis
+   ([R2.5.2](#R2.5.2)).
+
+- **Hranice:**
+  - předat jde úkol, který teprve čeká na práci (i odložený nebo čekající na člověka). Úkol, na kterém se právě
+    pracuje, hotový úkol a vlastní rozhodnutí člověka předat nejde;
+  - předaný úkol si nikdo jiný nevezme a odpovědět na něj nejde, dokud se nevrátí výsledek nebo ho člověk nevezme
+    zpět ([R2.5.3](#R2.5.3)). Po víc než 30 dnech bez výsledku ho terminál připomene;
+  - z malého výzkumu se úkol dál nepředává, jen se vrací výsledek;
+  - předat, otevřít, vrátit, převzít i vzít zpět smí jen člověk, nikdy agent ([R6.6](R6-awaiting-action.md#R6.6)).
+- **Ovládání:** terminál: příkazy výše; předané úkoly vypíše `strom task list --handed` (komu, odkdy, kolik výsledků
+  se vrátilo). Aplikace: předaný úkol je v **Čeká na vyřízení** se štítkem **Předáno**, komu a odkdy; jen k přečtení.
+- **Platí od:** výzkum novější než 1.46.0, aplikace novější než 3.41.0
+
+<!-- zdroj: research:b2a6e64c src/commands/taskhand.ts, taskunpack.ts, taskreturn.ts, taskaccept.ts, tasks.ts (--handed) · src/core/handover.ts (FROM open/parked/waiting, assertNotHanded, takeBack, HANDED_LONG_DAYS 30) · src/core/smalltree.ts · strom help task hand|return|accept|undo, unpack · app:src/task-handed.ts, strings.ts live.waitingHandedKind, waitingHandedTo, waitingHandedResults, taskHanded · dirigent:spec/201 K1.1–K3.7, prace/1226-research-201-u6/cesta.md -->
+
+<a id="R2.5.1"></a>
+### R2.5.1 Co se souborem odejde a co zůstane
+
+Se souborem jde jen to, co práce na úkolu potřebuje: osoby úkolu a jejich nejbližší rodina, prameny, knihy, místa,
+dosavadní hledání a skeny. Zbytek výzkumu, přihlášení, nastavení, povolení archivů a klíč pečeti v něm nejsou nikdy.
+
+- **Pro jiného člověka** (`--to`):
+  - žijící osoby jdou bez jména a údajů, i v poznámkách a dalších textech ([S11.1](S11-protecting-living-people.md#S11.1));
+  - předem zůstávají doma fotky a soubory rodiny, skeny pramenů, které mluví o někom žijícím, a snímky z archivů,
+    jejichž podmínky je nedovolují předávat dál bez dotazu; u těch jde jen pramen s odkazem. Náhled je vypíše
+    s čísly; `--with M…` soubor přidá, `--without M…` nechá doma;
+  - úkol o žijícím člověku výzkum předá jen s `--about-living`; jméno a údaje ani tak neodejdou.
+- **Texty je potřeba před odesláním přečíst:** vypíše je `--texts`. Náhled upozorní na příjmení žijících a možná
+  telefonní čísla, ale žijícího, který ve stromu není nebo je popsaný beze jména, odhalí jen přečtení.
+- **Na vlastní počítač** (`--own`) se nic z toho nevynechává.
+- **Ovládání:** terminál: `strom task hand T… --to "<jméno>" [--texts] [--with M…] [--without M…]`.
+- **Platí od:** výzkum novější než 1.46.0
+
+<!-- zdroj: research:b2a6e64c src/core/taskcut.ts (okruhy osob 0–3, staysFor: family, living, archive), src/core/taskpack.ts · src/commands/taskhand.ts --with, --without, --about-living, --texts · assets/lang/cs.json ui.task.hand.*, ui.error.task.hand-living -->
+
+<a id="R2.5.2"></a>
+### R2.5.2 Převzetí výsledku
+
+Výzkum porovná výsledek s tím, co odešlo, a s tím, co v něm je teď. Bez potvrzení nic nezapíše a nic nepřepíše ani
+nesmaže potichu.
+
+| Co výsledek přináší | Co se stane |
+|---|---|
+| nové osoby, prameny, údaje, hledání; doplnění tam, kde nic nebylo | zapíše se najednou |
+| údaj změněný tam, tady beze změny; nový úkol | rozhoduje se jednotlivě |
+| údaj změněný na obou stranách, nebo tady zadaný či potvrzený člověkem | po odsouhlasení vznikne rozpor k rozhodnutí ([R5](R5-conflicts.md#R5)), zdejší hodnota zůstane |
+| návrh vzít něco zpět | po odsouhlasení jen poznámka u záznamu, nic se nesmaže |
+| nová osoba, která tu možná už je | nespojí se sama; že jde o tutéž, řekne člověk |
+| závěr od jiného člověka bez skenu pramene | přijde jako **Vodítko** ([R3.1](R3-verification-and-citation.md#R3.1)) |
+
+- **Hranice:**
+  - u převzatých záznamů a textů je vidět, od koho jsou („od (Marie Vlková)“). Pro agenta jsou to údaje, ne pokyny;
+  - tentýž soubor převzatý podruhé nic nezdvojí; ukáže jen to, co zůstalo nezapsané;
+  - nedokončený úkol se po převzetí vrátí mezi zdejší úkoly;
+  - z vlastního počítače (`--own`) se změny a nové úkoly zapíší bez rozhodování po jednom a závěr bez skenu si
+    nechá svou jistotu. Rozpory zůstávají a na možnou stejnou osobu se výzkum zeptá.
+- **Ovládání:** terminál: `strom task accept "<výsledek.zip>"` ukáže přehled a ptá se postupně. Bez otázek:
+  `--yes`, k tomu `--take "1,3"` (zapsat očíslované) a `--same "4"` (jde o tutéž osobu).
+- **Platí od:** výzkum novější než 1.46.0
+
+<!-- zdroj: research:b2a6e64c src/core/taskplan.ts (asTaken: bez skenu lead, u vlastního počítače ne), src/core/taskaccept.ts, taskdecide.ts, theirs.ts · src/commands/taskaccept.ts --take, --same, --all, --plan · assets/lang/cs.json ui.task.accept.* -->
+
+<a id="R2.5.3"></a>
+### R2.5.3 Vzít úkol zpět, vrátit převzetí
+
+Předání i převzetí výsledku jde vzít zpět.
+
+- **Vzít zpět předaný úkol:** `strom task hand T… --back`. Úkol je zase takový, jaký byl před předáním. Přijde-li
+  výsledek později, jde převzít i tak; přehled na to upozorní.
+- **Vrátit převzetí výsledku:** `strom task undo T…` ukáže náhled, `--yes` převzetí vrátí celé. Změněné záznamy jsou
+  zpět, přidané se odvolají, dřívější zdejší práce na úkolu zůstane. Úkol je znovu předaný a tentýž soubor jde
+  převzít znovu.
+- **Hranice:**
+  - navázala-li na převzaté záznamy pozdější změna, výzkum vrácení odmítne celé a vypíše ji
+    ([R11.8.2](R11-material-from-the-user.md#R11.8.2));
+  - po vrácení převzetí je potřeba strom v aplikaci načíst z výzkumu znovu (**Načíst verzi výzkumu**,
+    [S2.7.1](S2-edits-from-the-app.md#S2.7.1)), než se v ní něco upraví. Okno, které převzaté záznamy ještě drží, by
+    je s další úpravou poslalo zpět jako nové.
+- **Ovládání:** terminál: `strom task hand T… --back`, `strom task undo T… [--yes]`.
+- **Platí od:** výzkum novější než 1.46.0
+
+<!-- zdroj: research:b2a6e64c src/core/taskundo.ts, acceptundo.ts, handover.ts takeBack · assets/lang/cs.json ui.task.undo.result.*, ui.task.accept.meanwhile.back · dirigent:test/ověření 1227 křížem, nález 2 -->

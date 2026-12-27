@@ -1337,6 +1337,16 @@ Laden aus der Forschung, die auf diesem Computer läuft.
     wenn die Forschung auf diesem Computer läuft; die Quellenliste lädt nichts von selbst;
   - der Export bietet **Quellenbilder**: **Ohne Quellenbilder**, **Nur die in der App** oder **Alle aus der Forschung** (vor dem Export
     geladen, nur wenn die Forschung auf diesem Computer läuft).
+- **Ausgaben (App neuer als 3.41.0):** Export (JSON, HTML, GEDCOM), Buch, Familienseiten, die gespeicherte Seite einer
+  Person und das Geschenk tragen auch die Bilder, die die App nicht hat: läuft die Forschung, werden sie beim Erstellen
+  geladen; im Export ist deshalb **Alle aus der Forschung** vorausgewählt. Wie viele Bilder in der Ausgabe fehlen, sagt
+  ein Satz im Fenster, nicht die Datei („Die Forschung läuft nicht: 3 Quellenbilder fehlen in der Ausgabe.“). Bilder
+  von Quellen, die der Schutz lebender Personen weglässt, werden nicht geladen. **An Verwandte senden** schickt Bilder,
+  die nur in der Forschung sind, nicht mit.
+- **Platz freigeben (App neuer als 3.41.0):** ist der Speicher des Browsers zu 80 % voll, weichen aus der Forschung
+  geladene Bilder von selbst, die am längsten nicht geöffneten zuerst, bis er auf 70 % sinkt. Sie lassen sich erneut
+  laden; Bilder, die die Forschung nicht mehr hat, Bilder aus der Datei der Forschung, Fotos und Anhänge weichen nicht.
+  Während eine Ausgabe entsteht, wird nichts freigegeben.
 - **Bedienung:** App: **Quellen** → Filter **Bild nur in der Forschung** → **Alle aus der Forschung laden…**; bei einer
   Quelle **Bild aus der Forschung laden**, **Weitere Optionen → Aus der App entfernen**; **Einstellungen →
   Quellenbilder** (**Bild einer Quelle beim Öffnen laden**, **Aus der App entfernen…**, **Alle laden…**); **Forschung → Bilder nur in der Forschung · N**.
@@ -1344,6 +1354,7 @@ Laden aus der Forschung, die auf diesem Computer läuft.
 - **Ab App 3.25.0:** Filter und Marke heißen **Bild nur in der Forschung** (früher **Bild in der Forschung**), die
   Zeile unter dem Filter sagt, wo die Bilder sind, und **?** öffnet diese Regel.
 
+<!-- zdroj: app:eb3a44b6 src/output-research-images.ts missingImageKeys, src/research-images.ts freeResearchImages, imagesToFree, src/storage-space.ts (0,8 → 0,7) · strings.ts researchImages.output, export -->
 <!-- zdroj: app:src/strings.ts researchImages.* (held.scope/limit/later, heldTag, filter, bulkLine, bulkLoad, bulkSummary, bulkReady, bulkSpace, bulkCanClose, bulkLeft, menuRow, removeFromApp(Note), heldBridgeOff, heldDevice, settings.section/auto/autoDesc/remove/loadAll/removeKeep, export.legend/none/app/all/allOff) · src/help/topics.ts imagesHeld · CHANGELOG.cs.md 3.14.0, 3.25.0 · commit 68b31a48 -->
 
 <a id="A3.9"></a>

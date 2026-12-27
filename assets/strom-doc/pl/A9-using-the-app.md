@@ -514,6 +514,8 @@ HTML ([A7.7](A7-book-pages-and-export.md#A7.7)) tylko z włączonym przełączni
   robocze w trybie przeglądania nie są widoczne.
 - **Od aplikacji 3.40.0:** plik w trybie przeglądania zaczyna się zamiast powitania wprowadzeniem dla obdarowanego
   ([A9.9.4](#A9.9.4)).
+- **Aplikacja nowsza niż 3.41.0:** **Polecamy** ma także listy domów i materiałów **Dla obdarowanych**, a przy każdej
+  liście **Pokaz slajdów** ([A11.11.5](A11-lists-of-people.md#A11.11.5)).
 - **Aplikacja nowsza niż 3.41.0:** plik z drzewem otwiera się bez pasków:
   - opcja **Otwórz w trybie przeglądania** jest włączona przy każdym otwarciu okna. Szybki zapis jej nie ma, a jego
     plik otwiera się w trybie przeglądania;
@@ -548,20 +550,20 @@ HTML ([A7.7](A7-book-pages-and-export.md#A7.7)) tylko z włączonym przełączni
 Plik w trybie przeglądania (aplikacja z Prezentu, zapisany HTML z **Otwórz w trybie przeglądania**) przy pierwszym
 otwarciu pokazuje w oknie dawnego powitania wprowadzenie: co drzewo oferuje i od czego zacząć.
 
-- **Zawartość:** na górze polecane listy z oprowadzaniem ([A11.11.5](A11-lists-of-people.md#A11.11.5)); potem **Co
-  warto zobaczyć**: mapa (drzewo ma miejsca), oś czasu (drzewo ma lata), domy (drzewo ma dom z numerem), wachlarz
-  osoby w centrum i przegląd drzewa z największymi rodami, każde z **Podgląd ›**, które zamyka wprowadzenie i otwiera
-  widok; **Jak czytać drzewo** z małymi kartami osoby w centrum i jej rodziców; **Co tu można** (**Osoba**,
-  **Wyszukiwanie** z **Podgląd ›**, **Zdjęcia i dokumenty**, **Dla rodziny**). Pod przyciskami: jak przesuwa się
-  drzewo, że nic się tu nie zmieni przez pomyłkę i gdzie zostaną zmiany, z odnośnikiem do pomocy; w pliku z Prezentu
-  także **Strona startowa paczki ›**.
+- **Zawartość:** na górze polecane listy z oprowadzaniem i **Pokaz slajdów**
+  ([A11.11.5](A11-lists-of-people.md#A11.11.5)); potem **Co warto zobaczyć**: mapa (drzewo ma miejsca), oś czasu
+  (drzewo ma lata), domy (drzewo ma dom z numerem), wachlarz osoby w centrum i przegląd drzewa z największymi rodami,
+  każde z **Podgląd ›**, które zamyka wprowadzenie i otwiera widok; **Jak czytać drzewo** z małymi kartami osoby w
+  centrum i jej rodziców; **Co tu można** (**Osoba**, **Wyszukiwanie** z **Podgląd ›**, **Zdjęcia i dokumenty**,
+  **Dla rodziny**). Pod przyciskami: jak przesuwa się drzewo, że nic się tu nie zmieni przez pomyłkę i gdzie zostaną
+  zmiany, z odnośnikiem do pomocy; w pliku z Prezentu także **Strona startowa paczki ›**.
 - **Przyciski:** główny **Przeglądaj**. Z imieniem lub wiadomością darczyńcy wprowadzenie ma nagłówek powitania
   (darczyńca, wiadomość) i dodatkowo **Uzupełnię, co wiem** ([A9.9.3](#A9.9.3)). Odpowiedź, nowsza wersja i drzewo,
   które już jest w przeglądarce, mają dalej swoje okna.
 - **Raz:** to, że wprowadzenie było widoczne, przeglądarka pamięta dla pliku (według jego eksportu, inaczej według
-  adresu); gdy przeglądarka nie pozwala niczego zapisać, wprowadzenie pokazuje się za każdym razem. Odnośnik
-  z `#tour=` prowadzi od razu do oprowadzania, bez wprowadzenia, i nie liczy wprowadzenia jako obejrzanego
-  ([A11.11.6](A11-lists-of-people.md#A11.11.6)).
+  adresu); gdy przeglądarka nie pozwala niczego zapisać, wprowadzenie pokazuje się za każdym razem. Odnośnik z
+  `#tour=` prowadzi od razu do oprowadzania, z `#play=` do pokazu, bez wprowadzenia, i nie liczy wprowadzenia jako
+  obejrzanego ([A11.11.6](A11-lists-of-people.md#A11.11.6)).
 - **Ponownie:** menu **Akcje** (⋯) ma w trybie przeglądania wiersz **Wprowadzenie**, z imieniem lub wiadomością
   darczyńcy **Wprowadzenie i wiadomość**; w pliku jako pierwszy wiersz, we własnej aplikacji zaraz pod przełącznikiem
   trybu przeglądania. Jest też w dymku oka, a na telefonie w arkuszu stanu pod **Edytuj** i w arkuszu **Więcej**

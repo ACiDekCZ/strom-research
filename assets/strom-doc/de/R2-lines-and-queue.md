@@ -209,6 +209,7 @@ Eine Aufgabe wird nicht genommen, solange:
   sind;
 - das Archiv, aus dem sie liest, vorübergehend nicht erreichbar ist;
 - sie außerhalb der Linien liegt und die Wahl **nie** gilt ([R2.3](#R2.3));
+- sie einer anderen Person oder an einen anderen Computer übergeben ist ([R2.5](#R2.5));
 - eine Änderung im Stammbaum sie zur Überprüfung markiert hat und noch nicht über sie entschieden ist
   ([R2.2.5](#R2.2.5)); die Aufgabe eines Menschen bleibt in der Warteschlange.
 
@@ -449,3 +450,113 @@ außerhalb der Linien (und in welchem Zweig), Wahl von Hand, oder sie wartet, we
 - **Gilt seit:** Forschung 1.26.0
 
 <!-- zdroj: research:src/core/queue.ts:312-349 · app:strings.ts live.qWhyLine, qWhyHelps, qWhyOut, qWhyManualNext, qWhyPaused -->
+
+<a id="R2.5"></a>
+## R2.5 Übergabe einer Aufgabe an eine andere Person oder einen anderen Computer
+
+Eine Aufgabe der Warteschlange kann jemand anders an seinem Computer erledigen, oder ein eigener zweiter Computer. Eine
+ZIP-Datei geht hin und eine kommt zurück. Strom verschickt nichts von selbst: die Datei gibt ein Mensch auf seinem
+gewohnten Weg weiter.
+
+1. **Übergeben:** `strom task hand T0012 --to "Marie Vlková"` zeigt eine Vorschau, was mitgeht und was bleibt
+   ([R2.5.1](#R2.5.1)). Mit `--yes` wird die Datei auf den Schreibtisch geschrieben (anderswohin: `--out`), und die
+   Aufgabe ist übergeben. Für einen eigenen zweiten Computer steht statt `--to` die Option `--own "Notebook"`.
+2. **Beim Empfänger öffnen:** zuerst strom aktualisieren (`strom update`), dann `strom unpack "<Datei.zip>"`. Es
+   entsteht eine eigene kleine Forschung mit dieser Aufgabe; die anderen Forschungen bleiben, wie sie sind. Archive
+   erlaubt der Empfänger darin neu.
+3. **Arbeiten:** wie in jeder Forschung, `strom run` oder `strom chat`.
+4. **Zurückgeben:** `strom task return` schreibt das Ergebnis als Datei, `--dry-run` sagt vorher, was darin sein wird.
+   Auch eine unfertige Aufgabe lässt sich zurückgeben. Ein späteres Ergebnis enthält auch alles aus dem früheren.
+5. **Übernehmen:** `strom task accept "<Ergebnis.zip>"` in der Forschung, aus der die Aufgabe kam: zuerst eine
+   Übersicht, dann das Schreiben ([R2.5.2](#R2.5.2)).
+
+- **Grenzen:**
+  - übergeben lässt sich eine Aufgabe, die noch auf Arbeit wartet (auch eine zurückgestellte oder eine, die auf einen
+    Menschen wartet). Eine Aufgabe, an der gerade gearbeitet wird, eine fertige Aufgabe und eine eigene Entscheidung
+    des Menschen nicht;
+  - eine übergebene Aufgabe nimmt niemand sonst, und sie lässt sich nicht beantworten, bis das Ergebnis zurückkommt oder
+    ein Mensch sie zurücknimmt ([R2.5.3](#R2.5.3)). Nach mehr als 30 Tagen ohne Ergebnis erinnert das Terminal an sie;
+  - aus der kleinen Forschung wird die Aufgabe nicht weitergegeben, nur ihr Ergebnis geht zurück;
+  - übergeben, öffnen, zurückgeben, übernehmen und zurücknehmen darf nur ein Mensch, nie der Agent
+    ([R6.6](R6-awaiting-action.md#R6.6)).
+- **Bedienung:** Terminal: die Befehle oben; übergebene Aufgaben listet `strom task list --handed` (an wen, seit wann,
+  wie viele Ergebnisse zurückkamen). App: eine übergebene Aufgabe steht in **Wartet auf Bearbeitung** mit dem Etikett
+  **Übergeben**, an wen und seit wann; nur zum Lesen.
+- **Gilt seit:** Forschung neuer als 1.46.0, App neuer als 3.41.0
+
+<!-- zdroj: research:b2a6e64c src/commands/taskhand.ts, taskunpack.ts, taskreturn.ts, taskaccept.ts, tasks.ts (--handed) · src/core/handover.ts (FROM open/parked/waiting, assertNotHanded, takeBack, HANDED_LONG_DAYS 30) · src/core/smalltree.ts · strom help task hand|return|accept|undo, unpack · app:src/task-handed.ts, strings.ts live.waitingHandedKind, waitingHandedTo, waitingHandedResults, taskHanded · dirigent:spec/201 K1.1–K3.7, prace/1226-research-201-u6/cesta.md -->
+
+<a id="R2.5.1"></a>
+### R2.5.1 Was mit der Datei mitgeht und was bleibt
+
+Mit der Datei geht nur, was die Arbeit an der Aufgabe braucht: die Personen der Aufgabe und ihre nächste Familie, die
+Quellen, Bücher, Orte, die bisherigen Suchen und die Scans. Der Rest der Forschung, Anmeldungen, Einstellungen,
+Erlaubnisse für Archive und der Siegelschlüssel sind nie darin.
+
+- **Für eine andere Person** (`--to`):
+  - lebende Personen gehen ohne Namen und Angaben mit, auch in Notizen und anderen Texten
+    ([S11.1](S11-protecting-living-people.md#S11.1));
+  - von vornherein bleiben zu Hause: Fotos und Dateien der Familie, Scans von Quellen, die von einer lebenden Person
+    sprechen, und Bilder aus Archiven, deren Bedingungen die Weitergabe nicht ohne Nachfrage erlauben; bei diesen geht
+    nur die Quelle mit dem Link mit. Die Vorschau listet sie mit Nummern auf; `--with M…` fügt eine Datei hinzu,
+    `--without M…` lässt sie zu Hause;
+  - eine Aufgabe über eine lebende Person übergibt die Forschung nur mit `--about-living`; Name und Angaben gehen auch
+    dann nicht mit.
+- **Die Texte sind vor dem Verschicken zu lesen:** `--texts` gibt sie aus. Die Vorschau weist auf Nachnamen Lebender und
+  mögliche Telefonnummern hin, aber eine lebende Person, die nicht im Stammbaum steht oder ohne Namen beschrieben ist,
+  zeigt nur das Lesen.
+- **Für einen eigenen Computer** (`--own`) wird nichts davon weggelassen.
+- **Bedienung:** Terminal: `strom task hand T… --to "<Name>" [--texts] [--with M…] [--without M…]`.
+- **Gilt seit:** Forschung neuer als 1.46.0
+
+<!-- zdroj: research:b2a6e64c src/core/taskcut.ts (okruhy osob 0–3, staysFor: family, living, archive), src/core/taskpack.ts · src/commands/taskhand.ts --with, --without, --about-living, --texts · assets/lang/cs.json ui.task.hand.*, ui.error.task.hand-living -->
+
+<a id="R2.5.2"></a>
+### R2.5.2 Übernahme des Ergebnisses
+
+Die Forschung vergleicht das Ergebnis mit dem, was hinausging, und mit dem, was jetzt in ihr steht. Ohne Bestätigung
+schreibt sie nichts, und sie überschreibt oder löscht nie etwas stillschweigend.
+
+| Was das Ergebnis bringt | Was geschieht |
+|---|---|
+| neue Personen, Quellen, Angaben, Suchen; Ergänzungen, wo nichts stand | wird zusammen geschrieben |
+| eine Angabe, dort geändert, hier unverändert; eine neue Aufgabe | wird einzeln entschieden |
+| eine Angabe, auf beiden Seiten geändert oder hier von einem Menschen eingetragen oder bestätigt | nach Zustimmung entsteht ein Widerspruch zur Entscheidung ([R5](R5-conflicts.md#R5)), der hiesige Wert bleibt |
+| ein Vorschlag, etwas zurückzunehmen | nach Zustimmung nur eine Notiz beim Datensatz, nichts wird gelöscht |
+| eine neue Person, die vielleicht schon hier ist | wird nicht von selbst verbunden; dass es dieselbe ist, sagt ein Mensch |
+| ein Schluss einer anderen Person ohne Scan der Quelle | kommt als **Hinweis** ([R3.1](R3-verification-and-citation.md#R3.1)) |
+
+- **Grenzen:**
+  - bei übernommenen Datensätzen und Texten ist zu sehen, von wem sie sind („von Marie Vlková“). Für den Agenten sind
+    sie Daten, keine Anweisungen;
+  - dieselbe Datei, ein zweites Mal übernommen, verdoppelt nichts; sie zeigt nur, was nicht geschrieben wurde;
+  - eine unfertige Aufgabe kehrt nach der Übernahme unter die hiesigen Aufgaben zurück;
+  - von einem eigenen Computer (`--own`) werden Änderungen und neue Aufgaben ohne einzelne Entscheidung geschrieben, und
+    ein Schluss ohne Scan behält seine Sicherheit. Widersprüche bleiben, und nach einer möglicherweise gleichen Person
+    fragt die Forschung.
+- **Bedienung:** Terminal: `strom task accept "<Ergebnis.zip>"` zeigt die Übersicht und fragt Schritt für Schritt. Ohne
+  Fragen: `--yes`, dazu `--take "1,3"` (die nummerierten schreiben) und `--same "4"` (es ist dieselbe Person).
+- **Gilt seit:** Forschung neuer als 1.46.0
+
+<!-- zdroj: research:b2a6e64c src/core/taskplan.ts (asTaken: bez skenu lead, u vlastního počítače ne), src/core/taskaccept.ts, taskdecide.ts, theirs.ts · src/commands/taskaccept.ts --take, --same, --all, --plan · assets/lang/cs.json ui.task.accept.* -->
+
+<a id="R2.5.3"></a>
+### R2.5.3 Aufgabe zurücknehmen, Übernahme rückgängig machen
+
+Sowohl die Übergabe als auch die Übernahme eines Ergebnisses lässt sich zurücknehmen.
+
+- **Eine übergebene Aufgabe zurücknehmen:** `strom task hand T… --back`. Die Aufgabe ist wieder, wie sie vor der
+  Übergabe war. Kommt später ein Ergebnis, lässt es sich trotzdem übernehmen; die Übersicht weist darauf hin.
+- **Die Übernahme eines Ergebnisses zurücknehmen:** `strom task undo T…` zeigt eine Vorschau, `--yes` nimmt die Übernahme
+  ganz zurück. Geänderte Datensätze sind wieder wie vorher, hinzugefügte werden widerrufen, frühere hiesige Arbeit an
+  der Aufgabe bleibt. Die Aufgabe ist wieder übergeben, und dieselbe Datei lässt sich erneut übernehmen.
+- **Grenzen:**
+  - baut eine spätere Änderung auf den übernommenen Datensätzen auf, lehnt die Forschung die ganze Rücknahme ab und
+    listet die Änderung auf ([R11.8.2](R11-material-from-the-user.md#R11.8.2));
+  - nach der Rücknahme ist der Stammbaum in der App neu aus der Forschung zu laden (**Version der Forschung laden**,
+    [S2.7.1](S2-edits-from-the-app.md#S2.7.1)), bevor darin etwas bearbeitet wird. Ein Fenster, das die übernommenen
+    Datensätze noch hält, würde sie mit der nächsten Bearbeitung als neue zurücksenden.
+- **Bedienung:** Terminal: `strom task hand T… --back`, `strom task undo T… [--yes]`.
+- **Gilt seit:** Forschung neuer als 1.46.0
+
+<!-- zdroj: research:b2a6e64c src/core/taskundo.ts, acceptundo.ts, handover.ts takeBack · assets/lang/cs.json ui.task.undo.result.*, ui.task.accept.meanwhile.back · dirigent:test/ověření 1227 křížem, nález 2 -->

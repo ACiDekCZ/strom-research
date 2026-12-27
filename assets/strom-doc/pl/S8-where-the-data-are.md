@@ -181,6 +181,7 @@ można z archiwum pobrać ponownie, rodzinnych zdjęć i oryginałów nie.
   i oryginałami (przywraca ją `strom unpack`), potem pyta osobno o skany i osobno o rodzinne zdjęcia i oryginały,
   których nie używa żadne inne drzewo genealogiczne; przy rodzinnych zdjęciach domyślna odpowiedź to nie. Usunięcie
   potwierdza wpisana nazwa drzewa. Pliki idą do kosza jako jeden folder „<nazwa> – pliki”.
+- Jedno zadanie zamiast całego badania przekazuje `strom task hand` ([R2.5](R2-lines-and-queue.md#R2.5)).
 - **Granice:**
   - paczkę powyżej 4 GB lub powyżej 65 535 plików badanie odrzuci, zanim cokolwiek zapisze: badanie przeniesie wtedy
     skopiowany cały folder (na dysk USB, do folderu w chmurze). `strom trees remove` powie to przy kopii zapasowej
@@ -225,7 +226,8 @@ jednej stronie.
   - księga, strony rodzinne, plakat, paczka zmian i plik chroniony hasłem trzymają obrazy w pamięci w całości,
     dlatego pytają wcześniej niż eksport obraz po obrazie;
   - granica dotyczy pamięci strony, nie miejsca na dysku: miejsca w pamięci przeglądarki pilnują kopie zapasowe
-    i okno **Gdzie są dane** ([S8.1](#S8.1)).
+    i okno **Gdzie są dane** ([S8.1](#S8.1)); obrazy źródeł wczytane z badania przy braku miejsca ustępują same
+    ([A3.8](A3-evidence-in-the-app.md#A3.8)).
 - **Obsługa:** powiadomienie „Drzewo „…” zbliża się do granicy pamięci, którą ta przeglądarka daje aplikacji…”;
   pytanie **Pamięci może nie wystarczyć**; **Zmień strukturę…** → **Kopia całego drzewa**. Zarządzanie drzewami ma
   przy rozmiarze takiego drzewa „· obrazy wspólne” ([A14.1](A14-trees-and-structure.md#A14.1)).

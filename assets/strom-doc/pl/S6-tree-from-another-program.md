@@ -203,7 +203,14 @@ można więc wrócić.
     tworzy kopię zapasową;
   - kopie zapasowe są przechowywane w tej przeglądarce, nie w pliku z drzewem: znikną po wyczyszczeniu danych
     przeglądarki i nie ma ich na innym komputerze. Trwałą kopię daje eksport drzewa do pliku;
-  - przy dużych kopiach zapasowych najstarsze są usuwane wcześniej; trzy najnowsze zostają zawsze.
+  - drzewo ma najwyżej 20 kopii zapasowych i wyznaczone miejsce; co się nie mieści, jest usuwane, trzy najnowsze zostają
+    zawsze. Aplikacja nowsza niż 3.41.0 usuwa najpierw najstarsze kopie automatyczne (także sprzed importu i scalenia),
+    potem kopie zamkniętego lub innego okna, a utworzone ręcznie na końcu; do 3.41.0 szły od najstarszej bez względu na
+    rodzaj;
+  - automatyczne ubywają bez powiadomienia: ile ustąpiło i kiedy ostatnio, stoi w oknie **Historia kopii zapasowych** pod
+    liczbą kopii. Usunięcie kopii utworzonej ręcznie albo kopii okna aplikacja ogłasza z jej datą. Gdy prawie pełna jest
+    cała pamięć przeglądarki, zostają tylko trzy najnowsze i aplikacja mówi o tym raz; wcześniej jednak ustępują obrazy
+    wczytane z badania ([A3.8](A3-evidence-in-the-app.md#A3.8)).
 - **Obsługa:** aplikacja: menu drzewa → **Kopie zapasowe** → okno **Historia kopii zapasowych**: **Utwórz kopię
   zapasową teraz**, **Przywróć**, **Pobierz**; przełącznik **Automatyczne kopie zapasowe tego drzewa**.
 - **Obowiązuje od:** aplikacja 3.26.0 (kopia zapasowa przed **Wstaw do drzewa**)
@@ -245,6 +252,7 @@ można więc wrócić.
     już nie porównać z tym, co dostał ([A8.5.2](A8-merging-trees.md#A8.5.2)); do usuniętego udostępnienia nie da się już
     wysłać samych zmian, tylko całe drzewo.
 
+<!-- zdroj: app:eb3a44b6 src/snapshots.ts (MAX_SNAPSHOTS_PER_TREE 20, MIN_SNAPSHOTS_KEPT 3, backupRank, planRetention, enforceRetention), src/backup-trims.ts · strings.ts snapshots.trimmedNote, trimmedOwn, trimmedWhyFull -->
 <!-- zdroj: app:79039ce6 src/ui/snapshots-ui.ts (deleteKeptBaselines: gifts aspoň dva, legacy po jednom, deleteChanges), src/snapshots.ts · strings.ts snapshots.baselines -->
 <!-- zdroj 3.37.0: app:d238a71b src/tree-manager.ts (joinParts: záloha, jinak nic), strings.ts treeManager.joinParts, joinPartsHint, joinPartsTitle, joinPartsMessage, joinPartsFailed · dirigent:spec/160 U3a, 337 -->
 <!-- zdroj 3.37.0: app:6c3399f0, 7a9dece3 src/tree-parts.ts (persons 20 000, bytes 40 MB, zpět pod 15 000 a 30 MB, partSize 2000), src/tree-manager.ts backupBeforeParts (createSnapshot 'pre-migration'; selže → jeden záznam), PARTS_DATA_VERSION 29 · strings.ts snapshots pre-migration · dirigent:spec/160 U3a -->

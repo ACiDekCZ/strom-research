@@ -75,6 +75,9 @@ Przy eksporcie obok ochrony wybiera się **Zawartość**: co zapisze się w plik
   ([S11.2](S11-protecting-living-people.md#S11.2)). Blok **Ochrona osób żyjących** zaczyna od trybu domyślnego
   z Ustawień, kopia zapasowa JSON od Pełne dane ([S11.3](S11-protecting-living-people.md#S11.3),
   [S11.5](S11-protecting-living-people.md#S11.5)).
+- **Aplikacja nowsza niż 3.41.0:** plik niesie także obrazy źródeł, które są tylko w badaniu, gdy badanie działa; tak samo
+  księga ([A7.4](#A7.4)), strony rodu ([A7.5](#A7.5)), zapisana strona osoby ([A7.6](#A7.6)) i zapisany HTML
+  ([A7.7](#A7.7)). Ilu brakuje, mówi okno ([A3.8](A3-evidence-in-the-app.md#A3.8)).
 - **Od aplikacji 3.36.0:** **Lista osób** w **Co eksportować** trafia także do **Wyślij rodzinie**, **Aplikacja
   z danymi (HTML)**, **Plakat**, **Księga rodu**, **Połączone strony** i **Tabela osób (CSV)**, jak **Tylko bieżący
   widok**: wynik ma osoby listy i chroni żyjących tak samo ([S11.2](S11-protecting-living-people.md#S11.2)).
@@ -619,6 +622,10 @@ ZIP `Drzewo – <imię> – <rok>.zip` zawiera folder `Drzewo – <imię>`:
 - Każdą część poza listem przewodnim można wyłączyć; domyślnie wszystkie są włączone, ze zdjęciami. Kreator pokazuje
   szacunek rozmiaru po kompresji, także bez zdjęć i bez aplikacji.
 - Księga ma ustawienia księgi ([A7.4](#A7.4), **Ustawienia księgi…**), wachlarz swój wygląd (**Wygląd wachlarza…**).
+- **Aplikacja nowsza niż 3.41.0:** przełącznik **Dołącz obrazy źródeł z badania (N)** jest przy paczce ze zdjęciami
+  z góry włączony. Obrazy, których aplikacja nie ma, wczytują się podczas tworzenia paczki; gdy badanie nie działa, krok
+  mówi, ilu w paczce nie będzie, a ilu nie udało się wczytać, mówi zakończenie
+  ([A3.8](A3-evidence-in-the-app.md#A3.8)).
 - Nazwy plików są w języku listu przewodniego; nazwę ZIP-a można zmienić w kroku 6.
 - **Granice:** na Macu ZIP poprawnie rozpakowuje Finder; narzędzie `unzip` w terminalu nie radzi sobie z nazwami ze
   znakami diakrytycznymi.
@@ -701,7 +708,17 @@ ZIP `Drzewo – <imię> – <rok>.zip` zawiera folder `Drzewo – <imię>`:
     ([S6.5](S6-tree-from-another-program.md#S6.5));
   - wybór jest zapamiętywany dla obdarowanego; nowy obdarowany zaczyna od ostatniego wyboru w tym samym drzewie.
     Hurtowy Prezent ma jeden wybór dla wszystkich.
+- **Aplikacja nowsza niż 3.41.0:** sekcja **Wyróżnienia** proponuje razem z listami osób także listy domów i
+  materiałów z włączonym wyróżnieniem ([A11.13](A11-lists-of-people.md#A11.13)); listy **Dla obdarowanych** są
+  zaznaczone.
+  - przy liście stoi, ile z niej poniesie Prezent („2 z 4 domów w drzewie”);
+  - do Prezentu trafia jako stała i tylko z domami i plikami, które naprawdę są w Prezencie. Żaden plik nie przybywa z
+    powodu listy; bez zdjęć w paczce lista materiałów nie ma czego nieść;
+  - lista, z której w Prezencie nic nie ma, zostaje pominięta, a jeśli była wybrana, krok 6 to mówi („Lista …
+    pominięta – żadnego z jej domów nie ma w prezencie.”);
+  - notatka listy, domu lub pliku, która wymienia chronioną żyjącą osobę, zostaje pominięta, a krok 6 to mówi.
 
+<!-- zdroj seznamy domů a materiálů: app:f4c77953, 49f1d534 src/gift-alerts.ts planGiftItemLists (z chráněných dat Dárku), orderedGiftPlans, giftAlertSummary (empty, itemNotesHidden), src/ui/gift-tree-ui.ts (bez fotek media {}) · strings.ts giftTree.alert.countItems, emptyList, itemNotesHidden · dirigent:spec/203 K2.1–K2.3, K4.1 -->
 <!-- zdroj: app:79039ce6 src/ui/gift-tree-ui.ts (gift-replies, keepBaseline), src/gift-memory.ts (replies, LAST_REPLIES_KEY) · strings.ts giftTree.pkg.replies, repliesHint -->
 <!-- zdroj rozestupy a předvolba: app:b7fdb71e src/ui/gift-tree-ui.ts giftCardSpacingRow, gift-prev (Zpět zavře vlastní obrazovku), src/gift-memory.ts loadGiftLastCustom (@lastCards), src/gift-tree.ts view.treeSpacing · strings.ts spacing.*, giftTree.pkg.customSpacingScope -->
 <!-- zdroj 3.40.0: app:dfa25986 src/ui/gift-tree-ui.ts (Výš/Níž v kroku 4, nově zaškrtnutý na konec, telefon pod detailem), src/gift-alerts.ts (pořadí výběru do balíčku a souhrnu), src/person-list-alerts.ts (prohlížení drží pořadí dat) · strings.ts giftTree.alert.moveUp, moveDown, orderNote · app:4832e491 src/gift-tree.ts GIFT_CARDS (compact, normal, detailed, register, tree, custom), src/ui/gift-tree-ui.ts giftCardsSub, giftCardsScreen, src/gift-memory.ts @cardLook (staré a vadné → Podrobná), giftCardView · test gift-package.test.ts (chráněný žijící s Vlastní… = Podrobná) · strings.ts giftTree.pkg.cardsH, cardsNote, asTree, custom, customEdit, customH, customNote, customDone, cardDensity.* · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ · dirigent:prace/_drobnosti/app.md ř. 551 -->
@@ -746,7 +763,12 @@ ZIP `Drzewo – <imię> – <rok>.zip` zawiera folder `Drzewo – <imię>`:
     kliknięciem, mapa, oś czasu, wachlarz (i domy, gdy wycinek ma domy z numerem), polecane listy pod ⭐ na pasku
     i to, że nic się tam nie zmieni przez pomyłkę; wprowadzenie ([A9.9.4](A9-using-the-app.md#A9.9.4)) otwiera się
     ponownie w menu **Akcje**, na telefonie w arkuszu **Więcej**.
+- **Aplikacja nowsza niż 3.41.0:** sekcja ma także wybrane listy domów (najwyżej 5 domów z notatką) i materiałów
+  (tylko liczba). Z aplikacją w paczce każda lista ma odnośnik **Pokaz slajdów w aplikacji ›**, który otwiera
+  aplikację od razu w pokazie listy ([A6.9](A6-views.md#A6.9)); lista materiałów tylko wtedy, gdy jest na niej co
+  najmniej jeden obraz.
 
+<!-- zdroj seznamy domů a materiálů: app:a870f20d src/gift-cover.ts coverLists (plays: aspoň jeden obrázek), recommendSectionHtml, #play= · strings.ts giftTree.cover.recommendPlayGo · dirigent:spec/203 K3.3 -->
 <!-- zdroj 3.40.0: app:dfa25986 src/gift-cover.ts (odkaz #tour=<seznam> jen s aplikací, pořadí dárce) · test gift-alerts-189.test.ts · app:06caefdd, 679f9aac src/gift-cover.ts inAppHtml (inApp1–inApp4, domy jen s domem s číslem, ⭐ jen se seznamem) · strings.ts giftTree.cover.recommendListGo, inAppH, inApp1, inApp2, inApp3, inApp4, browseStart.menuIntro -->
 <!-- zdroj 3.39.0: app:3b635a9e src/gift-cover.ts recommendSectionHtml (COVER_LIST_PEOPLE 5, cardYears, alertRelations, alertPages, recommendMore jen s aplikací, recommendGo), src/gift-package.ts alertPages · strings.ts giftTree.cover.recommendH, recommendMore, recommendGo · ZADANI_DEV_seznam-upozornit.md §15 · dirigent:spec/189 K1.7 -->
 <!-- zdroj 3.37.0: app:001ec1a6 src/gift-cover.ts (oddíl #znacky, outputLegendHtml) · strings.ts giftCover.marksLead · dirigent:spec/167 §4 -->
@@ -952,6 +974,7 @@ Zdjęcia są w pliku najcięższe. Okno podaje rozmiar pliku, zanim go utworzy.
 - **Plik ze zmianami** niesie tylko nowe i zmienione zdjęcia („Tylko nowe i zmienione zdjęcia: 3 zdjęcia,
   zmniejszone.”), z **Bez zdjęć** żadnych („Nowe i zmienione zdjęcia nie trafią do pliku.”). Zmniejszona kopia
   zdjęcia, które w drzewie się nie zmieniło, nie jest zmianą.
+- **Obrazów źródeł,** które są tylko w badaniu, plik nie niesie ([A3.8](A3-evidence-in-the-app.md#A3.8)).
 - **Obsługa:** **Wyślij rodzinie** › **Zdjęcia**; u krewnego **Odeślij** tak samo.
 - **Obowiązuje od:** aplikacja 3.38.0
 
