@@ -60,6 +60,12 @@ test("a task put aside: whole or not at all, what is in it said, opened already 
     const sent = (await a.get("handover/preview?task=T0001&to=person")).json.counts;
     assert.deepEqual([said.counts.full, said.counts.named], [sent.full, sent.named]);
 
+    // another content under its hash is never said, and the file can be put aside anew
+    fs.copyFileSync(sample("own"), path.join(aside(a), `${sha}.zip`));
+    const swapped = await a.get(`handover/files/${sha}`);
+    assert.deepEqual([swapped.status, swapped.json.code], [404, "handover.file-gone"], JSON.stringify(swapped.json));
+    assert.equal((await put(a, data, name)).status, 201);
+
     // whom it is from, a long assignment, what this strom does not know
     const more = fs.readFileSync(changed(path.join(a.w.dir, "více.zip"), "person", (p) => {
       p.manifest.from = "Kateřina Lhotáková";

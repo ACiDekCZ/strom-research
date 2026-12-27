@@ -8,6 +8,7 @@ import fs from "node:fs";
 import type http from "node:http";
 import path from "node:path";
 import { StromError } from "./errors.ts";
+import { fileSha256 } from "./media.ts";
 import { freeBytes, ORIGINAL_RESERVE } from "./originals.ts";
 import { readJsonIfExists, renameRetrying } from "./json.ts";
 import type { Person, Task } from "./model.ts";
@@ -176,7 +177,12 @@ const byNameOnly = (p: Person): boolean => {
 
 /** GET handover/files/<sha256>: what is in the file, checked whole; nothing written. */
 export function fileSaid(tree: Tree, known: KnownTree[], shared: string, sha: string): Record<string, unknown> {
-  const file = putAside(shared, sha);
+  let file = putAside(shared, sha);
+  // the folder is the person's account's, an agent's too: what is not what was put aside is nobody's file, to be sent anew
+  if (file && fileSha256(file) !== sha) {
+    fs.rmSync(file, { force: true });
+    file = undefined;
+  }
   if (!file) throw new StromError("the file is not here any more", { code: "handover.file-gone", hint: "choose it again" });
   const name = readJsonIfExists<{ name?: unknown }>(nameFile(shared, sha))?.name;
   const base = { file: sha, name: cameAs(typeof name === "string" ? name : undefined, sha), bytes: fs.statSync(file).size };
