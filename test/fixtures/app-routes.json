@@ -260,6 +260,10 @@
   {"method": "POST", "route": "device/me", "example": "device/me", "body": {}},
   {"method": "POST", "route": "material/regions", "example": "material/regions", "body": {}},
   {"method": "POST", "route": "material/regions/find", "example": "material/regions/find", "body": {}},
-  {"method": "POST", "route": "settings/regions", "example": "settings/regions", "body": {"auto": true}}
+  {"method": "POST", "route": "settings/regions", "example": "settings/regions", "body": {"auto": true}},
+  {"method": "GET", "route": "archives", "example": "archives"},
+  {"method": "POST", "route": "archives/route", "example": "archives/route", "body": {"route": "manual"}},
+  {"method": "POST", "route": "archives/route", "example": "archives/route", "body": {"route": "browser"}},
+  {"method": "POST", "route": "archives/common", "example": "archives/common", "body": {}}
  ]
 }

@@ -272,6 +272,11 @@ const COMPUTER = [
   "POST review/run {\"dry\":true}",
   "POST review/run {}",
   "POST review/stop {}",
+  // the archives and their ways (spec 206 V3): on the computer alone, by hand neither from a device
+  "GET archives",
+  "POST archives/route {\"route\":\"manual\"}",
+  "POST archives/route {\"route\":\"browser\"}",
+  "POST archives/common {}",
 ];
 // the gateway's own: the device's actions in the tunnel, its pairing, the tunnel itself
 const GATEWAY = [

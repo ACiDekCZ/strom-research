@@ -274,7 +274,7 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       // the AI checks asked or stopped, findings decided: only the computer with the research (spec 091 Q9)
       return deny(what === "health" ? (sub === "stop" ? "health.stop" : "health.run") : "audit.decide");
     default:
-      // hypotheses, stories, experiments, intake, sourceTask, live, offline, books, census, adopt, transfer, phone,
+      // archives (their ways, spec 206: the person's on the computer), hypotheses, stories, experiments, intake, sourceTask, live, offline, books, census, adopt, transfer, phone,
       // and anything not known
       return deny(what === "books" && sub === "aside" ? "books.aside" : what);
   }

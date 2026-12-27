@@ -26,7 +26,7 @@ import { bookBrowserArchive, browserState, signedImages, type BrowserState } fro
 import { levelAt } from "./archivetrouble.ts";
 import { browserConnectors } from "./connector.ts";
 import { knownScreenOnly, type KnownTerms } from "./knownterms.ts";
-import { knownTerms } from "./terms.ts";
+import { knownTerms, wayOf, type ArchiveLevel } from "./terms.ts";
 import { asideFiles, awaitedMissing, inboxState, type AsideFile } from "./inboxwait.ts";
 import { parseImageList } from "./media.ts";
 import { phrase } from "./phrases.ts";
@@ -215,6 +215,9 @@ export function retryOf(tree: Tree, t: Task, c: RetryCache = {}, at?: { group?: 
       return { why: "archive-refused", can: false, host: a.host, ...(images !== undefined ? { images } : {}), says: phrase(lang, "retry.refused", { archive: a.title ?? a.host }) };
     }
   }
+  // an archive by hand only, for its own reason or the person's word: nothing the agent's browser began there goes on
+  // (spec 206 K2.5) — the images are the person's to save, the task waits for them
+  if ((t.awaits || t.awaitsBrowser) && byHandOnly(levelAt(tree, webUrlOf(tree.get<RecordSet>(t.awaits?.recordset ?? "")?.url) ?? (at && "url" in at ? at.url : taskUrlOf(tree, t, at?.group)), c.shared))) return undefined;
   let view: Omit<RetryView, "says" | "can" | "until" | "again"> & { says: string } | undefined;
   // the agent's browser saved them: held back by the browser, or its session ended mid-way
   c.saves ??= loadSaves(tree.root);
@@ -280,5 +283,8 @@ export function retryOf(tree: Tree, t: Task, c: RetryCache = {}, at?: { group?: 
   const says = again ? `${view.says}; ${phrase(lang, view.why === "held" ? "retry.again.held" : "retry.again", { time: when(again.at, lang, now) })}` : view.says;
   return { ...view, says, ...(again ? { again } : {}), ...retryLimit(t, now) };
 }
+
+/** Whether an archive's images are by a person's hand only now — not one signed for (the browser saves them), nor one only without its browser here. */
+const byHandOnly = (a: ArchiveLevel | undefined): boolean => !!a && !signedImages(a) && (a.level === "manual" || a.level === "forbidden" || (wayOf(a) === "manual" && (!!a.permission || a.auto?.why !== "no-browser")));
 
 const webUrlOf = (u: string | undefined) => (u && /^https?:\/\//iu.test(u) && URL.canParse(u) ? u : undefined);

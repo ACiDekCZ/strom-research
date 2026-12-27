@@ -15,7 +15,8 @@ import https from "node:https";
 import http from "node:http";
 import { World, hasGit, readJsonFile } from "../helpers.ts";
 import { fixedClock } from "../fixed-clock.ts";
-import { grantWay } from "../../src/core/terms.ts";
+import { archiveLevel, askLater, grantWay } from "../../src/core/terms.ts";
+import { archiveWaitingItems } from "../../src/core/archiveasks.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { waitingFor } from "../../src/core/waiting.ts";
 import { rankedQueue } from "../../src/commands/tasks.ts";
@@ -162,6 +163,23 @@ test("What waits: return to the agent offered only for images the agent could ma
     assert.deepEqual([r.T0001?.why, r.T0003?.why, r.T0003?.screen, r.T0004?.why], ["no-extension", "no-extension", true, "held"]);
     assert.match(r.T0001!.says, /rozšíření Claude in Chrome není připojené/u);
     assert.match(r.T0003!.says, /; jen čtení z obrazovky, snímky se neuloží$/u);
+    // the archive by hand since — the person's word, then strom's list: nothing the browser began there is offered to go
+    // on, nor a question of its browser (spec 206 K2.5)
+    extension(w);
+    const settings = path.join(w.env.STROM_CONFIG_DIR!, "archives.json");
+    const kept = fs.readFileSync(settings);
+    assert.ok(grantWay(w.env, [LHOTA.host], "manual", { by: "terminal" }));
+    assert.deepEqual(Object.values(retries(w)).filter(Boolean), []);
+    fs.writeFileSync(settings, kept);
+    assert.equal(retries(w).T0004?.why, "held");
+    await w.ok(["config", "unset", "archive.way"], { tty: true, answers: ["y"] });
+    askLater(w.env, archiveLevel(w.env, { url: PODHRADI.page(22, 1), readOnly: true }), { way: "browser", choices: ["browser", "manual"], trouble: { kind: "login", host: PODHRADI.host } });
+    const asked = () => archiveWaitingItems(Tree.open(w.cwd, w.env), shared(w), () => true).map((x) => [x.host, x.choices]);
+    assert.deepEqual(asked(), [[PODHRADI.host, ["browser", "manual"]]]);
+    const list = readJsonFile(w.env.STROM_ARCHIVES_FILE!);
+    fs.writeFileSync(w.env.STROM_ARCHIVES_FILE!, JSON.stringify({ archives: list.archives.map((a: { host: string }) => (a.host === PODHRADI.host ? { ...a, byDefault: { way: "manual", why: "consent" } } : a)) }));
+    assert.deepEqual(asked(), []);
+    assert.equal(retries(w).T0005, undefined);
     // strom's own list: the land registers of MZA (ARON) only read from the screen
     const { knownScreenOnly } = await import("../../src/core/knownterms.ts");
     assert.equal(knownScreenOnly("https://www.mza.cz/aron/apu/1234"), true);

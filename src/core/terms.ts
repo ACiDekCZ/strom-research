@@ -447,6 +447,8 @@ export function troubleStands(env: Env, store: ArchivesStore, q: PendingQuestion
     return x.until === undefined || x.until >= REFUSED_FOREVER ? rec.refused?.host === x.host : x.until > Date.now();
   }
   if (archivesMode(env) === "manual" && !rec.way) return false;
+  // by hand for a reason of its own since (strom's list said more): no browser to connect nor to log in with there
+  if (!rec.way && handByList(env, q.host)) return false;
   if (x.kind !== "browser") return true;
   let config: Tree["config"] | undefined;
   try {

@@ -1338,6 +1338,25 @@
 //                          409 seal.foreign | tree.not-downloaded, 423 locked, 503 research.busy, 500 sort.failed. The
 //                          bridge sorts nothing by it (POST /material/sort is the app's dialog, the person's ask). /status
 //                          sort {confirm: ask|no}: not in an archive nor a research waiting for its agent
+//   GET <token>/archives  the archives and the way the agent's images go there (spec 206 K1.1, core/archivesview.ts): {rev,
+//                          common, commonAffected, items [{key, name, hosts, route: direct|slow|browser|ask|manual|signed|
+//                          none, by: strom|person, decided?, allowed, archiveAllows, defaultRoute, browser, agent?, reason,
+//                          used, waiting {n, first?}, refused?, signed?, paused?, lapsed?}]}, made with /status (a bridge just
+//                          started waits for its first one); signable: true said to the person's own browser on this
+//                          computer alone. /status archives {total, used, common, commonAffected, rev}: the same rev; not in
+//                          an archive, the demo nor a research waiting for its agent. 409 archives.archive (+ reasonCode);
+//                          a paired device: 403 device.computer-only {action: archives}. No feature says it yet
+//   POST <token>/archives/route  {key, route: direct|slow|browser|manual|default} (exactly; spec 206 K2): the person's way
+//                          for an archive, as strom allow archive in the terminal — all its hosts, every research here, the
+//                          tasks that waited back in their queues — {item (as GET archives has it now), requeued, rev};
+//                          as it is already: nothing written. Stricter from anywhere; milder only by the Strom app in a
+//                          browser on this computer (one line in live.log): 403 archives.raise {command, reason:
+//                          device|browser}; never milder than the archive lets: 409 archives.not-allowed {item}. 400
+//                          archives.body, 404 archives.unknown, 409 archives.archive | archives.settings {file}, 503
+//                          research.busy, 500 archives.failed; a device as GET archives. Never signs for an archive
+//   POST <token>/archives/common  {value: auto|ask|manual} (exactly; spec 206 K3): archive.way, the way of the archives
+//                          nobody decided for, for every research here — {common, affected (archives it moves), requeued,
+//                          rev}; milder and the refusals as archives/route
 //   POST <token>/books/whole  {archive: host|B…|R…, have: true|false|"default"} (exactly; spec 105 K6.2, feature
 //                          books.whole): strom task books whole <archive> yes|no|default — whether the whole book at once
 //                          (a ZIP, after logging in) is there for the person, for every book of the archive, on this
