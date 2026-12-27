@@ -45,7 +45,8 @@ const undo = (a: App, result: string) => a.sealed("undo", { ask: newAsk(), resul
 const state = (a: App) => treeOf(a).get<Task>("T0001")!.state;
 
 test("handed over, opened, returned twice; nothing, a part and all of it taken in, each undone: the research as before", opts, async () => {
-  const [a, there] = await Promise.all([app(), recipient()]);
+  // a slow machine takes over two seconds: a job then (handover-accept), here the answer itself is waited for
+  const [a, there] = await Promise.all([app({ env: { STROM_TEST_HANDOVER_QUICK: "60000" } }), recipient()]);
   try {
     assert.ok((await a.get("status")).json.features.includes("task.handover"));
     const handed = await a.job((await a.sealed("hand", await a.hand({ fromName: "Kateřina Lhotáková" }))).json.job);
