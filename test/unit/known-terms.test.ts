@@ -13,6 +13,7 @@ import { ARCHIVE_KEY, CENSUS_WAYS, censusWayFloor, isDownloadPath, knownDisallow
 import { censusDay, censusHoldings } from "../../src/core/census.ts";
 import { assetPath } from "../../src/core/assets.ts";
 import { termsText } from "../../src/core/archiveasks.ts";
+import { archiveOfSite } from "../../src/core/waitkind.ts";
 import { allows, archiveLevel, closedToWay, grantWay, pendingQuestions, takeOverConnectors, termsFor, termsHooks, termsOpen, type ConnectorLike } from "../../src/core/terms.ts";
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "strom known terms "));
@@ -388,6 +389,12 @@ test("the list: the archives by hand only (spec 206) — their hosts, main quote
       assert.equal(q.kind === "letter" ? q.url === undefined : /^https:\/\//.test(q.url ?? ""), true, `${k.host}: its address, a letter none`);
       if (q.kind === "robots") assert.match(q.url!, /\/robots\.txt$/, k.host);
     }
+  }
+  // the place where a task waits (its key is the app's) is the institution by its name, never this key
+  for (const k of list.filter((x) => x.archive)) {
+    const site = archiveOfSite(k.host)!;
+    assert.equal(site.name, k.name!.split("(")[0]!.trim(), k.host);
+    assert.notEqual(site.name, k.archive, k.host);
   }
   // the image server belongs to the archive whose viewer shows it
   for (const k of list) for (const s of k.imagesFrom ?? []) if (k.archive) assert.equal(list.find((x) => x.host === s)?.archive, k.archive, s);

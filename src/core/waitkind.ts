@@ -14,7 +14,7 @@
 
 import { WAIT_KINDS, type RecordSet, type Repository, type Task } from "./model.ts";
 import { foldText } from "./text.ts";
-import { shippedTerms, strictestEntry, within, type KnownTerms } from "./knownterms.ts";
+import { shippedTerms, strictestEntry, within } from "./knownterms.ts";
 import { phrase } from "./phrases.ts";
 import type { Tree } from "./tree.ts";
 import { isHanded } from "./handover.ts";
@@ -38,15 +38,16 @@ export interface WaitGroup {
 
 /**
  * The archive a site belongs to, as strom's list of archives knows it (assets/archives.json): its institution — its
- * `archive` where it says one, else its name without the part in brackets — so the sites of one archive (its digital
- * archive and its reading room) are one place: archive:<the institution folded>. None: a site strom does not know.
+ * name without the part in brackets — so the sites of one archive (its digital archive and its reading room) are one
+ * place: archive:<the institution folded>. Never the list's `archive`: a key for what an archive refuses (sites of one
+ * institution with another level have their own), and this key is known to the app. None: a site strom does not know.
  */
 export function archiveOfSite(host: string | undefined): { key: string; name: string } | undefined {
   if (!host) return undefined;
   // strom's own list alone: told once for a host (asked of every book's for each task that waits)
   if (archivesOfSites.has(host)) return archivesOfSites.get(host);
-  const k = strictestEntry(shippedTerms().filter((x) => within(host, x.host))) as (KnownTerms & { archive?: string }) | undefined;
-  const name = (k?.archive ?? k?.name?.split("(")[0] ?? "").trim();
+  const k = strictestEntry(shippedTerms().filter((x) => within(host, x.host)));
+  const name = (k?.name?.split("(")[0] ?? "").trim();
   const key = foldText(name).replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/gu, "");
   const found = key ? Object.freeze({ key: `archive:${key}`, name }) : undefined;
   if (archivesOfSites.size >= SITES_MAX) archivesOfSites.clear();
