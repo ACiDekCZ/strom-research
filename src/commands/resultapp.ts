@@ -17,7 +17,7 @@ import { acceptResult, type AcceptOptions } from "../core/taskaccept.ts";
 import { fieldWord, type Choice } from "../core/taskdecide.ts";
 import { keepLeft, oneLine, personSaid } from "../core/handleft.ts";
 import { nowOf } from "../core/taskplan.ts";
-import { applyTaskUndo } from "../core/taskundo.ts";
+import { applyTaskUndo, undoCounts } from "../core/taskundo.ts";
 import type { KnownTree, Tree } from "../core/tree.ts";
 import { appPlan, isOffered, keySaid, movedError, resultAside } from "./acceptapp.ts";
 
@@ -149,12 +149,12 @@ export function undoResult(tree: Tree, id: string, save: (task: string) => void)
   if (found.result.undone) {
     save(found.task.id);
     const { back = 0, out = 0, tasks = 0 } = found.result.undone;
-    return said({ back, out, tasks });
+    return said(undoCounts({ back, out, tasks }, found.result.tasks?.length ?? 1));
   }
   if (!lastOf(tree, found))
     throw new UsageError(`another result of ${found.task.id} was taken in after it: that one first`, { hint: `strom task undo ${found.task.id}`, code: "task.undo.state", params: { task: found.task.id } });
   const { plan, backup } = applyTaskUndo(tree, ofIt(tree, found), { givenIn: "app" });
-  return said(plan.counts, { backup });
+  return said(undoCounts(plan.counts, plan.tasks?.length ?? 1), { backup });
 }
 
 const TITLE_MAX = 200;

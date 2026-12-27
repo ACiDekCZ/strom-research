@@ -59,7 +59,7 @@ import { handedImages, inboxState, inboxWaitOf, registeredImages } from "../core
 import { actsAsArchive } from "../core/state.ts";
 import { addInstruction, INSTRUCTION_MAX, INSTRUCTION_MOST_FILES, isInstruction } from "../core/instruction.ts";
 import { taskChanges, type TaskChanges } from "../core/taskchanges.ts";
-import { applyTaskUndo, planTaskUndo, type UndoPlan } from "../core/taskundo.ts";
+import { applyTaskUndo, planTaskUndo, undoCounts, type UndoPlan } from "../core/taskundo.ts";
 import { anyoneAtWork } from "../core/workers.ts";
 import { conflictsToDecide } from "../core/conflicts.ts";
 import { assertNotHeld, claimTask, othersAtWork, tookOverLine } from "../core/session.ts";
@@ -2763,7 +2763,7 @@ register({
       const said = (b: (typeof plan.blocked)[number]) => (b.what.includes(`[${b.id}]`) ? b.what : `${b.id} ${b.what}`);
       return {
         text: lines(head, ...plan.blocked.slice(0, 20).map((b) => `  ${said(b)}${by(b) ? ` — ${by(b)}` : ""}${b.at ? ` ${localAt(b.at)}` : ""}`), ...(plan.can ? takenBackSaid(w.lang ?? "en", t.id, plan, "willhand") : [])),
-        data: { preview: plan },
+        data: { preview: { ...plan, counts: undoCounts(plan.counts, plan.tasks?.length ?? 1) } },
       };
     }
     const done = tree.withTreeLock(() => applyTaskUndo(tree, requireRecord<Task>(tree, t.id, "task"), ctx.env.STROM_FOR_APP === "1" ? { givenIn: "app" } : {}));
@@ -2773,7 +2773,7 @@ register({
       const lang = w.lang ?? "en";
       return {
         text: lines(ui(lang, "ui.task.undo.result.done", { task: t.id, seq: result.seq, from: result.from, back: c.back, out: c.out, tasks: c.tasks, head: done.backup.head.slice(0, 8) }), ...takenBackSaid(lang, t.id, done.plan, "handed"), ui(lang, "ui.task.undo.result.reload")),
-        data: { undone: c, result, notes: done.plan.notes, records: done.plan.records, backup: done.backup },
+        data: { undone: undoCounts(c, done.plan.tasks?.length ?? 1), result, notes: done.plan.notes, records: done.plan.records, backup: done.backup },
       };
     }
     // one line: what the history's operation says, in the person's words (never twice)

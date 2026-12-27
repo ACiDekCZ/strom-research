@@ -235,6 +235,13 @@ export function planTaskUndo(tree: Tree, task: Task): UndoPlan {
   return { ...base, can, ...(can ? {} : { reasonCode: "task.undo.blocked" as const }), counts, records, blocked };
 }
 
+/**
+ * What an undo counts, as the Strom app reads it: of a result of several tasks `tasks` is how many of them it takes back
+ * at once (spec 201, 2.13), the tasks it had founded and that are dropped said apart. Everywhere else as it always was.
+ */
+export const undoCounts = (counts: { back: number; out: number; tasks: number }, of: number): { back: number; out: number; tasks: number; dropped?: number } =>
+  of > 1 ? { back: counts.back, out: counts.out, tasks: of, dropped: counts.tasks } : counts;
+
 const retractedBy = (records: UndoPlan["records"]): Set<string> => new Set(records.filter((r) => r.how !== "back").map((r) => r.id));
 
 /**

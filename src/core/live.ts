@@ -1402,7 +1402,8 @@
 //                          lastResultAt?}. There: from.tasks [{id, what, state: open|working|done|returned, returnedIn? {n, at,
 //                          finished, left?}}]; return/preview tasks [{id, n, done, left, summary}], return {tasks: some of them}.
 //                          The plan: tasks [{id, what, state, done, told?: taken in with an earlier result}], each item's tasks:
-//                          whose it is, several = once for all of them, none = of nobody in particular; undone all at once
+//                          whose it is, several = once for all of them, none = of nobody in particular; undone all at once:
+//                          counts.tasks (and undone.tasks) how many of them, dropped the tasks the result had founded
 //   GET <token>/archives  the archives and the way the agent's images go there (spec 206 K1.1, core/archivesview.ts): {rev,
 //                          common, commonAffected, items [{key, name, hosts, route: direct|slow|browser|ask|manual|signed|
 //                          none, by: strom|person, decided?, allowed, archiveAllows, defaultRoute, browser, agent?, reason,
@@ -1665,7 +1666,7 @@ import { effectiveState, ownTurn, restoredTurn, runOrder, turnWas, type Ranked }
 import { humanTask } from "../cli/human.ts";
 import { INSTRUCTION_DAYS, instructionListed, isInstruction } from "./instruction.ts";
 import { taskChanges, taskSessions } from "./taskchanges.ts";
-import { planTaskUndo } from "./taskundo.ts";
+import { planTaskUndo, undoCounts } from "./taskundo.ts";
 import { lastUndone, standingResult } from "./acceptundo.ts";
 import { foldText } from "./text.ts";
 import { knownNewerVersion, updateChannel } from "./update.ts";
@@ -6697,7 +6698,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           else {
             const plan = planTaskUndo(tree, one!);
             const said = plan.reasonCode ? taskSaid(tree, refusal(plan.reasonCode, plan.reasonCode, { task: one!.id, count: String(plan.blocked.length) })) : undefined;
-            json(200, { ...plan, ...(said ? { reason: said.text } : {}) });
+            json(200, { ...plan, counts: undoCounts(plan.counts, plan.tasks?.length ?? 1), ...(said ? { reason: said.text } : {}) });
           }
         }
       } else if (what === "queue" && !sub) {
