@@ -1120,6 +1120,11 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
     if (first === "decide" && r.m === "POST" && !rest.length) return actions.decide!({ ...a, rest, tree: r.tree });
     // what the gateway has of a file being sent (GET device/media/<sha>): the one action that reads
     if (first === "media" && r.m === "GET" && rest.length) return mediaKept(a.device, rest);
+    // a task handed over, opened or returned (core/live-handover.ts): its file goes to, or comes from, this computer's folders
+    if (first === "handover") {
+      const action = `handover.${rest.join(".") || "path"}`.slice(0, 80);
+      return [403, { ...refusal(`only on the computer: ${action}`, "device.computer-only", { action }), action }];
+    }
     if (!act || !Object.hasOwn(actions, first!) || r.m !== "POST" || (!ofRecord && rest.length) || (ofRecord && !rest.length)) return [404, refusal("no such action of a device", "device.unknown-action", { action: r.p.slice(0, 80) })];
     return act({ ...a, rest, tree: r.tree });
   };

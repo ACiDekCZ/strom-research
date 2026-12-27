@@ -167,6 +167,15 @@ const ALLOWED: Case[] = [
 ];
 
 const DENIED: [...Case, string][] = [
+  // a task handed over to somebody, or by somebody (spec 201): what would go, what returns, the files, the acts
+  ["GET", "handover/preview", undefined, "handover"],
+  ["GET", "handover/texts", undefined, "handover"],
+  ["GET", "handover/return/preview", undefined, "handover"],
+  ["GET", `handover/files/${SHA}`, undefined, "handover"],
+  ["PUT", `handover/files/${SHA}`, undefined, "handover"],
+  ["POST", "handover/open", { file: SHA }, "handover"],
+  ["POST", "handover/return", { tasks: [{ id: "T0001", done: true }] }, "handover"],
+  ["POST", "handover/reveal", { result: "r" }, "handover"],
   // the agent's work in a terminal (device/agent, the gateway's own), and what the bridge never takes so
   ["GET", "material/sort", undefined, "material.sort"],
   ["GET", "diary/other", undefined, "diary"],

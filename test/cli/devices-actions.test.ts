@@ -227,6 +227,8 @@ test("a device decides as the person through the gateway: a conflict by side, a 
       ["device/hypothesis/H0001/move", { person: "P0001", from: "F0001", to: "F0002", do: "jump" }, 400, "move.body"],
       ["device/hypothesis/H0001/move", { person: "P0001", from: "F0001", to: "F0002", do: "move" }, 409, "hypothesis.decided"],
       ["device/hypothesis/H0001/again", { variant: "A" }, 404, "device.unknown-action"],
+      // a task handed over, opened, returned; a name behind *** told (spec 201): only on the computer, by either path
+      ...["hand", "again", "open", "return", "reveal"].flatMap((act): [string, unknown, number, string][] => [`device/handover/${act}`, `handover/${act}`].map((p) => [p, { ask: "a".repeat(32), file: "b".repeat(64), result: "r", tasks: [{ id: "T0001", done: true }] }, 403, "device.computer-only"])),
     ];
     for (const [p, b, s, c] of refusals) {
       const r = await act(p, b);
