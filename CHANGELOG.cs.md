@@ -24,16 +24,32 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   aplikaci). Obsah automatického seznamu se řídí posledním odesláním z aplikace. Dlouhé čtení pramene se uloží celé.
   Při spojení osob zůstane u údaje pramen, který mají obě, a Zpět odebere jen to, co přidalo spojení. Odeslání už
   neskončí chybou, když čeká otázka na smazaný údaj a jeho osoba se mezitím v aplikaci spojila s jinou nebo smazala;
-  údaj smazaný ve chvíli, kdy jeho úprava čeká na odpověď, dá jednu otázku místo dvou.
+  údaj smazaný ve chvíli, kdy jeho úprava čeká na odpověď, dá jednu otázku místo dvou. Sourozenci vedení v rodině bez
+  známých rodičů se po doplnění rodičů v aplikaci přesunou všichni, i poslední z nich; co z toho dřívější odeslání
+  vynechalo, zapíše to další.
+- **Předání jednoho úkolu jinému člověku nebo na jiný počítač, a zpět:** `strom task hand T0002 --to "Marie"` zapíše
+  jeden úkol do jednoho souboru i s osobami, prameny a snímky, které potřebuje (`--own "notebook"` pro vlastní
+  počítač). Nejdřív se ukáže náhled: co odejde, co zůstane a kde může být ještě jmenovaný někdo žijící. Na druhé
+  straně se nejdřív aktualizuje strom (`strom update`), pak `strom unpack` otevře soubor jako malý samostatný výzkum a
+  `strom task return` zapíše výsledek do jednoho souboru k odeslání zpět. `strom task accept` před zápisem ukáže, co
+  výsledek přináší; co se liší od zdejšího, čeká na rozhodnutí člověka, jen změny z vlastního počítače přijdou rovnou,
+  a nic se nemaže. `strom task undo` vrátí celé přijetí; výzkum je pak potřeba v aplikaci Strom znovu načíst, než se v
+  ní něco upraví. Dokud výsledek nepřijde, nikdo tu na úkolu nepracuje (`strom task list --handed` takové úkoly
+  vypíše, `strom task hand T0002 --back` vezme úkol zpět).
 - **Ochrana žijících platí i v textech zemřelých:** poznámky, příběhy, svědci a prameny je v souboru GEDCOM ven
-  (`strom export gedcom --living`) píší stejně jako jejich záznam; dosud v nich zůstávala celá jména.
-- **Úkoly k přehodnocení rozhoduje agent:** když změna ve stromu mohla úkolu vzít smysl, agent ho teď sám ponechá,
-  přeformuluje, zahodí nebo sloučí, uvede důvod a každé takové rozhodnutí jde vrátit, ve `strom task list --review` i
-  v aplikaci Strom. Člověk dál rozhoduje o vlastních úkolech, o těch, kde si agent není jistý, a o návrzích, které už
-  čekají. *Kdo rozhoduje hypotézy a úkoly k přehodnocení* je jedno nastavení: **dřívější volba pro hypotézy teď platí
-  i pro úkoly**; po `strom config set hypotheses.decide person` rozhoduje obojí člověk. `strom run` přehodnotí i jeden
-  nebo dva takové úkoly, jakmile ve frontě nic jiného není, a označení zmizí, když se osoba do stromu vrátí nebo se
-  otázka znovu otevře.
+  (`strom export gedcom --living`) i v úkolu předaném jinému člověku píší stejně jako jejich záznam; dosud v nich
+  zůstávala celá jména. Poznají se i ve výčtu („Jiří a Kateřina Lhotákovi“), pod příjmením partnera a podle křestního
+  jména v jiném jazyce. Domácký tvar jména se pozná, jen když je u osoby zapsaný, a samotné křestní jméno zůstává.
+- **Úkoly: nejdřív linie, a k přehodnocení je rozhoduje agent:** úkoly mimo linie stojí v Co čeká až za prací na
+  liniích, s důvodem jako ve frontě, a počítají se zvlášť („Čeká: 5 + 2 mimo linie“). Hlavní osoba stromu je teď ta,
+  ke které vede nejvíc linií, takže ji linie mimo rodinu už nezmění; když se změní, strom to řekne jednou, i s
+  příkazem, který novou osobu ponechá natrvalo, a s příkazem, který vrátí dřívější. Když změna ve stromu mohla úkolu
+  vzít smysl, agent ho teď sám ponechá, přeformuluje, zahodí nebo sloučí, uvede důvod a každé takové rozhodnutí jde
+  vrátit, ve `strom task list --review` i v aplikaci Strom. Člověk dál rozhoduje o vlastních úkolech, o těch, kde si
+  agent není jistý, a o návrzích, které už čekají. *Kdo rozhoduje hypotézy a úkoly k přehodnocení* je jedno nastavení:
+  **dřívější volba pro hypotézy teď platí i pro úkoly**; po `strom config set hypotheses.decide person` rozhoduje
+  obojí člověk. `strom run` přehodnotí i jeden nebo dva takové úkoly, jakmile ve frontě nic jiného není, a označení
+  zmizí, když se osoba do stromu vrátí nebo se otázka znovu otevře.
 - **Druhý čtenář snímků:** jiný agent nebo model přečte snímky podruhé, naslepo, a strom porovná obě čtení ve slovech
   a datech, na kterých stojí údaje; kde se liší, ukáže obě a jak rozpor zapsat. Buď každý zápis, ze kterého se
   zapisuje údaj (`always`), nebo jen ty, kde první čtení nechalo pochybnost (`smart`: méně čtení, ale nenajde se každá
@@ -52,24 +68,21 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   zůstávají návrhem, dokud je člověk nepřijme, a osoba se navrhuje jen podle toho, koho se fotka týká, nikdy podle
   tváře. Titulek, domy a rámečky přijaté v aplikaci se uloží jedním zápisem; Zpět vrátí soubor přesně do původního
   stavu a co mezitím někdo změnil ručně, zůstane. S vypnutým nastavením funguje vše jako dosud.
-- **Nejdřív linie:** úkoly mimo linie stojí v Co čeká až za prací na liniích, s důvodem jako ve frontě, a počítají se
-  zvlášť („Čeká: 5 + 2 mimo linie“). Hlavní osoba stromu je teď ta, ke které vede nejvíc linií, takže ji linie mimo
-  rodinu už nezmění; když se změní, strom to řekne jednou, i s příkazem, který novou osobu ponechá natrvalo, a s
-  příkazem, který vrátí dřívější.
 - **Samostatná práce, i z aplikace:** `strom config set run.gate off` vypne podmínku samostatné práce natrvalo: práce
   spuštěná z aplikace Strom začne hned a spotřebu agenta nic nehlídá. Nastavit to může jen člověk v terminálu, zpět
   vede `strom config unset run.gate`. Na nenastavenou podmínku se strom ptá jako dosud. Odkaz z aplikace otevře
   terminál, který řekne, kolik běhů v jednom rodokmenu smí běžet teď, a před zvýšením se zeptá. Telefon ani agent
   počet nikdy nezvýší.
-- **Drobné opravy:** most k aplikaci Strom u velkého výzkumu méně zatěžuje procesor, když agenti zapisují, a aplikaci
-  odpovídá dřív; zápis člověka z aplikace má přednost před výpočtem přehledu pro ni; most, který skončí hned po
-  startu, se zase spustí; Codexu jako čtenáři snímků se už neodmítá zápis zprávy; když služba druhému čtenáři odmítne
-  model, strom to řekne a hodinu ho s tímto modelem znovu nespustí; zapisující příkaz už občas neselže, když vedle něj
-  čtenář snímků zapisuje svou zprávu; na pomalý archiv se čeká, dokud posílá, a o useknutý snímek se požádá ještě
-  jednou; kontrola, která ve `strom doctor` selže, se ohlásí a ostatní doběhnou; seznamy drží pořadí podle čísel i nad
-  9999; `strom run` po konci sezení říká, co se ještě děje; `live.log` říká, kam šel čas odeslání; na macOS strom
-  pozná složku s diakritikou v názvu, i když od systému nedostane jazyk; most říká aplikaci hlavní osobu stromu, i
-  když se změní bez změny stromu; `strom ask` se už neptá na důvěru ke složce s kódem stromu: agent ji smí jen číst;
+- **Drobné opravy:** `strom doctor` je pro člověka: agent při práci v sezení se to hned dozví a co sezení zapsalo, se
+  zkontroluje při jeho uzavření; most k aplikaci Strom u velkého výzkumu méně zatěžuje procesor, když agenti zapisují,
+  a aplikaci odpovídá dřív; zápis člověka z aplikace má přednost před výpočtem přehledu pro ni; most, který skončí
+  hned po startu, se zase spustí; Codexu jako čtenáři snímků se už neodmítá zápis zprávy; když služba druhému čtenáři
+  odmítne model, strom to řekne a hodinu ho s tímto modelem znovu nespustí; zapisující příkaz už občas neselže, když
+  vedle něj čtenář snímků zapisuje svou zprávu; na pomalý archiv se čeká, dokud posílá, a o useknutý snímek se požádá
+  ještě jednou; kontrola, která ve `strom doctor` selže, se ohlásí a ostatní doběhnou; seznamy drží pořadí podle čísel
+  i nad 9999; `strom run` po konci sezení říká, co se ještě děje; `live.log` říká, kam šel čas odeslání; na macOS
+  strom pozná složku s diakritikou v názvu, i když od systému nedostane jazyk; most říká aplikaci hlavní osobu stromu,
+  i když se změní bez změny stromu; `strom ask` se už neptá na důvěru ke složce s kódem stromu: agent ji smí jen číst;
   výřezy snímků se uklízejí i za běhu agentů: přes 2 GB se mažou ty, které se tři hodiny nepoužily, od nejstarších, a
   potřebný výřez se udělá znovu; když zvolený terminál je nainstalovaný, ale neodpovídá, strom to zkusí ještě jednou a
   okno ve výchozím terminálu to řekne, místo aby ho hlásilo jako nenainstalovaný; menu říká, kolik místa na disku jde
