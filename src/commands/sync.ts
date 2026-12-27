@@ -125,6 +125,13 @@ function changeLine(tree: Tree, c: Change, incoming: Snapshot, lang: string, rea
     const does = c.takenBack ? "ui.sync.do.taken" : c.action === "report" ? "ui.sync.do.surname.report" : "ui.sync.do.lineage";
     return `${ui(lang, key, { n: c.n, name: name(c.person) })} → ${ui(lang, does)}`;
   }
+  // the name of a lineage they gave in the app, under the person it is kept with (core/lineages.ts)
+  if (c.lineName) {
+    const l = c.lineName;
+    const key = l.damaged ? "ui.sync.lineage.name.damaged" : l.name ? "ui.sync.lineage.name" : "ui.sync.lineage.name.none";
+    const does = c.takenBack ? "ui.sync.do.taken" : c.action === "report" ? "ui.sync.do.surname.report" : "ui.sync.do.lineage";
+    return `${ui(lang, key, { n: c.n, name: name(c.person), said: l.name ?? "", was: l.was ?? "" })} → ${ui(lang, does)}`;
+  }
   // what the person said of a house in the app (core/housesync.ts): its name, a number, two joined or told apart, its point and marks, a municipality or a house unknown
   if (c.house && !c.deleted) {
     const h = c.house;

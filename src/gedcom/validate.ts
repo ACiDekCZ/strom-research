@@ -28,7 +28,7 @@ const ORIGINAL_ID_TAGS = ["_XREF", "_UID", "UID", "RIN", "EXID", "_FSFTID", "AFN
 
 /** Allowed child tags by parent context ("INDI", "INDI.BIRT", …). CONC/CONT are allowed under anything with text. */
 const CHILDREN: Record<string, string[]> = {
-  HEAD: ["SOUR", "DEST", "DATE", "SUBM", "SUBN", "FILE", "COPR", "GEDC", "CHAR", "LANG", "PLAC", "NOTE", "_STROM_TREE", "_STROM_HEAD", "_STROM_LINKS", "_STROM_ASOF", "_STROM_MODE", "_STROM_MARRIED_LAST", "_STROM_LINES", "_STROM_IMPORT", "_STROM_DIRECTIONS", "_STROM_DIRECTION", "_STROM_BRANCH", "_STROM_PRIVACY", "_STROM_LISTS", "_STROM_VIEWS", "_STROM_CROPS"],
+  HEAD: ["SOUR", "DEST", "DATE", "SUBM", "SUBN", "FILE", "COPR", "GEDC", "CHAR", "LANG", "PLAC", "NOTE", "_STROM_TREE", "_STROM_HEAD", "_STROM_LINKS", "_STROM_ASOF", "_STROM_MODE", "_STROM_MARRIED_LAST", "_STROM_LINES", "_STROM_LINE_NAMES", "_STROM_IMPORT", "_STROM_DIRECTIONS", "_STROM_DIRECTION", "_STROM_BRANCH", "_STROM_PRIVACY", "_STROM_LISTS", "_STROM_VIEWS", "_STROM_CROPS"],
   // a file with the living protected (spec 151): its mode and how many of the living
   "HEAD._STROM_PRIVACY": ["_LIVING"],
   // the research's lines and the branches off them (the Strom profile, APP_SHOWS_RESEARCH_TABLE)
@@ -41,7 +41,7 @@ const CHILDREN: Record<string, string[]> = {
   "HEAD._STROM_LINKS": ["_SCHEME"],
   "HEAD.GEDC": ["VERS", "FORM"],
   "HEAD.DATE": ["TIME"],
-  INDI: ["NAME", "SEX", "FAMC", "FAMS", "NOTE", "SOUR", "REFN", "ASSO", "ALIA", "OBJE", "RESN", "RIN", "CHAN", "_STORY", "_STROM_CONFLICT", "_STROM_HYPO", "_STROM_SEARCHED", "_STROM_EDGE", "_STROM_ISLAND", "_STROM_LINE", "_STROM_SEX_ORIGIN", "_STROM_IMPORT", "_STROM_XID", "_STROM_DIRECTION", "_STROM_WAIT", "_STROM_ADDED", "_STROM_FAMS_ORDER", ...INDI_EVENTS],
+  INDI: ["NAME", "SEX", "FAMC", "FAMS", "NOTE", "SOUR", "REFN", "ASSO", "ALIA", "OBJE", "RESN", "RIN", "CHAN", "_STORY", "_STROM_CONFLICT", "_STROM_HYPO", "_STROM_SEARCHED", "_STROM_EDGE", "_STROM_ISLAND", "_STROM_LINE", "_STROM_LINE_NAME", "_STROM_SEX_ORIGIN", "_STROM_IMPORT", "_STROM_XID", "_STROM_DIRECTION", "_STROM_WAIT", "_STROM_ADDED", "_STROM_FAMS_ORDER", ...INDI_EVENTS],
   // a person's places among the lines, the tasks about them waiting outside (the Strom profile, APP_SHOWS_RESEARCH_TABLE)
   "INDI._STROM_DIRECTION": ["TYPE", "_BRANCH"],
   "INDI._STROM_WAIT": ["TYPE", "TITL", "_ON", "_GROUP", "STAT", "_SENT", "_PRIO"],
@@ -131,7 +131,7 @@ const CHILDREN: Record<string, string[]> = {
 };
 
 /** Values the Strom app joins from CONC lines though GEDCOM 5.5.1 gives them none: a long place, name, label (its file). */
-const JOINED_TAGS = new Set(["PLAC", "NAME", "_WITN", "PAGE", "TYPE", "SOUR", "REFN", "AGE", "_STROM_WAS", "_STROM_VALUE"]);
+const JOINED_TAGS = new Set(["_STROM_LINE_NAME", "PLAC", "NAME", "_WITN", "PAGE", "TYPE", "SOUR", "REFN", "AGE", "_STROM_WAS", "_STROM_VALUE"]);
 const TEXT_TAGS = new Set(["_STROM_FOLIO", "_STROM_IMAGE", "_STROM_LOCATOR", "_ON", "_STROM_WHY", "_WHY", "_STROM_SRC", "_STROM_UNLOCATED", "_STROM_NEEDS", "NOTE", "TEXT", "TITL", "PAGE", "AUTH", "PUBL", "_STORY", "DATA", "COPR", "ADDR", "CAUS", "FILE", "_URL", "WWW", "VAL", "DECI", "_AGAINST"]);
 const EXTENSIONS = new Set([
   "_STORY", "_WITN", "_FREL", "_MREL", "_STROM_KIND", "_URL", "_STROM_TREE", "_STROM_HEAD", "_STROM_LINKS", "_STROM_CLIP",
@@ -172,6 +172,8 @@ const EXTENSIONS = new Set([
   "_MIME", "_WIDTH", "_HEIGHT", "_BYTES",
   // the bounds of a lineage the person set (on a person), and the header's mark that the file says them
   "_STROM_LINE", "_STROM_LINES",
+  // the names of lineages given by hand, and the header's mark that the file says them
+  "_STROM_LINE_NAME", "_STROM_LINE_NAMES",
   // the research's place records and each fact's place pointing to its record
   "_STROM_PLACE", "_STROM_JUR", "_STROM_IN", "_STROM_BY", "_STROM_AT", "_STROM_WHY", "_STROM_SRC", "_STROM_UNLOCATED", "_STROM_NEEDS",
   // where a value came from, the family tree's value changed since, the imports in the header

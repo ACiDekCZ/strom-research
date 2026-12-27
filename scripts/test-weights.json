@@ -285,6 +285,7 @@
   "test/cli/integrity.test.ts": 3.2,
   "test/cli/key-migration.test.ts": 3.7,
   "test/cli/lesson-edit.test.ts": 1.5,
+  "test/cli/lineage-names.test.ts": 24,
   "test/cli/lineages.test.ts": 6,
   "test/cli/link-handoffs.test.ts": 6.2,
   "test/cli/link-new-name.test.ts": 0.9,

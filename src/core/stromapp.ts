@@ -620,6 +620,20 @@ export function appReadsLines(settings: Settings, version?: string, gate: string
 }
 
 /**
+ * The first Strom app that keeps the name the person gave a lineage by hand (spec 207; the app's ZADANI_VYZKUM_rody.md,
+ * "Název rodu"): 1 _STROM_LINE_NAME on a person, 1 _STROM_LINE_NAMES Y in the header of the Strom file — always, no name
+ * too: the file says them all. An older app skips the tags and sends none back (no header mark: nothing said). An app of
+ * unknown version: not, as APP_READS_LINES.
+ */
+export const APP_READS_LINE_NAMES: string | undefined = "3.42.0";
+export const APP_READS_LINE_NAMES_BETA: string | undefined = "3.42.0-beta.11";
+
+/** Does the Strom app of this version keep the names of lineages given by hand (_STROM_LINE_NAME, _STROM_LINE_NAMES)? */
+export function appReadsLineNames(settings: Settings, version: string | undefined, gate: string | undefined = APP_READS_LINE_NAMES, beta: string | undefined = APP_READS_LINE_NAMES_BETA): boolean {
+  return appFrom(settings, version, false, gate, beta);
+}
+
+/**
  * The first Strom app that reads the research's place records (spec 034; the app's ZADANI_VYZKUM_ztotozneni-mist.md,
  * point 10): 0 @L…@ _STROM_PLACE with its names, position, jurisdictions, parent, who put it on the map and why, and
  * 3 _STROM_PLACE @L…@ under each PLAC of a fact that belongs to one — in the Strom file and the bridge's /tree.ged.

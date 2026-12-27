@@ -65,8 +65,8 @@ import { actsAsArchive } from "./state.ts";
 import { appSides, claimOf, sideTaken } from "./conflicts.ts";
 import { userReading } from "./readers.ts";
 import { applyProposal, changedPerson, deletedImportSource, FACT_PARTS, factChanges, factRef, importSourceFor, importsOfHead, knownImportSource, markUnder, NAME_PARTS, nameRef, originOfMark, personChangedFact, primaryVerdict, proposedLine, proposeFact, proposeName, proposePrimary, proposeRetract, proposeSex, researchChangedFact, sexRef, verdictOf, type FactPart, type ImportMark, type ImportOf } from "./origin.ts";
-import { APP_DATA_FAMS_ORDER, APP_DATA_SEX_UNKNOWN, APP_DATA_SOURCE_FIELDS, appDataDecidesShares, appAsksMissing, appKnowsFamsOrder, appDataMainCitation, appDataPartNotes, appReadsMainCitation, appReadsNameStatus, appSendsPartNotes, appSendsUncite, appDecidesShares, appKeepsPeriods, appKnowsNoCouple, appKeepsSourceFields, appKnowsPrimaryBoth, appKnowsPrimaryName, appReadsLines, appReadsSurnameGroups, appShowsVerify, appWritesWhole, isAppVersion } from "./stromapp.ts";
-import { lineMarkOf, lineMarks, lineagesAt, planLines, setLineMark, undoLineMark, type LineChange, type LineMark } from "./lineages.ts";
+import { APP_DATA_FAMS_ORDER, APP_DATA_SEX_UNKNOWN, APP_DATA_SOURCE_FIELDS, appDataDecidesShares, appAsksMissing, appKnowsFamsOrder, appDataMainCitation, appDataPartNotes, appReadsMainCitation, appReadsNameStatus, appSendsPartNotes, appSendsUncite, appDecidesShares, appKeepsPeriods, appKnowsNoCouple, appKeepsSourceFields, appKnowsPrimaryBoth, appKnowsPrimaryName, appReadsLineNames, appReadsLines, appReadsSurnameGroups, appShowsVerify, appWritesWhole, isAppVersion } from "./stromapp.ts";
+import { lineMarkOf, lineMarks, lineagesAt, planLines, setLineMark, undoLineMark, type LineChange, type LineMark, cleanLineName, lineNames, lineNamesAt, planLineNames, setLineName, undoLineName, type LineNameChange } from "./lineages.ts";
 import { Settings } from "./config.ts";
 import { deletionRuns } from "./deletions.ts";
 import { applySurnameChange, formsSaid, planSurnames, readMarkLines, readSurnames, surnamesAt, undoSurnameChange, type SurnameChange, type SurnameEntry, type SurnameMarks } from "./surnames.ts";
@@ -287,6 +287,8 @@ export interface SPerson {
   husb?: true;
   /** Their bound of a lineage the user set in the Strom app (1 _STROM_LINE): read only where the file says them (Snapshot.lines). */
   line?: LineMark;
+  /** The name of a lineage the user gave by hand (1 _STROM_LINE_NAME, spec 207): read only where the file says them (Snapshot.lineNames). */
+  lineName?: string;
   /**
    * The titles of the name they are shown by (NPFX / NSFX, the app's titleBefore / titleAfter): never part of
    * `names[0]`, which is the name without them.
@@ -466,6 +468,8 @@ export interface Snapshot {
    * person's `line` is all of them, none is none. Undefined: the file says nothing of them (an older app).
    */
   lines?: true;
+  /** The same of the names of lineages given by hand (its header's 1 _STROM_LINE_NAMES Y, the Strom app from 3.42): each person's `lineName`. */
+  lineNames?: true;
   problems: string[];
   /** How the file was read (readTreeFile): a Windows code page it was in, the characters it could not read. */
   decoding?: DecodingNote;
@@ -1349,6 +1353,7 @@ export function readGedcom(text: string, lang = "en", opts: ReadOptions = {}): S
     const cites = [...children(r, "SOUR"), ...children(r, "NAME").flatMap((n) => children(n, "SOUR"))].map(cite).filter((x): x is SCite => !!x);
     // their bound of a lineage (a value of a later app: none)
     const line = children(r, "_STROM_LINE").map((n) => lineMarkOf(n.value)).reduce<LineMark | undefined>((a, m) => (a === "FOUNDER" || m === "FOUNDER" ? "FOUNDER" : (a ?? m)), undefined);
+    const lineName = children(r, "_STROM_LINE_NAME").map((n) => cleanLineName(n.value)).find(Boolean);
     // the app's marks of an import: of each name, of the sex (its SEX's, else the person's — they came of that file)
     const nameMarks: Record<string, ImportMark> = {};
     kept.forEach(({ n }, i) => {
@@ -1381,6 +1386,7 @@ export function readGedcom(text: string, lang = "en", opts: ReadOptions = {}): S
       ...(married.length ? { married } : {}),
       ...(primary ? { primary } : {}),
       ...(line ? { line } : {}),
+      ...(lineName ? { lineName } : {}),
       ...(Object.keys(nameMarks).length ? { nameMarks } : {}),
       ...(nameConfirmed !== undefined ? { nameConfirmed } : {}),
       ...(nameEid ? { nameEid } : {}),
@@ -1528,6 +1534,7 @@ export function readGedcom(text: string, lang = "en", opts: ReadOptions = {}): S
   const merged = fromApp.app ? mergedOf(children(head!, "_STROM_MERGED").map((n) => [n.value ?? "", val(n, "_INTO") ?? ""]), (id) => persons.has(id)) : undefined;
   const surnames = head ? surnameMarksOf(head) : undefined;
   const lines = /^y(es)?$/i.test(val(head, "_STROM_LINES")?.trim() ?? "");
+  const lineNamed = /^y(es)?$/i.test(val(head, "_STROM_LINE_NAMES")?.trim() ?? "");
   // the houses the app keeps (its data version 27): only from the Strom app's file
   const houses = fromApp.app ? gedHouses(records) : undefined;
   // its lists, views of the table and the header's marks of them (spec 168): only from the Strom app's file
@@ -1540,6 +1547,7 @@ export function readGedcom(text: string, lang = "en", opts: ReadOptions = {}): S
     ...(appKeepsSourceFields(appVersion) ? { fieldsKept: true as const } : {}),
     ...(surnames ? { surnames } : {}),
     ...(lines ? { lines: true as const } : {}),
+    ...(lineNamed ? { lineNames: true as const } : {}),
     ...(treeId ? { treeId } : {}),
     ...(at ? { head: at } : {}),
     persons,
@@ -2169,6 +2177,9 @@ export function snapshotAt(tree: Tree, head: string): Snapshot | undefined {
   }
   return made && inPlace(tree, renumberedSnapshot(tree, made, "id"));
 }
+
+/** The names of lineages the research has, where a file's stand (persons/<ID>/lineName): what mends a damaged one. */
+const namedLines = (tree: Tree) => ({ persons: new Map([...lineNames(tree)].map(([id, lineName]) => [id, { lineName }])) });
 
 /** A state from before two facts of one number were told apart (fix fact-numbers), the facts under their numbers now: `id` the research's own, `eid` as the Strom app keeps it. */
 function renumberedSnapshot(tree: Tree, snap: Snapshot, key: "id" | "eid"): Snapshot {
@@ -3655,6 +3666,7 @@ export type ChangeKind =
   | "surname.reject"
   | "surname.warning"
   | "lineage.mark"
+  | "lineage.name"
   | "ids.add"
   | "fact.confirm"
   | "name.confirm"
@@ -3828,6 +3840,8 @@ export interface Change {
   surname?: SurnameChange;
   /** lineage.mark: a person's bound of a lineage the user set in the app, and the research's (core/lineages.ts). */
   line?: LineChange;
+  /** lineage.name: the name of a lineage the user gave (or took back) in the app, and the research's (core/lineages.ts). */
+  lineName?: LineNameChange;
   /** marriage.order: the person's families in the user's order by hand (spec 152), each by its partners' keys as the file has them (famKey). */
   order?: string[];
   /** ids.add: the IDs a person or a family of the research had in a family tree the app imported, as the file gives them (spec 066 K3.2). */
@@ -3903,6 +3917,8 @@ export type NotWrittenCode =
   | "relation.unknown"
   | "surname.kept"
   | "surname.warning"
+  /** lineage.name: a lineage's name whose characters were lost on the way: the research's stays. */
+  | "lineage.damaged"
   | "cite.olderApp"
   | "cite.sourceRemoved"
   | "cite.notCarried"
@@ -4982,7 +4998,7 @@ function planned(
   const ours = timed("ours", () => snapshotOfTree(tree));
   // characters the app's file damaged (an emoji split on a CONC line: U+FFFD U+FFFD) are not the user's edit: put back
   // from the same field of the same record in what the app was given, else in the research now
-  let mended = timed("mend", () => mendAll(incoming, () => [incoming.head ? timed("given", () => snapshotAt(tree, incoming.head!)) : undefined, ours]));
+  let mended = timed("mend", () => mendAll(incoming, () => [incoming.head ? timed("given", () => snapshotAt(tree, incoming.head!)) : undefined, ours, namedLines(tree)]));
   knownNewcomers(incoming, ours);
   renamedInPlace(incoming, ours);
   knownByIds(tree, incoming);
@@ -7392,19 +7408,36 @@ function planned(
   }
   // the bounds of a lineage the user set in the app: where the file says them (_STROM_LINES), against what the research
   // gave the app at _STROM_HEAD when it gave them (an app that keeps them: APP_READS_LINES) — else the file's are the truth
+  // (a copy that stands on a send, _STROM_SINCE: against what that send said — one set and sent, then taken off, is taken off)
+  const lineIds = (snap: Snapshot) => [...snap.persons].flatMap(([key, p]) => ((id) => (id ? [{ key, id, p }] : []))(key.startsWith("x:") ? key : resolve(tree, key)?.id));
   if (incoming.lines) {
-    const theirs = new Map<string, LineMark>();
-    const present = new Set<string>();
-    for (const [key, p] of incoming.persons) {
-      const id = key.startsWith("x:") ? key : resolve(tree, key)?.id;
-      if (!id) continue;
-      present.add(id);
-      if (p.line && theirs.get(id) !== "FOUNDER") theirs.set(id, p.line);
-    }
-    const given = incoming.head && appReadsLines(new Settings(tree.env, {}), incoming.appVersion) ? lineagesAt(tree, incoming.head) : undefined;
-    for (const c of planLines(lineMarks(tree), theirs, (id) => !partial && present.has(id), given ? lineMarks(tree, given) : undefined)) {
+    const saidIn = (snap: Snapshot) => {
+      const out = new Map<string, LineMark>();
+      for (const { id, p } of lineIds(snap)) if (p.line && out.get(id) !== "FOUNDER") out.set(id, p.line);
+      return out;
+    };
+    const present = new Set(lineIds(incoming).map((x) => x.id));
+    const given = !since?.lines && incoming.head && appReadsLines(new Settings(tree.env, {}), incoming.appVersion) ? lineagesAt(tree, incoming.head) : undefined;
+    for (const c of planLines(lineMarks(tree), saidIn(incoming), (id) => !partial && present.has(id), since?.lines ? saidIn(since) : given ? lineMarks(tree, given) : undefined)) {
       const p = incoming.persons.get(c.person);
       push({ kind: "lineage.mark", action: "set", person: c.person, ...(p?.names[0] ? { name: p.names[0] } : {}), text: c.mark ?? "", line: c });
+    }
+  }
+  // the names of lineages the user gave by hand (spec 207), by the same rule: where the file says them (_STROM_LINE_NAMES)
+  if (incoming.lineNames) {
+    const saidIn = (snap: Snapshot) => {
+      const out = new Map<string, string>();
+      const all = lineIds(snap);
+      // of two the research has as one since: the name of the one it kept
+      for (const { key, id, p } of [...all.filter((x) => x.key === x.id), ...all.filter((x) => x.key !== x.id)]) if (p.lineName && !out.has(id)) out.set(id, p.lineName);
+      return out;
+    };
+    const present = new Set(lineIds(incoming).map((x) => x.id));
+    // a send before this one without the mark was of an app that had not seen a name: none it could take off
+    const given = !since && incoming.head && appReadsLineNames(new Settings(tree.env, {}), incoming.appVersion) ? lineNamesAt(tree, incoming.head) : undefined;
+    for (const c of planLineNames(lineNames(tree), saidIn(incoming), (id) => !partial && present.has(id), since ? saidIn(since) : given ? lineNames(tree, given) : undefined)) {
+      const p = incoming.persons.get(c.person);
+      push({ kind: "lineage.name", action: c.damaged ? "report" : "set", ...(c.damaged ? { code: "lineage.damaged" as const } : {}), person: c.person, ...(p?.names[0] ? { name: p.names[0] } : {}), text: c.name ?? "", lineName: c });
     }
   }
   // the order of a person's marriages the user set by hand in the app (spec 152), the user's data as their contact: an
@@ -8106,6 +8139,8 @@ function olderSaid(tree: Tree, incoming: Snapshot, c: Change): OlderEdit | undef
       return made("NAME", label("ui.conflict.gone.name"), value(""), value(c.text, plain(c.text)), nameKey(c.text ?? ""));
     case "name.title":
       return made(c.title!.part === "before" ? "NPFX" : "NSFX", label(c.title!.part === "before" ? "ui.conflict.titleBefore" : "ui.conflict.titleAfter"), value(c.text), value(c.title!.was));
+    case "lineage.name":
+      return made("EVEN", label("ui.conflict.older.lineageName"), value(c.text), value(c.lineName!.was ?? undefined));
     case "sex.changed": {
       const now = tree.get<Person>(owner)?.sex ?? "U";
       return made("SEX", label("ui.conflict.sex"), { value: c.text ?? "U", text: sexWord(c.text ?? "U", lang) }, { value: now, text: sexWord(now, lang) });
@@ -10194,6 +10229,7 @@ export interface Applied {
     | "input.sort"
     | "surname.set"
     | "lineage.set"
+    | "lineage.name"
     | "ids.add"
     | "event.confirm"
     | "name.confirm"
@@ -10221,7 +10257,7 @@ export interface Applied {
    * where it stood (JSON); child.relation: the child's link before (JSON); child.move: the child, the family it left,
    * its link and place there, whether that family was retracted (JSON); surname.set (its id the list, groups or
    * rejected): the entry it added and those it replaced or removed (JSON); lineage.set (its id the person): the
-   * person's mark before and the one set (JSON {was, mark}, null none); ids.add (its id the person or family): the
+   * person's mark before and the one set (JSON {was, mark}, null none); lineage.name: the same of its name (JSON {was, name}); ids.add (its id the person or family): the
    * entries and ID lines of a family tree it added (JSON OriginalIds[]); event.confirm: the person's confirmation
    * against the scan before (null none) and the tasks of verification as they were before it (JSON {confirmed, tasks});
    * origin.import (its id the fact, or the person of a name or the sex): what the value was, its key and where it came
@@ -12229,6 +12265,17 @@ export function applySync(
     }
     const r = setLineMark(tree, p.id, c.line!.mark, reason);
     if (r) applied.push({ do: "lineage.set", id: p.id, before: JSON.stringify({ was: r.was, mark: c.line!.mark }) });
+  }
+  // the names of lineages they gave by hand (quality/lineage-names.json), alike
+  for (const c of plan.changes.filter((x) => x.lineName && !x.lineName.damaged && taken(x))) {
+    const id = who(c.lineName!.person);
+    const p = id ? resolve(tree, id) : undefined;
+    if (!p) {
+      skipped.push({ n: c.n, kind: c.kind, why: `${c.lineName!.person} is not in the research`, code: "person.no-match", params: { person: c.lineName!.person } });
+      continue;
+    }
+    const r = setLineName(tree, p.id, c.lineName!.name, reason);
+    if (r) applied.push({ do: "lineage.name", id: p.id, before: JSON.stringify({ was: r.was, name: c.lineName!.name }) });
   }
   // what the person said of a house in the app (core/housesync.ts): the person's sync writes it as theirs, any other as
   // the research's — never over a name the person gave
@@ -14261,6 +14308,11 @@ export function undoSteps(tree: Tree, done: Applied[], reason: string, kept?: Un
       case "lineage.set": {
         const b = JSON.parse(String(a.before ?? "{}")) as { was?: LineMark | null; mark?: LineMark | null };
         undoLineMark(tree, a.id, b.mark ?? null, b.was ?? null, reason);
+        break;
+      }
+      case "lineage.name": {
+        const b = JSON.parse(String(a.before ?? "{}")) as { was?: string | null; name?: string | null };
+        undoLineName(tree, a.id, b.name ?? null, b.was ?? null, reason);
         break;
       }
       case "ids.add": {

@@ -15,11 +15,11 @@ import { Settings } from "./config.ts";
 import { exportGedcom } from "../gedcom/export.ts";
 import { dataUrl, excerptLevel, excerptMarks, excerptSettings, INPUT_MARK, LEVELS, planExcerpts, sourceExcerpts, turned, type ExcerptOmitted } from "./excerpt.ts";
 import { scanPages } from "./imagepages.ts";
-import { appDecidesClaims, appDecidesHere, appKnowsArchive, appKnowsFamsOrder, appReadsAppRecords, appReadsHouses, appReadsHouseMore, appKnowsNoCouple, appShowsHandover, appShowsHypothesisDecider, appShowsHypothesisLinks, appShowsOmittedImages, appShowsReadings, appDecidesConflicts, appOpensLinks, appReadsTitles, appShowsCoupleEvents, appShowsEdges, appShowsFactStatus, appShowsSourceReads, appShowsStoryDrafts, appTurnsExcerpts, appReadsSurnameGroups, appReadsLines, appReadsPlaceRecords, appShowsOrigin, appShowsVerify, appConfirmsTranscripts, appReadsSourcesAgain, appShowsResearchTable, appDecidesHypotheses, appReadsSourceFields, appReadsMainCitation, appReadsNameStatus, stromAppUrl } from "./stromapp.ts";
+import { appDecidesClaims, appDecidesHere, appKnowsArchive, appKnowsFamsOrder, appReadsAppRecords, appReadsHouses, appReadsHouseMore, appKnowsNoCouple, appShowsHandover, appShowsHypothesisDecider, appShowsHypothesisLinks, appShowsOmittedImages, appShowsReadings, appDecidesConflicts, appOpensLinks, appReadsTitles, appShowsCoupleEvents, appShowsEdges, appShowsFactStatus, appShowsSourceReads, appShowsStoryDrafts, appTurnsExcerpts, appReadsSurnameGroups, appReadsLineNames, appReadsLines, appReadsPlaceRecords, appShowsOrigin, appShowsVerify, appConfirmsTranscripts, appReadsSourcesAgain, appShowsResearchTable, appDecidesHypotheses, appReadsSourceFields, appReadsMainCitation, appReadsNameStatus, stromAppUrl } from "./stromapp.ts";
 import { tableMarks } from "./tablemarks.ts";
 import { handedValues } from "./handedfrom.ts";
 import { surnamesForExport } from "./surnames.ts";
-import { lineMarks } from "./lineages.ts";
+import { lineMarks, lineNames } from "./lineages.ts";
 import { LINK_SCHEME, linkScheme } from "./links.ts";
 import { refusal } from "./receive.ts";
 import { actsAsArchive } from "./state.ts";
@@ -121,6 +121,7 @@ export function gedGates(settings: Settings, version: string | undefined) {
     omitted: appShowsOmittedImages(settings, version),
     surnameGroups: appReadsSurnameGroups(settings, version),
     lines: appReadsLines(settings, version),
+    lineNames: appReadsLineNames(settings, version),
     placeRecords: appReadsPlaceRecords(settings, version),
     origins: appShowsOrigin(settings, version),
     handed: appShowsHandover(settings, version),
@@ -203,6 +204,8 @@ export function buildGed(ask: GedAsk): GedMade {
   const surnameGroups = g.surnameGroups ? surnamesForExport(tree) : undefined;
   // …and the bounds of a lineage the person set, for an app that keeps them (strom sync takes them back)
   const lines = g.lines ? lineMarks(tree) : undefined;
+  // …and the names of lineages given by hand (spec 207)
+  const lineNamed = g.lineNames ? lineNames(tree) : undefined;
   // …and the research's place records with each fact's place pointing to its record, for an app that reads them
   const placeRecords = g.placeRecords;
   // …and where each value came from (an import, the user, the research), for an app that shows it (spec 066)
@@ -232,7 +235,7 @@ export function buildGed(ask: GedAsk): GedMade {
     return sha;
   } : undefined;
   const appMedia = ask.media ? { places: treeMedia(tree.list<Input>("input"), (id) => tree.get(id)), fileOf: appMediaOf(root, shared, ask.images === "ref") } : undefined;
-  const text = exportGedcom(tree, { for: "strom", ...(imageRef ? { imageRef } : {}), ...(appMedia ? { appMedia } : {}), ...(h ? { head: h } : {}), ...(surnameGroups ? { surnameGroups } : {}), ...(lines ? { lines } : {}), ...(placeRecords ? { placeRecords } : {}), ...(origins ? { origins } : {}), ...(handed ? { handed } : {}), ...(verify ? { verify } : {}), ...(table ? { table } : {}), ...(sourceFields ? { sourceFields } : {}), ...(mainCitations ? { mainCitations } : {}), ...(nameStatus ? { nameStatus } : {}), ...(images ? { excerpts: images.of } : {}), ...(opens ? { clips: true, research: true } : {}), ...(edges ? { edges } : {}), ...(storyDrafts ? { storyDrafts } : {}), ...(coupleResi ? { coupleResi } : {}), ...(sourceReads ? { sourceReads } : {}), ...(confirms ? { confirms } : {}), ...(factStatus ? { factStatus } : {}), ...(archive ? { archive } : {}), ...(turnsExcerpts ? { turnsExcerpts } : {}), ...(noCouple ? { noCouple } : {}), ...(marriageOrder ? { marriageOrder } : {}), ...(houses ? { houses } : {}), ...(appRecords ? { appRecords } : {}), ...(titles ? { titles } : {}), ...(hypothesisLinks ? { hypothesisLinks } : {}), ...(hypothesisDecider ? { hypothesisDecider } : {}), ...(hypothesisPick ? { hypothesisPick } : {}), ...(conflictSides ? { conflictSides } : {}), ...(decideHere ? { decideHere } : {}), ...(decideClaims ? { decideClaims } : {}), ...(readings ? { readings } : {}), ...(original ? { original } : {}), ...(omitted ? { omitted: images.omitted } : {}), ...(offered.length ? { links: offered, ...(linkScheme(env) !== LINK_SCHEME ? { linkScheme: linkScheme(env) } : {}) } : {}) }).text;
+  const text = exportGedcom(tree, { for: "strom", ...(imageRef ? { imageRef } : {}), ...(appMedia ? { appMedia } : {}), ...(h ? { head: h } : {}), ...(surnameGroups ? { surnameGroups } : {}), ...(lines ? { lines } : {}), ...(lineNamed ? { lineNames: lineNamed } : {}), ...(placeRecords ? { placeRecords } : {}), ...(origins ? { origins } : {}), ...(handed ? { handed } : {}), ...(verify ? { verify } : {}), ...(table ? { table } : {}), ...(sourceFields ? { sourceFields } : {}), ...(mainCitations ? { mainCitations } : {}), ...(nameStatus ? { nameStatus } : {}), ...(images ? { excerpts: images.of } : {}), ...(opens ? { clips: true, research: true } : {}), ...(edges ? { edges } : {}), ...(storyDrafts ? { storyDrafts } : {}), ...(coupleResi ? { coupleResi } : {}), ...(sourceReads ? { sourceReads } : {}), ...(confirms ? { confirms } : {}), ...(factStatus ? { factStatus } : {}), ...(archive ? { archive } : {}), ...(turnsExcerpts ? { turnsExcerpts } : {}), ...(noCouple ? { noCouple } : {}), ...(marriageOrder ? { marriageOrder } : {}), ...(houses ? { houses } : {}), ...(appRecords ? { appRecords } : {}), ...(titles ? { titles } : {}), ...(hypothesisLinks ? { hypothesisLinks } : {}), ...(hypothesisDecider ? { hypothesisDecider } : {}), ...(hypothesisPick ? { hypothesisPick } : {}), ...(conflictSides ? { conflictSides } : {}), ...(decideHere ? { decideHere } : {}), ...(decideClaims ? { decideClaims } : {}), ...(readings ? { readings } : {}), ...(original ? { original } : {}), ...(omitted ? { omitted: images.omitted } : {}), ...(offered.length ? { links: offered, ...(linkScheme(env) !== LINK_SCHEME ? { linkScheme: linkScheme(env) } : {}) } : {}) }).text;
   // its bytes in a buffer of their own: handed to the bridge's thread without a copy
   const bytes = Buffer.from(new ArrayBuffer(Buffer.byteLength(text)));
   bytes.write(text);

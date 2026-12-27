@@ -565,6 +565,14 @@ export function changeLines(tree: Tree, ops: Op[], subject: string, lang: string
       );
       continue;
     }
+    // the name of a lineage the person gave in the Strom app (quality/lineage-names.json)
+    if (o.op === "lineage.name" || o.op === "lineage.name.undo") {
+      const said = /^\S+ names a lineage ("(?:[^"\\]|\\.)*") \(/su.exec(o.summary)?.[1];
+      const name = said && String(JSON.parse(said));
+      const person = who(o.targets[0]);
+      say(phrase(lang, o.op === "lineage.name.undo" ? "log.lineage.name.undo" : name ? "log.lineage.name" : "log.lineage.name.none", { who: person, name: name ?? "" }));
+      continue;
+    }
     // the person's choice for a branch off the lines, or an answer to a line proposed for it (quality/offline.json)
     if (o.op === "offline.set" || o.op === "offline.answer") {
       say(phrase(lang, o.op === "offline.set" ? "log.offline.set" : "log.offline.answer", { who: who(o.targets[0]) }));

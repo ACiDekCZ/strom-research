@@ -290,6 +290,11 @@ export interface ExportOptions {
    */
   lines?: Map<string, "FOUNDER" | "NOCARRY">;
   /**
+   * The Strom profile, for an app that keeps them (APP_READS_LINE_NAMES): the names of lineages given by hand
+   * (core/lineages.ts) — 1 _STROM_LINE_NAME on each person who has one, 1 _STROM_LINE_NAMES Y in the header always.
+   */
+  lineNames?: Map<string, string>;
+  /**
    * The Strom profile, for an app that reads them (APP_READS_PLACE_RECORDS): under each PLAC of a fact that belongs to
    * a place record of the research (one of its names, any accent; a street by its town) 3 _STROM_PLACE @L…@, and each
    * record something points to (a PLAC, another's _STROM_IN) as 0 @L…@ _STROM_PLACE — its names (the first today's,
@@ -667,6 +672,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
     w.line(1, "_STROM_MARRIED_LAST", "Y");
     // the file says the bounds of a lineage the person set, all of them (none: none), for an app that keeps them
     if (opts.lines) w.line(1, "_STROM_LINES", "Y");
+    if (opts.lineNames) w.line(1, "_STROM_LINE_NAMES", "Y");
     // the kinds of the app's own data the file carries (spec 168): an app that reads them merges them item by item
     // (the crops: only once the app has sent them — before that its own would all be taken off at its first read, 168 D1)
     if (appRecords) writeAppRecordsHead(w, tree, { crops: !!crops?.received });
@@ -796,6 +802,8 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
     // the person's bound of a lineage (the Strom profile, an app that keeps it)
     const line = opts.for === "strom" ? opts.lines?.get(p.id) : undefined;
     if (line) w.line(1, "_STROM_LINE", line);
+    const lineName = opts.for === "strom" ? opts.lineNames?.get(p.id) : undefined;
+    if (lineName) w.line(1, "_STROM_LINE_NAME", lineName);
     w.line(1, "REFN", p.id);
     w.line(2, "TYPE", REFN_TYPE);
     originalIdLines(p);
