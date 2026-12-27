@@ -23,7 +23,7 @@ import { webDomain } from "./metrics.ts";
 import { BEAT_MS, holdAlive, lastSign, readHold } from "./holds.ts";
 import { Settings } from "./config.ts";
 import { VERSION } from "./tree.ts";
-import { allows, archiveLevel, connectorLevels, type ArchiveLevel } from "./terms.ts";
+import { allows, archiveLevel, connectorLevels, wayOf, type ArchiveLevel } from "./terms.ts";
 import { listConnectors, type Connector, type ConnectorManifest } from "./connector.ts";
 import { clock, hostAllowed } from "./net.ts";
 import { taskRecordsets } from "./frontier.ts";
@@ -131,13 +131,14 @@ function taskHoldMs(env: Env): number {
 
 /**
  * An archive's level that makes its site restricted (spec 127 K2.1): its terms want a person's pace or a person's
- * browser (allows(…).human, browserOnly), or the person gave a permission "slowly" or "through the browser". An archive
+ * browser (allows(…).human, browserOnly), or it is taken slowly or through the browser by the person's permission or strom's default way. An archive
  * closed to tools (forbidden, refused) takes no request at all: nothing to hold.
  */
-export function restrictedLevel(a: Pick<ArchiveLevel, "level" | "permission" | "browserOnly" | "refused">): boolean {
+export function restrictedLevel(a: Pick<ArchiveLevel, "level" | "permission" | "auto" | "browserOnly" | "refused">): boolean {
   if (a.level === "forbidden" || a.refused) return false;
   if (a.browserOnly) return true;
-  if (a.permission === "slow" || a.permission === "browser") return true;
+  const way = wayOf(a);
+  if (way === "slow" || way === "browser") return true;
   const direct = allows(a, "images", "direct");
   const browser = allows(a, "images", "browser");
   return (direct.ok && direct.human) || (browser.ok && browser.human);

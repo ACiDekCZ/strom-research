@@ -41,6 +41,7 @@ async function updatedFrom(w: World, version = "1.13.0"): Promise<void> {
 test("a connector that worked before keeps working after the person's yes: a restricted archive asks once, then the same fetch gets the same images at a person's pace — connector.json untouched", opts, async () => {
   const w = new World();
   await w.withTree();
+  w.asks();
   const a = await archive();
   try {
     const dir = await fakeConnector(w, "zkusebni", a.base, { automation: "allowed", terms: `${a.base}/terms`, termsSummary: "The owner decided the images may be saved only by a browser's own means.", pace: { minIntervalMs: 5000, perHour: 120 } }, { confirm: false });
@@ -115,6 +116,7 @@ test("a connector that worked before keeps working after the person's yes: a res
 test("only the person decides: an agent gives no permission, no milder level, no faster pace — a window asks the person, Esc or no answer decides nothing", opts, async () => {
   const w = new World();
   await w.withTree();
+  w.asks();
   const a = await archive();
   try {
     await fakeConnector(w, "zkusebni", a.base, { automation: "restricted", terms: `${a.base}/terms`, termsSummary: "single images only" });
@@ -171,6 +173,7 @@ test("only the person decides: an agent gives no permission, no milder level, no
 test("a new connector's allowed waits for the person at its first image; the catalogue goes on; a tree's archive of unknown terms asks nothing; a milder reading later is kept as before until accepted", opts, async () => {
   const w = new World();
   await w.withTree();
+  w.asks();
   const a = await archive();
   try {
     const dir = await fakeConnector(w, "novy", a.base, { automation: "allowed" }, { confirm: false });
@@ -359,6 +362,7 @@ test("levels: one order, unknown as restricted; what each activity may do; a con
 test("the window: two or three sentences — the terms with their address, the way at the pace in force, where to change it; Enter the recommended way; later shown again after a day; never in a run", opts, async () => {
   const w = new World();
   await w.withTree();
+  w.asks();
   const a = await archive();
   try {
     await fakeConnector(w, "zkusebni", a.base, { automation: "allowed" });

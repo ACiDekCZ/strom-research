@@ -42,7 +42,7 @@ import { taskRecordsets } from "../core/frontier.ts";
 import { reviewItems } from "../core/review.ts";
 import { byHandOnly, listConnectors, missingConsents, readyConnectors, routeOf, type Connector } from "../core/connector.ts";
 import { clock, clockUp, hostAllowed, hostState, leftAloneFor, REFUSED_FOREVER } from "../core/net.ts";
-import { archiveLevel, browserPace, type PendingQuestion } from "../core/terms.ts";
+import { archiveLevel, archivesMode, autoReason, browserPace, wayOf, type PendingQuestion } from "../core/terms.ts";
 import type { Env } from "../core/paths.ts";
 import { onHost, permissionQuestions, setHosts } from "../core/archivewait.ts";
 import { runs, runsArg, shellArg } from "../cli/format.ts";
@@ -882,13 +882,13 @@ function asideBookLine(b: RecordSet, aside: AsideFile[]): string {
 }
 
 /** How many images of a record set are registered, how to look at them, and how the others come. */
-function imagesLines(tree: Tree, b: RecordSet, route: BookRoute | undefined, shape: boolean, finder?: Finder, noSharper = false, waiting?: string, handOnly = false, saveAgain?: string): string[] {
+function imagesLines(tree: Tree, b: RecordSet, route: BookRoute | undefined, shape: boolean, finder?: Finder, noSharper = false, waiting?: string, handOnly = false, saveAgain?: string, wayHand = false): string[] {
   // each image once: its parts and other copies are the same image
   const nums = imagesIndex(tree).sets.get(b.id)?.images ?? [];
   const repo = b.repository ? tree.get<Repository>(b.repository) : undefined;
   // an archive only a person's browser reaches (strom's list of archives, its robots.txt) without the person's
   // permission "through the browser", or one whose images the person keeps by hand: by hand, never a connector built
-  const byHand = handOnly || repo?.automation === "forbidden" || repo?.automation === "manual";
+  const byHand = handOnly || wayHand || repo?.automation === "forbidden" || repo?.automation === "manual";
   // the connector and its book, in the form strom fetch takes them; the whole command once in a brief
   const fetch = route
     ? `    fetch: ${route.connector} ${route.book ?? `<book: its ID on the portal — strom fetch ${route.connector} --find "<place>" lists them>`}${shape ? ` — strom fetch ${route.connector} ${route.book ?? "<book>"} --images <from-to> --recordset ${b.id}` : ""}${
@@ -898,6 +898,8 @@ function imagesLines(tree: Tree, b: RecordSet, route: BookRoute | undefined, sha
   if (nums.length === 0) {
     // the person's decision about its archive waits: no fetch, nothing that would ask again
     if (waiting) return [`    no images here yet — ${waiting}`];
+    if (wayHand && !handOnly)
+      return [`    no images here yet — the user saves them by hand (this archive's images come that way; its catalogue ${route ? `through strom fetch ${route.connector} --find, --list` : "on its own site"}): ${byHandAsk(b, true)} — saved into the inbox folder strom makes, they bring the task back by themselves; take the next task meanwhile`];
     if (route) return [`    no images here yet — the connector fetches the ones you need`, fetch!];
     if (finder && !byHand) return [`    no images here yet — ${finderText(finder, b)}${finder.why === "consent" ? "" : `: ${byHandAsk(b, true)}, then take the next task`}`];
     // only a person's browser reaches it: never a connector to build, the images by hand with their numbers
@@ -925,7 +927,7 @@ function imagesLines(tree: Tree, b: RecordSet, route: BookRoute | undefined, sha
       : "",
     // the others: through the connector, else as the archive allows (the person's decision waiting: not fetched)
     (waiting ? `    more: ${waiting}` : undefined) ??
-      fetch ??
+      (wayHand ? undefined : fetch) ??
       (byHand
         ? `    more: by the user's hand — ${byHandAsk(b, false)}`
         : finder
@@ -1059,6 +1061,24 @@ function imagesByHand(tree: Tree, b: RecordSet, repo: Repository | undefined, sh
 }
 
 /**
+ * An archive automation may read but whose images come by the person's hand: the person said so, or strom's default way
+ * there is by hand (the setting, terms that want the archive's own consent, AI tools kept off by name) — no connector
+ * is fetched from or built for its images.
+ */
+function wayByHand(tree: Tree, b: RecordSet, repo: Repository | undefined, shared: string | undefined, installed: (url: string) => Connector[]): boolean {
+  const url = [b.url, repo?.url].find((x) => !!x && URL.canParse(x));
+  if (!url) return false;
+  try {
+    const net = shared ? path.join(shared, "net") : undefined;
+    const c = installed(url)[0];
+    const a = archiveLevel(tree.env, { ...(c ? { connector: c } : {}), url, tree, readOnly: true, ...(net ? { net } : {}) });
+    return a.level !== "allowed" && a.level !== "forbidden" && wayOf(a) === "manual";
+  } catch {
+    return false;
+  }
+}
+
+/**
  * An archive only a person's browser goes to: what the session's agent's own browser may do there (spec 048 K5.1) —
  * Claude Code with Claude in Chrome page by page with the person's permission (Codex's browser too, its hooks confirmed
  * in Codex for this tree), any other agent never (nor any computer use): the person saves the images by hand, and is
@@ -1094,19 +1114,25 @@ function archiveLine(tree: Tree, b: RecordSet, repo: Repository | undefined, sha
     parts.push(
       a.permission
         ? `the person's permission: ${a.permission === "slow" ? "images slowly" : a.permission === "browser" ? "through the browser" : "by hand only"}`
-        : ((q) =>
+        : a.auto
+          ? a.auto.way === "manual"
+            ? `strom's default way there: images by hand (${autoReason(a.auto.why)}) — nobody is asked; only the person decides otherwise (strom allow archive ${a.host})`
+            : `strom's default way there, the person decided nothing and is not asked: images ${a.auto.way === "slow" ? "slowly" : "through your browser"}`
+          : ((q) =>
             q
               ? `the person's decision on its images waits since ${q.at.slice(0, 10)}`
               : // an archive only a person's browser goes to: no fetch there at all, so none asks — the way is the person's
                 a.browserOnly
                 ? `no decision of the person's yet: its images through your browser only once they allow it (strom allow archive ${a.host} --way browser — the person's, never yours), else the person saves them by hand`
-                : "no decision of the person's yet: a fetch of its images asks them once, and the question then waits — never fetch there again until they decide")(qs.find((x) => onHost(a.host, x.host!))),
+                : archivesMode(tree.env) !== "ask"
+                  ? "nobody is asked: its images by strom fetch with its connector, slowly"
+                  : "no decision of the person's yet: a fetch of its images asks them once, and the question then waits — never fetch there again until they decide")(qs.find((x) => onHost(a.host, x.host!))),
     );
   else if (a.permission === "manual") parts.push("the person: images by hand only");
   // a restricted archive's images allowed slowly: sparing (the method's "Fetch only what you read"); through the agent's
   // browser: the images the task needs, a range of them too, at a person's pace strom keeps (Milan, 29 November 2026)
-  if ((a.level === "restricted" || a.level === "unknown") && a.permission === "slow" && !a.browserOnly) parts.push("fetch sparingly: an index by halving, a page to its image by 1–2 images, an entry ±1");
-  else if ((a.level === "restricted" || a.level === "unknown") && a.permission === "browser") parts.push(browserImagesLine(tree.env));
+  if ((a.level === "restricted" || a.level === "unknown") && wayOf(a) === "slow" && !a.browserOnly) parts.push("fetch sparingly: an index by halving, a page to its image by 1–2 images, an entry ±1");
+  else if ((a.level === "restricted" || a.level === "unknown") && wayOf(a) === "browser") parts.push(browserImagesLine(tree.env));
   if (a.refused) parts.push(`${a.refused.host} refused strom's client — left alone ${a.refused.until && a.refused.until < REFUSED_FOREVER ? `until ${clock(a.refused.until)}` : "until the person lifts it"}; not through your web tools or a browser either`);
   else if (net) {
     try {
@@ -1203,7 +1229,7 @@ export function browserRules(sites: readonly string[], alone: boolean, task?: st
     `- Tabs: ${BROWSER_TABS}`,
     "- Use it without asking where a connector (strom fetch), WebFetch and WebSearch lead nowhere — never where they led nowhere because the site refused strom (401/403/429) or its terms forbid or restrict automation; images only through strom fetch.",
     "- As gently as strom fetch: the site's terms and robots.txt, its pace and hourly cap (strom connector show; else a page at a time, 2 s apart at least), only the pages the task needs, nothing ahead. A site that forbids automated access: never through the browser, never a way round.",
-    `- A site that forbids automation, refused strom, or restricts it without the person's permission "through the browser" (strom net web --check <url> --browser says it): no connector, no browser — another way to the same records (another archive or fonds of the jurisdiction, the parish, an index, secondary sources), the search recorded (strom search add … --result inconclusive --note "<host>: …"); only if the source stays necessary: strom task wait ${task ?? "T…"} --check <url> --on "<what the person checks there>"${alone ? ", then close the session" : ""}.`,
+    `- A site that forbids automation, refused strom, or restricts it where the browser is not its way — the person's or strom's default (strom net web --check <url> --browser says it): no connector, no browser — another way to the same records (another archive or fonds of the jurisdiction, the parish, an index, secondary sources), the search recorded (strom search add … --result inconclusive --note "<host>: …"); only if the source stays necessary: strom task wait ${task ?? "T…"} --check <url> --on "<what the person checks there>"${alone ? ", then close the session" : ""}.`,
     ...(alone
       ? [
           `- Nobody answers in a run: no AskUserQuestion, no switch_browser. Several browsers connected, none selected: list_connected_browsers, then select_browser — ${pick}onThisComputer, else isLocal.`,
@@ -1718,7 +1744,7 @@ export function buildBrief(
             task && !located.guessed && needsBooks(task) ? `    ${sameBookLine(tree, task, b.id) ?? ""}`.trimEnd() : "",
             b.layout ? `    layout: ${b.layout}` : "",
             calibrationLine(b) ? `    ${calibrationLine(b)}` : "",
-            ...imagesLines(tree, b, routes.get(b.id), b.id === shapeFor, finders.get(b.id), !!(tuning && bookTuned(tuning.state, tuning.key, b.id, tuning.since).noSharper), waitsFor(b), hand, saveAgainFor(b)),
+            ...imagesLines(tree, b, routes.get(b.id), b.id === shapeFor, finders.get(b.id), !!(tuning && bookTuned(tuning.state, tuning.key, b.id, tuning.since).noSharper), waitsFor(b), hand, saveAgainFor(b), wayByHand(tree, b, repo, opts.shared, installed)),
             asideBookLine(b, aside),
             ...tunedBookLines(tuning, b, routes.get(b.id), opts.shared),
           ].filter(Boolean).join("\n");

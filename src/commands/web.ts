@@ -189,7 +189,7 @@ function checkUrl(ctx: Context, url: string, browser = false) {
   return {
     text: lines(
       `${u.href}: ${answer}`,
-      a ? `  archive ${a.host}: ${a.level}${a.from.length ? ` (${a.from.join(", ")})` : ""}${a.permission ? ` · the person's permission: ${a.permission}` : ""}${a.refused ? " · refused strom's client" : ""}${a.browserOnly ? " · only through a person's browser" : ""}` : undefined,
+      a ? `  archive ${a.host}: ${a.level}${a.from.length ? ` (${a.from.join(", ")})` : ""}${a.permission ? ` · the person's permission: ${a.permission}` : a.auto ? ` · strom's default way (nobody decided): ${a.auto.way}` : ""}${a.refused ? " · refused strom's client" : ""}${a.browserOnly ? " · only through a person's browser" : ""}` : undefined,
       g.robots ? `  robots.txt: ${g.robots.line} (${g.robots.path})` : undefined,
       `  ${why}`,
       // its own search, as strom's list gives it: fetched as given, never guessed
@@ -203,7 +203,7 @@ function checkUrl(ctx: Context, url: string, browser = false) {
       ...(g.human ? { human: true } : {}),
       answer: !g.allow ? "refused" : g.blocked ? "wait" : "ok",
       ...(g.why ? { why: g.why } : {}),
-      ...(a ? { level: a.level, from: a.from, ...(a.permission ? { permission: a.permission } : {}), ...(a.refused ? { refused: a.refused } : {}), ...(a.browserOnly ? { browserOnly: a.browserOnly } : {}) } : {}),
+      ...(a ? { level: a.level, from: a.from, ...(a.permission ? { permission: a.permission } : a.auto ? { default: a.auto } : {}), ...(a.refused ? { refused: a.refused } : {}), ...(a.browserOnly ? { browserOnly: a.browserOnly } : {}) } : {}),
       ...(g.robots ? { robots: g.robots } : {}),
       ...(g.blocked ? { blocked: { until: new Date(g.blocked.until).toISOString(), ...(g.blocked.reason ? { reason: g.blocked.reason } : {}) } } : {}),
       ...(g.termsToday !== undefined ? { termsToday: g.termsToday } : {}),

@@ -25,6 +25,7 @@ const APP = "https://beta.stromapp.info";
 /** A research with one book of an archive only a person's browser goes to, and a task waiting for two of its images. */
 async function waiting(w: World): Promise<string> {
   const tree = await w.withTree("Lhotákovi");
+  w.asks();
   await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
   await w.ok(["recordset", "add", "Lhota N 1784–1820", "--kinds", "baptism", "--places", "Lhota", "--years", "1784-1820", "--access", "online-free", "--url", BOOK]); // B1
   await w.ok(["task", "add", "Křest Jan", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1

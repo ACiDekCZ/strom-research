@@ -111,7 +111,7 @@ conclusion so the next researcher can follow it.
 - **Fetch only what you read**, as the archive allows (the brief's `archive`
   line). An image known exactly from another source (an online reference, a
   published edition): start with it. An archive that restricts automation (its
-  images slowly or through the browser, by the person's permission): sparing
+  images slowly or through the browser, never faster): sparing
   and targeted — an index searched by halving (its middle image first, then the
   half the name falls in; never batches from one end), only the images of the
   name's letter fetched; a page number from the index turned into an image

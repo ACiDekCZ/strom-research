@@ -48,6 +48,13 @@ export interface KnownTerms {
   scope?: string;
   /** The site's own search, an address the agent's web tools fetch as given ({q} the words, {from} {to} the years, {pid} an item found). */
   search?: KnownSearch[];
+  /**
+   * strom takes nothing of it by default: its images by the person's hand, until the person decides otherwise for it
+   * (core/terms.ts autoWay). consent — its terms want the archive's own consent before any use; ai — it names AI tools
+   * it does not let in. `says`: the words it rests on, as the entry quotes them. Not a level: the person's permission
+   * opens it as before, and a strom that does not know the field asks.
+   */
+  byDefault?: { way: "manual"; why: "consent" | "ai"; says: string };
   /** What its robots.txt said when it was checked. */
   robots?: string;
   /**

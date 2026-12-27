@@ -25,6 +25,13 @@
 //   forbidden   no automated request at all
 //   unknown     (the terms not found, or the connector not confirmed) as restricted
 //
+// Where the person decided nothing for a restricted (or unknown) archive, strom takes its default way without a
+// question (`auto`, autoWay): slowly through strom, else through the agent's browser, else by hand — the first one the
+// archive and the connector let. By hand at once where the terms want the archive's own consent first or its robots.txt
+// names AI tools. Never written as the person's permission nor said as one: computed each time, so an older strom beside
+// this one asks as before. The person's setting archive.way (auto, ask, manual) says how: ask — a question for each
+// archive, as before; manual — nothing by default. Their decision for an archive always goes first.
+//
 // The person's permissions, the latch and the floor are kept in the user's settings folder (archives.json, beside
 // consents.json — a file of its own: an older strom rewrites consents.json with what it knows and would lose them),
 // keyed by the connector's own hosts, never wider. An agent may make an archive stricter; making it milder, giving
@@ -38,15 +45,17 @@ import { spawnSync } from "node:child_process";
 import { configDir, type Env } from "./paths.ts";
 import { readJsonIfExists, writeJson } from "./json.ts";
 import { acquireLock } from "./lock.ts";
-import { bare, loopbackGuard, openByTerms, readPack, shippedTerms, strictestEntry, within, type KnownTerms, type WholeBook } from "./knownterms.ts";
+import { bare, knownDisallow, loopbackGuard, openByTerms, readPack, shippedTerms, strictestEntry, within, type KnownTerms, type WholeBook } from "./knownterms.ts";
 import { webDomain } from "./metrics.ts";
 import { BROWSER_JITTER, BROWSER_PACE, HUMAN_PACE, MIN_INTERVAL_MS, readHostState, REFUSED_FOREVER, robotsAll, robotsNamesAi, type NetVerdict, type Pace, type RefusedKind, type ServicePace } from "./net.ts";
-import { loadUserConfig, Settings } from "./config.ts";
+import { ARCHIVE_WAYS, loadUserConfig, Settings, type ArchiveWaySetting } from "./config.ts";
 import { installation, type Installation } from "./self.ts";
 import { settingsTrust } from "./trust.ts";
 import type { ConnectorManifest } from "./connector.ts";
 import type { RecordSet, Repository } from "./model.ts";
 import type { Tree } from "./tree.ts";
+import { browserState } from "./browserhelp.ts";
+import { detectAgent } from "./which.ts";
 
 /** The levels, from the most strom does by itself to the least. */
 export const LEVELS = ["allowed", "restricted", "manual", "forbidden"] as const;
@@ -350,8 +359,13 @@ export function updateArchives(env: Env, change: (s: ArchivesStore) => void): bo
  * know (a list grown since covers more) — none left, no question.
  */
 export function pendingQuestions(env: Env): PendingQuestion[] {
+  const store = loadArchives(env);
+  // a question of an archive's images left from a strom that asked, or from the setting "ask": the default way needs none
+  // (the file keeps it: a strom beside this one reads it as before)
+  const asks = !store.pending.some((q) => q.kind === "permission") || archivesMode(env) === "ask";
   return oneArchive(
-    loadArchives(env).pending.flatMap((q) => {
+    store.pending.flatMap((q) => {
+      if (q.kind === "permission" && !asks && q.host && !store.archives[q.host]?.way) return [];
       if (q.kind !== "takeover" || !q.hosts) return [q];
       const left = (q.connectors ?? []).filter((n) => !q.hosts?.[n] || !coveredByTerms(env, q.hosts[n]!));
       return left.length ? [{ ...q, connectors: left }] : [];
@@ -443,7 +457,7 @@ function putPending(s: ArchivesStore, q: PendingQuestion): void {
 
 export interface ConnectorLike {
   name: string;
-  manifest: Pick<ConnectorManifest, "hosts" | "policy" | "browser" | "title">;
+  manifest: Pick<ConnectorManifest, "hosts" | "policy" | "browser" | "title"> & Partial<Pick<ConnectorManifest, "can" | "routes">>;
 }
 
 /** A connector's own reading: policy.automation, at least restricted behind a bot check (browser.pages). */
@@ -504,6 +518,35 @@ function takeOverInto(env: Env, s: ArchivesStore, connectors: ConnectorLike[], f
 /** What decides an archive's level, for the person and the agent to read. */
 export type LevelSource = "connector" | "new connector" | "kept" | "pages" | "terms" | "tree" | "floor" | "robots" | "refused";
 
+/**
+ * Why the default way is what it is: default — the first the archive and the connector let; setting — archive.way
+ * manual; consent — its terms want the archive's own consent first; ai — it names AI tools it does not let in;
+ * no-browser — only a browser goes there and the agent has none strom keeps; closed — every way is closed to tools.
+ */
+export type AutoWhy = "default" | "setting" | "consent" | "ai" | "no-browser" | "closed";
+export interface AutoWay {
+  way: Way;
+  why: AutoWhy;
+}
+
+/** Why strom's default way for an archive is by hand, in words for the agent. */
+export function autoReason(why: AutoWhy): string {
+  return why === "setting"
+    ? "the setting archive.way: by hand only"
+    : why === "consent"
+      ? "its terms want the archive's own consent first"
+      : why === "ai"
+        ? "it keeps AI tools off by name"
+        : why === "no-browser"
+          ? "only a browser goes there, and strom keeps none for this agent here"
+          : "every other way there is closed to tools";
+}
+
+/** The way an archive's images go: the person's decision, else strom's default. */
+export function wayOf(a: Pick<ArchiveLevel, "permission" | "auto">): Way | undefined {
+  return a.permission ?? a.auto?.way;
+}
+
 export interface ArchiveLevel {
   /** The host the level is kept for: the connector's own host (bare), else the address's. */
   host: string;
@@ -512,6 +555,8 @@ export interface ArchiveLevel {
   from: LevelSource[];
   /** The person's permission for the images, if any. */
   permission?: Way;
+  /** The way strom takes its images where the person decided nothing (never their permission, never written). */
+  auto?: AutoWay;
   /**
    * The level rests on terms nobody has read yet: a connector that found none (or one the person has not confirmed),
    * and the floor strom kept of that same reading — restricted as a floor, still not terms that restrict.
@@ -724,6 +769,7 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
   const level = strictest(live, floor, browserOnly ? "restricted" : undefined, refused ? "forbidden" : undefined);
   // the person's permission: from settings verified as theirs; their "by hand" from every place (stricter is anybody's)
   const permission: Way | undefined = rec.way === "manual" || other.way === "manual" ? "manual" : trust.verified ? rec.way : undefined;
+  const auto = permission || refused || rank(level) !== rank("restricted") ? undefined : autoWay(env, input, { host, browserOnly: !!browserOnly, namesAi: !!net?.robotsAi });
   const by = [...new Set(from.filter((f) => rank(f.level) === rank(level) && (rank(level) > 0 || f.level === "allowed")).map((f) => f.by))];
   // the floor kept of this connector's own reading (not one it read restricted once), of no other place
   const floorOfIt = !!c && rec.floorBy === "strom" && rec.floorConnector === c.name && rec.seen?.[c.name]?.level !== "restricted" && !other.floor;
@@ -760,6 +806,7 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
     from: by,
     ...(termsUnknown ? { termsUnknown: true as const } : {}),
     ...(permission ? { permission } : {}),
+    ...(auto ? { auto } : {}),
     ...(!trust.verified ? { unverified: trust.why ?? "the settings are not verified as the person's" } : {}),
     // through a record set the archive is not the site's: never named by it (K051)
     title: known?.name ?? (t && !t.recordset ? t.repo.name : undefined) ?? c?.manifest.title ?? host,
@@ -784,13 +831,14 @@ function mergeNet(all: ReturnType<typeof netOf>[]): ReturnType<typeof netOf> {
     if (!out.robots && n.robots) {
       out.robots = n.robots;
       out.robotsNamesAi = n.robotsNamesAi;
+      out.robotsAi = n.robotsAi;
     }
   }
   return out;
 }
 
 /** What the limiter's state says of hosts (the first that says it): a refusal of the client, robots.txt, one unreadable. */
-function netOf(dir: string, hosts: string[]): { client?: { host: string; until: number }; robotsAll?: string; robots?: ArchiveLevel["robots"]; robotsNamesAi?: boolean; unreadable: boolean } {
+function netOf(dir: string, hosts: string[]): { client?: { host: string; until: number }; robotsAll?: string; robots?: ArchiveLevel["robots"]; robotsNamesAi?: boolean; robotsAi?: boolean; unreadable: boolean } {
   const out: ReturnType<typeof netOf> = { unreadable: false };
   for (const h of [...new Set(hosts.filter(Boolean))]) {
     let read: ReturnType<typeof readHostState>;
@@ -807,9 +855,47 @@ function netOf(dir: string, hosts: string[]): { client?: { host: string; until: 
       out.robots = { at: s.robots.at, status: s.robots.status, disallow: [...new Set(s.robots.groups.flatMap((g) => g.disallow))] };
       out.robotsAll = robotsAll(s.robots);
       out.robotsNamesAi = !!robotsNamesAi(s.robots);
+      // an AI tool named for sure (one read before strom looked for them: not known)
+      out.robotsAi = !!s.robots.ai?.length;
     }
   }
   return out;
+}
+
+/**
+ * How strom goes to an archive the person decided nothing for (archive.way): the strictest of these settings and the
+ * person's own folder's. Settings not verified as the person's give no default way: asked, as before.
+ */
+export function archivesMode(env: Env): ArchiveWaySetting {
+  const trust = settingsTrust(env);
+  const said = [loadUserConfig(env).archiveWay, trust.restrictionsFrom ? loadUserConfig({ STROM_CONFIG_DIR: trust.restrictionsFrom }).archiveWay : undefined, trust.verified ? undefined : "ask"];
+  return ARCHIVE_WAYS[Math.max(0, ...said.map((w) => ARCHIVE_WAYS.indexOf(w as ArchiveWaySetting)))]!;
+}
+
+/**
+ * The default way of a restricted archive's images where the person decided nothing — undefined: strom asks (the
+ * setting), or nothing here takes images there (no connector, an archive any browser may read).
+ */
+function autoWay(env: Env, input: LevelInput, o: { host: string; browserOnly: boolean; namesAi: boolean }): AutoWay | undefined {
+  const mode = archivesMode(env);
+  if (mode === "ask") return undefined;
+  if (mode === "manual") return { way: "manual", why: "setting" };
+  const byList = knownTerms(env).find((k) => k.byDefault?.way === "manual" && within(o.host, k.host));
+  if (byList) return { way: "manual", why: byList.byDefault!.why };
+  if (o.namesAi) return { way: "manual", why: "ai" };
+  const c = input.connector;
+  const m = c?.manifest;
+  const takes = !!m && (m.can === undefined || m.can.some((x) => x === "fetch" || x === "part" || x === "locate"));
+  if (!o.browserOnly && !takes) return undefined;
+  const routes: readonly string[] = m?.routes?.length ? m.routes : ["direct"];
+  // the route the person switched the connector to holds; nothing straight where only a browser goes
+  const switched = c ? loadUserConfig(env).connectorRoutes?.[c.name]?.via : undefined;
+  if (takes && !o.browserOnly && !m!.browser?.pages && routes.includes("direct") && !(switched === "browser" && routes.includes("browser"))) return { way: "slow", why: "default" };
+  if (!o.browserOnly && !routes.includes("browser")) return { way: "manual", why: "closed" };
+  if (knownDisallow(o.host).includes("/")) return { way: "manual", why: "closed" };
+  const tree = input.tree as Partial<Tree> | undefined;
+  const agent = detectAgent(env) ?? new Settings(env, {}).agent(tree?.config).value;
+  return browserState(env, agent, tree?.root).state === "ready" ? { way: "browser", why: "default" } : { way: "manual", why: "no-browser" };
 }
 
 /**
@@ -881,8 +967,9 @@ export type Allowed = { ok: true; human: boolean } | { ok: false; why: "forbidde
  *   catalogue  find and list (every request of a connector behind a bot check goes through the user's browser:
  *              `pages`, which needs the permission "through the browser" on a restricted archive)
  *   images     fetch, part, locate — by the route the connector takes
+ * On a restricted archive by the person's permission, else by strom's default way (`auto`) — both at a person's pace.
  */
-export function allows(a: Pick<ArchiveLevel, "level" | "permission" | "browserOnly">, activity: "catalogue" | "images" | "pages", route: Route = "direct"): Allowed {
+export function allows(a: Pick<ArchiveLevel, "level" | "permission" | "browserOnly" | "auto">, activity: "catalogue" | "images" | "pages", route: Route = "direct"): Allowed {
   if (a.level === "forbidden") return { ok: false, why: "forbidden" };
   // by hand only (its terms, or the person's word) where only a person's browser goes: nothing automated at all — the
   // catalogue neither, the agent's browser neither; never a permission asked that could not help
@@ -895,7 +982,10 @@ export function allows(a: Pick<ArchiveLevel, "level" | "permission" | "browserOn
   if (a.permission === "manual") return { ok: false, why: "manual" };
   if (a.level === "allowed") return { ok: true, human: false };
   const needs = activity === "pages" || route === "browser" ? "browser" : "slow";
-  return a.permission === needs ? { ok: true, human: activity !== "pages" } : { ok: false, why: "permission", needs };
+  // the person's decision, else strom's default way; by hand by default: as their "by hand"
+  const way = wayOf(a);
+  if (way === "manual") return { ok: false, why: "manual" };
+  return way === needs ? { ok: true, human: activity !== "pages" } : { ok: false, why: "permission", needs };
 }
 
 /** May a connector's images come through the user's browser here, as the archive's level and the person's word go? */

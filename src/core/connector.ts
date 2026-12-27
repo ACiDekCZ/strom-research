@@ -896,6 +896,8 @@ export interface RunOptions {
   paceFor?: (host: string) => { pace: ServicePace; human: Pace } | undefined;
   /** The person's permission for a host's archive (images slowly): paths its robots.txt keeps tools off go at this pace. */
   robotsPermitFor?: (host: string) => Pace | undefined;
+  /** A host strom goes to by its default way (nobody decided for it): kept back where its robots.txt names AI tools. */
+  refuseNamedAiFor?: (host: string) => boolean;
   /** What strom read and decided of a host (its robots.txt, a refusal): kept beside the person's settings (core/terms.ts). */
   onVerdict?: (v: NetVerdict) => void;
   /** strom fetch --background: its requests wait while a fetch in the foreground asks the same host (onYield told). */
@@ -1191,6 +1193,7 @@ async function runOnce(c: Connector, request: ConnectorRequest, opts: RunOptions
           pace: paced?.pace ?? c.manifest.policy.pace ?? {},
           ...(paced ? { human: paced.human } : {}),
           ...(permit ? { robotsPermit: permit } : {}),
+          ...(opts.refuseNamedAiFor?.(reqHost) ? { refuseNamedAi: true } : {}),
           robots: true,
           termsOpen: (h) => termsOpen(opts.env, h),
           run: asked,

@@ -229,6 +229,13 @@ export class World {
     return r;
   }
 
+  /** The person set strom to ask for every archive that restricts automation (archive.way ask) — not its default way. */
+  asks(): void {
+    const file = path.join(this.env.STROM_CONFIG_DIR!, "config.json");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ ...(fs.existsSync(file) ? readJsonFile(file) : {}), archiveWay: "ask" }, null, 2) + "\n");
+  }
+
   /** Home set up and one tree created; cwd inside the tree. (What it makes of a world as it began: ready.) */
   async withTree(name = "Novákovi"): Promise<string> {
     await this.ready(`tree ${name}`, async () => {

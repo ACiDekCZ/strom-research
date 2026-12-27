@@ -28,6 +28,7 @@ async function asked(): Promise<World> {
   const w = new World();
   await w.ready("asked", async () => {
     await w.withTree();
+    w.asks();
     await fakeConnector(w, "zkusebni", "", { automation: "restricted", terms: "https://archive.example.org/terms", termsSummary: "Snímky jen jednotlivě, standardními prostředky prohlížeče." });
     await w.ok(["recordset", "add", "Týnec N 1784–1820", "--url", "https://archive.example.org/book/5359"]); // B0001
     await w.ok(["recordset", "add", "Týnec O 1784–1820", "--url", "https://archive.example.org/book/5360"]); // B0002
@@ -150,6 +151,7 @@ test("a decision forgotten brings back no old question: nothing waits above the 
 test("a downloader behind a bot check (browser.pages): the question kept and the hint offer the ways the menu and the bridge do — never slowly", opts, async () => {
   const w = new World();
   await w.withTree();
+  w.asks();
   try {
     const dir = await fakeConnector(w, "kontrola", "", { automation: "restricted", terms: "https://archive.example.org/terms" });
     const file = path.join(dir, "connector.json");
@@ -261,6 +263,7 @@ test("an archive shows none of it: no item, no count, no line, nothing in /statu
 test("the connectors taken over from an older strom: one item, confirmed all at once or gone through one by one (stricter kept); a milder reading later kept as it is, not asked again", opts, async () => {
   const w = new World();
   await w.withTree();
+  w.asks();
   try {
     await fakeConnector(w, "prvni", "", { automation: "allowed", terms: "https://archive.example.org/terms", termsSummary: "Downloads allowed." }, { confirm: false });
     const druhy = await fakeConnector(w, "druhy", "", { automation: "allowed" }, { confirm: false });
@@ -383,6 +386,7 @@ test("Settings → Archives switches the way: the tasks waiting for the archive 
 test("an archive that allows strom its images: only stricter in the settings (by hand), and ask again puts it back — a connector taken over too", opts, async () => {
   const w = new World();
   await w.withTree();
+  w.asks();
   try {
     await fakeConnector(w, "prevzaty", "", { automation: "allowed" }, { confirm: false });
     const config = path.join(w.env.STROM_CONFIG_DIR!, "config.json");
@@ -433,6 +437,7 @@ async function firstArchive(w: World, then: string[] = ["0"]): Promise<string> {
 test("Settings → Archives: raising an archive's level is said only where it would open a way — a downloader that gives no images, the images by hand into the task's folder", opts, async () => {
   const w = new World();
   await w.withTree();
+  w.asks();
   try {
     // its terms allow images by hand only and its downloader only finds and lists: the images go by hand, nothing to raise
     await downloader(w, { automation: "manual" }, { can: ["find", "list"] });
@@ -465,13 +470,14 @@ test("Settings → Archives: raising an archive's level is said only where it wo
 test("Settings → Archives: an archive of several hosts on one line, its state said once where the hosts agree, decided for all of them; no hourly cap said in words, never ∞", opts, async () => {
   const w = new World();
   await w.withTree();
+  w.asks();
   try {
     await downloader(w, { automation: "restricted" }, { hosts: ["archive.example.org", "img.example.org"] });
     const look = await menu(w, ["8", "4", "0", "0", "0"]);
     assert.match(look.out, /• Testovací archiv — snímky přímo, strom hlídá tempo; podmínky automatické stahování omezují – snímky jen se svolením\n/u, "said once, no host before it");
     const key = /\[(\d+)\] {2}Svolení ke stahování z archivů/.exec(look.out)?.[1];
     const one = await menu(w, ["8", "4", key!, "1", "1", "0", "0", "0", "0"]);
-    assert.match(one.out, /\n {2}\[1\] {2}Testovací archiv {2,}podmínky automatické stahování omezují – snímky jen se svolením {2}archive\.example\.org, img\.example\.org\n\n {2}\[0\] /u, "one line for the archive");
+    assert.match(one.out, /\n {2}\[1\] {2}Testovací archiv {2,}podmínky automatické stahování omezují – snímky jen se svolením {2}archive\.example\.org, img\.example\.org\n {2}\[9\] {2}Archivy bez rozhodnutí {2,}vždy se zeptat\n\n {2}\[0\] /u, "one line for the archive");
     assert.match(one.out, /Stahování snímků z archivu Testovací archiv \(archive\.example\.org, img\.example\.org\)/u);
     const archives = store(w).archives;
     assert.deepEqual([archives["archive.example.org"]?.way, archives["img.example.org"]?.way], ["slow", "slow"], "decided for both hosts");
@@ -498,6 +504,7 @@ test("one archive of several hosts (its album, its site, an image server) asked 
   const world = async (): Promise<World> => {
     const w = new World();
     await w.withTree();
+    w.asks();
     await downloader(w, { automation: "restricted", terms: "https://www.fotoalba.example.org/podminky" }, { hosts });
     await w.ok(["recordset", "add", "Fotoalbum obce Vymyšlenov", "--url", "https://obec.fotoalba.example.org/album/7"]); // B0001
     await w.ok(["task", "add", "Fotografie školy", "--level", "locate", "--where", "Vymyšlenov", "--why", "a", "--done-when", "b"]);

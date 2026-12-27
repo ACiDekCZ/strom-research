@@ -47,6 +47,7 @@ async function world(): Promise<{ w: World; shared: string }> {
   fs.writeFileSync(path.join(bin, "claude"), `#!/bin/sh\necho "$@" >> "${path.join(w.dir, "claude.calls")}"\nexit 0\n`, { mode: 0o755 });
   w.env.PATH = bin;
   await w.withTree("Dvořákovi");
+  w.asks();
   await w.ok(["research", "new", "Předci Kryštofa", "--new-person", "Kryštof /Žďárský/", "--sex", "M", "--born", "1902"]);
   await w.ok(["repo", "add", "DigiArchiv Třeboň", "--url", "https://digi.example.cz/"]); // R0001
   await w.ok(["repo", "add", "Archiv Jih", "--url", "https://jih.example.org/"]); // R0002

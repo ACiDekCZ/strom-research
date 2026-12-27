@@ -9,16 +9,17 @@ import type { Context } from "./context.ts";
 import { ui, type UIKey } from "./ui.ts";
 import { secondsIn } from "./format.ts";
 import { claudeHere, LABEL_MAX, pause, subMenu, translator, type Item, type Run } from "./menu-parts.ts";
-import { shortLabel } from "./screen.ts";
+import { saidLines, shortLabel } from "./screen.ts";
 import { humanDay } from "./human.ts";
 import { Tree } from "../core/tree.ts";
 import { isArchive } from "../core/mode.ts";
 import { bareHost, listConnectors, routeOf, routesOf, type Connector } from "../core/connector.ts";
-import { claimOf, loadArchives, pendingQuestions, questionHosts, rank, type ArchiveLevel, type Claim, type PendingQuestion, type Way } from "../core/terms.ts";
+import { archivesMode, claimOf, loadArchives, pendingQuestions, questionHosts, rank, type ArchiveLevel, type AutoWay, type Claim, type PendingQuestion, type Way } from "../core/terms.ts";
 import { connectorFor, levelWords, tasksStanding, tasksWaitingOn, termsText, waysOffered, wokenLines } from "../core/archiveasks.ts";
 import { wakeForArchive } from "../core/archivewait.ts";
 import { archivesOverview, bareArchive, capWords, levelsOf, paceFor } from "../commands/archives.ts";
 import type { Pace } from "../core/net.ts";
+import { ARCHIVE_WAYS } from "../core/config.ts";
 import { floorLine, floorQuestion, listWords } from "../core/floor.ts";
 
 type T = ReturnType<typeof translator>;
@@ -103,6 +104,8 @@ export async function decideArchive(ctx: Context, run: Run, lang: string, root: 
   // no downloader: its images through the agent's browser (Claude Code here) or by hand — never slowly through strom
   const ways: Way[] = allowed ? ["manual"] : c ? waysOffered(c, claudeHere(ctx, tree?.config), q?.way, !!(a?.browserOnly ?? q?.browserOnly)) : [...(claudeHere(ctx, tree?.config) ? (["browser"] as const) : []), "manual"];
   const now = a?.permission;
+  // nobody decided: strom's default way holds now — said as that, never as a decision to be forgotten
+  if (a?.auto && !allowed) out(`    ${t("ui.archive.default.line", { state: defaultWords(t, a.auto) })}`);
   const choices: { label: string; way?: Way }[] = ways.map((w) => ({
     way: w,
     label: t(w === "slow" ? "ui.archive.way.slow" : w === "browser" ? "ui.archive.way.browser" : "ui.archive.way.manual", { seconds: secondsIn(lang, slow.minIntervalMs), cap: capWords(lang, slow.perHour) }),
@@ -241,12 +244,29 @@ export function archiveState(ctx: Context, lang: string, c: Connector, host?: st
     // only a person's browser goes to the archive (its robots.txt, strom's known terms): said so — through the browser
     // where the downloader can go that way, else by hand only; never "directly" (that is not the way here)
     const only = !closed && !r.way && r.browserOnly ? onlyBrowser(t, c, !!r.robots) : undefined;
-    const way = only ?? (!closed && r.way ? t("ui.archives.state.way", { way: t(`ui.archive.is.${r.way}` as UIKey), date: rec?.at ? humanDay(rec.at, lang) : "–" }) : levelWords(lang, level, !!r.robots, r.from));
-    const pace = !closed && r.way !== "manual" && (level === "allowed" || r.way) ? `; ${paceWords(lang, r.pace)}` : "";
+    const way = !closed && r.auto && (!only || r.auto.way === "browser") ? defaultWords(t, r.auto) : only ?? (!closed && r.way ? t("ui.archives.state.way", { way: t(`ui.archive.is.${r.way}` as UIKey), date: rec?.at ? humanDay(rec.at, lang) : "–" }) : levelWords(lang, level, !!r.robots, r.from));
+    const pace = !closed && (r.way ?? r.auto?.way) !== "manual" && (level === "allowed" || r.way || r.auto) ? `; ${paceWords(lang, r.pace)}` : "";
     return { host: r.host, text: `${way}${pace}` };
   });
   // said once where every host of the archive is the same, per host only where they differ
   return said.every((x) => x.text === said[0]!.text) ? (said[0]?.text ?? "") : said.map((x) => `${x.host}: ${x.text}`).join(" · ");
+}
+
+/** strom's default way for an archive nobody decided for, with why where it is by hand — never read as the person's decision. */
+function defaultWords(t: T, d: AutoWay): string {
+  const way = t(`ui.archive.is.${d.way}` as UIKey);
+  return d.why === "default" ? t("ui.archives.state.default", { way }) : t("ui.archives.state.default.why", { way, why: t(`ui.archive.why.${d.why}` as UIKey) });
+}
+
+/** How strom goes to every archive nobody decided for: by itself, asking for each first, or by hand only (archive.way). */
+async function decideForAll(ctx: Context, run: Run, lang: string): Promise<void> {
+  const t = translator(lang);
+  const now = archivesMode(ctx.env);
+  ctx.io.stdout(`${saidLines(t("ui.archives.all.about"), ctx.style).join("\n")}\n\n`);
+  const at = ARCHIVE_WAYS.indexOf(now);
+  const i = await ctx.choose(t("ui.archives.all.choose"), ARCHIVE_WAYS.map((w) => ({ label: t(`ui.archives.all.${w}` as UIKey) })), at, { back: t("ui.archive.way.back") });
+  if (i === undefined || i === at) return;
+  await run(["config", "set", "archive.way", ARCHIVE_WAYS[i]!], true);
 }
 
 /** Each host of a downloader with what holds for it. */
@@ -271,7 +291,7 @@ export async function archivePermissions(ctx: Context, run: Run, lang: string, r
       for (const h of hosts) seen.add(h);
       archives.push({ c, hosts });
     }
-    const items: Item[] = archives.slice(0, 9).map(({ c, hosts }, k) => {
+    const items: Item[] = archives.slice(0, 8).map(({ c, hosts }, k) => {
       const states = hostStates(ctx, lang, c).filter((x) => hosts.includes(x.host));
       const same = states.every((x) => x.text === states[0]?.text);
       const title = c.manifest.title ?? c.name;
@@ -293,6 +313,8 @@ export async function archivePermissions(ctx: Context, run: Run, lang: string, r
         },
       };
     });
-    return { title: t(items.length ? "ui.archives.permissions.title" : "ui.archives.empty"), items };
-  });
+    // the choice for every archive nobody decided for: always 9, so that no archive's number moves
+    const all: Item = { key: "9", label: t("ui.archives.all"), value: t(`ui.archives.all.now.${archivesMode(ctx.env)}` as UIKey), act: async () => void (await decideForAll(ctx, run, lang)) };
+    return { title: t(items.length ? "ui.archives.permissions.title" : "ui.archives.empty"), items: [...items, all] };
+  }, { fixed: true });
 }

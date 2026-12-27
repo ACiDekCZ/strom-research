@@ -92,10 +92,11 @@ starts with `.` or `_` are ignored (`_old-version/`).
     - `allowed`: the terms allow it or say nothing against it;
     - `restricted`: the terms restrict automation (images only by a
       browser's own means, one at a time), a bot check, robots.txt disallows
-      the paths: strom reads the catalogue by itself, the images only with
-      the user's permission for the archive — slowly (a person's pace: at
-      least 10 s apart, at most 120 an hour, or the user's own) or through
-      their browser;
+      the paths: strom reads the catalogue by itself, the images slowly (a
+      person's pace: at least 10 s apart, at most 120 an hour, or the
+      user's own) or through the user's browser — the way the user chose for
+      the archive, else strom's default one (`strom config set archive.way
+      ask`: the user is asked first; `manual`: by hand only);
     - `manual`: the images are for viewing online only. strom fetches no
       images through it (no `fetch`, `part` or `locate` in `can`: left out
       if listed), but it may still find books and give their links;

@@ -10,7 +10,7 @@ import path from "node:path";
 import type { Env } from "./paths.ts";
 import type { RecordSet, Repository, Source } from "./model.ts";
 import type { Tree } from "./tree.ts";
-import { allows, archiveLevel, type ArchiveLevel } from "./terms.ts";
+import { allows, archiveLevel, wayOf, type ArchiveLevel } from "./terms.ts";
 import { knownDisallow } from "./knownterms.ts";
 import { toolRobotsVerdict } from "./net.ts";
 import { claudeInChrome, CLAUDE_IN_CHROME_URL, SAVE_PAGES_MAX } from "./browser.ts";
@@ -92,7 +92,7 @@ export function browserState(env: Env, agent: string | undefined, root?: string)
 export interface BrowserArchive {
   host: string;
   title?: string;
-  /** The person allowed it "through the browser". */
+  /** The agent's browser may go there: the person allowed it "through the browser", or it is strom's default way. */
   permitted: boolean;
 }
 
@@ -118,7 +118,7 @@ export function treeBrowserArchives(tree: Tree, shared: string | undefined): Bro
       // the person's "through the browser" would open it: else the agent's browser never helps there
       if (!allows({ ...a, permission: "browser" }, "images", "browser").ok) continue;
       if (knownDisallow(host).includes("/")) continue;
-      out.set(a.host, { host: a.host, ...(a.title ? { title: a.title } : {}), permitted: a.permission === "browser" });
+      out.set(a.host, { host: a.host, ...(a.title ? { title: a.title } : {}), permitted: wayOf(a) === "browser" });
     } catch {
       // what strom keeps of it cannot be read: nothing said
     }
@@ -138,7 +138,7 @@ export function bookBrowserArchive(tree: Tree, url: string | undefined, shared: 
     const u = new URL(url);
     const known = knownDisallow(u.hostname.toLowerCase());
     if (known.length && !toolRobotsVerdict({ at: 0, status: 200, groups: [{ agents: ["*"], allow: [], disallow: known }] }, `${u.pathname}${u.search}`, []).allowed) return undefined;
-    return { host: a.host, ...(a.title ? { title: a.title } : {}), permitted: a.permission === "browser" };
+    return { host: a.host, ...(a.title ? { title: a.title } : {}), permitted: wayOf(a) === "browser" };
   } catch {
     return undefined;
   }
@@ -195,7 +195,7 @@ export function browserHelps(a: ArchiveLevel): boolean {
 export function browserAdviceFor(env: Env, agent: string | undefined, a: ArchiveLevel, task?: string, book?: string, root?: string): string | undefined {
   if (!agent || !a.browserOnly) return undefined;
   if (!browserHelps(a)) return browserKept(agent, root, env) ? undefined : `strom does not keep your browser or computer use and does not recommend them: not of your own accord there. ${ON_REQUEST}`;
-  return agentBrowserAdvice(env, agent, { host: a.host, ...(a.title ? { title: a.title } : {}), permitted: a.permission === "browser" }, task, book, false, root);
+  return agentBrowserAdvice(env, agent, { host: a.host, ...(a.title ? { title: a.title } : {}), permitted: wayOf(a) === "browser" }, task, book, false, root);
 }
 
 /**

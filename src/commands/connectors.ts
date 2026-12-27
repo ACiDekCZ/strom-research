@@ -113,7 +113,7 @@ import type { FetchedImage } from "../core/connector.ts";
 import { now } from "../core/tree.ts";
 import { FetchMeter, metricsDir, msPerImage, recordFetch, requestsPerImage, webDomain } from "../core/metrics.ts";
 import { siteConnector } from "../core/web.ts";
-import { allows, forgetConnector, grantWay, keyHost, latchedPace, liftRefusal, loadArchives, pendingQuestions, termsFor, termsOpen, type ArchiveLevel } from "../core/terms.ts";
+import { allows, autoReason, forgetConnector, grantWay, keyHost, latchedPace, liftRefusal, loadArchives, pendingQuestions, termsFor, termsOpen, type ArchiveLevel } from "../core/terms.ts";
 import { onHost, permissionQuestions, setHosts, stillAsked, waitsOnHost, wakeSettledAll } from "../core/archivewait.ts";
 import { waysOffered } from "../core/archiveasks.ts";
 import { archivesOverview, browserOnlyRefusal, checkEnvironment, gateArchive, levelsOf, levelText, NeedsPermissionError, permissionText, robotsPermits, syncTrees, taskHere, verdictKeeper } from "./archives.ts";
@@ -737,8 +737,10 @@ function refusalSaid(ctx: Context, c: Connector, f: RunReport["refused"]): void 
 }
 
 /** The options of a run that tell the limiter the person's word for paths robots.txt keeps off, and keep its verdicts. */
-function netWords(ctx: Context, c: Connector, levels: ArchiveLevel[]): { robotsPermitFor?: (host: string) => Pace | undefined; onVerdict: ReturnType<typeof verdictKeeper> } {
-  return { ...robotsPermits(ctx, c, levels), onVerdict: verdictKeeper(ctx, c, (rec) => measure(ctx, c, undefined, rec)) };
+function netWords(ctx: Context, c: Connector, levels: ArchiveLevel[], images = true): { robotsPermitFor?: (host: string) => Pace | undefined; refuseNamedAiFor?: (host: string) => boolean; onVerdict: ReturnType<typeof verdictKeeper> } {
+  // images by strom's default way: a robots.txt that names AI tools, read just before the first request, keeps them back
+  const auto = new Set(images ? levels.filter((a) => a.auto).map((a) => a.host) : []);
+  return { ...robotsPermits(ctx, c, levels), ...(auto.size ? { refuseNamedAiFor: (host: string) => auto.has(keyHost(c, host)) } : {}), onVerdict: verdictKeeper(ctx, c, (rec) => measure(ctx, c, undefined, rec)) };
 }
 
 /** Up to this many books, each comes with the command to register it; more, one line each. */
@@ -935,7 +937,7 @@ register(
           `runs       ${m.run.join(" ")}`,
           `automation ${m.policy.automation}${m.policy.terms ? ` · terms ${m.policy.terms}` : " · terms not recorded"}`,
           m.policy.termsSummary ? `           ${m.policy.termsSummary}` : undefined,
-          ...levelsOf(ctx, c, true).map((a) => `archive    ${a.host}: ${levelText(a)}${a.permission ? ` · the user's permission: images ${a.permission === "slow" ? "slowly" : a.permission === "browser" ? "through the browser" : "by hand"}` : a.level === "restricted" || a.level === "unknown" ? " · images only with the user's permission (asked at the first one; strom allow archive)" : ""}`),
+          ...levelsOf(ctx, c, true).map((a) => `archive    ${a.host}: ${levelText(a)}${a.permission ? ` · the user's permission: images ${a.permission === "slow" ? "slowly" : a.permission === "browser" ? "through the browser" : "by hand"}` : a.auto ? ` · strom's default way, nobody decided: images ${a.auto.way === "slow" ? "slowly" : a.auto.way === "browser" ? "through the browser" : `by hand${a.auto.why === "default" ? "" : ` (${autoReason(a.auto.why)})`}`} — the user decides otherwise: strom allow archive` : a.level === "restricted" || a.level === "unknown" ? " · images only with the user's permission (asked at the first one; strom allow archive)" : ""}`),
           m.withheld?.length ? `withheld   ${m.withheld.join(", ")} — its terms are "${m.policy.automation}": no images through tools (take them out of connector.json)` : undefined,
           m.policy.officialExport ? `official   ${m.policy.officialExport}` : undefined,
           `pace       ${paceText(pace)}${own ? " — yours for the host (strom allow host … --pace auto: the service's again)" : m.policy.pace?.source ? ` — the service's: ${m.policy.pace.source}` : ""}`,
@@ -1379,7 +1381,7 @@ register(
           termsOpen: (h) => termsOpen(ctx.env, h),
           login: !!c.manifest.login,
           ...metered(meter),
-          ...netWords(ctx, c, level ? [level] : []),
+          ...netWords(ctx, c, level ? [level] : [], false),
         });
       } catch (err) {
         // a refusal: what happened, and what to do next — as after strom fetch
@@ -1400,7 +1402,7 @@ register(
       const image = /^image\//i.test(res.contentType) || (res.body.length >= 64 && imageMagic(res.body));
       if ((image && !keepImages) || (termsPage === "terms" && !/^text\/html/i.test(res.contentType)))
         return {
-          text: lines(`${method} ${url} → ${res.status} · ${res.contentType || "no type"} · ${res.body.length} B`, `not kept: ${image ? `an image, and ${level?.title ?? level?.host} gives no images to tools now (${level ? levelText(level) : ""}${level?.permission ? `, permission ${level.permission}` : ""})` : "the terms' page is read as a page only"}`),
+          text: lines(`${method} ${url} → ${res.status} · ${res.contentType || "no type"} · ${res.body.length} B`, `not kept: ${image ? `an image, and ${level?.title ?? level?.host} gives no images to tools now (${level ? levelText(level) : ""}${level?.permission ? `, permission ${level.permission}` : level?.auto ? `, strom's default way: ${level.auto.way}` : ""})` : "the terms' page is read as a page only"}`),
           data: { status: res.status, type: res.contentType, url: res.url, bytes: res.body.length, kept: false },
         };
       return probeResult(ctx, c, method, url, res, opts.save === undefined ? undefined : String(opts.save), [...new Set(cookies.entries().map((k) => k.name))]);
@@ -1802,8 +1804,8 @@ register(
               `  ${a.host}  ${a.connector}  ${level(a.level)}`,
               a.refused ? t("ui.consents.archive.refused", { host: a.refused }) : undefined,
               a.browserOnly ? t(a.robots ? "ui.consents.archive.browser.robots" : "ui.consents.archive.browser") : undefined,
-              a.way ? t("ui.consents.archive.way", { way: t(`ui.consents.way.${a.way}`) }) : a.level === "restricted" || a.level === "unknown" ? t("ui.consents.archive.ask") : undefined,
-              t(a.level === "allowed" || !a.way || a.way === "manual" ? "ui.consents.archive.pace.service" : "ui.consents.archive.pace.images", { pace: consentPace(lang, a.pace) }),
+              a.way ? t("ui.consents.archive.way", { way: t(`ui.consents.way.${a.way}`) }) : a.auto ? t("ui.consents.archive.default", { way: t(`ui.consents.way.${a.auto.way}`) }) : a.level === "restricted" || a.level === "unknown" ? t("ui.consents.archive.ask") : undefined,
+              t(a.level === "allowed" || (a.way ?? a.auto?.way ?? "manual") === "manual" ? "ui.consents.archive.pace.service" : "ui.consents.archive.pace.images", { pace: consentPace(lang, a.pace) }),
             ]
               .filter(Boolean)
               .join(" · "),
@@ -1998,7 +2000,7 @@ async function testWith(ctx: Context, c: Connector, request: ConnectorRequest, m
   for (const e of fs.readdirSync(workDir)) if (e !== "probe") fs.rmSync(path.join(workDir, e), { recursive: true, force: true }); // what probes saved stays
   const pages = pagesOf(ctx, c);
   const meter = new FetchMeter();
-  const r = await runConnector(c, request, { env: ctx.env, workDir, netDir: netDir(ctx), maxRequests: max, onLog: (l) => ctx.io.stderr(`  · ${l}\n`), ...limitWait(ctx), ...metered(meter), ...(pages ? { pages } : {}), ...pacing(ctx, c, gate.human), ...netWords(ctx, c, gate.levels) });
+  const r = await runConnector(c, request, { env: ctx.env, workDir, netDir: netDir(ctx), maxRequests: max, onLog: (l) => ctx.io.stderr(`  · ${l}\n`), ...limitWait(ctx), ...metered(meter), ...(pages ? { pages } : {}), ...pacing(ctx, c, gate.human), ...netWords(ctx, c, gate.levels, images) });
   measure(ctx, c, meter, { via: "direct", cmd: "test", test: request.cmd, ...("book" in request ? { book: request.book } : {}) }, r);
   refusalSaid(ctx, c, r.refused);
   if (r.needs) return planPages(ctx, c, r.needs, { cmd: "test", request: { ...request }, max }, `strom connector test ${c.name} (${request.cmd})`, describeRun(r, `test ${request.cmd}`));
@@ -3122,7 +3124,7 @@ async function fetchWith(ctx: Context, c: Connector, request: ConnectorRequest, 
   if (!(await ensureLogin(ctx, c))) return { text: "no login — nothing was fetched", exitCode: 1 };
   if (request.cmd === "fetch") ctx.io.stderr(estimate(ctx, c, request.images.length, undefined, gate.human) + "\n");
   if (request.cmd === "part") ctx.io.stderr(estimate(ctx, c, 1, request.image, gate.human) + "\n");
-  if (gate.human.size) ctx.io.stderr(`  · ${[...gate.human.keys()].join(", ")}: its terms restrict automated access — images at a person's pace, as the user allowed (strom allow archive)\n`);
+  if (gate.human.size) ctx.io.stderr(`  · ${[...gate.human.keys()].join(", ")}: its terms restrict automated access — images at a person's pace, ${"levels" in gate && gate.levels.some((a) => a.auto && gate.human.has(a.host)) ? "strom's default way (nobody decided otherwise)" : "as the user allowed"} (strom allow archive)\n`);
   if (owner && request.cmd === "fetch" && recordset) return startBackground(ctx, c, request, recordset, owner, noIndex, background?.again);
   // a restricted archive (spec 127 K2): one session at a time on it on this computer, and one bulk download of images
   const held = await holdArchive(ctx, c, request, gate.human);
@@ -3167,7 +3169,7 @@ async function fetchWith(ctx: Context, c: Connector, request: ConnectorRequest, 
       onBody: () => batches?.coming(),
       ...(pages ? { pages } : {}),
       ...pacing(ctx, c, gate.human),
-      ...netWords(ctx, c, "levels" in gate ? gate.levels : []),
+      ...netWords(ctx, c, "levels" in gate ? gate.levels : [], images),
       ...(batches ? { signal: batches.signal } : {}),
       ...(child ? { background: true, onYield: (w: boolean) => batches?.yielding(w) } : {}),
     });
@@ -3526,7 +3528,7 @@ export async function locateBook(ctx: Context, c: Connector, book: string, recor
   const all = Array.from({ length: images }, (_, i) => i + 1);
   let r: RunReport;
   try {
-    r = await runConnector(c, { cmd: "locate", book, images: all }, { env: ctx.env, workDir, netDir: netDir(ctx), maxRequests: LOCATE_LIST_REQUESTS, onLog: (l) => ctx.io.stderr(`  · ${l}\n`), ...limitWait(ctx), ...metered(meter), ...pacing(ctx, c, gate.human), ...netWords(ctx, c, gate.levels) });
+    r = await runConnector(c, { cmd: "locate", book, images: all }, { env: ctx.env, workDir, netDir: netDir(ctx), maxRequests: LOCATE_LIST_REQUESTS, onLog: (l) => ctx.io.stderr(`  · ${l}\n`), ...limitWait(ctx), ...metered(meter), ...pacing(ctx, c, gate.human), ...netWords(ctx, c, gate.levels, false) });
   } finally {
     fs.rmSync(workDir, { recursive: true, force: true });
   }

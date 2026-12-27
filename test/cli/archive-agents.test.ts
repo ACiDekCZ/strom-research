@@ -106,6 +106,7 @@ test("a host that refused strom's client: nothing through the web tools, its rob
 test("only a person's browser goes there (strom's list, or robots.txt Disallow: /): no web fetch, the person's browser with permission or by hand", opts, async () => {
   const w = new World();
   await w.withTree();
+  w.asks();
   terms(w, [{ host: "browser.example.org", level: "restricted", browserOnly: true, quoteFrom: "robots", terms: "https://browser.example.org/robots.txt", quote: "User-agent: * / Disallow: /" }]);
   const r = await hook(w, "https://browser.example.org/");
   assert.equal(r.decision, "deny");
@@ -154,6 +155,7 @@ test("robots.txt for an agent's own tool (Matricula's case): the tool's own grou
 test("an archive that restricts automation: its pages through the web tools, never its images; an allowed one as before; the way on never a connector to build for a closed archive", opts, async () => {
   const w = new World();
   await w.withTree();
+  w.asks();
   terms(w, [{ host: "slow.example.org", level: "restricted", name: "Omezený archiv", terms: "https://slow.example.org/help" }]);
   assert.equal((await hook(w, "https://slow.example.org/book/5359", "claude", "s1")).decision, "allow");
   const img = await hook(w, "https://slow.example.org/img/5359/40.jpg", "claude", "s2");

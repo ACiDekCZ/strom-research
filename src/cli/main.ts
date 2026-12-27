@@ -6,6 +6,7 @@ import { settleNameStatus } from "../core/namestatusfix.ts";
 import { settleEventWords } from "../core/eventwords.ts";
 import fs from "node:fs";
 import { takeOverConnectors } from "../core/terms.ts";
+import { wakeSettled } from "../core/archivewait.ts";
 import { theirsNamed } from "../core/theirs.ts";
 import { agentInAncestry, ancestryUnread, notePersonFolder } from "../core/trust.ts";
 import { netTrust } from "../core/net.ts";
@@ -488,6 +489,8 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
         try {
           settleArchive(Tree.open(k.root, env));
           settleWaiting(Tree.open(k.root, env));
+          // …and the tasks that waited for a decision about an archive's images this version asks nobody for
+          wakeSettled(Tree.open(k.root, env), ctx.settings.shared()?.value);
         } catch {
           // another computer's seal, a tree at work: its next bridge or switch settles it
         }

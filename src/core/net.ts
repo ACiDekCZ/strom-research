@@ -455,6 +455,11 @@ export interface NetOptions {
    */
   robotsPermit?: Pace;
   /**
+   * Nobody decided for the host's archive (strom's default way): a robots.txt that names an AI agent or crawler in a
+   * group with a Disallow keeps the request back — by hand then, until the person decides (core/terms.ts autoWay).
+   */
+  refuseNamedAi?: boolean;
+  /**
    * Whether a host's terms expressly allow automated use (core/terms.ts termsOpen: strom's list, a test's own too) — then
    * a Disallow of its robots.txt alone yields (robotsYields). None: strom's own list (core/knownterms.ts knownOpen).
    */
@@ -1270,6 +1275,16 @@ export async function politeRequest(url: string, opts: NetOptions, redirects = 0
   if (!robotsAsked && opts.robots && !(u.pathname === "/robots.txt" && !u.search)) {
     // the site's robots.txt first (read at most once a day): a path it keeps automated tools off is not asked
     const got = await readRobots(u, opts);
+    const named = opts.refuseNamedAi ? got?.ai?.[0] : undefined;
+    if (named)
+      throw netError(
+        "robots",
+        host,
+        `${host}/robots.txt keeps AI tools off by name ("User-agent: ${named}") — nobody decided for this archive, so strom did not ask it`,
+        `by hand, or the person's decision: strom allow archive ${host} --way slow`,
+        undefined,
+        { robots: { line: `User-agent: ${named}`, path: `${u.pathname}${u.search}`, all: false } },
+      );
     // terms that expressly allow automated use (strom's list): its robots.txt alone yields, unless it names AI agents
     const read = robotsYields(got, (opts.termsOpen ?? knownOpen)(host)) ? undefined : got;
     // the paths strom's known terms of the archive keep automated requests off too (its robots.txt as checked) — always

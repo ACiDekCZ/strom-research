@@ -22,7 +22,7 @@
 
 import path from "node:path";
 import type { Env } from "./paths.ts";
-import { allows, archiveLevel, keyHost, loadArchives, termsFor, termsOpen, type ArchiveLevel, type ConnectorLike } from "./terms.ts";
+import { allows, archiveLevel, archivesMode, autoReason, keyHost, loadArchives, termsFor, termsOpen, wayOf, type ArchiveLevel, type ConnectorLike } from "./terms.ts";
 import { AGENT_TOOL_TOKENS, clock, hostAllowed, hostState, REFUSED_FOREVER, robotsYields, toolRobotsVerdict, type RobotsState } from "./net.ts";
 import { knownDisallow } from "./knownterms.ts";
 import { agentBrowserAdvice, browserState } from "./browserhelp.ts";
@@ -215,12 +215,15 @@ export function webGate(o: { env: Env; tree?: Tree; url: string; shared: string 
     // browser neither — no permission that could help
     const known = knownDisallow(host);
     const listed = known.length > 0 && !toolRobotsVerdict({ at: 0, status: 200, groups: [{ agents: ["*"], allow: [], disallow: known }] }, target, []).allowed;
-    if (a.level === "manual" || a.permission === "manual" || listed)
+    // strom's default there is the browser, only none is here for this agent: said as it is (what would bring it)
+    if (a.level !== "manual" && !listed && a.auto?.why === "no-browser" && !a.permission)
+      return out({ allow: false, why: "browser", reason: `strom: ${name} lets automated tools in only through a person's browser — ${by}: no web fetch. ${throughBrowser(o, a, book)} ${otherWay(host, o.url, o.task)}` });
+    if (a.level === "manual" || wayOf(a) === "manual" || listed)
       return out({
         allow: false,
         why: "browser",
         reason:
-          `strom: ${name} lets automated tools in only through a person's browser — ${by} — and ${listed && a.level !== "manual" && a.permission !== "manual" ? `strom's list of archives keeps every automated tool off ${target}` : a.permission === "manual" && a.level !== "manual" ? "the person chose its images by hand" : "its terms keep it for a person's hand"}: no web fetch, not through your browser either. ` +
+          `strom: ${name} lets automated tools in only through a person's browser — ${by} — and ${listed && a.level !== "manual" && wayOf(a) !== "manual" ? `strom's list of archives keeps every automated tool off ${target}` : a.permission === "manual" && a.level !== "manual" ? "the person chose its images by hand" : a.level !== "manual" && a.auto ? `nobody decided for it, so by hand (${autoReason(a.auto.why)}${a.auto.why === "closed" ? "" : `; the person alone changes it: strom allow archive ${a.host} --way browser`})` : "its terms keep it for a person's hand"}: no web fetch, not through your browser either. ` +
           `The person saves what is needed by hand: strom task wait ${o.task ?? "T…"} --images ${book}:<numbers> --on "<the book, its link, which images — impersonal, in the research language>" (strom makes the inbox folder they go into; saved there, they bring the task back by themselves). ${otherWay(host, o.url, o.task)}`,
       });
     // the person allowed it "through the browser" already (or its level lets a browser in): the way on is the agent's
@@ -259,9 +262,9 @@ export function webGate(o: { env: Env; tree?: Tree; url: string; shared: string 
   if (a.level !== "allowed" && imageUrl(o.url)) {
     const book = bookOn(o.tree, o.task, host, o.url);
     const way =
-      a.level === "manual" || a.permission === "manual"
-        ? `its images by hand only: strom task wait ${o.task ?? "T…"} --images ${book}:<numbers> --on "<the book, its link, which images — impersonal, in the research language>"`
-        : `its images through strom fetch with its connector, at a person's pace once the person allowed it (strom fetch asks them), else by hand: strom task wait ${o.task ?? "T…"} --images ${book}:<numbers> --on "…"`;
+      a.level === "manual" || wayOf(a) === "manual"
+        ? `its images by hand only${a.level !== "manual" && a.auto ? ` (${autoReason(a.auto.why)})` : ""}: strom task wait ${o.task ?? "T…"} --images ${book}:<numbers> --on "<the book, its link, which images — impersonal, in the research language>"`
+        : `its images through strom fetch with its connector, at a person's pace${wayOf(a) || archivesMode(o.env) !== "ask" ? "" : " once the person allowed it (strom fetch asks them)"}, else by hand: strom task wait ${o.task ?? "T…"} --images ${book}:<numbers> --on "…"`;
     return out({ allow: false, why: "images", reason: `strom: ${name} — ${a.level === "unknown" || a.termsUnknown ? "its terms are not known" : a.level === "manual" ? "its terms allow its images by hand only" : "its terms restrict automated downloading"}: no image of it through your web tools; ${way}. Its pages stay open to the web fetch tool.` });
   }
   const blocked = hostBlocked(dir, host, now);
@@ -276,7 +279,7 @@ export function webGate(o: { env: Env; tree?: Tree; url: string; shared: string 
  * browser of an agent strom keeps.
  */
 function throughBrowser(o: { env: Env; tree?: Tree; url: string; agent?: string; task?: string; runner?: string }, a: ArchiveLevel, book: string): string {
-  const said = a.permission === "browser" ? `The person allowed it "through the browser"` : `Its terms let a browser in`;
+  const said = a.permission === "browser" ? `The person allowed it "through the browser"` : a.auto?.way === "browser" || a.auto?.why === "no-browser" ? `Strom's default way there is the browser (the person decided nothing)` : `Its terms let a browser in`;
   const check = `strom net web --check ${o.url} --browser`;
   const agent = o.runner ?? o.agent;
   if (!agent) return `${said}: through the browser of an agent strom keeps (Claude Code with Claude in Chrome), one page at a time at a person's pace — ${check} says what opens.`;

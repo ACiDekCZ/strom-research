@@ -664,6 +664,7 @@ test("fetch: paced, estimated, registered with where each image came from, and t
 test("connector discard and remove take away what only the connector brought into the person's archives — never the person's decision", opts, async () => {
   const w = new World();
   await w.withTree("Dvořákovi");
+  w.asks();
   try {
     const archives = () => readJsonFile(path.join(w.env.STROM_CONFIG_DIR!, "archives.json"));
     await w.ok(["research", "new", "Předci Kryštofa", "--new-person", "Kryštof /Žďárský/", "--sex", "M", "--born", "1802"]);

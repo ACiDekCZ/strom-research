@@ -60,6 +60,7 @@ import { recordsBySha } from "../core/shaindex.ts";
 import { jobsOf, takeBatchFile, takeQueued } from "../core/mediaqueue.ts";
 import { saveNeverOpened } from "../core/ownsave.ts";
 import { lastTabOn, pageShownSince, wholeScripts } from "../core/chromehook.ts";
+import { sayDefaultWay } from "./archives.ts";
 
 const IMAGE_EXT = IMAGE_FILE_EXT;
 
@@ -1417,6 +1418,7 @@ function saveGate(ctx: Context, tree: Tree, t: Task, b: RecordSet, w: InboxWait 
       { code: `browser.${may.why}` },
     );
   if (g.blocked) throw new UsageError(`strom: ${g.host} is left alone now${g.blocked.reason ? ` — ${g.blocked.reason}` : ""}: nothing goes to it before then, through your browser either. Go on with other work.`);
+  if (g.level && !tree.dryRun) sayDefaultWay(ctx, [g.level]);
   return g;
 }
 

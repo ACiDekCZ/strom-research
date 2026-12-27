@@ -360,6 +360,7 @@ test("prevention: a downloader or a research's record of an archive of strom's l
 test("net web --check without --browser where the person allowed it \"through the browser\" (and kept it restricted): the way through the agent's browser as it is here, never the permission that already stands; without it the permission, as before", opts, async () => {
   const w = new World();
   await w.withTree("Lhotákovi");
+  w.asks();
   await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
   await w.ok(["recordset", "add", "Lhota N 1784–1820", "--kinds", "baptism", "--places", "Lhota", "--years", "1784-1820", "--access", "online-free", "--url", BOOK]); // B1
   const SITE = "https://www.mza.cz/actapublica/";

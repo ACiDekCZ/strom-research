@@ -10,7 +10,7 @@ import { spawnSync } from "node:child_process";
 import { APP_URL_INVALID_SETTING, register } from "../cli/registry.ts";
 import type { Context } from "../cli/context.ts";
 import { lines, secondsIn, shellArg, table } from "../cli/format.ts";
-import { appWebPages, GATE_OFF, checkValue, configFile, DEFAULT_BUDGET, IMPORT_ASK, DEFAULT_HISTORY_PACE, DEFAULT_LIVE_IDLE_MINUTES, DEFAULT_READ_PARALLEL, DEFAULT_RUN_MINUTES, DEFAULT_RUN_PARALLEL, HISTORY_PACES, historySwitches, OTHER_ENV, readStored, SETTINGS, settingDef, settingDescription, writeStored, type SettingDef } from "../core/config.ts";
+import { appWebPages, ARCHIVE_WAYS, GATE_OFF, checkValue, configFile, DEFAULT_BUDGET, IMPORT_ASK, DEFAULT_HISTORY_PACE, DEFAULT_LIVE_IDLE_MINUTES, DEFAULT_READ_PARALLEL, DEFAULT_RUN_MINUTES, DEFAULT_RUN_PARALLEL, HISTORY_PACES, historySwitches, OTHER_ENV, readStored, SETTINGS, settingDef, settingDescription, writeStored, type SettingDef } from "../core/config.ts";
 import { syncAgentFiles } from "../agents/files.ts";
 import type { Input, Media, Task, TreeConfig } from "../core/model.ts";
 import type { UserConfig } from "../core/config.ts";
@@ -66,7 +66,7 @@ import type { UIKey } from "../cli/ui.ts";
 import { globalTargets, installGlobal } from "../agents/global.ts";
 import { placeholders, ui, UI } from "../cli/ui.ts";
 import { adoptSeal, foundTrees } from "../cli/seal.ts";
-import { PERMISSION_LEVELS, type AgentPermissions, type HistoryPace } from "../core/config.ts";
+import { PERMISSION_LEVELS, type AgentPermissions, type ArchiveWaySetting, type HistoryPace } from "../core/config.ts";
 import { kindsAdded, kindsOf } from "../core/eventkinds.ts";
 import { PROFILES, type Tier } from "../agents/profiles.ts";
 import { agentSettingsSaid, EFFORTS, hasEffort, ownEffort, raisesEffort, RECOMMENDED_EFFORT } from "../agents/effort.ts";
@@ -86,6 +86,7 @@ import { loadRollup, manyWeb, type Unit } from "../core/readstats.ts";
 import { WEB_PER_HOST, WEB_SOFT } from "../core/metrics.ts";
 import { isArchive } from "../core/mode.ts";
 import { fixEnv, fixesDoctorLine } from "./fixchecks.ts";
+import { followArchiveWay } from "./archives.ts";
 import { placeOf, sampleFiles } from "../core/clouddrive.ts";
 import { check } from "../core/check.ts";
 import { assertIntact, OTHER_KEY, verifyFull } from "../core/integrity.ts";
@@ -1444,6 +1445,7 @@ const FALLBACKS: Record<string, (s: Context["settings"], tree: TreeConfig | unde
   mode: () => "research",
   updates: () => "check",
   "archive.pace": () => "auto",
+  "archive.way": () => "auto",
   "browser.pace": () => "auto",
   "read.app": () => "auto",
   "live.idleMinutes": () => DEFAULT_LIVE_IDLE_MINUTES,
@@ -2271,6 +2273,19 @@ async function setUserSetting(ctx: Context, key: string, value: string | number 
       ui(ctx.uiLang(), "ui.consent.archive.pace", { seconds: secondsIn(ctx.uiLang(), pace.minIntervalMs), n: pace.perHour }),
     );
   }
+  // How strom goes to archives nothing was decided for: milder by the person alone, stricter by anyone.
+  if (key === "archive.way") {
+    const at = (v: unknown) => Math.max(0, ARCHIVE_WAYS.indexOf(v as ArchiveWaySetting));
+    if (at(value) < at(s.config.archiveWay)) {
+      const to = ARCHIVE_WAYS[at(value)]!;
+      ctx.requireHuman(
+        to === "auto" ? "Let strom take the images of archives that restrict automation by its default way, without a question for each?" : "Let strom ask for each archive that restricts automation (now: by hand only)?",
+        value === undefined ? "strom config unset archive.way" : `strom config set archive.way ${to}`,
+        "archive.way",
+        ui(ctx.uiLang(), to === "auto" ? "ui.consent.archive.way.auto" : "ui.consent.archive.way.ask"),
+      );
+    }
+  }
   // A person's pace for the images the agent's browser saves: theirs alone, faster or slower — never the agent's.
   if (key === "browser.pace" && value !== (s.config.browserPace ?? undefined)) {
     const p = typeof value === "string" && value !== "auto" ? parseBrowserPace(value) : undefined;
@@ -2326,6 +2341,7 @@ async function setUserSetting(ctx: Context, key: string, value: string | number 
   if (key === "run.gate") delete s.config.runGateOff;
   if (pace) writeStored(s.config, "experiments.historyPace", "", pace);
   s.save();
+  if (key === "archive.way") followArchiveWay(ctx);
   if (key === "shared" && typeof value === "string") ensureShared(value);
   return true;
 }

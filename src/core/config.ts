@@ -94,6 +94,8 @@ export interface UserConfig {
   runConfirm?: string;
   /** A person's pace for the images of restricted archives: "<seconds> <requests an hour>" (core/terms.ts humanPace). */
   archivePace?: string;
+  /** How strom goes to a restricted archive the person decided nothing for: auto (the default), ask or manual (core/terms.ts archivesMode). */
+  archiveWay?: string;
   /** A person's pace for the images the agent's browser saves: "<seconds> <requests an hour>" (core/terms.ts browserPace). */
   browserPace?: string;
   /** The browser the agent's Claude in Chrome uses on this computer, as its list of connected browsers names it (browser.name). */
@@ -314,6 +316,9 @@ export const RUN_PARALLEL_MAX = 10;
 
 /** The word of run.gate that switches the condition of working alone off (kept as runGateOff, never as a gate's name). */
 export const GATE_OFF = "off";
+/** How strom goes to a restricted archive the person decided nothing for (archive.way), from the mildest to the strictest. */
+export const ARCHIVE_WAYS = ["auto", "ask", "manual"] as const;
+export type ArchiveWaySetting = (typeof ARCHIVE_WAYS)[number];
 
 /**
  * Minutes the bridge (strom live) runs on with nobody asking it and nobody working in the tree, then ends by itself
@@ -404,8 +409,10 @@ export const SETTINGS: SettingDef[] = [
   // Read from the config file only, changed by the user alone: a standing yes to the agent's subscription or credit.
   { key: "run.confirm", env: "", tree: false, kind: "choice", choices: ["ask", "no"], description: "the question before the agent starts from a link of the Strom app (a conversation, a task, the work on the queue, a conflict left to the agent, the identification of places, the history of a house): ask (default — said and asked in the terminal) or no (started at once, one line says so; what says a price in money — save the history of a house asked for, its estimate one line —, a consent, a deletion, a request sent and the gate run.gate still ask; an agent's own command is never let through) — every research on this computer; only you set it, in your terminal or the Strom app on this computer" },
   // Read from the config file only, changed by the user alone: how fast strom may take images of an archive whose
-  // terms restrict automation, once the user allowed it slowly (core/terms.ts).
-  { key: "archive.pace", env: "", tree: false, kind: "pace", description: "a person's pace for the images of an archive whose terms restrict automated access, once you allowed it slowly: seconds between two images, then requests to the archive an hour, its catalogue counted too (default \"10 120\"; auto: the default) — the service's own pace stays the slowest; one archive's own: strom allow host <host> --pace/--per-hour — only you set it" },
+  // terms restrict automation, slowly — with the user's permission, else by default (core/terms.ts).
+  { key: "archive.pace", env: "", tree: false, kind: "pace", description: "a person's pace for the images of an archive whose terms restrict automated access, taken slowly: seconds between two images, then requests to the archive an hour, its catalogue counted too (default \"10 120\"; auto: the default) — the service's own pace stays the slowest; one archive's own: strom allow host <host> --pace/--per-hour — only you set it" },
+  // Read from the config file only; milder (ask → auto, manual → anything) by the user alone, stricter by anyone.
+  { key: "archive.way", env: "", tree: false, kind: "choice", choices: ARCHIVE_WAYS, description: "how strom takes the images of an archive whose terms restrict automated access (or are not known) where you decided nothing for it: auto (default — slowly through strom, else through the agent's browser, else by hand: the first way the archive lets, without a question; by hand where it wants its own consent first or names AI tools it keeps out), ask (a question for each archive) or manual (by hand only) — your decision for one archive goes first: strom allow archive <host> --way slow|browser|manual; an agent may only make it stricter" },
   // Read from the config file only, changed by the user alone: how fast the agent's browser saves the images of an
   // archive only a person's browser goes to, once the user allowed it "through the browser" (core/terms.ts browserPace).
   { key: "browser.pace", env: "", tree: false, kind: "pace", description: "a person's pace for the images the agent's browser saves at an archive only a person's browser goes to, once you allowed it \"through the browser\": seconds between two images (a small random part on top of each), then images from the archive an hour, every session and research on this computer counted together, then images in a row and the pause after them in seconds (default \"5 120 20 180\": at most 20 in a row, then 3 minutes; in a row 0: no such limit; auto: the default) — one archive's own: strom allow host <host> --pace/--per-hour/--burst — — never faster than the archive's own pace, never more an hour than its own cap; past the hour the agent works on other things and goes on later — only you set it" },
@@ -551,6 +558,7 @@ const FIELDS: Record<string, string> = {
   "run.gate.anyway": "runGateAnyway",
   "run.confirm": "runConfirm",
   "archive.pace": "archivePace",
+  "archive.way": "archiveWay",
   "browser.pace": "browserPace",
   "browser.name": "browserName",
   "read.app": "readApp",

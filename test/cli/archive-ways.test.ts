@@ -20,6 +20,7 @@ const BROWSER = /Přes prohlížeč na tomto počítači/;
 async function world(routes?: string[]): Promise<{ w: World; env: Record<string, string> }> {
   const w = new World();
   await w.withTree();
+  w.asks();
   const bin = path.join(w.dir, "bin");
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, "claude"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
