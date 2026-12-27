@@ -56,6 +56,7 @@ import type { TracePerson } from "../core/extendedcut.ts";
 import type { TableMarks, TableWait } from "../core/tablemarks.ts";
 import { readersOf } from "../core/review.ts";
 import { confirmedOn, factMark, localDayOf, markOf, nameMark } from "../core/readers.ts";
+import type { HandedFrom, HandedValues } from "../core/handedfrom.ts";
 import { nameEid } from "../core/namestatus.ts";
 import { chosenValue, reasonWords, sentOfSide, sexRaw, sideEffect, sideText, sidesOf } from "../core/conflicts.ts";
 import { settledClaim } from "../core/labels.ts";
@@ -306,6 +307,12 @@ export interface ExportOptions {
    */
   origins?: boolean;
   /**
+   * The bridge's /tree.ged alone, for an app that shows it (APP_SHOWS_HANDOVER, spec 201 V3): whom a fact, a name, a
+   * source or a search came from — `_STROM_FROM <name>` with `_RESULT <n>` and `_TASK T…` under it. The name of a living
+   * helper: never given for a file that leaves the research.
+   */
+  handed?: HandedValues;
+  /**
    * The Strom profile, for an app that shows them (APP_SHOWS_VERIFY, spec 065): under each fact of a person and of a
    * family its ID (`2 _STROM_EID E…`, right after the fact's line — what the bridge's POST /verify and /facts/confirm
    * take — with `3 _TXT <mark>`, the mark of what the fact says, core/readers.ts factMark: POST /facts/confirm takes
@@ -547,6 +554,14 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
   const placesPointed = new Set<string>();
   // Where each value came from (spec 066), for an app that shows it: the imports the values name, by their sources.
   const origins = !!opts.origins && opts.for === "strom";
+  // Whom a value came from (spec 201 V3): given for the bridge's file alone.
+  const handed = opts.for === "strom" ? opts.handed : undefined;
+  const fromLine = (level: number, from: HandedFrom | undefined): void => {
+    if (!from) return;
+    w.text(level, "_STROM_FROM", from.name);
+    w.line(level + 1, "_RESULT", String(from.result));
+    w.line(level + 1, "_TASK", from.task);
+  };
   // The verification of facts against their originals (spec 065), for an app that shows it.
   const verify = opts.for === "strom" ? opts.verify : undefined;
   // how sure a name is, its confirmation (spec 066 P5): for an app that reads them (APP_READS_NAME_STATUS) alone
@@ -762,6 +777,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
         // one for each part changed, the part's value alone (a given name, a surname)
         for (const k of n.was?.parts ?? []) wasLine(2, n.was![k] ?? "", n.was!.source, NAME_PART_TAGS[k], nameRef(p, p.names.indexOf(n)));
       }
+      fromLine(2, handed?.name(p, n));
       // how sure the name is (spec 066 P5): a status a record gives it — none without one
       if (nameMarks && opts.factStatus && n.status && n.citations?.length) w.line(2, "_STROM_STATUS", n.status);
       // the name of their identity: its id and mark, the person's confirmation, how it waits, the last verification
@@ -992,6 +1008,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
     if (opts.sourceReads && s.app?.verified) w.line(1, "_STROM_VERIFIED", "Y");
     // its original here, with a transcript to hold a new reading against: the app offers to read it again (POST /sources/read)
     if (opts.original && !s.retracted && opts.original(s)) w.line(1, "_STROM_ORIG", "Y");
+    fromLine(1, handed?.record(s.id));
     // the reading of a document the source is an entry of: the app opens its result there (its pages, translation)
     if (opts.readings && s.reading) {
       w.line(1, "_STROM_READING", s.reading);
@@ -1259,6 +1276,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
       // one for each part changed, never joined (a place has commas of its own): its value as the fact's line has it
       for (const k of e.was?.parts ?? []) wasLine(2, e.was![k] ?? "", e.was!.source, FACT_PART_TAGS[k], factRef(e));
     }
+    fromLine(2, handed?.fact(e));
     if (verify) verifyLines(e, verify.get(e.id));
     // in memory (strom sync's snapshot of the research): the user's confirmation against the scan, what a send compares
     else if (opts.ids && e.confirmed && /^\d{4}-\d{2}-\d{2}/.test(e.confirmed.at)) w.line(2, "_STROM_CONFIRMED", e.confirmed.at.slice(0, 10));
@@ -1412,6 +1430,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
       if (years) w.line(2, "DATE", years.to !== years.from ? `FROM ${years.from} TO ${years.to}` : String(years.from));
       w.line(2, "RESN", q.result === "found" ? "found" : "none");
       w.line(2, "_AT", q.created.slice(0, 10));
+      fromLine(2, handed?.record(q.id));
     }
   }
 

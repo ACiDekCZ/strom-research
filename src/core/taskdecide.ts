@@ -342,7 +342,7 @@ export function conflictsHere(d: Desk, items: readonly (PlanEntry & { sort?: Pla
   const conflicts: string[] = [];
   let notes = 0;
   const asked = new Set<string>();
-  const said = phrase(d.tree.lang, "handed.proposal", { n: d.w.plan.result.seq, task: d.h.task.id, to: d.h.handover.to });
+  const said = phrase(d.tree.lang, "handed.proposal", { n: d.w.plan.result.seq, task: d.h.task.id });
   for (const group of groups(d, items)) {
     const p = d.w.paths.get(group[0]!) ?? [];
     let rest: readonly PlanEntry[] = group;
@@ -373,7 +373,7 @@ export function conflictsHere(d: Desk, items: readonly (PlanEntry & { sort?: Pla
       const [ours, theirs] = [group[0]!.from, valueOf(d, group[0]!, p)].map((v) => shortValue(d.tree, v));
       if (SUBJECT.has(r.type) && p.length === 1 && ours && theirs) open(group, () => plainConflict(d, r, group[0]!.field, ours, theirs, said));
     }
-    for (const x of rest) if (noteHere(d, x, phrase(d.tree.lang, "handed.other", { to: d.h.handover.to, field: fieldWord(d.tree.lang, x.field), value: words(d.tree, valueOf(d, x, d.w.paths.get(x) ?? [])) || "–" }))) notes++;
+    for (const x of rest) if (noteHere(d, x, phrase(d.tree.lang, "handed.other", { task: d.h.task.id, field: fieldWord(d.tree.lang, x.field), value: words(d.tree, valueOf(d, x, d.w.paths.get(x) ?? [])) || "–" }))) notes++;
     group.forEach((x) => d.settle(x));
   }
   return { conflicts, notes };
@@ -432,7 +432,7 @@ export function noteHere(d: Desk, x: PlanEntry, text: string): boolean {
 export function backHere(d: Desk, x: PlanItem): boolean {
   const lang = d.tree.lang;
   const what = [x.fact ?? (x.field ? fieldWord(lang, x.field) : x.id), x.into ? ui(lang, "ui.task.accept.into", { who: x.into }) : "", x.fact || !x.field ? "" : words(d.tree, x.from)].filter(Boolean).join(", ");
-  return noteHere(d, x, phrase(lang, x.reason ? "handed.back.why" : "handed.back", { to: d.h.handover.to, what, reason: x.reason ?? "" }));
+  return noteHere(d, x, phrase(lang, x.reason ? "handed.back.why" : "handed.back", { task: d.h.task.id, what, reason: x.reason ?? "" }));
 }
 
 /** Of one's own computer, or not known now: whether two people are one is a question of the research, open from now on. Its number; none: asked before. */

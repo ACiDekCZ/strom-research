@@ -21,6 +21,7 @@ import { StromError } from "./errors.ts";
 import { checkStatus } from "./evidence.ts";
 import * as git from "./git.ts";
 import { keptItem } from "./guard.ts";
+import { saidAnew } from "./handedfrom.ts";
 import { BEFORE_FIELDS, isHanded, takenResults } from "./handover.ts";
 import { sharedMediaPath } from "./media.ts";
 import type { AnyRecord, Citation, Event, Family, Name, Note, Person, PersonAnswer, RecordType, ResultDecided, ResultWritten, Session, Status, Task } from "./model.ts";
@@ -646,7 +647,7 @@ class Taker implements Desk {
     // what strom itself says of it, the same for every result
     const ours = new Set([
       phrase(tree.lang, "handed.done", { to: h.handover.to }), phrase(tree.lang, "handed.same.one"), phrase(tree.lang, "handed.same.two"),
-      phrase(tree.lang, "handed.proposal", { n: w.plan.result.seq, task: h.task.id, to: h.handover.to }),
+      phrase(tree.lang, "handed.proposal", { n: w.plan.result.seq, task: h.task.id }),
     ]);
     const words = new Set<string>();
     for (const r of records) {
@@ -663,6 +664,8 @@ class Taker implements Desk {
     const entry = takenResults(task?.handovers?.find((x) => x.id === h.handover.id)).find((x) => x.id === w.plan.result.id);
     // (what is left of the task, said at the hand-over itself: theirs as any other of their words)
     if (entry?.unfinished) words.add(wordsKey(task!.id, entry.unfinished));
+    const says = entry ? saidAnew(tree, records) : {};
+    if (entry && Object.keys(says).length) entry.says = { ...entry.says, ...says };
     if (entry && words.size) entry.words = [...new Set([...(entry.words ?? []), ...words])];
   }
 

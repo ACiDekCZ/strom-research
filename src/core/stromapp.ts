@@ -1443,7 +1443,8 @@ export const APP_LEADS_TO_BRANCH_BETA: string | undefined = "3.42.0-beta.2";
 /**
  * The Strom app shows what a result of a task handed over left to decide (spec 201 V3): What waits, kinds `same`
  * (whether two people are one, over its hypothesis) and `result-left`. An app before: the hypothesis as any other, the
- * rest an item "other" with its sentence and the terminal's command. The app 3.42.0; beta and development copies from
+ * rest an item "other" with its sentence and the terminal's command. The same app reads whom a fact, a source and a
+ * search came from (`_STROM_FROM` in /tree.ged, core/handedfrom.ts); one before gets none. The app 3.42.0; beta and development copies from
  * APP_SHOWS_HANDOVER_BETA. An app of unknown version: not.
  */
 export const APP_SHOWS_HANDOVER: string | undefined = "3.42.0";
