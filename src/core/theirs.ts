@@ -4,7 +4,7 @@
 // such words and is read as it is.
 //
 // Whose a text is, of a result taken in:
-// - a record or a fact whose number the result got here (`results[].ids`);
+// - a record or a fact whose number the result got here (`results[].ids`, but for a person who stood here: `joined`);
 // - words by the session of the taking in (`Session.from`): a note, a story;
 // - words put into a record of this research, a conflict or a question made of them (`results[].words`: wordsKey) — by
 //   what they say, so that they stay theirs wherever in the record they move, and stop being once somebody here writes
@@ -109,7 +109,8 @@ export function theirsOf(tree: Tree): Theirs | undefined {
     for (const h of t.handovers ?? [])
       for (const r of h.results ?? []) {
         const who = { name: h.to, task: t.id, at: r.at };
-        for (const id of Object.values(r.ids ?? {})) ids.set(id, who);
+        // a person of here a new one of the result was joined with stays of here: theirs is what came to them
+        for (const id of Object.values(r.ids ?? {})) if (!r.joined?.includes(id)) ids.set(id, who);
         for (const k of r.words ?? []) words.set(k, who);
         if (r.session) ids.set(r.session, who);
       }

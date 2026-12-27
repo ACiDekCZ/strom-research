@@ -1193,12 +1193,12 @@ export interface Task extends BaseRecord {
     files?: string[];
     /**
      * The results taken in: `head` the history's head before it, `ids` the numbers its new records and new facts (E…)
-     * got here, `left` what the person did not take, `conflicts` what became a conflict or a note instead of a value
+     * got here, `joined` those of them that stood here before (a new person said to be one of here), `left` what the person did not take, `conflicts` what became a conflict or a note instead of a value
      * (both by the keys of core/taskplan.ts: never offered again), `refused` of what is left what the person said no to
      * (offered by the same file only), `undone`: taken back whole. `words` its words put into records of this research, a
      * conflict or a question made of them (core/theirs.ts wordsKey): somebody else's, quoted to an agent.
      */
-    results?: { id: string; seq: number; at: string; session?: string; head?: string; ids?: Record<string, string>; words?: string[]; left?: string[]; refused?: string[]; conflicts?: string[]; undone?: { at: string; by: string } }[];
+    results?: { id: string; seq: number; at: string; session?: string; head?: string; ids?: Record<string, string>; joined?: string[]; words?: string[]; left?: string[]; refused?: string[]; conflicts?: string[]; undone?: { at: string; by: string } }[];
     back?: { at: string; by: string };
   }[];
   /** Its changes undone by the person (strom task undo, core/taskundo.ts): when, by whom, the history's head before. */

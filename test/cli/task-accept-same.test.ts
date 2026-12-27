@@ -6,9 +6,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hasGit } from "../helpers.ts";
-import { event, family, person, source, task, type Raw } from "./task-cut.helpers.ts";
+import { AT, event, family, person, source, task, type Raw } from "./task-cut.helpers.ts";
 import { fact, filled, list, now, numbers, of, offered, results, short, sound, untouched, type Offer } from "./task-accept.helpers.ts";
 import type { Conflict, Family, Hypothesis, Person, Task } from "../../src/core/model.ts";
+import { theirsOf, theirsView } from "../../src/core/theirs.ts";
 import type { Tree } from "../../src/core/tree.ts";
 
 const opts = { skip: !hasGit };
@@ -175,5 +176,72 @@ test("two new people alike are not one of here together: the second number is re
     untouched(x, () => assert.throws(() => x.accept({}, { same: numbers(plan, "possible") }), { code: "task.accept-number" }));
   } finally {
     x.w.cleanup();
+  }
+});
+
+const CITED = [{ source: "S900001", locator: "fol. 12" }];
+const OWN = "Podle babičky uměl číst i psát a měl hospodu.";
+const THEIR = "Zapsáno u křtu, kmotrem byl mlynář z Lhoty.";
+/** Prokop is here with a note of the research's own; there the same name with its source, a note and a fact of theirs. */
+const named: Offer = {
+  before: (r) => {
+    r.P0021 = person("Prokop", "Lhoták", "M", 1853, undefined, { notes: [{ at: AT, by: "user", text: OWN }] });
+    of(r.P0021, "BIRT").note = OWN;
+  },
+  there: (r) => {
+    work.there(r);
+    Object.assign(list(r.P900001!, "names")[0]!, { citations: CITED, status: "proven" });
+    Object.assign(r.P900001!, { notes: [{ at: AT.replace("T03", "T04"), by: "user", text: THEIR }] });
+    of(r.P900001!, "OCCU").note = THEIR;
+  },
+};
+
+test("what stood here at the person joined stays of here: only what came with the result is theirs", opts, async () => {
+  const x = await offered(named);
+  try {
+    x.accept({}, { same: numbers(x.plan(), "possible"), take: "all" });
+    let t = now(x);
+    assert.deepEqual(results(t)[0]!.joined, ["P0021"]);
+    const theirs = theirsOf(t)!;
+    assert.deepEqual([theirs.of("P0021"), theirs.of(fact(t, "P0021").id), theirs.of(fact(t, "P0021", "OCCU").id)?.name], [undefined, undefined, t.get<Task>("T0001")!.handovers![0]!.to]);
+    const read = theirsView(t).get<Person>("P0021")!;
+    const said = (texts: string[]): string[] => texts.map((s) => (s === OWN || s === THEIR ? "as it is" : s.includes("“") ? "quoted" : s));
+    assert.deepEqual(said(read.notes.map((n) => n.text)), ["as it is", "quoted"]);
+    assert.deepEqual(said([fact(theirsView(t), "P0021").note!, fact(theirsView(t), "P0021", "OCCU").note!]), ["as it is", "quoted"]);
+    // the next result, the same one again: nothing of here becomes theirs
+    x.accept({}, { take: "all" });
+    x.accept({ ...named, seq: 2 });
+    t = now(x);
+    assert.deepEqual([theirsOf(t)!.of("P0021"), theirsView(t).get<Person>("P0021")!.notes[0]!.text], [undefined, OWN]);
+    await sound(x);
+  } finally {
+    x.w.cleanup();
+  }
+});
+
+test("the same name with its source, of a person joined: one name, the source filled into it, once", opts, async () => {
+  for (const at of [undefined, "decomposed", "a second name"] as const) {
+    const x = await offered({
+      ...named,
+      before: (r) => {
+        named.before!(r);
+        if (at === "a second name") list(r.P0021!, "names").unshift({ given: "Prokop", surname: "Lhotka", kind: "alias" });
+      },
+      there: (r) => {
+        named.there(r);
+        if (at === "decomposed") list(r.P900001!, "names")[0]!.surname = "Lhoták".normalize("NFD");
+      },
+    });
+    try {
+      x.accept({}, { same: numbers(x.plan(), "possible"), take: "all" });
+      const t = now(x);
+      const source1 = results(t)[0]!.ids!.S900001;
+      const names = t.get<Person>("P0021")!.names;
+      assert.deepEqual(names.map((n) => [n.surname, n.citations?.map((c) => c.source), n.status]), [...(at === "a second name" ? [["Lhotka", undefined, undefined]] : []), ["Lhoták", [source1], "proven"]], String(at));
+      assert.deepEqual([short(x.plan({ ...named, seq: 2 })), filled(x.plan({ ...named, seq: 2 }))], [[], []]);
+      await sound(x);
+    } finally {
+      x.w.cleanup();
+    }
   }
 });

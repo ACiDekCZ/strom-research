@@ -150,6 +150,8 @@ const BY: Record<string, (x: Obj) => string> = {
   links: (x) => `${x.type}|${x.ref}`,
   refs: (x) => String(x.system),
 };
+/** A name by its words: two alike are one name, whatever each says of its sources (nothing went to tell them by). */
+const nameWords = (x: Obj): string => JSON.stringify([x.given, x.surname, x.prefix, x.suffix, x.kind ?? "birth"].map((v) => (typeof v === "string" ? v.normalize("NFC").trim() : "")));
 const IN_ORDER: ReadonlySet<string> = new Set(["names", "variants", "claims"]);
 /** Whole or not at all: half of one would say something else. */
 const WHOLE: ReadonlySet<string> = new Set(["citations", "claims", "clips", "links", "participants", "refs"]);
@@ -169,6 +171,7 @@ function rows(lists: Sides, field: string): unknown[][] {
     left = left.filter((x) => !isObj(x) || typeof x.id !== "string" || !put(x, (row) => has(row, (y) => y.id === x.id)));
     const by = BY[field];
     if (by) left = left.filter((x) => !isObj(x) || !put(x, (row) => has(row, (y) => by(y) === by(x))));
+    if (field === "names") left = left.filter((x) => !isObj(x) || !put(x, (row) => has(row, (y) => nameWords(y) === nameWords(x))));
     // the names, the variants: what is left stands where the one it was changed from stood
     if (IN_ORDER.has(field)) left = left.filter((x) => !put(x, (row) => row[WENT] !== undefined));
     for (const x of left) {

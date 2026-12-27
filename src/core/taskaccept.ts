@@ -493,15 +493,17 @@ class Taker implements Desk {
     }
 
     const given = Object.fromEntries([...plan.fresh.flatMap((r) => [r.id, ...((r as { events?: Event[] }).events ?? []).map((e) => e.id)]), ...plan.facts.map((f) => f.fact.id)].filter(isTheirs).map((id) => [id, this.ids.get(id)!]));
+    const same = [...this.d.same].map(([id]) => this.ids.get(id)!);
     for (const [id] of this.d.same) given[id] = this.ids.get(id)!;
     const entry = (x: Result | undefined): Result => {
       const ids = { ...x?.ids, ...given };
+      const joined = [...new Set([...(x?.joined ?? []), ...same])];
       const conflicts = [...new Set([...(x?.conflicts ?? []), ...this.settled])];
       const refused = this.refusals(x?.refused);
       const { refused: _r, ...was } = x ?? { id: plan.result.id, seq: plan.result.seq, at: this.at, session, ...(head ? { head } : {}) } as Result;
       return {
         ...was,
-        ...(Object.keys(ids).length ? { ids } : {}), left: [...new Set([...this.left, ...this.leads])], ...(refused.length ? { refused } : {}), ...(conflicts.length ? { conflicts } : {}),
+        ...(Object.keys(ids).length ? { ids } : {}), ...(joined.length ? { joined } : {}), left: [...new Set([...this.left, ...this.leads])], ...(refused.length ? { refused } : {}), ...(conflicts.length ? { conflicts } : {}),
       };
     };
     const handovers = (t.handovers ?? []).map((x) => {
