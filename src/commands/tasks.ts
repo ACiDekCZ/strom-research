@@ -257,6 +257,11 @@ export function wakesBy(tree: Tree, shared: string | undefined, t: Task, display
     return `${t.id} waits for images ${t.awaits!.images} of ${w.recordset} saved by the user into ${dir}: strom takes them by itself (as they are saved while the bridge runs, else at the next session's start) and the task comes back once all of them are there — a part of them, it waits on; the user's answer brings it back too`;
   if (w) return `${t.id} waits: the user's answer, or images of ${w.recordset} saved into ${dir}, bring it back by themselves`;
   if (t.awaitsCheck) return `${t.id} waits for the user's check of ${t.awaitsCheck.url}: their answer brings it back (strom's menu, What waits; the Strom app)`;
+  // the agent's browser: nothing went out and nobody replies (strom task wait --browser)
+  if (t.awaitsBrowser)
+    return t.awaitsBrowser.names?.length
+      ? `${t.id} waits for the user to choose the browser (${t.awaitsBrowser.names.join(", ")}): their answer brings it back (strom's menu, What waits; the Strom app)`
+      : `${t.id} waits for a connected browser: it comes back by itself once your browser opens a page in this research (or the user returns it from What waits)`;
   if (SENDABLE.includes(waitKindOf(t))) return `${t.id} waits: once the user says the request went out (strom task sent ${t.id}), for the reply — their answer brings it back`;
   return `${t.id} waits for the user: their answer brings it back (strom's menu, What waits; the Strom app) — nothing else does`;
 }
