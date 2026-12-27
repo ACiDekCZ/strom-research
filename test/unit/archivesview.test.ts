@@ -165,7 +165,7 @@ test("a signature: signed, stopped, ended — one of them, never with a decision
   p.sign("manual.example");
   const s = p.item("rucni");
   assert.equal(short(s), "signed | strom | manual | manual");
-  assert.deepEqual(s.signed, { at: "2026-11-10T10:00:00.000Z", quoteAtSign: quote, sourceAtSign: "", checkedAtSign: "2026-11-04" });
+  assert.deepEqual(s.signed, { at: "2026-11-10T10:00:00.000Z", quoteAtSign: quote, sourceAtSign: "https://www.lhota.example/pravidla", checkedAtSign: "2026-11-04" });
   assert.equal(s.signable, undefined);
   for (const [name, state] of [
     ["paused", { paused: { at: "2026-11-12T10:00:00.000Z", answer: "403 Forbidden", signedAt: "2026-11-10T10:00:00.000Z" } }],

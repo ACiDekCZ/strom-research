@@ -336,6 +336,8 @@ export class Context {
       );
       // the input ended before an answer (stdin closed): nobody to ask — a moment later, so Ctrl-C stays the person's
       rl.once("close", () => setImmediate(() => done(() => reject(new InputEnded()))));
+      // the terminal gone while asked (Linux: its window closed, read EIO, before the signal): ended the same, never a crash
+      rl.on("error", () => done(() => reject(new InputEnded())));
     });
   }
 

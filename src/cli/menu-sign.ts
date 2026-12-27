@@ -63,7 +63,10 @@ export async function signAsked(ctx: Context, lang: string, root: string, host: 
     }
   };
   const signals = { SIGHUP: closed(129), SIGINT: closed(130), SIGTERM: closed(143) } as const;
+  // however strom ends while the question stands (its terminal gone, an error nobody caught): no
+  const unanswered = () => void declineAsk(ctx.env, req);
   for (const [s, f] of Object.entries(signals)) process.once(s, f);
+  process.once("exit", unanswered);
   try {
     const shownAs = openAsk(ctx.env, req);
     if (shownAs !== "waiting") {
@@ -112,6 +115,7 @@ export async function signAsked(ctx: Context, lang: string, root: string, host: 
     }
   } finally {
     for (const [s, f] of Object.entries(signals)) process.off(s, f);
+    process.off("exit", unanswered);
   }
   say("");
   say(t("ui.sign.signed", { when: humanWhen(new Date((humanClock.now ?? Date.now)()).toISOString(), lang), title: on.item.name }));

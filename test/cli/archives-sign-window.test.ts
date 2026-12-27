@@ -206,8 +206,8 @@ test("in a real terminal: a yes typed ahead is no answer; Ctrl-C and the window 
   const shut = inTerminal(w, link(start()));
   await shut.shows("Podepsat? [a/N]");
   shut.close();
-  await shut.ended;
-  assert.deepEqual([state(w), signed(w)], ["declined", undefined]);
+  const end = await shut.ended;
+  assert.deepEqual([state(w), signed(w)], ["declined", undefined], `${end.code}: ${end.text.slice(-600)}`);
 
   // two windows of one request: the app calls it off, both say so; a yes after it writes nothing
   const req = start();
