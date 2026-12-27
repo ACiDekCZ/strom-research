@@ -11,6 +11,7 @@ import { recordLabel } from "./find.ts";
 import * as git from "./git.ts";
 import { scanTitle } from "./handapp.ts";
 import type { AnyRecord, Family, Person } from "./model.ts";
+import { handedIds, handedName } from "./smalltree.ts";
 import { livingOfTree } from "./taskcut.ts";
 import { assertReturnable, notSmall, packResult, type ResultCounts, type TaskResult } from "./taskresult.ts";
 import { oneLineName } from "./text.ts";
@@ -63,25 +64,30 @@ function livingIn(tree: Tree, r: TaskResult): number {
 }
 
 /** What is new since the last result: told from the research as it stood then; undefined where its history lacks it. */
-function sincePrev(tree: Tree, shared: string | undefined): Partial<ResultCounts> | undefined {
+function sincePrev(tree: Tree, shared: string | undefined, tasks: Asked): Partial<ResultCounts> | undefined {
   const head = tree.config.handover?.returned?.head;
   if (!head || !git.hasCommit(tree.root, head)) return undefined;
   try {
-    const { removed: _r, ...counts } = packResult(tree, { ...(shared ? { shared } : {}), since: head }).counts;
+    const { removed: _r, ...counts } = packResult(tree, { ...(shared ? { shared } : {}), since: head, ...tasks }).counts;
     return counts;
   } catch {
     return undefined;
   }
 }
 
-/** The only task a small research returns; another one is none of it. */
+/** The task a small research returns (of several the first, whichever of them are asked for); another one is none of it. */
 export function returnedTask(tree: Tree, asked: readonly string[]): string {
   const h = tree.config.handover;
   if (!h) throw notSmall();
-  const other = asked.find((id) => id !== h.task);
-  if (other) throw new UsageError(`${other} did not come into this research as a task handed over`, { hint: `it is ${h.task}`, code: "handover.none", params: { task: other } });
+  const ids = handedIds(tree);
+  const other = asked.find((id) => !ids.includes(id));
+  if (other) throw new UsageError(`${other} did not come into this research as a task handed over`, { hint: `it is ${handedName(h)}`, code: "handover.none", params: { task: other } });
   return h.task;
 }
+
+type Asked = { tasks?: { id: string }[] };
+/** Of several handed over in one file the ones asked for; none named: those done here. */
+const askedOf = (tree: Tree, asked: readonly string[]): Asked => (tree.config.handover?.tasks && asked.length ? { tasks: asked.map((id) => ({ id })) } : {});
 
 const REFUSED = /^task\.return-/;
 
@@ -95,12 +101,16 @@ export function returnPreview(tree: Tree, asked: readonly string[], shared: stri
     to: h.from ?? "", for: h.for === "own" ? "computer" : "person",
   };
   try {
-    const r = packResult(tree, shared ? { shared } : {});
+    const tasks = askedOf(tree, asked);
+    const r = packResult(tree, { ...(shared ? { shared } : {}), ...tasks });
     const nothing = r.nothing || r.same;
     if (!nothing) assertReturnable(tree, r);
-    const since = last && sincePrev(tree, shared);
+    const since = last && sincePrev(tree, shared, tasks);
     return {
-      ...base, can: true, nothing, bytes: r.bytes, state: r.work,
+      ...base, can: true, nothing,
+      // each of several with its own words
+      ...(r.tasks ? { tasks: r.tasks.map((t) => ({ id: t.id, n: t.n, done: t.finished, left: t.left || null, summary: t.summary })), waits: r.waits } : {}),
+      bytes: r.bytes, state: r.work,
       counts: { ...r.counts, notes: r.notes.length }, ...(since ? { sincePrev: since } : {}),
       examples: examples(tree, r), living: livingIn(tree, r),
       stays: r.stays, unused: r.unused.length, summary: r.summary, done: r.finished, left: r.left || null,

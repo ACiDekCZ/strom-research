@@ -52,9 +52,15 @@ function freeFile(env: Env, name: string): string {
 
 export const handFile = (env: Env, p: TaskPack): string => freeFile(env, handFileBase(p));
 
+/** The tasks a result is of in a line: the first `most` of several, and how many more. */
+const returnedName = (r: TaskResult, most = 1): string => {
+  const ids = r.tasks?.map((t) => t.id) ?? [r.handover.task];
+  return `${ids.slice(0, most).join(", ")}${ids.length > most ? ` +${ids.length - most}` : ""}`;
+};
+
 /** The file of a result: the task's number, which result it is, the day — no name of anybody. */
 export const returnFile = (env: Env, tree: Tree, r: TaskResult): string =>
-  freeFile(env, safeFolderName(`${r.handover.task} ${ui(tree.lang, "ui.task.return.file", { n: r.seq })} ${dayOf(new Date().toISOString())}`));
+  freeFile(env, safeFolderName(`${returnedName(r)} ${ui(tree.lang, "ui.task.return.file", { n: r.seq })} ${dayOf(new Date().toISOString())}`));
 
 /** A README.txt in the research language, and in English when that is another one. */
 function readme(tree: Tree, file: string, say: (lang: string, file: string) => string): string {
@@ -70,4 +76,4 @@ export const handReadme = (tree: Tree, p: TaskPack, out: string): string =>
     : ui(lang, "ui.task.hand.readme", { task: p.cut.task.id, title: p.cut.task.what, file, win: INSTALL_WINDOWS, unix: INSTALL_UNIX }));
 
 export const returnReadme = (tree: Tree, r: TaskResult, out: string): string =>
-  readme(tree, out, (lang, file) => ui(lang, "ui.task.return.readme", { task: r.handover.task, n: r.seq, file }));
+  readme(tree, out, (lang, file) => ui(lang, "ui.task.return.readme", { task: returnedName(r, 20), n: r.seq, file }));

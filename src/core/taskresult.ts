@@ -31,10 +31,12 @@ import { RECORD_TYPES, SCHEMA_VERSION, type AnyRecord, type Event, type Input, t
 import { isScan } from "./pack.ts";
 import { displayName } from "./people.ts";
 import { openSessions } from "./session.ts";
+import { answersCame, handedIds, handedName } from "./smalltree.ts";
 import { byTypeAndNumber, notToPassOn, within, type CutFile } from "./taskcut.ts";
 import { foundCommit, handoverToken, type FoundHandover } from "./taskfound.ts";
 import { NOBODY } from "./taskopen.ts";
-import { fileThere, mediaName, notesOf, sha256, TASK_PACK_LIMITS as MAX, TASK_RESULT_FORMATS, TASK_RESULT_KIND, writeZip } from "./taskpack.ts";
+import { fileThere, mediaName, NEEDS_TASKS, notesOf, sha256, TASK_PACK_LIMITS as MAX, TASK_RESULT_FORMATS, TASK_RESULT_KIND, writeZip } from "./taskpack.ts";
+import { goesWith, handedWork, isOver } from "./taskwork.ts";
 import { VERSION, type Tree } from "./tree.ts";
 import { settledRecord, validateRecord } from "./validate.ts";
 
@@ -68,6 +70,13 @@ export interface TaskResultManifest {
   removed: TakenBack[];
   /** What the strom here did not take of the package: whoever worked on the task did not see it. */
   leftOut?: string[];
+  /**
+   * Of several tasks handed over in one file (`needs`: NEEDS_TASKS): those this result is of, each with its own words —
+   * `n`: the result that first said them; one that went back before is in every later one. `result` says then only
+   * whether all of the hand-over is done. `of`: whose work a record is, where that is known.
+   */
+  tasks?: { id: string; finished: boolean; summary: string; left: string; n: number }[];
+  of?: Record<string, string[]>;
   records: { count: number; sha256: string };
   media: { id: string; file: string; sha256: string; bytes: number; mime: string }[];
   texts?: string[];
@@ -101,10 +110,29 @@ export interface FactSaid {
   changed?: true;
 }
 
+/** One of several tasks handed over in one file, in a result. */
+export interface ReturnedTask {
+  id: string;
+  finished: boolean;
+  summary: string;
+  left: string;
+  /** The result that first says this of it: this one, or an earlier. */
+  n: number;
+  /** Whether it was in an earlier result: it goes again unasked. */
+  before: boolean;
+  agentDone: boolean;
+  /** What the sessions here said of it, by which its words are the same as before. */
+  work: string;
+}
+
 /** What would go back, before anything is written. */
 export interface TaskResult {
   handover: FoundHandover;
   audience: Audience;
+  /** Several tasks handed over together: those that go, and those that stay handed over; `ownersOf`: whose work a record is. */
+  tasks?: ReturnedTask[];
+  waits?: { id: string; done: boolean }[];
+  ownersOf?: Record<string, string[]>;
   finished: boolean;
   summary: string;
   left: string;
@@ -223,6 +251,31 @@ export interface ReturnSaid {
   left?: string;
 }
 
+/** Which of several tasks goes back, with what the person says of it (none: as the last session ended it). */
+export interface ReturnTask {
+  id: string;
+  said?: ReturnSaid;
+}
+
+/**
+ * The tasks that go back of those handed over in one file: the ones asked for, else those done here — and always those
+ * an earlier result had, a later one holds all of those before.
+ */
+function goingBack(tree: Tree, h: FoundHandover, asked: readonly ReturnTask[] | undefined): ReturnTask[] {
+  const all = h.tasks!;
+  const none = asked?.find((a) => !all.some((t) => t.id === a.id));
+  if (none)
+    throw new UsageError(`${none.id} is none of the tasks handed over here`, {
+      hint: `they are ${all.slice(0, 20).map((t) => t.id).join(" ")}${all.length > 20 ? ` +${all.length - 20}` : ""}`,
+      code: "task.return-task",
+      params: { task: none.id },
+    });
+  return all.flatMap((t): ReturnTask[] => {
+    const a = asked?.find((x) => x.id === t.id);
+    return a || t.returned || (!asked && isOver(tree.get<Task>(t.id))) ? [a ?? { id: t.id }] : [];
+  });
+}
+
 /** The most characters of what is left, as the person writes it. */
 export const LEFT_MAX = 2000;
 
@@ -230,26 +283,32 @@ export const LEFT_MAX = 2000;
  * What of the small research goes back, as it goes: read only. A session at work in it: refused. Whether the task is
  * done is the person's to say (`said`); unsaid, it is what they said of the same work before, else what the last session
  * here ended with. `since`: told from that commit instead of from what came (what is new since the last result).
+ * `tasks`: of several handed over in one file, the ones that go back now (goingBack) — with them goes their own work and
+ * nobody's in particular (core/taskwork.ts), the rest stays handed over.
  */
-export function packResult(tree: Tree, o: { shared?: string; said?: ReturnSaid; since?: string }): TaskResult {
+export function packResult(tree: Tree, o: { shared?: string; said?: ReturnSaid; since?: string; tasks?: readonly ReturnTask[] }): TaskResult {
   const h = tree.config.handover;
   if (!h) throw notSmall();
   const open = openSessions(tree)[0];
   if (open)
-    throw new UsageError(`${h.task} is being worked on now (${open.id}): its result is written once the session is closed`, {
+    throw new UsageError(`${(h.tasks && open.task) || h.task} is being worked on now (${open.id}): its result is written once the session is closed`, {
       hint: `strom session close ${open.id} --done "<what came of it>" --next "<what is left>"`,
       code: "task.return-session",
-      params: { task: h.task, session: open.id },
+      params: { task: (h.tasks && open.task) || h.task, session: open.id },
     });
+  const handed = new Set(handedIds(tree));
+  const going = h.tasks ? goingBack(tree, h, o.tasks) : undefined;
+  const others = new Set(going ? [...handed].filter((id) => !going.some((g) => g.id === id)) : []);
+  const work = going && handedWork(tree);
   const came = cameWith(tree, h.task, o.since);
   const audience: Audience = h.for === "own" ? "own" : "other";
   const living: Living = { ...NOBODY, ...(tree.config.id ? { tree: tree.config.id } : {}) };
   const onlyName = new Set([...h.stubs, ...h.hidden]);
   // the answers that came with the task are the other research's
-  const own = (r: AnyRecord, answers: number): AnyRecord => {
-    if (r.id !== h.task) return r;
+  const own = (r: AnyRecord): AnyRecord => {
+    if (!handed.has(r.id)) return r;
     const { answers: all, ...rest } = r as Task;
-    const here = (all ?? []).slice(answers);
+    const here = (all ?? []).slice(answersCame(tree, r.id));
     return here.length ? { ...rest, answers: here } : rest;
   };
   // a version written here after its story was approved waits beside it (Story.draft): what goes back is these last words
@@ -268,9 +327,16 @@ export function packResult(tree: Tree, o: { shared?: string; said?: ReturnSaid; 
     for (const r of tree.list<AnyRecord>(type)) {
       raw.set(r.id, r);
       if (OFF(r) || (!came.records.has(r.id) && over(r))) continue;
-      const x = out(own(r, h.answers ?? 0));
+      const x = out(own(r));
       if (x) now.set(r.id, x);
     }
+  }
+  // of several tasks only some go: what the others alone wrote stays here, as if it were not written yet
+  const goes = work && goesWith(work, raw, new Set(going!.map((g) => g.id)), others);
+  if (goes) {
+    // what an earlier result had is in this one as well
+    for (const id of h.returned?.new ?? []) goes.add(id);
+    for (const id of [...now.keys()]) if (!going!.length || !goes.has(id)) now.delete(id);
   }
   const files = new Map<string, CutFile>();
   const stays: StaysHere[] = [];
@@ -330,7 +396,7 @@ export function packResult(tree: Tree, o: { shared?: string; said?: ReturnSaid; 
       records.push(is);
       continue;
     }
-    const before = whole(out(own(was, h.answers ?? 0)) ?? was, was);
+    const before = whole(out(own(was)) ?? was, was);
     if (is.type === "person" && before.type === "person" && onlyName.has(id)) is.names = before.names;
     if ((is.type === "media" || is.type === "input") && "file" in before) is.file = before.file;
     if (gist(is) === gist(before)) continue;
@@ -339,7 +405,7 @@ export function packResult(tree: Tree, o: { shared?: string; said?: ReturnSaid; 
     records.push(is);
     const f = factsOf(before, is);
     facts.push(...f);
-    if (!f.length && id !== h.task) otherChanged++;
+    if (!f.length && !handed.has(id)) otherChanged++;
     // a fact taken back here: said with its reason, never only missing
     for (const e of events(raw.get(id))) {
       if (!eventOff(e) || events(was).every((w) => w.id !== e.id || eventOff(w))) continue;
@@ -351,7 +417,7 @@ export function packResult(tree: Tree, o: { shared?: string; said?: ReturnSaid; 
     const reason = r?.retracted?.reason ?? (r && over(r) ? (r as Task).state : "");
     removed.push({ id, reason: ownText(reason, living, audience), ...(r?.mergedInto ? { into: r.mergedInto } : {}) });
   };
-  for (const [id, r] of came.records) if (!STAY.has(r.type) && !now.has(id)) gone(id);
+  for (const [id, r] of came.records) if (!STAY.has(r.type) && !now.has(id) && (!goes || (going!.length && goes.has(id)))) gone(id);
   // an earlier result had it, this one does not: the reader of both learns why
   for (const id of h.returned?.new ?? []) if (!now.has(id)) gone(id);
 
@@ -367,44 +433,72 @@ export function packResult(tree: Tree, o: { shared?: string; said?: ReturnSaid; 
   const task = raw.get(h.task) as Task | undefined;
   const agentDone = task?.state === "done";
   const words = (s: string | undefined) => ownText((s ?? "").trim(), living, audience);
-  const summary = words(last?.summary || (agentDone ? task.result : undefined));
+  const seqNow = (h.returned?.seq ?? 0) + 1;
+  const tasks = going?.map((g) => wordsOf(g, { task: raw.get(g.id) as Task | undefined, last: work!.sessions(g.id).at(-1), was: h.tasks!.find((t) => t.id === g.id)!.returned, seq: seqNow, words }));
+  const summary = tasks ? "" : words(last?.summary || (agentDone ? task.result : undefined));
   // of a finished task too: what the session saw to be done next is a find of its own
-  const next = words(last?.next);
+  const next = tasks ? "" : words(last?.next);
 
   const newSources = made.filter((id) => now.get(id)!.type === "source");
   const cut = [...files.values()];
   const notes = audience === "own"
-    ? notesOf(tree, { images: new Set([...there.values()].filter((r) => r.type === "media").map((r) => r.id)), named: new Set([h.task, ...[...there.values()].filter((r) => r.type === "source").map((r) => r.id)]), living })
+    ? notesOf(tree, { images: new Set([...there.values()].filter((r) => r.type === "media").map((r) => r.id)), named: new Set([...(going?.map((g) => g.id) ?? [h.task]), ...[...there.values()].filter((r) => r.type === "source").map((r) => r.id)]), living })
         .filter((n) => came.notes.get(n.name) !== n.text)
     : [];
   const text = stringifyCanonical(records);
   made.sort(idOrder);
   removed.sort((a, b) => idOrder(a.of ?? a.id, b.of ?? b.id) || idOrder(a.id, b.id));
   const content = { records: text, changed, new: made, removed, summary, notes, files: cut.map((f) => f.sha) };
-  const work = sha256(stringifyCanonical({ ...content, next, agentDone }));
-  const before = h.returned?.work === work && h.returned.finished !== undefined ? h.returned : undefined;
-  const finished = o.said ? o.said.done : (before?.finished ?? agentDone);
+  const did = sha256(stringifyCanonical({ ...content, next, agentDone, ...(tasks ? { tasks: tasks.map((t) => [t.id, t.work]) } : {}) }));
+  const before = h.returned?.work === did && h.returned.finished !== undefined ? h.returned : undefined;
+  // of several: the whole of the hand-over is done
+  const finished = tasks ? tasks.length === handed.size && tasks.every((t) => t.finished) : o.said ? o.said.done : (before?.finished ?? agentDone);
   // what a session that did not finish it left to do is not left once the person says it is done
-  const left = o.said ? (o.said.done ? (agentDone ? next : "") : words(o.said.left)) : (before?.left ?? next);
-  const of = sha256(stringifyCanonical({ ...content, finished, left }));
+  const left = tasks ? "" : o.said ? (o.said.done ? (agentDone ? next : "") : words(o.said.left)) : (before?.left ?? next);
+  const of = sha256(stringifyCanonical({ ...content, finished, left, ...(tasks ? { tasks: tasks.map(({ id, finished, summary, left }) => ({ id, finished, summary, left })) } : {}) }));
   const same = h.returned?.of === of;
+  if (same) for (const t of tasks ?? []) t.n = Math.min(t.n, h.returned!.seq);
   const newOf = (type: RecordType) => made.map((id) => now.get(id)!).filter((r) => r.type === type);
   const searches = newOf("search") as Extract<AnyRecord, { type: "search" }>[];
   const notFound = count(searches, (s) => s.result === "negative");
   const counted: ReadonlySet<RecordType> = new Set(["source", "person", "search", "media"]);
   const bytes = new Map(cut.map((f) => [f.sha, f.bytes]));
   return {
-    handover: h, audience, finished, summary, left, agentDone, changed, new: made, removed, count: records.length, records: text, schema: came.schema,
+    handover: h, audience,
+    ...(tasks
+      ? {
+          tasks, waits: [...others].map((id) => ({ id, done: isOver(tree.get<Task>(id)) })),
+          ownersOf: Object.fromEntries(records.map((r) => [r.id, work!.of(r.id).filter((t) => !others.has(t))] as const).filter(([, t]) => t.length)),
+        }
+      : {}),
+    finished, summary, left, agentDone, changed, new: made, removed, count: records.length, records: text, schema: came.schema,
     files: cut, notes, stays, unused,
     counts: {
       sources: newSources.length, scans: files.size, people: newOf("person").length, factsAdded: count(facts, (f) => !f.changed), factsChanged: count(facts, (f) => !!f.changed),
       found: searches.length - notFound, notFound,
       otherNew: count(made, (id) => !counted.has(now.get(id)!.type)), otherChanged, removed: removed.length,
     },
-    facts, seq: (h.returned?.seq ?? 0) + (same ? 0 : 1), same, of, work,
+    facts, seq: (h.returned?.seq ?? 0) + (same ? 0 : 1), same, of, work: did,
     bytes: Buffer.byteLength(text) + notes.reduce((n, x) => n + Buffer.byteLength(x.text), 0) + [...bytes.values()].reduce((n, x) => n + x, 0),
-    nothing: !records.length && !removed.length && !notes.length && !finished && !summary && !left,
+    nothing: tasks ? !tasks.length : !records.length && !removed.length && !notes.length && !finished && !summary && !left,
   };
+}
+
+/** The words of one of several tasks: the person's, else theirs of the same work before, else its last session's. */
+function wordsOf(
+  g: ReturnTask,
+  o: { task: Task | undefined; last: Session | undefined; was: NonNullable<FoundHandover["tasks"]>[number]["returned"]; seq: number; words: (s: string | undefined) => string },
+): ReturnedTask {
+  const { task, last, was, words } = o;
+  const agentDone = task?.state === "done";
+  const summary = words(last?.summary || (agentDone ? task.result : undefined));
+  const next = words(last?.next);
+  const work = sha256(stringifyCanonical({ summary, next, agentDone, ...(last ? { session: last.id } : {}) }));
+  const same = was?.work === work ? was : undefined;
+  const finished = g.said ? g.said.done : (same?.finished ?? agentDone);
+  const left = g.said ? (g.said.done ? (agentDone ? next : "") : words(g.said.left)) : same ? (same.left ?? "") : next;
+  const again = !!same && same.finished === finished && (same.left ?? "") === left;
+  return { id: g.id, finished, summary, left, n: again ? same.seq : o.seq, before: !!was, agentDone, work };
 }
 
 /** The archive whose terms do not let a new image be passed on unasked. */
@@ -453,11 +547,13 @@ function tooBig(r: TaskResult): void {
   const is: [keyof typeof MAX, number][] = [
     ["count", r.count], ["records", Buffer.byteLength(r.records)], ["images", names.size], ["image", r.files.reduce((n, f) => Math.max(n, f.bytes), 0)],
     ["files", names.size + r.notes.length + 3], ["total", r.bytes + MAX.manifest],
+    // the words of many tasks
+    ...(r.tasks ? [["manifest", 2000 + 300 * r.files.length + Buffer.byteLength(JSON.stringify([r.tasks, r.ownersOf, r.changed, r.new, r.removed]))] satisfies [keyof typeof MAX, number]] : []),
   ];
   const [what, n] = is.find(([w, x]) => x > MAX[w]) ?? [];
   if (!what) return;
   const size = (x: number) => (what === "count" || what === "images" || what === "files" ? String(x) : `${Math.ceil(x / MB)} MB`);
-  throw new UsageError(`the result of ${r.handover.task} would be over what one may hold (${what}: ${size(n!)}, at most ${size(MAX[what])})`, {
+  throw new UsageError(`the result of ${handedName(r.handover)} would be over what one may hold (${what}: ${size(n!)}, at most ${size(MAX[what])})`, {
     code: "task.return-big",
     params: { task: r.handover.task, is: size(n!), max: size(MAX[what]) },
   });
@@ -479,10 +575,11 @@ export function resultManifest(tree: Tree, r: TaskResult, id: string, at: string
   const h = r.handover;
   const { token, format } = assertReturnable(tree, r);
   return {
-    kind: TASK_RESULT_KIND, format, minFormat: format, needs: [], schema: SCHEMA_VERSION, strom: VERSION, created: at,
+    kind: TASK_RESULT_KIND, format, minFormat: format, needs: r.tasks ? [NEEDS_TASKS] : [], schema: SCHEMA_VERSION, strom: VERSION, created: at,
     handover: { id: h.id, token, pack: h.pack, schema: r.schema },
     result: { id, seq: r.seq, finished: r.finished, summary: r.summary, left: r.left },
     task: h.task, changed: r.changed, new: r.new, removed: r.removed,
+    ...(r.tasks ? { tasks: r.tasks.map(({ id, finished, summary, left, n }) => ({ id, finished, summary, left, n })), of: r.ownersOf! } : {}),
     ...(h.leftOut?.length ? { leftOut: h.leftOut } : {}),
     records: { count: r.count, sha256: sha256(r.records) },
     media: r.files.map((f) => ({ id: f.id, file: mediaName(f), sha256: f.sha, bytes: f.bytes, mime: f.mime })),
@@ -503,8 +600,15 @@ export function rememberResult(tree: Tree, r: TaskResult, m: TaskResultManifest)
   const made = [...new Set([...(h.returned?.new ?? []), ...r.new])].sort(idOrder);
   const head = git.head(tree.root);
   tree.updateConfig(
-    (c) => void (c.handover!.returned = { id: m.result.id, seq: r.seq, at: m.created, of: r.of, new: made, work: r.work, finished: r.finished, left: r.left, ...(head ? { head } : {}) }),
-    { op: "task.return", summary: `${h.task}: result ${r.seq}` },
+    (c) => {
+      for (const t of r.tasks ?? []) {
+        // what an earlier result said of it as well stays of that one
+        const kept = c.handover!.tasks!.find((x) => x.id === t.id)!;
+        if (t.n === r.seq) kept.returned = { seq: r.seq, at: m.created, work: t.work, finished: t.finished, ...(t.left ? { left: t.left } : {}) };
+      }
+      c.handover!.returned = { id: m.result.id, seq: r.seq, at: m.created, of: r.of, new: made, work: r.work, finished: r.finished, left: r.left, ...(head ? { head } : {}) };
+    },
+    { op: "task.return", summary: `${r.tasks ? r.tasks.map((t) => t.id).join(" ") : h.task}: result ${r.seq}` },
   );
 }
 

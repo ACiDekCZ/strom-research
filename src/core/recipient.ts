@@ -8,6 +8,7 @@ import { openSessions } from "./session.ts";
 import { handedIds } from "./smalltree.ts";
 import type { FoundHandover } from "./taskfound.ts";
 import { LEFT_MAX, packResult } from "./taskresult.ts";
+import { isOver } from "./taskwork.ts";
 import { oneLineName } from "./text.ts";
 import type { Tree } from "./tree.ts";
 
@@ -56,7 +57,7 @@ export function handedTasks(tree: Tree): HandedTaskSaid[] {
     const t = tree.get<Task>(id);
     const last = lastResult(h, id);
     const its = sessions.filter((s) => s.task === id);
-    const over = !t || !!t.retracted || t.state === "done" || t.state === "dropped";
+    const over = isOver(t);
     const since = !!last && its.some((s) => (s.ended ?? s.started) > last.at);
     const state = its.some((s) => s.state === "open") ? "working" : last && !since ? "returned" : over ? "done" : its.some((s) => s.state === "closed" && (!last || (s.ended ?? "") > last.at)) ? "working" : "open";
     return { id, what: oneLineName(t?.what ?? "", WHAT_MAX), state, ...(last ? { returnedIn: last } : {}) };
@@ -97,7 +98,8 @@ export function recipientSaid(tree: Tree, o: { archives: () => number; shared?: 
   const changed = changedSince(tree, o.shared);
   const ended = sessions.filter((s) => s.state === "closed").sort((a, b) => ((a.ended ?? a.started) < (b.ended ?? b.started) ? -1 : 1)).at(-1);
   // what is left as it was last said: of a result nothing changed since, the person's words (done: nothing is left)
-  const left = (last && !changed ? (last.finished ? undefined : last.left) : ended?.next)?.trim().slice(0, LEFT_MAX);
+  // of several each has its own words (`tasks`)
+  const left = h.tasks ? undefined : (last && !changed ? (last.finished ? undefined : last.left) : ended?.next)?.trim().slice(0, LEFT_MAX);
   const name = oneLineName(h.from ?? "", WHAT_MAX);
   const day = isDay(h.since) ? h.since : tree.config.created;
   const tasks = h.tasks && handedTasks(tree);

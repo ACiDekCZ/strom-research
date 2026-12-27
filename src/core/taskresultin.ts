@@ -8,14 +8,14 @@
 import path from "node:path";
 import { StromError, UsageError } from "./errors.ts";
 import { OFF, type Audience } from "./handfields.ts";
-import type { Handover } from "./handover.ts";
+import { HAND_TASKS_MAX, type Handover } from "./handover.ts";
 import { readJsonIfExists } from "./json.ts";
 import { SCHEMA_VERSION, type AnyRecord, type Input, type Media, type Task } from "./model.ts";
 import {
-  asRefusal, badPack, boxOf, checkFiles, fileIn, filesOf, isObj, jsonIn, knownFields, linkedWithin, notesIn, partOf, readable, saidLeftOut, SHA, takenRecords, texts, told, UUID, whole,
+  asRefusal, badPack, boxOf, checkFiles, fileIn, filesOf, isObj, jsonIn, knownFields, linkedWithin, notesIn, partOf, readable, saidLeftOut, SHA, takenRecords, TASK, texts, told, UUID, whole,
   type Obj, type TaskPackFile,
 } from "./taskopen.ts";
-import { sha256, TASK_PACK_IDS_FROM, TASK_PACK_KIND, TASK_PACK_LIMITS as MAX, TASK_PACK_MANIFEST, TASK_PACK_RECORDS, TASK_RESULT_KIND } from "./taskpack.ts";
+import { NEEDS_TASKS, sha256, TASK_PACK_IDS_FROM, TASK_PACK_KIND, TASK_PACK_LIMITS as MAX, TASK_PACK_MANIFEST, TASK_PACK_RECORDS, TASK_RESULT_KIND } from "./taskpack.ts";
 import type { TaskResultManifest } from "./taskresult.ts";
 import { factIds, typeOfId, type KnownTree, type Tree } from "./tree.ts";
 
@@ -62,10 +62,25 @@ function refusal(e: unknown, what: string): unknown {
 const MANIFEST: Record<keyof TaskResultManifest, readonly string[] | undefined> = {
   kind: undefined, format: undefined, minFormat: undefined, needs: undefined, schema: undefined, strom: undefined, created: undefined,
   handover: ["id", "token", "pack", "schema"], result: ["id", "seq", "finished", "summary", "left"], task: undefined, changed: undefined, new: undefined,
-  removed: ["id", "of", "reason", "into"], leftOut: undefined, records: ["count", "sha256"], media: ["id", "file", "sha256", "bytes", "mime"], texts: undefined,
+  removed: ["id", "of", "reason", "into"], tasks: ["id", "finished", "summary", "left", "n"], of: undefined, leftOut: undefined, records: ["count", "sha256"], media: ["id", "file", "sha256", "bytes", "mime"], texts: undefined,
 };
 const RECORD_ID = /^[A-Z]\d{4,9}$/u;
 const isId = (v: unknown): v is string => typeof v === "string" && RECORD_ID.test(v) && (typeOfId(v) !== undefined || v.startsWith("E"));
+
+/** Of several tasks handed over in one file: which this result is of, said by its `needs` and listed, or neither. */
+function severalIn(m: Obj, seq: number, bad: (what: string) => StromError): void {
+  const { tasks, of } = m;
+  const says = (m.needs as string[]).includes(NEEDS_TASKS);
+  if (says !== (tasks !== undefined) || (!says && of !== undefined)) throw bad("tasks");
+  if (!says) return;
+  if (!Array.isArray(tasks) || !tasks.length || tasks.length > HAND_TASKS_MAX) throw bad("tasks");
+  for (const t of tasks)
+    if (!isObj(t) || typeof t.id !== "string" || !TASK.test(t.id) || typeof t.finished !== "boolean" || typeof t.summary !== "string" || typeof t.left !== "string" || !whole(t.n, seq) || t.n < 1) throw bad("tasks");
+  const ids = new Set((tasks as { id: string }[]).map((t) => t.id));
+  if (ids.size !== tasks.length) throw bad("tasks");
+  // whose work a record is says only a task of this very result
+  if (!isObj(of) || !Object.entries(of).every(([id, x]) => isId(id) && texts(x, (t) => ids.has(t)) && x.length)) throw bad("of");
+}
 
 function manifestOf(data: Buffer, leftOut: Set<string>): TaskResultManifest {
   const m = jsonIn(data, TASK_PACK_MANIFEST);
@@ -81,6 +96,7 @@ function manifestOf(data: Buffer, leftOut: Set<string>): TaskResultManifest {
   if (typeof h.pack !== "string" || !SHA.test(h.pack) || !whole(h.schema) || h.schema < 1 || h.schema > SCHEMA_VERSION) throw bad("handover");
   if (!isObj(r) || typeof r.id !== "string" || !UUID.test(r.id) || !whole(r.seq, 1_000_000) || r.seq < 1 || typeof r.finished !== "boolean" || typeof r.summary !== "string" || typeof r.left !== "string") throw bad("result");
   if (typeof m.task !== "string" || !/^T\d{4,9}$/u.test(m.task) || typeof m.created !== "string" || typeof m.strom !== "string") throw bad("the task");
+  severalIn(m, r.seq, bad);
   told(m, bad);
   if (!texts(m.new, (s) => isId(s) && isTheirs(s) && !s.startsWith("E")) || new Set(m.new).size !== m.new.length) throw bad("new");
   if (!isObj(changed)) throw bad("changed");
