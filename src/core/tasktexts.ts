@@ -66,6 +66,26 @@ export interface Leftovers {
 /** How many words apart a given name and a surname may stand and still be of one person. */
 const NEAR = 6;
 const PHONE = /(?<![\p{L}\p{N}])(?:(?:\+|00)\d{1,3}[\s\u00a0()/.-]{0,2}\d[\d\s\u00a0()/.-]{6,}\d|(?:tel|phone|mobil|handy|telefon)\p{L}*[.:\s]{1,3}\d[\d\s\u00a0()/.-]{6,}\d)/giu;
+/** A number of nine digits written by threes, as a telephone without its country is ("777 123 456", "0903 123 456"); part of no longer one. */
+const NINE = /(?<![\p{L}\p{N}]|[\p{L}\p{N}][/_-]|\d[\s\u00a0.,])(?:0?[2-9]\d{2})(?:[\s\u00a0.-]\d{3}){2}(?![\p{L}\p{N}]|[/_-][\p{L}\p{N}]|[\s\u00a0.,]\d{3}(?!\d))/gu;
+/** The word before a number that says it is one of a book, an image or an archive (inv. č. 602 123 456), in the languages strom speaks and the archives' own. */
+const OF_BOOK =
+  /(?<![\p{L}\p{M}])(?:(?:sign|sygn|invent|zespół|zespoł|karton|carton|knih|kniz|book|buch|matri|sním|sken|skan|scan|imag|bild|zdję|mikrofilm|microfilm|digit|folio|stran|seite|jednac)[\p{L}\p{M}]*|inv|fond|box|kn|band|bd|vol|volume|tom|tome|tomus|img|obr|obraz|film|films|filmu|fol|str|page|pages|pag|pp|list|listu|listy|blatt|čj|ref|ark|id|dgs)[\s.:,#(]*(?:(?:č|čís\p{L}*|cis\p{L}*|no|nos|nr|num\p{L}*|núm\p{L}*)[\s.:]*)?$/iu;
+/** Fields that hold where a record is, never a sentence. */
+const WHERE = new Set(["locator", "callNumber", "folio", "image", "page", "signature", "fond", "archive", "pages", "sheet", "number"]);
+
+/** Where a text has what may be a telephone number, in the order it stands there. */
+function phonesIn(t: OutText): { from: number; to: number }[] {
+  if (t.kind === "url") return [];
+  const out = [...t.text.matchAll(PHONE)].map((m) => ({ from: m.index, to: m.index + m[0].length }));
+  if (t.kind === "name" || WHERE.has(field(t))) return out;
+  for (const m of t.text.matchAll(NINE)) {
+    const at = { from: m.index, to: m.index + m[0].length };
+    if (out.some((x) => x.from < at.to && at.from < x.to) || OF_BOOK.test(t.text.slice(0, m.index).normalize("NFC")) || /000$/u.test(m[0])) continue;
+    out.push(at);
+  }
+  return out.sort((a, b) => a.from - b.from);
+}
 
 const around = (text: string, from: number, to: number): string => {
   const [a, z] = [Math.max(0, from - 30), Math.min(text.length, to + 30)];
@@ -126,8 +146,9 @@ export function leftovers(tree: Tree, texts: readonly OutText[], living: Living)
 
   const out: Leftovers = { names: [], surnames: [], phones: [] };
   const alone = new Map<string, { surname: string; dead: boolean; at: Place[] }>();
-  for (const { id, path, text, kind } of texts) {
-    if (kind !== "url") for (const m of text.matchAll(PHONE)) out.phones.push({ id, path, words: around(text, m.index, m.index + m[0].length) });
+  for (const one of texts) {
+    const { id, path, text, kind } = one;
+    for (const { from, to } of phonesIn(one)) out.phones.push({ id, path, words: around(text, from, to) });
     // an address keeps its words in escapes
     const said = kind === "url" ? decoded(text) : text;
     const tokens = nameTokens(said);
