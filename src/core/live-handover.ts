@@ -2,7 +2,8 @@
 // file off and putting one aside are plain requests of the bridge. What hands a task over, takes it back or shows a file
 // is the person's: only a request the app paired on this computer sealed (POST <token>/device/x, core/live-here.ts) gets
 // here (`act`); the same asked plainly is refused, whoever says it — the address and an Origin are what any program on
-// this computer may say. The agent's look at a result (spec 201 U18) is started and stopped plainly: it only proposes, and
+// this computer may say. A device of the home network asks its gateway, which says it here by a ticket of its own
+// (core/live-here.ts ofDevice, spec 201 V4). The agent's look at a result (spec 201 U18) is started and stopped plainly: it only proposes, and
 // nothing it proposes is written but by a sealed `accept`.
 //
 // Nothing here writes into the research. A strom of its own does (commands/handoverapp.ts), with a ticket for this one
@@ -26,6 +27,8 @@ import type { Env } from "./paths.ts";
 import { committed, errorText, forApp, refusal } from "./receive.ts";
 import { keptNames, reviewAtWork, reviewBefore, reviewOf, reviewSaid, reviewState, stopReview, type Judged } from "./resultreview.ts";
 import { stromLauncher } from "./self.ts";
+import { viaEnv } from "./devicevia.ts";
+import type { AppClient } from "./model.ts";
 import { settleFound } from "./taskfound.ts";
 import { LEFT_MAX } from "./taskresult.ts";
 import { Tree, type KnownTree } from "./tree.ts";
@@ -149,8 +152,8 @@ const nameOk = (v: unknown, max: number, empty = false): v is string => typeof v
 export interface HandoverRoutes {
   /** A plain request below <token>/handover (true: answered). */
   answer: (req: http.IncomingMessage, res: http.ServerResponse, origin: string | undefined, ...path: (string | undefined)[]) => boolean;
-  /** The person's request the paired app sealed: POST device/handover/<act>. */
-  act: (parts: readonly string[], body: Json, writing: (what: string, fn: () => Promise<DecideAnswer>) => Promise<DecideAnswer | undefined>) => Promise<DecideAnswer | undefined>;
+  /** The person's request the paired app sealed, or a device of the home network (`via`): POST device/handover/<act>. */
+  act: (parts: readonly string[], body: Json, writing: (what: string, fn: () => Promise<DecideAnswer>) => Promise<DecideAnswer | undefined>, via?: AppClient) => Promise<DecideAnswer | undefined>;
   /** What a strom that ended by force left (as the bridge starts). */
   settle: () => void;
 }
@@ -202,9 +205,9 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
   };
 
   /** A strom that writes one request of the person's. */
-  const doIt = (t: Keyed, act: string, request: Json) =>
+  const doIt = (t: Keyed, act: string, request: Json, via?: AppClient) =>
     new Promise<DecideAnswer>((resolve) => {
-      const run = spawnRun(b.root, { ...forApp(b.env, b.root), [TICKET_ENV]: issueTicket(t, act, request) }, b.track);
+      const run = spawnRun(b.root, { ...forApp(b.env, b.root), ...viaEnv(via), [TICKET_ENV]: issueTicket(t, act, request) }, b.track);
       run(["handover", "do", act, "--json"], (r) => {
         if (r.error) return resolve([500, refusal(errorText(r.error), "handover.failed")]);
         const data = jsonOf(r.stdout);
@@ -223,14 +226,14 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
     }));
 
   /** A strom that goes on whatever becomes of the bridge; `ended`: what it said, or that it did not start. */
-  const detached = (t: Keyed, act: string, request: Json, name: string, ended: (r: Pick<StromResult, "code" | "stdout" | "stderr"> | Error) => void): ChildProcess => {
+  const detached = (t: Keyed, act: string, request: Json, name: string, via: AppClient | undefined, ended: (r: Pick<StromResult, "code" | "stdout" | "stderr"> | Error) => void): ChildProcess => {
     const dir = path.join(handoverDir(b.root), "out");
     fs.mkdirSync(dir, { recursive: true });
     const [out, err] = [path.join(dir, `${name}.json`), path.join(dir, `${name}.err`)];
     const fds = [fs.openSync(out, "w"), fs.openSync(err, "w")] as const;
     const { command, args } = stromLauncher();
     const child = spawn(command, [...args, "handover", "make", act, "--json"], {
-      cwd: b.root, env: { ...forApp(b.env, b.root), [TICKET_ENV]: issueTicket(t, act, request) }, stdio: ["ignore", ...fds], detached: true, windowsHide: true,
+      cwd: b.root, env: { ...forApp(b.env, b.root), ...viaEnv(via), [TICKET_ENV]: issueTicket(t, act, request) }, stdio: ["ignore", ...fds], detached: true, windowsHide: true,
     });
     fds.forEach((fd) => fs.closeSync(fd));
     child.on("error", ended);
@@ -244,7 +247,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
   };
 
   /** The strom that makes a file: its answer is that it makes it, or why it does not. */
-  const makeIt = (t: Keyed, act: string, request: Json & { job: string }) =>
+  const makeIt = (t: Keyed, act: string, request: Json & { job: string }, via?: AppClient) =>
     new Promise<DecideAnswer>((resolve) => {
       let answered = false;
       const answer = (a: DecideAnswer) => {
@@ -253,7 +256,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
         clearInterval(looking);
         resolve(a);
       };
-      const child = detached(t, act, request, request.job, (said) => {
+      const child = detached(t, act, request, request.job, via, (said) => {
         if (said instanceof Error) return answer([500, refusal(errorText(said), "handover.failed")]);
         const j = readJob(t, request.job);
         const [done, not] = MADE[act]!;
@@ -284,7 +287,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
   const queued = (auto: boolean) => ({ state: "queued", auto, done: 0, total: 0 });
 
   /** Start the look; one at the same file already at work is that one, whatever it is of. `request.auto`: the agent decides it. */
-  const startReview = async (sha: string, request: Json): Promise<DecideAnswer> => {
+  const startReview = async (sha: string, request: Json, via?: AppClient): Promise<DecideAnswer> => {
     const t = tree();
     if (!t.key) return [409, refusal("the research has no seal key on this computer: nothing of it is handed over from here", "handover.no-key")];
     const auto = request.auto === true;
@@ -302,7 +305,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
       const other = now?.file ?? [...starting.keys()][0];
       if (other) return [409, refusal("the agent is looking at another result of this research", "review.running", { file: other })];
       fell.delete(sha);
-      begun = beginReview(t, sha, request).finally(() => starting.delete(sha));
+      begun = beginReview(t, sha, request, via).finally(() => starting.delete(sha));
       starting.set(sha, { auto, begun });
       void begun.then(([status, said]) => status === 202 || fell.set(sha, { at: Date.now(), code: String((said as Json).code), auto }));
     }
@@ -315,7 +318,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
     return got;
   };
 
-  const beginReview = (t: Keyed, sha: string, request: Json) =>
+  const beginReview = (t: Keyed, sha: string, request: Json, via?: AppClient) =>
     new Promise<DecideAnswer>((resolve) => {
       const from = Date.now();
       const begun = (): boolean => (reviewOf(t, sha)?.started ?? 0) >= from;
@@ -323,7 +326,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
       const over = (a: DecideAnswer) => (clearInterval(looking), resolve(a));
       const failed = (e: unknown): DecideAnswer => [500, refusal(errorText(e), "handover.failed")];
       try {
-        detached(t, "review", request, `review-${sha.slice(0, 16)}-${from}`, (said) => {
+        detached(t, "review", request, `review-${sha.slice(0, 16)}-${from}`, via, (said) => {
           const r = begun() ? reviewState(t, sha) : undefined;
           const no = r ? undefined : said instanceof Error ? failed(said) : refusalFrom(said);
           b.note(r ? `a result looked at by the agent: ${r.state}, ${r.done}/${r.total}${r.code ? ` — ${r.code}` : ""}` : `a result was not looked at: ${String((no![1] as Json).code)}`);
@@ -427,7 +430,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
   /** The answers being made, by their `ask`: the same one asked again meanwhile waits for the same answer. */
   const making = new Map<string, { what: string; answer: Promise<DecideAnswer | undefined> }>();
 
-  const act: HandoverRoutes["act"] = async (parts, body, writing) => {
+  const act: HandoverRoutes["act"] = async (parts, body, writing, via) => {
     const [what, ...more] = parts;
     if (!what || more.length || !ACTS.has(what)) return [404, refusal("no such action of the app here", "device.unknown-action", { action: `device/handover/${parts.join("/")}`.slice(0, 80) })];
     const makes = MAKES.has(what);
@@ -468,14 +471,14 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
       if (got) return got;
     }
     // (no answer of its own is kept: how it stands is in what the look keeps, and the same file is decided once)
-    if (request.auto) return startReview(request.file as string, request);
+    if (request.auto) return startReview(request.file as string, request, via);
     const before = answeredBefore(t, ask);
     if (before) return before.what === asked ? [before.status, before.body] : other();
     // a bridge that ended before it kept its answer: the file is being made, or made
     const job = makes ? listJobs(t).find((j) => j.ask === ask) : undefined;
     if (job) return job.what === asked ? [202, { job: job.id }] : other();
     const answer = (async () => {
-      const got = what === "reveal" ? reveal(t, request) : await writing(`${what} ${String((request.tasks as (string | { id: string })[] | undefined)?.map((x) => (typeof x === "string" ? x : x.id)).join(" ") ?? request.task ?? request.handover ?? (what === "undo" ? "a result" : what === "accept" ? "a result" : "a task somebody sent"))}`, () => (makes ? makeIt(t, what, { ...request, ask, what: asked, job: newJobId() }) : doIt(t, what, request)));
+      const got = what === "reveal" ? reveal(t, request) : await writing(`${what} ${String((request.tasks as (string | { id: string })[] | undefined)?.map((x) => (typeof x === "string" ? x : x.id)).join(" ") ?? request.task ?? request.handover ?? (what === "undo" ? "a result" : what === "accept" ? "a result" : "a task somebody sent"))}`, () => (makes ? makeIt(t, what, { ...request, ask, what: asked, job: newJobId() }, via) : doIt(t, what, request, via)));
       if (got && got[0] < 300) keepAnswer(t, { ask, what: asked, at: Date.now(), status: got[0], body: got[1] as Json });
       return got;
     })();

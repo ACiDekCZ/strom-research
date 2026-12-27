@@ -5758,6 +5758,7 @@
   "ui.history.align.undone": "Abgleich zurückgenommen: wieder angezeigt {shown}, wieder ausgeblendet {hidden}. Seine Aufgaben bleiben in der Warteschlange.",
   "ui.hypotheses.link": "Dass der Agent die Hypothesen und die Aufgaben zur erneuten Prüfung entscheidet, wird im Terminal bestätigt, das der Link öffnet.",
   "ui.handover.decide.link": "Dass die KI über Ergebnisse übergebener Aufgaben entscheidet, wird im Terminal bestätigt, das der Link öffnet.",
+  "ui.handover.decide.device": "Dass die KI über Ergebnisse übergebener Aufgaben entscheidet, wird am Computer eingestellt.",
   "ui.history.kinds.link": "Eine hinzugefügte Art der Geschichte wird nur auf das Wort hin gesucht, das im Terminal gegeben wird, das der Link öffnet.",
   "ui.history.align.link": "Die eingeschalteten Arten werden nur auf das Wort hin nachgesucht, das im Terminal gegeben wird, das der Link öffnet.",
   "ui.link.what.history.kinds": "in dieser Forschung diese Arten der Geschichte suchen: {kinds}",

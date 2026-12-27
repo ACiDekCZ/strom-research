@@ -8,7 +8,7 @@ import http from "node:http";
 import net from "node:net";
 import path from "node:path";
 import { until, type World } from "./helpers.ts";
-import { b64url, deviceKey, eventsProof, fromB64url, openEvent, openPair, openResponse, pairProof, responseBody, sealRequest, type DeviceRequest, type StreamEvent } from "../src/core/devices.ts";
+import { b64url, deviceKey, eventsProof, fromB64url, openEvent, openPair, openResponse, pairProof, responseBody, sealMediaBody, sealRequest, type DeviceRequest, type StreamEvent } from "../src/core/devices.ts";
 
 const VERSION = "3.99.0";
 
@@ -22,7 +22,7 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-function ask(method: string, url: string, body: string | undefined, headers: Record<string, string>): Promise<{ status: number; json: any; text: string }> {
+function ask(method: string, url: string, body: string | Buffer | undefined, headers: Record<string, string>): Promise<{ status: number; json: any; text: string }> {
   return new Promise((resolve, reject) => {
     const req = http.request(url, { method, agent: false, headers: { ...(body !== undefined ? { "Content-Length": String(Buffer.byteLength(body)) } : {}), ...headers } }, (res) => {
       let text = "";
@@ -39,6 +39,8 @@ export interface PairedDevice {
   id: string;
   /** A request in the tunnel: what the gateway answered inside it (its status, its body as text and read). */
   x(m: DeviceRequest["m"], p: string, b?: unknown, q?: DeviceRequest["q"]): Promise<{ status: number; body: any; text: string }>;
+  /** A file sent in sealed blocks (PUT /device/media/<sha>), its blocks from `from`+1 to `to`; what was answered inside. */
+  put(file: Buffer, o?: { meta?: Record<string, string>; from?: number; to?: number; size?: number; sha?: string }): Promise<{ status: number; body: any; text: string }>;
   /** The stream followed: its events as they come. */
   follow(): Promise<{ events: StreamEvent[]; close: () => void }>;
 }
@@ -67,8 +69,8 @@ export async function devicesOn(w: World): Promise<{ origin: string; close: () =
   };
 }
 
-/** A phone paired with the bridge at `url` (its app the stand-in at `origin`). */
-export async function pairDevice(url: string, origin: string): Promise<PairedDevice> {
+/** A phone paired with the bridge at `url` (its app the stand-in at `origin`), at the research `of` (its id; the first one otherwise). */
+export async function pairDevice(url: string, origin: string, of?: string): Promise<PairedDevice> {
   const app = { Origin: origin, "X-Strom-App-Version": VERSION, "Content-Type": "text/plain;charset=UTF-8" };
   const good = async (what: string, r: Promise<{ status: number; json: any; text: string }>) => {
     const got = await r;
@@ -84,13 +86,23 @@ export async function pairDevice(url: string, origin: string): Promise<PairedDev
   const own = { Origin: address, "Content-Type": "application/json" };
   const said = openPair(key, pairId, await good("device/pair", ask("POST", `${address}/device/pair`, JSON.stringify({ pairId, proof: pairProof(key, pairId), name: "Telefon Lhotáků".normalize("NFD"), kind: "phone" }), own)))!;
   const id = said.device.id;
-  const tree = (said.trees[0] as { id: string }).id;
+  const tree = of ?? (said.trees[0] as { id: string }).id;
   return {
     id,
     async x(m, p, b, q) {
       const envelope = sealRequest(key, id, Date.now(), { tree, m, p, ...(q ? { q } : {}), ...(b !== undefined ? { b } : {}) } as DeviceRequest);
       const inner = openResponse(key, id, envelope.n, await good(`device/x ${m} ${p}`, ask("POST", `${address}/device/x`, JSON.stringify(envelope), own)));
       if (!inner) throw new Error(`device/x ${m} ${p}: the answer does not open`);
+      const text = responseBody(inner)?.toString("utf8") ?? "";
+      return { status: inner.s, text, body: /^\s*[[{]/.test(text) ? JSON.parse(text) : undefined };
+    },
+    async put(file, { meta = {}, from = 0, to, size = file.length, sha = crypto.createHash("sha256").update(file).digest("hex") } = {}) {
+      const t = Date.now();
+      const base = crypto.randomBytes(12);
+      const n = b64url(base);
+      const headers = { Origin: address, "Content-Type": "application/octet-stream", "X-Strom-Device": id, "X-Strom-Time": String(t), "X-Strom-Nonce": n, "X-Strom-Tree": tree, "X-Strom-Size": String(size), "X-Strom-From": String(from), "X-Strom-App-Version": VERSION };
+      const inner = openResponse(key, id, n, await good(`device/media ${sha}`, ask("PUT", `${address}/device/media/${sha}`, sealMediaBody(key, id, t, base, sha, meta, file, from, to), headers)));
+      if (!inner) throw new Error(`device/media ${sha}: the answer does not open`);
       const text = responseBody(inner)?.toString("utf8") ?? "";
       return { status: inner.s, text, body: /^\s*[[{]/.test(text) ? JSON.parse(text) : undefined };
     },

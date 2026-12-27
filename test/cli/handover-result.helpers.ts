@@ -58,7 +58,7 @@ export function resultZip(w: World, change?: (p: Parts) => void, whose: "person"
 }
 
 /** The research that handed the task over, waiting for its result, with its bridge and the app paired. */
-export async function handedApp(whose: "person" | "own" = "person", o: { env?: Record<string, string>; change?: (r: Record<string, Raw>) => void } = {}): Promise<App> {
+export async function handedApp(whose: "person" | "own" = "person", o: { env?: Record<string, string>; change?: (r: Record<string, Raw>) => void; before?: (w: World) => void | Promise<void> } = {}): Promise<App> {
   // (taken back and handed over still: the state a task has once handed over)
   const made = await handedWorld(whose, { back: { at: AT, by: "user" } }, o.change ?? here);
   const { tree, task } = made;
@@ -66,5 +66,5 @@ export async function handedApp(whose: "person" | "own" = "person", o: { env?: R
     handBackAgain(tree, task, tree.get<Task>(task)!.handovers![0]!.id);
     tree.commit("handed over still");
   });
-  return app({ made, env: { STROM_TEST_HANDOVER_QUICK: "60000", ...o.env } });
+  return app({ made, before: o.before, env: { STROM_TEST_HANDOVER_QUICK: "60000", ...o.env } });
 }

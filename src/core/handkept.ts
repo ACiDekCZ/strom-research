@@ -1,7 +1,8 @@
 // What strom keeps on this computer alone of the tasks handed over through the Strom app (spec 201 U1–U3): under
 // .strom/handover/ of the research, outside its history, a backup and a package of it.
 //
-//   tickets/<nonce>.json  a request of the paired app the bridge opened, for the one strom that carries it out
+//   tickets/<nonce>.json  a request of the paired app the bridge opened, for the one strom that carries it out; one of a
+//                         device of the home network the gateway opened, for the bridge
 //   asks/<sha>.json       what an action was answered, by the app's `ask` (24 hours): asked again it is not done again
 //   jobs/<job>.json       a file being made (core/handjobs.ts)
 //   files/<handover>.json where the file of a hand-over was written, for "show the file"
@@ -85,6 +86,10 @@ interface Ticket {
 }
 const TICKET = "handover-ticket";
 const NONCE = /^[0-9a-f]{32}$/;
+/** What a ticket of the gateway's is for: a person's action on a device of the home network, whole in the ticket. */
+export const DEVICE_TICKET = "device";
+/** The header the gateway names it to the bridge by. */
+export const TICKET_HEADER = "x-strom-ticket";
 /** The variable a ticket goes to its strom by. */
 export const TICKET_ENV = "STROM_HANDOVER_TICKET";
 
@@ -92,7 +97,7 @@ const ticketFile = (root: string, nonce: string) => path.join(handoverDir(root),
 /** Tickets taken, in the person's settings: where no agent working in the research writes. */
 const usedDir = (env: Env) => path.join(configDir(env), "handovers", "used");
 
-/** A request of the person in the paired app, for one strom, one action, once, within a minute. The bridge alone calls it, once it opened the sealed request. */
+/** A request of the person in the paired app, for one strom, one action, once, within a minute. Issued by whoever opened the sealed request: the bridge (the app paired here), or the gateway for a device of the home network, which hands it to the bridge (core/live-here.ts). */
 export function issueTicket(tree: Keyed, act: string, request: Record<string, unknown>, nowMs = Date.now()): string {
   const nonce = crypto.randomBytes(16).toString("hex");
   forgetOld(path.dirname(ticketFile(tree.root, nonce)), 10 * TICKET_MS, nowMs);

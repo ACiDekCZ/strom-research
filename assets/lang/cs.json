@@ -5758,6 +5758,7 @@
   "ui.history.align.undone": "Srovnání vráceno: znovu zobrazeno {shown}, znovu skryto {hidden}. Jeho úkoly zůstávají ve frontě.",
   "ui.hypotheses.link": "Rozhodování hypotéz a úkolů k přehodnocení agentem se potvrzuje v terminálu, který otevře odkaz.",
   "ui.handover.decide.link": "Rozhodování výsledků předaných úkolů AI se potvrzuje v terminálu, který otevře odkaz.",
+  "ui.handover.decide.device": "Rozhodování výsledků předaných úkolů AI se zapíná na počítači.",
   "ui.history.kinds.link": "Přidaný druh dějin se začne hledat jen na slovo dané v terminálu, který otevře odkaz.",
   "ui.history.align.link": "Zapnuté druhy se dohledají jen na slovo dané v terminálu, který otevře odkaz.",
   "ui.link.what.history.kinds": "hledat v tomto výzkumu tyto druhy dějin: {kinds}",

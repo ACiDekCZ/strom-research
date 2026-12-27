@@ -25,6 +25,10 @@ import { Settings } from "./config.ts";
 import { knownTreesIn, Tree, type KnownTree } from "./tree.ts";
 import { actsAsArchive, stateOf } from "./state.ts";
 import { forApp, langOf, refusal, stromBy } from "./receive.ts";
+import { ui } from "../cli/ui.ts";
+import { DEVICE_TICKET, issueTicket, TICKET_HEADER } from "./handkept.ts";
+import { handInMax } from "./handin.ts";
+import { HAND_BODY_MAX } from "./live-handover.ts";
 import { freeBytes, originalMax, ORIGINAL_RESERVE } from "./originals.ts";
 import { SYNC_MAX_BYTES } from "./sync.ts";
 import { dropDeviceUploads, dropUpload, readUpload, sweepUploads, uploadFiles, writeUpload, deviceUploadsRoot } from "./device-uploads.ts";
@@ -111,6 +115,9 @@ const BRIDGE_MS = 120_000;
 const MEDIA_HEADERS: ReadonlyMap<string, string> = new Map(
   ["X-Strom-Name", "X-Strom-Note", "X-Strom-Person", "X-Strom-Family", "X-Strom-Source", "X-Strom-Region", "X-Strom-Batch", "X-Strom-Path", "X-Strom-Zip", "X-Strom-Task", "X-Strom-Image", "X-Strom-Replace", "X-Strom-Answer-Follows", "X-Strom-List-Ref", "Prefer"].map((h) => [h.toLowerCase(), h]),
 );
+/** What a file is for, where it is no material of the research (X-Strom-For): a result of a task handed over, put aside as the app on the computer puts one (spec 201 §5). */
+const MEDIA_FOR = "X-Strom-For";
+const FOR_HANDOVER = "handover";
 /** A value of a header of a file's meta block: at most so many characters. */
 const MEDIA_HEADER_MAX = 2048;
 /** A ZIP of a batch may be larger than one file (the bridge unpacks it, each of its files no larger than one): below 4 GB. */
@@ -471,9 +478,17 @@ export function localName(env: Env): string | null {
  * terminal by device/agent, only where the agent researches; agent.bridge — the bridge's own work of the agent). `local`:
  * `<name>.local:<port>`, or null; `research`: the agent researches in this tree.
  */
-export function deviceActions(device: Pick<Device, "of">, at: { host?: string; local: string | null; research?: boolean }): string[] {
-  return ["device.rename", "device.unpair", ...(device.of ? [] : ["device.home"]), ...(at.local && at.host && at.host !== at.local ? ["device.move"] : []), "conflict.decide", "conflict.claims", "conflict.apply", "hypothesis.decide", "decide.bulk", "waiting.check", "waiting.answer.edit", "waiting.answer.whole", "sync.undo", "media.put", ...(at.research ? ["agent.start"] : []), "agent.bridge"];
+export function deviceActions(device: Pick<Device, "of">, at: { host?: string; local: string | null; research?: boolean; agentBridge?: boolean }): string[] {
+  return ["device.rename", "device.unpair", ...(device.of ? [] : ["device.home"]), ...(at.local && at.host && at.host !== at.local ? ["device.move"] : []), "conflict.decide", "conflict.claims", "conflict.apply", "hypothesis.decide", "decide.bulk", "waiting.check", "waiting.answer.edit", "waiting.answer.whole", "sync.undo", "media.put", ...(at.research ? ["agent.start"] : []), ...(at.agentBridge === false ? [] : ["agent.bridge"])];
 }
+
+/** Whether a device may have the bridge's agent work (agent.bridge): any may; a test (testHooks) says none. */
+export function agentByBridge(env: Env): boolean {
+  return !(testHooks(env) && env.STROM_DEVICE_NO_AGENT === "1");
+}
+
+/** What the person does on a device with a task handed over (spec 201 §5); anything else of it only on the computer. */
+const DEVICE_HANDOVER: ReadonlySet<string> = new Set(["accept", "undo", "take-back", "hand-again", "snooze"]);
 
 /** The gate of the app for the devices in a test (STROM_DEVICE_APP_GATE; testHooks): never elsewhere (deviceapp.ts keeps it: its downloads go by it too). */
 export { appGate };
@@ -532,7 +547,7 @@ export function statusForDevice(status: Record<string, unknown>, device: Pick<De
   } catch {
     // a research this strom cannot open: nothing of the agent
   }
-  return { ...scrubbed, device: { id: device.id, name: device.name, kind: device.kind, actions: deviceActions(device, { ...(opts.host ? { host: opts.host } : {}), local: opts.local ?? null, research }), others } };
+  return { ...scrubbed, device: { id: device.id, name: device.name, kind: device.kind, actions: deviceActions(device, { ...(opts.host ? { host: opts.host } : {}), local: opts.local ?? null, research, agentBridge: agentByBridge(opts.env) }), others } };
 }
 
 /** An answer about the archives (spec 206 §9.1) without what the computer alone is told, once more after the bridge: which may be signed for, the request that waits, a file of its settings. */
@@ -866,11 +881,11 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
   };
 
   /** A request carried to the bridge: its answer as the device is told it. */
-  const carry = (bridge: { port: number; token: string }, r: DeviceRequest, body: Buffer | undefined, device: Device): Promise<{ status: number; headers: http.IncomingHttpHeaders; body: Buffer }> =>
+  const carry = (bridge: { port: number; token: string }, r: DeviceRequest, body: Buffer | undefined, device: Device, own: Record<string, string> = {}): Promise<{ status: number; headers: http.IncomingHttpHeaders; body: Buffer }> =>
     new Promise((resolve, reject) => {
       const q = r.q && Object.keys(r.q).length ? `?${new URLSearchParams(r.q).toString()}` : "";
       const h = Object.fromEntries(Object.entries(r.h ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
-      const headers: Record<string, string> = { Origin: appOrigin(env), "X-Strom-Device": device.id };
+      const headers: Record<string, string> = { ...own, Origin: appOrigin(env), "X-Strom-Device": device.id };
       const version = h["x-strom-app-version"]?.trim();
       if (version && isAppVersion(version)) headers["X-Strom-App-Version"] = version;
       const type = h["content-type"];
@@ -1112,6 +1127,44 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
     );
   };
 
+  /** Done on the computer alone. */
+  const onlyHere = (action: string, text?: string): Answer => [403, { ...refusal(`only on the computer: ${action}`, "device.computer-only", { action }), action, ...(text ? { text } : {}) }];
+
+  /**
+   * What the person does on the device with a task handed over (spec 201 V4): its result taken in or taken back, the
+   * hand-over ended, the file given again, looked at later. The bridge does it (core/live-handover.ts) and hears of it by
+   * a ticket signed with the research's seal key, which says the whole request and the device — never by this request's
+   * body: the bridge's address is what any program on this computer may know. A task handed over, opened or returned, a
+   * name told or a file shown: its file goes to, or comes from, this computer's folders — only there.
+   */
+  const handoverAct = async (a: ActionAsk): Promise<Answer> => {
+    const [act, ...more] = a.rest;
+    if (!act || more.length || !DEVICE_HANDOVER.has(act)) return onlyHere(`handover.${a.rest.join(".") || "path"}`.slice(0, 80));
+    if (a.bytes > HAND_BODY_MAX) return [400, refusal(`the body: JSON of at most ${HAND_BODY_MAX} bytes`, "device.body")];
+    const body = a.bytes ? a.body : {};
+    if (!body || typeof body !== "object" || Array.isArray(body)) return [400, refusal("the body: a JSON object", "device.body")];
+    // (the agent decides it: its work, as its look at a result)
+    if ((body as { auto?: unknown }).auto && !agentByBridge(env)) return onlyHere("handover.review");
+    const known = deviceTrees(env).known.find((t) => t.id === a.tree);
+    if (!known) return [404, refusal("no such research on this computer", "tree.unknown", { tree: a.tree.slice(0, 80) })];
+    const tree = Tree.open(known.root, env);
+    if (!tree.key) return [409, refusal("the research has no seal key on this computer: nothing of it is handed over from here", "handover.no-key")];
+    const bridge = await bridgeOf(known.root, a.device.id).catch(() => undefined);
+    if (!bridge) return [502, refusal("the research's bridge did not start", "bridge.down")];
+    const via = clientOfDevice(env, a.device.id) ?? { id: a.device.id, name: a.device.name };
+    const ticket = issueTicket(tree, DEVICE_TICKET, { act, body, device: via });
+    let got: Awaited<ReturnType<typeof carry>>;
+    try {
+      got = await carry(bridge, { m: "POST", p: `device/handover/${act}`, tree: a.tree }, undefined, a.device, { [TICKET_HEADER]: ticket });
+    } catch (e) {
+      note(`handover ${act} of the device ${a.device.id} not carried to the bridge: ${(e as Error).message}`);
+      return [502, refusal("the research's bridge did not answer", "bridge.down")];
+    }
+    const said = parseJson(got.body);
+    const retry = got.headers["retry-after"];
+    return [got.status, said && typeof said === "object" && !Array.isArray(said) ? (said as Record<string, unknown>) : {}, ...((typeof retry === "string" ? [{ "Retry-After": retry }] : []) as [Record<string, string>?])];
+  };
+
   const deviceAction = (r: DeviceRequest, a: Omit<ActionAsk, "rest" | "tree">): Answer | Promise<Answer> => {
     const [first, ...rest] = r.p.slice("device/".length).split("/");
     const act = first ? actions[first] : undefined;
@@ -1120,11 +1173,7 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
     if (first === "decide" && r.m === "POST" && !rest.length) return actions.decide!({ ...a, rest, tree: r.tree });
     // what the gateway has of a file being sent (GET device/media/<sha>): the one action that reads
     if (first === "media" && r.m === "GET" && rest.length) return mediaKept(a.device, rest);
-    // a task handed over, opened or returned (core/live-handover.ts): its file goes to, or comes from, this computer's folders
-    if (first === "handover") {
-      const action = `handover.${rest.join(".") || "path"}`.slice(0, 80);
-      return [403, { ...refusal(`only on the computer: ${action}`, "device.computer-only", { action }), action }];
-    }
+    if (first === "handover") return r.m === "POST" ? handoverAct({ ...a, rest, tree: r.tree }) : onlyHere("handover");
     if (!act || !Object.hasOwn(actions, first!) || r.m !== "POST" || (!ofRecord && rest.length) || (ofRecord && !rest.length)) return [404, refusal("no such action of a device", "device.unknown-action", { action: r.p.slice(0, 80) })];
     return act({ ...a, rest, tree: r.tree });
   };
@@ -1182,8 +1231,11 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
       }
       void (async () => {
         const allowed = deviceAllows(r.m, r.p, judged);
-        if (!allowed.ok) return inner(403, { ...refusal(`only on the computer: ${allowed.action}`, "device.computer-only", { action: allowed.action }), action: allowed.action });
         const tree = deviceTrees(env).known.find((t) => t.id === r.tree);
+        // (that the agent decides the results: said as a sentence, no link — nothing opens on the device)
+        if (!allowed.ok) return inner(...(onlyHere(allowed.action, allowed.action === "handover.decide" && tree ? ui(langOf(tree.root, env), "ui.handover.decide.device") : undefined) as [number, Record<string, unknown>]));
+        // the agent's look at a result begins only where the device may have the bridge's agent work (agent.bridge)
+        if (r.m === "POST" && /^handover\/files\/[^/]+\/review$/u.test(allowed.path) && !agentByBridge(env)) return inner(...(onlyHere("handover.review") as [number, Record<string, unknown>]));
         if (!tree) return inner(404, refusal("no such research on this computer", "tree.unknown", { tree: r.tree.slice(0, 80) }));
         const bridge = await bridgeOf(tree.root, device.id).catch(() => undefined);
         if (!bridge) return inner(502, refusal("the research's bridge did not start", "bridge.down"));
@@ -1236,6 +1288,8 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
    * the device moved away from —, its time or nonce 409 device.clock); everything after sealed for the device as the
    * tunnel's answers. The blocks opened are kept in <shared>/device-uploads/<device>/<sha>.part (a device goes on from
    * there); the file whole and of its hash is carried to the tree's bridge (PUT <secret>/media/<sha>), its answer sealed.
+   * One for a hand-over (X-Strom-For: handover in the meta block, spec 201 §5) goes to its results put aside instead
+   * (PUT <secret>/handover/files/<sha>), up to what a package may be.
    */
   const uploading = new Map<string, string>();
   /** The blocks whole the gateway keeps of a file of a device (none: undefined) — what it says and goes on from. */
@@ -1339,13 +1393,18 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
       for (const [k, v] of Object.entries(h)) {
         const lk = k.toLowerCase();
         if (lk === "x-strom-read") return done(403, { ...refusal("only on the computer: media.read", "device.computer-only", { action: "media.read" }), action: "media.read" });
-        const as = MEDIA_HEADERS.get(lk);
+        const as = lk === MEDIA_FOR.toLowerCase() && v === FOR_HANDOVER ? MEDIA_FOR : MEDIA_HEADERS.get(lk);
         if (!as || as in headers || v.length > MEDIA_HEADER_MAX || !/^[ -~]*$/u.test(v)) return done(400, refusal(`the meta block's header ${k.slice(0, 60)}: one of the bridge's for a file, printable ASCII (percent-encoded), at most ${MEDIA_HEADER_MAX} characters`, "device.bad", { header: k.slice(0, 60) }));
         headers[as] = v;
       }
+      // a result put aside is no material of the research: nothing said of one goes with it but its name
+      const handed = headers[MEDIA_FOR] === FOR_HANDOVER;
+      if (handed && Object.keys(headers).some((k) => k !== MEDIA_FOR && k !== "X-Strom-Name")) return done(400, refusal("a file for a hand-over comes with X-Strom-Name alone", "device.bad"));
+      delete headers[MEDIA_FOR];
       const tree = deviceTrees(env).known.find((x) => x.id === treeId);
       if (!tree) return done(404, refusal("no such research on this computer", "tree.unknown", { tree: treeId.slice(0, 80) }));
-      const max = headers["X-Strom-Zip"] === "1" ? ZIP_MAX : originalMax(env);
+      if (handed && size > handInMax()) return done(400, { ...refusal(`the file is larger than a package may be (${handInMax()} bytes)`, "handover.over"), params: { max: handInMax() } });
+      const max = handed ? handInMax() : headers["X-Strom-Zip"] === "1" ? ZIP_MAX : originalMax(env);
       if (size > max) return done(413, { ...refusal(`the file is larger than the research takes (${Math.round(max / 1024 / 1024)} MB)`, "media.large", { mb: String(Math.round(max / 1024 / 1024)) }), max });
       // one file at a time for a device's row (the icons of its home screen with it)
       const row = device.of ?? device.id;
@@ -1369,7 +1428,10 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
       if (from > 0 && from !== have) return done(409, refusal(`the computer has ${have} blocks of this file: send from there`, "media.from", { have: String(have) }), undefined);
       if (from === 0 && kept) dropUpload(env, device.id, sha);
       const free = freeBytes(deviceUploadsRoot(env));
-      if (free !== undefined && free - (size - bytesOf(from)) < ORIGINAL_RESERVE) return done(507, refusal("the computer's disk is full", "media.full"));
+      const need = size - bytesOf(from) + ORIGINAL_RESERVE;
+      // (a hand-over in the words of its own, as the bridge says them)
+      const full = (): [number, Record<string, unknown>] => (handed ? [507, { ...refusal("the computer's disk is full", "disk.full"), params: { need, free: freeBytes(deviceUploadsRoot(env)) ?? 0 } }] : [507, refusal("the computer's disk is full", "media.full")]);
+      if (free !== undefined && free < need) return done(...full());
       const at = (k: number) => writeUpload(env, device.id, sha, { size, blocks: k, tree: tree.id, at: new Date().toISOString() });
       let got = from;
       const hash = from === 0 ? crypto.createHash("sha256") : undefined;
@@ -1412,7 +1474,7 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
           await fh.close();
         }
       } catch (e) {
-        if (isDiskFull(e)) return failed(507, refusal("the computer's disk is full", "media.full"));
+        if (isDiskFull(e)) return failed(...full());
         throw e;
       }
       if (refused) return failed(...refused);
@@ -1444,7 +1506,7 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
       }
       let carried: { status: number; headers: http.IncomingHttpHeaders; body: Buffer };
       try {
-        carried = await deliver(bridge, sha, size, headers, files.part, device, app);
+        carried = await deliver(bridge, `${handed ? "handover/files" : "media"}/${sha}`, size, headers, files.part, device, app);
       } catch (e) {
         note(`a file of the device ${device.id} not carried to the bridge: ${(e as Error).message}`);
         return sealed(502, refusal("the research's bridge did not answer", "bridge.down"));
@@ -1468,7 +1530,7 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
    * a connection it closes under the rest never leaves the file waiting for room that does not come (the file stopped
    * half-sent, the device's request never answered).
    */
-  const deliver = (bridge: { port: number; token: string }, sha: string, size: number, meta: Record<string, string>, part: string, device: Device, app: string | undefined): Promise<{ status: number; headers: http.IncomingHttpHeaders; body: Buffer }> =>
+  const deliver = (bridge: { port: number; token: string }, to: string, size: number, meta: Record<string, string>, part: string, device: Device, app: string | undefined): Promise<{ status: number; headers: http.IncomingHttpHeaders; body: Buffer }> =>
     new Promise((resolve, reject) => {
       const headers: Record<string, string> = { ...meta, Origin: appOrigin(env), "X-Strom-Device": device.id, "Content-Type": "application/octet-stream", "Content-Length": String(size) };
       if (app && isAppVersion(app)) headers["X-Strom-App-Version"] = app;
@@ -1490,7 +1552,7 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
         file.destroy();
         reject(e);
       };
-      const out = http.request({ host: "127.0.0.1", port: bridge.port, method: "PUT", path: `/${bridge.token}/media/${sha}`, headers, agent: false, timeout: MEDIA_BRIDGE_MS }, (got) => {
+      const out = http.request({ host: "127.0.0.1", port: bridge.port, method: "PUT", path: `/${bridge.token}/${to}`, headers, agent: false, timeout: MEDIA_BRIDGE_MS }, (got) => {
         response = got;
         const parts: Buffer[] = [];
         got.on("data", (c: Buffer) => parts.push(c));

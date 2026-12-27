@@ -5758,6 +5758,7 @@
   "ui.history.align.undone": "Dostosowanie cofnięte: ponownie pokazano {shown}, ponownie ukryto {hidden}. Jego zadania zostają w kolejce.",
   "ui.hypotheses.link": "Rozstrzyganie hipotez i zadań do ponownej oceny przez agenta potwierdza się w terminalu, który otworzy odnośnik.",
   "ui.handover.decide.link": "Rozstrzyganie wyników przekazanych zadań przez AI potwierdza się w terminalu, który otwiera odnośnik.",
+  "ui.handover.decide.device": "Rozstrzyganie wyników przekazanych zadań przez AI włącza się na komputerze.",
   "ui.history.kinds.link": "Dodanego rodzaju historii zacznie się szukać tylko po potwierdzeniu w terminalu, który otworzy odnośnik.",
   "ui.history.align.link": "Włączone rodzaje zostaną uzupełnione tylko po potwierdzeniu w terminalu, który otworzy odnośnik.",
   "ui.link.what.history.kinds": "szukać w tym badaniu tych rodzajów historii: {kinds}",

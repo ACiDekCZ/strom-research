@@ -32,6 +32,9 @@ import {
 import { HerePairing, HERE_TRIES } from "./herepair.ts";
 import type { noticeByInput } from "./dialog.ts";
 import type { HandoverRoutes } from "./live-handover.ts";
+import { DEVICE_TICKET, takeTicket, TICKET_ENV, TICKET_HEADER } from "./handkept.ts";
+import { viaChecked } from "./devicevia.ts";
+import { StromError } from "./errors.ts";
 import { checkOne, checkTaskId } from "./checkapp.ts";
 import { decideBulk, decideDefaults, decideOne, moveOne, type DecideAnswer, type DecideDefaults } from "./decide.ts";
 import type { ChildProcess } from "node:child_process";
@@ -273,6 +276,38 @@ export function hereRoutes(b: HereBridge): { answer: (req: http.IncomingMessage,
       );
     });
 
+  // ——— a device of the home network ———
+
+  /**
+   * POST device/handover/<act> of a device (spec 201 V4): the gateway opened its sealed request and says it in a ticket
+   * signed with the research's seal key (core/handkept.ts) — the action, its body and the device, whole. The body of this
+   * request is never read: the address and an Origin are what any program here may say, a ticket is not.
+   */
+  const ofDevice = (req: http.IncomingMessage, res: http.ServerResponse, act: string) => {
+    req.resume();
+    let gone = false;
+    res.once("close", () => {
+      if (!res.writableFinished) gone = true;
+    });
+    const nonce = req.headers[TICKET_HEADER];
+    let asked: Json;
+    try {
+      asked = takeTicket(tree(), { ...b.env, [TICKET_ENV]: typeof nonce === "string" ? nonce : "" }, DEVICE_TICKET);
+    } catch (e) {
+      return send(res, 403, refusal(e instanceof StromError ? e.message : "no request of a device", "handover.person"));
+    }
+    const { act: said, body, device } = asked as { act?: unknown; body?: unknown; device?: unknown };
+    const via = viaChecked(device);
+    if (said !== act || !via || !body || typeof body !== "object" || Array.isArray(body)) return send(res, 403, refusal("the ticket is of another request", "handover.person"));
+    void b.handover!([act], body as Json, (name, fn) => writing(name, () => gone, fn), via).then(
+      (a) => a && send(res, ...a),
+      (e: unknown) => {
+        b.note(`a request of the device ${via.id} failed: ${(e as Error).message}`);
+        send(res, 500, refusal("the request failed on the computer", "device.failed"));
+      },
+    );
+  };
+
   // ——— the person's list ———
 
   const list = () => ({ devices: hereDevicesList(b.env).map((d) => ({ id: d.id, name: d.name, kind: d.kind, pairedAt: d.pairedAt, lastSeenAt: d.lastSeenAt })), asking: pairing.asking(), ...(pairing.windowLost() ? { noWindow: true } : {}), ...(pairing.windowClosed() ? { windowClosed: true } : {}) });
@@ -283,6 +318,7 @@ export function hereRoutes(b: HereBridge): { answer: (req: http.IncomingMessage,
       sealed(req, res);
       return true;
     }
+    if (sub === "handover" && act && !rest && req.method === "POST" && b.handover) return ofDevice(req, res, act), true;
     if (sub !== "here") return false;
     if (req.method === "GET" && !act) {
       req.resume();

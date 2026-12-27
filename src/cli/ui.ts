@@ -5224,6 +5224,7 @@ export const UI = {
   "ui.history.align.undone": "Align taken back: shown again {shown}, hidden again {hidden}. Its tasks stay in the queue.",
   "ui.hypotheses.link": "Letting the agent decide the hypotheses and the tasks to look at again is confirmed in the terminal the link opens.",
   "ui.handover.decide.link": "The AI deciding the results of tasks handed over is confirmed in the terminal the link opens.",
+  "ui.handover.decide.device": "Whether the AI decides the results of tasks handed over is chosen on the computer.",
   "ui.history.kinds.link": "A kind of history added is looked for only on the word given in the terminal the link opens.",
   "ui.history.align.link": "The kinds turned on are looked for again only on the word given in the terminal the link opens.",
   "ui.link.what.history.kinds": "look for these kinds of history in this research: {kinds}",
