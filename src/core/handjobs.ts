@@ -49,6 +49,8 @@ export interface HandJob {
   whatOuts?: { id: string; whatOut: string }[];
   /** `return`: the number the result gets, chosen before anything is written. */
   result?: string;
+  /** `accept` of several: the task their results are kept by, which this one may say nothing of. */
+  lead?: string;
   /** `accept`: what the research remembered of the result before, as a hash: it is taken in once that is another. */
   was?: string;
   /** `open`: the research of the task, once it is there. */
@@ -232,11 +234,11 @@ export function settleJobs(tree: Tree, o: SettleOptions, nowMs = Date.now()): vo
       const finish = o.finish;
       if (!finish) continue;
       tree.withTreeLock(() => {
-        const [task, result] = [at.tasks[0]!, at.result!];
+        const [task, result] = [at.lead ?? at.tasks[0]!, at.result!];
         finish(tree, task);
         if (resultPrint(tree, task, result) === at.was) return ended();
         saveJob(tree, { ...at, state: "done", phase: "written", ended: nowMs }, nowMs);
-        note(`${at.id}: its strom ended as it was done; the result of ${task} is taken in`);
+        note(`${at.id}: its strom ended as it was done; the result of ${at.tasks.join(", ")} is taken in`);
       });
       continue;
     }

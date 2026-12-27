@@ -14,7 +14,7 @@ import type { AnyRecord, Citation, Event, Person, Source, Task } from "../core/m
 import { birthEvent, deathEvent, displayName } from "../core/people.ts";
 import { wentOut, type WentOut } from "../core/taskbase.ts";
 import { sha256 } from "../core/taskpack.ts";
-import { planResult, type PlanEntry, type PlanItem, type TaskPlan } from "../core/taskplan.ts";
+import { planResult, tasksOf, type PlanEntry, type PlanItem, type PlanTask, type TaskPlan } from "../core/taskplan.ts";
 import { handedOver, isTheirs, openResult, type HandedOver, type ResultFile, type TakenResult } from "../core/taskresultin.ts";
 import { clipText } from "../core/text.ts";
 import type { KnownTree, Tree } from "../core/tree.ts";
@@ -43,7 +43,8 @@ export interface PlanSameSaid extends Json { n: number; key: string }
 export interface AppPlan {
   base: string;
   result: { id: string; n: number; done: boolean; from: { name: string; kind: "person" | "computer" }; at: string };
-  tasks: { id: string; what: string; state: string }[];
+  /** Of several also whether each comes back done, and that one was taken in with an earlier result (`told`). */
+  tasks: { id: string; what: string; state: string; done?: boolean; told?: true }[];
   counts: { new: number; changes: number; same: number; conflicts: number; leads: number; notes: number };
   new: Json[];
   changes: PlanChangeSaid[];
@@ -188,6 +189,8 @@ function saidWith(tree: Tree, plan: TaskPlan, h: Handover, r: Pick<TakenResult, 
     }
     return out;
   };
+  /** Of several tasks in one result: whose of them it is; of more of them it is said once. */
+  const of = (x: Parameters<typeof tasksOf>[1]): { tasks?: string[] } => (plan.tasks ? { tasks: [...tasksOf(plan, x)] } : {});
   const status = (x: PlanEntry): Json => (x.status && !x.field.endsWith("status") ? { status: { ...(nothing(x.status.from) ? {} : { now: s.value("status", x.status.from) }), proposed: s.value("status", x.status.to) } } : {});
 
   // ---- what comes as a lead alone is no new one too
@@ -196,7 +199,7 @@ function saidWith(tree: Tree, plan: TaskPlan, h: Handover, r: Pick<TakenResult, 
     const at = s.name(x.id, TITLE_MAX);
     const fact = plan.facts.find((f) => f.fact.id === x.fact)?.fact ?? (plan.fresh.find((y) => y.id === x.id) as Person | undefined)?.events?.find((e) => e.id === x.fact);
     const what = fact ? s.fact(fact) : x.kind ? eventName(x.kind, tree.lang) : "";
-    return { key: key(`lead:${x.id}/${x.fact ?? ""}`), title: clipText([at, what].filter(Boolean).join(", "), TITLE_MAX).text, why: "noScan" };
+    return { key: key(`lead:${x.id}/${x.fact ?? ""}`), title: clipText([at, what].filter(Boolean).join(", "), TITLE_MAX).text, why: "noScan", ...of(x) };
   });
   const freshOnes = plan.fresh.filter((x) => !lowered.has(`${x.id}/`));
   const shown = new Set(freshOnes.flatMap((x) => (x.type === "source" ? [...(x.media ?? []), ...(x.clips ?? []).map((c) => c.media)] : [])));
@@ -206,18 +209,18 @@ function saidWith(tree: Tree, plan: TaskPlan, h: Handover, r: Pick<TakenResult, 
       const scan = s.scanOf(x);
       const src = x.type === "source" ? s.sourceOf(x) : undefined;
       const title = src ? clipText(s.short(x.type === "source" ? x.title : "").replace(/\s+/gu, " "), TITLE_MAX).text : s.name(x.id, TITLE_MAX);
-      return { key: key(`new:${x.id}`), kind: x.type, title: title || x.type, ...(src?.page ? { source: src } : {}), ...(scan ? { scan } : {}) };
+      return { key: key(`new:${x.id}`), kind: x.type, title: title || x.type, ...(src?.page ? { source: src } : {}), ...(scan ? { scan } : {}), ...of(x) };
     }),
     ...plan.facts.filter((f) => !lowered.has(`${f.id}/${f.fact.id}`)).map((f) => {
       const { field, value } = s.ofFact(f.fact);
-      return { key: key(f.key), kind: "fact", person: s.about(f.id), field, ...values({ value }), ...s.rests(f.fact.citations) };
+      return { key: key(f.key), kind: "fact", person: s.about(f.id), field, ...values({ value }), ...s.rests(f.fact.citations), ...of(f) };
     }),
-    ...plan.added.map((x) => ({ key: key(x.key), kind: x.type === "person" || x.type === "family" ? "fact" : x.type, ...s.subject(x), field: s.code(x), ...values({ value: s.said(x.field, x.to) }), ...s.rests(x.cites), ...status(x) })),
+    ...plan.added.map((x) => ({ key: key(x.key), kind: x.type === "person" || x.type === "family" ? "fact" : x.type, ...s.subject(x), field: s.code(x), ...values({ value: s.said(x.field, x.to) }), ...s.rests(x.cites), ...status(x), ...of(x) })),
   ];
 
   const items = plan.items;
   const changes = items.filter((x) => ["change", "gone", "back", "task"].includes(x.sort)).map((x): PlanChangeSaid => {
-    const base = { n: x.n, key: key(x.key), sort: x.sort };
+    const base = { n: x.n, key: key(x.key), sort: x.sort, ...of(x) };
     if (x.sort === "task") {
       const t = x.to as Task;
       const who = t.subject?.[0];
@@ -232,27 +235,37 @@ function saidWith(tree: Tree, plan: TaskPlan, h: Handover, r: Pick<TakenResult, 
     const p = s.known(x.id) as Person | undefined;
     const { id: _id, ...theirs } = s.person(x.id);
     const sources = new Set((p?.events ?? []).flatMap((e) => e.citations.map((c) => c.source)));
-    return { n: x.n, key: key(x.key), tree: s.person(x.like!), result: theirs, brings: { facts: p?.events.length ?? 0, sources: sources.size } };
+    return { n: x.n, key: key(x.key), tree: s.person(x.like!), result: theirs, brings: { facts: p?.events.length ?? 0, sources: sources.size }, ...of(x) };
   });
   const conflicts = items.filter((x) => x.sort === "both" || x.sort === "user").map((x) => ({
-    n: x.n, key: key(x.key), why: x.sort === "user" ? "person" : "both", ...s.subject(x), ...(x.field ? { field: s.code(x) } : {}), ...values({ now: s.said(x.field, x.from), proposed: s.said(x.field, x.to) }), ...s.rests(x.cites), ...status(x),
+    n: x.n, key: key(x.key), why: x.sort === "user" ? "person" : "both", ...s.subject(x), ...(x.field ? { field: s.code(x) } : {}), ...values({ now: s.said(x.field, x.from), proposed: s.said(x.field, x.to) }), ...s.rests(x.cites), ...status(x), ...of(x),
   }));
   const from = clipText(s.short(plan.from), NAME_MAX).text;
   const notes = [
-    ...(plan.work.result === undefined ? [] : [{ of: "work/result", text: plan.work.result }]),
-    ...[...plan.work.notes, ...plan.work.answers].map((x) => ({ of: "work", text: textOf(x) })),
-    ...plan.notes.map((x) => ({ of: x.key, text: x.why === "short" || x.why === "reading" ? (s.said(x.field, x.to) ?? "") : textOf(x.to), ...s.subject(x) })),
-    ...plan.texts.map((x) => ({ of: `notes/${x.name}`, text: r.notes.find((n) => n.name === x.name)?.text ?? "" })),
+    // of several tasks each brings its own words
+    ...(plan.tasks?.map((t) => ({ w: t as TaskPlan["work"], at: `work/${t.id}`, more: { tasks: [t.id] } })) ?? [{ w: plan.work, at: "work", more: {} }]).flatMap(({ w, at, more }) => [
+      ...(w.result === undefined ? [] : [{ of: `${at}/result`, text: w.result, ...more }]),
+      ...[...w.notes, ...w.answers].map((x) => ({ of: at, text: textOf(x), ...more })),
+    ]),
+    ...plan.notes.map((x) => ({ of: x.key, text: x.why === "short" || x.why === "reading" ? (s.said(x.field, x.to) ?? "") : textOf(x.to), ...s.subject(x), ...of(x) })),
+    ...plan.texts.map((x) => ({ of: `notes/${x.name}`, text: r.notes.find((n) => n.name === x.name)?.text ?? "", ...(plan.tasks ? { tasks: [] } : {}) })),
   ].flatMap(({ of, text, ...more }) => {
     const v = values({ text: s.short(text) });
     return v.text ? [{ key: key(`note:${of}:${sha256(text).slice(0, 16)}`), ...v, from, ...more }] : [];
   });
   const since = plan.since && takenResults(h).find((x) => x.seq === plan.since!.seq);
   const task = tree.get<Task>(plan.task)!;
+  /** Where a task stands; one taken in with an earlier result (`told`) as it is here now: nothing more becomes of it. */
+  const standing = (t: { id: string; meanwhile?: PlanTask["meanwhile"]; told?: true }): string => {
+    if (!t.told) return t.meanwhile === "back" ? "open" : (t.meanwhile ?? "handed");
+    const { state } = tree.get<Task>(t.id)!;
+    return state === "done" || state === "dropped" ? state : "open";
+  };
   return {
     base: plan.hash,
     result: { id: plan.result.id, n: plan.result.seq, done: plan.result.finished, from: { name: from, kind: plan.audience === "own" ? "computer" : "person" }, at: plan.result.created },
-    tasks: (plan.tasks ?? [{ id: task.id, meanwhile: plan.meanwhile }]).map((t) => ({ id: t.id, what: tree.get<Task>(t.id)!.what, state: t.meanwhile === "back" ? "open" : (t.meanwhile ?? "handed") })),
+    tasks: plan.tasks?.map((t) => ({ id: t.id, what: tree.get<Task>(t.id)!.what, state: standing(t), done: t.finished, ...(t.told ? { told: true as const } : {}) }))
+      ?? [{ id: task.id, what: task.what, state: standing({ id: task.id, meanwhile: plan.meanwhile }) }],
     counts: { new: fresh.length, changes: changes.length, same: same.length, conflicts: conflicts.length, leads: leads.length, notes: notes.length },
     new: fresh, changes, same, conflicts, leads, notes,
     again: plan.again ?? null, before: since ? { n: since.seq, at: since.at, notTaken: since.refused?.length ?? 0 } : null, leftOut: plan.leftOut.length + plan.absent.length,

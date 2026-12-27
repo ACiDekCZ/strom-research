@@ -274,16 +274,21 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
     };
   };
 
-  /** The request of `return`: whether the task is done is said, and of one that is not what is left. */
+  /** The request of `return`: of each task that goes whether it is done, and of one that is not what is left. */
   const returnBody = (body: Json): Json | DecideAnswer => {
-    const one = Array.isArray(body.tasks) && body.tasks.length === 1 && isObj(body.tasks[0]) ? body.tasks[0] : undefined;
-    if (!one || typeof one.id !== "string" || !TASK.test(one.id)) return bad('"tasks": one task as {"id", "done", "left"?}', "tasks");
-    if (typeof one.done !== "boolean") return bad('"done": true or false', "done");
-    const left = one.left ?? undefined;
-    if (left !== undefined && (typeof left !== "string" || left.length > LEFT_MAX)) return bad(`"left": at most ${LEFT_MAX} characters`, "left");
-    if (!one.done && !left?.trim()) return bad('"left": what is left to do, of a task that is not done', "left");
+    const all = Array.isArray(body.tasks) && body.tasks.every(isObj) ? (body.tasks as Json[]) : [];
+    const ids = tasksOf(all.map((one) => one.id));
+    if (ids?.length !== all.length) return bad(`"tasks": 1–${HAND_TASKS_MAX} tasks, each once, as {"id", "done", "left"?}`, "tasks");
+    const tasks: Json[] = [];
+    for (const one of all) {
+      if (typeof one.done !== "boolean") return bad('"done": true or false', "done");
+      const left = one.left ?? undefined;
+      if (left !== undefined && (typeof left !== "string" || left.length > LEFT_MAX)) return bad(`"left": at most ${LEFT_MAX} characters`, "left");
+      if (!one.done && !left?.trim()) return bad('"left": what is left to do, of a task that is not done', "left");
+      tasks.push({ id: one.id, done: one.done, ...(one.done || left === undefined ? {} : { left: left.trim() }) });
+    }
     if (body.state !== undefined && (typeof body.state !== "string" || !STATE.test(body.state))) return bad('"state": the one of the preview', "state");
-    return { task: one.id, done: one.done, ...(one.done || left === undefined ? {} : { left: left.trim() }), ...(body.state === undefined ? {} : { state: body.state }) };
+    return { tasks, ...(body.state === undefined ? {} : { state: body.state }) };
   };
 
   /** The request of `accept`: the plan the person saw and what they said of its items, or a result of their own computer. */
@@ -347,7 +352,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
     const job = makes ? listJobs(t).find((j) => j.ask === ask) : undefined;
     if (job) return job.what === asked ? [202, { job: job.id }] : other();
     const answer = (async () => {
-      const got = what === "reveal" ? reveal(t, request) : await writing(`${what} ${String((request.tasks as string[] | undefined)?.join(" ") ?? request.task ?? request.handover ?? (what === "undo" ? "a result" : what === "accept" ? "a result" : "a task somebody sent"))}`, () => (makes ? makeIt(t, what, { ...request, ask, what: asked, job: newJobId() }) : doIt(t, what, request)));
+      const got = what === "reveal" ? reveal(t, request) : await writing(`${what} ${String((request.tasks as (string | { id: string })[] | undefined)?.map((x) => (typeof x === "string" ? x : x.id)).join(" ") ?? request.task ?? request.handover ?? (what === "undo" ? "a result" : what === "accept" ? "a result" : "a task somebody sent"))}`, () => (makes ? makeIt(t, what, { ...request, ask, what: asked, job: newJobId() }) : doIt(t, what, request)));
       if (got && got[0] < 300) keepAnswer(t, { ask, what: asked, at: Date.now(), status: got[0], body: got[1] as Json });
       return got;
     })();

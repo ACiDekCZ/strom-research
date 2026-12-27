@@ -449,24 +449,26 @@ interface ReturnRequest {
   job: string;
   ask: string;
   what: string;
-  task: string;
-  done: boolean;
-  left?: string;
+  /** The tasks that go, each with what the person said of it. */
+  tasks: { id: string; done: boolean; left?: string }[];
   /** The preview's `state`: what the person read of. */
   state?: string;
 }
 
 function returning(ctx: Context, tree: Tree, r: ReturnRequest): Work {
-  const said = { done: r.done, ...(r.left === undefined ? {} : { left: r.left }) };
-  const pack = () => packResult(tree, { shared: sharedOf(ctx), said });
+  const ids = r.tasks.map((t) => t.id);
+  const lead = ids[0]!;
+  const said = r.tasks.map(({ id, done, left }) => ({ id, said: { done, ...(left === undefined ? {} : { left }) } }));
+  // of several opened from one file those named go, of one alone its own words
+  const pack = () => packResult(tree, { shared: sharedOf(ctx), ...(tree.config.handover?.tasks ? { tasks: said } : { said: said[0]!.said }) });
   const { p, job } = tree.withTreeLock(() => {
     oneAtATime(ctx, tree);
-    returnedTask(tree, [r.task]);
+    returnedTask(tree, ids);
     const p = pack();
-    if (r.state !== undefined && r.state !== p.work) throw new StromError("the research changed meanwhile: something else would go", { code: "handover.moved", details: { preview: returnPreview(tree, [r.task], sharedOf(ctx)) } });
-    if (p.nothing || p.same) throw new StromError(`nothing of ${r.task} to return${p.same ? ` since result ${p.seq}` : ""}`, { code: "handover.nothing", params: { task: r.task, ...(p.same ? { n: String(p.seq) } : {}) } });
+    if (r.state !== undefined && r.state !== p.work) throw new StromError("the research changed meanwhile: something else would go", { code: "handover.moved", details: { preview: returnPreview(tree, ids, sharedOf(ctx)) } });
+    if (p.nothing || p.same) throw new StromError(`nothing of ${ids.join(", ")} to return${p.same ? ` since result ${p.seq}` : ""}`, { code: "handover.nothing", params: { task: ids.join(", "), ...(p.same ? { n: String(p.seq) } : {}) } });
     assertReturnable(tree, p);
-    const job = begun(r, { kind: "return", tasks: [r.task], handover: p.handover.id, result: resultId(p) });
+    const job = begun(r, { kind: "return", tasks: ids, handover: p.handover.id, result: resultId(p) });
     const at = goesTo(ctx, tree, p.bytes, () => returnFile(ctx.env, tree, p));
     openJob(tree, Object.assign(job, at));
     return { p, job: job as HandJob & { out: string } };
@@ -476,11 +478,11 @@ function returning(ctx: Context, tree: Tree, r: ReturnRequest): Work {
     run: () => writeFile(ctx, tree, job, () => {
       const manifest = resultManifest(tree, p, job.result!, new Date().toISOString());
       return {
-        manifest, records: p.records, notes: p.notes, files: p.files, readme: (out) => returnReadme(tree, p, out), damaged: damagedResult(r.task),
+        manifest, records: p.records, notes: p.notes, files: p.files, readme: (out) => returnReadme(tree, p, out), damaged: damagedResult(lead),
         file: () => returnFile(ctx.env, tree, p), id: job.result!, commitCode: "task.return-commit",
         same: () => {
           const now = pack();
-          if (now.of !== p.of || now.seq !== p.seq) throw movedMeanwhile(r.task);
+          if (now.of !== p.of || now.seq !== p.seq) throw movedMeanwhile(lead);
         },
         remember: () => rememberResult(tree, p, manifest),
       };
@@ -521,7 +523,7 @@ function opening(ctx: Context, tree: Tree, r: OpenRequest): Work {
       roomFor(shared, pack.files.reduce((n, f) => n + f.bytes, 0));
       roomFor(fs.existsSync(treesDir) ? treesDir : path.dirname(treesDir), 0);
     }
-    const job = begun(r, { kind: "open", tasks: [pack.manifest.task], handover: pack.manifest.handover.id });
+    const job = begun(r, { kind: "open", tasks: pack.manifest.tasks?.map((t) => t.id) ?? [pack.manifest.task], handover: pack.manifest.handover.id });
     openJob(tree, job);
     return job;
   });
@@ -582,11 +584,11 @@ function accepting(ctx: Context, tree: Tree, r: AcceptRequest): { text: string; 
     const said = acceptAside(tree, r, {
       known: knownOf(ctx), shared: sharedOf(ctx), commit: () => {
         standAt(ctx.env, "commit");
-        commitAccept(ctx, job!.tasks[0]!);
+        commitAccept(ctx, job!.lead ?? job!.tasks[0]!);
       },
-      begin: ({ task, handover, result, scans }) => {
+      begin: ({ task, tasks, handover, result, scans }) => {
         roomFor(sharedOf(ctx), 0);
-        job = begun(r, { kind: "accept", tasks: [task], handover, result, was: resultPrint(tree, task, result), phase: "scans", done: 0, total: scans });
+        job = begun(r, { kind: "accept", tasks: tasks ?? [task], ...(tasks ? { lead: task } : {}), handover, result, was: resultPrint(tree, task, result), phase: "scans", done: 0, total: scans });
         openJob(tree, job);
         startSaving(tree.root, job.id);
       },

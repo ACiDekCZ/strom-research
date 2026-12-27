@@ -41,7 +41,7 @@ export interface AcceptWith {
   shared: string;
   commit: () => void;
   /** Nothing refuses it any more: what is taken in, and how many images it brings. */
-  begin: (of: { task: string; handover: string; result: string; scans: number }) => void;
+  begin: (of: { task: string; tasks?: string[]; handover: string; result: string; scans: number }) => void;
   at: AcceptOptions["at"];
 }
 
@@ -80,7 +80,7 @@ export function acceptAside(tree: Tree, ask: AcceptAsk, o: AcceptWith): Json {
           choice = { take, same: of("same"), other: of("other"), ask: true };
         }
         const come = new Set(plan.fresh.map((x) => x.id));
-        o.begin({ task: h.task.id, handover: h.handover.id, result: manifest.result.id, scans: r.files.filter((f) => come.has(f.id)).length });
+        o.begin({ task: h.task.id, ...(plan.tasks ? { tasks: plan.tasks.map((t) => t.id) } : {}), handover: h.handover.id, result: manifest.result.id, scans: r.files.filter((f) => come.has(f.id)).length });
         return choice;
       },
       news: (plan, h, r) => appPlan(tree, plan, h.handover, r).counts.new,

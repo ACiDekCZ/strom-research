@@ -258,18 +258,19 @@ function packSaid(known: KnownTree[], file: string): Record<string, unknown> {
   const m = pack.manifest;
   const opened = openedBefore(pack, known);
   const hidden = new Set(m.hidden);
-  // whole went whom the task is about and their nearest (core/taskcut.ts), even one the research there knows little of
-  const near = new Set(pack.task.subject);
+  // whole went whom the tasks are about and their nearest (core/taskcut.ts), even one the research there knows little of
+  const about = new Set(pack.tasks.flatMap((t) => t.subject));
+  const near = new Set(about);
   for (const f of pack.records) {
     if (f.type !== "family") continue;
     const all = [...f.partners, ...f.children.map((c) => c.person)];
-    if (all.some((id) => pack.task.subject.includes(id))) all.forEach((id) => near.add(id));
+    if (all.some((id) => about.has(id))) all.forEach((id) => near.add(id));
   }
   const stubs = new Set(m.stubs);
   const people = pack.records.filter((r): r is Person => r.type === "person" && !hidden.has(r.id));
   const named = people.filter((p) => stubs.has(p.id) || (!near.has(p.id) && byNameOnly(p))).length;
   return {
-    kind: "task", ...(m.from ? { from: m.from } : {}), since: m.created.slice(0, 10), tasks: [taskSaid(pack.task)],
+    kind: "task", ...(m.from ? { from: m.from } : {}), since: m.created.slice(0, 10), tasks: pack.tasks.map(taskSaid),
     counts: { full: people.length - named, named, sources: pack.records.filter((r) => r.type === "source").length, scans: pack.files.length },
     leftOut: pack.leftOut.length, ...(opened ? { opened: { id: opened.id, name: opened.name } } : {}),
   };
@@ -279,13 +280,16 @@ function resultSaid(tree: Tree, known: KnownTree[], file: string): Record<string
   const { manifest: m } = openResult(file);
   const said = { kind: "result", since: m.created.slice(0, 10), leftOut: m.leftOut?.length ?? 0 };
   try {
-    const { task } = handedOver(tree, m, known);
-    return { ...said, tasks: [taskSaid(task)], research: { id: tree.config.id, name: tree.config.name, here: true } };
+    const { task, tasks } = handedOver(tree, m, known);
+    return { ...said, tasks: (tasks ?? [task]).map(taskSaid), research: { id: tree.config.id, name: tree.config.name, here: true } };
   } catch (e) {
     // of another research on this computer: which, so that the app can go there
     const other = e instanceof StromError && e.code === "task.accept-other" ? known.find((k) => k.root !== tree.root && k.name === e.params?.name) : undefined;
     if (!other) throw e;
-    const task = readJsonIfExists<Task>(path.join(other.root, "data", "tasks", `${m.task}.json`));
-    return { ...said, tasks: [task ? taskSaid(task) : { id: m.task, what: m.task }], research: { id: other.id, name: other.name, here: false } };
+    const tasks = (m.tasks?.map((t) => t.id) ?? [m.task]).map((id) => {
+      const task = readJsonIfExists<Task>(path.join(other.root, "data", "tasks", `${id}.json`));
+      return task ? taskSaid(task) : { id, what: id };
+    });
+    return { ...said, tasks, research: { id: other.id, name: other.name, here: false } };
   }
 }
