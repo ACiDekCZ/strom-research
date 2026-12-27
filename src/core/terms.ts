@@ -216,8 +216,8 @@ export interface ArchiveRecord {
   /** The person's permission for the images. */
   way?: Way;
   at?: string;
-  /** Where the person gave it: in their terminal, in a window of the system, in strom's menu. */
-  by?: "terminal" | "window" | "menu";
+  /** Where the person gave it: in their terminal, in a window of the system, in strom's menu, in the Strom app. */
+  by?: "terminal" | "window" | "menu" | "app";
   connector?: string;
   terms?: string;
   /** The strictest level strom ever saw for the host: an agent makes it stricter, only the person milder. */
@@ -742,6 +742,11 @@ export interface LevelInput {
   readOnly?: boolean;
   /** <shared>/net — the limiter's state of the hosts: their robots.txt and refusals. */
   net?: string;
+  /**
+   * The level as it would be without these — the archive's refusal of strom's client, the person's decision about its
+   * way (core/archivesview.ts: what the archive allows, strom's own way there). Only said, never gone by: read only.
+   */
+  without?: { refused?: boolean; way?: boolean };
 }
 
 function urlHost(u: string | undefined): string | undefined {
@@ -842,7 +847,7 @@ export function keyHost(c: ConnectorLike | undefined, url: string): string {
  */
 export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
   let store = loadArchives(env);
-  if (!store.takeover && !input.readOnly && input.all) {
+  if (!store.takeover && !input.readOnly && !input.without && input.all) {
     const all = input.all();
     // written for the next one; the first look holds for this command whatever happens to the file
     updateArchives(env, (s) => takeOverInto(env, s, all, false));
@@ -850,11 +855,17 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
     store = loadArchives(env).takeover ? loadArchives(env) : store;
   }
   const host = keyHost(input.connector, input.url);
-  const rec = store.archives[host] ?? {};
+  const { without } = input;
+  const past = <T extends ArchiveRecord>(r: T): T => {
+    if (!without?.way) return r;
+    const { way: _w, ...rest } = r;
+    return rest as T;
+  };
+  const rec = past(store.archives[host] ?? {});
   // whose settings these are (core/trust.ts): from a folder not verified as the person's nothing that gives — no
   // permission, no acceptance, no milder level —, from every place what restricts, the person's default folder too
   const trust = settingsTrust(env);
-  const other: ArchiveRecord = trust.restrictionsFrom ? (loadArchives({ STROM_CONFIG_DIR: trust.restrictionsFrom }).archives[host] ?? {}) : {};
+  const other: ArchiveRecord = past(trust.restrictionsFrom ? (loadArchives({ STROM_CONFIG_DIR: trust.restrictionsFrom }).archives[host] ?? {}) : {});
   const c = input.connector;
   const from: { level: Claim; by: LevelSource }[] = [];
   let milder: ArchiveLevel["milder"];
@@ -901,7 +912,8 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
   const keptRefusal = rec.refused ?? other.refused;
   // since when (kept beside the person's settings), for the person to read
   const since = keptRefusal?.at ? { at: keptRefusal.at } : {};
-  if (net?.client) refused = { host: net.client.host, kind: "client", until: net.client.until, ...(keptRefusal?.host === net.client.host ? since : {}) };
+  if (without?.refused) refused = undefined;
+  else if (net?.client) refused = { host: net.client.host, kind: "client", until: net.client.until, ...(keptRefusal?.host === net.client.host ? since : {}) };
   else if (keptRefusal) refused = { host: keptRefusal.host, kind: "client", ...since };
   // D8: neither the person's settings nor the host's state can be read — a refusal there may be lost: denied
   else if (store.broken && net?.unreadable) refused = { host, kind: "client", unreadable: true };
@@ -919,7 +931,7 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
   // the floor kept of this connector's own reading (not one it read restricted once), of no other place
   const floorOfIt = !!c && rec.floorBy === "strom" && rec.floorConnector === c.name && rec.seen?.[c.name]?.level !== "restricted" && !other.floor;
   const termsUnknown = rank(level) === rank("unknown") && from.filter((f) => rank(f.level) === rank(level)).every((f) => f.level === "unknown" || (f.by === "floor" && floorOfIt));
-  if (!input.readOnly) {
+  if (!input.readOnly && !without) {
     if (sign?.over || (sign?.signed && refused)) settleSigned(env, host, nets);
     // what strom saw is kept: the floor made stricter, a stricter reading of the connector, a milder one asked about
     const stricter = rank(live) > rank(rec.floor ?? "allowed") && rank(live) > 0;
