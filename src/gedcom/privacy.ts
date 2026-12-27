@@ -4,8 +4,10 @@
 // that file judges every person the same. The research's own work (core/review.ts livingBorn) keeps its own rule.
 
 import { MONTHS, normalizeDate } from "../core/gdate.ts";
+import { foldWord, nameTokens } from "../core/nameforms.ts";
 import { LABELS } from "./labels.ts";
 import { GedWriter, clipChars, joinText } from "./lines.ts";
+import { familyForms } from "./livingpairs.ts";
 import { addPartners, livingTextScrub, markNicknames, type HiddenPerson, type NamedPerson, type TextName, type TextScrub } from "./livingtexts.ts";
 
 /**
@@ -480,6 +482,7 @@ function protectTexts(records: RawNode[], named: Map<string, NamedPerson>, inFil
   }
   const scrub = livingTextScrub(hidden, kept);
   if (!scrub) return;
+  dropLineNames(records, scrub, hidden, kept, [...shown.values()]);
   const walk = (n: RawNode, parent: RawNode | undefined, record: RawNode) => {
     if (!NO_TEXT.has(n.tag) && !pointer(n.value) && !(record.tag === "HEAD" && (n.tag !== "NOTE" || n.value.startsWith(SURNAME_MARK)))) {
       const was = textOf(n);
@@ -489,6 +492,26 @@ function protectTexts(records: RawNode[], named: Map<string, NamedPerson>, inFil
     for (const c of n.children) if (!CONTINUES(c)) walk(c, n, record);
   };
   for (const r of records) if (!(r.xref && inFile.has(r.xref))) walk(r, undefined, r);
+}
+
+/**
+ * The names of lineages given by hand (1 _STROM_LINE_NAME, spec 207) that would tell of somebody protected: naming them,
+ * or with a surname or a byname the file shows nobody else under — left out whole, as the Strom app does (a name with a
+ * gap in it would be another name). Every other one stays.
+ */
+function dropLineNames(records: RawNode[], scrub: TextScrub, hidden: readonly NamedPerson[], kept: readonly NamedPerson[], shown: readonly string[]): void {
+  const named = (r: RawNode) => r.tag === "INDI" && r.children.some((c) => c.tag === "_STROM_LINE_NAME");
+  if (!records.some(named)) return;
+  const wordsIn = (texts: Iterable<string>) => new Set([...texts].flatMap((t) => nameTokens(t.normalize("NFC")).map((x) => x.key)));
+  const borne = (p: NamedPerson) => [...p.names.flatMap((n) => (n.other ? [n.given, n.surname] : [n.surname])), ...(p.partners ?? [])];
+  const formsOf = (words: Iterable<string>) => new Set([...words].flatMap((w) => [...familyForms(w)]));
+  const open = formsOf(wordsIn([...kept.flatMap(borne), ...shown]));
+  const secret = wordsIn(hidden.flatMap(borne));
+  const told = new Set([...formsOf(secret)].filter((w) => !open.has(w)));
+  // a script written without spaces: the surname is a part of the name's one word
+  const parts = [...secret].filter((w) => /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]+$/u.test(w) && !open.has(w));
+  const tells = (name: string) => scrub.free(name) !== name || nameTokens(name).some((t) => told.has(t.key)) || parts.some((w) => foldWord(name).includes(w));
+  for (const r of records) if (named(r)) r.children = r.children.filter((c) => c.tag !== "_STROM_LINE_NAME" || !tells(textOf(c)));
 }
 
 /** The app's header notes with the forms of surnames (gedcom/export.ts SURNAME_GROUPS_MARK, SURNAME_REJECTIONS_MARK): lists, no text. */
