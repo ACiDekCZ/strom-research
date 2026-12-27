@@ -83,9 +83,13 @@ test("its file lies there half a year at most, whoever cleans; undone, neither i
     keepLeft(other, shared(a));
     assert.equal(cleanHandIn(shared(a)), 0);
     assert.equal(left(a)[1]!.file, file);
+    // fresh again, and the bridge stopped: it cleans by itself too, once an hour from its first look — else it may be first
+    const now = new Date();
+    fs.utimesSync(at, now, now);
     const undone = await a.sealed("undo", { ask: newAsk(), result: R });
     assert.equal(undone.status, 200, JSON.stringify(undone.json));
     assert.deepEqual(left(a), []);
+    await a.w.run(["live", "stop"]);
     keepLeft(tree(a), shared(a));
     fs.utimesSync(at, old, old);
     assert.equal(cleanHandIn(shared(a)), 1);
