@@ -40,6 +40,7 @@ import { treeHookCommand, WEB_HOOK_TIMEOUT_S, type WebAnswer } from "./web.ts";
 import { browserGate } from "./webgate.ts";
 import { Settings } from "./config.ts";
 import type { Env } from "./paths.ts";
+import { withoutGiven } from "./signedsave.ts";
 
 /** Codex's tool that drives its browser (and its computer use): the Node REPL's `js`. */
 export const CODEX_BROWSER_TOOL = "mcp__node_repl__js";
@@ -160,7 +161,8 @@ export async function answerCodexEvent(ev: CodexEvent, o: { env: Env; cwd: strin
   if (why) return { decision: "deny", reason: bridgeRefusal(why) };
   const base = { tool: ev.tool, codex: true as const, ...(ev.agentSession ? { agentSession: ev.agentSession } : {}), ...(ev.cwd ? { cwd: ev.cwd } : {}) };
   const opts = { env: o.env, cwd: o.cwd, ...(o.now ? { now: o.now } : {}), ...(o.sleep ? { sleep: o.sleep } : {}) };
-  const urls = codeUrls(text).filter((u) => webHost(u) && !loopback(u));
+  const own = withoutGiven(root, ev.code);
+  const urls = codeUrls(ev.title ? `${own}\n${ev.title}` : own).filter((u) => webHost(u) && !loopback(u));
   if (urls.length) {
     // several pages of archives at once (browser.tabs.content({ urls }) opens them all together): one at a time
     if (urls.length > 1) {

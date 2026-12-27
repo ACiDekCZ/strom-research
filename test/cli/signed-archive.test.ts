@@ -67,6 +67,7 @@ const file = (w: World) => path.join(w.env.STROM_CONFIG_DIR!, "archives.json");
 const stored = (w: World) => (fs.existsSync(file(w)) ? readJsonFile(file(w)) : { archives: {} });
 const open = (w: World) => Tree.open(w.cwd, { ...w.env, ...AGENT });
 const task = (w: World, id = "T0001") => open(w).get<Task>(id)!;
+/** The test's list of archives with these of its fields changed; an undefined one is left out. */
 const list = (w: World, more: Record<string, unknown> = {}) => {
   const f = path.join(w.dir, "archives-list.json");
   fs.writeFileSync(f, JSON.stringify({ archives: [entry(MAIN, more), entry(VIEWER, more)] }));
@@ -80,10 +81,10 @@ function sign(w: World): void {
   fs.writeFileSync(file(w), JSON.stringify({ version: 1, ...s }));
 }
 
-async function world(signed = true): Promise<World> {
+async function world(signed = true, more: Record<string, unknown> = {}): Promise<World> {
   const w = new World();
   await w.withTree("Lhotákovi");
-  list(w);
+  list(w, more);
   await w.ok(["recordset", "add", "Lhota N 1784–1820", "--kinds", "baptism", "--url", BOOK]); // B0001
   await w.ok(["task", "add", "Křest Jana", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T0001
   const home = w.env.HOME ?? w.home;
@@ -328,6 +329,73 @@ test("taken back or ended while the browser saves: the images not saved are the 
     } finally {
       w.cleanup();
     }
+  }
+});
+
+test("a catalogue the agent's browser goes through without a signature stays as it was with one: only what the signature opens is kept to the save", opts, async () => {
+  // its images by hand, its pages open to the browser
+  const more = { browserOnly: undefined };
+  const catalogue = `https://${MAIN}/hledat?q=Lhota`;
+  const click = { action: "left_click", coordinate: [5, 5] };
+  const seen: Record<string, boolean[]> = {};
+  for (const signed of [false, true]) {
+    const w = await world(signed, more);
+    try {
+      const at: boolean[] = [];
+      at.push((await hook(w, "navigate", { url: catalogue })).ok, (await hook(w, "computer", click)).ok, (await hook(w, "javascript_tool", { text: "document.title" })).ok);
+      seen[String(signed)] = at;
+      if (!signed) continue;
+      await save(w, 4);
+      assert.ok((await hook(w, "navigate", { url: page(4) })).ok);
+      assert.equal((await hook(w, "computer", click)).ok, false, "on the page of an image");
+    } finally {
+      w.cleanup();
+    }
+  }
+  assert.deepEqual(seen["true"], seen["false"]);
+  assert.deepEqual(seen["false"], [true, true, true]);
+});
+
+test("Codex's code that opens a page itself: strom's save alone with it, nothing more of the page; another page refused", opts, async () => {
+  const w = await world();
+  const env = { CODEX_THREAD_ID: "codex-podpis", STROM_AGENT: "codex", CLAUDECODE: "", CLAUDE_CODE_SESSION_ID: "", STROM_SESSION: "N0001" };
+  const js = async (code: string) => {
+    const r = await w.run(["net", "web", "--hook"], { stdin: JSON.stringify({ session_id: "codex-podpis", cwd: w.cwd, hook_event_name: "PreToolUse", tool_name: "mcp__node_repl__js", tool_input: { code, title: "x" }, tool_use_id: `c${++uses}` }), env });
+    assert.equal(r.code, 0, r.err);
+    const j = r.out.trim() ? JSON.parse(r.out).hookSpecificOutput : {};
+    return { ok: (j.permissionDecision ?? "allow") === "allow", reason: String(j.permissionDecisionReason ?? "") };
+  };
+  try {
+    const full = JSON.parse((await w.ok(["media", "save", "T1", "--image", "4", "--at", page(4), "--full", "--json"], { env: AGENT })).out);
+    const script: string = (full.data ?? full).script;
+    const go = `await tab.goto(${JSON.stringify(page(4))});`;
+    for (const more of [`await tab.getByText("Další").click();`, `await tab.keyboard.press("ArrowRight");`, `await tab.evaluate(() => fetch("/kniha/1/5.jpg"));`]) {
+      const r = await js(`${go} ${more}`);
+      assert.equal(r.ok, false, more);
+      assert.match(r.reason, /only opens the page of an image this task needs/);
+    }
+    assert.equal((await js(`await tab.goto(${JSON.stringify(page(5))});`)).ok, false);
+    assert.ok((await js(go)).ok);
+    const r = await js(`await tab.evaluate(${script});`);
+    assert.ok(r.ok, r.reason);
+    assert.equal((await js(`await tab.evaluate(${script}); await tab.getByText("Další").click();`)).ok, false);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a wait for the person's hand where the browser may save the images: refused once with the way on, never for what it may not open", opts, async () => {
+  const w = await world();
+  try {
+    const images = await w.run(["task", "wait", "T1", "--images", "B1:4", "--on", "snímek 4 knihy Lhota"], { env: AGENT, choice: null });
+    assert.notEqual(images.code, 0);
+    assert.match(images.err, /strom media save T0001 --image <n>/);
+    assert.doesNotMatch(images.err, /through the browser"/);
+    // the catalogue there is the person's: no browser said to go
+    const check = await w.run(["task", "wait", "T1", "--check", `https://${MAIN}/hledat`, "--on", "která kniha Lhoty 1784–1820"], { env: AGENT, choice: null });
+    assert.doesNotMatch(check.err, /is ready|media save/);
+  } finally {
+    w.cleanup();
   }
 });
 

@@ -57,6 +57,15 @@ function around(code: string, prints: Set<string>): string | undefined {
   return undefined;
 }
 
+/** Code without the script strom gave for an image under the consent: the addresses in that one are where it already is. */
+export function withoutGiven(root: string, code: string): string {
+  try {
+    return around(code, given(root, undefined)) ?? code;
+  } catch {
+    return code;
+  }
+}
+
 /**
  * Why a page tool of the agent's browser does not run at such an archive — undefined: a look, or strom's own save.
  * `script`: the JavaScript tool's text; `code`: a call of a browser driven by code (Codex), its page's address in it or not.
