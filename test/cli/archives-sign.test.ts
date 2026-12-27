@@ -196,7 +196,7 @@ test("nothing around it: no word of it in live.log, in what waits, in the queue,
   await start("nikde.example");
   const now = await status();
   for (const k of ["waiting", "queue", "books", "browser", "features"]) assert.deepEqual(now[k], before[k], k);
-  assert.ok(!now.features.some((f: string) => f.startsWith("archives.")), "said by the bridge only from V5");
+  assert.deepEqual(now.features.filter((f: string) => /^archives\.|signable/u.test(f)), ["archives.app", "archives.device"], "no feature says it");
   await revoke();
   const words = /archives (?:ask|revoke|sign)|archives\.sign|podpis|podeps|\bsign(?:ed|ature)?\b|\/archives\//iu;
   assert.doesNotMatch(fs.readFileSync(path.join(w.cwd, ".strom", "live.log"), "utf8"), words);

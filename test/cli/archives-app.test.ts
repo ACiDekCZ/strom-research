@@ -82,7 +82,8 @@ test("a signature: which archives may be signed for only to the person's own bro
   assert.doesNotMatch(program.text, /signable/u);
   assert.equal(program.body.rev, person.body.rev);
   const status = await request("GET", `${url}/status`);
-  assert.doesNotMatch(status.text, /signable|archives\.app|archives\.device|"sign"/u);
+  assert.doesNotMatch(status.text, /signable|"sign"/u);
+  assert.deepEqual(status.body.features.filter((f: string) => f.startsWith("archives.")), ["archives.app", "archives.device"]);
   assert.doesNotMatch((await request("GET", `${url}/status/archives`)).text, /sign/u);
   const kept = path.join(w.cwd, ".strom", "live-status.json");
   for (let i = 0; i < 40 && !fs.existsSync(kept); i++) await new Promise((r) => setTimeout(r, 100));
@@ -104,7 +105,9 @@ test("a signature: which archives may be signed for only to the person's own bro
 
 test("an archive has no archives to ask: no sum in /status, 409 archives.archive", opts, async () => {
   const { url } = await setUp({ archive: true });
-  assert.equal((await request("GET", `${url}/status`)).body.archives, undefined);
+  const status = (await request("GET", `${url}/status`)).body;
+  assert.equal(status.archives, undefined);
+  assert.ok(status.features.length > 0 && !status.features.some((f: string) => f.startsWith("archives.")), "the app shows none there");
   const r = await request("GET", `${url}/archives`);
   assert.deepEqual([r.status, r.body.code, r.body.reasonCode], [409, "archives.archive", "archive"]);
 });
