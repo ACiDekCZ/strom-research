@@ -1368,7 +1368,8 @@
 //   /handover/texts?task=T0002&to=person|computer  each text that goes, as it goes: {texts: [{key, id, kind, on, text, read,
 //                          drop?, marks?}]}. POST /handover/texts-read {task, keys, to?} → {unread} (.strom/handover)
 //   /handover/return/preview[?tasks=T0002]  in the research of a task somebody sent: what its result would hold (core/
-//                          returnapp.ts): {n, prev?, task, to, for, can, nothing, bytes, state, counts, sincePrev?, examples
+//                          returnapp.ts): {n, prev?, task, to, for, can, nothing, bytes, state, counts, sincePrev?, examples (with
+//                          sincePrev of what is new since alone)
 //                          [{kind, id, title}], living, stays [{id, why, host?}], unused, summary, done, left}; can: false —
 //                          {…, code: task.return-…, params?}. 404 handover.none (no such research, another task)
 //   /handover/jobs/<job>  what is being made: {id, kind: hand|return|open|accept, tasks, state, phase, done?, total?, cancel?, file?,
@@ -1427,7 +1428,8 @@
 //                          Several tasks in one file (feature task.handover.many): preview?tasks=T0001,T0004 | line=G0001 → tasks
 //                          [{id, what, bytes?, can, code?, about?}], shared; hand {tasks}, a job's whatOuts [{id, whatOut}];
 //                          take-back and hand-again some of them by {tasks}; waiting[].handed.group {tasks, returned,
-//                          lastResultAt?}. There: from.tasks [{id, what, state: open|working|done|returned, returnedIn? {n, at,
+//                          lastResultAt?}. There: from.tasks [{id, what, state: open|working|done|returned, begun? (true beside working:
+//                          worked on before, nobody is at it now), returnedIn? {n, at,
 //                          finished, left?}}]; return/preview tasks [{id, n, done, left, summary}], return {tasks: some of them}.
 //                          The plan: tasks [{id, what, state, done, told?: taken in with an earlier result}], each item's tasks:
 //                          whose it is, several = once for all of them, none = of nobody in particular; undone all at once
