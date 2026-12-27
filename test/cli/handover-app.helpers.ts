@@ -96,7 +96,7 @@ async function opened(w: World, desk: string, root: string, { key, id }: { key: 
       return { status: opened.s, json: JSON.parse(Buffer.from(responseBody(opened) ?? "{}").toString("utf8")) as Said };
     },
     async hand(more = {}, query = "") {
-      const p = await a.get(`handover/preview?task=${more.tasks?.[0] ?? "T0001"}&to=${more.to?.kind ?? "person"}${query}`);
+      const p = await a.get(`handover/preview?${more.tasks?.length > 1 ? `tasks=${more.tasks.join(",")}` : `task=${more.tasks?.[0] ?? "T0001"}`}&to=${more.to?.kind ?? "person"}${query}`);
       assert.equal(p.status, 200, JSON.stringify(p.json));
       return { ask: newAsk(), tasks: ["T0001"], to: { kind: "person", name: TO }, expect: { bytes: p.json.bytes, texts: p.json.texts.total }, ...more };
     },

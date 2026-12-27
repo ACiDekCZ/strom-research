@@ -20,7 +20,7 @@ import { cameAs, FILE_SHA, putAside, putFile } from "./handin.ts";
 import { mimeOfForeign } from "./media.ts";
 import { cancelJob, JOB_ID, jobRuns, jobSaid, cutAccept, listJobs, newJobId, readJob, settleJobs, type SettleOptions } from "./handjobs.ts";
 import { answeredBefore, askedWhat, forgetOld, handoverDir, issueTicket, keepAnswer, keptFile, markRead, TICKET_ENV, type Keyed } from "./handkept.ts";
-import { taskOfHandover } from "./handover.ts";
+import { HAND_TASKS_MAX, taskOfHandover } from "./handover.ts";
 import type { Env } from "./paths.ts";
 import { committed, errorText, forApp, refusal } from "./receive.ts";
 import { stromLauncher } from "./self.ts";
@@ -69,6 +69,7 @@ const QUICK_MS = 2000;
 
 const ASK = /^[\w-]{8,64}$/;
 const TASK = /^T\d{4,9}$/;
+const LINE = /^G\d{4,9}$/;
 const FILE_ID = /^[MI]\d{4,9}$/;
 const KEY = /^[0-9a-f]{16}$/;
 const HANDOVER = /^[A-Za-z0-9][\w-]{0,63}$/;
@@ -85,6 +86,8 @@ const SAME = new Set(["same", "other", "later"]);
 const isObj = (v: unknown): v is Json => !!v && typeof v === "object" && !Array.isArray(v);
 const listOf = (v: unknown, one: RegExp): string[] | undefined =>
   v === undefined ? [] : Array.isArray(v) && v.length <= LIST_MAX && v.every((x) => typeof x === "string" && one.test(x)) ? [...new Set(v as string[])] : undefined;
+/** One task or more, each once. */
+const tasksOf = (v: unknown): string[] | undefined => ((ids) => (ids?.length && ids.length <= HAND_TASKS_MAX ? ids : undefined))(listOf(v, TASK));
 const count = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 const bad = (what: string, field: string): DecideAnswer => [400, refusal(`the request: ${what}`, "handover.body", { field })];
 
@@ -257,7 +260,8 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
   /** The request of `hand` and `again`, checked; its form alone — what it means is the research's to say. */
   const handBody = (body: Json, again: boolean): Json | DecideAnswer => {
     const { tasks, to, fromName, expect } = body;
-    if (!Array.isArray(tasks) || tasks.length !== 1 || typeof tasks[0] !== "string" || !TASK.test(tasks[0])) return bad('"tasks": one task by its ID', "tasks");
+    const ids = tasksOf(tasks);
+    if (!ids) return bad(`"tasks": the tasks by their IDs, at most ${HAND_TASKS_MAX}`, "tasks");
     if (!isObj(to) || (to.kind !== "person" && to.kind !== "computer") || !nameOk(to.name, NAME_MAX)) return bad('"to": {"kind": "person" | "computer", "name"}', "to");
     if (fromName !== undefined && !nameOk(fromName, FROM_NAME_MAX, true)) return bad(`"fromName": at most ${FROM_NAME_MAX} characters`, "fromName");
     const lists = { with: listOf(body.with, FILE_ID), without: listOf(body.without, FILE_ID), drop: listOf(body.drop, KEY), aboutLiving: listOf(body.aboutLiving, TASK) };
@@ -265,8 +269,8 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
     if (!isObj(expect) || !count(expect.bytes) || !count(expect.texts)) return bad('"expect": {"bytes", "texts"} of the preview', "expect");
     if (again && (typeof body.handover !== "string" || !HANDOVER.test(body.handover))) return bad('"handover": the hand-over a new file is made instead of', "handover");
     return {
-      task: tasks[0], to: { kind: to.kind, name: to.name }, ...(fromName === undefined ? {} : { fromName }), with: lists.with, without: lists.without, drop: lists.drop,
-      aboutLiving: lists.aboutLiving!.includes(tasks[0]), expect: { bytes: expect.bytes, texts: expect.texts }, ...(again ? { handover: body.handover } : {}),
+      tasks: ids, to: { kind: to.kind, name: to.name }, ...(fromName === undefined ? {} : { fromName }), with: lists.with, without: lists.without, drop: lists.drop,
+      aboutLiving: lists.aboutLiving, expect: { bytes: expect.bytes, texts: expect.texts }, ...(again ? { handover: body.handover } : {}),
     };
   };
 
@@ -323,7 +327,9 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
       request = { result: body.result };
     } else {
       if (typeof body.handover !== "string" || !HANDOVER.test(body.handover)) return bad('"handover": the hand-over it is about', "handover");
-      request = { handover: body.handover };
+      const some = body.tasks === undefined || what === "snooze" || what === "reveal" ? undefined : tasksOf(body.tasks);
+      if (body.tasks !== undefined && !some) return bad('"tasks": of a file of several, some of them by their IDs', "tasks");
+      request = { handover: body.handover, ...(some ? { tasks: some } : {}) };
     }
     const asked = askedWhat(what, body);
     const t = tree();
@@ -341,7 +347,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
     const job = makes ? listJobs(t).find((j) => j.ask === ask) : undefined;
     if (job) return job.what === asked ? [202, { job: job.id }] : other();
     const answer = (async () => {
-      const got = what === "reveal" ? reveal(t, request) : await writing(`${what} ${String(request.task ?? request.handover ?? (what === "undo" ? "a result" : what === "accept" ? "a result" : "a task somebody sent"))}`, () => (makes ? makeIt(t, what, { ...request, ask, what: asked, job: newJobId() }) : doIt(t, what, request)));
+      const got = what === "reveal" ? reveal(t, request) : await writing(`${what} ${String((request.tasks as string[] | undefined)?.join(" ") ?? request.task ?? request.handover ?? (what === "undo" ? "a result" : what === "accept" ? "a result" : "a task somebody sent"))}`, () => (makes ? makeIt(t, what, { ...request, ask, what: asked, job: newJobId() }) : doIt(t, what, request)));
       if (got && got[0] < 300) keepAnswer(t, { ask, what: asked, at: Date.now(), status: got[0], body: got[1] as Json });
       return got;
     })();
@@ -364,11 +370,16 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
 
   /** The question of a preview or its texts, as the options of strom handover look. */
   const asked = (q: URLSearchParams): string[] | DecideAnswer => {
-    const task = q.get("task") ?? "";
+    const [line, several] = [q.get("line"), q.get("tasks")];
     const to = q.get("to") ?? "";
-    if (!TASK.test(task)) return bad("task=T0001", "task");
+    if ([line, several, q.get("task")].filter((x) => x !== null).length > 1) return bad("one of task, tasks and line", "task");
+    if (line !== null && !LINE.test(line)) return bad("line=G0001", "line");
+    const ids = several === null ? undefined : tasksOf(several.split(","));
+    if (several !== null && !ids) return bad(`tasks=T0001,T0002, at most ${HAND_TASKS_MAX}`, "tasks");
+    const task = line ?? ids?.join(",") ?? q.get("task") ?? "";
+    if (line === null && !ids && !TASK.test(task)) return bad("task=T0001", "task");
     if (to !== "person" && to !== "computer") return bad("to=person or to=computer", "to");
-    const out = [task, "--to", to];
+    const out = [task, ...(ids || line !== null ? ["--several"] : []), "--to", to];
     for (const [name, one] of [["with", FILE_ID], ["without", FILE_ID], ["drop", KEY]] as const) {
       const v = q.get(name);
       if (!v) continue;

@@ -389,7 +389,7 @@ export function cutTasks(tree: Tree, taskIds: readonly string[], o: CutOptions):
   const first = parts[0]!.t.id;
   const about = [...new Set(parts.flatMap((p) => p.about))];
   // about somebody living: their years stay here in every text, not in the task's alone
-  const living: Living = about.length ? { ...all, asked: about } : all;
+  const living: Living = about.length ? { ...all, asked: [...new Set([...(all.asked ?? []), ...about])] } : all;
   const union = <T>(of: (p: Part) => Iterable<T>): Set<T> => new Set(parts.flatMap((p) => [...of(p)]));
   const rings = new Rings(tree);
   for (const p of parts) {

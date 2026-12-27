@@ -20,12 +20,13 @@ import type { Context } from "../cli/context.ts";
 import { register, type CommandDef } from "../cli/registry.ts";
 import { ui } from "../cli/ui.ts";
 import { DISK_FULL, EXIT, isDiskFull, StromError, UsageError } from "../core/errors.ts";
-import { appTexts, assertHands, lockedScans, overSaid, packAsked, preview, previewSaid, texts, type HandAsk } from "../core/handapp.ts";
+import { appTexts, eachAsked, lockedScans, overSaid, packAsked, preview, previewSaid, texts, type AskedPack, type HandAsk } from "../core/handapp.ts";
 import { fileGone, fileRefusal, fileSaid, wholeAside } from "../core/handin.ts";
 import { fromNameOf, handFile, handFolder, handReadme, returnFile, returnReadme } from "../core/handfile.ts";
 import { CalledOff, calledOff, clearPart, jobRuns, listJobs, newJobId, openJob, resultPrint, saveJob, settleJobs, startSaving, type HandJob } from "../core/handjobs.ts";
 import { keepFile, takeTicket } from "../core/handkept.ts";
-import { canHandAgain, handBackAgain, handName, isHanded, snoozeHanded, takeBack, taskOfHandover } from "../core/handover.ts";
+import { HandNone, lineTasks } from "../core/handmany.ts";
+import { canHandAgain, handName, handTasksAgain, isHanded, snoozeHanded, takeTasksBack, taskOfHandover, wholeHandover, type Handed } from "../core/handover.ts";
 import { sleepSync } from "../core/lock.ts";
 import type { Task } from "../core/model.ts";
 import { freeBytes, ORIGINAL_RESERVE } from "../core/originals.ts";
@@ -53,6 +54,14 @@ function appOnly(ctx: Context): void {
 const ids = (v: unknown): string[] => listOpt(v as string[] | undefined).flatMap((x) => x.split(",")).map((x) => x.trim()).filter(Boolean);
 const sharedOf = (ctx: Context): string => ctx.settings.shared()!.value;
 
+/** The tasks asked about as several: those named, or all of a line's that are ahead. */
+function severalOf(tree: Tree, given: string): string[] {
+  if (!/^g\d+$/iu.test(given)) return ids([given]).map((x) => normId(x, "task"));
+  const line = tree.get(given);
+  if (line?.type !== "research" || line.retracted) throw new UsageError(`no line of the research ${given}`, { code: "record.unknown", params: { field: "line", id: given } });
+  return lineTasks(tree, line.id);
+}
+
 register({
   path: ["handover", "look"],
   summary: "What a task handed over would take along, as the Strom app shows it (its bridge)",
@@ -66,6 +75,7 @@ register({
     { name: "task", description: "task ID; file, plan, plan-new, scan: the SHA-256 of a file put aside; result: its number; return: task IDs with commas, none for the one there is", required: false },
   ],
   options: [
+    { name: "several", type: "boolean", description: "task IDs with commas, or a line's (G…): said task by task" },
     { name: "to", type: "string", value: "<person|computer>", description: "for another person, or a computer of one's own" },
     { name: "with", type: "string", multiple: true, value: "<M…|I…>", description: "images and files added" },
     { name: "without", type: "string", multiple: true, value: "<M…|I…>", description: "images and files left here" },
@@ -94,7 +104,7 @@ register({
     if (args[0] === "result") return { text: "", data: resultSaid(tree, args[1] ?? "") };
     if (args[1] === undefined) throw new UsageError("strom handover look preview|texts|unread|file|plan|plan-new|scan|result <task>", { code: "handover.body" });
     const a: HandAsk = {
-      task: normId(args[1], "task"), to: opts.to === "computer" ? "computer" : "person",
+      ...(opts.several ? { tasks: severalOf(tree, args[1]), several: true as const } : { tasks: [normId(args[1], "task")] }), to: opts.to === "computer" ? "computer" : "person",
       with: ids(opts.with), without: ids(opts.without), drop: ids(opts.drop), ...(opts.again === undefined ? {} : { again: String(opts.again) }),
     };
     if (args[0] === "texts") return { text: "", data: { texts: texts(tree, ctx.env, a, sharedOf(ctx)) } };
@@ -107,6 +117,12 @@ register({
 // ---------------------------------------------------------------------------------------------------- handed already
 
 const stateError = (t: Task): UsageError => new UsageError(`${t.id} is ${t.state}: not so any more`, { hint: `strom task show ${t.id}`, code: "task.hand-state", params: { task: t.id, state: t.state } });
+
+/** Those taken back last, at one time. */
+function lastBack(of: Handed["tasks"]): Handed["tasks"] {
+  const last = of.map((x) => x.handover.back?.at ?? "").sort().at(-1);
+  return of.filter((x) => x.handover.back?.at === last);
+}
 
 register({
   path: ["handover", "do"],
@@ -136,26 +152,45 @@ register({
       standAt(ctx.env, "undone");
       return { text: "", data };
     }
-    const { handover } = takeTicket(tree, ctx.env, act) as { handover: string };
+    const { handover, tasks } = takeTicket(tree, ctx.env, act) as { handover: string; tasks?: string[] };
     const found = taskOfHandover(tree, handover);
-    if (!found) throw new UsageError("no such hand-over here", { hint: "strom task list --handed", code: "handover.none" });
-    const { task: t } = found;
-    const here = isHanded(t) && t.handed!.id === handover;
-    const said = (x: Task, more: Record<string, unknown> = {}) => ({ text: `${x.id} ${x.state}`, data: { task: { id: x.id, state: x.state }, ...more } });
+    const whole = found && wholeHandover(tree, found.task, found.handover);
+    if (!whole) throw new UsageError("no such hand-over here", { hint: "strom task list --handed", code: "handover.none" });
+    const stray = tasks?.find((id) => !whole.tasks.some((x) => x.task.id === id));
+    if (stray) throw new UsageError(`${stray} did not go with this hand-over`, { hint: "strom task list --handed", code: "handover.none", params: { task: stray } });
+    const several = whole.tasks.length > 1;
+    const waits = (t: Task) => isHanded(t) && t.handed!.id === handover;
+    /** Of one file with one task that task, of several each it is about. */
+    const said = (of: Task[], more: Record<string, unknown> = {}) => {
+      const states = of.map((x) => ({ id: x.id, state: x.state }));
+      return { text: states.map((x) => `${x.id} ${x.state}`).join(", "), data: { ...(several ? { tasks: states } : { task: states[0]! }), ...more } };
+    };
     if (act === "snooze") {
-      if (!here) throw stateError(t);
-      const done = snoozeHanded(tree, t.id, handover);
-      return said(done.task, { until: done.until });
+      const of = whole.tasks.map((x) => x.task).filter(waits);
+      if (!of.length) throw stateError(whole.lead);
+      const done = snoozeHanded(tree, of[0]!.id, handover);
+      return said(of, { until: done.until });
     }
+    const asked = whole.tasks.filter((x) => !tasks || tasks.includes(x.task.id));
+    const there = asked.filter((x) => waits(x.task)).map((x) => x.task.id);
     if (act === "take-back") {
       // asked again by another request: it is back already, which is what is asked
-      if (!here && (isHanded(t) || !found.handover.back)) throw stateError(t);
-      const back = here ? takeBack(tree, t.id) : t;
-      return said(back, canHandAgain(back, handover) ? { undo: true } : {});
+      const back = asked.filter((x) => !waits(x.task) && !isHanded(x.task) && x.handover.back);
+      const gone = asked.find((x) => !waits(x.task) && !back.includes(x));
+      // (of the whole file those whose result came are simply not among those that go back)
+      if (tasks ? gone : !there.length && !back.length) throw stateError((gone ?? whole.tasks[0]!).task);
+      const now = there.length ? takeTasksBack(tree, there) : lastBack(back).map((x) => x.task);
+      return said(now, now.every((t) => canHandAgain(t, handover)) ? { undo: true } : {});
     }
-    if (here) return said(t);
-    if (!canHandAgain(t, handover)) throw stateError(t);
-    return said(handBackAgain(tree, t.id, handover));
+    // hand-again: the last taking back undone, or that of the tasks named
+    const back = tasks ? asked.filter((x) => !waits(x.task)) : lastBack(asked.filter((x) => x.handover.back && canHandAgain(x.task, handover)));
+    if (!back.length) {
+      if (there.length) return said(whole.tasks.map((x) => x.task).filter((t) => there.includes(t.id)));
+      throw stateError(whole.lead);
+    }
+    const no = back.find((x) => !canHandAgain(x.task, handover));
+    if (no) throw stateError(no.task);
+    return said(handTasksAgain(tree, back.map((x) => x.task.id), handover));
   },
 });
 
@@ -166,13 +201,14 @@ interface HandRequest {
   job: string;
   ask: string;
   what: string;
-  task: string;
+  tasks: string[];
   to: { kind: "person" | "computer"; name: string };
   fromName?: string;
   with: string[];
   without: string[];
   drop: string[];
-  aboutLiving: boolean;
+  /** The tasks about somebody living the person agreed to. */
+  aboutLiving: string[];
   expect: { bytes: number; texts: number };
   handover?: string;
 }
@@ -352,21 +388,39 @@ const movedMeanwhile = (task: string): StromError => new StromError("the researc
 
 /** Everything that can refuse it, before the job is said to be: what is read here goes, or nothing does. */
 function handing(ctx: Context, tree: Tree, r: HandRequest): Work {
-  const a: HandAsk = { task: r.task, to: r.to.kind, with: r.with, without: r.without, drop: r.drop, ...(r.handover === undefined ? {} : { again: r.handover }) };
+  const several = r.tasks.length > 1;
+  const lead = r.tasks[0]!;
+  const a: HandAsk = { tasks: r.tasks, ...(several ? { several: true as const } : {}), to: r.to.kind, with: r.with, without: r.without, drop: r.drop, ...(r.handover === undefined ? {} : { again: r.handover }) };
+  const shared = sharedOf(ctx);
+  /** All of them as they go now; one of several that cannot any more: what the person saw is not what would go. */
+  const packed = (): AskedPack => {
+    const moved = () => new StromError("a task cannot be handed over any more", { code: "handover.moved", details: { preview: preview(tree, ctx.env, a, shared) } });
+    try {
+      const all = packAsked(tree, ctx.env, a, shared);
+      if (all.refused.length) throw moved();
+      return all;
+    } catch (e) {
+      throw e instanceof HandNone ? moved() : e;
+    }
+  };
   const { p, job } = tree.withTreeLock(() => {
     oneAtATime(ctx, tree);
     handName(r.to.name);
-    assertHands(tree, ctx.env, r.task, r.handover);
-    const p = packAsked(tree, a, sharedOf(ctx));
+    const all = packed();
+    const { p } = all;
     const locked = lockedScans(p).find((id) => r.with.includes(id));
-    if (locked) throw new StromError(`${locked}: its archive does not let it be passed on`, { hint: `in the terminal, on the person's word: strom task hand ${r.task} --with ${locked}`, code: "handover.locked", params: { scan: locked } });
-    if (p.cut.about.length && !r.aboutLiving) throw new StromError(`${r.task} is about somebody living`, { code: "task.hand-living", details: { tasks: [r.task] } });
-    const over = overSaid(p);
+    if (locked) throw new StromError(`${locked}: its archive does not let it be passed on`, { hint: `in the terminal, on the person's word: strom task hand ${r.tasks.join(" ")} --with ${locked}`, code: "handover.locked", params: { scan: locked } });
+    const unsaid = [...p.cut.aboutOf.keys()].filter((id) => !r.aboutLiving.includes(id));
+    if (unsaid.length) throw new StromError(`${unsaid.join(", ")}: about somebody living`, { code: "task.hand-living", details: { tasks: unsaid } });
+    const over = overSaid(p, several && p.over ? eachAsked(tree, p, a, shared) : undefined);
     if (over) throw new StromError(`the package holds too much: ${over.what} ${over.is}, at most ${over.max}`, { code: "handover.too-big", details: { is: over.is, max: over.max, what: over.what, omit: over.omit } });
-    const said = appTexts(tree, p);
+    const said = appTexts(tree, p, all.keys);
     if (r.expect.bytes !== p.bytes || r.expect.texts !== said.length)
-      throw new StromError("the research changed meanwhile: something else would go", { code: "handover.moved", details: { preview: previewSaid(tree, ctx.env, a, p, said) } });
-    const job = begun(r, { kind: "hand", tasks: [r.task], handover: crypto.randomUUID(), whatOut: p.cut.task.what });
+      throw new StromError("the research changed meanwhile: something else would go", { code: "handover.moved", details: { preview: previewSaid(tree, ctx.env, a, all, shared, said) } });
+    const job = begun(r, {
+      kind: "hand", tasks: r.tasks, handover: crypto.randomUUID(), whatOut: p.cut.task.what,
+      ...(several ? { whatOuts: p.cut.tasks.map((t) => ({ id: t.id, whatOut: t.what })) } : {}),
+    });
     const at = goesTo(ctx, tree, p.bytes, () => handFile(ctx.env, p));
     openJob(tree, Object.assign(job, at));
     return { p, job: job as HandJob & { out: string } };
@@ -376,11 +430,11 @@ function handing(ctx: Context, tree: Tree, r: HandRequest): Work {
     run: () => writeFile(ctx, tree, job, () => {
       const manifest = manifestOf(tree, p, fromNameOf(tree, r.to.kind === "computer" ? undefined : r.fromName), job.handover);
       return {
-        manifest, records: p.records, notes: p.notes, files: p.cut.files, readme: (out) => handReadme(tree, p, out), damaged: damagedImage(r.task),
+        manifest, records: p.records, notes: p.notes, files: p.cut.files, readme: (out) => handReadme(tree, p, out), damaged: damagedImage(lead),
         file: () => handFile(ctx.env, p), id: job.handover, commitCode: "task.hand-commit",
         same: () => {
-          assertHands(tree, ctx.env, r.task, r.handover);
-          if (printOf(packAsked(tree, a, sharedOf(ctx))) !== printOf(p)) throw movedMeanwhile(r.task);
+          const now = packAsked(tree, ctx.env, a, shared);
+          if (now.refused.length || printOf(now.p) !== printOf(p)) throw movedMeanwhile(lead);
         },
         remember: () => void handPack(tree, p, manifest, { to: r.to.name, ...(r.handover === undefined ? {} : { again: r.handover }) }),
       };

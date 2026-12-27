@@ -11,7 +11,7 @@ import { fixedClock } from "../fixed-clock.ts";
 import { waitingLines } from "../../src/commands/tasks.ts";
 import { Tree } from "../../src/core/tree.ts";
 import type { AnyRecord, Task } from "../../src/core/model.ts";
-import { bytesAlone, lineTasks, whyNotHanded } from "../../src/core/handmany.ts";
+import { eachAlone, lineTasks, whyNotHanded } from "../../src/core/handmany.ts";
 import { handedGroups, handTasks, HAND_TASKS_MAX, isHanded, takeTasksBack } from "../../src/core/handover.ts";
 import { changeLines } from "../../src/core/changelog.ts";
 import { cutTask, cutTasks } from "../../src/core/taskcut.ts";
@@ -162,7 +162,7 @@ test("a whole line: every task of it still ahead; more than a file holds is refu
   const made = cut.records.filter((r) => r.type === "research");
   assert.deepEqual(made.map((r) => [r.id, r.type === "research" && r.focus, r.type === "research" && r.question]), [["G0001", "P0001", "Křest Vojtěcha Lhotáka · Křest Matěje"]]);
   assert.deepEqual(cut.tasks.map((t) => t.research), ["G0001", "G0001"]);
-  const alone = bytesAlone(tree, ["T0001", "T0004"], { audience: "other", shared });
+  const alone = new Map([...eachAlone(tree, ["T0001", "T0004"], { audience: "other", shared })].map(([id, p]) => [id, p.bytes]));
   assert.deepEqual([...alone], ["T0001", "T0004"].map((id) => [id, packTask(tree, id, { audience: "other", shared }).bytes]));
   assert.ok(packTask(tree, ["T0001", "T0004"], { audience: "other", shared }).bytes < alone.get("T0001")! + alone.get("T0004")!);
   assert.equal(whyNotHanded(tree, w.env, ["T0001"], { audience: "other" }).length, 0);

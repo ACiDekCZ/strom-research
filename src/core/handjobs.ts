@@ -45,6 +45,8 @@ export interface HandJob {
   handover: string;
   /** `hand`: the task's words as the file says them. */
   whatOut?: string;
+  /** Of several, those of each. */
+  whatOuts?: { id: string; whatOut: string }[];
   /** `return`: the number the result gets, chosen before anything is written. */
   result?: string;
   /** `accept`: what the research remembered of the result before, as a hash: it is taken in once that is another. */
@@ -155,7 +157,7 @@ export function jobSaid(j: HandJob): Record<string, unknown> {
       ? {
           ...(j.out ? { file: { name: path.basename(j.out), bytes: j.bytes ?? 0, folder: j.folder, place: j.place, here: !!fs.statSync(j.out, { throwIfNoEntry: false })?.isFile() } } : {}),
           ...(j.research ? { research: j.research } : {}),
-          handover: j.handover, ...(j.whatOut === undefined ? {} : { whatOut: j.whatOut }), ...(j.result === undefined ? {} : { result: j.result }),
+          handover: j.handover, ...(j.whatOut === undefined ? {} : { whatOut: j.whatOut }), ...(j.whatOuts ? { whatOuts: j.whatOuts } : {}), ...(j.result === undefined ? {} : { result: j.result }),
         }
       : {}),
     ...(j.state === "failed" ? { code: j.code ?? "handover.interrupted", ...(j.params ? { params: j.params } : {}) } : {}),

@@ -348,18 +348,25 @@ export function canHandAgain(t: Task, handover: string): boolean {
 }
 
 /** The task handed over again to whom it was, by the same file: the taking back undone. Under the tree's lock. */
-export function handBackAgain(tree: Tree, id: string, handover: string): Task {
+export const handBackAgain = (tree: Tree, id: string, handover: string): Task => handTasksAgain(tree, [id], handover)[0]!;
+
+/** Several of the same file at once, all of them or none. */
+export function handTasksAgain(tree: Tree, ids: readonly string[], handover: string): Task[] {
   return tree.withTreeLock(() => {
-    const t = tree.get<Task>(id);
-    if (t?.type !== "task") throw new UsageError(`no task ${id}`, { hint: "strom task list", code: "task.none", params: { id } });
     assertHandsOver(tree);
-    if (!canHandAgain(t, handover)) throw new UsageError(`${t.id} was changed since it was taken back: it is handed over with a new file`, { hint: `strom task hand ${t.id}`, code: "task.hand-state", textCode: "task.hand-state.over", hintCode: "task.hand-state", params: { task: t.id } });
-    assertHandable(t);
-    const h = t.handovers!.at(-1)!;
     const at = now();
-    const { back: _b, ...stands } = h;
-    const next: Task = { ...handedAs(tree.lang, t, { id: h.id, to: h.to, own: !!h.own, since: h.at, by: h.by }), handovers: [...t.handovers!.slice(0, -1), stands], updated: at };
-    tree.put(next, { op: "task.hand", targets: [t.id], summary: `${t.id} handed to ${h.to} still: its taking back undone` });
+    const next = [...new Set(ids)].map((id): Task => {
+      const t = tree.get<Task>(id);
+      if (t?.type !== "task") throw new UsageError(`no task ${id}`, { hint: "strom task list", code: "task.none", params: { id } });
+      if (!canHandAgain(t, handover)) throw new UsageError(`${t.id} was changed since it was taken back: it is handed over with a new file`, { hint: `strom task hand ${t.id}`, code: "task.hand-state", textCode: "task.hand-state.over", hintCode: "task.hand-state", params: { task: t.id } });
+      assertHandable(t);
+      const h = t.handovers!.at(-1)!;
+      const { back: _b, ...stands } = h;
+      return { ...handedAs(tree.lang, t, { id: h.id, to: h.to, own: !!h.own, since: h.at, by: h.by }), handovers: [...t.handovers!.slice(0, -1), stands], updated: at };
+    });
+    const to = next[0]!.handovers!.at(-1)!.to;
+    if (next.length > 1) tree.putMany(next, [], { op: "task.hand", targets: next.map((t) => t.id), summary: `${next.length} tasks handed to ${to} still, their taking back undone: ${next.map((t) => t.id).join(" ")}` }, undefined, { whole: true });
+    else tree.put(next[0]!, { op: "task.hand", targets: [next[0]!.id], summary: `${next[0]!.id} handed to ${to} still: its taking back undone` });
     return next;
   });
 }
