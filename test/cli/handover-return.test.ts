@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { hasGit, until } from "../helpers.ts";
 import { readJob } from "../../src/core/handjobs.ts";
+import { issueTicket, TICKET_ENV } from "../../src/core/handkept.ts";
 import type { AnyRecord, Person } from "../../src/core/model.ts";
 import type { TaskResultManifest } from "../../src/core/taskresult.ts";
 import { Tree } from "../../src/core/tree.ts";
@@ -213,5 +214,60 @@ test("the whole way between two computers through their bridges: handed over, op
     assert.equal(b.files().length, 2);
   } finally {
     await Promise.all([done(a), done(there)]);
+  }
+});
+
+test("an agent that writes into .strom: a job, a file's place and a ticket of its own making are none; nothing of the person's is taken away or shown", opts, async () => {
+  const b = await small();
+  try {
+    found(work(b));
+    for (const [act, body] of [["return", { ask: newAsk(), tasks: [{ id: "T0001", done: true }] }], ["reveal", { ask: newAsk(), result: "x" }]] as const) {
+      const r = await b.post(`handover/${act}`, body);
+      assert.deepEqual([r.status, r.json.code, r.json.pair], [403, "handover.person", "device/here"], act);
+    }
+    const job = await b.job((await back(b, { done: true })).json.job);
+    const real = path.join(b.desk, job.file.name);
+    const theirs = path.join(b.desk, "Dopis Jitky.zip");
+    fs.copyFileSync(real, theirs); // (even a package of the same result, under a name of the person's)
+    const before = kept(b);
+    const dir = path.join(b.root, ".strom", "handover");
+    const change = (file: string, how: (v: Said) => void) => {
+      const v = JSON.parse(fs.readFileSync(file, "utf8")) as Said;
+      how(v);
+      fs.writeFileSync(file, JSON.stringify(v));
+    };
+    /** Every place of the real file said in a record of strom's: another one. */
+    const swap = (v: unknown): unknown => (typeof v === "string" ? v.replaceAll(real, theirs) : Array.isArray(v) ? v.map(swap) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swap(x)])) : v);
+
+    // the job run again from its start by a strom long dead, its file the person's: cleaning up after it takes nothing away
+    change(path.join(dir, "jobs", `${job.id}.json`), (v) => {
+      const said = JSON.stringify(v);
+      Object.assign(v, swap(v));
+      assert.notEqual(JSON.stringify(v), said, "the place of the file is in the record");
+      const at = (v.state ? v : Object.values(v).find((x) => (x as Said)?.state)) as Said;
+      Object.assign(at, { state: "running", phase: "scans", pid: 999_999_999, beat: 1, result: job.result });
+    });
+    // where the result was put: another file
+    const places = (fs.readdirSync(dir, { recursive: true }) as string[]).map((f) => path.join(dir, f)).filter((f) => f.endsWith(".json") && !f.includes(`${path.sep}jobs${path.sep}`) && fs.readFileSync(f, "utf8").includes(JSON.stringify(real).slice(1, -1)));
+    assert.ok(places.length, "the place of the file is remembered");
+    for (const f of places) change(f, (v) => void Object.assign(v, swap(v)));
+    await b.w.ok(["live", "stop"], { cwd: b.root });
+    const c = await b.at(b.root);
+    assert.equal((await c.get("status")).status, 200);
+    assert.equal((await c.get(`handover/jobs/${job.id}`)).status, 404);
+    const shown = await c.sealed("reveal", { ask: newAsk(), result: job.result });
+    assert.deepEqual([shown.status, shown.json.code], [404, "handover.file-gone"], JSON.stringify(shown.json));
+    assert.deepEqual(kept(b), before);
+
+    // a ticket is of one act: that of a return opens nothing, that of an opening returns nothing; and never an agent's
+    const tree = () => Tree.open(b.root, b.w.env);
+    const request = { ask: newAsk(), tasks: [{ id: "T0001", done: false, left: "jiné" }], file: "a".repeat(64) };
+    for (const [of, act, more] of [["return", "open", {}], ["open", "return", {}], ["return", "return", { AI_AGENT: "1" }]] as [string, string, Record<string, string>][]) {
+      const r = await b.w.run(["handover", "make", act, "--json"], { cwd: b.root, env: { STROM_FOR_APP: "1", [TICKET_ENV]: issueTicket(tree(), of, request), ...more } });
+      assert.equal(r.code, 4, `${of} → ${act}: ${r.out}${r.err}`);
+    }
+    assert.deepEqual(kept(b), before);
+  } finally {
+    await done(b);
   }
 });

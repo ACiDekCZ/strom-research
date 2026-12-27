@@ -102,7 +102,7 @@ async function opened(w: World, desk: string, root: string, { key, id }: { key: 
       return j;
     },
     task: (task = "T0001") => Tree.open(root, w.env).get<Task>(task)!,
-    head: () => git.head(root)!,
+    head: () => (git.resetCache(root), git.head(root)!), // (another process commits)
     at: (other) => opened(w, desk, other, { key, id }),
     files: () => fs.readdirSync(desk).sort(),
   };
