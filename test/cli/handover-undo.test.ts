@@ -63,7 +63,8 @@ test("undone as the person says it: the research as before, the task handed over
     assert.deepEqual([again.status, again.json.undone, again.json.tasks, again.json.head], [200, json.undone, json.tasks, json.head]);
     const { json: r } = await a.get(`handover/results/${R}`);
     assert.deepEqual([r.state, r.written, r.left, r.undo, r.decisions.length], ["undone", written, 0, undefined, 4]);
-    assert.equal((await a.get("tasks/T0001/undo")).json.reasonCode, "task.undo.done");
+    const past = (await a.get("tasks/T0001/undo")).json;
+    assert.deepEqual([past.can, past.reasonCode, past.result.id, past.result.seq, past.result.from], [false, "task.undo.done", R, 1, FROM], "which one was undone");
 
     // the same file once more, as for the first time
     const next = (await a.get(`handover/files/${file}/plan`)).json;

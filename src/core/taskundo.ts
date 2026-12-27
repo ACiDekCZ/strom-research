@@ -28,7 +28,7 @@ import { displayName } from "./people.ts";
 import { receivedPending } from "./sync.ts";
 import { changeLines } from "./changelog.ts";
 import { phrase } from "./phrases.ts";
-import { factsOf, lastUndone, notesOf, resultSessions, sameWritten, standingResult, taskBefore, type Standing } from "./acceptundo.ts";
+import { factsOf, lastUndone, notesOf, resultSessions, sameWritten, standingResult, taskBefore, undoneResult, type Standing } from "./acceptundo.ts";
 import { othersSince, taskFootprint, taskSessions, recordOfPath, RESULT_UNDO_OP, UNDO_OP, type Footprint, type LoggedOp } from "./taskchanges.ts";
 
 export { UNDO_OP } from "./taskchanges.ts";
@@ -137,7 +137,9 @@ export function planTaskUndo(tree: Tree, task: Task): UndoPlan {
     throw undoRefused("task.none", `${task.id} is no task of the person's instruction and no result of it was taken in: only those are undone as a whole`, { task: task.id });
   const head = git.runGit(tree.root, ["rev-parse", "HEAD"]).stdout.trim();
   const { fp, taken } = printOf(tree, task);
-  const base: UndoPlan = { task: task.id, head, can: false, counts: { back: 0, out: 0, tasks: 0 }, records: [], blocked: [], ...(taken ? { result: { id: taken.result.id, seq: taken.result.seq, from: taken.handover.to, handed: false } } : {}) };
+  // (undone already: which one was, for the app to say so)
+  const of = taken ?? (isInstruction(task) ? undefined : undoneResult(task));
+  const base: UndoPlan = { task: task.id, head, can: false, counts: { back: 0, out: 0, tasks: 0 }, records: [], blocked: [], ...(of ? { result: { id: of.result.id, seq: of.result.seq, from: of.handover.to, handed: false } } : {}) };
   const stop = stateRefusal(tree, task, fp, taken);
   if (stop) return { ...base, reasonCode: stop.code };
   // what a later task's undo took back builds on nothing any more: its sessions' writes and the undo itself (spec 173 V5)

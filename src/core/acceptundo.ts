@@ -36,9 +36,15 @@ export function standingResult(task: Task): Standing | undefined {
     .at(-1);
 }
 
+/** The result of the task undone last; undefined: none was. */
+export const undoneResult = (task: Task): Standing | undefined =>
+  (task.handovers ?? [])
+    .flatMap((handover) => (handover.results ?? []).filter((r) => r.undone).map((result) => ({ handover, result })))
+    .sort((a, b) => a.result.undone!.at.localeCompare(b.result.undone!.at) || a.result.seq - b.result.seq)
+    .at(-1);
+
 /** When the last undo of a result of the task was; undefined: none was. */
-export const lastUndone = (task: Task): string | undefined =>
-  (task.handovers ?? []).flatMap((h) => (h.results ?? []).flatMap((r) => r.undone?.at ?? [])).sort().at(-1);
+export const lastUndone = (task: Task): string | undefined => undoneResult(task)?.result.undone!.at;
 
 /** The sessions that took it in: one file may be taken in at several goes; those of the same file undone before are not among them. */
 export function resultSessions(tree: Tree, task: Task, s: Standing): Session[] {

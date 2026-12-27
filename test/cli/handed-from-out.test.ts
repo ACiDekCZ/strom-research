@@ -15,6 +15,7 @@ import { Tree } from "../../src/core/tree.ts";
 import { exportGedcom } from "../../src/gedcom/export.ts";
 import { children, parseGedcomText, val } from "../../src/gedcom/parse.ts";
 import { validateGedcom } from "../../src/gedcom/validate.ts";
+import { appModule, appSrc } from "../strom-app-src.ts";
 import { done, newAsk, putAside, type App, type Said } from "./handover-app.helpers.ts";
 import { handedApp, resultZip } from "./handover-result.helpers.ts";
 
@@ -100,6 +101,29 @@ test("a long name with an emoji and a letter of two marks is whole over its line
     assert.ok(text.split("\n").every((l) => Buffer.byteLength(l) <= 255 && !l.includes("\uFFFD")));
   } finally {
     await done(own);
+  }
+});
+
+test("through the app itself: it reads whom a value came from, its file sent back says nothing of it and brings no change", { ...opts, skip: !appSrc() }, async () => {
+  const a = await handedApp();
+  try {
+    await taken(a);
+    const parser: any = await appModule("ged-parser.ts");
+    const exporter: any = await appModule("ged-exporter.ts");
+    const text = await ged(a);
+    const read = (t: string) => parser.convertToStrom(parser.parseGedcom(t)).data;
+    const data = read(text);
+    assert.equal(JSON.stringify(data).split("Karel Ukázkový").length - 1, ALL.length, "each of them, a search too");
+    const research = { id: /^1 _STROM_TREE (.+)$/mu.exec(text)![1]!.trim(), head: a.head(), appTree: "treeA" };
+    const out = (d: unknown): string => exporter.exportToGedcom(d, "Lhotákovi", { research, titles: "tags", readings: true, sourceFields: true, citationMain: true }).content;
+    const back = out(data);
+    assert.doesNotMatch(back, /_STROM_FROM|Karel Ukázkový/u);
+    assert.deepEqual(planSync(tree(a), readGedcom(back), "user").changes, []);
+    // without the marks (an older strom's file) the app would send the same
+    const plain = (t: string) => t.replace(/^\d (?:DATE|TIME|_AT|_EXPORTED|CHAN) .*$/gmu, "");
+    assert.equal(plain(out(read(without(text)))), plain(back));
+  } finally {
+    await done(a);
   }
 });
 
