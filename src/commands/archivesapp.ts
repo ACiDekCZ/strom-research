@@ -6,15 +6,21 @@
 // milder than now is the person's alone — the bridge says whether the one who asks may (--stricter: they may not) —
 // and nothing opens an archive its own terms keep for a person's hand. No signature is ever written here.
 //
+// archives ask <key> keeps a request the person answers in the research's own window (core/archivesign.ts): it opens
+// and asks nothing. archives revoke <key> takes back what was signed there, at once and unasked: only stricter.
+//
 // All of it in this process, the new row and its print too: the bridge's own thread reads no research for it.
 
+import path from "node:path";
 import { register } from "../cli/registry.ts";
 import type { Context } from "../cli/context.ts";
+import { revokeSigned, SIGN_ANSWER_MS, startAsk } from "../core/archivesign.ts";
 import { ARCHIVE_WAYS, type ArchiveWaySetting } from "../core/config.ts";
 import { archivesView, milder, type ArchivesView, type ViewRoute, type ViewRow, type ViewWay } from "../core/archivesview.ts";
 import { troubleOf } from "../core/archivetrouble.ts";
 import { StromError, UsageError } from "../core/errors.ts";
-import { archivesFile, archivesMode, grantWay, KeptChanged, keptOf, loadArchives, unsetWay, type Way } from "../core/terms.ts";
+import { archiveEntries, signBasis } from "../core/signed.ts";
+import { archivesFile, archivesMode, grantWay, KeptChanged, keptOf, knownTerms, loadArchives, netsOf, unsetWay, type Way } from "../core/terms.ts";
 import { settingsTrust } from "../core/trust.ts";
 import { isAgent } from "../core/which.ts";
 import type { Tree } from "../core/tree.ts";
@@ -91,26 +97,104 @@ register({
     if (!ROUTES.includes(route)) throw new UsageError(`the route: ${ROUTES.join(", ")}`, { code: "archives.body" });
     const reason = optReason(opts);
     const tree = ctx.tree();
-    // decided again by what is kept now, when another command wrote of the archive meanwhile (three of them: said busy)
-    for (let again = 0; ; again++) {
-      try {
-        return decide(ctx, tree, args[0]!, route, reason);
-      } catch (e) {
-        if (!(e instanceof KeptChanged)) throw e;
-        if (again >= 3) throw new StromError("the settings of archives keep changing — ask again in a moment", { code: "archives.failed" });
-      }
-    }
+    return settled(() => decide(ctx, tree, args[0]!, route, reason));
   },
 });
+
+/** Decided again by what is kept now, when another command wrote of the archive meanwhile (three of them: said busy). */
+function settled<T>(decide: () => T): T {
+  for (let again = 0; ; again++) {
+    try {
+      return decide();
+    } catch (e) {
+      if (!(e instanceof KeptChanged)) throw e;
+      if (again >= 3) throw new StromError("the settings of archives keep changing — ask again in a moment", { code: "archives.failed" });
+    }
+  }
+}
+
+const KEY = { name: "key", description: "the archive's key, as the bridge gives it", required: true } as const;
+const rowOf = (view: ArchivesView, key: string): ViewRow => {
+  const row = view.rows.find((r) => r.item.key === key);
+  if (!row) throw new UsageError(`no archive ${key} here`, { code: "archives.unknown" });
+  return row;
+};
+
+register({
+  path: ["archives", "ask"],
+  summary: "A request of the Strom app about an archive, kept for the person (its bridge)",
+  group: "setup",
+  tree: true,
+  hidden: true,
+  description: "Keeps one request of the Strom app for this computer; it decides nothing. Only the Strom app, through its bridge.",
+  args: [KEY],
+  examples: ["strom archives ask example-archive"],
+  run(ctx, { args }) {
+    appOnly(ctx);
+    const tree = ctx.tree();
+    const key = args[0]!;
+    return settled(() => {
+      settingsHeld(ctx);
+      const store = loadArchives(ctx.env);
+      const row = rowOf(viewOf(ctx, tree, true), key);
+      const dir = ctx.settings.shared()?.value;
+      const known = knownTerms(ctx.env);
+      const host = row.hosts.find((h) => archiveEntries(known, h).length);
+      const b = row.item.signable && host ? signBasis(known, host, netsOf(ctx.env, dir ? path.join(dir, "net") : undefined)) : undefined;
+      if (!host || !b) throw new UsageError(`${row.item.name}: nothing to ask the person about it`, { code: "archives.sign.none", details: { item: row.item } });
+      if (ctx.dryRun) return { text: `${key}: would ask`, data: {} };
+      const a = startAsk(ctx.env, { key, host, tree: tree.config.id, terms: b.basis.terms, hosts: b.hosts, seen: keptOf(store, b.hosts) });
+      if (!a) throw unwritten(ctx);
+      return { text: `${key}: asked`, data: { req: a.req, host, until: new Date(Date.parse(a.asked) + SIGN_ANSWER_MS).toISOString() } };
+    });
+  },
+});
+
+register({
+  path: ["archives", "revoke"],
+  summary: "An archive back by hand only, as the Strom app sends it (its bridge)",
+  group: "setup",
+  tree: true,
+  hidden: true,
+  description: "Stricter alone, at once. Only the Strom app, through its bridge; the person's in the terminal: strom allow archive <host> --revoke.",
+  args: [KEY],
+  examples: ["strom archives revoke example-archive"],
+  run(ctx, { args }) {
+    appOnly(ctx);
+    settingsHeld(ctx);
+    const tree = ctx.tree();
+    const key = args[0]!;
+    const row = rowOf(viewOf(ctx, tree, true), key);
+    if (!ctx.dryRun) takeBack(ctx, row.hosts, key);
+    const view = viewOf(ctx, tree, true);
+    return { text: `${key}: by hand`, data: { item: rowOf(view, key).item, rev: view.rev } };
+  },
+});
+
+/**
+ * What was signed for the archive of these hosts taken back, with what became of it and a request that waits — its
+ * tasks and the agents' permissions follow. Whether there was anything.
+ */
+export function takeBack(ctx: Context, hosts: string[], key?: string): { hosts: string[]; woken: ReturnType<typeof wakeAfterDecision> } | undefined {
+  const known = knownTerms(ctx.env);
+  const all = [...new Set([...hosts, ...hosts.flatMap((h) => archiveEntries(known, h).map((k) => k.host))])];
+  const kept = loadArchives(ctx.env).archives;
+  const had = all.filter((h) => kept[h]?.signed || kept[h]?.paused || kept[h]?.lapsed);
+  if (!writing(ctx, () => revokeSigned(ctx.env, all, key))) throw unwritten(ctx);
+  if (!had.length) return undefined;
+  const woken = wakeAfterDecision(ctx, all, "manual");
+  syncTrees(ctx);
+  return { hosts: all, woken };
+}
 
 function decide(ctx: Context, tree: Tree, key: string, route: AskedRoute, reason: string | undefined) {
   settingsHeld(ctx);
   const person = reason === undefined;
   const store = loadArchives(ctx.env);
   const view = viewOf(ctx, tree, person);
-  const row = view.rows.find((r) => r.item.key === key);
-  if (!row) throw new UsageError(`no archive ${key} here`, { code: "archives.unknown" });
+  const row = rowOf(view, key);
   const { item, hosts, connectors } = row;
+
   const seen = keptOf(store, hosts);
   const goes = after(row, route);
   const taken = route === "default" || route === "direct";

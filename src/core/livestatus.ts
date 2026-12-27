@@ -150,6 +150,24 @@ export function splitStatus(status: Record<string, unknown>, key: string, at = D
   };
 }
 
+/** The app's request to sign for an archive, as /status archives says it (core/archivesign.ts askSaid). */
+export type SignSaid = { req: string; key: string; state: string; at: string; opened?: true };
+
+/**
+ * The part of the archives with the request that waits (reckoned at each ask, never made with /status): a rev of the
+ * part of its own, so an app that reads the parts by their revs asks for it again — archives.rev, the print of the list,
+ * stays. None waits, or no archives in it: the part as it was made.
+ */
+export function withSign(made: StatusMade, sign: SignSaid | undefined): { rev: string; text: string } {
+  const part = made.parts.archives;
+  if (!sign) return part;
+  const o = JSON.parse(part.text) as Record<string, unknown>;
+  if (!o.archives) return part;
+  const archives = { ...(o.archives as object), sign };
+  const rev = revOf(JSON.stringify({ archives }));
+  return { rev, text: JSON.stringify({ ...o, rev, archives }) };
+}
+
 /** What the thread is asked: /status for the app of that version, for the state key. */
 export interface StatusJob {
   id: number;

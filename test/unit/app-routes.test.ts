@@ -277,6 +277,9 @@ const COMPUTER = [
   "POST archives/route {\"route\":\"manual\"}",
   "POST archives/route {\"route\":\"browser\"}",
   "POST archives/common {}",
+  // the app's request the person answers in the research's window, and what was signed taken back (spec 206 V4)
+  "POST archives/sign {\"do\":\"start\"}",
+  "POST archives/revoke {}",
 ];
 // the gateway's own: the device's actions in the tunnel, its pairing, the tunnel itself
 const GATEWAY = [

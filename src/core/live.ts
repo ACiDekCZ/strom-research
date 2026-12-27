@@ -1354,6 +1354,17 @@
 //                          device|browser}; never milder than the archive lets: 409 archives.not-allowed {item}. 400
 //                          archives.body, 404 archives.unknown, 409 archives.archive | archives.settings {file}, 503
 //                          research.busy, 500 archives.failed; a device as GET archives. Never signs for an archive
+//   POST <token>/archives/sign  {key, do: start} | {key, do: cancel, req} (exactly; spec 206 V4): the app's request that
+//                          the person signs for an archive in the research's own window (strom://archive?…&do=sign&req=…,
+//                          core/archivesign.ts) — 202 {req, host, until}: nothing opens, nothing is signed, the one before
+//                          it is over; cancel: 200 {state}, the one it ended in. Only the app in a browser on this
+//                          computer: 403 device.computer-only {action: archives.sign} | archives.sign.raise {reason}.
+//                          409 archives.sign.none {item}, the rest as archives/route. Nothing of it in live.log, waiting,
+//                          events. While it waits and an hour after its end /status archives has sign {req, key, state:
+//                          waiting|signed|declined|cancelled|timeout|not-opened, at, opened?}, said to that browser alone and
+//                          reckoned at each ask: in the rev of the part, never in archives.rev
+//   POST <token>/archives/revoke  {key} (exactly): what the person signed taken back at once — {item, rev}; none there: the
+//                          same. Stricter alone: from any program here; refusals as archives/route
 //   POST <token>/archives/common  {value: auto|ask|manual} (exactly; spec 206 K3): archive.way, the way of the archives
 //                          nobody decided for, for every research here — {common, affected (archives it moves), requeued,
 //                          rev}; milder and the refusals as archives/route
@@ -1505,10 +1516,11 @@ import { excerptLevel, excerptSizes, INPUT_MARK, LEVELS, turned } from "./excerp
 import { endWork, excerptAnswer, excerptOnThread, fixesOnThread, gedOnThread, gedSizeKnown, gedVariant, storedGed, storeGed, threadsStarted, tidyStoredGeds, widgetOnThread, type GedImages, type GedMade } from "./liveged.ts";
 import { IMAGE_MIME, IMAGE_SHA, imageFile, readImage } from "./liveimages.ts";
 import { markServedWithMedia, treeMediaFile } from "./treemedia.ts";
-import { isStatusPart, secs, splitStatus, stampOne, stampPaths, StatusBusy, StatusKeeper, STATUS_PARTS, type ArchivesMade, type LogPeriod, type StatusMade, type StatusPart } from "./livestatus.ts";
+import { isStatusPart, secs, splitStatus, stampOne, stampPaths, StatusBusy, StatusKeeper, STATUS_PARTS, type ArchivesMade, type LogPeriod, type StatusMade, type StatusPart, type SignSaid, withSign } from "./livestatus.ts";
 import { timed } from "./timing.ts";
 import { archivesFile } from "./terms.ts";
 import { connectorsDir } from "./connector.ts";
+import { askSaid, cancelAsk, REQ } from "./archivesign.ts";
 import { archivesMade, archivesSaid, archivesSum, archivesView } from "./archivesview.ts";
 import { keyFile } from "./seal.ts";
 import { claudeInChromeWatch } from "./browser.ts";
@@ -5153,6 +5165,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   // what git said of each commit, kept: a new commit costs only itself (/log, the changes heard)
   const histories = new HistoryCache(root);
 
+  /** What a person asks of an archive's own terms, or takes back (spec 206 §9.2): the log an agent may read says nothing of it. */
+  const unsaid = (req: http.IncomingMessage): boolean => /\/archives\/(?:sign|revoke)(?:[/?]|$)/u.test(req.url ?? "");
+
   /** A request that failed: said to the app, written into the log — the bridge goes on. */
   const failed = (req: http.IncomingMessage, res: http.ServerResponse, e: unknown) => {
     // /status not made in time (core/livestatus.ts, said in the log once by the keeper): busy, asked again in a while —
@@ -5161,7 +5176,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       if (!res.headersSent && !req.destroyed) res.writeHead(503, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Retry-After": String(e.retry) }).end(JSON.stringify({ ...refusal(e.message, "research.busy"), retry: e.retry }));
       return;
     }
-    noteLive(root, `${req.method} ${masked(req.url)} failed: ${errorText(e)}`);
+    noteLive(root, `${req.method} ${unsaid(req) ? "/…/archives" : masked(req.url)} failed: ${errorText(e)}`);
     try {
       // an answer begun (the events) is only ended
       if (res.headersSent) res.end();
@@ -5260,11 +5275,13 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   // the last 24 hours (worked out here in the background, git alone) — the text made again only when one says otherwise.
   const FREE_SLACK = 64 * 1024 * 1024;
   const freshened = new WeakMap<StatusMade, Map<string, string>>();
-  const statusNow = (made: StatusMade, lite: boolean): string => {
+  // …and the app's request to sign for an archive (core/archivesign.ts): its times run, so it is reckoned at each ask;
+  // to the person's own browser on this computer alone (hoisted: lowersFrom is made below, before any ask)
+  const signSaid = (req: http.IncomingMessage): SignSaid | undefined => (lowersFrom(req) ? undefined : askSaid(env));
+  const statusNow = (made: StatusMade, lite: boolean, sign?: SignSaid): string => {
     const text = lite ? made.lite : made.full;
-    const said = made.said;
-    if (!said) return text;
-    const patch: { phone?: unknown; links?: unknown; free?: number; recent?: unknown } = {};
+    const said = made.said ?? {};
+    const patch: { phone?: unknown; links?: unknown; free?: number; recent?: unknown; sign?: SignSaid } = sign ? { sign } : {};
     if (said.phone !== undefined) {
       const p = phoneSummaryNow(env);
       if (JSON.stringify(p) !== said.phone) patch.phone = p;
@@ -5297,6 +5314,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     if (patch.phone !== undefined) o.phone = patch.phone;
     if (patch.links !== undefined) o.links = patch.links;
     if (patch.recent !== undefined) o.recent = patch.recent;
+    if (sign && lite) (o.parts as Record<string, string>).archives = withSign(made, sign).rev;
+    else if (sign && o.archives) o.archives = { ...(o.archives as object), sign };
     const media = (o.accepts as { media?: { free?: number } } | undefined)?.media;
     if (patch.free !== undefined && media) media.free = patch.free;
     const out = JSON.stringify(o);
@@ -5316,6 +5335,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
    * refused send and a material taken in left none).
    */
   const told = (req: http.IncomingMessage, res: http.ServerResponse) => {
+    if (unsaid(req)) return;
     const started = Date.now();
     let body = "";
     // the app stopped waiting before its answer (its time limit, the window closed): said then, and once more when
@@ -5930,7 +5950,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     }
     // what the app sends may change what /status says without a commit (a send waiting, a reading, a batch): made again
     // (what only reads, though asked by POST: the images of the tree's file, what the research has of files)
-    const onlyReads = req.method === "POST" && (what === "images" || (what === "media" && sub === "known"));
+    // (the request to sign: said at each ask, never kept with what was made)
+    const onlyReads = req.method === "POST" && (what === "images" || (what === "media" && sub === "known") || (what === "archives" && sub === "sign"));
     // the whole book's switch and its tasks set right: the app checks /status at once (spec 105 U7) — the next one is new
     // (an archive's way and the common choice the same: the rev answered is that of the next /status, spec 206)
     const checked = req.method === "POST" && ((what === "books" && (sub === "whole" || sub === "fix")) || what === "archives");
@@ -6059,6 +6080,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     // an archive's way, and the way for those nothing was decided for (spec 206): milder only by the app on this computer
     if (req.method === "POST" && t === token && what === "archives" && (sub === "route" || sub === "common") && !act) {
       writeFor(req, res, origin, sub === "route" ? archiveRouteWrite(req) : archivesCommonWrite(req));
+      return;
+    }
+    // the app's request the person answers in the research's window, and what was signed there taken back (spec 206 V4)
+    if (req.method === "POST" && t === token && what === "archives" && (sub === "sign" || sub === "revoke") && !act) {
+      writeFor(req, res, origin, sub === "sign" ? archiveSignAsk(req) : archiveRevokeWrite(req));
       return;
     }
     // the question before the agent starts from the app's links (spec 123 P2): the same, this computer's
@@ -6699,7 +6725,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         statusVersion = version;
         keeper.get(version).then(
           // the runs (spec 126): read now, never kept with what was made (a run's step changes every few seconds)
-          (made) => res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(withHandoffs(statusNow(made, lite), handoffsNow(root), made.runs ? runsLive(root, () => new Settings(env, {}).agent(Tree.open(root, env).config).value, runTaskText(root, env)) : undefined)),
+          (made) => res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(withHandoffs(statusNow(made, lite, signSaid(req)), handoffsNow(root), made.runs ? runsLive(root, () => new Settings(env, {}).agent(Tree.open(root, env).config).value, runTaskText(root, env)) : undefined)),
           (e) => failed(req, res, e),
         );
       } else if (what === "status" && sub && !act) {
@@ -6708,7 +6734,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (!isStatusPart(part)) res.writeHead(404, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(refusal(`no such part of /status: ${Object.keys(STATUS_PARTS).join(", ")}`, "status.part")));
         else
           keeper.get(version).then(
-            (made) => res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(made.parts[part].text),
+            (made) => res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end((part === "archives" ? withSign(made, signSaid(req)) : made.parts[part]).text),
             (e) => failed(req, res, e),
           );
       } else if (what === "archives" && !sub) {
@@ -7768,6 +7794,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     codes?: { badBody: string; busy: string; failed: string };
     /** The research busy with its own codes: answered so (503 + Retry-After, as research.busy everywhere) — default 409. */
     busyStatus?: 409 | 503;
+    /** The code of its answer once done (default 200). */
+    status?: number;
+    /** Nothing of it in live.log, not that it failed either. */
+    quiet?: true;
     /** The largest body it takes (default 8 kB). */
     max?: number;
     /**
@@ -7889,7 +7919,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             if (code === null) {
               if (res.headersSent) return;
               const why = `its strom ended (${signal ?? "a signal"})`;
-              noteLive(root, `${how.what} was not written: ${why}`);
+              if (!how.quiet) noteLive(root, `${how.what} was not written: ${why}`);
               return reply(500, refusal(why, codes.failed));
             }
             let data: Record<string, unknown> = {};
@@ -7912,10 +7942,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
               const parent = first ? first.parent : c.parent;
               const body = how.done(now, first ? { ...c.data, first: first.data } : c.data, c.head, req);
               // (a write done before under the same id answers the heads of that one)
-              return reply(200, { ...body, ...(parent !== undefined && !(body.again === true && body.parent !== undefined) ? { parent } : {}) });
+              return reply(how.status ?? 200, { ...body, ...(parent !== undefined && !(body.again === true && body.parent !== undefined) ? { parent } : {}) });
             }
             const why = String(data.message ?? err.trim().split("\n").find((l) => l.startsWith("error:"))?.slice(6).trim() ?? `exit ${code}`);
-            noteLive(root, `${how.what} was not written (exit ${code}): ${why}`);
+            if (!how.quiet) noteLive(root, `${how.what} was not written (exit ${code}): ${why}`);
             // the research busy (another strom holding it longer than a writer waits)
             if (code === EXIT.locked) return busy(why);
             // no room on the disk: said as everywhere (507 disk.full)
@@ -7940,7 +7970,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         const until = Date.now() + appWaitMs(how.patience ?? (how.codes === MATERIAL_CODES ? APP_WAIT_LONG_MS : APP_WAIT_MS));
         const held = othersWrite() ? holdingNow() : "other writes of the app's waited";
         // said in live.log: what a write waited for (and the order the writes came in)
-        noteLive(root, `${how.what} waits for its turn (${held}${turns.length ? `, ${turns.length} before it` : ""})`);
+        if (!how.quiet) noteLive(root, `${how.what} waits for its turn (${held}${turns.length ? `, ${turns.length} before it` : ""})`);
         let gone = false;
         res.once("close", () => {
           if (!res.writableFinished) gone = true;
@@ -7950,7 +7980,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           gone: () => gone,
           then: (now) =>
             safely(req, res, () => {
-              if (now === "gone") return noteLive(root, `${how.what} was not written: the app stopped waiting while ${held}`);
+              if (now === "gone") return how.quiet ? undefined : noteLive(root, `${how.what} was not written: the app stopped waiting while ${held}`);
               if (now === "busy") return busy(`the research is busy (${othersWrite() ? holdingNow() : "other writes of the app's waited before it"}) — ask again in a moment`);
               asked = how.ask(Tree.open(root, env), body);
               if ("code" in asked) return reply(asked.code, saidOf(Tree.open(root, env), asked.body));
@@ -11012,20 +11042,21 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     };
   };
 
+  const ARCHIVE_KEY = /^[\p{L}\p{N}][\p{L}\p{M}\p{N}.:_-]{0,252}$/u;
   const ARCHIVES_CODES = { badBody: "archives.body", busy: "research.busy", failed: "archives.failed" };
   /** Before a write of the archives: a device of the home network never; nobody researches here (an archive, the demo): none. */
-  const archivesClosed = (req: http.IncomingMessage, tree: Tree): { code: number; body: Record<string, unknown> } | undefined => {
-    if (lowersFrom(req) === "device") return { code: 403, body: { ...refusal("only on the computer: archives", "device.computer-only", { action: "archives" }), action: "archives" } };
+  const archivesClosed = (req: http.IncomingMessage, tree: Tree, action = "archives"): { code: number; body: Record<string, unknown> } | undefined => {
+    if (lowersFrom(req) === "device") return { code: 403, body: { ...refusal("only on the computer: archives", "device.computer-only", { action }), action } };
     if (actsAsArchive(tree) || isDemo(tree.config)) return { code: 409, body: { ...refusal("nobody researches here: no archive is asked", "archives.archive"), reasonCode: isDemo(tree.config) ? "demo" : stateOf(tree) } };
     return undefined;
   };
-  /** What strom archives route | common refused, as the app is told it — of an archive by hand never a word of a signature. */
+  /** What strom archives route | common | ask | revoke refused, as the app is told it — of an archive by hand never a word of a signature. */
   const archivesRefused: AppWrite["refused"] = (tree, code, why, data) => {
     const params = (data.params ?? {}) as Record<string, string>;
     if (code === "archives.body") return { code: 400, body: refusal(why, code) };
     if (code === "archives.unknown") return { code: 404, body: refusal(why, code) };
     if (code === "archives.raise") return { code: 403, body: { ...refusal(why, code, { reason: params.reason ?? "browser" }), command: params.command, reason: params.reason } };
-    if (code === "archives.not-allowed") return { code: 409, body: { ...refusal(why, code), item: (data.details as { item?: unknown } | undefined)?.item } };
+    if (code === "archives.not-allowed" || code === "archives.sign.none") return { code: 409, body: { ...refusal(why, code), item: (data.details as { item?: unknown } | undefined)?.item } };
     if (code === "archives.settings") return { code: 409, body: { ...refusal(why, code), file: params.file } };
     if (code === "archive" || code === "agent.missing") return { code: 409, body: { ...refusal(why, "archives.archive"), reasonCode: stateOf(tree) } };
     return undefined;
@@ -11048,7 +11079,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       const closed = archivesClosed(req, tree);
       if (closed) return closed;
       const { key, route } = body;
-      if (Object.keys(body).length !== 2 || typeof key !== "string" || !/^[\p{L}\p{N}][\p{L}\p{M}\p{N}.:_-]{0,252}$/u.test(key) || typeof route !== "string" || !["direct", "slow", "browser", "manual", "default"].includes(route))
+      if (Object.keys(body).length !== 2 || typeof key !== "string" || !ARCHIVE_KEY.test(key) || typeof route !== "string" || !["direct", "slow", "browser", "manual", "default"].includes(route))
         return { code: 400, body: refusal(`the body: {"key": "<the archive's>", "route": "direct" | "slow" | "browser" | "manual" | "default"}`, "archives.body") };
       const reason = lowersFrom(req);
       return { args: ["archives", "route", key, route, ...(reason ? [`--stricter=${reason}`] : [])] };
@@ -11058,6 +11089,57 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       if (eased) noteLive(root, ui(langOf(root, env), "ui.live.eased.archive", { name: eased.name, host: eased.host, way: eased.way }));
       return { item: data.item, requeued: data.requeued, rev: data.rev };
     },
+    refused: archivesRefused,
+  });
+
+  /**
+   * The app's request that the person signs for an archive (POST /archives/sign {"key", "do": "start"} | {"key", "do":
+   * "cancel", "req"}, exactly; spec 206 V4): kept for the window the person opens from the app — strom archives ask in the
+   * app's environment, 202 {req, host, until}. THE BRIDGE NEVER SIGNS: the signature is the person's answer there
+   * (core/archivesign.ts writeSigned, refused to all the bridge runs). Called off: here, at once, whatever is being
+   * written — 200 {state}, that it ended in. Only the Strom app in a browser of this computer; no command beside the
+   * refusal. Neither waits for the research nor holds it: it writes the person's settings alone.
+   */
+  const archiveSignAsk = (req: http.IncomingMessage): AppWrite => ({
+    what: "a setting of archives",
+    codes: ARCHIVES_CODES,
+    busyStatus: 503,
+    status: 202,
+    quiet: true,
+    ask(tree, body) {
+      const closed = archivesClosed(req, tree, "archives.sign");
+      if (closed) return closed;
+      const { key, do: what, req: asked } = body;
+      const start = what === "start" && Object.keys(body).length === 2;
+      const cancel = what === "cancel" && Object.keys(body).length === 3 && typeof asked === "string" && REQ.test(asked);
+      if (typeof key !== "string" || !ARCHIVE_KEY.test(key) || (!start && !cancel)) return { code: 400, body: refusal(`the body: {"key": "<the archive's>", "do": "start"} or {"key", "do": "cancel", "req": "<the request's>"}`, "archives.body") };
+      const reason = lowersFrom(req);
+      if (reason) return { code: 403, body: { ...refusal("only the Strom app in a browser on this computer", "archives.sign.raise", { reason }), reason } };
+      if (start) return { args: ["archives", "ask", key], reads: true };
+      const state = cancelAsk(env, key, asked as string);
+      return state ? { code: 200, body: { state } } : { code: 409, body: { ...refusal("the settings of archives cannot be written", "archives.settings", { file: archivesFile(env) }), file: archivesFile(env) } };
+    },
+    done: (_tree, data) => ({ req: data.req, host: data.host, until: data.until }),
+    refused: archivesRefused,
+  });
+
+  /**
+   * What the person signed for an archive taken back (POST /archives/revoke {"key"}, exactly; spec 206 V4): strom archives
+   * revoke in the app's environment — by hand from now on, its tasks and the agents' permissions with it, a request that
+   * waits over. Stricter alone: nobody is asked, any program here may. {item, rev}; nothing signed: the same.
+   */
+  const archiveRevokeWrite = (req: http.IncomingMessage): AppWrite => ({
+    what: "a setting of archives",
+    codes: ARCHIVES_CODES,
+    busyStatus: 503,
+    quiet: true,
+    ask(tree, body) {
+      const closed = archivesClosed(req, tree);
+      if (closed) return closed;
+      if (Object.keys(body).length !== 1 || typeof body.key !== "string" || !ARCHIVE_KEY.test(body.key)) return { code: 400, body: refusal(`the body: {"key": "<the archive's>"}`, "archives.body") };
+      return { args: ["archives", "revoke", body.key] };
+    },
+    done: (_tree, data) => ({ item: data.item, rev: data.rev }),
     refused: archivesRefused,
   });
 

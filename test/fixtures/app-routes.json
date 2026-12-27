@@ -264,6 +264,8 @@
   {"method": "GET", "route": "archives", "example": "archives"},
   {"method": "POST", "route": "archives/route", "example": "archives/route", "body": {"route": "manual"}},
   {"method": "POST", "route": "archives/route", "example": "archives/route", "body": {"route": "browser"}},
-  {"method": "POST", "route": "archives/common", "example": "archives/common", "body": {}}
+  {"method": "POST", "route": "archives/common", "example": "archives/common", "body": {}},
+  {"method": "POST", "route": "archives/sign", "example": "archives/sign", "body": {"do": "start"}},
+  {"method": "POST", "route": "archives/revoke", "example": "archives/revoke", "body": {}}
  ]
 }
