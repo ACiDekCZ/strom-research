@@ -95,7 +95,7 @@ test("live: a person's help in the research language, an archive's too; --help s
   assert.match((await r.ok(["help", "--human"])).out, /^ {2}strom live +Most, přes který aplikace Strom sleduje výzkum živě/m);
   assert.match((await r.ok(["live", "--help"])).out, /^The live bridge: /m, "an agent's help is English (the rule)");
   const de = (await r.ok(["help", "--human", "live", "--lang", "de"])).out;
-  assert.match(de, /Ob die Strom-App die Forschung live verfolgt/, de);
+  assert.match(de, /Die Brücke, über die die Strom-App die Forschung live verfolgt/, de);
   const w = await archive();
   const a = (await w.ok(["help", "--human", "live"])).out;
   assert.match(a, /Most, přes který aplikace Strom sleduje výzkum živě/, a);
