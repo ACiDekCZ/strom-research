@@ -91,6 +91,8 @@ export interface Desk {
   carries(e: (Event | Name) & Obj, status: Status): boolean;
   /** Not written: offered again. */
   later(x: PlanEntry): void;
+  /** Written over what stood in its place. */
+  over(x: PlanEntry): void;
   /** Decided by this taking in: never offered again. */
   settle(x: PlanEntry): void;
 }
@@ -163,6 +165,7 @@ export function changesHere(d: Desk, items: readonly PlanItem[]): { written: num
       continue;
     }
     d.put({ ...r, updated: d.at } as AnyRecord);
+    group.forEach((x) => d.over(x));
     const fact = group[0]!.fact;
     if (r.type === "person" && fact) alignCopies(d.tree, fact);
     // it waits beside the approved one: a later result says it no more

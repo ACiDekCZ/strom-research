@@ -6,6 +6,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import * as git from "../../src/core/git.ts";
+import { guard } from "../../src/core/guard.ts";
 import { handTask } from "../../src/core/handover.ts";
 import { stringifyCanonical } from "../../src/core/json.ts";
 import { RECORD_TYPES, SCHEMA_VERSION, type AnyRecord, type Event, type Person, type RecordType, type Task } from "../../src/core/model.ts";
@@ -114,6 +115,9 @@ export function cameOf(now: Tree, id: string, audience: "other" | "own", x: Offe
   return { h, m, r: { records, files, notes: x.notes ?? [], leftOut: [], absent: x.absent ?? [], read }, base: { ...base, sure: (k) => !unsure.has(k) && base.sure(k) } };
 }
 
+/** Nothing lost by it, as every command checks before it saves (cli/commit.ts). */
+export const kept = (tree: Tree): void => assert.deepEqual(guard(tree).map((f) => `${f.id} ${f.message}`), []);
+
 export async function offered(o: Offer): Promise<Offered> {
   const { w, tree, shared } = await world(o.before);
   const audience = o.to ?? "other";
@@ -133,7 +137,7 @@ export async function offered(o: Offer): Promise<Offered> {
   const accept: Offered["accept"] = (more = {}, opts = {}) => {
     const now = Tree.open(tree.root, w.env);
     try {
-      return acceptResult(now, { manifest: came(now, more).m, read: (t) => came(t, more), shared, commit: () => (now.commit("taken in"), now.markCommitted()), ...opts });
+      return acceptResult(now, { manifest: came(now, more).m, read: (t) => came(t, more), shared, commit: () => (kept(now), now.commit("taken in"), now.markCommitted()), ...opts });
     } catch (e) {
       // as the command does (cli/main.ts)
       now.rollback();

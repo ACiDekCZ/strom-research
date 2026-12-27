@@ -20,6 +20,7 @@ import { removedByUser } from "./citeorder.ts";
 import { StromError } from "./errors.ts";
 import { checkStatus } from "./evidence.ts";
 import * as git from "./git.ts";
+import { keptItem } from "./guard.ts";
 import { BEFORE_FIELDS, isHanded, takenResults } from "./handover.ts";
 import { sharedMediaPath } from "./media.ts";
 import type { AnyRecord, Citation, Event, Family, Name, Note, Person, PersonAnswer, RecordType, Session, Status, Task } from "./model.ts";
@@ -182,6 +183,8 @@ class Taker implements Desk {
   readonly refused = new Set<string>();
   /** Conclusions written as leads: said in the evidence with what is left, no question to anybody and never shown again. */
   readonly leads = new Set<string>();
+  /** The records and the places in their lists a value was written over, by what is said yes to or was empty. */
+  readonly written: { id: string; path: Path }[] = [];
   /** Decided by the taking in itself: words that became a note, a file of notes. */
   readonly settled: string[] = [];
   ids: ReadonlyMap<string, string> = new Map();
@@ -264,6 +267,7 @@ class Taker implements Desk {
     this.unlocked(made.records);
     this.foreign(made.records);
 
+    const replaced = this.replaced(made.records);
     const kept: string[] = [];
     try {
       const come = new Set(plan.fresh.map((r) => r.id));
@@ -277,7 +281,7 @@ class Taker implements Desk {
         keepBytes(this.o.shared, f.sha, f.ext, bytes);
       }
       const { task, handover } = this.h;
-      tree.putMany(made.records, files, { op: "task.accept", targets: [task.id], summary: `${task.id}: result ${plan.result.seq} from ${handover.to} taken in` }, undefined, { whole: true });
+      tree.putMany(made.records, files, { op: "task.accept", targets: [task.id], summary: `${task.id}: result ${plan.result.seq} from ${handover.to} taken in`, ...(replaced.length ? { replaced } : {}) }, undefined, { whole: true });
       if (!tree.dryRun) this.o.commit();
     } catch (e) {
       // nothing names them
@@ -299,6 +303,11 @@ class Taker implements Desk {
   /** Not written: offered again with the same file. */
   later(x: PlanEntry): void {
     this.left.add(this.w.later(x, this.ids));
+  }
+
+  over(x: PlanEntry): void {
+    const path = this.w.paths.get(x);
+    if (path) this.written.push({ id: x.id, path });
   }
 
   settle(x: PlanEntry): void {
@@ -340,6 +349,7 @@ class Taker implements Desk {
         else if (e && heldByCopy(this.tree, e, added.filter((y) => y.fact === x.fact).map((y) => last(y.field)))) held.push(x);
         else if (p && this.value(r, x, p, asked)) {
           this.filled++;
+          this.over(x);
           if (e?.share) shared.add(e.id);
         } else this.later(x);
       }
@@ -584,6 +594,26 @@ class Taker implements Desk {
     const task = records.find((r): r is Task => r.id === h.task.id);
     const entry = takenResults(task?.handovers?.find((x) => x.id === h.handover.id)).find((x) => x.id === w.plan.result.id);
     if (entry && words.size) entry.words = [...new Set([...(entry.words ?? []), ...words])];
+  }
+
+  /**
+   * What a list of a record held before and is known by its words — a name, a note, a partner — where another value was
+   * written over it: said in the operation, or the check before the commit would call it lost (core/guard.ts). Only
+   * those places: anything else missing in the record still stops the commit.
+   */
+  private replaced(records: readonly AnyRecord[]): string[] {
+    const after = new Map(records.map((r) => [r.id, r as AnyRecord & Obj]));
+    const out = new Set<string>();
+    for (const { id, path: [list, i] } of this.written) {
+      const [was, is] = [this.tree.get<AnyRecord>(id) as (AnyRecord & Obj) | undefined, after.get(id)].map((r) => r?.[list as string]);
+      if (!Array.isArray(was) || !Array.isArray(is) || !["names", "notes", "partners"].includes(list as string)) continue;
+      const stays = new Set(is.map((x) => keptItem(id, list as string, x)));
+      for (const x of list === "partners" ? was : typeof i === "number" && i >= 0 && i < was.length ? [was[i]] : []) {
+        const item = keptItem(id, list as string, x);
+        if (!stays.has(item)) out.add(item);
+      }
+    }
+    return [...out];
   }
 
   /** Where somebody else put a place is no hand of the person of here (core/placeid.ts personsHand): the research may set it right. */

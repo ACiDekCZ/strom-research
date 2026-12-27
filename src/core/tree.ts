@@ -70,6 +70,12 @@ export interface Op {
    */
   from?: "app" | "terminal";
   reason?: string;
+  /**
+   * The items of the records' lists this operation wrote another value over by the person's yes (core/guard.ts keptItem):
+   * a name, a partner, a note known by its words — no loss, and nothing else of the record is excused by it. Optional — an
+   * older strom reads it as any field it signs over.
+   */
+  replaced?: string[];
   /** Files written by this operation with their SHA-256 (tamper evidence). */
   files: SealedFile[];
   /** Signature of the previous operation in the same log (hash chain). */
@@ -1243,7 +1249,7 @@ export class Tree {
   putMany(
     inputs: AnyRecord[],
     files: { rel: string; content: string }[],
-    op: { op: string; targets: string[]; summary: string; reason?: string },
+    op: { op: string; targets: string[]; summary: string; reason?: string; replaced?: string[] },
     config?: (c: TreeConfig) => void,
     opts: { whole?: boolean } = {},
   ): void {
