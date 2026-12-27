@@ -2358,12 +2358,15 @@ export interface TreeConfig {
    * for those this strom took in another shape; `leftOut`: what it did not take; `answers`: how many of the task's answers
    * came with it (the first ones: whoever handed it over got them, not the person here). `returned`: the last result
    * written of it (core/taskresult.ts) — its number and order, the hash of what it said, the records made here that were
-   * in one. Never the word that proves a result.
+   * in one; `work`: the hash of what it held without the words it was sent with, those words (`finished`, `left`) as the
+   * person said them, `head`: the commit before it — what came since is told from them. `from`: whom the file said it is
+   * from, `since`: the day it was made. Never the word that proves a result.
    */
   handover?: {
     id: string; task: string; for: "person" | "own"; protected: boolean; pack: string; accepts: { format: [number, number]; schema: number };
     stubs: string[]; hidden: string[]; sent?: Record<string, string>; leftOut?: string[]; answers?: number;
-    returned?: { id: string; seq: number; at: string; of: string; new: string[] };
+    returned?: { id: string; seq: number; at: string; of: string; new: string[]; work?: string; finished?: boolean; left?: string; head?: string };
+    from?: string; since?: string;
   };
   /** What a newer strom did once in this research (core/hypolinks.ts: "hypothesis-links"); an older one keeps it. */
   settled?: string[];

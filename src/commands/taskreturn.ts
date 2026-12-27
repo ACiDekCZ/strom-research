@@ -9,14 +9,11 @@ import type { Context } from "../cli/context.ts";
 import { autoCommit } from "../cli/commit.ts";
 import { lines, truncate } from "../cli/format.ts";
 import { ui } from "../cli/ui.ts";
-import { StromError } from "../core/errors.ts";
-import { dayOf } from "../core/handover.ts";
-import { desktopDir, userHome } from "../core/paths.ts";
-import { assertReturnable, packResult, readerIsOlder, writeTaskResult, type TaskResult } from "../core/taskresult.ts";
+import { StromError, UsageError } from "../core/errors.ts";
+import { returnFile, returnReadme } from "../core/handfile.ts";
+import { assertReturnable, LEFT_MAX, packResult, readerIsOlder, writeTaskResult, type ReturnSaid, type TaskResult } from "../core/taskresult.ts";
 import { fileThere } from "../core/taskpack.ts";
-import { safeFolderName } from "../core/text.ts";
 import { mb } from "../core/tidy.ts";
-import type { Tree } from "../core/tree.ts";
 import { wordsFor } from "./people.ts";
 
 type Words = ReturnType<typeof wordsFor>;
@@ -26,25 +23,6 @@ const NAMED = 6;
 const WIDE = 400;
 
 const some = (ids: readonly string[]): string => `${ids.slice(0, NAMED).join(", ")}${ids.length > NAMED ? ` +${ids.length - NAMED}` : ""}`;
-
-/** The file unless named: the desktop (else the home), the task, which result it is, the day. */
-function defaultFile(ctx: Context, tree: Tree, r: TaskResult): string {
-  const desk = desktopDir(ctx.env);
-  const dir = fs.existsSync(desk) ? desk : userHome(ctx.env);
-  const name = safeFolderName(`${r.handover.task} ${ui(tree.lang, "ui.task.return.file", { n: r.seq })} ${dayOf(new Date().toISOString())}`);
-  let out = path.join(dir, `${name}.zip`);
-  for (let n = 2; fs.existsSync(out); n++) out = path.join(dir, `${name} (${n}).zip`);
-  return out;
-}
-
-/** What README.txt says: in the research language, and in English when that is another one. */
-function readmeOf(tree: Tree, r: TaskResult, file: string): string {
-  // a name a shell would read as more than a name is not put into the command
-  const named = /["$`\\“”„]/u.test(path.basename(file)) ? "<file.zip>" : path.basename(file);
-  const say = (lang: string) => ui(lang, "ui.task.return.readme", { task: r.handover.task, n: r.seq, file: named });
-  const [here, english] = [say(tree.lang), say("en")];
-  return here === english ? here : `${here}\n\n----------------------------------------\n\n${english}`;
-}
 
 /** What came of the work, in one line. */
 function whatCame(r: TaskResult, w: Words): string {
@@ -92,6 +70,17 @@ const dataOf = (r: TaskResult) => ({
   files: r.files.map((f) => ({ id: f.id, bytes: f.bytes })), stays: r.stays, unused: r.unused, leftOut: r.handover.leftOut ?? [],
 });
 
+/** What the person says of the task; nothing: as the last session ended it. */
+function saidBy(opts: Record<string, unknown>): ReturnSaid | undefined {
+  const wrong = (message: string, code: string, params: Record<string, string> = {}) => new UsageError(message, { hint: 'strom task return --done, or: strom task return --left "<what is left to do>"', code, params });
+  if (opts.left === undefined) return opts.done ? { done: true } : undefined;
+  if (opts.done) throw wrong("a task is done, or something of it is left: one of --done and --left", "task.return-both");
+  const left = String(opts.left).trim();
+  if (!left) throw wrong("--left says what is left to do", "task.return-left");
+  if (left.length > LEFT_MAX) throw wrong(`what is left to do is too long: at most ${LEFT_MAX} characters`, "task.return-left-long", { max: String(LEFT_MAX) });
+  return { done: false, left };
+}
+
 register({
   path: ["task", "return"],
   summary: "Write the result of a task that was handed over as one file to send back",
@@ -103,26 +92,33 @@ register({
   description:
     "In the small research strom unpack made of a task: one ZIP file with everything that came of the work here — new\n" +
     "sources with their images, facts added and changed, searches made in vain too, and the words of the last session.\n" +
-    "The task may be unfinished; what is left to do goes along. Work done later makes another result that holds this one\n" +
+    "The task may be unfinished; what is left to do goes along. Whether it is done is the person's to say (--done, --left);\n" +
+    "unsaid, it is as the last session ended it. Work done later makes another result that holds this one\n" +
     "as well. Never in it: logins, settings, seal keys, sessions, paths of this computer. --dry-run says what would go.",
-  options: [{ name: "out", type: "string", value: "<file.zip>", description: "where to write it (default: the desktop, named after the task, the result and the day)" }],
-  examples: ["strom task return --dry-run", "strom task return", 'strom task return --out "result.zip"'],
+  options: [
+    { name: "done", type: "boolean", description: "the task is done, whatever the last session said" },
+    { name: "left", type: "string", value: "<text>", description: `the task is not done: what is left to do (at most ${LEFT_MAX} characters)` },
+    { name: "out", type: "string", value: "<file.zip>", description: "where to write it (default: the desktop, named after the task, the result and the day)" },
+  ],
+  examples: ["strom task return --dry-run", "strom task return", 'strom task return --left "the marriage registers 1861–1870"', "strom task return --done", 'strom task return --out "result.zip"'],
   run(ctx, { opts }) {
     const tree = ctx.tree();
     const w = wordsFor(ctx, tree);
-    const r = packResult(tree, { shared: ctx.settings.shared()?.value });
+    const said = saidBy(opts);
+    const r = packResult(tree, { shared: ctx.settings.shared()?.value, ...(said ? { said } : {}) });
     const task = r.handover.task;
     if (r.nothing) return { text: lines(w.say("ui.task.return.nothing", `nothing to return: ${task} is as it came`, { task }), ...saidOf(r, w).slice(3)), data: { nothing: true, ...dataOf(r) } };
     // what cannot be written is said by the preview too
     assertReturnable(tree, r);
+    const command = `strom task return${said ? (said.done ? " --done" : ' --left "…"') : ""}`;
     if (ctx.dryRun)
-      return { text: lines(...saidOf(r, w), w.say("ui.task.return.preview", `nothing is written yet (about ${mb(r.bytes)}); to write it: strom task return`, { size: mb(r.bytes, w.lang ?? "en") })), data: dataOf(r) };
-    let out = opts.out === undefined ? defaultFile(ctx, tree, r) : ctx.resolvePath(String(opts.out));
+      return { text: lines(...saidOf(r, w), w.say("ui.task.return.preview", `nothing is written yet (about ${mb(r.bytes)}); to write it: ${command}`, { size: mb(r.bytes, w.lang ?? "en"), command })), data: dataOf(r) };
+    let out = opts.out === undefined ? returnFile(ctx.env, tree, r) : ctx.resolvePath(String(opts.out));
     if (!out.toLowerCase().endsWith(".zip")) out += ".zip";
     if (fs.existsSync(out)) throw fileThere(ctx.display(out));
     fs.mkdirSync(path.dirname(out), { recursive: true });
     const done = writeTaskResult(tree, r, out, {
-      readme: readmeOf(tree, r, out),
+      readme: returnReadme(tree, r, out),
       commit: () => {
         const blocked = autoCommit(ctx, { path: ["task", "return"] } as Parameters<typeof autoCommit>[1]);
         if (blocked) throw new StromError(blocked.message, { code: "task.return-commit", params: { task }, hint: "strom check", details: { problems: blocked.problems } });

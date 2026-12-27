@@ -101,6 +101,8 @@ export interface TaskResult {
   finished: boolean;
   summary: string;
   left: string;
+  /** Whether the session here ended it as done, whatever the person says. */
+  agentDone: boolean;
   changed: TaskResultManifest["changed"];
   new: string[];
   removed: TakenBack[];
@@ -121,6 +123,8 @@ export interface TaskResult {
   same: boolean;
   /** Its content, by which two results are one. */
   of: string;
+  /** Its content without the words done and left: what the work here made. */
+  work: string;
   bytes: number;
   /** Nothing differs from the package, nobody worked on it. */
   nothing: boolean;
@@ -140,14 +144,14 @@ const RECORD_FILE = new RegExp(`^data/(?:${Object.values(RECORD_TYPES).map((t) =
 const eol = (text: string): string => text.replace(/\r\n?/gu, "\n");
 
 /** The research as the package was opened into it: its first commit with the task, by the schema of this strom. */
-function cameWith(tree: Tree, task: string): Came {
+function cameWith(tree: Tree, task: string, since?: string): Came {
   const lost = () =>
     new StromError(`the history of this research does not hold how ${task} came: what was done here cannot be told from it`, {
       hint: "open the package once more on this computer; what was found here stays in this research",
       code: "task.return-base",
       params: { task },
     });
-  const rev = foundCommit(tree);
+  const rev = since ?? foundCommit(tree);
   if (!rev) throw lost();
   const names = git.listFiles(tree.root, rev, "data").filter((f) => RECORD_FILE.test(f));
   const notes = git.listFiles(tree.root, rev, "notes");
@@ -204,8 +208,21 @@ function factsOf(was: AnyRecord, now: AnyRecord): { added: number; changed: numb
   return { added: added + more, changed: changed + Math.max(0, count(b, (n) => !a.includes(n)) - more) };
 }
 
-/** What of the small research goes back, as it goes: read only. A session at work in it: refused. */
-export function packResult(tree: Tree, o: { shared?: string }): TaskResult {
+/** What the person says of the task as they return it: done, or what is left. */
+export interface ReturnSaid {
+  done: boolean;
+  left?: string;
+}
+
+/** The most characters of what is left, as the person writes it. */
+export const LEFT_MAX = 2000;
+
+/**
+ * What of the small research goes back, as it goes: read only. A session at work in it: refused. Whether the task is
+ * done is the person's to say (`said`); unsaid, it is what they said of the same work before, else what the last session
+ * here ended with. `since`: told from that commit instead of from what came (what is new since the last result).
+ */
+export function packResult(tree: Tree, o: { shared?: string; said?: ReturnSaid; since?: string }): TaskResult {
   const h = tree.config.handover;
   if (!h) throw notSmall();
   const open = openSessions(tree)[0];
@@ -215,7 +232,7 @@ export function packResult(tree: Tree, o: { shared?: string }): TaskResult {
       code: "task.return-session",
       params: { task: h.task, session: open.id },
     });
-  const came = cameWith(tree, h.task);
+  const came = cameWith(tree, h.task, o.since);
   const audience: Audience = h.for === "own" ? "own" : "other";
   const living: Living = { ...NOBODY, ...(tree.config.id ? { tree: tree.config.id } : {}) };
   const onlyName = new Set([...h.stubs, ...h.hidden]);
@@ -340,11 +357,11 @@ export function packResult(tree: Tree, o: { shared?: string }): TaskResult {
   // ---- its words: those of the last session that ended here
   const last = tree.list<Session>("session").filter((s) => s.state === "closed").sort((a, b) => ((a.ended ?? "") < (b.ended ?? "") ? -1 : (a.ended ?? "") > (b.ended ?? "") ? 1 : idOrder(a.id, b.id))).at(-1);
   const task = raw.get(h.task) as Task | undefined;
-  const finished = task?.state === "done";
+  const agentDone = task?.state === "done";
   const words = (s: string | undefined) => ownText((s ?? "").trim(), living, audience);
-  const summary = words(last?.summary || (finished ? task.result : undefined));
+  const summary = words(last?.summary || (agentDone ? task.result : undefined));
   // of a finished task too: what the session saw to be done next is a find of its own
-  const left = words(last?.next);
+  const next = words(last?.next);
 
   const newSources = made.filter((id) => now.get(id)!.type === "source");
   const cut = [...files.values()];
@@ -355,7 +372,13 @@ export function packResult(tree: Tree, o: { shared?: string }): TaskResult {
   const text = stringifyCanonical(records);
   made.sort(idOrder);
   removed.sort((a, b) => idOrder(a.of ?? a.id, b.of ?? b.id) || idOrder(a.id, b.id));
-  const of = sha256(stringifyCanonical({ records: text, changed, new: made, removed, finished, summary, left, notes, files: cut.map((f) => f.sha) }));
+  const content = { records: text, changed, new: made, removed, summary, notes, files: cut.map((f) => f.sha) };
+  const work = sha256(stringifyCanonical({ ...content, next, agentDone }));
+  const before = h.returned?.work === work && h.returned.finished !== undefined ? h.returned : undefined;
+  const finished = o.said ? o.said.done : (before?.finished ?? agentDone);
+  // what a session that did not finish it left to do is not left once the person says it is done
+  const left = o.said ? (o.said.done ? (agentDone ? next : "") : words(o.said.left)) : (before?.left ?? next);
+  const of = sha256(stringifyCanonical({ ...content, finished, left }));
   const same = h.returned?.of === of;
   const newOf = (type: RecordType) => made.map((id) => now.get(id)!).filter((r) => r.type === type);
   const searches = newOf("search") as Extract<AnyRecord, { type: "search" }>[];
@@ -363,14 +386,14 @@ export function packResult(tree: Tree, o: { shared?: string }): TaskResult {
   const counted: ReadonlySet<RecordType> = new Set(["source", "person", "search", "media"]);
   const bytes = new Map(cut.map((f) => [f.sha, f.bytes]));
   return {
-    handover: h, audience, finished, summary, left, changed, new: made, removed, count: records.length, records: text, schema: came.schema,
+    handover: h, audience, finished, summary, left, agentDone, changed, new: made, removed, count: records.length, records: text, schema: came.schema,
     files: cut, notes, stays, unused,
     counts: {
       sources: newSources.length, scans: files.size, people: newOf("person").length, factsAdded: facts.added, factsChanged: facts.changed,
       found: searches.length - notFound, notFound,
       otherNew: count(made, (id) => !counted.has(now.get(id)!.type)), otherChanged, removed: removed.length,
     },
-    seq: (h.returned?.seq ?? 0) + (same ? 0 : 1), same, of,
+    seq: (h.returned?.seq ?? 0) + (same ? 0 : 1), same, of, work,
     bytes: Buffer.byteLength(text) + notes.reduce((n, x) => n + Buffer.byteLength(x.text), 0) + [...bytes.values()].reduce((n, x) => n + x, 0),
     nothing: !records.length && !removed.length && !notes.length && !finished && !summary && !left,
   };
@@ -443,35 +466,52 @@ export const readerIsOlder = (h: Pick<FoundHandover, "accepts">): boolean => h.a
 
 // --------------------------------------------------------------------------------------------------------- the file
 
+/** The manifest of a result: its number and its day are given, all else is what was packed. */
+export function resultManifest(tree: Tree, r: TaskResult, id: string, at: string): TaskResultManifest {
+  const h = r.handover;
+  const { token, format } = assertReturnable(tree, r);
+  return {
+    kind: TASK_RESULT_KIND, format, minFormat: format, needs: [], schema: SCHEMA_VERSION, strom: VERSION, created: at,
+    handover: { id: h.id, token, pack: h.pack, schema: r.schema },
+    result: { id, seq: r.seq, finished: r.finished, summary: r.summary, left: r.left },
+    task: h.task, changed: r.changed, new: r.new, removed: r.removed,
+    ...(h.leftOut?.length ? { leftOut: h.leftOut } : {}),
+    records: { count: r.count, sha256: sha256(r.records) },
+    media: r.files.map((f) => ({ id: f.id, file: mediaName(f), sha256: f.sha, bytes: f.bytes, mime: f.mime })),
+    ...(r.notes.length ? { texts: r.notes.map((n) => `texts/${n.name}`) } : {}),
+  };
+}
+
+/** The number of a result: that of the last one when it says the same. */
+export const resultId = (r: TaskResult): string => (r.same ? r.handover.returned!.id : crypto.randomUUID());
+
+export const damagedResult = (task: string) => (f: CutFile): Error =>
+  new StromError(`${f.id} on the disk is not the image its record says: nothing was written`, { hint: "strom check", code: "task.return-image", params: { task, id: f.id } });
+
+/** What the research remembers of a result written, under its lock; the same one again: nothing. */
+export function rememberResult(tree: Tree, r: TaskResult, m: TaskResultManifest): void {
+  if (r.same) return;
+  const h = r.handover;
+  const made = [...new Set([...(h.returned?.new ?? []), ...r.new])].sort(idOrder);
+  const head = git.head(tree.root);
+  tree.updateConfig(
+    (c) => void (c.handover!.returned = { id: m.result.id, seq: r.seq, at: m.created, of: r.of, new: made, work: r.work, finished: r.finished, left: r.left, ...(head ? { head } : {}) }),
+    { op: "task.return", summary: `${h.task}: result ${r.seq}` },
+  );
+}
+
 /**
  * Write the result to `out`, which must not be there, and remember its number: both or neither. `commit` saves the
  * research (cli/commit.ts) and throws when it cannot. The same content again is the same result, nothing is remembered.
  */
 export function writeTaskResult(tree: Tree, r: TaskResult, out: string, o: { readme: string; commit: () => void }): { file: string; bytes: number; manifest: TaskResultManifest } {
   return tree.withTreeLock(() => {
-    const h = r.handover;
-    const { token, format } = assertReturnable(tree, r);
+    const manifest = resultManifest(tree, r, resultId(r), new Date().toISOString());
     if (fs.existsSync(out)) throw fileThere(out);
-    const id = r.same ? h.returned!.id : crypto.randomUUID();
-    const at = new Date().toISOString();
-    const manifest: TaskResultManifest = {
-      kind: TASK_RESULT_KIND, format, minFormat: format, needs: [], schema: SCHEMA_VERSION, strom: VERSION, created: at,
-      handover: { id: h.id, token, pack: h.pack, schema: r.schema },
-      result: { id, seq: r.seq, finished: r.finished, summary: r.summary, left: r.left },
-      task: h.task, changed: r.changed, new: r.new, removed: r.removed,
-      ...(h.leftOut?.length ? { leftOut: h.leftOut } : {}),
-      records: { count: r.count, sha256: sha256(r.records) },
-      media: r.files.map((f) => ({ id: f.id, file: mediaName(f), sha256: f.sha, bytes: f.bytes, mime: f.mime })),
-      ...(r.notes.length ? { texts: r.notes.map((n) => `texts/${n.name}`) } : {}),
-    };
-    writeZip(out, { readme: o.readme, manifest, records: r.records, notes: r.notes, files: r.files }, (f) =>
-      new StromError(`${f.id} on the disk is not the image its record says: nothing was written`, { hint: "strom check", code: "task.return-image", params: { task: h.task, id: f.id } }));
+    writeZip(out, { readme: o.readme, manifest, records: r.records, notes: r.notes, files: r.files }, damagedResult(r.handover.task));
     try {
-      if (!r.same) {
-        const made = [...new Set([...(h.returned?.new ?? []), ...r.new])].sort(idOrder);
-        tree.updateConfig((c) => void (c.handover!.returned = { id, seq: r.seq, at, of: r.of, new: made }), { op: "task.return", summary: `${h.task}: result ${r.seq}` });
-        o.commit();
-      }
+      rememberResult(tree, r, manifest);
+      if (!r.same) o.commit();
       return { file: out, bytes: fs.statSync(out).size, manifest };
     } catch (e) {
       try {

@@ -180,6 +180,44 @@ test("an unfinished task goes back too; the next result holds the first one, the
   s.w.cleanup();
 });
 
+test("done or not is the person's to say: only those words make another result, unsaid they stay as said of the same work", opts, async () => {
+  const s = await small("person");
+  found(s);
+  put(s, { N900001: { task: "T0001", state: "closed", started: AT, ended: AT, summary: "Půl knihy projito.", next: "Od obrázku 40.", by: "main", notes: [] } });
+  const cwd = { ...tty, cwd: s.root };
+  const go = async (...args: string[]) => {
+    const file = path.join(s.w.dir, `r${fs.readdirSync(s.w.dir).length}.zip`);
+    await s.w.ok(["task", "return", "--out", file, ...args], cwd);
+    return read(file).m.result;
+  };
+  const one = await go();
+  assert.deepEqual([one.seq, one.finished, one.left], [1, false, "Od obrázku 40."]);
+
+  const preview = await s.w.ok(["task", "return", "--dry-run", "--left", "  Chybí matrika oddaných Lhoty.  "], cwd);
+  assert.match(preview.out, /Chybí matrika oddaných Lhoty\..*--left "…"/su);
+  const two = await go("--left", "  Chybí matrika oddaných Lhoty.  ");
+  assert.deepEqual([two.seq, two.finished, two.left, two.summary], [2, false, "Chybí matrika oddaných Lhoty.", one.summary]);
+  // unsaid: as the person said it of this very work
+  assert.deepEqual(await go(), two);
+  // done, though the session left something: that is not left any more
+  const three = await go("--done");
+  assert.deepEqual([three.seq, three.finished, three.left], [3, true, ""]);
+  assert.deepEqual(await go(), three);
+
+  // work since: its session says again
+  put(s, { N900002: { task: "T0001", state: "closed", started: AT, ended: AT.replace(/^2/u, "3"), summary: "Kniha projita.", next: "Jiná farnost.", by: "main", notes: [] } });
+  const four = await go();
+  assert.deepEqual([four.seq, four.finished, four.left], [4, false, "Jiná farnost."]);
+
+  for (const [args, code] of [[["--done", "--left", "něco"], "both"], [["--left", " "], "left"], [["--left", "á".repeat(2001)], "left-long"]] as const) {
+    const no = await s.w.run(["task", "return", "--json", ...args], cwd);
+    assert.equal(no.code, 2, no.out);
+    assert.match(no.err + no.out, new RegExp(`task\\.return-${code}"`, "u"));
+  }
+  assert.equal(s.tree().config.handover!.returned!.seq, 4);
+  s.w.cleanup();
+});
+
 test("a version written after the story was approved goes back as the last words of it; one that only came along is no change", opts, async () => {
   const approved = { status: "final", text: "Schválené vyprávění.", facts: [], at: AT, by: "user" };
   for (const which of ["person", "own"] as const) {
