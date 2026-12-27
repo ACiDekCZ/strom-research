@@ -28,14 +28,17 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   známých rodičů se po doplnění rodičů v aplikaci přesunou všichni, i poslední z nich; co z toho dřívější odeslání
   vynechalo, zapíše to další.
 - **Předání jednoho úkolu jinému člověku nebo na jiný počítač, a zpět:** `strom task hand T0002 --to "Marie"` zapíše
-  jeden úkol do jednoho souboru i s osobami, prameny a snímky, které potřebuje (`--own "notebook"` pro vlastní
-  počítač). Nejdřív se ukáže náhled: co odejde, co zůstane a kde může být ještě jmenovaný někdo žijící. Na druhé
-  straně se nejdřív aktualizuje strom (`strom update`), pak `strom unpack` otevře soubor jako malý samostatný výzkum a
-  `strom task return` zapíše výsledek do jednoho souboru k odeslání zpět. `strom task accept` před zápisem ukáže, co
-  výsledek přináší; co se liší od zdejšího, čeká na rozhodnutí člověka, jen změny z vlastního počítače přijdou rovnou,
-  a nic se nemaže. `strom task undo` vrátí celé přijetí; výzkum je pak potřeba v aplikaci Strom znovu načíst, než se v
-  ní něco upraví. Dokud výsledek nepřijde, nikdo tu na úkolu nepracuje (`strom task list --handed` takové úkoly
-  vypíše, `strom task hand T0002 --back` vezme úkol zpět).
+  jeden úkol do jednoho souboru i s osobami, prameny a snímky, které potřebuje (`--own "notebook"` pro vlastní počítač).
+  Nejdřív se ukáže náhled: co odejde, co zůstane a kde může být ještě jmenovaný někdo žijící. Na druhé straně se nejdřív
+  aktualizuje strom (`strom update`), pak `strom unpack` otevře soubor jako malý samostatný výzkum a `strom task return`
+  zapíše výsledek do jednoho souboru k odeslání zpět. `strom task accept` před zápisem ukáže, co výsledek přináší; co se
+  liší od zdejšího, čeká na rozhodnutí člověka, jen změny z vlastního počítače přijdou rovnou, a nic se nemaže. `strom
+  task undo` vrátí celé přijetí; výzkum je pak potřeba v aplikaci Strom znovu načíst, než se v ní něco upraví. Dokud
+  výsledek nepřijde, nikdo tu na úkolu nepracuje (`strom task list --handed` takové úkoly vypíše, `strom task hand T0002
+  --back` vezme úkol zpět). V aplikaci Strom (od 3.42.0) na tomto počítači jde totéž bez terminálu: předat úkol se
+  stejným náhledem, otevřít došlý soubor, poslat výsledek zpět, přijmout ho celý nebo jen vybrané, se snímkem pramene
+  vedle, a přijetí vrátit. Co zůstalo nerozhodnuté, čeká v aplikaci; zda jsou dvě osoby jedna, rozhoduje jen člověk.
+  Údaj, pramen a hledání říkají, od koho přišly, jen v aplikaci: žádný soubor určený k předání dál pomocníka nejmenuje.
 - **Ochrana žijících platí i v textech zemřelých:** poznámky, příběhy, svědci a prameny je v souboru GEDCOM ven
   (`strom export gedcom --living`) i v úkolu předaném jinému člověku píší stejně jako jejich záznam; dosud v nich
   zůstávala celá jména. Poznají se i ve výčtu („Jiří a Kateřina Lhotákovi“), pod příjmením partnera a podle křestního

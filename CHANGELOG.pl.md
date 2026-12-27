@@ -29,16 +29,20 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   fakt, a jego osobę w międzyczasie połączono w aplikacji z inną lub usunięto; fakt usunięty, gdy jego zmiana czeka na
   odpowiedź, daje jedno pytanie zamiast dwóch. Rodzeństwo zapisane w rodzinie bez znanych rodziców po dodaniu rodziców
   w aplikacji przechodzi w całości, także ostatnie z nich; co wcześniejsze wysłanie z tego pominęło, zapisze następne.
-- **Przekazanie jednego zadania innej osobie lub na inny komputer, i z powrotem:** `strom task hand T0002 --to
-  "Maria"` zapisuje jedno zadanie do jednego pliku razem z osobami, źródłami i obrazami, których potrzebuje (`--own
-  "notebook"` dla własnego komputera). Najpierw pojawia się podgląd: co wyjdzie, co tu zostanie i gdzie może być
-  jeszcze wymieniony ktoś żyjący. Po drugiej stronie najpierw aktualizuje się strom (`strom update`), potem `strom
-  unpack` otwiera plik jako małe osobne badanie, a `strom task return` zapisuje wynik do jednego pliku do odesłania.
-  `strom task accept` przed zapisem pokazuje, co wynik wnosi; co różni się od tutejszego, czeka na decyzję człowieka,
-  tylko zmiany z własnego komputera przychodzą od razu, i nic nie jest usuwane. `strom task undo` cofa całe przejęcie;
-  potem trzeba wczytać badanie w aplikacji Strom ponownie, zanim coś się w niej zmieni. Dopóki wynik nie przyjdzie,
-  nikt tu nad zadaniem nie pracuje (`strom task list --handed` wypisuje takie zadania, `strom task hand T0002 --back`
-  bierze zadanie z powrotem).
+- **Przekazanie jednego zadania innej osobie lub na inny komputer, i z powrotem:** `strom task hand T0002 --to "Maria"`
+  zapisuje jedno zadanie do jednego pliku razem z osobami, źródłami i obrazami, których potrzebuje (`--own "notebook"`
+  dla własnego komputera). Najpierw pojawia się podgląd: co wyjdzie, co tu zostanie i gdzie może być jeszcze wymieniony
+  ktoś żyjący. Po drugiej stronie najpierw aktualizuje się strom (`strom update`), potem `strom unpack` otwiera plik
+  jako małe osobne badanie, a `strom task return` zapisuje wynik do jednego pliku do odesłania. `strom task accept`
+  przed zapisem pokazuje, co wynik wnosi; co różni się od tutejszego, czeka na decyzję człowieka, tylko zmiany z
+  własnego komputera przychodzą od razu, i nic nie jest usuwane. `strom task undo` cofa całe przejęcie; potem trzeba
+  wczytać badanie w aplikacji Strom ponownie, zanim coś się w niej zmieni. Dopóki wynik nie przyjdzie, nikt tu nad
+  zadaniem nie pracuje (`strom task list --handed` wypisuje takie zadania, `strom task hand T0002 --back` bierze zadanie
+  z powrotem). W aplikacji Strom (od 3.42.0) na tym komputerze można zrobić to samo bez terminala: przekazać zadanie z
+  tym samym podglądem, otworzyć otrzymany plik, odesłać wynik, przyjąć go w całości lub tylko wybrane, z obrazem źródła
+  obok, i cofnąć przyjęcie. To, co zostało nierozstrzygnięte, czeka w aplikacji; o tym, czy dwie osoby to jedna,
+  decyduje tylko człowiek. Fakt, źródło i wyszukiwanie mówią, od kogo pochodzą, tylko w aplikacji: żaden plik do
+  udostępnienia nie wymienia pomocnika.
 - **Ochrona osób żyjących działa także w tekstach o zmarłych:** w pliku GEDCOM do udostępnienia (`strom export gedcom
   --living`) i w zadaniu przekazanym innej osobie notatki, historie, świadkowie i źródła zapisują je tak samo jak ich
   własny rekord; dotąd zostawały tam pełne imiona i nazwiska. Są rozpoznawane także w wyliczeniu („Jiří i Kateřina

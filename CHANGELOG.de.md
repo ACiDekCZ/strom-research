@@ -32,16 +32,20 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   wird, während ihre Bearbeitung auf Antwort wartet, ergibt eine Frage statt zwei. Geschwister in einer Familie ohne
   bekannte Eltern ziehen alle um, sobald ihre Eltern in der App ergänzt sind, auch das letzte; was ein früheres Senden
   davon ausließ, schreibt das nächste.
-- **Eine Aufgabe an eine andere Person oder einen anderen Computer übergeben, und zurück:** `strom task hand T0002
-  --to "Maria"` schreibt eine Aufgabe in eine Datei, mit den Personen, Quellen und Bildern, die sie braucht (`--own
+- **Eine Aufgabe an eine andere Person oder einen anderen Computer übergeben, und zurück:** `strom task hand T0002 --to
+  "Maria"` schreibt eine Aufgabe in eine Datei, mit den Personen, Quellen und Bildern, die sie braucht (`--own
   "notebook"` für einen eigenen Computer). Zuerst kommt eine Vorschau: was mitgeht, was hier bleibt und wo noch jemand
-  Lebendes genannt sein kann. Auf der anderen Seite wird zuerst strom aktualisiert (`strom update`), dann öffnet
-  `strom unpack` die Datei als kleine eigene Forschung, und `strom task return` schreibt das Ergebnis in eine Datei
-  zum Zurückschicken. `strom task accept` zeigt vor dem Schreiben, was das Ergebnis bringt; was vom Hiesigen abweicht,
-  wartet auf die Entscheidung des Menschen, nur Änderungen vom eigenen Computer kommen sofort, und nichts wird
-  gelöscht. `strom task undo` nimmt die ganze Übernahme zurück; danach ist die Forschung in der Strom-App neu zu
-  laden, bevor dort etwas bearbeitet wird. Bis das Ergebnis kommt, arbeitet hier niemand an der Aufgabe (`strom task
-  list --handed` listet solche Aufgaben, `strom task hand T0002 --back` holt eine zurück).
+  Lebendes genannt sein kann. Auf der anderen Seite wird zuerst strom aktualisiert (`strom update`), dann öffnet `strom
+  unpack` die Datei als kleine eigene Forschung, und `strom task return` schreibt das Ergebnis in eine Datei zum
+  Zurückschicken. `strom task accept` zeigt vor dem Schreiben, was das Ergebnis bringt; was vom Hiesigen abweicht,
+  wartet auf die Entscheidung des Menschen, nur Änderungen vom eigenen Computer kommen sofort, und nichts wird gelöscht.
+  `strom task undo` nimmt die ganze Übernahme zurück; danach ist die Forschung in der Strom-App neu zu laden, bevor dort
+  etwas bearbeitet wird. Bis das Ergebnis kommt, arbeitet hier niemand an der Aufgabe (`strom task list --handed` listet
+  solche Aufgaben, `strom task hand T0002 --back` holt eine zurück). In der Strom-App (ab 3.42.0) auf diesem Computer
+  geht all das ohne Terminal: eine Aufgabe mit derselben Vorschau übergeben, eine erhaltene Datei öffnen, das Ergebnis
+  zurückschicken, es ganz oder nur in Teilen übernehmen, mit dem Bild der Quelle daneben, und die Übernahme
+  zurücknehmen. Was offen blieb, wartet in der App; ob zwei Personen dieselbe sind, entscheidet nur der Mensch. Angabe,
+  Quelle und Suche nennen ihre Herkunft nur in der App: Keine Datei zum Weitergeben nennt einen Helfer.
 - **Lebende sind auch in den Texten der Verstorbenen geschützt:** In einer GEDCOM-Datei zum Weitergeben (`strom export
   gedcom --living`) und in einer an eine andere Person übergebenen Aufgabe schreiben Notizen, Geschichten, Zeugen und
   Quellen sie genauso wie ihr eigener Datensatz; bisher blieben dort die vollen Namen stehen. Erkannt werden sie auch
