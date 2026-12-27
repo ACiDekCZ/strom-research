@@ -132,6 +132,7 @@ const fail = async (w: World, args: string[], env?: Record<string, string>) => {
 
 test("What waits: return to the agent offered only for images the agent could manage now — held back, by hand where its browser reaches, a viewer only read from the screen (no images named); never a letter, the family, an archive not allowed; why it waits now and its images (K1.2, K1.2b, K2.1, K3.1)", opts, async () => {
   const w = await world();
+  w.asks();
   try {
     let r = retries(w);
     assert.deepEqual(
@@ -141,6 +142,10 @@ test("What waits: return to the agent offered only for images the agent could ma
         .sort(),
       ["T0001", "T0003", "T0004"],
     );
+    // strom's default way (nobody asked): the agent's browser is the way of the archive nobody decided for too
+    await w.ok(["config", "unset", "archive.way"], { tty: true, answers: ["y"] });
+    assert.equal(retries(w).T0005?.why, "ready");
+    w.asks();
     const t1 = r.T0001!;
     assert.deepEqual([t1.why, t1.host, t1.images, t1.can, t1.screen, t1.again], ["ready", LHOTA.host, 3, true, undefined, undefined]);
     // (the research's language: Czech)
@@ -171,6 +176,7 @@ test("strom task wake --retry: the person's alone, all or none; open, first in t
   // "tried again HH:MM" is said of today alone: a fixed clock, never across midnight
   const clock = fixedClock();
   const w = await world();
+  w.asks();
   Object.assign(w.env, clock.env);
   try {
     await w.ok(["task", "add", "Rodiče Jana", "--level", "locate", "--where", "katalog", "--why", "a", "--done-when", "b", "--priority", "5", "--anyway"]); // T7, open, higher
@@ -287,6 +293,7 @@ test("the bridge: waiting.retry — one task and one place returned to the agent
   // "tried again HH:MM" is said of today alone: a fixed clock (the bridge's too), never across midnight
   const clock = fixedClock();
   const w = await world();
+  w.asks();
   Object.assign(w.env, clock.env);
   const info = (await w.ok(["live", "start", "--json"])).json;
   // the bridge on this computer only (127.0.0.1): plain http to it, https still refused

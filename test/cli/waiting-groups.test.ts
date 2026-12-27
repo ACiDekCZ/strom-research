@@ -77,6 +77,7 @@ async function world(): Promise<{ w: World; id: string; shared: string }> {
 
 test("what waits, in order: decisions, images and sites, letters and the family, the rest; one place together; sent last; fields and actions of each; a permission's task once", opts, async () => {
   const { w, shared } = await world();
+  w.asks();
   const items = waitingFor(Tree.open(w.cwd, w.env), { shared }).map((x) => x.item);
   // the permission's question first, the check; the site (priority 5) before the images; the letter to the same
   // archive beside its images; the family; the letter sent last
@@ -136,6 +137,7 @@ test("what waits, in order: decisions, images and sites, letters and the family,
 
 test("the bridge: /status waiting from the same list, feature waiting.groups, every task at most once", opts, async () => {
   const { w } = await world();
+  w.asks();
   const info = (await w.ok(["live", "start", "--json"])).json;
   try {
     const status = (await fetch(`${info.url}/status`, { headers: { Origin: "https://beta.stromapp.info" } }).then((r) => r.json())) as {

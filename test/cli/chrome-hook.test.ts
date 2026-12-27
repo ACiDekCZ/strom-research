@@ -165,6 +165,7 @@ test("navigate: a closed archive and the bridge refused; a web strom lets go rec
 test("an archive only a person's browser goes to: never through the web fetch; through the browser only with the person's permission, at a person's pace; its images by hand where they are by hand only", opts, async () => {
   const w = new World();
   await w.withTree();
+  w.asks();
   terms(w, [
     { host: "browser.example.org", level: "restricted", browserOnly: true, quoteFrom: "robots", terms: "https://browser.example.org/robots.txt", quote: "User-agent: * / Disallow: /" },
     { host: "manual.example.org", level: "manual", name: "Ruční archiv", terms: "https://manual.example.org/terms" },

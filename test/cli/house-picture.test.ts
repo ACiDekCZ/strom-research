@@ -291,6 +291,7 @@ test("a task of the pictures of a house: a question about a site's images waitin
   Object.assign(w.env, clock.env);
   try {
     const { h9 } = await village(w);
+    w.asks();
     await w.ok(["house", "add", "look", h9, "--text", "chalupa", "--certainty", "guess", "--image", "https://commons.example.org/wiki/Lhota_9.jpg", "--license", "CC0"], AGENT);
     await w.ok(["house", "picture", h9, "--yes"]);
     const [t] = pictureTasks(w, h9);

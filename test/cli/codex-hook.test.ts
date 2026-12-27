@@ -164,6 +164,7 @@ test("whether Codex runs strom's hook: read from its config.toml — the folder 
 test("Codex's browser: an archive's address without the person's permission refused with Claude's advice; with it at a person's pace; a closed archive and the bridge refused", opts, async () => {
   const w = new World();
   await w.withTree();
+  w.asks();
   terms(w, [
     { host: "browser.example.org", level: "restricted", browserOnly: true, quoteFrom: "robots", terms: "https://browser.example.org/robots.txt", quote: "User-agent: * / Disallow: /" },
     { host: "closed.example.org", level: "forbidden", name: "Zavřený archiv", terms: "https://closed.example.org/terms" },

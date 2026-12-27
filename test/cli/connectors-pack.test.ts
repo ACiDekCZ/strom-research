@@ -58,6 +58,7 @@ test("pack and unpack: the research handed over — the tree with its history, t
   assert.ok(fs.existsSync(path.join(b.home, "shared", "plugins", "connectors", "zkusebni", "connector.json")));
   assert.ok(fs.readFileSync(path.join(root, ".claude", "settings.json"), "utf8").includes(b.home), "the tree's permissions name this computer's folders");
   // a connector that came with the research is new here: the person confirms its reading of the archive's terms
+  b.asks();
   assert.equal((await b.run(["fetch", "zkusebni", "5359", "--recordset", "B1", "--images", "1"], { cwd: root })).code, 4, "asked first");
   await b.ok(["allow", "archive", "zkusebni", "--accept"], { cwd: root, tty: true });
   // the image the record stands on is here; a page searched through comes from the archive again

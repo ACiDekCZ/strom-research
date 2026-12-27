@@ -66,6 +66,7 @@ async function tab(script: string, href: string, downloads: string, size = { w: 
 test("one image through the agent's browser: the script for the one page, the download moved into the task's folder as its number and taken", opts, async () => {
   const w = new World();
   await w.withTree("Lhotákovi");
+  w.asks();
   try {
     await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
     const shared = path.join(w.home, "shared");

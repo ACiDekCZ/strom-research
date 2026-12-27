@@ -67,6 +67,7 @@ async function world(): Promise<World> {
 
 test("what helps most: a new generation, the direct line, the tasks freed — scored and said in the research's language; no gain without a task; the order unchanged", opts, async () => {
   const w = await world();
+  w.asks();
   const tree = Tree.open(w.cwd, w.env);
   const plain = waitingFor(tree).map((x) => x.item);
   const items = waitingFor(tree, { gain: true }).map((x) => x.item);

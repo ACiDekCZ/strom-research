@@ -356,6 +356,7 @@ test("K3.3: the bulk verification never goes past an archive's limits — low pr
   // Criterion (spec 065 K3.3): verify bulk makes tasks of low priority; without the originals' images they are
   // blocked (images, ranked last, nothing fetched); on a host whose permission waits they leave the queue (permission).
   const { w, f } = await lhotaci({ images: false, sweep: false });
+  w.asks();
   try {
     const before = media(w);
     const bulk = (await w.ok(["verify", "bulk", "--scope", "tree", "--json"], { tty: true })).json;

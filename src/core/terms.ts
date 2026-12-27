@@ -539,7 +539,7 @@ export function autoReason(why: AutoWhy): string {
         ? "it keeps AI tools off by name"
         : why === "no-browser"
           ? "only a browser goes there, and strom keeps none for this agent here"
-          : "every other way there is closed to tools";
+          : "it keeps automated tools off, a browser too";
 }
 
 /** The way an archive's images go: the person's decision, else strom's default. */

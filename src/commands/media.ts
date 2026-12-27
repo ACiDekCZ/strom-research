@@ -43,7 +43,7 @@ import { readableFile } from "../core/readable.ts";
 import { countUnknownAfterSave, liveBook } from "../core/books.ts";
 import { CROP_MAX_AREA, HELD_AFTER_MS, PLAN_TTL_MS, TAKEN_KEEP_MS, findDownload, givenBeforeAnswers, heldBack, loadPlans, neverRan, loadSaves, noteSave, saveCall, savedNothing, saveScript, savePagesScript, SAVE_PAGES_MAX, storeSaves, waitFileBase, type SaveRecord } from "../core/browser.ts";
 import { bookOn, browserGate, netDirOf, otherWay, type WebGate } from "../core/webgate.ts";
-import { allows, browserPace } from "../core/terms.ts";
+import { allows, autoReason, browserPace } from "../core/terms.ts";
 import { BATCH_MAX, BATCH_MIN, batchCall, batchCallAnswer, batchChoice, batchLeft, giveBatch, loadBatch, type BatchState } from "../core/browserbatch.ts";
 import { atArgs, hasMark, markError, markOf, pageOf as pageAt } from "../core/imageat.ts";
 import { phrase } from "../core/phrases.ts";
@@ -1405,9 +1405,11 @@ function saveGate(ctx: Context, tree: Tree, t: Task, b: RecordSet, w: InboxWait 
   // wait for — only that it waits (and the one image more it is to wait for, when this one is not among them yet)
   if (!g.allow && !may.ok && may.why === "manual" && w?.by === "images" && w.recordset === b.id) {
     const want = w.want ?? [];
+    // strom's default way, not the person's word nor its terms: why it is by hand
+    const byDefault = g.level!.auto && g.level!.level !== "manual" ? ` (${autoReason(g.level!.auto.why)})` : "";
     const missing = asked.filter((x) => !want.includes(x));
     const more = !missing.length ? "" : ` ${missing.length === 1 ? `Image ${missing[0]}` : `Images ${runs(missing)}`} too, only if the task needs ${missing.length === 1 ? "it" : "them"}: strom task wait ${t.id} --images ${b.id}:${runsArg([...want, ...missing])} --on "<the book, its link, which images — impersonal, in the research language>".`;
-    throw new UsageError(`strom: ${g.level!.title ?? g.host} — its images by a person's hand only, not through your browser: ${t.id} waits for images of ${b.id} saved by hand already${want.length ? ` (${runs(want)})` : ""}.${more} Go on with other work.`, { code: `browser.${g.why ?? "manual"}` });
+    throw new UsageError(`strom: ${g.level!.title ?? g.host} — its images by a person's hand only, not through your browser${byDefault}: ${t.id} waits for images of ${b.id} saved by hand already${want.length ? ` (${runs(want)})` : ""}.${more} Go on with other work.`, { code: `browser.${g.why ?? "manual"}` });
   }
   if (!g.allow) throw new UsageError(g.reason ?? `strom: not through the browser: ${u.href}`, { code: `browser.${g.why ?? "refused"}` });
   if (!may.ok)

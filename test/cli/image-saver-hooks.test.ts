@@ -85,6 +85,7 @@ test("the image saver's navigate is answered as the agent's: the same decisions,
   const answers: string[][] = [];
   for (const mixed of [false, true]) {
     const w = await tree();
+    w.asks();
     try {
       const got: string[] = [];
       // the agent opens the first page itself; the saver (mixed) the rest, in the same session
