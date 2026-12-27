@@ -13,13 +13,16 @@ import { fileRefusal } from "../core/handin.ts";
 import { isHanded } from "../core/handover.ts";
 import type { Event, ResultDecided, ResultWritten, Source, Task } from "../core/model.ts";
 import { recordLabel } from "../core/find.ts";
-import { acceptResult, type AcceptOptions } from "../core/taskaccept.ts";
+import { reviewOf } from "../core/resultreview.ts";
+import { acceptResult, type Accepted, type AcceptOptions } from "../core/taskaccept.ts";
 import { fieldWord, type Choice } from "../core/taskdecide.ts";
 import { keepLeft, oneLine, personSaid } from "../core/handleft.ts";
-import { nowOf } from "../core/taskplan.ts";
+import { nowOf, type TaskPlan } from "../core/taskplan.ts";
+import type { HandedOver, TakenResult } from "../core/taskresultin.ts";
 import { applyTaskUndo } from "../core/taskundo.ts";
 import type { KnownTree, Tree } from "../core/tree.ts";
 import { appPlan, isOffered, keySaid, movedError, resultAside } from "./acceptapp.ts";
+import { holdAll } from "./resultauto.ts";
 import { proposalsOf, withProposals } from "./resultreview.ts";
 
 type Json = Record<string, unknown>;
@@ -47,6 +50,10 @@ export interface AcceptWith {
   /** Nothing refuses it any more: what is taken in, and how many images it brings. */
   begin: (of: { task: string; tasks?: string[]; handover: string; result: string; scans: number }) => void;
   at: AcceptOptions["at"];
+  /** The agent decides (commands/resultauto.ts): what it comes to, over the plan under the lock; what the request says is not read. */
+  decide?: (plan: TaskPlan, h: HandedOver, r: TakenResult) => Choice;
+  /** Why each thing that waits waits, told to who asked. */
+  held?: (held: NonNullable<Accepted["held"]>) => void;
 }
 
 const bad = (what: string, field: string): StromError => new StromError(what, { code: "handover.body", params: { field } });
@@ -54,7 +61,7 @@ const bad = (what: string, field: string): StromError => new StromError(what, { 
 /** A task as the app knows it: one that waits for its result is `handed`. */
 export const taskSaid = (t: Task): { id: string; state: string } => ({ id: t.id, state: isHanded(t) ? "handed" : t.state });
 
-const NOTHING: ResultWritten = { new: 0, changes: 0, conflicts: 0, scans: 0 };
+export const NOTHING: ResultWritten = { new: 0, changes: 0, conflicts: 0, scans: 0 };
 
 /** Take in the result of a file put aside, as the person decided; what the app reads of it. */
 export function acceptAside(tree: Tree, ask: AcceptAsk, o: AcceptWith): Json {
@@ -65,9 +72,12 @@ export function acceptAside(tree: Tree, ask: AcceptAsk, o: AcceptWith): Json {
     done = acceptResult(tree, {
       manifest, shared: o.shared, sha: ask.file, commit: o.commit, at: o.at, read: (now) => aside.read(now),
       choose(plan, h, r): Choice {
-        if (ask.own && h.audience !== "own") throw bad('"own": the task was handed to somebody else, the person decides', "own");
+        if (!o.decide && ask.own && h.audience !== "own") throw bad('"own": the task was handed to somebody else, the person decides', "own");
         let choice: Choice = { ask: true, unseen: true };
-        if (!ask.own) {
+        if (o.decide) choice = o.decide(plan, h, r);
+        // what the agent left to the person never comes of itself, however often the file is opened
+        else if (ask.own && plan.again && reviewOf(tree, ask.file)?.automatic) choice = { unseen: true, hold: holdAll(plan) };
+        else if (!ask.own) {
           if (plan.hash !== ask.base) throw movedError(appPlan(tree, plan, h.handover, r));
           const items = new Map(plan.items.map((x) => [keySaid(x.key), x]));
           const take = (ask.take ?? []).map((k) => {
@@ -95,6 +105,7 @@ export function acceptAside(tree: Tree, ask: AcceptAsk, o: AcceptWith): Json {
     if (e instanceof StromError && e.code === "task.accept-number") throw bad(e.message, "same");
     throw fileRefusal(e);
   }
+  if (done.held) o.held?.(done.held);
   const task = tree.get<Task>(done.plan.task)!;
   // its file lies there till the rest is decided
   keepLeft(tree, o.shared);
@@ -177,7 +188,7 @@ function decisionSaid(tree: Tree, d: ResultDecided): Json {
   const s = (d.source === undefined ? undefined : nowOf(tree, d.source)) as Source | undefined;
   const [first = "", ...rest] = [...(title || ui(lang, d.type === "task" ? "ui.result.task" : "ui.result.other"))];
   return {
-    title: first.toLocaleUpperCase(lang) + rest.join(""), ...(person ? { person } : {}), choice: d.choice, by: "human",
+    title: first.toLocaleUpperCase(lang) + rest.join(""), ...(person ? { person } : {}), choice: d.choice, by: d.by ?? "human",
     ...(d.agent ? { agentChoice: d.agent.choice, reason: d.agent.reason } : {}),
     ...(d.agent?.source ? { source: d.agent.source } : s?.type === "source" ? { source: { title: oneLine(recordLabel(tree, s), TITLE_MAX), ...(s.folio ?? s.locator ? { page: oneLine(String(s.folio ?? s.locator), 80) } : {}) } } : {}),
   };

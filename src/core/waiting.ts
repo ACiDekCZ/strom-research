@@ -1118,7 +1118,7 @@ function handedItems(tree: Tree, as: "app" | "other", shared: string | undefined
       const what = ui(tree.lang, "ui.waiting.result", { task: tasks?.join(", ") ?? task, name: from.name, count: items });
       const id = `W-R-${result}`;
       if (as === "other") return { item: { id, what: `${what}: strom task accept <file>`, on: "", at, kind: "other", section: "other", group, phase: "todo", actions: [] } };
-      return { item: { id, what, on: "", at, kind: "result-left", section: "decide", group, phase: "todo", actions: [], result, task, from, items, ...(file && shared && liesThere(shared, file) ? { file } : {}) } };
+      return { item: { id, what, on: "", at, kind: "result-left", section: "decide", group, phase: "todo", actions: [], result, task, ...(tasks ? { tasks } : {}), from, items, ...(file && shared && liesThere(shared, file) ? { file } : {}) } };
     }),
   ];
 }

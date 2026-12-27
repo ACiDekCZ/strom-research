@@ -274,32 +274,40 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
   // ------------------------------------------------------------------------------------- the agent's look at a result
 
   /** The looks on their way: asked for, their strom not at work yet; `begun` once it is, or why it will not be. */
-  const starting = new Map<string, Promise<DecideAnswer>>();
+  const starting = new Map<string, { auto: boolean; begun: Promise<DecideAnswer> }>();
   /** A look that was on its way when the app was answered, and did not begin after all. */
-  const fell = new Map<string, { at: number; code: string }>();
+  const fell = new Map<string, { at: number; code: string; auto: boolean }>();
   /** What a look at work is of, as it was read last. */
   let judged: { sha: string; head: string; at: number; of: Aside } | undefined;
-  interface Aside { handover: string; seq: number; items: Judged[] }
+  interface Aside { handover: string; seq: number; items: Judged[]; waits: string[] }
 
-  const QUEUED = { state: "queued", auto: false, done: 0, total: 0 };
+  const queued = (auto: boolean) => ({ state: "queued", auto, done: 0, total: 0 });
 
-  /** Start the look; one at the same file already at work is that one, whatever it is of. */
+  /** Start the look; one at the same file already at work is that one, whatever it is of. `request.auto`: the agent decides it. */
   const startReview = async (sha: string, request: Json): Promise<DecideAnswer> => {
     const t = tree();
     if (!t.key) return [409, refusal("the research has no seal key on this computer: nothing of it is handed over from here", "handover.no-key")];
-    let begun = starting.get(sha);
+    const auto = request.auto === true;
+    let begun = starting.get(sha)?.begun;
+    // one the person asked for is at work: it decides nothing, and is not another one
+    const plain = (by: { auto: boolean } | undefined): boolean => auto && by?.auto === false;
+    const mine = (): DecideAnswer => [409, refusal("the agent is looking at this result already", "review.running", { file: sha })];
+    if (plain(starting.get(sha))) return mine();
     if (!begun) {
       const now = reviewAtWork(t);
-      if (now?.file === sha) return [202, reviewState(t, sha)];
+      if (now?.file === sha) return plain(now) ? mine() : [202, reviewState(t, sha)];
+      // the agent had its turn at deciding it: how that ended
+      const had = auto ? reviewOf(t, sha) : undefined;
+      if (had?.automatic && had.auto) return [200, reviewState(t, sha)];
       const other = now?.file ?? [...starting.keys()][0];
       if (other) return [409, refusal("the agent is looking at another result of this research", "review.running", { file: other })];
       fell.delete(sha);
       begun = beginReview(t, sha, request).finally(() => starting.delete(sha));
-      starting.set(sha, begun);
-      void begun.then(([status, said]) => status === 202 || fell.set(sha, { at: Date.now(), code: String((said as Json).code) }));
+      starting.set(sha, { auto, begun });
+      void begun.then(([status, said]) => status === 202 || fell.set(sha, { at: Date.now(), code: String((said as Json).code), auto }));
     }
     let timer: NodeJS.Timeout | undefined;
-    const late = new Promise<DecideAnswer>((resolve) => (timer = setTimeout(() => resolve([202, QUEUED]), Number(b.env.STROM_TEST_REVIEW_QUEUED ?? QUEUED_MS))));
+    const late = new Promise<DecideAnswer>((resolve) => (timer = setTimeout(() => resolve([202, queued(auto)]), Number(b.env.STROM_TEST_REVIEW_QUEUED ?? QUEUED_MS))));
     const got = await Promise.race([begun, late]);
     clearTimeout(timer);
     // (said now: it is no news later)
@@ -329,12 +337,13 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
   /** How the look stands and what it proposes over the plan as it is now. */
   const reviewNow = (sha: string, res: http.ServerResponse, done: (a: DecideAnswer) => void) => {
     const t = tree();
-    if (starting.has(sha)) return done([200, { ...QUEUED, proposals: [], skipped: [] }]);
+    const way = starting.get(sha);
+    if (way) return done([200, { ...queued(way.auto), proposals: [], skipped: [] }]);
     const no = fell.get(sha);
-    if (no && !((reviewOf(t, sha)?.started ?? 0) > no.at)) return done([200, { ...QUEUED, state: "failed", proposals: [], skipped: [], code: "review.failed", params: { reason: no.code } }]);
+    if (no && !((reviewOf(t, sha)?.started ?? 0) > no.at)) return done([200, { ...queued(no.auto), state: "failed", proposals: [], skipped: [], code: "review.failed", params: { reason: no.code } }]);
     // (none was ever looked at: nothing is read)
     if (!keptNames(b.root).length) return done([200, { ...reviewSaid(undefined, []) }]);
-    const say = (of: Aside) => done([200, { ...reviewSaid(reviewOf(t, sha), of.items, reviewBefore(t, sha, of.handover, of.seq)) }]);
+    const say = (of: Aside) => done([200, { ...reviewSaid(reviewOf(t, sha), of.items, reviewBefore(t, sha, of.handover, of.seq), of.waits) }]);
     const head = b.head();
     if (judged?.sha === sha && judged.head === head && Date.now() - judged.at < JUDGED_MS && reviewOf(t, sha)?.state === "running") return say(judged.of);
     const busy = busyNow();
@@ -348,7 +357,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
 
   const stopNow = async (sha: string): Promise<DecideAnswer> => {
     // (one on its way is stopped once it is there to be)
-    await starting.get(sha);
+    await starting.get(sha)?.begun;
     try {
       return [200, await stopReview(tree(), sha)];
     } catch (e) {
@@ -394,9 +403,16 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
 
   /** The request of `accept`: the plan the person saw and what they said of its items, or a result of their own computer. */
   const acceptBody = (body: Json): Json | DecideAnswer => {
-    const { file, own, base, take, same, skip, review } = body;
+    const { file, own, base, take, same, skip, review, auto } = body;
     if (typeof file !== "string" || !FILE_SHA.test(file)) return bad('"file": the SHA-256 of the file put aside', "file");
     if (own !== undefined && typeof own !== "boolean") return bad('"own": true or false', "own");
+    if (auto !== undefined && typeof auto !== "boolean") return bad('"auto": true or false', "auto");
+    if (auto) {
+      // the agent decides, over the plan as it was opened: nothing of it is said beside
+      if (typeof base !== "string" || !PLAN.test(base)) return bad('"base": the one of the plan', "base");
+      const none = (v: unknown): boolean => v === undefined || (Array.isArray(v) ? !v.length : isObj(v) && !Object.keys(v).length);
+      return none(take) && none(same) && none(skip) && !review ? { file, base, auto } : bad('"auto": without "take", "same", "skip" and "review", the agent decides', "auto");
+    }
     if (own) return [take, same, skip, review].every((x) => x === undefined) ? { file, own } : bad('"own": without "take", "same", "skip" and "review", nobody was asked', "own");
     if (typeof base !== "string" || !PLAN.test(base)) return bad('"base": the one of the plan', "base");
     const taken = itemsOf(take);
@@ -451,6 +467,8 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
       // none: the app that asked first stopped waiting before its turn came, nothing was written
       if (got) return got;
     }
+    // (no answer of its own is kept: how it stands is in what the look keeps, and the same file is decided once)
+    if (request.auto) return startReview(request.file as string, request);
     const before = answeredBefore(t, ask);
     if (before) return before.what === asked ? [before.status, before.body] : other();
     // a bridge that ended before it kept its answer: the file is being made, or made

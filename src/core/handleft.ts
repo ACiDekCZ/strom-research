@@ -101,7 +101,8 @@ export interface AcceptLogged {
   n: number;
   from: FromSaid;
   tasks: string[];
-  by: "human";
+  /** Who decided it: the agent only where the person chose so before (core/handoverdecide.ts). */
+  by: "human" | "agent";
   /** How much this change wrote (one result may be taken in at several goes). */
   written?: ResultWritten;
   /** Of what an agent proposed (core/resultreview.ts), how much the person went by in this change and how much otherwise. */
@@ -130,7 +131,7 @@ export function acceptOf(tree: Tree, ops: readonly Op[]): AcceptLogged | undefin
     const s = { handover, result };
     const undo = standingOf(tree, task)?.result === result && resultSessions(tree, s).at(-1)?.id === session!.id;
     return {
-      result: result.id, n: result.seq, from: fromSaid(s), tasks: from.tasks ?? [task.id], by: "human", ...(from.written ? { written: from.written } : {}), ...(from.review ? { review: from.review } : {}),
+      result: result.id, n: result.seq, from: fromSaid(s), tasks: from.tasks ?? [task.id], by: from.by ?? "human", ...(from.written ? { written: from.written } : {}), ...(from.review ? { review: from.review } : {}),
       left: result.undone ? 0 : (result.waits?.length ?? 0), ...(undo ? { undo: true as const } : {}), ...(result.undone ? { undone: true as const } : {}),
     };
   }

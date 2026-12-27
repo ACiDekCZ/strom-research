@@ -28,6 +28,7 @@ import { displayName } from "./people.ts";
 import { receivedPending } from "./sync.ts";
 import { changeLines } from "./changelog.ts";
 import { phrase } from "./phrases.ts";
+import { reviewUndone } from "./resultreview.ts";
 import { factsOf, lastUndone, notesOf, resultSessions, sameWritten, standingOf, standingResult, taskBefore, tasksOfResult, undoneResult, type Standing } from "./acceptundo.ts";
 import { othersSince, taskFootprint, taskSessions, recordOfPath, RESULT_UNDO_OP, UNDO_OP, type Footprint, type LoggedOp } from "./taskchanges.ts";
 
@@ -270,6 +271,7 @@ export function applyTaskUndo(tree: Tree, task: Task, o: { givenIn?: "app" } = {
     const summary = `${from} undone: ${plan.counts.back} record(s) as they were, ${plan.counts.out} it added retracted, ${plan.counts.tasks} task(s) of it dropped`;
     tree.putMany(inputs, [], { op: RESULT_UNDO_OP, targets, summary, reason }, undefined, { whole: true });
     for (const rel of plan.notes!.gone) tree.removeFile(rel);
+    reviewUndone(tree, taken.handover.id, taken.result.id);
     return { plan, backup: { head: plan.head, at } };
   }
   const undone: NonNullable<Task["undone"]> = { at, by: tree.actor, ...(o.givenIn ? { givenIn: o.givenIn } : {}), head: plan.head, ...plan.counts };

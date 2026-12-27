@@ -1263,6 +1263,8 @@ export interface ResultDecided {
   source?: string;
   /** What an agent that looked at the result proposed of it (spec 201 U18): its choice, why, the source it leans on. */
   agent?: { choice: string; reason: string; source?: { title: string; page?: string } };
+  /** Decided by that agent, as the person chose before (spec 201 U19); none: by the person. */
+  by?: "agent";
 }
 
 /** The origin of a task of the person's instruction (spec 173, core/instruction.ts). */
@@ -2289,7 +2291,7 @@ export interface Session extends BaseRecord {
    * `review`: of what an agent proposed, how much of this one went by it and how much otherwise, `tasks`: of several handed over in one file those it wrote of (`task`: the first of them). Optional: an older
    * strom keeps it and sees a closed session.
    */
-  from?: { name: string; handover: string; seq: number; written?: ResultWritten; review?: { agent: number; human: number }; tasks?: string[] };
+  from?: { name: string; handover: string; seq: number; written?: ResultWritten; by?: "agent"; review?: { agent: number; human: number }; tasks?: string[] };
   /** Closed by strom, not by its agent: stopped by the user, its run or conversation gone, the agent quit. */
   endedBy?: "user" | "run" | "chat" | "agent";
   started: string;

@@ -41,9 +41,11 @@ import { damagedImage, halfOf, handPack, manifestOf, settleHalf, writeHalf, type
 import { assertReturnable, damagedResult, packResult, rememberResult, resultId, resultManifest } from "../core/taskresult.ts";
 import { knownTreesIn, Tree } from "../core/tree.ts";
 import { syncAgentFiles } from "../agents/files.ts";
+import { refuseDecided } from "../core/resultreview.ts";
 import { finishAccept } from "../core/taskaccept.ts";
 import { lookPlan, lookScan, planMore, planPage } from "./acceptapp.ts";
-import { acceptAside, resultSaid, undoResult, type AcceptAsk } from "./resultapp.ts";
+import { acceptAside, resultSaid, undoResult, type AcceptAsk, type AcceptWith } from "./resultapp.ts";
+import { autoAside, type AutoWritten, type Choose } from "./resultauto.ts";
 import { lookJudged, reviewAside } from "./resultreview.ts";
 import { ensureShared } from "./setup.ts";
 
@@ -252,6 +254,7 @@ const make: CommandDef = {
     const tree = ctx.tree();
     const asked = takeTicket(tree, ctx.env, act);
     // (no job: how it stands is in what it keeps, core/resultreview.ts — it writes nothing into the research)
+    if (act === "review" && asked.auto === true) return { text: "", data: await autoAside(ctx, tree, knownOf(ctx), sharedOf(ctx), asked as { file: string; base: string }, (choose) => decided(ctx, tree, String(asked.file), choose)) };
     if (act === "review") return { text: "", data: await reviewAside(ctx, tree, knownOf(ctx), sharedOf(ctx), asked as { file: string; base: string; items?: string[] }) };
     if (act === "accept") return accepting(ctx, tree, asked as unknown as AcceptRequest);
     const work = act === "open" ? opening(ctx, tree, asked as unknown as OpenRequest) : act === "return" ? returning(ctx, tree, asked as unknown as ReturnRequest) : handing(ctx, tree, asked as unknown as HandRequest);
@@ -581,13 +584,14 @@ interface AcceptRequest extends AcceptAsk {
 }
 
 /** A result taken in as the person decided: a job from the moment nothing refuses it, never called off (it is written whole). */
-function accepting(ctx: Context, tree: Tree, r: AcceptRequest): { text: string; data: Record<string, unknown> } {
+function accepting(ctx: Context, tree: Tree, r: AcceptRequest, by: Pick<AcceptWith, "decide" | "held"> = {}): { text: string; data: Record<string, unknown> } {
   let job: HandJob | undefined;
   tree.withTreeLock(() => oneAtATime(ctx, tree));
+  if (!by.decide) refuseDecided(tree, r.file);
   standAt(ctx.env, "reading");
   try {
     const said = acceptAside(tree, r, {
-      known: knownOf(ctx), shared: sharedOf(ctx), commit: () => {
+      ...by, known: knownOf(ctx), shared: sharedOf(ctx), commit: () => {
         standAt(ctx.env, "commit");
         commitAccept(ctx, job!.lead ?? job!.tasks[0]!);
       },
@@ -612,4 +616,12 @@ function accepting(ctx: Context, tree: Tree, r: AcceptRequest): { text: string; 
     if (e instanceof StromError && e.code === "task.held") throw new StromError(e.message, { hint: e.hint, code: "task.accept-held", params: e.params });
     throw e;
   }
+}
+
+/** What the agent decided of a result, taken in as any other (its scans a job the app sees). */
+function decided(ctx: Context, tree: Tree, file: string, decide: Choose): AutoWritten {
+  let held: AutoWritten["held"] = [];
+  const id = newJobId();
+  const { data } = accepting(ctx, tree, { file, job: id, ask: id, what: "accept" }, { decide, held: (x) => (held = x) });
+  return { written: data.written as AutoWritten["written"], held };
 }

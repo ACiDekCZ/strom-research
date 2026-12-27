@@ -5,7 +5,7 @@ import type { TestContext } from "node:test";
 import fs from "node:fs";
 import path from "node:path";
 import type { Person } from "../../src/core/model.ts";
-import type { ReviewSaid } from "../../src/core/resultreview.ts";
+import { reviewOf, type ReviewSaid } from "../../src/core/resultreview.ts";
 import { two, type Two } from "./task-two.helpers.ts";
 
 const images = path.join(import.meta.dirname, "..", "fixtures", "images");
@@ -29,8 +29,10 @@ if (mode === "hangs") {
   fs.writeFileSync(report, block(items[0]) + "\\n\\n## ");
   setInterval(() => {}, 1000);
 } else {
+  // slow: till the test says go
+  while (mode === "slow" && !fs.existsSync(process.env.FAKE_JUDGE + ".go")) await new Promise((r) => setTimeout(r, 50));
   const text = items.map(block).join("\\n\\n") + "\\ndone: " + items.length + "\\n";
-  const ok = mode === "reads";
+  const ok = mode === "reads" || mode === "slow";
   if (name === "codex") {
     print({ type: "thread.started", thread_id: "t" });
     if (ok) print({ type: "item.completed", item: { id: "i", type: "agent_message", text } });
@@ -50,6 +52,9 @@ export interface Judged extends Two {
   /** The result made again there, over the file. */
   again(...lines: string[][]): Promise<void>;
   judge(mode?: string, rules?: Rule[]): void;
+  /** The slow one may go on; the strom that has the file looked at. */
+  go(): void;
+  reviewPid(sha: string): number;
   started(): Asked[];
   review(...more: string[]): Promise<ReviewSaid & { exit: number; err: string }>;
   /** The event of a person here; its number there. */
@@ -59,10 +64,10 @@ export interface Judged extends Two {
 
 /**
  * The result: a day of death changed; an occupation changed here and there; a new person who may be the one here; a new fact
- * with a scan, one without. `agents`: which there are on this computer; `ids`: the tasks handed over as one.
+ * with a scan, one without. `agents`: which there are on this computer; `ids`: the tasks handed over as one; `own`: to the person's own computer.
  */
-export async function judged(t: TestContext, agents: string[] = ["claude"], ids?: string[]): Promise<Judged> {
-  const x = await two(t, false, undefined, ids);
+export async function judged(t: TestContext, agents: string[] = ["claude"], ids?: string[], own = false): Promise<Judged> {
+  const x = await two(t, own, undefined, ids);
   const { w, there } = x;
   const o = { cwd: x.small };
   w.env.PATH = [path.join(w.dir, "agents"), "/usr/bin", "/bin"].join(path.delimiter);
@@ -112,5 +117,7 @@ export async function judged(t: TestContext, agents: string[] = ["claude"], ids?
     const r = await w.run(["task", "accept", file, ...(more.length ? more : ["--review"]), "--json"], tty);
     return { ...(r.json?.review ?? r.json), exit: r.code, err: r.err };
   };
-  return { ...x, file, again, judge, started, review, event, theirs };
+  const go = () => fs.writeFileSync(`${w.env.FAKE_JUDGE!}.go`, "");
+  const reviewPid = (sha: string) => reviewOf(x.tree(), sha)!.pid;
+  return { ...x, go, reviewPid, file, again, judge, started, review, event, theirs };
 }

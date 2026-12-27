@@ -16,7 +16,9 @@ import path from "node:path";
 import { StromError } from "./errors.ts";
 import { forget, forgetOld, handoverDir, readSigned, writeSigned, type Keyed } from "./handkept.ts";
 import { acquireLock, processAlive } from "./lock.ts";
+import type { ResultWritten } from "./model.ts";
 import { sha256 } from "./seal.ts";
+import type { HeldWhy } from "./taskhold.ts";
 import { clipText, oneLineName } from "./text.ts";
 
 export type JudgeKind = "change" | "same" | "conflict" | "new";
@@ -73,7 +75,8 @@ export interface Proposal {
   file: string;
 }
 
-export type ReviewState = "running" | "done" | "failed" | "stopped";
+/** `written`: the agent decides, and strom took the result in by it (spec 201 U19); till then such a look is running. */
+export type ReviewState = "running" | "done" | "failed" | "stopped" | "written";
 /** Why an item was not looked at. */
 export type Unseen = "noAnswer" | "failed" | "stopped" | "limit";
 
@@ -103,7 +106,13 @@ export interface ReviewKept {
   total: number;
   proposals: Record<string, Proposal>;
   unseen: Record<string, Unseen>;
-  code?: "review.failed" | "review.limit" | "review.no-agent";
+  code?: "review.failed" | "review.limit" | "review.no-agent" | "result.moved" | "handover.decide-human";
+  /** The agent had its one turn at deciding this file by itself. */
+  automatic?: true;
+  /** What strom took in after it, how many of it the agent said not to take, and the history's head then. */
+  written?: ResultWritten & { skipped?: number; head?: string };
+  /** What waits for the person after that, by the keys of the plan, and why. */
+  left?: { key: string; why: HeldWhy }[];
   params?: Record<string, unknown>;
   /** What its readers said they cost, in dollars. */
   usd?: number;
@@ -221,6 +230,8 @@ export interface ReviewSaid {
   why: Record<string, Unseen>;
   code?: string;
   params?: Record<string, unknown>;
+  written?: ReviewKept["written"];
+  left?: ReviewKept["left"];
 }
 
 /** One that is another kind of question now (a change that became a conflict) is so by the research. */
@@ -228,17 +239,18 @@ const holds = (p: Proposal, x: Judged): Pick<ProposalSaid, "valid" | "why"> => (
 
 /**
  * What is proposed of the items as they are now. An item whose turn in the look at work is still to come says nothing
- * rather than that its earlier proposal fell. `before`: an earlier file of the hand-over, for what is the same in this one.
+ * rather than that its earlier proposal fell. `before`: an earlier file of the hand-over, for what is the same in this one;
+ * `waits`: what of the result waits for the person now (what was left and is decided by now is told no more).
  */
-export function reviewSaid(r: ReviewKept | undefined, items: readonly Judged[], before?: ReviewKept): ReviewSaid {
+export function reviewSaid(r: ReviewKept | undefined, items: readonly Judged[], before?: ReviewKept, waits?: readonly string[]): ReviewSaid {
   const stems = new Map(Object.values(before?.proposals ?? {}).map((p) => [`${p.kind} ${p.stem}`, p]));
-  const waits = new Set(r?.state === "running" ? r.keys.filter((k) => k in r.unseen) : []);
+  const turns = new Set(r?.state === "running" ? r.keys.filter((k) => k in r.unseen) : []);
   const proposals = items.flatMap((x): ProposalSaid[] => {
     const own = r?.proposals[x.key];
     const p = own ?? stems.get(`${x.kind} ${x.stem}`);
     if (!p) return [];
     const now = holds(p, x);
-    if (!now.valid && waits.has(x.key)) return [];
+    if (!now.valid && turns.has(x.key)) return [];
     return [{ key: x.key, choice: p.choice, reason: p.reason, ...(p.source ? { source: p.source } : {}), ...(p.scanValue ? { scanValue: p.scanValue } : {}), ...(p.match === undefined ? {} : { match: p.match }), ...now }];
   });
   if (!r) return { state: "idle", auto: false, done: 0, total: 0, proposals, skipped: [], why: {} };
@@ -246,6 +258,7 @@ export function reviewSaid(r: ReviewKept | undefined, items: readonly Judged[], 
   return {
     state: r.state, auto: r.auto, done: r.done, total: r.total, base: r.base, agent: r.agent, proposals, skipped, why: skipped.length ? r.unseen : {},
     ...(r.code ? { code: r.code } : {}), ...(r.params ? { params: r.params } : {}),
+    ...(r.written ? { written: r.written } : {}), ...(r.left ? { left: waits ? r.left.filter((x) => waits.includes(x.key)) : r.left } : {}),
   };
 }
 
@@ -379,3 +392,20 @@ export function proposalOf(x: JudgeItem, a: Answer): Proposal | undefined {
 
 /** A hash of what a proposal rests on. */
 export const printOf = (v: unknown): string => sha256(JSON.stringify(v) ?? "").slice(0, 16);
+
+/** Its taking in is undone by the person: what the agent proposed of it stays, and it decides no more. */
+export function reviewUndone(tree: Keyed, handover: string, result: string): void {
+  for (const n of keptNames(tree.root)) {
+    const r = reviewOf(tree, n);
+    if (!r?.written || r.handover !== handover || r.result !== result) continue;
+    const { written: _written, left: _left, code: _code, params: _params, ...rest } = r;
+    keepReview(tree, { ...rest, state: r.state === "written" ? "done" : r.state, auto: false });
+  }
+}
+
+/** While the agent decides a file, nobody else takes it in. */
+export function refuseDecided(tree: Keyed, sha: string): void {
+  const r = reviewAtWork(tree);
+  if (r?.auto && r.file === sha)
+    throw new StromError("the agent is deciding this result now", { code: "review.running", hint: "it ends by itself; to stop it: strom task accept <file.zip> --review-stop", params: { file: sha } });
+}

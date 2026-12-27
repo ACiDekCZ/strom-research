@@ -140,12 +140,22 @@ function at(tree: Tree, rev: string | undefined): (id: string) => AnyRecord | un
   };
 }
 
-/** What the taking in of an earlier result wrote, out of the history: `head` before it, the first commit that knows it after. */
-export function takenIn(tree: Tree, task: string, r: { id: string; head?: string }): TakenIn | undefined {
-  if (!r.head || !git.hasCommit(tree.root, r.head)) return undefined;
+/**
+ * What the taking in of an earlier result wrote, out of the history: `head` before it, the first commit that knows it after;
+ * then each time what waited of it was taken in (the entry of the result changes with nothing else). None: not saved there.
+ */
+export function takenIn(tree: Tree, task: string, r: { id: string; head?: string }): TakenIn[] {
+  if (!r.head || !git.hasCommit(tree.root, r.head)) return [];
   const file = `data/${RECORD_TYPES.task.dir}/${task}.json`;
   const revs = git.runGit(tree.root, ["log", "--reverse", "--format=%H", `${r.head}..HEAD`, "--", file]).stdout.split("\n").filter(Boolean);
   const texts = git.showAtRevs(tree.root, file, revs);
-  const i = texts.findIndex((t) => t !== undefined && (JSON.parse(t) as Task).handovers?.some((h) => h.results?.some((x) => x.id === r.id && !x.undone)));
-  return i < 0 ? undefined : { before: at(tree, r.head), after: at(tree, revs[i]) };
+  const out: TakenIn[] = [];
+  let was: string | undefined;
+  for (const [i, t] of texts.entries()) {
+    const entry = t === undefined ? undefined : (JSON.parse(t) as Task).handovers?.flatMap((h) => h.results ?? []).find((x) => x.id === r.id && !x.undone);
+    const now = entry && stringifyCanonical(entry);
+    if (now && now !== was) out.push({ before: at(tree, was === undefined ? r.head : `${revs[i]}^`), after: at(tree, revs[i]) });
+    was = now ?? was;
+  }
+  return out;
 }

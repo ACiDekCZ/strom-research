@@ -38,6 +38,7 @@ import type { WentOut } from "./taskbase.ts";
 import { askSame, backHere, changesHere, chosen, conflictsHere, factAgain, fieldWord, heldByCopy, saidWords, within, type AgentSaid, type Choice, type Chosen, type Desk } from "./taskdecide.ts";
 import { noteFiles } from "./taskfound.ts";
 import { factHere, numbered, recordHere, theirsIn, valueHere, wordsHere, type Taking } from "./tasknumbers.ts";
+import { heldBack, type Held, type HeldWhy } from "./taskhold.ts";
 import { hasWords, nowOf, planWork, skippable, tasksOf, textKey, workKey, type Path, type PlanEntry, type PlanItem, type PlanTask, type PlanWork, type TaskPlan } from "./taskplan.ts";
 import { RESULT_UNDO_OP } from "./taskchanges.ts";
 import type { TaskResultManifest } from "./taskresult.ts";
@@ -106,6 +107,8 @@ export interface Accepted {
   said?: ResultWritten;
   /** What of `left` nobody said anything of yet. */
   waits: number;
+  /** Of `waits` why each waits, by its key as the next reading has it: what the agent did not decide (core/taskhold.ts). */
+  held?: { key: string; why: HeldWhy }[];
   /** Of what an agent proposed: how much the person went by, how much they decided otherwise. */
   review?: { agent: number; human: number };
 }
@@ -180,7 +183,23 @@ function decisions(looked: TaskPlan, on: TaskPlan, said: Chosen): Chosen {
     const now = x ? (x.sort === "possible" ? x : on.items.find((y) => y.key === k || place(y) === place(x)))?.key : is.has(k) ? k : places.get(spot(was.get(k) ?? ({} as PlanEntry)));
     return now ? [[now, a] as const] : [];
   }));
-  return { ...said, yes: pick(said.yes), no: pick(said.no), ask: pick(said.ask), seen: pick(said.seen), skip, agent };
+  const at = (y: TaskPlan["facts"][number] | PlanEntry): string => ("field" in y ? spot(y) : JSON.stringify([y.id, y.fact.id]));
+  const hold = said.hold && new Map([...said.hold].flatMap(([k, why]): [string, HeldWhy][] => {
+    const x = items.get(k);
+    // (a pair whose new person became the one of here is no question any more, nor is that person a new one)
+    if (x) return on.items.filter((y) => y.key === k || (x.sort !== "possible" && place(y) === place(x))).map((y) => [y.key, why]);
+    if (looked.fresh.some((r) => r.id === k)) return [[k, why]];
+    const f = [...looked.facts, ...looked.added].find((y) => y.key === k);
+    const now = f && [...on.facts, ...on.added].find((y) => y.key === k || at(y) === at(f));
+    // written after all it must never be
+    if (!now) throw new UsageError(`${k} cannot wait once those people are one`, { hint: "the person decides this result", code: "task.accept-skip", params: { key: k } });
+    return [[now.key, why]];
+  }));
+  // what stands at the one here only since they are one person
+  const stood = new Set([...looked.facts, ...looked.added].map(at));
+  const joined = new Set(said.same.values());
+  const came = new Set([...on.facts, ...on.added].filter((y) => joined.has(y.id) && !stood.has(at(y))).map((y) => y.key));
+  return { ...said, ...(hold ? { hold } : {}), came, yes: pick(said.yes), no: pick(said.no), ask: pick(said.ask), seen: pick(said.seen), skip, agent };
 }
 
 /**
@@ -223,6 +242,10 @@ class Taker implements Desk {
   readonly skipped: { x: PlanEntry; key: string }[] = [];
   /** ResultDecided by the taking in itself: words that became a note, a file of notes. */
   readonly settled: string[] = [];
+  /** What nobody decided and what stands on it: of the plan no more, left for the person. */
+  private readonly held?: Held;
+  /** The plan with it. */
+  private readonly whole0: TaskPlan;
   ids: ReadonlyMap<string, string> = new Map();
   t!: Taking;
   /** The plan without the tasks said yes to. */
@@ -245,18 +268,27 @@ class Taker implements Desk {
   constructor(tree: Tree, h: HandedOver, r: TakenResult, whole: PlanWork, o: AcceptOptions, d: Chosen) {
     const single = skippable(whole.plan);
     this.out = [...d.skip].map((k) => single.get(k)!);
-    this.spoken = [...single.values()].filter((x) => d.agent.has(x.key) && !d.skip.has(x.key));
-    const stays = (x: { key: string }): boolean => !d.skip.has(x.key);
-    const w = d.skip.size ? { ...whole, plan: { ...whole.plan, facts: whole.plan.facts.filter(stays), added: whole.plan.added.filter(stays) } } : whole;
+    this.whole0 = whole.plan;
+    const contested = (x: PlanItem): boolean => x.sort === "user" || x.sort === "both";
+    const held = d.hold && heldBack(whole.plan, d.hold, [...d.yes, ...d.ask, ...[...d.seen].filter(contested)]);
+    if (held) {
+      this.held = held;
+      const free = (all: ReadonlySet<PlanItem>): Set<PlanItem> => new Set([...all].filter((x) => !held.items.has(x)));
+      d = { ...d, yes: free(d.yes), ask: free(d.ask), seen: free(d.seen) };
+    }
+    const stays = (x: { key: string }): boolean => !d.skip.has(x.key) && !held?.facts.has(x.key) && !held?.added.has(x.key);
+    const w = held || d.skip.size ? { ...whole, plan: { ...whole.plan, fresh: held ? whole.plan.fresh.filter((x) => !held.fresh.has(x.id)) : whole.plan.fresh, facts: whole.plan.facts.filter(stays), added: whole.plan.added.filter(stays) } } : whole;
     this.tree = tree;
     this.h = h;
     this.r = r;
     // a task said yes to is a new record like any other
     const tasks = w.plan.items.filter((x) => x.sort === "task" && d.yes.has(x)).map((x) => x.to as AnyRecord);
     this.w = tasks.length ? { ...w, plan: { ...w.plan, fresh: [...w.plan.fresh, ...tasks] } } : w;
-    this.plain = w.plan;
+    const own = (x: { key: string }): boolean => !d.came?.has(x.key);
+    this.plain = { ...w.plan, facts: w.plan.facts.filter(own), added: w.plan.added.filter(own) };
     this.o = o;
     this.d = d;
+    this.spoken = [...single.values()].filter((x) => d.agent.has(x.key) && stays(x));
   }
 
   take(): Accepted {
@@ -274,6 +306,7 @@ class Taker implements Desk {
     const ask = [...this.d.ask];
     for (const x of plan.items) if (!yes.has(x) && !against.includes(x) && !this.d.ask.has(x)) this.later(x);
     for (const x of no) this.refused.add(this.w.later(x, this.ids));
+    for (const k of this.heldKeys().keys()) this.left.add(k);
     for (const x of this.out) {
       const key = x.field === "events" ? w.laterFact({ key: x.key, id: x.id, fact: x.to as Event }, this.ids) : w.later(x, this.ids);
       this.skipped.push({ x, key });
@@ -327,7 +360,7 @@ class Taker implements Desk {
     });
     const accepted: Accepted = {
       plan, created: plan.fresh.map((r) => this.ids.get(r.id)!), facts: this.facts, filled: this.filled, changes, conflicts, noted, back, asked: ask.length, texts: files.map((f) => f.rel), images: 0, left: this.left.size, waits: this.waits().length,
-      ...(this.wrote ? { said: this.wrote } : {}), ...(this.d.review ? { review: this.d.review } : {}),
+      ...(this.wrote ? { said: this.wrote } : {}), ...(this.d.review ? { review: this.d.review } : {}), ...(this.d.hold ? { held: this.heldWhy() } : {}),
       ...(state ? { state } : {}), ...(plan.tasks ? { tasks: this.became } : {}),
     };
     // the same result again and nothing of it to write
@@ -415,6 +448,29 @@ class Taker implements Desk {
     return [...this.left].filter((k) => !no.has(k) && !this.leads.has(k) && !this.answered.has(k));
   }
 
+  /** What is held back out of the new, by the keys of the next reading. */
+  private heldKeys(): Map<string, HeldWhy> {
+    const { held, whole0: plan, w } = this;
+    if (!held) return new Map();
+    return new Map<string, HeldWhy>([
+      ...held.fresh,
+      ...plan.facts.flatMap((f): [string, HeldWhy][] => ((why) => (why ? [[w.laterFact(f, this.ids), why]] : []))(held.facts.get(f.key))),
+      ...plan.added.flatMap((x): [string, HeldWhy][] => ((why) => (why ? [[w.later(x, this.ids), why]] : []))(held.added.get(x.key))),
+    ]);
+  }
+
+  /** Why each thing that waits waits. */
+  private heldWhy(): NonNullable<Accepted["held"]> {
+    const why = this.heldKeys();
+    // a new person who waits for whether they are one of here waits for that alone
+    const asked = new Set(this.whole0.items.flatMap((x) => (x.sort === "possible" && (this.held!.items.has(x) || this.d.hold!.has(x.key)) ? [x.id] : [])));
+    for (const x of this.whole0.items) {
+      const is = this.held!.items.get(x) ?? this.d.hold!.get(x.key);
+      if (is) why.set(this.w.later(x, this.ids), is);
+    }
+    return this.waits().filter((key) => !asked.has(key)).map((key) => ({ key, why: why.get(key) ?? "unreviewed" }));
+  }
+
   /** What is remembered of this very result, taken in before. */
   private before(): Result | undefined {
     return takenResults(this.h.handover).find((x) => x.id === this.w.plan.result.id);
@@ -428,7 +484,7 @@ class Taker implements Desk {
       const [id, like, source] = [here(x.id), here((x as Partial<PlanItem>).like), here(x.cites?.[0]?.source)];
       return { key: this.skipped.find((y) => y.x === x)?.key ?? this.w.later(x, this.ids), choice, type: x.field === "events" ? (this.tree.get(x.id)?.type ?? x.type) : x.type, ...(id ? { id } : {}), ...(like ? { like } : {}), ...(x.kind ? { kind: x.kind } : {}), ...(x.field ? { field: x.field } : {}), ...(source ? { source } : {}), ...proposed(x.key) };
     };
-    const proposed = (key: string): Pick<ResultDecided, "agent"> => ((a) => (a ? { agent: { choice: a.choice, reason: a.reason, ...(a.source ? { source: a.source } : {}) } } : {}))(this.d.agent.get(key));
+    const proposed = (key: string): Pick<ResultDecided, "agent" | "by"> => ((a) => (a ? { ...(this.d.by ? { by: this.d.by } : {}), agent: { choice: a.choice, reason: a.reason, ...(a.source ? { source: a.source } : {}) } } : {}))(this.d.agent.get(key));
     if (this.d.said.unseen) return [];
     return [
       ...(this.d.said.take ? [...yes].map((x) => about(x, "take")) : []),
@@ -713,7 +769,7 @@ class Taker implements Desk {
     const said = plan.again ? "" : wordsHere(summary, this.t);
     return {
       id, type: "session", state: "closed", task: parts?.[0]!.id ?? task.id, strom: VERSION, started: this.at, ended: this.at,
-      from: { name: handover.to, handover: handover.id, seq: plan.result.seq, ...(this.wrote ? { written: this.wrote } : {}), ...(this.d.review ? { review: this.d.review } : {}), ...(parts ? { tasks: parts.map((t) => t.id) } : {}) },
+      from: { name: handover.to, handover: handover.id, seq: plan.result.seq, ...(this.wrote ? { written: this.wrote } : {}), ...(this.d.by ? { by: this.d.by } : {}), ...(this.d.review ? { review: this.d.review } : {}), ...(parts ? { tasks: parts.map((t) => t.id) } : {}) },
       ...(said ? { summary: cut(said, 2000) } : {}), notes: [], created: this.at, updated: this.at,
     };
   }

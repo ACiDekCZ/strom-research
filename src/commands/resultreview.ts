@@ -25,6 +25,7 @@ import { makeView } from "../core/views.ts";
 import { limitResets } from "../core/planlimit.ts";
 import { AGENTS } from "../core/which.ts";
 import { fileRefusal } from "../core/handin.ts";
+import { takenResults } from "../core/handover.ts";
 import { appPlan, isOffered, keySaid, movedError, planOfAside, resultAside, SaidToApp, type AppPlan } from "./acceptapp.ts";
 import { pool } from "./read.ts";
 import { readers } from "./readers.ts";
@@ -154,10 +155,14 @@ export function proposalsOf(tree: Tree, sha: string, read: PlanRead, said?: AppP
   return reviewSaid(own, judgedOf(tree, read, said), before);
 }
 
+/** How a kept key of what waits is known in the app: a new record is shown by its number there. */
+export const waitsSaid = (key: string): string => keySaid(/^[A-Z]\d+$/u.test(key) ? `new:${key}` : key);
+
 /** What a file put aside has to be looked at, for the bridge: it says itself how the look stands (core/resultreview.ts reviewSaid). */
-export function lookJudged(tree: Tree, known: KnownTree[], shared: string, sha: string): { handover: string; seq: number; items: Judged[] } {
+export function lookJudged(tree: Tree, known: KnownTree[], shared: string, sha: string): { handover: string; seq: number; items: Judged[]; waits: string[] } {
   const read = planOfAside(tree, resultAside(known, shared, sha));
-  return { handover: read.h.handover.id, seq: read.plan.result.seq, items: judgedOf(tree, read) };
+  const taken = takenResults(read.h.handover).find((x) => x.id === read.plan.result.id);
+  return { handover: read.h.handover.id, seq: read.plan.result.seq, items: judgedOf(tree, read), waits: (taken?.waits ?? []).map(waitsSaid) };
 }
 
 /** The look the person asked for in the Strom app, over the plan they saw: another one by now is said, nothing is looked at. */
@@ -253,6 +258,8 @@ export interface ReviewAsk extends PlanRead {
   auto?: boolean;
   /** It is at work: what it is of. Said once, before the first reader starts. */
   begin?: (r: ReviewKept) => void;
+  /** Once it is over, before how it ended is said (it is at work till then): what became of it (commands/resultauto.ts). */
+  decide?: (r: ReviewKept, ended: ReviewKept["state"]) => Partial<ReviewKept>;
 }
 
 /** The items asked for, by their keys: one that is not looked at is refused. */
@@ -283,19 +290,39 @@ export async function runReview(ctx: Context, tree: Tree, o: ReviewAsk): Promise
     const kept: ReviewKept = {
       file: o.sha, handover: o.h.handover.id, result: o.plan.result.id, seq: o.plan.result.seq, tasks: o.plan.tasks?.map((t) => t.id) ?? [o.plan.task], state: "running", auto: o.auto === true, base: o.plan.hash, agent: "",
       started: now, beat: now, pid: process.pid, keys, done: 0, total: keys.length, proposals: { ...was?.proposals }, unseen: Object.fromEntries(keys.map((k) => [k, "noAnswer" as Unseen])),
+      ...(o.decide || was?.automatic ? { automatic: true as const } : {}),
     };
     const before = reviewBefore(tree, o.sha, o.h.handover.id, o.plan.result.seq);
+    let turned = false;
     const end = (state: ReviewKept["state"], why?: Unseen, more: Pick<ReviewKept, "code" | "params"> = {}): ReviewSaid => {
       if (why) for (const k of Object.keys(kept.unseen)) kept.unseen[k] = why;
-      Object.assign(kept, { state, ended: Date.now(), ...more });
+      Object.assign(kept, more);
+      // (once: what failed after it is no other decision)
+      if (o.decide && turned) kept.state = kept.written ? "written" : state;
+      else if (o.decide) {
+        turned = true;
+        keepReview(tree, kept);
+        Object.assign(kept, o.decide(kept, state));
+        if (kept.state === "running") kept.state = state;
+      } else kept.state = state;
+      kept.ended = Date.now();
       keepReview(tree, kept);
       return reviewSaid(kept, judged, before);
     };
+    // everything it could be asked it said before
+    if (o.decide && !keys.length) {
+      kept.agent = was?.agent ?? "";
+      keepReview(tree, kept);
+      o.begin?.(kept);
+      return end("done");
+    }
     let r0;
     try {
       r0 = readers(ctx, tree, o.shared, "review", "1", {}, dir, { stem: `${o.sha.slice(0, 8)}-${now.toString(36)}` });
     } catch (e) {
-      end("failed", "failed", { code: "review.no-agent" });
+      const said = end("failed", "failed", { code: "review.no-agent" });
+      // (written without it all the same)
+      if (said.written) return said;
       throw e;
     }
     kept.agent = AGENTS.find((a) => a.id === r0.agent)?.name ?? r0.agent;

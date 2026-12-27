@@ -16,9 +16,9 @@ export const ok = async (r: Promise<Got>, status = 200): Promise<Said> => {
 export interface Seen { x: Judged; a: App; sha: string; plan: Said; at: string; start(more?: Said): Promise<Got>; now(): Promise<Said>; ended(): Promise<Said>; aside(): Promise<string> }
 
 /** The research with the result put aside at its bridge, its plan as the app has it. */
-export async function seen(t: TestContext, o: { agents?: string[]; ids?: string[]; env?: Record<string, string> } = {}): Promise<Seen> {
-  const x = await judged(t, o.agents, o.ids);
-  const a = await app({ made: x, env: { STROM_TEST_HANDOVER_QUICK: "60000", ...o.env } });
+export async function seen(t: TestContext, o: { agents?: string[]; ids?: string[]; own?: boolean; env?: Record<string, string> } = {}): Promise<Seen> {
+  const x = await judged(t, o.agents, o.ids, o.own);
+  const a = await app({ made: x, env: { STROM_TEST_HANDOVER_QUICK: "60000", STROM_TEST_REVIEW_QUEUED: "60000", ...o.env } });
   t.after(() => done(a));
   const aside = () => putAside(a, fs.readFileSync(x.file));
   const sha = await aside();

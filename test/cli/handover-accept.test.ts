@@ -39,8 +39,8 @@ test("a part of it: the change taken, the rest not, the new person said to be on
     assert.deepEqual((await a.get(`handover/results/${R}`)).json, { result: R, state: "none" });
     const { status, json } = await a.sealed("accept", said);
     assert.equal(status, 200, JSON.stringify(json));
-    // (Prokop is no new one any more, his birth is: a fact of the one here)
-    assert.deepEqual(json, { result: R, written: { new: plan.counts.new, changes: 1, conflicts: 1, scans: 1 }, left: 0, tasks: [{ id: "T0001", state: "done" }], undo: true, head: a.head() });
+    // (Prokop is no new one any more, and what he came with is added to the one here: neither is counted)
+    assert.deepEqual(json, { result: R, written: { new: plan.counts.new - 1, changes: 1, conflicts: 1, scans: 1 }, left: 0, tasks: [{ id: "T0001", state: "done" }], undo: true, head: a.head() });
     assert.equal(record(a, "P0002").events[0]!.date, "12 MAR 1821");
     assert.deepEqual(people(a).map((p) => p.id), ["P0021"]);
     assert.equal(record(a, "P0003").events.length, 2);

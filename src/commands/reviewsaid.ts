@@ -44,6 +44,9 @@ export function reviewLines(tree: Tree, plan: TaskPlan, lang: string, r: ReviewS
 function stateLines(lang: string, r: ReviewSaid): string[] {
   const n = { done: r.done, total: r.total };
   if (r.state === "idle") return [];
+  if (r.code === "result.moved") return [say(lang, "moved")];
+  if (r.code === "handover.decide-human") return [say(lang, "off")];
+  if (r.state === "written") return [];
   if (r.state === "failed") {
     const at = typeof r.params?.at === "string" && !Number.isNaN(Date.parse(r.params.at)) ? humanWhen(r.params.at, lang) : "";
     return [r.code === "review.limit" ? say(lang, at ? "limit.at" : "limit", { ...n, at }) : say(lang, r.code === "review.no-agent" ? "noagent" : "failed", n)];

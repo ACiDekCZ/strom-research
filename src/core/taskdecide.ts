@@ -16,6 +16,7 @@ import { phrase } from "./phrases.ts";
 import { create } from "./records.ts";
 import { factHere, valueHere, type Taking } from "./tasknumbers.ts";
 import type { ProposedChoice } from "./resultreview.ts";
+import type { HeldWhy } from "./taskhold.ts";
 import { DECISION, isUsers, skippable, type Path, type PlanEntry, type PlanItem, type PlanSort, type PlanWork, type TaskPlan } from "./taskplan.ts";
 import { isTheirs, type HandedOver } from "./taskresultin.ts";
 import type { Tree } from "./tree.ts";
@@ -44,6 +45,10 @@ export interface Choice {
   proposed?: ReadonlyMap<string, AgentSaid>;
   /** Nobody looked at the plan (the app, a result of the person's own computer): a conflict waits for them, unwritten. */
   unseen?: true;
+  /** Decided by the agent, as the person chose before (core/handoverdecide.ts): said with every decision of it. */
+  by?: "agent";
+  /** What nobody decided, by the keys of the plan (a new record by its number there): held back with all that stands on it (core/taskhold.ts), offered again. */
+  hold?: ReadonlyMap<string, HeldWhy>;
 }
 
 /** What an agent proposed of one item (core/resultreview.ts): its choice, why, and the source it leans on. */
@@ -72,15 +77,19 @@ export interface Chosen {
   /** The agent's proposals by the keys of the plan; and how many of them the person went by, how many they changed. */
   agent: ReadonlyMap<string, AgentSaid>;
   review?: { agent: number; human: number };
+  by?: "agent";
+  hold?: ReadonlyMap<string, HeldWhy>;
+  /** What a new person who is one of here came with, by the keys of the plan: added to that one, nothing new by itself. */
+  came?: ReadonlySet<string>;
 }
 
 /** What a yes writes; the rest is a conflict whatever is said, or a person (--same). */
-const TICKED: ReadonlySet<PlanSort> = new Set(["change", "gone", "back", "task"]);
+export const TICKED: ReadonlySet<PlanSort> = new Set(["change", "gone", "back", "task"]);
 /** Of one's own computer without a word: taken as work done here. */
 const OWN: ReadonlySet<PlanSort> = new Set(["change", "task"]);
 
 /** The numbers read against the plan: one that is none, or of another kind, refuses the whole of it. */
-export function chosen(plan: TaskPlan, { take, same, other, ask, unseen, skip, proposed }: Choice): Chosen {
+export function chosen(plan: TaskPlan, { take, same, other, ask, unseen, skip, proposed, by, hold }: Choice): Chosen {
   const refuse = (n: number, text: string, hint: string): never => {
     throw new UsageError(text, { hint, code: "task.accept-number", params: { n: String(n) } });
   };
@@ -99,7 +108,7 @@ export function chosen(plan: TaskPlan, { take, same, other, ask, unseen, skip, p
   const yes = new Set<PlanItem>();
   const no = new Set<PlanItem>();
   for (const x of plan.items) {
-    if (!TICKED.has(x.sort)) continue;
+    if (!TICKED.has(x.sort) || hold?.has(x.key)) continue;
     if (take === undefined ? plan.audience === "own" && OWN.has(x.sort) : take === "all" || numbers?.has(x)) yes.add(x);
     else if (take !== undefined) no.add(x);
   }
@@ -112,13 +121,13 @@ export function chosen(plan: TaskPlan, { take, same, other, ask, unseen, skip, p
   for (const k of skip ?? []) if (!single.has(k)) throw new UsageError(`${k} is no single new detail of this result: only a fact or a value can be left out, never a source, a person or what something else stands on`, { hint: "the keys: the same command without --yes", code: "task.accept-skip", params: { key: k } });
   const out = new Set(skip ?? []);
   const agent = proposed ?? new Map<string, AgentSaid>();
-  const pair = (x: PlanItem): boolean => x.sort === "possible" && !no.has(x) && !(same ?? []).includes(x.n);
+  const pair = (x: PlanItem): boolean => x.sort === "possible" && !no.has(x) && !hold?.has(x.key) && !(same ?? []).includes(x.n);
   return {
     yes, no, same: pairs,
     ask: new Set(plan.audience === "own" || ask ? plan.items.filter(pair) : []),
     seen: new Set(unseen ? plan.items.filter((x) => x.sort !== "user" && x.sort !== "both") : plan.items),
     said: { take: take !== undefined, ask: ask === true, unseen: unseen === true },
-    skip: out, agent, ...(agent.size ? { review: tally(plan, agent, { yes, no, same: new Set(same ?? []), skip: out }) } : {}),
+    skip: out, agent, ...(by ? { by } : {}), ...(hold ? { hold } : {}), ...(agent.size ? { review: tally(plan, hold ? new Map([...agent].filter(([k]) => !hold.has(k))) : agent, { yes, no, same: new Set(same ?? []), skip: out }) } : {}),
   };
 }
 

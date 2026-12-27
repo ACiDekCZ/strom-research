@@ -23,7 +23,7 @@ import { twoPeople } from "./quality.ts";
 import { userReading } from "./readers.ts";
 import { sameFamily } from "./surnames.ts";
 import { hasCommit } from "./git.ts";
-import { takenIn, wentOut, type TakenIn } from "./taskbase.ts";
+import { takenIn, wentOut } from "./taskbase.ts";
 import { knownHere } from "./taskknown.ts";
 import { sha256 } from "./taskpack.ts";
 import type { TaskResultManifest } from "./taskresult.ts";
@@ -544,9 +544,10 @@ export function planWork(tree: Tree, h: HandedOver, m: TaskResultManifest, r: Ta
   // two packages opened on two computers number what they found alike: only what this very one brought before is known
   const mine = accepted.filter((x) => x.id === m.result.id || x.seq < m.result.seq);
   const ids = new Map(mine.flatMap((x) => Object.entries(x.ids ?? {})));
-  const took = mine.map((x) => takenIn(tree, task.id, x)).filter((x): x is TakenIn => !!x);
+  const each = mine.map((x) => takenIn(tree, task.id, x));
+  const took = each.flat();
   // written whole and never saved: an ended strom (core/taskaccept.ts finishAccept)
-  if (took.length < mine.length && mine.some((x) => x.head && hasCommit(tree.root, x.head) && !takenIn(tree, task.id, x)))
+  if (mine.some((x, i) => !each[i]!.length && x.head && hasCommit(tree.root, x.head)))
     throw new StromError(`the taking in of a result of ${task.id} ended before it was saved in the history`, { hint: "to bring it to its end: the same command with --yes", code: "task.accept-cut", params: { task: task.id } });
   const settled = new Set(mine.flatMap((x) => x.conflicts ?? []));
   const left = new Set(mine.flatMap((x) => x.left ?? []));
