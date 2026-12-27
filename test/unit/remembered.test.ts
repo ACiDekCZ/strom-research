@@ -26,6 +26,7 @@ const OTHERS = new Set([
   "src/core/git.ts settingsSeen", // a file's content
   "src/core/givennames.ts GROUP_OF", // a given name, of a fixed table
   "src/core/knownterms.ts downloads", // a host
+  "src/core/metrics.ts domains", // a host
   "src/core/nameforms.ts folded", // a text
   "src/core/net.ts foregroundMarks", // removed as the process ends
   "src/core/phrases.ts catalogs", // a language
