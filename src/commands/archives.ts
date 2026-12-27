@@ -55,6 +55,7 @@ import {
   settlePending,
   revokeWay,
   knownTerms,
+  closedToWay,
   setFloor,
   strictest,
   takenOverWaiting,
@@ -397,7 +398,7 @@ export function paceFor(ctx: Context, host: string, c?: Connector): Pace {
  */
 function waysHere(ctx: Context, c: Connector, a: ArchiveLevel, way: "slow" | "browser"): Way[] {
   const tree = ctx.hasTree() ? ctx.tree() : undefined;
-  return waysOffered(c, claudeHere(ctx, tree?.config), way, !!a.browserOnly && a.browserOnly.by !== "check");
+  return waysOffered(c, claudeHere(ctx, tree?.config), way, !!a.browserOnly && a.browserOnly.by !== "check").filter((w) => !closedToWay(a, w));
 }
 
 /**
@@ -674,7 +675,7 @@ export async function gateArchive(
       const session = sessionHere(ctx);
       const task = session?.task;
       // the ways the question offers: the same as the menu's and the bridge's (whoever does the research when it is answered)
-      for (const a of missing) askLater(ctx.env, a, { connector: c.name, way, choices: waysOffered(c, true, way, !!a.browserOnly), window: got.window, ...(tree ? { tree: tree.config.id } : {}), ...(task ? { task } : {}) });
+      for (const a of missing) askLater(ctx.env, a, { connector: c.name, way, choices: waysOffered(c, true, way, !!a.browserOnly).filter((w) => !closedToWay(a, w)), window: got.window, ...(tree ? { tree: tree.config.id } : {}), ...(task ? { task } : {}) });
       // the session's task waits for the decision when the session ends unfinished — beside the research, not in its
       // data (a failed command takes back what it wrote)
       if (tree && session?.task && !tree.dryRun) noteSessionWait(tree.root, session.id, session.task, missing.map((a) => ({ host: a.host, ...(a.title ? { title: a.title } : {}) })));
@@ -815,7 +816,8 @@ register({
     "decided nothing, the first the archive and its connector allow: slowly (one image at least 10 s apart, at most 120\n" +
     "an hour, or the person's own pace: strom allow host <host> --pace/--per-hour, strom config set archive.pace),\n" +
     "through the browser of an agent that has one, or by hand — by hand at once where the archive wants its own consent\n" +
-    "first or refuses AI tools by name. The default is no permission of the person's and is never said as one; for every\n" +
+    "first or refuses AI tools by name, or keeps every tool off: no milder way is given there (one the person gave\n" +
+    "before stays). The default is no permission of the person's and is never said as one; for every\n" +
     "archive: strom config set archive.way auto|ask|manual (ask: the person decides each first; stricter by anyone,\n" +
     "milder only by the person). The person's decision comes first: it is for the connector's own hosts on this computer,\n" +
     "every tree; they give and take it back (their terminal, a window when an agent asks, exit 4 with none). --level makes an archive stricter — anybody, an agent too; milder only the\n" +
@@ -857,10 +859,12 @@ register({
       const refused = autos.flatMap(([h]) => (refusedNow(ctx, h) ? [[h, refusedNow(ctx, h)!] as const] : []));
       const defaults = autos.filter(([h]) => !refused.some(([r]) => r === h));
       const mode = archivesMode(ctx.env);
+      // by hand for a reason of the archive's own: no milder way is given there, none named
+      const shut = new Set(defaults.length ? all.flatMap((c) => levelsOf(ctx, c, true).flatMap((a) => (a.closedBy ? [a.host] : []))) : []);
       return {
         text: lines(
           `archives nobody decided for (archive.way ${mode}): ${{ auto: "strom's default way", ask: "the person is asked first", manual: "by hand" }[mode]}`,
-          ...defaults.map(([h, d]) => `${h}: strom's default, not the person's decision — ${WAY_TEXT[d.way]}${d.why === "default" ? "" : ` (${autoReason(d.why)})`}; only the person decides otherwise: strom allow archive ${h} --way slow|browser|manual`),
+          ...defaults.map(([h, d]) => `${h}: strom's default, not the person's decision — ${WAY_TEXT[d.way]}${d.why === "default" ? "" : ` (${autoReason(d.why)})`}${shut.has(h) ? "" : `; only the person decides otherwise: strom allow archive ${h} --way slow|browser|manual`}`),
           ...refused.map(([h, x]) => `${h}: ${refusedSaid(x)}; only the person decides otherwise: strom allow archive ${h} --way manual`),
           rows.length ? table(rows.map(([h, r]) => [h, r.way ? WAY_TEXT[r.way] : "no permission", r.floor ? `level ≥ ${r.floor}${r.floorBy ? ` (${r.floorBy}${r.floorAt ? ` ${r.floorAt.slice(0, 10)}` : ""})` : ""}` : "", Object.keys(r.seen ?? {}).join(", ")])) : "no archive decided yet",
           ...floors.map((n) => `${n.host}: strom keeps ${n.floor} since ${n.at?.slice(0, 10) ?? "?"} (${floorSource(n)}) — strom's list of its terms (checked ${n.checked ?? "?"}): ${n.list}${n.browserOnly ? ", only through a person's browser" : ""}; ${n.holds.length ? `still held by ${n.holds.map(holdText).join(", ")}` : n.ask ? `the person decides (What waits): strom allow archive ${n.host} --level ${n.list} (as its terms) or --keep` : `milder only by the person: strom allow archive ${n.host} --level ${n.list}`}`),
@@ -899,7 +903,7 @@ register({
     const named = connectors.length === 1 ? connectors[0] : connectors.find((c) => c.name === target);
     const title = (named ?? connectors[0])?.manifest.title ?? bare?.title ?? hosts[0]!;
     if (bare && opts.accept)
-      throw new UsageError(`${title} has no connector here: only its way and its level are the person's to decide (--way browser|manual, --revoke, --level)`, { hint: `strom allow archive ${hosts[0]} --way browser` });
+      throw new UsageError(`${title} has no connector here: only its way and its level are the person's to decide (--way ${closedToWay(bare, "browser") ? "" : "browser|"}manual, --revoke, --level)`, { hint: `strom allow archive ${hosts[0]} --way ${closedToWay(bare, "browser") ? "manual" : "browser"}` });
     // the floors strom keeps stricter than strom's list of the archive's terms, whose question waits for the person
     const floors = (): FloorNote[] => floorNotes(ctx.env, { ...(ctx.hasTree() ? { tree: ctx.tree() } : {}), ...(shared(ctx) ? { shared: shared(ctx)! } : {}) }).filter((n) => n.ask && hosts.includes(n.host));
     if (opts.keep) {
@@ -976,12 +980,25 @@ register({
         data: { hosts, way: null, unset: archivesMode(ctx.env), woken: woken.map((r) => ({ tree: r.name, path: r.root, woken: r.woken, inbox: r.inbox, kept: r.kept })) },
       };
     }
-    if (!way) throw new UsageError("what to decide: --way slow|browser|manual, --revoke, --level <level> or --accept", { hint: `strom allow archive ${target} --way slow` });
     // the levels: a permission does nothing where the terms give no images (manual, forbidden) — that is a level to lift
     const levels = bare ? [bare] : connectors.flatMap((c) => levelsOf(ctx, c, true).filter((a) => hosts.includes(a.host)));
+    // the hosts of a site given that the research names, too: each with a level of its own
+    const beside = bare ? hosts.filter((h) => h !== bare.host).map((h) => archiveLevel(ctx.env, { url: `https://${h}/`, ...(ctx.hasTree() ? { tree: ctx.tree() } : {}), ...(netHere(ctx) ? { net: netHere(ctx)! } : {}), readOnly: true })) : [];
+    if (!way) {
+      const hand = [...levels, ...beside].some((a) => a.closedBy);
+      throw new UsageError(`what to decide: --way ${hand ? "manual" : "slow|browser|manual"}, --revoke, --level <level> or --accept`, { hint: `strom allow archive ${target} --way ${hand ? "manual" : "slow"}` });
+    }
     const closed = levels.find((a) => a.level === "manual" || a.level === "forbidden");
     if (closed && way !== "manual")
       throw new UsageError(`${closed.title ?? closed.host} is ${levelText(closed)} — a permission does not open it`, { hint: closed.refused ? `only the person lifts the refusal: strom allow host ${closed.refused.host} --unblock` : `only the person lifts its level: strom allow archive ${target} --level restricted` });
+    // by hand for a reason of the archive's own (strom's list, its robots.txt that names AI tools or keeps every tool
+    // off): no permission opens it either — a way the person gave before stays as it is, no other milder one is given
+    const kept = [...levels, ...beside].find((a) => closedToWay(a, way));
+    if (kept)
+      throw new UsageError(`${kept.title ?? kept.host} (${kept.host}): its images only by a person's hand (${closedToWay(kept, way)}) — neither slowly through strom nor through a browser, a permission does not open it`, {
+        hint: `the user saves the images by hand: strom task wait T… --images B…:<from-to> --on "<the book, its link, which images>"`,
+        code: "archive.by-hand",
+      });
     // (a check strom only met: "slowly" is the person's word to try straight there again)
     const viaBrowser = levels.find((a) => a.browserOnly && a.browserOnly.by !== "check");
     if (viaBrowser && way === "slow")

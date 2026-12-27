@@ -18,6 +18,7 @@ import { waitingFor } from "../../src/core/waiting.ts";
 import { agentBrowser, sessionBrowser } from "../../src/core/connector.ts";
 import { browserInNext, browserNext } from "../../src/core/browsernext.ts";
 import { bookBrowserArchive, treeBrowserArchives } from "../../src/core/browserhelp.ts";
+import { grantWay } from "../../src/core/terms.ts";
 
 const unix = { ...opts, skip: opts.skip || !hasGit || process.platform === "win32" };
 const HOST = "127.0.0.1";
@@ -291,8 +292,11 @@ test("N2 an archive by hand for a reason of its own: no way through a browser of
     const menu = await w.run([], { tty: true, answers: ["3", "1", "0", "0", "0"], env: { STROM_AGENT: "claude" } });
     assert.match(menu.out, /Lhota N 1784–1820/);
     assert.doesNotMatch(menu.out, /„přes prohlížeč“ pro Archiv Lhota/u);
-    // the person may still say otherwise, and then it is the browser's
-    await w.ok(["allow", "archive", "consent.example.org", "--way", "browser"], { tty: true });
+    // no milder way is given there any more (spec 206); one the person gave before holds, and then it is the browser's
+    const shut = await w.run(["allow", "archive", "consent.example.org", "--way", "browser"], { tty: true });
+    assert.equal(shut.code, 2, shut.out + shut.err);
+    assert.deepEqual(archives(), ["shut.example.org"]);
+    assert.ok(grantWay(w.env, ["consent.example.org"], "browser", { by: "terminal" }));
     assert.deepEqual(archives().sort(), ["consent.example.org", "shut.example.org"]);
     // by hand the person's own word, though it allows more: as before
     await w.ok(["allow", "archive", "shut.example.org", "--way", "manual"], { tty: true });
@@ -342,8 +346,8 @@ test("N2 archive.way ask: an archive by hand for a reason of its own is not aske
     assert.doesNotMatch(r.err, BROWSER_WAY);
     assert.deepEqual([pending(w), items(w), hits], [[], [], []]);
     assert.doesNotMatch((await w.ok(["brief", "T1"], agent)).out, /until they decide|--way browser/);
-    // the person's own word holds
-    await w.ok(["allow", "archive", HOST, "--way", "slow"], { tty: true });
+    // the person's own word from before holds
+    assert.ok(grantWay(w.env, [HOST], "slow", { by: "terminal" }));
     assert.equal((await w.run(fetchB1, agent)).err.includes("by hand by default"), false);
   } finally {
     await listed.close();

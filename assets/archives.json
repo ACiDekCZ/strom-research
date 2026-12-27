@@ -1,5 +1,5 @@
 {
-  "about": "Known terms of archives, shipped with strom: a host (with its subdomains) and the level its published terms give automated access — allowed < restricted (unknown: the terms not found, as restricted) < manual < forbidden. A level here is a confirmed one: a connector's allowed needs no person's word, a connector taken over no confirmation; the strictest of all that is known still holds (a connector, the tree's archive, robots.txt, a refusal stricter than this keeps it stricter). browserOnly: only a person's browser goes there. pace: the site's Crawl-delay, a floor (only ever slower). disallow: paths no automated request takes. scope: what the level covers. quoteFrom robots: the quote is the site's robots.txt (its address in terms), not its terms of use; quoteFrom reply: the quote is the archive's written reply to strom's author on the day replied — never public terms nor an address (terms, when given, is a public page of its own), and it never opens automated use. replied alone: the day of the archive's written reply the entry follows, its quote still its public terms at terms. automatedUse: the terms quoted expressly allow automated use (open data, any use, an interface for programs) — a Disallow of the site's robots.txt alone then yields, carefully (one request after another, at least its Crawl-delay, strom's User-Agent, its limits as ever); never a robots.txt that names AI agents, never the paths of disallow here. Only public terms, quoted word for word from the address given, on the day checked (or an archive's reply, quoteFrom reply, word for word); a release adds an archive. wholeBook {how, says, from}: what a person may download of a book by hand, for strom's offer to speed up the tasks of a book (spec 105) — offered (the archive offers the whole book: a ZIP, a button), allowed (its terms or reply let the whole book be downloaded), selected (only selected images, never a whole book nor a substantial part), never (nothing to offer); says quoted word for word from its terms (from terms), its terms page (termsPage) or its reply (reply, on the day replied); zip: the whole book comes as one ZIP file, login: only to a person logged in (an account) — each only where says says so (spec 105 K6.1); none: only the images the tasks need. byDefault {way: manual, why, says}: nothing of it taken by default, its images by the person's hand until the person decides otherwise for it — consent (its terms want the archive's own consent before any use), ai (it names AI tools it does not let in); says: the words it rests on, as quoted in the entry (a consent only to publish is none). screenOnly: paths of the site whose viewer strom media save does not know — the agent's browser only reads its images from the screen, none saved (taken off once media save knows it). imageFileTimes: the image number in the name of a file as the portal names it (.jp2) is the image × this — counted back when a folder of the inbox is taken. imagePage: the page of one image in the portal's viewer after its book's address, {name} where the file name of the image goes as the book's page lists them (strom recordset pages: a book's list of images noted from its page in the agent's browser, each image's page from it); imagePaths: the paths of the site (a prefix) where imagePage holds, none: the whole site (MZA: /actapublica/ — its /aron/ names images otherwise). imageAt: the page of image n after its book's address alone, no list — the path of the book's page with {id} where the book stands and {n} where the image's number does, the part from the last /, ?, # or & before {n} in a book's address or not (\"/d/{id}/{n}\"; \"/labsa/pdf/{id}#page={n}\": a PDF's page) — only where the viewer counts the images as the sources do and its address is the image's lasting link. filePages: paths of the site whose address is the page of one file of its own, no book (a source linking it links its image already). downloadPaths: paths of the site whose address is the download of an image's file (the whole scan as a file, the viewer's download button), no page a person opens — the image's page in the viewer goes before it where strom knows it (a book's list of images). census {years, area, nameIndex, search, how, says, checked}: the census records the host holds (spec 106) — the years online, the area they cover, a name index (true or false), how a household is found (place, street, house, name), the way for strom (agent: the agent itself; slow: one record at a time; by-hand: the person saves the sheet, mostly a screenshot; link: a link and a task for the person) — never milder than the entry's level; says quoted word for word from its terms or its pages; checked: the day the census part was read. censusDays: the reference day of each census by country (ISO 3166 code) and year, where it is known — data, not the method's.",
+  "about": "Known terms of archives, shipped with strom: a host (with its subdomains) and the level its published terms give automated access — allowed < restricted (unknown: the terms not found, as restricted) < manual < forbidden. A level here is a confirmed one: a connector's allowed needs no person's word, a connector taken over no confirmation; the strictest of all that is known still holds (a connector, the tree's archive, robots.txt, a refusal stricter than this keeps it stricter). browserOnly: only a person's browser goes there. pace: the site's Crawl-delay, a floor (only ever slower). disallow: paths no automated request takes. scope: what the level covers. quoteFrom robots: the quote is the site's robots.txt (its address in terms), not its terms of use; quoteFrom reply: the quote is the archive's written reply to strom's author on the day replied — never public terms nor an address (terms, when given, is a public page of its own), and it never opens automated use. replied alone: the day of the archive's written reply the entry follows, its quote still its public terms at terms. automatedUse: the terms quoted expressly allow automated use (open data, any use, an interface for programs) — a Disallow of the site's robots.txt alone then yields, carefully (one request after another, at least its Crawl-delay, strom's User-Agent, its limits as ever); never a robots.txt that names AI agents, never the paths of disallow here. Only public terms, quoted word for word from the address given, on the day checked (or an archive's reply, quoteFrom reply, word for word); a release adds an archive. wholeBook {how, says, from}: what a person may download of a book by hand, for strom's offer to speed up the tasks of a book (spec 105) — offered (the archive offers the whole book: a ZIP, a button), allowed (its terms or reply let the whole book be downloaded), selected (only selected images, never a whole book nor a substantial part), never (nothing to offer); says quoted word for word from its terms (from terms), its terms page (termsPage) or its reply (reply, on the day replied); zip: the whole book comes as one ZIP file, login: only to a person logged in (an account) — each only where says says so (spec 105 K6.1); none: only the images the tasks need. byDefault {way: manual, why, says}: nothing of it taken by default, its images by the person's hand until the person decides otherwise for it — consent (its terms want the archive's own consent before any use), ai (it names AI tools it does not let in); says: the words it rests on, as quoted in the entry (a consent only to publish is none). archive: the archive the host belongs to, a key that never changes between releases (lower-case letters, digits, hyphens) — hosts with the same key are one archive to the person, only where their level and their quote are the same (an image server of imagesFrom belongs to the archive whose viewer shows it); none: the host is an archive of its own. refuses {all, ai, slow, humanCheck, selectedOnly}: what the archive's main quote (the words of byDefault says where the default way stands on them, else quote) refuses — all: every automated tool, or any use without its consent; ai: AI tools, their names word for word from the quote ([]: AI tools in general, none named); slow: one image after another slowly too; humanCheck: the site checks whether a person is there; selectedOnly: only selected images, never the whole — only with a quote word for word, none: what it says word for word was not read. more [{kind, quote, checked, url}]: a second thing the archive said (letter: its written reply, on the day checked; robots; terms), word for word, at most two. screenOnly: paths of the site whose viewer strom media save does not know — the agent's browser only reads its images from the screen, none saved (taken off once media save knows it). imageFileTimes: the image number in the name of a file as the portal names it (.jp2) is the image × this — counted back when a folder of the inbox is taken. imagePage: the page of one image in the portal's viewer after its book's address, {name} where the file name of the image goes as the book's page lists them (strom recordset pages: a book's list of images noted from its page in the agent's browser, each image's page from it); imagePaths: the paths of the site (a prefix) where imagePage holds, none: the whole site (MZA: /actapublica/ — its /aron/ names images otherwise). imageAt: the page of image n after its book's address alone, no list — the path of the book's page with {id} where the book stands and {n} where the image's number does, the part from the last /, ?, # or & before {n} in a book's address or not (\"/d/{id}/{n}\"; \"/labsa/pdf/{id}#page={n}\": a PDF's page) — only where the viewer counts the images as the sources do and its address is the image's lasting link. filePages: paths of the site whose address is the page of one file of its own, no book (a source linking it links its image already). downloadPaths: paths of the site whose address is the download of an image's file (the whole scan as a file, the viewer's download button), no page a person opens — the image's page in the viewer goes before it where strom knows it (a book's list of images). census {years, area, nameIndex, search, how, says, checked}: the census records the host holds (spec 106) — the years online, the area they cover, a name index (true or false), how a household is found (place, street, house, name), the way for strom (agent: the agent itself; slow: one record at a time; by-hand: the person saves the sheet, mostly a screenshot; link: a link and a task for the person) — never milder than the entry's level; says quoted word for word from its terms or its pages; checked: the day the census part was read. censusDays: the reference day of each census by country (ISO 3166 code) and year, where it is known — data, not the method's.",
   "archives": [
     {
       "host": "mza.cz",
@@ -51,12 +51,15 @@
     {
       "host": "ebadatelna.soapraha.cz",
       "name": "Státní oblastní archiv v Praze (eBadatelna)",
+      "archive": "soa-praha",
       "level": "manual",
-      "quote": "Pokud si ručně stáhnete snímek do svého PC, není důvod omezovat u takto staženého snímku použití AI agenta.",
-      "quoteFrom": "reply",
-      "replied": "2026-11-12",
+      "refuses": { "ai": ["ClaudeBot", "GPTBot", "Amazonbot"] },
+      "quote": "User-agent: rodokmen / Disallow: / … User-agent: ClaudeBot / Disallow: / … User-agent: GPTBot / Disallow: / … User-agent: Amazonbot / Disallow: / … User-agent: * / Disallow: /d/ / Disallow: /a/",
+      "quoteFrom": "robots",
+      "terms": "https://ebadatelna.soapraha.cz/robots.txt",
+      "more": [{ "kind": "letter", "quote": "Pokud si ručně stáhnete snímek do svého PC, není důvod omezovat u takto staženého snímku použití AI agenta.", "checked": "2026-11-12" }],
       "robots": "User-agent: rodokmen · Disallow: / · User-agent: ClaudeBot · Disallow: / · User-agent: GPTBot · Disallow: / · User-agent: Amazonbot · Disallow: / · User-agent: * · Disallow: /d/ · Disallow: /a/ (since 2 November 2026; https://ebadatelna.soapraha.cz/robots.txt)",
-      "checked": "2026-11-27",
+      "checked": "2026-12-27",
       "browserOnly": true,
       "termsPage": "https://soapraha.gov.cz/castokladenedotazy/",
       "termsPageSays": "Prohlížení digitálních studijních kopií je umožněno všem bez nutnosti registrace. Registrovaní uživatelé však mají navíc možnost stahování celých archiválií v ZIP balíčcích",
@@ -77,7 +80,9 @@
     {
       "host": "digi.ceskearchivy.cz",
       "name": "Státní oblastní archiv v Třeboni (DigiArchiv)",
+      "archive": "soa-trebon",
       "level": "manual",
+      "refuses": { "all": true },
       "terms": "https://digi.ceskearchivy.cz/Uvod",
       "quote": "Snímky jsou poskytnuty pouze za účelem on-line prohlížení v DigiArchivu SOA v Třeboni, jejich kopírování, distribuování, prodávání, využití v jiných projektech a na jiných stránkách je zakázáno.",
       "replied": "2026-11-05",
@@ -175,7 +180,9 @@
     {
       "host": "katalog.ahmp.cz",
       "name": "Archiv hlavního města Prahy (Praga Publica)",
+      "archive": "ahmp",
       "level": "manual",
+      "refuses": { "all": true, "ai": [], "slow": true, "humanCheck": true },
       "quote": "Pokud badatel jednotlivý snímek sám otevře a uloží a následně jej zpracuje prostřednictvím nástroje běžícího na jeho vlastním počítači, nejde o automatizovaný přístup nástroje k Archivnímu katalogu. Takový způsob využití snímků proto z hlediska provozu Archivního katalogu nepředstavuje problém. … Archivní katalog není určen k automatizovanému získávání obsahu pomocí aplikací, skriptů, crawlerů, botů ani AI nástrojů, a to ani v případě, že by jednotlivé požadavky byly prováděny postupně a v pomalém tempu.",
       "quoteFrom": "reply",
       "replied": "2026-12-07",
@@ -200,7 +207,9 @@
     {
       "host": "content.landesarchiv-berlin.de",
       "name": "Landesarchiv Berlin (Standesamtsabfrage)",
+      "archive": "la-berlin",
       "level": "restricted",
+      "refuses": { "all": true },
       "byDefault": { "way": "manual", "why": "consent", "says": "Eine Verwendung, Vervielfältigung oder Verbreitung bedarf der Zustimmung des Landesarchivs Berlin." },
       "terms": "https://landesarchiv-berlin.de/impressum",
       "termsPage": "https://content.landesarchiv-berlin.de/labsa/show/help.php",
@@ -214,7 +223,9 @@
     {
       "host": "www.landesarchiv-berlin.de",
       "name": "Landesarchiv Berlin",
+      "archive": "la-berlin",
       "level": "restricted",
+      "refuses": { "all": true },
       "byDefault": { "way": "manual", "why": "consent", "says": "Eine Verwendung, Vervielfältigung oder Verbreitung bedarf der Zustimmung des Landesarchivs Berlin." },
       "terms": "https://landesarchiv-berlin.de/impressum",
       "quote": "Die Webseite des Landesarchivs Berlin ist urheberrechtlich geschützt. Eine Verwendung, Vervielfältigung oder Verbreitung bedarf der Zustimmung des Landesarchivs Berlin.",
@@ -224,7 +235,9 @@
     {
       "host": "digi.soalitomerice.cz",
       "name": "Státní oblastní archiv v Litoměřicích (Digitální badatelna)",
+      "archive": "soa-litomerice",
       "level": "manual",
+      "refuses": { "all": true, "humanCheck": true },
       "quoteFrom": "robots",
       "browserOnly": true,
       "terms": "https://digi.soalitomerice.cz/robots.txt",
@@ -248,7 +261,9 @@
     {
       "host": "images.soalitomerice.cz",
       "name": "Státní oblastní archiv v Litoměřicích (image server)",
+      "archive": "soa-litomerice",
       "level": "restricted",
+      "refuses": { "all": true, "humanCheck": true },
       "quoteFrom": "robots",
       "browserOnly": true,
       "terms": "https://images.soalitomerice.cz/robots.txt",
@@ -315,7 +330,9 @@
     {
       "host": "digi.archives.cz",
       "name": "Zemský archiv v Opavě (Digitální badatelna)",
+      "archive": "za-opava",
       "level": "manual",
+      "refuses": { "all": true, "humanCheck": true },
       "quoteFrom": "robots",
       "browserOnly": true,
       "terms": "https://digi.archives.cz/robots.txt",
@@ -332,7 +349,9 @@
     {
       "host": "digi2.archives.cz",
       "name": "Zemský archiv v Opavě (Digitální badatelna)",
+      "archive": "za-opava",
       "level": "manual",
+      "refuses": { "all": true, "humanCheck": true },
       "quoteFrom": "robots",
       "browserOnly": true,
       "terms": "https://digi2.archives.cz/robots.txt",
@@ -349,7 +368,9 @@
     {
       "host": "images.archives.cz",
       "name": "Zemský archiv v Opavě (image server)",
+      "archive": "za-opava",
       "level": "restricted",
+      "refuses": { "all": true, "humanCheck": true },
       "quoteFrom": "robots",
       "browserOnly": true,
       "terms": "https://images.archives.cz/robots.txt",
@@ -593,7 +614,9 @@
     {
       "host": "metrikai.lt",
       "name": "Metrikai (Lietuvos valstybės istorijos archyvas)",
+      "archive": "metrikai",
       "level": "restricted",
+      "refuses": { "ai": ["ClaudeBot", "Claude-SearchBot", "Claude-User", "anthropic-ai", "GPTBot"] },
       "byDefault": { "way": "manual", "why": "ai", "says": "# AI botai - draudziama (2026-10-21) / User-agent: ClaudeBot" },
       "quoteFrom": "robots",
       "browserOnly": true,
@@ -869,7 +892,9 @@
     {
       "host": "www.ceskearchivy.cz",
       "name": "Státní oblastní archiv v Třeboni (website)",
+      "archive": "soa-trebon",
       "level": "manual",
+      "refuses": { "all": true },
       "terms": "https://digi.ceskearchivy.cz/Uvod",
       "quote": "Snímky jsou poskytnuty pouze za účelem on-line prohlížení v DigiArchivu SOA v Třeboni, jejich kopírování, distribuování, prodávání, využití v jiných projektech a na jiných stránkách je zakázáno.",
       "replied": "2026-11-05",
@@ -921,7 +946,9 @@
     {
       "host": "digi.ahmp.cz",
       "name": "Archiv hlavního města Prahy (Archivní katalog, since 25 August 2026)",
+      "archive": "ahmp",
       "level": "manual",
+      "refuses": { "all": true, "ai": [], "slow": true, "humanCheck": true },
       "quote": "Pokud badatel jednotlivý snímek sám otevře a uloží a následně jej zpracuje prostřednictvím nástroje běžícího na jeho vlastním počítači, nejde o automatizovaný přístup nástroje k Archivnímu katalogu. Takový způsob využití snímků proto z hlediska provozu Archivního katalogu nepředstavuje problém. … Archivní katalog není určen k automatizovanému získávání obsahu pomocí aplikací, skriptů, crawlerů, botů ani AI nástrojů, a to ani v případě, že by jednotlivé požadavky byly prováděny postupně a v pomalém tempu.",
       "quoteFrom": "reply",
       "replied": "2026-12-07",
@@ -997,7 +1024,9 @@
     {
       "host": "digi.nacr.cz",
       "name": "Národní archiv (policejní přihlášky)",
+      "archive": "nacr-digi",
       "level": "restricted",
+      "refuses": { "all": true },
       "quoteFrom": "robots",
       "browserOnly": true,
       "terms": "https://digi.nacr.cz/robots.txt",
@@ -1038,10 +1067,11 @@
     {
       "host": "archivnimapy.cuzk.cz",
       "name": "ČÚZK – Archiv ÚAZK (archivní mapy)",
+      "archive": "cuzk-mapy",
       "level": "restricted",
       "quoteFrom": "robots",
       "browserOnly": true,
-      "robots": "the host redirects (302) to ags.cuzk.gov.cz/archiv/ (its /robots.txt too)",
+      "robots": "the host redirects (302) to ags.cuzk.gov.cz/archiv/; its /robots.txt too, answered there 404 (2026-12-27)",
       "disallow": [
         "/"
       ],
@@ -1083,7 +1113,9 @@
     {
       "host": "lagis.hessen.de",
       "name": "LAGIS Hessen (Landesgeschichtliches Informationssystem)",
+      "archive": "lagis",
       "level": "restricted",
+      "refuses": { "ai": ["GrokBot", "xAI-Grok", "Grok-DeepSearch", "meta-externalagent", "Amazonbot", "ImagesiftBot"] },
       "byDefault": { "way": "manual", "why": "ai", "says": "User-agent: GrokBot, xAI-Grok, Grok-DeepSearch, meta-externalagent, Amazonbot, ImagesiftBot … · Disallow: /" },
       "browserOnly": true,
       "terms": "https://www.lagis-hessen.de/de/index/legal",
@@ -1095,7 +1127,9 @@
     {
       "host": "www.lagis-hessen.de",
       "name": "LAGIS Hessen (former address)",
+      "archive": "lagis",
       "level": "restricted",
+      "refuses": { "ai": ["GrokBot", "xAI-Grok", "Grok-DeepSearch", "meta-externalagent", "Amazonbot", "ImagesiftBot"] },
       "byDefault": { "way": "manual", "why": "ai", "says": "User-agent: GrokBot, xAI-Grok, Grok-DeepSearch, meta-externalagent, Amazonbot, ImagesiftBot … · Disallow: /" },
       "browserOnly": true,
       "terms": "https://www.lagis-hessen.de/de/index/legal",
@@ -1149,7 +1183,9 @@
     {
       "host": "gov.genealogy.net",
       "name": "GOV – Geschichtliches Orts-Verzeichnis (CompGen)",
+      "archive": "gov-genealogy",
       "level": "restricted",
+      "refuses": { "ai": ["GPTBot"] },
       "byDefault": { "way": "manual", "why": "ai", "says": "User-agent: GPTBot · Disallow: /" },
       "browserOnly": true,
       "terms": "https://www.compgen.de/impressum/",
@@ -1182,7 +1218,9 @@
     {
       "host": "online-ofb.de",
       "name": "Online-Ortsfamilienbücher (CompGen)",
+      "archive": "online-ofb",
       "level": "restricted",
+      "refuses": { "ai": ["GPTBot"] },
       "byDefault": { "way": "manual", "why": "ai", "says": "User-agent: GPTBot · Disallow: /" },
       "browserOnly": true,
       "terms": "https://www.compgen.de/impressum/",
@@ -1194,12 +1232,13 @@
     {
       "host": "wiki.genealogy.net",
       "name": "GenWiki (CompGen)",
+      "archive": "wiki-genealogy",
       "level": "restricted",
       "byDefault": { "way": "manual", "why": "ai", "says": "set up against AI companies' crawlers" },
       "browserOnly": true,
       "terms": "https://www.compgen.de/impressum/",
       "quote": "Downloads und Kopien dieser Seite sind nur für den privaten, nicht kommerziellen Gebrauch gestattet.",
-      "robots": "/robots.txt redirects (301) to the wiki page Robots.txt, behind the browser check like every page (2026-12-18)",
+      "robots": "/robots.txt redirects (301) to the wiki page Robots.txt, behind the browser check like every page (2026-12-18, again 2026-12-27)",
       "scope": "behind a browser check (Anubis, \"Making sure you're not a bot!\", set up against AI companies' crawlers): no automated request, the agent's web tools neither — a person looks it up in their own browser; private, non-commercial use",
       "checked": "2026-12-18"
     },
@@ -1216,6 +1255,7 @@
     {
       "host": "ancestry.com",
       "name": "Ancestry",
+      "archive": "ancestry",
       "level": "unknown",
       "browserOnly": true,
       "robots": "403 — Cloudflare \"Access denied … Browser Validation\" even for robots.txt (2026-11-04)",
@@ -1226,6 +1266,7 @@
     {
       "host": "ancestry.de",
       "name": "Ancestry (Germany)",
+      "archive": "ancestry",
       "level": "unknown",
       "browserOnly": true,
       "robots": "403 — Cloudflare \"Access denied … Browser Validation\" even for robots.txt (2026-11-04)",
@@ -1236,7 +1277,9 @@
     {
       "host": "myheritage.com",
       "name": "MyHeritage",
+      "archive": "myheritage",
       "level": "manual",
+      "refuses": { "ai": ["Anthropic-ai", "ChatGPT-User", "ClaudeBot", "GPTBot"] },
       "quoteFrom": "robots",
       "browserOnly": true,
       "terms": "https://www.myheritage.com/robots.txt",
@@ -1274,7 +1317,9 @@
     {
       "host": "www.landesarchiv-bw.de",
       "name": "Landesarchiv Baden-Württemberg",
+      "archive": "la-bw",
       "level": "restricted",
+      "refuses": { "all": true },
       "byDefault": { "way": "manual", "why": "consent", "says": "Eine Weiterverwendung der Inhalte der Homepage des Landesarchivs https://www.landesarchiv-bw.de bedarf stets einer Genehmigung" },
       "terms": "https://www.landesarchiv-bw.de/de/recherche/rechtsgrundlagen---nutzungsbedingungen/auf-einen-blick/46047",
       "quote": "Eine Weiterverwendung der Inhalte der Homepage des Landesarchivs https://www.landesarchiv-bw.de bedarf stets einer Genehmigung (siehe Impressum ).",
@@ -1285,7 +1330,9 @@
     {
       "host": "www.la-bw.de",
       "name": "Landesarchiv Baden-Württemberg",
+      "archive": "la-bw",
       "level": "restricted",
+      "refuses": { "all": true },
       "byDefault": { "way": "manual", "why": "consent", "says": "Eine Weiterverwendung der Inhalte der Homepage des Landesarchivs https://www.landesarchiv-bw.de bedarf stets einer Genehmigung" },
       "terms": "https://www.landesarchiv-bw.de/de/recherche/rechtsgrundlagen---nutzungsbedingungen/auf-einen-blick/46047",
       "quote": "Eine Weiterverwendung der Inhalte der Homepage des Landesarchivs https://www.landesarchiv-bw.de bedarf stets einer Genehmigung (siehe Impressum ).",
@@ -1366,7 +1413,9 @@
     {
       "host": "dfg-viewer.de",
       "name": "DFG-Viewer",
+      "archive": "dfg-viewer",
       "level": "manual",
+      "refuses": { "ai": ["ClaudeBot", "GPTBot"] },
       "quoteFrom": "robots",
       "browserOnly": true,
       "terms": "https://dfg-viewer.de/robots.txt",
@@ -1417,7 +1466,9 @@
     {
       "host": "landesarchiv-berlin.de",
       "name": "Landesarchiv Berlin",
+      "archive": "la-berlin",
       "level": "restricted",
+      "refuses": { "all": true },
       "byDefault": { "way": "manual", "why": "consent", "says": "Eine Verwendung, Vervielfältigung oder Verbreitung bedarf der Zustimmung des Landesarchivs Berlin." },
       "terms": "https://landesarchiv-berlin.de/impressum",
       "termsPage": "https://content.landesarchiv-berlin.de/labsa/show/help.php",

@@ -633,6 +633,14 @@ export function ownHandSaid(a: Pick<ArchiveLevel, "level" | "handOnly">): string
   return a.level === "manual" ? "its terms keep it for a person's hand" : a.handOnly ? autoReason(a.handOnly) : undefined;
 }
 
+/**
+ * Why no milder way than by hand may be given to an archive (ArchiveLevel.closedBy): strom allow archive --way
+ * slow|browser is refused there, as at a level by hand only. A decision the person made before stays and works on.
+ */
+export function closedToWay(a: Pick<ArchiveLevel, "closedBy" | "permission">, way: Way): string | undefined {
+  return a.closedBy && way !== "manual" && way !== a.permission ? autoReason(a.closedBy) : undefined;
+}
+
 /** The way an archive's images go: the person's decision, else strom's default. */
 export function wayOf(a: Pick<ArchiveLevel, "permission" | "auto">): Way | undefined {
   return a.permission ?? a.auto?.way;
@@ -654,6 +662,12 @@ export interface ArchiveLevel {
    * browser missing here, nor the person's "by hand" where the archive allows more.
    */
   handOnly?: AutoWhy;
+  /**
+   * The archive itself keeps its images for a person's hand — its written consent wanted, AI tools kept off by name,
+   * every tool kept off —, whatever the person decided before: no milder way is given any more (closedToWay). Never
+   * for the person's own account (account): there they still choose the browser.
+   */
+  closedBy?: "consent" | "ai" | "closed";
   /**
    * The level rests on terms nobody has read yet: a connector that found none (or one the person has not confirmed),
    * and the floor strom kept of that same reading — restricted as a floor, still not terms that restrict.
@@ -876,7 +890,9 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
   // the person's permission: from settings verified as theirs; their "by hand" from every place (stricter is anybody's)
   const permission: Way | undefined = rec.way === "manual" || other.way === "manual" ? "manual" : trust.verified ? rec.way : undefined;
   const auto = permission || refused || rank(level) !== rank("restricted") ? undefined : autoWay(env, input, { host, browserOnly: !!browserOnly, shut: !!shut || shutBeside(store, c, host), namesAi: !!net?.robotsAi });
-  const handOnly = refused || rank(level) !== rank("restricted") || (permission && permission !== "manual") ? undefined : ownHand(env, input, { host, browserOnly: !!browserOnly, shut: !!shut || shutBeside(store, c, host), namesAi: !!net?.robotsAi });
+  const own = refused || rank(level) !== rank("restricted") ? undefined : ownHand(env, input, { host, browserOnly: !!browserOnly, shut: !!shut || shutBeside(store, c, host), namesAi: !!net?.robotsAi });
+  const handOnly = permission && permission !== "manual" ? undefined : own;
+  const closedBy = own === "consent" || own === "ai" || own === "closed" ? own : undefined;
   const by = [...new Set(from.filter((f) => rank(f.level) === rank(level) && (rank(level) > 0 || f.level === "allowed")).map((f) => f.by))];
   // the floor kept of this connector's own reading (not one it read restricted once), of no other place
   const floorOfIt = !!c && rec.floorBy === "strom" && rec.floorConnector === c.name && rec.seen?.[c.name]?.level !== "restricted" && !other.floor;
@@ -915,6 +931,7 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
     ...(permission ? { permission } : {}),
     ...(auto ? { auto } : {}),
     ...(handOnly ? { handOnly } : {}),
+    ...(closedBy ? { closedBy } : {}),
     ...(!trust.verified ? { unverified: trust.why ?? "the settings are not verified as the person's" } : {}),
     // through a record set the archive is not the site's: never named by it (K051)
     title: known?.name ?? (t && !t.recordset ? t.repo.name : undefined) ?? c?.manifest.title ?? host,

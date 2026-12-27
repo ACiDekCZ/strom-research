@@ -24,7 +24,7 @@ import { acquireLock } from "./lock.ts";
 import { readJsonIfExists, writeJson } from "./json.ts";
 import { VERSION } from "./tree.ts";
 import { fetchH2, type H2Init } from "./http2.ts";
-import { knownDisallow, knownOpen, knownPaceMs, loopbackGuard } from "./knownterms.ts";
+import { keptByHand, knownDisallow, knownOpen, knownPaceMs, loopbackGuard } from "./knownterms.ts";
 import dns from "node:dns";
 import { isIP } from "node:net";
 
@@ -1300,7 +1300,7 @@ export async function politeRequest(url: string, opts: NetOptions, redirects = 0
           v.all
             ? `${host}/robots.txt keeps automated tools off the whole site ("${v.line}") — strom asked it nothing: no direct request, only a person's browser`
             : `${host}/robots.txt keeps automated tools off ${target} ("${v.line}") — strom did not ask it`,
-          v.all ? "by hand, or through the person's own browser with their permission (a connector with browser pages)" : `by hand, or the person's decision: strom allow archive ${host} --way slow`,
+          v.all ? "by hand, or through the person's own browser with their permission (a connector with browser pages)" : keptByHand(host) ? "by hand" : `by hand, or the person's decision: strom allow archive ${host} --way slow`,
           undefined,
           { robots: { line: v.line!, path: target, all: !!v.all } },
         );

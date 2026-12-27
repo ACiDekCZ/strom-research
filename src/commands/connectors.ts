@@ -113,7 +113,7 @@ import type { FetchedImage } from "../core/connector.ts";
 import { now } from "../core/tree.ts";
 import { FetchMeter, metricsDir, msPerImage, recordFetch, requestsPerImage, webDomain } from "../core/metrics.ts";
 import { siteConnector } from "../core/web.ts";
-import { allows, autoReason, browserPace, humanPace, ownHandSaid, forgetConnector, grantWay, keyHost, latchedPace, liftRefusal, loadArchives, noteShut, pendingQuestions, questionHosts, termsFor, termsOpen, troubleOver, wayOf, type ArchiveLevel, type Shut } from "../core/terms.ts";
+import { allows, autoReason, browserPace, closedToWay, humanPace, ownHandSaid, forgetConnector, grantWay, keyHost, latchedPace, liftRefusal, loadArchives, noteShut, pendingQuestions, questionHosts, termsFor, termsOpen, troubleOver, wayOf, type ArchiveLevel, type Shut } from "../core/terms.ts";
 import { onHost, permissionQuestions, setHosts, stillAsked, waitsOnHost, wakeSettledAll } from "../core/archivewait.ts";
 import { waysOffered } from "../core/archiveasks.ts";
 import { browserMissing } from "../core/archivetrouble.ts";
@@ -1068,8 +1068,8 @@ register(
           hint: via === "browser" ? `its connector.json has no route "browser" (with "locate" in can) — whoever keeps it can add them: the contract, ${path.join(path.dirname(c.dir), "README.md")}` : `it needs the browser (a login the browser holds): strom connector use ${c.name} --via browser`,
         });
       const levels = via === "browser" ? levelsOf(ctx, c, true) : [];
-      if (via === "browser" && (byHandOnly(c) || levels.some((a) => a.level === "manual" || a.level === "forbidden" || a.permission === "manual")))
-        throw new UsageError(`${c.manifest.title} does not allow automated download (${byHandOnly(c) ? "its terms, as the connector read them" : levels.filter((a) => a.level === "manual" || a.level === "forbidden" || a.permission === "manual").map((a) => (a.permission === "manual" && a.level !== "manual" ? "the user chose: images by hand" : levelText(a))).join("; ")}) — through the browser neither`, {
+      if (via === "browser" && (byHandOnly(c) || levels.some((a) => a.level === "manual" || a.level === "forbidden" || a.permission === "manual" || closedToWay(a, "browser"))))
+        throw new UsageError(`${c.manifest.title} does not allow automated download (${byHandOnly(c) ? "its terms, as the connector read them" : levels.filter((a) => a.level === "manual" || a.level === "forbidden" || a.permission === "manual" || closedToWay(a, "browser")).map((a) => (a.permission === "manual" && a.level !== "manual" ? "the user chose: images by hand" : (closedToWay(a, "browser") ?? levelText(a)))).join("; ")}) — through the browser neither`, {
           hint: 'the user saves the images by hand: strom task wait T… --images B…:<from-to> --on "<the book, its link, which images>"',
         });
       // an archive whose terms restrict automation, or one behind a bot check: through the browser is the person's to allow
@@ -2327,8 +2327,10 @@ function planPages(ctx: Context, c: Connector, want: PageRequest, resume: Resume
       asked: "menu",
       level: levelText(blocked),
       title: blocked.title ?? blocked.host,
-      ways: waysOffered(c, true, "browser", !!blocked.browserOnly),
-      hint: `every page of ${blocked.host} goes through the user's browser — the user allows it: strom allow archive ${blocked.host} --way browser; meanwhile another source`,
+      ways: waysOffered(c, true, "browser", !!blocked.browserOnly).filter((w) => !closedToWay(blocked, w)),
+      hint: closedToWay(blocked, "browser")
+        ? `every page of ${blocked.host} goes through the user's browser, and its images are only for a person's hand (${closedToWay(blocked, "browser")}): the user finds the book there and saves the images by hand — strom task wait T… --images B…:<from-to> --on "<the book, its link, which images>"; meanwhile another source`
+        : `every page of ${blocked.host} goes through the user's browser — the user allows it: strom allow archive ${blocked.host} --way browser; meanwhile another source`,
     });
   const u = new URL(want.url);
   const pace = paceAt(ctx, u.hostname, c);

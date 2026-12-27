@@ -14,7 +14,7 @@ import { humanDay } from "./human.ts";
 import { Tree } from "../core/tree.ts";
 import { isArchive } from "../core/mode.ts";
 import { bareHost, listConnectors, routeOf, routesOf, type Connector } from "../core/connector.ts";
-import { archivesMode, claimOf, loadArchives, pendingQuestions, questionHosts, rank, type ArchiveLevel, type AutoWay, type Claim, type PendingQuestion, type Way } from "../core/terms.ts";
+import { archivesMode, claimOf, closedToWay, loadArchives, pendingQuestions, questionHosts, rank, type ArchiveLevel, type AutoWay, type Claim, type PendingQuestion, type Way } from "../core/terms.ts";
 import { connectorFor, levelWords, tasksStanding, tasksWaitingOn, termsText, troubleText, troubleWhat, waysOffered, wokenLines } from "../core/archiveasks.ts";
 import { wakeForArchive } from "../core/archivewait.ts";
 import { archivesOverview, bareArchive, capWords, levelsOf, paceFor } from "../commands/archives.ts";
@@ -103,7 +103,9 @@ export async function decideArchive(ctx: Context, run: Run, lang: string, root: 
     out(`    ${t("ui.archive.pace.service", { pace: paceWords(lang, archivesOverview(ctx).find((r) => r.host === host && r.connector === c?.name)?.pace ?? slow), host })}`);
   } else out(`    ${t("ui.archive.pace.line", { pace: paceWords(lang, slow), host })}`);
   // no downloader: its images through the agent's browser (Claude Code here) or by hand — never slowly through strom
-  const ways: Way[] = allowed ? ["manual"] : c ? waysOffered(c, claudeHere(ctx, tree?.config), q?.way, a?.browserOnly ? a.browserOnly.by !== "check" : !!q?.browserOnly) : [...(claudeHere(ctx, tree?.config) ? (["browser"] as const) : []), "manual"];
+  // one that keeps its images for a person's hand itself: no milder way than the person's own from before
+  const offered: Way[] = allowed ? ["manual"] : c ? waysOffered(c, claudeHere(ctx, tree?.config), q?.way, a?.browserOnly ? a.browserOnly.by !== "check" : !!q?.browserOnly) : [...(claudeHere(ctx, tree?.config) ? (["browser"] as const) : []), "manual"];
+  const ways = a ? offered.filter((w) => !closedToWay(a, w)) : offered;
   const now = a?.permission;
   // nobody decided: strom's default way holds now — said as that, never as a decision to be forgotten
   if (a?.auto && !allowed) out(`    ${t("ui.archive.default.line", { state: defaultWords(t, a.auto) })}`);
