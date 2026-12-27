@@ -230,6 +230,8 @@ export interface BrowserPlan {
    * that ended (or lapsed), or of none (planned outside a session, by a strom before), is anyone's.
    */
   session?: string;
+  /** The print of its script (core/signedsave.ts scriptPrint): how the hook of a browser driven by code knows strom's own. */
+  script?: string;
 }
 
 /**
@@ -935,7 +937,7 @@ export interface SaveRecord {
   part?: Region;
   /** Given at an archive by hand whose images the person's consent opens (core/signed.ts): good only while that holds. */
   consent?: true;
-  /** With `consent`: the print of its script (core/signedsave.ts scriptPrint) — the one script that runs there. */
+  /** The print of its script (core/signedsave.ts scriptPrint): how the hook knows strom's own; with `consent` the one script that runs there. */
   script?: string;
 }
 

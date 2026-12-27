@@ -11,7 +11,7 @@ import crypto from "node:crypto";
 import type { Env } from "./paths.ts";
 import type { RecordSet, Task } from "./model.ts";
 import { now, type Tree } from "./tree.ts";
-import { loadSaves, storeSaves, type SaveRecord } from "./browser.ts";
+import { loadPlans, loadSaves, storeSaves, type SaveRecord } from "./browser.ts";
 import { levelAt } from "./archivetrouble.ts";
 import { signedImages } from "./browserhelp.ts";
 import { Settings } from "./config.ts";
@@ -41,9 +41,18 @@ export function scriptPrint(script: string): string {
   return crypto.createHash("sha256").update(bare(script)).digest("hex");
 }
 
-/** The prints of the scripts strom gave for a task's images still to come. */
+/** The prints of the scripts strom gave under the consent for a task's images still to come. */
 function given(root: string, task: string | undefined): Set<string> {
   return new Set(loadSaves(root).filter((r) => r.consent && r.taken === undefined && (!task || r.task === task) && typeof r.script === "string").map((r) => r.script!));
+}
+
+/**
+ * The prints of every script strom gave for the agent's browser and still waits for: the images of its tasks, at any
+ * archive (strom media save), and a connector's plans through the browser (strom fetch).
+ */
+function everGiven(root: string): Set<string> {
+  const saves = loadSaves(root).filter((r) => r.taken === undefined);
+  return new Set([...saves, ...loadPlans(root)].map((r) => r.script).filter((s): s is string => typeof s === "string"));
 }
 
 /** Code around strom's script (Codex): what is left of it without a script strom gave; undefined: none of them in it. */
@@ -57,10 +66,13 @@ function around(code: string, prints: Set<string>): string | undefined {
   return undefined;
 }
 
-/** Code without the script strom gave for an image under the consent: the addresses in that one are where it already is. */
+/**
+ * Code without the script strom gave (the same text, line breaks aside; one changed by a character stays): the
+ * addresses in that one are of the page it runs on, or of images strom itself paces — never pages the code opens.
+ */
 export function withoutGiven(root: string, code: string): string {
   try {
-    return around(code, given(root, undefined)) ?? code;
+    return around(code, everGiven(root)) ?? code;
   } catch {
     return code;
   }

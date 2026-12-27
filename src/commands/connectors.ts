@@ -118,6 +118,7 @@ import { onHost, permissionQuestions, setHosts, stillAsked, waitsOnHost, wakeSet
 import { waysOffered } from "../core/archiveasks.ts";
 import { browserMissing } from "../core/archivetrouble.ts";
 import { agentBrowserAdvice } from "../core/browserhelp.ts";
+import { scriptPrint } from "../core/signedsave.ts";
 import { noBrowserHere, sessionWithoutBrowser } from "../core/browsernext.ts";
 import { archivesOverview, browserOnlyRefusal, checkEnvironment, gateArchive, levelsOf, levelText, NeedsPermissionError, permissionText, robotsPermits, refusedNow, refusedSaid, sayDefaultWay, sayTurned, syncTrees, taskHere, tellTrouble, verdictKeeper, wakeAfterDecision } from "./archives.ts";
 import { currentSession, lifeOf, othersAtWork } from "../core/session.ts";
@@ -2351,8 +2352,8 @@ function planPages(ctx: Context, c: Connector, want: PageRequest, resume: Resume
   const now = Date.now();
   const book = "request" in resume && typeof resume.request.book === "string" ? resume.request.book : "";
   const plan: BrowserPlan = { id: `${c.name}-${now}-p`, connector: c.name, book, pages: [page], resume, open, origin: u.origin, host: u.hostname, gap: pace.minIntervalMs, created: now, until: now + PLAN_TTL_MS, items: [], ...(by.me ? { session: by.me } : {}) };
-  savePlan(tree.root, plan);
   const script = pageScript(plan);
+  savePlan(tree.root, { ...plan, script: scriptPrint(script) });
   const take = `strom fetch ${c.name} --take --result "<the line it returned>"`;
   return {
     text: lines(
@@ -3748,10 +3749,10 @@ async function planBrowser(ctx: Context, c: Connector, request: Extract<Connecto
     if (left.length) savePlan(tree.root, { ...old, items: left });
     else removePlan(tree.root, old.id);
   }
-  savePlan(tree.root, plan);
   // browser.tileWait: the viewer's tiles waited for while they come, the script run again while it answers strom-wait
   const tileWait = viewer ? ctx.settings.tileWaitMs() : undefined;
   const script = viewer ? viewerScript(plan, tileWait ? { tileWaitMs: tileWait } : {}) : planScript(plan);
+  savePlan(tree.root, { ...plan, script: scriptPrint(script) });
   const rest = asked.filter((n) => !items.some((i) => i.n === n));
   const secs = Math.max(1, Math.round((items.at(-1)!.at - now) / 1000));
   const take = `strom fetch ${c.name} --take --result "<the line it returned>"`;
