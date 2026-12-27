@@ -24,7 +24,7 @@ import type { KnownTree, Tree } from "./tree.ts";
 export const HAND_IN = "handover-in";
 export const FILE_SHA = /^[0-9a-f]{64}$/;
 /** The package's own limit is of what is in it; the ZIP around it is a little larger. */
-export const HAND_IN_MAX = TASK_PACK_LIMITS.total + 16 * 1024 * 1024;
+export const handInMax = (): number => TASK_PACK_LIMITS.total + 16 * 1024 * 1024;
 const KEEP_MS = 24 * 3_600_000;
 
 export const handInFile = (shared: string, sha: string): string => path.join(shared, HAND_IN, `${sha}.zip`);
@@ -80,9 +80,9 @@ export function putFile(req: http.IncomingMessage, shared: string, sha: string, 
   const refuse = (s: PutSaid) => (req.resume(), say(s));
   const there = putAside(shared, sha);
   if (there) return refuse({ status: 200, bytes: fs.statSync(there).size });
-  const over: PutSaid = { status: 400, code: "handover.over", why: `the file is larger than a package may be (${HAND_IN_MAX} bytes)`, params: { max: HAND_IN_MAX } };
+  const over: PutSaid = { status: 400, code: "handover.over", why: `the file is larger than a package may be (${handInMax()} bytes)`, params: { max: handInMax() } };
   const length = Number(req.headers["content-length"] ?? NaN);
-  if (length > HAND_IN_MAX) return refuse(over);
+  if (length > handInMax()) return refuse(over);
   const dir = path.join(shared, HAND_IN);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const free = freeBytes(dir);
@@ -102,7 +102,7 @@ export function putFile(req: http.IncomingMessage, shared: string, sha: string, 
   req.on("data", (c: Buffer) => {
     if (ended) return;
     size += c.length;
-    if (size > HAND_IN_MAX) {
+    if (size > handInMax()) {
       drop();
       return refuse(over);
     }

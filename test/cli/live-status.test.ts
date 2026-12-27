@@ -137,9 +137,9 @@ test("/status?parts=1 leaves out the parts that weigh, says their revs; GET /sta
     const full = await json(`${info.url}/status`);
     assert.ok(full.features.includes("status.parts"));
     const lite = await json(`${info.url}/status?poll=1&parts=1`);
-    for (const f of ["waiting", "queue", "queueMore", "queueCounts", "offLine", "researches"]) assert.equal(lite[f], undefined, f);
+    for (const f of ["waiting", "queue", "queueMore", "queueCounts", "offLine", "researches", "handover"]) assert.equal(lite[f], undefined, f);
     assert.equal(lite.head, full.head);
-    assert.deepEqual(Object.keys(lite.parts).sort(), ["archives", "books", "offLine", "queue", "researches", "waiting"]);
+    assert.deepEqual(Object.keys(lite.parts).sort(), ["archives", "books", "handover", "offLine", "queue", "researches", "waiting"]);
     for (const rev of Object.values(lite.parts)) assert.match(rev as string, /^[0-9a-f]{16}$/u);
     // each part as the whole /status carries it, with the rev the light one said
     const waiting = await json(`${info.url}/status/waiting`);
@@ -148,6 +148,9 @@ test("/status?parts=1 leaves out the parts that weigh, says their revs; GET /sta
     const queue = await json(`${info.url}/status/queue`);
     assert.equal(queue.rev, lite.parts.queue);
     assert.deepEqual([queue.queue, queue.queueMore, queue.queueCounts], [full.queue, full.queueMore, full.queueCounts]);
+    const hands = await json(`${info.url}/status/handover`);
+    assert.equal(hands.rev, lite.parts.handover);
+    assert.deepEqual(hands.handover, full.handover);
     const none = await get(`${info.url}/status/nothing`);
     assert.equal(none.code, 404);
     assert.equal(JSON.parse(none.body).code, "status.part");
