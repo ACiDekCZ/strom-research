@@ -1351,8 +1351,12 @@
 //                          task.none | handover.none, 409 handover.archive (nobody researches here), 503 research.busy
 //   /handover/texts?task=T0002&to=person|computer  each text that goes, as it goes: {texts: [{key, id, kind, on, text, read,
 //                          drop?, marks?}]}. POST /handover/texts-read {task, keys, to?} → {unread} (.strom/handover)
-//   /handover/jobs/<job>  a file being made: {id, kind, tasks, state, phase, done?, total?, cancel?, file?, handover?, whatOut?,
-//                          code?, params?}. POST …/cancel → the same; 409 handover.too-late once it is being saved
+//   /handover/return/preview[?tasks=T0002]  in the research of a task somebody sent: what its result would hold (core/
+//                          returnapp.ts): {n, prev?, task, to, for, can, nothing, bytes, state, counts, sincePrev?, examples
+//                          [{kind, id, title}], living, stays [{id, why, host?}], unused, summary, done, left}; can: false —
+//                          {…, code: task.return-…, params?}. 404 handover.none (no such research, another task)
+//   /handover/jobs/<job>  what is being made: {id, kind: hand|return|open, tasks, state, phase, done?, total?, cancel?, file?,
+//                          handover?, whatOut?, result?, research? {id, name, already}, code?, params?}. POST …/cancel → the same; 409 handover.too-late once it is being saved
 //   PUT <token>/handover/files/<sha256>  a task or a result put aside (handover-in/ beside the shared images, a day):
 //                          the ZIP as it is, X-Strom-Name → 201 {file, bytes}, there already 200; 400 handover.broken (not
 //                          whole) | handover.over, 507 disk.full. GET the same → what is in it, checked whole: {file, kind:
@@ -1361,6 +1365,9 @@
 //   POST <token>/device/x  sealed by the app paired here (core/live-here.ts), device/handover/<act>: hand, again → 202 {job}
 //                          (409 handover.moved {preview} | handover.busy {job} | task.hand-living, 413 handover.too-big, 403
 //                          handover.locked), take-back, hand-again, snooze → {task, head, undo?, until?}, reveal → {shown}.
+//                          open {file: <sha256>}: that task a research of its own, by whichever research's bridge → 202
+//                          {job}; return {tasks: [{id, done, left?}], state?} → 202 {job} (409 handover.nothing |
+//                          handover.moved {preview} | task.return-session, 413 handover.too-big); reveal {result} its file.
 //                          Each with an `ask`: the same one again is answered, not done. Plainly, POST /handover/<act>: 403
 //                          handover.person {pair}
 //   GET <token>/archives  the archives and the way the agent's images go there (spec 206 K1.1, core/archivesview.ts): {rev,
@@ -1519,7 +1526,7 @@ import { Worker } from "node:worker_threads";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { configDir, userHome, type Env } from "./paths.ts";
 import { noteTestProcess } from "./testnote.ts";
-import { newerTree, now, SEAL_FOREIGN, sealedHere, Tree, TREE_FILE, VERSION, type Op } from "./tree.ts";
+import { knownTreesIn, newerTree, now, SEAL_FOREIGN, sealedHere, Tree, TREE_FILE, VERSION, type Op } from "./tree.ts";
 import { readTree } from "./readtree.ts";
 import { keepReads, readJsonIfExists } from "./json.ts";
 import { changeLines, type ChangeKind } from "./changelog.ts";
@@ -5951,6 +5958,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     track,
     head: headHere,
     shared: () => new Settings(env, {}).shared()!.value,
+    known: () => {
+      const settings = new Settings(env, {});
+      return knownTreesIn(settings.trees()?.value, settings.config.extraTrees ?? []);
+    },
     busy: () => {
       const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
       return writing || adopting || personWriting || heldByOther(holder) ? { holding: holdingKind(holder) } : undefined;

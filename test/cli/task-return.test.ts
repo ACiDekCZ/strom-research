@@ -17,6 +17,7 @@ import { validateRecord } from "../../src/core/validate.ts";
 import { readEntry, readZip } from "../../src/core/zip.ts";
 import { FORMAT_1, changed, hash, partsOf, type Parts } from "./task-open.helpers.ts";
 import { AT, event, person, search, sha, source, task, world, type Raw } from "./task-cut.helpers.ts";
+import { found, get, put, scan } from "./task-small.helpers.ts";
 
 const opts = { skip: !hasGit };
 const tty = { tty: true };
@@ -37,30 +38,6 @@ async function small(of: "person" | "own", change?: (p: Parts) => void): Promise
   return { w, root, shared: path.join(w.home, "shared"), task: id, tree: () => Tree.open(root, w.env) };
 }
 
-const TYPES: Record<string, string> = { P: "person", S: "source", M: "media", Q: "search", T: "task", N: "session", K: "lesson" };
-
-/** Records written as strom writes them, saved. */
-function put(s: Small, records: Record<string, Raw>): void {
-  const tree = s.tree();
-  tree.withTreeLock(() => {
-    for (const [id, r] of Object.entries(records)) {
-      const rec = JSON.parse(JSON.stringify({ type: TYPES[id[0]!], created: AT, updated: AT, ...r, id })) as AnyRecord;
-      assert.deepEqual(validateRecord(rec), [], id);
-      tree.put(rec, { op: "import", targets: [id], summary: id });
-    }
-    tree.commit("work in the small research");
-  });
-}
-const get = <T extends AnyRecord>(s: Small, id: string): T => structuredClone(s.tree().get<T>(id)!);
-
-/** A new image with its file in the shared library. */
-function scan(s: Small, content: string, more: Raw = {}): Raw {
-  const file = `media/${sha(content).slice(0, 2)}/${sha(content).slice(2, 4)}/${sha(content)}.jpg`;
-  fs.mkdirSync(path.dirname(path.join(s.shared, file)), { recursive: true });
-  fs.writeFileSync(path.join(s.shared, file), content);
-  return { sha: sha(content), file, mime: "image/jpeg", size: Buffer.byteLength(content), notes: [], recordset: "B0001", image: 7, ...more };
-}
-
 const result = (s: Small): TaskResult => packResult(s.tree(), { shared: s.shared });
 const unpacked = (file: string): Map<string, Buffer> => new Map(readZip(file).map((e) => [e.name, readEntry(file, e)]));
 const json = (files: Map<string, Buffer>, name: string) => JSON.parse(files.get(name)!.toString("utf8"));
@@ -74,18 +51,6 @@ async function returned(s: Small, name: string): Promise<ReturnType<typeof read>
   const file = path.join(s.w.dir, name);
   const r = await s.w.ok(["task", "return", "--out", file], { ...tty, cwd: s.root });
   return { ...read(file), out: r.out };
-}
-
-/** The find of a baptism: a new source with a new image, a fact of it on the person, a search in vain. */
-function found(s: Small): void {
-  const p = get<Person>(s, "P0002");
-  put(s, {
-    M900001: scan(s, "nový sken"),
-    M900002: scan(s, "stažený, nepoužitý", { image: 8 }),
-    S900001: source("Křest Matěje", { recordset: "B0001", media: ["M900001"] }),
-    P0002: { ...p, events: [...p.events, event("E900001", "BAPM", "1820", "S900001")] } as unknown as Raw,
-    Q900001: search("T0001", ["B0001"]),
-  });
 }
 
 test("the package as it came: nothing to return, nothing written, whatever is asked", opts, async () => {

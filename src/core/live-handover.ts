@@ -17,13 +17,15 @@ import type { DecideAnswer } from "./decide.ts";
 import { EXIT, isDiskFull } from "./errors.ts";
 import { FROM_NAME_MAX } from "./handfile.ts";
 import { cameAs, FILE_SHA, putAside, putFile } from "./handin.ts";
-import { cancelJob, JOB_ID, jobRuns, jobSaid, listJobs, newJobId, readJob, settleJobs } from "./handjobs.ts";
+import { cancelJob, JOB_ID, jobRuns, jobSaid, listJobs, newJobId, readJob, settleJobs, type SettleOptions } from "./handjobs.ts";
 import { answeredBefore, askedWhat, forgetOld, handoverDir, issueTicket, keepAnswer, keptFile, markRead, TICKET_ENV, type Keyed } from "./handkept.ts";
 import { taskOfHandover } from "./handover.ts";
 import type { Env } from "./paths.ts";
 import { committed, errorText, forApp, refusal } from "./receive.ts";
 import { stromLauncher } from "./self.ts";
-import { Tree } from "./tree.ts";
+import { settleFound } from "./taskfound.ts";
+import { LEFT_MAX } from "./taskresult.ts";
+import { Tree, type KnownTree } from "./tree.ts";
 import { spawnRun, type StromResult } from "./warmwriter.ts";
 
 type Json = Record<string, unknown>;
@@ -37,6 +39,8 @@ export interface HandoverBridge {
   head: () => string;
   /** The folder of the shared images. */
   shared: () => string;
+  /** The researches of this computer. */
+  known: () => KnownTree[];
   /** The research is being written now, by whoever: why it is not read. */
   busy: () => Json | undefined;
   /** Nobody researches here (an archive, the sample, a research waiting for its agent): why nothing is handed over. */
@@ -47,7 +51,16 @@ export const HAND_BODY_MAX = 64 * 1024;
 const SMALL_BODY_MAX = 4096;
 /** What only the person does, in the paired app; those a later strom does are refused the same. */
 const PERSONS = new Set(["hand", "open", "return", "accept", "undo", "again", "take-back", "hand-again", "snooze", "reveal"]);
-const ACTS = new Set(["hand", "again", "take-back", "hand-again", "snooze", "reveal"]);
+const ACTS = new Set(["hand", "open", "return", "again", "take-back", "hand-again", "snooze", "reveal"]);
+/** Those a strom of its own makes for a while: a job the app follows. */
+const MAKES = new Set(["hand", "again", "return", "open"]);
+/** A result says in words what is left; what opens a file names it alone. */
+const LONG_BODY = new Set(["hand", "again", "return"]);
+/** What a job was, for the bridge's log. */
+const MADE: Record<string, [done: string, not: string]> = {
+  hand: ["handed over", "a task was not handed over"], again: ["handed over", "a task was not handed over"],
+  return: ["returned", "a result was not returned"], open: ["opened", "a task somebody sent was not opened"],
+};
 /** How long the strom that makes a file has to say it does (it reads the whole research first). */
 const BEGIN_MS = 60_000;
 
@@ -56,6 +69,7 @@ const TASK = /^T\d{4,9}$/;
 const FILE_ID = /^[MI]\d{4,9}$/;
 const KEY = /^[0-9a-f]{16}$/;
 const HANDOVER = /^[A-Za-z0-9][\w-]{0,63}$/;
+const STATE = /^[0-9a-f]{64}$/;
 const NAME_MAX = 200;
 const LIST_MAX = 2000;
 
@@ -69,11 +83,14 @@ const bad = (what: string, field: string): DecideAnswer => [400, refusal(`the re
 function statusOf(code: string): number {
   if (code === "handover.person" || code === "handover.locked") return 403;
   if (code === "task.none" || code === "handover.none" || code === "handover.file-gone") return 404;
-  if (code === "handover.too-big") return 413;
+  if (code === "handover.too-big" || code === "task.return-big") return 413;
   if (code === "disk.full") return 507;
   if (code === "handover.body" || code === "handover.broken" || code === "handover.over" || code === "handover.app") return 400;
   return /^(?:task|handover|archive|agent)(?:\.|$)/.test(code) ? 409 : 400;
 }
+
+/** How the terminal does it. */
+const TERMINAL: Record<string, string> = { return: "strom task return", open: "strom unpack", accept: "strom task accept" };
 
 /** What a strom of its own refused, as the app reads it: one shape, everything the code says in `params`. */
 function refusalFrom({ code, stdout, stderr }: Pick<StromResult, "code" | "stdout" | "stderr">): DecideAnswer {
@@ -85,6 +102,9 @@ function refusalFrom({ code, stdout, stderr }: Pick<StromResult, "code" | "stdou
   // what the terminal says one by one, the app by one code
   if (said === "task.held") Object.assign(params, { state: "doing" }), (said = "task.hand-state");
   else if (said === "task.hand-state" && typeof data.textCode === "string" && params.state === undefined) params.state = data.textCode.split(".").at(-1);
+  else if (said === "task.return-big") said = "handover.too-big";
+  else if (said === "task.return-no-task") said = "handover.none";
+  else if (said === "taskpack.result") Object.assign(params, { field: "file" }), (said = "handover.body");
   else if (["task.hand-to", "task.hand-from", "task.hand-with", "record.unknown", "usage"].includes(said)) said = "handover.body";
   const status = statusOf(said);
   return [status, { error: why, code: said, text: why, ...(Object.keys(params).length ? { params } : {}) }];
@@ -124,7 +144,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
     } catch {
       // said in English
     }
-    return [403, { ...refusal(`${what} is done by the person in the Strom app paired on this computer (POST device/here, then device/x) or in the terminal (strom task hand), not through the bridge`, "handover.person", { action: what }), text: ui(lang, "ui.here.refused.handover"), pair: "device/here" }];
+    return [403, { ...refusal(`${what} is done by the person in the Strom app paired on this computer (POST device/here, then device/x) or in the terminal (${TERMINAL[what] ?? "strom task hand"}), not through the bridge`, "handover.person", { action: what }), text: ui(lang, "ui.here.refused.handover"), pair: "device/here" }];
   };
   const closedNow = (): DecideAnswer | undefined => {
     const why = b.closed();
@@ -195,7 +215,8 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
         const said = { code, stdout: text(out), stderr: text(err) };
         [out, err].forEach((f) => fs.rmSync(f, { force: true }));
         const j = readJob(t, request.job);
-        b.note(j ? `${j.id} (${j.tasks.join(", ")} handed over by the Strom app): ${j.state}${j.code ? ` — ${j.code}` : ""}` : `a task was not handed over by the Strom app: ${String(refusalFrom(said)[1].code)}`);
+        const [done, not] = MADE[act]!;
+        b.note(j ? `${j.id} (${j.tasks.join(", ")} ${done} by the Strom app): ${j.state}${j.code ? ` — ${j.code}` : ""}` : `${not} by the Strom app: ${String(refusalFrom(said)[1].code)}`);
         answer(j ? [202, { job: j.id }] : refusalFrom(said));
       });
       child.unref();
@@ -219,24 +240,42 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
     };
   };
 
+  /** The request of `return`: whether the task is done is said, and of one that is not what is left. */
+  const returnBody = (body: Json): Json | DecideAnswer => {
+    const one = Array.isArray(body.tasks) && body.tasks.length === 1 && isObj(body.tasks[0]) ? body.tasks[0] : undefined;
+    if (!one || typeof one.id !== "string" || !TASK.test(one.id)) return bad('"tasks": one task as {"id", "done", "left"?}', "tasks");
+    if (typeof one.done !== "boolean") return bad('"done": true or false', "done");
+    const left = one.left ?? undefined;
+    if (left !== undefined && (typeof left !== "string" || left.length > LEFT_MAX)) return bad(`"left": at most ${LEFT_MAX} characters`, "left");
+    if (!one.done && !left?.trim()) return bad('"left": what is left to do, of a task that is not done', "left");
+    if (body.state !== undefined && (typeof body.state !== "string" || !STATE.test(body.state))) return bad('"state": the one of the preview', "state");
+    return { task: one.id, done: one.done, ...(one.done || left === undefined ? {} : { left: left.trim() }), ...(body.state === undefined ? {} : { state: body.state }) };
+  };
+
   /** The answers being made, by their `ask`: the same one asked again meanwhile waits for the same answer. */
   const making = new Map<string, { what: string; answer: Promise<DecideAnswer | undefined> }>();
 
   const act: HandoverRoutes["act"] = async (parts, body, writing) => {
     const [what, ...more] = parts;
     if (!what || more.length || !ACTS.has(what)) return [404, refusal("no such action of the app here", "device.unknown-action", { action: `device/handover/${parts.join("/")}`.slice(0, 80) })];
-    const makes = what === "hand" || what === "again";
-    const max = makes ? HAND_BODY_MAX : SMALL_BODY_MAX;
+    const makes = MAKES.has(what);
+    const max = LONG_BODY.has(what) ? HAND_BODY_MAX : SMALL_BODY_MAX;
     if (Buffer.byteLength(JSON.stringify(body)) > max) return bad(`at most ${max} bytes`, "size");
     const shut = closedNow();
     if (shut) return shut;
     const ask = body.ask;
     if (typeof ask !== "string" || !ASK.test(ask)) return bad('"ask": a name of its own for each request', "ask");
     let request: Json;
-    if (makes) {
-      const got = handBody(body, what === "again");
+    if (what === "open") {
+      if (typeof body.file !== "string" || !FILE_SHA.test(body.file)) return bad('"file": the SHA-256 of the file put aside', "file");
+      request = { file: body.file };
+    } else if (makes) {
+      const got = what === "return" ? returnBody(body) : handBody(body, what === "again");
       if (Array.isArray(got)) return got;
       request = got;
+    } else if (what === "reveal" && body.result !== undefined) {
+      if (typeof body.result !== "string" || !HANDOVER.test(body.result) || body.handover !== undefined) return bad('"result": the result it is about, without "handover"', "result");
+      request = { result: body.result };
     } else {
       if (typeof body.handover !== "string" || !HANDOVER.test(body.handover)) return bad('"handover": the hand-over it is about', "handover");
       request = { handover: body.handover };
@@ -257,7 +296,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
     const job = makes ? listJobs(t).find((j) => j.ask === ask) : undefined;
     if (job) return job.what === asked ? [202, { job: job.id }] : other();
     const answer = (async () => {
-      const got = what === "reveal" ? reveal(t, String(request.handover)) : await writing(`${what} ${String(request.task ?? request.handover)}`, () => (makes ? makeIt(t, what, { ...request, ask, what: asked, job: newJobId() }) : doIt(t, what, request)));
+      const got = what === "reveal" ? reveal(t, request) : await writing(`${what} ${String(request.task ?? request.handover ?? "a task somebody sent")}`, () => (makes ? makeIt(t, what, { ...request, ask, what: asked, job: newJobId() }) : doIt(t, what, request)));
       if (got && got[0] < 300) keepAnswer(t, { ask, what: asked, at: Date.now(), status: got[0], body: got[1] as Json });
       return got;
     })();
@@ -269,9 +308,9 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
     }
   };
 
-  const reveal = (t: Tree, handover: string): DecideAnswer => {
-    if (!taskOfHandover(t, handover)) return [404, refusal("no such hand-over here", "handover.none")];
-    const file = keptFile(t, handover);
+  const reveal = (t: Tree, { handover, result }: Json): DecideAnswer => {
+    if (handover !== undefined && !taskOfHandover(t, String(handover))) return [404, refusal("no such hand-over here", "handover.none")];
+    const file = keptFile(t, String(result ?? handover));
     if (!file) return [404, refusal("the file is not where it was written", "handover.file-gone")];
     return [200, { shown: revealFile(file, b.env) }];
   };
@@ -319,13 +358,15 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
       look(["unread", body.task, "--to", to], res, (a) => send(res, a));
     });
 
+  const settling: SettleOptions = { note: b.note, opened: (id) => settleFound(b.env, b.known, id) };
+
   /** A job as it is; one whose strom ended by force is settled first (never while the research is written: asked again in a second). */
   const jobNow = (id: string): DecideAnswer => {
     const t = tree();
     let j = readJob(t, id);
     if (!j) return [404, refusal("no such file is being made", "handover.none", { job: id.slice(0, 40) })];
     if (j.state === "running" && !jobRuns(j) && !b.busy()) {
-      settleJobs(t, b.note);
+      settleJobs(t, settling);
       j = readJob(t, id) ?? j;
     }
     return [200, jobSaid(j)];
@@ -346,6 +387,16 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
       if (held) return say(held);
       req.resume();
       look([sub, ...(args as string[])], res, ([status, body, headers]) => send(res, [status, seq === null ? body : { seq: Number(seq), ...(body as Json) }, headers]));
+      return true;
+    }
+    if (get && sub === "return" && act === "preview" && !rest) {
+      const tasks = new URL(req.url ?? "", "http://x").searchParams.get("tasks");
+      const list = tasks === null ? [] : listOf(tasks.split(","), TASK);
+      if (!list) return say(bad("tasks=T0001", "tasks"));
+      const held = closedNow() ?? busyNow();
+      if (held) return say(held);
+      req.resume();
+      look(["return", ...(list.length ? [list.join(",")] : [])], res, (a) => send(res, a));
       return true;
     }
     if (get && sub === "jobs" && act && !rest) return say(JOB_ID.test(act) ? jobNow(act) : [404, refusal("no such file is being made", "handover.none", { job: act.slice(0, 40) })]);
@@ -382,7 +433,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
       const got = JOB_ID.test(act) ? cancelJob(tree(), act) : undefined;
       if (!got) return say([404, refusal("no such file is being made", "handover.none", { job: act.slice(0, 40) })]);
       // called off with its strom dead already: what it left goes now
-      if (!got.late && !jobRuns({ ...got.job, state: "running" }) && !b.busy()) settleJobs(tree(), b.note);
+      if (!got.late && !jobRuns({ ...got.job, state: "running" }) && !b.busy()) settleJobs(tree(), settling);
       return say(got.late ? [409, { ...refusal("it is being saved: it cannot be called off any more", "handover.too-late", { job: act }), job: jobSaid(got.job) }] : [200, jobSaid(got.job)]);
     }
     return false;
@@ -390,7 +441,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
 
   const settle = () => {
     forgetOld(path.join(handoverDir(b.root), "out"), 24 * 3_600_000);
-    settleJobs(tree(), b.note);
+    settleJobs(tree(), settling);
   };
   return { answer, act, settle };
 }

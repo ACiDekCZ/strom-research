@@ -1,9 +1,10 @@
 // strom handover look|do|make: what the person does with a task handed over in the Strom app (spec 201 U1), as its
-// bridge runs it. The terminal's way is strom task hand; these three are hidden and the app's alone.
+// bridge runs it. The terminal's way is strom task hand, strom task return and strom unpack; these three are hidden and the app's alone.
 //
 //   look  what would go: the preview, its texts — reads, changes nothing
 //   do    a task handed over: taken back, that undone, its reminder put off
-//   make  the file and the hand-over, in a strom of its own (detached: the bridge may end) — a job core/handjobs.ts keeps
+//   make  the file and the hand-over, the file of a result, a task somebody sent opened as a research — in a strom of
+//         its own (detached: the bridge may end), a job core/handjobs.ts keeps
 //
 // What writes needs a ticket of the bridge (core/handkept.ts): one request the paired app sealed with the key only the
 // person's confirmation gave it. The variables that say "for the app" are anybody's to set; the ticket is not. Never
@@ -19,8 +20,8 @@ import { register, type CommandDef } from "../cli/registry.ts";
 import { ui } from "../cli/ui.ts";
 import { DISK_FULL, EXIT, isDiskFull, StromError, UsageError } from "../core/errors.ts";
 import { appTexts, assertHands, lockedScans, overSaid, packAsked, preview, previewSaid, texts, type HandAsk } from "../core/handapp.ts";
-import { fileSaid } from "../core/handin.ts";
-import { fromNameOf, handFile, handFolder, handReadme } from "../core/handfile.ts";
+import { fileGone, fileRefusal, fileSaid, wholeAside } from "../core/handin.ts";
+import { fromNameOf, handFile, handFolder, handReadme, returnFile, returnReadme } from "../core/handfile.ts";
 import { CalledOff, calledOff, clearPart, jobRuns, listJobs, newJobId, openJob, saveJob, settleJobs, startSaving, type HandJob } from "../core/handjobs.ts";
 import { keepFile, takeTicket } from "../core/handkept.ts";
 import { canHandAgain, handBackAgain, handName, isHanded, snoozeHanded, takeBack, taskOfHandover } from "../core/handover.ts";
@@ -29,13 +30,20 @@ import type { Task } from "../core/model.ts";
 import { freeBytes, ORIGINAL_RESERVE } from "../core/originals.ts";
 import type { Env } from "../core/paths.ts";
 import { listOpt, normId } from "../core/records.ts";
+import { returnedTask, returnPreview } from "../core/returnapp.ts";
+import type { CutFile } from "../core/taskcut.ts";
+import { foundTask, openedBefore, settleFound } from "../core/taskfound.ts";
+import { readTaskPack } from "../core/taskopen.ts";
 import { damagedImage, halfOf, handPack, manifestOf, settleHalf, writeHalf, type TaskPack } from "../core/taskpack.ts";
-import { knownTreesIn, type Tree } from "../core/tree.ts";
+import { assertReturnable, damagedResult, packResult, rememberResult, resultId, resultManifest } from "../core/taskresult.ts";
+import { knownTreesIn, Tree } from "../core/tree.ts";
+import { syncAgentFiles } from "../agents/files.ts";
+import { ensureShared } from "./setup.ts";
 
 const PERSON = "Handing a task over and taking it back is the user's own decision, never an agent's";
 
 function appOnly(ctx: Context): void {
-  if (ctx.env.STROM_FOR_APP !== "1" || isAgent(ctx.env)) throw new UsageError("this is the Strom app's own; in the terminal: strom task hand", { code: "handover.app" });
+  if (ctx.env.STROM_FOR_APP !== "1" || isAgent(ctx.env)) throw new UsageError("this is the Strom app's own; in the terminal: strom task hand, strom task return, strom unpack", { code: "handover.app" });
 }
 
 const ids = (v: unknown): string[] => listOpt(v as string[] | undefined).flatMap((x) => x.split(",")).map((x) => x.trim()).filter(Boolean);
@@ -47,10 +55,11 @@ register({
   group: "tasks",
   tree: true,
   hidden: true,
-  description: "The preview of a hand-over and the texts that go, for the Strom app; it writes nothing. In the terminal: strom task hand.",
+  description: "The preview of a hand-over, the texts that go, a file somebody sent and the preview of a result, for the Strom app;\n" +
+    "it writes nothing. In the terminal: strom task hand, strom task return --dry-run.",
   args: [
-    { name: "what", description: "preview | texts | unread | file", required: true },
-    { name: "task", description: "task ID; file: the SHA-256 of one put aside", required: true },
+    { name: "what", description: "preview | texts | unread | file | return", required: true },
+    { name: "task", description: "task ID; file: the SHA-256 of one put aside; return: task IDs with commas, none for the one there is", required: false },
   ],
   options: [
     { name: "to", type: "string", value: "<person|computer>", description: "for another person, or a computer of one's own" },
@@ -63,9 +72,11 @@ register({
   run(ctx, { args, opts }) {
     appOnly(ctx);
     const tree = ctx.tree();
-    if (args[0] === "file") return { text: "", data: fileSaid(tree, knownTreesIn(ctx.treesDir(), ctx.settings.config.extraTrees ?? []), sharedOf(ctx), args[1]!) };
+    if (args[0] === "file") return { text: "", data: fileSaid(tree, knownTreesIn(ctx.treesDir(), ctx.settings.config.extraTrees ?? []), sharedOf(ctx), args[1] ?? "") };
+    if (args[0] === "return") return { text: "", data: returnPreview(tree, ids(args[1] === undefined ? [] : [args[1]]), sharedOf(ctx)) };
+    if (args[1] === undefined) throw new UsageError("strom handover look preview|texts|unread|file <task>", { code: "handover.body" });
     const a: HandAsk = {
-      task: normId(args[1]!, "task"), to: opts.to === "computer" ? "computer" : "person",
+      task: normId(args[1], "task"), to: opts.to === "computer" ? "computer" : "person",
       with: ids(opts.with), without: ids(opts.without), drop: ids(opts.drop), ...(opts.again === undefined ? {} : { again: String(opts.again) }),
     };
     if (args[0] === "texts") return { text: "", data: { texts: texts(tree, ctx.env, a, sharedOf(ctx)) } };
@@ -146,29 +157,33 @@ function standAt(env: Env, phase: string): void {
 /** Everything that would be written, whatever it is made of: the same again, nothing changed meanwhile. */
 const printOf = (p: TaskPack): string => crypto.createHash("sha256").update(JSON.stringify([p.records, p.notes, p.cut.files.map((f) => [f.id, f.sha])])).digest("hex");
 
+const MAKES = ["hand", "again", "return", "open"];
+
 const make: CommandDef = {
   path: ["handover", "make"],
-  summary: "The file of a task handed over, made for the Strom app (its bridge)",
+  summary: "The file of a task handed over or of its result, or a task somebody sent opened, for the Strom app (its bridge)",
   group: "tasks",
   tree: true,
   writes: true,
   lock: "sections",
   hidden: true,
   person: PERSON,
-  description: "Only the Strom app paired on this computer, through its bridge, once for each request. In the terminal: strom task hand <task> --to <name> --yes.",
-  args: [{ name: "act", description: "hand | again", required: true }],
+  description:
+    "Only the Strom app paired on this computer, through its bridge, once for each request. In the terminal:\n" +
+    "strom task hand <task> --to <name> --yes, strom task return, strom unpack <file.zip>.",
+  args: [{ name: "act", description: "hand | again | return | open", required: true }],
   examples: ["strom handover make hand"],
-  run(ctx, { args }) {
+  async run(ctx, { args }) {
     appOnly(ctx);
     const act = args[0]!;
-    if (act !== "hand" && act !== "again") throw new UsageError("strom handover make hand|again", { code: "handover.body" });
+    if (!MAKES.includes(act)) throw new UsageError("strom handover make hand|again|return|open", { code: "handover.body" });
     const tree = ctx.tree();
-    const r = takeTicket(tree, ctx.env, act) as unknown as HandRequest;
-    const a: HandAsk = { task: r.task, to: r.to.kind, with: r.with, without: r.without, drop: r.drop, ...(r.handover === undefined ? {} : { again: r.handover }) };
-    const { p, job } = tree.withTreeLock(() => begin(ctx, tree, r, a));
+    const asked = takeTicket(tree, ctx.env, act);
+    const work = act === "open" ? opening(ctx, tree, asked as unknown as OpenRequest) : act === "return" ? returning(ctx, tree, asked as unknown as ReturnRequest) : handing(ctx, tree, asked as unknown as HandRequest);
+    const job = work.job;
     try {
-      const file = write(ctx, tree, r, a, p, job);
-      return { text: file, data: { job: job.id, task: job.tasks[0]!, handover: job.handover } };
+      const text = await work.run();
+      return { text, data: { job: job.id, task: job.tasks[0]!, handover: job.handover } };
     } catch (e) {
       clearPart(job);
       const off = e instanceof CalledOff;
@@ -181,79 +196,269 @@ const make: CommandDef = {
 };
 register(make);
 
-/** Everything that can refuse it, before the job is said to be: what is read here goes, or nothing does. */
-function begin(ctx: Context, tree: Tree, r: HandRequest, a: HandAsk): { p: TaskPack; job: HandJob } {
-  settleJobs(tree);
-  const other = listJobs(tree).find((j) => jobRuns(j));
-  if (other) throw new StromError("another file is being made", { code: "handover.busy", params: { job: other.id } });
-  handName(r.to.name);
-  assertHands(tree, ctx.env, r.task, r.handover);
-  const p = packAsked(tree, a, sharedOf(ctx));
-  const locked = lockedScans(p).find((id) => r.with.includes(id));
-  if (locked) throw new StromError(`${locked}: its archive does not let it be passed on`, { hint: `in the terminal, on the person's word: strom task hand ${r.task} --with ${locked}`, code: "handover.locked", params: { scan: locked } });
-  if (p.cut.about.length && !r.aboutLiving) throw new StromError(`${r.task} is about somebody living`, { code: "task.hand-living", details: { tasks: [r.task] } });
-  const over = overSaid(p);
-  if (over) throw new StromError(`the package holds too much: ${over.what} ${over.is}, at most ${over.max}`, { code: "handover.too-big", details: { is: over.is, max: over.max, what: over.what, omit: over.omit } });
-  const said = appTexts(tree, p);
-  if (r.expect.bytes !== p.bytes || r.expect.texts !== said.length)
-    throw new StromError("the research changed meanwhile: something else would go", { code: "handover.moved", details: { preview: previewSaid(tree, ctx.env, a, p, said) } });
-  const { dir, place } = handFolder(ctx.env);
-  const free = freeBytes(dir);
-  const need = p.bytes + ORIGINAL_RESERVE;
-  if (free !== undefined && free < need) throw new StromError(`no room on the disk for the file: ${need} bytes needed, ${free} free`, { code: "disk.full", details: { need, free } });
-  const at = Date.now();
-  const job: HandJob = {
-    id: r.job || newJobId(), kind: "hand", tasks: [r.task], state: "running", phase: "reading", started: at, beat: at, pid: process.pid,
-    handover: crypto.randomUUID(), whatOut: p.cut.task.what, ask: r.ask, what: r.what,
-    out: handFile(ctx.env, p), folder: ui(tree.lang, place === "desktop" ? "ui.handover.desktop" : "ui.handover.home"), place,
-  };
-  openJob(tree, job);
-  return { p, job };
+/** A job that began, and what is left to do of it. */
+interface Work {
+  job: HandJob;
+  run: () => string | Promise<string>;
 }
 
-/** The file written aside, then its name and the task's state together, under the tree's lock. */
-function write(ctx: Context, tree: Tree, r: HandRequest, a: HandAsk, p: TaskPack, job: HandJob): string {
-  const off = (): void => {
-    if (calledOff(tree.root, job.id)) throw new CalledOff();
-  };
+const knownOf = (ctx: Context) => knownTreesIn(ctx.treesDir(), ctx.settings.config.extraTrees ?? []);
+
+/** What a strom ended by force left is settled, then one job at a time (under the tree's lock). */
+function oneAtATime(ctx: Context, tree: Tree): void {
+  settleJobs(tree, { opened: (id) => settleFound(ctx.env, () => knownOf(ctx), id) });
+  const other = listJobs(tree).find((j) => jobRuns(j));
+  if (other) throw new StromError("another file is being made", { code: "handover.busy", params: { job: other.id } });
+}
+
+function roomFor(dir: string, bytes: number): void {
+  const free = freeBytes(dir);
+  const need = bytes + ORIGINAL_RESERVE;
+  if (free !== undefined && free < need) throw new StromError(`no room on the disk: ${need} bytes needed, ${free} free`, { code: "disk.full", details: { need, free } });
+}
+
+const begun = (r: { job: string; ask: string; what: string }, more: Pick<HandJob, "kind" | "tasks" | "handover"> & Partial<HandJob>): HandJob => {
+  const at = Date.now();
+  return { id: r.job || newJobId(), state: "running", phase: "reading", started: at, beat: at, pid: process.pid, ask: r.ask, what: r.what, ...more };
+};
+
+/** Where the file of a job goes, as the app says it. */
+function goesTo(ctx: Context, tree: Tree, bytes: number, file: () => string): { out: string; folder: string; place: "desktop" | "home" } {
+  const { dir, place } = handFolder(ctx.env);
+  roomFor(dir, bytes);
+  return { out: file(), folder: ui(tree.lang, place === "desktop" ? "ui.handover.desktop" : "ui.handover.home"), place };
+}
+
+const stopWhenCalledOff = (tree: Tree, job: HandJob): void => {
+  if (calledOff(tree.root, job.id)) throw new CalledOff();
+};
+
+/** What is written into the file, and with it into the research. */
+interface FilePlan {
+  manifest: object;
+  records: string;
+  notes: { name: string; text: string }[];
+  files: CutFile[];
+  readme: (out: string) => string;
+  damaged: (f: CutFile) => Error;
+  /** A name nobody took meanwhile. */
+  file: () => string;
+  /** Thrown when anything else would go by now (under the lock, the research read again). */
+  same: () => void;
+  remember: () => void;
+  commitCode: string;
+  /** The number the file is found by later. */
+  id: string;
+}
+
+/** The file written aside, then its name and what the research remembers of it together, under the tree's lock. */
+function writeFile(ctx: Context, tree: Tree, job: HandJob & { out: string }, plan: () => FilePlan): string {
   standAt(ctx.env, "reading");
-  off();
-  const from = fromNameOf(tree, r.to.kind === "computer" ? undefined : r.fromName);
-  const manifest = manifestOf(tree, p, from, job.handover);
+  stopWhenCalledOff(tree, job);
+  const p = plan();
   job.part = halfOf(job.out);
   Object.assign(job, { phase: "scans", done: 0, total: 0 });
   saveJob(tree, job);
-  writeHalf(job.part, { readme: handReadme(tree, p, job.out), manifest, records: p.records, notes: p.notes, files: p.cut.files }, damagedImage(r.task), (done, total) => {
+  writeHalf(job.part, { readme: p.readme(job.out), manifest: p.manifest, records: p.records, notes: p.notes, files: p.files }, p.damaged, (done, total) => {
     Object.assign(job, { done, total });
     saveJob(tree, job);
     if (done > 0 || total === 0) standAt(ctx.env, "scans");
-    off();
+    stopWhenCalledOff(tree, job);
   });
-  if (!startSaving(tree.root, job.id)) throw new CalledOff();
-  job.phase = "saving";
-  saveJob(tree, job);
-  standAt(ctx.env, "saving");
+  toSaving(ctx, tree, job);
   tree.reread();
   return tree.withTreeLock(() => {
     // what goes is what the research says now: anything else since it was read, and nothing goes
-    assertHands(tree, ctx.env, r.task, r.handover);
-    if (printOf(packAsked(tree, a, sharedOf(ctx))) !== printOf(p)) throw new StromError("the research changed while the file was made", { code: "handover.moved", params: { task: r.task } });
-    if (fs.existsSync(job.out)) job.out = handFile(ctx.env, p);
+    p.same();
+    if (fs.existsSync(job.out)) job.out = p.file();
     saveJob(tree, job);
     settleHalf(job.part!, job.out);
     try {
-      handPack(tree, p, manifest, { to: r.to.name, ...(r.handover === undefined ? {} : { again: r.handover }) });
+      p.remember();
       const blocked = autoCommit(ctx, make);
       // (thrown: the research is put back, below)
-      if (blocked) throw new StromError(blocked.message, { code: "task.hand-commit", params: { task: r.task }, hint: "strom check" });
+      if (blocked) throw new StromError(blocked.message, { code: p.commitCode, params: { task: job.tasks[0]! }, hint: "strom check" });
     } catch (e) {
       // the research and the file together, before anybody else writes
       tree.rollback();
       fs.rmSync(job.out, { force: true });
       throw e;
     }
-    keepFile(tree, job.handover, job.out);
+    keepFile(tree, p.id, job.out);
     saveJob(tree, { ...job, state: "done", phase: "written", ended: Date.now(), bytes: fs.statSync(job.out).size });
     return job.out;
   });
+}
+
+/** From here it is done to its end: it is not called off any more. */
+function toSaving(ctx: Context, tree: Tree, job: HandJob): void {
+  if (!startSaving(tree.root, job.id)) throw new CalledOff();
+  job.phase = "saving";
+  saveJob(tree, job);
+  standAt(ctx.env, "saving");
+}
+
+const movedMeanwhile = (task: string): StromError => new StromError("the research changed while the file was made", { code: "handover.moved", params: { task } });
+
+// ------------------------------------------------------------------------------------------------- a task handed over
+
+/** Everything that can refuse it, before the job is said to be: what is read here goes, or nothing does. */
+function handing(ctx: Context, tree: Tree, r: HandRequest): Work {
+  const a: HandAsk = { task: r.task, to: r.to.kind, with: r.with, without: r.without, drop: r.drop, ...(r.handover === undefined ? {} : { again: r.handover }) };
+  const { p, job } = tree.withTreeLock(() => {
+    oneAtATime(ctx, tree);
+    handName(r.to.name);
+    assertHands(tree, ctx.env, r.task, r.handover);
+    const p = packAsked(tree, a, sharedOf(ctx));
+    const locked = lockedScans(p).find((id) => r.with.includes(id));
+    if (locked) throw new StromError(`${locked}: its archive does not let it be passed on`, { hint: `in the terminal, on the person's word: strom task hand ${r.task} --with ${locked}`, code: "handover.locked", params: { scan: locked } });
+    if (p.cut.about.length && !r.aboutLiving) throw new StromError(`${r.task} is about somebody living`, { code: "task.hand-living", details: { tasks: [r.task] } });
+    const over = overSaid(p);
+    if (over) throw new StromError(`the package holds too much: ${over.what} ${over.is}, at most ${over.max}`, { code: "handover.too-big", details: { is: over.is, max: over.max, what: over.what, omit: over.omit } });
+    const said = appTexts(tree, p);
+    if (r.expect.bytes !== p.bytes || r.expect.texts !== said.length)
+      throw new StromError("the research changed meanwhile: something else would go", { code: "handover.moved", details: { preview: previewSaid(tree, ctx.env, a, p, said) } });
+    const job = begun(r, { kind: "hand", tasks: [r.task], handover: crypto.randomUUID(), whatOut: p.cut.task.what });
+    const at = goesTo(ctx, tree, p.bytes, () => handFile(ctx.env, p));
+    openJob(tree, Object.assign(job, at));
+    return { p, job: job as HandJob & { out: string } };
+  });
+  return {
+    job,
+    run: () => writeFile(ctx, tree, job, () => {
+      const manifest = manifestOf(tree, p, fromNameOf(tree, r.to.kind === "computer" ? undefined : r.fromName), job.handover);
+      return {
+        manifest, records: p.records, notes: p.notes, files: p.cut.files, readme: (out) => handReadme(tree, p, out), damaged: damagedImage(r.task),
+        file: () => handFile(ctx.env, p), id: job.handover, commitCode: "task.hand-commit",
+        same: () => {
+          assertHands(tree, ctx.env, r.task, r.handover);
+          if (printOf(packAsked(tree, a, sharedOf(ctx))) !== printOf(p)) throw movedMeanwhile(r.task);
+        },
+        remember: () => void handPack(tree, p, manifest, { to: r.to.name, ...(r.handover === undefined ? {} : { again: r.handover }) }),
+      };
+    }),
+  };
+}
+
+// ------------------------------------------------------------------------------------------------- its result returned
+
+/** What the app asks for, as the bridge checked it (core/live-handover.ts returnBody). */
+interface ReturnRequest {
+  job: string;
+  ask: string;
+  what: string;
+  task: string;
+  done: boolean;
+  left?: string;
+  /** The preview's `state`: what the person read of. */
+  state?: string;
+}
+
+function returning(ctx: Context, tree: Tree, r: ReturnRequest): Work {
+  const said = { done: r.done, ...(r.left === undefined ? {} : { left: r.left }) };
+  const pack = () => packResult(tree, { shared: sharedOf(ctx), said });
+  const { p, job } = tree.withTreeLock(() => {
+    oneAtATime(ctx, tree);
+    returnedTask(tree, [r.task]);
+    const p = pack();
+    if (r.state !== undefined && r.state !== p.work) throw new StromError("the research changed meanwhile: something else would go", { code: "handover.moved", details: { preview: returnPreview(tree, [r.task], sharedOf(ctx)) } });
+    if (p.nothing || p.same) throw new StromError(`nothing of ${r.task} to return${p.same ? ` since result ${p.seq}` : ""}`, { code: "handover.nothing", params: { task: r.task, ...(p.same ? { n: String(p.seq) } : {}) } });
+    assertReturnable(tree, p);
+    const job = begun(r, { kind: "return", tasks: [r.task], handover: p.handover.id, result: resultId(p) });
+    const at = goesTo(ctx, tree, p.bytes, () => returnFile(ctx.env, tree, p));
+    openJob(tree, Object.assign(job, at));
+    return { p, job: job as HandJob & { out: string } };
+  });
+  return {
+    job,
+    run: () => writeFile(ctx, tree, job, () => {
+      const manifest = resultManifest(tree, p, job.result!, new Date().toISOString());
+      return {
+        manifest, records: p.records, notes: p.notes, files: p.files, readme: (out) => returnReadme(tree, p, out), damaged: damagedResult(r.task),
+        file: () => returnFile(ctx.env, tree, p), id: job.result!, commitCode: "task.return-commit",
+        same: () => {
+          const now = pack();
+          if (now.of !== p.of || now.seq !== p.seq) throw movedMeanwhile(r.task);
+        },
+        remember: () => rememberResult(tree, p, manifest),
+      };
+    }),
+  };
+}
+
+// ------------------------------------------------------------------------------------------------- a task somebody sent
+
+interface OpenRequest {
+  job: string;
+  ask: string;
+  what: string;
+  /** The SHA-256 of the file put aside. */
+  file: string;
+}
+
+/** A task somebody sent opened as a research of its own, as strom unpack does; this research only keeps the job. */
+function opening(ctx: Context, tree: Tree, r: OpenRequest): Work {
+  const shared = sharedOf(ctx);
+  const treesDir = ctx.settings.trees()!.value;
+  const known = () => knownOf(ctx);
+  const saidAs = <T>(fn: () => T): T => {
+    try {
+      return fn();
+    } catch (e) {
+      throw fileRefusal(e);
+    }
+  };
+  // (read before the research is held: a file may be large, and is not of it)
+  const file = wholeAside(shared, r.file);
+  if (!file) throw fileGone();
+  const pack = saidAs(() => readTaskPack(file));
+  const job = tree.withTreeLock(() => {
+    oneAtATime(ctx, tree);
+    if (!saidAs(() => openedBefore(pack, known()))) {
+      // (the images into the shared folder, the research beside the others: two disks perhaps)
+      roomFor(shared, pack.files.reduce((n, f) => n + f.bytes, 0));
+      roomFor(fs.existsSync(treesDir) ? treesDir : path.dirname(treesDir), 0);
+    }
+    const job = begun(r, { kind: "open", tasks: [pack.manifest.task], handover: pack.manifest.handover.id });
+    openJob(tree, job);
+    return job;
+  });
+  return {
+    job,
+    run: () => {
+      standAt(ctx.env, "reading");
+      stopWhenCalledOff(tree, job);
+      ensureShared(shared);
+      let [done, saving] = [0, false];
+      const total = new Set(pack.files.map((f) => f.name)).size;
+      Object.assign(job, { phase: "scans", done, total });
+      saveJob(tree, job);
+      const f = saidAs(() => foundTask(pack, {
+        treesDir, shared, env: ctx.env, known,
+        at: (step) => {
+          if (step === "image") {
+            job.done = ++done;
+            saveJob(tree, job);
+          }
+          if (step === "image" || (step === "created" && !done)) standAt(ctx.env, "scans");
+          // the research is made in a hidden folder: until it goes into its place, all of it is taken back
+          if (step === "committed") {
+            saving = true;
+            toSaving(ctx, tree, job);
+          } else if (!saving) stopWhenCalledOff(tree, job);
+        },
+      }));
+      // (opened before: nothing was written, and called off meanwhile it is said so)
+      if (!saving) toSaving(ctx, tree, job);
+      const small = Tree.open(f.root, ctx.env);
+      try {
+        const files = syncAgentFiles(small);
+        small.withTreeLock(() => small.commit(`Agent instructions: ${files.join(", ")}`, files));
+      } catch {
+        // the research is in its place all the same: its first session writes them
+      }
+      saveJob(tree, { ...job, state: "done", phase: "written", ended: Date.now(), research: { id: small.config.id!, name: small.config.name, already: f.already } });
+      return f.root;
+    },
+  };
 }

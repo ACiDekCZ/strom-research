@@ -94,6 +94,13 @@ export interface ResultCounts {
   removed: number;
 }
 
+/** A fact (or a name: without an id) of a person or a family, new or changed. */
+export interface FactSaid {
+  of: string;
+  id?: string;
+  changed?: true;
+}
+
 /** What would go back, before anything is written. */
 export interface TaskResult {
   handover: FoundHandover;
@@ -117,6 +124,8 @@ export interface TaskResult {
   /** New images no record uses. */
   unused: string[];
   counts: ResultCounts;
+  /** The facts and names added or changed, one by one, of records that came along. */
+  facts: FactSaid[];
   /** Its number: that of the last result when nothing came since. */
   seq: number;
   /** The last result said the same. */
@@ -198,14 +207,14 @@ function filesIn(v: unknown, out: Set<string>): void {
 
 const count = <T>(of: Iterable<T>, ok: (x: T) => boolean): number => [...of].filter(ok).length;
 
-function factsOf(was: AnyRecord, now: AnyRecord): { added: number; changed: number } {
+function factsOf(was: AnyRecord, now: AnyRecord): FactSaid[] {
   const before = new Map(events(was).map((e) => [e.id, stringifyCanonical(e)]));
-  const added = count(events(now), (e) => !before.has(e.id));
-  const changed = count(events(now), (e) => before.has(e.id) && before.get(e.id) !== stringifyCanonical(e));
+  const facts = events(now).flatMap((e): FactSaid[] => (!before.has(e.id) ? [{ of: now.id, id: e.id }] : before.get(e.id) !== stringifyCanonical(e) ? [{ of: now.id, id: e.id, changed: true }] : []));
   const names = (r: AnyRecord) => (r.type === "person" ? r.names.map((n) => stringifyCanonical(n)) : []);
   const [a, b] = [names(was), names(now)];
   const more = Math.max(0, b.length - a.length);
-  return { added: added + more, changed: changed + Math.max(0, count(b, (n) => !a.includes(n)) - more) };
+  const other = Math.max(0, count(b, (n) => !a.includes(n)) - more);
+  return [...facts, ...Array.from({ length: more }, (): FactSaid => ({ of: now.id })), ...Array.from({ length: other }, (): FactSaid => ({ of: now.id, changed: true }))];
 }
 
 /** What the person says of the task as they return it: done, or what is left. */
@@ -311,7 +320,7 @@ export function packResult(tree: Tree, o: { shared?: string; said?: ReturnSaid; 
   const made: string[] = [];
   const removed: TakenBack[] = [];
   const records: AnyRecord[] = [];
-  const facts = { added: 0, changed: 0 };
+  const facts: FactSaid[] = [];
   let otherChanged = 0;
   for (const [id, x] of now) {
     const was = came.records.get(id);
@@ -329,9 +338,8 @@ export function packResult(tree: Tree, o: { shared?: string; said?: ReturnSaid; 
     changed[id] = { base: came.hashes.get(id)!, ...(sent ? { sent } : {}) };
     records.push(is);
     const f = factsOf(before, is);
-    facts.added += f.added;
-    facts.changed += f.changed;
-    if (!f.added && !f.changed && id !== h.task) otherChanged++;
+    facts.push(...f);
+    if (!f.length && id !== h.task) otherChanged++;
     // a fact taken back here: said with its reason, never only missing
     for (const e of events(raw.get(id))) {
       if (!eventOff(e) || events(was).every((w) => w.id !== e.id || eventOff(w))) continue;
@@ -389,11 +397,11 @@ export function packResult(tree: Tree, o: { shared?: string; said?: ReturnSaid; 
     handover: h, audience, finished, summary, left, agentDone, changed, new: made, removed, count: records.length, records: text, schema: came.schema,
     files: cut, notes, stays, unused,
     counts: {
-      sources: newSources.length, scans: files.size, people: newOf("person").length, factsAdded: facts.added, factsChanged: facts.changed,
+      sources: newSources.length, scans: files.size, people: newOf("person").length, factsAdded: count(facts, (f) => !f.changed), factsChanged: count(facts, (f) => !!f.changed),
       found: searches.length - notFound, notFound,
       otherNew: count(made, (id) => !counted.has(now.get(id)!.type)), otherChanged, removed: removed.length,
     },
-    seq: (h.returned?.seq ?? 0) + (same ? 0 : 1), same, of, work,
+    facts, seq: (h.returned?.seq ?? 0) + (same ? 0 : 1), same, of, work,
     bytes: Buffer.byteLength(text) + notes.reduce((n, x) => n + Buffer.byteLength(x.text), 0) + [...bytes.values()].reduce((n, x) => n + x, 0),
     nothing: !records.length && !removed.length && !notes.length && !finished && !summary && !left,
   };

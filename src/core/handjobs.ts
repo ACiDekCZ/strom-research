@@ -1,5 +1,6 @@
-// The file of a task handed over through the Strom app, as it is made (spec 201 U1; the bridge: GET handover/jobs/<job>).
-// A strom of its own makes it (commands/handoverapp.ts), detached from the bridge: the app closed or the bridge ended
+// What takes a while when tasks are handed over in the Strom app (spec 201; the bridge: GET handover/jobs/<job>): the file
+// of a task made (`hand`), the result of one made (`return`), a task somebody sent opened as a research of its own
+// (`open`). A strom of its own makes it (commands/handoverapp.ts), detached from the bridge: the app closed or the bridge ended
 // stop nothing. What it is at is one signed file in .strom/handover/jobs, written by that strom alone after each image;
 // the bridge reads it.
 //
@@ -7,8 +8,9 @@
 // off. The bridge renames it to `cancelled`, the strom at work to `saving`; a rename succeeds for one of them, so a job
 // called off never saves and one that saves is never said to be called off.
 //
-// Ended by force (the computer switched off, the process killed): settleJobs looks whether the hand-over is in the
-// research. It is: the job is done. It is not: what it left of the file is taken away, the task is as it was.
+// Ended by force (the computer switched off, the process killed): settleJobs looks whether the hand-over, or the result,
+// is in the research, or the research of the task on this computer. It is: the job is done. It is not: what it left is
+// taken away, all is as it was.
 
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -18,7 +20,7 @@ import { forget, forgetOld, handoverDir, readSigned, writeSigned, type Keyed } f
 import { removeRetrying } from "./json.ts";
 import { processAlive } from "./lock.ts";
 import type { Task } from "./model.ts";
-import { TASK_PACK_LIMITS, TASK_PACK_MANIFEST, TASK_PACK_ZIP } from "./taskpack.ts";
+import { TASK_PACK_KIND, TASK_PACK_LIMITS, TASK_PACK_MANIFEST, TASK_PACK_ZIP, TASK_RESULT_KIND } from "./taskpack.ts";
 import type { Tree } from "./tree.ts";
 import { readEntry, readZip } from "./zip.ts";
 
@@ -28,7 +30,7 @@ export type HandJobPhase = "reading" | "scans" | "saving" | "written";
 /** A job as its strom keeps it. */
 export interface HandJob {
   id: string;
-  kind: "hand";
+  kind: "hand" | "return" | "open";
   tasks: string[];
   state: HandJobState;
   phase: HandJobPhase;
@@ -39,17 +41,22 @@ export interface HandJob {
   beat: number;
   ended?: number;
   pid: number;
-  /** The number the hand-over gets, chosen before anything is written. */
+  /** The number the hand-over gets (`hand`), chosen before anything is written; that of the one opened, or returned. */
   handover: string;
-  whatOut: string;
+  /** `hand`: the task's words as the file says them. */
+  whatOut?: string;
+  /** `return`: the number the result gets, chosen before anything is written. */
+  result?: string;
+  /** `open`: the research of the task, once it is there. */
+  research?: { id: string; name: string; already: boolean };
   /** The app's `ask` and what it asked (core/handkept.ts): the same one again finds this job. */
   ask?: string;
   what?: string;
-  /** Where the file goes, and the half of it beside. */
-  out: string;
+  /** Where the file goes, and the half of it beside (`open`: none is written). */
+  out?: string;
   part?: string;
-  folder: string;
-  place: "desktop" | "home";
+  folder?: string;
+  place?: "desktop" | "home";
   bytes?: number;
   code?: string;
   params?: Record<string, unknown>;
@@ -144,8 +151,9 @@ export function jobSaid(j: HandJob): Record<string, unknown> {
     ...(j.state === "running" && j.phase === "saving" ? { cancel: false } : {}),
     ...(j.state === "done"
       ? {
-          file: { name: path.basename(j.out), bytes: j.bytes ?? 0, folder: j.folder, place: j.place, here: !!fs.statSync(j.out, { throwIfNoEntry: false })?.isFile() },
-          handover: j.handover, whatOut: j.whatOut,
+          ...(j.out ? { file: { name: path.basename(j.out), bytes: j.bytes ?? 0, folder: j.folder, place: j.place, here: !!fs.statSync(j.out, { throwIfNoEntry: false })?.isFile() } } : {}),
+          ...(j.research ? { research: j.research } : {}),
+          handover: j.handover, ...(j.whatOut === undefined ? {} : { whatOut: j.whatOut }), ...(j.result === undefined ? {} : { result: j.result }),
         }
       : {}),
     ...(j.state === "failed" ? { code: j.code ?? "handover.interrupted", ...(j.params ? { params: j.params } : {}) } : {}),
@@ -160,43 +168,70 @@ const PART = /^\.[0-9a-f]{12}\.strom-part$/;
 
 /** What a job left of its file: the half beside it, by the name only strom gives one. */
 export function clearPart(j: HandJob): void {
-  if (j.part && PART.test(path.basename(j.part)) && path.dirname(j.part) === path.dirname(j.out)) forget(j.part);
+  if (j.part && j.out && PART.test(path.basename(j.part)) && path.dirname(j.part) === path.dirname(j.out)) forget(j.part);
 }
 
-/** Whether a file is the package of that hand-over: nothing else is ever taken away. */
-function isOf(file: string, handover: string): boolean {
+/** Whether a file is the package of that hand-over, or that result: nothing else is ever taken away. */
+function isOf(file: string, j: HandJob): boolean {
   try {
     const said = readZip(file, TASK_PACK_ZIP).find((e) => e.name === TASK_PACK_MANIFEST);
-    return !!said && said.size <= TASK_PACK_LIMITS.manifest && (JSON.parse(readEntry(file, said).toString("utf8")) as { handover?: { id?: unknown } }).handover?.id === handover;
+    if (!said || said.size > TASK_PACK_LIMITS.manifest) return false;
+    const m = JSON.parse(readEntry(file, said).toString("utf8")) as { kind?: unknown; handover?: { id?: unknown }; result?: { id?: unknown } };
+    return j.kind === "return" ? j.result !== undefined && m.kind === TASK_RESULT_KIND && m.result?.id === j.result : m.kind === TASK_PACK_KIND && m.handover?.id === j.handover;
   } catch {
     return false;
   }
 }
 
-/** The jobs whose strom ended before them: done where the hand-over is in the research, else failed and nothing of them left. */
-export function settleJobs(tree: Tree, note: (text: string) => void = () => {}, nowMs = Date.now()): void {
+/** What a task opened came to, its strom ended by force: its research, none (what was left is gone), or `later` (another opening runs). */
+export type OpenedSaid = { id: string; name: string } | "none" | "later";
+
+export interface SettleOptions {
+  note?: (text: string) => void;
+  /** The research of a hand-over opened here (core/taskfound.ts settleFound). */
+  opened: (handover: string) => OpenedSaid;
+}
+
+/** The jobs whose strom ended before them: done where what they were to write is there, else failed and nothing of them left. */
+export function settleJobs(tree: Tree, o: SettleOptions, nowMs = Date.now()): void {
+  const note = o.note ?? (() => {});
   for (const j of listJobs(tree)) {
     const at = readSigned<HandJob>(tree, JOB, jobFile(tree.root, j.id));
     if (!at || at.state !== "running" || jobRuns(at, nowMs)) continue;
+    const ended = (): void => {
+      const off = calledOff(tree.root, at.id);
+      saveJob(tree, { ...at, state: off ? "cancelled" : "failed", ended: nowMs, ...(off ? {} : { code: "handover.interrupted" }) }, nowMs);
+      note(`${at.id} (${at.kind}): its strom ended before it was done (${at.phase}): nothing is left of it, ${at.tasks.join(", ")} as before`);
+    };
+    if (at.kind === "open") {
+      const r = o.opened(at.handover);
+      if (r === "later") continue;
+      if (r === "none") ended();
+      else {
+        saveJob(tree, { ...at, state: "done", phase: "written", ended: nowMs, research: { ...r, already: false } }, nowMs);
+        note(`${at.id}: its strom ended as it was done; ${at.tasks.join(", ")} is opened`);
+      }
+      continue;
+    }
+    const out = at.out;
+    if (!out) continue;
     // under the lock: a write cut off is put back before the task is looked at
     tree.withTreeLock(() => {
-      const kept = at.tasks.some((id) => tree.get<Task>(id)?.handovers?.some((h) => h.id === at.handover));
+      const kept = at.kind === "return" ? at.result !== undefined && tree.config.handover?.returned?.id === at.result : at.tasks.some((id) => tree.get<Task>(id)?.handovers?.some((h) => h.id === at.handover));
       if (kept) {
-        const bytes = fs.statSync(at.out, { throwIfNoEntry: false })?.size;
+        const bytes = fs.statSync(out, { throwIfNoEntry: false })?.size;
         saveJob(tree, { ...at, state: "done", phase: "written", ended: nowMs, ...(bytes !== undefined ? { bytes } : {}) }, nowMs);
-        return note(`${at.id}: its strom ended as it was done; ${at.tasks.join(", ")} is handed over`);
+        return note(`${at.id}: its strom ended as it was done; ${at.tasks.join(", ")} is ${at.kind === "return" ? "returned" : "handed over"}`);
       }
       clearPart(at);
-      if (isOf(at.out, at.handover)) {
+      if (isOf(out, at)) {
         try {
-          removeRetrying(at.out);
+          removeRetrying(out);
         } catch {
           return; // held by another program: taken away next time
         }
       }
-      const off = calledOff(tree.root, at.id);
-      saveJob(tree, { ...at, state: off ? "cancelled" : "failed", ended: nowMs, ...(off ? {} : { code: "handover.interrupted" }) }, nowMs);
-      note(`${at.id}: its strom ended before it was done (${at.phase}): nothing is left of the file, ${at.tasks.join(", ")} is not handed over`);
+      ended();
     });
   }
 }

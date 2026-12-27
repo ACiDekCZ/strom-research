@@ -14,8 +14,9 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { StromError, UsageError } from "./errors.ts";
+import { EXIT, StromError, UsageError } from "./errors.ts";
 import * as git from "./git.ts";
+import { FROM_NAME_MAX } from "./handfile.ts";
 import { verifyFull } from "./integrity.ts";
 import { readJsonIfExists, removeRetrying, renameRetrying, stringifyCanonical, writeJson } from "./json.ts";
 import { withLock } from "./lock.ts";
@@ -163,6 +164,23 @@ function clearHalfFound(env: Env, known: KnownTree[]): void {
   }
 }
 
+/**
+ * After an opening ended by force: what it left is taken back, and the research of that hand-over given, where it was in
+ * place by then. `later`: another opening runs now.
+ */
+export function settleFound(env: Env, known: () => KnownTree[], id: string): KnownTree | "none" | "later" {
+  if (!fs.existsSync(handoversDir(env))) return "none";
+  try {
+    return withLock(path.join(handoversDir(env), "open.lock"), { owner: "strom unpack", waitMs: 0 }, () => {
+      clearHalfFound(env, known());
+      return researchOf(id, known()) ?? "none";
+    });
+  } catch (e) {
+    if (e instanceof StromError && e.exitCode === EXIT.locked) return "later";
+    throw e;
+  }
+}
+
 // ------------------------------------------------------------------------------------------------------------ its names
 
 /** Windows opens no path over 260 characters: the folder, a note's path in it and what git keeps there stay under. */
@@ -251,6 +269,8 @@ export function openedBefore(pack: OpenedPack, known: KnownTree[]): KnownTree | 
 /** What is kept of the package in the research: nothing that proves a result, only what the way back and the brief need. */
 function handoverKept(pack: OpenedPack): FoundHandover {
   const m = pack.manifest;
+  // somebody else's word: one line, as long as a name may be
+  const from = oneLineName(m.from ?? "", FROM_NAME_MAX);
   const sent: Record<string, string> = {};
   for (const r of pack.records) {
     const was = pack.sent.get(r.id);
@@ -262,6 +282,7 @@ function handoverKept(pack: OpenedPack): FoundHandover {
     ...(Object.keys(sent).length ? { sent } : {}),
     ...(pack.leftOut.length ? { leftOut: pack.leftOut } : {}),
     ...(pack.task.answers?.length ? { answers: pack.task.answers.length } : {}),
+    ...(from ? { from } : {}), ...(Number.isNaN(Date.parse(m.created)) ? {} : { since: m.created }),
   };
 }
 

@@ -175,15 +175,23 @@ const byNameOnly = (p: Person): boolean => {
   return told(was) === told(bare) && p.events.length === bare.events.length && p.events.every((e) => !e.citations.length && !e.participants?.length);
 };
 
+export const fileGone = (): StromError => new StromError("the file is not here any more", { code: "handover.file-gone", hint: "choose it again" });
+
+/**
+ * A file put aside, still the one that was: the folder is the person's account's, an agent's too, and what is not what
+ * was put aside is nobody's file, to be sent anew.
+ */
+export function wholeAside(shared: string, sha: string): string | undefined {
+  const file = putAside(shared, sha);
+  if (!file || fileSha256(file) === sha) return file;
+  fs.rmSync(file, { force: true });
+  return undefined;
+}
+
 /** GET handover/files/<sha256>: what is in the file, checked whole; nothing written. */
 export function fileSaid(tree: Tree, known: KnownTree[], shared: string, sha: string): Record<string, unknown> {
-  let file = putAside(shared, sha);
-  // the folder is the person's account's, an agent's too: what is not what was put aside is nobody's file, to be sent anew
-  if (file && fileSha256(file) !== sha) {
-    fs.rmSync(file, { force: true });
-    file = undefined;
-  }
-  if (!file) throw new StromError("the file is not here any more", { code: "handover.file-gone", hint: "choose it again" });
+  const file = wholeAside(shared, sha);
+  if (!file) throw fileGone();
   const name = readJsonIfExists<{ name?: unknown }>(nameFile(shared, sha))?.name;
   const base = { file: sha, name: cameAs(typeof name === "string" ? name : undefined, sha), bytes: fs.statSync(file).size };
   try {

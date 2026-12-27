@@ -6,12 +6,13 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
 import { openResponse, pairHere, responseBody, sealRequest, type RequestEnvelope } from "../../src/core/devices.ts";
 import * as git from "../../src/core/git.ts";
 import type { Task } from "../../src/core/model.ts";
 import { Tree } from "../../src/core/tree.ts";
-import { until, type World } from "../helpers.ts";
+import { until, World } from "../helpers.ts";
 import { world, type Raw } from "./task-cut.helpers.ts";
 
 export const TO = "Žofie Lhotáková";
@@ -45,6 +46,7 @@ export interface App {
   w: World;
   url: string;
   desk: string;
+  root: string;
   get(path: string): Promise<Got>;
   post(path: string, body: unknown): Promise<Got>;
   /** A request sealed by the key of the pairing, its answer opened. */
@@ -57,6 +59,8 @@ export interface App {
   task(id?: string): Task;
   head(): string;
   files(): string[];
+  /** The same computer and app at another research of it: its bridge started. */
+  at(root: string): Promise<App>;
 }
 
 export const newAsk = (): string => crypto.randomUUID();
@@ -70,17 +74,21 @@ export async function app(o: { env?: Record<string, string>; change?: (r: Record
   await o.before?.(w);
   const key = crypto.randomBytes(32);
   const device = pairHere(w.env, { key, name: "Počítač Lhotákových" });
-  const { url } = (await w.ok(["live", "start", "--json"])).json as { url: string };
-  const envelope = (act: string, b: Said) => sealRequest(key, device.id, Date.now(), { m: "POST", p: `device/handover/${act}`, tree: "", b });
+  return opened(w, desk, w.cwd, { key, id: device.id });
+}
+
+async function opened(w: World, desk: string, root: string, { key, id }: { key: Buffer; id: string }): Promise<App> {
+  const { url } = (await w.ok(["live", "start", "--json"], { cwd: root })).json as { url: string };
+  const envelope = (act: string, b: Said) => sealRequest(key, id, Date.now(), { m: "POST", p: `device/handover/${act}`, tree: "", b });
   const a: App = {
-    w, url, desk, envelope,
+    w, url, desk, root, envelope,
     get: (p) => ask("GET", `${url}/${p}`),
     post: (p, body) => ask("POST", `${url}/${p}`, JSON.stringify(body)),
     async sealed(act, body) {
       const e = envelope(act, body);
       const r = await ask("POST", `${url}/device/x`, JSON.stringify(e), { Origin: ORIGIN, "Content-Type": "application/json" });
       if (r.status !== 200) return r;
-      const opened = openResponse(key, device.id, e.n, r.json as never)!;
+      const opened = openResponse(key, id, e.n, r.json as never)!;
       return { status: opened.s, json: JSON.parse(Buffer.from(responseBody(opened) ?? "{}").toString("utf8")) as Said };
     },
     async hand(more = {}, query = "") {
@@ -88,13 +96,14 @@ export async function app(o: { env?: Record<string, string>; change?: (r: Record
       assert.equal(p.status, 200, JSON.stringify(p.json));
       return { ask: newAsk(), tasks: ["T0001"], to: { kind: "person", name: TO }, expect: { bytes: p.json.bytes, texts: p.json.texts.total }, ...more };
     },
-    async job(id, ok = (j) => j.state !== "running") {
+    async job(job, ok = (j) => j.state !== "running") {
       let j: Said = {};
-      await until(`the job ${id}`, async () => ok((j = (await a.get(`handover/jobs/${id}`)).json)), { ms: 60_000, every: 60, state: () => j });
+      await until(`the job ${job}`, async () => ok((j = (await a.get(`handover/jobs/${job}`)).json)), { ms: 60_000, every: 60, state: () => j });
       return j;
     },
-    task: (id = "T0001") => Tree.open(w.cwd, w.env).get<Task>(id)!,
-    head: () => git.head(w.cwd)!,
+    task: (task = "T0001") => Tree.open(root, w.env).get<Task>(task)!,
+    head: () => git.head(root)!,
+    at: (other) => opened(w, desk, other, { key, id }),
     files: () => fs.readdirSync(desk).sort(),
   };
   return a;
@@ -103,4 +112,35 @@ export async function app(o: { env?: Record<string, string>; change?: (r: Record
 export async function done(a: App): Promise<void> {
   await a.w.run(["live", "stop"]);
   await a.w.cleanup();
+}
+
+/** A file put aside as the app sends it; its SHA-256. */
+export async function putAside(a: App, data: Buffer): Promise<string> {
+  const sha = crypto.createHash("sha256").update(data).digest("hex");
+  const r = await ask("PUT", `${a.url}/handover/files/${sha}`, data, { Origin: ORIGIN, "Content-Type": "application/zip" });
+  assert.ok(r.status === 200 || r.status === 201, JSON.stringify(r.json));
+  return sha;
+}
+
+/** The research a job opened: its folder. */
+export function researchOf(a: App, id: string): string {
+  const trees = path.dirname(a.root);
+  return fs.readdirSync(trees).map((n) => path.join(trees, n)).find((r) => fs.existsSync(path.join(r, "strom.json")) && JSON.parse(fs.readFileSync(path.join(r, "strom.json"), "utf8")).id === id)!;
+}
+
+/** A computer with a research of its own and the app paired: whoever a task is sent to. */
+export async function recipient(o: { env?: Record<string, string> } = {}): Promise<App> {
+  const w = new World();
+  await w.withTree("Zkušební rodina");
+  return app({ made: { w }, ...o });
+}
+
+export const HOLD = "STROM_TEST_HANDOVER_HOLD";
+/** A file a job stands at while it is there. */
+export function holding(): { file: string; up: () => void; down: () => void; end: () => void } {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "strom-hold-"));
+  const file = path.join(dir, "stoj");
+  const up = () => fs.writeFileSync(file, "");
+  up();
+  return { file, up, down: () => fs.rmSync(file, { force: true }), end: () => fs.rmSync(dir, { recursive: true, force: true }) };
 }

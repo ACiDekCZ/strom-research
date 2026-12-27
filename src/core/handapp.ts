@@ -105,7 +105,7 @@ function livingOn(tree: Tree, p: TaskPack, image: string): number {
 }
 
 /** What an image is, for the sender: the source it is of, its image; a file of the person's by its name. */
-function scanTitle(tree: Tree, id: string): string {
+export function scanTitle(tree: Tree, id: string): string {
   const r = tree.get(id);
   if (!r) return id;
   if (r.type !== "media") return recordLabel(tree, r);
