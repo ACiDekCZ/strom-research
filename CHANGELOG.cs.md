@@ -74,11 +74,14 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   dalším sezení úkolu. Když může pomoct jen člověk (připojit prohlížeč, přihlásit se, projít kontrolou, povolit
   stahování), čeká jedna otázka za celý archiv a jeho úkoly se potom samy vrátí. Na archiv, kde to jde jen ručně, se
   strom neptá, a archiv, který stromu odepřel přístup, nechá být. Dřívější rozhodnutí platí dál; po `strom config set
-  archive.way ask` se strom ptá na každý archiv jako dosud, s `manual` zůstanou všechny na ruční uložení. `strom
-  config set run.gate off` vypne podmínku samostatné práce natrvalo: práce spuštěná z aplikace Strom začne hned a
-  spotřebu agenta nic nehlídá. Nastavit to může jen člověk v terminálu, zpět vede `strom config unset run.gate`. Na
-  nenastavenou podmínku se strom ptá jako dosud. Odkaz z aplikace otevře terminál, který řekne, kolik běhů v jednom
-  rodokmenu smí běžet teď, a před zvýšením se zeptá. Telefon ani agent počet nikdy nezvýší.
+  archive.way ask` se strom ptá na každý archiv jako dosud, s `manual` zůstanou všechny na ruční uložení. Nastavení
+  aplikace Strom umí archivy ukázat: kterou cestou na který strom chodí, kdo o ní rozhodl, co říká sám archiv a kolik
+  úkolů na něj čeká. Cesta se tam dá i změnit, u jednoho archivu nebo u všech, o kterých nikdo nerozhodl; telefon a
+  tablet ji mohou jen zpřísnit. U archivu, kde to jde jen ručně, teď strom odmítne `strom allow archive <host> --way
+  slow` i `--way browser`. `strom config set run.gate off` vypne podmínku samostatné práce natrvalo: práce spuštěná z
+  aplikace Strom začne hned a spotřebu agenta nic nehlídá. Nastavit to může jen člověk v terminálu, zpět vede `strom
+  config unset run.gate`. Na nenastavenou podmínku se strom ptá jako dosud. Odkaz z aplikace otevře terminál, který
+  řekne, kolik běhů v jednom rodokmenu smí běžet teď, a před zvýšením se zeptá. Telefon ani agent počet nikdy nezvýší.
 - **Drobné opravy:** `strom doctor` je pro člověka: agent při práci v sezení se to hned dozví a co sezení zapsalo, se
   zkontroluje při jeho uzavření; `strom app --live` řekne, že aplikace Strom výzkum sleduje, až když se opravdu spojí,
   jinak co zkontrolovat v prohlížeči, a `strom live` ukáže, kdy se aplikace naposledy ozvala; most k aplikaci Strom u

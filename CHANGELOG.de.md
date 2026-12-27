@@ -93,7 +93,11 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   erlauben), wartet eine einzige Frage zum Archiv, und seine Aufgaben kommen danach zurück. Zu einem Archiv, bei dem
   es nur von Hand geht, wird nicht gefragt, und ein Archiv, das strom abgewiesen hat, wird in Ruhe gelassen. Frühere
   Entscheidungen gelten weiter; mit `strom config set archive.way ask` wird wie bisher zu jedem Archiv gefragt, mit
-  `manual` bleibt bei allen das Speichern von Hand. `strom config set run.gate off` schaltet die Bedingung der
+  `manual` bleibt bei allen das Speichern von Hand. Die Einstellungen der Strom-App können die Archive zeigen: auf
+  welchem Weg strom zu jedem geht, wer das entschieden hat, was das Archiv selbst sagt und wie viele Aufgaben darauf
+  warten. Der Weg lässt sich dort auch ändern, für ein Archiv oder für alle, über die niemand entschieden hat; Telefon
+  und Tablet können ihn nur strenger machen. Für ein Archiv, in dem es nur von Hand geht, werden `strom allow archive
+  <host> --way slow` und `--way browser` jetzt abgelehnt. `strom config set run.gate off` schaltet die Bedingung der
   selbstständigen Arbeit dauerhaft aus: Aus der Strom-App gestartete Arbeit beginnt sofort, und nichts überwacht den
   Verbrauch des Agenten. Festlegen kann das nur ein Mensch im Terminal; zurück führt `strom config unset run.gate`.
   Nach einer nicht festgelegten Bedingung wird wie bisher gefragt. Ein Link der Strom-App öffnet das Terminal, das die

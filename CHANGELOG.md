@@ -79,11 +79,15 @@ The changes of each version in short. The full notes and the install lines are o
   when this one has none. When only a person can help (connect a browser, log in, answer a check, allow downloads),
   one question for the archive waits, and its tasks come back afterwards. An archive that can only be done by hand is
   not asked about, and one that refused strom is left alone. Decisions made earlier hold; `strom config set
-  archive.way ask` asks for each archive as before, `manual` leaves them all to be done by hand. `strom config set
-  run.gate off` switches the condition of working alone off for good: work started from the Strom app begins at once,
-  with nothing watching what the agent uses up. Only a person sets it, in the terminal; `strom config unset run.gate`
-  takes it back. A gate never set is asked about as before. A link of the Strom app opens the terminal, which says how
-  many runs of a tree go at once now and asks before it allows more. A phone or an agent never raises the number.
+  archive.way ask` asks for each archive as before, `manual` leaves them all to be done by hand. The settings of the
+  Strom app can show the archives: which way strom goes to each one, who decided it, what the archive itself says and
+  how many tasks wait for it. The way is changed there too, for one archive or for all those nobody decided about; a
+  phone or a tablet can only make it stricter. For an archive that can only be done by hand, `strom allow archive
+  <host> --way slow` and `--way browser` are now refused. `strom config set run.gate off` switches the condition of
+  working alone off for good: work started from the Strom app begins at once, with nothing watching what the agent
+  uses up. Only a person sets it, in the terminal; `strom config unset run.gate` takes it back. A gate never set is
+  asked about as before. A link of the Strom app opens the terminal, which says how many runs of a tree go at once now
+  and asks before it allows more. A phone or an agent never raises the number.
 - **Smaller fixes:** `strom doctor` is for the person: an agent at work in a session is told so at once, and what the
   session wrote is checked when it closes; `strom app --live` says that the Strom app follows the research only once
   it has connected, else what to check in the browser, and `strom live` says when the app was last heard from; the

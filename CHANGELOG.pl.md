@@ -83,11 +83,15 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   zalogować się, przejść sprawdzenie, zezwolić na pobieranie), czeka jedno pytanie o całe archiwum, a jego zadania
   potem same wracają. O archiwum, w którym można działać tylko ręcznie, strom nie pyta, a archiwum, które odmówiło
   stromowi, zostawia w spokoju. Wcześniejsze decyzje nadal obowiązują; po `strom config set archive.way ask` strom
-  pyta o każde archiwum jak dotąd, a z `manual` wszystkie zostają do ręcznego zapisania. `strom config set run.gate
-  off` wyłącza na stałe warunek samodzielnej pracy: praca uruchomiona z aplikacji Strom zaczyna się od razu, a zużycia
-  agenta nic nie pilnuje. Ustawić to może tylko człowiek w terminalu; powrót: `strom config unset run.gate`. O
-  nieustawiony warunek strom pyta jak dotąd. Odnośnik z aplikacji otwiera terminal, który podaje, ile przebiegów
-  jednego drzewa może teraz działać naraz, i pyta przed zwiększeniem. Telefon ani agent nigdy nie zwiększa tej liczby.
+  pyta o każde archiwum jak dotąd, a z `manual` wszystkie zostają do ręcznego zapisania. Ustawienia aplikacji Strom
+  mogą pokazać archiwa: którą drogą strom chodzi do każdego z nich, kto o tym zdecydował, co mówi samo archiwum i ile
+  zadań na nie czeka. Drogę można tam także zmienić, dla jednego archiwum albo dla wszystkich, o których nikt nie
+  zdecydował; telefon i tablet mogą ją tylko zaostrzyć. Dla archiwum, w którym można działać tylko ręcznie, strom
+  odrzuca teraz `strom allow archive <host> --way slow` oraz `--way browser`. `strom config set run.gate off` wyłącza
+  na stałe warunek samodzielnej pracy: praca uruchomiona z aplikacji Strom zaczyna się od razu, a zużycia agenta nic
+  nie pilnuje. Ustawić to może tylko człowiek w terminalu; powrót: `strom config unset run.gate`. O nieustawiony
+  warunek strom pyta jak dotąd. Odnośnik z aplikacji otwiera terminal, który podaje, ile przebiegów jednego drzewa
+  może teraz działać naraz, i pyta przed zwiększeniem. Telefon ani agent nigdy nie zwiększa tej liczby.
 - **Drobne poprawki:** `strom doctor` jest dla człowieka: agent podczas pracy w sesji od razu się o tym dowiaduje, a
   to, co sesja zapisała, jest sprawdzane przy jej zamknięciu; `strom app --live` mówi, że aplikacja Strom śledzi
   badanie, dopiero gdy naprawdę się połączy, a w przeciwnym razie, co sprawdzić w przeglądarce, i `strom live` podaje,
