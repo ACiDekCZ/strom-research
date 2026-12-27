@@ -601,8 +601,11 @@ const FOREIGN = new Set(["id", "refs", "fetched", "sha", "callNumber", "retracte
 /** An item is nothing without these. */
 const NEEDED = new Set(["media", "input"]);
 
-/** A record without its links to records that do not go; an item that is nothing without one goes with it. */
-export function within(r: AnyRecord, out: ReadonlyMap<string, AnyRecord>, nameOf: (id: string) => string | undefined): AnyRecord {
+/**
+ * A record without its links to records that do not go; an item that is nothing without one goes with it. `part`: it
+ * holds only a part of a fact (core/tasknumbers.ts valueHere) — that no source is in it says nothing of the fact.
+ */
+export function within(r: AnyRecord, out: ReadonlyMap<string, AnyRecord>, nameOf: (id: string) => string | undefined, part = false): AnyRecord {
   const outside = (v: unknown): v is string => typeof v === "string" && ID.test(v) && typeOfId(v) !== undefined && !out.has(v);
   const walk = (v: unknown, rule: Rule | Table | undefined, key: string): unknown => {
     const text = typeof rule === "string" && "TWNU".includes(rule);
@@ -637,6 +640,7 @@ export function within(r: AnyRecord, out: ReadonlyMap<string, AnyRecord>, nameOf
     return o;
   };
   const x = walk(r, FIELDS[r.type], "") as AnyRecord;
+  if (part) return x;
   const events = (x as { events?: Event[] }).events;
   // a fact all of whose sources stayed here is no proven one there
   for (const e of events ?? []) if ((e.status === "proven" || e.status === "probable") && !e.citations?.length) e.status = "possible";

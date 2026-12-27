@@ -99,9 +99,9 @@ function noLostFacts(v: unknown, rule: Rules): unknown {
 }
 
 /** A record as it is written here; undefined: nothing of it is left without what does not come. */
-export function recordHere<T extends AnyRecord>(r: T, t: Taking): T {
+export function recordHere<T extends AnyRecord>(r: T, t: Taking, part = false): T {
   const rule = FIELDS[r.type] as Table;
-  const x = within(noLostFacts(told(r, rule, "", t), rule) as AnyRecord, { has: (id: string) => !isTheirs(id) } as ReadonlyMap<string, AnyRecord>, () => undefined);
+  const x = within(noLostFacts(told(r, rule, "", t), rule) as AnyRecord, { has: (id: string) => !isTheirs(id) } as ReadonlyMap<string, AnyRecord>, () => undefined, part);
   // when a search was made is what it says; of anything else, when it came to be here
   return { ...x, ...(r.type === "search" ? {} : { created: t.at }), updated: t.at } as T;
 }
@@ -110,7 +110,8 @@ export function recordHere<T extends AnyRecord>(r: T, t: Taking): T {
 export function valueHere(type: RecordType, path: Path, value: unknown, t: Taking): unknown {
   // in the record it belongs to, so that each part of it is read by its own rule
   const wrapped = [...path].reverse().reduce<unknown>((v, k) => (typeof k === "number" ? [v] : { [k]: v }), value);
-  const x = recordHere({ ...(wrapped as Obj), id: "", type } as unknown as AnyRecord, t) as unknown;
+  // a value inside a fact comes without the rest of it: what the fact rests on stands here
+  const x = recordHere({ ...(wrapped as Obj), id: "", type } as unknown as AnyRecord, t, path[0] === "events" && path.length > 2) as unknown;
   return path.reduce<unknown>((v, k) => (v as Obj | undefined)?.[typeof k === "number" ? 0 : k], x);
 }
 
