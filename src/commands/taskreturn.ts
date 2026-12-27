@@ -100,7 +100,7 @@ register({
     { name: "left", type: "string", value: "<text>", description: `the task is not done: what is left to do (at most ${LEFT_MAX} characters)` },
     { name: "out", type: "string", value: "<file.zip>", description: "where to write it (default: the desktop, named after the task, the result and the day)" },
   ],
-  examples: ["strom task return --dry-run", "strom task return", 'strom task return --left "the marriage registers 1861–1870"', "strom task return --done", 'strom task return --out "result.zip"'],
+  examples: ["strom task return --dry-run", "strom task return", 'strom task return --left "the marriage registers from 1861 on"', "strom task return --done", 'strom task return --out "result.zip"'],
   run(ctx, { opts }) {
     const tree = ctx.tree();
     const w = wordsFor(ctx, tree);
