@@ -163,7 +163,7 @@ function aboutConflict(root: string, ctx: Context, id: string): string | undefin
   return c && c.type === "conflict" && c.state === "open" ? ui(tree.lang, "ui.link.conflict.say", { id: c.id, title: ownWords(tree, c.id, c.title) }) : undefined;
 }
 
-type TreeLink = Exclude<Link, { action: "menu" | "excerpt" | "media" | "new" | "book" | "handover" }>;
+type TreeLink = Exclude<Link, { action: "menu" | "excerpt" | "media" | "new" | "book" | "handover" }> | Extract<Link, { action: "handover"; decide: "agent" }>;
 
 /**
  * What a link asks of an agent — a conversation, tasks written for it — refused where nobody researches (an archive, a
@@ -192,6 +192,8 @@ function refusedHere(ctx: Context, root: string, link: TreeLink): { key: UIKey; 
     (link.action === "conflict" && link.do === "agent") ||
     // the agent deciding the hypotheses: nobody researches in an archive (back to the person: anywhere)
     (link.action === "hypotheses" && "decide" in link && link.decide === "agent") ||
+    // …and the results of tasks handed over
+    link.action === "handover" ||
     (link.action === "task" && link.do === "chat") ||
     (link.action === "fixes" && link.id !== undefined && !quietCheck(fixCheck(link.id) ?? { remedy: "read-again" }));
   if (!forAgent) return undefined;
@@ -326,6 +328,11 @@ async function inTerminal(ctx: Context, link: TreeLink, at?: string) {
       // (or picked in the Strom app — a variant, none holds, left open, taken back: only confirmed here)
       const { hypothesisDo } = await import("../cli/menu-links.ts");
       return end(await hypothesisDo(ctx, run, treeLang, root, link.id, link.do, link.variant));
+    }
+    case "handover": {
+      // who decides the results of tasks handed over: the agent only on the person's yes here (back to the person: anywhere)
+      const { handoverDecideDo } = await import("../cli/menu-links.ts");
+      return end(await handoverDecideDo(ctx, run, treeLang, root, link.source));
     }
     case "hypotheses": {
       // the agent's proposals of several taken: listed, then the person's yes here
@@ -606,7 +613,7 @@ async function openLink(ctx: Context, link: TakenLink, handed: { on: boolean }):
     return { text: "", data: { done: true, action: "new", trees, ...fellBack(opened) } };
   }
   // a task somebody sent, where no research runs to send its file to (spec 201 U9): always in a terminal, which asks for it
-  if (link.action === "handover") {
+  if (link.action === "handover" && "do" in link) {
     const where = ctx.settings.home()?.value ?? configDir(ctx.env);
     fs.mkdirSync(where, { recursive: true });
     if (ctx.io.tty) {
@@ -929,6 +936,8 @@ register(
       "opening one of them in the app (strom app) is offered first; with no terminal the result lists them (trees).\n" +
       "strom-research://handover?do=open — a task somebody sent (strom task hand), where no research runs to take its file: the\n" +
       "  terminal asks for the file and goes on as strom unpack. Of no research; the link never names a file.\n" +
+      "strom-research://handover?tree=<id>&decide=agent&source=own|other — the agent decides the results of tasks handed over (from the\n" +
+      "  user's own computer, or from somebody else) in this research on this computer: only on the person's yes in the terminal.\n" +
       "What writes tasks or starts the agent is said and asked in the terminal first; with run.confirm no (the person's,\n" +
       "this computer's) what only starts the agent on the subscription or AI credit starts at once, one line says so — a\n" +
       "price in money (save the history of a house asked for, its estimate one line), a consent, a deletion, a request sent, the gate\n" +

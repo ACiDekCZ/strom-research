@@ -88,8 +88,10 @@ const real = (p: string): string => {
 };
 
 /** The research's own value among the kept ones: by its folder (as written, else the folder it really is). */
-function keyFor(settings: Settings, root: string): string | undefined {
-  const all = settings.config.secondReaders;
+const keyFor = (settings: Settings, root: string): string | undefined => folderKey(settings.config.secondReaders, root);
+
+/** The key of a research among what this computer keeps by folders. */
+export function folderKey(all: Readonly<Record<string, unknown>> | undefined, root: string): string | undefined {
   if (!all || typeof all !== "object") return undefined;
   const key = path.resolve(root);
   if (Object.hasOwn(all, key)) return key;
@@ -156,12 +158,14 @@ export function keepSecond(settings: Settings, value: SecondReader, scope: { tre
   settings.save();
 }
 
-/** The values kept by a research's folder after it moved, or was forgotten (to undefined): none left of a folder gone. */
-export function repointSecond(cfg: Settings["config"], to: (root: string) => string | undefined): void {
-  if (!cfg.secondReaders) return;
-  const all = Object.fromEntries(Object.entries(cfg.secondReaders).flatMap(([k, v]) => ((at) => (at === undefined ? [] : [[at, v] as const]))(to(k))));
-  if (Object.keys(all).length) cfg.secondReaders = all;
-  else delete cfg.secondReaders;
+/** What is kept by a research's folder (its second reader, who decides its results) after it moved, or was forgotten (to undefined): none left of a folder gone. */
+export function repointKept(cfg: Settings["config"], to: (root: string) => string | undefined): void {
+  for (const field of ["secondReaders", "handoverDecides"] as const) {
+    if (!cfg[field]) continue;
+    const all = Object.fromEntries(Object.entries(cfg[field]).flatMap(([k, v]) => ((at) => (at === undefined ? [] : [[at, v] as const]))(to(k))));
+    if (Object.keys(all).length) Object.assign(cfg, { [field]: all });
+    else delete cfg[field];
+  }
 }
 
 /** The first reader of the scans of a research: its agent with exactly what its settings say. */

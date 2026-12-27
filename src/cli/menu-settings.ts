@@ -38,6 +38,7 @@ import { archivePermissions, archiveState, browserOnlyHere, signedHere } from ".
 import { chooseTerminal, terminalState } from "./terminals.ts";
 import { phoneState } from "../core/phone.ts";
 import { devicesList, devicesOn } from "../core/devices.ts";
+import { decideKey, DECIDES, handoverDecides, type DecideSource } from "../core/handoverdecide.ts";
 import { SECOND_MODES, secondChoices, secondReader, secondState } from "../core/secondreader.ts";
 import { fixEnv, pendingCount, pendingFixes, quietCheck } from "../commands/fixchecks.ts";
 import { isArchive as archiveHere } from "../core/mode.ts";
@@ -96,6 +97,8 @@ export async function settingsMenu(ctx: Context, run: Run, lang: string, root: s
             if (!archive) {
               const decide = ctx.settings.hypothesesDecide(tree);
               parts.push({ label: t("ui.settings.hypotheses", { state: t(decide === "agent" ? "ui.hypotheses.decide.agent" : "ui.hypotheses.decide.person") }), act: () => hypothesesStep(ctx, run, lang, root) });
+              // who decides the results of tasks handed over (spec 201 U19): of this research, on this computer
+              if (root) parts.push({ label: t("ui.settings.handover", { state: handoverState(ctx, lang, root) }), act: () => handoverStep(ctx, run, lang, root) });
               // the question before the agent starts from the Strom app's links (run.confirm, spec 123): this computer's
               parts.push({ label: t("ui.settings.runconfirm", { state: t(ctx.settings.runConfirm() === "no" ? "ui.runconfirm.no" : "ui.runconfirm.ask") }), act: () => runConfirmStep(ctx, run, lang) });
               // census records as a source of this research (spec 106): the person's switch, with the census tasks held while off
@@ -228,6 +231,31 @@ async function hypothesesStep(ctx: Context, run: Run, lang: string, root: string
   if (values[i] === "agent" && !(await ctx.confirm(t("ui.consent.hypotheses.agent"), false))) return;
   const own = !!tree && readStored(tree, "hypotheses.decide", "") !== undefined;
   await run(["config", "set", "hypotheses.decide", values[i]!, ...(own ? ["--for-tree"] : [])], true);
+}
+
+/** Who decides the results of tasks handed over in this research, of both kinds. */
+function handoverState(ctx: Context, lang: string, root: string): string {
+  const t = translator(lang);
+  const { own, other } = handoverDecides(ctx.settings, root);
+  const who = (v: string) => t(v === "agent" ? "ui.handover.decide.agent" : "ui.handover.decide.human");
+  return t("ui.handover.decide.state", { own: who(own), other: who(other) });
+}
+
+/**
+ * Who decides the results of tasks handed over: which ones first, then the person or the agent; 0 back with nothing
+ * changed. What the agent deciding means is said and asked by strom config set itself (the person's own yes).
+ */
+async function handoverStep(ctx: Context, run: Run, lang: string, root: string): Promise<void> {
+  const t = translator(lang);
+  const now = handoverDecides(ctx.settings, root);
+  const who = (v: string) => t(v === "agent" ? "ui.handover.decide.agent" : "ui.handover.decide.human");
+  const sources: DecideSource[] = ["own", "other"];
+  const s = await ctx.choose(t("ui.setup.handover"), sources.map((x) => ({ label: t(x === "own" ? "ui.setup.handover.own" : "ui.setup.handover.other", { state: who(now[x]) }) })), 0, { back: t("ui.browse.back") });
+  if (s === undefined) return;
+  const source = sources[s]!;
+  const i = await ctx.choose(t("ui.setup.handover.who"), [{ label: t("ui.hypotheses.decide.person") }, { label: t("ui.hypotheses.decide.agent") }], DECIDES.indexOf(now[source]), { back: t("ui.browse.back") });
+  if (i === undefined || DECIDES[i] === now[source]) return;
+  await run(["config", "set", decideKey(source), DECIDES[i]!, "--for-tree"], true);
 }
 
 /** Census records in this research: on, off, or off with the census tasks held (spec 106). */

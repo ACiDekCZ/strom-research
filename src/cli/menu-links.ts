@@ -13,6 +13,7 @@ import { askPaths, directionTasks, offerChat, setDirection } from "./menu-resear
 import { humanClaim, humanCost, humanDay, humanTask, humanWhen, whoSaid } from "./human.ts";
 import { lines, truncate } from "./format.ts";
 import { isArchive } from "../core/mode.ts";
+import { decideKey, handoverDecides, type DecideSource } from "../core/handoverdecide.ts";
 import type { UIKey } from "./ui.ts";
 import { actsAsArchive, kindOf, type Kind } from "../core/state.ts";
 import { sessionSaid } from "../core/theirs.ts";
@@ -1315,6 +1316,22 @@ export async function hypothesesDo(ctx: Context, run: Run, lang: string, root: s
   if ((await run(["config", "set", "hypotheses.decide", decide, "--for-tree"], true)) !== 0) return false;
   ctx.settings.reload();
   out(ctx, t(decide === "agent" ? "ui.link.hypotheses.agent.done" : "ui.link.hypotheses.person.done"));
+  return true;
+}
+
+/**
+ * The agent deciding the results of tasks handed over, as the Strom app asks it (strom-research://handover?…&decide=agent):
+ * what it means and the question are the command's own (strom config set handover.decide.<source> agent --for-tree).
+ */
+export async function handoverDecideDo(ctx: Context, run: Run, lang: string, root: string, source: DecideSource): Promise<boolean> {
+  const t = translator(lang);
+  const own = source === "own";
+  if (handoverDecides(ctx.settings, root)[source] === "agent") return stop(ctx, t(own ? "ui.link.handover.own.already" : "ui.link.handover.other.already"));
+  out(ctx, t("ui.link.asks", { what: t(own ? "ui.link.what.handover.own" : "ui.link.what.handover.other"), name: Tree.open(root, ctx.env).config.name }));
+  if ((await run(["config", "set", decideKey(source), "agent", "--for-tree"], true)) !== 0) return false;
+  ctx.settings.reload();
+  if (handoverDecides(ctx.settings, root)[source] !== "agent") return false;
+  out(ctx, t(own ? "ui.link.handover.own.done" : "ui.link.handover.other.done"));
   return true;
 }
 

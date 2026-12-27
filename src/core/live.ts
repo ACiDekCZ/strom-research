@@ -1546,6 +1546,7 @@
 // written then (a send, an original) is finished; only new requests need the
 // new secret. Nothing is replaced on a timer.
 
+import { decideKey, DECIDE_SOURCES, handoverDecides } from "./handoverdecide.ts";
 import { isSharedNumber } from "./sharednumber.ts";
 import { claudeLoginSeen, type LoginSeen } from "./claudedir.ts";
 import { factIn, factNow, settleVerify, verifyCounts } from "./verify.ts";
@@ -1805,6 +1806,7 @@ const CODES = {
   "ui.history.kinds.link": "history.kinds.link",
   "ui.history.align.link": "history.align.link",
   "ui.hypotheses.link": "hypotheses.link",
+  "ui.handover.decide.link": "handover.decide-link",
 } as const;
 
 /**
@@ -3853,7 +3855,7 @@ function channelOf(env: Env): { channel?: "beta" } {
 /** /status handover: from which strom a file is opened and where it is had; who decides about a result (a person, until told otherwise); `from`: the task somebody sent, in its own research. */
 function handoverStatus(env: Env, tree: Tree, shared: string | undefined, archives: () => number): Record<string, unknown> {
   const from = recipientSaid(tree, { archives, ...(shared ? { shared } : {}) });
-  return { strom: HANDOVER_SINCE, installUrl: updateChannel(env) === "beta" ? BETA_RESEARCH_URL : RESEARCH_URL, decide: { own: "human", other: "human" }, jobs: [], ...(from ? { from } : {}) };
+  return { strom: HANDOVER_SINCE, installUrl: updateChannel(env) === "beta" ? BETA_RESEARCH_URL : RESEARCH_URL, decide: actsAsArchive(tree) ? { own: "human", other: "human" } : handoverDecides(new Settings(env, {}), tree.root), jobs: [], ...(from ? { from } : {}) };
 }
 
 /** At most so many tasks of the queue the app is told (the rest counted): what comes next, then what was put aside. */
@@ -6098,7 +6100,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     // what the app sends may change what /status says without a commit (a send waiting, a reading, a batch): made again
     // (what only reads, though asked by POST: the images of the tree's file, what the research has of files)
     // (the request to sign: said at each ask, never kept with what was made)
-    const onlyReads = req.method === "POST" && (what === "images" || (what === "media" && sub === "known") || (what === "archives" && sub === "sign") || what === "handover");
+    const onlyReads = req.method === "POST" && (what === "images" || (what === "media" && sub === "known") || (what === "archives" && sub === "sign") || (what === "handover" && sub !== "decide"));
     // the whole book's switch and its tasks set right: the app checks /status at once (spec 105 U7) — the next one is new
     // (an archive's way and the common choice the same: the rev answered is that of the next /status, spec 206)
     const checked = req.method === "POST" && ((what === "books" && (sub === "whole" || sub === "fix")) || what === "archives");
@@ -6186,6 +6188,10 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     }
     // the Strom app paired here: its pairing, its sealed requests (a decision of the person's own), the list of them
     if (t === token && what === "device" && here.answer(req, res, origin, sub, act, rest)) return;
+    if (req.method === "POST" && t === token && what === "handover" && sub === "decide" && !act) {
+      writeFor(req, res, origin, handoverDecideWrite());
+      return;
+    }
     if (t === token && what === "handover" && taskHands.answer(req, res, origin, sub, act, rest, tail, past)) return;
     if (req.method === "POST" && t === token && what === "conflict" && sub && !act) {
       // the bridge cannot tell the app from an agent on this computer (the secret is in the research's folder, an Origin
@@ -12074,6 +12080,36 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       done(_tree, _data, h) {
         return { ok: true, decide: "person", head: h, parent: before };
       },
+      refused() {
+        return undefined;
+      },
+    };
+  };
+
+  /**
+   * Who decides the results of tasks handed over (POST /handover/decide {source, decide}; core/handoverdecide.ts): the
+   * person again at once (strom config set handover.decide.<source> human --for-tree); the agent only on the person's yes
+   * in the terminal the link opens: 403 handover.decide-link, of the app paired here too. 409 handover.archive, 400
+   * handover.invalid.
+   */
+  const handoverDecideWrite = (): AppWrite => {
+    const now = () => ({ decide: handoverDecides(new Settings(env, {}), root) });
+    return {
+      what: "who decides the results of tasks handed over",
+      codes: { badBody: "handover.invalid", busy: "research.busy", failed: "handover.failed" },
+      busyStatus: 503,
+      ask(tree, body) {
+        const source = DECIDE_SOURCES.find((s) => s === body.source);
+        if (Object.keys(body).length !== 2 || !source || (body.decide !== "human" && body.decide !== "agent")) return { code: 400, body: refusal(`the body: {"source": "own"|"other", "decide": "human"|"agent"}`, "handover.invalid") };
+        if (actsAsArchive(tree)) return { code: 409, body: refusal("nobody researches here: no result is decided by an agent", "handover.archive") };
+        if (now().decide[source] === body.decide) return { code: 200, body: now() };
+        if (body.decide === "agent") {
+          const link = `${linkScheme(env)}://handover?${new URLSearchParams({ tree: tree.config.id, decide: "agent", source })}`;
+          return { code: 403, body: { ...said(tree.lang, "ui.handover.decide.link"), link } };
+        }
+        return { args: ["config", "set", decideKey(source), "human", "--for-tree"] };
+      },
+      done: now,
       refused() {
         return undefined;
       },

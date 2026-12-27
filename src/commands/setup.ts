@@ -10,6 +10,7 @@ import { spawnSync } from "node:child_process";
 import { APP_URL_INVALID_SETTING, register } from "../cli/registry.ts";
 import type { Context } from "../cli/context.ts";
 import { lines, secondsIn, shellArg, table } from "../cli/format.ts";
+import { decidesOf, decideSource, keepDecide, letsAgent, type Decides } from "../core/handoverdecide.ts";
 import { appWebPages, ARCHIVE_WAYS, GATE_OFF, checkValue, configFile, DEFAULT_BUDGET, IMPORT_ASK, DEFAULT_HISTORY_PACE, DEFAULT_LIVE_IDLE_MINUTES, DEFAULT_READ_PARALLEL, DEFAULT_RUN_MINUTES, DEFAULT_RUN_PARALLEL, HISTORY_PACES, historySwitches, OTHER_ENV, readStored, SETTINGS, settingDef, settingDescription, writeStored, type SettingDef } from "../core/config.ts";
 import { syncAgentFiles } from "../agents/files.ts";
 import type { Input, Media, Task, TreeConfig } from "../core/model.ts";
@@ -1437,6 +1438,8 @@ const FALLBACKS: Record<string, (s: Context["settings"], tree: TreeConfig | unde
   "run.gate.anyway": () => "ask",
   "sort.confirm": () => "ask",
   "hypotheses.decide": () => "agent",
+  "handover.decide.own": () => "human",
+  "handover.decide.other": () => "human",
   "excerpts.quality": (s, tree) => s.excerpts(tree).quality,
   "excerpts.for": (s, tree) => s.excerpts(tree).for,
   "excerpts.mb": (s, tree) => s.excerpts(tree).mb,
@@ -1466,6 +1469,8 @@ function effective(ctx: Context, def: SettingDef, recordset?: string): { value: 
     return r ?? { value: said.url, source: "default" };
   }
   const tree = treeSettings(ctx);
+  const handed = decideSource(def.key);
+  if (handed) return decidesOf(s.config, handed, tree ? rootHere(ctx) : undefined);
   if (def.key === "home") return s.home() ?? { value: undefined, source: "unset" };
   if (def.key === "shared") return s.shared() ?? { value: undefined, source: "unset" };
   if (def.key === "trees") return s.trees() ?? { value: undefined, source: "unset" };
@@ -2000,6 +2005,25 @@ async function sortDecision(ctx: Context, key: string, value: string | number | 
   ));
 }
 
+/**
+ * Who decides the results of tasks handed over (core/handoverdecide.ts), of this computer or of one research on it: the
+ * agent only on the person's own yes in their terminal — no window, no link and no app stands for it —, the person again
+ * by anybody. Undefined: another setting. false: the person said no — nothing changed.
+ */
+async function decideSetting(ctx: Context, key: string, value: string | undefined, forTree: boolean): Promise<boolean | undefined> {
+  const source = decideSource(key);
+  if (!source) return undefined;
+  const root = forTree ? ctx.tree().root : undefined;
+  const next = value as Decides | undefined;
+  if (letsAgent(ctx.settings.config, source, next, root)) {
+    const set = `strom config ${next === undefined ? "unset" : "set"} ${key}${next === undefined ? "" : ` ${next}`}${forTree ? " --for-tree" : ""}`;
+    const question = `Let the agent decide the results of tasks handed over ${source === "own" ? "to another computer of the user" : "to somebody else"}${forTree ? " in this research" : ", in every research on this computer"} — strom writes what it is sure of, the rest waits for the user?`;
+    if (!(await ctx.requireHumanYes(question, set, key, ui(ctx.uiLang(), source === "own" ? "ui.consent.handover.own" : "ui.consent.handover.other"), { window: false }))) return false;
+  }
+  keepDecide(ctx.settings, source, next, root);
+  return true;
+}
+
 /** The tree here, or undefined where none opens. */
 function safeTree(ctx: Context): Tree | undefined {
   try {
@@ -2412,6 +2436,10 @@ register(
       "to look at again after a change of the tree (strom task review): agent — its run keeps, rewords, drops or merges them,",
       "each undone by the user (--undo); the user's own tasks and what it is not sure of it only proposes. A value set for the",
       "hypotheses before holds for them too; proposals already waiting stay the user's.",
+      "handover.decide.own, handover.decide.other: human (default) | agent — who decides the result of a task handed over, of",
+      "the user's own computer and of somebody else. agent: strom task accept has an agent look at the result and strom writes",
+      "what it is sure of as one change (strom task undo takes it back), the rest waits for the user. Kept on this computer",
+      "only, never with the research; agent only by the user in their own terminal (an agent is refused, code 4).",
     ].join("\n"),
     options: [{ name: "for-tree", type: "boolean", description: "only for the current tree (saved in its strom.json)" }],
     examples: ["strom config set lang cs", 'strom config set shared "/Volumes/Big/strom-shared"', "strom config set model.vision opus --for-tree", "strom config set run.minutes 45", "strom config set hypotheses.decide person --for-tree"],
@@ -2436,6 +2464,12 @@ register(
       const scopeArgs = opts["for-tree"] ? { for: "tree" as const } : { for: "user" as const };
       let text: string;
       let data: Record<string, unknown>;
+      const handed = await decideSetting(ctx, def.key, String(value), opts["for-tree"] === true);
+      if (handed !== undefined) {
+        if (!handed) return kept(ctx, def);
+        const of = opts["for-tree"] ? ctx.tree().config.name : undefined;
+        return { text: `${def.key} = ${value}${of === undefined ? "" : ` for tree "${of}" on this computer`}`, data: { key: def.key, value, scope: of === undefined ? "user" : "tree" } };
+      }
       if (opts["for-tree"]) {
         if (!(await sortDecision(ctx, def.key, value, "tree"))) return kept(ctx, def);
         const tree = setTreeSetting(ctx, def.key, value);
@@ -2486,7 +2520,11 @@ register(
     examples: ["strom config unset shared", "strom config unset agent --for-tree"],
     async run(ctx, { args, opts }) {
       const def = settingDef(args[0]!);
-      if (opts["for-tree"]) {
+      const handed = await decideSetting(ctx, def.key, undefined, opts["for-tree"] === true);
+      if (handed === false) return kept(ctx, def);
+      if (handed) {
+        // said below as any other
+      } else if (opts["for-tree"]) {
         if (!(await sortDecision(ctx, def.key, undefined, "tree"))) return kept(ctx, def);
         setTreeSetting(ctx, def.key, undefined);
       } else if (!(await setUserSetting(ctx, def.key, undefined))) return kept(ctx, def);

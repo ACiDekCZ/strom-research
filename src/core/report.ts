@@ -670,6 +670,9 @@ export function configArea(config: Record<string, unknown>, o: { archive: boolea
   const second = config.secondReader as { mode?: unknown } | undefined;
   if (!o.archive && second && typeof second === "object" && plain(second.mode)) out.secondReader = second.mode;
   if (!o.archive && config.secondReaders && typeof config.secondReaders === "object") out.secondReaders = Object.keys(config.secondReaders).length;
+  // who decides the results of tasks handed over: where the agent does, of how many researches by themselves
+  if (!o.archive && config.handoverDecide && typeof config.handoverDecide === "object") out.handoverDecide = Object.entries(config.handoverDecide).filter(([k, v]) => (k === "own" || k === "other") && v === "agent").map(([k]) => k).join(" ") || "human";
+  if (!o.archive && config.handoverDecides && typeof config.handoverDecides === "object") out.handoverDecides = Object.keys(config.handoverDecides).length;
   if (Array.isArray(config.hooks)) out.hooks = config.hooks.length;
   if (config.connectorRoutes && typeof config.connectorRoutes === "object")
     out.connectorRoutes = Object.fromEntries(Object.entries(config.connectorRoutes as Record<string, { via?: unknown }>).filter(([n]) => /^[a-z0-9-]{1,60}$/.test(n)).map(([n, r]) => [n, typeof r?.via === "string" ? r.via : "?"]));

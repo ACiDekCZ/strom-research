@@ -21,6 +21,7 @@
 // strom-beta) has a scheme of its own, strom-research-beta://, registered and
 // taken off the same way — never the person's strom-research://.
 
+import { DECIDE_SOURCES, type DecideSource } from "./handoverdecide.ts";
 import fs from "node:fs";
 import path from "node:path";
 import { execFile, spawnSync } from "node:child_process";
@@ -323,6 +324,7 @@ export type Link =
   | { action: "history-align"; tree: string; prune?: "1" }
   | { action: "new"; app: string; browser?: BrowserKind; file?: string; name?: string }
   | { action: "handover"; do: (typeof LINK_HANDOVER_DOS)[number] }
+  | { action: "handover"; tree: string; source: DecideSource; decide: "agent" }
   | { action: "menu" };
 
 /**
@@ -387,7 +389,8 @@ function linkParts(text: string | undefined, scheme: string): Link {
   const q = url.searchParams;
   // the links without a research: a task somebody sent becomes one — the file is asked for in the terminal, never named
   // by the link (whatever else it carries is not read) —, or a tree of the app
-  if (action === "handover") return { action, do: oneOf(q, "do", LINK_HANDOVER_DOS) };
+  // (…&decide=agent of a research: the agent deciding the results of its tasks handed over, the person's yes in the terminal)
+  if (action === "handover" && !q.has("decide")) return { action, do: oneOf(q, "do", LINK_HANDOVER_DOS) };
   if (action === "new") {
     const app = q.get("app") ?? "";
     if (!APP_TOKEN.test(app)) throw new LinkError("no tree of the app named");
@@ -488,6 +491,8 @@ function linkParts(text: string | undefined, scheme: string): Link {
       if (variant !== undefined && !VARIANT.test(variant)) throw new LinkError("no variant named");
       return { action, tree: id, id: idOf(q, "id", HYPOTHESIS, true)!, do: how, ...(variant ? { variant } : {}) };
     }
+    case "handover":
+      return { action, tree: id, source: oneOf(q, "source", DECIDE_SOURCES), decide: oneOf(q, "decide", ["agent"] as const) };
     case "hypotheses": {
       // the agent's proposals taken: the hypotheses by their IDs only (at most LINK_ACCEPT_MAX), listed and confirmed
       // in the terminal

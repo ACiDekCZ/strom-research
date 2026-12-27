@@ -20,7 +20,7 @@ test("the link carries its one word: no research, file, address or agent is read
     assert.deepEqual(link, { action: "handover", do: "open" }, more);
     assert.equal(linkText(link as Exclude<typeof link, { action: "menu" }>), LINK);
   }
-  for (const bad of ["strom-research://handover", "strom-research://handover?do=accept", "strom-research://handover?do=Open", "strom-research://handover?do=", "strom-research://handover?tree=0f8c2d4e-1b2a-4c3d-9e8f-7a6b5c4d3e2f&decide=agent&source=own"])
+  for (const bad of ["strom-research://handover", "strom-research://handover?do=accept", "strom-research://handover?do=Open", "strom-research://handover?do=", "strom-research://handover?tree=0f8c2d4e-1b2a-4c3d-9e8f-7a6b5c4d3e2f&decide=agent"])
     assert.throws(() => parseLink(bad), LinkError, bad);
 });
 
