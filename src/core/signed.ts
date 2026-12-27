@@ -2,7 +2,7 @@
 // (its terms, its robots.txt, its own reply) may have one, with the words it refuses with read beside it. It is kept in
 // the person's settings (archives.json) at every host of the archive:
 //
-//   signed   { at, quote, source, checked?, terms, tree?, robots? } — holds, as long as the terms are those signed
+//   signed   { at, quote, source, checked?, terms, tree?, robots?, req? } — holds, as long as the terms are those signed
 //   paused   { at, answer, signedAt? } — the archive refused at work: over at once, only a new signature starts again
 //   lapsed   { at, signedAt, quote, source } — what the archive says is no more what was signed
 //
@@ -11,8 +11,8 @@
 // The level and the way of the archive stay as they are: an older strom beside this one, which knows nothing of a
 // signature, keeps the archive by hand.
 //
-// NOTHING HERE WRITES A SIGNATURE, and nothing else does yet: no command, no setting, no path of the bridge. A record
-// that is not whole, one of settings not verified as the person's, one at some hosts of the archive only is as none.
+// NOTHING HERE WRITES A SIGNATURE. One place does: the person's own yes to the question in the research's window
+// (core/archivesign.ts writeSigned) — no command, no setting, no path of the bridge. A record that is not whole, one of settings not verified as the person's, one at some hosts of the archive only is as none.
 // What makes it stricter (a pause, a lapse) counts from every place.
 //
 // `terms` is a print of what the level stands on in strom's list: the main quote, where it is from, its address and
@@ -33,7 +33,7 @@ export interface SignedRobots {
 
 export interface Signed {
   at: string;
-  /** The words it was signed against, where they are from ("robots.txt", the name of the page; a letter: empty) and the day they were checked. */
+  /** The words it was signed against, where they are from ("robots.txt", the address of the page; a letter: empty) and the day they were checked. */
   quote: string;
   source: string;
   checked?: string;
@@ -42,6 +42,8 @@ export interface Signed {
   /** The research it was signed in. */
   tree?: string;
   robots?: SignedRobots;
+  /** The request it answered (core/archivesign.ts): a process that ended between the two writes left it signed. */
+  req?: string;
 }
 
 export interface Paused {
@@ -133,7 +135,7 @@ function liveRobots(entries: readonly KnownTerms[], nets: readonly string[], jus
 }
 
 /** What a signature given now would stand on: the words, their print, the robots.txt read — undefined where there is nothing to sign. */
-export function signBasis(known: readonly KnownTerms[], host: string, nets: readonly string[] = []): { hosts: string[]; basis: Omit<Signed, "at" | "tree"> } | undefined {
+export function signBasis(known: readonly KnownTerms[], host: string, nets: readonly string[] = []): { hosts: string[]; basis: Omit<Signed, "at" | "tree" | "req"> } | undefined {
   const entries = archiveEntries(known, host);
   if (!signable(entries)) return undefined;
   const q = refusalQuote(entries.find((k) => within(host, k.host)) ?? entries[0]!)!;
@@ -142,8 +144,7 @@ export function signBasis(known: readonly KnownTerms[], host: string, nets: read
     hosts: [...new Set(entries.map((k) => k.host))],
     basis: {
       quote: q.quote,
-      // (the name of a page of terms is who writes the signature's to add: the list keeps its address only)
-      source: q.kind === "robots" ? "robots.txt" : "",
+      source: q.kind === "robots" ? "robots.txt" : q.kind === "terms" ? (q.url ?? "") : "",
       ...(q.checked ? { checked: q.checked } : {}),
       terms: termsPrint(entries),
       ...(live.ai.length || live.all ? { robots: { ...(live.ai.length ? { ai: live.ai } : {}), ...(live.all ? { all: true } : {}) } } : {}),

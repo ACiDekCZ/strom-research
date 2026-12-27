@@ -256,8 +256,9 @@ export interface ArchiveRecord {
   wholeBook?: { have: boolean; at: string; by: "terminal" | "app" };
   /**
    * The person's signed consent to an archive that keeps its images for a person's hand itself, what stopped it, and
-   * what ended it (core/signed.ts): at most one of them, the same at every host of the archive. Nothing of this strom
-   * writes `signed`; a pause and a lapse go only with a new signature.
+   * what ended it (core/signed.ts): at most one of them, the same at every host of the archive. `signed` is
+   * written by the person's answer in the research's own window alone (core/archivesign.ts); a pause and a lapse go
+   * only with a new signature, or taken back by the person.
    */
   signed?: Signed;
   paused?: Paused;
@@ -382,29 +383,39 @@ export function loadArchives(env: Env): ArchivesStore {
 }
 
 /**
- * Change the store: read afresh under its lock, changed, written whole — several strom processes run side by side,
- * none wipes out what another saved meanwhile. False when it cannot be written here (an agent's sandbox: the
- * settings folder is not its to write) — what was decided holds for this command only.
+ * Work on the store under its lock, read afresh: `save` writes it whole. Several strom processes run side by side, none
+ * wipes out what another saved meanwhile; what stands on it beside it (core/archivesign.ts) is written under the same
+ * lock. Undefined when it cannot be written here (an agent's sandbox: the settings folder is not its to write).
  */
-export function updateArchives(env: Env, change: (s: ArchivesStore) => void): boolean {
+export function withArchives<T>(env: Env, work: (s: ArchivesStore, save: () => void) => T): { did: T } | undefined {
   const file = archivesFile(env);
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const release = acquireLock(`${file}.lock`, { owner: "strom archives", waitMs: 10_000, staleMs: 60_000 });
     try {
       const s = loadArchives(env);
-      change(s);
-      delete s.broken;
-      writeJson(file, s);
-      return true;
+      return {
+        did: work(s, () => {
+          delete s.broken;
+          writeJson(file, s);
+        }),
+      };
     } finally {
       release();
     }
   } catch (err) {
     const code = (err as NodeJS.ErrnoException)?.code ?? "";
-    if (["EACCES", "EPERM", "EROFS"].includes(code)) return false;
+    if (["EACCES", "EPERM", "EROFS"].includes(code)) return undefined;
     throw err;
   }
+}
+
+/** Change the store (withArchives). False when it cannot be written here — what was decided holds for this command only. */
+export function updateArchives(env: Env, change: (s: ArchivesStore) => void): boolean {
+  return !!withArchives(env, (s, save) => {
+    change(s);
+    save();
+  });
 }
 
 /**
@@ -1005,7 +1016,7 @@ function signStateOf(env: Env, store: ArchivesStore, host: string, nets: readonl
 }
 
 /** The limiter's states a command reads: the folder it works with, and the one the person's settings name. */
-function netsOf(env: Env, net: string | undefined): string[] {
+export function netsOf(env: Env, net: string | undefined): string[] {
   const named = settingsTrust(env).sharedNamed;
   return [...new Set([net, named ? path.join(named, "net") : undefined].filter((d): d is string => !!d))];
 }

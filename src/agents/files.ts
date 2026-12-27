@@ -314,7 +314,7 @@ export function permissionPath(abs: string): string {
 
 /** What strom keeps in its settings folder that no agent reads or edits: the seal keys, the person's settings,
  * consents, permissions, logins, the words of the tasks handed over, the phone's connection and the phones paired. */
-const SETTINGS_KEPT = ["keys", "handovers", "config.json", "consents.json", "archives.json", "logins.json", "agents-taught.json", "shortcut", "phone.json", "phones.json", "phone-run.json", "phone-ask.json"];
+const SETTINGS_KEPT = ["keys", "handovers", "config.json", "consents.json", "archives.json", "archive-sign.json", "logins.json", "agents-taught.json", "shortcut", "phone.json", "phones.json", "phone-run.json", "phone-ask.json"];
 
 /**
  * The parts of strom's settings folder kept from the agents, each with whether it is a folder. The whole folder —
