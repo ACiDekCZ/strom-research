@@ -19,7 +19,7 @@ const ASKED: Record<string, [ask: string, code: number][]> = {
   "tree.ged": [["tree.ged", 200]],
   "images.ged": [["images.ged", 200]],
   archives: [["archives", 200]],
-  handover: [["handover/preview?task=T0001&to=person", 200], ["handover/preview", 400], ["handover/texts?task=T0001&to=person", 200], ["handover/jobs/x", 404]],
+  handover: [["handover/preview?task=T0001&to=person", 200], ["handover/preview", 400], ["handover/texts?task=T0001&to=person", 200], ["handover/jobs/x", 404], [`handover/files/${"0".repeat(64)}`, 404]],
   "ged.state": [["ged.state", 200]],
   image: [[`image/${"0".repeat(64)}`, 404]],
   log: [["log", 200], ["log?since=2026-01-01T00:00:00Z", 200]],
