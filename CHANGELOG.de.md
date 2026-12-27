@@ -85,34 +85,43 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   angenommen, werden Titel, Häuser und Rahmen in einem Schritt gespeichert; Rückgängig stellt die Datei wieder her,
   wie sie war, und was seither von Hand geändert wurde, bleibt. Bei ausgeschalteter Einstellung bleibt alles wie
   bisher.
-- **Selbstständige Arbeit, auch aus der App:** `strom config set run.gate off` schaltet die Bedingung der
+- **Weniger Fragen: Archive und selbstständige Arbeit:** Zu einem Archiv, über das niemand entschieden hat, fragt
+  strom nicht mehr vorab: Es geht auf dem Standardweg dorthin (langsam, über den Browser des Agenten oder von Hand)
+  und sagt das. Halten die Regeln des Archivs oder seine Prüfung, ob ein Mensch am Computer sitzt, den langsamen Weg
+  auf, macht strom von selbst über den Browser weiter, und hat diese Sitzung keinen, in der nächsten Sitzung der
+  Aufgabe. Kann nur ein Mensch helfen (einen Browser verbinden, sich anmelden, die Prüfung beantworten, Downloads
+  erlauben), wartet eine einzige Frage zum Archiv, und seine Aufgaben kommen danach zurück. Zu einem Archiv, bei dem
+  es nur von Hand geht, wird nicht gefragt, und ein Archiv, das strom abgewiesen hat, wird in Ruhe gelassen. Frühere
+  Entscheidungen gelten weiter; mit `strom config set archive.way ask` wird wie bisher zu jedem Archiv gefragt, mit
+  `manual` bleibt bei allen das Speichern von Hand. `strom config set run.gate off` schaltet die Bedingung der
   selbstständigen Arbeit dauerhaft aus: Aus der Strom-App gestartete Arbeit beginnt sofort, und nichts überwacht den
   Verbrauch des Agenten. Festlegen kann das nur ein Mensch im Terminal; zurück führt `strom config unset run.gate`.
   Nach einer nicht festgelegten Bedingung wird wie bisher gefragt. Ein Link der Strom-App öffnet das Terminal, das die
   jetzige Zahl der Läufe eines Stammbaums nennt und vor einer Erhöhung fragt. Ein Telefon oder ein Agent erhöht die
   Zahl nie.
 - **Kleinere Korrekturen:** `strom doctor` ist für den Menschen: Ein Agent bei der Arbeit in einer Sitzung erfährt das
-  sofort, und was die Sitzung geschrieben hat, wird bei ihrem Abschluss geprüft; Die Brücke zur Strom-App belastet bei
-  einer großen Forschung den Prozessor weniger, während Agenten schreiben, und antwortet der App früher; was ein
-  Mensch aus der App schreibt, kommt vor der Berechnung der Übersicht für sie; eine Brücke, die gleich nach ihrem
-  Start endet, wird wieder gestartet; Codex als Leser der Scans wird das Schreiben seines Berichts nicht mehr
-  verweigert; lehnt der Dienst des zweiten Lesers dessen Modell ab, sagt strom es und startet ihn mit diesem Modell
-  eine Stunde lang nicht wieder; ein schreibender Befehl scheitert nicht mehr gelegentlich, während daneben ein Leser
-  der Scans seinen Bericht schreibt; auf ein langsames Archiv wird gewartet, solange es sendet, und ein
-  abgeschnittenes Bild wird noch einmal angefordert; eine Prüfung von `strom doctor`, die fehlschlägt, wird gemeldet
-  und die anderen laufen weiter; Listen behalten die Reihenfolge ihrer Nummern auch über 9999; `strom run` sagt nach
-  dem Ende einer Sitzung, was noch läuft; `live.log` sagt, wohin die Zeit eines Sendens ging; unter macOS erkennt
-  strom einen Ordner mit Akzenten im Namen auch dann, wenn das System keine Sprache vorgibt; die Brücke nennt der App
-  die Hauptperson des Stammbaums, auch wenn sie ohne Änderung des Stammbaums wechselt; `strom ask` fragt nicht mehr,
-  ob dem Ordner mit dem Code von strom vertraut wird: Der Agent darf ihn nur lesen; Ausschnitte der Scans werden auch
-  während der Arbeit von Agenten aufgeräumt: Über 2 GB werden die seit drei Stunden unbenutzten gelöscht, die ältesten
-  zuerst, und ein wieder benötigter wird neu erstellt; ist das gewählte Terminal installiert, antwortet aber nicht,
-  versucht strom es noch einmal, und das Fenster im Standardterminal sagt das, statt es als nicht installiert zu
-  melden; das Menü sagt einmal in sieben Tagen, wie viel Speicherplatz sich freigeben lässt, nicht bei jedem Öffnen
-  (unter *Einstellungen → Wartung* steht es immer); `strom tidy` lässt die Ausschnitte der Scans, mit denen in den
-  letzten vierzehn Tagen die Datei für die Strom-App erstellt wurde, sodass sie nicht immer wieder neu entstehen; und
-  müssen sie verkleinert werden, um in die Grenze zu passen, ändert ein Eintrag mehr oder weniger nicht mehr die
-  Qualität aller.
+  sofort, und was die Sitzung geschrieben hat, wird bei ihrem Abschluss geprüft; `strom app --live` sagt erst dann,
+  dass die Strom-App der Forschung folgt, wenn sie sich wirklich verbunden hat, sonst, was im Browser zu prüfen ist,
+  und `strom live` zeigt, wann sich die App zuletzt gemeldet hat; Die Brücke zur Strom-App belastet bei einer großen
+  Forschung den Prozessor weniger, während Agenten schreiben, und antwortet der App früher; was ein Mensch aus der App
+  schreibt, kommt vor der Berechnung der Übersicht für sie; eine Brücke, die gleich nach ihrem Start endet, wird
+  wieder gestartet; Codex als Leser der Scans wird das Schreiben seines Berichts nicht mehr verweigert; lehnt der
+  Dienst des zweiten Lesers dessen Modell ab, sagt strom es und startet ihn mit diesem Modell eine Stunde lang nicht
+  wieder; ein schreibender Befehl scheitert nicht mehr gelegentlich, während daneben ein Leser der Scans seinen
+  Bericht schreibt; auf ein langsames Archiv wird gewartet, solange es sendet, und ein abgeschnittenes Bild wird noch
+  einmal angefordert; eine Prüfung von `strom doctor`, die fehlschlägt, wird gemeldet und die anderen laufen weiter;
+  Listen behalten die Reihenfolge ihrer Nummern auch über 9999; `strom run` sagt nach dem Ende einer Sitzung, was noch
+  läuft; `live.log` sagt, wohin die Zeit eines Sendens ging; unter macOS erkennt strom einen Ordner mit Akzenten im
+  Namen auch dann, wenn das System keine Sprache vorgibt; die Brücke nennt der App die Hauptperson des Stammbaums,
+  auch wenn sie ohne Änderung des Stammbaums wechselt; `strom ask` fragt nicht mehr, ob dem Ordner mit dem Code von
+  strom vertraut wird: Der Agent darf ihn nur lesen; Ausschnitte der Scans werden auch während der Arbeit von Agenten
+  aufgeräumt: Über 2 GB werden die seit drei Stunden unbenutzten gelöscht, die ältesten zuerst, und ein wieder
+  benötigter wird neu erstellt; ist das gewählte Terminal installiert, antwortet aber nicht, versucht strom es noch
+  einmal, und das Fenster im Standardterminal sagt das, statt es als nicht installiert zu melden; das Menü sagt einmal
+  in sieben Tagen, wie viel Speicherplatz sich freigeben lässt, nicht bei jedem Öffnen (unter *Einstellungen →
+  Wartung* steht es immer); `strom tidy` lässt die Ausschnitte der Scans, mit denen in den letzten vierzehn Tagen die
+  Datei für die Strom-App erstellt wurde, sodass sie nicht immer wieder neu entstehen; und müssen sie verkleinert
+  werden, um in die Grenze zu passen, ändert ein Eintrag mehr oder weniger nicht mehr die Qualität aller.
 
 ## 1.46.0
 

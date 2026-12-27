@@ -76,25 +76,34 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   zdjęcie dotyczy, nigdy na podstawie twarzy. Tytuł, domy i ramki przyjęte w aplikacji zapisują się jednym zapisem;
   Cofnij przywraca plik do poprzedniego stanu, a to, co ktoś w międzyczasie zmienił ręcznie, zostaje. Przy wyłączonym
   ustawieniu wszystko działa jak dotąd.
-- **Samodzielna praca, także z aplikacji:** `strom config set run.gate off` wyłącza na stałe warunek samodzielnej
-  pracy: praca uruchomiona z aplikacji Strom zaczyna się od razu, a zużycia agenta nic nie pilnuje. Ustawić to może
-  tylko człowiek w terminalu; powrót: `strom config unset run.gate`. O nieustawiony warunek strom pyta jak dotąd.
-  Odnośnik z aplikacji otwiera terminal, który podaje, ile przebiegów jednego drzewa może teraz działać naraz, i pyta
-  przed zwiększeniem. Telefon ani agent nigdy nie zwiększa tej liczby.
+- **Mniej pytań: archiwa i samodzielna praca:** o archiwum, o którym nikt nie zdecydował, strom nie pyta już z góry:
+  idzie tam drogą domyślną (powoli, przez przeglądarkę agenta albo ręcznie) i mówi o tym. Gdy powolną drogę zatrzymają
+  zasady archiwum albo jego sprawdzenie, czy przy komputerze jest człowiek, strom sam idzie dalej przez przeglądarkę,
+  a gdy ta sesja jej nie ma, w następnej sesji zadania. Gdy pomóc może tylko człowiek (podłączyć przeglądarkę,
+  zalogować się, przejść sprawdzenie, zezwolić na pobieranie), czeka jedno pytanie o całe archiwum, a jego zadania
+  potem same wracają. O archiwum, w którym można działać tylko ręcznie, strom nie pyta, a archiwum, które odmówiło
+  stromowi, zostawia w spokoju. Wcześniejsze decyzje nadal obowiązują; po `strom config set archive.way ask` strom
+  pyta o każde archiwum jak dotąd, a z `manual` wszystkie zostają do ręcznego zapisania. `strom config set run.gate
+  off` wyłącza na stałe warunek samodzielnej pracy: praca uruchomiona z aplikacji Strom zaczyna się od razu, a zużycia
+  agenta nic nie pilnuje. Ustawić to może tylko człowiek w terminalu; powrót: `strom config unset run.gate`. O
+  nieustawiony warunek strom pyta jak dotąd. Odnośnik z aplikacji otwiera terminal, który podaje, ile przebiegów
+  jednego drzewa może teraz działać naraz, i pyta przed zwiększeniem. Telefon ani agent nigdy nie zwiększa tej liczby.
 - **Drobne poprawki:** `strom doctor` jest dla człowieka: agent podczas pracy w sesji od razu się o tym dowiaduje, a
-  to, co sesja zapisała, jest sprawdzane przy jej zamknięciu; most do aplikacji Strom przy dużym badaniu mniej obciąża
-  procesor, gdy agenci zapisują, i szybciej odpowiada aplikacji; zapis człowieka z aplikacji ma pierwszeństwo przed
-  obliczaniem przeglądu dla niej; most, który kończy się zaraz po starcie, jest uruchamiany ponownie; Codexowi jako
-  czytelnikowi skanów nie odmawia się już zapisania raportu; gdy usługa drugiego czytelnika odrzuci jego model, strom
-  o tym mówi i przez godzinę nie uruchamia go ponownie z tym modelem; polecenie zapisujące nie kończy się już czasem
-  błędem, gdy obok czytelnik skanów zapisuje swój raport; na wolne archiwum strom czeka, dopóki ono wysyła, a o ucięty
-  obraz prosi jeszcze raz; kontrola w `strom doctor`, która się nie powiedzie, jest zgłaszana, a pozostałe działają
-  dalej; listy zachowują kolejność numerów także powyżej 9999; `strom run` po zakończeniu sesji mówi, co jeszcze trwa;
-  `live.log` mówi, na co poszedł czas wysyłania; w systemie macOS strom rozpoznaje folder ze znakami diakrytycznymi w
-  nazwie także wtedy, gdy system nie podaje języka; most podaje aplikacji główną osobę drzewa, także gdy zmienia się
-  ona bez zmiany drzewa; `strom ask` nie pyta już o zaufanie do folderu z kodem stroma: agent może go tylko czytać;
-  wycinki skanów są porządkowane także podczas pracy agentów: powyżej 2 GB usuwane są te nieużywane od trzech godzin,
-  od najstarszych, a potrzebny wycinek powstaje ponownie; gdy wybrany terminal jest zainstalowany, ale nie odpowiada,
+  to, co sesja zapisała, jest sprawdzane przy jej zamknięciu; `strom app --live` mówi, że aplikacja Strom śledzi
+  badanie, dopiero gdy naprawdę się połączy, a w przeciwnym razie, co sprawdzić w przeglądarce, i `strom live` podaje,
+  kiedy aplikacja ostatnio się odezwała; most do aplikacji Strom przy dużym badaniu mniej obciąża procesor, gdy agenci
+  zapisują, i szybciej odpowiada aplikacji; zapis człowieka z aplikacji ma pierwszeństwo przed obliczaniem przeglądu
+  dla niej; most, który kończy się zaraz po starcie, jest uruchamiany ponownie; Codexowi jako czytelnikowi skanów nie
+  odmawia się już zapisania raportu; gdy usługa drugiego czytelnika odrzuci jego model, strom o tym mówi i przez
+  godzinę nie uruchamia go ponownie z tym modelem; polecenie zapisujące nie kończy się już czasem błędem, gdy obok
+  czytelnik skanów zapisuje swój raport; na wolne archiwum strom czeka, dopóki ono wysyła, a o ucięty obraz prosi
+  jeszcze raz; kontrola w `strom doctor`, która się nie powiedzie, jest zgłaszana, a pozostałe działają dalej; listy
+  zachowują kolejność numerów także powyżej 9999; `strom run` po zakończeniu sesji mówi, co jeszcze trwa; `live.log`
+  mówi, na co poszedł czas wysyłania; w systemie macOS strom rozpoznaje folder ze znakami diakrytycznymi w nazwie
+  także wtedy, gdy system nie podaje języka; most podaje aplikacji główną osobę drzewa, także gdy zmienia się ona bez
+  zmiany drzewa; `strom ask` nie pyta już o zaufanie do folderu z kodem stroma: agent może go tylko czytać; wycinki
+  skanów są porządkowane także podczas pracy agentów: powyżej 2 GB usuwane są te nieużywane od trzech godzin, od
+  najstarszych, a potrzebny wycinek powstaje ponownie; gdy wybrany terminal jest zainstalowany, ale nie odpowiada,
   strom próbuje jeszcze raz, a okno w domyślnym terminalu mówi o tym, zamiast zgłaszać go jako niezainstalowany; menu
   mówi, ile miejsca na dysku można zwolnić, raz na siedem dni, a nie przy każdym otwarciu (w *Ustawienia →
   Konserwacja* widać to zawsze); `strom tidy` zostawia wycinki skanów, z którymi w ostatnich czternastu dniach

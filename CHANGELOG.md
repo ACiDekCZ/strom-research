@@ -73,30 +73,37 @@ The changes of each version in short. The full notes and the install lines are o
   takes them, and a person is suggested only by what the photo is of, never by a face. Accepted in the app, the title,
   the houses and the frames are saved in one write; Undo puts the file back as it was, and what was changed by hand
   since stays. With the setting off everything works as before.
-- **Working alone, from the app too:** `strom config set run.gate off` switches the condition of working alone off for
-  good: work started from the Strom app begins at once, with nothing watching what the agent uses up. Only a person
-  sets it, in the terminal; `strom config unset run.gate` takes it back. A gate never set is asked about as before. A
-  link of the Strom app opens the terminal, which says how many runs of a tree go at once now and asks before it
-  allows more. A phone or an agent never raises the number.
+- **Fewer questions: archives, and working alone:** an archive nobody decided for no longer asks first: strom goes
+  there by its default way (slowly, through the agent's browser, or by hand) and says so. When the archive's rules or
+  its check for a person stop the slow way, strom goes on through the browser by itself, in the task's next session
+  when this one has none. When only a person can help (connect a browser, log in, answer a check, allow downloads),
+  one question for the archive waits, and its tasks come back afterwards. An archive that can only be done by hand is
+  not asked about, and one that refused strom is left alone. Decisions made earlier hold; `strom config set
+  archive.way ask` asks for each archive as before, `manual` leaves them all to be done by hand. `strom config set
+  run.gate off` switches the condition of working alone off for good: work started from the Strom app begins at once,
+  with nothing watching what the agent uses up. Only a person sets it, in the terminal; `strom config unset run.gate`
+  takes it back. A gate never set is asked about as before. A link of the Strom app opens the terminal, which says how
+  many runs of a tree go at once now and asks before it allows more. A phone or an agent never raises the number.
 - **Smaller fixes:** `strom doctor` is for the person: an agent at work in a session is told so at once, and what the
-  session wrote is checked when it closes; the bridge to the Strom app takes less of the processor in a large research
-  while agents write, and the app hears from it sooner; what a person writes from the app goes before the overview
-  made for it; a bridge that ends right after its start is brought back; Codex as a reader of scans no longer has the
-  writing of its report refused; a second reader whose service refuses its model says so and is not started with that
-  model again for an hour; a command that writes no longer fails now and then while a reader of scans beside it writes
-  its report; a slow archive is waited for while it sends, and an image cut short is asked for once more; a check of
-  `strom doctor` that fails is reported and the others go on; lists keep the order of their numbers past 9999; `strom
-  run` says what goes on after a session ends; `live.log` says where the time of a send went; on macOS strom
-  recognizes a folder with an accent in its name also when the system gives it no language; the bridge tells the app
-  the main person of the tree, also when it changes with no change of the tree; `strom ask` no longer asks whether the
-  folder of strom's own code is trusted: the agent may only read it; crops of scans are tidied away while agents work
-  too: over 2 GB of them, those unused for three hours go, the longest unused first, and one needed again is made
-  again; a chosen terminal that is installed but does not answer is asked once more, and the window opened in the
-  default one says so instead of calling it not installed; the menu says how much disk space can be freed once in
-  seven days, not at each opening (*Settings → Maintenance* shows it always); `strom tidy` leaves the excerpts of
-  scans the file for the Strom app was made with in the last fourteen days, so they are not made again and again; and
-  when they have to be made smaller to fit the limit, one entry more or less no longer changes the quality of them
-  all.
+  session wrote is checked when it closes; `strom app --live` says that the Strom app follows the research only once
+  it has connected, else what to check in the browser, and `strom live` says when the app was last heard from; the
+  bridge to the Strom app takes less of the processor in a large research while agents write, and the app hears from
+  it sooner; what a person writes from the app goes before the overview made for it; a bridge that ends right after
+  its start is brought back; Codex as a reader of scans no longer has the writing of its report refused; a second
+  reader whose service refuses its model says so and is not started with that model again for an hour; a command that
+  writes no longer fails now and then while a reader of scans beside it writes its report; a slow archive is waited
+  for while it sends, and an image cut short is asked for once more; a check of `strom doctor` that fails is reported
+  and the others go on; lists keep the order of their numbers past 9999; `strom run` says what goes on after a session
+  ends; `live.log` says where the time of a send went; on macOS strom recognizes a folder with an accent in its name
+  also when the system gives it no language; the bridge tells the app the main person of the tree, also when it
+  changes with no change of the tree; `strom ask` no longer asks whether the folder of strom's own code is trusted:
+  the agent may only read it; crops of scans are tidied away while agents work too: over 2 GB of them, those unused
+  for three hours go, the longest unused first, and one needed again is made again; a chosen terminal that is
+  installed but does not answer is asked once more, and the window opened in the default one says so instead of
+  calling it not installed; the menu says how much disk space can be freed once in seven days, not at each opening
+  (*Settings → Maintenance* shows it always); `strom tidy` leaves the excerpts of scans the file for the Strom app was
+  made with in the last fourteen days, so they are not made again and again; and when they have to be made smaller to
+  fit the limit, one entry more or less no longer changes the quality of them all.
 
 ## 1.46.0
 

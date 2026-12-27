@@ -68,27 +68,35 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   zůstávají návrhem, dokud je člověk nepřijme, a osoba se navrhuje jen podle toho, koho se fotka týká, nikdy podle
   tváře. Titulek, domy a rámečky přijaté v aplikaci se uloží jedním zápisem; Zpět vrátí soubor přesně do původního
   stavu a co mezitím někdo změnil ručně, zůstane. S vypnutým nastavením funguje vše jako dosud.
-- **Samostatná práce, i z aplikace:** `strom config set run.gate off` vypne podmínku samostatné práce natrvalo: práce
-  spuštěná z aplikace Strom začne hned a spotřebu agenta nic nehlídá. Nastavit to může jen člověk v terminálu, zpět
-  vede `strom config unset run.gate`. Na nenastavenou podmínku se strom ptá jako dosud. Odkaz z aplikace otevře
-  terminál, který řekne, kolik běhů v jednom rodokmenu smí běžet teď, a před zvýšením se zeptá. Telefon ani agent
-  počet nikdy nezvýší.
+- **Méně otázek: archivy a samostatná práce:** na archiv, o kterém nikdo nerozhodl, se strom už předem neptá: jde tam
+  výchozí cestou (pomalu, přes prohlížeč agenta, nebo ručně) a řekne to. Když pomalou cestu zastaví pravidla archivu
+  nebo jeho kontrola, zda je u počítače člověk, pokračuje strom sám přes prohlížeč, a když ho toto sezení nemá, v
+  dalším sezení úkolu. Když může pomoct jen člověk (připojit prohlížeč, přihlásit se, projít kontrolou, povolit
+  stahování), čeká jedna otázka za celý archiv a jeho úkoly se potom samy vrátí. Na archiv, kde to jde jen ručně, se
+  strom neptá, a archiv, který stromu odepřel přístup, nechá být. Dřívější rozhodnutí platí dál; po `strom config set
+  archive.way ask` se strom ptá na každý archiv jako dosud, s `manual` zůstanou všechny na ruční uložení. `strom
+  config set run.gate off` vypne podmínku samostatné práce natrvalo: práce spuštěná z aplikace Strom začne hned a
+  spotřebu agenta nic nehlídá. Nastavit to může jen člověk v terminálu, zpět vede `strom config unset run.gate`. Na
+  nenastavenou podmínku se strom ptá jako dosud. Odkaz z aplikace otevře terminál, který řekne, kolik běhů v jednom
+  rodokmenu smí běžet teď, a před zvýšením se zeptá. Telefon ani agent počet nikdy nezvýší.
 - **Drobné opravy:** `strom doctor` je pro člověka: agent při práci v sezení se to hned dozví a co sezení zapsalo, se
-  zkontroluje při jeho uzavření; most k aplikaci Strom u velkého výzkumu méně zatěžuje procesor, když agenti zapisují,
-  a aplikaci odpovídá dřív; zápis člověka z aplikace má přednost před výpočtem přehledu pro ni; most, který skončí
-  hned po startu, se zase spustí; Codexu jako čtenáři snímků se už neodmítá zápis zprávy; když služba druhému čtenáři
-  odmítne model, strom to řekne a hodinu ho s tímto modelem znovu nespustí; zapisující příkaz už občas neselže, když
-  vedle něj čtenář snímků zapisuje svou zprávu; na pomalý archiv se čeká, dokud posílá, a o useknutý snímek se požádá
-  ještě jednou; kontrola, která ve `strom doctor` selže, se ohlásí a ostatní doběhnou; seznamy drží pořadí podle čísel
-  i nad 9999; `strom run` po konci sezení říká, co se ještě děje; `live.log` říká, kam šel čas odeslání; na macOS
-  strom pozná složku s diakritikou v názvu, i když od systému nedostane jazyk; most říká aplikaci hlavní osobu stromu,
-  i když se změní bez změny stromu; `strom ask` se už neptá na důvěru ke složce s kódem stromu: agent ji smí jen číst;
-  výřezy snímků se uklízejí i za běhu agentů: přes 2 GB se mažou ty, které se tři hodiny nepoužily, od nejstarších, a
-  potřebný výřez se udělá znovu; když zvolený terminál je nainstalovaný, ale neodpovídá, strom to zkusí ještě jednou a
-  okno ve výchozím terminálu to řekne, místo aby ho hlásilo jako nenainstalovaný; menu říká, kolik místa na disku jde
-  uvolnit, jednou za sedm dní, ne při každém otevření (v *Nastavení → Údržba* je to vidět vždy); `strom tidy` nechává
-  výřezy snímků, se kterými se v posledních čtrnácti dnech dělal soubor pro aplikaci Strom, takže se nevyrábějí pořád
-  dokola; a když se výřezy musí zmenšit, aby se vešly do limitu, jeden zápis navíc nebo méně už nezmění kvalitu všech.
+  zkontroluje při jeho uzavření; `strom app --live` řekne, že aplikace Strom výzkum sleduje, až když se opravdu spojí,
+  jinak co zkontrolovat v prohlížeči, a `strom live` ukáže, kdy se aplikace naposledy ozvala; most k aplikaci Strom u
+  velkého výzkumu méně zatěžuje procesor, když agenti zapisují, a aplikaci odpovídá dřív; zápis člověka z aplikace má
+  přednost před výpočtem přehledu pro ni; most, který skončí hned po startu, se zase spustí; Codexu jako čtenáři
+  snímků se už neodmítá zápis zprávy; když služba druhému čtenáři odmítne model, strom to řekne a hodinu ho s tímto
+  modelem znovu nespustí; zapisující příkaz už občas neselže, když vedle něj čtenář snímků zapisuje svou zprávu; na
+  pomalý archiv se čeká, dokud posílá, a o useknutý snímek se požádá ještě jednou; kontrola, která ve `strom doctor`
+  selže, se ohlásí a ostatní doběhnou; seznamy drží pořadí podle čísel i nad 9999; `strom run` po konci sezení říká,
+  co se ještě děje; `live.log` říká, kam šel čas odeslání; na macOS strom pozná složku s diakritikou v názvu, i když
+  od systému nedostane jazyk; most říká aplikaci hlavní osobu stromu, i když se změní bez změny stromu; `strom ask` se
+  už neptá na důvěru ke složce s kódem stromu: agent ji smí jen číst; výřezy snímků se uklízejí i za běhu agentů: přes
+  2 GB se mažou ty, které se tři hodiny nepoužily, od nejstarších, a potřebný výřez se udělá znovu; když zvolený
+  terminál je nainstalovaný, ale neodpovídá, strom to zkusí ještě jednou a okno ve výchozím terminálu to řekne, místo
+  aby ho hlásilo jako nenainstalovaný; menu říká, kolik místa na disku jde uvolnit, jednou za sedm dní, ne při každém
+  otevření (v *Nastavení → Údržba* je to vidět vždy); `strom tidy` nechává výřezy snímků, se kterými se v posledních
+  čtrnácti dnech dělal soubor pro aplikaci Strom, takže se nevyrábějí pořád dokola; a když se výřezy musí zmenšit, aby
+  se vešly do limitu, jeden zápis navíc nebo méně už nezmění kvalitu všech.
 
 ## 1.46.0
 
