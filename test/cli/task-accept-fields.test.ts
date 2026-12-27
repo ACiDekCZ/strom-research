@@ -6,9 +6,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hasGit } from "../helpers.ts";
-import { AT, source, type Raw } from "./task-cut.helpers.ts";
+import { AT, image, source, type Raw } from "./task-cut.helpers.ts";
 import { fact, filled, list, now, of, offered, short, sound, type Offer } from "./task-accept.helpers.ts";
-import type { AnyRecord } from "../../src/core/model.ts";
+import type { AnyRecord, Person } from "../../src/core/model.ts";
 
 const opts = { skip: !hasGit };
 const born = (r: Record<string, Raw>): Raw => of(r.P0002!, "BIRT");
@@ -117,6 +117,44 @@ test("how sure a fact is with the record that says it, and how sure a name is: a
   } finally {
     x.w.cleanup();
   }
+});
+
+test("another value of a proven fact or name without a scan of its source: a lead from another person, said in the plan; as it is with a scan, from the own computer, with no other value", opts, async () => {
+  const before = (r: Record<string, Raw>) => {
+    Object.assign(born(r), { status: "proven", citations: CITED });
+    Object.assign(name(r), { status: "proven", citations: CITED });
+  };
+  const there = (media: string[] | undefined, value = true) => (r: Record<string, Raw>) => {
+    if (media) r.M900001 = image("nový sken", { recordset: "B0001", image: 7 });
+    r.S900001 = source("Opis křtu", { form: "derivative", ...(media ? { media } : {}) });
+    Object.assign(born(r), { ...(value ? { date: "1821" } : {}), citations: [{ source: "S900001" }] });
+    Object.assign(name(r), { ...(value ? { surname: "Lhotský" } : {}), citations: [{ source: "S900001" }] });
+  };
+  for (const [to, media, status] of [["other", undefined, "lead"], ["other", ["M900001"], "proven"], ["own", undefined, "proven"]] as const) {
+    const x = await offered({ to, before, there: there(media && [...media]) });
+    const e = fact(now(x), "P0002").id;
+    const lead = status === "lead" ? { from: "proven", to: "lead" } : undefined;
+    // the record of before is proposed to be taken back, an item of its own
+    const changes = (more?: Partial<Offer>) => x.plan(more).items.filter((i) => i.sort !== "back");
+    const p = x.plan();
+    assert.deepEqual(changes().map((i) => [i.sort, i.field, i.to, i.status]), [["change", "names.surname", "Lhotský", lead], ["change", "events.date", "1821", lead]], to);
+    assert.deepEqual(p.lowered.map((l) => [l.id, l.fact, l.from]), lead ? [["P0002", e, "proven"], ["P0002", undefined, "proven"]] : []);
+    x.accept({}, { take: "all" });
+    const t = now(x);
+    assert.deepEqual([fact(t, "P0002").date, fact(t, "P0002").status], ["1821", status], to);
+    assert.equal(t.get<Person>("P0002")!.names[0]!.surname, "Lhotský");
+    // what a record cited makes of a name is said by core/namestatus.ts
+    if (lead) assert.equal(t.get<Person>("P0002")!.names[0]!.status, "lead");
+    // the same said again is nothing new; with a scan later it is proven again
+    assert.deepEqual([changes(), changes({ seq: 2 }).filter((i) => i.fact)], [[], []], to);
+    if (lead) {
+      const scanned = { seq: 2, there: there(["M900001"]) };
+      assert.deepEqual(changes(scanned).filter((i) => i.fact).map((i) => [i.field, i.from, i.to]), [["events.status", "lead", "proven"]]);
+    }
+  }
+  // another record of the same value lowers nothing
+  const same = await offered({ before, there: there(undefined, false) });
+  assert.deepEqual([same.plan().items.filter((i) => i.sort === "change"), same.plan().lowered], [[], []]);
 });
 
 test("a fact that has no source at all is still no proven one: taken back here and put in again, it is a lead", opts, async () => {

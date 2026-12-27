@@ -436,6 +436,9 @@ function viewWith(tree: Tree, fresh: readonly AnyRecord[]): Tree {
   return view;
 }
 
+/** Whether a fact or a name says another value than the one that went: how sure that one was says nothing of it. */
+const otherValue = (went: Obj, there: Obj): boolean => [...VALUES].some((f) => !empty(went[f]) && !empty(there[f]) && !same(went[f], there[f]));
+
 /** What a computer of another person, or any other, says that is never taken as it stands. */
 function asTaken(r: AnyRecord, went: AnyRecord | undefined, audience: Audience, hasScan: (source: string) => boolean, lowered: TaskPlan["lowered"]): AnyRecord {
   const x = structuredClone(r) as AnyRecord & Obj;
@@ -447,7 +450,7 @@ function asTaken(r: AnyRecord, went: AnyRecord | undefined, audience: Audience, 
     for (const [i, e] of ((x[list] as Obj[] | undefined) ?? []).entries()) {
       const before = was(list, i, e.id);
       if (!before) for (const f of ["confirmed", "verified", "chosen", "origin", "was"]) delete e[f];
-      if (audience === "own" || (e.status !== "proven" && e.status !== "probable") || before?.status === e.status) continue;
+      if (audience === "own" || (e.status !== "proven" && e.status !== "probable") || (before?.status === e.status && !otherValue(before, e))) continue;
       if (((e.citations as Citation[] | undefined) ?? []).some((c) => hasScan(c.source))) continue;
       lowered.push({ id: r.id, ...(typeof e.id === "string" ? { fact: e.id } : {}), ...(typeof e.kind === "string" && typeof e.id === "string" ? { kind: e.kind } : {}), from: String(e.status) });
       e.status = "lead";
