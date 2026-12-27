@@ -113,6 +113,7 @@ export class Context {
   /** The PATH this strom was given (before core/userpath.ts made it fuller): what the terminal it runs in knows. */
   givenPath: string | undefined;
   private opened: Tree | undefined;
+  private worksOn: string | undefined;
   /**
    * The backup before another channel or an older version could not be made (cli/backups.ts): no research is brought
    * to this strom's schema meanwhile — reading one that needs it says why, as writing does.
@@ -832,7 +833,12 @@ export class Context {
 
   /** The research this command opened, if it did (where an error happened, said in its words). */
   openedRoot(): string | undefined {
-    return this.opened?.root;
+    return this.opened?.root ?? this.worksOn;
+  }
+
+  /** The research a command works on without opening it here (strom app reads it by itself): noted with the command. */
+  worksIn(root: string): void {
+    this.worksOn = root;
   }
 
   tree(): Tree {

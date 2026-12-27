@@ -70,7 +70,7 @@ const ARCHIVE_DESCRIPTION: Record<string, string> = {
   error:
     "The report: this computer and the installation, strom doctor, the connectors, the bridge to the Strom app, the\n" +
     "research in numbers only (counts, strom check, git, downloads) and strom's technical logs of the last days, with\n" +
-    "the commands that ended with an error. Names, places, notes, paths with the user's name and e-mails are replaced\n" +
+    "the commands that ended with an error and strom app. Names, places, notes, paths with the user's name and e-mails are replaced\n" +
     "by codes; logins, keys and tokens never go. The ZIP goes to the downloads folder (else the current one); strom\n" +
     "sends nothing — the user sends it. Nothing in the research is written.\n" +
     "\n" +

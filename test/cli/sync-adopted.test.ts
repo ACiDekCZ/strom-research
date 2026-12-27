@@ -134,7 +134,7 @@ test("a copy of the app linked to the research but without its IDs, its people w
   assert.match((await w.run(["sync", empty, "--lang", "en"], { env: { CLAUDECODE: "1" } })).err, /^error: empty\.ged is empty$/m);
   // through the bridge, as the app sends it: refused, said as a program reads it
   const started = await w.ok(["live", "start"]);
-  assert.match(started.out, /^most běží: http:\/\/127\.0\.0\.1:\d+\/\S+\n  aplikace Strom ho sleduje na adrese: /, started.out);
+  assert.match(started.out, /^most běží: http:\/\/127\.0\.0\.1:\d+\/\S+\n  adresa pro aplikaci Strom: /, started.out);
   const info = (await w.ok(["live", "start", "--json"])).json;
   try {
     const res = await fetch(`${info.url}/sync`, { method: "POST", body: fs.readFileSync(send, "utf8"), headers: { Origin: "https://beta.stromapp.info", "Content-Type": "text/plain; charset=utf-8" } });

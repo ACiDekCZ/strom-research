@@ -15,6 +15,7 @@ import { CLOUD_NAMES, lookedAt, sampleFiles, type PlaceOptions } from "./clouddr
 import { readJsonIfExists } from "./json.ts";
 import { readCommands, commandLogFile, type CommandRecord } from "./cmdlog.ts";
 import { liveRunning } from "./live.ts";
+import { appHeardNote } from "./liveapp.ts";
 import { ZipWriter } from "./zip.ts";
 import type { Env } from "./paths.ts";
 import type { Masker } from "./redact.ts";
@@ -518,7 +519,10 @@ function runExit(root: string, id: string): { exitCode?: number } {
   }
 }
 
-/** The bridge to the Strom app: running or not, its version, when it started and ended, the last sync — never its address. */
+/**
+ * The bridge to the Strom app: running or not, its version, when it started and ended, when the app was heard from
+ * (K083: by the running bridge, or the last one, and the one before it), the last sync — never its address.
+ */
 export function bridgeArea(root: string, masker: Masker): Record<string, unknown> {
   const running = liveRunning(root);
   const last = readJsonIfExists<Record<string, unknown>>(path.join(root, ".strom", "live-last.json"));
@@ -536,6 +540,10 @@ export function bridgeArea(root: string, masker: Masker): Record<string, unknown
   } catch {
     // no sync yet
   }
+  // when the app was heard from, by the bridge running or the last one that kept a note of it
+  const note = appHeardNote(root);
+  const heard = !running || note?.started === running.started ? note : undefined;
+  const heardOf = (h: { first?: string; last?: string; refused?: number; refusedLast?: string }) => ({ first: h.first ?? null, last: h.last ?? null, oldAddress: h.refused ?? 0, ...(h.refusedLast ? { oldAddressLast: h.refusedLast } : {}) });
   // the last error the bridge wrote down (masked)
   let lastError: string | undefined;
   try {
@@ -549,6 +557,7 @@ export function bridgeArea(root: string, masker: Masker): Record<string, unknown
     running: !!running,
     ...(running ? { version: running.version, started: running.started, pid: running.pid } : {}),
     ...(ended ? { lastEnded: { ...(typeof ended.kind === "string" ? { kind: ended.kind } : {}), ...(typeof ended.at === "string" ? { at: ended.at } : {}) } } : {}),
+    ...(heard ? { app: { bridgeStarted: heard.started, ...heardOf(heard), ...(heard.browser ? { browser: heard.browser } : {}), ...(heard.open ? { following: heard.open } : {}), ...(heard.before ? { before: { bridgeStarted: heard.before.started, ...heardOf(heard.before) } } : {}) } } : {}),
     ...(lastSync ? { lastSync } : {}),
     syncFiles,
     ...(lastError ? { lastError } : {}),

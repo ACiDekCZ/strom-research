@@ -1444,6 +1444,7 @@ import { claudeLoginSeen, type LoginSeen } from "./claudedir.ts";
 import { factIn, factNow, settleVerify, verifyCounts } from "./verify.ts";
 import { settleAppEdits } from "./appeditfix.ts";
 import { settleNameStatus } from "./namestatusfix.ts";
+import { AppListener } from "./liveapp.ts";
 import { eventWordsBridge, eventWordsNoBridge, settleEventWords } from "./eventwords.ts";
 import { appAsksMissing, appDecidesClaims, appDecidesHere, appShowsMove, appShowsPictureKind } from "./stromapp.ts";
 import { browserState, treeBrowserArchives } from "./browserhelp.ts";
@@ -5046,6 +5047,15 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   let idleRead = Date.now();
   const pollMs = Number(env.STROM_LIVE_POLL_MS ?? 2000);
   const streams = new Set<http.ServerResponse>();
+  // when the Strom app was last heard from here (strom app, strom live and strom error say it: core/liveapp.ts), and its
+  // event streams — a device's of the home network not among them (it comes through its gateway, not from a browser here)
+  const app = new AppListener(root, (text) => noteLive(root, text));
+  const appStreams = new Set<http.ServerResponse>();
+  const appStream = (res: http.ServerResponse, open: boolean) => {
+    if (open ? appStreams.has(res) : !appStreams.delete(res)) return;
+    if (open) appStreams.add(res);
+    app.streams(appStreams.size);
+  };
   let lastAsked = Date.now();
   // the version the app says on any request with the secret (not only GET /phone, its devices' overview): a newer one
   // than noted — the copy of the app for the devices made sure of at once (each origin and version looked at once per
@@ -5340,6 +5350,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     token = crypto.randomBytes(16).toString("hex");
     for (const s of streams) s.end();
     streams.clear();
+    appStreams.clear();
+    app.newAddress();
     if (live) {
       live = { ...live, token, url: `http://127.0.0.1:${live.port}/${token}` };
       try {
@@ -5873,6 +5885,12 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     const origin = allowedOrigin(req.headers.origin);
     const version = appVersionOf(req, new Settings(env, {}));
     if (t === token && origin) appSays(origin, saidAppVersion(req));
+    const byDevice = req.headers["x-strom-device"] !== undefined;
+    if (req.method !== "OPTIONS" && !byDevice) {
+      if (t === token && origin) app.heard({ begins: req.method === "GET" && what === "status" && !/[?&]poll=1(?:&|$)/.test(req.url ?? ""), userAgent: req.headers["user-agent"], version: saidAppVersion(req) });
+      // a bridge's address of before (a secret by its looks, not this one's): counted, never which
+      else if (t !== token && /^[0-9a-f]{32}$/.test(t ?? "") && !foreignOrigin(req.headers.origin, env)) app.refusedOne();
+    }
     // what the app sends may change what /status says without a commit (a send waiting, a reading, a batch): made again
     // (what only reads, though asked by POST: the images of the tree's file, what the research has of files)
     const onlyReads = req.method === "POST" && (what === "images" || (what === "media" && sub === "known"));
@@ -6771,8 +6789,13 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
             res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store", Connection: "keep-alive" });
             res.write(`event: hello\ndata: ${made.full}\n\n`);
             streams.add(res);
-            req.on("close", () => streams.delete(res));
-            res.on("error", () => streams.delete(res));
+            if (origin && !byDevice) appStream(res, true);
+            const gone = () => {
+              streams.delete(res);
+              appStream(res, false);
+            };
+            req.on("close", gone);
+            res.on("error", gone);
           },
           (e) => failed(req, res, e),
         );
@@ -12825,6 +12848,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         }
         // its address kept before it says it is there (a bridge killed right after its start is brought back at it)
         writeLast(root, { port, token, pid: process.pid, started: live.started });
+        // what it hears of the app from now on, before it says it is there (strom app waits for the app by it)
+        app.begin(live, { kept: !!last?.token && last.token === token, foreign: !!foreign });
         writeLive(root, live);
         // the files a bridge before left queued taken over; the warm writer starts with the first write of the app's
         // (a bridge that only answers reads starts no strom of its own and writes nothing into the research)
@@ -13285,6 +13310,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         // what /status says of the readings changed without a commit: made again at the next ask
         if (readsChanged.length) keeper.forget();
         if (streams.size || anyoneAtWork(root) || reads.active() || sorts.active()) lastAsked = Date.now();
+        app.tick(appStreams.size);
         if (Date.now() - idleRead > IDLE_READ_MS) {
           idleRead = Date.now();
           const was = idleMs;
@@ -13462,6 +13488,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         safe("the widget", () => widget?.end(reason === "gone"));
         send("end", { reason, ...(back === undefined ? {} : { back }), ...(by ? { by } : {}), at: new Date().toISOString() });
         for (const s of streams) s.end();
+        app.end();
         server.close();
         // its claim given up (one it handed over to holds it already), its note removed — never another bridge's
         dropOwner(root);

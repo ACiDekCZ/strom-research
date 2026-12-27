@@ -116,9 +116,10 @@ register({
   group: "setup",
   description:
     "The report: this computer and the installation, strom doctor, the agents and their versions, the connectors, the\n" +
-    "bridge to the Strom app and the bridges running on this computer (each one's memory), the research in numbers only\n" +
-    "(counts, strom check, git, downloads, sessions) and strom's technical logs of the last days, with the commands that\n" +
-    "ended with an error and the agent's hooks that were slow (how long each took). Names, places, notes, paths with the\n" +
+    "bridge to the Strom app (when the app was first and last heard from, how many requests came with an old address)\n" +
+    "and the bridges running on this computer (each one's memory), the research in numbers only (counts, strom check,\n" +
+    "git, downloads, sessions) and strom's technical logs of the last days, with strom app, the commands that ended with\n" +
+    "an error and the agent's hooks that were slow (how long each took). Names, places, notes, paths with the\n" +
     "user's name, whole dates, phone numbers and e-mails are replaced by codes; logins, keys and tokens never go. The\n" +
     "ZIP goes to the downloads folder (else the current one); strom sends nothing — the user sends it. Nothing in the\n" +
     "research is written. A note\n" +

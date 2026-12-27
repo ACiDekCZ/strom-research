@@ -35,6 +35,8 @@ import { offerLinks } from "../cli/wizard.ts";
 import { isDemo } from "../core/mode.ts";
 import { appOpensLinks, appOpensResearch, appUrlSetting, importAppUrl, installedStromApp, isAppVersion, liveAppUrl, liveAppUrlShown, noticeStromApp, stromAppUrl } from "../core/stromapp.ts";
 import { dropLiveSecret, forgetLive, liveFile, liveRunning, notStartedWhy, serveLive, startLive, stopLive, type LiveInfo } from "../core/live.ts";
+import { appHeard, appWaitMs, awaitApp, familyOf, type Connection } from "../core/liveapp.ts";
+import { clock } from "../core/net.ts";
 import { openForUser } from "../core/open.ts";
 import { createShortcut, openInNewTerminal } from "../core/shortcut.ts";
 import { browserKind, openFileWith, revealFile } from "../core/chromium.ts";
@@ -112,6 +114,28 @@ function liveAppLine(ctx: Context, lang: string, bridge: string): string {
   if (url) return ui(lang, "ui.live.app", { url });
   const bad = appUrlSetting(ctx.settings).invalid!;
   return ui(lang, bad.source === "env" ? "ui.doc.appurl.env" : "ui.doc.appurl.config", { value: bad.value });
+}
+
+/** When the Strom app was last heard from by this bridge, or that it never was; nothing for a bridge that keeps no note of it. */
+function liveSeen(lang: string, root: string, info: LiveInfo): { line?: string; data: { appSeen?: { first?: string; last?: string; refused: number } } } {
+  const h = appHeard(root, info);
+  if (!h) return { data: {} };
+  return {
+    line: h.last ? ui(lang, "ui.live.seen", { time: clock(Date.parse(h.last)) }) : ui(lang, "ui.live.unseen"),
+    data: { appSeen: { ...(h.first ? { first: h.first } : {}), ...(h.last ? { last: h.last } : {}), refused: h.refused ?? 0 } },
+  };
+}
+
+/**
+ * What strom app says of a research the app is to follow: that it follows it only when a window of it began to after
+ * the browser opened — else what is true, and what to look at.
+ */
+function followSaid(lang: string, c: Connection, name: string, where: string): string {
+  const time = c.last ? clock(Date.parse(c.last)) : "";
+  if (c.state === "connected") return ui(lang, "ui.app.following", { name, where });
+  if (c.state === "unasked") return ui(lang, "ui.app.follow.unasked", { name, where });
+  if (c.state === "unclear") return ui(lang, "ui.app.follow.unclear", { where, time });
+  return lines(c.last ? ui(lang, "ui.app.follow.older", { where, time }) : ui(lang, "ui.app.follow.none", { name, where }), ui(lang, "ui.app.follow.check"));
 }
 
 /**
@@ -464,7 +488,8 @@ register(
     group: "output",
     description:
       "In a tree, with an app that can take it (from its version 3.0.0), the app opens this research itself — the first time as\n" +
-      "a new tree, after that the same tree updated — and follows it while somebody is at work on it (the live bridge).\n" +
+      "a new tree, after that the same tree updated — and follows it while somebody is at work on it (the live bridge);\n" +
+      "a person is told whether the app connected (waited for 15 s at most), an agent is not kept waiting: strom live.\n" +
       `Otherwise the results are ready for it in output/tree-strom.ged (in the app: Import). Each entry comes with its image,\n` +
       `cut out of its scan (the settings excerpts.*; excerpts.for none: without). Web: {appUrl}`,
     options: [
@@ -488,6 +513,7 @@ register(
       stromAppUrl(ctx.settings);
       const root = appOpensResearch(ctx.settings) ? ctx.locateTree() : undefined;
       if (root) {
+        ctx.worksIn(root);
         const tree = Tree.open(root, ctx.env);
         const name = tree.config.name;
         // Followed while somebody is at work on it: an agent strom started, or the agent asking for it now.
@@ -527,6 +553,8 @@ register(
           const info = startLive(root, ctx.env, { current: true });
           if (!info) throw new StromError("the bridge did not start", { hint: "strom live serve shows why" });
           const url = atPerson(follow ? liveAppUrl(info.url, ctx.settings) : importAppUrl(`${info.url}/tree.ged`, ctx.settings));
+          const was = appHeard(root, info);
+          const since = Date.now();
           const { opened, via } = openAppIn(win, url, ctx.env);
           const browser = win.browser ?? (win.webApp ? { name: win.webApp.browser } : undefined);
           const where = via === "app" ? ui(lang, "ui.app.where.installed") : (browser?.name ?? "");
@@ -542,8 +570,17 @@ register(
             }
             movedText = ui(lang, "ui.app.moved", { browser: win.browser.name, from: fromWords((k) => ui(lang, k), browserKind(moved.from) ?? "other"), file: ctx.display(moved.file) });
           }
-          const text = lines(goneText, movedText, opened ? ui(lang, follow ? "ui.app.following" : "ui.app.research", { name, where }) : ui(lang, "ui.app.url", { url }), withImages);
-          const said = { text, data: { opened, via: via ?? "browser", ...(browser ? { browser: browser.name } : {}), url, bridge: info.url, follow, ...(person ? { person: person.id } : {}) } };
+          // a browser opened is no app connected (K083): a person hears whether it did, waited for a moment — never an
+          // agent, a program (--json) nor what strom runs for the app or a run (STROM_APP_WAIT_MS=0)
+          let connection: Connection | undefined;
+          if (follow && opened) {
+            const waits = !isAgent(ctx.env) && !ctx.json && ctx.env.STROM_FOR_APP !== "1" && ctx.env.STROM_NONINTERACTIVE !== "1";
+            const waitMs = waits ? appWaitMs(ctx.env) : 0;
+            if (waitMs && was && ctx.io.tty) ctx.io.stderr(`${ui(lang, "ui.app.follow.waiting")}\n`);
+            connection = await awaitApp(root, info, { since, was, browser: familyOf(win.browser?.kind), waitMs });
+          }
+          const text = lines(goneText, movedText, connection ? followSaid(lang, connection, name, where) : opened ? ui(lang, "ui.app.research", { name, where }) : ui(lang, "ui.app.url", { url }), withImages);
+          const said = { text, data: { opened, via: via ?? "browser", ...(browser ? { browser: browser.name } : {}), url, bridge: info.url, follow, ...(connection ? { connection: connection.state } : {}), ...(person ? { person: person.id } : {}) } };
           // an agent opens the app for the person, never learns where the bridge takes what the person sends
           return isAgent(ctx.env) ? withoutSecret(said, info.token) : said;
         }
@@ -585,7 +622,8 @@ register(
     description:
       "A small web server on this computer only (127.0.0.1, a secret address), that only reads: the Strom app, opened with\n" +
       "strom app --live, takes the tree from it and hears what changes — who is at work on what, what was recorded, what\n" +
-      "waits for the user. It runs until strom live stop (or the Strom app's switch: its address kept) or the computer\n" +
+      "waits for the user; strom live says when the app was last heard from.\n" +
+      "It runs until strom live stop (or the Strom app's switch: its address kept) or the computer\n" +
       "goes off, or ends by itself after two hours with nobody asking it anything and nobody working in the tree\n" +
       "(live.idleMinutes: minutes, 120 the default; never by itself: strom config set live.idleMinutes 0).\n" +
       "One error does not end it (a read that fails is tried again); what it did and what went wrong is in .strom/live.log.\n" +
@@ -600,10 +638,13 @@ register(
       const tree = bridgeTree(ctx);
       const lang = tree.lang;
       const info = liveRunning(tree.root);
-      if (info && isAgent(ctx.env)) return liveForAgent(lang, info, ui(lang, "ui.live.stophow"));
-      return info
-        ? { text: lines(ui(lang, "ui.live.runs", { url: info.url }), liveAppLine(ctx, lang, info.url), ui(lang, "ui.live.stophow")), data: { running: true, ...info, ...liveAppData(ctx, info.url) } }
-        : { text: ui(lang, "ui.live.none"), data: { running: false } };
+      if (!info) return { text: ui(lang, "ui.live.none"), data: { running: false } };
+      const seen = liveSeen(lang, tree.root, info);
+      if (isAgent(ctx.env)) {
+        const said = liveForAgent(lang, info, lines(seen.line, ui(lang, "ui.live.stophow")));
+        return { ...said, data: { ...said.data, ...seen.data } };
+      }
+      return { text: lines(ui(lang, "ui.live.runs", { url: info.url }), liveAppLine(ctx, lang, info.url), seen.line, ui(lang, "ui.live.stophow")), data: { running: true, ...info, ...liveAppData(ctx, info.url), ...seen.data } };
     },
   },
   {

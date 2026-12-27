@@ -846,10 +846,11 @@ function slowHook(io: IO, env: Env, cwd: string, root: string | undefined, comma
 
 /**
  * A command noted in the journal of commands (strom error reads it, spec 070): one that ended with an error, and under
- * an agent every one — its arguments and its error's message masked, never a name.
+ * an agent every one, and strom app always (K083: whether the app was opened, and on what) — its arguments and its error's
+ * message masked, never a name.
  */
 function journal(env: Env, root: string | undefined, command: string | undefined, args: readonly string[], exit: number, err: unknown, startedAt: number, hook?: { hook: true; processMs: number; always: true }): void {
-  if (exit === EXIT.ok && !isAgent(env) && !hook?.always) return;
+  if (exit === EXIT.ok && !isAgent(env) && !hook?.always && command !== "app") return;
   try {
     const m = new Masker({ key: maskKey(env), home: userHome(env), vocabulary: stromVocabulary });
     const message = err instanceof Error ? err.message : undefined;

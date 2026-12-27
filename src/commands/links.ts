@@ -124,9 +124,11 @@ function bringForward(env: NodeJS.ProcessEnv | Record<string, string | undefined
 function runnerOf(ctx: Context): RunIn {
   return async (root) => {
     const { main } = await import("../cli/main.ts");
+    // asked by the Strom app itself: strom app never waits here to hear whether it connected
+    const env = { ...ctx.env, STROM_APP_WAIT_MS: "0" };
     return (argv, quiet, said) =>
       // a device's preview (spec 094 K3.15): nothing is run — a command of its own asks in the terminal itself
-      ctx.devicePreview ? Promise.reject(new DevicePreview({ kind: "computer", why: "question" })) : main(argv, said ? { ...ctx.io, stdout: said } : quiet ? { ...ctx.io, stdout: () => undefined } : ctx.io, ctx.env, root ?? ctx.cwd);
+      ctx.devicePreview ? Promise.reject(new DevicePreview({ kind: "computer", why: "question" })) : main(argv, said ? { ...ctx.io, stdout: said } : quiet ? { ...ctx.io, stdout: () => undefined } : ctx.io, argv[0] === "app" ? env : ctx.env, root ?? ctx.cwd);
   };
 }
 

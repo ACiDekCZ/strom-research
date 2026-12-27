@@ -2053,7 +2053,7 @@ register(
         if (opts.follow && !followed) {
           followed = true;
           const { command, args: self } = stromLauncher();
-          const app = spawnSync(command, [...self, "app", "--live"], { cwd: root, env: ctx.env, encoding: "utf8", windowsHide: true, timeout: 60_000 });
+          const app = spawnSync(command, [...self, "app", "--live"], { cwd: root, env: { ...ctx.env, STROM_APP_WAIT_MS: "0" }, encoding: "utf8", windowsHide: true, timeout: 60_000 });
           const said = `${app.stdout ?? ""}${app.stderr ?? ""}`.trim();
           if (said) out(said);
         }
