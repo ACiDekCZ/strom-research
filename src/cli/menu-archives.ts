@@ -10,16 +10,17 @@ import { ui, type UIKey } from "./ui.ts";
 import { secondsIn } from "./format.ts";
 import { claudeHere, LABEL_MAX, pause, subMenu, translator, type Item, type Run } from "./menu-parts.ts";
 import { saidLines, shortLabel } from "./screen.ts";
-import { humanDay } from "./human.ts";
+import { humanClock, humanDay, humanWhen } from "./human.ts";
 import { Tree } from "../core/tree.ts";
 import { isArchive } from "../core/mode.ts";
 import { bareHost, listConnectors, routeOf, routesOf, type Connector } from "../core/connector.ts";
-import { archivesMode, claimOf, closedToWay, loadArchives, pendingQuestions, questionHosts, rank, type ArchiveLevel, type AutoWay, type Claim, type PendingQuestion, type Way } from "../core/terms.ts";
+import { archiveLevel, archivesMode, claimOf, closedToWay, knownTerms, loadArchives, pendingQuestions, questionHosts, rank, type ArchiveLevel, type AutoWay, type Claim, type PendingQuestion, type Way } from "../core/terms.ts";
 import { connectorFor, levelWords, tasksStanding, tasksWaitingOn, termsText, troubleText, troubleWhat, waysOffered, wokenLines } from "../core/archiveasks.ts";
 import { wakeForArchive } from "../core/archivewait.ts";
 import { archivesOverview, bareArchive, capWords, levelsOf, paceFor } from "../commands/archives.ts";
 import type { Pace } from "../core/net.ts";
 import { ARCHIVE_WAYS } from "../core/config.ts";
+import { archiveEntries } from "../core/signed.ts";
 import { floorLine, floorQuestion, listWords } from "../core/floor.ts";
 
 type T = ReturnType<typeof translator>;
@@ -61,6 +62,8 @@ export async function decideArchive(ctx: Context, run: Run, lang: string, root: 
   const t = translator(lang);
   const out = (line = "") => ctx.io.stdout(line + "\n");
   if (q?.trouble) return decideTrouble(ctx, run, lang, root, q);
+  const signed = signedHere(ctx).find((x) => x.hosts.includes(host));
+  if (signed) return takeSigned(ctx, lang, root, signed);
   const c = connectorFor(connectorsHere(ctx), host, q?.connector);
   const bare = c ? undefined : bareArchive(ctx, host);
   if (!c && !bare) {
@@ -319,6 +322,42 @@ function hostStates(ctx: Context, lang: string, c: Connector): { host: string; t
   return [...new Set(archivesOverview(ctx).filter((r) => r.connector === c.name).map((r) => r.host))].map((host) => ({ host, text: archiveState(ctx, lang, c, host) }));
 }
 
+export interface SignedArchive {
+  title: string;
+  hosts: string[];
+  at: string;
+}
+
+/** The archives whose images the person signed for and that signature holds (core/signed.ts), a downloader here or not. */
+export function signedHere(ctx: Context): SignedArchive[] {
+  const store = loadArchives(ctx.env);
+  const known = knownTerms(ctx.env);
+  const out: SignedArchive[] = [];
+  for (const [host, r] of Object.entries(store.archives)) {
+    if (!r.signed || out.some((x) => x.hosts.includes(host))) continue;
+    const now = archiveLevel(ctx.env, { url: `https://${host}/`, readOnly: true }).signed;
+    const all = archiveEntries(known, host);
+    if (now) out.push({ title: all.find((k) => k.host === host)?.name ?? host, hosts: [...new Set([host, ...all.map((k) => k.host)])], at: now.at });
+  }
+  return out;
+}
+
+/** A signed archive in the terminal: since when, and one choice — taken back at once, nothing more asked. */
+async function takeSigned(ctx: Context, lang: string, root: string | undefined, a: SignedArchive): Promise<boolean> {
+  const t = translator(lang);
+  const out = (line = "") => ctx.io.stdout(line + "\n");
+  out("");
+  out(` ${t("ui.archive.item", { title: a.title, host: a.hosts.join(", ") })}`);
+  out(`    ${t("ui.sign.since", { when: humanWhen(a.at, lang) })}`);
+  const i = await ctx.choose(t("ui.archive.choose", { title: a.title }), [{ label: t("ui.sign.take") }], 1, { back: t("ui.archive.way.back") });
+  if (i === undefined) return false;
+  const { takeBack } = await import("../commands/archivesapp.ts");
+  const back = takeBack(ctx, a.hosts);
+  out(t("ui.sign.taken", { when: humanWhen(new Date((humanClock.now ?? Date.now)()).toISOString(), lang), title: a.title }));
+  for (const line of wokenLines(lang, back?.woken ?? [], root)) out(line);
+  return true;
+}
+
 /** Settings → Archives → permissions: each archive of a downloader here, then the same choices as in What waits. */
 export async function archivePermissions(ctx: Context, run: Run, lang: string, root: string | undefined): Promise<void> {
   const t = translator(lang);
@@ -336,7 +375,12 @@ export async function archivePermissions(ctx: Context, run: Run, lang: string, r
       for (const h of hosts) seen.add(h);
       archives.push({ c, hosts });
     }
-    const items: Item[] = archives.slice(0, 8).map(({ c, hosts }, k) => {
+    // one the person signed for without a downloader here: after them, to be taken back
+    const signed = signedHere(ctx);
+    const bare = signed.filter((x) => !x.hosts.some((h) => seen.has(h))).slice(0, 8);
+    const items: Item[] = archives.slice(0, 8 - bare.length).map(({ c, hosts }, k) => {
+      const own = signed.find((x) => x.hosts.some((h) => hosts.includes(h)));
+      if (own) return { key: String(k + 1), label: shortLabel(c.manifest.title ?? c.name, LABEL_MAX), value: t("ui.sign.since", { when: humanWhen(own.at, lang) }), extra: own.hosts.join(", "), act: async () => void (await takeSigned(ctx, lang, root, own)) };
       const states = hostStates(ctx, lang, c).filter((x) => hosts.includes(x.host));
       const same = states.every((x) => x.text === states[0]?.text);
       const title = c.manifest.title ?? c.name;
@@ -358,6 +402,7 @@ export async function archivePermissions(ctx: Context, run: Run, lang: string, r
         },
       };
     });
+    for (const x of bare) items.push({ key: String(items.length + 1), label: shortLabel(x.title, LABEL_MAX), value: t("ui.sign.since", { when: humanWhen(x.at, lang) }), extra: x.hosts.join(", "), act: async () => void (await takeSigned(ctx, lang, root, x)) });
     // the choice for every archive nobody decided for: always 9, so that no archive's number moves
     const all: Item = { key: "9", label: t("ui.archives.all"), value: t(`ui.archives.all.now.${archivesMode(ctx.env)}` as UIKey), act: async () => void (await decideForAll(ctx, run, lang)) };
     return { title: t(items.length ? "ui.archives.permissions.title" : "ui.archives.empty"), items: [...items, all] };

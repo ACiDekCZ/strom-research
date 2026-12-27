@@ -34,7 +34,7 @@ import { chooseMode, modeState } from "./menu-mode.ts";
 import { agentsHere } from "../core/apps.ts";
 import { mb, tidyPlan, TIDY_SAID } from "../core/tidy.ts";
 import { calibrationOffer, viewSizesFor } from "../core/viewsizes.ts";
-import { archivePermissions, archiveState, browserOnlyHere } from "./menu-archives.ts";
+import { archivePermissions, archiveState, browserOnlyHere, signedHere } from "./menu-archives.ts";
 import { chooseTerminal, terminalState } from "./terminals.ts";
 import { phoneState } from "../core/phone.ts";
 import { devicesList, devicesOn } from "../core/devices.ts";
@@ -1103,7 +1103,7 @@ async function archives(ctx: Context, run: Run, lang: string, shared: string | u
         };
       }),
       // the permission for each archive's images: slowly, through the browser, by hand — or forgotten
-      ...(connectors.length ? [{ key: "p", label: t("ui.archives.permissions"), act: async () => archivePermissions(ctx, run, lang, root) }] : []),
+      ...(connectors.length || signedHere(ctx).length ? [{ key: "p", label: t("ui.archives.permissions"), act: async () => archivePermissions(ctx, run, lang, root) }] : []),
       ...withLogin.map((c) => ({
         key: "l",
         label: t(saved[c.name] ? "ui.archives.login.change" : "ui.archives.login.save", { title: c.manifest.title ?? c.name }),

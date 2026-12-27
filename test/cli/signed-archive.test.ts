@@ -2,7 +2,7 @@
 // the run, the hook before its browser, the brief, strom net web --check and strom media save give one decision about one
 // archive — signed, stopped by the archive, ended by its changed words, taken back, in settings not known as the
 // person's. Only the task's images open, one after another at a person's pace; a refusal stops it and the task waits for
-// the person's hand with nothing asked. Nothing in strom writes a signature yet: the tests put it into their settings.
+// the person's hand with nothing asked. How a person signs: archives-sign-window.test.ts; these put it into their settings.
 
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";

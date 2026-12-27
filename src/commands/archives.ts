@@ -900,6 +900,20 @@ register({
         data: { hosts: questionHosts(q), done: true, trouble: x.kind, woken: woken.map((r) => ({ tree: r.name, path: r.root, woken: r.woken, inbox: r.inbox, kept: r.kept })) },
       };
     }
+    if (opts.revoke) {
+      // what the person let there themselves (core/signed.ts) goes first, alone and with nothing asked: only stricter
+      const given = hostOf(target!);
+      const its = listConnectors(shared(ctx), ctx.env).find((c) => c.name === target)?.manifest.hosts.map(bareHost) ?? [given];
+      const held = Object.entries(loadArchives(ctx.env).archives).filter(([h, r]) => r.signed && its.some((x) => within(h, x) || within(x, h))).map(([h]) => h);
+      if (held.length) {
+        const { takeBack } = await import("./archivesapp.ts");
+        const back = takeBack(ctx, held);
+        return {
+          text: lines(`${(back?.hosts ?? held).join(", ")}: taken back — its images by hand only again`, ...wokenLines(lang, back?.woken ?? [], rootHere(ctx))),
+          data: { hosts: back?.hosts ?? held, way: null, woken: (back?.woken ?? []).map((r) => ({ tree: r.name, path: r.root, woken: r.woken, inbox: r.inbox, kept: r.kept })) },
+        };
+      }
+    }
     const { hosts, connectors, bare } = targetHosts(ctx, target!, !!(opts.keep || level));
     const named = connectors.length === 1 ? connectors[0] : connectors.find((c) => c.name === target);
     const title = (named ?? connectors[0])?.manifest.title ?? bare?.title ?? hosts[0]!;

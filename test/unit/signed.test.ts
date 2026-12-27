@@ -1,6 +1,6 @@
 // The person's signed consent to an archive that keeps its images for a person's hand itself (core/signed.ts, spec 206
 // U4): what counts as one, what it stands on, what stops it and what ends it — and that nothing but a new one starts it
-// again. Nothing in strom writes one yet: the tests put it into settings of their own.
+// again. How one is given: core/archivesign.ts; these tests put it into settings of their own.
 
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
