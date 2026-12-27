@@ -300,6 +300,8 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
       t: "array",
       of: {
         id: S({ req: true, max: 64 }),
+        tasks: { t: "refs", to: "task" },
+        lead: { t: "ref", to: "task" },
         to: S({ req: true, max: 300 }),
         at: S({ req: true, max: 40 }),
         by: S({ req: true, max: 100 }),

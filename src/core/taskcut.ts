@@ -32,6 +32,7 @@ import { inputPath, parseImageList } from "./media.ts";
 import { isScan } from "./pack.ts";
 import { taskKind } from "./taskkind.ts";
 import { archiveLevel } from "./terms.ts";
+import { clipText } from "./text.ts";
 import { validateRecord } from "./validate.ts";
 import { exportGedcom } from "../gedcom/export.ts";
 import { livingOf, rawRecords } from "../gedcom/privacy.ts";
@@ -65,8 +66,10 @@ export interface LeftFile {
 }
 
 export interface TaskCut {
-  /** The task as it goes. */
+  /** The task as it goes; of several the first one. */
   task: Task;
+  /** All of them as they go, in the order given. */
+  tasks: Task[];
   /** Every record that goes, the task among them, by type and number. */
   records: AnyRecord[];
   /** Ring 0 and 1, whole. */
@@ -83,6 +86,8 @@ export interface TaskCut {
   missing: string[];
   /** Whom of the living the task is about, for another person: only the person's word lets it go. */
   about: string[];
+  /** The same by the tasks it is of: only those about somebody living. */
+  aboutOf: Map<string, string[]>;
   living: Living;
   /** The texts of `drop` found and left out. */
   dropped: string[];
@@ -234,18 +239,34 @@ function citedByLiving(tree: Tree, living: Living): Set<string> {
   return out;
 }
 
-/** The records a task's work needs, as they go to another person or to the person's own computer. */
-export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
+/** What the work of one task needs, before it is known how each record of it goes. */
+interface Part {
+  t: Task;
+  subjects: AnyRecord[];
+  /** Whom of the living it is about. */
+  about: string[];
+  rings: Rings;
+  /** The conflicts, hypotheses, sources, books, houses… it names. */
+  seeds: Map<string, AnyRecord>;
+  books: Map<string, RecordSet>;
+  houses: Set<string>;
+  places: Set<string>;
+  sources: Set<string>;
+  inputs: Set<string>;
+  repositories: Set<string>;
+  files: string[];
+  questions: Map<string, Conflict | Hypothesis>;
+}
+
+/** The circle of one task; refused when it is no task, or names nothing its work could begin with. */
+function partOf(tree: Tree, taskId: string, o: CutOptions, all: Living, cites: Map<string, Set<string>> = new Map()): Part {
   const found = tree.get<Task>(taskId);
   if (found?.type !== "task") throw new UsageError(`no task ${taskId}`, { hint: "strom task list", code: "task.none", params: { id: taskId } });
   // handed over already (its file made again): as it was before
   const t: Task = beforeHanded(found);
   const other = o.audience === "other";
-  const all = o.living ?? livingOfTree(tree);
   const subjects = subjectsOf(tree, t);
   const about = outgoing({ ...t, subject: subjects.map((r) => r.id) }, o.audience, all).living;
-  // about somebody living: their years stay here in every text, not in the task's alone
-  const living: Living = about.length ? { ...all, asked: about } : all;
 
   // ---- whom and what it is about
   const rings = new Rings(tree);
@@ -282,7 +303,6 @@ export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
   if (!rings.of.size && line && !sources.size && !books.size && !houses.size && !places.size && !repositories.size && !files.length) throw nothingToCut(t);
 
   rings.kin();
-  const zeroOne = () => rings.at(0, 1);
   const open = <T extends Conflict | Hypothesis>(type: "conflict" | "hypothesis") => tree.list<T>(type).filter((r) => !OFF(r) && r.state === "open");
   const isZero = (id: string) => rings.of.get(id) === 0;
   const questions = new Map<string, Conflict | Hypothesis>();
@@ -333,13 +353,53 @@ export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
     if (from.size && !places.size)
       for (const r of [...tree.list<Person>("person"), ...tree.list<Family>("family")]) {
         if (OFF(r)) continue;
-        const cited = new Set<string>();
-        citedBy(r, cited);
+        let cited = cites.get(r.id);
+        if (!cited) citedBy(r, (cited = new Set())), cites.set(r.id, cited);
         if ([...cited].some((s) => from.has(s))) (r.type === "person" ? [r.id] : r.partners).forEach((p) => near.add(p));
       }
     // a living one says nothing here, not even that there is one
-    [...near].filter((id) => !(other && living.ids.has(id))).sort(idOrder).slice(0, PEOPLE_OF_RECORD_MAX).forEach((id) => rings.add(id, 2));
+    [...near].filter((id) => !(other && all.ids.has(id))).sort(idOrder).slice(0, PEOPLE_OF_RECORD_MAX).forEach((id) => rings.add(id, 2));
   }
+  return { t, subjects, about, rings, seeds, books, houses, places, sources, inputs, repositories, files, questions };
+}
+
+/** Why a task cannot go along with others, before anything of them is cut; none: it can. */
+export function whyNotCut(tree: Tree, taskId: string, o: CutOptions, living: Living): UsageError | undefined {
+  try {
+    partOf(tree, taskId, o, living);
+    return undefined;
+  } catch (e) {
+    if (e instanceof UsageError) return e;
+    throw e;
+  }
+}
+
+/** The records a task's work needs, as they go to another person or to the person's own computer. */
+export const cutTask = (tree: Tree, taskId: string, o: CutOptions): TaskCut => cutTasks(tree, [taskId], o);
+
+/**
+ * The same of several tasks that go as one: each needs what it would alone, a record two of them need goes once, by the
+ * nearer of its rings. Who is living, and what of them stays here, is one for all: whom one task hides no other shows.
+ */
+export function cutTasks(tree: Tree, taskIds: readonly string[], o: CutOptions): TaskCut {
+  const other = o.audience === "other";
+  const all = o.living ?? livingOfTree(tree);
+  const cites = new Map<string, Set<string>>();
+  const parts = [...new Set(taskIds)].map((id) => partOf(tree, id, o, all, cites));
+  const first = parts[0]!.t.id;
+  const about = [...new Set(parts.flatMap((p) => p.about))];
+  // about somebody living: their years stay here in every text, not in the task's alone
+  const living: Living = about.length ? { ...all, asked: about } : all;
+  const union = <T>(of: (p: Part) => Iterable<T>): Set<T> => new Set(parts.flatMap((p) => [...of(p)]));
+  const rings = new Rings(tree);
+  for (const p of parts) {
+    for (const [id, ring] of p.rings.of) rings.add(id, ring);
+    for (const id of p.rings.whole) rings.whole.add(id);
+    for (const id of p.rings.bare) rings.bare.add(id);
+  }
+  const books = new Map(parts.flatMap((p) => [...p.books]));
+  const [houses, places, sources, inputs, repositories] = [union((p) => p.houses), union((p) => p.places), union((p) => p.sources), union((p) => p.inputs), union((p) => p.repositories)];
+  const questions = new Map(parts.flatMap((p) => [...p.questions]));
 
   // ---- the records, each as it goes
   const out = new Map<string, AnyRecord>();
@@ -350,9 +410,10 @@ export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
     if (x) out.set(r.id, x);
     return !!x;
   };
-  const story = taskKind(t) === "story" ? new Set([...rings.at(0), ...houses]) : new Set<string>();
+  const stories = parts.filter((p) => taskKind(p.t) === "story");
+  const story = new Set(stories.flatMap((p) => [...p.rings.at(0), ...p.houses]));
   const untold = <T extends AnyRecord & { story?: unknown }>(r: T): T => {
-    if (!r.story || story.has(r.id) || (r.type === "family" && taskKind(t) === "story" && t.subject.includes(r.id))) return r;
+    if (!r.story || story.has(r.id) || (r.type === "family" && stories.some((p) => p.t.subject.includes(r.id)))) return r;
     const { story: _s, ...rest } = r;
     return rest as T;
   };
@@ -379,16 +440,18 @@ export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
   for (const id of sources) go(tree.get<Source>(id));
 
   // what was looked for already, and what was not found
-  const subjectIds = new Set(subjects.map((r) => r.id));
-  const near = new Set(zeroOne());
-  const surnames = [...near].flatMap((id) => (other && living.ids.has(id) ? [] : (tree.get<Person>(id)?.names ?? []).map((n) => n.surname))).filter(Boolean);
+  const lookedFor = parts.map((p) => {
+    const near = new Set(p.rings.at(0, 1));
+    const surnames = [...near].flatMap((id) => (other && living.ids.has(id) ? [] : (tree.get<Person>(id)?.names ?? []).map((n) => n.surname))).filter(Boolean);
+    return { id: p.t.id, books: p.books, subjects: new Set(p.subjects.map((r) => r.id)), near, surnames };
+  });
   const aboutSame = (task: string | undefined, among: ReadonlySet<string>): boolean => !!task && !!tree.get<Task>(task)?.subject.some((id) => among.has(id));
   for (const s of tree.list<Search>("search")) {
     if (OFF(s)) continue;
-    const mine = s.task === t.id || aboutSame(s.task, subjectIds);
-    const inBook = !mine && s.recordsets.some((b) => books.has(liveBook(tree, b)?.id ?? b));
-    const concerns = inBook && (!near.size || aboutSame(s.task, near) || (s.scope.surnames ?? []).some((x) => surnames.some((n) => sameSurname(x, n))));
-    if (mine || concerns) go(s);
+    const concerns = lookedFor.some(({ id, books, subjects, near, surnames }) =>
+      s.task === id || aboutSame(s.task, subjects) ||
+      (s.recordsets.some((b) => books.has(liveBook(tree, b)?.id ?? b)) && (!near.size || aboutSame(s.task, near) || (s.scope.surnames ?? []).some((x) => surnames.some((n) => sameSurname(x, n))))));
+    if (concerns) go(s);
   }
 
   // where they come from
@@ -404,7 +467,8 @@ export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
     if (s.input) inputs.add(s.input);
   }
   for (const s of outOf<Search>("search")) s.recordsets.forEach(recordset);
-  for (const id of files) if (typeOfId(id) === "input") inputs.add(id);
+  const files = parts.flatMap((p) => p.files.map((id) => ({ id, of: p.t.id })));
+  for (const { id } of files) if (typeOfId(id) === "input") inputs.add(id);
   for (const id of inputs) go(standing<Input>(tree, id));
 
   // the places, with all that lies above them
@@ -495,7 +559,7 @@ export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
     }
   }
   // a file of the person's: with a task about it (or for which it came), else only when the person adds it
-  const asked = new Set([...[...seeds.values()].filter((r) => r.type === "input").map((r) => r.id), ...files]);
+  const asked = new Set([...parts.flatMap((p) => [...p.seeds.values()].filter((r) => r.type === "input").map((r) => r.id)), ...files.map((f) => f.id)]);
   // (one about somebody living alone has no record that goes; that it stays here is said all the same)
   for (const id of inputs) {
     const i = standing<Input>(tree, id);
@@ -503,19 +567,20 @@ export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
     const ofLiving = outgoing(i, o.audience, living).living.length > 0 || (!!i.source && shown.has(i.source));
     file(i, i.source ?? i.id, !other ? undefined : ofLiving ? { why: "living" } : asked.has(i.id) ? undefined : { why: "family" });
   }
-  for (const id of files) {
+  for (const { id, of } of files) {
     const m = typeOfId(id) === "media" ? standing<Media>(tree, id) : undefined;
-    if (m) file(m, t.id, staysFor(m));
+    if (m) file(m, of, staysFor(m));
   }
-  // the images it waited for by their numbers
-  if (t.awaits?.recordset) {
+  // the images one waited for by their numbers
+  for (const { t } of parts) {
+    if (!t.awaits?.recordset) continue;
     const set = new Set(awaited(t));
     if (set.size) for (const m of tree.list<Media>("media")) if (!OFF(m) && m.recordset === t.awaits.recordset && m.image !== undefined && set.has(m.image)) file(m, t.id, staysFor(m));
   }
   for (const id of wanted) {
     const r = standing<Media | Input>(tree, id);
-    if (r?.type !== "media" && r?.type !== "input") throw new UsageError(`no image or material ${id}`, { hint: `what stays here is in the preview: strom task hand ${t.id} --to <name>`, code: "task.hand-with", params: { task: t.id, id } });
-    if (!taken.has(r.id)) file(r, t.id, r.type === "media" ? staysFor(r) : other ? { why: "family" } : undefined);
+    if (r?.type !== "media" && r?.type !== "input") throw new UsageError(`no image or material ${id}`, { hint: `what stays here is in the preview: strom task hand ${first} --to <name>`, code: "task.hand-with", params: { task: first, id } });
+    if (!taken.has(r.id)) file(r, first, r.type === "media" ? staysFor(r) : other ? { why: "family" } : undefined);
     // a material about a living person alone goes on the person's word, what is written of it does not
     if (r.type === "input" && !out.has(r.id) && taken.has(r.id)) out.set(r.id, { id: r.id, type: "input", created: r.created, updated: r.updated, name: `${r.id}${ending(r.name)}`, kind: r.kind, state: "processed", ...(r.sha ? { sha: r.sha } : {}), ...(r.mime ? { mime: r.mime } : {}), ...(r.size !== undefined ? { size: r.size } : {}), notes: [] } as Input);
   }
@@ -533,34 +598,38 @@ export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
   // an archive a book of an image brought
   for (const b of outOf<RecordSet>("recordset")) if (b.repository && !out.has(b.repository)) go(standing(tree, b.repository));
 
-  // ---- the task, and a research of its own for it
-  const subject = subjects.map((r) => r.id);
-  const task = outgoing({ ...t, subject, where: t.where.map((w) => (typeOfId(w.trim()) === "recordset" ? (liveBook(tree, w.trim())?.id ?? w) : w)) }, o.audience, living).record!;
-  if (houses.size && housesOfTask(t).length) task.houses = [...new Set([...housesOfTask(t), ...(task.houses ?? [])])].filter((id) => out.has(id));
-  const research = researchOf(tree, t, o.audience, living, out, rings);
-  if (research) {
-    out.set(research.id, research);
-    task.research = research.id;
+  // ---- the tasks, and a research of their own for them
+  const goes = parts.map(({ t, subjects, houses: at }) => {
+    const subject = subjects.map((r) => r.id);
+    const task = outgoing({ ...t, subject, where: t.where.map((w) => (typeOfId(w.trim()) === "recordset" ? (liveBook(tree, w.trim())?.id ?? w) : w)) }, o.audience, living).record!;
+    if (at.size && housesOfTask(t).length) task.houses = [...new Set([...housesOfTask(t), ...(task.houses ?? [])])].filter((id) => out.has(id));
+    return task;
+  });
+  for (const research of researchesOf(tree, parts, goes, o.audience, living, out)) out.set(research.id, research);
+  for (const task of goes) out.set(task.id, task);
+  const ids = new Set(goes.map((t) => t.id));
+  for (const s of outOf<Search>("search")) {
+    const by = tree.get<Search>(s.id)?.task;
+    if (by && ids.has(by)) s.task = by;
   }
-  out.set(task.id, task);
-  for (const s of outOf<Search>("search")) if (tree.get<Search>(s.id)?.task === t.id) s.task = task.id;
 
   const whole = [...out.values()].map((r) => within(r, out, (id) => nameFor(tree, id, other ? living : undefined))).sort(byTypeAndNumber);
   const { records, dropped } = o.drop?.length ? dropTexts(whole, new Set(o.drop)) : { records: whole, dropped: [] };
   for (const r of records) {
     const wrong = validateRecord(r)[0];
     if (wrong && !validateRecord(tree.get(r.id) ?? r).length)
-      throw new UsageError(`${r.id} cannot go with ${t.id}: ${wrong.path} ${wrong.message}`, { hint: `strom check — then strom task hand ${t.id} again`, code: "task.hand-record", params: { task: t.id, id: r.id } });
+      throw new UsageError(`${r.id} cannot go with ${first}: ${wrong.path} ${wrong.message}`, { hint: `strom check — then strom task hand ${first} again`, code: "task.hand-record", params: { task: first, id: r.id } });
   }
   const ringOf = (...n: number[]) => rings.at(...n).filter((id) => out.has(id) && !hidden.has(id)).sort(idOrder);
+  const tasks = goes.map((t) => records.find((r) => r.id === t.id) as Task);
   return {
-    task: records.find((r) => r.id === task.id) as Task,
+    task: tasks[0]!, tasks,
     records,
     whole: ringOf(0, 1), named: ringOf(2), stubs: [...stubs].sort(idOrder), hidden: [...hidden].sort(idOrder),
     files: [...taken.values()].sort((a, b) => idOrder(a.id, b.id)),
     left: [...left.values()].sort((a, b) => idOrder(a.id, b.id)),
     missing: [...missing].sort(idOrder),
-    about, living, dropped, stays,
+    about, aboutOf: new Map(parts.filter((p) => p.about.length).map((p) => [p.t.id, p.about])), living, dropped, stays,
   };
 }
 
@@ -579,21 +648,35 @@ export function notToPassOn(tree: Tree, url: string, shared: string | undefined)
   }
 }
 
-/** The research the task is of there: a new one, of whom the task is about. None: nobody goes along. */
-function researchOf(tree: Tree, t: Task, audience: Audience, living: Living, out: ReadonlyMap<string, AnyRecord>, rings: Rings): Research | undefined {
-  const was = t.research ? tree.get<Research>(t.research) : undefined;
-  const zero = rings.at(0);
+/** At most so many characters of what several tasks of one research ask. */
+const QUESTION_MAX = 300;
+
+/** The researches the tasks are of there: one for the tasks of each, of whom they are about; none where nobody goes along. */
+function researchesOf(tree: Tree, parts: readonly Part[], goes: readonly Task[], audience: Audience, living: Living, out: ReadonlyMap<string, AnyRecord>): Research[] {
+  const made = new Map<string, { research: Research; asks: string[] }>();
   const dead = (id: string) => out.has(id) && !(audience === "other" && living.ids.has(id));
-  const focus = (was && zero.includes(was.focus) ? was.focus : undefined) ?? zero.find(dead) ?? zero[0] ?? rings.at(1, 2).find(dead);
-  if (!focus) return undefined;
-  const at = was ?? t;
-  const base: Research = {
-    ...(was && !OFF(was) ? was : { name: "G0001", direction: "ancestors", question: "", limits: {} }),
-    id: was?.id ?? "G0001", type: "research", created: at.created, updated: at.updated, focus, state: "active", priority: 3, notes: [],
-  } as Research;
-  const r = outgoing(base, audience, living).record!;
-  // its question is of the whole line; the task's own words say what is asked here
-  return { ...r, question: outgoing(t, audience, living).record!.what, notes: [] };
+  for (const [i, { t, rings }] of parts.entries()) {
+    const was = t.research ? tree.get<Research>(t.research) : undefined;
+    const zero = rings.at(0);
+    const focus = (was && zero.includes(was.focus) ? was.focus : undefined) ?? zero.find(dead) ?? zero[0] ?? rings.at(1, 2).find(dead);
+    if (!focus) continue;
+    const id = was?.id ?? "G0001";
+    const had = made.get(id);
+    goes[i]!.research = id;
+    // its question is of the whole line; the tasks' own words say what is asked here
+    const asks = outgoing(t, audience, living).record!.what;
+    if (had) {
+      had.asks.push(asks);
+      continue;
+    }
+    const at = was ?? t;
+    const base: Research = {
+      ...(was && !OFF(was) ? was : { name: "G0001", direction: "ancestors", question: "", limits: {} }),
+      id, type: "research", created: at.created, updated: at.updated, focus, state: "active", priority: 3, notes: [],
+    } as Research;
+    made.set(id, { research: outgoing(base, audience, living).record!, asks: [asks] });
+  }
+  return [...made.values()].map(({ research, asks }) => ({ ...research, question: asks.length > 1 ? clipText(asks.join(" · "), QUESTION_MAX).text : asks[0]!, notes: [] }));
 }
 
 /** The name of a person left behind, for an event they took part in. */

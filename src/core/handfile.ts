@@ -28,8 +28,9 @@ export function fromNameOf(tree: Tree, given?: string): string {
   return name;
 }
 
-/** The file's name without its ending: the task, whom it is about — nobody living for another person — and the day. */
+/** The file's name without its ending: the task (of several the first and how many more), whom it is about — nobody living for another person — and the day. */
 export function handFileBase(p: TaskPack): string {
+  if (p.cut.tasks.length > 1) return safeFolderName(`${p.cut.task.id} +${p.cut.tasks.length - 1} ${dayOf(new Date().toISOString())}`);
   const about = p.cut.task.subject.find((id) => id.startsWith("P") && !p.cut.hidden.includes(id) && !p.cut.about.includes(id));
   const who = p.cut.records.find((r) => r.id === about) as Person | undefined;
   return safeFolderName([p.cut.task.id, who ? truncate(displayName(who), 60).replace(/…$/u, "") : "", dayOf(new Date().toISOString())].filter(Boolean).join(" "));
@@ -64,7 +65,9 @@ function readme(tree: Tree, file: string, say: (lang: string, file: string) => s
 }
 
 export const handReadme = (tree: Tree, p: TaskPack, out: string): string =>
-  readme(tree, out, (lang, file) => ui(lang, "ui.task.hand.readme", { task: p.cut.task.id, title: p.cut.task.what, file, win: INSTALL_WINDOWS, unix: INSTALL_UNIX }));
+  readme(tree, out, (lang, file) => p.cut.tasks.length > 1
+    ? ui(lang, "ui.task.hand.readme.many", { n: p.cut.tasks.length, tasks: p.cut.tasks.map((t) => `- ${t.id} ${t.what}`).join("\n"), file, win: INSTALL_WINDOWS, unix: INSTALL_UNIX })
+    : ui(lang, "ui.task.hand.readme", { task: p.cut.task.id, title: p.cut.task.what, file, win: INSTALL_WINDOWS, unix: INSTALL_UNIX }));
 
 export const returnReadme = (tree: Tree, r: TaskResult, out: string): string =>
   readme(tree, out, (lang, file) => ui(lang, "ui.task.return.readme", { task: r.handover.task, n: r.seq, file }));

@@ -24,7 +24,8 @@
 //   - a field or a file without which an older reader would understand the package WRONG, a changed meaning, one gone:
 //     format AND minFormat, both to the new number.
 //   - a change an older reader still reads rightly, only poorer: format alone; minFormat stays.
-//   - a new kind of package (a whole line, an encrypted one): its word in `needs`. A reader that does not know a word of
+//   - a new kind of package (an encrypted one): its word in `needs`; "tasks" is several tasks in one file (`tasks`), a
+//     package of one task is written as before it. A reader that does not know a word of
 //     `needs` refuses the package and names strom update, so one of a later strom is never opened as something else.
 //   - `accepts` says what the one who handed it over reads back: the result is written in the newest format both know.
 //   - the result (core/taskresult.ts) has formats of its own (TASK_RESULT_FORMATS: read, the last one written), raised by
@@ -40,12 +41,12 @@ import zlib from "node:zlib";
 import type { AnyRecord, Input, Source, Task } from "./model.ts";
 import { SCHEMA_VERSION, TASK_PACK_IDS_FROM } from "./model.ts";
 import { StromError, UsageError } from "./errors.ts";
-import { assertHandable, handTask } from "./handover.ts";
+import { assertHandable, handTasks } from "./handover.ts";
 import { ownText, type Audience, type Living } from "./handfields.ts";
 import { headImages } from "./readings.ts";
 import { idOrder } from "./idorder.ts";
 import { readFileRetrying, removeRetrying, renameRetrying, stringifyCanonical } from "./json.ts";
-import { cutTask, type CutFile, type TaskCut } from "./taskcut.ts";
+import { cutTasks, type CutFile, type TaskCut } from "./taskcut.ts";
 import { leftovers, NOTE_KIND, sentences, textKey, textsOf, type Leftovers, type OutText } from "./tasktexts.ts";
 import { VERSION, type Tree } from "./tree.ts";
 import { ZipWriter, type ZipLimits } from "./zip.ts";
@@ -84,6 +85,8 @@ export interface TaskPackManifest {
   handover: { id: string; token: string; for: "person" | "own"; protected: boolean };
   task: string;
   title: string;
+  /** Several tasks in one file (`needs`: NEEDS_TASKS): all of them, the one of `task` first; none: that one alone. */
+  tasks?: { id: string; title: string }[];
   ids: { from: number };
   /** People of whom only the name goes, and the living of whom nothing does. */
   stubs: string[];
@@ -103,8 +106,12 @@ export interface PackOptions {
   /** The texts that stay here (core/tasktexts.ts textKey). */
   drop?: readonly string[];
   shared?: string;
+  living?: Living;
   cut?: TaskCut;
 }
+
+/** The word of `needs` of a package or a result of several tasks: a reader that knows one task only refuses it. */
+export const NEEDS_TASKS = "tasks";
 
 /** What would go, before anything is written: the preview shows it, writeTaskPack writes it. */
 export interface TaskPack {
@@ -130,9 +137,9 @@ export const TASK_PACK_ZIP: ZipLimits = { files: TASK_PACK_LIMITS.files, total: 
 export const sha256 = (data: string | Buffer): string => crypto.createHash("sha256").update(data).digest("hex");
 export const mediaName = (f: Pick<CutFile, "sha" | "ext">): string => `media/${f.sha}${f.ext}`;
 
-/** What of the research goes with a task, as it goes: read only. */
-export function packTask(tree: Tree, taskId: string, o: PackOptions): TaskPack {
-  const cut = o.cut ?? cutTask(tree, taskId, o);
+/** What of the research goes with a task, or with several as one file, as it goes: read only. */
+export function packTask(tree: Tree, taskId: string | readonly string[], o: PackOptions): TaskPack {
+  const cut = o.cut ?? cutTasks(tree, typeof taskId === "string" ? [taskId] : taskId, o);
   // a material registered before strom kept the hash of its content: known by it from here on
   for (const f of cut.files) {
     if (f.sha) continue;
@@ -143,7 +150,7 @@ export function packTask(tree: Tree, taskId: string, o: PackOptions): TaskPack {
   const records = stringifyCanonical(cut.records);
   const texts = textsOf(cut.records);
   const notes = o.audience === "own"
-    ? notesOf(tree, { images: new Set(cut.files.map((f) => f.id)), named: new Set([cut.task.id, ...cut.records.filter((r): r is Source => r.type === "source").map((r) => r.id)]), living: cut.living })
+    ? notesOf(tree, { images: new Set(cut.files.map((f) => f.id)), named: new Set([...cut.tasks.map((t) => t.id), ...cut.records.filter((r): r is Source => r.type === "source").map((r) => r.id)]), living: cut.living })
       .filter((n) => !o.drop?.includes(textKey(NOTE_KIND, n.name, n.text)))
     : [];
   const files = new Map(cut.files.map((f) => [mediaName(f), f]));
@@ -284,11 +291,12 @@ export interface WriteOptions {
 export function manifestOf(tree: Tree, p: TaskPack, from?: string, id: string = crypto.randomUUID()): TaskPackManifest {
   const { cut } = p;
   return {
-    kind: TASK_PACK_KIND, format: TASK_PACK_FORMAT, minFormat: TASK_PACK_MIN_FORMAT, needs: [],
+    kind: TASK_PACK_KIND, format: TASK_PACK_FORMAT, minFormat: TASK_PACK_MIN_FORMAT, needs: cut.tasks.length > 1 ? [NEEDS_TASKS] : [],
     accepts: { format: [...TASK_RESULT_FORMATS], schema: SCHEMA_VERSION },
     schema: SCHEMA_VERSION, strom: VERSION, created: new Date().toISOString(), lang: tree.lang,
     handover: { id, token: crypto.randomBytes(32).toString("base64url"), for: p.audience === "own" ? "own" : "person", protected: p.audience === "other" },
     task: cut.task.id, title: cut.task.what,
+    ...(cut.tasks.length > 1 ? { tasks: cut.tasks.map((t) => ({ id: t.id, title: t.what })) } : {}),
     ids: { from: TASK_PACK_IDS_FROM },
     stubs: cut.stubs, hidden: cut.hidden,
     records: { count: cut.records.length, sha256: sha256(p.records) },
@@ -306,30 +314,29 @@ export const damagedImage = (task: string) => (f: CutFile): Error =>
     params: { task, id: f.id },
   });
 
-/** The task handed over as its package says it; `again`: in place of that hand-over. The caller commits. */
+/** The tasks handed over as their package says it, the first of them given back; `again`: in place of that hand-over. The caller commits. */
 export function handPack(tree: Tree, p: TaskPack, m: TaskPackManifest, o: { to: string; again?: string }): Task {
   const { cut } = p;
-  return handTask(tree, cut.task.id, {
+  return handTasks(tree, cut.tasks.map((t) => ({ id: t.id, whatOut: t.what })), {
     to: o.to, ...(p.audience === "own" ? { own: true } : {}), id: m.handover.id,
     sent: Object.fromEntries(cut.records.filter((r: AnyRecord) => r.type === "person").map((r) => [r.id, sha256(stringifyCanonical(r))])),
     schema: SCHEMA_VERSION, pack: m.records.sha256, hidden: cut.hidden, files: cut.files.map((f) => f.id), token: sha256(m.handover.token),
-    whatOut: cut.task.what, ...(m.from ? { fromName: m.from } : {}), ...(cut.dropped.length ? { dropped: cut.dropped } : {}), ...(o.again ? { again: o.again } : {}),
-  });
+    ...(m.from ? { fromName: m.from } : {}), ...(cut.dropped.length ? { dropped: cut.dropped } : {}), ...(o.again ? { again: o.again } : {}),
+  })[0]!;
 }
 
 /**
- * Write the package and hand the task over, as one: `out` must not be there. The caller holds what a failure takes
+ * Write the package and hand the task over (all of them), as one: `out` must not be there. The caller holds what a failure takes
  * back of the records (a writing command is a transaction); the file is taken back here.
  */
 export function writeTaskPack(tree: Tree, p: TaskPack, out: string, o: WriteOptions): { file: string; bytes: number; manifest: TaskPackManifest; task: Task } {
   return tree.withTreeLock(() => {
     const { cut } = p;
-    const was = tree.get<Task>(cut.task.id)!;
-    assertHandable(was);
+    for (const t of cut.tasks) assertHandable(tree.get<Task>(t.id)!);
     if (p.over) throw overError(p);
     if (fs.existsSync(out)) throw fileThere(out);
     const manifest = manifestOf(tree, p, o.from);
-    writeZip(out, { readme: o.readme, manifest, records: p.records, notes: p.notes, files: cut.files }, damagedImage(was.id));
+    writeZip(out, { readme: o.readme, manifest, records: p.records, notes: p.notes, files: cut.files }, damagedImage(cut.task.id));
     try {
       const task = handPack(tree, p, manifest, o);
       o.commit();

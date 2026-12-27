@@ -45,6 +45,54 @@ type Taken = NonNullable<Handover["results"]>[number];
 /** The results of a hand-over that were taken in and stand: never one undone since (core/acceptundo.ts). */
 export const takenResults = (h: Handover | undefined): Taken[] => (h?.results ?? []).filter((r) => !r.undone);
 
+/** Of them those that brought this very task: a result of several handed over as one names whose it is (`tasks`). */
+export const broughtResults = (t: Pick<Task, "id">, h: Handover | undefined): Taken[] => takenResults(h).filter((r) => !r.tasks || r.tasks.includes(t.id));
+
+/** The tasks one file went with, each with its own part of the hand-over. */
+export interface Handed {
+  /** The first of them: it keeps what is of the whole file. */
+  lead: Task;
+  handover: Handover;
+  /** All of them, the lead first, as the file has them. */
+  tasks: { task: Task; handover: Handover }[];
+}
+
+/** The whole hand-over a part of it belongs to; undefined: its lead is not to be read. */
+export function wholeHandover(tree: Pick<Tree, "get">, task: Task, h: Handover): Handed | undefined {
+  const of = (t: Task | undefined) => (t?.type === "task" ? t.handovers?.find((x) => x.id === h.id) : undefined);
+  const lead = h.lead === undefined ? task : tree.get<Task>(h.lead);
+  const handover = of(lead);
+  if (!lead || !handover || handover.lead !== undefined) return undefined;
+  const others = (handover.tasks ?? []).filter((id) => id !== lead.id).flatMap((id) => ((t) => ((x) => (t && x?.lead === lead.id ? [{ task: t, handover: x }] : []))(of(t)))(tree.get<Task>(id)));
+  return { lead, handover, tasks: [{ task: lead, handover }, ...others] };
+}
+
+/** Several tasks that went as one file, as it stands: how many, how many came back, when the last result was taken in. */
+export interface HandedGroup {
+  tasks: number;
+  returned: number;
+  /** Taken back by the person and never brought by a result. */
+  back?: number;
+  lastResultAt?: string;
+  snoozed?: string;
+}
+
+/** The files of several tasks, by the number of their hand-over. */
+export function handedGroups(tree: Pick<Tree, "get" | "list">): Map<string, HandedGroup> {
+  const out = new Map<string, HandedGroup>();
+  for (const t of tree.list<Task>("task"))
+    for (const h of t.handovers ?? []) {
+      const whole = h.tasks ? wholeHandover(tree, t, h) : undefined;
+      if (!whole) continue;
+      const results = takenResults(h);
+      const came = new Set(results.flatMap((r) => r.tasks ?? [t.id]));
+      const back = whole.tasks.filter((x) => x.handover.back && !came.has(x.task.id)).length;
+      const last = results.map((r) => r.at).sort().at(-1);
+      out.set(h.id, { tasks: h.tasks!.length, returned: came.size, ...(back ? { back } : {}), ...(last ? { lastResultAt: last } : {}), ...(h.snoozed ? { snoozed: h.snoozed } : {}) });
+    }
+  return out;
+}
+
 /** The day of a moment on this computer's clock: YYYY-MM-DD. */
 export function dayOf(iso: string): string {
   const d = new Date(iso);
@@ -61,7 +109,7 @@ export function dayAfter(day: string, days: number): string {
 export function handedTo(t: Task): { to: string; since: string; results: number } | undefined {
   if (!isHanded(t)) return undefined;
   const h = handoverOf(t);
-  return { to: h?.to ?? t.wait?.to ?? "", since: dayOf(h?.at ?? t.sent?.at ?? t.updated), results: takenResults(h).length };
+  return { to: h?.to ?? t.wait?.to ?? "", since: dayOf(h?.at ?? t.sent?.at ?? t.updated), results: broughtResults(t, h).length };
 }
 
 /** The refusal of a change of a task handed over (task.handed). */
@@ -126,6 +174,9 @@ export function handName(to: string): string {
   return name;
 }
 
+/** At most so many tasks go as one file. */
+export const HAND_TASKS_MAX = 200;
+
 /** The task as it waits for its result, what it was before kept in it. */
 function handedAs(lang: string, t: Task, o: { id: string; to: string; own: boolean; since: string; by: string }): Task {
   const on = phrase(lang, "handed.on", { to: o.to, day: dayOf(o.since) });
@@ -149,25 +200,66 @@ function handedAs(lang: string, t: Task, o: { id: string; to: string; own: boole
  * `whatOut`, `fromName`: the title that went, whom the file says it is from; `dropped`: the texts that stayed here;
  * `again`: the hand-over this one is instead of, closed with it. Under the tree's lock; the caller commits.
  */
-export function handTask(tree: Tree, id: string, o: { to: string; own?: boolean; id?: string; sent?: Record<string, string>; schema?: number; pack?: string; hidden?: string[]; files?: string[]; token?: string; whatOut?: string; fromName?: string; dropped?: string[]; again?: string }): Task {
+export function handTask(tree: Tree, id: string, o: HandOptions & { whatOut?: string }): Task {
+  const { whatOut, ...rest } = o;
+  return handTasks(tree, [{ id, ...(whatOut ? { whatOut } : {}) }], rest)[0]!;
+}
+
+export interface HandOptions {
+  to: string;
+  own?: boolean;
+  id?: string;
+  sent?: Record<string, string>;
+  schema?: number;
+  pack?: string;
+  hidden?: string[];
+  files?: string[];
+  token?: string;
+  fromName?: string;
+  dropped?: string[];
+  again?: string;
+}
+
+/** Several tasks handed over as one file, all of them or none: the first keeps what is of the whole file (model.ts). */
+export function handTasks(tree: Tree, given: readonly { id: string; whatOut?: string }[], o: HandOptions): Task[] {
   return tree.withTreeLock(() => {
-    const was = tree.get<Task>(id);
-    const t = o.again !== undefined && was?.type === "task" && was.handed?.id === o.again ? beforeHanded(was) : was;
-    if (t?.type !== "task") throw new UsageError(`no task ${id}`, { hint: "strom task list", code: "task.none", params: { id } });
-    assertHandsOver(tree);
-    assertHandable(t);
+    const tasks = given.map(({ id }) => {
+      const was = tree.get<Task>(id);
+      const t = o.again !== undefined && was?.type === "task" && was.handed?.id === o.again ? beforeHanded(was) : was;
+      if (t?.type !== "task") throw new UsageError(`no task ${id}`, { hint: "strom task list", code: "task.none", params: { id } });
+      assertHandsOver(tree);
+      assertHandable(t);
+      return t;
+    });
+    if (tasks.length > HAND_TASKS_MAX) throw tooManyTasks(tasks.length);
     const to = handName(o.to);
     const at = now();
     const uuid = o.id ?? crypto.randomUUID();
     const head = git.head(tree.root);
-    const next: Task = Object.assign(handedAs(tree.lang, t, { id: uuid, to, own: !!o.own, since: at, by: tree.actor }), {
-      handovers: [...(t.handovers ?? []).map((h) => (h.id === o.again && !h.back ? { ...h, back: { at, by: tree.actor } } : h)), { id: uuid, to, at, by: tree.actor, ...(o.token ? { token: o.token } : {}), ...(head ? { head } : {}), ...(o.sent ? { sent: o.sent } : {}), ...(o.schema ? { schema: o.schema } : {}), ...(o.pack ? { pack: o.pack } : {}), ...(o.hidden?.length ? { hidden: o.hidden } : {}), ...(o.own ? { own: true as const } : {}), ...(o.files ? { files: o.files } : {}), ...(o.whatOut ? { whatOut: o.whatOut } : {}), ...(o.fromName ? { fromName: o.fromName } : {}), ...(o.dropped?.length ? { dropped: o.dropped } : {}) }],
-      updated: at,
-    } satisfies Partial<Task>);
-    tree.put(next, { op: "task.hand", targets: [t.id], summary: `${t.id} handed to ${to}` });
+    const several = tasks.length > 1;
+    const next = tasks.map((t, i): Task => {
+      const { whatOut } = given[i]!;
+      const lead = !i;
+      return Object.assign(handedAs(tree.lang, t, { id: uuid, to, own: !!o.own, since: at, by: tree.actor }), {
+        handovers: [
+          ...(t.handovers ?? []).map((h) => (h.id === o.again && !h.back ? { ...h, back: { at, by: tree.actor } } : h)),
+          {
+            id: uuid, ...(several ? (lead ? { tasks: tasks.map((x) => x.id) } : { lead: tasks[0]!.id }) : {}), to, at, by: tree.actor,
+            ...(o.token && lead ? { token: o.token } : {}), ...(head && lead ? { head } : {}), ...(o.sent && lead ? { sent: o.sent } : {}), ...(o.schema && lead ? { schema: o.schema } : {}), ...(o.pack && lead ? { pack: o.pack } : {}), ...(o.hidden?.length && lead ? { hidden: o.hidden } : {}),
+            ...(o.own ? { own: true as const } : {}), ...(o.files && lead ? { files: o.files } : {}), ...(whatOut ? { whatOut } : {}), ...(o.fromName ? { fromName: o.fromName } : {}), ...(o.dropped?.length && lead ? { dropped: o.dropped } : {}),
+          },
+        ],
+        updated: at,
+      } satisfies Partial<Task>);
+    });
+    if (several) tree.putMany(next, [], { op: "task.hand", targets: next.map((t) => t.id), summary: `${next.length} tasks handed to ${to}: ${next.map((t) => t.id).join(" ")}` }, undefined, { whole: true });
+    else tree.put(next[0]!, { op: "task.hand", targets: [next[0]!.id], summary: `${next[0]!.id} handed to ${to}` });
     return next;
   });
 }
+
+export const tooManyTasks = (n: number): UsageError =>
+  new UsageError(`${n} tasks at once: at most ${HAND_TASKS_MAX} go as one file`, { hint: "fewer of them, the rest as another file", code: "task.hand-many", params: { n: String(n), max: String(HAND_TASKS_MAX) } });
 
 /** A task handed over as it was before; any other as it is. */
 export function beforeHanded(t: Task): Task {
@@ -179,24 +271,41 @@ export function beforeHanded(t: Task): Task {
 }
 
 /** Take a task handed over back: as it was before, its hand-over kept (with when it ended). Under the tree's lock. */
-export function takeBack(tree: Tree, id: string): Task {
+export const takeBack = (tree: Tree, id: string): Task => takeTasksBack(tree, [id])[0]!;
+
+/** Several at once, all of them or none: of one file or of more. */
+export function takeTasksBack(tree: Tree, ids: readonly string[]): Task[] {
   return tree.withTreeLock(() => {
-    const t = tree.get<Task>(id);
-    if (t?.type !== "task") throw new UsageError(`no task ${id}`, { hint: "strom task list", code: "task.none", params: { id } });
-    if (!isHanded(t)) throw new UsageError(`${t.id} is not handed over (it is ${t.state})`, { hint: "the tasks handed over: strom task list --handed", code: "task.not-handed", params: { task: t.id } });
-    const uuid = t.handed!.id;
     const at = now();
-    const next: Task = Object.assign(beforeHanded(t), { handovers: (t.handovers ?? []).map((h) => (h.id === uuid ? { ...h, back: { at, by: tree.actor } } : h)), updated: at });
-    tree.put(next, { op: "task.back", targets: [t.id], summary: `${t.id} taken back from ${handedTo(t)!.to}` });
+    const was = [...new Set(ids)].map((id) => {
+      const t = tree.get<Task>(id);
+      if (t?.type !== "task") throw new UsageError(`no task ${id}`, { hint: "strom task list", code: "task.none", params: { id } });
+      if (!isHanded(t)) throw new UsageError(`${t.id} is not handed over (it is ${t.state})`, { hint: "the tasks handed over: strom task list --handed", code: "task.not-handed", params: { task: t.id } });
+      return t;
+    });
+    const next = was.map((t): Task => {
+      const uuid = t.handed!.id;
+      return Object.assign(beforeHanded(t), { handovers: (t.handovers ?? []).map((h) => (h.id === uuid ? { ...h, back: { at, by: tree.actor } } : h)), updated: at });
+    });
+    const from = [...new Set(was.map((t) => handedTo(t)!.to))].join(", ");
+    if (next.length > 1) tree.putMany(next, [], { op: "task.back", targets: next.map((t) => t.id), summary: `${next.length} tasks taken back from ${from}: ${next.map((t) => t.id).join(" ")}` }, undefined, { whole: true });
+    else tree.put(next[0]!, { op: "task.back", targets: [next[0]!.id], summary: `${next[0]!.id} taken back from ${from}` });
     return next;
   });
 }
 
-/** The task of a hand-over, and that hand-over. */
+/** The tasks of the same file as this one that wait for its result still, this one among them. */
+export function handedWith(tree: Pick<Tree, "get">, t: Task): Task[] {
+  const h = handoverOf(t);
+  const whole = h && wholeHandover(tree, t, h);
+  return whole ? whole.tasks.map((x) => x.task).filter((x) => isHanded(x) && x.handed!.id === h.id) : [t];
+}
+
+/** The task of a hand-over, and that hand-over; of several tasks their lead. */
 export function taskOfHandover(tree: Tree, handover: string): { task: Task; handover: NonNullable<Task["handovers"]>[number] } | undefined {
   for (const t of tree.list<Task>("task")) {
     const h = t.handovers?.find((x) => x.id === handover);
-    if (h) return { task: t, handover: h };
+    if (h && h.lead === undefined) return { task: t, handover: h };
   }
   return undefined;
 }
@@ -233,9 +342,15 @@ export function snoozeHanded(tree: Tree, id: string, handover: string, nowMs = D
     const t = tree.get<Task>(id);
     if (t?.type !== "task" || !isHanded(t) || t.handed!.id !== handover) throw new UsageError(`${id} is not handed over by ${handover}`, { hint: "the tasks handed over: strom task list --handed", code: "task.not-handed", params: { task: id } });
     const until = dayAfter(dayOf(new Date(nowMs).toISOString()), HANDED_LONG_DAYS);
-    const h = handoverOf(t)!;
+    // of several it is kept once, at their lead: the word is of the whole file
+    const { lead, handover: h } = wholeHandover(tree, t, handoverOf(t)!) ?? { lead: t, handover: handoverOf(t)! };
     if (h.snoozed === until) return { task: t, until };
-    const next: Task = { ...t, handovers: t.handovers!.map((x) => (x.id === handover ? { ...x, snoozed: until } : x)), updated: now() };
+    const kept: Task = { ...lead, handovers: lead.handovers!.map((x) => (x.id === handover ? { ...x, snoozed: until } : x)), updated: now() };
+    if (lead.id !== t.id) {
+      tree.put(kept, { op: "task.snooze", targets: [lead.id], summary: `${lead.id} handed to ${h.to}: not said again before ${until}` });
+      return { task: t, until };
+    }
+    const next = kept;
     tree.put(next, { op: "task.snooze", targets: [t.id], summary: `${t.id} handed to ${h.to}: not said again before ${until}` });
     return { task: next, until };
   });
@@ -251,13 +366,16 @@ export function handedDays(t: Task, nowMs = Date.now()): number {
   return Math.max(0, Math.round((Date.parse(dayOf(new Date(nowMs).toISOString())) - Date.parse(since)) / 86_400_000));
 }
 
-/** Handed over long ago — or its last result came long ago — and not put off (`snoozed`): the person hears of it again. */
-export function handedLong(t: Task, nowMs = Date.now()): boolean {
+/**
+ * Handed over long ago — or its last result came long ago — and not put off (`snoozed`): the person hears of it again.
+ * Of several handed over as one (`group`: handedGroups) all at once: a result of any of them is a word of all.
+ */
+export function handedLong(t: Task, nowMs = Date.now(), group?: HandedGroup): boolean {
   if (!isHanded(t)) return false;
   const h = handoverOf(t);
   const today = dayOf(new Date(nowMs).toISOString());
-  const last = [dayOf(h?.at ?? t.sent?.at ?? t.updated), ...takenResults(h).map((r) => dayOf(r.at))].sort().at(-1)!;
-  return today > dayAfter(last, HANDED_LONG_DAYS) && today >= (h?.snoozed ?? "");
+  const last = [dayOf(h?.at ?? t.sent?.at ?? t.updated), ...takenResults(h).map((r) => dayOf(r.at)), ...(group?.lastResultAt ? [dayOf(group.lastResultAt)] : [])].sort().at(-1)!;
+  return today > dayAfter(last, HANDED_LONG_DAYS) && today >= (group?.snoozed ?? h?.snoozed ?? "");
 }
 
 /** A task handed over as /status says it among what waits (`waiting[].handed`, feature task.handover). */
@@ -272,20 +390,24 @@ export interface HandedSaid {
   handover: string;
   whatOut?: string;
   fromName?: string;
+  /** Of several tasks handed over as one file: how many, how many came back, when the last result was taken in. */
+  group?: Omit<HandedGroup, "snoozed">;
 }
 
-/** None: it is not handed over. */
-export function handedSaid(t: Task, nowMs = Date.now()): HandedSaid | undefined {
+/** None: it is not handed over. `groups`: handedGroups. */
+export function handedSaid(t: Task, nowMs = Date.now(), groups?: ReadonlyMap<string, HandedGroup>): HandedSaid | undefined {
   const to = handedTo(t);
   if (!to) return undefined;
   const h = handoverOf(t);
-  return { to: to.to, kind: t.handed!.own ? "computer" : "person", since: to.since, results: to.results, remind: handedLong(t, nowMs), handover: t.handed!.id, ...(h?.whatOut ? { whatOut: h.whatOut } : {}), ...(h?.fromName ? { fromName: h.fromName } : {}) };
+  const group = groups?.get(t.handed!.id);
+  const { snoozed: _s, ...said } = group ?? { tasks: 0, returned: 0 };
+  return { to: to.to, kind: t.handed!.own ? "computer" : "person", since: to.since, results: to.results, remind: handedLong(t, nowMs, group), handover: t.handed!.id, ...(h?.whatOut ? { whatOut: h.whatOut } : {}), ...(h?.fromName ? { fromName: h.fromName } : {}), ...(group ? { group: said } : {}) };
 }
 
 /** What the last result taken in left of a task that came back not done: `n` its number, `left` somebody else's words. */
 export function leftByResult(t: Task): { n: number; from: string; at: string; left?: string } | undefined {
   if (isHanded(t) || t.state === "done" || t.state === "dropped") return undefined;
-  const last = (t.handovers ?? []).flatMap((h) => takenResults(h).map((r) => ({ h, r }))).sort((a, b) => (a.r.at < b.r.at ? -1 : a.r.at > b.r.at ? 1 : 0)).at(-1);
+  const last = (t.handovers ?? []).flatMap((h) => broughtResults(t, h).map((r) => ({ h, r }))).sort((a, b) => (a.r.at < b.r.at ? -1 : a.r.at > b.r.at ? 1 : 0)).at(-1);
   if (last?.r.unfinished === undefined) return undefined;
   return { n: last.r.seq, from: last.h.to, at: last.r.at, ...(last.r.unfinished ? { left: last.r.unfinished } : {}) };
 }

@@ -199,7 +199,7 @@ export const texts = (v: unknown, one: (s: string) => boolean): v is string[] =>
 /** The fields of the manifest this strom knows, and those of what is in it. */
 const MANIFEST: Record<keyof TaskPackManifest, readonly string[] | undefined> = {
   kind: undefined, format: undefined, minFormat: undefined, needs: undefined, accepts: ["format", "schema"], schema: undefined, strom: undefined,
-  created: undefined, lang: undefined, handover: ["id", "token", "for", "protected"], task: undefined, title: undefined, ids: ["from"],
+  created: undefined, lang: undefined, handover: ["id", "token", "for", "protected"], task: undefined, title: undefined, tasks: ["id", "title"], ids: ["from"],
   stubs: undefined, hidden: undefined, records: ["count", "sha256"], media: ["id", "file", "sha256", "bytes", "mime"], texts: undefined, from: undefined,
 };
 

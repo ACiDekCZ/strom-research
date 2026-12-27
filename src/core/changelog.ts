@@ -369,6 +369,12 @@ export function changeLines(tree: Tree, ops: Op[], subject: string, lang: string
       continue;
     }
     const [first, second] = o.targets;
+    // several tasks that went as one file: one line, how many and which
+    if (["task.hand", "task.back", "task.open", "task.accept"].includes(o.op) && o.targets.length > 1) {
+      const said = o.targets.slice(0, 3).map((id) => name(id)).join(" · ");
+      say(phrase(lang, `log.${o.op}` as PhraseKey, { name: `(${o.targets.length}) ${said}${o.targets.length > 3 ? " …" : ""}` }));
+      continue;
+    }
     if (o.op === "media.add") {
       // a part of an image fetched sharper is no new scan: said as a part of its image, apart from the new scans
       const m = get<Media>(first);

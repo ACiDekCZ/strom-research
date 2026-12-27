@@ -1177,10 +1177,14 @@ export interface Task extends BaseRecord {
    * the images and materials whose files went, so that what went is made again as it was (core/taskbase.ts). `whatOut`:
    * the task's title as it went (nobody living in it), `fromName`: whom the file says it is from, `snoozed`: the day
    * from which it is said again that nothing came, `dropped`: the texts the person left here (core/tasktexts.ts
-   * textKey). Optional: an older strom keeps it and ignores it.
+   * textKey). Several tasks handed over as one file share its number: `tasks` all of them, at the first one alone (its
+   * lead), which keeps what is of the whole file (sent, hidden, files, dropped, snoozed, the results); the others say
+   * whose they are (`lead`) and keep what is their own. Optional: an older strom keeps it and ignores it.
    */
   handovers?: {
     id: string;
+    tasks?: string[];
+    lead?: string;
     to: string;
     at: string;
     by: string;
@@ -1207,9 +1211,10 @@ export interface Task extends BaseRecord {
      * of it was written, as the person counts it; `waits`: of what is left what nobody decided yet; `decided`: what the
      * person said, one by one (what it was about, never the words of the result); `questions`: whether two people are one,
      * asked by it (H…); `file`: the SHA-256 of the file it came in, given in the Strom app; `says`: the facts and names
-     * it wrote or changed, each with the mark of what it said then (core/handedfrom.ts).
+     * it wrote or changed, each with the mark of what it said then (core/handedfrom.ts). Of several tasks: `tasks` those
+     * it brought; each of them but the lead has an entry with its number, day, session and `unfinished` alone.
      */
-    results?: { id: string; seq: number; at: string; session?: string; head?: string; ids?: Record<string, string>; joined?: string[]; words?: string[]; left?: string[]; refused?: string[]; conflicts?: string[]; unfinished?: string; undone?: { at: string; by: string; back?: number; out?: number; tasks?: number }; written?: ResultWritten; waits?: string[]; decided?: ResultDecided[]; questions?: string[]; file?: string; says?: Record<string, string> }[];
+    results?: { tasks?: string[]; id: string; seq: number; at: string; session?: string; head?: string; ids?: Record<string, string>; joined?: string[]; words?: string[]; left?: string[]; refused?: string[]; conflicts?: string[]; unfinished?: string; undone?: { at: string; by: string; back?: number; out?: number; tasks?: number }; written?: ResultWritten; waits?: string[]; decided?: ResultDecided[]; questions?: string[]; file?: string; says?: Record<string, string> }[];
     back?: { at: string; by: string };
   }[];
   /** Its changes undone by the person (strom task undo, core/taskundo.ts): when, by whom, the history's head before. */
