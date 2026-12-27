@@ -170,7 +170,7 @@ test("the menu's settings: who decides the hypotheses — the agent only on the 
     const n = itemOf(first.out, "Kdo rozhoduje hypotézy a úkoly k přehodnocení(?: {2,}| · )Rozhoduje AI");
     assert.ok(n, first.out);
     const toPerson = await w.ok([], { tty: true, answers: ["8", "1", n, "1", "0", "0"] });
-    assert.match(toPerson.out, /^ {2}\[2\] {2}Rozhoduje AI$\n\n {2}\[0\] {2}[^\n]+\n\nVolba \(Enter = 2[^)]*\):/mu, toPerson.out);
+    assert.match(toPerson.out, /^ {2}\[2\] {2}Rozhoduje AI$\n {2}\[3\] {2}Kdo rozhoduje výsledky předaných úkolů: [^\n]+\n\n {2}\[0\] {2}[^\n]+\n\nVolba \(Enter = 2[^)]*\):/mu, toPerson.out);
     assert.equal(await decide(w), "person");
     assert.equal(readJsonFile(path.join(w.env.STROM_CONFIG_DIR!, "config.json"))["hypotheses.decide"], "person", "this computer's");
     // the AI · the consent: no — nothing changed
@@ -253,6 +253,31 @@ test("a person's review offers the hypotheses about them: the list with each one
     assert.match(r.out, /✓ Hypotéza je rozhodnutá\./u, r.out);
     impersonal(r.out);
     assert.deepEqual([hyp(w, "H0001").state, hyp(w, "H0001").chosen], ["decided", "A"]);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("the menu's settings: who decides the results of tasks handed over — one step under the hypotheses, each kind apart; 0 and a no change nothing; back to the person", opts, async () => {
+  const w = await world();
+  try {
+    const first = await w.ok([], { tty: true, answers: ["8", "1", "0", "0", "0"] });
+    const n = itemOf(first.out, "Kdo rozhoduje hypotézy a úkoly k přehodnocení(?: {2,}| · )Rozhoduje AI");
+    assert.ok(n, first.out);
+    assert.doesNotMatch(first.out, /předaných úkolů/u, "the setup's list is full: nine at most");
+    const said = async (...answers: string[]) => (await w.ok([], { tty: true, answers: ["8", "1", n, "3", ...answers, "0", "0"] })).out;
+    const state = async () => /Kdo rozhoduje výsledky předaných úkolů: ([^\n]+)/u.exec(await said("0"))?.[1];
+    const before = await decide(w);
+    assert.equal(await state(), "vlastní počítač – člověk, jiný člověk – člověk");
+    await said("2", "0");
+    await said("2", "2", "n");
+    assert.equal(await state(), "vlastní počítač – člověk, jiný člověk – člověk");
+    const yes = await said("2", "2", "a");
+    assert.equal(await state(), "vlastní počítač – člověk, jiný člověk – AI", yes);
+    impersonal(yes);
+    await said("2", "1");
+    assert.equal(await state(), "vlastní počítač – člověk, jiný člověk – člověk");
+    assert.equal(await decide(w), before, "the hypotheses stay as they were");
   } finally {
     w.cleanup();
   }

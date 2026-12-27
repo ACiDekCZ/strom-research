@@ -97,8 +97,6 @@ export async function settingsMenu(ctx: Context, run: Run, lang: string, root: s
             if (!archive) {
               const decide = ctx.settings.hypothesesDecide(tree);
               parts.push({ label: t("ui.settings.hypotheses", { state: t(decide === "agent" ? "ui.hypotheses.decide.agent" : "ui.hypotheses.decide.person") }), act: () => hypothesesStep(ctx, run, lang, root) });
-              // who decides the results of tasks handed over (spec 201 U19): of this research, on this computer
-              if (root) parts.push({ label: t("ui.settings.handover", { state: handoverState(ctx, lang, root) }), act: () => handoverStep(ctx, run, lang, root) });
               // the question before the agent starts from the Strom app's links (run.confirm, spec 123): this computer's
               parts.push({ label: t("ui.settings.runconfirm", { state: t(ctx.settings.runConfirm() === "no" ? "ui.runconfirm.no" : "ui.runconfirm.ask") }), act: () => runConfirmStep(ctx, run, lang) });
               // census records as a source of this research (spec 106): the person's switch, with the census tasks held while off
@@ -218,14 +216,17 @@ async function terminalStep(ctx: Context, run: Run, lang: string): Promise<void>
  * Who decides the hypotheses (hypotheses.decide): the person or the agent, the difference in a sentence; 0 back with
  * nothing changed. The research's own value where it has one (the Strom app sets it for the research), else this
  * computer's. The agent deciding them: what it means said, and the person's second yes (strom config set takes the
- * person at the terminal as the one who consents).
+ * person at the terminal as the one who consents). The results of tasks handed over (spec 201 U19), of this research
+ * on this computer, are asked one step further: the setup's list is full (nine at most) and its numbers never move.
  */
 async function hypothesesStep(ctx: Context, run: Run, lang: string, root: string | undefined): Promise<void> {
   const t = translator(lang);
   const tree = root ? Tree.open(root, ctx.env).config : undefined;
   const now = ctx.settings.hypothesesDecide(tree);
   const values = ["person", "agent"] as const;
-  const i = await ctx.choose(t("ui.setup.hypotheses"), [{ label: t("ui.hypotheses.decide.person") }, { label: t("ui.hypotheses.decide.agent") }], values.indexOf(now), { back: t("ui.browse.back") });
+  const parts = [{ label: t("ui.hypotheses.decide.person") }, { label: t("ui.hypotheses.decide.agent") }, ...(root ? [{ label: t("ui.settings.handover", { state: handoverState(ctx, lang, root) }) }] : [])];
+  const i = await ctx.choose(t("ui.setup.hypotheses"), parts, values.indexOf(now), { back: t("ui.browse.back") });
+  if (i === 2) return handoverStep(ctx, run, lang, root!);
   if (i === undefined || values[i] === now) return;
   // the agent deciding: what it means, and the person's second yes (no: nothing changed)
   if (values[i] === "agent" && !(await ctx.confirm(t("ui.consent.hypotheses.agent"), false))) return;
