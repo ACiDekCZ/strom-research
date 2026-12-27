@@ -35,6 +35,7 @@ import "./media.ts";
 import "./connectors.ts";
 import "./archives.ts";
 import "./archivesapp.ts";
+import "./handoverapp.ts";
 import "./web.ts";
 import "./delegate.ts";
 import "./read.ts";

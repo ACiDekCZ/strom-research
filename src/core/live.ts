@@ -1344,6 +1344,20 @@
 //                          handover/jobs/<job>]}, read at each ask; a part of /status of its own. A task handed over in What
 //                          waits: handed {id, to, own?, since, …}; queue[].result {n, from, at, left?}: somebody else's result
 //                          was taken in and the task goes on here
+//   GET <token>/handover/preview?task=T0002&to=person|computer[&with=M0001,…&without=…&drop=<key>,…&seq=7&again=<hand-over>]
+//                          what would go with a task (spec 201 U1, core/handapp.ts; made by a strom of its own): {seq, task,
+//                          for, can, counts, bytes, limitBytes, scans[], missing, texts, marks, about[], fileName, whatOut,
+//                          fromName, over?}; can: false — only {task, for, can, code, params}. 400 handover.body, 404
+//                          task.none | handover.none, 409 handover.archive (nobody researches here), 503 research.busy
+//   /handover/texts?task=T0002&to=person|computer  each text that goes, as it goes: {texts: [{key, id, kind, on, text, read,
+//                          drop?, marks?}]}. POST /handover/texts-read {task, keys, to?} → {unread} (.strom/handover)
+//   /handover/jobs/<job>  a file being made: {id, kind, tasks, state, phase, done?, total?, cancel?, file?, handover?, whatOut?,
+//                          code?, params?}. POST …/cancel → the same; 409 handover.too-late once it is being saved
+//   POST <token>/device/x  sealed by the app paired here (core/live-here.ts), device/handover/<act>: hand, again → 202 {job}
+//                          (409 handover.moved {preview} | handover.busy {job} | task.hand-living, 413 handover.too-big, 403
+//                          handover.locked), take-back, hand-again, snooze → {task, head, undo?, until?}, reveal → {shown}.
+//                          Each with an `ask`: the same one again is answered, not done. Plainly, POST /handover/<act>: 403
+//                          handover.person {pair}
 //   GET <token>/archives  the archives and the way the agent's images go there (spec 206 K1.1, core/archivesview.ts): {rev,
 //                          common, commonAffected, items [{key, name, hosts, route: direct|slow|browser|ask|manual|signed|
 //                          none, by: strom|person, decided?, allowed, archiveAllows, defaultRoute, browser, agent?, reason,
@@ -1634,6 +1648,7 @@ import { handoffsNow } from "./handoffs.ts";
 import { autoTidy } from "./tidy.ts";
 import { askPhoneOn, endPhoneLater, pairCode, pairUrl, phoneConfig, phoneProbe, phoneRunning, phoneState, phoneSummary, phoneTestPortRefused, phoneTestYesHint, removePhone, restorePhone, revivePhone, stopPhone, type PairedPhone } from "./phone.ts";
 import { qrSvg } from "./qr.ts";
+import { handoverRoutes } from "./live-handover.ts";
 import { hereRoutes } from "./live-here.ts";
 import { clientOfDevice, deviceEvents, deviceName, devicePairCode, devicePairNow, devicePairShown, devicePairUrl, deviceRows, devicesList, devicesOn, hostOf, removeDevice, renameDevice, restoreDevice, type Device, type DeviceRow } from "./devices.ts";
 import { deviceAppState, ensureDeviceApp, noteDeviceAppSource, deviceAppVersionKnown, noteDeviceAppVersion } from "./deviceapp.ts";
@@ -5922,9 +5937,26 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
 
   // the Strom app paired on this computer (spec 174 U3): its pairing, its decisions sealed, the person's list of them —
   // a decision held as any write of the app's (personWriting), its window of the code closed as the bridge ends
+  // handing a task over in the app (spec 201 U1): what is read and called off here, the person's part only sealed
+  const taskHands = handoverRoutes({
+    root,
+    env,
+    note: (text) => noteLive(root, text),
+    track,
+    head: headHere,
+    busy: () => {
+      const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
+      return writing || adopting || personWriting || heldByOther(holder) ? { holding: holdingKind(holder) } : undefined;
+    },
+    closed: () => {
+      const tree = Tree.open(root, env);
+      return isDemo(tree.config) ? "demo" : actsAsArchive(tree) ? stateOf(tree) : undefined;
+    },
+  });
   const here = hereRoutes({
     root,
     env,
+    handover: taskHands.act,
     note: (text) => noteLive(root, text),
     track,
     head: headHere,
@@ -5980,7 +6012,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     // what the app sends may change what /status says without a commit (a send waiting, a reading, a batch): made again
     // (what only reads, though asked by POST: the images of the tree's file, what the research has of files)
     // (the request to sign: said at each ask, never kept with what was made)
-    const onlyReads = req.method === "POST" && (what === "images" || (what === "media" && sub === "known") || (what === "archives" && sub === "sign"));
+    const onlyReads = req.method === "POST" && (what === "images" || (what === "media" && sub === "known") || (what === "archives" && sub === "sign") || what === "handover");
     // the whole book's switch and its tasks set right: the app checks /status at once (spec 105 U7) — the next one is new
     // (an archive's way and the common choice the same: the rev answered is that of the next /status, spec 206)
     const checked = req.method === "POST" && ((what === "books" && (sub === "whole" || sub === "fix")) || what === "archives");
@@ -6068,6 +6100,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     }
     // the Strom app paired here: its pairing, its sealed requests (a decision of the person's own), the list of them
     if (t === token && what === "device" && here.answer(req, res, origin, sub, act, rest)) return;
+    if (t === token && what === "handover" && taskHands.answer(req, res, origin, sub, act, rest)) return;
     if (req.method === "POST" && t === token && what === "conflict" && sub && !act) {
       // the bridge cannot tell the app from an agent on this computer (the secret is in the research's folder, an Origin
       // is a header any program sets): a conflict is the person's to decide, in the terminal its link opens — refused
@@ -13447,6 +13480,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       });
       let batchesChecked = 0;
       let incomingCleaned = 0;
+      let handSettled = 0;
       // what GET /history answers, looked at again at most once a minute while the app follows (its rev and the head)
       let historyChecked = 0;
       let historySeen: { rev: string; head: string } | undefined;
@@ -13554,6 +13588,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           // this research's queued files no job names any more (never another research's, never one a job waits for)
           const orphans = shared ? safe("the queue's files", () => cleanQueued(shared, root, queueTag(readTree(root, env).config.id))) ?? 0 : 0;
           if (orphans) noteLive(root, `${counted(orphans, "queued file")} no job names removed (media/.incoming)`);
+        }
+        // a file of a task handed over whose strom ended by force: nothing of it is left (as the bridge starts, then once an hour)
+        if (Date.now() - handSettled > 3600_000 && !busy()) {
+          handSettled = Date.now();
+          if (anyJobs(root)) safe("the tasks handed over", () => taskHands.settle());
         }
         // what strom keeps beside the research in order, once a day (a tree tidied once; never while a send is written)
         if (Date.now() - tidied > Number(env.STROM_TIDY_MS ?? 24 * 3600_000) && !busy()) {

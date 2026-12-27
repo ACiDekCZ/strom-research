@@ -1,0 +1,371 @@
+// The bridge's part of handing tasks over in the Strom app (spec 201 U1). Reading, looking through the texts, calling a
+// file off and putting one aside are plain requests of the bridge. What hands a task over, takes it back or shows a file
+// is the person's: only a request the app paired on this computer sealed (POST <token>/device/x, core/live-here.ts) gets
+// here (`act`); the same asked plainly is refused, whoever says it — the address and an Origin are what any program on
+// this computer may say.
+//
+// Nothing here writes into the research. A strom of its own does (commands/handoverapp.ts), with a ticket for this one
+// request (core/handkept.ts); the one that makes a file goes on when the bridge ends.
+
+import { spawn, type ChildProcess } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { ui } from "../cli/ui.ts";
+import { revealFile } from "./chromium.ts";
+import type { DecideAnswer } from "./decide.ts";
+import { EXIT, isDiskFull } from "./errors.ts";
+import { FROM_NAME_MAX } from "./handfile.ts";
+import { cancelJob, JOB_ID, jobRuns, jobSaid, listJobs, newJobId, readJob, settleJobs } from "./handjobs.ts";
+import { answeredBefore, askedWhat, forgetOld, handoverDir, issueTicket, keepAnswer, keptFile, markRead, TICKET_ENV, type Keyed } from "./handkept.ts";
+import { taskOfHandover } from "./handover.ts";
+import type { Env } from "./paths.ts";
+import { committed, errorText, forApp, refusal } from "./receive.ts";
+import { stromLauncher } from "./self.ts";
+import { Tree } from "./tree.ts";
+import { spawnRun, type StromResult } from "./warmwriter.ts";
+
+type Json = Record<string, unknown>;
+
+/** What the bridge lends. */
+export interface HandoverBridge {
+  root: string;
+  env: Env;
+  note: (text: string) => void;
+  track: (child: ChildProcess) => void;
+  head: () => string;
+  /** The research is being written now, by whoever: why it is not read. */
+  busy: () => Json | undefined;
+  /** Nobody researches here (an archive, the sample, a research waiting for its agent): why nothing is handed over. */
+  closed: () => string | undefined;
+}
+
+export const HAND_BODY_MAX = 64 * 1024;
+const SMALL_BODY_MAX = 4096;
+/** What only the person does, in the paired app; those a later strom does are refused the same. */
+const PERSONS = new Set(["hand", "open", "return", "accept", "undo", "again", "take-back", "hand-again", "snooze", "reveal"]);
+const ACTS = new Set(["hand", "again", "take-back", "hand-again", "snooze", "reveal"]);
+/** How long the strom that makes a file has to say it does (it reads the whole research first). */
+const BEGIN_MS = 60_000;
+
+const ASK = /^[\w-]{8,64}$/;
+const TASK = /^T\d{4,9}$/;
+const FILE_ID = /^[MI]\d{4,9}$/;
+const KEY = /^[0-9a-f]{16}$/;
+const HANDOVER = /^[A-Za-z0-9][\w-]{0,63}$/;
+const NAME_MAX = 200;
+const LIST_MAX = 2000;
+
+const isObj = (v: unknown): v is Json => !!v && typeof v === "object" && !Array.isArray(v);
+const listOf = (v: unknown, one: RegExp): string[] | undefined =>
+  v === undefined ? [] : Array.isArray(v) && v.length <= LIST_MAX && v.every((x) => typeof x === "string" && one.test(x)) ? [...new Set(v as string[])] : undefined;
+const count = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+const bad = (what: string, field: string): DecideAnswer => [400, refusal(`the request: ${what}`, "handover.body", { field })];
+
+/** The status of a refusal, by its code. */
+function statusOf(code: string): number {
+  if (code === "handover.person" || code === "handover.locked") return 403;
+  if (code === "task.none" || code === "handover.none" || code === "handover.file-gone") return 404;
+  if (code === "handover.too-big") return 413;
+  if (code === "disk.full") return 507;
+  if (code === "handover.body" || code === "handover.broken" || code === "handover.over" || code === "handover.app") return 400;
+  return /^(?:task|handover|archive|agent)(?:\.|$)/.test(code) ? 409 : 400;
+}
+
+/** What a strom of its own refused, as the app reads it: one shape, everything the code says in `params`. */
+function refusalFrom({ code, stdout, stderr }: Pick<StromResult, "code" | "stdout" | "stderr">): DecideAnswer {
+  const data = jsonOf(stdout) ?? {};
+  const why = String(data.message ?? stderr.trim().split("\n").find((l) => l.startsWith("error:"))?.slice(6).trim() ?? `exit ${code}`);
+  if (code === EXIT.locked) return [503, { ...refusal(why, "research.busy"), retry: 5 }, { "Retry-After": "5" }];
+  let said = typeof data.code === "string" && data.code ? data.code : isDiskFull(why) ? "disk.full" : "handover.failed";
+  const params: Json = { ...(isObj(data.params) ? data.params : {}), ...(isObj(data.details) ? data.details : {}) };
+  // what the terminal says one by one, the app by one code
+  if (said === "task.held") Object.assign(params, { state: "doing" }), (said = "task.hand-state");
+  else if (said === "task.hand-state" && typeof data.textCode === "string" && params.state === undefined) params.state = data.textCode.split(".").at(-1);
+  else if (["task.hand-to", "task.hand-from", "task.hand-with", "record.unknown", "usage"].includes(said)) said = "handover.body";
+  const status = statusOf(said);
+  return [status, { error: why, code: said, text: why, ...(Object.keys(params).length ? { params } : {}) }];
+}
+
+function jsonOf(text: string): Json | undefined {
+  try {
+    const v: unknown = JSON.parse(text);
+    return isObj(v) ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A name as a person writes one, in one line. */
+const nameOk = (v: unknown, max: number, empty = false): v is string => typeof v === "string" && [...v.trim()].length <= max && (empty || v.trim() !== "") && !/\p{Cc}/u.test(v);
+
+export interface HandoverRoutes {
+  /** A plain request below <token>/handover (true: answered). */
+  answer: (req: http.IncomingMessage, res: http.ServerResponse, origin: string | undefined, sub: string | undefined, act: string | undefined, rest: string | undefined) => boolean;
+  /** The person's request the paired app sealed: POST device/handover/<act>. */
+  act: (parts: readonly string[], body: Json, writing: (what: string, fn: () => Promise<DecideAnswer>) => Promise<DecideAnswer | undefined>) => Promise<DecideAnswer | undefined>;
+  /** What a strom that ended by force left (as the bridge starts). */
+  settle: () => void;
+}
+
+export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
+  const tree = () => Tree.open(b.root, b.env);
+  const send = (res: http.ServerResponse, [status, body, headers]: DecideAnswer) => {
+    if (!res.headersSent && !res.destroyed) res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers }).end(JSON.stringify(body));
+  };
+  const personOnly = (what: string): DecideAnswer => {
+    let lang = "en";
+    try {
+      lang = tree().lang;
+    } catch {
+      // said in English
+    }
+    return [403, { ...refusal(`${what} is done by the person in the Strom app paired on this computer (POST device/here, then device/x) or in the terminal (strom task hand), not through the bridge`, "handover.person", { action: what }), text: ui(lang, "ui.here.refused.handover"), pair: "device/here" }];
+  };
+  const closedNow = (): DecideAnswer | undefined => {
+    const why = b.closed();
+    return why === undefined ? undefined : [409, { ...refusal("nobody researches here: no task is handed over", "handover.archive"), reasonCode: why }];
+  };
+  const busyNow = (): DecideAnswer | undefined => {
+    const why = b.busy();
+    return why && [503, { ...refusal("the research is being written: ask again in a while", "research.busy"), retry: 5, ...why }, { "Retry-After": "5" }];
+  };
+
+  // ------------------------------------------------------------------------------------------------- strom of its own
+
+  /** A strom that reads, ended when nobody waits for its answer any more. */
+  const look = (args: string[], res: http.ServerResponse, done: (a: DecideAnswer) => void) => {
+    let child: ChildProcess | undefined;
+    const run = spawnRun(b.root, forApp(b.env, b.root), (c) => b.track((child = c)));
+    res.once("close", () => {
+      if (!res.writableFinished) child?.kill();
+    });
+    run(["handover", "look", ...args, "--json"], (r) => {
+      if (r.error) return done([500, refusal(errorText(r.error), "handover.failed")]);
+      const data = jsonOf(r.stdout);
+      done(r.code === 0 && data ? [200, data] : refusalFrom(r));
+    });
+  };
+
+  /** A strom that writes one request of the person's. */
+  const doIt = (t: Keyed, act: string, request: Json) =>
+    new Promise<DecideAnswer>((resolve) => {
+      const run = spawnRun(b.root, { ...forApp(b.env, b.root), [TICKET_ENV]: issueTicket(t, act, request) }, b.track);
+      run(["handover", "do", act, "--json"], (r) => {
+        if (r.error) return resolve([500, refusal(errorText(r.error), "handover.failed")]);
+        const data = jsonOf(r.stdout);
+        if (r.code !== 0 || !data) return resolve(refusalFrom(r));
+        const c = committed(data, b.head);
+        resolve([200, { ...c.data, head: c.head, ...(c.parent !== undefined ? { parent: c.parent } : {}) }]);
+      });
+    });
+
+  /** The strom that makes a file: its answer is that it makes it, or why it does not; it goes on whatever becomes of the bridge. */
+  const makeIt = (t: Keyed, act: string, request: Json & { job: string }) =>
+    new Promise<DecideAnswer>((resolve) => {
+      const dir = path.join(handoverDir(b.root), "out");
+      fs.mkdirSync(dir, { recursive: true });
+      const out = path.join(dir, `${request.job}.json`);
+      const err = path.join(dir, `${request.job}.err`);
+      const fds = [fs.openSync(out, "w"), fs.openSync(err, "w")] as const;
+      const { command, args } = stromLauncher();
+      let answered = false;
+      const answer = (a: DecideAnswer) => {
+        if (answered) return;
+        answered = true;
+        clearInterval(looking);
+        resolve(a);
+      };
+      const text = (f: string) => fs.readFileSync(f, "utf8");
+      const child = spawn(command, [...args, "handover", "make", act, "--json"], {
+        cwd: b.root, env: { ...forApp(b.env, b.root), [TICKET_ENV]: issueTicket(t, act, request) }, stdio: ["ignore", ...fds], detached: true, windowsHide: true,
+      });
+      fds.forEach((fd) => fs.closeSync(fd));
+      const from = Date.now();
+      const looking = setInterval(() => {
+        if (readJob(t, request.job)) answer([202, { job: request.job }]);
+        else if (Date.now() - from > BEGIN_MS) child.kill(), answer([503, { ...refusal("the research did not come free in time", "research.busy"), retry: 5 }, { "Retry-After": "5" }]);
+      }, 40);
+      child.on("error", (e) => answer([500, refusal(errorText(e), "handover.failed")]));
+      child.on("exit", (code) => {
+        const said = { code, stdout: text(out), stderr: text(err) };
+        [out, err].forEach((f) => fs.rmSync(f, { force: true }));
+        const j = readJob(t, request.job);
+        b.note(j ? `${j.id} (${j.tasks.join(", ")} handed over by the Strom app): ${j.state}${j.code ? ` — ${j.code}` : ""}` : `a task was not handed over by the Strom app: ${String(refusalFrom(said)[1].code)}`);
+        answer(j ? [202, { job: j.id }] : refusalFrom(said));
+      });
+      child.unref();
+    });
+
+  // ------------------------------------------------------------------------------------------------- the person's
+
+  /** The request of `hand` and `again`, checked; its form alone — what it means is the research's to say. */
+  const handBody = (body: Json, again: boolean): Json | DecideAnswer => {
+    const { tasks, to, fromName, expect } = body;
+    if (!Array.isArray(tasks) || tasks.length !== 1 || typeof tasks[0] !== "string" || !TASK.test(tasks[0])) return bad('"tasks": one task by its ID', "tasks");
+    if (!isObj(to) || (to.kind !== "person" && to.kind !== "computer") || !nameOk(to.name, NAME_MAX)) return bad('"to": {"kind": "person" | "computer", "name"}', "to");
+    if (fromName !== undefined && !nameOk(fromName, FROM_NAME_MAX, true)) return bad(`"fromName": at most ${FROM_NAME_MAX} characters`, "fromName");
+    const lists = { with: listOf(body.with, FILE_ID), without: listOf(body.without, FILE_ID), drop: listOf(body.drop, KEY), aboutLiving: listOf(body.aboutLiving, TASK) };
+    for (const [field, v] of Object.entries(lists)) if (!v) return bad(`"${field}": a list of ${field === "drop" ? "texts by their keys" : "IDs"}`, field);
+    if (!isObj(expect) || !count(expect.bytes) || !count(expect.texts)) return bad('"expect": {"bytes", "texts"} of the preview', "expect");
+    if (again && (typeof body.handover !== "string" || !HANDOVER.test(body.handover))) return bad('"handover": the hand-over a new file is made instead of', "handover");
+    return {
+      task: tasks[0], to: { kind: to.kind, name: to.name }, ...(fromName === undefined ? {} : { fromName }), with: lists.with, without: lists.without, drop: lists.drop,
+      aboutLiving: lists.aboutLiving!.includes(tasks[0]), expect: { bytes: expect.bytes, texts: expect.texts }, ...(again ? { handover: body.handover } : {}),
+    };
+  };
+
+  /** The answers being made, by their `ask`: the same one asked again meanwhile waits for the same answer. */
+  const making = new Map<string, { what: string; answer: Promise<DecideAnswer | undefined> }>();
+
+  const act: HandoverRoutes["act"] = async (parts, body, writing) => {
+    const [what, ...more] = parts;
+    if (!what || more.length || !ACTS.has(what)) return [404, refusal("no such action of the app here", "device.unknown-action", { action: `device/handover/${parts.join("/")}`.slice(0, 80) })];
+    const makes = what === "hand" || what === "again";
+    const max = makes ? HAND_BODY_MAX : SMALL_BODY_MAX;
+    if (Buffer.byteLength(JSON.stringify(body)) > max) return bad(`at most ${max} bytes`, "size");
+    const shut = closedNow();
+    if (shut) return shut;
+    const ask = body.ask;
+    if (typeof ask !== "string" || !ASK.test(ask)) return bad('"ask": a name of its own for each request', "ask");
+    let request: Json;
+    if (makes) {
+      const got = handBody(body, what === "again");
+      if (Array.isArray(got)) return got;
+      request = got;
+    } else {
+      if (typeof body.handover !== "string" || !HANDOVER.test(body.handover)) return bad('"handover": the hand-over it is about', "handover");
+      request = { handover: body.handover };
+    }
+    const asked = askedWhat(what, body);
+    const t = tree();
+    if (!t.key) return [409, refusal("the research has no seal key on this computer: nothing of it is handed over from here", "handover.no-key")];
+    const other = () => bad('"ask" was given to another request', "ask");
+    for (let now = making.get(ask); now; now = making.get(ask)) {
+      if (now.what !== asked) return other();
+      const got = await now.answer;
+      // none: the app that asked first stopped waiting before its turn came, nothing was written
+      if (got) return got;
+    }
+    const before = answeredBefore(t, ask);
+    if (before) return before.what === asked ? [before.status, before.body] : other();
+    // a bridge that ended before it kept its answer: the file is being made, or made
+    const job = makes ? listJobs(t).find((j) => j.ask === ask) : undefined;
+    if (job) return job.what === asked ? [202, { job: job.id }] : other();
+    const answer = (async () => {
+      const got = what === "reveal" ? reveal(t, String(request.handover)) : await writing(`${what} ${String(request.task ?? request.handover)}`, () => (makes ? makeIt(t, what, { ...request, ask, what: asked, job: newJobId() }) : doIt(t, what, request)));
+      if (got && got[0] < 300) keepAnswer(t, { ask, what: asked, at: Date.now(), status: got[0], body: got[1] as Json });
+      return got;
+    })();
+    making.set(ask, { what: asked, answer });
+    try {
+      return await answer;
+    } finally {
+      making.delete(ask);
+    }
+  };
+
+  const reveal = (t: Tree, handover: string): DecideAnswer => {
+    if (!taskOfHandover(t, handover)) return [404, refusal("no such hand-over here", "handover.none")];
+    const file = keptFile(t, handover);
+    if (!file) return [404, refusal("the file is not where it was written", "handover.file-gone")];
+    return [200, { shown: revealFile(file, b.env) }];
+  };
+
+  // ------------------------------------------------------------------------------------------------- plain requests
+
+  /** The question of a preview or its texts, as the options of strom handover look. */
+  const asked = (q: URLSearchParams): string[] | DecideAnswer => {
+    const task = q.get("task") ?? "";
+    const to = q.get("to") ?? "";
+    if (!TASK.test(task)) return bad("task=T0001", "task");
+    if (to !== "person" && to !== "computer") return bad("to=person or to=computer", "to");
+    const out = [task, "--to", to];
+    for (const [name, one] of [["with", FILE_ID], ["without", FILE_ID], ["drop", KEY]] as const) {
+      const v = q.get(name);
+      if (!v) continue;
+      const list = listOf(v.split(","), one);
+      if (!list) return bad(`${name}: ${name === "drop" ? "texts by their keys" : "IDs"} with commas`, name);
+      out.push(`--${name}`, list.join(","));
+    }
+    const again = q.get("again");
+    if (again) {
+      if (!HANDOVER.test(again)) return bad("again: a hand-over", "again");
+      out.push("--again", again);
+    }
+    return out;
+  };
+
+  const readJson = (req: http.IncomingMessage, max: number, done: (body: Json | undefined) => void) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on("data", (c: Buffer) => {
+      size += c.length;
+      if (size <= max) chunks.push(c);
+    });
+    req.on("end", () => done(size > max ? undefined : jsonOf(Buffer.concat(chunks).toString("utf8") || "{}")));
+  };
+
+  const textsRead = (req: http.IncomingMessage, res: http.ServerResponse) =>
+    readJson(req, HAND_BODY_MAX, (body) => {
+      const keys = body && listOf(body.keys, KEY);
+      const to = body?.to ?? "person";
+      if (!body || !keys || typeof body.task !== "string" || !TASK.test(body.task) || (to !== "person" && to !== "computer")) return send(res, bad('{"task": "T0001", "keys": ["…"], "to"?: "person" | "computer"}', "keys"));
+      markRead(b.root, keys);
+      look(["unread", body.task, "--to", to], res, (a) => send(res, a));
+    });
+
+  /** A job as it is; one whose strom ended by force is settled first (never while the research is written: asked again in a second). */
+  const jobNow = (id: string): DecideAnswer => {
+    const t = tree();
+    let j = readJob(t, id);
+    if (!j) return [404, refusal("no such file is being made", "handover.none", { job: id.slice(0, 40) })];
+    if (j.state === "running" && !jobRuns(j) && !b.busy()) {
+      settleJobs(t, b.note);
+      j = readJob(t, id) ?? j;
+    }
+    return [200, jobSaid(j)];
+  };
+
+  const answer: HandoverRoutes["answer"] = (req, res, origin, sub, act, rest) => {
+    const get = req.method === "GET";
+    const say = (a: DecideAnswer) => (req.resume(), send(res, a), true);
+    // (never read, whatever it carries and whoever says it is)
+    if (req.method === "POST" && sub && !act && PERSONS.has(sub)) return say(personOnly(sub));
+    if (get && !act && (sub === "preview" || sub === "texts")) {
+      const q = new URL(req.url ?? "", "http://x").searchParams;
+      const args = asked(q);
+      const seq = q.get("seq");
+      if (seq !== null && !/^\d{1,15}$/.test(seq)) return say(bad("seq: a whole number", "seq"));
+      if (typeof args[0] !== "string") return say(args as DecideAnswer);
+      const held = closedNow() ?? busyNow();
+      if (held) return say(held);
+      req.resume();
+      look([sub, ...(args as string[])], res, ([status, body, headers]) => send(res, [status, seq === null ? body : { seq: Number(seq), ...(body as Json) }, headers]));
+      return true;
+    }
+    if (get && sub === "jobs" && act && !rest) return say(JOB_ID.test(act) ? jobNow(act) : [404, refusal("no such file is being made", "handover.none", { job: act.slice(0, 40) })]);
+    if (req.method !== "POST" && req.method !== "PUT") return false;
+    if (!origin) return say([403, refusal("only the Strom app may write here", "app.only")]);
+    if (req.method === "POST" && sub === "texts-read" && !act) {
+      const held = closedNow() ?? busyNow();
+      if (held) return say(held);
+      textsRead(req, res);
+      return true;
+    }
+    if (req.method === "POST" && sub === "jobs" && act && rest === "cancel") {
+      const got = JOB_ID.test(act) ? cancelJob(tree(), act) : undefined;
+      if (!got) return say([404, refusal("no such file is being made", "handover.none", { job: act.slice(0, 40) })]);
+      // called off with its strom dead already: what it left goes now
+      if (!got.late && !jobRuns({ ...got.job, state: "running" }) && !b.busy()) settleJobs(tree(), b.note);
+      return say(got.late ? [409, { ...refusal("it is being saved: it cannot be called off any more", "handover.too-late", { job: act }), job: jobSaid(got.job) }] : [200, jobSaid(got.job)]);
+    }
+    return false;
+  };
+
+  const settle = () => {
+    forgetOld(path.join(handoverDir(b.root), "out"), 24 * 3_600_000);
+    settleJobs(tree(), b.note);
+  };
+  return { answer, act, settle };
+}

@@ -31,6 +31,7 @@ import {
 } from "./devices.ts";
 import { HerePairing, HERE_TRIES } from "./herepair.ts";
 import type { noticeByInput } from "./dialog.ts";
+import type { HandoverRoutes } from "./live-handover.ts";
 import { checkOne, checkTaskId } from "./checkapp.ts";
 import { decideBulk, decideDefaults, decideOne, moveOne, type DecideAnswer, type DecideDefaults } from "./decide.ts";
 import type { ChildProcess } from "node:child_process";
@@ -58,6 +59,8 @@ export interface HereBridge {
   turn: (what: string, ms: number, gone: () => boolean) => Promise<"go" | "busy" | "gone">;
   /** The write of a decision let go (undefined), after its turn: the next write of the app's goes. */
   hold: (what: string | undefined) => void;
+  /** What of handing tasks over is the person's (core/live-handover.ts): POST device/handover/<act>, sealed. */
+  handover?: HandoverRoutes["act"];
   /** The window with a pairing's code (a test's stand-in; noticeByInput otherwise). */
   notice?: typeof noticeByInput;
 }
@@ -213,6 +216,8 @@ export function hereRoutes(b: HereBridge): { answer: (req: http.IncomingMessage,
       if (!id) return [400, refusal("the path names a task by its ID: T0001", "device.id", { id: raw.slice(0, 40) })];
       return writing(`check ${id}`, gone, () => checkOne(tree, runner(), id, json));
     }
+    // a task handed over, taken back, its file shown (spec 201 U1)
+    if (what === "handover" && b.handover) return b.handover([raw ?? "", ...more], json, (name, fn) => writing(name, gone, fn));
     if (what === "decide" && !raw) return writing("decide", gone, () => decideBulk(tree, runner(), json, defaults(), b.head));
     // a child moved after a decision of a hypothesis, or left where it is (spec 194 K5.1): as strom hypothesis move
     if (what === "hypothesis" && raw && more.length === 1 && more[0] === "move") {
