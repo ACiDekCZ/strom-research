@@ -232,9 +232,11 @@ export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
   if (found?.type !== "task") throw new UsageError(`no task ${taskId}`, { hint: "strom task list", code: "task.none", params: { id: taskId } });
   const t: Task = found;
   const other = o.audience === "other";
-  const living = o.living ?? livingOfTree(tree);
+  const all = o.living ?? livingOfTree(tree);
   const subjects = subjectsOf(tree, t);
-  const about = outgoing({ ...t, subject: subjects.map((r) => r.id) }, o.audience, living).living;
+  const about = outgoing({ ...t, subject: subjects.map((r) => r.id) }, o.audience, all).living;
+  // about somebody living: their years stay here in every text, not in the task's alone
+  const living: Living = about.length ? { ...all, asked: about } : all;
 
   // ---- whom and what it is about
   const rings = new Rings(tree);

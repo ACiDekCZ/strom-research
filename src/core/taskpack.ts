@@ -10,8 +10,9 @@
 //   texts/<path>         the person's own computer alone: the notes kept beside its sources (their path under notes/)
 //   README.txt           what it is and how it is opened
 //
-// Never in it: the seal's key, logins, leaves given to archives, settings, the history, the log of operations, a path of
-// the disk, the research's name or ID, whom it goes to or from.
+// Whom it is from (`from`) is what the person handing it over lets it say — the research's name unless they name another
+// or none. Never in it: the seal's key, logins, leaves given to archives, settings, the history, the log of operations, a
+// path of the disk, the research's ID, whom it goes to.
 //
 // THE VERSIONS (K3.7) — three numbers, never mixed:
 //   format  the shape of this file (what stands above and the manifest)
@@ -91,6 +92,8 @@ export interface TaskPackManifest {
   media: { id: string; file: string; sha256: string; bytes: number; mime: string }[];
   /** The notes under texts/; the person's own computer alone. */
   texts?: string[];
+  /** Whom it is from, as its sender lets it say; none: not said. A reader before it was kept only lists it as left out. */
+  from?: string;
 }
 
 export interface PackOptions {
@@ -249,6 +252,8 @@ export function writeZip(out: string, p: PackParts, damaged: (f: CutFile) => Err
 
 export interface WriteOptions {
   to: string;
+  /** Whom the file says it is from (core/handfile.ts fromNameOf); empty: nobody. */
+  from?: string;
   /** What README.txt says. */
   readme: string;
   /** The commit of the hand-over (cli/commit.ts); it throws: neither the file nor the state stays. */
@@ -281,6 +286,7 @@ export function writeTaskPack(tree: Tree, p: TaskPack, out: string, o: WriteOpti
       records: { count: cut.records.length, sha256: recordsSha },
       media,
       ...(p.notes.length ? { texts: p.notes.map((n) => `texts/${n.name}`) } : {}),
+      ...(o.from ? { from: o.from } : {}),
     };
     writeZip(out, { readme: o.readme, manifest, records: p.records, notes: p.notes, files: cut.files }, (f) =>
       new StromError(`${f.id} on the disk is not the image its record says`, {
@@ -293,6 +299,7 @@ export function writeTaskPack(tree: Tree, p: TaskPack, out: string, o: WriteOpti
         to: o.to, ...(p.audience === "own" ? { own: true } : {}), id,
         sent: Object.fromEntries(cut.records.filter((r: AnyRecord) => r.type === "person").map((r) => [r.id, sha256(stringifyCanonical(r))])),
         schema: SCHEMA_VERSION, pack: recordsSha, hidden: cut.hidden, files: cut.files.map((f) => f.id), token: sha256(token),
+        whatOut: cut.task.what, ...(o.from ? { fromName: o.from } : {}),
       });
       o.commit();
       return { file: out, bytes: fs.statSync(out).size, manifest, task };

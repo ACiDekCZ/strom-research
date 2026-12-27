@@ -200,7 +200,7 @@ export const texts = (v: unknown, one: (s: string) => boolean): v is string[] =>
 const MANIFEST: Record<keyof TaskPackManifest, readonly string[] | undefined> = {
   kind: undefined, format: undefined, minFormat: undefined, needs: undefined, accepts: ["format", "schema"], schema: undefined, strom: undefined,
   created: undefined, lang: undefined, handover: ["id", "token", "for", "protected"], task: undefined, title: undefined, ids: ["from"],
-  stubs: undefined, hidden: undefined, records: ["count", "sha256"], media: ["id", "file", "sha256", "bytes", "mime"], texts: undefined,
+  stubs: undefined, hidden: undefined, records: ["count", "sha256"], media: ["id", "file", "sha256", "bytes", "mime"], texts: undefined, from: undefined,
 };
 
 /** The versions before anything else (K3.7): what a newer strom changed is not read by the rules of this one. */
@@ -256,6 +256,7 @@ function manifestOf(data: Buffer, leftOut: Set<string>): TaskPackManifest {
   if (!isObj(ids) || !whole(ids.from, 999_999_999)) throw bad("ids");
   told(m, bad);
   if (typeof m.task !== "string" || !/^T\d{4,9}$/u.test(m.task) || typeof m.title !== "string" || typeof m.created !== "string" || typeof m.strom !== "string") throw bad("the task");
+  if (m.from !== undefined && typeof m.from !== "string") throw bad("from");
   if (typeof m.lang !== "string" || !/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/u.test(m.lang)) throw bad("lang");
   if (!texts(m.stubs, (s) => PERSON.test(s)) || !texts(m.hidden, (s) => PERSON.test(s))) throw bad("stubs");
   return knownFields(m, MANIFEST, leftOut) as unknown as TaskPackManifest;

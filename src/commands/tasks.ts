@@ -1183,7 +1183,7 @@ register(
         description: "with --state waiting: what helps the tree most first (gain: a new generation +50, the direct line +30, +10 a task it frees, at most 10), then as listed — each row says why",
       },
     ],
-    examples: ["strom task list", "strom task list --state waiting", "strom task list --state waiting --order gain", "strom task list --kind verify", "strom task list --book B0001", "strom task list --review"],
+    examples: ["strom task list", "strom task list --state waiting", "strom task list --state waiting --order gain", "strom task list --kind verify", "strom task list --book B0001", "strom task list --review", "strom task list --handed"],
     run(ctx, input) {
       const tree = ctx.tree();
       // the tasks to look at again (spec 194 K2.1): a listing of its own

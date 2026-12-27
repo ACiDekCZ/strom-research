@@ -247,6 +247,10 @@ export interface Living {
   /** The tree's ID: never in a text. */
   tree?: string;
   scrub?: Pick<TextScrub, "free" | "record">;
+  /** The years the facts of a living person and of their marriages say. */
+  years?: ReadonlyMap<string, ReadonlySet<string>>;
+  /** Whom of the living a task handed over is about: their years stay here wherever a text says them, not beside their name alone. */
+  asked?: readonly string[];
   /** The whole names of the living written together, folded (jitkalhotakova), none of them a dead person's. */
   together: readonly string[];
 }
@@ -254,6 +258,7 @@ export interface Living {
 export const OFF = (r: { retracted?: unknown; mergedInto?: unknown }): boolean => !!r.retracted || !!r.mergedInto;
 const PERSON_IDS = /(?<![\p{L}\p{M}\p{N}])P\d{4,}(?![\p{L}\p{M}\p{N}])/gu;
 const SOURCE_ID = /^S\d{4,}$/;
+const YEAR = /(?<!\d)\d{4}(?!\d)/gu;
 
 /**
  * The living of a research, of all its records (never a part: a living person outside it is named in its texts too) and
@@ -284,6 +289,18 @@ export function livingIn(records: Iterable<AnyRecord>, ids: ReadonlySet<string>,
       citedBy(r, ids.has(r.id) || about.has(r.id) ? cited.living : cited.others);
   }
 
+  const years = new Map<string, Set<string>>();
+  const yearsIn = (id: string, events: readonly { date?: string }[]) => {
+    if (!ids.has(id)) return;
+    const of = years.get(id) ?? new Set<string>();
+    for (const e of events) for (const y of e.date?.match(YEAR) ?? []) of.add(y);
+    if (of.size) years.set(id, of);
+  };
+  for (const r of all) {
+    if (r.type === "person") yearsIn(r.id, r.events);
+    else if (r.type === "family") for (const p of r.partners) if (p) yearsIn(p, r.events);
+  }
+
   const people = all.filter((r): r is Person => r.type === "person").map(namedPerson);
   addPartners(new Map(people.map((p) => [p.id, p])), [...families.values()].map((f) => f.partners));
   const hidden = people.filter((p) => ids.has(p.id));
@@ -296,7 +313,7 @@ export function livingIn(records: Iterable<AnyRecord>, ids: ReadonlySet<string>,
   const free = naming(o.label);
   const record = naming(`[${o.label}]`);
   return {
-    ids, about, label: o.label,
+    ids, about, label: o.label, years,
     sources: new Set([...cited.living].filter((s) => !cited.others.has(s))),
     together: [...whole(hidden)].filter((n) => !dead.has(n)),
     ...(o.tree ? { tree: o.tree } : {}),
@@ -408,6 +425,27 @@ function namesLiving(name: string, cx: Living): boolean {
   return words.map(foldWord).some((w) => cx.together.some((n) => w.includes(n)));
 }
 
+/** How far from the name of a living person a year of theirs is theirs, in characters of one sentence. */
+const BESIDE = 40;
+/** The day and the month before a year, in figures or with the month's name; what stands after it (1990-05-03). */
+const DAY_BEFORE = "(?:(?<![\\p{L}\\p{M}\\p{N}])\\d{1,2}[\\s\\u00a0]?[./-]?[\\s\\u00a0]?(?:(?:\\d{1,2}|[\\p{L}\\p{M}]{3,16})[\\s\\u00a0]?[./,-]?[\\s\\u00a0]?)?)?";
+const DAY_AFTER = "(?:[-/.]\\d{1,2}(?:[-/.]\\d{1,2})?)?(?![\\p{L}\\p{N}])";
+
+/** The dates of the living out of a text that goes: `whole`, wherever they stand; else beside who stands for them. */
+function withoutYears(text: string, years: Iterable<string>, label: string, whole: boolean): string {
+  const list = [...new Set(years)].join("|");
+  if (!list) return text;
+  const date = new RegExp(`${DAY_BEFORE}(?<![\\p{L}\\p{M}\\p{N}])(?:${list})${DAY_AFTER}`, "gu");
+  const addresses = [...text.matchAll(ADDRESS)].map((m) => [m.index, m.index + m[0].length] as const);
+  const near = (from: number, to: number): boolean => {
+    const before = text.slice(Math.max(0, from - BESIDE - label.length), from);
+    const after = text.slice(to, to + BESIDE + label.length);
+    const [b, a] = [before.lastIndexOf(label), after.indexOf(label)];
+    return (b >= 0 && !/[.!?;\n]\s+\p{Lu}/u.test(before.slice(b + label.length))) || (a >= 0 && !/[.!?;\n]\s/u.test(after.slice(0, a)));
+  };
+  return text.replace(date, (m: string, at: number) => (addresses.some(([f, t]) => at >= f && at < t) || !(whole || near(at, at + m.length)) ? m : LEFT_OUT));
+}
+
 /** A text as it goes: of the living, for another person, only what stands for them. */
 function textOf(text: string, kind: "free" | "record", cx: Reader): string {
   const out = plain(text, cx);
@@ -416,7 +454,12 @@ function textOf(text: string, kind: "free" | "record", cx: Reader): string {
   // a name as strom compares it (Given /Surname/) is one too
   const bare = named.replace(/(?<=^|\s)\/([^/\n]+)\/(?=$|[\s,.;:)])/gu, "$1");
   const clean = cx.scrub[kind](bare);
-  return clean === bare ? cx.scrub[kind](named) : clean;
+  const said = clean === bare ? cx.scrub[kind](named) : clean;
+  // the words of a record stay as they were read: a year of an entry is the record's
+  if (kind === "record" || !cx.years?.size) return said;
+  const theirs = (cx.asked ?? []).flatMap((id) => [...(cx.years!.get(id) ?? [])]);
+  const free = theirs.length ? withoutYears(said, theirs, cx.label, true) : said;
+  return free.includes(cx.label) ? withoutYears(free, [...cx.years.values()].flatMap((y) => [...y]), cx.label, false) : free;
 }
 
 function storedAt(file: unknown, owner: Obj, before: string): string | undefined {
@@ -451,6 +494,7 @@ export interface Outgoing<T extends AnyRecord = AnyRecord> {
 export function outgoing<T extends AnyRecord>(record: T, audience: Audience, living: Living): Outgoing<T> {
   const cx: Reader = { ...living, other: audience === "other" };
   const whom = cx.other ? livingOfRecord(record, cx) : [];
+  if (whom.length && record.type === "task") cx.asked = whom;
   if (OFF(record) || (cx.other && (record.type === "session" || cx.sources.has(record.id)))) return { living: whom };
   // the living themselves, and what is asked about them: a stand-in, a family's bare shape, nothing
   if (whom.length && record.type === "person") return { record: standIn(record, cx.label) as T, living: whom };

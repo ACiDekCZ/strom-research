@@ -271,6 +271,36 @@ test("a text keeps the names of the dead and what is no name of the living", () 
 
 // ------------------------------------------------------------------------------------------------- records as they are
 
+test("the years of the living: in a task about one of them wherever they stand, elsewhere beside who stands for them", () => {
+  const jitka: AnyRecord = { ...PEOPLE.find((p) => p.id === "P0050")!, events: [{ id: "E0901", kind: "BIRT", date: "3 MAY 1990", status: "possible", citations: [] }] } as AnyRecord;
+  const others = PEOPLE.filter((p) => p.id !== "P0050");
+  const living = livingIn([jitka, ...others], new Set(["P0050", "P0051"]), { label: "Žijící osoba", tree: TREE });
+  const [n] = (jitka as Person).names;
+  const name = `${n!.given} ${n!.surname}`;
+  const said = (text: string, more: Partial<Living> = {}, audience: "own" | "other" = "other") => (outgoing({ ...ORVALD, notes: [note(text)] }, audience, { ...living, ...more }).record as Person).notes[0]!.text;
+  for (const [text, out] of [
+    [`${name} (nar. 1990)`, "Žijící osoba (nar. […])"],
+    [`${name}, 3. 5. 1990 v porodnici`, "Žijící osoba, […] v porodnici"],
+    [`${name}, 3. května 1990`, "Žijící osoba, […]"],
+    [`${name}, 5/1990`, "Žijící osoba, […]"],
+    [`narozena 1990-05-03: ${name}`, "narozena […]: Žijící osoba"],
+    // no year of theirs, a number of something else, another sentence
+    [`${name}, sešit 1850`, "Žijící osoba, sešit 1850"],
+    [`${name}, složka 19901, S1990`, "Žijící osoba, složka 19901, S1990"],
+    [`Kniha je z roku 1990. Ptát se: je tam ${name}`, "Kniha je z roku 1990. Ptát se: je tam Žijící osoba"],
+  ] as const) {
+    assert.equal(said(text), out);
+    assert.equal(said(out), out);
+  }
+  // a task about her: wherever it stands, NFD and an address as they were
+  const asked = { asked: ["P0050"] };
+  assert.equal(said("Najít zápis z 3. května 1990 v knize narozených".normalize("NFD"), asked).normalize("NFC"), "Najít zápis z […] v knize narozených");
+  assert.equal(said("https://example.org/kniha/1990/5 z roku 1990", asked), "https://example.org/kniha/1990/5 z roku […]");
+  assert.equal(said("Najít zápis z roku 1990"), "Najít zápis z roku 1990");
+  // the person's own computer: as it is
+  assert.equal(said(`${name} (nar. 1990)`, asked, "own"), `${name} (nar. 1990)`);
+});
+
 test("several people under one surname and a name in small letters: none of the living goes", () => {
   // Jitka's husband; her married name is not recorded
   const wife: Person = { ...JITKA, names: [JITKA.names[0]!] };

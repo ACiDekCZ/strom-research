@@ -1174,8 +1174,9 @@ export interface Task extends BaseRecord {
    * Its hand-overs, the last one last: to whom, when, by whom; the sha256 of the package's token, the history's head,
    * the sha256 of each record as it went (sent), the people whose data stayed here (hidden), the results that came and
    * when it was taken back. `own`: to the person's own computer; none said: by the rules for another person. `files`:
-   * the images and materials whose files went, so that what went is made again as it was (core/taskbase.ts). Optional:
-   * an older strom keeps it and ignores it.
+   * the images and materials whose files went, so that what went is made again as it was (core/taskbase.ts). `whatOut`:
+   * the task's title as it went (nobody living in it), `fromName`: whom the file says it is from, `snoozed`: the day
+   * from which it is said again that nothing came. Optional: an older strom keeps it and ignores it.
    */
   handovers?: {
     id: string;
@@ -1191,6 +1192,9 @@ export interface Task extends BaseRecord {
     hidden?: string[];
     own?: true;
     files?: string[];
+    whatOut?: string;
+    fromName?: string;
+    snoozed?: string;
     /**
      * The results taken in: `head` the history's head before it, `ids` the numbers its new records and new facts (E…)
      * got here, `joined` those of them that stood here before (a new person said to be one of here), `left` what the person did not take, `conflicts` what became a conflict or a note instead of a value

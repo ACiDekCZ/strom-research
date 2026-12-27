@@ -161,6 +161,47 @@ test("a task about somebody living goes only on the person's word, under a name 
   w.cleanup();
 });
 
+test("a task about somebody living: neither their name nor their year in the title that went, the file's name or the file", opts, async () => {
+  const { w } = await world((r) => {
+    r.T0007 = task(["P0010"], ["B0001"], { what: "Doplnit narození Jitky Vymyšlené (nar. 1990), Lhota", why: "Jitka Vymyšlená se narodila 1990" });
+  });
+  const desk = desktop(w);
+  const seen = (await w.ok(["task", "hand", "T7", "--to", TO, "--json"], tty)).json.preview;
+  assert.doesNotMatch(seen.whatOut, /Jitk|Vymyšlen|1990/u);
+  await w.ok(["task", "hand", "T7", "--to", TO, "--yes", "--about-living"], tty);
+  const h = taskOf(w, "T0007").handovers![0]!;
+  assert.equal(h.whatOut, seen.whatOut);
+  assert.doesNotMatch(h.whatOut!, /Jitk|1990/u);
+  const [name] = fs.readdirSync(desk);
+  assert.doesNotMatch(name!, /Jitk|1990/u);
+  const file = path.join(desk, name!);
+  for (const e of readZip(file).filter((x) => !x.name.startsWith("media/"))) assert.doesNotMatch(readEntry(file, e).toString("utf8"), /Jitk|1990/u, e.name);
+  assert.equal(JSON.parse(readEntry(file, readZip(file).find((e) => e.name === "strom-task.json")!).toString("utf8")).title, h.whatOut);
+  w.cleanup();
+});
+
+test("whom the file says it is from: the research unless another name is given, or none; kept with the hand-over", opts, async () => {
+  const { w } = await world();
+  const desk = desktop(w);
+  const hand = async (...more: string[]) => {
+    await w.ok(["task", "hand", "T1", "--to", TO, "--yes", "--out", path.join(desk, "a.zip"), ...more], tty);
+    const file = path.join(desk, "a.zip");
+    const from = JSON.parse(readEntry(file, readZip(file).find((e) => e.name === "strom-task.json")!).toString("utf8")).from;
+    const kept = taskOf(w, "T0001").handovers!.at(-1)!.fromName;
+    fs.rmSync(file);
+    await w.ok(["task", "hand", "T1", "--back"], tty);
+    return [from, kept];
+  };
+  assert.deepEqual(await hand(), ["Lhotákovi", "Lhotákovi"]);
+  assert.deepEqual(await hand("--from-name", "  Bořivoj\n Lhoták "), ["Bořivoj Lhoták", "Bořivoj Lhoták"]);
+  assert.deepEqual(await hand("--from-name", ""), [undefined, undefined]);
+  const p = (await w.ok(["task", "hand", "T1", "--to", TO, "--from-name", "", "--json"], tty)).json.preview;
+  assert.equal(p.command, 'strom task hand T0001 --to "Žofie Lhotáková" --from-name "" --yes');
+  assert.match((await w.ok(["task", "hand", "T1", "--to", TO], tty)).out, /od koho je: Lhotákovi;/u);
+  assert.equal((await w.run(["task", "hand", "T1", "--to", TO, "--from-name", "Ž".repeat(121), "--json"], tty)).json.code, "task.hand-from");
+  w.cleanup();
+});
+
 test("whose it is: an agent is refused, the preview too; a task being worked on, no name, both kinds, no such image", opts, async () => {
   const { w } = await world();
   const desk = desktop(w);
