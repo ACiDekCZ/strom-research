@@ -1203,9 +1203,11 @@ export interface Task extends BaseRecord {
      * (both by the keys of core/taskplan.ts: never offered again), `refused` of what is left what the person said no to
      * (offered by the same file only), `undone`: taken back whole. `words` its words put into records of this research, a
      * conflict or a question made of them (core/theirs.ts wordsKey): somebody else's, quoted to an agent. `unfinished`:
-     * the task came back not done — what is left of it in their words, "" where they said nothing.
+     * the task came back not done — what is left of it in their words, "" where they said nothing. `written`: how much
+     * of it was written, as the person counts it; `waits`: of what is left what nobody decided yet; `decided`: what the
+     * person said, one by one (what it was about, never the words of the result).
      */
-    results?: { id: string; seq: number; at: string; session?: string; head?: string; ids?: Record<string, string>; joined?: string[]; words?: string[]; left?: string[]; refused?: string[]; conflicts?: string[]; unfinished?: string; undone?: { at: string; by: string } }[];
+    results?: { id: string; seq: number; at: string; session?: string; head?: string; ids?: Record<string, string>; joined?: string[]; words?: string[]; left?: string[]; refused?: string[]; conflicts?: string[]; unfinished?: string; undone?: { at: string; by: string }; written?: ResultWritten; waits?: string[]; decided?: ResultDecided[] }[];
     back?: { at: string; by: string };
   }[];
   /** Its changes undone by the person (strom task undo, core/taskundo.ts): when, by whom, the history's head before. */
@@ -1232,6 +1234,26 @@ export interface Task extends BaseRecord {
   listAdded?: string[];
   origin: string;
   notes: Note[];
+}
+
+/** How much a result taken in wrote (spec 201 V3): new things, changes, conflicts, scans. */
+export interface ResultWritten {
+  new: number;
+  changes: number;
+  conflicts: number;
+  scans: number;
+}
+
+/** One thing of a result the person decided: `id` whom or what it is about here, `like` the person a new one may be. */
+export interface ResultDecided {
+  key: string;
+  choice: "take" | "skip" | "same" | "other" | "later";
+  type: string;
+  id?: string;
+  like?: string;
+  kind?: string;
+  field?: string;
+  source?: string;
 }
 
 /** The origin of a task of the person's instruction (spec 173, core/instruction.ts). */

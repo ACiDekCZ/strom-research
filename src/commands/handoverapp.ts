@@ -2,8 +2,8 @@
 // bridge runs it. The terminal's way is strom task hand, strom task return and strom unpack; these three are hidden and the app's alone.
 //
 //   look  what would go: the preview, its texts — reads, changes nothing
-//   do    a task handed over: taken back, that undone, its reminder put off
-//   make  the file and the hand-over, the file of a result, a task somebody sent opened as a research — in a strom of
+//   do    a task handed over: taken back, that undone, its reminder put off; what a strom ended by force left, settled
+//   make  the file and the hand-over, the file of a result, a task somebody sent opened as a research, a result taken in — in a strom of
 //         its own (detached: the bridge may end), a job core/handjobs.ts keeps
 //
 // What writes needs a ticket of the bridge (core/handkept.ts): one request the paired app sealed with the key only the
@@ -22,7 +22,7 @@ import { DISK_FULL, EXIT, isDiskFull, StromError, UsageError } from "../core/err
 import { appTexts, assertHands, lockedScans, overSaid, packAsked, preview, previewSaid, texts, type HandAsk } from "../core/handapp.ts";
 import { fileGone, fileRefusal, fileSaid, wholeAside } from "../core/handin.ts";
 import { fromNameOf, handFile, handFolder, handReadme, returnFile, returnReadme } from "../core/handfile.ts";
-import { CalledOff, calledOff, clearPart, jobRuns, listJobs, newJobId, openJob, saveJob, settleJobs, startSaving, type HandJob } from "../core/handjobs.ts";
+import { CalledOff, calledOff, clearPart, jobRuns, listJobs, newJobId, openJob, resultPrint, saveJob, settleJobs, startSaving, type HandJob } from "../core/handjobs.ts";
 import { keepFile, takeTicket } from "../core/handkept.ts";
 import { canHandAgain, handBackAgain, handName, isHanded, snoozeHanded, takeBack, taskOfHandover } from "../core/handover.ts";
 import { sleepSync } from "../core/lock.ts";
@@ -38,7 +38,9 @@ import { damagedImage, halfOf, handPack, manifestOf, settleHalf, writeHalf, type
 import { assertReturnable, damagedResult, packResult, rememberResult, resultId, resultManifest } from "../core/taskresult.ts";
 import { knownTreesIn, Tree } from "../core/tree.ts";
 import { syncAgentFiles } from "../agents/files.ts";
+import { finishAccept } from "../core/taskaccept.ts";
 import { lookPlan, lookScan, planMore, planPage } from "./acceptapp.ts";
+import { acceptAside, resultSaid, type AcceptAsk } from "./resultapp.ts";
 import { ensureShared } from "./setup.ts";
 
 const PERSON = "Handing a task over and taking it back is the user's own decision, never an agent's";
@@ -59,8 +61,8 @@ register({
   description: "The preview of a hand-over, the texts that go, a file somebody sent and the preview of a result, for the Strom app;\n" +
     "it writes nothing. In the terminal: strom task hand, strom task return --dry-run.",
   args: [
-    { name: "what", description: "preview | texts | unread | file | plan | plan-new | scan | return", required: true },
-    { name: "task", description: "task ID; file, plan, plan-new, scan: the SHA-256 of a file put aside; return: task IDs with commas, none for the one there is", required: false },
+    { name: "what", description: "preview | texts | unread | file | plan | plan-new | scan | result | return", required: true },
+    { name: "task", description: "task ID; file, plan, plan-new, scan: the SHA-256 of a file put aside; result: its number; return: task IDs with commas, none for the one there is", required: false },
   ],
   options: [
     { name: "to", type: "string", value: "<person|computer>", description: "for another person, or a computer of one's own" },
@@ -88,14 +90,15 @@ register({
       return { text: "", data: args[0] === "plan" ? planPage(plan) : planMore(plan, String(opts.base ?? ""), Number(opts.from ?? 0)) };
     }
     if (args[0] === "return") return { text: "", data: returnPreview(tree, ids(args[1] === undefined ? [] : [args[1]]), sharedOf(ctx)) };
-    if (args[1] === undefined) throw new UsageError("strom handover look preview|texts|unread|file|plan|plan-new|scan <task>", { code: "handover.body" });
+    if (args[0] === "result") return { text: "", data: resultSaid(tree, args[1] ?? "") };
+    if (args[1] === undefined) throw new UsageError("strom handover look preview|texts|unread|file|plan|plan-new|scan|result <task>", { code: "handover.body" });
     const a: HandAsk = {
       task: normId(args[1], "task"), to: opts.to === "computer" ? "computer" : "person",
       with: ids(opts.with), without: ids(opts.without), drop: ids(opts.drop), ...(opts.again === undefined ? {} : { again: String(opts.again) }),
     };
     if (args[0] === "texts") return { text: "", data: { texts: texts(tree, ctx.env, a, sharedOf(ctx)) } };
     if (args[0] === "unread") return { text: "", data: { unread: texts(tree, ctx.env, a, sharedOf(ctx)).filter((t) => !t.read).length } };
-    if (args[0] !== "preview") throw new UsageError("strom handover look preview|texts|unread|file|plan|plan-new|scan <task>", { code: "handover.body" });
+    if (args[0] !== "preview") throw new UsageError("strom handover look preview|texts|unread|file|plan|plan-new|scan|result <task>", { code: "handover.body" });
     return { text: "", data: preview(tree, ctx.env, a, sharedOf(ctx)) };
   },
 });
@@ -113,13 +116,19 @@ register({
   hidden: true,
   person: PERSON,
   description: "Only the Strom app paired on this computer, through its bridge, once for each request. In the terminal: strom task hand <task> --back.",
-  args: [{ name: "act", description: "take-back | hand-again | snooze", required: true }],
+  args: [{ name: "act", description: "take-back | hand-again | snooze | settle", required: true }],
   examples: ["strom handover do take-back"],
   run(ctx, { args }) {
     appOnly(ctx);
     const tree = ctx.tree();
     const act = args[0]!;
-    if (!["take-back", "hand-again", "snooze"].includes(act)) throw new UsageError("strom handover do take-back|hand-again|snooze", { code: "handover.body" });
+    if (!["take-back", "hand-again", "snooze", "settle"].includes(act)) throw new UsageError("strom handover do take-back|hand-again|snooze|settle", { code: "handover.body" });
+    if (act === "settle") {
+      const { task } = takeTicket(tree, ctx.env, act) as { task?: string };
+      if (task) finishAccept(tree, task, () => commitAccept(ctx, task));
+      settle(ctx, tree);
+      return { text: "", data: { settled: true } };
+    }
     const { handover } = takeTicket(tree, ctx.env, act) as { handover: string };
     const found = taskOfHandover(tree, handover);
     if (!found) throw new UsageError("no such hand-over here", { hint: "strom task list --handed", code: "handover.none" });
@@ -171,7 +180,7 @@ function standAt(env: Env, phase: string): void {
 /** Everything that would be written, whatever it is made of: the same again, nothing changed meanwhile. */
 const printOf = (p: TaskPack): string => crypto.createHash("sha256").update(JSON.stringify([p.records, p.notes, p.cut.files.map((f) => [f.id, f.sha])])).digest("hex");
 
-const MAKES = ["hand", "again", "return", "open"];
+const MAKES = ["hand", "again", "return", "open", "accept"];
 
 const make: CommandDef = {
   path: ["handover", "make"],
@@ -184,15 +193,16 @@ const make: CommandDef = {
   person: PERSON,
   description:
     "Only the Strom app paired on this computer, through its bridge, once for each request. In the terminal:\n" +
-    "strom task hand <task> --to <name> --yes, strom task return, strom unpack <file.zip>.",
-  args: [{ name: "act", description: "hand | again | return | open", required: true }],
+    "strom task hand <task> --to <name> --yes, strom task return, strom unpack <file.zip>, strom task accept <file.zip>.",
+  args: [{ name: "act", description: "hand | again | return | open | accept", required: true }],
   examples: ["strom handover make hand"],
   async run(ctx, { args }) {
     appOnly(ctx);
     const act = args[0]!;
-    if (!MAKES.includes(act)) throw new UsageError("strom handover make hand|again|return|open", { code: "handover.body" });
+    if (!MAKES.includes(act)) throw new UsageError("strom handover make hand|again|return|open|accept", { code: "handover.body" });
     const tree = ctx.tree();
     const asked = takeTicket(tree, ctx.env, act);
+    if (act === "accept") return accepting(ctx, tree, asked as unknown as AcceptRequest);
     const work = act === "open" ? opening(ctx, tree, asked as unknown as OpenRequest) : act === "return" ? returning(ctx, tree, asked as unknown as ReturnRequest) : handing(ctx, tree, asked as unknown as HandRequest);
     const job = work.job;
     try {
@@ -200,15 +210,20 @@ const make: CommandDef = {
       return { text, data: { job: job.id, task: job.tasks[0]!, handover: job.handover } };
     } catch (e) {
       clearPart(job);
-      const off = e instanceof CalledOff;
-      const said = e instanceof StromError ? e : undefined;
-      const code = off ? undefined : isDiskFull(e) ? DISK_FULL : said?.exitCode === EXIT.locked ? "research.busy" : (said?.code ?? "handover.failed");
-      saveJob(tree, { ...job, state: off ? "cancelled" : "failed", ended: Date.now(), ...(code ? { code, ...(said?.params ? { params: said.params } : {}) } : {}) });
+      endedBy(tree, job, e);
       throw e;
     }
   },
 };
 register(make);
+
+/** A job that came to no end: called off, or why not. */
+function endedBy(tree: Tree, job: HandJob, e: unknown): void {
+  const off = e instanceof CalledOff;
+  const said = e instanceof StromError ? e : undefined;
+  const code = off ? undefined : isDiskFull(e) ? DISK_FULL : said?.exitCode === EXIT.locked ? "research.busy" : (said?.code ?? "handover.failed");
+  saveJob(tree, { ...job, state: off ? "cancelled" : "failed", ended: Date.now(), ...(code ? { code, ...(said?.params ? { params: said.params } : {}) } : {}) });
+}
 
 /** A job that began, and what is left to do of it. */
 interface Work {
@@ -218,9 +233,18 @@ interface Work {
 
 const knownOf = (ctx: Context) => knownTreesIn(ctx.treesDir(), ctx.settings.config.extraTrees ?? []);
 
+const settle = (ctx: Context, tree: Tree): void =>
+  settleJobs(tree, { opened: (id) => settleFound(ctx.env, () => knownOf(ctx), id), finish: (of, task) => finishAccept(of, task, () => commitAccept(ctx, task)) });
+
+/** A result taken in saved in the history, as strom task accept does. */
+function commitAccept(ctx: Context, task: string): void {
+  const blocked = autoCommit(ctx, { path: ["task", "accept"] } as Parameters<typeof autoCommit>[1]);
+  if (blocked) throw new StromError(blocked.message, { code: "task.accept-commit", params: { task }, hint: "strom check" });
+}
+
 /** What a strom ended by force left is settled, then one job at a time (under the tree's lock). */
 function oneAtATime(ctx: Context, tree: Tree): void {
-  settleJobs(tree, { opened: (id) => settleFound(ctx.env, () => knownOf(ctx), id) });
+  settle(ctx, tree);
   const other = listJobs(tree).find((j) => jobRuns(j));
   if (other) throw new StromError("another file is being made", { code: "handover.busy", params: { job: other.id } });
 }
@@ -475,4 +499,46 @@ function opening(ctx: Context, tree: Tree, r: OpenRequest): Work {
       return f.root;
     },
   };
+}
+
+// ------------------------------------------------------------------------------------------------- its result taken in
+
+interface AcceptRequest extends AcceptAsk {
+  job: string;
+  ask: string;
+  what: string;
+}
+
+/** A result taken in as the person decided: a job from the moment nothing refuses it, never called off (it is written whole). */
+function accepting(ctx: Context, tree: Tree, r: AcceptRequest): { text: string; data: Record<string, unknown> } {
+  let job: HandJob | undefined;
+  tree.withTreeLock(() => oneAtATime(ctx, tree));
+  standAt(ctx.env, "reading");
+  try {
+    const said = acceptAside(tree, r, {
+      known: knownOf(ctx), shared: sharedOf(ctx), commit: () => {
+        standAt(ctx.env, "commit");
+        commitAccept(ctx, job!.tasks[0]!);
+      },
+      begin: ({ task, handover, result, scans }) => {
+        roomFor(sharedOf(ctx), 0);
+        job = begun(r, { kind: "accept", tasks: [task], handover, result, was: resultPrint(tree, task, result), phase: "scans", done: 0, total: scans });
+        openJob(tree, job);
+        startSaving(tree.root, job.id);
+      },
+      at: (step, done, total) => {
+        Object.assign(job!, { done, total, ...(step === "saving" ? { phase: "saving" } : {}) });
+        saveJob(tree, job!);
+        standAt(ctx.env, step === "saving" ? "saving" : "scans");
+      },
+    });
+    standAt(ctx.env, "written");
+    saveJob(tree, { ...job!, state: "done", phase: "written", ended: Date.now() });
+    return { text: "", data: said };
+  } catch (e) {
+    if (job) endedBy(tree, job, e);
+    // (one code for the app: "task.held" is a task that cannot be handed over)
+    if (e instanceof StromError && e.code === "task.held") throw new StromError(e.message, { hint: e.hint, code: "task.accept-held", params: e.params });
+    throw e;
+  }
 }

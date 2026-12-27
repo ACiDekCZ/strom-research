@@ -23,7 +23,7 @@ import * as git from "./git.ts";
 import { keptItem } from "./guard.ts";
 import { BEFORE_FIELDS, isHanded, takenResults } from "./handover.ts";
 import { sharedMediaPath } from "./media.ts";
-import type { AnyRecord, Citation, Event, Family, Name, Note, Person, PersonAnswer, RecordType, Session, Status, Task } from "./model.ts";
+import type { AnyRecord, Citation, Event, Family, Name, Note, Person, PersonAnswer, RecordType, ResultDecided, ResultWritten, Session, Status, Task } from "./model.ts";
 import { ownerOf, type FactPart, type NamePart } from "./origin.ts";
 import { closesCircle, isBirthFamily } from "./people.ts";
 import { phrase } from "./phrases.ts";
@@ -60,6 +60,12 @@ export interface AcceptOptions extends Choice {
   plan?: string;
   /** The store of the images and files. */
   shared: string;
+  /** What the person said, read against the plan as it is under the lock (instead of `take`, `same`…); throws where it is another one. */
+  choose?(plan: TaskPlan, h: HandedOver, r: TakenResult): Choice;
+  /** How many new things the person was shown (`Accepted.said`); else what comes without a word. */
+  news?(plan: TaskPlan, h: HandedOver, r: TakenResult): number;
+  /** Before each image is kept, and before the research is written. */
+  at?(step: "image" | "saving", done: number, total: number): void;
   /** Saves the research (cli/commit.ts); throws when it cannot be: then nothing is left of it. */
   commit(): void;
 }
@@ -90,6 +96,10 @@ export interface Accepted {
   state?: "done" | "back";
   /** What waits for the person's word, shown by the same file again: how many. */
   left: number;
+  /** The same as the person counts it, by the plan they saw. */
+  said?: ResultWritten;
+  /** What of `left` nobody said anything of yet. */
+  waits: number;
 }
 
 /** Take a result in. Under the tree's lock from the first read to the commit. */
@@ -102,8 +112,8 @@ export function acceptResult(tree: Tree, o: AcceptOptions): Accepted {
     if (!tree.dryRun) finishAccept(tree, h.task.id, o.commit);
     const w = planWork(tree, h, o.manifest, r, base);
     if (o.plan !== undefined && o.plan !== w.plan.hash)
-      return { plan: w.plan, changed: true, created: [], facts: 0, filled: 0, changes: 0, conflicts: [], noted: 0, back: 0, asked: 0, texts: [], images: 0, left: 0 };
-    const said = chosen(w.plan, o);
+      return { plan: w.plan, changed: true, created: [], facts: 0, filled: 0, changes: 0, conflicts: [], noted: 0, back: 0, asked: 0, texts: [], images: 0, left: 0, waits: 0 };
+    const said = chosen(w.plan, o.choose?.(w.plan, h, r) ?? o);
     // a new person who is one of here: what they came with is laid beside that one
     const on = said.same.size ? planWork(tree, h, o.manifest, r, base, said.same) : w;
     // what an earlier result wrote is read between two commits (core/taskbase.ts takenIn): nothing of anyone else's in it
@@ -125,7 +135,7 @@ export function acceptResult(tree: Tree, o: AcceptOptions): Accepted {
  * A result an ended strom wrote whole and never saved in the history (killed before its commit; whoever writes it holds
  * the lock till then, so nobody is at it now): saved, before anything is read against it.
  */
-function finishAccept(tree: Tree, task: string, commit: () => void): void {
+export function finishAccept(tree: Tree, task: string, commit: () => void): void {
   const logs = git.changes(tree.root, ["data/ops/"]).map((c) => c.path).filter((p) => p.endsWith(".jsonl") && opsOfFile(path.join(tree.root, ...p.split("/"))).some((op) => op.op === "task.accept" && op.targets.includes(task)));
   if (!logs.length) return;
   for (const l of logs) tree.endedLogs.add(l);
@@ -134,21 +144,17 @@ function finishAccept(tree: Tree, task: string, commit: () => void): void {
   commit();
 }
 
-/** What the person decided, by the entries of the plan that is written; `seen`: they were in the plan looked at. */
-interface Decisions extends Chosen {
-  seen: ReadonlySet<PlanItem>;
-}
 
 /** Another plan of the same file (somebody joined): an item is the one looked at when it stands at the same place; what only came up now was never asked. */
-function decisions(looked: TaskPlan, on: TaskPlan, said: Chosen): Decisions {
-  if (looked === on) return { ...said, seen: new Set(on.items) };
+function decisions(looked: TaskPlan, on: TaskPlan, said: Chosen): Chosen {
+  if (looked === on) return said;
   const place = (x: PlanItem): string => JSON.stringify([x.sort, x.id, x.fact, x.field, x.at, x.like, x.into]);
   const pick = (from: ReadonlySet<PlanItem>): Set<PlanItem> => {
     const keys = new Set([...from].map((x) => x.key));
     const places = new Set([...from].map(place));
     return new Set(on.items.filter((x) => keys.has(x.key) || places.has(place(x))));
   };
-  return { yes: pick(said.yes), no: pick(said.no), same: said.same, seen: pick(new Set(looked.items)) };
+  return { yes: pick(said.yes), no: pick(said.no), same: said.same, ask: pick(said.ask), seen: pick(said.seen), said: said.said };
 }
 
 /**
@@ -176,29 +182,35 @@ class Taker implements Desk {
   readonly r: TakenResult;
   readonly w: PlanWork;
   readonly o: AcceptOptions;
-  readonly d: Decisions;
+  readonly d: Chosen;
   readonly at = now();
   readonly left = new Set<string>();
   /** Of what is left, what the person said no to. */
   readonly refused = new Set<string>();
   /** Conclusions written as leads: said in the evidence with what is left, no question to anybody and never shown again. */
   readonly leads = new Set<string>();
+  /** Of what is left, what they said yes to and is theirs to do (a fact proposed to be taken back). */
+  readonly answered = new Set<string>();
   /** The records and the places in their lists a value was written over, by what is said yes to or was empty. */
   readonly written: { id: string; path: Path }[] = [];
-  /** Decided by the taking in itself: words that became a note, a file of notes. */
+  /** ResultDecided by the taking in itself: words that became a note, a file of notes. */
   readonly settled: string[] = [];
   ids: ReadonlyMap<string, string> = new Map();
   t!: Taking;
+  /** The plan without the tasks said yes to. */
+  readonly plain: TaskPlan;
+  wrote?: ResultWritten;
   filled = 0;
   facts = 0;
 
-  constructor(tree: Tree, h: HandedOver, r: TakenResult, w: PlanWork, o: AcceptOptions, d: Decisions) {
+  constructor(tree: Tree, h: HandedOver, r: TakenResult, w: PlanWork, o: AcceptOptions, d: Chosen) {
     this.tree = tree;
     this.h = h;
     this.r = r;
     // a task said yes to is a new record like any other
     const tasks = w.plan.items.filter((x) => x.sort === "task" && d.yes.has(x)).map((x) => x.to as AnyRecord);
     this.w = tasks.length ? { ...w, plan: { ...w.plan, fresh: [...w.plan.fresh, ...tasks] } } : w;
+    this.plain = w.plan;
     this.o = o;
     this.d = d;
   }
@@ -215,8 +227,8 @@ class Taker implements Desk {
     const { seen, yes, no } = this.d;
     const said = (...sorts: PlanItem["sort"][]): PlanItem[] => plan.items.filter((x) => sorts.includes(x.sort) && yes.has(x));
     const against = plan.items.filter((x) => (x.sort === "user" || x.sort === "both") && seen.has(x));
-    const ask = this.h.audience === "own" ? plan.items.filter((x) => x.sort === "possible" && seen.has(x)) : [];
-    for (const x of plan.items) if (!yes.has(x) && !against.includes(x) && !ask.includes(x)) this.later(x);
+    const ask = [...this.d.ask];
+    for (const x of plan.items) if (!yes.has(x) && !against.includes(x) && !this.d.ask.has(x)) this.later(x);
     for (const x of no) this.refused.add(this.w.later(x, this.ids));
     for (const x of plan.lowered) this.leads.add(`${x.id}${x.fact ? `/${x.fact}` : ""}/status=${x.from}`);
     const files = this.texts();
@@ -238,11 +250,14 @@ class Taker implements Desk {
           changes++;
           this.settle(x);
         } else this.later(x);
-      ({ conflicts, notes: noted } = conflictsHere(this, [...against, ...held, ...changed.contested]));
+      const contested = [...against, ...held, ...changed.contested];
+      if (this.d.said.unseen) for (const x of contested) this.later(x);
+      else ({ conflicts, notes: noted } = conflictsHere(this, contested));
       // offered till it is taken back here, or refused
       for (const x of said("back")) {
         if (backHere(this, x)) back++;
         this.later(x);
+        this.answered.add(w.later(x, this.ids));
       }
       for (const x of ask) {
         askSame(this, at(this.ids.get(x.id) ?? x.id), at(this.ids.get(x.like!) ?? x.like!));
@@ -250,11 +265,19 @@ class Taker implements Desk {
       }
       wrote = !!fresh.length || !!this.facts || !!this.filled || !!files.length || !!changes || !!back || !!this.settled.length || !!plan.notes.length || this.refuses();
       if (plan.again && !wrote) return;
+      const kept = (x: PlanItem): boolean => ((k) => !this.left.has(k) || this.answered.has(k))(w.later(x, this.ids));
+      this.wrote = {
+        new: this.o.news?.(this.plain, this.h, this.r) ?? this.plain.fresh.length + this.plain.facts.length + this.plain.added.length,
+        changes: [...yes].filter((x) => !changed.contested.includes(x) && kept(x)).length,
+        conflicts: this.d.said.unseen ? 0 : new Set([...against, ...held, ...changed.contested]).size,
+        scans: this.r.files.filter((f) => plan.fresh.some((r) => r.id === f.id)).length,
+      };
       state = this.task(session, head);
       this.put(this.session(session));
     });
     const accepted: Accepted = {
-      plan, created: plan.fresh.map((r) => this.ids.get(r.id)!), facts: this.facts, filled: this.filled, changes, conflicts, noted, back, asked: ask.length, texts: files.map((f) => f.rel), images: 0, left: this.left.size,
+      plan, created: plan.fresh.map((r) => this.ids.get(r.id)!), facts: this.facts, filled: this.filled, changes, conflicts, noted, back, asked: ask.length, texts: files.map((f) => f.rel), images: 0, left: this.left.size, waits: this.waits().length,
+      ...(this.wrote ? { said: this.wrote } : {}),
       ...(state ? { state } : {}),
     };
     // the same result again and nothing of it to write
@@ -271,8 +294,9 @@ class Taker implements Desk {
     const kept: string[] = [];
     try {
       const come = new Set(plan.fresh.map((r) => r.id));
-      for (const f of this.r.files) {
-        if (!come.has(f.id)) continue;
+      const comes = this.r.files.filter((f) => come.has(f.id));
+      for (const f of comes) {
+        this.o.at?.("image", accepted.images, comes.length);
         accepted.images++;
         const file = sharedMediaPath(this.o.shared, f.sha, f.ext);
         if (tree.dryRun || fs.existsSync(file)) continue;
@@ -281,6 +305,7 @@ class Taker implements Desk {
         keepBytes(this.o.shared, f.sha, f.ext, bytes);
       }
       const { task, handover } = this.h;
+      this.o.at?.("saving", comes.length, comes.length);
       tree.putMany(made.records, files, { op: "task.accept", targets: [task.id], summary: `${task.id}: result ${plan.result.seq} from ${handover.to} taken in`, ...(replaced.length ? { replaced } : {}) }, undefined, { whole: true });
       if (!tree.dryRun) this.o.commit();
     } catch (e) {
@@ -320,9 +345,38 @@ class Taker implements Desk {
     return [...new Set([...was, ...this.refused])].filter((k) => this.left.has(k) && !yes.has(k));
   }
 
+  /** What of `left` is still to be decided: said neither yes nor no to, and no lead. */
+  private waits(): string[] {
+    const no = new Set(this.refusals(this.before()?.refused));
+    return [...this.left].filter((k) => !no.has(k) && !this.leads.has(k) && !this.answered.has(k));
+  }
+
+  /** What is remembered of this very result, taken in before. */
+  private before(): Result | undefined {
+    return takenResults(this.h.handover).find((x) => x.id === this.w.plan.result.id);
+  }
+
+  /** What the person said, one by one: no words of the result, only what it was about here. */
+  private decided(): ResultDecided[] {
+    const { yes, no, ask, same } = this.d;
+    const about = (x: PlanItem, choice: ResultDecided["choice"]): ResultDecided => {
+      const here = (id: string | undefined): string | undefined => ((now) => (now && !isTheirs(now) ? now : undefined))(id && (this.ids.get(id) ?? id));
+      const [id, like, source] = [here(x.id), here(x.like), here(x.cites?.[0]?.source)];
+      return { key: this.w.later(x, this.ids), choice, type: x.type, ...(id ? { id } : {}), ...(like ? { like } : {}), ...(x.kind ? { kind: x.kind } : {}), ...(x.field ? { field: x.field } : {}), ...(source ? { source } : {}) };
+    };
+    if (this.d.said.unseen) return [];
+    return [
+      ...(this.d.said.take ? [...yes].map((x) => about(x, "take")) : []),
+      ...[...no].map((x) => about(x, x.sort === "possible" ? "other" : "skip")),
+      // (asked by itself, of one's own computer: nobody said so)
+      ...(this.d.said.ask ? [...ask].map((x) => about(x, "later")) : []),
+      ...[...same].map(([id, like]): ResultDecided => ({ key: `same:${like}`, choice: "same", type: "person", id: this.ids.get(id) ?? like, like })),
+    ];
+  }
+
   /** Whether that is another word than the one kept with this very result. */
   private refuses(): boolean {
-    const was = takenResults(this.h.handover).find((x) => x.id === this.w.plan.result.id)?.refused ?? [];
+    const was = this.before()?.refused ?? [];
     return JSON.stringify([...was].sort()) !== JSON.stringify(this.refusals(was).sort());
   }
 
@@ -510,11 +564,17 @@ class Taker implements Desk {
       const joined = [...new Set([...(x?.joined ?? []), ...same])];
       const conflicts = [...new Set([...(x?.conflicts ?? []), ...this.settled])];
       const refused = this.refusals(x?.refused);
-      const { refused: _r, ...was } = x ?? { id: plan.result.id, seq: plan.result.seq, at: this.at, session, ...(head ? { head } : {}) } as Result;
+      const waits = this.waits();
+      const said = this.decided();
+      const decided = [...(x?.decided ?? []).filter((y) => !said.some((z) => z.key === y.key)), ...said];
+      const wrote = this.wrote!;
+      const written = x?.written ? { new: x.written.new + wrote.new, changes: x.written.changes + wrote.changes, conflicts: x.written.conflicts + wrote.conflicts, scans: x.written.scans + wrote.scans } : wrote;
+      const { refused: _r, waits: _w, ...was } = x ?? { id: plan.result.id, seq: plan.result.seq, at: this.at, session, ...(head ? { head } : {}) } as Result;
       return {
         ...was,
         ...(x || plan.result.finished ? {} : { unfinished: wordsHere(plan.result.left ?? "", this.t) }),
         ...(Object.keys(ids).length ? { ids } : {}), ...(joined.length ? { joined } : {}), left: [...new Set([...this.left, ...this.leads])], ...(refused.length ? { refused } : {}), ...(conflicts.length ? { conflicts } : {}),
+        written, ...(waits.length ? { waits } : {}), ...(decided.length ? { decided } : {}),
       };
     };
     const handovers = (t.handovers ?? []).map((x) => {

@@ -95,7 +95,7 @@ export function taskBefore(tree: Tree, task: Task, s: Standing, fp: Footprint, o
     else delete next.answers;
   }
   const undone = (r: Result): Result => {
-    const { left: _l, refused: _r, conflicts: _c, joined: _j, ids, words, ...was } = r;
+    const { left: _l, refused: _r, conflicts: _c, joined: _j, waits: _w, ids, words, ...was } = r;
     // what is retracted is somebody else's still; what stands as before is of here, its words written again here too
     const kept = Object.entries(ids ?? {}).filter(([, id]) => out.has(id));
     const said = (words ?? []).filter((k) => out.has(k.split(":")[0]!));

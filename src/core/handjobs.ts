@@ -30,7 +30,7 @@ export type HandJobPhase = "reading" | "scans" | "saving" | "written";
 /** A job as its strom keeps it. */
 export interface HandJob {
   id: string;
-  kind: "hand" | "return" | "open";
+  kind: "hand" | "return" | "open" | "accept";
   tasks: string[];
   state: HandJobState;
   phase: HandJobPhase;
@@ -47,6 +47,8 @@ export interface HandJob {
   whatOut?: string;
   /** `return`: the number the result gets, chosen before anything is written. */
   result?: string;
+  /** `accept`: what the research remembered of the result before, as a hash: it is taken in once that is another. */
+  was?: string;
   /** `open`: the research of the task, once it is there. */
   research?: { id: string; name: string; already: boolean };
   /** The app's `ask` and what it asked (core/handkept.ts): the same one again finds this job. */
@@ -148,7 +150,7 @@ export function jobSaid(j: HandJob): Record<string, unknown> {
   return {
     id: j.id, kind: j.kind, tasks: j.tasks, state: j.state, phase: j.phase,
     ...(counted ? { done: j.done ?? 0, total: j.total } : {}),
-    ...(j.state === "running" && j.phase === "saving" ? { cancel: false } : {}),
+    ...(j.state === "running" && (j.phase === "saving" || j.kind === "accept") ? { cancel: false } : {}),
     ...(j.state === "done"
       ? {
           ...(j.out ? { file: { name: path.basename(j.out), bytes: j.bytes ?? 0, folder: j.folder, place: j.place, here: !!fs.statSync(j.out, { throwIfNoEntry: false })?.isFile() } } : {}),
@@ -190,7 +192,18 @@ export interface SettleOptions {
   note?: (text: string) => void;
   /** The research of a hand-over opened here (core/taskfound.ts settleFound). */
   opened: (handover: string) => OpenedSaid;
+  /** A result written and not saved in the history yet, saved (core/taskaccept.ts finishAccept); without it such a job waits for the strom that can. */
+  finish?: (tree: Tree, task: string) => void;
 }
+
+/** What is remembered of a result, as a hash. */
+export function resultPrint(tree: Tree, task: string, result: string): string {
+  const all = (tree.get<Task>(task)?.handovers ?? []).flatMap((h) => h.results ?? []).filter((r) => r.id === result);
+  return crypto.createHash("sha256").update(JSON.stringify(all)).digest("hex").slice(0, 16);
+}
+
+/** Whether a result was being taken in by a strom that ended by force. */
+export const cutAccept = (tree: Keyed, nowMs = Date.now()): HandJob | undefined => listJobs(tree).find((j) => j.kind === "accept" && j.state === "running" && !jobRuns(j, nowMs));
 
 /** The jobs whose strom ended before them: done where what they were to write is there, else failed and nothing of them left. */
 export function settleJobs(tree: Tree, o: SettleOptions, nowMs = Date.now()): void {
@@ -211,6 +224,18 @@ export function settleJobs(tree: Tree, o: SettleOptions, nowMs = Date.now()): vo
         saveJob(tree, { ...at, state: "done", phase: "written", ended: nowMs, research: { ...r, already: false } }, nowMs);
         note(`${at.id}: its strom ended as it was done; ${at.tasks.join(", ")} is opened`);
       }
+      continue;
+    }
+    if (at.kind === "accept") {
+      const finish = o.finish;
+      if (!finish) continue;
+      tree.withTreeLock(() => {
+        const [task, result] = [at.tasks[0]!, at.result!];
+        finish(tree, task);
+        if (resultPrint(tree, task, result) === at.was) return ended();
+        saveJob(tree, { ...at, state: "done", phase: "written", ended: nowMs }, nowMs);
+        note(`${at.id}: its strom ended as it was done; the result of ${task} is taken in`);
+      });
       continue;
     }
     const out = at.out;

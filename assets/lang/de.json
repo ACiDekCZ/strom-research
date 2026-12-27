@@ -2519,6 +2519,8 @@
   "ui.task.accept.clip": "Ausschnitt des Eintrags ({scan})",
   "ui.task.accept.clip.changed": "geänderter Ausschnitt",
   "ui.task.accept.nothing": "nichts",
+  "ui.result.task": "neue Aufgabe",
+  "ui.result.other": "weiterer Eintrag",
   "ui.task.accept.field": "weitere Angabe ({field})",
   "ui.task.accept.of.research": "Forschung",
   "ui.task.accept.of.person": "Person",

@@ -2292,6 +2292,8 @@ export const UI = {
   "ui.task.accept.clip": "a clip of the entry ({scan})",
   "ui.task.accept.clip.changed": "the clip changed",
   "ui.task.accept.nothing": "nothing",
+  "ui.result.task": "a new task",
+  "ui.result.other": "another record",
   "ui.task.accept.field": "another detail ({field})",
   "ui.task.accept.of.research": "research",
   "ui.task.accept.of.person": "person",

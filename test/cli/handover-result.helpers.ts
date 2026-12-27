@@ -3,6 +3,8 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { handBackAgain } from "../../src/core/handover.ts";
+import type { Task } from "../../src/core/model.ts";
 import type { World } from "../helpers.ts";
 import { app, type App } from "./handover-app.helpers.ts";
 import { handedWorld, list, of, RESULT } from "./task-accept.helpers.ts";
@@ -55,6 +57,14 @@ export function resultZip(w: World, change?: (p: Parts) => void, whose: "person"
   return fs.readFileSync(changed(path.join(w.home, "came", name), RESULT[whose], change ?? (whose === "own" ? richOwn : rich)));
 }
 
-/** The research that handed the task over, with its bridge and the app paired. */
-export const handedApp = async (whose: "person" | "own" = "person", o: { env?: Record<string, string>; change?: (r: Record<string, Raw>) => void } = {}): Promise<App> =>
-  app({ made: await handedWorld(whose, {}, o.change ?? here), ...(o.env ? { env: o.env } : {}) });
+/** The research that handed the task over, waiting for its result, with its bridge and the app paired. */
+export async function handedApp(whose: "person" | "own" = "person", o: { env?: Record<string, string>; change?: (r: Record<string, Raw>) => void } = {}): Promise<App> {
+  // (taken back and handed over still: the state a task has once handed over)
+  const made = await handedWorld(whose, { back: { at: AT, by: "user" } }, o.change ?? here);
+  const { tree, task } = made;
+  tree.withTreeLock(() => {
+    handBackAgain(tree, task, tree.get<Task>(task)!.handovers![0]!.id);
+    tree.commit("handed over still");
+  });
+  return app({ made, env: { STROM_TEST_HANDOVER_QUICK: "60000", ...o.env } });
+}

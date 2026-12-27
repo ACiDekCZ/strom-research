@@ -33,6 +33,12 @@ export interface Choice {
   take?: "all" | "none" | readonly number[];
   /** The numbers of new people who are the ones of this research they may be. */
   same?: readonly number[];
+  /** The numbers of new people who are somebody else than the ones they are beside: two people, nothing is asked. */
+  other?: readonly number[];
+  /** Of every other such pair it is asked from now on, whoever sent the result (`same`, `other` in the app: not known now). */
+  ask?: true;
+  /** Nobody looked at the plan (the app, a result of the person's own computer): a conflict waits for them, unwritten. */
+  unseen?: true;
 }
 
 export interface Chosen {
@@ -41,6 +47,12 @@ export interface Chosen {
   no: ReadonlySet<PlanItem>;
   /** New people who are ones of this research: their number there → the one here. */
   same: ReadonlyMap<string, string>;
+  /** Pairs that may be one person, a question of the research from now on. */
+  ask: ReadonlySet<PlanItem>;
+  /** Those shown to the person: the conflicts among them are written. */
+  seen: ReadonlySet<PlanItem>;
+  /** What of it the person said: what is taken, and that they do not know now; the rest comes of itself. `unseen`: they said nothing. */
+  said: { take: boolean; ask: boolean; unseen: boolean };
 }
 
 /** What a yes writes; the rest is a conflict whatever is said, or a person (--same). */
@@ -49,7 +61,7 @@ const TICKED: ReadonlySet<PlanSort> = new Set(["change", "gone", "back", "task"]
 const OWN: ReadonlySet<PlanSort> = new Set(["change", "task"]);
 
 /** The numbers read against the plan: one that is none, or of another kind, refuses the whole of it. */
-export function chosen(plan: TaskPlan, { take, same }: Choice): Chosen {
+export function chosen(plan: TaskPlan, { take, same, other, ask, unseen }: Choice): Chosen {
   const refuse = (n: number, text: string, hint: string): never => {
     throw new UsageError(text, { hint, code: "task.accept-number", params: { n: String(n) } });
   };
@@ -72,7 +84,18 @@ export function chosen(plan: TaskPlan, { take, same }: Choice): Chosen {
     if (take === undefined ? plan.audience === "own" && OWN.has(x.sort) : take === "all" || numbers?.has(x)) yes.add(x);
     else if (take !== undefined) no.add(x);
   }
-  return { yes, no, same: pairs };
+  for (const n of other ?? []) {
+    const x = item(n);
+    if (x.sort !== "possible" || same?.includes(n)) refuse(n, `[${n}] is no person who may be here already, or is said to be one of here`, "the numbers of such pairs, each said once");
+    no.add(x);
+  }
+  const pair = (x: PlanItem): boolean => x.sort === "possible" && !no.has(x) && !(same ?? []).includes(x.n);
+  return {
+    yes, no, same: pairs,
+    ask: new Set(plan.audience === "own" || ask ? plan.items.filter(pair) : []),
+    seen: new Set(unseen ? plan.items.filter((x) => x.sort !== "user" && x.sort !== "both") : plan.items),
+    said: { take: take !== undefined, ask: ask === true, unseen: unseen === true },
+  };
 }
 
 // ---------------------------------------------------------------------------------------------- what comes of it
@@ -412,7 +435,7 @@ export function backHere(d: Desk, x: PlanItem): boolean {
   return noteHere(d, x, phrase(lang, x.reason ? "handed.back.why" : "handed.back", { to: d.h.handover.to, what, reason: x.reason ?? "" }));
 }
 
-/** Of one's own computer: whether two people are one is a question of the research, open from now on. */
+/** Of one's own computer, or not known now: whether two people are one is a question of the research, open from now on. */
 export function askSame(d: Desk, a: string, b: string): void {
   const lang = d.tree.lang;
   const [x, y] = [a, b].map((id) => `${recordLabel(d.tree, d.tree.get<Person>(id)!)} (${id})`) as [string, string];

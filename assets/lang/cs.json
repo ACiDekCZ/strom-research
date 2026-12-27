@@ -2519,6 +2519,8 @@
   "ui.task.accept.clip": "výřez zápisu ({scan})",
   "ui.task.accept.clip.changed": "změněný výřez",
   "ui.task.accept.nothing": "nic",
+  "ui.result.task": "nový úkol",
+  "ui.result.other": "další záznam",
   "ui.task.accept.field": "další údaj ({field})",
   "ui.task.accept.of.research": "výzkum",
   "ui.task.accept.of.person": "osoba",

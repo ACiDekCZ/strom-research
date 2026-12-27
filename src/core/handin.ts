@@ -145,7 +145,7 @@ export function putFile(req: http.IncomingMessage, shared: string, sha: string, 
 export const cameAs = (raw: string | undefined, sha: string): string => oneLineName(raw ?? "", 200) || `${sha.slice(0, 8)}.zip`;
 
 const SAID: Record<string, string> = {
-  "taskpack.broken": "handover.broken", "taskpack.bad": "handover.broken", "task.accept-bad": "handover.broken", "task.accept-cut": "handover.broken", "task.accept-pack": "handover.broken",
+  "taskpack.broken": "handover.broken", "taskpack.bad": "handover.broken", "task.accept-bad": "handover.broken", "task.accept-pack": "handover.broken",
   "taskpack.over": "handover.over", "task.accept-over": "handover.over",
   "taskpack.newer": "handover.newer", "task.accept-newer": "handover.newer",
   "taskpack.own": "handover.own", "task.accept-other": "handover.other-research", "task.accept-unknown": "handover.other-research", "task.accept-token": "handover.not-ours",

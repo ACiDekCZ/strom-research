@@ -2519,6 +2519,8 @@
   "ui.task.accept.clip": "wycinek wpisu ({scan})",
   "ui.task.accept.clip.changed": "zmieniony wycinek",
   "ui.task.accept.nothing": "nic",
+  "ui.result.task": "nowe zadanie",
+  "ui.result.other": "inny zapis",
   "ui.task.accept.field": "inna dana ({field})",
   "ui.task.accept.of.research": "badanie",
   "ui.task.accept.of.person": "osoba",
