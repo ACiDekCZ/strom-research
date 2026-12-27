@@ -131,9 +131,12 @@ export interface TaskPlan {
   hash: string;
 }
 
+/** Words the task itself brought; one taken in with an earlier result may have more of them since. */
+export const hasWords = (w: TaskPlan["work"]): boolean => w.result !== undefined || w.notes.length > 0 || w.answers.length > 0;
+
 /** Nothing would be written. */
 export const emptyPlan = (p: TaskPlan): boolean =>
-  !p.fresh.length && !p.facts.length && !p.added.length && !p.items.length && !p.notes.length && !p.texts.length && p.work.result === undefined && !p.work.notes.length && !p.work.answers.length && !p.tasks?.some((t) => !t.told);
+  !p.fresh.length && !p.facts.length && !p.added.length && !p.items.length && !p.notes.length && !p.texts.length && p.work.result === undefined && !p.work.notes.length && !p.work.answers.length && !p.tasks?.some((t) => !t.told || hasWords(t));
 
 // ------------------------------------------------------------------------------------------------- what is the same
 
@@ -662,7 +665,7 @@ export function planWork(tree: Tree, h: HandedOver, m: TaskResultManifest, r: Ta
     // (`n`: the result that first said so) — one that was in none taken in is said whole, whatever its number
     const told = mine.some((x) => x.tasks?.includes(t.id) && x.seq >= n);
     const now = since(t, !!t.handovers?.find((x) => x.id === handover.id)?.back);
-    return { id: t.id, finished, summary, left, ...(now && !told ? { meanwhile: now } : {}), ...(told ? { told: true as const } : {}), ...(told ? { notes: [], answers: [] } : workOf(t)) };
+    return { id: t.id, finished, summary, left, ...(now && !told ? { meanwhile: now } : {}), ...(told ? { told: true as const } : {}), ...(again ? { notes: [], answers: [] } : workOf(t)) };
   });
   const whose: Record<string, string[]> = {};
   for (const [id, of] of Object.entries(m.tasks ? (m.of ?? {}) : {})) {

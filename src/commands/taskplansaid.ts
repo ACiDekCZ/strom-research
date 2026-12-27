@@ -13,7 +13,7 @@ import type { AnyRecord, Citation, Event, RecordType, Source, Task } from "../co
 import { displayName, formatName } from "../core/people.ts";
 import { placeLabel } from "../core/placehistory.ts";
 import { isClip } from "../core/taskdecide.ts";
-import { emptyPlan, tasksOf, type PlanEntry, type PlanItem, type PlanSort, type PlanTask, type TaskPlan } from "../core/taskplan.ts";
+import { emptyPlan, hasWords, tasksOf, type PlanEntry, type PlanItem, type PlanSort, type PlanTask, type TaskPlan } from "../core/taskplan.ts";
 import { isTheirs } from "../core/taskresultin.ts";
 import { typeOfId, type Tree } from "../core/tree.ts";
 
@@ -341,7 +341,7 @@ export class Said {
     const name = (t: PlanTask): string => ((what) => `— ${t.id}${what ? ` ${this.quoted(this.short(what, NAME))}` : ""} —`)(this.tree.get<Task>(t.id)?.what ?? "");
     const shared = this.partOf().body().filter((p) => p.length);
     return [
-      ...tasks.map((t) => [name(t), ...(t.told ? [this.say("told")] : this.ended(t)), ...this.partOf(t).body().flat()]),
+      ...tasks.map((t) => [name(t), ...(t.told ? (hasWords(t) ? [] : [this.say("told")]) : this.ended(t)), ...this.partOf(t).body().flat()]),
       ...(shared.length ? [[`— ${this.say("shared")} —`, ...shared.flat()]] : []),
     ];
   }

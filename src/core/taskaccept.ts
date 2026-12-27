@@ -38,7 +38,7 @@ import type { WentOut } from "./taskbase.ts";
 import { askSame, backHere, changesHere, chosen, conflictsHere, factAgain, fieldWord, heldByCopy, saidWords, within, type Choice, type Chosen, type Desk } from "./taskdecide.ts";
 import { noteFiles } from "./taskfound.ts";
 import { factHere, numbered, recordHere, theirsIn, valueHere, wordsHere, type Taking } from "./tasknumbers.ts";
-import { nowOf, planWork, tasksOf, textKey, workKey, type Path, type PlanEntry, type PlanItem, type PlanTask, type PlanWork, type TaskPlan } from "./taskplan.ts";
+import { hasWords, nowOf, planWork, tasksOf, textKey, workKey, type Path, type PlanEntry, type PlanItem, type PlanTask, type PlanWork, type TaskPlan } from "./taskplan.ts";
 import { RESULT_UNDO_OP } from "./taskchanges.ts";
 import type { TaskResultManifest } from "./taskresult.ts";
 import { isTheirs, type HandedOver, type TakenResult } from "./taskresultin.ts";
@@ -349,7 +349,7 @@ class Taker implements Desk {
   /** The tasks this result says something new of; none (the same again): all it holds. */
   private parts(): readonly PlanTask[] {
     const { tasks = [] } = this.w.plan;
-    const fresh = tasks.filter((t) => !t.told);
+    const fresh = tasks.filter((t) => !t.told || hasWords(t));
     return fresh.length ? fresh : tasks;
   }
 
@@ -549,7 +549,7 @@ class Taker implements Desk {
     }
     let lead = structuredClone(tree.get<Task>(h.task.id)!);
     for (const p of plan.tasks ?? [one]) {
-      if (p.told && !words.has(p.id)) continue;
+      if (p.told && !words.has(p.id) && !hasWords(p)) continue;
       const { task, state } = this.part(p, words.get(p.id) ?? []);
       if (!p.told) this.became.push({ id: p.id, ...(state ? { state } : {}) });
       if (p.id === lead.id) lead = task;

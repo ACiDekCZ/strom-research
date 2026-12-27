@@ -64,12 +64,12 @@ function livingIn(tree: Tree, r: TaskResult): number {
 }
 
 /** What is new since the last result: told from the research as it stood then; undefined where its history lacks it. */
-function sincePrev(tree: Tree, shared: string | undefined, tasks: Asked): Partial<ResultCounts> | undefined {
+function sincePrev(tree: Tree, shared: string | undefined, tasks: Asked): (ResultCounts & { notes: number }) | undefined {
   const head = tree.config.handover?.returned?.head;
   if (!head || !git.hasCommit(tree.root, head)) return undefined;
   try {
-    const { removed: _r, ...counts } = packResult(tree, { ...(shared ? { shared } : {}), since: head, ...tasks }).counts;
-    return counts;
+    const r = packResult(tree, { ...(shared ? { shared } : {}), since: head, ...tasks });
+    return { ...r.counts, notes: r.notes.length };
   } catch {
     return undefined;
   }

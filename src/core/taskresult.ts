@@ -27,7 +27,7 @@ import { idOrder } from "./idorder.ts";
 import { readFileRetrying, removeRetrying, stringifyCanonical } from "./json.ts";
 import { inputPath } from "./media.ts";
 import { recordsFrom } from "./migrate.ts";
-import { RECORD_TYPES, SCHEMA_VERSION, type AnyRecord, type Event, type Input, type Media, type Person, type RecordSet, type RecordType, type Session, type Source, type Task } from "./model.ts";
+import { RECORD_TYPES, SCHEMA_VERSION, TASK_PACK_IDS_FROM, type AnyRecord, type Event, type Input, type Media, type Person, type RecordSet, type RecordType, type Session, type Source, type Task } from "./model.ts";
 import { isScan } from "./pack.ts";
 import { displayName } from "./people.ts";
 import { openSessions } from "./session.ts";
@@ -388,29 +388,34 @@ export function packResult(tree: Tree, o: { shared?: string; said?: ReturnSaid; 
   const records: AnyRecord[] = [];
   const facts: FactSaid[] = [];
   let otherChanged = 0;
+  // (told from the last result itself: what stood then is what it came with)
+  const had = new Set(o.since === undefined ? (h.returned?.had ?? []) : []);
+  // a fact taken back here: said with its reason, never only missing — one an earlier result brought too
+  const factsBack = (id: string, was: AnyRecord | undefined): void => {
+    for (const e of events(raw.get(id)))
+      if (eventOff(e) && (had.has(e.id) || events(was).some((w) => w.id === e.id && !eventOff(w)))) removed.push({ id: e.id, of: id, reason: ownText(e.retracted?.reason ?? "", living, audience) });
+  };
   for (const [id, x] of now) {
     const was = came.records.get(id);
     const is = whole(x, raw.get(id)!);
     if (!was) {
       made.push(id);
       records.push(is);
+      factsBack(id, undefined);
       continue;
     }
     const before = whole(out(own(was)) ?? was, was);
     if (is.type === "person" && before.type === "person" && onlyName.has(id)) is.names = before.names;
     if ((is.type === "media" || is.type === "input") && "file" in before) is.file = before.file;
-    if (gist(is) === gist(before)) continue;
+    factsBack(id, was);
+    // (one an earlier result changed and that is as it came again: the reader of both learns it is so)
+    if (gist(is) === gist(before) && !had.has(id)) continue;
     const sent = h.sent?.[id];
     changed[id] = { base: came.hashes.get(id)!, ...(sent ? { sent } : {}) };
     records.push(is);
     const f = factsOf(before, is);
     facts.push(...f);
     if (!f.length && !handed.has(id)) otherChanged++;
-    // a fact taken back here: said with its reason, never only missing
-    for (const e of events(raw.get(id))) {
-      if (!eventOff(e) || events(was).every((w) => w.id !== e.id || eventOff(w))) continue;
-      removed.push({ id: e.id, of: id, reason: ownText(e.retracted?.reason ?? "", living, audience) });
-    }
   }
   const gone = (id: string): void => {
     const r = raw.get(id) as (AnyRecord & { retracted?: { reason?: string }; mergedInto?: string }) | undefined;
@@ -419,7 +424,7 @@ export function packResult(tree: Tree, o: { shared?: string; said?: ReturnSaid; 
   };
   for (const [id, r] of came.records) if (!STAY.has(r.type) && !now.has(id) && (!goes || (going!.length && goes.has(id)))) gone(id);
   // an earlier result had it, this one does not: the reader of both learns why
-  for (const id of h.returned?.new ?? []) if (!now.has(id)) gone(id);
+  if (o.since === undefined) for (const id of h.returned?.new ?? []) if (!now.has(id)) gone(id);
 
   records.sort(byTypeAndNumber);
   for (const r of records) {
@@ -598,6 +603,8 @@ export function rememberResult(tree: Tree, r: TaskResult, m: TaskResultManifest)
   if (r.same) return;
   const h = r.handover;
   const made = [...new Set([...(h.returned?.new ?? []), ...r.new])].sort(idOrder);
+  // the facts it brought and the records it changed: taken back since, the next one says so
+  const had = [...new Set([...(h.returned?.had ?? []), ...Object.keys(r.changed), ...(JSON.parse(r.records) as AnyRecord[]).flatMap((x) => events(x).map((e) => e.id).filter((id) => Number(id.slice(1)) >= TASK_PACK_IDS_FROM))])].sort(idOrder);
   const head = git.head(tree.root);
   tree.updateConfig(
     (c) => {
@@ -606,7 +613,7 @@ export function rememberResult(tree: Tree, r: TaskResult, m: TaskResultManifest)
         const kept = c.handover!.tasks!.find((x) => x.id === t.id)!;
         if (t.n === r.seq) kept.returned = { seq: r.seq, at: m.created, work: t.work, finished: t.finished, ...(t.left ? { left: t.left } : {}) };
       }
-      c.handover!.returned = { id: m.result.id, seq: r.seq, at: m.created, of: r.of, new: made, work: r.work, finished: r.finished, left: r.left, ...(head ? { head } : {}) };
+      c.handover!.returned = { id: m.result.id, seq: r.seq, at: m.created, of: r.of, new: made, work: r.work, finished: r.finished, left: r.left, ...(had.length ? { had } : {}), ...(head ? { head } : {}) };
     },
     { op: "task.return", summary: `${r.tasks ? r.tasks.map((t) => t.id).join(" ") : h.task}: result ${r.seq}` },
   );
