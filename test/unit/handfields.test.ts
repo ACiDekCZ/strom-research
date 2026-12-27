@@ -324,6 +324,12 @@ test("a fact of the dead: the living at it are named by nobody's name, the rest 
       confirmed: { at: AT, by: "user" }, origin: { by: "import", source: "S0001" },
     },
   ]);
+  // what is written of a living one named by the name alone goes no more than of one linked; of somebody else it does
+  const at = (participants: Event["participants"]) => sent({ ...ORVALD, events: [event("E0010", "BURI", { participants })] }).events[0]!.participants;
+  assert.deepEqual(
+    at([{ name: "Jitka Lhotáková", role: "witness", note: "vnučka, nar. 1958" }, { name: "Lhotáková Jitka, z Prahy", role: "other", note: "tel. 777 123 456" }, { name: "Karel Lhotský", role: "witness", note: "soused" }]),
+    [{ name: "Žijící osoba", role: "witness" }, { name: "Žijící osoba", role: "other" }, { name: "Karel Lhotský", role: "witness", note: "soused" }],
+  );
   assert.equal(out.story!.text, "Dědeček Žijící osoba.");
   assert.equal(out.story!.by, "user");
   assert.deepEqual(sent({ ...COUPLE, events: [event("E0003", "MARR", { ages })] }).events[0]!.ages, { P0001: "70y" });

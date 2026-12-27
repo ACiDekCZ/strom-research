@@ -513,8 +513,9 @@ const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.i
 
 /** An object by the rules of its fields; none: nothing of it goes. */
 function itemOf(v: Obj, table: Table, cx: Reader): Obj | undefined {
-  // an item about a living person: only what says nothing of them
-  const about = cx.other && table.person === "D" && ofLiving(v.person, cx);
+  // an item about a living person, by the number or by the name alone: only what says nothing of them
+  const named = v.person === undefined && typeof v.name === "string" && textOf(v.name, "free", cx) !== plain(v.name, cx);
+  const about = cx.other && table.person === "D" && (named || ofLiving(v.person, cx));
   const out: Obj = {};
   for (const [key, x] of Object.entries(v)) {
     const rule = Object.hasOwn(table, key) ? table[key] : undefined;
