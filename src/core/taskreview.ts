@@ -382,7 +382,8 @@ export function withChange(t: Task, change: ReviewChange, proposal?: ReviewPropo
 
 /**
  * The changes the command noted written into the tasks they touch (one operation each change), in the command's commit.
- * Call inside the tree's lock (autoCommit holds it). Returns how many tasks were marked.
+ * Call inside the tree's lock (autoCommit holds it). Returns how many tasks were written — marked,
+ * a mark taken off, put back in the queue — their files belong to that commit.
  */
 export function applyReviewMarks(tree: Tree): number {
   const list = pending.get(tree);
@@ -390,7 +391,7 @@ export function applyReviewMarks(tree: Tree): number {
   pending.delete(tree);
   if (isArchive(tree) || tree.dryRun) return 0;
   const at = now();
-  let marked = 0;
+  let wrote = 0;
   writing.add(tree);
   try {
     // one change noted twice in one command (a family edited in several steps) marks once
@@ -401,6 +402,7 @@ export function applyReviewMarks(tree: Tree): number {
       done.add(key);
       if (p.kind === "back") {
         const out = unmarked(tree, p, at);
+        wrote += out.length;
         if (out.length)
           tree.putMany(out, [], {
             op: "task.mark",
@@ -428,6 +430,7 @@ export function applyReviewMarks(tree: Tree): number {
           const next = withChange(t, m.change, { do: "restore", why, at });
           if (next) out.push({ ...next, updated: at });
         }
+        wrote += restored.length;
         if (restored.length)
           tree.putMany(restored, [], {
             op: "task.review",
@@ -435,7 +438,7 @@ export function applyReviewMarks(tree: Tree): number {
             summary: `${restored.map((t) => t.id).join(", ")} put back: the agent dropped ${restored.length === 1 ? "it" : "them"} over an earlier decision of ${m.change.ref} — the agent's (undo ${restored.map((t) => t.reviewDone!.undo).join(", ")})`,
           });
         if (!out.length) continue;
-        marked += out.length;
+        wrote += out.length;
         tree.putMany(out, [], {
           op: "task.mark",
           targets: [m.change.ref, ...out.map((t) => t.id)],
@@ -446,7 +449,7 @@ export function applyReviewMarks(tree: Tree): number {
   } finally {
     writing.delete(tree);
   }
-  return marked;
+  return wrote;
 }
 
 /** Forget what this process noted (a write undone before its commit). */
