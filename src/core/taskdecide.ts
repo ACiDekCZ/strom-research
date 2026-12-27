@@ -435,14 +435,14 @@ export function backHere(d: Desk, x: PlanItem): boolean {
   return noteHere(d, x, phrase(lang, x.reason ? "handed.back.why" : "handed.back", { to: d.h.handover.to, what, reason: x.reason ?? "" }));
 }
 
-/** Of one's own computer, or not known now: whether two people are one is a question of the research, open from now on. */
-export function askSame(d: Desk, a: string, b: string): void {
+/** Of one's own computer, or not known now: whether two people are one is a question of the research, open from now on. Its number; none: asked before. */
+export function askSame(d: Desk, a: string, b: string): string | undefined {
   const lang = d.tree.lang;
   const [x, y] = [a, b].map((id) => `${recordLabel(d.tree, d.tree.get<Person>(id)!)} (${id})`) as [string, string];
   const persons = [a, b];
-  if (d.tree.list<Hypothesis>("hypothesis").some((h) => !h.retracted && h.variants.some((v) => v.links?.some((l) => l.kind === "same" && persons.every((p) => l.persons.includes(p)))))) return;
+  if (d.tree.list<Hypothesis>("hypothesis").some((h) => !h.retracted && h.variants.some((v) => v.links?.some((l) => l.kind === "same" && persons.every((p) => l.persons.includes(p)))))) return undefined;
   const cut = (s: string, max: number): string => [...s].slice(0, max).join("");
-  create<Hypothesis>(
+  return create<Hypothesis>(
     d.tree,
     "hypothesis",
     {
@@ -454,5 +454,5 @@ export function askSame(d: Desk, a: string, b: string): void {
     },
     (id) => `+${id} hypothesis: ${a} and ${b} may be one person`,
     persons,
-  );
+  ).id;
 }

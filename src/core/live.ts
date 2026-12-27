@@ -1010,6 +1010,13 @@
 //                          actions [answer] {id: W-N-I…, input, day, at, count, of, samples [{id, name}] (3), what} — in an
 //                          archive too; a later send asks in its place. In the answer to POST /sync and in /status sends
 //                          `missing` {id, count, of} while it waits, one of `applied`, none of them in `conflicts`
+//                          What a result of a task handed over left to the person (spec 201 V3; an app before
+//                          APP_SHOWS_HANDOVER: the first as the hypothesis it is, the second kind "other" with the terminal's
+//                          command), section decide, group handed, in a research waiting for its agent too, never in an
+//                          archive: kind "same" {id: W-H-H…, hypothesis, from {name, kind: person|computer}, task, person
+//                          {id, name, born?}, other {…}} — decided by device/hypothesis/<H…>, never listed as kind
+//                          hypothesis too; kind "result-left" {id: W-R-<result>, result, task, from, items, file? (the SHA-256
+//                          of its file, while it lies there: half a year at most)} — shown by handover/files/<sha>/plan
 //   GET <token>/waiting/W-N-I…/preview  {input, day, count, of, items: [{id, name, backed?: true (a record gives them)}]
 //                          (500 at most), more?}; 404 waiting.none, 503 research.busy (+ Retry-After)
 //   GET <token>/offline/<B-…>   one branch and all its open tasks (those not taken too): {branch, tasks: [{id, text,
@@ -1524,7 +1531,7 @@ import { settleAppEdits } from "./appeditfix.ts";
 import { settleNameStatus } from "./namestatusfix.ts";
 import { AppListener } from "./liveapp.ts";
 import { eventWordsBridge, eventWordsNoBridge, settleEventWords } from "./eventwords.ts";
-import { BETA_RESEARCH_URL, HANDOVER_SINCE, RESEARCH_URL, appAsksMissing, appDecidesClaims, appDecidesHere, appShowsMove, appShowsPictureKind } from "./stromapp.ts";
+import { appShowsHandover, BETA_RESEARCH_URL, HANDOVER_SINCE, RESEARCH_URL, appAsksMissing, appDecidesClaims, appDecidesHere, appShowsMove, appShowsPictureKind } from "./stromapp.ts";
 import { browserState, treeBrowserArchives } from "./browserhelp.ts";
 import { browserFix, hideBrowserFix } from "./browserfix.ts";
 import { opsLogsOf } from "./opslog.ts";
@@ -1566,6 +1573,7 @@ import { IMAGE_MIME, IMAGE_SHA, imageFile, readImage } from "./liveimages.ts";
 import { markServedWithMedia, treeMediaFile } from "./treemedia.ts";
 import { isStatusPart, secs, splitStatus, stampOne, stampPaths, StatusBusy, StatusKeeper, STATUS_PARTS, type ArchivesMade, type LogPeriod, type StatusMade, type StatusPart, type SignSaid, withJobs, withSign } from "./livestatus.ts";
 import { cleanHandIn, HAND_IN } from "./handin.ts";
+import { keepLeft } from "./handleft.ts";
 import { anyJobs, jobsShown } from "./handjobs.ts";
 import { archivesLet, recipientSaid } from "./recipient.ts";
 import { timed } from "./timing.ts";
@@ -4726,6 +4734,8 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
     // app, as the terminal has them — spec 177 N1)
     // …and in a research of several lines how much of it is the lines' work and how much is off them (waitingCounts)
     ...((w) => (w.forEach((x) => typeof x.item.branch === "string" && waitingBranches.add(x.item.branch)), { waiting: w.map((x) => x.item), ...(!archive && severalLines(all) ? { waitingCounts: waitingCounts(w) } : {}) }))(timed("waiting", () => archive ? archiveWaiting(tree, {
+      // what a result taken in left to the person: in a research waiting for its agent too, never in an archive
+      ...(isArchive(tree) || demo ? {} : { handover: appShowsHandover(settings, version) ? ("app" as const) : ("other" as const), shared: settings.shared()?.value }),
       ...(appAsksMissing(settings, version) ? {} : { missing: "other" as const }),
       ...(appDecidesHere(settings, version) ? { conflictsApp: true as const } : {}),
       ...(appDecidesHere(settings, version) && appDecidesClaims(settings, version) ? { claimsApp: true as const } : {}),
@@ -4742,6 +4752,8 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
       // the children a decision offers to move (spec 194 K5.1): kind move for an app that shows it (APP_SHOWS_MOVE), an
       // older one the same offer as other with the terminal's command
       moves: appShowsMove(settings, version) ? ("move" as const) : ("other" as const),
+      // what a result of a task handed over left to the person (spec 201 V3): kinds of their own for an app that shows them
+      ...(demo ? {} : { handover: appShowsHandover(settings, version) ? ("app" as const) : ("other" as const) }),
       // many people a send lacks at once, one question (APP_ASKS_MISSING): alike
       ...(appAsksMissing(settings, version) ? {} : { missing: "other" as const }),
       ...(appDecidesHere(settings, version) ? { conflictsApp: true as const } : {}),
@@ -13626,6 +13638,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
           incomingCleaned = Date.now();
           const shared = new Settings(env, {}).shared()?.value;
           const gone = shared ? cleanIncoming(shared) : 0;
+          if (shared) safe("the files of results", () => keepLeft(readTree(root, env), shared));
           const aside = shared ? cleanHandIn(shared) : 0;
           if (aside) noteLive(root, `${counted(aside, "file")} of a task put aside a day ago and not used removed (${HAND_IN})`);
           if (gone) noteLive(root, `${counted(gone, "upload")} cut short a day ago removed (media/.incoming)`);

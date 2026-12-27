@@ -10,7 +10,7 @@ import path from "node:path";
 import { StromError } from "./errors.ts";
 import { fileSha256 } from "./media.ts";
 import { freeBytes, ORIGINAL_RESERVE } from "./originals.ts";
-import { readJsonIfExists, renameRetrying } from "./json.ts";
+import { readJsonIfExists, renameRetrying, writeJson } from "./json.ts";
 import type { Person, Task } from "./model.ts";
 import { readEntry, readZip } from "./zip.ts";
 import { namedOnly } from "./taskcut.ts";
@@ -42,7 +42,46 @@ export function putAside(shared: string, sha: string): string | undefined {
   return file;
 }
 
-/** What nobody used for a day, and what came only in part: gone. How many. */
+/** What lies beside a file: its name as it came, and till when a research needs it (by its id, core/handleft.ts). */
+interface Beside {
+  name?: unknown;
+  keep?: Record<string, number>;
+}
+const besideOf = (shared: string, sha: string): Beside => {
+  try {
+    const b = readJsonIfExists<Beside>(nameFile(shared, sha));
+    return b && typeof b === "object" ? b : {};
+  } catch {
+    return {};
+  }
+};
+
+/** The files one research needs longer than a day, each till its time; what it needed before and does not now is as any other. */
+export function keepHandIn(shared: string, tree: string, needs: ReadonlyMap<string, number>): void {
+  let names: string[];
+  try {
+    names = fs.readdirSync(path.join(shared, HAND_IN));
+  } catch {
+    return;
+  }
+  for (const n of names) {
+    const sha = n.slice(0, 64);
+    if (n !== `${sha}.zip` || !FILE_SHA.test(sha)) continue;
+    const beside = besideOf(shared, sha);
+    const till = needs.get(sha);
+    if (beside.keep?.[tree] === till) continue;
+    const { [tree]: _was, ...others } = beside.keep ?? {};
+    const keep = till === undefined ? others : { ...others, [tree]: till };
+    const { keep: _k, ...rest } = beside;
+    try {
+      writeJson(nameFile(shared, sha), { ...rest, ...(Object.keys(keep).length ? { keep } : {}) });
+    } catch {
+      // held by another program: the next time (once an hour)
+    }
+  }
+}
+
+/** What nobody used for a day and no research needs, and what came only in part: gone. How many. */
 export function cleanHandIn(shared: string, nowMs = Date.now()): number {
   const dir = path.join(shared, HAND_IN);
   let names: string[];
@@ -57,6 +96,7 @@ export function cleanHandIn(shared: string, nowMs = Date.now()): number {
     try {
       const s = fs.lstatSync(path.join(dir, n));
       if (!s.isFile() || nowMs - s.mtimeMs < KEEP_MS) continue;
+      if (n.endsWith(".zip") && Object.values(besideOf(shared, n.slice(0, 64)).keep ?? {}).some((till) => till > nowMs)) continue;
       fs.rmSync(path.join(dir, n), { force: true });
       if (n.endsWith(".zip")) fs.rmSync(nameFile(shared, n.slice(0, 64)), { force: true });
       gone++;
@@ -192,7 +232,7 @@ export function wholeAside(shared: string, sha: string): string | undefined {
 export function fileSaid(tree: Tree, known: KnownTree[], shared: string, sha: string): Record<string, unknown> {
   const file = wholeAside(shared, sha);
   if (!file) throw fileGone();
-  const name = readJsonIfExists<{ name?: unknown }>(nameFile(shared, sha))?.name;
+  const { name } = besideOf(shared, sha);
   const base = { file: sha, name: cameAs(typeof name === "string" ? name : undefined, sha), bytes: fs.statSync(file).size };
   try {
     return kindOf(file) === TASK_RESULT_KIND ? { ...base, ...resultSaid(tree, known, file) } : { ...base, ...packSaid(known, file) };

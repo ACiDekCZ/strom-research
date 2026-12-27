@@ -778,6 +778,7 @@
   "ui.wait.move.yes": "In die Familie {to} verschieben",
   "ui.wait.move.no": "Lassen, wo es ist",
   "ui.wait.move.gone": "Die Verschiebung wartet nicht mehr.",
+  "ui.waiting.result": "Ergebnis von {task} von {name}: {count, plural, one {# Punkt} other {# Punkte}} noch zu entscheiden",
   "ui.waiting.moved": "{child} aus der Familie {from} in die Familie {to} verschoben nach {id} (Variante {variant})",
   "ui.wait.moved.undo": "Rückgängig: zurück in die Familie {from}",
   "ui.wait.moved.keep": "So lassen",

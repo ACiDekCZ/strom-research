@@ -778,6 +778,7 @@
   "ui.wait.move.yes": "Přesunout do rodiny {to}",
   "ui.wait.move.no": "Nechat, kde je",
   "ui.wait.move.gone": "Přesun už nečeká.",
+  "ui.waiting.result": "Výsledek úkolu {task} od: {name} – {count, plural, one {zbývá rozhodnout # věc} few {zbývá rozhodnout # věci} other {zbývá rozhodnout # věcí}}",
   "ui.waiting.moved": "{child} přesunuto z rodiny {from} do rodiny {to} podle {id} (varianta {variant})",
   "ui.wait.moved.undo": "Vrátit do rodiny {from}",
   "ui.wait.moved.keep": "Ponechat",

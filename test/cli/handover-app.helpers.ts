@@ -51,6 +51,8 @@ export interface App {
   post(path: string, body: unknown): Promise<Got>;
   /** A request sealed by the key of the pairing, its answer opened. */
   sealed(act: string, body: Said): Promise<Got>;
+  /** Another request of the paired app: device/<what>. */
+  device(what: string, body: Said): Promise<Got>;
   envelope(act: string, body: Said): RequestEnvelope;
   /** What a preview says, as `expect` of the hand-over. */
   hand(more?: Said, query?: string): Promise<Said>;
@@ -79,13 +81,15 @@ export async function app(o: { env?: Record<string, string>; change?: (r: Record
 
 async function opened(w: World, desk: string, root: string, { key, id }: { key: Buffer; id: string }): Promise<App> {
   const { url } = (await w.ok(["live", "start", "--json"], { cwd: root })).json as { url: string };
-  const envelope = (act: string, b: Said) => sealRequest(key, id, Date.now(), { m: "POST", p: `device/handover/${act}`, tree: "", b });
+  const sealing = (what: string, b: Said) => sealRequest(key, id, Date.now(), { m: "POST", p: `device/${what}`, tree: "", b });
+  const envelope = (act: string, b: Said) => sealing(`handover/${act}`, b);
   const a: App = {
     w, url, desk, root, envelope,
     get: (p) => ask("GET", `${url}/${p}`),
     post: (p, body) => ask("POST", `${url}/${p}`, JSON.stringify(body)),
-    async sealed(act, body) {
-      const e = envelope(act, body);
+    sealed: (act, body) => a.device(`handover/${act}`, body),
+    async device(what, body) {
+      const e = sealing(what, body);
       const r = await ask("POST", `${url}/device/x`, JSON.stringify(e), { Origin: ORIGIN, "Content-Type": "application/json" });
       if (r.status !== 200) return r;
       const opened = openResponse(key, id, e.n, r.json as never)!;

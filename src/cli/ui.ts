@@ -690,6 +690,7 @@ export const UI = {
   "ui.wait.move.yes": "Move to the family {to}",
   "ui.wait.move.no": "Leave where it is",
   "ui.wait.move.gone": "The move no longer waits.",
+  "ui.waiting.result": "The result of {task} from {name}: {count, plural, one {# thing} other {# things}} left to decide",
   "ui.waiting.moved": "{child} moved from the family {from} to the family {to} by {id} (variant {variant})",
   "ui.wait.moved.undo": "Undo: back to the family {from}",
   "ui.wait.moved.keep": "Leave it so",

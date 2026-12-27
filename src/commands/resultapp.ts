@@ -9,17 +9,15 @@ import { eventName } from "../cli/human.ts";
 import { ui } from "../cli/ui.ts";
 import { standingResult } from "../core/acceptundo.ts";
 import { StromError, UsageError } from "../core/errors.ts";
-import { yearLabel } from "../core/gdate.ts";
 import { fileRefusal } from "../core/handin.ts";
 import { isHanded } from "../core/handover.ts";
 import type { Event, ResultDecided, ResultWritten, Source, Task } from "../core/model.ts";
-import { birthEvent, deathEvent, displayName } from "../core/people.ts";
 import { recordLabel } from "../core/find.ts";
 import { acceptResult, type AcceptOptions } from "../core/taskaccept.ts";
 import { fieldWord, type Choice } from "../core/taskdecide.ts";
+import { keepLeft, oneLine, personSaid } from "../core/handleft.ts";
 import { nowOf } from "../core/taskplan.ts";
 import { applyTaskUndo } from "../core/taskundo.ts";
-import { clipText } from "../core/text.ts";
 import type { KnownTree, Tree } from "../core/tree.ts";
 import { appPlan, isOffered, keySaid, movedError, resultAside } from "./acceptapp.ts";
 
@@ -61,7 +59,7 @@ export function acceptAside(tree: Tree, ask: AcceptAsk, o: AcceptWith): Json {
   let done;
   try {
     done = acceptResult(tree, {
-      manifest, shared: o.shared, commit: o.commit, at: o.at, read: (now) => aside.read(now),
+      manifest, shared: o.shared, sha: ask.file, commit: o.commit, at: o.at, read: (now) => aside.read(now),
       choose(plan, h, r): Choice {
         if (ask.own && h.audience !== "own") throw bad('"own": the task was handed to somebody else, the person decides', "own");
         let choice: Choice = { ask: true, unseen: true };
@@ -93,6 +91,8 @@ export function acceptAside(tree: Tree, ask: AcceptAsk, o: AcceptWith): Json {
     throw fileRefusal(e);
   }
   const task = tree.get<Task>(done.plan.task)!;
+  // its file lies there till the rest is decided
+  keepLeft(tree, o.shared);
   return {
     result: manifest.result.id, written: done.said ?? NOTHING, left: done.waits, tasks: [taskSaid(task)],
     ...(standingResult(task)?.result.id === manifest.result.id ? { undo: true } : {}),
@@ -148,17 +148,7 @@ export function undoResult(tree: Tree, id: string, save: (task: string) => void)
   return said(plan.counts, { backup });
 }
 
-const NAME_MAX = 120;
 const TITLE_MAX = 200;
-const oneLine = (s: string, max: number): string => clipText(s.normalize("NFC").replace(/[\s\p{Cc}]+/gu, " ").trim(), max).text;
-
-export function personSaid(tree: Tree, id: string, years = false): Json | undefined {
-  const p = nowOf(tree, id);
-  if (p?.type !== "person") return undefined;
-  const year = (e: Event | undefined): string | undefined => (e?.date ? yearLabel(e.date) : undefined);
-  const [born, died] = years ? [year(birthEvent(p)), year(deathEvent(p))] : [];
-  return { id: p.id, name: oneLine(displayName(p), NAME_MAX) || "?", ...(born ? { born } : {}), ...(died ? { died } : {}) };
-}
 
 function decisionSaid(tree: Tree, d: ResultDecided): Json {
   const { lang } = tree;

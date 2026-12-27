@@ -61,6 +61,8 @@ export interface AcceptOptions extends Choice {
   plan?: string;
   /** The store of the images and files. */
   shared: string;
+  /** The SHA-256 of its file, given in the Strom app: what is left of it is shown by it again. */
+  sha?: string;
   /** What the person said, read against the plan as it is under the lock (instead of `take`, `same`…); throws where it is another one. */
   choose?(plan: TaskPlan, h: HandedOver, r: TakenResult): Choice;
   /** How many new things the person was shown (`Accepted.said`); else what comes without a word. */
@@ -201,6 +203,8 @@ class Taker implements Desk {
   /** The plan without the tasks said yes to. */
   readonly plain: TaskPlan;
   wrote?: ResultWritten;
+  /** The questions it asked: whether two people are one. */
+  private questions: string[] = [];
   filled = 0;
   facts = 0;
 
@@ -261,7 +265,8 @@ class Taker implements Desk {
         this.answered.add(w.later(x, this.ids));
       }
       for (const x of ask) {
-        askSame(this, at(this.ids.get(x.id) ?? x.id), at(this.ids.get(x.like!) ?? x.like!));
+        const question = askSame(this, at(this.ids.get(x.id) ?? x.id), at(this.ids.get(x.like!) ?? x.like!));
+        if (question) this.questions.push(question);
         this.settle(x);
       }
       wrote = !!fresh.length || !!this.facts || !!this.filled || !!files.length || !!changes || !!back || !!this.settled.length || !!plan.notes.length || this.refuses();
@@ -569,13 +574,14 @@ class Taker implements Desk {
       const said = this.decided();
       const decided = [...(x?.decided ?? []).filter((y) => !said.some((z) => z.key === y.key)), ...said];
       const wrote = this.wrote!;
+      const questions = [...new Set([...(x?.questions ?? []), ...this.questions])];
       const written = x?.written ? { new: x.written.new + wrote.new, changes: x.written.changes + wrote.changes, conflicts: x.written.conflicts + wrote.conflicts, scans: x.written.scans + wrote.scans } : wrote;
       const { refused: _r, waits: _w, ...was } = x ?? { id: plan.result.id, seq: plan.result.seq, at: this.at, session, ...(head ? { head } : {}) } as Result;
       return {
         ...was,
         ...(x || plan.result.finished ? {} : { unfinished: wordsHere(plan.result.left ?? "", this.t) }),
         ...(Object.keys(ids).length ? { ids } : {}), ...(joined.length ? { joined } : {}), left: [...new Set([...this.left, ...this.leads])], ...(refused.length ? { refused } : {}), ...(conflicts.length ? { conflicts } : {}),
-        written, ...(waits.length ? { waits } : {}), ...(decided.length ? { decided } : {}),
+        written, ...(waits.length ? { waits } : {}), ...(decided.length ? { decided } : {}), ...(questions.length ? { questions } : {}), ...(this.o.sha ? { file: this.o.sha } : {}),
       };
     };
     const handovers = (t.handovers ?? []).map((x) => {

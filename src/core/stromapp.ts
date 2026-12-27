@@ -1440,6 +1440,20 @@ export const APP_ASKS_MISSING_BETA: string | undefined = "3.42.0-beta.2";
 export const APP_LEADS_TO_BRANCH: string | undefined = "3.42.0";
 export const APP_LEADS_TO_BRANCH_BETA: string | undefined = "3.42.0-beta.2";
 
+/**
+ * The Strom app shows what a result of a task handed over left to decide (spec 201 V3): What waits, kinds `same`
+ * (whether two people are one, over its hypothesis) and `result-left`. An app before: the hypothesis as any other, the
+ * rest an item "other" with its sentence and the terminal's command. The app 3.42.0; beta and development copies from
+ * APP_SHOWS_HANDOVER_BETA. An app of unknown version: not.
+ */
+export const APP_SHOWS_HANDOVER: string | undefined = "3.42.0";
+export const APP_SHOWS_HANDOVER_BETA: string | undefined = "3.42.0-beta.10";
+
+/** Does the Strom app of this version show what a result left to decide (What waits, kinds same and result-left)? */
+export function appShowsHandover(settings: Settings, version: string | undefined, gate: string | undefined = APP_SHOWS_HANDOVER, beta: string | undefined = APP_SHOWS_HANDOVER_BETA): boolean {
+  return appFrom(settings, version, false, gate, beta);
+}
+
 /** Does the Strom app of this version lead from a task that waits to its branch off the lines? */
 export function appLeadsToBranch(settings: Settings, version: string | undefined, gate: string | undefined = APP_LEADS_TO_BRANCH, beta: string | undefined = APP_LEADS_TO_BRANCH_BETA): boolean {
   return appFrom(settings, version, false, gate, beta);
