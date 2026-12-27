@@ -78,6 +78,8 @@ for (const own of [false, true])
 
     const undone = await x.w.run(["task", "undo", "T0001", "--yes"], tty);
     assert.equal(undone.code, 0, undone.out + undone.err);
+    // a page of the app opened before it would send the undone back as its own: said here
+    assert.match(undone.out, /V aplikaci Strom výzkum znovu načíst, než se v ní něco upraví/);
     const after = records(x.w.cwd);
     for (const [id, text] of before) assert.equal(after.get(id), text, id);
     await saved(2);

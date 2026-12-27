@@ -2645,7 +2645,8 @@ register({
     "Refused as a whole when anything built on its changes since (another session, the person, a send of the Strom app\n" +
     "changed the same records, or names what it added): each such change said, nothing undone.\n" +
     "A task whose result was taken in (strom task accept): that taking in alone, the last one first; what was done on the\n" +
-    "task here before stays, the task is handed over again and the same file can be taken in once more.",
+    "task here before stays, the task is handed over again and the same file can be taken in once more. The user then\n" +
+    "loads the research in the Strom app again before editing there: a page opened earlier would send back what was undone.",
   args: [{ name: "task", description: "the task of the instruction, or the one whose result was taken in (T…)", required: true }],
   options: [{ name: "yes", type: "boolean", description: "undo now (without it: what would be undone, and what holds it)" }],
   examples: ["strom task undo T0012", "strom task undo T0012 --yes"],
@@ -2687,7 +2688,7 @@ register({
     if (result) {
       const lang = w.lang ?? "en";
       return {
-        text: lines(ui(lang, "ui.task.undo.result.done", { task: t.id, seq: result.seq, from: result.from, back: c.back, out: c.out, tasks: c.tasks, head: done.backup.head.slice(0, 8) }), ...takenBackSaid(lang, t.id, done.plan, "handed")),
+        text: lines(ui(lang, "ui.task.undo.result.done", { task: t.id, seq: result.seq, from: result.from, back: c.back, out: c.out, tasks: c.tasks, head: done.backup.head.slice(0, 8) }), ...takenBackSaid(lang, t.id, done.plan, "handed"), ui(lang, "ui.task.undo.result.reload")),
         data: { undone: c, result, notes: done.plan.notes, records: done.plan.records, backup: done.backup },
       };
     }
