@@ -490,7 +490,7 @@ export function browserOnlyRefusal(ctx: Context, c: Connector, a: ArchiveLevel, 
   const agent = detectAgent(ctx.env);
   // what the agent's own browser may do there (none for an agent whose browser strom does not keep)
   const root = ctx.hasTree() ? ctx.tree().root : undefined;
-  const advice = browserAdviceFor(ctx.env, agent, a, undefined, undefined, root);
+  const advice = browserAdviceFor(ctx.env, agent, a, taskHere(ctx), undefined, root);
   // the person's "through the browser" opens it to an agent's browser strom keeps — said to the person running it too
   const browser = browserHelps(a) && (!agent || browserKept(agent, root, ctx.env));
   const allow = `strom allow archive ${a.host} --way browser`;

@@ -202,6 +202,45 @@ test("N1 a book met on the way, outside the task's record sets: media save and a
   }
 });
 
+test("N1 a straight request to an archive only a browser goes to (a fetch, its books' list) knows the session's task: another task's first session hands over, a task's second one waits for the person's browser", unix, async () => {
+  const { w, hits, close } = await world("");
+  try {
+    list(w, [{ host: HOST, level: "restricted", browserOnly: true, name: "Archiv Lhota" }]);
+    await w.ok(["task", "add", "Křest Anny", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T2
+    const start = async (t: string) => (await w.ok(["session", "start", t, "--json"], agent)).json.session.id as string;
+    const close1 = (s: string) => w.ok(["session", "close", "--continue", "--summary", "a", "--next", "b"], blind(s));
+    const refused = async (s: string, args = fetchB1) => {
+      const r = await w.run(args, blind(s));
+      assert.notEqual(r.code, 0);
+      return r.err;
+    };
+    const NEXT = /the task's next session has the browser[^\n]*strom session close --continue/;
+    const AGAIN = /nor had the one before it/;
+    // the first session of each task: handed over, whatever another task's session met before it
+    for (const t of ["T1", "T2"]) {
+      const s = await start(t);
+      for (const args of [fetchB1, ["fetch", "lhota", "5359", "--list"]]) {
+        const err = await refused(s, args);
+        assert.match(err, NEXT, `${t} ${args.join(" ")}`);
+        assert.doesNotMatch(err, AGAIN, `${t} ${args.join(" ")}`);
+      }
+      await close1(s);
+    }
+    // the second one of a task: no browser promised once more, the wait it is told of is taken
+    const s = await start("T1");
+    const err = await refused(s);
+    assert.match(err, AGAIN);
+    assert.match(err, /strom task wait T0001 --browser none/);
+    assert.doesNotMatch(err, /next session has the browser|session close --continue/);
+    await w.ok(["task", "wait", "T1", "--browser", "none"], blind(s));
+    assert.ok(task(w, "T0001").awaitsBrowser);
+    assert.equal(browserNext(w.cwd, "conversation"), undefined, "nothing noted beside the tasks");
+    assert.deepEqual([hits, pending(w)], [[], []]);
+  } finally {
+    await close();
+  }
+});
+
 test("N1 a conversation started without the browser: the user is told once, the next conversation has it", unix, async () => {
   const { w, close } = await world();
   try {
