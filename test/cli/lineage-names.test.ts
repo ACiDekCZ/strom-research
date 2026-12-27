@@ -235,17 +235,17 @@ test("a protected file: no name on somebody living, nor one telling a surname or
   await w.withTree("Lhotákovi");
   await w.ok(["lang", "cs"]);
   await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M", "--born", "1800"]); // P1
-  await w.ok(["person", "add", "Karel /Vrbovský/", "--sex", "M", "--born", "1990"]); // P2, living
+  await w.ok(["person", "add", "Karel /Zkouškovský/", "--sex", "M", "--born", "1990"]); // P2, living
   await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M", "--born", "1830"]); // P3
   await w.ok(["person", "add", "Petr /Lhoták/", "--sex", "M", "--born", "1860"]); // P4
-  await synced(w, asApp(await given(w), { P0001: "Lhotákovi z Lhoty", P0002: "Od lípy", P0003: "Vrbovští a Lhotákovi", P0004: "Potomci Karla Vrbovského" }), "named.ged");
+  await synced(w, asApp(await given(w), { P0001: "Lhotákovi z Lhoty", P0002: "Od lípy", P0003: "Zkouškovští a Lhotákovi", P0004: "Potomci Karla Zkouškovského" }), "named.ged");
   assert.equal(Object.keys(now(w)).length, 4);
   for (const living of ["initials", "hidden", "omit"]) {
     const out = path.join(w.dir, `${living}.ged`);
     await w.ok(["export", "gedcom", "--living", living, "--for", "strom", "--images-for", "none", "--out", out]);
     const t = fs.readFileSync(out, "utf8");
     assert.deepEqual(t.match(/_STROM_LINE_NAME .*/g)?.map((x) => x.trim()), ["_STROM_LINE_NAME Lhotákovi z Lhoty"], living);
-    assert.doesNotMatch(t, /Vrbovsk|Vrbovšt/u, living);
+    assert.doesNotMatch(t, /Zkouškovsk|Zkouškovšt/u, living);
   }
   w.cleanup();
 });
