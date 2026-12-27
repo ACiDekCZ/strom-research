@@ -445,7 +445,9 @@ class Taker implements Desk {
   /** What of `left` is still to be decided: said neither yes nor no to, and no lead. */
   private waits(): string[] {
     const no = new Set(this.refusals(this.before()?.refused));
-    return [...this.left].filter((k) => !no.has(k) && !this.leads.has(k) && !this.answered.has(k));
+    // a new person who waits for whether they are one of here waits for that alone
+    const asked = new Set(this.whole0.items.flatMap((x) => (x.sort === "possible" && (this.held?.items.has(x) || this.d.hold?.has(x.key)) ? [x.id] : [])));
+    return [...this.left].filter((k) => !no.has(k) && !this.leads.has(k) && !this.answered.has(k) && !asked.has(k));
   }
 
   /** What is held back out of the new, by the keys of the next reading. */
@@ -462,13 +464,11 @@ class Taker implements Desk {
   /** Why each thing that waits waits. */
   private heldWhy(): NonNullable<Accepted["held"]> {
     const why = this.heldKeys();
-    // a new person who waits for whether they are one of here waits for that alone
-    const asked = new Set(this.whole0.items.flatMap((x) => (x.sort === "possible" && (this.held!.items.has(x) || this.d.hold!.has(x.key)) ? [x.id] : [])));
     for (const x of this.whole0.items) {
       const is = this.held!.items.get(x) ?? this.d.hold!.get(x.key);
       if (is) why.set(this.w.later(x, this.ids), is);
     }
-    return this.waits().filter((key) => !asked.has(key)).map((key) => ({ key, why: why.get(key) ?? "unreviewed" }));
+    return this.waits().map((key) => ({ key, why: why.get(key) ?? "unreviewed" }));
   }
 
   /** What is remembered of this very result, taken in before. */

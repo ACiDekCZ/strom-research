@@ -56,7 +56,7 @@ test("somebody else's result: decided by the agent, what waits and why, who deci
   assert.ok(what.decisions.some((d: Said) => d.reason === "Zápis úmrtí říká 1911." && d.agentChoice === "take" && d.choice === "take"));
   assert.equal((await ok(a.get("log"))).entries.find((e: Said) => e.accept).accept.by, "agent");
   const left = (status(a.root, a.w.env, "3.42.0") as Said).waiting.find((w: Said) => w.kind === "result-left");
-  assert.deepEqual([left?.task, left?.result, left?.tasks], ["T0001", plan.result.id, undefined]);
+  assert.deepEqual([left?.task, left?.result, left?.tasks, left?.items, what.left], ["T0001", plan.result.id, undefined, r.left.length, r.left.length]);
   // one turn: how it ended is said, nothing starts
   x.started();
   assert.deepEqual(await auto(s).then((g) => [g.status, g.json.state]), [200, "written"]);
