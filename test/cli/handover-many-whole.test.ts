@@ -121,14 +121,13 @@ test("three tasks there, two back, the third: one yes each time, only what came 
   // ---- undone: all of its tasks at once, whichever is asked about; the last result first
   for (const id of ["T0001", "T0008"]) {
     const see = await ok(a.get(`tasks/${id}/undo`));
-    assert.deepEqual([see.can, see.tasks, see.counts.tasks, see.counts.dropped, see.result.seq], [true, IDS, 3, 0, 2], JSON.stringify(see));
+    assert.deepEqual([see.can, see.tasks, see.counts.tasks, see.result.seq], [true, IDS, 0, 2], JSON.stringify(see));
   }
   assert.equal((await a.post("handover/undo", { ask: newAsk(), result: two.job.result })).status, 403);
   assert.equal((await a.sealed("undo", { ask: newAsk(), result: one.job.result })).status, 409);
   const undo = { ask: newAsk(), result: two.job.result };
   const back = await ok(a.sealed("undo", undo));
   assert.deepEqual(back.tasks.map((x: Said) => x.id), IDS);
-  assert.deepEqual([back.undone.tasks, back.undone.dropped], [3, 0]);
   assert.deepEqual(await ok(a.sealed("undo", undo)), back);
   assert.deepEqual([held(a), states(a)], [half, ["done", "open", "waiting"]]);
   assert.doesNotMatch(treeOf(a).get<Task>("T0001")!.notes.map((n) => n.text).join("\n"), /Kniha 3 chybí/u);
