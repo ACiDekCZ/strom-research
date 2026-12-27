@@ -13,7 +13,7 @@ import type { AnyRecord, Person } from "../../src/core/model.ts";
 import type { TaskResultManifest } from "../../src/core/taskresult.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { readEntry, readZip } from "../../src/core/zip.ts";
-import { app, ask, done, HOLD, holding, newAsk, ORIGIN, putAside, recipient, researchOf, type App, type Said } from "./handover-app.helpers.ts";
+import { app, ask, done, HOLD, holding, newAsk, ORIGIN, openedFrom, putAside, recipient, type App, type Said } from "./handover-app.helpers.ts";
 import { AT, event, person, source, type Raw } from "./task-cut.helpers.ts";
 import { FORMAT_1 } from "./task-open.helpers.ts";
 import { found, get, put, scan, type SmallTree } from "./task-small.helpers.ts";
@@ -22,13 +22,7 @@ const opts = { skip: !hasGit, timeout: 240_000 };
 const JITKA = person("Jitka", "Lhotáková", "F", undefined, undefined, { events: [event("E900009", "BIRT", "1990")] });
 const LEFT = "Chybí matrika oddaných 1861–1870.";
 
-/** The small research of a file, opened through the bridge; its own bridge. */
-async function opened(a: App, pack: Buffer): Promise<App> {
-  const job = await a.job((await a.sealed("open", { ask: newAsk(), file: await putAside(a, pack) })).json.job);
-  assert.equal(job.state, "done", JSON.stringify(job));
-  return a.at(researchOf(a, job.research.id));
-}
-const small = (env?: Record<string, string>): Promise<App> => recipient({ ...(env ? { env } : {}) }).then((a) => opened(a, fs.readFileSync(path.join(FORMAT_1, "person.zip"))));
+const small = (env?: Record<string, string>): Promise<App> => recipient({ ...(env ? { env } : {}) }).then((a) => openedFrom(a, fs.readFileSync(path.join(FORMAT_1, "person.zip"))));
 const work = (b: App): SmallTree => ({ shared: path.join(b.w.home, "shared"), tree: () => Tree.open(b.root, b.w.env) });
 const session = (n: number, summary: string, next: string): Record<string, Raw> => ({ [`N90000${n}`]: { task: "T0001", state: "closed", started: AT, ended: AT.replace(/^2/u, String(n + 2)), summary, ...(next ? { next } : {}), by: "main", notes: [] } });
 
@@ -201,7 +195,7 @@ test("the whole way between two computers through their bridges: handed over, op
   const [a, there] = await Promise.all([app(), recipient()]);
   try {
     const handed = await a.job((await a.sealed("hand", await a.hand({ fromName: "Kateřina Lhotáková" }))).json.job);
-    const b = await opened(there, fs.readFileSync(path.join(a.desk, a.files()[0]!)));
+    const b = await openedFrom(there, fs.readFileSync(path.join(a.desk, a.files()[0]!)));
     assert.equal((await preview(b)).to, "Kateřina Lhotáková");
     found(work(b));
     const p = get<Person>(work(b), "P0001");

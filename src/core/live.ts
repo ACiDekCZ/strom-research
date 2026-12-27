@@ -1338,12 +1338,15 @@
 //                          409 seal.foreign | tree.not-downloaded, 423 locked, 503 research.busy, 500 sort.failed. The
 //                          bridge sorts nothing by it (POST /material/sort is the app's dialog, the person's ask). /status
 //                          sort {confirm: ask|no}: not in an archive nor a research waiting for its agent
-//   /status handover      handing tasks over in the app (spec 201; none in an archive, the demo nor a research waiting for
-//                          its agent): {strom: the first one that opens a file, installUrl, decide: {own, other: human|agent},
+//   /status handover      handing tasks over in the app (spec 201; none in an archive nor the demo, nor in a research
+//                          waiting for its agent but that of a task somebody sent): {strom: the first one that opens a file, installUrl, decide: {own, other: human|agent},
 //                          jobs: [the files being made and those that ended less than ten minutes ago, as GET
 //                          handover/jobs/<job>]}, read at each ask; a part of /status of its own. A task handed over in What
 //                          waits: handed {id, to, own?, since, …}; queue[].result {n, from, at, left?}: somebody else's result
 //                          was taken in and the task goes on here
+//                          from (core/recipient.ts; only in the research of a task somebody sent): {name?, since, task {id,
+//                          what}, archives: how many the person let strom go to, started, working, found {sources, facts,
+//                          searches}, returned? {n, at, finished?}, changedSince, left?}
 //   GET <token>/handover/preview?task=T0002&to=person|computer[&with=M0001,…&without=…&drop=<key>,…&seq=7&again=<hand-over>]
 //                          what would go with a task (spec 201 U1, core/handapp.ts; made by a strom of its own): {seq, task,
 //                          for, can, counts, bytes, limitBytes, scans[], missing, texts, marks, about[], fileName, whatOut,
@@ -1552,6 +1555,7 @@ import { markServedWithMedia, treeMediaFile } from "./treemedia.ts";
 import { isStatusPart, secs, splitStatus, stampOne, stampPaths, StatusBusy, StatusKeeper, STATUS_PARTS, type ArchivesMade, type LogPeriod, type StatusMade, type StatusPart, type SignSaid, withJobs, withSign } from "./livestatus.ts";
 import { cleanHandIn, HAND_IN } from "./handin.ts";
 import { anyJobs, jobsShown } from "./handjobs.ts";
+import { archivesLet, recipientSaid } from "./recipient.ts";
 import { timed } from "./timing.ts";
 import { archivesFile } from "./terms.ts";
 import { connectorsDir } from "./connector.ts";
@@ -3799,9 +3803,10 @@ function channelOf(env: Env): { channel?: "beta" } {
   return updateChannel(env) === "beta" ? { channel: "beta" } : {};
 }
 
-/** /status handover: from which strom a file is opened and where it is had; who decides about a result (a person, until told otherwise). */
-function handoverStatus(env: Env): Record<string, unknown> {
-  return { strom: HANDOVER_SINCE, installUrl: updateChannel(env) === "beta" ? BETA_RESEARCH_URL : RESEARCH_URL, decide: { own: "human", other: "human" }, jobs: [] };
+/** /status handover: from which strom a file is opened and where it is had; who decides about a result (a person, until told otherwise); `from`: the task somebody sent, in its own research. */
+function handoverStatus(env: Env, tree: Tree, shared: string | undefined, archives: () => number): Record<string, unknown> {
+  const from = recipientSaid(tree, { archives, ...(shared ? { shared } : {}) });
+  return { strom: HANDOVER_SINCE, installUrl: updateChannel(env) === "beta" ? BETA_RESEARCH_URL : RESEARCH_URL, decide: { own: "human", other: "human" }, jobs: [], ...(from ? { from } : {}) };
 }
 
 /** At most so many tasks of the queue the app is told (the rest counted): what comes next, then what was put aside. */
@@ -4606,7 +4611,7 @@ function treesRootOf(env: Env, settings: Settings = new Settings(env, {})): { tr
  * bridge's own thread, which answers everything else meanwhile).
  */
 /** `asked`: the moment of the state (ms; the ask of /status, default now) — what is said "at" it carries it. */
-export function status(root: string, env: Env, version?: string, seen?: ReadingsSeen, asked: number = Date.now(), beside: { archives?: ArchivesMade } = {}): Record<string, unknown> {
+export function status(root: string, env: Env, version?: string, seen?: ReadingsSeen, asked: number = Date.now(), beside: { archives?: ArchivesMade; let?: number } = {}): Record<string, unknown> {
   // a research a newer strom wrote (a beta's, this strom back on the releases): said, never opened
   const refused = newerTree(root, env);
   if (refused) {
@@ -4816,8 +4821,9 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
     // research waiting for its agent, the sample research
     ...(archive || demo ? {} : { archives: timed("archives", () => archivesNow(tree, env, settings.shared()?.value, ranked, beside)) }),
     // handing tasks over in the app (spec 201): what it needs before anything is asked; the files being made are told at
-    // each ask (withJobs). None in an archive, a research waiting for its agent, the sample research
-    ...(archive || demo ? {} : { handover: handoverStatus(env) }),
+    // each ask (withJobs). None in an archive nor the sample research; one waiting for its agent hands nothing over, but
+    // a task somebody sent is opened and returned there too (`from`: in the research of such a task alone)
+    ...(isArchive(tree) || demo || (archive && !tree.config.handover) ? {} : { handover: timed("handover", () => handoverStatus(env, tree, settings.shared()?.value, () => beside.let ?? archivesLet(archivesView({ env, tree, ranked, person: true, ...((s) => (s ? { shared: s } : {}))(settings.shared()?.value) })))) }),
     inbox: timed("inbox", () => ({ trees: inboxTrees(root, env), material: materialWaiting(tree) })),
     sends: timed("sends", () => recentSends(root, tree)),
     batches: timed("batches", () => batchStatus(tree)),
@@ -5966,9 +5972,9 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       const holder = liveHolder(path.join(root, ".strom", "tree.lock"));
       return writing || adopting || personWriting || heldByOther(holder) ? { holding: holdingKind(holder) } : undefined;
     },
-    closed: () => {
+    closed: (agentless) => {
       const tree = Tree.open(root, env);
-      return isDemo(tree.config) ? "demo" : actsAsArchive(tree) ? stateOf(tree) : undefined;
+      return isDemo(tree.config) ? "demo" : (agentless ? isArchive(tree) : actsAsArchive(tree)) ? stateOf(tree) : undefined;
     },
   });
   const here = hereRoutes({
@@ -13838,8 +13844,9 @@ function loginOf(env: Env): { login?: LoginSeen } {
 }
 
 /** The archives as the app shows them, their sum for /status; GET /archives' answer left beside. */
-function archivesNow(tree: Tree, env: Env, shared: string | undefined, ranked: Ranked[], beside: { archives?: ArchivesMade }): ReturnType<typeof archivesSum> {
+function archivesNow(tree: Tree, env: Env, shared: string | undefined, ranked: Ranked[], beside: { archives?: ArchivesMade; let?: number }): ReturnType<typeof archivesSum> {
   const view = archivesView({ env, tree, ranked, person: true, ...(shared ? { shared } : {}) });
+  beside.let = archivesLet(view);
   beside.archives = archivesMade(view);
   return archivesSum(view);
 }

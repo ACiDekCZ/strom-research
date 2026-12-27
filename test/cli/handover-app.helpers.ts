@@ -144,3 +144,10 @@ export function holding(): { file: string; up: () => void; down: () => void; end
   up();
   return { file, up, down: () => fs.rmSync(file, { force: true }), end: () => fs.rmSync(dir, { recursive: true, force: true }) };
 }
+
+/** The small research of a file, opened through the bridge of `a`; its own bridge. */
+export async function openedFrom(a: App, pack: Buffer): Promise<App> {
+  const job = await a.job((await a.sealed("open", { ask: newAsk(), file: await putAside(a, pack) })).json.job);
+  assert.equal(job.state, "done", JSON.stringify(job));
+  return a.at(researchOf(a, job.research.id));
+}
