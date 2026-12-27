@@ -155,6 +155,9 @@ test("a fact of a task not returned stays with its source, though its person goe
   assert.deepEqual([factsIn(personIn(at("2.zip"), "P0001")), personIn(at("2.zip"), "P0001")!.events[0]!.place], [factsIn(one), came.place]);
 
   // its own task returned: all of it, nothing twice, nothing said to be taken back
+  const { sincePrev, examples } = returnPreview(now(), ["T0004"], undefined) as { sincePrev: Record<string, number>; examples: { id: string }[] };
+  assert.deepEqual([sincePrev.sources, sincePrev.factsAdded, sincePrev.factsChanged, sincePrev.removed], [0, 1, 1, 0], JSON.stringify(sincePrev));
+  assert.deepEqual(examples.map((e) => e.id).sort(), [came.id, weaver].sort());
   await say("T4", "--done", "--out", at("3.zip"));
   const last = personIn(at("3.zip"), "P0001")!;
   assert.deepEqual([last.events.length, new Set(last.events.map((e) => e.id)).size, last.events[0]!.place], [one!.events.length + 1, one!.events.length + 1, "Lhota u mlýna"]);
@@ -171,6 +174,10 @@ test("the source of a lead of a task not returned stays with the lead", opts, as
   await x.there.ok(["task", "return", "--out", at("1.zip")], o);
   assert.deepEqual([manifest(at("1.zip")).new, recordsIn(at("1.zip")).includes(s4)], [[s1], false]);
   assert.equal(factsIn(personIn(at("1.zip"), "P0001")).includes("RESI"), false);
+  // what its result adds: all of its own, though it lay here when the one before was written
+  const p = returnPreview(Tree.open(x.small, x.there.env), ["T0004"], undefined) as { sincePrev: Record<string, number>; examples: { id: string }[] };
+  assert.deepEqual([p.sincePrev.sources, p.sincePrev.factsAdded, p.sincePrev.factsChanged, p.sincePrev.removed], [1, 1, 0, 0], JSON.stringify(p.sincePrev));
+  assert.equal(p.examples[0]!.id, s4);
   await x.there.ok(["task", "return", "T4", "--done", "--out", at("2.zip")], o);
   assert.deepEqual(manifest(at("2.zip")).new.sort(), [s1, s4].sort());
   assert.equal(factsIn(personIn(at("2.zip"), "P0001")).filter((v) => v === "RESI").length, 1);

@@ -36,7 +36,7 @@ import { byTypeAndNumber, notToPassOn, within, type CutFile } from "./taskcut.ts
 import { foundCommit, handoverToken, type FoundHandover } from "./taskfound.ts";
 import { NOBODY } from "./taskopen.ts";
 import { fileThere, mediaName, NEEDS_TASKS, notesOf, sha256, TASK_PACK_LIMITS as MAX, TASK_RESULT_FORMATS, TASK_RESULT_KIND, writeZip } from "./taskpack.ts";
-import { handedWork, isOver, madeHere, partOf } from "./taskwork.ts";
+import { handedWork, isOver, madeHere, partOf, type HandedWork } from "./taskwork.ts";
 import { factIds, VERSION, type Tree } from "./tree.ts";
 import { settledRecord, validateRecord } from "./validate.ts";
 
@@ -206,6 +206,27 @@ function cameWith(tree: Tree, task: string, since?: string): Came {
   return { records: new Map(records.map((r) => [r.id, r])), hashes, schema, notes: new Map(notes.map((f) => [f.slice("notes/".length).normalize("NFC"), eol(got.get(f) ?? "")])) };
 }
 
+/**
+ * The research as it stood at the last result, of several tasks, cut to what that result had: what the tasks not in it
+ * had written lay here already and did not go — it is new in the one they are in. `first`: the records as they came.
+ */
+function lastHad(at: Came, first: ReadonlyMap<string, AnyRecord>, h: NonNullable<Tree["config"]["handover"]>, work: HandedWork): void {
+  const { new: made, had: brought, byFact } = h.returned!;
+  const sent = new Set([...made, ...(brought ?? [])]);
+  const never = new Set(h.tasks!.filter((t) => !t.returned).map((t) => t.id));
+  for (const [id, r] of [...at.records]) {
+    const was = first.get(id);
+    if (!was && !sent.has(id)) at.records.delete(id);
+    // (a result of an older strom did not say which facts it had)
+    else if (byFact && was && !sent.has(id)) at.records.set(id, was);
+    else if (byFact && events(r).length) {
+      const before = new Map(events(was).map((e) => [e.id, e]));
+      const kept = events(r).flatMap((e) => (madeHere(e.id) ? (sent.has(e.id) ? [e] : []) : before.has(e.id) && work.factOnlyOf(id, e.id, never) ? [before.get(e.id)!] : [e]));
+      at.records.set(id, { ...r, events: kept } as AnyRecord);
+    }
+  }
+}
+
 // ----------------------------------------------------------------------------------------------------- what differs
 
 /** Kinds that never go back: the sessions here, and the research the task was put into here. */
@@ -301,6 +322,7 @@ export function packResult(tree: Tree, o: { shared?: string; said?: ReturnSaid; 
   const others = new Set(going ? [...handed].filter((id) => !going.some((g) => g.id === id)) : []);
   const work = going && handedWork(tree);
   const came = cameWith(tree, h.task, o.since);
+  if (o.since !== undefined && work) lastHad(came, cameWith(tree, h.task).records, h, work);
   const audience: Audience = h.for === "own" ? "own" : "other";
   const living: Living = { ...NOBODY, ...(tree.config.id ? { tree: tree.config.id } : {}) };
   const onlyName = new Set([...h.stubs, ...h.hidden]);
