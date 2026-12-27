@@ -10,7 +10,7 @@ import { lines } from "../cli/format.ts";
 import { ui } from "../cli/ui.ts";
 import { EXIT, StromError, UsageError } from "../core/errors.ts";
 import { heldError, openSessions } from "../core/session.ts";
-import { acceptResult } from "../core/taskaccept.ts";
+import { acceptResult, busyWith } from "../core/taskaccept.ts";
 import { wentOut } from "../core/taskbase.ts";
 import type { Choice } from "../core/taskdecide.ts";
 import { emptyPlan, planResult } from "../core/taskplan.ts";
@@ -80,8 +80,8 @@ register({
     if (!writes(opts)) {
       const h = handedOver(tree, m, known);
       // whoever works on it, the person's own session too: what it writes meanwhile would be no part of the plan
-      const busy = openSessions(tree).find((s) => s.task === h.task.id);
-      if (busy) throw heldError(tree, busy, h.task.id, HELD, "task.accept-held");
+      const busy = busyWith(tree, h);
+      if (busy) throw heldError(tree, busy, busy.task!, HELD, "task.accept-held");
       const base = wentOut(tree, h, m);
       const plan = planResult(tree, h, m, file.take(h.audience, base.records), base);
       // at a terminal the same is asked, one after another; a plan asked for (--plan) is only looked at
@@ -113,16 +113,17 @@ register({
     // another plan than the one looked at: what it is now, to be looked at first
     if (done.changed)
       return { text: lines(other(plan.hash), ui(lang, "ui.task.accept.refused"), "", ...planSaid(tree, plan, lang, !!opts.all)), data: { ...rest, plan }, exitCode: EXIT.error };
-    const of = { seq: plan.result.seq, task: plan.task, from: plan.from };
+    const of = { seq: plan.result.seq, task: plan.tasks?.map((t) => t.id).join(", ") ?? plan.task, from: plan.from };
     return {
       text: lines(
-        done.session ? ui(lang, "ui.task.accept.done", of) : ui(lang, "ui.task.accept.none", of),
+        done.session ? ui(lang, plan.tasks ? "ui.task.accept.done.many" : "ui.task.accept.done", of) : ui(lang, plan.tasks ? "ui.task.accept.none.many" : "ui.task.accept.none", of),
         done.session ? ui(lang, "ui.task.accept.wrote", { created: done.created.length, facts: done.facts, filled: done.filled, images: done.images, texts: done.texts.length }) : undefined,
         done.changes || done.conflicts.length || done.noted || done.back || done.asked
           ? ui(lang, "ui.task.accept.decided", { changes: done.changes, conflicts: done.conflicts.length, noted: done.noted, back: done.back, asked: done.asked })
           : undefined,
         done.conflicts.length ? ui(lang, "ui.task.accept.conflicts", { list: done.conflicts.join(" ") }) : undefined,
         done.state ? ui(lang, `ui.task.accept.state.${done.state}`, of) : undefined,
+        ...(done.tasks ?? []).map((t) => (t.state ? ui(lang, `ui.task.accept.state.${t.state}`, { ...of, task: t.id }) : undefined)),
         done.left ? ui(lang, "ui.task.accept.waits", { n: done.left }) : undefined,
       ),
       data: { ...rest, task: plan.task, result: plan.result.seq, hash: plan.hash },

@@ -91,7 +91,7 @@ import { familyCheckLacks, forFamilyCheck } from "../core/housefamily.ts";
 import { closeCoverage, coverageLine } from "../core/coverage.ts";
 import { loadSaves, storeSaves } from "../core/browser.ts";
 import { RETRY_KEPT, RETRY_MAX, retryOf, type RetryCache } from "../core/retry.ts";
-import { assertNotHanded, handedDays, handedLong, handedTo, isHanded } from "../core/handover.ts";
+import { assertNotHanded, dayOf, handedDays, handedFiles, handedGroups, handedLong, handedTo, isHanded } from "../core/handover.ts";
 import { askTrouble, browserMissing, levelAt, troubleOf } from "../core/archivetrouble.ts";
 
 /** A stored time (ISO, UTC) as the clock on the wall shows it here, as the Strom app shows it ("2026-12-07 14:32"). */
@@ -183,8 +183,15 @@ export function waitingLines(tree: Tree, where: { shared?: string; display?: (p:
   const agents = all.length ? savedByAgentNow(tree, all) : new Set<string>();
   const w = all.filter((t) => t.state === "waiting" && !agents.has(t.id) && !isHanded(t));
   // handed over long ago, no result back: said again, one line each (core/handover.ts)
-  const long = all.filter((t) => handedLong(t));
-  const longLines = long.slice(0, max).map((t) => `  ${ui(tree.lang, "ui.wait.handed", { task: t.id, to: handedTo(t)!.to, n: handedDays(t) })}`);
+  const groups = handedGroups(tree);
+  const waits = all.filter((t) => handedLong(t, Date.now(), groups.get(t.handed?.id ?? "")));
+  // of several handed over as one file one line for all that wait
+  const long = [...waits.reduce((m, t) => m.set(t.handed!.id, [...(m.get(t.handed!.id) ?? []), t]), new Map<string, Task[]>()).values()];
+  const longLines = long.slice(0, max).map((of) => {
+    const [t, group] = [of[0]!, groups.get(of[0]!.handed!.id)];
+    const n = handedDays(t, Date.now(), group);
+    return `  ${group ? ui(tree.lang, "ui.wait.handed.many", { tasks: of.map((x) => x.id).join(" "), to: handedTo(t)!.to, n, back: group.returned, all: group.tasks }) : ui(tree.lang, "ui.wait.handed", { task: t.id, to: handedTo(t)!.to, n })}`;
+  });
   // the new versions of stories the user approved: they decide (the lock)
   const stories = storiesToApprove(tree, { houses: true }).map((s) => s.id);
   const storyLine = stories.length ? `  ${ui(tree.lang, "ui.wait.stories", { ids: stories.join(" ") })}` : undefined;
@@ -1195,10 +1202,26 @@ register(
       if (input.opts.review) return reviewListing(ctx, tree);
       // the tasks handed over (core/handover.ts): a listing of its own
       if (input.opts.handed) {
-        const handed = tree.list<Task>("task").flatMap((t) => ((h) => (h ? [{ task: t, ...h }] : []))(handedTo(t)));
+        const files = handedFiles(tree);
+        const groups = handedGroups(tree);
+        const long = (t: Task) => handedLong(t, Date.now(), groups.get(t.handed!.id));
+        const said = files.map((f) => {
+          const t = f.of.find((x) => x.state === "handed")!.task;
+          const late = long(t) ? ` · ${handedDays(t, Date.now(), groups.get(f.handover))} days without a word` : "";
+          if (f.of.length === 1) return `${t.id} → ${f.to} · since ${f.since} · ${handedTo(t)!.results ? `results ${handedTo(t)!.results}` : "no result yet"}${late}`;
+          const last = f.lastResultAt ? ` · last result ${dayOf(f.lastResultAt)}` : "";
+          return lines(
+            `${f.tasks} tasks in one file → ${f.to} · since ${f.since} · returned ${f.returned} of ${f.tasks}${f.back ? ` · taken back ${f.back}` : ""}${last}${late}`,
+            ...f.of.map((x) => `  ${x.task.id} ${x.state === "handed" ? (x.result ? `handed over still (in result ${x.result})` : "handed over") : x.state === "back" ? "taken back" : `returned in result ${x.result} · ${x.task.state}`}`),
+          );
+        });
+        const rows = files.flatMap((f) => f.of.flatMap((x) => (x.state === "handed" ? [{ id: x.task.id, what: x.task.what, ...handedTo(x.task)!, days: handedDays(x.task), handover: f.handover }] : [])));
         return {
-          text: handed.length ? handed.map(({ task: t, to, since, results }) => `${t.id} → ${to} · since ${since} · ${results ? `results ${results}` : "no result yet"}`).join("\n") : "no task is handed over",
-          data: { handed: handed.map(({ task: t, ...h }) => ({ id: t.id, what: t.what, ...h, days: handedDays(t) })) },
+          text: said.length ? said.join("\n") : "no task is handed over",
+          data: {
+            handed: rows,
+            groups: files.filter((f) => f.of.length > 1).map(({ of, ...f }) => ({ ...f, remind: long(of.find((x) => x.state === "handed")!.task), of: of.map(({ task, ...x }) => ({ id: task.id, ...x })) })),
+          },
         };
       }
       if (input.opts.all && input.opts.state !== undefined && input.opts.state !== "all")
@@ -2685,7 +2708,8 @@ function instructionShown(tree: Tree, t: Task, c: TaskChanges): string {
 function takenBackSaid(lang: string, task: string, plan: UndoPlan, handed: "handed" | "willhand"): string[] {
   const { result, notes } = plan;
   return [
-    ...(result?.handed ? [ui(lang, `ui.task.undo.result.${handed}`, { task, from: result.from })] : []),
+    ...(plan.tasks ? [ui(lang, `ui.task.undo.result.tasks`, { tasks: plan.tasks.join(", ") })] : []),
+    ...(result?.handed ? [ui(lang, plan.tasks ? `ui.task.undo.result.${handed}.many` : `ui.task.undo.result.${handed}`, { task, from: result.from })] : []),
     ...(notes?.gone.length ? [ui(lang, "ui.task.undo.result.gone", { files: notes.gone.join(", ") })] : []),
     ...(notes?.kept.length ? [ui(lang, "ui.task.undo.result.kept", { files: notes.kept.join(", ") })] : []),
   ];

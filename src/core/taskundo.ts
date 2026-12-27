@@ -28,7 +28,7 @@ import { displayName } from "./people.ts";
 import { receivedPending } from "./sync.ts";
 import { changeLines } from "./changelog.ts";
 import { phrase } from "./phrases.ts";
-import { factsOf, lastUndone, notesOf, resultSessions, sameWritten, standingResult, taskBefore, undoneResult, type Standing } from "./acceptundo.ts";
+import { factsOf, lastUndone, notesOf, resultSessions, sameWritten, standingOf, standingResult, taskBefore, tasksOfResult, undoneResult, type Standing } from "./acceptundo.ts";
 import { othersSince, taskFootprint, taskSessions, recordOfPath, RESULT_UNDO_OP, UNDO_OP, type Footprint, type LoggedOp } from "./taskchanges.ts";
 
 export { UNDO_OP } from "./taskchanges.ts";
@@ -62,6 +62,8 @@ export interface UndoPlan {
   blocked: UndoBlock[];
   /** The result taken in that is undone (its number, whose it is, whether the task is handed over again); none: the changes of an instruction. */
   result?: { id: string; seq: number; from: string; handed: boolean };
+  /** Of a result of several tasks handed over together those it holds: undone with it, all of them. */
+  tasks?: string[];
   /** Its files in notes/: those that go, those written in since that stay. */
   notes?: { gone: string[]; kept: string[] };
 }
@@ -106,16 +108,17 @@ export function undoRefused(code: UndoCode, message: string, params: Record<stri
 }
 
 /** What an undo works from: the sessions of the last result taken in that stands, else those that worked on the task here. */
-function printOf(tree: Tree, task: Task): { fp: Footprint; taken?: Standing } {
-  const taken = standingResult(task);
-  return { fp: taskFootprint(tree, task, { sessions: taken ? resultSessions(tree, task, taken) : taskSessions(tree, task.id).filter((s) => !s.from) }), ...(taken ? { taken } : {}) };
+function printOf(tree: Tree, task: Task): { fp: Footprint; taken?: Standing; own: Task[] } {
+  const taken = standingOf(tree, task);
+  return { fp: taskFootprint(tree, task, { sessions: taken ? resultSessions(tree, taken) : taskSessions(tree, task.id).filter((s) => !s.from) }), ...(taken ? { taken } : {}), own: taken ? tasksOfResult(tree, taken.lead, taken.result) : [task] };
 }
 
 /** Why the task's changes cannot be undone at all (before looking at what built on them), else undefined. */
-function stateRefusal(tree: Tree, task: Task, fp: Footprint, taken?: Standing): { code: UndoCode; message: string } | undefined {
+function stateRefusal(tree: Tree, task: Task, { fp, taken, own }: ReturnType<typeof printOf>): { code: UndoCode; message: string } | undefined {
   if (!taken && !isInstruction(task)) return { code: "task.undo.done", message: `the result of ${task.id} was undone already (${lastUndone(task)?.slice(0, 10)})` };
   if (!taken && task.undone) return { code: "task.undo.done", message: `the changes of ${task.id} were undone already (${task.undone.at.slice(0, 10)})` };
-  if (task.state === "doing" || (taken ? taskSessions(tree, task.id) : fp.sessions).some((s) => s.state === "open")) return { code: "task.undo.running", message: `${task.id} is at work now: its changes are undone once its session ends` };
+  const busy = own.find((t) => t.state === "doing" || (taken ? taskSessions(tree, t.id) : fp.sessions).some((s) => s.state === "open"));
+  if (busy) return { code: "task.undo.running", message: `${busy.id} is at work now: its changes are undone once its session ends` };
   if (taken ? !fp.ops.length : !fp.ops.some((o) => o.op.files.some((f) => { const r = recordOfPath(f.path); return !!r && r.id !== task.id; })))
     return { code: "task.undo.state", message: `${task.id} changed nothing in the research yet${OPEN.has(task.state) ? " — to stop it: drop it" : ""}` };
   if (git.changes(tree.root, ["data/", TREE_FILE]).length || fp.touched.some((t) => (taken || t.id !== task.id) && !t.known))
@@ -136,15 +139,17 @@ export function planTaskUndo(tree: Tree, task: Task): UndoPlan {
   if (!isInstruction(task) && !standingResult(task) && !lastUndone(task))
     throw undoRefused("task.none", `${task.id} is no task of the person's instruction and no result of it was taken in: only those are undone as a whole`, { task: task.id });
   const head = git.runGit(tree.root, ["rev-parse", "HEAD"]).stdout.trim();
-  const { fp, taken } = printOf(tree, task);
+  const print = printOf(tree, task);
+  const { fp, taken } = print;
+  const own = new Map(print.own.map((t) => [t.id, t]));
   // (undone already: which one was, for the app to say so)
   const of = taken ?? (isInstruction(task) ? undefined : undoneResult(task));
-  const base: UndoPlan = { task: task.id, head, can: false, counts: { back: 0, out: 0, tasks: 0 }, records: [], blocked: [], ...(of ? { result: { id: of.result.id, seq: of.result.seq, from: of.handover.to, handed: false } } : {}) };
-  const stop = stateRefusal(tree, task, fp, taken);
+  const base: UndoPlan = { task: task.id, head, can: false, counts: { back: 0, out: 0, tasks: 0 }, records: [], blocked: [], ...(of ? { result: { id: of.result.id, seq: of.result.seq, from: of.handover.to, handed: false } } : {}), ...(of?.result.tasks ? { tasks: of.result.tasks } : {})};
+  const stop = stateRefusal(tree, task, print);
   if (stop) return { ...base, reasonCode: stop.code };
   // what a later task's undo took back builds on nothing any more: its sessions' writes and the undo itself (spec 173 V5)
   const others = othersSince(tree, fp);
-  const touched = fp.touched.filter((t) => t.id !== task.id);
+  const touched = fp.touched.filter((t) => !own.has(t.id));
   const blocked: UndoBlock[] = [];
   const held = (id: string, what: string, o: LoggedOp): void => {
     const head = fp.savedIn(o.log);
@@ -196,7 +201,7 @@ export function planTaskUndo(tree: Tree, task: Task): UndoPlan {
     for (const o of others)
       for (const f of o.op.files) {
         const r = recordOfPath(f.path);
-        if (!r || r.id === task.id || touchedRels.has(f.path) || seen.has(f.path)) continue;
+        if (!r || own.has(r.id) || touchedRels.has(f.path) || seen.has(f.path)) continue;
         seen.add(f.path);
         let content = "";
         try {
@@ -215,10 +220,11 @@ export function planTaskUndo(tree: Tree, task: Task): UndoPlan {
     if (then !== undefined && then !== tree.config.schema) blocked.push({ id: TREE_FILE, what: phrase(tree.lang, "log.undo.schema"), by: {}, at: "" });
   }
   if (taken) {
-    const was = taskBefore(tree, task, taken, fp, retractedBy(records), task.updated);
-    base.result!.handed = isHanded(was.task) && !isHanded(task);
     base.notes = notesOf(tree, fp);
-    if (was.held) {
+    for (const task of own.values()) {
+      const was = taskBefore(tree, task, taken, fp, retractedBy(records), task.updated);
+      if (isHanded(was.task) && !isHanded(task)) base.result!.handed = true;
+      if (!was.held) continue;
       const rel = fp.touched.find((t) => t.id === task.id)?.rel;
       const later = others.filter((o) => o.op.at > fp.ops[0]!.op.at && o.op.files.some((f) => f.path === rel)).at(-1);
       if (later) held(task.id, written(tree, task.id, later), later);
@@ -239,13 +245,13 @@ export function applyTaskUndo(tree: Tree, task: Task, o: { givenIn?: "app" } = {
   const plan = planTaskUndo(tree, task);
   if (!plan.can) {
     const code = plan.reasonCode ?? "task.undo.blocked";
-    const of = code === "task.undo.blocked" ? undefined : printOf(tree, task);
-    const said = of ? stateRefusal(tree, task, of.fp, of.taken)?.message : undefined;
+    const said = code === "task.undo.blocked" ? undefined : stateRefusal(tree, task, printOf(tree, task))?.message;
     throw undoRefused(code, said ?? `the changes of ${task.id} are not undone: ${plan.blocked.length} change(s) since built on them — ${plan.blocked.slice(0, 3).map((b) => (b.what.includes(`[${b.id}]`) ? b.what : `${b.id} ${b.what}`)).join("; ")}`, { task: task.id, count: String(plan.blocked.length) }, { blocked: plan.blocked });
   }
   const at = now();
-  const { fp, taken } = printOf(tree, task);
-  const from = taken ? `result ${taken.result.seq} of ${task.id} from ${taken.handover.to}` : "";
+  const { fp, taken, own } = printOf(tree, task);
+  const named = plan.tasks?.join(" ") ?? task.id;
+  const from = taken ? `result ${taken.result.seq} of ${named} from ${taken.handover.to}` : "";
   const reason = taken ? `${from} undone by the person` : `the changes of ${task.id} undone by the person`;
   const before = new Map(fp.touched.map((t) => [t.id, t.before]));
   const inputs: AnyRecord[] = [];
@@ -257,9 +263,10 @@ export function applyTaskUndo(tree: Tree, task: Task, o: { givenIn?: "app" } = {
     else inputs.push({ ...(rec as Task), state: "dropped", result: `undone with ${task.id}`, updated: at } as AnyRecord);
   }
   if (!plan.head) throw new StromError("the research has no history to undo from");
-  const targets = [task.id, ...plan.records.map((r) => r.id)];
+  const targets = [...(taken ? own.map((t) => t.id) : [task.id]), ...plan.records.map((r) => r.id)];
   if (taken) {
-    inputs.push(taskBefore(tree, tree.get<Task>(task.id) ?? task, taken, fp, retractedBy(plan.records), at, plan.counts).task);
+    const wrote = new Set(fp.touched.map((t) => t.id));
+    for (const t of own) if (wrote.has(t.id)) inputs.push(taskBefore(tree, t, taken, fp, retractedBy(plan.records), at, plan.counts).task);
     const summary = `${from} undone: ${plan.counts.back} record(s) as they were, ${plan.counts.out} it added retracted, ${plan.counts.tasks} task(s) of it dropped`;
     tree.putMany(inputs, [], { op: RESULT_UNDO_OP, targets, summary, reason }, undefined, { whole: true });
     for (const rel of plan.notes!.gone) tree.removeFile(rel);

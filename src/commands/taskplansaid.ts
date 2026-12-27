@@ -9,11 +9,11 @@ import { eventName, humanDate, humanDayHere, humanPlace, statusName } from "../c
 import { ui, UI, type UIKey } from "../cli/ui.ts";
 import { recordLabel } from "../core/find.ts";
 import { oneLine, quoteInline } from "../core/foreign.ts";
-import type { AnyRecord, Citation, Event, RecordType, Source } from "../core/model.ts";
+import type { AnyRecord, Citation, Event, RecordType, Source, Task } from "../core/model.ts";
 import { displayName, formatName } from "../core/people.ts";
 import { placeLabel } from "../core/placehistory.ts";
 import { isClip } from "../core/taskdecide.ts";
-import { emptyPlan, type PlanEntry, type PlanItem, type PlanSort, type TaskPlan } from "../core/taskplan.ts";
+import { emptyPlan, tasksOf, type PlanEntry, type PlanItem, type PlanSort, type PlanTask, type TaskPlan } from "../core/taskplan.ts";
 import { isTheirs } from "../core/taskresultin.ts";
 import { typeOfId, type Tree } from "../core/tree.ts";
 
@@ -56,7 +56,7 @@ export class Said {
   readonly plan: TaskPlan;
   readonly lang: string;
   readonly all: boolean;
-  protected readonly fresh: Map<string, AnyRecord>;
+  protected fresh: Map<string, AnyRecord>;
 
   constructor(tree: Tree, plan: TaskPlan, lang: string, all: boolean) {
     this.tree = tree;
@@ -280,19 +280,69 @@ export class Said {
       asked - changes ? this.say("head.decide", { n: asked - changes }) : "",
     ].filter(Boolean).join(", ") || this.say(emptyPlan(plan) ? "head.nothing" : "head.words");
     const day = this.day(plan.result.created);
-    return this.say("head", { n: plan.result.seq, task: plan.task, who: oneLine(plan.from), day: day ? ` (${day})` : "", what });
+    return this.say(plan.tasks ? "head.many" : "head", { n: plan.result.seq, task: plan.tasks?.map((t) => t.id).join(", ") ?? plan.task, who: oneLine(plan.from), day: day ? ` (${day})` : "", what });
   }
 
   /** What became of the task, there and here. */
   state(): string[] {
-    const { result: r, task, meanwhile, again, since, items } = this.plan;
+    const { result: r, task, meanwhile, again, since, items, tasks } = this.plan;
+    return [
+      ...(tasks ? [] : this.ended({ ...r, id: task, ...(meanwhile ? { meanwhile } : {}) })),
+      ...(again ? [this.say(items.length ? "again" : "again.nothing", { day: this.day(again.at), n: items.length })] : []),
+      ...(since ? [this.say("since", { n: since.seq, day: this.day(since.at) })] : []),
+    ];
+  }
+
+  /** Whether a task was finished there, in whose words, and what became of it here since. */
+  private ended({ id: task, meanwhile, ...r }: Pick<PlanTask, "id" | "finished" | "summary" | "left" | "meanwhile">): string[] {
     return [
       this.say(r.finished ? "finished" : "unfinished", { task }),
       ...(r.summary.trim() ? [`  ${this.say("summary", { text: quoteInline(truncate(oneLine(r.summary), WIDE)) })}`] : []),
       ...(r.left.trim() ? [`  ${this.say("left", { text: quoteInline(truncate(oneLine(r.left), WIDE)) })}`] : []),
       ...(meanwhile ? [this.say(`meanwhile.${meanwhile}`, { task })] : []),
-      ...(again ? [this.say(items.length ? "again" : "again.nothing", { day: this.day(again.at), n: items.length })] : []),
-      ...(since ? [this.say("since", { n: since.seq, day: this.day(since.at) })] : []),
+    ];
+  }
+
+  /** The part of a plan that is of one of several tasks; none: what they share, once. */
+  private partOf(t?: PlanTask): Said {
+    const { tasks: _t, ...plan } = this.plan;
+    const mine = (x: Parameters<typeof tasksOf>[1]): boolean => ((of) => (t ? of.length === 1 && of[0] === t.id : of.length !== 1))(tasksOf(this.plan, x));
+    const part = new Said(this.tree, {
+      ...plan,
+      fresh: plan.fresh.filter(mine), facts: plan.facts.filter(mine), added: plan.added.filter(mine), items: plan.items.filter(mine), notes: plan.notes.filter(mine), lowered: plan.lowered.filter(mine),
+      known: plan.known.filter((k) => mine({ id: k.is })),
+      work: t ? { notes: t.notes, answers: t.answers, ...(t.result === undefined ? {} : { result: t.result }) } : { notes: [], answers: [] },
+      ...(t ? { texts: [], absent: [], leftOut: [] } : {}),
+    }, this.lang, this.all);
+    part.fresh = this.fresh;
+    return part;
+  }
+
+  /** What there is to say of a plan, or of the part of one task: what comes, the words, what waits. */
+  private body(): string[][] {
+    const { plan } = this;
+    const known = plan.known.map((k) => this.who(k.is));
+    return [
+      this.together(),
+      this.block("added", plan.added.map((x) => `${this.where(x)}: ${this.value(last(x.field), x.to)}${this.cites(x)}${this.status(x)}`)),
+      [
+        ...this.words(),
+        ...this.lowered(),
+        ...(known.length ? [truncate(`${this.say("known", { n: known.length })} (${this.some(known)})`, this.all ? Infinity : WIDE)] : []),
+        ...(plan.absent.length ? [this.say("absent", { n: plan.absent.length })] : []),
+        ...this.block("leftout", plan.leftOut.map((l) => oneLine(l))),
+      ],
+      this.asked(),
+    ];
+  }
+
+  /** Several tasks: each by itself under its number, last what is of more of them. */
+  private byTasks(tasks: readonly PlanTask[]): string[][] {
+    const name = (t: PlanTask): string => ((what) => `— ${t.id}${what ? ` ${this.quoted(this.short(what, NAME))}` : ""} —`)(this.tree.get<Task>(t.id)?.what ?? "");
+    const shared = this.partOf().body().filter((p) => p.length);
+    return [
+      ...tasks.map((t) => [name(t), ...(t.told ? [this.say("told")] : this.ended(t)), ...this.partOf(t).body().flat()]),
+      ...(shared.length ? [[`— ${this.say("shared")} —`, ...shared.flat()]] : []),
     ];
   }
 
@@ -310,20 +360,9 @@ export class Said {
   }
 
   lines(asks = false): string[] {
-    const { plan } = this;
-    const known = plan.known.map((k) => this.who(k.is));
     const parts = [
       [this.head(), ...this.state()],
-      this.together(),
-      this.block("added", plan.added.map((x) => `${this.where(x)}: ${this.value(last(x.field), x.to)}${this.cites(x)}${this.status(x)}`)),
-      [
-        ...this.words(),
-        ...this.lowered(),
-        ...(known.length ? [truncate(`${this.say("known", { n: known.length })} (${this.some(known)})`, this.all ? Infinity : WIDE)] : []),
-        ...(plan.absent.length ? [this.say("absent", { n: plan.absent.length })] : []),
-        ...this.block("leftout", plan.leftOut.map((l) => oneLine(l))),
-      ],
-      this.asked(),
+      ...(this.plan.tasks ? this.byTasks(this.plan.tasks) : this.body()),
       ...(asks ? [] : [this.how()]),
     ].filter((p) => p.length);
     return parts.flatMap((p, i) => (i ? ["", ...p] : p));

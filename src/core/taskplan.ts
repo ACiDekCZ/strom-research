@@ -74,11 +74,35 @@ export interface PlanItem extends PlanEntry {
   before?: true;
 }
 
+/** One of several tasks in a result. */
+export interface PlanTask {
+  id: string;
+  finished: boolean;
+  summary: string;
+  left: string;
+  meanwhile?: "done" | "dropped" | "back";
+  /** Said by an earlier result taken in already: nothing of it is said or written again. */
+  told?: true;
+  result?: string;
+  notes: unknown[];
+  answers: unknown[];
+}
+
+/** Whose of several tasks a part of the plan is — a fact's own, else its record's; empty: of none in particular. */
+export function tasksOf(p: Pick<TaskPlan, "whose">, x: { id: string; fact?: string | { id: string } }): readonly string[] {
+  const fact = typeof x.fact === "string" ? x.fact : x.fact?.id;
+  return (fact ? p.whose?.[fact] : undefined) ?? p.whose?.[x.id] ?? [];
+}
+
 export interface TaskPlan {
   task: string;
   from: string;
   audience: Audience;
   result: { id: string; seq: number; created: string; finished: boolean; summary: string; left: string };
+  /** Of several tasks handed over in one file those the result is of, each with what it brought itself (`work` is empty then). */
+  tasks?: PlanTask[];
+  /** Whose of them a record of the plan is, by the number it has in it; none: of nobody in particular. */
+  whose?: Record<string, string[]>;
   /** What became of the task here meanwhile. */
   meanwhile?: "done" | "dropped" | "back";
   /** This very result was taken in already: only what was left then is here. */
@@ -109,7 +133,7 @@ export interface TaskPlan {
 
 /** Nothing would be written. */
 export const emptyPlan = (p: TaskPlan): boolean =>
-  !p.fresh.length && !p.facts.length && !p.added.length && !p.items.length && !p.notes.length && !p.texts.length && p.work.result === undefined && !p.work.notes.length && !p.work.answers.length;
+  !p.fresh.length && !p.facts.length && !p.added.length && !p.items.length && !p.notes.length && !p.texts.length && p.work.result === undefined && !p.work.notes.length && !p.work.answers.length && !p.tasks?.some((t) => !t.told);
 
 // ------------------------------------------------------------------------------------------------- what is the same
 
@@ -614,22 +638,37 @@ export function planWork(tree: Tree, h: HandedOver, m: TaskResultManifest, r: Ta
   }
 
   // ---- the task itself
-  const work: TaskPlan["work"] = { notes: [], answers: [] };
-  const back = here.get(task.id) as Task | undefined;
-  if (back) {
+  const workOf = (task: Task): TaskPlan["work"] => {
+    const work: TaskPlan["work"] = { notes: [], answers: [] };
+    const back = here.get(task.id) as Task | undefined;
+    if (!back) return work;
     const went = base.records.get(task.id) as Task | undefined;
     const fresher = (list: "notes" | "answers"): unknown[] => ((back[list] ?? []) as unknown[]).filter((x) => ![...((went?.[list] ?? []) as unknown[]), ...((task[list] ?? []) as unknown[])].some((y) => same(x, y)));
     if (back.result && !settled.has(workKey(task.id, "result", back.result)) && !same(back.result, went?.result) && !same(back.result, task.result)) work.result = back.result;
     work.notes = fresher("notes");
     work.answers = fresher("answers").filter((x) => !settled.has(workKey(task.id, "answers", x)));
-  }
+    return work;
+  };
 
   // ---- numbered, what was settled with an earlier result apart
   const open = <T extends { key: string }>(list: T[]): T[] => list.filter((x) => !settled.has(x.key) && (again ? left.has(x.key) : !refused.has(x.key)));
   const SORTS: PlanSort[] = ["change", "both", "user", "gone", "back", "possible", "task"];
   const order = (a: PlanEntry, b: PlanEntry) => idOrder(a.id, b.id) || idOrder(a.fact ?? "", b.fact ?? "") || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
   const asked = open(found.filter((x) => x.sort !== "added")).sort((a, b) => SORTS.indexOf(a.sort as PlanSort) - SORTS.indexOf(b.sort as PlanSort) || order(a, b));
-  const meanwhile = task.state === "done" || task.state === "dropped" ? task.state : handover.back ? "back" : undefined;
+  const since = (task: Task, back: boolean) => (task.state === "done" || task.state === "dropped" ? task.state : back ? "back" as const : undefined);
+  const meanwhile = h.tasks ? undefined : since(task, !!handover.back);
+  const tasks = h.tasks?.map((t): PlanTask => {
+    const { finished, summary, left, n } = m.tasks!.find((x) => x.id === t.id)!;
+    // (`n`: the result that first said so) — one that was in none taken in is said whole, whatever its number
+    const told = mine.some((x) => x.tasks?.includes(t.id) && x.seq >= n);
+    const now = since(t, !!t.handovers?.find((x) => x.id === handover.id)?.back);
+    return { id: t.id, finished, summary, left, ...(now && !told ? { meanwhile: now } : {}), ...(told ? { told: true as const } : {}), ...(told ? { notes: [], answers: [] } : workOf(t)) };
+  });
+  const whose: Record<string, string[]> = {};
+  for (const [id, of] of Object.entries(m.tasks ? (m.of ?? {}) : {})) {
+    const at = all.get(id) ?? id;
+    for (const k of new Set([id, at, nowOf(tree, at)?.id ?? at])) whose[k] = [...new Set([...(whose[k] ?? []), ...of])].sort(idOrder);
+  }
   const paths = new Map<PlanEntry, Path>();
   const keys = new Map<PlanEntry, Later>();
   const placed = <T extends PlanEntry>(x: Found, entry: T): T => {
@@ -639,7 +678,8 @@ export function planWork(tree: Tree, h: HandedOver, m: TaskResultManifest, r: Ta
   };
   const plan: Omit<TaskPlan, "hash"> = {
     task: task.id, from: handover.to, audience,
-    result: { id: m.result.id, seq: m.result.seq, created: m.created, finished: m.result.finished, summary: m.result.summary, left: m.result.left },
+    result: { id: m.result.id, seq: m.result.seq, created: m.created, finished: tasks ? tasks.length === handover.tasks!.length && tasks.every((t) => t.finished) : m.result.finished, summary: tasks ? "" : m.result.summary, left: tasks ? "" : m.result.left },
+    ...(tasks ? { tasks, whose } : {}),
     ...(meanwhile ? { meanwhile } : {}), ...(again ? { again: { at: again.at } } : latest ? { since: { seq: latest.seq, at: latest.at } } : {}),
     fresh: again ? fresh.filter((x) => left.has(x.id)) : fresh,
     facts: open(c.facts).sort((a, b) => idOrder(a.id, b.id) || idOrder(a.fact.id, b.fact.id)),
@@ -647,7 +687,7 @@ export function planWork(tree: Tree, h: HandedOver, m: TaskResultManifest, r: Ta
     added: open(found.filter((x) => x.sort === "added")).map((x) => placed(x, plain(x))).sort(order),
     items: asked.map((x, i) => placed(x, { n: i + 1, sort: x.sort as PlanSort, ...plain(x), ...(x.reason ? { reason: x.reason } : {}), ...(x.into ? { into: x.into } : {}), ...(x.like ? { like: x.like } : {}), ...(left.has(x.key) ? { before: true as const } : {}) })),
     lowered: again ? [] : lowered.filter((x) => (!all.has(x.id) || (joined.has(x.id) && c.facts.some((f) => f.fact.id === x.fact))) && !(x.fact && all.has(x.fact))),
-    notes: open(notes).sort(order), work: again ? { notes: [], answers: [] } : work,
+    notes: open(notes).sort(order), work: again || tasks ? { notes: [], answers: [] } : workOf(task),
     texts: again ? [] : r.notes.filter((n) => !settled.has(textKey(n))).map((n) => ({ name: n.name, sha256: sha256(n.text) })), absent: again ? [] : r.absent, leftOut: r.leftOut,
   };
   return { plan: { ...plan, hash: sha256(stringifyCanonical(plan)).slice(0, 8) }, paths, ids: new Map([...all, ...c.twins]),

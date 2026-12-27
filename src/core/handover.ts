@@ -93,6 +93,34 @@ export function handedGroups(tree: Pick<Tree, "get" | "list">): Map<string, Hand
   return out;
 }
 
+/** One file as the tasks handed over are listed: its tasks that still wait and those that came back. */
+export interface HandedFile extends HandedGroup {
+  handover: string;
+  to: string;
+  since: string;
+  /** Each as it stands: handed over still, brought by a result (the last one's number), taken back. */
+  of: { task: Task; state: "handed" | "returned" | "back"; result?: number }[];
+}
+
+/** The tasks handed over, one entry a file: of one that went alone `of` is that one. A file nobody owes anything of is none. */
+export function handedFiles(tree: Pick<Tree, "get" | "list">): HandedFile[] {
+  const groups = handedGroups(tree);
+  const seen = new Set<string>();
+  return tree.list<Task>("task").flatMap((t) => {
+    const to = handedTo(t);
+    if (!to || seen.has(t.handed!.id)) return [];
+    const id = t.handed!.id;
+    seen.add(id);
+    const h = handoverOf(t);
+    const whole = h && wholeHandover(tree, t, h);
+    const of = (whole?.tasks ?? [{ task: t, handover: h }]).map(({ task, handover }): HandedFile["of"][number] => {
+      const last = takenResults(whole?.handover ?? handover).filter((r) => !r.tasks || r.tasks.includes(task.id)).at(-1);
+      return { task, state: isHanded(task) && task.handed!.id === id ? "handed" : last ? "returned" : "back", ...(last ? { result: last.seq } : {}) };
+    });
+    return [{ handover: id, to: to.to, since: to.since, ...(groups.get(id) ?? { tasks: 1, returned: to.results ? 1 : 0 }), of }];
+  });
+}
+
 /** The day of a moment on this computer's clock: YYYY-MM-DD. */
 export function dayOf(iso: string): string {
   const d = new Date(iso);
@@ -359,10 +387,11 @@ export function snoozeHanded(tree: Tree, id: string, handover: string, nowMs = D
 /** After how many days a task handed over with no result is said again (as a request sent: core/health.ts SENT_OLD_DAYS). */
 export const HANDED_LONG_DAYS = 30;
 
-/** Whole days since a task was handed over, by the calendar of this computer. */
-export function handedDays(t: Task, nowMs = Date.now()): number {
-  const since = handedTo(t)?.since;
-  if (!since) return 0;
+/** Whole days since a task was handed over, by the calendar of this computer; of several handed over as one (`group`) since the last word of any. */
+export function handedDays(t: Task, nowMs = Date.now(), group?: HandedGroup): number {
+  const to = handedTo(t);
+  if (!to) return 0;
+  const since = group?.lastResultAt ? dayOf(group.lastResultAt) : to.since;
   return Math.max(0, Math.round((Date.parse(dayOf(new Date(nowMs).toISOString())) - Date.parse(since)) / 86_400_000));
 }
 

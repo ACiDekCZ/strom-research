@@ -14,7 +14,7 @@ import { idOrder } from "./idorder.ts";
 import { stringifyCanonical } from "./json.ts";
 import { recordsFrom } from "./migrate.ts";
 import { RECORD_TYPES, SCHEMA_VERSION, type AnyRecord, type RecordType, type Task } from "./model.ts";
-import { cutTask, livingOfTree } from "./taskcut.ts";
+import { cutTasks, livingOfTree } from "./taskcut.ts";
 import { linkedWithin, takenRecord } from "./taskopen.ts";
 import { sha256 } from "./taskpack.ts";
 import type { HandedOver } from "./taskresultin.ts";
@@ -95,7 +95,7 @@ export function wentOut(tree: Tree, h: HandedOver, m: Pick<TaskResultManifest, "
   try {
     out = lookAt(tree, handover.head, (then) => {
       const living = livingOfTree(then, new Date(handover.at).getFullYear());
-      const cut = cutTask(then, task.id, { audience, living, went: handover.files ?? [], drop: handover.dropped ?? [] });
+      const cut = cutTasks(then, handover.tasks ?? [task.id], { audience, living, went: handover.files ?? [], drop: handover.dropped ?? [] });
       const exact = sha256(stringifyCanonical(cut.records)) === handover.pack && m.handover.schema === SCHEMA_VERSION;
       const hash = new Map(exact ? [] : cut.records.map((r) => [r.id, sha256(stringifyCanonical(r))]));
       const taken = new Map<string, AnyRecord>();
@@ -106,8 +106,7 @@ export function wentOut(tree: Tree, h: HandedOver, m: Pick<TaskResultManifest, "
       }
       const records = new Map(linkedWithin(taken.values(), taken).map((r) => [r.id, r]));
       // the answers a task already had do not come back
-      const t = records.get(task.id) as Task | undefined;
-      if (t) delete t.answers;
+      for (const id of handover.tasks ?? [task.id]) delete (records.get(id) as Task | undefined)?.answers;
       return {
         records,
         here: new Map([...records.keys()].flatMap((id) => (then.get(id) ? [[id, then.get(id)!] as const] : []))),

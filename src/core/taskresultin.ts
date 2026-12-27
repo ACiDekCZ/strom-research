@@ -8,7 +8,7 @@
 import path from "node:path";
 import { StromError, UsageError } from "./errors.ts";
 import { OFF, type Audience } from "./handfields.ts";
-import { HAND_TASKS_MAX, type Handover } from "./handover.ts";
+import { HAND_TASKS_MAX, wholeHandover, type Handover } from "./handover.ts";
 import { readJsonIfExists } from "./json.ts";
 import { SCHEMA_VERSION, type AnyRecord, type Input, type Media, type Task } from "./model.ts";
 import {
@@ -187,6 +187,8 @@ export interface HandedOver {
   task: Task;
   handover: Handover;
   audience: Audience;
+  /** Of several handed over in one file those this result is of; `task` is then their lead, in it or not. */
+  tasks?: Task[];
 }
 
 const handoverIn = (t: Task | undefined, id: string): Handover | undefined => (t?.type === "task" && Array.isArray(t.handovers) ? t.handovers.find((h) => h.id === id) : undefined);
@@ -196,7 +198,9 @@ const handoverIn = (t: Task | undefined, id: string): Handover | undefined => (t
  * another research on this computer (named), one nobody here knows, one that does not have the word.
  */
 export function handedOver(tree: Tree, m: TaskResultManifest, known: readonly KnownTree[]): HandedOver {
-  const task = [tree.get<Task>(m.task)].concat(tree.list<Task>("task")).find((t) => handoverIn(t, m.handover.id));
+  const of = [tree.get<Task>(m.task)].concat(tree.list<Task>("task")).filter((t) => handoverIn(t, m.handover.id));
+  // of several the one that keeps what is of the whole file
+  const task = of.find((t) => handoverIn(t, m.handover.id)!.lead === undefined) ?? of[0];
   const handover = handoverIn(task, m.handover.id);
   if (!task || !handover) {
     const other = known.find((k) => k.root !== tree.root && handoverIn(readJsonIfExists<Task>(path.join(k.root, "data", "tasks", `${m.task}.json`)), m.handover.id));
@@ -206,7 +210,14 @@ export function handedOver(tree: Tree, m: TaskResultManifest, known: readonly Kn
   }
   if (!handover.token || handover.token !== sha256(m.handover.token) || (handover.pack && handover.pack !== m.handover.pack))
     throw new StromError(`the file does not come from the pack that was handed over (${task.id})`, { hint: "ask for the result again, from who got the task", code: "task.accept-token", params: { task: task.id } });
+  // of several: the ones it is of went with this very file, all of them
+  const whole = handover.tasks ? wholeHandover(tree, task, handover) : undefined;
+  const tasks = m.tasks?.map(({ id }) => whole?.tasks.find((x) => x.task.id === id)?.task);
+  if (!!handover.tasks !== !!tasks || handover.lead !== undefined || (tasks && (m.task !== task.id || !tasks.every((t) => !!t))))
+    throw new StromError("the file is damaged or not one strom made (tasks that did not go with it) — nothing of it was taken", {
+      hint: "ask for the file again, sent as a file as it is", code: "task.accept-bad", params: { what: task.id }, details: { detail: "tasks" },
+    });
   // one that does not say to whom it went (none released wrote it so): by the rules for another person
-  return { task, handover, audience: handover.own ? "own" : "other" };
+  return { task, handover, audience: handover.own ? "own" : "other", ...(tasks ? { tasks: tasks as Task[] } : {}) };
 }
 

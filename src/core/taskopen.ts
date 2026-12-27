@@ -32,8 +32,8 @@ import { factIds } from "./tree.ts";
 import { validateRecord } from "./validate.ts";
 import { BadZip, readEntry, readZip, ZipOver, type ZipEntry } from "./zip.ts";
 
-/** The words of `needs` this strom knows (taskpack.ts: what raises which). */
-const KNOWN_NEEDS: ReadonlySet<string> = new Set([NEEDS_TASKS]);
+/** Whether this strom knows a word of `needs` (taskpack.ts: what raises which). */
+const knownNeed = (word: string): boolean => word === NEEDS_TASKS;
 
 export interface TaskPackFile {
   id: string;
@@ -212,7 +212,7 @@ export function readable(m: Obj, bad: (what: string) => StromError): void {
   if (!whole(m.format) || !whole(m.minFormat) || m.minFormat < 1 || m.minFormat > m.format) throw bad("no version");
   if (m.minFormat > TASK_PACK_FORMAT) throw newerPack(m, `format ${m.format}, readable from ${m.minFormat}`);
   if (!texts(m.needs, () => true)) throw bad("needs");
-  const unknown = m.needs.filter((w) => !KNOWN_NEEDS.has(w));
+  const unknown = m.needs.filter((w) => !knownNeed(w));
   if (unknown.length) throw newerPack(m, `it needs ${unknown.join(", ").slice(0, 100)}`);
   if (!whole(m.schema) || m.schema < 1) throw bad("no schema");
   if (m.schema > SCHEMA_VERSION) throw newerPack(m, `records of schema ${m.schema}, this strom knows ${SCHEMA_VERSION}`);

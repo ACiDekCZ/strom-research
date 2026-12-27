@@ -10,7 +10,7 @@ import path from "node:path";
 import * as git from "./git.ts";
 import type { Session, Task } from "./model.ts";
 import { RECORD_TYPES } from "./model.ts";
-import { takenResults, type Handover } from "./handover.ts";
+import { broughtResults, takenResults, wholeHandover, type Handover } from "./handover.ts";
 import { idOrder } from "./idorder.ts";
 import { entryAt, inNotes } from "./taskaccept.ts";
 import type { Footprint } from "./taskchanges.ts";
@@ -28,10 +28,25 @@ export interface Standing {
   result: Result;
 }
 
-/** The result taken in last that stands (never undone); undefined: none does. */
+/**
+ * The result an undo of the task is of, with the task that keeps what is of the whole file: of several handed over as
+ * one the last one of them all, whichever of them it brought (each brings what came before it too).
+ */
+export function standingOf(tree: Pick<Tree, "get">, task: Task): (Standing & { lead: Task }) | undefined {
+  const own = standingResult(task);
+  const whole = own && wholeHandover(tree, task, own.handover);
+  const result = whole && takenResults(whole.handover).sort((a, b) => a.at.localeCompare(b.at) || a.seq - b.seq).at(-1);
+  return whole && result ? { lead: whole.lead, handover: whole.handover, result } : own && { lead: task, ...own };
+}
+
+/** The tasks a result is of, as its lead says: those it holds, the lead itself for what is kept with it. */
+export const tasksOfResult = (tree: Pick<Tree, "get">, lead: Task, r: Result): Task[] =>
+  [...new Set([lead.id, ...(r.tasks ?? [])])].flatMap((id) => (id === lead.id ? lead : (tree.get<Task>(id) ?? [])));
+
+/** The result taken in last that stands (never undone) and brought the task; undefined: none does. */
 export function standingResult(task: Task): Standing | undefined {
   return (task.handovers ?? [])
-    .flatMap((handover) => takenResults(handover).map((result) => ({ handover, result })))
+    .flatMap((handover) => broughtResults(task, handover).map((result) => ({ handover, result })))
     .sort((a, b) => a.result.at.localeCompare(b.result.at) || a.result.seq - b.result.seq)
     .at(-1);
 }
@@ -39,7 +54,7 @@ export function standingResult(task: Task): Standing | undefined {
 /** The result of the task undone last; undefined: none was. */
 export const undoneResult = (task: Task): Standing | undefined =>
   (task.handovers ?? [])
-    .flatMap((handover) => (handover.results ?? []).filter((r) => r.undone).map((result) => ({ handover, result })))
+    .flatMap((handover) => (handover.results ?? []).filter((r) => r.undone && (!r.tasks || r.tasks.includes(task.id))).map((result) => ({ handover, result })))
     .sort((a, b) => a.result.undone!.at.localeCompare(b.result.undone!.at) || a.result.seq - b.result.seq)
     .at(-1);
 
@@ -47,10 +62,10 @@ export const undoneResult = (task: Task): Standing | undefined =>
 export const lastUndone = (task: Task): string | undefined => undoneResult(task)?.result.undone!.at;
 
 /** The sessions that took it in: one file may be taken in at several goes; those of the same file undone before are not among them. */
-export function resultSessions(tree: Tree, task: Task, s: Standing): Session[] {
+export function resultSessions(tree: Tree, s: Standing): Session[] {
   return tree
     .list<Session>("session")
-    .filter((x) => x.task === task.id && x.from?.handover === s.handover.id && x.from.seq === s.result.seq && (!s.result.session || idOrder(x.id, s.result.session) >= 0))
+    .filter((x) => x.from?.handover === s.handover.id && x.from.seq === s.result.seq && (!s.result.session || idOrder(x.id, s.result.session) >= 0))
     .sort((a, b) => idOrder(a.id, b.id));
 }
 
@@ -101,11 +116,11 @@ export function taskBefore(tree: Tree, task: Task, s: Standing, fp: Footprint, o
     else delete next.answers;
   }
   const undone = (r: Result): Result => {
-    const { left: _l, refused: _r, conflicts: _c, joined: _j, waits: _w, questions: _q, ids, words, ...was } = r;
+    const { left: _l, refused: _r, conflicts: _c, joined: _j, waits: _w, questions: _q, of: _o, ids, words, ...was } = r;
     // what is retracted is somebody else's still; what stands as before is of here, its words written again here too
     const kept = Object.entries(ids ?? {}).filter(([, id]) => out.has(id));
     const said = (words ?? []).filter((k) => out.has(k.split(":")[0]!));
-    return { ...was, ...(kept.length ? { ids: Object.fromEntries(kept) } : {}), ...(said.length ? { words: said } : {}), undone: { at, by: tree.actor, ...counts } };
+    return { ...was, ...(kept.length ? { ids: Object.fromEntries(kept) } : {}), ...(said.length ? { words: said } : {}), undone: { at, by: tree.actor, ...(r.tasks || !s.result.tasks ? counts : {}) } };
   };
   next.handovers = task.handovers!.map((h) => (h.id === s.handover.id ? { ...h, results: h.results!.map((r) => (r.id === s.result.id && !r.undone ? undone(r) : r)) } : h));
   next.updated = at;

@@ -34,3 +34,14 @@ export async function two(t: TestContext, own = false, change?: (r: Record<strin
   const small = path.join(trees, fs.readdirSync(trees).find((n) => (ids[0]!.startsWith("G") ? /^T\d+ /u.test(n) : n.startsWith(`${ids[0]!} `)))!);
   return { w, there, small, tree: () => Tree.open(w.cwd, w.env) };
 }
+
+/** A session over a task there: a source found, a fact of a person from it, and how it ended. */
+export async function worked(x: Two, task: string, title: string, end: string[], also: string[][] = []): Promise<string> {
+  const o = { cwd: x.small };
+  await x.there.ok(["session", "start", task], o);
+  const open = Tree.open(x.small, x.there.env).list("session").at(-1)!.id;
+  const s = (await x.there.ok(["source", "add", title, "--kind", "web", "--url", `https://example.org/${encodeURIComponent(title)}`, "--json"], o)).json;
+  for (const line of also) await x.there.ok(line.map((a) => a.replace("$S", s.id ?? s.source?.id)), o);
+  await x.there.ok(["session", "close", open, ...end], o);
+  return s.id ?? s.source?.id;
+}

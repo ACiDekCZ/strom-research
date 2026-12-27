@@ -22,7 +22,7 @@ import { checkStatus } from "./evidence.ts";
 import * as git from "./git.ts";
 import { keptItem } from "./guard.ts";
 import { saidAnew } from "./handedfrom.ts";
-import { BEFORE_FIELDS, isHanded, takenResults } from "./handover.ts";
+import { BEFORE_FIELDS, broughtResults, isHanded, takenResults } from "./handover.ts";
 import { sharedMediaPath } from "./media.ts";
 import type { AnyRecord, Citation, Event, Family, Name, Note, Person, PersonAnswer, RecordType, ResultDecided, ResultWritten, Session, Status, Task } from "./model.ts";
 import { ownerOf, type FactPart, type NamePart } from "./origin.ts";
@@ -38,7 +38,7 @@ import type { WentOut } from "./taskbase.ts";
 import { askSame, backHere, changesHere, chosen, conflictsHere, factAgain, fieldWord, heldByCopy, saidWords, within, type Choice, type Chosen, type Desk } from "./taskdecide.ts";
 import { noteFiles } from "./taskfound.ts";
 import { factHere, numbered, recordHere, theirsIn, valueHere, wordsHere, type Taking } from "./tasknumbers.ts";
-import { nowOf, planWork, textKey, workKey, type Path, type PlanEntry, type PlanItem, type PlanWork, type TaskPlan } from "./taskplan.ts";
+import { nowOf, planWork, tasksOf, textKey, workKey, type Path, type PlanEntry, type PlanItem, type PlanTask, type PlanWork, type TaskPlan } from "./taskplan.ts";
 import { RESULT_UNDO_OP } from "./taskchanges.ts";
 import type { TaskResultManifest } from "./taskresult.ts";
 import { isTheirs, type HandedOver, type TakenResult } from "./taskresultin.ts";
@@ -98,6 +98,8 @@ export interface Accepted {
   images: number;
   /** What became of the task. */
   state?: "done" | "back";
+  /** Of several what became of each it wrote of (none: its state is as it was). */
+  tasks?: { id: string; state?: "done" | "back" }[];
   /** What waits for the person's word, shown by the same file again: how many. */
   left: number;
   /** The same as the person counts it, by the plan they saw. */
@@ -106,13 +108,16 @@ export interface Accepted {
   waits: number;
 }
 
+/** Whoever is at work now on a task the result is of. */
+export const busyWith = (tree: Tree, h: HandedOver): Session | undefined => ((ids) => openSessions(tree).find((s) => !!s.task && ids.has(s.task)))(new Set((h.tasks ?? [h.task]).map((t) => t.id)));
+
 /** Take a result in. Under the tree's lock from the first read to the commit. */
 export function acceptResult(tree: Tree, o: AcceptOptions): Accepted {
   return tree.withTreeLock(() => {
     const { h, r, base } = o.read(tree);
     // whoever works on it, the person's own session too: what it writes meanwhile would be no part of the plan
-    const busy = openSessions(tree).find((s) => s.task === h.task.id);
-    if (busy) throw heldError(tree, busy, h.task.id, "the result can wait: the same command again once the session has ended", "task.accept-held");
+    const busy = busyWith(tree, h);
+    if (busy) throw heldError(tree, busy, busy.task!, "the result can wait: the same command again once the session has ended", "task.accept-held");
     if (!tree.dryRun) finishAccept(tree, h.task.id, o.commit);
     const w = planWork(tree, h, o.manifest, r, base);
     if (o.plan !== undefined && o.plan !== w.plan.hash)
@@ -206,6 +211,10 @@ class Taker implements Desk {
   wrote?: ResultWritten;
   /** The questions it asked: whether two people are one. */
   private questions: string[] = [];
+  /** What strom said of whose something is: no words of the result. */
+  private readonly proposals = new Set<string>();
+  /** What became of each task it wrote of. */
+  private readonly became: { id: string; state?: "done" | "back" }[] = [];
   filled = 0;
   facts = 0;
 
@@ -285,7 +294,7 @@ class Taker implements Desk {
     const accepted: Accepted = {
       plan, created: plan.fresh.map((r) => this.ids.get(r.id)!), facts: this.facts, filled: this.filled, changes, conflicts, noted, back, asked: ask.length, texts: files.map((f) => f.rel), images: 0, left: this.left.size, waits: this.waits().length,
       ...(this.wrote ? { said: this.wrote } : {}),
-      ...(state ? { state } : {}),
+      ...(state ? { state } : {}), ...(plan.tasks ? { tasks: this.became } : {}),
     };
     // the same result again and nothing of it to write
     if (!made.records.length) {
@@ -313,7 +322,7 @@ class Taker implements Desk {
       }
       const { task, handover } = this.h;
       this.o.at?.("saving", comes.length, comes.length);
-      tree.putMany(made.records, files, { op: "task.accept", targets: [task.id], summary: `${task.id}: result ${plan.result.seq} from ${handover.to} taken in`, ...(replaced.length ? { replaced } : {}) }, undefined, { whole: true });
+      tree.putMany(made.records, files, { op: "task.accept", targets: [...new Set([task.id, ...this.became.map((t) => t.id)])], summary: `${plan.tasks ? this.parts().map((t) => t.id).join(" ") : task.id}: result ${plan.result.seq} from ${handover.to} taken in`, ...(replaced.length ? { replaced } : {}) }, undefined, { whole: true });
       if (!tree.dryRun) this.o.commit();
     } catch (e) {
       // nothing names them
@@ -335,6 +344,20 @@ class Taker implements Desk {
   /** Not written: offered again with the same file. */
   later(x: PlanEntry): void {
     this.left.add(this.w.later(x, this.ids));
+  }
+
+  /** The tasks this result says something new of; none (the same again): all it holds. */
+  private parts(): readonly PlanTask[] {
+    const { tasks = [] } = this.w.plan;
+    const fresh = tasks.filter((t) => !t.told);
+    return fresh.length ? fresh : tasks;
+  }
+
+  of(x: PlanEntry): string {
+    const all = this.w.plan.tasks ? ((own) => (own.length ? own : this.parts().map((t) => t.id)))(tasksOf(this.w.plan, x)) : [this.h.task.id];
+    const said = all.slice(0, 3).join(", ") + (all.length > 3 ? ` +${all.length - 3}` : "");
+    this.proposals.add(phrase(this.tree.lang, "handed.proposal", { n: this.w.plan.result.seq, task: said }));
+    return said;
   }
 
   over(x: PlanEntry): void {
@@ -512,14 +535,46 @@ class Taker implements Desk {
 
   // ------------------------------------------------------------------------------------------------- the task itself
 
-  /** The task with what it brought, what became of it, and what a later result is read against. */
+  /** The tasks with what each brought, what became of it, and what a later result is read against (kept once, by the lead of several). */
   private task(session: string, head: string | undefined): Accepted["state"] {
     const { tree, h, w } = this;
     const { plan } = w;
-    let t = structuredClone(tree.get<Task>(h.task.id)!);
+    const one: PlanTask = { id: h.task.id, finished: plan.result.finished, summary: plan.result.summary, left: plan.result.left, ...(plan.meanwhile ? { meanwhile: plan.meanwhile } : {}), ...plan.work };
+    // words that would be no value stand at the task they came with, else at the first one said anything of
+    const home = (x: PlanEntry): string => tasksOf(plan, x).find((id) => plan.tasks!.some((t) => t.id === id)) ?? this.parts()[0]!.id;
+    const words = new Map<string, TaskPlan["notes"][number][]>();
+    for (const x of plan.notes) {
+      const at = plan.tasks ? home(x) : h.task.id;
+      words.set(at, [...(words.get(at) ?? []), x]);
+    }
+    let lead = structuredClone(tree.get<Task>(h.task.id)!);
+    for (const p of plan.tasks ?? [one]) {
+      if (p.told && !words.has(p.id)) continue;
+      const { task, state } = this.part(p, words.get(p.id) ?? []);
+      if (!p.told) this.became.push({ id: p.id, ...(state ? { state } : {}) });
+      if (p.id === lead.id) lead = task;
+      else this.put(p.told ? task : this.lightly(task, { id: plan.result.id, seq: plan.result.seq, at: this.at, session, ...(p.finished ? {} : { unfinished: wordsHere(p.left, this.t) }) }));
+    }
+    this.put({ ...lead, handovers: this.kept(lead, session, head), updated: this.at });
+    return plan.tasks ? undefined : this.became[0]?.state;
+  }
+
+  /** One of several tasks but their lead: that this result brought it, the rest is by the lead. */
+  private lightly(t: Task, r: Result): Task {
+    const standing = (y: Result): boolean => y.id === r.id && !y.undone;
+    return { ...t, handovers: t.handovers!.map((x) => (x.id !== this.h.handover.id || x.results?.some(standing) ? x : { ...x, results: [...(x.results ?? []), r] })) };
+  }
+
+  /** One task with what it brought and what became of it; `words`: what would be no value here. */
+  private part(p: PlanTask, words: readonly TaskPlan["notes"][number][]): { task: Task; state: Accepted["state"] } {
+    const { tree, h, w } = this;
+    const { plan } = w;
+    const quiet = !!plan.again || !!p.told;
+    let t = structuredClone(tree.get<Task>(p.id)!);
+    const own = t.handovers?.find((x) => x.id === h.handover.id);
     const say = (key: Parameters<typeof phrase>[1], params: Record<string, string | number>): Note[] => makeNotes(tree, phrase(tree.lang, key, params));
-    const notes: Note[] = plan.work.notes.flatMap((n) => (valueHere("task", ["notes", 0], n, this.t) as Note | undefined) ?? []);
-    const answers = plan.work.answers as PersonAnswer[];
+    const notes: Note[] = p.notes.flatMap((n) => (valueHere("task", ["notes", 0], n, this.t) as Note | undefined) ?? []);
+    const answers = p.answers as PersonAnswer[];
     if (h.audience === "own") t.answers = [...(t.answers ?? []), ...answers.flatMap((a) => (valueHere("task", ["answers", 0], a, this.t) as PersonAnswer | undefined) ?? [])];
     // what somebody else answered is no word of the person of this research
     else
@@ -529,39 +584,53 @@ class Taker implements Desk {
       }
     if (!t.answers?.length) delete t.answers;
     // words that would be no value here — a decision, a lesson, another reading of a record: one note at the task
-    if (plan.notes.length) {
+    if (words.length) {
       // a lesson of there got no number here
       const about = (id: string): string => ((here) => (isTheirs(here) ? "" : `${here} `))(this.ids.get(id) ?? id);
-      const all = plan.notes.map((x) => `${about(x.id)}${fieldWord(tree.lang, x.field)}: ${wordsHere(saidWords(tree, x.to), this.t)}`);
+      const all = words.map((x) => `${about(x.id)}${fieldWord(tree.lang, x.field)}: ${wordsHere(saidWords(tree, x.to), this.t)}`);
       notes.push(...say("handed.words", { to: h.handover.to, words: all.join("\n") }));
-      for (const x of plan.notes) this.settle(x);
+      for (const x of words) this.settle(x);
     }
 
     // its state: only while it waits for this very hand-over, or for what an earlier result of it left to do
-    const result = plan.work.result === undefined ? undefined : wordsHere(plan.work.result, this.t);
+    const result = p.result === undefined ? undefined : wordsHere(p.result, this.t);
     const here = isHanded(t) && t.handed!.id === h.handover.id;
-    const goesOn = !isHanded(t) && !!takenResults(h.handover).length;
+    const goesOn = !isHanded(t) && !!broughtResults(t, own).length;
     let state: Accepted["state"];
-    if (!plan.again && !plan.meanwhile && plan.result.finished && (here || goesOn)) {
-      const produced = plan.fresh.filter((r) => r.type !== "search" && r.type !== "media" && r.type !== "task").map((r) => this.ids.get(r.id)!);
-      t = stateChanged(t, "done", { result: result ?? t.result ?? (cut(wordsHere(plan.result.summary, this.t), 1000) || phrase(tree.lang, "handed.done", { to: h.handover.to })), produced: [...new Set([...(t.produced ?? []), ...produced])] }, undefined);
+    if (!quiet && !p.meanwhile && p.finished && (here || goesOn)) {
+      const produced = plan.fresh.filter((r) => r.type !== "search" && r.type !== "media" && r.type !== "task" && (!plan.tasks || tasksOf(plan, r).includes(p.id))).map((r) => this.ids.get(r.id)!);
+      t = stateChanged(t, "done", { result: result ?? t.result ?? (cut(wordsHere(p.summary, this.t), 1000) || phrase(tree.lang, "handed.done", { to: h.handover.to })), produced: [...new Set([...(t.produced ?? []), ...produced])] }, undefined);
       if (!t.produced?.length) delete t.produced;
       state = "done";
     } else {
       if (result !== undefined) {
         notes.push(...say("handed.result", { to: h.handover.to, result }));
-        this.settled.push(workKey(t.id, "result", plan.work.result));
+        this.settled.push(workKey(t.id, "result", p.result));
       }
-      if (!plan.again && !plan.meanwhile && here) {
+      if (!quiet && !p.meanwhile && here) {
         const { before } = t.handed!;
         for (const k of BEFORE_FIELDS) if (k !== "state") delete t[k];
         delete t.handed;
         Object.assign(t, before);
         state = "back";
       }
-      const left = plan.again || plan.result.finished ? "" : wordsHere(plan.result.left || plan.result.summary, this.t);
+      const left = quiet || p.finished ? "" : wordsHere(p.left || p.summary, this.t);
       if (left) notes.push(...say("handed.left", { to: h.handover.to, left }));
     }
+    return { task: { ...t, notes: [...t.notes, ...notes], updated: this.at }, state };
+  }
+
+  /** The hand-overs of the task with this result among those taken in. */
+  private kept(t: Task, session: string, head: string | undefined): NonNullable<Task["handovers"]> {
+    const { h, w } = this;
+    const { plan } = w;
+    // of several: what the result holds of the lead itself, said already or not
+    const own = plan.tasks ? plan.tasks.find((x) => x.id === t.id) : plan.result;
+    const holds = plan.tasks?.map((x) => x.id);
+    const of: Record<string, string[]> | undefined = plan.tasks && Object.fromEntries([
+      ...plan.fresh.flatMap((r) => [[r.id, r.id] as const, ...((r as { events?: Event[] }).events ?? []).map((e) => [e.id, r.id] as const)]),
+      ...plan.facts.map((f) => [f.fact.id, f.id] as const), ...[...plan.added, ...this.d.yes].flatMap((x) => [[x.id, x.id] as const, ...(x.fact ? [[x.fact, x.id] as const] : [])]),
+    ].flatMap(([id, r]) => ((tasks) => (tasks.length ? [[this.ids.get(id) ?? id, [...tasks]] as const] : []))(tasksOf(plan, { id: r, fact: id }))));
 
     const given = Object.fromEntries([...plan.fresh.flatMap((r) => [r.id, ...((r as { events?: Event[] }).events ?? []).map((e) => e.id)]), ...plan.facts.map((f) => f.fact.id)].filter(isTheirs).map((id) => [id, this.ids.get(id)!]));
     const same = [...this.d.same].map(([id]) => this.ids.get(id)!);
@@ -580,29 +649,30 @@ class Taker implements Desk {
       const { refused: _r, waits: _w, ...was } = x ?? { id: plan.result.id, seq: plan.result.seq, at: this.at, session, ...(head ? { head } : {}) } as Result;
       return {
         ...was,
-        ...(x || plan.result.finished ? {} : { unfinished: wordsHere(plan.result.left ?? "", this.t) }),
+        ...(x || !own || own.finished ? {} : { unfinished: wordsHere(own.left ?? "", this.t) }),
+        ...(holds ? { tasks: holds, of: { ...x?.of, ...of } } : {}),
         ...(Object.keys(ids).length ? { ids } : {}), ...(joined.length ? { joined } : {}), left: [...new Set([...this.left, ...this.leads])], ...(refused.length ? { refused } : {}), ...(conflicts.length ? { conflicts } : {}),
         written, ...(waits.length ? { waits } : {}), ...(decided.length ? { decided } : {}), ...(questions.length ? { questions } : {}), ...(this.o.sha ? { file: this.o.sha } : {}),
       };
     };
-    const handovers = (t.handovers ?? []).map((x) => {
+    return (t.handovers ?? []).map((x) => {
       if (x.id !== h.handover.id) return x;
       const results = x.results ?? [];
       // undone before, it is taken in as for the first time: an entry of its own
       const standing = (y: Result): boolean => y.id === plan.result.id && !y.undone;
       return { ...x, results: results.some(standing) ? results.map((y) => (standing(y) ? entry(y) : y)) : [...results, entry(undefined)] };
     });
-    this.put({ ...t, notes: [...t.notes, ...notes], handovers, updated: this.at });
-    return state;
   }
 
   private session(id: string): Session {
     const { plan } = this.w;
     const { handover, task } = this.h;
-    const said = plan.again ? "" : wordsHere(plan.result.summary, this.t);
+    const parts = plan.tasks ? this.parts() : undefined;
+    const summary = parts ? parts.filter((t) => !t.told && t.summary).map((t) => `${t.id}: ${t.summary}`).join("\n") : plan.result.summary;
+    const said = plan.again ? "" : wordsHere(summary, this.t);
     return {
-      id, type: "session", state: "closed", task: task.id, strom: VERSION, started: this.at, ended: this.at,
-      from: { name: handover.to, handover: handover.id, seq: plan.result.seq, ...(this.wrote ? { written: this.wrote } : {}) },
+      id, type: "session", state: "closed", task: parts?.[0]!.id ?? task.id, strom: VERSION, started: this.at, ended: this.at,
+      from: { name: handover.to, handover: handover.id, seq: plan.result.seq, ...(this.wrote ? { written: this.wrote } : {}), ...(parts ? { tasks: parts.map((t) => t.id) } : {}) },
       ...(said ? { summary: cut(said, 2000) } : {}), notes: [], created: this.at, updated: this.at,
     };
   }
@@ -618,7 +688,7 @@ class Taker implements Desk {
     const texts = this.r.notes.filter((n) => wanted.has(n.name));
     for (const [i, n] of noteFiles(texts).entries()) {
       // whose it is stands in the file itself: it is read by itself, and by strom grep
-      const head = /\.(?:md|markdown|txt)$/iu.test(n.name) ? `${theirsHead({ name: this.h.handover.to, task: this.h.task.id })}\n\n` : "";
+      const head = /\.(?:md|markdown|txt)$/iu.test(n.name) ? `${theirsHead({ name: this.h.handover.to, task: this.w.plan.tasks ? this.parts()[0]!.id : this.h.task.id })}\n\n` : "";
       const said = wordsHere(n.text, this.t);
       const content = head + said;
       this.settled.push(textKey(texts[i]!));
@@ -647,7 +717,7 @@ class Taker implements Desk {
     // what strom itself says of it, the same for every result
     const ours = new Set([
       phrase(tree.lang, "handed.done", { to: h.handover.to }), phrase(tree.lang, "handed.same.one"), phrase(tree.lang, "handed.same.two"),
-      phrase(tree.lang, "handed.proposal", { n: w.plan.result.seq, task: h.task.id }),
+      ...this.proposals,
     ]);
     const words = new Set<string>();
     for (const r of records) {
@@ -664,6 +734,8 @@ class Taker implements Desk {
     const entry = takenResults(task?.handovers?.find((x) => x.id === h.handover.id)).find((x) => x.id === w.plan.result.id);
     // (what is left of the task, said at the hand-over itself: theirs as any other of their words)
     if (entry?.unfinished) words.add(wordsKey(task!.id, entry.unfinished));
+    for (const r of records)
+      for (const x of r.type === "task" && r.id !== h.task.id ? takenResults(r.handovers?.find((y) => y.id === h.handover.id)) : []) if (x.id === w.plan.result.id && x.unfinished) words.add(wordsKey(r.id, x.unfinished));
     const says = entry ? saidAnew(tree, records) : {};
     if (entry && Object.keys(says).length) entry.says = { ...entry.says, ...says };
     if (entry && words.size) entry.words = [...new Set([...(entry.words ?? []), ...words])];

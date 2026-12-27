@@ -9,7 +9,7 @@ import { handedIds } from "./smalltree.ts";
 import { factIds, opsOfFile, type Tree } from "./tree.ts";
 
 export interface HandedWork {
-  /** The tasks whose sessions wrote the record; none: nobody's in particular. A task handed over is its own. */
+  /** The tasks whose sessions wrote the record, or the fact (E…); none: nobody's in particular. A task handed over is its own. */
   of(id: string): readonly string[];
   /** The sessions that ended, by the task they worked for (one made here is of the task it was made for), oldest first. */
   sessions(task: string): readonly Session[];
@@ -29,6 +29,8 @@ export function handedWork(tree: Tree): HandedWork {
     const log = path.basename(file).split(".")[0]!;
     for (const op of opsOfFile(file)) {
       const by = known.has(op.by) ? op.by : known.has(log) ? log : undefined;
+      // a fact is no file of its own: the operation names it
+      if (by) for (const id of op.targets) if (/^E\d+$/u.test(id)) wrote.set(id, (wrote.get(id) ?? new Set()).add(by));
       for (const f of op.files) {
         const id = idOf(f.path);
         if (!id) continue;

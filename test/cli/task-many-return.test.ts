@@ -13,21 +13,11 @@ import type { TaskResultManifest } from "../../src/core/taskresult.ts";
 import { packResult } from "../../src/core/taskresult.ts";
 import { openResult } from "../../src/core/taskresultin.ts";
 import { changed, partsOf, type Parts } from "./task-open.helpers.ts";
-import { two, type Two } from "./task-two.helpers.ts";
+import { two, worked } from "./task-two.helpers.ts";
 
 const opts = { skip: !hasGit };
 const IDS = ["T0001", "T0004", "T0008"];
 
-/** A session over a task there: a source found, a fact of a person from it, and how it ended. */
-async function worked(x: Two, task: string, title: string, end: string[], also: string[][] = []): Promise<string> {
-  const o = { cwd: x.small };
-  await x.there.ok(["session", "start", task], o);
-  const open = Tree.open(x.small, x.there.env).list("session").at(-1)!.id;
-  const s = (await x.there.ok(["source", "add", title, "--kind", "web", "--url", `https://example.org/${encodeURIComponent(title)}`, "--json"], o)).json;
-  for (const line of also) await x.there.ok(line.map((a) => a.replace("$S", s.id ?? s.source?.id)), o);
-  await x.there.ok(["session", "close", open, ...end], o);
-  return s.id ?? s.source?.id;
-}
 const recordsIn = (file: string): string[] => (partsOf(file).records as unknown as AnyRecord[]).map((r) => r.id);
 const manifest = (file: string) => partsOf(file).manifest as unknown as TaskResultManifest;
 

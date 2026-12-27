@@ -252,7 +252,7 @@ function saidWith(tree: Tree, plan: TaskPlan, h: Handover, r: Pick<TakenResult, 
   return {
     base: plan.hash,
     result: { id: plan.result.id, n: plan.result.seq, done: plan.result.finished, from: { name: from, kind: plan.audience === "own" ? "computer" : "person" }, at: plan.result.created },
-    tasks: [{ id: task.id, what: task.what, state: plan.meanwhile === "back" ? "open" : (plan.meanwhile ?? "handed") }],
+    tasks: (plan.tasks ?? [{ id: task.id, meanwhile: plan.meanwhile }]).map((t) => ({ id: t.id, what: tree.get<Task>(t.id)!.what, state: t.meanwhile === "back" ? "open" : (t.meanwhile ?? "handed") })),
     counts: { new: fresh.length, changes: changes.length, same: same.length, conflicts: conflicts.length, leads: leads.length, notes: notes.length },
     new: fresh, changes, same, conflicts, leads, notes,
     again: plan.again ?? null, before: since ? { n: since.seq, at: since.at, notTaken: since.refused?.length ?? 0 } : null, leftOut: plan.leftOut.length + plan.absent.length,

@@ -5,7 +5,8 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { resultSessions, standingResult, type Standing } from "./acceptundo.ts";
+import { resultSessions, standingOf, type Standing } from "./acceptundo.ts";
+import { wholeHandover } from "./handover.ts";
 import { yearLabel } from "./gdate.ts";
 import { FILE_SHA, handInFile, keepHandIn } from "./handin.ts";
 import type { Event, Hypothesis, ResultWritten, Session, Task } from "./model.ts";
@@ -70,6 +71,8 @@ export function askedSame(tree: Tree): AskedSame[] {
 
 export interface ResultLeft {
   task: string;
+  /** Of several handed over together those it holds. */
+  tasks?: string[];
   result: string;
   from: FromSaid;
   at: string;
@@ -80,10 +83,13 @@ export interface ResultLeft {
 
 /** The results with something nobody decided: of each task the last one that stands (a newer one brings what was in it too). */
 export function resultsLeft(tree: Tree): ResultLeft[] {
+  const seen = new Set<string>();
   return tasksWithResults(tree).flatMap((task) => {
-    const s = standingResult(task);
+    const s = standingOf(tree, task);
     const items = s?.result.waits?.length ?? 0;
-    return !s || !items ? [] : [{ task: task.id, result: s.result.id, from: fromSaid(s), at: s.result.at, items, ...(s.result.file && FILE_SHA.test(s.result.file) ? { file: s.result.file } : {}) }];
+    if (!s || !items || seen.has(s.result.id)) return [];
+    seen.add(s.result.id);
+    return [{ task: s.lead.id, ...(s.result.tasks ? { tasks: s.result.tasks } : {}), result: s.result.id, from: fromSaid(s), at: s.result.at, items, ...(s.result.file && FILE_SHA.test(s.result.file) ? { file: s.result.file } : {}) }];
   });
 }
 
@@ -111,14 +117,16 @@ export function acceptOf(tree: Tree, ops: readonly Op[]): AcceptLogged | undefin
     const session = tree.get<Session>(op.by);
     const from = session?.from;
     const task = session?.task ? tree.get<Task>(session.task) : undefined;
-    const handover = from && task?.handovers?.find((h) => h.id === from.handover);
+    const own = from && task?.handovers?.find((h) => h.id === from.handover);
+    // of several handed over as one: what is of the whole result is by the one that keeps it
+    const handover = own && (wholeHandover(tree, task!, own)?.handover ?? own);
     // taken in, undone and taken in once more: an entry of its own each time, the last one begun before this session
     const result = handover?.results?.filter((r) => r.seq === from!.seq && (!r.session || idOrder(r.session, session!.id) <= 0)).at(-1);
     if (!from || !task || !handover || !result) continue;
     const s = { handover, result };
-    const undo = standingResult(task)?.result === result && resultSessions(tree, task, s).at(-1)?.id === session!.id;
+    const undo = standingOf(tree, task)?.result === result && resultSessions(tree, s).at(-1)?.id === session!.id;
     return {
-      result: result.id, n: result.seq, from: fromSaid(s), tasks: [task.id], by: "human", ...(from.written ? { written: from.written } : {}),
+      result: result.id, n: result.seq, from: fromSaid(s), tasks: from.tasks ?? [task.id], by: "human", ...(from.written ? { written: from.written } : {}),
       left: result.undone ? 0 : (result.waits?.length ?? 0), ...(undo ? { undo: true as const } : {}), ...(result.undone ? { undone: true as const } : {}),
     };
   }

@@ -63,7 +63,7 @@ export interface Footprint {
 export function taskSessions(tree: Tree, id: string): Session[] {
   return tree
     .list<Session>("session")
-    .filter((s) => s.task === id)
+    .filter((s) => s.task === id || s.from?.tasks?.includes(id))
     .sort((a, b) => a.started.localeCompare(b.started) || idOrder(a.id, b.id));
 }
 
@@ -134,9 +134,9 @@ export const RESULT_UNDO_OP = "task.accept.undo";
 
 /** The sessions that took in a result undone since. */
 function undoneTakings(tree: Tree): Set<string> {
-  const undone = tree.list<Task>("task").flatMap((t) => (t.handovers ?? []).flatMap((h) => (h.results ?? []).filter((r) => r.undone).map((r) => ({ task: t.id, handover: h.id, seq: r.seq, until: r.undone!.at }))));
+  const undone = tree.list<Task>("task").flatMap((t) => (t.handovers ?? []).flatMap((h) => (h.results ?? []).filter((r) => r.undone).map((r) => ({ handover: h.id, seq: r.seq, until: r.undone!.at }))));
   if (!undone.length) return new Set();
-  return new Set(tree.list<Session>("session").filter((s) => s.from && undone.some((u) => u.task === s.task && u.handover === s.from!.handover && u.seq === s.from!.seq && s.started <= u.until)).map((s) => s.id));
+  return new Set(tree.list<Session>("session").filter((s) => s.from && undone.some((u) => u.handover === s.from!.handover && u.seq === s.from!.seq && s.started <= u.until)).map((s) => s.id));
 }
 
 /**

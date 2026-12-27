@@ -37,7 +37,7 @@ import { foundCommit, handoverToken, type FoundHandover } from "./taskfound.ts";
 import { NOBODY } from "./taskopen.ts";
 import { fileThere, mediaName, NEEDS_TASKS, notesOf, sha256, TASK_PACK_LIMITS as MAX, TASK_RESULT_FORMATS, TASK_RESULT_KIND, writeZip } from "./taskpack.ts";
 import { goesWith, handedWork, isOver } from "./taskwork.ts";
-import { VERSION, type Tree } from "./tree.ts";
+import { factIds, VERSION, type Tree } from "./tree.ts";
 import { settledRecord, validateRecord } from "./validate.ts";
 
 /** A record or a fact that came with the package, or went in an earlier result, and holds no more here. */
@@ -468,7 +468,7 @@ export function packResult(tree: Tree, o: { shared?: string; said?: ReturnSaid; 
     ...(tasks
       ? {
           tasks, waits: [...others].map((id) => ({ id, done: isOver(tree.get<Task>(id)) })),
-          ownersOf: Object.fromEntries(records.map((r) => [r.id, work!.of(r.id).filter((t) => !others.has(t))] as const).filter(([, t]) => t.length)),
+          ownersOf: Object.fromEntries([...new Set([...records.flatMap((r) => [r.id, ...factIds(r)]), ...removed.flatMap((x) => [x.id, ...(x.of ? [x.of] : [])])])].map((id) => [id, work!.of(id).filter((t) => !others.has(t))] as const).filter(([, t]) => t.length)),
         }
       : {}),
     finished, summary, left, agentDone, changed, new: made, removed, count: records.length, records: text, schema: came.schema,

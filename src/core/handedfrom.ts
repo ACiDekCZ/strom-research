@@ -46,17 +46,18 @@ export interface HandedValues {
 export function handedValues(tree: Tree): HandedValues | undefined {
   const records = new Map<string, HandedFrom>();
   const says = new Map<string, { mark?: string; from: HandedFrom }>();
-  const all = tree.list<Task>("task").flatMap((t) => (t.handovers ?? []).filter((h) => !h.own).flatMap((h) => takenResults(h).map((r) => ({ r, from: { name: h.to, result: r.seq, task: t.id } }))));
+  // (of several tasks handed over as one: whose of them it is)
+  const all = tree.list<Task>("task").flatMap((t) => (t.handovers ?? []).filter((h) => !h.own && h.lead === undefined).flatMap((h) => takenResults(h).map((r) => ({ r, from: (id: string): HandedFrom => ({ name: h.to, result: r.seq, task: (r.of?.[id] ?? r.of?.[id.replace(/\.N$/u, "")] ?? r.tasks)?.[0] ?? t.id }) }))));
   // of two results that wrote the same fact the later one
   for (const { r, from } of all.sort((a, b) => (a.r.at < b.r.at ? -1 : a.r.at > b.r.at ? 1 : 0))) {
     const joined = new Set(r.joined ?? []);
     for (const id of Object.values(r.ids ?? {})) {
       if (joined.has(id)) continue;
       // taken in by a strom that kept no marks: by the number alone
-      if (id.startsWith("E")) says.set(id, { from });
-      else records.set(id, from);
+      if (id.startsWith("E")) says.set(id, { from: from(id) });
+      else records.set(id, from(id));
     }
-    for (const [id, mark] of Object.entries(r.says ?? {})) says.set(id, { mark, from });
+    for (const [id, mark] of Object.entries(r.says ?? {})) says.set(id, { mark, from: from(id) });
   }
   if (!records.size && !says.size) return undefined;
   const said = (id: string, mark: string): HandedFrom | undefined => {

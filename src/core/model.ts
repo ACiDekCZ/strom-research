@@ -1212,9 +1212,9 @@ export interface Task extends BaseRecord {
      * person said, one by one (what it was about, never the words of the result); `questions`: whether two people are one,
      * asked by it (H…); `file`: the SHA-256 of the file it came in, given in the Strom app; `says`: the facts and names
      * it wrote or changed, each with the mark of what it said then (core/handedfrom.ts). Of several tasks: `tasks` those
-     * it brought; each of them but the lead has an entry with its number, day, session and `unfinished` alone.
+     * it holds, `of` whose of them a record or a fact it brought is, by its number here; each of them but the lead has an entry with its number, day, session and `unfinished` alone.
      */
-    results?: { tasks?: string[]; id: string; seq: number; at: string; session?: string; head?: string; ids?: Record<string, string>; joined?: string[]; words?: string[]; left?: string[]; refused?: string[]; conflicts?: string[]; unfinished?: string; undone?: { at: string; by: string; back?: number; out?: number; tasks?: number }; written?: ResultWritten; waits?: string[]; decided?: ResultDecided[]; questions?: string[]; file?: string; says?: Record<string, string> }[];
+    results?: { tasks?: string[]; of?: Record<string, string[]>; id: string; seq: number; at: string; session?: string; head?: string; ids?: Record<string, string>; joined?: string[]; words?: string[]; left?: string[]; refused?: string[]; conflicts?: string[]; unfinished?: string; undone?: { at: string; by: string; back?: number; out?: number; tasks?: number }; written?: ResultWritten; waits?: string[]; decided?: ResultDecided[]; questions?: string[]; file?: string; says?: Record<string, string> }[];
     back?: { at: string; by: string };
   }[];
   /** Its changes undone by the person (strom task undo, core/taskundo.ts): when, by whom, the history's head before. */
@@ -2278,10 +2278,11 @@ export interface Session extends BaseRecord {
   strom?: string;
   /**
    * No agent worked in it: it took in the result `seq` of the hand-over `handover`, done by `name` elsewhere
-   * (core/taskaccept.ts) — its words are somebody else's; `written`: how much of it this one wrote. Optional: an older
+   * (core/taskaccept.ts) — its words are somebody else's; `written`: how much of it this one wrote,
+   * `tasks`: of several handed over in one file those it wrote of (`task`: the first of them). Optional: an older
    * strom keeps it and sees a closed session.
    */
-  from?: { name: string; handover: string; seq: number; written?: ResultWritten };
+  from?: { name: string; handover: string; seq: number; written?: ResultWritten; tasks?: string[] };
   /** Closed by strom, not by its agent: stopped by the user, its run or conversation gone, the agent quit. */
   endedBy?: "user" | "run" | "chat" | "agent";
   started: string;

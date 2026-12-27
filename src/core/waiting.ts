@@ -62,7 +62,7 @@ import { missingItems } from "./missing.ts";
 import { importOffers, type ImportOffer } from "./sendimport.ts";
 import { idOrder } from "./idorder.ts";
 import { askedSame, liesThere, resultsLeft } from "./handleft.ts";
-import { handedLong, handedSaid, isHanded } from "./handover.ts";
+import { handedGroups, handedLong, handedSaid, isHanded, type HandedSaid } from "./handover.ts";
 
 /** What waits: a task's kind, a question about an archive, a story, and the terminal's own (a send of the app, a question about the reading of scans). */
 export type WaitingKind = WaitKind | "same" | "result-left" | "takeover" | "milder" | "story" | "send" | "tune" | "aside" | "conflict" | "place" | "branch" | "hypothesis" | "proven" | "transcript" | "import" | "deleted" | "missing" | "move" | "moved";
@@ -228,7 +228,7 @@ export function inApp(w: Waiting): boolean {
  * how many are not counted — the menu still leads to them).
  */
 export function waitingSplit(all: Waiting[]): { all: number; here: number; sent: number; app: number; off?: number; handed?: number } {
-  const items = all.filter((w) => !w.task || !isHanded(w.task) || handedLong(w.task));
+  const items = all.filter((w) => !w.task || !isHanded(w.task) || ((w.item.handed as HandedSaid | undefined)?.remind ?? handedLong(w.task)));
   const here = items.filter((w) => !inApp(w)).length;
   const sent = items.filter((w) => inApp(w) && w.item.phase === "sent").length;
   const off = waitingCounts(items).offLine;
@@ -617,10 +617,11 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   // the sample research (strom demo, spec 143 K2.2): an agent may work on it, but nothing offers one — no chat with the
   // agent on an item, no return to the agent (an app that knows nothing of a sample shows no such button either)
   const demo = isDemo(tree.config);
+  const groups = handedGroups(tree);
   for (const t of tasks) {
     // handed over to another person or computer (core/handover.ts): to whom and since when, nothing to do on it here.
     // An app that knows no such kind shows it among what waits for a reply (phase sent), with no button (no actions)
-    const handed = handedSaid(t);
+    const handed = handedSaid(t, Date.now(), groups);
     if (handed) {
       out.push(handedTask(tree, t, handed, placed(t)));
       continue;
@@ -1110,8 +1111,8 @@ function handedItems(tree: Tree, as: "app" | "other", shared: string | undefined
       hypothesis: h,
       item: { id: `W-H-${h.id}`, what: h.question, on: "", at, kind: "same", section: "decide", group, phase: "todo", actions: [], hypothesis: h.id, ...x },
     })),
-    ...resultsLeft(tree).map(({ result, task, from, at, items, file }): Unordered => {
-      const what = ui(tree.lang, "ui.waiting.result", { task, name: from.name, count: items });
+    ...resultsLeft(tree).map(({ result, task, tasks, from, at, items, file }): Unordered => {
+      const what = ui(tree.lang, "ui.waiting.result", { task: tasks?.join(", ") ?? task, name: from.name, count: items });
       const id = `W-R-${result}`;
       if (as === "other") return { item: { id, what: `${what}: strom task accept <file>`, on: "", at, kind: "other", section: "other", group, phase: "todo", actions: [] } };
       return { item: { id, what, on: "", at, kind: "result-left", section: "decide", group, phase: "todo", actions: [], result, task, from, items, ...(file && shared && liesThere(shared, file) ? { file } : {}) } };
@@ -1120,11 +1121,13 @@ function handedItems(tree: Tree, as: "app" | "other", shared: string | undefined
 }
 
 /** The tasks handed over, in a research waiting for its agent: nothing else of its tasks is said there. */
-const handedTasks = (tree: Tree): Unordered[] =>
-  tree.list<Task>("task").flatMap((t) => {
-    const handed = t.state === "waiting" ? handedSaid(t) : undefined;
+function handedTasks(tree: Tree): Unordered[] {
+  const groups = handedGroups(tree);
+  return tree.list<Task>("task").flatMap((t) => {
+    const handed = t.state === "waiting" ? handedSaid(t, Date.now(), groups) : undefined;
     return handed ? [handedTask(tree, t, handed)] : [];
   });
+}
 
 /**
  * What waits in an archive (a research waiting for its agent too) for the Strom app (its /status): the sends asked about

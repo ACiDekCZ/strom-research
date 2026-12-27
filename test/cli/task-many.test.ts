@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { hasGit, type World } from "../helpers.ts";
+import { fixedClock } from "../fixed-clock.ts";
+import { waitingLines } from "../../src/commands/tasks.ts";
 import { Tree } from "../../src/core/tree.ts";
 import type { AnyRecord, Task } from "../../src/core/model.ts";
 import { bytesAlone, lineTasks, whyNotHanded } from "../../src/core/handmany.ts";
@@ -241,4 +243,47 @@ test("the package that cannot be saved: no file, every task as it was", opts, as
   assert.equal(fs.existsSync(file), false);
   assert.deepEqual(stateOf(w, ["T0001", "T0004"]), [["open", false], ["open", false]]);
   w.cleanup();
+});
+
+test("the list of tasks handed over: one file is one entry — how many came back, reminded of since the last result", opts, async () => {
+  const clock = fixedClock();
+  const { w } = await world();
+  Object.assign(w.env, clock.env);
+  try {
+    await w.ok(["task", "hand", "T1", "T4", "T8", "--to", TO, "--yes", "--out", path.join(w.dir, "h.zip")], tty);
+    const tree = () => Tree.open(w.cwd, w.env);
+    const patch = (id: string, change: (h: NonNullable<Task["handovers"]>[number], t: Task) => void) => {
+      const file = path.join(w.cwd, "data", "tasks", `${id}.json`);
+      const t = JSON.parse(fs.readFileSync(file, "utf8")) as Task;
+      change(t.handovers![0]!, t);
+      fs.writeFileSync(file, `${JSON.stringify(t, null, 2)}\n`);
+    };
+    const day = 86_400_000;
+    const long = new Date(Date.now() - 60 * day).toISOString();
+    for (const id of ["T0001", "T0004", "T0008"]) patch(id, (h) => { h.at = long; });
+    const list = async () => (await w.ok(["task", "list", "--handed"])).out;
+    assert.match(await list(), /^3 tasks in one file → .* · returned 0 of 3 · 60 days without a word\n {2}T0001 handed over\n/u);
+    assert.match(waitingLines(tree())!, /T0001 T0004 T0008/u);
+    // one of them came back a few days ago: nobody is reminded of the others
+    const at = new Date(Date.now() - 3 * day).toISOString();
+    patch("T0001", (h, t) => {
+      h.results = [{ id: "r-1", seq: 1, at, tasks: ["T0004"] } as never];
+      assert.ok(t.handed);
+    });
+    patch("T0004", (h, t) => {
+      h.results = [{ id: "r-1", seq: 1, at } as never];
+      delete t.handed;
+      t.state = "done";
+    });
+    const out = await list();
+    assert.match(out, /returned 1 of 3 · last result \d{4}-\d\d-\d\d\n {2}T0001 handed over\n {2}T0004 returned in result 1 · done\n {2}T0008 handed over/u);
+    assert.doesNotMatch(out, /without a word/u);
+    assert.doesNotMatch(waitingLines(tree()) ?? "", /T0008/u);
+    const { groups, handed } = (await w.ok(["task", "list", "--handed", "--json"])).json;
+    assert.deepEqual(handed.map((a: { id: string }) => a.id), ["T0001", "T0008"]);
+    assert.deepEqual([groups.length, groups[0].tasks, groups[0].returned, groups[0].remind], [1, 3, 1, false]);
+  } finally {
+    clock.stop();
+    w.cleanup();
+  }
 });

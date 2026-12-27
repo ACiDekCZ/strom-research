@@ -7,7 +7,7 @@
 
 import { eventName } from "../cli/human.ts";
 import { ui } from "../cli/ui.ts";
-import { standingResult } from "../core/acceptundo.ts";
+import { standingOf, tasksOfResult, type Standing } from "../core/acceptundo.ts";
 import { StromError, UsageError } from "../core/errors.ts";
 import { fileRefusal } from "../core/handin.ts";
 import { isHanded } from "../core/handover.ts";
@@ -94,14 +94,17 @@ export function acceptAside(tree: Tree, ask: AcceptAsk, o: AcceptWith): Json {
   // its file lies there till the rest is decided
   keepLeft(tree, o.shared);
   return {
-    result: manifest.result.id, written: done.said ?? NOTHING, left: done.waits, tasks: [taskSaid(task)],
-    ...(standingResult(task)?.result.id === manifest.result.id ? { undo: true } : {}),
+    result: manifest.result.id, written: done.said ?? NOTHING, left: done.waits, tasks: (done.plan.tasks ?? [task]).map((t) => taskSaid(tree.get<Task>(t.id)!)),
+    ...((done.plan.tasks ?? [task]).some((t) => standingOf(tree, tree.get<Task>(t.id)!)?.result.id === manifest.result.id) ? { undo: true } : {}),
   };
 }
 
 // ------------------------------------------------------------------------------------------------------ what became of it
 
-type Result = NonNullable<ReturnType<typeof standingResult>>["result"];
+type Result = Standing["result"];
+
+/** The tasks a result is of, each as it stands. */
+const allSaid = (tree: Tree, task: Task, r: Result): Json[] => (r.tasks ?? [task.id]).flatMap((id) => ((t) => (t ? [taskSaid(t)] : []))(tree.get<Task>(id)));
 
 export interface FoundResult {
   task: Task;
@@ -111,9 +114,15 @@ export interface FoundResult {
 
 /** A result taken in here by its number: the one that stands, else the last one undone. */
 export function resultOf(tree: Tree, id: string): FoundResult | undefined {
-  const all = tree.list<Task>("task").flatMap((task) => (task.handovers ?? []).flatMap((handover) => (handover.results ?? []).filter((r) => r.id === id).map((result) => ({ task, handover, result }))));
+  const all = tree.list<Task>("task").flatMap((task) => (task.handovers ?? []).filter((h) => h.lead === undefined).flatMap((handover) => (handover.results ?? []).filter((r) => r.id === id).map((result) => ({ task, handover, result }))));
   return all.find((x) => !x.result.undone) ?? all.sort((a, b) => a.result.undone!.at.localeCompare(b.result.undone!.at)).at(-1);
 }
+
+/** A task the result brought: of several handed over as one the one that keeps it need not be. */
+const ofIt = (tree: Tree, { task, result }: FoundResult): Task => (result.tasks ? (tree.get<Task>(result.tasks[0]!) ?? task) : task);
+
+/** Whether an undo would be of this very result. */
+const lastOf = (tree: Tree, f: FoundResult): boolean => standingOf(tree, ofIt(tree, f))?.result === f.result;
 
 /** GET handover/results/<r>: whether it is taken in, how much of it was written, what the person decided. */
 export function resultSaid(tree: Tree, id: string): Json {
@@ -122,9 +131,9 @@ export function resultSaid(tree: Tree, id: string): Json {
   const { task, result: r } = found;
   const left = r.waits?.length ?? 0;
   return {
-    result: id, state: r.undone ? "undone" : "accepted", at: r.undone?.at ?? r.at, tasks: [taskSaid(task)],
+    result: id, state: r.undone ? "undone" : "accepted", at: r.undone?.at ?? r.at, tasks: allSaid(tree, task, r),
     ...(r.written ? { written: r.written } : {}), left,
-    ...(!r.undone && standingResult(task)?.result === r ? { undo: true } : {}),
+    ...(!r.undone && lastOf(tree, found) ? { undo: true } : {}),
     decisions: (r.decided ?? []).map((d) => decisionSaid(tree, d)),
   };
 }
@@ -136,15 +145,15 @@ export function resultSaid(tree: Tree, id: string): Json {
 export function undoResult(tree: Tree, id: string, save: (task: string) => void): Json {
   const found = resultOf(tree, id);
   if (!found) throw new UsageError("no such result taken in here", { hint: "strom task list --handed", code: "handover.none" });
-  const said = (undone: Json, more: Json = {}): Json => ({ undone, tasks: [taskSaid(tree.get<Task>(found.task.id)!)], ...more });
+  const said = (undone: Json, more: Json = {}): Json => ({ undone, tasks: allSaid(tree, found.task, found.result), ...more });
   if (found.result.undone) {
     save(found.task.id);
     const { back = 0, out = 0, tasks = 0 } = found.result.undone;
     return said({ back, out, tasks });
   }
-  if (standingResult(found.task)?.result !== found.result)
+  if (!lastOf(tree, found))
     throw new UsageError(`another result of ${found.task.id} was taken in after it: that one first`, { hint: `strom task undo ${found.task.id}`, code: "task.undo.state", params: { task: found.task.id } });
-  const { plan, backup } = applyTaskUndo(tree, found.task, { givenIn: "app" });
+  const { plan, backup } = applyTaskUndo(tree, ofIt(tree, found), { givenIn: "app" });
   return said(plan.counts, { backup });
 }
 
