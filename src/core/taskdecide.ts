@@ -9,7 +9,7 @@ import { makeNotes } from "./actions.ts";
 import { StromError, UsageError } from "./errors.ts";
 import { recordLabel } from "./find.ts";
 import { alignCopies, copiesOf } from "./household.ts";
-import type { AnyRecord, Citation, Conflict, Event, Family, Hypothesis, Name, Person, Place, RecordType, Sex, Status, Story } from "./model.ts";
+import type { AnyRecord, Citation, Clip, Conflict, Event, Family, Hypothesis, Name, Person, Place, RecordType, Sex, Status, Story } from "./model.ts";
 import { changedName, changedPerson, proposeFact, proposeName, proposeSex, researchChangedFact, type FactPart, type Proposed } from "./origin.ts";
 import { closesCircle, isBirthFamily, primaryName } from "./people.ts";
 import { phrase } from "./phrases.ts";
@@ -375,10 +375,14 @@ function shortValue(tree: Tree, v: unknown): string | undefined {
   return r ? `${recordLabel(tree, r)} (${v})` : v;
 }
 
+/** Where an entry is on a scan: the numbers of its region say nothing to a person. */
+export const isClip = (v: unknown): v is Clip => isObj(v) && typeof v.media === "string" && isObj(v.region);
+
 /** Any value in words: of a list or a thing of more parts, what they say. */
 function words(tree: Tree, v: unknown): string {
   if (typeof v === "string" && (v.includes("\n") || v.length > VALUE)) return v;
   if (Array.isArray(v)) return v.map((x) => words(tree, x)).filter(Boolean).join(", ");
+  if (isClip(v)) return ui(tree.lang, "ui.task.accept.clip", { scan: words(tree, v.media) });
   if (isObj(v)) return Object.values(v).map((x) => words(tree, x)).filter(Boolean).join(", ");
   return shortValue(tree, v) ?? "";
 }

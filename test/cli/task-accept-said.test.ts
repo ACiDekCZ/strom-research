@@ -9,7 +9,9 @@ import path from "node:path";
 import { hasGit } from "../helpers.ts";
 import { AT, event, family, image, person, search, source, task, type Raw } from "./task-cut.helpers.ts";
 import { offered, type Offer, type Offered } from "./task-accept.helpers.ts";
+import { humanClock } from "../../src/cli/human.ts";
 import { planSaid } from "../../src/commands/taskplansaid.ts";
+import { dayOf } from "../../src/core/handover.ts";
 import { ui, UI } from "../../src/cli/ui.ts";
 import type { TaskPlan } from "../../src/core/taskplan.ts";
 import { Tree } from "../../src/core/tree.ts";
@@ -128,6 +130,43 @@ test("a new record of a fact that is here already, come without a scan: the fact
   has(said(x), "Matěj Lhoták (1820–1880) [P0002], narození: doložené → vodítko", "[1] Matěj Lhoták (1820–1880) [P0002], narození – datum: 1820 → 12. 3. 1821; pramen: Bez skenu (bez skenu)");
 });
 
+test("where the entry is on its scan, changed or new: said in words, never as the numbers of a region", opts, async () => {
+  const x = await offered({
+    before: (r) => void (r.S0001!.clips = [{ media: "M0001", region: { x: 0.08, y: 0.8, w: 0.03, h: 0.14 } }]),
+    there: (r) => {
+      r.S0001!.clips = [{ media: "M0001", region: { x: 0.08, y: 0.85, w: 0.03, h: 0.14 } }];
+      r.M900001 = image("nový", { recordset: "B0001", image: 7 });
+      (r.S0001!.media as string[]).push("M900001");
+      list(r.S0001!, "clips").push({ media: "M900001", region: { x: 0.1, y: 0.2, w: 0.3, h: 0.4 } });
+    },
+  });
+  for (const [lang, changed] of [["cs", "skeny: změněný výřez"], ["en", "scans: the clip changed"], ["de", "Scans: geänderter Ausschnitt"], ["pl", "skany: zmieniony wycinek"]] as const) {
+    const lines = said(x, x.plan(), lang);
+    assert.ok(lines.some((l) => /^ *\[\d+\] .*\[S0001\] – /u.test(l) && l.includes(changed)), lines.join("\n"));
+    hasNot(lines, /0[.,]\d/u);
+  }
+  assert.ok(said(x).some((l) => /skeny: výřez zápisu \(snímek 7, .+\)/u.test(l)), said(x).join("\n"));
+});
+
+test("the day of a result is the one of this computer's clock: made after midnight it is of today", opts, async () => {
+  const x = await offered({ there: () => {} });
+  const p = x.plan();
+  const was = process.env.TZ;
+  process.env.TZ = "Europe/Prague";
+  humanClock.now = () => Date.UTC(2026, 11, 27, 12);
+  try {
+    const at = "2026-12-26T23:30:00.000Z";
+    const lines = said(x, { ...p, result: { ...p.result, created: at }, again: { at } });
+    assert.match(lines[0]!, /\(27\. 12\.\)/u);
+    assert.match(lines.join("\n"), /už převzatý \(27\. 12\.\)/u);
+    assert.equal(dayOf(at), "2026-12-27");
+  } finally {
+    delete humanClock.now;
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
+});
+
 test("nothing new is one sentence; a kind there is nothing of is not said", opts, async () => {
   const x = await offered({ there: () => {} });
   const lines = said(x);
@@ -144,9 +183,9 @@ test("the task here meanwhile, the result accepted already, a later one after it
   has(later({ meanwhile: "done" }), "⚠ úkol T0001 je mezitím hotový i tady");
   has(later({ meanwhile: "dropped" }), "⚠ úkol T0001 je tady mezitím zrušený");
   has(later({ meanwhile: "back" }), "⚠ úkol T0001 je tady mezitím vzatý zpět");
-  assert.match(later({ again: { at: AT } }).join("\n"), /^Tento výsledek je už přijatý \(.+\); nezapsáno z něj: 1$/mu);
-  assert.match(later({ again: { at: AT }, items: [] }).join("\n"), /^Tento výsledek je už přijatý \(.+\); nic z něj nezbývá$/mu);
-  assert.match(later({ since: { seq: 1, at: AT } }).join("\n"), /^Výsledek 1 je přijatý \(.+\): tady jen to, co je od té doby nové$/mu);
+  assert.match(later({ again: { at: AT } }).join("\n"), /^Tento výsledek je už převzatý \(.+\); nezapsáno z něj: 1$/mu);
+  assert.match(later({ again: { at: AT }, items: [] }).join("\n"), /^Tento výsledek je už převzatý \(.+\); nic z něj nezbývá$/mu);
+  assert.match(later({ since: { seq: 1, at: AT } }).join("\n"), /^Výsledek 1 je převzatý \(.+\): tady jen to, co je od té doby nové$/mu);
   has(later({ items: [{ ...p.items[0]!, before: true }] }), "[1] Matěj Lhoták (1820–1880) [P0002], narození – datum: 1820 → 1821; už dřív nezapsané");
   has(later({ leftOut: ["person.aura"] }), "⚠ tento strom nezná, vynechané (1); novější to možná přečte: strom update", "person.aura");
   has(later({ result: { ...p.result, summary: "Projito 1850–1870.", left: "svatba" } }), "slovy odesílatele: “Projito 1850–1870.”", "zbývá: “svatba”");

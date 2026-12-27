@@ -5,13 +5,14 @@
 // each on one line of strom's own, never one of their own (core/foreign.ts).
 
 import { truncate } from "../cli/format.ts";
-import { eventName, humanDate, humanDay, humanPlace, statusName } from "../cli/human.ts";
+import { eventName, humanDate, humanDayHere, humanPlace, statusName } from "../cli/human.ts";
 import { ui, UI, type UIKey } from "../cli/ui.ts";
 import { recordLabel } from "../core/find.ts";
 import { oneLine, quoteInline } from "../core/foreign.ts";
 import type { AnyRecord, Citation, Event, RecordType, Source } from "../core/model.ts";
 import { displayName, formatName } from "../core/people.ts";
 import { placeLabel } from "../core/placehistory.ts";
+import { isClip } from "../core/taskdecide.ts";
 import { emptyPlan, type PlanEntry, type PlanItem, type PlanSort, type TaskPlan } from "../core/taskplan.ts";
 import { isTheirs } from "../core/taskresultin.ts";
 import { typeOfId, type Tree } from "../core/tree.ts";
@@ -68,9 +69,9 @@ class Said {
     return ui(this.lang, `ui.task.accept.${key}` as UIKey, params);
   }
 
-  /** A day of the file: what is no day is not said. */
+  /** A day of the file, on this computer's clock: what is no day is not said. */
   day(iso: string): string {
-    return Number.isNaN(Date.parse(iso)) ? "" : humanDay(iso, this.lang);
+    return Number.isNaN(Date.parse(iso)) ? "" : humanDayHere(iso, this.lang);
   }
 
   // ------------------------------------------------------------------------------------------------------ the names
@@ -134,6 +135,7 @@ class Said {
     if (!isObj(v)) return String(v);
     const x = v as Obj & { status?: string };
     if (typeof x.kind === "string" && Array.isArray(x.citations) && typeof x.id === "string") return this.fact(x as unknown as Event);
+    if (isClip(x)) return this.say("clip", { scan: this.who(x.media) });
     if (typeof x.source === "string") return this.value("source", x.source);
     if (typeof x.person === "string") return this.value("person", x.person);
     if (field === "names" && typeof x.surname === "string") return truncate(oneLine(formatName(x as unknown as Parameters<typeof formatName>[0])), NAME);
@@ -179,6 +181,8 @@ class Said {
     const v = (y: unknown) => this.value(f, y);
     const more = [x.reason ? quoteInline(truncate(oneLine(x.reason), VALUE)) : "", x.into ? this.say("into", { who: this.who(x.into) }) : "", x.before ? this.say("before") : ""].filter(Boolean).map((s) => `; ${s}`).join("");
     const said = (): string => {
+      // the same scan on both sides: only where on it the entry is
+      if (isClip(x.from) && isClip(x.to)) return `${this.where(x)}: ${this.say("clip.changed")}`;
       if (x.sort === "possible") return `${this.who(x.id)} ~ ${this.who(x.like!)}`;
       if (x.sort === "task") return this.value("text", (x.to as { what?: string }).what);
       if (x.sort === "back") return `${this.where(x)}${nothing(x.from) ? "" : `: ${v(x.from)}`}`;

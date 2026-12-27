@@ -10,7 +10,7 @@ import { autoCommit } from "../cli/commit.ts";
 import { lines, pasteArg, truncate } from "../cli/format.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 import { StromError, UsageError } from "../core/errors.ts";
-import { assertHandable, assertHandsOver, handName, takeBack } from "../core/handover.ts";
+import { assertHandable, assertHandsOver, dayOf, handName, takeBack } from "../core/handover.ts";
 import type { AnyRecord, Person, Task } from "../core/model.ts";
 import { INSTALL_UNIX, INSTALL_WINDOWS } from "../core/pack.ts";
 import { desktopDir, userHome } from "../core/paths.ts";
@@ -38,7 +38,7 @@ const SHOWN = 30;
 function defaultFile(ctx: Context, p: TaskPack): string {
   const about = p.cut.task.subject.find((id) => id.startsWith("P") && !p.cut.hidden.includes(id) && !p.cut.about.includes(id));
   const who = p.cut.records.find((r) => r.id === about) as Person | undefined;
-  const base = [p.cut.task.id, who ? truncate(displayName(who), 60).replace(/…$/u, "") : "", new Date().toISOString().slice(0, 10)].filter(Boolean).join(" ");
+  const base = [p.cut.task.id, who ? truncate(displayName(who), 60).replace(/…$/u, "") : "", dayOf(new Date().toISOString())].filter(Boolean).join(" ");
   const desk = desktopDir(ctx.env);
   const dir = fs.existsSync(desk) ? desk : userHome(ctx.env);
   const name = safeFolderName(base);

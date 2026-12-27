@@ -10,6 +10,7 @@ import { autoCommit } from "../cli/commit.ts";
 import { lines, truncate } from "../cli/format.ts";
 import { ui } from "../cli/ui.ts";
 import { StromError } from "../core/errors.ts";
+import { dayOf } from "../core/handover.ts";
 import { desktopDir, userHome } from "../core/paths.ts";
 import { assertReturnable, packResult, readerIsOlder, writeTaskResult, type TaskResult } from "../core/taskresult.ts";
 import { fileThere } from "../core/taskpack.ts";
@@ -30,7 +31,7 @@ const some = (ids: readonly string[]): string => `${ids.slice(0, NAMED).join(", 
 function defaultFile(ctx: Context, tree: Tree, r: TaskResult): string {
   const desk = desktopDir(ctx.env);
   const dir = fs.existsSync(desk) ? desk : userHome(ctx.env);
-  const name = safeFolderName(`${r.handover.task} ${ui(tree.lang, "ui.task.return.file", { n: r.seq })} ${new Date().toISOString().slice(0, 10)}`);
+  const name = safeFolderName(`${r.handover.task} ${ui(tree.lang, "ui.task.return.file", { n: r.seq })} ${dayOf(new Date().toISOString())}`);
   let out = path.join(dir, `${name}.zip`);
   for (let n = 2; fs.existsSync(out); n++) out = path.join(dir, `${name} (${n}).zip`);
   return out;

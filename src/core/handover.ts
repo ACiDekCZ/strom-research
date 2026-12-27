@@ -46,7 +46,7 @@ type Taken = NonNullable<Handover["results"]>[number];
 export const takenResults = (h: Handover | undefined): Taken[] => (h?.results ?? []).filter((r) => !r.undone);
 
 /** The day of a moment on this computer's clock: YYYY-MM-DD. */
-function dayOf(iso: string): string {
+export function dayOf(iso: string): string {
   const d = new Date(iso);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }

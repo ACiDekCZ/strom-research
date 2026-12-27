@@ -81,6 +81,9 @@ test("--yes: one file on the desktop named after the dead, never written over; t
   const text = readme(path.join(desk, fs.readdirSync(desk)[0]!));
   assert.match(text, /Jeden úkol genealogického výzkumu[^]*One task of a genealogical research/u);
   assert.ok(text.includes(`strom unpack "${name}"`) && text.includes("strom update") && text.includes("| iex"));
+  // an older strom is updated before it opens the file, in each language
+  assert.match(text, /strom update[^]*strom unpack "[^]*strom update[^]*strom unpack "/u);
+  assert.doesNotMatch(text.slice(text.lastIndexOf("strom unpack")), /strom update/u);
   assert.ok(!/(?<!\r)\n/u.test(text));
   // handed over already: refused; taken back it is as before, and the next file takes another name
   assert.equal((await w.run(["task", "hand", "T1", "--to", TO, "--json"], tty)).json.code, "task.handed");

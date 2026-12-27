@@ -102,11 +102,17 @@ export function humanDay(iso: string, lang: string): string {
   return format(lang, d, d.getUTCFullYear() === year ? "daymonth" : "day");
 }
 
+/** The day of a moment on this computer's clock, not of UTC: what was made after midnight here is of today. */
+export function humanDayHere(iso: string, lang: string): string {
+  const d = new Date(iso);
+  return humanDay(new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())).toISOString(), lang);
+}
+
 /** A moment of the research (an ISO time) on this computer's clock: "3. 10. 23:01" — which of a day's sends it was. */
 export function humanWhen(iso: string, lang: string): string {
   const d = new Date(iso);
   const time = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  return `${humanDay(new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())).toISOString(), lang)} ${time}`;
+  return `${humanDayHere(iso, lang)} ${time}`;
 }
 
 /** An amount in US dollars (what the agents' providers bill). */

@@ -275,7 +275,7 @@ export function readZip(file: string, max?: ZipLimits): ZipEntry[] {
     const count = tail.readUInt16LE(at + 10);
     const cdSize = tail.readUInt32LE(at + 12);
     const cdStart = tail.readUInt32LE(at + 16);
-    if (cdStart === MAX || count === 0xffff) throw new BadZip("a ZIP64 file (over 4 GB) — unpack it with the system and give the folder");
+    if (cdStart === MAX || count === 0xffff) throw new BadZip("a ZIP64 file (over 4 GB) — unpack it with the system and give the folder", { code: "zip.large" });
     // what it says of itself is never believed over the file's own size: no memory is taken for a list it cannot hold
     if (cdStart + cdSize > size) throw new BadZip("a damaged ZIP file");
     if (max && count > max.files) throw new ZipOver("files", `${count} files, at most ${max.files}`);

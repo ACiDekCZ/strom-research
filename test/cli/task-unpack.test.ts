@@ -80,6 +80,28 @@ test("without a person at a terminal nothing is opened; the folder it was unpack
   assert.ok(small(w, "T0001"));
 });
 
+test("a file cut short, empty, or of another program: said in the person's language, with what to ask for; nothing opened", opts, async () => {
+  const w = await computer();
+  const before = fs.readdirSync(treesOf(w));
+  const whole = fs.readFileSync(sample("person"));
+  const files: [string, Buffer][] = [["useknutý.zip", whole.subarray(0, Math.floor(whole.length / 2))], ["prázdný.zip", Buffer.alloc(0)], ["dopis.zip", Buffer.from("Milý bratře")]];
+  const at = files.map(([name, data]) => {
+    const file = path.join(w.dir, name);
+    fs.writeFileSync(file, data);
+    return file;
+  });
+  at.push(zipped(path.join(w.dir, "fotky.zip"), [["fotky/dům.txt", Buffer.from("dům")]]));
+  for (const file of at) {
+    const r = await w.run(["unpack", file], { answers: ["a"] });
+    const text = `${r.out}${r.err}`;
+    assert.notEqual(r.code, 0);
+    assert.ok(text.includes(`soubor je poškozený, nebo ho nevyrobil strom (${path.basename(file)}). Nic z něj se nepřevzalo.`), text);
+    assert.ok(text.includes("požádat o soubor znovu, poslaný jako soubor tak, jak je"), text);
+    assert.doesNotMatch(text, /not a ZIP|damaged/u);
+  }
+  assert.deepEqual(fs.readdirSync(treesOf(w)), before);
+});
+
 test("what this strom does not know is said before the question and after it", opts, async () => {
   const w = await computer();
   const file = changedPack(w, "person", (p) => void (p.of("P0001").aura = "modrá"));
