@@ -46,7 +46,7 @@ import { headImages } from "./readings.ts";
 import { idOrder } from "./idorder.ts";
 import { readFileRetrying, removeRetrying, renameRetrying, stringifyCanonical } from "./json.ts";
 import { cutTask, type CutFile, type TaskCut } from "./taskcut.ts";
-import { leftovers, sentences, textsOf, type Leftovers, type OutText } from "./tasktexts.ts";
+import { leftovers, NOTE_KIND, sentences, textKey, textsOf, type Leftovers, type OutText } from "./tasktexts.ts";
 import { VERSION, type Tree } from "./tree.ts";
 import { ZipWriter, type ZipLimits } from "./zip.ts";
 
@@ -100,6 +100,8 @@ export interface PackOptions {
   audience: Audience;
   with?: readonly string[];
   without?: readonly string[];
+  /** The texts that stay here (core/tasktexts.ts textKey). */
+  drop?: readonly string[];
   shared?: string;
   cut?: TaskCut;
 }
@@ -142,6 +144,7 @@ export function packTask(tree: Tree, taskId: string, o: PackOptions): TaskPack {
   const texts = textsOf(cut.records);
   const notes = o.audience === "own"
     ? notesOf(tree, { images: new Set(cut.files.map((f) => f.id)), named: new Set([cut.task.id, ...cut.records.filter((r): r is Source => r.type === "source").map((r) => r.id)]), living: cut.living })
+      .filter((n) => !o.drop?.includes(textKey(NOTE_KIND, n.name, n.text)))
     : [];
   const files = new Map(cut.files.map((f) => [mediaName(f), f]));
   const recordBytes = Buffer.byteLength(records);
@@ -221,8 +224,16 @@ export interface PackParts {
  * what its record says is refused by `damaged`.
  */
 export function writeZip(out: string, p: PackParts, damaged: (f: CutFile) => Error): void {
-  // beside it, under another name: a half of it is never taken for a package
-  const part = path.join(path.dirname(out), `.${crypto.randomBytes(6).toString("hex")}.strom-part`);
+  const part = halfOf(out);
+  writeHalf(part, p, damaged);
+  settleHalf(part, out);
+}
+
+/** Beside the file, under another name: a half of it is never taken for a package. */
+export const halfOf = (out: string): string => path.join(path.dirname(out), `.${crypto.randomBytes(6).toString("hex")}.strom-part`);
+
+/** The file whole under its other name, nothing of it left on a failure. `at`: before each image, and once all are in. */
+export function writeHalf(part: string, p: PackParts, damaged: (f: CutFile) => Error, at: (done: number, total: number) => void = () => {}): void {
   const zip = new ZipWriter(part);
   try {
     const text = (name: string, s: string) => zip.add(name, Buffer.from(s, "utf8"), ENTRY_TIME);
@@ -231,21 +242,30 @@ export function writeZip(out: string, p: PackParts, damaged: (f: CutFile) => Err
     text(TASK_PACK_MANIFEST, stringifyCanonical(p.manifest));
     text(TASK_PACK_RECORDS, p.records);
     for (const n of p.notes) text(`texts/${n.name}`, n.text);
-    const done = new Set<string>();
-    for (const f of p.files) {
-      const name = mediaName(f);
-      if (done.has(name)) continue;
-      done.add(name);
+    const files = new Map(p.files.map((f) => [mediaName(f), f]));
+    let done = 0;
+    for (const [name, f] of files) {
+      at(done++, files.size);
       const data = readFileRetrying(f.file);
       // another file under its name, or one a disk damaged, never goes out as the image it is not
       if (sha256(data) !== f.sha || data.length !== f.bytes) throw damaged(f);
       zip.add(name, data, ENTRY_TIME);
     }
+    at(done, files.size);
     zip.close();
+  } catch (e) {
+    zip.abort();
+    throw e;
+  }
+}
+
+/** The whole file under its own name. */
+export function settleHalf(part: string, out: string): void {
+  try {
     if (fs.existsSync(out)) throw fileThere(out);
     renameRetrying(part, out);
   } catch (e) {
-    zip.abort();
+    fs.rmSync(part, { force: true });
     throw e;
   }
 }
@@ -260,6 +280,43 @@ export interface WriteOptions {
   commit: () => void;
 }
 
+/** The manifest of a package, with a number and a word of its own. */
+export function manifestOf(tree: Tree, p: TaskPack, from?: string, id: string = crypto.randomUUID()): TaskPackManifest {
+  const { cut } = p;
+  return {
+    kind: TASK_PACK_KIND, format: TASK_PACK_FORMAT, minFormat: TASK_PACK_MIN_FORMAT, needs: [],
+    accepts: { format: [...TASK_RESULT_FORMATS], schema: SCHEMA_VERSION },
+    schema: SCHEMA_VERSION, strom: VERSION, created: new Date().toISOString(), lang: tree.lang,
+    handover: { id, token: crypto.randomBytes(32).toString("base64url"), for: p.audience === "own" ? "own" : "person", protected: p.audience === "other" },
+    task: cut.task.id, title: cut.task.what,
+    ids: { from: TASK_PACK_IDS_FROM },
+    stubs: cut.stubs, hidden: cut.hidden,
+    records: { count: cut.records.length, sha256: sha256(p.records) },
+    media: cut.files.map((f) => ({ id: f.id, file: mediaName(f), sha256: f.sha, bytes: f.bytes, mime: f.mime })),
+    ...(p.notes.length ? { texts: p.notes.map((n) => `texts/${n.name}`) } : {}),
+    ...(from ? { from } : {}),
+  };
+}
+
+/** An image that is not what its record says. */
+export const damagedImage = (task: string) => (f: CutFile): Error =>
+  new StromError(`${f.id} on the disk is not the image its record says`, {
+    hint: `leave it here: --without ${f.id} — what is wrong with it: strom check`,
+    code: "task.hand-image",
+    params: { task, id: f.id },
+  });
+
+/** The task handed over as its package says it; `again`: in place of that hand-over. The caller commits. */
+export function handPack(tree: Tree, p: TaskPack, m: TaskPackManifest, o: { to: string; again?: string }): Task {
+  const { cut } = p;
+  return handTask(tree, cut.task.id, {
+    to: o.to, ...(p.audience === "own" ? { own: true } : {}), id: m.handover.id,
+    sent: Object.fromEntries(cut.records.filter((r: AnyRecord) => r.type === "person").map((r) => [r.id, sha256(stringifyCanonical(r))])),
+    schema: SCHEMA_VERSION, pack: m.records.sha256, hidden: cut.hidden, files: cut.files.map((f) => f.id), token: sha256(m.handover.token),
+    whatOut: cut.task.what, ...(m.from ? { fromName: m.from } : {}), ...(cut.dropped.length ? { dropped: cut.dropped } : {}), ...(o.again ? { again: o.again } : {}),
+  });
+}
+
 /**
  * Write the package and hand the task over, as one: `out` must not be there. The caller holds what a failure takes
  * back of the records (a writing command is a transaction); the file is taken back here.
@@ -271,36 +328,10 @@ export function writeTaskPack(tree: Tree, p: TaskPack, out: string, o: WriteOpti
     assertHandable(was);
     if (p.over) throw overError(p);
     if (fs.existsSync(out)) throw fileThere(out);
-    const id = crypto.randomUUID();
-    const token = crypto.randomBytes(32).toString("base64url");
-    const recordsSha = sha256(p.records);
-    const media = cut.files.map((f) => ({ id: f.id, file: mediaName(f), sha256: f.sha, bytes: f.bytes, mime: f.mime }));
-    const manifest: TaskPackManifest = {
-      kind: TASK_PACK_KIND, format: TASK_PACK_FORMAT, minFormat: TASK_PACK_MIN_FORMAT, needs: [],
-      accepts: { format: [...TASK_RESULT_FORMATS], schema: SCHEMA_VERSION },
-      schema: SCHEMA_VERSION, strom: VERSION, created: new Date().toISOString(), lang: tree.lang,
-      handover: { id, token, for: p.audience === "own" ? "own" : "person", protected: p.audience === "other" },
-      task: cut.task.id, title: cut.task.what,
-      ids: { from: TASK_PACK_IDS_FROM },
-      stubs: cut.stubs, hidden: cut.hidden,
-      records: { count: cut.records.length, sha256: recordsSha },
-      media,
-      ...(p.notes.length ? { texts: p.notes.map((n) => `texts/${n.name}`) } : {}),
-      ...(o.from ? { from: o.from } : {}),
-    };
-    writeZip(out, { readme: o.readme, manifest, records: p.records, notes: p.notes, files: cut.files }, (f) =>
-      new StromError(`${f.id} on the disk is not the image its record says`, {
-        hint: `leave it here: --without ${f.id} — what is wrong with it: strom check`,
-        code: "task.hand-image",
-        params: { task: was.id, id: f.id },
-      }));
+    const manifest = manifestOf(tree, p, o.from);
+    writeZip(out, { readme: o.readme, manifest, records: p.records, notes: p.notes, files: cut.files }, damagedImage(was.id));
     try {
-      const task = handTask(tree, was.id, {
-        to: o.to, ...(p.audience === "own" ? { own: true } : {}), id,
-        sent: Object.fromEntries(cut.records.filter((r: AnyRecord) => r.type === "person").map((r) => [r.id, sha256(stringifyCanonical(r))])),
-        schema: SCHEMA_VERSION, pack: recordsSha, hidden: cut.hidden, files: cut.files.map((f) => f.id), token: sha256(token),
-        whatOut: cut.task.what, ...(o.from ? { fromName: o.from } : {}),
-      });
+      const task = handPack(tree, p, manifest, o);
       o.commit();
       return { file: out, bytes: fs.statSync(out).size, manifest, task };
     } catch (e) {

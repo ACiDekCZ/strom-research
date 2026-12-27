@@ -1338,6 +1338,12 @@
 //                          409 seal.foreign | tree.not-downloaded, 423 locked, 503 research.busy, 500 sort.failed. The
 //                          bridge sorts nothing by it (POST /material/sort is the app's dialog, the person's ask). /status
 //                          sort {confirm: ask|no}: not in an archive nor a research waiting for its agent
+//   /status handover      handing tasks over in the app (spec 201; none in an archive, the demo nor a research waiting for
+//                          its agent): {strom: the first one that opens a file, installUrl, decide: {own, other: human|agent},
+//                          jobs: [the files being made and those that ended less than ten minutes ago, as GET
+//                          handover/jobs/<job>]}, read at each ask; a part of /status of its own. A task handed over in What
+//                          waits: handed {id, to, own?, since, …}; queue[].result {n, from, at, left?}: somebody else's result
+//                          was taken in and the task goes on here
 //   GET <token>/archives  the archives and the way the agent's images go there (spec 206 K1.1, core/archivesview.ts): {rev,
 //                          common, commonAffected, items [{key, name, hosts, route: direct|slow|browser|ask|manual|signed|
 //                          none, by: strom|person, decided?, allowed, archiveAllows, defaultRoute, browser, agent?, reason,
@@ -1477,7 +1483,7 @@ import { settleAppEdits } from "./appeditfix.ts";
 import { settleNameStatus } from "./namestatusfix.ts";
 import { AppListener } from "./liveapp.ts";
 import { eventWordsBridge, eventWordsNoBridge, settleEventWords } from "./eventwords.ts";
-import { appAsksMissing, appDecidesClaims, appDecidesHere, appShowsMove, appShowsPictureKind } from "./stromapp.ts";
+import { BETA_RESEARCH_URL, HANDOVER_SINCE, RESEARCH_URL, appAsksMissing, appDecidesClaims, appDecidesHere, appShowsMove, appShowsPictureKind } from "./stromapp.ts";
 import { browserState, treeBrowserArchives } from "./browserhelp.ts";
 import { browserFix, hideBrowserFix } from "./browserfix.ts";
 import { opsLogsOf } from "./opslog.ts";
@@ -1517,7 +1523,8 @@ import { excerptLevel, excerptSizes, INPUT_MARK, LEVELS, turned } from "./excerp
 import { endWork, excerptAnswer, excerptOnThread, fixesOnThread, gedOnThread, gedSizeKnown, gedVariant, storedGed, storeGed, threadsStarted, tidyStoredGeds, widgetOnThread, type GedImages, type GedMade } from "./liveged.ts";
 import { IMAGE_MIME, IMAGE_SHA, imageFile, readImage } from "./liveimages.ts";
 import { markServedWithMedia, treeMediaFile } from "./treemedia.ts";
-import { isStatusPart, secs, splitStatus, stampOne, stampPaths, StatusBusy, StatusKeeper, STATUS_PARTS, type ArchivesMade, type LogPeriod, type StatusMade, type StatusPart, type SignSaid, withSign } from "./livestatus.ts";
+import { isStatusPart, secs, splitStatus, stampOne, stampPaths, StatusBusy, StatusKeeper, STATUS_PARTS, type ArchivesMade, type LogPeriod, type StatusMade, type StatusPart, type SignSaid, withJobs, withSign } from "./livestatus.ts";
+import { anyJobs, jobsShown } from "./handjobs.ts";
 import { timed } from "./timing.ts";
 import { archivesFile } from "./terms.ts";
 import { connectorsDir } from "./connector.ts";
@@ -1681,7 +1688,7 @@ import { decodeGedcom, looksLikeGedcom } from "../gedcom/encoding.ts";
 import { utf8Env } from "./utf8env.ts";
 import { WRITE_PHASES } from "./writeclock.ts";
 import { ofFolder, ofOne } from "./remembered.ts";
-import { handedError, isHanded } from "./handover.ts";
+import { handedError, isHanded, leftByResult } from "./handover.ts";
 import { theirsBeside } from "./theirs.ts";
 
 export interface LiveInfo {
@@ -3764,6 +3771,11 @@ function channelOf(env: Env): { channel?: "beta" } {
   return updateChannel(env) === "beta" ? { channel: "beta" } : {};
 }
 
+/** /status handover: from which strom a file is opened and where it is had; who decides about a result (a person, until told otherwise). */
+function handoverStatus(env: Env): Record<string, unknown> {
+  return { strom: HANDOVER_SINCE, installUrl: updateChannel(env) === "beta" ? BETA_RESEARCH_URL : RESEARCH_URL, decide: { own: "human", other: "human" }, jobs: [] };
+}
+
 /** At most so many tasks of the queue the app is told (the rest counted): what comes next, then what was put aside. */
 const QUEUE_NEXT = 14;
 const QUEUE_PARKED = 6;
@@ -3775,6 +3787,8 @@ interface QueueItem {
   state: "next" | "parked";
   /** The person's own task marked to look at again (spec 194 V2): it stays in the queue, so marked (its changes). */
   review?: { count: number };
+  /** Somebody else's result was taken in and the task goes on here (spec 201): how many, from whom, when, what they said is left. */
+  result?: NonNullable<ReturnType<typeof leftByResult>>;
   /** Its place in the whole queue (1: the next one, the one at work first): none for a task put aside (feature queue.page). */
   pos?: number;
   person?: string;
@@ -3846,7 +3860,7 @@ function whereInQueue(place: (t: Task) => Placed, offLine: OffLine, file: Offlin
 
 /** One task as the queue has it: ranked (in the queue: its place, its why, its own turn), else as it stands among the lines alone. */
 function queueItem(tree: Tree, place: (t: Task) => Placed, offLine: OffLine, file: OfflineFile, state: "next" | "parked", t: Task, r?: Ranked, pos?: number, holds?: QueueHolds): QueueItem {
-  return { id: t.id, text: humanTask(tree, t.what, tree.lang), state, ...(pos ? { pos } : {}), ...personOf(t), ...whereInQueue(place, offLine, file, t, r), ...(r?.own ? { own: r.own } : {}), ...(r?.reason ? { why: r.reason } : {}), ...(forStory(t) ? { kind: "story" as const } : forHistory(t) ? { kind: "history" as const } : {}), taskKind: taskKind(t), ...housePart(tree, t), ...bookPart(tree, t), ...(r?.sameBook ? { sameBook: r.sameBook } : {}), ...holdPart(tree, t, holds), ...historyPart(tree, t), ...(isInstruction(t) ? { instruction: { text: t.instruction!.text, materials: t.instruction!.materials, from: t.instruction!.from } } : {}), ...answeredPart(tree, t), ...((m) => (m ? { review: m } : {}))(queueMark(t)) };
+  return { id: t.id, text: humanTask(tree, t.what, tree.lang), state, ...(pos ? { pos } : {}), ...personOf(t), ...whereInQueue(place, offLine, file, t, r), ...(r?.own ? { own: r.own } : {}), ...(r?.reason ? { why: r.reason } : {}), ...(forStory(t) ? { kind: "story" as const } : forHistory(t) ? { kind: "history" as const } : {}), taskKind: taskKind(t), ...housePart(tree, t), ...bookPart(tree, t), ...(r?.sameBook ? { sameBook: r.sameBook } : {}), ...holdPart(tree, t, holds), ...historyPart(tree, t), ...(isInstruction(t) ? { instruction: { text: t.instruction!.text, materials: t.instruction!.materials, from: t.instruction!.from } } : {}), ...answeredPart(tree, t), ...((m) => (m ? { review: m } : {}))(queueMark(t)), ...((x) => (x ? { result: x } : {}))(leftByResult(t)) };
 }
 
 /** The latest session on each task, read once for a tree's state (the items' `answered`). */
@@ -4773,6 +4787,9 @@ export function status(root: string, env: Env, version?: string, seen?: Readings
     // the fingerprint of GET /archives, made here at once (beside) — nothing of a signature; none in an archive, a
     // research waiting for its agent, the sample research
     ...(archive || demo ? {} : { archives: timed("archives", () => archivesNow(tree, env, settings.shared()?.value, ranked, beside)) }),
+    // handing tasks over in the app (spec 201): what it needs before anything is asked; the files being made are told at
+    // each ask (withJobs). None in an archive, a research waiting for its agent, the sample research
+    ...(archive || demo ? {} : { handover: handoverStatus(env) }),
     inbox: timed("inbox", () => ({ trees: inboxTrees(root, env), material: materialWaiting(tree) })),
     sends: timed("sends", () => recentSends(root, tree)),
     batches: timed("batches", () => batchStatus(tree)),
@@ -5279,10 +5296,19 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   // …and the app's request to sign for an archive (core/archivesign.ts): its times run, so it is reckoned at each ask;
   // to the person's own browser on this computer alone (hoisted: lowersFrom is made below, before any ask)
   const signSaid = (req: http.IncomingMessage): SignSaid | undefined => (lowersFrom(req) ? undefined : askSaid(env));
-  const statusNow = (made: StatusMade, lite: boolean, sign?: SignSaid): string => {
+  // …and the files of tasks being handed over (core/handjobs.ts), to whoever asks: a phone only sees them
+  const jobsNow = (): Record<string, unknown>[] => {
+    if (!anyJobs(root)) return [];
+    try {
+      return jobsShown(Tree.open(root, env));
+    } catch {
+      return []; // the research is not readable just now: they are said at the next ask
+    }
+  };
+  const statusNow = (made: StatusMade, lite: boolean, sign?: SignSaid, jobs: Record<string, unknown>[] = []): string => {
     const text = lite ? made.lite : made.full;
     const said = made.said ?? {};
-    const patch: { phone?: unknown; links?: unknown; free?: number; recent?: unknown; sign?: SignSaid } = sign ? { sign } : {};
+    const patch: { phone?: unknown; links?: unknown; free?: number; recent?: unknown; sign?: SignSaid; jobs?: unknown } = { ...(sign ? { sign } : {}), ...(jobs.length ? { jobs } : {}) };
     if (said.phone !== undefined) {
       const p = phoneSummaryNow(env);
       if (JSON.stringify(p) !== said.phone) patch.phone = p;
@@ -5317,6 +5343,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     if (patch.recent !== undefined) o.recent = patch.recent;
     if (sign && lite) (o.parts as Record<string, string>).archives = withSign(made, sign).rev;
     else if (sign && o.archives) o.archives = { ...(o.archives as object), sign };
+    if (jobs.length && lite) (o.parts as Record<string, string>).handover = withJobs(made, jobs).rev;
+    else if (jobs.length && o.handover) o.handover = { ...(o.handover as object), jobs };
     const media = (o.accepts as { media?: { free?: number } } | undefined)?.media;
     if (patch.free !== undefined && media) media.free = patch.free;
     const out = JSON.stringify(o);
@@ -6726,7 +6754,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         statusVersion = version;
         keeper.get(version).then(
           // the runs (spec 126): read now, never kept with what was made (a run's step changes every few seconds)
-          (made) => res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(withHandoffs(statusNow(made, lite, signSaid(req)), handoffsNow(root), made.runs ? runsLive(root, () => new Settings(env, {}).agent(Tree.open(root, env).config).value, runTaskText(root, env)) : undefined)),
+          (made) => res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(withHandoffs(statusNow(made, lite, signSaid(req), jobsNow()), handoffsNow(root), made.runs ? runsLive(root, () => new Settings(env, {}).agent(Tree.open(root, env).config).value, runTaskText(root, env)) : undefined)),
           (e) => failed(req, res, e),
         );
       } else if (what === "status" && sub && !act) {
@@ -6735,7 +6763,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
         if (!isStatusPart(part)) res.writeHead(404, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(refusal(`no such part of /status: ${Object.keys(STATUS_PARTS).join(", ")}`, "status.part")));
         else
           keeper.get(version).then(
-            (made) => res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end((part === "archives" ? withSign(made, signSaid(req)) : made.parts[part]).text),
+            (made) => res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end((part === "archives" ? withSign(made, signSaid(req)) : part === "handover" ? withJobs(made, jobsNow()) : made.parts[part]).text),
             (e) => failed(req, res, e),
           );
       } else if (what === "archives" && !sub) {

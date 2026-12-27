@@ -314,6 +314,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
         whatOut: { t: "string" },
         fromName: S({ max: 300 }),
         snoozed: S({ max: 40 }),
+        dropped: { t: "strings" },
         results: { t: "any" },
         back: { t: "object", of: { at: S({ req: true, max: 40 }), by: S({ req: true, max: 100 }) } },
       },

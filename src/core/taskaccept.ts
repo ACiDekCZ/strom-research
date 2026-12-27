@@ -513,6 +513,7 @@ class Taker implements Desk {
       const { refused: _r, ...was } = x ?? { id: plan.result.id, seq: plan.result.seq, at: this.at, session, ...(head ? { head } : {}) } as Result;
       return {
         ...was,
+        ...(x || plan.result.finished ? {} : { unfinished: wordsHere(plan.result.left ?? "", this.t) }),
         ...(Object.keys(ids).length ? { ids } : {}), ...(joined.length ? { joined } : {}), left: [...new Set([...this.left, ...this.leads])], ...(refused.length ? { refused } : {}), ...(conflicts.length ? { conflicts } : {}),
       };
     };
@@ -593,6 +594,8 @@ class Taker implements Desk {
     }
     const task = records.find((r): r is Task => r.id === h.task.id);
     const entry = takenResults(task?.handovers?.find((x) => x.id === h.handover.id)).find((x) => x.id === w.plan.result.id);
+    // (what is left of the task, said at the hand-over itself: theirs as any other of their words)
+    if (entry?.unfinished) words.add(wordsKey(task!.id, entry.unfinished));
     if (entry && words.size) entry.words = [...new Set([...(entry.words ?? []), ...words])];
   }
 

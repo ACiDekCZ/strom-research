@@ -95,7 +95,7 @@ export function wentOut(tree: Tree, h: HandedOver, m: Pick<TaskResultManifest, "
   try {
     out = lookAt(tree, handover.head, (then) => {
       const living = livingOfTree(then, new Date(handover.at).getFullYear());
-      const cut = cutTask(then, task.id, { audience, living, went: handover.files ?? [] });
+      const cut = cutTask(then, task.id, { audience, living, went: handover.files ?? [], drop: handover.dropped ?? [] });
       const exact = sha256(stringifyCanonical(cut.records)) === handover.pack && m.handover.schema === SCHEMA_VERSION;
       const hash = new Map(exact ? [] : cut.records.map((r) => [r.id, sha256(stringifyCanonical(r))]));
       const taken = new Map<string, AnyRecord>();

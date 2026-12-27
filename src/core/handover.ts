@@ -51,6 +51,12 @@ export function dayOf(iso: string): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/** The day `days` after that one: YYYY-MM-DD. */
+export function dayAfter(day: string, days: number): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y!, m! - 1, d! + days)).toISOString().slice(0, 10);
+}
+
 /** To whom a task is handed over, since which day, how many results came. None: it is not handed over. */
 export function handedTo(t: Task): { to: string; since: string; results: number } | undefined {
   if (!isHanded(t)) return undefined;
@@ -120,39 +126,56 @@ export function handName(to: string): string {
   return name;
 }
 
+/** The task as it waits for its result, what it was before kept in it. */
+function handedAs(lang: string, t: Task, o: { id: string; to: string; own: boolean; since: string; by: string }): Task {
+  const on = phrase(lang, "handed.on", { to: o.to, day: dayOf(o.since) });
+  const before = { state: t.state, ...Object.fromEntries(BEFORE_FIELDS.filter((k) => t[k] !== undefined).map((k) => [k, t[k]])) };
+  const next: Task = { ...t };
+  for (const k of BEFORE_FIELDS) if (k !== "state") delete next[k];
+  return Object.assign(next, {
+    state: "waiting",
+    waitingOn: on,
+    // for an older strom and today's app: a wait of the person's, its request sent — never woken nor done by an agent
+    wait: { kind: "other", to: o.to, human: true },
+    sent: { at: o.since, by: o.by },
+    handed: { id: o.id, on, ...(o.own ? { own: true as const } : {}), before },
+  } satisfies Partial<Task>);
+}
+
 /**
  * Hand a task over: it waits for `to` from now on, what it was before is kept whole. `id`: the hand-over's, as its
  * package says it (core/taskpack.ts); `sent`: each person as they went, by the hash of the canonical text of
  * schema `schema`; `pack`: the hash of the package's records; `files`: whose files went;
- * `whatOut`, `fromName`: the title that went, whom the file says it is from. Under the tree's lock; the caller commits.
+ * `whatOut`, `fromName`: the title that went, whom the file says it is from; `dropped`: the texts that stayed here;
+ * `again`: the hand-over this one is instead of, closed with it. Under the tree's lock; the caller commits.
  */
-export function handTask(tree: Tree, id: string, o: { to: string; own?: boolean; id?: string; sent?: Record<string, string>; schema?: number; pack?: string; hidden?: string[]; files?: string[]; token?: string; whatOut?: string; fromName?: string }): Task {
+export function handTask(tree: Tree, id: string, o: { to: string; own?: boolean; id?: string; sent?: Record<string, string>; schema?: number; pack?: string; hidden?: string[]; files?: string[]; token?: string; whatOut?: string; fromName?: string; dropped?: string[]; again?: string }): Task {
   return tree.withTreeLock(() => {
-    const t = tree.get<Task>(id);
+    const was = tree.get<Task>(id);
+    const t = o.again !== undefined && was?.type === "task" && was.handed?.id === o.again ? beforeHanded(was) : was;
     if (t?.type !== "task") throw new UsageError(`no task ${id}`, { hint: "strom task list", code: "task.none", params: { id } });
     assertHandsOver(tree);
     assertHandable(t);
     const to = handName(o.to);
     const at = now();
-    const on = phrase(tree.lang, "handed.on", { to, day: dayOf(at) });
     const uuid = o.id ?? crypto.randomUUID();
     const head = git.head(tree.root);
-    const before = { state: t.state, ...Object.fromEntries(BEFORE_FIELDS.filter((k) => t[k] !== undefined).map((k) => [k, t[k]])) };
-    const next: Task = { ...t };
-    for (const k of BEFORE_FIELDS) if (k !== "state") delete next[k];
-    Object.assign(next, {
-      state: "waiting",
-      waitingOn: on,
-      // for an older strom and today's app: a wait of the person's, its request sent — never woken nor done by an agent
-      wait: { kind: "other", to, human: true },
-      sent: { at, by: tree.actor },
-      handed: { id: uuid, on, ...(o.own ? { own: true } : {}), before },
-      handovers: [...(t.handovers ?? []), { id: uuid, to, at, by: tree.actor, ...(o.token ? { token: o.token } : {}), ...(head ? { head } : {}), ...(o.sent ? { sent: o.sent } : {}), ...(o.schema ? { schema: o.schema } : {}), ...(o.pack ? { pack: o.pack } : {}), ...(o.hidden?.length ? { hidden: o.hidden } : {}), ...(o.own ? { own: true as const } : {}), ...(o.files ? { files: o.files } : {}), ...(o.whatOut ? { whatOut: o.whatOut } : {}), ...(o.fromName ? { fromName: o.fromName } : {}) }],
+    const next: Task = Object.assign(handedAs(tree.lang, t, { id: uuid, to, own: !!o.own, since: at, by: tree.actor }), {
+      handovers: [...(t.handovers ?? []).map((h) => (h.id === o.again && !h.back ? { ...h, back: { at, by: tree.actor } } : h)), { id: uuid, to, at, by: tree.actor, ...(o.token ? { token: o.token } : {}), ...(head ? { head } : {}), ...(o.sent ? { sent: o.sent } : {}), ...(o.schema ? { schema: o.schema } : {}), ...(o.pack ? { pack: o.pack } : {}), ...(o.hidden?.length ? { hidden: o.hidden } : {}), ...(o.own ? { own: true as const } : {}), ...(o.files ? { files: o.files } : {}), ...(o.whatOut ? { whatOut: o.whatOut } : {}), ...(o.fromName ? { fromName: o.fromName } : {}), ...(o.dropped?.length ? { dropped: o.dropped } : {}) }],
       updated: at,
     } satisfies Partial<Task>);
     tree.put(next, { op: "task.hand", targets: [t.id], summary: `${t.id} handed to ${to}` });
     return next;
   });
+}
+
+/** A task handed over as it was before; any other as it is. */
+export function beforeHanded(t: Task): Task {
+  if (!isHanded(t) || !t.handed) return t;
+  const next: Task = { ...t };
+  for (const k of BEFORE_FIELDS) if (k !== "state") delete next[k];
+  delete next.handed;
+  return Object.assign(next, t.handed.before);
 }
 
 /** Take a task handed over back: as it was before, its hand-over kept (with when it ended). Under the tree's lock. */
@@ -161,14 +184,60 @@ export function takeBack(tree: Tree, id: string): Task {
     const t = tree.get<Task>(id);
     if (t?.type !== "task") throw new UsageError(`no task ${id}`, { hint: "strom task list", code: "task.none", params: { id } });
     if (!isHanded(t)) throw new UsageError(`${t.id} is not handed over (it is ${t.state})`, { hint: "the tasks handed over: strom task list --handed", code: "task.not-handed", params: { task: t.id } });
-    const { id: uuid, before } = t.handed!;
+    const uuid = t.handed!.id;
     const at = now();
-    const next: Task = { ...t };
-    for (const k of BEFORE_FIELDS) if (k !== "state") delete next[k];
-    delete next.handed;
-    Object.assign(next, before, { handovers: (t.handovers ?? []).map((h) => (h.id === uuid ? { ...h, back: { at, by: tree.actor } } : h)), updated: at });
+    const next: Task = Object.assign(beforeHanded(t), { handovers: (t.handovers ?? []).map((h) => (h.id === uuid ? { ...h, back: { at, by: tree.actor } } : h)), updated: at });
     tree.put(next, { op: "task.back", targets: [t.id], summary: `${t.id} taken back from ${handedTo(t)!.to}` });
     return next;
+  });
+}
+
+/** The task of a hand-over, and that hand-over. */
+export function taskOfHandover(tree: Tree, handover: string): { task: Task; handover: NonNullable<Task["handovers"]>[number] } | undefined {
+  for (const t of tree.list<Task>("task")) {
+    const h = t.handovers?.find((x) => x.id === handover);
+    if (h) return { task: t, handover: h };
+  }
+  return undefined;
+}
+
+/**
+ * Whether a taking back can itself be taken back (the app's „undo"): the task is as the taking back left it — nothing
+ * wrote into it since — and it is its last hand-over.
+ */
+export function canHandAgain(t: Task, handover: string): boolean {
+  const h = t.handovers?.at(-1);
+  return !!h?.back && h.id === handover && !isHanded(t) && t.updated === h.back.at && !t.retracted;
+}
+
+/** The task handed over again to whom it was, by the same file: the taking back undone. Under the tree's lock. */
+export function handBackAgain(tree: Tree, id: string, handover: string): Task {
+  return tree.withTreeLock(() => {
+    const t = tree.get<Task>(id);
+    if (t?.type !== "task") throw new UsageError(`no task ${id}`, { hint: "strom task list", code: "task.none", params: { id } });
+    assertHandsOver(tree);
+    if (!canHandAgain(t, handover)) throw new UsageError(`${t.id} was changed since it was taken back: it is handed over with a new file`, { hint: `strom task hand ${t.id}`, code: "task.hand-state", textCode: "task.hand-state.over", hintCode: "task.hand-state", params: { task: t.id } });
+    assertHandable(t);
+    const h = t.handovers!.at(-1)!;
+    const at = now();
+    const { back: _b, ...stands } = h;
+    const next: Task = { ...handedAs(tree.lang, t, { id: h.id, to: h.to, own: !!h.own, since: h.at, by: h.by }), handovers: [...t.handovers!.slice(0, -1), stands], updated: at };
+    tree.put(next, { op: "task.hand", targets: [t.id], summary: `${t.id} handed to ${h.to} still: its taking back undone` });
+    return next;
+  });
+}
+
+/** Not said again as long without a word for HANDED_LONG_DAYS from today. Under the tree's lock. */
+export function snoozeHanded(tree: Tree, id: string, handover: string, nowMs = Date.now()): { task: Task; until: string } {
+  return tree.withTreeLock(() => {
+    const t = tree.get<Task>(id);
+    if (t?.type !== "task" || !isHanded(t) || t.handed!.id !== handover) throw new UsageError(`${id} is not handed over by ${handover}`, { hint: "the tasks handed over: strom task list --handed", code: "task.not-handed", params: { task: id } });
+    const until = dayAfter(dayOf(new Date(nowMs).toISOString()), HANDED_LONG_DAYS);
+    const h = handoverOf(t)!;
+    if (h.snoozed === until) return { task: t, until };
+    const next: Task = { ...t, handovers: t.handovers!.map((x) => (x.id === handover ? { ...x, snoozed: until } : x)), updated: now() };
+    tree.put(next, { op: "task.snooze", targets: [t.id], summary: `${t.id} handed to ${h.to}: not said again before ${until}` });
+    return { task: next, until };
   });
 }
 
@@ -182,8 +251,41 @@ export function handedDays(t: Task, nowMs = Date.now()): number {
   return Math.max(0, Math.round((Date.parse(dayOf(new Date(nowMs).toISOString())) - Date.parse(since)) / 86_400_000));
 }
 
-/** Handed over long ago, no result back: the person hears of it again. */
+/** Handed over long ago — or its last result came long ago — and not put off (`snoozed`): the person hears of it again. */
 export function handedLong(t: Task, nowMs = Date.now()): boolean {
-  const h = handedTo(t);
-  return !!h && !takenResults(handoverOf(t)).length && handedDays(t, nowMs) > HANDED_LONG_DAYS;
+  if (!isHanded(t)) return false;
+  const h = handoverOf(t);
+  const today = dayOf(new Date(nowMs).toISOString());
+  const last = [dayOf(h?.at ?? t.sent?.at ?? t.updated), ...takenResults(h).map((r) => dayOf(r.at))].sort().at(-1)!;
+  return today > dayAfter(last, HANDED_LONG_DAYS) && today >= (h?.snoozed ?? "");
+}
+
+/** A task handed over as /status says it among what waits (`waiting[].handed`, feature task.handover). */
+export interface HandedSaid {
+  to: string;
+  kind: "person" | "computer";
+  since: string;
+  results: number;
+  /** Long without a word: the person is told again (never by its phase — an older app would show a step with no button). */
+  remind: boolean;
+  /** The number of the hand-over: what every action on it names. */
+  handover: string;
+  whatOut?: string;
+  fromName?: string;
+}
+
+/** None: it is not handed over. */
+export function handedSaid(t: Task, nowMs = Date.now()): HandedSaid | undefined {
+  const to = handedTo(t);
+  if (!to) return undefined;
+  const h = handoverOf(t);
+  return { to: to.to, kind: t.handed!.own ? "computer" : "person", since: to.since, results: to.results, remind: handedLong(t, nowMs), handover: t.handed!.id, ...(h?.whatOut ? { whatOut: h.whatOut } : {}), ...(h?.fromName ? { fromName: h.fromName } : {}) };
+}
+
+/** What the last result taken in left of a task that came back not done: `n` its number, `left` somebody else's words. */
+export function leftByResult(t: Task): { n: number; from: string; at: string; left?: string } | undefined {
+  if (isHanded(t) || t.state === "done" || t.state === "dropped") return undefined;
+  const last = (t.handovers ?? []).flatMap((h) => takenResults(h).map((r) => ({ h, r }))).sort((a, b) => (a.r.at < b.r.at ? -1 : a.r.at > b.r.at ? 1 : 0)).at(-1);
+  if (last?.r.unfinished === undefined) return undefined;
+  return { n: last.r.seq, from: last.h.to, at: last.r.at, ...(last.r.unfinished ? { left: last.r.unfinished } : {}) };
 }

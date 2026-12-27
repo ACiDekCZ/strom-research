@@ -4,6 +4,7 @@
 // the preview shows the person where a living one may still be named, before the file is made. It only points; what it
 // does not find (a living person who is not in the tree, a description without a name) only reading the texts tells.
 
+import crypto from "node:crypto";
 import type { AnyRecord, Family, Person } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { idOrder } from "./idorder.ts";
@@ -12,6 +13,7 @@ import { addPartners, type NamedPerson } from "../gedcom/livingtexts.ts";
 import { familyForms } from "../gedcom/livingpairs.ts";
 import { otherGivenCases } from "./givennames.ts";
 import { foldWord, nameTokens, wordsOf, type NameToken } from "./nameforms.ts";
+import { validateRecord } from "./validate.ts";
 
 /** A text of a record that goes: whose, where in it. */
 export interface OutText {
@@ -47,11 +49,73 @@ const field = (t: OutText): string => t.path.split(".").filter((x) => !/^(?:\d+|
 /** The texts a person reads through before they go: sentences and names, no day, no place, no address. */
 export const sentences = (texts: readonly OutText[]): OutText[] => texts.filter((t) => t.kind !== "url" && !VALUES.has(field(t)));
 
+/** What a text is, for a person: the record and the field ("source.note", "task.what"). */
+export function textKind(type: string, t: OutText): string {
+  const at = t.path.split(".").filter((x) => !/^(?:\d+|[A-Z]\d+)$/u.test(x));
+  if (at.at(-1) === "text" && at.at(-2) === "notes") at.splice(-2, 2, "note");
+  return [type, ...at].join(".");
+}
+/** The kind of a note kept as a file beside the sources (texts/ of the package). */
+export const NOTE_KIND = "file.note";
+
+/** A text of a record as the app names it: another text, another key — what was read or left here is that text alone. */
+export const textKey = (kind: string, id: string, text: string): string => crypto.createHash("sha256").update(`${kind}\n${id}\n${text}`).digest("hex").slice(0, 16);
+
+/** The free texts a record is whole without: a note, or what explains it. */
+const EXPLAINS = new Set(["note", "reason", "reasoning", "detail", "layout", "unlocated", "why"]);
+
+/** The record without one of its texts; none: it needs it (a transcript, a title, what a task asks). */
+function without(r: AnyRecord, t: OutText): AnyRecord | undefined {
+  if (t.kind !== "free") return undefined;
+  const steps = t.path.split(".");
+  const note = steps.at(-1) === "text" && steps.at(-3) === "notes";
+  if (!note && (r.type === "task" || !EXPLAINS.has(steps.at(-1)!))) return undefined;
+  const copy = structuredClone(r);
+  let at: unknown = copy;
+  for (const s of steps.slice(0, note ? -2 : -1)) {
+    if (Array.isArray(at)) at = at.find((x) => (x as { id?: unknown })?.id === s) ?? at[Number(s) - 1];
+    else at = (at as Record<string, unknown> | undefined)?.[s];
+  }
+  if (!at || typeof at !== "object") return undefined;
+  if (note) {
+    const list = at as { id?: unknown }[];
+    const i = list.findIndex((x) => x.id === steps.at(-2));
+    list.splice(i >= 0 ? i : Number(steps.at(-2)) - 1, 1);
+  } else delete (at as Record<string, unknown>)[steps.at(-1)!];
+  return validateRecord(copy).length > validateRecord(r).length ? undefined : copy;
+}
+
+/** Whether a text can stay here and its record go. */
+export const droppable = (r: AnyRecord, t: OutText): boolean => !!without(r, t);
+
+/** The records without the texts of these keys, and which of the keys were found. */
+export function dropTexts(records: AnyRecord[], keys: ReadonlySet<string>): { records: AnyRecord[]; dropped: string[] } {
+  const dropped = new Set<string>();
+  const out = records.map((was) => {
+    let r = was;
+    // one at a time: an item gone moves the numbers of those behind it
+    for (;;) {
+      const next = textsOf([r]).flatMap((t) => {
+        const key = textKey(textKind(r.type, t), r.id, t.text);
+        const x = keys.has(key) ? without(r, t) : undefined;
+        return x ? [{ key, x }] : [];
+      })[0];
+      if (!next) return r;
+      dropped.add(next.key);
+      r = next.x;
+    }
+  });
+  return { records: out, dropped: [...dropped].sort() };
+}
+
 export interface Place {
   id: string;
   path: string;
   /** The words around it. */
   words: string;
+  /** Where in the text (UTF-16); an address whole: its words are in escapes. */
+  from: number;
+  to: number;
 }
 
 export interface Leftovers {
@@ -148,7 +212,7 @@ export function leftovers(tree: Tree, texts: readonly OutText[], living: Living)
   const alone = new Map<string, { surname: string; dead: boolean; at: Place[] }>();
   for (const one of texts) {
     const { id, path, text, kind } = one;
-    for (const { from, to } of phonesIn(one)) out.phones.push({ id, path, words: around(text, from, to) });
+    for (const { from, to } of phonesIn(one)) out.phones.push({ id, path, words: around(text, from, to), from, to });
     // an address keeps its words in escapes
     const said = kind === "url" ? decoded(text) : text;
     const tokens = nameTokens(said);
@@ -161,7 +225,7 @@ export function leftovers(tree: Tree, texts: readonly OutText[], living: Living)
       // a name a dead person of the tree bears as written is theirs as well: it stays, and is no sign of a living one
       const signs = near.filter((x) => !dead.some((d) => d.own && givenBy(d.who, x, said) === "sure"));
       const of = [...new Set(theirs.filter((b) => signs.some((x) => givenBy(b.who, x, said))).map((b) => b.who.id))].sort(idOrder);
-      const place: Place = { id, path, words: around(said, t.start, t.end) };
+      const place: Place = { id, path, words: around(said, t.start, t.end), ...(kind === "url" ? { from: 0, to: text.length } : { from: t.start, to: t.end }) };
       if (of.length) out.names.push({ ...place, of });
       const own = theirs.find((b) => b.own);
       if (!own || of.length || (!t.cap && kind !== "name" && kind !== "url")) continue;

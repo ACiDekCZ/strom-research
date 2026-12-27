@@ -50,6 +50,7 @@ export const STATUS_PARTS = {
   researches: ["researches"],
   books: ["books"],
   archives: ["archives"],
+  handover: ["handover"],
 } as const;
 export type StatusPart = keyof typeof STATUS_PARTS;
 
@@ -166,6 +167,20 @@ export function withSign(made: StatusMade, sign: SignSaid | undefined): { rev: s
   const archives = { ...(o.archives as object), sign };
   const rev = revOf(JSON.stringify({ archives }));
   return { rev, text: JSON.stringify({ ...o, rev, archives }) };
+}
+
+/**
+ * The part of handing over with the files being made (core/handjobs.ts), reckoned at each ask as the archives' request
+ * is: none at work nor just ended, or no handing over here — the part as it was made.
+ */
+export function withJobs(made: StatusMade, jobs: readonly object[]): { rev: string; text: string } {
+  const part = made.parts.handover;
+  if (!jobs.length) return part;
+  const o = JSON.parse(part.text) as Record<string, unknown>;
+  if (!o.handover) return part;
+  const handover = { ...(o.handover as object), jobs };
+  const rev = revOf(JSON.stringify({ handover }));
+  return { rev, text: JSON.stringify({ ...o, rev, handover }) };
 }
 
 /** What the thread is asked: /status for the app of that version, for the state key. */

@@ -147,7 +147,12 @@ function told(r: AnyRecord, theirs: Theirs, lang: string): AnyRecord {
     else if (typeof v.by === "string" && typeof v.text === "string") who = theirs.of(v.by) ?? (v.by === "user" && whose && String(v.at ?? "") <= (whose as Whose & { at: string }).at ? whose : undefined);
     return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, under(rule, k) === "-" ? x : walk(x, under(rule, k), k, who)]));
   };
-  const rule: Table = r.type === "session" ? { ...(FIELDS.session as Table), summary: "T", next: "T" } : (FIELDS[r.type] as Table);
+  const rule: Table = {
+    ...(FIELDS[r.type] as Table),
+    ...(r.type === "session" ? { summary: "T", next: "T" } : {}),
+    // (of a task's hand-overs, what a result left of it: their words as well)
+    ...(r.type === "task" ? { handovers: { results: { unfinished: "T" } } } : {}),
+  };
   const out = walk(r, rule, "", theirs.of(r.id)) as AnyRecord;
   return any ? out : r;
 }

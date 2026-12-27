@@ -989,6 +989,10 @@ export function importAppUrl(file: string, settings: Settings): string {
 
 /** The page for people starting research with an AI agent: what an agent is, which one, how to install it. */
 export const RESEARCH_URL = "https://stromapp.info/research/";
+/** The same page of the beta channel. */
+export const BETA_RESEARCH_URL = "https://beta.stromapp.info/research/";
+/** The first strom that opens a task handed over (spec 201): the app says it of the file that goes out. */
+export const HANDOVER_SINCE = "1.47.0";
 
 /** That page in the user's language (it speaks en, cs, de, pl), at a section: "agents". */
 export function researchUrl(lang: string, section?: string): string {

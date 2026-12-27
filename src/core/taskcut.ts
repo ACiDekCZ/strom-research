@@ -22,6 +22,8 @@ import { UsageError } from "./errors.ts";
 import { idOrder } from "./idorder.ts";
 import { FIELDS, OFF, citedBy, ending, livingIn, outgoing, type Audience, type Living, type Rule, type Table } from "./handfields.ts";
 import { hypothesisPeople } from "./directions.ts";
+import { beforeHanded } from "./handover.ts";
+import { dropTexts } from "./tasktexts.ts";
 import { birthEvent, deathEvent, displayName, familiesAsChild, familiesAsPartner, primaryName, sameSurname } from "./people.ts";
 import { booksOfTask, liveBook } from "./books.ts";
 import { houseIndex, housesOfTask, townOfTask } from "./houses.ts";
@@ -82,6 +84,10 @@ export interface TaskCut {
   /** Whom of the living the task is about, for another person: only the person's word lets it go. */
   about: string[];
   living: Living;
+  /** The texts of `drop` found and left out. */
+  dropped: string[];
+  /** The images and materials that stay here unless the person adds them, added or not: why. */
+  stays: Map<string, { why: LeftFile["why"]; host?: string }>;
 }
 
 export interface CutOptions {
@@ -93,6 +99,8 @@ export interface CutOptions {
   shared?: string;
   /** What went once is made again (core/taskbase.ts): the files of these images and materials, no other, whether they are on this computer or not. */
   went?: readonly string[];
+  /** The texts that stay here (core/tasktexts.ts textKey). */
+  drop?: readonly string[];
 }
 
 const OF_SOURCES: ReadonlySet<RecordType> = new Set<RecordType>(["source", "recordset", "repository", "input", "media"]);
@@ -230,7 +238,8 @@ function citedByLiving(tree: Tree, living: Living): Set<string> {
 export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
   const found = tree.get<Task>(taskId);
   if (found?.type !== "task") throw new UsageError(`no task ${taskId}`, { hint: "strom task list", code: "task.none", params: { id: taskId } });
-  const t: Task = found;
+  // handed over already (its file made again): as it was before
+  const t: Task = beforeHanded(found);
   const other = o.audience === "other";
   const all = o.living ?? livingOfTree(tree);
   const subjects = subjectsOf(tree, t);
@@ -450,11 +459,14 @@ export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
   const staysFor = (m: Media, s?: Source): { why: LeftFile["why"]; host?: string } | undefined => {
     if (!other) return undefined;
     if (!isScan(m)) return { why: "family" };
-    if (shownImages.has(m.id)) return { why: "living" };
     const host = restricted(m, s);
+    // (of an archive that does not let it be passed on as well: said beside it)
+    if (shownImages.has(m.id)) return { why: "living", ...(host ? { host } : {}) };
     return host ? { why: "archive", host } : undefined;
   };
+  const stays = new Map<string, { why: LeftFile["why"]; host?: string }>();
   const file = (r: Media | Input, of: string, why?: { why: LeftFile["why"]; host?: string }) => {
+    if (why && !stays.has(r.id)) stays.set(r.id, why);
     const at = fileOf(r);
     const had = taken.get(r.id);
     if (had) {
@@ -470,8 +482,8 @@ export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
     if (left.has(r.id)) return;
     const st = at ? fs.statSync(at, { throwIfNoEntry: false }) : undefined;
     if (!at || !st?.isFile()) return void ((r.type === "media" || r.file) && missing.add(r.id));
-    const stays = unwanted.has(r.id) ? { why: "without" as const } : wanted.has(r.id) ? undefined : why;
-    if (stays) return void left.set(r.id, { id: r.id, bytes: st.size, ...stays });
+    const here = unwanted.has(r.id) ? { why: "without" as const } : wanted.has(r.id) ? undefined : why;
+    if (here) return void left.set(r.id, { id: r.id, bytes: st.size, ...here });
     const sha = r.sha ?? "";
     taken.set(r.id, { id: r.id, file: at, sha, ext: ending(at), bytes: st.size, mime: r.mime ?? "application/octet-stream", of: [of] });
   };
@@ -503,7 +515,7 @@ export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
   for (const id of wanted) {
     const r = standing<Media | Input>(tree, id);
     if (r?.type !== "media" && r?.type !== "input") throw new UsageError(`no image or material ${id}`, { hint: `what stays here is in the preview: strom task hand ${t.id} --to <name>`, code: "task.hand-with", params: { task: t.id, id } });
-    if (!taken.has(r.id)) file(r, t.id);
+    if (!taken.has(r.id)) file(r, t.id, r.type === "media" ? staysFor(r) : other ? { why: "family" } : undefined);
     // a material about a living person alone goes on the person's word, what is written of it does not
     if (r.type === "input" && !out.has(r.id) && taken.has(r.id)) out.set(r.id, { id: r.id, type: "input", created: r.created, updated: r.updated, name: `${r.id}${ending(r.name)}`, kind: r.kind, state: "processed", ...(r.sha ? { sha: r.sha } : {}), ...(r.mime ? { mime: r.mime } : {}), ...(r.size !== undefined ? { size: r.size } : {}), notes: [] } as Input);
   }
@@ -533,7 +545,8 @@ export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
   out.set(task.id, task);
   for (const s of outOf<Search>("search")) if (tree.get<Search>(s.id)?.task === t.id) s.task = task.id;
 
-  const records = [...out.values()].map((r) => within(r, out, (id) => nameFor(tree, id, other ? living : undefined))).sort(byTypeAndNumber);
+  const whole = [...out.values()].map((r) => within(r, out, (id) => nameFor(tree, id, other ? living : undefined))).sort(byTypeAndNumber);
+  const { records, dropped } = o.drop?.length ? dropTexts(whole, new Set(o.drop)) : { records: whole, dropped: [] };
   for (const r of records) {
     const wrong = validateRecord(r)[0];
     if (wrong && !validateRecord(tree.get(r.id) ?? r).length)
@@ -547,7 +560,7 @@ export function cutTask(tree: Tree, taskId: string, o: CutOptions): TaskCut {
     files: [...taken.values()].sort((a, b) => idOrder(a.id, b.id)),
     left: [...left.values()].sort((a, b) => idOrder(a.id, b.id)),
     missing: [...missing].sort(idOrder),
-    about, living,
+    about, living, dropped, stays,
   };
 }
 

@@ -61,7 +61,7 @@ import { deletionsNoted, deletionsUntold, type Deletion } from "./deletions.ts";
 import { missingItems } from "./missing.ts";
 import { importOffers, type ImportOffer } from "./sendimport.ts";
 import { idOrder } from "./idorder.ts";
-import { handedLong, handedTo, isHanded } from "./handover.ts";
+import { handedLong, handedSaid, isHanded } from "./handover.ts";
 
 /** What waits: a task's kind, a question about an archive, a story, and the terminal's own (a send of the app, a question about the reading of scans). */
 export type WaitingKind = WaitKind | "takeover" | "milder" | "story" | "send" | "tune" | "aside" | "conflict" | "place" | "branch" | "hypothesis" | "proven" | "transcript" | "import" | "deleted" | "missing" | "move" | "moved";
@@ -610,7 +610,7 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   for (const t of tasks) {
     // handed over to another person or computer (core/handover.ts): to whom and since when, nothing to do on it here.
     // An app that knows no such kind shows it among what waits for a reply (phase sent), with no button (no actions)
-    const handed = handedTo(t);
+    const handed = handedSaid(t);
     if (handed) {
       out.push({
         task: t,
