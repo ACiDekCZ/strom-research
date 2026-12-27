@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { World, hasGit, readJsonFile } from "../helpers.ts";
 import { fixedClock } from "../fixed-clock.ts";
-import { archivesWorld, item, request } from "../archives-app.ts";
+import { archivesWorld, item, request, SIGN_WORDS } from "../archives-app.ts";
 import { openAsk, readAsk, startAsk, writeSigned } from "../../src/core/archivesign.ts";
 import { signBasis } from "../../src/core/signed.ts";
 import { keptOf, knownTerms, loadArchives } from "../../src/core/terms.ts";
@@ -89,9 +89,7 @@ test("never offered: an archive that may be signed for, its request waiting — 
   await w.ok(["task", "add", "Křest Anny Lhotákové", "--level", "link", "--where", "B2", "--why", "a", "--done-when", "b"]);
   assert.equal(item((await request("GET", `${url}/archives`)).body, HAND).signable, true);
   ask();
-  // a signature of an archive, in each language; a book's own signature (its call number) is another word
-  const WORD = /signable|do=sign|archive-sign|archives (?:ask|revoke)|menu-sign|at own risk|own responsibility|podepsat|podpis(?:u|em|y)? (?:u |pro |archiv)|na vlastní odpovědnost|unterschreib|unterschrift|auf eigene Verantwortung|podpisać|podpisan|własną odpowiedzialność/iu;
-  const quiet = (what: string, said: string) => assert.doesNotMatch(said, WORD, `${what}: ${WORD.exec(said)?.[0]}`);
+  const quiet = (what: string, said: string) => assert.doesNotMatch(said, SIGN_WORDS, `${what}: ${SIGN_WORDS.exec(said)?.[0]}`);
   const langs = ["cs", "en", "de", "pl"];
   const cases: [string[], Record<string, string>?][] = [
     [["commands", "--json"]],
@@ -119,6 +117,16 @@ test("never offered: an archive that may be signed for, its request waiting — 
     assert.equal(r.code, what.includes("--way") ? 2 : 0, `${what}: ${r.err}`);
     quiet(what, r.out + r.err);
   }
+  // the hook at the agent's browser, before the page and after it, the archive refusing among them
+  await w.ok(["session", "start", "T2"], { env: AGENT });
+  for (const [event, response] of [["PreToolUse"], ["PostToolUse", "Kniha 1"], ["PostToolUse", "403 Forbidden"]] as const) {
+    const hook = await w.run(["net", "web", "--hook"], {
+      env: AGENT,
+      stdin: JSON.stringify({ session_id: AGENT.CLAUDE_CODE_SESSION_ID, cwd: w.cwd, hook_event_name: event, tool_name: "mcp__claude-in-chrome__navigate", tool_input: { tabId: 7, url: `https://${HAND}/kniha/1?snimek=2` }, tool_use_id: "u1", ...(response ? { tool_response: [{ type: "text", text: response }] } : {}) }),
+    });
+    assert.equal(hook.code, 0, hook.err);
+    quiet(`the hook ${event} ${response ?? ""}`, hook.out + hook.err);
+  }
   // the menu: what waits, the task there, the settings of archives
   for (const l of langs) quiet(`menu ${l}`, (await w.run([], { tty: true, answers: ["3", "1", "0", "0", "8", "4", "0", "0", "0"], env: { STROM_LANG: l } })).out);
   const status = (await request("GET", `${url}/status`)).body;
@@ -126,6 +134,18 @@ test("never offered: an archive that may be signed for, its request waiting — 
   const { sign: _, ...archives } = status.archives;
   quiet("/status", JSON.stringify({ ...status, archives }));
   quiet("/log", (await request("GET", `${url}/log`)).text);
+  for (const l of langs) {
+    const news = await request("GET", `${url}/whats-new?lang=${l}`);
+    assert.equal(news.status, 200);
+    quiet(`/whats-new ${l}`, news.text);
+  }
+  // a way refused, an archive not here: the error and its command
+  for (const [p, b, code] of [["route", { key: HAND, route: "browser" }, 409], ["route", { key: "nikde.example", route: "slow" }, 404], ["common", { value: "slow" }, 400]] as const) {
+    const no = await request("POST", `${url}/archives/${p}`, b);
+    assert.equal(no.status, code, no.text);
+    if (no.body.item) delete no.body.item.signable;
+    quiet(`archives/${p}`, JSON.stringify(no.body));
+  }
   const live = path.join(w.cwd, ".strom", "live.log");
   if (fs.existsSync(live)) quiet("live.log", fs.readFileSync(live, "utf8"));
 });
