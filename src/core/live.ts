@@ -5913,7 +5913,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     // (what only reads, though asked by POST: the images of the tree's file, what the research has of files)
     const onlyReads = req.method === "POST" && (what === "images" || (what === "media" && sub === "known"));
     // the whole book's switch and its tasks set right: the app checks /status at once (spec 105 U7) — the next one is new
-    const checked = req.method === "POST" && what === "books" && (sub === "whole" || sub === "fix");
+    // (an archive's way and the common choice the same: the rev answered is that of the next /status, spec 206)
+    const checked = req.method === "POST" && ((what === "books" && (sub === "whole" || sub === "fix")) || what === "archives");
     if (req.method !== "GET" && req.method !== "OPTIONS" && !onlyReads) res.once("finish", () => keeper.forget(checked));
     if (origin) {
       res.setHeader("Access-Control-Allow-Origin", origin);
@@ -6034,6 +6035,11 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     // this computer (spec 123 P2)
     if (req.method === "POST" && t === token && what === "settings" && sub === "sort" && !act) {
       writeFor(req, res, origin, sortConfirmWrite(req));
+      return;
+    }
+    // an archive's way, and the way for those nothing was decided for (spec 206): milder only by the app on this computer
+    if (req.method === "POST" && t === token && what === "archives" && (sub === "route" || sub === "common") && !act) {
+      writeFor(req, res, origin, sub === "route" ? archiveRouteWrite(req) : archivesCommonWrite(req));
       return;
     }
     // the question before the agent starts from the app's links (spec 123 P2): the same, this computer's
@@ -10986,6 +10992,79 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       },
     };
   };
+
+  const ARCHIVES_CODES = { badBody: "archives.body", busy: "research.busy", failed: "archives.failed" };
+  /** Before a write of the archives: a device of the home network never; nobody researches here (an archive, the demo): none. */
+  const archivesClosed = (req: http.IncomingMessage, tree: Tree): { code: number; body: Record<string, unknown> } | undefined => {
+    if (lowersFrom(req) === "device") return { code: 403, body: { ...refusal("only on the computer: archives", "device.computer-only", { action: "archives" }), action: "archives" } };
+    if (actsAsArchive(tree) || isDemo(tree.config)) return { code: 409, body: { ...refusal("nobody researches here: no archive is asked", "archives.archive"), reasonCode: isDemo(tree.config) ? "demo" : stateOf(tree) } };
+    return undefined;
+  };
+  /** What strom archives route | common refused, as the app is told it — of an archive by hand never a word of a signature. */
+  const archivesRefused: AppWrite["refused"] = (tree, code, why, data) => {
+    const params = (data.params ?? {}) as Record<string, string>;
+    if (code === "archives.body") return { code: 400, body: refusal(why, code) };
+    if (code === "archives.unknown") return { code: 404, body: refusal(why, code) };
+    if (code === "archives.raise") return { code: 403, body: { ...refusal(why, code, { reason: params.reason ?? "browser" }), command: params.command, reason: params.reason } };
+    if (code === "archives.not-allowed") return { code: 409, body: { ...refusal(why, code), item: (data.details as { item?: unknown } | undefined)?.item } };
+    if (code === "archives.settings") return { code: 409, body: { ...refusal(why, code), file: params.file } };
+    if (code === "archive" || code === "agent.missing") return { code: 409, body: { ...refusal(why, "archives.archive"), reasonCode: stateOf(tree) } };
+    return undefined;
+  };
+
+  /**
+   * The person's way for an archive (POST /archives/route {"key", "route": direct | slow | browser | manual | default},
+   * exactly; spec 206 K2): strom archives route in the app's environment — every host and connector of the archive, its
+   * tasks back in their queues, in every research here. Stricter from anywhere; milder by the app in a browser of this
+   * computer alone (said in live.log), else 403 archives.raise {command, reason: device | browser}. {item (as GET
+   * /archives has it now), requeued, rev (of the next /status)}; as it is already: requeued 0, nothing written. 400
+   * archives.body; 404 archives.unknown; 409 archives.not-allowed {item: as it is now} | archives.archive {reasonCode} |
+   * archives.settings {file: they cannot be read or written}. A device: 403 device.computer-only.
+   */
+  const archiveRouteWrite = (req: http.IncomingMessage): AppWrite => ({
+    what: "the way of an archive",
+    codes: ARCHIVES_CODES,
+    busyStatus: 503,
+    ask(tree, body) {
+      const closed = archivesClosed(req, tree);
+      if (closed) return closed;
+      const { key, route } = body;
+      if (Object.keys(body).length !== 2 || typeof key !== "string" || !/^[\p{L}\p{N}][\p{L}\p{M}\p{N}.:_-]{0,252}$/u.test(key) || typeof route !== "string" || !["direct", "slow", "browser", "manual", "default"].includes(route))
+        return { code: 400, body: refusal(`the body: {"key": "<the archive's>", "route": "direct" | "slow" | "browser" | "manual" | "default"}`, "archives.body") };
+      const reason = lowersFrom(req);
+      return { args: ["archives", "route", key, route, ...(reason ? [`--stricter=${reason}`] : [])] };
+    },
+    done(_tree, data) {
+      const eased = data.eased as { name: string; host: string; way: string } | undefined;
+      if (eased) noteLive(root, ui(langOf(root, env), "ui.live.eased.archive", { name: eased.name, host: eased.host, way: eased.way }));
+      return { item: data.item, requeued: data.requeued, rev: data.rev };
+    },
+    refused: archivesRefused,
+  });
+
+  /**
+   * The way for archives nothing was decided for (POST /archives/common {"value": auto | ask | manual}, exactly; spec 206
+   * K3): the setting archive.way, for every research here; milder as with /archives/route. {common, affected (how many
+   * archives it moves), requeued, rev}. The refusals as there but for 404 and archives.not-allowed.
+   */
+  const archivesCommonWrite = (req: http.IncomingMessage): AppWrite => ({
+    what: "the way for archives nothing was decided for",
+    codes: ARCHIVES_CODES,
+    busyStatus: 503,
+    ask(tree, body) {
+      const closed = archivesClosed(req, tree);
+      if (closed) return closed;
+      const { value } = body;
+      if (Object.keys(body).length !== 1 || (value !== "auto" && value !== "ask" && value !== "manual")) return { code: 400, body: refusal(`the body: {"value": "auto" | "ask" | "manual"}`, "archives.body") };
+      const reason = lowersFrom(req);
+      return { args: ["archives", "common", value, ...(reason ? [`--stricter=${reason}`] : [])] };
+    },
+    done(_tree, data) {
+      if (data.eased) noteLive(root, ui(langOf(root, env), "ui.live.eased.common", { way: String(data.common) }));
+      return { common: data.common, affected: data.affected, requeued: data.requeued, rev: data.rev };
+    },
+    refused: archivesRefused,
+  });
 
   /**
    * The whole book at once from an archive (POST /books/whole {"archive": host | B… | R…, "have": true | false |

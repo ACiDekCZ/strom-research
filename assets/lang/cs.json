@@ -3783,6 +3783,8 @@
   "ui.link.go": "Pokračovat?",
   "ui.live.unasked.sort": "Dotaz před tříděním materiálu tohoto výzkumu vypnut v aplikaci Strom na tomto počítači (znovu zapnout: strom config set sort.confirm ask --for-tree).",
   "ui.live.unasked.run": "Dotaz před spuštěním agenta z aplikace Strom vypnut v aplikaci Strom na tomto počítači, pro všechny výzkumy zde (znovu zapnout: strom config unset run.confirm).",
+  "ui.live.eased.archive": "Cesta k archivu {name} zmírněna v aplikaci Strom na tomto počítači ({way}), pro všechny výzkumy zde (zpět: strom allow archive {host} --revoke).",
+  "ui.live.eased.common": "Cesta k archivům bez vlastního rozhodnutí zmírněna v aplikaci Strom na tomto počítači ({way}), pro všechny výzkumy zde (zpřísnit: strom config set archive.way ask|manual).",
   "ui.link.noconfirm": "▶ Spouští se bez potvrzení (výzkum {name}): {what}. Dotaz před spuštěním agenta se zapíná v Nastavení → 1 → „Spouštění agenta z aplikace Strom“, nebo strom config unset run.confirm.",
   "ui.link.unwatched": "▶ Spouští se bez potvrzení (výzkum {name}): {what}. Podmínka samostatné práce je vypnutá (run.gate off).",
   "ui.link.device.yes": "▶ Spuštěno ze zařízení {device} (výzkum {name}): {what}.",

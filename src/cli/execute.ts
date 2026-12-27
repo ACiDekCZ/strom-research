@@ -33,8 +33,9 @@ export function splitCommand(argv: string[]): { words: string[]; rest: string[] 
       continue;
     }
     if (collecting) {
+      // (a group with nothing but hidden commands — the Strom app's own, strom archives — still leads to them)
       const candidate = [...words, tok];
-      const extends_ = match(candidate)?.used === candidate.length || subcommandsOf(candidate).length > 0 || aliasExtends(candidate);
+      const extends_ = match(candidate)?.used === candidate.length || subcommandsOf(candidate, true).length > 0 || aliasExtends(candidate);
       if (extends_) {
         words.push(tok);
         continue;

@@ -3559,6 +3559,8 @@ export const UI = {
   "ui.link.go": "Go on?",
   "ui.live.unasked.sort": "The question before the material of this research is sorted was turned off in the Strom app on this computer (on again: strom config set sort.confirm ask --for-tree).",
   "ui.live.unasked.run": "The question before the agent starts from the Strom app was turned off in the Strom app on this computer, for every research here (on again: strom config unset run.confirm).",
+  "ui.live.eased.archive": "The way of the archive {name} was made milder in the Strom app on this computer ({way}), for every research here (back: strom allow archive {host} --revoke).",
+  "ui.live.eased.common": "The way for archives nothing was decided for was made milder in the Strom app on this computer ({way}), for every research here (stricter again: strom config set archive.way ask|manual).",
   "ui.link.noconfirm": "▶ Started without the question (research {name}): {what}. The question before the agent starts is turned on in Settings → 1 → “Starting the agent from the Strom app”, or strom config unset run.confirm.",
   "ui.link.unwatched": "▶ Started without the question (research {name}): {what}. The condition of working alone is switched off (run.gate off).",
   "ui.link.device.yes": "▶ Started from the device {device} (research {name}): {what}.",

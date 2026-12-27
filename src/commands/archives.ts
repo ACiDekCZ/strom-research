@@ -405,11 +405,11 @@ function waysHere(ctx: Context, c: Connector, a: ArchiveLevel, way: "slow" | "br
  * The connector's route follows a way the person chose (through the browser, or slowly straight through strom), as the
  * menu does it (strom connector use): the agents' permissions of every tree follow. True: switched.
  */
-function routeFollows(ctx: Context, c: Connector, chosen: Way): boolean {
+export function routeFollows(ctx: Context, c: Connector, chosen: Way, by?: string): boolean {
   const via: Route | undefined = chosen === "browser" ? "browser" : chosen === "slow" ? "direct" : undefined;
   if (!via || !routesOf(c).includes(via) || routeOf(ctx.env, c).via === via) return false;
   const s = ctx.settings;
-  s.config.connectorRoutes = { ...(s.config.connectorRoutes ?? {}), [c.name]: { via, at: new Date().toISOString(), by: ctx.io.tty ? "in a terminal" : "by a command without a terminal (an agent or the app)" } };
+  s.config.connectorRoutes = { ...(s.config.connectorRoutes ?? {}), [c.name]: { via, at: new Date().toISOString(), by: by ?? (ctx.io.tty ? "in a terminal" : "by a command without a terminal (an agent or the app)") } };
   s.save();
   syncTrees(ctx);
   return true;
@@ -746,11 +746,12 @@ export function syncTrees(ctx: Context): string[] {
  * archive.way changed: the agents' permissions of every research follow it (the browser by default, or not), and the
  * tasks that waited for a decision nobody is asked for any more come back to their queues.
  */
-export function followArchiveWay(ctx: Context): void {
-  if (ctx.dryRun) return;
+export function followArchiveWay(ctx: Context): { root: string; name: string; woken: string[] }[] {
+  if (ctx.dryRun) return [];
   const root = rootHere(ctx);
-  wakeSettledAll(ctx.env, [...(root ? [root] : []), ...ctx.knownTrees().map((k) => k.root)], shared(ctx));
+  const woken = wakeSettledAll(ctx.env, [...(root ? [root] : []), ...ctx.knownTrees().map((k) => k.root)], shared(ctx));
   syncTrees(ctx);
+  return woken;
 }
 
 /**

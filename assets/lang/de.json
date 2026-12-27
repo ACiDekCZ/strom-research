@@ -3783,6 +3783,8 @@
   "ui.link.go": "Fortfahren?",
   "ui.live.unasked.sort": "Die Rückfrage vor dem Sortieren des Materials dieser Forschung wurde in der Strom-App auf diesem Computer ausgeschaltet (wieder einschalten: strom config set sort.confirm ask --for-tree).",
   "ui.live.unasked.run": "Die Rückfrage vor dem Start des Agenten aus der Strom-App wurde in der Strom-App auf diesem Computer ausgeschaltet, für alle Forschungen hier (wieder einschalten: strom config unset run.confirm).",
+  "ui.live.eased.archive": "Der Weg zum Archiv {name} wurde in der Strom-App auf diesem Computer gelockert ({way}), für alle Forschungen hier (zurück: strom allow archive {host} --revoke).",
+  "ui.live.eased.common": "Der Weg zu Archiven ohne eigene Entscheidung wurde in der Strom-App auf diesem Computer gelockert ({way}), für alle Forschungen hier (wieder strenger: strom config set archive.way ask|manual).",
   "ui.link.noconfirm": "▶ Startet ohne Rückfrage (Forschung {name}): {what}. Die Rückfrage vor dem Start des Agenten wird in den Einstellungen → 1 → „Agent aus der Strom-App starten“ eingeschaltet, oder strom config unset run.confirm.",
   "ui.link.unwatched": "▶ Start ohne Rückfrage (Forschung {name}): {what}. Die Bedingung für selbstständiges Arbeiten ist ausgeschaltet (run.gate off).",
   "ui.link.device.yes": "▶ Gestartet vom Gerät {device} (Forschung {name}): {what}.",

@@ -74,7 +74,7 @@ export interface ViewItem {
   refused?: { at: string; answer: string; until?: string };
 }
 
-/** A row with what only strom needs of it: every host written to, its connectors, whether archive.way moves it. */
+/** A row with what only strom needs of it: every host written to (not an image server other archives have, too), its connectors, whether archive.way moves it. */
 export interface ViewRow {
   item: ViewItem;
   hosts: string[];
@@ -355,7 +355,11 @@ export function archivesView(o: ViewInput): ArchivesView {
   const { used, named } = hostsOfTree(tree);
   const tasks = tasksByHost(tree, iso.slice(0, 10), o.ranked);
   let until: number | undefined;
-  const rows = groupsOf(env, tree, connectors, named).map((g): ViewRow => {
+  const groups = groupsOf(env, tree, connectors, named);
+  // an image server of several archives is no one's to decide for
+  const servers = new Map<string, number>();
+  for (const g of groups) for (const h of new Set([...g.hosts, ...g.images])) servers.set(h, (servers.get(h) ?? 0) + 1);
+  const rows = groups.map((g): ViewRow => {
     const hosts = [...g.hosts, ...g.images];
     const statesOf = (h: string): HostState[] => {
       const by = g.connectors.filter((c) => c.manifest.hosts.map(bare).includes(h));
@@ -399,7 +403,7 @@ export function archivesView(o: ViewInput): ArchivesView {
       ...state,
     };
     const follows = s.by === "strom" && !closed && !s.account && s.route !== "signed" && archiveAllows.some((w) => w === "slow" || w === "browser");
-    return { item, hosts, connectors: g.connectors, follows };
+    return { item, hosts: hosts.filter((h) => g.hosts.has(h) || servers.get(h) === 1), connectors: g.connectors, follows };
   });
   // (too many to show: those the research uses first)
   const shown = rows.length > ITEMS_MAX ? [...rows].sort((a, b) => Number(b.item.used) - Number(a.item.used)).slice(0, ITEMS_MAX) : rows;

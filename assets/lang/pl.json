@@ -3783,6 +3783,8 @@
   "ui.link.go": "Kontynuować?",
   "ui.live.unasked.sort": "Pytanie przed sortowaniem materiałów tego badania wyłączono w aplikacji Strom na tym komputerze (ponowne włączenie: strom config set sort.confirm ask --for-tree).",
   "ui.live.unasked.run": "Pytanie przed uruchomieniem agenta z aplikacji Strom wyłączono w aplikacji Strom na tym komputerze, dla wszystkich badań tutaj (ponowne włączenie: strom config unset run.confirm).",
+  "ui.live.eased.archive": "Drogę do archiwum {name} złagodzono w aplikacji Strom na tym komputerze ({way}), dla wszystkich badań tutaj (powrót: strom allow archive {host} --revoke).",
+  "ui.live.eased.common": "Drogę do archiwów bez własnej decyzji złagodzono w aplikacji Strom na tym komputerze ({way}), dla wszystkich badań tutaj (zaostrzenie: strom config set archive.way ask|manual).",
   "ui.link.noconfirm": "▶ Uruchamianie bez potwierdzenia (badanie {name}): {what}. Pytanie przed uruchomieniem agenta włącza się w Ustawieniach → 1 → „Uruchamianie agenta z aplikacji Strom”, albo strom config unset run.confirm.",
   "ui.link.unwatched": "▶ Uruchamia się bez pytania (badanie {name}): {what}. Warunek samodzielnej pracy jest wyłączony (run.gate off).",
   "ui.link.device.yes": "▶ Uruchomiono z urządzenia {device} (badanie {name}): {what}.",

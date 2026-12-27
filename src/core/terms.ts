@@ -1352,8 +1352,9 @@ export function windowShown(env: Env, host: string, now: number = Date.now()): b
 }
 
 /** The person's permission for hosts: kept, its question gone — and what it changed, for "ask again" to put back. */
-export function grantWay(env: Env, hosts: string[], way: Way, o: { by: NonNullable<ArchiveRecord["by"]>; connector?: ConnectorLike; /** "Through the browser" with none connected yet: this question stays until one is. */ keep?: PendingQuestion }): boolean {
+export function grantWay(env: Env, hosts: string[], way: Way, o: { by: NonNullable<ArchiveRecord["by"]>; connector?: ConnectorLike; /** "Through the browser" with none connected yet: this question stays until one is. */ keep?: PendingQuestion; /** What was kept of the hosts when it was decided (keptOf): another by now, nothing is written (KeptChanged). */ seen?: string }): boolean {
   return updateArchives(env, (s) => {
+    if (o.seen !== undefined && keptOf(s, hosts) !== o.seen) throw new KeptChanged();
     for (const h of hosts) {
       const fresh = !s.archives[h];
       const r = (s.archives[h] ??= {});
@@ -1389,25 +1390,53 @@ export function revokeWay(env: Env, hosts: string[]): boolean {
       dropPending(s, `permission:${h}`);
       const r = s.archives[h];
       if (!r) continue;
-      const prior = r.prior;
       delete r.shut;
       delete r.left;
       delete r.signed;
-      delete r.way;
-      delete r.at;
-      delete r.by;
-      delete r.prior;
-      if (prior) {
-        for (const k of ["connector", "terms"] as const) {
-          if (prior[k] !== undefined) r[k] = prior[k];
-          else delete r[k];
-        }
-        for (const n of prior.seenPace ?? []) delete r.seenPace?.[n];
-        if (r.seenPace && !Object.keys(r.seenPace).length) delete r.seenPace;
-        if (prior.none && !Object.keys(r).length) delete s.archives[h];
-      }
+      takeWay(s, h, r);
     }
   });
+}
+
+/** What is kept of some hosts, to be told apart from what is kept later. */
+export function keptOf(s: Pick<ArchivesStore, "archives" | "broken">, hosts: string[]): string {
+  return JSON.stringify([!!s.broken, hosts.map((h) => s.archives[h] ?? null)]);
+}
+
+/** What is kept of an archive changed between the decision and its writing: decided again by what it is now. */
+export class KeptChanged extends Error {}
+
+/**
+ * The person's way for an archive taken away in the Strom app ("as strom goes there by itself"): the way alone, and the
+ * connector, the terms and the pace that decision wrote. A refusal left as it was, the slow way shut, a level, the
+ * archive's refusal and a signature stay — --revoke in the terminal forgets more. Its question goes, but for `keep`.
+ */
+export function unsetWay(env: Env, hosts: string[], o: { keep?: PendingQuestion; seen?: string } = {}): boolean {
+  return updateArchives(env, (s) => {
+    if (o.seen !== undefined && keptOf(s, hosts) !== o.seen) throw new KeptChanged();
+    for (const h of hosts) {
+      if (o.keep?.key !== `permission:${h}`) dropPending(s, `permission:${h}`);
+      const r = s.archives[h];
+      if (r?.way) takeWay(s, h, r);
+    }
+  });
+}
+
+/** The way off a host's record, with what the first decision found there put back. */
+function takeWay(s: ArchivesStore, h: string, r: ArchiveRecord): void {
+  const prior = r.prior;
+  delete r.way;
+  delete r.at;
+  delete r.by;
+  delete r.prior;
+  if (!prior) return;
+  for (const k of ["connector", "terms"] as const) {
+    if (prior[k] !== undefined) r[k] = prior[k];
+    else delete r[k];
+  }
+  for (const n of prior.seenPace ?? []) delete r.seenPace?.[n];
+  if (r.seenPace && !Object.keys(r.seenPace).length) delete r.seenPace;
+  if (prior.none && !Object.keys(r).length) delete s.archives[h];
 }
 
 /**
