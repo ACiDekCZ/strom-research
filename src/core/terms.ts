@@ -47,10 +47,11 @@ import { readJsonIfExists, writeJson } from "./json.ts";
 import { acquireLock } from "./lock.ts";
 import { bare, knownDisallow, loopbackGuard, openByTerms, readPack, shippedTerms, strictestEntry, within, type KnownTerms, type WholeBook } from "./knownterms.ts";
 import { webDomain } from "./metrics.ts";
-import { BROWSER_JITTER, BROWSER_PACE, HUMAN_PACE, MIN_INTERVAL_MS, readHostState, REFUSED_FOREVER, robotsAll, robotsNamesAi, robotsVerdict, type NetVerdict, type Pace, type RefusedKind, type ServicePace } from "./net.ts";
+import { BROWSER_JITTER, BROWSER_PACE, HUMAN_PACE, MIN_INTERVAL_MS, readHostState, REFUSED_FOREVER, robotsAll, robotsNamesAi, robotsVerdict, type NetVerdict, type Pace, type RefusedKind, type RobotsState, type ServicePace } from "./net.ts";
 import { ARCHIVE_WAYS, loadUserConfig, Settings, type ArchiveWaySetting } from "./config.ts";
 import { installation, type Installation } from "./self.ts";
 import { settingsTrust } from "./trust.ts";
+import { shortAnswer, signedOf, signState, type Lapsed, type Paused, type Signed, type SignState } from "./signed.ts";
 import type { ConnectorManifest } from "./connector.ts";
 import type { RecordSet, Repository } from "./model.ts";
 import type { Tree } from "./tree.ts";
@@ -253,6 +254,14 @@ export interface ArchiveRecord {
    * None: as the terms say. Keyed by the host of strom's list that says it (KnownTerms.wholeBook).
    */
   wholeBook?: { have: boolean; at: string; by: "terminal" | "app" };
+  /**
+   * The person's signed consent to an archive that keeps its images for a person's hand itself, what stopped it, and
+   * what ended it (core/signed.ts): at most one of them, the same at every host of the archive. Nothing of this strom
+   * writes `signed`; a pause and a lapse go only with a new signature.
+   */
+  signed?: Signed;
+  paused?: Paused;
+  lapsed?: Lapsed;
 }
 
 /** What strom's own way straight to an archive met (ArchiveRecord.shut). */
@@ -708,6 +717,14 @@ export interface ArchiveLevel {
   refused?: { host: string; kind: RefusedKind; until?: number; unreadable?: boolean; at?: string };
   /** An agent's command with settings not verified as the person's (core/trust.ts): why — no permission taken from them. */
   unverified?: string;
+  /**
+   * The archive's signature as it stands for every host of it (core/signed.ts): signed — it holds; paused — the archive
+   * refused since; lapsed — what the archive says is no more what was signed. The level and the way stay by hand; what
+   * a signature opens is given to allows() on its own. None of them: the archive never had one, and nothing is said.
+   */
+  signed?: Signed;
+  paused?: Paused;
+  lapsed?: Lapsed;
 }
 
 export interface LevelInput {
@@ -887,8 +904,10 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
   else if (store.broken && net?.unreadable) refused = { host, kind: "client", unreadable: true };
   if (refused) from.push({ level: "forbidden", by: "refused" });
   const level = strictest(live, floor, browserOnly ? "restricted" : undefined, refused ? "forbidden" : undefined);
+  const sign = signStateOf(env, store, host, nets);
   // the person's permission: from settings verified as theirs; their "by hand" from every place (stricter is anybody's)
-  const permission: Way | undefined = rec.way === "manual" || other.way === "manual" ? "manual" : trust.verified ? rec.way : undefined;
+  // (a signature that stopped or ended: no milder word from before it holds either — by hand, until a new one)
+  const permission: Way | undefined = rec.way === "manual" || other.way === "manual" ? "manual" : trust.verified && !sign?.paused && !sign?.lapsed ? rec.way : undefined;
   const auto = permission || refused || rank(level) !== rank("restricted") ? undefined : autoWay(env, input, { host, browserOnly: !!browserOnly, shut: !!shut || shutBeside(store, c, host), namesAi: !!net?.robotsAi });
   const own = refused || rank(level) !== rank("restricted") ? undefined : ownHand(env, input, { host, browserOnly: !!browserOnly, shut: !!shut || shutBeside(store, c, host), namesAi: !!net?.robotsAi });
   const handOnly = permission && permission !== "manual" ? undefined : own;
@@ -898,6 +917,7 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
   const floorOfIt = !!c && rec.floorBy === "strom" && rec.floorConnector === c.name && rec.seen?.[c.name]?.level !== "restricted" && !other.floor;
   const termsUnknown = rank(level) === rank("unknown") && from.filter((f) => rank(f.level) === rank(level)).every((f) => f.level === "unknown" || (f.by === "floor" && floorOfIt));
   if (!input.readOnly) {
+    if (sign?.over || (sign?.signed && refused)) settleSigned(env, host, nets);
     // what strom saw is kept: the floor made stricter, a stricter reading of the connector, a milder one asked about
     const stricter = rank(live) > rank(rec.floor ?? "allowed") && rank(live) > 0;
     const seen = c ? rec.seen?.[c.name] : undefined;
@@ -945,7 +965,58 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
     ...(shut ? { shut } : {}),
     ...(net?.robots ? { robots: net.robots } : {}),
     ...(refused ? { refused } : {}),
+    ...(sign?.paused ? { paused: sign.paused } : sign?.lapsed ? { lapsed: sign.lapsed } : sign?.signed && !refused && level !== "forbidden" ? { signed: sign.signed } : {}),
   };
+}
+
+/** How the signature of a host's archive stands (core/signed.ts), of settings read already. */
+function signStateOf(env: Env, store: ArchivesStore, host: string, nets: readonly string[], robots?: RobotsState): SignState | undefined {
+  const trust = settingsTrust(env);
+  const beside = trust.restrictionsFrom ? loadArchives({ STROM_CONFIG_DIR: trust.restrictionsFrom }).archives : undefined;
+  return signState({ known: () => knownTerms(env), host, archives: store.archives, ...(beside ? { beside } : {}), verified: trust.verified, nets, ...(robots ? { robots } : {}) });
+}
+
+/** The limiter's states a command reads: the folder it works with, and the one the person's settings name. */
+function netsOf(env: Env, net: string | undefined): string[] {
+  const named = settingsTrust(env).sharedNamed;
+  return [...new Set([net, named ? path.join(named, "net") : undefined].filter((d): d is string => !!d))];
+}
+
+/**
+ * A signature that is no more what the archive says, or whose archive refused strom's client, kept as such at every host
+ * of it (paused, lapsed): only a new signature starts again — never the day a refusal is lifted, nor the list as it was.
+ */
+export function settleSigned(env: Env, host: string, net: string | undefined | readonly string[], robots?: RobotsState): void {
+  const nets = typeof net === "string" || net === undefined ? netsOf(env, net) : net;
+  const s = signStateOf(env, loadArchives(env), host, nets, robots);
+  if (s?.over) {
+    const over = s.over;
+    writeSignState(env, s.hosts, (r) => (r.lapsed = { at: new Date().toISOString(), signedAt: over.at, quote: over.quote, source: over.source }));
+  } else if (s?.signed && nets.some((d) => !!netOf(d, s.hosts).client)) pauseSigned(env, host, "refused");
+}
+
+/**
+ * The archive refused at work (403, 401 that is no login, "access denied"): its signature stops at once, at every host
+ * of it. `answer` short, what it answered — never what the page says. True: it has stopped (now, or before).
+ */
+export function pauseSigned(env: Env, host: string, answer: string): boolean {
+  const s = signStateOf(env, loadArchives(env), host, []);
+  if (!s) return false;
+  if (s.paused) return true;
+  const was = s.hosts.map((h) => signedOf(loadArchives(env).archives[h])).find(Boolean);
+  if (!was || s.lapsed) return false;
+  return writeSignState(env, s.hosts, (r) => (r.paused = { at: new Date().toISOString(), answer: shortAnswer(answer), signedAt: was.at }));
+}
+
+/** One of the archive's states written at each of its hosts, its signature gone. */
+function writeSignState(env: Env, hosts: readonly string[], put: (r: ArchiveRecord) => void): boolean {
+  return updateArchives(env, (s) => {
+    for (const h of hosts) {
+      const r = (s.archives[h] ??= {});
+      delete r.signed;
+      put(r);
+    }
+  });
 }
 
 /** What strom's own way straight to a connector's archive met, on any of its hosts — none where the person decided "slowly". */
@@ -1084,6 +1155,8 @@ export function keepNetVerdict(env: Env, c: ConnectorLike | undefined, v: NetVer
   const key = keyHost(c, v.host);
   const rec = loadArchives(env).archives[key];
   const at = new Date().toISOString();
+  // a refusal of the archive (no login, no load of its server) stops its signature, a stricter robots.txt ends it
+  if (v.refused && v.refused.kind !== "login" && (v.refused.status === 401 || v.refused.status === 403)) pauseSigned(env, v.host, String(v.refused.status));
   if (v.refused?.kind === "client") {
     if (rec?.refused?.host === v.host) return;
     updateArchives(env, (s) => {
@@ -1092,6 +1165,7 @@ export function keepNetVerdict(env: Env, c: ConnectorLike | undefined, v: NetVer
     return;
   }
   if (!v.robots) return;
+  settleSigned(env, v.host, undefined, v.robots);
   // the path strom was kept off is let in now: straight there again
   if (rec?.shut?.why === "robots" && rec.shut.host === v.host && rec.shut.path && ((v.robots.status >= 200 && v.robots.status < 300) || v.robots.status === 404 || v.robots.status === 410) && robotsVerdict(v.robots, rec.shut.path).allowed)
     updateArchives(env, (s) => {
@@ -1111,6 +1185,8 @@ export function keepNetVerdict(env: Env, c: ConnectorLike | undefined, v: NetVer
 /** A refusal of strom's client lifted by the person (strom allow host --unblock): gone from the settings too. */
 export function liftRefusal(env: Env, host: string): boolean {
   const h = host.toLowerCase();
+  // lifted for the catalogue and the ways the person allowed: a signature goes on with a new one only
+  pauseSigned(env, h, "refused");
   if (!Object.entries(loadArchives(env).archives).some(([k, r]) => r.refused && (r.refused.host === h || k === h))) return true;
   return updateArchives(env, (s) => {
     for (const [k, r] of Object.entries(s.archives)) if (r.refused && (r.refused.host === h || k === h)) delete r.refused;
@@ -1150,9 +1226,12 @@ export type Allowed = { ok: true; human: boolean } | { ok: false; why: "forbidde
  *              `pages`, which needs the permission "through the browser" on a restricted archive)
  *   images     fetch, part, locate — by the route the connector takes
  * On a restricted archive by the person's permission, else by strom's default way (`auto`) — both at a person's pace.
+ * `signed`: the archive's signature that holds (ArchiveLevel.signed), given only by a gate that keeps what it opens to the
+ * task's own images (core/webgate.ts) — the images through the browser, nothing else; without it the archive is by hand.
  */
-export function allows(a: Pick<ArchiveLevel, "level" | "permission" | "browserOnly" | "auto">, activity: "catalogue" | "images" | "pages", route: Route = "direct"): Allowed {
+export function allows(a: Pick<ArchiveLevel, "level" | "permission" | "browserOnly" | "auto">, activity: "catalogue" | "images" | "pages", route: Route = "direct", signed?: Signed): Allowed {
   if (a.level === "forbidden") return { ok: false, why: "forbidden" };
+  if (signed && activity === "images" && route === "browser") return { ok: true, human: true };
   // by hand only (its terms, or the person's word) where only a person's browser goes: nothing automated at all — the
   // catalogue neither, the agent's browser neither; never a permission asked that could not help
   if (a.browserOnly && (a.level === "manual" || a.permission === "manual")) return { ok: false, why: "manual" };
@@ -1277,6 +1356,8 @@ export function grantWay(env: Env, hosts: string[], way: Way, o: { by: NonNullab
       // "slowly" is their word to try straight there again; any decision ends a refusal left as it was
       if (way === "slow") delete r.shut;
       delete r.left;
+      // "by hand" takes the signature back, too (what stopped or ended one stays: only a new one starts again)
+      if (way === "manual") delete r.signed;
       if (o.keep?.key !== `permission:${h}`) dropPending(s, `permission:${h}`);
     }
   });
@@ -1296,6 +1377,7 @@ export function revokeWay(env: Env, hosts: string[]): boolean {
       const prior = r.prior;
       delete r.shut;
       delete r.left;
+      delete r.signed;
       delete r.way;
       delete r.at;
       delete r.by;
@@ -1333,7 +1415,7 @@ export function forgetConnector(env: Env, name: string, hosts: string[], keep: (
       if (q && q.connector !== undefined && q.connector !== name) continue;
       if (r) {
         const others = (o?: Record<string, unknown>) => Object.keys(o ?? {}).some((k) => k !== name);
-        const theirs = r.way || r.refused || r.robots || r.prior || (r.floor && r.floorBy !== "strom") || others(r.seen) || others(r.seenPace) || (r.connector !== undefined && r.connector !== name);
+        const theirs = r.way || r.refused || r.robots || r.prior || r.signed || r.paused || r.lapsed || (r.floor && r.floorBy !== "strom") || others(r.seen) || others(r.seenPace) || (r.connector !== undefined && r.connector !== name);
         if (theirs) continue;
         // a level strom kept from before this connector, or from another one's reading: it stays (its question goes)
         const before = r.floor && (!since || !r.floorAt || r.floorAt < since || (r.floorConnector !== undefined && r.floorConnector !== name));

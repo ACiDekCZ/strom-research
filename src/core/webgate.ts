@@ -29,6 +29,7 @@ import { agentBrowserAdvice, browserState, handOnlyReason } from "./browserhelp.
 import { listConnectors } from "./connector.ts";
 import { metricsDir, termsPagesToday } from "./metrics.ts";
 import { settingsTrust } from "./trust.ts";
+import { loadSaves } from "./browser.ts";
 import type { Tree } from "./tree.ts";
 import type { RecordSet, Task } from "./model.ts";
 
@@ -188,8 +189,10 @@ export function webGate(o: { env: Env; tree?: Tree; url: string; shared: string 
     if (!closed || robotsTxt) return { allow: true, ...base };
     return { allow: false, why: "refused", ...base, reason: `strom: what strom keeps of ${host} cannot be read, and its archive does not let automated tools in — nothing goes to it through your web tools either. ${otherWay(host, o.url, o.task)}` };
   }
-  const out = (g: Omit<WebGate, "host" | "url" | "level">): WebGate => ({ ...g, ...base, level: a });
   const name = archiveText(a, host);
+  // an archive by hand whose images the person let the agent's browser save, one by one, for its task (core/signed.ts):
+  // closed to a web fetch as before, only the way on is that one
+  const out = (g: Omit<WebGate, "host" | "url" | "level">): WebGate => ({ ...g, ...(a.signed && !g.allow && g.reason && (g.why === "browser" || g.why === "images" || g.why === "robots") ? { reason: signedReason(o, a, name, bookOn(o.tree, o.task, host, o.url)) } : {}), ...base, level: a });
   // closed: refused strom's client, or its terms forbid automated access — its terms page and robots.txt only
   if (a.refused || a.level === "forbidden") {
     // (a host that refused strom's client gets nothing at all, its robots.txt neither: never asked again after a refusal)
@@ -291,6 +294,36 @@ function throughBrowser(o: { env: Env; tree?: Tree; url: string; agent?: string;
   return `${said}: not your web fetch, but your browser — its pages one at a time at a person's pace (${check} says what opens); its images ${advice}`;
 }
 
+/** What is let in at an archive with the person's consent to its images (ArchiveLevel.signed), for the agent: that, and nothing else. */
+function signedReason(o: { env: Env; tree?: Tree; url: string; agent?: string; task?: string; runner?: string }, a: ArchiveLevel, name: string, book: string): string {
+  const agent = o.runner ?? o.agent;
+  const only = `strom: ${name} — not this address: the person let your browser save the images the task needs there, one after another at a person's pace, and nothing else (no web fetch, no catalogue, no paging through the book; the page strom media save gave and the address of the task's book alone).`;
+  const save = `strom media save ${o.task ?? "T…"} --image <n> --recordset ${book} --at <the archive's page of that image>`;
+  if (!agent) return `${only} An image of the task: ${save}.`;
+  if (browserState(o.env, agent, o.tree?.root).state !== "ready") return `${only} ${agentBrowserAdvice(o.env, agent, { host: a.host, ...(a.title ? { title: a.title } : {}), permitted: true }, o.task, book, true, o.tree?.root)}`;
+  return `${only} An image of the task: ${save}, then as it says. Never the archive's other pages for it; the page's address not known: the person saves it by hand (strom task wait ${o.task ?? "T…"} --images ${book}:<numbers> --on "<the book, its link, which images — impersonal, in the research language>").`;
+}
+
+/**
+ * Whether an address is one that the consent to an archive opens to the agent's browser (spec 206 B8): the page of an
+ * image the task asked for through strom media save (`image`: it asks now; else as its record says, not taken yet), or
+ * the address of a book the task works in. The image files a page loads come with it; nothing else of the archive does.
+ */
+function openedBySigned(o: { tree?: Tree; url: string; task?: string; image?: boolean; now?: number }): boolean {
+  if (!o.tree || !o.task) return false;
+  if (o.image) return true;
+  const { tree, task } = o;
+  try {
+    if (loadSaves(tree.root).some((r) => r.task === task && r.taken === undefined && (r.until ?? Infinity) > (o.now ?? Date.now()) && samePage(r.url, o.url))) return true;
+    return (tree.get<Task>(task)?.where ?? []).some((w) => {
+      const b = tree.get<RecordSet>(w);
+      return b?.type === "recordset" && !b.retracted && !!b.url && samePage(b.url, o.url);
+    });
+  } catch {
+    return false;
+  }
+}
+
 /** The host left alone now (a refusal, its limit used up), as the limiter keeps it: until when, and why. */
 export function hostBlocked(dir: string | undefined, host: string, now: number): WebGate["blocked"] {
   try {
@@ -334,8 +367,14 @@ function turnedByRobots(o: Parameters<typeof webGate>[0], g: WebGate): boolean {
  * of one that restricts automation, open only as the archive's level and the person's permission let the browser
  * (terms.ts allows, route "browser": the permission "through the browser"), at a person's pace (`human`).
  */
-export function browserGate(o: Parameters<typeof webGate>[0]): WebGate {
+export function browserGate(o: Parameters<typeof webGate>[0] & { /** strom media save asks for this page now: the page of an image of the task. */ image?: boolean }): WebGate {
   const g = webGate(o);
+  // an archive by hand with the person's consent to its images: the task's own pages alone, over what its robots.txt and
+  // strom's list keep off for everything else — anything more of it is as without the consent
+  if (g.level?.signed && allows(g.level, "images", "browser", g.level.signed).ok && openedBySigned(o)) {
+    const blocked = hostBlocked(netDirOf(o.shared, o.tree), g.host, o.now ?? Date.now());
+    return { allow: true, host: g.host, url: g.url, level: g.level, human: true, ...(blocked ? { blocked } : {}) };
+  }
   if (g.allow || !g.level || (g.why !== "browser" && g.why !== "images" && !(g.why === "robots" && turnedByRobots(o, g)))) return g;
   const a = g.level;
   const image = imageUrl(o.url);
