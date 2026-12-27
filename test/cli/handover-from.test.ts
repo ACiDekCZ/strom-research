@@ -71,15 +71,14 @@ test("whom it is from, the work and its result, step by step; a part of its own 
   }
 });
 
-test("no agent on this computer: a task sent is opened and returned all the same, nothing is handed over; an archive says and does nothing of it", opts, async () => {
+test("no agent on this computer: a task sent is opened and returned all the same; an archive says and does nothing of it", opts, async () => {
   const a = await recipient();
   const pack = fs.readFileSync(path.join(FORMAT_1, "person.zip"));
   a.w.env.PATH = [path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter);
   await a.w.ok(["live", "stop"]);
   const here = await a.at(a.root);
   try {
-    assert.equal((await here.get("status")).json.handover, undefined);
-    assert.equal((await here.get("handover/preview?task=T0001&to=person")).json.code, "handover.archive");
+    assert.equal((await here.get("status")).json.handover.from, undefined);
     const b = await openedFrom(here, pack);
     const said = await from(b);
     assert.deepEqual([said.name, said.task.id, said.started, said.archives], [undefined, "T0001", false, 0], JSON.stringify(said));

@@ -195,6 +195,30 @@ for (const phase of ["reading", "scans", "saving"] as const)
     }
   });
 
+test("no agent on this computer: a task is looked at, handed over, made again and taken back as anywhere", opts, async () => {
+  const a = await app({ env: { PATH: [path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter) } });
+  try {
+    const status = async () => (await a.get("status")).json;
+    const before = await status();
+    assert.deepEqual([before.agent, before.handover.decide], [undefined, { own: "human", other: "human" }]);
+    const { json: texts } = await a.get("handover/texts?task=T0001&to=person");
+    assert.ok(texts.texts.length > 0, JSON.stringify(texts));
+    assert.deepEqual((await a.post("handover/texts-read", { task: "T0001", keys: texts.texts.map((x: { key: string }) => x.key) })).json, { unread: 0 });
+    const j = await a.job((await a.sealed("hand", await a.hand())).json.job);
+    assert.equal(j.state, "done", JSON.stringify(j));
+    const h = a.task().handed!.id;
+    const waits = (await status()).waiting.map((x: { kind: string; id: string; phase: string }) => [x.kind, x.id, x.phase]);
+    assert.deepEqual(waits, [["handed", "T0001", "sent"]]);
+    const anew = await a.job((await a.sealed("again", { ...(await a.hand({}, `&again=${h}`)), handover: h })).json.job);
+    assert.equal(anew.state, "done", JSON.stringify(anew));
+    const back = await a.sealed("take-back", { ask: newAsk(), handover: a.task().handed!.id });
+    assert.deepEqual([back.status, a.task().state], [200, "open"], JSON.stringify(back.json));
+    assert.deepEqual(Tree.open(a.w.cwd, a.w.env).uncommitted(), []);
+  } finally {
+    await done(a);
+  }
+});
+
 test("nobody researches here: no preview, no file; the bridge ends while a file is made: it is made", opts, async () => {
   const a = await app();
   try {

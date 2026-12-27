@@ -622,25 +622,7 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
     // An app that knows no such kind shows it among what waits for a reply (phase sent), with no button (no actions)
     const handed = handedSaid(t);
     if (handed) {
-      out.push({
-        task: t,
-        item: {
-          id: t.id,
-          what: t.what,
-          on: t.waitingOn ?? "",
-          at: t.updated,
-          kind: "handed",
-          section: "other",
-          group: waitGroupOf(tree, t, lang),
-          phase: "sent",
-          sentAt: t.sent?.at ?? t.updated,
-          sentDay: handed.since,
-          priority: t.priority,
-          handed,
-          actions: [],
-          ...placed(t),
-        },
-      });
+      out.push(handedTask(tree, t, handed, placed(t)));
       continue;
     }
     // a new wording proposed for a transcript the person read: the proposal and the transcript now, taken or kept in
@@ -1096,6 +1078,29 @@ function conflictItems(tree: Tree, o: Pick<WaitingOptions, "conflicts" | "confli
   return out;
 }
 
+/** A task handed over, waiting for its result: to whom, since when. */
+function handedTask(tree: Tree, t: Task, handed: NonNullable<ReturnType<typeof handedSaid>>, placed: object = {}): Unordered {
+  return {
+    task: t,
+    item: {
+      id: t.id,
+      what: t.what,
+      on: t.waitingOn ?? "",
+      at: t.updated,
+      kind: "handed",
+      section: "other",
+      group: waitGroupOf(tree, t, tree.lang),
+      phase: "sent",
+      sentAt: t.sent?.at ?? t.updated,
+      sentDay: handed.since,
+      priority: t.priority,
+      handed,
+      actions: [],
+      ...placed,
+    },
+  };
+}
+
 /** What the results taken in left to the person (core/handleft.ts): W-H-<H…> and W-R-<the result>. */
 function handedItems(tree: Tree, as: "app" | "other", shared: string | undefined): Unordered[] {
   const group = { key: "handed", name: phrase(tree.lang, "wait.group.handed"), kind: "other" as const };
@@ -1114,13 +1119,20 @@ function handedItems(tree: Tree, as: "app" | "other", shared: string | undefined
   ];
 }
 
+/** The tasks handed over, in a research waiting for its agent: nothing else of its tasks is said there. */
+const handedTasks = (tree: Tree): Unordered[] =>
+  tree.list<Task>("task").flatMap((t) => {
+    const handed = t.state === "waiting" ? handedSaid(t) : undefined;
+    return handed ? [handedTask(tree, t, handed)] : [];
+  });
+
 /**
  * What waits in an archive (a research waiting for its agent too) for the Strom app (its /status): the sends asked about
  * and the open conflicts the person decides there, as the terminal has them (spec 177 N1) — those the app decides
  * (conflictsApp: by side; with claimsApp a conflict between sources too); nothing of an agent, the rest is none there.
  */
 export function archiveWaiting(tree: Tree, o: Pick<WaitingOptions, "conflictsApp" | "claimsApp" | "missing" | "handover" | "shared"> = {}): Waiting[] {
-  return ordered([...(o.handover ? handedItems(tree, o.handover, o.shared) : []), ...importItems(tree), ...missingAskedItems(tree, o.missing), ...(o.conflictsApp ? conflictItems(tree, { conflictsApp: true, ...(o.claimsApp ? { claimsApp: true as const } : {}) }) : [])]);
+  return ordered([...(o.handover ? [...handedItems(tree, o.handover, o.shared), ...handedTasks(tree)] : []), ...importItems(tree), ...missingAskedItems(tree, o.missing), ...(o.conflictsApp ? conflictItems(tree, { conflictsApp: true, ...(o.claimsApp ? { claimsApp: true as const } : {}) }) : [])]);
 }
 
 /**

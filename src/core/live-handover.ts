@@ -44,8 +44,8 @@ export interface HandoverBridge {
   known: () => KnownTree[];
   /** The research is being written now, by whoever: why it is not read. */
   busy: () => Json | undefined;
-  /** Nobody researches here (an archive, the sample; unless `agentless`, a research waiting for its agent too): why nothing is handed over. */
-  closed: (agentless: boolean) => string | undefined;
+  /** Nobody researches here (an archive, the sample; a research waiting for its agent is none): why nothing is handed over. */
+  closed: () => string | undefined;
 }
 
 export const HAND_BODY_MAX = 64 * 1024;
@@ -55,8 +55,6 @@ const PERSONS = new Set(["hand", "open", "return", "accept", "undo", "again", "t
 const ACTS = new Set(["hand", "open", "return", "accept", "undo", "again", "take-back", "hand-again", "snooze", "reveal"]);
 /** Those a strom of its own makes for a while: a job the app follows. */
 const MAKES = new Set(["hand", "again", "return", "open", "accept"]);
-/** What needs no agent here: a research waiting for one opens a task sent to the person, and its result is returned. */
-const AGENTLESS = new Set(["open", "return", "accept", "undo", "reveal"]);
 /** A result says in words what is left, one taken in what the person decided of each thing; what opens a file names it alone. */
 const LONG_BODY = new Set(["hand", "again", "return", "accept"]);
 /** What a job was, for the bridge's log. */
@@ -160,8 +158,8 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
     }
     return [403, { ...refusal(`${what} is done by the person in the Strom app paired on this computer (POST device/here, then device/x) or in the terminal (${TERMINAL[what] ?? "strom task hand"}), not through the bridge`, "handover.person", { action: what }), text: ui(lang, "ui.here.refused.handover"), pair: "device/here" }];
   };
-    const closedNow = (agentless = false): DecideAnswer | undefined => {
-    const why = b.closed(agentless);
+    const closedNow = (): DecideAnswer | undefined => {
+    const why = b.closed();
     return why === undefined ? undefined : [409, { ...refusal("nobody researches here: no task is handed over", "handover.archive"), reasonCode: why }];
   };
   const busyNow = (): DecideAnswer | undefined => {
@@ -305,7 +303,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
     const makes = MAKES.has(what);
     const max = LONG_BODY.has(what) ? HAND_BODY_MAX : SMALL_BODY_MAX;
     if (Buffer.byteLength(JSON.stringify(body)) > max) return bad(`at most ${max} bytes`, "size");
-    const shut = closedNow(AGENTLESS.has(what));
+    const shut = closedNow();
     if (shut) return shut;
     const ask = body.ask;
     if (typeof ask !== "string" || !ASK.test(ask)) return bad('"ask": a name of its own for each request', "ask");
@@ -453,7 +451,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
       const tasks = new URL(req.url ?? "", "http://x").searchParams.get("tasks");
       const list = tasks === null ? [] : listOf(tasks.split(","), TASK);
       if (!list) return say(bad("tasks=T0001", "tasks"));
-      const held = closedNow(true) ?? busyNow();
+      const held = closedNow() ?? busyNow();
       if (held) return say(held);
       req.resume();
       look(["return", ...(list.length ? [list.join(",")] : [])], res, (a) => send(res, a));
@@ -462,7 +460,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
     if (get && sub === "jobs" && act && !rest) return say(JOB_ID.test(act) ? jobNow(act) : [404, refusal("no such file is being made", "handover.none", { job: act.slice(0, 40) })]);
     if (get && sub === "files" && act && !rest) {
       if (!FILE_SHA.test(act)) return say(bad("files/<sha256>", "file"));
-      const held = closedNow(true) ?? (putAside(b.shared(), act) ? busyNow() : fileGone);
+      const held = closedNow() ?? (putAside(b.shared(), act) ? busyNow() : fileGone);
       if (held) return say(held);
       req.resume();
       look(["file", act], res, (a) => send(res, a));
@@ -471,7 +469,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
     // what became of a result, whether it was taken in at all (a request cut off on its way)
     if (get && sub === "results" && act && !rest) {
       if (!HANDOVER.test(act)) return say(bad("results/<result>", "result"));
-      const held = closedNow(true) ?? busyNow();
+      const held = closedNow() ?? busyNow();
       if (held) return say(held);
       req.resume();
       look(["result", act], res, (a) => send(res, a));
@@ -484,7 +482,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
       const [base, from] = [q.get("base") ?? "", q.get("from") ?? ""];
       if (tail === "new" && rest === "plan" && (!PLAN.test(base) || !/^\d{1,7}$/.test(from))) return say(bad("plan/new?base=<the plan's>&from=200", PLAN.test(base) ? "from" : "base"));
       if (rest === "scan" && !FILE_ID.test(tail!)) return say(bad("scan/<M…>", "scan"));
-      const held = closedNow(true) ?? (putAside(b.shared(), act) ? busyNow() : fileGone);
+      const held = closedNow() ?? (putAside(b.shared(), act) ? busyNow() : fileGone);
       if (held) return say(held);
       req.resume();
       if (rest === "plan") look(tail ? ["plan-new", act, "--base", base, "--from", from] : ["plan", act], res, (a) => send(res, a));
@@ -501,7 +499,7 @@ export function handoverRoutes(b: HandoverBridge): HandoverRoutes {
     }
     if (req.method === "PUT" && sub === "files" && act && !rest) {
       if (!FILE_SHA.test(act)) return say(bad("files/<sha256>", "file"));
-      const shut = closedNow(true);
+      const shut = closedNow();
       if (shut) return say(shut);
       let name: string | undefined;
       try {

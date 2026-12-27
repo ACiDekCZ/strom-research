@@ -4,6 +4,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import path from "node:path";
 import { fixedClock } from "../fixed-clock.ts";
 import { World, hasGit } from "../helpers.ts";
 import { now, offered, results } from "./task-accept.helpers.ts";
@@ -17,7 +18,7 @@ import type { Task } from "../../src/core/model.ts";
 
 const opts = { skip: !hasGit };
 const TO = "Žofie Lhotáková";
-type Said = { handover?: { strom: string; installUrl: string; decide: unknown; jobs: { id: string; state: string }[] }; queue: { id: string; result?: { n: number; from: string; at: string; left?: string } }[]; archives?: unknown };
+type Said = { features: string[]; handover?: { strom: string; installUrl: string; decide: unknown; jobs: { id: string; state: string }[] }; queue: { id: string; result?: { n: number; from: string; at: string; left?: string } }[]; archives?: unknown };
 
 async function research(env: Record<string, string> = {}): Promise<World> {
   const w = new World();
@@ -41,8 +42,16 @@ test("/status says what the app needs to hand over, in the research alone: not i
     const said = () => status(w.cwd, w.env) as Said;
     assert.deepEqual(said().handover, { strom: "1.47.0", installUrl: "https://stromapp.info/research/", decide: { own: "human", other: "human" }, jobs: [] });
     assert.equal((status(w.cwd, { ...w.env, STROM_CHANNEL: "beta" }) as Said).handover!.installUrl, "https://beta.stromapp.info/research/");
+    // the feature with it: what this strom does alone (no review, decide, device nor many tasks yet)
+    const features = (env = w.env) => (status(w.cwd, env) as Said).features.filter((f) => f.startsWith("task.handover"));
+    assert.deepEqual(features(), ["task.handover"]);
+    const without = { ...w.env, PATH: [path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter) };
+    assert.deepEqual(features(without), ["task.handover"], "no agent on this computer: the person's as anywhere");
+    assert.ok("handover" in status(w.cwd, without));
     await w.ok(["mode", "archive"], { tty: true, answers: ["a"] });
     assert.ok(!("handover" in said()));
+    assert.deepEqual(features(), [], "an archive hands nothing over");
+    assert.deepEqual(features(without), []);
   } finally {
     await w.cleanup();
   }
