@@ -270,9 +270,16 @@ test("nothing of the sends is tidied away before they are looked through; what w
     const next = async () => write(w, receive(w, works(text, "P0005", `kuchařka ${++n}`), { base: "unsure" }));
     await next();
     await next();
-    assert.deepEqual([there(), swept()], [[4, 4], 0]);
-    assert.equal(whats(w).length, 1);
+    assert.deepEqual([there(), notLookedThrough(w.cwd).length], [[4, 4], 2]);
+    // (a dry run says what would go, and keeps nothing)
+    const dry = open(w);
+    dry.dryRun = true;
+    assert.ok(tidyPlan(dry).items.some((x) => x.kind === "kept"));
+    assert.equal(notLookedThrough(w.cwd).length, 2);
+    // strom tidy looks them through itself, first
     assert.ok(swept() > 0);
+    assert.deepEqual(notLookedThrough(w.cwd), []);
+    assert.equal(whats(w).length, 1);
     await next();
     await next();
     assert.deepEqual(there(), [0, 0], "looked through: tidied as ever");

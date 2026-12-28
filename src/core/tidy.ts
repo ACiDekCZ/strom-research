@@ -28,6 +28,7 @@ import type { Tree } from "./tree.ts";
 import { liveWorkers } from "./workers.ts";
 import { writeJson } from "./json.ts";
 import { RUN_ENDS_KEPT } from "./runstate.ts";
+import { lookForLeft } from "./deletions.ts";
 import { notLookedThrough, receivedAll, resent, SYNC_INBOX } from "./sync.ts";
 import { refreshRollup } from "./readstats.ts";
 import { selfTune } from "./tune.ts";
@@ -426,9 +427,11 @@ export function tidyPlan(tree: Tree, at = Date.now()): TidyPlan {
     if (at - since > LIMITS.fetch.days * DAY) items.push({ kind: "fetch", path: e.rel, bytes: e.bytes, do: "remove", why: "the work folder of a download cut short" });
   }
 
-  // the Strom app's sends kept: one taken back while it may be sent again; the last few others, to look at (none while
-  // those of an older strom are not looked through: core/deletions.ts lookForLeft)
-  const looked = !notLookedThrough(root).length;
+  // the Strom app's sends kept: one taken back while it may be sent again; the last few others, to look at. Those of
+  // an older strom are looked through first; none goes while that could not be kept (core/deletions.ts lookForLeft)
+  if (notLookedThrough(root).length) lookForLeft(tree);
+  // (a dry run keeps nothing and takes nothing away: it shows what would go)
+  const looked = tree.dryRun || !notLookedThrough(root).length;
   if (looked) {
     const keptDir = path.join(SYNC_INBOX, "kept");
     const files = entries(root, path.relative(".strom", keptDir)).sort((a, b) => b.mtime - a.mtime);

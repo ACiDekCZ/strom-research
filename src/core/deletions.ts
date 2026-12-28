@@ -532,7 +532,8 @@ export function lookForLeft(tree: Tree, all: readonly Received[] = receivedAll(t
   if (!fresh.length) return leftFile(tree.root);
   const k = `${tree.root}|${fresh.map((r) => r.intake).join()}`;
   const had = lefts.get(k);
-  if (had) return had;
+  // (looked for by a dry run: kept now)
+  if (had) return keepLeft(tree, had);
   const byIntake = new Map(all.map((r) => [r.intake, r]));
   const found: LeftFile["found"] = [];
   for (const r of [...fresh].reverse())
@@ -549,13 +550,17 @@ export function lookForLeft(tree: Tree, all: readonly Received[] = receivedAll(t
     looked: [...kept.looked.filter((x) => there.has(x)), ...fresh.map((r) => r.intake)],
     found: [...kept.found, ...found.filter((s) => !known.has(keyOf(s.gone)) && known.add(keyOf(s.gone)))],
   };
+  return keepLeft(tree, keep(lefts, k, now));
+}
+
+function keepLeft(tree: Tree, f: LeftFile): LeftFile {
   if (!tree.dryRun)
     try {
-      writeFileAtomic(path.join(tree.root, LEFT_FILE), JSON.stringify(now));
+      writeFileAtomic(path.join(tree.root, LEFT_FILE), JSON.stringify(f));
     } catch {
-      // a read-only folder: looked for again
+      // a read-only folder: known in this process only
     }
-  return keep(lefts, k, now);
+  return f;
 }
 
 /** What one send of an older strom lacks of what the sends before it brought, still in the research as they wrote it. */
@@ -599,7 +604,8 @@ function leftBy(tree: Tree, r: Received, all: Map<string, Received>): LeftFile["
   if (!out.length) return out;
   // sent again since of the same state of the research, and there again: put back in the app
   for (const x of all.values()) {
-    if (x.at <= r.at || x.tree !== r.tree || (x.state !== "written" && x.state !== "nothing")) continue;
+    // (of the same moment: which came first is not told, so it counts)
+    if (x.intake === r.intake || x.at < r.at || x.tree !== r.tree || (x.state !== "written" && x.state !== "nothing")) continue;
     const later = sentCopy(tree, x);
     if (!later || later.head !== head) continue;
     const lacks = new Set(goneBetween(tree, x, was, later).gone.map(keyOf));
