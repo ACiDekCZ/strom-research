@@ -982,17 +982,20 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
   if (!input.readOnly && !without) {
     if (sign?.over || (sign?.signed && refused)) settleSigned(env, host, nets);
     // what strom saw is kept: the floor made stricter, a stricter reading of the connector, a milder one asked about
-    const stricter = rank(live) > rank(rec.floor ?? "allowed") && rank(live) > 0;
+    // (another archive's level that comes only through a book of its on a site the list says nothing of holds while the
+    // research has it so, and is never kept: the book may be under the wrong archive, and the site would stay shut; B096)
+    const lasting = t?.recordset && !listStating(host).length ? strictest(...from.filter((f) => f.by !== "floor" && f.by !== "tree" && f.by !== "robots" && f.by !== "check" && f.by !== "refused").map((f) => f.level)) : live;
+    const stricter = rank(lasting) > rank(rec.floor ?? "allowed") && rank(lasting) > 0;
     const seen = c ? rec.seen?.[c.name] : undefined;
     const seenStricter = c && seen && rank(claimOf(c)) > rank(seen.level);
     if (stricter || seenStricter || milder) {
       updateArchives(env, (s) => {
         const r = (s.archives[host] ??= {});
-        if (stricter && rank(live) > rank(r.floor ?? "allowed")) {
+        if (stricter && rank(lasting) > rank(r.floor ?? "allowed")) {
           // whose reading it was: the connector's own (its claim, its latch, its bot check), else the terms or the tree
           const its = from.filter((f) => f.by === "connector" || f.by === "new connector" || f.by === "kept" || f.by === "pages");
-          const byIt = c && its.length && rank(strictest(...its.map((f) => f.level))) >= rank(live);
-          Object.assign(r, { floor: asLevel(live), floorBy: "strom", floorAt: new Date().toISOString() });
+          const byIt = c && its.length && rank(strictest(...its.map((f) => f.level))) >= rank(lasting);
+          Object.assign(r, { floor: asLevel(lasting), floorBy: "strom", floorAt: new Date().toISOString() });
           if (byIt) r.floorConnector = c.name;
           else delete r.floorConnector;
         }

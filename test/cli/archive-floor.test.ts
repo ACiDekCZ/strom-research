@@ -442,6 +442,12 @@ test("K051: a record set of the research's archive on a portal of strom's list d
     assert.equal((await check(w, "https://www.obec-lhota.example/matrika")).level, "manual");
     const other = await check(w, OTHER);
     assert.equal(other.level, "manual", JSON.stringify(other));
+    // it holds while the research has the book so, and is never kept as strom's own level of the site (B096); the
+    // archive's own site is kept as before
+    archiveLevel(w.env, { url: OTHER, tree: Tree.open(w.cwd, w.env) });
+    archiveLevel(w.env, { url: "https://www.obec-lhota.example/matrika", tree: Tree.open(w.cwd, w.env) });
+    assert.equal(rec(w, "matriky.portal.example.org").floor, undefined);
+    assert.equal(rec(w, "www.obec-lhota.example").floor, "manual");
     // the person lowers the unknown site (a downloader of it here): what still holds it named — the archive, its book and the site
     await fakeConnector(w, "portalb", "", { automation: "allowed" });
     const file = path.join(pluginDir(w, "portalb"), "connector.json");
@@ -499,4 +505,24 @@ test("K051: what holds a floor through a book of the research's archive is said 
   for (const lang of ["en", "de", "pl"]) assert.match(floorWhat(lang, n), /R0009 \(Úřad obce Lhota\).*B3.*www\.portal\.example\.org \(strom recordset show B3\)/u, lang);
   // the archive's own address: as before
   assert.equal(holdText({ by: "tree", repository: "R0001" }), "the research's archive R0001 (strom repo show R0001)");
+});
+
+test("B096: a downloader that knows no terms, a book of an archive by hand on its site: by hand while the book is under that archive, never kept; the book under its own archive, the site is as any whose terms are not known", opts, async () => {
+  const w = new World();
+  await w.withTree("Lhotákovi");
+  try {
+    const BOOK_THERE = "https://katalog.example.org/apu/7";
+    await w.ok(["repo", "add", "Ústřední archiv Lhota", "--country", "CZ", "--url", "https://ustredni.example/", "--automation", "manual"]); // R0001
+    await w.ok(["repo", "add", "Archiv Lhota", "--country", "CZ", "--url", "https://katalog.example.org/", "--automation", "unknown"]); // R0002
+    await w.ok(["recordset", "add", "Lhota N 1784–1820", "--repo", "R0001", "--url", BOOK_THERE]); // B0001
+    const c = { name: "katalog", manifest: { title: "Katalog", hosts: ["katalog.example.org"], policy: { automation: "unknown" as const } } };
+    const at = () => archiveLevel(w.env, { url: BOOK_THERE, connector: c, tree: Tree.open(w.cwd, w.env) });
+    assert.equal(at().level, "manual");
+    assert.equal(rec(w, "katalog.example.org").floor, "restricted", "what the downloader itself reads is kept: unknown as restricted");
+    await w.ok(["recordset", "edit", "B0001", "--repo", "R0002"]);
+    const a = at();
+    assert.deepEqual([a.level === "restricted" || a.level === "unknown", a.permission], [true, undefined], JSON.stringify(a));
+  } finally {
+    w.cleanup();
+  }
 });
