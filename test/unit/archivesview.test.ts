@@ -305,13 +305,31 @@ test("B096: what holds an archive whose terms are not known stricter than any su
   assert.equal(p.item("rucni").kept, undefined);
 });
 
-test("B096: a book of an archive by hand on a site whose terms are not known: by hand while it is so, the book named, nothing kept and nothing to take back", (t) => {
+test("B096: a book of an archive by hand on a site whose terms are not known: by hand while it is so, the book named, nothing kept — the person may take the site back to the usual, and once they did nothing holds it", (t) => {
   const p = place(t);
   const repo = create(p.tree, "repository", { name: "Ústřední archiv Lhota", url: "https://ustredni.example/", automation: "manual" } as never, (id) => `+${id}`);
   const set = create(p.tree, "recordset", { title: "Lhota N 1784–1820", repository: repo.id, url: "https://unknown.example/apu/7", kinds: ["baptism"], places: [], access: "online-free", calibration: [] } as never, (id) => `+${id}`);
   const i = p.item("unknown.example");
   assert.equal(i.route, "manual");
-  assert.deepEqual(i.kept, { host: "unknown.example", level: "manual", normally: "restricted", unknown: true, holds: [{ by: "tree", repository: repo.id, name: "Ústřední archiv Lhota", recordset: set.id, site: "unknown.example" }] });
+  assert.deepEqual(i.kept, { host: "unknown.example", level: "manual", normally: "restricted", unknown: true, holds: [{ by: "tree", repository: repo.id, name: "Ústřední archiv Lhota", recordset: set.id, site: "unknown.example" }], back: true });
+  // kept by an older strom too: the same, with whose it is and since when
+  const at = "2026-11-13T10:00:00.000Z";
+  p.write({ "unknown.example": { floor: "manual", floorBy: "strom", floorAt: at } });
+  assert.deepEqual(p.item("unknown.example").kept, { ...i.kept, by: "strom", at });
+  // a level somebody set there is not strom's to ask about
+  for (const by of ["person", "agent"]) {
+    p.write({ "unknown.example": { floor: "manual", floorBy: by, floorAt: at } });
+    assert.deepEqual([p.item("unknown.example").route, p.item("unknown.example").kept?.back], ["manual", undefined], by);
+  }
+  // the person's choice: the row as any whose terms are not known, nothing to explain
+  p.write({ "unknown.example": { floor: "restricted", floorBy: "person", floorAt: at } });
+  const free = p.item("unknown.example");
+  assert.equal(free.kept, undefined);
+  assert.notEqual(free.route, "manual");
+  // its archive lets no automated access in: said, never to take back
+  p.write({});
+  p.tree.withTreeLock(() => p.tree.put({ ...(p.tree.get(repo.id) as object), automation: "forbidden" } as never, { op: "repo.edit", targets: [repo.id], summary: "forbidden" }));
+  assert.deepEqual([p.item("unknown.example").route, p.item("unknown.example").kept?.back], ["none", undefined]);
 });
 
 test("B096: a downloader still as strom connector new made it is said to be unfinished; one written, in another language or unreadable never", (t) => {

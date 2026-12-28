@@ -807,9 +807,10 @@ function listedAsOwn(stating: KnownTerms[], own: string | undefined): boolean {
  * by the address of a record set of its — the latter only where strom's own list does not state the host's terms (a
  * portal of the list follows its terms and the other sources, never the level of an archive whose book it shows; K051),
  * or where the list gives the portal the terms of that very archive (its own portal under another domain; K051 N1).
- * At the same level its own address before a record set's.
+ * At the same level its own address before a record set's. `taken`: the person took the site as any whose terms are not
+ * known (takenAsUnknown) — an archive by hand no more holds it through a book of its there.
  */
-function treeLevel(tree: LevelInput["tree"], host: string, sites: TreeSites | undefined = tree && treeSites(tree)): { level: Level; repo: Repository; recordset?: { id: string; host: string } } | undefined {
+function treeLevel(tree: LevelInput["tree"], host: string, sites: TreeSites | undefined = tree && treeSites(tree), taken = false): { level: Level; repo: Repository; recordset?: { id: string; host: string } } | undefined {
   if (!sites?.repos.length) return undefined;
   const site = webDomain(host);
   const { repos } = sites;
@@ -820,13 +821,42 @@ function treeLevel(tree: LevelInput["tree"], host: string, sites: TreeSites | un
     let hit: { level: Level; repo: Repository; recordset?: { id: string; host: string } } | undefined;
     if (own && webDomain(own) === site) hit = { level: r.automation as Level, repo: r };
     else if (!stating.length || listedAsOwn(stating, own)) {
-      const recordset = sites.first(site, r.id);
+      const recordset = taken && !stating.length && r.automation === "manual" ? undefined : sites.first(site, r.id);
       if (recordset) hit = { level: r.automation as Level, repo: r, recordset };
     }
     if (!hit) continue;
     if (!best || rank(hit.level) > rank(best.level) || (rank(hit.level) === rank(best.level) && best.recordset && !hit.recordset)) best = hit;
   }
   return best;
+}
+
+/**
+ * The person's word on a site whose terms are not known: as any such archive ("restricted", their own level of that
+ * host, in settings verified as theirs). It comes before "by hand" the site has only through a book of an archive by
+ * hand on it — before nothing else: the terms of the site or of its downloader, the archive's own site, an archive that
+ * lets no automated access in and every other host hold as they did (B096).
+ */
+function takenAsUnknown(env: Env, host: string, rec: ArchiveRecord | undefined, verified: boolean): boolean {
+  return verified && rec?.floorBy === "person" && rec.floor === "restricted" && !termsKnown(env, host);
+}
+
+/** Whether strom's list, or one of the person's or a test's own, states the terms of a host. */
+export function termsKnown(env: Env, host: string): boolean {
+  return listStating(host).length > 0 || (termsFor(env, host)?.level ?? "unknown") !== "unknown";
+}
+
+/**
+ * Whether the person took the site of a book as any whose terms are not known, so that its archive's "by hand" is not
+ * the book's (the brief): the host of its address, or the downloaders' of it. Never the archive's own site.
+ */
+export function bookSiteTaken(env: Env, repo: Pick<Repository, "automation" | "url"> | undefined, url: string | undefined, connectors: ConnectorLike[]): boolean {
+  const host = urlHost(url);
+  if (!host || repo?.automation !== "manual") return false;
+  const own = urlHost(repo.url);
+  if (own && webDomain(own) === webDomain(host)) return false;
+  const { archives } = loadArchives(env);
+  const { verified } = settingsTrust(env);
+  return [host, ...connectors.map((c) => keyHost(c, url!))].some((h) => takenAsUnknown(env, h, archives[h], verified));
 }
 
 /** The archives of a tree that say a level, and the first record set of each at a site (its registrable domain). */
@@ -936,7 +966,8 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
   }
   if (known) from.push({ level: known.level, by: "terms" });
   // (the research's record of the archive may still have its old address)
-  const t = [host, ...moved].map((h) => treeLevel(input.tree, h, input.sites)).reduce((a, b) => (b && (!a || rank(b.level) > rank(a.level)) ? b : a));
+  const taken = takenAsUnknown(env, host, rec, trust.verified);
+  const t = [host, ...moved].map((h) => treeLevel(input.tree, h, input.sites, taken)).reduce((a, b) => (b && (!a || rank(b.level) > rank(a.level)) ? b : a));
   if (t) from.push({ level: t.level, by: "tree" });
   const live = strictest(...from.map((f) => f.level));
   const floor = rec.floor || other.floor ? asLevel(strictest(rec.floor, other.floor)) : undefined;
@@ -1525,10 +1556,12 @@ export function forgetConnector(env: Env, name: string, hosts: string[], keep: (
   return gone;
 }
 
-/** A level set for hosts: stricter by anyone (an agent too), milder by the person alone (the caller asks them). */
+/** A level set for hosts: stricter by anyone (an agent too), milder by the person alone (the caller asks them). An agent saying the person's level again leaves it theirs. */
 export function setFloor(env: Env, hosts: string[], level: Level, by: "agent" | "person"): boolean {
   return updateArchives(env, (s) => {
     for (const h of hosts) {
+      const now = s.archives[h];
+      if (by === "agent" && now?.floorBy === "person" && now.floor === level) continue;
       const r = Object.assign((s.archives[h] ??= {}), { floor: level, floorBy: by, floorAt: new Date().toISOString() });
       delete r.floorConnector;
     }

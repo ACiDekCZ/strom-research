@@ -21,7 +21,7 @@ import { archivesOverview, bareArchive, capWords, levelsOf, paceFor } from "../c
 import type { Pace } from "../core/net.ts";
 import { ARCHIVE_WAYS } from "../core/config.ts";
 import { archiveEntries } from "../core/signed.ts";
-import { floorLine, floorQuestion, listWords } from "../core/floor.ts";
+import { floorBook, floorLine, floorQuestion, listWords } from "../core/floor.ts";
 
 type T = ReturnType<typeof translator>;
 
@@ -237,6 +237,8 @@ export async function decideFloor(ctx: Context, run: Run, lang: string, root: st
   const level = levelWords(lang, n.floor, false, ["floor"]);
   out("");
   out(` ${floorLine(lang, n)}`);
+  const book = floorBook(lang, n);
+  if (book) out(`    ${book}`);
   const waiting = tree && !isArchive(tree) ? tasksWaitingOn(tree, host).map((x) => x.id) : [];
   if (waiting.length) out(`    ${t("ui.archive.item.tasks", { ids: waiting.join(", ") })}`);
   const i = await ctx.choose(t("ui.archive.floor.choose", { title: n.title }), [{ label: t("ui.archive.floor.keep", { level }) }, { label: t(n.unknown ? "ui.archive.floor.unknown.back" : "ui.archive.floor.terms", { list: listWords(lang, n) }) }], 2, { back: t("ui.archive.way.back") });

@@ -14,6 +14,8 @@ import { migrate } from "../../src/core/migrate.ts";
 import { verifyFast } from "../../src/core/integrity.ts";
 import { validateGedcom } from "../../src/gedcom/validate.ts";
 import { SCHEMA_VERSION, type Person } from "../../src/core/model.ts";
+import { archiveLevel, archivesFile } from "../../src/core/terms.ts";
+import { floorNotes } from "../../src/core/floor.ts";
 
 const releases = path.join(import.meta.dirname, "..", "fixtures", "releases");
 const hasTar = spawnSync("tar", ["--version"]).status === 0;
@@ -150,4 +152,28 @@ test("the first run of another strom — a newer one, or an older one back from 
   assert.equal(readJsonFile(cfg).lastVersion, VERSION);
   assert.equal(readJsonFile(cfg).lastChannel, "stable");
   w.cleanup();
+});
+
+test("a research and settings of strom 1.47.0 with an archive by hand whose book is on a site of terms not known: by hand as it was, the way back offered now, the person's level counts, the archive as it was (B096)", { skip: !hasGit || !hasTar }, async () => {
+  const w = unpack(path.join(releases, "1.47.0.tar.gz"));
+  try {
+    const host = "katalog.example.org";
+    await w.ok(["recordset", "edit", "B0001", "--url", `https://${host}/apu/7`]); // its archive R0001 is by hand there
+    const settings = (r: object) => fs.writeFileSync(archivesFile(w.env), JSON.stringify({ archives: { [host]: r }, pending: [] }, null, 2) + "\n");
+    const level = () => archiveLevel(w.env, { url: `https://${host}/apu/7`, tree: Tree.open(w.cwd, w.env), readOnly: true }).level;
+    const asked = () => floorNotes(w.env, { tree: Tree.open(w.cwd, w.env) }).filter((n) => n.ask).map((n) => [n.host, n.by, n.holds.map((h) => (h.by === "tree" ? [h.repository, h.recordset] : h.by))]);
+    settings({ floor: "manual", floorBy: "strom", floorAt: "2026-12-15T10:00:00.000Z" });
+    assert.equal(level(), "manual");
+    assert.deepEqual(asked(), [[host, "strom", [["R0001", "B0001"]]]]);
+    settings({ floor: "manual", floorBy: "person", floorAt: "2026-12-15T10:00:00.000Z" });
+    assert.equal(level(), "manual", "the person's own level stays");
+    assert.deepEqual(asked(), []);
+    settings({ floor: "restricted", floorBy: "person", floorAt: "2026-12-15T10:00:00.000Z" });
+    assert.equal(level(), "restricted");
+    assert.deepEqual(asked(), []);
+    assert.equal((readJsonFile(path.join(w.cwd, "data", "repositories", "R0001.json")) as { automation?: string }).automation, "manual");
+    assert.equal((await w.run(["check"])).code, 0);
+  } finally {
+    w.cleanup();
+  }
 });

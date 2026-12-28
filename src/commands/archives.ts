@@ -766,6 +766,9 @@ function targetHosts(ctx: Context, target: string, floorToo = false): { hosts: s
   const given = hostOf(target);
   const connectors = all.filter((c) => c.manifest.hosts.some((h) => hostAllowed(bareHost(h), [given]) || hostAllowed(given, [bareHost(h)])));
   const hosts = [...new Set(connectors.flatMap((c) => c.manifest.hosts.map(bareHost).filter((h) => hostAllowed(h, [given]) || hostAllowed(given, [h]))))];
+  // a site only a book of the research holds by hand (B096): the book's own address with the downloader's
+  const held = floorToo ? floorNotes(ctx.env, { ...(ctx.hasTree() ? { tree: ctx.tree() } : {}), ...(shared(ctx) ? { shared: shared(ctx)! } : {}), hosts: [given] }).filter((n) => n.ask && within(n.host, given)).map((n) => n.host) : [];
+  if (hosts.length) for (const h of held) if (!hosts.includes(h)) hosts.push(h);
   // no connector: an archive of strom's list only a person's browser goes to — its images through the agent's
   // browser, one at a time (strom media save), as the person allows
   if (!hosts.length) {
@@ -780,8 +783,8 @@ function targetHosts(ctx: Context, target: string, floorToo = false): { hosts: s
     // a level of an archive of strom's list no downloader here reaches (its floor stricter than the list: by hand
     // only, the agent's browser shut): the hosts strom keeps a level for on it — the person's to make milder or keep
     // — or of an archive the list does not know that strom keeps stricter than any such (B096)
-    if (floorToo && (shippedTerms().some((k) => within(given, k.host) || within(k.host, given)) || floorQuestion(ctx.env, given, { ...(ctx.hasTree() ? { tree: ctx.tree() } : {}), ...(shared(ctx) ? { shared: shared(ctx)! } : {}) }))) {
-      const kept = Object.entries(loadArchives(ctx.env).archives).filter(([h, r]) => r.floor && (h === given || within(h, given))).map(([h]) => h);
+    if (floorToo && (shippedTerms().some((k) => within(given, k.host) || within(k.host, given)) || held.includes(given))) {
+      const kept = [...new Set([...held, ...Object.entries(loadArchives(ctx.env).archives).filter(([h, r]) => r.floor && within(h, given)).map(([h]) => h)])].sort();
       const hs = kept.length ? kept : [given];
       const tree = ctx.hasTree() ? ctx.tree() : undefined;
       const net = netHere(ctx);
@@ -870,7 +873,7 @@ register({
           ...defaults.map(([h, d]) => `${h}: strom's default, not the person's decision — ${WAY_TEXT[d.way]}${d.why === "default" ? "" : ` (${autoReason(d.why)})`}${shut.has(h) ? "" : `; only the person decides otherwise: strom allow archive ${h} --way slow|browser|manual`}`),
           ...refused.map(([h, x]) => `${h}: ${refusedSaid(x)}; only the person decides otherwise: strom allow archive ${h} --way manual`),
           rows.length ? table(rows.map(([h, r]) => [h, r.way ? WAY_TEXT[r.way] : "no permission", r.floor ? `level ≥ ${r.floor}${r.floorBy ? ` (${r.floorBy}${r.floorAt ? ` ${r.floorAt.slice(0, 10)}` : ""})` : ""}` : "", Object.keys(r.seen ?? {}).join(", ")])) : "no archive decided yet",
-          ...floors.map((n) => `${n.host}: strom keeps ${n.floor} since ${n.at?.slice(0, 10) ?? "?"} (${floorSource(n)}) — ${floorTerms(n)}; ${n.holds.length ? `still held by ${n.holds.map(holdText).join(", ")}` : n.gone && n.by === "strom" ? `${n.connector} is no more here: what it read cannot be looked at again, so it stays` : n.unknown && n.by === "strom" && !n.ask && n.floor === "forbidden" ? "no automated access: it stays so" : n.ask ? `the person decides (What waits): strom allow archive ${n.host} --level ${n.list} (${n.unknown ? "as any archive whose terms are not known" : "as its terms"}) or --keep` : `milder only by the person: strom allow archive ${n.host} --level ${n.list}`}`),
+          ...floors.map((n) => `${n.host}: ${n.by ? `strom keeps ${n.floor} since ${n.at?.slice(0, 10) ?? "?"} (${floorSource(n)})` : `${n.floor} only through a book of the research`} — ${floorTerms(n)}; ${n.ask && n.holds.length ? `held by ${n.holds.map(holdText).join(", ")}; the person decides (What waits): strom allow archive ${n.host} --level ${n.list} (as any archive whose terms are not known; for ${n.host} alone) or --keep` : n.holds.length ? `still held by ${n.holds.map(holdText).join(", ")}` : n.gone && n.by === "strom" ? `${n.connector} is no more here: what it read cannot be looked at again, so it stays` : n.unknown && n.by === "strom" && !n.ask && n.floor === "forbidden" ? "no automated access: it stays so" : n.ask ? `the person decides (What waits): strom allow archive ${n.host} --level ${n.list} (${n.unknown ? "as any archive whose terms are not known" : "as its terms"}) or --keep` : `milder only by the person: strom allow archive ${n.host} --level ${n.list}`}`),
           s.pending.length ? `waiting for the person: ${s.pending.map((p) => p.kind === "takeover" ? `confirm the connectors taken over (${p.connectors?.join(", ")}): strom allow archive --accept` : p.kind === "milder" ? `${p.connector} says ${p.host} allows ${p.to} (kept ${p.from}): strom allow archive ${p.connector} --accept` : `${p.title ?? p.host}${p.trouble ? ` (${p.trouble.kind === "refused" ? "it refused strom" : p.trouble.kind === "browser" ? "no browser for the agent" : p.trouble.kind === "downloads" ? "the browser holds its files back" : p.trouble.kind === "login" ? "it asks for a login in the browser" : "it checks whether a person is there"})` : ""}: strom allow archive ${p.host} --way ${p.trouble ? waysOf(p).join("|") : ways(p)}${p.trouble && p.trouble.kind !== "browser" ? " or --done" : ""}`).join(" · ")}` : undefined,
         ),
         data: { archives: s.archives, pending: s.pending, mode, ...(defaults.length ? { defaults: Object.fromEntries(defaults) } : {}), ...(refused.length ? { refused: Object.fromEntries(refused) } : {}), ...(floors.length ? { floors } : {}) },
@@ -965,7 +968,8 @@ register({
         ctx.requireHuman(`Make ${title} (${hosts.join(", ")}) ${level} — milder than ${now} now?`, `strom allow archive ${target} --level ${level}`, `archive:level:${hosts.join(",")}`, ui(lang, "ui.archive.level.milder", { title, level: levelWords(lang, level), now: levelWords(lang, now) }));
       // milder by the person: the connectors' readings as they are taken with it (else the latch keeps the old one)
       if (!stricter) acceptConnectors(ctx.env, connectors);
-      setFloor(ctx.env, hosts, level, stricter && isAgent(ctx.env) ? "agent" : "person");
+      // (an agent seen only among strom's parent processes too: a level the person has not said is never theirs)
+      setFloor(ctx.env, hosts, level, stricter && agentRuns(ctx) ? "agent" : "person");
       const levels = levelsNow();
       const after = strictest(...levels.map((x) => x.a.level));
       // what still holds it stricter: its real sources, each with what to look at (the downloader, the research's archive)

@@ -382,11 +382,11 @@ export function archivesView(o: ViewInput): ArchivesView {
   const agentName = AGENTS.find((a) => a.id === agent)?.name ?? agent;
   const seen = browserState(env, agent, tree.root).state;
   const browser: ViewItem["browser"] = seen === "ready" ? "ok" : seen === "no-extension" ? "not-connected" : "agent-cannot";
-  const kept = new Map(floorNotes(env, { tree, ...(o.shared ? { shared: o.shared } : {}), all: true, store, sites, connectors }).map((n) => [n.host, n]));
   const { used, named } = hostsOfTree(tree);
   const tasks = tasksByHost(tree, iso.slice(0, 10), o.ranked);
   let until: number | undefined;
   const groups = groupsOf(env, tree, connectors, named);
+  const kept = new Map(floorNotes(env, { tree, ...(o.shared ? { shared: o.shared } : {}), all: true, store, sites, connectors, hosts: groups.flatMap((g) => [...g.hosts]) }).map((n) => [n.host, n]));
   // an image server of several archives is no one's to decide for
   const servers = new Map<string, number>();
   for (const g of groups) for (const h of new Set([...g.hosts, ...g.images])) servers.set(h, (servers.get(h) ?? 0) + 1);
@@ -446,7 +446,7 @@ export function archivesView(o: ViewInput): ArchivesView {
   return { rev: revOf(mode, shown), common: mode, commonAffected, rows: shown, ...(until ? { until } : {}) };
 }
 
-/** What holds a row stricter than its terms: a level strom keeps (its question first, then the strictest), else a book of another archive on a site whose terms are not known. */
+/** What holds a row stricter than its terms: a level strom keeps or a book of an archive by hand (a question first, then the strictest), else such a book where there is nothing to decide. */
 function keptOf(notes: FloorNote[], s: HostState, reason: ViewReason): ViewKept | undefined {
   const n = [...notes].sort((a, b) => Number(b.ask) - Number(a.ask) || rank(b.floor) - rank(a.floor))[0];
   if (n) {
@@ -455,7 +455,7 @@ function keptOf(notes: FloorNote[], s: HostState, reason: ViewReason): ViewKept 
       level: n.floor,
       normally: n.list,
       ...(n.unknown ? { unknown: true as const } : {}),
-      by: n.by,
+      ...(n.by ? { by: n.by } : {}),
       ...(day(n.at) ? { at: n.at! } : {}),
       ...(n.connector ? { connector: n.connector } : {}),
       holds: n.holds,

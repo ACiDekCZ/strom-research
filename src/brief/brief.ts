@@ -43,7 +43,7 @@ import { taskRecordsets } from "../core/frontier.ts";
 import { reviewItems } from "../core/review.ts";
 import { byHandOnly, listConnectors, missingConsents, readyConnectors, routeOf, type Connector } from "../core/connector.ts";
 import { clock, clockUp, hostAllowed, hostState, leftAloneFor, REFUSED_FOREVER } from "../core/net.ts";
-import { archiveLevel, archivesMode, autoReason, browserPace, wayOf, type PendingQuestion } from "../core/terms.ts";
+import { archiveLevel, archivesMode, autoReason, bookSiteTaken, browserPace, wayOf, type PendingQuestion } from "../core/terms.ts";
 import type { Env } from "../core/paths.ts";
 import { troubleAsks } from "../core/archivetrouble.ts";
 import { onHost, permissionQuestions, setHosts } from "../core/archivewait.ts";
@@ -839,14 +839,22 @@ interface BookRoute {
 }
 
 /**
+ * Whether a book's images are the person's by hand by its archive's record: closed to automation, or by hand — unless
+ * the person took the book's own site as any whose terms are not known (B096; `reach`: the downloaders of an address).
+ */
+function archiveByHand(tree: Tree, b: RecordSet, reach: Ready): boolean {
+  const repo = b.repository ? tree.get<Repository>(b.repository) : undefined;
+  return repo?.automation === "forbidden" || (repo?.automation === "manual" && !bookSiteTaken(tree.env, repo, b.url, b.url ? reach(b.url) : []));
+}
+
+/**
  * The connector of a record set (none where its archive allows no automation), and the book as the connector knows it:
  * from the images it fetched for the record set before, else from the record set's address — where the books the
  * research fetched through it stand in their own record sets' addresses: the same site, the same path before it
  * ("/d/<book>/…"); never guessed from an address of another shape.
  */
 function bookRoute(tree: Tree, b: RecordSet, ready: Ready): BookRoute | undefined {
-  const repo = b.repository ? tree.get<Repository>(b.repository) : undefined;
-  if (repo?.automation === "forbidden" || repo?.automation === "manual") return undefined;
+  if (archiveByHand(tree, b, ready)) return undefined;
   const c = ready(b.url)[0];
   if (!c) return undefined;
   const part = c.manifest.can.includes("part");
@@ -884,13 +892,12 @@ function asideBookLine(b: RecordSet, aside: AsideFile[]): string {
 }
 
 /** How many images of a record set are registered, how to look at them, and how the others come. */
-function imagesLines(tree: Tree, b: RecordSet, route: BookRoute | undefined, shape: boolean, finder?: Finder, noSharper = false, waiting?: string, handOnly = false, saveAgain?: string, wayHand = false, oneByOne?: string): string[] {
+function imagesLines(tree: Tree, b: RecordSet, route: BookRoute | undefined, shape: boolean, finder?: Finder, noSharper = false, waiting?: string, handOnly = false, saveAgain?: string, wayHand = false, oneByOne?: string, archiveHand = false): string[] {
   // each image once: its parts and other copies are the same image
   const nums = imagesIndex(tree).sets.get(b.id)?.images ?? [];
-  const repo = b.repository ? tree.get<Repository>(b.repository) : undefined;
   // an archive only a person's browser reaches (strom's list of archives, its robots.txt) without the person's
   // permission "through the browser", or one whose images the person keeps by hand: by hand, never a connector built
-  const byHand = handOnly || wayHand || repo?.automation === "forbidden" || repo?.automation === "manual";
+  const byHand = handOnly || wayHand || archiveHand;
   // the connector and its book, in the form strom fetch takes them; the whole command once in a brief
   const fetch = route
     ? `    fetch: ${route.connector} ${route.book ?? `<book: its ID on the portal — strom fetch ${route.connector} --find "<place>" lists them>`}${shape ? ` — strom fetch ${route.connector} ${route.book ?? "<book>"} --images <from-to> --recordset ${b.id}` : ""}${
@@ -1018,8 +1025,10 @@ function placeConnectors(tree: Tree, sets: RecordSet[], places: Set<string>, key
   const books = [...sets, ...tree.list<RecordSet>("recordset").filter((b) => !sets.includes(b) && (b.places ?? []).flatMap(keys).some((k) => places.has(k)))];
   for (const b of books) {
     const repo = repoOf(b.repository);
-    if (repo?.automation === "forbidden" || repo?.automation === "manual") continue;
-    urls.push({ url: b.url, ...(repo ? { archive: repo.name } : {}) }, { url: repo?.url, ...(repo ? { archive: repo.name } : {}) });
+    if (archiveByHand(tree, b, installed)) continue;
+    // (its archive by hand, the book's site taken by the person as any other: that site alone)
+    urls.push({ url: b.url, ...(repo ? { archive: repo.name } : {}) });
+    if (repo?.automation !== "manual") urls.push({ url: repo?.url, ...(repo ? { archive: repo.name } : {}) });
   }
   for (const pl of tree.list<Place>("place"))
     if (pl.names.some((n) => keys(n.name).some((k) => places.has(k))))
@@ -1759,14 +1768,14 @@ export function buildBrief(
           return [
             `  ${b.id} ${b.title}`,
             `    ${[b.kinds.join(", "), b.places.join(", "), b.years].filter(Boolean).join(" · ")} · access ${access}${b.url ? ` · ${b.url}` : ""}`,
-            repo ? `    ${repo.name} · automated download: ${repo.automation}${repo.terms ? ` · terms: ${repo.terms}` : ""}` : "",
+            repo ? `    ${repo.name} · automated download: ${repo.automation}${repo.automation === "manual" && !archiveByHand(tree, b, installed) ? " (not for this book's site: the person took it as any archive whose terms are not known)" : ""}${repo.terms ? ` · terms: ${repo.terms}` : ""}` : "",
             archiveLine(tree, b, repo, opts.shared, installed, asked),
             browserLine(tree, b, repo, opts.shared, tuneAgent, task?.id),
             // the other tasks that need this book: done in the same session, its images downloaded once
             task && !located.guessed && needsBooks(task) ? `    ${sameBookLine(tree, task, b.id) ?? ""}`.trimEnd() : "",
             b.layout ? `    layout: ${b.layout}` : "",
             calibrationLine(b) ? `    ${calibrationLine(b)}` : "",
-            ...imagesLines(tree, b, routes.get(b.id), b.id === shapeFor, finders.get(b.id), !!(tuning && bookTuned(tuning.state, tuning.key, b.id, tuning.since).noSharper), waitsFor(b), hand, saveAgainFor(b), wayByHand(tree, b, repo, opts.shared, installed), oneByOneFor(b)),
+            ...imagesLines(tree, b, routes.get(b.id), b.id === shapeFor, finders.get(b.id), !!(tuning && bookTuned(tuning.state, tuning.key, b.id, tuning.since).noSharper), waitsFor(b), hand, saveAgainFor(b), wayByHand(tree, b, repo, opts.shared, installed), oneByOneFor(b), archiveByHand(tree, b, installed)),
             asideBookLine(b, aside),
             ...tunedBookLines(tuning, b, routes.get(b.id), opts.shared),
           ].filter(Boolean).join("\n");
@@ -1820,7 +1829,7 @@ export function buildBrief(
   // only the parts the level uses — of getting images, those of how this task's record sets get them (none named:
   // every way)
   // (a connector that fetches none of a book's images is no reason to build one: its images come by hand)
-  const repoByHand = (b: RecordSet) => ["forbidden", "manual"].includes((b.repository ? tree.get<Repository>(b.repository) : undefined)?.automation ?? "");
+  const repoByHand = (b: RecordSet) => archiveByHand(tree, b, installed);
   const noRoute = (b: RecordSet) => !routes.get(b.id) && finders.get(b.id)?.why !== "consent";
   const conditions = [
     ...(sets.some((b) => !noRoute(b)) || !sets.length ? ["connector"] : []),
