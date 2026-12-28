@@ -3433,6 +3433,8 @@
   "ui.trees.here.folder": "V této složce se dál pracuje na „{here}“ ({root}). Pro práci na „{name}“: přejít do jeho složky, nebo přidat --tree \"{name}\".",
   "ui.trees.here.env": "Je tu nastavené STROM_TREE, dál se proto pracuje na „{here}“ ({root}). Pro práci na „{name}“: bez STROM_TREE, nebo s --tree \"{name}\".",
   "ui.trees.pinned": "Nabídka zůstává u „{here}“: je otevřená přímo pro něj (--tree nebo STROM_TREE). „{name}“ se otevře, až se strom spustí bez toho.",
+  "ui.error.live.starting": "most se ještě spouští",
+  "ui.error.live.starting.hint": "naběhne sám (velký výzkum, vytížený počítač: i přes minutu); jeho adresu dá za minutu strom live start",
   "ui.error.live.not-started": "most se nespustil",
   "ui.error.live.not-started.hint": "proč, ukáže strom live serve",
   "ui.error.live.not-started.why.hint": "záznam mostu (.strom/live.log) říká: {why} – víc ukáže strom live serve",

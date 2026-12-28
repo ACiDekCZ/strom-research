@@ -34,7 +34,7 @@ import { appBrowsers, browserKind, kindReaches, type BrowserKind } from "../core
 import { appWindow } from "../core/appbrowser.ts";
 import { moveTree, type Move } from "./move.ts";
 import { changeLines } from "../core/changelog.ts";
-import { startLive } from "../core/live.ts";
+import { bridgeNotStarted, startLive } from "../core/live.ts";
 import { adoptAppUrl, appTreeNameFromInstall, defaultAppUrl, stromAppUrl } from "../core/stromapp.ts";
 import { stromReadsTags } from "../gedcom/export.ts";
 import { appMarkFromInstall, LINK_WORK_DEFAULT, LINK_WORK_MAX, type LINK_WORK_DOS } from "../core/links.ts";
@@ -1672,7 +1672,7 @@ export async function newFromApp(ctx: Context, runIn: RunIn, token: string, open
   const since = Date.now();
   awaitAdoption(root, token, move?.file, !made);
   const info = startLive(root, ctx.env, { current: true });
-  if (!info) throw new StromError("the bridge did not start", { hint: "strom live serve shows why" });
+  if (!info) throw bridgeNotStarted(root, ctx.env, since);
   const url = adoptAppUrl(info.url, ctx.settings);
   const waitMs = Number(ctx.env.STROM_ADOPT_WAIT_MS ?? 30 * 60_000);
   const minutes = Math.max(1, Math.round(waitMs / 60_000));

@@ -35,7 +35,7 @@ import { browserNote } from "./connectors.ts";
 import { offerLinks } from "../cli/wizard.ts";
 import { isDemo } from "../core/mode.ts";
 import { appOpensLinks, appOpensResearch, appUrlSetting, importAppUrl, installedStromApp, isAppVersion, liveAppUrl, liveAppUrlShown, noticeStromApp, stromAppUrl } from "../core/stromapp.ts";
-import { dropLiveSecret, forgetLive, liveFile, liveRunning, notStartedWhy, serveLive, startLive, stopLive, type LiveInfo } from "../core/live.ts";
+import { dropLiveSecret, forgetLive, liveFile, liveRunning, bridgeNotStarted, serveLive, startLive, stopLive, type LiveInfo } from "../core/live.ts";
 import { appHeard, appWaitMs, awaitApp, familyOf, type Connection } from "../core/liveapp.ts";
 import { clock } from "../core/net.ts";
 import { openForUser } from "../core/open.ts";
@@ -206,17 +206,6 @@ function aboutHouse(tree: Tree, ref: string): { ref: string; say: string } {
   const town = row.place.id;
   const house = `${row.place.name} ${row.house}`;
   return { ref: id, say: ui(tree.lang, town ? "ui.chat.house.say" : "ui.chat.house.notown.say", { house, ref: id, town: town ?? "" }) };
-}
-
-/**
- * A bridge that did not start, and why where strom can tell (found on Mac: "the bridge did not start" on a full disk,
- * nothing more): no room on the disk said as everywhere, else what its log said last, else where to see it.
- */
-function notStarted(root: string, since: number): StromError {
-  const why = notStartedWhy(root, since);
-  if (why.full) return diskFull(root);
-  if (why.line) return new StromError(`the bridge did not start: ${why.line}`, { hint: `its log (.strom/live.log) says: ${why.line}\nstrom live serve shows more`, code: "live.not-started", hintCode: "live.not-started.why", params: { why: why.line } });
-  return new StromError("the bridge did not start", { hint: "strom live serve shows why", code: "live.not-started" });
 }
 
 register({
@@ -553,8 +542,9 @@ register(
           if (ctx.interactive && !isAgent(ctx.env) && !isDemo(tree.config) && appOpensLinks(ctx.settings, ctx.settings.stromVersion(tree.config)) && ctx.settings.config.links === undefined)
             await offerLinks(ctx, lang, { ask: false });
           // The bridge serves the tree's GEDCOM to the app; it ends by itself when nobody asks it anything.
+          const asked = Date.now();
           const info = startLive(root, ctx.env, { current: true });
-          if (!info) throw new StromError("the bridge did not start", { hint: "strom live serve shows why" });
+          if (!info) throw bridgeNotStarted(root, ctx.env, asked);
           const url = atPerson(follow ? liveAppUrl(info.url, ctx.settings) : importAppUrl(`${info.url}/tree.ged`, ctx.settings));
           const was = appHeard(root, info);
           const since = Date.now();
@@ -603,7 +593,7 @@ register(
       if (opts.live) {
         const since = Date.now();
         const info = startLive(ctx.tree().root, ctx.env);
-        if (!info) throw notStarted(ctx.tree().root, since);
+        if (!info) throw bridgeNotStarted(ctx.tree().root, ctx.env, since);
         const url = atPerson(liveAppUrl(info.url, ctx.settings));
         const opened = openForUser(url, ctx.env);
         const said = { text: opened ? ui(lang, "ui.app.opened", { where: ui(lang, "ui.app.browser") }) : ui(lang, "ui.app.url", { url }), data: { opened, url, bridge: info.url, ...(person ? { person: person.id } : {}) } };
@@ -661,7 +651,7 @@ register(
       const lang = tree.lang;
       const since = Date.now();
       const info = startLive(tree.root, ctx.env, { current: !!opts.current });
-      if (!info) throw notStarted(tree.root, since);
+      if (!info) throw bridgeNotStarted(tree.root, ctx.env, since);
       if (isAgent(ctx.env)) return liveForAgent(lang, info, info.moved ? ui(lang, "ui.live.moved") : undefined);
       return {
         text: lines(ui(lang, "ui.live.runs", { url: info.url }), liveAppLine(ctx, lang, info.url), info.moved ? ui(lang, "ui.live.moved") : undefined),

@@ -3206,6 +3206,8 @@ export const UI = {
   "ui.trees.here.folder": "In this folder the work goes on with \"{here}\" ({root}). To work on \"{name}\": go to its folder, or add --tree \"{name}\".",
   "ui.trees.here.env": "STROM_TREE is set here, so the work goes on with \"{here}\" ({root}). To work on \"{name}\": without STROM_TREE, or with --tree \"{name}\".",
   "ui.trees.pinned": "The menu stays with \"{here}\": it was opened for that one (--tree or STROM_TREE). \"{name}\" opens once strom is started without it.",
+  "ui.error.live.starting": "the bridge is still starting",
+  "ui.error.live.starting.hint": "it comes up by itself (a large research, a busy computer: over a minute); strom live start in a minute gives its address",
   "ui.error.live.not-started": "the bridge did not start",
   "ui.error.live.not-started.hint": "strom live serve shows why",
   "ui.error.live.not-started.why.hint": "its log (.strom/live.log) says: {why} — strom live serve shows more",

@@ -3433,6 +3433,8 @@
   "ui.trees.here.folder": "In diesem Ordner wird weiter an „{here}“ gearbeitet ({root}). Für die Arbeit an „{name}“: in seinen Ordner wechseln oder --tree \"{name}\" anfügen.",
   "ui.trees.here.env": "Hier ist STROM_TREE gesetzt, daher wird weiter an „{here}“ gearbeitet ({root}). Für die Arbeit an „{name}“: ohne STROM_TREE oder mit --tree \"{name}\".",
   "ui.trees.pinned": "Das Menü bleibt bei „{here}“: Es ist eigens dafür geöffnet (--tree oder STROM_TREE). „{name}“ öffnet sich, wenn strom ohne diese Angabe gestartet wird.",
+  "ui.error.live.starting": "die Brücke startet noch",
+  "ui.error.live.starting.hint": "sie läuft von selbst an (eine große Forschung, ein ausgelasteter Computer: auch über eine Minute); ihre Adresse zeigt in einer Minute strom live start",
   "ui.error.live.not-started": "die Brücke ist nicht gestartet",
   "ui.error.live.not-started.hint": "warum, zeigt strom live serve",
   "ui.error.live.not-started.why.hint": "ihr Protokoll (.strom/live.log) sagt: {why} – mehr zeigt strom live serve",

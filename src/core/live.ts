@@ -1673,7 +1673,7 @@ import { settleNotes } from "./notefix.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 import { answeredOf, answerWhole, fileAnswerable, sessionStarts, type Answered, type SessionStarts } from "./answered.ts";
-import { DISK_FULL, EXIT, isDiskFull, StromError, UsageError } from "./errors.ts";
+import { DISK_FULL, diskFull, EXIT, isDiskFull, StromError, UsageError } from "./errors.ts";
 import { acquireLock, liveHolder, type LockInfo } from "./lock.ts";
 import { checkAsked, checkEdit, material, MATERIAL_MOST_EDIT, MATERIAL_MOST_FILES, MATERIAL_MOST_PEOPLE, materialUses, peopleOf, workingCopyBySha, workingCopyOf } from "./material.ts";
 import { findPlan, photoAsked, regionsOf, regionsVersion, REGIONS_MOST, REGIONS_MOST_FILES } from "./regions.ts";
@@ -2518,7 +2518,7 @@ export function startLive(root: string, env: Env, opts: { current?: boolean; why
   // bridge hundreds of times over)
   let release: () => void;
   try {
-    release = acquireLock(path.join(root, ".strom", "live-start.lock"), { owner: "starting the bridge", waitMs: 15_000, staleMs: 60_000 });
+    release = acquireLock(startLock(root), { owner: "starting the bridge", waitMs: 15_000, staleMs: 60_000 });
   } catch {
     return liveRunning(root);
   }
@@ -2533,11 +2533,42 @@ export function startLive(root: string, env: Env, opts: { current?: boolean; why
   }
 }
 
+/**
+ * Whether the tree's bridge is starting now, not there yet: its process holds the tree (writeOwner, the first thing it
+ * does), or another strom is starting it (found at a load of ~50: the first start of a new version on a large research
+ * took over a minute, "the bridge did not start" was said and it ran a moment later).
+ */
+function bridgeStarting(root: string, env: Env): boolean {
+  // (the one this strom started and gave up waiting for: maybe not so far as to hold the tree yet)
+  const mine = startedHere.get(root);
+  return rivalBridge(root, env) !== undefined || (mine !== undefined && isBridge(mine));
+}
+
+/** The bridge this strom started last, by its tree. */
+const startedHere = ofFolder(new Map<string, number>());
+
+/**
+ * What to say of a bridge startLive gave none of (found on Mac: "the bridge did not start" on a full disk, nothing
+ * more): still starting (a computer under load, a large research) — it comes up by itself; no room on the disk, said as
+ * everywhere; else what its log said last since `since`, else where to see it.
+ */
+export function bridgeNotStarted(root: string, env: Env, since: number): StromError {
+  const why = notStartedWhy(root, since);
+  if (why.full) return diskFull(root);
+  if (bridgeStarting(root, env) || liveHolder(startLock(root)))
+    return new StromError("the bridge is still starting", { hint: "it comes up by itself (a large research, a busy computer: over a minute); strom live start in a minute gives its address", code: "live.starting" });
+  if (why.line) return new StromError(`the bridge did not start: ${why.line}`, { hint: `its log (.strom/live.log) says: ${why.line}\nstrom live serve shows more`, code: "live.not-started", hintCode: "live.not-started.why", params: { why: why.line } });
+  return new StromError("the bridge did not start", { hint: "strom live serve shows why", code: "live.not-started" });
+}
+
+/** Held by the strom that starts the tree's bridge. */
+const startLock = (root: string) => path.join(root, ".strom", "live-start.lock");
+
 /** How little room on the disk of a research means no bridge starts there (its lock, its notes, live.json). */
 const BRIDGE_ROOM = 1024 * 1024;
 
 /**
- * Why a bridge did not start (strom live start, strom app --live): no room on the disk of the research — tried by a
+ * Why a bridge did not start (bridgeNotStarted): no room on the disk of the research — tried by a
  * small file written, as the system may say room it does not give — else the last line its log got since `since`
  * (none: undefined). Never throws.
  */
@@ -2584,18 +2615,22 @@ function startNow(root: string, env: Env, running: LiveInfo | undefined): LiveIn
   if (meanwhile && meanwhile.pid !== running?.pid) return meanwhile;
   dropLiveNote(root, meanwhile?.pid ?? running?.pid ?? 0);
   const before = readLast(root);
-  const child = spawnBridge(root, env);
+  // one another strom started and gave up waiting for, still starting: waited for, no second one beside it
+  const child = bridgeStarting(root, env) ? undefined : spawnBridge(root, env);
+  if (child?.pid !== undefined) startedHere.set(root, child.pid);
   // (a stuck bridge before it is ended first: up to some seconds) — a computer under load starts one slowly (the tree
   // settled, /status made first): the bridge still starting, its process alive, is waited for longer, never for ever
   const started = Date.now();
   // (STROM_LIVE_START_MS: the first wait made short, so a test proves a slow start is waited for without a slow computer)
   const firstMs = Number(env.STROM_LIVE_START_MS ?? BRIDGE_START_MS);
+  // (STROM_LIVE_START_MAX_MS: the long wait made short, likewise)
+  const maxMs = Number(env.STROM_LIVE_START_MAX_MS ?? BRIDGE_START_MAX_MS);
   for (;;) {
     const info = liveRunning(root);
     if (info) return before && (before.port !== info.port || before.token !== info.token) ? { ...info, moved: true } : info;
     const waited = Date.now() - started;
     if (waited < firstMs) sleep(50);
-    else if (waited < BRIDGE_START_MAX_MS && child.pid !== undefined && isBridge(child.pid)) sleep(250);
+    else if (waited < maxMs && bridgeStarting(root, env)) sleep(250);
     else return undefined;
   }
 }

@@ -25,7 +25,7 @@ import { detailsOf, appCropsGiven, appItemsHeld, appSendNewest, goneWords, appNo
 import { takeAppRecords } from "../core/apprecords.ts";
 import { labels, type LabelKey } from "../gedcom/labels.ts";
 import { mediaResolver } from "../core/appmedia.ts";
-import { startLive } from "../core/live.ts";
+import { bridgeNotStarted, startLive } from "../core/live.ts";
 import { appSendsChanges, sendAppUrl, stromAppUrl } from "../core/stromapp.ts";
 import { appWindow, openAppIn, replaceGone } from "../core/appbrowser.ts";
 import { isAgent } from "../core/which.ts";
@@ -420,8 +420,9 @@ async function fromApp(ctx: Context, tree: Tree, lang: string): Promise<{ file?:
   stromAppUrl(ctx.settings);
   // what the app sends the bridge writes at once (unless the user reviews each send): what came of it is said, not shown to write
   const atOnce = actsAsArchive(tree) || !ctx.settings.syncReview(tree.config);
+  const asked = Date.now();
   const info = startLive(root, ctx.env, { current: true });
-  if (!info) throw new StromError("the bridge did not start", { hint: "strom live serve shows why" });
+  if (!info) throw bridgeNotStarted(root, ctx.env, asked);
   const url = sendAppUrl(info.url, ctx.settings);
   const since = Date.now();
   const opened = openAppAt(ctx, url);

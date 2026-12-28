@@ -3433,6 +3433,8 @@
   "ui.trees.here.folder": "W tym folderze praca toczy się dalej nad „{here}” ({root}). Aby pracować nad „{name}”: przejść do jego folderu albo dodać --tree \"{name}\".",
   "ui.trees.here.env": "Ustawione jest tu STROM_TREE, więc praca toczy się dalej nad „{here}” ({root}). Aby pracować nad „{name}”: bez STROM_TREE albo z --tree \"{name}\".",
   "ui.trees.pinned": "Menu zostaje przy „{here}”: jest otwarte właśnie dla niego (--tree lub STROM_TREE). „{name}” otworzy się po uruchomieniu strom bez tego.",
+  "ui.error.live.starting": "mostek jeszcze się uruchamia",
+  "ui.error.live.starting.hint": "uruchomi się sam (duże badanie, obciążony komputer: nawet ponad minutę); jego adres poda za minutę strom live start",
   "ui.error.live.not-started": "mostek się nie uruchomił",
   "ui.error.live.not-started.hint": "dlaczego, pokaże strom live serve",
   "ui.error.live.not-started.why.hint": "dziennik mostka (.strom/live.log) mówi: {why} – więcej pokaże strom live serve",
