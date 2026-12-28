@@ -21,6 +21,7 @@ import { likelyDuplicates } from "./people.ts";
 import { personsHand } from "./placeid.ts";
 import { twoPeople } from "./quality.ts";
 import { userReading } from "./readers.ts";
+import { isEndedNote } from "./endednote.ts";
 import { sameFamily } from "./surnames.ts";
 import { hasCommit } from "./git.ts";
 import { takenIn, wentOut } from "./taskbase.ts";
@@ -671,7 +672,7 @@ export function planWork(tree: Tree, h: HandedOver, m: TaskResultManifest, r: Ta
     const went = base.records.get(task.id) as Task | undefined;
     const fresher = (list: "notes" | "answers"): unknown[] => ((back[list] ?? []) as unknown[]).filter((x) => ![...((went?.[list] ?? []) as unknown[]), ...((task[list] ?? []) as unknown[])].some((y) => same(x, y)));
     if (back.result && !settled.has(workKey(task.id, "result", back.result)) && !same(back.result, went?.result) && !same(back.result, task.result)) work.result = back.result;
-    work.notes = fresher("notes");
+    work.notes = fresher("notes").filter((x) => !isEndedNote(x));
     work.answers = fresher("answers").filter((x) => !settled.has(workKey(task.id, "answers", x)));
     return work;
   };

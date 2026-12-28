@@ -31,6 +31,7 @@ import { readCodexConfig } from "../agents/effort.ts";
 import { clearSessionWait, permissionWait, waitingForDecision } from "./archivewait.ts";
 import { clearBrowserNext } from "./browsernext.ts";
 import { forgetLeftAlone } from "./leftalone.ts";
+import { endedNote } from "./endednote.ts";
 import { Settings } from "./config.ts";
 import { unsavedOwnWait } from "./ownsave.ts";
 import { consentSavesByHand } from "./signedsave.ts";
@@ -684,7 +685,7 @@ export function closeSession(tree: Tree, s: Session, input: CloseInput): Session
         throw new UsageError(`task ${task.id} is still in progress`, {
           hint: `close it first: strom task done ${task.id} --result "…" | task park | task wait — or keep it for the next session: --continue`,
         });
-      const note = makeNote(tree, `${input.interrupted ? "interrupted" : "continued"} in ${s.id}: ${input.next || "(no handover)"}`.slice(0, 500));
+      const note = makeNote(tree, endedNote(input.interrupted ? "interrupted" : "continued", s.id, input.next || "(no handover)"));
       // a fetch of this session met an archive's question the person has not answered yet: the task waits for the
       // decision (woken by it, core/archivewait.ts), not back in the queue to ask again and again
       const decision = permissionWait(tree, task, s.id);
@@ -704,7 +705,7 @@ export function closeSession(tree: Tree, s: Session, input: CloseInput): Session
       const left = unsavedOwnWait(tree, task, { shared: settings.shared()?.value, downloads: settings.downloads() });
       if (left) {
         const images = runs(left.map((r) => r.n));
-        const note = makeNote(tree, `${input.interrupted ? "interrupted" : "closed"} in ${s.id}: image ${images} of ${task.awaits!.recordset} still to be saved through the browser (strom media save) — nothing came`.slice(0, 500));
+        const note = makeNote(tree, endedNote(input.interrupted ? "interrupted" : "closed", s.id, `image ${images} of ${task.awaits!.recordset} still to be saved through the browser (strom media save) — nothing came`));
         const back: Task = { ...onceDone(task), state: "open", notes: [...task.notes, note], updated: now() };
         for (const k of ["waitingOn", "awaits", "awaitsCheck", "awaitsPermission", "wait", "sent"] as const) delete back[k];
         tree.put(back, { op: "task.continue", targets: [task.id, s.id], summary: `${task.id} back to the queue: image ${images} of ${task.awaits!.recordset} not saved through the browser` });
