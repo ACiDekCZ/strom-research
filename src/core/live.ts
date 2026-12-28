@@ -2433,13 +2433,13 @@ function rivalBridge(root: string, env: Env, ignore?: number): number | undefine
   return named && other(named.pid, named.started) ? named.pid : undefined;
 }
 
-/** This bridge holds the tree now (under the owner lock). */
-function writeOwner(root: string): void {
+/** This bridge holds the tree now (under the owner lock); `starting`: it does not answer yet, its next claim says it does. */
+function writeOwner(root: string, starting = false): void {
   // no research there (moved, taken off): nothing made
   if (!fs.existsSync(path.join(root, TREE_FILE))) return;
   const file = liveOwnerFile(root);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(`${file}.${process.pid}`, JSON.stringify({ pid: process.pid, root: realRoot(root), at: new Date().toISOString() }));
+  fs.writeFileSync(`${file}.${process.pid}`, JSON.stringify({ pid: process.pid, root: realRoot(root), at: new Date().toISOString(), ...(starting ? { starting } : {}) }));
   fs.renameSync(`${file}.${process.pid}`, file);
 }
 
@@ -2447,12 +2447,12 @@ function writeOwner(root: string): void {
  * Claim the tree for this bridge: the other bridge that holds it (this one then ends), else none — claimed. `ignore`: a
  * bridge that holds it no more (the new one that did not take over, being ended).
  */
-function claimTree(root: string, env: Env, ignore?: number): number | undefined {
+function claimTree(root: string, env: Env, ignore?: number, starting = false): number | undefined {
   return withLiveOwner(root, () => {
     const rival = rivalBridge(root, env, ignore);
     if (rival) return rival;
     try {
-      writeOwner(root);
+      writeOwner(root, starting);
     } catch {
       // a folder not to be written: live.json says the bridge
     }
@@ -2534,18 +2534,25 @@ export function startLive(root: string, env: Env, opts: { current?: boolean; why
 }
 
 /**
- * Whether the tree's bridge is starting now, not there yet: its process holds the tree (writeOwner, the first thing it
- * does), or another strom is starting it (found at a load of ~50: the first start of a new version on a large research
- * took over a minute, "the bridge did not start" was said and it ran a moment later).
+ * Whether the tree's bridge is starting now, not there yet: its process claimed the tree and does not answer yet (the
+ * first thing it does), or this strom started it (found at a load of ~50: the first start of a new version on a large
+ * research took over a minute, "the bridge did not start" was said and it ran a moment later). One that ran already and
+ * whose live.json is gone is none: another is started, and that one ends itself.
  */
 function bridgeStarting(root: string, env: Env): boolean {
   // (the one this strom started and gave up waiting for: maybe not so far as to hold the tree yet)
   const mine = startedHere.get(root);
-  return rivalBridge(root, env) !== undefined || (mine !== undefined && isBridge(mine));
+  if (mine && Date.now() - mine.at < CLAIM_FRESH_MS && isBridge(mine.pid)) return true;
+  try {
+    const claim = JSON.parse(fs.readFileSync(liveOwnerFile(root), "utf8")) as { pid?: unknown; starting?: unknown };
+    return claim.starting === true && rivalBridge(root, env) === claim.pid;
+  } catch {
+    return false; // no claim, or one that cannot be read
+  }
 }
 
-/** The bridge this strom started last, by its tree. */
-const startedHere = ofFolder(new Map<string, number>());
+/** The bridge this strom started last and has not seen answer, by its tree, and when. */
+const startedHere = ofFolder(new Map<string, { pid: number; at: number }>());
 
 /**
  * What to say of a bridge startLive gave none of (found on Mac: "the bridge did not start" on a full disk, nothing
@@ -2617,7 +2624,7 @@ function startNow(root: string, env: Env, running: LiveInfo | undefined): LiveIn
   const before = readLast(root);
   // one another strom started and gave up waiting for, still starting: waited for, no second one beside it
   const child = bridgeStarting(root, env) ? undefined : spawnBridge(root, env);
-  if (child?.pid !== undefined) startedHere.set(root, child.pid);
+  if (child?.pid !== undefined) startedHere.set(root, { pid: child.pid, at: Date.now() });
   // (a stuck bridge before it is ended first: up to some seconds) — a computer under load starts one slowly (the tree
   // settled, /status made first): the bridge still starting, its process alive, is waited for longer, never for ever
   const started = Date.now();
@@ -2627,6 +2634,7 @@ function startNow(root: string, env: Env, running: LiveInfo | undefined): LiveIn
   const maxMs = Number(env.STROM_LIVE_START_MAX_MS ?? BRIDGE_START_MAX_MS);
   for (;;) {
     const info = liveRunning(root);
+    if (info) startedHere.delete(root);
     if (info) return before && (before.port !== info.port || before.token !== info.token) ? { ...info, moved: true } : info;
     const waited = Date.now() - started;
     if (waited < firstMs) sleep(50);
@@ -5105,7 +5113,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   // bridge that started it to take over (none of the tree's either). What it ended for: the bridge that holds the tree
   // (strom live serve: exit EXIT.locked, so the bridge that started it knows it ended for another bridge, not that it
   // could not start).
-  const before = claimTree(root, env);
+  const before = claimTree(root, env, undefined, true);
   if (before) {
     noteLive(root, `another bridge of this tree runs already (${before}): this one (${process.pid}) ends`);
     endStarter(root, env, before);
