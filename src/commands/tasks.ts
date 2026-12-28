@@ -84,7 +84,7 @@ import { applyWholeFix, fixData, setWhole, undoWholeFix, wholeData, wholeFixed, 
 import { BOOKS_MIN_TASKS, bookOfTask, bookRows, booksOfTask, liveBook, minTasksOf, needsBooks, sameBookLine, tasksOfBook, type BookRow } from "../core/books.ts";
 import { parseTaskKind, TASK_KINDS, taskKind } from "../core/taskkind.ts";
 import { CENSUS_PREFIX, censusHeld, censusProposal } from "../core/census.ts";
-import { houseHidden } from "../core/houses.ts";
+import { houseHidden, regionOfTask } from "../core/houses.ts";
 import { answersCame, isTheHanded } from "../core/smalltree.ts";
 import { houseDoneLacks, houseTaskDone } from "../core/houseauto.ts";
 import { familyCheckLacks, forFamilyCheck } from "../core/housefamily.ts";
@@ -528,6 +528,11 @@ export function finishTask(tree: Tree, ref: string, text: string, produced: stri
       hint: `strom house reread result ${rereadHouseOf(before)} --item ${before.reread!.unknown} --found yes|no --text "<what the source says>"; then close it again`,
     });
   const lacks = before && before.state !== "done" ? houseDoneLacks(tree, before) : [];
+  if (lacks.length && regionOfTask(before!) !== undefined)
+    throw new UsageError(`${before!.id} is not done yet — the region's list of sources is not whole:\n${lacks.map((l) => `  - ${l}`).join("\n")}`, {
+      code: "house.sources.unfinished",
+      hint: `strom house sources --region ${regionOfTask(before!)}; then close it again`,
+    });
   if (lacks.length)
     throw new UsageError(`${before!.id} is not done yet — the house's list of sources is not gone through:\n${lacks.map((l) => `  - ${l}`).join("\n")}`, {
       code: "house.checklist",

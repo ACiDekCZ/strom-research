@@ -274,6 +274,27 @@ export function regionStates(tree: Lister): { regions: RegionState[]; unsure: { 
   return { regions: out, unsure: unsure.map((u) => ({ place: u.place, regions: u.regions.map((r) => r.key) })) };
 }
 
+/** A region's list as lines: each source with its ID and what holds of it, what is not there, what nothing is said of. */
+export function regionListLines(tree: Lister, key: string): string[] {
+  const list = listOf(tree, key);
+  const { rows, none } = regionRows(key, list);
+  const lacks = kindsLacking(key, list);
+  return [
+    ...rows.map((x) => {
+      const marks = [
+        x.shipped ? "shipped" : undefined,
+        x.origin === "user" ? "the person's" : undefined,
+        x.opened ? `opened ${x.opened}` : "not opened yet",
+        x.gone ? `gone ${x.gone}${x.why ? `: ${x.why}` : ""}` : undefined,
+        x.off ? `left out by the person${x.off.why ? `: ${x.off.why}` : ""}` : undefined,
+      ];
+      return `  [${x.id}] ${x.kind ? `${x.kind}: ` : ""}${x.by === "hand" ? "by hand: " : x.by === "strom" ? "asked by strom: " : ""}${x.what}${x.years ? ` (${x.years})` : ""}${x.where ? ` — ${x.where}` : ""} [${marks.filter(Boolean).join(", ")}]`;
+    }),
+    ...none.map((n) => `  [${n.id}] ${n.kind}: not there${n.what ? ` — ${n.what}` : ""}`),
+    ...(lacks.length ? [`nothing said of: ${lacks.map((k) => `${k} (${REGION_KIND_SAID[k]})`).join("; ")}`] : []),
+  ];
+}
+
 /** A region a command names: by its key, or by a name of it (one with a list, one of a municipality of the research, one strom knows). */
 export function findRegion(tree: Lister, ref: string): RegionOf {
   const lists = regionLists(tree);

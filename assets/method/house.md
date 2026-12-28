@@ -328,6 +328,52 @@ family's time links them), `refuted`: a record says they are not related —
 the person decides it (strom proposes to abandon it). The certainty is the
 hypothesis's after the check; the sources are the records read.
 <!-- end -->
+<!-- for house-region -->
+# Method: the sources of the history of houses in a region
+
+Where the region keeps what the history of its houses stands on. Once: the
+list holds for every municipality and house of the region, each of them a task
+of its own afterwards. Nothing of one house or one municipality here.
+
+Of each kind, what the region has (the public web, in the language of the
+region; the catalogue of its archive, its library, its survey office):
+
+- `address` — the register of addresses: where a house stands by its number,
+- `topography` — topographies, gazetteers, histories of its municipalities,
+- `cadastre` — the cadastre and the old maps, the oldest that shows houses,
+- `land-registers` — who keeps the land registers, the books before them,
+  what of them is online,
+- `field-names` — field names, place names,
+- `aerial` — aerial photographs, the oldest,
+- `pictures` — free pictures: postcards, photographs, vedute,
+- `numbering` — when houses were numbered there and renumbered, by what rule.
+
+**Open it, then write it.** A source goes in once its page was opened and
+shows what it says it has: what it holds, its address, its years. What only a
+person can go through (a login, a refusal, a print, a reading room): `--by
+hand`, said as such, never as opened. Nothing of a kind found after a real
+search: `--none`, with where it was looked for — never a guess that there is
+something.
+
+    house sources add --region cz-bohemia --kind topography --what "<the topography: villages with their houses and owners>" --url https://example.org/topography --years 1785-1791
+    house sources add --region cz-bohemia --kind land-registers --what "<the archive that keeps them, how to ask>" --by hand
+    house sources add --region cz-bohemia --kind aerial --none --what "<the geoportal, the map library>"
+
+**The list strom ships**, where the brief has one, is where it starts: open
+each source the agent goes through, say what holds of it, then add what is
+missing. Only this research's own list changes.
+
+    house sources mark schaller --region cz-bohemia --ok
+    house sources mark schaller --region cz-bohemia --gone "<answers no more: the day, what it says>"
+    house sources add --region cz-bohemia --of schaller --url https://example.org/new-address
+
+What the person wrote or left out stays as it is. A list permits nothing: a
+new site is one whose terms are not known, the careful rules hold for it, and
+a refusal (403, a robot check) ends the work there. Few and good: at most
+three of a kind, the ones that help most houses.
+
+The task closes once each kind is said — with what there is, or with `--none`.
+<!-- end -->
 <!-- for house-reread -->
 # Method: a source of a house read again
 

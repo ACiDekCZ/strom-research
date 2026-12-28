@@ -5,6 +5,7 @@
 // A house the person asks for (strom house request, the Strom app's link house&do=search) comes on top whatever the
 // setting says. Off: the tasks raised by themselves are held (core/houses.ts houseHeld), nothing written.
 
+import { raiseRegions, regionLacks, regionTaskDone } from "./houseregions.ts";
 import { houseStoryFacts, houseStoryOf, raiseHouseStories } from "./housestory.ts";
 import { UsageError } from "./errors.ts";
 import type { House, Input, Person, Place, Search, Session, Task } from "./model.ts";
@@ -19,6 +20,7 @@ import {
   housesOfTask,
   housesStatus,
   houseWork,
+  regionOfTask,
   locateHandOf,
   locateNotFound,
   LOCATE_HAND_PREFIX,
@@ -73,7 +75,7 @@ export const HOUSE_MEASURED_MIN = 3;
 /** The level of the tasks of houses: adding to what the tree knows. */
 export const HOUSE_LEVEL = "enrich" as const;
 
-const LIVE = new Set<Task["state"]>(["open", "doing", "parked", "waiting"]);
+export const LIVE = new Set<Task["state"]>(["open", "doing", "parked", "waiting"]);
 
 /** A house the research of houses takes by itself. */
 export interface AutoHouse {
@@ -863,12 +865,13 @@ export function houseDoneLacks(tree: Tree, t: Task, settings: Settings = new Set
       return taken || (h?.lookCheck && h.lookCheck.at >= since) ? [] : [`${id}: a picture of it taken in (strom house candidates ${id}, then strom house add look-picture ${id} --url … --file … or strom house add look-map ${id}) or why none — strom house add look-check ${id} --next none --text "<why>"`];
     });
   }
-  if (work !== "house" && work !== "town") return [];
+  const region = regionOfTask(t);
+  if (work !== "house" && work !== "town" && region === undefined) return [];
   const sessions = tree.list<Session>("session").filter((s) => s.task === t.id && !s.from);
   const since = sessions.map((s) => s.started.slice(0, 10)).sort()[0] ?? "";
   const town = work === "town" ? townOfTask(t) : undefined;
-  const recs = work === "town" ? [town ? townRecord(tree, town) : undefined] : housesOfTask(t).map((id) => tree.get<House>(id));
-  const lacks: string[] = [];
+  const recs = region !== undefined ? [] : work === "town" ? [town ? townRecord(tree, town) : undefined] : housesOfTask(t).map((id) => tree.get<House>(id));
+  const lacks: string[] = region !== undefined ? regionLacks(tree, region) : [];
   const look = settings.housesLook(tree.config);
   for (const [i, h] of recs.entries()) {
     const id = h?.id ?? (work === "town" ? town ?? "?" : housesOfTask(t)[i] ?? "?");
@@ -899,6 +902,7 @@ export function houseDoneLacks(tree: Tree, t: Task, settings: Settings = new Set
  * houses that have none alive (spec 145 T1). Its ID, if one was made.
  */
 export function houseTaskDone(tree: Tree, t: Task, settings: Settings = new Settings(tree.env, {})): string | undefined {
+  regionTaskDone(tree, t);
   markTownDone(tree, t);
   if (t.lookFind && !tree.dryRun) tree.withTreeLock(() => recordPictureSearch(tree, t));
   // what its research went through in time (spec 145 T35): each house's window, only ever widened
@@ -955,7 +959,8 @@ export function raiseHouseTasks(tree: Tree, settings: Settings = new Settings(tr
   const hand = raiseLocateHand(tree);
   if (!settings.houses(tree.config)) return hand;
   // the story of each house researched (spec 145 T4), after its last step — with the stories on (core/housestory.ts)
-  return tree.withTreeLock(() => [...hand, ...raiseResearch(tree), ...raiseHouseStories(tree, settings)]);
+  // the sources of each region they lie in, once (spec 209): after the tasks of its municipalities, which wait behind it
+  return tree.withTreeLock(() => [...hand, ...raiseResearch(tree), ...raiseRegions(tree), ...raiseHouseStories(tree, settings)]);
 }
 
 function raiseResearch(tree: Tree): string[] {

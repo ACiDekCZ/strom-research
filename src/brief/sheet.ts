@@ -33,6 +33,7 @@ const LEVELS: Record<string, string[]> = {
     "note add",
     "task wait",
     "house show",
+    "house sources add",
     ...["location", "number", "event", "holder", "resident", "look", "look-check", "map", "passed", "manual", "unknown", "archive-only", "summary", "picture", "field-name", "window-end"].map((k) => `house add ${k}`),
     "media view",
     "read",
@@ -43,6 +44,8 @@ const LEVELS: Record<string, string[]> = {
   // the check of a house's family (spec 145 T34, a task of level verify): the records of the family's time read, what
   // each says of a hypothesis of the house — nothing new into the tree
   "house-family": [...ALL.filter((c) => c !== "task add"), ...SCANS, "source add", "source edit", "house show", "house family result"],
+  // the sources of a region's houses (spec 209): its list alone, nothing of a house
+  "house-region": [...ALL.filter((c) => c !== "task add"), "house sources", "house sources add", "house sources mark", "house sources region"],
   // a contradiction of a house read again (spec 208): one source, what it says written to the house and its result
   "house-reread": [...ALL.filter((c) => c !== "task add"), "task wait", ...SCANS, "source add", "source edit", "house show", ...["event", "holder", "resident", "number"].map((k) => `house add ${k}`), "house reread result"],
 };

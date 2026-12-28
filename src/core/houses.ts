@@ -15,6 +15,7 @@
 
 import { houseWindowView } from "./housewindow.ts";
 import { forReread, rereadOut } from "./housereread.ts";
+import { regionLists, regionsOfPlace, type RegionList } from "./regionsources.ts";
 import { familyByItem, familyOut, forFamilyCheck, houseHypotheses, openFamilyCounts } from "./housefamily.ts";
 import { itemsOfHouse, peopleIndex, personCandidates, type PersonItem } from "./housepeople.ts";
 import { HOUSE_STORY_PREFIX, houseStoryOf, houseStoryView } from "./housestory.ts";
@@ -38,6 +39,7 @@ import {
   type Input,
   type Person,
   type Place,
+  type Session,
   type Task,
 } from "./model.ts";
 import { appHouseKey, appPlaceKey, compareHouses, houseRowKey, splitStreet, stateFirst } from "./streets.ts";
@@ -117,22 +119,28 @@ export const houseLookOrigin = (house: string): string => `${HOUSE_LOOK_PREFIX}$
  */
 export function houseAutoTask(t: Pick<Task, "origin" | "asked">): boolean {
   const work = houseWork(t);
-  // the check of a house's family (spec 145 T34) raised by itself after its research: held as well
-  return (work === "house" || work === "town" || work === "look" || forFamilyCheck(t)) && !t.asked;
+  // the check of a house's family (spec 145 T34) raised by itself after its research, a region's sources (spec 209): held as well
+  return (regionOfTask(t) !== undefined || work === "house" || work === "town" || work === "look" || forFamilyCheck(t)) && !t.asked;
 }
 
 /**
  * The chain of a house's tasks in its order (spec 145 T1): a house's research comes after its municipality's skeleton
  * alive, a house's look after its research alive — whatever was moved to the top of the queue. The tasks alive ahead of
  * a task (open or at work), none for any other.
+ *
+ * Before both, the sources of the region they lie in (spec 209 K1.1): once — tried without a result, they go on without
+ * it; not where the region is not known for sure, nor while the task is held, waits or is another device's. The regions
+ * one at a time: a region's task waits while another one is at work.
  */
 export function houseChain(tree: Tree, day: string = today()): (t: Task) => Task[] {
-  let live: { towns: Map<string, Task[]>; houses: Map<string, Task[]>; locate: Map<string, Task[]> } | undefined;
+  let live: { regions: Map<string, Task>; towns: Map<string, Task[]>; houses: Map<string, Task[]>; locate: Map<string, Task[]> } | undefined;
   const add = (m: Map<string, Task[]>, k: string, t: Task) => m.set(k, [...(m.get(k) ?? []), t]);
   const ahead = () => {
     if (live) return live;
-    live = { towns: new Map(), houses: new Map(), locate: new Map() };
+    live = { regions: new Map(), towns: new Map(), houses: new Map(), locate: new Map() };
     for (const x of tree.list<Task>("task")) {
+      const region = regionOfTask(x);
+      if (region !== undefined && !x.retracted && ["open", "doing"].includes(effectiveState(x, day))) live.regions.set(region, x);
       if (!forHouse(x) || x.retracted || !["open", "doing"].includes(effectiveState(x, day))) continue;
       const work = houseWork(x);
       if (work === "town") add(live.towns, townOfTask(x)!, x);
@@ -141,8 +149,27 @@ export function houseChain(tree: Tree, day: string = today()): (t: Task) => Task
     }
     return live;
   };
+  let tried: Set<string> | undefined;
+  let lists: RegionList[] | undefined;
+  const byPlace = new Map<string, Task[]>();
+  /** The tasks of the regions a municipality lies in, not tried yet. */
+  const regionsOf = (id: string | undefined): Task[] => {
+    const regions = ahead().regions;
+    if (!id || !regions.size) return [];
+    const had = byPlace.get(id);
+    if (had) return had;
+    tried ??= regionsTried(tree);
+    lists ??= regionLists(tree);
+    const at = regionsOfPlace(tree, tree.get<Place>(id), lists);
+    const keys = at.sure ? at.regions.flatMap((r) => [r.key, ...(lists!.find((l) => l.key === r.key)?.was ?? [])]) : [];
+    const out = keys.map((k) => regions.get(k)).filter((x): x is Task => !!x && !tried!.has(x.id) && !houseHeld(x, new Settings(tree.env, {}).houses(tree.config), day));
+    byPlace.set(id, out);
+    return out;
+  };
   return (t) => {
     const work = houseWork(t);
+    if (regionOfTask(t) !== undefined) return t.state === "doing" ? [] : [...ahead().regions.values()].filter((x) => x.id !== t.id && x.state === "doing");
+    const region = work === "town" ? regionsOf(townOfTask(t)) : work === "house" ? housesOfTask(t).flatMap((h) => regionsOf(tree.get<House>(h)?.place)) : [];
     // a search for a house's picture after where it stands is found (spec 145 T17)
     const of =
       work === "house"
@@ -150,9 +177,15 @@ export function houseChain(tree: Tree, day: string = today()): (t: Task) => Task
         : work === "look"
           ? housesOfTask(t).flatMap((h) => [...(ahead().houses.get(h) ?? []), ...(t.lookFind ? (ahead().locate.get(h) ?? []) : [])])
           : [];
-    return [...new Map(of.filter((x) => x.id !== t.id).map((x) => [x.id, x])).values()];
+    return [...new Map([...region, ...of].filter((x) => x.id !== t.id).map((x) => [x.id, x])).values()];
   };
 }
+
+/** The tasks of regions a session ended on without its list: nothing waits for them any more (spec 209). */
+export const regionsTried = (tree: Tree): Set<string> => {
+  const regions = new Set(tree.list<Task>("task").filter((t) => regionOfTask(t) !== undefined && t.state !== "done").map((t) => t.id));
+  return new Set(regions.size ? tree.list<Session>("session").filter((s) => s.task && regions.has(s.task) && s.state !== "open" && !s.from).map((s) => s.task!) : []);
+};
 
 const openNow = (t: Task, day: string): boolean => t.state === "open" || (t.state === "parked" && !!t.parkedUntil && t.parkedUntil <= day);
 
@@ -182,7 +215,7 @@ export function houseHidden(tree: Tree, on: boolean, day: string = today()): (t:
 export function housesHeldCount(tree: Tree, on: boolean): number {
   if (on) return 0;
   const hidden = houseHidden(tree, on);
-  return tree.list<Task>("task").filter((t) => forHouse(t) && hidden(t)).length;
+  return tree.list<Task>("task").filter((t) => (forHouse(t) || regionOfTask(t) !== undefined) && hidden(t)).length;
 }
 
 // ── the houses of the facts ─────────────────────────────────────────────────────────────────────────────────────
@@ -1287,7 +1320,7 @@ export function housesRev(tree: Tree, rows: HouseRow[] = houseRows(tree)): strin
   for (const r of researchHouses(rows)) hash.update(`${r.key}\u0000${r.id ?? ""}\u0000${r.state}\u0000${r.task ?? ""}\u0000${r.at ?? ""}\u0000${r.question?.text ?? ""}\u0000${r.record?.updated ?? ""}\u0000${r.materials.join(",")}\n`);
   // the tasks of houses and the stories of houses (GET /houses/<ref> story.task, spec 145 T4), the tasks by hand to set
   // where a house stands (summary.locateTask, spec 145 T31 Z3)
-  for (const t of tree.list<Task>("task").filter((x) => forHouse(x) || x.origin?.startsWith(HOUSE_STORY_PREFIX) || !!locateHandOf(x) || forFamilyCheck(x) || forReread(x)).sort((a, b) => idOrder(a.id, b.id))) hash.update(`${t.id}\u0000${t.updated}\u0000${t.state}\n`);
+  for (const t of tree.list<Task>("task").filter((x) => forHouse(x) || x.origin?.startsWith(HOUSE_STORY_PREFIX) || !!locateHandOf(x) || forFamilyCheck(x) || forReread(x) || regionOfTask(x) !== undefined).sort((a, b) => idOrder(a.id, b.id))) hash.update(`${t.id}\u0000${t.updated}\u0000${t.state}\n`);
   // the hypotheses of the houses' families (spec 145 T34): a detail's family, a row's summary.family
   for (const x of houseHypotheses(tree).sort((a, b) => idOrder(a.id, b.id))) hash.update(`${x.id}\u0000${x.updated}\u0000${x.state}\n`);
   for (const i of tree.list<Input>("input")) if (i.houses?.length) hash.update(`${i.id}\u0000${i.updated}\n`);

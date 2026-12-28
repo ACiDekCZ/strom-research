@@ -75,9 +75,10 @@ export const CENSUS_CONDITIONS = ["census", "census-off"] as const;
  * with its own part: `house-takeover` — a research of a house the person made, taken over (origin house:import:);
  * `house-town` — a municipality's skeleton (origin house:town:); `house-research` — a house's research (origin house:);
  * `house-look` — a house's look after its research (origin house:look:, spec 145 T1); `house-unread` — a municipality's
- * skeleton or a house's research whose brief names claims taken over unread (spec 145 T7: how to read them).
+ * skeleton or a house's research whose brief names claims taken over unread (spec 145 T7: how to read them);
+ * `house-region` — the sources of a region's houses (origin house-region:, spec 209).
  */
-export const HOUSE_CONDITIONS = ["house-takeover", "house-town", "house-research", "house-look", "house-unread", "house-family", "house-reread"] as const;
+export const HOUSE_CONDITIONS = ["house-takeover", "house-town", "house-research", "house-look", "house-unread", "house-family", "house-reread", "house-region"] as const;
 export type HouseCondition = (typeof HOUSE_CONDITIONS)[number];
 /**
  * The parts of the method of writing a story that are a house's (spec 145 T4: the task story:house:<A…>) or a person's

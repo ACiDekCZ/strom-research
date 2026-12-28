@@ -20,7 +20,7 @@ import { refuseDropPastReview } from "../core/taskreview.ts";
 import { BULK_DO, BULK_TASKS_MAX, bulkItems, bulkQueue, type BulkDo } from "../core/queuebulk.ts";
 import { isAgent } from "../core/which.ts";
 import fs from "node:fs";
-import { houseChain, houseWork } from "../core/houses.ts";
+import { houseChain, houseWork, regionOfTask } from "../core/houses.ts";
 import { resolveResearch } from "./research.ts";
 import { rankData } from "./tasks.ts";
 
@@ -227,7 +227,7 @@ register(
       // the chain of a house's tasks holds it behind the task(s) of its house ahead (spec 145 T1): said, not hidden
       const behind = () => {
         const after = want === "next" ? houseChain(tree)(tree.get<Task>(t.id)!).map((x) => x.id) : [];
-        const what = houseWork(t) === "look" ? "its house's research" : "its municipality's skeleton";
+        const what = after.some((id) => regionOfTask(tree.get<Task>(id)!) !== undefined) ? "the sources of its region" : houseWork(t) === "look" ? "its house's research" : "its municipality's skeleton";
         return after.length ? { text: `${t.id} comes after ${after.join(", ")} all the same: ${what} first, whatever is moved to the top`, data: { after } } : { data: {} };
       };
       if (same) {

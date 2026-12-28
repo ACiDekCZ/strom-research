@@ -37,8 +37,9 @@ import {
 } from "../core/model.ts";
 import { appHouseKey } from "../core/streets.ts";
 import { regionsOf, sourceChecklist } from "../core/housesources.ts";
+import { regionEstimate } from "../core/houseregions.ts";
 import { settleRegion } from "../core/sourceregion.ts";
-import { addRegionSource, findRegion, joinRegions, kindsLacking, listOf, markRegionSource, nameRegion, REGION_KIND_SAID, regionName, regionRows, regionStates, shippedSources } from "../core/regionsources.ts";
+import { addRegionSource, findRegion, joinRegions, kindsLacking, listOf, markRegionSource, nameRegion, REGION_KIND_SAID, regionListLines, regionName, regionRows, regionStates, shippedSources } from "../core/regionsources.ts";
 import { webDomain, webRequestsOf } from "../core/metrics.ts";
 import { MEASURED_AGENTS } from "../core/houseauto.ts";
 import {
@@ -2028,14 +2029,17 @@ function regionsShown(tree: Tree): { text: string; data: unknown } {
   const { regions, unsure } = regionStates(tree);
   const said = { found: "its list made", running: "its list being made", queued: "its list waits for its turn", none: "no list of its own" } as const;
   const name = (id: string) => tree.get<Place>(id)?.names[0]?.name ?? id;
+  const est = regionEstimate(tree);
+  const waiting = regions.some((r) => r.state !== "found");
   return {
     text:
       lines(
         ...regions.map((r) => `${r.key} ${r.name}: ${said[r.state]}${r.done ? ` ${r.done}` : ""}${r.task ? ` (${r.task})` : ""}, ${r.sources} own source${r.sources === 1 ? "" : "s"}${r.off ? `, ${r.off} left out` : ""}${r.state === "found" ? "" : r.shipped ? "; the shipped sources hold" : "; the general sources hold"} — houses ${r.houses}, municipalities ${r.places.length}`),
         ...unsure.map((u) => `${u.place} ${name(u.place)}: its region is ${u.regions.length ? `not sure (${u.regions.join(" or ")})` : "not known"} — ${settleRegion(tree.get<Place>(u.place))}`),
+        waiting ? `a list takes about ${est.minutes} min${est.measured ? "" : " (not measured here yet)"}, once for a region: made by a task of its own while the houses are on` : undefined,
         regions.length ? "a list whole: strom house sources --region <key>" : undefined,
       ) || "no houses of the research yet",
-    data: { regions, unsure },
+    data: { regions, unsure, estimate: est },
   };
 }
 
@@ -2046,14 +2050,10 @@ function regionShown(tree: Tree, ref: string): { text: string; data: unknown } {
   const { rows, none } = regionRows(r.key, list);
   const lacks = kindsLacking(r.key, list);
   const name = list?.name ?? regionName(r, tree.lang);
-  const line = (x: (typeof rows)[number]) =>
-    `  [${x.id}] ${x.kind ? `${x.kind}: ` : ""}${x.by === "hand" ? "by hand: " : x.by === "strom" ? "asked by strom: " : ""}${x.what}${x.years ? ` (${x.years})` : ""}${x.where ? ` — ${x.where}` : ""} [${[x.shipped ? "shipped" : undefined, x.origin === "user" ? "the person's" : undefined, x.opened ? `opened ${x.opened}` : "not opened yet", x.gone ? `gone ${x.gone}${x.why ? `: ${x.why}` : ""}` : undefined, x.off ? `left out by the person${x.off.why ? `: ${x.off.why}` : ""}` : undefined].filter(Boolean).join(", ")}]`;
   return {
     text: lines(
       `${r.key} ${name}: ${list?.done ? `its list made ${list.done}` : list ? "its list begun" : "no list of its own"}${rows.length ? "" : "; the general sources hold"}`,
-      ...rows.map(line),
-      ...none.map((n) => `  [${n.id}] ${n.kind}: not there${n.what ? ` — ${n.what}` : ""}`),
-      lacks.length ? `nothing said of: ${lacks.map((k) => `${k} (${REGION_KIND_SAID[k]})`).join("; ")}` : undefined,
+      ...regionListLines(tree, r.key),
     ),
     data: { region: r.key, name, ...(r.country ? { country: r.country } : {}), ...(list?.names?.length ? { names: list.names } : {}), ...(list?.done ? { done: list.done } : {}), sources: rows, none, lacking: lacks },
   };

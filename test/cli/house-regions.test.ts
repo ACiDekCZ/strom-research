@@ -14,7 +14,10 @@ import { Tree } from "../../src/core/tree.ts";
 import { assetPath } from "../../src/core/assets.ts";
 import { houseSourceData, regionsOf, sourceChecklist, sourcesFor } from "../../src/core/housesources.ts";
 import { countryOf, placeRegions, regionSlug, sourceUnits } from "../../src/core/sourceregion.ts";
-import { regionLists, regionRows, regionStates, shippedSources, type RegionList } from "../../src/core/regionsources.ts";
+import { raiseHouseTasks } from "../../src/core/houseauto.ts";
+import { rankTasks } from "../../src/core/queue.ts";
+import { create, update } from "../../src/core/records.ts";
+import { kindsLacking, regionLists, regionRows, regionStates, shippedSources, type RegionList } from "../../src/core/regionsources.ts";
 import { REGION_SOURCE_KINDS, type House, type Place, type Task } from "../../src/core/model.ts";
 
 const opts = { skip: !hasGit, timeout: 240_000 };
@@ -252,6 +255,203 @@ test("an agent whose pages strom sees: only a site opened in its session goes in
     assert.deepEqual(regionStates(open(w)).regions.map((r) => [r.key, r.places]), [["pl-malopolskie", ["L0004", "L0005"]]]);
     // a name of another list is refused, a shipped region is never joined to one of its own
     assert.equal((await w.run(["house", "sources", "region", "pl-malopolskie", "--same-as", "cz-moravia"], AGENT)).code, 2);
+  } finally {
+    w.cleanup();
+  }
+});
+
+// ── the task of a region ───────────────────────────────────────────────────────────────────────────────────────────
+
+const LIVE = ["open", "doing", "parked", "waiting"];
+const tasksOf = (w: World, prefix = "house-region:") => open(w).list<Task>("task").filter((t) => !t.retracted && t.origin.startsWith(prefix));
+const regionTasks = (w: World) => tasksOf(w).map((t) => t.origin.slice("house-region:".length));
+const raise = (w: World) => {
+  const tree = open(w);
+  return raiseHouseTasks(tree);
+};
+/** The queue as an agent gets it: IDs in their order. */
+const queue = (w: World) => {
+  const tree = open(w);
+  return rankTasks(tree, tree.list<Task>("task")).map((r) => r.task.id);
+};
+const townTask = (w: World, place: string) => tasksOf(w, `house:town:${place}`)[0]!;
+/** What an agent says of every kind of a region that has nothing yet, then the task closed. */
+async function listed(w: World, key: string, how = AGENT) {
+  const list = regionLists(open(w)).find((l) => l.key === key);
+  for (const k of kindsLacking(key, list)) await w.ok(["house", "sources", "add", "--region", key, "--kind", k, "--none", "--what", "hledáno v katalogu"], how);
+}
+
+test("houses on: one task for each region with no list, the most houses first; its municipalities and houses behind it, the family research and other regions not; done once, a second run adds nothing (K1.1, K2.3, K3.1, K3.3)", opts, async () => {
+  const w = new World();
+  try {
+    await regions(w);
+    // off: nothing (K3.2)
+    raise(w);
+    assert.deepEqual(regionTasks(w), []);
+    const family = (await w.ok(["task", "add", "Křest", "--level", "locate", "--where", "Lhota", "--why", "chybí", "--done-when", "nalezen", "--json"], USER)).json.task.id as string;
+    await w.ok(["config", "set", "houses", "on", "--for-tree"], USER);
+    raise(w);
+    // two municipalities of Moravia: one list, before Bohemia with one (three groups of houses at once)
+    const keys = regionTasks(w);
+    assert.equal(keys[0], "cz-moravia");
+    assert.equal(new Set(keys).size, keys.length);
+    const [first] = tasksOf(w);
+    assert.equal(first!.what, "Prameny pro historii domů: Morava");
+    assert.deepEqual([...first!.subject].sort(), ["L0001", "L0002"]);
+    const second = tasksOf(w)[1]!;
+    const count = open(w).list<Task>("task").length;
+    raise(w);
+    assert.equal(open(w).list<Task>("task").length, count, "a second run adds nothing");
+    // the research of the family first, then the regions, their municipalities, their houses
+    const q = queue(w);
+    assert.deepEqual(q.slice(0, 3), [family, first!.id, second.id]);
+    for (const p of ["L0001", "L0002"]) assert.ok(q.indexOf(townTask(w, p).id) > q.indexOf(first!.id), p);
+
+    // the person asks for a house: its region right before it, not at the end of the queue
+    await w.ok(["task", "order", townTask(w, "L0001").id, "--next"], USER);
+    const asked = queue(w);
+    assert.equal(asked.indexOf(first!.id) + 1, asked.indexOf(townTask(w, "L0001").id), asked.join());
+    assert.ok(asked.indexOf(first!.id) < asked.indexOf(family));
+
+    // at work: its municipalities wait, a house of the other region too for its own list — one region at a time —, the family not
+    await w.ok(["session", "start", first!.id], AGENT);
+    const during = queue(w);
+    assert.ok(during.includes(family) && !during.includes(townTask(w, "L0001").id) && !during.includes(townTask(w, "L0002").id) && !during.includes(second.id), during.join());
+
+    // closed only once each kind is said (K1.2)
+    const early = await w.run(["session", "close", "--done", "hotovo", "--next", "—"], AGENT);
+    assert.equal(early.code, 2);
+    assert.match(early.err, /list of sources is not whole/u);
+    assert.match(early.err, /numbering \(how houses were numbered there/u);
+    await listed(w, "cz-moravia");
+    for (const q of ["registr adres", "topografie", "číslování"]) await w.ok(["search", "add", q, "--method", "web", "--result", "negative"], AGENT);
+    await w.ok(["session", "close", "--done", "seznam hotový", "--next", "—"], AGENT);
+    const list = regionLists(open(w)).find((l) => l.key === "cz-moravia")!;
+    assert.match(list.done ?? "", /^\d{4}-\d\d-\d\d$/u);
+    assert.equal(list.base!.length, shippedSources("cz-moravia").length);
+    raise(w);
+    assert.equal(regionTasks(w).filter((k) => k === "cz-moravia").length, 1);
+    assert.ok(queue(w).includes(townTask(w, "L0001").id));
+
+    // dropped by the person: the answer; its houses go on with what strom ships
+    await w.ok(["task", "drop", second.id, "--reason", "netřeba"], USER);
+    raise(w);
+    assert.equal(regionTasks(w).filter((k) => k === second.origin.slice("house-region:".length)).length, 1);
+    // off again: a region's task alive is held, nothing written
+    raise(w);
+    await w.ok(["config", "set", "houses", "off", "--for-tree"], USER);
+    for (const t of tasksOf(w).filter((x) => LIVE.includes(x.state))) assert.ok(!queue(w).includes(t.id));
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a region's task that did not come out: the municipalities and houses go on with the shipped sources; houses on in a research with done ones — a list for each region, nothing done opened again (K2.3, K3.1, K3.3)", opts, async () => {
+  const w = new World();
+  try {
+    await regions(w);
+    await w.ok(["config", "set", "houses", "on", "--for-tree"], USER);
+    raise(w);
+    const first = tasksOf(w)[0]!;
+    const town = townTask(w, "L0001").id;
+    await w.ok(["session", "start", first.id], AGENT);
+    assert.ok(!queue(w).includes(town));
+    await w.ok(["session", "close", "--summary", "nepřipojeno", "--next", "znovu", "--continue"], AGENT);
+    const q = queue(w);
+    assert.ok(q.includes(town) && q.includes(first.id), q.join());
+    assert.ok(q.indexOf(town) < q.indexOf(first.id), "tried once, it goes after them");
+    assert.equal(regionLists(open(w)).length, 0);
+    assert.ok(sourcesFor(open(w).get<Place>("L0001"), "town", undefined, open(w))[0]!.items.some((x) => x.id === "wolny"));
+  } finally {
+    w.cleanup();
+  }
+  const old = new World();
+  try {
+    // researched by an older strom: skeletons and houses done, no list, no task of a region
+    await regions(old);
+    await old.ok(["config", "set", "houses", "on", "--for-tree"], USER);
+    raise(old);
+    for (const t of tasksOf(old)) await old.ok(["task", "done", t.id, "--result", "x"], USER);
+    for (const t of tasksOf(old, "house:").sort((a, b) => (a.origin.includes("town") ? -1 : 1))) await old.ok(["task", "done", t.id, "--result", "hotovo"], USER);
+    const strip = open(old);
+    for (const h of strip.list<House>("house").filter((x) => x.regions)) update<House>(strip, h.id, "house", ({ regions: _r, ...x }) => x as House, { op: "house.set", summary: "x" });
+    for (const t of tasksOf(old)) update<Task>(strip, t.id, "task", (x) => ({ ...x, retracted: { at: "2026-01-01", why: "x" } }) as never, { op: "task.set", summary: "x" });
+    const before = open(old);
+    const kept = JSON.stringify([before.list<Task>("task").filter((t) => t.origin.startsWith("house:")), before.list<House>("house")]);
+    raise(old);
+    const now = open(old);
+    assert.ok(regionTasks(old).includes("cz-moravia"));
+    assert.equal(new Set(regionTasks(old)).size, regionTasks(old).length);
+    const all = JSON.parse(JSON.stringify([now.list<Task>("task").filter((t) => t.origin.startsWith("house:")), now.list<House>("house")])) as [Task[], House[]];
+    const was = JSON.parse(kept) as [Task[], House[]];
+    for (const t of was[0]) assert.deepEqual(all[0].find((x) => x.id === t.id), t);
+    for (const h of was[1]) assert.deepEqual(all[1].find((x) => x.id === h.id), h);
+  } finally {
+    old.cleanup();
+  }
+});
+
+function createRegion(w: World, key: string): string {
+  const had = tasksOf(w).find((t) => t.origin.endsWith(key));
+  return had?.id ?? create<Task>(open(w), "task", { level: "enrich", priority: 1, subject: [], state: "open", what: "x", where: ["x"], why: "x", doneWhen: "x", origin: `house-region:${key}` } as never, (id) => `+${id}`).id;
+}
+
+test("the brief of a region's task (K1.2, K2.1, K6.1) and of its municipalities, houses and their look after it (K1.5)", opts, async () => {
+  const w = new World();
+  try {
+    await regions(w);
+    await w.ok(["config", "set", "houses", "on", "--for-tree"], USER);
+    raise(w);
+    const t = tasksOf(w).find((x) => x.origin.endsWith("cz-moravia"))!;
+    const brief = (await w.ok(["brief", t.id], AGENT)).out;
+    assert.match(brief, /# Method: the sources of the history of houses in a region/u);
+    assert.match(brief, /## The region cz-moravia \(Morava\)/u);
+    assert.match(brief, /its municipalities in the research: (?:L0001 Lhota, L0002 Dolní Lhota|L0002 Dolní Lhota, L0001 Lhota)/u);
+    assert.match(brief, /\[wolny\] topography: /u);
+    assert.match(brief, /not opened yet/u);
+    assert.match(brief, /nothing said of: .*numbering/u);
+    assert.match(brief, /A list permits nothing/u);
+    assert.match(brief, /strom house sources add/u);
+    assert.doesNotMatch(brief, /# Method: the history of a house\n|house add look-check/u);
+
+    // a region of a country strom ships nothing of: made from nothing, by the names of its record
+    const pl = createRegion(w, "pl-malopolskie");
+    const bare = (await w.ok(["brief", pl], AGENT)).out;
+    assert.match(bare, /strom ships no source of this region/u);
+    assert.doesNotMatch(bare, /Bohemia|\bČechy\b/u);
+
+    // found by the region's task and by a house's: in the brief of every municipality and house there
+    await w.ok(["house", "sources", "add", "--region", "cz-moravia", "--kind", "numbering", "--what", "Číslování podle krajského úřadu", "--by", "hand"], AGENT);
+    await w.ok(["house", "sources", "add", "--region", "cz-moravia", "--kind", "aerial", "--what", "Snímky z roku 1938", "--by", "hand"], AGENT);
+    await w.ok(["house", "sources", "mark", "wolny", "--region", "cz-moravia", "--gone", "neodpovídá"], AGENT);
+    const house = open(w).list<House>("house").find((h) => !h.town && h.place === "L0002")!;
+    const tree = open(w);
+    for (const [ref, work] of [["L0001", "town"], ["L0002", "town"], ["L0002", "house"]] as const) {
+      const lines = sourceChecklist(tree, ref, work).join("\n");
+      assert.match(lines, /by hand: Číslování podle krajského úřadu/u, work);
+      assert.doesNotMatch(lines, /Wolny,/u);
+      assert.match(lines, /strom house sources add --region cz-moravia --kind/u);
+    }
+    assert.match(sourceChecklist(tree, "L0002", "look").join("\n"), /Snímky z roku 1938/u);
+    assert.doesNotMatch(sourceChecklist(tree, "L0003", "house").join("\n"), /krajského úřadu/u);
+    const of = (await w.ok(["brief", tasksOf(w, `house:${house.id}`)[0]!.id], AGENT)).out;
+    assert.match(of, /Číslování podle krajského úřadu/u);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("the terms of a site stay as they are (K6.1): a list of a region writes none and allows none", opts, async () => {
+  const w = new World();
+  try {
+    await regions(w);
+    await w.ok(["house", "add", "L0001", "9"], USER);
+    const files = () => fs.readdirSync(w.env.STROM_CONFIG_DIR!, { recursive: true }).map(String).sort().join();
+    const before = files();
+    const conf = JSON.stringify(open(w).config);
+    await w.ok(["house", "sources", "add", "--region", "cz-moravia", "--kind", "aerial", "--what", "Snímky", "--url", "https://nove.example.org/", "--by", "hand"], AGENT);
+    assert.equal(files(), before);
+    assert.equal(JSON.stringify(open(w).config), conf);
   } finally {
     w.cleanup();
   }
