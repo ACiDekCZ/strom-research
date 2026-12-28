@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
+import { fixedClock } from "../fixed-clock.ts";
 import { World, hasGit } from "../helpers.ts";
 import { opts, agent, world } from "./gates.helpers.ts";
 
@@ -55,8 +56,11 @@ test("the menu offers working on while the gate allows it — only with a gate s
   w.cleanup();
 });
 
-test("claude-usage <n>: the daily ration — a session starts only while the week's usage is n points behind the week gone", { skip: !hasGit || process.platform === "win32" }, async () => {
+test("claude-usage <n>: the daily ration — a session starts only while the week's usage is n points behind the week gone", { skip: !hasGit || process.platform === "win32" }, async (t) => {
   const w = await world([]);
+  const clock = fixedClock();
+  t.after(() => clock.stop());
+  Object.assign(w.env, clock.env);
   await w.ok(["gate", "list"]); // strom puts its gates there
   const bin = path.join(w.dir, "bin");
   fs.mkdirSync(bin);
@@ -121,10 +125,11 @@ test("claude-usage <n>: the daily ration — a session starts only while the wee
   assert.equal((await ask("claude-usage 10")).reason, "nelze přečíst `claude -p /usage` (3×): skončilo s kódem 3; vypsalo: „Error: overloaded“ — znovu za 15 minut");
   fs.writeFileSync(path.join(bin, "claude"), "#!/bin/sh\nexit 3\n", { mode: 0o755 });
   assert.equal((await ask("claude-usage 10")).reason, "nelze přečíst `claude -p /usage` (3×): skončilo s kódem 3; nevypsalo nic — znovu za 15 minut");
+  // (it reads the request first, as the real one: one gone before it is written breaks the pipe, and /usage is asked)
   // a Claude Code that answers the control request get_usage: its limits read, /usage (here a failure) never asked
   const limit = (used: number, at: Date) => ({ utilization: used, resets_at: at.toISOString() });
   const said = { type: "control_response", response: { subtype: "success", request_id: "strom-gate-usage", response: { subscription_type: "max", rate_limits_available: true, rate_limits: { five_hour: limit(10, soon), seven_day: limit(30, week) } } } };
-  fs.writeFileSync(path.join(bin, "claude"), `#!/bin/sh\n[ "$2" = "--input-format" ] || exit 3\ncat <<'X'\n${JSON.stringify(said)}\nX\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, "claude"), `#!/bin/sh\n[ "$2" = "--input-format" ] || exit 3\ncat >/dev/null\ncat <<'X'\n${JSON.stringify(said)}\nX\n`, { mode: 0o755 });
   const quick = await ask("claude-usage 10");
   assert.equal(quick.verdict, "go", quick.reason);
   // (after the waits above, with the reserve too)
