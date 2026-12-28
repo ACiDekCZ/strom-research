@@ -9,8 +9,10 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 import { World, hasGit } from "../helpers.ts";
+import { assetPath } from "../../src/core/assets.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { houseAuto, houseBrief, houseEstimate, HOUSE_AUTO_OPEN, markTownDone } from "../../src/core/houseauto.ts";
 import { forHouse, freeLicence, housesHeldCount, housesOfTask as housesOfTaskIds, houseWork, townOfTask } from "../../src/core/houses.ts";
@@ -646,6 +648,7 @@ test("the sources of a municipality by its land (spec 208 K1.1, K1.2): from what
     R0002: { id: "R0002", type: "repository", name: "Moravský zemský archiv v Brně" },
     S0001: { id: "S0001", type: "recordset", repository: "R0001" },
     L0009: { id: "L0009", type: "place", names: [{ name: "Lhota" }], jurisdictions: [{ kind: "district", name: "Vyškov" }] },
+    L0008: { id: "L0008", type: "place", names: [{ name: "Praha" }] },
   };
   const tree = { get: (id: string) => recs[id] } as unknown as Tree;
   const place = (o: object = {}, name = "Lhota") => ({ id: "L0001", type: "place", names: [{ name }], coords: { lat: 49.3, lon: 16.6 }, ...o }) as unknown as Place;
@@ -673,6 +676,22 @@ test("the sources of a municipality by its land (spec 208 K1.1, K1.2): from what
     [place(j(["district", "Karviná"], ["county", "Plzeňský kraj"])), "bohemia,silesia"], // one of them wrong: not sure
     [place(j(["state", "Česko"])), "bohemia,moravia,silesia"],
     [place({}, "Лгота, 村"), "bohemia,moravia,silesia"],
+    // Prague by its name alone (1228): the city itself, its district or part — a district named goes before it, a name that only resembles it says nothing
+    [place({}, "Praha"), "bohemia"],
+    [place({}, "Smíchov, Praha"), "bohemia"],
+    [place({}, "Libeň, hlavní město Praha".normalize("NFD")), "bohemia"],
+    [place({}, "Praha-Libeň"), "bohemia"],
+    [place({}, "Praha 8 – Libeň"), "bohemia"],
+    [place({}, "Praha VIII"), "bohemia"],
+    [place({}, "Libeň (Prag)"), "bohemia"],
+    [place({ parent: "L0008" }, "Libeň"), "bohemia"],
+    [place({}, "Praha, okres Vyškov"), "moravia"],
+    [place(j(["district", "Hodonín"]), "Praha"), "moravia"],
+    [place({}, "Nová Praha"), "bohemia,moravia,silesia"],
+    [place({}, "Praha u Lhoty"), "bohemia,moravia,silesia"],
+    [place({}, "Praha v Lukách"), "bohemia,moravia,silesia"],
+    [place({}, "Pražská Lhota"), "bohemia,moravia,silesia"],
+    [place({}, "Lhota u Prahy"), "bohemia,moravia,silesia"],
     [place(), "bohemia,moravia,silesia"],
   ] as const)
     assert.equal(ids(p).join(), want, JSON.stringify(p));
@@ -692,6 +711,29 @@ test("the sources of a municipality by its land (spec 208 K1.1, K1.2): from what
   // what is of no land alone stays for each
   for (const id of ["geonames", "chytil", "pictures", "monuments", "sheets", "registers"]) assert.ok(town(place(j(["district", "Vyškov"]))).includes(id), id);
   assert.deepEqual(sourcesFor(place(j(["district", "Karviná"])), "house", undefined, tree)[0]!.items.map((x) => x.id).filter((x) => x.startsWith("topography")), ["topography-silesia"]);
+});
+
+test("the brief and the method (1228): each source read a line of its own with its range, a printed one too; the register's stand-in date no event; the old photo and the relief looked at in a view, else not gone through", () => {
+  const tree = { get: () => ({ id: "L0001", type: "place", names: [{ name: "Lhota" }], coords: { lat: 49.61, lon: 15.12 } }) } as unknown as Tree;
+  for (const [work, ref] of [["town", "--town <L…>"], ["house", "A…"]] as const) {
+    const list = sourceChecklist(tree, "L0001", work);
+    const read = list.find((l) => l.includes("one line of its own for each"))!;
+    assert.match(read, /a topography, a chronicle, a book, a full text/u);
+    assert.ok(read.includes(`strom house add passed ${ref} --what`) && read.includes("--range whole|targeted|part") && read.includes("--pages"), read);
+    assert.ok(list.at(-1)!.includes(`strom house add passed ${ref} --checklist`) && !list.at(-1)!.includes("--range"));
+  }
+  const house = sourceChecklist(tree, "L0001", "house").join("\n");
+  assert.match(house, /RÚIAN[^\n]*31 December[^\n]*never an event nor a guess of a rebuilding \(often 1919, 1945\)/u);
+  assert.match(house, /look-map A… --layer cz-ortho-1950\|cz-relief/u);
+  assert.match(sourceChecklist(tree, "L0001", "look").join("\n"), /1950s[^\n]*look-map A… --layer cz-ortho-1950/u);
+  // nowhere known: the general register of addresses says it too
+  assert.match(sourceChecklist({ get: () => undefined } as unknown as Tree, undefined, "house").join("\n"), /31 December/u);
+  const page = fs.readFileSync(assetPath("method", "house.md"), "utf8").replace(/\s+/gu, " ");
+  assert.match(page, /--found no --range targeted --pages/u);
+  assert.doesNotMatch(page, /--checklist --what "[^"]*topography/u);
+  assert.match(page, /date of completion\*\* may be a stand-in[^:]*: no event of the timeline, not even a guess of a rebuilding — an `unknown`/u);
+  assert.match(page, /house add look-map A0001 --layer <id>/u);
+  assert.match(page, /Not looked at: said so, never among what was gone through/u);
 });
 
 test("every source told by its land has a public address, its volume and terms (spec 208 K1.3); the lands of the data hold together", () => {

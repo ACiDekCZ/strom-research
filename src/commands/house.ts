@@ -58,6 +58,7 @@ import {
   type HouseConfirm,
   type HouseRow,
 } from "../core/houses.ts";
+import { inputPath } from "../core/media.ts";
 import { ImportQuestions, planImport, writeImport, type ImportQuestion } from "../core/houseimport.ts";
 import { locateBasis, locateNothingNew } from "../core/housestreet.ts";
 import { create, listOpt, normId, update } from "../core/records.ts";
@@ -65,7 +66,7 @@ import { isAgent } from "../core/which.ts";
 import { askHousesExtend, askHousesLocate, askHousesRequest, askHousesStory, HOUSE_BULK_MAX, previewHouses, type BulkKind } from "../core/housebulk.ts";
 import { askHouse, askHouseExtend, extendCheck, houseEstimate, askHousePicture, askHousePictureFind, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseAskEstimate, LOCATE_MAX, houseManualPanorama, houseTaskForMaterial, locateHand, townOfFactsName } from "../core/houseauto.ts";
 import { askReread, liveReread, noContradiction, rereadHouse, rereadRefusal, rereadResult, rereadSource, settleContradiction, yearSpan, yearsOk, yearsWritten } from "../core/housereread.ts";
-import { cutLayer, fetchCut, findCandidates, findPoint, mapChance, type FindReport } from "../core/housefind.ts";
+import { cutLayer, cutName, cutOf, fetchCut, findCandidates, findPoint, guideLayers, mapChance, mapPointOk, type FindReport } from "../core/housefind.ts";
 import { FUNDS_MAX, findFunds, fundsText } from "../core/housefunds.ts";
 import { fetchHousePicture, HOUSE_PICTURE_MAX, pictureInput, putLookImage } from "../core/housepicture.ts";
 import { mapKindOf, mapLayer, mapLayers } from "../core/maplayers.ts";
@@ -1156,6 +1157,40 @@ function lookPicture(): CommandDef {
   };
 }
 
+/** strom house add look-map --layer: a view of an old aerial photo or of the relief at the house, a material of it to be looked at. */
+async function guideView(ctx: Context, tree: Tree, row: HouseRow, layerId: string) {
+  const id = row.id;
+  const h = id ? tree.get<House>(id) : undefined;
+  if (!id || !h) throw new UsageError(`the house ${row.key} has no record yet`, { code: "house.body", hint: `strom house add location ${shellWord(row.key)} …` });
+  const point = findPoint(tree, h, findTask(tree, id));
+  const chance = mapChance(point);
+  // a point good enough, whether today's orthophoto covers it or not
+  if (!point || !mapPointOk(point)) throw new UsageError(`no view from the map of ${id}: ${chance.why}`, { code: "house.map.none", hint: `its point first: strom house add location ${id} …` });
+  const can = guideLayers(point);
+  const layer = can.find((l) => l.id === layerId);
+  if (!layer) throw new UsageError(`no view of the layer "${layerId}" at ${id}`, { code: "house.map.none", hint: can.length ? `--layer ${can.map((l) => l.id).join("|")}${cutLayer(point)?.id === layerId ? " — today's orthophoto: strom house add look-map without --layer" : ""}` : "no layer strom can cut such a view from covers its point" });
+  const shared = ctx.settings.shared()?.value;
+  if (!shared) throw new UsageError("no shared folder is set — strom keeps the pace of each host there", { code: "house.picture", hint: "strom setup" });
+  if (tree.dryRun) return { text: `would cut a view of ${layer.id} at ${id}`, data: { house: id } };
+  const name = cutName(layer, point, id);
+  let input = tree.list<Input>("input").find((i) => !i.retracted && (i.houses ?? []).includes(id) && (i.name === `${name}.jpg` || i.name === `${name}.png`) && fs.existsSync(inputPath(tree, i) ?? ""));
+  const had = !!input;
+  if (!input) {
+    const cut = await fetchCut(layer, point, { shared, env: ctx.env }, id);
+    input = tree.withTreeLock(() => pictureInput(tree, tree.get<House>(id)!, cut, shared, phrase(tree.lang, "house.map.title", { credit: `${layer.label[tree.lang] ?? layer.label.en}; ${layer.attribution}` })));
+  }
+  const file = inputPath(tree, input)!;
+  const { metresWide, metresHigh } = cutOf(layer);
+  return {
+    text: lines(
+      `${input.id}: ${had ? "the view cut before" : "a view"} of ${layer.id} at ${id}, a material of the house (${layer.attribution}, ${layer.license})`,
+      `  look at it: ${file}`,
+      `  ${metresWide} × ${metresHigh} m, the house's point in the middle${layer.crs ? "; its grid is turned a few degrees from north" : ""}. Not looked at: not gone through. ${layer.kind === "relief" ? "A guide where to look, never by itself a proof of its place." : "Its year is the photo's, never a year of building."}`,
+    ),
+    data: { house: id, input: input.id, file, layer: layer.id, metres: [metresWide, metresHigh], ...(had ? { had: true } : {}) },
+  };
+}
+
 function lookMap(): CommandDef {
   return {
     path: ["house", "add", "look-map"],
@@ -1171,12 +1206,18 @@ function lookMap(): CommandDef {
       "CC BY 4.0). Only a house whose point is the person's or the research's of medium certainty or more, inside the",
       "service's area (strom house candidates says whether it can); a guessed point would show a neighbour's house. The",
       "house's look first: strom house add look. Again: its view replaced, never two.",
+      "--layer: a view only to be looked at, of an old aerial photo or of the relief of the terrain (strom help house add",
+      "map lists the layers) — 360 × 270 m, the house with its neighbours, a material of the house alone, never a picture",
+      "of its look (no look needed first); cut at a point once, then the same file is named again without a request.",
+      "Only what was seen in the file is written, and only a view looked at is one gone through.",
     ].join("\n"),
     args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number", required: true, variadic: true }],
-    examples: ["strom house add look-map A0001"],
-    async run(ctx, { args }) {
+    options: [{ name: "layer", type: "string", value: "<id>", description: "an old aerial photo or the relief instead of today's orthophoto, only to be looked at (cz-ortho-1950, cz-relief)" }],
+    examples: ["strom house add look-map A0001", "strom house add look-map A0001 --layer cz-ortho-1950"],
+    async run(ctx, { args, opts }) {
       const tree = ctx.tree();
       const row = findHouse(tree, args.join(" "));
+      if (opt(opts.layer)) return guideView(ctx, tree, row, opt(opts.layer)!);
       const noLook = () => new UsageError(`the house ${row.id ?? row.key} has no look written yet — its pictures go with its look`, { code: "house.body", hint: `strom house add look ${row.id ?? shellWord(row.key)} --text "<what it looked like>" --certainty …` });
       const h = row.id ? tree.get<House>(row.id) : undefined;
       if (!h?.look) throw noLook();

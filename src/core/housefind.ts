@@ -20,6 +20,7 @@ import { foldText, withoutFormat } from "./text.ts";
 import { readJsonIfExists } from "./json.ts";
 import { readAsset } from "./assets.ts";
 import { mapLayers, inBox, type MapLayer } from "./maplayers.ts";
+import { sjtsk } from "./sjtsk.ts";
 import type { House, HouseCertainty, Place, Task } from "./model.ts";
 import type { FetchedPicture } from "./housepicture.ts";
 import { UsageError } from "./errors.ts";
@@ -38,6 +39,8 @@ export const CANDIDATES_MAX = 25;
 export const OLD_PICTURES_DAYS = 30;
 /** A cut of the map at the house's point: its pixels and what it covers on the ground (metres). */
 export const CUT = { width: 1024, height: 768, metresWide: 120, metresHigh: 90 } as const;
+/** A cut of an old aerial photo or of the relief: the house with its neighbours, a change or a trace is told by them. */
+export const WIDE_CUT = { width: 1024, height: 768, metresWide: 360, metresHigh: 270 } as const;
 /** Busy answers waited for at most so many times a request, this long the first time (doubled after). */
 const BUSY_TRIES = 2;
 const BUSY_WAIT_MS = 5000;
@@ -503,6 +506,16 @@ export function cutLayer(p: { lat: number; lon: number } | undefined, layers: Ma
   return layers.find((l) => l.kind === "ortho" && !l.crs && inBox(l, p));
 }
 
+/** The layers a view is cut from only to be looked at (spec 208, 1228): the old aerial photo, the relief — never the house's picture. */
+const GUIDE_KINDS = ["ortho-1950", "relief"];
+/** The systems of a layer strom can ask a cut in besides Web Mercator. */
+const CUT_CRS = "EPSG:5514";
+
+/** The layers strom can cut such a view from at the point. */
+export function guideLayers(p: { lat: number; lon: number }, layers: MapLayer[] = mapLayers()): MapLayer[] {
+  return layers.filter((l) => !!l.kind && GUIDE_KINDS.includes(l.kind) && (!l.crs || l.crs === CUT_CRS) && inBox(l, p));
+}
+
 /** Whether a cut of the map can be made for the house (step 4), and why not. */
 export function mapChance(p: FindPoint | undefined): FindReport["map"] {
   if (!p || p.from === "town") return { can: false, why: "the house has no point of its own (strom house add location, or the person's point in the Strom app)" };
@@ -570,15 +583,27 @@ export function mercator(p: { lat: number; lon: number }): { x: number; y: numbe
   return { x: R * p.lon * rad, y: R * Math.log(Math.tan(Math.PI / 4 + (p.lat * rad) / 2)) };
 }
 
-/** The GetMap address of a cut of the layer at the point: CUT on the ground (its box in Web Mercator, wider by 1/cos φ). */
+/** What a cut of the layer shows on the ground: the house alone, or with its neighbours (GUIDE_KINDS). */
+export const cutOf = (l: Pick<MapLayer, "kind">): typeof CUT | typeof WIDE_CUT => (l.kind && GUIDE_KINDS.includes(l.kind) ? WIDE_CUT : CUT);
+
+/**
+ * The GetMap address of a cut of the layer at the point: cutOf on the ground — its box in Web Mercator (wider by
+ * 1/cos φ), or in the one system the layer draws in (CUT_CRS, in metres).
+ */
 export function cutUrl(l: MapLayer, p: { lat: number; lon: number }): string {
-  const { x, y } = mercator(p);
-  const k = 1 / Math.cos((p.lat * Math.PI) / 180);
-  const hw = (CUT.metresWide / 2) * k;
-  const hh = (CUT.metresHigh / 2) * k;
+  const own = l.crs === CUT_CRS;
+  const cut = cutOf(l);
+  const { x, y } = own ? sjtsk(p) : mercator(p);
+  const k = own ? 1 : 1 / Math.cos((p.lat * Math.PI) / 180);
+  const hw = (cut.metresWide / 2) * k;
+  const hh = (cut.metresHigh / 2) * k;
   const bbox = [x - hw, y - hh, x + hw, y + hh].map((n) => n.toFixed(2)).join(",");
-  return `${l.url}?${query({ SERVICE: "WMS", VERSION: "1.3.0", REQUEST: "GetMap", LAYERS: l.layers, STYLES: "", CRS: "EPSG:3857", BBOX: bbox, WIDTH: CUT.width, HEIGHT: CUT.height, FORMAT: l.format ?? "image/jpeg" })}`;
+  return `${l.url}?${query({ SERVICE: "WMS", VERSION: "1.3.0", REQUEST: "GetMap", LAYERS: l.layers, STYLES: "", CRS: own ? CUT_CRS : "EPSG:3857", BBOX: bbox, WIDTH: cut.width, HEIGHT: cut.height, FORMAT: l.format ?? "image/jpeg" })}`;
 }
+
+/** The name a cut is kept under, without its extension; of a view only looked at with its point: cut there once, never asked again. */
+export const cutName = (l: MapLayer, p: { lat: number; lon: number }, houseId: string): string =>
+  `${l.id}-${houseId}${cutOf(l) === WIDE_CUT ? `-${p.lat.toFixed(5)}-${p.lon.toFixed(5)}` : ""}`;
 
 /** Fetch the cut (one polite request; outside the tree's lock): a JPEG or PNG, else refused. */
 export async function fetchCut(l: MapLayer, p: { lat: number; lon: number }, a: Asker, houseId: string): Promise<FetchedPicture & { url: string }> {
@@ -600,5 +625,5 @@ export async function fetchCut(l: MapLayer, p: { lat: number; lon: number }, a: 
   if (res.status !== 200 || !/^image\/(jpeg|png)$/u.test(type) || (fmt !== "jpeg" && fmt !== "png"))
     throw new UsageError(`the view from the map was not cut: the service answered ${res.status !== 200 ? `HTTP ${res.status}` : `no picture (${type || "no type"})`}`, { code: "house.picture", hint: "later again, or describe the house in its look's words" });
   const ext = fmt === "png" ? ".png" : ".jpg";
-  return { bytes: res.body, sha: crypto.createHash("sha256").update(res.body).digest("hex"), mime: fmt === "png" ? "image/png" : "image/jpeg", ext, host: new URL(cutUrl(l, p)).hostname, name: `${l.id}-${houseId}${ext}`, url: cutUrl(l, p) };
+  return { bytes: res.body, sha: crypto.createHash("sha256").update(res.body).digest("hex"), mime: fmt === "png" ? "image/png" : "image/jpeg", ext, host: new URL(cutUrl(l, p)).hostname, name: `${cutName(l, p, houseId)}${ext}`, url: cutUrl(l, p) };
 }

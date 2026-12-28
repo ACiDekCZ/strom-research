@@ -11,16 +11,24 @@ good secondary source), `guess` (a supposition — said so). Never raised past
 what the source gives. Reading an image: `strom guide reading`.
 
 **No noise.** The list is yours, never the house's. Into the house goes only
-what said something (a finding of its own, with its source), **one line** of
-what was gone through, and a step by hand only where it belongs to the house
-(its link and what to do). A source that cannot say anything of this house is
-skipped without a word. No new tasks or questions from the list.
+what said something (a finding of its own, with its source), what was gone
+through, and a step by hand only where it belongs to the house (its link and
+what to do). A source that cannot say anything of this house is skipped
+without a word. No new tasks or questions from the list.
 
-    house add passed A0001 --checklist --what "<gone through: the address register, the field names, the orthophoto 1950s, the topography (nothing of no. 9)>"
+**One source read, one line of its own**, never a list of them: a printed one
+(a topography, a chronicle, a book, a full-text search) as a record book, with
+how much of it was read — `whole`, `targeted` (the years or the pages; of a
+search the pages of its hits), `part`. What was only looked up (a point, a
+map, a list) and said nothing: together in the one `--checklist` line at the
+end.
 
-A record book says how much of it was read; nothing found is so of that alone
-— never "the house did not stand" or "nobody lived there". A finding that
-contradicts such a line (p…) is written to the house; nothing is read again
+    house add passed A0001 --what "<the topography, its volume>" --url https://example.org/topography --found no --range targeted --pages "<112–114, the municipality>"
+    house add passed A0001 --checklist --what "<gone through: the address register, the field names, the orthophoto 1950s>"
+
+How much was read is always said; nothing found is so of that alone — never
+"the house did not stand" or "nobody lived there". A finding that contradicts
+such a line (p…) is written to the house; nothing is read again
 for it, no task, no question: only the person chooses that.
 
     house add passed A0001 --what "<the baptisms>" --source S0001 --found no --range targeted --years 1790-1810
@@ -144,10 +152,13 @@ Pictures only under a free licence, each with its licence and what it shows
 2. **The list of the brief**, each source that can speak of this house: the
    address register, the field names at its point, the water courses, the
    orthophoto of today and old aerial photos, what the skeleton's topography
-   says of its number, local websites. A house that is gone: the relief of the
-   terrain may show its traces (walls, a mill race, a dam, a way) — a guide
-   where to look, never by itself a proof of its place. **A special house** (a mill, an inn, a
-   smithy, a parish, a school): the other buildings of the same kind in the
+   says of its number, local websites. **A register's date of completion** may
+   be a stand-in (31 December, one year at many houses, as 1919 or 1945): no
+   event of the timeline, not even a guess of a rebuilding — an `unknown`
+   that says so. A house that is gone: the relief of the terrain may show its
+   traces (walls, a mill race, a dam, a way) — a guide where to look, never by
+   itself a proof of its place. **A special house** (a mill, an inn, a smithy,
+   a parish, a school): the other buildings of the same kind in the
    municipality, its water course, where its holder came from.
 3. **Its timeline, its holders and its residents** — from the censuses by
    number where an allowed archive has them, the registers by number, the land
@@ -268,6 +279,12 @@ What more of it can only be found by hand: `house add unknown A0001 --look
 cadastral area, the sheet, the parcel, its link). Nothing else of the house.
 <!-- end -->
 <!-- for house-research house-look -->
+**An old aerial photo or the relief is looked at**, one view at the house's
+point (its neighbours in it), where the list names its layer; strom says its
+file, look at it. Not looked at: said so, never among what was gone through.
+
+    house add look-map A0001 --layer <id>
+
 **An aerial photo**: a shadow or a roof shows a building, never a bright patch.
 A change between two is compared with the neighbours; without one more year it
 is "possibly". Its year is the photo's: "by <year> at the latest", "not before

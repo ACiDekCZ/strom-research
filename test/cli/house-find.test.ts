@@ -10,6 +10,7 @@
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { World, hasGit } from "../helpers.ts";
@@ -20,8 +21,9 @@ import { houseWork, housesOfTask } from "../../src/core/houses.ts";
 import { PICTURE_MINUTES, houseBrief, houseEstimate } from "../../src/core/houseauto.ts";
 import { deviceAllows } from "../../src/core/device-allow.ts";
 import { BRIDGE_FEATURES } from "../../src/core/live.ts";
-import { CUT, THUMB_WIDTH, cutLayer, cutUrl, mapChance, mercator, namesNumber, townCategory } from "../../src/core/housefind.ts";
-import { mapLayers } from "../../src/core/maplayers.ts";
+import { CUT, THUMB_WIDTH, WIDE_CUT, cutLayer, cutUrl, guideLayers, mapChance, mercator, namesNumber, townCategory } from "../../src/core/housefind.ts";
+import { mapLayer, mapLayers } from "../../src/core/maplayers.ts";
+import { krovak, sjtsk } from "../../src/core/sjtsk.ts";
 import { APP_SHOWS_PICTURE_KIND, APP_SHOWS_PICTURE_KIND_BETA, appShowsPictureKind } from "../../src/core/stromapp.ts";
 import { Settings } from "../../src/core/config.ts";
 import { validateRecord } from "../../src/core/validate.ts";
@@ -43,6 +45,8 @@ after(() => {
 });
 
 const JPEG = Buffer.from(encodeJpeg(blank(60, 40, 1, 120), 85));
+const OLD = Buffer.from(encodeJpeg(blank(60, 40, 1, 90), 85));
+const RELIEF = Buffer.from(encodeJpeg(blank(60, 40, 1, 160), 85));
 const PHOTO = Buffer.from(encodeJpeg(blank(40, 60, 1, 200), 85));
 
 test("the numbers: Commons' standard width, the cut's box in Web Mercator, its layer and when it can be cut; the municipality's category, the house's number in any script", () => {
@@ -80,6 +84,34 @@ test("the numbers: Commons' standard width, the cut's box in Web Mercator, its l
   assert.equal(namesNumber("Lhota č. p. 9 (náves)", ["9"]), true);
   assert.equal(namesNumber("Lhota čp. 19", ["9"]), false);
   assert.equal(namesNumber("Лхота, дом 9", ["9"]), true);
+});
+
+test("S-JTSK (1228): Krovak by the example of the EPSG Guidance Note 7-2, WGS 84 points within 2 m of PROJ's; the box of a view of the 1950s and of the relief, wider than the house's cut", () => {
+  const rad = Math.PI / 180;
+  const k = krovak((50 + 12 / 60 + 32.442 / 3600) * rad, (16 + 50 / 60 + 59.179 / 3600) * rad);
+  assert.ok(Math.abs(k.southing - 1050538.643) < 0.05 && Math.abs(k.westing - 568990.997) < 0.05, JSON.stringify(k));
+  for (const [lat, lon, x, y] of [
+    [50.0876, 14.4213, -742804.366, -1042998.464],
+    [49.8347, 18.2625, -472050.383, -1101533.557],
+    [50.2, 12.8, -855585.899, -1013591.397],
+    [49.1951, 16.6068, -598248.812, -1160744.686],
+  ] as const) {
+    const p = sjtsk({ lat, lon });
+    assert.ok(Math.abs(p.x - x) < 2 && Math.abs(p.y - y) < 2, `${lat} ${lon}`);
+  }
+  assert.deepEqual(guideLayers(H9).map((l) => l.id), ["cz-ortho-1950", "cz-relief"], "never today's orthophoto");
+  assert.deepEqual(guideLayers({ lat: 47.05, lon: 10.2 }), []);
+  assert.deepEqual(guideLayers(H9, mapLayers().map((l) => (l.crs ? { ...l, crs: "EPSG:2065" } : l))).map((l) => l.id), ["cz-relief"], "a system strom cannot convert into: none");
+  for (const [id, crs, centre, scale] of [
+    ["cz-ortho-1950", "EPSG:5514", sjtsk(H9), 1],
+    ["cz-relief", "EPSG:3857", mercator(H9), 1 / Math.cos(H9.lat * rad)],
+  ] as const) {
+    const q = new URL(cutUrl(mapLayer(id)!, H9)).searchParams;
+    assert.equal(q.get("CRS"), crs);
+    const [x0, y0, x1, y1] = q.get("BBOX")!.split(",").map(Number) as [number, number, number, number];
+    assert.ok(Math.abs((x0 + x1) / 2 - centre.x) < 0.01 && Math.abs((y0 + y1) / 2 - centre.y) < 0.01, id);
+    assert.ok(Math.abs(x1 - x0 - WIDE_CUT.metresWide * scale) < 0.02 && Math.abs(y1 - y0 - WIDE_CUT.metresHigh * scale) < 0.02, id);
+  }
 });
 
 /** The services in a local server's place: Commons, Wikidata, Kramerius and the orthophoto's WMS, each by its host. */
@@ -176,6 +208,7 @@ async function services(): Promise<{ base: string; hits: Record<string, number>;
       });
     }
     if (p === "/ags.cuzk.gov.cz/arcgis1/services/ORTOFOTO/MapServer/WMSServer") return res.writeHead(200, { "content-type": "image/jpeg" }).end(JPEG);
+    if (p === "/gis.cenia.cz/mapcache/ortofotomapa_historicka/wms" || p === "/ags.cuzk.gov.cz/arcgis2/services/dmr5g/ImageServer/WMSServer") return res.writeHead(200, { "content-type": "image/jpeg" }).end(q.get("LAYERS") === "orto" ? OLD : RELIEF);
     if (p === "/foto/9.jpg") return res.writeHead(200, { "content-type": "image/jpeg" }).end(PHOTO);
     return res.writeHead(404).end();
   });
@@ -333,6 +366,56 @@ test("a view from the map: cut by strom at the house's sure point (its box, its 
     // the list for this strom's own (every kind): the free photo none, so the private photo before the map
     const row = (await w.ok(["house", "list", "--json"])).json.houses.find((x: any) => x.id === h9);
     assert.deepEqual([row.summary.picture.file, row.summary.picture.kind, row.summary.picture.private], [priv.input, "photo", true], "strom's own list: every kind, a photo before the map");
+  } finally {
+    srv.close();
+    w.cleanup();
+    clock.stop();
+  }
+});
+
+test("a view of an old aerial photo and of the relief (1228): a material of the house with its layer's credit, its file named to be looked at, never a picture of its look; cut at a point once; none at a guess or of another layer", opts, async () => {
+  const clock = fixedClock();
+  const w = new World();
+  Object.assign(w.env, clock.env);
+  const srv = await services();
+  try {
+    const { h9, h14 } = await village(w, srv.base);
+    const cenia = () => srv.asked.filter((a) => a.startsWith("/gis.cenia.cz/")).length;
+    // no look of the house needed: nothing of it goes there
+    const old = (await w.ok(["house", "add", "look-map", h9, "--layer", "cz-ortho-1950", "--json"], AGENT)).json;
+    assert.deepEqual([old.layer, old.had, old.metres], ["cz-ortho-1950", undefined, [360, 270]]);
+    assert.ok(fs.readFileSync(old.file).equals(OLD), "the file to look at");
+    const input = open(w).get<any>(old.input)!;
+    assert.deepEqual([input.houses, input.kind, input.state], [[h9], "photo", "processed"]);
+    assert.match(input.title, /^Pohled na dům z mapy \(Letecké snímky ČR \(50\. léta\); Historická ortofotomapa ©CENIA 2010/u);
+    assert.deepEqual(validateRecord(input), []);
+    assert.equal(house(w, h9).look, undefined);
+    // again at the same point: the same file, no request
+    const again = await w.ok(["house", "add", "look-map", h9, "--layer", "cz-ortho-1950"], AGENT);
+    assert.match(again.out, new RegExp(`${old.input}: the view cut before`, "u"));
+    assert.match(again.out, /never a year of building/u);
+    assert.equal(cenia(), 1);
+    // the relief beside today's view: the look keeps its one picture from the map
+    await w.ok(["house", "add", "look", h9, "--text", "přízemní chalupa", "--certainty", "guess"], AGENT);
+    const today = (await w.ok(["house", "add", "look-map", h9, "--json"], AGENT)).json;
+    const relief = await w.ok(["house", "add", "look-map", h9, "--layer", "cz-relief"], AGENT);
+    assert.match(relief.out, /never by itself a proof of its place/u);
+    assert.deepEqual(house(w, h9).look!.images!.map((i) => i.file), [today.input]);
+    assert.deepEqual(validateRecord(house(w, h9) as never), []);
+    // another point: asked there anew
+    await w.ok(["house", "add", "location", h9, "--lat", "49.81262", "--lon", "15.43199", "--how", "today-number", "--certainty", "high"], AGENT);
+    await w.ok(["house", "add", "look-map", h9, "--layer", "cz-ortho-1950"], AGENT);
+    assert.equal(cenia(), 2);
+    // none: a guess, no point, today's orthophoto and an unknown layer — nothing asked
+    const asked = srv.asked.length;
+    for (const [id, layer] of [[h14, "cz-relief"], [h9, "cz-ortho"], [h9, "no-such"]] as const) {
+      const none = await w.run(["house", "add", "look-map", id, "--layer", layer, "--json"], AGENT);
+      assert.notEqual(none.code, 0);
+      assert.match(`${none.err}${none.out}`, /house\.map\.none/u);
+    }
+    await w.ok(["house", "add", "location", h14, "--lat", "49.8119", "--lon", "15.4330", "--certainty", "guess"], AGENT);
+    assert.match((await w.run(["house", "add", "look-map", h14, "--layer", "cz-relief", "--json"], AGENT)).out, /house\.map\.none/u);
+    assert.equal(srv.asked.length, asked);
   } finally {
     srv.close();
     w.cleanup();

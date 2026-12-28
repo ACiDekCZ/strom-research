@@ -29,6 +29,8 @@ export interface SourceLand {
   name: string;
   names: string[];
   districts: string[];
+  /** A city known by its name alone to lie in it (1228): said where nothing else says the land — a district named goes before it. */
+  cities?: string[];
   /** The archives that keep the registers of its parishes (one that keeps them of more lands in each). */
   archives?: string[];
 }
@@ -107,8 +109,18 @@ function wordsOfLands(r: SourceRegion): { all: LandWord[]; archives: LandWord[];
 }
 
 /**
+ * Whether a part of a place's name is the city itself: its name alone, with the number of its district or a part of it
+ * after a hyphen ("Praha 5", "Praha-Libeň") — never a name that only holds or resembles it ("Nová Praha", "Praha u Lhoty").
+ */
+function isCity(part: string, city: string): boolean {
+  const p = foldText(part);
+  const c = foldText(city);
+  return p.startsWith(c) && /^(?:$|\s*[-‐-―]\s*[\p{L}\p{N}]|\s+\p{Nd}+(?![\p{L}\p{N}])|\s+[ivx]+\s*(?:$|[-‐-―]))/u.test(p.slice(c.length));
+}
+
+/**
  * The lands of a region a municipality may lie in (spec 208 K1.2), from what its record says — its state, region and
- * district, its names, what it is part of, the archive of its registers; never from its point (a border is no
+ * district, its names (a city known by its name alone), what it is part of, the archive of its registers; never from its point (a border is no
  * rectangle). The land common to all of it: one — sure; several — on the border, or nothing said of it: each.
  */
 export function landsOf(tree: Pick<Tree, "get"> | undefined, place: Place | undefined, region: SourceRegion): SourceLand[] {
@@ -116,9 +128,11 @@ export function landsOf(tree: Pick<Tree, "get"> | undefined, place: Place | unde
   if (!place || lands.length < 2) return lands;
   const { all, archives, district } = wordsOfLands(region);
   const sets: Set<string>[] = [];
+  const cities = new Set<string>();
   /** A field of a district, a region or a state: each word of it. Another text: a land not at its start (a village may bear its name), a district next to the word "district". */
   const read = (text: string, field: boolean) => {
     const parts = field ? [text] : text.split(/[,;()/·]+/u);
+    for (const l of lands) if (l.cities?.some((c) => parts.some((part) => isCity(part, c)))) cities.add(l.id);
     parts.forEach((part, n) => {
       let left = words(part);
       for (const w of all) {
@@ -146,7 +160,7 @@ export function landsOf(tree: Pick<Tree, "get"> | undefined, place: Place | unde
     }
     for (const n of p.names) read(n.name, false);
   }
-  if (!sets.length) return lands;
+  if (!sets.length) return cities.size ? lands.filter((l) => cities.has(l.id)) : lands;
   const common = lands.filter((l) => sets.every((s) => s.has(l.id)));
   // no land in common (a wrong district among them): nothing sure, each that is said
   return common.length ? common : lands.filter((l) => sets.some((s) => s.has(l.id)));
@@ -195,6 +209,9 @@ const landLine = (g: SourceGroup, placeId: string | undefined): string[] =>
       ]
     : [];
 
+/** How much of a source was read, as the brief shows it to be written (spec 208 K2.1): a printed one as any other. */
+const RANGE_SAID = `--range whole|targeted|part [--years 1790-1810] [--pages "<read, or the hits of a full-text search>"]`;
+
 /** Whether a text names a source of the list: one of its marks as a whole word. */
 const namesIt = (text: string, x: HouseSourceItem) => (x.marks ?? []).some((m) => text.includes(words(m)));
 
@@ -215,7 +232,7 @@ export function lateSources(tree: Tree, placeId: string | undefined, rec: House 
   return [
     `## Sources of the municipality its skeleton does not name (${placeId}: done before they were on the list)`,
     ...out,
-    `  Go through each once in this task, for the municipality and this house's number; then strom house add passed --town ${placeId} --what "<the source: what it says, or nothing found in what was read>" — what it says of the municipality into its skeleton, of the house into the house.`,
+    `  Go through each once in this task, for the municipality and this house's number; then a line of its own for each: strom house add passed --town ${placeId} --what "<the source: what it says, or nothing found>" --found yes|no ${RANGE_SAID} — what it says of the municipality into its skeleton, of the house into the house.`,
   ];
 }
 
@@ -242,11 +259,13 @@ export function sourceChecklist(tree: Tree, placeId: string | undefined, work: "
     }
   }
   if (!out.length) return [];
+  const ref = work === "town" ? "--town <L…>" : "A…";
   return [
     "## Sources to go through (the list is yours, never the house's)",
     ...out,
     "  Go through each that can say something of this house: what said something is a finding of its own (with its source);",
-    "  what said nothing is only named in the one line of what was gone through; a step by hand only where it belongs to",
-    `  the house, with its link and what to do. No new tasks or questions from the list. Then: strom house add passed ${work === "town" ? "--town <L…>" : "A…"} --checklist --what "<gone through: …>" (in the research language).`,
+    "  a step by hand only where it belongs to the house, with its link and what to do. No new tasks or questions from the list.",
+    `  A source read (a topography, a chronicle, a book, a full text, a register) — one line of its own for each, found or not, with how much of it was read: strom house add passed ${ref} --what "<the source, its volume>" --found yes|no ${RANGE_SAID} (targeted: the years or the pages).`,
+    `  What was only looked up (a point, a map, a list) and said nothing is named in one line at the end: strom house add passed ${ref} --checklist --what "<gone through: …>" (in the research language).`,
   ];
 }
