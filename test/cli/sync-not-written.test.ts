@@ -197,6 +197,88 @@ test("a value the research changed after the app sent its own: setting the app's
   }
 });
 
+/** The app as it was before a send whose answer never came: it names none, its window holds what it held. */
+const unanswered = (app: App, win: Window, before: { last: string | undefined; holds: string | undefined }) => {
+  app.last = before.last;
+  if (before.holds) win.holds = before.holds;
+  else delete win.holds;
+};
+/** What a window that never got an answer says: no _STROM_BASE at all. */
+const said = (win: Window) => (win.holds ? win : undefined);
+
+for (const known of [false, true])
+  // (what is missing in the first send of all is asked about, never taken off: nothing to put back)
+  for (const c of CASES.filter((x) => known || /added|given/u.test(x.what)))
+    test(`${c.what}, the answer to the first send lost${known ? "" : " (the first of all)"}: sent again, then as the app has it, nothing asked`, opts, async () => {
+      const w = await setUp();
+      try {
+        const app = new App(w);
+        const win: Window = {};
+        let text = given(w);
+        if (known) await app.write(app.waits((text = weaver(baker(text, "P0005"), "tkadlec v Lhotě")), win));
+        const before = { last: app.last, holds: win.holds };
+        await app.write(app.waits(c.first(text), said(win)));
+        assert.deepEqual(c.written(w), c.had);
+        // written, the app never heard: the same again, which waits — and what the user took back replaces it
+        unanswered(app, win, before);
+        const again = app.waits(c.first(text), said(win));
+        win.holds = again.intake;
+        const r = await app.write(app.waits(text, win));
+        assert.equal(stateOf(w, again.intake), "replaced");
+        assert.deepEqual(c.written(w), c.now, JSON.stringify(r.changes));
+        assert.deepEqual(waits(w).map((x) => x.id), []);
+        assert.deepEqual((await app.write(app.waits(text, win))).changes, []);
+        assert.equal((await w.run(["check"])).code, 0);
+      } finally {
+        w.cleanup();
+      }
+    });
+
+test("the answer to a send lost, what is sent next is not surely that copy: what it wrote stays", opts, async () => {
+  // the window that sends next never had it; one on another device; one that has something else in its place
+  const others: { what: string; again: (t: string) => string; client?: string }[] = [
+    { what: "without it", again: (t) => weaver(t, "kovář") },
+    { what: "another device", again: (t) => baker(t), client: "dev-other" },
+    { what: "another value", again: (t) => inRecord(t, "P0004", (r) => r.replace("\n1 REFN P0004", "\n1 OCCU hajný\n1 REFN P0004")) },
+  ];
+  for (const o of others) {
+    const w = await setUp();
+    try {
+      const app = new App(w);
+      const win: Window = {};
+      const text = given(w);
+      const on = (t: string, client = "dev-one") => t.replace(/^(1 _STROM_APP_TREE .*\r?\n)/mu, `$11 _STROM_CLIENT ${client}\n`);
+      await app.write(app.waits(on(baker(text))));
+      unanswered(app, win, { last: undefined, holds: undefined });
+      const again = app.waits(on(o.again(text), o.client));
+      win.holds = again.intake;
+      const r = await app.write(app.waits(on(text, o.client), win));
+      assert.ok(occu(w, "P0004").includes("pekař"), `${o.what}: ${JSON.stringify(r.changes)}`);
+    } finally {
+      w.cleanup();
+    }
+  }
+});
+
+test("the answer lost, the research changed the value since: never written over in silence", opts, async () => {
+  const w = await setUp();
+  try {
+    const app = new App(w);
+    const win: Window = {};
+    const text = given(w);
+    await app.write(app.waits(baker(text)));
+    const e = person(w, "P0004").events.find((x) => x.kind === "OCCU" && !x.retracted)!;
+    await w.ok(["event", "edit", e.id, "--value", "pekař a hajný", "--reason", "řekl to vnuk"], PERSON);
+    app.last = undefined;
+    const again = app.waits(baker(text));
+    win.holds = again.intake;
+    const r = await app.write(app.waits(text, win));
+    assert.ok(occu(w, "P0004").includes("pekař a hajný") || waits(w).length > 0, JSON.stringify([occu(w, "P0004"), r.changes]));
+  } finally {
+    w.cleanup();
+  }
+});
+
 test("two windows: the one that never saw the other's occupation takes nothing off; each send as if none had waited before it", opts, async () => {
   const ran = async (busy: boolean) => {
     const w = await setUp();

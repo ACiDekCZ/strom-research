@@ -7637,7 +7637,8 @@ function standsOf(root: string, r: Received): { since?: string; base?: string } 
  * sent, taken off and sent again while the research was busy stayed in it — taken for another window's). What such a send
  * changed is in the ones after it, all of it against the last one written. `held`: what its window's data hold — by its
  * _STROM_BASE where it says one. "none": none of them written, up to the state the app loaded; undefined: not known
- * (its record gone, another tree's).
+ * (its record gone, another tree's). One the research wrote whose answer never reached the app is named by none of them:
+ * `unanswered`.
  */
 function writtenBefore(tree: Tree, all: Map<string, Received>, intake: string, appTree: string | undefined, held: boolean): string | undefined {
   const seen = new Set<string>();
@@ -7648,10 +7649,47 @@ function writtenBefore(tree: Tree, all: Map<string, Received>, intake: string, a
     if (!r || seen.has(on) || (appTree && r.tree && r.tree !== appTree)) return undefined;
     if (takenIn(tree, r)) return on;
     seen.add(on);
+    const lost = unanswered(tree, all, r);
+    if (lost) return lost;
     const stands = standsOf(tree.root, r);
     if (!stands) return undefined;
     on = (held ? stands.base : undefined) ?? stands.since;
   }
+}
+
+/**
+ * A send the research wrote though its answer never reached the app (28 Dec 2026: an occupation added, sent, the
+ * connection lost; sent again, then taken off — it stayed): the app sent the same once more (`r`, never written itself),
+ * standing on what it stood on before, and names that one alone. Only where it is sure that `r` is that very copy, edited
+ * further or not: of the same tree and device, standing on the same send, with all the first one brought in it and
+ * nothing the first one took off. Else undefined, and what it wrote stays.
+ */
+function unanswered(tree: Tree, all: Map<string, Received>, r: Received): string | undefined {
+  const on = standsOf(tree.root, r);
+  if (!on || !r.tree) return undefined;
+  const before = [...all.values()]
+    .filter((w) => {
+      if (w.intake === r.intake || w.tree !== r.tree || w.client?.id !== r.client?.id || Date.parse(w.at) > Date.parse(r.at)) return false;
+      const its = w.state === "written" || w.state === "pending" ? standsOf(tree.root, w) : undefined;
+      return !!its && its.since === on.since && its.base === on.base && !!takenIn(tree, w)?.input;
+    })
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  for (const w of before) {
+    const first = sentCopy(tree, w);
+    let again: Snapshot | undefined;
+    try {
+      again = first && copyOfSend(tree, r, takenIn(tree, w)?.input);
+    } catch {
+      // a file nobody can read any more: nothing sure
+    }
+    if (!first || !again || first.head !== again.head) continue;
+    const from = (first.since ? sinceBase(tree, first) : undefined) ?? (first.head ? snapshotAt(tree, first.head) : undefined);
+    if (!from) continue;
+    const [had, has, says] = [saidIn(from), saidIn(first), saidIn(again)];
+    const [brought, took] = [[...has].filter((k) => !had.has(k)), [...had].filter((k) => !has.has(k))];
+    if (brought.length + took.length && brought.every((k) => says.has(k)) && !took.some((k) => says.has(k))) return w.intake;
+  }
+  return undefined;
 }
 
 /** A send the research took as it came, its people and sources under the research's IDs, while its file is kept. */
@@ -7727,30 +7765,37 @@ function sinceBase(tree: Tree, incoming: Snapshot): Snapshot | undefined {
   const taken = r && takenIn(tree, r);
   if (!r || !taken) return undefined;
   if (incoming.appTree && r.tree && r.tree !== incoming.appTree) return undefined;
-  const file = path.join(tree.root, SYNC_INBOX, r.keptAs ?? r.file);
-  const { input } = taken;
-  if (!fs.existsSync(file)) return undefined;
   try {
-    // the people and sources it brought, as the research named them: what the app's copy now calls them
-    const named = new Map<string, string>();
-    for (const a of input?.sync?.applied ?? []) if ((a.do === "person.add" || a.do === "source.add") && typeof a.before === "string" && a.before.startsWith("x:")) named.set(`@${a.before.slice(2)}@`, a.id);
-    // without the files it carried (a send of the app is mostly its images: 100 MB of 108): the copy stands on its
-    // people, families, places and sources — a send's files are planned against the research and the media base
-    // (planMedia, mediaBase), never against this copy, and nothing else of a snapshot reads a FILE
-    let text = texts?.sends.get(r.intake);
-    if (text === undefined) {
-      text = withoutImages(fs.readFileSync(file, "utf8").replace(/\r\n?/g, "\n")).replace(/^0 (@[^@\s]+@) (INDI|SOUR)[^\n]*$/gm, (line, xref: string, tag: string) => {
-        const id = named.get(xref);
-        return !id ? line : tag === "INDI" ? `${line}\n1 REFN ${id}\n2 TYPE ${REFN_TYPE}` : `${line}\n1 REFN ${id}`;
-      });
-      texts?.sends.set(r.intake, text);
-    }
-    const copy = standsOnWritten(tree, inPlace(tree, emptiedOff(tree, notesHome(tree, readGedcom(text, "en", { media: false })))));
+    const read = copyOfSend(tree, r, taken.input);
+    if (!read) return undefined;
+    const copy = standsOnWritten(tree, read);
     if (hasWords(tree, copy)) wordsFound(tree, copy, (copy.since !== incoming.since && sinceBase(tree, copy)) || (copy.head ? snapshotAt(tree, copy.head) : undefined));
     return copy;
   } catch {
     return undefined;
   }
+}
+
+/** The file of a send as it is kept, the people and sources `input` brought from it under the IDs the research gave them; none kept: undefined. */
+function copyOfSend(tree: Tree, r: Received, input: SyncInput | undefined): Snapshot | undefined {
+  const file = path.join(tree.root, SYNC_INBOX, r.keptAs ?? r.file);
+  if (!fs.existsSync(file)) return undefined;
+  // the people and sources it brought, as the research named them: what the app's copy now calls them
+  const named = new Map<string, string>();
+  for (const a of input?.sync?.applied ?? []) if ((a.do === "person.add" || a.do === "source.add") && typeof a.before === "string" && a.before.startsWith("x:")) named.set(`@${a.before.slice(2)}@`, a.id);
+  // without the files it carried (a send of the app is mostly its images: 100 MB of 108): the copy stands on its
+  // people, families, places and sources — a send's files are planned against the research and the media base
+  // (planMedia, mediaBase), never against this copy, and nothing else of a snapshot reads a FILE
+  const key = input ? `${r.intake} ${input.id}` : r.intake;
+  let text = texts?.sends.get(key);
+  if (text === undefined) {
+    text = withoutImages(fs.readFileSync(file, "utf8").replace(/\r\n?/g, "\n")).replace(/^0 (@[^@\s]+@) (INDI|SOUR)[^\n]*$/gm, (line, xref: string, tag: string) => {
+      const id = named.get(xref);
+      return !id ? line : tag === "INDI" ? `${line}\n1 REFN ${id}\n2 TYPE ${REFN_TYPE}` : `${line}\n1 REFN ${id}`;
+    });
+    texts?.sends.set(key, text);
+  }
+  return inPlace(tree, emptiedOff(tree, notesHome(tree, readGedcom(text, "en", { media: false }))));
 }
 
 /**
