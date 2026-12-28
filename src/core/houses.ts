@@ -129,8 +129,9 @@ export function houseAutoTask(t: Pick<Task, "origin" | "asked">): boolean {
  * a task (open or at work), none for any other.
  *
  * Before both, the sources of the region they lie in (spec 209 K1.1): once — tried without a result, they go on without
- * it; not where the region is not known for sure, nor while the task is held, waits or is another device's. The regions
- * one at a time: a region's task waits while another one is at work.
+ * it; not where the region is not known for sure, nor while the task is held, waits or is another device's; nor where
+ * its list is made (it holds while it is renewed, spec 209 K4). The regions one at a time: a region's task waits while
+ * another one is at work.
  */
 export function houseChain(tree: Tree, day: string = today()): (t: Task) => Task[] {
   let live: { regions: Map<string, Task>; towns: Map<string, Task[]>; houses: Map<string, Task[]>; locate: Map<string, Task[]> } | undefined;
@@ -161,7 +162,7 @@ export function houseChain(tree: Tree, day: string = today()): (t: Task) => Task
     tried ??= regionsTried(tree);
     lists ??= regionLists(tree);
     const at = regionsOfPlace(tree, tree.get<Place>(id), lists);
-    const keys = at.sure ? at.regions.flatMap((r) => [r.key, ...(lists!.find((l) => l.key === r.key)?.was ?? [])]) : [];
+    const keys = at.sure ? at.regions.map((r) => lists!.find((l) => l.key === r.key) ?? { key: r.key }).flatMap((l: Partial<RegionList>) => (l.done ? [] : [l.key!, ...(l.was ?? [])])) : [];
     const out = keys.map((k) => regions.get(k)).filter((x): x is Task => !!x && !tried!.has(x.id) && !houseHeld(x, new Settings(tree.env, {}).houses(tree.config), day));
     byPlace.set(id, out);
     return out;
@@ -182,7 +183,7 @@ export function houseChain(tree: Tree, day: string = today()): (t: Task) => Task
 }
 
 /** The tasks of regions a session ended on without its list: nothing waits for them any more (spec 209). */
-export const regionsTried = (tree: Tree): Set<string> => {
+export const regionsTried = (tree: Pick<Tree, "list">): Set<string> => {
   const regions = new Set(tree.list<Task>("task").filter((t) => regionOfTask(t) !== undefined && t.state !== "done").map((t) => t.id));
   return new Set(regions.size ? tree.list<Session>("session").filter((s) => s.task && regions.has(s.task) && s.state !== "open" && !s.from).map((s) => s.task!) : []);
 };

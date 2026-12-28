@@ -7,9 +7,9 @@
 
 import crypto from "node:crypto";
 import { UsageError } from "./errors.ts";
-import { EMPTY, regionOfTask, townRecord, townRecordOf } from "./houses.ts";
+import { EMPTY, regionOfTask, regionsTried, townRecord, townRecordOf } from "./houses.ts";
 import { SOURCE_PARTS, type HouseSourceItem, type SourcePart } from "./housesources.ts";
-import { REGION_SOURCE_KINDS, type House, type HouseOrigin, type HouseRegion, type HouseRegionSource, type Place, type RegionSourceKind, type Task } from "./model.ts";
+import { REGION_SOURCE_KINDS, type House, type HouseOrigin, type HouseRegion, type HouseRegionGap, type HouseRegionSource, type Place, type RegionSourceKind, type Task } from "./model.ts";
 import { idOrder } from "./idorder.ts";
 import { update } from "./records.ts";
 import { countryName, labelOf, placeRegions, regionSlug, sourceUnits, type KnownRegion, type PlaceRegions, type RegionOf } from "./sourceregion.ts";
@@ -58,7 +58,10 @@ export function regionLists(tree: Lister): RegionList[] {
       if (!had) out.set(r.key, { ...r, house: h.id });
       else {
         const done = had.done ?? r.done;
-        out.set(had.key, { ...had, ...(done ? { done } : {}), sources: [...had.sources, ...r.sources.filter((s) => !had.sources.some((x) => sameSource(x, s)))] });
+        const base = had.base || r.base ? { base: [...new Set([...(had.base ?? []), ...(r.base ?? [])])] } : {};
+        const more = (r.gaps ?? []).filter((g) => !(had.gaps ?? []).some((x) => coversGap(x, g)));
+        const gaps = had.gaps || more.length ? { gaps: [...(had.gaps ?? []), ...more] } : {};
+        out.set(had.key, { ...had, ...(done ? { done } : {}), ...base, ...gaps, sources: [...had.sources, ...r.sources.filter((s) => !had.sources.some((x) => sameSource(x, s)))] });
       }
     }
   return [...out.values()];
@@ -123,6 +126,8 @@ export interface RegionSourceRow {
   origin: HouseOrigin | "strom";
   opened?: string;
   gone?: string;
+  /** The days it did not answer since it was last opened. */
+  failed?: string[];
   why?: string;
   off?: HouseRegionSource["off"];
 }
@@ -143,6 +148,7 @@ export function regionRows(key: string, list: RegionList | undefined): { rows: R
       origin: s.origin,
       ...(s.opened ? { opened: s.opened } : {}),
       ...(s.gone ? { gone: s.gone } : {}),
+      ...(s.failed?.length ? { failed: s.failed } : {}),
       ...(s.why ? { why: s.why } : {}),
       ...(s.off ? { off: s.off } : {}),
     });
@@ -164,6 +170,7 @@ function overlaid(item: HouseSourceItem, s: HouseRegionSource | undefined): Regi
     origin: s?.what || s?.url ? s.origin : "strom",
     ...(s?.opened ? { opened: s.opened } : {}),
     ...(s?.gone ? { gone: s.gone } : {}),
+    ...(s?.failed?.length ? { failed: s.failed } : {}),
     ...(s?.why ? { why: s.why } : {}),
     ...(s?.off ? { off: s.off } : {}),
   };
@@ -236,6 +243,10 @@ export interface RegionState {
   /** The day its list was made. */
   done?: string;
   task?: string;
+  /** strom itself renews a part of the list by that task (spec 209 K4): the list holds, the state stays found. */
+  refreshing?: true;
+  /** The last session of its last task ended without the list. */
+  failed?: true;
   /** strom ships sources of it: they hold until its own list is made. */
   shipped: boolean;
   /** Its own sources and those left out by the person. */
@@ -246,33 +257,57 @@ export interface RegionState {
   places: string[];
 }
 
-/** The regions of the houses of the research, the one with the most houses first; the municipalities whose region is not known for sure. */
-export function regionStates(tree: Lister): { regions: RegionState[]; unsure: { place: string; regions: string[] }[] } {
+/** Each municipality of the research's houses, with how many: of the records alone (core/houseregions.ts townsOf: of the tree's facts too). */
+function townsOfRecords(tree: Lister): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const h of tree.list<House>("house")) if (!h.retracted) out.set(h.place, (out.get(h.place) ?? 0) + (h.town ? 0 : 1));
+  return out;
+}
+
+/** The task of a region is this one: by its key, or one joined with it. */
+export const isOfRegion = (t: Pick<Task, "origin">, key: string, list: Pick<HouseRegion, "was"> | undefined): boolean => {
+  const of = regionOfTask(t);
+  return of !== undefined && (of === key || !!list?.was?.includes(of));
+};
+
+/**
+ * The regions of the houses of the research, the one with the most houses first; the municipalities whose region is not
+ * known for sure. `towns`: the municipalities with houses, each with how many (else those of the records of houses).
+ */
+export function regionStates(tree: Lister, towns: Map<string, number> = townsOfRecords(tree)): { regions: RegionState[]; unsure: { place: string; regions: string[]; houses: number }[] } {
   const lists = regionLists(tree);
-  const houses = tree.list<House>("house").filter((h) => !h.retracted);
-  const { regions, unsure } = regionsAmong(tree, houses.map((h) => h.place), lists);
-  const tasks = tree.list<Task>("task").filter((t) => !t.retracted && regionOfTask(t) !== undefined && t.state !== "done" && t.state !== "dropped");
+  const { regions, unsure } = regionsAmong(tree, towns.keys(), lists);
+  const tasks = tree.list<Task>("task").filter((t) => !t.retracted && regionOfTask(t) !== undefined);
+  const tried = regions.size && tasks.length ? regionsTried(tree) : new Set<string>();
   const lang = (tree as Partial<Tree>).lang ?? "en";
   const out = [...regions.values()].map((r): RegionState => {
     const l = lists.find((x) => x.key === r.key);
-    const t = tasks.find((x) => regionOfTask(x) === r.key || !!l?.was?.includes(regionOfTask(x)!));
-    const at = new Set(r.places);
+    const mine = tasks.filter((x) => isOfRegion(x, r.key, l)).sort((a, b) => a.created.localeCompare(b.created) || idOrder(a.id, b.id));
+    const t = mine.find((x) => x.state !== "done" && x.state !== "dropped");
+    const last = t ?? mine.at(-1);
+    const refreshing = !!t?.refresh && !!l?.done;
     return {
       key: r.key,
       name: l?.name ?? regionName(r, lang),
-      state: t?.state === "doing" ? "running" : t ? "queued" : l?.done ? "found" : "none",
+      state: refreshing ? "found" : t?.state === "doing" ? "running" : t ? "queued" : l?.done ? "found" : "none",
       ...(l?.done ? { done: l.done } : {}),
       ...(t ? { task: t.id } : {}),
+      ...(refreshing ? { refreshing: true as const } : {}),
+      ...(last && last.state !== "doing" && last.state !== "done" && tried.has(last.id) ? { failed: true as const } : {}),
       shipped: shippedSources(r.key).length > 0,
       sources: l ? l.sources.filter((s) => !s.of && !s.none && !s.off && !s.gone).length : 0,
       off: l ? l.sources.filter((s) => s.off).length : 0,
-      houses: houses.filter((h) => !h.town && at.has(h.place)).length,
+      houses: r.places.reduce((n, p) => n + (towns.get(p) ?? 0), 0),
       places: r.places,
     };
   });
   out.sort((a, b) => b.houses - a.houses || b.places.length - a.places.length || a.key.localeCompare(b.key));
-  return { regions: out, unsure: unsure.map((u) => ({ place: u.place, regions: u.regions.map((r) => r.key) })) };
+  return { regions: out, unsure: unsure.map((u) => ({ place: u.place, regions: u.regions.map((r) => r.key), houses: towns.get(u.place) ?? 0 })) };
 }
+
+/** What a gap of a list is of, in words: its municipality, its years. */
+export const gapSaid = (tree: Pick<Tree, "get">, g: Pick<HouseRegionGap, "place" | "from" | "to">, ids = true): string =>
+  [g.place ? `${ids ? g.place : ""} ${tree.get<Place>(g.place)?.names[0]?.name ?? ""}`.trim() : undefined, g.from !== undefined ? `${g.from}–${g.to ?? g.from}` : undefined].filter(Boolean).join(", ");
 
 /** A region's list as lines: each source with its ID and what holds of it, what is not there, what nothing is said of. */
 export function regionListLines(tree: Lister, key: string): string[] {
@@ -285,12 +320,13 @@ export function regionListLines(tree: Lister, key: string): string[] {
         x.shipped ? "shipped" : undefined,
         x.origin === "user" ? "the person's" : undefined,
         x.opened ? `opened ${x.opened}` : "not opened yet",
-        x.gone ? `gone ${x.gone}${x.why ? `: ${x.why}` : ""}` : undefined,
+        x.gone ? `gone ${x.gone}${x.why ? `: ${x.why}` : ""}` : x.failed ? `did not answer ${x.failed.join(", ")}` : undefined,
         x.off ? `left out by the person${x.off.why ? `: ${x.off.why}` : ""}` : undefined,
       ];
       return `  [${x.id}] ${x.kind ? `${x.kind}: ` : ""}${x.by === "hand" ? "by hand: " : x.by === "strom" ? "asked by strom: " : ""}${x.what}${x.years ? ` (${x.years})` : ""}${x.where ? ` — ${x.where}` : ""} [${marks.filter(Boolean).join(", ")}]`;
     }),
     ...none.map((n) => `  [${n.id}] ${n.kind}: not there${n.what ? ` — ${n.what}` : ""}`),
+    ...(list?.gaps ?? []).map((g) => `  [${g.id}] not covered: ${gapSaid(tree, g)}${g.why ? ` — ${g.why}` : ""} [${g.seen ? `looked for ${g.seen}: what was found is above` : "not looked for yet"}]`),
     ...(lacks.length ? [`nothing said of: ${lacks.map((k) => `${k} (${REGION_KIND_SAID[k]})`).join("; ")}`] : []),
   ];
 }
@@ -382,9 +418,9 @@ export function addRegionSource(tree: Tree, r: RegionOf, s: Omit<HouseRegionSour
       id = same.id;
       const { off, ...rest } = same;
       // written anew: what was gone answers again
-      delete (rest as Partial<HouseRegionSource>).gone;
       Object.assign(same, rest, item);
       delete same.gone;
+      delete same.failed;
       if (person && off) delete same.off;
       if (!s.why) delete same.why;
     } else {
@@ -397,19 +433,43 @@ export function addRegionSource(tree: Tree, r: RegionOf, s: Omit<HouseRegionSour
 
 const kindOf = (l: HouseRegion, key: string, kind: RegionSourceKind | undefined): boolean => regionRows(key, { ...l, house: "" }).rows.some((x) => x.kind === kind && !x.gone && !x.off);
 
+/** A source gone for good did not answer on two days at least this far apart (spec 209 K4.2: never one outage). */
+export const FAILED_DAYS = 7;
+/** Days it did not answer longer ago than this say nothing of today. */
+const FAILED_KEPT = 90;
+const DAY = 86_400_000;
+const daysBetween = (a: string, b: string): number => Math.round((Date.parse(b.slice(0, 10)) - Date.parse(a.slice(0, 10))) / DAY);
+
+/** A refusal said in the words of an agent: the pace, a ban, a login, a service down for a while — never a source gone. */
+export const refusalSaid = (why: string): string | undefined => /(?<!\p{N})(?:401|403|407|429|451|503)(?!\p{N})/u.exec(why)?.[0];
+
 /**
  * What holds of a source of the list, a shipped one ("schaller") or the region's own ("s3"): opened today and good; gone
  * (why); left out by the person, or taken back in. An agent never marks what the person wrote or left out.
+ *
+ * `met`: an agent at another work than the region's own task met it not answering (spec 209 K4.2): the day is noted and
+ * it stays on the list; not answering again FAILED_DAYS later, never opened between, it is gone — its region's list is then
+ * renewed in that part (core/houseregions.ts).
  */
-export function markRegionSource(tree: Tree, r: RegionOf, ref: string, how: "ok" | "gone" | "off" | "on", by: { origin: HouseOrigin; why?: string }): { list: RegionList; id: string } {
+export function markRegionSource(tree: Tree, r: RegionOf, ref: string, how: "ok" | "gone" | "off" | "on", by: { origin: HouseOrigin; why?: string; met?: boolean }): { list: RegionList; id: string; noted?: string[] } {
   const person = by.origin === "user";
   if (!person && (how === "off" || how === "on")) throw personsWord(`${ref}: leaving a source out or taking it back`);
+  let noted: string[] | undefined;
   const list = writeList(tree, r, by.origin, `${ref} ${how}`, (l) => {
     let s = l.sources.find((x) => x.id === ref || x.of === ref);
     if (!s && !shippedSources(l.key).some((x) => x.item.id === ref)) throw new UsageError(`no source ${ref} in the list of ${l.name}`, { code: "house.sources.unknown", hint: `strom house sources --region ${l.key}` });
     const day = now().slice(0, 10);
     if (s && !person && (s.off || (s.origin === "user" && how === "gone"))) throw personsWord(`${ref}${s.off ? " (left out)" : ""}`);
     if (!s) l.sources.push((s = { id: nextId(l.sources, "s"), origin: by.origin, at: day, of: ref }));
+    if (how === "gone" && by.met) {
+      if (s.gone) return;
+      s.failed = [...new Set([...(s.failed ?? []).filter((d) => daysBetween(d, day) <= FAILED_KEPT), day])].sort();
+      if (daysBetween(s.failed[0]!, day) < FAILED_DAYS) {
+        noted = s.failed;
+        if (by.why) s.why = by.why;
+        return;
+      }
+    } else delete s.failed;
     if (how === "ok") {
       s.opened = day;
       delete s.gone;
@@ -420,16 +480,53 @@ export function markRegionSource(tree: Tree, r: RegionOf, ref: string, how: "ok"
     } else if (how === "off") s.off = { at: day, by: by.origin, ...(by.why ? { why: by.why } : {}) };
     else delete s.off;
     // nothing left said of a shipped one: as it ships
-    if (s.of && !s.what && !s.url && !s.by && !s.years && !s.opened && !s.gone && !s.off) l.sources = l.sources.filter((x) => x !== s);
+    if (s.of && !s.what && !s.url && !s.by && !s.years && !s.opened && !s.gone && !s.failed?.length && !s.off) l.sources = l.sources.filter((x) => x !== s);
   });
-  return { list, id: ref };
+  return { list, id: ref, ...(noted ? { noted } : {}) };
 }
 
-/** The task of a region done: its list holds from now on, with what of the shipped it was made over. */
-export function finishRegion(tree: Tree, r: RegionOf): RegionList {
+/**
+ * The task of a region done: its list holds from now on, with what of the shipped it was made over. A task of a part
+ * alone (spec 209 K4) settles that part: what changed besides meanwhile is told by the next one.
+ */
+export function finishRegion(tree: Tree, r: RegionOf, part?: Task["refresh"]): RegionList {
   return writeList(tree, r, "research", "done", (l) => {
-    l.done = now().slice(0, 10);
-    l.base = shippedSources(l.key).map((x) => printOf(x.item));
+    const whole = !part || !l.done;
+    const day = now().slice(0, 10);
+    const had = new Set([...(l.base ?? []), ...(part?.shipped ?? [])]);
+    l.base = shippedSources(l.key).map((x) => printOf(x.item)).filter((p) => whole || had.has(p));
+    for (const s of l.sources) if (s.gone && (whole || part.gone?.some((id) => id === s.id || id === s.of))) delete s.failed;
+    for (const g of l.gaps ?? []) if (!g.seen && (whole || part.gaps?.includes(g.id))) g.seen = day;
+    l.done = day;
+  });
+}
+
+/** Whether a gap said before covers this one: the same municipality or the whole region, its years within. */
+const coversGap = (g: HouseRegionGap, x: Pick<HouseRegionGap, "place" | "from" | "to">): boolean =>
+  (!g.place || g.place === x.place) && (g.from === undefined || (x.from !== undefined && g.from <= x.from && (g.to ?? g.from) >= (x.to ?? x.from)));
+
+/** A gap is of a list made: before that the region's own first task looks for all there is. */
+export function assertListMade(tree: Tree, r: RegionOf): RegionList {
+  const list = listOf(tree, r.key);
+  if (!list?.done) throw new UsageError(`${r.key} has no list made yet: its first task looks for all there is`, { code: "house.sources.list", hint: `strom house sources --region ${r.key}` });
+  return list;
+}
+
+/**
+ * What a region's list does not cover, met at a municipality or a house (spec 209 K4.3): a municipality, years, or both.
+ * Written once: what was said or looked for before is given back. Looked for by the region's task (core/houseregions.ts).
+ */
+export function addRegionGap(tree: Tree, r: RegionOf, gap: Pick<HouseRegionGap, "place" | "from" | "to" | "why" | "origin">): { list: RegionList; gap: HouseRegionGap; made: boolean } {
+  return tree.withTreeLock(() => {
+    const list = assertListMade(tree, r);
+    const had = (list.gaps ?? []).find((g) => coversGap(g, gap));
+    if (had) return { list, gap: had, made: false };
+    let made!: HouseRegionGap;
+    const now_ = writeList(tree, r, gap.origin, `not covered: ${gapSaid(tree, gap)}`, (l) => {
+      made = { id: nextId(l.gaps ?? [], "e"), at: now().slice(0, 10), ...gap };
+      (l.gaps ??= []).push(made);
+    });
+    return { list: now_, gap: made, made: true };
   });
 }
 
@@ -468,6 +565,7 @@ export function joinRegions(tree: Tree, from: RegionOf, to: RegionOf, origin: Ho
       addNames(l, [from.name, ...(old ? [old.name, ...(old.names ?? [])] : [])]);
       l.was = [...new Set([...(l.was ?? []), from.key, ...(old?.was ?? [])])];
       for (const s of old?.sources ?? []) if (!l.sources.some((x) => sameSource(x, s))) l.sources.push({ ...s, id: nextId(l.sources, "s") });
+      for (const g of old?.gaps ?? []) if (!(l.gaps ?? []).some((x) => coversGap(x, g))) (l.gaps ??= []).push({ ...g, id: nextId(l.gaps, "e") });
     });
     if (old)
       update<House>(tree, old.house, "house", (x) => ({ ...x, regions: (x.regions ?? []).filter((y) => y.key !== old.key) }), { op: "house.region", summary: `${old.house} ${old.key} joined to ${to.key}` });

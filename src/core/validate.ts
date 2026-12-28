@@ -415,6 +415,16 @@ function checkRegions(h: Partial<House>, out: Problem[]): void {
       if (!str(s.of) && !str(s.kind)) out.push({ path: `${at}.kind`, message: "is required" });
       if (!str(s.of) && s.none !== true && !str(s.what)) out.push({ path: `${at}.what`, message: "is required" });
     });
+    const gaps = new Set<unknown>();
+    (Array.isArray(r.gaps) ? r.gaps : []).forEach((g, j) => {
+      if (!isObj(g)) return;
+      const at = `regions[${i}].gaps[${j}]`;
+      if (gaps.has(g.id)) out.push({ path: `${at}.id`, message: `"${String(g.id)}" is in the list twice` });
+      gaps.add(g.id);
+      if (!str(g.place) && typeof g.from !== "number") out.push({ path: at, message: "needs a municipality (place) or years (from)" });
+      if (g.to !== undefined && typeof g.from !== "number") out.push({ path: `${at}.to`, message: "needs from" });
+      if (typeof g.from === "number" && typeof g.to === "number" && g.from > g.to) out.push({ path: `${at}.to`, message: "is before from" });
+    });
   });
 }
 

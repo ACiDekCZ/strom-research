@@ -374,6 +374,31 @@ three of a kind, the ones that help most houses.
 
 The task closes once each kind is said — with what there is, or with `--none`.
 <!-- end -->
+<!-- for house-region-refresh -->
+# Method: a part of a region's list of sources, renewed
+
+The region has its list, made before; the brief's section says what of it to
+look for again. Only that: no other source gone through, nothing of one house.
+Until the task closes, and after it, the rest of the list holds as it is.
+
+- A source strom ships that changed: open it, then `--ok`, or what is right.
+- A source with no answer any more: where it is now (its owner's site, the
+  catalogue of the library or the archive); not found, another source of its
+  kind, or `--none` with where it was looked for.
+- A municipality or years not covered: a source that covers them.
+
+**Open it, then write it**, with what it holds, its address, its years; what
+only a person can go through `--by hand`.
+
+    house sources mark schaller --region cz-bohemia --ok
+    house sources add --region cz-bohemia --of schaller --url https://example.org/new-address
+    house sources add --region cz-bohemia --kind topography --what "<what it holds>" --url https://example.org/topography --years 1650-1700
+
+What the person wrote or left out stays as it is. A list permits nothing: a
+new site is one whose terms are not known, and a refusal (403, 429, a robot
+check) ends the work there — it is no source gone. Nothing found is a result:
+said in the close, the same is not looked for again by itself.
+<!-- end -->
 <!-- for house-reread -->
 # Method: a source of a house read again
 

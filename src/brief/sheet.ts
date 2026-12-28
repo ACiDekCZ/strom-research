@@ -34,6 +34,8 @@ const LEVELS: Record<string, string[]> = {
     "task wait",
     "house show",
     "house sources add",
+    "house sources mark",
+    "house sources gap",
     ...["location", "number", "event", "holder", "resident", "look", "look-check", "map", "passed", "manual", "unknown", "archive-only", "summary", "picture", "field-name", "window-end"].map((k) => `house add ${k}`),
     "media view",
     "read",

@@ -194,7 +194,7 @@ test("a region's list in the research (K1.3, K2.1–K2.3): what an agent did not
     assert.equal((await add(["--of", "wolny", "--what", "Wolný znovu", "--by", "hand"])).code, 2);
     assert.ok(list().sources.find((s) => s.of === "wolny")!.off);
     // what of the shipped answers no more: in this list alone
-    assert.equal((await mark("vlastiveda", ["--gone", "stránka neodpovídá"])).code, 0);
+    assert.equal((await mark("vlastiveda", ["--gone", "stránka neodpovídá"], USER)).code, 0);
     const town = sourcesFor(open(w).get<Place>("L0001"), "town", undefined, open(w));
     const ids = town.flatMap((g) => g.items.map((x) => x.id));
     assert.ok(!ids.includes("wolny") && !ids.includes("vlastiveda") && ids.includes("geonames"));
@@ -430,7 +430,7 @@ test("the brief of a region's task (K1.2, K2.1, K6.1) and of its municipalities,
     // found by the region's task and by a house's: in the brief of every municipality and house there
     await w.ok(["house", "sources", "add", "--region", "cz-moravia", "--kind", "numbering", "--what", "Číslování podle krajského úřadu", "--by", "hand"], AGENT);
     await w.ok(["house", "sources", "add", "--region", "cz-moravia", "--kind", "aerial", "--what", "Snímky z roku 1938", "--by", "hand"], AGENT);
-    await w.ok(["house", "sources", "mark", "wolny", "--region", "cz-moravia", "--gone", "neodpovídá"], AGENT);
+    await w.ok(["house", "sources", "mark", "wolny", "--region", "cz-moravia", "--gone", "neodpovídá"], USER);
     const house = open(w).list<House>("house").find((h) => !h.town && h.place === "L0002")!;
     const tree = open(w);
     for (const [ref, work] of [["L0001", "town"], ["L0002", "town"], ["L0002", "house"]] as const) {

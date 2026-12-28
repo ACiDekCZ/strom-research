@@ -5,7 +5,7 @@
 
 import { readAsset } from "./assets.ts";
 import { REGION_SOURCE_KINDS, type House, type Place, type RecordSet, type RegionSourceKind, type Repository } from "./model.ts";
-import { inLists, ownItems, regionLists, regionRows, regionsOfPlace, REGION_KIND_SAID, type RegionList } from "./regionsources.ts";
+import { gapSaid, inLists, ownItems, regionLists, regionRows, regionsOfPlace, REGION_KIND_SAID, type RegionList } from "./regionsources.ts";
 import { placeRegions, settleRegion, type PlaceRegions } from "./sourceregion.ts";
 import { foldText } from "./text.ts";
 import type { Tree } from "./tree.ts";
@@ -278,8 +278,15 @@ function regionLines(tree: Reader, place: Place | undefined, lands: boolean): st
   }
   if (at.sure)
     out.push(
-      `  a source of the region (${at.regions.map((r) => `${r.name}: ${r.key}`).join(", ")}) that is not listed, found along the way and opened — onto its list, for every municipality and house there: strom house sources add --region ${at.regions[0]!.key} --kind ${REGION_SOURCE_KINDS.join("|")} --what "<what it holds>" --url <…> [--years 1790-1850]; a listed one that answers no more: strom house sources mark <id> --region ${at.regions[0]!.key} --gone "<why>"`,
+      `  a source of the region (${at.regions.map((r) => `${r.name}: ${r.key}`).join(", ")}) that is not listed, found along the way and opened — onto its list, for every municipality and house there: strom house sources add --region ${at.regions[0]!.key} --kind ${REGION_SOURCE_KINDS.join("|")} --what "<what it holds>" --url <…> [--years 1790-1850]; a listed one that does not answer: strom house sources mark <id> --region ${at.regions[0]!.key} --gone "<what it says>" (a refusal — 403, 429, a consent not given — is not that)`,
     );
+  // a list made: what it does not cover here is looked for by a task of the region, once (spec 209 K4.3)
+  for (const l of at.sure ? lists.filter((x) => x.done) : []) {
+    const said = (l.gaps ?? []).filter((g) => !g.place || g.place === place.id);
+    out.push(
+      `  ${l.name}: this municipality, or years its list does not cover at all — said once, looked for by a task of its own: strom house sources gap --region ${l.key} --place ${place.id} [--years 1650-1700] --why "<what is missed>"${said.length ? `; said already: ${said.map((g) => `${gapSaid(tree, g)}${g.seen ? ` (looked for ${g.seen})` : ""}`).join("; ")}` : ""}`,
+    );
+  }
   return out;
 }
 

@@ -344,10 +344,13 @@ test("every example in the help runs", opts, async () => {
       // what a reading of a house's source found (house reread result, spec 208): in this world none is asked for — its
       // answer says so (run whole in test/cli/house-reread.test.ts)
       const noReread = def.path.join(" ") === "house reread result" && /A0001 u3 is not being read again/.test(r.err + r.out);
+      // what a region's list does not cover (house sources gap, spec 209): this world has no list made — its answer says
+      // so (run whole in test/cli/house-regions-refresh.test.ts)
+      const noList = def.path.join(" ") === "house sources gap" && /cz-bohemia has no list made yet/.test(r.err + r.out);
       // the readings read again by the second reader (readings again, spec 193): this world has none on — its answer says so
       // (run whole in test/cli/readings-again.test.ts)
       const noSecond = def.path.join(" ") === "readings again" && /the second reader is off/.test(r.err + r.out);
-      if (r.code !== 0 && !noReread && !noSecond && !notReturned && !notInstruction && !noAnswer && !noDeletion && !noMissing && !noSuggestion && !noPoint && !noReview && !notDecided && !noneTakenOff && !notResearched && !noFamily && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
+      if (r.code !== 0 && !noList && !noReread && !noSecond && !notReturned && !notInstruction && !noAnswer && !noDeletion && !noMissing && !noSuggestion && !noPoint && !noReview && !notDecided && !noneTakenOff && !notResearched && !noFamily && !(def.path.at(-1) === "revert" && /nothing to put back/.test(r.err + r.out))) failures.push(`${example}\n    → ${(r.err || r.out).trim().split("\n").slice(0, 2).join(" | ")}`);
     }
   }
   assert.deepEqual(failures, []);

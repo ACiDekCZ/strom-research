@@ -136,6 +136,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
         was: { t: "strings" },
         done: S({ max: 40 }),
         base: { t: "strings" },
+        gaps: { t: "array", of: { ...HOUSE_ITEM, place: R("place"), from: { t: "number", min: 1, max: 9999, int: true }, to: { t: "number", min: 1, max: 9999, int: true }, why: S({ max: 500 }), seen: S({ max: 40 }) } },
         sources: {
           t: "array",
           req: true,
@@ -150,6 +151,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
             of: S({ max: 60 }),
             none: { t: "any" },
             gone: S({ max: 40 }),
+            failed: { t: "strings" },
             why: S({ max: 500 }),
             off: { t: "object", of: { at: S({ req: true, max: 40 }), by: S({ req: true, enum: HOUSE_ORIGINS }), why: S({ max: 500 }) } },
           },
@@ -312,6 +314,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     lookAddress: { t: "object", of: { at: S({ req: true, max: 40 }), found: { t: "number", min: 0, max: 1000 }, failed: { t: "any" } } },
     extend: S({ enum: ["past", "future", "both"] }),
     reread: { t: "object", of: { unknown: S({ req: true, max: 12 }), from: { t: "number", req: true, min: 1, max: 9999, int: true }, to: { t: "number", req: true, min: 1, max: 9999, int: true } } },
+    refresh: { t: "object", of: { shipped: { t: "strings" }, gone: { t: "strings" }, gaps: { t: "strings" } } },
     retried: { t: "object", of: { at: S({ req: true }), by: S({ req: true, max: 100 }), givenIn: S({ enum: ["app"] }), times: { t: "strings" } } },
     kinds: { t: "strings" },
     proposal: { t: "object", of: { source: R("source", true), text: S({ req: true }), by: S({ req: true, max: 100 }), at: S({ req: true }), why: S({ max: 1000 }), reading: S({ max: 64 }) } },

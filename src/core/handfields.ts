@@ -152,7 +152,7 @@ export const FIELDS = {
     task: "R:cut", by: "R:searcher", notes: NOTE,
   } satisfies Fields<Search>,
   task: {
-    ...BASE, level: "+", priority: "+", subject: "+", houses: "+", kinds: "+", regions: "+", extend: "+", reread: "-",
+    ...BASE, level: "+", priority: "+", subject: "+", houses: "+", kinds: "+", regions: "+", extend: "+", reread: "-", refresh: "-",
     lookDo: "+", lookFind: "+", lookLocate: "+", lookPoint: { lat: "+", lon: "+" }, lookAddress: { at: "+", found: "+", failed: "+" },
     files: { input: "+", asked: "T", at: "+", by: "R:by" },
     what: "T", where: "T", why: "T", doneWhen: "T", result: "T", notes: NOTE,
@@ -215,7 +215,8 @@ export const FIELDS = {
     streets: { ...ITEM, name: "T", was: "T", from: "T", renumbered: "T", text: "T", url: "U", source: "D" },
     regions: {
       ...ITEM, key: "+", name: "T", country: "+", names: "T", was: "+", done: "+", base: "+",
-      sources: { ...ITEM, kind: "+", what: "T", url: "U", years: "T", by: "+", opened: "+", of: "+", none: "+", gone: "+", why: "T", off: { at: "+", by: "+", why: "T" } },
+      gaps: "-",
+      sources: { ...ITEM, kind: "+", what: "T", url: "U", years: "T", by: "+", opened: "+", of: "+", none: "+", gone: "+", failed: "+", why: "T", off: { at: "+", by: "+", why: "T" } },
     },
     nameBy: "V", look: "V", lookCheck: "V", pictureSearch: "V", locationSearch: "V", pictures: "V", sensitive: "V", byUser: "V", same: "V",
     notSameAs: "V", hideLocation: "V", reveal: "V", window: "V", done: "V",

@@ -1146,6 +1146,12 @@ export interface Task extends BaseRecord {
    */
   reread?: { unknown: string; from: number; to: number };
   /**
+   * A region's task (origin house-region:<key>) that renews only a part of a list already made (spec 209 K4): the
+   * shipped sources that changed (with their prints), those that answer no more, the gaps it was found to have (e…) — by
+   * strom's own doing, the list holds meanwhile. None: the list whole. Optional: an older strom keeps it.
+   */
+  refresh?: { shipped?: string[]; gone?: string[]; gaps?: string[] };
+  /**
    * The person returned it to the agent from What waits (strom task wake --retry: the menu, the Strom app) — images its
    * archive's browser held back, or that the agent's browser reaches now: the last time (at), by whom, given in the app,
    * and the last times (at most 5, ISO) — the queue counts only the sessions after it, at most RETRY_MAX returns a day
@@ -2133,8 +2139,21 @@ export interface HouseRegionSource extends HouseItem {
   /** The day it was found to answer no more, or to be no source of the region, and why. */
   gone?: string;
   why?: string;
+  /** The days it did not answer the research (spec 209 K4.2), none of them since it was opened: over a week apart, it is gone. */
+  failed?: string[];
   /** Left out by the person: never listed, never written again by an agent. */
   off?: { at: string; by: HouseOrigin; why?: string };
+}
+
+/** What a region's list does not cover (spec 209 K4.3): a municipality of it, years, or both — looked for once, by a task of its own. */
+export interface HouseRegionGap extends HouseItem {
+  /** The municipality (L…); none: the whole region. */
+  place?: string;
+  from?: number;
+  to?: number;
+  why?: string;
+  /** The day it was looked for: what was found is on the list, never asked again. */
+  seen?: string;
 }
 
 /** The list of sources of one region (spec 209), kept at the municipality it was founded for: what differs from the list strom ships. */
@@ -2152,6 +2171,7 @@ export interface HouseRegion extends HouseItem {
   done?: string;
   /** The shipped sources it was made over, each with a print of its text ("schaller:1a2b3c4d"). */
   base?: string[];
+  gaps?: HouseRegionGap[];
   sources: HouseRegionSource[];
 }
 

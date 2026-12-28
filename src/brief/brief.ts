@@ -35,7 +35,7 @@ import { appHouseKey } from "../core/streets.ts";
 import { houseBrief } from "../core/houseauto.ts";
 import { familyBrief, forFamilyCheck } from "../core/housefamily.ts";
 import { forReread, rereadBrief } from "../core/housereread.ts";
-import { regionBrief } from "../core/houseregions.ts";
+import { regionBrief, regionPartOnly } from "../core/houseregions.ts";
 import { houseStoryOf } from "../core/housestory.ts";
 import { recentSessions } from "../core/session.ts";
 import { briefClock } from "../core/clock.ts";
@@ -1859,7 +1859,7 @@ export function buildBrief(
   // a contradiction of a house read again on the person's word (spec 208): likewise
   const reread = !!task && forReread(task);
   if (reread) conditions.push("house-reread");
-  if (houseRegion) conditions.push("house-region");
+  if (houseRegion) conditions.push(regionPartOnly(tree, task!) ? "house-region-refresh" : "house-region");
   // a house's research or a municipality's skeleton (spec 030 part 2): the people of the tree in it, the skeleton, what
   // was gone through and what is only by hand — given, never looked up again
   const houseText = task && ((houseKind && houseKind !== "takeover") || houseStory) ? houseBrief(tree, task) : undefined;
