@@ -28,7 +28,8 @@ import { verifyFull } from "./integrity.ts";
 import { BadZip, readEntry, readZip, safeEntryName, unzipTo, ZipOver, ZipTooLarge, ZipWriter, ZIP_MAX_BYTES, ZIP_MAX_FILES, type ZipLimits } from "./zip.ts";
 import { BATCH_ID, listBatches } from "./batches.ts";
 import type { Input, Media, Place, Source } from "./model.ts";
-import type { Env } from "./paths.ts";
+import { readJsonIfExists } from "./json.ts";
+import { treeIdOk, type Env } from "./paths.ts";
 import { workingRel } from "./treemedia.ts";
 import { freeBytes } from "./originals.ts";
 import { dropReflogs, historyHas, rewriteWithout } from "./historyfilter.ts";
@@ -385,6 +386,40 @@ function sameDisk(a: string, b: string): boolean {
   }
 }
 
+/** The first link in a folder or the folder itself being one (a symbolic link, a junction of Windows), its path said from `base`. */
+function linkIn(base: string, rel: string): string | undefined {
+  const at = path.join(base, rel);
+  const st = fs.lstatSync(at, { throwIfNoEntry: false });
+  if (!st) return undefined;
+  if (st.isSymbolicLink()) return rel;
+  if (!st.isDirectory()) return undefined;
+  for (const e of fs.readdirSync(at, { withFileTypes: true })) {
+    const link = e.isSymbolicLink() ? path.join(rel, e.name) : e.isDirectory() ? linkIn(base, path.join(rel, e.name)) : undefined;
+    if (link) return link;
+  }
+  return undefined;
+}
+
+/**
+ * What of a package's folder is taken — its manifest, the tree, shared/ — holds no link, as its ZIP may not: a link
+ * would bring a file of this computer into the research, or have strom write through it. What lies beside is not looked at
+ * (a package unpacked straight into a folder of the person's).
+ */
+function noLinks(src: string, dir: string, ...taken: string[]): void {
+  for (const rel of taken) {
+    const link = linkIn(dir, rel);
+    if (link) throw badPack(src, `${link.split(path.sep).join("/")} is a link`);
+  }
+}
+
+/** The tree's folder in a package: the manifest's, or, where a system unpacked the names in another code page, the one folder with a tree in it. */
+function treeIn(src: string, m: PackManifest): string {
+  if (fs.existsSync(path.join(src, m.folder, "strom.json"))) return m.folder;
+  const trees = fs.readdirSync(src, { withFileTypes: true }).filter((e) => e.isDirectory() && fs.existsSync(path.join(src, e.name, "strom.json")));
+  if (trees.length !== 1) throw new UsageError(`the package has no tree ${m.folder}`);
+  return trees[0]!.name;
+}
+
 /** A package given as the ZIP file or the folder a system unpacked it into: its manifest and where it lies. */
 export function findPack(src: string): { manifest: PackManifest; dir: string; zip?: string; tmp?: string } {
   if (!fs.existsSync(src)) throw new UsageError(`there is no ${src}`, { hint: "the ZIP file that came (dragged into the terminal)", code: "pack.missing", params: { path: src } });
@@ -394,6 +429,7 @@ export function findPack(src: string): { manifest: PackManifest; dir: string; zi
       const candidates = [src, ...fs.readdirSync(src, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(src, e.name))];
       const dir = candidates.find((d) => fs.existsSync(path.join(d, PACK_MANIFEST)));
       if (!dir) throw new UsageError(`no ${PACK_MANIFEST} in ${src}: not a research packed by strom`, { hint: "the ZIP file that came", code: "pack.no-manifest", params: { manifest: PACK_MANIFEST, path: src } });
+      noLinks(src, dir, PACK_MANIFEST);
       return { manifest: readManifest(src, fs.readFileSync(path.join(dir, PACK_MANIFEST), "utf8")), dir };
     }
     const entries = readZip(src, PACK_ZIP);
@@ -448,13 +484,12 @@ export function freeRoot(treesDir: string, name: string): string {
 export function unpack(pack: { manifest: PackManifest; dir: string }, treesDir: string, shared: string, env: Env): Unpacked {
   const src = pack.dir;
   const m = pack.manifest;
-  // a system that unpacked the names in another code page: the one folder with a tree in it
-  let from = path.join(src, m.folder);
-  if (!fs.existsSync(path.join(from, "strom.json"))) {
-    const trees = fs.readdirSync(src, { withFileTypes: true }).filter((e) => e.isDirectory() && fs.existsSync(path.join(src, e.name, "strom.json")));
-    if (trees.length !== 1) throw new UsageError(`the package has no tree ${m.folder}`);
-    from = path.join(src, trees[0]!.name);
-  }
+  const folder = treeIn(src, m);
+  const from = path.join(src, folder);
+  noLinks(src, src, folder, "shared");
+  // the id names the file of its seal key on this computer: a name, and the one the person was asked about
+  const id = readJsonIfExists<{ id?: unknown }>(path.join(from, "strom.json"))?.id;
+  if (!treeIdOk(id) || id !== m.tree.id) throw badPack(src, "the id in strom.json is not as strom writes it");
   const root = freeRoot(treesDir, m.tree.name);
   fs.mkdirSync(treesDir, { recursive: true });
   const media: { from: string; to: string }[] = [];

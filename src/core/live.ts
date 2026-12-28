@@ -1608,7 +1608,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { configDir, userHome, type Env } from "./paths.ts";
+import { configDir, treeIdOk, userHome, type Env } from "./paths.ts";
 import { noteTestProcess } from "./testnote.ts";
 import { knownTreesIn, newerTree, now, SEAL_FOREIGN, sealedHere, Tree, TREE_FILE, VERSION, type Op } from "./tree.ts";
 import { readTree } from "./readtree.ts";
@@ -4977,7 +4977,7 @@ export function statusWatch(root: string, env: Env, made?: Record<string, unknow
   for (const f of ["phone.json", "phones.json", "phone-run.json", "agent-login.json"]) out.push(path.join(config, f));
   out.push(archivesFile(env));
   const id = (made?.tree as { id?: unknown } | undefined)?.id;
-  if (typeof id === "string" && id) out.push(keyFile(env, id));
+  if (treeIdOk(id)) out.push(keyFile(env, id));
   let shared: string | undefined;
   try {
     shared = new Settings(env, {}).shared()?.value;

@@ -10,7 +10,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { configDir, userHome, type Env } from "./paths.ts";
+import { configDir, treeIdOk, userHome, type Env } from "./paths.ts";
 import { writesPrivately } from "./packaged.ts";
 import { installation, type Installation } from "./self.ts";
 
@@ -84,6 +84,7 @@ export function takeOverOldSettings(env: Env, platform: NodeJS.Platform = proces
 /** A research's seal key in the old folders, each different one once with where it was (the first seen first). */
 export function oldKeys(env: Env, treeId: string, inst: Installation = installation()): { file: string; key: Buffer }[] {
   const out: { file: string; key: Buffer }[] = [];
+  if (!treeIdOk(treeId)) return out;
   for (const dir of oldSettingsDirs(env, process.platform, inst)) {
     const file = path.join(dir, "keys", `${treeId}.key`);
     let key: Buffer;

@@ -397,3 +397,11 @@ export function displayPath(p: string, env: Env): string {
   if (p.startsWith(home + path.sep)) return "~" + path.sep + p.slice(home.length + 1);
   return p;
 }
+
+/**
+ * Whether a research's id may name its seal key's file (<config>/keys/<id>.key): strom gives a UUID, a strom.json made
+ * elsewhere may hold anything — a path in it would lead strom to another file of this computer.
+ */
+export function treeIdOk(id: unknown): id is string {
+  return typeof id === "string" && id !== "" && id !== "." && id !== ".." && id.length <= 200 && !/[\\/:\p{Cc}]/u.test(id);
+}

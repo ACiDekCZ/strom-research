@@ -10,7 +10,8 @@ import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 import { World, hasGit } from "../helpers.ts";
-import { findPack, PACK_MANIFEST, PACK_ZIP } from "../../src/core/pack.ts";
+import { findPack, PACK_MANIFEST, PACK_ZIP, unpack } from "../../src/core/pack.ts";
+import { createKey, keyFile, loadKey, removeKey } from "../../src/core/seal.ts";
 import { readEntry, readZip, unzipTo, ZIP_MAX_BYTES, ZIP_MAX_FILES, ZipWriter } from "../../src/core/zip.ts";
 
 const opts = { skip: !hasGit };
@@ -209,6 +210,81 @@ test("unpack: an honest package with 600 scans goes in whole, a forged one leave
   const u = await other.ok(["unpack", again((x) => void x.media.push(...files.map(([f]) => f)), files.map(([f, b]) => [`shared/${f}`, b]))], { answers: ["a"] });
   assert.match(u.out, /600/);
   for (const [f, b] of files) assert.ok(fs.readFileSync(path.join(other.home, "shared", ...f.split("/"))).equals(b));
+  assert.match((await other.ok(["check"], { cwd: other.treeDir("Lhotákovi") })).out, /^ok/);
+  w.cleanup();
+  other.cleanup();
+});
+
+test("a research's id that is a path never names a seal key's file", () => {
+  const env = { HOME: path.join(dir, "domov"), USERPROFILE: path.join(dir, "domov"), STROM_CONFIG_DIR: path.join(dir, "nastavení") };
+  const other = path.join(dir, "nastavení", "cizí.key");
+  fs.mkdirSync(path.dirname(other), { recursive: true });
+  fs.writeFileSync(other, "ab".repeat(32));
+  for (const id of ["../cizí", "..\\cizí", "/cizí", "C:cizí", "..", "", "a\u0000b", "x".repeat(300), 7 as unknown as string]) {
+    assert.equal(loadKey(env, id), undefined, id);
+    assert.throws(() => createKey(env, id), /the id in strom\.json/u);
+    removeKey(env, id);
+  }
+  assert.equal(fs.readFileSync(other, "utf8"), "ab".repeat(32));
+  // strom's own, and one of an old research, as ever
+  for (const id of [crypto.randomUUID(), "t", "Lhotákovi 1"]) {
+    assert.ok(loadKey(env, (createKey(env, id), id)));
+    assert.ok(fs.existsSync(keyFile(env, id)));
+  }
+});
+
+test("unpack of a folder: a link in it is refused as in its ZIP, an id that is a path too; what lies beside the package is not looked at", opts, async () => {
+  const w = new World();
+  await w.ok(["setup", "--yes"]);
+  await w.ok(["init", "Lhotákovi", "--lang", "cs"]);
+  const zip = path.join(w.dir, "Lhotákovi.zip");
+  await w.ok(["pack", "--out", zip], { cwd: w.treeDir("Lhotákovi") });
+  const other = new World();
+  await other.ok(["setup", "--yes", "--lang", "cs"]);
+  const outside = path.join(other.dir, "soukromé");
+  fs.mkdirSync(outside);
+  fs.writeFileSync(path.join(outside, "dopis.txt"), "x");
+  // (a junction on Windows: a link to a folder takes no right there)
+  const link = (at: string) => fs.symlinkSync(outside, at, "junction");
+  const folder = (name: string, change: (src: string) => void): string => {
+    const src = path.join(other.dir, name);
+    unzipTo(zip, src);
+    change(src);
+    return src;
+  };
+  const setId = (src: string, id: string, both: boolean) => {
+    for (const f of [path.join(src, "Lhotákovi", "strom.json"), ...(both ? [path.join(src, PACK_MANIFEST)] : [])]) {
+      const j = JSON.parse(fs.readFileSync(f, "utf8"));
+      if (path.basename(f) === PACK_MANIFEST) j.tree.id = id;
+      else j.id = id;
+      fs.writeFileSync(f, JSON.stringify(j));
+    }
+  };
+  const keys = () => fs.readdirSync(other.env.STROM_CONFIG_DIR!, { recursive: true }).map(String).filter((f) => f.endsWith(".key") && f !== "report.key");
+  const before = keys();
+  const bad: [string, (src: string) => void, RegExp][] = [
+    ["odkaz v poznámkách", (s) => link(path.join(s, "Lhotákovi", "notes", "ven")), /Lhotákovi\/notes\/ven is a link/u],
+    ["odkaz místo dat", (s) => (fs.rmSync(path.join(s, "Lhotákovi", "data"), { recursive: true }), link(path.join(s, "Lhotákovi", "data"))), /Lhotákovi\/data is a link/u],
+    ["odkaz ve společné složce", (s) => (fs.mkdirSync(path.join(s, "shared", "media"), { recursive: true }), link(path.join(s, "shared", "media", "ab"))), /shared\/media\/ab is a link/u],
+    ["cesta v id", (s) => setId(s, "../../ven", true), /the id in strom\.json/u],
+    ["jiné id než v seznamu", (s) => setId(s, crypto.randomUUID(), false), /the id in strom\.json/u],
+  ];
+  for (const [name, change, why] of bad) {
+    const src = folder(name, change);
+    assert.throws(() => unpack(findPack(src), other.home, path.join(other.home, "shared"), other.env), (e: Error & { code?: string; details?: { detail: string } }) => {
+      assert.equal(e.code, "pack.bad", e.message);
+      assert.match(e.details!.detail, why);
+      return true;
+    });
+    const r = await other.run(["unpack", src], { answers: ["a"] });
+    assert.match(r.err, /soubor je poškozený, nebo ho nevyrobil strom/u, name);
+    assert.ok(!fs.existsSync(other.treeDir("Lhotákovi")), name);
+    assert.deepEqual(keys(), before, name);
+  }
+  assert.deepEqual(fs.readdirSync(outside), ["dopis.txt"]);
+  // unpacked straight among the person's own files, a link of theirs beside it
+  const plocha = folder("plocha", (s) => link(path.join(s, "moje")));
+  await other.ok(["unpack", plocha], { answers: ["a"] });
   assert.match((await other.ok(["check"], { cwd: other.treeDir("Lhotákovi") })).out, /^ok/);
   w.cleanup();
   other.cleanup();
