@@ -1224,11 +1224,13 @@ export function houseSummary(
 
 /**
  * The work of a house's task as the Strom app reads it: takeover, house or town — a house's look (spec 145 T1) is the
- * house's work with look true, so an app that knows the three values loses nothing.
+ * house's work with look true, so an app that knows the three values loses nothing. A row's look (and a detail's, where
+ * the house has one) is the state of its look and takes that true away: lookTask says the same under a key of its own
+ * (spec 208, feature house.lookTask) — of the task the row names alone, never that the house's history was not gone through.
  */
 function workOut(work: HouseWork | undefined): Record<string, unknown> {
   if (!work) return {};
-  return work === "look" ? { work: "house", look: true } : { work };
+  return work === "look" ? { work: "house", look: true, lookTask: true } : { work };
 }
 
 /** A house as a list gives it (strom house list --json, GET <token>/houses): spec 030 §4.2. */

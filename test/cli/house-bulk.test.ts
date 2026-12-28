@@ -371,6 +371,15 @@ test("1216: history done only by a task of its history; where houses stand skips
     const h9 = housesOfTask(history!)[0]!;
     const info = (await w.ok(["live", "start", "--json"])).json as { url: string };
     try {
+      // spec 208 (feature house.lookTask): the row's task only of its place, said under a key of its own — its look stays
+      // the state of its look, as an older app reads it; a house whose history is asked, or one with no task, has no key
+      assert.ok(((await request(`${info.url}/status`)).body.features as string[]).includes("house.lookTask"));
+      const listed = (await request(`${info.url}/houses`)).body.houses as Record<string, any>[];
+      const by = (id: string) => listed.find((h) => h.id === id)!;
+      assert.deepEqual([by(h21).state, by(h21).work, by(h21).lookTask, by(h21).look], ["done", "house", true, { status: null }]);
+      assert.deepEqual([by(h9).state, by(h9).work, "lookTask" in by(h9), by(h9).look], ["queued", "house", false, { status: null }]);
+      assert.ok(listed.every((h) => !("lookTask" in h) || (h.lookTask === true && h.work === "house" && h.task)));
+      assert.equal((await request(`${info.url}/houses/${h21}`)).body.lookTask, true);
       const plan = await request(`${info.url}/houses/request`, "POST", { houses: [h21], preview: true });
       assert.equal(plan.status, 200, JSON.stringify(plan.body));
       assert.deepEqual([plan.body.houses, plan.body.skipped, plan.body.tasks], [[h21], [], 1]);
