@@ -383,6 +383,17 @@ export async function until(what: string, ok: () => boolean | Promise<boolean>, 
   throw new Error(`waited ${ms} ms in vain: ${what}${last}`);
 }
 
+/**
+ * What the bridge answers once it is not busy, as the app asks it: 503 research.busy (the research being written — a
+ * strom that said its work done lets the lock go a moment later —, /status not made in time on a loaded computer) is
+ * asked again, for a minute at most; any other answer is the answer.
+ */
+export async function notBusy<T extends { status: number; json?: any; body?: any }>(ask: () => Promise<T>, ms = 60_000): Promise<T> {
+  let r!: T;
+  await until("the research free", async () => ((r = await ask()), r.status !== 503 || (r.json ?? r.body)?.code !== "research.busy"), { ms, state: () => r });
+  return r;
+}
+
 /** The lines a bridge's log (.strom/live.log: "<ISO time> [pid] text") got from `since` (ms) on, their text only. */
 export function bridgeLogSince(root: string, since: number): string[] {
   const file = path.join(root, ".strom", "live.log");

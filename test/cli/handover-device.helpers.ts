@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import type { World } from "../helpers.ts";
+import { notBusy, type World } from "../helpers.ts";
 import { devicesOn, pairDevice, type PairedDevice } from "../paired-device.ts";
 import type { App, Got, Said } from "./handover-app.helpers.ts";
 
@@ -37,7 +37,7 @@ export function phoned(t: TestContext): { before: (w: World) => Promise<void>; p
       const post = async (p: string, body: Said = {}) => got(await dev.x("POST", p, body));
       return {
         dev, post,
-        get: async (p, q) => got(await dev.x("GET", p, undefined, q)),
+        get: (p, q) => notBusy(async () => got(await dev.x("GET", p, undefined, q))),
         act: (act, body) => post(`device/handover/${act}`, body),
         async send(file, name = "výsledek.zip") {
           const r = await dev.put(file, { meta: { ...FOR, "X-Strom-Name": encodeURIComponent(name) } });

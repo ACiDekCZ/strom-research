@@ -12,7 +12,7 @@ import { openResponse, pairHere, responseBody, sealRequest, type RequestEnvelope
 import * as git from "../../src/core/git.ts";
 import type { Task } from "../../src/core/model.ts";
 import { Tree } from "../../src/core/tree.ts";
-import { until, World } from "../helpers.ts";
+import { notBusy, until, World } from "../helpers.ts";
 import { world, type Raw } from "./task-cut.helpers.ts";
 
 export const TO = "Žofie Lhotáková";
@@ -47,6 +47,7 @@ export interface App {
   url: string;
   desk: string;
   root: string;
+  /** Asked again while the research is busy (notBusy), as `post`; `ask` alone says what the bridge said. */
   get(path: string): Promise<Got>;
   post(path: string, body: unknown): Promise<Got>;
   /** A request sealed by the key of the pairing, its answer opened. */
@@ -85,8 +86,8 @@ async function opened(w: World, desk: string, root: string, { key, id }: { key: 
   const envelope = (act: string, b: Said) => sealing(`handover/${act}`, b);
   const a: App = {
     w, url, desk, root, envelope,
-    get: (p) => ask("GET", `${url}/${p}`),
-    post: (p, body) => ask("POST", `${url}/${p}`, JSON.stringify(body)),
+    get: (p) => notBusy(() => ask("GET", `${url}/${p}`)),
+    post: (p, body) => notBusy(() => ask("POST", `${url}/${p}`, JSON.stringify(body))),
     sealed: (act, body) => a.device(`handover/${act}`, body),
     async device(what, body) {
       const e = sealing(what, body);

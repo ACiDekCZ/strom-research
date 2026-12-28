@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import http from "node:http";
-import { World, hasGit, readJsonFile } from "../helpers.ts";
+import { World, hasGit, notBusy, readJsonFile } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { exportGedcom } from "../../src/gedcom/export.ts";
 import { hasGedErrors, validateGedcom } from "../../src/gedcom/validate.ts";
@@ -371,7 +371,7 @@ test("bridge: /status says who decides; POST /hypotheses sets the person at once
     assert.ok(BRIDGE_FEATURES.includes("hypotheses.decide"));
     const id = readJsonFile(path.join(w.cwd, "strom.json")).id;
     const info = (await w.ok(["live", "start", "--json"])).json as Info;
-    const status = async () => (await ask(`${info.url}/status`)).body;
+    const status = async () => (await notBusy(() => ask(`${info.url}/status`))).body;
     const s = await status();
     assert.ok(s.features.includes("hypotheses.decide"));
     // nothing set: the AI decides (K1.9); the person from the app at once

@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { hasGit, until } from "../helpers.ts";
 import { readJob } from "../../src/core/handjobs.ts";
+import { acquireLock } from "../../src/core/lock.ts";
 import { issueTicket, TICKET_ENV } from "../../src/core/handkept.ts";
 import type { AnyRecord, Person } from "../../src/core/model.ts";
 import type { TaskResultManifest } from "../../src/core/taskresult.ts";
@@ -88,6 +89,28 @@ test("returned unfinished, then done: the preview says all of it and what is new
     fs.rmSync(path.join(b.desk, job.file.name));
     const gone = await b.sealed("reveal", { ask: newAsk(), result: job.result });
     assert.deepEqual([gone.status, gone.json.code], [404, "handover.file-gone"]);
+  } finally {
+    await done(b);
+  }
+});
+
+// (a job says `done` while its strom still holds the research: what is asked in that moment is told busy, and asked again)
+test("the research still being written as the result is read: busy, with when to ask again; the same asked again is answered once it is free", opts, async () => {
+  const b = await small();
+  try {
+    const free = acquireLock(path.join(b.root, ".strom", "tree.lock"), { owner: "strom main" });
+    let later: NodeJS.Timeout | undefined;
+    try {
+      const busy = await ask("GET", `${b.url}/handover/return/preview`);
+      assert.deepEqual([busy.status, busy.json.code, busy.json.retry, busy.json.holding], [503, "research.busy", 5, "strom"], JSON.stringify(busy.json));
+      let held = true;
+      later = setTimeout(() => ((held = false), free()), 700);
+      const p = await preview(b);
+      assert.deepEqual([held, p.can, p.n], [false, true, 1], JSON.stringify(p));
+    } finally {
+      clearTimeout(later);
+      free();
+    }
   } finally {
     await done(b);
   }
