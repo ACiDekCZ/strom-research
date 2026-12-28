@@ -6,7 +6,7 @@
 
 import { UsageError } from "./errors.ts";
 import { findHouse, houseRows } from "./houses.ts";
-import type { House, HouseUnknown, Place, Source, Task } from "./model.ts";
+import type { House, HouseReread, HouseUnknown, Place, Source, Task } from "./model.ts";
 import { phrase } from "./phrases.ts";
 import { create, update } from "./records.ts";
 import { actsAsArchive } from "./state.ts";
@@ -60,10 +60,13 @@ export function rereadOut(tree: Tree, h: House, unknown: string, archive = actsA
   const live = archive ? undefined : liveReread(tree, h.id, u.id);
   const offer = !archive && !live && !rereadRefusal(h, u.id);
   const years = offer ? (u.years ?? yearsWritten(contradicted(h, u)?.range?.years)) : undefined;
+  // what was read stays the research's in an archive too, its tasks do not
+  const reads = (u.reads ?? []).map(({ task, ...r }) => ({ ...r, ...(task && !archive ? { task } : {}) }));
   const out = {
     ...(offer ? { offer: true } : {}),
     ...(years ? { years } : {}),
     ...(live ? { task: live.id, state: live.state === "doing" ? "running" : live.state === "waiting" ? "waiting" : live.state === "parked" ? "held" : "queued" } : {}),
+    ...(reads.length ? { reads } : {}),
   };
   return Object.keys(out).length ? out : undefined;
 }
@@ -136,5 +139,66 @@ export function askReread(tree: Tree, houseId: string, unknown: string, years: {
       (id) => `+${id} task "${h.id} ${unknown} read again, ${said.years}": the person's word`,
     );
     return { house: h.id, unknown, task: task.id, made: true };
+  });
+}
+
+/**
+ * What the reading found (strom house reread result, the agent's): written beside the contradiction, which stays as it
+ * is — the years read (of those asked: nothing found holds for them alone), found with its source. One a task: said
+ * again while the task lives, it takes the place of what was said. Refused without a reading alive.
+ */
+export function rereadResult(tree: Tree, houseId: string, unknown: string, r: { found: boolean; text: string; years?: { from: number; to: number }; source?: string; page?: string }): { house: string; task: string; read: HouseReread } {
+  return tree.withTreeLock(() => {
+    const h = tree.get<House>(houseId)!;
+    const task = h.unknown.some((x) => x.id === unknown) ? liveReread(tree, h.id, unknown) : undefined;
+    if (!task) throw new UsageError(`${h.id} ${unknown} is not being read again: only the person asks for it (strom's terminal, the Strom app)`, { code: "house.reread.none", hint: `strom house show ${h.id}` });
+    const asked = task.reread!;
+    const years = r.years ?? { from: asked.from, to: asked.to };
+    if (years.from < asked.from || years.to > asked.to) throw new UsageError(`${task.id} reads ${yearSpan(asked)} alone: --years within them`, { code: "house.body" });
+    const read: HouseReread = { at: new Date().toISOString().slice(0, 10), from: years.from, to: years.to, found: r.found, text: r.text, task: task.id, ...(r.source ? { source: r.source } : {}), ...(r.source && r.page ? { page: r.page } : {}) };
+    update<House>(
+      tree,
+      h.id,
+      "house",
+      (x) => ({ ...x, unknown: x.unknown.map((u) => (u.id === unknown ? { ...u, reads: [...(u.reads ?? []).filter((y) => y.task !== task.id), read] } : u)) }),
+      { op: "house.set", summary: `${h.id} ${unknown} read again ${yearSpan(years)}: ${r.found ? "found" : "nothing found"}` },
+    );
+    return { house: h.id, task: task.id, read };
+  });
+}
+
+/** Whether a reading an agent closes done says yet what it found. */
+export const rereadSaid = (tree: Tree, t: Task): boolean => !!tree.get<House>(rereadHouseOf(t) ?? "")?.unknown.find((u) => u.id === t.reread?.unknown)?.reads?.some((r) => r.task === t.id);
+
+/** What of a house is not known, as a brief says it: a contradiction with what its readings said. */
+export const unknownLine = (u: HouseUnknown): string => `${u.text}${(u.reads ?? []).map((r) => ` [read again ${yearSpan(r)}: ${r.found ? "found" : "nothing found"} — ${r.text}]`).join("")}`;
+
+/** The section of a reading's brief: the contradiction, the source, the years, what was read of it before. */
+export function rereadBrief(tree: Tree, t: Task): string | undefined {
+  const h = tree.get<House>(rereadHouseOf(t) ?? "");
+  const u = h?.unknown.find((x) => x.id === t.reread!.unknown);
+  if (!h || !u) return undefined;
+  const p = h.passed.find((x) => x.id === u.against);
+  const s = p?.source ? tree.get<Source>(p.source) : undefined;
+  const place = tree.get<Place>(h.place);
+  const numbers = h.numbers.filter((n) => !n.notSame).map((n) => `${n.number}${n.from || n.to ? ` (${n.from ?? ""}–${n.to ?? ""})` : ""}`);
+  return [
+    `## Read again, on the person's word: the house ${h.id}, ${place?.names[0]?.name ?? h.place} ${h.house}`,
+    `- the years: ${yearSpan(t.reread!)} — these alone`,
+    `- the source: ${[s ? `${s.id} ${s.title}` : undefined, s?.recordset, p?.url ?? s?.url].filter(Boolean).join(", ") || (p?.what ?? "?")} — this alone`,
+    ...(p ? [`- gone through before (${p.id}, stays as written): ${p.what}`] : []),
+    `- what contradicts it (${u.id}, stays as written): ${unknownLine(u)}${u.source ? ` [${u.source}]` : ""}`,
+    ...(numbers.length ? [`- the house's other numbers: ${numbers.join(", ")}`] : []),
+    `- the end: strom house reread result ${h.id} --item ${u.id} --found yes|no --text "<what the source says>" (yes: --source S… --locator "…"; not all the years read: --years <those read>)`,
+  ].join("\n");
+}
+
+/** An agent at such a reading adds no task (K2.5: nothing further is read by itself). Refused with the way on. */
+export function refuseInReread(tree: Tree, session: { task?: string } | undefined, what: string): void {
+  const task = session?.task ? tree.get<Task>(session.task) : undefined;
+  if (!task || !forReread(task)) return;
+  throw new UsageError(`${what}: not in the reading ${task.id} — it reads one source in the years given, nothing comes after it by itself`, {
+    code: "house.reread.only",
+    hint: `what else seems worth reading: said in the text of strom house reread result ${rereadHouseOf(task)} --item ${task.reread!.unknown} …; the person decides`,
   });
 }

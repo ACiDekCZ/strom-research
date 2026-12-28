@@ -1271,7 +1271,8 @@
 //                          true}: nothing written — {preview: true, alive, estimate: {minutes, usd?, measured}}. In GET
 //                          /houses/<key> an unknown with against has reread {offer: true (it may be read again; none while
 //                          its reading is alive), years?: {from, to} (to begin with), task?, state?:
-//                          queued|running|waiting|held}. 400 house.body (+ reasonCode house.reread.none: no such
+//                          queued|running|waiting|held, reads?: [{at, from, to, found, text, task?, source?, page?}] (what
+//                          was read again, oldest first: the years read; in an archive reads alone, no task)}. 400 house.body (+ reasonCode house.reread.none: no such
 //                          contradiction), 404 house.unknown, 409 house.archive (+ reasonCode), 423, 503, 507, 500 as above
 //   POST <token>/houses/resident  {house, row: h…|r…, person: P…, relation?: sibling|parent|child|partner|relative|none}:
 //                          the person's word that a holder or resident is this person of the tree (feature

@@ -2017,6 +2017,25 @@ export interface HouseUnknown extends HouseItem {
   source?: string;
   /** The years it is about (with `against`, spec 208 K2.4): a reading the person chooses begins with them. Optional. */
   years?: { from: number; to: number };
+  /**
+   * What reading again found (with `against`, spec 208 K2.5), oldest first: beside the contradiction, whose text and
+   * what was gone through stay as written. Nothing found holds for these years alone. Optional.
+   */
+  reads?: HouseReread[];
+}
+
+/** One reading again of what a finding contradicts (strom house reread result): the years read of those asked. */
+export interface HouseReread {
+  at: string;
+  from: number;
+  to: number;
+  found: boolean;
+  text: string;
+  /** The task it was read in (T…). */
+  task?: string;
+  /** What it found, cited. */
+  source?: string;
+  page?: string;
 }
 
 /**

@@ -64,7 +64,7 @@ import { create, listOpt, normId, update } from "../core/records.ts";
 import { isAgent } from "../core/which.ts";
 import { askHousesExtend, askHousesLocate, askHousesRequest, askHousesStory, HOUSE_BULK_MAX, previewHouses, type BulkKind } from "../core/housebulk.ts";
 import { askHouse, askHouseExtend, extendCheck, houseEstimate, askHousePicture, askHousePictureFind, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseAskEstimate, LOCATE_MAX, houseManualPanorama, houseTaskForMaterial, locateHand, townOfFactsName } from "../core/houseauto.ts";
-import { askReread, liveReread, rereadHouse, rereadRefusal, rereadSource, yearSpan, yearsOk, yearsWritten } from "../core/housereread.ts";
+import { askReread, liveReread, rereadHouse, rereadRefusal, rereadResult, rereadSource, yearSpan, yearsOk, yearsWritten } from "../core/housereread.ts";
 import { cutLayer, fetchCut, findCandidates, findPoint, mapChance, type FindReport } from "../core/housefind.ts";
 import { FUNDS_MAX, findFunds, fundsText } from "../core/housefunds.ts";
 import { fetchHousePicture, HOUSE_PICTURE_MAX, pictureInput, putLookImage } from "../core/housepicture.ts";
@@ -173,7 +173,7 @@ function showText(tree: Tree, row: HouseRow, v: Record<string, unknown>): string
     part("ui.house.maps", (h?.maps ?? []).map((m) => `${m.id} ${m.kind}${m.label ? ` ${m.label}` : ""}${m.sheet ? ` (${m.sheet})` : ""}${m.url ? ` ${m.url}` : ""}${m.manual ? ` · ${ui(lang, "ui.house.byhand")}` : ""}`)),
     part("ui.house.passed", (h?.passed ?? []).map((p) => `${p.id} ${p.what}${p.source ? ` ${p.source}` : ""}${p.url ? ` ${p.url}` : ""}${p.found === true ? ` · ${ui(lang, "ui.house.found")}` : p.found === false && !p.range ? ` · ${ui(lang, "ui.house.notfound")}` : ""}${by(p.origin)}`)),
     part("ui.house.manual", (h?.manual ?? []).map((m) => `${m.id} ${m.what}${m.url ? ` ${m.url}` : ""}${m.why ? ` (${m.why})` : ""}${by(m.origin)}`)),
-    part("ui.house.unknown", (h?.unknown ?? []).map((u) => `${u.id} ${u.text}${u.question ? ` (${u.question})` : ""}`)),
+    part("ui.house.unknown", (h?.unknown ?? []).flatMap((u) => [`${u.id} ${u.text}${u.question ? ` (${u.question})` : ""}`, ...(u.reads ?? []).map((r) => `  ${ui(lang, "ui.house.reread.read", { years: yearSpan(r), result: ui(lang, r.found ? "ui.house.found" : "ui.house.notfound"), text: r.text })}${src([r])}`)])),
     part("ui.house.archiveOnly", (h?.archiveOnly ?? []).map((a) => `${a.id} ${[a.archive, a.fond, a.signature].filter(Boolean).join(", ")}${a.what ? ` — ${a.what}` : ""}${a.url ? ` ${a.url}` : ""}`)),
     part("ui.house.materials", ((v.materials as { id: string; title: string; kind: string }[]) ?? []).map((m) => `${m.id} ${m.title}${m.kind === "own-research" ? ` (${ui(lang, "ui.house.ownresearch")})` : ""}`)),
     h && !h.timeline.length && !h.holders.length && !h.residents.length && !h.numbers.length ? ui(lang, "ui.house.empty") : !h ? ui(lang, "ui.house.empty") : undefined,
@@ -963,6 +963,15 @@ function passedText(lang: string, what: string, range: HouseReadRange | undefine
 /** A text of at most `max` characters, never cut inside a character. */
 const shorten = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1).replace(/[\ud800-\udbff]$/u, "")}…`);
 
+/** The years of a contradiction or of its reading (--years): a year or from-to. */
+function yearsOpt(v: unknown): { from: number; to: number } | undefined {
+  const said = opt(v);
+  if (!said) return undefined;
+  const years = /^\s*[0-9]{4}\s*(?:[–-]\s*(?:[0-9]{2}|[0-9]{4})\s*)?$/u.test(said) ? yearsWritten(said) : undefined;
+  if (!years) throw new UsageError("--years: a year or from-to", { code: "house.body", hint: "--years 1793 or --years 1790-1795" });
+  return years;
+}
+
 /**
  * A finding that contradicts what was gone through with nothing found (spec 208 K2.3): written to the house whole — the
  * finding, what was read, that it may have been overlooked. No reading, no task, no question comes of it.
@@ -976,8 +985,7 @@ function addAgainst(ctx: Context, tree: Tree, h: House, opts: Record<string, unk
   if (opt(opts.question) || opts.look === true) throw new UsageError("--against goes without --question and --look: no task and no question comes of it", { code: "house.body" });
   const src = opt(opts.source) ? normId(opt(opts.source)!, "source") : undefined;
   if (src && !tree.get(src)) throw new UsageError(`no source ${src}`, { code: "house.body" });
-  const years = yearsWritten(opt(opts.years));
-  if (opt(opts.years) && (!years || !/^\s*[0-9]{4}\s*(?:[–-]\s*(?:[0-9]{2}|[0-9]{4})\s*)?$/u.test(opt(opts.years)!))) throw new UsageError("--years: a year or from-to", { code: "house.body", hint: "--years 1793 or --years 1790-1795" });
+  const years = yearsOpt(opts.years);
   const said = text(opts.text, "text", 1000);
   const room = 1000 - phrase(tree.lang, "house.against", { text: "", passed: "" }).length;
   // what was read of it stays whole, the source's description is shortened
@@ -1937,6 +1945,43 @@ register({
       text: lines(...tree.written.map((o) => o.summary), inTurn ? undefined : ui(lang, "ui.house.reread.asked", { years: yearSpan(t.reread!) }), `${out.task}: strom run --task ${out.task}`),
       data: { house: out.house, item, task: out.task, made: out.made, asked: true, estimate: per },
     };
+  },
+});
+
+register({
+  path: ["house", "reread", "result"],
+  summary: "What reading a source again found: beside the contradiction, which stays as written",
+  group: "sources",
+  tree: true,
+  writes: true,
+  description: [
+    "The end of a reading the person asked for (its task: strom house reread): whether the source, in the years given,",
+    "says anything of the house after all. Written beside the contradiction (u…); that and what was gone through before",
+    "stay as they are, and only the person settles it. Found: with its source, what it says also written to the house",
+    "(house add event|holder|resident|number). Not all the years read: --years, nothing found holds for them alone.",
+  ].join("\n"),
+  args: [{ name: "house", description: "A…, its key, or its municipality and number", required: true, variadic: true }],
+  options: [
+    { name: "item", type: "string", value: "<u…>", description: "the contradiction read again (required)" },
+    { name: "found", type: "string", value: "yes|no", description: "whether it says anything of the house (required)" },
+    { name: "text", type: "string", value: "<text>", description: "what the source says, or how it was read (required)", max: 1000 },
+    { name: "years", type: "string", value: "<year|from-to>", description: "the years read, where not all those asked", max: 20 },
+    { name: "source", type: "string", value: "<S…>", aliases: ["cite"], description: "the source of what was found (required with --found yes)" },
+    { name: "locator", type: "string", value: "<where>", description: "where in the source: folio, page, entry", max: 200 },
+  ],
+  examples: ['strom house reread result A0001 --item u3 --found yes --text "<what the entry says>" --source S0001 --locator "fol. 12"', 'strom house reread result A0001 --item u3 --found no --years 1790-1800 --text "<read whole, no entry of the house>"'],
+  run(ctx, { args, opts }) {
+    const tree = ctx.tree();
+    noArchive(tree);
+    const h = rereadHouse(tree, args.join(" "));
+    const item = text(opts.item, "item", 12);
+    const found = oneOf(opts.found, ["yes", "no"] as const, "found") === "yes";
+    const said = text(opts.text, "text", 1000);
+    const years = yearsOpt(opts.years);
+    const cited = houseSources(tree, { ...(opt(opts.source) ? { source: opt(opts.source)! } : {}), ...(opt(opts.locator) ? { page: opt(opts.locator)! } : {}) })?.[0];
+    if (found && !cited) throw new UsageError("found: in which source? --source S… (strom source add), --locator where", { code: "house.body" });
+    const out = rereadResult(tree, h.id, item, { found, text: said, ...(years ? { years } : {}), ...(cited?.source ? { source: cited.source } : {}), ...(cited?.page ? { page: cited.page } : {}) });
+    return { text: lines(...tree.written.map((o) => o.summary), found ? "what it says of the house also with strom house add event|holder|resident|number, if not yet" : undefined), data: { house: out.house, item, task: out.task, read: out.read } };
   },
 });
 

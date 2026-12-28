@@ -2720,6 +2720,7 @@
   "ui.house.family.check.asked": "Sprawdzenie hipotezy ({name}) będzie pierwsze, przy najbliższej sesji badań.",
   "ui.house.reread.ask": "Przeczytać ponownie {source}: tylko lata {years} (jedna sesja agenta)?",
   "ui.house.reread.asked": "Czytanie lat {years} będzie pierwsze, przy najbliższej sesji badań.",
+  "ui.house.reread.read": "przeczytano ponownie {years}, {result}: {text}",
   "ui.house.family.find.ask": "Szukać rodziny z drzewa wśród ludzi z historii domów (domów: {count}) i ją sprawdzić?",
   "ui.house.panorama.ask": "Założyć ręczne zadania ze zrzutem panoramy ulicy przy domach (liczba: {count})?",
   "ui.history.past.redo": "Wydarzenia regionu {region} będą wyszukiwane ponownie (znalezione zostają).",

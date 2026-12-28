@@ -2720,6 +2720,7 @@
   "ui.house.family.check.asked": "Ověření hypotézy ({name}) přijde na řadu první, při nejbližším sezení výzkumu.",
   "ui.house.reread.ask": "Přečíst znovu {source}: jen roky {years} (jedno sezení agenta)?",
   "ui.house.reread.asked": "Čtení let {years} přijde na řadu první, při nejbližším sezení výzkumu.",
+  "ui.house.reread.read": "přečteno znovu {years}, {result}: {text}",
   "ui.house.family.find.ask": "Hledat rodinu ze stromu mezi lidmi z historie domů (domů: {count}) a nechat ji ověřit?",
   "ui.house.panorama.ask": "Založit ruční úkoly se snímkem pouličního panoramatu u domů (počet: {count})?",
   "ui.history.past.redo": "Události regionu {region} se budou hledat znovu (nalezené zůstávají).",

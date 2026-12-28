@@ -50,7 +50,7 @@ import { questionHosts } from "./terms.ts";
 import { now, type Tree } from "./tree.ts";
 import { unreadClaimLine, unreadWebClaims } from "./houseunread.ts";
 import { houseLocated } from "./housefind.ts";
-import { forReread, REREAD_MINUTES } from "./housereread.ts";
+import { forReread, REREAD_MINUTES, unknownLine } from "./housereread.ts";
 import { FAMILY_CHECK_MINUTES, familyCheckTask, forFamilyCheck, writeFamilyFinds } from "./housefamily.ts";
 import { linkSure } from "./housepeople.ts";
 import { extendWay, historyDoneOf, houseWindowOf, liveHistoryOf, recordWindows, type ExtendDir } from "./housewindow.ts";
@@ -1220,7 +1220,7 @@ export function houseBrief(tree: Tree, t: Task): string | undefined {
     const h = row.record ? tree.get<House>(row.record.id) : undefined;
     if (h?.passed.length) out.push(`  gone through already (never again): ${passedLine(h.passed)}`);
     if (h?.manual.length) out.push(`  by hand only (the person's, never opened): ${h.manual.map((x) => `${x.what}${x.url ? ` <${x.url}>` : ""}`).join("; ")}`);
-    if (h?.unknown.length) out.push(`  not known: ${h.unknown.map((x) => x.text).join("; ")}`);
+    if (h?.unknown.length) out.push(`  not known: ${h.unknown.map(unknownLine).join("; ")}`);
     if (work === "house") out.push(...unreadLines(tree, [h]));
     // where it stands, before anything else of it (spec 145 T17): a task of its own, or a house's research's first step
     if (t.lookLocate && h) out.push(...locateLines(tree, h, false));
@@ -1357,7 +1357,7 @@ function houseStoryBrief(tree: Tree, id: string): string | undefined {
     }
   }
   if (h.look) out.push(`its look: ${h.look.text} [${h.look.certainty}]`);
-  if (h.unknown.length) out.push(`not known: ${h.unknown.map((x) => x.text).join("; ")}`);
+  if (h.unknown.length) out.push(`not known: ${h.unknown.map(unknownLine).join("; ")}`);
   if (h.story) out.push(`its story so far (${h.story.draft ? "a new version waits for the user" : h.story.status}): strom story show ${h.id} — each fact and source of it stays, or goes with --drop`);
   out.push(`### The municipality ${h.place} ${place ? placeName(place) : ""}`, ...townLines(townRecord(tree, h.place)));
   return out.join("\n");

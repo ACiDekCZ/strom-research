@@ -309,6 +309,25 @@ family's time links them), `refuted`: a record says they are not related —
 the person decides it (strom proposes to abandon it). The certainty is the
 hypothesis's after the check; the sources are the records read.
 <!-- end -->
+<!-- for house-reread -->
+# Method: a source of a house read again
+
+The person chose to have a source read again where nothing was found and a
+finding elsewhere says otherwise (the brief's section says which). Read that
+source alone, in the years given alone, once — every entry of them with the
+house's numbers or its people in mind; nothing outside them, however near.
+
+- What it says of the house goes to the house with its source, as anything
+  found (`strom house add event|holder|resident|number`).
+- What was gone through before and the contradiction stay as written: the
+  result goes beside them, and only the person settles it.
+- Not all the years read: `--years` says which; nothing found holds for them
+  alone. No new task and no question, whatever the core says: what else seems
+  worth reading goes into the text, the person decides.
+
+    house reread result A0001 --item u3 --found yes --text "<what the entry says>" --source S0001 --locator "fol. 12"
+    house reread result A0001 --item u3 --found no --years 1790-1800 --text "<read whole, no entry of the house>"
+<!-- end -->
 <!-- for house-takeover -->
 # Method: taking over the research of a house
 

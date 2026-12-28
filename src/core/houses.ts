@@ -1095,7 +1095,7 @@ export function houseView(tree: Tree, row: HouseRow, opts: PictureKinds = {}): R
     ...(h?.maps.length ? { maps: h.maps } : {}),
     passed: h?.passed ?? [],
     manual: h?.manual ?? [],
-    unknown: (h?.unknown ?? []).map(({ years: _years, ...u }) => {
+    unknown: (h?.unknown ?? []).map(({ years: _years, reads: _reads, ...u }) => {
       const reread = rereadOut(tree, h!, u.id);
       return { ...u, question: u.question ?? null, ...(reread ? { reread } : {}) };
     }),

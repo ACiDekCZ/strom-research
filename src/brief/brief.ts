@@ -34,6 +34,7 @@ import { houseRows, houseWork } from "../core/houses.ts";
 import { appHouseKey } from "../core/streets.ts";
 import { houseBrief } from "../core/houseauto.ts";
 import { familyBrief, forFamilyCheck } from "../core/housefamily.ts";
+import { forReread, rereadBrief } from "../core/housereread.ts";
 import { houseStoryOf } from "../core/housestory.ts";
 import { recentSessions } from "../core/session.ts";
 import { briefClock } from "../core/clock.ts";
@@ -1852,6 +1853,9 @@ export function buildBrief(
   // the check of a house's family (spec 145 T34): its part of house.md, the house's hypotheses in its section
   const familyCheck = !!task && forFamilyCheck(task);
   if (familyCheck) conditions.push("house-family");
+  // a contradiction of a house read again on the person's word (spec 208): likewise
+  const reread = !!task && forReread(task);
+  if (reread) conditions.push("house-reread");
   // a house's research or a municipality's skeleton (spec 030 part 2): the people of the tree in it, the skeleton, what
   // was gone through and what is only by hand — given, never looked up again
   const houseText = task && ((houseKind && houseKind !== "takeover") || houseStory) ? houseBrief(tree, task) : undefined;
@@ -1870,6 +1874,8 @@ export function buildBrief(
   if (houseText) sections.push({ name: "house", first: true, pointer: "strom house show", text: houseText });
   const familyText = familyCheck ? familyBrief(tree, task!) : undefined;
   if (familyText) sections.push({ name: "house", first: true, pointer: "strom house show", text: familyText });
+  const rereadText = reread ? rereadBrief(tree, task!) : undefined;
+  if (rereadText) sections.push({ name: "house", first: true, pointer: "strom house show", text: rereadText });
 
   // 8'. the experiment of history on: a session that reads records may write a local event they tell of
   // (the local history: experiments.placeHistory, K1.3), of the kinds looked for (history.kinds) — none: no section
@@ -1956,7 +1962,7 @@ export function buildBrief(
   // and the connectors of the task's places, so that fetching needs no lookup
   // (the others installed only where none serves them, or the task is to find where the records are)
   const connectors = placeConnectors(tree, sets, taskPlaces, placeKeys, ready, installed, listConnectors(opts.shared), opts.shared);
-  const sheet = commandSheet(familyCheck ? "house-family" : kind, { connectors: task?.level === "locate" || !connectors.some((c) => c.serves) ? connectors : connectors.filter((c) => c.serves), ...(sandbox || noCli ? { without: ["read"] } : {}), ...(agentDecides ? { decides: true } : {}) });
+  const sheet = commandSheet(familyCheck ? "house-family" : reread ? "house-reread" : kind, { connectors: task?.level === "locate" || !connectors.some((c) => c.serves) ? connectors : connectors.filter((c) => c.serves), ...(sandbox || noCli ? { without: ["read"] } : {}), ...(agentDecides ? { decides: true } : {}) });
   if (sheet) sections.push({ name: "commands", first: true, pointer: "strom help <command>", text: sheet });
 
   // 8c. the browser, for a session that has it (its sites): how to use it, and gently

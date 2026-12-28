@@ -88,6 +88,7 @@ import { houseHidden } from "../core/houses.ts";
 import { answersCame, isTheHanded } from "../core/smalltree.ts";
 import { houseDoneLacks, houseTaskDone } from "../core/houseauto.ts";
 import { familyCheckLacks, forFamilyCheck } from "../core/housefamily.ts";
+import { forReread, refuseInReread, rereadHouseOf, rereadSaid } from "../core/housereread.ts";
 import { closeCoverage, coverageLine } from "../core/coverage.ts";
 import { loadSaves, storeSaves } from "../core/browser.ts";
 import { RETRY_KEPT, RETRY_MAX, retryOf, type RetryCache } from "../core/retry.ts";
@@ -519,6 +520,12 @@ export function finishTask(tree: Tree, ref: string, text: string, produced: stri
     throw new UsageError(`${before!.id} is not done yet — a hypothesis of the house has no result:\n${family.map((l) => `  - ${l}`).join("\n")}`, {
       code: "house.family.result",
       hint: `strom brief ${before!.id}; then close it again`,
+    });
+  // a contradiction of a house read again (spec 208): what it found, or that nothing was
+  if (before && before.state !== "done" && forReread(before) && !rereadSaid(tree, before))
+    throw new UsageError(`${before.id} is not done yet — what the reading found is not written`, {
+      code: "house.reread.result",
+      hint: `strom house reread result ${rereadHouseOf(before)} --item ${before.reread!.unknown} --found yes|no --text "<what the source says>"; then close it again`,
     });
   const lacks = before && before.state !== "done" ? houseDoneLacks(tree, before) : [];
   if (lacks.length)
@@ -1046,6 +1053,7 @@ register(
       const tree = ctx.tree();
       if (opts.instruction === true || listOpt(opts.material).length) return addInstructionTask(ctx, tree, args[0]!, listOpt(opts.material), opts);
       refuseInHistorySession(tree, currentSession(tree, ctx.env, ctx.refs), "strom task add");
+      if (isAgent(ctx.env)) refuseInReread(tree, currentSession(tree, ctx.env, ctx.refs), "strom task add");
       const census = censusOrigin(ctx, tree, opts.census);
       const missing = [!opts.level && "--level", !listOpt(opts.where).length && "--where", !opts.why && "--why", !opts["done-when"] && "--done-when"].filter(Boolean);
       if (missing.length)

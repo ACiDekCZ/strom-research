@@ -7,6 +7,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import http from "node:http";
 import { World, hasGit } from "../helpers.ts";
 import { fixedClock } from "../fixed-clock.ts";
@@ -184,6 +185,92 @@ test("a contradiction read again from the app: POST /houses/reread, its preview,
     } finally {
       await w.run(["live", "stop"]);
     }
+  } finally {
+    w.cleanup();
+    clock.stop();
+  }
+});
+
+test("the reading itself: its brief the source and the years alone, closed only with what it found, the contradiction and what was gone through as written, nothing after it by itself", opts, async () => {
+  const clock = fixedClock();
+  const w = new World();
+  Object.assign(w.env, clock.env);
+  try {
+    const id = await contradiction(w);
+    const said = (r: { out: string; err: string }) => (r.out + r.err).normalize("NFC");
+    const house = () => open(w).get<House>(id)!;
+    const raw = () => house().unknown.find((u) => u.id === "u1")!;
+    const result = (...more: string[]) => ["house", "reread", "result", id, "--item", "u1", ...more];
+    const asWritten = () => ({ passed: house().passed, unknown: house().unknown.map(({ reads: _r, ...u }) => u) });
+    const before = asWritten();
+    const people = open(w).list("person").length;
+
+    // without a reading asked for, no result: the agent never begins one
+    assert.match(said(await w.run([...result("--found", "no", "--text", "nic"), "--json"], AGENT)), /house\.reread\.none/u);
+    const task = (await w.ok(["house", "reread", id, "--item", "u1", "--from", "1790", "--to", "1810", "--yes", "--json"])).json.task as string;
+    const all = tasksOf(w).length;
+
+    const brief = (await w.ok(["brief", task], AGENT)).out.normalize("NFC");
+    assert.match(brief, /Read again, on the person's word: the house A0001, Lhota 9/u);
+    assert.match(brief, /the years: 1790–1810 — these alone/u);
+    assert.match(brief, /the source: S0001 Křty farnosti Lhota — this alone/u);
+    assert.match(brief, /Žofii Lhotákovou/u);
+    assert.match(brief, /strom house reread result A0001 --item u1/u);
+    assert.match(brief, /# Method: a source of a house read again/u);
+    // its command sheet offers no new task, and its method takes the core's back
+    assert.doesNotMatch(brief, /^\s*strom task add/mu);
+    assert.match(brief, /No new task and no question/u);
+    if (process.env.SHOW_BRIEF) fs.writeFileSync(process.env.SHOW_BRIEF, brief);
+
+    await w.ok(["session", "start", task], AGENT);
+    assert.equal(unknownOf(w, id).reread.state, "running");
+    // asked again while it runs: the same one
+    const again = (await w.ok(["house", "reread", id, "--item", "u1", "--from", "1790", "--to", "1810", "--yes", "--json"])).json;
+    assert.deepEqual([again.made, again.task, readings(w).length], [false, task, 1]);
+    // no task of its own from it, not closed without a result
+    assert.match(said(await w.run(["task", "add", "další roky", "--about", "P0001", "--json"], AGENT)), /house\.reread\.only/u);
+    assert.match(said(await w.run(["session", "close", "--done", "přečteno", "--next", "dál"], AGENT)), /what the reading found is not written/u);
+    assert.equal(open(w).get<Task>(task)!.state === "done", false);
+    // a result said wrongly
+    for (const bad of [["--found", "yes", "--text", "x"], ["--found", "no"], ["--text", "x"], ["--found", "no", "--text", "x", "--years", "1780-1800"], ["--found", "no", "--text", "x", "--years", "kdysi"]]) assert.notEqual((await w.run(result(...bad), AGENT)).code, 0, bad.join(" "));
+    assert.equal(raw().reads, undefined);
+
+    // only a part read, nothing found; then found after all: one result a task
+    await w.ok(result("--found", "no", "--years", "1790-1800", "--text", "přečteno celé, dům nikde"), AGENT);
+    assert.deepEqual(raw().reads!.map((r) => [r.from, r.to, r.found, r.task]), [[1790, 1800, false, task]]);
+    await w.ok(result("--found", "yes", "--text", "Křest Матвея, dům čp. 9, otec Čeněk Lhoták".normalize("NFD"), "--source", "S0001", "--locator", "fol. 12"), AGENT);
+    const reads = raw().reads!;
+    assert.deepEqual(reads.map((r) => [r.from, r.to, r.found, r.text, r.task, r.source, r.page]), [[1790, 1810, true, "Křest Матвея, dům čp. 9, otec Čeněk Lhoták".normalize("NFC"), task, "S0001", "fol. 12"]]);
+    assert.deepEqual(validateRecord(house()), []);
+    // what the source says of the house goes to the house: no task comes of that either
+    await w.ok(["house", "add", "resident", id, "--name", "Čeněk Lhoták", "--role", "farmer", "--since", "1801", "--source", "S0001"], AGENT);
+    await w.ok(["session", "close", "--done", "přečteno", "--next", "dál"], AGENT);
+    assert.equal(open(w).get<Task>(task)!.state, "done");
+
+    // the contradiction and what was gone through as they were; nothing after it by itself
+    assert.deepEqual(asWritten().passed, before.passed);
+    assert.deepEqual(asWritten().unknown, before.unknown);
+    await w.ok(["plan"]);
+    assert.deepEqual([tasksOf(w).length, open(w).list("person").length, tasksOf(w).filter((t) => t.state === "open" || t.state === "doing").map((t) => t.id)], [all, people, []]);
+    // offered anew, with what was read; the raw fields only there
+    const u = unknownOf(w, id);
+    assert.deepEqual([u.reread.offer, u.reread.task, u.reread.state, u.reread.reads.length, u.reread.reads[0].task, u.reads], [true, undefined, undefined, 1, task, undefined]);
+    assert.match((await w.ok(["house", "show", id])).out.normalize("NFC"), /přečteno znovu 1790–1810, nalezeno: Křest Матвея/u);
+
+    // read a second time on the person's word: a second result beside the first; no result to a task that ended
+    assert.match(said(await w.run([...result("--found", "no", "--text", "nic"), "--json"], AGENT)), /house\.reread\.none/u);
+    const second = (await w.ok(["house", "reread", id, "--item", "u1", "--from", "1811", "--to", "1812", "--yes", "--json"])).json;
+    assert.equal(second.made, true);
+    assert.match((await w.ok(["brief", second.task], AGENT)).out, /read again 1790–1810: found/u);
+    await w.ok(["session", "start", second.task], AGENT);
+    await w.ok(result("--found", "no", "--text", "nic"), AGENT);
+    await w.ok(["session", "close", "--done", "přečteno", "--next", "dál"], AGENT);
+    assert.deepEqual(raw().reads!.map((r) => [r.task, r.found]), [[task, true], [second.task, false]]);
+
+    // an archive: what was read stays, its tasks and the offer do not
+    await w.ok(["mode", "archive"], { tty: true });
+    const old = unknownOf(w, id).reread;
+    assert.deepEqual([Object.keys(old), old.reads.map((r: Record<string, unknown>) => "task" in r)], [["reads"], [false, false]]);
   } finally {
     w.cleanup();
     clock.stop();

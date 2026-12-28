@@ -58,6 +58,8 @@ const TASK_SUBJECT: RecordType[] = [...ANY_SUBJECT, "conflict", "hypothesis"];
 /** A claim's sources in a house: a source of the research with its page, or an address. */
 const HOUSE_SOURCES: Spec = { t: "array", of: { source: R("source"), page: S({ max: 200 }), url: S({ max: 2000 }) } };
 /** What every item of a house has: its short ID, who wrote it, when. */
+/** One reading again of what a finding contradicts (HouseUnknown.reads). */
+const HOUSE_REREAD = { at: S({ req: true, max: 40 }), from: { t: "number", req: true, min: 1, max: 9999, int: true }, to: { t: "number", req: true, min: 1, max: 9999, int: true }, found: { t: "any", req: true }, text: S({ req: true, max: 1000 }), task: R("task"), source: R("source"), page: S({ max: 200 }) } as const;
 const HOUSE_ITEM = { id: S({ req: true, max: 12 }), origin: S({ req: true, enum: HOUSE_ORIGINS }), at: S({ max: 40 }) };
 /** A date of a house as the record gives it: a year, a year and a month, a day ("1781", "1868-05"). */
 const HOUSE_DATE = S({ max: 40 });
@@ -107,7 +109,7 @@ export const SCHEMAS: Partial<Record<RecordType, Record<string, Spec>>> = {
     maps: { t: "array", req: true, of: { ...HOUSE_ITEM, kind: S({ req: true, enum: HOUSE_MAP_KINDS }), url: S({ max: 2000 }), manual: { t: "any" }, sheet: S({ max: 200 }), label: S({ max: 300 }) } },
     passed: { t: "array", req: true, of: { ...HOUSE_ITEM, what: S({ req: true, max: 1000 }), source: R("source"), url: S({ max: 2000 }), found: { t: "any" }, checklist: { t: "any" }, range: { t: "object", of: { extent: S({ req: true, enum: HOUSE_READ_EXTENTS }), years: S({ max: 100 }), pages: S({ max: 200 }) } } } },
     manual: { t: "array", req: true, of: { ...HOUSE_ITEM, what: S({ req: true, max: 1000 }), url: S({ max: 2000 }), why: S({ max: 500 }) } },
-    unknown: { t: "array", req: true, of: { ...HOUSE_ITEM, text: S({ req: true, max: 1000 }), question: R("task"), about: S({ enum: ["look"] }), against: S({ max: 12 }), source: R("source"), years: { t: "object", of: { from: { t: "number", req: true, min: 1, max: 9999, int: true }, to: { t: "number", req: true, min: 1, max: 9999, int: true } } } } },
+    unknown: { t: "array", req: true, of: { ...HOUSE_ITEM, text: S({ req: true, max: 1000 }), question: R("task"), about: S({ enum: ["look"] }), against: S({ max: 12 }), source: R("source"), years: { t: "object", of: { from: { t: "number", req: true, min: 1, max: 9999, int: true }, to: { t: "number", req: true, min: 1, max: 9999, int: true } } }, reads: { t: "array", of: HOUSE_REREAD } } },
     lookCheck: { t: "object", of: { next: S({ req: true, enum: HOUSE_LOOK_NEXT }), text: S({ req: true, max: 1000 }), task: R("task"), at: S({ req: true, max: 40 }), origin: S({ req: true, enum: HOUSE_ORIGINS }) } },
     pictureSearch: { t: "object", of: { at: S({ req: true, max: 40 }), found: { t: "any" }, text: S({ max: 1000 }), task: R("task") } },
     window: { t: "object", of: { from: { t: "number", req: true, min: 0, max: 9999, int: true }, to: { t: "number", req: true, min: 0, max: 9999, int: true }, past: S({ enum: ["none"] }), future: S({ enum: ["none"] }), at: S({ req: true, max: 40 }), task: R("task") } },
