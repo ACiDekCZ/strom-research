@@ -18,7 +18,7 @@
 
 import { AGENT_MODE_ENV } from "../core/chromehook.ts";
 import { randomUUID } from "node:crypto";
-import { appendLog, commandLine, deniedCall, feedStdin, looksLikeLimit, looksLikeModelRejected, mergeLimits, refusedByStrom, OWN_GROUP, usageNumber, spawnAgent, stopTree, tellUsage, type AgentLimit, type RunOptions, type RunResult, type Runner, type UsageSample } from "./runner.ts";
+import { appendLog, commandLine, deniedCall, endsWithStrom, feedStdin, looksLikeLimit, looksLikeModelRejected, mergeLimits, refusedByStrom, OWN_GROUP, usageNumber, spawnAgent, stopTree, tellUsage, type AgentLimit, type RunOptions, type RunResult, type Runner, type UsageSample } from "./runner.ts";
 import { effortArgs } from "../agents/effort.ts";
 import type { SessionMetrics } from "../core/model.ts";
 import { addResponses, type Responses } from "./jsonl.ts";
@@ -247,6 +247,7 @@ function attempt(opts: RunOptions, args: string[], input: string, timeoutMs: num
       windowsHide: !opts.interactive,
       detached: !opts.interactive && OWN_GROUP,
     });
+    if (opts.reader && !opts.interactive) endsWithStrom(child);
     // The brief goes in on stdin: no limit on its length on any platform.
     if (!opts.interactive) feedStdin(child, input);
     let timedOut = false;
@@ -258,6 +259,8 @@ function attempt(opts: RunOptions, args: string[], input: string, timeoutMs: num
       : undefined;
     const abort = () => stopTree(child);
     opts.signal?.addEventListener("abort", abort, { once: true });
+    // (stopped before it started: the event is over)
+    if (opts.signal?.aborted) abort();
     const a: Attempt = { code: null, timedOut: false, metrics: {}, reported: false, responses: { n: 0 }, text: "", stderr: "", isError: false, denied: [], refused: [] };
     // A retry of its service (api_retry): a line must follow within opts.stalled.ms and the delay it said, or it is
     // stopped as stalled (found live: a reader's api_retry, then nothing for 14.5 minutes, to its time limit). Any line

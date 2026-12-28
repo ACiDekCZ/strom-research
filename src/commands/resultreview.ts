@@ -280,6 +280,13 @@ export async function runReview(ctx: Context, tree: Tree, o: ReviewAsk): Promise
   let timer: NodeJS.Timeout | undefined;
   const calledOff = new AbortController();
   const stopNow = (): void => calledOff.abort();
+  // Ctrl-C stops the look and the command goes on (the person decides by what was proposed); asked to end, or its
+  // terminal closed, it ends once the agent did
+  let ending: number | undefined;
+  const signals: Partial<Record<NodeJS.Signals, () => void>> = {
+    SIGINT: stopNow,
+    ...(process.platform === "win32" ? {} : { SIGTERM: () => ((ending = 143), stopNow()), SIGHUP: () => ((ending = 129), stopNow()) }),
+  };
   try {
     forgetStop(tree.root, o.sha);
     fs.rmSync(dir, { recursive: true, force: true });
@@ -329,7 +336,7 @@ export async function runReview(ctx: Context, tree: Tree, o: ReviewAsk): Promise
     if (r0.model) kept.model = r0.model;
     keepReview(tree, kept);
     o.begin?.(kept);
-    process.once("SIGINT", stopNow);
+    for (const [s, f] of Object.entries(signals)) process.once(s, f);
 
     try {
       const scans = new Scans(tree, o.shared, o, dir, { max: r0.viewMax, min: r0.viewMin, liftMax: r0.viewLift });
@@ -409,9 +416,10 @@ export async function runReview(ctx: Context, tree: Tree, o: ReviewAsk): Promise
     }
   } finally {
     clearInterval(timer);
-    process.off("SIGINT", stopNow);
+    for (const [s, f] of Object.entries(signals)) process.off(s, f);
     forgetStop(tree.root, o.sha);
     fs.rmSync(dir, { recursive: true, force: true });
     release();
+    if (ending !== undefined) process.exit(ending);
   }
 }

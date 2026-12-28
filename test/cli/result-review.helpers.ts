@@ -5,16 +5,18 @@ import type { TestContext } from "node:test";
 import fs from "node:fs";
 import path from "node:path";
 import type { Person } from "../../src/core/model.ts";
+import { processAlive } from "../../src/core/lock.ts";
 import { reviewOf, type ReviewSaid } from "../../src/core/resultreview.ts";
 import { two, type Two } from "./task-two.helpers.ts";
 
 const images = path.join(import.meta.dirname, "..", "fixtures", "images");
 const tty = { tty: true };
 
-/** Reads the items of its prompt, answers each by the first rule whose words are in it; `hangs`: writes the first and waits. */
+/** Reads the items of its prompt, answers each by the first rule whose words are in it; `hangs`: writes the first and waits (`deaf`: whoever asks it to end). */
 const AGENT = `import fs from "node:fs";
 const name = process.argv[2], args = process.argv.slice(3);
 if (args.includes("--version") || args[0] === "auth" || args[0] === "login") { console.log("9.9.9"); process.exit(0); }
+fs.appendFileSync(process.env.FAKE_LOG + ".pids", process.pid + "\\n");
 let stdin = "";
 try { stdin = fs.readFileSync(0, "utf8"); } catch {}
 const p = stdin + "\\n" + args.join("\\n");
@@ -25,7 +27,10 @@ fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify({ name, args, prompt: p, 
 const block = (x) => "## " + x.item + "\\n" + (rules.find((r) => JSON.stringify(x).includes(r.has))?.says ?? { change: "choice: take", same: "choice: later", conflict: "choice: later", new: "choice: take" }[x.kind] + "\\nreason: souhlasí");
 const print = (o) => console.log(JSON.stringify(o));
 const report = /^YOUR REPORT: (.+)$/m.exec(p)?.[1];
-if (mode === "hangs") {
+if (mode === "hangs" || mode === "deaf") {
+  // deaf: asked to end it does not; either ends by itself in the end, whatever became of the test
+  if (mode === "deaf") process.on("SIGTERM", () => {});
+  setTimeout(() => process.exit(1), 600_000);
   fs.writeFileSync(report, block(items[0]) + "\\n\\n## ");
   setInterval(() => {}, 1000);
 } else {
@@ -56,6 +61,8 @@ export interface Judged extends Two {
   go(): void;
   reviewPid(sha: string): number;
   started(): Asked[];
+  /** The agents started here that still run, by their process. */
+  running(): number[];
   review(...more: string[]): Promise<ReviewSaid & { exit: number; err: string }>;
   /** The event of a person here; its number there. */
   event(id: string, kind: string): { id: string; date?: string; value?: string };
@@ -67,6 +74,9 @@ export interface Judged extends Two {
  * with a scan, one without. `agents`: which there are on this computer; `ids`: the tasks handed over as one; `own`: to the person's own computer.
  */
 export async function judged(t: TestContext, agents: string[] = ["claude"], ids?: string[], own = false): Promise<Judged> {
+  // (before the folder with their list goes)
+  let running = (): number[] => [];
+  t.after(() => running().forEach((pid) => process.kill(pid, "SIGKILL")));
   const x = await two(t, own, undefined, ids);
   const { w, there } = x;
   const o = { cwd: x.small };
@@ -78,6 +88,7 @@ export async function judged(t: TestContext, agents: string[] = ["claude"], ids?
   fs.writeFileSync(script, AGENT);
   for (const n of agents) fs.writeFileSync(path.join(w.dir, "agents", n), `#!/bin/sh\nexec "${process.execPath}" "${script}" ${n} "$@"\n`, { mode: 0o755 });
   const log = path.join(w.dir, "judged.jsonl");
+  running = () => (fs.existsSync(`${log}.pids`) ? fs.readFileSync(`${log}.pids`, "utf8").trim().split("\n").map(Number).filter(processAlive) : []);
   Object.assign(w.env, { FAKE_LOG: log, FAKE_JUDGE: path.join(w.dir, "judge.json"), CODEX_HOME: path.join(w.dir, "codex home"), ...(agents[0] === "codex" ? { STROM_AGENT: "codex" } : {}) });
   const judge = (mode = "reads", rules: Rule[] = []) => fs.writeFileSync(w.env.FAKE_JUDGE!, JSON.stringify({ mode, rules }));
   judge();
@@ -119,5 +130,5 @@ export async function judged(t: TestContext, agents: string[] = ["claude"], ids?
   };
   const go = () => fs.writeFileSync(`${w.env.FAKE_JUDGE!}.go`, "");
   const reviewPid = (sha: string) => reviewOf(x.tree(), sha)!.pid;
-  return { ...x, go, reviewPid, file, again, judge, started, review, event, theirs };
+  return { ...x, go, reviewPid, file, again, judge, started, running, review, event, theirs };
 }
