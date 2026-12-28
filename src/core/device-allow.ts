@@ -131,8 +131,8 @@ function readAllowed(what: string, sub: string | undefined, act: string | undefi
       // the tree check's reports, one of them, the built-in part (spec 091: read only)
       return n <= 2;
     case "review":
-      // the tasks to look at again after a change of the tree (spec 194 V2: read only)
-      return n === 1;
+      // the tasks to look at again after a change of the tree (spec 194 V2: read only), all the agent decided of them
+      return n === 1 || (n === 2 && sub === "decided");
     case "tasks":
       // the tasks of the person's instruction, one, what it changed, what undoing it would do (spec 173: read only);
       // the person's answer whole, to edit it (waiting.answer.whole, 1219)

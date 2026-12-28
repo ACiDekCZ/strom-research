@@ -18,7 +18,8 @@ import type { Tree } from "../core/tree.ts";
 import {
   agentDecides,
   agentReview,
-  decidedByAgent,
+  allDecidedByAgent,
+  DECIDED_MAX,
   decidedItem,
   decidedStatus,
   decideReview,
@@ -108,17 +109,19 @@ const langOf = (ctx: Context, tree: Tree): string | undefined => (ctx.io.tty && 
 const DECIDED_SAID = 20;
 
 const decidedData = (tree: Tree) => {
-  const tasks = decidedByAgent(tree);
-  return { decided: { ...decidedStatus(tree, tasks), items: tasks.map((t) => decidedItem(tree, t, taskKind(t))) } };
+  const all = allDecidedByAgent(tree);
+  const tasks = all.slice(0, DECIDED_MAX);
+  return { decided: { ...decidedStatus(tree, all), ...(all.length > tasks.length ? { truncated: true } : {}), items: tasks.map((t) => decidedItem(tree, t, taskKind(t))) } };
 };
 
 /** What the agent decided, each with its reason and its undo (spec 194 K6.6) — none waits for the person. */
 function decidedLines(tree: Tree, lang: string | undefined): string[] {
-  const tasks = decidedByAgent(tree);
+  const all = allDecidedByAgent(tree);
+  const tasks = all.slice(0, DECIDED_MAX);
   if (!tasks.length) return [];
   return [
     "",
-    lang ? ui(lang, "ui.taskreview.decided.head", { n: tasks.length }) : `decided by the agent (${tasks.length}) — nothing waits for the person here:`,
+    lang ? ui(lang, "ui.taskreview.decided.head", { n: all.length }) : `decided by the agent (${all.length}) — nothing waits for the person here:`,
     ...tasks.slice(0, DECIDED_SAID).flatMap((t) => {
       const d = decidedItem(tree, t);
       return [
