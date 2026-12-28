@@ -1453,7 +1453,10 @@
 //   GET <token>/archives  the archives and the way the agent's images go there (spec 206 K1.1, core/archivesview.ts): {rev,
 //                          common, commonAffected, items [{key, name, hosts, route: direct|slow|browser|ask|manual|signed|
 //                          none, by: strom|person, decided?, allowed, archiveAllows, defaultRoute, browser, agent?, reason,
-//                          used, waiting {n, first?}, refused?, signed?, paused?, lapsed?}]}, made with /status (a bridge just
+//                          used, waiting {n, first?}, refused?, signed?, paused?, lapsed?,
+//                          kept? {host, level, normally, unknown?, by?: strom|agent|person, at?, connector?, holds [{by: tree|
+//                          connector|host|other, …}], back?: the person may take it back, by the link archive with this host},
+//                          unfinished? {connector, title}: its downloader is not written yet}]}, made with /status (a bridge just
 //                          started waits for its first one); signable: true said to the person's own browser on this
 //                          computer alone. /status archives {total, used, common, commonAffected, rev}: the same rev; not in
 //                          an archive, the demo nor a research waiting for its agent, which have no feature archives.app

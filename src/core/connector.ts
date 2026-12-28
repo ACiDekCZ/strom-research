@@ -65,6 +65,23 @@ export function byHandOnly(c: Pick<Connector, "manifest">): boolean {
   return c.manifest.policy.automation === "manual" || c.manifest.policy.automation === "forbidden";
 }
 
+/** The template's download as `strom connector new` writes it: its TODO with the made-up address right under it. */
+const TEMPLATE_FETCH = /\/\/ TODO: the URL of image n of book req\.book[^\n]*\r?\n[ \t]*const url = `[^`\n]*\/\$\{encodeURIComponent\(req\.book\)\}\/\$\{n\}`;/u;
+
+/**
+ * A connector started and never written: its download is still the template's (strom connector new), so nothing can be
+ * downloaded with it, whatever its connector.json says it can. Only the template's own words tell it — a connector
+ * written another way, in another language or one that cannot be read is never said to be unfinished.
+ */
+export function unwritten(c: Pick<Connector, "dir" | "manifest">): boolean {
+  if (!c.manifest.run.includes("connector.ts")) return false;
+  try {
+    return TEMPLATE_FETCH.test(fs.readFileSync(path.join(c.dir, "connector.ts"), "utf8"));
+  } catch {
+    return false;
+  }
+}
+
 /** Hosts of this computer: a test's archive (STROM_TEST_HOSTS=1), never an archive's. */
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
 

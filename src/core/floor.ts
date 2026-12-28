@@ -6,12 +6,17 @@
 // Never milder than the archive's terms: the answer is strom's list's level, the person's word alone (exit 4 for an
 // agent), and only where nothing else here still holds the stricter level (else lowering the floor would change nothing,
 // and strom run and the Chrome hook would disagree).
+//
+// An archive the list does not know, or says nothing sure of ("unknown"), is said too (B096): its terms unknown strom
+// goes there as to a restricted one, so a floor "by hand" or closed is stricter than that — said, and the person's
+// question, unless it says no automated access at all (an archive that forbids it stays so) or a downloader that is no
+// more here read it from the terms: its reading cannot be looked at again.
 
 import path from "node:path";
 import type { Tree } from "./tree.ts";
 import type { RecordSet, Repository, Source } from "./model.ts";
 import type { Env } from "./paths.ts";
-import { archiveLevel, loadArchives, rank, type ArchiveLevel, type Level } from "./terms.ts";
+import { archiveLevel, loadArchives, rank, termsFor, type ArchiveLevel, type ArchivesStore, type Level, type TreeSites } from "./terms.ts";
 import { shippedTerms, strictestEntry, within, bare } from "./knownterms.ts";
 import { listConnectors, type Connector } from "./connector.ts";
 import { settingsTrust } from "./trust.ts";
@@ -29,7 +34,7 @@ export type FloorHold =
 
 export interface FloorNote {
   host: string;
-  /** The archive as strom's list names it. */
+  /** The archive as strom's list names it, else as the research's record or a downloader does. */
   title: string;
   /** What strom keeps (its floor), whose it is and since when. */
   floor: Level;
@@ -37,10 +42,13 @@ export interface FloorNote {
   at?: string;
   /** The connector whose reading raised it (none: the research's record of the archive, or the terms then). */
   connector?: string;
-  /** What strom's list says of the archive: its level, only through a person's browser, the day it was checked. */
+  /** What strom's list says of the archive: its level, only through a person's browser, the day it was checked. Its terms not known (`unknown`): restricted, as strom goes to any such archive. */
   list: Level;
   browserOnly: boolean;
   checked?: string;
+  unknown?: true;
+  /** The downloader that raised it is no more here: what it read cannot be looked at again. */
+  gone?: true;
   /** What still holds the floor's level besides the floor itself (empty: the floor alone). */
   holds: FloorHold[];
   /** A question for the person in What waits: strom's floor, settings verified as the person's, the floor alone holds it. */
@@ -53,7 +61,7 @@ function listed(host: string) {
 }
 
 /** Who holds a level, from a computed level's sources: the connector itself, the tree's record, the host. */
-function holdsOf(a: ArchiveLevel, c: Connector | undefined): FloorHold[] {
+export function holdsOf(a: ArchiveLevel, c: Connector | undefined): FloorHold[] {
   const out: FloorHold[] = [];
   for (const f of a.from) {
     if (c && (f === "connector" || f === "new connector" || f === "kept" || f === "pages")) out.push({ by: "connector", name: c.name });
@@ -63,29 +71,43 @@ function holdsOf(a: ArchiveLevel, c: Connector | undefined): FloorHold[] {
   return out;
 }
 
+/** Read once already by the one who asks (core/archivesview.ts). */
+export interface FloorRead {
+  store?: ArchivesStore;
+  sites?: TreeSites;
+  connectors?: Connector[];
+}
+
 /**
- * Every host whose floor is stricter than strom's list says (the list's level known, not "unknown"): what strom keeps,
- * whose, since when, what the list says and what still holds it — `tree` the research looked at (its records of the
- * archives count). `all`: the person's and the agent's floors too (the listing of strom allow archive); else only
- * strom's own (doctor, run, the question).
+ * Every host whose floor is stricter than strom's list says — or, its terms not known, than strom goes to such an
+ * archive (restricted): what strom keeps, whose, since when, what the list says and what still holds it — `tree` the
+ * research looked at (its records of the archives count). `all`: every one (the listing of strom allow archive, the
+ * archives in the Strom app); else only strom's own (doctor, run, the question) — of an archive whose terms are not
+ * known only one the person can do something about: the question, or another archive's book on its site that holds it.
+ * What a downloader or the research's own record of the archive says of its terms is somebody's reading of them, no
+ * mistake to warn of.
  */
-export function floorNotes(env: Env, o: { tree?: Tree; shared?: string; all?: boolean } = {}): FloorNote[] {
-  const store = loadArchives(env);
+export function floorNotes(env: Env, o: { tree?: Tree; shared?: string; all?: boolean } & FloorRead = {}): FloorNote[] {
+  const store = o.store ?? loadArchives(env);
   const trust = settingsTrust(env);
   const other = trust.restrictionsFrom ? loadArchives({ STROM_CONFIG_DIR: trust.restrictionsFrom }).archives : {};
   const net = o.shared ? path.join(o.shared, "net") : undefined;
-  let connectors: Connector[] | undefined;
+  let connectors = o.connectors;
   const out: FloorNote[] = [];
   for (const [host, r] of Object.entries(store.archives).sort(([a], [b]) => a.localeCompare(b))) {
     if (!r?.floor || (!o.all && r.floorBy !== "strom")) continue;
     const k = listed(host);
-    if (!k || k.level === "unknown" || rank(r.floor) <= rank(k.level)) continue;
+    const unknown = !k || k.level === "unknown";
+    // (a list of the person's or a test's that states its terms: known, though not strom's to speak of)
+    if (unknown && (termsFor(env, host)?.level ?? "unknown") !== "unknown") continue;
+    const list: Level = !k || k.level === "unknown" ? "restricted" : k.level;
+    if (rank(r.floor) <= rank(list)) continue;
     connectors ??= listConnectors(o.shared, env);
     const holds: FloorHold[] = [];
     // another settings folder keeps it too (the person's default folder): lowering it here would not lower it there
     const theirs = other[host]?.floor;
     if (theirs && rank(theirs) >= rank(r.floor)) holds.push({ by: "other" });
-    const input = { ...(o.tree ? { tree: o.tree } : {}), ...(net ? { net } : {}), readOnly: true };
+    const input = { ...(o.tree ? { tree: o.tree } : {}), ...(net ? { net } : {}), ...(o.sites ? { sites: o.sites } : {}), store, readOnly: true };
     const levels: { a: ArchiveLevel; c?: Connector }[] = [];
     try {
       levels.push({ a: archiveLevel(env, { url: `https://${host}/`, ...input }) });
@@ -94,18 +116,24 @@ export function floorNotes(env: Env, o: { tree?: Tree; shared?: string; all?: bo
       continue;
     }
     for (const { a, c } of levels) if (rank(a.level) >= rank(r.floor)) for (const h of holdsOf(a, c)) if (!holds.some((x) => JSON.stringify(x) === JSON.stringify(h))) holds.push(h);
+    const ask = r.floorBy === "strom" && trust.verified && !store.broken && !holds.length;
+    const banned = unknown && r.floor === "forbidden";
+    const gone = unknown && !!r.floorConnector && !connectors.some((c) => c.name === r.floorConnector);
+    if (unknown && !o.all && (gone || banned || !ask) && !holds.some((h) => h.by === "tree" && h.recordset)) continue;
     out.push({
       host,
-      title: k.name ?? host,
+      title: k?.name ?? levels.map((x) => x.a.title).find((t) => t && t !== host) ?? host,
       floor: r.floor,
       by: r.floorBy ?? "strom",
       ...(r.floorAt ? { at: r.floorAt } : {}),
       ...(r.floorConnector ? { connector: r.floorConnector } : {}),
-      list: k.level,
-      browserOnly: !!k.browserOnly,
-      ...(k.checked ? { checked: k.checked } : {}),
+      list,
+      browserOnly: !!k?.browserOnly,
+      ...(k?.checked ? { checked: k.checked } : {}),
+      ...(unknown ? { unknown: true as const } : {}),
+      ...(gone ? { gone: true as const } : {}),
       holds,
-      ask: r.floorBy === "strom" && trust.verified && !store.broken && !holds.length,
+      ask: ask && !gone && !banned,
     });
   }
   return out;
@@ -133,9 +161,19 @@ export function floorSource(n: Pick<FloorNote, "by" | "connector">): string {
   return n.by === "person" ? "the person" : n.by === "agent" ? "an agent" : n.connector ? `connector ${n.connector}'s reading` : "a research's record of the archive (strom repo) or the terms then";
 }
 
+/** The question of a floor as an item in What waits, and the answer that takes the floor off, in the person's words. */
+export function floorItem(lang: string, n: FloorNote): string {
+  return ui(lang, n.unknown ? "ui.archive.floor.unknown.item" : "ui.archive.floor.item", { title: n.title, host: n.host, level: levelWords(lang, n.floor, false, ["floor"]), list: listWords(lang, n) });
+}
+
+/** What strom's list says of a floor's archive, for the agent and strom's own outputs (English). */
+export function floorTerms(n: FloorNote): string {
+  return n.unknown ? "its terms are not known to strom — any such archive it takes as restricted" : `strom's list of its terms (checked ${n.checked ?? "?"}): ${n.list}${n.browserOnly ? ", only through a person's browser" : ""}`;
+}
+
 /** strom's list's level of the archive in the person's words (only through a person's browser said so). */
-export function listWords(lang: string, n: Pick<FloorNote, "list" | "browserOnly">): string {
-  return n.browserOnly && n.list === "restricted" ? ui(lang, "ui.archive.level.browserOnly") : levelWords(lang, n.list);
+export function listWords(lang: string, n: Pick<FloorNote, "list" | "browserOnly" | "unknown">): string {
+  return n.browserOnly && n.list === "restricted" ? ui(lang, "ui.archive.level.browserOnly") : levelWords(lang, n.unknown ? "unknown" : n.list);
 }
 
 function floorSourceWords(lang: string, n: FloorNote): string {
@@ -144,24 +182,26 @@ function floorSourceWords(lang: string, n: FloorNote): string {
 
 /** One floor in the person's words: what strom keeps since when and why, what strom's list says. */
 export function floorLine(lang: string, n: FloorNote): string {
+  if (n.unknown) return ui(lang, "ui.archive.floor.unknown", { title: n.title, host: n.host, level: levelWords(lang, n.floor, false, ["floor"]), date: n.at ? humanDay(n.at, lang) : "–", source: floorSourceWords(lang, n) });
   return ui(lang, "ui.archive.floor", { title: n.title, host: n.host, level: levelWords(lang, n.floor, false, ["floor"]), date: n.at ? humanDay(n.at, lang) : "–", source: floorSourceWords(lang, n), checked: n.checked ? humanDay(n.checked, lang) : "–", list: listWords(lang, n) });
 }
 
 /** Under the item's own line (which names the archive, the level and its terms): only since when, why, when checked (1219). */
 export function floorSince(lang: string, n: FloorNote): string {
+  if (n.unknown) return ui(lang, "ui.archive.floor.unknown.on", { date: n.at ? humanDay(n.at, lang) : "–", source: floorSourceWords(lang, n) });
   return ui(lang, "ui.archive.floor.on", { date: n.at ? humanDay(n.at, lang) : "–", source: floorSourceWords(lang, n), checked: n.checked ? humanDay(n.checked, lang) : "–" });
 }
 
 /** What to do about it, in the person's words: what still holds it (to be changed there first), else who decides and how. */
 export function floorWhat(lang: string, n: FloorNote): string {
-  if (!n.holds.length) return ui(lang, "ui.archive.floor.decide", { host: n.host, code: n.list });
+  if (!n.holds.length) return n.gone ? ui(lang, "ui.archive.floor.unknown.gone", { name: n.connector ?? "–" }) : ui(lang, n.unknown ? "ui.archive.floor.unknown.decide" : "ui.archive.floor.decide", { host: n.host, code: n.list });
   const what = n.holds.map((h) =>
     h.by === "connector" ? ui(lang, "ui.archive.floor.hold.connector", { name: h.name }) : h.by === "tree"
         ? h.recordset
           ? ui(lang, "ui.archive.floor.hold.treeSet", { id: h.repository ?? "R…", name: h.name ?? h.repository ?? "R…", set: h.recordset, site: h.site ?? n.host })
           : ui(lang, "ui.archive.floor.hold.tree", { id: h.repository ?? "R…" }) : h.by === "host" ? ui(lang, "ui.archive.floor.hold.host") : ui(lang, "ui.archive.floor.hold.other"),
   );
-  return ui(lang, "ui.archive.floor.holds", { what: what.join(", ") });
+  return ui(lang, n.unknown ? "ui.archive.floor.unknown.holds" : "ui.archive.floor.holds", { what: what.join(", ") });
 }
 
 /**

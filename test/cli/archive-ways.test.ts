@@ -83,3 +83,21 @@ test("a downloader that can go through the browser: the browser offered everywhe
     w.cleanup();
   }
 });
+
+test("B096: a downloader started and never written: the settings, connector list and connector show say that nothing can be downloaded with it, in every language — never a way of its images", opts, async () => {
+  const w = new World();
+  await w.withTree("Lhotákovi");
+  try {
+    await w.ok(["connector", "new", "lhota", "--url", "https://katalog.example.org", "--title", "Archiv Lhota"]);
+    for (const [lang, words] of [["cs", /stahovač není dopsaný – stahovat odsud strom neumí$/], ["en", /its downloader is not written yet – strom cannot download from there$/], ["de", /der Downloader ist nicht fertig – von dort kann strom nicht herunterladen$/], ["pl", /program pobierający nie jest dokończony – stąd strom nie umie pobierać$/]] as const) {
+      const line = /• Archiv Lhota — [^\n]*/.exec((await w.run([], { tty: true, answers: ["8", "4", "0", "0", "0"], env: { STROM_LANG: lang } })).out)?.[0] ?? "";
+      assert.match(line, words, lang);
+      assert.equal(line.split(";").length, 1, `${lang}: nothing of a way beside it: ${line}`);
+    }
+    assert.match((await w.ok(["connector", "list"])).out, /lhota[^\n]*not written yet \(nothing can be downloaded with it\)/);
+    assert.equal((await w.ok(["connector", "list", "--json"])).json.connectors[0].unwritten, true);
+    assert.match((await w.ok(["connector", "show", "lhota"])).out, /⚠ not written yet: its download is still the template's/);
+  } finally {
+    w.cleanup();
+  }
+});

@@ -25,7 +25,7 @@ import { humanCost, humanTask } from "./human.ts";
 import { chooseHistory, historyOfferDue, historySuggested, markHistoryAsked } from "../commands/setup.ts";
 import { askGate, capProblem, ensureGatesDir, gateLabel, listGates, loadGate, pointsProblem } from "../core/gate.ts";
 import { ensureHooksDir, hooksDir, listHooks } from "../core/hooks.ts";
-import { byHandOnly, listConnectors, routeOf, routesOf, type Connector } from "../core/connector.ts";
+import { byHandOnly, listConnectors, routeOf, routesOf, unwritten, type Connector } from "../core/connector.ts";
 import { claudeInChrome, CLAUDE_IN_CHROME_URL } from "../core/browser.ts";
 import { ADDON_SWITCHES, PROFILES } from "../agents/profiles.ts";
 import { loadLogins } from "../core/logins.ts";
@@ -1065,8 +1065,9 @@ async function archives(ctx: Context, run: Run, lang: string, shared: string | u
       const login = !c.manifest.login ? "" : `; ${saved[c.name] ? t("ui.archives.login.saved", { date: saved[c.name]!.at.slice(0, 10) }) : t("ui.archives.login.none")}`;
       // what its archive's terms let it do here, the person's decision and since when, the pace (read only: the commands change it)
       const state = archiveState(ctx, lang, c);
-      // an archive only a person's browser goes to: its state says the way (never "directly", a route it cannot take there)
-      const how = browserOnlyHere(ctx, c) && state ? "" : t(`ui.archives.via.${via(c)}` as UIKey);
+      // an archive only a person's browser goes to: its state says the way (never "directly", a route it cannot take there);
+      // a downloader not written yet has none
+      const how = (browserOnlyHere(ctx, c) && state) || unwritten(c) ? "" : t(`ui.archives.via.${via(c)}` as UIKey);
       return `  • ${c.manifest.title ?? c.name} — ${[how, login.replace(/^; /, ""), state].filter(Boolean).join("; ")}`;
     });
     // Through the browser: only Claude Code can, with the Claude in Chrome extension — said as it is here.

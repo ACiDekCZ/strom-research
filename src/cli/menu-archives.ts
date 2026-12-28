@@ -13,7 +13,7 @@ import { saidLines, shortLabel } from "./screen.ts";
 import { humanClock, humanDay, humanWhen } from "./human.ts";
 import { Tree } from "../core/tree.ts";
 import { isArchive } from "../core/mode.ts";
-import { bareHost, listConnectors, routeOf, routesOf, type Connector } from "../core/connector.ts";
+import { bareHost, listConnectors, routeOf, routesOf, unwritten, type Connector } from "../core/connector.ts";
 import { archiveLevel, archivesMode, claimOf, closedToWay, knownTerms, loadArchives, pendingQuestions, questionHosts, rank, type ArchiveLevel, type AutoWay, type Claim, type PendingQuestion, type Way } from "../core/terms.ts";
 import { connectorFor, levelWords, tasksStanding, tasksWaitingOn, termsText, troubleText, troubleWhat, waysOffered, wokenLines } from "../core/archiveasks.ts";
 import { wakeForArchive } from "../core/archivewait.ts";
@@ -239,10 +239,10 @@ export async function decideFloor(ctx: Context, run: Run, lang: string, root: st
   out(` ${floorLine(lang, n)}`);
   const waiting = tree && !isArchive(tree) ? tasksWaitingOn(tree, host).map((x) => x.id) : [];
   if (waiting.length) out(`    ${t("ui.archive.item.tasks", { ids: waiting.join(", ") })}`);
-  const i = await ctx.choose(t("ui.archive.floor.choose", { title: n.title }), [{ label: t("ui.archive.floor.keep", { level }) }, { label: t("ui.archive.floor.terms", { list: listWords(lang, n) }) }], 2, { back: t("ui.archive.way.back") });
+  const i = await ctx.choose(t("ui.archive.floor.choose", { title: n.title }), [{ label: t("ui.archive.floor.keep", { level }) }, { label: t(n.unknown ? "ui.archive.floor.unknown.back" : "ui.archive.floor.terms", { list: listWords(lang, n) }) }], 2, { back: t("ui.archive.way.back") });
   if (i === undefined) return false;
   if ((await run(["allow", "archive", host, ...(i === 0 ? ["--keep"] : ["--level", n.list])], true)) !== 0) return false;
-  out(i === 0 ? t("ui.archive.floor.kept", { title: n.title, level }) : t("ui.archive.floor.taken", { title: n.title, list: listWords(lang, n) }));
+  out(i === 0 ? t("ui.archive.floor.kept", { title: n.title, level }) : t(n.unknown ? "ui.archive.floor.unknown.taken" : "ui.archive.floor.taken", { title: n.title, list: listWords(lang, n) }));
   // what came back to the queue in this research (the command woke what the new level opens, in every research here)
   if (i === 1 && root) {
     const still = new Set(tasksWaitingOn(Tree.open(root, ctx.env), host).map((x) => x.id));
@@ -296,6 +296,11 @@ export function archiveState(ctx: Context, lang: string, c: Connector, host?: st
     const pace = !closed && (r.way ?? r.auto?.way) !== "manual" && (level === "allowed" || r.way || r.auto) ? `; ${paceWords(lang, r.pace)}` : "";
     return { host: r.host, text: `${way}${pace}` };
   });
+  // a downloader started and never written downloads nothing: no way is said of it, only what shuts the archive
+  if (unwritten(c)) {
+    const shut = rows.length > 0 && rows.every((r) => r.level === "manual" || r.level === "forbidden");
+    return [t("ui.archives.state.unfinished"), ...(shut ? [said[0]!.text] : [])].join("; ");
+  }
   // said once where every host of the archive is the same, per host only where they differ
   return said.every((x) => x.text === said[0]!.text) ? (said[0]?.text ?? "") : said.map((x) => `${x.host}: ${x.text}`).join(" · ");
 }

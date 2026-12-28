@@ -19,12 +19,13 @@ import crypto from "node:crypto";
 import http from "node:http";
 import path from "node:path";
 import type { Connector } from "./connector.ts";
-import { listConnectors } from "./connector.ts";
+import { listConnectors, unwritten } from "./connector.ts";
+import { floorNotes, holdsOf, type FloorHold, type FloorNote } from "./floor.ts";
 import { Settings, type ArchiveWaySetting } from "./config.ts";
 import { browserState } from "./browserhelp.ts";
 import { bare, refusalQuote, strictestEntry, within, type KnownTerms, type SaidMore } from "./knownterms.ts";
 import { signable, type Lapsed, type Paused, type Signed } from "./signed.ts";
-import { archiveLevel, archivesMode, knownTerms, loadArchives, treeSites, type ArchiveLevel, type ArchiveRecord, type LevelInput, type Way } from "./terms.ts";
+import { archiveLevel, archivesMode, knownTerms, loadArchives, treeSites, type ArchiveLevel, rank, type ArchiveRecord, type Level, type LevelInput, type Way } from "./terms.ts";
 import { setHosts, waitsOnHost } from "./archivewait.ts";
 import { idOrder } from "./idorder.ts";
 import { ASKS_ARCHIVE, effectiveState, lacksImages, runOrder } from "./queue.ts";
@@ -73,6 +74,29 @@ export interface ViewItem {
   paused?: { at: string; answer: string; signedAt?: string };
   lapsed?: { at: string; signedAt?: string; quoteAtSign?: string; sourceAtSign?: string };
   refused?: { at: string; answer: string; until?: string };
+  /** What holds the archive stricter than its terms do, or than any archive whose terms are not known (B096). */
+  kept?: ViewKept;
+  /** Its downloaders here are not written yet: nothing can be downloaded from it with them. */
+  unfinished?: { connector: string; title: string };
+}
+
+/**
+ * Why an archive is stricter here than strom's list says of it — or, its terms not known (`unknown`), than strom goes to
+ * any such archive (core/floor.ts). `by`, `at`, `connector`: whose level it is and since when, `by` strom's own (an
+ * earlier reading), the person's or an agent's; without `by` nothing is kept, only `holds` hold it now. `back`: the
+ * person may take it back in the terminal (the link `archive` with `host`) — never by the app, and only said where
+ * nothing else holds it.
+ */
+export interface ViewKept {
+  host: string;
+  level: Level;
+  normally: Level;
+  unknown?: true;
+  by?: "strom" | "agent" | "person";
+  at?: string;
+  connector?: string;
+  holds: FloorHold[];
+  back?: true;
 }
 
 /** A row with what only strom needs of it: every host written to (not an image server other archives have, too), its connectors, whether archive.way moves it. */
@@ -358,6 +382,7 @@ export function archivesView(o: ViewInput): ArchivesView {
   const agentName = AGENTS.find((a) => a.id === agent)?.name ?? agent;
   const seen = browserState(env, agent, tree.root).state;
   const browser: ViewItem["browser"] = seen === "ready" ? "ok" : seen === "no-extension" ? "not-connected" : "agent-cannot";
+  const kept = new Map(floorNotes(env, { tree, ...(o.shared ? { shared: o.shared } : {}), all: true, store, sites, connectors }).map((n) => [n.host, n]));
   const { used, named } = hostsOfTree(tree);
   const tasks = tasksByHost(tree, iso.slice(0, 10), o.ranked);
   let until: number | undefined;
@@ -383,6 +408,8 @@ export function archivesView(o: ViewInput): ArchivesView {
     const reason = reasonOf(k, s.level);
     const rec: ArchiveRecord = store.archives[s.host] ?? {};
     const its = tasks.filter((t) => t.on(hosts));
+    const why = keptOf(hosts.flatMap((h) => kept.get(h) ?? []), s, reason);
+    const unfinished = g.connectors.length && g.connectors.every(unwritten) ? g.connectors[0] : undefined;
     const state = stateFields(s, rec, iso);
     const ends = s.level.refused?.until;
     const timed = ends !== undefined && ends > at && ends < REFUSED_FOREVER;
@@ -407,6 +434,8 @@ export function archivesView(o: ViewInput): ArchivesView {
       waiting: { n: its.length, ...(its[0] ? { first: { id: its[0].task.id, title: cut(its[0].task.what, TITLE_MAX) } } : {}) },
       ...(maySign ? { signable: true as const } : {}),
       ...state,
+      ...(why ? { kept: why } : {}),
+      ...(unfinished ? { unfinished: { connector: unfinished.name, title: cut(unfinished.manifest.title, NAME_MAX) || unfinished.name } } : {}),
     };
     const follows = s.by === "strom" && !closed && !s.account && s.route !== "signed" && archiveAllows.some((w) => w === "slow" || w === "browser");
     return { item, hosts: hosts.filter((h) => g.hosts.has(h) || servers.get(h) === 1), connectors: g.connectors, follows };
@@ -415,6 +444,27 @@ export function archivesView(o: ViewInput): ArchivesView {
   const shown = rows.length > ITEMS_MAX ? [...rows].sort((a, b) => Number(b.item.used) - Number(a.item.used)).slice(0, ITEMS_MAX) : rows;
   const commonAffected = shown.filter((r) => r.follows).length;
   return { rev: revOf(mode, shown), common: mode, commonAffected, rows: shown, ...(until ? { until } : {}) };
+}
+
+/** What holds a row stricter than its terms: a level strom keeps (its question first, then the strictest), else a book of another archive on a site whose terms are not known. */
+function keptOf(notes: FloorNote[], s: HostState, reason: ViewReason): ViewKept | undefined {
+  const n = [...notes].sort((a, b) => Number(b.ask) - Number(a.ask) || rank(b.floor) - rank(a.floor))[0];
+  if (n) {
+    return {
+      host: n.host,
+      level: n.floor,
+      normally: n.list,
+      ...(n.unknown ? { unknown: true as const } : {}),
+      by: n.by,
+      ...(day(n.at) ? { at: n.at! } : {}),
+      ...(n.connector ? { connector: n.connector } : {}),
+      holds: n.holds,
+      ...(n.ask ? { back: true as const } : {}),
+    };
+  }
+  const level = s.level.level;
+  if (reason.kind !== "unknown" || !s.level.recordset || (level !== "manual" && level !== "forbidden")) return undefined;
+  return { host: s.host, level, normally: "restricted", unknown: true, holds: holdsOf(s.level, undefined) };
 }
 
 /** What stopped, ended or holds a signature, or the archive's refusal: at most one of them, the refusal of now first. */

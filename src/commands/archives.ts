@@ -5,7 +5,7 @@
 // work goes on with other sources. An agent may make an archive stricter; nothing milder is ever its to decide.
 
 import { agentBrowserAdvice, browserAdviceFor, browserCould, browserHelps, browserKept, browserState, treeBrowserArchives } from "../core/browserhelp.ts";
-import { floorNotes, floorSource, holdText, type FloorNote } from "../core/floor.ts";
+import { floorNotes, floorQuestion, floorSource, floorTerms, holdText, type FloorNote } from "../core/floor.ts";
 import { detectAgent } from "../core/which.ts";
 import fs from "node:fs";
 import path from "node:path";
@@ -779,7 +779,8 @@ function targetHosts(ctx: Context, target: string, floorToo = false): { hosts: s
     }
     // a level of an archive of strom's list no downloader here reaches (its floor stricter than the list: by hand
     // only, the agent's browser shut): the hosts strom keeps a level for on it — the person's to make milder or keep
-    if (floorToo && shippedTerms().some((k) => within(given, k.host) || within(k.host, given))) {
+    // — or of an archive the list does not know that strom keeps stricter than any such (B096)
+    if (floorToo && (shippedTerms().some((k) => within(given, k.host) || within(k.host, given)) || floorQuestion(ctx.env, given, { ...(ctx.hasTree() ? { tree: ctx.tree() } : {}), ...(shared(ctx) ? { shared: shared(ctx)! } : {}) }))) {
       const kept = Object.entries(loadArchives(ctx.env).archives).filter(([h, r]) => r.floor && (h === given || within(h, given))).map(([h]) => h);
       const hs = kept.length ? kept : [given];
       const tree = ctx.hasTree() ? ctx.tree() : undefined;
@@ -869,7 +870,7 @@ register({
           ...defaults.map(([h, d]) => `${h}: strom's default, not the person's decision — ${WAY_TEXT[d.way]}${d.why === "default" ? "" : ` (${autoReason(d.why)})`}${shut.has(h) ? "" : `; only the person decides otherwise: strom allow archive ${h} --way slow|browser|manual`}`),
           ...refused.map(([h, x]) => `${h}: ${refusedSaid(x)}; only the person decides otherwise: strom allow archive ${h} --way manual`),
           rows.length ? table(rows.map(([h, r]) => [h, r.way ? WAY_TEXT[r.way] : "no permission", r.floor ? `level ≥ ${r.floor}${r.floorBy ? ` (${r.floorBy}${r.floorAt ? ` ${r.floorAt.slice(0, 10)}` : ""})` : ""}` : "", Object.keys(r.seen ?? {}).join(", ")])) : "no archive decided yet",
-          ...floors.map((n) => `${n.host}: strom keeps ${n.floor} since ${n.at?.slice(0, 10) ?? "?"} (${floorSource(n)}) — strom's list of its terms (checked ${n.checked ?? "?"}): ${n.list}${n.browserOnly ? ", only through a person's browser" : ""}; ${n.holds.length ? `still held by ${n.holds.map(holdText).join(", ")}` : n.ask ? `the person decides (What waits): strom allow archive ${n.host} --level ${n.list} (as its terms) or --keep` : `milder only by the person: strom allow archive ${n.host} --level ${n.list}`}`),
+          ...floors.map((n) => `${n.host}: strom keeps ${n.floor} since ${n.at?.slice(0, 10) ?? "?"} (${floorSource(n)}) — ${floorTerms(n)}; ${n.holds.length ? `still held by ${n.holds.map(holdText).join(", ")}` : n.gone && n.by === "strom" ? `${n.connector} is no more here: what it read cannot be looked at again, so it stays` : n.unknown && n.by === "strom" && !n.ask && n.floor === "forbidden" ? "no automated access: it stays so" : n.ask ? `the person decides (What waits): strom allow archive ${n.host} --level ${n.list} (${n.unknown ? "as any archive whose terms are not known" : "as its terms"}) or --keep` : `milder only by the person: strom allow archive ${n.host} --level ${n.list}`}`),
           s.pending.length ? `waiting for the person: ${s.pending.map((p) => p.kind === "takeover" ? `confirm the connectors taken over (${p.connectors?.join(", ")}): strom allow archive --accept` : p.kind === "milder" ? `${p.connector} says ${p.host} allows ${p.to} (kept ${p.from}): strom allow archive ${p.connector} --accept` : `${p.title ?? p.host}${p.trouble ? ` (${p.trouble.kind === "refused" ? "it refused strom" : p.trouble.kind === "browser" ? "no browser for the agent" : p.trouble.kind === "downloads" ? "the browser holds its files back" : p.trouble.kind === "login" ? "it asks for a login in the browser" : "it checks whether a person is there"})` : ""}: strom allow archive ${p.host} --way ${p.trouble ? waysOf(p).join("|") : ways(p)}${p.trouble && p.trouble.kind !== "browser" ? " or --done" : ""}`).join(" · ")}` : undefined,
         ),
         data: { archives: s.archives, pending: s.pending, mode, ...(defaults.length ? { defaults: Object.fromEntries(defaults) } : {}), ...(refused.length ? { refused: Object.fromEntries(refused) } : {}), ...(floors.length ? { floors } : {}) },
@@ -930,7 +931,7 @@ register({
       if (!milder.length && asked.length) {
         // the floor kept as the person's: the question goes (a person's floor is never asked about), the level stays
         const level0 = asked[0]!.floor;
-        ctx.requireHuman(`Keep ${title} (${asked.map((n) => n.host).join(", ")}) ${level0} as strom keeps it — not ${asked[0]!.list} as strom's list of its terms says?`, `strom allow archive ${target} --keep`, `archive:keep:${hosts.join(",")}`, ui(lang, "ui.archive.floor.confirm.keep", { title: asked[0]!.title, level: levelWords(lang, level0, false, ["floor"]) }));
+        ctx.requireHuman(`Keep ${title} (${asked.map((n) => n.host).join(", ")}) ${level0} as strom keeps it — not ${asked[0]!.list} as ${asked[0]!.unknown ? "any archive whose terms are not known" : "strom's list of its terms says"}?`, `strom allow archive ${target} --keep`, `archive:keep:${hosts.join(",")}`, ui(lang, "ui.archive.floor.confirm.keep", { title: asked[0]!.title, level: levelWords(lang, level0, false, ["floor"]) }));
         for (const n of asked) setFloor(ctx.env, [n.host], n.floor, "person");
         return { text: `${asked.map((n) => `${n.host}: ${n.floor}`).join(", ")} kept — the person's now, not asked again (milder only by the person: strom allow archive ${target} --level ${asked[0]!.list})`, data: { hosts, kept: [], floors: asked.map((n) => ({ host: n.host, level: n.floor })) } };
       }
