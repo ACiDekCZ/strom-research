@@ -5083,6 +5083,8 @@
   "ui.error.pack.no-manifest.hint": "zadat ZIP soubor, který přišel",
   "ui.error.pack.bad": "soubor je poškozený, nebo ho nevyrobil strom ({what}). Nic z něj se nepřevzalo.",
   "ui.error.pack.bad.hint": "požádat o soubor znovu, poslaný jako soubor tak, jak je",
+  "ui.error.pack.over": "v souboru ZIP je víc, než strom rozbaluje ({what}). Nic z něj se nepřevzalo.",
+  "ui.error.pack.over.hint": "od někoho známého: rozbalit ho systémem, pak: strom unpack \"<složka>\"",
   "ui.error.zip.large": "soubor ZIP má přes 4 GB: tak velký strom nečte.",
   "ui.error.zip.large.hint": "rozbalit ho systémem, pak: strom unpack \"<složka>\"",
   "ui.error.pack.too-large": "balík by měl přes 4 GB – na jeden soubor ZIP je to moc: výzkum přenese zkopírovaná celá složka {folder} (na disk USB, do složky v cloudu)",

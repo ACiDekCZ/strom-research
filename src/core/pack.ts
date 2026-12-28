@@ -20,20 +20,30 @@ import * as git from "./git.ts";
 import { connectorsDir } from "./connector.ts";
 import { mergeCatalog, regionFile, regionIdOk, regionsOfTree, type Catalog } from "./pastevents.ts";
 import { mergePlaceCatalog, placeFile, placeKeyOf, placeKeyOk, type PlaceCatalog } from "./placehistory.ts";
-import { StromError, UsageError } from "./errors.ts";
+import { diskFull, StromError, UsageError } from "./errors.ts";
 import { commitSeal, createKey, SEAL_TRAILER, verifyCommitSeal } from "./seal.ts";
 import { safeFolderName } from "./text.ts";
 import { Tree, VERSION } from "./tree.ts";
 import { verifyFull } from "./integrity.ts";
-import { BadZip, readZip, unzipTo, ZipTooLarge, ZipWriter, ZIP_MAX_BYTES, ZIP_MAX_FILES } from "./zip.ts";
+import { BadZip, readEntry, readZip, safeEntryName, unzipTo, ZipOver, ZipTooLarge, ZipWriter, ZIP_MAX_BYTES, ZIP_MAX_FILES, type ZipLimits } from "./zip.ts";
 import { BATCH_ID, listBatches } from "./batches.ts";
 import type { Input, Media, Place, Source } from "./model.ts";
 import type { Env } from "./paths.ts";
 import { workingRel } from "./treemedia.ts";
+import { freeBytes } from "./originals.ts";
 import { dropReflogs, historyHas, rewriteWithout } from "./historyfilter.ts";
 import { MACHINE_AGENT_FILES } from "../agents/files.ts";
 
 export const PACK_MANIFEST = "strom-pack.json";
+const MB = 1024 * 1024;
+/**
+ * The most a package of a whole research may hold, checked on the ZIP's list before anything of it is unpacked: what
+ * strom itself packs (4 GB, 65 535 files; hundreds of scans and the whole history), a little over for what it does not
+ * count, and nothing packed so small as only a ZIP bomb is. Over it the folder a system unpacked still goes.
+ */
+export const PACK_ZIP: ZipLimits = { files: ZIP_MAX_FILES, total: ZIP_MAX_BYTES + 256 * MB, list: 64 * MB, name: 1000, ratio: 200 };
+/** The manifest names each image: 65 535 of them are some 6 MB. */
+const MANIFEST_MAX = 32 * MB;
 export const INSTALL_WINDOWS = "irm https://raw.githubusercontent.com/ACiDekCZ/strom-research/main/install/install.ps1 | iex";
 export const INSTALL_UNIX = "curl -fsSL https://raw.githubusercontent.com/ACiDekCZ/strom-research/main/install/install.sh | sh";
 
@@ -313,42 +323,98 @@ function reseal(dir: string, key: Buffer): void {
   if (moved.status !== 0) throw failed("git update-ref", moved.stderr);
 }
 
+/** Cut short, empty, or of another program: what it is and what to ask for, as strom task accept says it. */
+const badPack = (src: string, detail: string): UsageError =>
+  new UsageError(`the file is damaged or not one strom made (${detail}) — nothing of it was taken`, { hint: "ask for the file again, sent as a file as it is", code: "pack.bad", params: { what: path.basename(src) }, details: { detail } });
+
+const overPack = (src: string, detail: string): UsageError =>
+  new UsageError(`the ZIP file holds more than strom unpacks (${detail}) — nothing of it was taken`, {
+    hint: 'from somebody known: unpack it with the system, then strom unpack "<the folder>"',
+    code: "pack.over",
+    params: { what: path.basename(src) },
+    details: { detail },
+  });
+
+/** What a file system says of a name it cannot hold, or of a file where a folder is: the package's fault, not the disk's. */
+const NAME_ERRORS = new Set(["EEXIST", "ENOTDIR", "EISDIR", "ENAMETOOLONG", "EINVAL"]);
+
+/** What reading the package threw, said as what is wrong with it; anything else as it is. */
+function asRefusal(src: string, e: unknown): unknown {
+  if (e instanceof ZipOver && !["twice", "link", "packed"].includes(e.what)) return overPack(src, e.message);
+  if ((e instanceof BadZip && !e.code) || e instanceof SyntaxError) return badPack(src, e.message);
+  const code = (e as NodeJS.ErrnoException)?.code;
+  return !(e instanceof StromError) && code && NAME_ERRORS.has(code) ? badPack(src, `a name in it cannot be written here: ${code}`) : e;
+}
+
+/** One folder's name and no path. */
+const isName = (v: unknown): v is string => typeof v === "string" && !v.includes("/") && v !== "" && safeEntryName(v) === v;
+
+/**
+ * The manifest as strom writes it. The file is somebody else's: each path in it leads where strom puts such a file —
+ * an image under media/, a connector and the tree into a folder of one name —, or nothing of the package is taken.
+ */
+function readManifest(src: string, text: string): PackManifest {
+  const m = JSON.parse(text) as PackManifest;
+  if (m?.kind !== "strom-research-pack" || !m.tree?.id || !m.folder) throw new UsageError("this is not a research packed by strom");
+  if (m.format > 1) throw new UsageError("this package is of a newer strom", { hint: "strom update" });
+  const list = (v: unknown): v is unknown[] => Array.isArray(v);
+  if (typeof m.tree.name !== "string" || typeof m.created !== "string" || !m.left || !list(m.media) || !list(m.connectors) || [m.history, m.places, m.batches].some((v) => v !== undefined && !list(v)))
+    throw badPack(src, `${PACK_MANIFEST} is not as strom writes it`);
+  if (!isName(m.folder)) throw badPack(src, `a folder outside the package: ${String(m.folder)}`);
+  const media = m.media.map((f) => {
+    const name = typeof f === "string" ? safeEntryName(f) : undefined;
+    if (!name?.startsWith("media/") || name.endsWith("/")) throw badPack(src, `an image outside the package: ${String(f)}`);
+    return name;
+  });
+  const outside = m.connectors.find((c) => !isName(c));
+  if (outside !== undefined) throw badPack(src, `a connector outside the package: ${String(outside)}`);
+  return { ...m, media };
+}
+
+/** Refused before a byte is written when the disk of `dir` has no room for so much. */
+function roomFor(dir: string, bytes: number): void {
+  const free = freeBytes(dir);
+  if (free !== undefined && free < bytes) throw diskFull(dir);
+}
+
+function sameDisk(a: string, b: string): boolean {
+  try {
+    return fs.statSync(a).dev === fs.statSync(b).dev;
+  } catch {
+    return false; // one of them not made yet
+  }
+}
+
 /** A package given as the ZIP file or the folder a system unpacked it into: its manifest and where it lies. */
 export function findPack(src: string): { manifest: PackManifest; dir: string; zip?: string; tmp?: string } {
   if (!fs.existsSync(src)) throw new UsageError(`there is no ${src}`, { hint: "the ZIP file that came (dragged into the terminal)", code: "pack.missing", params: { path: src } });
-  const read = (text: string): PackManifest => {
-    const m = JSON.parse(text) as PackManifest;
-    if (m.kind !== "strom-research-pack" || !m.tree?.id || !m.folder) throw new UsageError("this is not a research packed by strom");
-    if (m.format > 1) throw new UsageError("this package is of a newer strom", { hint: "strom update" });
-    return m;
-  };
-  if (fs.statSync(src).isDirectory()) {
-    // the folder itself, or the one folder a system's unpacking put around it
-    const candidates = [src, ...fs.readdirSync(src, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(src, e.name))];
-    const dir = candidates.find((d) => fs.existsSync(path.join(d, PACK_MANIFEST)));
-    if (!dir) throw new UsageError(`no ${PACK_MANIFEST} in ${src}: not a research packed by strom`, { hint: "the ZIP file that came", code: "pack.no-manifest", params: { manifest: PACK_MANIFEST, path: src } });
-    return { manifest: read(fs.readFileSync(path.join(dir, PACK_MANIFEST), "utf8")), dir };
-  }
-  // cut short, empty, or of another program: what it is and what to ask for, as strom task accept says it
-  const bad = (detail: string) => new UsageError(`the file is damaged or not one strom made (${detail}) — nothing of it was taken`, { hint: "ask for the file again, sent as a file as it is", code: "pack.bad", params: { what: path.basename(src) }, details: { detail } });
-  const whole = <T>(read: () => T): T => {
-    try {
-      return read();
-    } catch (e) {
-      throw (e instanceof BadZip && !e.code) || e instanceof SyntaxError ? bad(e.message) : e;
-    }
-  };
-  const entries = whole(() => readZip(src));
-  const m = entries.find((e) => e.name === PACK_MANIFEST || e.name.endsWith(`/${PACK_MANIFEST}`));
-  if (!m) throw bad("this ZIP file holds no research packed by strom");
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "strom-unpack-"));
   try {
-    whole(() => unzipTo(src, dir, entries));
-    const root = path.join(dir, ...m.name.split("/").slice(0, -1));
-    return { manifest: whole(() => read(fs.readFileSync(path.join(root, PACK_MANIFEST), "utf8"))), zip: src, dir: root, tmp: dir };
+    if (fs.statSync(src).isDirectory()) {
+      // the folder itself, or the one folder a system's unpacking put around it
+      const candidates = [src, ...fs.readdirSync(src, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(src, e.name))];
+      const dir = candidates.find((d) => fs.existsSync(path.join(d, PACK_MANIFEST)));
+      if (!dir) throw new UsageError(`no ${PACK_MANIFEST} in ${src}: not a research packed by strom`, { hint: "the ZIP file that came", code: "pack.no-manifest", params: { manifest: PACK_MANIFEST, path: src } });
+      return { manifest: readManifest(src, fs.readFileSync(path.join(dir, PACK_MANIFEST), "utf8")), dir };
+    }
+    const entries = readZip(src, PACK_ZIP);
+    // the package's own is the one nearest the top: the tree may keep a file of that name among its notes
+    const depth = (name: string) => name.split("/").length;
+    const m = entries.filter((e) => !e.dir && path.posix.basename(e.name) === PACK_MANIFEST).sort((a, b) => depth(a.name) - depth(b.name))[0];
+    if (!m) throw badPack(src, "this ZIP file holds no research packed by strom");
+    if (m.size > MANIFEST_MAX) throw overPack(src, `${PACK_MANIFEST} of ${m.size} bytes`);
+    // what it is, before anything of it is written
+    const manifest = readManifest(src, readEntry(src, m).toString("utf8"));
+    roomFor(os.tmpdir(), entries.reduce((n, e) => n + e.size, 0));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "strom-unpack-"));
+    try {
+      unzipTo(src, dir, entries);
+    } catch (e) {
+      fs.rmSync(dir, { recursive: true, force: true });
+      throw e;
+    }
+    return { manifest, zip: src, dir: path.join(dir, ...m.name.split("/").slice(0, -1)), tmp: dir };
   } catch (e) {
-    fs.rmSync(dir, { recursive: true, force: true });
-    throw e;
+    throw asRefusal(src, e);
   }
 }
 
@@ -400,8 +466,12 @@ export function unpack(pack: { manifest: PackManifest; dir: string }, treesDir: 
       throw new StromError(`${f} in the package is not the image its name says — damaged on the way?`, { hint: "ask for the package again" });
     media.push({ from: file, to: path.join(shared, ...f.split("/")) });
   }
-  fs.cpSync(from, root, { recursive: true, errorOnExist: true });
+  // room for all of it before a byte is written: an image cut short would stand in the store as whole
+  const images = media.reduce((n, x) => n + (fs.existsSync(x.to) ? 0 : fs.statSync(x.from).size), 0);
+  roomFor(shared, images);
+  roomFor(treesDir, measure(from).bytes + (sameDisk(treesDir, shared) ? images : 0));
   try {
+    fs.cpSync(from, root, { recursive: true, errorOnExist: true });
     const batches = keepBatchesOnly(root, m.batches ?? []);
     const tree = Tree.open(root, env);
     const bad = verifyFull(tree).findings.filter((f) => f.level === "error");

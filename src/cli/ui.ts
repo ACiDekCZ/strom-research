@@ -4557,6 +4557,8 @@ export const UI = {
   "ui.error.pack.no-manifest.hint": "the ZIP file that came",
   "ui.error.pack.bad": "the file is damaged, or strom did not make it ({what}). Nothing of it was taken.",
   "ui.error.pack.bad.hint": "ask for the file again, sent as a file as it is",
+  "ui.error.pack.over": "the ZIP file holds more than strom unpacks ({what}). Nothing of it was taken.",
+  "ui.error.pack.over.hint": "from somebody known: unpack it with the system, then: strom unpack \"<the folder>\"",
   "ui.error.zip.large": "the ZIP file is over 4 GB: strom does not read one so large.",
   "ui.error.zip.large.hint": "unpack it with the system, then: strom unpack \"<the folder>\"",
   "ui.error.pack.too-large": "the package would be over 4 GB — too much for one ZIP file: the whole folder {folder} copied (to a USB disk, into a cloud folder) takes the research along",

@@ -5083,6 +5083,8 @@
   "ui.error.pack.no-manifest.hint": "podać plik ZIP, który przyszedł",
   "ui.error.pack.bad": "plik jest uszkodzony albo nie utworzył go strom ({what}). Nic z niego nie zostało przejęte.",
   "ui.error.pack.bad.hint": "poprosić o plik ponownie, wysłany jako plik bez zmian",
+  "ui.error.pack.over": "w pliku ZIP jest więcej, niż strom rozpakowuje ({what}). Nic z niego nie zostało przejęte.",
+  "ui.error.pack.over.hint": "od kogoś znajomego: rozpakować go systemem, potem: strom unpack \"<folder>\"",
   "ui.error.zip.large": "plik ZIP ma ponad 4 GB: tak dużego strom nie czyta.",
   "ui.error.zip.large.hint": "rozpakować go systemem, potem: strom unpack \"<folder>\"",
   "ui.error.pack.too-large": "paczka miałaby ponad 4 GB – za dużo na jeden plik ZIP: badanie przeniesie skopiowany cały folder {folder} (na dysk USB, do folderu w chmurze)",

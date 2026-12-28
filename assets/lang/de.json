@@ -5083,6 +5083,8 @@
   "ui.error.pack.no-manifest.hint": "die ZIP-Datei angeben, die gekommen ist",
   "ui.error.pack.bad": "die Datei ist beschädigt oder stammt nicht von strom ({what}). Nichts daraus wurde übernommen.",
   "ui.error.pack.bad.hint": "um die Datei noch einmal bitten, unverändert als Datei geschickt",
+  "ui.error.pack.over": "in der ZIP-Datei ist mehr, als strom entpackt ({what}). Nichts daraus wurde übernommen.",
+  "ui.error.pack.over.hint": "von jemand Bekanntem: mit dem System entpacken, dann: strom unpack \"<Ordner>\"",
   "ui.error.zip.large": "die ZIP-Datei ist über 4 GB groß: so große liest strom nicht.",
   "ui.error.zip.large.hint": "mit dem System entpacken, dann: strom unpack \"<Ordner>\"",
   "ui.error.pack.too-large": "das Paket hätte über 4 GB – zu viel für eine ZIP-Datei: der ganze Ordner {folder}, kopiert (auf einen USB-Datenträger, in einen Cloud-Ordner), nimmt die Forschung mit",
