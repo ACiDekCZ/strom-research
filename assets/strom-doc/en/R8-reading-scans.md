@@ -126,7 +126,7 @@ The agent never downloads by itself: not by a command, a script or its own brows
 | Level | What strom does by itself |
 |---|---|
 | allowed | catalogue and images, at the service's pace |
-| restricted | catalogue; images only with a person's permission for the archive: slowly, or through their browser, otherwise by hand |
+| restricted | catalogue; images the way a person chose for the archive, otherwise the default way: slowly, or through the agent's browser, otherwise by hand ([R9.2](R9-archives.md#R9.2)) |
 | by hand only | catalogue; images only by hand |
 | forbidden | no automated access |
 | unknown | as restricted |
@@ -137,9 +137,9 @@ The agent never downloads by itself: not by a command, a script or its own brows
     by the server;
   - only a person may make an archive milder, give permission and accept a milder reading by a downloader; an agent
     may only make an archive stricter;
-  - pace: without a figure from the service at least 2 s between two requests to a server. With the permission
-    "slowly" at most one image in 10 s and at most 120 an hour (a person's pace), unless the person set their own for
-    the server; strom never makes it faster.
+  - pace: without a figure from the service at least 2 s between two requests to a server. The way "slowly" at most
+    one image in 10 s and at most 120 an hour (a person's pace), unless the person set their own for the server; strom
+    never makes it faster.
 - **Method only:** download only the images the task reads, never a whole book "just in case". The book is downloaded
   by the session that reads it. An archive without a downloader: the agent builds one (`strom connector new`) by the
   portal's terms and robots.txt.

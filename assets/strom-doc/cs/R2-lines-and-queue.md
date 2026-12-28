@@ -392,7 +392,8 @@ nebo čeká, protože je linie pozastavená.
 ## R2.5 Předání úkolu jinému člověku nebo na jiný počítač
 
 Úkol z fronty může udělat někdo jiný na svém počítači, nebo vlastní druhý počítač. Přenáší se jeden soubor ZIP tam
-a jeden zpět. Strom sám nic neposílá: soubor předá člověk, jak je zvyklý.
+a jeden zpět. Strom sám nic neposílá: soubor předá člověk, jak je zvyklý. Kroky níže jsou pro terminál; totéž
+v aplikaci popisuje [R2.5.4](#R2.5.4), víc úkolů v jednom souboru [R2.5.5](#R2.5.5).
 
 1. **Předat:** `strom task hand T0012 --to "Marie Vlková"` ukáže náhled, co odejde a co zůstane
    ([R2.5.1](#R2.5.1)). S `--yes` zapíše soubor na plochu (jinam `--out`) a úkol je předaný. Na vlastní druhý počítač
@@ -412,8 +413,9 @@ a jeden zpět. Strom sám nic neposílá: soubor předá člověk, jak je zvykl�
     zpět ([R2.5.3](#R2.5.3)). Po víc než 30 dnech bez výsledku ho terminál připomene;
   - z malého výzkumu se úkol dál nepředává, jen se vrací výsledek;
   - předat, otevřít, vrátit, převzít i vzít zpět smí jen člověk, nikdy agent ([R6.6](R6-awaiting-action.md#R6.6)).
+    Výjimka: o výsledku smí rozhodnout agent tam, kde to člověk předem zapnul ([R2.5.6](#R2.5.6)).
 - **Ovládání:** terminál: příkazy výše; předané úkoly vypíše `strom task list --handed` (komu, odkdy, kolik výsledků
-  se vrátilo). Aplikace: předaný úkol je v **Čeká na vyřízení** se štítkem **Předáno**, komu a odkdy; jen k přečtení.
+  se vrátilo). Aplikace: [R2.5.4](#R2.5.4).
 - **Platí od:** výzkum novější než 1.46.0, aplikace novější než 3.41.0
 
 <!-- zdroj: research:b2a6e64c src/commands/taskhand.ts, taskunpack.ts, taskreturn.ts, taskaccept.ts, tasks.ts (--handed) · src/core/handover.ts (FROM open/parked/waiting, assertNotHanded, takeBack, HANDED_LONG_DAYS 30) · src/core/smalltree.ts · strom help task hand|return|accept|undo, unpack · app:src/task-handed.ts, strings.ts live.waitingHandedKind, waitingHandedTo, waitingHandedResults, taskHanded · dirigent:spec/201 K1.1–K3.7, prace/1226-research-201-u6/cesta.md -->
@@ -478,10 +480,95 @@ Předání i převzetí výsledku jde vzít zpět.
 - **Hranice:**
   - navázala-li na převzaté záznamy pozdější změna, výzkum vrácení odmítne celé a vypíše ji
     ([R11.8.2](R11-material-from-the-user.md#R11.8.2));
-  - po vrácení převzetí je potřeba strom v aplikaci načíst z výzkumu znovu (**Načíst verzi výzkumu**,
+  - vrací se vždy poslední převzetí;
+  - po vrácení převzetí v terminálu je potřeba strom v aplikaci načíst z výzkumu znovu (**Načíst verzi výzkumu**,
     [S2.7.1](S2-edits-from-the-app.md#S2.7.1)), než se v ní něco upraví. Okno, které převzaté záznamy ještě drží, by
-    je s další úpravou poslalo zpět jako nové.
-- **Ovládání:** terminál: `strom task hand T… --back`, `strom task undo T… [--yes]`.
+    je s další úpravou poslalo zpět jako nové. Po vrácení v aplikaci se strom načte sám;
+  - tentýž soubor se po vrácení ukáže jako přehled a čeká na potvrzení, i když jinak rozhoduje agent
+    ([R2.5.6](#R2.5.6)).
+- **Ovládání:** terminál: `strom task hand T… --back`, `strom task undo T… [--yes]`. Aplikace: **Vzít zpět do
+  fronty…** a **Vrátit přijetí…** ([R2.5.4](#R2.5.4)).
 - **Platí od:** výzkum novější než 1.46.0
 
 <!-- zdroj: research:b2a6e64c src/core/taskundo.ts, acceptundo.ts, handover.ts takeBack · assets/lang/cs.json ui.task.undo.result.*, ui.task.accept.meanwhile.back · dirigent:test/ověření 1227 křížem, nález 2 -->
+
+<a id="R2.5.4"></a>
+### R2.5.4 Předání, vrácení a přijetí v aplikaci
+
+Aplikace umí celou cestu jako terminál, se stejnými pravidly. Převzetí výsledku se v ní jmenuje **přijetí**.
+
+| Krok | Kde | Co se děje |
+|---|---|---|
+| předat | **Přehled výzkumu → Fronta**, ⋯ u úkolu → **Předat úkol…** | krok 1 **Komu**: **Jinému člověku**, nebo **Na vlastní druhý počítač**; krok 2 **Co odejde**: počty, skeny k přidání a odebrání, texty k přečtení. Pak vznikne soubor a **Průvodní text** ke zkopírování |
+| sledovat | **Čeká na vyřízení → Předáno** | komu, odkdy a co je na řadě; **Vytvořit soubor znovu**, **Vzít zpět do fronty…**; po víc než 30 dnech připomenutí s textem ke zkopírování |
+| otevřít u příjemce | soubor přetáhnout do okna Stromu, nebo **Výzkum → Otevřít soubor…** | **Otevřít jako nový výzkum**; týž soubor druhý výzkum nevytvoří |
+| vrátit | u příjemce **Přehled výzkumu → Úkol od jiného výzkumu → Vrátit výsledek…** | **Hotový**, nebo **Nedokončený** s tím, co zbývá; vznikne soubor s výsledkem |
+| přijmout | soubor přetáhnout do okna Stromu, nebo **Přijmout výsledek…** u předaného úkolu | jeden přehled: **Nové** se zapíše najednou, **Změny** po zaškrtnutí, **Možná stejná osoba** podle odpovědi **Ano, tatáž** / **Ne, jiná** / **Teď nevím**, **Rozpory** jdou do **Čeká na vyřízení** |
+| vrátit přijetí | **Vrátit přijetí…** v okně přijetí a v **Deníku** | zmizí vše, co výsledek zapsal, a úkol je znovu předaný ([R2.5.3](#R2.5.3)) |
+
+- **Hranice:**
+  - předání potřebuje spárování aplikace s výzkumem ([R5.6.2](R5-conflicts.md#R5.6.2)) a běžící výzkum;
+  - úkol o někom, kdo možná žije, odejde jinému člověku jen po potvrzení v kroku 2;
+  - jeden soubor má nejvýš 1 GB; je-li větší, aplikace nabídne, co vynechat;
+  - u převzatého údaje, pramene a hledání aplikace ukazuje „· od: …“. Do exportu, dárku, knihy ani zálohy tato
+    poznámka nejde;
+  - po odpovědi **Teď nevím** přibude nová osoba a otázka **Stejná osoba?** počká v **Čeká na vyřízení**. Co
+    v přehledu zůstalo nerozhodnuté, otevře tamtéž zbytek výsledku.
+- **Na telefonu** a dalším spárovaném zařízení jde výsledek přijmout ze souboru v zařízení, přijetí vrátit, vzít
+  úkol zpět a připomenout. Předat úkol, otevřít cizí úkol, vrátit výsledek a zapnout **Rozhoduje AI** jde jen na
+  počítači s výzkumem.
+- **Ovládání:** aplikace: tabulka výše.
+- **Platí od:** aplikace novější než 3.41.0, výzkum novější než 1.46.0
+
+<!-- zdroj: app:a57692d4 src/strings.ts live.handover.* (stepWho, stepWhat, toPerson, toComputer, menuOpen, openDo, returnTitle, stateDone, acceptTitle, sameQ, undoAccept, decidePhone, whyPhone, whyReturnPhone, openPhone, errPair), src/task-handover*.ts, src/handed-from.ts, src/ui/handover-*-ui.ts · research:926ad606 src/core/taskpack.ts TASK_PACK_LIMITS total, device-allow.ts handover · SPEC.md 1227-app-201-a1 až a6, 1228-app-201-a8, a9 -->
+
+<a id="R2.5.5"></a>
+### R2.5.5 Víc úkolů v jednom souboru
+
+Jedním souborem jde předat nejvýš 200 úkolů, i všechny čekající úkoly jedné linie. Osoby, prameny a skeny společné
+více úkolům jdou v souboru jednou. Příjemce z něj má jeden malý výzkum se všemi úkoly.
+
+- **Co předat nejde,** náhled řekne u každého úkolu a ostatní odejdou. Úkol o někom, kdo možná žije, se
+  potvrzuje zvlášť; bez potvrzení zůstane ve frontě.
+- **Vrácení po částech:** příjemce vrátí hotové úkoly hned a ostatní později dalším výsledkem. U každého úkolu řekne,
+  jestli je hotový, nebo co zbývá. Další výsledek nese i všechno z dřívějších.
+- **Převzetí:** jeden přehled a jedno potvrzení, údaje po úkolech, společné jednou. U dalšího výsledku se ukáže jen to,
+  co přibylo. Nevrácené úkoly zůstávají předané.
+- **Vzít zpět** jde jeden úkol, nebo všechny nevrácené. Vrátit převzetí jde jen celé, se všemi úkoly výsledku.
+- **Ovládání:** terminál: `strom task hand T0012 T0015 --to "<jméno>"`, celá linie `strom task hand G0001 …`;
+  `strom task return T0012`; zpět `strom task hand T0012 --back`, všechny `--back --all`. Aplikace: ve **Frontě**
+  výběr úkolů → **Předat… (3)**, nebo ⋯ u linie → **Předat úkoly linie (3)…**; **Vzít zpět všechny…**.
+- **Platí od:** výzkum novější než 1.46.0, aplikace novější než 3.41.0
+
+<!-- zdroj: research:926ad606 src/core/handover.ts HAND_TASKS_MAX 200, handmany.ts · strom help task hand|return|accept|undo · app:a57692d4 src/strings.ts live.handover giveMany, giveLine, sharedOnce, livingStaysHome, returnLeadMany, takeBackAll, undoWholeMany · SPEC.md 1227-app-201-a4b, a4c -->
+
+<a id="R2.5.6"></a>
+### R2.5.6 Kdo rozhoduje o výsledku: posouzení agentem a Rozhoduje AI
+
+O výsledku rozhoduje člověk. Agent mu může poradit, nebo rozhodnout sám, když to člověk předem zapnul. V obou
+případech čerpá předplatné agenta na počítači s výzkumem.
+
+- **Posouzení agentem** (**Nechat posoudit agentem** v přehledu přijetí): agent porovná výsledek s výzkumem a nové
+  údaje se skeny a ke každé položce navrhne volbu s důvodem. Návrhy jsou předvyplněné se štítkem **navrhl agent**,
+  změnit jde každý. Bez potvrzení se nic nezapíše.
+- **Rozhoduje AI:** agent výsledek posoudí hned po otevření souboru a strom zapíše to, čím si je agent jistý, jako
+  jednu změnu. Rozhodnutí mají štítek **rozhodl agent** s důvodem a jdou vrátit jako každé převzetí
+  ([R2.5.3](#R2.5.3)). Nastavení je zvlášť pro dva druhy výsledků, výchozí je u obou člověk:
+
+| Výsledek | Co agent rozhodne | Co vždy čeká na člověka |
+|---|---|---|
+| **Z vlastního počítače** (Rozhoduje AI je doporučené) | změny, nové údaje i spojení s osobou, která už ve stromu je | rozpory, čím si agent není jistý a co neposoudil |
+| **Od jiného člověka** (Rozhoduje AI se nedoporučuje) | změny a nové údaje, které sedí se skenem | také možná stejná osoba, nové osoby a rodiny a údaje neporovnané se skenem |
+
+- **Hranice:**
+  - **Rozhoduje AI** zapne jen člověk ve svém terminálu; z aplikace se otevře otázka v terminálu výzkumu. Zpět na
+    člověka to přepne kdokoli. Volba je uložená na tomto počítači, s výzkumem se nepřenáší;
+  - když agent narazí na limit, skončí chybou, někdo ho zastaví nebo se výzkum mezitím změní, z rozhodování agenta
+    se nic nezapíše a rozhoduje člověk;
+  - přepnutí nemění už převzaté výsledky.
+- **Ovládání:** aplikace: **Výzkum u stromu → Kdo rozhoduje výsledky předaných úkolů**; co zbylo, otevře **Čeká na
+  vyřízení**, důvody ukáže **Deník** (**Co rozhodl agent**). Terminál: `strom task accept "<výsledek.zip>" --review`;
+  `strom config set handover.decide.own human|agent` a `handover.decide.other`, jen pro jeden výzkum `--for-tree`.
+- **Platí od:** výzkum novější než 1.46.0, aplikace novější než 3.41.0
+
+<!-- zdroj: research:926ad606 src/core/handoverdecide.ts, resultreview.ts, src/commands/resultauto.ts, config.ts handover.decide.own|other · assets/lang/cs.json ui.setup.handover*, ui.consent.handover.own|other, ui.task.accept.review.*, auto.* · app:a57692d4 src/strings.ts live.handover review*, decide*, auto* · dirigent:spec/201 -->

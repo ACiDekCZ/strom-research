@@ -11,7 +11,7 @@ Jak imiona i nazwiska trafiają do drzewa z GEDCOM, opisuje [A2](A2-loading-a-fa
 
 Ród to linia po mieczu od najstarszego znanego nosiciela nazwiska. Aplikacja liczy go tylko z danych drzewa i zapisuje
 wyłącznie ręczne poprawki, więc to samo drzewo daje zawsze te same rody.
-Ród wyznacza założyciel, nie nazwisko. Jedno nazwisko może więc mieć kilka niepołączonych rodów, a jeden ród może mieć
+Ród wyznacza założyciel, nie nazwisko. Nazwę ma według najczęstszego nazwiska członków ([A4.4](#A4.4)). Jedno nazwisko może więc mieć kilka niepołączonych rodów, a jeden ród może mieć
 kilka zapisów nazwiska.
 
 Każda osoba ma jeden ród z urodzenia. Aplikacja znajduje go według „rodzica w linii”:
@@ -53,7 +53,7 @@ Każda osoba ma jeden ród z urodzenia. Aplikacja znajduje go według „rodzica
 <a id="A4.1.1"></a>
 ### A4.1.1 Ręczna edycja rodu
 
-Wyliczenie można poprawić w oknie **Edytuj ród…** (szczegóły rodu albo menu **Akcje rodu** przy wierszu **Ród**
+Wyliczenie i nazwę można poprawić w oknie **Edytuj ród…** (szczegóły rodu albo menu **Akcje rodu** przy wierszu **Ród**
 osoby).
 
 | Edycja | Element | Co się stanie |
@@ -61,6 +61,8 @@ osoby).
 | Inny założyciel | **Założyciel → Zmień…** | linia nad wybraną osobą nie przekaże rodu |
 | Osobna linia | **Załóż ród od osoby…** (przy osobie **Załóż ród od tej osoby…**) | osoba i jej potomkowie tworzą nowy ród |
 | Powrót | **Przywróć wybór automatyczny** | ród jest znowu według wyliczenia |
+| Nazwa | **Nazwa rodu → Zmień…**, **Zmień nazwę** | ród nosi nazwisko wybrane z rodu albo własną nazwę (najwyżej 60 znaków); nazwiska osób się nie zmieniają |
+| Nazwa automatyczna | **Przywróć automatyczną** | ród nazywa się znowu według najczęstszego nazwiska ([A4.4](#A4.4)) |
 | Forma nazwiska | **+ forma**, **Usuń formę** | zmienia formy nazwiska całego drzewa ([A4.7](#A4.7)) |
 
 - **Granice:**
@@ -70,8 +72,12 @@ osoby).
     forma nazwiska („Linii nie łączy forma, lecz relacja rodzic–dziecko.”).
   - Drzewo tylko do odczytu i obserwowane drzewo można tylko przeglądać. Zmieniać można tylko otwarte drzewo.
   - Przy drzewie połączonym z badaniem badanie dostaje poprawkę rodu tak samo jak grupy form (wysyłanie zmian zob.
-    S2).
-- **Obowiązuje od:** aplikacja 3.19.0
+    S2). Własną nazwę przenosi tylko badanie nowsze niż 1.46.0; ze starszym zostaje w aplikacji.
+  - Własna nazwa zostaje, nawet gdy nad założycielem przybędzie starszy przodek. Gdy linia dołączy do większego rodu
+    o innym nazwisku, nazwy nie widać; po rozdzieleniu linii obowiązuje znowu.
+- **Obowiązuje od:** aplikacja 3.19.0; nazwa rodu w aplikacji nowszej niż 3.41.0
+
+<!-- zdroj (název): app:a57692d4 src/lineage.ts ROD_NAME_MAX 60, applyLineNames (aspoň polovina skutečných členů, nebo stejné automatické jméno), src/ui/lineage-edit-ui.ts, strings.ts lineage.edit.name, revertName, rename, preview.named, namedAuto, surnamesStay · src/ged-exporter.ts _STROM_LINE_NAME · research:12b13551 · dirigent:spec/207 -->
 
 <!-- zdroj: app:src/lineage.ts:1036 LineageChange · :1176 applyLineageChange · :1247 previewOverride · src/ui/lineage-edit-ui.ts · src/ged-exporter.ts _STROM_LINE · strings.ts lineage.edit.*, lineage.preview.* -->
 
@@ -122,8 +128,17 @@ Ród z najwyżej 4 rzeczywistymi członkami jest mały. Osób wżenionych nie wl
 <a id="A4.4"></a>
 ## A4.4 Kolejność i nazwy rodów
 
-Ród nazywa się nazwiskiem założyciela. Ród, który założyła kobieta, nosi formę pierwszego mężczyzny w linii. Jeśli ród
-ma tę samą nazwę co inne rody, dostaje w nawiasie rozróżnienie.
+Ród nazywa się nazwiskiem, które nosi najwięcej jego członków, albo nazwą, którą nadał mu człowiek
+([A4.1.1](#A4.1.1)). Jeśli ród ma tę samą nazwę co inne rody, dostaje w nawiasie rozróżnienie.
+
+- **Najczęstsze nazwisko:** liczą się rzeczywiści członkowie; wszystkie zapisy oraz męskie i żeńskie formy jednego
+  nazwiska liczą się razem i używa się najczęstszego zapisu męskiego. Kobieta zapisana pod nazwiskiem męża się nie
+  liczy. Przy remisie decyduje nazwisko, które nosi młodsze pokolenie, a gdy i to nie rozstrzyga, nazwisko założyciela.
+- **Dawniej:** gdy założyciel nazywał się inaczej niż ród, szczegóły rodu pokazują wiersz **Dawniej** z jego
+  nazwiskiem. Wyszukiwanie znajduje ród także według niego. Inny zapis lub żeńska forma tego samego nazwiska nie pokazuje
+  się jako **Dawniej**.
+- **Przykład:** Matěj Vlk miał syna Jana Horáka, po którym było dziewięcioro Horáków. Ród nazywa się Horák, dawniej
+  Vlk.
 
 | Kolejność rozróżnienia | Przykład |
 |---|---|
@@ -147,11 +162,17 @@ ma tę samą nazwę co inne rody, dostaje w nawiasie rozróżnienie.
 - **Obsługa:** **Przegląd drzewa → Rody**, pole „Szukaj rodu, miejscowości lub osoby…”. Sekcja **Rody** menu
   **Wybór ▾** na pasku narzędzi ma tę samą kolejność i nazwy, z **Inne rodziny** ([A6.6.1](A6-views.md#A6.6.1)).
 - **Obowiązuje od:** aplikacja 3.19.0 (lista **Rody** na pasku narzędzi 3.21.0, od 3.31.0 sekcja **Rody** menu
-  **Wybór ▾**)
+  **Wybór ▾**). Nazwa według najczęstszego nazwiska i wiersz **Dawniej** w aplikacji nowszej niż 3.41.0; do wersji
+  3.41.0 ród nazywa się nazwiskiem założyciela, a ród założony przez kobietę formą pierwszego mężczyzny w linii.
 - **Od aplikacji 3.36.0:** w chronionym wyniku nazwa rodu nie bierze nic od chronionej osoby żyjącej
   ([S11.2](S11-protecting-living-people.md#S11.2)): rozróżniające miejsce liczy tylko zapisy, które wynik pokazuje
   (księga: rozdziały, żywa pagina, strona tytułowa, tytuł okna księgi; strony rodu). Ukryty założyciel nie daje roku
   ani imienia.
+- **W zapisanym HTML i w prezencie** (aplikacja nowsza niż 3.41.0) nazwę liczy się tylko z nazwisk, które wynik
+  pokazuje, i może się różnić od aplikacji. Nazwisko, które noszą tylko osoby chronione, nie pokaże się jako nazwa, nawet
+  we własnej nazwie.
+
+<!-- zdroj (novější než 3.41.0): app:a57692d4 src/lineage.ts autoNameOf, rodFormerSurname, withShownNames, src/ui/tree-overview.ts fact former, strings.ts treeOverview.rods.formerName · dirigent:spec/207 K1.1–K1.4 -->
 
 <!-- zdroj 3.36.0: app:36eef2f6 src/lineage.ts rodLabel (obec jen ze záznamů výstupu, skrytý zakladatel bez roku a jména), src/book.ts, src/book-model.ts, src/ui/book-ui.ts, src/person-page.ts · dirigent:spec/166 D-b -->
 <!-- zdroj: app:src/lineage.ts:393 computeLineages (řazení) · :567 summarise · :672 founderYearOf · :938 rodLabel · src/rods-overview.ts:23 rodSize · :33 sortRods · :46 AXIS_STEP · :79 rodMatches · :98 ROD_SEARCH_FROM · :114 founderPlace · src/ui/tree-overview.ts:160 RODS_SORT_KEY -->
@@ -330,7 +351,9 @@ najpierw nazwisko po ślubie, potem rodowe. Marie z nazwiskiem rodowym Horákov�
 ## A4.7 Formy nazwiska drzewa i propozycje z badania
 
 Różne zapisy jednego nazwiska (Horák, Horak, Horrák) można połączyć w grupę. Grupa obowiązuje w całym drzewie:
-wyszukiwanie, scalanie osób i rody traktują wtedy formy jako jedno nazwisko, także u osób dodanych później.
+wyszukiwanie, scalanie osób i rody traktują wtedy formy jako jedno nazwisko, także u osób dodanych później. Forma męska
+i żeńska (Horák, Horáková) łączą się same ([A4.5](#A4.5)); ręcznie łączy się tylko różne zapisy. Grupa form nie nadaje
+rodowi innego nazwiska, do tego służy **Nazwa rodu** ([A4.1.1](#A4.1.1)).
 
 - **Granice:**
   - Grupa, która nakłada się na inną, łączy się z nią w jedną.

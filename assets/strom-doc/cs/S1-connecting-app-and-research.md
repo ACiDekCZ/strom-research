@@ -428,7 +428,7 @@ stromu z výzkumu je strom bez výzkumu. Nic do výzkumu neposílá: sama, tlač
   dosavadní strom po **Otevřít jako kopii** u stromu z výzkumu (nový strom z výzkumu bere jeho aktualizace, strom
   se změnami zůstane, jak je, jako kopie; [S1.2](#S1.2)), druhé načtení souboru JSON téhož výzkumu, sloučení
   do nového stromu ([A8.10](A8-merging-trees.md#A8.10)) a stromy obnovené ze zálohy všech stromů jako nové.
-- **Jak se kopie ukáže:** ve Správě stromů a v kroku 1 průvodce sloučením „kopie stromu „{název}“ · bez výzkumu“,
+- **Jak se kopie ukáže:** ve Správě stromů a v prvním kroku průvodce sloučením „kopie stromu „{název}“ · bez výzkumu“,
   s vypnutým přepínačem **Výzkum zapnutý**. Akce výzkumu nemá; ⋯ nabízí jen **Zapnout výzkum…**.
 - **Poslat změny z výzkumu:** odkaz, kterým si výzkum o úpravy řekne, pošle vždy jen strom, který k výzkumu patří.
   Dotaz, který strom poslat, už není.

@@ -332,11 +332,11 @@ změn stromu: chybějící údaje žijících by vypadaly jako smazané.
   pole `privacy` (`mode`, `living`). Režimy se v souboru jmenují jako ve výzkumu: Jen příjmení `surname`, Skrýt
   jména `hidden`. Plná data a výstup bez žijících značku nemají. Chráněný soubor nikdy nenese vazbu na výzkum.
 - **Import v aplikaci:**
-  - souhrn importu GEDCOM, **Importovat jako nový strom** a krok 1 průvodce sloučení řeknou: „Soubor je chráněný
+  - souhrn importu GEDCOM, **Importovat jako nový strom** a první krok průvodce sloučením řeknou: „Soubor je chráněný
     ({režim}): údaje N žijících osob v něm chybí.“; soubor s **Vynechat žijící** (`omit`, od aplikace 3.35.0
     a výzkumu 1.40.0): „Soubor je chráněný ({režim}): vynechává N žijících osob.“;
-  - průvodce začne volbou **Nový strom**; nový strom se jmenuje „{soubor} (chráněná kopie)“;
-  - s **Přidat do stromu** krok 1 dodá „Žijící se přidají jako chránění (bez údajů).“ Spojená chráněná osoba
+  - průvodce začne volbou **Vytvořit z toho nový strom**; nový strom se jmenuje „{soubor} (chráněná kopie)“;
+  - s **Přidat do stromu** první krok dodá „Žijící se přidají jako chránění (bez údajů).“ Spojená chráněná osoba
     nepřepíše ve stromu jména ani data;
   - vazba JSON na výzkum se nepřevezme;
   - soubor výzkumu s ochranou se nikdy neotevře jako strom výzkumu ani ho neaktualizuje a živé sledování ho

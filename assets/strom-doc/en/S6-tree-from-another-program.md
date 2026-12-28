@@ -227,8 +227,8 @@ thus be restored.
   - the backup **Before merge** stays while the merge can be undone: the rotation of backups does not delete it. When
     another one would have to go because of it, the guide asks ([A8.10](A8-merging-trees.md#A8.10));
   - without a backup the merge is not written;
-  - undoing a merge takes its own backup **Before undoing a merge**, also always; the rotation does not delete it while
-    the merge can be restored;
+  - undoing a merge takes its own backup **Before undoing a merge**, also always; the rotation does not delete it
+    while the merge can be redone;
   - detaching a copy from a shared research takes the backup **Before the data update of a new version**
     ([S1.10.2](S1-connecting-app-and-research.md#S1.10.2));
   - a single merge can be taken back without restoring the whole backup: **Undo the merge…**

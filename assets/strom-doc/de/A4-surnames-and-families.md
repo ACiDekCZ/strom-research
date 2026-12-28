@@ -12,7 +12,8 @@ Wie die Namen aus GEDCOM in den Stammbaum kommen, beschreibt [A2](A2-loading-a-f
 Eine Stammlinie ist die Linie in männlicher Folge vom ältesten bekannten Träger des Namens. Die App berechnet sie nur
 aus den Daten des Stammbaums und speichert nur Korrekturen von Hand, sodass derselbe Stammbaum immer dieselben
 Stammlinien ergibt.
-Die Stammlinie bestimmt der Stammvater, nicht der Nachname. Ein Nachname kann so mehrere unverbundene Stammlinien
+Die Stammlinie bestimmt der Stammvater, nicht der Nachname. Sie heißt nach dem häufigsten Nachnamen ihrer Mitglieder
+([A4.4](#A4.4)). Ein Nachname kann so mehrere unverbundene Stammlinien
 haben, und eine Stammlinie kann mehrere Schreibungen des Namens haben.
 
 Jede Person hat eine Herkunftslinie. Die App findet sie über den „Elternteil in der Linie“:
@@ -57,7 +58,7 @@ Jede Person hat eine Herkunftslinie. Die App findet sie über den „Elternteil 
 <a id="A4.1.1"></a>
 ### A4.1.1 Stammlinie von Hand bearbeiten
 
-Die Berechnung lässt sich im Dialog **Stammlinie bearbeiten…** korrigieren (Detail der Stammlinie oder das Angebot
+Die Berechnung und der Name lassen sich im Dialog **Stammlinie bearbeiten…** korrigieren (Detail der Stammlinie oder das Angebot
 **Aktionen zur Stammlinie** bei der Zeile **Stammlinie** einer Person).
 
 | Bearbeitung | Element | Was geschieht |
@@ -65,6 +66,8 @@ Die Berechnung lässt sich im Dialog **Stammlinie bearbeiten…** korrigieren (D
 | Anderer Stammvater | **Stammvater → Ändern…** | die Linie über der gewählten Person gibt die Stammlinie nicht weiter |
 | Eigene Linie | **Linie ab Person beginnen…** (bei einer Person **Stammlinie ab dieser Person beginnen…**) | die Person und ihre Nachkommen bilden eine neue Stammlinie |
 | Rückkehr | **Automatisch wiederherstellen** | die Stammlinie folgt wieder der Berechnung |
+| Name | **Name der Stammlinie → Ändern…**, **Umbenennen** | die Stammlinie trägt einen aus ihr gewählten Nachnamen oder einen eigenen Namen (höchstens 60 Zeichen); die Nachnamen der Personen ändern sich nicht |
+| Automatischer Name | **Automatischen wiederherstellen** | die Stammlinie heißt wieder nach dem häufigsten Nachnamen ([A4.4](#A4.4)) |
 | Namensform | **+ Form**, **Form entfernen** | ändert die Formen des Nachnamens im ganzen Stammbaum ([A4.7](#A4.7)) |
 
 - **Grenzen:**
@@ -77,8 +80,13 @@ Die Berechnung lässt sich im Dialog **Stammlinie bearbeiten…** korrigieren (D
   - Ein schreibgeschützter und ein verfolgter Stammbaum lassen sich nur ansehen. Ändern lässt sich nur der geöffnete
     Stammbaum.
   - Bei einem mit der Forschung verbundenen Stammbaum bekommt die Forschung die Korrektur der Stammlinie genauso wie
-    die Gruppen von Formen (Senden der Änderungen siehe S2).
-- **Gilt seit:** App 3.19.0
+    die Gruppen von Formen (Senden der Änderungen siehe S2). Einen eigenen Namen überträgt nur eine Forschung neuer als
+    1.46.0; mit einer älteren bleibt er in der App.
+  - Ein eigener Name bleibt, auch wenn über dem Stammvater ein älterer Vorfahre hinzukommt. Schließt sich die Linie einer
+    größeren Stammlinie mit anderem Namen an, wird der Name nicht gezeigt; nach dem Trennen der Linien gilt er wieder.
+- **Gilt seit:** App 3.19.0; der Name der Stammlinie in einer App neuer als 3.41.0
+
+<!-- zdroj (název): app:a57692d4 src/lineage.ts ROD_NAME_MAX 60, applyLineNames (aspoň polovina skutečných členů, nebo stejné automatické jméno), src/ui/lineage-edit-ui.ts, strings.ts lineage.edit.name, revertName, rename, preview.named, namedAuto, surnamesStay · src/ged-exporter.ts _STROM_LINE_NAME · research:12b13551 · dirigent:spec/207 -->
 
 <!-- zdroj: app:src/lineage.ts:1036 LineageChange · :1176 applyLineageChange · :1247 previewOverride · src/ui/lineage-edit-ui.ts · src/ged-exporter.ts _STROM_LINE · strings.ts lineage.edit.*, lineage.preview.* -->
 
@@ -132,9 +140,19 @@ Stammlinien stehen unter **Weitere Familien** (bis 4 Personen), große Stammlini
 <a id="A4.4"></a>
 ## A4.4 Reihenfolge und Namen der Stammlinien
 
-Eine Stammlinie heißt nach dem Nachnamen des Stammvaters. Eine Stammlinie, die eine Frau begründet hat, trägt die
-Form des ersten Mannes in der Linie. Hat eine Stammlinie denselben Namen wie andere Stammlinien, bekommt sie in
-Klammern eine Unterscheidung.
+Eine Stammlinie heißt nach dem Nachnamen, den die meisten ihrer Mitglieder tragen, oder so, wie ein Mensch sie benannt
+hat ([A4.1.1](#A4.1.1)). Hat eine Stammlinie denselben Namen wie andere Stammlinien, bekommt sie in Klammern eine
+Unterscheidung.
+
+- **Der häufigste Nachname:** gezählt werden echte Mitglieder; alle Schreibungen sowie die männlichen und weiblichen
+  Formen eines Namens zählen zusammen, und verwendet wird die häufigste männliche Schreibung. Eine Frau, die unter dem
+  Nachnamen des Mannes erfasst ist, zählt nicht. Bei Gleichstand entscheidet der Nachname, den die jüngere Generation
+  trägt, und wenn auch das nicht entscheidet, der Nachname des Stammvaters.
+- **Früher:** hieß der Stammvater anders als die Stammlinie, zeigt ihr Detail die Zeile **Früher** mit seinem Nachnamen.
+  Die Suche findet die Stammlinie auch danach. Eine andere Schreibung oder die weibliche Form desselben Namens erscheint
+  nicht als **Früher**.
+- **Beispiel:** Matěj Vlk hatte einen Sohn Jan Horák, und nach ihm kamen neun Horáks. Die Stammlinie heißt Horák,
+  früher Vlk.
 
 | Reihenfolge der Unterscheidung | Beispiel |
 |---|---|
@@ -158,11 +176,18 @@ Klammern eine Unterscheidung.
   **Stammlinien** des Menüs **Auswahl ▾** in der Werkzeugleiste hat dieselbe Reihenfolge und dieselben Namen, mit
   **Weitere Familien** ([A6.6.1](A6-views.md#A6.6.1)).
 - **Gilt seit:** App 3.19.0 (Liste **Stammlinien** in der Werkzeugleiste 3.21.0, ab 3.31.0 Abschnitt **Stammlinien**
-  des Menüs **Auswahl ▾**)
+  des Menüs **Auswahl ▾**). Der Name nach dem häufigsten Nachnamen und die Zeile **Früher** in einer App neuer als
+  3.41.0; bis Version 3.41.0 heißt eine Stammlinie nach dem Nachnamen des Stammvaters, eine von einer Frau begründete
+  nach der Form des ersten Mannes in der Linie.
 - **Ab App 3.36.0:** in einer geschützten Ausgabe nimmt der Name einer Stammlinie nichts von einer geschützten
   lebenden Person ([S11.2](S11-protecting-living-people.md#S11.2)): der unterscheidende Ort zählt nur die Einträge, die
   die Ausgabe zeigt (das Buch: Kapitel, Kolumnentitel, Titelseite, Titel des Buchfensters; die Familienseiten). Ein
   ausgeblendeter Begründer gibt kein Jahr und keinen Vornamen.
+- **Im gespeicherten HTML und im Geschenk** (App neuer als 3.41.0) wird der Name nur aus den Nachnamen berechnet, die die
+  Ausgabe zeigt, und kann von der App abweichen. Ein Nachname, den nur geschützte Personen tragen, erscheint nicht als
+  Name, auch nicht in einem eigenen Namen.
+
+<!-- zdroj (novější než 3.41.0): app:a57692d4 src/lineage.ts autoNameOf, rodFormerSurname, withShownNames, src/ui/tree-overview.ts fact former, strings.ts treeOverview.rods.formerName · dirigent:spec/207 K1.1–K1.4 -->
 
 <!-- zdroj 3.36.0: app:36eef2f6 src/lineage.ts rodLabel (obec jen ze záznamů výstupu, skrytý zakladatel bez roku a jména), src/book.ts, src/book-model.ts, src/ui/book-ui.ts, src/person-page.ts · dirigent:spec/166 D-b -->
 <!-- zdroj: app:src/lineage.ts:393 computeLineages (řazení) · :567 summarise · :672 founderYearOf · :938 rodLabel · src/rods-overview.ts:23 rodSize · :33 sortRods · :46 AXIS_STEP · :79 rodMatches · :98 ROD_SEARCH_FROM · :114 founderPlace · src/ui/tree-overview.ts:160 RODS_SORT_KEY -->
@@ -359,7 +384,9 @@ Vlková Horáková“.
 
 Verschiedene Schreibungen eines Namens (Horák, Horak, Horrák) lassen sich zu einer Gruppe verbinden. Die Gruppe gilt
 für den ganzen Stammbaum: Suche, Zusammenführen von Personen und Stammlinien nehmen die Formen dann als einen Namen,
-auch bei später hinzugefügten Personen.
+auch bei später hinzugefügten Personen. Die männliche und die weibliche Form (Horák, Horáková) verbinden sich von
+selbst ([A4.5](#A4.5)); von Hand werden nur verschiedene Schreibungen verbunden. Eine Gruppe von Formen gibt der
+Stammlinie keinen anderen Nachnamen, dafür ist **Name der Stammlinie** da ([A4.1.1](#A4.1.1)).
 
 - **Grenzen:**
   - Eine Gruppe, die sich mit einer anderen überschneidet, wird mit ihr zu einer verbunden.

@@ -246,8 +246,8 @@ Zustand vor dem Import lässt sich so zurückkehren.
     ([A8.10](A8-merging-trees.md#A8.10));
   - ohne Sicherung wird die Zusammenführung nicht geschrieben;
   - das Rückgängigmachen einer Zusammenführung legt eine eigene Sicherung **Vor dem Rückgängigmachen der
-    Zusammenführung** an, ebenfalls immer; die Rotation löscht sie nicht, solange sich die Zusammenführung
-    wiederherstellen lässt;
+    Zusammenführung** an, ebenfalls immer; die Rotation löscht sie nicht, solange sich die Zusammenführung wiederholen
+    lässt;
   - das Trennen einer Kopie von einer geteilten Forschung legt die Sicherung **Vor der Anpassung der Daten an eine neue
     Version** an ([S1.10.2](S1-connecting-app-and-research.md#S1.10.2));
   - eine einzelne Zusammenführung lässt sich auch ohne Wiederherstellen der ganzen Sicherung zurücknehmen:

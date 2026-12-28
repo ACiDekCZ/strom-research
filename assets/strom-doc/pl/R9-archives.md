@@ -12,8 +12,8 @@ Przebieg w skrócie:
 
 1. **Archiwum:** strom zna warunki archiwów z listy dostarczonej z badaniem i z innych źródeł. Rozstrzyga najsurowsze
    z nich ([R9.1](#R9.1)).
-2. **Zgoda:** archiwum z ograniczeniem otwiera tylko zgoda człowieka: powoli, przez przeglądarkę albo tylko ręcznie
-   ([R9.2](#R9.2)).
+2. **Droga:** do archiwum z ograniczeniem strom idzie drogą, którą wybrał człowiek. Gdzie nikt nie rozstrzygnął, idzie
+   drogą domyślną: powoli, przez przeglądarkę agenta albo tylko ręcznie ([R9.2](#R9.2)).
 3. **Agent sam:** program pobierający archiwum (skany, [R8.2](R8-reading-scans.md#R8.2)), pobieranie stron witryny
    ([R9.3](#R9.3)) i przeglądarka agenta w Chrome ([R9.4](#R9.4), [R9.5](#R9.5)) kierują się tymi samymi zasadami.
 4. **Oczekiwanie:** tam, gdzie agentowi nie wolno, skany zapisuje człowiek. Zadanie czeka na skany i wraca samo, gdy
@@ -48,11 +48,11 @@ strom może robić automatycznie; szczegółowa tabela poziomów jest w [R8.2](R
 | Dane na liście archiwów | Co oznaczają |
 |---|---|
 | poziom **dozwolone** | katalog, strony i skany automatycznie, w tempie usługi |
-| poziom **ograniczone** | katalog i strony; skany tylko za zgodą człowieka ([R9.2](#R9.2)) |
+| poziom **ograniczone** | katalog i strony; skany drogą, którą wybrał człowiek, w przeciwnym razie drogą domyślną ([R9.2](#R9.2)) |
 | poziom **nieznane** | jak ograniczone |
 | poziom **tylko ręcznie** | skany tylko ręcznie; zgoda tego nie otwiera |
 | poziom **zakazane** | żaden automatyczny dostęp |
-| **tylko przez przeglądarkę człowieka** | bez pobierania stron, bez katalogu i skanów przez program pobierający; najwyżej przeglądarka agenta za zgodą „przez przeglądarkę” ([R9.4](#R9.4)) |
+| **tylko przez przeglądarkę człowieka** | bez pobierania stron, bez katalogu i skanów przez program pobierający; najwyżej przeglądarka agenta, na drodze domyślnej albo za zgodą „przez przeglądarkę” ([R9.4](#R9.4)) |
 | **tempo** | najkrótszy odstęp i najwyższa liczba zapytań na godzinę; strom nigdy nie idzie szybciej |
 | **zakazane ścieżki** | części witryny, do których nie wolno niczemu automatycznemu, nawet przeglądarce agenta |
 | **serwer obrazów** | inna witryna, z której przeglądarka skanów archiwum bierze obrazy |
@@ -114,8 +114,8 @@ strom może robić automatycznie; szczegółowa tabela poziomów jest w [R8.2](R
 <a id="R9.2"></a>
 ## R9.2 Zgoda człowieka
 
-Archiwum z poziomem ograniczone lub nieznane otwiera dla skanów tylko zgoda człowieka. Zgoda ma trzy sposoby i daje
-ją tylko człowiek.
+O drodze do skanów archiwum z poziomem ograniczone lub nieznane rozstrzyga człowiek. Zgoda ma trzy sposoby i daje ją
+tylko człowiek. O archiwum, o którym nikt nie rozstrzygnął, strom nie pyta z góry i idzie drogą domyślną.
 
 | Sposób (terminal) | Tekst opcji | Co agentowi wolno |
 |---|---|---|
@@ -123,12 +123,28 @@ ją tylko człowiek.
 | `--way browser` | Przez przeglądarkę na tym komputerze | program pobierający z drogą przez przeglądarkę albo przeglądarka agenta skan po skanie ([R9.5](#R9.5)) |
 | `--way manual` | Tylko ręcznie – skany zapisuje się do przygotowanego folderu | nic; skany zapisuje człowiek ([R9.6](#R9.6)) |
 
+- **Droga domyślna** archiwum bez decyzji to pierwsza, którą dopuszczają archiwum i program pobierający: **powoli**,
+  potem **przez przeglądarkę** agenta, gdy jest gotowa, w przeciwnym razie **ręcznie**. Dotyczy to także programu
+  pobierającego, którego człowiek jeszcze nie potwierdził. Nie jest zgodą i nie zapisuje się wśród decyzji. Przy
+  pierwszym pobieraniu strom podaje drogę jednym zdaniem, także gdzie można ją zmienić.
+- **Ręcznie bez pytania** zostaje archiwum, które wymaga wcześniejszej zgody, imiennie odmawia narzędziom AI, do
+  którego prowadzi płatne konto o nieznanych warunkach albo które jest dla programów zamknięte w całości.
+- **Przeszkody:** gdy robots.txt albo kontrola, czy przy komputerze jest człowiek, zatrzyma powolną drogę, strom sam
+  przechodzi do przeglądarki agenta; gdy ta sesja jej nie ma, w następnej sesji zadania. Gdy pomóc może tylko
+  człowiek, czeka jedno pytanie dla całego archiwum ([R6.3.1](R6-awaiting-action.md#R6.3.1)).
+- **Odmowa:** archiwum, które odmówiło stromowi dostępu, strom niczego więcej nie wysyła i nie próbuje innej drogi.
+  Zostaje zapisać skany ręcznie albo zostawić archiwum tak, jak jest; blokadę zdejmuje tylko człowiek.
+- **Ustawienie `archive.way`** dotyczy wszystkich archiwów bez decyzji: `auto` (droga domyślna, zwykle), `ask` (zawsze
+  najpierw pytać), `manual` (tylko ręcznie). Ostrzejszą wartość może ustawić każdy, łagodniejszą tylko człowiek.
+- Wcześniejsza decyzja człowieka obowiązuje dalej i ma pierwszeństwo przed drogą domyślną.
 - **Pilnuje kod:**
-  - zgodę daje tylko człowiek: w swoim terminalu albo w oknie systemowym, które pokazuje się, gdy polecenie uruchomi
+  - zgodę daje tylko człowiek: w swoim terminalu, w aplikacji na komputerze z badaniem ([R9.2.1](#R9.2.1)) albo w oknie
+    systemowym, które pokazuje się, gdy polecenie uruchomi
     agent lub aplikacja. Agent okna nie widzi i nie może go kliknąć. W sesji automatycznej bez okna polecenie kończy
     się błędem, a agent zapisuje zadanie dla człowieka;
   - zgoda obowiązuje dla archiwum we wszystkich badaniach na komputerze i jest zapisana w ustawieniach użytkownika.
-    Odwołuje się ją opcją **Zapomnij decyzję** (`--revoke`): przy następnej potrzebie strom zapyta ponownie;
+    Odwołuje się ją opcją **Zapomnij decyzję** (`--revoke`): dalej obowiązuje wybór dla archiwów bez decyzji
+    (`archive.way`);
   - archiwum tylko przez przeglądarkę nigdy nie dostaje **powoli** (skany nigdy przez program pobierający). Archiwum
     tylko przez przeglądarkę, do którego nie prowadzi żaden program pobierający, dostaje tylko **przez przeglądarkę**,
     **tylko ręcznie** albo odwołanie;
@@ -142,15 +158,51 @@ ją tylko człowiek.
   Przy opcji **Tylko ręcznie** zadania czekają dalej na ręcznie zapisane skany. Zadanie, którego skany leżą już
   w folderze, nie wraca: skany zostaną przejęte ([R9.6](#R9.6)). Zadanie **witryna do sprawdzenia** nie budzi się
   nigdy ([R6.2.2](R6-awaiting-action.md#R6.2.2)).
-- **Dlaczego:** złagodzić archiwum lub je otworzyć może tylko człowiek; agent może archiwum tylko zaostrzyć.
-- **Obsługa:** terminal: `strom allow archive <witryna|pobieracz> --way slow|browser|manual`, `--revoke`, menu archiwów.
-  Aplikacja: odnośnik **Zgoda…** w notatce przy pozycji, która czeka na skany archiwum tylko przez przeglądarkę,
-  i w wierszu **Przeglądarka** ([R9.4.3](#R9.4.3)). Otwiera pytanie w badaniu w terminalu, nawet gdy do archiwum nie
-  prowadzi żaden program pobierający.
-- **Obowiązuje od:** badanie 1.14.0. Zgoda dla archiwum tylko przez przeglądarkę bez programu pobierającego
-  i **Zgoda…** do niej od 1.27.0.
+- **Dlaczego:** złagodzić archiwum może tylko człowiek; agent może archiwum tylko zaostrzyć.
+- **Obsługa:** terminal: `strom allow archive <witryna|pobieracz> --way slow|browser|manual`, `--revoke`, menu
+  archiwów; `strom config set archive.way auto|ask|manual`, Ustawienia › Archiwa › **Archiwa bez decyzji**. Aplikacja:
+  okno **Archiwa** ([R9.2.1](#R9.2.1)) i odnośnik **Zgoda…** w notatce przy pozycji, która czeka na skany archiwum tylko
+  przez przeglądarkę, i w wierszu **Przeglądarka** ([R9.4.3](#R9.4.3)). Odnośnik otwiera pytanie w badaniu w terminalu, nawet gdy do archiwum nie prowadzi
+  żaden program pobierający.
+- **Obowiązuje od:** badanie 1.14.0. Zgoda dla archiwum tylko przez przeglądarkę bez programu pobierającego i
+  **Zgoda…** do niej od 1.27.0. Droga domyślna i `archive.way` w badaniu nowszym niż 1.46.0; do badania 1.46.0 strom o
+  każde takie archiwum najpierw pyta i bez zgody nie pobiera skanów.
 
+<!-- zdroj (novější než 1.46.0): research:c48ac36d src/core/terms.ts autoWay, ownHand (setting, own hand, ask, slow, browser ready), src/core/archivetrouble.ts, browsernext.ts, src/core/config.ts archive.way · cs.json ui.archive.default.*, ui.archives.all.*, ui.archive.trouble.* · CHANGELOG.cs.md · dirigent:spec/205 -->
 <!-- zdroj: research:src/commands/archives.ts:575-738 allow archive (requireHuman :687, browserOnly + slow refused, bareArchive) · src/cli/context.ts:253 requireHuman · src/core/archivewait.ts:188 wakeForArchive (manual + images kept, saved in inbox) · src/core/terms.ts:1018 humanPace · src/core/net.ts:45 HUMAN_PACE · assets/lang/cs.json ui.archive.way.* · commit 74dcd58b -->
+
+<a id="R9.2.1"></a>
+### R9.2.1 Archiwa w ustawieniach aplikacji
+
+Okno **Archiwa** pokazuje, jaką drogą idą skany każdego archiwum i dlaczego, i można w nim tę drogę zmienić. U góry są
+archiwa, których używa otwarte badanie, pod nimi pozostałe. Wybór obowiązuje od razu i dla wszystkich badań na
+komputerze.
+
+| Wybór w aplikacji | Co oznacza |
+|---|---|
+| **Według Stromu (domyślnie)** | droga domyślna ([R9.2](#R9.2)); wcześniejsza decyzja zostaje zapomniana |
+| **Bezpośrednio** | tylko przy archiwum, które pozwala na automatyczne pobieranie |
+| **Powoli, w ludzkim tempie** | jak `--way slow` |
+| **Przez przeglądarkę** | jak `--way browser` |
+| **Tylko ręcznie** | jak `--way manual` |
+
+- **Szczegóły archiwum** mówią, co obowiązuje teraz i kto o tym zdecydował, i dlaczego: słowa archiwum ze źródłem i dniem
+  sprawdzenia. Proponują tylko drogi, na które archiwum pozwala. Archiwum, którego skany idą tylko ręcznie, nie ma
+  wyboru, a okno opisuje, jak się skany zapisuje.
+- **Archiwa bez decyzji:** **Domyślną drogą (zwykle)**, **Najpierw zapytać**, **Tylko ręcznie**; to ustawienie
+  `archive.way`.
+- **Granice:**
+  - na telefonie, tablecie i innym komputerze drogę i wspólny wybór można tylko zaostrzyć; łagodniejszą można wybrać
+    tylko na komputerze z badaniem;
+  - po zmianie zadania, które czekały na archiwum, wracają do kolejki, jeśli nowa droga im pomoże;
+  - gdy badanie nie działa, okno pokazuje ostatni znany stan i niczego nie można zmienić;
+  - stan **Przez przeglądarkę na własną odpowiedzialność** oznacza, że człowiek podpisał w badaniu, że skany tego archiwum
+    pobiera przeglądarka agenta, choć archiwum tego nie chce, a odpowiedzialność ponosi sam; **Odwołaj** w szczegółach
+    archiwum od razu to znosi.
+- **Obsługa:** aplikacja: **Badanie dla tego drzewa… → Archiwa → Archiwa…**; na telefonie ekran **Badanie → Archiwa**.
+- **Obowiązuje od:** aplikacja nowsza niż 3.41.0, badanie nowsze niż 1.46.0
+
+<!-- zdroj: app:a57692d4 src/strings.ts live.settings archives.* (optDefault…optManual, common*, deviceMilder, effectNow, effectTasks, down, signedSub, revokeNote), src/research-archives.ts archivesOnDevice, archiveRoutesShown, src/research-archives-write.ts · research:926ad606 src/core/live.ts archives/route, archives/common, archives/revoke (403 archives.raise z device), src/core/signed.ts · dirigent:spec/206 K1–K4 -->
 
 <a id="R9.3"></a>
 ## R9.3 Pobieranie stron przez agenta
@@ -210,8 +262,8 @@ człowieka. Tak samo pilnuje wbudowanej przeglądarki aplikacji Claude
 
 - **Pilnuje kod (hook przed otwarciem strony):**
   - archiwum tylko przez przeglądarkę człowieka i skany archiwum z ograniczeniem otwierają się tylko za zgodą **przez
-    przeglądarkę**, po jednej stronie, w tempie człowieka ([R9.5.3](#R9.5.3)). Zakazane ścieżki z listy
-    archiwów zostają zamknięte;
+    przeglądarkę** albo na drodze domyślnej archiwum bez decyzji ([R9.2](#R9.2)), po jednej stronie, w tempie
+    człowieka ([R9.5.3](#R9.5.3)). Zakazane ścieżki z listy archiwów zostają zamknięte;
   - archiwum zakazane, witryna, która odrzuciła klienta strom, ścieżka zakazana w robots.txt, skany tylko ręcznie
     i most do aplikacji Strom: odrzucone;
   - każde otwarcie strony zapisuje się, liczy i zwalnia razem z pobraniami tej samej witryny (te same granice co
@@ -346,8 +398,9 @@ badanie pracuje:
 <a id="R9.5"></a>
 ## R9.5 Skan przez przeglądarkę agenta
 
-Gdzie człowiek dał archiwum tylko przez przeglądarkę zgodę **przez przeglądarkę**, agent zapisuje skany sam, skan
-po skanie: otwiera skan w Chrome i zapisuje to, co pokazuje przeglądarka skanów archiwum.
+Gdzie człowiek dał archiwum tylko przez przeglądarkę zgodę **przez przeglądarkę** albo dokąd prowadzi droga domyślna
+([R9.2](#R9.2)), agent zapisuje skany sam, skan po skanie: otwiera skan w Chrome i zapisuje to, co pokazuje
+przeglądarka skanów archiwum.
 
 - **Pilnuje kod:**
   - tylko agent, którego przeglądarki strom pilnuje (Claude Code z rozszerzeniem Claude in Chrome; od badania 1.29.0
@@ -839,19 +892,21 @@ Zasady archiwów są w obu takie same. Różnią się tym, kto jest przy tym obe
 <a id="R9.8"></a>
 ## R9.8 Co dzieje się z zadaniem: tabela
 
-Zadanie potrzebuje skanów księgi z określonego archiwum. Wiersz wybiera się według archiwum i zgody. Gdzie tabela
-mówi „Claude + Chrome”, chodzi o Claude Code z rozszerzeniem Claude in Chrome i z uruchomionym Chrome.
+Zadanie potrzebuje skanów księgi z określonego archiwum. Wiersz wybiera się według archiwum i zgody. Wiersze ze zgodą
+„żadna” dotyczą badania nowszego niż 1.46.0 ze zwykłym ustawieniem `archive.way`; do badania 1.46.0 zadanie czeka na
+zgodę albo na skany. Gdzie tabela mówi „Claude + Chrome”, chodzi o Claude Code z rozszerzeniem Claude in Chrome i z
+uruchomionym Chrome.
 
 | Archiwum | Zgoda | Agent | Co agent robi | Jak kończy się zadanie |
 |---|---|---|---|---|
 | dozwolone | niepotrzebna | dowolny | program pobierający: katalog i skany w tempie usługi; bez programu pobierającego agent go buduje | skany w badaniu, odczyt ([R8](R8-reading-scans.md)) |
-| ograniczone lub nieznane | żadna | dowolny | katalog i strony; skanów nie; program pobierający stawia pytanie archiwum | czeka na zgodę ([R6.3.1](R6-awaiting-action.md#R6.3.1)) |
+| ograniczone lub nieznane | żadna | dowolny | droga domyślna: powoli przez program pobierający albo przez gotową przeglądarkę agenta, w przeciwnym razie ręcznie ([R9.2](#R9.2)) | skany w badaniu; ręcznie czeka na skany; gdzie pomóc może tylko człowiek, jedno pytanie na archiwum ([R6.3.1](R6-awaiting-action.md#R6.3.1)) |
 | ograniczone lub nieznane | powoli | dowolny | skany przez program pobierający w tempie człowieka | skany w badaniu |
 | ograniczone lub nieznane | przez przeglądarkę | Claude + Chrome | program pobierający drogą przez przeglądarkę | skany w badaniu |
 | tylko przez przeglądarkę | przez przeglądarkę | Claude + Chrome, albo Codex w terminalu z potwierdzonym hookiem stroma i skillem wtyczki przeglądarki | `strom media save`, skan po skanie, także zakres, którego zadanie potrzebuje, w tempie [R9.5.3](#R9.5.3) | skany w badaniu, zadanie wraca |
 | tylko przez przeglądarkę | przez przeglądarkę | Claude Code, żadna przeglądarka nie jest połączona | `task wait --browser none` | czeka na przeglądarkę agenta, wraca samo ([R6.2.3](R6-awaiting-action.md#R6.2.3)) |
 | tylko przez przeglądarkę | przez przeglądarkę | Claude Code, kilka przeglądarek, żadna na tym komputerze | `task wait --browser "A\|B"` | czeka, aż człowiek wybierze przeglądarkę ([R6.2.3](R6-awaiting-action.md#R6.2.3)) |
-| tylko przez przeglądarkę | żadna | Claude + Chrome, albo Codex w terminalu z potwierdzonym hookiem stroma i skillem wtyczki przeglądarki | nic w archiwum; `task wait --images` | czeka na skany; Co czeka proponuje zgodę |
+| tylko przez przeglądarkę | żadna | Claude + Chrome, albo Codex w terminalu z potwierdzonym hookiem stroma i skillem wtyczki przeglądarki | droga domyślna: jak przy zgodzie przez przeglądarkę | skany w badaniu, zadanie wraca |
 | tylko przez przeglądarkę | dowolna | agent, którego przeglądarki strom nie pilnuje, lub bez rozszerzenia | nic w archiwum; `task wait --images` | czeka na skany, zapisuje człowiek |
 | tylko przez przeglądarkę | tylko ręcznie | dowolny | nic; `task wait --images` | czeka na skany, zapisuje człowiek |
 | tylko ręcznie, zakazana ścieżka `/`, serwer obrazów zamknięty w całości | zgoda nie otwiera | dowolny | nic; `task wait --images` | czeka na skany, zapisuje człowiek |
@@ -870,10 +925,11 @@ mówi „Claude + Chrome”, chodzi o Claude Code z rozszerzeniem Claude in Chro
    Koniec.
 3. W przeciwnym razie agent ustawia `strom task wait T… --images B…:40-45`. Zadanie jest w stanie **czeka**, w Co
    czeka pod nazwą archiwum, z folderem w `inbox/`.
-4. Ze zgodą **przez przeglądarkę** i z Claude + Chrome (albo z Codexem w terminalu z potwierdzonym hookiem stroma
-   i skillem wtyczki przeglądarki, [R12.5](R12-where-the-agent-works.md#R12.5)) agent zapisuje skany sam ([R9.5](#R9.5)) i je przejmuje. Od
-   badania 1.37.0 zadanie w tym czasie nie czeka na człowieka ani nie jest w Co czeka; na człowieka przechodzi tylko
-   skan zatrzymany przez przeglądarkę albo zapisywanie zatrzymane końcem sesji.
+4. Ze zgodą **przez przeglądarkę** albo na drodze domyślnej i z Claude + Chrome (albo z Codexem w terminalu z
+   potwierdzonym hookiem stroma i skillem wtyczki przeglądarki, [R12.5](R12-where-the-agent-works.md#R12.5)) agent
+   zapisuje skany sam ([R9.5](#R9.5)) i je przejmuje. Od badania 1.37.0 zadanie w tym czasie nie czeka na człowieka
+   ani nie jest w Co czeka; na człowieka przechodzi tylko skan zatrzymany przez przeglądarkę albo zapisywanie
+   zatrzymane końcem sesji.
 5. W przeciwnym razie skany zapisuje człowiek do folderu albo wysyła je z aplikacji (**Dodaj skany**)
    ([R9.9](#R9.9)).
 6. Przejęcie: most od razu, w przeciwnym razie start kolejnej sesji albo polecenie `strom media add --inbox --waiting`.
@@ -937,13 +993,15 @@ z badania 1.35.0, APERTUS i Arcinsys Niedersachsen z badania 1.42.0. Rodzina Hor
   skan zapisuje człowiek.
 - Zadanie: chrzest Marie Horákovej w księdze metrykalnej w Acta Publica. Ani program pobierający, ani pobieranie stron
   nie dostaną się do archiwum.
-- Z Claude Code, rozszerzeniem i zgodą **przez przeglądarkę**: agent otwiera skan i zapisuje go przez `strom media
-  save`, w tempie człowieka (10 s; tempo archiwum 4 s to dolna granica). Zadanie wraca, gdy ma wszystkie skany.
+- Z Claude Code, rozszerzeniem, na drodze domyślnej ([R9.2](#R9.2)) albo ze zgodą **przez przeglądarkę**: agent
+  otwiera skan i zapisuje go przez `strom media save`, w tempie człowieka (10 s; tempo archiwum 4 s to dolna granica).
+  Zadanie wraca, gdy ma wszystkie skany.
 - **Od badania 1.39.0:** także zakres, którego zadanie potrzebuje (na przykład 14 skanów wpisu na kilku stronach),
   agent zapisuje sam, skan po skanie: co najmniej 5 s między skanami z losowym dodatkiem, najwyżej 20 pod rząd i
   potem 3 minuty przerwy, najwyżej 120 na godzinę ([R9.5.3](#R9.5.3)). Po limicie godzinowym agent kontynuuje
   później; zadanie nie przechodzi na człowieka.
-- Bez zgody lub z innym agentem: zadanie czeka na skany; Co czeka mówi, z czym agent zapisałby je sam.
+- Z innym agentem albo przy wyborze **tylko ręcznie** (do badania 1.46.0 także bez zgody): zadanie czeka na skany; Co
+  czeka mówi, z czym agent zapisałby je sam.
 - Program pobierający, utworzony wcześniej dla tego archiwum, strom odrzuca przed jakimkolwiek zapytaniem, także jego
   test. Wcześniejsza zgoda „powoli” zostaje zapisana, ale skany przez program pobierający już nie idą.
 - **Obowiązuje od:** badanie 1.27.0
@@ -997,8 +1055,8 @@ z badania 1.35.0, APERTUS i Arcinsys Niedersachsen z badania 1.42.0. Rodzina Hor
 ### R9.10.5 Szukaj w Archiwach
 
 - Archiwum: ograniczone, tylko przez przeglądarkę człowieka; witrynę chroni usługa przeciw robotom.
-- Bez zgody zadanie czeka na skany. Ze zgodą **przez przeglądarkę** i z Claude + Chrome agent zapisuje je sam, jak
-  w [R9.10.1](#R9.10.1).
+- Na drodze domyślnej ([R9.2](#R9.2)) albo ze zgodą **przez przeglądarkę** agent z Claude + Chrome zapisuje je sam,
+  jak w [R9.10.1](#R9.10.1). Do badania 1.46.0 zadanie bez zgody czeka na skany.
 - **Obowiązuje od:** badanie 1.27.0
 
 <!-- zdroj: research:assets/archives.json szukajwarchiwach.gov.pl (restricted, browserOnly) -->
@@ -1033,11 +1091,12 @@ z badania 1.35.0, APERTUS i Arcinsys Niedersachsen z badania 1.42.0. Rodzina Hor
 - Archiwum odpowiedziało 18.11.2026 (dosłowny cytat jest w liście): człowiek może w swojej przeglądarce zapisywać
   pojedyncze skany w ludzkim tempie i dać je przeczytać asystentowi AI na swoim komputerze; skany są na licencji
   CC-0. Najwyżej dwa zapytania naraz. Nigdy przeszukiwanie bazy danych archiwum ani cała księga.
-- Zadanie: chrzest Anny Vlkovej w duplikacie księgi metrykalnej. Z Claude Code, rozszerzeniem i zgodą **przez
-  przeglądarkę** agent otwiera przeglądarkę księgi, przechodzi do skanu i zapisuje pokazany przez `strom media save`,
-  w tempie człowieka (10 s; od badania 1.39.0 w tempie przeglądarki agenta,
-  [R9.5.3](#R9.5.3)). Adres przeglądarki nie nazywa skanu.
-- Bez zgody albo z innym agentem: zadanie czeka na skany; Co czeka mówi, czym agent zapisałby je sam.
+- Zadanie: chrzest Anny Vlkovej w duplikacie księgi metrykalnej. Z Claude Code, rozszerzeniem, na drodze domyślnej
+  ([R9.2](#R9.2)) albo ze zgodą **przez przeglądarkę** agent otwiera przeglądarkę księgi, przechodzi do skanu i
+  zapisuje pokazany przez `strom media save`, w tempie człowieka (10 s; od badania 1.39.0 w tempie przeglądarki
+  agenta, [R9.5.3](#R9.5.3)). Adres przeglądarki nie nazywa skanu.
+- Z innym agentem albo przy wyborze **tylko ręcznie** (do badania 1.46.0 także bez zgody): zadanie czeka na skany; Co
+  czeka mówi, czym agent zapisałby je sam.
 - Księga: lista nie ma przy archiwum informacji o całej księdze, więc oferowane są tylko potrzebne skany
   ([R6.8.1](R6-awaiting-action.md#R6.8.1)).
 - Cytat: „BLHA, Rep. 5KB Nr. <n>”, gdzie n to numer księgi z sygnatury „5KB <n>”, z numerem skanu w księdze.

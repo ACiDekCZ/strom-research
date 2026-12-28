@@ -299,7 +299,8 @@ příjmení a obcí.
 
 Časová osa rodu (**Časová osa rodu →** na stránce rodu) ukazuje dějiny v obcích rodu se symbolem jejich druhu.
 
-- **Dějiny země nebo kraje** jsou svislé pruhy přes graf se symbolem druhu nahoře.
+- **Dějiny země nebo kraje** jsou svislé pruhy přes graf. Jejich symboly mají nahoře vlastní řádek **Dějiny**.
+- **Symboly blízko sebe** se spojí do jedné kulaté značky s počtem; po najetí myší vypíše události.
 - **Místní dějiny** (**Dějiny místa**, **Z pramenů výzkumu**) obce, která má v grafu vlastní řádek, jsou symbol na
   řádku obce v barvě původu. Obec bez řádku má svislý pruh jako dějiny země.
 - **Seznam:** řádek dějin má symbol druhu v barvě původu. Za textem je obec, u dějin země nebo kraje jejich název,

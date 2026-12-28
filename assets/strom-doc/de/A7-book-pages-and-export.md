@@ -326,8 +326,10 @@ Registern der Personen, Familien, Nachnamen und Orte.
 Die Zeitleiste der Stammlinie (**Zeitleiste der Stammlinie →** auf der Seite der Stammlinie) zeigt die Geschichte in
 den Orten der Linie mit dem Symbol ihrer Art.
 
-- **Geschichte eines Landes oder einer Region** sind senkrechte Streifen über das Diagramm mit dem Symbol der Art
-  oben.
+- **Geschichte eines Landes oder einer Region** sind senkrechte Streifen über das Diagramm. Ihre Symbole haben oben
+  eine eigene Zeile **Geschichte**.
+- **Nahe beieinander liegende Symbole** verbinden sich zu einer runden Marke mit der Anzahl; beim Zeigen mit der Maus
+  listet sie die Ereignisse auf.
 - **Ortsgeschichte** (**Ortsgeschichte**, **Aus Forschungsquellen**) eines Ortes, der im Diagramm eine eigene Zeile
   hat, ist ein Symbol in der Zeile des Ortes in der Farbe der Herkunft. Ein Ort ohne Zeile hat einen senkrechten
   Streifen wie die Geschichte eines Landes.

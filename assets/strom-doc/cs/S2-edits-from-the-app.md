@@ -518,9 +518,9 @@ zeptá. Co neodvolal, aplikace jmenuje s důvodem ([S2.5.1](#S2.5.1)). Archiv St
 - **Platí od:** výzkum novější než 1.45.0 s aplikací novější než 3.40.0. Starší výzkum osobu ani údaj sám nesmaže, jen
   si odstranění poznamená; poznámky, další jména, vyprávění, údaje materiálů a autora a archiv pramene stáhne od verze
   1.44.0 ([S2.3.4](#S2.3.4)). Otázka odebrané osoby od aplikace 3.16.0 (výzkum 1.20.0)
-- **Od aplikace 3.32.0:** totéž platí pro osoby z odvolaného sloučení stromů ([A8.12](A8-merging-trees.md#A8.12)).
-  Sloučení, které do výzkumu ještě neodešlo, se odvolá jen v aplikaci a výzkum nedostane nic. Sloučení už odeslané
-  aplikace odvolá hned a co odebrala, přejde do výzkumu s dalším odesláním podle pravidel výše. Celé odeslání jde vzít
+- **Od aplikace 3.32.0:** totéž platí pro osoby z vráceného sloučení stromů ([A8.12](A8-merging-trees.md#A8.12)).
+  Sloučení, které do výzkumu ještě neodešlo, se vrátí jen v aplikaci a výzkum nedostane nic. Sloučení už odeslané
+  aplikace vrátí hned a co odebrala, přejde do výzkumu s dalším odesláním podle pravidel výše. Celé odeslání jde vzít
   zpět i krokem v terminálu výzkumu `strom sync undo I…` s **Kopírovat**; když aplikace číslo toho odeslání nezná,
   odkáže sem. U výzkumu 1.45.0 a staršího je ten krok potřeba: do té doby výzkum při příští verzi osoby vrátí
   a aplikace je nabídne k odebrání ([A8.13](A8-merging-trees.md#A8.13)).

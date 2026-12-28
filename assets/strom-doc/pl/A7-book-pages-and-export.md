@@ -308,7 +308,8 @@ nazwisk i miejscowości.
 
 Oś czasu rodu (**Oś czasu rodu →** na stronie rodu) pokazuje historię w miejscowościach rodu z symbolem jej rodzaju.
 
-- **Historia kraju lub regionu** to pionowe pasy przez wykres z symbolem rodzaju u góry.
+- **Historia kraju lub regionu** to pionowe pasy przez wykres. Ich symbole mają u góry własny wiersz **Historia**.
+- **Symbole blisko siebie** łączą się w jeden okrągły znacznik z liczbą; po najechaniu myszą wypisuje wydarzenia.
 - **Historia lokalna** (**Historia miejsca**, **Ze źródeł badania**) miejscowości, która ma na wykresie własny
   wiersz, to symbol na wierszu miejscowości w kolorze pochodzenia. Miejscowość bez wiersza ma pionowy pas jak historia
   kraju.

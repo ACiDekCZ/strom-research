@@ -485,9 +485,9 @@ Forschung: weder von selbst noch mit der Schaltfläche noch beim ersten Schreibe
   Änderungen bleibt, wie er ist, als Kopie; [S1.2](#S1.2)), das zweite Laden der JSON-Datei derselben Forschung, eine
   Zusammenführung in einen neuen Stammbaum ([A8.10](A8-merging-trees.md#A8.10)) und Stammbäume, die aus der Sicherung
   aller Stammbäume als neue wiederhergestellt wurden.
-- **Wie sich eine Kopie zeigt:** in Stammbäume verwalten und in Schritt 1 des Zusammenführungs-Assistenten „Kopie des
-  Stammbaums „{Name}“ · ohne Forschung“, mit ausgeschaltetem Schalter **Forschung an**. Aktionen der Forschung hat sie
-  nicht; ⋯ bietet nur **Forschung einschalten…**.
+- **Wie sich eine Kopie zeigt:** in Stammbäume verwalten und im ersten Schritt des Zusammenführungs-Assistenten „Kopie
+  des Stammbaums „{Name}“ · ohne Forschung“, mit ausgeschaltetem Schalter **Forschung an**. Aktionen der Forschung hat
+  sie nicht; ⋯ bietet nur **Forschung einschalten…**.
 - **Änderungen aus der Forschung anfordern:** der Link, mit dem die Forschung um die Änderungen bittet, sendet immer
   nur den Stammbaum, der zur Forschung gehört. Die Frage, welcher Stammbaum gesendet werden soll, gibt es nicht mehr.
 - **Grenzen:** eine Kopie einer Kopie trägt den Namen dieser Kopie. Ein neuer Stammbaum aus einer Auswahl und

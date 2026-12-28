@@ -358,11 +358,11 @@ zmian drzewa: brakujące dane osób żyjących wyglądałyby na usunięte.
   Ukryj imiona i nazwiska `hidden`. Pełne dane i wynik bez osób żyjących nie mają oznaczenia. Chroniony plik nigdy
   nie zawiera połączenia z badaniem.
 - **Import w aplikacji:**
-  - podsumowanie importu GEDCOM, **Importuj jako nowe drzewo** i krok 1 kreatora scalania mówią: „Plik jest chroniony
-    ({tryb}): brakuje w nim danych N osób żyjących.”; plik z **Pomiń żyjących** (`omit`, od aplikacji 3.35.0
+  - podsumowanie importu GEDCOM, **Importuj jako nowe drzewo** i pierwszy krok kreatora scalania mówią: „Plik jest
+    chroniony ({tryb}): brakuje w nim danych N osób żyjących.”; plik z **Pomiń żyjących** (`omit`, od aplikacji 3.35.0
     i badania 1.40.0): „Plik jest chroniony ({tryb}): pomija N osób żyjących.”;
-  - kreator zaczyna od wyboru **Nowe drzewo**; nowe drzewo nazywa się „{plik} (kopia chroniona)”;
-  - przy **Dodaj do drzewa** krok 1 dodaje „Osoby żyjące zostaną dodane jako chronione (bez danych).” Połączona
+  - kreator zaczyna od wyboru **Utwórz z tego nowe drzewo**; nowe drzewo nazywa się „{plik} (kopia chroniona)”;
+  - przy **Dodaj do drzewa** pierwszy krok dodaje „Osoby żyjące zostaną dodane jako chronione (bez danych).” Połączona
     chroniona osoba nie nadpisuje w drzewie imion, nazwisk ani dat;
   - połączenie pliku JSON z badaniem nie jest przejmowane;
   - chroniony plik badania nigdy nie otwiera się jako drzewo badania ani go nie aktualizuje, a śledzenie na żywo go

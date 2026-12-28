@@ -456,7 +456,8 @@ außerhalb der Linien (und in welchem Zweig), Wahl von Hand, oder sie wartet, we
 
 Eine Aufgabe der Warteschlange kann jemand anders an seinem Computer erledigen, oder ein eigener zweiter Computer. Eine
 ZIP-Datei geht hin und eine kommt zurück. Strom verschickt nichts von selbst: die Datei gibt ein Mensch auf seinem
-gewohnten Weg weiter.
+gewohnten Weg weiter. Die Schritte unten gelten für das Terminal; dasselbe in der App beschreibt [R2.5.4](#R2.5.4),
+mehrere Aufgaben in einer Datei [R2.5.5](#R2.5.5).
 
 1. **Übergeben:** `strom task hand T0012 --to "Marie Vlková"` zeigt eine Vorschau, was mitgeht und was bleibt
    ([R2.5.1](#R2.5.1)). Mit `--yes` wird die Datei auf den Schreibtisch geschrieben (anderswohin: `--out`), und die
@@ -478,10 +479,10 @@ gewohnten Weg weiter.
     ein Mensch sie zurücknimmt ([R2.5.3](#R2.5.3)). Nach mehr als 30 Tagen ohne Ergebnis erinnert das Terminal an sie;
   - aus der kleinen Forschung wird die Aufgabe nicht weitergegeben, nur ihr Ergebnis geht zurück;
   - übergeben, öffnen, zurückgeben, übernehmen und zurücknehmen darf nur ein Mensch, nie der Agent
-    ([R6.6](R6-awaiting-action.md#R6.6)).
+    ([R6.6](R6-awaiting-action.md#R6.6)). Ausnahme: über ein Ergebnis darf der Agent dort entscheiden, wo ein Mensch
+    das vorher eingeschaltet hat ([R2.5.6](#R2.5.6)).
 - **Bedienung:** Terminal: die Befehle oben; übergebene Aufgaben listet `strom task list --handed` (an wen, seit wann,
-  wie viele Ergebnisse zurückkamen). App: eine übergebene Aufgabe steht in **Wartet auf Bearbeitung** mit dem Etikett
-  **Übergeben**, an wen und seit wann; nur zum Lesen.
+  wie viele Ergebnisse zurückkamen). App: [R2.5.4](#R2.5.4).
 - **Gilt seit:** Forschung neuer als 1.46.0, App neuer als 3.41.0
 
 <!-- zdroj: research:b2a6e64c src/commands/taskhand.ts, taskunpack.ts, taskreturn.ts, taskaccept.ts, tasks.ts (--handed) · src/core/handover.ts (FROM open/parked/waiting, assertNotHanded, takeBack, HANDED_LONG_DAYS 30) · src/core/smalltree.ts · strom help task hand|return|accept|undo, unpack · app:src/task-handed.ts, strings.ts live.waitingHandedKind, waitingHandedTo, waitingHandedResults, taskHanded · dirigent:spec/201 K1.1–K3.7, prace/1226-research-201-u6/cesta.md -->
@@ -553,10 +554,106 @@ Sowohl die Übergabe als auch die Übernahme eines Ergebnisses lässt sich zurü
 - **Grenzen:**
   - baut eine spätere Änderung auf den übernommenen Datensätzen auf, lehnt die Forschung die ganze Rücknahme ab und
     listet die Änderung auf ([R11.8.2](R11-material-from-the-user.md#R11.8.2));
-  - nach der Rücknahme ist der Stammbaum in der App neu aus der Forschung zu laden (**Version der Forschung laden**,
-    [S2.7.1](S2-edits-from-the-app.md#S2.7.1)), bevor darin etwas bearbeitet wird. Ein Fenster, das die übernommenen
-    Datensätze noch hält, würde sie mit der nächsten Bearbeitung als neue zurücksenden.
-- **Bedienung:** Terminal: `strom task hand T… --back`, `strom task undo T… [--yes]`.
+  - zurückgenommen wird immer die letzte Übernahme;
+  - nach einer Rücknahme im Terminal ist der Stammbaum in der App neu aus der Forschung zu laden (**Version der
+    Forschung laden**, [S2.7.1](S2-edits-from-the-app.md#S2.7.1)), bevor darin etwas bearbeitet wird. Ein Fenster, das
+    die übernommenen Datensätze noch hält, würde sie mit der nächsten Bearbeitung als neue zurücksenden. Nach einer
+    Rücknahme in der App lädt sich der Stammbaum von selbst;
+  - dieselbe Datei erscheint nach der Rücknahme als Übersicht und wartet auf eine Bestätigung, auch wenn sonst der Agent
+    entscheidet ([R2.5.6](#R2.5.6)).
+- **Bedienung:** Terminal: `strom task hand T… --back`, `strom task undo T… [--yes]`. App: **Zurück in die
+  Warteschlange…** und **Annahme rückgängig machen…** ([R2.5.4](#R2.5.4)).
 - **Gilt seit:** Forschung neuer als 1.46.0
 
 <!-- zdroj: research:b2a6e64c src/core/taskundo.ts, acceptundo.ts, handover.ts takeBack · assets/lang/cs.json ui.task.undo.result.*, ui.task.accept.meanwhile.back · dirigent:test/ověření 1227 křížem, nález 2 -->
+
+<a id="R2.5.4"></a>
+### R2.5.4 Übergeben, Zurückgeben und Annehmen in der App
+
+Die App kann den ganzen Weg wie das Terminal, mit denselben Regeln. Die Übernahme eines Ergebnisses heißt in ihr
+**Annahme**.
+
+| Schritt | Wo | Was geschieht |
+|---|---|---|
+| übergeben | **Forschungsübersicht → Warteschlange**, ⋯ bei der Aufgabe → **Aufgabe übergeben…** | Schritt 1 **An wen**: **An eine andere Person** oder **Auf einen eigenen zweiten Computer**; Schritt 2 **Was mitgeht**: Anzahlen, Scans zum Hinzufügen und Entfernen, Texte zum Lesen. Dann entsteht die Datei und ein **Begleittext** zum Kopieren |
+| verfolgen | **Wartet auf Bearbeitung → Übergeben** | an wen, seit wann und was als Nächstes kommt; **Datei erneut erstellen**, **Zurück in die Warteschlange…**; nach mehr als 30 Tagen eine Erinnerung mit einem Text zum Kopieren |
+| beim Empfänger öffnen | die Datei in das Fenster von Strom ziehen oder **Forschung → Datei öffnen…** | **Als neue Forschung öffnen**; dieselbe Datei legt keine zweite Forschung an |
+| zurückgeben | beim Empfänger **Forschungsübersicht → Aufgabe aus einer anderen Forschung → Ergebnis zurückgeben…** | **Fertig** oder **Unfertig** mit dem, was noch fehlt; es entsteht eine Datei mit dem Ergebnis |
+| annehmen | die Datei in das Fenster von Strom ziehen oder **Ergebnis annehmen…** bei der übergebenen Aufgabe | eine Übersicht: **Neu** wird auf einmal geschrieben, **Änderungen** nach dem Anhaken, **Vielleicht dieselbe Person** nach der Antwort **Ja, dieselbe** / **Nein, eine andere** / **Noch unklar**, **Widersprüche** gehen in **Wartet auf Bearbeitung** |
+| Annahme rückgängig machen | **Annahme rückgängig machen…** im Fenster der Annahme und im **Tagebuch** | alles, was das Ergebnis geschrieben hat, verschwindet, und die Aufgabe ist wieder übergeben ([R2.5.3](#R2.5.3)) |
+
+- **Grenzen:**
+  - die Übergabe braucht die Kopplung der App mit der Forschung ([R5.6.2](R5-conflicts.md#R5.6.2)) und eine laufende
+    Forschung;
+  - eine Aufgabe über jemanden, der vielleicht lebt, geht an eine andere Person nur nach Bestätigung in Schritt 2;
+  - eine Datei hat höchstens 1 GB; ist sie größer, bietet die App an, was wegbleiben kann;
+  - bei einer übernommenen Angabe, Quelle und Suche zeigt die App „· von: …“. In Export, Geschenk, Buch oder Sicherung
+    geht dieser Vermerk nicht ein;
+  - nach der Antwort **Noch unklar** kommt eine neue Person hinzu, und die Frage **Dieselbe Person?** wartet in **Wartet
+    auf Bearbeitung**. Was in der Übersicht unentschieden blieb, öffnet sich dort als Rest des Ergebnisses.
+- **Auf dem Telefon** und einem anderen gekoppelten Gerät lässt sich ein Ergebnis aus einer Datei im Gerät annehmen, die
+  Annahme rückgängig machen, eine Aufgabe zurücknehmen und an sie erinnern. Eine Aufgabe übergeben, eine fremde Aufgabe
+  öffnen, ein Ergebnis zurückgeben und **Die KI entscheidet** einschalten geht nur am Computer mit der Forschung.
+- **Bedienung:** App: die Tabelle oben.
+- **Gilt seit:** App neuer als 3.41.0, Forschung neuer als 1.46.0
+
+<!-- zdroj: app:a57692d4 src/strings.ts live.handover.* (stepWho, stepWhat, toPerson, toComputer, menuOpen, openDo, returnTitle, stateDone, acceptTitle, sameQ, undoAccept, decidePhone, whyPhone, whyReturnPhone, openPhone, errPair), src/task-handover*.ts, src/handed-from.ts, src/ui/handover-*-ui.ts · research:926ad606 src/core/taskpack.ts TASK_PACK_LIMITS total, device-allow.ts handover · SPEC.md 1227-app-201-a1 až a6, 1228-app-201-a8, a9 -->
+
+<a id="R2.5.5"></a>
+### R2.5.5 Mehrere Aufgaben in einer Datei
+
+Mit einer Datei lassen sich höchstens 200 Aufgaben übergeben, auch alle wartenden Aufgaben einer Linie. Personen,
+Quellen und Scans, die mehrere Aufgaben gemeinsam haben, sind in der Datei nur einmal. Der Empfänger bekommt daraus eine
+kleine Forschung mit allen Aufgaben.
+
+- **Was sich nicht übergeben lässt,** sagt die Vorschau bei jeder Aufgabe, und die übrigen gehen mit. Eine Aufgabe über
+  jemanden, der vielleicht lebt, wird einzeln bestätigt; ohne Bestätigung bleibt sie in der Warteschlange.
+- **Rückgabe in Teilen:** der Empfänger gibt fertige Aufgaben sofort zurück und die übrigen später mit einem weiteren
+  Ergebnis. Bei jeder Aufgabe sagt er, ob sie fertig ist oder was noch fehlt. Ein weiteres Ergebnis trägt auch alles aus
+  den früheren.
+- **Übernahme:** eine Übersicht und eine Bestätigung, die Angaben nach Aufgaben, gemeinsame einmal. Bei einem weiteren
+  Ergebnis erscheint nur, was neu ist. Nicht zurückgegebene Aufgaben bleiben übergeben.
+- **Zurücknehmen** lässt sich eine Aufgabe oder alle nicht zurückgegebenen. Die Übernahme lässt sich nur als Ganzes
+  zurücknehmen, mit allen Aufgaben des Ergebnisses.
+- **Bedienung:** Terminal: `strom task hand T0012 T0015 --to "<Name>"`, eine ganze Linie `strom task hand G0001 …`;
+  `strom task return T0012`; zurück `strom task hand T0012 --back`, alle `--back --all`. App: in der **Warteschlange**
+  Aufgaben auswählen → **Übergeben… (3)**, oder ⋯ bei der Richtung → **Aufgaben der Linie übergeben (3)…**; **Alle
+  zurücknehmen…**.
+- **Gilt seit:** Forschung neuer als 1.46.0, App neuer als 3.41.0
+
+<!-- zdroj: research:926ad606 src/core/handover.ts HAND_TASKS_MAX 200, handmany.ts · strom help task hand|return|accept|undo · app:a57692d4 src/strings.ts live.handover giveMany, giveLine, sharedOnce, livingStaysHome, returnLeadMany, takeBackAll, undoWholeMany · SPEC.md 1227-app-201-a4b, a4c -->
+
+<a id="R2.5.6"></a>
+### R2.5.6 Wer über ein Ergebnis entscheidet: Prüfung durch den Agenten und Die KI entscheidet
+
+Über ein Ergebnis entscheidet der Mensch. Der Agent kann ihm raten oder selbst entscheiden, wenn ein Mensch das vorher
+eingeschaltet hat. In beiden Fällen nutzt er das Abo des Agenten auf dem Computer mit der Forschung.
+
+- **Prüfung durch den Agenten** (**Vom Agenten prüfen lassen** in der Übersicht der Annahme): der Agent vergleicht das
+  Ergebnis mit der Forschung und neue Angaben mit den Scans und schlägt zu jedem Punkt eine Wahl mit Begründung vor. Die
+  Vorschläge sind mit dem Etikett **vom Agenten vorgeschlagen** vorausgefüllt, jeder lässt sich ändern. Ohne Bestätigung
+  wird nichts geschrieben.
+- **Die KI entscheidet:** der Agent prüft das Ergebnis gleich nach dem Öffnen der Datei, und strom schreibt das, wessen
+  sich der Agent sicher ist, als eine Änderung. Die Entscheidungen tragen das Etikett **vom Agenten entschieden** mit
+  Begründung und lassen sich wie jede Übernahme zurücknehmen ([R2.5.3](#R2.5.3)). Die Einstellung ist für zwei Arten von
+  Ergebnissen getrennt; Standard ist bei beiden der Mensch:
+
+| Ergebnis | Was der Agent entscheidet | Was immer auf einen Menschen wartet |
+|---|---|---|
+| **Vom eigenen Computer** (Die KI entscheidet ist empfohlen) | Änderungen, neue Angaben und die Verbindung mit einer Person, die schon im Stammbaum ist | Widersprüche, wessen sich der Agent nicht sicher ist und was er nicht geprüft hat |
+| **Von einer anderen Person** (Die KI entscheidet ist nicht empfohlen) | Änderungen und neue Angaben, die mit einem Scan übereinstimmen | auch eine vielleicht gleiche Person, neue Personen und Familien und Angaben, die nicht mit einem Scan verglichen wurden |
+
+- **Grenzen:**
+  - **Die KI entscheidet** schaltet nur ein Mensch in seinem Terminal ein; aus der App öffnet sich die Frage im Terminal
+    der Forschung. Zurück auf den Menschen stellt es jeder. Die Wahl ist auf diesem Computer gespeichert und wandert
+    nicht mit der Forschung;
+  - stößt der Agent an ein Limit, endet er mit einem Fehler, wird er angehalten oder ändert sich die Forschung
+    inzwischen, wird aus seinem Entscheiden nichts geschrieben, und der Mensch entscheidet;
+  - das Umschalten ändert bereits übernommene Ergebnisse nicht.
+- **Bedienung:** App: **Forschung für diesen Stammbaum → Wer über Ergebnisse übergebener Aufgaben entscheidet**; was
+  übrig blieb, öffnet **Wartet auf Bearbeitung**, die Begründungen zeigt das **Tagebuch** (**Was der Agent entschieden
+  hat**). Terminal: `strom task accept "<Ergebnis.zip>" --review`; `strom config set handover.decide.own human|agent` und
+  `handover.decide.other`, nur für eine Forschung `--for-tree`.
+- **Gilt seit:** Forschung neuer als 1.46.0, App neuer als 3.41.0
+
+<!-- zdroj: research:926ad606 src/core/handoverdecide.ts, resultreview.ts, src/commands/resultauto.ts, config.ts handover.decide.own|other · assets/lang/cs.json ui.setup.handover*, ui.consent.handover.own|other, ui.task.accept.review.*, auto.* · app:a57692d4 src/strings.ts live.handover review*, decide*, auto* · dirigent:spec/201 -->

@@ -364,12 +364,12 @@ never a source of changes to a tree: the missing details of living people would 
   Surname only `surname`, Hide names `hidden`. Full details and an output without living people have no mark.
   A protected file never carries a link to a research.
 - **Import in the app:**
-  - the GEDCOM import summary, **Import as new tree** and step 1 of the merge guide say: "The file is protected
-    ({mode}): the details of N living people are missing from it."; a file with **Leave out the living** (`omit`,
-    from app 3.35.0 and research 1.40.0): "The file is protected ({mode}): it leaves out N living people.";
-  - the guide starts with the choice **New tree**; the new tree is named "{file} (protected copy)";
-  - with **Add to a tree** step 1 adds "The living are added as protected (without details)." A joined protected
-    person does not overwrite names or dates in the tree;
+  - the GEDCOM import summary, **Import as new tree** and the first step of the merge guide say: "The file is
+    protected ({mode}): the details of N living people are missing from it."; a file with **Leave out the living**
+    (`omit`, from app 3.35.0 and research 1.40.0): "The file is protected ({mode}): it leaves out N living people.";
+  - the guide starts with the choice **Make a new tree from it**; the new tree is named "{file} (protected copy)";
+  - with **Add to a tree** the first step adds "The living are added as protected (without details)." A joined
+    protected person does not overwrite names or dates in the tree;
   - the link of a JSON to a research is not taken over;
   - a protected research file never opens as the research's tree nor updates it, and live following refuses it; it
     goes only to the import guide ([A2.1.1](A2-loading-a-family-tree.md#A2.1.1), [A8.6](A8-merging-trees.md#A8.6)).

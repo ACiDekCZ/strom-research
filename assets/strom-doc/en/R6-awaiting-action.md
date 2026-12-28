@@ -230,15 +230,23 @@ decide**, see [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Decisions come 
 <a id="R6.3.1"></a>
 ### R6.3.1 An archive's permission
 
-- Questions are in a group by archive, downloaders to approve in the group **Downloaders**. A task whose download ran
-  into a question waits for the decision.
+- About an archive nobody has decided on, strom does not ask in advance: it goes the default way
+  ([R9.2](R9-archives.md#R9.2)). A question arises only when going on needs a person's help: connecting a browser,
+  signing in, passing the site's check, or allowing the browser to download several files.
+- It is one question for the whole archive. The tasks under it wait without an item of their own and return by
+  themselves after the answer; after a browser is connected, at the next start of work. Answers: the help is done and
+  the work goes on, by hand only, or leave it.
+- Downloaders to approve are in the group **Downloaders**.
 - The decision wakes the tasks waiting for this archive in all researches on the computer. With the choice **By hand
   only – the images are saved into a folder made ready**, tasks for images saved by hand go on waiting. A task
   **a site to check** never wakes.
-- **Controls:** terminal: `strom allow archive --way`, the archives menu, the download window. App: a link to the
-  terminal.
-- **Since:** research 1.14.0
+- **Controls:** terminal: What waits, `strom allow archive <site> --done` (the help is done) or `--way`, the archives
+  menu. App: a link to the terminal.
+- **Since:** research 1.14.0; no question in advance and one question per archive in a research newer than 1.46.0. Up
+  to research 1.46.0, and with the setting `archive.way ask` further on, a task waits for the decision as soon as a
+  download comes to such an archive
 
+<!-- zdroj (novější než 1.46.0): research:c48ac36d src/core/terms.ts autoWay, src/core/archivetrouble.ts, browsernext.ts · cs.json ui.archive.trouble.* · dirigent:spec/205 -->
 <!-- zdroj: research:src/core/archivewait.ts:188-215 wakeForArchive (way "manual", check :205), waitingForDecision · src/core/waiting.ts:303-340 · assets/lang/cs.json wait.group.takeover -->
 
 <a id="R6.3.2"></a>

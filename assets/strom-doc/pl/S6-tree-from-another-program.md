@@ -225,7 +225,7 @@ można więc wrócić.
     z jej powodu musiała odejść inna, kreator zapyta ([A8.10](A8-merging-trees.md#A8.10));
   - bez kopii zapasowej scalenie się nie zapisze;
   - cofnięcie scalenia robi własną kopię zapasową **Przed cofnięciem scalenia**, także zawsze; rotacja jej nie usuwa,
-    dopóki scalenie można przywrócić;
+    dopóki scalenie można ponowić;
   - odłączenie kopii od wspólnego badania robi kopię zapasową **Przed dostosowaniem danych do nowej wersji**
     ([S1.10.2](S1-connecting-app-and-research.md#S1.10.2));
   - jedno scalenie można cofnąć także bez przywracania całej kopii zapasowej: **Cofnij scalenie…**

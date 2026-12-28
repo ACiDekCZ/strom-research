@@ -207,14 +207,14 @@ vrátit.
   - zálohy **Před importem** a **Před sloučením** vznikají vždy, i s vypnutým přepínačem **Automatické zálohy tohoto
     stromu** („Denně; před importem a sloučením vždy.“); zálohu **Před sloučením** si vezme každé sloučení do
     stromu, ze kteréhokoli vstupu;
-  - záloha **Před sloučením** zůstane, dokud jde sloučení odvolat: rotace záloh ji nesmaže. Když by kvůli ní
+  - záloha **Před sloučením** zůstane, dokud jde sloučení vrátit: rotace záloh ji nesmaže. Když by kvůli ní
     musela odejít jiná, průvodce se zeptá ([A8.10](A8-merging-trees.md#A8.10));
   - bez zálohy se sloučení nezapíše;
-  - odvolání sloučení si vezme vlastní zálohu **Před odvoláním sloučení**, také vždy; rotace ji nesmaže, dokud jde
-    sloučení vrátit;
+  - vrácení sloučení si vezme vlastní zálohu **Před vrácením sloučení**, také vždy; rotace ji nesmaže, dokud jde
+    sloučení provést znovu;
   - odpojení kopie od sdíleného výzkumu si vezme zálohu **Před úpravou dat pro novou verzi**
     ([S1.10.2](S1-connecting-app-and-research.md#S1.10.2));
-  - jedno sloučení jde vzít zpět i bez obnovení celé zálohy: **Odvolat sloučení…**
+  - jedno sloučení jde vzít zpět i bez obnovení celé zálohy: **Vrátit sloučení…**
     ([A8.12](A8-merging-trees.md#A8.12)). Záloha vrátí celý strom, i se vším, co se od sloučení stalo.
 - **Od aplikace 3.33.0:** zálohy jsou výstup pro sebe: plná data všech osob. Okno **Historie záloh** stromu
   s žijícími to řekne: „Obsahuje všechny údaje žijících osob – pro vlastní zálohu nebo přenos, ne ke sdílení.“

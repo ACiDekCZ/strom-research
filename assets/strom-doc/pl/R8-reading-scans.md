@@ -123,7 +123,7 @@ nigdy nie pobiera sam: ani poleceniem, ani skryptem, ani swoją przeglądarką.
 | Poziom | Co strom robi sam |
 |---|---|
 | dozwolone | katalog i skany, w tempie usługi |
-| ograniczone | katalog; skany tylko za zgodą człowieka dla archiwum: powoli albo przez jego przeglądarkę, w przeciwnym razie ręcznie |
+| ograniczone | katalog; skany drogą, którą człowiek wybrał dla archiwum, w przeciwnym razie drogą domyślną: powoli albo przez przeglądarkę agenta, w przeciwnym razie ręcznie ([R9.2](R9-archives.md#R9.2)) |
 | tylko ręcznie | katalog; skany tylko ręcznie |
 | zakazane | żaden automatyczny dostęp |
 | nieznane | jak ograniczone |
@@ -134,7 +134,7 @@ nigdy nie pobiera sam: ani poleceniem, ani skryptem, ani swoją przeglądarką.
     robots.txt i odmowy serwera;
   - złagodzić archiwum, dać zgodę i przyjąć łagodniejszy odczyt programu pobierającego może tylko człowiek; agent może
     archiwum tylko zaostrzyć;
-  - tempo: bez danych usługi co najmniej 2 s między dwoma zapytaniami do serwera. Ze zgodą „powoli” najwyżej jeden
+  - tempo: bez danych usługi co najmniej 2 s między dwoma zapytaniami do serwera. Na drodze „powoli” najwyżej jeden
     skan na 10 s i najwyżej 120 na godzinę (tempo człowieka), o ile człowiek nie ustawił dla serwera własnego; strom
     nigdy go nie przyspiesza.
 - **Tylko metodyka:** pobrać tylko skany, które zadanie czyta, nigdy całej księgi „na wszelki wypadek”. Księgę pobiera

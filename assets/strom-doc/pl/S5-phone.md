@@ -383,6 +383,9 @@ ukrywa działanie („Tylko na komputerze z badaniem.”).
   co na komputerze: twierdzenie albo **Inny wniosek**, obowiązkowy **Powód**, **Wyślij**
   ([R5.6.6](R5-conflicts.md#R5.6.6)). Tylko gdy pozwala na to bramka badania; zapis niesie nazwę urządzenia. Przy
   starszej bramce karta mówi „Rozstrzyga się na komputerze z badaniem lub na sparowanym urządzeniu.”
+- **Aplikacja nowsza niż 3.41.0, badanie nowsze niż 1.46.0:** z urządzenia można zaostrzyć drogę archiwum
+  ([R9.2.1](R9-archives.md#R9.2.1)) oraz przyjąć wynik przekazanego zadania, cofnąć przyjęcie i zabrać zadanie
+  z powrotem; przekazać zadanie można tylko na komputerze ([R2.5.4](R2-lines-and-queue.md#R2.5.4)).
 - **Od aplikacji 3.37.0 (badanie 1.42.0):** na sprawdzenie witryny można odpowiedzieć także z urządzenia, gdy
   pozwala na to bramka badania; odpowiedź niesie nazwę urządzenia ([R6.2.2](R6-awaiting-action.md#R6.2.2)). Wiersza
   sparowania w panelu badania ([R5.6.2](R5-conflicts.md#R5.6.2)) urządzenie nie ma: urządzenie paruje się przez

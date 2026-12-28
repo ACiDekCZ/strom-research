@@ -214,13 +214,21 @@ z aplikace, čtení snímků a návrh znění přepisu (skupina **K rozhodnutí 
 <a id="R6.3.1"></a>
 ### R6.3.1 Svolení archivu
 
-- Otázky jsou ve skupině podle archivu, stahovače ke schválení ve skupině **Stahovače**. Úkol, jehož stahování
-  narazilo na otázku, čeká na rozhodnutí.
+- Na archiv, o kterém nikdo nerozhodl, se strom předem neptá: jde výchozí cestou
+  ([R9.2](R9-archives.md#R9.2)). Otázka vznikne, až když pokračovat jde jen s pomocí člověka: připojit prohlížeč,
+  přihlásit se, projít kontrolou webu nebo v prohlížeči povolit stahování více souborů.
+- Je to jedna otázka za celý archiv. Úkoly pod ní čekají bez vlastní položky a po odpovědi se vrátí samy; po
+  připojení prohlížeče při dalším začátku práce. Odpovědi: pomoc je hotová a pokračuje se, jen ručně, nebo nechat
+  být.
+- Stahovače ke schválení jsou ve skupině **Stahovače**.
 - Rozhodnutí probudí úkoly čekající na tento archiv ve všech výzkumech na počítači. Při volbě **Jen ručně – snímky
   se uloží do připravené složky** čekají dál úkoly na ručně uložené snímky. Úkol **ověřit web** se neprobudí nikdy.
-- **Ovládání:** terminál: `strom allow archive --way`, menu archivů, okno stahování. Aplikace: odkaz do terminálu.
-- **Platí od:** výzkum 1.14.0
+- **Ovládání:** terminál: Co čeká, `strom allow archive <web> --done` (pomoc je hotová) nebo `--way`, menu archivů.
+  Aplikace: odkaz do terminálu.
+- **Platí od:** výzkum 1.14.0; bez otázky předem a jedna otázka za archiv ve výzkumu novějším než 1.46.0. Do verze
+  1.46.0, a s nastavením `archive.way ask` dál, čeká úkol na rozhodnutí hned, když stahování na takový archiv narazí
 
+<!-- zdroj (novější než 1.46.0): research:c48ac36d src/core/terms.ts autoWay, src/core/archivetrouble.ts, browsernext.ts · cs.json ui.archive.trouble.* · dirigent:spec/205 -->
 <!-- zdroj: research:src/core/archivewait.ts:188-215 wakeForArchive (way "manual", check :205), waitingForDecision · src/core/waiting.ts:303-340 · assets/lang/cs.json wait.group.takeover -->
 
 <a id="R6.3.2"></a>

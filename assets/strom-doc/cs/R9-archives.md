@@ -11,8 +11,8 @@ Postup v kostce:
 
 1. **Archiv:** strom zná podmínky archivů ze seznamu dodaného s výzkumem a z dalších zdrojů. Rozhoduje nejpřísnější
    z nich ([R9.1](#R9.1)).
-2. **Svolení:** archiv s omezením otevře jen svolení člověka: pomalu, přes prohlížeč, nebo jen ručně
-   ([R9.2](#R9.2)).
+2. **Cesta:** do archivu s omezením jde strom cestou, kterou zvolil člověk. Kde nikdo nerozhodl, jde výchozí cestou:
+   pomalu, přes prohlížeč agenta, nebo jen ručně ([R9.2](#R9.2)).
 3. **Agent sám:** stahovač archivu (snímky, [R8.2](R8-reading-scans.md#R8.2)), stažení stránek webu
    ([R9.3](#R9.3)) a prohlížeč agenta v Chrome ([R9.4](#R9.4), [R9.5](#R9.5)) se řídí stejnými pravidly.
 4. **Čekání:** kam agent nesmí, tam snímky uloží člověk. Úkol čeká na snímky a vrátí se sám, až jsou ve výzkumu
@@ -44,11 +44,11 @@ dělat automaticky; podrobná tabulka úrovní je v [R8.2](R8-reading-scans.md#R
 | Údaj v seznamu archivů | Co znamená |
 |---|---|
 | úroveň **dovoleno** | katalog, stránky i snímky automaticky, v tempu služby |
-| úroveň **omezeno** | katalog a stránky; snímky jen se svolením člověka ([R9.2](#R9.2)) |
+| úroveň **omezeno** | katalog a stránky; snímky cestou, kterou zvolil člověk, jinak výchozí cestou ([R9.2](#R9.2)) |
 | úroveň **neznámé** | jako omezeno |
 | úroveň **jen ručně** | snímky jen ručně; svolení to neotevře |
 | úroveň **zakázáno** | žádný automatický přístup |
-| **jen přes prohlížeč člověka** | žádné stažení webu, katalog ani snímky přes stahovač; nejvýš prohlížeč agenta se svolením „přes prohlížeč“ ([R9.4](#R9.4)) |
+| **jen přes prohlížeč člověka** | žádné stažení webu, katalog ani snímky přes stahovač; nejvýš prohlížeč agenta, výchozí cestou nebo se svolením „přes prohlížeč“ ([R9.4](#R9.4)) |
 | **tempo** | nejkratší odstup a nejvýš požadavků za hodinu; strom nikdy nejde rychleji |
 | **zakázané cesty** | části webu, kam nesmí nic automatického, ani prohlížeč agenta |
 | **obrazový server** | jiný web, ze kterého prohlížeč snímků archivu bere obrázky |
@@ -104,8 +104,8 @@ dělat automaticky; podrobná tabulka úrovní je v [R8.2](R8-reading-scans.md#R
 <a id="R9.2"></a>
 ## R9.2 Svolení člověka
 
-Archiv s úrovní omezeno nebo neznámé otevře pro snímky jen svolení člověka. Svolení má tři způsoby a dává ho jen
-člověk.
+O cestě ke snímkům archivu s úrovní omezeno nebo neznámé rozhoduje člověk. Svolení má tři způsoby a dává ho jen
+člověk. Na archiv, o kterém nikdo nerozhodl, se strom předem neptá a jde výchozí cestou.
 
 | Způsob (terminál) | Text volby | Co agent smí |
 |---|---|---|
@@ -113,12 +113,26 @@ Archiv s úrovní omezeno nebo neznámé otevře pro snímky jen svolení člov�
 | `--way browser` | Přes prohlížeč na tomto počítači | stahovač s cestou přes prohlížeč, nebo prohlížeč agenta snímek po snímku ([R9.5](#R9.5)) |
 | `--way manual` | Jen ručně – snímky se uloží do připravené složky | nic; snímky uloží člověk ([R9.6](#R9.6)) |
 
+- **Výchozí cesta** archivu bez rozhodnutí je první, kterou archiv a stahovač dovolí: **pomalu**, pak **přes
+  prohlížeč** agenta, když je připravený, jinak **ručně**. Platí i pro stahovač, který člověk ještě nepotvrdil. Není
+  to svolení a mezi rozhodnutí se nezapíše. Při prvním stažení strom cestu jednou větou řekne, i kde se mění.
+- **Ručně bez otázky** zůstane archiv, který chce předem svůj souhlas, jmenovitě odmítá nástroje AI, vede tam placený
+  účet s neznámými podmínkami, nebo je programu celý zavřený.
+- **Potíže:** když pomalou cestu zastaví robots.txt nebo kontrola, zda je u počítače člověk, pokračuje strom sám přes
+  prohlížeč agenta; když ho toto sezení nemá, v dalším sezení úkolu. Když může pomoct jen člověk, čeká jedna otázka za
+  celý archiv ([R6.3.1](R6-awaiting-action.md#R6.3.1)).
+- **Odmítnutí:** archivu, který stromu odepřel přístup, už strom nic nepošle a jinou cestu nezkouší. Zbývá uložit
+  snímky ručně, nebo archiv nechat být; odblokuje ho jen člověk.
+- **Nastavení `archive.way`** platí pro všechny archivy bez rozhodnutí: `auto` (výchozí cesta, obvyklé), `ask` (vždy se
+  nejdřív zeptat), `manual` (jen ručně). Přísnější hodnotu smí nastavit kdokoli, mírnější jen člověk.
+- Dřívější rozhodnutí člověka platí dál a má před výchozí cestou přednost.
 - **Hlídá kód:**
-  - svolení dá jen člověk: ve svém terminálu, nebo v systémovém okně, které se ukáže, když příkaz spustí agent nebo
+  - svolení dá jen člověk: ve svém terminálu, v aplikaci na počítači s výzkumem ([R9.2.1](#R9.2.1)), nebo
+    v systémovém okně, které se ukáže, když příkaz spustí agent nebo
     aplikace. Agent okno nevidí a nemůže na něj kliknout. V automatickém sezení bez okna příkaz selže a agent si
     zapíše úkol pro člověka;
   - svolení platí pro archiv ve všech výzkumech na počítači a je uložené v nastavení uživatele. Odvolá se volbou
-    **Zapomenout rozhodnutí** (`--revoke`): při další potřebě se strom zeptá znovu;
+    **Zapomenout rozhodnutí** (`--revoke`): dál platí volba pro archivy bez rozhodnutí (`archive.way`);
   - archiv jen přes prohlížeč nikdy nedostane **pomalu** (snímky nikdy přes stahovač). Archiv jen přes prohlížeč,
     ke kterému nevede žádný stahovač, dostane jen **přes prohlížeč**, **jen ručně**, nebo odvolání;
   - úroveň **jen ručně** a **zakázáno** svolení neotevře: `strom allow archive … --way browser` (i `slow`) se
@@ -130,13 +144,47 @@ Archiv s úrovní omezeno nebo neznámé otevře pro snímky jen svolení člov�
 - **Hranice:** po rozhodnutí se vrátí do fronty úkoly čekající na tento archiv ve všech výzkumech na počítači. Při
   volbě **Jen ručně** čekají dál úkoly na ručně uložené snímky. Úkol, jehož snímky už leží ve složce, se nevrátí: snímky
   se převezmou ([R9.6](#R9.6)). Úkol **ověřit web** se neprobudí nikdy ([R6.2.2](R6-awaiting-action.md#R6.2.2)).
-- **Proč:** zmírnit archiv nebo ho otevřít smí jen člověk; agent smí archiv jen zpřísnit.
-- **Ovládání:** terminál: `strom allow archive <web|stahovač> --way slow|browser|manual`, `--revoke`, menu archivů.
-  Aplikace: odkaz **Svolení…** v poznámce u položky, která čeká na snímky archivu jen přes prohlížeč, a v řádku
-  **Prohlížeč** ([R9.4.3](#R9.4.3)). Otevře otázku ve výzkumu v terminálu, i když k archivu nevede žádný stahovač.
+- **Proč:** zmírnit archiv smí jen člověk; agent smí archiv jen zpřísnit.
+- **Ovládání:** terminál: `strom allow archive <web|stahovač> --way slow|browser|manual`, `--revoke`, menu archivů;
+  `strom config set archive.way auto|ask|manual`, Nastavení › Archivy › **Archivy bez rozhodnutí**.
+  Aplikace: okno **Archivy** ([R9.2.1](#R9.2.1)) a odkaz **Svolení…** v poznámce u položky, která čeká na snímky archivu jen přes prohlížeč, a v řádku
+  **Prohlížeč** ([R9.4.3](#R9.4.3)). Odkaz otevře otázku ve výzkumu v terminálu, i když k archivu nevede žádný stahovač.
 - **Platí od:** výzkum 1.14.0. Svolení archivu jen přes prohlížeč bez stahovače a **Svolení…** k němu od 1.27.0.
+  Výchozí cesta a `archive.way` ve výzkumu novějším než 1.46.0; do verze 1.46.0 se strom na každý takový archiv
+  nejdřív zeptá a bez svolení snímky nestahuje.
 
+<!-- zdroj (novější než 1.46.0): research:c48ac36d src/core/terms.ts autoWay, ownHand (setting, own hand, ask, slow, browser ready), src/core/archivetrouble.ts, browsernext.ts, src/core/config.ts archive.way · cs.json ui.archive.default.*, ui.archives.all.*, ui.archive.trouble.* · CHANGELOG.cs.md · dirigent:spec/205 -->
 <!-- zdroj: research:src/commands/archives.ts:575-738 allow archive (requireHuman :687, browserOnly + slow refused, bareArchive) · src/cli/context.ts:253 requireHuman · src/core/archivewait.ts:188 wakeForArchive (manual + images kept, saved in inbox) · src/core/terms.ts:1018 humanPace · src/core/net.ts:45 HUMAN_PACE · assets/lang/cs.json ui.archive.way.* · commit 74dcd58b -->
+
+<a id="R9.2.1"></a>
+### R9.2.1 Archivy v nastavení aplikace
+
+Okno **Archivy** ukazuje, kterou cestou jdou snímky každého archivu a proč, a cestu v něm jde změnit. Nahoře jsou
+archivy, které používá otevřený výzkum, pod nimi ostatní. Volba platí hned a pro všechny výzkumy na počítači.
+
+| Volba v aplikaci | Co znamená |
+|---|---|
+| **Podle stromu (výchozí)** | výchozí cesta ([R9.2](#R9.2)); dřívější rozhodnutí se zapomene |
+| **Přímo** | jen u archivu, který automatické stahování dovoluje |
+| **Pomalu, lidským tempem** | jako `--way slow` |
+| **Přes prohlížeč** | jako `--way browser` |
+| **Jen ručně** | jako `--way manual` |
+
+- **Detail archivu** říká, co platí teď a kdo to rozhodl, a proč: slova archivu se zdrojem a dnem ověření. Nabízí jen
+  cesty, které archiv dovoluje. Archiv, jehož snímky jdou jen ručně, volbu nemá a okno popíše, jak se snímky ukládají.
+- **Archivy bez rozhodnutí:** **Výchozí cestou (obvyklé)**, **Nejdřív se zeptat**, **Jen ručně**; je to nastavení
+  `archive.way`.
+- **Hranice:**
+  - na telefonu, tabletu a dalším počítači jde cestu i společnou volbu jen zpřísnit; mírnější jde zvolit jen na počítači
+    s výzkumem;
+  - po změně se úkoly, které na archiv čekaly, vrátí do fronty, pokud jim nová cesta pomůže;
+  - když výzkum neběží, okno ukáže poslední známý stav a změnit nic nejde;
+  - stav **Přes prohlížeč na vlastní odpovědnost** znamená, že člověk ve výzkumu podepsal, že snímky tohoto archivu bere
+    prohlížeč agenta, ačkoli to archiv nechce, a odpovědnost nese sám; **Odvolat** v detailu archivu to hned zruší.
+- **Ovládání:** aplikace: **Výzkum u stromu → Archivy → Archivy…**; na telefonu obrazovka **Výzkum → Archivy**.
+- **Platí od:** aplikace novější než 3.41.0, výzkum novější než 1.46.0
+
+<!-- zdroj: app:a57692d4 src/strings.ts live.settings archives.* (optDefault…optManual, common*, deviceMilder, effectNow, effectTasks, down, signedSub, revokeNote), src/research-archives.ts archivesOnDevice, archiveRoutesShown, src/research-archives-write.ts · research:926ad606 src/core/live.ts archives/route, archives/common, archives/revoke (403 archives.raise z device), src/core/signed.ts · dirigent:spec/206 K1–K4 -->
 
 <a id="R9.3"></a>
 ## R9.3 Stažení webu agentem
@@ -189,7 +237,7 @@ hlídá i vestavěný prohlížeč aplikace Claude ([R12.2](R12-where-the-agent-
 
 - **Hlídá kód (hook před otevřením stránky):**
   - archiv jen přes prohlížeč člověka a snímky archivu s omezením se otevřou jen se svolením **přes prohlížeč**,
-    po jedné stránce, tempem člověka ([R9.5.3](#R9.5.3)). Zakázané cesty ze seznamu archivů zůstanou zavřené;
+    nebo výchozí cestou archivu bez rozhodnutí ([R9.2](#R9.2)), po jedné stránce, tempem člověka ([R9.5.3](#R9.5.3)). Zakázané cesty ze seznamu archivů zůstanou zavřené;
   - archiv zakázaný, web, který klienta stromu odmítl, cesta zakázaná v robots.txt, snímky jen ručně a most do
     aplikace Strom: odmítnuto;
   - každé otevření stránky se zapíše, počítá a zpomaluje spolu se staženími téhož webu (stejné meze jako
@@ -316,8 +364,8 @@ hlídá i vestavěný prohlížeč aplikace Claude ([R12.2](R12-where-the-agent-
 <a id="R9.5"></a>
 ## R9.5 Snímek přes prohlížeč agenta
 
-Kde člověk archivu jen přes prohlížeč dal svolení **přes prohlížeč**, agent uloží snímky sám, snímek po snímku: otevře
-snímek v Chrome a uloží to, co ukazuje prohlížeč snímků archivu.
+Kde člověk archivu jen přes prohlížeč dal svolení **přes prohlížeč**, nebo tam vede výchozí cesta ([R9.2](#R9.2)), agent
+uloží snímky sám, snímek po snímku: otevře snímek v Chrome a uloží to, co ukazuje prohlížeč snímků archivu.
 
 - **Hlídá kód:**
   - jen agent, jehož prohlížeč strom hlídá (Claude Code s rozšířením Claude in Chrome; od výzkumu 1.29.0 Codex
@@ -772,19 +820,21 @@ Pravidla archivů jsou v obou stejná. Liší se v tom, kdo je u toho a co se st
 <a id="R9.8"></a>
 ## R9.8 Co se stane s úkolem: tabulka
 
-Úkol potřebuje snímky knihy z určitého archivu. Řádek se vybere podle archivu a svolení. Kde tabulka říká
+Úkol potřebuje snímky knihy z určitého archivu. Řádek se vybere podle archivu a svolení. Řádky se svolením „žádné“
+platí pro výzkum novější než 1.46.0 s obvyklým nastavením `archive.way`; do verze 1.46.0 úkol čeká na svolení nebo
+na snímky. Kde tabulka říká
 „Claude + Chrome“, jde o Claude Code s rozšířením Claude in Chrome a s Chrome spuštěným.
 
 | Archiv | Svolení | Agent | Co agent udělá | Jak úkol skončí |
 |---|---|---|---|---|
 | dovoleno | není třeba | jakýkoli | stahovač: katalog i snímky v tempu služby; bez stahovače ho agent postaví | snímky ve výzkumu, čtení ([R8](R8-reading-scans.md)) |
-| omezeno nebo neznámé | žádné | jakýkoli | katalog a stránky; snímky ne; stahovač položí otázku archivu | čeká na svolení ([R6.3.1](R6-awaiting-action.md#R6.3.1)) |
+| omezeno nebo neznámé | žádné | jakýkoli | výchozí cesta: pomalu přes stahovač, nebo přes připravený prohlížeč agenta, jinak ručně ([R9.2](#R9.2)) | snímky ve výzkumu; ručně čeká na snímky; kde může pomoct jen člověk, jedna otázka za archiv ([R6.3.1](R6-awaiting-action.md#R6.3.1)) |
 | omezeno nebo neznámé | pomalu | jakýkoli | snímky přes stahovač tempem člověka | snímky ve výzkumu |
 | omezeno nebo neznámé | přes prohlížeč | Claude + Chrome | stahovač cestou přes prohlížeč | snímky ve výzkumu |
 | jen přes prohlížeč | přes prohlížeč | Claude + Chrome, nebo Codex v terminálu s potvrzeným hookem stromu a skillem pluginu prohlížeče | `strom media save`, snímek po snímku, i rozsah, který úkol potřebuje, tempem [R9.5.3](#R9.5.3) | snímky ve výzkumu, úkol se vrátí |
 | jen přes prohlížeč | přes prohlížeč | Claude Code, žádný prohlížeč připojený | `task wait --browser none` | čeká na prohlížeč agenta, vrátí se sám ([R6.2.3](R6-awaiting-action.md#R6.2.3)) |
 | jen přes prohlížeč | přes prohlížeč | Claude Code, víc prohlížečů, žádný na tomto počítači | `task wait --browser "A\|B"` | čeká na volbu prohlížeče člověkem ([R6.2.3](R6-awaiting-action.md#R6.2.3)) |
-| jen přes prohlížeč | žádné | Claude + Chrome, nebo Codex v terminálu s potvrzeným hookem stromu a skillem pluginu prohlížeče | nic v archivu; `task wait --images` | čeká na snímky; Co čeká nabídne svolení |
+| jen přes prohlížeč | žádné | Claude + Chrome, nebo Codex v terminálu s potvrzeným hookem stromu a skillem pluginu prohlížeče | výchozí cesta: jako se svolením přes prohlížeč | snímky ve výzkumu, úkol se vrátí |
 | jen přes prohlížeč | jakékoli | agent, jehož prohlížeč strom nehlídá, nebo bez rozšíření | nic v archivu; `task wait --images` | čeká na snímky, uloží člověk |
 | jen přes prohlížeč | jen ručně | jakýkoli | nic; `task wait --images` | čeká na snímky, uloží člověk |
 | jen ručně, zakázaná cesta `/`, obrazový server zavřený celý | svolení neotevře | jakýkoli | nic; `task wait --images` | čeká na snímky, uloží člověk |
@@ -802,7 +852,7 @@ Pravidla archivů jsou v obou stejná. Liší se v tom, kdo je u toho a co se st
 2. Smí-li je stáhnout stahovač ([R9.8](#R9.8)), stáhnou se a úkol pokračuje čtením. Konec.
 3. Jinak agent nastaví `strom task wait T… --images B…:40-45`. Úkol je ve stavu **čeká**, v Co čeká pod jménem archivu,
    se složkou ve schránce.
-4. Se svolením **přes prohlížeč** a s Claude + Chrome (nebo s Codexem v terminálu s potvrzeným hookem stromu a skillem
+4. Se svolením **přes prohlížeč** nebo výchozí cestou a s Claude + Chrome (nebo s Codexem v terminálu s potvrzeným hookem stromu a skillem
    pluginu prohlížeče, [R12.5](R12-where-the-agent-works.md#R12.5)) uloží agent snímky sám ([R9.5](#R9.5)) a převezme je. Od
    výzkumu 1.37.0 úkol mezitím nečeká na člověka ani není v Co čeká; na člověka přejde jen snímek zadržený
    prohlížečem nebo ukládání zastavené koncem sezení.
@@ -859,12 +909,12 @@ Kroky u úkolu, který čeká na snímky archivu, kam agent nesmí:
 - Archiv: omezeno, jen přes prohlížeč člověka, tempo nejméně 4 s. Sčítací operáty (`/scitacioperaty/`) jsou podle
   archivu jen k prohlížení: zakázaná cesta, ani prohlížeč agenta; snímek uloží člověk.
 - Úkol: křest Marie Horákové v matrice v Acta Publica. Stahovač ani stažení webu se do archivu nedostanou.
-- S Claude Code, rozšířením a svolením **přes prohlížeč**: agent otevře snímek a uloží ho `strom media save`, tempem
+- S Claude Code, rozšířením, výchozí cestou ([R9.2](#R9.2)) nebo se svolením **přes prohlížeč**: agent otevře snímek a uloží ho `strom media save`, tempem
   člověka (10 s; tempo archivu 4 s je spodní mez). Úkol se vrátí, až má všechny snímky.
 - **Od výzkumu 1.39.0:** i rozsah, který úkol potřebuje (například 14 snímků záznamu přes víc stránek), uloží agent
   sám, snímek po snímku: nejméně 5 s mezi snímky s náhodným přídavkem, nejvýš 20 za sebou a pak 3 minuty pauza,
   nejvýš 120 za hodinu ([R9.5.3](#R9.5.3)). Po hodinovém stropu agent pokračuje později, úkol na člověka nepřejde.
-- Bez svolení nebo s jiným agentem: úkol čeká na snímky; Co čeká řekne, s čím by je agent uložil sám.
+- S jiným agentem nebo s volbou **jen ručně** (do výzkumu 1.46.0 i bez svolení): úkol čeká na snímky; Co čeká řekne, s čím by je agent uložil sám.
 - Stahovač, vytvořený pro tento archiv dřív, strom odmítne před jakýmkoli požadavkem, i jeho zkoušku. Svolení
   „pomalu“ z dřívějška zůstává uložené, ale snímky přes stahovač už nejdou.
 - **Platí od:** výzkum 1.27.0
@@ -917,8 +967,8 @@ Kroky u úkolu, který čeká na snímky archivu, kam agent nesmí:
 ### R9.10.5 Szukaj w Archiwach
 
 - Archiv: omezeno, jen přes prohlížeč člověka; web chrání služba proti robotům.
-- Bez svolení úkol čeká na snímky. Se svolením **přes prohlížeč** a s Claude + Chrome je agent uloží sám jako v
-  [R9.10.1](#R9.10.1).
+- Výchozí cestou ([R9.2](#R9.2)) nebo se svolením **přes prohlížeč** je agent s Claude + Chrome uloží sám jako v
+  [R9.10.1](#R9.10.1). Do výzkumu 1.46.0 bez svolení úkol čeká na snímky.
 - **Platí od:** výzkum 1.27.0
 
 <!-- zdroj: research:assets/archives.json szukajwarchiwach.gov.pl (restricted, browserOnly) -->
@@ -949,10 +999,10 @@ Kroky u úkolu, který čeká na snímky archivu, kam agent nesmí:
 - Archiv odpověděl 18. 11. 2026 (doslovná citace je v seznamu): člověk smí ve svém prohlížeči ukládat jednotlivé
   snímky lidským tempem a nechat je číst AI asistenta na svém počítači, snímky jsou pod licencí CC-0. Nejvýš dva
   požadavky najednou. Nikdy prohledávání databáze archivu ani celá kniha.
-- Úkol: křest Anny Vlkové v duplikátu matriky. S Claude Code, rozšířením a svolením **přes prohlížeč** agent otevře
+- Úkol: křest Anny Vlkové v duplikátu matriky. S Claude Code, rozšířením, výchozí cestou ([R9.2](#R9.2)) nebo se svolením **přes prohlížeč** agent otevře
   prohlížeč knihy, přejde na snímek a uloží ten zobrazený `strom media save`, tempem člověka (10 s; od výzkumu
   1.39.0 tempem prohlížeče agenta, [R9.5.3](#R9.5.3)). Adresa prohlížeče snímek nejmenuje.
-- Bez svolení nebo s jiným agentem: úkol čeká na snímky; Co čeká řekne, s čím by je agent uložil sám.
+- S jiným agentem nebo s volbou **jen ručně** (do výzkumu 1.46.0 i bez svolení): úkol čeká na snímky; Co čeká řekne, s čím by je agent uložil sám.
 - Kniha: seznam u archivu údaj o celé knize nemá, takže se nabízejí jen potřebné snímky
   ([R6.8.1](R6-awaiting-action.md#R6.8.1)).
 - Citace: „BLHA, Rep. 5KB Nr. <n>“, kde n je číslo knihy ze signatury „5KB <n>“, s číslem snímku v knize.

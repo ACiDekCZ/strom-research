@@ -50,6 +50,9 @@ nenapsáno) · `neplatí od <verze>`.
 | R2.5.1 | R2-lines-and-queue.md | výzkum novější než 1.46.0 | platí | Co se souborem odejde a co zůstane | What goes with the file and what stays | Was mit der Datei mitgeht und was bleibt | Co odejdzie z plikiem, a co zostanie |
 | R2.5.2 | R2-lines-and-queue.md | výzkum novější než 1.46.0 | platí | Převzetí výsledku | Taking the result in | Übernahme des Ergebnisses | Przejęcie wyniku |
 | R2.5.3 | R2-lines-and-queue.md | výzkum novější než 1.46.0 | platí | Vzít úkol zpět, vrátit převzetí | Taking a task back, undoing the taking in | Aufgabe zurücknehmen, Übernahme rückgängig machen | Cofnięcie przekazania i przejęcia |
+| R2.5.4 | R2-lines-and-queue.md | výzkum novější než 1.46.0, aplikace novější než 3.41.0 | platí | Předání, vrácení a přijetí v aplikaci | Handing over, returning and accepting in the app | Übergeben, Zurückgeben und Annehmen in der App | Przekazanie, zwrot i przyjęcie w aplikacji |
+| R2.5.5 | R2-lines-and-queue.md | výzkum novější než 1.46.0, aplikace novější než 3.41.0 | platí | Víc úkolů v jednom souboru | Several tasks in one file | Mehrere Aufgaben in einer Datei | Kilka zadań w jednym pliku |
+| R2.5.6 | R2-lines-and-queue.md | výzkum novější než 1.46.0, aplikace novější než 3.41.0 | platí | Kdo rozhoduje o výsledku: posouzení agentem a Rozhoduje AI | Who decides a result: the agent's review and The AI decides | Wer über ein Ergebnis entscheidet: Prüfung durch den Agenten und Die KI entscheidet | Kto rozstrzyga o wyniku: ocena agenta i Rozstrzyga AI |
 | R3 | R3-verification-and-citation.md | výzkum 1.0.0 | platí | Ověřování a citace | Verification and citation | Prüfung und Zitation | Weryfikacja i cytowanie |
 | R3.1 | R3-verification-and-citation.md | výzkum 1.0.0 | platí | Stupně jistoty údaje | Degrees of certainty of a fact | Grade der Sicherheit einer Angabe | Stopnie pewności danej |
 | R3.1.1 | R3-verification-and-citation.md | výzkum 1.0.0 | platí | Výchozí stupeň a citace, která ho zvedne | The default degree and the citation that raises it | Standardgrad und die Zitation, die ihn hebt | Stopień domyślny i cytat, który go podnosi |
@@ -199,6 +202,7 @@ nenapsáno) · `neplatí od <verze>`.
 | R9.1 | R9-archives.md | výzkum 1.14.0 | koncept | Druhy archivů | Kinds of archives | Arten von Archiven | Rodzaje archiwów |
 | R9.1.1 | R9-archives.md | výzkum 1.14.0 | koncept | Web, který výzkum nezná | A site the research does not know | Eine Website, die die Forschung nicht kennt | Strona, której badanie nie zna |
 | R9.2 | R9-archives.md | výzkum 1.14.0 | koncept | Svolení člověka | A person's permission | Die Erlaubnis des Menschen | Zgoda człowieka |
+| R9.2.1 | R9-archives.md | výzkum novější než 1.46.0, aplikace novější než 3.41.0 | platí | Archivy v nastavení aplikace | Archives in the app's settings | Archive in den Einstellungen der App | Archiwa w ustawieniach aplikacji |
 | R9.3 | R9-archives.md | výzkum 1.14.0 | koncept | Stažení webu agentem | The agent's web fetch | Webabruf durch den Agenten | Pobieranie stron przez agenta |
 | R9.4 | R9-archives.md | výzkum 1.27.0 | koncept | Prohlížeč agenta | The agent's browser | Der Browser des Agenten | Przeglądarka agenta |
 | R9.4.1 | R9-archives.md | výzkum 1.14.0 | koncept | Kdy sezení dostane Chrome | When a session gets Chrome | Wann eine Sitzung Chrome bekommt | Kiedy sesja dostaje Chrome |
@@ -541,14 +545,14 @@ nenapsáno) · `neplatí od <verze>`.
 | A8.5.1 | A8-merging-trees.md | aplikace 3.32.0 | platí | Soubor nebo strom puštěný myší | A file or tree dropped with the mouse | Eine mit der Maus abgelegte Datei oder ein Stammbaum | Plik lub drzewo upuszczone myszą |
 | A8.5.2 | A8-merging-trees.md | aplikace 1.6.0 | platí | Odpověď na sdílený strom | A reply to a shared tree | Antwort auf einen geteilten Stammbaum | Odpowiedź na udostępnione drzewo |
 | A8.5.3 | A8-merging-trees.md | aplikace 3.38.0 | platí | Opravy příbuzného u stávajících osob | A relative's fixes to people already in the tree | Korrekturen der Verwandten an vorhandenen Personen | Poprawki krewnego u istniejących osób |
-| A8.6 | A8-merging-trees.md | aplikace 3.32.0 | platí | Krok 1: Co s tím | Step 1: What to do | Schritt 1: Was damit | Krok 1: Co z tym |
+| A8.6 | A8-merging-trees.md | aplikace 3.32.0 | platí | Krok Odkud a kam | The From where to where step | Der Schritt Woher und wohin | Krok Skąd i dokąd |
 | A8.6.1 | A8-merging-trees.md | aplikace 3.32.0 | platí | Pravidla pro soubory jednoho programu | Rules for the files of one program | Regeln für die Dateien eines Programms | Reguły dla plików jednego programu |
-| A8.7 | A8-merging-trees.md | aplikace 3.32.0 | platí | Krok 2: Kdo je kdo | Step 2: Who is who | Schritt 2: Wer ist wer | Krok 2: Kto jest kim |
-| A8.8 | A8-merging-trees.md | aplikace 3.32.0 | platí | Krok 3: Koho přidat | Step 3: Whom to add | Schritt 3: Wen hinzufügen | Krok 3: Kogo dodać |
-| A8.9 | A8-merging-trees.md | aplikace 3.32.0 | platí | Krok 4: Kdo má pravdu | Step 4: Who is right | Schritt 4: Wer hat recht | Krok 4: Kto ma rację |
-| A8.10 | A8-merging-trees.md | aplikace 3.32.0 | platí | Krok 5: Co se stane a zápis | Step 5: What will happen, and the write | Schritt 5: Was passiert, und das Schreiben | Krok 5: Co się stanie i zapis |
-| A8.11 | A8-merging-trees.md | aplikace 3.32.0 | platí | Krok 6: Co se stalo a Historie sloučení | Step 6: What happened, and Merge history | Schritt 6: Was passiert ist, und der Verlauf der Zusammenführungen | Krok 6: Co się stało i Historia scaleń |
-| A8.12 | A8-merging-trees.md | aplikace 3.32.0 | platí | Odvolání sloučení | Undoing a merge | Zurücknehmen einer Zusammenführung | Cofnięcie scalenia |
+| A8.7 | A8-merging-trees.md | aplikace 3.32.0 | platí | Krok Stejné osoby | The Same people step | Der Schritt Dieselben Personen | Krok Te same osoby |
+| A8.8 | A8-merging-trees.md | aplikace 3.32.0 | platí | Krok Koho přidat | The Whom to add step | Der Schritt Wen hinzufügen | Krok Kogo dodać |
+| A8.9 | A8-merging-trees.md | aplikace 3.32.0 | platí | Krok Co platí | The What applies step | Der Schritt Was gilt | Krok Co obowiązuje |
+| A8.10 | A8-merging-trees.md | aplikace 3.32.0 | platí | Shrnutí a zápis | The summary and the write | Die Zusammenfassung und das Schreiben | Podsumowanie i zapis |
+| A8.11 | A8-merging-trees.md | aplikace 3.32.0 | platí | Krok Hotovo a Historie sloučení | The Done step and Merge history | Der Schritt Fertig und der Verlauf der Zusammenführungen | Krok Gotowe i Historia scaleń |
+| A8.12 | A8-merging-trees.md | aplikace 3.32.0 | platí | Vrácení sloučení | Undoing a merge | Zurücknehmen einer Zusammenführung | Cofnięcie scalenia |
 | A8.13 | A8-merging-trees.md | aplikace 3.32.0 | platí | Sloučení do stromu s výzkumem | A merge into a tree with a research | Zusammenführen in einen Stammbaum mit Forschung | Scalenie do drzewa z badaniem |
 | A9 | A9-using-the-app.md | aplikace 3.25.0 | koncept | Ovládání aplikace | Using the app | Bedienung der App | Obsługa aplikacji |
 | A9.1 | A9-using-the-app.md | aplikace 3.25.0 | koncept | Kde co je | Where things are | Wo was ist | Gdzie co jest |

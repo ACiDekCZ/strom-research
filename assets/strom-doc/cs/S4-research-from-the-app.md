@@ -2230,6 +2230,8 @@ v terminálu výzkumu, i když to začne kliknutím v aplikaci.
 - **Od aplikace 3.37.0 (výzkum 1.42.0):** bez terminálu také ověření webu ([R6.2.2](R6-awaiting-action.md#R6.2.2))
   a návrh znění přepisu u pramene ([R3.4.1](R3-verification-and-citation.md#R3.4.1)). Spárování jde zapnout
   i zrušit v panelu výzkumu ([R5.6.2](R5-conflicts.md#R5.6.2)).
+- **Aplikace novější než 3.41.0 (výzkum novější než 1.46.0):** bez terminálu také cesta archivu
+  ([R9.2.1](R9-archives.md#R9.2.1)) a předání úkolu a přijetí výsledku ([R2.5.4](R2-lines-and-queue.md#R2.5.4)).
 
 <!-- zdroj 3.37.0: app:982ba692, e45c6855 src/research-decide.ts decideMode · research:c8e74f30 src/core/live-here.ts · dirigent:spec/174 rozhodnutí 1, 5 · spec 175: app:5d40004f, research:5d187c35 -->
 <!-- zdroj: research:v1.25.2 src/core/links.ts (hlavička: nic se nezapíše bez slova člověka v terminálu) · src/core/live.ts (hlavička mostu) · app:v3.21.2 src/research-link.ts:66 · HEAD src/research-directions-write.ts · 3.28.0: app 9cf43b22 src/ui/queue-work-dialog.ts (aplikace nic nespouští, odkaz work) · spec 052 K6.2 (cesta terminál) -->

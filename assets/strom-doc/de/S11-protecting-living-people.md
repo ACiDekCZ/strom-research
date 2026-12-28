@@ -383,13 +383,14 @@ aus.
   Nachname `surname`, Namen ausblenden `hidden`. Alle Angaben und eine Ausgabe ohne Lebende haben keine Markierung.
   Eine geschützte Datei trägt nie eine Verbindung zu einer Forschung.
 - **Import in der App:**
-  - die Zusammenfassung des GEDCOM-Imports, **Als neuen Stammbaum importieren** und Schritt 1 des Assistenten zum
-    Zusammenführen sagen: „Die Datei ist geschützt ({Stufe}): die Angaben zu N lebenden Personen fehlen darin.“;
+  - die Zusammenfassung des GEDCOM-Imports, **Als neuen Stammbaum importieren** und der erste Schritt des Assistenten
+    zum Zusammenführen sagen: „Die Datei ist geschützt ({Stufe}): die Angaben zu N lebenden Personen fehlen darin.“;
     eine Datei mit **Lebende weglassen** (`omit`, ab App 3.35.0 und Forschung 1.40.0): „Die Datei ist geschützt
     ({Stufe}): sie lässt N lebende Personen weg.“;
-  - der Assistent beginnt mit der Wahl **Neuer Stammbaum**; der neue Stammbaum heißt „{Datei} (geschützte Kopie)“;
-  - mit **Zu Stammbaum hinzufügen** ergänzt Schritt 1 „Lebende werden geschützt hinzugefügt (ohne Angaben).“ Eine
-    verbundene geschützte Person überschreibt im Stammbaum keine Namen und Daten;
+  - der Assistent beginnt mit der Wahl **Daraus einen neuen Stammbaum machen**; der neue Stammbaum heißt „{Datei}
+    (geschützte Kopie)“;
+  - mit **Zu Stammbaum hinzufügen** ergänzt der erste Schritt „Lebende werden geschützt hinzugefügt (ohne Angaben).“
+    Eine verbundene geschützte Person überschreibt im Stammbaum keine Namen und Daten;
   - die Verbindung eines JSON zu einer Forschung wird nicht übernommen;
   - eine geschützte Datei der Forschung öffnet sich nie als Stammbaum der Forschung und aktualisiert ihn nicht, und
     das Live-Verfolgen lehnt sie ab; sie geht nur in den Assistenten des Imports

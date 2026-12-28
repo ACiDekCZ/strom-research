@@ -418,6 +418,10 @@ nicht darf, lehnt die Forschung ab, und die App blendet die Aktion aus („Nur a
   ([R5.6.6](R5-conflicts.md#R5.6.6)). Nur wenn das Gateway der Forschung es erlaubt; der Eintrag trägt den Namen des
   Geräts. Mit einem älteren Gateway sagt die Karte „Entschieden wird auf dem Computer mit der Forschung oder auf
   einem gekoppelten Gerät.“
+- **App neuer als 3.41.0, Forschung neuer als 1.46.0:** vom Gerät aus lässt sich der Weg eines Archivs verschärfen
+  ([R9.2.1](R9-archives.md#R9.2.1)), das Ergebnis einer übergebenen Aufgabe annehmen, die Annahme rückgängig machen und
+  die Aufgabe zurücknehmen; übergeben lässt sich eine Aufgabe nur am Computer
+  ([R2.5.4](R2-lines-and-queue.md#R2.5.4)).
 - **Ab App 3.37.0 (Forschung 1.42.0):** eine Prüfung einer Website lässt sich auch von einem Gerät aus beantworten,
   wenn das Gateway der Forschung es erlaubt; die Antwort trägt den Namen des Geräts
   ([R6.2.2](R6-awaiting-action.md#R6.2.2)). Die Zeile der Kopplung im Forschungspanel

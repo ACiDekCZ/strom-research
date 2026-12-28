@@ -248,15 +248,24 @@ zu entscheiden**, siehe [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Entsc
 <a id="R6.3.1"></a>
 ### R6.3.1 Erlaubnis eines Archivs
 
-- Die Fragen stehen in einer Gruppe nach Archiv, zu genehmigende Downloader in der Gruppe **Downloader**. Eine
-  Aufgabe, deren Herunterladen auf eine Frage gestoßen ist, wartet auf die Entscheidung.
+- Nach einem Archiv, über das niemand entschieden hat, fragt strom nicht im Voraus: es geht auf dem Standardweg
+  ([R9.2](R9-archives.md#R9.2)). Eine Frage entsteht erst, wenn es nur mit Hilfe des Menschen weitergeht: einen
+  Browser verbinden, sich anmelden, die Kontrolle der Website bestehen oder im Browser das Herunterladen mehrerer
+  Dateien erlauben.
+- Es ist eine Frage für das ganze Archiv. Die Aufgaben darunter warten ohne eigenen Eintrag und kehren nach der
+  Antwort von selbst zurück; nach dem Verbinden des Browsers beim nächsten Beginn der Arbeit. Antworten: die Hilfe ist
+  erledigt und es geht weiter, nur von Hand, oder so lassen.
+- Zu genehmigende Downloader stehen in der Gruppe **Downloader**.
 - Die Entscheidung weckt die Aufgaben, die auf dieses Archiv warten, in allen Forschungen auf dem Computer. Bei der
   Wahl **Nur von Hand – die Bilder werden in einen vorbereiteten Ordner gespeichert** warten die Aufgaben weiter auf
   von Hand gespeicherte Bilder. Eine Aufgabe **Seite prüfen** wird nie geweckt.
-- **Bedienung:** Terminal: `strom allow archive --way`, Menü der Archive, Fenster des Herunterladens. App: Link ins
-  Terminal.
-- **Gilt seit:** Forschung 1.14.0
+- **Bedienung:** Terminal: Was wartet, `strom allow archive <Website> --done` (die Hilfe ist erledigt) oder `--way`,
+  Menü der Archive. App: Link ins Terminal.
+- **Gilt seit:** Forschung 1.14.0; ohne Frage im Voraus und eine Frage je Archiv in einer Forschung neuer als 1.46.0.
+  Bis Forschung 1.46.0, und mit der Einstellung `archive.way ask` weiterhin, wartet eine Aufgabe auf die Entscheidung,
+  sobald das Herunterladen auf ein solches Archiv stößt
 
+<!-- zdroj (novější než 1.46.0): research:c48ac36d src/core/terms.ts autoWay, src/core/archivetrouble.ts, browsernext.ts · cs.json ui.archive.trouble.* · dirigent:spec/205 -->
 <!-- zdroj: research:src/core/archivewait.ts:188-215 wakeForArchive (way "manual", check :205), waitingForDecision · src/core/waiting.ts:303-340 · assets/lang/cs.json wait.group.takeover -->
 
 <a id="R6.3.2"></a>

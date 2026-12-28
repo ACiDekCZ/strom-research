@@ -363,6 +363,9 @@ počítači s výzkumem.“).
   tvrzení nebo **Jiný závěr**, povinný **Důvod**, **Odeslat** ([R5.6.6](R5-conflicts.md#R5.6.6)). Jen když to brána
   výzkumu dovolí; záznam nese jméno zařízení. Se starší bránou karta řekne „Rozhoduje se na počítači s výzkumem nebo
   na spárovaném zařízení.“
+- **Aplikace novější než 3.41.0, výzkum novější než 1.46.0:** ze zařízení jde zpřísnit cestu archivu
+  ([R9.2.1](R9-archives.md#R9.2.1)) a přijmout výsledek předaného úkolu, vrátit přijetí a vzít úkol zpět; předat úkol
+  jde jen na počítači ([R2.5.4](R2-lines-and-queue.md#R2.5.4)).
 - **Od aplikace 3.37.0 (výzkum 1.42.0):** na ověření webu jde odpovědět i ze zařízení, když to brána výzkumu dovolí;
   odpověď nese jméno zařízení ([R6.2.2](R6-awaiting-action.md#R6.2.2)). Řádek spárování v panelu výzkumu
   ([R5.6.2](R5-conflicts.md#R5.6.2)) zařízení nemá: zařízení páruje propojení se zařízeními.

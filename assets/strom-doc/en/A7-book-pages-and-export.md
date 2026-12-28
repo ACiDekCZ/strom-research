@@ -321,7 +321,9 @@ of people, families, surnames and towns.
 The timeline of a line (**Timeline of the line →** on a line's page) shows the history in the line's places with the
 symbol of its kind.
 
-- **History of a country or region** is vertical bands across the chart with the kind's symbol on top.
+- **History of a country or region** is vertical bands across the chart. Their symbols have a row of their own at the top,
+  **History**.
+- **Symbols close to each other** are joined into one round mark with their number; pointing at it lists the events.
 - **Local history** (**Local history**, **From research sources**) of a place that has its own row in the chart is a
   symbol on the place's row in the colour of its origin. A place without a row has a vertical band like the history of
   a country.

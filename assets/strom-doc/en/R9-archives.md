@@ -12,8 +12,8 @@ The procedure in brief:
 
 1. **The archive:** strom knows the terms of archives from the list shipped with the research and from other
    sources. The strictest of them decides ([R9.1](#R9.1)).
-2. **Permission:** an archive with a restriction is opened only by a person's permission: slowly, through the
-   browser, or by hand only ([R9.2](#R9.2)).
+2. **The way:** into an archive with a restriction strom goes the way a person chose. Where nobody has decided, it
+   goes the default way: slowly, through the agent's browser, or by hand only ([R9.2](#R9.2)).
 3. **The agent by itself:** the archive's downloader (images, [R8.2](R8-reading-scans.md#R8.2)), the web fetch of
    pages ([R9.3](#R9.3)) and the agent's browser in Chrome ([R9.4](#R9.4), [R9.5](#R9.5)) follow the same rules.
 4. **Waiting:** where the agent may not go, a person saves the images. The task waits for the images and returns by
@@ -48,11 +48,11 @@ strom may do automatically; the detailed table of levels is in [R8.2](R8-reading
 | Entry in the list of archives | What it means |
 |---|---|
 | level **allowed** | catalogue, pages and images automatically, at the service's pace |
-| level **restricted** | catalogue and pages; images only with a person's permission ([R9.2](#R9.2)) |
+| level **restricted** | catalogue and pages; images the way a person chose, otherwise the default way ([R9.2](#R9.2)) |
 | level **unknown** | as restricted |
 | level **by hand only** | images only by hand; permission does not open it |
 | level **forbidden** | no automated access |
-| **only through a person's browser** | no web fetch, no catalogue or images through a downloader; at most the agent's browser with the permission "through the browser" ([R9.4](#R9.4)) |
+| **only through a person's browser** | no web fetch, no catalogue or images through a downloader; at most the agent's browser, the default way or with the permission "through the browser" ([R9.4](#R9.4)) |
 | **pace** | the shortest gap and the most requests per hour; strom never goes faster |
 | **forbidden paths** | parts of the site where nothing automated may go, not even the agent's browser |
 | **image server** | another site the archive's image viewer takes its images from |
@@ -113,8 +113,9 @@ strom may do automatically; the detailed table of levels is in [R8.2](R8-reading
 <a id="R9.2"></a>
 ## R9.2 A person's permission
 
-An archive with the level restricted or unknown is opened for images only by a person's permission. Permission has
-three ways, and only a person gives it.
+A person decides on the way to the images of an archive with the level restricted or unknown. Permission has three
+ways, and only a person gives it. About an archive nobody has decided on, strom does not ask in advance and goes the
+default way.
 
 | Way (terminal) | Text of the choice | What the agent may do |
 |---|---|---|
@@ -122,12 +123,27 @@ three ways, and only a person gives it.
 | `--way browser` | Through the browser on this computer | the downloader with its way through the browser, or the agent's browser image by image ([R9.5](#R9.5)) |
 | `--way manual` | By hand only – the images are saved into a folder made ready | nothing; a person saves the images ([R9.6](#R9.6)) |
 
+- **The default way** of an archive with no decision is the first one the archive and the downloader allow:
+  **slowly**, then **through the browser** of the agent when it is ready, otherwise **by hand**. It also holds for a
+  downloader a person has not confirmed yet. It is not a permission and is not written among the decisions. At the
+  first download strom says the way in one sentence, and where it is changed.
+- **By hand without a question** stays an archive that wants its consent in advance, refuses AI tools by name, is
+  reached through a paid account with unknown terms, or is wholly closed to programs.
+- **Trouble:** when robots.txt or a check whether a person is at the computer stops the slow way, strom goes on by
+  itself through the agent's browser; when this session does not have it, in the task's next session. When only a
+  person can help, one question waits for the whole archive ([R6.3.1](R6-awaiting-action.md#R6.3.1)).
+- **Refusal:** to an archive that refused strom access, strom sends nothing more and tries no other way. What remains
+  is saving the images by hand, or leaving the archive; only a person unblocks it.
+- **The setting `archive.way`** holds for all archives with no decision: `auto` (the default way, usual), `ask`
+  (always ask first), `manual` (by hand only). Anyone may set a stricter value, only a person a milder one.
+- A person's earlier decision still holds and goes before the default way.
 - **Enforced by the code:**
-  - only a person gives permission: in their terminal, or in a system window that shows when the agent or the app
-    runs the command. The agent does not see the window and cannot click it. In an automatic session without a
+  - only a person gives permission: in their terminal, in the app on the computer with the research ([R9.2.1](#R9.2.1)),
+    or in a system window that shows when the agent or the app runs the command. The agent does not see the window and cannot click it. In an automatic session without a
     window the command fails and the agent writes a task for a person;
   - permission holds for the archive in all researches on the computer and is saved in the user's settings. It is
-    revoked by the choice **Forget the decision** (`--revoke`): at the next need strom asks again;
+    revoked by the choice **Forget the decision** (`--revoke`): from then on the choice for archives with no decision
+    holds (`archive.way`);
   - an archive only through the browser never gets **slowly** (images never through a downloader). An archive only
     through the browser that no downloader leads to gets only **through the browser**, **by hand only**, or
     revoking;
@@ -141,15 +157,51 @@ three ways, and only a person gives it.
   queue. With the choice **By hand only**, tasks for images saved by hand go on waiting. A task whose images already
   lie in the folder does not return: the images are taken in ([R9.6](#R9.6)). A task **a site to check** never wakes
   ([R6.2.2](R6-awaiting-action.md#R6.2.2)).
-- **Why:** only a person may make an archive milder or open it; the agent may only make an archive stricter.
+- **Why:** only a person may make an archive milder; the agent may only make an archive stricter.
 - **Controls:** terminal: `strom allow archive <site|downloader> --way slow|browser|manual`, `--revoke`, the archives
-  menu. App: the link **Permission…** in the note at an item that waits for images of an archive only through the
-  browser, and in the row **Browser** ([R9.4.3](#R9.4.3)). It opens the question in the research in the terminal,
-  even when no downloader leads to the archive.
+  menu; `strom config set archive.way auto|ask|manual`, Settings › Archives › **Archives with no decision**. App: the
+  window **Archives** ([R9.2.1](#R9.2.1)) and the link **Permission…** in the note at an item that waits for images of an
+  archive only through the browser, and in the row **Browser** ([R9.4.3](#R9.4.3)). The link opens the question in the research in the terminal, even when no downloader
+  leads to the archive.
 - **Since:** research 1.14.0. Permission for an archive only through the browser without a downloader, and
-  **Permission…** for it, from 1.27.0.
+  **Permission…** for it, from 1.27.0. The default way and `archive.way` in a research newer than 1.46.0; up to
+  research 1.46.0 strom first asks about every such archive and downloads no images without permission.
 
+<!-- zdroj (novější než 1.46.0): research:c48ac36d src/core/terms.ts autoWay, ownHand (setting, own hand, ask, slow, browser ready), src/core/archivetrouble.ts, browsernext.ts, src/core/config.ts archive.way · cs.json ui.archive.default.*, ui.archives.all.*, ui.archive.trouble.* · CHANGELOG.cs.md · dirigent:spec/205 -->
 <!-- zdroj: research:src/commands/archives.ts:575-738 allow archive (requireHuman :687, browserOnly + slow refused, bareArchive) · src/cli/context.ts:253 requireHuman · src/core/archivewait.ts:188 wakeForArchive (manual + images kept, saved in inbox) · src/core/terms.ts:1018 humanPace · src/core/net.ts:45 HUMAN_PACE · assets/lang/cs.json ui.archive.way.* · commit 74dcd58b -->
+
+<a id="R9.2.1"></a>
+### R9.2.1 Archives in the app's settings
+
+The window **Archives** shows which way the images of each archive go and why, and the way can be changed in it. The
+archives the open research uses are at the top, the others below. A choice holds at once and for all researches on the
+computer.
+
+| Choice in the app | What it means |
+|---|---|
+| **As Strom chooses (default)** | the default way ([R9.2](#R9.2)); an earlier decision is forgotten |
+| **Directly** | only at an archive that allows automatic downloading |
+| **Slowly, at a human pace** | as `--way slow` |
+| **Through the browser** | as `--way browser` |
+| **By hand only** | as `--way manual` |
+
+- **The detail of an archive** says what holds now and who decided it, and why: the archive's words with the source and
+  the day they were checked. It offers only the ways the archive allows. An archive whose images go only by hand has no
+  choice, and the window describes how the images are saved.
+- **Archives without a decision:** **The default way (usual)**, **Ask first**, **By hand only**; this is the setting
+  `archive.way`.
+- **Limits:**
+  - on a phone, a tablet and another computer the way and the common choice can only be made stricter; a milder one can
+    be chosen only on the computer with the research;
+  - after a change, the tasks that waited for the archive return to the queue when the new way helps them;
+  - when the research is not running, the window shows the last known state and nothing can be changed;
+  - the state **Through the browser at own risk** means that a person signed in the research that the agent's browser
+    takes the images of this archive although the archive does not want it, and that the responsibility is their own;
+    **Revoke** in the archive's detail ends it at once.
+- **Controls:** app: **Research for this tree → Archives → Archives…**; on a phone the screen **Research → Archives**.
+- **Since:** app newer than 3.41.0, research newer than 1.46.0
+
+<!-- zdroj: app:a57692d4 src/strings.ts live.settings archives.* (optDefault…optManual, common*, deviceMilder, effectNow, effectTasks, down, signedSub, revokeNote), src/research-archives.ts archivesOnDevice, archiveRoutesShown, src/research-archives-write.ts · research:926ad606 src/core/live.ts archives/route, archives/common, archives/revoke (403 archives.raise z device), src/core/signed.ts · dirigent:spec/206 K1–K4 -->
 
 <a id="R9.3"></a>
 ## R9.3 The agent's web fetch
@@ -208,8 +260,8 @@ Claude app's built-in browser it watches the same way ([R12.2](R12-where-the-age
 
 - **Enforced by the code (a hook before a page opens):**
   - an archive only through a person's browser and images of an archive with a restriction open only with the
-    permission **through the browser**, one page at a time, at a person's pace ([R9.5.3](#R9.5.3)). Forbidden paths from
-    the list of archives stay closed;
+    permission **through the browser** or by the default way of an archive with no decision ([R9.2](#R9.2)), one page
+    at a time, at a person's pace ([R9.5.3](#R9.5.3)). Forbidden paths from the list of archives stay closed;
   - an archive that is forbidden, a site that refused the strom client, a path forbidden in robots.txt, images by
     hand only and the bridge to the Strom app: refused;
   - each page opened is written down, counted and slowed together with the fetches of the same site (the same limits
@@ -345,8 +397,9 @@ works with:
 <a id="R9.5"></a>
 ## R9.5 An image through the agent's browser
 
-Where a person gave an archive only through the browser the permission **through the browser**, the agent saves the
-images itself, image by image: it opens the image in Chrome and saves what the archive's image viewer shows.
+Where a person gave an archive only through the browser the permission **through the browser**, or the default way
+leads there ([R9.2](#R9.2)), the agent saves the images itself, image by image: it opens the image in Chrome and saves
+what the archive's image viewer shows.
 
 - **Enforced by the code:**
   - only an agent whose browser strom watches (Claude Code with the Claude in Chrome extension; from research 1.29.0
@@ -837,19 +890,21 @@ The rules of archives are the same in both. They differ in who is present and wh
 <a id="R9.8"></a>
 ## R9.8 What happens to a task: a table
 
-A task needs images of a book from a particular archive. The row is chosen by the archive and the permission. Where
-the table says "Claude + Chrome", it means Claude Code with the Claude in Chrome extension and with Chrome running.
+A task needs images of a book from a particular archive. The row is chosen by the archive and the permission. The rows
+with the permission "none" hold for a research newer than 1.46.0 with the usual setting `archive.way`; up to research
+1.46.0 the task waits for permission or for images. Where the table says "Claude + Chrome", it means Claude Code with
+the Claude in Chrome extension and with Chrome running.
 
 | Archive | Permission | Agent | What the agent does | How the task ends |
 |---|---|---|---|---|
 | allowed | not needed | any | downloader: catalogue and images at the service's pace; without a downloader the agent builds one | images in the research, reading ([R8](R8-reading-scans.md)) |
-| restricted or unknown | none | any | catalogue and pages; no images; the downloader asks the archive's question | waits for permission ([R6.3.1](R6-awaiting-action.md#R6.3.1)) |
+| restricted or unknown | none | any | the default way: slowly through the downloader, or through the agent's browser when ready, otherwise by hand ([R9.2](#R9.2)) | images in the research; by hand, waits for images; where only a person can help, one question per archive ([R6.3.1](R6-awaiting-action.md#R6.3.1)) |
 | restricted or unknown | slowly | any | images through the downloader at a person's pace | images in the research |
 | restricted or unknown | through the browser | Claude + Chrome | the downloader on its way through the browser | images in the research |
 | only through the browser | through the browser | Claude + Chrome, or Codex in the terminal with strom's hook confirmed and its browser plugin's skill | `strom media save`, image by image, also the range the task needs, at the pace of [R9.5.3](#R9.5.3) | images in the research, the task returns |
 | only through the browser | through the browser | Claude Code, no browser connected | `task wait --browser none` | waits for the agent's browser, returns by itself ([R6.2.3](R6-awaiting-action.md#R6.2.3)) |
 | only through the browser | through the browser | Claude Code, several browsers, none on this computer | `task wait --browser "A\|B"` | waits for a person to choose the browser ([R6.2.3](R6-awaiting-action.md#R6.2.3)) |
-| only through the browser | none | Claude + Chrome, or Codex in the terminal with strom's hook confirmed and its browser plugin's skill | nothing in the archive; `task wait --images` | waits for images; What waits offers permission |
+| only through the browser | none | Claude + Chrome, or Codex in the terminal with strom's hook confirmed and its browser plugin's skill | the default way: as with the permission through the browser | images in the research, the task returns |
 | only through the browser | any | an agent whose browser strom does not watch, or without the extension | nothing in the archive; `task wait --images` | waits for images, a person saves them |
 | only through the browser | by hand only | any | nothing; `task wait --images` | waits for images, a person saves them |
 | by hand only, forbidden path `/`, image server closed whole | permission does not open it | any | nothing; `task wait --images` | waits for images, a person saves them |
@@ -868,11 +923,11 @@ the table says "Claude + Chrome", it means Claude Code with the Claude in Chrome
 2. If the downloader may download them ([R9.8](#R9.8)), they are downloaded and the task goes on with reading. End.
 3. Otherwise the agent sets `strom task wait T… --images B…:40-45`. The task is in the state **waiting**, in What
    waits under the archive's name, with a folder in the inbox.
-4. With the permission **through the browser** and with Claude + Chrome (or with Codex in the terminal with strom's
-   hook confirmed and its browser plugin's skill, [R12.5](R12-where-the-agent-works.md#R12.5)), the agent saves the images itself
-   ([R9.5](#R9.5)) and takes them in. From research 1.37.0 the task meanwhile does not wait for a person and is not
-   in What waits; only an image held back by the browser or saving stopped by the end of the session passes to a
-   person.
+4. With the permission **through the browser** or by the default way, and with Claude + Chrome (or with Codex in the
+   terminal with strom's hook confirmed and its browser plugin's skill, [R12.5](R12-where-the-agent-works.md#R12.5)),
+   the agent saves the images itself ([R9.5](#R9.5)) and takes them in. From research 1.37.0 the task meanwhile does
+   not wait for a person and is not in What waits; only an image held back by the browser or saving stopped by the end
+   of the session passes to a person.
 5. Otherwise a person saves the images into the folder or sends them from the app (**Add images**) ([R9.9](#R9.9)).
 6. Taking in: the bridge at once, otherwise the start of the next session, or the command
    `strom media add --inbox --waiting`.
@@ -936,15 +991,15 @@ is made up.
   image.
 - Task: the baptism of Marie Horáková in a parish register in Acta Publica. Neither the downloader nor a web fetch gets
   into the archive.
-- With Claude Code, the extension and the permission **through the browser**: the agent opens the image and saves it
-  with `strom media save`, at a person's pace (10 s; the archive's pace of 4 s is the lower bound). The task returns
-  once it has all its images.
+- With Claude Code, the extension, and the default way ([R9.2](#R9.2)) or the permission **through the browser**: the
+  agent opens the image and saves it with `strom media save`, at a person's pace (10 s; the archive's pace of 4 s is
+  the lower bound). The task returns once it has all its images.
 - **From research 1.39.0:** the range the task needs too (for example 14 images of an entry over several pages) the
   agent saves itself, image by image: at least 5 s between images with a random part on top, at most 20 in a row and
   then a pause of 3 minutes, at most 120 an hour ([R9.5.3](#R9.5.3)). Past the hourly cap the agent goes on later; the
   task does not go to a person.
-- Without permission or with another agent: the task waits for images; What waits says with what the agent would
-  save them itself.
+- With another agent or with the choice **by hand only** (up to research 1.46.0 also without permission): the task
+  waits for images; What waits says with what the agent would save them itself.
 - A downloader built for this archive earlier is refused by strom before any request, even its test. A permission
   "slowly" from earlier stays saved, but images no longer go through the downloader.
 - **Since:** research 1.27.0
@@ -999,8 +1054,8 @@ is made up.
 ### R9.10.5 Szukaj w Archiwach
 
 - Archive: restricted, only through a person's browser; the site is protected by a service against robots.
-- Without permission the task waits for images. With the permission **through the browser** and with Claude + Chrome
-  the agent saves them itself, as in [R9.10.1](#R9.10.1).
+- By the default way ([R9.2](#R9.2)) or with the permission **through the browser**, the agent with Claude + Chrome
+  saves them itself, as in [R9.10.1](#R9.10.1). Up to research 1.46.0 the task waits for images without permission.
 - **Since:** research 1.27.0
 
 <!-- zdroj: research:assets/archives.json szukajwarchiwach.gov.pl (restricted, browserOnly) -->
@@ -1034,12 +1089,12 @@ is made up.
 - The archive replied on 18 November 2026 (the verbatim quote is in the list): a person may save single images in
   their browser at a human pace and let the AI assistant on their computer read them; the images are under the CC-0
   licence. At most two requests at once. Never a search of the archive's database, never a whole book.
-- Task: the baptism of Anna Vlková in a duplicate register. With Claude Code, the extension and the permission
-  **through the browser**, the agent opens the book's viewer, goes to the image and saves the one shown with
-  `strom media save`, at a person's pace (10 s; from research 1.39.0 at the pace of the agent's browser,
-  [R9.5.3](#R9.5.3)). The viewer's address does not name the image.
-- Without the permission or with another agent: the task waits for images; What waits says with what the agent would
-  save them itself.
+- Task: the baptism of Anna Vlková in a duplicate register. With Claude Code, the extension, and the default way
+  ([R9.2](#R9.2)) or the permission **through the browser**, the agent opens the book's viewer, goes to the image and
+  saves the one shown with `strom media save`, at a person's pace (10 s; from research 1.39.0 at the pace of the
+  agent's browser, [R9.5.3](#R9.5.3)). The viewer's address does not name the image.
+- With another agent or with the choice **by hand only** (up to research 1.46.0 also without permission): the task
+  waits for images; What waits says with what the agent would save them itself.
 - Book: the list has no entry on a whole book for the archive, so only the needed images are offered
   ([R6.8.1](R6-awaiting-action.md#R6.8.1)).
 - Citation: “BLHA, Rep. 5KB Nr. <n>”, where n is the book's number from the reference “5KB <n>”, with the number of

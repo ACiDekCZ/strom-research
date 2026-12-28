@@ -114,7 +114,7 @@ nestahuje: ani příkazem, skriptem, ani svým prohlížečem.
 | Úroveň | Co strom dělá sám |
 |---|---|
 | dovoleno | katalog i snímky, v tempu služby |
-| omezeno | katalog; snímky jen se svolením člověka pro archiv: pomalu, nebo přes jeho prohlížeč, jinak ručně |
+| omezeno | katalog; snímky cestou, kterou pro archiv zvolil člověk, jinak výchozí cestou: pomalu, nebo přes prohlížeč agenta, jinak ručně ([R9.2](R9-archives.md#R9.2)) |
 | jen ručně | katalog; snímky jen ručně |
 | zakázáno | žádný automatický přístup |
 | neznámé | jako omezeno |
@@ -123,7 +123,7 @@ nestahuje: ani příkazem, skriptem, ani svým prohlížečem.
   - úroveň je nejpřísnější z: čtení podmínek stahovačem, záznamu archivu ve výzkumu, podmínek dodaných se stromem,
     nejpřísnější úrovně, jakou strom u serveru kdy viděl, souboru robots.txt a odmítnutí serverem;
   - zmírnit archiv, dát svolení a přijmout mírnější čtení stahovače smí jen člověk; agent smí archiv jen zpřísnit;
-  - tempo: bez údaje služby nejméně 2 s mezi dvěma žádostmi na server. Se svolením „pomalu“ nejvýš jeden snímek za
+  - tempo: bez údaje služby nejméně 2 s mezi dvěma žádostmi na server. Cestou „pomalu“ nejvýš jeden snímek za
     10 s a nejvýš 120 za hodinu (tempo člověka), pokud člověk pro server nenastavil vlastní; strom ho nikdy nezrychlí.
 - **Jen metodika:** stáhnout jen snímky, které úkol čte, nikdy celou knihu „pro jistotu“. Knihu stahuje sezení, které
   ji čte. Archiv bez stahovače: agent stahovač postaví (`strom connector new`) podle podmínek portálu a robots.txt.

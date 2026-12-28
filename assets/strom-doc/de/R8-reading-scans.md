@@ -129,7 +129,7 @@ Agent lädt selbst nie herunter: weder mit einem Befehl noch mit einem Skript no
 | Stufe | Was strom selbst tut |
 |---|---|
 | erlaubt | Katalog und Bilder, im Tempo des Dienstes |
-| eingeschränkt | Katalog; Bilder nur mit Erlaubnis des Menschen für das Archiv: langsam oder über seinen Browser, sonst von Hand |
+| eingeschränkt | Katalog; Bilder auf dem Weg, den der Mensch für das Archiv gewählt hat, sonst auf dem Standardweg: langsam oder über den Browser des Agenten, sonst von Hand ([R9.2](R9-archives.md#R9.2)) |
 | nur von Hand | Katalog; Bilder nur von Hand |
 | verboten | kein automatischer Zugriff |
 | unbekannt | wie eingeschränkt |
@@ -140,7 +140,7 @@ Agent lädt selbst nie herunter: weder mit einem Befehl noch mit einem Skript no
     Datei robots.txt und der Ablehnung durch den Server;
   - ein Archiv lockern, eine Erlaubnis geben und ein milderes Lesen des Downloaders annehmen darf nur der Mensch; der
     Agent darf ein Archiv nur verschärfen;
-  - Tempo: ohne Angabe des Dienstes mindestens 2 s zwischen zwei Anfragen an den Server. Mit der Erlaubnis „langsam“
+  - Tempo: ohne Angabe des Dienstes mindestens 2 s zwischen zwei Anfragen an den Server. Auf dem Weg „langsam“
     höchstens ein Bild alle 10 s und höchstens 120 pro Stunde (Tempo eines Menschen), wenn der Mensch für den Server
     kein eigenes eingestellt hat; strom beschleunigt es nie.
 - **Nur Methodik:** nur die Bilder laden, die die Aufgabe liest, nie das ganze Buch „zur Sicherheit“. Das Buch lädt

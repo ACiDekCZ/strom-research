@@ -38,10 +38,10 @@ Zeile kommen aus dem Register der Stammbäume; die Daten des Stammbaums werden d
   - die Schaltflächen **Öffnen** (nicht beim geöffneten Stammbaum), **Struktur ändern…** ([A14.2](#A14.2)),
     **Export…** und ⋯ **Weitere Aktionen**.
 - **Unvollendete Zusammenführungen** stehen unter dem Stammbaum, in den sie schreiben werden: „Unvollendete
-  Zusammenführung: {Quelle} → {Ziel}“, „N zu entscheiden“ (dieselbe Zahl wie Schritt 2 des Assistenten), wie viele
-  Paare geprüft sind, „gespeichert …“, und die Links **Fortsetzen**, **Umbenennen**, **Verwerfen**. Eine
-  Zusammenführung, deren Zielstammbaum gelöscht wurde, steht im Abschnitt **Unvollendete Zusammenführungen ohne
-  Stammbaum** mit dem Vermerk „der Zielstammbaum wurde gelöscht“.
+  Zusammenführung: {Quelle} → {Ziel}“, „noch N Paare zu entscheiden“, getrennt davon die Zahl der Gruppen ohne
+  Verbindung zum Stammbaum, oder „alles entschieden“, „gespeichert …“, und die Links **Fortsetzen**, **Umbenennen**,
+  **Verwerfen**. Eine Zusammenführung, deren Zielstammbaum gelöscht wurde, steht im Abschnitt **Unvollendete
+  Zusammenführungen ohne Stammbaum** mit dem Vermerk „der Zielstammbaum wurde gelöscht“.
 - **⋯ Weitere Aktionen** bei einem Stammbaum, in Gruppen, die eine Linie trennt:
   1. **Stammbaum-Überblick**, **Statistik** ([A13](A13-tree-statistics.md#A13)), **Stammbaum-Prüfung** (bis App 3.38.0
      **Datenqualität**; [A5.1.10](A5-tree-check.md#A5.1.10)), **Sicherungen**,
@@ -91,8 +91,8 @@ Stammbaum geschehen soll. Bei jeder Option steht, welcher Stammbaum sich ändert
 | | **Kopie des ganzen Stammbaums** | eine Kopie ohne Verbindung zur Forschung entsteht ([A14.3](#A14.3)) |
 | **Aufteilen** | **In Familien…** | nach Stammlinien, Zweigen oder aus Sicht einer Person entstehen neue Stammbäume ([A14.4](#A14.4)) |
 | | **Nicht verbundene Teile trennen…** | aus Teilen, die nichts verbindet, entstehen neue Stammbäume ([A14.4](#A14.4)) |
-| **Zusammenführen** | **Auswahl oder ganzen Stammbaum in einen anderen…** | über den Zusammenführungs-Assistenten; der Zielstammbaum ändert sich, rückgängig machbar ([A14.5](#A14.5)) |
-| | **Aus einem anderen Stammbaum in diesen Stammbaum…** | ein anderer Stammbaum der App über den Zusammenführungs-Assistenten; dieser Stammbaum ändert sich, rückgängig machbar ([A14.5](#A14.5)) |
+| **Zusammenführen** | **Personen aus diesem Stammbaum in einen anderen übernehmen…** | über den Zusammenführungs-Assistenten; der Zielstammbaum ändert sich, rückgängig machbar ([A14.5](#A14.5)) |
+| | **Personen aus einem anderen Stammbaum hierher übernehmen…** | ein anderer Stammbaum der App über den Zusammenführungs-Assistenten; dieser Stammbaum ändert sich, rückgängig machbar ([A14.5](#A14.5)) |
 | | **Aus einer Datei in diesen Stammbaum…** | GEDCOM oder Strom-Datei (JSON) über den Zusammenführungs-Assistenten; dieser Stammbaum ändert sich, rückgängig machbar ([A14.5](#A14.5)) |
 
 Neuer Stammbaum, Kopie und Aufteilen ändern den ursprünglichen Stammbaum nicht.
@@ -103,14 +103,14 @@ Neuer Stammbaum, Kopie und Aufteilen ändern den ursprünglichen Stammbaum nicht
   - **Nicht verbundene Teile trennen…** bei einem Stammbaum, der ganz verbunden ist: „Der ganze Stammbaum ist
     verbunden.“ Bei einem großen Stammbaum wird das im Hintergrund berechnet, und die Option bleibt aktiv, bis es
     sicher ist;
-  - **Auswahl oder ganzen Stammbaum in einen anderen…**, wenn es keinen anderen Stammbaum gibt: „Es gibt keinen
-    anderen Stammbaum.“ Ein Ziel, in das gerade nicht geschrieben werden kann, graut die Option nicht aus: warum, sagt
-    der Zusammenführungs-Assistent ([A8.5](A8-merging-trees.md#A8.5));
+  - **Personen aus diesem Stammbaum in einen anderen übernehmen…**, wenn es keinen anderen Stammbaum gibt: „Es gibt
+    keinen anderen Stammbaum.“ Ein Ziel, in das gerade nicht geschrieben werden kann, graut die Option nicht aus:
+    warum, sagt der Zusammenführungs-Assistent ([A8.5](A8-merging-trees.md#A8.5));
   - **Aus einer Datei…** bei einem live verfolgten Stammbaum: „Der Stammbaum wird live verfolgt; hineinschreiben geht
     gerade nicht.“ mit dem Link **Verfolgung beenden**;
-  - **Aus einem anderen Stammbaum in diesen Stammbaum…**, der erste Grund, der zutrifft: „Es gibt keinen anderen
-    Stammbaum.“ → „Nach dem Öffnen des Stammbaums.“ → „Der Stammbaum wird live verfolgt; hineinschreiben geht gerade
-    nicht.“ mit dem Link **Verfolgung beenden**.
+  - **Personen aus einem anderen Stammbaum hierher übernehmen…**, der erste Grund, der zutrifft: „Es gibt keinen
+    anderen Stammbaum.“ → „Nach dem Öffnen des Stammbaums.“ → „Der Stammbaum wird live verfolgt; hineinschreiben geht
+    gerade nicht.“ mit dem Link **Verfolgung beenden**.
 - Alle Optionen sind ohne Scrollen auf einem Notebook-Bildschirm mit 1366 × 657 und mit 1024 × 768 zu sehen, auch
   mit den ausgegrauten Optionen und den Gründen darunter. Wo unter dem Fensterrand noch etwas ist, blendet der untere
   Teil des Fensters aus.
@@ -211,12 +211,12 @@ ungewollter lässt sich in Stammbäume verwalten löschen.
 <a id="A14.5"></a>
 ## A14.5 Zusammenführen
 
-Das Zusammenführen führt immer über den Zusammenführungs-Assistenten ([A8.5](A8-merging-trees.md#A8.5)): wohin, wer
-ist wer, was sich ändert. Geschrieben wird erst nach der Bestätigung im Assistenten, und es lässt sich rückgängig
-machen ([A8.12](A8-merging-trees.md#A8.12)).
+Das Zusammenführen führt immer über den Zusammenführungs-Assistenten ([A8.5](A8-merging-trees.md#A8.5)): wohin, welche
+Personen dieselben sind, was sich ändert. Geschrieben wird erst nach der Bestätigung im Assistenten, und es lässt sich
+rückgängig machen ([A8.12](A8-merging-trees.md#A8.12)).
 
-- **Auswahl oder ganzen Stammbaum in einen anderen…** öffnet **In einen anderen Stammbaum übernehmen**, den Schritt
-  „was übernehmen“:
+- **Personen aus diesem Stammbaum in einen anderen übernehmen…** öffnet **In einen anderen Stammbaum übernehmen**, den
+  Schritt „was übernehmen“:
   - **Der ganze Stammbaum {Name}:** in den Zielstammbaum wird ergänzt, was ihm fehlt;
   - **Eine Auswahl…:** der Schritt **Wen nehmen** wie bei einem neuen Stammbaum ([A14.3](#A14.3)); nur bei einem
     geöffneten Stammbaum. Unter der Auswahl steht, wie viele Partner der Assistent zusätzlich nimmt: „Mit ihnen kommen
@@ -225,15 +225,14 @@ machen ([A8.12](A8-merging-trees.md#A8.12)).
 
   **Weiter zum Assistenten** öffnet den Assistenten, in dem der Zielstammbaum gewählt wird. Dieser Stammbaum ändert
   sich nicht.
-- **Aus einem anderen Stammbaum in diesen Stammbaum…** öffnet **Aus einem anderen Stammbaum übernehmen**, den Schritt
-  „aus welchem Stammbaum“: „Welcher Stammbaum in diesen übernommen wird. Gewählt wird der ganze; eingrenzen lässt er
-  sich im ersten Schritt des Assistenten.“ Angeboten werden alle anderen Stammbäume der App alphabetisch, auch
-  ausgeblendete und Kopien, jeder mit „N Personen · Zeile der Herkunft · Ausgeblendet“ ([A14.1](#A14.1)). **Weiter
-  zum Assistenten** öffnet den Zusammenführungs-Assistenten mit dem gewählten ganzen Stammbaum als Import und diesem
-  Stammbaum als Ziel ([A8.5](A8-merging-trees.md#A8.5)). Der gewählte Stammbaum ändert sich nicht; dieser Stammbaum
-  ändert sich erst nach der Bestätigung im Assistenten, und das Zusammenführen lässt sich rückgängig machen
-  (**Rückgängig** in der Meldung, **Verlauf der Zusammenführungen**). Ein langer Name ohne Leerzeichen wird auf dem
-  Telefon in der Zeile umbrochen.
+- **Personen aus einem anderen Stammbaum hierher übernehmen…** öffnet **Personen aus einem anderen Stammbaum hierher
+  übernehmen**, den Schritt „aus welchem Stammbaum“: „Welcher Stammbaum in den Stammbaum {Name} übernommen wird.“
+  Gewählt wird der ganze Stammbaum. Angeboten werden alle anderen Stammbäume der App alphabetisch, auch ausgeblendete
+  und Kopien, jeder mit „N Personen · Zeile der Herkunft · Ausgeblendet“ ([A14.1](#A14.1)). **Weiter zum Assistenten**
+  öffnet den Zusammenführungs-Assistenten mit dem gewählten ganzen Stammbaum als Import und diesem Stammbaum als Ziel
+  ([A8.5](A8-merging-trees.md#A8.5)). Der gewählte Stammbaum ändert sich nicht; dieser Stammbaum ändert sich erst nach
+  der Bestätigung im Assistenten, und das Zusammenführen lässt sich rückgängig machen (**Rückgängig** in der Meldung,
+  **Verlauf der Zusammenführungen**). Ein langer Name ohne Leerzeichen wird auf dem Telefon in der Zeile umbrochen.
 - **Aus einer Datei in diesen Stammbaum…:** **GEDCOM-Datei (.ged)** (aus einem anderen Programm: MyHeritage, Geni,
   Ancestry, Gramps…) oder **Strom-Datei (.json)** (ein Export aus Strom, etwa von Verwandten). Nach der Dateiauswahl
   öffnet sich der Zusammenführungs-Assistent mit diesem Stammbaum als Ziel. In den Stammbaum wird nichts geschrieben,
@@ -242,9 +241,11 @@ machen ([A8.12](A8-merging-trees.md#A8.12)).
   der Assistent sagt, warum. Aus einer Datei und aus einem anderen Stammbaum hinzufügen geht nur in einen geöffneten
   Stammbaum, der nicht live verfolgt wird. Was nach einer Zusammenführung an die Forschung gesendet wird, regelt
   [A8.13](A8-merging-trees.md#A8.13).
-- **Bedienung:** **Struktur ändern…** › **Auswahl oder ganzen Stammbaum in einen anderen…**, **Aus einem anderen
-  Stammbaum in diesen Stammbaum…**, **Aus einer Datei in diesen Stammbaum…**; eine Datei oder die Zeile eines
-  Stammbaums, auf einer Zeile von Stammbäume verwalten abgelegt ([A8.5.1](A8-merging-trees.md#A8.5.1))
-- **Gilt seit:** App 3.32.0
+- **Bedienung:** **Struktur ändern…** › **Personen aus diesem Stammbaum in einen anderen übernehmen…**, **Personen aus
+  einem anderen Stammbaum hierher übernehmen…**, **Aus einer Datei in diesen Stammbaum…**; eine Datei oder die Zeile
+  eines Stammbaums, auf einer Zeile von Stammbäume verwalten abgelegt ([A8.5.1](A8-merging-trees.md#A8.5.1))
+- **Gilt seit:** App 3.32.0; bis App 3.41.0 hießen die Optionen **Auswahl oder ganzen Stammbaum in einen anderen…**
+  und **Aus einem anderen Stammbaum in diesen Stammbaum…**
 
+<!-- zdroj (novější než 3.41.0): app:5d3a6e2d strings.ts structure.optInto, optFrom, fromTitle, fromIntro, fromNote -->
 <!-- zdroj: app:f0c5a3fb src/ui/structure-ui.ts structureJoinWhatStep, structureJoin (whole → showMergeTreesDialog, selection → structureWhoStep mode join → mergeSubsetInto „{strom} — {co}“), structureFileStep (startGedcomImportPlain, startJsonImportIntoTree) · 29d02a8c joinPartners · strings.ts structure.joinTitle, joinWhatIntro, joinWhole, joinWholeDesc, joinSelection, joinSelectionDesc, joinNote, continueGuide, joinPartners, fileTitle, fileGed*, fileJson*, fileNote · app:5e85dfc1 src/ui/structure-ui.ts (from: ostatní stromy podle abecedy, persons · treeOriginText · hiddenBadge; celý strom jako import, otevřený strom cíl) · fef250eb (dlouhý název na telefonu) · strings.ts structure.optFrom, optFromDesc, fromTitle, fromStep, fromIntro, fromNote · dirigent:spec/139 K3.2 -->

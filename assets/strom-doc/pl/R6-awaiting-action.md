@@ -232,15 +232,23 @@ transkrypcje**, zob. [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Decyzje 
 <a id="R6.3.1"></a>
 ### R6.3.1 Zgoda archiwum
 
-- Pytania są w grupie według archiwum, programy pobierające do zatwierdzenia w grupie **Programy pobierające**.
-  Zadanie, którego pobieranie natrafiło na pytanie, czeka na decyzję.
+- O archiwum, o którym nikt nie rozstrzygnął, strom nie pyta z góry: idzie drogą domyślną
+  ([R9.2](R9-archives.md#R9.2)). Pytanie powstaje dopiero wtedy, gdy dalej można tylko z pomocą człowieka: połączyć
+  przeglądarkę, zalogować się, przejść kontrolę witryny albo zezwolić w przeglądarce na pobieranie wielu plików.
+- To jedno pytanie dla całego archiwum. Zadania pod nim czekają bez własnej pozycji i po odpowiedzi wracają same; po
+  połączeniu przeglądarki przy następnym rozpoczęciu pracy. Odpowiedzi: pomoc jest gotowa i praca idzie dalej, tylko
+  ręcznie albo zostawić tak, jak jest.
+- Programy pobierające do zatwierdzenia są w grupie **Programy pobierające**.
 - Decyzja budzi zadania czekające na to archiwum we wszystkich badaniach na komputerze. Przy opcji **Tylko ręcznie –
   skany zapisuje się do przygotowanego folderu** zadania czekają dalej na ręcznie zapisane skany. Zadanie **witryna do
   sprawdzenia** nie budzi się nigdy.
-- **Obsługa:** terminal: `strom allow archive --way`, menu archiwów, okno pobierania. Aplikacja: odnośnik do
-  terminala.
-- **Obowiązuje od:** badanie 1.14.0
+- **Obsługa:** terminal: Co czeka, `strom allow archive <witryna> --done` (pomoc jest gotowa) albo `--way`, menu
+  archiwów. Aplikacja: odnośnik do terminala.
+- **Obowiązuje od:** badanie 1.14.0; bez pytania z góry i jedno pytanie na archiwum w badaniu nowszym niż 1.46.0. Do
+  badania 1.46.0, a przy ustawieniu `archive.way ask` nadal, zadanie czeka na decyzję, gdy tylko pobieranie natrafi na
+  takie archiwum
 
+<!-- zdroj (novější než 1.46.0): research:c48ac36d src/core/terms.ts autoWay, src/core/archivetrouble.ts, browsernext.ts · cs.json ui.archive.trouble.* · dirigent:spec/205 -->
 <!-- zdroj: research:src/core/archivewait.ts:188-215 wakeForArchive (way "manual", check :205), waitingForDecision · src/core/waiting.ts:303-340 · assets/lang/cs.json wait.group.takeover -->
 
 <a id="R6.3.2"></a>
