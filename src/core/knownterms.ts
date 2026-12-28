@@ -74,6 +74,12 @@ export interface KnownTerms {
   /** What its robots.txt said when it was checked. */
   robots?: string;
   /**
+   * The addresses the archive had before (an entry of its own each, for the links written down): one archive to the
+   * person — what was decided of it there and restricts holds here too, until the person decides here
+   * (core/terms.ts decidedBefore).
+   */
+  movedFrom?: string[];
+  /**
    * The hosts its viewer shows its images from (an image server of its own). One the list keeps every automated tool
    * off whole (`disallow` "/") makes the archive's images the person's by hand: the entry's level is "manual" then —
    * the agent's browser would ask that server for every image it shows (test/unit/known-terms.test.ts keeps it so).

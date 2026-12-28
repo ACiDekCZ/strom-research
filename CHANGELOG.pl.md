@@ -86,19 +86,21 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   warunek samodzielnej pracy: praca uruchomiona z aplikacji Strom zaczyna się od razu, a zużycia agenta nic nie
   pilnuje. Ustawić to może tylko człowiek w terminalu. Więcej przebiegów jednego drzewa naraz można dopuścić
   odnośnikiem z aplikacji, który pyta w terminalu; telefon ani agent nigdy nie zwiększa tej liczby.
-- **Drobne poprawki:** agent, który czyta skany lub ocenia wynik, kończy się razem ze stromem, który go uruchomił,
-  także po zamknięciu jego terminala; `strom doctor` jest dla człowieka, a agent w sesji od razu się o tym dowiaduje;
-  `strom app --live` mówi, że aplikacja Strom śledzi badanie, dopiero gdy naprawdę się połączy, a `strom live` podaje,
-  kiedy aplikacja ostatnio się odezwała; most do aplikacji Strom przy dużym badaniu mniej obciąża procesor, szybciej
-  odpowiada aplikacji, a gdy kończy się zaraz po starcie, jest uruchamiany ponownie; Codexowi jako czytelnikowi skanów
-  nie odmawia się już zapisania raportu; gdy usługa drugiego czytelnika odrzuci jego model, strom o tym mówi; na wolne
-  archiwum strom czeka, dopóki ono wysyła, a o ucięty obraz prosi jeszcze raz; kontrola w `strom doctor`, która się nie
-  powiedzie, jest zgłaszana, a pozostałe działają dalej; listy zachowują kolejność numerów także powyżej 9999; w
-  systemie macOS strom rozpoznaje folder ze znakami diakrytycznymi w nazwie także wtedy, gdy system nie podaje języka;
-  `strom ask` nie pyta już o zaufanie do folderu z kodem stroma: agent może go tylko czytać; wycinki skanów powyżej 2
-  GB są porządkowane także podczas pracy agentów, a potrzebny wycinek powstaje ponownie; wybrany terminal, który nie
-  odpowiada, jest próbowany jeszcze raz; menu mówi, ile miejsca na dysku można zwolnić, raz na siedem dni, a nie przy
-  każdym otwarciu (w *Ustawienia → Konserwacja* widać to zawsze).
+- **Drobne poprawki:** `strom house funds` pyta krajowy katalog archiwów pod jego nowym adresem (archiv.gov.cz), a gdy
+  katalog nie poda listy, mówi o tym, zamiast twierdzić, że żaden zespół nie wymienia gminy; agent, który czyta skany
+  lub ocenia wynik, kończy się razem ze stromem, który go uruchomił, także po zamknięciu jego terminala; `strom
+  doctor` jest dla człowieka, a agent w sesji od razu się o tym dowiaduje; `strom app --live` mówi, że aplikacja Strom
+  śledzi badanie, dopiero gdy naprawdę się połączy, a `strom live` podaje, kiedy aplikacja ostatnio się odezwała; most
+  do aplikacji Strom przy dużym badaniu mniej obciąża procesor, szybciej odpowiada aplikacji, a gdy kończy się zaraz
+  po starcie, jest uruchamiany ponownie; Codexowi jako czytelnikowi skanów nie odmawia się już zapisania raportu; gdy
+  usługa drugiego czytelnika odrzuci jego model, strom o tym mówi; na wolne archiwum strom czeka, dopóki ono wysyła, a
+  o ucięty obraz prosi jeszcze raz; kontrola w `strom doctor`, która się nie powiedzie, jest zgłaszana, a pozostałe
+  działają dalej; listy zachowują kolejność numerów także powyżej 9999; w systemie macOS strom rozpoznaje folder ze
+  znakami diakrytycznymi w nazwie także wtedy, gdy system nie podaje języka; `strom ask` nie pyta już o zaufanie do
+  folderu z kodem stroma: agent może go tylko czytać; wycinki skanów powyżej 2 GB są porządkowane także podczas pracy
+  agentów, a potrzebny wycinek powstaje ponownie; wybrany terminal, który nie odpowiada, jest próbowany jeszcze raz;
+  menu mówi, ile miejsca na dysku można zwolnić, raz na siedem dni, a nie przy każdym otwarciu (w *Ustawienia →
+  Konserwacja* widać to zawsze).
 
 ## 1.46.0
 

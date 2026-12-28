@@ -96,19 +96,21 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   aus: Aus der Strom-App gestartete Arbeit beginnt sofort, und nichts überwacht den Verbrauch des Agenten. Festlegen
   kann das nur ein Mensch im Terminal. Mehr gleichzeitige Läufe eines Stammbaums lassen sich über einen Link der App
   erlauben, der im Terminal fragt; ein Telefon oder ein Agent erhöht die Zahl nie.
-- **Kleinere Korrekturen:** Ein Agent, der Scans liest oder ein Ergebnis prüft, endet mit dem strom, das ihn gestartet
-  hat, auch wenn dessen Terminal geschlossen wird; `strom doctor` ist für den Menschen, und ein Agent in einer Sitzung
-  erfährt das sofort; `strom app --live` sagt erst dann, dass die Strom-App der Forschung folgt, wenn sie sich wirklich
-  verbunden hat, und `strom live` zeigt, wann sich die App zuletzt gemeldet hat; die Brücke zur Strom-App belastet bei
-  einer großen Forschung den Prozessor weniger, antwortet der App früher und wird wieder gestartet, wenn sie gleich
-  nach dem Start endet; Codex als Leser der Scans wird das Schreiben seines Berichts nicht mehr verweigert; lehnt der
-  Dienst des zweiten Lesers dessen Modell ab, sagt strom es; auf ein langsames Archiv wird gewartet, solange es sendet,
-  und ein abgeschnittenes Bild wird noch einmal angefordert; eine Prüfung von `strom doctor`, die fehlschlägt, wird
-  gemeldet und die anderen laufen weiter; Listen behalten die Reihenfolge ihrer Nummern auch über 9999; unter macOS
-  erkennt strom einen Ordner mit Akzenten im Namen auch dann, wenn das System keine Sprache vorgibt; `strom ask` fragt
-  nicht mehr, ob dem Ordner mit dem Code von strom vertraut wird: Der Agent darf ihn nur lesen; Ausschnitte der Scans
-  über 2 GB werden auch während der Arbeit von Agenten aufgeräumt, und ein wieder benötigter wird neu erstellt; ein
-  gewähltes Terminal, das nicht antwortet, wird noch einmal versucht; das Menü sagt einmal in sieben Tagen, wie viel
+- **Kleinere Korrekturen:** `strom house funds` fragt den nationalen Archivkatalog unter seiner neuen Adresse
+  (archiv.gov.cz) und sagt, wenn der Katalog keine Liste liefert, statt zu behaupten, kein Bestand nenne die Gemeinde;
+  Ein Agent, der Scans liest oder ein Ergebnis prüft, endet mit dem strom, das ihn gestartet hat, auch wenn dessen
+  Terminal geschlossen wird; `strom doctor` ist für den Menschen, und ein Agent in einer Sitzung erfährt das sofort;
+  `strom app --live` sagt erst dann, dass die Strom-App der Forschung folgt, wenn sie sich wirklich verbunden hat, und
+  `strom live` zeigt, wann sich die App zuletzt gemeldet hat; die Brücke zur Strom-App belastet bei einer großen
+  Forschung den Prozessor weniger, antwortet der App früher und wird wieder gestartet, wenn sie gleich nach dem Start
+  endet; Codex als Leser der Scans wird das Schreiben seines Berichts nicht mehr verweigert; lehnt der Dienst des
+  zweiten Lesers dessen Modell ab, sagt strom es; auf ein langsames Archiv wird gewartet, solange es sendet, und ein
+  abgeschnittenes Bild wird noch einmal angefordert; eine Prüfung von `strom doctor`, die fehlschlägt, wird gemeldet
+  und die anderen laufen weiter; Listen behalten die Reihenfolge ihrer Nummern auch über 9999; unter macOS erkennt
+  strom einen Ordner mit Akzenten im Namen auch dann, wenn das System keine Sprache vorgibt; `strom ask` fragt nicht
+  mehr, ob dem Ordner mit dem Code von strom vertraut wird: Der Agent darf ihn nur lesen; Ausschnitte der Scans über 2
+  GB werden auch während der Arbeit von Agenten aufgeräumt, und ein wieder benötigter wird neu erstellt; ein gewähltes
+  Terminal, das nicht antwortet, wird noch einmal versucht; das Menü sagt einmal in sieben Tagen, wie viel
   Speicherplatz sich freigeben lässt, nicht bei jedem Öffnen (unter *Einstellungen → Wartung* steht es immer).
 
 ## 1.46.0

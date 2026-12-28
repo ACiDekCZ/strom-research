@@ -618,7 +618,7 @@ register(
       const shared = ctx.settings.shared()?.value;
       if (!shared) throw new UsageError("no shared folder is set — strom keeps the pace of each host there", { code: "house.picture", hint: "strom setup" });
       const words = opt(opts.name);
-      const report = await findFunds(place, { shared, env: ctx.env, ...(words ? { words } : {}) });
+      const report = await findFunds(place, { shared, env: ctx.env, tree, ...(words ? { words } : {}) });
       return { text: fundsText(report), data: report as unknown as Record<string, unknown> };
     },
   },

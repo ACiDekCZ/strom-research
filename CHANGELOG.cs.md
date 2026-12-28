@@ -77,17 +77,19 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   spuštěná z aplikace Strom začne hned a spotřebu agenta nic nehlídá. Nastavit to může jen člověk v terminálu. Víc běhů
   v jednom rodokmenu naráz jde povolit odkazem z aplikace, který se zeptá v terminálu; telefon ani agent počet nikdy
   nezvýší.
-- **Drobné opravy:** agent, který čte snímky nebo posuzuje výsledek, skončí spolu se stromem, který ho spustil, i když
-  se jeho terminál zavře; `strom doctor` je pro člověka a agent v sezení se to hned dozví; `strom app --live` řekne, že
-  aplikace Strom výzkum sleduje, až když se opravdu spojí, a `strom live` ukáže, kdy se aplikace naposledy ozvala; most
-  k aplikaci Strom u velkého výzkumu méně zatěžuje procesor, aplikaci odpovídá dřív, a když skončí hned po startu, zase
-  se spustí; Codexu jako čtenáři snímků se už neodmítá zápis zprávy; když služba druhému čtenáři odmítne model, strom
-  to řekne; na pomalý archiv se čeká, dokud posílá, a o useknutý snímek se požádá ještě jednou; kontrola, která ve
-  `strom doctor` selže, se ohlásí a ostatní doběhnou; seznamy drží pořadí podle čísel i nad 9999; na macOS strom pozná
-  složku s diakritikou v názvu, i když od systému nedostane jazyk; `strom ask` se už neptá na důvěru ke složce s kódem
-  stromu: agent ji smí jen číst; výřezy snímků nad 2 GB se uklízejí i za běhu agentů a potřebný výřez se udělá znovu;
-  zvolený terminál, který neodpovídá, se zkusí ještě jednou; menu říká, kolik místa na disku jde uvolnit, jednou za
-  sedm dní, ne při každém otevření (v *Nastavení → Údržba* je to vidět vždy).
+- **Drobné opravy:** `strom house funds` se ptá národního katalogu archivů na jeho nové adrese (archiv.gov.cz), a když
+  katalog seznam nevydá, řekne to, místo aby tvrdil, že obec žádný fond nejmenuje; agent, který čte snímky nebo
+  posuzuje výsledek, skončí spolu se stromem, který ho spustil, i když se jeho terminál zavře; `strom doctor` je pro
+  člověka a agent v sezení se to hned dozví; `strom app --live` řekne, že aplikace Strom výzkum sleduje, až když se
+  opravdu spojí, a `strom live` ukáže, kdy se aplikace naposledy ozvala; most k aplikaci Strom u velkého výzkumu méně
+  zatěžuje procesor, aplikaci odpovídá dřív, a když skončí hned po startu, zase se spustí; Codexu jako čtenáři snímků
+  se už neodmítá zápis zprávy; když služba druhému čtenáři odmítne model, strom to řekne; na pomalý archiv se čeká,
+  dokud posílá, a o useknutý snímek se požádá ještě jednou; kontrola, která ve `strom doctor` selže, se ohlásí a
+  ostatní doběhnou; seznamy drží pořadí podle čísel i nad 9999; na macOS strom pozná složku s diakritikou v názvu, i
+  když od systému nedostane jazyk; `strom ask` se už neptá na důvěru ke složce s kódem stromu: agent ji smí jen číst;
+  výřezy snímků nad 2 GB se uklízejí i za běhu agentů a potřebný výřez se udělá znovu; zvolený terminál, který
+  neodpovídá, se zkusí ještě jednou; menu říká, kolik místa na disku jde uvolnit, jednou za sedm dní, ne při každém
+  otevření (v *Nastavení → Údržba* je to vidět vždy).
 
 ## 1.46.0
 

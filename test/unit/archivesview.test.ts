@@ -244,6 +244,16 @@ test("one row an archive: hosts of one key together, an image server with its vi
   assert.equal(p.item("slow.example").route, "manual");
 });
 
+test("an archive that moved is one row under its new address and name, the old address in it; what was decided at the old one is the row's", (t) => {
+  const p = place(t);
+  const now = p.item("archiv.gov.cz");
+  assert.deepEqual([now.name, [...now.hosts].sort(), now.route, now.by], ["Národní archiv (Národní archivní portál)", ["archiv.gov.cz", "portal.nacr.cz"], "direct", "strom"]);
+  assert.equal(p.view().rows.some((r) => r.item.key === "portal.nacr.cz"), false);
+  p.write({ "portal.nacr.cz": { way: "manual", at: "2026-11-10T10:00:00.000Z", by: "app" } });
+  const row = p.item("archiv.gov.cz");
+  assert.deepEqual([row.route, row.by, row.decided], ["manual", "person", { at: "2026-11-10T10:00:00.000Z", where: "app" }]);
+});
+
 test("strom's own list: every row whole, as the app takes it", (t) => {
   const p = place(t);
   const { items, rev } = archivesAnswer(p.view());

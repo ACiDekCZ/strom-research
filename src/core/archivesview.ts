@@ -245,11 +245,13 @@ function groupsOf(env: Env, tree: Tree, connectors: Connector[], treeHosts: Set<
   // hosts of one key are one archive only where their level and their words are the same (KnownTerms.archive)
   const same = (k: KnownTerms) => JSON.stringify([k.level, k.quote ?? "", !!k.byDefault]);
   const keyed = new Map<string, string>();
+  // an address the archive had before is no other archive: its row is the new address's
+  const moved = new Map(known.flatMap((k) => (k.movedFrom ?? []).map((h) => [bare(h), bare(k.host)] as const)));
   for (const k of known) {
     const host = bare(k.host);
     if (targets.has(host)) continue;
     if (k.archive && !keyed.has(k.archive)) keyed.set(k.archive, same(k));
-    const key = k.archive && keyed.get(k.archive) === same(k) ? k.archive : host;
+    const key = k.archive && keyed.get(k.archive) === same(k) ? k.archive : (moved.get(host) ?? host);
     const g = put(key, { key, name: k.name ?? host });
     g.entries.push(k);
     g.hosts.add(host);

@@ -279,12 +279,24 @@
       "host": "portal.nacr.cz",
       "name": "Národní archiv (Národní archivní portál)",
       "level": "allowed",
-      "terms": "https://portal.nacr.cz/cro/o-portalu/",
+      "terms": "https://archiv.gov.cz/cro/o-portalu/",
       "quote": "© Národní archiv 2016-2022 | v. 2.0",
       "license": "http://creativecommons.org/licenses/by-nc-sa/4.0/",
-      "robots": "none (404, 2026-12-18)",
+      "robots": "redirected to archiv.gov.cz (404, 2026-12-28)",
+      "scope": "the address of the portal until December 2026, now sent on to archiv.gov.cz; a fond's page written down with it (/aron/apu/<id>) opens no more — the ids changed: the fond is found again by its archive, name and NAD number (strom house funds)",
+      "checked": "2026-12-28"
+    },
+    {
+      "host": "archiv.gov.cz",
+      "name": "Národní archiv (Národní archivní portál)",
+      "level": "allowed",
+      "terms": "https://archiv.gov.cz/cro/o-portalu/",
+      "quote": "© Národní archiv 2016-2022 | v. 2.0",
+      "license": "http://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "robots": "none (404, 2026-12-28)",
       "scope": "the catalogue only (its digitised records are behind a login and an approval): what of a municipality is kept and where — the archive, the fonds, its NAD number, its accessibility — asked by strom itself (strom house funds: its search /aron/api/aron/apu/listsimple, one query at a time), the fonds' pages (/aron/apu/<id>) a link; credited \"Národní archivní portál\" with the licence CC BY-NC-SA 4.0",
-      "checked": "2026-12-18"
+      "movedFrom": ["portal.nacr.cz"],
+      "checked": "2026-12-28"
     },
     {
       "host": "data.matricula-online.eu",
@@ -1597,7 +1609,7 @@
       "name": "Národní archiv (website)",
       "level": "unknown",
       "robots": "User-agent: Scrapy · Allow: / · User-agent: * · Disallow: (nothing closed)",
-      "scope": "the archive's website (help, pages on its police registrations and Jewish registers); its records are on portal.nacr.cz, its images on digitalnibadatelna.nacr.cz, vademecum.nacr.cz and digi.nacr.cz — a person's browser only; no terms of use of its images found",
+      "scope": "the archive's website (help, pages on its police registrations and Jewish registers); its records are on archiv.gov.cz, its images on digitalnibadatelna.nacr.cz, vademecum.nacr.cz and digi.nacr.cz — a person's browser only; no terms of use of its images found",
       "checked": "2026-11-04"
     },
     {

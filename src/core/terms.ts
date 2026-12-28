@@ -863,6 +863,27 @@ export function keyHost(c: ConnectorLike | undefined, url: string): string {
   return own ?? h;
 }
 
+/** The addresses the archive of a host had before (KnownTerms.movedFrom). */
+export function formerHosts(env: Env, host: string): string[] {
+  return [...new Set(knownTerms(env).filter((k) => k.host === host).flatMap((k) => (Array.isArray(k.movedFrom) ? k.movedFrom.map(bare) : [])))];
+}
+
+/**
+ * What restricts an archive from outside the record of its host: the person's default settings folder (`beside`) and
+ * what was decided at an address the archive moved from (`former`) — its floor, "by hand", a refusal of strom's client.
+ * Nothing that gives is taken from there. A level or a way the person decided at the new address since comes first.
+ */
+function decidedBefore(rec: ArchiveRecord, beside: ArchiveRecord, former: ArchiveRecord[], verified: boolean): ArchiveRecord {
+  const out = { ...beside };
+  const since = (now: string | undefined, then: string | undefined) => verified && (now ?? "") >= (then ?? "");
+  for (const f of former) {
+    if (f.floor && !(rec.floor && rec.floorBy === "person" && since(rec.floorAt, f.floorAt))) out.floor = out.floor ? asLevel(strictest(out.floor, f.floor)) : f.floor;
+    if (f.way === "manual" && !(rec.way && since(rec.at, f.at))) out.way = "manual";
+    if (f.refused && !out.refused) out.refused = f.refused;
+  }
+  return out;
+}
+
 /**
  * The level of an archive's host for a connector (or for an address with none): the strictest of the connector's
  * reading (latched), its bot check, the tree's archive, strom's known terms and the floor — with the person's
@@ -889,7 +910,9 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
   // whose settings these are (core/trust.ts): from a folder not verified as the person's nothing that gives — no
   // permission, no acceptance, no milder level —, from every place what restricts, the person's default folder too
   const trust = settingsTrust(env);
-  const other: ArchiveRecord = past(trust.restrictionsFrom ? (loadArchives({ STROM_CONFIG_DIR: trust.restrictionsFrom }).archives[host] ?? {}) : {});
+  const theirs = trust.restrictionsFrom ? loadArchives({ STROM_CONFIG_DIR: trust.restrictionsFrom }).archives : {};
+  const moved = formerHosts(env, host);
+  const other: ArchiveRecord = decidedBefore(rec, past(theirs[host] ?? {}), moved.flatMap((h) => [store.archives[h], theirs[h]]).filter((r): r is ArchiveRecord => !!r).map(past), trust.verified);
   const c = input.connector;
   const from: { level: Claim; by: LevelSource }[] = [];
   let milder: ArchiveLevel["milder"];
@@ -912,7 +935,8 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
     if (c.manifest.browser?.pages) from.push({ level: "restricted", by: "pages" });
   }
   if (known) from.push({ level: known.level, by: "terms" });
-  const t = treeLevel(input.tree, host, input.sites);
+  // (the research's record of the archive may still have its old address)
+  const t = [host, ...moved].map((h) => treeLevel(input.tree, h, input.sites)).reduce((a, b) => (b && (!a || rank(b.level) > rank(a.level)) ? b : a));
   if (t) from.push({ level: t.level, by: "tree" });
   const live = strictest(...from.map((f) => f.level));
   const floor = rec.floor || other.floor ? asLevel(strictest(rec.floor, other.floor)) : undefined;

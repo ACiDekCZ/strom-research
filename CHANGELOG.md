@@ -83,18 +83,20 @@ The changes of each version in short. The full notes and the install lines are o
   working alone off for good: work started from the Strom app begins at once, with nothing watching what the agent uses
   up. Only a person sets it, in the terminal. More runs of a tree at once can be allowed by a link of the app, which
   asks in the terminal; a phone or an agent never raises the number.
-- **Smaller fixes:** an agent that reads scans or looks at a result ends with the strom that started it, also when its
-  terminal is closed; `strom doctor` is for the person, and an agent in a session is told so at once; `strom app
-  --live` says that the Strom app follows the research only once it has connected, and `strom live` says when the app
-  was last heard from; the bridge to the Strom app takes less of the processor in a large research, the app hears from
-  it sooner, and one that ends right after its start is brought back; Codex as a reader of scans no longer has the
-  writing of its report refused; a second reader whose service refuses its model says so; a slow archive is waited for
-  while it sends, and an image cut short is asked for once more; a check of `strom doctor` that fails is reported and
-  the others go on; lists keep the order of their numbers past 9999; on macOS strom recognizes a folder with an accent
-  in its name also when the system gives it no language; `strom ask` no longer asks whether the folder of strom's own
-  code is trusted: the agent may only read it; crops of scans over 2 GB are tidied away while agents work too, and one
-  needed again is made again; a chosen terminal that does not answer is asked once more; the menu says how much disk
-  space can be freed once in seven days, not at each opening (*Settings → Maintenance* shows it always).
+- **Smaller fixes:** `strom house funds` asks the national archives catalogue at its new address (archiv.gov.cz) and
+  says when the catalogue gave no list instead of "no fond names it"; an agent that reads scans or looks at a result
+  ends with the strom that started it, also when its terminal is closed; `strom doctor` is for the person, and an
+  agent in a session is told so at once; `strom app --live` says that the Strom app follows the research only once it
+  has connected, and `strom live` says when the app was last heard from; the bridge to the Strom app takes less of the
+  processor in a large research, the app hears from it sooner, and one that ends right after its start is brought
+  back; Codex as a reader of scans no longer has the writing of its report refused; a second reader whose service
+  refuses its model says so; a slow archive is waited for while it sends, and an image cut short is asked for once
+  more; a check of `strom doctor` that fails is reported and the others go on; lists keep the order of their numbers
+  past 9999; on macOS strom recognizes a folder with an accent in its name also when the system gives it no language;
+  `strom ask` no longer asks whether the folder of strom's own code is trusted: the agent may only read it; crops of
+  scans over 2 GB are tidied away while agents work too, and one needed again is made again; a chosen terminal that
+  does not answer is asked once more; the menu says how much disk space can be freed once in seven days, not at each
+  opening (*Settings → Maintenance* shows it always).
 
 ## 1.46.0
 

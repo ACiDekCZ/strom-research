@@ -53,6 +53,7 @@ import {
   questionHosts,
   rank,
   settlePending,
+  formerHosts,
   revokeWay,
   knownTerms,
   closedToWay,
@@ -986,7 +987,8 @@ register({
     }
     if (opts.revoke) {
       ctx.requireHuman(`Forget the permission for ${title} (${hosts.join(", ")})?`, `strom allow archive ${target} --revoke`, `archive:${hosts.join(",")}`, ui(lang, "ui.archive.revoke", { title }));
-      revokeWay(ctx.env, hosts);
+      // (an address the archive had before too: what was decided there holds here)
+      revokeWay(ctx.env, [...new Set([...hosts, ...hosts.flatMap((h) => formerHosts(ctx.env, h))])]);
       // no question waits for the archive now: a task that waited only for the decision comes back to the queue (its
       // fetch asks at the real need); one that waits for images saved by hand keeps waiting
       const woken = wakeAfterDecision(ctx, hosts, "manual");

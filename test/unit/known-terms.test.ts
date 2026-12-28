@@ -14,7 +14,7 @@ import { censusDay, censusHoldings } from "../../src/core/census.ts";
 import { assetPath } from "../../src/core/assets.ts";
 import { termsText } from "../../src/core/archiveasks.ts";
 import { archiveOfSite } from "../../src/core/waitkind.ts";
-import { allows, archiveLevel, closedToWay, grantWay, pendingQuestions, takeOverConnectors, termsFor, termsHooks, termsOpen, type ConnectorLike } from "../../src/core/terms.ts";
+import { allows, archiveLevel, closedToWay, grantWay, pendingQuestions, takeOverConnectors, termsFor, termsHooks, termsOpen, updateArchives, type ArchiveRecord, type ConnectorLike } from "../../src/core/terms.ts";
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "strom known terms "));
 const dirs: string[] = [];
@@ -33,7 +33,7 @@ test("the list: each archive with its level, terms and the sentence quoted, the 
   const level = (h: string) => termsFor({}, h)?.level;
   assert.equal(level("www.szukajwarchiwach.gov.pl"), "restricted");
   assert.equal(level("photos.szukajwarchiwach.gov.pl"), "restricted");
-  for (const h of ["aron.vychodoceskearchivy.cz", "imgx.vychodoceskearchivy.cz", "portal.nacr.cz", "data.matricula-online.eu", "kramerius.mzk.cz", "kramerius5.nkp.cz", "ndk.cz", "geneteka.genealodzy.pl", "metryki.genealodzy.pl", "skanoteka.genealodzy.pl", "polona.pl", "www.sbc.org.pl", "dir.icm.edu.pl"])
+  for (const h of ["aron.vychodoceskearchivy.cz", "imgx.vychodoceskearchivy.cz", "portal.nacr.cz", "archiv.gov.cz", "data.matricula-online.eu", "kramerius.mzk.cz", "kramerius5.nkp.cz", "ndk.cz", "geneteka.genealodzy.pl", "metryki.genealodzy.pl", "skanoteka.genealodzy.pl", "polona.pl", "www.sbc.org.pl", "dir.icm.edu.pl"])
     assert.equal(level(h), "allowed", h);
   for (const h of ["www.mza.cz", "mza.cz", "images.soalitomerice.cz", "images.archives.cz", "digi.nacr.cz", "www.szukajwarchiwach.gov.pl", "swietogen.genbaza.pl", "www.basia.famula.pl", "www.metrikai.lt"]) {
     assert.equal(level(h), "restricted", h);
@@ -172,7 +172,8 @@ test("a level of the list is confirmed: a new connector's allowed there needs no
   assert.equal(other.level, "unknown");
   assert.deepEqual(other.from, ["new connector"]);
   // what the level covers, for the agent
-  assert.match(level(connector("nacr", ["portal.nacr.cz"], "allowed")).scope ?? "", /catalogue only/);
+  assert.match(level(connector("nacr", ["archiv.gov.cz"], "allowed")).scope ?? "", /catalogue only/);
+  assert.match(level(connector("nacr", ["portal.nacr.cz"], "allowed")).scope ?? "", /archiv\.gov\.cz/);
 });
 
 test("the connectors taken over: only those whose hosts the list does not know are to be confirmed — all known, no question", () => {
@@ -522,4 +523,41 @@ test("a download address strom's list names is no page of an image: only its hos
   assert.equal(isDownloadPath("aron.vychodoceskearchivy.cz", "/api/aron/file/0a1b2c3d"), true);
   assert.equal(isDownloadPath("aron.vychodoceskearchivy.cz", "/apu/0a1b2c3d/dao/4e5f/file/6a7b"), false, "the viewer's page");
   assert.equal(isDownloadPath("example.org", "/api/aron/referencedfiles/0a1b2c3d"), false, "another host");
+});
+
+test("an archive that moved: what restricts it at its old address holds at the new one until the person decides there; nothing that gives is taken along", () => {
+  const OLD = "portal.nacr.cz";
+  const NEW = "archiv.gov.cz";
+  const list = readPack(assetPath("archives.json"));
+  // every old address has an entry of its own, as strict as the new one's
+  for (const k of list) for (const h of k.movedFrom ?? []) assert.equal(list.find((x) => x.host === h)?.level, k.level, h);
+  const of = (old: ArchiveRecord | undefined, now?: ArchiveRecord) => {
+    const env = settings();
+    assert.ok(updateArchives(env, (s) => {
+      if (old) s.archives[OLD] = old;
+      if (now) s.archives[NEW] = now;
+    }));
+    return archiveLevel(env, { url: `https://${NEW}/`, readOnly: true });
+  };
+  assert.deepEqual([of(undefined).level, of(undefined).permission], ["allowed", undefined]);
+  // a level: the person's, an agent's, strom's own
+  for (const floorBy of ["person", "agent", "strom"] as const) assert.equal(of({ floor: "manual", floorBy, floorAt: "2026-11-01T10:00:00.000Z" }).level, "manual", floorBy);
+  assert.equal(of({ way: "manual", at: "2026-11-01T10:00:00.000Z", by: "app" }).permission, "manual");
+  const refused = of({ refused: { host: OLD, at: "2026-11-01T10:00:00.000Z", status: 403 } });
+  assert.deepEqual([refused.level, refused.refused?.host], ["forbidden", OLD]);
+  // a permission given there is none here
+  assert.equal(of({ way: "browser", at: "2026-11-01T10:00:00.000Z", by: "app" }).permission, undefined);
+  // the person's later word at the new address; an earlier one, or an agent's, does not lift it
+  const forbidden: ArchiveRecord = { floor: "forbidden", floorBy: "person", floorAt: "2026-12-01T10:00:00.000Z" };
+  assert.equal(of(forbidden, { floor: "allowed", floorBy: "person", floorAt: "2026-12-28T10:00:00.000Z" }).level, "allowed");
+  assert.equal(of(forbidden, { floor: "allowed", floorBy: "person", floorAt: "2026-11-01T10:00:00.000Z" }).level, "forbidden");
+  assert.equal(of(forbidden, { floor: "allowed", floorBy: "agent", floorAt: "2026-12-28T10:00:00.000Z" }).level, "forbidden");
+  // the old address itself as before; another host of the state not touched
+  const env = settings();
+  assert.ok(updateArchives(env, (s) => void (s.archives[OLD] = forbidden)));
+  assert.equal(archiveLevel(env, { url: `https://${OLD}/`, readOnly: true }).level, "forbidden");
+  assert.equal(archiveLevel(env, { url: "https://na.gov.cz/", readOnly: true }).level, "unknown");
+  // the research's record of the archive still at its old address
+  const tree = { list: (t: string) => (t === "repository" ? [{ id: "R0001", type: "repository", name: "Národní archiv", url: `https://${OLD}/`, automation: "manual" }] : []) } as unknown as NonNullable<Parameters<typeof archiveLevel>[1]["tree"]>;
+  assert.deepEqual([archiveLevel(settings(), { url: `https://${NEW}/`, tree, readOnly: true }).level, archiveLevel(settings(), { url: `https://${NEW}/`, tree, readOnly: true }).repository], ["manual", "R0001"]);
 });
