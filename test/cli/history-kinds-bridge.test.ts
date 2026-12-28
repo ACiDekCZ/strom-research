@@ -61,11 +61,13 @@ function writeEvents(w: World, events: [number, number, string][]): void {
 /** Jan Lhoták born 1850 at Lhota (in cz-lhota from 1800), the history on; a war, a law and an economy event found. */
 async function world(): Promise<{ w: World; id: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "1850", "--born-place", "Lhota"]);
-  await w.ok(["config", "set", "experiments.history", "on"], { tty: true, answers: ["a"] });
-  await w.ok(["history", "region", "cz-lhota", ...NAMES]);
-  await w.ok(["history", "map", "Lhota", "--region", "cz-lhota:1800-"]);
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "1850", "--born-place", "Lhota"]);
+    await w.ok(["config", "set", "experiments.history", "on"], { tty: true, answers: ["a"] });
+    await w.ok(["history", "region", "cz-lhota", ...NAMES]);
+    await w.ok(["history", "map", "Lhota", "--region", "cz-lhota:1800-"]);
+  });
   writeEvents(w, [
     [1, 1848, "law"],
     [2, 1849, "economy"],

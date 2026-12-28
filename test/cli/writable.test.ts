@@ -85,7 +85,7 @@ test("the advice as the sandbox is here: Codex by hand, Codex strom started, Cla
     // doctor the agent runs: the same situation, in the research's language
     const fix = async (env: Record<string, string>) => (await w.run(["doctor", "--json"], { cwd: tree, env })).json.checks.find((c: { name: string }) => c.name === "write").fix as string;
     assert.match(await fix(AGENT), /^spustit Codex ve složce výzkumu a důvěřovat jí \(pravidla \.codex v ní pustí strom ze sandboxu\), nebo ho spustit přes strom/);
-    assert.match(await fix({ ...AGENT, STROM_SESSION: "S1" }), /^spouštět strom samotný, bez roury a cd \(pravidla \.codex/);
+    assert.match(await fix({ ...AGENT, STROM_WORKER: "agent-a" }), /^spouštět strom samotný, bez roury a cd \(pravidla \.codex/);
     assert.match(await fix({ CLAUDECODE: "1" }), /^spustit Claude Code ve složce výzkumu/);
     assert.match(await fix({ OPENCODE: "1" }), /^spustit příkaz mimo sandbox agenta/);
   });
@@ -192,6 +192,11 @@ test("check is no 'ok' where the research cannot be written: it says so and poin
     const j = await w.run(["check", "--json"], { cwd: tree });
     assert.equal(j.json.ok, false);
     assert.deepEqual(j.json.findings.map((f: { code: string; file: string }) => [f.code, f.file]), [["unwritable", ".git"]]);
+    // an agent reads why and what to do at once, never sent to the user's check of the computer
+    const a = await w.run(["check", "--json"], { cwd: tree, env: { ...AGENT, STROM_WORKER: "agent-a" } });
+    const said = a.json.findings.find((f: { code: string }) => f.code === "unwritable").hint;
+    assert.match(said, /^strom run on its own/u);
+    assert.doesNotMatch(said, /doctor/u);
   });
   assert.equal((await w.run(["check"], { cwd: tree })).code, 0);
   w.cleanup();

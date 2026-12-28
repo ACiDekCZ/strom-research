@@ -14,18 +14,20 @@ const opts = { skip: !hasGit };
 /** Images 1–2: double pages 3200×2000; 3: a single page 1500×2200; 4: a small spread 400×300. */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["recordset", "add", "Kniha křtů 1801-1830", "--kinds", "baptism", "--places", "Dolní Ves", "--years", "1801-1830"]);
-  const dir = path.join(w.dir, "scans");
-  fs.mkdirSync(dir);
-  // (each its own content: the same image twice is stored once)
-  const img = (name: string, width: number, height: number, grey: number) =>
-    fs.writeFileSync(path.join(dir, name), encodeImage({ width, height, channels: 3, data: new Uint8Array(width * height * 3).fill(grey) }, "jpeg"));
-  img("s0001.jpg", 3200, 2000, 200);
-  img("s0002.jpg", 3200, 2000, 180);
-  img("s0003.jpg", 1500, 2200, 160);
-  img("s0004.jpg", 400, 300, 140);
-  await w.ok(["media", "add", dir, "--recordset", "B1"]);
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["recordset", "add", "Kniha křtů 1801-1830", "--kinds", "baptism", "--places", "Dolní Ves", "--years", "1801-1830"]);
+    const dir = path.join(w.dir, "scans");
+    fs.mkdirSync(dir);
+    // (each its own content: the same image twice is stored once)
+    const img = (name: string, width: number, height: number, grey: number) =>
+      fs.writeFileSync(path.join(dir, name), encodeImage({ width, height, channels: 3, data: new Uint8Array(width * height * 3).fill(grey) }, "jpeg"));
+    img("s0001.jpg", 3200, 2000, 200);
+    img("s0002.jpg", 3200, 2000, 180);
+    img("s0003.jpg", 1500, 2200, 160);
+    img("s0004.jpg", 400, 300, 140);
+    await w.ok(["media", "add", dir, "--recordset", "B1"]);
+  });
   return w;
 }
 

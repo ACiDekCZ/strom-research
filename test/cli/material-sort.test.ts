@@ -665,3 +665,40 @@ test("a real reader's report with a back and a portrait (test/fixtures/sort, V6)
   assert.match(raw.find((p) => p.id === "I0003")!.why ?? "", /I0002/u);
   assert.deepEqual(kept.dropped, []);
 });
+
+test("what a sort of the app looks for (spec 199): checked, kept in the signed record and said by GET and /status; the frames proposed with it; an older app without it: titles alone as before", opts, async () => {
+  const { w, dir } = await setUp();
+  const [photo] = (await intake(w, { "dvojice.jpg": scan(800, 600, 90).bytes })) as [string];
+  fs.writeFileSync(path.join(dir, "body.md"), `## File ${photo}\ntitle: Dvojice u chalupy\nkind: photo\nwhy: dva lidé\nsure: medium\nframe: head 0.3 0.2 0.1 0.14 high\nframe: head 0.6 0.2 0.1 0.14 low\n`);
+  const url = await bridge(w);
+  try {
+    const status = async () => json(await request("GET", `${url}/status`, undefined, app));
+    const before = await status();
+    assert.ok(before.features.includes("material.sort.what") && before.features.includes("batch.what"));
+    for (const what of ["regions", [], ["faces"], ["data", 1], null]) {
+      const bad = await post(`${url}/material/sort`, { ids: [photo], text: "", what });
+      assert.deepEqual([bad.status, json(bad).code, json(bad).params?.field], [400, "material.body", "what"], JSON.stringify(what));
+    }
+    const ended = async (id: string) => {
+      for (let n = 0; n < 200; n++) {
+        const s = json(await request("GET", `${url}/material/sort/${id}`, undefined, app));
+        if (["done", "failed", "cancelled"].includes(s.state)) return s;
+        await new Promise((r) => setTimeout(r, 150));
+      }
+      throw new Error("the sort did not end");
+    };
+    fs.writeFileSync(path.join(dir, "hold"), "");
+    const both = json(await post(`${url}/material/sort`, { ids: [photo], text: "", what: ["regions", "data"] }));
+    assert.deepEqual((await status()).sorts.map((s: any) => [s.id, s.what]), [[both.id, ["data", "regions"]]]);
+    fs.rmSync(path.join(dir, "hold"));
+    const got = await ended(both.id);
+    assert.deepEqual([got.state, got.what], ["done", ["data", "regions"]], JSON.stringify(got));
+    assert.equal(got.proposals[0].title, "Dvojice u chalupy");
+    assert.deepEqual(got.proposals[0].regions.map((r: any) => [r.kind, r.confidence]), [["person", "high"], ["person", "low"]]);
+    // an app that knows nothing of it
+    const old = await ended(json(await post(`${url}/material/sort`, { ids: [photo], text: "" })).id);
+    assert.deepEqual([old.state, old.what, old.proposals[0].title, old.proposals[0].regions], ["done", ["data"], "Dvojice u chalupy", undefined]);
+  } finally {
+    await w.ok(["live", "stop"]);
+  }
+});

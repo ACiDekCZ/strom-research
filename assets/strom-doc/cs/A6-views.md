@@ -65,6 +65,9 @@ S čím se strom otevře, určuje nastavení stromu **Výchozí osoba a pohled**
 
 - **Hranice:** bez nastavení se strom otevře na první osobě stromu. Obnovení stránky drží strom, pohled
   i ústřední osobu.
+- **Aplikace novější než 3.41.0 (výzkum novější než 1.46.0):** u stromu s výzkumem je první osobou stromu hlavní osoba
+  výzkumu. Aplikace ji převezme sama při načtení z výzkumu i při sledování, bez dotazu a bez kroku **Zpět**, jen když
+  je strom s výzkumem v souladu. **Konkrétní osoba:** a **Naposledy zobrazená** platí dál.
 - **Ovládání:** správa stromů, u stromu **Výchozí osoba a pohled**.
 - **Platí od:** výchozí osoba aplikace 1.0.0; volba pohledu a obnovení stránky aplikace 3.21.0
 
@@ -755,6 +758,11 @@ Vějíř ukazuje předky ústřední osoby v kruhových výsečích, generaci po
 
 - **Tvar:** **Půlkruh** · **Celý kruh** · **Oboustranný** (předci i potomci).
 - **Generace** předků 3–10, výchozí 5. V tvaru Oboustranný **Potomci** 1–5, výchozí 3.
+  - **Aplikace novější než 3.41.0:** volba jde od 3 až k nejvzdálenějšímu známému předkovi ústřední osoby a za ní je
+    **Vše**. **Vše** se řídí osobou uprostřed: po přecentrování ukáže všechny její generace. Vybrané číslo zůstane, i
+    když nová osoba tolik generací nemá; vnější kruhy jsou pak prázdné. Tisk a plakát mají tolik generací jako
+    obrazovka, vějíř v Dárku všechny ([A7.9](A7-book-pages-and-export.md#A7.9)), vějíř na rodinných stránkách nejvýš
+    10 ([A7.4.3](A7-book-pages-and-export.md#A7.4.3)).
 - Číslování předků: 1 je ústřední osoba, otec osoby n má číslo 2n, matka 2n+1. Otcova linie je vlevo.
   Čísla u výsečí zapíná nastavení **Vějíř** „Zobrazit Kekulého (ahnentafel) čísla předků“ (výchozí vypnuto).
 - Rodiče jsou první dva zapsaní rodiče osoby. Vztah, který není biologický (adopce, nevlastní, pěstoun), je
@@ -1536,10 +1544,10 @@ a na telefonu v listu **Více**.
   5. oddíl **Předci a potomci**: „Předci: {ústřední osoba}“ a „Potomci: {ústřední osoba}“ s počty, v záhlaví **Jiná
      osoba…**;
   6. oddíl **Linie výzkumu**, jen ve stromu s liniemi;
-  7. oddíl **Seznamy osob**: seznamy podle jména s ikonou druhu, druhem (u automatického s pravidlem, u pracovního
+  7. oddíl **Seznamy**: seznamy podle jména s ikonou druhu, druhem (u automatického s pravidlem, u pracovního
      „zbývá a z b“) a počtem; bez seznamů „Strom zatím nemá seznamy.“;
   8. **Uložit výběr jako seznam…** (výběr, který není seznam; ne ve stromu jen ke čtení) otevře nový seznam
-     s pravidlem výběru ([A11.6](A11-lists-of-people.md#A11.6)); **Seznamy osob…** otevře správu seznamů.
+     s pravidlem výběru ([A11.6](A11-lists-of-people.md#A11.6)); **Seznamy…** otevře správu seznamů.
 - **Hledání** prochází rody (i tvary jména), linie, seznamy a osoby, bez ohledu na diakritiku. Nalezené osoby (nejvýš 5,
   s roky a místem) jsou v oddílu **Osoby** s řádky „Předci: …“ a „Potomci: …“.
 - **Nabídka osoby:** **Vybrat ›** nabídne rody osoby (rodný první, pak rody, do kterých se přivdala nebo přiženila,
@@ -1670,13 +1678,20 @@ Tabulka ukazuje celý strom po řádcích: každou osobu, každý svazek, každo
 sloupcích. Slouží k hledání mezer, rozporů a nálezů kontroly napříč stromem. Nezávisí na hloubce **Předci** a **Potomci**.
 Pohled Tabulka vychází z tabulky od Ondřeje Chrpy.
 
-- **Řádky:** přepínač **Řádky**: **Osoby** · **Svazky** · **Události** · **Prameny**. Každý typ řádků má vlastní sloupce,
-  filtr a řazení.
+- **Řádky:** přepínač **Řádky**: **Osoby** · **Svazky** · **Události** · **Prameny** · **Domy**. Každý typ řádků má
+  vlastní sloupce, filtr a řazení.
   - **Osoby:** jeden řádek na osobu stromu; zástupné osoby (prázdné místo pro neznámého rodiče) se vynechávají.
   - **Svazky:** jeden řádek na svazek, který má aspoň jednoho skutečného partnera. **Partner 1** je ten z dvojice,
     kdo je pokrevní příbuzný hlavní osoby; jinak první partner svazku.
   - **Události:** jeden řádek na událost stromu ([A6.7.10](#A6.7.10)).
   - **Prameny:** jeden řádek na pramen stromu ([A6.7.11](#A6.7.11)).
+  - **Domy** (aplikace novější než 3.41.0): jeden řádek na dům stromu ([S10](S10-houses.md)), jen ke čtení. Sloupce
+    **Obec**, **Číslo domu** (i starší), **Jméno po chalupě**, **Obyvatel**, **Období** a **Poloha** (přesná, jen podle
+    obce, nebo žádná); ve **Sloupcích** jdou přidat **Podoba**, **Rody** a u stromu s výzkumem **Stav výzkumu**. Klik
+    na číslo otevře stránku domu. Hledání, filtry, seskupení podle obce, uložené pohledy i export CSV a XLSX fungují
+    jako jinde, **Rozsah** se domů netýká. Export s ochranou žijících vynechá osoby a události zhruba posledních 100
+    let a dům, který má jen nedávné zápisy. Vybrané domy jdou **Do seznamu…**
+    ([A11.13](A11-lists-of-people.md#A11.13)).
 - **Hlavní osoba** je ústřední osoba stromu ([A6.1](#A6.1)). Podle ní se počítá sloupec **Vztah k hlavní osobě**
   a čip **Pokrevní příbuzní**: předci hlavní osoby (i ona sama) a všichni jejich potomci. Partneři, kteří do rodiny
   přišli sňatkem, mezi ně nepatří.
@@ -1712,6 +1727,7 @@ Pohled Tabulka vychází z tabulky od Ondřeje Chrpy.
   Pohled se pamatuje jako ostatní ([A6.1.1](#A6.1.1)).
 - **Platí od:** aplikace 3.27.0
 
+<!-- zdroj: app:78bdac63 src/ui/table-view/table-columns.ts HOUSE_COLUMNS, table-houses.ts, strings.ts table.rows.houses · spec 198 -->
 <!-- zdroj: 3.36.0: app:cc8fc500 src/ui/search.ts:100 revealTablePerson (pole placeholderTree) -->
 <!-- zdroj: app:src/ui/table-view/table-model.ts ROW_TYPES, buildTableModel (isPlaceholder ven, svazek aspoň s jedním skutečným partnerem), bloodOf (předci hlavní osoby a všichni jejich potomci), makeContext (homeId, isLivingPerson) · table-columns.ts unionPartners (pokrevní partner jako Partner 1), gen (assignGenerations + 1), kin (findRelationship, kinSelf) · src/ui/table-view/table-ui.ts tableReadOnly (isReadOnly: viewMode, isLocked, isNewerData) · src/data.ts:655 isReadOnly · src/ui/bottom-sheet.ts:443 (do 3.27.0 Více → Pohled: Vějíř, Mapa, Tabulka; od 3.28.0 app:4b1373a7 index.html bb-view-table, commit bb5e4d12) · table-bar.ts countText, sortText · perf-budget test 5 000 osob · strings.ts viewModeSwitch.table, table.rows, rowType, rowTypeNote, countOf, sortedBy, readOnly, readOnlyShort · commity c34c47ff, 1b72e6d8 · spec 073 U2 · Události a Prameny (spec 073 U3 P2, K5.1–K5.4): commity 8de751c2, 63ed9def, 1a3a49f1, 3cf69ffa, strings.ts table.rows.events, rows.sources, perf-budget 5 000 osob (Události) a 2 000 pramenů · poděkování: Milan 10. 11. (dirigent:prace/1110-doc-tabulka, bod 4) · CHANGELOG.cs.md 3.27.0 · dirigent:prace/1110-app-tabulka-p1 · Žijící: strings.ts table.col.living, table.living (commit 7e648e24) · ústřední osoba mezi pohledy: commit 75de3a9b (T54 F1) · ↩ ↪ a Alt+šipky v Tabulce skryté: commity 79764eba, b1cbe546 (T54 G14) · režim prohlížení: app:ae207f3a, e8557654 src/ui/table-view/table-columns.ts checkColumn, columnKept, table-ui.ts setChecksOffer(!isBrowse), coverage, conflictAt, issueAt, tableRuleList, tableRowAction edit → detail -->
 
@@ -2544,7 +2560,7 @@ seznamu; filtr, hledání a čipy pak platí uvnitř něj.
   znamená všechny řádky rozsahu.
 - **Hranice:** strom bez seznamů má v **Rozsah** jen **Celý strom** a **Spravovat seznamy…**; ve stromu jen ke čtení
   není ani **Spravovat seznamy…**, ani **Hotovo** a **Odebrat ze seznamu** jako úpravy.
-- **Ovládání:** **Rozsah ▾** v liště tabulky: **Celý strom**, **Seznamy osob** (ikona druhu, počet osob, ✓ u zvoleného),
+- **Ovládání:** **Rozsah ▾** v liště tabulky: **Celý strom**, **Seznamy** (ikona druhu, počet osob, ✓ u zvoleného),
   **Spravovat seznamy…**. Na počítači zůstane první řádek lišty jeden: kde je místa málo, nápis **Rozsah** se
   skryje a celý strom je jen značka. Na telefonu **⋯ → Rozsah ›**. Ze seznamu: **Otevřít v Tabulce**
   ([A11.3](A11-lists-of-people.md#A11.3)).
@@ -2882,3 +2898,84 @@ druhou obrazovku.“ s **Pokračovat** a **Zrušit**. **Pokračovat** položí o
 - **Platí od:** aplikace 3.35.0
 
 <!-- zdroj: app:d2281cb1 src/windows/window-screens.ts placeRemembered (here, other, missing, ask, denied, silent: bez API), findScreen podle label, clampToScreen, rememberScreenStep, offPrimaryScreen, currentScreenOf (jen granted) · src/windows/window-screen-ask.ts askScreenFirst (screenPermission, continue, cancel; SCREEN_ASK_MS 60 s), openWithScreenAsk (screenDeniedOne, screenOpenClick, openWindowNow; SCREEN_SAY_MS 10 s) · src/windows/window-restore.ts placeOf, showAsk, finish (screenMissing, screenNotAllowed + screenAllowHow), showBar (screenDenied místo restoreOnePerClick) · src/windows/window-menu.ts rememberDeps (rememberedNoScreen) · strings.ts win.screenPermission, continue, screenDenied, screenMissing, screenNotAllowed, screenAllowHow, screenDeniedOne, rememberedNoScreen, screenOpenClick, openWindowNow · e2e/windows-layout.spec.ts (dva podvržené monitory) · dirigent:spec/162 Omezení prohlížeče, Rozhodnutí 2. 12. (monitor) · prace/1202-app-162-monitor -->
+
+<a id="A6.9"></a>
+## A6.9 Průlet stromem, fotkami a domy
+
+Průlet ukáže na celé obrazovce osoby, fotky nebo domy jednu zastávku po druhé, na televizi nebo projektoru při rodinném
+setkání. Strom ani seznamy se jím nemění; po konci je pohled i ústřední osoba jako předtím.
+
+| Druh | Odkud |
+|---|---|
+| **Průlet stromem (TV)** | **Akce › Pro rodinu › Průlet stromem (TV)…** otevře dialog; nabídka osoby **Průlet stromem ›** **Rod** / **Předci** / **Potomci** spustí průlet rovnou s posledními volbami; seznam osob **Promítat** |
+| **Průlet po domech (TV)** | okno **Domy** **Promítat** (zobrazené domy); **Tabulka › Domy** se dvěma a více vybranými řádky: stavový řádek nebo pravé tlačítko; seznam domů **Promítat** |
+| **Promítání fotek (TV)** | okno **Materiály** **Promítat** (zobrazené soubory) nebo totéž v liště výběru (vybrané); seznam materiálů **Promítat** |
+
+- **Doporučené seznamy:** v režimu prohlížení spustí průlet seznamu i **Promítnout** v úvodu a v panelu
+  **Doporučujeme prohlédnout** ([A11.11.5](A11-lists-of-people.md#A11.11.5)).
+- **Co promítat** u osob: **Rod**, **Předci osoby**, **Potomci osoby**, **Osoby na obrazovce** nebo **Seznam**. U domů
+  a fotek zobrazené či vybrané položky, nebo **Seznam**.
+  Pod volbou stojí, kolik položek průlet má, kolik z nich je žijících, kolik se přeskočí a kolik minut bude trvat.
+- **Seznam** v průletu z nabídky **Akce** a z nabídky osoby nabízí seznamy všech druhů ve skupinách **Osoby**,
+  **Domy**, **Fotky a soubory**. Volba seznamu domů nebo fotek přepne dialog na průlet toho druhu i s jeho volbami.
+- **Osoby, které do seznamu navrhl agent,** se počítají a promítají stejně jako potvrzené.
+- **Pořadí:** rod po generacích od nejstarší; předci od osoby dozadu; potomci od osoby dolů, sourozenci podle narození;
+  osoby na obrazovce od nejstarší; seznam ve svém pořadí. Každá osoba je v průletu jednou.
+- **Posun:** **Automaticky** (výchozí), nebo **Na klik**: další kliknutím, mezerníkem, šipkou nebo ovladačem
+  prezentace.
+- **Tempo** při automatickém posunu: **Pomalé**, **Střední** (výchozí), **Rychlé**. Fotka stojí 15, 8 nebo 5 s, osoba
+  při středním tempu 5 až 12 s podle délky textu.
+- **Obsah a soukromí › Co ukazovat:** dialog nabídne jen to, co aspoň jedna položka má, a říká u kolika.
+
+  | Zastávka | Výchozí | Na zapnutí |
+  |---|---|---|
+  | osoba | **Roky a místa**, **Povolání**, **Partner a děti**, **Příběh** | **Příbuznost**, **Dům**, **Mapa narození**, **Další fotky**, **Zápis z matriky**, **Časový pás** |
+  | dům | **Kdo tu žil**, **Období** | **Kdo se tu narodil**, **Starší čísla**, **Příběh domu** |
+  | fotka | **Datum** | **Jména u tváří**, **Přiblížení na tváře**, **Stáří osob**, **Dům**, **Předěly s rokem** (jen u fotek řazených podle data) |
+
+  Jméno a portrét má osoba vždy. Z doplňků **Další fotky**, **Mapa narození**, **Dům**, **Zápis z matriky** a **Časový
+  pás** ukáže zastávka nejvýš jeden, v tomto pořadí. **Úvodní snímek** s názvem průletu je zapnutý.
+- **Příběh** jsou nejvýš dvě první věty vyprávění osoby, schváleného i neschváleného, bez označení. Čeká-li vedle
+  schváleného vyprávění nová verze, ukáže se schválené. Osoba bez vyprávění má větu sestavenou z údajů.
+- **Příběh domu** se načte z běžícího výzkumu, i když stránka domu ještě nebyla otevřená; volba se v dialogu objeví, až
+  je načtený. Průlet na příběhy nečeká a bez běžícího výzkumu jde bez nich.
+- **Co se neukáže nikdy:** citace, signatury, čísla výzkumu, hypotézy, poznámky a jména souborů. Údaj označený jako
+  vodítko nebo jen možný se vynechá. Jméno u tváře má jen rámeček, který potvrdil člověk.
+- **Žijící osoby:**
+
+  | Volba | Co se stane |
+  |---|---|
+  | **Ukázat vše** (výchozí) | žijící se ukážou jako ostatní |
+  | **Jen jméno a fotka** | zastávka žijící osoby má jen jméno a portrét |
+  | **Vynechat** | žijící nemají zastávku a jejich jména se nepíšou ani u fotek a domů; v příbězích a titulcích stojí místo celého jména „žijící osoba (vynechána)“. Samotné křestní jméno nebo příjmení v textu zůstává a fotky, na kterých žijící jsou, také |
+
+  Zápis z matriky, ve kterém může být žijící osoba, se neukáže při žádné volbě.
+- **Let nad mapou:** mezi domy se letí nad mapou. Dům bez přesné polohy se ukáže jen ve své obci, bez bodu. Bez
+  internetu jsou místo mapy obrysy zemí.
+- **Fotky, které jsou jen ve výzkumu:** když výzkum běží, ukáže se celý soubor (do 40 MB), jinak náhled. Soubor bez
+  obojího a soubor, který není obrázek, se přeskočí.
+- **Během průletu:**
+
+  | Co | Klávesa nebo pohyb |
+  |---|---|
+  | pozastavit a pokračovat | mezerník, klik myší (při **Automaticky**) |
+  | další | →, Page Down; při **Na klik** i mezerník, klik a klepnutí |
+  | předchozí | ←, Page Up; při **Na klik** i klepnutí do levé třetiny |
+  | posun na dotykové obrazovce | tažení do strany |
+  | konec | Esc, **Ukončit prezentaci** |
+
+  Tlačítka a pořadí („4 z 21“) se ukážou pohybem myši nebo dotykem a po 3 s zmizí. Displej během průletu nezhasne.
+- **Konec:** poslední snímek zůstane stát s **Znovu** a **Ukončit** a řekne, kolik fotek se nenačetlo.
+- **Hranice:**
+  - volby si pamatuje zařízení pro každý strom a druh průletu; v souboru HTML a v režimu prohlížení jen do zavření
+    stránky;
+  - průlet stromem běží v pohledu **Rodina**; z Vějíře, Časové osy a Mapy se na ni přepne a po konci vrátí;
+  - se sníženým pohybem v systému se neletí a snímky se jen vymění;
+  - fotka svazku se v průletu stromem neukazuje ([A12.4](A12-portrait-and-couple-photo.md#A12.4)).
+- **Ovládání:** aplikace: místa v první tabulce; v dialogu **Spustit** (Enter). Na telefonu je **Promítat** u seznamu
+  v ⋯, v oknech **Domy** a **Materiály** jen jako ikona.
+- **Platí od:** aplikace novější než 3.41.0. Do 3.41.0 šel **Průlet stromem (TV)** jen po osobách na obrazovce, bez
+  dialogu a bez voleb.
+
+<!-- zdroj: app:79039ce6 src/slideshow-items.ts, src/ui/slideshow-dialog.ts (listGroups všech druhů, navržené osoby se počítají), src/ui/slideshow-houses.ts readHousesAhead, src/slideshow-stop.ts houseStory · strings.ts slideshow.* -->
+<!-- zdroj: app:6b4f2dde, b62ffe69, c4d391d0, 34abb282, ab430142, 96d8af29, a5266d52, fe8ef202, da1880a3, f4226817, 8d5eb18e, 4c4d3539, 7a1e4444, 9afd6fa0, 0fc7cda0, 56a57c93 src/slideshow-items.ts (pořadí), src/slideshow-stop.ts (SLIDESHOW_DETAILS, SLIDESHOW_DEFAULT_DETAILS, storyLine, isTold, personStop extra, registerEntry), src/slideshow-tempo.ts, src/slideshow-prefs.ts (strom.slideshow.v1), src/slideshow-map.ts, src/ui/slideshow.ts slideshowKey, onSlideshowClick, src/ui/slideshow-dialog.ts, slideshow-files.ts, slideshow-houses.ts · strings.ts slideshow.* · SPEC.md 1225-app-056-* · dirigent:spec/056 -->

@@ -11,7 +11,8 @@ How names get into the tree from GEDCOM is described in [A2](A2-loading-a-family
 
 A family line is the male line from the earliest known bearer of the name. The app computes it from the tree's data
 only and stores only manual corrections, so the same tree always gives the same family lines.
-A family line is set by its founder, not by the surname. One surname can thus have several unconnected family lines,
+A family line is set by its founder, not by the surname. It is named by the most frequent surname of its members
+([A4.4](#A4.4)). One surname can thus have several unconnected family lines,
 and one family line can have several spellings of the name.
 
 Each person has one family line by birth. The app finds it through the "parent in the line":
@@ -55,7 +56,7 @@ Each person has one family line by birth. The app finds it through the "parent i
 <a id="A4.1.1"></a>
 ### A4.1.1 Editing a family line by hand
 
-The computation can be corrected in the dialog **Edit family line…** (the detail of a family line or the menu
+The computation and the name can be corrected in the dialog **Edit family line…** (the detail of a family line or the menu
 **Family line actions** at a person's **Family line** row).
 
 | Change | Element | What happens |
@@ -63,6 +64,8 @@ The computation can be corrected in the dialog **Edit family line…** (the deta
 | A different founder | **Founder → Change…** | the line above the chosen person does not pass the family line on |
 | A separate line | **Start a line from a person…** (at a person **Start a family line from this person…**) | the person and their descendants form a new family line |
 | Return | **Restore automatic** | the family line is as computed again |
+| Name | **Name of the line → Change…**, **Rename** | the family line bears a surname chosen from the line or a name of its own (at most 60 characters); people's surnames do not change |
+| Automatic name | **Restore automatic** at the name | the family line is again named by the most frequent surname ([A4.4](#A4.4)) |
 | Name form | **+ form**, **Remove the form** | changes the surname spellings of the whole tree ([A4.7](#A4.7)) |
 
 - **Limits:**
@@ -72,8 +75,13 @@ The computation can be corrected in the dialog **Edit family line…** (the deta
     parent–child link, not by the name form ("The lines are joined by a parent–child link, not by the form.").
   - A read-only tree and a followed tree can only be viewed. Only the open tree can be changed.
   - In a tree connected to the research, the research gets the correction of a family line the same way as groups of
-    spellings (sending changes see S2).
-- **Since:** app 3.19.0
+    spellings (sending changes see S2). Only a research newer than 1.46.0 carries a name of one's own; with an older one
+    it stays in the app.
+  - A name of one's own stays even when an older ancestor is added above the founder. When the line joins a larger family
+    line of another name, the name is not shown; once the lines are separated it holds again.
+- **Since:** app 3.19.0; the name of a line in an app newer than 3.41.0
+
+<!-- zdroj (název): app:a57692d4 src/lineage.ts ROD_NAME_MAX 60, applyLineNames (aspoň polovina skutečných členů, nebo stejné automatické jméno), src/ui/lineage-edit-ui.ts, strings.ts lineage.edit.name, revertName, rename, preview.named, namedAuto, surnamesStay · src/ged-exporter.ts _STROM_LINE_NAME · research:12b13551 · dirigent:spec/207 -->
 
 <!-- zdroj: app:src/lineage.ts:1036 LineageChange · :1176 applyLineageChange · :1247 previewOverride · src/ui/lineage-edit-ui.ts · src/ged-exporter.ts _STROM_LINE · strings.ts lineage.edit.*, lineage.preview.* -->
 
@@ -126,8 +134,17 @@ lines are under **Other families** (up to 4 people), large family lines have a r
 <a id="A4.4"></a>
 ## A4.4 Order and names of family lines
 
-A family line is named by the founder's surname. A family line founded by a woman bears the form of the first man in
-the line. When a family line has the same name as other family lines, it gets a distinction in brackets.
+A family line is named by the surname that most of its members bear, or by the name a person gave it
+([A4.1.1](#A4.1.1)). When a family line has the same name as other family lines, it gets a distinction in brackets.
+
+- **The most frequent surname:** real members are counted; all spellings and the male and female forms of one name count
+  together, and the most frequent male spelling is used. A woman recorded under her husband's surname is not counted. On
+  a tie the surname borne by the later generation decides, and when that does not decide either, the founder's surname.
+- **Formerly:** when the founder had another name than the line, the detail of the line shows the row **Formerly** with
+  the founder's surname. The search finds the line by it too. Another spelling or a female form of the same name is not
+  shown as **Formerly**.
+- **Example:** Matěj Vlk had a son Jan Horák, who was followed by nine Horáks. The line is named Horák, formerly
+  Vlk.
 
 | Order of distinctions | Example |
 |---|---|
@@ -150,11 +167,18 @@ the line. When a family line has the same name as other family lines, it gets a 
   lines** of the menu **Selection ▾** in the toolbar has the same order and names, with **Other families**
   ([A6.6.1](A6-views.md#A6.6.1)).
 - **Since:** app 3.19.0 (the list **Family lines** in the toolbar 3.21.0, from 3.31.0 the section **Family lines** of
-  the menu **Selection ▾**)
+  the menu **Selection ▾**). The name by the most frequent surname and the row **Formerly** in an app newer than 3.41.0;
+  up to version 3.41.0 a line is named by the founder's surname, a line founded by a woman by the form of the first man
+  in the line.
 - **From app 3.36.0:** in a protected output a family line's name takes nothing from a protected living person
   ([S11.2](S11-protecting-living-people.md#S11.2)): the place that tells it apart counts only the records the output
   shows (the book: chapters, running heads, title page, the book window's title; the family pages). A hidden founder
   gives no year and no given name.
+- **In a saved HTML and in a gift** (an app newer than 3.41.0) the name is worked out only from the surnames the output
+  shows and may differ from the app. A surname borne only by protected people is not shown as the name, not even in a
+  name of one's own.
+
+<!-- zdroj (novější než 3.41.0): app:a57692d4 src/lineage.ts autoNameOf, rodFormerSurname, withShownNames, src/ui/tree-overview.ts fact former, strings.ts treeOverview.rods.formerName · dirigent:spec/207 K1.1–K1.4 -->
 
 <!-- zdroj 3.36.0: app:36eef2f6 src/lineage.ts rodLabel (obec jen ze záznamů výstupu, skrytý zakladatel bez roku a jména), src/book.ts, src/book-model.ts, src/ui/book-ui.ts, src/person-page.ts · dirigent:spec/166 D-b -->
 <!-- zdroj: app:src/lineage.ts:393 computeLineages (řazení) · :567 summarise · :672 founderYearOf · :938 rodLabel · src/rods-overview.ts:23 rodSize · :33 sortRods · :46 AXIS_STEP · :79 rodMatches · :98 ROD_SEARCH_FROM · :114 founderPlace · src/ui/tree-overview.ts:160 RODS_SORT_KEY -->
@@ -337,7 +361,10 @@ Vlková Horáková”.
 ## A4.7 Surname spellings of the tree and suggestions from the research
 
 Different spellings of one name (Horák, Horak, Horrák) can be joined into a group. A group applies to the whole tree:
-search, merging people and family lines then take the forms as one name, also for people added later.
+search, merging people and family lines then take the forms as one name, also for people added later. The male and
+female form (Horák, Horáková) are joined by themselves ([A4.5](#A4.5)); only different spellings are joined by hand. A
+group of forms does not rename a line to another surname; that is what **Name of the line** is for
+([A4.1.1](#A4.1.1)).
 
 - **Limits:**
   - A group that overlaps with another is combined with it into one.
@@ -487,7 +514,7 @@ the moment. The switch **Search scope** is in the header of the expanded results
     of the filter panel adds “direct line only” or “in view only”, on a phone the filter sheet says “Searching the
     direct line only: Jan Horák.”;
   - a scope the picker cannot offer is not shown and the whole tree is searched: **Direct line** without a person,
-    **In view** without a view behind the dialog (another dialog, a person page, the window Lists of people or
+    **In view** without a view behind the dialog (another dialog, a person page, the window Lists or
     Materials covers it) and for a view that shows the whole tree (the timeline with the whole tree);
   - when nobody is in the narrowed scope, the result says “Nobody in the direct line. 3 matches in the whole tree.”
     (or “Nobody in view. …”) with the link **Search the whole tree**; Enter searches there;

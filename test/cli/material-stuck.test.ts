@@ -37,9 +37,11 @@ const head = (dir: string) => execFileSync("git", ["-C", dir, "rev-parse", "HEAD
 /** A research with two files of the material, the first with the user's note; P1, P2. All committed. */
 async function research(): Promise<{ w: World; a: string; b: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1890"]);
-  await w.ok(["person", "add", "Евa /Лхотакова/", "--sex", "F"]);
+  await w.ready("research", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1890"]);
+    await w.ok(["person", "add", "Евa /Лхотакова/", "--sex", "F"]);
+  });
   const tree = Tree.open(w.cwd, w.env);
   let a = "";
   let b = "";

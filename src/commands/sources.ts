@@ -44,7 +44,7 @@ import { yearsOption, yearsOverlap } from "../core/years.ts";
 import type { Tree } from "../core/tree.ts";
 import { readAgainOf, unverifiedReading, type ReadAgain } from "../core/sourceread.ts";
 import { levelWords } from "../core/archiveasks.ts";
-import { bookUrlKey, sameBooks, sameBookText } from "../core/samebook.ts";
+import { bookUrlKey, sameBooks, sameBookText, sameRepository } from "../core/samebook.ts";
 import { handReading, localDayOf, typedByHand, userReading } from "../core/readers.ts";
 import { agentClipped, joinedText, mergeOverlappingClips, researchWritesNow, type JoinedClip } from "../core/clipmerge.ts";
 import { transcriptDiffers } from "../core/transcriptguard.ts";
@@ -322,7 +322,7 @@ register(
     path: ["source", "list"],
     summary: "List sources (filter by text, kind, recordset)",
     group: "sources",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "filter", description: "text in title, locator, folio, image or transcript", mistaken: ["find", "search", "text"] }],
     options: [
       { name: "kind", type: "string", value: "<kind>", description: "only this kind" },
@@ -358,7 +358,7 @@ register(
     path: ["source", "show"],
     summary: "One source with its transcript and every fact that cites it",
     group: "sources",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "source", description: "source ID (S0001)", required: true }],
     run(ctx, { args }) {
       const tree = ctx.tree();
@@ -478,23 +478,6 @@ function locationOf(tree: Tree, s: Source): { line?: string; image?: { value: st
 
 // ── repositories ───────────────────────────────────────────────────────────
 
-/** The website's host without "www.", lowercase: https://www.FamilySearch.org/search → familysearch.org. */
-function siteOf(url: string | undefined): string | undefined {
-  if (!url) return undefined;
-  try {
-    return new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(url) ? url : `https://${url}`).hostname.toLowerCase().replace(/^www\./, "");
-  } catch {
-    return undefined;
-  }
-}
-
-/** An archive already here under this name or on this website. */
-export function sameRepository(all: Repository[], name: string, url: string | undefined): Repository | undefined {
-  const folded = foldText(name);
-  const site = siteOf(url);
-  return all.find((r) => foldText(r.name) === folded || (site !== undefined && siteOf(r.url) === site));
-}
-
 register(
   {
     path: ["repo", "add"],
@@ -544,7 +527,7 @@ register(
     path: ["repo", "list"],
     summary: "Archives and portals known in this tree",
     group: "sources",
-    tree: true,
+    tree: true, quotes: true,
     run(ctx) {
       const all = ctx.tree().list<Repository>("repository");
       return {
@@ -557,7 +540,7 @@ register(
     path: ["repo", "show"],
     summary: "One archive: terms, record sets, lessons",
     group: "sources",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "repo", description: "repository ID (R0001)", required: true }],
     run(ctx, { args }) {
       const tree = ctx.tree();
@@ -704,7 +687,7 @@ register(
     path: ["recordset", "list"],
     summary: "Books and collections known in this tree",
     group: "sources",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "filter", description: "text in title, place or call number", mistaken: ["find", "search", "text"] }],
     options: [
       { name: "place", type: "string", value: "<name>", description: "only the books of this place (diacritics optional)", readAs: ["parish"] },
@@ -754,7 +737,7 @@ register(
     path: ["recordset", "show"],
     summary: "One record set: access, calibration, what has been searched in it",
     group: "sources",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "recordset", description: "record set ID (B0001)", required: true }],
     options: [{ name: "images", type: "boolean", description: "the registered images in full: every range, those only in parts, those in several copies" }],
     run(ctx, { args, opts }) {
@@ -891,7 +874,7 @@ register(
     path: ["place", "list"],
     summary: "Places known in this tree — or, with --off-map, the places of facts not on the Strom app's map yet",
     group: "sources",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "filter", description: "part of a name, any of the place's names (finds a place: there is no strom place find)", mistaken: ["match", "name", "search", "find", "query", "filter"] }],
     options: [{ name: "off-map", type: "boolean", description: "places of facts without coordinates (no place record yet, or one without them), the most facts first" }],
     examples: ["strom place list", 'strom place list "Týnec"', "strom place list --off-map"],
@@ -917,7 +900,7 @@ register(
     path: ["place", "show"],
     summary: "One place: names, the forms the facts write, jurisdictions over time, where its records are",
     group: "sources",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "place", description: "place ID (L0001) or name", required: true }],
     run(ctx, { args }) {
       const tree = ctx.tree();

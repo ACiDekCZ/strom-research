@@ -32,7 +32,7 @@ automatyczna to zapisana reguła: jej osoby liczą się zawsze na nowo.
   można.
 - Od aplikacji 3.32.0 lista stała i automatyczna może stać na własnej regule z warunków ([A11.2.4](#A11.2.4)),
   a listę stałą z regułą można znów zrobić automatyczną (**Utrzymuj według reguły**, [A11.2.2](#A11.2.2)).
-- **Obsługa:** **Akcje → Listy osób…** ([A11.3](#A11.3)).
+- **Obsługa:** **Akcje → Listy…** ([A11.3](#A11.3)).
 - **Obowiązuje od:** aplikacja 3.30.0; 3.32.0: własna reguła, **Utrzymuj według reguły**
 
 <!-- zdroj: app:src/person-lists.ts listKind (dynamic → auto, checklist → work), listPersonIds (bez zástupných osob) · src/person-lists-data.ts foldListName, isListNameTaken, suggestListName · src/data.ts:2130 listsReadOnly (isReadOnly || isTreeLocked; isTreeLocked: sledovaný strom liveTreeId, isNewerData, isLocked) · src/ui/person-list-add.ts personListMenuRows (zamčená osoba ano, app:60265541) · strings.ts lists.kind.*, badge.*, rule.key, rule.origin, autoInfo, save.dup, readOnly · ZADANI_DEV §1, §16c, Q1 -->
@@ -68,7 +68,7 @@ Reguła mówi, które osoby należą do listy. Lista stała używa jej raz przy 
   jako reguła tej opcji. **Edytuj regułę…** listy z własną regułą otwiera od razu składanie.
 - Od aplikacji 3.32.0 **Przodkowie osoby** i **Potomkowie osoby** mają odnośnik **Więcej możliwości: rodzina
   osoby…**: własna reguła z jednym warunkiem **Rodzina osoby** ([A11.2.6](#A11.2.6)).
-- **Obsługa:** **Listy osób → Nowa lista…** → **Według**, **Aktualizuj automatycznie**, **Utwórz**; przy liście
+- **Obsługa:** **Listy → Nowa lista…** → **Według**, **Aktualizuj automatycznie**, **Utwórz**; przy liście
   **Edytuj regułę…**. Potem otwiera się zarządzanie z nową listą i powiadomienie „Lista „{nazwa}” zapisana.” Od
   aplikacji 3.32.0 po prawej w wierszu **Według** jest też **Zacznij od szablonu ▾** ([A11.2.10](#A11.2.10)).
 - **Obowiązuje od:** aplikacja 3.30.0; 3.32.0: **Własna reguła**, **Więcej możliwości: rodzina osoby…**
@@ -191,7 +191,7 @@ i z Tabeli**, w kolejności tabeli.
 | **Wiek w chwili śmierci** | wiek w chwili śmierci jak kolumna Tabeli | do 5 lat; 0–130 |
 | **Żyjący / zmarły** | osoby żyjące albo zmarłe jak chip Tabeli | żyjący |
 | **Miejsce i okolica** | urodzenie, śmierć, ślub albo zamieszkanie w miejscu i jego okolicy ([A11.2.7](#A11.2.7)) | wszystkie cztery wydarzenia, **tylko miejsce** |
-| **Mieszkał(a) w domu** | urodzenie, ślub, spis, zamieszkanie lub zgon w jednym domu drzewa ([S10](S10-houses.md)) | dom się wybiera; **w latach** opcjonalnie |
+| **Mieszkał(a) w domu** | urodzenie, ślub, spis, zamieszkanie lub zgon w jednym domu drzewa ([S10](S10-houses.md)); w aplikacji nowszej niż 3.41.0 także w dowolnym domu z listy domów ([A11.13](#A11.13)) | wybiera się dom lub listę domów; **w latach** opcjonalnie |
 | **Ma dom** | to samo w dowolnym domu drzewa | bez ustawień |
 | **Mieszkał(a) w domu z historią** | to samo w domu powyżej progu (2 pokolenia lub 30 lat) | **w latach** opcjonalnie |
 | **Wszedł(a) do domu przez ślub** | kto przyszedł do domu przez ślub | **dowolny dom** albo jeden dom; **w latach** opcjonalnie |
@@ -329,6 +329,7 @@ teraz.
 
 - Lista, przez którą reguła prowadziłaby z powrotem do edytowanej listy (także przez kolejne listy), jest w wyborze
   niedostępna, z drogą pętli: „utworzyłoby pętlę: {A → B → A}”. Reguły z pętlą nie da się zapisać.
+  Pętla jest rozpoznawana także przez listy domów i materiałów ([A11.13](#A11.13)).
 - Od 9 list wybór ma pole **Szukaj**.
 - Usunięcie listy, której używa inna lista, najpierw pyta ([A11.3](#A11.3)); warunek pokaże się potem jako „brak”
   ([A11.2.11](#A11.2.11)).
@@ -420,7 +421,7 @@ zostaje, a odwołanie pokazuje się jako „brak”.
 <a id="A11.3"></a>
 ## A11.3 Zarządzanie listami: Listy osób
 
-Wszystkie listy drzewa są w jednym miejscu, w oknie **Listy osób**: po lewej przegląd, po prawej wybrana lista.
+Wszystkie listy drzewa są w jednym miejscu, w oknie **Listy**: po lewej przegląd, po prawej wybrana lista.
 
 - **Przegląd:** każda lista z ikoną rodzaju, nazwą, liczbą osób i wierszem pod nazwą (**stała · zmieniono …**,
   **automatyczna ·** reguła, **robocza · zostało a z b**). Sortowanie **Według nazwy** lub **Według zmiany**. Od 9
@@ -459,15 +460,19 @@ Wszystkie listy drzewa są w jednym miejscu, w oknie **Listy osób**: po lewej p
   - każda zmiana listy to jeden krok **Cofnij**; utworzenie (także duplikat), zmiana nazwy, zamrożenie i usunięcie
     mają wpis w historii zmian;
   - w innym oknie aplikacji ([A6.8](A6-views.md#A6.8)) zmiana listy zapisuje się przez okno główne.
-- **Obsługa:** **Akcje → Listy osób…**; na telefonie **Więcej → Listy osób**; w Tabeli **Zakres ▾ → Zarządzaj
+- **Obsługa:** **Akcje → Listy…**; na telefonie **Więcej → Listy**; w Tabeli **Zakres ▾ → Zarządzaj
   listami…**. Klawisze w przeglądzie: ↑ ↓ wybór, Enter zmiana nazwy, Delete usunięcie, Esc zamyka okno. Na telefonie
   przegląd i lista zmieniają się na całym ekranie (‹ **Wróć do list**), **⋯** to panel od dołu.
 - **Od aplikacji 3.39.0:** szczegóły mają sekcję **Wyróżniaj** ([A11.11](#A11.11)); lista ze zleceniem dla agenta ma
   pod nazwą blok **Zlecenie**, a w **⋯** **Zleć agentowi…** lub **Edytuj zlecenie…** ([A11.12](#A11.12)).
+- **Aplikacja nowsza niż 3.41.0:** okno i wiersz menu nazywają się **Listy** (do 3.41.0 Listy osób), a okno trzyma
+  także listy domów i materiałów. Przełącznik **Wszystko** / **Osoby** / **Domy** / **Materiały** pokazuje się, gdy drzewo ma
+  listę innego rodzaju ([A11.13](#A11.13)).
 - **Obowiązuje od:** aplikacja 3.30.0; 3.32.0: reguła słowami, pochodzenie listy, **Dodaj warunek…**, pytanie przed
   usunięciem listy, której używa inna lista
 
-<!-- zdroj: app:src/ui/person-lists-ui.ts (OVERLAY_ID person-lists-modal, SEARCH_FROM 9, LIST_DETAIL_ROWS 200, NARROW_QUERY, přejmenování klik/✎/F2, klávesy ↑↓ Enter Delete) · src/ui/person-list-hooks.ts listMenu (freezeAndChecklistRows, exportRows) · src/data.ts duplicatePersonList (structuredClone, suggestPersonListName), deletePersonList (Vrátit), storePersonList audit (personList.save, :2224 přejmenování, :2254 personList.delete, :2330 zmrazení) · index.html #actions-lists-row · src/ui/bottom-sheet.ts řádek Seznamy osob v listu Více · strings.ts menu.lists, lists.title, search, byName, byChange, changed, left, people, remove, addPerson, openTable, menu.*, large, back, toast.deleted, undo.*, audit.* · app:4acf7a09, 3dc8e709 · ZADANI_DEV §2, §16 (okna 079: WindowEditSink) · 3.31.0 Na mapě: src/ui/person-lists-ui.ts (tlačítko pl-onmap v detailu, ⋯ řádek map za open), src/ui/person-list-hooks.ts showOnMap, src/windows/window-show-on-map.ts, strings.ts lists.onMap, onMapTitle, table.onMapNoMain (app:2a578474, 39020cf1, ZADANI_DEV_vyber-osob §6) · 3.32.0: src/ui/person-lists-ui.ts (pl-rule-t s title, pl-rule-whole: edit-rule nebo whole-rule ve stromu jen ke čtení, listOriginText, add-condition, deletePersonList s listUsedBy: 3 jména a more, showConfirm danger s note), src/person-list-rules.ts customLabel (·, a zároveň / nebo, kromě na konci), src/person-lists.ts listRuleLabel, src/ui/person-list-hooks.ts freezeAndChecklistRows · strings.ts lists.wholeRule, origin.*, addCondition, deleteTitle, deletePeople, deleteUsedBy, deleteUsedNote · app:c76a8954, 5959ed63 · spec 136 K1.4, K1.7 -->
+<!-- zdroj: app:79039ce6 strings.ts manage, selection.secLists -->
+<!-- zdroj: app:src/ui/person-lists-ui.ts (OVERLAY_ID person-lists-modal, SEARCH_FROM 9, LIST_DETAIL_ROWS 200, NARROW_QUERY, přejmenování klik/✎/F2, klávesy ↑↓ Enter Delete) · src/ui/person-list-hooks.ts listMenu (freezeAndChecklistRows, exportRows) · src/data.ts duplicatePersonList (structuredClone, suggestPersonListName), deletePersonList (Vrátit), storePersonList audit (personList.save, :2224 přejmenování, :2254 personList.delete, :2330 zmrazení) · index.html #actions-lists-row · src/ui/bottom-sheet.ts řádek Seznamy osob v listu Více · strings.ts menu.lists, lists.title, search, byName, byChange, changed, left, people, remove, addPerson, openTable, menu.*, large, back, toast.deleted, undo.*, audit.* · app:4acf7a09, 3dc8e709 · ZADANI_DEV §2, §16 (okna 079: WindowEditSink) · 3.31.0 Na mapě: src/ui/person-lists-ui.ts (tlačítko pl-onmap v detailu, ⋯ řádek map za open), src/ui/person-list-hooks.ts showOnMap, src/windows/window-show-on-map.ts, strings.ts lists.onMap, onMapTitle, table.onMapNoMain (app:2a578474, 39020cf1, ZADANI_DEV_vyber-osob §6) · 3.32.0: src/ui/person-lists-ui.ts (pl-rule-t s title, pl-rule-whole: edit-rule nebo whole-rule ve stromu jen ke čtení, listOriginText, add-condition, deletePersonList s listUsedBy: 3 jména a more, showConfirm danger s note), src/person-list-rules.ts customLabel (·, a zároveň / nebo, kromě na konci), src/person-lists.ts listRuleLabel, src/ui/person-list-hooks.ts freezeAndChecklistRows · strings.ts lists.wholeRule, origin.*, addCondition, deleteTitle, deletePeople, deleteUsedBy, deleteUsedNote · app:c76a8954, 5959ed63 · spec 136 K1.4, K1.7 · app:e70b5542 -->
 
 <a id="A11.3.1"></a>
 ### A11.3.1 Podsumowanie listy
@@ -665,6 +670,7 @@ ma krok **Cofnij**.
   otwiera tylko do odczytu.
 - **Od aplikacji 3.39.0 (wersja danych 32)** lista niesie też wyróżnienie i notatki o osobach ([A11.11](#A11.11))
   oraz zlecenie i propozycje agenta ([A11.12](#A11.12)). Starsza aplikacja otworzy takie drzewo tylko do odczytu.
+- **Aplikacja nowsza niż 3.41.0 (wersja danych 34)** ma w drzewie także listy domów i materiałów ([A11.13](#A11.13)).
 - **Obowiązuje od:** aplikacja 3.30.0; 3.32.0: własna reguła, pochodzenie listy i czas zmiany osoby w danych (wersja
   danych 26); 3.39.0: wyróżnienia i lista od agenta (wersja danych 32)
 
@@ -688,7 +694,7 @@ wyróżnia. Wyróżnienia robocze i wyróżnienia dla obdarowanych to to samo; r
   jeden krok **Cofnij**.
 - **Granice:** w drzewie tylko do odczytu ([A11.1](#A11.1)) szczegóły mają zamiast przełącznika podsumowanie
   **Wyróżnia**, a notatki tylko jako tekst.
-- **Obsługa:** **Listy osób** → szczegóły listy → przełącznik **Wyróżniaj**; z menu osoby **Wyróżnij…**
+- **Obsługa:** **Listy** → szczegóły listy → przełącznik **Wyróżniaj**; z menu osoby **Wyróżnij…**
   ([A11.11.2](#A11.11.2)).
 - **Obowiązuje od:** aplikacja 3.39.0
 
@@ -723,14 +729,14 @@ Wyróżnienie ma symbol, notatkę listy, przy liście stałej notatkę o każdej
 <a id="A11.11.2"></a>
 ### A11.11.2 Wyróżnij… z menu osoby
 
-**Wyróżnij…** w menu osoby dodaje osobę do listy z wyróżnieniem, z notatką o osobie, bez drogi przez Listy osób.
+**Wyróżnij…** w menu osoby dodaje osobę do listy z wyróżnieniem, z notatką o osobie, bez drogi przez okno Listy.
 
 - Okno **Wyróżnij osobę** proponuje listy stałe z włączonym wyróżnieniem (symbol, nazwa, liczba osób oraz **dla
   obdarowanych** lub **robocza**; przy liście, na której osoba już jest, „już na liście”). Pod nimi **Notatka
   o osobie (opcjonalna)**.
 - **+ Nowe wyróżnienie…:** symbol, **Nazwa listy** (wypełniona według symbolu), **Gdzie** (**Karta w drzewie**,
   **Tabela**, **Dla obdarowanych**) i notatka o osobie; **Utwórz i wyróżnij** zakłada listę stałą z wyróżnieniem.
-  Notatkę listy i inne opcje można uzupełnić w Listach osób.
+  Notatkę listy i inne opcje można uzupełnić w oknie Listy.
 - Osoba, która już jest na liście: pole z jej obecną notatką, **Zapisz** oraz **Usuń z wyróżnienia** (usuwa osobę
   z listy).
 - Każda czynność to jeden krok **Cofnij** z komunikatem („{osoba}: wyróżnienie na liście {lista}”).
@@ -811,7 +817,17 @@ tylko listy **Dla obdarowanych**, tylko do odczytu; listy robocze nie są widocz
     oprowadzanie pamięta, gdzie się skończyło ([A11.11.6](#A11.11.6));
   - plik w trybie przeglądania zaczyna się wprowadzeniem z polecanymi listami ([A9.9.4](A9-using-the-app.md#A9.9.4));
     ⭐ **Polecamy** po zamknięciu wprowadzenia na chwilę się wyróżni.
+- **Aplikacja nowsza niż 3.41.0:** polecane są także listy domów i materiałów **Dla obdarowanych**
+  ([A11.13](#A11.13)), we wprowadzeniu i w panelu; liczba przy **Polecamy** je obejmuje. Przycisk jest także bez listy
+  osób. W zapisanym HTML są nadal tylko listy osób.
+  - **Pokaz slajdów** przy każdej liście uruchamia jej pokaz od razu, z ostatnim wyborem i bez okna wyboru
+    ([A6.9](A6-views.md#A6.9)). Wprowadzenie lub panel zostaje pod nim otwarte, a po zakończeniu fokus wraca na
+    przycisk;
+  - **Otwórz ›** przy liście domów otwiera okno **Domy** tylko z domami listy, przy liście materiałów okno
+    **Materiały**;
+  - oprowadzanie mają nadal tylko listy osób.
 
+<!-- zdroj Promítnout: app:a870f20d, 963e9154 src/ui/person-list-alert-ui.ts recommended, recommendActs, recommendStartHtml, playRecommended, openRecommendedItems, src/ui/browse-start-ui.ts · strings.ts lists.alert.recommendPlay, recommendOpen · dirigent:spec/203 K3.1–K3.3 -->
 <!-- zdroj: app:da1e3412 src/ui/person-list-alert-ui.ts (recommend: jen isBrowse, tourSteps: seznamy v pořadí alertLists, osoba jednou s notes všech, listNote u první), src/person-list-alerts.ts alertIndex mode browse (jen gift) · app:3b635a9e src/gift-alerts.ts (V3 relations při tvorbě), startAlertTour (konec vrátí obdarovaného), D3 vztah ne ve vlastním stromu · strings.ts lists.alert.recommend, recommendAria, recommendTitle, recommendRow, recommendLead, tourStart, tourEnd, tourPrev, tourNext, tourClose, tourAlso, tourPos · ZADANI_DEV_seznam-upozornit.md §11, §14 · dirigent:prace/1217-app-189-u4 (pořadí prohlídky = pořadí panelu: pro obdarované, pak podle názvu) -->
 
 <!-- zdroj 3.40.0: app:dfa25986 src/person-list-alerts.ts (pořadí podle režimu: prohlížení pořadí dat, úpravy podle názvu), src/ui/person-list-alert-ui.ts (řádek seznamu s vlastní prohlídkou, tourAll) · strings.ts lists.alert.recommendLead, tourAll · app:06caefdd src/ui/rec-light.ts (⭐ po zavření úvodu) · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ -->
@@ -823,10 +839,12 @@ Oprowadzanie po polecanych osobach ([A11.11.5](#A11.11.5)) idzie po jednej liśc
 się skończyło.
 
 - **Zakres:** panel **Polecamy obejrzeć** z kilkoma listami ma przy każdej liście **Oprowadzanie ▶** (oprowadzanie
-  tylko po tej liście) i główny przycisk **Oprowadzanie po wszystkich · n ▶**; z jedną listą **Oprowadzanie po
-  N osobach ▶**. Karta oprowadzania wymienia swoją listę przyciskiem z ▾ (**Lista oprowadzania**): wybiera
-  **Wszystkie listy · n** albo jedną listę (menu, na telefonie arkusz). Pod nim „1 z n” i pasek z częścią za każdą
-  listę wybranego zakresu.
+  tylko po tej liście) i główny przycisk **Oprowadzanie po wszystkich · n ▶**; z jedną listą
+  **Oprowadzanie po N osobach ▶**. Karta oprowadzania wymienia swoją listę przyciskiem z ▾ (**Lista oprowadzania**):
+  wybiera **Wszystkie listy · n** albo jedną listę (menu, na telefonie arkusz). Pod nim „1 z n” i pasek z częścią za
+  każdą listę wybranego zakresu. Gdy wśród polecanych są też listy domów lub materiałów (aplikacja nowsza niż 3.41.0),
+  główny przycisk zamiast **Oprowadzanie po wszystkich · n ▶** ma tekst **Oprowadzanie po N osobach ▶**: oprowadzanie
+  obejmuje tylko osoby.
 - **Karta:** imię i nazwisko, lata, pokrewieństwo (w Prezencie), notatka listy i osoby; notatka dłuższa niż 4 wiersze
   (na telefonie 2) jest zwinięta z **Cała notatka** / **Krócej**. **Otwórz osobę** i **Opowieść** (gdy osoba ją ma)
   otwierają okno nad kartą; karta się chowa i po zamknięciu okna wraca na tym samym kroku. **Mniejsza karta** zwija
@@ -845,6 +863,7 @@ się skończyło.
 - **Odnośnik do oprowadzania:** adres aplikacji z `#tour=<lista>` lub `#tour=all` uruchamia oprowadzanie, gdy tylko
   drzewo jest narysowane, bez wprowadzenia, i usuwa go z adresu; nieznana lista otwiera aplikację jak bez niego. Takie
   odnośniki ma list przewodni Prezentu ([A7.9.4](A7-book-pages-and-export.md#A7.9.4)).
+- **Odnośnik do pokazu** (aplikacja nowsza niż 3.41.0): `#play=<lista>` tak samo uruchamia pokaz polecanej listy.
 - **Telefon i tablet:** karta stoi nad dolnym paskiem, na telefonie najwyżej 40 % wysokości z paskiem w jednym wierszu
   (**Koniec** · ‹ · **Następna ›**) i ⭐ z liczbą na górnym pasku; na telefonie trzymanym poziomo karta jest panelem
   po prawej.
@@ -869,7 +888,7 @@ edytować ręcznie.
 - **Granice:** wymaga Strom Research 1.44.0 lub nowszego z agentem (nie Archiwum Strom ani badania, które czeka na
   agenta), komputera z badaniem i drzewa, które można zmieniać. Przy starszym badaniu czynność nie jest proponowana.
   Gdy badanie nie działa, jest proponowana na szaro: „Listę od agenta można zlecić, gdy badanie działa.”
-- **Obsługa:** **Listy osób** → **Nowa lista…** → **Zlecenie dla agenta**; ⋯ listy stałej → **Zleć agentowi…**
+- **Obsługa:** **Listy** → **Nowa lista…** → **Zlecenie dla agenta**; ⋯ listy stałej → **Zleć agentowi…**
   (lista ze zleceniem: **Edytuj zlecenie…**); terminal `strom list`.
 - **Obowiązuje od:** aplikacja 3.39.0, badanie 1.44.0
 
@@ -898,7 +917,7 @@ Zlecenie pisze się w oknie **Nowa lista…** na kafelku **Zlecenie dla agenta**
   („Badanie jest zajęte – kolejna próba za {s} s.”, **Nie próbuj ponownie**).
 - **Granice:** zadanie zleca tylko komputer z badaniem; na urządzeniu ([S5](S5-phone.md)) zlecenie można tylko
   edytować („Uzupełnianie działa na komputerze z badaniem.”). Agent uzupełnia tylko listę stałą.
-- **Obsługa:** **Listy osób** → **Nowa lista…** → **Zlecenie dla agenta** → **Utwórz listę**; ⋯ listy → **Zleć
+- **Obsługa:** **Listy** → **Nowa lista…** → **Zlecenie dla agenta** → **Utwórz listę**; ⋯ listy → **Zleć
   agentowi…** / **Edytuj zlecenie…** (**Tylko zapisz**, **Zapisz i uzupełnij**); terminal `strom list task`.
 - **Obowiązuje od:** aplikacja 3.39.0, badanie 1.44.0
 
@@ -973,3 +992,77 @@ Badanie zna listy aplikacji, a agent pracuje z nimi poleceniami `strom list`.
 - **Obowiązuje od:** badanie 1.44.0
 
 <!-- zdroj: research:f895fdf4, 5dd025bc, e8e4f34e src/commands (strom list ls|show|create|add|remove|note|task), `strom help list` a `strom help list <příkaz>` · dirigent:prace/1217-vyzkum-190-u1 Výsledek (model hrozby: list.by-person, list.removed, list.auto, list.session, list.agent, list.large; poznámka ≤ 300, název ≤ 120, zadání ≤ 2000, osoba jen existující P…, prameny S… ≤ 5) · prace/1217-vyzkum-190-u1-opravy (list task a create --request odmítne každého agenta, isAgent) · research:CHANGELOG.cs.md 1.44.0 -->
+
+<a id="A11.13"></a>
+## A11.13 Listy domów i materiałów
+
+Oprócz osób na listę można dać także domy ([S10](S10-houses.md)) albo pliki z okna **Materiały**
+([A3.5.1](A3-evidence-in-the-app.md#A3.5.1)). Lista ma zawsze tylko jeden rodzaj pozycji. Jest
+**stała** albo **automatyczna**: automatyczna aktualizuje się sama według reguły. Odhaczania ani zlecenia dla agenta
+nie ma.
+
+- **Tworzenie:** **Nowa lista…** w oknie **Listy** ma wiersz **Rodzaj**. Albo **Do listy…** przy domu lub pliku:
+  kliknięcie listy dodaje pozycję, przy jednej pozycji drugie kliknięcie ją usuwa; przy kilku dodawane są te, których
+  na liście brakuje.
+- **Regułę** składa się tak jak własną regułę listy osób: grupy **Wszystkie** / **Którykolwiek** i „oprócz”
+  ([A11.2.4](#A11.2.4)). Zacząć można też od gotowego wyboru (**Domy rodu**, **Domy osób z listy**, **Z obrazem**;
+  **Materiały rodu**, **Materiały osób z listy**). Warunki:
+
+  | Lista | Warunki |
+  |---|---|
+  | domy | osoby przy domu (rodu, linii badania, listy osób albo jedna osoba; opcjonalnie co najmniej N osób i okres) · **Ktoś wszedł do niego przez ślub** · **Ma informację** (obraz, położenie, opowieść, historia z badania, własna nazwa; ma albo nie ma) · **Dom z historią** · **Liczba** osób lub pokoleń · **Miejscowość lub okolica** · **Udokumentowany w okresie** · **Konkretny dom** · **Inna lista domów** · **Tekst w nazwie** |
+  | materiały | osoby przy materiale (rodu, linii badania, listy osób albo jedna osoba) · **Bez osoby** · **Należy do domu** (dowolny dom, jeden dom albo lista domów) · **Rodzaj** · **Partia** · **Data w okresie** (cała rozpiętość daty mieści się w okresie; bez daty nie należy) · **Dodano w okresie** · **Konkretny plik** · **Inna lista materiałów** · **Tekst w nazwie lub opisie** (tytuł, nazwa pliku, folder, notatki) |
+
+- **Aktualizuj automatycznie** czyni listę automatyczną; wyłączone (domyślnie) wybiera pozycje raz, a **Uzupełnij według
+  reguły** później je uzupełnia. Pozycja, która zaczyna lub przestaje spełniać regułę, na liście automatycznej sama się
+  pojawia albo znika. Ukrytego pliku nigdy na niej nie ma.
+- **Listy automatycznej nie wypełnia się ręcznie.** Jedną pozycję więcej dodaje warunek **Konkretny dom** / **Konkretny
+  plik** z „lub”, a wyłącza ją „oprócz”. ⋯ → **Zamroź** robi z niej listę stałą z obecną zawartością; **Utrzymuj według
+  reguły** przywraca automatyczną.
+- **Odwołanie do innej listy:** domy i materiały mogą odwoływać się do listy osób, materiały także do listy domów,
+  a osoby do listy domów (**Mieszkał(a) w domu**, [A11.2.5](#A11.2.5)). Reguły, która prowadziłaby do pętli, nie da się
+  zapisać, także gdy pętla biegnie przez listy różnych rodzajów.
+- **Co wie badanie:** opowieść i historię domu oraz materiały badania zna tylko badanie. Położenie, obraz i nazwę domu
+  reguła bierze z drzewa i z badania. Dopóki aplikacja nie wczyta potrzebnej informacji z badania albo badanie nie
+  jest połączone, lista pokazuje ostatnio zapisaną zawartość, zamiast liczby może być „–”, a zamrozić jej nie można. W
+  drzewie bez badania obowiązują położenie, obraz i nazwa z drzewa.
+- **Miejscowość lub okolica** z okolicą w km mierzy od punktu, w którym mapa rysuje dom: punkt od człowieka, w
+  przeciwnym razie z badania, a dopiero bez punktu miejscowość. Dom z punktem poza promieniem do listy nie należy,
+  nawet gdy jego miejscowość leży w promieniu.
+- **Zapisz filtr jako listę…** w oknach **Materiały** i **Domy** robi z ustawionego filtra regułę; **Aktualizuj
+  automatycznie** jest tu z góry włączone. Działa to tylko przy filtrze, który reguła wyraża dokładnie: w przeciwnym
+  razie wybór jest niedostępny i mówi, która część filtra przeszkadza (w oknie **Domy** np. wyszukiwanie albo domy
+  przodków).
+- **Sortowanie:** domy **Ręcznie**, **Według miejscowości i numeru**, **Alfabetycznie**; materiały **Ręcznie**,
+  **Według daty**, **Alfabetycznie**. Pierwsze ręczne przesunięcie przełącza sortowanie na ręczne.
+- **Notatka** do pozycji ma najwyżej 300 znaków.
+- **Lista domów może wyróżniać:** domy z listy dostają symbol i notatkę na stronie domu, w oknie **Domy** i w Tabeli.
+  Kliknięcie symbolu otwiera notatkę, a ‹ › przechodzi do następnego domu listy.
+- **Lista materiałów** nigdzie nie daje plikom znacznika; jej symbol i notatka są tylko dla Prezentu i trybu
+  przeglądania.
+- **Dla obdarowanych (prezent i tryb przeglądania)** w sekcji **Wyróżniaj** ma lista domów i materiałów, domyślnie
+  wyłączone. Taka lista jest w Prezencie zaznaczona ([A7.9.3](A7-book-pages-and-export.md#A7.9.3)), a wśród polecanych
+  można ją otworzyć i wyświetlić jako pokaz ([A11.11.5](#A11.11.5)).
+- **Pozycja, której w drzewie już nie ma,** zostaje na liście ze słowami „Nie ma już w drzewie” i **Usuń**. Usuniętego
+  pliku nigdy nie zastępuje inny plik o tej samej nazwie.
+- **Usunięcie listy** nie usuwa domów ani plików.
+- **Granice:**
+  - najwyżej 1500 pozycji i 256 KiB na listę stałą; automatycznej, która daje więcej, nie można zamrozić;
+  - listy niesie pełna kopia zapasowa JSON i pełny GEDCOM; zapisana strona HTML nigdy. Prezent niesie tylko wybrane
+    listy z wyróżnieniem, jako stałe i tylko z tym, co w nim jest ([A7.9.3](A7-book-pages-and-export.md#A7.9.3)).
+    Lista osób, której reguła prowadzi do listy domów, trafia do HTML i do Prezentu jako stała, z osobami, które ma w
+    tej chwili;
+  - drzewo z taką listą (wersja danych 34) starsza aplikacja otwiera tylko do odczytu;
+  - badanie listy przechowuje i oddaje bez zmian ([S2.2.4](S2-edits-from-the-app.md#S2.2.4)). `strom list ls` i
+    `strom list show` je pokazują, automatyczną z zawartością z ostatniego wysłania z aplikacji; osoby ani zadania badanie do nich nie dodaje. Zmienia się je tylko w aplikacji.
+- **Pokaz slajdów** w szczegółach listy osób, domów lub materiałów (na telefonie w ⋯) otwiera pokaz w kolejności listy
+  ([A6.9](A6-views.md#A6.9)).
+- **Obsługa:** **Akcje → Listy…**. **Do listy…**: ⋯ domu w oknie **Domy**, kafelek galerii i ⋯ strony domu,
+  **Tabela › Domy** (także kilka zaznaczonych); w oknie **Materiały** pasek zaznaczenia, ⋯ pliku i przeglądarka
+  plików. Lista materiałów: **Otwórz w Materiałach** albo filtr **Lista**. **Zapisz filtr jako listę…**: okno
+  **Materiały** → **Lista ▾** (na telefonie **Filtry** → **Lista**), okno **Domy** → **⋯**.
+- **Obowiązuje od:** aplikacja nowsza niż 3.41.0; przechowywanie w badaniu nowszym niż 1.46.0
+
+<!-- zdroj: app:f4c77953 src/ui/person-list-alert-detail.ts itemAlertSectionHtml (giftHint) · app:3a47985b src/item-list-rules.ts askedOfResearch, NO_HOUSE_RESEARCH, hiddenOut (hNear: bod mapy, jinak obec), src/map-houses.ts mapHouseLocation · strings.ts lists.rules.unknownHint · dirigent:spec/203, spec/202 -->
+<!-- zdroj: app:eb3a44b6 src/item-list-rules.ts, src/item-list-rules-media.ts, src/item-list-filter-rule.ts, src/lists-out.ts withListsPinned · strings.ts lists.items, lists.rules.h, lists.rules.m · research:f9a18dee src/core/apprecords.ts autoOf · dirigent:spec/202 -->
+<!-- zdroj: app:1b6a738a, 1dac9cec, 68ed44bf, 7f5ab520, e70b5542, 3f6bd287, 34b9a3ca, 357a91da src/item-lists.ts (ITEM_SORTS, MAX_LIST_ITEMS 1500, MAX_LIST_BYTES 256 KiB), src/list-kinds.ts, src/version.ts v34 · strings.ts lists.items · research:9fb92de1 (lists.kinds) · dirigent:spec/191 -->

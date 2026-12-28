@@ -14,6 +14,7 @@ import type { Family, Person, TreeConfig } from "./model.ts";
 import { houseMarkers } from "./streets.ts";
 import { foldText } from "./text.ts";
 import type { Tree } from "./tree.ts";
+import { idOrder } from "./idorder.ts";
 
 /** The strom that sets them right. */
 export const HOUSE_NUMBERS_SINCE = "1.38.0";
@@ -188,7 +189,7 @@ export function applyHouseNumbers(tree: Tree, items: HouseNumberFix[], version: 
   tree.putMany(
     records,
     [{ rel: HOUSE_NUMBERS_FILE, content: fileContent(file) }],
-    { op: "housenumber.fix", targets: records.map((r) => r.id).sort(), summary: `house numbers of facts set right: ${done.length} in ${records.length} records (fix house-numbers)` },
+    { op: "housenumber.fix", targets: records.map((r) => r.id).sort(idOrder), summary: `house numbers of facts set right: ${done.length} in ${records.length} records (fix house-numbers)` },
     config,
   );
   return { changed: done.length, records: records.length, left };
@@ -210,7 +211,7 @@ export function undoHouseNumbers(tree: Tree, config?: (c: TreeConfig) => void): 
   tree.putMany(
     records,
     [{ rel: HOUSE_NUMBERS_FILE, content: fileContent({ v: 1, runs: [] }) }],
-    { op: "housenumber.unfix", targets: records.map((r) => r.id).sort(), summary: `house numbers of facts put back as they were: ${done.length} in ${records.length} records${left ? `, ${left} changed since left` : ""} (fix house-numbers undone)` },
+    { op: "housenumber.unfix", targets: records.map((r) => r.id).sort(idOrder), summary: `house numbers of facts put back as they were: ${done.length} in ${records.length} records${left ? `, ${left} changed since left` : ""} (fix house-numbers undone)` },
     config,
   );
   return { restored: done.length, records: records.length, left };

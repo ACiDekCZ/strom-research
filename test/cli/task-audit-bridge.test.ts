@@ -29,20 +29,22 @@ const TEXT = "Snímky 57–58 z knihy Lhota 3, N 1784–1820 a snímek 14 z knih
  */
 async function world(): Promise<{ w: World; shared: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "Předci Vojtěcha", "--new-person", "Vojtěch /Lhoták/", "--sex", "M", "--born", "1790"]);
-  await w.ok(["recordset", "add", "Podhradí 1, N 1700–1750", "--access", "online-free", "--url", "https://archive.example.org/podhradi/1"]);
-  await w.ok(["recordset", "add", "Podhradí 2, O 1750–1800", "--access", "online-free", "--url", "https://archive.example.org/podhradi/2"]);
-  await w.ok(["recordset", "add", LHOTA, "--access", "online-free", "--url", "https://archive.example.org/lhota/3"]);
-  const add = (what: string) => w.ok(["task", "add", what, "--level", "link", "--where", "B0003", "--why", "rodiče Vojtěcha", "--done-when", "zápis nalezen", "--about", "P1", "--anyway"]);
-  await add("Křest Vojtěcha Lhotáka (~1790)"); // T0001
-  await add("Sňatek rodičů Vojtěcha"); // T0002
-  await add("Opis křtu z matričního úřadu"); // T0003
-  await add("Úmrtí Vojtěcha"); // T0004, open
-  waitAs(w, "T0001", { waitingOn: TEXT });
-  // (its where another book: never woken by the images of Lhota the fix of T0001 takes)
-  waitAs(w, "T0002", { waitingOn: "Snímky 10–12 z knihy Lhota 3, N 1784–1820".normalize("NFD"), where: ["B0001"] });
-  waitAs(w, "T0003", { waitingOn: "Odpověď matričního úřadu v Lhotě na dotaz", wait: { kind: "letter" } });
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "Předci Vojtěcha", "--new-person", "Vojtěch /Lhoták/", "--sex", "M", "--born", "1790"]);
+    await w.ok(["recordset", "add", "Podhradí 1, N 1700–1750", "--access", "online-free", "--url", "https://archive.example.org/podhradi/1"]);
+    await w.ok(["recordset", "add", "Podhradí 2, O 1750–1800", "--access", "online-free", "--url", "https://archive.example.org/podhradi/2"]);
+    await w.ok(["recordset", "add", LHOTA, "--access", "online-free", "--url", "https://archive.example.org/lhota/3"]);
+    const add = (what: string) => w.ok(["task", "add", what, "--level", "link", "--where", "B0003", "--why", "rodiče Vojtěcha", "--done-when", "zápis nalezen", "--about", "P1", "--anyway"]);
+    await add("Křest Vojtěcha Lhotáka (~1790)"); // T0001
+    await add("Sňatek rodičů Vojtěcha"); // T0002
+    await add("Opis křtu z matričního úřadu"); // T0003
+    await add("Úmrtí Vojtěcha"); // T0004, open
+    waitAs(w, "T0001", { waitingOn: TEXT });
+    // (its where another book: never woken by the images of Lhota the fix of T0001 takes)
+    waitAs(w, "T0002", { waitingOn: "Snímky 10–12 z knihy Lhota 3, N 1784–1820".normalize("NFD"), where: ["B0001"] });
+    waitAs(w, "T0003", { waitingOn: "Odpověď matričního úřadu v Lhotě na dotaz", wait: { kind: "letter" } });
+  });
   return { w, shared: path.join(w.home, "shared") };
 }
 

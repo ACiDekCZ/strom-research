@@ -42,8 +42,8 @@ export function charactersOf(text: string): string[] {
   return PLAIN.test(text) ? text.split("") : Array.from(graphemes.segment(text), (g) => g.segment);
 }
 
-/** Split one paragraph into chunks of at most `bytes`, never cutting next to a space. */
-export function splitParagraph(text: string, bytes: number): string[] {
+/** Split one paragraph into chunks of at most `bytes`, never cutting next to a space (`only`: no more than so many). */
+export function splitParagraph(text: string, bytes: number, only = Infinity): string[] {
   const parts = charactersOf(text);
   const out: string[] = [];
   // inside an escaped "@@": an odd run of "@" before the cut (readers unescape line by line)
@@ -72,6 +72,7 @@ export function splitParagraph(text: string, bytes: number): string[] {
     if (cut === i) for (cut = end; cut > i && inEscape(cut); ) cut--; // a run of spaces: nothing better possible
     if (cut === i) cut = end;
     out.push(parts.slice(i, cut).join(""));
+    if (out.length >= only) return out;
     i = cut;
   }
   return out.length ? out : [""];
@@ -105,7 +106,7 @@ export class GedWriter {
   /** An escaped value on its line, the rest of it in CONC lines at `conc` (below it; beside a CONT). */
   private long(level: number, tag: string, v: string, conc = level + 1): void {
     if (utf8(`${level} ${tag} ${v}`) <= MAX_LINE_BYTES) return this.raw(level, tag, v);
-    const first = splitParagraph(v, MAX_LINE_BYTES - utf8(`${level} ${tag} `))[0] ?? "";
+    const first = splitParagraph(v, MAX_LINE_BYTES - utf8(`${level} ${tag} `), 1)[0] ?? "";
     this.raw(level, tag, first);
     for (const chunk of splitParagraph(v.slice(first.length), MAX_LINE_BYTES - utf8(`${conc} CONC `))) if (chunk) this.raw(conc, "CONC", chunk);
   }

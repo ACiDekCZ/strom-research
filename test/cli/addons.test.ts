@@ -9,7 +9,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { World, fakeConnector, hasGit, readJsonFile } from "../helpers.ts";
 import { claudeArgs, cleanTools, headlessEnv, missingTools, READER_TOOLS, RUN_DISALLOWED, RUN_TOOLS } from "../../src/runners/claude.ts";
-import { CODEX_CLEAN, codexArgs, codexResumeArgs } from "../../src/runners/codex.ts";
+import { CODEX_CLEAN, CODEX_NEVER_ASK, codexArgs, codexResumeArgs } from "../../src/runners/codex.ts";
 import { GROK_CLEAN, grokArgs, grokEnv } from "../../src/runners/grok.ts";
 import { OPENCODE_READER_AGENT, opencodeArgs, opencodeReaderArgs, opencodeReaderConfig } from "../../src/runners/opencode.ts";
 import { addReaderAnswer, antigravityArgs, antigravityReaderArgs, antigravityReaderNote } from "../../src/runners/antigravity.ts";
@@ -104,11 +104,24 @@ test("a reader in Codex and OpenCode: only the folder of its report written, no 
   for (const permissions of ["auto", "full"] as const) {
     const args = codexArgs({ cwd: "/c/desk/D1", shared: "/s", permissions, readerFiles: files });
     assert.ok(!args.includes("--dangerously-bypass-approvals-and-sandbox"), permissions);
-    assert.deepEqual(args.slice(args.indexOf("--sandbox"), args.indexOf("--sandbox") + 4), ["--sandbox", "workspace-write", "-c", `sandbox_workspace_write.writable_roots=${JSON.stringify([path.resolve("/t/notes/readings/D1")])}`]);
+    assert.deepEqual(args.slice(args.indexOf("--sandbox"), args.indexOf("--sandbox") + 6), ["--sandbox", "workspace-write", ...CODEX_NEVER_ASK, "-c", `sandbox_workspace_write.writable_roots=${JSON.stringify([path.resolve("/t/notes/readings/D1")])}`]);
     assert.ok(!args.some((a) => a.includes("network_access")), "a reader reads no web");
   }
   const resumed = codexResumeArgs("abc", { cwd: "/c/desk/D1", permissions: "full", readerFiles: files });
   assert.ok(resumed.includes('sandbox_mode="workspace-write"') && !resumed.includes("--dangerously-bypass-approvals-and-sandbox"));
+  // Codex asks before every write in a folder it does not trust, and in exec nobody says yes: its report was refused
+  // (1224, N2). Never asking goes with the sandbox, never without it — the reader's folder stays untrusted
+  const asks = (a: string[]) => a.filter((x) => x.startsWith("approval_policy"));
+  for (const a of [codexArgs({ cwd: "/c/desk/D1", permissions: "full", readerFiles: files }), resumed]) {
+    assert.deepEqual(asks(a), ['approval_policy="never"']);
+    assert.equal(a[a.indexOf('approval_policy="never"') - 1], "-c");
+    assert.ok(a.some((x) => x.startsWith("projects={") && x.includes('trust_level="untrusted"') && !x.includes('"trusted"')));
+  }
+  for (const permissions of ["ask", "auto"] as const)
+    for (const a of [codexArgs({ cwd: "/t", shared: "/s", permissions }), codexResumeArgs("abc", { cwd: "/t", shared: "/s", permissions })]) {
+      assert.deepEqual(asks(a), ['approval_policy="never"'], "a session nobody watches: the same");
+      assert.ok(a.includes("workspace-write") || a.includes('sandbox_mode="workspace-write"'));
+    }
   // OpenCode: a server of its own, its agent given for the run
   const args = opencodeReaderArgs({ model: "openai/m" });
   assert.deepEqual(args.slice(0, 8), ["run", "--standalone", "--format", "json", "--agent", OPENCODE_READER_AGENT, "--model", "openai/m"]);
@@ -329,7 +342,7 @@ test("the browser in a run: only for a session whose task may need it — never 
   assert.doesNotMatch(browser, / (are|stay) off /);
   assert.match(browser, /Use it without asking where a connector \(strom fetch\), WebFetch and WebSearch lead nowhere — never where they led nowhere because the site refused strom \(401\/403\/429\) or its terms forbid or restrict automation; images only through strom fetch/);
   // B8: a site closed to automation is never a connector to build nor the browser's — another way first, the person last
-  assert.match(browser, /- A site that forbids automation, refused strom, or restricts it without the person's permission "through the browser" \(strom net web --check <url> --browser says it\): no connector, no browser — another way to the same records .*only if the source stays necessary: strom task wait T0004 --check <url> --on "<what the person checks there>", then close the session\./);
+  assert.match(browser, /- A site that forbids automation, refused strom, or restricts it where the browser is not its way — the person's or strom's default \(strom net web --check <url> --browser says it\): no connector, no browser — another way to the same records .*only if the source stays necessary: strom task wait T0004 --check <url> --on "<what the person checks there>", then close the session\./);
   assert.match(browser, /- Another site that allows automation: an archive the task needs without a connector — build one/);
   assert.match(browser, /terms and robots\.txt, its pace and hourly cap .*only the pages the task needs, nothing ahead/);
   assert.match(browser, /forbids automated access: never through the browser, never a way round/);
@@ -346,7 +359,7 @@ test("the browser in a run: only for a session whose task may need it — never 
   delete w.env.CLAUDECODE;
   assert.match(talk, /## The browser \(Claude in Chrome\)\nIts sites: archive\.example\.org — no other\./);
   assert.match(talk, /- Another site: ask the user first\./);
-  assert.match(talk, /- A site that forbids automation, refused strom, or restricts it without the person's permission .*no connector, no browser/);
+  assert.match(talk, /- A site that forbids automation, refused strom, or restricts it where the browser is not its way .*no connector, no browser/);
   // a conversation: the person picks the browser, the one of this computer suggested first
   assert.match(talk, /- Several browsers connected, none selected: list_connected_browsers, ask the user which — onThisComputer, else isLocal, else the first suggested —, then select_browser\./);
   assert.doesNotMatch(talk, /Neither: those browsers/);

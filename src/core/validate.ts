@@ -157,6 +157,7 @@ export function checkEvent(e: unknown, path: string, out: Problem[], family = fa
     }
   }
   checkMarks(ev, path, out);
+  if (ev.chosen !== undefined && (!str(ev.chosen) || !ISO.test(ev.chosen))) out.push({ path: `${path}.chosen`, message: "must be an ISO timestamp" });
   if (ev.ages !== undefined) {
     if (!family) out.push({ path: `${path}.ages`, message: "ages are for family events; a person's event has age" });
     else if (!isObj(ev.ages)) out.push({ path: `${path}.ages`, message: "must be an object: person ID → age" });

@@ -15,17 +15,20 @@ const opts = { skip: !hasGit };
 /** A research with an image and a big file of the family's material, both kept in the shared folder. */
 async function world(lang: string): Promise<{ w: World; material: string }> {
   const w = new World();
-  w.env.STROM_LANG = lang;
-  await w.withTree("Dvořákovi");
-  const jpg = path.join(w.dir, "sken č. 1.jpg");
-  fs.writeFileSync(jpg, encodeJpeg(blank(60, 40, 1, 90), 85));
-  await w.ok(["media", "add", jpg]);
-  // bigger than what a research keeps in its own folder: into the shared one (a sparse file, written in no time)
-  const big = path.join(w.dir, "Kronika rodu.pdf");
-  fs.writeFileSync(big, "%PDF-1.4\n");
-  fs.truncateSync(big, MAX_IN_TREE + 1);
-  await w.ok(["intake", big]);
-  const showI = (await w.ok(["input", "show", "I0001", "--json"])).json;
+  const { showI } = await w.ready(`world ${JSON.stringify([lang])}`, async () => {
+    w.env.STROM_LANG = lang;
+    await w.withTree("Dvořákovi");
+    const jpg = path.join(w.dir, "sken č. 1.jpg");
+    fs.writeFileSync(jpg, encodeJpeg(blank(60, 40, 1, 90), 85));
+    await w.ok(["media", "add", jpg]);
+    // bigger than what a research keeps in its own folder: into the shared one (a sparse file, written in no time)
+    const big = path.join(w.dir, "Kronika rodu.pdf");
+    fs.writeFileSync(big, "%PDF-1.4\n");
+    fs.truncateSync(big, MAX_IN_TREE + 1);
+    await w.ok(["intake", big]);
+    const showI = (await w.ok(["input", "show", "I0001", "--json"])).json;
+    return { showI };
+  });
   assert.match(showI.input.file, /^media:/);
   return { w, material: showI.path };
 }

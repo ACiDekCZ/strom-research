@@ -30,6 +30,7 @@ import { actsAsArchive } from "../core/state.ts";
 import { appHasTree } from "../core/live.ts";
 import { isArchive } from "../core/mode.ts";
 import { BOOK_OF_SCANS, IMAGE_EXT } from "../commands/intake.ts";
+import { idOrder } from "../core/idorder.ts";
 
 export async function addToResearch(ctx: Context, run: Run, lang: string, root: string): Promise<void> {
   const t = translator(lang);
@@ -524,7 +525,7 @@ function hypothesesAbout(tree: Tree, person: string): Hypothesis[] {
   return tree
     .list<Hypothesis>("hypothesis")
     .filter((h) => !h.retracted && !h.mergedInto && hypothesisPeople(tree, h).includes(person))
-    .sort((a, b) => rank[a.state] - rank[b.state] || a.id.localeCompare(b.id));
+    .sort((a, b) => rank[a.state] - rank[b.state] || idOrder(a.id, b.id));
 }
 
 /**

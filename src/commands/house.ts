@@ -74,6 +74,7 @@ import { endWindow, EXTEND_DIRS, houseWindowOf, liveHistoryOf, windowYearsKnown,
 import { addFamilyHypothesis, familyCheckRefusal, familyCheckTask, familyFind, familyItem, familyLink, familyResult, itemHypothesis, recentItem } from "../core/housefamily.ts";
 import { sameLink, unlinkItem } from "../core/housepeople.ts";
 import { now, type Tree } from "../core/tree.ts";
+import { idOrder } from "../core/idorder.ts";
 
 function oneOf<T extends string>(v: unknown, allowed: readonly T[], name: string): T {
   if (!allowed.includes(v as T)) throw new UsageError(`${v === undefined ? "missing" : "invalid"} --${name}${v === undefined ? "" : ` "${String(v)}"`}`, { code: "house.body", hint: allowed.join(", ") });
@@ -142,7 +143,7 @@ function showText(tree: Tree, row: HouseRow, v: Record<string, unknown>): string
   // who named it: the person (in the Strom app, by hand), an import — the research's own name says nothing more
   const named = row.name && h?.name && (h.nameBy === "user" || h.nameBy === "import") ? ` (${ui(lang, `ui.house.nameBy.${h.nameBy}`)})` : "";
   const head = `${row.id ? `${row.id} ` : ""}${row.place.name} ${row.house}${row.name ? ` „${row.name}“${named}` : ""} — ${stateWord(lang, row.state)}${row.task ? ` ${row.task}` : ""}${taskWords(tree, row)}`;
-  const people = row.tree ? [...row.tree.persons].sort() : [];
+  const people = row.tree ? [...row.tree.persons].sort(idOrder) : [];
   return lines(
     head,
     `${ui(lang, "ui.house.key")}: ${row.key}`,
@@ -181,14 +182,15 @@ register(
     path: ["house", "list"],
     summary: "The houses of the family tree: those the research has a record of (A…) and those the facts name",
     group: "sources",
-    tree: true,
+    tree: true, quotes: true,
     description: [
       "Every house of the research, one row each by its key (the one the Strom app computes: <municipality>|<number>):",
       "the research's records (A…) and the houses the tree's facts give a house number at; with how many people of the",
       "tree lived there, which years, and where its research is: none, queued, running, waiting (a question to the",
       "person), held (put aside), done.",
       "--json: each house's summary counts its events, holders, residents, unknown, materials and passed; summary.located",
-      "is true when the research put the house on the map (its location, the person's confirmed one too), summary.look when",
+      "is true when the research put the house on the map (its location, the person's confirmed one too), summary.locationOk",
+      "when that point is good enough (the person's, a confirmed one, one of high or medium certainty), summary.look when",
       "its look is known (the text itself: strom house show), summary.picture {file, sha, at} the picture of the house itself",
       "taken into the research's materials (strom house add look-picture; none without one), summary.lookImage when there",
       "is such a picture (a link or an overview alone is none).",
@@ -215,7 +217,7 @@ register(
     path: ["house", "show"],
     summary: "One house whole: its numbers in time, point, timeline, holders, residents, what was gone through, material",
     group: "sources",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number (L… 16, Lhota 16); none with --town", required: false, variadic: true }],
     options: [{ name: "town", type: "string", value: "<L…|name>", description: "the municipality's skeleton instead: its summary, what was gone through, what is only by hand, its maps" }],
     examples: ["strom house show A0001", 'strom house show "lhota|16" --json', "strom house show L0001 16", "strom house show --town L0001"],
@@ -237,7 +239,7 @@ register(
     path: ["house", "sources"],
     summary: "The list of sources a house's research goes through, for its country (yours, never the house's)",
     group: "sources",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number; none with --town", required: false, variadic: true }],
     options: [
       { name: "town", type: "string", value: "<L…|name>", description: "the list of a municipality's skeleton instead" },
@@ -562,7 +564,7 @@ register(
     path: ["house", "candidates"],
     summary: "The pictures of a house strom finds on the open services (Commons near it, Wikidata, old free pictures) and whether a view from the map can be cut",
     group: "sources",
-    tree: true,
+    tree: true, quotes: true,
     description: [
       "strom asks the services itself — never the agent's web tools: 1 Wikimedia Commons within 150 m of the house's point",
       "and its municipality's category (the house's number), 2 the items of Wikidata near it with an image (a monument, a",
@@ -616,7 +618,7 @@ register(
       const shared = ctx.settings.shared()?.value;
       if (!shared) throw new UsageError("no shared folder is set — strom keeps the pace of each host there", { code: "house.picture", hint: "strom setup" });
       const words = opt(opts.name);
-      const report = await findFunds(place, { shared, env: ctx.env, ...(words ? { words } : {}) });
+      const report = await findFunds(place, { shared, env: ctx.env, tree, ...(words ? { words } : {}) });
       return { text: fundsText(report), data: report as unknown as Record<string, unknown> };
     },
   },

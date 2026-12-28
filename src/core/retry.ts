@@ -22,15 +22,17 @@ import { loadSaves, storeSaves, type SaveRecord } from "./browser.ts";
 import { isArchive } from "./mode.ts";
 import { writableUnasked } from "./integrity.ts";
 import { heldTasks, type HeldByView } from "./holdsview.ts";
-import { bookBrowserArchive, browserState, type BrowserState } from "./browserhelp.ts";
+import { bookBrowserArchive, browserState, signedImages, type BrowserState } from "./browserhelp.ts";
+import { levelAt } from "./archivetrouble.ts";
 import { browserConnectors } from "./connector.ts";
 import { knownScreenOnly, type KnownTerms } from "./knownterms.ts";
-import { knownTerms } from "./terms.ts";
+import { knownTerms, wayOf, type ArchiveLevel } from "./terms.ts";
 import { asideFiles, awaitedMissing, inboxState, type AsideFile } from "./inboxwait.ts";
 import { parseImageList } from "./media.ts";
 import { phrase } from "./phrases.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { humanWhen } from "../cli/human.ts";
+import { isHanded } from "./handover.ts";
 
 /** At most this many returns of one task within RETRY_WINDOW_MS — a cause that lasts never loops. */
 export const RETRY_MAX = 3;
@@ -43,9 +45,10 @@ export const RETRY_KEPT = 5;
  * ended while its browser saved), screen (a viewer media save does not know, its browser ready), or the state of the
  * agent's browser for images saved by hand (ready, no-extension, agent-without-browser); web (a site to look at or
  * check at an archive the agent's browser reaches now: it looks there itself), aside (files of its book set aside: the
- * agent decides them itself, K1.9).
+ * agent decides them itself, K1.9), archive-refused (the archive refused the agent's browser as it saved its images: by
+ * hand from now on, never returned — `can` false, no `until`).
  */
-export type RetryWhy = "held" | "stopped" | "screen" | "web" | "aside" | BrowserState;
+export type RetryWhy = "archive-refused" | "held" | "stopped" | "screen" | "web" | "aside" | BrowserState;
 
 export interface RetryView {
   why: RetryWhy;
@@ -59,7 +62,7 @@ export interface RetryView {
   says: string;
   /** Returned before and waits again (the last return). */
   again?: { at: string };
-  /** False: RETRY_MAX returns within RETRY_WINDOW_MS — not before `until`. */
+  /** False: RETRY_MAX returns within RETRY_WINDOW_MS — not before `until` (none: never by a return, archive-refused). */
   can: boolean;
   until?: string;
 }
@@ -102,7 +105,7 @@ function viaConnector(tree: Tree, c: RetryCache, url: string | undefined): boole
  */
 export function resumeStoppedSaves(tree: Tree, now = Date.now()): string[] {
   if (isArchive(tree) || tree.dryRun || !tree.key) return [];
-  const waiting = tree.list<Task>("task").filter((t) => t.state === "waiting" && t.awaits && !t.proposal);
+  const waiting = tree.list<Task>("task").filter((t) => t.state === "waiting" && t.awaits && !t.proposal && !isHanded(t));
   if (!waiting.length) return [];
   const saves = loadSaves(tree.root);
   if (!saves.length) return [];
@@ -183,7 +186,7 @@ function missingImages(tree: Tree, c: RetryCache, t: Task): number | undefined {
  * work the agent could manage alone (see the file's head). `group` and `url` as What waits has them, else found here.
  */
 export function retryOf(tree: Tree, t: Task, c: RetryCache = {}, at?: { group?: WaitGroup; url?: string | undefined }): RetryView | undefined {
-  if (t.state !== "waiting" || t.proposal || (t.awaitsPermission && !t.awaits)) return undefined;
+  if (t.state !== "waiting" || t.proposal || isHanded(t) || (t.awaitsPermission && !t.awaits)) return undefined;
   // only a person does it (a snapshot of a street panorama, spec 145 T15): never returned to the agent
   if (t.wait?.human) return undefined;
   if (waitPhaseOf(t) !== "todo") return undefined;
@@ -204,6 +207,17 @@ export function retryOf(tree: Tree, t: Task, c: RetryCache = {}, at?: { group?: 
         ? phrase(lang, "retry.noext")
         : phrase(lang, "retry.agent", { agent: PROFILES[agentName() as keyof typeof PROFILES]?.name ?? agentName() ?? "?" });
 
+  if (t.awaits) {
+    const book = webUrlOf(tree.get<RecordSet>(t.awaits.recordset)?.url);
+    const a = book ? levelAt(tree, book, c.shared) : undefined;
+    if (a?.paused && !signedImages(a)) {
+      const images = missingImages(tree, c, t);
+      return { why: "archive-refused", can: false, host: a.host, ...(images !== undefined ? { images } : {}), says: phrase(lang, "retry.refused", { archive: a.title ?? a.host }) };
+    }
+  }
+  // an archive by hand only, for its own reason or the person's word: nothing the agent's browser began there goes on
+  // (spec 206 K2.5) — the images are the person's to save, the task waits for them
+  if ((t.awaits || t.awaitsBrowser) && byHandOnly(levelAt(tree, webUrlOf(tree.get<RecordSet>(t.awaits?.recordset ?? "")?.url) ?? (at && "url" in at ? at.url : taskUrlOf(tree, t, at?.group)), c.shared))) return undefined;
   let view: Omit<RetryView, "says" | "can" | "until" | "again"> & { says: string } | undefined;
   // the agent's browser saved them: held back by the browser, or its session ended mid-way
   c.saves ??= loadSaves(tree.root);
@@ -229,7 +243,7 @@ export function retryOf(tree: Tree, t: Task, c: RetryCache = {}, at?: { group?: 
   if (!view && url && knownScreenOnly(url, (c.terms ??= knownTerms(tree.env)))) {
     // a viewer strom media save does not know: its images only read from the screen
     const a = bookBrowserArchive(tree, url, c.shared);
-    if (!a?.permitted) return undefined;
+    if (!a?.permitted || a.imagesOnly) return undefined;
     const s = browser().state;
     const archive = a.title ?? a.host;
     const images = missingImages(tree, c, t);
@@ -254,7 +268,7 @@ export function retryOf(tree: Tree, t: Task, c: RetryCache = {}, at?: { group?: 
   if (!view && !t.awaits && (kind === "web" || kind === "check" || other)) {
     // a site to look at or check, at an archive the agent's browser may go to: what a person would do there, it does (K1.6)
     const a = bookBrowserArchive(tree, url, c.shared);
-    if (!a?.permitted) return undefined;
+    if (!a?.permitted || a.imagesOnly) return undefined;
     const s = browser().state;
     const archive = a.title ?? a.host;
     view = { why: s === "ready" ? "web" : s, host: a.host, says: s === "ready" ? phrase(lang, "retry.web", { archive }) : stateSays(s, archive) };
@@ -269,5 +283,8 @@ export function retryOf(tree: Tree, t: Task, c: RetryCache = {}, at?: { group?: 
   const says = again ? `${view.says}; ${phrase(lang, view.why === "held" ? "retry.again.held" : "retry.again", { time: when(again.at, lang, now) })}` : view.says;
   return { ...view, says, ...(again ? { again } : {}), ...retryLimit(t, now) };
 }
+
+/** Whether an archive's images are by a person's hand only now — not one signed for (the browser saves them), nor one only without its browser here. */
+const byHandOnly = (a: ArchiveLevel | undefined): boolean => !!a && !signedImages(a) && (a.level === "manual" || a.level === "forbidden" || (wayOf(a) === "manual" && (!!a.permission || a.auto?.why !== "no-browser")));
 
 const webUrlOf = (u: string | undefined) => (u && /^https?:\/\//iu.test(u) && URL.canParse(u) ? u : undefined);

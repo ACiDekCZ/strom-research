@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import "../../src/commands/index.ts";
 import { commands } from "../../src/cli/registry.ts";
 import { ASK_FROM, ERROR_CODE, HELP_ENV, HELP_READS, REPOS, helpCircumvents, helpGuideText, helpMayRun, inHelp, refuseInHelp } from "../../src/core/helpmode.ts";
-import { HELP_DISALLOWED, HELP_MODE, conversationArgs } from "../../src/agents/launch.ts";
+import { HELP_DISALLOWED, HELP_MODE, conversationArgs, helpReads } from "../../src/agents/launch.ts";
 import { helpKickoff } from "../../src/commands/start.ts";
 import { UsageError } from "../../src/core/errors.ts";
 
@@ -66,7 +66,11 @@ test("a help conversation's agent: Claude Code without its editing tools and wit
   const claude = conversationArgs("claude", { ...base, level: "auto" });
   const at = claude.indexOf("--disallowedTools");
   assert.ok(at >= 0 && claude[at + 1] === HELP_DISALLOWED.join(","), claude.join(" "));
-  assert.ok(claude.join(" ").includes("--add-dir /opt/strom"));
+  // a rule to read it, never one more folder to work in: Claude Code asked at every strom ask whether it is trusted
+  assert.equal(claude[claude.indexOf("--allowedTools") + 1], "Read(//opt/strom/**)");
+  assert.ok(!claude.includes("--add-dir"), claude.join(" "));
+  assert.deepEqual(helpReads("C:\\Users\\Jiří Lhoták\\strom\\app-1.0.0"), ["--allowedTools", "Read(//c/Users/Jiří Lhoták/strom/app-1.0.0/**)"]);
+  assert.deepEqual(helpReads("C:\\Program Files (x86)\\strom"), [], "a path the option would split: Claude Code asks at the read");
   const codex = conversationArgs("codex", base);
   assert.ok(codex.join(" ").includes("--sandbox read-only"), codex.join(" "));
   assert.ok(!codex.includes("--dangerously-bypass-approvals-and-sandbox"));

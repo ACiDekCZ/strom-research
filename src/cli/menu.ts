@@ -13,7 +13,7 @@ import type { Context } from "./context.ts";
 import { ui, type UIKey } from "./ui.ts";
 import { isAgent } from "../core/which.ts";
 import { offerAdopt, offerUnite } from "./seal.ts";
-import { mb, setTidyAsked, tidyAskAgain, tidyAsked, tidyOn, tidyPlan, TIDY_SAID } from "../core/tidy.ts";
+import { mb, setTidyAsked, setTidySaid, tidyAskAgain, tidyAsked, tidyOn, tidyPlan, TIDY_SAID, tidyToSay } from "../core/tidy.ts";
 import { calibrationLabel, calibrationOffer } from "../core/viewsizes.ts";
 
 /** A line as a sentence: its first letter capital (a catalog's text that also stands inside a line). */
@@ -58,6 +58,7 @@ import { waitingLine } from "../core/waiting.ts";
 import { permissionWaitingLines } from "../core/archiveasks.ts";
 import { offerHistory, settingsMenu } from "./menu-settings.ts";
 import { mainPerson } from "../core/kin.ts";
+import { mainPersonChanged, mainPersonLine, mainPersonTold } from "../core/mainperson.ts";
 import { findAgent } from "../core/which.ts";
 import { agentsHere, hasDesktopApp, waysHere, whereToTalk, type Way } from "../core/apps.ts";
 import { chooseWay, wayName } from "./ways.ts";
@@ -72,6 +73,7 @@ import { restartTiming, timed, timedAsync, timingOn } from "../core/timing.ts";
 import { researchStamp } from "../core/stamp.ts";
 import { timingSaid } from "./timing.ts";
 import { rememberTree } from "../core/remember.ts";
+import { ofFolder } from "../core/remembered.ts";
 
 
 /** Create a family tree and say so in the user's words (init itself talks to agents). */
@@ -104,11 +106,11 @@ function goTo(ctx: Context, lang: string, root: string): boolean {
 }
 
 /** Each tree of the app the installer named is taken once a process (the menu may be entered again). */
-const fromAppDone = new Set<string>();
+const fromAppDone = ofFolder(new Set<string>());
 /** The trees whose bridge the menu brought back (one that ended without a word): once a process. */
-const revived = new Set<string>();
+const revived = ofFolder(new Set<string>());
 /** The researches the menu made sure strom knows: once a process. */
-const remembered = new Set<string>();
+const remembered = ofFolder(new Set<string>());
 /** An installation over kept settings is looked over once a process. */
 let installSettled = false;
 
@@ -275,7 +277,16 @@ export async function runMenu(ctx: Context, run: Run): Promise<void> {
       // an archive's images wait for the person's decision: one line, only until it is answered
       // (since when, and the tasks that stand on it, once it waits long or holds up much)
       for (const line of timed("menu.permissions", () => permissionWaitingLines(tree, lang))) out(line);
-      // much kept beside the research that can go (an older strom never tidied it): said, freed in the settings
+      // the main person worked out from the lines is somebody else than before: said to the person once,
+      // whatever changed it (an agent or nobody at the terminal: said, the person not told yet)
+      const person = ctx.interactive && !isAgent(ctx.env);
+      const moved = timed("menu.main", () => mainPersonChanged(tree));
+      if (moved) {
+        out(sentence(mainPersonLine(tree, moved, lang)));
+        if (person) mainPersonTold(tree, moved);
+      }
+      // much kept beside the research that can go (an older strom never tidied it): said once a week, sooner only when
+      // much more of it can go; freed in the settings, which say it always
       const disk = timed("menu.tidy", () => {
         if (heldDisk?.tree !== tree || heldDisk.ran !== ran) heldDisk = { tree, ran, plan: tidyPlan(tree) };
         return heldDisk.plan;
@@ -286,13 +297,17 @@ export async function runMenu(ctx: Context, run: Run): Promise<void> {
         // grown far beyond the research since (tidyAskAgain): offered once more, never again. Nobody to ask (no
         // terminal, STROM_NONINTERACTIVE): only said, the offer kept for the person
         const again = tidyAskAgain(root, disk);
-        if (!tidyOn(root) && (!tidyAsked(root) || again) && !isAgent(ctx.env) && ctx.interactive) {
+        if (!tidyOn(root) && (!tidyAsked(root) || again) && person) {
           setTidyAsked(root, again);
+          setTidySaid(root, disk.frees);
           out(again ? t("ui.tidy.again", { strom: mb(disk.size.strom, lang), research: mb(disk.size.research, lang), size: mb(disk.frees, lang) }) : t("ui.tidy.first", { size: mb(disk.frees, lang) }));
           out();
           await run(["tidy"]);
           out();
-        } else out(t("ui.tidy.hint", { strom: mb(disk.size.strom, lang), size: mb(disk.frees, lang) }));
+        } else if (!person || tidyToSay(root, disk.frees)) {
+          out(t("ui.tidy.hint", { strom: mb(disk.size.strom, lang), size: mb(disk.frees, lang) }));
+          if (person) setTidySaid(root, disk.frees);
+        }
       }
       // a fix of strom's left something behind here that waits for the person's decision: one line (the settings)
       // (as kept while nothing it is found by changed: else looked through in the background, said at the next look —
@@ -411,8 +426,10 @@ export async function runMenu(ctx: Context, run: Run): Promise<void> {
             }
             out(t("ui.run.limit", { minutes: ctx.settings.number("run.minutes", fresh.config, DEFAULT_RUN_MINUTES) }));
             // With a gate of the user's (run.gate): on for as long as there is work and the gate lets it.
+            // Switched off by the person (run.gate off): on for as long as there is work.
             const gate = gateTitle(ctx);
-            const ways = [{ label: t("ui.run.queue") }, { label: t("ui.run.pick") }, ...(gate ? [{ label: t("ui.run.loop", { name: gate }) }] : []), ...(history.length ? [{ label: t("ui.run.history", { n: history.length }) }] : [])];
+            const off = !gate && ctx.settings.runGateOff();
+            const ways = [{ label: t("ui.run.queue") }, { label: t("ui.run.pick") }, ...(gate ? [{ label: t("ui.run.loop", { name: gate }) }] : off ? [{ label: t("ui.run.loop.off") }] : []), ...(history.length ? [{ label: t("ui.run.history", { n: history.length }) }] : [])];
             const how = shown.length || history.length ? await ctx.choose(t("ui.run.what"), ways, 0, { back: t("ui.browse.back") }) : 0;
             if (how === undefined) return;
             if (history.length && how === ways.length - 1) {
@@ -485,9 +502,11 @@ export async function runMenu(ctx: Context, run: Run): Promise<void> {
         {
           key: "3",
           label: t("ui.menu.waitlist"),
-          ...(waiting ? { value: String(waiting) } : {}),
+          // what is off the lines after the rest, as the line above says it
+          ...(waiting ? { value: waits.off ? `${waiting - waits.off} + ${waits.off}` : String(waiting) } : waits.handed ? { value: t("ui.menu.handed", { n: waits.handed }) } : {}),
           act: async () => {
-            if (waiting) return waitingForYou(ctx, run, lang, root!);
+            // tasks handed over wait for nobody here: led to all the same (to whom, taken back)
+            if (waiting || waits.handed) return waitingForYou(ctx, run, lang, root!);
             out(t("ui.waiting.none"));
             // nothing waits, yet some books are worth downloading by hand: shown (an overview, Enter after it)
             if (await showBooks(ctx, lang, root!)) return;

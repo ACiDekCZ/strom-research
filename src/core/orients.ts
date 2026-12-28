@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { readJsonIfExists, writeFileAtomic } from "./json.ts";
+import { ofFolder } from "./remembered.ts";
 
 const FILE = "orient.json";
 const FORMAT = 1;
@@ -17,7 +18,7 @@ interface Stored {
 }
 
 /** Of each shared folder this process looked into: what is known, and whether something new waits to be kept. */
-const held = new Map<string, { known: Map<string, number>; fresh: Map<string, number> }>();
+const held = ofFolder(new Map<string, { known: Map<string, number>; fresh: Map<string, number> }>());
 let atExit = false;
 
 function fileOf(shared: string): string {

@@ -19,6 +19,7 @@ import { actsAsArchive } from "./state.ts";
 import { sameFamily } from "./surnames.ts";
 import { foldText } from "./text.ts";
 import { now, type Tree } from "./tree.ts";
+import { idOrder } from "./idorder.ts";
 
 /** The origin of the check of a house's hypotheses: house-family:<A…> (no task of a house's research: no house: prefix). */
 export const HOUSE_FAMILY_PREFIX = "house-family:";
@@ -137,7 +138,7 @@ export function findFamily(tree: Tree, row: HouseRow, year = new Date().getFullY
     if (!words.length) continue;
     const same = people.filter((p) => surnamesOf(p).some((s) => words.some((w) => family(w, s))));
     if (!same.length) continue;
-    const to = same.map((p) => ({ id: p.id, d: distance(yearsIn(row, p.id), y) })).sort((a, b) => a.d - b.d || a.id.localeCompare(b.id))[0]!.id;
+    const to = same.map((p) => ({ id: p.id, d: distance(yearsIn(row, p.id), y) })).sort((a, b) => a.d - b.d || idOrder(a.id, b.id))[0]!.id;
     out.push({ item, to, ...relationOf(h, item, to) });
   }
   return out;

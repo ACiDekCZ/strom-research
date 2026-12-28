@@ -372,6 +372,8 @@ Stránka domu má tvar stránky osoby: **‹ Domy**, **Uložit HTML**, ⋯ a zav
   materiál…** · **Převzít rešerši ze souboru…** ([S10.8](#S10.8)) · **Spojit s jiným domem…** · **Je to jiný dům…**;
   od aplikace 3.40.0 i **Najít rodinu mimo strom** ([S10.3.8](#S10.3.8)), **Dál do minulosti** a **Dál do
   budoucnosti** ([S10.3.9](#S10.3.9)).
+- **Aplikace novější než 3.41.0:** ⋯ má i **Do seznamu…**. Dům ze seznamu, který upozorňuje, má za číslem symbol; klik
+  otevře poznámku k domu ([A11.13](A11-lists-of-people.md#A11.13)).
 - **Ovládání:** aplikace: **Stránka domu ›** v okně **Domy**, v bublině domu na mapě a u odkazu na dům ve stránce
   osoby ([S10.11](#S10.11)).
 - **Platí od:** aplikace 3.33.0; aplikace 3.40.0: držitelé a obyvatelé podle let
@@ -391,12 +393,13 @@ Oddíl **Mapa** ukáže dům (přiblížení 17), nebo obec, když poloha domu n
 | **Poloha potvrzená** | bod výzkumu potvrdil člověk |
 | **Poloha podle dnešního čísla domu · jistota vysoká** | výzkum našel dům v dnešním adresním registru |
 | **Poloha podle výzkumu · jistota vysoká** | jiný jistý bod výzkumu (katastr, stará mapa, popis) |
-| **Poloha nejistá (číslo se mohlo změnit)** | bod výzkumu bez vysoké jistoty |
+| **Poloha podle výzkumu · jistota střední** | bod výzkumu se střední jistotou (aplikace novější než 3.41.0) |
+| **Poloha nejistá (číslo se mohlo změnit)** | jen odhad nebo bod obce; do aplikace 3.41.0 každý bod výzkumu bez vysoké jistoty |
 | **Poloha domu není známá, ukázaná je obec.** | bez bodu |
 
 - **Vrstva mapy:** **Dnes** a vrstvy, které výzkum pro místo domu dodal: **Ortofoto dnes** a **Letecké 50. léta**
   (Česko). Bez nich „Jen dnešní mapa; další vrstvy výzkum pro tuto zemi nedodal.“
-- **Potvrdit polohu** je jen u nejistého bodu výzkumu, ke kterému člověk ještě nic neřekl. **Posunout bod** posune
+- **Potvrdit polohu** je jen u bodu výzkumu bez vysoké jistoty, ke kterému člověk ještě nic neřekl. **Posunout bod** posune
   bod tažením. Obojí se uloží do stromu (jeden krok **Zpět**) a s výzkumem, který to umí, i do výzkumu jako slovo
   člověka.
 - **Otevřít jinde:** OpenStreetMap, Mapy.com, Google Mapy, Street View a dnešní pohled, s poznámkou „Poloha i fotky
@@ -1127,11 +1130,16 @@ Když výzkum polohu domu nenajde ([S10.6.3](#S10.6.3)), dostane dům jeden ruč
   dům, ⋯ u domu a položka v **K vyřízení** mají **Určit polohu ručně…**: otevře mapu domu k zadání bodu. Rozbalený dům
   ukáže kroky agenta („Agent: …“) a „Úkol čeká v K vyřízení.“ **Dohledat polohu domu** se u takového domu
   nenabízí.
+- **Poloha jen podle obce** (aplikace novější než 3.41.0 s výzkumem novějším než 1.46.0): štítek domu v seznamu domů
+  místo **Poloha**, když má dům jen hrubý bod (bod obce nebo odhad), ne dost dobrý. Klepnutí otevře mapu domu k zadání
+  bodu, stejně jako **Určit polohu ručně…**; tam, kde strom nejde měnit, je štítek jen ke čtení. Dům s hrubým bodem
+  se počítá mezi domy k dohledání polohy ([S10.2.2](#S10.2.2)).
 - **Hranice:** ne v Archivu Stromu; bod dává jen člověk, agent úkol nebere.
 - **Ovládání:** aplikace: **Určit polohu ručně…**, mapa domu ([S10.3.1](#S10.3.1)). Terminál: `strom house add
   location <dům> --none --text "<co se prošlo>" --steps "<co může udělat člověk>"`.
 - **Platí od:** výzkum 1.45.0, aplikace 3.40.0
 
+<!-- zdroj (jen podle obce): app:a6307581, 9af6abea src/house-bridge.ts houseLocationOk, housePointState (exact, rough, none), src/ui/house-state-ui.ts house-locate-hand, src/ui/houses-ui.ts houseLocateHandOffered, src/house-map.ts posMedium · research:27d54d14 summary.locationOk, feature house.locationOk -->
 <!-- zdroj: research:d1cadd2e src/core/houseauto.ts locateHand (wait.human, poznámka = steps nebo house.locate.hand.note, jeden živý, uzavřený od posledního hledání znovu ne, archiv/dry run ne), raiseLocateHand (bez ohledu na nastavení houses), src/core/houses.ts LOCATE_HAND_PREFIX manual:locate:, ownPointOk (user, confirmed, high, medium), locateNotFound, closeLocateHand (house.locate.hand.done), HouseRow.locateTask · src/commands/house.ts add location --none --steps (max 1000) · cs.json house.locate.hand.what/why/why.none/note/done · app:406c7e7a src/ui/house-state-ui.ts (locate-none, locateHand, locateSteps, locateTaskWaits), src/ui/research-overview-ui.ts (Určit polohu ručně… u položky polohy domu), houses-ui.ts (Poloha nenalezena), fdff31f0 ⋯ (poloha ne při nenalezeno) · ověření test/vysledek-1220-145-t31-domy.md (9 úkolů na kopii, druhé volání 0) · dirigent:spec/145 T31 Z3 -->
 
 <a id="S10.6.5"></a>
@@ -1543,7 +1551,7 @@ domu a seznam pramenů; zapisuje jen to, co zjistí, s pramenem, a navazující 
 | časová osa rodu | čip **Domy ⌂**: přiženění a přivdání, odchod z domu, poslední v domě |
 | mapa | vrstva **Domy rodu** (výchozí zapnutá, jen když má nějaký dům bod); dům blíž než 30 px k bodu obce zůstane v obci, dokud se mapa nepřiblíží; v migraci domy nejsou |
 | okno **Místa** | u obce **Domy rodu** se seznamem; **Domy obce ›**; položka **Historie domu <číslo>** |
-| Tabulka | sloupec **Dům** (dům narození nebo události, odkaz na stránku, starší číslo v závorce); u svazků **Dům sňatku**; čipy **S domem s historií** a **Bez domu** ([A6.7.2](A6-views.md#A6.7.2), [A6.7.6](A6-views.md#A6.7.6)) |
+| Tabulka | sloupec **Dům** (dům narození nebo události, odkaz na stránku, starší číslo v závorce); u svazků **Dům sňatku**; čipy **S domem s historií** a **Bez domu** ([A6.7.2](A6-views.md#A6.7.2), [A6.7.6](A6-views.md#A6.7.6)); řádky **Domy** v aplikaci novější než 3.41.0 ([A6.7](A6-views.md#A6.7)) |
 | seznamy osob | podmínky **Žil(a) v domě**, **Má dům**, **Žil(a) v domě s historií** a **Přiženil(a) se / přivdala se do domu** (i v letech), podle narození, sňatku, sčítání, bydliště a úmrtí ([A11.2.5](A11-lists-of-people.md#A11.2.5)) |
 | Statistiky | téma **Domy** **Po domech** (s **Období**, **Dům ›**) nebo **Po obcích** (**Domy obce ›**); nejdéle jedna rodina, přiženění a přivdání ([A13.6](A13-tree-statistics.md#A13.6)) |
 | **Přehled stromu** | **Zajímavosti** začínají blokem **Domy** (s historií, nejdéle jedna rodina, [A13.6](A13-tree-statistics.md#A13.6)); detail rodu má údaj **Domy** s hlavním domem rodu ([A4.1](A4-surnames-and-families.md#A4.1)) |
@@ -1552,7 +1560,7 @@ domu a seznam pramenů; zapisuje jen to, co zjistí, s pramenem, a navazující 
 | hledání | skupina **Domy** nad osobami (nejvýš 5); u osoby nalezené číslem domu **Dům ›** |
 | fronta a **Čeká na vyřízení** | úkoly **Historie domu <číslo>, <obec>**, **Převzít rešerši domu <číslo>**, **Kostra obce <obec> pro domy**; **Stránka domu ›**; otázka domu s „Dům <číslo> ›“; nová verze vyprávění „Vyprávění o domě <číslo> čeká na schválení“ ([S10.14](#S10.14)) |
 | okno **Materiály** | **Připojit k…** → **Dům** připojí soubor výzkumu k domu ([A3.5.4](A3-evidence-in-the-app.md#A3.5.4)); **Kde je použit** má řádek **Dům** s odkazem na stránku domu ([A3.5.3](A3-evidence-in-the-app.md#A3.5.3)); filtr **Dům** a na stránce domu **Ukázat v Materiálech ›** ([A3.5.1](A3-evidence-in-the-app.md#A3.5.1)) |
-| vyprávění osoby | v aplikaci odkaz **Dům <číslo> ›** na dům se schváleným vyprávěním ([S10.14](#S10.14)); v knize a ve stránkách rodu i na koncept ([S10.14.2](#S10.14.2)) |
+| vyprávění osoby | v aplikaci odkaz **Dům <číslo> ›** na dům se schváleným vyprávěním (aplikace novější než 3.41.0: i s návrhem) ([S10.14](#S10.14)); v knize a ve stránkách rodu i na koncept ([S10.14.2](#S10.14.2)) |
 | GEDCOM | záznam `_HOUSE` jen pro dům se jménem nebo spojený (obec, čísla s datem, jméno, „tentýž dům“); oddělení, poloha, ruční skrytí polohy a odkryté události jen v JSON (od aplikace 3.37.0 i v GEDCOM, [S10.15](#S10.15)); vyprávění o domě GEDCOM nenese |
 
 - **Výzkum a `_HOUSE`:** `strom sync` čte domy z GEDCOM aplikace jako slovo člověka: jméno, chybějící číslo
@@ -1666,7 +1674,7 @@ převypráví, co doložil výzkum.
   s odkazem **Dům <číslo> ›** na oddíl **Vyprávění**, v terminálu „Nová verze vyprávění o domě <dům> – schválené
   zůstává až do rozhodnutí“. První koncept tam není: schvaluje se na stránce domu, nebo `strom story approve A…`.
 - **Vyprávění osoby**, která v domě žila, má v aplikaci pod textem odkaz **Dům <číslo> ›** na vyprávění domu, jen
-  když dům má schválené vyprávění; text domu se neopakuje. V knize a ve stránkách rodu viz [S10.14.2](#S10.14.2).
+  když dům má schválené vyprávění (v aplikaci novější než 3.41.0 i návrh); text domu se neopakuje. V knize a ve stránkách rodu viz [S10.14.2](#S10.14.2).
 - **Hranice:** aplikace bere vyprávění o domě jen z mostu výzkumu (GEDCOM ho nenese); bez spojení s výzkumem oddíl
   ani odkaz není.
 - **Ovládání:** aplikace: stránka domu → **Vyprávění**, **Schválit ve výzkumu**, **Porovnat**; terminál:

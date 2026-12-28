@@ -25,6 +25,7 @@ import { modeEnv } from "../runners/claude.ts";
 import { globalTargets, installGlobal, isInstalled, uninstallGlobal } from "../agents/global.ts";
 import { syncAgentFiles } from "../agents/files.ts";
 import { AGENTS, findAgent, isAgent, withoutAgentMarks } from "../core/which.ts";
+import { SESSION_BROWSER_ENV } from "../core/browsernext.ts";
 import { withoutSecret } from "../core/bridgeguard.ts";
 import { DESKTOP_APPS, agentsHere, whereToTalk } from "../core/apps.ts";
 import { codexHookState } from "../core/codexhook.ts";
@@ -35,10 +36,13 @@ import { offerLinks } from "../cli/wizard.ts";
 import { isDemo } from "../core/mode.ts";
 import { appOpensLinks, appOpensResearch, appUrlSetting, importAppUrl, installedStromApp, isAppVersion, liveAppUrl, liveAppUrlShown, noticeStromApp, stromAppUrl } from "../core/stromapp.ts";
 import { dropLiveSecret, forgetLive, liveFile, liveRunning, notStartedWhy, serveLive, startLive, stopLive, type LiveInfo } from "../core/live.ts";
+import { appHeard, appWaitMs, awaitApp, familyOf, type Connection } from "../core/liveapp.ts";
+import { clock } from "../core/net.ts";
 import { openForUser } from "../core/open.ts";
 import { createShortcut, openInNewTerminal } from "../core/shortcut.ts";
 import { browserKind, openFileWith, revealFile } from "../core/chromium.ts";
 import { fromWords } from "../cli/move.ts";
+import { ownWords } from "../core/theirs.ts";
 import { finishMovedByFile, movedByFile } from "../core/transfer.ts";
 import { appWindow, openAppIn, replaceGone } from "../core/appbrowser.ts";
 import { endProcess, notOurs, ownProcesses, uninstallPlan, type Removal } from "../core/uninstall.ts";
@@ -62,6 +66,7 @@ import { imageSettings, qualityIn, writeGedcoms, writeTreeGed } from "./output.t
 import { shortcutName } from "../cli/wizard.ts";
 import { refuseInArchive, settleWaiting } from "../core/state.ts";
 import { claudeStateFile, saysDefaultClaudeDir } from "../core/claudedir.ts";
+import { assertNotHanded } from "../core/handover.ts";
 
 /** Has the user trusted this folder in Claude Code already? (Its own record, read only.) */
 function claudeTrusts(root: string, env: Env): boolean {
@@ -112,6 +117,28 @@ function liveAppLine(ctx: Context, lang: string, bridge: string): string {
   return ui(lang, bad.source === "env" ? "ui.doc.appurl.env" : "ui.doc.appurl.config", { value: bad.value });
 }
 
+/** When the Strom app was last heard from by this bridge, or that it never was; nothing for a bridge that keeps no note of it. */
+function liveSeen(lang: string, root: string, info: LiveInfo): { line?: string; data: { appSeen?: { first?: string; last?: string; refused: number } } } {
+  const h = appHeard(root, info);
+  if (!h) return { data: {} };
+  return {
+    line: h.last ? ui(lang, "ui.live.seen", { time: clock(Date.parse(h.last)) }) : ui(lang, "ui.live.unseen"),
+    data: { appSeen: { ...(h.first ? { first: h.first } : {}), ...(h.last ? { last: h.last } : {}), refused: h.refused ?? 0 } },
+  };
+}
+
+/**
+ * What strom app says of a research the app is to follow: that it follows it only when a window of it began to after
+ * the browser opened — else what is true, and what to look at.
+ */
+function followSaid(lang: string, c: Connection, name: string, where: string): string {
+  const time = c.last ? clock(Date.parse(c.last)) : "";
+  if (c.state === "connected") return ui(lang, "ui.app.following", { name, where });
+  if (c.state === "unasked") return ui(lang, "ui.app.follow.unasked", { name, where });
+  if (c.state === "unclear") return ui(lang, "ui.app.follow.unclear", { where, time });
+  return lines(c.last ? ui(lang, "ui.app.follow.older", { where, time }) : ui(lang, "ui.app.follow.none", { name, where }), ui(lang, "ui.app.follow.check"));
+}
+
 /**
  * The bridge as an agent is told of it: that it runs, never its secret address (what the Strom app sends there is the
  * person's — core/bridgeguard.ts); the person opens the app with strom app.
@@ -145,21 +172,22 @@ const AUDIT_SAY: Record<AuditKind, UIKey> = {
 function aboutWaiting(tree: Tree, ref: string, shared: string | undefined): { id: string; say: string } {
   const t = requireRecord<Task>(tree, ref, "task");
   if (t.type !== "task" || t.retracted) throw new UsageError(`no task ${t.id}`, { hint: "strom task list --state waiting" });
+  assertNotHanded(t);
   const lang = tree.lang;
   // a task in the queue the person wants gone through now (the Strom app's link to it): taken up in the conversation
-  if (t.state === "open") return { id: t.id, say: ui(lang, "ui.chat.task.open.say", { task: t.id, what: ((w) => (/[.?!…]$/u.test(w) ? w : `${w}.`))(truncate(t.what, 160)) }) };
+  if (t.state === "open") return { id: t.id, say: ui(lang, "ui.chat.task.open.say", { task: t.id, what: ((w) => (/[.?!…]$/u.test(w) ? w : `${w}.`))(truncate(ownWords(tree, t.id, t.what), 160)) }) };
   if (t.state !== "waiting")
     throw new UsageError(`${t.id} neither waits for the user nor is in the queue (it is ${t.state}) — strom chat --task takes a task that waits, or one in the queue`, { hint: "strom task list --state waiting · strom chat", code: "chat.task-not-waiting" });
   // the task's words end their sentence by themselves (a question its "?"); what it waits for runs on into its place
-  const what = truncate(t.what, 160);
+  const what = truncate(ownWords(tree, t.id, t.what), 160);
   const first = ui(lang, "ui.chat.task.say", {
     task: t.id,
     what: /[.?!…]$/u.test(what) ? what : `${what}.`,
-    on: truncate(t.waitingOn || "–", 200).replace(/(?<!\.)\.$/u, ""),
+    on: truncate(ownWords(tree, t.id, t.waitingOn || "–"), 200).replace(/(?<!\.)\.$/u, ""),
     group: waitGroupOf(tree, t, lang).name,
   });
   const others = sameGroup(tree, t, shared);
-  const more = others.length ? ui(lang, "ui.chat.task.more.say", { tasks: others.map((x) => `${x.id} (${truncate(x.what, 60)})`).join(", ") }) : undefined;
+  const more = others.length ? ui(lang, "ui.chat.task.more.say", { tasks: others.map((x) => `${x.id} (${truncate(ownWords(tree, x.id, x.what), 60)})`).join(", ") }) : undefined;
   // its wait not written as strom needs it (and not kept so by the person): the agent checks it, the fix after a yes (V11)
   const a = audited(t) ? auditOf(tree, t, { shared }) : undefined;
   const check = a?.findings.length && !a.kept ? ui(lang, "ui.chat.task.audit.say", { task: t.id, how: a.findings.map((f) => ui(lang, AUDIT_SAY[f.kind])).join(", ") }) : undefined;
@@ -237,7 +265,9 @@ register({
   examples: ["strom ask", 'strom ask "Why does the app not show the whole tree?"', "strom ask --error tree.changed-outside", "strom ask --print"],
   run: (ctx: Context, { args, opts }) => {
     const question = args.join(" ").trim();
-    const error = typeof opts.error === "string" && opts.error.trim() ? opts.error.trim().toLowerCase() : undefined;
+    // (the code as given; typed in capitals, in small letters)
+    const said = typeof opts.error === "string" && opts.error.trim() ? opts.error.trim() : undefined;
+    const error = said === undefined || ERROR_CODE.test(said) ? said : said.toLowerCase();
     if (error !== undefined && !ERROR_CODE.test(error)) throw new UsageError(`--error takes the code of a message of strom's (tree.changed-outside), not "${truncate(error, 40)}"`, { hint: "strom ask --error tree.changed-outside", code: "ask.error-code" });
     const app = typeof opts.app === "string" && opts.app.trim() ? opts.app.trim() : undefined;
     if (app !== undefined && !isAppVersion(app)) throw new UsageError(`--app takes a version of the Strom app (3.34.1), not "${truncate(app, 40)}"`, { hint: "strom ask --app 3.34.1", code: "ask.app-version" });
@@ -416,6 +446,8 @@ async function converse(ctx: Context, opts: Record<string, string | boolean | st
       const path0 = prependPath(withoutAgentMarks(ctx.env), shimDir(tree, { pin: true }));
       const env: Record<string, string | undefined> = { ...(help ? prependPath(path0, helpShimDir(tree.root)) : path0), ...agentEnv, STROM_WORKER: worker, STROM_IN_AGENT: agent, ...(base.model ? { STROM_MODEL: base.model } : {}), ...(base.effort ? { STROM_MODEL_EFFORT: base.effort } : {}) };
       delete env.STROM_HANDOVER;
+      // whether it has the browser: what it is told of an archive only a browser goes to (core/browsernext.ts)
+      if (agent === "claude" && !help) env[SESSION_BROWSER_ENV] = base.chrome ? "on" : "off";
       // Codex below full works in its sandbox, which lets no reader start: this strom starts them for it, outside it, while
       // the conversation lasts (core/relay.ts) — never for a help conversation, which reads only
       relay = help ? undefined : readerRelay(sandboxOfRun(agent, level), tree.root, worker, env, shared);
@@ -459,7 +491,8 @@ register(
     group: "output",
     description:
       "In a tree, with an app that can take it (from its version 3.0.0), the app opens this research itself — the first time as\n" +
-      "a new tree, after that the same tree updated — and follows it while somebody is at work on it (the live bridge).\n" +
+      "a new tree, after that the same tree updated — and follows it while somebody is at work on it (the live bridge);\n" +
+      "a person is told whether the app connected (waited for 15 s at most), an agent is not kept waiting: strom live.\n" +
       `Otherwise the results are ready for it in output/tree-strom.ged (in the app: Import). Each entry comes with its image,\n` +
       `cut out of its scan (the settings excerpts.*; excerpts.for none: without). Web: {appUrl}`,
     options: [
@@ -483,6 +516,7 @@ register(
       stromAppUrl(ctx.settings);
       const root = appOpensResearch(ctx.settings) ? ctx.locateTree() : undefined;
       if (root) {
+        ctx.worksIn(root);
         const tree = Tree.open(root, ctx.env);
         const name = tree.config.name;
         // Followed while somebody is at work on it: an agent strom started, or the agent asking for it now.
@@ -522,6 +556,8 @@ register(
           const info = startLive(root, ctx.env, { current: true });
           if (!info) throw new StromError("the bridge did not start", { hint: "strom live serve shows why" });
           const url = atPerson(follow ? liveAppUrl(info.url, ctx.settings) : importAppUrl(`${info.url}/tree.ged`, ctx.settings));
+          const was = appHeard(root, info);
+          const since = Date.now();
           const { opened, via } = openAppIn(win, url, ctx.env);
           const browser = win.browser ?? (win.webApp ? { name: win.webApp.browser } : undefined);
           const where = via === "app" ? ui(lang, "ui.app.where.installed") : (browser?.name ?? "");
@@ -537,8 +573,17 @@ register(
             }
             movedText = ui(lang, "ui.app.moved", { browser: win.browser.name, from: fromWords((k) => ui(lang, k), browserKind(moved.from) ?? "other"), file: ctx.display(moved.file) });
           }
-          const text = lines(goneText, movedText, opened ? ui(lang, follow ? "ui.app.following" : "ui.app.research", { name, where }) : ui(lang, "ui.app.url", { url }), withImages);
-          const said = { text, data: { opened, via: via ?? "browser", ...(browser ? { browser: browser.name } : {}), url, bridge: info.url, follow, ...(person ? { person: person.id } : {}) } };
+          // a browser opened is no app connected (K083): a person hears whether it did, waited for a moment — never an
+          // agent, a program (--json) nor what strom runs for the app or a run (STROM_APP_WAIT_MS=0)
+          let connection: Connection | undefined;
+          if (follow && opened) {
+            const waits = !isAgent(ctx.env) && !ctx.json && ctx.env.STROM_FOR_APP !== "1" && ctx.env.STROM_NONINTERACTIVE !== "1";
+            const waitMs = waits ? appWaitMs(ctx.env) : 0;
+            if (waitMs && was && ctx.io.tty) ctx.io.stderr(`${ui(lang, "ui.app.follow.waiting")}\n`);
+            connection = await awaitApp(root, info, { since, was, browser: familyOf(win.browser?.kind), waitMs });
+          }
+          const text = lines(goneText, movedText, connection ? followSaid(lang, connection, name, where) : opened ? ui(lang, "ui.app.research", { name, where }) : ui(lang, "ui.app.url", { url }), withImages);
+          const said = { text, data: { opened, via: via ?? "browser", ...(browser ? { browser: browser.name } : {}), url, bridge: info.url, follow, ...(connection ? { connection: connection.state } : {}), ...(person ? { person: person.id } : {}) } };
           // an agent opens the app for the person, never learns where the bridge takes what the person sends
           return isAgent(ctx.env) ? withoutSecret(said, info.token) : said;
         }
@@ -580,7 +625,8 @@ register(
     description:
       "A small web server on this computer only (127.0.0.1, a secret address), that only reads: the Strom app, opened with\n" +
       "strom app --live, takes the tree from it and hears what changes — who is at work on what, what was recorded, what\n" +
-      "waits for the user. It runs until strom live stop (or the Strom app's switch: its address kept) or the computer\n" +
+      "waits for the user; strom live says when the app was last heard from.\n" +
+      "It runs until strom live stop (or the Strom app's switch: its address kept) or the computer\n" +
       "goes off, or ends by itself after two hours with nobody asking it anything and nobody working in the tree\n" +
       "(live.idleMinutes: minutes, 120 the default; never by itself: strom config set live.idleMinutes 0).\n" +
       "One error does not end it (a read that fails is tried again); what it did and what went wrong is in .strom/live.log.\n" +
@@ -595,10 +641,13 @@ register(
       const tree = bridgeTree(ctx);
       const lang = tree.lang;
       const info = liveRunning(tree.root);
-      if (info && isAgent(ctx.env)) return liveForAgent(lang, info, ui(lang, "ui.live.stophow"));
-      return info
-        ? { text: lines(ui(lang, "ui.live.runs", { url: info.url }), liveAppLine(ctx, lang, info.url), ui(lang, "ui.live.stophow")), data: { running: true, ...info, ...liveAppData(ctx, info.url) } }
-        : { text: ui(lang, "ui.live.none"), data: { running: false } };
+      if (!info) return { text: ui(lang, "ui.live.none"), data: { running: false } };
+      const seen = liveSeen(lang, tree.root, info);
+      if (isAgent(ctx.env)) {
+        const said = liveForAgent(lang, info, lines(seen.line, ui(lang, "ui.live.stophow")));
+        return { ...said, data: { ...said.data, ...seen.data } };
+      }
+      return { text: lines(ui(lang, "ui.live.runs", { url: info.url }), liveAppLine(ctx, lang, info.url), seen.line, ui(lang, "ui.live.stophow")), data: { running: true, ...info, ...liveAppData(ctx, info.url), ...seen.data } };
     },
   },
   {

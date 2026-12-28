@@ -10,6 +10,7 @@ import { spawnSync } from "node:child_process";
 import { liveFile } from "./live.ts";
 import { installation, type Installation } from "./self.ts";
 import type { Env } from "./paths.ts";
+import { utf8Env } from "./utf8env.ts";
 
 /** One process of the table that serves as a bridge: its number, its memory in bytes (resident set; Windows: working set). */
 export interface BridgeRow {
@@ -46,7 +47,9 @@ export interface BridgesHere {
 export type Run = (cmd: string, args: string[], timeoutMs: number) => { status: number | null; stdout: string };
 
 const run: Run = (cmd, args, timeoutMs) => {
-  const r = spawnSync(cmd, args, { encoding: "utf8", timeout: timeoutMs, windowsHide: true, maxBuffer: 32 * 1024 * 1024 });
+  const r = spawnSync(cmd, args, {
+    encoding: "utf8", timeout: timeoutMs, windowsHide: true, maxBuffer: 32 * 1024 * 1024, ...(cmd === "lsof" ? { env: utf8Env() } : {}),
+  });
   return { status: r.error ? null : r.status, stdout: r.stdout ?? "" };
 };
 

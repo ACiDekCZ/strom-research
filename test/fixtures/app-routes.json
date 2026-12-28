@@ -192,6 +192,7 @@
   {"method": "POST", "route": "material/assign", "example": "material/assign", "body": {}},
   {"method": "POST", "route": "material/hide", "example": "material/hide", "body": {}},
   {"method": "POST", "route": "material/edit", "example": "material/edit", "body": {}},
+  {"method": "POST", "route": "material/save", "example": "material/save", "body": {}},
   {"method": "POST", "route": "material/delete", "example": "material/delete", "body": {"dryRun": true}},
   {"method": "POST", "route": "material/delete", "example": "material/delete", "body": {"confirm": "x"}},
   {"method": "POST", "route": "material/sort", "example": "material/sort", "body": {}},
@@ -259,6 +260,13 @@
   {"method": "POST", "route": "device/me", "example": "device/me", "body": {}},
   {"method": "POST", "route": "material/regions", "example": "material/regions", "body": {}},
   {"method": "POST", "route": "material/regions/find", "example": "material/regions/find", "body": {}},
-  {"method": "POST", "route": "settings/regions", "example": "settings/regions", "body": {"auto": true}}
+  {"method": "POST", "route": "settings/regions", "example": "settings/regions", "body": {"auto": true}},
+  {"method": "GET", "route": "archives", "example": "archives"},
+  {"method": "POST", "route": "archives/route", "example": "archives/route", "body": {"route": "manual"}},
+  {"method": "POST", "route": "archives/route", "example": "archives/route", "body": {"route": "browser"}},
+  {"method": "POST", "route": "archives/common", "example": "archives/common", "body": {}},
+  {"method": "POST", "route": "archives/sign", "example": "archives/sign", "body": {"do": "start"}},
+  {"method": "POST", "route": "archives/sign", "example": "archives/sign", "body": {"do": "cancel"}},
+  {"method": "POST", "route": "archives/revoke", "example": "archives/revoke", "body": {}}
  ]
 }

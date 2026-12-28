@@ -53,19 +53,21 @@ function put(url: string, body: Buffer | Uint8Array, headers: Record<string, str
  */
 async function world(): Promise<{ w: World; shared: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
-  await w.ok(["recordset", "add", "Lhota N 1850–1870", "--url", "https://archive.example.org/book/77"]); // B1
   const add = (what: string, where = "B1") => w.ok(["task", "add", what, "--level", "link", "--where", where, "--why", "a", "--done-when", "b", "--about", "P1", "--anyway"]);
-  await add("Křest Jana"); // T1
-  await add("Oddavky Jana"); // T2
-  await add("Vzpomínky na Jana", "matrika Lhota"); // T3
-  await add("Ověřit knihu", "matrika Lhota"); // T4
-  await w.ok(["task", "wait", "T1", "--images", "B1:9-10", "--on", "snímky 9–10 knihy Lhota"]);
-  await w.ok(["task", "wait", "T2", "--kind", "web", "--url", "https://archive.example.org/book/77", "--on", "projít knihu Lhota"]);
-  await w.ok(["task", "wait", "T3", "--on", "Vzpomínky rodiny na Jana.", "--kind", "family"]);
-  await w.ok(["search", "add", "Kniha", "--method", "web", "--result", "inconclusive", "--task", "T4", "--note", "closed.example.com refused automated access"]);
-  await w.ok(["task", "wait", "T4", "--check", "https://closed.example.com/book/1", "--on", "Je kniha vidět?"]);
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
+    await w.ok(["recordset", "add", "Lhota N 1850–1870", "--url", "https://archive.example.org/book/77"]); // B1
+    await add("Křest Jana"); // T1
+    await add("Oddavky Jana"); // T2
+    await add("Vzpomínky na Jana", "matrika Lhota"); // T3
+    await add("Ověřit knihu", "matrika Lhota"); // T4
+    await w.ok(["task", "wait", "T1", "--images", "B1:9-10", "--on", "snímky 9–10 knihy Lhota"]);
+    await w.ok(["task", "wait", "T2", "--kind", "web", "--url", "https://archive.example.org/book/77", "--on", "projít knihu Lhota"]);
+    await w.ok(["task", "wait", "T3", "--on", "Vzpomínky rodiny na Jana.", "--kind", "family"]);
+    await w.ok(["search", "add", "Kniha", "--method", "web", "--result", "inconclusive", "--task", "T4", "--note", "closed.example.com refused automated access"]);
+    await w.ok(["task", "wait", "T4", "--check", "https://closed.example.com/book/1", "--on", "Je kniha vidět?"]);
+  });
   return { w, shared: path.join(w.home, "shared") };
 }
 

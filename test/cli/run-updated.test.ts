@@ -19,9 +19,11 @@ const opts = { skip: !hasGit };
  */
 async function research(onDisk: boolean): Promise<{ w: World; disk: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "ABT 1790", "--born-place", "Lhota"]);
-  await w.ok(["task", "add", "Křest Jana Lhotáka", "--level", "locate", "--where", "Lhota", "--why", "rodiče", "--done-when", "zápis", "--about", "P1"]);
+  await w.ready(`research ${JSON.stringify([onDisk])}`, async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "ABT 1790", "--born-place", "Lhota"]);
+    await w.ok(["task", "add", "Křest Jana Lhotáka", "--level", "locate", "--where", "Lhota", "--why", "rodiče", "--done-when", "zápis", "--about", "P1"]);
+  });
   const disk = path.join(w.dir, "disk-package.json");
   const agent = path.join(w.dir, "newer-agent.mjs");
   fs.writeFileSync(

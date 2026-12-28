@@ -7,13 +7,16 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Context } from "./context.ts";
-import { outOfAnswers, translator, type Run } from "./menu-parts.ts";
+import { droppedPaths, outOfAnswers, pause, translator, type Run } from "./menu-parts.ts";
+import { expandHome } from "../core/paths.ts";
 import { askPaths, directionTasks, offerChat, setDirection } from "./menu-research.ts";
 import { humanClaim, humanCost, humanDay, humanTask, humanWhen, whoSaid } from "./human.ts";
 import { lines, truncate } from "./format.ts";
 import { isArchive } from "../core/mode.ts";
+import { decideKey, handoverDecides, type DecideSource } from "../core/handoverdecide.ts";
 import type { UIKey } from "./ui.ts";
 import { actsAsArchive, kindOf, type Kind } from "../core/state.ts";
+import { sessionSaid } from "../core/theirs.ts";
 import { Tree } from "../core/tree.ts";
 import { DEFAULT_RUN_MINUTES, DEFAULT_RUN_PARALLEL, readStored } from "../core/config.ts";
 import { lineRunFilter, runRefusal } from "../core/linerun.ts";
@@ -79,6 +82,7 @@ import { BATCH_MAX, identifyEstimate, PLACES_IDENTIFY_ORIGIN } from "../core/pla
 import { placeView, queueView } from "../core/placesview.ts";
 import { kindsAdded, kindsOf, kindsSetting } from "../core/eventkinds.ts";
 import { alignEmpty, kindNames, planAlign } from "../core/historyalign.ts";
+import { handedTo, isHanded } from "../core/handover.ts";
 
 /** A note under a question as its lines (what a device's dialog shows). */
 const noteLines = (note: string | undefined): string[] => (note ?? "").split("\n").filter((l) => l.trim());
@@ -98,14 +102,16 @@ export async function asks(ctx: Context, lang: string, root: string, what: strin
  * question is turned on again. Still asked: a question that says a price in money (`priced`), an agent's or a script's
  * own command (only the person in their terminal), and all the rest (consents, deletions, the gate of strom run).
  */
-export async function asksToStart(ctx: Context, lang: string, root: string, what: string, note?: string, suggested = true, priced = false): Promise<boolean> {
+export async function asksToStart(ctx: Context, lang: string, root: string, what: string, note?: string, suggested = true, priced = false, unwatched = false): Promise<boolean> {
+  // work on the queue with the condition switched off by the person (run.gate off, B088): their yes to its use, said in one line
+  const off = unwatched && !priced && ctx.interactive && !isAgent(ctx.env);
   // a device's preview (spec 094 K3.15): a price in money stays the terminal's, run.confirm no starts at once, else the
   // device asks this question itself
-  if (ctx.devicePreview) throw new DevicePreview(priced ? { kind: "computer", why: "price" } : startsUnasked(ctx) ? { kind: "started" } : { kind: "ask", what, note: noteLines(note) });
-  if (!startsUnasked(ctx, priced)) return asks(ctx, lang, root, what, note, suggested);
+  if (ctx.devicePreview) throw new DevicePreview(priced ? { kind: "computer", why: "price" } : startsUnasked(ctx) || off ? { kind: "started" } : { kind: "ask", what, note: noteLines(note) });
+  if (!startsUnasked(ctx, priced) && !off) return asks(ctx, lang, root, what, note, suggested);
   const name = Tree.open(root, ctx.env).config.name;
   const said = what.trim().replace(/[.:]$/u, "");
-  ctx.io.stdout((ctx.deviceYes ? deviceYesLine(ctx.deviceYes, lang, said, name) : translator(lang)("ui.link.noconfirm", { what: said, name })) + "\n");
+  ctx.io.stdout((ctx.deviceYes ? deviceYesLine(ctx.deviceYes, lang, said, name) : translator(lang)(startsUnasked(ctx) ? "ui.link.noconfirm" : "ui.link.unwatched", { what: said, name })) + "\n");
   return true;
 }
 
@@ -136,6 +142,13 @@ function stop(ctx: Context, line: string): false {
   return false;
 }
 
+/** A task handed over to another person or computer (core/handover.ts): said to whom, nothing done. */
+function stopHanded(ctx: Context, lang: string, task: Task): false {
+  const h = handedTo(task)!;
+  const t = translator(lang);
+  return stop(ctx, `${t("ui.error.task.handed", { task: task.id, to: h.to, since: h.since })}\n→ ${t("ui.error.task.handed.hint", { task: task.id })}`);
+}
+
 /** strom in a research's folder (none: where the person is), its output shown or not, or handed to `said`. */
 export type RunIn = (root: string | undefined) => Promise<(argv: string[], quiet?: boolean, said?: (text: string) => void) => Promise<number>>;
 
@@ -145,6 +158,7 @@ export async function taskDo(ctx: Context, run: Run, lang: string, root: string,
   const tree = Tree.open(root, ctx.env);
   const task = tree.get<Task>(id);
   if (!task || task.retracted) return stop(ctx, t("ui.link.task.none", { task: id }));
+  if (isHanded(task)) return stopHanded(ctx, lang, task);
   const can = { park: ["open"], drop: ["open", "parked", "waiting"], wake: ["parked", "waiting"] }[what];
   if (!can.includes(task.state)) return stop(ctx, t("ui.link.task.cannot"));
   if (!(await asks(ctx, lang, root, t(`ui.link.what.task.${what}`, { what: humanTask(tree, task.what, lang) })))) return false;
@@ -229,6 +243,7 @@ export async function waitingDo(ctx: Context, run: Run, lang: string, root: stri
   const task = tree.get<Task>(id);
   if (!task || task.type !== "task" || task.retracted) return stop(ctx, t("ui.link.task.none", { task: id }));
   if (task.state !== "waiting") return stop(ctx, t("ui.link.notask"));
+  if (isHanded(task)) return stopHanded(ctx, lang, task);
   const shown = humanTask(tree, task.what, lang);
   if (what === "chat") {
     if (menu) return (await run(["chat", "--task", task.id])) === 0;
@@ -730,7 +745,7 @@ export async function workRun(ctx: Context, run: Run, lang: string, root: string
   const queue = taskQueue(tree, { strategy: ctx.settings.strategy(tree.config), ...RUN_TURNS }).filter((x) => !held.has(x.id) && takes(x));
   if (!queue.length) return stop(ctx, t("ui.link.work.empty"));
   let tasks = what === "tasks" ? (n ?? LINK_WORK_DEFAULT) : undefined;
-  if (what === "loop" && !ctx.settings.runGate()) {
+  if (what === "loop" && !ctx.settings.runGate() && !ctx.settings.runGateOff()) {
     // automatic work only under a gate of the person's: none set, not started — n tasks, the gate as in the settings, or nothing
     out(ctx, t("ui.link.work.nogate"));
     const i = await ctx.choose(t("ui.link.work.instead"), [{ label: t("ui.link.work.instead.tasks") }, { label: t("ui.link.work.instead.gate") }], 2, { back: t("ui.link.work.instead.none") });
@@ -748,7 +763,7 @@ export async function workRun(ctx: Context, run: Run, lang: string, root: string
       const { chooseGate } = await import("./menu-settings.ts");
       await chooseGate(ctx, run, lang, root);
       ctx.settings.reload();
-      if (!ctx.settings.runGate()) return stop(ctx, t("ui.link.work.gate.still"));
+      if (!ctx.settings.runGate() && !ctx.settings.runGateOff()) return stop(ctx, t("ui.link.work.gate.still"));
     }
   }
   const fresh = Tree.open(root, ctx.env);
@@ -768,10 +783,27 @@ export async function workRun(ctx: Context, run: Run, lang: string, root: string
     t("ui.link.cost"),
   );
   const said = tasks !== undefined ? t("ui.link.what.work.tasks", { n: tasks }) : t("ui.link.what.work.loop");
-  if (!(await asksToStart(ctx, lang, root, said, note, false))) return false;
+  if (!(await asksToStart(ctx, lang, root, said, note, false, false, ctx.settings.runGateOff()))) return false;
   out(ctx, t("ui.link.work.stop"));
   const of = [...(line ? ["--research", line.id] : []), ...(chosen ? chosen.args : [])];
   return (await run(tasks !== undefined ? ["run", ...of, "--tasks", String(tasks)] : ["run", ...of, "--loop"])) === 0;
+}
+
+/**
+ * How many runs of the agent work at once in one tree, raised from the Strom app (link runs, B087): today's limit, the
+ * new one and what it costs, set (run.parallel) only on the person's yes in their own terminal — asked always, whatever
+ * run.confirm and run.gate say; an agent or a script gets the command for a person. No more than today: only said.
+ */
+export async function runsLimit(ctx: Context, run: Run, lang: string, max: number): Promise<boolean> {
+  const t = translator(lang);
+  ctx.settings.reload();
+  const now = ctx.settings.number("run.parallel", undefined, DEFAULT_RUN_PARALLEL);
+  if (max <= now) return stop(ctx, t("ui.link.runs.same", { now }));
+  if (!ctx.interactive || isAgent(ctx.env) || ctx.deviceYes) return stop(ctx, t("ui.link.runs.person", { max }));
+  if (!(await ctx.confirm(t("ui.link.runs.ask", { now, max }), false))) return false;
+  if ((await run(["config", "set", "run.parallel", String(max)], true)) !== 0) return false;
+  out(ctx, t("ui.link.runs.done", { max }));
+  return true;
 }
 
 /** What a link work asks this run alone to work with (spec 181): each left out as by default. */
@@ -839,7 +871,7 @@ async function workOn(ctx: Context, run: Run, lang: string, root: string, tree: 
     gate ? t("ui.link.work.gate.once", { gate }) : t("ui.link.work.gate.none"),
     t("ui.link.cost"),
   );
-  if (!(await asksToStart(ctx, lang, root, t("ui.link.what.work.picked", { n: open.length }), note, false))) return false;
+  if (!(await asksToStart(ctx, lang, root, t("ui.link.what.work.picked", { n: open.length }), note, false, false, ctx.settings.runGateOff()))) return false;
   out(ctx, t("ui.link.work.stop"));
   return (await run(["run", ...(chosen ? chosen.args : []), "--task", open.map((x) => x.id).join(",")])) === 0;
 }
@@ -973,7 +1005,7 @@ export function sessionsView(ctx: Context, lang: string, root: string): void {
   const shown = all.slice(0, 15);
   for (const s of shown) {
     const task = s.task ? tree.get<Task>(s.task) : undefined;
-    const agent = PROFILES[s.agent ?? ""]?.name ?? s.agent ?? "";
+    const agent = sessionSaid(s, lang) ?? PROFILES[s.agent ?? ""]?.name ?? s.agent ?? "";
     const what = truncate(humanTask(tree, task?.what ?? s.summary ?? "", lang), 80);
     const spent = sessionCost(s.metrics);
     const cost = spent !== undefined ? `${humanCost(spent, lang)}${costPartial(s.metrics) ? "+" : ""}` : "";
@@ -1287,6 +1319,22 @@ export async function hypothesesDo(ctx: Context, run: Run, lang: string, root: s
   return true;
 }
 
+/**
+ * The agent deciding the results of tasks handed over, as the Strom app asks it (strom-research://handover?…&decide=agent):
+ * what it means and the question are the command's own (strom config set handover.decide.<source> agent --for-tree).
+ */
+export async function handoverDecideDo(ctx: Context, run: Run, lang: string, root: string, source: DecideSource): Promise<boolean> {
+  const t = translator(lang);
+  const own = source === "own";
+  if (handoverDecides(ctx.settings, root)[source] === "agent") return stop(ctx, t(own ? "ui.link.handover.own.already" : "ui.link.handover.other.already"));
+  out(ctx, t("ui.link.asks", { what: t(own ? "ui.link.what.handover.own" : "ui.link.what.handover.other"), name: Tree.open(root, ctx.env).config.name }));
+  if ((await run(["config", "set", decideKey(source), "agent", "--for-tree"], true)) !== 0) return false;
+  ctx.settings.reload();
+  if (handoverDecides(ctx.settings, root)[source] !== "agent") return false;
+  out(ctx, t(own ? "ui.link.handover.own.done" : "ui.link.handover.other.done"));
+  return true;
+}
+
 /** Why the person decides so: asked until said ("0" or no more answers: nothing decided). */
 export async function askWhy(ctx: Context, lang: string): Promise<string | undefined> {
   const t = translator(lang);
@@ -1437,6 +1485,28 @@ export function treesToOpen(ctx: Context): { name: string; root: string; kind: K
     }
   }
   return found;
+}
+
+/**
+ * A task somebody sent (strom-research://handover?do=open, spec 201 U9): its file asked for — dragged into the window —,
+ * then as strom unpack: what is in it, the person's yes. A file that is no such one is said and asked for again.
+ */
+export async function openTaskFile(ctx: Context, runIn: RunIn): Promise<boolean> {
+  const lang = ctx.uiLang();
+  const t = translator(lang);
+  out(ctx, t("ui.link.handover.title"));
+  out(ctx, t("ui.link.handover.what"));
+  const run = await runIn(undefined);
+  const at = (p: string) => path.resolve(ctx.startedIn, expandHome(p, ctx.env));
+  for (;;) {
+    out(ctx, "");
+    const answer = (await ctx.ask(t("ui.unpack.file"))).trim();
+    if (!answer || answer === "0") return false;
+    const dropped = droppedPaths(answer).map(at);
+    if ((await run(["unpack", dropped.length === 1 && fs.existsSync(dropped[0]!) ? dropped[0]! : at(answer)])) === 0) break;
+  }
+  await pause(ctx, lang, "ui.enter.close");
+  return true;
 }
 
 /**

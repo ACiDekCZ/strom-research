@@ -41,12 +41,14 @@ const appFile = (w: World) => exportGedcom(open(w), { for: "strom", head: gitHea
  */
 async function setUp(as: { tty?: boolean } = PERSON): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"], as); // P0001
-  await w.ok(["event", "add", "P0001", "CHR", "--date", "3 MAR 1871", "--place", "Lhota", "--note", "Kmotr z Lhoty.", "--with", "godparent:Marie Lhotáková (selka z Lhoty)"], as);
-  await w.ok(["person", "add", "Ludmila /Lhotáková/", "--sex", "F"], as); // P0002
-  await w.ok(["event", "add", "P0002", "BIRT", "--date", "1874", "--place", "Lhota", "--with", "midwife:Anna Lhotová"], as);
+  await w.ready(`setUp ${JSON.stringify([as])}`, async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"], as); // P0001
+    await w.ok(["event", "add", "P0001", "CHR", "--date", "3 MAR 1871", "--place", "Lhota", "--note", "Kmotr z Lhoty.", "--with", "godparent:Marie Lhotáková (selka z Lhoty)"], as);
+    await w.ok(["person", "add", "Ludmila /Lhotáková/", "--sex", "F"], as); // P0002
+    await w.ok(["event", "add", "P0002", "BIRT", "--date", "1874", "--place", "Lhota", "--with", "midwife:Anna Lhotová"], as);
+  });
   return w;
 }
 

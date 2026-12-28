@@ -25,22 +25,25 @@ type Ch = { kind: string; action: string; person?: string; family?: string; case
  */
 async function world(): Promise<{ w: World; given: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["source", "add", "Rodokmen Lhotáků", "--kind", "other"]); // S1
-  await w.ok(["source", "add", "Křest Ondřeje Lhotáka 1900", "--kind", "baptism", "--transcript", "Ondřej, syn Václava Lhotáka."]); // S2
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]); // P1
-  await w.ok(["event", "add", "P1", "BIRT", "--date", "1871", "--place", "horní lhota", "--cite", "S1", "--status", "lead"]); // E1
-  await w.ok(["event", "add", "P1", "OCCU", "--value", "tkadlec", "--date", "1900", "--status", "lead"]); // E2
-  await w.ok(["event", "add", "P1", "DEAT", "--date", "1930", "--place", "Lhota", "--status", "lead"]); // E3
-  await w.ok(["event", "add", "P1", "RESI", "--date", "1910", "--place", "лгота", "--status", "lead"]); // E4
-  await w.ok(["person", "add", "Ludmila /Lhotáková/", "--sex", "F"]); // P2
-  await w.ok(["person", "add", "Ondřej /Lhoták/", "--sex", "M"]); // P3
-  await w.ok(["event", "add", "P3", "BAPM", "--date", "3 MAR 1900", "--place", "lhotka", "--cite", "S2"]); // E5
-  await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
-  await w.ok(["event", "add", "F1", "MARR", "--date", "1898", "--place", "dolní lhota", "--status", "lead"]); // E6
-  const given = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
+  const { given } = await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["source", "add", "Rodokmen Lhotáků", "--kind", "other"]); // S1
+    await w.ok(["source", "add", "Křest Ondřeje Lhotáka 1900", "--kind", "baptism", "--transcript", "Ondřej, syn Václava Lhotáka."]); // S2
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]); // P1
+    await w.ok(["event", "add", "P1", "BIRT", "--date", "1871", "--place", "horní lhota", "--cite", "S1", "--status", "lead"]); // E1
+    await w.ok(["event", "add", "P1", "OCCU", "--value", "tkadlec", "--date", "1900", "--status", "lead"]); // E2
+    await w.ok(["event", "add", "P1", "DEAT", "--date", "1930", "--place", "Lhota", "--status", "lead"]); // E3
+    await w.ok(["event", "add", "P1", "RESI", "--date", "1910", "--place", "лгота", "--status", "lead"]); // E4
+    await w.ok(["person", "add", "Ludmila /Lhotáková/", "--sex", "F"]); // P2
+    await w.ok(["person", "add", "Ondřej /Lhoták/", "--sex", "M"]); // P3
+    await w.ok(["event", "add", "P3", "BAPM", "--date", "3 MAR 1900", "--place", "lhotka", "--cite", "S2"]); // E5
+    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
+    await w.ok(["event", "add", "F1", "MARR", "--date", "1898", "--place", "dolní lhota", "--status", "lead"]); // E6
+    const given = path.join(w.dir, "given.ged");
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
+    return { given };
+  });
   return { w, given };
 }
 
@@ -161,12 +164,15 @@ const IMPORTED = ["0 HEAD", "1 SOUR MyHeritage", "2 VERS 8.0", "1 CHAR UTF-8", "
 /** Jan's birth of an imported family tree (a lead, the import's value), and the file the Strom app was given. */
 async function imported(): Promise<{ w: World; given: string; fact: Ev }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  const file = path.join(w.dir, "lhotakovi.ged");
-  fs.writeFileSync(file, IMPORTED);
-  await w.ok(["intake", file], { env: { CLAUDECODE: "1" } });
-  const given = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
+  const { given } = await w.ready("imported", async () => {
+    await w.withTree("Lhotákovi");
+    const file = path.join(w.dir, "lhotakovi.ged");
+    fs.writeFileSync(file, IMPORTED);
+    await w.ok(["intake", file], { env: { CLAUDECODE: "1" } });
+    const given = path.join(w.dir, "given.ged");
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
+    return { given };
+  });
   const fact = (await ev(w, "P1", "BIRT"))[0]!;
   assert.equal(fact.place, "lhota");
   assert.ok(fact.origin, "the import's value");

@@ -37,26 +37,28 @@ const commits = (w: World, from: string, to: string) => Number(execFileSync("git
 /** Two lines: Jan's (P1) with four tasks of records and one to enrich, Marie's (P2) with one of each. */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]);
-  await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P2
-  await w.ok(["research", "new", "Předci Marie", "--person", "P2"]);
-  await w.ok(["task", "add", "Křest Jana", "--level", "locate", "--where", "katalog archivu Lhota", "--why", "rodiče", "--done-when", "zápis", "--about", "P1"]);
-  const tree = Tree.open(w.cwd, w.env);
-  const { research: _none, ...plain } = tree.get<Task>("T0001")!;
-  tree.withTreeLock(() => {
-    const made: Task[] = [];
-    const add = (what: string, about: string, level: Task["level"]) => made.push({ ...plain, id: tree.allocate("T"), what, subject: [about], level });
-    add("Oddavky Jana", "P0001", "locate");
-    add("Úmrtí Jana", "P0001", "locate");
-    add("Křest otce Jana", "P0001", "locate");
-    add("Povolání Jana", "P0001", "enrich");
-    add("Křest Marie", "P0002", "locate");
-    add("Domek Marie", "P0002", "enrich");
-    tree.putMany(made, [], { op: "task.add", targets: made.map((t) => t.id), summary: `${made.length} tasks` });
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]);
+    await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P2
+    await w.ok(["research", "new", "Předci Marie", "--person", "P2"]);
+    await w.ok(["task", "add", "Křest Jana", "--level", "locate", "--where", "katalog archivu Lhota", "--why", "rodiče", "--done-when", "zápis", "--about", "P1"]);
+    const tree = Tree.open(w.cwd, w.env);
+    const { research: _none, ...plain } = tree.get<Task>("T0001")!;
+    tree.withTreeLock(() => {
+      const made: Task[] = [];
+      const add = (what: string, about: string, level: Task["level"]) => made.push({ ...plain, id: tree.allocate("T"), what, subject: [about], level });
+      add("Oddavky Jana", "P0001", "locate");
+      add("Úmrtí Jana", "P0001", "locate");
+      add("Křest otce Jana", "P0001", "locate");
+      add("Povolání Jana", "P0001", "enrich");
+      add("Křest Marie", "P0002", "locate");
+      add("Domek Marie", "P0002", "enrich");
+      tree.putMany(made, [], { op: "task.add", targets: made.map((t) => t.id), summary: `${made.length} tasks` });
+    });
+    tree.commit("tasks");
   });
-  tree.commit("tasks");
   return w;
 }
 

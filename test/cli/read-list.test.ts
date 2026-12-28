@@ -63,13 +63,15 @@ function reader(w: World): { file: string; got: () => number[][] } {
 
 async function book(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  w.env.STROM_LANG = "en";
-  await w.ok(["recordset", "add", "Žďár N 1820–1830", "--kinds", "baptism", "--places", "Žďár", "--years", "1820-1830"]);
-  const scans = path.join(w.dir, "scans");
-  fs.mkdirSync(scans);
-  ["base420.jpg", "base444.jpg", "cmyk.jpg", "grey.jpg", "prog420.jpg"].forEach((f, i) => fs.copyFileSync(path.join(fixtures, f), path.join(scans, `s000${i + 1}.jpg`)));
-  await w.ok(["media", "add", scans, "--recordset", "B1"]);
+  await w.ready("book", async () => {
+    await w.withTree();
+    w.env.STROM_LANG = "en";
+    await w.ok(["recordset", "add", "Žďár N 1820–1830", "--kinds", "baptism", "--places", "Žďár", "--years", "1820-1830"]);
+    const scans = path.join(w.dir, "scans");
+    fs.mkdirSync(scans);
+    ["base420.jpg", "base444.jpg", "cmyk.jpg", "grey.jpg", "prog420.jpg"].forEach((f, i) => fs.copyFileSync(path.join(fixtures, f), path.join(scans, `s000${i + 1}.jpg`)));
+    await w.ok(["media", "add", scans, "--recordset", "B1"]);
+  });
   return w;
 }
 

@@ -136,6 +136,11 @@ sám, jakmile citovaný záznam ukazuje na jednu verzi; jeho rozhodnutí je ozna
 **Rozhoduje člověk**: agent jen navrhne a rozhodnutí čeká v **Co čeká**. Zpět na rozhodování člověka:
 `strom config set hypotheses.decide person`.
 
+Ve výzkumu novějším než 1.46.0 platí tatáž volba i pro úkoly k přehodnocení
+([R2.2.5](R2-lines-and-queue.md#R2.2.5)) a jmenuje se **Kdo rozhoduje hypotézy a úkoly k přehodnocení**, v aplikaci
+novější než 3.41.0 také. Dřív uložená volba pro hypotézy platí i pro úkoly. Přepnutí nemění nic už rozhodnutého
+a návrhy, které už čekají, rozhodne člověk.
+
 - **Hlídá kód:**
   - bez uložené volby rozhoduje AI: u nového výzkumu, u výzkumu založeného dřív (do verze 1.28.0 volba nebyla), při
     nastavení bez terminálu a když nastavení spustí agent. Uložená volba (**Rozhoduje člověk** i **Rozhoduje AI**)
@@ -144,14 +149,18 @@ sám, jakmile citovaný záznam ukazuje na jednu verzi; jeho rozhodnutí je ozna
     AI – výzkum pokračuje, aniž by hypotézy čekaly; každé její rozhodnutí je označené a dá se změnit.“ Enter ji
     vezme bez dalšího potvrzení. Zvolené **Rozhoduje člověk** se uloží a další `strom setup` ho nabídne jako
     současnou volbu;
-  - kde je uložené **Rozhoduje člověk**, zapne **Rozhoduje AI** znovu jen člověk v terminálu: otázka vysvětlí, co to
-    znamená, a chce druhé ano. Totéž platí pro smazání uložené volby (`strom config unset hypotheses.decide`), protože
-    bez ní rozhoduje AI. Agentovi strom obojí odmítne. Zpět na **Rozhoduje člověk** jde kdykoli, bez potvrzení;
-  - aplikace při uložené **Rozhoduje člověk** a 10 a více otevřených hypotézách stromu nabídne v **Co ví výzkum**, oddíl
-    **Hypotézy**, jednou větou přepnutí: „N otevřených hypotéz čeká na rozhodnutí člověka; při „Rozhoduje AI“ je agent
-    rozhodne sám, každou s důvodem.“ **Přepnout na „Rozhoduje AI“** otevře výzkum v terminálu, kde se volba potvrdí
-    druhým ano; v aplikaci se AI nezapne. **Skrýt** nabídku u tohoto výzkumu skryje natrvalo (v tomto prohlížeči).
-    Nabídka je jen u výzkumu na tomto počítači, který volbu umí a odkaz do výzkumu nabízí ([S3.5](S3-what-the-research-knows.md#S3.5));
+  - kde je uložené **Rozhoduje člověk**, zapne **Rozhoduje AI** znovu jen člověk: v terminálu, kde otázka vysvětlí, co
+    to znamená, a chce druhé ano, nebo v aplikaci na počítači s výzkumem po potvrzení otázky **Nechat hypotézy a úkoly
+    k přehodnocení rozhodovat AI?** (**Zapnout**; aplikace novější než 3.41.0, výzkum novější než 1.46.0). Smazat
+    uloženou volbu (`strom config unset hypotheses.decide`) jde jen v terminálu, také s druhým ano, protože bez ní
+    rozhoduje AI. Agentovi strom obojí odmítne; z telefonu ani dalšího zařízení se tato volba nemění. Zpět na
+    **Rozhoduje člověk** jde kdykoli, bez potvrzení;
+  - aplikace při uložené **Rozhoduje člověk** a 10 a více otevřených hypotézách stromu nabídne v **Co ví výzkum**,
+    oddíl **Hypotézy**, jednou větou přepnutí: „N otevřených hypotéz čeká na rozhodnutí člověka; při „Rozhoduje AI“ je
+    agent rozhodne sám, každou s důvodem.“ **Přepnout na „Rozhoduje AI“** ukáže tutéž otázku a po potvrzení volbu
+    zapne přímo v aplikaci; se starším výzkumem otevře výzkum v terminálu, kde se volba potvrdí druhým ano. **Skrýt**
+    nabídku u tohoto výzkumu skryje natrvalo (v tomto prohlížeči). Nabídka je jen u výzkumu na tomto počítači, který
+    volbu umí a odkaz do výzkumu nabízí ([S3.5](S3-what-the-research-knows.md#S3.5));
   - volba platí pro výzkumy na tomto počítači. Výzkum může mít vlastní (`--for-tree`); volba z aplikace se zapíše
     jen tomu výzkumu;
   - agent rozhodne jen verzi, kterou podporuje citovaný pramen výzkumu (S…). Bez něj strom odmítne a nabídne návrh
@@ -168,15 +177,17 @@ sám, jakmile citovaný záznam ukazuje na jednu verzi; jeho rozhodnutí je ozna
 - **Jen metodika:** agent řekne člověku jednou větou, co rozhodl.
 - **Ovládání:** terminál: úvodní nastavení `strom setup`, krok **Kdo rozhoduje hypotézy – nejistá spojení lidí?** (jen
   když nastavení dělá člověk v terminálu; bez terminálu se neptá a platí uložená volba, bez ní **Rozhoduje AI**;
-  doporučení je jen tady, menu Nastavení nabídne současnou volbu); menu **Nastavení** →
-  **Jazyk, agent, model, co smí agent sám, příběhy… (průvodce nastavením)** → **Kdo rozhoduje hypotézy: …**;
-  `strom config set hypotheses.decide person|agent [--for-tree]`, platnou hodnotu ukáže `strom config where`.
-  Zpět na rozhodování člověka: `strom config set hypotheses.decide person`.
-  Aplikace: **Výzkum** → **Další** → **Výzkum u tohoto stromu…** → **Kdo rozhoduje hypotézy**: **Rozhoduje člověk** se
-  do výzkumu zapíše hned, **Rozhoduje AI** potvrdí výzkum v terminálu (**Potvrdit ve výzkumu**). Řádek se ukáže jen
-  s výzkumem, který volbu umí. Nabídka v **Co ví výzkum** → **Hypotézy**: **Přepnout na „Rozhoduje AI“**, **Skrýt**.
+  doporučení je jen tady, menu Nastavení nabídne současnou volbu); menu **Nastavení** → **Jazyk, agent, model, co smí
+  agent sám, příběhy… (průvodce nastavením)** → **Kdo rozhoduje hypotézy: …**; `strom config set hypotheses.decide
+  person|agent [--for-tree]`, platnou hodnotu ukáže `strom config where`. Zpět na rozhodování člověka: `strom config
+  set hypotheses.decide person`. Aplikace: **Výzkum** → **Další** → **Výzkum u tohoto stromu…** → **Kdo rozhoduje
+  hypotézy**: **Rozhoduje člověk** se do výzkumu zapíše hned, **Rozhoduje AI** po potvrzení v aplikaci (**Zapnout**),
+  se starším výzkumem v jeho terminálu (**Potvrdit ve výzkumu**). Řádek se ukáže jen s výzkumem, který volbu umí.
+  Nabídka v **Co ví výzkum** → **Hypotézy**: **Přepnout na „Rozhoduje AI“**, **Skrýt**.
 - **Platí od:** výzkum 1.29.0, aplikace 3.25.0
 
+<!-- zdroj (zapnutí v aplikaci): research:42170e9a src/core/live.ts POST /hypotheses, /handover/decide {confirmed} (decide.app), src/commands/setup.ts decidedInApp, src/core/device-allow.ts · app:7bfc10d2 src/ui/handover-decide-setting-ui.ts agentDecidesHere, confirmAgentDecides, person-research-ui.ts switchHypothesesOfferHere · dirigent:spec/201 K3.12 -->
+<!-- zdroj (úkoly k přehodnocení): research:6a3a7d2f assets/lang/cs.json ui.setup.hypotheses, ui.settings.hypotheses, ui.link.hypotheses.agent.done · app:b2a8e554 strings.ts hypoDecideTasksTitle, hypoDecideTasksDesc, hypoDecideTasksNotRetro -->
 <!-- zdroj: research:src/core/config.ts:301 hypotheses.decide (choices person|agent, tree: true), hypothesesDecide · src/commands/setup.ts:1203 requireHuman (ui.consent.hypotheses.agent), :1686 help config set · src/cli/wizard.ts 5c (ctx.interactive && !isAgent) · src/cli/menu-settings.ts:87 hypothesesStep · src/commands/analysis.ts agentMayDecide (hypothesis.user, hypothesis.evidence, hypothesis.branch), citedInSupport · src/core/kin.ts BIG_BRANCH=10, branchJoined · src/core/model.ts:730 decidedByAgent, decidedAt · src/core/changelog.ts:360 · src/core/live.ts:2039 /status.hypotheses, :4647 POST /hypotheses (person hned, agent 403 hypotheses.link) · src/core/links.ts:112 · assets/lang/cs.json ui.setup.hypotheses, ui.hypotheses.decide.*, ui.settings.hypotheses, ui.consent.hypotheses.agent, ui.wait.hypothesis.byAgent, log.hypothesis.decide.agent, log.hypothesis.abandon.agent · CHANGELOG.cs.md 1.29.0 · app:src/strings.ts research.hypoDecideTitle/Person/Agent, hypoDecideConfirm(Link), hypoByAgent, hypoReason, research.treeSettings · src/ui/research-tree-settings-ui.ts · CHANGELOG.cs.md 3.25.0 · spec 060 K1.1–K1.5, K2.1 · výchozí AI (výzkum 1.29.0): research:src/core/config.ts hypothesesDecide (=== person ? person : agent), getDefault hypotheses.decide agent · src/commands/setup.ts syncDecisions/layerChange (agent nebo unset tam, kde je person → requireHuman) · src/cli/wizard.ts 5c (was = stored === person ? 0 : 1; druhé ano jen při uloženém person; person uloženo; ui.setup.model.recommended, ui.setup.hypotheses.recommended) · src/cli/menu-settings.ts hypothesesStep (bez doporučení) · CHANGELOG.cs.md 1.29.0 „Kde nic zvoleno není, rozhoduje AI“ · spec 060 K1.9 · nabídka: app:src/ui/person-research-ui.ts HYPOTHESES_OFFER_MIN = 10, researchHypothesesOffer (HYPOTHESES_DECIDE_FEATURE, hypothesesDecide === person, isOpenHypothesis celého stromu, activeResearchLink hypotheses decide=agent), hideHypothesesOffer (localStorage na výzkum) · strings.ts research.hypoOfferAgent, hypoOfferSwitch, hypoOfferHide · spec 060 K1.6–K1.8 -->
 
 <a id="R10.3.3"></a>

@@ -61,10 +61,11 @@ test("two burials, one with a day alone: the day taken off is taken off that one
     assert.deepEqual(facts(w), ["E0001|BURI||||||0", "E0002|BURI|||tak zapsáno|||0"]);
   }));
 
-test("…one with a source: asked about, and the source never goes to the other (E1)", opts, () =>
-  bothWays([["P1", "BURI", "--date", "1850", "--cite", "S1", "--status", "probable"], ["P1", "BURI", "--value", "tak zapsáno"]], fact("E0001", drop(/^2 DATE/u)), (w, before) => {
-    assert.deepEqual(asked(w), [["BURI", "E0001"]]);
-    assert.deepEqual(facts(w), before);
+test("…one with a source: taken off that one, the record's kept aside, and the source never goes to the other (E1)", opts, () =>
+  bothWays([["P1", "BURI", "--date", "1850", "--cite", "S1", "--status", "probable"], ["P1", "BURI", "--value", "tak zapsáno"]], fact("E0001", drop(/^2 DATE/u)), (w) => {
+    assert.deepEqual(asked(w), []);
+    assert.deepEqual(facts(w), ["E0002|BURI|||tak zapsáno|||0", "E0003|BURI||||||0"]);
+    assert.ok(open(w).get<Person>("P0001")!.events.find((e) => e.id === "E0001")!.retracted);
   }));
 
 test("…its day changed to the other's: that fact is changed (E1)", opts, () =>

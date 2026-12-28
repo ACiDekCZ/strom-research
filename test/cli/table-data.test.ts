@@ -30,21 +30,23 @@ const open = (w: World) => Tree.open(w.cwd, w.env);
  */
 async function world(lines = 2): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]);
-  await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M"]); // P2
-  await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P3
-  await w.ok(["person", "add", "Anna /Lhotáková/", "--sex", "F"]); // P4
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]); // P5
-  await w.ok(["person", "add", "Karel /Lhotský/", "--sex", "M"]); // P6
-  await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]);
-  await w.ok(["family", "add", "--partner", "P5", "--child", "P2", "--child", "P4"]);
-  await w.ok(["family", "add", "--partner", "P4", "--partner", "P6"]);
-  await w.ok(["person", "add", "Tomáš /Lhoták/", "--sex", "M"]); // P7
-  await w.ok(["person", "add", "Ludmila /Lhotská/", "--sex", "F"]); // P8
-  await w.ok(["family", "add", "--partner", "P5", "--partner", "P8"]);
-  if (lines > 1) await w.ok(["research", "new", "Předci Marie", "--person", "P3"]);
+  await w.ready(`world ${JSON.stringify([lines])}`, async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]);
+    await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M"]); // P2
+    await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P3
+    await w.ok(["person", "add", "Anna /Lhotáková/", "--sex", "F"]); // P4
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]); // P5
+    await w.ok(["person", "add", "Karel /Lhotský/", "--sex", "M"]); // P6
+    await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]);
+    await w.ok(["family", "add", "--partner", "P5", "--child", "P2", "--child", "P4"]);
+    await w.ok(["family", "add", "--partner", "P4", "--partner", "P6"]);
+    await w.ok(["person", "add", "Tomáš /Lhoták/", "--sex", "M"]); // P7
+    await w.ok(["person", "add", "Ludmila /Lhotská/", "--sex", "F"]); // P8
+    await w.ok(["family", "add", "--partner", "P5", "--partner", "P8"]);
+    if (lines > 1) await w.ok(["research", "new", "Předci Marie", "--person", "P3"]);
+  });
   return w;
 }
 

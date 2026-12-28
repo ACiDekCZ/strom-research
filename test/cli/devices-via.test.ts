@@ -43,16 +43,19 @@ function request(method: string, url: string, body?: Buffer | string, headers: R
 /** Jan Lhoták born in Lhota, a letter to the registry waiting, a line of his ancestors; devices.mode on, a phone paired and its icon. */
 async function world(): Promise<{ w: World; birth: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"]); // P1
-  const birth = (await w.ok(["event", "add", "P1", "BIRT", "--date", "1885", "--place", "Lhota", "--json"])).json.event.id as string;
-  for (const n of [1, 2, 3, 4]) {
-    await w.ok(["task", "add", `Opis křtu ${n}`, "--level", "request", "--where", "matrika Lhota", "--why", "rodiče", "--done-when", "odpověď", "--about", "P1", "--anyway"]);
-    await w.ok(["task", "wait", `T${n}`, "--on", "Odpověď matriky.", "--kind", "letter", "--to", "Matriční úřad Lhota"]);
-  }
-  await w.ok(["research", "new", "Předci Jana", "--person", "P1"]); // G0001
-  await w.ok(["config", "set", "devices.mode", "on"], { tty: true });
+  const { birth } = await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"]); // P1
+    const birth = (await w.ok(["event", "add", "P1", "BIRT", "--date", "1885", "--place", "Lhota", "--json"])).json.event.id as string;
+    for (const n of [1, 2, 3, 4]) {
+      await w.ok(["task", "add", `Opis křtu ${n}`, "--level", "request", "--where", "matrika Lhota", "--why", "rodiče", "--done-when", "odpověď", "--about", "P1", "--anyway"]);
+      await w.ok(["task", "wait", `T${n}`, "--on", "Odpověď matriky.", "--kind", "letter", "--to", "Matriční úřad Lhota"]);
+    }
+    await w.ok(["research", "new", "Předci Jana", "--person", "P1"]); // G0001
+    await w.ok(["config", "set", "devices.mode", "on"], { tty: true });
+    return { birth };
+  });
   const at = "2026-11-20T10:00:00.000Z";
   const key = () => crypto.randomBytes(32).toString("base64url");
   const row = (id: string, name: string, more: Record<string, string> = {}) => ({ id, name, kind: "phone", via: "app", pairedAt: at, lastSeenAt: null, address: "", key: key(), ...more });

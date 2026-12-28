@@ -50,17 +50,19 @@ function conflict(w: World, fields: Fields): string {
  */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["source", "add", "Matrika narozených Lhota", "--kind", "baptism"]); // S0001
-  await w.ok(["source", "add", "Opis křtů Lhota", "--kind", "baptism"]); // S0002
-  await w.ok(["person", "add", "Žofie /Lhotáková/", "--sex", "F"]); // P0001
-  await w.ok(["event", "add", "P0001", "BIRT", "--date", "1813", "--place", "Lhota", "--cite", "S0002"]); // E0001
-  await w.ok(["event", "add", "P0001", "BIRT", "--date", "12 MAR 1813", "--cite", "S0001", "--locator", "fol. 3"]); // E0002
-  await w.ok(["event", "add", "P0001", "EVEN", "--label", "Narození (alternativní záznam)", "--date", "12 MAR 1813"]); // E0003
-  await w.ok(["event", "add", "P0001", "EVEN", "--label", "Pouť do Lhoty", "--date", "12 MAR 1813"]); // E0004
-  await w.ok(["event", "add", "P0001", "DEAT", "--date", "1870", "--place", "Lhota"]); // E0005
-  assert.deepEqual(open(w).get<Person>("P0001")!.events.map((e) => [e.id, e.kind]), [["E0001", "BIRT"], ["E0002", "BIRT"], ["E0003", "EVEN"], ["E0004", "EVEN"], ["E0005", "DEAT"]]);
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["source", "add", "Matrika narozených Lhota", "--kind", "baptism"]); // S0001
+    await w.ok(["source", "add", "Opis křtů Lhota", "--kind", "baptism"]); // S0002
+    await w.ok(["person", "add", "Žofie /Lhotáková/", "--sex", "F"]); // P0001
+    await w.ok(["event", "add", "P0001", "BIRT", "--date", "1813", "--place", "Lhota", "--cite", "S0002"]); // E0001
+    await w.ok(["event", "add", "P0001", "BIRT", "--date", "12 MAR 1813", "--cite", "S0001", "--locator", "fol. 3"]); // E0002
+    await w.ok(["event", "add", "P0001", "EVEN", "--label", "Narození (alternativní záznam)", "--date", "12 MAR 1813"]); // E0003
+    await w.ok(["event", "add", "P0001", "EVEN", "--label", "Pouť do Lhoty", "--date", "12 MAR 1813"]); // E0004
+    await w.ok(["event", "add", "P0001", "DEAT", "--date", "1870", "--place", "Lhota"]); // E0005
+    assert.deepEqual(open(w).get<Person>("P0001")!.events.map((e) => [e.id, e.kind]), [["E0001", "BIRT"], ["E0002", "BIRT"], ["E0003", "EVEN"], ["E0004", "EVEN"], ["E0005", "DEAT"]]);
+  });
   return w;
 }
 

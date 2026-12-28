@@ -11,18 +11,20 @@ const opts = { skip: !hasGit };
 
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["lang", "en"]);
-  await w.ok(["recordset", "add", "Kamenice 12, N 1880-1890", "--kinds", "baptism", "--places", "Kamenice nad Lipou", "--years", "1880-1890"]); // B1
-  await w.ok(["source", "add", "Křest Josefa Nováka 1885", "--kind", "baptism", "--recordset", "B1", "--transcript", "Josef, syn Jana Nováka a Marie."]); // S1
-  await w.ok(["person", "add", "Josef /Novák/", "--sex", "M"]); // P1, proved
-  await w.ok(["event", "add", "P1", "CHR", "--date", "3 MAR 1885", "--place", "Kamenice nad Lipou", "--cite", "S1"]);
-  await w.ok(["person", "add", "Jan /Novák/", "--sex", "M"]); // P2, named in his son's baptism
-  await w.ok(["family", "add", "--partner", "P2", "--child", "P1", "--cite", "S1"]);
-  await w.ok(["person", "add", "Marie /Horáková/", "--sex", "F", "--born", "1910", "--note", "Grandmother's sister (family memory)"]); // P3, no record
-  await w.ok(["person", "add", "Petr /Malý/", "--sex", "M", "--born", "1990"]); // P4, living
-  await w.ok(["person", "add", "Karel /Dvořák/", "--sex", "M"]); // P5, a lead with a record
-  await w.ok(["event", "add", "P5", "BIRT", "--date", "ABT 1850", "--place", "Kamenice nad Lipou", "--cite", "S1", "--status", "lead"]);
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["lang", "en"]);
+    await w.ok(["recordset", "add", "Kamenice 12, N 1880-1890", "--kinds", "baptism", "--places", "Kamenice nad Lipou", "--years", "1880-1890"]); // B1
+    await w.ok(["source", "add", "Křest Josefa Nováka 1885", "--kind", "baptism", "--recordset", "B1", "--transcript", "Josef, syn Jana Nováka a Marie."]); // S1
+    await w.ok(["person", "add", "Josef /Novák/", "--sex", "M"]); // P1, proved
+    await w.ok(["event", "add", "P1", "CHR", "--date", "3 MAR 1885", "--place", "Kamenice nad Lipou", "--cite", "S1"]);
+    await w.ok(["person", "add", "Jan /Novák/", "--sex", "M"]); // P2, named in his son's baptism
+    await w.ok(["family", "add", "--partner", "P2", "--child", "P1", "--cite", "S1"]);
+    await w.ok(["person", "add", "Marie /Horáková/", "--sex", "F", "--born", "1910", "--note", "Grandmother's sister (family memory)"]); // P3, no record
+    await w.ok(["person", "add", "Petr /Malý/", "--sex", "M", "--born", "1990"]); // P4, living
+    await w.ok(["person", "add", "Karel /Dvořák/", "--sex", "M"]); // P5, a lead with a record
+    await w.ok(["event", "add", "P5", "BIRT", "--date", "ABT 1850", "--place", "Kamenice nad Lipou", "--cite", "S1", "--status", "lead"]);
+  });
   return w;
 }
 

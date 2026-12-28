@@ -98,6 +98,11 @@ of parts A, R and S, the **Glossary** and a search by a word or by the number of
   **Genealogy basics: where research starts ↗**. Both open in a new window the beginners' guide to family history on
   stromapp.info in the app's language (`/cs/learn/`, `/de/learn/`, `/pl/learn/`, otherwise English `/learn/`); unlike
   this window they need the internet.
+- **An app newer than 3.41.0:** with a connected research a question can be handed to its agent: **Ask the agent about
+  Strom** under the **Glossary**, or “Ask the agent about “…”” when a search finds nothing. The research terminal
+  opens with the agent (an agent that is only a desktop app opens in that app). The link says what is handed over.
+  - The agent only advises, it does not change the tree's data. It uses the subscription or credit.
+  - Only with research 1.40.0 and newer that has an agent.
 - **Since:** app 3.24.0
 
-<!-- zdroj: app:src/help/help-data.ts, src/help/topics.ts HELP_TOPICS · src/ui/help-mark.ts · strings.ts help.title, index, search, searchPh, web, back, unknown, verRes, topics · vendor/strom-doc/PIN · prace/1105-app-napoveda-impl (§1–§11, e2e help.spec: otevření okna bez síťového požadavku) · 3.35.0: app:6b1067e5 src/about-links.ts learnGuideUrl (cs, de, pl pod předponou, jinak /learn/), src/ui/help-ui.ts help-learn za help.install, index.html empty-state-learn, src/ui/misc.ts · strings.ts help.learn, emptyState.learn · CHANGELOG.cs.md 3.35.0 · dirigent:spec/101 U6 -->
+<!-- zdroj: app:src/help/help-data.ts, src/help/topics.ts HELP_TOPICS · src/ui/help-mark.ts · strings.ts help.title, index, search, searchPh, web, back, unknown, verRes, topics · vendor/strom-doc/PIN · prace/1105-app-napoveda-impl (§1–§11, e2e help.spec: otevření okna bez síťového požadavku) · 3.35.0: app:6b1067e5 src/about-links.ts learnGuideUrl (cs, de, pl pod předponou, jinak /learn/), src/ui/help-ui.ts help-learn za help.install, index.html empty-state-learn, src/ui/misc.ts · strings.ts help.learn, emptyState.learn · CHANGELOG.cs.md 3.35.0 · dirigent:spec/101 U6 · app:abfaf2ea src/ui/help-ask-ui.ts -->

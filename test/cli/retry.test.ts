@@ -15,7 +15,8 @@ import https from "node:https";
 import http from "node:http";
 import { World, hasGit, readJsonFile } from "../helpers.ts";
 import { fixedClock } from "../fixed-clock.ts";
-import { grantWay } from "../../src/core/terms.ts";
+import { archiveLevel, askLater, grantWay } from "../../src/core/terms.ts";
+import { archiveWaitingItems } from "../../src/core/archiveasks.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { waitingFor } from "../../src/core/waiting.ts";
 import { rankedQueue } from "../../src/commands/tasks.ts";
@@ -80,37 +81,39 @@ function held(w: World, task: string, recordset: string, n: number, more: Record
  */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  const file = path.join(w.dir, "archives-test.json");
-  fs.writeFileSync(
-    file,
-    JSON.stringify({
-      archives: [
-        { host: LHOTA.host, name: "Archiv Lhota", level: "restricted", browserOnly: true, screenOnly: ["/aron/"], checked: "2026-11-01" },
-        { host: PODHRADI.host, name: "Archiv Podhradí", level: "restricted", browserOnly: true, checked: "2026-11-01" },
-      ],
-    }),
-  );
-  w.env.STROM_ARCHIVES_FILE = file;
-  assert.ok(grantWay(w.env, [LHOTA.host], "browser", { by: "terminal" }));
-  extension(w);
-  await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
-  await w.ok(["recordset", "add", "Lhota N 1784–1820", "--url", LHOTA.page(11, 1)]); // B1
-  await w.ok(["recordset", "add", "Podhradí N 1790–1830", "--url", PODHRADI.page(22, 1)]); // B2
-  const add = (what: string, where: string, ...more: string[]) => w.ok(["task", "add", what, "--level", "link", "--where", where, "--why", "rodiče", "--done-when", "zápis nalezen", ...more]);
-  await add("Křest Jana Lhotáka", "B0001"); // T1
-  await w.ok(["task", "wait", "T1", "--images", "B1:5-7", "--on", "Snímky 5–7 knihy Lhota N 1784–1820 uložit ručně"]);
-  await w.ok(["task", "add", "Opis oddacího zápisu", "--level", "request", "--where", "matrika Lhota", "--why", "rodiče", "--done-when", "odpověď", "--anyway"]); // T2
-  await w.ok(["task", "wait", "T2", "--on", "Odpověď matriky na žádost o opis.", "--kind", "letter", "--to", "Matriční úřad Lhota"]);
-  await add("Pozemková kniha Lhota", "pozemkové knihy", "--anyway"); // T3
-  await w.ok(["task", "wait", "T3", "--on", `Pozemková kniha ${ARON} – jen v prohlížeči archivu`]);
-  await add("Úmrtí Jana Lhotáka", "B0001", "--anyway"); // T4
-  await w.ok(["task", "wait", "T4", "--images", "B1:8", "--on", "Snímek 8 knihy Lhota"]);
-  held(w, "T0004", "B0001", 8);
-  await add("Křest v Podhradí", "B0002", "--anyway"); // T5
-  await w.ok(["task", "wait", "T5", "--images", "B2:3", "--on", "Snímek 3 knihy Podhradí uložit ručně"]);
-  await w.ok(["task", "add", "Vzpomínky na Jana", "--level", "locate", "--where", "rodina", "--why", "a", "--done-when", "b", "--anyway"]); // T6
-  await w.ok(["task", "wait", "T6", "--on", "Vzpomínky rodiny na Jana.", "--kind", "family"]);
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    const file = path.join(w.dir, "archives-test.json");
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        archives: [
+          { host: LHOTA.host, name: "Archiv Lhota", level: "restricted", browserOnly: true, screenOnly: ["/aron/"], checked: "2026-11-01" },
+          { host: PODHRADI.host, name: "Archiv Podhradí", level: "restricted", browserOnly: true, checked: "2026-11-01" },
+        ],
+      }),
+    );
+    w.env.STROM_ARCHIVES_FILE = file;
+    assert.ok(grantWay(w.env, [LHOTA.host], "browser", { by: "terminal" }));
+    extension(w);
+    await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
+    await w.ok(["recordset", "add", "Lhota N 1784–1820", "--url", LHOTA.page(11, 1)]); // B1
+    await w.ok(["recordset", "add", "Podhradí N 1790–1830", "--url", PODHRADI.page(22, 1)]); // B2
+    const add = (what: string, where: string, ...more: string[]) => w.ok(["task", "add", what, "--level", "link", "--where", where, "--why", "rodiče", "--done-when", "zápis nalezen", ...more]);
+    await add("Křest Jana Lhotáka", "B0001"); // T1
+    await w.ok(["task", "wait", "T1", "--images", "B1:5-7", "--on", "Snímky 5–7 knihy Lhota N 1784–1820 uložit ručně"]);
+    await w.ok(["task", "add", "Opis oddacího zápisu", "--level", "request", "--where", "matrika Lhota", "--why", "rodiče", "--done-when", "odpověď", "--anyway"]); // T2
+    await w.ok(["task", "wait", "T2", "--on", "Odpověď matriky na žádost o opis.", "--kind", "letter", "--to", "Matriční úřad Lhota"]);
+    await add("Pozemková kniha Lhota", "pozemkové knihy", "--anyway"); // T3
+    await w.ok(["task", "wait", "T3", "--on", `Pozemková kniha ${ARON} – jen v prohlížeči archivu`]);
+    await add("Úmrtí Jana Lhotáka", "B0001", "--anyway"); // T4
+    await w.ok(["task", "wait", "T4", "--images", "B1:8", "--on", "Snímek 8 knihy Lhota"]);
+    held(w, "T0004", "B0001", 8);
+    await add("Křest v Podhradí", "B0002", "--anyway"); // T5
+    await w.ok(["task", "wait", "T5", "--images", "B2:3", "--on", "Snímek 3 knihy Podhradí uložit ručně"]);
+    await w.ok(["task", "add", "Vzpomínky na Jana", "--level", "locate", "--where", "rodina", "--why", "a", "--done-when", "b", "--anyway"]); // T6
+    await w.ok(["task", "wait", "T6", "--on", "Vzpomínky rodiny na Jana.", "--kind", "family"]);
+  });
   return w;
 }
 
@@ -130,6 +133,7 @@ const fail = async (w: World, args: string[], env?: Record<string, string>) => {
 
 test("What waits: return to the agent offered only for images the agent could manage now — held back, by hand where its browser reaches, a viewer only read from the screen (no images named); never a letter, the family, an archive not allowed; why it waits now and its images (K1.2, K1.2b, K2.1, K3.1)", opts, async () => {
   const w = await world();
+  w.asks();
   try {
     let r = retries(w);
     assert.deepEqual(
@@ -139,6 +143,10 @@ test("What waits: return to the agent offered only for images the agent could ma
         .sort(),
       ["T0001", "T0003", "T0004"],
     );
+    // strom's default way (nobody asked): the agent's browser is the way of the archive nobody decided for too
+    await w.ok(["config", "unset", "archive.way"], { tty: true, answers: ["y"] });
+    assert.equal(retries(w).T0005?.why, "ready");
+    w.asks();
     const t1 = r.T0001!;
     assert.deepEqual([t1.why, t1.host, t1.images, t1.can, t1.screen, t1.again], ["ready", LHOTA.host, 3, true, undefined, undefined]);
     // (the research's language: Czech)
@@ -155,6 +163,23 @@ test("What waits: return to the agent offered only for images the agent could ma
     assert.deepEqual([r.T0001?.why, r.T0003?.why, r.T0003?.screen, r.T0004?.why], ["no-extension", "no-extension", true, "held"]);
     assert.match(r.T0001!.says, /rozšíření Claude in Chrome není připojené/u);
     assert.match(r.T0003!.says, /; jen čtení z obrazovky, snímky se neuloží$/u);
+    // the archive by hand since — the person's word, then strom's list: nothing the browser began there is offered to go
+    // on, nor a question of its browser (spec 206 K2.5)
+    extension(w);
+    const settings = path.join(w.env.STROM_CONFIG_DIR!, "archives.json");
+    const kept = fs.readFileSync(settings);
+    assert.ok(grantWay(w.env, [LHOTA.host], "manual", { by: "terminal" }));
+    assert.deepEqual(Object.values(retries(w)).filter(Boolean), []);
+    fs.writeFileSync(settings, kept);
+    assert.equal(retries(w).T0004?.why, "held");
+    await w.ok(["config", "unset", "archive.way"], { tty: true, answers: ["y"] });
+    askLater(w.env, archiveLevel(w.env, { url: PODHRADI.page(22, 1), readOnly: true }), { way: "browser", choices: ["browser", "manual"], trouble: { kind: "login", host: PODHRADI.host } });
+    const asked = () => archiveWaitingItems(Tree.open(w.cwd, w.env), shared(w), () => true).map((x) => [x.host, x.choices]);
+    assert.deepEqual(asked(), [[PODHRADI.host, ["browser", "manual"]]]);
+    const list = readJsonFile(w.env.STROM_ARCHIVES_FILE!);
+    fs.writeFileSync(w.env.STROM_ARCHIVES_FILE!, JSON.stringify({ archives: list.archives.map((a: { host: string }) => (a.host === PODHRADI.host ? { ...a, byDefault: { way: "manual", why: "consent" } } : a)) }));
+    assert.deepEqual(asked(), []);
+    assert.equal(retries(w).T0005, undefined);
     // strom's own list: the land registers of MZA (ARON) only read from the screen
     const { knownScreenOnly } = await import("../../src/core/knownterms.ts");
     assert.equal(knownScreenOnly("https://www.mza.cz/aron/apu/1234"), true);
@@ -169,6 +194,7 @@ test("strom task wake --retry: the person's alone, all or none; open, first in t
   // "tried again HH:MM" is said of today alone: a fixed clock, never across midnight
   const clock = fixedClock();
   const w = await world();
+  w.asks();
   Object.assign(w.env, clock.env);
   try {
     await w.ok(["task", "add", "Rodiče Jana", "--level", "locate", "--where", "katalog", "--why", "a", "--done-when", "b", "--priority", "5", "--anyway"]); // T7, open, higher
@@ -285,6 +311,7 @@ test("the bridge: waiting.retry — one task and one place returned to the agent
   // "tried again HH:MM" is said of today alone: a fixed clock (the bridge's too), never across midnight
   const clock = fixedClock();
   const w = await world();
+  w.asks();
   Object.assign(w.env, clock.env);
   const info = (await w.ok(["live", "start", "--json"])).json;
   // the bridge on this computer only (127.0.0.1): plain http to it, https still refused

@@ -60,18 +60,18 @@ export function deviceAllows(m: string, p: string, b?: unknown, secret?: string)
   const n = ws.length;
   const ok: Allowed = { ok: true, path: ws.join("/") };
   const body = asBody(b);
-  if (m === "GET") return readAllowed(what, sub, act, rest, n) ? ok : deny(computerOnlyRead(what, sub) ?? what);
+  if (m === "GET") return readAllowed(what, sub, act, rest, fifth, n) ? ok : deny(computerOnlyRead(what, sub) ?? what);
   if (m === "POST") return writeAllowed(what, sub, act, rest, fifth, n, body) ?? ok;
   if (m === "PUT") {
     // a list of the person's (Add materials: its order); files come by PUT /device/media of their own
     if (what === "lists" && sub && n === 2) return ok;
-    return deny(what === "media" ? "media.put" : what);
+    return deny(what === "media" ? "media.put" : what === "handover" ? "handover.put" : what);
   }
   return deny(`${m.toLowerCase()}.${what}`);
 }
 
 /** What a device may read (GET). */
-function readAllowed(what: string, sub: string | undefined, act: string | undefined, rest: string | undefined, n: number): boolean {
+function readAllowed(what: string, sub: string | undefined, act: string | undefined, rest: string | undefined, fifth: string | undefined, n: number): boolean {
   switch (what) {
     case "status":
       return n <= 2;
@@ -90,6 +90,12 @@ function readAllowed(what: string, sub: string | undefined, act: string | undefi
     case "places":
     case "quality":
     case "surnames":
+      return n === 1;
+    case "archives":
+      // the archives and the way the agent's images go there (spec 206 K1.3), without what is the computer's alone
+      return n === 1;
+    case "readers":
+      // who read the images of a source (spec 193 V4): it only reads
       return n === 1;
     case "diary":
       // the diary, the search in it (spec 142 D3)
@@ -131,6 +137,12 @@ function readAllowed(what: string, sub: string | undefined, act: string | undefi
       // the tasks of the person's instruction, one, what it changed, what undoing it would do (spec 173: read only);
       // the person's answer whole, to edit it (waiting.answer.whole, 1219)
       return n <= 2 || (n === 3 && (act === "changes" || act === "undo" || act === "answer"));
+    case "handover":
+      // a result of a task handed over taken in from the phone (spec 201 V4): a file being made, one put aside and what
+      // taking it in would do, a scan of it, the agent's look at it, what became of a result — never what would go or return
+      if (sub === "jobs" || sub === "results") return n === 3;
+      if (sub !== "files" || !SHA.test(act ?? "")) return false;
+      return n === 3 || (n === 4 && (rest === "plan" || rest === "review")) || (n === 5 && ((rest === "plan" && fifth === "new") || rest === "scan"));
     default:
       return false;
   }
@@ -140,6 +152,8 @@ function readAllowed(what: string, sub: string | undefined, act: string | undefi
 function computerOnlyRead(what: string, sub: string | undefined): string | undefined {
   if (what === "material" && sub === "sort") return "material.sort";
   if (what === "sources" && sub === "read") return "sources.read";
+  // what would go to somebody, its texts, what would return: the file is made on the computer (spec 201 §5)
+  if (what === "handover" && (sub === "preview" || sub === "texts" || sub === "return")) return `handover.${sub}`;
   return undefined;
 }
 
@@ -172,7 +186,7 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       // the frames of people and houses on a photo, drawn by touch (spec 188 §12 P1); people and houses found on photos
       // by the agent at once, the question before it the app's (as a sort, K3.15)
       if (sub === "regions") return only(n === 2 || (n === 3 && act === "find"), "material.regions");
-      return only(n === 2 && (sub === "assign" || sub === "hide" || sub === "edit" || sub === "delete"), "material");
+      return only(n === 2 && (sub === "assign" || sub === "hide" || sub === "edit" || sub === "save" || sub === "delete"), "material");
     case "read":
       // a record read at once, read again, a reading cancelled (K3.15)
       return only(n === 1 || (n === 3 && (act === "again" || act === "cancel")), "read");
@@ -246,6 +260,8 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       if (n === 2 && sub === "runs") return undefined;
       // a question asked again (sort.confirm, run.confirm: ask) is anyone's; taken away only on the computer (spec 123 P2)
       if (n === 2 && (sub === "sort" || sub === "run")) return only(body?.confirm === "ask" && Object.keys(body).length === 1, `settings.${sub}`);
+      // the second reader of the scans (spec 193): only turned off, what holds here ({"mode": "off"} and nothing else)
+      if (n === 2 && sub === "second-reader") return only(body?.mode === "off" && Object.keys(body).length === 1, "settings.second-reader");
       // the default agent, model and effort (spec 181): the person's on the computer, as every setting
       // pictures for private use (spec 145 T15 V4, V7): the person's on the computer, as every setting
       // frames proposed when photos are sorted (spec 188 §9): the person's on the computer, as the intake's
@@ -264,6 +280,19 @@ function writeAllowed(what: string, sub: string | undefined, act: string | undef
       if (n === 1) return undefined;
       if (n === 2 && sub === "undo") return undefined;
       return deny(sub === "stop" ? "review.stop" : "review.run");
+    case "archives":
+      // the way of an archive and the common one: stricter only, which the bridge judges (403 archives.raise {device});
+      // what was signed taken back (spec 206 K1.3, P3) — never the request to sign, neither made nor called off
+      return only(n === 2 && (sub === "route" || sub === "common" || sub === "revoke"), sub === "sign" ? "archives.sign" : "archives");
+    case "handover":
+      // a file being made called off, the agent's look at a result started and stopped (the gateway lets it start only
+      // where the device may have the bridge's agent), a person to decide the results (spec 201 V4). That the agent
+      // decides them is chosen on the computer alone; what the person does with a hand-over goes by the gateway's own
+      // device/handover/<act>
+      if (n === 4 && sub === "jobs" && rest === "cancel") return undefined;
+      if (sub === "files" && SHA.test(act ?? "") && rest === "review" && (n === 4 || (n === 5 && fifth === "stop"))) return undefined;
+      if (n === 2 && sub === "decide") return only(body?.decide === "human", "handover.decide");
+      return deny(sub && /^[a-z][a-z-]{0,20}$/.test(sub) ? `handover.${sub}` : "handover");
     case "health":
     case "audit":
       // the AI checks asked or stopped, findings decided: only the computer with the research (spec 091 Q9)

@@ -84,7 +84,9 @@ export type HouseCondition = (typeof HOUSE_CONDITIONS)[number];
  * and a couple's (every other story) — narrate.md alone, house.md is a house's research.
  */
 export const STORY_CONDITIONS = ["house-story", "person-story"] as const;
-const CONDITIONS: readonly string[] = [...METHOD_CONDITIONS, ...CENSUS_CONDITIONS, ...HOUSE_CONDITIONS, ...STORY_CONDITIONS];
+/** An intake task whose photos get the frames of their people and houses too (Task.regions, spec 199): its part of intake.md. */
+export const FRAMES_CONDITION = "frames";
+const CONDITIONS: readonly string[] = [...METHOD_CONDITIONS, FRAMES_CONDITION, ...CENSUS_CONDITIONS, ...HOUSE_CONDITIONS, ...STORY_CONDITIONS];
 
 const MARK = /^<!-- for ([^>]*?) -->$/u;
 const END = "<!-- end -->";

@@ -1,6 +1,7 @@
-// The journal of commands (spec 070 K1.2, K3.3): every command that ended with an error, and under an agent every
-// command (an agent's hook only when it was slow, K059), one line each — when, which command, its arguments masked (core/redact.ts: never a name, a place or a
-// note), how it ended, the error's message masked, who ran it. strom error reads it; nothing else does.
+// The journal of commands (spec 070 K1.2, K3.3): every command that ended with an error, under an agent every command
+// (an agent's hook only when it was slow, K059), and strom app whoever ran it (K083), one line each — when, which
+// command, its arguments masked (core/redact.ts: never a name, a place or a note), how it ended, the error's message
+// masked, who ran it. strom error reads it; nothing else does.
 //
 // Always in strom's settings folder, never in a research (a command writes nothing there it was not asked to, and
 // --dry-run writes nothing anywhere: such a command is never noted). Each line of a research carries its key — a

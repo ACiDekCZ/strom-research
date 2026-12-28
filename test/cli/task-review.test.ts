@@ -20,19 +20,21 @@ const AGENT = { env: { AI_AGENT: "1" } };
  */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["research", "new", "Předci Josefa", "--new-person", "Josef /Lhoták/", "--sex", "M"]); // P1
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]); // P2
-  await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P3
-  await w.ok(["person", "add", "Anna /Lhotová/", "--sex", "F"]); // P4
-  await w.ok(["family", "add", "--partner", "P2", "--partner", "P3"]); // F1
-  await w.ok(["family", "add", "--partner", "P1", "--child", "P4"]); // F2: Anna is Josef's daughter
-  await w.ok(["hypothesis", "add", "Čí syn je Josef?", "--about", "P1", "--variant", "A: syn Václava a Marie", "--variant", "B: z jiné rodiny"]); // H1
-  await w.ok(["hypothesis", "link", "H1", "A", "--child", "P1", "--of", "F1"]);
-  for (const t of await openTasks(w)) await w.ok(["task", "drop", t.id, "--reason", "test"]);
-  await w.ok(["task", "add", "Sňatek Václava", "--level", "locate", "--where", "farnost Lhota", "--why", "rodiče Josefa", "--done-when", "zápis", "--about", "P2"]);
-  await w.ok(["task", "add", "Křest Josefa u Marie", "--level", "locate", "--where", "farnost Lhota", "--why", "matka", "--done-when", "zápis", "--about", "P1", "--about", "P3"]);
-  await w.ok(["task", "add", "Úmrtí Anny", "--level", "locate", "--where", "farnost Lhota", "--why", "jiná větev", "--done-when", "zápis", "--about", "P4"]);
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["research", "new", "Předci Josefa", "--new-person", "Josef /Lhoták/", "--sex", "M"]); // P1
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]); // P2
+    await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P3
+    await w.ok(["person", "add", "Anna /Lhotová/", "--sex", "F"]); // P4
+    await w.ok(["family", "add", "--partner", "P2", "--partner", "P3"]); // F1
+    await w.ok(["family", "add", "--partner", "P1", "--child", "P4"]); // F2: Anna is Josef's daughter
+    await w.ok(["hypothesis", "add", "Čí syn je Josef?", "--about", "P1", "--variant", "A: syn Václava a Marie", "--variant", "B: z jiné rodiny"]); // H1
+    await w.ok(["hypothesis", "link", "H1", "A", "--child", "P1", "--of", "F1"]);
+    for (const t of await openTasks(w)) await w.ok(["task", "drop", t.id, "--reason", "test"]);
+    await w.ok(["task", "add", "Sňatek Václava", "--level", "locate", "--where", "farnost Lhota", "--why", "rodiče Josefa", "--done-when", "zápis", "--about", "P2"]);
+    await w.ok(["task", "add", "Křest Josefa u Marie", "--level", "locate", "--where", "farnost Lhota", "--why", "matka", "--done-when", "zápis", "--about", "P1", "--about", "P3"]);
+    await w.ok(["task", "add", "Úmrtí Anny", "--level", "locate", "--where", "farnost Lhota", "--why", "jiná větev", "--done-when", "zápis", "--about", "P4"]);
+  });
   return w;
 }
 

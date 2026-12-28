@@ -48,50 +48,53 @@ async function add(w: World, owner: string, kind: string, ...more: string[]): Pr
  */
 async function lhotaci(o: { older?: boolean } = {}) {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "1880"]); // P1
-  await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M"]); // P2
-  await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P3
-  await w.ok(["person", "add", "Anna /Lhotáková/", "--sex", "F"]); // P4
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]); // P5
-  await w.ok(["person", "add", "Karel /Lhotský/", "--sex", "M"]); // P6
-  await w.ok(["person", "add", "Vojtěch /Lhotecký/", "--sex", "M"]); // P7
-  await w.ok(["person", "add", "Eva /Lhotáková/", "--sex", "F", "--born", "1990"]); // P8
-  await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]); // F1
-  await w.ok(["family", "add", "--partner", "P5", "--child", "P2", "--child", "P4"]); // F2
-  await w.ok(["family", "add", "--partner", "P4", "--partner", "P6"]); // F3
-  await w.ok(["family", "add", "--partner", "P1", "--child", "P8"]); // F4
-  await w.ok(["research", "new", "Předci Evy", "--person", "P8"]); // G0002: Eva, alive, on a line
-  await w.ok(["repo", "add", "Archiv Lhota", "--automation", "manual"]);
-  await w.ok(["recordset", "add", "Lhota 1, N O Z 1840-1995", "--repo", "R1", "--kinds", "baptism,marriage,death", "--places", "Lhota", "--years", "1840-1995", "--access", "online-free"]); // B1
   const original = (title: string, kind: string) => ["source", "add", title, "--kind", kind, "--recordset", "B0001", "--locator", "fol. 1", "--information", "primary"];
-  await w.ok(original("Křest Josefa Lhotáka 1850", "baptism")); // S1
-  await w.ok(original("Úmrtí Josefa Lhotáka 1910", "death")); // S2
-  await w.ok(original("Oddavky Josefa a Marie 1875", "marriage")); // S3
-  await w.ok(original("Křest Anny Lhotákové 1852", "baptism")); // S4
-  await w.ok(original("Křest Vojtěcha Lhoteckého 1840", "baptism")); // S5
-  await w.ok(original("Křest Evy Lhotákové 1990", "baptism")); // S6
-  await w.ok(["source", "add", "Index křtů Lhota", "--kind", "index", "--information", "primary"]); // S7, no original
-  const cite = (s: string) => ["--cite", s, "--locator", "fol. 1"];
-  const f = {
-    josefBirth: await add(w, "P2", "BIRT", "--date", "1850", "--place", "Lhota", ...cite("S0001")),
-    josefDeath: await add(w, "P2", "DEAT", "--date", "1910", "--place", "Лхота", ...cite("S0002")), // a place in Cyrillic
-    marriage: await add(w, "F1", "MARR", "--date", "1875", "--place", "Lhota", ...cite("S0003")),
-    annaBirth: await add(w, "P4", "BIRT", "--date", "1852", "--place", "Lhota", ...cite("S0004")), // a side branch
-    godfatherBirth: await add(w, "P7", "BIRT", "--date", "1840", "--place", "Lhota", ...cite("S0005")), // off the tree
-    evaBirth: await add(w, "P8", "CHR", "--date", "1990", "--place", "Lhota", ...cite("S0006")), // alive
-    vaclavJob: await add(w, "P5", "OCCU", "--value", "sedlák", ...cite("S0001")), // no kind the sweep verifies
-    vaclavBirth: await add(w, "P5", "BIRT", "--date", "1820", "--place", "Lhota", "--cite", "S0007"), // an index: no original
-  };
-  if (o.older) {
-    // as an older strom left it: the fix not run here
-    const tree = open(w);
-    tree.withTreeLock(() => {
-      tree.updateConfig((c) => void (c.settled = (c.settled ?? []).filter((x) => x !== VERIFY_SETTLED)), { op: "tree.settle", summary: "as an older strom left it" });
-      tree.commit("As an older strom left it");
-    });
-  }
+  const f = await w.ready(`lhotaci ${JSON.stringify([o])}`, async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "1880"]); // P1
+    await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M"]); // P2
+    await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P3
+    await w.ok(["person", "add", "Anna /Lhotáková/", "--sex", "F"]); // P4
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]); // P5
+    await w.ok(["person", "add", "Karel /Lhotský/", "--sex", "M"]); // P6
+    await w.ok(["person", "add", "Vojtěch /Lhotecký/", "--sex", "M"]); // P7
+    await w.ok(["person", "add", "Eva /Lhotáková/", "--sex", "F", "--born", "1990"]); // P8
+    await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]); // F1
+    await w.ok(["family", "add", "--partner", "P5", "--child", "P2", "--child", "P4"]); // F2
+    await w.ok(["family", "add", "--partner", "P4", "--partner", "P6"]); // F3
+    await w.ok(["family", "add", "--partner", "P1", "--child", "P8"]); // F4
+    await w.ok(["research", "new", "Předci Evy", "--person", "P8"]); // G0002: Eva, alive, on a line
+    await w.ok(["repo", "add", "Archiv Lhota", "--automation", "manual"]);
+    await w.ok(["recordset", "add", "Lhota 1, N O Z 1840-1995", "--repo", "R1", "--kinds", "baptism,marriage,death", "--places", "Lhota", "--years", "1840-1995", "--access", "online-free"]); // B1
+    await w.ok(original("Křest Josefa Lhotáka 1850", "baptism")); // S1
+    await w.ok(original("Úmrtí Josefa Lhotáka 1910", "death")); // S2
+    await w.ok(original("Oddavky Josefa a Marie 1875", "marriage")); // S3
+    await w.ok(original("Křest Anny Lhotákové 1852", "baptism")); // S4
+    await w.ok(original("Křest Vojtěcha Lhoteckého 1840", "baptism")); // S5
+    await w.ok(original("Křest Evy Lhotákové 1990", "baptism")); // S6
+    await w.ok(["source", "add", "Index křtů Lhota", "--kind", "index", "--information", "primary"]); // S7, no original
+    const cite = (s: string) => ["--cite", s, "--locator", "fol. 1"];
+    const f = {
+      josefBirth: await add(w, "P2", "BIRT", "--date", "1850", "--place", "Lhota", ...cite("S0001")),
+      josefDeath: await add(w, "P2", "DEAT", "--date", "1910", "--place", "Лхота", ...cite("S0002")), // a place in Cyrillic
+      marriage: await add(w, "F1", "MARR", "--date", "1875", "--place", "Lhota", ...cite("S0003")),
+      annaBirth: await add(w, "P4", "BIRT", "--date", "1852", "--place", "Lhota", ...cite("S0004")), // a side branch
+      godfatherBirth: await add(w, "P7", "BIRT", "--date", "1840", "--place", "Lhota", ...cite("S0005")), // off the tree
+      evaBirth: await add(w, "P8", "CHR", "--date", "1990", "--place", "Lhota", ...cite("S0006")), // alive
+      vaclavJob: await add(w, "P5", "OCCU", "--value", "sedlák", ...cite("S0001")), // no kind the sweep verifies
+      vaclavBirth: await add(w, "P5", "BIRT", "--date", "1820", "--place", "Lhota", "--cite", "S0007"), // an index: no original
+    };
+    if (o.older) {
+      // as an older strom left it: the fix not run here
+      const tree = open(w);
+      tree.withTreeLock(() => {
+        tree.updateConfig((c) => void (c.settled = (c.settled ?? []).filter((x) => x !== VERIFY_SETTLED)), { op: "tree.settle", summary: "as an older strom left it" });
+        tree.commit("As an older strom left it");
+      });
+    }
+    return f;
+  });
   return { w, f };
 }
 

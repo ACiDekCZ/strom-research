@@ -22,13 +22,14 @@
 
 import path from "node:path";
 import type { Env } from "./paths.ts";
-import { allows, archiveLevel, keyHost, loadArchives, termsFor, termsOpen, type ArchiveLevel, type ConnectorLike } from "./terms.ts";
+import { allows, archiveLevel, archivesMode, autoReason, ownHandSaid, keyHost, loadArchives, termsFor, termsOpen, wayOf, type ArchiveLevel, type ConnectorLike } from "./terms.ts";
 import { AGENT_TOOL_TOKENS, clock, hostAllowed, hostState, REFUSED_FOREVER, robotsYields, toolRobotsVerdict, type RobotsState } from "./net.ts";
 import { knownDisallow } from "./knownterms.ts";
-import { agentBrowserAdvice, browserState } from "./browserhelp.ts";
+import { agentBrowserAdvice, browserState, handOnlyReason } from "./browserhelp.ts";
 import { listConnectors } from "./connector.ts";
 import { metricsDir, termsPagesToday } from "./metrics.ts";
 import { settingsTrust } from "./trust.ts";
+import { loadSaves } from "./browser.ts";
 import type { Tree } from "./tree.ts";
 import type { RecordSet, Task } from "./model.ts";
 
@@ -55,6 +56,8 @@ export interface WebGate {
   termsToday?: number;
   /** Through a person's browser (browserGate): at a person's pace (terms.ts humanPace), the slower of it and the host's. */
   human?: true;
+  /** Open for the person's consent to the images of an archive by hand alone (core/signed.ts): this page, nothing done on it but the save. */
+  consent?: true;
 }
 
 /** An address of an image (or a scan's file): what an archive's images are, never a page. */
@@ -188,8 +191,10 @@ export function webGate(o: { env: Env; tree?: Tree; url: string; shared: string 
     if (!closed || robotsTxt) return { allow: true, ...base };
     return { allow: false, why: "refused", ...base, reason: `strom: what strom keeps of ${host} cannot be read, and its archive does not let automated tools in — nothing goes to it through your web tools either. ${otherWay(host, o.url, o.task)}` };
   }
-  const out = (g: Omit<WebGate, "host" | "url" | "level">): WebGate => ({ ...g, ...base, level: a });
   const name = archiveText(a, host);
+  // an archive by hand whose images the person let the agent's browser save, one by one, for its task (core/signed.ts):
+  // closed to a web fetch as before, only the way on is that one
+  const out = (g: Omit<WebGate, "host" | "url" | "level">): WebGate => ({ ...g, ...(a.signed && !g.allow && g.reason && (g.why === "browser" || g.why === "images" || g.why === "robots") ? { reason: signedReason(o, a, name, bookOn(o.tree, o.task, host, o.url)) } : {}), ...base, level: a });
   // closed: refused strom's client, or its terms forbid automated access — its terms page and robots.txt only
   if (a.refused || a.level === "forbidden") {
     // (a host that refused strom's client gets nothing at all, its robots.txt neither: never asked again after a refusal)
@@ -210,17 +215,22 @@ export function webGate(o: { env: Env; tree?: Tree; url: string; shared: string 
   if (a.browserOnly) {
     if (robotsTxt) return out({ allow: true, why: "robots.txt" });
     const book = bookOn(o.tree, o.task, host, o.url);
-    const by = a.browserOnly.by === "robots" ? `its robots.txt keeps automated tools off the whole site ("${a.browserOnly.line ?? "Disallow: /"}")` : "strom's list of archives' terms says only a person's browser goes there";
+    const by = a.browserOnly.by === "robots" ? `its robots.txt keeps automated tools off the whole site ("${a.browserOnly.line ?? "Disallow: /"}")` : a.browserOnly.by === "check" ? `it checks whether a person is there${a.browserOnly.line ? ` (${a.browserOnly.line})` : ""}` : "strom's list of archives' terms says only a person's browser goes there";
     // by hand only (its terms, the person's word, or a path strom's list keeps every automated tool off): the agent's
     // browser neither — no permission that could help
     const known = knownDisallow(host);
     const listed = known.length > 0 && !toolRobotsVerdict({ at: 0, status: 200, groups: [{ agents: ["*"], allow: [], disallow: known }] }, target, []).allowed;
-    if (a.level === "manual" || a.permission === "manual" || listed)
+    const hand = ownHandSaid(a);
+    if (hand) return out({ allow: false, why: "browser", reason: handOnlyReason(hand, name, o.task, book, otherWay(host, o.url, o.task)) });
+    // strom's default there is the browser, only none is here for this agent: said as it is (what would bring it)
+    if (!listed && a.auto?.why === "no-browser" && !a.permission)
+      return out({ allow: false, why: "browser", reason: `strom: ${name} lets automated tools in only through a person's browser — ${by}: no web fetch. ${throughBrowser(o, a, book)} ${otherWay(host, o.url, o.task)}` });
+    if (wayOf(a) === "manual" || listed)
       return out({
         allow: false,
         why: "browser",
         reason:
-          `strom: ${name} lets automated tools in only through a person's browser — ${by} — and ${listed && a.level !== "manual" && a.permission !== "manual" ? `strom's list of archives keeps every automated tool off ${target}` : a.permission === "manual" && a.level !== "manual" ? "the person chose its images by hand" : "its terms keep it for a person's hand"}: no web fetch, not through your browser either. ` +
+          `strom: ${name} lets automated tools in only through a person's browser — ${by} — and ${listed && wayOf(a) !== "manual" ? `strom's list of archives keeps every automated tool off ${target}` : a.permission === "manual" ? "the person chose its images by hand" : `nobody decided for it, so by hand (${autoReason(a.auto!.why)}; the person alone changes it: strom allow archive ${a.host} --way browser)`}: no web fetch, not through your browser either. ` +
           `The person saves what is needed by hand: strom task wait ${o.task ?? "T…"} --images ${book}:<numbers> --on "<the book, its link, which images — impersonal, in the research language>" (strom makes the inbox folder they go into; saved there, they bring the task back by themselves). ${otherWay(host, o.url, o.task)}`,
       });
     // the person allowed it "through the browser" already (or its level lets a browser in): the way on is the agent's
@@ -259,9 +269,9 @@ export function webGate(o: { env: Env; tree?: Tree; url: string; shared: string 
   if (a.level !== "allowed" && imageUrl(o.url)) {
     const book = bookOn(o.tree, o.task, host, o.url);
     const way =
-      a.level === "manual" || a.permission === "manual"
-        ? `its images by hand only: strom task wait ${o.task ?? "T…"} --images ${book}:<numbers> --on "<the book, its link, which images — impersonal, in the research language>"`
-        : `its images through strom fetch with its connector, at a person's pace once the person allowed it (strom fetch asks them), else by hand: strom task wait ${o.task ?? "T…"} --images ${book}:<numbers> --on "…"`;
+      a.level === "manual" || wayOf(a) === "manual"
+        ? `its images by hand only${a.level !== "manual" && a.auto ? ` (${autoReason(a.auto.why)})` : ""}: strom task wait ${o.task ?? "T…"} --images ${book}:<numbers> --on "<the book, its link, which images — impersonal, in the research language>"`
+        : `its images through strom fetch with its connector, at a person's pace${wayOf(a) || archivesMode(o.env) !== "ask" ? "" : " once the person allowed it (strom fetch asks them)"}, else by hand: strom task wait ${o.task ?? "T…"} --images ${book}:<numbers> --on "…"`;
     return out({ allow: false, why: "images", reason: `strom: ${name} — ${a.level === "unknown" || a.termsUnknown ? "its terms are not known" : a.level === "manual" ? "its terms allow its images by hand only" : "its terms restrict automated downloading"}: no image of it through your web tools; ${way}. Its pages stay open to the web fetch tool.` });
   }
   const blocked = hostBlocked(dir, host, now);
@@ -276,7 +286,7 @@ export function webGate(o: { env: Env; tree?: Tree; url: string; shared: string 
  * browser of an agent strom keeps.
  */
 function throughBrowser(o: { env: Env; tree?: Tree; url: string; agent?: string; task?: string; runner?: string }, a: ArchiveLevel, book: string): string {
-  const said = a.permission === "browser" ? `The person allowed it "through the browser"` : `Its terms let a browser in`;
+  const said = a.permission === "browser" ? `The person allowed it "through the browser"` : a.auto?.way === "browser" || a.auto?.why === "no-browser" ? `Strom's default way there is the browser (the person decided nothing)` : `Its terms let a browser in`;
   const check = `strom net web --check ${o.url} --browser`;
   const agent = o.runner ?? o.agent;
   if (!agent) return `${said}: through the browser of an agent strom keeps (Claude Code with Claude in Chrome), one page at a time at a person's pace — ${check} says what opens.`;
@@ -284,6 +294,37 @@ function throughBrowser(o: { env: Env; tree?: Tree; url: string; agent?: string;
   const advice = agentBrowserAdvice(o.env, agent, archive, o.task, book, true, o.tree?.root);
   if (browserState(o.env, agent, o.tree?.root).state !== "ready") return `${said}, but ${advice}`;
   return `${said}: not your web fetch, but your browser — its pages one at a time at a person's pace (${check} says what opens); its images ${advice}`;
+}
+
+/** What is let in at an archive with the person's consent to its images (ArchiveLevel.signed), for the agent: that, and nothing else. */
+function signedReason(o: { env: Env; tree?: Tree; url: string; agent?: string; task?: string; runner?: string }, a: ArchiveLevel, name: string, book: string): string {
+  const agent = o.runner ?? o.agent;
+  const only = `strom: ${name} — not this address: the person let your browser save the images the task needs there, one after another at a person's pace, and nothing else (no web fetch, no catalogue, no paging through the book; the page strom media save gave and the address of the task's book alone).`;
+  const save = `strom media save ${o.task ?? "T…"} --image <n> --recordset ${book} --at <the archive's page of that image>`;
+  if (!agent) return `${only} An image of the task: ${save}.`;
+  if (browserState(o.env, agent, o.tree?.root).state !== "ready") return `${only} ${agentBrowserAdvice(o.env, agent, { host: a.host, ...(a.title ? { title: a.title } : {}), permitted: true, imagesOnly: true }, o.task, book, true, o.tree?.root)}`;
+  return `${only} An image of the task: ${save}, then as it says. Never the archive's other pages for it; the page's address not known: the person saves it by hand (strom task wait ${o.task ?? "T…"} --images ${book}:<numbers> --on "<the book, its link, which images — impersonal, in the research language>").`;
+}
+
+/**
+ * Whether an address is one that the consent to an archive opens to the agent's browser (spec 206 B8): the page of an
+ * image the task asked for through strom media save (`image`: it asks now; else as its record says, not taken yet), or
+ * the address of a book the task works in. The image files a page loads come with it; nothing else of the archive does.
+ */
+function openedBySigned(o: { tree?: Tree; url: string; task?: string; image?: boolean; now?: number }): "image" | "book" | undefined {
+  if (!o.tree || !o.task) return undefined;
+  if (o.image) return "image";
+  const { tree, task } = o;
+  try {
+    if (loadSaves(tree.root).some((r) => r.task === task && r.taken === undefined && (r.until ?? Infinity) > (o.now ?? Date.now()) && samePage(r.url, o.url))) return "image";
+    const book = (tree.get<Task>(task)?.where ?? []).some((w) => {
+      const b = tree.get<RecordSet>(w);
+      return b?.type === "recordset" && !b.retracted && !!b.url && samePage(b.url, o.url);
+    });
+    return book ? "book" : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** The host left alone now (a refusal, its limit used up), as the limiter keeps it: until when, and why. */
@@ -304,15 +345,41 @@ export function netDirOf(shared: string | undefined, tree: Tree | undefined): st
 }
 
 /**
+ * A path its robots.txt keeps programs off, where strom's own way straight to the images ended at it and the way there
+ * is a person's browser now (spec 205 K2.1): open to it — never where robots.txt says so to an AI tool by name.
+ */
+function turnedByRobots(o: Parameters<typeof webGate>[0], g: WebGate): boolean {
+  const a = g.level!;
+  if (a.shut?.why !== "robots" || wayOf(a) !== "browser") return false;
+  const dir = netDirOf(o.shared, o.tree);
+  try {
+    const read = dir ? hostState(dir, g.host).robots : undefined;
+    const named = (read?.groups ?? []).filter((x) => !x.agents.includes("*"));
+    if (!read || !named.length) return true;
+    const u = new URL(o.url);
+    return toolRobotsVerdict({ ...read, groups: named }, `${u.pathname}${u.search}`, Object.values(AGENT_TOOL_TOKENS).flat()).allowed;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * What strom would let the agent's browser (Claude in Chrome's navigate) open now at an address, and why: read only.
  * The web fetch's gate (webGate) on the route of a person's browser — a closed archive, a refusal of strom's client, a
  * path its robots.txt keeps automated tools off stay closed; an archive only a person's browser goes to, and the images
  * of one that restricts automation, open only as the archive's level and the person's permission let the browser
  * (terms.ts allows, route "browser": the permission "through the browser"), at a person's pace (`human`).
  */
-export function browserGate(o: Parameters<typeof webGate>[0]): WebGate {
+export function browserGate(o: Parameters<typeof webGate>[0] & { /** strom media save asks for this page now: the page of an image of the task. */ image?: boolean }): WebGate {
   const g = webGate(o);
-  if (g.allow || !g.level || (g.why !== "browser" && g.why !== "images")) return g;
+  // an archive by hand with the person's consent to its images: the task's own pages alone, over what its robots.txt and
+  // strom's list keep off for everything else — anything more of it is as without the consent
+  const by = g.level?.signed && allows(g.level, "images", "browser", g.level.signed).ok ? openedBySigned(o) : undefined;
+  if (g.level && by) {
+    const blocked = hostBlocked(netDirOf(o.shared, o.tree), g.host, o.now ?? Date.now());
+    return { allow: true, host: g.host, url: g.url, level: g.level, human: true, ...(by === "image" || !g.allow ? { consent: true } : {}), ...(blocked ? { blocked } : {}) };
+  }
+  if (g.allow || !g.level || (g.why !== "browser" && g.why !== "images" && !(g.why === "robots" && turnedByRobots(o, g)))) return g;
   const a = g.level;
   const image = imageUrl(o.url);
   const may = allows(a, image ? "images" : "pages", "browser");
@@ -334,7 +401,7 @@ export function browserGate(o: Parameters<typeof webGate>[0]): WebGate {
       return { ...g, why: "robots", robots: { line: v.line!, path: target }, reason: `strom: strom's list of archives keeps automated tools off ${target} of ${g.host} ("${v.line}") — not through the browser either. ${otherWay(g.host, o.url, o.task)}` };
   }
   if (!may.ok) {
-    if (g.why === "images") return g;
+    if (g.why === "images" || g.why === "robots") return g;
     const book = bookOn(o.tree, o.task, g.host, o.url);
     return {
       ...g,

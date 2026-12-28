@@ -16,6 +16,7 @@ import { bulkWrites, fixedDecision } from "./readers.ts";
 import { freshConfig, quiet } from "./hypolinks.ts";
 import { writableUnasked } from "./integrity.ts";
 import { skipFile } from "./verify.ts";
+import { idOrder } from "./idorder.ts";
 
 /** The strom version from which proven needs the original record. */
 export const PROVEN_SINCE = "1.29.0";
@@ -152,7 +153,7 @@ export function applyProven(tree: Tree, items: ProvenFix[], version: string, con
     [{ rel: PROVEN_FIX_FILE, content: fileContent(file) }],
     {
       op: "proven.fix",
-      targets: [...records.map((r) => r.id), ...done.map((d) => d.event)].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+      targets: [...records.map((r) => r.id), ...done.map((d) => d.event)].sort(idOrder),
       summary: `facts proven without the original record made probable: ${done.length} in ${records.length} records, ${found.left.length} a person made proven waiting for their review (fix proven-originals)`,
       reason: REASON,
     },
@@ -186,7 +187,7 @@ export function undoProven(tree: Tree, config?: (c: TreeConfig) => void): { rest
     [{ rel: PROVEN_FIX_FILE, content: fileContent({ ...file, runs: [] }) }],
     {
       op: "proven.unfix",
-      targets: [...records.map((r) => r.id), ...still.map((s) => s.event)].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+      targets: [...records.map((r) => r.id), ...still.map((s) => s.event)].sort(idOrder),
       summary: `facts made probable for want of the original record proven again: ${still.length} in ${records.length} records${left ? `, ${left} changed since left` : ""} (fix proven-originals undone)`,
     },
     config,

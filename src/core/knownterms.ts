@@ -48,8 +48,37 @@ export interface KnownTerms {
   scope?: string;
   /** The site's own search, an address the agent's web tools fetch as given ({q} the words, {from} {to} the years, {pid} an item found). */
   search?: KnownSearch[];
+  /**
+   * strom takes nothing of it by default: its images by the person's hand, until the person decides otherwise for it
+   * (core/terms.ts autoWay). consent — its terms want the archive's own consent before any use; ai — it names AI tools
+   * it does not let in. `says`: the words it rests on, as the entry quotes them. Not a level: the person's permission
+   * opens it as before, and a strom that does not know the field asks.
+   */
+  byDefault?: { way: "manual"; why: "consent" | "ai" | "account"; says: string };
+  /**
+   * The archive the host belongs to: a key that never changes between releases (ARCHIVE_KEY). Hosts with the same key
+   * are one archive to the person — only where their level and their quote are the same; an image server (`imagesFrom`)
+   * belongs to the archive whose viewer shows it. None: the host is an archive of its own.
+   */
+  archive?: string;
+  /**
+   * What the archive's main quote (refusalQuote) refuses — only with a quote word for word; none: what it says word for
+   * word was not read, and nothing may be built on it. all — every automated tool, or any use without its consent;
+   * ai — AI tools, their names word for word from the quote ([]: AI tools in general, none named); slow — one image
+   * after another slowly too; humanCheck — the site checks whether a person is there; selectedOnly — only selected
+   * images, never the whole.
+   */
+  refuses?: { all?: true; ai?: string[]; slow?: true; humanCheck?: true; selectedOnly?: true };
+  /** A second thing the archive said, beside its main quote, word for word: at most two. Nothing is decided by it. */
+  more?: SaidMore[];
   /** What its robots.txt said when it was checked. */
   robots?: string;
+  /**
+   * The addresses the archive had before (an entry of its own each, for the links written down): one archive to the
+   * person — what was decided of it there and restricts holds here too, until the person decides here
+   * (core/terms.ts decidedBefore).
+   */
+  movedFrom?: string[];
   /**
    * The hosts its viewer shows its images from (an image server of its own). One the list keeps every automated tool
    * off whole (`disallow` "/") makes the archive's images the person's by hand: the entry's level is "manual" then —
@@ -123,6 +152,49 @@ export interface KnownTerms {
   screenOnly?: string[];
   /** A test's own (STROM_ARCHIVES_FILE), not strom's. */
   extra?: boolean;
+}
+
+/** The key of an archive (KnownTerms.archive). */
+export const ARCHIVE_KEY = /^[a-z0-9][a-z0-9-]{0,59}$/;
+
+/** What an archive said beside its main quote; letter: its written reply on the day `checked`, no address. */
+export interface SaidMore {
+  kind: "letter" | "robots" | "terms";
+  quote: string;
+  checked?: string;
+  url?: string;
+}
+
+/** The words an archive refuses with, where they are from, and what it said besides. */
+export interface RefusalQuote extends SaidMore {
+  refuses: NonNullable<KnownTerms["refuses"]>;
+  more?: SaidMore[];
+}
+
+/**
+ * The main quote of an archive that refuses something (KnownTerms.refuses) — undefined where the list knows none word
+ * for word. Where the default way by hand stands on words of their own (`byDefault.says`: its robots.txt for ai, its
+ * terms for consent), those are the main quote and the sentence of its terms goes beside them; a `quote` that holds
+ * them already is given whole, alone.
+ */
+export function refusalQuote(k: KnownTerms): RefusalQuote | undefined {
+  if (!k.refuses) return undefined;
+  const checked = k.checked ? { checked: k.checked } : {};
+  const own: SaidMore | undefined = !k.quote
+    ? undefined
+    : k.quoteFrom === "reply"
+      ? { kind: "letter", quote: k.quote, ...(k.replied ? { checked: k.replied } : {}) }
+      : { kind: k.quoteFrom === "robots" ? "robots" : "terms", quote: k.quote, ...checked, ...(k.terms ? { url: k.terms } : {}) };
+  const by = k.byDefault && k.byDefault.why !== "account" ? k.byDefault : undefined;
+  const apart = by && !k.quote?.includes(by.says);
+  const main: SaidMore | undefined = !apart
+    ? own
+    : by.why === "ai"
+      ? { kind: "robots", quote: by.says, ...checked, url: `https://${k.host}/robots.txt` }
+      : { kind: "terms", quote: by.says, ...checked, ...(k.terms ? { url: k.terms } : {}) };
+  if (!main) return undefined;
+  const more = [...(apart && own ? [own] : []), ...(k.more ?? [])];
+  return { ...main, refuses: k.refuses, ...(more.length ? { more } : {}) };
 }
 
 /**
@@ -302,6 +374,12 @@ export function knownScreenOnly(url: string | undefined, terms: KnownTerms[] = s
 /** The paths strom's list keeps automated requests off on a host. */
 export function knownDisallow(host: string): string[] {
   return [...new Set(shippedTerms().filter((k) => within(host, k.host)).flatMap((k) => (Array.isArray(k.disallow) ? k.disallow.filter((d) => typeof d === "string" && d.startsWith("/")) : [])))];
+}
+
+/** Strom's list keeps the archive for a person's hand for a reason of its own (byDefault consent, ai): no way of strom's is given there. */
+export function keptByHand(host: string): boolean {
+  const by = shippedTerms().find((k) => k.byDefault?.way === "manual" && within(host, k.host))?.byDefault;
+  return !!by && by.why !== "account";
 }
 
 /**

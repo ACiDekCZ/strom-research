@@ -14,6 +14,7 @@ import { foldText, safeFolderName } from "./text.ts";
 import { runsArg } from "../cli/format.ts";
 import { formatOf } from "../image/index.ts";
 import { entriesOf } from "./scannames.ts";
+import { ofFolder } from "./remembered.ts";
 
 export const MAX_IN_TREE = 20 * 1024 * 1024;
 
@@ -76,6 +77,13 @@ const MIME: Record<string, string> = {
 /** The files strom takes as images of a book (strom media add, the inbox of images saved by hand). */
 export const IMAGE_FILE_EXT: ReadonlySet<string> = new Set([".jpg", ".jpeg", ".png", ".tif", ".tiff", ".gif", ".webp", ".heic", ".jp2", ".bmp"]);
 
+/**
+ * The endings a file keeps when it goes with a task handed over (core/taskpack.ts), and the only ones a package of
+ * somebody else may bring: images, documents, recordings, data. A page of the web or a program goes without its ending,
+ * so nothing that came from outside opens as one.
+ */
+export const HANDED_EXT: ReadonlySet<string> = new Set([...IMAGE_FILE_EXT, ...Object.keys(MIME).filter((e) => e !== ".html")]);
+
 export function mimeOf(file: string): string {
   return MIME[path.extname(file).toLowerCase()] ?? "application/octet-stream";
 }
@@ -100,6 +108,16 @@ const TYPE_OF_FORMAT: Record<string, { mime: string; ext: string }> = {
   pdf: { mime: "application/pdf", ext: ".pdf" },
 };
 const EXT_OF_TYPE: Record<string, string> = Object.fromEntries(Object.values(TYPE_OF_FORMAT).map((x) => [x.mime, x.ext]));
+
+/**
+ * The type a file that came from somebody else is known by: what its record says only when its bytes or its ending say
+ * so too — a type decides how the file is shown, a page of the web never is one of them.
+ */
+export function mimeOfForeign(head: Uint8Array, ext: string, said: string): string {
+  const content = TYPE_OF_FORMAT[formatOf(head)]?.mime;
+  const named = MIME[ext];
+  return said === content || (said === named && HANDED_EXT.has(ext)) ? said : (content ?? (HANDED_EXT.has(ext) ? named : undefined) ?? OCTET);
+}
 
 /** The type of a file by its first bytes (JPEG, PNG, TIFF, GIF, WebP, HEIC, PDF); undefined when not told or not read. */
 export function mimeOfContent(file: string): string | undefined {
@@ -135,7 +153,7 @@ export function storeExtOf(file: string, mime: string): string {
 }
 
 /** The type of a copy's bytes as read from its file, by its hash (only a type told: a file not here yet is read again). */
-const contentTypes = new Map<string, string>();
+const contentTypes = ofFolder(new Map<string, string>());
 
 /**
  * The type of a registered copy (1124): as its record says; a record that says none (OCTET — a file set aside,

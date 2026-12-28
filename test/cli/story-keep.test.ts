@@ -14,14 +14,16 @@ const opts = { skip: !hasGit };
 
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["research", "new", "Předci", "--new-person", "Jan /Lhoták/", "--sex", "M"]); // P1
-  await w.ok(["source", "add", "Křest Jana 1850", "--kind", "baptism", "--information", "primary"]); // S1
-  await w.ok(["source", "add", "Dějiny hasičů ve Lhotě", "--kind", "web", "--url", "https://obec.example.org/hasici"]); // S2
-  await w.ok(["source", "add", "Kronika Lhotecka", "--kind", "book"]); // S3: the background
-  await w.ok(["event", "add", "P1", "BAPM", "--date", "1850", "--place", "Lhotečka", "--cite", "S1", "--status", "proven"]); // E1
-  await w.ok(["event", "add", "P1", "OCCU", "--value", "mlynář", "--cite", "S1", "--status", "proven"]); // E2
-  await w.ok(["event", "add", "P1", "EVEN", "--label", "Požár stavení", "--date", "NOV 1905", "--place", "Lhotečka", "--cite", "S2", "--status", "lead"]); // E3
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["research", "new", "Předci", "--new-person", "Jan /Lhoták/", "--sex", "M"]); // P1
+    await w.ok(["source", "add", "Křest Jana 1850", "--kind", "baptism", "--information", "primary"]); // S1
+    await w.ok(["source", "add", "Dějiny hasičů ve Lhotě", "--kind", "web", "--url", "https://obec.example.org/hasici"]); // S2
+    await w.ok(["source", "add", "Kronika Lhotecka", "--kind", "book"]); // S3: the background
+    await w.ok(["event", "add", "P1", "BAPM", "--date", "1850", "--place", "Lhotečka", "--cite", "S1", "--status", "proven"]); // E1
+    await w.ok(["event", "add", "P1", "OCCU", "--value", "mlynář", "--cite", "S1", "--status", "proven"]); // E2
+    await w.ok(["event", "add", "P1", "EVEN", "--label", "Požár stavení", "--date", "NOV 1905", "--place", "Lhotečka", "--cite", "S2", "--status", "lead"]); // E3
+  });
   return w;
 }
 

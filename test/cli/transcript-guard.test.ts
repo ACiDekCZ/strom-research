@@ -30,12 +30,14 @@ const proposals = (w: World) => Tree.open(w.cwd, w.env).list<Task>("task").filte
 /** A research with S0001 typed by hand at the person's terminal (their reading), S0002 an agent's (nobody's reading). */
 async function research(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["source", "add", "Křest Vojtěcha Lhotáka 1850", "--kind", "baptism", "--transcript", THEIRS], { tty: true });
-  await w.ok(["source", "add", "Křest Anny Lhotákové 1852", "--kind", "baptism", "--transcript", "Anna, dcera Jiřího."], AGENT);
-  const s = sourceOf(w, "S0001");
-  assert.equal(userReading(s)?.how, "hand", "typed at the person's terminal: their reading");
-  assert.equal(userReading(sourceOf(w, "S0002")), undefined);
+  await w.ready("research", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["source", "add", "Křest Vojtěcha Lhotáka 1850", "--kind", "baptism", "--transcript", THEIRS], { tty: true });
+    await w.ok(["source", "add", "Křest Anny Lhotákové 1852", "--kind", "baptism", "--transcript", "Anna, dcera Jiřího."], AGENT);
+    const s = sourceOf(w, "S0001");
+    assert.equal(userReading(s)?.how, "hand", "typed at the person's terminal: their reading");
+    assert.equal(userReading(sourceOf(w, "S0002")), undefined);
+  });
   return w;
 }
 

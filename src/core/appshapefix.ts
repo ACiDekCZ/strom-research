@@ -13,6 +13,7 @@ import { phrase } from "./phrases.ts";
 import { appKeepsPeriods } from "./stromapp.ts";
 import { describe, type SyncInput } from "./sync.ts";
 import { now, type Tree } from "./tree.ts";
+import { idOrder } from "./idorder.ts";
 
 /** Where the fix keeps what it changed, for its undo (sealed like the rest of quality/; travels with the research). */
 export const APP_SHAPES_FILE = "quality/app-shapes.json";
@@ -100,7 +101,7 @@ export function appShapeFixes(tree: Tree): ShapeFix[] {
   const eventOf = (id: string | undefined) => (id ? ownerOf.get(id)?.events.find((e) => e.id === id) : undefined);
   const seen = new Set<string>();
   const inputs = tree.list<SyncInput>("input").filter((i) => i.sync?.applied.length && !i.sync.undone);
-  for (const input of inputs.sort((a, b) => a.id.localeCompare(b.id))) {
+  for (const input of inputs.sort((a, b) => idOrder(a.id, b.id))) {
     // a send of an app that keeps a period and an age as the research wrote them (APP_KEEPS_PERIODS): such a change in
     // it was the user's own edit, never the app's shape
     if (appKeepsPeriods(inputAppVersion(tree, input))) continue;
@@ -288,7 +289,7 @@ export function applyAppShapes(tree: Tree, items: ShapeFix[], version: string, c
   tree.putMany(
     records,
     [{ rel: APP_SHAPES_FILE, content: fileContent(file) }],
-    { op: "appshape.fix", targets: records.map((r) => r.id).sort(), summary: `periods and ages of the Strom app no edits: ${done.length} in ${records.length} records (fix app-shapes)` },
+    { op: "appshape.fix", targets: records.map((r) => r.id).sort(idOrder), summary: `periods and ages of the Strom app no edits: ${done.length} in ${records.length} records (fix app-shapes)` },
     config,
   );
   return { changed: done.length, records: records.length, left };
@@ -319,7 +320,7 @@ export function undoAppShapes(tree: Tree, config?: (c: TreeConfig) => void): { r
   tree.putMany(
     [...records.values()],
     [{ rel: APP_SHAPES_FILE, content: fileContent({ v: 1, runs: [] }) }],
-    { op: "appshape.unfix", targets: [...records.keys()].sort(), summary: `periods and ages of the Strom app put back as the syncs left them: ${restored} in ${records.size} records${left ? `, ${left} changed since left` : ""} (fix app-shapes undone)` },
+    { op: "appshape.unfix", targets: [...records.keys()].sort(idOrder), summary: `periods and ages of the Strom app put back as the syncs left them: ${restored} in ${records.size} records${left ? `, ${left} changed since left` : ""} (fix app-shapes undone)` },
     config,
   );
   return { restored, records: records.size, left };

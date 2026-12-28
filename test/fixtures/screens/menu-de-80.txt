@@ -95,6 +95,8 @@ Forschung hinterlassen haben
   house-people · Personen von Häusern, die schon im Stammbaum sind — nichts
                  gefunden
   fact-numbers · Zwei Angaben mit einer Nummer — nichts gefunden
+  app-edits · Fragen zu Änderungen in der Strom-App, die jetzt gelten — nichts
+              gefunden
 Mit Enter zurück zum Menü. 
 
 -----
@@ -122,8 +124,9 @@ Auswahl (Enter = 0 Zurück):
 Strom › Einstellungen › Archive
 
 Downloader der Archive auf diesem Computer:
-  • Testovací archiv — Bilder direkt, strom achtet aufs Tempo; die Bedingungen
-    schränken das automatische Herunterladen ein – Bilder nur mit Erlaubnis
+  • Testovací archiv — Bilder direkt, strom achtet aufs Tempo; Bilder langsam,
+    im Tempo eines Menschen, Standardweg; höchstens ein Bild alle 10 s,
+    höchstens 120 Anfragen pro Stunde, den Katalog mitgezählt
 
 Keiner braucht eine Anmeldung – die Archive sind frei zugänglich. Eine Anmeldung
 erscheint hier nur bei einem Downloader eines Portals mit Konto (etwa einem
@@ -146,9 +149,11 @@ Auswahl (Enter = 0 Zurück):
 Strom › Einstellungen › Archive › Erlaubnis zum Herunterladen…
 
 Die Archive der Downloader auf diesem Computer – was für ihre Bilder gilt:
-  [1]  Testovací archiv  die Bedingungen schränken das automatische
-                         Herunterladen ein – Bilder nur mit Erlaubnis
-                         archive.example.org
+  [1]  Testovací archiv           Bilder langsam, im Tempo eines Menschen,
+                                  Standardweg; höchstens ein Bild alle 10 s,
+                                  höchstens 120 Anfragen pro Stunde, den Katalog
+                                  mitgezählt  archive.example.org
+  [9]  Archive ohne Entscheidung  automatisch
 
   [0]  Zurück
 

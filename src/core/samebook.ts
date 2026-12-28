@@ -2,8 +2,10 @@
 // archive again, then found by its hash to be another book's. A book is known by its link, or by the book of a
 // connector its images came from.
 
-import type { Media, RecordSet } from "./model.ts";
+import type { Media, RecordSet, Repository } from "./model.ts";
 import type { Tree } from "./tree.ts";
+import { idOrder } from "./idorder.ts";
+import { foldText } from "./text.ts";
 
 /** A link as it is compared: no fragment, no trailing slash, the scheme and host in lower case (http = https). */
 export function bookUrlKey(url: string): string {
@@ -46,7 +48,7 @@ export function sameBooks(tree: Tree, of: { url?: string; connector?: string; bo
     out.push({ book: b, images: new Set(mine.filter((m) => !m.part && m.image !== undefined).map((m) => m.image)).size, by });
   }
   // the book registered first is the book: the others are its copies
-  return out.sort((a, b) => a.book.created.localeCompare(b.book.created) || a.book.id.localeCompare(b.book.id));
+  return out.sort((a, b) => a.book.created.localeCompare(b.book.created) || idOrder(a.book.id, b.book.id));
 }
 
 /** "B0169 (148 images here)" */
@@ -110,4 +112,21 @@ function bookInLink(key: string, other: string, book: string): string[] {
     if (!SEPARATOR.test(id) && WORDISH.test(id[0]!) && WORDISH.test(id.at(-1)!)) out.add(id);
   }
   return [...out];
+}
+
+/** The website's host without "www.", lowercase: https://www.FamilySearch.org/search → familysearch.org. */
+function siteOf(url: string | undefined): string | undefined {
+  if (!url) return undefined;
+  try {
+    return new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(url) ? url : `https://${url}`).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return undefined;
+  }
+}
+
+/** An archive already here under this name or on this website. */
+export function sameRepository(all: Repository[], name: string, url: string | undefined): Repository | undefined {
+  const folded = foldText(name);
+  const site = siteOf(url);
+  return all.find((r) => foldText(r.name) === folded || (site !== undefined && siteOf(r.url) === site));
 }

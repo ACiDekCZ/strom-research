@@ -15,10 +15,11 @@ import { Settings } from "./config.ts";
 import { exportGedcom } from "../gedcom/export.ts";
 import { dataUrl, excerptLevel, excerptMarks, excerptSettings, INPUT_MARK, LEVELS, planExcerpts, sourceExcerpts, turned, type ExcerptOmitted } from "./excerpt.ts";
 import { scanPages } from "./imagepages.ts";
-import { appDecidesClaims, appDecidesHere, appKnowsArchive, appKnowsFamsOrder, appReadsAppRecords, appReadsHouses, appReadsHouseMore, appKnowsNoCouple, appShowsHypothesisDecider, appShowsHypothesisLinks, appShowsOmittedImages, appShowsReadings, appDecidesConflicts, appOpensLinks, appReadsTitles, appShowsCoupleEvents, appShowsEdges, appShowsFactStatus, appShowsSourceReads, appShowsStoryDrafts, appTurnsExcerpts, appReadsSurnameGroups, appReadsLines, appReadsPlaceRecords, appShowsOrigin, appShowsVerify, appConfirmsTranscripts, appReadsSourcesAgain, appShowsResearchTable, appDecidesHypotheses, appReadsSourceFields, appReadsMainCitation, appReadsNameStatus, stromAppUrl } from "./stromapp.ts";
+import { appDecidesClaims, appDecidesHere, appKnowsArchive, appKnowsFamsOrder, appReadsAppRecords, appReadsHouses, appReadsHouseMore, appKnowsNoCouple, appShowsHandover, appShowsHypothesisDecider, appShowsHypothesisLinks, appShowsOmittedImages, appShowsReadings, appDecidesConflicts, appOpensLinks, appReadsTitles, appShowsCoupleEvents, appShowsEdges, appShowsFactStatus, appShowsSourceReads, appShowsStoryDrafts, appTurnsExcerpts, appReadsSurnameGroups, appReadsLineNames, appReadsLines, appReadsPlaceRecords, appShowsOrigin, appShowsVerify, appConfirmsTranscripts, appReadsSourcesAgain, appShowsResearchTable, appDecidesHypotheses, appReadsSourceFields, appReadsMainCitation, appReadsNameStatus, stromAppUrl } from "./stromapp.ts";
 import { tableMarks } from "./tablemarks.ts";
+import { handedValues } from "./handedfrom.ts";
 import { surnamesForExport } from "./surnames.ts";
-import { lineMarks } from "./lineages.ts";
+import { lineMarks, lineNames } from "./lineages.ts";
 import { LINK_SCHEME, linkScheme } from "./links.ts";
 import { refusal } from "./receive.ts";
 import { actsAsArchive } from "./state.ts";
@@ -29,6 +30,7 @@ import type { Input, Media, Source } from "./model.ts";
 import { putImage, sweepImages } from "./liveimages.ts";
 import { servedCopy, treeMedia } from "./treemedia.ts";
 import type { AppMediaFile } from "../gedcom/export.ts";
+import { idOrder } from "./idorder.ts";
 
 /** How a file for the app carries its images: in it (data URLs, as always) or by reference (spec 071, ?images=ref). */
 export type GedImages = "data" | "ref";
@@ -119,8 +121,10 @@ export function gedGates(settings: Settings, version: string | undefined) {
     omitted: appShowsOmittedImages(settings, version),
     surnameGroups: appReadsSurnameGroups(settings, version),
     lines: appReadsLines(settings, version),
+    lineNames: appReadsLineNames(settings, version),
     placeRecords: appReadsPlaceRecords(settings, version),
     origins: appShowsOrigin(settings, version),
+    handed: appShowsHandover(settings, version),
     verify: appShowsVerify(settings, version),
     table: appShowsResearchTable(settings, version),
     sourceFields: appReadsSourceFields(settings, version),
@@ -158,7 +162,7 @@ export function buildGed(ask: GedAsk): GedMade {
   const settings = new Settings(env, {});
   // the images from the cache; new ones made for a while at most (the rest the next time the tree changes)
   const set = excerptSettings(tree);
-  const images = set ? planExcerpts(tree, set.shared, { quality: set.quality, for: set.for, maxBytes: set.mb * 1024 * 1024, budgetMs: imagesBudget(ask.budgetMs), since }) : undefined;
+  const images = set ? planExcerpts(tree, set.shared, { quality: set.quality, for: set.for, maxBytes: set.mb * 1024 * 1024, budgetMs: imagesBudget(ask.budgetMs), since, steady: true }) : undefined;
   const afterImages = performance.now();
   // what this version of the app reads (the gates of core/stromapp.ts): the file is made by them, not by the version
   const g = gedGates(settings, version);
@@ -200,10 +204,14 @@ export function buildGed(ask: GedAsk): GedMade {
   const surnameGroups = g.surnameGroups ? surnamesForExport(tree) : undefined;
   // …and the bounds of a lineage the person set, for an app that keeps them (strom sync takes them back)
   const lines = g.lines ? lineMarks(tree) : undefined;
+  // …and the names of lineages given by hand (spec 207)
+  const lineNamed = g.lineNames ? lineNames(tree) : undefined;
   // …and the research's place records with each fact's place pointing to its record, for an app that reads them
   const placeRecords = g.placeRecords;
   // …and where each value came from (an import, the user, the research), for an app that shows it (spec 066)
   const origins = g.origins;
+  // whom a value came from: here alone, never in a file written out
+  const handed = g.handed ? handedValues(tree) : undefined;
   // …and the verification of facts against their originals, for an app that shows it (spec 065)
   const verify = g.verify ? verifyMarks(tree) : undefined;
   // …and the research in its table: each person's places among the lines, what waits outside, who it added
@@ -227,7 +235,7 @@ export function buildGed(ask: GedAsk): GedMade {
     return sha;
   } : undefined;
   const appMedia = ask.media ? { places: treeMedia(tree.list<Input>("input"), (id) => tree.get(id)), fileOf: appMediaOf(root, shared, ask.images === "ref") } : undefined;
-  const text = exportGedcom(tree, { for: "strom", ...(imageRef ? { imageRef } : {}), ...(appMedia ? { appMedia } : {}), ...(h ? { head: h } : {}), ...(surnameGroups ? { surnameGroups } : {}), ...(lines ? { lines } : {}), ...(placeRecords ? { placeRecords } : {}), ...(origins ? { origins } : {}), ...(verify ? { verify } : {}), ...(table ? { table } : {}), ...(sourceFields ? { sourceFields } : {}), ...(mainCitations ? { mainCitations } : {}), ...(nameStatus ? { nameStatus } : {}), ...(images ? { excerpts: images.of } : {}), ...(opens ? { clips: true, research: true } : {}), ...(edges ? { edges } : {}), ...(storyDrafts ? { storyDrafts } : {}), ...(coupleResi ? { coupleResi } : {}), ...(sourceReads ? { sourceReads } : {}), ...(confirms ? { confirms } : {}), ...(factStatus ? { factStatus } : {}), ...(archive ? { archive } : {}), ...(turnsExcerpts ? { turnsExcerpts } : {}), ...(noCouple ? { noCouple } : {}), ...(marriageOrder ? { marriageOrder } : {}), ...(houses ? { houses } : {}), ...(appRecords ? { appRecords } : {}), ...(titles ? { titles } : {}), ...(hypothesisLinks ? { hypothesisLinks } : {}), ...(hypothesisDecider ? { hypothesisDecider } : {}), ...(hypothesisPick ? { hypothesisPick } : {}), ...(conflictSides ? { conflictSides } : {}), ...(decideHere ? { decideHere } : {}), ...(decideClaims ? { decideClaims } : {}), ...(readings ? { readings } : {}), ...(original ? { original } : {}), ...(omitted ? { omitted: images.omitted } : {}), ...(offered.length ? { links: offered, ...(linkScheme(env) !== LINK_SCHEME ? { linkScheme: linkScheme(env) } : {}) } : {}) }).text;
+  const text = exportGedcom(tree, { for: "strom", ...(imageRef ? { imageRef } : {}), ...(appMedia ? { appMedia } : {}), ...(h ? { head: h } : {}), ...(surnameGroups ? { surnameGroups } : {}), ...(lines ? { lines } : {}), ...(lineNamed ? { lineNames: lineNamed } : {}), ...(placeRecords ? { placeRecords } : {}), ...(origins ? { origins } : {}), ...(handed ? { handed } : {}), ...(verify ? { verify } : {}), ...(table ? { table } : {}), ...(sourceFields ? { sourceFields } : {}), ...(mainCitations ? { mainCitations } : {}), ...(nameStatus ? { nameStatus } : {}), ...(images ? { excerpts: images.of } : {}), ...(opens ? { clips: true, research: true } : {}), ...(edges ? { edges } : {}), ...(storyDrafts ? { storyDrafts } : {}), ...(coupleResi ? { coupleResi } : {}), ...(sourceReads ? { sourceReads } : {}), ...(confirms ? { confirms } : {}), ...(factStatus ? { factStatus } : {}), ...(archive ? { archive } : {}), ...(turnsExcerpts ? { turnsExcerpts } : {}), ...(noCouple ? { noCouple } : {}), ...(marriageOrder ? { marriageOrder } : {}), ...(houses ? { houses } : {}), ...(appRecords ? { appRecords } : {}), ...(titles ? { titles } : {}), ...(hypothesisLinks ? { hypothesisLinks } : {}), ...(hypothesisDecider ? { hypothesisDecider } : {}), ...(hypothesisPick ? { hypothesisPick } : {}), ...(conflictSides ? { conflictSides } : {}), ...(decideHere ? { decideHere } : {}), ...(decideClaims ? { decideClaims } : {}), ...(readings ? { readings } : {}), ...(original ? { original } : {}), ...(omitted ? { omitted: images.omitted } : {}), ...(offered.length ? { links: offered, ...(linkScheme(env) !== LINK_SCHEME ? { linkScheme: linkScheme(env) } : {}) } : {}) }).text;
   // its bytes in a buffer of their own: handed to the bridge's thread without a copy
   const bytes = Buffer.from(new ArrayBuffer(Buffer.byteLength(text)));
   bytes.write(text);
@@ -238,7 +246,7 @@ export function buildGed(ask: GedAsk): GedMade {
   const ended = performance.now();
   if (images) lastTailMs = ended - afterImages;
   const made = { ms: Math.round(ended - started), records, images: images?.report.excerpts ?? 0, later: images?.report.later.length ?? 0, ...(images ? { imagesMs: Math.round(afterImages - started) } : {}) };
-  return { head: h, version: version ?? "", links: offered.join(" "), bytes, left, ...(imageRef ? { images: [...named].sort() } : {}), made };
+  return { head: h, version: version ?? "", links: offered.join(" "), bytes, left, ...(imageRef ? { images: [...named].sort(idOrder) } : {}), made };
 }
 
 /**
@@ -516,8 +524,11 @@ const running = new Set<Worker>();
  * or two, every minute with the widget): one for the tree for the app, one for the rest (the widget, the fixes, the
  * excerpts) — the tree after a commit came while the widget's overview of the same commit was made, on a thread of its
  * own that read the whole research anew (K071: what a thread that stays read before is read again only where it
- * changed, core/json.ts keepReads). One job at a time on each; a job that comes while it works, or for other settings
- * (env), on a thread of its own as before. It fails or ends: the jobs on it fail, the next one starts another.
+ * changed, core/json.ts keepReads). One job at a time on each. While it works, the widget's overview and the fixes wait
+ * for it (1225: on a thread of their own they read the whole research from nothing, a dozen such threads in ten minutes
+ * while agents wrote, the widget a hundred seconds); the excerpts the person looks at (one source read) and another
+ * tree come on a thread of their own, as does a job for other settings (env). It fails or ends: the jobs on it fail,
+ * the next one starts another.
  */
 type Staying = { w: Worker; env: string; busy: boolean; next: number; waiting: Map<number, { resolve: (d: Done & { ok: true }) => void; reject: (e: Error) => void }> };
 type Lane = "ged" | "other";
@@ -539,13 +550,16 @@ function envOf(job: Job): Record<string, string> {
   return Object.fromEntries(Object.entries(job.ask.env).filter((e): e is [string, string] => typeof e[1] === "string"));
 }
 
+/** Whether a job waits for the thread that stays while it works (what nobody looks at yet, and what reads it all). */
+const waitsFor = (job: Job): boolean => job.job === "widget" || job.job === "fixes";
+
 /** The job's thread that stays, started when there is none (none: it is busy, or made for other settings). */
 function stayingFor(job: Job): Staying | undefined {
   const env = envOf(job);
   const sig = JSON.stringify(env);
   const lane = laneOf(job);
   const had = stays.get(lane);
-  if (had) return had.env === sig && !had.busy ? had : undefined;
+  if (had) return had.env === sig && (!had.busy || waitsFor(job)) ? had : undefined;
   const w = new Worker(WORKER, { workerData: { stays: true }, env });
   threadsStarted++;
   running.add(w);
@@ -576,7 +590,7 @@ function stayingFor(job: Job): Staying | undefined {
   return s;
 }
 
-/** One job on a thread: the one that stays when it is free, else one of its own: what it made, or an error. */
+/** One job on a thread: the one that stays when it is free or worth waiting for, else one of its own: what it made, or an error. */
 function onThread(job: Job): Promise<Done & { ok: true }> {
   const s = stayingFor(job);
   if (s) {

@@ -186,6 +186,7 @@ downloaded from the archive again, the family's photos and originals cannot.
   originals (`strom unpack` brings it back), then asks separately about the scans and separately about the family's
   photos and originals that no other family tree uses; for the family's photos the default answer is no. The removal
   is confirmed by typing the family tree's name. The files go to the bin as one folder "<name> – files".
+- One task instead of the whole research is handed over by `strom task hand` ([R2.5](R2-lines-and-queue.md#R2.5)).
 - **Limits:**
   - a pack over 4 GB or over 65,535 files is refused by the research before anything is written: the research is
     carried by copying the whole folder (to a USB disk, to a cloud folder). `strom trees remove` says so at the backup
@@ -221,13 +222,16 @@ storage only when it is visible. A large tree with many photos thus fits into th
 - **Images shared between copies:** each image is in the browser's storage once, by its content, and is shared by all
   the trees, backups and copies that have it. **Copy of the whole tree** ([A14.3](A14-trees-and-structure.md#A14.3))
   gives a complete, separate copy of the tree with images that do not take up space a second time. Deleting a copy or
-  a backup does not delete an image another tree uses. An image no tree, backup or open window uses any longer is deleted at a clean-up after a week.
+  a backup does not delete an image another tree uses. An image no tree, backup or open window uses any longer is deleted at a clean-up
+  after a week.
+  The states kept for additions from relatives share the images too ([S6.5](S6-tree-from-another-program.md#S6.5)).
 - The same image in two trees is the same image when merging, not a difference ([A8](A8-merging-trees.md)).
 - **Limits:**
   - the book, the family pages, the poster, a package of changes and a password-protected file hold the images in
     memory whole, so they ask sooner than an export image by image;
   - the limit concerns the page's memory, not space on the disk: space in the browser's storage is watched by the
-    backups and the window **Where the data is** ([S8.1](#S8.1)).
+    backups and the window **Where the data is** ([S8.1](#S8.1)); source images loaded from the research give way by
+    themselves when space runs short ([A3.8](A3-evidence-in-the-app.md#A3.8)).
 - **Controls:** the notice "The tree “…” is close to the memory this browser gives the app…"; the question **Memory
   may not be enough**; **Change structure…** → **Copy of the whole tree**. Manage trees shows "· images shared" at the
   size of such a tree ([A14.1](A14-trees-and-structure.md#A14.1)).

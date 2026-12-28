@@ -79,6 +79,12 @@ const SAID: Record<string, PhraseKey> = {
   "task.drop": "log.task.drop",
   "task.undo": "log.task.undo",
   "task.wait": "log.task.wait",
+  "task.hand": "log.task.hand",
+  "task.back": "log.task.back",
+  "task.open": "log.task.open",
+  "task.accept": "log.task.accept",
+  "task.accept.undo": "log.task.accept.undo",
+  "task.return": "log.task.return",
   "task.wake": "log.task.wake",
   "task.answer": "log.task.answer",
   "task.answer.edit": "log.task.answer.edit",
@@ -363,6 +369,12 @@ export function changeLines(tree: Tree, ops: Op[], subject: string, lang: string
       continue;
     }
     const [first, second] = o.targets;
+    // several tasks that went as one file: one line, how many and which
+    if (["task.hand", "task.back", "task.open", "task.accept"].includes(o.op) && o.targets.length > 1) {
+      const said = o.targets.slice(0, 3).map((id) => name(id)).join(" · ");
+      say(phrase(lang, `log.${o.op}` as PhraseKey, { name: `(${o.targets.length}) ${said}${o.targets.length > 3 ? " …" : ""}` }));
+      continue;
+    }
     if (o.op === "media.add") {
       // a part of an image fetched sharper is no new scan: said as a part of its image, apart from the new scans
       const m = get<Media>(first);
@@ -553,6 +565,14 @@ export function changeLines(tree: Tree, ops: Op[], subject: string, lang: string
       );
       continue;
     }
+    // the name of a lineage the person gave in the Strom app (quality/lineage-names.json)
+    if (o.op === "lineage.name" || o.op === "lineage.name.undo") {
+      const said = /^\S+ names a lineage ("(?:[^"\\]|\\.)*") \(/su.exec(o.summary)?.[1];
+      const name = said && String(JSON.parse(said));
+      const person = who(o.targets[0]);
+      say(phrase(lang, o.op === "lineage.name.undo" ? "log.lineage.name.undo" : name ? "log.lineage.name" : "log.lineage.name.none", { who: person, name: name ?? "" }));
+      continue;
+    }
     // the person's choice for a branch off the lines, or an answer to a line proposed for it (quality/offline.json)
     if (o.op === "offline.set" || o.op === "offline.answer") {
       say(phrase(lang, o.op === "offline.set" ? "log.offline.set" : "log.offline.answer", { who: who(o.targets[0]) }));
@@ -621,6 +641,13 @@ export function changeLines(tree: Tree, ops: Op[], subject: string, lang: string
     if (o.op === "editdecision.fix" || o.op === "editdecision.unfix") {
       const n = /: (\d+) in /u.exec(o.summary)?.[1] ?? String(o.targets.length);
       say(phrase(lang, o.op === "editdecision.fix" ? "log.editdecision.fix" : "log.editdecision.unfix", { n }));
+      continue;
+    }
+    // questions of what the user changed in the Strom app closed for the user by strom's fix, or open again
+    // (quality/app-edits.json)
+    if (o.op === "appedits.fix" || o.op === "appedits.unfix") {
+      const n = /: (\d+) in /u.exec(o.summary)?.[1] ?? String(o.targets.length);
+      say(phrase(lang, o.op === "appedits.fix" ? "log.appedits.fix" : "log.appedits.unfix", { n }));
       continue;
     }
     // tasks images woke though they waited for somebody's answer, set waiting again by strom's fix, or put back in the

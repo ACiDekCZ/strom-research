@@ -91,14 +91,16 @@ test("the relation in other languages and forms: the words after it that say who
 /** The people of the sheet the tree has (born long ago): the head, his wife, two children, his mother; not the farmhand. */
 async function research(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M", "--born", "1849"]); // P0001
-  await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F", "--born", "1854"]); // P0002
-  await w.ok(["person", "add", "Anna /Lhotáková/", "--sex", "F", "--born", "1878"]); // P0003
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1882"]); // P0004
-  await w.ok(["person", "add", "Kateřina /Lhotáková/", "--sex", "F", "--born", "1820"]); // P0005
-  await w.ok(["source", "add", "Sčítání lidu 1890, Lhota čp. 14", "--kind", "census"]); // S0001
+  await w.ready("research", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M", "--born", "1849"]); // P0001
+    await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F", "--born", "1854"]); // P0002
+    await w.ok(["person", "add", "Anna /Lhotáková/", "--sex", "F", "--born", "1878"]); // P0003
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1882"]); // P0004
+    await w.ok(["person", "add", "Kateřina /Lhotáková/", "--sex", "F", "--born", "1820"]); // P0005
+    await w.ok(["source", "add", "Sčítání lidu 1890, Lhota čp. 14", "--kind", "census"]); // S0001
+  });
   return w;
 }
 

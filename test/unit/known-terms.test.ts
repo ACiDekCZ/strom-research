@@ -9,11 +9,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { hostPace, politeGet, robotsVerdict, NetError } from "../../src/core/net.ts";
-import { CENSUS_WAYS, censusWayFloor, isDownloadPath, knownDisallow, knownPaceMs, readPack, shippedTerms, strictestEntry, within, type KnownTerms } from "../../src/core/knownterms.ts";
+import { ARCHIVE_KEY, CENSUS_WAYS, censusWayFloor, isDownloadPath, knownDisallow, knownPaceMs, readPack, refusalQuote, shippedTerms, strictestEntry, within, type KnownTerms } from "../../src/core/knownterms.ts";
 import { censusDay, censusHoldings } from "../../src/core/census.ts";
 import { assetPath } from "../../src/core/assets.ts";
 import { termsText } from "../../src/core/archiveasks.ts";
-import { allows, archiveLevel, pendingQuestions, takeOverConnectors, termsFor, termsHooks, termsOpen, type ConnectorLike } from "../../src/core/terms.ts";
+import { archiveOfSite } from "../../src/core/waitkind.ts";
+import { allows, archiveLevel, closedToWay, grantWay, pendingQuestions, takeOverConnectors, termsFor, termsHooks, termsOpen, updateArchives, type ArchiveRecord, type ConnectorLike } from "../../src/core/terms.ts";
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "strom known terms "));
 const dirs: string[] = [];
@@ -32,7 +33,7 @@ test("the list: each archive with its level, terms and the sentence quoted, the 
   const level = (h: string) => termsFor({}, h)?.level;
   assert.equal(level("www.szukajwarchiwach.gov.pl"), "restricted");
   assert.equal(level("photos.szukajwarchiwach.gov.pl"), "restricted");
-  for (const h of ["aron.vychodoceskearchivy.cz", "imgx.vychodoceskearchivy.cz", "portal.nacr.cz", "data.matricula-online.eu", "kramerius.mzk.cz", "kramerius5.nkp.cz", "ndk.cz", "geneteka.genealodzy.pl", "metryki.genealodzy.pl", "skanoteka.genealodzy.pl", "polona.pl", "www.sbc.org.pl", "dir.icm.edu.pl"])
+  for (const h of ["aron.vychodoceskearchivy.cz", "imgx.vychodoceskearchivy.cz", "portal.nacr.cz", "archiv.gov.cz", "data.matricula-online.eu", "kramerius.mzk.cz", "kramerius5.nkp.cz", "ndk.cz", "geneteka.genealodzy.pl", "metryki.genealodzy.pl", "skanoteka.genealodzy.pl", "polona.pl", "www.sbc.org.pl", "dir.icm.edu.pl"])
     assert.equal(level(h), "allowed", h);
   for (const h of ["www.mza.cz", "mza.cz", "images.soalitomerice.cz", "images.archives.cz", "digi.nacr.cz", "www.szukajwarchiwach.gov.pl", "swietogen.genbaza.pl", "www.basia.famula.pl", "www.metrikai.lt"]) {
     assert.equal(level(h), "restricted", h);
@@ -171,7 +172,8 @@ test("a level of the list is confirmed: a new connector's allowed there needs no
   assert.equal(other.level, "unknown");
   assert.deepEqual(other.from, ["new connector"]);
   // what the level covers, for the agent
-  assert.match(level(connector("nacr", ["portal.nacr.cz"], "allowed")).scope ?? "", /catalogue only/);
+  assert.match(level(connector("nacr", ["archiv.gov.cz"], "allowed")).scope ?? "", /catalogue only/);
+  assert.match(level(connector("nacr", ["portal.nacr.cz"], "allowed")).scope ?? "", /archiv\.gov\.cz/);
 });
 
 test("the connectors taken over: only those whose hosts the list does not know are to be confirmed — all known, no question", () => {
@@ -287,7 +289,7 @@ test("the list: AGAD's galleries by the archive's reply — the scans used freel
   }
 });
 
-test("the list: eBadatelna (SOA Praha) by the archive's reply — still by hand only, the reply quoted as a reply, the address bar cited", () => {
+test("the list: eBadatelna (SOA Praha) by hand only by its robots.txt, the archive's reply beside it, the address bar cited", () => {
   const list = readPack(assetPath("archives.json"));
   const a = list.find((x) => x.host === "ebadatelna.soapraha.cz");
   assert.ok(a);
@@ -296,12 +298,14 @@ test("the list: eBadatelna (SOA Praha) by the archive's reply — still by hand 
   assert.equal(a.browserOnly, true);
   assert.deepEqual(knownDisallow("ebadatelna.soapraha.cz"), ["/d/", "/a/"]);
   assert.match(a.robots ?? "", /User-agent: ClaudeBot · Disallow: \/ · User-agent: GPTBot · Disallow: \//u, "its robots.txt kept word for word");
-  // the reply quoted word for word, with its day — never with robots.txt as its source
-  assert.equal(a.quote, "Pokud si ručně stáhnete snímek do svého PC, není důvod omezovat u takto staženého snímku použití AI agenta.");
-  assert.equal(a.quoteFrom, "reply");
-  assert.equal(a.replied, "2026-11-12");
-  assert.equal(a.checked, "2026-11-27", "checked again with the archive's second reply");
-  assert.doesNotMatch(a.terms ?? "", /robots\.txt/u, "robots.txt is no source of the reply");
+  // what it refuses with is its robots.txt (spec 206); the reply beside it word for word, with its day and no address
+  assert.match(a.quote ?? "", /User-agent: ClaudeBot \/ Disallow: \/ … User-agent: GPTBot \/ Disallow: \/ …/u);
+  assert.equal(a.quoteFrom, "robots");
+  assert.equal(a.replied, undefined, "the reply names no robots.txt");
+  assert.equal(a.checked, "2026-12-27", "the day its robots.txt was read");
+  assert.equal(a.terms, "https://ebadatelna.soapraha.cz/robots.txt");
+  const letter = "Pokud si ručně stáhnete snímek do svého PC, není důvod omezovat u takto staženého snímku použití AI agenta.";
+  assert.deepEqual(a.more, [{ kind: "letter", quote: letter, checked: "2026-11-12" }]);
   assert.match(a.scope ?? "", /by hand only/u);
   // its second reply (2026-11-27): the limits from one IP address, for a person and an automated system alike — the
   // agent knows them and never suggests a way past them
@@ -323,19 +327,119 @@ test("the list: eBadatelna (SOA Praha) by the archive's reply — still by hand 
   assert.match(termsText("cs", {}, { host: "digi.ceskearchivy.cz", quote: list.find((x) => x.host === "digi.ceskearchivy.cz")!.quote!, terms: "https://digi.ceskearchivy.cz/Uvod" }), /^Podmínky: „Snímky jsou poskytnuty/u);
   // every reply quoted with its day
   for (const k of list.filter((x) => x.quoteFrom === "reply")) assert.match(k.replied ?? "", /^2026-\d\d-\d\d$/u, k.host);
-  // the level as strom gives it: by hand only, the quote said as the archive's reply (its day in the person's language)
+  // the level as strom gives it: by hand only, the quote said as its robots.txt
   const soap = archiveLevel(settings(), { connector: connector("soap", ["ebadatelna.soapraha.cz"], "unknown"), url: "https://ebadatelna.soapraha.cz/", readOnly: true });
   assert.equal(soap.level, "manual");
-  assert.equal(soap.quoteBy, "reply");
-  assert.equal(soap.replied, "2026-11-12");
-  assert.doesNotMatch(soap.terms ?? "", /robots\.txt/u);
-  const cs = termsText("cs", {}, soap);
+  assert.equal(soap.quoteBy, "robots");
+  assert.equal(soap.replied, undefined);
+  assert.match(termsText("cs", {}, soap), /^Jeho robots\.txt: „User-agent: rodokmen .*\(https:\/\/ebadatelna\.soapraha\.cz\/robots\.txt\)/u);
+  // an archive's reply said as a reply, its day in the person's language
+  const reply = { quote: letter, quoteBy: "reply" as const, replied: "2026-11-12" };
+  const cs = termsText("cs", {}, reply);
   assert.equal(cs, "Písemná odpověď archivu (12. 11. 2026): „Pokud si ručně stáhnete snímek do svého PC, není důvod omezovat u takto staženého snímku použití AI agenta.“");
-  assert.equal(termsText("cs", {}, { host: "ebadatelna.soapraha.cz", quote: a.quote! }), cs, "a question kept without quoteBy: the list says it is a reply");
-  assert.match(termsText("en", {}, soap), /^The archive's written reply \(.*2026\): “Pokud si ručně/u);
-  assert.match(termsText("de", {}, soap), /^Schriftliche Antwort des Archivs \(12\.11\.2026\): „Pokud/u);
-  assert.match(termsText("pl", {}, soap), /^Pisemna odpowiedź archiwum \(12\.11\.2026\): „Pokud/u);
+  const ahmp = termsFor({}, "digi.ahmp.cz")!;
+  assert.match(termsText("cs", {}, { host: "digi.ahmp.cz", quote: ahmp.quote! }), /^Písemná odpověď archivu \(7\. 12\. 2026\): „/u, "a question kept without quoteBy: the list says it is a reply");
+  assert.match(termsText("en", {}, reply), /^The archive's written reply \(.*2026\): “Pokud si ručně/u);
+  assert.match(termsText("de", {}, reply), /^Schriftliche Antwort des Archivs \(12\.11\.2026\): „Pokud/u);
+  assert.match(termsText("pl", {}, reply), /^Pisemna odpowiedź archiwum \(12\.11\.2026\): „Pokud/u);
   assert.equal(termsText("cs", {}, { quote: "Lhota", quoteBy: "reply" }), "Písemná odpověď archivu: „Lhota“", "no day: said without it");
+});
+
+/** The archives by hand only of strom's list (spec 206): their hosts, whether they have a main quote word for word, what it refuses. */
+const BY_HAND: Record<string, { hosts: string[]; kind?: string; refuses?: KnownTerms["refuses"]; more?: string[] }> = {
+  "soa-praha": { hosts: ["ebadatelna.soapraha.cz"], kind: "robots", refuses: { ai: ["ClaudeBot", "GPTBot", "Amazonbot"] }, more: ["letter"] },
+  "soa-trebon": { hosts: ["digi.ceskearchivy.cz", "www.ceskearchivy.cz"], kind: "terms", refuses: { all: true } },
+  ahmp: { hosts: ["digi.ahmp.cz", "katalog.ahmp.cz"], kind: "letter", refuses: { all: true, ai: [], slow: true, humanCheck: true } },
+  "soa-litomerice": { hosts: ["digi.soalitomerice.cz", "images.soalitomerice.cz"], kind: "robots", refuses: { all: true, humanCheck: true } },
+  "za-opava": { hosts: ["digi.archives.cz", "digi2.archives.cz", "images.archives.cz"], kind: "robots", refuses: { all: true, humanCheck: true } },
+  "nacr-digi": { hosts: ["digi.nacr.cz"], kind: "robots", refuses: { all: true } },
+  "cuzk-mapy": { hosts: ["archivnimapy.cuzk.cz"] },
+  myheritage: { hosts: ["myheritage.com"], kind: "robots", refuses: { ai: ["Anthropic-ai", "ChatGPT-User", "ClaudeBot", "GPTBot"] } },
+  "dfg-viewer": { hosts: ["dfg-viewer.de"], kind: "robots", refuses: { ai: ["ClaudeBot", "GPTBot"] } },
+  metrikai: { hosts: ["metrikai.lt"], kind: "robots", refuses: { ai: ["ClaudeBot", "Claude-SearchBot", "Claude-User", "anthropic-ai", "GPTBot"] } },
+  lagis: { hosts: ["lagis.hessen.de", "www.lagis-hessen.de"], kind: "robots", refuses: { ai: ["GrokBot", "xAI-Grok", "Grok-DeepSearch", "meta-externalagent", "Amazonbot", "ImagesiftBot"] }, more: ["terms"] },
+  "gov-genealogy": { hosts: ["gov.genealogy.net"], kind: "robots", refuses: { ai: ["GPTBot"] }, more: ["terms"] },
+  "online-ofb": { hosts: ["online-ofb.de"], kind: "robots", refuses: { ai: ["GPTBot"] }, more: ["terms"] },
+  "wiki-genealogy": { hosts: ["wiki.genealogy.net"] },
+  "la-berlin": { hosts: ["content.landesarchiv-berlin.de", "landesarchiv-berlin.de", "www.landesarchiv-berlin.de"], kind: "terms", refuses: { all: true } },
+  "la-bw": { hosts: ["www.la-bw.de", "www.landesarchiv-bw.de"], kind: "terms", refuses: { all: true } },
+  ancestry: { hosts: ["ancestry.com", "ancestry.de"] },
+};
+
+test("the list: the archives by hand only (spec 206) — their hosts, main quote word for word, what it refuses; the same key only for the same level and quote", () => {
+  const list = readPack(assetPath("archives.json"));
+  const keys = [...new Set(list.flatMap((k) => (k.archive ? [k.archive] : [])))].sort();
+  assert.deepEqual(keys, Object.keys(BY_HAND).sort());
+  const servers = new Set(list.flatMap((k) => k.imagesFrom ?? []));
+  for (const [key, want] of Object.entries(BY_HAND)) {
+    assert.match(key, ARCHIVE_KEY);
+    const its = list.filter((k) => k.archive === key);
+    assert.deepEqual(its.map((k) => k.host).sort(), want.hosts, key);
+    // one archive: one level and one main quote (an image server: the quote; its level is what its viewer's archive makes of it)
+    assert.equal(new Set(its.filter((k) => !servers.has(k.host)).map((k) => k.level)).size, 1, key);
+    assert.equal(new Set(its.map((k) => JSON.stringify([refusalQuote(k)?.kind, refusalQuote(k)?.quote]))).size, 1, key);
+    for (const k of its) {
+      assert.deepEqual(k.refuses, want.refuses, k.host);
+      const q = refusalQuote(k);
+      assert.equal(q?.kind, want.kind, k.host);
+      assert.deepEqual(q?.more?.map((m) => m.kind), want.more, k.host);
+      if (!q) continue;
+      assert.ok(k.refuses, `${k.host}: a main quote only of an archive that refuses`);
+      for (const name of q.refuses.ai ?? []) assert.ok(q.quote.includes(name), `${k.host}: ${name} is in the quote`);
+      assert.ok(q.checked && /^\d{4}-\d\d-\d\d$/.test(q.checked), k.host);
+      assert.equal(q.kind === "letter" ? q.url === undefined : /^https:\/\//.test(q.url ?? ""), true, `${k.host}: its address, a letter none`);
+      if (q.kind === "robots") assert.match(q.url!, /\/robots\.txt$/, k.host);
+    }
+  }
+  // the place where a task waits (its key is the app's) is the institution by its name, never this key
+  for (const k of list.filter((x) => x.archive)) {
+    const site = archiveOfSite(k.host)!;
+    assert.equal(site.name, k.name!.split("(")[0]!.trim(), k.host);
+    assert.notEqual(site.name, k.archive, k.host);
+  }
+  // the image server belongs to the archive whose viewer shows it
+  for (const k of list) for (const s of k.imagesFrom ?? []) if (k.archive) assert.equal(list.find((x) => x.host === s)?.archive, k.archive, s);
+  for (const k of list) {
+    if (k.refuses) assert.ok(k.archive && k.quote && refusalQuote(k), `${k.host}: refuses only with a quote`);
+    assert.ok((k.more ?? []).length <= 2, k.host);
+    for (const m of k.more ?? []) assert.ok(["letter", "robots", "terms"].includes(m.kind) && m.quote && (m.kind === "letter" || m.url), k.host);
+    for (const q of [k.quote, k.byDefault?.says, ...(k.more ?? []).map((m) => m.quote)]) assert.ok((q ?? "").length <= 4000, `${k.host}: a quote is never cut, so never longer`);
+  }
+  // words that are not the archive's own are never given as its quote; the person's own account refuses nothing
+  for (const h of ["wiki.genealogy.net", "ancestry.com", "archivnimapy.cuzk.cz"]) assert.equal(refusalQuote(termsFor({}, h)!), undefined, h);
+  // the words the default way stands on are the main quote, the sentence of its terms beside them
+  const lagis = refusalQuote(termsFor({}, "lagis.hessen.de")!)!;
+  assert.match(lagis.quote, /^User-agent: GrokBot/);
+  assert.equal(lagis.url, "https://lagis.hessen.de/robots.txt");
+  assert.match(lagis.more![0]!.quote, /^Downloads und Kopien dieser Seite/);
+});
+
+test("the list, every host: a milder way than by hand is closed only at the archives that refuse it themselves (spec 206) — the person's account and all others as before", () => {
+  const env = settings();
+  const closed: Record<string, string[]> = {};
+  const byHand: string[] = [];
+  for (const k of shippedTerms()) {
+    const a = archiveLevel(env, { url: `https://${k.host}/`, readOnly: true });
+    if (a.level === "manual") byHand.push(k.host);
+    assert.equal(!!a.closedBy, !!a.handOnly && a.handOnly !== "account", k.host);
+    if (a.closedBy) (closed[a.closedBy] ??= []).push(k.host);
+    for (const way of ["slow", "browser"] as const) assert.equal(!!closedToWay(a, way), !!a.closedBy, `${k.host} ${way}`);
+    assert.equal(closedToWay(a, "manual"), undefined, k.host);
+  }
+  for (const v of Object.values(closed)) v.sort();
+  assert.deepEqual(closed, {
+    ai: ["gov.genealogy.net", "lagis.hessen.de", "metrikai.lt", "online-ofb.de", "wiki.genealogy.net", "www.lagis-hessen.de"],
+    closed: ["archivnimapy.cuzk.cz", "digi.nacr.cz", "images.archives.cz", "images.soalitomerice.cz"],
+    consent: ["content.landesarchiv-berlin.de", "landesarchiv-berlin.de", "www.la-bw.de", "www.landesarchiv-berlin.de", "www.landesarchiv-bw.de"],
+  });
+  assert.ok(byHand.length >= 10);
+  for (const h of ["ancestry.com", "ancestry.de", "digitalnibadatelna.nacr.cz", "vademecum.nacr.cz"]) assert.equal(archiveLevel(env, { url: `https://${h}/`, readOnly: true }).closedBy, undefined, h);
+  // a way the person gave before stays, and may be said again; another milder one is not given
+  assert.ok(grantWay(env, ["lagis.hessen.de"], "browser", { by: "terminal" }));
+  const old = archiveLevel(env, { url: "https://lagis.hessen.de/", readOnly: true });
+  assert.deepEqual([old.permission, old.handOnly, allows(old, "images", "browser").ok], ["browser", undefined, true]);
+  assert.equal(closedToWay(old, "browser"), undefined);
+  assert.ok(closedToWay(old, "slow"));
 });
 
 test("the list: census records (spec 106) — the way for strom never milder than the host's level, years and days as data", () => {
@@ -419,4 +523,41 @@ test("a download address strom's list names is no page of an image: only its hos
   assert.equal(isDownloadPath("aron.vychodoceskearchivy.cz", "/api/aron/file/0a1b2c3d"), true);
   assert.equal(isDownloadPath("aron.vychodoceskearchivy.cz", "/apu/0a1b2c3d/dao/4e5f/file/6a7b"), false, "the viewer's page");
   assert.equal(isDownloadPath("example.org", "/api/aron/referencedfiles/0a1b2c3d"), false, "another host");
+});
+
+test("an archive that moved: what restricts it at its old address holds at the new one until the person decides there; nothing that gives is taken along", () => {
+  const OLD = "portal.nacr.cz";
+  const NEW = "archiv.gov.cz";
+  const list = readPack(assetPath("archives.json"));
+  // every old address has an entry of its own, as strict as the new one's
+  for (const k of list) for (const h of k.movedFrom ?? []) assert.equal(list.find((x) => x.host === h)?.level, k.level, h);
+  const of = (old: ArchiveRecord | undefined, now?: ArchiveRecord) => {
+    const env = settings();
+    assert.ok(updateArchives(env, (s) => {
+      if (old) s.archives[OLD] = old;
+      if (now) s.archives[NEW] = now;
+    }));
+    return archiveLevel(env, { url: `https://${NEW}/`, readOnly: true });
+  };
+  assert.deepEqual([of(undefined).level, of(undefined).permission], ["allowed", undefined]);
+  // a level: the person's, an agent's, strom's own
+  for (const floorBy of ["person", "agent", "strom"] as const) assert.equal(of({ floor: "manual", floorBy, floorAt: "2026-11-01T10:00:00.000Z" }).level, "manual", floorBy);
+  assert.equal(of({ way: "manual", at: "2026-11-01T10:00:00.000Z", by: "app" }).permission, "manual");
+  const refused = of({ refused: { host: OLD, at: "2026-11-01T10:00:00.000Z", status: 403 } });
+  assert.deepEqual([refused.level, refused.refused?.host], ["forbidden", OLD]);
+  // a permission given there is none here
+  assert.equal(of({ way: "browser", at: "2026-11-01T10:00:00.000Z", by: "app" }).permission, undefined);
+  // the person's later word at the new address; an earlier one, or an agent's, does not lift it
+  const forbidden: ArchiveRecord = { floor: "forbidden", floorBy: "person", floorAt: "2026-12-01T10:00:00.000Z" };
+  assert.equal(of(forbidden, { floor: "allowed", floorBy: "person", floorAt: "2026-12-28T10:00:00.000Z" }).level, "allowed");
+  assert.equal(of(forbidden, { floor: "allowed", floorBy: "person", floorAt: "2026-11-01T10:00:00.000Z" }).level, "forbidden");
+  assert.equal(of(forbidden, { floor: "allowed", floorBy: "agent", floorAt: "2026-12-28T10:00:00.000Z" }).level, "forbidden");
+  // the old address itself as before; another host of the state not touched
+  const env = settings();
+  assert.ok(updateArchives(env, (s) => void (s.archives[OLD] = forbidden)));
+  assert.equal(archiveLevel(env, { url: `https://${OLD}/`, readOnly: true }).level, "forbidden");
+  assert.equal(archiveLevel(env, { url: "https://na.gov.cz/", readOnly: true }).level, "unknown");
+  // the research's record of the archive still at its old address
+  const tree = { list: (t: string) => (t === "repository" ? [{ id: "R0001", type: "repository", name: "Národní archiv", url: `https://${OLD}/`, automation: "manual" }] : []) } as unknown as NonNullable<Parameters<typeof archiveLevel>[1]["tree"]>;
+  assert.deepEqual([archiveLevel(settings(), { url: `https://${NEW}/`, tree, readOnly: true }).level, archiveLevel(settings(), { url: `https://${NEW}/`, tree, readOnly: true }).repository], ["manual", "R0001"]);
 });

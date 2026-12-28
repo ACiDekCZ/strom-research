@@ -19,10 +19,13 @@ const BETA_APP = { STROM_APP_URL: BETA, STROM_APP_VERSION: "3.26.0-beta.2" };
 /** Jan Lhoták (P1) counted in a census at Lhota (NFD), a second one at Лхота with a label of the research's own (EVEN). */
 async function lhotak() {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]); // P1
-  const census = (await w.ok(["event", "add", "P1", "CENS", "--date", "1880", "--place", "Lhota".normalize("NFD"), "--json"])).json.event.id as string;
-  const even = (await w.ok(["event", "add", "P1", "EVEN", "--label", "Census", "--date", "1890", "--place", "Лхота", "--json"])).json.event.id as string;
+  const { census, even } = await w.ready("lhotak", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]); // P1
+    const census = (await w.ok(["event", "add", "P1", "CENS", "--date", "1880", "--place", "Lhota".normalize("NFD"), "--json"])).json.event.id as string;
+    const even = (await w.ok(["event", "add", "P1", "EVEN", "--label", "Census", "--date", "1890", "--place", "Лхота", "--json"])).json.event.id as string;
+    return { census, even };
+  });
   return { w, census, even };
 }
 

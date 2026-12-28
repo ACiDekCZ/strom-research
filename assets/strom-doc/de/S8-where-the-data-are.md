@@ -195,6 +195,7 @@ lassen sich aus dem Archiv wieder laden, Familienfotos und Originale nicht.
   Familienfotos und Originalen, die kein anderer Stammbaum verwendet; bei den Familienfotos ist die Standardantwort
   nein. Das Entfernen bestätigt der eingetippte Name des Stammbaums. Die Dateien gehen als ein Ordner „<Name> –
   Dateien“ in den Papierkorb.
+- Eine einzelne Aufgabe statt der ganzen Forschung übergibt `strom task hand` ([R2.5](R2-lines-and-queue.md#R2.5)).
 - **Grenzen:**
   - ein Paket über 4 GB oder über 65 535 Dateien lehnt die Forschung ab, bevor sie etwas schreibt: die Forschung
     überträgt dann der kopierte ganze Ordner (auf ein USB-Laufwerk, in einen Cloud-Ordner). `strom trees remove` sagt
@@ -234,13 +235,16 @@ Browser einer Seite gibt.
   die keinen zweiten Platz belegen. Das Löschen einer
   Kopie oder Sicherung löscht kein Bild, das ein anderer Stammbaum verwendet. Ein Bild, das kein Stammbaum, keine
   Sicherung und kein offenes Fenster mehr verwendet, wird beim Aufräumen nach einer Woche gelöscht.
+  Auch die gespeicherten Stände für Ergänzungen von Verwandten teilen die Bilder
+  ([S6.5](S6-tree-from-another-program.md#S6.5)).
 - Dasselbe Bild in zwei Stammbäumen ist beim Zusammenführen dasselbe Bild, kein Unterschied
   ([A8](A8-merging-trees.md)).
 - **Grenzen:**
   - Buch, Familienseiten, Poster, ein Änderungspaket und eine Datei mit Passwort halten die Bilder ganz im Speicher,
     darum fragen sie früher als ein Export Bild für Bild;
   - die Grenze betrifft den Speicher der Seite, nicht den Platz auf dem Datenträger: den Platz im Speicher des Browsers
-    überwachen die Sicherungen und das Fenster **Wo die Daten liegen** ([S8.1](#S8.1)).
+    überwachen die Sicherungen und das Fenster **Wo die Daten liegen** ([S8.1](#S8.1)); aus der Forschung geladene
+    Quellenbilder weichen bei Platzmangel von selbst ([A3.8](A3-evidence-in-the-app.md#A3.8)).
 - **Bedienung:** der Hinweis „Der Stammbaum „…“ nähert sich dem Speicher, den dieser Browser der App gibt…“; die
   Frage **Der Speicher reicht womöglich nicht**; **Struktur ändern…** → **Kopie des ganzen Stammbaums**. Stammbäume
   verwalten zeigt bei der Größe eines solchen Stammbaums „· Bilder geteilt“ ([A14.1](A14-trees-and-structure.md#A14.1)).

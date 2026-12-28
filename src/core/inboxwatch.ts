@@ -81,7 +81,7 @@ export function watchInbox(o: InboxWatchOptions): InboxWatch {
   const schedule = (ms: number) => {
     if (ended) return;
     if (timer) clearTimeout(timer);
-    timer = setTimeout(() => measured(check), ms);
+    timer = setTimeout(() => measured(() => check()), ms);
     timer.unref?.();
   };
   // what its looks took (the cost line)
@@ -99,14 +99,20 @@ export function watchInbox(o: InboxWatchOptions): InboxWatch {
     }
   };
 
+  /** The research as it is now, read once for one look (the folders wanted and those settled). */
+  const openOnce = (): (() => Tree) => {
+    let tree: Tree | undefined;
+    return () => (tree ??= Tree.open(o.root, o.env));
+  };
+
   /** The folders tasks wait on now, and those of the books tasks need (only those already made: rewatch). */
-  const wanted = (): string[] => {
+  const wanted = (opened: () => Tree): string[] => {
     const shared = o.shared();
     if (!shared) return [];
     const key = o.commit ? `${shared}\n${o.commit()}` : undefined;
     if (key !== undefined && wantedKept?.key === key) return wantedKept.dirs;
     try {
-      const tree = Tree.open(o.root, o.env);
+      const tree = opened();
       const dirs = [...new Set([...inboxWaits(tree), ...bookFolders(tree)].map((w) => path.join(shared, "inbox", w.folder)))];
       wantedKept = key === undefined ? undefined : { key, dirs };
       return dirs;
@@ -117,7 +123,7 @@ export function watchInbox(o: InboxWatchOptions): InboxWatch {
 
   // (the same commit, the same folders and files, within a quiet time of the last look: what settled is as it was —
   // a folder settles at most a quiet time after its last change, its tasks' wait or its book's last image)
-  const settledNow = (): Set<string> => {
+  const settledNow = (opened: () => Tree): Set<string> => {
     const shared = o.shared();
     if (!shared || !watchers.size) return new Set();
     const now = Date.now();
@@ -125,7 +131,7 @@ export function watchInbox(o: InboxWatchOptions): InboxWatch {
     const key = o.commit ? `${shared}\n${o.commit()}\n${dirs.map((d) => `${d}\u0000${signature([d, ...folderFiles(d)])}`).join("\n")}` : undefined;
     if (key !== undefined && settledKept?.key === key && now < settledKept.at + quietMs(o.env)) return settledKept.due;
     try {
-      const due = dueAfterQuiet(Tree.open(o.root, o.env), shared, now, o.env);
+      const due = dueAfterQuiet(opened(), shared, now, o.env);
       settledKept = key === undefined ? undefined : { key, at: now, due };
       return due;
     } catch {
@@ -133,8 +139,8 @@ export function watchInbox(o: InboxWatchOptions): InboxWatch {
     }
   };
 
-  const rewatch = () => {
-    const want = new Set(wanted());
+  const rewatch = (opened: () => Tree = openOnce()) => {
+    const want = new Set(wanted(opened));
     for (const [dir, w] of watchers)
       if (!want.has(dir)) {
         w.close();
@@ -160,7 +166,7 @@ export function watchInbox(o: InboxWatchOptions): InboxWatch {
     }
   };
 
-  function check() {
+  function check(opened: () => Tree = openOnce()) {
     timer = undefined;
     if (ended || taking) return;
     if (failedAt !== undefined && Date.now() - failedAt < againMs) return;
@@ -168,7 +174,7 @@ export function watchInbox(o: InboxWatchOptions): InboxWatch {
     let wait = 0;
     // a folder that settled with something to do (spec 141: files named not by the images' numbers, a task a part of
     // whose images came): taken once more, though nothing in it changed — once done, never due again
-    const settled = settledNow();
+    const settled = settledNow(opened);
     for (const dir of watchers.keys()) {
       if (settled.has(dir)) {
         due = true;
@@ -214,8 +220,9 @@ export function watchInbox(o: InboxWatchOptions): InboxWatch {
 
   const look = () =>
     measured(() => {
-      rewatch();
-      check();
+      const opened = openOnce();
+      rewatch(opened);
+      check(opened);
     });
   const poll = setInterval(look, pollMs);
   poll.unref?.();

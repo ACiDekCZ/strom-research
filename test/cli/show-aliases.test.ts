@@ -10,13 +10,15 @@ const opts = { skip: !hasGit };
 
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  w.env.STROM_LANG = "en";
-  await w.ok(["person", "add", "Šimon /Ševčík/", "--sex", "M", "--born", "1885"]);
-  await w.ok(["repo", "add", "Státní oblastní archiv"]);
-  await w.ok(["recordset", "add", "Matrika Týnec", "--repo", "R0001", "--kinds", "baptism", "--places", "Týnec", "--years", "1784-1850"]);
-  await w.ok(["recordset", "add", "Метрическая книга", "--repo", "R0001", "--kinds", "marriage", "--places", "Москва", "--years", "1880-1900"]);
-  await w.ok(["lesson", "add", "Folio = 2 × image + 1", "--on", "B0001", "--detail", "checked at six anchors"]);
+  await w.ready("world", async () => {
+    await w.withTree();
+    w.env.STROM_LANG = "en";
+    await w.ok(["person", "add", "Šimon /Ševčík/", "--sex", "M", "--born", "1885"]);
+    await w.ok(["repo", "add", "Státní oblastní archiv"]);
+    await w.ok(["recordset", "add", "Matrika Týnec", "--repo", "R0001", "--kinds", "baptism", "--places", "Týnec", "--years", "1784-1850"]);
+    await w.ok(["recordset", "add", "Метрическая книга", "--repo", "R0001", "--kinds", "marriage", "--places", "Москва", "--years", "1880-1900"]);
+    await w.ok(["lesson", "add", "Folio = 2 × image + 1", "--on", "B0001", "--detail", "checked at six anchors"]);
+  });
   return w;
 }
 

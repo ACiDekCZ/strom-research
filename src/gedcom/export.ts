@@ -56,6 +56,7 @@ import type { TracePerson } from "../core/extendedcut.ts";
 import type { TableMarks, TableWait } from "../core/tablemarks.ts";
 import { readersOf } from "../core/review.ts";
 import { confirmedOn, factMark, localDayOf, markOf, nameMark } from "../core/readers.ts";
+import type { HandedFrom, HandedValues } from "../core/handedfrom.ts";
 import { nameEid } from "../core/namestatus.ts";
 import { chosenValue, reasonWords, sentOfSide, sexRaw, sideEffect, sideText, sidesOf } from "../core/conflicts.ts";
 import { settledClaim } from "../core/labels.ts";
@@ -65,6 +66,7 @@ import { sourcesNamed, storySources } from "../core/storykeep.ts";
 import { deletedSource } from "../core/sourceretract.ts";
 import { writeHouses, type HouseOut } from "../core/housesync.ts";
 import { cropFor, readAppCrops, writeAppRecords, writeAppRecordsHead, writeCrop, type AppRecordsOut } from "../core/apprecords.ts";
+import { idOrder } from "../core/idorder.ts";
 
 export const GED_PROFILES = ["standard", "strom"] as const;
 export type GedProfile = (typeof GED_PROFILES)[number];
@@ -288,6 +290,11 @@ export interface ExportOptions {
    */
   lines?: Map<string, "FOUNDER" | "NOCARRY">;
   /**
+   * The Strom profile, for an app that keeps them (APP_READS_LINE_NAMES): the names of lineages given by hand
+   * (core/lineages.ts) — 1 _STROM_LINE_NAME on each person who has one, 1 _STROM_LINE_NAMES Y in the header always.
+   */
+  lineNames?: Map<string, string>;
+  /**
    * The Strom profile, for an app that reads them (APP_READS_PLACE_RECORDS): under each PLAC of a fact that belongs to
    * a place record of the research (one of its names, any accent; a street by its town) 3 _STROM_PLACE @L…@, and each
    * record something points to (a PLAC, another's _STROM_IN) as 0 @L…@ _STROM_PLACE — its names (the first today's,
@@ -304,6 +311,12 @@ export interface ExportOptions {
    * `2 SOUR`, `VERS`, `DATE`, `_AT`, `FILE`, `_SHA`); `2 _STROM_KIND import|user` under the conflict of a proposal.
    */
   origins?: boolean;
+  /**
+   * The bridge's /tree.ged alone, for an app that shows it (APP_SHOWS_HANDOVER, spec 201 V3): whom a fact, a name, a
+   * source or a search came from — `_STROM_FROM <name>` with `_RESULT <n>` and `_TASK T…` under it. The name of a living
+   * helper: never given for a file that leaves the research.
+   */
+  handed?: HandedValues;
   /**
    * The Strom profile, for an app that shows them (APP_SHOWS_VERIFY, spec 065): under each fact of a person and of a
    * family its ID (`2 _STROM_EID E…`, right after the fact's line — what the bridge's POST /verify and /facts/confirm
@@ -546,6 +559,14 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
   const placesPointed = new Set<string>();
   // Where each value came from (spec 066), for an app that shows it: the imports the values name, by their sources.
   const origins = !!opts.origins && opts.for === "strom";
+  // Whom a value came from (spec 201 V3): given for the bridge's file alone.
+  const handed = opts.for === "strom" ? opts.handed : undefined;
+  const fromLine = (level: number, from: HandedFrom | undefined): void => {
+    if (!from) return;
+    w.text(level, "_STROM_FROM", from.name);
+    w.line(level + 1, "_RESULT", String(from.result));
+    w.line(level + 1, "_TASK", from.task);
+  };
   // The verification of facts against their originals (spec 065), for an app that shows it.
   const verify = opts.for === "strom" ? opts.verify : undefined;
   // how sure a name is, its confirmation (spec 066 P5): for an app that reads them (APP_READS_NAME_STATUS) alone
@@ -614,6 +635,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
   };
 
   // the families written by their ID (a conflict about a family is the partners'): looked up, not searched for each person
+  let knownOf: ReturnType<typeof aboutEach> | undefined;
   const familiesById = new Map<string, Family[]>();
   for (const f of families) (familiesById.get(f.id) ?? familiesById.set(f.id, []).get(f.id)!).push(f);
 
@@ -650,6 +672,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
     w.line(1, "_STROM_MARRIED_LAST", "Y");
     // the file says the bounds of a lineage the person set, all of them (none: none), for an app that keeps them
     if (opts.lines) w.line(1, "_STROM_LINES", "Y");
+    if (opts.lineNames) w.line(1, "_STROM_LINE_NAMES", "Y");
     // the kinds of the app's own data the file carries (spec 168): an app that reads them merges them item by item
     // (the crops: only once the app has sent them — before that its own would all be taken off at its first read, 168 D1)
     if (appRecords) writeAppRecordsHead(w, tree, { crops: !!crops?.received });
@@ -760,6 +783,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
         // one for each part changed, the part's value alone (a given name, a surname)
         for (const k of n.was?.parts ?? []) wasLine(2, n.was![k] ?? "", n.was!.source, NAME_PART_TAGS[k], nameRef(p, p.names.indexOf(n)));
       }
+      fromLine(2, handed?.name(p, n));
       // how sure the name is (spec 066 P5): a status a record gives it — none without one
       if (nameMarks && opts.factStatus && n.status && n.citations?.length) w.line(2, "_STROM_STATUS", n.status);
       // the name of their identity: its id and mark, the person's confirmation, how it waits, the last verification
@@ -778,6 +802,8 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
     // the person's bound of a lineage (the Strom profile, an app that keeps it)
     const line = opts.for === "strom" ? opts.lines?.get(p.id) : undefined;
     if (line) w.line(1, "_STROM_LINE", line);
+    const lineName = opts.for === "strom" ? opts.lineNames?.get(p.id) : undefined;
+    if (lineName) w.line(1, "_STROM_LINE_NAME", lineName);
     w.line(1, "REFN", p.id);
     w.line(2, "TYPE", REFN_TYPE);
     originalIdLines(p);
@@ -990,6 +1016,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
     if (opts.sourceReads && s.app?.verified) w.line(1, "_STROM_VERIFIED", "Y");
     // its original here, with a transcript to hold a new reading against: the app offers to read it again (POST /sources/read)
     if (opts.original && !s.retracted && opts.original(s)) w.line(1, "_STROM_ORIG", "Y");
+    fromLine(1, handed?.record(s.id));
     // the reading of a document the source is an entry of: the app opens its result there (its pages, translation)
     if (opts.readings && s.reading) {
       w.line(1, "_STROM_READING", s.reading);
@@ -1060,7 +1087,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
       if (p.parent && all.has(p.parent)) todo.push(p.parent);
     }
     const span = (from?: number, to?: number) => (from !== undefined && to !== undefined ? `FROM ${from} TO ${to}` : from !== undefined ? `FROM ${from}` : to !== undefined ? `TO ${to}` : undefined);
-    for (const id of [...out].sort()) {
+    for (const id of [...out].sort(idOrder)) {
       const p = all.get(id)!;
       w.record(x(p.id), "_STROM_PLACE");
       // each name once (core/placeid.ts otherNames); after today's, what it is: a form the facts write, another name
@@ -1257,11 +1284,17 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
       // one for each part changed, never joined (a place has commas of its own): its value as the fact's line has it
       for (const k of e.was?.parts ?? []) wasLine(2, e.was![k] ?? "", e.was!.source, FACT_PART_TAGS[k], factRef(e));
     }
+    fromLine(2, handed?.fact(e));
     if (verify) verifyLines(e, verify.get(e.id));
     // in memory (strom sync's snapshot of the research): the user's confirmation against the scan, what a send compares
     else if (opts.ids && e.confirmed && /^\d{4}-\d{2}-\d{2}/.test(e.confirmed.at)) w.line(2, "_STROM_CONFIRMED", e.confirmed.at.slice(0, 10));
     // the value of an event of its own that is only its name again (1 EVEN Census) says nothing beside the census
-    if (!VALUE_TAGS.has(tag) && e.value && tag !== "EVEN" && !(asCensus && kindOfLabel(e.value) === "CENS")) noteParts.push(e.value);
+    // (an event with a name has its words here, as the app reads them; without one they are on its line already)
+    if (!VALUE_TAGS.has(tag) && e.value && (tag !== "EVEN" || (typeLabel && foldText(e.value) !== foldText(typeLabel))) && !(asCensus && kindOfLabel(e.value) === "CENS")) {
+      noteParts.push(e.value);
+      // in memory (strom sync's snapshot): which lines of the note are the event's words
+      if (opts.ids && (tag === "EVEN" || tag === "MILI")) w.text(2, "_WORDS", e.value);
+    }
     // The ages for a Strom older than STROM_READS_TAGS (or with no AGE form), the words of the record always.
     if (!shared && (repeat || ageUntagged) && ageNotes.length) noteParts.push(`${L("age")}: ${ageNotes.join(", ")}`);
     if (!strict) noteParts.push(...quotesOnce(cites.map((c) => c.quote)).map((q) => `${L("quote")}: „${q}“`));
@@ -1276,13 +1309,30 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
   }
 
   /**
+   * What the research knows of each person, found once (every person beside every conflict, hypothesis and search took a
+   * second of a long research, 1225), each list in the order of its records: a conflict about a family is its partners'.
+   */
+  function aboutEach() {
+    const byPerson = <T>(list: T[], people: (x: T) => Iterable<string>) => {
+      const out = new Map<string, T[]>();
+      for (const x of list) for (const id of new Set(people(x))) (out.get(id) ?? out.set(id, []).get(id)!).push(x);
+      return out;
+    };
+    return {
+      conflicts: byPerson(research.conflicts, (c) => c.subject.flatMap((id) => [id, ...(familiesById.get(id) ?? []).flatMap((f) => f.partners)])),
+      hypotheses: byPerson(research.hypotheses, (h) => h.people),
+      searched: byPerson(research.searched, (q) => q.people),
+    };
+  }
+
+  /**
    * The story of a person or a couple: _STORY as Strom reads it (the facts it
    * rests on as DATA lines, the caveat as NOTE); a note in strict GEDCOM.
    */
   /** What the research knows of a person beyond the facts: its conflicts, open hypotheses, what was searched for them. */
   function known(p: Person): void {
-    const about = (subject: string[]) => subject.includes(p.id) || subject.some((id) => !!familiesById.get(id)?.some((f) => f.partners.includes(p.id)));
-    for (const c of research.conflicts.filter((x) => about(x.subject))) {
+    const about = (knownOf ??= aboutEach());
+    for (const c of about.conflicts.get(p.id) ?? []) {
       w.line(1, "_STROM_CONFLICT", c.id);
       // the fact it is about: its tag, else a conflict of the research named by its title
       w.line(2, "TYPE", c.fact ?? "EVEN");
@@ -1361,7 +1411,7 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
         }
       }
     }
-    for (const { h } of research.hypotheses.filter((x) => x.people.includes(p.id))) {
+    for (const { h } of about.hypotheses.get(p.id) ?? []) {
       w.line(1, "_STROM_HYPO", h.id);
       w.text(2, "TITL", h.question);
       if (opts.hypothesisLinks || opts.hypothesisDecider) {
@@ -1381,13 +1431,14 @@ export function exportGedcom(tree: Tree, opts: ExportOptions = {}): ExportResult
       w.text(2, "NOTE", h.variants.map((v) => `${v.label}: ${v.claim}`).join("\n"));
       if (opts.hypothesisLinks) for (const v of h.variants) variant(h, v);
     }
-    for (const q of research.searched.filter((x) => x.people.includes(p.id)).map((x) => x.search)) {
+    for (const { search: q } of about.searched.get(p.id) ?? []) {
       w.line(1, "_STROM_SEARCHED");
       w.text(2, "TITL", q.question);
       const years = parseYears(q.scope.years);
       if (years) w.line(2, "DATE", years.to !== years.from ? `FROM ${years.from} TO ${years.to}` : String(years.from));
       w.line(2, "RESN", q.result === "found" ? "found" : "none");
       w.line(2, "_AT", q.created.slice(0, 10));
+      fromLine(2, handed?.record(q.id));
     }
   }
 

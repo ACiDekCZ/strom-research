@@ -23,10 +23,12 @@ const NO_WORK = /\btasks?\b|\bqueue\b|\bsessions?\b|task wake|úkol|fronta|front
 
 async function archive(): Promise<World> {
   const w = new World();
-  noAgent(w);
-  await w.ok(["setup", "--yes"]);
-  await w.ok(["init", "Archiv", "--mode", "archive"]);
-  w.cwd = w.treeDir("Archiv");
+  await w.ready("archive", async () => {
+    noAgent(w);
+    await w.ok(["setup", "--yes"]);
+    await w.ok(["init", "Archiv", "--mode", "archive"]);
+    w.cwd = w.treeDir("Archiv");
+  });
   return w;
 }
 
@@ -63,7 +65,7 @@ test("N1 an archive's help of intake: no task, queue or task wake, no --answers 
   assert.match(english, /--person <P…> \(repeatable\) +the person it is of, as the user says \(repeatable\): kept with them/, english);
   assert.match(english, /Family trees are imported at once/, english);
   // the rest of an archive's catalog: nothing of the work either
-  for (const args of [["help", "find"], ["help", "person", "list"], ["help", "live"]]) {
+  for (const args of [["help", "find"], ["help", "person", "list"], ["help", "live"], ["help", "unpack"], ["help", "--human", "unpack"]]) {
     const out = (await w.ok(args)).out;
     assert.doesNotMatch(out, /not in an archive/, out);
     assert.doesNotMatch(out, NO_WORK, `${args.join(" ")}\n${out}`);
@@ -87,16 +89,16 @@ test("live: a person's help in the research language, an archive's too; --help s
   const r = new World();
   await r.withTree("Výzkum");
   const said = (await r.ok(["help", "--human", "live"])).out;
-  assert.match(said, /^Zda aplikace Strom sleduje výzkum živě: most pro ni a jeho adresa$/m, said);
+  assert.match(said, /^Most, přes který aplikace Strom sleduje výzkum živě: zda běží, jeho adresa a kdy se aplikace naposledy ozvala$/m, said);
   assert.doesNotMatch(said, /příkaz, který používá agent/, said);
   assert.match((await r.ok(["help", "--human", "live", "start"])).out, /^Nechat aplikaci Strom sledovat výzkum živě$/m);
-  assert.match((await r.ok(["help", "--human"])).out, /^ {2}strom live +Zda aplikace Strom sleduje výzkum živě/m);
+  assert.match((await r.ok(["help", "--human"])).out, /^ {2}strom live +Most, přes který aplikace Strom sleduje výzkum živě/m);
   assert.match((await r.ok(["live", "--help"])).out, /^The live bridge: /m, "an agent's help is English (the rule)");
   const de = (await r.ok(["help", "--human", "live", "--lang", "de"])).out;
-  assert.match(de, /Ob die Strom-App die Forschung live verfolgt/, de);
+  assert.match(de, /Die Brücke, über die die Strom-App die Forschung live verfolgt/, de);
   const w = await archive();
   const a = (await w.ok(["help", "--human", "live"])).out;
-  assert.match(a, /Zda aplikace Strom sleduje výzkum živě/, a);
+  assert.match(a, /Most, přes který aplikace Strom sleduje výzkum živě/, a);
   assert.doesNotMatch(a, NO_AI, a);
   r.cleanup();
   w.cleanup();
@@ -115,7 +117,12 @@ test("N2 a research waiting for its agent: an archive's help, said as the resear
   assert.match(read, /^strom read: not while the research waits for its agent \(the person installs or chooses it: strom setup\)$/m, read);
   assert.doesNotMatch(read, /archive/, read);
   const human = (await w.ok(["help", "--human"])).out;
-  assert.doesNotMatch(human, /^ {2}strom (chat|run|task) /m, human);
+  assert.doesNotMatch(human, /^ {2}strom (chat|run|task (?!hand|return|accept|undo)\S+) /m, human);
+  // a task handed over is worked on and taken in without an agent too
+  for (const c of ["hand", "return", "accept"]) {
+    assert.match(human, new RegExp(`^ {2}strom task ${c} `, "m"), human);
+    assert.match((await w.ok(["help", "task", c])).out, new RegExp(`^strom task ${c}[^\\n]*\\n\\n[\\s\\S]*Examples:`), c);
+  }
   assert.doesNotMatch(human, /^ {2}strom (stats|pack|setup) .*Archiv/m, "a research waiting is no archive");
   assert.match(human, /^ {2}strom setup +Nastavení: jazyk, složky, git, agent/m, "its way to the agent: the setup");
   const chat = (await w.ok(["help", "--human", "chat"])).out;

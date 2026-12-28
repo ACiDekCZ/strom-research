@@ -20,14 +20,16 @@ const opts = { skip: !hasGit };
 /** Jan (P1), his parents Josef (P2) and Marie (P3); Kašpar (P4), Dorota (P5) and Řehoř (P6), nobody's yet. */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Novák/", "--sex", "M"]); // P1
-  await w.ok(["person", "add", "Josef /Novák/", "--sex", "M"]); // P2
-  await w.ok(["person", "add", "Marie /Dvořáková/", "--sex", "F"]); // P3
-  await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]); // F1
-  await w.ok(["person", "add", "Kašpar /Lang/", "--sex", "M"]); // P4
-  await w.ok(["person", "add", "Dorota /Langová/", "--sex", "F"]); // P5
-  await w.ok(["person", "add", "Řehoř /Šimek/", "--sex", "M"]); // P6
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Novák/", "--sex", "M"]); // P1
+    await w.ok(["person", "add", "Josef /Novák/", "--sex", "M"]); // P2
+    await w.ok(["person", "add", "Marie /Dvořáková/", "--sex", "F"]); // P3
+    await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]); // F1
+    await w.ok(["person", "add", "Kašpar /Lang/", "--sex", "M"]); // P4
+    await w.ok(["person", "add", "Dorota /Langová/", "--sex", "F"]); // P5
+    await w.ok(["person", "add", "Řehoř /Šimek/", "--sex", "M"]); // P6
+  });
   return w;
 }
 
@@ -70,7 +72,7 @@ test("a new hypothesis-links task: the highest priority, first in task next, the
   const t = ours(w)[0]!;
   assert.equal(t.priority, HYPOTHESIS_LINKS_PRIORITY);
   assert.equal(t.level, "enrich");
-  assert.deepEqual(readJsonFile(path.join(w.cwd, "strom.json")).settled, ["readers-1", "proven-originals-1", "origins-1", "verify-originals-1", "origins-tree-1", "name-status-1", "hypothesis-links", HYPOTHESIS_LINKS_FIRST]);
+  assert.deepEqual(readJsonFile(path.join(w.cwd, "strom.json")).settled, ["readers-1", "proven-originals-1", "origins-1", "verify-originals-1", "origins-tree-1", "name-status-1", "app-edits-1", "hypothesis-links", HYPOTHESIS_LINKS_FIRST]);
 
   assert.equal((await order(w))[0], id);
   const next = await w.ok(["task", "next", "--json"]);

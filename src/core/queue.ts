@@ -58,9 +58,11 @@ import { Settings } from "./config.ts";
 import { censusHidden } from "./census.ts";
 import { houseAutoTask, houseChain, houseHidden } from "./houses.ts";
 import { personQueued, placesFirst } from "./placeid.ts";
-import { branchModeOf, placer, readOffline, type Placed } from "./offline.ts";
+import { branchModeOf, placer, readOffline, reasonOf, type LineReason, type Placed } from "./offline.ts";
 import { isBulkTry, readsOriginals, VERIFY_EVERY, verifiesInTurn, verifyLacksImages } from "./verifyfacts.ts";
 import { booksOfTask } from "./books.ts";
+import { idOrder } from "./idorder.ts";
+import { inHandedWork, isSmall } from "./smalltree.ts";
 
 export const LEVEL_ORDER: Record<string, number> = { intake: 0, locate: 1, link: 2, verify: 3, enrich: 4, request: 5, narrate: 6 };
 
@@ -82,10 +84,7 @@ const OFF_LINE_GENERATION = 4;
 /** Why a task stands where it does, for the app: the person's own choice, its line, the line it helps, off the lines, its line paused. */
 export type Reason =
   | { kind: "own"; do: "next" | "last" }
-  | { kind: "line"; research: string }
-  | { kind: "helps"; research?: string; by: NonNullable<Placed["helps"]> }
-  | { kind: "off"; mode: "occasional" | "last" | "normal"; branch?: string }
-  | { kind: "paused"; research: string };
+  | LineReason;
 
 export interface Ranked {
   task: Task;
@@ -113,21 +112,22 @@ export interface Ranked {
  * The person's own choice of a task's turn as it holds now: "next" only until a session on it ends after it was chosen
  * (strom closes it then; a session ended by an older strom counts too).
  */
-export function ownTurn(t: Task, ended: Pick<Session, "task" | "ended" | "updated">[]): "next" | "last" | undefined {
+export function ownTurn(t: Task, ended: Pick<Session, "task" | "ended" | "updated" | "from">[]): "next" | "last" | undefined {
   const q = t.queueAt;
   if (!q) return undefined;
   if (q.do === "last") return "last";
   // the person's instruction keeps its place at the front until it is done (several sessions of a large one), unless
   // the person moved it (spec 173 V2)
   if (t.origin === INSTRUCTION_ORIGIN && t.instruction && q.at === t.instruction.at) return "next";
-  return ended.some((s) => s.task === t.id && (s.ended ?? s.updated) > q.at) ? undefined : "next";
+  // (the taking in of a result is no session on it)
+  return ended.some((s) => s.task === t.id && !s.from && (s.ended ?? s.updated) > q.at) ? undefined : "next";
 }
 
 /**
  * A task's own turn as it was before the person changed it (POST /queue/<T…> was, strom task order --json): {} when it
  * had none, else its choice and when it was made — "next" only while it holds (ownTurn).
  */
-export function turnWas(t: Task, ended: Pick<Session, "task" | "ended" | "updated">[]): { own?: "next" | "last"; at?: string } {
+export function turnWas(t: Task, ended: Pick<Session, "task" | "ended" | "updated" | "from">[]): { own?: "next" | "last"; at?: string } {
   const own = ownTurn(t, ended);
   return own && t.queueAt ? { own, at: t.queueAt.at } : {};
 }
@@ -344,7 +344,11 @@ export function rankTasks(tree: Tree, tasks: Task[], strategy: Strategy = "balan
   };
   // "only": the tasks of history alone, in their order whatever the pace (strom run --history, the person's word)
   // a new wording proposed for a transcript the person read is their decision alone, never work of the queue (core/proposal.ts)
-  const open = tasks.filter((t) => !t.proposal && ["open", "doing"].includes(effectiveState(t, today)) && (forHistory(t) ? history(t) : opts.history !== "only" && !waits(t)));
+  // the small research of a task handed over (core/smalltree.ts): that task and what came of it here, whoever they are
+  // about — the settings of this computer (houses, census, work off the lines) hold back none of them
+  const small = isSmall(tree);
+  const waitsSmall = (t: Task) => !inHandedWork(tree, t) || (t.state !== "doing" && (awaitsReview(t) || (stopped.size > 0 && stopped.has(effectiveDirection(tree, t, all) ?? "")) || !!decision(t) || !!asleep(t)));
+  const open = tasks.filter((t) => !t.proposal && ["open", "doing"].includes(effectiveState(t, today)) && (small ? opts.history !== "only" && !waitsSmall(t) : forHistory(t) ? history(t) : opts.history !== "only" && !waits(t)));
   const lines = new Map<string, Map<string, { gen: number; line: string }>>();
   const linesOf = (researchId: string | undefined) => {
     const r = researches.find((x) => x.id === researchId) ?? (researches.length === 1 ? researches[0] : undefined);
@@ -423,7 +427,7 @@ export function rankTasks(tree: Tree, tasks: Task[], strategy: Strategy = "balan
       ? open
           .filter(inTurn)
           .map((t) => ({ t, gen: place(t)?.gen ?? OFF_LINE_GENERATION }))
-          .sort((a, b) => a.gen - b.gen || a.t.created.localeCompare(b.t.created) || a.t.id.localeCompare(b.t.id, undefined, { numeric: true }))[0]?.t.id
+          .sort((a, b) => a.gen - b.gen || a.t.created.localeCompare(b.t.created) || idOrder(a.t.id, b.t.id))[0]?.t.id
       : undefined;
 
   // the tries of a bulk verification (verify bulk --try): one block among the person's "next" choices, at the time of
@@ -518,18 +522,7 @@ export function rankTasks(tree: Tree, tasks: Task[], strategy: Strategy = "balan
       recent ? `its line had ${recent} of the last ${RECENT} sessions` : undefined,
       tried ? `tried ${tried}×` : undefined,
     ].filter((x): x is string => !!x);
-    const lineOwn = hist ? undefined : (effectiveDirection(tree, t, all) ?? p.research);
-    const reason: Reason | undefined = mine
-      ? { kind: "own", do: mine }
-      : lineOwn && stopped.has(lineOwn)
-        ? { kind: "paused", research: lineOwn }
-        : p.helps
-          ? { kind: "helps", ...(p.research ? { research: p.research } : {}), by: p.helps }
-          : p.off
-            ? { kind: "off", mode: mode === "never" || !mode ? offLine === "never" ? "last" : offLine : mode, ...(p.branch ? { branch: p.branch } : {}) }
-            : p.research
-              ? { kind: "line", research: p.research }
-              : undefined;
+    const reason: Reason | undefined = mine ? { kind: "own", do: mine } : reasonOf(p, offLine, mode, hist ? new Set() : stopped);
     const extra = {
       ...(reason ? { reason } : {}),
       ...(mode && mode !== "normal" ? { offLine: mode } : {}),

@@ -47,7 +47,7 @@ function searchText(q: DiarySearch, lang: string): string {
 function entryText(e: DiaryEntry, lang: string): string[] {
   const t = (k: UIKey, v: Record<string, string | number> = {}) => ui(lang, k, v);
   const when = `${clock(e.started)}${e.ended ? `–${clock(e.ended)}` : ""}`;
-  const out = [`  ${when} · ${e.line ? e.line.name : t("ui.diary.noline")}${cost(e.costUsd, e.costPartial, lang)}`];
+  const out = [`  ${when} · ${e.from ? `${e.from.name} · ` : ""}${e.line ? e.line.name : t("ui.diary.noline")}${cost(e.costUsd, e.costPartial, lang)}`];
   if (e.task) out.push(`    ${t("ui.diary.task", { what: e.task.what, outcome: t(`ui.diary.outcome.${e.task.outcome}` as UIKey) })}`);
   for (const q of e.searches) out.push(`    ${t("ui.diary.searched", { what: searchText(q, lang) })}`);
   if (e.persons.length) out.push(`    ${t("ui.diary.persons", { names: e.persons.map(whoText).join(", ") })}`);
@@ -107,7 +107,7 @@ register({
     "items) hold it, the newest first, at most 50: --json {q, matches: [{day, entry, at, kind: person|fact|search|task|\n" +
     "house, id, text, who?, partners?, house?}], more?}.",
   group: "analysis",
-  tree: true,
+  tree: true, quotes: true,
   options: [
     { name: "day", type: "string", value: "<YYYY-MM-DD|today|yesterday>", description: "the (last) day to show (default today)" },
     { name: "days", type: "string", value: "<n>", description: `how many days back from it (default 1, at most ${MAX_DAYS})` },

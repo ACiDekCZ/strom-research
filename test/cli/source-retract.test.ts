@@ -67,25 +67,28 @@ const conflictBlock = (ged: string, id: string) => new RegExp(`^1 _STROM_CONFLIC
  */
 async function research() {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  const tree = open(w);
-  const ids = { s1: "", s2: "", birth: "", death: "", marr: "", x1: "", x2: "", x3: "", ta: "", tb: "", tc: "" };
-  tree.withTreeLock(() => {
-    ids.s1 = create<Source>(tree, "source", { kind: "baptism", title: "Matrika Lhota – křty 1840–1860", information: "primary", form: "original", notes: [] } as never, (x) => `+${x}`).id;
-    ids.s2 = create<Source>(tree, "source", { kind: "death", title: "Úmrtí Lhota 1911", information: "primary", form: "original", notes: [] } as never, (x) => `+${x}`).id;
-    tree.commit("sources");
+  const { ids } = await w.ready("research", async () => {
+    await w.withTree("Lhotákovi");
+    const tree = open(w);
+    const ids = { s1: "", s2: "", birth: "", death: "", marr: "", x1: "", x2: "", x3: "", ta: "", tb: "", tc: "" };
+    tree.withTreeLock(() => {
+      ids.s1 = create<Source>(tree, "source", { kind: "baptism", title: "Matrika Lhota – křty 1840–1860", information: "primary", form: "original", notes: [] } as never, (x) => `+${x}`).id;
+      ids.s2 = create<Source>(tree, "source", { kind: "death", title: "Úmrtí Lhota 1911", information: "primary", form: "original", notes: [] } as never, (x) => `+${x}`).id;
+      tree.commit("sources");
+    });
+    await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"]); // P0001
+    await w.ok(["person", "add", "Anna /Lhotová/", "--sex", "F"]); // P0002
+    await w.ok(["event", "add", "P0001", "BIRT", "--date", "1850", "--place", "Lhota", "--cite", ids.s1, "--locator", "fol. 3"]);
+    await w.ok(["event", "add", "P0001", "DEAT", "--date", "1911", "--place", "Lhota", "--cite", ids.s1, "--locator", "fol. 9"]);
+    await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002", "--married", "1875", "--cite", ids.s1, "--locator", "fol. 40"]);
+    const t2 = open(w);
+    const p = t2.get<Person>("P0001")!;
+    ids.birth = p.events.find((e) => e.kind === "BIRT")!.id;
+    ids.death = p.events.find((e) => e.kind === "DEAT")!.id;
+    ids.marr = t2.get<Family>("F0001")!.events.find((e) => e.kind === "MARR")!.id;
+    await w.ok(["cite", ids.birth, ids.s2, "--locator", "fol. 2"]);
+    return { ids };
   });
-  await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"]); // P0001
-  await w.ok(["person", "add", "Anna /Lhotová/", "--sex", "F"]); // P0002
-  await w.ok(["event", "add", "P0001", "BIRT", "--date", "1850", "--place", "Lhota", "--cite", ids.s1, "--locator", "fol. 3"]);
-  await w.ok(["event", "add", "P0001", "DEAT", "--date", "1911", "--place", "Lhota", "--cite", ids.s1, "--locator", "fol. 9"]);
-  await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002", "--married", "1875", "--cite", ids.s1, "--locator", "fol. 40"]);
-  const t2 = open(w);
-  const p = t2.get<Person>("P0001")!;
-  ids.birth = p.events.find((e) => e.kind === "BIRT")!.id;
-  ids.death = p.events.find((e) => e.kind === "DEAT")!.id;
-  ids.marr = t2.get<Family>("F0001")!.events.find((e) => e.kind === "MARR")!.id;
-  await w.ok(["cite", ids.birth, ids.s2, "--locator", "fol. 2"]);
   {
     const t = open(w);
     t.withTreeLock(() => {

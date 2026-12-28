@@ -18,6 +18,8 @@ import { noteWhole, type Conflict, type Family, type Person, type Place } from "
 const opts = { skip: !hasGit, timeout: 180_000 };
 const PERSON = { tty: true };
 const FROM_APP = { env: { STROM_FOR_APP: "1" } };
+/** An agent's sync of the file: a record's fact changed there is asked about (the person's own send writes it, B091). */
+const ASKS = { env: { CLAUDECODE: "1" } };
 
 const open = (w: World) => Tree.open(w.cwd, w.env);
 const head = (w: World) => execFileSync("git", ["rev-parse", "HEAD"], { cwd: w.cwd, encoding: "utf8" }).trim();
@@ -33,27 +35,29 @@ const waits = (w: World) => open(w).list<Conflict>("conflict").filter((x) => x.s
  */
 async function setUp(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["source", "add", "Narození Josefa Lhotáka 1812", "--kind", "birth", "--transcript", "Josef, syn Jana Lhotáka."]); // S0001
-  await w.ok(["source", "add", "Křest Karla Lhotáka 1840", "--kind", "baptism", "--transcript", "Karel, syn Josefa Lhotáka."]); // S0002
-  await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M"], PERSON);
-  await w.ok(["event", "add", "P1", "BIRT", "--date", "1812", "--place", "Lhota", "--cite", "S1"], PERSON); // E0001
-  await w.ok(["event", "add", "P1", "OCCU", "--value", "tkadlec", "--date", "1850"], PERSON); // E0002
-  await w.ok(["name", "add", "P1", "Joseph /Lhottak/", "--cite", "S1"], PERSON);
-  await w.ok(["person", "add", "Anna /Lhotecká/", "--sex", "F"], PERSON);
-  await w.ok(["event", "add", "P2", "DEAT", "--date", "1870", "--place", "Lhota", "--age", "55", "--cause", "souchotiny"], PERSON); // E0003
-  await w.ok(["person", "add", "Karel /Lhoták/", "--sex", "M"], PERSON);
-  await w.ok(["event", "add", "P3", "CHR", "--date", "1840", "--place", "Lhota", "--cite", "S2", "--with", "godparent:Matěj Lhotský"], PERSON); // E0004
-  await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F"], PERSON);
-  await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"], PERSON);
-  await w.ok(["person", "add", "Petr /Lhotský/", "--sex", "M"], PERSON);
-  await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", "--child", "P3", "--child", "P4"], PERSON);
-  await w.ok(["event", "add", "F1", "MARR", "--date", "1835", "--place", "Lhota", "--with", "witness:Václav Lhotský"], PERSON); // E0005
-  await w.ok(["family", "add", "--partner", "P6", "--partner", "P4"], PERSON);
-  await w.ok(["event", "add", "F2", "MARR", "--date", "1865", "--place", "Lhota"], PERSON); // E0006
-  for (const [n, s] of [["Tomáš /Lhotský/", "M"], ["Eva /Lhotská/", "F"], ["Vít /Lhotský/", "M"]] as const) await w.ok(["person", "add", n, "--sex", s], PERSON); // P0007–P0009
-  await w.ok(["family", "add", "--partner", "P7", "--partner", "P8", "--child", "P9"], PERSON);
+  await w.ready("setUp", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["source", "add", "Narození Josefa Lhotáka 1812", "--kind", "birth", "--transcript", "Josef, syn Jana Lhotáka."]); // S0001
+    await w.ok(["source", "add", "Křest Karla Lhotáka 1840", "--kind", "baptism", "--transcript", "Karel, syn Josefa Lhotáka."]); // S0002
+    await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M"], PERSON);
+    await w.ok(["event", "add", "P1", "BIRT", "--date", "1812", "--place", "Lhota", "--cite", "S1"], PERSON); // E0001
+    await w.ok(["event", "add", "P1", "OCCU", "--value", "tkadlec", "--date", "1850"], PERSON); // E0002
+    await w.ok(["name", "add", "P1", "Joseph /Lhottak/", "--cite", "S1"], PERSON);
+    await w.ok(["person", "add", "Anna /Lhotecká/", "--sex", "F"], PERSON);
+    await w.ok(["event", "add", "P2", "DEAT", "--date", "1870", "--place", "Lhota", "--age", "55", "--cause", "souchotiny"], PERSON); // E0003
+    await w.ok(["person", "add", "Karel /Lhoták/", "--sex", "M"], PERSON);
+    await w.ok(["event", "add", "P3", "CHR", "--date", "1840", "--place", "Lhota", "--cite", "S2", "--with", "godparent:Matěj Lhotský"], PERSON); // E0004
+    await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F"], PERSON);
+    await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"], PERSON);
+    await w.ok(["person", "add", "Petr /Lhotský/", "--sex", "M"], PERSON);
+    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", "--child", "P3", "--child", "P4"], PERSON);
+    await w.ok(["event", "add", "F1", "MARR", "--date", "1835", "--place", "Lhota", "--with", "witness:Václav Lhotský"], PERSON); // E0005
+    await w.ok(["family", "add", "--partner", "P6", "--partner", "P4"], PERSON);
+    await w.ok(["event", "add", "F2", "MARR", "--date", "1865", "--place", "Lhota"], PERSON); // E0006
+    for (const [n, s] of [["Tomáš /Lhotský/", "M"], ["Eva /Lhotská/", "F"], ["Vít /Lhotský/", "M"]] as const) await w.ok(["person", "add", n, "--sex", s], PERSON); // P0007–P0009
+    await w.ok(["family", "add", "--partner", "P7", "--partner", "P8", "--child", "P9"], PERSON);
+  });
   return w;
 }
 
@@ -244,7 +248,7 @@ for (const c of [
   test(`taken off a birth a record gives: ${c.what} — asked about, put back the question closes`, opts, async () => {
     const { w, text } = await withWords();
     try {
-      const r = await send(w, inRecord(text, "P0001", c.off));
+      const r = await send(w, inRecord(text, "P0001", c.off), ASKS);
       assert.equal(waits(w).length, 1, JSON.stringify(r.changes));
       assert.equal(facts(person(w, "P0001"), "BIRT")[0]!.date, "1812");
       const back = await send(w, on(text, r.intake));
@@ -332,13 +336,13 @@ test("two windows give a record's birth two other years: both are asked about; t
   try {
     const year = (y: string) => inRecord(text, "P0001", (r) => r.replace("2 DATE 1812", `2 DATE ${y}`));
     const values = () => waits(w).map((x) => x.claims[1]!.value.match(/18\d\d/u)?.[0]).sort();
-    const a = await send(w, year("1813"));
+    const a = await send(w, year("1813"), ASKS);
     assert.deepEqual(values(), ["1813"], JSON.stringify(a.changes));
-    const b = await send(w, base(since(year("1814"), a.intake), intake));
+    const b = await send(w, base(since(year("1814"), a.intake), intake), ASKS);
     assert.deepEqual(values(), ["1813", "1814"], JSON.stringify(b.changes));
-    const c = await send(w, on(year("1815"), b.intake));
+    const c = await send(w, on(year("1815"), b.intake), ASKS);
     assert.deepEqual(values(), ["1813", "1815"], JSON.stringify(c.changes));
-    await send(w, on(year("1815"), c.intake));
+    await send(w, on(year("1815"), c.intake), ASKS);
     assert.deepEqual(values(), ["1813", "1815"]);
     assert.equal((await w.run(["check"])).code, 0);
   } finally {
@@ -351,11 +355,11 @@ test("the second year from a window that sent something else after the first was
   try {
     const year = (t: string, y: string) => inRecord(t, "P0001", (r) => r.replace("2 DATE 1812", `2 DATE ${y}`));
     const values = () => waits(w).map((x) => x.claims[1]!.value.match(/18\d\d/u)?.[0]).sort();
-    const a = await send(w, year(text, "1813"));
+    const a = await send(w, year(text, "1813"), ASKS);
     const more = add(text, "P0004", "1 OCCU švadlena");
     const b = await send(w, base(since(more, a.intake), intake));
     assert.deepEqual(values(), ["1813"], JSON.stringify(b.changes));
-    const c = await send(w, on(year(more, "1814"), b.intake));
+    const c = await send(w, on(year(more, "1814"), b.intake), ASKS);
     assert.deepEqual(values(), ["1813", "1814"], JSON.stringify(c.changes));
   } finally {
     w.cleanup();

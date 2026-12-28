@@ -194,9 +194,10 @@ export function readableFile(root: string, file: string, opts: { env: Env; page?
       const now = new Date();
       fs.utimesSync(dir, now, now);
     } catch {
-      // read only, or gone meanwhile: nothing lost
+      // read only: nothing lost
     }
-    return { file: target, pages: info.pages, how: info.how };
+    // tidied away in this very moment: made again below
+    if (fs.existsSync(target)) return { file: target, pages: info.pages, how: info.how };
   }
   const platform = opts.platform ?? process.platform;
   const run = opts.run ?? spawn;

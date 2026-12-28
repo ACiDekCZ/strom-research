@@ -164,6 +164,8 @@ export function glanceDo(item: Obj): GlanceDo[] {
   const kind = item.kind;
   if (kind === "branch") return ["line", "keep", "never"];
   if (kind === "hypothesis") return ["decide"];
+  // handed over to another person or computer (core/handover.ts): the bridge refuses every write of it
+  if (item.handed) return [];
   if (typeof item.id !== "string" || !/^T\d{1,9}$/u.test(item.id)) return [];
   const actions = Array.isArray(item.actions) ? item.actions : [];
   const out: GlanceDo[] = [];
@@ -258,7 +260,7 @@ export function glanceOf(tree: Tree, from: GlanceFrom): Glance {
       ...(str(w.run) ? { run: str(w.run)! } : {}),
     };
   });
-  const lastWorked = now.length ? undefined : tree.list<Session>("session").map((x) => x.ended ?? x.started).sort().at(-1);
+  const lastWorked = now.length ? undefined : tree.list<Session>("session").filter((x) => !x.from).map((x) => x.ended ?? x.started).sort().at(-1);
 
   const items = from.waiting.map(obj).filter((w): w is Obj => !!w);
   const waiting = items.slice(0, GLANCE_WAITING).map((w): GlanceWaiting => {

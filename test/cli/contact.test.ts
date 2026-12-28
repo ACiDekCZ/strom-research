@@ -94,15 +94,17 @@ test("MyHeritage's e-mails (a residence of EMAIL alone, an address of a label be
 /** A research of one man; given() = the file the app is given now. */
 async function man(): Promise<{ w: World; given: () => Promise<string> }> {
   const w = new World();
-  await w.withTree("Ozubcovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Hromoslav /Ozubec/", "--sex", "M", "--born", "1950"]);
   let n = 0;
   const given = async () => {
     const out = path.join(w.dir, `given-${++n}.ged`);
     await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
     return fs.readFileSync(out, "utf8");
   };
+  await w.ready("man", async () => {
+    await w.withTree("Ozubcovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Hromoslav /Ozubec/", "--sex", "M", "--born", "1950"]);
+  });
   return { w, given };
 }
 

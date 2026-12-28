@@ -16,15 +16,17 @@ const AGENT = { env: { STROM_IN_AGENT: "codex" } };
 /** Jan (P0001, the main person) a "Ölschläger" and a "Glockengiesser" made up for the list; his son Petr (P0002) an "olejník". */
 async function family(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M", "--born", "1800"]);
-  await w.ok(["person", "add", "Petr /Lhoták/", "--sex", "M", "--born", "1830"]);
-  await w.ok(["family", "add", "--partner", "P0001", "--child", "P0002"]);
-  await w.ok(["config", "set", "main.person", "P0001"]);
-  await w.ok(["source", "add", "Křty Lhota 1830", "--kind", "baptism"]);
-  await w.ok(["event", "add", "P0001", "OCCU", "--value", "Ölschläger", "--date", "1830"]);
-  await w.ok(["event", "add", "P0002", "OCCU", "--value", "olejníkův syn, olejník", "--date", "1860"]);
-  await w.ok(["event", "add", "P0001", "OCCU", "--value", "Glockengiesser", "--date", "1840"]);
+  await w.ready("family", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M", "--born", "1800"]);
+    await w.ok(["person", "add", "Petr /Lhoták/", "--sex", "M", "--born", "1830"]);
+    await w.ok(["family", "add", "--partner", "P0001", "--child", "P0002"]);
+    await w.ok(["config", "set", "main.person", "P0001"]);
+    await w.ok(["source", "add", "Křty Lhota 1830", "--kind", "baptism"]);
+    await w.ok(["event", "add", "P0001", "OCCU", "--value", "Ölschläger", "--date", "1830"]);
+    await w.ok(["event", "add", "P0002", "OCCU", "--value", "olejníkův syn, olejník", "--date", "1860"]);
+    await w.ok(["event", "add", "P0001", "OCCU", "--value", "Glockengiesser", "--date", "1840"]);
+  });
   return w;
 }
 

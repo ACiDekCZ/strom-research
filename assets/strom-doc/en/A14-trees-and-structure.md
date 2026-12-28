@@ -34,10 +34,10 @@ the register of trees; the tree's data are not read for them.
   - a tree with merges has the link **Merge history (N)** ([A8.11](A8-merging-trees.md#A8.11));
   - the buttons **Open** (not at the open tree), **Change structure…** ([A14.2](#A14.2)), **Export…** and ⋯ **More
     actions**.
-- **Unfinished merges** stand under the tree they will write into: "Unfinished merge: {source} → {target}", "N to
-  decide" (the same number as step 2 of the guide), how many pairs are reviewed, "saved …", and the links **Resume**,
-  **Rename**, **Discard**. A merge whose target tree was deleted is in the section **Unfinished merges without a
-  tree** with the note "the target tree was deleted".
+- **Unfinished merges** stand under the tree they will write into: "Unfinished merge: {source} → {target}", "N pairs
+  left to decide", separately the number of groups with no link to the tree, or "all decided", "saved …", and the
+  links **Resume**, **Rename**, **Discard**. A merge whose target tree was deleted is in the section **Unfinished
+  merges without a tree** with the note "the target tree was deleted".
 - **⋯ More actions** at a tree, in groups separated by a line:
   1. **Tree overview**, **Statistics** ([A13](A13-tree-statistics.md#A13)), **Tree check** (up to app 3.38.0 **Data
      quality**; [A5.1.10](A5-tree-check.md#A5.1.10)), **Backups**, **Merge
@@ -85,8 +85,8 @@ changes."
 | | **Copy of the whole tree** | a copy without a link to a research is created ([A14.3](#A14.3)) |
 | **Split** | **Into families…** | new trees are created by family lines, branches or one person's view ([A14.4](#A14.4)) |
 | | **Separate disconnected parts…** | new trees are created from parts that nothing connects ([A14.4](#A14.4)) |
-| **Join** | **A selection or the whole tree into another tree…** | through the merge guide; the target tree changes, can be undone ([A14.5](#A14.5)) |
-| | **From another tree into this tree…** | another tree of the app through the merge guide; this tree changes, can be undone ([A14.5](#A14.5)) |
+| **Join** | **Add people from this tree to another…** | through the merge guide; the target tree changes, can be undone ([A14.5](#A14.5)) |
+| | **Add people from another tree here…** | another tree of the app through the merge guide; this tree changes, can be undone ([A14.5](#A14.5)) |
 | | **Add from a file to this tree…** | GEDCOM or a Strom file (JSON) through the merge guide; this tree changes, can be undone ([A14.5](#A14.5)) |
 
 A new tree, a copy and a split do not change the original tree.
@@ -96,12 +96,11 @@ A new tree, a copy and a split do not change the original tree.
     **Open the tree {name}** (opens the tree and the window again);
   - **Separate disconnected parts…** at a tree that is wholly connected: "The whole tree is connected." For a large
     tree this is computed in the background and the option stays active until it is certain;
-  - **A selection or the whole tree into another tree…** when there is no other tree: "There is no other tree." A
-    target that cannot be written to now does not grey the option: why, the merge guide says
-    ([A8.5](A8-merging-trees.md#A8.5));
+  - **Add people from this tree to another…** when there is no other tree: "There is no other tree." A target that
+    cannot be written to now does not grey the option: why, the merge guide says ([A8.5](A8-merging-trees.md#A8.5));
   - **Add from a file…** at a tree followed live: "The tree is followed live; it cannot be written to now." with the
     link **End following**;
-  - **From another tree into this tree…**, the first reason that applies: "There is no other tree." → "Once the tree
+  - **Add people from another tree here…**, the first reason that applies: "There is no other tree." → "Once the tree
     is open." → "The tree is followed live; it cannot be written to now." with the link **End following**.
 - All options are visible without scrolling on a notebook screen of 1366 × 657 and of 1024 × 768, even with the
   greyed options and the reasons under them. Where something is still below the window's edge, the bottom of the
@@ -197,32 +196,35 @@ deleted in Manage trees.
 <a id="A14.5"></a>
 ## A14.5 Join
 
-Joining always goes through the merge guide ([A8.5](A8-merging-trees.md#A8.5)): where to, who is who, what changes.
-It is written only after confirmation in the guide and can be undone ([A8.12](A8-merging-trees.md#A8.12)).
+Joining always goes through the merge guide ([A8.5](A8-merging-trees.md#A8.5)): where to, which people are the same,
+what changes. It is written only after confirmation in the guide and can be undone
+([A8.12](A8-merging-trees.md#A8.12)).
 
-- **A selection or the whole tree into another tree…** opens **Join into another tree**, the step "what to join":
+- **Add people from this tree to another…** opens **Join into another tree**, the step "what to join":
   - **The whole tree {name}:** what the target tree lacks is added to it;
   - **A selection…:** the step **Who to take** as for a new tree ([A14.3](#A14.3)); only at an open tree. Under the
     selection it says how many partners the guide takes in addition: "With them come 2 partners too, the other parents
     of chosen children – 9 people in all." The import is named "{tree} — {what}" in the guide.
 
   **Continue to the guide** opens the guide, where the target tree is chosen. This tree does not change.
-- **From another tree into this tree…** opens **Add from another tree**, the step "from which tree": "Which tree to add
-  to this tree. The whole tree is chosen; the guide's first step can narrow it." It offers all other trees of the app
-  in alphabetical order, hidden ones and copies too, each with "N people · line of origin · Hidden"
-  ([A14.1](#A14.1)). **Continue to the guide** opens the merge guide with the chosen whole tree as the import and this
-  tree as the target ([A8.5](A8-merging-trees.md#A8.5)). The chosen tree does not change; this tree changes only after
-  confirmation in the guide, and the merge can be undone (**Undo** in the notice, **Merge history**). A long name
-  without spaces wraps in the row on a phone.
+- **Add people from another tree here…** opens **Add people from another tree here**, the step "from which tree":
+  "Which tree to add to the tree {name}." The whole tree is chosen. It offers all other trees of the app in
+  alphabetical order, hidden ones and copies too, each with "N people · line of origin · Hidden" ([A14.1](#A14.1)).
+  **Continue to the guide** opens the merge guide with the chosen whole tree as the import and this tree as the target
+  ([A8.5](A8-merging-trees.md#A8.5)). The chosen tree does not change; this tree changes only after confirmation in
+  the guide, and the merge can be undone (**Undo** in the notice, **Merge history**). A long name without spaces wraps
+  in the row on a phone.
 - **Add from a file to this tree…:** **GEDCOM file (.ged)** (from another program: MyHeritage, Geni, Ancestry,
   Gramps…) or **Strom file (.json)** (an export from Strom, for example from a relative). After the file is chosen,
   the merge guide opens with this tree as the target. Nothing is written to the tree until the guide confirms it.
 - **Limits:** when no tree can take the merge now, the window Change structure stays and the guide says why. Adding
   from a file and from another tree works only into an open tree that is not followed live. What is sent to the
   research after a merge is covered by [A8.13](A8-merging-trees.md#A8.13).
-- **Controls:** **Change structure…** › **A selection or the whole tree into another tree…**, **From another tree
-  into this tree…**, **Add from a file to this tree…**; a file or a tree's row dropped on a row of Manage trees
+- **Controls:** **Change structure…** › **Add people from this tree to another…**, **Add people from another tree
+  here…**, **Add from a file to this tree…**; a file or a tree's row dropped on a row of Manage trees
   ([A8.5.1](A8-merging-trees.md#A8.5.1))
-- **Since:** app 3.32.0
+- **Since:** app 3.32.0; up to app 3.41.0 the options were named **A selection or the whole tree into another tree…**
+  and **From another tree into this tree…**
 
+<!-- zdroj (novější než 3.41.0): app:5d3a6e2d strings.ts structure.optInto, optFrom, fromTitle, fromIntro, fromNote -->
 <!-- zdroj: app:f0c5a3fb src/ui/structure-ui.ts structureJoinWhatStep, structureJoin (whole → showMergeTreesDialog, selection → structureWhoStep mode join → mergeSubsetInto „{strom} — {co}“), structureFileStep (startGedcomImportPlain, startJsonImportIntoTree) · 29d02a8c joinPartners · strings.ts structure.joinTitle, joinWhatIntro, joinWhole, joinWholeDesc, joinSelection, joinSelectionDesc, joinNote, continueGuide, joinPartners, fileTitle, fileGed*, fileJson*, fileNote · app:5e85dfc1 src/ui/structure-ui.ts (from: ostatní stromy podle abecedy, persons · treeOriginText · hiddenBadge; celý strom jako import, otevřený strom cíl) · fef250eb (dlouhý název na telefonu) · strings.ts structure.optFrom, optFromDesc, fromTitle, fromStep, fromIntro, fromNote · dirigent:spec/139 K3.2 -->

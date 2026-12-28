@@ -93,6 +93,8 @@ async function world(): Promise<World> {
   };
   for (let i = 0; i < 5; i++) await add("B1"); // T1–T5
   for (let i = 0; i < 4; i++) await add("B2"); // T6–T9
+  // the person saves the images of this archive by hand (else its one question stands for the task, spec 205 K2.2)
+  await w.ok(["allow", "archive", "www.mza.cz", "--way", "manual"], { tty: true });
   await w.ok(["task", "wait", await add("B2"), "--images", "B0002:3", "--on", "Snímek 3 k uložení ručně."]); // T10
   for (let i = 0; i < 2; i++) await add("B3"); // T11–T12
   await add("B4"); // T13

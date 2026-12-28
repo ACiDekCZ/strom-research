@@ -48,16 +48,19 @@ function files(dir: string): Map<string, string> {
 /** A research as beta.7 left it: tuning, answers and a summary under the alias and under the model's id, journals beside. */
 async function legacy(): Promise<{ w: World; root: string; cfgFile: string; journals: string[] }> {
   const w = new World();
-  const root = await w.withTree();
-  for (const [i, title] of ["Křty Týnec 1784–1820", "Taufbuch Lidice 1820–1850", "Метрическая книга Луга 1850–1870"].entries()) {
-    await w.ok(["recordset", "add", title, "--kinds", "baptism"]);
-    const dir = path.join(w.dir, `knihy ${i + 1} ž`);
-    fs.mkdirSync(dir);
-    for (let n = 1; n <= 3; n++) fs.writeFileSync(path.join(dir, `s${n}.jpg`), encodeImage(n === 2 ? blank(2400, 1600, 1, 40 + i) : blank(600, 400, 1, 40 + i * 20 + n), "jpeg"));
-    await w.ok(["media", "add", dir, "--recordset", `B000${i + 1}`]);
-  }
-  await w.ok(["config", "set", "model.lead", "opus"]);
-  await w.ok(["trees"]); // the trees seen here kept in the config (seenTrees) before it is taken as it was
+  const { root } = await w.ready("legacy", async () => {
+    const root = await w.withTree();
+    for (const [i, title] of ["Křty Týnec 1784–1820", "Taufbuch Lidice 1820–1850", "Метрическая книга Луга 1850–1870"].entries()) {
+      await w.ok(["recordset", "add", title, "--kinds", "baptism"]);
+      const dir = path.join(w.dir, `knihy ${i + 1} ž`);
+      fs.mkdirSync(dir);
+      for (let n = 1; n <= 3; n++) fs.writeFileSync(path.join(dir, `s${n}.jpg`), encodeImage(n === 2 ? blank(2400, 1600, 1, 40 + i) : blank(600, 400, 1, 40 + i * 20 + n), "jpeg"));
+      await w.ok(["media", "add", dir, "--recordset", `B000${i + 1}`]);
+    }
+    await w.ok(["config", "set", "model.lead", "opus"]);
+    await w.ok(["trees"]); // the trees seen here kept in the config (seenTrees) before it is taken as it was
+    return { root };
+  });
   const at = iso(Date.now() - 2 * DAY);
   const cfgFile = path.join(w.env.STROM_CONFIG_DIR!, "config.json");
   const cfg = readJsonFile(cfgFile);

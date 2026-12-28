@@ -10,6 +10,7 @@ import { headCommit } from "./git.ts";
 import { STABLE_MS } from "./mediaindex.ts";
 import { Tree, TREE_FILE } from "./tree.ts";
 import type { Env } from "./paths.ts";
+import { ofFolder } from "./remembered.ts";
 
 interface Held {
   tree: Tree;
@@ -18,7 +19,7 @@ interface Held {
   stamps: string;
 }
 
-const held = new Map<string, Held>();
+const held = ofFolder(new Map<string, Held>());
 
 /** The research's commit and the stamps of strom.json and each folder of data/; undefined when one changed a moment ago. */
 function stampsOf(root: string): string | undefined {

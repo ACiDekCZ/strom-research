@@ -19,38 +19,40 @@ const opts = { skip: !hasGit };
  */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["lang", "cs"]);
-  await w.ok(["research", "new", "Předci Ondřeje", "--new-person", "Ondřej /Lhoták/", "--sex", "M", "--born", "ABT 1900"]);
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]);
-  await w.ok(["person", "add", "Žofie /Lhotová/", "--sex", "F"]);
-  await w.ok(["family", "add", "--partner", "P0002", "--partner", "P0003", "--child", "P0001"]);
-  await w.ok(["person", "add", "Иван /Лхотак/", "--sex", "M"]);
-  await w.ok(["person", "add", "Anežka /Lhotová/", "--sex", "F"]);
-  await w.ok(["family", "add", "--partner", "P0004", "--partner", "P0005", "--child", "P0002"]);
   const add = async (what: string, about: string[]) => {
     const r = await w.ok(["task", "add", what, "--level", "locate", "--where", "Lhota", "--why", "a", "--done-when", "b", ...about.flatMap((a) => ["--about", a]), "--research", "G0001", "--anyway", "--json"]);
     assert.equal(r.json.task.research, "G0001");
     return r.json.task.id as string;
   };
-  assert.equal(await add("Křest Václava", ["P0002"]), "T0001");
-  assert.equal(await add("Křest Ивана", ["P0004"]), "T0002");
-  assert.equal(await add("Oddavky Václava a otec Ondřeje", ["P0002", "P0001"]), "T0003");
-  assert.equal(await add("Křest Ondřeje", ["P0001"]), "T0004");
-  assert.equal(await add("Křest Anežky", ["P0005"]), "T0005");
-  assert.equal(await add("Úmrtí Václava", ["P0002"]), "T0006");
-  assert.equal(await add("Úmrtí Ивана", ["P0004"]), "T0007");
-  assert.equal(await add("Přehled rodu", []), "T0008");
-  assert.equal(await add("Pohřeb Václava", ["P0002"]), "T0009");
-  assert.equal(await add("Oddavky Anežky", ["P0005"]), "T0010");
-  await w.ok(["task", "park", "T0006", "--reason", "matrika není online"]);
-  await w.ok(["task", "done", "T0007", "--result", "nalezeno"]);
-  await w.ok(["task", "wait", "T0009", "--on", "Zeptat se rodiny na hrob"]);
-  // another agent's open session holds T0010, which waits for the user; this one's T0005 is at work
-  const other = { STROM_WORKER: "druhy" };
-  await w.ok(["session", "start", "T0010"], { env: other });
-  await w.ok(["task", "wait", "T0010", "--on", "Zeptat se rodiny"], { env: other });
-  await w.ok(["task", "start", "T0005"]);
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["lang", "cs"]);
+    await w.ok(["research", "new", "Předci Ondřeje", "--new-person", "Ondřej /Lhoták/", "--sex", "M", "--born", "ABT 1900"]);
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]);
+    await w.ok(["person", "add", "Žofie /Lhotová/", "--sex", "F"]);
+    await w.ok(["family", "add", "--partner", "P0002", "--partner", "P0003", "--child", "P0001"]);
+    await w.ok(["person", "add", "Иван /Лхотак/", "--sex", "M"]);
+    await w.ok(["person", "add", "Anežka /Lhotová/", "--sex", "F"]);
+    await w.ok(["family", "add", "--partner", "P0004", "--partner", "P0005", "--child", "P0002"]);
+    assert.equal(await add("Křest Václava", ["P0002"]), "T0001");
+    assert.equal(await add("Křest Ивана", ["P0004"]), "T0002");
+    assert.equal(await add("Oddavky Václava a otec Ondřeje", ["P0002", "P0001"]), "T0003");
+    assert.equal(await add("Křest Ondřeje", ["P0001"]), "T0004");
+    assert.equal(await add("Křest Anežky", ["P0005"]), "T0005");
+    assert.equal(await add("Úmrtí Václava", ["P0002"]), "T0006");
+    assert.equal(await add("Úmrtí Ивана", ["P0004"]), "T0007");
+    assert.equal(await add("Přehled rodu", []), "T0008");
+    assert.equal(await add("Pohřeb Václava", ["P0002"]), "T0009");
+    assert.equal(await add("Oddavky Anežky", ["P0005"]), "T0010");
+    await w.ok(["task", "park", "T0006", "--reason", "matrika není online"]);
+    await w.ok(["task", "done", "T0007", "--result", "nalezeno"]);
+    await w.ok(["task", "wait", "T0009", "--on", "Zeptat se rodiny na hrob"]);
+    // another agent's open session holds T0010, which waits for the user; this one's T0005 is at work
+    const other = { STROM_WORKER: "druhy" };
+    await w.ok(["session", "start", "T0010"], { env: other });
+    await w.ok(["task", "wait", "T0010", "--on", "Zeptat se rodiny"], { env: other });
+    await w.ok(["task", "start", "T0005"]);
+  });
   const state = await tasks(w);
   assert.equal(state.get("T0010")!.state, "waiting");
   assert.equal(state.get("T0005")!.state, "doing");

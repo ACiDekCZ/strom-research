@@ -36,8 +36,8 @@ służy ostrzejszy wycinek i dlaczego czyta dwóch czytelników, wyjaśnia [R8.1
 > **Zasada projektu:** ważne dane powinien najlepiej sprawdzić jeszcze człowiek. Aplikacja Strom pokazuje przy źródle wycinek
 > zapisu obok transkrypcji ([A3.3](A3-evidence-in-the-app.md#A3.3)). Transkrypcję sprawdzoną przez człowieka można
 > oznaczyć jako **Transkrypcja zweryfikowana** ([A3.1.1](A3-evidence-in-the-app.md#A3.1.1), jak uwzględnia ją badanie:
-> [R3.5.1](R3-verification-and-citation.md#R3.5.1)). Błędną daną można poprawić w aplikacji; zmiana danej potwierdzonej
-> aktem staje się sprzecznością ([S2](S2-edits-from-the-app.md)).
+> [R3.5.1](R3-verification-and-citation.md#R3.5.1)). Błędną daną można poprawić w aplikacji; co dzieje się ze
+> zmianą danej potwierdzonej aktem, mówi [R5.2](R5-conflicts.md#R5.2).
 > Transkrypcję badania, którą człowiek sprawdził z zapisem, można potwierdzić przyciskiem **Potwierdź transkrypcję**
 > ([A3.1.3](A3-evidence-in-the-app.md#A3.1.3)).
 > Odczyt przez model jest tylko propozycją: transkrypcji, którą człowiek napisał lub potwierdził, nie zmieni nikt
@@ -123,7 +123,7 @@ nigdy nie pobiera sam: ani poleceniem, ani skryptem, ani swoją przeglądarką.
 | Poziom | Co strom robi sam |
 |---|---|
 | dozwolone | katalog i skany, w tempie usługi |
-| ograniczone | katalog; skany tylko za zgodą człowieka dla archiwum: powoli albo przez jego przeglądarkę, w przeciwnym razie ręcznie |
+| ograniczone | katalog; skany drogą, którą człowiek wybrał dla archiwum, w przeciwnym razie drogą domyślną: powoli albo przez przeglądarkę agenta, w przeciwnym razie ręcznie ([R9.2](R9-archives.md#R9.2)) |
 | tylko ręcznie | katalog; skany tylko ręcznie |
 | zakazane | żaden automatyczny dostęp |
 | nieznane | jak ograniczone |
@@ -134,7 +134,7 @@ nigdy nie pobiera sam: ani poleceniem, ani skryptem, ani swoją przeglądarką.
     robots.txt i odmowy serwera;
   - złagodzić archiwum, dać zgodę i przyjąć łagodniejszy odczyt programu pobierającego może tylko człowiek; agent może
     archiwum tylko zaostrzyć;
-  - tempo: bez danych usługi co najmniej 2 s między dwoma zapytaniami do serwera. Ze zgodą „powoli” najwyżej jeden
+  - tempo: bez danych usługi co najmniej 2 s między dwoma zapytaniami do serwera. Na drodze „powoli” najwyżej jeden
     skan na 10 s i najwyżej 120 na godzinę (tempo człowieka), o ile człowiek nie ustawił dla serwera własnego; strom
     nigdy go nie przyspiesza.
 - **Tylko metodyka:** pobrać tylko skany, które zadanie czyta, nigdy całej księgi „na wszelki wypadek”. Księgę pobiera
@@ -215,7 +215,22 @@ swój raport.
     niezaufany, OpenCode działa bez ustawień projektu, Grok bez hooków i serwerów MCP innych agentów. Model
     zaczynający się od `-` jest odrzucany. Szkic czytelnik pisze w swoim pokoju, a do badania przenosi się go kopią,
     nigdy przez dowiązanie.
+- **Badanie nowsze niż 1.46.0: drugi czytający.** Ślepy drugi odczyt ([R3.5](R3-verification-and-citation.md#R3.5))
+  może wykonać inny agent lub model niż pierwszy. Domyślnie jest wyłączony:
+  - `always`: drugi raz czyta się każdy wpis, z którego zapisuje się dane; `smart`: tylko przy wątpliwości, czyli gdy
+    dana ma znak niepewności lub nieczytelne miejsce, imię lub nazwisko ma pewność poniżej 80 %, dana jest sprzeczna
+    z drzewem albo wpis dodaje rodziców osobie, która już jest w drzewie;
+  - `smart` oszczędza odczyty, ale nie wychwyci błędu, którego pierwszy czytający był pewny;
+  - strom porównuje oba odczyty. Różnicę pokazuje, aby zapisać ją jako sprzeczność ([R5](R5-conflicts.md)). Skan, który
+    czytało już dwóch agentów, i skan bez znaleziska nie są czytane ponownie;
+  - gdy drugi czytający nie może czytać (limit, logowanie, brak instalacji, odrzucony model), czyta pierwszy, a strom
+    to mówi. Odrzucony model jest próbowany ponownie najwcześniej po godzinie;
+  - włączyć lub zmienić go może tylko człowiek, bo korzysta z subskrypcji lub kredytu drugiego agenta; wyłączyć może
+    każdy. Wybór jest w ustawieniach na komputerze, nie w folderze badania;
+  - terminal: `strom agents second [off|smart|always] --with <agent>`, `--model`, `--effort`, `--verify mode|always`,
+    `--for-tree`, `--clear-tree`. Aplikacja: [S4.4.17](S4-research-from-the-app.md#S4.4.17).
 
+<!-- zdroj: research:94e3711c src/commands/agents.ts second, src/commands/read.ts, commity 5949b542, 78c49596, 1ab9878f, 59d56555 · strom help agents second -->
 <!-- zdroj: research:1f7423ff src/core/relay.ts (RELAY_ENV STROM_READER_RELAY, .strom/relay/<sezení>, příkazy čtenářů, JSON soubor bez shellu, výstup a kód, bez --args-file, --tree, --home, --trees, --shared, STROM_TREE), src/core/sandbox.ts, src/commands/read.ts (bez relé odmítnutí s celým příkazem), src/brief WITHOUT_READERS · research:02097734 src/commands/readers.ts readerDesk (soukromá složka, vyprázdněná), src/core/reader.ts readerSettings (Claude Code bez hooků, Codex nedůvěřovaná složka, OpenCode bez projektu, Grok bez cizích hooků a MCP), model „-“ odmítnut, koncept přes kopii -->
 
 <!-- zdroj: research:src/core/reader.ts:1-9 · src/commands/read.ts:1-4, :183-200, :226, :304-309, :514-523 · src/commands/readers.ts:73-81 readerDesk, :128 refuseReadersInArchive · src/core/reader.ts:307-313 readerSettings · src/agents/profiles.ts:5, :147 · src/core/config.ts:314 agent.addons · assets/method/reading.md:51-68 -->
@@ -364,7 +379,12 @@ Czytelnik pisze raport na bieżąco, po każdym skanie, nie na końcu. Na każdy
 - **Dlaczego:** główny agent trzyma w kontekście tylko to, co znaleźli czytelnicy, nie obrazy ani całe raporty.
 - **Obsługa:** terminal: `strom readings`.
 - **Obowiązuje od:** badanie 1.0.0; `strom readings` 1.14.0
+- **Badanie nowsze niż 1.46.0:** `strom readings` podaje przy każdym odczycie agenta, model i dokładność; gdzie tego
+  nie zapisano, nieznanego czytającego. `--once`, `--only-agent` i `--only-model` znajdują skany, które czytał tylko
+  jeden. Z włączonym drugim czytającym ([R8.3](#R8.3)) `strom readings again` tworzy z nich zadania drugiego odczytu,
+  najwyżej 8 wpisów w zadaniu; `--dry-run` tylko pokazuje, co by powstało.
 
+<!-- zdroj: research:94e3711c strom help readings, readings again -->
 <!-- zdroj: research:src/commands/read.ts:641-689 · src/commands/readings.ts:467-478 · assets/method/reading.md:57-67 · src/core/reader.ts:1-3 -->
 
 <a id="R8.4"></a>
@@ -423,9 +443,12 @@ model, nigdy szybki ani tani odczyt.
 - **Dlaczego:** zmniejszony cały skan wystarczy do odnalezienia wpisu za połowę tokenów, ale nie do czytania. Każdy
   widok zostaje w kontekście, który go otworzył. Patrzeć na tak mało pikseli, ile potrzebuje pytanie.
 - **Obsługa:** terminal: `strom media view B…:57 --grid`, `strom media view B…:57 --crop 0.05,0.40,0.45,0.18`.
+- **Badanie nowsze niż 1.46.0:** powyżej 2 GB widoki są porządkowane także podczas pracy agenta, od najdłużej
+  nieużywanych; widok użyty w ostatnich 3 godzinach zostaje. Usunięty widok to samo polecenie utworzy ponownie.
 - **Obowiązuje od:** badanie 1.0.0 (widoki, `--grid`, `--crop`, `--contrast`, `--rotate`); rozmiary 1400/1568/2000 px,
   `--split`, limity na wywołanie i mniej więcej 30 widoków 1.14.0
 
+<!-- zdroj: research:269d71dc úklid .strom/views (při práci agenta nad 2 GB a 3 h bez použití) · assets/method -->
 <!-- zdroj: research:assets/method/reading.md:3-8, :18-50, :86-88 · src/commands/media.ts:239-241 VIEW_MAX_IMAGES, VIEW_MAX_VIEWS, :934-967 · src/agents/images.ts:14-18 OVERVIEW_MAX · src/agents/profiles.ts:43 DEFAULT_READING_NUMBERS viewsStop · src/commands/sources.ts:612-618 recordset calibrate -->
 
 <a id="R8.5.1"></a>

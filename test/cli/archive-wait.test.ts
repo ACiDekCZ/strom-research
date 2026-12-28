@@ -23,7 +23,10 @@ const fetchOne = (w: World, o: { cwd?: string; env?: Record<string, string>; cho
 /** A research whose baptisms lie on an archive whose terms restrict automation (no network: it is never reached). */
 async function world(name = "Novákovi"): Promise<World> {
   const w = new World();
-  await w.withTree(name);
+  await w.ready(`world ${JSON.stringify([name])}`, async () => {
+    await w.withTree(name);
+    w.asks();
+  });
   await fakeConnector(w, "zkusebni", "", { automation: "restricted", terms: "https://archive.example.org/terms" });
   await researchHere(w);
   return w;
@@ -229,6 +232,7 @@ test("the person forgets the archive's decision: its question goes, a task that 
 test("a session whose question went with the connector it made hands its task back to the queue, never waiting on nothing", opts, async () => {
   const w = new World();
   await w.withTree("Novákovi");
+  w.asks();
   try {
     await researchHere(w);
     await w.ok(["session", "start", "T1"]);
@@ -255,6 +259,7 @@ test("a wait no question asks any more comes back — at allow connector (consen
   const w = new World();
   try {
     await w.withTree("Lhotákovi");
+    w.asks();
     await fakeConnector(w, "zkusebni", "", { automation: "restricted", terms: "https://archive.example.org/terms" });
     await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "ABT 1905", "--born-place", "Lhota"]);
     await w.ok(["recordset", "add", "Lhota N 1903–1920", "--kinds", "baptism", "--places", "Lhota", "--years", "1903-1920", "--url", "https://archive.example.org/book/5359"]); // B1
@@ -306,6 +311,7 @@ test("a wait no question asks any more: strom run takes it up again before a tas
   const w = new World();
   try {
     await w.withTree("Lhotákovi");
+    w.asks();
     await fakeConnector(w, "zkusebni", "", { automation: "restricted", terms: "https://archive.example.org/terms" });
     await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M"]);
     await w.ok(["recordset", "add", "Lhota N 1903–1920", "--kinds", "baptism", "--places", "Lhota", "--years", "1903-1920", "--url", "https://archive.example.org/book/5359"]); // B1

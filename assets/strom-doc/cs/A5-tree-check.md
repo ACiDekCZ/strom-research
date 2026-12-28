@@ -789,7 +789,7 @@ Porovnává se bez velikosti písmen a diakritiky. Nález je ve **Stopy** ve sku
 - **Ovládání:** **Jsou to dvě osoby** ([A5.7](#A5.7)); u verdiktu výzkumu **Sloučit…** ([A5.6.1](#A5.6.1)).
 - **Platí od:** aplikace 1.9.9; roky z křtu a úmrtí 3.17.0
 - Sloučení dvou osob jednoho stromu je jiná věc než sloučení dvou stromů nebo import rodokmenu do stromu
-  ([A8](A8-merging-trees.md)): to vede průvodce a jde odvolat ([A8.12](A8-merging-trees.md#A8.12)).
+  ([A8](A8-merging-trees.md)): to vede průvodce a jde vrátit ([A8.12](A8-merging-trees.md#A8.12)).
 - **Od aplikace 3.38.0:** v okně **Sloučit osoby** se dřívější **Náhled** jmenuje **Porovnat okolí**: ukáže vedle
   sebe okolí obou osob ve stromu. Rozdílná data v okně stojí jako datum („10. 8. 1851“, „kolem 1850“), ne
   v uloženém tvaru. Co okno předvybere a co sloučení přenese: [A5.6.3](#A5.6.3).
@@ -1163,6 +1163,8 @@ Zjistí, zda jsou všechny osoby stromu propojené do jedné rodiny.
 
 - **Co hledá:** skupiny osob, které spolu nejsou spojené rodiči, dětmi ani partnerstvím. Část je i jedna osoba bez
   jediné vazby. Počítají se jen skupiny se skutečnou osobou.
+- **Aplikace novější než 3.41.0:** i pár vzniklý jen přidáním rodiče, který nemá děti
+  ([A9.11](A9-using-the-app.md#A9.11)).
 - **Příklad:** do stromu Horáků přibyla rodina sestry Marie Vlkové, ale nikdo ji nepřipojil. Řádek „24 svazků ·
   2 nespojené části“, krok „Nepropojené části: 2“ („1 rodina bez spojení se zbytkem stromu.“), v **Co brzdí růst
   stromu** „1 rodina není propojená se stromem“.

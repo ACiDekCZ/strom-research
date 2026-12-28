@@ -25,7 +25,7 @@ import { commitSeal, createKey, SEAL_TRAILER, verifyCommitSeal } from "./seal.ts
 import { safeFolderName } from "./text.ts";
 import { Tree, VERSION } from "./tree.ts";
 import { verifyFull } from "./integrity.ts";
-import { readZip, unzipTo, ZipTooLarge, ZipWriter, ZIP_MAX_BYTES, ZIP_MAX_FILES } from "./zip.ts";
+import { BadZip, readZip, unzipTo, ZipTooLarge, ZipWriter, ZIP_MAX_BYTES, ZIP_MAX_FILES } from "./zip.ts";
 import { BATCH_ID, listBatches } from "./batches.ts";
 import type { Input, Media, Place, Source } from "./model.ts";
 import type { Env } from "./paths.ts";
@@ -329,14 +329,23 @@ export function findPack(src: string): { manifest: PackManifest; dir: string; zi
     if (!dir) throw new UsageError(`no ${PACK_MANIFEST} in ${src}: not a research packed by strom`, { hint: "the ZIP file that came", code: "pack.no-manifest", params: { manifest: PACK_MANIFEST, path: src } });
     return { manifest: read(fs.readFileSync(path.join(dir, PACK_MANIFEST), "utf8")), dir };
   }
-  const entries = readZip(src);
+  // cut short, empty, or of another program: what it is and what to ask for, as strom task accept says it
+  const bad = (detail: string) => new UsageError(`the file is damaged or not one strom made (${detail}) — nothing of it was taken`, { hint: "ask for the file again, sent as a file as it is", code: "pack.bad", params: { what: path.basename(src) }, details: { detail } });
+  const whole = <T>(read: () => T): T => {
+    try {
+      return read();
+    } catch (e) {
+      throw (e instanceof BadZip && !e.code) || e instanceof SyntaxError ? bad(e.message) : e;
+    }
+  };
+  const entries = whole(() => readZip(src));
   const m = entries.find((e) => e.name === PACK_MANIFEST || e.name.endsWith(`/${PACK_MANIFEST}`));
-  if (!m) throw new UsageError("this ZIP file holds no research packed by strom", { hint: "the sender makes one with strom pack" });
+  if (!m) throw bad("this ZIP file holds no research packed by strom");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "strom-unpack-"));
   try {
-    unzipTo(src, dir, entries);
+    whole(() => unzipTo(src, dir, entries));
     const root = path.join(dir, ...m.name.split("/").slice(0, -1));
-    return { manifest: read(fs.readFileSync(path.join(root, PACK_MANIFEST), "utf8")), zip: src, dir: root, tmp: dir };
+    return { manifest: whole(() => read(fs.readFileSync(path.join(root, PACK_MANIFEST), "utf8"))), zip: src, dir: root, tmp: dir };
   } catch (e) {
     fs.rmSync(dir, { recursive: true, force: true });
     throw e;

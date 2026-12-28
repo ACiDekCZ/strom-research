@@ -11,6 +11,7 @@ import { lines } from "../cli/format.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 import { readJsonIfExists } from "../core/json.ts";
 import type { AppClient, Conflict, House, Person, Place, Research, Source, Task, TreeConfig } from "../core/model.ts";
+import { ownWords } from "../core/theirs.ts";
 import { Tree } from "../core/tree.ts";
 import { isLinkWindow, LinkError, linkHandlerState, linkScheme, linkStateText, linkText, parseLink, registerLinks, titleLinkWindow, unregisterLinks, type Link, type TakenLink } from "../core/links.ts";
 import { noteHandoff } from "../core/handoffs.ts";
@@ -123,9 +124,11 @@ function bringForward(env: NodeJS.ProcessEnv | Record<string, string | undefined
 function runnerOf(ctx: Context): RunIn {
   return async (root) => {
     const { main } = await import("../cli/main.ts");
+    // asked by the Strom app itself: strom app never waits here to hear whether it connected
+    const env = { ...ctx.env, STROM_APP_WAIT_MS: "0" };
     return (argv, quiet, said) =>
       // a device's preview (spec 094 K3.15): nothing is run — a command of its own asks in the terminal itself
-      ctx.devicePreview ? Promise.reject(new DevicePreview({ kind: "computer", why: "question" })) : main(argv, said ? { ...ctx.io, stdout: said } : quiet ? { ...ctx.io, stdout: () => undefined } : ctx.io, ctx.env, root ?? ctx.cwd);
+      ctx.devicePreview ? Promise.reject(new DevicePreview({ kind: "computer", why: "question" })) : main(argv, said ? { ...ctx.io, stdout: said } : quiet ? { ...ctx.io, stdout: () => undefined } : ctx.io, argv[0] === "app" ? env : ctx.env, root ?? ctx.cwd);
   };
 }
 
@@ -157,10 +160,10 @@ function aboutDirection(lang: string, r: Research): string {
 function aboutConflict(root: string, ctx: Context, id: string): string | undefined {
   const tree = Tree.open(root, ctx.env);
   const c = tree.get<Conflict>(id);
-  return c && c.type === "conflict" && c.state === "open" ? ui(tree.lang, "ui.link.conflict.say", { id: c.id, title: c.title }) : undefined;
+  return c && c.type === "conflict" && c.state === "open" ? ui(tree.lang, "ui.link.conflict.say", { id: c.id, title: ownWords(tree, c.id, c.title) }) : undefined;
 }
 
-type TreeLink = Exclude<Link, { action: "menu" | "excerpt" | "media" | "new" | "book" }>;
+type TreeLink = Exclude<Link, { action: "menu" | "excerpt" | "media" | "new" | "book" | "handover" }> | Extract<Link, { action: "handover"; decide: "agent" }>;
 
 /**
  * What a link asks of an agent — a conversation, tasks written for it — refused where nobody researches (an archive, a
@@ -183,11 +186,14 @@ function refusedHere(ctx: Context, root: string, link: TreeLink): { key: UIKey; 
     link.action === "history" ||
     link.action === "places" ||
     link.action === "work" ||
+    link.action === "runs" ||
     // a research of a house taken over by the agent (spec 030): nobody researches in an archive
     link.action === "house" ||
     (link.action === "conflict" && link.do === "agent") ||
     // the agent deciding the hypotheses: nobody researches in an archive (back to the person: anywhere)
     (link.action === "hypotheses" && "decide" in link && link.decide === "agent") ||
+    // …and the results of tasks handed over
+    link.action === "handover" ||
     (link.action === "task" && link.do === "chat") ||
     (link.action === "fixes" && link.id !== undefined && !quietCheck(fixCheck(link.id) ?? { remedy: "read-again" }));
   if (!forAgent) return undefined;
@@ -323,6 +329,11 @@ async function inTerminal(ctx: Context, link: TreeLink, at?: string) {
       const { hypothesisDo } = await import("../cli/menu-links.ts");
       return end(await hypothesisDo(ctx, run, treeLang, root, link.id, link.do, link.variant));
     }
+    case "handover": {
+      // who decides the results of tasks handed over: the agent only on the person's yes here (back to the person: anywhere)
+      const { handoverDecideDo } = await import("../cli/menu-links.ts");
+      return end(await handoverDecideDo(ctx, run, treeLang, root, link.source));
+    }
     case "hypotheses": {
       // the agent's proposals of several taken: listed, then the person's yes here
       if (!("decide" in link)) {
@@ -358,6 +369,11 @@ async function inTerminal(ctx: Context, link: TreeLink, at?: string) {
       return end(await finishSession(ctx, run, treeLang, root, link.session));
     }
     case "archive": {
+      // the app's request the person answers in this window, and nowhere else
+      if (link.req) {
+        const { signAsked } = await import("../cli/menu-sign.ts");
+        return end(await signAsked(ctx, treeLang, root, link.host, link.req));
+      }
       // an archive's question, as What waits asks it — only for an archive a downloader here reaches (an archive of the
       // data from the app asks nothing of the kind); the answer is the person's, here
       const { archiveAsked } = await import("../cli/menu-links.ts");
@@ -382,6 +398,11 @@ async function inTerminal(ctx: Context, link: TreeLink, at?: string) {
       // the agent working on the queue alone: what starts shown here, started in this terminal only on the person's yes
       const { workRun } = await import("../cli/menu-links.ts");
       return end(await workRun(ctx, run, treeLang, root, link.do, link.n === undefined ? undefined : Number(link.n), link.task?.split(","), link.research ? { research: link.research } : undefined, { ...(link.agent ? { agent: link.agent } : {}), ...(link.model !== undefined ? { model: link.model } : {}), ...(link.effort !== undefined ? { effort: link.effort } : {}) }));
+    }
+    case "runs": {
+      // more runs of the agent at once: today's limit and the new one, set only on the person's yes here (B087)
+      const { runsLimit } = await import("../cli/menu-links.ts");
+      return end(await runsLimit(ctx, run, treeLang, Number(link.max)));
     }
     case "fixes": {
       // strom's fixes: shown here; set right or put back only on the person's word, asked by strom fixes itself
@@ -517,11 +538,10 @@ async function withoutTerminal(ctx: Context, link: TreeLink, root: string) {
     return { text: "", data: { done: startBridge(ctx, root), action: "live", do: "start", tree: root } };
   }
   if (link.action === "live") return { text: "", data: { done: (await run(["app", "--live"], true)) === 0, action: "live", tree: root } };
-  if (link.action !== "chat" && link.action !== "ask" && !(link.action === "conflict" && link.do === "agent")) return undefined;
+  // Strom's help (strom ask) always in a terminal: in the agent's desktop app strom cannot keep it from writing (spec 099)
+  if (link.action !== "chat" && !(link.action === "conflict" && link.do === "agent")) return undefined;
   const tree = Tree.open(root, ctx.env);
   if (whereToTalk(ctx.settings.agent(tree.config).value, ctx.settings.agentWhere(), ctx.env) !== "app") return undefined;
-  // Strom's help in the agent's desktop app: a question the link brings goes through the terminal (shown, asked first)
-  if (link.action === "ask") return link.q ? undefined : { text: "", data: { done: (await run(askArgs(link), true)) === 0, action: link.action, tree: root } };
   let first: string | undefined;
   if (link.action === "conflict") {
     first = aboutConflict(root, ctx, link.id);
@@ -539,9 +559,9 @@ async function withoutTerminal(ctx: Context, link: TreeLink, root: string) {
   return { text: "", data: { done: (await run(["chat", ...(first ? [`--say=${first}`] : [])], true)) === 0, action: link.action, tree: root } };
 }
 
-/** strom ask as a link of the app asks for it (spec 099): its fixed values checked already, the question after --. */
+/** strom ask as a link of the app asks for it (spec 099): in the terminal, its fixed values checked already, the question after --. */
 export function askArgs(link: Extract<Link, { action: "ask" }>): string[] {
-  return ["ask", ...(link.error ? ["--error", link.error] : []), ...(link.app ? ["--app", link.app] : []), ...(link.from ? ["--from", link.from] : []), ...(link.q ? ["--", link.q] : [])];
+  return ["ask", "--where", "terminal", ...(link.error ? ["--error", link.error] : []), ...(link.app ? ["--app", link.app] : []), ...(link.from ? ["--from", link.from] : []), ...(link.q ? ["--", link.q] : [])];
 }
 
 /** An excerpt in full: the first research here that has it. */
@@ -591,6 +611,19 @@ async function openLink(ctx: Context, link: TakenLink, handed: { on: boolean }):
     handed.on = opened !== false;
     if (opened === false) return say(ctx, "ui.link.noterminal.new", {}, { action: "new", trees });
     return { text: "", data: { done: true, action: "new", trees, ...fellBack(opened) } };
+  }
+  // a task somebody sent, where no research runs to send its file to (spec 201 U9): always in a terminal, which asks for it
+  if (link.action === "handover" && "do" in link) {
+    const where = ctx.settings.home()?.value ?? configDir(ctx.env);
+    fs.mkdirSync(where, { recursive: true });
+    if (ctx.io.tty) {
+      const { openTaskFile } = await import("../cli/menu-links.ts");
+      return { text: "", data: { done: await openTaskFile(ctx, runnerOf(ctx)), action: link.action, do: link.do } };
+    }
+    const opened = openInNewTerminal(["link", "open", linkText(link, linkScheme(ctx.env))], where, ctx.env, process.platform, windowOf(ctx));
+    handed.on = opened !== false;
+    if (opened === false) return say(ctx, "ui.link.noterminal.new", {}, { action: link.action });
+    return { text: "", data: { done: true, action: link.action, do: link.do, ...fellBack(opened) } };
   }
   if (link.action === "book") {
     // a book's folder of the shared inbox (spec 105): opened, made first when not there — no terminal, nothing
@@ -881,7 +914,7 @@ register(
       "  estimate, run one after another (the bridge never starts it).\n" +
       "strom-research://work?tree=<id>&do=loop|tasks[&n=5] — the agent working on the queue alone: n tasks settled (1–100,\n" +
       "  default 5; strom run --tasks n) or for as long as there is work (strom run --loop, only under a gate — none set: n\n" +
-      "  tasks or the gate offered instead); the first tasks, the session's time and the gate shown, started in the terminal\n" +
+      "  tasks or the gate offered instead; run.gate off, switched off by the person: started at once, any of these); the first tasks, the session's time and the gate shown, started in the terminal\n" +
       "  only on the person's yes (no by default; the bridge never starts it). Refused where nobody researches.\n" +
       "  &do=tasks&task=T0003,T0007 (not with n): these tasks alone, one session each in this order (strom run --task) —\n" +
       "  those no longer open or held by another left out, none left: nothing started.\n" +
@@ -889,6 +922,8 @@ register(
       "  window named after the line; its queue shown is the line's. Refused in one sentence: run.parallel reached, the line\n" +
       "  has a run already, a run of an older strom at work, the agent not here. Without agent: the agent of the line's last\n" +
       "  run, else the research's.\n" +
+      "strom-research://runs?tree=<id>&max=3 — up to so many runs of the agent at once (run.parallel, 1–10): today's limit and\n" +
+      "  the new one, raised only on the person's yes in the terminal, asked always; never from a device of the home network.\n" +
       "strom-research://fixes?tree=<id>[&id=street-places][&do=undo] — strom's fixes of the research (strom fixes), one of them\n" +
       "  shown, or what it set right to be put back: set right or put back only on the person's word in the terminal.\n" +
       "strom-research://back?tree=<id>[&change=<hash>] — the research back in time (strom history back): the change named by\n" +
@@ -899,6 +934,10 @@ register(
       "tree to its bridge (?adopt=, GET/POST /adopt), taken in as leads, sent back to the app. name= (one line, at most 120\n" +
       "characters) is only the name suggested in the terminal, the person keeps it or writes another. Family trees here already:\n" +
       "opening one of them in the app (strom app) is offered first; with no terminal the result lists them (trees).\n" +
+      "strom-research://handover?do=open — a task somebody sent (strom task hand), where no research runs to take its file: the\n" +
+      "  terminal asks for the file and goes on as strom unpack. Of no research; the link never names a file.\n" +
+      "strom-research://handover?tree=<id>&decide=agent&source=own|other — the agent decides the results of tasks handed over (from the\n" +
+      "  user's own computer, or from somebody else) in this research on this computer: only on the person's yes in the terminal.\n" +
       "What writes tasks or starts the agent is said and asked in the terminal first; with run.confirm no (the person's,\n" +
       "this computer's) what only starts the agent on the subscription or AI credit starts at once, one line says so — a\n" +
       "price in money (save the history of a house asked for, its estimate one line), a consent, a deletion, a request sent, the gate\n" +

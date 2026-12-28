@@ -25,6 +25,7 @@ import { readers, readersLang, refuseReadersInArchive } from "./readers.ts";
 import { ui } from "../cli/ui.ts";
 import { verifyFast } from "../core/integrity.ts";
 import { pool } from "./read.ts";
+import { theirsView } from "../core/theirs.ts";
 import type { Tree } from "../core/tree.ts";
 import { addReaders } from "../core/session.ts";
 
@@ -114,7 +115,9 @@ register({
 
     // 1. Find: each image whole, with a grid, and what the entry says.
     const byId = new Map(todo.map((s) => [s.id, s]));
-    const found = await pool(groups, parallel, async (group, k) => {
+    const read = theirsView(tree);
+    const found = await pool(groups, parallel, async (ids, k) => {
+      const group = ids.map((s) => read.get<Source>(s.id) ?? s);
       const jobs: ClipJob[] = group.map((s) => ({
         source: s.id,
         title: s.title,
@@ -141,7 +144,7 @@ register({
     const check = async (list: typeof hits, round: number): Promise<Checked[]> => {
       const checks: CheckJob[] = list.map((l) => {
         const m = all.get(l.media)!;
-        const s = byId.get(l.source)!;
+        const s = read.get<Source>(l.source)!;
         return {
           source: l.source,
           media: l.media,

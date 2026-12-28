@@ -145,6 +145,11 @@ rozstrzyga sam, gdy tylko cytowany akt wskazuje na jedną wersję; jego rozstrzy
 je w każdej chwili zmienić. **Rozstrzyga człowiek**: agent tylko proponuje, a rozstrzygnięcie czeka w **Co czeka**.
 Powrót do rozstrzygania przez człowieka: `strom config set hypotheses.decide person`.
 
+W badaniu nowszym niż 1.46.0 ten sam wybór obowiązuje też dla zadań do ponownej oceny
+([R2.2.5](R2-lines-and-queue.md#R2.2.5)) i nazywa się **Kto rozstrzyga hipotezy i zadania do ponownej oceny**, tak samo
+w aplikacji nowszej niż 3.41.0. Wybór zapisany wcześniej dla hipotez obowiązuje też dla zadań. Przełączenie nie zmienia
+niczego już rozstrzygniętego, a propozycje, które już czekają, rozstrzyga człowiek.
+
 - **Pilnuje kod:**
   - bez zapisanego wyboru rozstrzyga AI: w nowym badaniu, w badaniu założonym wcześniej (do wersji 1.28.0 tego wyboru
     nie było), przy ustawieniach bez terminala i gdy ustawienia uruchomi agent. Zapisany wybór (**Rozstrzyga
@@ -153,16 +158,20 @@ Powrót do rozstrzygania przez człowieka: `strom config set hypotheses.decide p
     rozstrzyga AI – badanie toczy się dalej, a hipotezy nie czekają; każde jej rozstrzygnięcie jest oznaczone i można
     je zmienić.” Enter przyjmuje je bez dalszego potwierdzenia. Wybrane **Rozstrzyga człowiek** zapisuje się, a
     kolejne `strom setup` proponuje je jako obecny wybór;
-  - gdzie zapisane jest **Rozstrzyga człowiek**, **Rozstrzyga AI** włącza ponownie tylko człowiek w terminalu: pytanie
-    wyjaśnia, co to znaczy, i wymaga drugiego tak. To samo dotyczy usunięcia zapisanego wyboru (`strom config unset
-    hypotheses.decide`), bo bez niego rozstrzyga AI. Agentowi strom odmawia obu. Powrót do **Rozstrzyga człowiek**
-    jest możliwy w każdej chwili, bez potwierdzenia;
+  - gdzie zapisane jest **Rozstrzyga człowiek**, **Rozstrzyga AI** włącza ponownie tylko człowiek: w terminalu, gdzie
+    pytanie wyjaśnia, co to znaczy, i wymaga drugiego tak, albo w aplikacji na komputerze z badaniem po potwierdzeniu
+    pytania **Czy AI ma rozstrzygać hipotezy i zadania do ponownej oceny?** (**Włącz**; aplikacja nowsza niż 3.41.0,
+    badanie nowsze niż 1.46.0). Zapisany wybór można usunąć (`strom config unset hypotheses.decide`) tylko w
+    terminalu, też z drugim tak, bo bez niego rozstrzyga AI. Agentowi strom odmawia obu; z telefonu ani innego
+    urządzenia tego wyboru zmienić nie można. Powrót do **Rozstrzyga człowiek** jest możliwy w każdej chwili, bez
+    potwierdzenia;
   - przy zapisanym **Rozstrzyga człowiek** i 10 lub więcej otwartych hipotezach drzewa aplikacja w **Co wie badanie**,
     sekcja **Hipotezy**, jednym zdaniem proponuje przełączenie: „N otwartych hipotez czeka na rozstrzygnięcie
     człowieka; przy „Rozstrzyga AI” agent rozstrzyga je sam, każdą z uzasadnieniem.” **Przełącz na „Rozstrzyga AI”**
-    otwiera badanie w terminalu, gdzie wybór potwierdza się drugim tak; w aplikacji AI się nie włącza. **Ukryj**
-    ukrywa propozycję dla tego badania na stałe (w tej przeglądarce). Propozycja jest tylko przy badaniu na tym
-    komputerze, które zna ten wybór i oferuje link do badania ([S3.5](S3-what-the-research-knows.md#S3.5));
+    pokazuje to samo pytanie i po potwierdzeniu włącza wybór wprost w aplikacji; ze starszym badaniem otwiera badanie
+    w terminalu, gdzie wybór potwierdza się drugim tak. **Ukryj** ukrywa propozycję dla tego badania na stałe (w tej
+    przeglądarce). Propozycja jest tylko przy badaniu na tym komputerze, które zna ten wybór i oferuje link do badania
+    ([S3.5](S3-what-the-research-knows.md#S3.5));
   - wybór obowiązuje dla badań na tym komputerze. Badanie może mieć własny (`--for-tree`); wybór z aplikacji zapisuje
     się tylko temu badaniu;
   - agent rozstrzyga tylko wersję, którą wspiera cytowane źródło badania (S…). Bez niego strom odrzuca i oferuje
@@ -183,15 +192,17 @@ Powrót do rozstrzygania przez człowieka: `strom config set hypotheses.decide p
 - **Obsługa:** terminal: ustawienia początkowe `strom setup`, krok **Kto rozstrzyga hipotezy – niepewne powiązania
   osób?** (tylko gdy ustawienia robi człowiek w terminalu; bez terminalu pytania nie ma i obowiązuje zapisany wybór,
   bez niego **Rozstrzyga AI**; zalecenie jest tylko tutaj, menu Ustawienia proponuje obecny wybór); menu
-  **Ustawienia** → **Język, agent, model, co agent może sam, opowieści… (kreator ustawień)** →
-  **Kto rozstrzyga hipotezy: …**; `strom config set hypotheses.decide person|agent [--for-tree]`, obowiązującą
-  wartość pokazuje `strom config where`. Powrót do rozstrzygania przez człowieka: `strom config set hypotheses.decide
-  person`. Aplikacja: **Badanie** → **Więcej** → **Badanie dla tego drzewa…** → **Kto
-  rozstrzyga hipotezy**: **Rozstrzyga człowiek** zapisuje się do badania od razu, **Rozstrzyga AI** potwierdza badanie
-  w terminalu (**Potwierdź w badaniu**). Wiersz pojawia się tylko z badaniem, które zna ten wybór. Propozycja w **Co wie badanie** →
-  **Hipotezy**: **Przełącz na „Rozstrzyga AI”**, **Ukryj**.
+  **Ustawienia** → **Język, agent, model, co agent może sam, opowieści… (kreator ustawień)** → **Kto rozstrzyga
+  hipotezy: …**; `strom config set hypotheses.decide person|agent [--for-tree]`, obowiązującą wartość pokazuje `strom
+  config where`. Powrót do rozstrzygania przez człowieka: `strom config set hypotheses.decide person`. Aplikacja:
+  **Badanie** → **Więcej** → **Badanie dla tego drzewa…** → **Kto rozstrzyga hipotezy**: **Rozstrzyga człowiek**
+  zapisuje się do badania od razu, **Rozstrzyga AI** po potwierdzeniu w aplikacji (**Włącz**), ze starszym badaniem w
+  jego terminalu (**Potwierdź w badaniu**). Wiersz pojawia się tylko z badaniem, które zna ten wybór. Propozycja w
+  **Co wie badanie** → **Hipotezy**: **Przełącz na „Rozstrzyga AI”**, **Ukryj**.
 - **Obowiązuje od:** badanie 1.29.0, aplikacja 3.25.0
 
+<!-- zdroj (zapnutí v aplikaci): research:42170e9a src/core/live.ts POST /hypotheses, /handover/decide {confirmed} (decide.app), src/commands/setup.ts decidedInApp, src/core/device-allow.ts · app:7bfc10d2 src/ui/handover-decide-setting-ui.ts agentDecidesHere, confirmAgentDecides, person-research-ui.ts switchHypothesesOfferHere · dirigent:spec/201 K3.12 -->
+<!-- zdroj (úkoly k přehodnocení): research:6a3a7d2f assets/lang/cs.json ui.setup.hypotheses, ui.settings.hypotheses, ui.link.hypotheses.agent.done · app:b2a8e554 strings.ts hypoDecideTasksTitle, hypoDecideTasksDesc, hypoDecideTasksNotRetro -->
 <!-- zdroj: research:src/core/config.ts:301 hypotheses.decide (choices person|agent, tree: true), hypothesesDecide · src/commands/setup.ts:1203 requireHuman (ui.consent.hypotheses.agent), :1686 help config set · src/cli/wizard.ts 5c (ctx.interactive && !isAgent) · src/cli/menu-settings.ts:87 hypothesesStep · src/commands/analysis.ts agentMayDecide (hypothesis.user, hypothesis.evidence, hypothesis.branch), citedInSupport · src/core/kin.ts BIG_BRANCH=10, branchJoined · src/core/model.ts:730 decidedByAgent, decidedAt · src/core/changelog.ts:360 · src/core/live.ts:2039 /status.hypotheses, :4647 POST /hypotheses (person hned, agent 403 hypotheses.link) · src/core/links.ts:112 · assets/lang/cs.json ui.setup.hypotheses, ui.hypotheses.decide.*, ui.settings.hypotheses, ui.consent.hypotheses.agent, ui.wait.hypothesis.byAgent, log.hypothesis.decide.agent, log.hypothesis.abandon.agent · CHANGELOG.cs.md 1.29.0 · app:src/strings.ts research.hypoDecideTitle/Person/Agent, hypoDecideConfirm(Link), hypoByAgent, hypoReason, research.treeSettings · src/ui/research-tree-settings-ui.ts · CHANGELOG.cs.md 3.25.0 · spec 060 K1.1–K1.5, K2.1 · výchozí AI (výzkum 1.29.0): research:src/core/config.ts hypothesesDecide (=== person ? person : agent), getDefault hypotheses.decide agent · src/commands/setup.ts syncDecisions/layerChange (agent nebo unset tam, kde je person → requireHuman) · src/cli/wizard.ts 5c (was = stored === person ? 0 : 1; druhé ano jen při uloženém person; person uloženo; ui.setup.model.recommended, ui.setup.hypotheses.recommended) · src/cli/menu-settings.ts hypothesesStep (bez doporučení) · CHANGELOG.cs.md 1.29.0 „Kde nic zvoleno není, rozhoduje AI“ · spec 060 K1.9 · nabídka: app:src/ui/person-research-ui.ts HYPOTHESES_OFFER_MIN = 10, researchHypothesesOffer (HYPOTHESES_DECIDE_FEATURE, hypothesesDecide === person, isOpenHypothesis celého stromu, activeResearchLink hypotheses decide=agent), hideHypothesesOffer (localStorage na výzkum) · strings.ts research.hypoOfferAgent, hypoOfferSwitch, hypoOfferHide · spec 060 K1.6–K1.8 -->
 
 <a id="R10.3.3"></a>

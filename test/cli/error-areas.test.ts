@@ -61,8 +61,13 @@ test("a broken research still gives its report: what cannot be read is said as t
   assert.equal(got.areas.research.partial.git.repository, false, "no git: said, not failed");
   assert.ok(got.areas.research.partial.fingerprint.counts.person >= 1, "what could be read stays");
   for (const name of ["system", "config", "connectors", "commands"]) assert.ok(got.areas[name] && !got.areas[name].error, name);
-  // strom doctor cannot open it either: its error said, the report made all the same
-  assert.match(got.areas.doctor.error, /strom\.json/);
+  // a check of strom doctor cannot read it either: said as that check's, the others go on (K081), the report made all the same
+  assert.equal(got.areas.doctor.error, undefined);
+  const crashed = got.areas.doctor.checks.filter((c: { code?: string }) => c.code === "check.crashed");
+  assert.ok(crashed.length >= 1);
+  assert.match(crashed[0].detail, /strom\.json/);
+  assert.ok(!JSON.stringify(got.areas.doctor).includes("Lhoták"), "the research's name masked there too");
+  assert.ok(got.areas.doctor.checks.some((c: { name: string; status: string }) => c.name === "program" && c.status === "ok"));
   // in the person's language: the area and why
   const said = await w.run(["error", "--yes"]);
   assert.match(said.out, /✗ výzkum v číslech: .*nešlo přečíst/);

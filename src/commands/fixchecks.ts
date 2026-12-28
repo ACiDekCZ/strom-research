@@ -27,6 +27,7 @@ import { runGit } from "../core/git.ts";
 import { READER_MS_MAX, readExpectDefault } from "../core/live-read.ts";
 import { foldText } from "../core/text.ts";
 import { loadReadings, type Block, type Reading } from "./readings.ts";
+import { covered, cropRegion, headImages } from "../core/readings.ts";
 import { isArchive } from "../core/mode.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 import type { Context } from "../cli/context.ts";
@@ -49,6 +50,7 @@ import { ORIGINS_SINCE, originFixes, originsDone, type OriginMark } from "../cor
 import { VERIFY_SINCE, verifyDone, verifyFixes, verifyQueued, type VerifyItem } from "../core/verify.ts";
 import { NAME_STATUS_SINCE, nameStatusDone, nameStatusFixes, type NameStatusFix } from "../core/namestatusfix.ts";
 import { CONTACT_RESIDENCES_SINCE, contactResidenceFixes, contactResidencesDone, type ContactFix, type ContactLeft } from "../core/contactfix.ts";
+import { APP_EDITS_SINCE, appEditFixes, appEditRecords, appEditsDone, type AppEditFix } from "../core/appeditfix.ts";
 import { HOUSE_PEOPLE_SINCE, housePeopleDone, housePeopleFixes, type HousePeopleFix } from "../core/housepeople.ts";
 import { HOUSE_NUMBERS_SINCE, houseNumberFixes, houseNumbersDone, type HouseNumberFix, type HouseNumberLeft } from "../core/housenumberfix.ts";
 import { BOOK_COUNTS_SINCE, bookCountFixes, bookCountsDone, type BookCountFix } from "../core/bookcountfix.ts";
@@ -56,6 +58,8 @@ import { FACT_NUMBERS_SINCE, factNumberFixes, type FactNumberFix, type FactNumbe
 import { IMAGE_PAGES_SINCE, imagePageFixes, imagePagesDone, type ImagePageFix, type ImagePageLeft } from "../core/imagepagefix.ts";
 import { AGAIN_WAITS_SINCE, againWaitFixes, againWaitsDone, type AgainWaitFix } from "../core/againwaitfix.ts";
 import { CHILD_OCCUPATIONS_SINCE, childOccupationFixes, childOccupationsDone, type ChildOccupationFix, type ChildOccupationLeft } from "../core/childoccupationfix.ts";
+import { idOrder } from "../core/idorder.ts";
+import { ofFolder } from "../core/remembered.ts";
 
 /** One earlier reading of one place, to be read again. */
 export interface FixItem {
@@ -108,7 +112,7 @@ export interface FixFindings {
   readings: number;
   /** A check that rewrites (participant-names, app-shapes, street-places, edit-decisions, woken-waits): what it would set
    * right, and how many it found it cannot. */
-  rewrites?: NameRewrite[] | ShapeFix[] | StreetFix[] | EditDecisionFix[] | WokenWaitFix[] | ReaderFix[] | ProvenFix[] | OriginMark[] | VerifyItem[] | NameStatusFix[] | ContactFix[] | HouseNumberFix[] | BookCountFix[] | AgainWaitFix[] | ChildOccupationFix[] | ImagePageFix[] | HousePeopleFix[] | FactNumberFix[];
+  rewrites?: AppEditFix[] | NameRewrite[] | ShapeFix[] | StreetFix[] | EditDecisionFix[] | WokenWaitFix[] | ReaderFix[] | ProvenFix[] | OriginMark[] | VerifyItem[] | NameStatusFix[] | ContactFix[] | HouseNumberFix[] | BookCountFix[] | AgainWaitFix[] | ChildOccupationFix[] | ImagePageFix[] | HousePeopleFix[] | FactNumberFix[];
   unsplit?: number;
   /** What it found and leaves as it is, each with why (street-places: a fact whose house says another thing; edit-decisions:
    * the user's value taken, decided again on a new source; woken-waits: taken up since). */
@@ -125,7 +129,7 @@ export interface FixFindings {
    * What a check applied by itself once found and set right, not undone (verify-originals: the facts it queued, in how
    * many tasks, of how many people): said by strom fixes show once nothing waits. Never counted in what waits.
    */
-  done?: { count: number; records: number; people: number; at?: string; items: VerifyItem[] | OriginMark[]; unit?: "marks" };
+  done?: { count: number; records: number; people: number; at?: string; items: VerifyItem[] | OriginMark[] | AppEditFix[]; unit?: "marks" | "conflicts" };
 }
 
 /** What a check looks with: the shared folder (the images' orientation), the agent and model a reader reads with now. */
@@ -226,29 +230,7 @@ interface ViewRec {
 
 const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 
-/** Of a region (fractions), the share another covers. */
-function covered(r: Region, by: Region): number {
-  const w = Math.min(r.x + r.w, by.x + by.w) - Math.max(r.x, by.x);
-  const h = Math.min(r.y + r.h, by.y + by.h) - Math.max(r.y, by.y);
-  return w > 0 && h > 0 && r.w > 0 && r.h > 0 ? (w * h) / (r.w * r.h) : 0;
-}
-
-/** "0.05,0.4,0.45,0.18" → a region (fractions); anything else undefined. */
-export function cropRegion(v: string | undefined): Region | undefined {
-  const n = (v ?? "").split(",").map((x) => Number(x.trim()));
-  if (n.length !== 4 || n.some((x) => !Number.isFinite(x) || x < 0 || x > 1) || !(n[2]! > 0 && n[3]! > 0)) return undefined;
-  return { x: n[0]!, y: n[1]!, w: n[2]!, h: n[3]! };
-}
-
 const cropText = (r: Region) => [r.x, r.y, r.w, r.h].map((v) => Number(v.toFixed(4))).join(",");
-
-/** The head lines of a report strom wrote of each image read (readHead in read.ts). */
-export function headImages(head: string): { id: string; ref?: string; crop?: string; from?: string }[] {
-  const out: { id: string; ref?: string; crop?: string; from?: string }[] = [];
-  for (const m of head.matchAll(/^Image: (M\d+)(?: \(([Bb]\d+:\d+)\))?(?: · crop ([\d.,]+))?(?: · from (M\d+))?/gmu))
-    out.push({ id: m[1]!, ...(m[2] ? { ref: m[2] } : {}), ...(m[3] ? { crop: m[3] } : {}), ...(m[4] ? { from: m[4] } : {}) });
-  return out;
-}
 
 /** The uncertain and illegible places of a reader's block. */
 export function unclearOf(b: Pick<Finding, "entries" | "illegible" | "text">): number {
@@ -492,7 +474,7 @@ function sourcesOf(sources: Source[], byId: Map<string, Media>, whole: Media, pl
     const on = inWhole(c);
     return !!on && (covered(on, at()) > 0 || covered(at(), on) > 0);
   }));
-  return (over.length ? over : sources.filter((s) => (s.media ?? []).includes(whole.id))).map((s) => s.id).sort();
+  return (over.length ? over : sources.filter((s) => (s.media ?? []).includes(whole.id))).map((s) => s.id).sort(idOrder);
 }
 
 
@@ -811,7 +793,7 @@ function newModelDetect(tree: Tree, env: FixEnv): FixFindings {
     if (byFix.has(d.id)) continue;
     if (key !== UNKNOWN_KEY) known.add(key);
     const { unclear, facts: atStake } = docText(r);
-    const src = sources.filter((s) => s.reading === d.id).map((s) => s.id).sort();
+    const src = sources.filter((s) => s.reading === d.id).map((s) => s.id).sort(idOrder);
     const reasons: Reason[] = [
       ...(unclear ? ["unclear" as const] : []),
       ...(r.readers?.agree === "differ" ? ["differ" as const] : []),
@@ -1273,7 +1255,29 @@ export const FACT_NUMBERS: FixCheck = {
 };
 
 /** Every check strom knows, the oldest fix first. */
-export const FIX_CHECKS: readonly FixCheck[] = [BLIND_REDUCED, NEW_MODEL, PARTICIPANT_NAMES, APP_SHAPES, STREET_PLACES, EDIT_DECISIONS, WOKEN_WAITS, READERS, PROVEN_ORIGINALS, ORIGINS, VERIFY_ORIGINALS, NAME_STATUS, CONTACT_RESIDENCES, HOUSE_NUMBERS, BOOK_COUNTS, AGAIN_WAITS, CHILD_OCCUPATIONS, IMAGE_PAGES, HOUSE_PEOPLE, FACT_NUMBERS];
+/**
+ * Until 1.47.0 a value the person changed in the Strom app where a record gave the old one, and a child's parents, always
+ * waited as a question (B091). Since then what they saw and changed holds at once; the questions from before that would
+ * not be asked now, for certain, are closed for them by rules (core/appeditfix.ts). Applied by itself once, at the first
+ * start of this strom, the research backed up first.
+ */
+export const APP_EDITS: FixCheck = {
+  id: "app-edits",
+  since: APP_EDITS_SINCE,
+  paid: false,
+  remedy: "rewrite",
+  unit: "conflict",
+  detect: (tree) => {
+    const f = appEditFixes(tree);
+    // closed by itself: how many, and which
+    const closed = f.fixes.length ? [] : appEditsDone(tree);
+    const done = closed.length ? { count: closed.length, records: appEditRecords(tree), people: new Set(closed.flatMap((x) => x.subject.filter((s) => s.startsWith("P")))).size, items: closed, unit: "conflicts" as const } : undefined;
+    return { items: [], exact: 0, estimated: 0, unjudged: 0, readings: 0, rewrites: f.fixes, unsplit: 0, left: f.left, ...(done ? { done } : {}) };
+  },
+  applied: (tree) => appEditsDone(tree).length,
+};
+
+export const FIX_CHECKS: readonly FixCheck[] = [BLIND_REDUCED, NEW_MODEL, PARTICIPANT_NAMES, APP_SHAPES, STREET_PLACES, EDIT_DECISIONS, WOKEN_WAITS, READERS, PROVEN_ORIGINALS, ORIGINS, VERIFY_ORIGINALS, NAME_STATUS, CONTACT_RESIDENCES, HOUSE_NUMBERS, BOOK_COUNTS, AGAIN_WAITS, CHILD_OCCUPATIONS, IMAGE_PAGES, HOUSE_PEOPLE, FACT_NUMBERS, APP_EDITS];
 
 
 /**
@@ -1655,7 +1659,7 @@ export function pendingFixes(tree: Tree, env: FixEnv, o: { kept?: boolean; keep?
 }
 
 /** The trees whose checks this process started looking through in the background: once each. */
-const refreshing = new Set<string>();
+const refreshing = ofFolder(new Set<string>());
 
 /**
  * The checks looked through by a strom of its own (`strom fixes`, which keeps what waits), so that nothing waits for
@@ -1763,7 +1767,7 @@ export function fixTargets(f: FixFindings): AppFixTargets | undefined {
   const kinds: [keyof AppFixTargets, string][] = [["persons", "P"], ["families", "F"], ["places", "L"], ["sources", "S"], ["media", "M"]];
   const out: AppFixTargets = {};
   for (const [kind, prefix] of kinds) {
-    const of = [...ids].filter((id) => new RegExp(`^${prefix}\\d+$`, "u").test(id)).sort();
+    const of = [...ids].filter((id) => new RegExp(`^${prefix}\\d+$`, "u").test(id)).sort(idOrder);
     if (of.length) out[kind] = of.slice(0, APP_FIX_TARGETS);
   }
   return Object.keys(out).length ? out : undefined;

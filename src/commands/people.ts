@@ -41,12 +41,14 @@ import { CHILD_YEARS, childOccupation, factDate } from "../core/childoccupation.
 import { editNote, notesOf, restoreName, restoreNote, retractName, retractNote } from "../core/retractions.ts";
 import { DEATH_AFTER_YEARS, unprovenPeople, type UnprovenKind } from "../core/review.ts";
 import { foldText } from "../core/text.ts";
+import { bySomebody } from "../core/theirs.ts";
 import type { Tree } from "../core/tree.ts";
 import { isAgent } from "../core/which.ts";
 import { UI, ui, type UIKey } from "../cli/ui.ts";
 import { eventName, humanDate, humanDay, humanPlace, statusName } from "../cli/human.ts";
 import { removedBySync } from "../core/sync.ts";
-import { changedPerson, checkCited, FACT_PARTS, factChanges, nameRef, ownerOf, personChangedFact, primaryVerdict, proposeFact, proposedLine, proposeName, proposePrimary, proposeRetract, proposeSex, researchChangedFact, revertImported, sexRef, verdictOf } from "../core/origin.ts";
+import { changedPerson, checkCited, FACT_PARTS, factChanges, nameRef, onlyFills, ownerOf, personChangedFact, primaryVerdict, proposeFact, proposedLine, proposeName, proposePrimary, proposeRetract, proposeSex, researchChangedFact, revertImported, sexRef, verdictOf } from "../core/origin.ts";
+import { idOrder } from "../core/idorder.ts";
 
 function list(v: unknown): string[] {
   if (v === undefined) return [];
@@ -344,7 +346,7 @@ register(
     path: ["person", "list"],
     summary: "List people (filter by name, research, generation)",
     group: "people",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "filter", description: "part of a name (diacritics optional)" }],
     options: [
       { name: "research", type: "string", value: "<G…>", description: "only people in scope of this research, with generations" },
@@ -369,7 +371,7 @@ register(
         gens = ancestorGenerations(tree, r.focus);
         people = people.filter((p) => gens!.has(p.id));
         if (opts.generation) people = people.filter((p) => gens!.get(p.id) === Number(opts.generation));
-        people.sort((a, b) => gens!.get(a.id)! - gens!.get(b.id)! || a.id.localeCompare(b.id));
+        people.sort((a, b) => gens!.get(a.id)! - gens!.get(b.id)! || idOrder(a.id, b.id));
       }
       if (opts.unproven) return unprovenList(ctx, tree, people, gens);
       const page = paginate(people, ctx.limit, ctx.page);
@@ -403,7 +405,7 @@ register(
     path: ["person", "show"],
     summary: "Everything about one person: facts, family, notes",
     group: "people",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "person", description: "ID (P0001) or name", required: true }],
     options: [{ name: "history", type: "boolean", description: "also the names and notes taken back and the texts notes had before they were corrected: when, by whom, why" }],
     examples: ["strom person show P0001", 'strom person show "Antonín Brdíšek"', "strom person show P0001 --history"],
@@ -769,7 +771,7 @@ register(
     path: ["family", "show"],
     summary: "One family: partners, facts with their IDs, children",
     group: "people",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "family", description: "family ID (F0001)", required: true }],
     run(ctx, { args }) {
       const tree = ctx.tree();
@@ -982,7 +984,7 @@ register(
     path: ["note", "list"],
     summary: "The notes of a record or a fact, numbered (the number strom note edit and retract take)",
     group: "people",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "id", description: "record ID (P0001, F0001, T0001, S0001 …), a fact (E0001) or person name", required: true }],
     options: [{ name: "history", type: "boolean", description: "also the notes taken back (numbered for strom note restore) and the texts notes had before they were corrected" }],
     examples: ["strom note list P0001", "strom note list T0004 --history"],
@@ -990,13 +992,14 @@ register(
       const tree = ctx.tree();
       const id = noteHolderId(tree, args[0]!);
       const { notes, retracted } = notesOf(tree, id);
+      const lang = isAgent(ctx.env) ? "en" : ctx.uiLang();
       const was = (n: Note) => (opts.history ? (n.edits ?? []).map((e) => `     before ${e.at.slice(0, 10)} (${e.by}): ${e.reason} — ${truncate(e.text, 160)}`) : []);
       const out: (string | undefined)[] = [
         notes.length ? `${id} notes` : `${id} has no notes`,
-        ...notes.flatMap((n, i) => [`  ${i + 1}  ${[n.at.slice(0, 10), n.by].filter(Boolean).join(" ")}  ${noteWhole(n)}`, ...was(n)]),
+        ...notes.flatMap((n, i) => [`  ${i + 1}  ${[n.at.slice(0, 10), n.by && bySomebody(tree, n.by, lang)].filter(Boolean).join(" ")}  ${noteWhole(n)}`, ...was(n)]),
       ];
       if (opts.history && retracted.length)
-        out.push("retracted", ...retracted.flatMap((n, i) => [`  ${i + 1}  ${n.at.slice(0, 10)} ${n.by}  ${noteWhole(n)}`, `     retracted ${n.retracted.at.slice(0, 10)} (${n.retracted.by}): ${n.retracted.reason}`, ...was(n)]));
+        out.push("retracted", ...retracted.flatMap((n, i) => [`  ${i + 1}  ${n.at.slice(0, 10)} ${bySomebody(tree, n.by, lang)}  ${noteWhole(n)}`, `     retracted ${n.retracted.at.slice(0, 10)} (${n.retracted.by}): ${n.retracted.reason}`, ...was(n)]));
       else if (retracted.length) out.push(`retracted: ${retracted.length} — strom note list ${id} --history`);
       return {
         text: lines(...out),
@@ -1211,6 +1214,8 @@ register(
           : before.confirmed
             ? ({ kind: "propose", as: "user", why: "user" } as const)
             : verdictOf(tree, before.origin, changed, before.citations, { cite, decidePerson: ctx.settings.hypothesesDecide(tree.config) === "person" });
+        // more of the user's fact on a record, nothing of theirs changed: no question (B091)
+        if (v.kind === "propose" && v.as === "user" && cite && onlyFills(tree, owner, before, parts, [cite])) return editEvent(tree, id, { ...parts, ...rest, mark: (b, n) => researchChangedFact(tree, b, n, cite) }, reason);
         if (v.kind !== "propose") return editEvent(tree, id, { ...parts, ...rest, mark: (b, n) => researchChangedFact(tree, b, n, cite) }, reason);
         // not the agent's to change: proposed, the rest of the edit (an age, a witness, a note) written as ever
         const x = proposeFact(tree, id, parts, v.as, { cite, reason });

@@ -8,9 +8,12 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { World, hasGit, readJsonFile } from "../helpers.ts";
+import { World, codexChromePlugin, hasGit, readJsonFile } from "../helpers.ts";
+import { planScript, removePlan, savePlan, type BrowserPlan } from "../../src/core/browser.ts";
 import { testHooks } from "../../src/core/net.ts";
+import { scriptPrint, withoutGiven } from "../../src/core/signedsave.ts";
 import { grantWay } from "../../src/core/terms.ts";
 import { CODEX_BROWSER_TOOL, CODEX_CUA_TOOL, CODEX_HOOK_MATCHER, CODEX_HOOKS, UNWATCHED, browserWork, codeUrls, codexEvent, codexHookHash, codexHookState, codexHooks, computerUseOnly } from "../../src/core/codexhook.ts";
 
@@ -164,6 +167,7 @@ test("whether Codex runs strom's hook: read from its config.toml — the folder 
 test("Codex's browser: an archive's address without the person's permission refused with Claude's advice; with it at a person's pace; a closed archive and the bridge refused", opts, async () => {
   const w = new World();
   await w.withTree();
+  w.asks();
   terms(w, [
     { host: "browser.example.org", level: "restricted", browserOnly: true, quoteFrom: "robots", terms: "https://browser.example.org/robots.txt", quote: "User-agent: * / Disallow: /" },
     { host: "closed.example.org", level: "forbidden", name: "Zavřený archiv", terms: "https://closed.example.org/terms" },
@@ -194,6 +198,76 @@ test("Codex's browser: an archive's address without the person's permission refu
   assert.equal(bridge.decision, "deny");
   assert.match(bridge.reason, /bridge/i);
   w.cleanup();
+});
+
+test("Codex's browser: strom's own script, exactly as strom gave it, is no page more though it holds several addresses; one changed, or anyone's of two addresses, refused; the pace kept", opts, async () => {
+  const w = new World();
+  await w.withTree();
+  terms(w, [{ host: "browser.example.org", level: "restricted", browserOnly: true, quoteFrom: "robots", terms: "https://browser.example.org/robots.txt", quote: "User-agent: * / Disallow: /view/" }]);
+  assert.ok(grantWay(w.env, ["browser.example.org"], "browser", { by: "terminal" }));
+  // Codex's own browser, its hooks confirmed: strom gives it the script itself
+  const codexHome = path.join(w.dir, "codex-home");
+  fs.mkdirSync(codexHome, { recursive: true });
+  const key = `${path.join(w.cwd, CODEX_HOOKS)}:pre_tool_use:0:0`;
+  fs.writeFileSync(path.join(codexHome, "config.toml"), `[projects.${JSON.stringify(w.cwd)}]\ntrust_level = "trusted"\n\n[hooks.state.${JSON.stringify(key)}]\ntrusted_hash = "${codexHookHash(w.cwd)}"\n${codexChromePlugin(codexHome)}`);
+  const env = { STROM_TEST_HUMAN_PACE_MS: "7000", CODEX_HOME: codexHome, CODEX_THREAD_ID: "codex-1", STROM_AGENT: "codex", CLAUDECODE: "", CLAUDE_CODE_SESSION_ID: "" };
+  const at = (n: number) => `https://browser.example.org/kniha/1?snimek=${n}`;
+  await w.ok(["recordset", "add", "Lhota N 1784–1820", "--kinds", "baptism", "--url", "https://browser.example.org/kniha/1"]);
+  await w.ok(["task", "add", "Křest Jana", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]);
+  await w.ok(["session", "start", "T1"], { env });
+  const scriptOf = async (...args: string[]): Promise<string> => {
+    const j = JSON.parse((await w.ok(["media", "save", "T1", ...args, "--json"], { env })).out);
+    return (j.data ?? j).script;
+  };
+  const run = (script: string) => `const said = await tab.evaluate(${script}); said`;
+  const paces = () => fs.readFileSync(path.join(w.cwd, ".strom", "metrics", "fetch.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as Record<string, any>).filter((r) => r.decision === "allow");
+  const one = (await scriptOf("--image", "4", "--at", at(4))).replace(/^await /u, "");
+  assert.ok(codeUrls(one).length > 1, "the script holds more addresses than one");
+  // its page opened in the same call or before it: one page, at the pace
+  const first = await hook(w, js(w, `await tab.goto(${JSON.stringify(at(4))}); ${run(one)}`, { use: "o1" }), env);
+  assert.equal(first.decision, "allow", first.reason);
+  assert.equal((await hook(w, js(w, run(one), { use: "o2" }), env)).decision, "allow");
+  // its line breaks as the agent writes them
+  assert.equal((await hook(w, js(w, run(one.replace(/\n/gu, "\r\n  ")), { use: "o3" }), env)).decision, "allow");
+  const before = paces().length;
+  assert.equal((await hook(w, js(w, `await tab.goto(${JSON.stringify(at(5))}); ${run(one)}`, { use: "o4" }), env)).decision, "allow");
+  assert.ok(paces().length === before + 1 && paces().at(-1)!.paceMs >= 6000, "another page: a person's pace, script or not");
+  // several images, each on its page: one script of all their addresses
+  const many = (await scriptOf("--image", "6,7,8", "--at", at(6), "--at", at(7), "--at", at(8))).replace(/^await /u, "");
+  assert.ok(codeUrls(many).length > 3);
+  assert.equal((await hook(w, js(w, run(many), { use: "o5" }), env)).decision, "allow");
+  // changed by a page, by a word, something put into it, a page more beside it: not strom's
+  for (const [i, code] of [
+    run(many.split(at(7)).join(at(70))),
+    run(one.replace("strom-result", "result")),
+    run(one.replace(/const plan = /u, `await fetch("${at(9)}"); const plan = `)),
+    `await tab.goto("${at(9)}"); ${run(one)}; await tab.goto("${at(10)}");`,
+    `await browser.tabs.content({ urls: ["${at(9)}", "${at(10)}"] })`,
+  ].entries()) {
+    const r = await hook(w, js(w, code, { use: `n${i}` }), env);
+    assert.equal(r.decision, "deny", code.slice(0, 80));
+    assert.match(r.reason, /pages of archives in one call/);
+  }
+  w.cleanup();
+});
+
+test("the scripts of a connector's plans through the browser are strom's own too: the same text only, while the plan waits for its files", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "strom-plan-"));
+  try {
+    const src = (n: number) => `https://img.example.org/Lhota/${n}.jpg`;
+    const plan: BrowserPlan = { id: "lhota-1", connector: "lhota", book: "1", open: "https://img.example.org/robots.txt", origin: "https://img.example.org", host: "img.example.org", gap: 5000, created: Date.now(), until: Date.now() + 60_000, items: [1, 2].map((n) => ({ n, src: src(n), url: src(n), file: `lhota-${n}`, at: 0 })) };
+    const script = planScript(plan).replace(/^await /u, "");
+    const code = `await tab.evaluate(${script});`;
+    savePlan(root, plan);
+    assert.equal(withoutGiven(root, code), code, "a plan of a strom before: its script not known");
+    savePlan(root, { ...plan, script: scriptPrint(script) });
+    assert.deepEqual(codeUrls(withoutGiven(root, code)), []);
+    assert.ok(codeUrls(withoutGiven(root, code.replace("Lhota/2", "Lhota/3"))).length > 2, "another image put into it");
+    removePlan(root, plan.id);
+    assert.equal(withoutGiven(root, code), code);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("Codex's browser code with no address strom can see: never refused — written down as unwatched, the agent told once a session; computer use neither watched nor recorded", opts, async () => {

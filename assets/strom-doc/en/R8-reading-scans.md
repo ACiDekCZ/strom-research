@@ -40,7 +40,7 @@ a sharper crop is for and why two readers read is explained in [R8.10](#R8.10).
 > the excerpt of the entry beside the transcript at the source ([A3.3](A3-evidence-in-the-app.md#A3.3)). A transcript
 > checked by a person can be marked **Transcription verified** ([A3.1.1](A3-evidence-in-the-app.md#A3.1.1); how the
 > research counts it: [R3.5.1](R3-verification-and-citation.md#R3.5.1)). A wrong fact can be corrected in the app;
-> an edit of a fact backed by a record becomes a conflict ([S2](S2-edits-from-the-app.md)).
+> what happens to an edit of a fact backed by a record is said in [R5.2](R5-conflicts.md#R5.2).
 > A research transcription a person checked against the entry can be confirmed with **Confirm transcription**
 > ([A3.1.3](A3-evidence-in-the-app.md#A3.1.3)).
 > Reading by a model is only a proposal: a transcription a person wrote or confirmed is changed by nobody but a
@@ -126,7 +126,7 @@ The agent never downloads by itself: not by a command, a script or its own brows
 | Level | What strom does by itself |
 |---|---|
 | allowed | catalogue and images, at the service's pace |
-| restricted | catalogue; images only with a person's permission for the archive: slowly, or through their browser, otherwise by hand |
+| restricted | catalogue; images the way a person chose for the archive, otherwise the default way: slowly, or through the agent's browser, otherwise by hand ([R9.2](R9-archives.md#R9.2)) |
 | by hand only | catalogue; images only by hand |
 | forbidden | no automated access |
 | unknown | as restricted |
@@ -137,9 +137,9 @@ The agent never downloads by itself: not by a command, a script or its own brows
     by the server;
   - only a person may make an archive milder, give permission and accept a milder reading by a downloader; an agent
     may only make an archive stricter;
-  - pace: without a figure from the service at least 2 s between two requests to a server. With the permission
-    "slowly" at most one image in 10 s and at most 120 an hour (a person's pace), unless the person set their own for
-    the server; strom never makes it faster.
+  - pace: without a figure from the service at least 2 s between two requests to a server. The way "slowly" at most
+    one image in 10 s and at most 120 an hour (a person's pace), unless the person set their own for the server; strom
+    never makes it faster.
 - **Method only:** download only the images the task reads, never a whole book "just in case". The book is downloaded
   by the session that reads it. An archive without a downloader: the agent builds one (`strom connector new`) by the
   portal's terms and robots.txt.
@@ -220,7 +220,23 @@ question and writes only its report.
     only the user's settings without hooks, the Codex reader treats the folder as untrusted, OpenCode works without
     the project's settings, Grok without hooks and MCP servers of other agents. A model starting with `-` is refused.
     A reader writes its draft in its own room and it is moved into the research as a copy, never through a link.
+- **A research newer than 1.46.0: the second reader.** The blind second reading
+  ([R3.5](R3-verification-and-citation.md#R3.5)) can be done by another agent or model than the first. The default is
+  off:
+  - `always`: every entry a fact is written from is read a second time; `smart`: only in doubt, that is when the fact
+    has a mark of uncertainty or an unreadable spot, a name is less than 80% certain, the fact conflicts with the tree,
+    or the entry adds parents to a person already in the tree;
+  - `smart` saves readings, but does not catch an error the first reader was sure of;
+  - strom compares both readings. It shows a difference to be written down as a conflict ([R5](R5-conflicts.md)). An
+    image two agents have already read and an image without a find are not read again;
+  - when the second reader cannot read (a limit, the sign-in, not installed, a refused model), the first one reads and
+    strom says so. A refused model is tried again after an hour at the earliest;
+  - only a person may turn it on or change it, because it uses the subscription or credit of the second agent; anybody
+    may turn it off. The choice is in the settings on the computer, not in the research folder;
+  - terminal: `strom agents second [off|smart|always] --with <agent>`, `--model`, `--effort`, `--verify mode|always`,
+    `--for-tree`, `--clear-tree`. The app: [S4.4.17](S4-research-from-the-app.md#S4.4.17).
 
+<!-- zdroj: research:94e3711c src/commands/agents.ts second, src/commands/read.ts, commity 5949b542, 78c49596, 1ab9878f, 59d56555 · strom help agents second -->
 <!-- zdroj: research:1f7423ff src/core/relay.ts (RELAY_ENV STROM_READER_RELAY, .strom/relay/<sezení>, příkazy čtenářů, JSON soubor bez shellu, výstup a kód, bez --args-file, --tree, --home, --trees, --shared, STROM_TREE), src/core/sandbox.ts, src/commands/read.ts (bez relé odmítnutí s celým příkazem), src/brief WITHOUT_READERS · research:02097734 src/commands/readers.ts readerDesk (soukromá složka, vyprázdněná), src/core/reader.ts readerSettings (Claude Code bez hooků, Codex nedůvěřovaná složka, OpenCode bez projektu, Grok bez cizích hooků a MCP), model „-“ odmítnut, koncept přes kopii -->
 
 <!-- zdroj: research:src/core/reader.ts:1-9 · src/commands/read.ts:1-4, :183-200, :226, :304-309, :514-523 · src/commands/readers.ts:73-81 readerDesk, :128 refuseReadersInArchive · src/core/reader.ts:307-313 readerSettings · src/agents/profiles.ts:5, :147 · src/core/config.ts:314 agent.addons · assets/method/reading.md:51-68 -->
@@ -366,7 +382,12 @@ A reader writes its report as it goes, after each image, not at the end. For eac
 - **Why:** the main agent keeps in its context only what the readers found, not images or whole reports.
 - **Controls:** terminal: `strom readings`.
 - **Since:** research 1.0.0; `strom readings` 1.14.0
+- **A research newer than 1.46.0:** `strom readings` says the agent, the model and the thoroughness of each reading;
+  where that is not recorded, an unknown reader. `--once`, `--only-agent` and `--only-model` find images only one
+  reader read. With the second reader on ([R8.3](#R8.3)), `strom readings again` makes tasks for a second reading from
+  them, at most 8 entries in a task; `--dry-run` only shows what would be made.
 
+<!-- zdroj: research:94e3711c strom help readings, readings again -->
 <!-- zdroj: research:src/commands/read.ts:641-689 · src/commands/readings.ts:467-478 · assets/method/reading.md:57-67 · src/core/reader.ts:1-3 -->
 
 <a id="R8.4"></a>
@@ -425,9 +446,12 @@ strongest model, never by fast or cheap reading.
 - **Why:** a reduced whole image is enough to find an entry for half the tokens, but not to read it. Every view stays
   in the context that opened it. Look at as few pixels as the question needs.
 - **Controls:** terminal: `strom media view B…:57 --grid`, `strom media view B…:57 --crop 0.05,0.40,0.45,0.18`.
+- **A research newer than 1.46.0:** above 2 GB the views are cleaned up even while the agent works, the longest unused
+  first; a view used in the last 3 hours stays. The same command makes a deleted view again.
 - **Since:** research 1.0.0 (views, `--grid`, `--crop`, `--contrast`, `--rotate`); sizes 1400/1568/2000 px,
   `--split`, the limits per call and about 30 views 1.14.0
 
+<!-- zdroj: research:269d71dc úklid .strom/views (při práci agenta nad 2 GB a 3 h bez použití) · assets/method -->
 <!-- zdroj: research:assets/method/reading.md:3-8, :18-50, :86-88 · src/commands/media.ts:239-241 VIEW_MAX_IMAGES, VIEW_MAX_VIEWS, :934-967 · src/agents/images.ts:14-18 OVERVIEW_MAX · src/agents/profiles.ts:43 DEFAULT_READING_NUMBERS viewsStop · src/commands/sources.ts:612-618 recordset calibrate -->
 
 <a id="R8.5.1"></a>

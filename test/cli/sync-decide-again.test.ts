@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { hasGit } from "../helpers.ts";
 import type { World } from "../helpers.ts";
 import type { Conflict } from "../../src/core/model.ts";
-import { changed, copyOf, inRecord, matrix, off, on, open, PERSON, send, state, waits, withoutPartner, withoutPerson, withoutRecord } from "./sync-delete-matrix.helpers.ts";
+import { ASKS, changed, copyOf, inRecord, matrix, off, on, open, PERSON, send, state, waits, withoutPartner, withoutPerson, withoutRecord } from "./sync-delete-matrix.helpers.ts";
 
 type Step = "user" | "research" | "words";
 /** How many decisions in a row: three in the suite, four by hand (STROM_TEST_LONG=4, a minute a kind). */
@@ -49,7 +49,7 @@ for (const { what, edit, oneWay, known, adds } of KINDS)
     try {
       const was = { exact: state(first), plain: plain(first) };
       const mine = (t: string) => (known ? t : t.replace("_STROM_APP_TREE treeA", "_STROM_APP_TREE treeC"));
-      const gone = await send(first, known ? on(edit(text), intake) : mine(edit(text)));
+      const gone = await send(first, known ? on(edit(text), intake) : mine(edit(text)), ...(oneWay ? [ASKS] : []));
       const asked = waits(first).map((x) => x.id);
       assert.equal(asked.length, 1, JSON.stringify(gone.changes));
       const id = asked[0]!;
@@ -121,7 +121,7 @@ test("a side written that no record says how to take back, decided again in word
   const { w, text } = await matrix();
   try {
     await w.ok(["event", "add", "P5", "GRAD", "--date", "1890", "--cite", "S1"], PERSON);
-    await send(w, text.replace("_STROM_APP_TREE treeA", "_STROM_APP_TREE treeC").replace(/(1 NAME Josef \/Lhoták\/[^]*?\n1 SEX )M/u, "$1F"));
+    await send(w, text.replace("_STROM_APP_TREE treeA", "_STROM_APP_TREE treeC").replace(/(1 NAME Josef \/Lhoták\/[^]*?\n1 SEX )M/u, "$1F"), ASKS);
     const x = waits(w).find((c) => c.fact === "SEX")!;
     assert.ok(x, waits(w).map((c) => c.title).join());
     const decide = (...how: string[]) => w.run(["conflict", "resolve", x.id, ...how, "--reasoning", "úvaha", "--reason", "znovu"], PERSON);
@@ -187,7 +187,8 @@ test("a day of a birth taken off, then the birth, each asked about: the birth ta
     const birth = await send(w, on(off("P0001", /^1 BIRT/u)(text), day.intake));
     const whole = waits(w).find((x) => x.gone?.what === "fact");
     assert.ok(whole, waits(w).map((x) => x.title).join());
-    assert.equal(waits(w).length, 2);
+    // the day taken off before is a part of it: one question of the birth, the last meant (1223 I4)
+    assert.equal(waits(w).length, 1);
     await w.ok(["conflict", "resolve", whole.id, "--take", "user", "--reasoning", "úvaha"], PERSON);
     await send(w, on(text, birth.intake));
     assert.deepEqual(waits(w).map((x) => x.title), []);

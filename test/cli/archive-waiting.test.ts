@@ -15,13 +15,15 @@ const opts = { skip: !hasGit };
 /** A research with a task waiting for the user, made an archive the way an older strom did: its waiting task left. */
 async function olderArchive(): Promise<World> {
   const w = new World();
-  await w.withTree("Dvořákovi");
-  await w.ok(["task", "add", "Křest Jana", "--level", "locate", "--where", "Týnec", "--why", "a", "--done-when", "b"]);
-  await w.ok(["task", "wait", "T0001", "--on", "snímky 1–3 knihy oddaných"]);
-  const tree = Tree.open(w.cwd, w.env);
-  tree.withTreeLock(() => {
-    tree.updateConfig((c) => void (c.mode = "archive"), { op: "config.set", summary: "the research is an archive" });
-    tree.commit("The research is an archive");
+  await w.ready("olderArchive", async () => {
+    await w.withTree("Dvořákovi");
+    await w.ok(["task", "add", "Křest Jana", "--level", "locate", "--where", "Týnec", "--why", "a", "--done-when", "b"]);
+    await w.ok(["task", "wait", "T0001", "--on", "snímky 1–3 knihy oddaných"]);
+    const tree = Tree.open(w.cwd, w.env);
+    tree.withTreeLock(() => {
+      tree.updateConfig((c) => void (c.mode = "archive"), { op: "config.set", summary: "the research is an archive" });
+      tree.commit("The research is an archive");
+    });
   });
   return w;
 }

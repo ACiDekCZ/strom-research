@@ -13,14 +13,21 @@ import { terminalChoices, terminalsHere } from "../../src/core/terminal.ts";
 
 const posix = process.platform !== "win32";
 
-/** A stand-in `open`: each call a line in calls.txt; `-b` of a terminal not installed (NO_BUNDLE=1) fails as open does. */
+/**
+ * A stand-in `open`: each call a line in calls.txt; `-b` of a terminal not installed (NO_BUNDLE=1) fails as open does, so
+ * does one that is here and does not answer (DEAF: how many of its first calls; RAN=1: it ran the script all the same).
+ * The app folders are the test's own: none of this computer's terminals counts.
+ */
 function fakeOpen(w: World): { env: Record<string, string>; calls: () => string[] } {
   const bin = path.join(w.dir, "fake-bin");
   fs.mkdirSync(bin, { recursive: true });
   const log = path.join(w.dir, "calls.txt");
-  fs.writeFileSync(path.join(bin, "open"), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${log}'\nif [ "$1" = "-b" ] && [ "$NO_BUNDLE" = "1" ]; then exit 1; fi\nexit 0\n`, { mode: 0o755 });
+  const deaf = `if [ "$1" = "-b" ] && [ "$(grep -c '^-b' '${log}')" -le "\${DEAF:-0}" ]; then [ "$RAN" = "1" ] && /bin/sh "$3" >/dev/null 2>&1; exit 1; fi`;
+  fs.writeFileSync(path.join(bin, "open"), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${log}'\nif [ "$1" = "-b" ] && [ "$NO_BUNDLE" = "1" ]; then exit 1; fi\n${deaf}\nexit 0\n`, { mode: 0o755 });
+  const apps = path.join(w.dir, "apps");
+  fs.mkdirSync(apps, { recursive: true });
   return {
-    env: { ...w.env, STROM_NO_OPEN: "", PATH: [bin, w.env.PATH].join(path.delimiter) },
+    env: { ...w.env, STROM_NO_OPEN: "", STROM_APP_DIRS: apps, PATH: [bin, w.env.PATH].join(path.delimiter) },
     calls: () => (fs.existsSync(log) ? fs.readFileSync(log, "utf8").trim().split("\n").filter(Boolean) : []),
   };
 }
@@ -68,13 +75,87 @@ test("macOS: iTerm2 chosen but not installed — the system's terminal opens, th
   assert.match(calls[1]!, /^\/.*\.command$/u, "then the system's: open <script>");
   const dir = path.join(cwd, ".strom", "open");
   const body = fs.readFileSync(path.join(dir, fs.readdirSync(dir)[0]!), "utf8");
-  assert.match(body, /^#!\/bin\/sh\nrm -f -- "\$0"\nprintf '%s\\n\\n' 'iTerm2 tu není nainstalovaný, okno se otevřelo ve výchozím terminálu\.'\n/u);
+  assert.match(body, /^#!\/bin\/sh\nrm -- "\$0" 2>\/dev\/null <\/dev\/null \|\| exit 0\nprintf '%s\\n\\n' 'iTerm2 tu není nainstalovaný, okno se otevřelo ve výchozím terminálu\.'\n/u);
   // the sentence as the window shows it (a copy that stops before strom)
   const copy = path.join(dir, "copy.command");
   fs.writeFileSync(copy, body.replace(/^exec .*$/mu, "exit 0"), { mode: 0o755 });
   const { spawnSync } = await import("node:child_process");
   assert.equal(spawnSync("/bin/sh", [copy], { encoding: "utf8" }).stdout, "iTerm2 tu není nainstalovaný, okno se otevřelo ve výchozím terminálu.\n\n");
   w.cleanup();
+});
+
+/** A research's folder with iTerm2 on this computer, a stand-in strom writing a line each time it runs. */
+function deafTerminal() {
+  const w = new World();
+  const cwd = path.join(w.dir, "Lhotákovi");
+  fs.mkdirSync(cwd);
+  const f = fakeOpen(w);
+  fs.mkdirSync(path.join(w.dir, "apps", "iTerm.app"));
+  const dir = path.join(cwd, ".strom", "open");
+  const ran = path.join(w.dir, "ran.txt");
+  return {
+    w,
+    f,
+    open: (more: Record<string, string>) => openInNewTerminal(["menu"], cwd, { ...f.env, ...more }, "darwin", { terminal: "iterm2", lang: "cs" }),
+    scripts: () => fs.readdirSync(dir).map((n) => path.join(dir, n)),
+    /** The script with strom's own line replaced: it only writes that it ran. */
+    stand: (file: string) => fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/^exec .*$/mu, `echo ran >> '${ran}'`), { mode: 0o755 }),
+    ran: () => (fs.existsSync(ran) ? fs.readFileSync(ran, "utf8").trim().split("\n").length : 0),
+  };
+}
+
+test("macOS: iTerm2 here but not answering — tried once more, then the system's terminal, the window saying that and never that it is not installed", { skip: !posix }, async () => {
+  const t = deafTerminal();
+  assert.equal(t.open({ DEAF: "9" }), "fallback");
+  const calls = await until(t.f.calls, 3);
+  assert.equal(calls.length, 3);
+  assert.match(calls[0]!, /^-b com\.googlecode\.iterm2 /u);
+  assert.equal(calls[1], calls[0], "one more try");
+  const [script, ...others] = t.scripts();
+  assert.deepEqual(others, []);
+  assert.equal(calls[2], script);
+  const body = fs.readFileSync(script!, "utf8");
+  assert.match(body, /'iTerm2 neodpovídá, okno se otevřelo ve výchozím terminálu\. Pomůže iTerm2 ukončit a znovu spustit\.'/u);
+  assert.doesNotMatch(body, /nainstalovan/u);
+  t.w.cleanup();
+});
+
+test("macOS: iTerm2 answering at the second try — its window, nothing else opened or said", { skip: !posix }, () => {
+  const t = deafTerminal();
+  assert.equal(t.open({ DEAF: "1" }), true);
+  assert.equal(t.f.calls().length, 2);
+  assert.ok(t.f.calls().every((c) => c.startsWith("-b ")));
+  assert.doesNotMatch(fs.readFileSync(t.scripts()[0]!, "utf8"), /printf/u);
+  t.w.cleanup();
+});
+
+test("macOS: iTerm2 opening late what it was asked — strom runs once, in the system's window; a script runs in one window alone", { skip: !posix }, async () => {
+  const { spawnSync } = await import("node:child_process");
+  const t = deafTerminal();
+  assert.equal(t.open({ DEAF: "9" }), "fallback");
+  const calls = await until(t.f.calls, 3);
+  const asked = calls[0]!.replace(/^-b \S+ /u, "");
+  const instead = calls[2]!;
+  assert.ok(!fs.existsSync(asked), "taken back from the terminal that did not answer");
+  t.stand(instead);
+  const text = fs.readFileSync(instead, "utf8");
+  // the late one first, then the system's window
+  spawnSync("/bin/sh", [asked]);
+  assert.equal(t.ran(), 0);
+  spawnSync("/bin/sh", [instead]);
+  assert.equal(t.ran(), 1);
+  // a script another window has taken away since this one opened it: this one ends
+  spawnSync("/bin/sh", ["-c", text, instead]);
+  assert.equal(t.ran(), 1);
+  t.w.cleanup();
+});
+
+test("macOS: iTerm2 saying no but running the script all the same — no second window", { skip: !posix }, () => {
+  const t = deafTerminal();
+  assert.equal(t.open({ DEAF: "9", RAN: "1", STROM_NO_OPEN: "" }), true);
+  assert.equal(t.f.calls().length, 1);
+  assert.deepEqual(t.scripts(), []);
+  t.w.cleanup();
 });
 
 test("Linux and Windows: the chosen terminal changes nothing (P1 is macOS)", { skip: !posix }, () => {

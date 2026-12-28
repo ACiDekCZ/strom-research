@@ -7,7 +7,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { numberBookFiles, numberFiles, numbersForTask, personNumbers, readNumbers, type InboxState } from "../../src/core/inboxwait.ts";
-import { laterWords, problemWords } from "../../src/cli/menu-waiting.ts";
+import { problemWords } from "../../src/core/inboxwords.ts";
+import { laterWords } from "../../src/cli/menu-waiting.ts";
 import { imageNumbers } from "../../src/core/media.ts";
 import { entriesOf } from "../../src/core/scannames.ts";
 import { translator } from "../../src/cli/menu-parts.ts";

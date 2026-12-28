@@ -21,16 +21,18 @@ const AGENT = { env: { AI_AGENT: "1" } };
  */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["lang", "cs"]);
-  await w.ok(["research", "new", "Předci Josefa", "--new-person", "Josef /Lhoták/", "--sex", "M"]); // P1
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]); // P2
-  await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P3
-  await w.ok(["family", "add", "--partner", "P2", "--partner", "P3"]); // F1
-  await w.ok(["source", "add", "Křest Josefa 1850 v Lhotě", "--kind", "baptism"]); // S1
-  await w.ok(["hypothesis", "add", "Čí syn je Josef?", "--about", "P1", "--variant", "A: syn Václava a Marie", "--variant", "B: z jiné rodiny"]); // H1
-  await w.ok(["hypothesis", "link", "H1", "A", "--child", "P1", "--of", "F1"]);
-  await w.ok(["hypothesis", "add", "Kde se Josef narodil?", "--about", "P1", "--variant", "A: v Lhotě", "--variant", "B: jinde"]); // H2
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["lang", "cs"]);
+    await w.ok(["research", "new", "Předci Josefa", "--new-person", "Josef /Lhoták/", "--sex", "M"]); // P1
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]); // P2
+    await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P3
+    await w.ok(["family", "add", "--partner", "P2", "--partner", "P3"]); // F1
+    await w.ok(["source", "add", "Křest Josefa 1850 v Lhotě", "--kind", "baptism"]); // S1
+    await w.ok(["hypothesis", "add", "Čí syn je Josef?", "--about", "P1", "--variant", "A: syn Václava a Marie", "--variant", "B: z jiné rodiny"]); // H1
+    await w.ok(["hypothesis", "link", "H1", "A", "--child", "P1", "--of", "F1"]);
+    await w.ok(["hypothesis", "add", "Kde se Josef narodil?", "--about", "P1", "--variant", "A: v Lhotě", "--variant", "B: jinde"]); // H2
+  });
   return w;
 }
 
@@ -135,21 +137,21 @@ test("the links: an unknown hypothesis said, nothing done; who decides them — 
     const none = await link(w, "hypothesis?tree=<id>&id=H9&do=decide", []);
     assert.match(none.out + none.err, /Hypotéza H9 v tomto výzkumu není\. Nic se nestalo\./u, none.out + none.err);
     // nothing set: the AI decides already
-    assert.match((await link(w, "hypotheses?tree=<id>&decide=agent", [])).out, /Hypotézy tohoto výzkumu už rozhoduje AI\. Nic se nezměnilo\./u);
+    assert.match((await link(w, "hypotheses?tree=<id>&decide=agent", [])).out, /Hypotézy a úkoly k přehodnocení tohoto výzkumu už rozhoduje AI\. Nic se nezměnilo\./u);
     await w.ok(["config", "set", "hypotheses.decide", "person"]);
     // the person decides — the agent: asked, what it means said — no: nothing changed
     const no = await link(w, "hypotheses?tree=<id>&decide=agent", ["n"]);
-    assert.match(no.out, /Aplikace Strom žádá: nechat hypotézy tohoto výzkumu rozhodovat AI/u, no.out);
+    assert.match(no.out, /Aplikace Strom žádá: nechat hypotézy a úkoly k přehodnocení tohoto výzkumu rozhodovat AI/u, no.out);
     assert.match(no.out, /Má hypotézy \(nejistá spojení lidí\) rozhodovat agent sám\?/u, no.out);
     assert.match(no.out, /v revizi osoby nebo z aplikace Strom/u, no.out);
     assert.equal(await decide(w), "person");
     // yes: the research's own
     const yes = await link(w, "hypotheses?tree=<id>&decide=agent", ["a"]);
-    assert.match(yes.out, /✓ Hypotézy tohoto výzkumu teď rozhoduje AI/u, yes.out);
+    assert.match(yes.out, /✓ Hypotézy a úkoly k přehodnocení tohoto výzkumu teď rozhoduje AI/u, yes.out);
     assert.equal(readJsonFile(path.join(w.cwd, "strom.json"))["hypotheses.decide"], "agent", "the research's own");
     assert.equal(await decide(w), "agent");
     const again = await link(w, "hypotheses?tree=<id>&decide=agent", []);
-    assert.match(again.out, /Hypotézy tohoto výzkumu už rozhoduje AI\. Nic se nezměnilo\./u, again.out);
+    assert.match(again.out, /Hypotézy a úkoly k přehodnocení tohoto výzkumu už rozhoduje AI\. Nic se nezměnilo\./u, again.out);
     // back to the person: no terminal, nothing asked
     const back = await link(w, "hypotheses?tree=<id>&decide=person", [], false);
     assert.equal(back.code, 0, back.out + back.err);
@@ -165,15 +167,15 @@ test("the menu's settings: who decides the hypotheses — the agent only on the 
   try {
     // nothing set: the AI; the person chosen — no second question, this computer's
     const first = await w.ok([], { tty: true, answers: ["8", "1", "0", "0", "0"] });
-    const n = itemOf(first.out, "Kdo rozhoduje hypotézy {2,}Rozhoduje AI");
+    const n = itemOf(first.out, "Kdo rozhoduje hypotézy a úkoly k přehodnocení(?: {2,}| · )Rozhoduje AI");
     assert.ok(n, first.out);
     const toPerson = await w.ok([], { tty: true, answers: ["8", "1", n, "1", "0", "0"] });
-    assert.match(toPerson.out, /^ {2}\[2\] {2}Rozhoduje AI$\n\n {2}\[0\] {2}[^\n]+\n\nVolba \(Enter = 2[^)]*\):/mu, toPerson.out);
+    assert.match(toPerson.out, /^ {2}\[2\] {2}Rozhoduje AI$\n {2}\[3\] {2}Kdo rozhoduje výsledky předaných úkolů: [^\n]+\n\n {2}\[0\] {2}[^\n]+\n\nVolba \(Enter = 2[^)]*\):/mu, toPerson.out);
     assert.equal(await decide(w), "person");
     assert.equal(readJsonFile(path.join(w.env.STROM_CONFIG_DIR!, "config.json"))["hypotheses.decide"], "person", "this computer's");
     // the AI · the consent: no — nothing changed
     const no = await w.ok([], { tty: true, answers: ["8", "1", n, "2", "n", "0", "0"] });
-    assert.match(no.out, /Kdo rozhoduje hypotézy – nejistá spojení lidí\?/u, no.out);
+    assert.match(no.out, /Kdo rozhoduje hypotézy a úkoly k přehodnocení\?/u, no.out);
     assert.match(no.out, /^ {2}\[1\] {2}Rozhoduje člověk$/mu, no.out);
     assert.match(no.out, /^ {2}\[2\] {2}Rozhoduje AI$/mu, no.out);
     assert.equal(await decide(w), "person");
@@ -183,7 +185,7 @@ test("the menu's settings: who decides the hypotheses — the agent only on the 
     assert.equal(readJsonFile(path.join(w.env.STROM_CONFIG_DIR!, "config.json"))["hypotheses.decide"], "agent", "this computer's");
     assert.equal(readJsonFile(path.join(w.cwd, "strom.json"))["hypotheses.decide"], undefined);
     const shown = await w.ok([], { tty: true, answers: ["8", "1", "0", "0", "0"] });
-    assert.match(shown.out, /\[\d+\] {2}Kdo rozhoduje hypotézy {2,}Rozhoduje AI\n/u, shown.out);
+    assert.match(shown.out, /\[\d+\] {2}Kdo rozhoduje hypotézy a úkoly k přehodnocení(?: {2,}| · )Rozhoduje AI\n/u, shown.out);
     // back to the person: no second question
     await w.ok([], { tty: true, answers: ["8", "1", n, "1", "0", "0"] });
     assert.equal(await decide(w), "person");
@@ -213,7 +215,7 @@ test("the setup asks who decides the hypotheses only a person at a terminal: no 
     // a person: asked after the stories, nothing chosen yet — the AI recommended and offered (spec 060 K1.6), the
     // default (K1.9): Enter takes it with no second yes
     const keep = await w.ok(["setup"], { tty: true, answers: Array(12).fill("") });
-    assert.match(keep.out, /vyprávění[^]*Kdo rozhoduje hypotézy – nejistá spojení lidí\?[^\n]*\nDoporučeno: rozhoduje AI – [^\n]+\n {2}\[1\] {2}Rozhoduje člověk\n {2}\[2\] {2}Rozhoduje AI {2,}doporučeno\n\n {2}\[0\] {2}[^\n]+\n\nVolba \(Enter = 2[^)]*\):/u, keep.out);
+    assert.match(keep.out, /vyprávění[^]*Kdo rozhoduje hypotézy a úkoly k přehodnocení\?[^\n]*\nDoporučeno: rozhoduje AI – [^\n]+\n {2}\[1\] {2}Rozhoduje člověk\n {2}\[2\] {2}Rozhoduje AI {2,}doporučeno\n\n {2}\[0\] {2}[^\n]+\n\nVolba \(Enter = 2[^)]*\):/u, keep.out);
     assert.doesNotMatch(keep.out, /Má hypotézy \(nejistá spojení lidí\) rozhodovat agent sám\?/u, "no second yes");
     impersonal(keep.out);
     assert.equal(await decide(w), "agent");
@@ -251,6 +253,31 @@ test("a person's review offers the hypotheses about them: the list with each one
     assert.match(r.out, /✓ Hypotéza je rozhodnutá\./u, r.out);
     impersonal(r.out);
     assert.deepEqual([hyp(w, "H0001").state, hyp(w, "H0001").chosen], ["decided", "A"]);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("the menu's settings: who decides the results of tasks handed over — one step under the hypotheses, each kind apart; 0 and a no change nothing; back to the person", opts, async () => {
+  const w = await world();
+  try {
+    const first = await w.ok([], { tty: true, answers: ["8", "1", "0", "0", "0"] });
+    const n = itemOf(first.out, "Kdo rozhoduje hypotézy a úkoly k přehodnocení(?: {2,}| · )Rozhoduje AI");
+    assert.ok(n, first.out);
+    assert.doesNotMatch(first.out, /předaných úkolů/u, "the setup's list is full: nine at most");
+    const said = async (...answers: string[]) => (await w.ok([], { tty: true, answers: ["8", "1", n, "3", ...answers, "0", "0"] })).out;
+    const state = async () => /Kdo rozhoduje výsledky předaných úkolů: ([^\n]+)/u.exec(await said("0"))?.[1];
+    const before = await decide(w);
+    assert.equal(await state(), "vlastní počítač – člověk, jiný člověk – člověk");
+    await said("2", "0");
+    await said("2", "2", "n");
+    assert.equal(await state(), "vlastní počítač – člověk, jiný člověk – člověk");
+    const yes = await said("2", "2", "a");
+    assert.equal(await state(), "vlastní počítač – člověk, jiný člověk – AI", yes);
+    impersonal(yes);
+    await said("2", "1");
+    assert.equal(await state(), "vlastní počítač – člověk, jiný člověk – člověk");
+    assert.equal(await decide(w), before, "the hypotheses stay as they were");
   } finally {
     w.cleanup();
   }

@@ -32,8 +32,10 @@ function saved(from: string, to: string): void {
 
 async function world(): Promise<{ w: World; shared: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
+  });
   return { w, shared: path.join(w.home, "shared") };
 }
 

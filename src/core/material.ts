@@ -27,7 +27,9 @@ import { listSorts, type SortProposal, type SortState } from "./sort.ts";
 import { now, type Tree } from "./tree.ts";
 import { instructionListed } from "./instruction.ts";
 import { houseIndex, houseRefs, type HouseIndex } from "./houses.ts";
-import { findTasks, queuePlaces, regionsFindOf, regionsOf, regionsVersion, type RegionsFind } from "./regions.ts";
+import { findTasks, isPicture, queuePlaces, regionsFindOf, regionsOf, regionsVersion, type RegionsFind } from "./regions.ts";
+import { lookedAt } from "./regionslooked.ts";
+import { idOrder } from "./idorder.ts";
 
 export interface MaterialFile {
   id: string;
@@ -97,6 +99,11 @@ export interface MaterialFile {
   regionsVersion?: string;
   /** The photo's last find of people and houses (core/regions.ts): queued, running, or ended lately. None: no field. */
   regionsFind?: RegionsFind;
+  /**
+   * When an agent last looked for people and houses on the photo (a sort of the material with regions, a find done),
+   * whatever it found (spec 199, core/regionslooked.ts); another picture in its place: no field.
+   */
+  regionsLooked?: string;
   /** The person said not to sort it (Input.noSort, feature material.noSort): true; none: no field. */
   noSort?: true;
   /** Whether the file is on this computer (a research unpacked without its images: not). */
@@ -316,7 +323,7 @@ function sourcesOf(idx: UsesIndex, i: Input, images: Map<string, Media>): Source
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([id, how]) => {
       const s = idx.sources.get(id)!;
-      const cited = [...(idx.citing!.get(id) ?? [])].sort();
+      const cited = [...(idx.citing!.get(id) ?? [])].sort(idOrder);
       return { source: id, via: how, title: s.title, cited: cited.slice(0, CITED_SHOWN), citedCount: cited.length, inTree: !(s.input && idx.syncs!.has(s.input)) };
     });
 }
@@ -341,7 +348,7 @@ function usesFrom(idx: UsesIndex, i: Input): MaterialUses {
   const tasks = idx.tasks.get(i.id) ?? [];
   return {
     excerpts,
-    sources: [...sources.values()].sort((a, b) => a.id.localeCompare(b.id)).map((s) => ({ id: s.id, title: s.title })),
+    sources: [...sources.values()].sort((a, b) => idOrder(a.id, b.id)).map((s) => ({ id: s.id, title: s.title })),
     tasks: tasks.map((t) => ({ id: t.id, title: t.what, state: t.state })),
     of: sourcesOf(idx, i, images),
   };
@@ -380,7 +387,7 @@ export function material(tree: Tree, shared: string | undefined, only: { person?
   const all = tree.list<Input & { sync?: unknown }>("input").filter((i) => isMaterial(i) || (!!only.trees && isTreeFile(i)));
   // the oldest file of each content: the others are the same as it
   const firstOf = new Map<string, Input>();
-  for (const i of [...all].sort((a, b) => a.created.localeCompare(b.created) || a.id.localeCompare(b.id))) if (!firstOf.has(i.sha!)) firstOf.set(i.sha!, i);
+  for (const i of [...all].sort((a, b) => a.created.localeCompare(b.created) || idOrder(a.id, b.id))) if (!firstOf.has(i.sha!)) firstOf.set(i.sha!, i);
   let left: Map<string, NonNullable<MaterialFile["left"]>> | undefined;
   let instructed: Map<string, NonNullable<MaterialFile["tasks"]>> | undefined;
   let index: HouseIndex | undefined;
@@ -389,6 +396,7 @@ export function material(tree: Tree, shared: string | undefined, only: { person?
   let finds: Map<string, Task[]> | undefined;
   let places: Map<string, number> | undefined;
   const order = () => (places ??= queuePlaces(tree));
+  let looked: ReturnType<typeof lookedAt> | undefined;
   const at = now();
   for (const i of all) {
     if (ids && !ids.has(i.id)) continue;
@@ -405,6 +413,7 @@ export function material(tree: Tree, shared: string | undefined, only: { person?
     const houses = i.houses?.length ? houseRefs(tree, i.houses, houseIdx) : [];
     const regions = regionsOf(i);
     const find = regionsFindOf((finds ??= findTasks(tree)).get(i.id), order, at);
+    const seen = isPicture(i) ? (looked ??= lookedAt(tree, finds))(i) : undefined;
     files.push({
       id: i.id,
       name: i.name,
@@ -432,11 +441,12 @@ export function material(tree: Tree, shared: string | undefined, only: { person?
       ...(houses.length ? { houses } : {}),
       ...(regions.length ? { regions, regionsVersion: regionsVersion(regions) } : {}),
       ...(find ? { regionsFind: find } : {}),
+      ...(seen ? { regionsLooked: seen } : {}),
       ...(i.noSort ? { noSort: true as const } : {}),
       here: !!file && fs.existsSync(file),
     });
   }
-  files.sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
+  files.sort((a, b) => a.at.localeCompare(b.at) || idOrder(a.id, b.id));
   const counted = new Map<string, number>();
   for (const f of files) if (f.batch) counted.set(f.batch, (counted.get(f.batch) ?? 0) + 1);
   const out = batches
@@ -462,7 +472,7 @@ export function material(tree: Tree, shared: string | undefined, only: { person?
  */
 export function leftBySorts(tree: Tree, sorts: SortState[] = listSorts(tree.root)): Map<string, NonNullable<MaterialFile["left"]>> {
   const out = new Map<string, NonNullable<MaterialFile["left"]>>();
-  for (const s of sorts.filter((x) => x.state === "done").sort((a, b) => a.since.localeCompare(b.since) || a.id.localeCompare(b.id))) {
+  for (const s of sorts.filter((x) => x.state === "done").sort((a, b) => a.since.localeCompare(b.since) || idOrder(a.id, b.id))) {
     for (const id of s.files) {
       const d = s.decided?.find((x) => x.id === id);
       const u = s.unproposed?.find((x) => x.id === id);
@@ -478,7 +488,8 @@ export function leftBySorts(tree: Tree, sorts: SortState[] = listSorts(tree.root
 
 /**
  * Whether a file took over what a sort proposed of it (spec 147 K1), as it is now: each of its title, kind and date the
- * same as proposed, each person proposed among its people — a proposal of no person too; one of a file not of the family:
+ * same as proposed, each person proposed among its people, each house among its houses, its frames decided (the photo has
+ * frames, or the person turned them all down: spec 199) — a proposal of no person too; one of a file not of the family:
  * the file hidden. A proposal of none of these (only a couple, an event, a source, a back) is never taken over by itself.
  */
 function takenOver(tree: Tree, p: SortProposal): boolean {
@@ -486,7 +497,11 @@ function takenOver(tree: Tree, p: SortProposal): boolean {
   if (!i || i.type !== "input" || i.retracted) return false;
   if (p.unrelated) return i.state === "skipped";
   const persons = (p.links ?? []).filter((l) => l.type === "person").map((l) => live(tree, l.ref));
-  if (p.title === undefined && p.kind === undefined && p.date === undefined && !persons.length) return false;
+  const houses = (p.links ?? []).filter((l) => l.type === "house").map((l) => l.ref);
+  const frames = p.regions ?? [];
+  if (p.title === undefined && p.kind === undefined && p.date === undefined && !persons.length && !houses.length && !frames.length) return false;
+  if (houses.some((h) => !i.houses?.includes(h))) return false;
+  if (frames.length && !regionsOf(i).length && frames.some((r) => !i.regionsProposed?.some((x) => x.id === r.id))) return false;
   if (p.title !== undefined && i.title !== p.title) return false;
   if (p.kind !== undefined && (i.materialKind ?? (i.sorted ? KIND_OF_SORT[i.sorted.as] : undefined)) !== p.kind) return false;
   if (p.date !== undefined && i.date !== p.date) return false;
@@ -498,7 +513,7 @@ function takenOver(tree: Tree, p: SortProposal): boolean {
 /** The names of people as the research knows them, shortly with their years: for the app, which may not have them yet. */
 export function peopleOf(tree: Tree, ids: string[]): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const id of [...new Set(ids)].sort()) {
+  for (const id of [...new Set(ids)].sort(idOrder)) {
     const p = tree.get<Person>(id);
     if (!p || p.type !== "person" || p.retracted) continue;
     const span = lifespan(p);
@@ -531,8 +546,8 @@ export function filesAsked(tree: Tree, ids: string[], how: { trees?: boolean } =
 }
 
 /** The people asked for, as the research knows them now (a duplicate merged away: the one it went into). */
-function peopleAsked(tree: Tree, ids: string[]): string[] {
-  if (ids.length > MATERIAL_MOST_PEOPLE) throw refused("material.body", `at most ${MATERIAL_MOST_PEOPLE} people at once`, { most: String(MATERIAL_MOST_PEOPLE) });
+function peopleAsked(tree: Tree, ids: string[], most: number = MATERIAL_MOST_PEOPLE): string[] {
+  if (ids.length > most) throw refused("material.body", `at most ${most} people at once`, { most: String(most) });
   return [
     ...new Set(
       ids.map((raw) => {
@@ -548,13 +563,48 @@ function peopleAsked(tree: Tree, ids: string[]): string[] {
 }
 
 /** The tasks that hold a file now (to sort, to look at): open, begun, put aside or waiting. */
-function holding(tree: Tree, id: string): Task[] {
+export function holding(tree: Tree, id: string): Task[] {
   return tree.list<Task>("task").filter((t) => !t.retracted && t.where.includes(id) && (t.state === "open" || t.state === "doing" || t.state === "parked" || t.state === "waiting"));
 }
 
 /** The people the person took off a file (Input.declined), as they are now (one merged into another: that one). */
 export function declinedOf(tree: Tree, i: Input): Set<string> {
   return new Set((i.declined ?? []).map((d) => live(tree, d.person)));
+}
+
+/** The houses the person took off a file (Input.declinedHouses). */
+export function declinedHousesOf(i: Input): Set<string> {
+  return new Set((i.declinedHouses ?? []).map((d) => d.house));
+}
+
+/**
+ * The houses a file is material of (spec 199, strom input save): added, taken off — one taken off marked so (never
+ * proposed of it again by a sort), put back the mark goes; `undone`: an accepted proposal taken back, no mark. No task
+ * of a house is made of it: the person only said what the file is of. The caller holds the tree lock and commits.
+ */
+export function assignHouses(tree: Tree, id: string, ask: { add: string[]; remove: string[]; undone?: boolean }): { added: string[]; removed: string[] } {
+  const i = tree.get<Input>(id)!;
+  const has = i.houses ?? [];
+  const added = ask.add.filter((h) => !has.includes(h));
+  const removed = ask.remove.filter((h) => has.includes(h));
+  const cleared = ask.add.some((h) => declinedHousesOf(i).has(h));
+  if (!added.length && !removed.length && !cleared) return { added, removed };
+  const at = new Date().toISOString();
+  update<Input>(
+    tree,
+    id,
+    "input",
+    (x) => {
+      const next: Input = { ...x, houses: [...has.filter((h) => !removed.includes(h)), ...added] };
+      if (!next.houses!.length) delete next.houses;
+      const marks = [...(x.declinedHouses ?? []).filter((d) => !ask.add.includes(d.house) && !removed.includes(d.house)), ...(ask.undone ? [] : removed.map((house) => ({ house, at, by: tree.actor })))];
+      if (marks.length) next.declinedHouses = marks;
+      else delete next.declinedHouses;
+      return next;
+    },
+    { op: "input.houses", summary: `${id}: ${[added.length ? `+ ${added.join(", ")}` : "", removed.length ? `− ${removed.join(", ")}` : ""].filter(Boolean).join(", ") || "a house no longer taken off"}`, targets: [...added, ...removed] },
+  );
+  return { added, removed };
 }
 
 /** How the person put a file at one person themselves: as their portrait, attached to them in the tree, sent for them alone. */
@@ -620,6 +670,10 @@ export interface AssignAsk {
   batch?: string;
   add: string[];
   remove: string[];
+  /** An accepted proposal of a sort taken back whole (spec 199): the people off it are not marked as taken off by the person. */
+  undone?: boolean;
+  /** The most people at once where not MATERIAL_MOST_PEOPLE: those the frames of a photo name (up to one a frame). */
+  most?: number;
 }
 
 export interface Assigned {
@@ -642,8 +696,8 @@ export interface Assigned {
  */
 export function assignMaterial(tree: Tree, ask: AssignAsk): Assigned {
   if (!ask.add.length && !ask.remove.length) throw refused("material.body", "give the people to add or to take off (P…)");
-  const add = peopleAsked(tree, ask.add);
-  const remove = peopleAsked(tree, ask.remove);
+  const add = peopleAsked(tree, ask.add, ask.most);
+  const remove = peopleAsked(tree, ask.remove, ask.most);
   const both = add.find((p) => remove.includes(p));
   if (both) throw refused("material.body", `${both} both added and taken off`, { id: both });
   let batch = ask.batch ? readBatch(tree.root, ask.batch) : undefined;
@@ -699,11 +753,11 @@ export function assignMaterial(tree: Tree, ask: AssignAsk): Assigned {
         }
         if (x.links?.length && taking.length)
           next.links = x.links.map((l) =>
-            !l.retracted && (l.type === "person" || l.type === "event") && taking.includes(live(tree, l.ref)) ? { ...l, retracted: { at, reason: "removed" as const } } : l,
+            !l.retracted && (l.type === "person" || l.type === "event") && taking.includes(live(tree, l.ref)) ? { ...l, retracted: { at, reason: "removed" as const, ...(ask.undone ? { undone: true as const } : {}) } } : l,
           );
         if (placed && adding.length) next.links = [...(next.links ?? []), ...adding.map((p) => ({ type: "person" as const, ref: p, order: nextOrder(p), at }))];
         const still = (x.declined ?? []).filter((d) => !add.includes(live(tree, d.person)) && !taking.includes(live(tree, d.person)));
-        const marks = [...still, ...taking.map((p) => ({ person: p, at, by: tree.actor }))];
+        const marks = [...still, ...(ask.undone ? [] : taking.map((p) => ({ person: p, at, by: tree.actor })))];
         if (marks.length) next.declined = marks;
         else delete next.declined;
         return next;
@@ -953,12 +1007,12 @@ export function editMaterial(tree: Tree, ids: string[], ask: EditAsk, by: string
  * What a write of the app's asks, checked against the research as it is now before a strom of its own writes it (the
  * bridge): the first file, person or batch it does not have refused as strom input assign|hide would refuse it.
  */
-export function checkAsked(tree: Tree, ask: { files?: string[]; batch?: string; add?: string[]; remove?: string[] }): void {
+export function checkAsked(tree: Tree, ask: { files?: string[]; batch?: string; add?: string[]; remove?: string[]; most?: number }): void {
   if (ask.batch !== undefined) {
     if (!readBatch(tree.root, ask.batch)) throw refused("material.batch", `the research has no batch ${ask.batch.slice(0, 60)}`, { batch: ask.batch.slice(0, 60) });
   } else filesAsked(tree, ask.files ?? []);
-  const add = peopleAsked(tree, ask.add ?? []);
-  const remove = peopleAsked(tree, ask.remove ?? []);
+  const add = peopleAsked(tree, ask.add ?? [], ask.most);
+  const remove = peopleAsked(tree, ask.remove ?? [], ask.most);
   const both = add.find((p) => remove.includes(p));
   if (both) throw refused("material.body", `${both} both added and taken off`, { id: both });
 }
@@ -970,7 +1024,7 @@ function instructionsByFile(tree: Tree): Map<string, NonNullable<MaterialFile["t
   const tasks = tree
     .list<Task>("task")
     .filter((t) => instructionListed(t, at))
-    .sort((a, b) => a.instruction!.at.localeCompare(b.instruction!.at) || a.id.localeCompare(b.id, undefined, { numeric: true }));
+    .sort((a, b) => a.instruction!.at.localeCompare(b.instruction!.at) || idOrder(a.id, b.id));
   for (const t of tasks)
     for (const f of t.instruction!.materials) out.set(f, [...(out.get(f) ?? []), { id: t.id, state: t.state, ...(t.undone ? { undone: true as const } : {}) }]);
   return out;

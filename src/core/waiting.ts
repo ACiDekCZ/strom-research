@@ -11,6 +11,8 @@
 // The order: what is to be done first, what waits for a reply after it (the oldest sent first). To be done: the
 // decisions (they hold the agent up), then images and sites (the person does them at once), then letters and the
 // family, then the rest; the items of one place together, where its first stands; within, the priority, then the age.
+// In a research of several lines what is off them, helping none (`offLine`, as the queue has it), comes after the rest
+// of its place, and a place with nothing else after the others of its section.
 // A task that waits for an archive's permission while its question waits is no item of its own: it is one of the
 // question's `tasks` — nothing counted twice. A task that waits for images saved by hand from that archive stays an item
 // of its own (the person can save them by hand, or talk about them, whatever the question): in the question's `tasks`
@@ -28,18 +30,20 @@ import { archiveQuestions, archiveWaitingItems, levelWords } from "./archiveasks
 import type { PendingQuestion } from "./terms.ts";
 import { onHost } from "./archivewait.ts";
 import { storiesToApprove } from "./stories.ts";
-import { receivedPending, type Received } from "./sync.ts";
+import { missingKey, missingWaiting, receivedPending, type MissingWaiting, type Received } from "./sync.ts";
 import { tuneQuestions, type Question } from "./tuneask.ts";
 import { Settings } from "./config.ts";
 import { censusHidden } from "./census.ts";
-import { houseHidden, keyOfHouse, locateHandOf } from "./houses.ts";
+import { houseHidden, houseIndex, keyOfHouse, locateHandOf, type HouseIndex } from "./houses.ts";
 import { aboutPeople, hypothesisPeople, scopes, type Scope } from "./directions.ts";
 import { agentMoves, moveCommand, moveOffers, pickableInApp, type AgentMove, type MoveOffer } from "./hypolinks.ts";
-import { lineOf, offLineView, type BranchView } from "./offline.ts";
+import { offLineView, waitStanding, type BranchView } from "./offline.ts";
 import { conflictTitle, displayName } from "./people.ts";
+import { isArchive } from "./mode.ts";
 import { claimsForApp, conflictForApp, conflictsToDecide } from "./conflicts.ts";
 import { phrase } from "./phrases.ts";
 import { actsAsArchive } from "./state.ts";
+import { forPerson } from "./taskreview.ts";
 import { isDemo } from "./mode.ts";
 import { placeQuestions, type PlaceAsked } from "./placesview.ts";
 import { provenReviewSince, provenToReview, type ProvenLeft } from "./provenfix.ts";
@@ -55,10 +59,14 @@ import { heldTasks } from "./holdsview.ts";
 import { retryOf, type RetryCache } from "./retry.ts";
 import { runs } from "../cli/format.ts";
 import { deletionsNoted, deletionsUntold, type Deletion } from "./deletions.ts";
+import { missingItems } from "./missing.ts";
 import { importOffers, type ImportOffer } from "./sendimport.ts";
+import { idOrder } from "./idorder.ts";
+import { askedSame, liesThere, resultsLeft } from "./handleft.ts";
+import { handedGroups, handedLong, handedSaid, isHanded, type HandedSaid } from "./handover.ts";
 
 /** What waits: a task's kind, a question about an archive, a story, and the terminal's own (a send of the app, a question about the reading of scans). */
-export type WaitingKind = WaitKind | "takeover" | "milder" | "story" | "send" | "tune" | "aside" | "conflict" | "place" | "branch" | "hypothesis" | "proven" | "transcript" | "import" | "deleted" | "move" | "moved";
+export type WaitingKind = WaitKind | "same" | "result-left" | "takeover" | "milder" | "story" | "send" | "tune" | "aside" | "conflict" | "place" | "branch" | "hypothesis" | "proven" | "transcript" | "import" | "deleted" | "missing" | "move" | "moved";
 export type WaitSection = "decide" | "images" | "letter" | "family" | "web" | "other";
 /** What a link of the Strom app does with an item (strom-research://task?…&do=): answer, a file to it, the request's text, the folder, sent, a conversation. */
 export type WaitAction = "answer" | "file" | "note" | "folder" | "images" | "sent" | "chat";
@@ -81,7 +89,11 @@ const SECTION: Record<string, WaitSection> = {
   move: "decide",
   // a child an agent's decision moved (spec 194 K5.1, changed 2026-12-18): said, with Undo
   moved: "decide",
+  // what a result of a task handed over left to the person (spec 201 V3): are two people one, the rest of it
+  same: "decide",
+  "result-left": "decide",
   deleted: "decide",
+  missing: "decide",
   place: "decide",
   branch: "decide",
   proven: "decide",
@@ -103,7 +115,7 @@ export function sectionOf(kind: string): WaitSection {
 /** To be done: the decisions, then images and sites, then letters and the family, then the rest. */
 const SECTION_RANK: Record<WaitSection, number> = { decide: 0, images: 1, web: 1, letter: 2, family: 2, other: 3 };
 /** Among the decisions: the person's own edits first, the archives (they hold work up), then the rest. */
-const DECIDE_RANK: Record<string, number> = { send: 0, conflict: 0, hypothesis: 0, move: 0, moved: 0, permission: 1, takeover: 2, milder: 3, check: 4, story: 5, place: 5, branch: 5, proven: 5, aside: 4, tune: 6, transcript: 0, import: 0, deleted: 0 };
+const DECIDE_RANK: Record<string, number> = { send: 0, conflict: 0, same: 0, hypothesis: 0, "result-left": 1, move: 0, moved: 0, permission: 1, takeover: 2, milder: 3, check: 4, story: 5, place: 5, branch: 5, proven: 5, aside: 4, tune: 6, transcript: 0, import: 0, deleted: 0, missing: 0 };
 
 /** The actions each kind of task allows (those links do now: ACTIONS_OFFERED). */
 function actionsOf(kind: WaitingKind, phase: WaitPhase, note: boolean, inbox: boolean): WaitAction[] {
@@ -126,7 +138,8 @@ function actionsOf(kind: WaitingKind, phase: WaitPhase, note: boolean, inbox: bo
  */
 export function answersInApp(t: Task): boolean {
   // a new wording proposed for a transcript is taken or kept (POST /sources/proposal), never answered
-  if (t.state !== "waiting" || t.proposal || t.awaitsCheck || (t.awaitsPermission && !t.awaits)) return false;
+  // …nor one handed over (core/handover.ts): it is taken back, not answered
+  if (t.state !== "waiting" || t.proposal || isHanded(t) || t.awaitsCheck || (t.awaitsPermission && !t.awaits)) return false;
   const kind = waitKindOf(t);
   return kind !== "check" && actionsOf(kind, "todo", false, false).includes("answer");
 }
@@ -149,14 +162,14 @@ type Unordered = Omit<Waiting, "item"> & { item: WaitingFields & Record<string, 
 
 /** One thing that waits: the app's item, and what it is (for the terminal). */
 /** A task by hand to set where a house stands (spec 145 T31 Z3): {house: its key as GET /houses gives it, houseDo: "locate"}. */
-function locateItem(tree: Tree, t: Task): { house?: string; houseDo?: "locate" } {
+function locateItem(tree: Tree, t: Task, index: () => HouseIndex): { house?: string; houseDo?: "locate" } {
   const id = locateHandOf(t);
   const h = id ? tree.get<House>(id) : undefined;
-  return h && !h.retracted ? { house: keyOfHouse(tree, h), houseDo: "locate" } : {};
+  return h && !h.retracted ? { house: keyOfHouse(tree, h, index()), houseDo: "locate" } : {};
 }
 
 /** A house as a person reads it: its municipality and number, its name. */
-function houseName(tree: Tree, h: House): string {
+export function houseName(tree: Tree, h: House): string {
   const p = tree.get<Place>(h.place);
   return `${p?.names[0]?.name ?? h.place} ${h.house}${h.name ? ` (${h.name})` : ""}`;
 }
@@ -183,6 +196,8 @@ export interface Waiting {
   importSend?: ImportOffer;
   /** What was deleted in the Strom app earlier and the research only noted (core/deletions.ts, 1222): one item for all. */
   deleted?: Deletion[];
+  /** Many people a send of the Strom app lacks at once (core/missing.ts): one question of all of them. */
+  missing?: MissingWaiting;
   /** A child the person may move after a decision of a hypothesis (spec 194 K5.1): the hypothesis and the move. */
   move?: { hypothesis: Hypothesis; offer: MoveOffer };
   /** A child an agent's decision moved (spec 194 K5.1): the hypothesis and the move, undone or left so by the person. */
@@ -209,23 +224,40 @@ export function inApp(w: Waiting): boolean {
 /**
  * How many things wait, split as the Strom app counts them: all of them (the menu's count), those shown only in the
  * terminal, those in the app that wait for a reply (sent — the app counts only what is to do), and what is to do in
- * the app (its number: all − only here − sent).
+ * the app (its number: all − only here − sent), how much of that is off the lines (off; none: nothing).
+ * A task handed over (core/handover.ts) waits for nobody here: counted only once it is long without a result (`handed`:
+ * how many are not counted — the menu still leads to them).
  */
-export function waitingSplit(items: Waiting[]): { all: number; here: number; sent: number; app: number } {
+export function waitingSplit(all: Waiting[]): { all: number; here: number; sent: number; app: number; off?: number; handed?: number } {
+  const items = all.filter((w) => !w.task || !isHanded(w.task) || ((w.item.handed as HandedSaid | undefined)?.remind ?? handedLong(w.task)));
   const here = items.filter((w) => !inApp(w)).length;
   const sent = items.filter((w) => inApp(w) && w.item.phase === "sent").length;
-  return { all: items.length, here, sent, app: items.length - here - sent };
+  const off = waitingCounts(items).offLine;
+  const handed = all.length - items.length;
+  return { all: items.length, here, sent, app: items.length - here - sent, ...(off ? { off } : {}), ...(handed ? { handed } : {}) };
+}
+
+/**
+ * What is to do in the app, split by the lines (/status waitingCounts, feature waiting.offLine): the lines' work and what
+ * has no task, and what is off the lines. Together the app's number (waitingSplit app).
+ */
+export function waitingCounts(items: Waiting[]): { todo: number; offLine: number } {
+  const todo = items.filter((w) => inApp(w) && w.item.phase === "todo");
+  const offLine = todo.filter(offLines).length;
+  return { todo: todo.length - offLine, offLine };
 }
 
 /**
  * The line "Waiting: N" for the person (of the things, or of their count as kept: core/waitkept.ts): what of it is only here in the terminal and what waits for a reply, each said
- * on its own — the rest is the app's number; as it was only when neither is there (N is the app's number then).
+ * on its own — the rest is the app's number; as it was only when neither is there (N is the app's number then). What is
+ * to do off the lines is no part of N: said after it ("+ 5 off the lines"), as the Strom app does.
  */
 export function waitingLine(lang: string, items: Waiting[] | ReturnType<typeof waitingSplit>, key: "ui.menu.waiting" | "ui.plan.waiting" = "ui.menu.waiting"): string {
   const s = Array.isArray(items) ? waitingSplit(items) : items;
   const parts = [...(s.here ? [ui(lang, "ui.waiting.split.here", { n: s.here })] : []), ...(s.sent ? [ui(lang, "ui.waiting.split.reply", { n: s.sent })] : [])];
-  const count = parts.length ? ui(lang, "ui.waiting.split", { n: s.all, parts: parts.join(", ") }) : String(s.all);
-  return ui(lang, key, { count });
+  const n = s.all - (s.off ?? 0);
+  const count = parts.length ? ui(lang, "ui.waiting.split", { n, parts: parts.join(", ") }) : String(n);
+  return ui(lang, key, { count: s.off ? ui(lang, "ui.waiting.split.offline", { count, n: s.off }) : count });
 }
 
 export interface WaitingOptions {
@@ -284,6 +316,17 @@ export interface WaitingOptions {
    * shows them, APP_SHOWS_MOVE), or for an older app kind "other" with the sentence and the terminal's command.
    */
   moves?: "move" | "other";
+  /**
+   * Many people a send of the Strom app lacks at once (core/missing.ts): always an item kind "missing" — but for an app
+   * before APP_ASKS_MISSING kind "other", with the sentence and the terminal's command.
+   */
+  missing?: "other";
+  /**
+   * What the results of tasks handed over left to the person (the bridge, spec 201 V3): kinds same and result-left for a
+   * Strom app that shows them (APP_SHOWS_HANDOVER); for an older one the rest of a result as an item "other" with the
+   * terminal's command, and the question of two people as the hypothesis it is.
+   */
+  handover?: "app" | "other";
   /** The research's directions, when the caller has them. */
   scopes?: Scope[];
   /**
@@ -541,12 +584,14 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   // the person decides in the terminal its link opens (archive&host=)
   const questions = archiveQuestions(tree);
   const standing = new Set<string>();
+  // of an archive's trouble (no browser, a refusal): its tasks that wait for images by hand too — one item, the archive's
+  const troubled = new Set<string>();
   for (const x of archiveWaitingItems(tree, o.shared, o.claude ?? (() => false))) {
     const q = questions.find((p) => p.key === x.id);
     const kind = x.kind as "permission" | "takeover";
     const group: WaitGroup =
       kind === "permission" ? archiveGroup(tree, String(x.host), typeof x.title === "string" ? x.title : undefined) : { key: "connectors", name: phrase(lang, "wait.group.connectors"), kind: "other" };
-    if (kind === "permission" && Array.isArray(x.tasks)) for (const id of x.tasks) standing.add(String(id));
+    if (kind === "permission" && Array.isArray(x.tasks)) for (const id of x.tasks) (standing.add(String(id)), q?.trouble && troubled.add(String(id)));
     out.push({ ...(q ? { question: q } : {}), item: { ...(x as { id: string; what: string; on: string; at: string }), kind, section: "decide", group, phase: "todo", actions: [] } });
   }
   // an archive (a research waiting for its agent too) asks the person nothing: none waits (put aside at its next write, settleArchive); a task that waits for
@@ -556,11 +601,15 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   const censusHide = censusHidden(new Settings(tree.env, {}).census(tree.config));
   // the history of the houses off: its tasks raised by themselves held, none of them waits for the person (spec 030 part 2)
   const houseHide = houseHidden(tree, new Settings(tree.env, {}).houses(tree.config));
-  const tasks = actsAsArchive(tree) ? [] : tree.list<Task>("task").filter((t) => t.state === "waiting" && !(t.awaitsPermission && !t.awaits && standing.has(t.id)) && !censusHide(t) && !houseHide(t));
+  const tasks = actsAsArchive(tree) ? [] : tree.list<Task>("task").filter((t) => t.state === "waiting" && !(t.awaitsPermission && !t.awaits && standing.has(t.id)) && !(t.awaits && !t.awaitsCheck && troubled.has(t.id)) && !censusHide(t) && !houseHide(t));
   let all = o.scopes;
-  let line: ((t: Task) => string | undefined) | undefined;
+  // where each stands among the lines, as the queue has it: worked out once for all of them (core/offline.ts)
+  let stands: ReturnType<typeof waitStanding> | undefined;
+  const placed = (t: Task) => (stands ??= waitStanding(tree, (all ??= scopes(tree)), new Settings(tree.env, {}).offLine(tree.config)))(t);
   // the books of the research, read once for every wait checked
   let books: BookIndex | undefined;
+  // the houses of the facts, read once for every task that places a house on the map
+  let houses: HouseIndex | undefined;
   // the saves of the agent's browser and the tasks open sessions hold, read once when a task needs them
   let saves: SaveRecord[] | undefined;
   let holders: Map<string, unknown> | undefined;
@@ -569,11 +618,20 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   // the sample research (strom demo, spec 143 K2.2): an agent may work on it, but nothing offers one — no chat with the
   // agent on an item, no return to the agent (an app that knows nothing of a sample shows no such button either)
   const demo = isDemo(tree.config);
+  const groups = handedGroups(tree);
   for (const t of tasks) {
+    // handed over to another person or computer (core/handover.ts): to whom and since when, nothing to do on it here.
+    // An app that knows no such kind shows it among what waits for a reply (phase sent), with no button (no actions)
+    const handed = handedSaid(t, Date.now(), groups);
+    if (handed) {
+      out.push(handedTask(tree, t, handed, placed(t)));
+      continue;
+    }
     // a new wording proposed for a transcript the person read: the proposal and the transcript now, taken or kept in
     // the app (POST <token>/sources/proposal) or at the terminal its link opens
     if (t.proposal) {
       const proposal = proposalJson(tree, t);
+      const at = placed(t);
       out.push({
         task: t,
         item: {
@@ -589,6 +647,8 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
           choices: ["proposal", "keep"],
           ...(proposal ? { proposal } : {}),
           actions: [],
+          // in a research of several lines: where its task stands among them
+          ...(at.why || at.offLine ? at : {}),
         },
       });
       continue;
@@ -603,10 +663,6 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
     const url = taskUrlOf(tree, t, group);
     const to = t.wait?.to?.trim() || (group.kind === "office" ? group.name : undefined);
     const inbox = inboxOf(tree, o.shared, t);
-    all ??= scopes(tree);
-    // its direction, else the one it helps (core/offline.ts)
-    line ??= lineOf(tree, all);
-    const research = line(t);
     // its book (spec 105: the app's groups by book): the one it waits for, else the one its where names
     const book = bookOfTask(tree, t);
     const audit = o.audit && audited(t) ? auditOf(tree, t, { shared: o.shared, index: (books ??= bookIndex(tree)) }) : undefined;
@@ -636,7 +692,9 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
         actions: actionsOf(kind, phase, !!note, !!inbox).filter((a) => !demo || a !== "chat"),
         ...personOf(t),
         ...personsOf(tree, t),
-        ...(research ? { research } : {}),
+        // its direction, else the one it helps; in a research of several lines also how it helps, whether it is off
+        // them and when it comes then, its branch, and why — as in the queue (feature waiting.offLine)
+        ...placed(t),
         ...(book ? { book } : {}),
         // its wait not as strom needs it (and not kept as it is by the person): the codes, the fix strom can make
         // (whole, part, none — GET /waiting/<T…>/fix says it) and what it takes the task to be (POST "expect")
@@ -648,7 +706,7 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
         // the manual tasks to be done needs no task opened one by one
         ...detailOf(t),
         // a task by hand to set where a house stands (spec 145 T31 Z3): the house's key, the app's map of it to set the point
-        ...locateItem(tree, t),
+        ...locateItem(tree, t, () => (houses ??= houseIndex(tree))),
       },
     });
   }
@@ -787,7 +845,8 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   }
   // the tasks a change of the tree marked to look at again (spec 194 Q7): one item — none in an archive (nobody works there)
   if (o.review !== false && !actsAsArchive(tree)) {
-    const marked = tree.list<Task>("task").filter((t) => !t.retracted && t.review && t.state !== "done" && t.state !== "dropped");
+    // (where the agent decides, those its run has or is due to have wait for nobody: spec 194 K6.6)
+    const marked = forPerson(tree, tree.list<Task>("task").filter((t) => !t.retracted && t.review && t.state !== "done" && t.state !== "dropped"));
     if (marked.length)
       out.push({
         item: {
@@ -810,6 +869,8 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   out.push(...importItems(tree));
   // what was deleted in the app earlier and an older strom only noted (1222): the person's, never in an archive
   out.push(...deletedItems(tree));
+  // many people a send of the app lacks at once: one question of all of them, in an archive too (archiveWaiting)
+  out.push(...missingAskedItems(tree, o.missing));
   // what the Strom app sent on its own, waiting to be written or thrown away: the person's own edits
   if (o.sends)
     for (const r of receivedPending(tree.root))
@@ -838,7 +899,9 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   // (the same for a Strom app that decides them by a pick: shown there too, with what it needs of each)
   const hyp = o.hypotheses ? { open: !!o.hypothesesOpen, app: false } : o.hypothesesApp ? { open: o.hypothesesApp.open, app: true } : undefined;
   if (hyp && !actsAsArchive(tree)) {
-    const all = tree.list<Hypothesis>("hypothesis").filter((x) => !x.retracted && !x.mergedInto);
+    // (one asked as a result was taken in is there by itself, kind same: never twice)
+    const apart = new Set(o.handover === "app" ? askedSame(tree).map((x) => x.hypothesis.id) : []);
+    const all = tree.list<Hypothesis>("hypothesis").filter((x) => !x.retracted && !x.mergedInto && !apart.has(x.id));
     const group = { key: "hypotheses", name: phrase(lang, "wait.group.hypotheses"), kind: "other" as const };
     const forApp = (h: Hypothesis) => {
       if (!hyp.app) return {};
@@ -847,20 +910,21 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
       return { ...(person ? { person } : {}), ...(p ? { proposal: p.abandon || !p.variant ? "none" : p.variant } : {}), ...(pickableInApp(h) ? { pick: true } : {}) };
     };
     const only = hyp.app ? {} : { terminalOnly: true as const };
-    for (const h of all.filter((x) => x.proposal).sort((a, b) => a.proposal!.at.localeCompare(b.proposal!.at) || a.id.localeCompare(b.id)))
+    for (const h of all.filter((x) => x.proposal).sort((a, b) => a.proposal!.at.localeCompare(b.proposal!.at) || idOrder(a.id, b.id)))
       out.push({
         hypothesis: h,
         ...only,
         item: { id: h.id, what: h.question, on: "", at: h.proposal!.at, kind: "hypothesis", section: "decide", group, phase: "todo", actions: [], ...forApp(h) },
       });
     if (hyp.open)
-      for (const h of all.filter((x) => x.state === "open" && !x.proposal && !x.leftOpen).sort((a, b) => a.created.localeCompare(b.created) || a.id.localeCompare(b.id)))
+      for (const h of all.filter((x) => x.state === "open" && !x.proposal && !x.leftOpen).sort((a, b) => a.created.localeCompare(b.created) || idOrder(a.id, b.id)))
         out.push({
           hypothesis: h,
           ...only,
           item: { id: h.id, what: h.question, on: "", at: h.created, kind: "hypothesis", section: "decide", group, phase: "todo", actions: [], priority: -1, ...forApp(h) },
         });
   }
+  if (o.handover) out.push(...handedItems(tree, o.handover, o.shared));
   // the children a decision offers to move: the person's own, till moved, left or the decision changed — and those an
   // agent's decision moved, till the person undoes the move or leaves it so
   if (o.moves) out.push(...moveItems(tree, o.moves));
@@ -896,11 +960,11 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   for (const x of out) if (!names.has(x.item.group.key)) names.set(x.item.group.key, x.item.group.name);
   for (const x of out) x.item.group = { ...x.item.group, name: names.get(x.item.group.key)! };
   // what helps most: worked out once for every item, the tasks behind each — a task's own (never a new wording of a
-  // transcript: a decision, no work in a book), an archive question's tasks
+  // transcript: a decision, no work in a book; nor one handed over), an archive question's tasks
   if (o.gain) {
     const behind = (x: Unordered): Task[] =>
       x.task
-        ? x.task.proposal
+        ? x.task.proposal || isHanded(x.task)
           ? []
           : [x.task]
         : x.item.kind === "permission" && Array.isArray(x.item.tasks)
@@ -968,6 +1032,26 @@ function deletedItems(tree: Tree): Unordered[] {
     },
   ];
 }
+/**
+ * Many people a send of the Strom app lacks at once (core/missing.ts): W-N-I…, one item for all of them while the person
+ * said nothing — in the terminal (strom sync missing) or in the app (GET /waiting/W-N-I…/preview, POST {do: keep|each|undo}).
+ */
+function missingAskedItems(tree: Tree, as?: "other"): Unordered[] {
+  const w = missingWaiting(tree);
+  if (!w) return [];
+  const what = ui(tree.lang, "ui.waiting.missing", { count: w.people.length, of: w.of });
+  const group = { key: "app", name: phrase(tree.lang, "wait.group.app"), kind: "other" as const };
+  const id = missingKey(w.input);
+  return [
+    {
+      missing: w,
+      item:
+        as === "other"
+          ? { id, what: `${what}: strom sync missing ${w.input}`, on: "", at: w.at, kind: "other", section: "other", group, phase: "todo", actions: [] }
+          : { id, what, on: "", at: w.at, kind: "missing", section: "decide", group, phase: "todo", actions: ["answer"], input: w.input, day: w.at.slice(0, 10), count: w.people.length, of: w.of, samples: missingItems(tree, w, 3).map(({ id: person, name }) => ({ id: person, name })) },
+    },
+  ];
+}
 /** The one item of the deletions noted. */
 export const DELETED_ITEM = "W-D";
 
@@ -983,6 +1067,8 @@ export function importWaiting(tree: Tree, id: string): Waiting | undefined {
  * not decide the terminal's alone), with conflictsApp those a Strom app decides, with what it needs of each.
  */
 function conflictItems(tree: Tree, o: Pick<WaitingOptions, "conflicts" | "conflictsApp" | "claimsApp">): Unordered[] {
+  // what an agent proposed of it (core/taskdecide.ts): an archive says nothing of any
+  const proposed = !isArchive(tree);
   const out: Unordered[] = [];
   for (const c of conflictsToDecide(tree)) {
     const app = o.conflictsApp ? (conflictForApp(tree, c) ?? (o.claimsApp ? claimsForApp(tree, c) : undefined)) : undefined;
@@ -990,10 +1076,60 @@ function conflictItems(tree: Tree, o: Pick<WaitingOptions, "conflicts" | "confli
     out.push({
       conflict: c,
       ...(app ? {} : { terminalOnly: true as const }),
-      item: { id: c.id, what: conflictTitle(tree, c), on: "", at: c.created, kind: "conflict", section: "decide", group: { key: "conflicts", name: phrase(tree.lang, "wait.group.conflicts"), kind: "other" }, phase: "todo", actions: [], ...app },
+      item: { id: c.id, what: conflictTitle(tree, c), on: "", at: c.created, kind: "conflict", section: "decide", group: { key: "conflicts", name: phrase(tree.lang, "wait.group.conflicts"), kind: "other" }, phase: "todo", actions: [], ...app, ...(proposed && c.weighed ? { proposal: c.weighed } : {}) },
     });
   }
   return out;
+}
+
+/** A task handed over, waiting for its result: to whom, since when. */
+function handedTask(tree: Tree, t: Task, handed: NonNullable<ReturnType<typeof handedSaid>>, placed: object = {}): Unordered {
+  return {
+    task: t,
+    item: {
+      id: t.id,
+      what: t.what,
+      on: t.waitingOn ?? "",
+      at: t.updated,
+      kind: "handed",
+      section: "other",
+      group: waitGroupOf(tree, t, tree.lang),
+      phase: "sent",
+      sentAt: t.sent?.at ?? t.updated,
+      sentDay: handed.since,
+      priority: t.priority,
+      handed,
+      actions: [],
+      ...placed,
+    },
+  };
+}
+
+/** What the results taken in left to the person (core/handleft.ts): W-H-<H…> and W-R-<the result>. */
+function handedItems(tree: Tree, as: "app" | "other", shared: string | undefined): Unordered[] {
+  const group = { key: "handed", name: phrase(tree.lang, "wait.group.handed"), kind: "other" as const };
+  const asked = as === "app" ? askedSame(tree) : [];
+  return [
+    ...asked.map(({ hypothesis: h, at, ...x }): Unordered => ({
+      hypothesis: h,
+      item: { id: `W-H-${h.id}`, what: h.question, on: "", at, kind: "same", section: "decide", group, phase: "todo", actions: [], hypothesis: h.id, ...x },
+    })),
+    ...resultsLeft(tree).map(({ result, task, tasks, from, at, items, file }): Unordered => {
+      const what = ui(tree.lang, "ui.waiting.result", { task: tasks?.join(", ") ?? task, name: from.name, count: items });
+      const id = `W-R-${result}`;
+      if (as === "other") return { item: { id, what: `${what}: strom task accept <file>`, on: "", at, kind: "other", section: "other", group, phase: "todo", actions: [] } };
+      return { item: { id, what, on: "", at, kind: "result-left", section: "decide", group, phase: "todo", actions: [], result, task, ...(tasks ? { tasks } : {}), from, items, ...(file && shared && liesThere(shared, file) ? { file } : {}) } };
+    }),
+  ];
+}
+
+/** The tasks handed over, in a research waiting for its agent: nothing else of its tasks is said there. */
+function handedTasks(tree: Tree): Unordered[] {
+  const groups = handedGroups(tree);
+  return tree.list<Task>("task").flatMap((t) => {
+    const handed = t.state === "waiting" ? handedSaid(t, Date.now(), groups) : undefined;
+    return handed ? [handedTask(tree, t, handed)] : [];
+  });
 }
 
 /**
@@ -1001,8 +1137,8 @@ function conflictItems(tree: Tree, o: Pick<WaitingOptions, "conflicts" | "confli
  * and the open conflicts the person decides there, as the terminal has them (spec 177 N1) — those the app decides
  * (conflictsApp: by side; with claimsApp a conflict between sources too); nothing of an agent, the rest is none there.
  */
-export function archiveWaiting(tree: Tree, o: Pick<WaitingOptions, "conflictsApp" | "claimsApp"> = {}): Waiting[] {
-  return ordered([...importItems(tree), ...(o.conflictsApp ? conflictItems(tree, { conflictsApp: true, ...(o.claimsApp ? { claimsApp: true as const } : {}) }) : [])]);
+export function archiveWaiting(tree: Tree, o: Pick<WaitingOptions, "conflictsApp" | "claimsApp" | "missing" | "handover" | "shared"> = {}): Waiting[] {
+  return ordered([...(o.handover ? [...handedItems(tree, o.handover, o.shared), ...handedTasks(tree)] : []), ...importItems(tree), ...missingAskedItems(tree, o.missing), ...(o.conflictsApp ? conflictItems(tree, { conflictsApp: true, ...(o.claimsApp ? { claimsApp: true as const } : {}) }) : [])]);
 }
 
 /**
@@ -1052,11 +1188,21 @@ export function moveWaiting(tree: Tree, id: string): Waiting | undefined {
   return ordered(moveItems(tree, "move", id))[0];
 }
 
-/** The items of one place together, where its first stands. */
-function together<T extends { item: { group: WaitGroup } }>(xs: T[]): T[] {
+/** Whether an item's task is off the lines, helping none (as the queue says it; none in a research of one line). */
+export function offLines(w: { item: Record<string, unknown> }): boolean {
+  return w.item.offLine !== undefined;
+}
+
+/**
+ * The items of one place together, where its first stands. What of a place is all off the lines in its section stands
+ * there on its own: never drawn forward by the lines' work the same place has in another section.
+ */
+function together<T extends { item: { group: WaitGroup; section: WaitSection } & Record<string, unknown> }>(xs: T[]): T[] {
   const by = new Map<string, T[]>();
+  const part = (x: T) => `${x.item.section} ${x.item.group.key}`;
+  const ofLines = new Set(xs.filter((x) => !offLines(x)).map(part));
   for (const x of xs) {
-    const k = x.item.group.key;
+    const k = ofLines.has(part(x)) ? `lines ${x.item.group.key}` : `off ${part(x)}`;
     if (!by.has(k)) by.set(k, []);
     by.get(k)!.push(x);
   }
@@ -1070,12 +1216,14 @@ function ordered(xs: Unordered[]): Waiting[] {
     .sort(
       (a, b) =>
         SECTION_RANK[a.item.section] - SECTION_RANK[b.item.section] ||
+        // off the lines after the lines' work and what has no task, within the section (spec 050 V2)
+        Number(offLines(a)) - Number(offLines(b)) ||
         (a.item.section === "decide" ? (DECIDE_RANK[a.item.kind] ?? 4) - (DECIDE_RANK[b.item.kind] ?? 4) : 0) ||
         prio(b) - prio(a) ||
         a.item.at.localeCompare(b.item.at),
     );
   const sentAt = (x: { item: Record<string, unknown> }) => String(x.item.sentAt ?? x.item.at);
-  const sent = xs.filter((x) => x.item.phase === "sent").sort((a, b) => sentAt(a).localeCompare(sentAt(b)));
+  const sent = xs.filter((x) => x.item.phase === "sent").sort((a, b) => Number(offLines(a)) - Number(offLines(b)) || sentAt(a).localeCompare(sentAt(b)));
   return [...together(todo), ...together(sent)].map((x, order) => ({ ...x, item: { ...x.item, order } }));
 }
 

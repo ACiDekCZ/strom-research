@@ -159,6 +159,7 @@ test("the app's own events replayed: preview_start counted, its tab kept from it
 test("an archive only a person's browser goes to: the built-in browser refused with Chrome's advice until the person allows it, then counted at a person's pace; navigate and tabs_create the same; the remote-devices prefix too", opts, async () => {
   const w = new World();
   await w.withTree();
+  w.asks();
   terms(w, [{ host: "browser.example.org", level: "restricted", browserOnly: true, quoteFrom: "robots", terms: "https://browser.example.org/robots.txt", quote: "User-agent: * / Disallow: /" }]);
   const env = { STROM_TEST_HUMAN_PACE_MS: "7000" };
   const advice = /only through a person's browser, and the person has not allowed it "through the browser" \(strom allow archive browser\.example\.org --way browser — the person's, never yours\): not through the browser either/;

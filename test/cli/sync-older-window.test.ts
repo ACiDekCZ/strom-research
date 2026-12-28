@@ -10,6 +10,7 @@ import { execFileSync } from "node:child_process";
 import { World, hasGit } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { exportGedcom } from "../../src/gedcom/export.ts";
+import { lineMarks, lineNames } from "../../src/core/lineages.ts";
 import { receiveTree, receivedAll } from "../../src/core/sync.ts";
 import type { Conflict, Family, Person } from "../../src/core/model.ts";
 
@@ -31,27 +32,29 @@ const waits = (w: World) => open(w).list<Conflict>("conflict").filter((x) => x.s
  */
 async function setUp(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["source", "add", "Narození Josefa Lhotáka 1812", "--kind", "birth", "--transcript", "Josef, syn Jana Lhotáka."]); // S0001
-  await w.ok(["source", "add", "Křest Karla Lhotáka 1840", "--kind", "baptism", "--transcript", "Karel, syn Josefa Lhotáka."]); // S0002
-  await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M"], PERSON);
-  await w.ok(["event", "add", "P1", "BIRT", "--date", "1812", "--place", "Lhota", "--cite", "S1"], PERSON); // E0001
-  await w.ok(["event", "add", "P1", "OCCU", "--value", "tkadlec", "--date", "1850"], PERSON); // E0002
-  await w.ok(["name", "add", "P1", "Joseph /Lhottak/", "--cite", "S1"], PERSON);
-  await w.ok(["person", "add", "Anna /Lhotecká/", "--sex", "F"], PERSON);
-  await w.ok(["event", "add", "P2", "DEAT", "--date", "1870", "--place", "Lhota", "--age", "55", "--cause", "souchotiny"], PERSON); // E0003
-  await w.ok(["person", "add", "Karel /Lhoták/", "--sex", "M"], PERSON);
-  await w.ok(["event", "add", "P3", "CHR", "--date", "1840", "--place", "Lhota", "--cite", "S2", "--with", "godparent:Matěj Lhotský"], PERSON); // E0004
-  await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F"], PERSON);
-  await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"], PERSON);
-  await w.ok(["person", "add", "Petr /Lhotský/", "--sex", "M"], PERSON);
-  await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", "--child", "P3", "--child", "P4"], PERSON);
-  await w.ok(["event", "add", "F1", "MARR", "--date", "1835", "--place", "Lhota", "--with", "witness:Václav Lhotský"], PERSON); // E0005
-  await w.ok(["family", "add", "--partner", "P6", "--partner", "P4"], PERSON);
-  await w.ok(["event", "add", "F2", "MARR", "--date", "1865", "--place", "Lhota"], PERSON); // E0006
-  for (const [n, s] of [["Tomáš /Lhotský/", "M"], ["Eva /Lhotská/", "F"], ["Vít /Lhotský/", "M"]] as const) await w.ok(["person", "add", n, "--sex", s], PERSON); // P0007–P0009
-  await w.ok(["family", "add", "--partner", "P7", "--partner", "P8", "--child", "P9"], PERSON);
+  await w.ready("setUp", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["source", "add", "Narození Josefa Lhotáka 1812", "--kind", "birth", "--transcript", "Josef, syn Jana Lhotáka."]); // S0001
+    await w.ok(["source", "add", "Křest Karla Lhotáka 1840", "--kind", "baptism", "--transcript", "Karel, syn Josefa Lhotáka."]); // S0002
+    await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M"], PERSON);
+    await w.ok(["event", "add", "P1", "BIRT", "--date", "1812", "--place", "Lhota", "--cite", "S1"], PERSON); // E0001
+    await w.ok(["event", "add", "P1", "OCCU", "--value", "tkadlec", "--date", "1850"], PERSON); // E0002
+    await w.ok(["name", "add", "P1", "Joseph /Lhottak/", "--cite", "S1"], PERSON);
+    await w.ok(["person", "add", "Anna /Lhotecká/", "--sex", "F"], PERSON);
+    await w.ok(["event", "add", "P2", "DEAT", "--date", "1870", "--place", "Lhota", "--age", "55", "--cause", "souchotiny"], PERSON); // E0003
+    await w.ok(["person", "add", "Karel /Lhoták/", "--sex", "M"], PERSON);
+    await w.ok(["event", "add", "P3", "CHR", "--date", "1840", "--place", "Lhota", "--cite", "S2", "--with", "godparent:Matěj Lhotský"], PERSON); // E0004
+    await w.ok(["person", "add", "Marie /Lhotáková/", "--sex", "F"], PERSON);
+    await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"], PERSON);
+    await w.ok(["person", "add", "Petr /Lhotský/", "--sex", "M"], PERSON);
+    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", "--child", "P3", "--child", "P4"], PERSON);
+    await w.ok(["event", "add", "F1", "MARR", "--date", "1835", "--place", "Lhota", "--with", "witness:Václav Lhotský"], PERSON); // E0005
+    await w.ok(["family", "add", "--partner", "P6", "--partner", "P4"], PERSON);
+    await w.ok(["event", "add", "F2", "MARR", "--date", "1865", "--place", "Lhota"], PERSON); // E0006
+    for (const [n, s] of [["Tomáš /Lhotský/", "M"], ["Eva /Lhotská/", "F"], ["Vít /Lhotský/", "M"]] as const) await w.ok(["person", "add", n, "--sex", s], PERSON); // P0007–P0009
+    await w.ok(["family", "add", "--partner", "P7", "--partner", "P8", "--child", "P9"], PERSON);
+  });
   return w;
 }
 
@@ -141,6 +144,69 @@ for (const how of ["unsure", "none"] as const)
       w.cleanup();
     }
   });
+
+/** A name of a lineage given by hand and a bound of it, as the app says them. */
+const APP = "3.42.0-beta.11";
+const named = (t: string, name?: string, founder = false) =>
+  inRecord(
+    t.replace(/^(1 SOUR STROM\r?\n2 VERS ).*$/mu, `$1${APP}`).replace(/^1 _STROM_LINE(?:S|_NAMES) Y\r?\n/gmu, "").replace(/^(1 _STROM_APP_TREE .*\r?\n)/mu, "$11 _STROM_LINES Y\n1 _STROM_LINE_NAMES Y\n"),
+    "P0001",
+    (r) => `${r.replace(/\n1 _STROM_LINE(?:_NAME)? .*/gu, "").replace("\n1 REFN P0001", `${founder ? "\n1 _STROM_LINE FOUNDER" : ""}${name ? `\n1 _STROM_LINE_NAME ${name}` : ""}\n1 REFN P0001`)}\n1 NOTE vzkaz ${++sent}`,
+  );
+const lineage = (w: World) => [lineNames(open(w)).get("P0001"), lineMarks(open(w)).get("P0001")];
+
+test("a lineage's name and bound given, sent, then taken off in the same window: taken off (spec 207)", opts, async () => {
+  const w = await setUp();
+  w.env.STROM_APP_URL = "https://beta.stromapp.info/run/";
+  try {
+    const text = given(w);
+    const a = await send(w, named(text, "Lhotákovi z Lhoty", true));
+    assert.deepEqual(lineage(w), ["Lhotákovi z Lhoty", "FOUNDER"], JSON.stringify(a.changes));
+    const b = await send(w, base(since(named(text, "Lhotákovi z mlýna", true), a.intake), a.intake));
+    assert.deepEqual(lineage(w), ["Lhotákovi z mlýna", "FOUNDER"], JSON.stringify(b.changes));
+    const c = await send(w, base(since(named(text), b.intake), b.intake));
+    assert.deepEqual(lineage(w), [undefined, undefined], JSON.stringify(c.changes));
+    assert.deepEqual(waits(w), []);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("an older window without the newer name of a lineage: asked, both said, the name never lost; decided either way (spec 207)", opts, async () => {
+  const w = await setUp();
+  w.env.STROM_APP_URL = "https://beta.stromapp.info/run/";
+  try {
+    const text = given(w);
+    const a = await send(w, named(text, "Lhotákovi z Lhoty"));
+    const r = await send(w, base(since(named(text), a.intake), "unsure"));
+    assert.equal(lineage(w)[0], "Lhotákovi z Lhoty", JSON.stringify(r.changes));
+    const asked = r.conflicts.filter((c: any) => /Lhotákovi z Lhoty/u.test(c.sides?.research ?? ""));
+    assert.equal(asked.length, 1, JSON.stringify(r.conflicts));
+    const [x] = asked;
+    await w.ok(["conflict", "resolve", x!.id, "--take", "user", "--reasoning", "název být nemá"], PERSON);
+    assert.equal(lineage(w)[0], undefined);
+    await w.ok(["conflict", "resolve", x!.id, "--take", "research", "--reasoning", "přece ano", "--reason", "novější platí"], PERSON);
+    assert.equal(lineage(w)[0], "Lhotákovi z Lhoty");
+    assert.equal((await w.run(["check"])).code, 0);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("an app from before the names, updated with the tree still open: a name another device gave is no taking off (spec 207)", opts, async () => {
+  const w = await setUp();
+  w.env.STROM_APP_URL = "https://beta.stromapp.info/run/";
+  try {
+    await send(w, named(given(w), "Lhotákovi z Lhoty"));
+    const text = given(w, "treeB");
+    const old = await send(w, other(text));
+    assert.equal(lineage(w)[0], "Lhotákovi z Lhoty");
+    const r = await send(w, base(since(named(text), old.intake), old.intake));
+    assert.equal(lineage(w)[0], "Lhotákovi z Lhoty", JSON.stringify(r.changes));
+  } finally {
+    w.cleanup();
+  }
+});
 
 test("a window with today's data changes and sets back unasked; an unchanged tree changes nothing", opts, async () => {
   const w = await setUp();

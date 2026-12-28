@@ -329,7 +329,9 @@ test("stable → beta → stable on an isolated installation: each switch backed
     // d) the beta raised the schema (as a migration would)
     const file = path.join(tree, "strom.json");
     fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, "utf8")), schema: SCHEMA_VERSION + 1, migratedWith: BETA }, null, 2) + "\n");
-    spawnSync("git", ["commit", "-qam", "Data brought to the next schema"], { cwd: tree });
+    // no upkeep of git's own after it: its lock (.git/objects/maintenance.lock) came and went between the two states
+    // compared (found 2026-12-25: CI run 51694687946)
+    spawnSync("git", ["-c", "maintenance.auto=false", "-c", "gc.auto=0", "commit", "-qam", "Data brought to the next schema"], { cwd: tree });
     const before = treeHashes(tree);
     const d1 = inst.switchTo("stable");
     assert.equal(d1.json.bridges, 1, "the bridge started again with the stable");
@@ -715,9 +717,12 @@ test("the Strom app's two copies against a stable and a beta strom (the beta a s
         // test/cli/history-plan.test.ts; run.choose and settings.agent likewise, spec 181: test/cli/run-choose.test.ts;
         // material.regions.find and regions.auto likewise, spec 188: test/cli/regions.test.ts; lists.agent likewise, spec 190:
         // test/cli/lists.test.ts, and lists.describe with tasks.lists: test/cli/list-describe.test.ts; task.review.run
-        // likewise, spec 194: test/cli/task-review-bridge.test.ts; house.familyFind and house.familyCheck likewise, spec 145
-        // T34: test/cli/house-family.test.ts)
-        const gated = new Set(["agent.login", "run.choose", "settings.agent", "origin.ids", "citations.main", "citations.remove", "material.sort", "material.decided", "name-status", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "house.takePicture", "house.findPicture", "house.locate", "house.requestMany", "house.storyMany", "house.request.top", "house.request.town", "house.extend", "house.familyFind", "house.familyCheck", "health.ai", "health.now", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on", "material.regions.find", "regions.auto", "lists.agent", "lists.describe", "tasks.lists", "task.review.run"]);
+        // and task.review.agent likewise, spec 194: test/cli/task-review-bridge.test.ts; house.familyFind and house.familyCheck likewise, spec 145
+        // T34: test/cli/house-family.test.ts; work.gateOff and run.limitLink likewise, B088, B087: test/cli/gate-off.test.ts;
+        // settings.secondReader likewise, spec 193: test/cli/second-reader-bridge.test.ts;
+        // archives.app and archives.device likewise, spec 206: test/cli/archives-app.test.ts;
+        // material.sort.what and batch.what likewise, spec 199: test/cli/material-sort.test.ts, test/cli/batch-what.test.ts)
+        const gated = new Set(["decide.app", "archives.app", "archives.device", "agent.login", "material.sort.what", "batch.what", "settings.secondReader", "work.gateOff", "run.limitLink", "run.choose", "settings.agent", "origin.ids", "citations.main", "citations.remove", "material.sort", "material.decided", "name-status", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "house.takePicture", "house.findPicture", "house.locate", "house.requestMany", "house.storyMany", "house.request.top", "house.request.town", "house.extend", "house.familyFind", "house.familyCheck", "health.ai", "health.now", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on", "material.regions.find", "regions.auto", "lists.agent", "lists.describe", "tasks.lists", "task.review.run", "task.review.agent"]);
         const noIds = (l: readonly string[]) => l.filter((f) => !gated.has(f));
         // the devices of the home network by devices.mode, on by default (spec 094 K3.11): test/cli/devices-quiet.test.ts
         const device = (f: string) => f.startsWith("device.");

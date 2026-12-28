@@ -25,25 +25,27 @@ function section(brief: string, heading: string): string {
 
 async function family(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["research", "new", "Předci", "--new-person", "Jan /Novák/", "--sex", "M", "--born", "1905"]); // P1
-  await w.ok(["person", "add", "Josef /Novák/", "--sex", "M"]); // P2
-  await w.ok(["person", "add", "Marie /Svobodová/", "--sex", "F"]); // P3
-  await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]); // F1
-  await w.ok(["person", "add", "Václav /Novák/", "--sex", "M"]); // P4
-  await w.ok(["family", "add", "--partner", "P4", "--child", "P2"]); // F2
-  await w.ok(["person", "add", "Anna /Nováková/", "--sex", "F"]); // P5
-  await w.ok(["family", "child", "F1", "P5"]);
-  await w.ok(["person", "add", "Karel /Dvořák/", "--sex", "M"]); // P6, another family of the tree
-  await w.ok(["person", "add", "Іван /Шевчук/", "--sex", "M"]); // P7, and one in another script
-  await w.ok(["event", "add", "P2", "RESI", "--place", "Lhota", "--house", "12", "--date", "1900"]);
-  await w.ok(["event", "add", "P2", "OCCU", "--value", "mlynář", "--date", "1905"]);
-  await w.ok(["event", "add", "P4", "OCCU", "--value", "sedlák"]);
-  await w.ok(["event", "add", "P4", "RESI", "--place", "Lhota", "--house", "3"]);
-  await w.ok(["event", "add", "P3", "RESI", "--place", "Ves"]);
-  for (const n of ["první", "druhá", "třetí"]) await w.ok(["note", "add", "P2", `${n}: ${"Josef je mlynář z Lhoty čp. 12, ne jmenovec z Vsi. ".repeat(8)}`]);
-  await w.ok(["recordset", "add", "Lhota N 1900-1910", "--places", "Lhota", "--years", "1900-1910", "--access", "online-free"]); // B1
-  await w.ok(["task", "add", "Křest Jana Nováka", "--level", "link", "--where", "B1", "--why", "rodiče", "--done-when", "zápis", "--about", "P1"]);
+  await w.ready("family", async () => {
+    await w.withTree();
+    await w.ok(["research", "new", "Předci", "--new-person", "Jan /Novák/", "--sex", "M", "--born", "1905"]); // P1
+    await w.ok(["person", "add", "Josef /Novák/", "--sex", "M"]); // P2
+    await w.ok(["person", "add", "Marie /Svobodová/", "--sex", "F"]); // P3
+    await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]); // F1
+    await w.ok(["person", "add", "Václav /Novák/", "--sex", "M"]); // P4
+    await w.ok(["family", "add", "--partner", "P4", "--child", "P2"]); // F2
+    await w.ok(["person", "add", "Anna /Nováková/", "--sex", "F"]); // P5
+    await w.ok(["family", "child", "F1", "P5"]);
+    await w.ok(["person", "add", "Karel /Dvořák/", "--sex", "M"]); // P6, another family of the tree
+    await w.ok(["person", "add", "Іван /Шевчук/", "--sex", "M"]); // P7, and one in another script
+    await w.ok(["event", "add", "P2", "RESI", "--place", "Lhota", "--house", "12", "--date", "1900"]);
+    await w.ok(["event", "add", "P2", "OCCU", "--value", "mlynář", "--date", "1905"]);
+    await w.ok(["event", "add", "P4", "OCCU", "--value", "sedlák"]);
+    await w.ok(["event", "add", "P4", "RESI", "--place", "Lhota", "--house", "3"]);
+    await w.ok(["event", "add", "P3", "RESI", "--place", "Ves"]);
+    for (const n of ["první", "druhá", "třetí"]) await w.ok(["note", "add", "P2", `${n}: ${"Josef je mlynář z Lhoty čp. 12, ne jmenovec z Vsi. ".repeat(8)}`]);
+    await w.ok(["recordset", "add", "Lhota N 1900-1910", "--places", "Lhota", "--years", "1900-1910", "--access", "online-free"]); // B1
+    await w.ok(["task", "add", "Křest Jana Nováka", "--level", "link", "--where", "B1", "--why", "rodiče", "--done-when", "zápis", "--about", "P1"]);
+  });
   return w;
 }
 

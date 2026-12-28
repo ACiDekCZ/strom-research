@@ -13,6 +13,7 @@ import { findDownload, heldBack, loadSaves, type SaveRecord } from "./browser.ts
 import { againPending, awaitedMissing, folderFiles, registeredImages } from "./inboxwait.ts";
 import { parseImageList } from "./media.ts";
 import { siteRefusedSince, webDomain } from "./metrics.ts";
+import { consentOver } from "./signedsave.ts";
 
 /**
  * The saves through the agent's browser a waiting task still waits for, when they are all it waits for and none of them
@@ -23,7 +24,7 @@ export function unsavedOwnWait(tree: Tree, t: Task, o: { shared: string | undefi
   if (t.state !== "waiting" || !t.awaits?.recordset) return undefined;
   const b = t.awaits.recordset;
   const all = loadSaves(tree.root);
-  const saves = all.filter((r) => r.task === t.id && r.recordset === b && r.taken === undefined);
+  const saves = all.filter((r) => r.task === t.id && r.recordset === b && r.taken === undefined && !consentOver(tree, r));
   if (!saves.length) return undefined;
   const missing = awaitedMissing(tree, t, parseImageList(t.awaits.images) ?? [], { have: registeredImages(tree, b), pending: againPending(tree, all) });
   const mine = saves.filter((r) => missing.includes(r.n));
@@ -58,7 +59,7 @@ export function agentSaveWait(tree: Tree, t: Task, all?: SaveRecord[]): AgentSav
   if (t.state !== "waiting" || !t.awaits?.recordset || t.proposal) return undefined;
   const b = t.awaits.recordset;
   const every = all ?? loadSaves(tree.root);
-  const saves = every.filter((r) => r.task === t.id && r.recordset === b && r.taken === undefined);
+  const saves = every.filter((r) => r.task === t.id && r.recordset === b && r.taken === undefined && !consentOver(tree, r));
   if (!saves.length) return undefined;
   const missing = awaitedMissing(tree, t, parseImageList(t.awaits.images) ?? [], { have: registeredImages(tree, b), pending: againPending(tree, every) });
   if (!missing.length || missing.some((n) => !saves.some((r) => r.n === n))) return undefined;

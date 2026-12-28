@@ -23,15 +23,17 @@ strom("session", "close", "--summary", "hotovo", "--next", "další");
 /** Jan Lhoták (P1) and `tasks` tasks of his line, T1 first; the briefs of the sessions `fails` cannot be written. */
 async function world(tasks: number, fails: string[]): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]);
-  for (let i = 0; i < tasks; i++)
-    await w.ok(["task", "add", `Zápis ${i + 1} v Lhotě`, "--level", "locate", "--where", "katalog archivu Lhota", "--why", "rodiče", "--done-when", "zápis", "--about", "P1", "--priority", String(5 - i)]);
-  const agent = path.join(w.home, "agent.mjs");
-  fs.writeFileSync(agent, AGENT);
-  Object.assign(w.env, { STROM_RUNNER_SCRIPT: agent });
-  for (const n of fails) fs.mkdirSync(path.join(w.cwd, ".strom", "briefs", `${n}.md`), { recursive: true });
+  await w.ready(`world ${JSON.stringify([tasks, fails])}`, async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]);
+    for (let i = 0; i < tasks; i++)
+      await w.ok(["task", "add", `Zápis ${i + 1} v Lhotě`, "--level", "locate", "--where", "katalog archivu Lhota", "--why", "rodiče", "--done-when", "zápis", "--about", "P1", "--priority", String(5 - i)]);
+    const agent = path.join(w.home, "agent.mjs");
+    fs.writeFileSync(agent, AGENT);
+    Object.assign(w.env, { STROM_RUNNER_SCRIPT: agent });
+    for (const n of fails) fs.mkdirSync(path.join(w.cwd, ".strom", "briefs", `${n}.md`), { recursive: true });
+  });
   return w;
 }
 

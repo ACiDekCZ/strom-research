@@ -61,10 +61,12 @@ interface Read {
 
 async function setUp(): Promise<{ w: World; dir: string; photo: string }> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Josef /Nowák/", "--sex", "M", "--born", "1815"]); // P0001
-  await w.ok(["place", "add", "Lhota", "--kind", "village", "--unlocated", "test"]);
+  await w.ready("setUp", async () => {
+    await w.withTree();
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Josef /Nowák/", "--sex", "M", "--born", "1815"]); // P0001
+    await w.ok(["place", "add", "Lhota", "--kind", "village", "--unlocated", "test"]);
+  });
   const dir = path.join(w.dir, "doklady ř");
   fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir, "reader.mjs"), READER);

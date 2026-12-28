@@ -34,12 +34,14 @@ async function exported(w: World, name: string): Promise<string> {
 
 async function lhotak() {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]); // P1
-  await w.ok(["person", "add", "Anna /Lhotová/", "--sex", "F"]); // P2
-  await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]);
   const add = async (who: string, kind: string, ...more: string[]) => (await w.ok(["event", "add", who, kind, ...more, "--json"])).json.event.id as string;
+  await w.ready("lhotak", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]); // P1
+    await w.ok(["person", "add", "Anna /Lhotová/", "--sex", "F"]); // P2
+    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]);
+  });
   return { w, add };
 }
 

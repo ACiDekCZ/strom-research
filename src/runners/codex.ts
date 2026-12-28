@@ -71,6 +71,17 @@ function codexFolders(cwd: string, level: "trusted" | "untrusted"): string[] {
 }
 
 /**
+ * Nothing asks in a headless run: `codex exec` has nobody to say yes and refuses whatever would be asked. A folder it does
+ * not trust — a reader's (codexReaderTrust), or one the user's config calls untrusted — makes Codex ask before every
+ * command and every patch, inside the folders its sandbox lets it write too: a reader's report was refused ("approval
+ * request failed"), its reading paid and lost (1224, N2). Never asking widens nothing (checked with 0.177.1, a resumed
+ * session too): the sandbox stays, and a patch or a command outside it, a command asking to run without it, the network,
+ * `rm -f` and an MCP tool that writes are refused — also where the user's config would let a reviewer of Codex's own
+ * say yes. A run without the sandbox (full) asks nothing anyway.
+ */
+export const CODEX_NEVER_ASK = ["-c", 'approval_policy="never"'] as const;
+
+/**
  * Working alone without the user's add-ons (agent.addons off): Codex's plugins (and the MCP servers they bring), its
  * apps, the user's hooks and memories off for this run — the user's own config, model and login kept (never
  * --ignore-user-config: it drops the model and effort too). An MCP server of the user's own config stays: Codex has no
@@ -115,10 +126,10 @@ function cleanArgs(opts: Pick<RunOptions, "clean"> & Partial<Pick<RunOptions, "e
 /** Command-line arguments of a headless run (exported for tests). */
 export function codexArgs(opts: Pick<RunOptions, "model" | "effort" | "extraArgs" | "permissions" | "shared" | "cwd" | "clean"> & Partial<Pick<RunOptions, "env" | "readerFiles">>): string[] {
   const sandbox = opts.readerFiles
-    ? ["--sandbox", "workspace-write", ...codexReaderWritable(opts.readerFiles)]
+    ? ["--sandbox", "workspace-write", ...CODEX_NEVER_ASK, ...codexReaderWritable(opts.readerFiles)]
     : opts.permissions === "full"
       ? ["--dangerously-bypass-approvals-and-sandbox"]
-      : ["--sandbox", "workspace-write", "-c", "sandbox_workspace_write.network_access=true", ...codexWritable(opts.cwd, opts.shared)];
+      : ["--sandbox", "workspace-write", ...CODEX_NEVER_ASK, "-c", "sandbox_workspace_write.network_access=true", ...codexWritable(opts.cwd, opts.shared)];
   return ["exec", "--json", "--skip-git-repo-check", ...sandbox, ...(opts.readerFiles ? codexReaderTrust(opts.cwd) : codexTrust(opts.env ?? {}, opts.cwd)), ...cleanArgs(opts), ...(opts.model ? ["--model", opts.model] : []), ...effortArgs("codex", opts.effort), ...(opts.extraArgs ?? []), "-"];
 }
 
@@ -128,10 +139,10 @@ export function codexArgs(opts: Pick<RunOptions, "model" | "effort" | "extraArgs
  */
 export function codexResumeArgs(id: string, opts: Pick<RunOptions, "model" | "effort" | "permissions" | "shared" | "cwd" | "clean"> & Partial<Pick<RunOptions, "env" | "readerFiles">>): string[] {
   const sandbox = opts.readerFiles
-    ? ["-c", 'sandbox_mode="workspace-write"', ...codexReaderWritable(opts.readerFiles)]
+    ? ["-c", 'sandbox_mode="workspace-write"', ...CODEX_NEVER_ASK, ...codexReaderWritable(opts.readerFiles)]
     : opts.permissions === "full"
       ? ["--dangerously-bypass-approvals-and-sandbox"]
-      : ["-c", 'sandbox_mode="workspace-write"', "-c", "sandbox_workspace_write.network_access=true", ...codexWritable(opts.cwd, opts.shared)];
+      : ["-c", 'sandbox_mode="workspace-write"', ...CODEX_NEVER_ASK, "-c", "sandbox_workspace_write.network_access=true", ...codexWritable(opts.cwd, opts.shared)];
   return ["exec", "resume", "--json", "--skip-git-repo-check", ...sandbox, ...(opts.readerFiles ? codexReaderTrust(opts.cwd) : codexTrust(opts.env ?? {}, opts.cwd)), ...cleanArgs(opts), ...(opts.model ? ["--model", opts.model] : []), ...effortArgs("codex", opts.effort), id, "-"];
 }
 

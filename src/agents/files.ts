@@ -31,8 +31,12 @@ import { codexWindowsRule } from "../core/writable.ts";
 import { gitBash, windowsShellRule } from "../core/winshell.ts";
 import { writableUnasked } from "../core/integrity.ts";
 import { showFile } from "../core/git.ts";
+import { handedName } from "../core/smalltree.ts";
 
 export const MARKER = "<!-- strom: generated above this line (strom agents sync); your own notes below are kept -->";
+
+/** The name of the research; of a task handed over only its number — the rest are its sender's words, no place for them here (spec 201). */
+const ownName = (tree: Tree): string => (tree.config.handover ? `${handedName(tree.config.handover)}, ${tree.config.handover.tasks ? "tasks" : "a task"} handed over` : tree.config.name);
 
 export function agentsMd(tree: Tree, platform: NodeJS.Platform = process.platform): string {
   const lang = langName(tree.config.lang);
@@ -58,7 +62,7 @@ export function agentsMd(tree: Tree, platform: NodeJS.Platform = process.platfor
   --variant B --decision "…"\`) and tell them in a sentence what and why —
   they decide it in strom's menu (What waits); the work goes on meanwhile.
   What they decided you then record on the tree (the brief lists it).`;
-  return `# Family research: ${tree.config.name}
+  return `# Family research: ${ownName(tree)}
 
 This folder is a family tree researched with **strom**, a command-line tool
 that holds the evidence, the method and the history of the research. You are
@@ -310,8 +314,8 @@ export function permissionPath(abs: string): string {
 }
 
 /** What strom keeps in its settings folder that no agent reads or edits: the seal keys, the person's settings,
- * consents, permissions, logins, the phone's connection and the phones paired. */
-const SETTINGS_KEPT = ["keys", "config.json", "consents.json", "archives.json", "logins.json", "agents-taught.json", "shortcut", "phone.json", "phones.json", "phone-run.json", "phone-ask.json"];
+ * consents, permissions, logins, the words of the tasks handed over, the phone's connection and the phones paired. */
+const SETTINGS_KEPT = ["keys", "handovers", "config.json", "consents.json", "archives.json", "archive-sign.json", "logins.json", "agents-taught.json", "shortcut", "phone.json", "phones.json", "phone-run.json", "phone-ask.json"];
 
 /**
  * The parts of strom's settings folder kept from the agents, each with whether it is a folder. The whole folder —
@@ -331,7 +335,7 @@ export function settingsKeptFrom(dir: string, research: string[], platform: Node
   const names = [...new Set([...SETTINGS_KEPT, ...entries])].filter((n) => !keep.some((p) => within(p, path.join(dir, n), platform)));
   return names.sort().map((n) => {
     const p = path.join(dir, n);
-    let folder = n === "keys";
+    let folder = n === "keys" || n === "handovers";
     try {
       folder = fs.statSync(p).isDirectory();
     } catch {

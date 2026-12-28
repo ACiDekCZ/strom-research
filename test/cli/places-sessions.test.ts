@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { World, hasGit, readJsonFile } from "../helpers.ts";
+import { World, hasGit, readJsonFile, atMost } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { readPlacesFile } from "../../src/core/placeid.ts";
 import { placesSessions } from "../../src/cli/menu-links.ts";
@@ -24,10 +24,12 @@ const PLACES = ["Лгота", "Lhotákov".normalize("NFD"), ...Array.from({ leng
 
 async function world(n = PLACES.length): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "1850", "--born-place", PLACES[0]!]);
-  for (const [i, place] of PLACES.slice(1, n).entries()) await w.ok(["person", "add", `Anna${i} /Lhotáková/`, "--sex", "F", "--born", String(1851 + i), "--born-place", place]);
+  await w.ready(`world ${JSON.stringify([n])}`, async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "1850", "--born-place", PLACES[0]!]);
+    for (const [i, place] of PLACES.slice(1, n).entries()) await w.ok(["person", "add", `Anna${i} /Lhotáková/`, "--sex", "F", "--born", String(1851 + i), "--born-place", place]);
+  });
   Object.assign(w.env, { STROM_RUNNER_SCRIPT: agent, STROM_AGENT: "script" });
   return w;
 }
@@ -229,7 +231,7 @@ test("strom run --places: Ctrl-C asks the session at work to finish, then the ru
       await new Promise((r) => setTimeout(r, 100));
     assert.match(out, /▶ N0001/u, out);
     child.kill("SIGINT");
-    const code = await Promise.race([exited, new Promise<"late">((r) => setTimeout(() => r("late"), 60_000))]);
+    const code = await atMost(exited, 60_000, "late" as const);
     if (code === "late") child.kill("SIGKILL");
     assert.equal(code, 0, out);
     assert.match(out, /Ctrl-C: sezení N0001 dostalo žádost skončit/u, out);

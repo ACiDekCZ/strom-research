@@ -25,20 +25,23 @@ type SyncConflict = { id: string; fact: string; take?: boolean; sides?: { user: 
  */
 async function world(): Promise<{ w: World; given: string }> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["lang", "cs"]);
-  await w.ok(["source", "add", "Úmrtí Tomáše Horáka 1865", "--kind", "death", "--transcript", "Tomáš Horák, tkadlec, zemřel."]); // S1
-  await w.ok(["source", "add", "Sňatek Tomáše a Marie 1840", "--kind", "marriage"]); // S2
-  await w.ok(["person", "add", "Tomáš /Horák/", "--sex", "M", "--prefix", "Mgr."]); // P1
-  await w.ok(["event", "add", "P1", "DEAT", "--date", "23 OCT 1865", "--place", "Žďár nad Sázavou", "--cite", "S1"]);
-  await w.ok(["event", "add", "P1", "OCCU", "--value", "tkadlec", "--date", "1865", "--cite", "S1"]);
-  await w.ok(["person", "add", "Marie /Horáková/", "--sex", "F"]); // P2
-  await w.ok(["event", "add", "P2", "DEAT", "--date", "4 MAY 1870", "--place", "Nové Město na Moravě"]); // a lead
-  await w.ok(["person", "add", "Jan /Horák/", "--sex", "M"]); // P3
-  await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
-  await w.ok(["event", "add", "F1", "MARR", "--date", "12 FEB 1840", "--place", "Žďár nad Sázavou", "--cite", "S2"]);
-  const given = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
+  const { given } = await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["lang", "cs"]);
+    await w.ok(["source", "add", "Úmrtí Tomáše Horáka 1865", "--kind", "death", "--transcript", "Tomáš Horák, tkadlec, zemřel."]); // S1
+    await w.ok(["source", "add", "Sňatek Tomáše a Marie 1840", "--kind", "marriage"]); // S2
+    await w.ok(["person", "add", "Tomáš /Horák/", "--sex", "M", "--prefix", "Mgr."]); // P1
+    await w.ok(["event", "add", "P1", "DEAT", "--date", "23 OCT 1865", "--place", "Žďár nad Sázavou", "--cite", "S1"]);
+    await w.ok(["event", "add", "P1", "OCCU", "--value", "tkadlec", "--date", "1865", "--cite", "S1"]);
+    await w.ok(["person", "add", "Marie /Horáková/", "--sex", "F"]); // P2
+    await w.ok(["event", "add", "P2", "DEAT", "--date", "4 MAY 1870", "--place", "Nové Město na Moravě"]); // a lead
+    await w.ok(["person", "add", "Jan /Horák/", "--sex", "M"]); // P3
+    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
+    await w.ok(["event", "add", "F1", "MARR", "--date", "12 FEB 1840", "--place", "Žďár nad Sázavou", "--cite", "S2"]);
+    const given = path.join(w.dir, "given.ged");
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
+    return { given };
+  });
   return { w, given };
 }
 
@@ -188,16 +191,18 @@ test("B-1 through the bridge: the send answers the conflict with its sides; the 
   const info = (await w.ok(["live", "start", "--json"])).json;
   try {
     const text = inRecord(fs.readFileSync(given, "utf8"), "P0001", (r) => r.replace(/\n2 DATE 23 OCT 1865/, ""));
+    // the research changed it since, the app has not loaded that (B091: what the app had is written at once)
+    await w.ok(["event", "edit", (await facts(w, "P1", "DEAT"))[0]!.id, "--date", "24 OCT 1865", "--reason", "zápis má 24."], { tty: true });
     const s = await post(`${info.url}/sync`, text, app);
     assert.equal(s.status, 200, s.body);
     const sb = JSON.parse(s.body);
     assert.deepEqual(
       (sb.conflicts as SyncConflict[]).map((c) => [c.fact, c.take, c.sides]),
-      [["DEAT", true, { user: "Žďár nad Sázavou", research: "23. 10. 1865, Žďár nad Sázavou" }]],
+      [["DEAT", true, { user: "Žďár nad Sázavou", research: "24. 10. 1865, Žďár nad Sázavou" }]],
     );
     const d = await post(`${info.url}/conflict/${sb.conflicts[0].id}`, JSON.stringify({ do: "decide", take: "user" }), { ...app, "Content-Type": "application/json" });
     assert.deepEqual([d.status, JSON.parse(d.body).code], [403, "decide.link"]);
-    assert.deepEqual((await facts(w, "P1", "DEAT")).filter((e) => !e.retracted).map((e) => [e.date, e.place]), [["23 OCT 1865", "Žďár nad Sázavou"]]);
+    assert.deepEqual((await facts(w, "P1", "DEAT")).filter((e) => !e.retracted).map((e) => [e.date, e.place]), [["24 OCT 1865", "Žďár nad Sázavou"]]);
     const tree = JSON.parse(fs.readFileSync(path.join(w.cwd, "strom.json"), "utf8")).id as string;
     const link = await w.run(["link", "open", `strom-research://conflict?tree=${tree}&id=${sb.conflicts[0].id}&do=decide&take=user`], { tty: true, answers: ["a", "Podle matriky zemřelých", ""] });
     assert.equal(link.code, 0, link.out + link.err);

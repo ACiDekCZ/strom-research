@@ -27,6 +27,7 @@ import { answerBranch, daysSince, neverPeople, offLineView, readOffline, writeOf
 import { personNow } from "./quality.ts";
 import { readJsonIfExists, stringifyCanonical } from "./json.ts";
 import { ui } from "../cli/ui.ts";
+import { idOrder, idOrder as byId } from "./idorder.ts";
 
 export const SUGGEST_FILE = "quality/suggest.json";
 /** How far up the open ends are looked for (the root = 1, its parents = 2). */
@@ -86,8 +87,6 @@ interface SuggestFile {
 }
 
 const PERSON_ID = /^P\d{1,9}$/u;
-const idNumber = (id: string) => Number(id.replace(/^\D+/u, "")) || 0;
-const byId = (a: string, b: string) => idNumber(a) - idNumber(b) || a.localeCompare(b);
 
 /** A suggestion's key as the research writes it (s-a-p12 → S-A-P0012); undefined when it is none. */
 export function suggestKey(raw: unknown): string | undefined {
@@ -313,7 +312,7 @@ function work(tree: Tree, settings: Settings): Worked {
   }
   // one suggestion where a branch and the ends lead to the same person and direction: the branch (also a closed one)
   const size = (i: SuggestItem) => ("ends" in i.why ? i.why.ends : i.why.tasks);
-  const order = (a: SuggestItem, b: SuggestItem) => near(a.person) - near(b.person) || size(b) - size(a) || byId(a.person, b.person) || a.id.localeCompare(b.id);
+  const order = (a: SuggestItem, b: SuggestItem) => near(a.person) - near(b.person) || size(b) - size(a) || byId(a.person, b.person) || idOrder(a.id, b.id);
   const endsNow = ends.filter((e) => !both.has(e.person)).sort(order);
   grown.sort(order);
   const items = [...endsNow.slice(0, SUGGEST_PER_TYPE), ...grown.slice(0, SUGGEST_PER_TYPE)].sort(order).slice(0, SUGGEST_MAX);

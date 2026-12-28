@@ -35,15 +35,17 @@ const each = (ns: number[]) => ns.flatMap((n) => ["--at", PAGE(n)]);
 
 async function research(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
-  const downloads = path.join(w.dir, "Stažené soubory");
-  fs.mkdirSync(downloads);
-  await w.ok(["config", "set", "browser.downloads", downloads], { tty: true });
-  await w.ok(["recordset", "add", "Lhota N 1863–1882", "--url", "https://genbaza.pl/actapublica/matrika/detail/4711"]); // B1
-  await w.ok(["task", "add", "Křest Jana", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
-  await w.ok(["allow", "archive", "genbaza.pl", "--way", "browser"], { tty: true });
-  await w.ok(["session", "start", "T1"]);
+  await w.ready("research", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
+    const downloads = path.join(w.dir, "Stažené soubory");
+    fs.mkdirSync(downloads);
+    await w.ok(["config", "set", "browser.downloads", downloads], { tty: true });
+    await w.ok(["recordset", "add", "Lhota N 1863–1882", "--url", "https://genbaza.pl/actapublica/matrika/detail/4711"]); // B1
+    await w.ok(["task", "add", "Křest Jana", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
+    await w.ok(["allow", "archive", "genbaza.pl", "--way", "browser"], { tty: true });
+    await w.ok(["session", "start", "T1"]);
+  });
   return w;
 }
 

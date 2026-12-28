@@ -13,9 +13,8 @@ anything else of the family from a photo here.
    frame is useless to the person. Everyone whose head shows, also in the
    back, half hidden or turned away. A house: the building itself, as a whole.
    Nobody painted, printed or on a photo in the photo.
-3. **A crowd** — count the heads first (a class, a wedding: more than about
-   twenty people), or heads so small in the view that a face is a blur of a
-   few pixels: in tiles — `strom media view I… --crop x,y,w,h --grid` for
+3. **Small heads** (a class, a wedding, a street) — so small in the view that
+   a face is a blur of a few pixels, however many they are: in tiles — `strom media view I… --crop x,y,w,h --grid` for
    each part (rows or halves, overlapping a little), then propose the heads
    of that part **in the part's own fractions** with `--within x,y,w,h` (the
    same four numbers as the crop): strom turns them into the photo's. Heads

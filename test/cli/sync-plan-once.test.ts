@@ -17,15 +17,18 @@ const app = { Origin: "https://beta.stromapp.info" };
 
 async function lhota(): Promise<{ w: World; ged: string }> {
   const w = new World();
-  await w.withTree("Test");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["source", "add", "Křest Vojtěcha Lhotáka 1885", "--kind", "baptism", "--transcript", "Vojtěch, syn Jana Lhotáka."]); // S1
-  await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]); // P1
-  await w.ok(["event", "add", "P1", "CHR", "--date", "3 MAR 1885", "--place", "Lhota", "--cite", "S1"]);
-  await w.ok(["person", "add", "Žofie /Lhotová/", "--sex", "F", "--born", "1888"]); // P2
-  await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
-  const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
+  const { ged } = await w.ready("lhota", async () => {
+    await w.withTree("Test");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["source", "add", "Křest Vojtěcha Lhotáka 1885", "--kind", "baptism", "--transcript", "Vojtěch, syn Jana Lhotáka."]); // S1
+    await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]); // P1
+    await w.ok(["event", "add", "P1", "CHR", "--date", "3 MAR 1885", "--place", "Lhota", "--cite", "S1"]);
+    await w.ok(["person", "add", "Žofie /Lhotová/", "--sex", "F", "--born", "1888"]); // P2
+    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
+    const ged = path.join(w.dir, "strom.ged");
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
+    return { ged };
+  });
   return { w, ged };
 }
 
@@ -69,7 +72,12 @@ test("strom sync <file> --apply plans once: nothing written meanwhile, the plan 
     const r = await w.ok(["sync", file, "--apply", "--json"]);
     assert.equal(r.json.plans, 1, r.out);
     assert.match(r.json.input, /^I\d+$/);
-    for (const k of ["read", "plan", "lock", "apply", "settle"]) assert.equal(typeof r.json.phases[k], "number", k);
+    assert.deepEqual(Object.keys(r.json.phases), ["start", "check", "read", "plan", "lock", "apply", "app", "settle", "commit"]);
+    for (const [k, ms] of Object.entries(r.json.phases)) assert.ok(Number.isInteger(ms) && (ms as number) >= 0, `${k} ${ms}`);
+    // its own commit, made after the answer was put together, is in it
+    assert.ok(r.json.phases.commit > 0, JSON.stringify(r.json.phases));
+    assert.deepEqual(Object.keys(r.json.phaseParts.lock), ["check", "write", "commit"]);
+    assert.deepEqual(Object.keys(r.json.phaseParts.commit), ["check", "git"]);
     assert.equal(typeof r.json.planParts.ours, "number");
   } finally {
     w.cleanup();
@@ -102,7 +110,7 @@ test("a send written at once is counted by its writer: /status says no count whi
     let log = "";
     await until("its line", () => /send R\S+ [\d.]+ MB: /.test((log = liveLog(w))));
     const line = log.split("\n").find((l) => /send R\S+ [\d.]+ MB: /.test(l))!;
-    assert.match(line, /body [\d.]+ s, decode [\d.]+ s, undone [\d.]+ s, known ids\+file [\d.]+ s, writer [\d.]+ s \(read [\d.]+ s, plan [\d.]+ s \(ours [\d.]+ s.*\), plans 2, lock [\d.]+ s, apply [\d.]+ s, settle [\d.]+ s\), files by reference 0, excerpts without FILE 0, with data 0, answered 200 at [\d.]+ s$/, line);
+    assert.match(line, /body [\d.]+ s, decode [\d.]+ s, undone [\d.]+ s, known ids\+file [\d.]+ s, writer [\d.]+ s \(start [\d.]+ s, check [\d.]+ s, read [\d.]+ s, plan [\d.]+ s \(ours [\d.]+ s.*\), plans 2, lock [\d.]+ s \(check [\d.]+ s, plan [\d.]+ s, write [\d.]+ s, commit [\d.]+ s\), apply [\d.]+ s, app [\d.]+ s, settle [\d.]+ s, commit [\d.]+ s \(check [\d.]+ s, git [\d.]+ s\), other [\d.]+ s\), files by reference 0, excerpts without FILE 0, with data 0, answered 200 at [\d.]+ s$/, line);
     for (const name of ["Lhot", "Vojtěch", "Žofie", "Ludmila", "P000"]) assert.ok(!log.includes(name), `${name} in live.log`);
   } finally {
     await w.ok(["live", "stop"]);
@@ -118,7 +126,7 @@ test("a send written at once writes what a sync of the same file writes (a twin 
     const r = await post(`${info.url}/sync`, fs.readFileSync(lhotaEdited(a.ged, path.join(a.w.dir, "z-aplikace.ged")), "utf8"), app);
     assert.equal(r.status, 200, r.body);
     const sent = JSON.parse(r.body);
-    const plain = await b.w.ok(["sync", lhotaEdited(b.ged, path.join(b.w.dir, "z-aplikace.ged")), "--apply", "--json"]);
+    const plain = await b.w.ok(["sync", lhotaEdited(b.ged, path.join(b.w.dir, "z-aplikace.ged")), "--apply", "--json"], { env: { STROM_FOR_APP: "1" } }); // (the person's, as the bridge's are)
     assert.equal(sent.changes, plain.json.changes.length);
     assert.equal(sent.conflicts.length, plain.json.conflicts.length);
     assert.deepEqual(await holds(a.w), await holds(b.w));

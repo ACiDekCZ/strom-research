@@ -22,16 +22,19 @@ function noAgent(w: World): void {
 /** Jan and Marie with their daughter Dana (P3); the tree as both browsers were given it. */
 async function world(): Promise<{ w: World; given: string }> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Jan /Testovský/", "--sex", "M", "--born", "1950"]); // P1
-  await w.ok(["person", "add", "Marie /Testovská/", "--sex", "F"]); // P2
-  await w.ok(["person", "add", "Dana /Testovská/", "--sex", "F"]); // P3
-  await w.ok(["event", "add", "P3", "BIRT", "--date", "1980", "--place", "Horní Ves"]);
-  await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", "--child", "P3"]); // F1
-  noAgent(w);
-  const file = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", file]);
+  const { file } = await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Jan /Testovský/", "--sex", "M", "--born", "1950"]); // P1
+    await w.ok(["person", "add", "Marie /Testovská/", "--sex", "F"]); // P2
+    await w.ok(["person", "add", "Dana /Testovská/", "--sex", "F"]); // P3
+    await w.ok(["event", "add", "P3", "BIRT", "--date", "1980", "--place", "Horní Ves"]);
+    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", "--child", "P3"]); // F1
+    noAgent(w);
+    const file = path.join(w.dir, "given.ged");
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", file]);
+    return { file };
+  });
   return { w, given: fs.readFileSync(file, "utf8") };
 }
 

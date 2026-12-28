@@ -201,6 +201,7 @@ async function throughPages(w: World, args: string[], downloads: string): Promis
 test("ACTA PUBLICA: the catalogue through the person's browser, each image saved from the archive's viewer in the tab — paged through, at least 4 s apart, nothing asked by strom", opts, async () => {
   const w = new World();
   await w.withTree("Lhotákovi");
+  w.asks();
   try {
     const dir = install(w);
     const downloads = path.join(w.dir, "Stažené");

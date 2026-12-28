@@ -115,12 +115,12 @@ export class TaskTaken extends UsageError {
    * A task another session holds (spec 127 K1.5): who, since when, its last sign of life, free by when at the latest
    * (none: a live process on this computer holds it, free when it ends).
    */
-  constructor(task: string, session: string, agent?: string, held?: { who: string; since: string; last: string; until?: string; hint?: string }) {
+  constructor(task: string, session: string, agent?: string, held?: { who: string; since: string; last: string; until?: string; hint?: string; hintCode?: string }) {
     const free = held ? (held.until ? `free by ${held.until} at the latest` : "free when it ends") : "";
     super(`${task} is being worked on in session ${session}${held ? ` (${held.who}, since ${held.since}, last sign ${held.last}, ${free})` : agent ? ` (${agent})` : ""}`, {
       hint: held?.hint ?? "take another task: strom session start (the next free one)",
       code: "task.held",
-      ...(held ? { textCode: held.until ? "task.held" : "task.held.here", hintCode: "task.held", params: { task, session, who: held.who, since: held.since, last: held.last, ...(held.until ? { until: held.until } : {}) } } : {}),
+      ...(held ? { textCode: held.until ? "task.held" : "task.held.here", hintCode: held.hintCode ?? "task.held", params: { task, session, who: held.who, since: held.since, last: held.last, ...(held.until ? { until: held.until } : {}) } } : {}),
     });
     this.name = "TaskTaken";
     this.task = task;

@@ -13,6 +13,7 @@ import { UsageError } from "../core/errors.ts";
 import { mainPerson } from "../core/kin.ts";
 import { resolvePerson } from "../core/people.ts";
 import { knownGenerations, ownerName, pedigree, personCard, recent, treeStats, type CardFact, type PedigreeNode, type Who } from "../core/overview.ts";
+import { sessionSaid } from "../core/theirs.ts";
 import type { Tree } from "../core/tree.ts";
 import type { Family, Person, RecordSet, Session, Source, Task } from "../core/model.ts";
 import { displayName } from "../core/people.ts";
@@ -121,7 +122,7 @@ register(
     path: ["stats"],
     summary: "The research at a glance: people, facts and how sure they are, the ancestors known in each generation, tasks, sessions and their cost",
     group: "analysis",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "person", description: "whose ancestors to count (default: the main person of the tree)" }],
     examples: ["strom stats", 'strom stats "Jan Novák"'],
     run(ctx: Context, { args }) {
@@ -160,7 +161,7 @@ register(
     path: ["pedigree"],
     summary: "The ancestors of a person as a tree, father and mother at each step — who is known, whose birth a record proves, where it ends",
     group: "analysis",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "person", description: "ID (P0001) or name (default: the main person of the tree)" }],
     options: [{ name: "generations", type: "string", value: "<n>", description: "how many generations, the person included (default 5, at most 12)" }],
     examples: ["strom pedigree", 'strom pedigree "Jan Novák" --generations 7'],
@@ -181,7 +182,7 @@ register(
     path: ["person", "card"],
     summary: "One person for the family to read: their life, parents, marriages and children, each fact with how sure it is and its record — and their story",
     group: "people",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "person", description: "ID (P0001) or name", required: true }],
     examples: ['strom person card "Jan Novák"', "strom person card P0001"],
     run(ctx: Context, { args }) {
@@ -214,7 +215,7 @@ register(
     path: ["plan"],
     summary: "What the agent will do next, for the user: the first tasks of the queue in its order, what waits for scans, the stories after them",
     group: "tasks",
-    tree: true,
+    tree: true, quotes: true,
     options: [{ name: "count", type: "string", value: "<n>", description: "how many tasks (default 10)" }],
     examples: ["strom plan", "strom plan --count 20"],
     run(ctx: Context, { opts }) {
@@ -307,7 +308,7 @@ register(
     path: ["recent"],
     summary: "What came in lately: new people, facts added or refined, records, stories, and what the agent did in its sessions",
     group: "analysis",
-    tree: true,
+    tree: true, quotes: true,
     options: [{ name: "days", type: "string", value: "<n>", description: "how many days back (default 7)" }],
     examples: ["strom recent", "strom recent --days 30"],
     run(ctx: Context, { opts }) {
@@ -342,7 +343,7 @@ register(
         out.push(
           "",
           ui(lang, "ui.recent.sessions"),
-          ...r.sessions.slice(0, RECENT_ROWS).map((s) => `  ${humanDay(s.at, lang)} – ${[s.task, s.summary ? truncate(s.summary, 220) : undefined].filter(Boolean).join(": ")}${s.costUsd !== undefined ? ` · ${humanCost(s.costUsd, lang)}${s.costPartial ? "+" : ""}${s.readersUsd ? ui(lang, "ui.stats.cost.readers", { cost: humanCost(s.readersUsd, lang) }) : ""}` : ""}`),
+          ...r.sessions.slice(0, RECENT_ROWS).map((s) => `  ${humanDay(s.at, lang)} – ${[[s.task, s.from ? sessionSaid(tree.get<Session>(s.id), lang) : undefined].filter(Boolean).join(" · "), s.summary ? truncate(s.summary, 220) : undefined].filter(Boolean).join(": ")}${s.costUsd !== undefined ? ` · ${humanCost(s.costUsd, lang)}${s.costPartial ? "+" : ""}${s.readersUsd ? ui(lang, "ui.stats.cost.readers", { cost: humanCost(s.readersUsd, lang) }) : ""}` : ""}`),
           more(r.sessions.length - RECENT_ROWS, lang),
         );
       if (tuning.length) out.push("", ui(lang, "ui.recent.tune"), ...tuning.slice(-RECENT_ROWS).map((e) => tuneLine(e, lang)), more(tuning.length - RECENT_ROWS, lang));

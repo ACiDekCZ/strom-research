@@ -42,18 +42,20 @@ większością aktów.
 <!-- zdroj: research:assets/method/core.md:15-22 „A namesake is not your person“ · assets/method/recording.md:74-76 -->
 
 <a id="R5.2"></a>
-## R5.2 Zmiana z aplikacji przy danej udokumentowanej aktem staje się sprzecznością
+## R5.2 Zmiana z aplikacji przy danej udokumentowanej aktem
 
-Zmiany wysłane z aplikacji Strom badanie zapisuje tak, aby nic, na czym się opiera, nie zniknęło. Zmiana danej, którą
-udokumentował akt, nie nadpisuje więc danej. Powstaje sprzeczność między wartością z aplikacji a wartością badania.
+Zmiany wysłane z aplikacji Strom badanie zapisuje tak, aby nic, na czym się opiera, nie zniknęło. Do badania 1.46.0
+zmiana danej, którą udokumentował akt, nie nadpisuje danej i powstaje sprzeczność między wartością z aplikacji a
+wartością badania. W nowszym badaniu zmiana obowiązuje od razu, a sprzeczność powstaje tylko w wymienionych
+przypadkach (niżej).
 
 - **Granice:** co dzieje się ze zmianą z aplikacji:
   1. nowa dana lub osoba: zapisuje się jako **Wskazówka** ze źródłem „Zmiany w aplikacji Strom (…)”;
   2. zmiana danej, której akt nie dokumentuje: dana zostaje poprawiona (z powodem);
   3. uściślenie danej udokumentowanej aktem (miejsce tam, gdzie go nie było, dzień do roku, dokładniejsze miejsce):
      zostaje dopisane do danej, bez sprzeczności;
-  4. inna zmiana danej udokumentowanej aktem: **sprzeczność**. Tak samo przy imieniu, tytule przed nazwiskiem i po
-     nazwisku oraz płci;
+  4. inna zmiana danej udokumentowanej aktem: do badania 1.46.0 **sprzeczność**, w nowszym obowiązuje zmiana. Tak
+     samo przy imieniu, tytule przed nazwiskiem i po nazwisku oraz płci;
   5. dziecko przypisane do innych rodziców niż ci, przy których badanie prowadzi je jako urodzone: zawsze sprzeczność
      „rodzice”;
   6. osoba usunięta w jednej kopii aplikacji i w międzyczasie zmieniona gdzie indziej (w innej kopii lub w badaniu):
@@ -68,13 +70,28 @@ udokumentował akt, nie nadpisuje więc danej. Powstaje sprzeczność między wa
 - Ta sama zmiana wysłana ponownie nie zakłada nowej sprzeczności. Zmiana zmieniona inaczej tylko nadpisuje stronę
   aplikacji w otwartej sprzeczności, gdy wysyła ją okno, które zna w niej swoją wartość; inne okno z inną wartością
   zakłada własną sprzeczność.
+- **Od badania nowszego niż 1.46.0:** zmiana z aplikacji obowiązuje od razu także przy danej udokumentowanej aktem.
+  Pierwotna dana zostaje odłożona razem ze źródłem i można ją przywrócić (`strom sync undo I…`).
+  - **Pytanie zostaje, gdy:**
+    - badanie samo zmieniło daną od ostatniego przekazania;
+    - człowiek usunął w aplikacji daną udokumentowaną aktem;
+    - w zmianie brakuje części danej (daty, miejsca, opisu) i nie da się poznać, że usunął ją człowiek: plik pochodzi
+      z aplikacji starszej niż 3.41.0 lub nie podaje wersji, albo tej części brakuje przy wszystkich danych tego
+      samego rodzaju;
+    - badanie w międzyczasie zapisało obok inne narodziny, chrzest, zgon, pogrzeb, kremację, ślub lub rozwód.
+  - **Za zmianę nie liczy się** sama inna forma zapisu ani słowa przeniesione do notatki.
+  - Dana usunięta w aplikacji, na której zmianę czeka już pytanie, ma jedno pytanie, nie dwa.
+  - **Starsze otwarte pytania,** które według tych zasad by nie powstały, badanie przy pierwszym uruchomieniu samo
+    zamyka. Najpierw robi kopię zapasową; gdy nie da się jej zrobić, nie zamyka niczego i próbuje następnym razem.
+    Pytanie, w którym w zmianie brakuje tylko daty, miejsca lub opisu, zostaje otwarte. Z powrotem:
+    `strom fixes undo app-edits`.
 - **Obsługa:** aplikacja: po wysłaniu **Zapisano, N sprzeczności do rozstrzygnięcia** i **Pokaż**. Terminal: wydruk
   `strom sync` przy każdej zmianie podaje **sprzeczność do rozstrzygnięcia (badanie ma to z aktu)** albo
   **sprzeczność do rozstrzygnięcia (badanie podaje innych rodziców)**. Wysłanie można cofnąć: `strom sync undo I…`.
 - **Obowiązuje od:** badanie 1.5.0. Uściślenie bez sprzeczności i sprzeczność rodziców od 1.12.0, sprzeczność osoby
   usuniętej od 1.20.0, punkty 7 i 8 oraz własna sprzeczność innego okna w badaniu nowszym niż 1.45.0.
 
-<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 · research:src/core/sync.ts:1-19, recordBacked :2238, výběr akce :2406-2520 (refine :2511, addsTo :3475), parentsConflict :2848, openConflict :3486, conflictOfEdit :4888 · src/core/conflicts.ts:19 isEditConflict · cs.json ui.sync.do.conflict, ui.sync.do.parents, ui.sync.do.refine, ui.sync.source.app.day · app:strings.ts sync.flyConflict, sync.showConflicts, sync.writtenConflictsSub · CHANGELOG.cs.md 1.20.0 -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 · research:src/core/sync.ts:1-19, recordBacked :2238, výběr akce :2406-2520 (refine :2511, addsTo :3475), parentsConflict :2848, openConflict :3486, conflictOfEdit :4888 · src/core/conflicts.ts:19 isEditConflict · cs.json ui.sync.do.conflict, ui.sync.do.parents, ui.sync.do.refine, ui.sync.source.app.day · app:strings.ts sync.flyConflict, sync.showConflicts, sync.writtenConflictsSub · CHANGELOG.cs.md 1.20.0 · research:c8d30936, 01301cbd, bb64db20, b0f1f301, a93df659, f985f54d, 466566ba, 84946a33, acd382c5, b113e568, da48a5c6 src/core/sync.ts sameFactShapes -->
 
 <a id="R5.2.1"></a>
 ### R5.2.1 Kiedy obowiązuje zmiana z aplikacji
@@ -84,6 +101,9 @@ Opcja drzewa wyznacza, co dzieje się ze zmianą danej udokumentowanej aktem:
 - **sprzeczność do rozstrzygnięcia** (domyślnie): badanie trzyma wartość z aktu i zakłada sprzeczność;
 - **obowiązuje zmiana z aplikacji:** dana z aktu zostaje wycofana z powodem i obowiązuje zmiana. Nic się nie usuwa,
   w historii zostaje.
+- **Od badania nowszego niż 1.46.0** zmiana z aplikacji obowiązuje także bez tej opcji ([R5.2](#R5.2)). Opcja
+  rozstrzyga wtedy tylko o danej, którą badanie w międzyczasie samo zmieniło: **sprzeczność do rozstrzygnięcia** pyta,
+  **obowiązuje zmiana z aplikacji** bierze zmianę.
 - **Granice:** Archiwum Strom i badanie, które czeka na swojego agenta, przyjmują zmiany z aplikacji zawsze jako
   obowiązujące. Sprzeczność rodziców i sprzeczność osoby usuniętej powstają także tam.
 - **Obsługa:** terminal: `strom config set sync.edits conflict|user`. Opcja obowiązuje dla jednego drzewa. Włączyć
@@ -91,7 +111,7 @@ Opcja drzewa wyznacza, co dzieje się ze zmianą danej udokumentowanej aktem:
   pierwszeństwo przed tym, co mówi zapis?”.
 - **Obowiązuje od:** badanie 1.5.0; Archiwum Strom i pytanie do człowieka od 1.12.0.
 
-<!-- zdroj: research:v1.25.2 src/core/config.ts:283 sync.edits · src/commands/setup.ts:1163-1167 syncDecisions requireHuman · src/core/sync.ts:2283-2285 mirror · src/core/state.ts:44 actsAsArchive · cs.json ui.sync.mode.conflict, ui.sync.mode.user, ui.sync.edits.archive, ui.consent.edits.user -->
+<!-- zdroj: research:v1.25.2 src/core/config.ts:283 sync.edits · src/commands/setup.ts:1163-1167 syncDecisions requireHuman · src/core/sync.ts:2283-2285 mirror · src/core/state.ts:44 actsAsArchive · cs.json ui.sync.mode.conflict, ui.sync.mode.user, ui.sync.edits.archive, ui.consent.edits.user · research:c8d30936 -->
 
 <a id="R5.3"></a>
 ## R5.3 Kto rozstrzyga sprzeczność

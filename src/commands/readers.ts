@@ -18,12 +18,15 @@ import { readerSettings, readerStall } from "../core/reader.ts";
 import { readerLimit } from "../core/readstats.ts";
 import { RUNNERS } from "../runners/index.ts";
 import { permissionPath } from "../agents/files.ts";
+import { freshViews } from "../core/views.ts";
 import { viewSizesFor } from "../core/viewsizes.ts";
 import type { Tree } from "../core/tree.ts";
 import type { Settings } from "../core/config.ts";
 import { configDir, type Env } from "../core/paths.ts";
 import { deadlineOf, finishOf, refuseReadersWhenFinishing } from "../core/clock.ts";
+import { renameRetrying } from "../core/json.ts";
 import { readerSlot, readerSlotWait } from "../core/machine.ts";
+import { limitResets } from "../core/planlimit.ts";
 import { recordReader, tokensOf, usageOpt } from "../core/metrics.ts";
 import { imageSizeOfFile } from "../image/index.ts";
 import { currentSession } from "../core/session.ts";
@@ -72,6 +75,8 @@ export interface ReadMore {
   head?: string;
   /** Stops the reader (a reading cancelled): its outcome is "stopped". */
   signal?: AbortSignal;
+  /** What its environment holds besides (JUDGE_ENV: every strom refused there). */
+  env?: Record<string, string>;
   /** A document read (strom document read): its pages as viewed and what the research knows of its source — what a service reads by. */
   doc?: { pages: DocPageView[]; source?: SourceAbout | undefined };
 }
@@ -179,11 +184,14 @@ export function writeFresh(root: string, file: string, text: string): void {
     throw new StromError(`${dir} leads out of the research (${real(dir)}): strom writes no reading there`, { code: "read.outside", hint: `remove the link at ${dir} (it is no folder of the research's)` });
   }
   // a file of its own beside it (never opened through a link), then put in its place: a link at its name is replaced
-  // itself, never written through; whoever reads the report meanwhile reads it whole
-  const temp = path.join(dir, `.${path.basename(file)}.${process.pid}.${randomBytes(4).toString("hex")}.part`);
+  // itself, never written through; whoever reads the report meanwhile reads it whole. Named .tmp, as every such file of
+  // a research: its .gitignore leaves those out. Under another name (.part) the commit of a reader ending beside this
+  // one, or of any write of the session (notes/ goes with each), listed it, found it renamed and failed: "git add
+  // failed: unable to stat" — what that command wrote taken back
+  const temp = path.join(dir, `.${path.basename(file)}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`);
   try {
     fs.writeFileSync(temp, text, { flag: "wx" });
-    fs.renameSync(temp, file);
+    renameRetrying(temp, file);
   } catch (e) {
     fs.rmSync(temp, { force: true });
     throw e;
@@ -519,6 +527,7 @@ export function readers(ctx: Context, tree: Tree, shared: string, kind: string, 
     }
   };
   const readIn = async (name: string, views: string[], title: string, prompt: (report: string) => string, more: ReadMore = {}) => {
+    freshViews(views);
     const report = path.join(reportsDir, `${stem}-${name}.md`);
     const own = readerRoomDir(ctx.env, shared, tree.root, `${stem}-${name}`);
     // the reader writes its draft in its own room, never into the research an agent's sandbox writes (a link there
@@ -544,7 +553,7 @@ export function readers(ctx: Context, tree: Tree, shared: string, kind: string, 
       kickoff: text,
       name: readerSessionName(tree, ctx.env, title),
       // (not the marks of the agent that ran strom read: the reader is an agent of its own)
-      env: { ...withoutAgentMarks(env), STROM_NONINTERACTIVE: "1", STROM_READER: "1" },
+      env: { ...withoutAgentMarks(env), STROM_NONINTERACTIVE: "1", STROM_READER: "1", ...more.env },
       settingsFile,
       reader: true,
       readerFiles: { views, report: draft, room: own },
@@ -567,12 +576,14 @@ export function readers(ctx: Context, tree: Tree, shared: string, kind: string, 
     leaveReaderRoom(own);
     writeFresh(tree.root, report, written);
     // the reader as it went, for the measure of the reading of scans (core/metrics.ts)
+    const resets = limitResets(r);
     recordReader(tree, ctx.env, {
       reader: `${kind}-${stem}-${name}`,
       kind,
       agent: agentId,
       key: sizes.asked ?? sizes.key,
       model,
+      effort,
       reported: r.metrics.model,
       views: views.length,
       // the views it was given, by their file: two readers of one reading (a document read twice) each get their own
@@ -582,6 +593,7 @@ export function readers(ctx: Context, tree: Tree, shared: string, kind: string, 
         return n + (s ? s.width * s.height : 0);
       }, 0),
       outcome: r.outcome,
+      ...(resets ? { resets } : {}),
       // its service went silent after a retry (outcome "error": halted, as an older strom reads it too), and how often
       ...(r.stalled ? { stalled: true } : {}),
       ...(r.stalls ? { stalls: r.stalls } : {}),

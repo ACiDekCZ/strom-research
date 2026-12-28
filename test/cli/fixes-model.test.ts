@@ -22,14 +22,16 @@ const opts = { skip: !hasGit };
 /** Images 1–3 of B0001 (M0001–M0003), the script agent reading. */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  w.env.STROM_AGENT = "script";
-  await w.ok(["recordset", "add", "Kniha křtů 1840–1860", "--kinds", "baptism"]);
-  const dir = path.join(w.dir, "skeny");
-  fs.mkdirSync(dir);
-  for (const [i, grey] of [[1, 200], [2, 180], [3, 160]] as const)
-    fs.writeFileSync(path.join(dir, `s000${i}.jpg`), encodeImage({ width: 400, height: 300, channels: 3, data: new Uint8Array(400 * 300 * 3).fill(grey) }, "jpeg"));
-  await w.ok(["media", "add", dir, "--recordset", "B1"]);
+  await w.ready("world", async () => {
+    await w.withTree();
+    w.env.STROM_AGENT = "script";
+    await w.ok(["recordset", "add", "Kniha křtů 1840–1860", "--kinds", "baptism"]);
+    const dir = path.join(w.dir, "skeny");
+    fs.mkdirSync(dir);
+    for (const [i, grey] of [[1, 200], [2, 180], [3, 160]] as const)
+      fs.writeFileSync(path.join(dir, `s000${i}.jpg`), encodeImage({ width: 400, height: 300, channels: 3, data: new Uint8Array(400 * 300 * 3).fill(grey) }, "jpeg"));
+    await w.ok(["media", "add", dir, "--recordset", "B1"]);
+  });
   return w;
 }
 

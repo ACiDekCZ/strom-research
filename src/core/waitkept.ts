@@ -23,6 +23,10 @@ export interface WaitCount {
   here: number;
   sent: number;
   app: number;
+  /** Of what is to do in the app, off the lines (none: nothing). */
+  off?: number;
+  /** Tasks handed over to somebody else, never among `all` (none: nothing). */
+  handed?: number;
 }
 
 const FILE = path.join(".strom", "cache", "waiting.json");

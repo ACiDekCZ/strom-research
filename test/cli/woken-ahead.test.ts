@@ -31,13 +31,15 @@ function saved(from: string, to: string): void {
 /** Jan Lhoták (P1); B0001 a book of Lhota; T1–T3 work of his line (priority 5, 4, 3), T4–T5 in the book (2, 1). */
 async function world(): Promise<{ w: World; shared: string; folder: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]);
-  await w.ok(["recordset", "add", "Lhota N 1784–1820", "--url", "https://archive.example.org/book/77"]); // B1
-  for (const [what, priority] of [["Křest Jana", "5"], ["Oddavky rodičů", "4"], ["Úmrtí děda", "3"]] as const)
-    await w.ok(["task", "add", what, "--level", "locate", "--where", "katalog archivu Lhota", "--why", "rodiče", "--done-when", "zápis", "--about", "P1", "--priority", priority]);
-  for (const [what, priority] of [["Křest otce v knize Lhota", "2"], ["Křest matky v knize Lhota", "1"]] as const)
-    await w.ok(["task", "add", what, "--level", "link", "--where", "B1", "--why", "rodiče", "--done-when", "zápis", "--about", "P1", "--priority", priority, "--anyway"]);
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]);
+    await w.ok(["recordset", "add", "Lhota N 1784–1820", "--url", "https://archive.example.org/book/77"]); // B1
+    for (const [what, priority] of [["Křest Jana", "5"], ["Oddavky rodičů", "4"], ["Úmrtí děda", "3"]] as const)
+      await w.ok(["task", "add", what, "--level", "locate", "--where", "katalog archivu Lhota", "--why", "rodiče", "--done-when", "zápis", "--about", "P1", "--priority", priority]);
+    for (const [what, priority] of [["Křest otce v knize Lhota", "2"], ["Křest matky v knize Lhota", "1"]] as const)
+      await w.ok(["task", "add", what, "--level", "link", "--where", "B1", "--why", "rodiče", "--done-when", "zápis", "--about", "P1", "--priority", priority, "--anyway"]);
+  });
   const shared = path.join(w.home, "shared");
   return { w, shared, folder: path.join(shared, "inbox", inboxFolderFor({ id: "B0001", title: "Lhota N 1784–1820" })) };
 }

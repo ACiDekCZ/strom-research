@@ -438,6 +438,8 @@ hat sie ein Inhaltsverzeichnis.
   ([S10.14](#S10.14)) · **Mit Agent besprechen** ([S10.9](#S10.9)) · **Material anhängen…** · **Recherche aus Datei übernehmen…** ([S10.8](#S10.8)) · **Mit anderem Haus
   zusammenführen…** · **Es ist ein anderes Haus…**; ab App 3.40.0 auch **Familie außerhalb des Stammbaums finden**
   ([S10.3.8](#S10.3.8)), **Weiter zurück** und **Weiter nach vorn** ([S10.3.9](#S10.3.9)).
+- **App neuer als 3.41.0:** ⋯ hat auch **Zur Liste…**. Ein Haus aus einer Liste, die hinweist, hat hinter der Nummer
+  ein Symbol; ein Klick öffnet die Notiz zum Haus ([A11.13](A11-lists-of-people.md#A11.13)).
 - **Bedienung:** App: **Hausseite ›** im Fenster **Häuser**, in der Sprechblase eines Hauses auf der Karte und beim
   Link auf ein Haus in der Personenseite ([S10.11](#S10.11)).
 - **Gilt seit:** App 3.33.0; App 3.40.0: Besitzer und Bewohner nach Jahren
@@ -457,13 +459,14 @@ Ein Satz unter der Karte sagt, woher die Lage stammt.
 | **Lage bestätigt** | ein Mensch hat den Punkt der Forschung bestätigt |
 | **Lage nach der heutigen Hausnummer · hohe Sicherheit** | die Forschung fand das Haus im heutigen Adressregister |
 | **Lage laut Forschung · hohe Sicherheit** | ein anderer sicherer Punkt der Forschung (Kataster, alte Karte, Beschreibung) |
-| **Lage unsicher (die Nummer kann sich geändert haben)** | ein Punkt der Forschung ohne hohe Sicherheit |
+| **Lage laut Forschung · mittlere Sicherheit** | ein Punkt der Forschung mit mittlerer Sicherheit (App neuer als 3.41.0) |
+| **Lage unsicher (die Nummer kann sich geändert haben)** | nur eine Schätzung oder der Punkt der Gemeinde; bis App 3.41.0 jeder Punkt der Forschung ohne hohe Sicherheit |
 | **Die Lage des Hauses ist unbekannt; gezeigt wird der Ort.** | ohne Punkt |
 
 - **Kartenebene:** **Heute** und die Ebenen, die die Forschung für den Ort des Hauses geliefert hat: **Orthofoto
   heute** und **Luftbilder 1950er** (Tschechien). Ohne sie „Nur die heutige Karte; weitere Ebenen hat die Forschung für
   dieses Land nicht geliefert.“
-- **Lage bestätigen** gibt es nur bei einem unsicheren Punkt der Forschung, zu dem ein Mensch noch nichts gesagt hat.
+- **Lage bestätigen** gibt es nur bei einem Punkt der Forschung ohne hohe Sicherheit, zu dem ein Mensch noch nichts gesagt hat.
   **Punkt verschieben** verschiebt den Punkt durch Ziehen. Beides wird im Stammbaum gespeichert (ein Schritt
   **Rückgängig**) und bei einer Forschung, die das kann, auch in der Forschung als Wort eines Menschen.
 - **Anderswo öffnen:** OpenStreetMap, Mapy.com, Google Maps, Street View und die heutige Ansicht, mit dem Hinweis „Lage
@@ -1318,11 +1321,17 @@ Wenn die Forschung die Lage eines Hauses nicht findet ([S10.6.3](#S10.6.3)), bek
   bestimmen…**: das öffnet die Karte des Hauses zum Setzen des Punkts. Das aufgeklappte Haus zeigt die Schritte des
   Agenten („Agent: …“) und „Die Aufgabe wartet unter Zu erledigen.“ **Lage des Hauses suchen** wird bei einem solchen
   Haus nicht angeboten.
+- **Lage nur nach Gemeinde** (App neuer als 3.41.0 mit Forschung neuer als 1.46.0): Etikett eines Hauses in der Liste der
+  Häuser statt **Lage**, wenn das Haus nur einen groben Punkt hat (Punkt der Gemeinde oder Schätzung), keinen ausreichend
+  guten. Ein Klick öffnet die Karte des Hauses zum Setzen des Punkts, wie **Lage von Hand bestimmen…**; wo sich der
+  Stammbaum nicht ändern lässt, ist das Etikett nur zum Lesen. Ein Haus mit grobem Punkt zählt zu den Häusern, deren Lage
+  zu suchen ist ([S10.2.2](#S10.2.2)).
 - **Grenzen:** nicht im Strom-Archiv; den Punkt gibt nur ein Mensch, der Agent nimmt die Aufgabe nicht.
 - **Bedienung:** App: **Lage von Hand bestimmen…**, Karte des Hauses ([S10.3.1](#S10.3.1)). Terminal: `strom house
   add location <Haus> --none --text "<was durchgesehen wurde>" --steps "<was ein Mensch tun kann>"`.
 - **Gilt seit:** Forschung 1.45.0, App 3.40.0
 
+<!-- zdroj (jen podle obce): app:a6307581, 9af6abea src/house-bridge.ts houseLocationOk, housePointState (exact, rough, none), src/ui/house-state-ui.ts house-locate-hand, src/ui/houses-ui.ts houseLocateHandOffered, src/house-map.ts posMedium · research:27d54d14 summary.locationOk, feature house.locationOk -->
 <!-- zdroj: research:d1cadd2e src/core/houseauto.ts locateHand (wait.human, poznámka = steps nebo house.locate.hand.note, jeden živý, uzavřený od posledního hledání znovu ne, archiv/dry run ne), raiseLocateHand (bez ohledu na nastavení houses), src/core/houses.ts LOCATE_HAND_PREFIX manual:locate:, ownPointOk (user, confirmed, high, medium), locateNotFound, closeLocateHand (house.locate.hand.done), HouseRow.locateTask · src/commands/house.ts add location --none --steps (max 1000) · cs.json house.locate.hand.what/why/why.none/note/done · app:406c7e7a src/ui/house-state-ui.ts (locate-none, locateHand, locateSteps, locateTaskWaits), src/ui/research-overview-ui.ts (Určit polohu ručně… u položky polohy domu), houses-ui.ts (Poloha nenalezena), fdff31f0 ⋯ (poloha ne při nenalezeno) · ověření test/vysledek-1220-145-t31-domy.md (9 úkolů na kopii, druhé volání 0) · dirigent:spec/145 T31 Z3 -->
 
 <a id="S10.6.5"></a>
@@ -1806,7 +1815,7 @@ legt eine Folgeaufgabe nur an, wenn ein Mensch darum bittet.
 | Zeitleiste der Stammlinie | Chip **Häuser ⌂**: Einheirat, Auszug aus dem Haus, als Letzter im Haus |
 | Karte | Ebene **Häuser der Familie** (standardmäßig an, nur wenn ein Haus einen Punkt hat); ein Haus näher als 30 px am Punkt des Ortes bleibt im Ort, bis die Karte vergrößert wird; in der Migration gibt es keine Häuser |
 | Fenster **Orte** | beim Ort **Häuser der Familie** mit Liste; **Häuser im Ort ›**; Eintrag **Hausgeschichte <Nummer>** |
-| Tabelle | Spalte **Haus** (Haus der Geburt oder des Ereignisses, Link zur Seite, ältere Nummer in Klammern); bei Verbindungen **Haus der Heirat**; Chips **In einem Haus mit Geschichte** und **Ohne Haus** ([A6.7.2](A6-views.md#A6.7.2), [A6.7.6](A6-views.md#A6.7.6)) |
+| Tabelle | Spalte **Haus** (Haus der Geburt oder des Ereignisses, Link zur Seite, ältere Nummer in Klammern); bei Verbindungen **Haus der Heirat**; Chips **In einem Haus mit Geschichte** und **Ohne Haus** ([A6.7.2](A6-views.md#A6.7.2), [A6.7.6](A6-views.md#A6.7.6)); die Zeilen **Häuser** in einer App neuer als 3.41.0 ([A6.7](A6-views.md#A6.7)) |
 | Personenlisten | Bedingungen **Wohnte im Haus**, **Hat ein Haus**, **Wohnte in einem Haus mit Geschichte** und **Ins Haus eingeheiratet** (auch in den Jahren), nach Geburt, Heirat, Volkszählung, Wohnort und Tod ([A11.2.5](A11-lists-of-people.md#A11.2.5)) |
 | Statistik | Thema **Häuser** **Nach Haus** (mit **Zeitraum**, **Haus ›**) oder **Nach Ort** (**Häuser des Ortes ›**); am längsten eine Familie, Einheirat ([A13.6](A13-tree-statistics.md#A13.6)) |
 | **Stammbaum-Überblick** | **Bemerkenswertes** beginnt mit dem Block **Häuser** (mit Geschichte, am längsten eine Familie, [A13.6](A13-tree-statistics.md#A13.6)); das Detail einer Stammlinie hat die Angabe **Häuser** mit dem Stammhaus ([A4.1](A4-surnames-and-families.md#A4.1)) |
@@ -1815,7 +1824,7 @@ legt eine Folgeaufgabe nur an, wenn ein Mensch darum bittet.
 | Suche | Gruppe **Häuser** über den Personen (höchstens 5); bei einer über die Hausnummer gefundenen Person **Haus ›** |
 | Warteschlange und **Wartet auf Bearbeitung** | Aufgaben **Hausgeschichte <Nummer>, <Ort>**, **Recherche für Haus <Nummer> übernehmen**, **Ortsgerüst <Ort> für Häuser**; **Hausseite ›**; eine Frage zum Haus mit „Haus <Nummer> ›“; eine neue Fassung der Erzählung „Die Erzählung über Haus <Nummer> wartet auf Freigabe“ ([S10.14](#S10.14)) |
 | Fenster **Materialien** | **Verknüpfen mit…** → **Haus** ordnet eine Datei der Forschung einem Haus zu ([A3.5.4](A3-evidence-in-the-app.md#A3.5.4)); **Wo verwendet** hat die Zeile **Haus** mit einem Link auf die Hausseite ([A3.5.3](A3-evidence-in-the-app.md#A3.5.3)); Filter **Haus** und auf der Hausseite **In Materialien zeigen ›** ([A3.5.1](A3-evidence-in-the-app.md#A3.5.1)) |
-| Erzählung einer Person | in der App Link **Haus <Nummer> ›** auf ein Haus mit freigegebener Erzählung ([S10.14](#S10.14)); im Buch und in den Familienseiten auch auf einen Entwurf ([S10.14.2](#S10.14.2)) |
+| Erzählung einer Person | in der App Link **Haus <Nummer> ›** auf ein Haus mit freigegebener Erzählung (App neuer als 3.41.0: auch mit einem Entwurf) ([S10.14](#S10.14)); im Buch und in den Familienseiten auch auf einen Entwurf ([S10.14.2](#S10.14.2)) |
 | GEDCOM | Datensatz `_HOUSE` nur für ein Haus mit Namen oder ein zusammengeführtes (Ort, Nummern mit Datum, Name, „dasselbe Haus“); Trennung, Lage, Ausblenden der Lage von Hand und freigegebene Ereignisse nur in JSON (ab App 3.37.0 auch in GEDCOM, [S10.15](#S10.15)); die Erzählung über das Haus trägt GEDCOM nicht |
 
 - **Die Forschung und `_HOUSE`:** `strom sync` liest Häuser aus dem GEDCOM der App als Wort eines Menschen: Name,
@@ -1944,9 +1953,10 @@ sie keine Quelle: sie erzählt nur nach, was die Forschung belegt hat.
   <Nummer> wartet auf Freigabe“ mit dem Link **Haus <Nummer> ›** auf den Abschnitt **Erzählung**, im Terminal „Eine
   neue Fassung der Erzählung über das Haus <Haus> – die freigegebene bleibt bis zur Entscheidung“. Der erste Entwurf
   steht dort nicht: er wird auf der Hausseite freigegeben, oder mit `strom story approve A…`.
-- Die **Erzählung einer Person**, die im Haus lebte, hat in der App unter dem Text den Link **Haus <Nummer> ›** auf die
-  Erzählung des Hauses, nur wenn das Haus eine freigegebene Erzählung hat; der Text des Hauses wird nicht wiederholt.
-  Im Buch und in den Familienseiten siehe [S10.14.2](#S10.14.2).
+- Die **Erzählung einer Person**, die im Haus lebte, hat in der App unter dem Text den Link **Haus <Nummer> ›** auf
+  die Erzählung des Hauses, nur wenn das Haus eine freigegebene Erzählung hat (in einer App neuer als 3.41.0 auch
+  einen Entwurf); der Text des Hauses wird nicht wiederholt. Im Buch und in den Familienseiten siehe
+  [S10.14.2](#S10.14.2).
 - **Grenzen:** die App nimmt die Erzählung über das Haus nur über die Brücke der Forschung (GEDCOM trägt sie nicht);
   ohne Verbindung zur Forschung gibt es weder den Abschnitt noch den Link.
 - **Bedienung:** App: Hausseite → **Erzählung**, **In der Forschung freigeben**, **Vergleichen**; Terminal:

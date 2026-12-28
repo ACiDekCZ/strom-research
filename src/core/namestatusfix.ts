@@ -22,6 +22,7 @@ import { now, VERSION, type Tree } from "./tree.ts";
 import { fixedDecision } from "./readers.ts";
 import { freshConfig, quiet } from "./hypolinks.ts";
 import { writableUnasked } from "./integrity.ts";
+import { idOrder as byId } from "./idorder.ts";
 
 /** The strom version from which a name has a status. */
 export const NAME_STATUS_SINCE = "1.36.0";
@@ -83,7 +84,6 @@ function readFile(tree: Tree): FixFile {
 }
 
 const fileContent = (f: FixFile) => JSON.stringify(f, null, 2) + "\n";
-const byId = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
 
 const settledWith = (config?: (c: TreeConfig) => void) => (c: TreeConfig) => {
   c.settled = [...new Set([...(c.settled ?? []), NAME_STATUS_SETTLED])];

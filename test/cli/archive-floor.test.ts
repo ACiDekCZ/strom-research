@@ -13,7 +13,7 @@ import path from "node:path";
 import { World, fakeConnector, hasGit, pluginDir, readJsonFile } from "../helpers.ts";
 import { humanClock } from "../../src/cli/human.ts";
 import { testHooks } from "../../src/core/net.ts";
-import { archivesFile, grantWay } from "../../src/core/terms.ts";
+import { archiveLevel, archivesFile, grantWay, updateArchives } from "../../src/core/terms.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { waitingFor } from "../../src/core/waiting.ts";
 import { floorWhat, holdText } from "../../src/core/floor.ts";
@@ -79,13 +79,15 @@ function floor(w: World, host: string, r: Rec): void {
  */
 async function reporter(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
-  await w.ok(["recordset", "add", "Lhota N 1784–1820", "--kinds", "baptism", "--places", "Lhota", "--years", "1784-1820", "--access", "online-free", "--url", BOOK]); // B1
-  await w.ok(["task", "add", "Křest Jan", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
-  await w.ok(["task", "wait", "T1", "--images", "B1:1-2", "--on", "snímky 1–2 knihy narozených"]);
-  assert.ok(grantWay(w.env, ["www.mza.cz"], "browser", { by: "terminal" }));
-  floor(w, "www.mza.cz", { floor: "manual", floorBy: "strom", floorAt: "2026-11-13T20:47:14.000Z" });
+  await w.ready("reporter", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
+    await w.ok(["recordset", "add", "Lhota N 1784–1820", "--kinds", "baptism", "--places", "Lhota", "--years", "1784-1820", "--access", "online-free", "--url", BOOK]); // B1
+    await w.ok(["task", "add", "Křest Jan", "--level", "link", "--where", "B1", "--why", "a", "--done-when", "b"]); // T1
+    await w.ok(["task", "wait", "T1", "--images", "B1:1-2", "--on", "snímky 1–2 knihy narozených"]);
+    assert.ok(grantWay(w.env, ["www.mza.cz"], "browser", { by: "terminal" }));
+    floor(w, "www.mza.cz", { floor: "manual", floorBy: "strom", floorAt: "2026-11-13T20:47:14.000Z" });
+  });
   return w;
 }
 
@@ -197,6 +199,22 @@ test("no question: a host strom's list does not know, a floor of the person's or
     // the listing says the person's and the agent's floors of listed archives as they are
     const floors = (await w.ok(["allow", "archive", "--json"])).json.floors as { host: string; by: string; ask: boolean }[];
     assert.deepEqual(floors.map((f) => [f.host, f.by, f.ask]), [["portal.nacr.cz", "agent", false], ["www.mza.cz", "person", false]]);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("an archive that moved: \"by hand\" said at its old address is forgotten with its new one's --revoke", opts, async () => {
+  const w = await reporter();
+  try {
+    await fakeConnector(w, "portal", "", { automation: "allowed" });
+    const file = path.join(pluginDir(w, "portal"), "connector.json");
+    fs.writeFileSync(file, JSON.stringify({ ...readJsonFile(file), hosts: ["archiv.gov.cz"] }));
+    updateArchives(w.env, (s) => void (s.archives["portal.nacr.cz"] = { way: "manual", at: "2026-11-01T10:00:00.000Z", by: "app" }));
+    const permission = () => archiveLevel(w.env, { url: "https://archiv.gov.cz/", readOnly: true }).permission;
+    assert.equal(permission(), "manual");
+    await w.ok(["allow", "archive", "archiv.gov.cz", "--revoke"], { tty: true });
+    assert.equal(permission(), undefined);
   } finally {
     w.cleanup();
   }
@@ -358,6 +376,7 @@ test("prevention: a downloader or a research's record of an archive of strom's l
 test("net web --check without --browser where the person allowed it \"through the browser\" (and kept it restricted): the way through the agent's browser as it is here, never the permission that already stands; without it the permission, as before", opts, async () => {
   const w = new World();
   await w.withTree("Lhotákovi");
+  w.asks();
   await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
   await w.ok(["recordset", "add", "Lhota N 1784–1820", "--kinds", "baptism", "--places", "Lhota", "--years", "1784-1820", "--access", "online-free", "--url", BOOK]); // B1
   const SITE = "https://www.mza.cz/actapublica/";

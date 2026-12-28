@@ -17,7 +17,7 @@ const { root, env, steps } = workerData as { root: string; env: Env; steps?: Sha
 // the inbox's folders looked at once while they are as they were (core/inboxscan.ts, K071)
 keepScans(env);
 // the research's files read again only where they changed: each /status reads thousands (core/json.ts, K071)
-keepReads();
+keepReads(undefined, { byFolder: true });
 const seen = new ReadingsSeen(root, env);
 // what git said of the commits, kept: a /log asks it about the new ones only
 const histories = new HistoryCache(root);

@@ -36,18 +36,21 @@ type Ev = { id: string; kind: string; date?: string; status: string; retracted?:
  */
 async function world(): Promise<{ w: World; sent: string }> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["lang", "cs"]);
-  await w.ok(["source", "add", "Křest Josefa Nováka 1885", "--kind", "baptism", "--transcript", "Josef, syn Jana Nováka."]); // S1
-  await w.ok(["source", "add", "Sňatek Josefa a Anny 1910", "--kind", "marriage"]); // S2
-  await w.ok(["person", "add", "Josef /Novák/", "--sex", "M", "--prefix", "Ing.", "--cite", "S1"]); // P1
-  await w.ok(["event", "add", "P1", "CHR", "--date", "3 MAR 1885", "--place", "Kamenice", "--cite", "S1"]);
-  await w.ok(["person", "add", "Anna /Dvořáková/", "--sex", "F", "--cite", "S2"]); // P2
-  await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
-  await w.ok(["event", "add", "F1", "MARR", "--date", "5 FEB 1910", "--place", "Týnec", "--cite", "S2"]);
-  await w.ok(["conflict", "add", "Rok narození Josefa", "--about", "P1", "--fact", "BIRT", "--claim", "S1: 1885", "--claim", "S2: 1884"]); // X1
-  const out = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
+  const { out } = await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["lang", "cs"]);
+    await w.ok(["source", "add", "Křest Josefa Nováka 1885", "--kind", "baptism", "--transcript", "Josef, syn Jana Nováka."]); // S1
+    await w.ok(["source", "add", "Sňatek Josefa a Anny 1910", "--kind", "marriage"]); // S2
+    await w.ok(["person", "add", "Josef /Novák/", "--sex", "M", "--prefix", "Ing.", "--cite", "S1"]); // P1
+    await w.ok(["event", "add", "P1", "CHR", "--date", "3 MAR 1885", "--place", "Kamenice", "--cite", "S1"]);
+    await w.ok(["person", "add", "Anna /Dvořáková/", "--sex", "F", "--cite", "S2"]); // P2
+    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
+    await w.ok(["event", "add", "F1", "MARR", "--date", "5 FEB 1910", "--place", "Týnec", "--cite", "S2"]);
+    await w.ok(["conflict", "add", "Rok narození Josefa", "--about", "P1", "--fact", "BIRT", "--claim", "S1: 1885", "--claim", "S2: 1884"]); // X1
+    const out = path.join(w.dir, "given.ged");
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
+    return { out };
+  });
   let t = fs.readFileSync(out, "utf8");
   t = t.replace("2 DATE 3 MAR 1885", "2 DATE 4 MAR 1885");
   t = t.replace(/1 NAME Ing\. Josef \/Novák\/\n2 NPFX Ing\.\n/, "1 NAME Josef /Novák/\n");

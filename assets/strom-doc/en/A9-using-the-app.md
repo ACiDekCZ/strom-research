@@ -24,7 +24,7 @@ person menu; what concerns the whole tree is in the bar and in the **Actions** m
 | edit a person | person menu → **Edit** | [S2](S2-edits-from-the-app.md), while following [A9.3](#A9.3) |
 | the Map view and other views | the view switch in the bar; on a phone, a tablet and in a window up to 1024 px the bottom bar and **More → View** | [A6](A6-views.md), [A9.5](#A9.5) |
 | the whole tree in rows, CSV and XLSX export | **Table** in the view switch; on a phone, a tablet and in a window up to 1024 px **Table** on the bottom bar | [A6.7](A6-views.md#A6.7) |
-| lists of people (fixed, automatic, checklists) | **Actions → Lists of people…**; on a phone **More → Lists of people** | [A11](A11-lists-of-people.md) |
+| lists of people (fixed, automatic, checklists) | **Actions → Lists…**; on a phone **More → Lists** | [A11](A11-lists-of-people.md) |
 | portrait crop, couple's photo | editing a person → **Choose photo**, **Edit crop**; editing a person → **Manage relationships** → the row **Photo**; from app 3.31.0 also **Portrait from a photo…** in the header of editing a person and on the page of a person without a portrait, on the person page ⋯ **Change portrait…** | [A12](A12-portrait-and-couple-photo.md) |
 | fold the minimap or the tree legend | the tab above the minimap; **◯** in the legend | [A9.6](#A9.6) |
 | full screen (phone and tablet) | **More → Full screen**; on an iPhone in Safari **More → Full screen…** | [A9.5](#A9.5) |
@@ -426,11 +426,11 @@ In place of editing there are things to read.
 | **Sources** of a person and of the tree, the source viewer | read-only: without editing, deleting and adding a source, citing, finding the source in the research, adding a clip and material, without images from the research and reliability labels; a source's row opens the viewer read-only. **Sources** in the **Actions** menu in one's own app and in a gift and an HTML file too ([A9.9.3](#A9.9.3)), only when the tree has some source |
 | **Story** | to read: without approving a draft and comparing a new version |
 | **What the research knows** ([S3.2](S3-what-the-research-knows.md#S3.2)) | conflicts with their values and sources, hypotheses as text and the sources searched; without deciding a conflict, leaving it to the agent, the offer of hypotheses, waiting and the queue |
-| the **Actions** menu (⋯) | in this order: **View mode**, **Anniversaries**, **Lists of people…**, **Materials**, **Sources**, **Export…**, **For the family ›** (**Give a family tree…** only in one's own app, **Family book**, pages, **Poster…**, **Slideshow (TV)**), **Tree overview**, **How Strom works**, **Settings**. Without **Tree:** and **Research** |
+| the **Actions** menu (⋯) | in this order: **View mode**, **Anniversaries**, **Lists…**, **Materials**, **Sources**, **Export…**, **For the family ›** (**Give a family tree…** only in one's own app, **Family book**, pages, **Poster…**, **Tree slideshow (TV)…**, [A6.9](A6-views.md#A6.9)), **Tree overview**, **How Strom works**, **Settings**. Without **Tree:** and **Research** |
 | the Table ([A6.7](A6-views.md#A6.7)) | without the columns of the groups **Checks** and **Reliability and research**, the completeness columns and the marks in cells; a saved view that has them only does not show them, and after **Edit** shows them again. Rows and cells cannot be edited, a view or a rule cannot be saved; columns, filters and sorting can be changed only for the moment. A click on editing a row opens the reading detail |
 | the **Tree overview** | the header and the sections except **Where to focus** and **Data quality** |
 | Houses, Materials, Map | **Houses**: ⋯ at a house offers only **House page**, without the research's questions and actions, the point of a house cannot be moved, **Save house page** stays; **Materials**: without adding, dropping, batch actions, sorting by the agent and the check chips; **Map**: without finding and confirming locations and without **Places** |
-| **Statistics**, **Anniversaries**, **Lists of people…**, the book and pages | to read and export; the book without comparing stories |
+| **Statistics**, **Anniversaries**, **Lists…**, the book and pages | to read and export; the book without comparing stories |
 | a tree that follows the research live ([S1.4](S1-connecting-app-and-research.md#S1.4)) | following goes on and the tree is redrawn; the research panel and the agent's marks do not show. In the **Actions** menu (on a phone in the **More** sheet) under **View mode** stands the muted sentence **The tree follows the research.** without actions |
 | an empty tree | only **The tree is empty.** and **Edit**; without adding a person, import, the sample and the research |
 | **Settings** | without the research's settings (**Research on this computer**, **Following research**, the options of the research's edge and of the view's links in **Tree view**), **History in the life timeline**, **Experimental features**, **Saved import rules**, **Encrypt data**, **Change history** and **Duplicate suggestions**. Appearance, language, cards and the fan stay |
@@ -498,9 +498,9 @@ The app in a gift ([A7.9](A7-book-pages-and-export.md#A7.9)) always opens in vie
   - on a phone the **More** sheet of a file has **Statistics** as a row of its own under the view tiles;
   - an older gift and a file without the switch open as before: read-only with the bar **File read-only for now** and
     with the welcome **Just look around** / **Add what I know**.
-- **Controls:** **Export… › App with data (HTML)**: the switch **Open in view mode** (for the whole tree, the view,
-  the person and for all trees; not at a quick save). The default is off and it is not remembered: each time the
-  dialog opens it is off. **Give a family tree…** has no switch; in the step **Preview and create** the app has “The
+- **Controls:** **Export… › App with data (HTML)**: the switch **Open in view mode** (for the whole tree, the view, the
+  person and for all trees; not at a quick save). Up to app 3.41.0 it is off each time the dialog opens, in a newer one
+  on; it is not remembered. **Give a family tree…** has no switch; in the step **Preview and create** the app has “The
   app opens in view mode; editing can be turned on with Edit.”
 - **Since:** app 3.33.0
 - **From app 3.37.0:** the reliability marks at facts are also in view mode; the bubble of a mark has no actions. The
@@ -513,10 +513,36 @@ The app in a gift ([A7.9](A7-book-pages-and-export.md#A7.9)) always opens in vie
   Lists for work are not visible in view mode.
 - **From app 3.40.0:** a file in view mode starts with the recipient's introduction instead of the welcome
   ([A9.9.4](#A9.9.4)).
+- **An app newer than 3.41.0:** **Recommended** also has the lists of houses and materials **For recipients**, and
+  **Slideshow** at each list ([A11.11.5](A11-lists-of-people.md#A11.11.5)).
+- **An app newer than 3.41.0:** a file with a tree opens without bars:
+  - the option **Open in view mode** is on each time the dialog opens. A quick save does not have it and its file opens
+    in view mode;
+  - the option off: the file opens ready for editing. The tree is saved into the browser at once and a short message
+    says that changes stay only there. When a tree from the same file already is in the browser, the dialog asks as
+    before;
+  - the way to stromapp.info is in the bubble of view mode and in **About**. Only a file from a newer version of the
+    app has a bar;
+  - files saved by an older app do not change.
+- **Anniversaries in a file (an app newer than 3.41.0):** in view mode, once a day after the introduction is closed,
+  the card **On this day** shows, and ⋯ has the number of today's anniversaries. Whether deaths are recalled too is
+  decided for a newly made gift by its author; for an HTML export and an older gift by whoever reads the file.
+- **Anniversaries of close people only (an app newer than 3.41.0):** **Settings → Notifications → Only relatives of
+  the default person and their partners** (default off) narrows the list **Anniversaries**, the card **On this day**,
+  the number in the menu and the anniversaries in the **Tree overview**. It holds in one's own app; a file and a gift
+  do not have the choice and show the anniversaries of everybody:
+  - what stays are the blood relatives of the tree's default person ([A6.1.1](A6-views.md#A6.1.1)) of any degree and
+    their partners; a wedding when at least one of the couple is a blood relative;
+  - a tree without a **Specific person** (with **Last focused** too), or whose person is no longer in it, shows the
+    anniversaries of everybody and Settings says so;
+  - the other trees in the card **On this day** each go by their own default person;
+  - when nothing is left in the list, the window says how many anniversaries of more distant people are hidden, and
+    offers **Open Settings**.
 
+<!-- zdroj: app:78bdac63 src/ui/encryption-ui.ts (exportViewMode), strings.ts exportHint, offToastLocal, localOnly, goOnline -->
 <!-- zdroj 3.39.0: app:da1e3412, 3b635a9e src/ui/person-list-alert-ui.ts (recommend jen isBrowse), src/gift-alerts.ts relations · strings.ts lists.alert.recommend, recommendRow · dirigent:spec/189 K1.7 -->
 <!-- zdroj 3.37.0: app:001ec1a6 (režim prohlížení: značky jako v úpravách, bublina bez akcí), app:3ccfe6ca DataManager.fileReliability, app:c87c1c87 DataManager.fileShielded · dirigent:spec/167 §4 -->
-<!-- zdroj: app:37a1d381 src/types.ts EmbeddedDataEnvelope.viewMode, src/data.ts handleEmbeddedData browseFromFile, importAllEmbeddedTrees keepBrowse · 539a937f src/export.ts buildFocusAppBlob (viewMode: true vždy), exportApp, exportFocusAsApp, exportAllAsApp viewMode · src/ui/encryption-ui.ts setupExportViewMode (jen html a ne quick, vždy aria-checked false), readExportViewMode · src/ui/import-export.ts · src/ui/gift-tree-ui.ts review.appBrowse (část app) · src/ui/share-ui.ts syncShareWelcomeBrowse · src/ui/app-mode.ts initViewMode (isBrowseFromFile → bez showViewModeBanner), stayWithFile (showExistingExportDialog), importAsNew · src/ui/browse-mode-ui.ts leaveBrowse, saveBrowseFileHere, showBrowseEditHint · index.html body.browse-mode.browse-file (#unsaved-copy-indicator, #file-link-indicator) · 2a20cbd5 tree-management.ts isSourcesMenuOffered + vw-file-row (Prameny i v souboru), bottom-sheet.ts showMoreMenuSheet sheet-stats (viewMode && browse), index.html body.view-mode.browse-file .vw-file-row · strings.ts viewMode.exportSwitch, exportHint, localOnly, offToastLocal, saveHere, goOnline, banner, share.welcomeBrowse, welcomeEdit, welcomeView, giftTree.review.appBrowse, viewMode.existingTitle · dirigent:spec/153 K2.1, K2.3 -->
+<!-- zdroj: app:37a1d381 src/types.ts EmbeddedDataEnvelope.viewMode, src/data.ts handleEmbeddedData browseFromFile, importAllEmbeddedTrees keepBrowse · 539a937f src/export.ts buildFocusAppBlob (viewMode: true vždy), exportApp, exportFocusAsApp, exportAllAsApp viewMode · src/ui/encryption-ui.ts setupExportViewMode (jen html a ne quick, vždy aria-checked false), readExportViewMode · src/ui/import-export.ts · src/ui/gift-tree-ui.ts review.appBrowse (část app) · src/ui/share-ui.ts syncShareWelcomeBrowse · src/ui/app-mode.ts initViewMode (isBrowseFromFile → bez showViewModeBanner), stayWithFile (showExistingExportDialog), importAsNew · src/ui/browse-mode-ui.ts leaveBrowse, saveBrowseFileHere, showBrowseEditHint · index.html body.browse-mode.browse-file (#unsaved-copy-indicator, #file-link-indicator) · 2a20cbd5 tree-management.ts isSourcesMenuOffered + vw-file-row (Prameny i v souboru), bottom-sheet.ts showMoreMenuSheet sheet-stats (viewMode && browse), index.html body.view-mode.browse-file .vw-file-row · strings.ts viewMode.exportSwitch, exportHint, localOnly, offToastLocal, saveHere, goOnline, banner, share.welcomeBrowse, welcomeEdit, welcomeView, giftTree.review.appBrowse, viewMode.existingTitle · dirigent:spec/153 K2.1, K2.3 · app:98710e09 -->
 
 <a id="A9.9.4"></a>
 ### A9.9.4 The recipient's introduction
@@ -524,20 +550,21 @@ The app in a gift ([A7.9](A7-book-pages-and-export.md#A7.9)) always opens in vie
 A file in view mode (the app from the Gift, saved HTML with **Open in view mode**) shows at its first opening, in the
 window of the former welcome, an introduction: what the tree offers and where to start.
 
-- **Contents:** at the top the recommended lists with their tours ([A11.11.5](A11-lists-of-people.md#A11.11.5));
-  then **What to look at**: the map (the tree has places), the timeline (the tree has years), houses (the tree has
-  a numbered house), the fan of the person in focus and the tree overview with the largest family lines, each with
-  **View ›**, which closes the introduction and opens the view; **How the tree reads** with small cards of the person
-  in focus and their parents; **What works here** (**Person**, **Search** with **View ›**, **Photos and documents**,
-  **For the family**). Under the buttons how the tree moves, that nothing changes here by mistake and where changes
-  stay, with a link into the help; in a file from the Gift also **The package's start page ›**.
+- **Contents:** at the top the recommended lists with their tours and **Slideshow**
+  ([A11.11.5](A11-lists-of-people.md#A11.11.5)); then **What to look at**: the map (the tree has places), the timeline
+  (the tree has years), houses (the tree has a numbered house), the fan of the person in focus and the tree overview
+  with the largest family lines, each with **View ›**, which closes the introduction and opens the view;
+  **How the tree reads** with small cards of the person in focus and their parents; **What works here** (**Person**,
+  **Search** with **View ›**, **Photos and documents**, **For the family**). Under the buttons how the tree moves,
+  that nothing changes here by mistake and where changes stay, with a link into the help; in a file from the Gift also
+  **The package's start page ›**.
 - **Buttons:** the main **Browse**. With the giver's name or message the introduction has the welcome's header
   (giver, message) and also **Add what I know** ([A9.9.3](#A9.9.3)). A reply, a newer version and a tree already in
   the browser keep their own dialogs.
-- **Once:** that the introduction was seen is remembered by the browser for the file (by its export, otherwise by
-  its address); when the browser allows nothing to be saved, the introduction shows every time. A link with `#tour=`
-  goes straight into the tour, without the introduction, and does not count the introduction as seen
-  ([A11.11.6](A11-lists-of-people.md#A11.11.6)).
+- **Once:** that the introduction was seen is remembered by the browser for the file (by its export, otherwise by its
+  address); when the browser allows nothing to be saved, the introduction shows every time. A link with `#tour=` goes
+  straight into the tour, with `#play=` into the slideshow, without the introduction, and does not count the
+  introduction as seen ([A11.11.6](A11-lists-of-people.md#A11.11.6)).
 - **Again:** the **Actions** menu (⋯) has in view mode the row **Introduction**, with the giver's name or message
   **Introduction and message**; in a file as the first row, in one's own app right under the view mode switch. It is
   also in the eye's bubble and on a phone in the state sheet under **Edit** and in the **More** sheet at
@@ -736,6 +763,16 @@ existing person**).
   sentence disappears as soon as something is typed or chosen. A prefilled surname and place left over after **Add
   and another child** and a guessed sex do not count as filling in. Before, an empty form added a person without
   a name (“?”); the second parent “?” at **Add child** stays.
+- **Undo after adding a parent (an app newer than 3.41.0):** a couple that arose only by adding a parent disappears in
+  the same step in which it loses its last child, also through **Reassign…**. A couple with details of its own, a
+  couple entered by a person or taken from an import, and a couple whose child was deleted from the tree altogether
+  stay. Empty couples left from earlier are found by the tree check ([A5.11.3](A5-tree-check.md#A5.11.3)).
+- **A photo and Add and continue (an app newer than 3.41.0):**
+  - the circle in the dialog's header chooses the new person's photo at once, as in the window **Add person**
+    ([A9.14](#A9.14));
+  - **Add and continue** adds the person with the relationship as one **Undo** step and opens the window for editing
+    them, with events, sources and attachments. After it is closed, the window the adding started from comes back,
+    with its unsaved edits too. With **Link existing person** it is not offered.
 - **Controls:** app: the person menu, the card, the window **Relationships: {name}** › **+ Add …**; in the dialog
   **Add and another child**, **Twin of the previous child**, **Marriage**.
 - **Since:** app 3.38.0
@@ -848,6 +885,15 @@ A person who has just been added shows in the tree; people can be opened from th
 - **Search:** every person's row in the results of **Search the tree…** has a pencil “Edit {name}” (always shown; on
   touch and on a phone 44 px) that opens editing the person at once; Shift+Enter on the highlighted row does the same
   ([A9.10](#A9.10)).
+- **A new person all at once (an app newer than 3.41.0):** the window **Add person** takes everything in one go:
+  - **a photo** can be chosen at once, before the name too: by clicking the circle in the header, by dragging a
+    picture onto it, or by pasting from the clipboard while the circle is selected;
+  - **Save and continue** (Ctrl+Enter, on a Mac ⌘+Enter) saves the person as one **Undo** step and the same window
+    goes on with editing them: events, sources, attachments and relationships;
+  - **Undo** in the header takes the saved person away again and brings back the filled form with the photo, as long
+    as adding them is the last change;
+  - closing before saving asks, because the whole form with the photo is discarded; after saving only the changes made
+    since are discarded.
 - **Controls:** app: the card, **Show** in the notice, **+ Family**, the pencil in the search results.
 - **Since:** app 3.38.0
 

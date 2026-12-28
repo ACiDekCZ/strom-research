@@ -57,14 +57,16 @@ function gitAsked(fn: () => unknown): { asked: string[]; gave: string } {
 
 async function setUp(): Promise<{ w: World; was: string; ged: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["source", "add", "Křest Vojtěcha Lhotáka 1885", "--kind", "baptism", "--transcript", "Vojtěch, syn Jana Lhotáka."]);
-  await w.ok(["source", "add", "Запись о браке", "--kind", "marriage", "--transcript", "Иван и Мария."]);
-  for (const [name, sex] of [["Vojtěch /Lhoták/", "M"], ["Z\u030Cofie /Lhotova\u0301/", "F"], ["Ludmila /Lhotáková/", "F"], ["Иван /Лготский/", "M"], ["Jan /Lhotský/", "M"]] as const) await w.ok(["person", "add", name, "--sex", sex], PERSON);
-  await w.ok(["event", "add", "P1", "CHR", "--date", "3 MAR 1885", "--place", "Lhota", "--cite", "S1"], PERSON);
-  await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", "--child", "P3"], PERSON);
-  await w.ok(["note", "add", "P3", "Vyučila se ve Lhotě."], PERSON);
+  await w.ready("setUp", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["source", "add", "Křest Vojtěcha Lhotáka 1885", "--kind", "baptism", "--transcript", "Vojtěch, syn Jana Lhotáka."]);
+    await w.ok(["source", "add", "Запись о браке", "--kind", "marriage", "--transcript", "Иван и Мария."]);
+    for (const [name, sex] of [["Vojtěch /Lhoták/", "M"], ["Z\u030Cofie /Lhotova\u0301/", "F"], ["Ludmila /Lhotáková/", "F"], ["Иван /Лготский/", "M"], ["Jan /Lhotský/", "M"]] as const) await w.ok(["person", "add", name, "--sex", sex], PERSON);
+    await w.ok(["event", "add", "P1", "CHR", "--date", "3 MAR 1885", "--place", "Lhota", "--cite", "S1"], PERSON);
+    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", "--child", "P3"], PERSON);
+    await w.ok(["note", "add", "P3", "Vyučila se ve Lhotě."], PERSON);
+  });
   const was = head(w);
   return { w, was, ged: exportGedcom(open(w), { for: "strom", head: was, verify: new Map() }).text.replace("1 SOUR STROM_RESEARCH", "1 SOUR STROM") };
 }

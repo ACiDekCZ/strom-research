@@ -104,7 +104,8 @@ test("a device decides as the person through the gateway: a conflict by side, a 
     await w.ok(["task", "wait", "T0001", "--check", "https://refusing.example.org/book/1", "--on", "Je kniha Lhota vidět i se snímky?"], agent);
     await w.ok(["config", "set", "devices.mode", "on"], { tty: true });
     fs.writeFileSync(path.join(w.env.STROM_CONFIG_DIR!, "phone.json"), JSON.stringify({ on: false, port: await freePort() }));
-    const env = { STROM_ISOLATED: "1", STROM_PHONE_TEST_ANSWER: "yes", STROM_PHONE_TEST_ANSWER_MS: "200", STROM_DEVICE_APP_GATE: VERSION, STROM_DEVICE_LOCAL_NAME: "lhota-pc" };
+    // (a research held by another strom is said after ten seconds, not the two minutes a writer waits for it)
+    const env = { STROM_ISOLATED: "1", STROM_LOCK_WAIT_MS: "10000", STROM_PHONE_TEST_ANSWER: "yes", STROM_PHONE_TEST_ANSWER_MS: "200", STROM_DEVICE_APP_GATE: VERSION, STROM_DEVICE_LOCAL_NAME: "lhota-pc" };
     const APP = { Origin: app.origin, "X-Strom-App-Version": VERSION, "Content-Type": "text/plain;charset=UTF-8" };
     const bridge = (await w.ok(["live", "start", "--json"], { env })).json as { url: string };
     assert.equal((await request("POST", `${bridge.url}/phone/on`, "{}", APP)).status, 200);
@@ -171,7 +172,9 @@ test("a device decides as the person through the gateway: a conflict by side, a 
     edited = edited.replace(/(1 BIRT\r?\n(?:[2-9].*\r?\n)*?2 PLAC )Lhota(\r?\n)/, "$1Horní Lhota$2");
     edited = edited.replace(/^(1 _STROM_HEAD .*\r?\n)/m, "$11 _STROM_SENT s1\n1 _STROM_CLIENT dev-cizi\n2 NAME Cizí prohlížeč\n");
     assert.notEqual(edited, gedText);
-    const before = Date.now() - 1000;
+    // the research changed the baptism since, the app has not loaded that: asked about
+    await w.ok(["event", "edit", "E1", "--date", "5 MAR 1885", "--reason", "zápis má 5."], { tty: true });
+    const before = Date.now();
     const sent = await act("sync", edited, { h: { "Content-Type": "text/plain;charset=UTF-8", "X-Strom-App-Version": VERSION, "X-Strom-Device": "dv_bbbbbbbbbbbbbbbb" } });
     assert.equal(sent.s, 200, JSON.stringify(sent.data));
     const input = sent.data.input as string;
@@ -224,6 +227,8 @@ test("a device decides as the person through the gateway: a conflict by side, a 
       ["device/hypothesis/H0001/move", { person: "P0001", from: "F0001", to: "F0002", do: "jump" }, 400, "move.body"],
       ["device/hypothesis/H0001/move", { person: "P0001", from: "F0001", to: "F0002", do: "move" }, 409, "hypothesis.decided"],
       ["device/hypothesis/H0001/again", { variant: "A" }, 404, "device.unknown-action"],
+      // a task handed over, opened, returned; a name behind *** told (spec 201): only on the computer, by either path
+      ...["hand", "again", "open", "return", "reveal"].flatMap((act): [string, unknown, number, string][] => [`device/handover/${act}`, `handover/${act}`].map((p) => [p, { ask: "a".repeat(32), file: "b".repeat(64), result: "r", tasks: [{ id: "T0001", done: true }] }, 403, "device.computer-only"])),
     ];
     for (const [p, b, s, c] of refusals) {
       const r = await act(p, b);

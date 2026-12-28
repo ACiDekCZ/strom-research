@@ -34,10 +34,10 @@ wiersza pochodzą z rejestru drzew; dane drzewa nie są dla nich wczytywane.
   - drzewo ze scaleniami ma odnośnik **Historia scaleń (N)** ([A8.11](A8-merging-trees.md#A8.11));
   - przyciski **Otwórz** (nie przy otwartym drzewie), **Zmień strukturę…** ([A14.2](#A14.2)), **Eksportuj…** i ⋯
     **Więcej działań**.
-- **Niedokończone scalania** stoją pod drzewem, do którego zapiszą: „Niedokończone scalanie: {źródło} → {cel}”, „N do
-  decyzji” (ta sama liczba co krok 2 kreatora), ile par jest przejrzanych, „zapisano …”, i odnośniki **Kontynuuj**,
-  **Zmień nazwę**, **Odrzuć**. Scalanie, którego drzewo docelowe zostało usunięte, jest w sekcji **Niedokończone
-  scalania bez drzewa** z uwagą „drzewo docelowe zostało usunięte”.
+- **Niedokończone scalania** stoją pod drzewem, do którego zapiszą: „Niedokończone scalanie: {źródło} → {cel}”, „do
+  rozstrzygnięcia zostało N par”, osobno liczba grup bez powiązania z drzewem, albo „wszystko rozstrzygnięte”,
+  „zapisano …”, i odnośniki **Kontynuuj**, **Zmień nazwę**, **Odrzuć**. Scalanie, którego drzewo docelowe zostało
+  usunięte, jest w sekcji **Niedokończone scalania bez drzewa** z uwagą „drzewo docelowe zostało usunięte”.
 - **⋯ Więcej działań** przy drzewie, w grupach oddzielonych linią:
   1. **Przegląd drzewa**, **Statystyki** ([A13](A13-tree-statistics.md#A13)), **Kontrola drzewa** (do aplikacji 3.38.0
      **Jakość danych**; [A5.1.10](A5-tree-check.md#A5.1.10)), **Kopie zapasowe**,
@@ -84,8 +84,8 @@ które drzewo się zmieni.”
 | | **Kopia całego drzewa** | powstanie kopia bez połączenia z badaniem ([A14.3](#A14.3)) |
 | **Podziel** | **Na rodziny…** | według rodów, gałęzi lub z perspektywy osoby powstaną nowe drzewa ([A14.4](#A14.4)) |
 | | **Wydziel niepołączone części…** | z części, których nic nie łączy, powstaną nowe drzewa ([A14.4](#A14.4)) |
-| **Połącz** | **Wybór lub całe drzewo do innego drzewa…** | przez kreator scalania; zmieni się drzewo docelowe, można cofnąć ([A14.5](#A14.5)) |
-| | **Z innego drzewa do tego drzewa…** | inne drzewo aplikacji przez kreator scalania; zmieni się to drzewo, można cofnąć ([A14.5](#A14.5)) |
+| **Połącz** | **Dodaj osoby z tego drzewa do innego…** | przez kreator scalania; zmieni się drzewo docelowe, można cofnąć ([A14.5](#A14.5)) |
+| | **Dodaj tu osoby z innego drzewa…** | inne drzewo aplikacji przez kreator scalania; zmieni się to drzewo, można cofnąć ([A14.5](#A14.5)) |
 | | **Dodaj z pliku do tego drzewa…** | GEDCOM lub plik Strom (JSON) przez kreator scalania; zmieni się to drzewo, można cofnąć ([A14.5](#A14.5)) |
 
 Nowe drzewo, kopia i podział nie zmieniają pierwotnego drzewa.
@@ -95,13 +95,12 @@ Nowe drzewo, kopia i podział nie zmieniają pierwotnego drzewa.
     **Otwórz drzewo {nazwa}** (otwiera drzewo i ponownie okno);
   - **Wydziel niepołączone części…** przy drzewie, które jest całe połączone: „Całe drzewo jest połączone.” Przy dużym
     drzewie liczy się to w tle, a opcja pozostaje aktywna, dopóki nie jest to pewne;
-  - **Wybór lub całe drzewo do innego drzewa…**, gdy nie ma innego drzewa: „Nie ma innego drzewa.” Cel, do którego
-    teraz nie można zapisywać, nie wyszarza opcji: dlaczego, powie kreator scalania ([A8.5](A8-merging-trees.md#A8.5));
+  - **Dodaj osoby z tego drzewa do innego…**, gdy nie ma innego drzewa: „Nie ma innego drzewa.” Cel, do którego teraz
+    nie można zapisywać, nie wyszarza opcji: dlaczego, powie kreator scalania ([A8.5](A8-merging-trees.md#A8.5));
   - **Dodaj z pliku…** przy drzewie śledzonym na żywo: „Drzewo jest śledzone na żywo; nie można teraz do niego
     zapisywać.” z odnośnikiem **Zakończ śledzenie**;
-  - **Z innego drzewa do tego drzewa…**, pierwszy powód, który pasuje: „Nie ma innego drzewa.” → „Po otwarciu
-    drzewa.” → „Drzewo jest śledzone na żywo; nie można teraz do niego zapisywać.” z odnośnikiem **Zakończ
-    śledzenie**.
+  - **Dodaj tu osoby z innego drzewa…**, pierwszy powód, który pasuje: „Nie ma innego drzewa.” → „Po otwarciu drzewa.”
+    → „Drzewo jest śledzone na żywo; nie można teraz do niego zapisywać.” z odnośnikiem **Zakończ śledzenie**.
 - Wszystkie opcje są widoczne bez przewijania na ekranie laptopa 1366 × 657 i 1024 × 768, także z wyszarzonymi
   opcjami i powodami pod nimi. Gdzie pod krawędzią okna jest jeszcze coś, dół okna się rozmywa.
 - **Granice:** zablokowane drzewo i drzewo tylko do odczytu nie mają okna (pozycji brak). Przy opcjach okno ma
@@ -194,32 +193,35 @@ usunąć w Zarządzaniu drzewami.
 <a id="A14.5"></a>
 ## A14.5 Połącz
 
-Połączenie prowadzi zawsze przez kreator scalania ([A8.5](A8-merging-trees.md#A8.5)): dokąd, kto jest kim, co się
-zmieni. Zapisuje się dopiero po potwierdzeniu w kreatorze i można je cofnąć ([A8.12](A8-merging-trees.md#A8.12)).
+Połączenie prowadzi zawsze przez kreator scalania ([A8.5](A8-merging-trees.md#A8.5)): dokąd, które osoby są te same,
+co się zmieni. Zapisuje się dopiero po potwierdzeniu w kreatorze i można je cofnąć
+([A8.12](A8-merging-trees.md#A8.12)).
 
-- **Wybór lub całe drzewo do innego drzewa…** otwiera **Połącz z innym drzewem**, krok „co połączyć”:
+- **Dodaj osoby z tego drzewa do innego…** otwiera **Połącz z innym drzewem**, krok „co połączyć”:
   - **Całe drzewo {nazwa}:** do drzewa docelowego zostanie dodane, czego w nim brakuje;
   - **Wybór…:** krok **Kogo wziąć** jak przy nowym drzewie ([A14.3](#A14.3)); tylko przy otwartym drzewie. Pod wyborem
     jest napisane, ilu partnerów kreator weźmie dodatkowo: „Razem z nimi przejdą też ich partnerzy (2) – drudzy
     rodzice wybranych dzieci, łącznie 9 osób.” Import nazywa się w kreatorze „{drzewo} — {co}”.
 
   **Przejdź do kreatora** otwiera kreator, w którym wybiera się drzewo docelowe. To drzewo się nie zmienia.
-- **Z innego drzewa do tego drzewa…** otwiera **Dodaj z innego drzewa**, krok „z którego drzewa”: „Które drzewo dodać
-  do tego drzewa. Wybiera się całe; zawęzić je można w pierwszym kroku kreatora.” Oferuje wszystkie inne drzewa
-  aplikacji alfabetycznie, także ukryte i kopie, każde z „N osób · wiersz pochodzenia · Ukryte” ([A14.1](#A14.1)).
-  **Przejdź do kreatora** otwiera kreator scalania z wybranym całym drzewem jako importem i tym drzewem jako celem
-  ([A8.5](A8-merging-trees.md#A8.5)). Wybrane drzewo się nie zmienia; to drzewo zmieni się dopiero po potwierdzeniu
-  w kreatorze, a scalenie można cofnąć (**Cofnij** w powiadomieniu, **Historia scaleń**). Długa nazwa bez spacji
-  łamie się na telefonie w wierszu.
+- **Dodaj tu osoby z innego drzewa…** otwiera **Dodaj tu osoby z innego drzewa**, krok „z którego drzewa”: „Które
+  drzewo dodać do drzewa {nazwa}.” Wybiera się całe drzewo. Oferuje wszystkie inne drzewa aplikacji alfabetycznie,
+  także ukryte i kopie, każde z „N osób · wiersz pochodzenia · Ukryte” ([A14.1](#A14.1)). **Przejdź do kreatora**
+  otwiera kreator scalania z wybranym całym drzewem jako importem i tym drzewem jako celem
+  ([A8.5](A8-merging-trees.md#A8.5)). Wybrane drzewo się nie zmienia; to drzewo zmieni się dopiero po potwierdzeniu w
+  kreatorze, a scalenie można cofnąć (**Cofnij** w powiadomieniu, **Historia scaleń**). Długa nazwa bez spacji łamie
+  się na telefonie w wierszu.
 - **Dodaj z pliku do tego drzewa…:** **Plik GEDCOM (.ged)** (z innego programu: MyHeritage, Geni, Ancestry, Gramps…)
   albo **Plik Strom (.json)** (eksport ze Stromu, na przykład od krewnego). Po wybraniu pliku otwiera się kreator
   scalania z tym drzewem jako celem. Do drzewa nic się nie zapisze, dopóki kreator tego nie potwierdzi.
 - **Granice:** gdy żadne drzewo nie może teraz przyjąć scalenia, okno Zmień strukturę zostaje, a kreator powie
   dlaczego. Dodanie z pliku i z innego drzewa działa tylko do otwartego drzewa, które nie jest śledzone na żywo. Co
   po scaleniu zostanie wysłane do badania, rozstrzyga [A8.13](A8-merging-trees.md#A8.13).
-- **Obsługa:** **Zmień strukturę…** › **Wybór lub całe drzewo do innego drzewa…**, **Z innego drzewa do tego
-  drzewa…**, **Dodaj z pliku do tego drzewa…**; plik lub wiersz drzewa upuszczony na wiersz Zarządzania drzewami
+- **Obsługa:** **Zmień strukturę…** › **Dodaj osoby z tego drzewa do innego…**, **Dodaj tu osoby z innego drzewa…**,
+  **Dodaj z pliku do tego drzewa…**; plik lub wiersz drzewa upuszczony na wiersz Zarządzania drzewami
   ([A8.5.1](A8-merging-trees.md#A8.5.1))
-- **Obowiązuje od:** aplikacja 3.32.0
+- **Obowiązuje od:** aplikacja 3.32.0; do aplikacji 3.41.0 opcje nazywały się **Wybór lub całe drzewo do innego
+  drzewa…** i **Z innego drzewa do tego drzewa…**
 
+<!-- zdroj (novější než 3.41.0): app:5d3a6e2d strings.ts structure.optInto, optFrom, fromTitle, fromIntro, fromNote -->
 <!-- zdroj: app:f0c5a3fb src/ui/structure-ui.ts structureJoinWhatStep, structureJoin (whole → showMergeTreesDialog, selection → structureWhoStep mode join → mergeSubsetInto „{strom} — {co}“), structureFileStep (startGedcomImportPlain, startJsonImportIntoTree) · 29d02a8c joinPartners · strings.ts structure.joinTitle, joinWhatIntro, joinWhole, joinWholeDesc, joinSelection, joinSelectionDesc, joinNote, continueGuide, joinPartners, fileTitle, fileGed*, fileJson*, fileNote · app:5e85dfc1 src/ui/structure-ui.ts (from: ostatní stromy podle abecedy, persons · treeOriginText · hiddenBadge; celý strom jako import, otevřený strom cíl) · fef250eb (dlouhý název na telefonu) · strings.ts structure.optFrom, optFromDesc, fromTitle, fromStep, fromIntro, fromNote · dirigent:spec/139 K3.2 -->

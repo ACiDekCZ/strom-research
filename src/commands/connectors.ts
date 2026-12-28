@@ -19,7 +19,7 @@ import type { Context } from "../cli/context.ts";
 import { counted, lines, moreLine, numberIn, paginate, runs, secondsIn, shellArg, table } from "../cli/format.ts";
 import { EXIT, StromError, UsageError } from "../core/errors.ts";
 import { deadlineOf, REMIND_MS } from "../core/clock.ts";
-import { isAgent } from "../core/which.ts";
+import { detectAgent, isAgent } from "../core/which.ts";
 import { RECORD_TYPES, type Media, type RecordSet, type Region, type Repository, type Search, type Session, type Source, type Task } from "../core/model.ts";
 import { normId, requireRecord, update } from "../core/records.ts";
 import { bookRoute, sameBooks, sameBookText } from "../core/samebook.ts";
@@ -111,18 +111,23 @@ import { stromLauncher } from "../core/self.ts";
 import { spawn } from "node:child_process";
 import type { FetchedImage } from "../core/connector.ts";
 import { now } from "../core/tree.ts";
-import { FetchMeter, metricsDir, recordFetch, requestsPerImage, webDomain } from "../core/metrics.ts";
+import { FetchMeter, metricsDir, msPerImage, recordFetch, requestsPerImage, webDomain } from "../core/metrics.ts";
 import { siteConnector } from "../core/web.ts";
-import { allows, forgetConnector, grantWay, keyHost, latchedPace, liftRefusal, loadArchives, pendingQuestions, termsFor, termsOpen, type ArchiveLevel } from "../core/terms.ts";
+import { allows, autoReason, browserPace, closedToWay, humanPace, ownHandSaid, forgetConnector, grantWay, keyHost, latchedPace, liftRefusal, loadArchives, noteShut, pendingQuestions, questionHosts, termsFor, termsOpen, troubleOver, wayOf, type ArchiveLevel, type Shut } from "../core/terms.ts";
 import { onHost, permissionQuestions, setHosts, stillAsked, waitsOnHost, wakeSettledAll } from "../core/archivewait.ts";
 import { waysOffered } from "../core/archiveasks.ts";
-import { archivesOverview, browserOnlyRefusal, checkEnvironment, gateArchive, levelsOf, levelText, NeedsPermissionError, permissionText, robotsPermits, syncTrees, taskHere, verdictKeeper } from "./archives.ts";
+import { browserMissing } from "../core/archivetrouble.ts";
+import { agentBrowserAdvice } from "../core/browserhelp.ts";
+import { scriptPrint } from "../core/signedsave.ts";
+import { noBrowserHere, sessionWithoutBrowser } from "../core/browsernext.ts";
+import { archivesOverview, browserOnlyRefusal, checkEnvironment, gateArchive, levelsOf, levelText, NeedsPermissionError, permissionText, robotsPermits, refusedNow, refusedSaid, sayDefaultWay, sayTurned, syncTrees, taskHere, tellTrouble, verdictKeeper, wakeAfterDecision } from "./archives.ts";
 import { currentSession, lifeOf, othersAtWork } from "../core/session.ts";
 import { archiveWaitMs, BULK, cappedConnector, claimSite, holderWords, joinQueue, leaveQueue, releaseSite, restrictedLevel, siteOf, type Holder, type SiteClaim } from "../core/archiveholds.ts";
 import { isWorkerId } from "../core/workers.ts";
 import { refuseInHistorySession } from "../core/pastevents.ts";
 import { askedAgain, noteLeftAlone } from "../core/leftalone.ts";
 import { opsLogsOf } from "../core/opslog.ts";
+import { idOrder } from "../core/idorder.ts";
 
 /** Which session of the research started a connector (strom connector new): its agent may discard it in that session. */
 function madeMarker(root: string, name: string): string {
@@ -328,6 +333,17 @@ function connectorPace(ctx: Context, c: Connector, human?: Map<string, Pace>): P
   return paceAt(ctx, bareHost(c.manifest.hosts[0] ?? ""), c, human);
 }
 
+/** The person's pace the images of a connector's archives come at now, where one holds: slowly, or through the browser. */
+function imagesPaces(ctx: Context, c: Connector): Map<string, Pace> {
+  const via = routeOf(ctx.env, c).via;
+  return new Map(
+    levelsOf(ctx, c, true).flatMap((a) => {
+      const way = wayOf(a);
+      return way === "slow" || (way === "browser" && via === "browser") ? [[a.host, humanPace(ctx.env)] as const] : way === "browser" ? [[a.host, browserPace(ctx.env)] as const] : [];
+    }),
+  );
+}
+
 /** The pace of each request's host for a run of a connector: a person's where the gate said so (core/terms.ts). */
 function pacing(ctx: Context, c: Connector, human: Map<string, Pace>): { paceFor?: (host: string) => { pace: ServicePace; human: Pace } | undefined } {
   if (!human.size) return {};
@@ -390,10 +406,11 @@ function refusalReason(lang: string, reason: string | undefined, kind: RefusedKi
 }
 
 /** How a host is doing (refused, requests of the last hour, slowed, its limit used up, its pace) — in `lang` (strom consents: the research language). */
-function hostLine(ctx: Context, host: string, lang = "en"): string {
+function hostLine(ctx: Context, host: string, lang = "en", at?: { c: Connector; images: Map<string, Pace> }): string {
   const s = hostState(netDir(ctx), host);
   const hour = s.recent.filter((t) => t > Date.now() - 3600_000).length;
-  const pace = consentPace(lang, paceAt(ctx, host));
+  const images = at?.images.has(keyHost(at.c, host)) ? at : undefined;
+  const pace = `${images ? "images " : ""}${consentPace(lang, images ? paceAt(ctx, host, images.c, images.images) : paceAt(ctx, host))}`;
   const reason = refusalReason(lang, s.reason, s.refusedKind);
   return [
     host,
@@ -685,14 +702,18 @@ function waitChecks(): boolean {
  * what to do next — another way to the same records first, and only when this source stays necessary for the task the
  * ready command of a task that waits for the person's check of the site. strom founds no task itself.
  */
-export function refusalAdvice(ctx: Context, c: Connector, f: NonNullable<RunReport["refused"]>, place?: string): string {
+export function refusalAdvice(ctx: Context, c: Connector, f: NonNullable<RunReport["refused"]>, place?: string, asked?: string): string {
   const h = f.host;
   const st = hostState(netDir(ctx), h);
   const around = "Never round it (another connector, your web tools, the browser).";
+  const level = f.robots ? levelsOf(ctx, c, true).find((x) => x.host === keyHost(c, h)) : undefined;
+  const hand = level && ownHandSaid(level);
   const head = f.robots
-    ? f.robots.all
-      ? `→ ${h}'s robots.txt keeps automated tools off the whole site ("${f.robots.line}"): strom sends it no direct request — only the person's own browser goes there (a connector whose pages come from the browser, with the person's permission), else by hand. ${around}`
-      : `→ ${h}'s robots.txt keeps automated tools off ${f.robots.path} ("${f.robots.line}"): strom did not ask it — by hand, or the person's decision (strom allow archive ${keyHost(c, h)} --way slow — the person's, never yours). ${around}`
+    ? hand
+      ? `→ ${h}'s robots.txt keeps automated tools off ${f.robots.all ? "the whole site" : f.robots.path} ("${f.robots.line}"): strom did not ask it — its images only by a person's hand (${hand}). ${around}`
+      : f.robots.all
+        ? `→ ${h}'s robots.txt keeps automated tools off the whole site ("${f.robots.line}"): strom sends it no direct request — only the person's own browser goes there (a connector whose pages come from the browser, with the person's permission), else by hand. ${around}`
+        : `→ ${h}'s robots.txt keeps automated tools off ${f.robots.path} ("${f.robots.line}"): strom did not ask it — by hand, or the person's decision (strom allow archive ${keyHost(c, h)} --way slow — the person's, never yours). ${around}`
     : f.kind === "client"
       ? `→ ${h} does not let automated tools in: it refused strom's client on the first request${st.refusedFirst ? ", a second day too" : ", and never let it in before"} — no load from strom, not a block for too many requests. strom leaves it alone until the person lifts it (strom allow host ${h} --unblock — the person's). Do not try it through your web tools or the browser either.`
       : f.kind === "login"
@@ -713,8 +734,76 @@ export function refusalAdvice(ctx: Context, c: Connector, f: NonNullable<RunRepo
   return lines(
     head,
     `next: (1) another way to the same records — another archive or fonds of the jurisdiction, the parish, an index, a catalogue: strom recordset list --place ${p} · strom place show ${p} · strom repo list; record the search: strom search add "…" --result inconclusive --note "${h} refused automated access"`,
-    `(2) only if this source stays necessary for the task (the only book for the place and years, a check without which the conclusion cannot close): ${wait}`,
+    asked ? `(2) ${asked}` : `(2) only if this source stays necessary for the task (the only book for the place and years, a check without which the conclusion cannot close): ${wait}`,
   );
+}
+
+/**
+ * A refusal of the archive (401/403) — one question for the person, by hand or leave it (spec 205 K2.3): never another
+ * way of strom's. A login of a connector run out, and robots.txt, are none. What the agent is told of the question.
+ */
+function refusalAsked(ctx: Context, c: Connector, f: RunReport["refused"]): string | undefined {
+  if (!f || f.robots || !f.kind || f.kind === "login") return undefined;
+  const until = f.until ?? hostState(netDir(ctx), f.host).blockedUntil;
+  const a = levelsOf(ctx, c, true).find((x) => x.host === keyHost(c, f.host));
+  return a && tellTrouble(ctx, a, { kind: "refused", host: f.host, ...(until ? { until } : {}), ...(f.status ? { status: f.status } : {}) }, c);
+}
+
+/** What the browser got from the archive instead of its page or image: a refusal kept (net.ts refusedBy), and its question for the person. */
+function refusedThere(ctx: Context, c: Connector, host: string, status: number): string | undefined {
+  const why = refusedBy(netDir(ctx), host, status);
+  const x = why && (status === 401 || status === 403) ? { host, status, kind: "load" as const } : undefined;
+  const asked = x && refusalAsked(ctx, c, x as NonNullable<RunReport["refused"]>);
+  return asked ? `${why}; ${asked}` : why;
+}
+
+/**
+ * Strom's default way straight to the archive ended at its robots.txt or at its check whether a person is there (spec
+ * 205 K2.1): kept, so that every command goes the browser's way from now on. None: another way ended it — the person's
+ * "slowly", a robots.txt that names AI tools (by hand), an archive of no restriction.
+ */
+function shutNow(ctx: Context, c: Connector, levels: ArchiveLevel[], r: RunReport, images: boolean): { host: string; why: Shut["why"] } | undefined {
+  const met = r.check?.host ?? r.refused?.robots ? (r.check?.host ?? r.refused!.host) : undefined;
+  if (!met) return undefined;
+  const host = keyHost(c, met);
+  if (!levels.some((a) => a.host === host && a.auto && a.auto.way !== "manual")) return undefined;
+  if (r.check) return noteShut(ctx.env, host, { why: "check", host: met, name: r.check.name }) ? { host, why: "check" } : undefined;
+  const now = levelsOf(ctx, c, true).find((a) => a.host === host);
+  if (!now || now.auto?.why === "ai") return undefined;
+  const robots = r.refused!.robots!;
+  // the whole site: its verdict is kept already (core/terms.ts keepNetVerdict); a path of the images: here
+  if (robots.all) return { host, why: "robots" };
+  if (!images) return undefined;
+  return noteShut(ctx.env, host, { why: "robots", host: met, line: robots.line, path: robots.path }) ? { host, why: "robots" } : undefined;
+}
+
+/**
+ * The way on once strom's own way is shut (shutNow): the images left through the browser — a connector that says where
+ * they are plans it, else the agent's browser saves them from the archive's pages (strom media save); no browser here:
+ * the one question for the person. Nothing more is asked of the archive straight.
+ */
+async function goThroughBrowser(ctx: Context, c: Connector, request: ConnectorRequest, recordset: string | undefined, shut: { host: string; why: Shut["why"] }, got: Result, task?: string): Promise<Result> {
+  const tree = ctx.tree();
+  const a = levelsOf(ctx, c, true).find((x) => x.host === shut.host);
+  const merged = (text: string | undefined, more: Partial<Result> = {}): Result => ({ ...got, ...more, text: lines(got.text, text), data: { ...((got.data ?? {}) as Record<string, unknown>), turned: { host: shut.host, why: shut.why, way: a?.auto?.way ?? "manual" }, ...((more.data ?? {}) as Record<string, unknown>) } });
+  if (!a) return got;
+  const missing = browserMissing(a, tree.root);
+  const asked = missing && tellTrouble(ctx, a, missing, c);
+  if (a.auto?.way !== "browser")
+    return merged(`→ ${a.title ?? a.host}: ${shut.why === "check" ? "it checks whether a person is there" : "its robots.txt keeps strom off"}, and ${asked ? `only a browser goes on there — strom keeps none for this agent here. ${asked}` : `no other way of strom's is open: by hand (${autoReason(a.auto?.why ?? "closed")})`}`);
+  sayTurned(ctx, a, shut.why);
+  // (a session strom started without the browser plans nothing in it: its task goes to the next one, said below)
+  if ((request.cmd === "fetch" || request.cmd === "part") && !sessionWithoutBrowser(ctx.env) && !a.browserOnly && routeOf(ctx.env, c).via === "browser" && c.manifest.can.includes("locate")) {
+    try {
+      const next = await fetchWith(ctx, c, request, recordset, true, true, undefined, task);
+      return merged(next.text, { ...(next.exitCode !== undefined ? { exitCode: next.exitCode } : { exitCode: 0 }), ...(next.data ? { data: next.data as Record<string, unknown> } : {}) });
+    } catch (err) {
+      if (!(err instanceof StromError)) throw err;
+      return merged(lines(`→ through the browser: ${err.message}`, err.hint));
+    }
+  }
+  const agent = detectAgent(ctx.env) ?? ctx.settings.agent(tree.config).value;
+  return merged(`→ ${agentBrowserAdvice(ctx.env, agent, { host: a.host, ...(a.title ? { title: a.title } : {}), permitted: true }, taskHere(ctx), recordset, true, tree.root)}`);
 }
 
 /**
@@ -736,8 +825,12 @@ function refusalSaid(ctx: Context, c: Connector, f: RunReport["refused"]): void 
 }
 
 /** The options of a run that tell the limiter the person's word for paths robots.txt keeps off, and keep its verdicts. */
-function netWords(ctx: Context, c: Connector, levels: ArchiveLevel[]): { robotsPermitFor?: (host: string) => Pace | undefined; onVerdict: ReturnType<typeof verdictKeeper> } {
-  return { ...robotsPermits(ctx, c, levels), onVerdict: verdictKeeper(ctx, c, (rec) => measure(ctx, c, undefined, rec)) };
+function netWords(ctx: Context, c: Connector, levels: ArchiveLevel[], images = true): { robotsPermitFor?: (host: string) => Pace | undefined; refuseNamedAiFor?: (host: string) => boolean; stopAtCheck?: (host: string) => boolean; onVerdict: ReturnType<typeof verdictKeeper> } {
+  // images by strom's default way: a robots.txt that names AI tools, read just before the first request, keeps them back
+  const auto = new Set(images ? levels.filter((a) => a.auto).map((a) => a.host) : []);
+  // strom's default way: a check whether a person is there ends it (its browser is the way on, never the check rounded)
+  const byDefault = new Set(c.manifest.browser?.pages ? [] : levels.filter((a) => a.auto && a.auto.way !== "manual").map((a) => a.host));
+  return { ...robotsPermits(ctx, c, levels), ...(byDefault.size ? { stopAtCheck: (host: string) => byDefault.has(keyHost(c, host)) } : {}), ...(auto.size ? { refuseNamedAiFor: (host: string) => auto.has(keyHost(c, host)) } : {}), onVerdict: verdictKeeper(ctx, c, (rec) => measure(ctx, c, undefined, rec)) };
 }
 
 /** Up to this many books, each comes with the command to register it; more, one line each. */
@@ -851,13 +944,16 @@ function estimate(ctx: Context, c: Connector, images: number, part?: number, hum
     const secs = Math.round(requestsSpan(n, pace, recent, now) / 1000);
     return secs < 90 ? `${secs} s` : `${Math.round(secs / 60)} min`;
   };
+  // how long its last runs here really took for an image: a slow archive takes far longer than its pace allows
+  const real = ctx.hasTree() && part === undefined ? msPerImage(ctx.tree().root, c.name) : undefined;
+  const slow = real !== undefined && real * images > requestsSpan(asks, pace, recent, now) * 1.5 ? real : undefined;
   const capped = Number.isFinite(pace.perHour) && pace.perHour > 0;
   const left = capped ? Math.max(0, pace.perHour - recent.filter((t) => t > now - 3600_000).length) : Infinity;
   const pacing = `≥${pace.minIntervalMs / 1000} s apart${capped ? `, at most ${pace.perHour} an hour — ${left} left this hour` : ""}`;
   const waits = asks > left;
   const learned = per !== undefined && asks > images ? ` (${nf(per)} requests ${part !== undefined ? "a part" : "an image"}, as its last runs here went)` : "";
   return lines(
-    `${part !== undefined ? `a part of image ${part}` : counted(images, "image")} through ${c.name}: ${learned ? "about" : "at least"} ${counted(asks, "request")} to ${host}${learned}, about ${span(asks)} at its pace (${pacing})`,
+    `${part !== undefined ? `a part of image ${part}` : counted(images, "image")} through ${c.name}: ${learned ? "about" : "at least"} ${counted(asks, "request")} to ${host}${learned}, ${slow !== undefined ? `about ${spanSaid(slow * images)} as its last runs here went (${spanSaid(slow)} an image), at least ${span(asks)}` : `about ${span(asks)}`} at its pace (${pacing})`,
     waits
       ? `  the hourly cap holds the rest back: fetch the whole images first (a request each) and a part only of an image whose entry needs it`
       : undefined,
@@ -923,6 +1019,10 @@ register(
       const direct = directNetwork(c);
       const pace = connectorPace(ctx, c);
       const own = hostState(netDir(ctx), bareHost(m.hosts[0] ?? "")).own;
+      // the images of an archive that restricts automation come at a person's pace, not the service's
+      const images = imagesPaces(ctx, c);
+      const slow = images.size ? connectorPace(ctx, c, images) : undefined;
+      const imagesPace = slow && paceText(slow) !== paceText(pace) ? slow : undefined;
       return {
         text: lines(
           `${c.name}${m.version ? ` ${m.version}` : ""} — ${m.title}  (${ctx.display(c.dir)})`,
@@ -931,18 +1031,19 @@ register(
           `runs       ${m.run.join(" ")}`,
           `automation ${m.policy.automation}${m.policy.terms ? ` · terms ${m.policy.terms}` : " · terms not recorded"}`,
           m.policy.termsSummary ? `           ${m.policy.termsSummary}` : undefined,
-          ...levelsOf(ctx, c, true).map((a) => `archive    ${a.host}: ${levelText(a)}${a.permission ? ` · the user's permission: images ${a.permission === "slow" ? "slowly" : a.permission === "browser" ? "through the browser" : "by hand"}` : a.level === "restricted" || a.level === "unknown" ? " · images only with the user's permission (asked at the first one; strom allow archive)" : ""}`),
+          ...levelsOf(ctx, c, true).map((a) => `archive    ${a.host}: ${levelText(a)}${a.permission ? ` · the user's permission: images ${a.permission === "slow" ? "slowly" : a.permission === "browser" ? "through the browser" : "by hand"}` : a.auto && refusedNow(ctx, a.host) ? ` · ${refusedSaid(refusedNow(ctx, a.host)!)}` : a.auto ? ` · strom's default way, nobody decided: images ${a.auto.way === "slow" ? "slowly" : a.auto.way === "browser" ? "through the browser" : `by hand${a.auto.why === "default" ? "" : ` (${autoReason(a.auto.why)})`}`} — the user decides otherwise: strom allow archive` : a.level === "restricted" || a.level === "unknown" ? " · images only with the user's permission (asked at the first one; strom allow archive)" : ""}`),
           m.withheld?.length ? `withheld   ${m.withheld.join(", ")} — its terms are "${m.policy.automation}": no images through tools (take them out of connector.json)` : undefined,
           m.policy.officialExport ? `official   ${m.policy.officialExport}` : undefined,
-          `pace       ${paceText(pace)}${own ? " — yours for the host (strom allow host … --pace auto: the service's again)" : m.policy.pace?.source ? ` — the service's: ${m.policy.pace.source}` : ""}`,
+          imagesPace ? `pace       images ${paceText(imagesPace)}${imagesPace.burst ? `, a pause of ${spanSaid(imagesPace.burstPauseMs ?? 0)} after ${imagesPace.burst} in a row` : ""} — a person's pace, its terms restrict automated access` : undefined,
+          `${imagesPace ? "           its catalogue " : "pace       "}${paceText(pace)}${own ? " — yours for the host (strom allow host … --pace auto: the service's again)" : m.policy.pace?.source ? ` — the service's: ${m.policy.pace.source}` : ""}`,
           m.can.includes("fetch") || m.can.includes("locate") ? `images     ${routeText(ctx, c)}` : undefined,
           `consent    ${consentState(ctx, c)}`,
           m.login ? `login      ${loginState(ctx, c)} — ${m.login.about}${m.login.url ? ` (${m.login.url})` : ""}` : undefined,
           direct.length ? `⚠ reaches the network directly (strom cannot pace that):\n${direct.map((d) => `  ${d}`).join("\n")}` : "network    only through strom (checked)",
           "hosts",
-          ...m.hosts.map((h) => `  ${hostLine(ctx, bareHost(h))}`),
+          ...m.hosts.map((h) => `  ${hostLine(ctx, bareHost(h), "en", imagesPace ? { c, images } : undefined)}`),
         ),
-        data: { name: c.name, connector: m, dir: c.dir, consent: consentState(ctx, c), ...(m.login ? { login: !!loginOf(ctx.env, c) } : {}), direct, pace, routes: routesOf(c), via: routeOf(ctx.env, c).via, archives: levelsOf(ctx, c, true) },
+        data: { name: c.name, connector: m, dir: c.dir, consent: consentState(ctx, c), ...(m.login ? { login: !!loginOf(ctx.env, c) } : {}), direct, pace, ...(imagesPace ? { imagesPace } : {}), routes: routesOf(c), via: routeOf(ctx.env, c).via, archives: levelsOf(ctx, c, true) },
       };
     },
   },
@@ -968,8 +1069,8 @@ register(
           hint: via === "browser" ? `its connector.json has no route "browser" (with "locate" in can) — whoever keeps it can add them: the contract, ${path.join(path.dirname(c.dir), "README.md")}` : `it needs the browser (a login the browser holds): strom connector use ${c.name} --via browser`,
         });
       const levels = via === "browser" ? levelsOf(ctx, c, true) : [];
-      if (via === "browser" && (byHandOnly(c) || levels.some((a) => a.level === "manual" || a.level === "forbidden" || a.permission === "manual")))
-        throw new UsageError(`${c.manifest.title} does not allow automated download (${byHandOnly(c) ? "its terms, as the connector read them" : levels.filter((a) => a.level === "manual" || a.level === "forbidden" || a.permission === "manual").map((a) => (a.permission === "manual" && a.level !== "manual" ? "the user chose: images by hand" : levelText(a))).join("; ")}) — through the browser neither`, {
+      if (via === "browser" && (byHandOnly(c) || levels.some((a) => a.level === "manual" || a.level === "forbidden" || a.permission === "manual" || closedToWay(a, "browser"))))
+        throw new UsageError(`${c.manifest.title} does not allow automated download (${byHandOnly(c) ? "its terms, as the connector read them" : levels.filter((a) => a.level === "manual" || a.level === "forbidden" || a.permission === "manual" || closedToWay(a, "browser")).map((a) => (a.permission === "manual" && a.level !== "manual" ? "the user chose: images by hand" : (closedToWay(a, "browser") ?? levelText(a)))).join("; ")}) — through the browser neither`, {
           hint: 'the user saves the images by hand: strom task wait T… --images B…:<from-to> --on "<the book, its link, which images>"',
         });
       // an archive whose terms restrict automation, or one behind a bot check: through the browser is the person's to allow
@@ -1375,7 +1476,7 @@ register(
           termsOpen: (h) => termsOpen(ctx.env, h),
           login: !!c.manifest.login,
           ...metered(meter),
-          ...netWords(ctx, c, level ? [level] : []),
+          ...netWords(ctx, c, level ? [level] : [], false),
         });
       } catch (err) {
         // a refusal: what happened, and what to do next — as after strom fetch
@@ -1396,7 +1497,7 @@ register(
       const image = /^image\//i.test(res.contentType) || (res.body.length >= 64 && imageMagic(res.body));
       if ((image && !keepImages) || (termsPage === "terms" && !/^text\/html/i.test(res.contentType)))
         return {
-          text: lines(`${method} ${url} → ${res.status} · ${res.contentType || "no type"} · ${res.body.length} B`, `not kept: ${image ? `an image, and ${level?.title ?? level?.host} gives no images to tools now (${level ? levelText(level) : ""}${level?.permission ? `, permission ${level.permission}` : ""})` : "the terms' page is read as a page only"}`),
+          text: lines(`${method} ${url} → ${res.status} · ${res.contentType || "no type"} · ${res.body.length} B`, `not kept: ${image ? `an image, and ${level?.title ?? level?.host} gives no images to tools now (${level ? levelText(level) : ""}${level?.permission ? `, permission ${level.permission}` : level?.auto ? `, strom's default way: ${level.auto.way}` : ""})` : "the terms' page is read as a page only"}`),
           data: { status: res.status, type: res.contentType, url: res.url, bytes: res.body.length, kept: false },
         };
       return probeResult(ctx, c, method, url, res, opts.save === undefined ? undefined : String(opts.save), [...new Set(cookies.entries().map((k) => k.name))]);
@@ -1593,7 +1694,7 @@ register(
       const c = findConnector(ctx.settings.shared()?.value, need(args[0], "the connector"));
       if (opts.take) return takeOver(ctx, c, opts.result === undefined ? undefined : String(opts.result));
       // Through the browser, an agent needs browser tools — only a tree that works with this archive gives them.
-      if (isAgent(ctx.env) && routeOf(ctx.env, c).via === "browser" && !treeBrowserConnectors(tree, ctx.settings.shared()?.value).some((x) => x.name === c.name)) {
+      if (isAgent(ctx.env) && !sessionWithoutBrowser(ctx.env) && routeOf(ctx.env, c).via === "browser" && !treeBrowserConnectors(tree, ctx.settings.shared()?.value).some((x) => x.name === c.name)) {
         const site = c.manifest.hosts[0]!;
         throw new StromError(`this family tree does not work with ${c.manifest.title} yet, so you have no browser tools for ${site}`, {
           hint: `record the archive: strom repo add "${c.manifest.title}" --url https://${site} — the browser tools come with the next conversation or run (tell the user)`,
@@ -1761,6 +1862,8 @@ register(
         clearBlock(netDir(ctx), host);
         // a refusal of strom's client kept in the person's settings too: lifted with it
         liftRefusal(ctx.env, host);
+        // its question for the person is over with it: the tasks that waited come back
+        for (const q of troubleOver(ctx.env, host, ["refused", "login", "check"])) wakeAfterDecision(ctx, questionHosts(q), "slow");
         return { text: ui(lang, "ui.host.unblocked", { host }), data: { host, unblocked: true } };
       }
       const c = listConnectors(ctx.settings.shared()?.value).find((x) => x.manifest.hosts.some((h) => hostAllowed(host, [h])));
@@ -1798,8 +1901,8 @@ register(
               `  ${a.host}  ${a.connector}  ${level(a.level)}`,
               a.refused ? t("ui.consents.archive.refused", { host: a.refused }) : undefined,
               a.browserOnly ? t(a.robots ? "ui.consents.archive.browser.robots" : "ui.consents.archive.browser") : undefined,
-              a.way ? t("ui.consents.archive.way", { way: t(`ui.consents.way.${a.way}`) }) : a.level === "restricted" || a.level === "unknown" ? t("ui.consents.archive.ask") : undefined,
-              t(a.level === "allowed" || !a.way || a.way === "manual" ? "ui.consents.archive.pace.service" : "ui.consents.archive.pace.images", { pace: consentPace(lang, a.pace) }),
+              a.way ? t("ui.consents.archive.way", { way: t(`ui.consents.way.${a.way}`) }) : a.auto ? t("ui.consents.archive.default", { way: t(`ui.consents.way.${a.auto.way}`) }) : a.level === "restricted" || a.level === "unknown" ? t("ui.consents.archive.ask") : undefined,
+              t(a.level === "allowed" || (a.way ?? a.auto?.way ?? "manual") === "manual" ? "ui.consents.archive.pace.service" : "ui.consents.archive.pace.images", { pace: consentPace(lang, a.pace) }),
             ]
               .filter(Boolean)
               .join(" · "),
@@ -1994,7 +2097,7 @@ async function testWith(ctx: Context, c: Connector, request: ConnectorRequest, m
   for (const e of fs.readdirSync(workDir)) if (e !== "probe") fs.rmSync(path.join(workDir, e), { recursive: true, force: true }); // what probes saved stays
   const pages = pagesOf(ctx, c);
   const meter = new FetchMeter();
-  const r = await runConnector(c, request, { env: ctx.env, workDir, netDir: netDir(ctx), maxRequests: max, onLog: (l) => ctx.io.stderr(`  · ${l}\n`), ...limitWait(ctx), ...metered(meter), ...(pages ? { pages } : {}), ...pacing(ctx, c, gate.human), ...netWords(ctx, c, gate.levels) });
+  const r = await runConnector(c, request, { env: ctx.env, workDir, netDir: netDir(ctx), maxRequests: max, onLog: (l) => ctx.io.stderr(`  · ${l}\n`), ...limitWait(ctx), ...metered(meter), ...(pages ? { pages } : {}), ...pacing(ctx, c, gate.human), ...netWords(ctx, c, gate.levels, images) });
   measure(ctx, c, meter, { via: "direct", cmd: "test", test: request.cmd, ...("book" in request ? { book: request.book } : {}) }, r);
   refusalSaid(ctx, c, r.refused);
   if (r.needs) return planPages(ctx, c, r.needs, { cmd: "test", request: { ...request }, max }, `strom connector test ${c.name} (${request.cmd})`, describeRun(r, `test ${request.cmd}`));
@@ -2225,8 +2328,10 @@ function planPages(ctx: Context, c: Connector, want: PageRequest, resume: Resume
       asked: "menu",
       level: levelText(blocked),
       title: blocked.title ?? blocked.host,
-      ways: waysOffered(c, true, "browser", !!blocked.browserOnly),
-      hint: `every page of ${blocked.host} goes through the user's browser — the user allows it: strom allow archive ${blocked.host} --way browser; meanwhile another source`,
+      ways: waysOffered(c, true, "browser", !!blocked.browserOnly).filter((w) => !closedToWay(blocked, w)),
+      hint: closedToWay(blocked, "browser")
+        ? `every page of ${blocked.host} goes through the user's browser, and its images are only for a person's hand (${closedToWay(blocked, "browser")}): the user finds the book there and saves the images by hand — strom task wait T… --images B…:<from-to> --on "<the book, its link, which images>"; meanwhile another source`
+        : `every page of ${blocked.host} goes through the user's browser — the user allows it: strom allow archive ${blocked.host} --way browser; meanwhile another source`,
     });
   const u = new URL(want.url);
   const pace = paceAt(ctx, u.hostname, c);
@@ -2247,8 +2352,8 @@ function planPages(ctx: Context, c: Connector, want: PageRequest, resume: Resume
   const now = Date.now();
   const book = "request" in resume && typeof resume.request.book === "string" ? resume.request.book : "";
   const plan: BrowserPlan = { id: `${c.name}-${now}-p`, connector: c.name, book, pages: [page], resume, open, origin: u.origin, host: u.hostname, gap: pace.minIntervalMs, created: now, until: now + PLAN_TTL_MS, items: [], ...(by.me ? { session: by.me } : {}) };
-  savePlan(tree.root, plan);
   const script = pageScript(plan);
+  savePlan(tree.root, { ...plan, script: scriptPrint(script) });
   const take = `strom fetch ${c.name} --take --result "<the line it returned>"`;
   return {
     text: lines(
@@ -2299,7 +2404,7 @@ async function takePages(ctx: Context, c: Connector, plans: BrowserPlan[], resul
         if (said?.failed) notes.push(`${pg.url}: the browser could not ask for it (no network, or the site closed the connection) — run the script again`);
         else if (said?.status === 200) notes.push(`${pg.url}: the browser got it but saved nothing into ${ctx.display(dir)} — Chrome lets a site download one file until the user allows automatic downloads for it (at the right end of the address bar)`);
         else if (said?.status && [401, 403, 429].includes(said.status)) {
-          const why = refusedBy(netDir(ctx), plan.host, said.status);
+          const why = refusedThere(ctx, c, plan.host, said.status);
           if (why) notes.push(why);
           stop = true;
         }
@@ -2319,7 +2424,7 @@ async function takePages(ctx: Context, c: Connector, plans: BrowserPlan[], resul
         continue;
       }
       if ([401, 403, 429].includes(page.status)) {
-        const why = refusedBy(netDir(ctx), plan.host, page.status);
+        const why = refusedThere(ctx, c, plan.host, page.status);
         notes.push(why ?? `${plan.host} answered ${page.status}`);
         stop = true;
         continue;
@@ -2474,7 +2579,7 @@ function sameBookFirst(ctx: Context, c: Connector, request: Extract<ConnectorReq
   const tree = ctx.tree();
   const target = recordset ? tree.get<RecordSet>(recordset) : undefined;
   // the book registered first is fetched into as before: only one registered before the target makes it a copy
-  const before = (b: RecordSet) => !target || b.created.localeCompare(target.created) < 0 || (b.created === target.created && b.id < target.id);
+  const before = (b: RecordSet) => !target || b.created.localeCompare(target.created) < 0 || (b.created === target.created && idOrder(b.id, target.id) < 0);
   const same = sameBooks(tree, { ...(target?.url ? { url: target.url } : {}), connector: c.name, book: String(request.book) }, recordset).filter((x) => before(x.book));
   if (!same.length) return;
   const first = same[0]!.book.id;
@@ -2546,6 +2651,9 @@ interface Registered {
   withdrawn: string[];
 }
 
+/** How often an image that comes slowly renews the mark of its fetch. */
+const ALIVE_MS = 30_000;
+
 /**
  * The images of a book registered in batches as they come (FETCH_BATCH, one commit each), where they waited for the
  * whole fetch: strom read of the same book begins on the first ones (core/fetching.ts, its mark says what is coming).
@@ -2603,6 +2711,7 @@ function fetchBatches(ctx: Context, c: Connector, request: Extract<ConnectorRequ
     mark.beat({ registered: done.size });
   };
   let heard = 0;
+  let alive = Date.now();
   // why a fetch in the background stopped before its end (its watch: asked to stop, its session, its run)
   let stopped: string | undefined;
   const onSignal = () => {
@@ -2642,6 +2751,12 @@ function fetchBatches(ctx: Context, c: Connector, request: Extract<ConnectorRequ
     },
     waiting(until: number) {
       mark.beat({ waitUntil: until });
+    },
+    /** Something of an image came: said now and then, never with each piece. */
+    coming() {
+      if (Date.now() - alive < ALIVE_MS) return;
+      alive = Date.now();
+      mark.beat();
     },
     /** One image costs many requests (tiles): its mark says it (strom fetch --status, the brief). */
     heavy(h: FetchHeavy) {
@@ -2782,7 +2897,11 @@ function backgroundOwner(ctx: Context, recordset: string | undefined, given: str
   return { session: s.id, ...(task ? { task } : {}), ...(guessed ? { guessed } : {}), ...(worker && isLiveWorker(tree.root, worker) ? { worker } : {}) };
 }
 
-/** How long the command that starts a fetch in the background waits for it to begin (its mark), or to end soon. */
+/**
+ * How long the command that starts a fetch in the background waits for it to begin (its mark), or to end soon. Not
+ * begun by then on a busy computer: it goes on by itself, and the command says so. (STROM_FETCH_START_MS: made short,
+ * so a test proves a slow start without a slow computer, as STROM_LIVE_START_MS.)
+ */
 const BACKGROUND_START_MS = 15_000;
 
 /**
@@ -2833,9 +2952,9 @@ async function startBackground(ctx: Context, c: Connector, request: Extract<Conn
   let exit: number | null | undefined;
   child.on("exit", (code) => (exit = code ?? 1));
   child.on("error", () => (exit = 1));
-  child.unref();
   const pid = child.pid ?? 0;
-  const startBy = Date.now() + BACKGROUND_START_MS;
+  const startMs = Number(ctx.env.STROM_FETCH_START_MS ?? BACKGROUND_START_MS);
+  const startBy = Date.now() + startMs;
   let began = false;
   while (Date.now() < startBy && exit === undefined) {
     if (activeFetches(tree.root, recordset).some((m) => m.pid === pid)) {
@@ -2844,6 +2963,8 @@ async function startBackground(ctx: Context, c: Connector, request: Extract<Conn
     }
     await new Promise((r) => setTimeout(r, 100));
   }
+  // let go only now: while its beginning or its end was waited for, it held this process
+  child.unref();
   const tail = () => {
     try {
       return fs.readFileSync(log, "utf8").trim().split("\n").slice(-6).join("\n");
@@ -2851,13 +2972,21 @@ async function startBackground(ctx: Context, c: Connector, request: Extract<Conn
       return "";
     }
   };
-  if (!began) {
+  if (!began && exit !== undefined) {
     // ended before it began (nothing to fetch, refused): what it said is the answer
-    if (exit === undefined) exit = await new Promise<number>((r) => (child.exitCode !== null ? r(child.exitCode) : child.once("exit", (code) => r(code ?? 1))));
     const said = tail();
-    return { text: lines(`the fetch in the background ended at once (exit ${exit})${said ? ":" : ""}`, said ? said.split("\n").map((l) => `  ${l}`).join("\n") : undefined, `its log: ${ctx.display(log)}`), data: { pid, exitCode: exit, log }, exitCode: exit === 0 ? 0 : exit ?? 1 };
+    return { text: lines(`the fetch in the background ended at once (exit ${exit})${said ? ":" : ""}`, said ? said.split("\n").map((l) => `  ${l}`).join("\n") : undefined, `its log: ${ctx.display(log)}`), data: { pid, exitCode: exit, log }, exitCode: exit ?? 1 };
   }
   const n = request.images.length;
+  if (!began)
+    // alive, only slow to start (a busy computer): it goes on by itself — never waited for to its end, never a failure
+    return {
+      text: lines(
+        `the fetch of ${counted(n, "image")} of ${recordset} (images ${runs(request.images)}) in the background is still starting — pid ${pid}, for ${owner.task ?? `session ${owner.session}`}: not begun after ${Math.round(startMs / 1000)} s (the computer is busy), it goes on by itself; not to be started again`,
+        `  whether it began and what came: strom fetch --status · once it began: strom read ${recordset} --images ${imagesArg(request.images)} · its log: ${ctx.display(log)}`,
+      ),
+      data: { pid, recordset, images: request.images, session: owner.session, ...(owner.task ? { task: owner.task } : {}), log, starting: true },
+    };
   // the archive takes no request for longer than BACKGROUND_OFFER_MS: the images come only after it — never "read them
   // as they come" (a session stood in strom read for them, 1207); in a run the task comes back once the fetch ended
   const free = archiveFreeAt(ctx, c);
@@ -3003,8 +3132,24 @@ async function fetchStop(ctx: Context, names: string[]): Promise<Result> {
   };
 }
 
+/** What a fetch met: its way straight there over, a refusal, and the default way it went by, not said yet. */
+interface Met {
+  shut?: { host: string; why: Shut["why"] };
+  refused?: boolean;
+  way?: ArchiveLevel[];
+}
+
 /** strom fetch, once the request is known: checked against the archive's terms, then through strom or the user's browser. */
 async function fetchWith(ctx: Context, c: Connector, request: ConnectorRequest, recordset: string | undefined, noIndex = false, again = false, background?: { again?: string | undefined }, task?: string): Promise<Result> {
+  const met: Met = {};
+  const got = await fetchOnce(ctx, c, request, recordset, noIndex, again, background, task, met);
+  // the default way straight there held: said now, once — not where it ended at once (the browser's is said instead)
+  if (met.way && !met.shut && !met.refused) sayDefaultWay(ctx, met.way);
+  // strom's own way is over there: the browser goes on, in the same command (its hold and its mark are off by now)
+  return met.shut ? goThroughBrowser(ctx, c, request, recordset, met.shut, got, task) : got;
+}
+
+async function fetchOnce(ctx: Context, c: Connector, request: ConnectorRequest, recordset: string | undefined, noIndex: boolean, again: boolean, background: { again?: string | undefined } | undefined, task: string | undefined, met: Met): Promise<Result> {
   const tree = ctx.tree();
   // strom fetch --background: the agent's command starts a strom of its own (the child), which fetches
   const child = request.cmd === "fetch" && recordset ? backgroundOf(ctx.env) : undefined;
@@ -3072,10 +3217,15 @@ async function fetchWith(ctx: Context, c: Connector, request: ConnectorRequest, 
     if (held) return fromStore(ctx, c, request, recordset, held, via);
   }
   // the person's permission where the terms restrict automation (asked once; else the question waits in the menu)
-  const gate = tree.dryRun ? { human: new Map<string, Pace>() } : await gateArchive(ctx, c, { activity: images ? "images" : "catalogue", route, ...(wanted ? { images: wanted } : {}), ...(book ? { book } : {}), reroute: !again });
+  const gate = tree.dryRun ? { human: new Map<string, Pace>() } : await gateArchive(ctx, c, { activity: images ? "images" : "catalogue", route, ...(wanted ? { images: wanted } : {}), ...(book ? { book } : {}), reroute: !again, sayWay: false });
   // the person chose the other way at its question (through the browser, or slowly straight through strom): the
   // connector's route follows it, and the fetch goes that way
   if ("rerouted" in gate && gate.rerouted) return fetchWith(ctx, c, request, recordset, noIndex, true, background, task);
+  if ("levels" in gate && images) {
+    // straight there in this very command: said once it holds (fetchWith); else here
+    if (via === "direct" && !owner) met.way = gate.levels;
+    else sayDefaultWay(ctx, gate.levels);
+  }
   if (tree.dryRun) {
     // a dry run never contacts the archive, nor asks for consent
     const what =
@@ -3089,12 +3239,19 @@ async function fetchWith(ctx: Context, c: Connector, request: ConnectorRequest, 
     const browser = via === "browser" && (request.cmd === "fetch" || request.cmd === "part");
     return { text: `dry run: would ${what} through ${c.name}${browser ? ", in your browser" : ""} — nothing was fetched`, data: { dryRun: true, request, recordset, via } };
   }
-  if (via === "browser" && (request.cmd === "fetch" || request.cmd === "part")) return planBrowser(ctx, c, request, recordset, gate.human, "levels" in gate ? gate.levels : []);
+  if (via === "browser" && (request.cmd === "fetch" || request.cmd === "part")) {
+    // a session strom started without the browser: nothing asked of the archive, the task goes to the next one
+    const levels = "levels" in gate ? gate.levels : [];
+    const a = levels.find((x) => wayOf(x) === "browser") ?? levels[0];
+    const none = noBrowserHere(ctx.env, tree.root, a?.host ?? bareHost(c.manifest.hosts[0]!), a?.title ?? c.manifest.title ?? c.name, taskHere(ctx));
+    if (none) throw none;
+  }
+  if (via === "browser" && (request.cmd === "fetch" || request.cmd === "part")) return planBrowser(ctx, c, request, recordset, gate.human, "levels" in gate ? gate.levels : [], met);
   if (!(await ensureAllowed(ctx, c))) return { text: "not allowed — nothing was fetched", exitCode: 1 };
   if (!(await ensureLogin(ctx, c))) return { text: "no login — nothing was fetched", exitCode: 1 };
   if (request.cmd === "fetch") ctx.io.stderr(estimate(ctx, c, request.images.length, undefined, gate.human) + "\n");
   if (request.cmd === "part") ctx.io.stderr(estimate(ctx, c, 1, request.image, gate.human) + "\n");
-  if (gate.human.size) ctx.io.stderr(`  · ${[...gate.human.keys()].join(", ")}: its terms restrict automated access — images at a person's pace, as the user allowed (strom allow archive)\n`);
+  if (gate.human.size) ctx.io.stderr(`  · ${[...gate.human.keys()].join(", ")}: its terms restrict automated access — images at a person's pace, ${"levels" in gate && gate.levels.some((a) => a.auto && gate.human.has(a.host)) ? "strom's default way (nobody decided otherwise)" : "as the user allowed"} (strom allow archive)\n`);
   if (owner && request.cmd === "fetch" && recordset) return startBackground(ctx, c, request, recordset, owner, noIndex, background?.again);
   // a restricted archive (spec 127 K2): one session at a time on it on this computer, and one bulk download of images
   const held = await holdArchive(ctx, c, request, gate.human);
@@ -3135,9 +3292,11 @@ async function fetchWith(ctx: Context, c: Connector, request: ConnectorRequest, 
       ...metered(meter),
       // each request to a restricted archive: a sign of life of its hold (never a request more)
       onRequest: (h: string) => (meter.request(h), held.beat(h)),
+      // an image that comes slowly: the fetch is alive (its mark), however long the archive takes to send it
+      onBody: () => batches?.coming(),
       ...(pages ? { pages } : {}),
       ...pacing(ctx, c, gate.human),
-      ...netWords(ctx, c, "levels" in gate ? gate.levels : []),
+      ...netWords(ctx, c, "levels" in gate ? gate.levels : [], images),
       ...(batches ? { signal: batches.signal } : {}),
       ...(child ? { background: true, onYield: (w: boolean) => batches?.yielding(w) } : {}),
     });
@@ -3146,7 +3305,10 @@ async function fetchWith(ctx: Context, c: Connector, request: ConnectorRequest, 
     if (r.stopped && !batches?.interrupted()) cut = r.stopped;
     refusalSaid(ctx, c, r.refused);
     // what the agent does after a refusal: another way first, the person's check only when the source stays necessary
-    const advice = r.refused ? refusalAdvice(ctx, c, r.refused, request.cmd === "find" ? request.place : undefined) : undefined;
+    const shut = shutNow(ctx, c, "levels" in gate ? gate.levels : [], r, images);
+    if (shut) met.shut = shut;
+    if (r.refused) met.refused = true;
+    const advice = r.refused && !shut ? refusalAdvice(ctx, c, r.refused, request.cmd === "find" ? request.place : undefined, refusalAsked(ctx, c, r.refused)) : undefined;
     // a host near its hourly cap: said to the agent, and to the person once at each share reached
     const near = capSaid(ctx, c, new Map([...meter.hosts].map(([h, l]) => [h, l.requests])), gate.human);
     // what it asked of the archive (a part's gain once it is registered, below)
@@ -3496,7 +3658,7 @@ export async function locateBook(ctx: Context, c: Connector, book: string, recor
   const all = Array.from({ length: images }, (_, i) => i + 1);
   let r: RunReport;
   try {
-    r = await runConnector(c, { cmd: "locate", book, images: all }, { env: ctx.env, workDir, netDir: netDir(ctx), maxRequests: LOCATE_LIST_REQUESTS, onLog: (l) => ctx.io.stderr(`  · ${l}\n`), ...limitWait(ctx), ...metered(meter), ...pacing(ctx, c, gate.human), ...netWords(ctx, c, gate.levels) });
+    r = await runConnector(c, { cmd: "locate", book, images: all }, { env: ctx.env, workDir, netDir: netDir(ctx), maxRequests: LOCATE_LIST_REQUESTS, onLog: (l) => ctx.io.stderr(`  · ${l}\n`), ...limitWait(ctx), ...metered(meter), ...pacing(ctx, c, gate.human), ...netWords(ctx, c, gate.levels, false) });
   } finally {
     fs.rmSync(workDir, { recursive: true, force: true });
   }
@@ -3526,7 +3688,7 @@ export async function locateBook(ctx: Context, c: Connector, book: string, recor
   return { located: r.located.filter((l) => !l.region), images, requests };
 }
 
-async function planBrowser(ctx: Context, c: Connector, request: Extract<ConnectorRequest, { cmd: "fetch" | "part" }>, recordset: string | undefined, human: Map<string, Pace> = new Map(), levels: ArchiveLevel[] = []): Promise<Result> {
+async function planBrowser(ctx: Context, c: Connector, request: Extract<ConnectorRequest, { cmd: "fetch" | "part" }>, recordset: string | undefined, human: Map<string, Pace> = new Map(), levels: ArchiveLevel[] = [], met: { shut?: { host: string; why: Shut["why"] } } = {}): Promise<Result> {
   const tree = ctx.tree();
   if (!c.manifest.can.includes("locate")) throw new UsageError(`connector ${c.name} cannot say where its images are (can: locate) — the browser has no addresses to fetch`, { hint: `strom connector use ${c.name} --via direct` });
   if (!(await ensureAllowed(ctx, c))) return { text: "not allowed — nothing was planned", exitCode: 1 };
@@ -3547,7 +3709,9 @@ async function planBrowser(ctx: Context, c: Connector, request: Extract<Connecto
   if (!r.located.length) {
     // a limit used up while it located them: when, and other work meanwhile (no fetch in the background this way)
     const wait = later(r, "the same command", undefined, { session: !!currentSession(tree, ctx.env), run: deadlineOf(ctx.env) !== undefined });
-    return { text: lines(describeRun(r, "locate"), r.refused ? refusalAdvice(ctx, c, r.refused) : "no image located — nothing planned", wait.line), data: { ...r, ...wait.data }, exitCode: wait.exitCode ?? 1 };
+    const shut = shutNow(ctx, c, levels, r, false);
+    if (shut) met.shut = shut;
+    return { text: lines(describeRun(r, "locate"), shut ? undefined : r.refused ? refusalAdvice(ctx, c, r.refused, undefined, refusalAsked(ctx, c, r.refused)) : "no image located — nothing planned", wait.line), data: { ...r, ...wait.data }, exitCode: wait.exitCode ?? 1 };
   }
   // one site at a time: the script fetches from the page it runs on
   const first = new URL(r.located[0]!.src);
@@ -3585,10 +3749,10 @@ async function planBrowser(ctx: Context, c: Connector, request: Extract<Connecto
     if (left.length) savePlan(tree.root, { ...old, items: left });
     else removePlan(tree.root, old.id);
   }
-  savePlan(tree.root, plan);
   // browser.tileWait: the viewer's tiles waited for while they come, the script run again while it answers strom-wait
   const tileWait = viewer ? ctx.settings.tileWaitMs() : undefined;
   const script = viewer ? viewerScript(plan, tileWait ? { tileWaitMs: tileWait } : {}) : planScript(plan);
+  savePlan(tree.root, { ...plan, script: scriptPrint(script) });
   const rest = asked.filter((n) => !items.some((i) => i.n === n));
   const secs = Math.max(1, Math.round((items.at(-1)!.at - now) / 1000));
   const take = `strom fetch ${c.name} --take --result "<the line it returned>"`;
@@ -3694,7 +3858,7 @@ async function takeOverPlans(ctx: Context, c: Connector, result: string | undefi
   for (const g of got) {
     const plan = plans.find((p) => p.items.some((i) => i.n === g.n)) ?? plans.at(-1)!;
     if (g.failed) notes.push(plan.viewer ? `image ${g.n}: not saved from the archive's viewer${why ? ` — ${why}` : ""}` : `image ${g.n}: the browser could not fetch it — no answer, or the site does not let this page fetch it`);
-    else if (g.status && g.status >= 400) notes.push(refusedBy(netDir(ctx), plan.host, g.status) ?? `image ${g.n}: HTTP ${g.status}`);
+    else if (g.status && g.status >= 400) notes.push(refusedThere(ctx, c, plan.host, g.status) ?? `image ${g.n}: HTTP ${g.status}`);
   }
   const taken: { plan: BrowserPlan; item: PlanItem; file: string; others: string[] }[] = [];
   const missing: { plan: BrowserPlan; item: PlanItem; unfinished: boolean }[] = [];

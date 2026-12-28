@@ -455,8 +455,8 @@ button, not with the first write of the files.
   the tree with the changes stays as it is, as a copy; [S1.2](#S1.2)), a second load of the JSON file of the same
   research, a merge into a new tree ([A8.10](A8-merging-trees.md#A8.10)) and trees restored as new ones from the backup
   of all trees.
-- **How a copy shows:** in Manage trees and in step 1 of the merge guide "copy of the tree “{name}” · no research",
-  with the switch **Research on** off. It has no research actions; ⋯ offers only **Turn on research…**.
+- **How a copy shows:** in Manage trees and in the first step of the merge guide "copy of the tree “{name}” · no
+  research", with the switch **Research on** off. It has no research actions; ⋯ offers only **Turn on research…**.
 - **Sending changes from the research:** the link through which the research asks for the changes always sends only
   the tree that belongs to the research. The question which tree to send is gone.
 - **Limits:** a copy of a copy carries the name of that copy. A new tree from a selection and trees from a split are

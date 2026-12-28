@@ -197,7 +197,8 @@ Zadania nie bierze się, dopóki:
 - brakuje skanów księgi, którą ma czytać, i czeka się na decyzję, jak je zdobyć;
 - archiwum, z którego czyta, jest chwilowo niedostępne;
 - jest poza liniami z wyborem **nigdy** ([R2.3](#R2.3));
-- zmiana w drzewie oznaczyła je do ponownej oceny, a człowiek jeszcze nie zdecydował ([R2.2.5](#R2.2.5)); zadanie
+- jest przekazane innej osobie lub na inny komputer ([R2.5](#R2.5));
+- zmiana w drzewie oznaczyła je do ponownej oceny, a decyzji jeszcze nie ma ([R2.2.5](#R2.2.5)); zadanie
   człowieka zostaje w kolejce.
 
 Materiały (zadanie typu materiały) i zadanie rozpoczęte nie czekają nigdy.
@@ -234,7 +235,7 @@ tej samej księgi. Skany są już pobrane, a agent czyta je z dysku.
 
 Zadanie powstaje z tego, co drzewo wiedziało w dniu jego utworzenia. Gdy drzewo potem się zmieni, strom sam, za darmo
 i bez agenta oznaczy otwarte zadania, których zmiana dotyczy, jako „do ponownej oceny”, z powodem. Oznaczone zadanie
-czeka poza kolejką, dopóki człowiek go nie zachowa, nie porzuci albo nie przyjmie propozycji agenta. Zbędna sesja się
+czeka poza kolejką, dopóki nie rozstrzygnie o nim agent albo człowiek (**Kto rozstrzyga** niżej). Zbędna sesja się
 tak nie uruchomi.
 
 | Zmiana w drzewie | Które otwarte zadania oznaczy | Powód przy zadaniu |
@@ -258,30 +259,46 @@ tak nie uruchomi.
   - **zadania człowieka** (polecenie człowieka, materiały, wysłany wniosek) dostają oznaczenie, ale zostają w kolejce
     na swoim miejscu. Porzuca się je i scala tylko pojedynczo, nigdy hurtem według propozycji;
   - **zachowane** zadanie traci oznaczenie i ta sama zmiana już go ponownie nie oznaczy; inna zmiana tak;
-  - **porzucone** zadanie nosi powód według ostatniej zmiany; porzucił je człowiek. Jeśli hipoteza, z powodu której
+  - **porzucone** zadanie nosi powód według ostatniej zmiany; jeśli porzucił je agent, także powód agenta. Jeśli hipoteza, z powodu której
     zostało porzucone, zostanie potem rozstrzygnięta inaczej (albo ponownie otwarta), porzucone zadanie dostanie
-    propozycję **przywrócić**;
+    propozycję **przywrócić**. Co porzucił agent, agent sam przywróci, jeśli nadal rozstrzyga; co porzucił człowiek,
+    to tylko zaproponuje;
   - każdą decyzję (także o kilku zadaniach naraz) można cofnąć w całości, dopóki zadania w międzyczasie się nie
     zmieniły.
 - **Ponowna ocena przez agenta:** `strom task review` tworzy jeden przebieg agenta nad oznaczonymi zadaniami bez
   propozycji i stawia go w kolejce na pierwszym miejscu; weźmie go `strom run`. Agent pracuje tylko na drzewie (żadne
-  archiwum, skany ani sieć) i tylko proponuje: zachować, przeformułować (nowa treść), porzucić albo scalić z innym
-  otwartym zadaniem, przy każdym jednym zdaniem dlaczego. Rozstrzyga człowiek. Jeden przebieg weźmie najwyżej
+  archiwum, skany ani sieć) i przy każdym zadaniu jednym zdaniem powie dlaczego: zachować, przeformułować (nowa
+  treść), porzucić albo scalić z innym otwartym zadaniem. Jeden przebieg weźmie najwyżej
   60 zadań, resztę następny. `--dry` poda, ile zadań, i szacunek minut pracy agenta, niczego nie zapisze; `--stop`
   odłoży czekający przebieg, rozpoczęty dobiegnie do końca, a gotowe propozycje zostaną.
+- **Kto rozstrzyga** (badanie nowsze niż 1.46.0): jeden wybór wspólny z hipotezami, **Kto rozstrzyga hipotezy i zadania
+  do ponownej oceny** ([R10.3.2](R10-people-and-hypotheses.md#R10.3.2)). Do badania 1.46.0 zawsze rozstrzyga człowiek.
+  - **Rozstrzyga AI** (domyślnie): co agent powie w przebiegu ponownej oceny, zostaje od razu wykonane. Zadanie wraca do
+    kolejki albo jest porzucone; rozstrzygnięcie jest oznaczone jako agenta, ma powód i czas, a człowiek może je cofnąć;
+  - **Rozstrzyga człowiek:** agent tylko proponuje, a propozycja czeka na człowieka;
+  - **zawsze człowiek,** także gdy rozstrzyga AI: zadanie człowieka i scalenie z zadaniem człowieka; zadanie, którego
+    agent nie jest pewny (powie to i czego); zadanie, przy którym człowiek cofnął rozstrzygnięcie agenta; zadanie, które
+    zmieniło się dopiero po rozpoczęciu przebiegu; przywrócenie zadania, które porzucił człowiek; oraz propozycje, które
+    już czekają, także po przełączeniu wyboru;
+  - rozstrzygnięcia człowieka agent nie zmienia, a poza przebiegiem ponownej oceny rozstrzygać nie może. W Archiwum Strom
+    nie rozstrzyga.
 - **Samo przed `strom run`:** gdy czekają co najmniej 3 oznaczone zadania bez propozycji, oznaczone od ostatniej
   ponownej oceny, i żadna ponowna ocena nie czeka ani nie trwa, `strom run` najpierw zakolejkuje ponowną ocenę: „T…:
-  3 zadania oznaczone przez zmianę w drzewie — najpierw ponowna ocena (tylko propozycje)”. Nie dotyczy przebiegu
+  3 zadania oznaczone przez zmianę w drzewie — najpierw ponowna ocena (tylko propozycje)” albo „…
+  decyduje agent”. Gdy rozstrzyga agent, wystarczy i 1 zadanie, gdy tylko kolejka nie ma czego wziąć. Zadanie, o którym
+  przebieg nic nie powiedział, dostanie jeszcze jeden przebieg, potem zostaje człowiekowi; przebieg zatrzymany przez
+  człowieka sam się ponownie nie zacznie. Nie dotyczy przebiegu
   z wybranymi zadaniami, linią, tylko dziejami albo tylko miejscami.
 - **W sesji:** brief zadania poda, co się zmieniło od jego utworzenia: rozstrzygnięte hipotezy, rozwiązane
   sprzeczności i dane jego osób potwierdzone źródłem znalezionym od tamtej pory (najwyżej 8 wierszy, najnowsze
   pierwsze). Agent tak zwróci zbędne zadanie bez pracy w archiwum.
-- **Obsługa:** terminal: `strom task list --review` (zadania, zmiany i propozycje), `strom task review` (przebieg
+- **Obsługa:** terminal: `strom task list --review` (zadania, zmiany, propozycje i co rozstrzygnął agent), `strom task review` (przebieg
   agenta, `--dry`, `--stop`), `--keep T…`, `--drop T…`, `--apply [T…]` (według propozycji; bez numerów wszystkie
   z propozycją), `--undo <id>` (id wypisuje każda decyzja); menu **Co czeka** → **Zadania do ponownej oceny**.
   Aplikacja: [R6.3.6](R6-awaiting-action.md#R6.3.6).
-- **Obowiązuje od:** badanie 1.44.0
+- **Obowiązuje od:** badanie 1.44.0; rozstrzyganie przez agenta badanie nowsze niż 1.46.0
 
+<!-- zdroj (rozhoduje agent): research:6a3a7d2f, 381d4688 src/core/taskreview.ts (agentDecides, agentReview LeftToPerson own/unsure/undone/into/changed, review.waits, agentDropped → restored, dueForRun, autoReviewRun idle, undoReview person: true) · src/commands/session.ts autoReviewRun · dirigent:spec/194 K6.1–K6.5 -->
 <!-- zdroj: research:14b7bc31, 9d132914 src/core/taskreview.ts (REVIEW_KINDS, marksOf: hypothesis, conflict, merge, detach — dítě v jiné rodině ne, task.done → duplicate, searched — negativní hledání úkolu v knize, proven — úkoly jmenující E…; CHANGES_MAX 10, isHumanTask instruction/intake/sent, awaitsReview, sameWork SAME_QUESTION/SAME_QUESTION_IN_BOOK, decideReview keep/drop/proposal, dropReason, restore u hypotézy rozhodnuté jinak, undoReview, RUN_TASKS_MAX 60, AUTO_REVIEW_FROM 3, autoReviewRun, stopReviewRun, reviewEstimate, changedSince max 8) · src/core/queue.ts awaitsReview mimo frontu · src/commands/session.ts step review · src/commands/tasks.ts task done openLikeDone · src/brief/taskreview.ts REVIEW_WEB_RULE · assets/lang/cs.json ui.taskreview.* · strom help task review · CHANGELOG.cs.md 1.44.0 „Přehodnocení úkolů“ -->
 
 <a id="R2.3"></a>
@@ -399,3 +416,198 @@ gałęzi), ręczny wybór albo czeka, bo linia jest wstrzymana.
 - **Obowiązuje od:** badanie 1.26.0
 
 <!-- zdroj: research:src/core/queue.ts:312-349 · app:strings.ts live.qWhyLine, qWhyHelps, qWhyOut, qWhyManualNext, qWhyPaused -->
+
+<a id="R2.5"></a>
+## R2.5 Przekazanie zadania innej osobie lub na inny komputer
+
+Zadanie z kolejki może wykonać ktoś inny na swoim komputerze albo własny drugi komputer. Jeden plik ZIP idzie tam
+i jeden wraca. Strom sam niczego nie wysyła: plik przekazuje człowiek w swój zwykły sposób. Poniższe kroki dotyczą
+terminala; to samo w aplikacji opisuje [R2.5.4](#R2.5.4), kilka zadań w jednym pliku [R2.5.5](#R2.5.5).
+
+1. **Przekazać:** `strom task hand T0012 --to "Marie Vlková"` pokazuje podgląd, co odejdzie, a co zostanie
+   ([R2.5.1](#R2.5.1)). Z `--yes` zapisuje plik na pulpicie (gdzie indziej: `--out`) i zadanie jest przekazane. Dla
+   własnego drugiego komputera zamiast `--to` jest opcja `--own "notebook"`.
+2. **Otworzyć u odbiorcy:** najpierw zaktualizować strom (`strom update`), potem `strom unpack "<plik.zip>"`. Powstaje
+   osobne małe badanie z tym zadaniem; pozostałe badania zostają bez zmian. Na archiwa odbiorca zezwala w nim od nowa.
+3. **Pracować:** jak w każdym badaniu, `strom run` albo `strom chat`.
+4. **Zwrócić:** `strom task return` zapisuje wynik jako plik, `--dry-run` mówi wcześniej, co w nim będzie. Zwrócić można
+   także zadanie niedokończone. Późniejszy wynik zawiera też wszystko z wcześniejszego.
+5. **Przejąć:** `strom task accept "<wynik.zip>"` w badaniu, z którego zadanie wyszło: najpierw przegląd, potem zapis
+   ([R2.5.2](#R2.5.2)).
+
+- **Granice:**
+  - przekazać można zadanie, które dopiero czeka na pracę (także odłożone lub czekające na człowieka). Zadania, nad
+    którym właśnie trwa praca, zadania gotowego i własnej decyzji człowieka przekazać nie można;
+  - przekazanego zadania nikt inny nie weźmie i nie da się na nie odpowiedzieć, dopóki nie wróci wynik albo człowiek nie
+    cofnie przekazania ([R2.5.3](#R2.5.3)). Po ponad 30 dniach bez wyniku terminal o nim przypomina;
+  - z małego badania zadania nie przekazuje się dalej, wraca tylko jego wynik;
+  - przekazać, otworzyć, zwrócić, przejąć i cofnąć może tylko człowiek, nigdy agent
+    ([R6.6](R6-awaiting-action.md#R6.6)). Wyjątek: o wyniku może rozstrzygnąć agent tam, gdzie człowiek wcześniej to
+    włączył ([R2.5.6](#R2.5.6)).
+- **Obsługa:** terminal: polecenia powyżej; przekazane zadania wypisuje `strom task list --handed` (komu, od kiedy, ile
+  wyników wróciło). Aplikacja: [R2.5.4](#R2.5.4).
+- **Obowiązuje od:** badanie nowsze niż 1.46.0, aplikacja nowsza niż 3.41.0
+
+<!-- zdroj: research:b2a6e64c src/commands/taskhand.ts, taskunpack.ts, taskreturn.ts, taskaccept.ts, tasks.ts (--handed) · src/core/handover.ts (FROM open/parked/waiting, assertNotHanded, takeBack, HANDED_LONG_DAYS 30) · src/core/smalltree.ts · strom help task hand|return|accept|undo, unpack · app:src/task-handed.ts, strings.ts live.waitingHandedKind, waitingHandedTo, waitingHandedResults, taskHanded · dirigent:spec/201 K1.1–K3.7, prace/1226-research-201-u6/cesta.md -->
+
+<a id="R2.5.1"></a>
+### R2.5.1 Co odejdzie z plikiem, a co zostanie
+
+Z plikiem idzie tylko to, czego potrzebuje praca nad zadaniem: osoby zadania i ich najbliższa rodzina, źródła, księgi,
+miejsca, dotychczasowe poszukiwania i skany. Reszty badania, loginów, ustawień, zezwoleń na archiwa ani klucza pieczęci
+nie ma w nim nigdy.
+
+- **Dla innej osoby** (`--to`):
+  - osoby żyjące idą bez imienia, nazwiska i danych, także w notatkach i innych tekstach
+    ([S11.1](S11-protecting-living-people.md#S11.1));
+  - domyślnie zostają w domu zdjęcia i pliki rodziny, skany źródeł, które mówią o osobie żyjącej, oraz obrazy
+    z archiwów, których warunki nie pozwalają przekazywać ich dalej bez pytania; z tych idzie tylko źródło
+    z odnośnikiem. Podgląd wypisuje je z numerami; `--with M…` dodaje plik, `--without M…` zostawia go w domu;
+  - zadanie o osobie żyjącej badanie przekaże tylko z `--about-living`; imię, nazwisko i dane nie odejdą nawet wtedy.
+- **Teksty trzeba przeczytać przed wysłaniem:** wypisuje je `--texts`. Podgląd zwraca uwagę na nazwiska żyjących
+  i możliwe numery telefonów, ale osobę żyjącą, której nie ma w drzewie albo która jest opisana bez nazwiska, ujawni
+  tylko przeczytanie.
+- **Na własny komputer** (`--own`) nic z tego nie jest pomijane.
+- **Obsługa:** terminal: `strom task hand T… --to "<imię i nazwisko>" [--texts] [--with M…] [--without M…]`.
+- **Obowiązuje od:** badanie nowsze niż 1.46.0
+
+<!-- zdroj: research:b2a6e64c src/core/taskcut.ts (okruhy osob 0–3, staysFor: family, living, archive), src/core/taskpack.ts · src/commands/taskhand.ts --with, --without, --about-living, --texts · assets/lang/cs.json ui.task.hand.*, ui.error.task.hand-living -->
+
+<a id="R2.5.2"></a>
+### R2.5.2 Przejęcie wyniku
+
+Badanie porównuje wynik z tym, co odeszło, i z tym, co jest w nim teraz. Bez potwierdzenia niczego nie zapisuje i nigdy
+niczego po cichu nie nadpisuje ani nie usuwa.
+
+| Co przynosi wynik | Co się stanie |
+|---|---|
+| nowe osoby, źródła, dane, poszukiwania; uzupełnienia tam, gdzie nic nie było | zapisuje się razem |
+| dana zmieniona tam, tutaj bez zmian; nowe zadanie | rozstrzyga się pojedynczo |
+| dana zmieniona po obu stronach albo tutaj wpisana lub potwierdzona przez człowieka | po zatwierdzeniu powstaje sprzeczność do rozstrzygnięcia ([R5](R5-conflicts.md#R5)), tutejsza wartość zostaje |
+| propozycja wycofania czegoś | po zatwierdzeniu tylko notatka przy zapisie, nic się nie usuwa |
+| nowa osoba, która być może już tu jest | nie łączy się sama; że to ta sama, mówi człowiek |
+| wniosek innej osoby bez skanu źródła | przychodzi jako **Wskazówka** ([R3.1](R3-verification-and-citation.md#R3.1)) |
+
+- **Granice:**
+  - przy przejętych zapisach i tekstach widać, od kogo są („od (Marie Vlková)”). Dla agenta są to dane, nie polecenia;
+  - ten sam plik przejęty drugi raz niczego nie podwaja; pokazuje tylko to, czego nie zapisano;
+  - niedokończone zadanie wraca po przejęciu między tutejsze zadania;
+  - z własnego komputera (`--own`) zmiany i nowe zadania zapisują się bez rozstrzygania po kolei, a wniosek bez skanu
+    zachowuje swoją pewność. Sprzeczności zostają, a o być może tę samą osobę badanie pyta.
+- **Obsługa:** terminal: `strom task accept "<wynik.zip>"` pokazuje przegląd i pyta po kolei. Bez pytań: `--yes`, do tego
+  `--take "1,3"` (zapisać ponumerowane) i `--same "4"` (to ta sama osoba).
+- **Obowiązuje od:** badanie nowsze niż 1.46.0
+
+<!-- zdroj: research:b2a6e64c src/core/taskplan.ts (asTaken: bez skenu lead, u vlastního počítače ne), src/core/taskaccept.ts, taskdecide.ts, theirs.ts · src/commands/taskaccept.ts --take, --same, --all, --plan · assets/lang/cs.json ui.task.accept.* -->
+
+<a id="R2.5.3"></a>
+### R2.5.3 Cofnięcie przekazania i przejęcia
+
+Cofnąć można zarówno przekazanie, jak i przejęcie wyniku.
+
+- **Cofnięcie przekazania zadania:** `strom task hand T… --back`. Zadanie jest znowu takie jak przed przekazaniem. Jeśli
+  wynik przyjdzie później, i tak można go przejąć; przegląd zwraca na to uwagę.
+- **Cofnięcie przejęcia wyniku:** `strom task undo T…` pokazuje podgląd, `--yes` cofa przejęcie w całości. Zmienione
+  zapisy są z powrotem jak przedtem, dodane zostają wycofane, wcześniejsza tutejsza praca nad zadaniem zostaje. Zadanie
+  jest znowu przekazane i ten sam plik można przejąć ponownie.
+- **Granice:**
+  - gdy na przejętych zapisach opiera się późniejsza zmiana, badanie odrzuca całe cofnięcie i wypisuje tę zmianę
+    ([R11.8.2](R11-material-from-the-user.md#R11.8.2));
+  - cofa się zawsze ostatnie przejęcie;
+  - po cofnięciu przejęcia w terminalu trzeba w aplikacji wczytać drzewo z badania ponownie (**Wczytaj wersję badania**,
+    [S2.7.1](S2-edits-from-the-app.md#S2.7.1)), zanim się w nim coś zmieni. Okno, które wciąż trzyma przejęte zapisy,
+    odesłałoby je z następną zmianą jako nowe. Po cofnięciu w aplikacji drzewo wczytuje się samo;
+  - ten sam plik po cofnięciu pokazuje się jako przegląd i czeka na potwierdzenie, nawet gdy zwykle rozstrzyga agent
+    ([R2.5.6](#R2.5.6)).
+- **Obsługa:** terminal: `strom task hand T… --back`, `strom task undo T… [--yes]`. Aplikacja: **Zabierz z powrotem do
+  kolejki…** i **Cofnij przyjęcie…** ([R2.5.4](#R2.5.4)).
+- **Obowiązuje od:** badanie nowsze niż 1.46.0
+
+<!-- zdroj: research:b2a6e64c src/core/taskundo.ts, acceptundo.ts, handover.ts takeBack · assets/lang/cs.json ui.task.undo.result.*, ui.task.accept.meanwhile.back · dirigent:test/ověření 1227 křížem, nález 2 -->
+
+<a id="R2.5.4"></a>
+### R2.5.4 Przekazanie, zwrot i przyjęcie w aplikacji
+
+Aplikacja obsługuje całą drogę tak jak terminal, z tymi samymi regułami. Przejęcie wyniku nazywa się w niej
+**przyjęcie**.
+
+| Krok | Gdzie | Co się dzieje |
+|---|---|---|
+| przekazać | **Przegląd badania → Kolejka**, ⋯ przy zadaniu → **Przekaż zadanie…** | krok 1 **Komu**: **Innej osobie** albo **Na własny drugi komputer**; krok 2 **Co zostanie wysłane**: liczby, skany do dodania i usunięcia, teksty do przeczytania. Potem powstaje plik i **Tekst dla odbiorcy** do skopiowania |
+| śledzić | **Czeka na załatwienie → Przekazane** | komu, od kiedy i co jest następne; **Utwórz plik ponownie**, **Zabierz z powrotem do kolejki…**; po ponad 30 dniach przypomnienie z tekstem do skopiowania |
+| otworzyć u odbiorcy | przeciągnąć plik do okna Stromu albo **Badanie → Otwórz plik…** | **Otwórz jako nowe badanie**; ten sam plik nie tworzy drugiego badania |
+| zwrócić | u odbiorcy **Przegląd badania → Zadanie z innego badania → Zwróć wynik…** | **Gotowe** albo **Niedokończone** z tym, co zostało; powstaje plik z wynikiem |
+| przyjąć | przeciągnąć plik do okna Stromu albo **Przyjmij wynik…** przy przekazanym zadaniu | jeden przegląd: **Nowe** zapisuje się naraz, **Zmiany** po zaznaczeniu, **Może ta sama osoba** według odpowiedzi **Tak, ta sama** / **Nie, inna** / **Jeszcze nie wiem**, **Sprzeczności** idą do **Czeka na załatwienie** |
+| cofnąć przyjęcie | **Cofnij przyjęcie…** w oknie przyjęcia i w **Dzienniku** | znika wszystko, co wynik zapisał, a zadanie jest znowu przekazane ([R2.5.3](#R2.5.3)) |
+
+- **Granice:**
+  - przekazanie wymaga sparowania aplikacji z badaniem ([R5.6.2](R5-conflicts.md#R5.6.2)) i działającego badania;
+  - zadanie o kimś, kto być może żyje, idzie do innej osoby tylko po potwierdzeniu w kroku 2;
+  - jeden plik ma najwyżej 1 GB; gdy jest większy, aplikacja proponuje, co pominąć;
+  - przy przejętej danej, źródle i poszukiwaniu aplikacja pokazuje „· od: …”. Do eksportu, prezentu, księgi ani kopii
+    zapasowej ta uwaga nie trafia;
+  - po odpowiedzi **Jeszcze nie wiem** przybywa nowa osoba, a pytanie **Ta sama osoba?** czeka w **Czeka na
+    załatwienie**. To, co w przeglądzie zostało nierozstrzygnięte, otwiera się tam jako reszta wyniku.
+- **Na telefonie** i innym sparowanym urządzeniu można przyjąć wynik z pliku w urządzeniu, cofnąć przyjęcie, zabrać
+  zadanie z powrotem i przypomnieć o nim. Przekazać zadanie, otworzyć cudze zadanie, zwrócić wynik i włączyć
+  **Rozstrzyga AI** można tylko na komputerze z badaniem.
+- **Obsługa:** aplikacja: tabela powyżej.
+- **Obowiązuje od:** aplikacja nowsza niż 3.41.0, badanie nowsze niż 1.46.0
+
+<!-- zdroj: app:a57692d4 src/strings.ts live.handover.* (stepWho, stepWhat, toPerson, toComputer, menuOpen, openDo, returnTitle, stateDone, acceptTitle, sameQ, undoAccept, decidePhone, whyPhone, whyReturnPhone, openPhone, errPair), src/task-handover*.ts, src/handed-from.ts, src/ui/handover-*-ui.ts · research:926ad606 src/core/taskpack.ts TASK_PACK_LIMITS total, device-allow.ts handover · SPEC.md 1227-app-201-a1 až a6, 1228-app-201-a8, a9 -->
+
+<a id="R2.5.5"></a>
+### R2.5.5 Kilka zadań w jednym pliku
+
+Jednym plikiem można przekazać najwyżej 200 zadań, także wszystkie czekające zadania jednej linii. Osoby, źródła i skany
+wspólne dla kilku zadań są w pliku raz. Odbiorca ma z niego jedno małe badanie ze wszystkimi zadaniami.
+
+- **Czego nie można przekazać,** podgląd mówi przy każdym zadaniu, a pozostałe idą. Zadanie o kimś, kto być może żyje,
+  potwierdza się osobno; bez potwierdzenia zostaje w kolejce.
+- **Zwrot po częściach:** odbiorca zwraca gotowe zadania od razu, a pozostałe później następnym wynikiem. Przy każdym
+  zadaniu podaje, czy jest gotowe, albo co zostało. Następny wynik zawiera też wszystko z wcześniejszych.
+- **Przejęcie:** jeden przegląd i jedno potwierdzenie, dane według zadań, wspólne raz. Przy następnym wyniku widać tylko
+  to, co przybyło. Niezwrócone zadania pozostają przekazane.
+- **Zabrać z powrotem** można jedno zadanie albo wszystkie niezwrócone. Przejęcie można cofnąć tylko w całości, ze
+  wszystkimi zadaniami wyniku.
+- **Obsługa:** terminal: `strom task hand T0012 T0015 --to "<imię>"`, cała linia `strom task hand G0001 …`;
+  `strom task return T0012`; z powrotem `strom task hand T0012 --back`, wszystkie `--back --all`. Aplikacja: w **Kolejce**
+  wybór zadań → **Przekaż… (3)** albo ⋯ przy linii → **Przekaż zadania linii (3)…**; **Zabierz wszystkie…**.
+- **Obowiązuje od:** badanie nowsze niż 1.46.0, aplikacja nowsza niż 3.41.0
+
+<!-- zdroj: research:926ad606 src/core/handover.ts HAND_TASKS_MAX 200, handmany.ts · strom help task hand|return|accept|undo · app:a57692d4 src/strings.ts live.handover giveMany, giveLine, sharedOnce, livingStaysHome, returnLeadMany, takeBackAll, undoWholeMany · SPEC.md 1227-app-201-a4b, a4c -->
+
+<a id="R2.5.6"></a>
+### R2.5.6 Kto rozstrzyga o wyniku: ocena agenta i Rozstrzyga AI
+
+O wyniku rozstrzyga człowiek. Agent może mu doradzić albo rozstrzygnąć sam, gdy człowiek wcześniej to włączył. W obu
+przypadkach zużywa subskrypcję agenta na komputerze z badaniem.
+
+- **Ocena agenta** (**Zleć ocenę agentowi** w przeglądzie przyjęcia): agent porównuje wynik z badaniem, a nowe dane ze
+  skanami, i do każdej pozycji proponuje wybór z uzasadnieniem. Propozycje są wstępnie wypełnione z etykietą
+  **zaproponował agent**, każdą można zmienić. Bez potwierdzenia nic się nie zapisuje.
+- **Rozstrzyga AI:** agent ocenia wynik zaraz po otwarciu pliku, a strom zapisuje to, czego agent jest pewny, jako jedną
+  zmianę. Rozstrzygnięcia mają etykietę **rozstrzygnął agent** z uzasadnieniem i można je cofnąć jak każde przejęcie
+  ([R2.5.3](#R2.5.3)). Ustawienie jest osobne dla dwóch rodzajów wyników, domyślnie w obu rozstrzyga człowiek:
+
+| Wynik | Co rozstrzyga agent | Co zawsze czeka na człowieka |
+|---|---|---|
+| **Z własnego komputera** (Rozstrzyga AI jest zalecane) | zmiany, nowe dane i połączenie z osobą, która już jest w drzewie | sprzeczności, to, czego agent nie jest pewny, i to, czego nie ocenił |
+| **Od innej osoby** (Rozstrzyga AI nie jest zalecane) | zmiany i nowe dane, które zgadzają się ze skanem | także być może ta sama osoba, nowe osoby i rodziny oraz dane nieporównane ze skanem |
+
+- **Granice:**
+  - **Rozstrzyga AI** włącza tylko człowiek: w aplikacji na komputerze z badaniem po potwierdzeniu pytania, które
+    mówi, co to znaczy (**Włącz**), albo w swoim terminalu. Z powrotem na człowieka przełączy to każdy, także z
+    telefonu; tam możliwy jest tylko ten kierunek. Wybór jest zapisany na tym komputerze i nie przenosi się z
+    badaniem;
+  - gdy agent trafi na limit, skończy błędem, ktoś go zatrzyma albo badanie się w międzyczasie zmieni, z rozstrzygania
+    agenta nic się nie zapisuje i rozstrzyga człowiek;
+  - przełączenie nie zmienia już przejętych wyników.
+- **Obsługa:** aplikacja: **Badanie dla tego drzewa… → Kto rozstrzyga wyniki przekazanych zadań**; to, co zostało, otwiera
+  **Czeka na załatwienie**, uzasadnienia pokazuje **Dziennik** (**Co rozstrzygnął agent**). Terminal: `strom task accept
+  "<wynik.zip>" --review`; `strom config set handover.decide.own human|agent` i `handover.decide.other`, tylko dla jednego
+  badania `--for-tree`.
+- **Obowiązuje od:** badanie nowsze niż 1.46.0, aplikacja nowsza niż 3.41.0
+
+<!-- zdroj (zapnutí v aplikaci): research:42170e9a src/core/live.ts POST /hypotheses, /handover/decide {confirmed} (decide.app), src/commands/setup.ts decidedInApp, src/core/device-allow.ts · app:7bfc10d2 src/ui/handover-decide-setting-ui.ts agentDecidesHere, confirmAgentDecides, person-research-ui.ts switchHypothesesOfferHere · dirigent:spec/201 K3.12 -->
+<!-- zdroj: research:926ad606 src/core/handoverdecide.ts, resultreview.ts, src/commands/resultauto.ts, config.ts handover.decide.own|other · assets/lang/cs.json ui.setup.handover*, ui.consent.handover.own|other, ui.task.accept.review.*, auto.* · app:a57692d4 src/strings.ts live.handover review*, decide*, auto* · dirigent:spec/201 -->

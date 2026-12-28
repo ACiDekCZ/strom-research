@@ -4,6 +4,7 @@
 import type { AppClient, Conflict, ConflictGone, Family, Person } from "./model.ts";
 import { ui, type UIKey } from "../cli/ui.ts";
 import { UsageError } from "./errors.ts";
+import { pieceSaid, theirsView } from "./theirs.ts";
 import type { Tree } from "./tree.ts";
 import { birthEvent, claimText, gedcomName, primaryName } from "./people.ts";
 import { foldText } from "./text.ts";
@@ -11,6 +12,7 @@ import { dateYears, normalizeDate } from "./gdate.ts";
 import { settledClaim } from "./labels.ts";
 import { actsAsArchive } from "./state.ts";
 import { PROPOSAL_NOW } from "./origin.ts";
+import { idOrder } from "./idorder.ts";
 
 type Claim = Conflict["claims"][number];
 
@@ -36,7 +38,7 @@ export function conflictsToDecide(tree: Tree): Conflict[] {
   return tree
     .list<Conflict>("conflict")
     .filter((c) => c.state === "open" && !c.retracted && (all || isEditConflict(c)))
-    .sort((a, b) => a.created.localeCompare(b.created) || a.id.localeCompare(b.id));
+    .sort((a, b) => a.created.localeCompare(b.created) || idOrder(a.id, b.id));
 }
 
 /** Which side a claim of a conflict of the user's edit is: the user's, the research's; none in any other conflict. */
@@ -304,8 +306,11 @@ export function sideTaken(c: Conflict): "user" | "research" | undefined {
 export function againAllowed(tree: Tree, c: Conflict, how: { reason?: string | undefined; sources: string[]; by: "user" | "agent"; side?: "user" | "research" | undefined }): void {
   const was = c.resolution ?? "";
   const params = { id: c.id, resolution: was, ...(c.taken ? { take: c.taken } : {}), ...(c.decidedBy ? { by: c.decidedBy } : {}) };
+  // the words of somebody else as quoted ones (core/theirs.ts)
+  const shown = theirsView(tree).get<Conflict>(c.id)?.resolution ?? was;
+  const said = shown === was ? `"${was.slice(0, 120)}"` : pieceSaid(was.slice(0, 120), was, shown);
   if (!how.reason)
-    throw new UsageError(`${c.id} is decided already: "${was.slice(0, 120)}"${c.decidedBy === "user" ? " — the user's decision" : ""}`, {
+    throw new UsageError(`${c.id} is decided already: ${said}${c.decidedBy === "user" ? " — the user's decision" : ""}`, {
       hint: c.decidedBy === "user" ? `the user's decision stands; deciding it again needs a new source and a reason: strom conflict resolve ${c.id} … --source S… --reason "<what the new record shows>"` : `deciding again needs --reason (e.g. "the marriage entry of 1839 overturns it")`,
       code: "conflict.decided",
       params,

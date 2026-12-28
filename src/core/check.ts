@@ -33,18 +33,19 @@ export interface Finding {
   file?: string;
   hint?: string;
   /** How many it stands for, where one finding says them all (files only in iCloud, files of the shared folder missing). */
-  count?: number;  /** What a person reads of it in their language (after-death: the person, the event, the death). */
+  count?: number;
+  /** What a person reads of it in their language (after-death: the person, the event, the death). */
   params?: Record<string, string>;
 }
 
-export function check(tree: Tree): Finding[] {
+export function check(tree: Tree, opts: { files?: boolean } = {}): Finding[] {
   const out: Finding[] = [];
   const seen = new Map<string, string>();
 
   // 1. every file parses, is valid, and its name matches its ID
   for (const [type, def] of Object.entries(RECORD_TYPES) as [RecordType, (typeof RECORD_TYPES)[RecordType]][]) {
     const dir = path.join(tree.dataDir, def.dir);
-    if (!fs.existsSync(dir)) continue;
+    if (opts.files === false || !fs.existsSync(dir)) continue;
     for (const f of fs.readdirSync(dir).sort()) {
       if (!f.endsWith(".json")) continue;
       const file = tree.relative(path.join(dir, f));

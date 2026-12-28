@@ -23,6 +23,8 @@ const ALLOWED: Case[] = [
   ["GET", "whats-new"],
   // what the research found since the person last looked (its since and lang in the envelope's query, never the path)
   ["GET", "finds"],
+  // who read the images of a source (spec 193)
+  ["GET", "readers"],
   ["GET", "diary"],
   // the whole research searched (spec 142 D3; q in the query)
   ["GET", "diary/search"],
@@ -35,6 +37,12 @@ const ALLOWED: Case[] = [
   ["GET", "material"],
   ["GET", `material/${SHA}/uses`],
   ["GET", "queue"],
+  // the archives and their ways, stricter only by the bridge (spec 206 V5)
+  ["GET", "archives"],
+  ["GET", "status/archives"],
+  ["POST", "archives/route", { key: "lhotka", route: "manual" }],
+  ["POST", "archives/common", { value: "manual" }],
+  ["POST", "archives/revoke", { key: "rucni.example" }],
   ["GET", "directions/people"],
   ["GET", "places"],
   ["GET", "quality"],
@@ -69,6 +77,7 @@ const ALLOWED: Case[] = [
   ["POST", "material/assign", {}],
   ["POST", "material/hide", {}],
   ["POST", "material/edit", {}],
+  ["POST", "material/save", {}],
   ["POST", "material/delete", {}],
   // sources
   ["POST", "source/retract", {}],
@@ -153,9 +162,46 @@ const ALLOWED: Case[] = [
   // a question asked again (spec 123 P2): anyone's
   ["POST", "settings/sort", { confirm: "ask" }],
   ["POST", "settings/run", { confirm: "ask" }],
+  // the second reader of the scans turned off, nothing else of it (spec 193)
+  ["POST", "settings/second-reader", { mode: "off" }],
+  // a result of a task handed over taken in (spec 201 V4)
+  ["GET", "handover/jobs/j1"],
+  ["GET", `handover/files/${SHA}`],
+  ["GET", `handover/files/${SHA}/plan`],
+  ["GET", `handover/files/${SHA}/plan/new`],
+  ["GET", `handover/files/${SHA}/scan/M0001`],
+  ["GET", `handover/files/${SHA}/review`],
+  ["GET", "handover/results/8b10f226"],
+  ["GET", "tasks/T0001/undo"],
+  ["POST", "handover/jobs/j1/cancel", {}],
+  ["POST", `handover/files/${SHA}/review`, { base: "c81f02d9" }],
+  ["POST", `handover/files/${SHA}/review/stop`, {}],
+  ["POST", "handover/decide", { source: "other", decide: "human" }],
 ];
 
 const DENIED: [...Case, string][] = [
+  // a task handed over to somebody, or by somebody (spec 201 §5): what would go, what returns, putting a file aside plainly
+  // (the phone's comes in blocks), the acts said plainly, the agent chosen to decide
+  ["GET", "handover/preview", undefined, "handover.preview"],
+  ["GET", "handover/texts", undefined, "handover.texts"],
+  ["GET", "handover/return/preview", undefined, "handover.return"],
+  ["GET", "handover", undefined, "handover"],
+  ["GET", "handover/files", undefined, "handover"],
+  ["GET", "handover/files/abc", undefined, "handover"],
+  ["GET", `handover/files/${SHA}/other`, undefined, "handover"],
+  ["GET", `handover/files/${SHA}/review/stop`, undefined, "handover"],
+  ["GET", `handover/files/${SHA}/plan/new/x`, undefined, "handover"],
+  ["GET", "handover/jobs", undefined, "handover"],
+  ["PUT", `handover/files/${SHA}`, undefined, "handover.put"],
+  ["POST", "handover/texts-read", { task: "T0001", keys: [] }, "handover.texts-read"],
+  ["POST", `handover/files/${SHA}/review/accept`, {}, "handover.files"],
+  ["POST", `handover/files/${SHA}`, {}, "handover.files"],
+  ["POST", "handover/jobs/j1", {}, "handover.jobs"],
+  ["POST", "handover/decide", { source: "other", decide: "agent" }, "handover.decide"],
+  ["POST", "handover/decide", { source: "other", decide: "agent", confirmed: true }, "handover.decide"],
+  ["POST", "hypotheses", { decide: "agent", confirmed: true }, "hypotheses"],
+  ["POST", "handover/decide", {}, "handover.decide"],
+  ...["hand", "again", "open", "return", "reveal", "accept", "undo", "take-back", "hand-again", "snooze"].map((act): [...Case, string] => ["POST", `handover/${act}`, { file: SHA }, `handover.${act}`]),
   // the agent's work in a terminal (device/agent, the gateway's own), and what the bridge never takes so
   ["GET", "material/sort", undefined, "material.sort"],
   ["GET", "diary/other", undefined, "diary"],
@@ -212,6 +258,13 @@ const DENIED: [...Case, string][] = [
   ["POST", "settings/run", {}, "settings.run"],
   // the default agent, its model and effort (spec 181): the computer's alone
   ["POST", "settings/agent", { agent: "codex", for: "all" }, "settings.agent"],
+  ["POST", "settings/second-reader", { mode: "smart" }, "settings.second-reader"],
+  ["POST", "settings/second-reader", { mode: "always", agent: "codex", for: "all" }, "settings.second-reader"],
+  ["POST", "settings/second-reader", { mode: "off", for: "all" }, "settings.second-reader"],
+  ["POST", "settings/second-reader", { mode: "off", verify: "always" }, "settings.second-reader"],
+  ["POST", "settings/second-reader", {}, "settings.second-reader"],
+  ["GET", "readers/x", undefined, "readers"],
+  ["POST", "readers", {}, "readers"],
   ["POST", "settings/other", { confirm: "ask" }, "settings"],
   ["POST", "adopt", {}, "adopt"],
   ["GET", "adopt", undefined, "adopt"],

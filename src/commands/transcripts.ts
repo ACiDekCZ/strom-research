@@ -20,6 +20,7 @@ import { exifOrientation } from "../image/index.ts";
 import { inputPath, mediaMime, regionText, sharperPart } from "../core/media.ts";
 import { SCOPE_MAX, sourceNearness, withMargin } from "../core/excerpt.ts";
 import { batches, READER_MINUTES_HELP } from "../core/reader.ts";
+import { theirsView } from "../core/theirs.ts";
 import { checkTranscriptPrompt, parseTranscriptChecks, parseTranscribed, transcribePrompt, type TranscribeJob } from "../core/transcriber.ts";
 import { makeNote } from "../core/actions.ts";
 import { phrase } from "../core/phrases.ts";
@@ -29,6 +30,7 @@ import { readers, readersLang, refuseReadersInArchive } from "./readers.ts";
 import { ui } from "../cli/ui.ts";
 import { namesIn } from "./clips.ts";
 import { addReaders } from "../core/session.ts";
+import { idOrder } from "../core/idorder.ts";
 
 /** Entries per reader. */
 const PER_READER = 8;
@@ -103,7 +105,7 @@ register({
       .list<Source>("source")
       .filter((s) => !s.retracted && !s.transcript?.trim() && (s.clips?.length || s.input))
       .filter((s) => (only.size ? only.has(s.id) : rank(s) <= SCOPE_MAX[scope]))
-      .sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id));
+      .sort((a, b) => rank(a) - rank(b) || idOrder(a.id, b.id));
     const away = todo.filter((s) => !cutsOf(s).length);
     todo = todo.filter((s) => cutsOf(s).length);
     const limit = opts.limit === undefined ? undefined : Number(opts.limit);
@@ -132,10 +134,11 @@ register({
         namesIn(tree, s.id).length ? `people in it: ${namesIn(tree, s.id).join(", ")}` : "",
         s.language ? `language: ${s.language}` : "",
       ].filter(Boolean);
+    const quoted = theirsView(tree);
     const job = (s: Source): TranscribeJob => ({
       source: s.id,
-      title: s.title,
-      facts: facts(s),
+      title: (quoted.get<Source>(s.id) ?? s).title,
+      facts: facts(quoted.get<Source>(s.id) ?? s),
       views: cutsOf(s).map((c) => ({ media: c.media, view: makeView(tree, c.file, c.media, { ...(c.crop ? { crop: c.crop } : {}), max: CUT_MAX, min: viewMin }, { reader: true }).file })),
     });
 

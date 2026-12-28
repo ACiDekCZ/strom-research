@@ -15,17 +15,19 @@ const fixtures = path.join(import.meta.dirname, "..", "fixtures", "images");
 
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["lang", "en"]);
-  await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]); // P1
-  await w.ok(["recordset", "add", "Lhota 3, N 1700-1730", "--kinds", "baptism", "--places", "Lhota", "--years", "1700-1730"]); // B1
-  const scans = path.join(w.dir, "lhota3");
-  fs.mkdirSync(scans);
-  for (const f of ["s0001.jpg", "s0002.jpg"]) fs.copyFileSync(path.join(fixtures, f), path.join(scans, f));
-  await w.ok(["media", "add", scans, "--recordset", "B1"]); // M1, M2
-  // his residence on one reading of the entry: probable
-  await w.ok(["source", "add", "Křest dcery Vojtěcha Lhotáka 1708", "--kind", "baptism", "--recordset", "B1", "--media", "B1:1", "--information", "primary", "--transcript", "Wogtiech Lhotak z Zálho[?]tí"]); // S1
-  await w.ok(["event", "add", "P1", "RESI", "--date", "1708", "--place", "Zálhotí", "--cite", "S1"]); // E1, probable
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["lang", "en"]);
+    await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]); // P1
+    await w.ok(["recordset", "add", "Lhota 3, N 1700-1730", "--kinds", "baptism", "--places", "Lhota", "--years", "1700-1730"]); // B1
+    const scans = path.join(w.dir, "lhota3");
+    fs.mkdirSync(scans);
+    for (const f of ["s0001.jpg", "s0002.jpg"]) fs.copyFileSync(path.join(fixtures, f), path.join(scans, f));
+    await w.ok(["media", "add", scans, "--recordset", "B1"]); // M1, M2
+    // his residence on one reading of the entry: probable
+    await w.ok(["source", "add", "Křest dcery Vojtěcha Lhotáka 1708", "--kind", "baptism", "--recordset", "B1", "--media", "B1:1", "--information", "primary", "--transcript", "Wogtiech Lhotak z Zálho[?]tí"]); // S1
+    await w.ok(["event", "add", "P1", "RESI", "--date", "1708", "--place", "Zálhotí", "--cite", "S1"]); // E1, probable
+  });
   return w;
 }
 

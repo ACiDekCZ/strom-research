@@ -36,19 +36,22 @@ const RECORD = img("png-grey.png");
 /** Václav Lhoták (P1, died 1960 in Lhota citing S1) and Eva Lhotáková (P2), married in Lhota (F1); the original of an attachment; the file the app was given. */
 async function world(): Promise<{ w: World; given: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1890"]);
-  await w.ok(["person", "add", "Eva /Lhotáková/", "--sex", "F", "--born", "1893"]);
-  await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]);
-  await w.ok(["event", "add", "F1", "MARR", "--date", "1915", "--place", "Lhota"]);
-  await w.ok(["source", "add", "Matrika zemřelých Lhota", "--kind", "burial"]);
-  await w.ok(["event", "add", "P1", "DEAT", "--date", "1960", "--place", "Lhota", "--cite", "S0001"]);
-  const f = path.join(w.dir, "prijato.jpg");
-  fs.writeFileSync(f, ORIGINAL);
-  await w.ok(["media", "original", f, "--sha", sha(ORIGINAL), "--name", "svatba-1915.jpg", "--person", "P0001", "--json"]);
-  const given = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
+  const { given } = await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1890"]);
+    await w.ok(["person", "add", "Eva /Lhotáková/", "--sex", "F", "--born", "1893"]);
+    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]);
+    await w.ok(["event", "add", "F1", "MARR", "--date", "1915", "--place", "Lhota"]);
+    await w.ok(["source", "add", "Matrika zemřelých Lhota", "--kind", "burial"]);
+    await w.ok(["event", "add", "P1", "DEAT", "--date", "1960", "--place", "Lhota", "--cite", "S0001"]);
+    const f = path.join(w.dir, "prijato.jpg");
+    fs.writeFileSync(f, ORIGINAL);
+    await w.ok(["media", "original", f, "--sha", sha(ORIGINAL), "--name", "svatba-1915.jpg", "--person", "P0001", "--json"]);
+    const given = path.join(w.dir, "given.ged");
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
+    return { given };
+  });
   return { w, given };
 }
 

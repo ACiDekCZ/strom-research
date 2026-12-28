@@ -405,6 +405,8 @@ has a table of contents.
   ([S10.14](#S10.14)) · **Discuss with the agent** ([S10.9](#S10.9)) · **Attach material…** · **Take over research from a file…** ([S10.8](#S10.8)) · **Merge with another house…** ·
   **It is a different house…**; from app 3.40.0 also **Find family outside the tree** ([S10.3.8](#S10.3.8)),
   **Further back** and **Further forward** ([S10.3.9](#S10.3.9)).
+- **An app newer than 3.41.0:** ⋯ also has **Add to list…**. A house of a list that highlights has a symbol after its
+  number; a click opens the note on the house ([A11.13](A11-lists-of-people.md#A11.13)).
 - **Controls:** app: **House page ›** in the **Houses** window, in a house's bubble on the map and at the link to a
   house on the person page ([S10.11](#S10.11)).
 - **Since:** app 3.33.0; app 3.40.0: holders and residents by years
@@ -424,12 +426,13 @@ sentence under the map says where the location comes from.
 | **Location confirmed** | a person confirmed the research's point |
 | **Location by today’s house number · high certainty** | the research found the house in today's address register |
 | **Location from research · high certainty** | another certain point of the research (cadastre, old map, description) |
-| **Location uncertain (the number may have changed)** | a research point without high certainty |
+| **Location from research · medium certainty** | a research point of medium certainty (app newer than 3.41.0) |
+| **Location uncertain (the number may have changed)** | only a guess or the municipality's point; up to app 3.41.0 every research point without high certainty |
 | **The house location is not known; the town is shown.** | no point |
 
 - **Map layer:** **Today** and the layers the research supplied for the house's place: **Orthophoto today** and
   **Aerial 1950s** (Czechia). Without them “Today’s map only; the research has no other layers for this country.”
-- **Confirm location** is only at an uncertain point of the research on which a person has not said anything yet.
+- **Confirm location** is only at a point of the research without high certainty on which a person has not said anything yet.
   **Move the point** moves the point by dragging. Both are saved in the tree (one step of **Undo**) and, with a research
   that can do it, also in the research as a person's word.
 - **Open elsewhere:** OpenStreetMap, Mapy.com, Google Maps, Street View and today’s view, with the note “The location
@@ -1226,11 +1229,17 @@ until the house has a point.
   **Location**. The expanded house, the house's ⋯ and the item in **Awaiting action** have **Set the location by
   hand…**: it opens the house's map to enter the point. The expanded house shows the agent's steps (“Agent: …”) and
   “The task waits in Awaiting action.” **Look up house location** is not offered at such a house.
+- **Location only by municipality** (app newer than 3.41.0 with research newer than 1.46.0): the tag of a house in the
+  list of houses instead of **Location**, when the house has only a rough point (the municipality's point or a guess), not
+  a good enough one. A click opens the house's map to enter the point, as **Set the location by hand…** does; where the
+  tree cannot be changed, the tag is read only. A house with a rough point counts among the houses to look up
+  ([S10.2.2](#S10.2.2)).
 - **Limits:** not in a Strom archive; only a person gives the point, the agent does not take the task.
 - **Controls:** app: **Set the location by hand…**, the house's map ([S10.3.1](#S10.3.1)). Terminal: `strom house add
   location <house> --none --text "<what was gone through>" --steps "<what a person can do>"`.
 - **Since:** research 1.45.0, app 3.40.0
 
+<!-- zdroj (jen podle obce): app:a6307581, 9af6abea src/house-bridge.ts houseLocationOk, housePointState (exact, rough, none), src/ui/house-state-ui.ts house-locate-hand, src/ui/houses-ui.ts houseLocateHandOffered, src/house-map.ts posMedium · research:27d54d14 summary.locationOk, feature house.locationOk -->
 <!-- zdroj: research:d1cadd2e src/core/houseauto.ts locateHand (wait.human, poznámka = steps nebo house.locate.hand.note, jeden živý, uzavřený od posledního hledání znovu ne, archiv/dry run ne), raiseLocateHand (bez ohledu na nastavení houses), src/core/houses.ts LOCATE_HAND_PREFIX manual:locate:, ownPointOk (user, confirmed, high, medium), locateNotFound, closeLocateHand (house.locate.hand.done), HouseRow.locateTask · src/commands/house.ts add location --none --steps (max 1000) · cs.json house.locate.hand.what/why/why.none/note/done · app:406c7e7a src/ui/house-state-ui.ts (locate-none, locateHand, locateSteps, locateTaskWaits), src/ui/research-overview-ui.ts (Určit polohu ručně… u položky polohy domu), houses-ui.ts (Poloha nenalezena), fdff31f0 ⋯ (poloha ne při nenalezeno) · ověření test/vysledek-1220-145-t31-domy.md (9 úkolů na kopii, druhé volání 0) · dirigent:spec/145 T31 Z3 -->
 
 <a id="S10.6.5"></a>
@@ -1695,7 +1704,7 @@ follow-up task only when a person asks for one.
 | timeline of a line | the chip **Houses ⌂**: marrying into the house, leaving the house, the last in the house |
 | map | the layer **Family houses** (on by default only when some house has a point); a house closer than 30 px to the town's point stays in the town until the map is zoomed in; houses are not in migration |
 | the **Places** window | for a town **Family houses** with a list; **Houses in this town ›**; the item **House history <number>** |
-| Table | the column **House** (house of birth or of the event, a link to the page, the older number in brackets); at unions **Marriage house**; the chips **In a house with history** and **No house** ([A6.7.2](A6-views.md#A6.7.2), [A6.7.6](A6-views.md#A6.7.6)) |
+| Table | the column **House** (house of birth or of the event, a link to the page, the older number in brackets); at unions **Marriage house**; the chips **In a house with history** and **No house** ([A6.7.2](A6-views.md#A6.7.2), [A6.7.6](A6-views.md#A6.7.6)); the rows **Houses** in an app newer than 3.41.0 ([A6.7](A6-views.md#A6.7)) |
 | lists of people | the conditions **Lived in the house**, **Has a house**, **Lived in a house with history** and **Married into a house** (also in the years), by birth, marriage, census, residence and death ([A11.2.5](A11-lists-of-people.md#A11.2.5)) |
 | Statistics | the topic **Houses** **By house** (with **Period**, **House ›**) or **By town** (**Houses of the town ›**); longest one family, marrying into the house ([A13.6](A13-tree-statistics.md#A13.6)) |
 | **Tree overview** | **Highlights** start with the block **Houses** (with history, longest one family, [A13.6](A13-tree-statistics.md#A13.6)); the detail of a family line has the fact **Houses** with the family line's main house ([A4.1](A4-surnames-and-families.md#A4.1)) |
@@ -1704,7 +1713,7 @@ follow-up task only when a person asks for one.
 | search | the group **Houses** above the people (at most 5); for a person found by a house number **House ›** |
 | queue and **Awaiting action** | the tasks **House history <number>, <town>**, **Take over research for house <number>**, **Town skeleton <town> for houses**; **House page ›**; a house question with “House <number> ›”; a new version of the story “The story of house <number> waits for approval” ([S10.14](#S10.14)) |
 | the **Materials** window | **Link to…** → **House** attaches a file of the research to a house ([A3.5.4](A3-evidence-in-the-app.md#A3.5.4)); **Where used** has the row **House** with a link to the house page ([A3.5.3](A3-evidence-in-the-app.md#A3.5.3)); the filter **House** and on the house page **Show in Materials ›** ([A3.5.1](A3-evidence-in-the-app.md#A3.5.1)) |
-| a person's story | in the app the link **House <number> ›** to a house with an approved story ([S10.14](#S10.14)); in the book and the family pages to a draft too ([S10.14.2](#S10.14.2)) |
+| a person's story | in the app the link **House <number> ›** to a house with an approved story (an app newer than 3.41.0: a draft too) ([S10.14](#S10.14)); in the book and the family pages to a draft too ([S10.14.2](#S10.14.2)) |
 | GEDCOM | the record `_HOUSE` only for a house with a name or merged (town, numbers with dates, name, “same house”); separation, location, hiding the location by hand and revealed events only in JSON (from app 3.37.0 also in GEDCOM, [S10.15](#S10.15)); GEDCOM does not carry the story of a house |
 
 - **The research and `_HOUSE`:** `strom sync` reads houses from the app's GEDCOM as a person's word: the name, a
@@ -1831,8 +1840,8 @@ research documented.
   of the house <house> — the approved one stays until a decision”. The first draft is not there: it is approved on the
   house page, or with `strom story approve A…`.
 - **A person's story**, of someone who lived in the house, has in the app under the text the link **House <number> ›**
-  to the house's story, only when the house has an approved story; the house's text is not repeated. In the book and
-  in the family pages see [S10.14.2](#S10.14.2).
+  to the house's story, only when the house has an approved story (in an app newer than 3.41.0 a draft too); the
+  house's text is not repeated. In the book and in the family pages see [S10.14.2](#S10.14.2).
 - **Limits:** the app takes the story of a house only through the research's bridge (GEDCOM does not carry it);
   without a connection to the research there is neither the section nor the link.
 - **Controls:** app: house page → **Story**, **Approve in the research**, **Compare**; terminal:

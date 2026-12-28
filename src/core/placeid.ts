@@ -26,6 +26,8 @@ import fs from "node:fs";
 import { opsLogsOf } from "./opslog.ts";
 import { ownerOf, proposeFact, researchChangedFact, verdictOf } from "./origin.ts";
 import { settleProposals } from "./proposalsettle.ts";
+import { idOrder } from "./idorder.ts";
+import { isSmall } from "./smalltree.ts";
 
 export const PLACES_IDENTIFY_ORIGIN = "places:identify";
 export const PLACE_QUEUE_FILE = "quality/places.json";
@@ -1049,7 +1051,7 @@ export function mergePlaces(tree: Tree, dupRef: string, intoRef: string, reason:
     unqueue(tree, file, [into, gone, ...parts], [], (e, p) => settledBy(p, e));
     write(tree, [into, gone, ...parts], JSON.stringify(file.queue) !== was ? file : undefined, {
       op: "place.merge",
-      targets: [into.id, dup.id, ...parts.map((x) => x.id)].sort(),
+      targets: [into.id, dup.id, ...parts.map((x) => x.id)].sort(idOrder),
       summary: `${dup.id} ${dup.names[0]!.name} merged into ${into.id} ${into.names[0]!.name}${parts.length ? ` (its parts ${parts.map((x) => x.id).join(", ")} with it)` : ""}`,
       reason: why,
     });
@@ -1217,7 +1219,7 @@ export function rewriteForm(
     unqueue(tree, file, [place], [], (e, x) => settledBy(x, e));
     write(tree, [place, ...records], JSON.stringify(file.queue) !== was ? file : undefined, {
       op: "place.rewrite",
-      targets: [place.id, ...records.map((r) => r.id)].sort(),
+      targets: [place.id, ...records.map((r) => r.id)].sort(idOrder),
       summary: `the facts' place "${form}" → ${name}${to.house ? ` (house ${to.house})` : ""}: ${done.length} facts in ${records.length} records${left.length ? `, ${left.length} left (another house)` : ""}${proposed.length ? `, ${proposed.length} proposed (an imported family tree's)` : ""}`,
       reason,
     });
@@ -1341,7 +1343,7 @@ export function answerPlaces(tree: Tree, ids: string[], take: PlaceTake, opts: {
     keepUndo(file, undo);
     write(tree, [...places, ...records], file, {
       op: "place.answer",
-      targets: [...places.map((p) => p.id), ...records.map((r) => r.id)].sort(),
+      targets: [...places.map((p) => p.id), ...records.map((r) => r.id)].sort(idOrder),
       summary: `the person's answer (${take}) to ${places.length === 1 ? `the question of ${places[0]!.id} ${places[0]!.names[0]!.name}` : `${places.length} questions of places`}${done.length ? `: ${done.length} facts' places set right` : ""}`,
     });
     out.undo = undo.id;
@@ -1398,7 +1400,7 @@ export function undoPlaces(tree: Tree, id: string): { restored: string[]; left: 
     if (!file.undos?.length) delete file.undos;
     write(tree, [...records, ...back.records], file, {
       op: "place.undo",
-      targets: [...restored, ...back.records.map((r) => r.id)].sort(),
+      targets: [...restored, ...back.records.map((r) => r.id)].sort(idOrder),
       summary: `a step on places undone (${u.id}): ${restored.length} places${back.done.length ? `, ${back.done.length} facts' places back` : ""}${queued ? `, ${queued} back in the queue` : ""}`,
     });
     return { restored, left };
@@ -1455,7 +1457,7 @@ export function convertHistoryUnlocated(tree: Tree, entries: Record<string, { st
  * the open one done when the queue is empty. Returns the task made, if any.
  */
 export function raisePlacesTask(tree: Tree, archive: boolean): string | undefined {
-  if (tree.dryRun || archive) return undefined;
+  if (tree.dryRun || archive || isSmall(tree)) return undefined;
   return tree.withTreeLock(() => {
     // what an earlier version left in the queue of places dealt with already: out first, so the count is right
     settleQueue(tree);
@@ -1642,7 +1644,7 @@ export function repairPlaces(tree: Tree): string[] {
   });
   write(tree, records, file, {
     op: "place.repair",
-    targets: records.map((p) => p.id).sort(),
+    targets: records.map((p) => p.id).sort(idOrder),
     // a name read from its syntax, written twice, or without the sentence it stood in is no name lost: the data check
     // takes the step as reasoned
     reason: "what an earlier version wrote into the place records set right, nothing lost (undo kept)",
@@ -1792,7 +1794,7 @@ export function placesSessionCounts(tree: Tree, sessionId: string): string {
  * queue. Never in an archive or a dry run.
  */
 export function keepPlacesTask(tree: Tree): string | undefined {
-  if (tree.dryRun || actsAsArchive(tree)) return undefined;
+  if (tree.dryRun || isSmall(tree) || actsAsArchive(tree)) return undefined;
   tree.withTreeLock(() => convertHistoryUnlocated(tree, readPlaces(tree)));
   tree.withTreeLock(() => repairPlaces(tree));
   return raisePlacesTask(tree, false);

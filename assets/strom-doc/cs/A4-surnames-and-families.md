@@ -11,7 +11,7 @@ Jak se jména dostanou do stromu z GEDCOM, popisuje [A2](A2-loading-a-family-tre
 
 Rod je linie po meči od nejstaršího známého nositele jména. Aplikace ho počítá jen z dat stromu a ukládá pouze ruční
 opravy, takže stejný strom dá vždy stejné rody.
-Rod určuje zakladatel, ne příjmení. Jedno příjmení tak může mít několik nespojených rodů a jeden rod může mít několik
+Rod určuje zakladatel, ne příjmení. Jméno má rod podle nejčastějšího příjmení členů ([A4.4](#A4.4)). Jedno příjmení tak může mít několik nespojených rodů a jeden rod může mít několik
 zápisů jména.
 
 Každá osoba má jeden rodný rod. Aplikace ho najde po „rodiči v linii“:
@@ -50,13 +50,15 @@ Každá osoba má jeden rodný rod. Aplikace ho najde po „rodiči v linii“:
 <a id="A4.1.1"></a>
 ### A4.1.1 Ruční úprava rodu
 
-Výpočet jde opravit v dialogu **Upravit rod…** (detail rodu nebo nabídka **Akce rodu** u řádku **Rod** osoby).
+Výpočet i název jde opravit v dialogu **Upravit rod…** (detail rodu nebo nabídka **Akce rodu** u řádku **Rod** osoby).
 
 | Úprava | Prvek | Co se stane |
 |---|---|---|
 | Jiný zakladatel | **Zakladatel → Změnit…** | linie nad vybranou osobou rod nepředá |
 | Samostatná linie | **Založit rod od osoby…** (u osoby **Založit rod od této osoby…**) | osoba a její potomci tvoří nový rod |
 | Návrat | **Vrátit automatického** | rod je zase podle výpočtu |
+| Název | **Název rodu → Změnit…**, **Přejmenovat** | rod se jmenuje příjmením vybraným z rodu nebo vlastním názvem (nejvýš 60 znaků); příjmení osob se nemění |
+| Automatický název | **Vrátit automatický** | rod se zase jmenuje podle nejčastějšího příjmení ([A4.4](#A4.4)) |
 | Tvar jména | **+ tvar**, **Odebrat tvar** | změní tvary příjmení celého stromu ([A4.7](#A4.7)) |
 
 - **Hranice:**
@@ -66,7 +68,12 @@ Výpočet jde opravit v dialogu **Upravit rod…** (detail rodu nebo nabídka **
     („Linie nespojuje tvar, ale vztah rodič–dítě.“).
   - Strom jen ke čtení a sledovaný strom jdou jen prohlížet. Měnit lze jen otevřený strom.
   - U stromu propojeného s výzkumem dostane výzkum opravu rodu stejně jako skupiny tvarů (odeslání změn viz S2).
-- **Platí od:** aplikace 3.19.0
+    Vlastní název přenese jen výzkum novější než 1.46.0; se starším zůstane v aplikaci.
+  - Vlastní název zůstane, i když nad zakladatelem přibude starší předek. Když se linie připojí k většímu rodu jiného
+    jména, název se neukazuje; po oddělení linií platí znovu.
+- **Platí od:** aplikace 3.19.0; název rodu v aplikaci novější než 3.41.0
+
+<!-- zdroj (název): app:a57692d4 src/lineage.ts ROD_NAME_MAX 60, applyLineNames (aspoň polovina skutečných členů, nebo stejné automatické jméno), src/ui/lineage-edit-ui.ts, strings.ts lineage.edit.name, revertName, rename, preview.named, namedAuto, surnamesStay · src/ged-exporter.ts _STROM_LINE_NAME · research:12b13551 · dirigent:spec/207 -->
 
 <!-- zdroj: app:src/lineage.ts:1036 LineageChange · :1176 applyLineageChange · :1247 previewOverride · src/ui/lineage-edit-ui.ts · src/ged-exporter.ts _STROM_LINE · strings.ts lineage.edit.*, lineage.preview.* -->
 
@@ -116,8 +123,15 @@ rodiny** (do 4 osob), velké rody mají vlastní řádek.
 <a id="A4.4"></a>
 ## A4.4 Pořadí a názvy rodů
 
-Rod se jmenuje příjmením zakladatele. Rod, který založila žena, nese tvar prvního muže v linii. Mají-li rod stejné
-jméno jako jiné rody, dostane do závorky rozlišení.
+Rod se jmenuje příjmením, které nese nejvíc jeho členů, nebo názvem, který mu dal člověk ([A4.1.1](#A4.1.1)). Má-li
+rod stejné jméno jako jiné rody, dostane do závorky rozlišení.
+
+- **Nejčastější příjmení:** počítají se skuteční členové; všechny zápisy a mužské i ženské tvary jednoho jména se
+  počítají dohromady a použije se nejčastější mužský zápis. Žena zapsaná pod příjmením manžela se nepočítá. Při shodě
+  rozhodne příjmení, které nese mladší generace, a když nerozhodne ani to, příjmení zakladatele.
+- **Dříve:** když se zakladatel jmenoval jinak než rod, detail rodu ukáže řádek **Dříve** s jeho příjmením. Hledání
+  najde rod i podle něj. Jiný zápis nebo ženský tvar téhož jména se jako **Dříve** neukazuje.
+- **Příklad:** Matěj Vlk měl syna Jana Horáka a po něm zůstalo devět Horáků. Rod se jmenuje Horák, dříve Vlk.
 
 | Pořadí rozlišení | Příklad |
 |---|---|
@@ -137,12 +151,17 @@ jméno jako jiné rody, dostane do závorky rozlišení.
   - Časová osa rodů je zaokrouhlená na 50 let.
 - **Ovládání:** **Přehled stromu → Rody**, pole „Hledat rod, obec nebo osobu…“. Oddíl **Rody** nabídky **Výběr ▾**
   v liště nástrojů má stejné pořadí a názvy, s **Další rodiny** ([A6.6.1](A6-views.md#A6.6.1)).
-- **Platí od:** aplikace 3.19.0 (seznam **Rody** v liště nástrojů 3.21.0, od 3.31.0 oddíl **Rody** nabídky **Výběr ▾**)
+- **Platí od:** aplikace 3.19.0 (seznam **Rody** v liště nástrojů 3.21.0, od 3.31.0 oddíl **Rody** nabídky **Výběr ▾**).
+  Název podle nejčastějšího příjmení a řádek **Dříve** v aplikaci novější než 3.41.0; do verze 3.41.0 se rod jmenuje
+  příjmením zakladatele, rod založený ženou tvarem prvního muže v linii.
 - **Od aplikace 3.36.0:** v chráněném výstupu nebere název rodu nic z chráněné žijící osoby
   ([S11.2](S11-protecting-living-people.md#S11.2)): obec rozlišení se počítá jen ze záznamů, které výstup ukazuje
   (kniha: kapitoly, živá záhlaví, titulní strana, název okna knihy; rodinné stránky). Skrytý zakladatel nedá rok
   ani křestní jméno.
+- **V uloženém HTML a v dárku** (aplikace novější než 3.41.0) se název počítá jen z příjmení, která výstup ukazuje,
+  a může se od aplikace lišit. Příjmení, které nesou jen chráněné osoby, se jako název neukáže, ani ve vlastním názvu.
 
+<!-- zdroj (novější než 3.41.0): app:a57692d4 src/lineage.ts autoNameOf, rodFormerSurname, withShownNames, src/ui/tree-overview.ts fact former, strings.ts treeOverview.rods.formerName · dirigent:spec/207 K1.1–K1.4 -->
 <!-- zdroj 3.36.0: app:36eef2f6 src/lineage.ts rodLabel (obec jen ze záznamů výstupu, skrytý zakladatel bez roku a jména), src/book.ts, src/book-model.ts, src/ui/book-ui.ts, src/person-page.ts · dirigent:spec/166 D-b -->
 
 <!-- zdroj: app:src/lineage.ts:393 computeLineages (řazení) · :567 summarise · :672 founderYearOf · :938 rodLabel · src/rods-overview.ts:23 rodSize · :33 sortRods · :46 AXIS_STEP · :79 rodMatches · :98 ROD_SEARCH_FROM · :114 founderPlace · src/ui/tree-overview.ts:160 RODS_SORT_KEY -->
@@ -316,7 +335,9 @@ Horáková“.
 ## A4.7 Tvary příjmení stromu a návrhy z výzkumu
 
 Různé zápisy jednoho jména (Horák, Horak, Horrák) jde spojit ve skupinu. Skupina platí pro celý strom: hledání,
-slučování osob i rody pak berou tvary jako jedno jméno, i u osob přidaných později.
+slučování osob i rody pak berou tvary jako jedno jméno, i u osob přidaných později. Mužský a ženský tvar (Horák,
+Horáková) se spojují samy ([A4.5](#A4.5)); ručně se propojují jen různé zápisy. Skupina tvarů rod nepřejmenuje na
+jiné příjmení, k tomu je **Název rodu** ([A4.1.1](#A4.1.1)).
 
 - **Hranice:**
   - Skupina, která se překrývá s jinou, se s ní spojí do jedné.
@@ -461,7 +482,7 @@ Výsledky hledání osoby jde zúžit na přímou linii jedné osoby nebo na oso
     výsledky, zvýraznění ve stromu i počty; pata panelu filtrů dopíše „jen přímá linie“ nebo „jen v pohledu“, na
     telefonu list filtrů řekne „Hledá se jen v přímé linii: Jan Horák.“;
   - rozsah, který výběr nabídnout nemůže, se neukáže a hledá se v celém stromu: **Přímá linie** bez osoby,
-    **V pohledu** bez pohledu za dialogem (zakrývá ho jiný dialog, stránka osoby, okno Seznamy osob nebo
+    **V pohledu** bez pohledu za dialogem (zakrývá ho jiný dialog, stránka osoby, okno Seznamy nebo
     Materiály) a u pohledu, který ukazuje celý strom (časová osa s celým stromem);
   - když v zúženém rozsahu nikdo není, výsledek řekne „V přímé linii nikdo. V celém stromu 3 shody.“ (nebo „V
     pohledu nikdo. …“) s odkazem **Hledat v celém stromu**; Enter hledá tam;

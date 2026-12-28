@@ -188,6 +188,50 @@ export function putBatch(root: string, st: BatchState): void {
   });
 }
 
+/**
+ * The batch of a task given now (strom media save --image a-b) — joined to the one of it still at work, never in its
+ * place: strom forgot the plan running in the tab with its answers, the images before saved twice and those not in the
+ * second list never given, though strom said "all saved" (the agent's helper repeating its call, found 2026-11-30:
+ * images 150 and 151 of 141–151 never came). Joined only while it is the same book and archive, not over, its records
+ * there (a task returned to the queue has none) — of its images those the task waits for. Returns the state kept, and
+ * of its images those whose record stays as it is (at work in the tab, or answered saved: their file is on its way).
+ */
+export function giveBatch(root: string, st: BatchState, waits: ReadonlySet<number>): { st: BatchState; joined: boolean; stay: Set<number> } {
+  const saves = new Map(loadSaves(root).filter((r) => r.task === st.task && r.recordset === st.recordset).map((r) => [r.n, r]));
+  return change(root, (f) => {
+    const old = f.batches.find((b) => b.task === st.task);
+    const planned = new Set(old?.plan?.items.map((i) => i.n));
+    const goes = !!old && !old.over && old.recordset === st.recordset && old.host === st.host && old.origin === st.origin && st.given < old.until && [...planned].every((n) => saves.has(n));
+    if (!goes) {
+      f.batches = [...f.batches.filter((b) => b.task !== st.task), st];
+      return { st, joined: false, stay: new Set<number>() };
+    }
+    const now = new Map(st.items.map((i) => [i.n, i]));
+    const before = old.items.filter((i) => !now.has(i.n) && (planned.has(i.n) || (waits.has(i.n) && saves.has(i.n))));
+    const items = [...before, ...st.items].sort((a, b) => a.n - b.n);
+    const same = old.at.length === 1 && st.at.length === 1 && old.at[0] === st.at[0];
+    const next: BatchState = { ...old, items, at: same ? old.at : items.map((i) => i.url), until: Math.max(old.until, st.until), last: st.last };
+    // a new count of the tab's losses: the call may go on in another tab of the agent's (its helper's)
+    delete next.lost;
+    f.batches = [...f.batches.filter((b) => b.task !== st.task), next];
+    const stay = items.filter((i) => {
+      const r = saves.get(i.n);
+      // (one saved once more now though its earlier save was not: a new copy is what is waited for)
+      if (!r || r.taken !== undefined || (i.again && !r.again)) return false;
+      return !now.has(i.n) || r.answer?.saved || (planned.has(i.n) && !old.plan!.seen.includes(i.n));
+    });
+    return { st: next, joined: true, stay: new Set(stay.map((i) => i.n)) };
+  });
+}
+
+/** The batch of a task not over yet, and its images still to be saved (none: all saved, over, or no batch). */
+export function batchLeft(root: string, task: string, registered: (recordset: string) => Set<number>, now = Date.now()): { st: BatchState; left: BatchItem[] } | undefined {
+  const st = loadBatch(root, task);
+  if (!st || st.over || now >= st.until) return undefined;
+  const left = remaining(st, loadSaves(root), registered(st.recordset));
+  return left.length ? { st, left } : undefined;
+}
+
 /** Why the images go one at a time, or a trial first (K6.2); a batch when none. */
 export interface BatchChoice {
   batch: boolean;
@@ -583,6 +627,8 @@ export function restCommand(st: BatchState, rest: number[], runsArg: (n: number[
 }
 
 export interface BatchHookContext {
+  /** The archive stopped the browser (a refusal, its check, a login): kept as its one question for the person. */
+  stopped?: (host: string, what: number | "check" | "login") => void;
   root: string;
   /** The tab's page as the hook last let it go (the image the tab shows itself). */
   tabUrl?: string;
@@ -755,7 +801,7 @@ export function batchPage(root: string, call: { task: string }): { url: string; 
  * login, a check elsewhere) ends the batch for one at a time now (the host's problem, never its frames), an image that
  * failed is given once more, alone. What the agent does next, said beside the tool's answer (none: the script's own answer says it).
  */
-export function batchAfter(task: string, answer: string, c: Pick<BatchHookContext, "root" | "netDir" | "registered" | "runs" | "runsArg" | "now" | "downloads"> & { /** Claude Code's auto mode: each call's script from strom media save --next-batch */ auto?: boolean }): string | undefined {
+export function batchAfter(task: string, answer: string, c: Pick<BatchHookContext, "root" | "netDir" | "registered" | "runs" | "runsArg" | "now" | "downloads" | "stopped"> & { /** Claude Code's auto mode: each call's script from strom media save --next-batch */ auto?: boolean }): string | undefined {
   const st = loadBatch(c.root, task);
   if (!st) return undefined;
   const same = c.auto ? `strom media save ${task} --next-batch, then the script it prints, in this tab` : "the same call again in this tab";
@@ -818,6 +864,7 @@ export function batchAfter(task: string, answer: string, c: Pick<BatchHookContex
   const stop = fresh.map((r) => ({ r, what: stopOf(r) })).find((x) => x.what !== undefined);
   if (stop) {
     const said = browserStopped(c.netDir, st.host, stop.what!, () => c.now);
+    c.stopped?.(st.host, stop.what!);
     return done("stop", `${st.host} stopped your browser at image ${stop.r.n} (${a.why ?? "its answer"}) — ${said}; nothing goes there meanwhile, through your browser either. strom media add --inbox --waiting takes what came; then tell the user, and go on with other work — never try another way`);
   }
   // strom's word came before the call (held back, refused): the plan stopped in the tab — what it saved kept, the rest said

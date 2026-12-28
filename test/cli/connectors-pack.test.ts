@@ -6,6 +6,7 @@
 // always for code that goes round strom. A local server plays the archive; the
 // pauses are recorded, not slept.
 
+import { findPack } from "../../src/core/pack.ts";
 import { readEntry, readZip, unzipTo, ZipWriter } from "../../src/core/zip.ts";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
@@ -57,6 +58,7 @@ test("pack and unpack: the research handed over — the tree with its history, t
   assert.ok(fs.existsSync(path.join(b.home, "shared", "plugins", "connectors", "zkusebni", "connector.json")));
   assert.ok(fs.readFileSync(path.join(root, ".claude", "settings.json"), "utf8").includes(b.home), "the tree's permissions name this computer's folders");
   // a connector that came with the research is new here: the person confirms its reading of the archive's terms
+  b.asks();
   assert.equal((await b.run(["fetch", "zkusebni", "5359", "--recordset", "B1", "--images", "1"], { cwd: root })).code, 4, "asked first");
   await b.ok(["allow", "archive", "zkusebni", "--accept"], { cwd: root, tty: true });
   // the image the record stands on is here; a page searched through comes from the archive again
@@ -79,7 +81,8 @@ test("pack and unpack: the research handed over — the tree with its history, t
   z.add("strom-pack.json", Buffer.from("{}"));
   z.add("../../venku.txt", Buffer.from("x"));
   z.close();
-  assert.match((await c.run(["unpack", evil], { answers: ["a"] })).err, /a file outside the package/);
+  assert.match((await c.run(["unpack", evil], { answers: ["a"] })).err, /soubor je poškozený, nebo ho nevyrobil strom \(zlý\.zip\)/u);
+  assert.throws(() => findPack(evil), (e: Error & { code?: string; details?: { detail: string } }) => e.code === "pack.bad" && /a file outside the package/.test(e.details!.detail));
   assert.ok(!fs.existsSync(path.join(c.dir, "venku.txt")));
   for (const x of [w, b, c]) x.cleanup();
   await a.close();

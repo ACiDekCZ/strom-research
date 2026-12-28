@@ -17,12 +17,14 @@ const words = (t: string) => t.normalize("NFC").replace(/\(\d+\/\d+\)|…/gu, " 
 
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  w.env.STROM_LANG = "en";
-  await w.ok(["person", "add", "Šimon /Ševčík/", "--sex", "M"]);
-  await w.ok(["repo", "add", "Archiv"]);
-  await w.ok(["recordset", "add", "Matrika", "--repo", "R0001", "--kinds", "baptism", "--places", "Týnec", "--years", "1784-1850"]);
-  await w.ok(["task", "add", "Křest Šimona", "--level", "link", "--where", "B0001", "--why", "rodiče", "--done-when", "nalezen", "--about", "P0001"]);
+  await w.ready("world", async () => {
+    await w.withTree();
+    w.env.STROM_LANG = "en";
+    await w.ok(["person", "add", "Šimon /Ševčík/", "--sex", "M"]);
+    await w.ok(["repo", "add", "Archiv"]);
+    await w.ok(["recordset", "add", "Matrika", "--repo", "R0001", "--kinds", "baptism", "--places", "Týnec", "--years", "1784-1850"]);
+    await w.ok(["task", "add", "Křest Šimona", "--level", "link", "--where", "B0001", "--why", "rodiče", "--done-when", "nalezen", "--about", "P0001"]);
+  });
   return w;
 }
 

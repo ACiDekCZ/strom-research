@@ -25,6 +25,13 @@
 //   forbidden   no automated request at all
 //   unknown     (the terms not found, or the connector not confirmed) as restricted
 //
+// Where the person decided nothing for a restricted (or unknown) archive, strom takes its default way without a
+// question (`auto`, autoWay): slowly through strom, else through the agent's browser, else by hand — the first one the
+// archive and the connector let. By hand at once where the terms want the archive's own consent first or its robots.txt
+// names AI tools. Never written as the person's permission nor said as one: computed each time, so an older strom beside
+// this one asks as before. The person's setting archive.way (auto, ask, manual) says how: ask — a question for each
+// archive, as before; manual — nothing by default. Their decision for an archive always goes first.
+//
 // The person's permissions, the latch and the floor are kept in the user's settings folder (archives.json, beside
 // consents.json — a file of its own: an older strom rewrites consents.json with what it knows and would lose them),
 // keyed by the connector's own hosts, never wider. An agent may make an archive stricter; making it milder, giving
@@ -38,15 +45,18 @@ import { spawnSync } from "node:child_process";
 import { configDir, type Env } from "./paths.ts";
 import { readJsonIfExists, writeJson } from "./json.ts";
 import { acquireLock } from "./lock.ts";
-import { bare, loopbackGuard, openByTerms, readPack, shippedTerms, strictestEntry, within, type KnownTerms, type WholeBook } from "./knownterms.ts";
+import { bare, knownDisallow, loopbackGuard, openByTerms, readPack, shippedTerms, strictestEntry, within, type KnownTerms, type WholeBook } from "./knownterms.ts";
 import { webDomain } from "./metrics.ts";
-import { BROWSER_JITTER, BROWSER_PACE, HUMAN_PACE, MIN_INTERVAL_MS, readHostState, REFUSED_FOREVER, robotsAll, robotsNamesAi, type NetVerdict, type Pace, type RefusedKind, type ServicePace } from "./net.ts";
-import { loadUserConfig, Settings } from "./config.ts";
+import { BROWSER_JITTER, BROWSER_PACE, HUMAN_PACE, MIN_INTERVAL_MS, readHostState, REFUSED_FOREVER, robotsAll, robotsNamesAi, robotsVerdict, type NetVerdict, type Pace, type RefusedKind, type RobotsState, type ServicePace } from "./net.ts";
+import { ARCHIVE_WAYS, loadUserConfig, Settings, type ArchiveWaySetting } from "./config.ts";
 import { installation, type Installation } from "./self.ts";
 import { settingsTrust } from "./trust.ts";
+import { shortAnswer, signedOf, signState, type Lapsed, type Paused, type Signed, type SignState } from "./signed.ts";
 import type { ConnectorManifest } from "./connector.ts";
 import type { RecordSet, Repository } from "./model.ts";
 import type { Tree } from "./tree.ts";
+import { browserState } from "./browserhelp.ts";
+import { detectAgent } from "./which.ts";
 
 /** The levels, from the most strom does by itself to the least. */
 export const LEVELS = ["allowed", "restricted", "manual", "forbidden"] as const;
@@ -206,8 +216,8 @@ export interface ArchiveRecord {
   /** The person's permission for the images. */
   way?: Way;
   at?: string;
-  /** Where the person gave it: in their terminal, in a window of the system, in strom's menu. */
-  by?: "terminal" | "window" | "menu";
+  /** Where the person gave it: in their terminal, in a window of the system, in strom's menu, in the Strom app. */
+  by?: "terminal" | "window" | "menu" | "app";
   connector?: string;
   terms?: string;
   /** The strictest level strom ever saw for the host: an agent makes it stricter, only the person milder. */
@@ -230,11 +240,59 @@ export interface ArchiveRecord {
   /** The host's robots.txt keeps automated tools off the whole site (its line): browser only — kept here as refused is. */
   robots?: { host: string; at: string; line: string };
   /**
+   * Strom's own way straight to the archive met something nobody decided about (spec 205 K2.1): its robots.txt keeps
+   * the path of the images off (`line`, `path`), or the site showed its check whether a person is there. The default
+   * way goes on through the browser from then on. Never a permission; gone with the person's "slowly", their "ask
+   * again", and a robots.txt read later that lets the path in.
+   */
+  shut?: Shut;
+  /** The person left a refusal as it is (strom allow archive --done): nothing asked about it again (`refusal`: which one). */
+  left?: { at: string; refusal: string };
+  /**
    * The person's word on the whole book the archive's terms offer or allow (spec 105 K6.2, core/wholebook.ts): false —
    * not there for them (a new account the archive has not approved yet): its books image by image; true — there again.
    * None: as the terms say. Keyed by the host of strom's list that says it (KnownTerms.wholeBook).
    */
   wholeBook?: { have: boolean; at: string; by: "terminal" | "app" };
+  /**
+   * The person's signed consent to an archive that keeps its images for a person's hand itself, what stopped it, and
+   * what ended it (core/signed.ts): at most one of them, the same at every host of the archive. `signed` is
+   * written by the person's answer in the research's own window alone (core/archivesign.ts); a pause and a lapse go
+   * only with a new signature, or taken back by the person.
+   */
+  signed?: Signed;
+  paused?: Paused;
+  lapsed?: Lapsed;
+}
+
+/** What strom's own way straight to an archive met (ArchiveRecord.shut). */
+export interface Shut {
+  why: "robots" | "check";
+  /** The host that said it (an image server of the archive too). */
+  host: string;
+  at: string;
+  /** robots: its line, and the path asked for. check: whose check it is ("Cloudflare"). */
+  line?: string;
+  path?: string;
+  name?: string;
+}
+
+/**
+ * Why an archive's default way does not go on without the person (spec 205 K2.2, K2.3): browser — only a browser goes
+ * there and the research's agent has none strom keeps here (connected: the question is gone by itself); login, check —
+ * the archive asks for a login, or whether a person is there, in the browser; downloads — the browser holds back the
+ * site's files; refused — the archive refused strom (401/403): by hand, or left as it is, never another way.
+ */
+export const TROUBLES = ["browser", "login", "check", "downloads", "refused"] as const;
+export interface Trouble {
+  kind: (typeof TROUBLES)[number];
+  /** The host it happened at. */
+  host: string;
+  /** refused, login, check: until when strom leaves the host alone (a refusal of strom's client: until the person lifts it). */
+  until?: number;
+  status?: number;
+  /** browser: the research whose agent has no browser. */
+  root?: string;
 }
 
 /** A question for the person that waits (the menu's What waits for you shows them; core/terms.ts only keeps them). */
@@ -258,6 +316,11 @@ export interface PendingQuestion {
   choices?: Way[];
   /** permission: the archive lets automated tools in only through a person's browser — never "slowly". */
   browserOnly?: boolean;
+  /**
+   * permission: not what the archive's terms want decided first, but its default way that met trouble — what happened;
+   * `choices` are then through the browser (once the person did their part) and by hand, after a refusal by hand alone.
+   */
+  trouble?: Trouble;
   /** permission: when a window of the system asked it last (no other window for it within a day). */
   window?: string;
   terms?: string;
@@ -320,29 +383,39 @@ export function loadArchives(env: Env): ArchivesStore {
 }
 
 /**
- * Change the store: read afresh under its lock, changed, written whole — several strom processes run side by side,
- * none wipes out what another saved meanwhile. False when it cannot be written here (an agent's sandbox: the
- * settings folder is not its to write) — what was decided holds for this command only.
+ * Work on the store under its lock, read afresh: `save` writes it whole. Several strom processes run side by side, none
+ * wipes out what another saved meanwhile; what stands on it beside it (core/archivesign.ts) is written under the same
+ * lock. Undefined when it cannot be written here (an agent's sandbox: the settings folder is not its to write).
  */
-export function updateArchives(env: Env, change: (s: ArchivesStore) => void): boolean {
+export function withArchives<T>(env: Env, work: (s: ArchivesStore, save: () => void) => T): { did: T } | undefined {
   const file = archivesFile(env);
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const release = acquireLock(`${file}.lock`, { owner: "strom archives", waitMs: 10_000, staleMs: 60_000 });
     try {
       const s = loadArchives(env);
-      change(s);
-      delete s.broken;
-      writeJson(file, s);
-      return true;
+      return {
+        did: work(s, () => {
+          delete s.broken;
+          writeJson(file, s);
+        }),
+      };
     } finally {
       release();
     }
   } catch (err) {
     const code = (err as NodeJS.ErrnoException)?.code ?? "";
-    if (["EACCES", "EPERM", "EROFS"].includes(code)) return false;
+    if (["EACCES", "EPERM", "EROFS"].includes(code)) return undefined;
     throw err;
   }
+}
+
+/** Change the store (withArchives). False when it cannot be written here — what was decided holds for this command only. */
+export function updateArchives(env: Env, change: (s: ArchivesStore) => void): boolean {
+  return !!withArchives(env, (s, save) => {
+    change(s);
+    save();
+  });
 }
 
 /**
@@ -350,13 +423,56 @@ export function updateArchives(env: Env, change: (s: ArchivesStore) => void): bo
  * know (a list grown since covers more) — none left, no question.
  */
 export function pendingQuestions(env: Env): PendingQuestion[] {
+  const store = loadArchives(env);
+  // a question of an archive's images left from a strom that asked, or from the setting "ask": the default way needs none
+  // (the file keeps it: a strom beside this one reads it as before)
+  const asks = !store.pending.some((q) => q.kind === "permission") || archivesMode(env) === "ask";
   return oneArchive(
-    loadArchives(env).pending.flatMap((q) => {
+    store.pending.flatMap((q) => {
+      if (q.kind === "permission" && q.trouble) return troubleStands(env, store, q) ? [q] : [];
+      // (nor one by hand for a reason of its own in strom's list: nothing to choose there, whatever the setting)
+      if (q.kind === "permission" && (!asks || (q.host && handByList(env, q.host))) && q.host && !store.archives[q.host]?.way) return [];
       if (q.kind !== "takeover" || !q.hosts) return [q];
       const left = (q.connectors ?? []).filter((n) => !q.hosts?.[n] || !coveredByTerms(env, q.hosts[n]!));
       return left.length ? [{ ...q, connectors: left }] : [];
     }),
   );
+}
+
+/**
+ * Does the trouble of a question still stand: nobody decided for the archive since, the refusal holds and was not left
+ * as it is, the browser is still not there. Reckoned each time: what is over asks nothing (its tasks come back).
+ */
+export function troubleStands(env: Env, store: ArchivesStore, q: PendingQuestion): boolean {
+  const x = q.trouble;
+  if (!x || !q.host) return false;
+  const rec = store.archives[q.host] ?? {};
+  // (an archive by hand whose images the person's consent lets the browser save: theirs to log in, to let its files through)
+  if (rec.signed && x.kind !== "refused" && x.kind !== "browser") return !!signStateOf(env, store, q.host, [])?.signed;
+  if (rec.paused && x.kind === "refused") return false;
+  if (rec.way === "manual") return false;
+  // ("slowly" is their word to go straight there again: the browser's trouble is over)
+  if (x.kind !== "refused" && rec.way === "slow") return false;
+  if (x.kind === "refused") {
+    if (rec.left?.refusal === refusalOf(x)) return false;
+    return x.until === undefined || x.until >= REFUSED_FOREVER ? rec.refused?.host === x.host : x.until > Date.now();
+  }
+  if (archivesMode(env) === "manual" && !rec.way) return false;
+  // by hand for a reason of its own since (strom's list said more): no browser to connect nor to log in with there
+  if (!rec.way && handByList(env, q.host)) return false;
+  if (x.kind !== "browser") return true;
+  let config: Tree["config"] | undefined;
+  try {
+    config = x.root ? readJsonIfExists<Tree["config"]>(path.join(x.root, "strom.json")) : undefined;
+  } catch {
+    // the research cannot be read now: the person's own setting of the agent
+  }
+  return browserState(env, detectAgent(env) ?? new Settings(env, {}).agent(config).value, x.root).state !== "ready";
+}
+
+/** Which refusal a question is about: the host, and until when strom leaves it alone. */
+function refusalOf(x: Trouble): string {
+  return `${x.host} ${x.until === undefined || x.until >= REFUSED_FOREVER ? "client" : x.until}`;
 }
 
 /** The hosts a question is for: those of its archive, else its own. */
@@ -399,6 +515,7 @@ function merged(qs: PendingQuestion[]): PendingQuestion {
   const browserOnly = all.some((q) => q.browserOnly);
   const choices = all.every((q) => q.choices) ? first.choices!.filter((w) => all.every((q) => q.choices!.includes(w)) && !(browserOnly && w === "slow")) : undefined;
   const title = all.find((q) => q.title)?.title;
+  const trouble = (all.find((q) => q.trouble?.kind === "refused") ?? all.find((q) => q.trouble))?.trouble;
   const level = all.some((q) => q.level) ? strictest(...all.map((q) => q.level)) : undefined;
   const way = browserOnly ? "browser" : first.way;
   const window = latest((q) => q.window);
@@ -411,6 +528,7 @@ function merged(qs: PendingQuestion[]): PendingQuestion {
     ...(way ? { way } : {}),
     ...(choices ? { choices: choices.includes("manual") ? choices : [...choices, "manual"] } : {}),
     ...(browserOnly ? { browserOnly } : {}),
+    ...(trouble ? { trouble } : {}),
     ...(window ? { window } : {}),
     ...(lastAsked.tree ? { tree: lastAsked.tree } : {}),
     ...(lastAsked.task ? { task: lastAsked.task } : {}),
@@ -443,7 +561,7 @@ function putPending(s: ArchivesStore, q: PendingQuestion): void {
 
 export interface ConnectorLike {
   name: string;
-  manifest: Pick<ConnectorManifest, "hosts" | "policy" | "browser" | "title">;
+  manifest: Pick<ConnectorManifest, "hosts" | "policy" | "browser" | "title"> & Partial<Pick<ConnectorManifest, "can" | "routes">>;
 }
 
 /** A connector's own reading: policy.automation, at least restricted behind a bot check (browser.pages). */
@@ -502,7 +620,56 @@ function takeOverInto(env: Env, s: ArchivesStore, connectors: ConnectorLike[], f
 // ── the level ────────────────────────────────────────────────────────────────
 
 /** What decides an archive's level, for the person and the agent to read. */
-export type LevelSource = "connector" | "new connector" | "kept" | "pages" | "terms" | "tree" | "floor" | "robots" | "refused";
+export type LevelSource = "connector" | "new connector" | "kept" | "pages" | "terms" | "tree" | "floor" | "robots" | "check" | "refused";
+
+/**
+ * Why the default way is what it is: default — the first the archive and the connector let; setting — archive.way
+ * manual; consent — its terms want the archive's own consent first; ai — it names AI tools it does not let in;
+ * account — the person's own paid account, its terms not known; no-browser — only a browser goes there and the agent
+ * has none strom keeps; closed — every way is closed to tools.
+ */
+export type AutoWhy = "default" | "setting" | "consent" | "ai" | "account" | "no-browser" | "closed";
+export interface AutoWay {
+  way: Way;
+  why: AutoWhy;
+}
+
+/** Why strom's default way for an archive is by hand, in words for the agent. */
+export function autoReason(why: AutoWhy): string {
+  return why === "setting"
+    ? "the setting archive.way: by hand only"
+    : why === "consent"
+      ? "its terms want the archive's own consent first"
+      : why === "ai"
+        ? "it keeps AI tools off by name"
+        : why === "account"
+          ? "it is the person's own paid account, and its terms for tools are not known"
+        : why === "no-browser"
+          ? "only a browser goes there, and strom keeps none for this agent here"
+          : "it keeps automated tools off, a browser too";
+}
+
+/**
+ * Why an archive is by a person's hand only for a reason of its own — its terms, or strom's default way there
+ * (ArchiveLevel.handOnly): no way through a browser is offered nor hinted (spec 205 N2). None: another way is open,
+ * or the hand is the person's own choice, or only a browser is missing here.
+ */
+export function ownHandSaid(a: Pick<ArchiveLevel, "level" | "handOnly">): string | undefined {
+  return a.level === "manual" ? "its terms keep it for a person's hand" : a.handOnly ? autoReason(a.handOnly) : undefined;
+}
+
+/**
+ * Why no milder way than by hand may be given to an archive (ArchiveLevel.closedBy): strom allow archive --way
+ * slow|browser is refused there, as at a level by hand only. A decision the person made before stays and works on.
+ */
+export function closedToWay(a: Pick<ArchiveLevel, "closedBy" | "permission">, way: Way): string | undefined {
+  return a.closedBy && way !== "manual" && way !== a.permission ? autoReason(a.closedBy) : undefined;
+}
+
+/** The way an archive's images go: the person's decision, else strom's default. */
+export function wayOf(a: Pick<ArchiveLevel, "permission" | "auto">): Way | undefined {
+  return a.permission ?? a.auto?.way;
+}
 
 export interface ArchiveLevel {
   /** The host the level is kept for: the connector's own host (bare), else the address's. */
@@ -512,6 +679,20 @@ export interface ArchiveLevel {
   from: LevelSource[];
   /** The person's permission for the images, if any. */
   permission?: Way;
+  /** The way strom takes its images where the person decided nothing (never their permission, never written). */
+  auto?: AutoWay;
+  /**
+   * By hand for a reason of the archive's own (its terms name AI, its written consent, an account, closed to tools),
+   * nothing milder decided by the person: no way through a browser is offered nor hinted there, to anybody. Not a
+   * browser missing here, nor the person's "by hand" where the archive allows more.
+   */
+  handOnly?: AutoWhy;
+  /**
+   * The archive itself keeps its images for a person's hand — its written consent wanted, AI tools kept off by name,
+   * every tool kept off —, whatever the person decided before: no milder way is given any more (closedToWay). Never
+   * for the person's own account (account): there they still choose the browser.
+   */
+  closedBy?: "consent" | "ai" | "closed";
   /**
    * The level rests on terms nobody has read yet: a connector that found none (or one the person has not confirmed),
    * and the floor strom kept of that same reading — restricted as a floor, still not terms that restrict.
@@ -537,15 +718,29 @@ export interface ArchiveLevel {
   scope?: string;
   /**
    * Automated tools only through a person's browser: no direct request at all (catalogue, test, probe, images); the
-   * permission is "through the browser" or by hand, never "slowly". By its robots.txt (the line), or strom's known terms.
+   * permission is "through the browser" or by hand, never "slowly". By its robots.txt (the line), strom's known terms, or the check
+   * whether a person is there that it showed strom (the person's "slowly" tries again).
    */
-  browserOnly?: { by: "robots" | "terms"; line?: string };
+  browserOnly?: { by: "robots" | "terms" | "check"; line?: string };
+  /**
+   * What strom's own way straight there met, where it holds (nobody decided "slowly"): the images go no more that way
+   * by default. robots: a path of it (its catalogue still goes); check: the whole site (browserOnly too).
+   */
+  shut?: Shut;
   /** What the host's robots.txt says, as strom last read it (the paths it keeps automated tools off). */
   robots?: { at: number; status: number; disallow: string[] };
   /** The host refused strom's client: forbidden until the person lifts it (strom allow host <host> --unblock). */
   refused?: { host: string; kind: RefusedKind; until?: number; unreadable?: boolean; at?: string };
   /** An agent's command with settings not verified as the person's (core/trust.ts): why — no permission taken from them. */
   unverified?: string;
+  /**
+   * The archive's signature as it stands for every host of it (core/signed.ts): signed — it holds; paused — the archive
+   * refused since; lapsed — what the archive says is no more what was signed. The level and the way stay by hand; what
+   * a signature opens is given to allows() on its own. None of them: the archive never had one, and nothing is said.
+   */
+  signed?: Signed;
+  paused?: Paused;
+  lapsed?: Lapsed;
 }
 
 export interface LevelInput {
@@ -560,16 +755,33 @@ export interface LevelInput {
   readOnly?: boolean;
   /** <shared>/net — the limiter's state of the hosts: their robots.txt and refusals. */
   net?: string;
+  /**
+   * The level as it would be without these — the archive's refusal of strom's client, the person's decision about its
+   * way (core/archivesview.ts: what the archive allows, strom's own way there). Only said, never gone by: read only.
+   */
+  without?: { refused?: boolean; way?: boolean };
+  /** Read once for the levels of many hosts at one moment (core/archivesview.ts); the settings only with readOnly. */
+  sites?: TreeSites;
+  store?: ArchivesStore;
 }
 
 function urlHost(u: string | undefined): string | undefined {
   if (!u) return undefined;
+  // (every book's address for each host asked about, at every /status: an address is read once)
+  if (hostsRead.has(u)) return hostsRead.get(u);
+  let host: string | undefined;
   try {
-    return new URL(u).hostname.toLowerCase();
+    host = new URL(u).hostname.toLowerCase();
   } catch {
-    return undefined;
+    // no address
   }
+  if (hostsRead.size >= HOSTS_READ_MAX) hostsRead.clear();
+  hostsRead.set(u, host);
+  return host;
 }
+/** The hosts of the addresses read lately (urlHost), at most HOSTS_READ_MAX: then forgotten all at once. */
+const hostsRead = new Map<string, string | undefined>();
+const HOSTS_READ_MAX = 10_000;
 
 /** The entries of strom's own list that state the terms of a host (a level other than unknown). */
 function listStating(host: string): KnownTerms[] {
@@ -597,30 +809,50 @@ function listedAsOwn(stating: KnownTerms[], own: string | undefined): boolean {
  * or where the list gives the portal the terms of that very archive (its own portal under another domain; K051 N1).
  * At the same level its own address before a record set's.
  */
-function treeLevel(tree: LevelInput["tree"], host: string): { level: Level; repo: Repository; recordset?: { id: string; host: string } } | undefined {
-  if (!tree) return undefined;
+function treeLevel(tree: LevelInput["tree"], host: string, sites: TreeSites | undefined = tree && treeSites(tree)): { level: Level; repo: Repository; recordset?: { id: string; host: string } } | undefined {
+  if (!sites?.repos.length) return undefined;
   const site = webDomain(host);
-  const repos = tree.list<Repository>("repository").filter((r) => !r.retracted && r.automation !== "unknown");
-  if (!repos.length) return undefined;
+  const { repos } = sites;
   const stating = listStating(host);
-  const sets = tree.list<RecordSet>("recordset").filter((b) => !b.retracted && b.repository);
   let best: { level: Level; repo: Repository; recordset?: { id: string; host: string } } | undefined;
   for (const r of repos) {
     const own = urlHost(r.url);
     let hit: { level: Level; repo: Repository; recordset?: { id: string; host: string } } | undefined;
     if (own && webDomain(own) === site) hit = { level: r.automation as Level, repo: r };
-    else if (!stating.length || listedAsOwn(stating, own))
-      for (const b of sets) {
-        const h = b.repository === r.id ? urlHost(b.url) : undefined;
-        if (h && webDomain(h) === site) {
-          hit = { level: r.automation as Level, repo: r, recordset: { id: b.id, host: h } };
-          break;
-        }
-      }
+    else if (!stating.length || listedAsOwn(stating, own)) {
+      const recordset = sites.first(site, r.id);
+      if (recordset) hit = { level: r.automation as Level, repo: r, recordset };
+    }
     if (!hit) continue;
     if (!best || rank(hit.level) > rank(best.level) || (rank(hit.level) === rank(best.level) && best.recordset && !hit.recordset)) best = hit;
   }
   return best;
+}
+
+/** The archives of a tree that say a level, and the first record set of each at a site (its registrable domain). */
+export interface TreeSites {
+  repos: Repository[];
+  first: (site: string, repository: string) => { id: string; host: string } | undefined;
+}
+
+/** Read once for the levels of many hosts of one tree (LevelInput.sites): its record sets are gone through once, when asked. */
+export function treeSites(tree: Pick<Tree, "list">): TreeSites {
+  let at: Map<string, { id: string; host: string }> | undefined;
+  const key = (site: string, repository: string) => `${repository} ${site}`;
+  return {
+    repos: tree.list<Repository>("repository").filter((r) => !r.retracted && r.automation !== "unknown"),
+    first(site, repository) {
+      if (!at) {
+        at = new Map();
+        for (const b of tree.list<RecordSet>("recordset")) {
+          const h = b.retracted || !b.repository ? undefined : urlHost(b.url);
+          const k = h && key(webDomain(h), b.repository!);
+          if (k && !at.has(k)) at.set(k, { id: b.id, host: h! });
+        }
+      }
+      return at.get(key(site, repository));
+    },
+  };
 }
 
 /** The host a connector keeps its level and permission for: the one of its hosts the address is on. */
@@ -631,6 +863,27 @@ export function keyHost(c: ConnectorLike | undefined, url: string): string {
   return own ?? h;
 }
 
+/** The addresses the archive of a host had before (KnownTerms.movedFrom). */
+export function formerHosts(env: Env, host: string): string[] {
+  return [...new Set(knownTerms(env).filter((k) => k.host === host).flatMap((k) => (Array.isArray(k.movedFrom) ? k.movedFrom.map(bare) : [])))];
+}
+
+/**
+ * What restricts an archive from outside the record of its host: the person's default settings folder (`beside`) and
+ * what was decided at an address the archive moved from (`former`) — its floor, "by hand", a refusal of strom's client.
+ * Nothing that gives is taken from there. A level or a way the person decided at the new address since comes first.
+ */
+function decidedBefore(rec: ArchiveRecord, beside: ArchiveRecord, former: ArchiveRecord[], verified: boolean): ArchiveRecord {
+  const out = { ...beside };
+  const since = (now: string | undefined, then: string | undefined) => verified && (now ?? "") >= (then ?? "");
+  for (const f of former) {
+    if (f.floor && !(rec.floor && rec.floorBy === "person" && since(rec.floorAt, f.floorAt))) out.floor = out.floor ? asLevel(strictest(out.floor, f.floor)) : f.floor;
+    if (f.way === "manual" && !(rec.way && since(rec.at, f.at))) out.way = "manual";
+    if (f.refused && !out.refused) out.refused = f.refused;
+  }
+  return out;
+}
+
 /**
  * The level of an archive's host for a connector (or for an address with none): the strictest of the connector's
  * reading (latched), its bot check, the tree's archive, strom's known terms and the floor — with the person's
@@ -638,8 +891,8 @@ export function keyHost(c: ConnectorLike | undefined, url: string): string {
  * stricter — unless readOnly; a store it cannot write changes nothing of the answer.
  */
 export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
-  let store = loadArchives(env);
-  if (!store.takeover && !input.readOnly && input.all) {
+  let store = (input.readOnly && input.store) || loadArchives(env);
+  if (!store.takeover && !input.readOnly && !input.without && input.all) {
     const all = input.all();
     // written for the next one; the first look holds for this command whatever happens to the file
     updateArchives(env, (s) => takeOverInto(env, s, all, false));
@@ -647,11 +900,19 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
     store = loadArchives(env).takeover ? loadArchives(env) : store;
   }
   const host = keyHost(input.connector, input.url);
-  const rec = store.archives[host] ?? {};
+  const { without } = input;
+  const past = <T extends ArchiveRecord>(r: T): T => {
+    if (!without?.way) return r;
+    const { way: _w, ...rest } = r;
+    return rest as T;
+  };
+  const rec = past(store.archives[host] ?? {});
   // whose settings these are (core/trust.ts): from a folder not verified as the person's nothing that gives — no
   // permission, no acceptance, no milder level —, from every place what restricts, the person's default folder too
   const trust = settingsTrust(env);
-  const other: ArchiveRecord = trust.restrictionsFrom ? (loadArchives({ STROM_CONFIG_DIR: trust.restrictionsFrom }).archives[host] ?? {}) : {};
+  const theirs = trust.restrictionsFrom ? loadArchives({ STROM_CONFIG_DIR: trust.restrictionsFrom }).archives : {};
+  const moved = formerHosts(env, host);
+  const other: ArchiveRecord = decidedBefore(rec, past(theirs[host] ?? {}), moved.flatMap((h) => [store.archives[h], theirs[h]]).filter((r): r is ArchiveRecord => !!r).map(past), trust.verified);
   const c = input.connector;
   const from: { level: Claim; by: LevelSource }[] = [];
   let milder: ArchiveLevel["milder"];
@@ -674,7 +935,8 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
     if (c.manifest.browser?.pages) from.push({ level: "restricted", by: "pages" });
   }
   if (known) from.push({ level: known.level, by: "terms" });
-  const t = treeLevel(input.tree, host);
+  // (the research's record of the archive may still have its old address)
+  const t = [host, ...moved].map((h) => treeLevel(input.tree, h, input.sites)).reduce((a, b) => (b && (!a || rank(b.level) > rank(a.level)) ? b : a));
   if (t) from.push({ level: t.level, by: "tree" });
   const live = strictest(...from.map((f) => f.level));
   const floor = rec.floor || other.floor ? asLevel(strictest(rec.floor, other.floor)) : undefined;
@@ -690,24 +952,35 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
   const robotsLine = robotsYield ? undefined : (net?.robotsAll ?? rec.robots?.line ?? other.robots?.line);
   if (robotsLine) browserOnly = { by: "robots", line: robotsLine };
   else if (known?.browserOnly) browserOnly = known.quoteFrom === "robots" ? { by: "robots", ...(known.quote ? { line: known.quote } : {}) } : { by: "terms" };
-  if (browserOnly) from.push({ level: "restricted", by: browserOnly.by === "robots" ? "robots" : "terms" });
+  // what strom's own way met there (never where the person decided "slowly": they chose to try)
+  const shut = rec.way === "slow" ? undefined : rec.shut;
+  if (!browserOnly && shut?.why === "check") browserOnly = { by: "check", ...(shut.name ? { line: shut.name } : {}) };
+  if (browserOnly) from.push({ level: "restricted", by: browserOnly.by });
   let refused: ArchiveLevel["refused"];
   const keptRefusal = rec.refused ?? other.refused;
   // since when (kept beside the person's settings), for the person to read
   const since = keptRefusal?.at ? { at: keptRefusal.at } : {};
-  if (net?.client) refused = { host: net.client.host, kind: "client", until: net.client.until, ...(keptRefusal?.host === net.client.host ? since : {}) };
+  if (without?.refused) refused = undefined;
+  else if (net?.client) refused = { host: net.client.host, kind: "client", until: net.client.until, ...(keptRefusal?.host === net.client.host ? since : {}) };
   else if (keptRefusal) refused = { host: keptRefusal.host, kind: "client", ...since };
   // D8: neither the person's settings nor the host's state can be read — a refusal there may be lost: denied
   else if (store.broken && net?.unreadable) refused = { host, kind: "client", unreadable: true };
   if (refused) from.push({ level: "forbidden", by: "refused" });
   const level = strictest(live, floor, browserOnly ? "restricted" : undefined, refused ? "forbidden" : undefined);
+  const sign = signStateOf(env, store, host, nets);
   // the person's permission: from settings verified as theirs; their "by hand" from every place (stricter is anybody's)
-  const permission: Way | undefined = rec.way === "manual" || other.way === "manual" ? "manual" : trust.verified ? rec.way : undefined;
+  // (a signature that stopped or ended: no milder word from before it holds either — by hand, until a new one)
+  const permission: Way | undefined = rec.way === "manual" || other.way === "manual" ? "manual" : trust.verified && !sign?.paused && !sign?.lapsed ? rec.way : undefined;
+  const auto = permission || refused || rank(level) !== rank("restricted") ? undefined : autoWay(env, input, { host, browserOnly: !!browserOnly, shut: !!shut || shutBeside(store, c, host), namesAi: !!net?.robotsAi });
+  const own = refused || rank(level) !== rank("restricted") ? undefined : ownHand(env, input, { host, browserOnly: !!browserOnly, shut: !!shut || shutBeside(store, c, host), namesAi: !!net?.robotsAi });
+  const handOnly = permission && permission !== "manual" ? undefined : own;
+  const closedBy = own === "consent" || own === "ai" || own === "closed" ? own : undefined;
   const by = [...new Set(from.filter((f) => rank(f.level) === rank(level) && (rank(level) > 0 || f.level === "allowed")).map((f) => f.by))];
   // the floor kept of this connector's own reading (not one it read restricted once), of no other place
   const floorOfIt = !!c && rec.floorBy === "strom" && rec.floorConnector === c.name && rec.seen?.[c.name]?.level !== "restricted" && !other.floor;
   const termsUnknown = rank(level) === rank("unknown") && from.filter((f) => rank(f.level) === rank(level)).every((f) => f.level === "unknown" || (f.by === "floor" && floorOfIt));
-  if (!input.readOnly) {
+  if (!input.readOnly && !without) {
+    if (sign?.over || (sign?.signed && refused)) settleSigned(env, host, nets);
     // what strom saw is kept: the floor made stricter, a stricter reading of the connector, a milder one asked about
     const stricter = rank(live) > rank(rec.floor ?? "allowed") && rank(live) > 0;
     const seen = c ? rec.seen?.[c.name] : undefined;
@@ -739,6 +1012,9 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
     from: by,
     ...(termsUnknown ? { termsUnknown: true as const } : {}),
     ...(permission ? { permission } : {}),
+    ...(auto ? { auto } : {}),
+    ...(handOnly ? { handOnly } : {}),
+    ...(closedBy ? { closedBy } : {}),
     ...(!trust.verified ? { unverified: trust.why ?? "the settings are not verified as the person's" } : {}),
     // through a record set the archive is not the site's: never named by it (K051)
     title: known?.name ?? (t && !t.recordset ? t.repo.name : undefined) ?? c?.manifest.title ?? host,
@@ -749,9 +1025,83 @@ export function archiveLevel(env: Env, input: LevelInput): ArchiveLevel {
     ...(milder ? { milder } : {}),
     ...(t ? { repository: t.repo.id, ...(t.repo.name ? { repositoryName: t.repo.name } : {}), ...(t.recordset ? { recordset: t.recordset } : {}) } : {}),
     ...(browserOnly ? { browserOnly } : {}),
+    ...(shut ? { shut } : {}),
     ...(net?.robots ? { robots: net.robots } : {}),
     ...(refused ? { refused } : {}),
+    ...(sign?.paused ? { paused: sign.paused } : sign?.lapsed ? { lapsed: sign.lapsed } : sign?.signed && !refused && level !== "forbidden" ? { signed: sign.signed } : {}),
   };
+}
+
+/** How the signature of a host's archive stands (core/signed.ts), of settings read already. */
+function signStateOf(env: Env, store: ArchivesStore, host: string, nets: readonly string[], robots?: RobotsState): SignState | undefined {
+  const trust = settingsTrust(env);
+  const beside = trust.restrictionsFrom ? loadArchives({ STROM_CONFIG_DIR: trust.restrictionsFrom }).archives : undefined;
+  return signState({ known: () => knownTerms(env), host, archives: store.archives, ...(beside ? { beside } : {}), verified: trust.verified, nets, ...(robots ? { robots } : {}) });
+}
+
+/** The limiter's states a command reads: the folder it works with, and the one the person's settings name. */
+export function netsOf(env: Env, net: string | undefined): string[] {
+  const named = settingsTrust(env).sharedNamed;
+  return [...new Set([net, named ? path.join(named, "net") : undefined].filter((d): d is string => !!d))];
+}
+
+/**
+ * A signature that is no more what the archive says, or whose archive refused strom's client, kept as such at every host
+ * of it (paused, lapsed): only a new signature starts again — never the day a refusal is lifted, nor the list as it was.
+ */
+export function settleSigned(env: Env, host: string, net: string | undefined | readonly string[], robots?: RobotsState): void {
+  const nets = typeof net === "string" || net === undefined ? netsOf(env, net) : net;
+  const s = signStateOf(env, loadArchives(env), host, nets, robots);
+  if (s?.over) {
+    const over = s.over;
+    writeSignState(env, s.hosts, (r) => (r.lapsed = { at: new Date().toISOString(), signedAt: over.at, quote: over.quote, source: over.source }));
+  } else if (s?.signed && nets.some((d) => !!netOf(d, s.hosts).client)) pauseSigned(env, host, "refused");
+}
+
+/**
+ * The archive refused at work (403, 401 that is no login, "access denied"): its signature stops at once, at every host
+ * of it. `answer` short, what it answered — never what the page says. True: it has stopped (now, or before).
+ */
+export function pauseSigned(env: Env, host: string, answer: string): boolean {
+  const s = signStateOf(env, loadArchives(env), host, []);
+  if (!s) return false;
+  if (s.paused) return true;
+  const was = s.hosts.map((h) => signedOf(loadArchives(env).archives[h])).find(Boolean);
+  if (!was || s.lapsed) return false;
+  return writeSignState(env, s.hosts, (r) => (r.paused = { at: new Date().toISOString(), answer: shortAnswer(answer), signedAt: was.at }));
+}
+
+/** One of the archive's states written at each of its hosts, its signature gone. */
+function writeSignState(env: Env, hosts: readonly string[], put: (r: ArchiveRecord) => void): boolean {
+  return updateArchives(env, (s) => {
+    for (const h of hosts) {
+      const r = (s.archives[h] ??= {});
+      delete r.signed;
+      put(r);
+    }
+  });
+}
+
+/** What strom's own way straight to a connector's archive met, on any of its hosts — none where the person decided "slowly". */
+export function shutOf(env: Env, c: ConnectorLike): Shut | undefined {
+  const all = loadArchives(env).archives;
+  for (const h of c.manifest.hosts) if (all[bare(h)]?.shut && all[bare(h)]!.way !== "slow") return all[bare(h)]!.shut;
+  return undefined;
+}
+
+/** Another host of the connector (its image server) that let strom's own way in no more: the archive's images go one way. */
+function shutBeside(store: ArchivesStore, c: ConnectorLike | undefined, host: string): boolean {
+  return !!c && c.manifest.hosts.some((h) => bare(h) !== host && !!store.archives[bare(h)]?.shut && store.archives[bare(h)]!.way !== "slow");
+}
+
+/**
+ * Strom's own way straight to an archive met its robots.txt or its check whether a person is there: kept, so that the
+ * default way goes through the browser from now on. False: not kept (settings strom cannot write, or not the person's).
+ */
+export function noteShut(env: Env, host: string, shut: Omit<Shut, "at">): boolean {
+  return updateArchives(env, (s) => {
+    (s.archives[host] ??= {}).shut = { ...shut, at: new Date().toISOString() };
+  });
 }
 
 /** What several states of the limiter say together: the first refusal, the first robots.txt, unreadable if one is. */
@@ -763,13 +1113,14 @@ function mergeNet(all: ReturnType<typeof netOf>[]): ReturnType<typeof netOf> {
     if (!out.robots && n.robots) {
       out.robots = n.robots;
       out.robotsNamesAi = n.robotsNamesAi;
+      out.robotsAi = n.robotsAi;
     }
   }
   return out;
 }
 
 /** What the limiter's state says of hosts (the first that says it): a refusal of the client, robots.txt, one unreadable. */
-function netOf(dir: string, hosts: string[]): { client?: { host: string; until: number }; robotsAll?: string; robots?: ArchiveLevel["robots"]; robotsNamesAi?: boolean; unreadable: boolean } {
+function netOf(dir: string, hosts: string[]): { client?: { host: string; until: number }; robotsAll?: string; robots?: ArchiveLevel["robots"]; robotsNamesAi?: boolean; robotsAi?: boolean; unreadable: boolean } {
   const out: ReturnType<typeof netOf> = { unreadable: false };
   for (const h of [...new Set(hosts.filter(Boolean))]) {
     let read: ReturnType<typeof readHostState>;
@@ -786,9 +1137,76 @@ function netOf(dir: string, hosts: string[]): { client?: { host: string; until: 
       out.robots = { at: s.robots.at, status: s.robots.status, disallow: [...new Set(s.robots.groups.flatMap((g) => g.disallow))] };
       out.robotsAll = robotsAll(s.robots);
       out.robotsNamesAi = !!robotsNamesAi(s.robots);
+      // an AI tool named for sure (one read before strom looked for them: not known)
+      out.robotsAi = !!s.robots.ai?.length;
     }
   }
   return out;
+}
+
+/**
+ * How strom goes to an archive the person decided nothing for (archive.way): the strictest of these settings and the
+ * person's own folder's. Settings not verified as the person's give no default way: asked, as before.
+ */
+export function archivesMode(env: Env): ArchiveWaySetting {
+  const trust = settingsTrust(env);
+  const said = [loadUserConfig(env).archiveWay, trust.restrictionsFrom ? loadUserConfig({ STROM_CONFIG_DIR: trust.restrictionsFrom }).archiveWay : undefined, trust.verified ? undefined : "ask"];
+  return ARCHIVE_WAYS[Math.max(0, ...said.map((w) => ARCHIVE_WAYS.indexOf(w as ArchiveWaySetting)))]!;
+}
+
+/** What an archive's way is decided on beside its level: its host, and what its robots.txt and strom's own way there met. */
+interface WayFacts {
+  host: string;
+  browserOnly: boolean;
+  shut: boolean;
+  namesAi: boolean;
+}
+
+/** The routes of a connector to an archive's images: whether it takes any, and whether straight there. */
+function routesOf(env: Env, input: LevelInput, o: WayFacts): { takes: boolean; direct: boolean; browser: boolean } {
+  const c = input.connector;
+  const m = c?.manifest;
+  const takes = !!m && (m.can === undefined || m.can.some((x) => x === "fetch" || x === "part" || x === "locate"));
+  const routes: readonly string[] = m?.routes?.length ? m.routes : ["direct"];
+  // the route the person switched the connector to holds; nothing straight where only a browser goes
+  const switched = c ? loadUserConfig(env).connectorRoutes?.[c.name]?.via : undefined;
+  const browser = routes.includes("browser");
+  return { takes, browser, direct: takes && !o.browserOnly && !o.shut && !m!.browser?.pages && routes.includes("direct") && !(switched === "browser" && browser) };
+}
+
+/** Strom's list of archives' terms keeps this one for a person's hand unless they decide otherwise: why. */
+function handByList(env: Env, host: string): AutoWhy | undefined {
+  return knownTerms(env).find((k) => k.byDefault?.way === "manual" && within(host, k.host))?.byDefault?.why;
+}
+
+/** Why an archive's images are by hand for a reason of its own (strom's list, its robots.txt, closed to tools), if so. */
+function ownHand(env: Env, input: LevelInput, o: WayFacts): AutoWhy | undefined {
+  const byList = handByList(env, o.host);
+  if (byList) return byList;
+  if (o.namesAi) return "ai";
+  const r = routesOf(env, input, o);
+  if ((!o.browserOnly && !r.takes) || r.direct) return undefined;
+  if (!o.browserOnly && !o.shut && !r.browser) return "closed";
+  return knownDisallow(o.host).includes("/") ? "closed" : undefined;
+}
+
+/**
+ * The default way of a restricted archive's images where the person decided nothing — undefined: strom asks (the
+ * setting; never for one by hand for a reason of its own), or nothing here takes images there (no connector, an archive any browser may read).
+ */
+function autoWay(env: Env, input: LevelInput, o: WayFacts): AutoWay | undefined {
+  const mode = archivesMode(env);
+  if (mode === "manual") return { way: "manual", why: "setting" };
+  // by hand for a reason of the archive's own: nothing to ask the person either
+  const own = ownHand(env, input, o);
+  if (own) return { way: "manual", why: own };
+  if (mode === "ask") return undefined;
+  const r = routesOf(env, input, o);
+  if (!o.browserOnly && !r.takes) return undefined;
+  if (r.direct) return { way: "slow", why: "default" };
+  const tree = input.tree as Partial<Tree> | undefined;
+  const agent = detectAgent(env) ?? new Settings(env, {}).agent(tree?.config).value;
+  return browserState(env, agent, tree?.root).state === "ready" ? { way: "browser", why: "default" } : { way: "manual", why: "no-browser" };
 }
 
 /**
@@ -800,6 +1218,8 @@ export function keepNetVerdict(env: Env, c: ConnectorLike | undefined, v: NetVer
   const key = keyHost(c, v.host);
   const rec = loadArchives(env).archives[key];
   const at = new Date().toISOString();
+  // a refusal of the archive (no login, no load of its server) stops its signature, a stricter robots.txt ends it
+  if (v.refused && v.refused.kind !== "login" && (v.refused.status === 401 || v.refused.status === 403)) pauseSigned(env, v.host, String(v.refused.status));
   if (v.refused?.kind === "client") {
     if (rec?.refused?.host === v.host) return;
     updateArchives(env, (s) => {
@@ -808,6 +1228,12 @@ export function keepNetVerdict(env: Env, c: ConnectorLike | undefined, v: NetVer
     return;
   }
   if (!v.robots) return;
+  settleSigned(env, v.host, undefined, v.robots);
+  // the path strom was kept off is let in now: straight there again
+  if (rec?.shut?.why === "robots" && rec.shut.host === v.host && rec.shut.path && ((v.robots.status >= 200 && v.robots.status < 300) || v.robots.status === 404 || v.robots.status === 410) && robotsVerdict(v.robots, rec.shut.path).allowed)
+    updateArchives(env, (s) => {
+      delete s.archives[key]?.shut;
+    });
   const known = (v.robots.status >= 200 && v.robots.status < 300) || v.robots.status === 404 || v.robots.status === 410;
   const all = robotsAll(v.robots);
   if (all && rec?.robots?.line === all && rec.robots.host === v.host) return;
@@ -822,6 +1248,8 @@ export function keepNetVerdict(env: Env, c: ConnectorLike | undefined, v: NetVer
 /** A refusal of strom's client lifted by the person (strom allow host --unblock): gone from the settings too. */
 export function liftRefusal(env: Env, host: string): boolean {
   const h = host.toLowerCase();
+  // lifted for the catalogue and the ways the person allowed: a signature goes on with a new one only
+  pauseSigned(env, h, "refused");
   if (!Object.entries(loadArchives(env).archives).some(([k, r]) => r.refused && (r.refused.host === h || k === h))) return true;
   return updateArchives(env, (s) => {
     for (const [k, r] of Object.entries(s.archives)) if (r.refused && (r.refused.host === h || k === h)) delete r.refused;
@@ -860,9 +1288,13 @@ export type Allowed = { ok: true; human: boolean } | { ok: false; why: "forbidde
  *   catalogue  find and list (every request of a connector behind a bot check goes through the user's browser:
  *              `pages`, which needs the permission "through the browser" on a restricted archive)
  *   images     fetch, part, locate — by the route the connector takes
+ * On a restricted archive by the person's permission, else by strom's default way (`auto`) — both at a person's pace.
+ * `signed`: the archive's signature that holds (ArchiveLevel.signed), given only by a gate that keeps what it opens to the
+ * task's own images (core/webgate.ts) — the images through the browser, nothing else; without it the archive is by hand.
  */
-export function allows(a: Pick<ArchiveLevel, "level" | "permission" | "browserOnly">, activity: "catalogue" | "images" | "pages", route: Route = "direct"): Allowed {
+export function allows(a: Pick<ArchiveLevel, "level" | "permission" | "browserOnly" | "auto">, activity: "catalogue" | "images" | "pages", route: Route = "direct", signed?: Signed): Allowed {
   if (a.level === "forbidden") return { ok: false, why: "forbidden" };
+  if (signed && activity === "images" && route === "browser") return { ok: true, human: true };
   // by hand only (its terms, or the person's word) where only a person's browser goes: nothing automated at all — the
   // catalogue neither, the agent's browser neither; never a permission asked that could not help
   if (a.browserOnly && (a.level === "manual" || a.permission === "manual")) return { ok: false, why: "manual" };
@@ -874,7 +1306,10 @@ export function allows(a: Pick<ArchiveLevel, "level" | "permission" | "browserOn
   if (a.permission === "manual") return { ok: false, why: "manual" };
   if (a.level === "allowed") return { ok: true, human: false };
   const needs = activity === "pages" || route === "browser" ? "browser" : "slow";
-  return a.permission === needs ? { ok: true, human: activity !== "pages" } : { ok: false, why: "permission", needs };
+  // the person's decision, else strom's default way; by hand by default: as their "by hand"
+  const way = wayOf(a);
+  if (way === "manual") return { ok: false, why: "manual" };
+  return way === needs ? { ok: true, human: activity !== "pages" } : { ok: false, why: "permission", needs };
 }
 
 /** May a connector's images come through the user's browser here, as the archive's level and the person's word go? */
@@ -885,8 +1320,8 @@ export function browserPermitted(env: Env, c: ConnectorLike & { dir?: string }, 
 }
 
 /** Keep the person's question for an archive: the menu shows it (one per host, shared by every tree). */
-export function askLater(env: Env, a: ArchiveLevel, q: { connector?: string; way: "slow" | "browser"; choices: Way[]; window?: boolean; tree?: string; task?: string }): void {
-  const choices = a.browserOnly ? q.choices.filter((w) => w !== "slow") : q.choices;
+export function askLater(env: Env, a: ArchiveLevel, q: { connector?: string; way: "slow" | "browser"; choices: Way[]; window?: boolean; tree?: string; task?: string; trouble?: Trouble }): void {
+  const choices = a.browserOnly || q.trouble ? q.choices.filter((w) => w !== "slow") : q.choices;
   updateArchives(env, (s) =>
     putPending(s, {
       kind: "permission",
@@ -899,6 +1334,7 @@ export function askLater(env: Env, a: ArchiveLevel, q: { connector?: string; way
       way: a.browserOnly ? "browser" : q.way,
       choices,
       ...(a.browserOnly ? { browserOnly: true } : {}),
+      ...(q.trouble ? { trouble: q.trouble } : {}),
       ...(q.window ? { window: new Date().toISOString() } : {}),
       ...(a.terms ? { terms: a.terms } : {}),
       ...(a.quote ? { quote: a.quote } : {}),
@@ -912,15 +1348,44 @@ export function askLater(env: Env, a: ArchiveLevel, q: { connector?: string; way
   );
 }
 
-/** Questions of hosts that need none now (their images may come): gone. */
+/** Questions of hosts that need none now (their images may come): gone — a trouble that stands is not over by that. */
 export function settlePending(env: Env, hosts: string[]): string[] {
-  const keys = new Set(hosts.map((h) => `permission:${h}`));
+  const store = loadArchives(env);
+  const keys = new Set(hosts.map((h) => `permission:${h}`).filter((k) => !store.pending.some((p) => p.key === k && p.trouble && troubleStands(env, store, p))));
   const gone = loadArchives(env).pending.filter((p) => keys.has(p.key)).map((p) => p.host!).filter(Boolean);
   if (!gone.length) return [];
   updateArchives(env, (s) => {
     s.pending = s.pending.filter((p) => !keys.has(p.key));
   });
   return gone;
+}
+
+/**
+ * The person did their part of a trouble (logged in, let the browser save the site's files), or leaves a refusal as it
+ * is: its question gone, a refusal never asked about again until another comes. The questions that went.
+ */
+export function troubleDone(env: Env, hosts: string[]): PendingQuestion[] {
+  const gone = loadArchives(env).pending.filter((p) => p.kind === "permission" && p.trouble && hosts.includes(p.host!));
+  if (!gone.length) return [];
+  const kept = updateArchives(env, (s) => {
+    for (const q of gone) {
+      if (q.trouble!.kind === "refused") (s.archives[q.host!] ??= {}).left = { at: new Date().toISOString(), refusal: refusalOf(q.trouble!) };
+      dropPending(s, q.key);
+    }
+  });
+  return kept ? gone : [];
+}
+
+/** A trouble of one kind over at a host by itself (the file it waited for came, the refusal was lifted): its question gone. */
+export function troubleOver(env: Env, host: string, kinds: readonly Trouble["kind"][]): PendingQuestion[] {
+  const over = (p: PendingQuestion) => p.kind === "permission" && !!p.trouble && kinds.includes(p.trouble.kind) && (p.trouble.host === host || p.host === host);
+  const gone = loadArchives(env).pending.filter(over);
+  if (!gone.length) return [];
+  return updateArchives(env, (s) => {
+    s.pending = s.pending.filter((p) => !over(p));
+  })
+    ? gone
+    : [];
 }
 
 /** A window not answered ("later", Esc, no answer in time) is shown again for the same archive at the earliest after this. */
@@ -935,8 +1400,9 @@ export function windowShown(env: Env, host: string, now: number = Date.now()): b
 }
 
 /** The person's permission for hosts: kept, its question gone — and what it changed, for "ask again" to put back. */
-export function grantWay(env: Env, hosts: string[], way: Way, o: { by: NonNullable<ArchiveRecord["by"]>; connector?: ConnectorLike }): boolean {
+export function grantWay(env: Env, hosts: string[], way: Way, o: { by: NonNullable<ArchiveRecord["by"]>; connector?: ConnectorLike; /** "Through the browser" with none connected yet: this question stays until one is. */ keep?: PendingQuestion; /** What was kept of the hosts when it was decided (keptOf): another by now, nothing is written (KeptChanged). */ seen?: string }): boolean {
   return updateArchives(env, (s) => {
+    if (o.seen !== undefined && keptOf(s, hosts) !== o.seen) throw new KeptChanged();
     for (const h of hosts) {
       const fresh = !s.archives[h];
       const r = (s.archives[h] ??= {});
@@ -951,7 +1417,12 @@ export function grantWay(env: Env, hosts: string[], way: Way, o: { by: NonNullab
         (r.seenPace ??= {})[o.connector.name] = { ...(p.minIntervalMs !== undefined ? { minIntervalMs: p.minIntervalMs } : {}), ...(p.perHour !== undefined ? { perHour: p.perHour } : {}) };
         if (r.prior) r.prior.seenPace = [...new Set([...(r.prior.seenPace ?? []), o.connector.name])];
       }
-      dropPending(s, `permission:${h}`);
+      // "slowly" is their word to try straight there again; any decision ends a refusal left as it was
+      if (way === "slow") delete r.shut;
+      delete r.left;
+      // "by hand" takes the signature back, too (what stopped or ended one stays: only a new one starts again)
+      if (way === "manual") delete r.signed;
+      if (o.keep?.key !== `permission:${h}`) dropPending(s, `permission:${h}`);
     }
   });
 }
@@ -967,22 +1438,53 @@ export function revokeWay(env: Env, hosts: string[]): boolean {
       dropPending(s, `permission:${h}`);
       const r = s.archives[h];
       if (!r) continue;
-      const prior = r.prior;
-      delete r.way;
-      delete r.at;
-      delete r.by;
-      delete r.prior;
-      if (prior) {
-        for (const k of ["connector", "terms"] as const) {
-          if (prior[k] !== undefined) r[k] = prior[k];
-          else delete r[k];
-        }
-        for (const n of prior.seenPace ?? []) delete r.seenPace?.[n];
-        if (r.seenPace && !Object.keys(r.seenPace).length) delete r.seenPace;
-        if (prior.none && !Object.keys(r).length) delete s.archives[h];
-      }
+      delete r.shut;
+      delete r.left;
+      delete r.signed;
+      takeWay(s, h, r);
     }
   });
+}
+
+/** What is kept of some hosts, to be told apart from what is kept later. */
+export function keptOf(s: Pick<ArchivesStore, "archives" | "broken">, hosts: string[]): string {
+  return JSON.stringify([!!s.broken, hosts.map((h) => s.archives[h] ?? null)]);
+}
+
+/** What is kept of an archive changed between the decision and its writing: decided again by what it is now. */
+export class KeptChanged extends Error {}
+
+/**
+ * The person's way for an archive taken away in the Strom app ("as strom goes there by itself"): the way alone, and the
+ * connector, the terms and the pace that decision wrote. A refusal left as it was, the slow way shut, a level, the
+ * archive's refusal and a signature stay — --revoke in the terminal forgets more. Its question goes, but for `keep`.
+ */
+export function unsetWay(env: Env, hosts: string[], o: { keep?: PendingQuestion; seen?: string } = {}): boolean {
+  return updateArchives(env, (s) => {
+    if (o.seen !== undefined && keptOf(s, hosts) !== o.seen) throw new KeptChanged();
+    for (const h of hosts) {
+      if (o.keep?.key !== `permission:${h}`) dropPending(s, `permission:${h}`);
+      const r = s.archives[h];
+      if (r?.way) takeWay(s, h, r);
+    }
+  });
+}
+
+/** The way off a host's record, with what the first decision found there put back. */
+function takeWay(s: ArchivesStore, h: string, r: ArchiveRecord): void {
+  const prior = r.prior;
+  delete r.way;
+  delete r.at;
+  delete r.by;
+  delete r.prior;
+  if (!prior) return;
+  for (const k of ["connector", "terms"] as const) {
+    if (prior[k] !== undefined) r[k] = prior[k];
+    else delete r[k];
+  }
+  for (const n of prior.seenPace ?? []) delete r.seenPace?.[n];
+  if (r.seenPace && !Object.keys(r.seenPace).length) delete r.seenPace;
+  if (prior.none && !Object.keys(r).length) delete s.archives[h];
 }
 
 /**
@@ -1005,7 +1507,7 @@ export function forgetConnector(env: Env, name: string, hosts: string[], keep: (
       if (q && q.connector !== undefined && q.connector !== name) continue;
       if (r) {
         const others = (o?: Record<string, unknown>) => Object.keys(o ?? {}).some((k) => k !== name);
-        const theirs = r.way || r.refused || r.robots || r.prior || (r.floor && r.floorBy !== "strom") || others(r.seen) || others(r.seenPace) || (r.connector !== undefined && r.connector !== name);
+        const theirs = r.way || r.refused || r.robots || r.prior || r.signed || r.paused || r.lapsed || (r.floor && r.floorBy !== "strom") || others(r.seen) || others(r.seenPace) || (r.connector !== undefined && r.connector !== name);
         if (theirs) continue;
         // a level strom kept from before this connector, or from another one's reading: it stays (its question goes)
         const before = r.floor && (!since || !r.floorAt || r.floorAt < since || (r.floorConnector !== undefined && r.floorConnector !== name));

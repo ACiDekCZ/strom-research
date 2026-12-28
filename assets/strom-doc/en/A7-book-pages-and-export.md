@@ -75,6 +75,10 @@ In the export, next to privacy, the **Content** is chosen: what is saved into th
   ([S11.2](S11-protecting-living-people.md#S11.2)). The block **Protecting living people** starts with the default
   mode from Settings, the JSON backup with Full details ([S11.3](S11-protecting-living-people.md#S11.3),
   [S11.5](S11-protecting-living-people.md#S11.5)).
+- **An app newer than 3.41.0:** the file carries also the source images that are only in the research, when the research
+  is running; so do the book ([A7.4](#A7.4)), the family pages ([A7.5](#A7.5)), a person's saved page ([A7.6](#A7.6))
+  and the saved HTML ([A7.7](#A7.7)). How many are missing is told by the window
+  ([A3.8](A3-evidence-in-the-app.md#A3.8)).
 - **From app 3.36.0:** **List of people** in **What to export** also goes to **Send to a relative**, **App with data
   (HTML)**, **Poster**, **Family book**, **Linked pages** and **Person table (CSV)**, as **Current view only**: the
   output has the people of the list and protects the living the same way
@@ -306,6 +310,8 @@ of people, families, surnames and towns.
   ([S7.11](S7-reliability-and-verification.md#S7.11)).
 - **From app 3.37.0:** the page **Ancestors of a person** has the ancestor fan above the table ([A7.4.3](#A7.4.3)).
 
+- **An app newer than 3.41.0:** the choice **Also private pictures** is remembered for the tree.
+
 <!-- zdroj 3.36.0: app:3b9f2791 src/family-pages.ts (výzkumné dějiny ke každé stránce osoby, skupina history, ne vázané na research) · app:59891c98 src/ui/family-pages-ui.ts · strings.ts familyPages.groupsRow, familyPages.groups.history · dirigent:spec/166 N1, O7 -->
 <!-- zdroj: app:src/family-pages.ts · strings.ts familyPages.menuItem, familyPages.treePages, familyPages.treePagesAction, familyPages.indexTitle · spec 026 · CHANGELOG.cs.md 3.20.0, 3.21.0 · 3.33.0 vyprávění: app:28099151 src/family-pages.ts houseStoriesLiving, src/family-pages-html.ts setStoryHouses, coupleChapterHtml bez draftTag, src/house-page.ts storyLiving, src/ui/book-ui.ts syncPages book-house-stories, src/book-memory.ts PagesChoices.houseStoriesLiving · chráněná osoba bez stránky: src/family-pages.ts isProtectedPerson · 3.33.0 ochrana: app:355a550d src/ui/book-ui.ts, src/ui/family-pages-ui.ts windowPagesPrivacyPreset, setWindowPagesMode, strings.ts familyPages.privacyWarn, privacy.compactPrefix · 0ad8f5e9 windowPrintFooterCss · přepínač: app:51223455 -->
 
@@ -315,7 +321,9 @@ of people, families, surnames and towns.
 The timeline of a line (**Timeline of the line →** on a line's page) shows the history in the line's places with the
 symbol of its kind.
 
-- **History of a country or region** is vertical bands across the chart with the kind's symbol on top.
+- **History of a country or region** is vertical bands across the chart. Their symbols have a row of their own at the top,
+  **History**.
+- **Symbols close to each other** are joined into one round mark with their number; pointing at it lists the events.
 - **Local history** (**Local history**, **From research sources**) of a place that has its own row in the chart is a
   symbol on the place's row in the colour of its origin. A place without a row has a vertical band like the history of
   a country.
@@ -461,7 +469,10 @@ the places of the life on a map, a life axis with history, clippings from regist
   always from Settings). On: the file carries the marks and shows them by itself, not by the Settings of whoever opens
   it. Off: the states, origin, confirmations, verifications and imports of facts do not go into the file; the values
   and citations stay ([S7.11](S7-reliability-and-verification.md#S7.11)).
+- **An app newer than 3.41.0:** the option **Open in view mode** is on each time the dialog opens. Off: the file opens
+  ready for editing, without the bar **File read-only for now** ([A9.9.3](A9-using-the-app.md#A9.9.3)).
 
+<!-- zdroj: app:78bdac63 src/ui/encryption-ui.ts setupExportViewMode, strings.ts exportSwitch, exportHint -->
 <!-- zdroj 3.37.0: app:3ccfe6ca src/ui/encryption-ui.ts exportReliabilityOn, setupExportReliability, index.html export-content-reliability-row, src/privacy.ts applyReliability, obálka reliability {researchTree}, DataManager.fileReliability · dirigent:spec/167 §4 -->
 
 <!-- zdroj 3.36.0: app:c8d05006 obálka HTML names { surnameDisplay, titlesShown }, TreeMetadata.authorNames, src/person-name.ts setTreeNameDisplaySource · strings.ts settings.surnameDisplay, titles.settingLabel · dirigent:spec/166 C23 -->
@@ -628,12 +639,16 @@ The ZIP `Family tree – <name> – <year>.zip` holds the folder `Family tree �
 | `Family tree (app).html` | the Strom app with the cut in one file ([A7.7](#A7.7)); opens offline on the recipient in view mode with a welcome and the message. **Edit** turns on editing; changes stay only in that browser ([A9.9.3](A9-using-the-app.md#A9.9.3)) |
 | `Family pages/` | the pages of the cut ([A7.5](#A7.5)) |
 | `Family book.html` | the book of the cut to print ([A7.4](#A7.4)); PDF through the browser's print |
-| `Ancestor fan.svg`, `.png` | the recipient's direct ancestors in one picture, 3 to 10 generations; for a couple one fan for each. Every ancestor has a name, in the outer rings in small type read by zooming in ([A6.4.3](A6-views.md#A6.4.3)) |
+| `Ancestor fan.svg`, `.png` | the recipient's direct ancestors in one picture, 3 to 10 generations (an app newer than 3.41.0: all known generations, at least 3); for a couple one fan for each. Every ancestor has a name, in the outer rings in small type read by zooming in ([A6.4.3](A6-views.md#A6.4.3)) |
 | `For other programs/Family tree.ged` | the cut in the GEDCOM format |
 
 - Every part except the cover letter can be turned off; by default all are on, with photos. The guide shows an
   estimate of the compressed size, also without photos and without the app.
 - The book has the book settings ([A7.4](#A7.4), **Book settings…**), the fan its look (**Fan look…**).
+- **An app newer than 3.41.0:** the switch **Include source images from the research (N)** is on beforehand for a
+  package with photos. Images the app does not have are loaded while the package is made; when the research is not
+  running, the step tells how many will not be in the package, and the end tells how many could not be loaded
+  ([A3.8](A3-evidence-in-the-app.md#A3.8)).
 - The file names are in the language of the cover letter; the ZIP's name can be changed in step 6.
 - **Limits:** on a Mac the ZIP is unpacked correctly by the Finder; the `unzip` tool in the terminal cannot handle
   names with diacritics.
@@ -678,7 +693,7 @@ The ZIP `Family tree – <name> – <year>.zip` holds the folder `Family tree �
   - Lists without highlights and lists not chosen do not go into the gift; the chosen ones go as fixed lists, without
     the brief and the agent's proposals ([A11.12.2](A11-lists-of-people.md#A11.12.2)).
   - The choice is not remembered: each time the lists for recipients are chosen. Without a list with highlights the
-    section links to **Person lists ›**.
+    section links to **Lists ›**.
   - Step 6 sums up “N people in k lists: …” and “Left out: N people – protected living (…).” (a person in several
     lists once), with **Fix in the list ›**.
   - A protected living person is in no list of the gift. A list note or a note on a person that names a protected
@@ -705,13 +720,36 @@ The ZIP `Family tree – <name> – <year>.zip` holds the folder `Family tree �
   - the cut and the protection of the living hold regardless of the cards: a protected living person shows only what
     the protection from step 3 leaves ([A7.9.2](#A7.9.2)).
 
+- **An app newer than 3.41.0:** the choice **Also private pictures** and the pictures of sources from the research are
+  remembered for the recipient. A new recipient starts with the last choice in the same tree; the first gift of a tree
+  has it off.
+- **An app newer than 3.41.0:** the switch **Allow for additions from relatives** (only when the package contains the
+  app):
+  - on (default): a copy of the tree from the moment of the gift stays in the browser. What relatives add is compared
+    with it ([A8.5.2](A8-merging-trees.md#A8.5.2));
+  - off: no copy is kept and a reply can only be merged, without the comparison. Copies from earlier gifts stay; they
+    can be deleted in the window **Backup history** ([S6.5](S6-tree-from-another-program.md#S6.5));
+  - the choice is remembered for the recipient; a new recipient starts with the last choice in the same tree. A gift
+    in bulk has one choice for all.
+- **An app newer than 3.41.0:** the section **Highlights** offers, together with the lists of people, also lists of
+  houses and materials with highlights on ([A11.13](A11-lists-of-people.md#A11.13)); those **For recipients** are
+  preselected.
+  - at the list stands how much of it the gift will carry (“2 of 4 houses in the family tree”);
+  - it goes into the gift as a fixed list and only with the houses and files that really are in the gift. No file is
+    added because of a list; without photos in the package a list of materials has nothing to carry;
+  - a list with nothing in the gift is left out, and when it was chosen, step 6 says so (“List … left out – none of
+    its houses is in the gift.”);
+  - a note on a list, a house or a file that names a protected living person is left out, and step 6 says so.
+
+<!-- zdroj seznamy domů a materiálů: app:f4c77953, 49f1d534 src/gift-alerts.ts planGiftItemLists (z chráněných dat Dárku), orderedGiftPlans, giftAlertSummary (empty, itemNotesHidden), src/ui/gift-tree-ui.ts (bez fotek media {}) · strings.ts giftTree.alert.countItems, emptyList, itemNotesHidden · dirigent:spec/203 K2.1–K2.3, K4.1 -->
+<!-- zdroj: app:79039ce6 src/ui/gift-tree-ui.ts (gift-replies, keepBaseline), src/gift-memory.ts (replies, LAST_REPLIES_KEY) · strings.ts giftTree.pkg.replies, repliesHint -->
 <!-- zdroj rozestupy a předvolba: app:b7fdb71e src/ui/gift-tree-ui.ts giftCardSpacingRow, gift-prev (Zpět zavře vlastní obrazovku), src/gift-memory.ts loadGiftLastCustom (@lastCards), src/gift-tree.ts view.treeSpacing · strings.ts spacing.*, giftTree.pkg.customSpacingScope -->
 <!-- zdroj 3.40.0: app:dfa25986 src/ui/gift-tree-ui.ts (Výš/Níž v kroku 4, nově zaškrtnutý na konec, telefon pod detailem), src/gift-alerts.ts (pořadí výběru do balíčku a souhrnu), src/person-list-alerts.ts (prohlížení drží pořadí dat) · strings.ts giftTree.alert.moveUp, moveDown, orderNote · app:4832e491 src/gift-tree.ts GIFT_CARDS (compact, normal, detailed, register, tree, custom), src/ui/gift-tree-ui.ts giftCardsSub, giftCardsScreen, src/gift-memory.ts @cardLook (staré a vadné → Podrobná), giftCardView · test gift-package.test.ts (chráněný žijící s Vlastní… = Podrobná) · strings.ts giftTree.pkg.cardsH, cardsNote, asTree, custom, customEdit, customH, customNote, customDone, cardDensity.* · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ · dirigent:prace/_drobnosti/app.md ř. 551 -->
 <!-- zdroj 3.39.0: app:3b635a9e src/gift-alerts.ts (výběr: gift předvybrané, nepamatuje se; packageLists jen vybrané jako pevné, automatický ve stavu při vytvoření; bez chráněných; poznámka jmenující chráněnou jménem nebo P-číslem vynechána; souhrn osoba jednou), src/ui/gift-tree-ui.ts (oddíl Upozornění v kroku 4, souhrn v kroku 6, Opravit v seznamu) · src/person-lists-data.ts withoutAgentWork · strings.ts giftTree.alert.head, kindGift, kindWork, count, omitted, autoSaved, note, none, noneLink, review, leftOut, noteHidden, personNotesHidden, fix · ZADANI_DEV_seznam-upozornit.md §13, §16 · dirigent:spec/189 K1.6, K1.7 -->
 <!-- zdroj 3.37.0: app:001ec1a6 src/ui/gift-tree-ui.ts (krok 4 reliability), src/gift-memory.ts reliability, src/gift-package.ts · app:c87c1c87, b13eda85 src/gift-tree.ts giftSourcesTakenIds · strings.ts giftTree.pkg.reliability, reliabilityHint · dirigent:spec/167 §4 -->
 
 <!-- zdroj: app:src/gift-package.ts giftFileNames (složka, Začít zde, aplikace, stránky, kniha, vějíř na osobu u páru, Pro jiné programy/Rodokmen.ged), buildGiftPackage, estimateGiftSize · src/gift-tree.ts defaultGiftParts · src/filenames.ts unicodeFileName · strings.ts giftTree.files, giftTree.pkg.part, partsH, photosH, bookSettings, fanLook, zipH, zipNote, review.fileName · test/vysledek-1126-app-093.md (ZIP rozbalený ditto, macOS unzip) · dirigent:spec/093 K5.2, K5.3 · režim prohlížení: app:539a937f src/export.ts buildFocusAppBlob viewMode: true, src/ui/gift-tree-ui.ts review.appBrowse, dirigent:spec/153 K2.1 · 3.35.0: app:d51df223 src/ui/gift-tree-ui.ts gift-house-stories (treeHasHouses, pages nebo book; book.dlg.houseStoriesLiving, houseStoriesLivingHint), pagesSettings → showBookDialog(pages), src/gift-package.ts (settings.photos: bez webových obrázků domů a obcí a bez houseShots; bookHouseDefaults finishedHouses), src/gift-memory.ts houseStoriesLiving · strings.ts gift.pagesSettings · CHANGELOG.cs.md 3.35.0 · dirigent:spec/145 T8 -->
-<!-- zdroj 3.36.0: app:5d6819d1 (čekání na fotky, waiting, Zrušit, bez fotek nečeká) · app:c3ba656e src/family-pages.ts (fotky svazků v odhadu, ne s chráněným žijícím partnerem) · app:3b9f2791, 9d1067f8, 5e23f5d3 · strings.ts photos.waiting · dirigent:spec/166 B-N11, D-a, N1, O3, B-N5, C33 -->
+<!-- zdroj 3.36.0: app:5d6819d1 (čekání na fotky, waiting, Zrušit, bez fotek nečeká) · app:c3ba656e src/family-pages.ts (fotky svazků v odhadu, ne s chráněným žijícím partnerem) · app:3b9f2791, 9d1067f8, 5e23f5d3 · strings.ts photos.waiting · dirigent:spec/166 B-N11, D-a, N1, O3, B-N5, C33 · app:270291a6 -->
 
 <a id="A7.9.4"></a>
 ### A7.9.4 Cover letter (Start here)
@@ -751,7 +789,12 @@ rest.
     a click, the map, the timeline, the fan (and houses, when the cut has numbered houses), the recommended lists
     under ⭐ in the bar, and that nothing changes there by mistake; the introduction
     ([A9.9.4](A9-using-the-app.md#A9.9.4)) opens again from the **Actions** menu, on a phone from the **More** sheet.
+- **An app newer than 3.41.0:** the section also has the chosen lists of houses (at most 5 houses with their notes)
+  and of materials (only the count). With the app in the package each list has the link **Slideshow in the app ›**,
+  which opens the app straight in the slideshow of the list ([A6.9](A6-views.md#A6.9)); a list of materials only when
+  it has at least one picture.
 
+<!-- zdroj seznamy domů a materiálů: app:a870f20d src/gift-cover.ts coverLists (plays: aspoň jeden obrázek), recommendSectionHtml, #play= · strings.ts giftTree.cover.recommendPlayGo · dirigent:spec/203 K3.3 -->
 <!-- zdroj 3.40.0: app:dfa25986 src/gift-cover.ts (odkaz #tour=<seznam> jen s aplikací, pořadí dárce) · test gift-alerts-189.test.ts · app:06caefdd, 679f9aac src/gift-cover.ts inAppHtml (inApp1–inApp4, domy jen s domem s číslem, ⭐ jen se seznamem) · strings.ts giftTree.cover.recommendListGo, inAppH, inApp1, inApp2, inApp3, inApp4, browseStart.menuIntro -->
 <!-- zdroj 3.39.0: app:3b635a9e src/gift-cover.ts recommendSectionHtml (COVER_LIST_PEOPLE 5, cardYears, alertRelations, alertPages, recommendMore jen s aplikací, recommendGo), src/gift-package.ts alertPages · strings.ts giftTree.cover.recommendH, recommendMore, recommendGo · ZADANI_DEV_seznam-upozornit.md §15 · dirigent:spec/189 K1.7 -->
 <!-- zdroj 3.37.0: app:001ec1a6 src/gift-cover.ts (oddíl #znacky, outputLegendHtml) · strings.ts giftCover.marksLead · dirigent:spec/167 §4 -->
@@ -960,6 +1003,7 @@ Photos are the heaviest part of the file. The dialog tells the file's size befor
 - **A change file** carries only new and changed photos (“Only new and changed photos: 3 photos, smaller.”), with **No
   photos** none (“New and changed photos stay out of the file.”). A smaller copy of a photo that did not change in the
   tree is not a change.
+- **Source images** that are only in the research are not in the file ([A3.8](A3-evidence-in-the-app.md#A3.8)).
 - **Controls:** **Send to a relative** › **Photos**; at the relative **Send back** the same.
 - **Since:** app 3.38.0
 

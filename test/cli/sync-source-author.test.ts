@@ -33,17 +33,19 @@ const LONG = `Římskokatolický farní úřad ve Lhotě, ${"farář Josef Lhot�
 /** Lhotákovi: S0001 by the parish office of Lhota, in archive R0001; S0002 in book B0001 of archive R0002, no author; a birth cites each. */
 async function setUp(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["repo", "add", "Archiv Lhota"], PERSON); // R0001
-  await w.ok(["repo", "add", "Archiv Lhotka"], PERSON); // R0002
-  await w.ok(["recordset", "add", "Lhota 1, narození 1850–1880", "--repo", "R0002"], PERSON); // B0001
-  await w.ok(["source", "add", "Křest Václava Lhotáka 1871", "--kind", "baptism", "--repo", "R0001", "--author", "Farní úřad Lhota"], PERSON); // S0001
-  await w.ok(["source", "add", "Křest Ludmily Lhotákové 1874", "--kind", "baptism", "--recordset", "B0001"], PERSON); // S0002
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"], PERSON); // P0001
-  await w.ok(["event", "add", "P0001", "BIRT", "--date", "1871", "--place", "Lhota", "--cite", "S0001"], PERSON);
-  await w.ok(["person", "add", "Ludmila /Lhotáková/", "--sex", "F"], PERSON); // P0002
-  await w.ok(["event", "add", "P0002", "BIRT", "--date", "1874", "--place", "Lhota", "--cite", "S0002"], PERSON);
+  await w.ready("setUp", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["repo", "add", "Archiv Lhota"], PERSON); // R0001
+    await w.ok(["repo", "add", "Archiv Lhotka"], PERSON); // R0002
+    await w.ok(["recordset", "add", "Lhota 1, narození 1850–1880", "--repo", "R0002"], PERSON); // B0001
+    await w.ok(["source", "add", "Křest Václava Lhotáka 1871", "--kind", "baptism", "--repo", "R0001", "--author", "Farní úřad Lhota"], PERSON); // S0001
+    await w.ok(["source", "add", "Křest Ludmily Lhotákové 1874", "--kind", "baptism", "--recordset", "B0001"], PERSON); // S0002
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"], PERSON); // P0001
+    await w.ok(["event", "add", "P0001", "BIRT", "--date", "1871", "--place", "Lhota", "--cite", "S0001"], PERSON);
+    await w.ok(["person", "add", "Ludmila /Lhotáková/", "--sex", "F"], PERSON); // P0002
+    await w.ok(["event", "add", "P0002", "BIRT", "--date", "1874", "--place", "Lhota", "--cite", "S0002"], PERSON);
+  });
   return w;
 }
 

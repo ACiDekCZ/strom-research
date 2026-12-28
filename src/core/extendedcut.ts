@@ -10,11 +10,14 @@
  * gift-research-trace.ts: their names in the hypotheses' texts too.
  */
 import type { Tree } from "./tree.ts";
-import type { Hypothesis, Person } from "./model.ts";
+import type { Family, Hypothesis, Person } from "./model.ts";
 import { treeEdges, type Island } from "./edge.ts";
+import { namedPerson } from "./handfields.ts";
+import { foldWord, nameFormsCache, wordsAt, wordsOf } from "./nameforms.ts";
 import { displayName, primaryName } from "./people.ts";
 import { aboutPeople, linkPeople } from "./directions.ts";
 import { labels } from "../gedcom/labels.ts";
+import { addPartners, livingTextScrub, type Find, type HiddenPerson, type NamedPerson } from "../gedcom/livingtexts.ts";
 import type { LivingMode } from "../gedcom/privacy.ts";
 
 /** A family off the tree the extended cut takes: its people, the people of the cut it would be joined to, by which hypotheses. */
@@ -199,40 +202,6 @@ function oneLine(s: string | undefined): string {
 
 // ── the names of the protected in the research's texts (the Strom app's livingNames, gift-research-trace.ts) ──
 
-/** A word as names compare it: no diacritics, no case, the letters without a decomposition spelled plainly. */
-function foldWord(w: string): string {
-  return w
-    .normalize("NFD")
-    .replace(/\p{M}+/gu, "")
-    .toLocaleLowerCase()
-    .replace(/[øœæłđßþ]/g, (c) => ({ ø: "o", œ: "oe", æ: "ae", ł: "l", đ: "d", ß: "ss", þ: "th" })[c] ?? c);
-}
-
-/** The endings a name takes in a text after its stem (folded): Czech, Polish and German cases and possessives, the genitive "s". */
-const NAME_ENDINGS = [
-  "a", "e", "i", "o", "u", "y", "em", "ou", "ho", "eho", "emu", "mu", "iho", "imu", "ym", "ymi", "ych", "im", "imi", "ich", "ech", "ami", "ach",
-  "ovi", "ove", "ova", "ovu", "ovo", "ovou", "ovy", "ovych", "ovym", "ovymi", "ovic", "uv",
-  "in", "ina", "ino", "ine", "iny", "inu", "inou", "inych", "inym",
-  "iego", "iemu", "iej", "ego", "ej", "owi", "owa", "owej", "owie", "ow", "ie", "s", "es",
-];
-const SHORT_STEM_ENDINGS = NAME_ENDINGS.filter((e) => e.length >= 2 && e !== "es");
-
-/** The folded forms of a name word in a text: itself, its stem (final vowel, "-ová", a fleeting "e" off) with the endings. */
-function nameForms(word: string): Set<string> {
-  const n = foldWord(word);
-  const forms = new Set<string>([n]);
-  let stem = n;
-  if (n.length >= 6 && n.endsWith("ova")) stem = n.slice(0, -3);
-  else if (/[aeiouy]$/.test(n) && n.length >= 3) stem = n.slice(0, -1);
-  const stems = [stem];
-  if (/[^aeiouy]e[lkcrn]$/.test(n) && n.length >= 4) stems.push(n.slice(0, -2) + n.slice(-1));
-  for (const st of stems) {
-    const endings = st.length >= 3 ? NAME_ENDINGS : st.length === 2 ? SHORT_STEM_ENDINGS : [];
-    for (const e of endings) forms.add(st + e);
-  }
-  return forms;
-}
-
 /** A name word with its other gender (Lhoták → Lhotáková, Černý → Černá): carried by the file, it tells nothing more. */
 function genderForms(word: string): string[] {
   const n = foldWord(word);
@@ -240,10 +209,6 @@ function genderForms(word: string): string[] {
   const out = [n, stem + "ova"];
   if (/[yi]$/.test(n) && n.length >= 3) out.push(stem + "a");
   return out;
-}
-
-function wordsOf(...names: (string | undefined)[]): string[] {
-  return names.flatMap((n) => (n ?? "").split(/[\s,\-‐]+/u)).map((w) => w.trim()).filter((w) => [...w].length > 1);
 }
 
 /** The ways a text writes a person's whole name: given names and surname in either order, also the first given name alone. */
@@ -260,13 +225,6 @@ function wholeNameOrders(p: Person): string[][] {
   return out;
 }
 
-function capitalized(raw: string): boolean {
-  const c = raw.charAt(0);
-  return c !== c.toLocaleLowerCase() && c === c.toLocaleUpperCase();
-}
-
-const NAME_GAP = /^(?:\s+|\s*,\s*|[-‐])$/u;
-
 interface NameMatcher {
   who: string | null;
   words: Set<string>[];
@@ -277,34 +235,37 @@ interface NameMatcher {
  * A text with the names and numbers of the protected as the file writes them: a protected person of the file by
  * their protected name, a living person the file leaves out (the cut's, or the tree's outside it) as left out, a
  * word of their names alone as "…" unless someone the file names as they are carries it. The names of the others
- * (the dead of the whole tree too) stay. Only words starting with a capital count.
+ * (the dead of the whole tree too) stay. Several people under one surname, a whole name in small letters, a woman
+ * under her partner's surname, a given name in another language and a nickname are found by the rules of every text of
+ * a protected file (gedcom/livingtexts.ts).
  */
 function livingNames(tree: Tree, persons: Set<string>, guard: TraceProtection, fileName: (id: string) => string, omitted: string): (text: string) => string {
   const everyone = tree.list<Person>("person").filter((p) => !p.retracted);
+  const names = new Map(everyone.map((p) => [p.id, namedPerson(p)]));
+  addPartners(names, tree.list<Family>("family").filter((f) => !f.retracted).map((f) => f.partners));
   const hidden: { p: Person; to: string }[] = [];
   const kept: Person[] = [];
-  const refs = new Map<string, { who: string; to: string }>();
+  const people: { hidden: HiddenPerson[]; kept: NamedPerson[] } = { hidden: [], kept: [] };
   for (const p of everyone) {
     const there = persons.has(p.id) && !(guard.mode === "omit" && guard.protectedIds.has(p.id));
     if (there ? guard.protectedIds.has(p.id) : guard.living.has(p.id)) {
       const to = there ? fileName(p.id) : omitted;
       hidden.push({ p, to });
-      refs.set(p.id, { who: p.id, to: there ? to : "…" });
-    } else kept.push(p);
+      people.hidden.push({ ...names.get(p.id)!, to, number: there ? to : "…" });
+    } else {
+      kept.push(p);
+      people.kept.push(names.get(p.id)!);
+    }
   }
-  if (!hidden.length) return (s) => s;
-  const cache = new Map<string, Set<string>>();
-  const formsOf = (w: string) => {
-    let f = cache.get(w);
-    if (!f) cache.set(w, (f = nameForms(w)));
-    return f;
-  };
+  const scrub = livingTextScrub(people.hidden, people.kept);
+  if (!scrub) return (s) => s;
+  const formsOf = nameFormsCache();
   const allWords = (p: Person) => wordsOf(...p.names.flatMap((n) => [n.given, n.surname]));
   const matchers: NameMatcher[] = [];
-  const hiddenWords: { who: string; word: string }[] = [];
+  const hiddenWords: string[] = [];
   for (const { p, to } of hidden) {
     for (const order of wholeNameOrders(p)) if (order.length > 1) matchers.push({ who: p.id, words: order.map(formsOf), to });
-    for (const w of allWords(p)) hiddenWords.push({ who: p.id, word: w });
+    hiddenWords.push(...allWords(p));
   }
   const fileWords = new Set<string>();
   for (const p of kept) {
@@ -317,51 +278,13 @@ function livingNames(tree: Tree, persons: Set<string>, guard: TraceProtection, f
   const byFirst = new Map<string, NameMatcher[]>();
   for (const m of matchers) for (const f of m.words[0]!) byFirst.set(f, [...(byFirst.get(f) ?? []), m]);
   const fileKeys = new Set([...fileWords].map(foldWord));
-  const singleOf = new Map<string, string | null>();
-  for (const h of hiddenWords) {
-    if (carried.has(foldWord(h.word))) continue;
-    for (const f of formsOf(h.word)) {
-      if (fileKeys.has(f)) continue;
-      singleOf.set(f, singleOf.has(f) && singleOf.get(f) !== h.who ? null : h.who);
-    }
-  }
-  return (text) => {
-    const tokens = [...text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].map((m) => ({ start: m.index!, end: m.index! + m[0].length, raw: m[0], key: foldWord(m[0]), cap: capitalized(m[0]) }));
-    let out = "";
-    let pos = 0;
-    const put = (from: number, to: number, value: string) => {
-      out += text.slice(pos, from) + value;
-      pos = to;
-    };
-    for (let i = 0; i < tokens.length; i++) {
-      const t = tokens[i]!;
-      const ref = refs.get(t.raw);
-      if (ref) {
-        put(t.start, t.end, ref.to);
-        continue;
-      }
-      if (!t.cap) continue;
-      let hit: { m: NameMatcher; n: number } | undefined;
-      for (const m of byFirst.get(t.key) ?? []) {
-        const n = m.words.length;
-        if (i + n > tokens.length) continue;
-        let ok = true;
-        for (let k = 0; k < n && ok; k++) {
-          const tk = tokens[i + k]!;
-          ok = tk.cap && m.words[k]!.has(tk.key) && (k === 0 || NAME_GAP.test(text.slice(tokens[i + k - 1]!.end, tk.start)));
-        }
-        if (ok) {
-          hit = { m, n };
-          break;
-        }
-      }
-      if (hit) {
-        if (hit.m.to !== null) put(t.start, tokens[i + hit.n - 1]!.end, hit.m.to);
-        i += hit.n - 1;
-        continue;
-      }
-      if (singleOf.has(t.key)) put(t.start, t.end, "…");
-    }
-    return out + text.slice(pos);
+  const alone = new Set<string>();
+  for (const w of hiddenWords) if (!carried.has(foldWord(w))) for (const f of formsOf(w)) if (!fileKeys.has(f)) alone.add(f);
+  const find: Find = (tokens, i, text) => {
+    const m = byFirst.get(tokens[i]!.key)?.find((x) => wordsAt(x.words, tokens, i, text));
+    if (!m) return null;
+    const last = i + m.words.length - 1;
+    return { last, end: tokens[last]!.end, who: m.who, to: m.to };
   };
+  return scrub.strict(find, alone);
 }

@@ -43,12 +43,15 @@ const conflict = (w: World, id: string) => open(w).get<Conflict>(id)!;
 /** Lhotákovi taken in from another program's family tree (the import's values), and the file the Strom app was given. */
 async function imported(): Promise<{ w: World; ged: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  const file = path.join(w.dir, "lhotakovi.ged");
-  fs.writeFileSync(file, GED);
-  await w.ok(["intake", file], AGENT);
-  const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged], AGENT);
+  const { ged } = await w.ready("imported", async () => {
+    await w.withTree("Lhotákovi");
+    const file = path.join(w.dir, "lhotakovi.ged");
+    fs.writeFileSync(file, GED);
+    await w.ok(["intake", file], AGENT);
+    const ged = path.join(w.dir, "strom.ged");
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged], AGENT);
+    return { ged };
+  });
   return { w, ged };
 }
 

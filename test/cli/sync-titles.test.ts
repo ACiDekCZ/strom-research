@@ -21,15 +21,17 @@ const plan = async (w: World, file: string) => ((await w.ok(["sync", file, "--js
 /** A research of one titled person (a lead: no record gives the name); given() = the file the app is given now. */
 async function titled(): Promise<{ w: World; given: () => Promise<string> }> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Jan /Novák/", "--sex", "M", "--born", "1901", "--prefix", "Ing.", "--suffix", "ml."]); // P1
   let n = 0;
   const given = async () => {
     const out = path.join(w.dir, `given-${++n}.ged`);
     await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out]);
     return fs.readFileSync(out, "utf8");
   };
+  await w.ready("titled", async () => {
+    await w.withTree();
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Jan /Novák/", "--sex", "M", "--born", "1901", "--prefix", "Ing.", "--suffix", "ml."]); // P1
+  });
   return { w, given };
 }
 

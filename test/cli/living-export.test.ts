@@ -26,15 +26,17 @@ after(() => clock.stop());
 
 async function family(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["person", "add", "Čeněk /Lhoták/", "--sex", "M", "--born", "1890", "--died", "1960"]); // P0001
-  await w.ok(["person", "add", "Ľubomír /Lhoták/", "--sex", "M", "--born", "14 FEB 1950", "--born-place", "Lhota"]); // P0002
-  await w.ok(["person", "add", "Věra /Lhotová/", "--sex", "F", "--born", "1952"]); // P0003
-  await w.ok(["person", "add", "Hedvika /Lhotová/", "--sex", "F", "--born", "1978"]); // P0004
-  await w.ok(["person", "add", "Tereza /Lhotová/", "--sex", "F", "--born", "1950", "--died", "2001"]); // P0005
-  await w.ok(["family", "add", "--partner", "P0001", "--child", "P0002"]);
-  await w.ok(["family", "add", "--partner", "P0002", "--partner", "P0003", "--child", "P0004"]);
-  await w.ok(["event", "add", "F0002", "MARR", "--date", "12 JUL 1975", "--place", "Lhota"]);
+  await w.ready("family", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["person", "add", "Čeněk /Lhoták/", "--sex", "M", "--born", "1890", "--died", "1960"]); // P0001
+    await w.ok(["person", "add", "Ľubomír /Lhoták/", "--sex", "M", "--born", "14 FEB 1950", "--born-place", "Lhota"]); // P0002
+    await w.ok(["person", "add", "Věra /Lhotová/", "--sex", "F", "--born", "1952"]); // P0003
+    await w.ok(["person", "add", "Hedvika /Lhotová/", "--sex", "F", "--born", "1978"]); // P0004
+    await w.ok(["person", "add", "Tereza /Lhotová/", "--sex", "F", "--born", "1950", "--died", "2001"]); // P0005
+    await w.ok(["family", "add", "--partner", "P0001", "--child", "P0002"]);
+    await w.ok(["family", "add", "--partner", "P0002", "--partner", "P0003", "--child", "P0004"]);
+    await w.ok(["event", "add", "F0002", "MARR", "--date", "12 JUL 1975", "--place", "Lhota"]);
+  });
   return w;
 }
 
@@ -272,20 +274,22 @@ test("the mode hidden named as the Strom app names it, in every language (151 K1
  * and their dead child; his living second wife, no child. */
 async function omitFamily(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["person", "add", "Čeněk /Lhoták/", "--sex", "M", "--born", "1890", "--died", "1960"]); // P0001
-  await w.ok(["person", "add", "Anna /Lhotová/", "--sex", "F", "--born", "1895", "--died", "1970"]); // P0002
-  await w.ok(["person", "add", "Ľubomír /Lhoták/", "--sex", "M", "--born", "1950"]); // P0003
-  await w.ok(["person", "add", "Kašpar /Lhoták/", "--sex", "M", "--born", "1920", "--died", "1990"]); // P0004
-  await w.ok(["person", "add", "Věra /Lhotová/", "--sex", "F", "--born", "1935"]); // P0005
-  await w.ok(["person", "add", "Hugo /Lhoták/", "--sex", "M", "--born", "1960", "--died", "1975"]); // P0006
-  await w.ok(["person", "add", "Lucie /Lhotová/", "--sex", "F", "--born", "1940"]); // P0007
-  await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002", "--child", "P0004", "--child", "P0003"]);
-  await w.ok(["family", "add", "--partner", "P0004", "--partner", "P0005", "--child", "P0006"]);
-  await w.ok(["family", "add", "--partner", "P0004", "--partner", "P0007"]);
-  await w.ok(["event", "add", "F0001", "MARR", "--date", "1915", "--place", "Lhota"]);
-  await w.ok(["event", "add", "F0002", "MARR", "--date", "1958"]);
-  await w.ok(["event", "add", "F0003", "MARR", "--date", "1985"]);
+  await w.ready("omitFamily", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["person", "add", "Čeněk /Lhoták/", "--sex", "M", "--born", "1890", "--died", "1960"]); // P0001
+    await w.ok(["person", "add", "Anna /Lhotová/", "--sex", "F", "--born", "1895", "--died", "1970"]); // P0002
+    await w.ok(["person", "add", "Ľubomír /Lhoták/", "--sex", "M", "--born", "1950"]); // P0003
+    await w.ok(["person", "add", "Kašpar /Lhoták/", "--sex", "M", "--born", "1920", "--died", "1990"]); // P0004
+    await w.ok(["person", "add", "Věra /Lhotová/", "--sex", "F", "--born", "1935"]); // P0005
+    await w.ok(["person", "add", "Hugo /Lhoták/", "--sex", "M", "--born", "1960", "--died", "1975"]); // P0006
+    await w.ok(["person", "add", "Lucie /Lhotová/", "--sex", "F", "--born", "1940"]); // P0007
+    await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002", "--child", "P0004", "--child", "P0003"]);
+    await w.ok(["family", "add", "--partner", "P0004", "--partner", "P0005", "--child", "P0006"]);
+    await w.ok(["family", "add", "--partner", "P0004", "--partner", "P0007"]);
+    await w.ok(["event", "add", "F0001", "MARR", "--date", "1915", "--place", "Lhota"]);
+    await w.ok(["event", "add", "F0002", "MARR", "--date", "1958"]);
+    await w.ok(["event", "add", "F0003", "MARR", "--date", "1985"]);
+  });
   return w;
 }
 
@@ -421,6 +425,57 @@ test("strom export gedcom --person --living omit: the living judged on the whole
     assert.match(text, /Anna/u);
     assert.doesNotMatch(text, /Ľudmila|Eva|1990/u);
     assert.match(text, /^1 _STROM_PRIVACY omit\n2 _LIVING 1$/mu);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("strom export gedcom --living: the texts of the dead name the living as the file does; the full file to the byte as it was (B078)", opts, async () => {
+  const w = await family();
+  try {
+    // Hedvika (P0004) and Ľubomír (P0002) living, Tereza (P0005) and Čeněk (P0001) dead; a dead namesake of Věra (P0003)
+    await w.ok(["person", "add", "Věra /Lhotová/", "--sex", "F", "--born", "1850", "--died", "1911"]); // P0006
+    const pad = "Rolník ve Lhotě, dům u rybníka. ".repeat(7).trim();
+    await w.ok(["note", "add", "P0001", `${pad} Vyprávěla Hedvika Lhotová, dopis Hedvice Lhotové, H. Lhotová (P0004); kmotra Věra Lhotová; Hedvika to ví.`]);
+    await w.ok(["source", "add", "Paměti, které sepsala Hedvika Lhotová", "--kind", "family-memory", "--form", "authored", "--transcript", "Já, Hedvika Lhotová, píši. H. Lhotová", "--translation", "Ich, Hedvika Lhotová", "--lang", "cs"]);
+    await w.ok(["event", "add", "P0001", "OCCU", "--value", "mlynář", "--cite", "S0001", "--quote", "děd Hedviky Lhotové", "--with", "witness:Lubomír Lhoták", "--note", "řekl Ľubomír Lhoták"]);
+    await w.ok(["story", "set", "P0001", "--title", "Děd Hedviky Lhotové", "--text", "Čeněk Lhoták byl mlynář.\n\nHedvika Lhotová má jeho hodinky.", "--fact", "E0001"]);
+    await w.ok(["export", "gedcom"]);
+    const own = (f: string) => fs.readFileSync(path.join(w.cwd, "output", f), "utf8");
+    const joined = (text: string) => text.replace(/\n\d+ CONC /gu, "").replace(/\n\d+ CONT ?/gu, "\n");
+    const before = { std: own("tree.ged"), strom: own("tree-strom.ged") };
+    assert.match(joined(before.std), /Vyprávěla Hedvika Lhotová, dopis Hedvice Lhotové, H\. Lhotová \(P0004\); kmotra Věra Lhotová/u);
+
+    for (const mode of ["initials", "surname", "hidden", "omit"]) {
+      await w.ok(["export", "gedcom", "--living", mode]);
+      for (const f of [`tree-${mode}.ged`, `tree-strom-${mode}.ged`]) {
+        const text = joined(own(f));
+        assert.doesNotMatch(text, /Hedvi[kc]\p{L}* Lhotov|Ľubomír Lhoták|Lubomír Lhoták|H\. Lhotová \(|\(P0004\)/u, f);
+        // the dead namesake and a given name alone stay
+        assert.match(text, /kmotra Věra Lhotová; Hedvika to ví\./u, f);
+        for (const l of own(f).split("\n")) assert.ok(Buffer.byteLength(l) <= 255, `${f}: ${l}`);
+      }
+    }
+    const initials = joined(own("tree-initials.ged"));
+    assert.match(initials, /Vyprávěla H\. L\., dopis H\. L\., H\. L\.; kmotra/u);
+    assert.match(initials, /1 TITL Paměti, které sepsala \[H\. L\.\]\n/u);
+    assert.match(initials, /1 TEXT Já, \[H\. L\.\], píši\. H\. Lhotová\n/u);
+    assert.match(initials, /Překlad:\nIch, \[H\. L\.\]\n/u);
+    assert.match(initials, /4 TEXT (?:[^\n]* — )?děd \[H\. L\.\]\n/u);
+    assert.match(joined(own("tree-strom-initials.ged")), /2 TITL Děd H\. L\.\n/u);
+    assert.match(joined(own("tree-omit.ged")), /Vyprávěla žijící osoba \(vynechána\), dopis žijící osoba \(vynechána\)/u);
+
+    // the full files as they were, the protected exports beside them
+    assert.equal(own("tree.ged"), before.std);
+    assert.equal(own("tree-strom.ged"), before.strom);
+
+    // a person's file: the living outside the cut are none in its texts either
+    const cut = path.join(w.dir, "cut.ged");
+    await w.ok(["export", "gedcom", "--person", "P0006", "--for", "standard", "--out", cut]);
+    assert.doesNotMatch(fs.readFileSync(cut, "utf8"), /Hedvi/u);
+    await w.ok(["note", "add", "P0006", "Fotku má Hedvika Lhotová (P0004)."]);
+    await w.ok(["export", "gedcom", "--person", "P0006", "--for", "standard", "--out", cut]);
+    assert.match(fs.readFileSync(cut, "utf8"), /1 NOTE Fotku má žijící osoba \(vynechána\)\.\n/u);
   } finally {
     w.cleanup();
   }

@@ -26,7 +26,7 @@ import { loadUserConfig, Settings, type RouteChoice } from "./config.ts";
 import { readJsonIfExists, writeJson } from "./json.ts";
 import { readAsset } from "./assets.ts";
 import { foldText } from "./text.ts";
-import { CookieJar, hostAllowed, hostState, NetError, paceOf, paceText, politeRequest, REFUSED_FOREVER, releaseForeground, type NetVerdict, type Pace, type RefusedKind, type ServicePace, type WaitWhy } from "./net.ts";
+import { CookieJar, hostAllowed, hostState, NetError, paceOf, paceText, politeRequest, REFUSED_FOREVER, releaseForeground, type CutWhy, type NetVerdict, type Pace, type RefusedKind, type ServicePace, type WaitWhy } from "./net.ts";
 import { loginOf, redactor } from "./logins.ts";
 import type { Media, RecordSet, Region, Repository, Source, Task } from "./model.ts";
 import { HYPOTHESIS_LINKS_ORIGIN } from "./hypolinks.ts";
@@ -34,8 +34,10 @@ import type { Tree } from "./tree.ts";
 import { decodeImage, encodeImage, imageSize, imageSizeOfFile } from "../image/index.ts";
 import { blank, paste, toRgb, type RawImage } from "../image/image.ts";
 import { botCheck, VIEWERS, type PageAnswer, type PageRequest, type Viewer } from "./browser.ts";
-import { allows, archiveLevel, browserPermitted, termsOpen } from "./terms.ts";
-import { bookBrowserArchive, treeBrowserArchives } from "./browserhelp.ts";
+import { allows, archiveLevel, browserPermitted, knownTerms, termsOpen, shutOf, wayOf } from "./terms.ts";
+import { archiveEntries } from "./signed.ts";
+import { browserNext, browserNextHosts } from "./browsernext.ts";
+import { bookBrowserArchive, signedImages, treeBrowserArchives } from "./browserhelp.ts";
 
 /** The newest version of the contract. */
 export const INTERFACE = 1;
@@ -309,6 +311,8 @@ export function routesOf(c: Connector): Route[] {
 export function routeOf(env: Env, c: Connector): { via: Route; chosen?: RouteChoice } {
   const chosen = loadUserConfig(env).connectorRoutes?.[c.name];
   const routes = routesOf(c);
+  // strom's own way straight there met its robots.txt or its check (never where the person decided "slowly"): the browser
+  if (routes.includes("browser") && shutOf(env, c)) return { via: "browser", ...(chosen?.via === "browser" ? { chosen } : {}) };
   if (chosen && routes.includes(chosen.via)) return { via: chosen.via, chosen };
   if (routes[0] === "browser" && routes.includes("direct") && !browserPermitted(env, c)) return { via: "direct" };
   return { via: routes[0]! };
@@ -319,7 +323,9 @@ export function routeOf(env: Env, c: Connector): { via: Route; chosen?: RouteCho
  * allow no automation, nor of one that restricts it without the person's permission "through the browser".
  */
 export function browserConnectors(env: Env, shared: string | undefined): Connector[] {
-  return listConnectors(shared).filter((c) => !byHandOnly(c) && routeOf(env, c).via === "browser" && browserPermitted(env, c));
+  // (strom's own way straight there shut — its robots.txt, its check: the browser saves the images from the archive's
+  // pages though the connector itself knows no way through it)
+  return listConnectors(shared).filter((c) => !byHandOnly(c) && (routeOf(env, c).via === "browser" || !!shutOf(env, c)) && browserPermitted(env, c));
 }
 
 /** A site as written anywhere: lower case, without "*." or "www.". */
@@ -342,15 +348,20 @@ export function treeBrowserConnectors(tree: Tree, shared: string | undefined): C
 
 /** The sites of the archives a tree's records name (repositories, record sets, sources with an address). */
 function treeSites(tree: Tree): string[] {
+  return [...new Set(treeHosts(tree).map(siteOf))];
+}
+
+/** The hosts those records name. */
+function treeHosts(tree: Tree): string[] {
   const hosts = new Set<string>();
   for (const r of [...tree.list<Repository>("repository"), ...tree.list<RecordSet>("recordset"), ...tree.list<Source>("source")])
     if (r.url && !r.retracted)
       try {
-        hosts.add(siteOf(new URL(r.url).hostname));
+        hosts.add(new URL(r.url).hostname.toLowerCase());
       } catch {
         // not an address
       }
-  return [...hosts];
+  return [...hosts].filter(Boolean);
 }
 
 /**
@@ -367,7 +378,13 @@ export function agentBrowser(tree: Tree, shared: string | undefined): { on: bool
   // an archive of the tree only a person's browser goes to, which the person allowed "through the browser"
   const archives = treeBrowserArchives(tree, shared).filter((a) => a.permitted);
   for (const a of archives) hosts.add(a.host);
+  // one by hand whose images the person let the browser save (core/signed.ts): every host of it, its viewer's too
+  const signed = signedHosts(tree, shared);
+  for (const h of signed) hosts.add(h);
   const net = shared ? path.join(shared, "net") : undefined;
+  // an archive a session without the browser met, its task handed over to one with it (core/browsernext.ts)
+  const next = browserNextHosts(tree.root).filter((h) => throughBrowser(tree, shared, h));
+  for (const h of next) hosts.add(h);
   if (always) {
     // never the sites whose terms allow no automation, nor those that restrict it without the person's "through the browser",
     // nor one that refused strom's client (core/terms.ts reads the limiter's state)
@@ -385,7 +402,40 @@ export function agentBrowser(tree: Tree, shared: string | undefined): { on: bool
       return false;
     }
   };
-  return { on: always || via.length > 0 || archives.length > 0, hosts: [...hosts].filter((h) => !paused(h)), always };
+  return { on: always || via.length > 0 || archives.length > 0 || signed.length > 0 || next.length > 0, hosts: [...hosts].filter((h) => !paused(h)), always };
+}
+
+/** The hosts of the tree's archives whose images the person's consent opens to the agent's browser now — each archive whole. */
+function signedHosts(tree: Tree, shared: string | undefined): string[] {
+  const out = new Set<string>();
+  const net = shared ? path.join(shared, "net") : undefined;
+  let known: ReturnType<typeof knownTerms> | undefined;
+  for (const host of treeHosts(tree)) {
+    if (out.has(host)) continue;
+    try {
+      const a = archiveLevel(tree.env, { url: `https://${host}/`, tree, readOnly: true, ...(net ? { net } : {}) });
+      if (!signedImages(a)) continue;
+      out.add(a.host);
+      for (const k of archiveEntries((known ??= knownTerms(tree.env)), a.host)) out.add(k.host);
+    } catch {
+      // what strom keeps of it cannot be read: closed
+    }
+  }
+  return [...out];
+}
+
+/** Is the browser the way of an archive's images now (the person's word, else strom's default way)? */
+function throughBrowser(tree: Tree, shared: string | undefined, host: string): boolean {
+  if (!host) return false;
+  try {
+    const connector = listConnectors(shared, tree.env).find((c) => c.manifest.hosts.map(bareHost).includes(host));
+    // a connector the person set to the browser, at an archive of no restriction
+    if (connector && browserConnectors(tree.env, shared).some((c) => c.name === connector.name)) return true;
+    const a = archiveLevel(tree.env, { url: `https://${host}/`, tree, readOnly: true, ...(connector ? { connector } : {}), ...(shared ? { net: path.join(shared, "net") } : {}) });
+    return signedImages(a) || (!a.refused && !a.handOnly && wayOf(a) === "browser");
+  } catch {
+    return false;
+  }
 }
 
 /** The site of an address, or nothing when it is none. */
@@ -408,10 +458,13 @@ const FETCHES_NOTHING: readonly Task["level"][] = ["narrate", "request"];
  * through the browser; a task that names no record set, or one whose site is not known, as the tree (it may search
  * an archive through the browser). Readers and the scan reader never get them (their own tools).
  */
-export function sessionBrowser(tree: Tree, shared: string | undefined, task: Pick<Task, "level" | "origin" | "where">): { on: boolean; why: string } {
+export function sessionBrowser(tree: Tree, shared: string | undefined, task: Pick<Task, "level" | "origin" | "where"> & { id?: string }): { on: boolean; why: string } {
   const web = agentBrowser(tree, shared);
   if (!web.on) return { on: false, why: "no archive of this research goes through the browser" };
   if (web.always) return { on: true, why: "agent.browser always" };
+  // handed over by a session that had no browser ("": the agent needed one, the archive not said)
+  const met = task.id ? Object.keys(browserNext(tree.root, task.id)?.hosts ?? {}).find((h) => !h || throughBrowser(tree, shared, h)) : undefined;
+  if (met !== undefined) return { on: true, why: `handed over by a session without the browser${met ? ` (${met})` : ""}` };
   if (FETCHES_NOTHING.includes(task.level) || task.origin === HYPOTHESIS_LINKS_ORIGIN) return { on: false, why: `a ${task.origin === HYPOTHESIS_LINKS_ORIGIN ? "hypothesis-links" : task.level} task fetches nothing` };
   if (typeof task.origin === "string" && task.origin.startsWith("reconsider:")) return { on: false, why: "a review of tasks fetches nothing" };
   const books = task.where.map((w) => tree.get<RecordSet>(w)).filter((b): b is RecordSet => b?.type === "recordset");
@@ -426,7 +479,8 @@ export function sessionBrowser(tree: Tree, shared: string | undefined, task: Pic
     const sites = [urlSite(b.url), urlSite(b.repository ? tree.get<Repository>(b.repository)?.url : undefined)].filter((x): x is string => !!x);
     const fetched = fetchedBy.get(b.id) ?? new Set<string>();
     if (via.some((c) => fetched.has(c.name) || c.manifest.hosts.some((h) => sites.includes(siteOf(h))))) return { on: true, why: `${b.id} is served through the browser` };
-    if (bookBrowserArchive(tree, b.url, shared)?.permitted) return { on: true, why: `${b.id} is of an archive only a person's browser goes to, allowed "through the browser"` };
+    const open = bookBrowserArchive(tree, b.url, shared);
+    if (open?.permitted) return { on: true, why: open.imagesOnly ? `the person let the browser save the images the task needs of ${b.id}` : `${b.id} is of an archive only a person's browser goes to, allowed "through the browser"` };
     if (!sites.length && !fetched.size) unknown = true;
   }
   return unknown ? { on: true, why: "a record set whose archive is not known: it may be one served through the browser" } : { on: false, why: "its record sets are served without the browser" };
@@ -855,12 +909,16 @@ export interface RunReport {
   later?: number;
   /** later: the host left alone after it went silent or asked to slow down (no refusal) — not a limit used up. */
   laterDown?: string;
+  /** It ended at an answer that did not come whole, asked twice (net.ts NetError.cut): the archive answers, slowly. */
+  cut?: CutWhy;
   /**
    * It ended at a refusal: the host refused (401/403 — `now`), was left alone after one, or its robots.txt keeps
    * automated tools off the path (`robots`) — why, and what the agent is told to do (the limiter's hint).
    */
   /** origin: the scheme, host and port of the address refused (a check of the site by the person goes there). */
   refused?: { host: string; origin?: string; kind?: RefusedKind; status?: number; until?: number; robots?: { line: string; path: string; all: boolean }; hint?: string; now: boolean };
+  /** It ended at the site's check whether a person is there (stopAtCheck): the host, the path asked, and whose check it is. */
+  check?: { host: string; name: string; path: string };
 }
 
 export interface RunOptions {
@@ -869,6 +927,8 @@ export interface RunOptions {
   workDir: string;
   /** <shared>/net — the limiter's state. */
   netDir: string;
+  /** The hosts whose check whether a person is there ends the run (strom's default way: the browser is next), not only said. */
+  stopAtCheck?: (host: string) => boolean;
   /** At most this many requests (a test run). */
   maxRequests?: number;
   onLog?: (line: string) => void;
@@ -894,11 +954,15 @@ export interface RunOptions {
   paceFor?: (host: string) => { pace: ServicePace; human: Pace } | undefined;
   /** The person's permission for a host's archive (images slowly): paths its robots.txt keeps tools off go at this pace. */
   robotsPermitFor?: (host: string) => Pace | undefined;
+  /** A host strom goes to by its default way (nobody decided for it): kept back where its robots.txt names AI tools. */
+  refuseNamedAiFor?: (host: string) => boolean;
   /** What strom read and decided of a host (its robots.txt, a refusal): kept beside the person's settings (core/terms.ts). */
   onVerdict?: (v: NetVerdict) => void;
   /** strom fetch --background: its requests wait while a fetch in the foreground asks the same host (onYield told). */
   background?: boolean;
   onYield?: (waiting: boolean) => void;
+  /** A piece of an answer came (net.ts NetOptions.onBody). */
+  onBody?: () => void;
 }
 
 /** A minimal environment: the connector gets no secrets of the shell that runs strom. */
@@ -946,7 +1010,54 @@ const LOCAL = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const TEXT_MAX = 5 * 1024 * 1024;
 const METHODS = new Set(["GET", "POST", "HEAD"]);
 
+/** What the runs of one fetch share: what came, the images by their content, the hosts asked. */
+interface Shared {
+  report: RunReport;
+  seen: Map<string, number | undefined>;
+  asked: Set<string>;
+}
+
+/** So many images of one fetch are set aside at most because their answer did not come whole; two in a row end it. */
+const CUT_ASIDE = 3;
+
+/**
+ * A run of a connector. An image whose answer did not come whole twice (the archive stopped sending, or sends too
+ * slowly) does not take the others with it: a connector ends with its first request that failed, so it is run again for
+ * the images after it — at the archive's pace as any request, never more than CUT_ASIDE times, and never after two such
+ * in a row (the archive has trouble now: the rest later).
+ */
 export async function runConnector(c: Connector, request: ConnectorRequest, opts: RunOptions): Promise<RunReport> {
+  const shared: Shared = { report: { books: [], images: [], located: [], requests: 0, sent: 0, logs: [] }, seen: new Map(), asked: new Set() };
+  const { report } = shared;
+  if (request.cmd !== "fetch" || opts.maxRequests !== undefined) return runOnce(c, request, opts, shared);
+  const aside: number[] = [];
+  let why: string | undefined;
+  let left = request.images;
+  for (;;) {
+    const before = report.images.length;
+    await runOnce(c, { ...request, images: left }, opts, shared);
+    if (!report.cut || opts.signal?.aborted) break;
+    why = report.stopped;
+    // the one it was at: the first of those asked for that did not come
+    const got = new Set(report.images.map((i) => i.n));
+    const missing = left.filter((n) => !got.has(n));
+    if (!missing.length) break;
+    const again = aside.length > 0 && report.images.length === before;
+    aside.push(missing[0]!);
+    left = missing.slice(1);
+    if (again || !left.length || aside.length >= CUT_ASIDE) break;
+    const line = `image ${missing[0]} did not come whole (${why}) — going on with the others`;
+    report.logs.push(line);
+    opts.onLog?.(line);
+    delete report.stopped;
+    delete report.cut;
+  }
+  // the others came: the run still ended with an image left, and says why
+  if (aside.length && !report.stopped && why) report.stopped = why;
+  return report;
+}
+
+async function runOnce(c: Connector, request: ConnectorRequest, opts: RunOptions, shared: Shared): Promise<RunReport> {
   if (!c.manifest.can.includes(request.cmd)) throw new UsageError(`connector ${c.name} cannot ${request.cmd}`, { hint: `it can: ${c.manifest.can.join(", ")}` });
   // never a program strom cannot fence in without the person's yes to it as it is now, whoever calls this
   if (lockedCode(c) && missingConsents(opts.env, c).code) throw new UsageError(`connector ${c.name} needs the user's consent to its code as it is now`, { hint: `the user, in their terminal: strom allow connector ${c.name}` });
@@ -954,10 +1065,10 @@ export async function runConnector(c: Connector, request: ConnectorRequest, opts
   // real paths: the permission model compares the paths the program uses with these
   const dir = fs.realpathSync(c.dir);
   const workDir = fs.realpathSync(opts.workDir);
-  const report: RunReport = { books: [], images: [], located: [], requests: 0, sent: 0, logs: [] };
+  // seen: the images of this run by their content; asked: the hosts this run has asked — a refusal of its first request
+  // may be one of the client
+  const { report, seen, asked } = shared;
   const cookies = new CookieJar(); // the cookies of this run, and of no other
-  const seen = new Map<string, number | undefined>(); // the images of this run by their content
-  const asked = new Set<string>(); // the hosts this run has asked: a refusal of its first request may be one of the client
   // the user's login, put into requests by strom and taken out of every answer
   const login = c.manifest.login ? loginOf(opts.env, c) : undefined;
   const clean = redactor(login);
@@ -1140,6 +1251,7 @@ export async function runConnector(c: Connector, request: ConnectorRequest, opts
           pace: paced?.pace ?? c.manifest.policy.pace ?? {},
           ...(paced ? { human: paced.human } : {}),
           ...(permit ? { robotsPermit: permit } : {}),
+          ...(opts.refuseNamedAiFor?.(reqHost) ? { refuseNamedAi: true } : {}),
           robots: true,
           termsOpen: (h) => termsOpen(opts.env, h),
           run: asked,
@@ -1148,6 +1260,7 @@ export async function runConnector(c: Connector, request: ConnectorRequest, opts
           lane: opts.background ? "background" : "foreground",
           ...(opts.onYield ? { onYield: opts.onYield } : {}),
           ...(opts.signal ? { stop: opts.signal } : {}),
+          ...(opts.onBody ? { onBody: opts.onBody } : {}),
           method: method as "GET" | "POST" | "HEAD",
           headers,
           ...(body !== undefined ? { body } : {}),
@@ -1166,6 +1279,10 @@ export async function runConnector(c: Connector, request: ConnectorRequest, opts
           },
         });
         const check = botCheck(res.body, res.headers);
+        if (check && opts.stopAtCheck?.(reqHost)) {
+          report.check = { host: reqHost, name: check, path: new URL(h.url).pathname };
+          return refuse("refused", `${reqHost} answered with ${check}'s check whether a person is there, not the page — strom asks it nothing more this way`);
+        }
         if (check)
           log(`${new URL(h.url).hostname} answered with ${check}'s check whether a person is there, not the page — it gives its pages to a real browser only: "browser": {"pages": true} (the contract, section 5)`);
         const answer = { id, status: res.status, type: res.contentType, headers: Object.fromEntries(Object.entries(res.headers).map(([k, v]) => [k, clean(v)])), url: clean(res.url) };
@@ -1197,6 +1314,8 @@ export async function runConnector(c: Connector, request: ConnectorRequest, opts
             ...(err.hint ? { hint: err.hint } : {}),
             now: err.failure === "refused",
           };
+        // an answer that did not come whole: the archive answers — the images after this one are still worth asking for
+        if (err.cut && err.cut !== "stopped") report.cut = err.cut;
         // every refusal ends the run: nothing more goes to an archive that said no, or went silent
         refuse(err.failure, clean(err.message));
       }

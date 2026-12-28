@@ -34,8 +34,8 @@ z rejstříku stromů; data stromu se kvůli nim nečtou.
   - strom se sloučeními má odkaz **Historie sloučení (N)** ([A8.11](A8-merging-trees.md#A8.11));
   - tlačítka **Otevřít** (ne u otevřeného stromu), **Změnit strukturu…** ([A14.2](#A14.2)), **Export…** a ⋯
     **Další akce**.
-- **Rozpracovaná sloučení** stojí pod stromem, do kterého zapíšou: „Rozpracované sloučení: {zdroj} → {cíl}“, „N k
-  rozhodnutí“ (stejné číslo jako krok 2 průvodce), kolik dvojic je prohlédnutých, „uloženo …“, a odkazy
+- **Rozpracovaná sloučení** stojí pod stromem, do kterého zapíšou: „Rozpracované sloučení: {zdroj} → {cíl}“, „zbývá
+  rozhodnout N dvojic“, zvlášť počet skupin bez vazby na strom, nebo „vše je rozhodnuto“, „uloženo …“, a odkazy
   **Pokračovat**, **Přejmenovat**, **Zahodit**. Sloučení, jehož cílový strom byl smazán, je v oddílu **Rozpracovaná
   sloučení bez stromu** s poznámkou „cílový strom byl smazán“.
 - **⋯ Další akce** u stromu, po skupinách oddělených čarou:
@@ -83,8 +83,8 @@ který strom se změní.“
 | | **Kopie celého stromu** | vznikne kopie bez napojení na výzkum ([A14.3](#A14.3)) |
 | **Rozdělit** | **Na rodiny…** | podle rodů, větví nebo pohledu osoby vzniknou nové stromy ([A14.4](#A14.4)) |
 | | **Oddělit nespojené části…** | z částí, které nic nespojuje, vzniknou nové stromy ([A14.4](#A14.4)) |
-| **Spojit** | **Výběr nebo celý strom do jiného stromu…** | přes průvodce sloučením; změní se cílový strom, jde vrátit ([A14.5](#A14.5)) |
-| | **Z jiného stromu do tohoto stromu…** | jiný strom aplikace přes průvodce sloučením; změní se tento strom, jde vrátit ([A14.5](#A14.5)) |
+| **Spojit** | **Přidat osoby z tohoto stromu do jiného…** | přes průvodce sloučením; změní se cílový strom, jde vrátit ([A14.5](#A14.5)) |
+| | **Přidat osoby z jiného stromu sem…** | jiný strom aplikace přes průvodce sloučením; změní se tento strom, jde vrátit ([A14.5](#A14.5)) |
 | | **Přidat ze souboru do tohoto stromu…** | GEDCOM nebo soubor Strom (JSON) přes průvodce sloučením; změní se tento strom, jde vrátit ([A14.5](#A14.5)) |
 
 Nový strom, kopie i rozdělení původní strom nemění.
@@ -94,11 +94,11 @@ Nový strom, kopie i rozdělení původní strom nemění.
     **Otevřít strom {název}** (otevře strom a okno znovu);
   - **Oddělit nespojené části…** u stromu, který je celý spojený: „Strom je celý spojený.“ U velkého stromu se to
     počítá na pozadí a volba zůstane aktivní, dokud to není jisté;
-  - **Výběr nebo celý strom do jiného stromu…**, když jiný strom není: „Není jiný strom.“ Cíl, do kterého teď
+  - **Přidat osoby z tohoto stromu do jiného…**, když jiný strom není: „Není jiný strom.“ Cíl, do kterého teď
     zapisovat nejde, volbu nezašedí: proč, řekne průvodce sloučením ([A8.5](A8-merging-trees.md#A8.5));
   - **Přidat ze souboru…** u stromu sledovaného živě: „Strom se sleduje živě, zapisovat do něj teď nejde.“
     s odkazem **Ukončit sledování**;
-  - **Z jiného stromu do tohoto stromu…**, první důvod, který platí: „Není jiný strom.“ → „Po otevření stromu.“ →
+  - **Přidat osoby z jiného stromu sem…**, první důvod, který platí: „Není jiný strom.“ → „Po otevření stromu.“ →
     „Strom se sleduje živě, zapisovat do něj teď nejde.“ s odkazem **Ukončit sledování**.
 - Všechny volby jsou vidět bez posouvání na obrazovce notebooku 1366 × 657 i 1024 × 768, i se šedými volbami
   a důvody pod nimi. Kde je pod okrajem okna ještě něco, spodek okna se rozplyne.
@@ -187,18 +187,19 @@ stromů.
 <a id="A14.5"></a>
 ## A14.5 Spojit
 
-Spojení vede vždy přes průvodce sloučením ([A8.5](A8-merging-trees.md#A8.5)): kam, kdo je kdo, co se změní.
+Spojení vede vždy přes průvodce sloučením ([A8.5](A8-merging-trees.md#A8.5)): kam, které osoby jsou tytéž, co
+se změní.
 Zapíše se až po potvrzení v průvodci a jde vrátit ([A8.12](A8-merging-trees.md#A8.12)).
 
-- **Výběr nebo celý strom do jiného stromu…** otevře **Spojit do jiného stromu**, krok „co spojit“:
+- **Přidat osoby z tohoto stromu do jiného…** otevře **Spojit do jiného stromu**, krok „co spojit“:
   - **Celý strom {název}:** do cílového stromu se přidá, co v něm chybí;
   - **Výběr…:** krok **Koho vzít** jako u nového stromu ([A14.3](#A14.3)); jen u otevřeného stromu. Pod výběrem
     stojí, kolik partnerů průvodce vezme navíc: „S nimi přejdou i 2 partneři, druzí rodiče vybraných dětí – celkem
     9 osob.“ Import se v průvodci jmenuje „{strom} — {co}“.
 
   **Pokračovat k průvodci** otevře průvodce, kde se vybere cílový strom. Tento strom se nemění.
-- **Z jiného stromu do tohoto stromu…** otevře **Přidat z jiného stromu**, krok „z kterého stromu“: „Který strom
-  přidat do tohoto stromu. Vybírá se celý; zúžit ho jde v prvním kroku průvodce.“ Nabízí všechny ostatní stromy
+- **Přidat osoby z jiného stromu sem…** otevře **Přidat osoby z jiného stromu sem**, krok „z kterého stromu“:
+  „Který strom přidat do stromu {název}.“ Vybírá se celý strom. Nabízí všechny ostatní stromy
   aplikace podle abecedy, i skryté a kopie, každý s „N osob · řádek původu · Skrytý“ ([A14.1](#A14.1)). **Pokračovat
   k průvodci** otevře průvodce sloučením s vybraným celým stromem jako importem a tímto stromem jako cílem
   ([A8.5](A8-merging-trees.md#A8.5)). Vybraný strom se nemění; tento strom se změní až po potvrzení v průvodci
@@ -210,9 +211,11 @@ Zapíše se až po potvrzení v průvodci a jde vrátit ([A8.12](A8-merging-tree
 - **Hranice:** když teď žádný strom sloučení vzít nemůže, okno Změnit strukturu zůstane a průvodce řekne proč.
   Přidat ze souboru a z jiného stromu jde jen do otevřeného stromu, který není sledovaný živě. Co se po sloučení pošle do výzkumu,
   řeší [A8.13](A8-merging-trees.md#A8.13).
-- **Ovládání:** **Změnit strukturu…** › **Výběr nebo celý strom do jiného stromu…**, **Z jiného stromu do tohoto
-  stromu…**, **Přidat ze souboru do tohoto stromu…**; soubor nebo řádek stromu puštěný na řádek Správy stromů
+- **Ovládání:** **Změnit strukturu…** › **Přidat osoby z tohoto stromu do jiného…**, **Přidat osoby z jiného stromu
+  sem…**, **Přidat ze souboru do tohoto stromu…**; soubor nebo řádek stromu puštěný na řádek Správy stromů
   ([A8.5.1](A8-merging-trees.md#A8.5.1))
-- **Platí od:** aplikace 3.32.0
+- **Platí od:** aplikace 3.32.0; do verze 3.41.0 se volby jmenovaly **Výběr nebo celý strom do jiného stromu…**
+  a **Z jiného stromu do tohoto stromu…**
 
+<!-- zdroj (novější než 3.41.0): app:5d3a6e2d strings.ts structure.optInto, optFrom, fromTitle, fromIntro, fromNote -->
 <!-- zdroj: app:f0c5a3fb src/ui/structure-ui.ts structureJoinWhatStep, structureJoin (whole → showMergeTreesDialog, selection → structureWhoStep mode join → mergeSubsetInto „{strom} — {co}“), structureFileStep (startGedcomImportPlain, startJsonImportIntoTree) · 29d02a8c joinPartners · strings.ts structure.joinTitle, joinWhatIntro, joinWhole, joinWholeDesc, joinSelection, joinSelectionDesc, joinNote, continueGuide, joinPartners, fileTitle, fileGed*, fileJson*, fileNote · app:5e85dfc1 src/ui/structure-ui.ts (from: ostatní stromy podle abecedy, persons · treeOriginText · hiddenBadge; celý strom jako import, otevřený strom cíl) · fef250eb (dlouhý název na telefonu) · strings.ts structure.optFrom, optFromDesc, fromTitle, fromStep, fromIntro, fromNote · dirigent:spec/139 K3.2 -->

@@ -14,21 +14,23 @@ const fixtures = path.join(import.meta.dirname, "..", "fixtures", "images");
 
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["lang", "en"]);
-  await w.ok(["person", "add", "Josef /Novák/", "--sex", "M"]); // P1
-  await w.ok(["person", "add", "Anna /Dvořáková/", "--sex", "F"]); // P2
-  await w.ok(["recordset", "add", "Kamenice 12, N 1880-1890", "--kinds", "baptism", "--places", "Kamenice nad Lipou", "--years", "1880-1890"]); // B1
-  const scans = path.join(w.dir, "kamenice12");
-  fs.mkdirSync(scans);
-  for (const f of ["s0001.jpg", "s0002.jpg"]) fs.copyFileSync(path.join(fixtures, f), path.join(scans, f));
-  await w.ok(["media", "add", scans, "--recordset", "B1"]); // M1, M2
-  // his baptism: the image is here, nothing of the entry transcribed, one reading
-  await w.ok(["source", "add", "Křest Josefa Nováka 1885", "--kind", "baptism", "--recordset", "B1", "--media", "B1:1", "--information", "primary"]); // S1
-  await w.ok(["event", "add", "P1", "CHR", "--date", "3 MAR 1885", "--place", "Kamenice nad Lipou", "--cite", "S1"]); // E1, probable
-  // another child's baptism names him as godfather — not in his data
-  await w.ok(["source", "add", "Křest Anny Dvořákové 1888", "--kind", "baptism", "--recordset", "B1", "--media", "B1:2", "--transcript", "Anna, dcera Jana Dvořáka.\nKmotr: Josef Novák, sedlák z čp. 5 v Kamenici."]); // S2
-  await w.ok(["event", "add", "P2", "CHR", "--date", "1888", "--cite", "S2"]);
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["lang", "en"]);
+    await w.ok(["person", "add", "Josef /Novák/", "--sex", "M"]); // P1
+    await w.ok(["person", "add", "Anna /Dvořáková/", "--sex", "F"]); // P2
+    await w.ok(["recordset", "add", "Kamenice 12, N 1880-1890", "--kinds", "baptism", "--places", "Kamenice nad Lipou", "--years", "1880-1890"]); // B1
+    const scans = path.join(w.dir, "kamenice12");
+    fs.mkdirSync(scans);
+    for (const f of ["s0001.jpg", "s0002.jpg"]) fs.copyFileSync(path.join(fixtures, f), path.join(scans, f));
+    await w.ok(["media", "add", scans, "--recordset", "B1"]); // M1, M2
+    // his baptism: the image is here, nothing of the entry transcribed, one reading
+    await w.ok(["source", "add", "Křest Josefa Nováka 1885", "--kind", "baptism", "--recordset", "B1", "--media", "B1:1", "--information", "primary"]); // S1
+    await w.ok(["event", "add", "P1", "CHR", "--date", "3 MAR 1885", "--place", "Kamenice nad Lipou", "--cite", "S1"]); // E1, probable
+    // another child's baptism names him as godfather — not in his data
+    await w.ok(["source", "add", "Křest Anny Dvořákové 1888", "--kind", "baptism", "--recordset", "B1", "--media", "B1:2", "--transcript", "Anna, dcera Jana Dvořáka.\nKmotr: Josef Novák, sedlák z čp. 5 v Kamenici."]); // S2
+    await w.ok(["event", "add", "P2", "CHR", "--date", "1888", "--cite", "S2"]);
+  });
   return w;
 }
 

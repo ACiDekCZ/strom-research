@@ -142,8 +142,8 @@ register({
     }
     const page = paginate(found.hits, ctx.limit, ctx.page);
     return {
-      text: lines(...starts, head + ":", ...grepLines(page.items), moreLine(page, again) || undefined, tooBig, cut),
-      data: { total: found.hits.length, capped: found.capped, searched: found.searched, files: found.counts.size, hits: page.items, ...(found.tooBig.length ? { tooBig: found.tooBig } : {}) },
+      text: lines(...starts, head + ":", ...grepLines(page.items, found.from), moreLine(page, again) || undefined, tooBig, cut),
+      data: { total: found.hits.length, capped: found.capped, searched: found.searched, files: found.counts.size, hits: page.items, ...(found.from.size ? { theirs: [...found.from].map(([file, from]) => ({ file, from: from.replace(/^from /u, "") })) } : {}), ...(found.tooBig.length ? { tooBig: found.tooBig } : {}) },
     };
   },
 });

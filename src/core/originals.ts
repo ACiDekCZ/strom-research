@@ -24,7 +24,10 @@ import { isArchive } from "./mode.ts";
 import type { Env } from "./paths.ts";
 import type { Tree } from "./tree.ts";
 import { recordsBySha } from "./shaindex.ts";
-import { notToSort } from "./batches.ts";
+import { notToSort, whatFor } from "./batches.ts";
+import { framesToAsk, REGIONS_TASK_FILES } from "./regions.ts";
+import { withRegions } from "./sortwhat.ts";
+import { Settings } from "./config.ts";
 
 /** How large one original may be (a TIFF of a page at 600 dpi is 50–150 MB). */
 export function originalMax(env: Env): number {
@@ -411,7 +414,12 @@ function citingPeople(tree: Tree, source: string): string[] {
     .map((p) => p.id);
 }
 
-/** An intake task for an input from the app: the one of the same people made a while ago takes it, else a new one. */
+/** Whether an intake task of these files frames the people and houses on their photos too: regions.auto on, and one is missing them. */
+export function framesInTask(tree: Tree, files: readonly Input[]): boolean {
+  return withRegions(whatFor(tree, undefined)) && framesToAsk(tree, new Settings(tree.env, {}).shared()?.value, files).length > 0;
+}
+
+/** An intake task for an input from the app: the one of the same people made a while ago takes it, else a new one (a photo's with its frames, regions.auto on). */
 export function gatherTask(tree: Tree, input: Input, persons: string[]): string {
   const lang = tree.lang;
   const same = (t: Task) => {
@@ -419,9 +427,10 @@ export function gatherTask(tree: Tree, input: Input, persons: string[]): string 
     return theirs.length === persons.length && persons.every((p) => theirs.includes(p));
   };
   const held = isArchive(tree);
+  const regions = framesInTask(tree, [input]);
   const recent = tree
     .list<Task>("task")
-    .filter((t) => t.origin === APP_MEDIA_ORIGIN && (t.state === "open" || (held && t.state === "parked")) && Date.now() - Date.parse(t.created) < GATHER_MS && t.where.length < GATHER_MAX && same(t))
+    .filter((t) => t.origin === APP_MEDIA_ORIGIN && (t.state === "open" || (held && t.state === "parked")) && Date.now() - Date.parse(t.created) < GATHER_MS && t.where.length < (regions || t.regions ? REGIONS_TASK_FILES : GATHER_MAX) && same(t))
     .pop();
   // sent to a list: named by it, never by its people one by one (up to 50 of them)
   const who = input.list
@@ -433,7 +442,7 @@ export function gatherTask(tree: Tree, input: Input, persons: string[]): string 
       tree,
       recent.id,
       "task",
-      (t) => ({ ...t, where, subject: [...where, ...persons], what: phrase(lang, "app.media.what", { count: where.length, who, first: where[0]!, last: where.at(-1)! }) }),
+      (t) => ({ ...t, where, subject: [...where, ...persons], ...(regions && !t.regions ? { regions: true as const, doneWhen: `${t.doneWhen}; ${phrase(lang, "task.regions.done")}` } : {}), what: phrase(lang, "app.media.what", { count: where.length, who, first: where[0]!, last: where.at(-1)! }) }),
       { op: "task.edit", summary: `${recent.id} + ${input.id} (the Strom app)` },
     );
     return recent.id;
@@ -447,10 +456,11 @@ export function gatherTask(tree: Tree, input: Input, persons: string[]): string 
       what: phrase(lang, "app.media.what", { count: 1, who, first: input.id, last: input.id }),
       where: [input.id],
       why: phrase(lang, "app.media.why"),
-      doneWhen: phrase(lang, "intake.done"),
+      doneWhen: [phrase(lang, "intake.done"), regions ? phrase(lang, "task.regions.done") : ""].filter(Boolean).join("; "),
       subject: [input.id, ...persons],
       state: "open",
       origin: APP_MEDIA_ORIGIN,
+      ...(regions ? { regions: true } : {}),
     } as never,
     (id) => `+${id} task "the material the user sent from the Strom app"`,
   );

@@ -9,6 +9,7 @@
 
 import path from "node:path";
 import type { ChildLink, Family, Hypothesis, HypothesisPrevious, HypothesisVariant, HypothesisWrote, Person, Source, Task, VariantLink } from "./model.ts";
+import { HYPOTHESIS_BAPTISM_ORIGIN } from "./model.ts";
 import { UsageError } from "./errors.ts";
 import { create, normId, update } from "./records.ts";
 import { birthEvent, closesCircle, familiesAsChild, familiesAsPartner, isBirthFamily } from "./people.ts";
@@ -20,6 +21,7 @@ import { readJson } from "./json.ts";
 import { writableUnasked } from "./integrity.ts";
 import { now, TREE_FILE, typeOfId, VERSION, type Tree } from "./tree.ts";
 import { addChild, addFamily } from "./actions.ts";
+import { isSmall } from "./smalltree.ts";
 
 /**
  * A variant whose link the tree records already: it gets none (nothing uncertain to show — strom hypothesis show marks
@@ -500,7 +502,7 @@ const shortText = (t: string, n: number) => ([...t].length > n ? `${[...t].slice
  * changed outside strom (next time); never in a dry run. A failure on the way leaves nothing written.
  */
 export function settleHypothesisLinks(tree: Tree): SettledLinks | undefined {
-  if (tree.dryRun) return undefined;
+  if (tree.dryRun || isSmall(tree)) return undefined;
   if (tree.config.settled?.includes(HYPOTHESIS_LINKS_SETTLED)) return undefined;
   if (!olderHypotheses(tree).some((h) => h.variants.some((v) => toLink(tree, h, v)))) return undefined;
   if (!quiet(tree)) return undefined;
@@ -600,7 +602,7 @@ function behind(tree: Tree): Task[] {
  * strom, a dry run. The raised task IDs, else undefined.
  */
 export function raiseHypothesisLinkTasks(tree: Tree): string[] | undefined {
-  if (tree.dryRun) return undefined;
+  if (tree.dryRun || isSmall(tree)) return undefined;
   if (tree.config.settled?.includes(HYPOTHESIS_LINKS_FIRST)) return undefined;
   if (!behind(tree).length) return undefined;
   if (!quiet(tree)) return undefined;
@@ -874,7 +876,10 @@ export function workOnLink(tree: Tree, w: HypothesisWrote): boolean {
   if (f.retracted) return false;
   if (f.updated > w.at) return true;
   // a child moved here: the family it came from gone or merged meanwhile — it has nowhere to go back to
-  if (w.moved && !usableFamily(tree.get<Family>(w.moved.from))) return true;
+  // (one the move itself retracted, nobody left in it, comes back with the child)
+  const from = w.moved ? tree.get<Family>(w.moved.from) : undefined;
+  const byMove = !!w.moved?.retracted && !!from?.retracted && !from.mergedInto;
+  if (w.moved && !byMove && !usableFamily(from)) return true;
   if (w.made && (f.events.some((e) => !e.retracted) || f.notes.length)) return true;
   const people = linkPeople(tree, w);
   for (const id of people) if (tree.get<Person>(id)?.mergedInto) return true;
@@ -955,8 +960,12 @@ export function undoDecision(tree: Tree, h: Hypothesis, reason: string): Decisio
             tree,
             back.from,
             "family",
-            (x) => (x.children.some((c) => c.person === child) ? x : { ...x, children: [...x.children.slice(0, back.index), back.child, ...x.children.slice(back.index)] }),
-            { op: "family.edit", summary: `${back.from} +child ${child} back from ${f.id}`, reason, targets: [child] },
+            ({ retracted: was, ...x }) => ({
+              ...x,
+              ...(was && !back.retracted ? { retracted: was } : {}),
+              children: x.children.some((c) => c.person === child) ? x.children : [...x.children.slice(0, back.index), back.child, ...x.children.slice(back.index)],
+            }),
+            { op: "family.edit", summary: `${back.from} +child ${child} back from ${f.id}${back.retracted ? ", the family back" : ""}`, reason, targets: [child] },
           );
       }
       out.undone.push(w);
@@ -1030,7 +1039,7 @@ export function agentMoves(tree: Tree, h: Hypothesis): AgentMove[] {
     const to = tree.get<Family>(w.family);
     const from = tree.get<Family>(m.from);
     const child = w.link.person;
-    if (!usableFamily(to) || !to.children.some((c) => c.person === child) || !from || from.children.some((c) => c.person === child)) return [];
+    if (!usableFamily(to) || !to.children.some((c) => c.person === child) || !from || (!from.retracted && from.children.some((c) => c.person === child))) return [];
     return [{ person: child, from: m.from, to: w.family, fromParents: [...from.partners], toParents: [...to.partners], at: w.at }];
   });
 }
@@ -1111,16 +1120,17 @@ export function moveByDecision(tree: Tree, h: Hypothesis, ask: { person: string;
     const old = others[0]!;
     const index = old.children.findIndex((c) => c.person === ask.person);
     const child: ChildLink = old.children[index]!;
-    update<Family>(tree, old.id, "family", (f) => ({ ...f, children: f.children.filter((c) => c.person !== ask.person) }), { op: "family.edit", summary: `${old.id} child ${ask.person} moved to ${to.id} by ${h.id}`, reason, targets: [ask.person] });
+    // the last of siblings of no known parents: nobody left in the family — retracted, its record keeping the child (as moveChild of core/sync.ts)
+    const nobody = old.children.length === 1 && !old.partners.length;
+    update<Family>(tree, old.id, "family", (f) => (nobody ? { ...f, retracted: { at: now(), reason: `its child moved to ${to.id}: ${reason}` } } : { ...f, children: f.children.filter((c) => c.person !== ask.person) }), { op: "family.edit", summary: `${old.id} child ${ask.person} moved to ${to.id} by ${h.id}${nobody ? ", the family left with nobody retracted" : ""}`, reason, targets: [ask.person] });
     const source = citedInSupport(tree, v)[0];
     const had = !!source && (to.citations ?? []).some((c) => c.source === source && !c.locator);
     addChild(tree, to.id, ask.person, "birth", source ? { source } : undefined);
-    return { link: l, family: to.id, moved: { from: old.id, child, index, ...(byAgent ? { byAgent: true as const } : {}) }, ...(source && !had ? { cited: [source] } : {}), at: now() };
+    return { link: l, family: to.id, moved: { from: old.id, child, index, ...(nobody ? { retracted: true as const } : {}), ...(byAgent ? { byAgent: true as const } : {}) }, ...(source && !had ? { cited: [source] } : {}), at: now() };
   });
 }
 
-/** Where the tasks to record a baptism a decision rests on come from (spec 194 K5.3): one open per child and source. */
-export const HYPOTHESIS_BAPTISM_ORIGIN = "hypothesis:baptism";
+export { HYPOTHESIS_BAPTISM_ORIGIN };
 const BAPTISM_EVENTS = ["BIRT", "CHR", "BAPM"];
 const OPEN_TASK = ["open", "doing", "waiting", "parked"];
 

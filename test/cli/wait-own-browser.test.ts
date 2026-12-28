@@ -61,14 +61,16 @@ function tabOpened(w: World, url: string, at = Date.now()): void {
 
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  assert.ok(grantWay(w.env, ["www.mza.cz"], "browser", { by: "terminal" }));
-  extension(w);
-  await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
-  await w.ok(["recordset", "add", "Lhota N 1784–1820", "--url", BOOK]); // B1
-  for (const what of ["Křest Jana Lhotáka", "Úmrtí Jana Lhotáka", "Pozemková kniha", "Opis zápisu", "Sňatek Jana"])
-    await w.ok(["task", "add", what, "--level", "link", "--where", "B0001", "--why", "rodiče", "--done-when", "zápis nalezen", "--anyway"]); // T1–T5
-  await w.ok(["session", "start", "T1"], { env: AGENT });
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    assert.ok(grantWay(w.env, ["www.mza.cz"], "browser", { by: "terminal" }));
+    extension(w);
+    await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
+    await w.ok(["recordset", "add", "Lhota N 1784–1820", "--url", BOOK]); // B1
+    for (const what of ["Křest Jana Lhotáka", "Úmrtí Jana Lhotáka", "Pozemková kniha", "Opis zápisu", "Sňatek Jana"])
+      await w.ok(["task", "add", what, "--level", "link", "--where", "B0001", "--why", "rodiče", "--done-when", "zápis nalezen", "--anyway"]); // T1–T5
+    await w.ok(["session", "start", "T1"], { env: AGENT });
+  });
   return w;
 }
 

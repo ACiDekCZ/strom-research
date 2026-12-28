@@ -8,6 +8,7 @@ import type { Tree } from "./tree.ts";
 import { provesIt } from "./evidence.ts";
 import { familiesAsPartner, primaryName } from "./people.ts";
 import { nameEid, parseNameEid } from "./namestatus.ts";
+import { idOrder } from "./idorder.ts";
 
 /** A task the sweep made: a fact with its original cited, not yet looked at (after the lines' work, now and then forward). */
 export const VERIFY_AUTO = "verify:auto";
@@ -166,7 +167,7 @@ export function taskFacts(tree: Tree, t: Pick<Task, "where" | "subject">): { eve
 
 /** The sources whose original the fact cites with primary information (core/evidence.ts provesIt), sorted. */
 export function originalCites(tree: Tree, e: Pick<Event, "citations">): string[] {
-  return [...new Set(e.citations.filter((c) => provesIt(tree, c)).map((c) => c.source))].sort();
+  return [...new Set(e.citations.filter((c) => provesIt(tree, c)).map((c) => c.source))].sort(idOrder);
 }
 
 /** The kinds of facts whose record names the person as at their birth: the name of their identity is read with them. */

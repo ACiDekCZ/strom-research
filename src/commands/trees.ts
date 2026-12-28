@@ -26,6 +26,7 @@ import { installation } from "../core/self.ts";
 import { appDirsInUse, oldVersions, removeOldVersions } from "../core/update.ts";
 import { EXIT } from "../core/errors.ts";
 import { atWork, sameFolder } from "../core/relocate.ts";
+import { repointKept } from "../core/secondreader.ts";
 import { MODES, isArchive, modeOf, switchMode, type Mode } from "../core/mode.ts";
 import { actsAsArchive, kindOf, stateOf } from "../core/state.ts";
 import { offLineJson, offLineView } from "../core/offline.ts";
@@ -262,6 +263,7 @@ register({
     cfg.seenTrees = (cfg.seenTrees ?? []).filter((s) => !roots.has(path.resolve(s.root)));
     if (cfg.extraTrees) cfg.extraTrees = cfg.extraTrees.filter((r) => !roots.has(path.resolve(r)));
     if (cfg.currentTree && roots.has(path.resolve(cfg.currentTree))) delete cfg.currentTree;
+    repointKept(cfg, (r) => (roots.has(path.resolve(r)) ? undefined : r));
     ctx.settings.save();
     const lang = ctx.uiLang();
     return { text: lines(...gone.map((g) => ui(lang, "ui.trees.forgot", { name: g.name }))), data: { forgotten: gone.map(({ name, root }) => ({ name, root })) } };
@@ -351,7 +353,7 @@ register({
   path: ["status"],
   summary: "State of the current tree: researches, data, checks, recent changes",
   group: "start",
-  tree: true,
+  tree: true, quotes: true,
   run(ctx) {
     const tree = ctx.tree();
     // in the order of work (core/order.ts), the first first
@@ -493,7 +495,7 @@ register({
       g.bytes += i.bytes;
       groups.set(k, g);
     }
-    const data = { strom: plan.size.strom, research: plan.size.research, frees: plan.frees, quarantine: plan.quarantine, items: plan.items };
+    const data = { strom: plan.size.strom, research: plan.size.research, frees: plan.frees, quarantine: plan.quarantine, items: plan.items.map(({ mtime: _, ...i }) => i) };
     const shown = lines(
       ui(lang, "ui.tidy.title", { name: tree.config.name, research: mb(plan.size.research, lang), strom: mb(plan.size.strom, lang) }),
       ...[...groups.values()].map((g) => ui(lang, "ui.tidy.row", { what: g.what, n: g.n, size: mb(g.bytes, lang), does: g.does })),
@@ -633,6 +635,7 @@ export function forgetTree(ctx: Context, root: string, why: string): { followed:
   if (cfg.extraTrees) cfg.extraTrees = cfg.extraTrees.filter((r) => path.resolve(r) !== path.resolve(root));
   // taken away on purpose: never said to be missing (moved?)
   if (cfg.seenTrees) cfg.seenTrees = cfg.seenTrees.filter((s) => path.resolve(s.root) !== path.resolve(root));
+  repointKept(cfg, (r) => (path.resolve(r) === path.resolve(root) ? undefined : r));
   let next: string | undefined;
   if (cfg.currentTree && path.resolve(cfg.currentTree) === path.resolve(root)) {
     const left = ctx.knownTrees().filter((k) => path.resolve(k.root) !== path.resolve(root));

@@ -7,6 +7,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import zlib from "node:zlib";
 import { EXIT, StromError } from "./errors.ts";
 import type { Env } from "./paths.ts";
 import { configDir, isolated, userHome } from "./paths.ts";
@@ -16,6 +17,8 @@ import { noteSpawn, timed } from "./timing.ts";
 import { waitingOnGit } from "./gitwait.ts";
 import { gitRefusedWhere, gitRefusedWords, gitUnwritable, refusedCode, writeRefusal } from "./writable.ts";
 import { gitAtWork } from "./gitprocs.ts";
+import { sleepSync } from "./lock.ts";
+import { ofFolder } from "./remembered.ts";
 
 export interface GitResult {
   status: number;
@@ -325,7 +328,7 @@ function gitTimedOut(args: string[], error: Error | undefined, cwd?: string, lim
   const cmd = gitCommand(args) ?? args[0];
   if (limit?.reads && cwd) return gitSlowError(cmd ?? "", cwd, limit.ms);
   return new StromError(`git ${cmd} did not finish within ${GIT_INPUT_TIMEOUT_MS / 60_000} minutes and was stopped`, {
-    hint: "strom doctor checks git; run the command again",
+    hint: "run the command again; when it stops again, the user has git checked: strom doctor",
   });
 }
 
@@ -341,7 +344,7 @@ export function gitSlowError(cmd: string, cwd: string, ms: number): StromError {
   return new StromError(
     `git ${cmd} did not finish within ${time} and was stopped: the research's folder is slow to read — most likely it lies in iCloud (Documents on a Mac) or another cloud, its files kept only online and downloaded one by one, or on a network drive`,
     {
-      hint: "strom doctor   (says where the research lies and what to do: the folder kept downloaded, or the research moved to a disk of this computer with strom setup); nothing was changed — run the command again once the files are downloaded",
+      hint: "nothing was changed — run the command again once the files are downloaded; for the user: the folder kept downloaded, or the research moved to a disk of this computer with strom setup (strom doctor says where it lies)",
       code: "git.slow",
       params: { command: cmd, minutes: String(Math.max(1, Math.round(ms / 60_000))) },
       details: { folder: cwd },
@@ -476,7 +479,7 @@ export function ownGitDir(env: Env): string {
   return path.join(env.LOCALAPPDATA ?? path.join(userHome(env), "AppData", "Local"), "Programs", "Strom", "git");
 }
 
-const programs = new Map<string, string | undefined>();
+const programs = ofFolder(new Map<string, string | undefined>());
 
 /**
  * Where git is: STROM_GIT; strom's own (Windows); on PATH; where Git for
@@ -581,7 +584,7 @@ export interface HeadInfo {
  * strom writes under the lock, and what this process wrote since it knows itself. Forgotten as the lock is taken
  * (resetCache) and at a commit.
  */
-const statusHeld = new Map<string, { pathspec: string[]; items: string[] }>();
+const statusHeld = ofFolder(new Map<string, { pathspec: string[]; items: string[] }>());
 
 /** What git status said under the lock (porcelain v1, -z, every untracked file) of these folders, if it covered them. */
 export function heldStatus(dir: string, folders: string[]): string[] | undefined {
@@ -600,7 +603,7 @@ export function heldStatus(dir: string, folders: string[]): string[] | undefined
 }
 
 // HEAD only changes when strom commits, so it is read once per command.
-const headCache = new Map<string, HeadInfo | null>();
+const headCache = ofFolder(new Map<string, HeadInfo | null>());
 
 /**
  * Forget cached git state (when a tree is reopened; everything after git was installed). At the start of a command
@@ -613,14 +616,77 @@ export function resetCache(dir?: string, at: "command" | "all" = "all"): void {
   } else {
     headCache.clear();
     statusHeld.clear();
+    blobsSaid = undefined;
     for (const [key, found] of programs) if (at === "all" || !found) programs.delete(key);
   }
+}
+
+/** A file a Mac keeps in iCloud alone, only its name here: reading it waits for the download — git does, within its time limit (gitLimit). */
+function onlineOnly(file: string): boolean {
+  if (process.platform !== "darwin") return false;
+  const st = fs.statSync(file);
+  return st.size > 0 && st.blocks === 0;
+}
+
+/** The largest commit object read without git (a commit's message is a few lines). */
+const COMMIT_MAX = 1024 * 1024;
+
+/**
+ * A commit's object read from git's own files, no process started: its bytes whole ("commit <size>\0…"). Only where it is
+ * sure to be what git itself would say: a folder of its own (no worktree), the object loose (what strom committed is,
+ * until the history is packed), its bytes of the hash they are named by, no other object put in its place (refs/replace:
+ * git's status and show would follow it, so the commit checked would not be the one compared with). Undefined: git is asked.
+ */
+function looseCommit(dir: string, hash: string): Buffer | undefined {
+  try {
+    if (!COMMIT_HASH.test(hash)) return undefined;
+    const gitDir = path.join(dir, ".git");
+    if (!fs.lstatSync(gitDir).isDirectory() || fs.existsSync(path.join(gitDir, "commondir")) || fs.existsSync(path.join(gitDir, "refs", "replace"))) return undefined;
+    const packed = path.join(gitDir, "packed-refs");
+    if (fs.existsSync(packed) && fs.readFileSync(packed, "latin1").includes("refs/replace/")) return undefined;
+    const file = path.join(gitDir, "objects", hash.slice(0, 2), hash.slice(2));
+    if (onlineOnly(file)) return undefined;
+    const raw = zlib.inflateSync(fs.readFileSync(file), { maxOutputLength: COMMIT_MAX });
+    if (raw.toString("latin1", 0, 7) !== "commit ") return undefined;
+    return crypto.createHash(hash.length === 40 ? "sha1" : "sha256").update(raw).digest("hex") === hash ? raw : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * HEAD's commit read without a process (looseCommit) — each command that writes asks for it first, and a process costs
+ * more than the rest of a small command (most on Windows). Undefined: git is asked (a message in another encoding too).
+ */
+function headFromFiles(dir: string): HeadInfo | undefined {
+  const hash = headInFiles(dir);
+  const raw = hash ? looseCommit(dir, hash) : undefined;
+  if (!hash || !raw) return undefined;
+  const start = raw.indexOf(0) + 1;
+  const end = raw.indexOf("\n\n", start);
+  if (!start || end < 0) return undefined;
+  const headers = raw.toString("latin1", start, end);
+  const tree = /^tree ([0-9a-f]+)\n/.exec(headers)?.[1];
+  if (!tree || /^encoding /m.test(headers)) return undefined;
+  return { hash, tree, message: raw.toString("utf8", end + 2) };
+}
+
+/** Whether the history has this commit (a hash, whole or its beginning). */
+export function hasCommit(dir: string, rev: string): boolean {
+  return looseCommit(dir, rev) !== undefined || runGit(dir, ["cat-file", "-e", `${rev}^{commit}`]).status === 0;
 }
 
 /** HEAD commit, its tree hash and message (cached until the next commit). */
 export function headInfo(dir: string): HeadInfo | undefined {
   const cached = headCache.get(dir);
   if (cached !== undefined) return cached ?? undefined;
+  // the research's git settings refused as before any git (they are read anew each time)
+  refuseUnsafeGit(dir);
+  const read = headFromFiles(dir);
+  if (read) {
+    headCache.set(dir, read);
+    return read;
+  }
   const r = runGit(dir, ["log", "-1", "--format=%H%x00%T%x00%B"]);
   let info: HeadInfo | null = null;
   if (r.status === 0 && r.stdout) {
@@ -648,46 +714,62 @@ const COMMIT_HASH = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
  * core/readtree.ts): no process each time.
  */
 export function headCommit(dir: string): string | undefined {
+  const read = headInFiles(dir);
+  if (read) return read;
+  const r = runGit(dir, ["rev-parse", "--verify", "-q", "HEAD"]);
+  const v = r.stdout.trim();
+  return r.status === 0 && COMMIT_HASH.test(v) ? v : undefined;
+}
+
+/** A branch's name with nothing git might read otherwise than as the path of its file. */
+const PLAIN_BRANCH = /^refs\/heads\/[^\s\\:?*[~^\p{Cc}]+$/u;
+
+/** A file of git's as it stands: its text; undefined: not there. Throws for anything but a plain file (a symlink, a folder). */
+function plainFile(file: string): string | undefined {
+  const st = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (!st) return undefined;
+  if (!st.isFile()) throw new Error("no plain file");
+  return fs.readFileSync(file, "utf8");
+}
+
+/**
+ * HEAD's commit as git's files name it; undefined where they do not say it surely: only the shapes git itself writes are
+ * read (a hash in small letters and an end of line, a branch by its name, one line of packed-refs). Anything else — a ref
+ * written by hand in capitals, one that names another, a symlink — and git is asked, never the next place looked at: an
+ * older commit left in packed-refs would hide a commit strom did not make from strom verify.
+ */
+function headInFiles(dir: string): string | undefined {
   try {
     const dot = path.join(dir, ".git");
     let gitDir = dot;
     if (fs.statSync(dot).isFile()) {
-      const m = /^gitdir:\s*(.+?)\s*$/m.exec(fs.readFileSync(dot, "utf8"));
-      if (!m) throw new Error("no gitdir");
+      const m = /^gitdir: ([^\r\n]+)\n?$/.exec(fs.readFileSync(dot, "utf8"));
+      if (!m) return undefined;
       gitDir = path.resolve(dir, m[1]!);
     }
-    let common = gitDir;
-    try {
-      common = path.resolve(gitDir, fs.readFileSync(path.join(gitDir, "commondir"), "utf8").trim());
-    } catch {
-      // no worktree: the folder is its own
-    }
-    const head = fs.readFileSync(path.join(gitDir, "HEAD"), "utf8").trim();
-    if (COMMIT_HASH.test(head)) return head;
-    const ref = /^ref:\s*(\S+)$/.exec(head)?.[1];
-    if (!ref || ref.split("/").includes("..")) throw new Error("no ref");
-    for (const base of [gitDir, common]) {
-      try {
-        const v = fs.readFileSync(path.join(base, ...ref.split("/")), "utf8").trim();
-        if (COMMIT_HASH.test(v)) return v;
-      } catch {
-        // not a loose ref here
-      }
-    }
-    try {
-      for (const line of fs.readFileSync(path.join(common, "packed-refs"), "utf8").split("\n")) {
-        const [hash, name] = line.trim().split(" ");
-        if (name === ref && hash && COMMIT_HASH.test(hash)) return hash;
-      }
-    } catch {
-      // no packed refs
-    }
+    const head = plainFile(path.join(gitDir, "HEAD")) ?? "";
+    // a worktree's branches are in the folder it shares with the others, never in its own
+    const shared = plainFile(path.join(gitDir, "commondir"));
+    const common = shared === undefined ? gitDir : path.resolve(gitDir, shared.trim());
+    // a folder git would not take for its own (it looks for one above), or the branches kept in another format
+    if (!fs.existsSync(path.join(common, "objects")) || !fs.existsSync(path.join(common, "refs")) || fs.existsSync(path.join(common, "reftable"))) return undefined;
+    const detached = hashLine(head);
+    if (detached) return detached;
+    const ref = /^ref: (\S+)\n$/.exec(head)?.[1];
+    if (!ref || !PLAIN_BRANCH.test(ref) || ref.includes("..") || ref.includes("//")) return undefined;
+    const loose = plainFile(path.join(common, ...ref.split("/")));
+    if (loose !== undefined) return hashLine(loose);
+    const lines = (plainFile(path.join(common, "packed-refs")) ?? "").split("\n").filter((l) => l.includes(ref) && l.trimEnd().endsWith(` ${ref}`));
+    const packed = lines.length === 1 && lines[0]!.endsWith(` ${ref}`) ? lines[0]!.slice(0, -ref.length - 1) : "";
+    return COMMIT_HASH.test(packed) ? packed : undefined;
   } catch {
-    // asked of git itself below
+    return undefined; // git itself is asked
   }
-  const r = runGit(dir, ["rev-parse", "--verify", "-q", "HEAD"]);
-  const v = r.stdout.trim();
-  return r.status === 0 && COMMIT_HASH.test(v) ? v : undefined;
+}
+
+/** The hash a file of git's holds, written as git writes it: the hash and an end of line, nothing more. */
+function hashLine(text: string): string | undefined {
+  return text.endsWith("\n") && COMMIT_HASH.test(text.slice(0, -1)) ? text.slice(0, -1) : undefined;
 }
 
 export function tracked(dir: string, p: string): boolean {
@@ -702,8 +784,33 @@ export function ignoredOf(dir: string, paths: string[]): Set<string> {
   return new Set(r.status === 0 ? r.stdout.split("\0").filter(Boolean) : []);
 }
 
-/** Which of these paths (files or folders) git knows — one process for all of them. */
-function trackedOf(dir: string, paths: string[]): Set<string> {
+/**
+ * Whether git's index surely holds nothing of this path (a file or a folder), read without a process: every commit names
+ * the free-form folders, and a research without tools/ asked git about it each time. Sure only of a plain index (its
+ * paths written whole: version 2 or 3, no shared or sparse index) and of a path in ASCII (another may be kept in another
+ * Unicode form); the bytes found anywhere — anything else — and git is asked.
+ */
+function surelyUntracked(dir: string): (p: string) => boolean {
+  let index: Buffer;
+  try {
+    const file = path.join(dir, ".git", "index");
+    if (onlineOnly(file)) return () => false;
+    index = fs.readFileSync(file);
+  } catch {
+    return () => false;
+  }
+  if (index.length < 12 || index.toString("latin1", 0, 4) !== "DIRC" || ![2, 3].includes(index.readUInt32BE(4)) || index.includes("link") || index.includes("sdir")) return () => false;
+  return (p) => {
+    const rel = p.replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/$/, "");
+    return /^[\x21-\x7e]+$/.test(rel) && !/[*?[\]:]/.test(rel) && !rel.split("/").some((x) => x === "" || x === "." || x === "..") && !index.includes(rel);
+  };
+}
+
+/** Which of these paths (files or folders) git knows — one process for all of them, none when its index names none. */
+function trackedOf(dir: string, all: string[]): Set<string> {
+  const untracked = surelyUntracked(dir);
+  const paths = all.filter((p) => !untracked(p));
+  if (!paths.length) return new Set();
   const files = pathParts(paths).flatMap((part) => runGit(dir, ["ls-files", "-z", "--", ...part]).stdout.split("\0").filter(Boolean));
   return new Set(paths.filter((p) => {
     const rel = p.replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/$/, "");
@@ -727,6 +834,31 @@ function commitTree(dir: string, tree: string, parent: string | undefined, messa
 }
 
 /**
+ * What git add says of a file another process changed between git's look at it and git's reading of it: gone (renamed,
+ * removed), or shorter than it was. Nothing is staged then.
+ */
+const CHANGED_MEANWHILE = /short read while indexing|(?:unable to stat '.*'|open\(".*"\)): No such file or directory/u;
+/** How many times git add looks at the paths before a file changing under it counts (a report is written in a moment). */
+const ADD_TRIES = 10;
+
+/**
+ * git add of paths other processes write in meanwhile: the tree's lock holds strom's records, not notes/ — readers
+ * started beside this command write their reports there, the agent its notes. A file changed under git's hands is read
+ * again as it is now, the whole add anew; any other failure, and one that stays, is said as it was.
+ */
+function addAll(dir: string, paths: string[]): void {
+  for (let n = 1; ; n++) {
+    try {
+      git(dir, ["add", "-A", "--", ...paths]);
+      return;
+    } catch (e) {
+      if (n >= ADD_TRIES || !(e instanceof StromError) || !CHANGED_MEANWHILE.test(e.message)) throw e;
+      sleepSync(n * 5);
+    }
+  }
+}
+
+/**
  * Commit everything under the given paths. `seal` receives the git tree hash
  * of the commit-to-be and returns trailer lines (the commit seal).
  * Plumbing (write-tree, commit-tree, update-ref) instead of `git commit`:
@@ -746,7 +878,7 @@ export function commitAll(
   const known = missing.length ? trackedOf(dir, missing) : new Set<string>();
   const specs = pathspec.filter((p) => !missing.includes(p) || known.has(p));
   // in parts: a commit of a big family tree names thousands of files (pathParts)
-  for (const part of pathParts(specs)) git(dir, ["add", "-A", "--", ...part]);
+  for (const part of pathParts(specs)) addAll(dir, part);
   const tree = git(dir, ["write-tree"]).trim();
   const parent = headInfo(dir);
   if (parent && parent.tree === tree && !always) return undefined;
@@ -789,11 +921,20 @@ export function showFiles(dir: string, rev: string, files: string[]): Map<string
 
 /** The name git gives a content (its blob's hash, in a repository of git's usual SHA-1; in another it equals none). */
 export function blobName(bytes: Buffer): string {
-  return crypto.createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+  let name = blobNames.get(bytes);
+  if (name === undefined) blobNames.set(bytes, (name = crypto.createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex")));
+  return name;
 }
+/** The names told, as long as the very bytes are held (a file kept by core/json.ts keepReads: named once, never changed). */
+const blobNames = new WeakMap<Buffer, string>();
+
+/** The last answer of blobsAt in this command: a send of the app asks for the same commit's files several times, and a commit never changes. */
+let blobsSaid: { key: string; blobs: ReadonlyMap<string, string> } | undefined;
 
 /** Every file a commit has in these folders and its blob; undefined where it cannot be told (no such commit, an entry that is no plain file). */
-export function blobsAt(dir: string, rev: string, folders: string[]): Map<string, string> | undefined {
+export function blobsAt(dir: string, rev: string, folders: string[]): ReadonlyMap<string, string> | undefined {
+  const key = COMMIT_HASH.test(rev) ? JSON.stringify([dir, rev, folders]) : undefined;
+  if (key !== undefined && blobsSaid?.key === key) return blobsSaid.blobs;
   const r = runGit(dir, ["ls-tree", "-r", "-z", rev, "--", ...folders]);
   if (r.status !== 0) return undefined;
   const out = new Map<string, string>();
@@ -803,6 +944,7 @@ export function blobsAt(dir: string, rev: string, folders: string[]): Map<string
     if (!m) return undefined;
     out.set(m[2]!, m[1]!);
   }
+  if (key !== undefined) blobsSaid = { key, blobs: out };
   return out;
 }
 

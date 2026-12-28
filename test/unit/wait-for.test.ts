@@ -35,3 +35,10 @@ test("waitFor ends by itself once ready, nothing typed; the answer typed before 
   setTimeout(() => ended.end(), 30);
   await assert.rejects(gone, InputEnded);
 });
+
+test("the terminal gone while asked (Linux, its window closed: read EIO, before any signal): the input ended, never a crash", async () => {
+  const stdin = new PassThrough();
+  const asked = terminal(stdin).waitFor("?", () => false, 1000);
+  setTimeout(() => stdin.destroy(Object.assign(new Error("read EIO"), { code: "EIO" })), 20);
+  await assert.rejects(asked, InputEnded);
+});

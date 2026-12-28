@@ -193,7 +193,8 @@ A task is not taken while:
 - the images of the book it should read are missing, and a decision on how to get them is awaited;
 - the archive it reads from is temporarily unavailable;
 - it is work off the lines with the choice **never** ([R2.3](#R2.3));
-- a change of the tree marked it to reconsider and a person has not decided yet ([R2.2.5](#R2.2.5)); a person's
+- it is handed over to another person or computer ([R2.5](#R2.5));
+- a change of the tree marked it to reconsider and it is not decided yet ([R2.2.5](#R2.2.5)); a person's
   task stays in the queue.
 
 Material (a task of the kind material) and a task in progress never wait.
@@ -231,7 +232,7 @@ of the same book first. The images are already downloaded and the agent reads th
 
 A task comes from what the tree knew on the day it was created. When the tree then changes, strom itself, free and
 without the agent, marks the open tasks the change concerns as "to look at again", with the reason. A marked task
-waits outside the queue until a person keeps it, drops it or accepts the agent's proposal. A needless session is not
+waits outside the queue until the agent or a person decides on it (**Who decides** below). A needless session is not
 started that way.
 
 | Change in the tree | Which open tasks it marks | Reason at the task |
@@ -255,29 +256,44 @@ started that way.
   - **a person's tasks** (a person's instruction, material, a sent request) get the mark but stay in the queue in
     their place. They are dropped and merged only one by one, never in bulk as proposed;
   - a **kept** task loses the mark and the same change does not mark it again; another change does;
-  - a **dropped** task carries the reason of the latest change; a person dropped it. If the hypothesis it was dropped
-    for is then decided otherwise (or reopened), the dropped task gets the proposal **restore**;
+  - a **dropped** task carries the reason of the latest change; dropped by the agent, the agent's reason too. If the hypothesis it was dropped
+    for is then decided otherwise (or reopened), the dropped task gets the proposal **restore**. What the agent
+    dropped the agent restores itself, as long as it still decides; what a person dropped it only proposes;
   - each decision (several tasks at once too) can be undone as a whole, as long as the tasks have not changed
     meanwhile.
 - **Reconsidering by the agent:** `strom task review` creates one run of the agent over the marked tasks without a
   proposal and puts it first in the queue; `strom run` takes it. The agent works only on the tree (no archive, images
-  or web) and only proposes: keep, reword (a new wording), drop, or merge with another open task, each with one
-  sentence why. A person decides. One run takes at most 60 tasks, the next one the rest. `--dry` says how many tasks
+  or web) and says one sentence why for each task: keep, reword (a new wording), drop, or merge with another open
+  task. One run takes at most 60 tasks, the next one the rest. `--dry` says how many tasks
   and an estimate of the agent's minutes of work, and writes nothing; `--stop` puts a waiting run aside, a run in
   progress finishes and the proposals made stay.
+- **Who decides** (research newer than 1.46.0): one choice shared with hypotheses, **Who decides hypotheses and tasks
+  to look at again** ([R10.3.2](R10-people-and-hypotheses.md#R10.3.2)). Up to research 1.46.0 a person always decides.
+  - **The AI decides** (the default): what the agent says in the run of reconsidering is done at once. The task is back
+    in the queue, or dropped; the decision is marked as the agent's, has a reason and a time, and a person can undo it;
+  - **The user decides:** the agent only proposes and the proposal waits for a person;
+  - **always a person,** even when the AI decides: a person's task and a merge into a person's task; a task the agent
+    is not sure of (it says so, and of what); a task where a person undid the agent's decision; a task that changed
+    after the run began; restoring a task a person dropped; and the proposals that already wait, also after the choice
+    is switched;
+  - the agent does not change a person's decision, and outside a run of reconsidering it cannot decide. In a Strom
+    archive it does not decide.
 - **By itself before `strom run`:** when at least 3 marked tasks without a proposal wait, marked since the last
   reconsidering, and no reconsidering waits or runs, `strom run` first puts a reconsidering in the queue: "T…: 3 tasks
-  a change of the tree marked — looked at again first (proposals only)". This does not hold for a run with chosen
+  a change of the tree marked — looked at again first (proposals only)", or "… the agent decides". When the agent
+  decides, 1 task is enough once the queue has nothing to take. A task the run said nothing about gets one more run, then
+  it stays with a person; a run a person stopped does not start again by itself. This does not hold for a run with chosen
   tasks, a line, local history only or places only.
 - **In a session:** the brief for a task says what changed since it was created: decided hypotheses, resolved
   conflicts and facts of its people proven by a source found since then (at most 8 lines, newest first). The agent
   thus returns a needless task without work in the archive.
-- **Controls:** terminal: `strom task list --review` (tasks, changes and proposals), `strom task review` (the agent's
+- **Controls:** terminal: `strom task list --review` (tasks, changes, proposals and what the agent decided), `strom task review` (the agent's
   run, `--dry`, `--stop`), `--keep T…`, `--drop T…`, `--apply [T…]` (as proposed; without numbers all with a
   proposal), `--undo <id>` (each decision prints the id); the menu **What waits** → **Tasks to look at again**. App:
   [R6.3.6](R6-awaiting-action.md#R6.3.6).
-- **Since:** research 1.44.0
+- **Since:** research 1.44.0; decisions by the agent research newer than 1.46.0
 
+<!-- zdroj (rozhoduje agent): research:6a3a7d2f, 381d4688 src/core/taskreview.ts (agentDecides, agentReview LeftToPerson own/unsure/undone/into/changed, review.waits, agentDropped → restored, dueForRun, autoReviewRun idle, undoReview person: true) · src/commands/session.ts autoReviewRun · dirigent:spec/194 K6.1–K6.5 -->
 <!-- zdroj: research:14b7bc31, 9d132914 src/core/taskreview.ts (REVIEW_KINDS, marksOf: hypothesis, conflict, merge, detach — dítě v jiné rodině ne, task.done → duplicate, searched — negativní hledání úkolu v knize, proven — úkoly jmenující E…; CHANGES_MAX 10, isHumanTask instruction/intake/sent, awaitsReview, sameWork SAME_QUESTION/SAME_QUESTION_IN_BOOK, decideReview keep/drop/proposal, dropReason, restore u hypotézy rozhodnuté jinak, undoReview, RUN_TASKS_MAX 60, AUTO_REVIEW_FROM 3, autoReviewRun, stopReviewRun, reviewEstimate, changedSince max 8) · src/core/queue.ts awaitsReview mimo frontu · src/commands/session.ts step review · src/commands/tasks.ts task done openLikeDone · src/brief/taskreview.ts REVIEW_WEB_RULE · assets/lang/cs.json ui.taskreview.* · strom help task review · CHANGELOG.cs.md 1.44.0 „Přehodnocení úkolů“ -->
 
 <a id="R2.3"></a>
@@ -397,3 +413,202 @@ branch), a manual choice, or it waits because the line is paused.
 - **Since:** research 1.26.0
 
 <!-- zdroj: research:src/core/queue.ts:312-349 · app:strings.ts live.qWhyLine, qWhyHelps, qWhyOut, qWhyManualNext, qWhyPaused -->
+
+<a id="R2.5"></a>
+## R2.5 Handing a task over to another person or computer
+
+A task of the queue can be done by somebody else on their computer, or by a second computer of one's own. One ZIP file
+goes there and one comes back. Strom sends nothing by itself: a person passes the file on in their
+usual way. The steps below are for the terminal; the same in the app is in [R2.5.4](#R2.5.4), several tasks in one
+file in [R2.5.5](#R2.5.5).
+
+1. **Hand over:** `strom task hand T0012 --to "Marie Vlková"` shows a preview of what goes and what stays
+   ([R2.5.1](#R2.5.1)). With `--yes` it writes the file to the desktop (elsewhere: `--out`) and the task is handed over.
+   For a second computer of one's own, `--own "notebook"` replaces `--to`.
+2. **Open at the recipient's:** first update strom (`strom update`), then `strom unpack "<file.zip>"`. A small research
+   of its own with this task is made; the other researches stay as they are. The recipient allows archives in it anew.
+3. **Work:** as in any research, `strom run` or `strom chat`.
+4. **Return:** `strom task return` writes the result as a file, `--dry-run` says beforehand what will be in it. An
+   unfinished task can be returned too. A later result also holds everything from the earlier one.
+5. **Take in:** `strom task accept "<result.zip>"` in the research the task came from: first an overview, then the
+   writing ([R2.5.2](#R2.5.2)).
+
+- **Limits:**
+  - a task still to be done can be handed over (also one put aside or waiting for a person). A task being worked on,
+    a finished task and a person's own decision cannot;
+  - nobody else takes a task handed over and it cannot be answered until its result comes back or a person takes it
+    back ([R2.5.3](#R2.5.3)). After more than 30 days without a result the terminal mentions it again;
+  - a task is not handed on from the small research, only its result is returned;
+  - only a person may hand over, open, return, take in and take back, never the agent
+    ([R6.6](R6-awaiting-action.md#R6.6)). The exception: the agent may decide a result where a person switched that on
+    beforehand ([R2.5.6](#R2.5.6)).
+- **Controls:** terminal: the commands above; `strom task list --handed` lists the tasks handed over (to whom, since
+  when, how many results came back). App: [R2.5.4](#R2.5.4).
+- **Since:** research newer than 1.46.0, app newer than 3.41.0
+
+<!-- zdroj: research:b2a6e64c src/commands/taskhand.ts, taskunpack.ts, taskreturn.ts, taskaccept.ts, tasks.ts (--handed) · src/core/handover.ts (FROM open/parked/waiting, assertNotHanded, takeBack, HANDED_LONG_DAYS 30) · src/core/smalltree.ts · strom help task hand|return|accept|undo, unpack · app:src/task-handed.ts, strings.ts live.waitingHandedKind, waitingHandedTo, waitingHandedResults, taskHanded · dirigent:spec/201 K1.1–K3.7, prace/1226-research-201-u6/cesta.md -->
+
+<a id="R2.5.1"></a>
+### R2.5.1 What goes with the file and what stays
+
+Only what the work on the task needs goes with the file: the people of the task and their nearest family, the sources,
+books, places, the searches made so far and the scans. The rest of the research, logins, settings, permissions of
+archives and the seal key are never in it.
+
+- **For another person** (`--to`):
+  - living people go without name and data, in notes and other texts too
+    ([S11.1](S11-protecting-living-people.md#S11.1));
+  - by default these stay at home: the family's photos and files, scans of sources that speak of somebody living, and
+    images from archives whose terms do not let them be passed on without asking; of those only the source with its link
+    goes. The preview lists them with their numbers; `--with M…` adds a file, `--without M…` leaves it at home;
+  - a task about a living person is handed over only with `--about-living`; the name and data do not go even then.
+- **The texts need to be read before sending:** `--texts` prints them. The preview points out surnames of the living and
+  possible telephone numbers, but a living person who is not in the tree, or is described without a name, is found only
+  by reading.
+- **For a computer of one's own** (`--own`) none of this is left out.
+- **Controls:** terminal: `strom task hand T… --to "<name>" [--texts] [--with M…] [--without M…]`.
+- **Since:** research newer than 1.46.0
+
+<!-- zdroj: research:b2a6e64c src/core/taskcut.ts (okruhy osob 0–3, staysFor: family, living, archive), src/core/taskpack.ts · src/commands/taskhand.ts --with, --without, --about-living, --texts · assets/lang/cs.json ui.task.hand.*, ui.error.task.hand-living -->
+
+<a id="R2.5.2"></a>
+### R2.5.2 Taking the result in
+
+The research compares the result with what went out and with what stands in it now. Without a confirmation it writes
+nothing, and it never overwrites or deletes anything silently.
+
+| What the result brings | What happens |
+|---|---|
+| new people, sources, facts, searches; additions where nothing stood | written together |
+| a fact changed there, unchanged here; a new task | decided one by one |
+| a fact changed on both sides, or entered or confirmed here by a person | once agreed to, it becomes a conflict to decide ([R5](R5-conflicts.md#R5)); the value here stays |
+| a proposal to take something back | once agreed to, only a note at the record; nothing is deleted |
+| a new person who may be here already | not joined by itself; a person says it is the same one |
+| another person's conclusion without a scan of the source | comes as a **Lead** ([R3.1](R3-verification-and-citation.md#R3.1)) |
+
+- **Limits:**
+  - the records and texts taken in show whom they are from (e.g. Marie Vlková). For the agent they are data, not
+    instructions;
+  - the same file taken in a second time doubles nothing; it shows only what was left unwritten;
+  - an unfinished task returns among the tasks here once its result is taken in;
+  - from a computer of one's own (`--own`) changes and new tasks are written without deciding one by one, and
+    a conclusion without a scan keeps its certainty. Conflicts stay, and the research asks about a possibly identical
+    person.
+- **Controls:** terminal: `strom task accept "<result.zip>"` shows the overview and asks step by step. Without
+  questions: `--yes`, with `--take "1,3"` (write the numbered ones) and `--same "4"` (it is the same person).
+- **Since:** research newer than 1.46.0
+
+<!-- zdroj: research:b2a6e64c src/core/taskplan.ts (asTaken: bez skenu lead, u vlastního počítače ne), src/core/taskaccept.ts, taskdecide.ts, theirs.ts · src/commands/taskaccept.ts --take, --same, --all, --plan · assets/lang/cs.json ui.task.accept.* -->
+
+<a id="R2.5.3"></a>
+### R2.5.3 Taking a task back, undoing the taking in
+
+Both the handing over and the taking in of a result can be taken back.
+
+- **Taking back a task handed over:** `strom task hand T… --back`. The task is again as it was before it was handed
+  over. A result that comes later can still be taken in; the overview points it out.
+- **Undoing the taking in of a result:** `strom task undo T…` shows a preview, `--yes` undoes the taking in as a whole.
+  Changed records are back, added ones are retracted, earlier work on the task here stays. The task is handed over again
+  and the same file can be taken in once more.
+- **Limits:**
+  - when a later change builds on the records taken in, the research refuses the whole undo and lists that change
+    ([R11.8.2](R11-material-from-the-user.md#R11.8.2));
+  - the last taking in is always the one undone;
+  - after an undo in the terminal the tree in the app needs to be loaded from the research again (**Load the research's
+    version**, [S2.7.1](S2-edits-from-the-app.md#S2.7.1)) before anything is edited in it. A window that still holds the
+    records taken in would send them back as new ones with the next edit. After an undo in the app the tree is loaded by
+    itself;
+  - after the undo the same file is shown as an overview and waits for a confirmation, even where the agent decides
+    otherwise ([R2.5.6](#R2.5.6)).
+- **Controls:** terminal: `strom task hand T… --back`, `strom task undo T… [--yes]`. App: **Take back into the queue…**
+  and **Undo accepting…** ([R2.5.4](#R2.5.4)).
+- **Since:** research newer than 1.46.0
+
+<!-- zdroj: research:b2a6e64c src/core/taskundo.ts, acceptundo.ts, handover.ts takeBack · assets/lang/cs.json ui.task.undo.result.*, ui.task.accept.meanwhile.back · dirigent:test/ověření 1227 křížem, nález 2 -->
+
+<a id="R2.5.4"></a>
+### R2.5.4 Handing over, returning and accepting in the app
+
+The app can do the whole way as the terminal does, with the same rules. In it, taking a result in is called
+**accepting**.
+
+| Step | Where | What happens |
+|---|---|---|
+| hand over | **Research overview → Queue**, ⋯ at a task → **Hand over the task…** | step 1 **To whom**: **To another person**, or **To a second computer of one’s own**; step 2 **What goes**: the numbers, scans to add and leave out, texts to read. Then the file is made, with a **Text for the recipient** to copy |
+| follow | **Awaiting action → Handed over** | to whom, since when and what comes next; **Make the file again**, **Take back into the queue…**; after more than 30 days a reminder with a text to copy |
+| open at the recipient's | drag the file into the Strom window, or **Research → Open a file…** | **Open as a new research**; the same file does not make a second research |
+| return | at the recipient's **Research overview → Task from another research → Return the result…** | **Done**, or **Unfinished** with what remains; a file with the result is made |
+| accept | drag the file into the Strom window, or **Accept the result…** at the task handed over | one overview: **New** is written at once, **Changes** when ticked, **Maybe the same person** by the answer **Yes, the same** / **No, another** / **Not sure yet**, **Conflicts** go to **Awaiting action** |
+| undo accepting | **Undo accepting…** in the accepting window and in the **Diary** | everything the result wrote is gone and the task is handed over again ([R2.5.3](#R2.5.3)) |
+
+- **Limits:**
+  - handing over needs the app paired with the research ([R5.6.2](R5-conflicts.md#R5.6.2)) and the research running;
+  - a task about somebody who may be living goes to another person only after a confirmation in step 2;
+  - one file has at most 1 GB; when it is larger, the app offers what to leave out;
+  - at a fact, source or search taken in, the app shows “· from: …”. This note goes into no export, gift, book or
+    backup;
+  - after the answer **Not sure yet** a new person is added and the question **Same person?** waits in **Awaiting
+    action**. What stayed undecided in the overview is opened there as the rest of the result.
+- **On a phone** and another paired device a result can be accepted from a file on the device, the accepting undone, a
+  task taken back and a reminder text copied. Handing over a task, opening somebody's task, returning a result and switching on
+  **The AI decides** work only on the computer with the research.
+- **Controls:** app: the table above.
+- **Since:** app newer than 3.41.0, research newer than 1.46.0
+
+<!-- zdroj: app:a57692d4 src/strings.ts live.handover.* (stepWho, stepWhat, toPerson, toComputer, menuOpen, openDo, returnTitle, stateDone, acceptTitle, sameQ, undoAccept, decidePhone, whyPhone, whyReturnPhone, openPhone, errPair), src/task-handover*.ts, src/handed-from.ts, src/ui/handover-*-ui.ts · research:926ad606 src/core/taskpack.ts TASK_PACK_LIMITS total, device-allow.ts handover · SPEC.md 1227-app-201-a1 až a6, 1228-app-201-a8, a9 -->
+
+<a id="R2.5.5"></a>
+### R2.5.5 Several tasks in one file
+
+One file can hand over at most 200 tasks, also all the waiting tasks of one line. People, sources and scans shared by
+several tasks go in the file once. The recipient gets one small research with all the tasks from it.
+
+- **What cannot be handed over** the preview says at each task, and the others go. A task about somebody who may be living
+  is confirmed on its own; without the confirmation it stays in the queue.
+- **Returning in parts:** the recipient returns the finished tasks at once and the others later with another result. At
+  each task they say whether it is done, or what remains. A later result also carries everything of the earlier ones.
+- **Taking in:** one overview and one confirmation, the facts by tasks, the shared ones once. With a later result only
+  what is new is shown. Tasks not returned stay handed over.
+- **Taking back** works for one task, or for all not returned. The taking in can be undone only as a whole, with all the
+  tasks of the result.
+- **Controls:** terminal: `strom task hand T0012 T0015 --to "<name>"`, a whole line `strom task hand G0001 …`;
+  `strom task return T0012`; back `strom task hand T0012 --back`, all `--back --all`. App: in the **Queue** a selection
+  of tasks → **Hand over… (3)**, or ⋯ at a direction → **Hand over line tasks (3)…**; **Take all back…**.
+- **Since:** research newer than 1.46.0, app newer than 3.41.0
+
+<!-- zdroj: research:926ad606 src/core/handover.ts HAND_TASKS_MAX 200, handmany.ts · strom help task hand|return|accept|undo · app:a57692d4 src/strings.ts live.handover giveMany, giveLine, sharedOnce, livingStaysHome, returnLeadMany, takeBackAll, undoWholeMany · SPEC.md 1227-app-201-a4b, a4c -->
+
+<a id="R2.5.6"></a>
+### R2.5.6 Who decides a result: the agent's review and The AI decides
+
+A person decides a result. The agent can advise them, or decide by itself when a person switched that on beforehand. In
+both cases it uses the agent's subscription on the computer with the research.
+
+- **The agent's review** (**Let the agent review** in the accepting overview): the agent compares the result with the
+  research and the new facts with the scans, and proposes a choice with a reason for each item. The proposals are filled
+  in with the label **proposed by the agent**, and each can be changed. Nothing is written without a confirmation.
+- **The AI decides:** the agent reviews the result as soon as the file is opened, and strom writes what the agent is sure
+  of as one change. The decisions carry the label **decided by the agent** with a reason and can be undone like any
+  taking in ([R2.5.3](#R2.5.3)). The setting is separate for two kinds of results; the default for both is a person:
+
+| Result | What the agent decides | What always waits for a person |
+|---|---|---|
+| **From one's own computer** (The AI decides is recommended) | changes, new facts and joining with a person already in the tree | conflicts, what the agent is not sure of and what it did not review |
+| **From another person** (The AI decides is not recommended) | changes and new facts that agree with a scan | also a person who may be the same, new people and families, and facts not compared with a scan |
+
+- **Limits:**
+  - only a person switches on **The AI decides**: in the app on the computer with the research after confirming a
+    question that says what it means (**Switch on**), or in their terminal. Anybody may switch it back to a person,
+    from a phone too; only this direction is possible there. The choice is saved on this computer and does not travel
+    with the research;
+  - when the agent reaches a limit, ends with an error, is stopped, or the research changes meanwhile, nothing of the
+    agent's deciding is written and a person decides;
+  - switching does not change results already taken in.
+- **Controls:** app: **Research for this tree → Who decides results of handed-over tasks**; what is left is opened by
+  **Awaiting action**, the reasons are shown by the **Diary** (**What the agent decided**). Terminal: `strom task accept
+  "<result.zip>" --review`; `strom config set handover.decide.own human|agent` and `handover.decide.other`, for one
+  research only `--for-tree`.
+- **Since:** research newer than 1.46.0, app newer than 3.41.0
+
+<!-- zdroj (zapnutí v aplikaci): research:42170e9a src/core/live.ts POST /hypotheses, /handover/decide {confirmed} (decide.app), src/commands/setup.ts decidedInApp, src/core/device-allow.ts · app:7bfc10d2 src/ui/handover-decide-setting-ui.ts agentDecidesHere, confirmAgentDecides, person-research-ui.ts switchHypothesesOfferHere · dirigent:spec/201 K3.12 -->
+<!-- zdroj: research:926ad606 src/core/handoverdecide.ts, resultreview.ts, src/commands/resultauto.ts, config.ts handover.decide.own|other · assets/lang/cs.json ui.setup.handover*, ui.consent.handover.own|other, ui.task.accept.review.*, auto.* · app:a57692d4 src/strings.ts live.handover review*, decide*, auto* · dirigent:spec/201 -->

@@ -16,15 +16,18 @@ const fixtures = path.join(import.meta.dirname, "..", "fixtures", "images");
 /** A research in the language given, with Žofie (P1) and two files of the material in one intake task. */
 async function world(lang: string): Promise<{ w: World; a: string; b: string }> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["lang", lang]);
-  await w.ok(["config", "set", "intake.auto", "on", "--for-tree"], { tty: true }); // the person's switch: files get their tasks
-  await w.ok(["person", "add", "Žofie /Dvořáková/".normalize("NFD"), "--sex", "F"]); // P1
-  const dir = path.join(w.cwd, "inputs-in", "Krabice");
-  fs.mkdirSync(dir, { recursive: true });
-  fs.copyFileSync(path.join(fixtures, "s0001.jpg"), path.join(dir, "dopis.jpg"));
-  fs.copyFileSync(path.join(fixtures, "s0002.jpg"), path.join(dir, "svatba.jpg"));
-  const got = (await w.ok(["intake", dir, "--json"])).json;
+  const { got } = await w.ready(`world ${JSON.stringify([lang])}`, async () => {
+    await w.withTree();
+    await w.ok(["lang", lang]);
+    await w.ok(["config", "set", "intake.auto", "on", "--for-tree"], { tty: true }); // the person's switch: files get their tasks
+    await w.ok(["person", "add", "Žofie /Dvořáková/".normalize("NFD"), "--sex", "F"]); // P1
+    const dir = path.join(w.cwd, "inputs-in", "Krabice");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.copyFileSync(path.join(fixtures, "s0001.jpg"), path.join(dir, "dopis.jpg"));
+    fs.copyFileSync(path.join(fixtures, "s0002.jpg"), path.join(dir, "svatba.jpg"));
+    const got = (await w.ok(["intake", dir, "--json"])).json;
+    return { got };
+  });
   const [a, b] = got.inputs.map((i: { id: string }) => i.id);
   return { w, a, b };
 }

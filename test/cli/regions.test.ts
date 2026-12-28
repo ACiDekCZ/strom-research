@@ -385,8 +385,15 @@ test("a find for the agent: preview, tasks of a few photos, those that need none
     assert.equal(findTasks(w).filter((t) => t.state === "open").length, 0, "the wedding has frames, the stamp is too small");
     await w.ok(["input", "regions", r.yard, "--set", "-"], { stdin: "[]" });
     await w.ok(["input", "sort", r.yard, "--as", "photo"], AGENT);
+    assert.equal(findTasks(w).filter((t) => t.state === "open").length, 0, "looked at already, its frame turned down: not looked at again by itself (spec 199)");
+    const box = path.join(w.dir, "další fotky");
+    fs.mkdirSync(box);
+    // another picture: the same one, a comment byte more
+    fs.writeFileSync(path.join(box, "zahrada.jpg"), Buffer.concat([fs.readFileSync(path.join(images, "s0002.jpg")), Buffer.from([0])]));
+    const garden = ((await w.ok(["intake", path.join(box, "zahrada.jpg"), "--json"])).json as { inputs: { id: string }[] }).inputs[0]!.id;
+    await w.ok(["input", "sort", garden, "--as", "photo"], AGENT);
     const auto = findTasks(w).filter((t) => t.state === "open");
-    assert.deepEqual(auto.map((t) => t.where), [[r.yard]]);
+    assert.deepEqual(auto.map((t) => t.where), [[garden]]);
     assert.equal(auto[0]!.queueAt, undefined, "the end of the queue");
 
     // the bridge

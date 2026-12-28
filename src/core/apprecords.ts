@@ -63,6 +63,30 @@ export interface AppItem {
   base?: string;
 }
 
+/**
+ * What a list of the app holds (spec 191): people (its data says no `kind`, as every list before, or "people"), houses
+ * (`houses`) or files of the material (`media`); other — a kind of a newer app this strom does not know. Only a list of
+ * people is worked by strom; the others are kept and given back as they came.
+ */
+export type ListOf = "people" | "houses" | "media" | "other";
+
+export function listOf(data: Record<string, unknown> | undefined): ListOf {
+  const k = data?.kind;
+  if (typeof k !== "string" || k === "people") return "people";
+  return k === "houses" || k === "media" ? k : "other";
+}
+
+/**
+ * Whether a list keeps itself up to date (what is on it comes from its rule): the app's ready-made one, an automatic one,
+ * one of a custom rule — also of a rule the app that sent it could not read whole (`customUnknown`; specs 136, 202).
+ */
+export function autoOf(d: Record<string, unknown>): boolean {
+  if (d.builtin !== undefined) return true;
+  if (d.dynamic === true) return true;
+  const custom = isObj(d.custom) ? d.custom : isObj(d.customUnknown) ? d.customUnknown : undefined;
+  return custom?.auto === true;
+}
+
 /** The base of a list strom made itself: any version of the app is later. */
 export const LIST_NEVER_SEEN = "1970-01-01T00:00:00.000Z";
 
@@ -108,6 +132,8 @@ export interface AppRecordsIn {
   head?: string;
   /** What the window held of them after its last send ("list:<id>" → its `_UPD`), where it says so. */
   held?: () => Map<string, string> | undefined;
+  /** Whether nothing the app sent since could know what is on its automatic lists better (core/sync.ts appSendNewest); none: no. */
+  newest?: () => boolean;
 }
 
 const yes = (v: string | undefined) => /^y(es)?$/iu.test(v?.trim() ?? "");
@@ -261,6 +287,18 @@ export function readAppViews(tree: { root: string }): ViewsFile {
   return { items: itemsOf(kept<ViewsFile>(tree, APP_VIEWS_FILE)?.items) };
 }
 
+/** The lists and views the research kept at a commit of its ("list:<id>" → its `_UPD`), none where that commit is not here. */
+export function appItemsAt(tree: { root: string }, commit: string): Map<string, string> | undefined {
+  if (!/^[0-9a-f]{7,64}$/iu.test(commit)) return undefined;
+  try {
+    const files = showFiles(tree.root, commit, [APP_LISTS_FILE, APP_VIEWS_FILE]);
+    const of = (kind: AppItemKind, rel: string) => itemsOf((JSON.parse(files.get(rel) ?? "{}") as { items?: unknown }).items).map((x): [string, string] => [`${kind}:${x.id}`, x.upd]);
+    return new Map([...of("list", APP_LISTS_FILE), ...of("view", APP_VIEWS_FILE)]);
+  } catch {
+    return undefined;
+  }
+}
+
 /** The crops of the portraits the research keeps of the app, by the person (P…). */
 export function readAppCrops(tree: { root: string }): CropsFile {
   const f = kept<CropsFile>(tree, APP_CROPS_FILE);
@@ -331,7 +369,8 @@ export interface AppTaken {
 /**
  * Take what a file of the app carries of its lists, views and portraits' crops (inside the tree's lock): merged item by
  * item (the later `_UPD` wins; the same time: the one kept), a deletion kept as a mark, nothing removed for being
- * missing; the built-in lists deleted joined; a crop set with its portrait, taken off where the header says crops, the
+ * missing; what is on an automatic list, which the app works out anew without a later `_UPD`, taken from its newest send
+ * (listContentNow); the built-in lists deleted joined; a crop set with its portrait, taken off where the header says crops, the
  * portrait comes without one and the app could hold the research's crop (`given`, core/sync.ts appCropsGiven; none: never
  * taken off) — never all of them at once from a file that carries not one (1215). One logged operation, its summary only
  * counts.
@@ -363,6 +402,7 @@ export function takeAppRecords(tree: Tree, incoming: AppRecordsIn, refs: AppRefs
     return { rows: new Set(persons.map((x) => personRef(tree, x)).filter((x): x is string => !!x)), described: isObj(d) && typeof d.at === "string" ? d.at : null };
   };
   let held: Map<string, string> | null | undefined = null;
+  let newest: boolean | undefined;
   const merge = (kept: AppItem[], kind: AppItemKind, max: number): boolean => {
     let changed = false;
     for (const it of incoming.items.filter((x) => x.kind === kind)) {
@@ -376,7 +416,11 @@ export function takeAppRecords(tree: Tree, incoming: AppRecordsIn, refs: AppRefs
         kept.push(item);
       } else {
         const was = kept[at]!;
-        if (kind === "list" && was.base !== undefined && !was.del) {
+        const content = kind === "list" ? listContentNow(was, item) : undefined;
+        if (content) {
+          if (!(newest ??= incoming.newest?.() ?? false)) continue;
+          kept[at] = content;
+        } else if (kind === "list" && was.base !== undefined && !was.del) {
           // a list strom wrote since the app's version it started from: the app's later one merged row by row (190 U1)
           const given = givenRows(it.id);
           const merged = mergeListRows(tree, was, item, given?.rows, given?.described);
@@ -392,7 +436,7 @@ export function takeAppRecords(tree: Tree, incoming: AppRecordsIn, refs: AppRefs
             if (own === undefined || own === item.upd || !(near(own) || near(item.upd))) continue;
             item.upd = new Date(last + 1).toISOString();
           }
-          kept[at] = item;
+          kept[at] = keepKind(was, item);
         }
       }
       changed = true;
@@ -464,6 +508,36 @@ function personRef(tree: Tree, v: unknown): string | undefined {
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
 /**
+ * A later version of a list of houses or of the material from an app older than these lists (it leaves out the fields it
+ * does not know: no `kind`): what it carries is taken, its kind, its items and all else it lacks kept from the
+ * research's — written later than it, so the app takes them back. A version that says its kind is taken as it came
+ * (no items: the person took them off).
+ */
+function keepKind(was: AppItem, item: AppItem): AppItem {
+  if (item.del || !item.data || item.data.kind !== undefined || was.del || listOf(was.data) === "people") return item;
+  const upd = new Date(Math.max(timeOf(item.upd) ?? 0, timeOf(was.upd) ?? 0) + 1).toISOString();
+  return { ...item, upd, data: { ...was.data, ...item.data, updated: upd } };
+}
+
+/** Where a list keeps what is on it, by its kind (of a newer app's kind: not known). */
+const LIST_CONTENT: Partial<Record<ListOf, string>> = { people: "personIds", houses: "houses", media: "media" };
+
+/**
+ * An automatic list whose content alone the app worked out anew (specs 136 D3, 202 K1.6: its `_UPD` stays, the list itself
+ * did not change): the kept one with what is on it now — its time, its rule and all else as kept. Undefined: another
+ * change, or none.
+ */
+function listContentNow(was: AppItem, item: AppItem): AppItem | undefined {
+  if (!was.data || !item.data || timeOf(was.upd) !== timeOf(item.upd) || !autoOf(was.data) || !autoOf(item.data)) return undefined;
+  const key = LIST_CONTENT[listOf(was.data)];
+  if (!key || !Array.isArray(item.data[key])) return undefined;
+  const content = item.data[key];
+  if (stringifyCanonical(was.data[key] ?? null) === stringifyCanonical(content)) return undefined;
+  const rest = (d: Record<string, unknown>) => stringifyCanonical({ ...d, [key]: null, updated: null });
+  return rest(was.data) === rest(item.data) ? { ...was, data: { ...was.data, [key]: content } } : undefined;
+}
+
+/**
  * A version of the app of a list strom wrote since `was.base` (spec 190 U1): older than that base or the same, nothing
  * (undefined); a deletion later than strom's, taken; else the app's version — all the person did there — with what
  * strom put on the list that the app was never given: the agent's proposed rows, their notes and marks, unless the
@@ -471,13 +545,23 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
  * people of the list as the app got it, from the file's _STROM_HEAD) and that its version lacks was taken off by the
  * person: kept in removed (K1.2: an agent never puts them back — the app takes out without it a fixed list's person).
  * Without `given` (a file of no known head): a row written after the app's version is one it never had; any other it
- * lacks, left off. Written later than both (the app takes it back); the same as the kept one: nothing.
+ * lacks, left off. A list the person made automatic meanwhile takes none of them: only its rule says who is on it.
+ * Written later than both (the app takes it back); the same as the kept one: nothing.
  */
 export function mergeListRows(tree: Tree, was: AppItem, incoming: AppItem, given?: ReadonlySet<string>, givenDescribed?: string | null): AppItem | undefined {
   const t = (v: string | undefined) => timeOf(v) ?? 0;
   if (t(incoming.upd) <= t(was.base)) return undefined;
   if (incoming.del || !incoming.data) return t(incoming.upd) > t(was.upd) ? incoming : undefined;
   const mine = was.data ?? {};
+  if (listOf(mine) !== "people" || listOf(incoming.data) !== "people") {
+    // a list of houses or of the material (spec 191) an older strom put people on: no rows to merge, the app's version
+    // is the list — later than what strom wrote, so the app takes it back
+    const whole = keepKind(was, incoming);
+    const latest = Math.max(t(whole.upd), t(was.upd));
+    if (t(whole.upd) > t(was.upd)) return { id: was.id, upd: whole.upd, data: whole.data! };
+    const upd = new Date(latest + 1).toISOString();
+    return { id: was.id, upd, data: { ...whole.data!, updated: upd } };
+  }
   const theirs = incoming.data;
   const persons = Array.isArray(theirs.personIds) ? [...theirs.personIds] : [];
   const on = new Set(persons.map((x) => personRef(tree, x)));
@@ -486,7 +570,7 @@ export function mergeListRows(tree: Tree, was: AppItem, incoming: AppItem, given
   const notes = Array.isArray(theirs.personNotes) ? [...theirs.personNotes] : [];
   const proposed = Array.isArray(theirs.proposed) ? [...theirs.proposed] : [];
   const noted = new Set(notes.map((n) => (isObj(n) ? personRef(tree, n.person) : undefined)));
-  for (const row of Array.isArray(mine.proposed) ? mine.proposed : []) {
+  for (const row of Array.isArray(mine.proposed) && !autoOf(theirs) ? mine.proposed : []) {
     const p = isObj(row) ? personRef(tree, row.person) : undefined;
     if (!p || on.has(p) || off.has(p)) continue;
     const had = given ? given.has(p) : !(isObj(row) && typeof row.at === "string" && t(row.at) > t(incoming.upd));

@@ -12,12 +12,14 @@ const opts = { skip: !hasGit };
 
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["person", "add", "Anna /Horká/", "--sex", "F", "--born", "1850"]); // P1, misread
-  await w.ok(["name", "add", "P1", "Anna /Horáková/", "--kind", "birth"]);
-  await w.ok(["name", "add", "P1", "Анна /Горакова/", "--kind", "alias"]);
-  await w.ok(["recordset", "add", "Ves N 1840-1860", "--places", "Ves", "--years", "1840-1860", "--access", "online-free"]); // B1
-  await w.ok(["task", "add", "Křest Anny", "--level", "link", "--where", "B1", "--why", "rodiče", "--done-when", "zápis", "--about", "P1"]); // T1
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["person", "add", "Anna /Horká/", "--sex", "F", "--born", "1850"]); // P1, misread
+    await w.ok(["name", "add", "P1", "Anna /Horáková/", "--kind", "birth"]);
+    await w.ok(["name", "add", "P1", "Анна /Горакова/", "--kind", "alias"]);
+    await w.ok(["recordset", "add", "Ves N 1840-1860", "--places", "Ves", "--years", "1840-1860", "--access", "online-free"]); // B1
+    await w.ok(["task", "add", "Křest Anny", "--level", "link", "--where", "B1", "--why", "rodiče", "--done-when", "zápis", "--about", "P1"]); // T1
+  });
   return w;
 }
 

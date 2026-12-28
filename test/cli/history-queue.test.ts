@@ -21,10 +21,12 @@ const NAMES = ["--name-cs", "Lhotsko", "--name-en", "Lhota Land", "--name-de", "
 
 async function world(on = true, name = "Lhotákovi"): Promise<World> {
   const w = new World();
-  await w.withTree(name);
-  await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "1850", "--born-place", "Lhota"]);
-  await w.ok(["event", "add", "P0001", "DEAT", "--date", "1925", "--place", "Nová Lhota"]);
-  if (on) await w.ok(["config", "set", "experiments.history", "on"], { tty: true, answers: ["a"] });
+  await w.ready(`world ${JSON.stringify([on, name])}`, async () => {
+    await w.withTree(name);
+    await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "1850", "--born-place", "Lhota"]);
+    await w.ok(["event", "add", "P0001", "DEAT", "--date", "1925", "--place", "Nová Lhota"]);
+    if (on) await w.ok(["config", "set", "experiments.history", "on"], { tty: true, answers: ["a"] });
+  });
   return w;
 }
 

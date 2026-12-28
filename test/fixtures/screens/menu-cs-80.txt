@@ -83,6 +83,7 @@ Opravy: co v tomto výzkumu zanechaly dřívější verze stromu nebo dřívěj�
   image-pages · Prameny s odkazem na knihu, ne na snímek — nic nenalezeno
   house-people · Lidé domů, kteří už ve stromu jsou — nic nenalezeno
   fact-numbers · Dva údaje s jedním číslem — nic nenalezeno
+  app-edits · Otázky na změny v aplikaci Strom, které už platí — nic nenalezeno
 Enter vrátí do nabídky. 
 
 -----
@@ -108,8 +109,9 @@ Volba (Enter = 0 Zpět):
 Strom › Nastavení › Archivy
 
 Stahovače archivů na tomto počítači:
-  • Testovací archiv — snímky přímo, strom hlídá tempo; podmínky automatické
-    stahování omezují – snímky jen se svolením
+  • Testovací archiv — snímky přímo, strom hlídá tempo; snímky pomalu, lidským
+    tempem, výchozí cesta; jeden snímek nejvýš za 10 s, nejvýš 120 požadavků za
+    hodinu včetně katalogu
 
 Žádný z nich přihlášení nepotřebuje – archivy jsou volně přístupné. Přihlášení
 se tu objeví jen u stahovače portálu s účtem (třeba placeným).
@@ -130,8 +132,10 @@ Volba (Enter = 0 Zpět):
 Strom › Nastavení › Archivy › Svolení ke stahování z…
 
 Archivy stahovačů na tomto počítači – co platí pro jejich snímky:
-  [1]  Testovací archiv  podmínky automatické stahování omezují – snímky jen se
-                         svolením  archive.example.org
+  [1]  Testovací archiv        snímky pomalu, lidským tempem, výchozí cesta;
+                               jeden snímek nejvýš za 10 s, nejvýš 120 požadavků
+                               za hodinu včetně katalogu  archive.example.org
+  [9]  Archivy bez rozhodnutí  automaticky
 
   [0]  Zpět
 

@@ -341,7 +341,7 @@ register(
     path: ["health", "list"],
     summary: "The tree check's reports, newest first",
     group: "analysis",
-    tree: true,
+    tree: true, quotes: true,
     options: [{ name: "all", type: "boolean", description: "every report (else the newest 10)" }],
     examples: ["strom health list", "strom health list --json"],
     run(ctx, { opts }) {
@@ -356,7 +356,7 @@ register(
     path: ["health", "show"],
     summary: "One report of the tree check: its state, the built-in part then, the AI's findings",
     group: "analysis",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "report", description: "the report (C…)", required: true }],
     examples: ["strom health show C0001", "strom health show C0001 --json"],
     run(ctx, { args }) {
@@ -419,7 +419,7 @@ register(
     path: ["audit", "list"],
     summary: "The AI's findings of the tree check: new, accepted (their task), dismissed",
     group: "analysis",
-    tree: true,
+    tree: true, quotes: true,
     options: [
       { name: "run", type: "string", value: "<C…>", description: "of one report (default: every report)" },
       { name: "state", type: "string", value: "<new|accepted|dismissed>", description: "only so decided" },

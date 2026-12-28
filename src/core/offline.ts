@@ -38,6 +38,7 @@ import { descendantGenerations, familiesAsChild, familiesAsPartner } from "./peo
 import { personNow } from "./quality.ts";
 import { readJsonIfExists, stringifyCanonical } from "./json.ts";
 import type { Settings } from "./config.ts";
+import { idOrder, idOrder as byId } from "./idorder.ts";
 
 export { OFF_LINE_CHOICES, type OffLine } from "./model.ts";
 
@@ -109,8 +110,6 @@ export function branchKey(raw: unknown): string | undefined {
   return `B-${id.length < 5 ? `P${id.slice(1).padStart(4, "0")}` : id}`;
 }
 
-const idNumber = (id: string) => Number(id.replace(/^\D+/u, "")) || 0;
-const byId = (a: string, b: string) => idNumber(a) - idNumber(b) || a.localeCompare(b);
 
 /** The people of each line, the narrowest line of each (its own people; a line of descendants: the descendants of its person). */
 function linePeople(tree: Tree, lines: Scope[]): Map<string, string> {
@@ -249,7 +248,7 @@ export function placer(tree: Tree, all: Scope[], file?: OfflineFile): (t: Pick<T
     const set = new Set(ps);
     return lines
       .filter((s) => [...set].some((p) => s.people.has(p)))
-      .sort((a, b) => a.people.size - b.people.size || a.research.id.localeCompare(b.research.id))[0]?.research.id;
+      .sort((a, b) => a.people.size - b.people.size || idOrder(a.research.id, b.research.id))[0]?.research.id;
   };
   /** The line nearest to these people by family links (partners, children, parents), the narrowest at the same step. */
   const nearest = (from: string[]): string | undefined => {
@@ -299,7 +298,7 @@ export function placer(tree: Tree, all: Scope[], file?: OfflineFile): (t: Pick<T
     const joining = inTree.length > 0 && inTree.length < all2.length;
     if (joining) {
       const to = new Set(inTree.map((p) => people().get(p) ?? partnerLines().get(p)).filter((x): x is string => !!x));
-      const at = lines.filter((s) => to.has(s.research.id)).sort((a, b) => a.people.size - b.people.size || a.research.id.localeCompare(b.research.id))[0];
+      const at = lines.filter((s) => to.has(s.research.id)).sort((a, b) => a.people.size - b.people.size || idOrder(a.research.id, b.research.id))[0];
       if (at) return { research: at.research.id, helps: "joins" };
     }
     // p) the partner of a person of a line: that line's work
@@ -339,6 +338,63 @@ export function lineOf(tree: Tree, all: Scope[]): (t: Task) => string | undefine
 export function branchModeOf(file: OfflineFile, tree: OffLine, branch: string | undefined): { mode: OffLine; own: boolean } {
   const c = branch ? file.branches[branch.slice(2)] : undefined;
   return c && c.mode !== "line" ? { mode: c.mode, own: true } : { mode: tree, own: false };
+}
+
+/** Why a task stands where it does among the lines, for the app: its line, the line it helps, off the lines, its line paused. */
+export type LineReason =
+  | { kind: "line"; research: string }
+  | { kind: "helps"; research?: string; by: HelpsBy }
+  | { kind: "off"; mode: "occasional" | "last" | "normal"; branch?: string }
+  | { kind: "paused"; research: string };
+
+/**
+ * The reason of a placed task, the one of the queue (core/queue.ts) and of What waits (core/waiting.ts). `offLine`: the
+ * tree's choice, `mode`: how the task off the lines is taken (branchModeOf), `stopped`: the lines paused or ended.
+ * None for a task about nobody.
+ */
+export function reasonOf(p: Placed, offLine: OffLine, mode: OffLine | undefined, stopped: ReadonlySet<string>): LineReason | undefined {
+  if (p.research && stopped.has(p.research)) return { kind: "paused", research: p.research };
+  if (p.helps) return { kind: "helps", ...(p.research ? { research: p.research } : {}), by: p.helps };
+  if (p.off) return { kind: "off", mode: mode === "never" || !mode ? (offLine === "never" ? "last" : offLine) : mode, ...(p.branch ? { branch: p.branch } : {}) };
+  return p.research ? { kind: "line", research: p.research } : undefined;
+}
+
+/** Where a task stands among the lines, as the app reads it on an item of the queue and of What waits. */
+export interface Standing {
+  research?: string;
+  /** Off the lines, helping none: when it comes (nothing while it is taken as the lines' work). */
+  offLine?: Exclude<OffLine, "normal">;
+  helps?: HelpsBy;
+  branch?: string;
+}
+
+/** A placed task's standing: its branch's choice or the tree's says when one off the lines comes. */
+export function standingOf(p: Placed, offLine: OffLine, file: OfflineFile): Standing {
+  const mode = p.off ? branchModeOf(file, offLine, p.branch).mode : undefined;
+  return { ...(p.research ? { research: p.research } : {}), ...(mode && mode !== "normal" ? { offLine: mode } : {}), ...(p.helps ? { helps: p.helps } : {}), ...(p.branch ? { branch: p.branch } : {}) };
+}
+
+/** Whether the research has several lines: only then a task may stand off them. */
+export function severalLines(all: Scope[]): boolean {
+  return counted(all).length >= 2;
+}
+
+/**
+ * Where each task that waits for the person stands among the lines, with the reason — as it would once back in the
+ * queue (feature waiting.offLine). In a research of one line or none only its line, as before. A branch never taken
+ * says no reason: `offLine` never and the branch say it (the queue has no such task, its reasons no such mode).
+ */
+export function waitStanding(tree: Tree, all: Scope[], offLine: OffLine): (t: Task) => Standing & { why?: LineReason } {
+  const file = readOffline(tree);
+  const place = placer(tree, all, file);
+  if (!severalLines(all)) return (t) => ((r) => (r ? { research: r } : {}))(place(t).research);
+  const stopped = new Set(tree.list<Research>("research").filter((r) => r.state !== "active").map((r) => r.id));
+  return (t) => {
+    const p = place(t);
+    const s = standingOf(p, offLine, file);
+    const why = s.offLine === "never" ? undefined : reasonOf(p, offLine, s.offLine ?? (p.off ? "normal" : undefined), stopped);
+    return { ...s, ...(why ? { why } : {}) };
+  };
 }
 
 /** The research's lines as the branches go by them: none taken back. */
@@ -414,9 +470,10 @@ const openTasks = (tree: Tree) => tree.list<Task>("task").filter((t) => t.state 
 
 /**
  * The work off the lines of a research with several (undefined with fewer): the tree's choice, the branches with a task
- * or a choice of their own — the nearest to a line first —, and which of them grow.
+ * or a choice of their own — the nearest to a line first —, and which of them grow. `also`: branches (B-P…) listed
+ * without either, their tasks only waiting for the person: with no task, never one that grows; the counts stay.
  */
-export function offLineView(tree: Tree, settings: Settings, all: Scope[] = scopesOf(tree)): OffLineView | undefined {
+export function offLineView(tree: Tree, settings: Settings, all: Scope[] = scopesOf(tree), also?: ReadonlySet<string>): OffLineView | undefined {
   if (counted(all).length < 2) return undefined;
   const mode = settings.offLine(tree.config);
   const suggest = settings.suggestLines(tree.config);
@@ -440,10 +497,11 @@ export function offLineView(tree: Tree, settings: Settings, all: Scope[] = scope
   for (const b of found.branches.values()) {
     const own = file.branches[b.person];
     const ts = byBranch.get(b.id) ?? [];
-    if (!ts.length && !own) continue;
+    const named = !ts.length && !own;
+    if (named && !also?.has(b.id)) continue;
     known.add(b.person);
     const v: BranchView = { ...b, tasks: ts, mode: own?.mode ?? mode, ...(own?.mode === "line" && own.line ? { line: own.line } : {}), own: !!own };
-    const g = grows(v, file, mode, suggest);
+    const g = named ? false : grows(v, file, mode, suggest);
     if (g === true) v.grows = true;
     else if (g === "kept") v.kept = true;
     views.push(v);

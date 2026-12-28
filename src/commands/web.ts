@@ -14,7 +14,7 @@ import { detectAgent } from "../core/which.ts";
 import { answerChromeEvent, chromeEvent, isNavigate, navigateUrl } from "../core/chromehook.ts";
 import { answerCodexEvent, codexEvent, unwatchedOf } from "../core/codexhook.ts";
 import { knownPaceMs, knownSearch } from "../core/knownterms.ts";
-import { humanPace, termsFor } from "../core/terms.ts";
+import { browserPace, humanPace, termsFor } from "../core/terms.ts";
 import { clock } from "../core/net.ts";
 import { UsageError } from "../core/errors.ts";
 import type { Context } from "../cli/context.ts";
@@ -166,7 +166,7 @@ function checkUrl(ctx: Context, url: string, browser = false) {
   // goes to not through its browser or computer use on strom's word, whatever the person allowed — the person's hand
   // (Milan's decision, 4 November 2026); nothing is switched off: the person's explicit request is the person's choice
   // (5 November 2026, ON_REQUEST)
-  if (runner && !browserKept(runner, tree?.root, ctx.env) && g.level?.browserOnly && (g.allow || g.why === "browser")) {
+  if (runner && !browserKept(runner, tree?.root, ctx.env) && (g.level?.browserOnly || (browser && g.level?.signed)) && (g.allow || g.why === "browser")) {
     const book = bookOn(tree, session?.task, g.host, u.href);
     const rest: WebGate = { ...g };
     delete rest.human;
@@ -176,20 +176,24 @@ function checkUrl(ctx: Context, url: string, browser = false) {
   const ok = g.allow && !g.blocked;
   const search = knownSearch(u.hostname);
   const a = g.level;
-  const answer = !g.allow ? "refused" : g.blocked ? "refused now" : g.why === "terms" ? "only this page (its terms)" : "allowed";
+  // an archive by hand whose images the person's consent opens: this page for the task's image, and no other
+  const one = browser && g.allow && !!g.consent;
+  const answer = !g.allow ? "refused" : g.blocked ? "refused now" : one ? "allowed, this page only" : g.why === "terms" ? "only this page (its terms)" : "allowed";
   const why = !g.allow
     ? g.reason ?? ""
     : g.blocked
       ? `strom: ${g.host} is left alone until ${clock(g.blocked.until)}${g.blocked.reason ? ` — ${g.blocked.reason}` : ""}; nothing goes to it before then, through your web tools either. Go on with other work.`
       : g.why === "terms"
         ? `its archive is closed to automated tools; its terms page only, at most a few times a day`
+        : one
+          ? `the person let your browser save the images this task needs there, each on its own page: this page once, at a person's pace — at least ${Math.max(browserPace(ctx.env).minIntervalMs, knownPaceMs(g.host)) / 1000} s apart; strom media save ${session?.task ?? "T…"} saves what it shows, nothing else of the archive is opened`
         : browser
           ? `pages of it through your browser within the web rule (strom guide), counted with your web fetches of the site${g.human ? `; at a person's pace — one page at a time, at least ${Math.max(humanPace(ctx.env).minIntervalMs, knownPaceMs(g.host)) / 1000} s apart` : ""}`
           : "pages of it through your web tools within the web rule (strom guide); images of an archive through strom fetch";
   return {
     text: lines(
       `${u.href}: ${answer}`,
-      a ? `  archive ${a.host}: ${a.level}${a.from.length ? ` (${a.from.join(", ")})` : ""}${a.permission ? ` · the person's permission: ${a.permission}` : ""}${a.refused ? " · refused strom's client" : ""}${a.browserOnly ? " · only through a person's browser" : ""}` : undefined,
+      a ? `  archive ${a.host}: ${a.level}${a.from.length ? ` (${a.from.join(", ")})` : ""}${a.permission ? ` · the person's permission: ${a.permission}` : a.auto ? ` · strom's default way (nobody decided): ${a.auto.way}` : ""}${a.refused ? " · refused strom's client" : ""}${a.browserOnly ? " · only through a person's browser" : ""}` : undefined,
       g.robots ? `  robots.txt: ${g.robots.line} (${g.robots.path})` : undefined,
       `  ${why}`,
       // its own search, as strom's list gives it: fetched as given, never guessed
@@ -203,7 +207,7 @@ function checkUrl(ctx: Context, url: string, browser = false) {
       ...(g.human ? { human: true } : {}),
       answer: !g.allow ? "refused" : g.blocked ? "wait" : "ok",
       ...(g.why ? { why: g.why } : {}),
-      ...(a ? { level: a.level, from: a.from, ...(a.permission ? { permission: a.permission } : {}), ...(a.refused ? { refused: a.refused } : {}), ...(a.browserOnly ? { browserOnly: a.browserOnly } : {}) } : {}),
+      ...(a ? { level: a.level, from: a.from, ...(a.permission ? { permission: a.permission } : a.auto ? { default: a.auto } : {}), ...(a.refused ? { refused: a.refused } : {}), ...(a.browserOnly ? { browserOnly: a.browserOnly } : {}) } : {}),
       ...(g.robots ? { robots: g.robots } : {}),
       ...(g.blocked ? { blocked: { until: new Date(g.blocked.until).toISOString(), ...(g.blocked.reason ? { reason: g.blocked.reason } : {}) } } : {}),
       ...(g.termsToday !== undefined ? { termsToday: g.termsToday } : {}),

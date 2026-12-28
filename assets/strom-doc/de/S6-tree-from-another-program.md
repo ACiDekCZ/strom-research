@@ -221,7 +221,15 @@ Zustand vor dem Import lässt sich so zurückkehren.
   - Sicherungen leben in diesem Browser, nicht in der Datei mit dem Stammbaum: sie verschwinden, wenn die Daten des
     Browsers gelöscht werden, und auf einem anderen Computer sind sie nicht. Eine dauerhafte Kopie gibt der Export des
     Stammbaums in eine Datei;
-  - bei großen Sicherungen werden die ältesten früher gelöscht; die drei neuesten bleiben immer.
+  - ein Stammbaum hat höchstens 20 Sicherungen und einen festgelegten Platz; was nicht hineinpasst, wird gelöscht, die
+    drei neuesten bleiben immer. Eine App neuer als 3.41.0 löscht zuerst die ältesten automatischen Sicherungen (auch
+    die vor einem Import und Zusammenführen), dann die Sicherungen eines geschlossenen oder anderen Fensters und die von
+    Hand erstellten zuletzt; bis 3.41.0 gingen die ältesten zuerst, gleich welcher Art;
+  - automatische verschwinden ohne Meldung: wie viele gewichen sind und wann zuletzt, steht im Fenster
+    **Sicherungsverlauf** unter der Zahl der Sicherungen. Das Löschen einer von Hand erstellten Sicherung oder der
+    Sicherung eines Fensters meldet die App mit deren Datum. Ist der ganze Speicher des Browsers fast voll, bleiben nur
+    die drei neuesten, und die App sagt es einmal; vorher weichen aber aus der Forschung geladene Bilder
+    ([A3.8](A3-evidence-in-the-app.md#A3.8)).
 - **Bedienung:** App: Angebot des Stammbaums → **Sicherungen** → Fenster **Sicherungsverlauf**: **Jetzt Sicherung
   erstellen**, **Wiederherstellen**, **Herunterladen**; der Schalter **Automatische Sicherungen dieses Stammbaums**.
 - **Gilt seit:** App 3.26.0 (Sicherung vor **In Stammbaum einfügen**)
@@ -238,8 +246,8 @@ Zustand vor dem Import lässt sich so zurückkehren.
     ([A8.10](A8-merging-trees.md#A8.10));
   - ohne Sicherung wird die Zusammenführung nicht geschrieben;
   - das Rückgängigmachen einer Zusammenführung legt eine eigene Sicherung **Vor dem Rückgängigmachen der
-    Zusammenführung** an, ebenfalls immer; die Rotation löscht sie nicht, solange sich die Zusammenführung
-    wiederherstellen lässt;
+    Zusammenführung** an, ebenfalls immer; die Rotation löscht sie nicht, solange sich die Zusammenführung wiederholen
+    lässt;
   - das Trennen einer Kopie von einer geteilten Forschung legt die Sicherung **Vor der Anpassung der Daten an eine neue
     Version** an ([S1.10.2](S1-connecting-app-and-research.md#S1.10.2));
   - eine einzelne Zusammenführung lässt sich auch ohne Wiederherstellen der ganzen Sicherung zurücknehmen:
@@ -258,7 +266,21 @@ Zustand vor dem Import lässt sich so zurückkehren.
   Version auf diesem Gerät öffnet. Die Bestätigung nennt die Größe; zuerst wird eine Sicherung gespeichert, und ohne
   sie wird nichts geschrieben („… Er bleibt in Teilen.“). Die nächste Änderung in dieser Version speichert den
   Stammbaum wieder in Teilen.
+- **App neuer als 3.41.0 – Gespeicherte Stände für Ergänzungen von Verwandten:** Kopien des Stammbaums vom Moment eines
+  Geschenks oder einer Freigabe haben im Fenster **Sicherungsverlauf** einen eigenen ausklappbaren Teil, wenn der
+  Stammbaum welche hat. Bei jeder steht, ob sie aus einem Geschenk, einer Freigabe oder einem von Verwandten erhaltenen
+  Stammbaum stammt, zu wem sie gehört, Datum und Größe.
+  - Der Papierkorb an der Zeile löscht eine. **Alle aus Geschenken löschen (N)** gibt es, wenn mindestens zwei aus
+    Geschenken stammen.
+  - Bei Kopien aus einer älteren Version ist nicht bekannt, ob sie aus einem Geschenk oder einer Freigabe stammen; sie
+    werden nur einzeln gelöscht.
+  - Das Löschen lässt sich nicht zurücknehmen. Der Stammbaum und die erstellten Dateien bleiben. Eine Antwort von
+    Verwandten lässt sich weiter öffnen und zusammenführen, aber nicht mehr mit dem Verschickten vergleichen
+    ([A8.5.2](A8-merging-trees.md#A8.5.2)); zu einer gelöschten Freigabe lassen sich nicht mehr nur die Änderungen
+    schicken, sondern nur der ganze Stammbaum.
 
+<!-- zdroj: app:eb3a44b6 src/snapshots.ts (MAX_SNAPSHOTS_PER_TREE 20, MIN_SNAPSHOTS_KEPT 3, backupRank, planRetention, enforceRetention), src/backup-trims.ts · strings.ts snapshots.trimmedNote, trimmedOwn, trimmedWhyFull -->
+<!-- zdroj: app:79039ce6 src/ui/snapshots-ui.ts (deleteKeptBaselines: gifts aspoň dva, legacy po jednom, deleteChanges), src/snapshots.ts · strings.ts snapshots.baselines -->
 <!-- zdroj 3.37.0: app:d238a71b src/tree-manager.ts (joinParts: záloha, jinak nic), strings.ts treeManager.joinParts, joinPartsHint, joinPartsTitle, joinPartsMessage, joinPartsFailed · dirigent:spec/160 U3a, 337 -->
 <!-- zdroj 3.37.0: app:6c3399f0, 7a9dece3 src/tree-parts.ts (persons 20 000, bytes 40 MB, zpět pod 15 000 a 30 MB, partSize 2000), src/tree-manager.ts backupBeforeParts (createSnapshot 'pre-migration'; selže → jeden záznam), PARTS_DATA_VERSION 29 · strings.ts snapshots pre-migration · dirigent:spec/160 U3a -->
 <!-- zdroj: app:1c9b2392 src/snapshots.ts SnapshotReason pre-import, pre-merge · src/ui/import-export.ts:818, :940 snapshotNow('pre-import') · src/data.ts:892 · src/ui/merge-ui.ts:769 · src/ui/tree-actions.ts:196 · strings.ts snapshots.menu, title, autoLabel, autoHint, inBrowser, budgetNote, createNow, restore, download · 3.27.0: app:5721b016 src/snapshots.ts SnapshotReason pre-migration, src/tree-manager.ts joinQualityOnlySourcesOf, strings.ts pre-migration · 3.32.0: app:debf50cc src/data.ts:2047 backupBeforeMerge (bez ohledu na automatické zálohy, keepFor), snapshotNow pre-import/pre-merge vždy · src/snapshots.ts planRetention (keepFor se nesmaže), retention · src/merge/write.ts:231 · strings.ts snapshots.autoHint, mergeWizard.backupLine, retentionAsk, backupFailed, vsBackup · spec 134 K0.4 · app:e2a6d712 pre-merge-undo „Před odvoláním sloučení“ (134 N5) · e4e3eeea pre-migration před odpojením kopie · 3.33.0: app:11d35186 index.html:40323 snapshots-self, src/ui/snapshots-ui.ts:76 (jen se žijícími), strings.ts privacy.selfOnly -->

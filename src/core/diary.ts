@@ -16,6 +16,7 @@ import { waitTarget } from "./books.ts";
 import { eventName, humanDate, humanTask } from "../cli/human.ts";
 import { ui } from "../cli/ui.ts";
 import { diaryHouse, houseFound, houseItemsOfOps, housesOfTaskRecords, houseWrites, type DiaryHouse, type DiaryHouseFact } from "./diaryhouses.ts";
+import { isHanded } from "./handover.ts";
 
 /** What came of a session: something found, looked for in vain, waiting for scans, or nothing to say (a conversation). */
 export type DiaryResult = "found" | "not-found" | "waiting-images" | "none";
@@ -91,6 +92,8 @@ export interface DiaryEntry {
   started: string;
   ended?: string;
   state: Session["state"];
+  /** Nobody of here worked in it: a result of a task handed over, taken in — whose. */
+  from?: Session["from"];
   /** The line of the research it worked on; null: none (an older research, a conversation of the whole tree). */
   line: { id: string; name: string } | null;
   task?: { id: string; what: string; outcome: DiaryOutcome; awaits?: DiaryAwaits };
@@ -393,7 +396,7 @@ function entryOf(tree: Tree, s: Session, ops: Op[], lang: string, items: ReturnT
   const outcome: DiaryOutcome | undefined = task
     ? said
       ? OUTCOME_OPS[said.op]!
-      : task.state === "done" ? "done" : task.state === "parked" ? "parked" : task.state === "waiting" ? "waiting" : task.state === "dropped" ? "dropped" : s.state === "open" ? "open" : "continued"
+      : task.state === "done" ? "done" : task.state === "parked" ? "parked" : task.state === "waiting" && !isHanded(task) ? "waiting" : task.state === "dropped" ? "dropped" : s.state === "open" ? "open" : "continued"
     : undefined;
   const searches: DiarySearch[] = [];
   const persons: Who[] = [];
@@ -465,6 +468,7 @@ function entryOf(tree: Tree, s: Session, ops: Op[], lang: string, items: ReturnT
     started: s.started,
     ...(s.ended ? { ended: s.ended } : {}),
     state: s.state,
+    ...(s.from ? { from: s.from } : {}),
     line: line ? { id: line.id, name: line.name } : null,
     ...(task ? { task: { id: task.id, what: human(task.what), outcome: outcome!, ...(outcome === "waiting" ? ((a) => (a ? { awaits: a } : {}))(awaitsOf(tree, task)) : {}) } } : {}),
     // whom it was about: its task's people; a session without a task, its line's person (the line's focus)

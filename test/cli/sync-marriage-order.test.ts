@@ -29,21 +29,23 @@ type Change = { kind: string; action: string; person?: string; text?: string };
 /** Jan Lhoták married three times (F1 1900, F2 1910, F3 1920); the third wife's name in another script, decomposed. */
 async function thrice(): Promise<{ w: World; given: (env?: Record<string, string>) => Promise<string> }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M", "--born", "1875"]); // P1
-  await w.ok(["person", "add", "Anna /Lhotová/", "--sex", "F", "--born", "1878"]); // P2
-  await w.ok(["person", "add", "Božena /Lhotová/".normalize("NFD"), "--sex", "F", "--born", "1885"]); // P3
-  await w.ok(["person", "add", "Ελένη /Λότα/", "--sex", "F", "--born", "1890"]); // P4
-  await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002", "--married", "1900"]); // F1
-  await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0003", "--married", "1910"]); // F2
-  await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0004", "--married", "1920"]); // F3
   let n = 0;
   const given = async (env: Record<string, string> = {}) => {
     const out = path.join(w.dir, `given-${++n}.ged`);
     await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out], { env });
     return fs.readFileSync(out, "utf8");
   };
+  await w.ready("thrice", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M", "--born", "1875"]); // P1
+    await w.ok(["person", "add", "Anna /Lhotová/", "--sex", "F", "--born", "1878"]); // P2
+    await w.ok(["person", "add", "Božena /Lhotová/".normalize("NFD"), "--sex", "F", "--born", "1885"]); // P3
+    await w.ok(["person", "add", "Ελένη /Λότα/", "--sex", "F", "--born", "1890"]); // P4
+    await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002", "--married", "1900"]); // F1
+    await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0003", "--married", "1910"]); // F2
+    await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0004", "--married", "1920"]); // F3
+  });
   return { w, given };
 }
 

@@ -32,6 +32,18 @@ export interface SeenTree {
   name: string;
 }
 
+/** The second reader of the scans as it is kept: read back only through core/secondreader.ts, which checks it. */
+export interface SecondReaderValue {
+  mode: "off" | "smart" | "always";
+  /** The checks (a verify task, the check of a batch from the app): as the mode says, or always by the second reader. */
+  verify: "mode" | "always";
+  agent?: string;
+  /** "": the agent's own model. */
+  model?: string;
+  /** "": the agent's own effort. */
+  effort?: string;
+}
+
 export interface UserConfig {
   /** Strom home: default parent of trees and shared data. */
   home?: string;
@@ -52,6 +64,17 @@ export interface UserConfig {
   seenTrees?: SeenTree[];
   /** Default AI agent: claude, codex, antigravity, opencode, grok. */
   agent?: string;
+  /**
+   * The second reader of the scans (strom agents second; core/secondreader.ts): who reads a blind reading, and when a
+   * second reading is asked for. Here alone, written by the person's yes: never a value of a research's own folder (its
+   * strom.json is written by an agent's sandbox too) — none there turns it on or changes it.
+   */
+  secondReader?: SecondReaderValue;
+  /** The same for one research, by its folder on this computer (its choice instead of the computer's). */
+  secondReaders?: Record<string, SecondReaderValue>;
+  /** Who decides the result of a task handed over, of one's own computer and of somebody else (core/handoverdecide.ts): for every research here, and for one by its folder. Here alone, never in a research. */
+  handoverDecide?: { own?: "human" | "agent"; other?: "human" | "agent" };
+  handoverDecides?: Record<string, { own?: "human" | "agent"; other?: "human" | "agent" }>;
   /** What a new research is: an archive (the person's own choice: the setup wizard, the settings, strom config set mode), else one with an agent. */
   mode?: "archive";
   /** The agent whose steps of the setup wizard were asked (its model, where to talk, what it may do alone…). */
@@ -66,12 +89,16 @@ export interface UserConfig {
   stories?: string;
   /** The gate the agent working alone asks before each session (plugins/gates/<name>). */
   runGate?: string;
+  /** The condition of working alone switched off by the person (`strom config set run.gate off`, B088): kept apart from runGate, so an older strom reads it as none set, never as a gate named "off". */
+  runGateOff?: boolean;
   /** When the gate would not start the tasks a person starts by hand: ask (the default) or start (one line says so). */
   runGateAnyway?: string;
   /** Before the agent starts from a link of the Strom app: ask (the default) or no — the person's standing yes (spec 123). */
   runConfirm?: string;
   /** A person's pace for the images of restricted archives: "<seconds> <requests an hour>" (core/terms.ts humanPace). */
   archivePace?: string;
+  /** How strom goes to a restricted archive the person decided nothing for: auto (the default), ask or manual (core/terms.ts archivesMode). */
+  archiveWay?: string;
   /** A person's pace for the images the agent's browser saves: "<seconds> <requests an hour>" (core/terms.ts browserPace). */
   browserPace?: string;
   /** The browser the agent's Claude in Chrome uses on this computer, as its list of connected browsers names it (browser.name). */
@@ -290,6 +317,12 @@ export const READ_PARALLEL_MAX = 10;
 export const DEFAULT_RUN_PARALLEL = 3;
 export const RUN_PARALLEL_MAX = 10;
 
+/** The word of run.gate that switches the condition of working alone off (kept as runGateOff, never as a gate's name). */
+export const GATE_OFF = "off";
+/** How strom goes to a restricted archive the person decided nothing for (archive.way), from the mildest to the strictest. */
+export const ARCHIVE_WAYS = ["auto", "ask", "manual"] as const;
+export type ArchiveWaySetting = (typeof ARCHIVE_WAYS)[number];
+
 /**
  * Minutes the bridge (strom live) runs on with nobody asking it and nobody working in the tree, then ends by itself
  * (live.idleMinutes; 0: never). Two hours by default (K063, B-K046c: a bridge left running costs the computer a little
@@ -373,14 +406,16 @@ export const SETTINGS: SettingDef[] = [
   // user's decision (as model.effort higher); lowering it is anyone's.
   { key: "web.perHost", env: "", tree: true, kind: "number", description: `web requests to one site (its mirrors with it) in one session through an agent's own web fetch (default ${WEB_PER_HOST}; past ${WEB_SOFT} they go slower and the agent builds a connector): past it a run refuses and a conversation asks you, and more pages of that site go through strom fetch with a connector — only you raise it. Counted for the computer too: the requests to the site of every session here within the last run.minutes count against it` },
   // Read from the config file only, changed by the user alone: the gate decides what working alone spends.
-  { key: "run.gate", env: "", tree: false, kind: "plugin", description: "a condition on the agent working alone: the gate (plugins/gates/<name>) strom asks before each session of strom run — go on, wait or stop; its name, then what it is given (strom gate list; e.g. claude-usage 10: the Claude subscription's daily ration, 10 points in hand; claude-usage 10 --cap 95: and never past 95 % of the week, before every session of every run, no “start anyway”) — only you set it. Runs side by side on this computer ask it one at a time (the next once the session the gate let go has begun), and a plan limit one run meets holds every run of that agent here until it resets" },
+  { key: "run.gate", env: "", tree: false, kind: "plugin", description: "a condition on the agent working alone: the gate (plugins/gates/<name>) strom asks before each session of strom run — go on, wait or stop; its name, then what it is given (strom gate list; e.g. claude-usage 10: the Claude subscription's daily ration, 10 points in hand; claude-usage 10 --cap 95: and never past 95 % of the week, before every session of every run, no “start anyway”) — only you set it. Runs side by side on this computer ask it one at a time (the next once the session the gate let go has begun), and a plan limit one run meets holds every run of that agent here until it resets. off: none is asked and nothing watches the use — work started from the Strom app starts at once, on and on too (every research on this computer; only you, in your own terminal; back: strom config unset run.gate)" },
   // Read from the config file only, changed by the user alone: a standing "start anyway" past the gate's answer.
   { key: "run.gate.anyway", env: "", tree: false, kind: "choice", choices: ["ask", "start"], description: "when the gate run.gate would not start the tasks a person starts by hand (strom run in their terminal, a link of the Strom app): ask (default — “start anyway?”) or start (started without the question, one line says so) — the agent working on and on by itself (--loop, --until), an agent's own strom run and a script keep to the gate as before, and no cap of the gate (--cap) is ever gone past; every research on this computer; only you set it" },
   // Read from the config file only, changed by the user alone: a standing yes to the agent's subscription or credit.
   { key: "run.confirm", env: "", tree: false, kind: "choice", choices: ["ask", "no"], description: "the question before the agent starts from a link of the Strom app (a conversation, a task, the work on the queue, a conflict left to the agent, the identification of places, the history of a house): ask (default — said and asked in the terminal) or no (started at once, one line says so; what says a price in money — save the history of a house asked for, its estimate one line —, a consent, a deletion, a request sent and the gate run.gate still ask; an agent's own command is never let through) — every research on this computer; only you set it, in your terminal or the Strom app on this computer" },
   // Read from the config file only, changed by the user alone: how fast strom may take images of an archive whose
-  // terms restrict automation, once the user allowed it slowly (core/terms.ts).
-  { key: "archive.pace", env: "", tree: false, kind: "pace", description: "a person's pace for the images of an archive whose terms restrict automated access, once you allowed it slowly: seconds between two images, then requests to the archive an hour, its catalogue counted too (default \"10 120\"; auto: the default) — the service's own pace stays the slowest; one archive's own: strom allow host <host> --pace/--per-hour — only you set it" },
+  // terms restrict automation, slowly — with the user's permission, else by default (core/terms.ts).
+  { key: "archive.pace", env: "", tree: false, kind: "pace", description: "a person's pace for the images of an archive whose terms restrict automated access, taken slowly: seconds between two images, then requests to the archive an hour, its catalogue counted too (default \"10 120\"; auto: the default) — the service's own pace stays the slowest; one archive's own: strom allow host <host> --pace/--per-hour — only you set it" },
+  // Read from the config file only; milder (ask → auto, manual → anything) by the user alone, stricter by anyone.
+  { key: "archive.way", env: "", tree: false, kind: "choice", choices: ARCHIVE_WAYS, description: "how strom takes the images of an archive whose terms restrict automated access (or are not known) where you decided nothing for it: auto (default — slowly through strom, else through the agent's browser, else by hand: the first way the archive lets, without a question; by hand where it wants its own consent first or names AI tools it keeps out), ask (a question for each archive) or manual (by hand only) — your decision for one archive goes first: strom allow archive <host> --way slow|browser|manual; an agent may only make it stricter" },
   // Read from the config file only, changed by the user alone: how fast the agent's browser saves the images of an
   // archive only a person's browser goes to, once the user allowed it "through the browser" (core/terms.ts browserPace).
   { key: "browser.pace", env: "", tree: false, kind: "pace", description: "a person's pace for the images the agent's browser saves at an archive only a person's browser goes to, once you allowed it \"through the browser\": seconds between two images (a small random part on top of each), then images from the archive an hour, every session and research on this computer counted together, then images in a row and the pause after them in seconds (default \"5 120 20 180\": at most 20 in a row, then 3 minutes; in a row 0: no such limit; auto: the default) — one archive's own: strom allow host <host> --pace/--per-hour/--burst — — never faster than the archive's own pace, never more an hour than its own cap; past the hour the agent works on other things and goes on later — only you set it" },
@@ -403,15 +438,19 @@ export const SETTINGS: SettingDef[] = [
   { key: "stories", env: "STROM_STORIES", tree: true, kind: "choice", choices: ["yes", "no"], description: "stories of the ancestors for the family, written from the facts: yes (default — strom proposes one once a person's life is told by records), no — the user is told when the research starts and may say no" },
   { key: "stories.sources", env: "STROM_STORIES_SOURCES", tree: true, kind: "choice", choices: ["yes", "no"], description: "before a story is written, a search beyond the registers — newspapers, directories, military, land and court records, graves, the history of the place — so the story can tell more, every word still on a record: yes (default, while stories are on), no (the story from what the research found)" },
   { key: "stories.history", env: "STROM_STORIES_HISTORY", tree: true, kind: "choice", choices: ["yes", "no"], description: "the history of the places (experiments.history) in the stories: the events of their time at the ancestors' places, each with its source, told as the background of the life — never as what the person did: yes (default, while the history is on), no (the stories without it); an approved story is never rewritten for it" },
-  { key: "sync.edits", env: "STROM_SYNC_EDITS", tree: true, kind: "choice", choices: ["conflict", "user"], description: "your edits in the Strom app (or another program's file) to a fact a record proves, taken by strom sync: conflict (default — the research keeps the record's, a conflict for you to decide) or user (your edit wins, the record's fact is withdrawn with the reason)" },
+  { key: "sync.edits", env: "STROM_SYNC_EDITS", tree: true, kind: "choice", choices: ["conflict", "user"], description: "your edits in the Strom app (or another program's file) to a fact a record proves, where the research changed it since the app loaded it or it is not certain what you saw there (a file taken in for you, one that does not say what the app had loaded): conflict (default — the research keeps the record's, a conflict for you to decide) or user (your edit wins, the record's fact is withdrawn with the reason). What you saw in the app, changed and sent yourself holds at once with either" },
   { key: "sync.importAsk", env: "", tree: true, kind: "number", description: `the people one send of the Strom app adds with no mark of an import (an older app's) from which What waits asks whether they came of a family tree taken over — an import or a merge in the app — and not of your own edits (strom sync as-import): default ${IMPORT_ASK}, a whole number, 0 never` },
   // Read from the config files only (the user's or the tree's) — no variable: turning it off is the user's decision.
-  { key: "sync.review", env: "", tree: true, kind: "choice", choices: ["off", "on"], description: "what the Strom app sends: off (default — written at once: additions, the leads corrected, a record's fact changed a conflict for you to decide; strom sync undo takes a send back) or on (each send waits for your word: the menu's What waits for you) — an archive writes always" },
+  { key: "sync.review", env: "", tree: true, kind: "choice", choices: ["off", "on"], description: "what the Strom app sends: off (default — written at once: additions, the leads corrected, what you changed of a value you saw; a conflict for you to decide where the research changed it since; strom sync undo takes a send back) or on (each send waits for your word: the menu's What waits for you) — an archive writes always" },
   // Read from the config files only (the user's or the tree's) — no variable: what a reading again asks of the person is theirs.
   { key: "read.sourceTask", env: "", tree: true, kind: "choice", choices: ["ask", "always", "never"], description: "a source read again from its original that differs from its transcript in a matter of fact both its readers are sure of: ask (default — no task, the reading kept beside the source, said to differ and not verified until you decide: now with the agent, into the queue, or just keep it; a transcript you confirmed: set aside for your review or just keep it — strom source reading S…, the Strom app; a task of the source not ended takes nothing until then), always (a task to hold the two against each other at once, or the source's task not ended takes the places; a transcript you confirmed: a wording with the new places proposed to you for review, never a task of the agent's) or never (kept beside the source, said not verified, no task)" },
   // Read from the config files only (the user's or the tree's) — no variable: letting the agent decide is the user's decision.
-  { key: "hypotheses.decide", env: "", tree: true, kind: "choice", choices: ["person", "agent"], description: "who decides the hypotheses (the uncertain links between people): agent (default where nothing is set — the agent decides once a cited record points to one variant; a branch of 10 or more people off the tree only with two sources and no objection, else it proposes; it never changes your decision) or person (the agent proposes, you decide in What waits for you; back to it: strom config set hypotheses.decide person) — only you let the agent decide where person is set (strom setup recommends agent); an archive: nobody decides" },
-  { key: "main.person", env: "STROM_MAIN_PERSON", tree: true, kind: "person", description: "the main person of the tree (P…): first in the GEDCOM files — the Strom app opens on them (default: the nearest person descended from every research's focus, else the first research's focus)" },
+  { key: "hypotheses.decide", env: "", tree: true, kind: "choice", choices: ["person", "agent"], description: "who decides the hypotheses (the uncertain links between people) and the tasks to look at again after a change of the tree: agent (default where nothing is set — the agent decides once a cited record points to one variant; a branch of 10 or more people off the tree only with two sources and no objection, else it proposes; the marked tasks it keeps, rewords, drops or merges in its run, each undone with strom task review --undo — your own tasks and what it is not sure of it only proposes; it never changes your decision) or person (the agent proposes, you decide in What waits for you; back to it: strom config set hypotheses.decide person) — only you let the agent decide where person is set (strom setup recommends agent); a value set for the hypotheses before holds for the tasks too; an archive: nobody decides" },
+  // Read from this computer's settings only (core/handoverdecide.ts; --for-tree too) — no variable, nothing of a
+  // research's strom.json: letting the agent decide is the user's decision on this computer.
+  { key: "handover.decide.own", env: "", tree: false, kind: "choice", choices: ["human", "agent"], description: "who decides the result of a task handed over to another computer of yours: human (default — you take it in) or agent (an agent looks at it first and strom writes what it is sure of as one change, undone with strom task undo; the rest waits for you; it costs the agent's usage). Kept on this computer only (--for-tree: for this research here), never with the research; agent is set only by you, in your own terminal or for one research in the Strom app on this computer, human by anybody" },
+  { key: "handover.decide.other", env: "", tree: false, kind: "choice", choices: ["human", "agent"], description: "the same for a result of somebody else: human (default) or agent — a person who may be one of the tree already always waits for you, and so does every new person, family and detail not compared with a scan" },
+  { key: "main.person", env: "STROM_MAIN_PERSON", tree: true, kind: "person", description: "the main person of the tree (P…): first in the GEDCOM files — the Strom app opens on them (default: worked out from the lines: the person the most of them lead to — descended from a line's focus, or its focus — the nearest one; lines with nobody in common: the first line's focus)" },
   { key: "excerpts.quality", env: "STROM_EXCERPTS_QUALITY", tree: true, kind: "choice", choices: EXCERPT_QUALITIES, description: "the entries cut out of their scans in the file for the Strom app (output/tree-strom.ged): small (1000 px, grey — half the size), normal (default, 1200 px), sharp (1600 px)" },
   { key: "excerpts.for", env: "STROM_EXCERPTS_FOR", tree: true, kind: "choice", choices: EXCERPT_SCOPES, description: "whose entries get their image in the Strom app: none (the file without images), line (the ancestors), family (default: the ancestors and their families), connected (anyone linked to them), all (every source with an excerpt: the entries nobody cites too, where they still fit under excerpts.mb, the cited never made smaller for them)" },
   { key: "excerpts.mb", env: "STROM_EXCERPTS_MB", tree: true, kind: "number", description: `limit of all the images in one file for the Strom app, MB (default ${EXCERPTS_MAX_MB}): over it they are made smaller, then the farthest from the research left out; with excerpts.for all, the entries nobody cites only where there is room — strom says so` },
@@ -455,7 +494,7 @@ export const SETTINGS: SettingDef[] = [
   { key: "houses", env: "", tree: true, kind: "choice", choices: ["off", "on"], description: "the history of the tree's houses looked for by itself: a municipality's skeleton (its lordship, parish, land registers, maps) once, then the houses where the direct ancestors lived long enough over a hundred years ago, a few at a time after the family research (one house the person asks for comes on top whatever this is: strom house request): on or off (unset: off) — only you turn it on (the menu's settings, the Strom app, strom config set houses on in a terminal), for every research on this computer or with --for-tree for one (a tree's own value wins both ways); off is anyone's — the houses' tasks raised by themselves are set aside, back once on" },
   { key: "houses.look", env: "", tree: true, kind: "choice", choices: ["on", "off"], description: "with the history of the houses, also their look: a task of a house's look after its research, only where its look check says there is more to find (material nobody read, a picture of the municipality that seems to show it, a source that describes the building more) or material is given to a researched house: on (default) or off (the look stays as the house's research wrote it)" },
   // Read from the config files only — no variable, no flag: the person alone turns it on (the Strom app, a terminal), off is anyone's.
-  { key: "regions.auto", env: "", tree: true, kind: "choice", choices: ["off", "on"], description: "frames of people and houses on photos (spec 188): off (default — frames only by hand, or the person's Find people and houses on a photo) or on (a file sorted as a photo gets a task for the agent to propose frames of the people and houses on it: proposals only, nothing assigned). Turned on by the person alone" },
+  { key: "regions.auto", env: "", tree: true, kind: "choice", choices: ["off", "on"], description: "frames of people and houses on photos (spec 188): off (default — frames only by hand, or the person's Find people and houses on a photo) or on (the agent proposes frames of the people and houses on the photos of the material: in the same task that sorts them, with intake.auto on, and in the same reading of a sort — strom material sort, --what says otherwise; a file sorted as a photo by hand gets a task of its own; a photo looked at once is not looked at again unasked. Proposals only, nothing assigned). Turned on by the person alone" },
   { key: "houses.privatePictures", env: "", tree: true, kind: "choice", choices: ["off", "on"], description: "pictures of a house for private use (spec 145 T15): off (default — only a picture under a free licence is taken in) or on (a picture of the house anywhere on the web is taken in too, its licence unknown: marked private — the research's own outputs carry it with its source, what goes out to others only its link; robots.txt and each site's pace hold as ever). Turned on by the person alone" },
   { key: "mode", env: "", tree: false, kind: "choice", choices: ["research", "archive"], description: "what a new research on this computer is: research (default — an agent works on it; while none is here it waits for one, kept as an archive) or archive (the data come from the Strom app, no agent — the person's choice: the setup wizard asks it with an agent here, the menu's settings) — a research's own: strom mode" },
   { key: "updates", env: "STROM_UPDATES", tree: false, kind: "choice", choices: ["check", "off"], description: "look for new versions of strom: check (default — at most once a day, one small file from the project's releases; strom says so, strom update installs it) or off" },
@@ -526,6 +565,7 @@ const FIELDS: Record<string, string> = {
   "run.gate.anyway": "runGateAnyway",
   "run.confirm": "runConfirm",
   "archive.pace": "archivePace",
+  "archive.way": "archiveWay",
   "browser.pace": "browserPace",
   "browser.name": "browserName",
   "read.app": "readApp",
@@ -825,6 +865,8 @@ export class Settings {
       const t = readStored(tree, key, who);
       if (t !== undefined) return { value: t, source: "tree" };
     }
+    // the condition switched off is kept apart from its name (runGateOff)
+    if (key === "run.gate" && this.runGateOff()) return { value: GATE_OFF, source: "config" };
     const u = readStored(this.config, key, who);
     if (u !== undefined) return { value: def.kind === "path" ? asPath(String(u), this.env) : u, source: "config" };
     return undefined;
@@ -1186,6 +1228,15 @@ export class Settings {
   /** The gate of working alone, if the user set one (the config file only). */
   runGate(): string | undefined {
     return this.config.runGate || undefined;
+  }
+
+  /**
+   * The condition switched off by the person (run.gate off, B088): work started by hand or from the Strom app is asked
+   * no gate and nothing for the want of one — none set (undefined runGate, false here) stays as it was: a loop from the
+   * app offers a number of tasks or a gate instead. A gate set (by an older strom too) is never off.
+   */
+  runGateOff(): boolean {
+    return this.config.runGateOff === true && !this.config.runGate;
   }
 
   /** When the gate would not start the tasks a person starts by hand: ask (the default) or start (the config file only, the person's). */

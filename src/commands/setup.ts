@@ -10,7 +10,8 @@ import { spawnSync } from "node:child_process";
 import { APP_URL_INVALID_SETTING, register } from "../cli/registry.ts";
 import type { Context } from "../cli/context.ts";
 import { lines, secondsIn, shellArg, table } from "../cli/format.ts";
-import { appWebPages, checkValue, configFile, DEFAULT_BUDGET, IMPORT_ASK, DEFAULT_HISTORY_PACE, DEFAULT_LIVE_IDLE_MINUTES, DEFAULT_READ_PARALLEL, DEFAULT_RUN_MINUTES, DEFAULT_RUN_PARALLEL, HISTORY_PACES, historySwitches, OTHER_ENV, readStored, SETTINGS, settingDef, settingDescription, writeStored, type SettingDef } from "../core/config.ts";
+import { decidesOf, decideSource, keepDecide, letsAgent, type Decides } from "../core/handoverdecide.ts";
+import { appWebPages, ARCHIVE_WAYS, GATE_OFF, checkValue, configFile, DEFAULT_BUDGET, IMPORT_ASK, DEFAULT_HISTORY_PACE, DEFAULT_LIVE_IDLE_MINUTES, DEFAULT_READ_PARALLEL, DEFAULT_RUN_MINUTES, DEFAULT_RUN_PARALLEL, HISTORY_PACES, historySwitches, OTHER_ENV, readStored, SETTINGS, settingDef, settingDescription, writeStored, type SettingDef } from "../core/config.ts";
 import { syncAgentFiles } from "../agents/files.ts";
 import type { Input, Media, Task, TreeConfig } from "../core/model.ts";
 import type { UserConfig } from "../core/config.ts";
@@ -23,6 +24,8 @@ import { openForUser } from "../core/open.ts";
 import { isValidLang, langName } from "../core/lang.ts";
 import { detectAgent, isAgent, withoutAgentMarks } from "../core/which.ts";
 import { agentName, sandboxHere, writeProblems } from "../core/writable.ts";
+import { inHelp } from "../core/helpmode.ts";
+import { atWorkIn } from "../core/session.ts";
 import { agentInAncestry } from "../core/trust.ts";
 import { agentsHere, DESKTOP_APPS, inDesktopApp, whereToTalk } from "../core/apps.ts";
 import { codexBrowserSkill, codexHookState } from "../core/codexhook.ts";
@@ -64,7 +67,7 @@ import type { UIKey } from "../cli/ui.ts";
 import { globalTargets, installGlobal } from "../agents/global.ts";
 import { placeholders, ui, UI } from "../cli/ui.ts";
 import { adoptSeal, foundTrees } from "../cli/seal.ts";
-import { PERMISSION_LEVELS, type AgentPermissions, type HistoryPace } from "../core/config.ts";
+import { PERMISSION_LEVELS, type AgentPermissions, type ArchiveWaySetting, type HistoryPace } from "../core/config.ts";
 import { kindsAdded, kindsOf } from "../core/eventkinds.ts";
 import { PROFILES, type Tier } from "../agents/profiles.ts";
 import { agentSettingsSaid, EFFORTS, hasEffort, ownEffort, raisesEffort, RECOMMENDED_EFFORT } from "../agents/effort.ts";
@@ -84,6 +87,7 @@ import { loadRollup, manyWeb, type Unit } from "../core/readstats.ts";
 import { WEB_PER_HOST, WEB_SOFT } from "../core/metrics.ts";
 import { isArchive } from "../core/mode.ts";
 import { fixEnv, fixesDoctorLine } from "./fixchecks.ts";
+import { followArchiveWay } from "./archives.ts";
 import { placeOf, sampleFiles } from "../core/clouddrive.ts";
 import { check } from "../core/check.ts";
 import { assertIntact, OTHER_KEY, verifyFull } from "../core/integrity.ts";
@@ -303,12 +307,38 @@ function gitLost(dir: string): boolean {
   }
 }
 
+/** The code of a check that itself failed (--json). */
+export const CHECK_CRASHED = "check.crashed";
+
+/** Where an error strom did not expect came from: its functions, the innermost first (for strom's report; none of an error said on purpose). */
+function crashedIn(err: Error): string {
+  if (err instanceof StromError) return "";
+  const at = [...(err.stack ?? "").matchAll(/^\s+at (?:async )?([\p{L}$_][\p{L}\p{N}$_.]*) \(/gmu)].map((m) => m[1]!).filter((x) => x !== "step").slice(0, 3);
+  return at.length ? ` (${at.join(" ← ")})` : "";
+}
+
 function diagnose(ctx: Context, pre: { bridges?: BridgesHere; name?: (name: string) => string } = {}): Check[] {
   const lang = ctx.uiLang();
   const t = (key: UIKey, values: Record<string, string | number> = {}) => ui(lang, key, values);
   const checks: Check[] = [];
   const add = (name: string, status: Check["status"], detail: string, fix?: string, repair?: Check["repair"]) =>
     checks.push({ name, label: t(`ui.doc.${name}` as UIKey), status, detail, ...(fix ? { fix } : {}), ...(repair ? { repair } : {}) });
+  // one check on its own: one that fails is said as a problem of its own and the others go on (K081: one missing text
+  // ended the whole of doctor, and strom error's report said nothing of the computer)
+  const told = new Set<string>();
+  const step = <T>(name: string, fn: () => T): T | undefined => {
+    try {
+      return fn();
+    } catch (e) {
+      const err = e as Error;
+      // (the same thing met by a check after it — a research's file broken: said once)
+      if (told.has(err.message)) return undefined;
+      told.add(err.message);
+      add(name, "fail", t("ui.doc.crashed", { error: `${err.message}${crashedIn(err)}` }), (err instanceof StromError ? err.hint : undefined) ?? "strom error");
+      checks.at(-1)!.code = CHECK_CRASHED;
+      return undefined;
+    }
+  };
   // what is being checked, on one line of the person's terminal rewritten (a research on a slow drive takes minutes:
   // found on Windows, a research on OneDrive — doctor said nothing for five and a half)
   const showing = ctx.io.tty && !ctx.json && !isAgent(ctx.env);
@@ -316,7 +346,7 @@ function diagnose(ctx: Context, pre: { bridges?: BridgesHere; name?: (name: stri
     if (showing) ctx.io.stderr(`\r\x1b[K${t("ui.doc.progress", { what: of ? `${t(`ui.doc.${name}` as UIKey)} · ${of}` : t(`ui.doc.${name}` as UIKey) })}`);
   };
   try {
-    diagnoseInto(ctx, checks, t, add, progress, pre);
+    diagnoseInto(ctx, checks, t, add, progress, step, pre);
   } finally {
     if (showing) ctx.io.stderr("\r\x1b[K");
   }
@@ -365,51 +395,72 @@ function diagnoseInto(
   t: (key: UIKey, values?: Record<string, string | number>) => string,
   add: (name: string, status: Check["status"], detail: string, fix?: string, repair?: Check["repair"]) => void,
   progress: (name: string, of?: string) => void,
+  step: <T>(name: string, fn: () => T) => T | undefined,
   pre: { bridges?: BridgesHere; name?: (name: string) => string } = {},
 ): void {
   const lang = ctx.uiLang();
   // a research's name as the checks say it
   const said = pre.name ?? ((n: string) => n);
 
+  // (one research that cannot be read ends none of the checks: said as the trees' own)
+  const known = step("trees", () => ctx.knownTrees());
+  const trees = known ?? [];
   // The program itself: the installer's (its own Node), or npm's or the sources' on the Node of the computer.
   // the channel said only when it is beta (the releases are what strom is: nothing said)
-  const beta = updateChannel(ctx.env) === "beta" ? ` · ${t("ui.doc.beta")}` : "";
-  if (installation().kind === "installed")
-    add("program", "ok", `${t("ui.doc.installed", { version: VERSION, node: process.version })}${beta}${secondLine(ctx, t)}`);
-  // run from the sources or npm as a second strom (STROM_ISOLATED with STROM_COMMAND): said all the same
-  else if (ownCommand(ctx.env) && nodeOk(process.version)) add("program", "ok", `${t("ui.doc.innode", { version: VERSION, node: process.version })}${beta}${secondLine(ctx, t)}`);
-  else if (nodeOk(process.version)) add("program", "ok", `${t("ui.doc.innode", { version: VERSION, node: process.version })}${beta}`);
-  else add("program", "fail", t("ui.doc.oldnode", { node: process.version }), "https://nodejs.org");
+  step("program", () => {
+    const beta = updateChannel(ctx.env) === "beta" ? ` · ${t("ui.doc.beta")}` : "";
+    if (installation().kind === "installed")
+      add("program", "ok", `${t("ui.doc.installed", { version: VERSION, node: process.version })}${beta}${secondLine(ctx, t)}`);
+    // run from the sources or npm as a second strom (STROM_ISOLATED with STROM_COMMAND): said all the same
+    else if (ownCommand(ctx.env) && nodeOk(process.version)) add("program", "ok", `${t("ui.doc.innode", { version: VERSION, node: process.version })}${beta}${secondLine(ctx, t)}`);
+    else if (nodeOk(process.version)) add("program", "ok", `${t("ui.doc.innode", { version: VERSION, node: process.version })}${beta}`);
+    else add("program", "fail", t("ui.doc.oldnode", { node: process.version }), "https://nodejs.org");
+  });
   // an update an app packaged for Windows installed for itself alone (core/packaged.ts): that app runs another strom
-  const copies = installation().kind === "installed" ? privateCopies(ctx.env, installation().root!) : [];
-  if (copies.length) add("packaged", "warn", t("ui.doc.packaged.copy", { folders: copies.map((c) => ctx.display(c)).join(", ") }), "strom doctor --fix", "packaged");
+  step("packaged", () => {
+    const copies = installation().kind === "installed" ? privateCopies(ctx.env, installation().root!) : [];
+    if (copies.length) add("packaged", "warn", t("ui.doc.packaged.copy", { folders: copies.map((c) => ctx.display(c)).join(", ") }), "strom doctor --fix", "packaged");
+  });
   // the older versions of strom an update could not remove (another program held them): strom tidy takes them
-  if (installation().kind === "installed") {
-    const root = installation().root!;
-    const old = oldVersions(root, appDirsInUse(root, ctx.knownTrees().map((k) => k.root)), ctx.researchFolders());
-    const names = [...old.dirs, ...(old.prune ? ["app"] : [])];
-    if (names.length) add("versions", "warn", t("ui.doc.versions.left", { names: names.join(", ") }), "strom tidy");
-  }
+  step("versions", () => {
+    if (installation().kind === "installed") {
+      const root = installation().root!;
+      const old = oldVersions(root, appDirsInUse(root, trees.map((k) => k.root)), ctx.researchFolders());
+      const names = [...old.dirs, ...(old.prune ? ["app"] : [])];
+      if (names.length) add("versions", "warn", t("ui.doc.versions.left", { names: names.join(", ") }), "strom tidy");
+    }
+  });
   // The backup before another channel or an older version: one that could not be made (nothing switches until it is),
   // else where the last one is, for a month
-  const backup = lastBackup(ctx.env, BACKUP_SAID_DAYS);
-  if (ctx.backupFailed) add("backup", "fail", t("ui.error.backup.failed", ctx.backupFailed.params ?? {}), t(`ui.error.${ctx.backupFailed.hintCode ?? "backup.failed"}.hint` as UIKey, ctx.backupFailed.params ?? {}));
-  else if (backup) add("backup", "ok", lastBackupLine(lang, backup));
+  step("backup", () => {
+    const backup = lastBackup(ctx.env, BACKUP_SAID_DAYS);
+    if (ctx.backupFailed) add("backup", "fail", t("ui.error.backup.failed", ctx.backupFailed.params ?? {}), t(`ui.error.${ctx.backupFailed.hintCode ?? "backup.failed"}.hint` as UIKey, ctx.backupFailed.params ?? {}));
+    else if (backup) add("backup", "ok", lastBackupLine(lang, backup));
+  });
   // A connector runs fenced in on the Node strom runs on; only from Node 25 does the fence keep it off the network too.
   // The installer's Node comes with strom update; npm's and the sources' are the person's own.
-  if (installation().kind !== "installed" && !fenceKeepsNetOff(process.version) && listConnectors(ctx.settings.shared()?.value).length)
-    add("fence", "warn", t("ui.doc.fence.net", { node: process.version }), "https://nodejs.org");
+  step("fence", () => {
+    if (installation().kind !== "installed" && !fenceKeepsNetOff(process.version) && listConnectors(ctx.settings.shared()?.value).length)
+      add("fence", "warn", t("ui.doc.fence.net", { node: process.version }), "https://nodejs.org");
+  });
   // the tree's strom.cmd of an installation whose path no folder of the profile names in ASCII: it works by chcp alone
   // (no console, no chcp: the agents' hooks and their strom through the research fail)
-  const launcher = stromLauncher();
-  if (process.platform === "win32" && shimNeedsCodePage(launcher.command, launcher.args, ctx.env)) add("shim", "warn", t("ui.doc.shim.codepage"));
-  const newer = knownNewerVersion(ctx.settings, ctx.env);
-  if (newer) add("update", "warn", t("ui.doc.update.new", { version: newer }), "strom update");
+  step("shim", () => {
+    const launcher = stromLauncher();
+    if (process.platform === "win32" && shimNeedsCodePage(launcher.command, launcher.args, ctx.env)) add("shim", "warn", t("ui.doc.shim.codepage"));
+  });
+  step("update", () => {
+    const newer = knownNewerVersion(ctx.settings, ctx.env);
+    if (newer) add("update", "warn", t("ui.doc.update.new", { version: newer }), "strom update");
+  });
 
   progress("git");
-  const g = timed("doctor.git", () => gitVersion(ctx.env));
-  if (g) add("git", "ok", g);
-  else add("git", "fail", t("ui.doc.missing"), process.platform === "linux" ? linuxGitCommand() : FIX, "git");
+  const g = step("git", () => {
+    const g = timed("doctor.git", () => gitVersion(ctx.env));
+    if (g) add("git", "ok", g);
+    else add("git", "fail", t("ui.doc.missing"), process.platform === "linux" ? linuxGitCommand() : FIX, "git");
+    return g;
+  });
 
   const home = ctx.settings.home();
   if (!home) add("home", "fail", t("ui.doc.notsetup"), "strom setup");
@@ -422,374 +473,443 @@ function diagnoseInto(
     const inProgram = (p: string | undefined) => !!p && !!insideProgram(p, { settings: configDir(ctx.env) });
     const program = (p: string) => `${ctx.display(p)} · ${t("ui.doc.home.program")}`;
     const homeIn = inProgram(home.value);
-    if (homeIn) add("home", "warn", program(home.value), "strom setup");
-    else if (isolated(ctx.env) && path.resolve(home.value) === path.resolve(defaultHome(regular))) add("home", "warn", `${ctx.display(home.value)} · ${t("ui.doc.home.regular")}`, "strom setup");
-    else add("home", exists ? "ok" : "fail", ctx.display(home.value), exists ? undefined : "strom setup");
+    step("home", () => {
+      if (homeIn) add("home", "warn", program(home.value), "strom setup");
+      else if (isolated(ctx.env) && path.resolve(home.value) === path.resolve(defaultHome(regular))) add("home", "warn", `${ctx.display(home.value)} · ${t("ui.doc.home.regular")}`, "strom setup");
+      else add("home", exists ? "ok" : "fail", ctx.display(home.value), exists ? undefined : "strom setup");
+    });
     // git where the family trees are (ticket B4): on a network or redirected drive git cannot tell the folder it works
     // in, and no tree there keeps its history — said as strom init says it
-    if (g)
-      for (const dir of [...new Set([home.value, ctx.settings.trees()?.value].filter((p): p is string => !!p && fs.existsSync(p)))])
-        if (timed("doctor.gitdir", () => gitLost(dir))) add("gitdir", "warn", t("ui.doc.gitdir.cwd", { where: ctx.display(dir) }), t("ui.error.init.failed.hint"));
+    step("gitdir", () => {
+      if (g)
+        for (const dir of [...new Set([home.value, ctx.settings.trees()?.value].filter((p): p is string => !!p && fs.existsSync(p)))])
+          if (timed("doctor.gitdir", () => gitLost(dir))) add("gitdir", "warn", t("ui.doc.gitdir.cwd", { where: ctx.display(dir) }), t("ui.error.init.failed.hint"));
+    });
     const shared = ctx.settings.shared()!;
     const sharedOk = SHARED_DIRS.every((d) => fs.existsSync(path.join(shared.value, d)));
-    if (inProgram(shared.value)) add("shared", "warn", program(shared.value), "strom setup");
-    else add("shared", sharedOk ? "ok" : "warn", ctx.display(shared.value), sharedOk ? undefined : "strom setup --yes");
-    const trees = ctx.knownTrees();
+    step("shared", () => {
+      if (inProgram(shared.value)) add("shared", "warn", program(shared.value), "strom setup");
+      else add("shared", sharedOk ? "ok" : "warn", ctx.display(shared.value), sharedOk ? undefined : "strom setup --yes");
+    });
     // a network drive, a cloud's folder: each file strom looks at goes over the network, one kept only online is
     // downloaded whole — said with what to do (the person's; nothing downloaded or changed here, core/clouddrive.ts)
     progress("place");
-    const place = timed("doctor.place", () =>
-      exists ? placeOf(home.value, sampleFiles([path.join(shared.value, "media"), ...trees.slice(0, 3).map((k) => path.join(k.root, "data"))]), ctx.env) : undefined,
-    );
-    if (place) {
-      const where = ctx.display(home.value);
-      const detail = place.kind === "network" ? t("ui.doc.place.network", { where, what: place.what }) : t("ui.doc.place.cloud", { where, what: place.what });
-      const online = place.online ? ` · ${t("ui.doc.place.online", { looked: place.looked, online: place.online })}` : "";
-      // (iCloud on a Mac: Finder's own words, and a folder outside it — K067)
-      const fix = place.kind === "network" && !place.online ? "ui.doc.place.network.fix" : place.what === "iCloud" ? "ui.doc.place.cloud.fix.icloud" : "ui.doc.place.cloud.fix";
-      add("place", "warn", detail + online, t(fix, { folder: ctx.display(path.join(userHome(ctx.env), "Strom")) }));
-    }
+    step("place", () => {
+      const place = timed("doctor.place", () =>
+        exists ? placeOf(home.value, sampleFiles([path.join(shared.value, "media"), ...trees.slice(0, 3).map((k) => path.join(k.root, "data"))]), ctx.env) : undefined,
+      );
+      if (place) {
+        const where = ctx.display(home.value);
+        const detail = place.kind === "network" ? t("ui.doc.place.network", { where, what: place.what }) : t("ui.doc.place.cloud", { where, what: place.what });
+        const online = place.online ? ` · ${t("ui.doc.place.online", { looked: place.looked, online: place.online })}` : "";
+        // (iCloud on a Mac: Finder's own words, and a folder outside it — K067)
+        const fix = place.kind === "network" && !place.online ? "ui.doc.place.network.fix" : place.what === "iCloud" ? "ui.doc.place.cloud.fix.icloud" : "ui.doc.place.cloud.fix";
+        add("place", "warn", detail + online, t(fix, { folder: ctx.display(path.join(userHome(ctx.env), "Strom")) }));
+      }
+    });
     // the trees' folder and the trees known elsewhere that lie there — what the home's line said already left out
-    const treeFolders = [...new Set([ctx.settings.trees()?.value, ...trees.map((k) => k.root)].filter((p): p is string => inProgram(p)))];
-    const treesIn = treeFolders.filter((p) => !(homeIn && holdsPath(home.value, p)) && !treeFolders.some((o) => o !== p && holdsPath(o, p)));
-    // the research of this folder strom does not know (outside the trees' folder, never remembered): links of the Strom
-    // app do not find it — said, with what adds it (K074; its bridge or its menu remembers it too)
-    const here = findTreeUpwards(ctx.cwd);
-    const unknownHere = here && !treeKnown(ctx.settings, here) ? (readJsonIfExists<TreeConfig>(path.join(here, "strom.json"))?.name ?? path.basename(here)) : undefined;
-    const listed = trees.length ? trees.map((k) => said(k.name)).join(", ") : t("ui.doc.none");
-    if (treesIn.length) add("trees", "warn", treesIn.map(program).join(" · "), "strom setup");
-    else if (unknownHere !== undefined) add("trees", "warn", `${listed} · ${t("ui.doc.trees.unknown", { name: said(unknownHere) })}`, "strom trees use .");
-    else add("trees", "ok", listed);
+    if (known) step("trees", () => {
+      const treeFolders = [...new Set([ctx.settings.trees()?.value, ...trees.map((k) => k.root)].filter((p): p is string => inProgram(p)))];
+      const treesIn = treeFolders.filter((p) => !(homeIn && holdsPath(home.value, p)) && !treeFolders.some((o) => o !== p && holdsPath(o, p)));
+      // the research of this folder strom does not know (outside the trees' folder, never remembered): links of the Strom
+      // app do not find it — said, with what adds it (K074; its bridge or its menu remembers it too)
+      const here = findTreeUpwards(ctx.cwd);
+      const unknownHere = here && !treeKnown(ctx.settings, here) ? (readJsonIfExists<TreeConfig>(path.join(here, "strom.json"))?.name ?? path.basename(here)) : undefined;
+      const listed = trees.length ? trees.map((k) => said(k.name)).join(", ") : t("ui.doc.none");
+      if (treesIn.length) add("trees", "warn", treesIn.map(program).join(" · "), "strom setup");
+      else if (unknownHere !== undefined) add("trees", "warn", `${listed} · ${t("ui.doc.trees.unknown", { name: said(unknownHere) })}`, "strom trees use .");
+      else add("trees", "ok", listed);
+    });
     // the disk: what strom keeps beside each research (strom tidy frees it), the shared scans (only said)
     const named = new Set<string>();
-    let beside = 0;
-    let history = 0;
-    const much: string[] = [];
-    const wrong: string[] = [];
-    for (const k of trees) {
-      // the history: how much it takes; a check of it that found something wrong (packing it: core/history.ts)
-      progress("disk", k.name);
-      const size = timed("doctor.history", () => gitSize(k.root));
-      history += size ? size.loose + size.packed : 0;
-      const last = lastCompacted(k.root);
-      if (last && !last.ok) wrong.push(t("ui.doc.history.wrong", { name: said(k.name), error: last.error ?? "" }));
-      try {
-        // one step, the records read once: the research worked on is the one its check reads below (found on Windows,
-        // 2026-10-28: a research on a network's disk read twice)
-        const tree = timed("doctor.records", () => {
-          const opened = ctx.hasTree() && path.resolve(ctx.tree().root) === path.resolve(k.root) ? ctx.tree() : Tree.open(k.root, ctx.env);
-          for (const r of [...opened.list<Media>("media"), ...opened.list<Input>("input")]) if (r.sha) named.add(r.sha.toLowerCase());
-          return opened;
-        });
-        const plan = timed("doctor.tidy", () => tidyPlan(tree));
-        beside += plan.size.strom;
-        if (plan.frees >= TIDY_SAID) much.push(t("ui.doc.disk.tree", { name: said(k.name), size: mb(plan.frees, lang) }));
-      } catch {
-        // a tree not readable here: said by its own checks
+    // (what no research names is said only when every one was asked)
+    const allNamed = step("disk", () => {
+      let beside = 0;
+      let history = 0;
+      const much: string[] = [];
+      const wrong: string[] = [];
+      for (const k of trees) {
+        // the history: how much it takes; a check of it that found something wrong (packing it: core/history.ts)
+        progress("disk", k.name);
+        const size = timed("doctor.history", () => gitSize(k.root));
+        history += size ? size.loose + size.packed : 0;
+        const last = lastCompacted(k.root);
+        if (last && !last.ok) wrong.push(t("ui.doc.history.wrong", { name: said(k.name), error: last.error ?? "" }));
+        try {
+          // one step, the records read once: the research worked on is the one its check reads below (found on Windows,
+          // 2026-10-28: a research on a network's disk read twice)
+          const tree = timed("doctor.records", () => {
+            const opened = ctx.hasTree() && path.resolve(ctx.tree().root) === path.resolve(k.root) ? ctx.tree() : Tree.open(k.root, ctx.env);
+            for (const r of [...opened.list<Media>("media"), ...opened.list<Input>("input")]) if (r.sha) named.add(r.sha.toLowerCase());
+            return opened;
+          });
+          const plan = timed("doctor.tidy", () => tidyPlan(tree));
+          beside += plan.size.strom;
+          if (plan.frees >= TIDY_SAID) much.push(t("ui.doc.disk.tree", { name: said(k.name), size: mb(plan.frees, lang) }));
+        } catch {
+          // a tree not readable here: said by its own checks
+        }
       }
-    }
-    // a warning, never a repair: tidying takes the person's yes (strom tidy, the menu's settings → maintenance → disk space)
-    if (trees.length) add("disk", much.length ? "warn" : "ok", much.length ? much.join(" · ") : t("ui.doc.disk.ok", { size: mb(beside, lang) }), much.length ? t("ui.doc.disk.fix") : undefined);
-    if (trees.length) add("history", wrong.length ? "warn" : "ok", wrong.length ? wrong.join(" · ") : t("ui.doc.history.ok", { size: mb(history, lang) }));
-    if (sharedOk) {
-      progress("media");
-      const m = timed("doctor.media", () => sharedMedia(shared.value, named, Date.now() + mediaMs(ctx.env)));
-      add(
-        "media",
-        // files nobody here names, much of them: said as a warning (a material taken back, a tree taken off) — never removed
-        m.unnamed.bytes >= MEDIA_UNNAMED_SAID && trees.length ? "warn" : "ok",
-        t("ui.doc.media.ok", { size: mb(m.bytes, lang), n: m.files }) +
-          (m.twice.n ? t("ui.doc.media.twice", { n: m.twice.n, size: mb(m.twice.bytes, lang) }) : "") +
-          (m.unnamed.n && trees.length ? t("ui.doc.media.unnamed", { n: m.unnamed.n, size: mb(m.unnamed.bytes, lang) }) : "") +
-          (m.partial ? t("ui.doc.media.partial", { s: Math.round(mediaMs(ctx.env) / 1000) }) : ""),
-      );
-    }
+      // a warning, never a repair: tidying takes the person's yes (strom tidy, the menu's settings → maintenance → disk space)
+      if (trees.length) add("disk", much.length ? "warn" : "ok", much.length ? much.join(" · ") : t("ui.doc.disk.ok", { size: mb(beside, lang) }), much.length ? t("ui.doc.disk.fix") : undefined);
+      if (trees.length) add("history", wrong.length ? "warn" : "ok", wrong.length ? wrong.join(" · ") : t("ui.doc.history.ok", { size: mb(history, lang) }));
+      return trees.length > 0;
+    });
+    step("media", () => {
+      if (sharedOk) {
+        progress("media");
+        const m = timed("doctor.media", () => sharedMedia(shared.value, named, Date.now() + mediaMs(ctx.env)));
+        add(
+          "media",
+          // files nobody here names, much of them: said as a warning (a material taken back, a tree taken off) — never removed
+          m.unnamed.bytes >= MEDIA_UNNAMED_SAID && allNamed ? "warn" : "ok",
+          t("ui.doc.media.ok", { size: mb(m.bytes, lang), n: m.files }) +
+            (m.twice.n ? t("ui.doc.media.twice", { n: m.twice.n, size: mb(m.twice.bytes, lang) }) : "") +
+            (m.unnamed.n && allNamed ? t("ui.doc.media.unnamed", { n: m.unnamed.n, size: mb(m.unnamed.bytes, lang) }) : "") +
+            (m.partial ? t("ui.doc.media.partial", { s: Math.round(mediaMs(ctx.env) / 1000) }) : ""),
+        );
+      }
+    });
   }
 
   // Agents: their CLI or their desktop app — found, never started here.
   progress("agent");
-  const here = timed("doctor.agents", () => agentsHere(ctx.env));
+  const agents = step("agent", () => timed("doctor.agents", () => agentsHere(ctx.env)));
+  const here = agents ?? [];
   const found = here.map((a) => a.id);
-  const tree = treeSettings(ctx);
+  // (a research that cannot be opened: said once, the checks of the computer go on without it)
+  const tree = step("tree", () => treeSettings(ctx));
+  const treeFailed = tree === undefined && checks.some((c) => c.code === CHECK_CRASHED && (c.name === "tree" || c.name === "trees"));
   const chosen = ctx.settings.agent(tree).value;
   // None strom knows, and no person at a terminal: another agent or program runs strom (a bot on its own
   // server, found live: Grok Bot) — it does the research through strom, nothing is missing for it.
-  if (!found.length && (isAgent(ctx.env) || !ctx.io.tty)) add("agent", "ok", t("ui.doc.agent.other"));
-  else if (!found.length) add("agent", "fail", t("ui.doc.noagent"), `${FIX}  (${researchUrl(lang, "agents")})`, "agent");
-  else {
-    const names = found.map((id) => `${PROFILES[id]?.name ?? id}${id === chosen ? ` (${t("ui.doc.default")})` : ""}`).join(", ");
-    add("agent", found.includes(chosen) ? "ok" : "warn", names, found.includes(chosen) ? undefined : `strom agents use ${found[0]}`);
-    // Do the agents here know strom in any folder, and may they run it?
-    const missing = globalTargets(ctx.env).filter((x) => found.includes(x.agent) && !isInstalled(x));
-    const agentsMissing = [...new Set(missing.map((x) => PROFILES[x.agent]?.name ?? x.agent))];
-    if (isolated(ctx.env)) add("knows", "ok", t("ui.doc.knows.isolated"));
-    else if (agentsMissing.length) add("knows", "warn", t("ui.doc.knows.no", { agents: agentsMissing.join(", ") }), FIX, "knows");
-    else add("knows", "ok", t("ui.doc.knows.yes"));
-    const level = ctx.settings.agentPermissions();
-    if (found.includes(chosen)) {
-      const where = whereToTalk(chosen, ctx.settings.agentWhere(), ctx.env);
-      const other = here.find((a) => a.id === chosen)!;
-      add(
-        "where",
-        "ok",
-        where === "app" ? t("ui.doc.where.app", { app: DESKTOP_APPS[chosen]!.name }) : t("ui.doc.where.terminal", { agent: PROFILES[chosen]!.name }),
-        other.app && other.cli ? `strom config set agent.where ${where === "app" ? "terminal" : "app"}` : undefined,
-      );
-      // its app here, its CLI not (Claude without Claude Code in the terminal): the conversation works, what strom starts by
-      // itself does not — a warning, never a failure; strom doctor --fix offers Claude Code (core/agentcli.ts)
-      if (other.app && !other.cli) {
-        add("cli", "warn", t("ui.doc.cli.missing", { cli: PROFILES[chosen]!.name }), chosen === "claude" ? `${FIX}  (${claudeInstallLine()})` : PROFILES[chosen]!.url, "cli");
-        checks.at(-1)!.code = CLI_MISSING;
-      }
-      // Claude Code in the terminal logged in? What strom starts by itself (working alone, the readers, work from the
-      // Strom app) has its login, not the Claude app's (K040): said when `claude auth status` tells, nothing when it cannot
-      // (not in an archive: that line is not shown there, so nothing of the agent is started for it)
-      if (chosen === "claude" && other.cli && !ctx.archiveHere()) {
-        const env = withoutAgentMarks(ctx.env);
-        const loggedIn = timed("doctor.login", () => claudeLoggedIn(env, "claude", "doctor"));
-        if (loggedIn === true) add("login", "ok", t("ui.doc.login.ok"));
-        else if (loggedIn === false) add("login", "warn", t("ui.doc.login.no"), t("ui.doc.login.fix", { command: claudeLoginCommand(env) }));
-      }
-    }
-    add("level", "ok", t(`ui.setup.level.${level}` as UIKey));
-    const model = ctx.settings.models(chosen, tree).lead;
-    // an alias with the model it last ran on, where a research here saw it run ("opus (now Opus 5.5)")
-    if (model) add("model", "ok", modelSaid(lang, chosen, model, aliasesHere(ctx), model));
+  if (agents) step("agent", () => {
+    if (!found.length && (isAgent(ctx.env) || !ctx.io.tty)) add("agent", "ok", t("ui.doc.agent.other"));
+    else if (!found.length) add("agent", "fail", t("ui.doc.noagent"), `${FIX}  (${researchUrl(lang, "agents")})`, "agent");
     else {
-      // none chosen: the agent's own, when strom knows it is weak or refused — said with the command, never set here
-      // (the model is the person's choice); the code for a program (--json)
-      const own = ownModel(chosen, ctx.env, tree ? loadAliases(rootHere(ctx)) : undefined);
-      if (own && (own.refused || own.weak)) {
-        const why = own.refused ? "refused" : "weak";
-        add("model", "warn", t(`ui.doc.model.own.${why}`, { agent: PROFILES[chosen]?.name ?? chosen, model: own.model }), placeholders(lang, "strom config set model.lead <model>"));
-        checks.at(-1)!.code = `model.own.${why}`;
-      }
+      const names = found.map((id) => `${PROFILES[id]?.name ?? id}${id === chosen ? ` (${t("ui.doc.default")})` : ""}`).join(", ");
+      add("agent", found.includes(chosen) ? "ok" : "warn", names, found.includes(chosen) ? undefined : `strom agents use ${found[0]}`);
+      // Do the agents here know strom in any folder, and may they run it?
+      step("knows", () => {
+        const missing = globalTargets(ctx.env).filter((x) => found.includes(x.agent) && !isInstalled(x));
+        const agentsMissing = [...new Set(missing.map((x) => PROFILES[x.agent]?.name ?? x.agent))];
+        if (isolated(ctx.env)) add("knows", "ok", t("ui.doc.knows.isolated"));
+        else if (agentsMissing.length) add("knows", "warn", t("ui.doc.knows.no", { agents: agentsMissing.join(", ") }), FIX, "knows");
+        else add("knows", "ok", t("ui.doc.knows.yes"));
+      });
+      const level = ctx.settings.agentPermissions();
+      step("where", () => {
+        if (found.includes(chosen)) {
+          const where = whereToTalk(chosen, ctx.settings.agentWhere(), ctx.env);
+          const other = here.find((a) => a.id === chosen)!;
+          add(
+            "where",
+            "ok",
+            where === "app" ? t("ui.doc.where.app", { app: DESKTOP_APPS[chosen]!.name }) : t("ui.doc.where.terminal", { agent: PROFILES[chosen]!.name }),
+            other.app && other.cli ? `strom config set agent.where ${where === "app" ? "terminal" : "app"}` : undefined,
+          );
+          // its app here, its CLI not (Claude without Claude Code in the terminal): the conversation works, what strom starts by
+          // itself does not — a warning, never a failure; strom doctor --fix offers Claude Code (core/agentcli.ts)
+          if (other.app && !other.cli) {
+            add("cli", "warn", t("ui.doc.cli.missing", { cli: PROFILES[chosen]!.name }), chosen === "claude" ? `${FIX}  (${claudeInstallLine()})` : PROFILES[chosen]!.url, "cli");
+            checks.at(-1)!.code = CLI_MISSING;
+          }
+          // Claude Code in the terminal logged in? What strom starts by itself (working alone, the readers, work from the
+          // Strom app) has its login, not the Claude app's (K040): said when `claude auth status` tells, nothing when it cannot
+          // (not in an archive: that line is not shown there, so nothing of the agent is started for it)
+          if (chosen === "claude" && other.cli && !ctx.archiveHere()) {
+            const env = withoutAgentMarks(ctx.env);
+            const loggedIn = timed("doctor.login", () => claudeLoggedIn(env, "claude", "doctor"));
+            if (loggedIn === true) add("login", "ok", t("ui.doc.login.ok"));
+            else if (loggedIn === false) add("login", "warn", t("ui.doc.login.no"), t("ui.doc.login.fix", { command: claudeLoginCommand(env) }));
+          }
+        }
+      });
+      add("level", "ok", t(`ui.setup.level.${level}` as UIKey));
+      step("model", () => {
+        const model = ctx.settings.models(chosen, tree).lead;
+        // an alias with the model it last ran on, where a research here saw it run ("opus (now Opus 5.5)")
+        if (model) add("model", "ok", modelSaid(lang, chosen, model, aliasesHere(ctx), model));
+        else {
+          // none chosen: the agent's own, when strom knows it is weak or refused — said with the command, never set here
+          // (the model is the person's choice); the code for a program (--json)
+          const own = ownModel(chosen, ctx.env, tree ? loadAliases(rootHere(ctx)) : undefined);
+          if (own && (own.refused || own.weak)) {
+            const why = own.refused ? "refused" : "weak";
+            add("model", "warn", t(`ui.doc.model.own.${why}`, { agent: PROFILES[chosen]?.name ?? chosen, model: own.model }), placeholders(lang, "strom config set model.lead <model>"));
+            checks.at(-1)!.code = `model.own.${why}`;
+          }
+        }
+      });
+      // the size of the scan views: the defaults, a calibration of this agent and model, or one of another (offered again)
+      step("views", () => {
+        const views = viewSizesFor(ctx.settings, chosen, tree, undefined, tree ? rootHere(ctx) : undefined);
+        const offer = calibrationOffer(ctx.settings, chosen, tree, tree ? rootHere(ctx) : undefined);
+        if (offer) add("views", "warn", t("ui.views.offer", { before: calibrationLabel(offer.before[0]!, t("ui.settings.model.own")), now: calibrationLabel(offer.now, t("ui.settings.model.own")) }), "strom media calibrate");
+        else add("views", "ok", views.calibrated ? t("ui.doc.views.done", { date: views.calibrated.at, find: views.find, read: views.read }) : t("ui.doc.views.default", { find: views.find, read: views.read }));
+      });
     }
-    // the size of the scan views: the defaults, a calibration of this agent and model, or one of another (offered again)
-    const views = viewSizesFor(ctx.settings, chosen, tree, undefined, tree ? rootHere(ctx) : undefined);
-    const offer = calibrationOffer(ctx.settings, chosen, tree, tree ? rootHere(ctx) : undefined);
-    if (offer) add("views", "warn", t("ui.views.offer", { before: calibrationLabel(offer.before[0]!, t("ui.settings.model.own")), now: calibrationLabel(offer.now, t("ui.settings.model.own")) }), "strom media calibrate");
-    else add("views", "ok", views.calibrated ? t("ui.doc.views.done", { date: views.calibrated.at, find: views.find, read: views.read }) : t("ui.doc.views.default", { find: views.find, read: views.read }));
-  }
+  });
   // Codex's model and reasoning effort as strom's sessions get them: strom's setting, else its own config.toml (read only)
-  if (found.includes("codex")) {
-    const said = agentSettingsSaid(ctx.env, "codex", { model: ctx.settings.models("codex", tree).lead, effort: ctx.settings.effort("codex", tree)?.value });
-    add("codex", "ok", agentSettingsLine(lang, said, (p) => ctx.display(p)) ?? "");
-  }
+  step("codex", () => {
+    if (found.includes("codex")) {
+      const said = agentSettingsSaid(ctx.env, "codex", { model: ctx.settings.models("codex", tree).lead, effort: ctx.settings.effort("codex", tree)?.value });
+      add("codex", "ok", agentSettingsLine(lang, said, (p) => ctx.display(p)) ?? "");
+    }
+  });
 
-  // Archives through the browser: only Claude Code has browser tools, and they work through the Claude in Chrome extension.
-  // Claude's app without Claude Code in the terminal: its conversation has Claude in Chrome, a run of strom's
-  // (strom run) does not — said beside the extension found
-  const appOnly = chosen === "claude" && appWithoutCli("claude", ctx.env) ? t("ui.doc.browser.apponly", { app: DESKTOP_APPS.claude!.name, cli: PROFILES.claude!.name }) : "";
-  // Codex: strom run without the person's add-ons (agent.addons off, the default) starts Codex without its browser
-  // (runners/codex.ts CODEX_CLEAN) — said beside the browser ready, as for Claude's app
-  const codexAlone = chosen === "codex" && !ctx.settings.agentAddons(tree) ? t("ui.doc.browser.codexaddons") : "";
   const shared = ctx.settings.shared()?.value;
-  const viaBrowser = shared ? timed("doctor.browser", () => browserConnectors(ctx.env, shared)) : [];
-  if (viaBrowser.length) {
-    const names = viaBrowser.map((c) => c.manifest.title ?? c.name).join(", ");
-    const ext = claudeInChrome(ctx.env).extension;
-    // Codex: no "switch to Claude Code" (spec 156, 1 December 2026)
-    if (chosen !== "claude") add("browser", "warn", t("ui.doc.browser.agent", { names, agent: PROFILES[chosen]?.name ?? chosen }), found.includes("claude") && !NO_BROWSER_ADVICE.includes(chosen) ? "strom agents use claude" : undefined);
-    else if (ext.length) add("browser", "ok", t("ui.doc.browser.ok", { browsers: ext.join(", ") }) + appOnly);
-    else add("browser", "warn", t("ui.doc.browser.noext", { names }), CLAUDE_IN_CHROME_URL);
-  }
-  // Archives only a person's browser goes to, named by the tree's records: the agent saves their images itself only
-  // with Claude Code, the extension and the person's permission "through the browser" — else by hand (spec 048 K5.1)
-  // (a research a newer strom wrote: none read)
-  const only = tree && !ctx.archiveHere() ? timed("doctor.browser.archives", () => treeBrowserArchives(ctx.tree(), shared)) : [];
-  // images waiting by hand there that the agent would save itself after one step: that step, as the bridge's
-  // browser.fix and What waits say it (spec 156 K3.5) — none with Codex
-  const fix = only.length ? timed("doctor.browser.fix", () => browserFix(ctx.tree(), ctx.env, chosen, shared)) : undefined;
-  if (fix) add("browser", "warn", browserFixWords(lang, fix), fix.kind === "install-extension" ? (fix.url ?? CLAUDE_IN_CHROME_URL) : fix.kind === "other-agent" && found.includes("claude") ? "strom agents use claude" : undefined);
-  else if (only.length) {
-    const names = only.map((a) => a.title ?? a.host).join(", ");
-    const s = browserState(ctx.env, chosen, rootHere(ctx));
-    // Codex: the images by hand, said as a fact — nothing of Claude Code (spec 156, 1 December 2026)
-    if (s.state === "agent-without-browser" && NO_BROWSER_ADVICE.includes(chosen)) add("browser", "ok", t("ui.doc.browser.archives.byhand", { names }));
-    else if (s.state === "agent-without-browser") add("browser", "warn", t("ui.doc.browser.archives.agent", { names, agent: PROFILES[chosen]?.name ?? chosen }), found.includes("claude") ? "strom agents use claude" : undefined);
-    else if (s.state === "no-extension") add("browser", "warn", t("ui.doc.browser.archives.noext", { names }), CLAUDE_IN_CHROME_URL);
-    else if (only.some((a) => !a.permitted)) add("browser", "warn", t("ui.doc.browser.archives.permission", { names: only.filter((a) => !a.permitted).map((a) => a.title ?? a.host).join(", ") }));
-    else add("browser", "ok", t("ui.doc.browser.archives.ok", { names }) + appOnly + codexAlone);
-  }
+  step("browser", () => {
+    // Archives through the browser: only Claude Code has browser tools, and they work through the Claude in Chrome extension.
+    // Claude's app without Claude Code in the terminal: its conversation has Claude in Chrome, a run of strom's
+    // (strom run) does not — said beside the extension found
+    const appOnly = chosen === "claude" && appWithoutCli("claude", ctx.env) ? t("ui.doc.browser.apponly", { app: DESKTOP_APPS.claude!.name, cli: PROFILES.claude!.name }) : "";
+    // Codex: strom run without the person's add-ons (agent.addons off, the default) starts Codex without its browser
+    // (runners/codex.ts CODEX_CLEAN) — said beside the browser ready, as for Claude's app
+    const codexAlone = chosen === "codex" && !ctx.settings.agentAddons(tree) ? t("ui.doc.browser.codexaddons") : "";
+    const viaBrowser = shared ? timed("doctor.browser", () => browserConnectors(ctx.env, shared)) : [];
+    if (viaBrowser.length) {
+      const names = viaBrowser.map((c) => c.manifest.title ?? c.name).join(", ");
+      const ext = claudeInChrome(ctx.env).extension;
+      // Codex: no "switch to Claude Code" (spec 156, 1 December 2026)
+      if (chosen !== "claude") add("browser", "warn", t("ui.doc.browser.agent", { names, agent: PROFILES[chosen]?.name ?? chosen }), found.includes("claude") && !NO_BROWSER_ADVICE.includes(chosen) ? "strom agents use claude" : undefined);
+      else if (ext.length) add("browser", "ok", t("ui.doc.browser.ok", { browsers: ext.join(", ") }) + appOnly);
+      else add("browser", "warn", t("ui.doc.browser.noext", { names }), CLAUDE_IN_CHROME_URL);
+    }
+    // Archives only a person's browser goes to, named by the tree's records: the agent saves their images itself only
+    // with Claude Code, the extension and the person's permission "through the browser" — else by hand (spec 048 K5.1)
+    // (a research a newer strom wrote: none read)
+    const only = tree && !ctx.archiveHere() ? timed("doctor.browser.archives", () => treeBrowserArchives(ctx.tree(), shared)) : [];
+    // images waiting by hand there that the agent would save itself after one step: that step, as the bridge's
+    // browser.fix and What waits say it (spec 156 K3.5) — none with Codex
+    const fix = only.length ? timed("doctor.browser.fix", () => browserFix(ctx.tree(), ctx.env, chosen, shared)) : undefined;
+    if (fix) add("browser", "warn", browserFixWords(lang, fix), fix.kind === "install-extension" ? (fix.url ?? CLAUDE_IN_CHROME_URL) : fix.kind === "other-agent" && found.includes("claude") ? "strom agents use claude" : undefined);
+    else if (only.length) {
+      const names = only.map((a) => a.title ?? a.host).join(", ");
+      const s = browserState(ctx.env, chosen, rootHere(ctx));
+      // Codex: the images by hand, said as a fact — nothing of Claude Code (spec 156, 1 December 2026)
+      if (s.state === "agent-without-browser" && NO_BROWSER_ADVICE.includes(chosen)) add("browser", "ok", t("ui.doc.browser.archives.byhand", { names }));
+      else if (s.state === "agent-without-browser") add("browser", "warn", t("ui.doc.browser.archives.agent", { names, agent: PROFILES[chosen]?.name ?? chosen }), found.includes("claude") ? "strom agents use claude" : undefined);
+      else if (s.state === "no-extension") add("browser", "warn", t("ui.doc.browser.archives.noext", { names }), CLAUDE_IN_CHROME_URL);
+      else if (only.some((a) => !a.permitted)) add("browser", "warn", t("ui.doc.browser.archives.permission", { names: only.filter((a) => !a.permitted).map((a) => a.title ?? a.host).join(", ") }));
+      else add("browser", "ok", t("ui.doc.browser.archives.ok", { names }) + appOnly + codexAlone);
+    }
+  });
   // Where strom takes over what the browser saved (a connector's images, the agent's browser's): the person's setting,
   // the folder the system names (Windows' known folder, a Linux desktop's) or the default — said with who said it
   // (win139 N1); a folder the person set that is not there, said so
-  const downloads = ctx.settings.downloadsFrom();
-  const downloadsThere = ((d) => d?.isDirectory() === true)(fs.statSync(downloads.dir, { throwIfNoEntry: false }));
-  if (downloads.from === "setting" && !downloadsThere)
-    add("downloads", "warn", `${t("ui.doc.downloads.setting", { dir: ctx.display(downloads.dir) })} · ${t("ui.doc.downloads.missing")}`, "strom config unset browser.downloads");
-  // set by the environment variable: no setting changes it — the variable is removed where it is set (1201 N1)
-  else if (downloads.from === "env" && !downloadsThere)
-    add("downloads", "warn", `${t("ui.doc.downloads.env", { dir: ctx.display(downloads.dir) })} · ${t("ui.doc.downloads.missing")}`, t("ui.doc.downloads.env.unset"));
-  else add("downloads", "ok", t(`ui.doc.downloads.${downloads.from}`, { dir: ctx.display(downloads.dir) }));
+  step("downloads", () => {
+    const downloads = ctx.settings.downloadsFrom();
+    const downloadsThere = ((d) => d?.isDirectory() === true)(fs.statSync(downloads.dir, { throwIfNoEntry: false }));
+    if (downloads.from === "setting" && !downloadsThere)
+      add("downloads", "warn", `${t("ui.doc.downloads.setting", { dir: ctx.display(downloads.dir) })} · ${t("ui.doc.downloads.missing")}`, "strom config unset browser.downloads");
+    // set by the environment variable: no setting changes it — the variable is removed where it is set (1201 N1)
+    else if (downloads.from === "env" && !downloadsThere)
+      add("downloads", "warn", `${t("ui.doc.downloads.env", { dir: ctx.display(downloads.dir) })} · ${t("ui.doc.downloads.missing")}`, t("ui.doc.downloads.env.unset"));
+    else add("downloads", "ok", t(`ui.doc.downloads.${downloads.from}`, { dir: ctx.display(downloads.dir) }));
+  });
   // A level strom keeps stricter than strom's list of the archive's terms (its floor: a downloader or a research's record
   // read it so once) shuts the agent's browser there and keeps its images by hand — said, with what holds it and who
   // decides (spec K045 A); nothing changed
   // The settings of archives that cannot be read: what they held is asked again and nothing is written over them —
   // strom allow archive refuses and points here, so said with the file (K045)
-  if (loadArchives(ctx.env).broken) {
-    add("archives", "warn", t("ui.doc.archives.broken", { file: ctx.display(archivesFile(ctx.env)) }));
-    checks.at(-1)!.code = "archives.unreadable";
-  }
-  if (!ctx.archiveHere()) {
-    const floors = timed("doctor.floor", () => floorNotes(ctx.env, { ...(tree ? { tree: ctx.tree() } : {}), ...(shared ? { shared } : {}) }));
-    for (const n of floors) add("floor", "warn", floorLine(lang, n), floorWhat(lang, n));
-  }
+  step("archives", () => {
+    if (loadArchives(ctx.env).broken) {
+      add("archives", "warn", t("ui.doc.archives.broken", { file: ctx.display(archivesFile(ctx.env)) }));
+      checks.at(-1)!.code = "archives.unreadable";
+    }
+  });
+  step("floor", () => {
+    if (!ctx.archiveHere()) {
+      const floors = timed("doctor.floor", () => floorNotes(ctx.env, { ...(tree ? { tree: ctx.tree() } : {}), ...(shared ? { shared } : {}) }));
+      for (const n of floors) add("floor", "warn", floorLine(lang, n), floorWhat(lang, n));
+    }
+  });
   // The desktop apps' own browser and computer use (Claude's, ChatGPT's/Codex's, OpenCode's): nothing switched off, never
   // recommended — what strom watches of each, said where those agents are here (strom doc R12.1; computer use R12.10)
-  const apps = (["claude", "codex", "opencode"] as const).filter((a) => found.includes(a));
-  if (apps.length && !ctx.archiveHere()) add("desktop", "ok", apps.map((a) => t(`ui.doc.desktop.${a}`)).join("; ") + "  (strom doc R12.1, R12.10)");
+  step("desktop", () => {
+    const apps = (["claude", "codex", "opencode"] as const).filter((a) => found.includes(a));
+    if (apps.length && !ctx.archiveHere()) add("desktop", "ok", apps.map((a) => t(`ui.doc.desktop.${a}`)).join("; ") + "  (strom doc R12.1, R12.10)");
+  });
   // Codex's hooks: strom's rules before its browser run once the person confirms them in Codex (/hooks) — strom never
   // confirms them for the person (spec 062 K3.3); said with what to do (strom doc R12.5)
   // The ChatGPT app chosen for the conversation: its browser runs through ChatGPT's cloud, no hook of the tree runs there —
   // said as a warning (nothing of strom's mends it, nothing fails), with what the person can do in ChatGPT's own dialog;
   // Codex's hooks then are Codex's in the terminal (strom run, codex in the folder) — named so, never as the app's
   // watching (spec 062 K6.2, K6.3)
-  const chatgptApp = chosen === "codex" && found.includes("codex") && !ctx.archiveHere() && codexInChatgptApp(ctx.env);
+  const chatgptApp = step("chatgptapp", () => chosen === "codex" && found.includes("codex") && !ctx.archiveHere() && codexInChatgptApp(ctx.env));
   if (chatgptApp) {
     add("chatgptapp", "warn", t("ui.doc.chatgptapp.browser"), t("ui.doc.chatgptapp.advice"));
     checks.at(-1)!.code = "chatgpt.app.browser";
   }
-  const codexRoot = found.includes("codex") && tree && !ctx.archiveHere() ? rootHere(ctx) : undefined;
-  if (codexRoot) {
-    const state = codexHookState(codexRoot, ctx.env);
-    // a hook file only missing or out of date is written again by itself the next time strom starts the agent (strom
-    // chat, strom run, strom session start: agents/files.ts syncAgentFiles) — said so, not a warning; the command only
-    // an option. Turned off in Codex or an untrusted folder stays a warning (nothing of strom's mends it).
-    const fine = state === "trusted" || state === "disabled" || state === "missing";
-    // (the ChatGPT app chosen: its browser never calls the hook — the way to confirm it is Codex's in the terminal alone)
-    const how = chatgptApp ? "ui.doc.codexhooks.how.terminal" : "ui.doc.codexhooks.how";
-    const fix = state === "missing" ? "strom agents sync" : state === "untrusted" || state === "modified" ? `${t(how)}  (strom doc R12.5)` : "strom doc R12.5";
-    add("codexhooks", fine ? "ok" : "warn", t(`ui.doc.codexhooks.${state}` as UIKey), fine && state !== "missing" ? undefined : fix);
-    checks.at(-1)!.code = `codex.hooks.${state}`;
-    if (chatgptApp) checks.at(-1)!.label = t("ui.doc.codexhooks.terminal");
-    // its hooks confirmed, yet Codex in the terminal drives its browser only with its browser plugin's skill (installed
-    // by the ChatGPT app, the plugin may come without one): said, the images then saved by the person (strom doc R12.5)
-    const skill = state === "trusted" && !chatgptApp ? codexBrowserSkill(ctx.env) : "skill";
-    if (skill !== "skill") {
-      add("codexbrowser", skill === "no-skill" ? "warn" : "ok", t(skill === "no-skill" ? "ui.doc.codexbrowser.noskill" : "ui.doc.codexbrowser.off"), skill === "no-skill" ? "strom doc R12.5" : undefined);
-      checks.at(-1)!.code = `codex.browser.${skill}`;
+  step("codexhooks", () => {
+    const codexRoot = found.includes("codex") && tree && !ctx.archiveHere() ? rootHere(ctx) : undefined;
+    if (codexRoot) {
+      const state = codexHookState(codexRoot, ctx.env);
+      // a hook file only missing or out of date is written again by itself the next time strom starts the agent (strom
+      // chat, strom run, strom session start: agents/files.ts syncAgentFiles) — said so, not a warning; the command only
+      // an option. Turned off in Codex or an untrusted folder stays a warning (nothing of strom's mends it).
+      const fine = state === "trusted" || state === "disabled" || state === "missing";
+      // (the ChatGPT app chosen: its browser never calls the hook — the way to confirm it is Codex's in the terminal alone)
+      const how = chatgptApp ? "ui.doc.codexhooks.how.terminal" : "ui.doc.codexhooks.how";
+      const fix = state === "missing" ? "strom agents sync" : state === "untrusted" || state === "modified" ? `${t(how)}  (strom doc R12.5)` : "strom doc R12.5";
+      add("codexhooks", fine ? "ok" : "warn", t(`ui.doc.codexhooks.${state}` as UIKey), fine && state !== "missing" ? undefined : fix);
+      checks.at(-1)!.code = `codex.hooks.${state}`;
+      if (chatgptApp) checks.at(-1)!.label = t("ui.doc.codexhooks.terminal");
+      // its hooks confirmed, yet Codex in the terminal drives its browser only with its browser plugin's skill (installed
+      // by the ChatGPT app, the plugin may come without one): said, the images then saved by the person (strom doc R12.5)
+      const skill = state === "trusted" && !chatgptApp ? codexBrowserSkill(ctx.env) : "skill";
+      if (skill !== "skill") {
+        add("codexbrowser", skill === "no-skill" ? "warn" : "ok", t(skill === "no-skill" ? "ui.doc.codexbrowser.noskill" : "ui.doc.codexbrowser.off"), skill === "no-skill" ? "strom doc R12.5" : undefined);
+        checks.at(-1)!.code = `codex.browser.${skill}`;
+      }
     }
-  }
+  });
 
   // For a person: the shortcut on the desktop, the Strom app.
-  const desktop = desktopDir(ctx.env);
-  const shortcut = [`${shortcutName(lang)}.command`, `${shortcutName(lang)}.lnk`, `${shortcutName(lang)}.cmd`, "strom-research.desktop"].some((f) => fs.existsSync(path.join(desktop, f)));
-  if (shortcut) add("shortcut", "ok", t("ui.doc.yes"));
-  // an isolated installation puts nothing on the desktop (found on Mac: "none → strom doctor --fix")
-  else if (isolated(ctx.env)) add("shortcut", "ok", t("ui.doc.shortcut.isolated"));
-  // the person said no to it: not missing (the setup run again asks)
-  else if (ctx.settings.config.shortcut === "no") add("shortcut", "ok", t("ui.doc.shortcut.no"));
-  else add("shortcut", "warn", t("ui.doc.none"), FIX, "shortcut");
-  const app = stromAppState(ctx.settings);
+  step("shortcut", () => {
+    const desktop = desktopDir(ctx.env);
+    const shortcut = [`${shortcutName(lang)}.command`, `${shortcutName(lang)}.lnk`, `${shortcutName(lang)}.cmd`, "strom-research.desktop"].some((f) => fs.existsSync(path.join(desktop, f)));
+    if (shortcut) add("shortcut", "ok", t("ui.doc.yes"));
+    // an isolated installation puts nothing on the desktop (found on Mac: "none → strom doctor --fix")
+    else if (isolated(ctx.env)) add("shortcut", "ok", t("ui.doc.shortcut.isolated"));
+    // the person said no to it: not missing (the setup run again asks)
+    else if (ctx.settings.config.shortcut === "no") add("shortcut", "ok", t("ui.doc.shortcut.no"));
+    else add("shortcut", "warn", t("ui.doc.none"), FIX, "shortcut");
+  });
+  const app = step("app", () => stromAppState(ctx.settings));
   // (an isolated installation uses none on purpose: the app is the person's own strom's)
   if (isolated(ctx.env)) add("app", "ok", t("ui.doc.app.isolated"));
-  else add("app", "ok", t(`ui.doc.app.${app}` as UIKey), app === "unknown" ? FIX : undefined, app === "unknown" ? "app" : undefined);
+  else if (app) add("app", "ok", t(`ui.doc.app.${app}` as UIKey), app === "unknown" ? FIX : undefined, app === "unknown" ? "app" : undefined);
   // the copy of the app strom opens: a setting that says no address of it (STROM_APP_URL, or written by hand into the
   // settings) is a problem said with its way out — doctor never fails on it (strom app refuses to open it)
-  const appUrl = appUrlSetting(ctx.settings).invalid;
-  if (appUrl)
-    add(
-      "appurl",
-      "fail",
-      t(appUrl.source === "env" ? "ui.doc.appurl.env" : "ui.doc.appurl.config", { value: appUrl.value }),
-      appUrl.source === "env"
-        ? t("ui.doc.appurl.env.fix", { web: appWebPages(ctx.env) })
-        : placeholders(lang, "strom config set strom.app.url <address> · strom config unset strom.app.url"),
-    );
+  step("appurl", () => {
+    const appUrl = appUrlSetting(ctx.settings).invalid;
+    if (appUrl)
+      add(
+        "appurl",
+        "fail",
+        t(appUrl.source === "env" ? "ui.doc.appurl.env" : "ui.doc.appurl.config", { value: appUrl.value }),
+        appUrl.source === "env"
+          ? t("ui.doc.appurl.env.fix", { web: appWebPages(ctx.env) })
+          : placeholders(lang, "strom config set strom.app.url <address> · strom config unset strom.app.url"),
+      );
+  });
   // The terminal strom opens its windows in (a link from the Strom app, a conversation handed over): the one chosen
   // (macOS), gone: said with the way back to the system's; Windows: the system decides it. A value this system does not
   // take (by hand, a newer strom's, another system's) counts as the system's: said with the way back too
-  const unknownTerm = ctx.settings.terminalUnknown();
-  if (unknownTerm !== undefined) add("terminal", "warn", t("ui.doc.terminal.unknown", { value: unknownTerm.replace(/\p{Cc}/gu, "").slice(0, 40) }), "strom config unset terminal");
-  else if (process.platform === "darwin") {
-    const term = ctx.settings.terminal();
-    if (term && !terminalHere(term, ctx.env)) add("terminal", "warn", t("ui.doc.terminal.missing", { name: terminalName(lang, term) }), "strom config unset terminal");
-    else add("terminal", "ok", terminalState(ctx, lang));
-  } else if (process.platform === "win32") add("terminal", "ok", t("ui.terminal.windows"));
+  step("terminal", () => {
+    const unknownTerm = ctx.settings.terminalUnknown();
+    if (unknownTerm !== undefined) add("terminal", "warn", t("ui.doc.terminal.unknown", { value: unknownTerm.replace(/\p{Cc}/gu, "").slice(0, 40) }), "strom config unset terminal");
+    else if (process.platform === "darwin") {
+      const term = ctx.settings.terminal();
+      if (term && !terminalHere(term, ctx.env)) add("terminal", "warn", t("ui.doc.terminal.missing", { name: terminalName(lang, term) }), "strom config unset terminal");
+      else add("terminal", "ok", terminalState(ctx, lang));
+    } else if (process.platform === "win32") add("terminal", "ok", t("ui.terminal.windows"));
+  });
   // …and whether it may start the research here (strom-research:// links): only while the app is wanted
-  if (app !== "no" && appOpensLinks(ctx.settings)) {
-    const links = timed("doctor.links", () => linkHandlerState(ctx.env));
-    if (noLinks(ctx.env)) add("links", "ok", t("ui.doc.links.isolated"));
-    else if (links === "ours") add("links", "ok", t("ui.doc.links.ours"));
-    else {
-      const said = linkStateText(links, ctx.env, (p) => ctx.display(p));
-      add("links", "warn", t(said.key as UIKey, said.where ? { where: said.where } : {}), FIX, "links");
+  step("links", () => {
+    if (app !== "no" && appOpensLinks(ctx.settings)) {
+      const links = timed("doctor.links", () => linkHandlerState(ctx.env));
+      if (noLinks(ctx.env)) add("links", "ok", t("ui.doc.links.isolated"));
+      else if (links === "ours") add("links", "ok", t("ui.doc.links.ours"));
+      else {
+        const said = linkStateText(links, ctx.env, (p) => ctx.display(p));
+        add("links", "warn", t(said.key as UIKey, said.where ? { where: said.where } : {}), FIX, "links");
+      }
     }
-  }
+  });
 
   // the bridges running on this computer, each with its research's folder and memory, and their sum (K046: a computer
   // slow with nothing to see, a bridge of each research running on for days) — only said: none ended, none changed
   progress("bridges");
   // (strom error's report: read once for it and its own area)
-  const bridges = pre.bridges ?? timed("doctor.bridges", () => bridgesHere(ctx.knownTrees(), { env: ctx.env }));
-  add("bridges", "ok", bridgesText(bridges, lang));
+  step("bridges", () => {
+    const bridges = pre.bridges ?? timed("doctor.bridges", () => bridgesHere(trees, { env: ctx.env }));
+    add("bridges", "ok", bridgesText(bridges, lang));
+  });
 
-  const locked = lockedTree(ctx);
-  if (locked) add("tree", "fail", t("ui.error.tree.newer", locked.params ?? {}), (locked.details as { way?: string } | undefined)?.way);
-  else if (ctx.hasTree()) {
-    const tr = ctx.tree();
-    progress("tree", tr.config.name);
-    const sealErrs = timed("doctor.verify", () => verifyFull(tr).findings.filter((f) => f.level === "error"));
-    const errs = timed("doctor.check", () => check(tr).filter((f) => f.level === "error").length) + sealErrs.length;
-    if (errs === 0) add("tree", "ok", t("ui.doc.tree.ok", { name: said(tr.config.name) }));
-    // two seal keys of this computer (strom of an app packaged for Windows and of a terminal): united, never repaired
-    else if (sealErrs.length === errs && sealErrs.every((f) => f.code === OTHER_KEY)) add("tree", "fail", t("ui.doc.tree.twokeys", { name: said(tr.config.name) }), "strom seal adopt", "unite");
-    else add("tree", "fail", t("ui.doc.tree.bad", { name: said(tr.config.name), n: errs }), "strom verify ; strom check");
-    // facts with the original cited waiting to be verified against it (spec 065 K6.9): a sentence, never a problem;
-    // nothing in an archive
-    if (!actsAsArchive(tr)) {
-      const v = timed("doctor.verifyfacts", () => verifyCounts(tr));
-      if (v.waiting) add("verify", "ok", t("ui.doc.verify.detail", { n: v.waiting, more: verifyWaitsMore(lang, v) }));
+  if (!treeFailed) step("tree", () => {
+    const locked = lockedTree(ctx);
+    if (locked) add("tree", "fail", t("ui.error.tree.newer", locked.params ?? {}), (locked.details as { way?: string } | undefined)?.way);
+    else if (ctx.hasTree()) {
+      const tr = ctx.tree();
+      step("tree", () => {
+        progress("tree", tr.config.name);
+        const sealErrs = timed("doctor.verify", () => verifyFull(tr).findings.filter((f) => f.level === "error"));
+        const errs = timed("doctor.check", () => check(tr).filter((f) => f.level === "error").length) + sealErrs.length;
+        if (errs === 0) add("tree", "ok", t("ui.doc.tree.ok", { name: said(tr.config.name) }));
+        // two seal keys of this computer (strom of an app packaged for Windows and of a terminal): united, never repaired
+        else if (sealErrs.length === errs && sealErrs.every((f) => f.code === OTHER_KEY)) add("tree", "fail", t("ui.doc.tree.twokeys", { name: said(tr.config.name) }), "strom seal adopt", "unite");
+        else add("tree", "fail", t("ui.doc.tree.bad", { name: said(tr.config.name), n: errs }), "strom verify ; strom check");
+      });
+      // facts with the original cited waiting to be verified against it (spec 065 K6.9): a sentence, never a problem;
+      // nothing in an archive
+      step("verify", () => {
+        if (!actsAsArchive(tr)) {
+          const v = timed("doctor.verifyfacts", () => verifyCounts(tr));
+          if (v.waiting) add("verify", "ok", t("ui.doc.verify.detail", { n: v.waiting, more: verifyWaitsMore(lang, v) }));
+        }
+      });
+      // can it be written — its locks (.strom) and history (.git) tried: found on Windows, an agent's sandbox refused
+      // writing while doctor said all was fine; a disk without hard links works, the lock another way (core/lock.ts)
+      // (strom error only reads: no write tried)
+      step("write", () => {
+        const problems = ctx.readOnly ? undefined : timed("doctor.write", () => writeProblems(tr.root, isAgent(ctx.env)));
+        const worst = problems?.find((p) => p.cause !== "nolink") ?? problems?.[0];
+        if (!problems) {
+          // not tried
+        } else if (!worst) add("write", "ok", t("ui.doc.write.ok"));
+        else {
+          const where = problems.filter((p) => p.cause === worst.cause).map((p) => ctx.display(p.where)).join(", ");
+          const here = worst.cause === "sandbox" ? sandboxHere(ctx.env) : undefined;
+          // refused with no agent's marks, an agent among strom's parent processes (found on Windows: Codex's sandbox ran
+          // strom with none of them): its sandbox named as the likely cause
+          const above = worst.cause === "refused" ? agentInAncestry(ctx.env) : undefined;
+          const win = process.platform === "win32" ? ".windows" : "";
+          const fix = above ? `ui.doc.write.refused.fix.agent${win}` : worst.cause === "refused" ? `ui.doc.write.refused.fix${win}` : here ? `ui.doc.write.sandbox.fix.${here}` : `ui.doc.write.${worst.cause}.fix`;
+          add("write", worst.cause === "nolink" ? "warn" : "fail", t(`ui.doc.write.${worst.cause}` as UIKey, { where }), t(fix as UIKey, above ? { agent: agentName(above) } : {}));
+          checks[checks.length - 1]!.code = `write.${worst.cause}`;
+        }
+      });
+      // the reading of scans looked at again (core/tune.ts): what only adds accuracy or saves requests set by itself —
+      // free, local, never failing; a session at work goes on by the values of its start
+      progress("views");
+      const tuned = step("tuneworse", () => {
+        const tuned = timed("doctor.tune", () => selfTune(tr, { settings: ctx.settings }));
+        // …and a change of strom's after which the reading got clearly worse (core/tunereset.ts): the readings less sure —
+        // taken back by selfTune itself at once (A8), said here only where it could not be (another strom held the moment);
+        // only dearer — kept, its way back said (strom doctor --fix: on the person's yes)
+        const worse = tuneWorse(tr, ctx, tuned.rollup?.units);
+        for (const w of worse.filter((x) => x.kind === "accuracy")) add("tuneworse", "warn", worseText(w, lang), w.command, "tune");
+        // only dearer: one line however many sets (found on a real research: ten lines of the same), each set in --report
+        const dearer = worse.filter((x) => x.kind === "cost");
+        if (dearer.length) add("tuneworse", "ok", dearerText(dearer, lang), dearer.length === 1 ? dearer[0]!.command : DEARER_DETAILS);
+        return tuned;
+      });
+      // a site an agent asked many pages of in one session with its own web tools, lately: a connector is the gentle way
+      // (an archive: nobody works there, nothing said of an agent)
+      // (past the soft threshold, where the hook advises the connector)
+      step("web", () => {
+        const many = isArchive(tr) ? [] : manyWeb(tuned?.rollup?.units ?? [], Date.now(), Math.min(WEB_SOFT, ctx.settings.webPerHost(tr.config)));
+        if (many.length) add("web", "warn", t("ui.doc.web.many", { list: many.slice(0, 3).map((h) => `${h.host} (${h.most})`).join(", ") }), "strom connector new");
+      });
+      // what a fix of strom's left behind here, waiting for the person's decision (strom fixes); nothing in an archive
+      step("fixes", () => {
+        if (!isArchive(tr)) {
+          progress("fixes");
+          const fixes = timed("doctor.fixes", () => fixesDoctorLine(tr, fixEnv(ctx, tr), lang, !ctx.backupFailed && !ctx.readOnly));
+          add("fixes", fixes.status, fixes.text, fixes.fix);
+        }
+      });
     }
-    // can it be written — its locks (.strom) and history (.git) tried: found on Windows, an agent's sandbox refused
-    // writing while doctor said all was fine; a disk without hard links works, the lock another way (core/lock.ts)
-    // (strom error only reads: no write tried)
-    const problems = ctx.readOnly ? undefined : timed("doctor.write", () => writeProblems(tr.root, isAgent(ctx.env)));
-    const worst = problems?.find((p) => p.cause !== "nolink") ?? problems?.[0];
-    if (!problems) {
-      // not tried
-    } else if (!worst) add("write", "ok", t("ui.doc.write.ok"));
-    else {
-      const where = problems.filter((p) => p.cause === worst.cause).map((p) => ctx.display(p.where)).join(", ");
-      const here = worst.cause === "sandbox" ? sandboxHere(ctx.env) : undefined;
-      // refused with no agent's marks, an agent among strom's parent processes (found on Windows: Codex's sandbox ran
-      // strom with none of them): its sandbox named as the likely cause
-      const above = worst.cause === "refused" ? agentInAncestry(ctx.env) : undefined;
-      const win = process.platform === "win32" ? ".windows" : "";
-      const fix = above ? `ui.doc.write.refused.fix.agent${win}` : worst.cause === "refused" ? `ui.doc.write.refused.fix${win}` : here ? `ui.doc.write.sandbox.fix.${here}` : `ui.doc.write.${worst.cause}.fix`;
-      add("write", worst.cause === "nolink" ? "warn" : "fail", t(`ui.doc.write.${worst.cause}` as UIKey, { where }), t(fix as UIKey, above ? { agent: agentName(above) } : {}));
-      checks[checks.length - 1]!.code = `write.${worst.cause}`;
-    }
-    // the reading of scans looked at again (core/tune.ts): what only adds accuracy or saves requests set by itself —
-    // free, local, never failing; a session at work goes on by the values of its start
-    progress("views");
-    const tuned = timed("doctor.tune", () => selfTune(tr, { settings: ctx.settings }));
-    // …and a change of strom's after which the reading got clearly worse (core/tunereset.ts): the readings less sure —
-    // taken back by selfTune itself at once (A8), said here only where it could not be (another strom held the moment);
-    // only dearer — kept, its way back said (strom doctor --fix: on the person's yes)
-    const worse = tuneWorse(tr, ctx, tuned.rollup?.units);
-    for (const w of worse.filter((x) => x.kind === "accuracy")) add("tuneworse", "warn", worseText(w, lang), w.command, "tune");
-    // only dearer: one line however many sets (found on a real research: ten lines of the same), each set in --report
-    const dearer = worse.filter((x) => x.kind === "cost");
-    if (dearer.length) add("tuneworse", "ok", dearerText(dearer, lang), dearer.length === 1 ? dearer[0]!.command : DEARER_DETAILS);
-    // a site an agent asked many pages of in one session with its own web tools, lately: a connector is the gentle way
-    // (an archive: nobody works there, nothing said of an agent)
-    // (past the soft threshold, where the hook advises the connector)
-    const many = isArchive(tr) ? [] : manyWeb(tuned.rollup?.units ?? [], Date.now(), Math.min(WEB_SOFT, ctx.settings.webPerHost(tr.config)));
-    if (many.length) add("web", "warn", t("ui.doc.web.many", { list: many.slice(0, 3).map((h) => `${h.host} (${h.most})`).join(", ") }), "strom connector new");
-    // what a fix of strom's left behind here, waiting for the person's decision (strom fixes); nothing in an archive
-    if (!isArchive(tr)) {
-      progress("fixes");
-      const fixes = timed("doctor.fixes", () => fixesDoctorLine(tr, fixEnv(ctx, tr), lang, !ctx.backupFailed && !ctx.readOnly));
-      add("fixes", fixes.status, fixes.text, fixes.fix);
-    }
-  }
+  });
   // archives that refused strom's client: left alone until the person lifts it (only once the archive said it is fine)
-  const sharedNet = ctx.settings.shared()?.value;
-  const refused = refusedHosts(ctx.env, sharedNet ? path.join(sharedNet, "net") : undefined);
-  if (refused.length) add("refused", "warn", t(refused.length > 1 ? "ui.doc.refused.hosts.more" : "ui.doc.refused.hosts", { hosts: refused.join(", ") }), t("ui.doc.refused.fix", { host: refused[0]! }));
+  step("refused", () => {
+    const sharedNet = ctx.settings.shared()?.value;
+    const refused = refusedHosts(ctx.env, sharedNet ? path.join(sharedNet, "net") : undefined);
+    if (refused.length) add("refused", "warn", t(refused.length > 1 ? "ui.doc.refused.hosts.more" : "ui.doc.refused.hosts", { hosts: refused.join(", ") }), t("ui.doc.refused.fix", { host: refused[0]! }));
+  });
 }
 
 /** The bridges running here as doctor says them: how many, each with its research's folder, PID and memory, the sum. */
@@ -877,6 +997,10 @@ async function repair(ctx: Context, checks: Check[], out: (line: string) => void
   }
 }
 
+const NOT_FOR_WORK =
+  "Nothing to check here: strom doctor looks over this computer, for the user. What a session writes strom checks itself —\n" +
+  "each write as it is made, and how it fits together when the session closes (strom session close).";
+
 register({
   path: ["doctor"],
   summary: "Check everything strom needs: the program, git, folders, AI agents, what they know and may do, the Strom app, the current tree",
@@ -888,12 +1012,18 @@ register({
     "(Claude without Claude Code in the terminal) is a warning, check cli (code agent.cli-missing in --json): working\n" +
     "alone, reading scans and work from the Strom app need the CLI; --fix offers to install Claude Code. What strom watches\n" +
     "of each way of working (the desktop apps' browsers, computer use, Codex's hooks — check codexhooks, codes codex.hooks.*):\n" +
-    "strom doc R12.",
-  options: [{ name: "fix", type: "boolean", description: "put right what strom can, with the user's yes" }],
+    "strom doc R12. In a session's work it checks nothing: it is about the computer, not about what was written.",
+  options: [
+    { name: "fix", type: "boolean", description: "put right what strom can, with the user's yes" },
+    { name: "asked", type: "boolean", description: "in a conversation with a session open: the user asked how this computer is" },
+  ],
   examples: ["strom doctor", "strom doctor --fix", "strom doctor --json"],
   async run(ctx, { opts }) {
     const lang = ctx.uiLang();
     const t = (key: UIKey, values: Record<string, string | number> = {}) => ui(lang, key, values);
+    // an agent at work ran it as the last check of what it wrote (44 times in a week, two minutes each): not what it is for
+    const session = opts.fix || inHelp(ctx.env) ? undefined : atWorkIn(ctx.env, () => (ctx.hasTree() ? ctx.tree() : undefined));
+    if (session && (ctx.env.STROM_SESSION || !opts.asked)) return { text: lines(NOT_FOR_WORK, ctx.env.STROM_SESSION ? undefined : "The user asked how this computer is: strom doctor --asked"), data: { skipped: "session", session } };
     await newerVersion(ctx.settings, ctx.env, { fresh: true, timeoutMs: 3000 });
     // an archive: nothing of an agent or AI checked or said (Milan's decision, 2026-10-03)
     const archive = ctx.archiveHere();
@@ -1308,6 +1438,8 @@ const FALLBACKS: Record<string, (s: Context["settings"], tree: TreeConfig | unde
   "run.gate.anyway": () => "ask",
   "sort.confirm": () => "ask",
   "hypotheses.decide": () => "agent",
+  "handover.decide.own": () => "human",
+  "handover.decide.other": () => "human",
   "excerpts.quality": (s, tree) => s.excerpts(tree).quality,
   "excerpts.for": (s, tree) => s.excerpts(tree).for,
   "excerpts.mb": (s, tree) => s.excerpts(tree).mb,
@@ -1316,6 +1448,7 @@ const FALLBACKS: Record<string, (s: Context["settings"], tree: TreeConfig | unde
   mode: () => "research",
   updates: () => "check",
   "archive.pace": () => "auto",
+  "archive.way": () => "auto",
   "browser.pace": () => "auto",
   "read.app": () => "auto",
   "live.idleMinutes": () => DEFAULT_LIVE_IDLE_MINUTES,
@@ -1336,6 +1469,8 @@ function effective(ctx: Context, def: SettingDef, recordset?: string): { value: 
     return r ?? { value: said.url, source: "default" };
   }
   const tree = treeSettings(ctx);
+  const handed = decideSource(def.key);
+  if (handed) return decidesOf(s.config, handed, tree ? rootHere(ctx) : undefined);
   if (def.key === "home") return s.home() ?? { value: undefined, source: "unset" };
   if (def.key === "shared") return s.shared() ?? { value: undefined, source: "unset" };
   if (def.key === "trees") return s.trees() ?? { value: undefined, source: "unset" };
@@ -1417,15 +1552,23 @@ function layerChange(ctx: Context, key: string, value: string | number | undefin
   return { now: readStored(treeSettings(ctx), key, agent) ?? user, next: value ?? user };
 }
 
+/**
+ * The agent let decide in this research from the Strom app on this computer (spec 201 K3.12): the bridge writes it in
+ * the app's environment once the app said what it means and the person agreed (live.ts lowersFrom) — never an agent, a
+ * device of the home network, nor for every research at once.
+ */
+const decidedInApp = (ctx: Context, value: string | number | undefined, forTree: boolean): boolean =>
+  forTree && value === "agent" && ctx.env.STROM_FOR_APP === "1" && !isAgent(ctx.env) && ctx.env.STROM_VIA_DEVICE === undefined;
+
 /** What only the user decides: their edits in the Strom app winning over records, sends written unasked, the agent deciding the hypotheses. */
 function syncDecisions(ctx: Context, key: string, value: string | number | undefined, scope: "tree" | "user"): void {
   if (key === "hypotheses.decide") {
     // undefined is the default (the agent): storing agent where the person is set, or removing the person, lets the agent
     // decide — the person's yes alone; agent stored where nothing is set changes nothing of who decides now, still the person's
     const { now, next } = layerChange(ctx, key, value, scope);
-    if (next !== now && (next ?? "agent") === "agent" && now !== "agent")
+    if (next !== now && (next ?? "agent") === "agent" && now !== "agent" && !decidedInApp(ctx, value, scope === "tree"))
       ctx.requireHuman(
-        "Let the agent decide the hypotheses (the uncertain links between people) itself, once a cited record points to one variant?",
+        "Let the agent decide the hypotheses (the uncertain links between people) itself, once a cited record points to one variant — and the tasks to look at again after a change of the tree?",
         next === undefined ? `strom config unset hypotheses.decide${scope === "tree" ? " --for-tree" : ""}` : `strom config set hypotheses.decide agent${scope === "tree" ? " --for-tree" : ""}`,
         "hypotheses.decide",
         ui(ctx.uiLang(), "ui.consent.hypotheses.agent"),
@@ -1435,7 +1578,7 @@ function syncDecisions(ctx: Context, key: string, value: string | number | undef
   if (key !== "sync.edits" && key !== "sync.review") return;
   const { now, next } = layerChange(ctx, key, value, scope);
   if (key === "sync.edits" && next === "user" && now !== "user")
-    ctx.requireHuman("Let your edits in the Strom app win over what a record says (the record's fact withdrawn with the reason)?", "strom config set sync.edits user", "sync.edits", ui(ctx.uiLang(), "ui.consent.edits.user"));
+    ctx.requireHuman("Let your edits in the Strom app win over what a record says also where the research changed it since or it is not certain what you saw (the record's fact withdrawn with the reason)?", "strom config set sync.edits user", "sync.edits", ui(ctx.uiLang(), "ui.consent.edits.user"));
   if (key === "sync.review" && next !== "on" && now === "on")
     ctx.requireHuman("Write what the Strom app sends at once, without your word for each send?", "strom config set sync.review off", "sync.review", ui(ctx.uiLang(), "ui.consent.review.off"));
 }
@@ -1870,6 +2013,26 @@ async function sortDecision(ctx: Context, key: string, value: string | number | 
   ));
 }
 
+/**
+ * Who decides the results of tasks handed over (core/handoverdecide.ts), of this computer or of one research on it: the
+ * agent only on the person's own yes in their terminal or, for one research, in the Strom app on this computer
+ * (decidedInApp) — no window and no link stands for it —, the person again by anybody. Undefined: another setting.
+ * false: the person said no — nothing changed.
+ */
+async function decideSetting(ctx: Context, key: string, value: string | undefined, forTree: boolean): Promise<boolean | undefined> {
+  const source = decideSource(key);
+  if (!source) return undefined;
+  const root = forTree ? ctx.tree().root : undefined;
+  const next = value as Decides | undefined;
+  if (letsAgent(ctx.settings.config, source, next, root) && !decidedInApp(ctx, next, forTree)) {
+    const set = `strom config ${next === undefined ? "unset" : "set"} ${key}${next === undefined ? "" : ` ${next}`}${forTree ? " --for-tree" : ""}`;
+    const question = `Let the agent decide the results of tasks handed over ${source === "own" ? "to another computer of the user" : "to somebody else"}${forTree ? " in this research" : ", in every research on this computer"} — strom writes what it is sure of, the rest waits for the user?`;
+    if (!(await ctx.requireHumanYes(question, set, key, ui(ctx.uiLang(), source === "own" ? "ui.consent.handover.own" : "ui.consent.handover.other"), { window: false }))) return false;
+  }
+  keepDecide(ctx.settings, source, next, root);
+  return true;
+}
+
 /** The tree here, or undefined where none opens. */
 function safeTree(ctx: Context): Tree | undefined {
   try {
@@ -2083,6 +2246,16 @@ async function setUserSetting(ctx: Context, key: string, value: string | number 
     if (!(await ctx.requireHumanYes("Let connectors run without asking first?", `strom config set connectors.consent ${value ?? "off"}`, "connectors.consent", ui(ctx.uiLang(), "ui.consent.connectors.off")))) return false;
   // a gate that is not there (or not a gate), or a cap that is no cap, is said now — before anybody is asked, set up
   // or not, and nothing put on the disk for it (the setup makes the gates folder, a run refreshes it)
+  // Switched off: nothing watches what working alone uses up — the person's alone, in their own terminal (no window: an
+  // agent, the Strom app and a script get the command to run there); taken back (unset) by anyone.
+  if (key === "run.gate" && value === GATE_OFF) {
+    if (s.runGateOff()) return true;
+    if (!(await ctx.requireHumanYes("Switch the gate of working alone off (nothing watches what the agent uses up)?", "strom config set run.gate off", "run.gate", ui(ctx.uiLang(), "ui.consent.gate.off"), { window: false }))) return false;
+    delete s.config.runGate;
+    s.config.runGateOff = true;
+    s.save();
+    return true;
+  }
   if (key === "run.gate" && typeof value === "string") checkGate(s.shared()?.value, value);
   // The gate decides what working alone spends (and runs a program of its own): set and taken away by the user alone,
   // their yes in a terminal too.
@@ -2132,6 +2305,19 @@ async function setUserSetting(ctx: Context, key: string, value: string | number 
       "archive.pace",
       ui(ctx.uiLang(), "ui.consent.archive.pace", { seconds: secondsIn(ctx.uiLang(), pace.minIntervalMs), n: pace.perHour }),
     );
+  }
+  // How strom goes to archives nothing was decided for: milder by the person alone, stricter by anyone.
+  if (key === "archive.way") {
+    const at = (v: unknown) => Math.max(0, ARCHIVE_WAYS.indexOf(v as ArchiveWaySetting));
+    if (at(value) < at(s.config.archiveWay)) {
+      const to = ARCHIVE_WAYS[at(value)]!;
+      ctx.requireHuman(
+        to === "auto" ? "Let strom take the images of archives that restrict automation by its default way, without a question for each?" : "Let strom ask for each archive that restricts automation (now: by hand only)?",
+        value === undefined ? "strom config unset archive.way" : `strom config set archive.way ${to}`,
+        "archive.way",
+        ui(ctx.uiLang(), to === "auto" ? "ui.consent.archive.way.auto" : "ui.consent.archive.way.ask"),
+      );
+    }
   }
   // A person's pace for the images the agent's browser saves: theirs alone, faster or slower — never the agent's.
   if (key === "browser.pace" && value !== (s.config.browserPace ?? undefined)) {
@@ -2185,8 +2371,10 @@ async function setUserSetting(ctx: Context, key: string, value: string | number 
       if (!(await ctx.requireHumanYes(`Let the Strom app ask up to ${now.hour} readings of documents an hour and ${now.day} a day?`, value === undefined ? "strom config unset read.app" : `strom config set read.app "${value}"`, "read.app", ui(ctx.uiLang(), "ui.consent.read.app", { hour: now.hour, day: now.day })))) return false;
   }
   writeStored(s.config, key, s.agent(treeSettings(ctx)).value, value);
+  if (key === "run.gate") delete s.config.runGateOff;
   if (pace) writeStored(s.config, "experiments.historyPace", "", pace);
   s.save();
+  if (key === "archive.way") followArchiveWay(ctx);
   if (key === "shared" && typeof value === "string") ensureShared(value);
   return true;
 }
@@ -2253,7 +2441,16 @@ register(
       "cited record points to one variant (strom hypothesis decide), never changing the user's decision; person — the agent",
       "proposes a decision (strom hypothesis propose), the user decides it in What waits. Back to the person at any time:",
       "strom config set hypotheses.decide person (--for-tree: this tree only); agent again only by the user (in their own",
-      "terminal, or strom setup — it recommends agent). strom config where shows each one.",
+      "terminal, the Strom app on this computer, or strom setup — it recommends agent). strom config where shows each",
+      "one. The same value decides the tasks",
+      "to look at again after a change of the tree (strom task review): agent — its run keeps, rewords, drops or merges them,",
+      "each undone by the user (--undo); the user's own tasks and what it is not sure of it only proposes. A value set for the",
+      "hypotheses before holds for them too; proposals already waiting stay the user's.",
+      "handover.decide.own, handover.decide.other: human (default) | agent — who decides the result of a task handed over, of",
+      "the user's own computer and of somebody else. agent: strom task accept has an agent look at the result and strom writes",
+      "what it is sure of as one change (strom task undo takes it back), the rest waits for the user. Kept on this computer",
+      "only, never with the research; agent only by the user in their own terminal or, for one research, in the Strom app on",
+      "this computer (an agent is refused, code 4).",
     ].join("\n"),
     options: [{ name: "for-tree", type: "boolean", description: "only for the current tree (saved in its strom.json)" }],
     examples: ["strom config set lang cs", 'strom config set shared "/Volumes/Big/strom-shared"', "strom config set model.vision opus --for-tree", "strom config set run.minutes 45", "strom config set hypotheses.decide person --for-tree"],
@@ -2278,6 +2475,12 @@ register(
       const scopeArgs = opts["for-tree"] ? { for: "tree" as const } : { for: "user" as const };
       let text: string;
       let data: Record<string, unknown>;
+      const handed = await decideSetting(ctx, def.key, String(value), opts["for-tree"] === true);
+      if (handed !== undefined) {
+        if (!handed) return kept(ctx, def);
+        const of = opts["for-tree"] ? ctx.tree().config.name : undefined;
+        return { text: `${def.key} = ${value}${of === undefined ? "" : ` for tree "${of}" on this computer`}`, data: { key: def.key, value, scope: of === undefined ? "user" : "tree" } };
+      }
       if (opts["for-tree"]) {
         if (!(await sortDecision(ctx, def.key, value, "tree"))) return kept(ctx, def);
         const tree = setTreeSetting(ctx, def.key, value);
@@ -2328,7 +2531,11 @@ register(
     examples: ["strom config unset shared", "strom config unset agent --for-tree"],
     async run(ctx, { args, opts }) {
       const def = settingDef(args[0]!);
-      if (opts["for-tree"]) {
+      const handed = await decideSetting(ctx, def.key, undefined, opts["for-tree"] === true);
+      if (handed === false) return kept(ctx, def);
+      if (handed) {
+        // said below as any other
+      } else if (opts["for-tree"]) {
         if (!(await sortDecision(ctx, def.key, undefined, "tree"))) return kept(ctx, def);
         setTreeSetting(ctx, def.key, undefined);
       } else if (!(await setUserSetting(ctx, def.key, undefined))) return kept(ctx, def);

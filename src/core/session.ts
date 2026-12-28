@@ -19,7 +19,7 @@ import { effectiveDirection, scopes } from "./directions.ts";
 import { now, VERSION, type Tree } from "./tree.ts";
 import { makeNote, makeNotes } from "./actions.ts";
 import type { Env } from "./paths.ts";
-import { detectAgent } from "./which.ts";
+import { detectAgent, isAgent } from "./which.ts";
 import { finishAsked, finishByLimit, finishFile, timeSaidFile } from "./clock.ts";
 import { isLiveWorker, isWorkerId, otherVersionsAtWork } from "./workers.ts";
 import { compareVersions } from "./semver.ts";
@@ -29,9 +29,12 @@ import { clock } from "./net.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { readCodexConfig } from "../agents/effort.ts";
 import { clearSessionWait, permissionWait, waitingForDecision } from "./archivewait.ts";
+import { clearBrowserNext } from "./browsernext.ts";
 import { forgetLeftAlone } from "./leftalone.ts";
+import { endedNote } from "./endednote.ts";
 import { Settings } from "./config.ts";
 import { unsavedOwnWait } from "./ownsave.ts";
+import { consentSavesByHand } from "./signedsave.ts";
 import { runs } from "../cli/format.ts";
 import { claimSite, heldSiteOfTask, heldSites, holderWords, releaseHolder, restrictedSiteOfTask, transferSite, type Holder, type SiteClaim } from "./archiveholds.ts";
 import { forGaps, regionOfTask, takeRegion } from "./pastevents.ts";
@@ -39,6 +42,7 @@ import { placeOfTask, takePlace } from "./placehistory.ts";
 import { PLACES_IDENTIFY_ORIGIN, placesSessionCounts } from "./placeid.ts";
 import { fromDevice } from "./deviceagent.ts";
 import { agentInAncestry, ancestryUnread } from "./trust.ts";
+import { assertNotHanded } from "./handover.ts";
 
 /** Whose pointers: a worker's, an agent's own conversation's ("@<id>": no letter of a worker's name), or anyone else's (""). */
 function pointerName(env: Env): string {
@@ -148,6 +152,21 @@ export function currentSession(tree: Tree, env: Env, refs: string[] = []): Sessi
   const own = ownSessions(tree, env);
   if (own.length <= 1) return own[0];
   return sessionOf(tree, own, refs) ?? own.at(-1);
+}
+
+/**
+ * The session an agent running strom is at work in: the one strom run started it for (open or closed already), else its
+ * own open one here. Undefined for a person, and for a conversation (strom chat) with no session open.
+ */
+export function atWorkIn(env: Env, tree: () => Tree | undefined): string | undefined {
+  if (env.STROM_SESSION) return env.STROM_SESSION;
+  if (!isAgent(env)) return undefined;
+  try {
+    const here = tree();
+    return here && currentSession(here, env)?.id;
+  } catch {
+    return undefined; // no research to be at work in, or one that cannot be opened: what doctor is for
+  }
 }
 
 /** Several sessions of this agent and nothing the command names to tell which: the ones to choose from. */
@@ -276,7 +295,7 @@ function whoHolds(s: Session, life?: Life): string {
  * A task held by another's open session (spec 127 K1.5): who, since when, the last sign of life and when it is free at the
  * latest — or, held by a live process on this computer, free when it ends.
  */
-export function heldError(tree: Tree, s: Session, task: string, hint = "take another task: strom task next"): TaskTaken {
+export function heldError(tree: Tree, s: Session, task: string, hint = "take another task: strom task next", hintCode?: string): TaskTaken {
   const now = Date.now();
   const life = lifeOf(tree, s, now);
   return new TaskTaken(task, s.id, s.agent, {
@@ -285,6 +304,7 @@ export function heldError(tree: Tree, s: Session, task: string, hint = "take ano
     last: clock(life.lastSign, now),
     ...(life.here || life.until === undefined ? {} : { until: clock(Math.max(life.until, now), now) }),
     hint,
+    ...(hintCode ? { hintCode } : {}),
   });
 }
 
@@ -470,6 +490,7 @@ export function claimTask(tree: Tree, want: Want): Claimed | undefined {
     // the task asked for held by another who lives, or its archive: refused before anything is taken over — a refused
     // command writes nothing, and a takeover it wrote would be taken back with it
     if (want.task) {
+      assertNotHanded(tree.get<Task>(want.task.id) ?? want.task);
       const before = othersAtWork(tree, env, want.runner);
       const holder = before.sessions.find((s) => s.task === want.task!.id);
       if (holder && lifeOf(tree, holder).alive) throw refuse(holder, before.tasks);
@@ -614,12 +635,14 @@ export function assertNotHeld(tree: Tree, env: Env, task: string): void {
 
 /**
  * Fencing (spec 127 K4), before a writing command: a command of one task another's session holds is refused with
- * task.held; any other write of one whose session was taken over, with session.taken — reads pass.
+ * task.held, one of a task handed over with task.handed (a note goes); any other write of one whose session was taken over, with session.taken — reads pass.
  */
 export function fence(tree: Tree, env: Env, cmd: string[], args: string[]): void {
   const name = cmd.join(" ");
   const task = taskOfCommand(cmd, args);
   if (task && name !== "task start" && tree.get<Task>(task)) assertNotHeld(tree, env, task);
+  // a note is no work on it: said of a task handed over too
+  if (task && name !== "note add") assertNotHanded(tree.get<Task>(task));
   if (TAKES_WORK.has(name)) return;
   const taken = takenOf(tree, env);
   if (taken) throw takenError(taken);
@@ -662,7 +685,7 @@ export function closeSession(tree: Tree, s: Session, input: CloseInput): Session
         throw new UsageError(`task ${task.id} is still in progress`, {
           hint: `close it first: strom task done ${task.id} --result "…" | task park | task wait — or keep it for the next session: --continue`,
         });
-      const note = makeNote(tree, `${input.interrupted ? "interrupted" : "continued"} in ${s.id}: ${input.next || "(no handover)"}`.slice(0, 500));
+      const note = makeNote(tree, endedNote(input.interrupted ? "interrupted" : "continued", s.id, input.next || "(no handover)"));
       // a fetch of this session met an archive's question the person has not answered yet: the task waits for the
       // decision (woken by it, core/archivewait.ts), not back in the queue to ask again and again
       const decision = permissionWait(tree, task, s.id);
@@ -677,10 +700,12 @@ export function closeSession(tree: Tree, s: Session, input: CloseInput): Session
       // waiting for images its own agent's browser was to save, none of which came (core/ownsave.ts): back in the queue
       // with the images left — a wait no file would ever end, never the person's
       const settings = new Settings(tree.env, {});
+      // (given under the person's consent to the archive's images that holds no more: theirs to save by hand)
+      consentSavesByHand(tree);
       const left = unsavedOwnWait(tree, task, { shared: settings.shared()?.value, downloads: settings.downloads() });
       if (left) {
         const images = runs(left.map((r) => r.n));
-        const note = makeNote(tree, `${input.interrupted ? "interrupted" : "closed"} in ${s.id}: image ${images} of ${task.awaits!.recordset} still to be saved through the browser (strom media save) — nothing came`.slice(0, 500));
+        const note = makeNote(tree, endedNote(input.interrupted ? "interrupted" : "closed", s.id, `image ${images} of ${task.awaits!.recordset} still to be saved through the browser (strom media save) — nothing came`));
         const back: Task = { ...onceDone(task), state: "open", notes: [...task.notes, note], updated: now() };
         for (const k of ["waitingOn", "awaits", "awaitsCheck", "awaitsPermission", "wait", "sent"] as const) delete back[k];
         tree.put(back, { op: "task.continue", targets: [task.id, s.id], summary: `${task.id} back to the queue: image ${images} of ${task.awaits!.recordset} not saved through the browser` });
@@ -715,6 +740,9 @@ export function closeSession(tree: Tree, s: Session, input: CloseInput): Session
     fs.rmSync(takenFile(tree.root, closed.id), { force: true });
     fs.rmSync(finishFile(tree.root, closed.id), { force: true });
     clearSessionWait(tree.root, closed.id);
+    // done with: no session of it needs the browser any more
+    const ended = closed.task ? tree.get<Task>(closed.task)?.state : undefined;
+    if (closed.task && (ended === "done" || ended === "dropped")) clearBrowserNext(tree.root, closed.task);
     forgetLeftAlone(tree.root, closed.id);
     // the time it was told (core/clock.ts timeLine) and an early close said once: gone with it
     for (const f of [timeSaidFile(tree.root, closed.id), timeSaidFile(tree.root, closed.id).replace(/\.json$/, ".close")]) fs.rmSync(f, { force: true });
@@ -726,7 +754,8 @@ export function closeSession(tree: Tree, s: Session, input: CloseInput): Session
 export function recentSessions(tree: Tree, research?: string, n = 2): Session[] {
   return tree
     .list<Session>("session")
-    .filter((s) => s.state !== "open" && (!research || !s.research || s.research === research))
+    // (the taking in of a result is nobody's work here: it stands in the task's notes)
+    .filter((s) => s.state !== "open" && !s.from && (!research || !s.research || s.research === research))
     .sort((a, b) => (b.ended ?? b.updated).localeCompare(a.ended ?? a.updated))
     .slice(0, n);
 }
@@ -736,7 +765,7 @@ export function recentSessions(tree: Tree, research?: string, n = 2): Session[] 
  * stopped before it said: its known part) — the readers they started included, and their part apart.
  */
 export function monthSpend(tree: Tree, month: string): { month: string; sessions: number; amount: number; readers?: number } {
-  const of = tree.list<Session>("session").filter((s) => s.started.slice(0, 7) === month);
+  const of = tree.list<Session>("session").filter((s) => !s.from && s.started.slice(0, 7) === month);
   const amount = of.reduce((sum, s) => sum + (sessionCost(s.metrics) ?? 0), 0);
   const readers = of.reduce((sum, s) => sum + (s.metrics?.readersUsd ?? 0), 0);
   return { month, sessions: of.length, amount: cents(amount), ...(readers > 0 ? { readers: cents(readers) } : {}) };

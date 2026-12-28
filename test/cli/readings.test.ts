@@ -42,7 +42,7 @@ test("strom readings: finds, unclear entries, possible matches in what was illeg
 
   // one image whole, word for word
   const one = await w.ok(["readings", "B1", "--image", "37"]);
-  assert.match(one.out, /^2026-01-15-B0001-31-60-1 · B0001 · question: /);
+  assert.match(one.out, /^2026-01-15-B0001-31-60-1 · B0001 · read by an unknown reader · question: /);
   assert.match(one.out, /\n## Image 37 · M0037\nresult: nothing\nentries: žádný zápis Dvořák s jistotou\. Prošel jsem 9 zápisů/);
   assert.match(one.out, /\nhand: kurent, německy\ncertainty: —\npages: 73–74\n?$/);
   assert.match((await w.ok(["readings", "--image", "99"])).out, /^no reader reported image 99/);

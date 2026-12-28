@@ -1,6 +1,7 @@
 // Test helpers: every test builds its own throw-away world (home, config,
 // trees) in a temp folder whose path contains a space and diacritics.
 
+import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -8,6 +9,8 @@ import { spawnSync } from "node:child_process";
 import { Readable } from "node:stream";
 import { main } from "../src/cli/main.ts";
 import type { ChoiceText } from "../src/core/dialog.ts";
+import { forgetFolder } from "../src/core/remembered.ts";
+import { free, give, keep, type Kept } from "./ready.ts";
 import { BRIDGE, bridgesFolder, endOurs, notedBridges, ourNoted, PHONE, within, type Ours } from "./bridges.ts";
 
 /** The answer of a window with choices: the key chosen, none (null: later, Esc, no answer in time) — or one given by what it says. */
@@ -63,25 +66,39 @@ export interface RunResult {
   json: any;
 }
 
-export class World {
-  readonly dir: string;
-  readonly env: Record<string, string>;
+/** What was made of a world by World.ready, in this test file: by what it is and the environment it was made in. */
+const kept = new Map<string, Kept<unknown>>();
+interface Made<T> {
+  /** What it was made of itself (a tree of withTree): the same research too. */
+  has: string[];
+  env: Record<string, string>;
   cwd: string;
+  value: T;
+}
+
+export class World {
+  /** What World.ready gave it. */
+  private readonly has = new Set<string>();
+  /** Its folder: World.ready may still put the world into another, until a test was told of this one (told). */
+  private folder: string;
+  private told = false;
+  private at: string;
+  readonly env: Record<string, string>;
 
   constructor() {
-    this.dir = fs.mkdtempSync(path.join(os.tmpdir(), "strom test ěš "));
-    const home = path.join(this.dir, "user home");
+    const dir = (this.folder = fs.mkdtempSync(path.join(os.tmpdir(), "strom test ěš ")));
+    const home = path.join(dir, "user home");
     fs.mkdirSync(home, { recursive: true });
     // The research's agent here, the same on every computer: a stand-in Claude Code first on PATH (never the real one
     // of the computer the tests run on); a test of a computer with no agent sets PATH of its own.
-    const agents = path.join(this.dir, "agents");
+    const agents = path.join(dir, "agents");
     fs.mkdirSync(agents);
     if (process.platform === "win32") fs.writeFileSync(path.join(agents, "claude.cmd"), "@exit /b 0\r\n");
     else fs.writeFileSync(path.join(agents, "claude"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
     this.env = {
       HOME: home,
       USERPROFILE: home,
-      STROM_CONFIG_DIR: path.join(this.dir, "config"),
+      STROM_CONFIG_DIR: path.join(dir, "config"),
       LANG: "cs_CZ.UTF-8",
       PATH: [agents, process.env.PATH ?? ""].join(path.delimiter),
       // what Node compiled stays compiled for the strom processes a test starts (test/setup.ts)
@@ -95,7 +112,7 @@ export class World {
       // No desktop apps of this computer: a test puts the ones it wants into a folder of its own.
       STROM_APP_DIRS: "",
       // Nothing into the computer's trash.
-      STROM_TRASH: path.join(this.dir, "trash"),
+      STROM_TRASH: path.join(dir, "trash"),
       // A test's archive is a server on this computer (127.0.0.1, localhost): its connectors may name it.
       STROM_TEST_HOSTS: "1",
       // The phone's server of a test listens on the loopback alone, never on the computer's network.
@@ -111,8 +128,38 @@ export class World {
       // each bridge notes itself where the run keeps them (test/bridges.ts): ended with its world, none left after the run
       STROM_TEST_BRIDGES: bridges,
     };
-    this.cwd = this.dir;
+    for (const [k, v] of Object.entries(this.env)) if (v.includes(dir)) this.watch(k, v);
+    this.at = dir;
     worlds.add(this);
+  }
+
+  get dir(): string {
+    this.told = true;
+    return this.folder;
+  }
+
+  get cwd(): string {
+    this.told = true;
+    return this.at;
+  }
+
+  set cwd(dir: string) {
+    this.at = dir;
+  }
+
+  /** A setting that names the world's folder: whoever reads it was told of the folder. */
+  private watch(k: string, v: string): void {
+    const plain = (value: string) => Object.defineProperty(this.env, k, { value, writable: true, enumerable: true, configurable: true });
+    Object.defineProperty(this.env, k, {
+      get: () => {
+        this.told = true;
+        plain(v);
+        return v;
+      },
+      set: plain,
+      enumerable: true,
+      configurable: true,
+    });
   }
 
   /**
@@ -182,13 +229,61 @@ export class World {
     return r;
   }
 
-  /** Home set up and one tree created; cwd inside the tree. */
+  /** The person set strom to ask for every archive that restricts automation (archive.way ask) — not its default way. */
+  asks(): void {
+    const file = path.join(this.env.STROM_CONFIG_DIR!, "config.json");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ ...(fs.existsSync(file) ? readJsonFile(file) : {}), archiveWay: "ask" }, null, 2) + "\n");
+  }
+
+  /** Home set up and one tree created; cwd inside the tree. (What it makes of a world as it began: ready.) */
   async withTree(name = "Novákovi"): Promise<string> {
-    await this.ok(["setup", "--yes"]);
-    this.historyAsked();
-    await this.ok(["init", name]);
-    this.cwd = this.treeDir(name);
+    await this.ready(`tree ${name}`, async () => {
+      await this.ok(["setup", "--yes"]);
+      this.historyAsked();
+      await this.ok(["init", name]);
+      this.cwd = this.treeDir(name);
+    });
     return this.cwd;
+  }
+
+  /**
+   * What `make` makes of this world, made once in this test file and then given as a copy where the first one lay
+   * (test/ready.ts) — to a world still as it began, its folder not told to anybody yet, with the same environment, by
+   * the real clock, while no other world here has the same research; else made. `what` names it in the file. `make`
+   * leaves nothing running and gives only what JSON holds.
+   */
+  async ready<T>(what: string, make: () => Promise<T>): Promise<T> {
+    const real = /\[native code\]/u.test(Function.prototype.toString.call(Date));
+    if (!real || this.told || this.at !== this.folder || !this.untouched()) return make();
+    const key = `${what}\n${JSON.stringify(this.env).replaceAll(path.basename(this.folder), "")}`;
+    const had = kept.get(key) as Kept<Made<T>> | undefined;
+    if (had) {
+      if (!free(had)) return make();
+      const { has, env, cwd, value } = give(had);
+      fs.rmSync(this.folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      this.folder = had.at;
+      // strom kept in this process what the one before had asked, read and worked out in that folder
+      forgetFolder(path.basename(had.at).slice(-6));
+      for (const k of Object.keys(this.env)) if (!(k in env)) delete this.env[k];
+      Object.assign(this.env, env);
+      this.at = cwd;
+      for (const h of has) this.has.add(h);
+      return value;
+    }
+    const value = await make();
+    // (undefined in it: JSON leaves it out, and a test reads the same of both)
+    if (value !== undefined) assert.deepEqual(JSON.parse(JSON.stringify(value)), value, `${what}: what it gives is not what JSON holds, a copy would lose it`);
+    this.has.add(key);
+    const has = [...this.has];
+    kept.set(key, keep<Made<T>>(this.folder, { has, env: this.env, cwd: this.at, value }, () => [...worlds].some((w) => has.some((h) => w.has.has(h)))));
+    return value;
+  }
+
+  /** Nothing in the world's folder but what it began with. */
+  private untouched(): boolean {
+    const names = (dir: string) => fs.readdirSync(path.join(this.folder, dir)).sort().join();
+    return names("") === "agents,user home" && names("user home") === "" && ["claude", "claude.cmd"].includes(names("agents"));
   }
 
   /**
@@ -251,6 +346,19 @@ export function shellWords(line: string): string[] {
 }
 
 /**
+ * What a promise gives, or `late` when it has not in `ms`. The clock ends with it: one left running keeps the test's
+ * process alive after its last test (a minute of nothing for each file, found 2026-12-25).
+ */
+export async function atMost<T, L>(promise: Promise<T>, ms: number, late: L): Promise<T | L> {
+  let clock: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([promise, new Promise<L>((r) => (clock = setTimeout(() => r(late), ms)))]);
+  } finally {
+    clearTimeout(clock);
+  }
+}
+
+/**
  * Wait until a condition holds, looked at every `every` ms: never a fixed time that a slow computer (process starts,
  * git, a virus scanner) outruns. The limit is generous — it only ends a test that would never pass; past it the test
  * fails with what it waited for and, given `state`, how things stood at the last look.
@@ -273,6 +381,17 @@ export async function until(what: string, ok: () => boolean | Promise<boolean>, 
     }
   }
   throw new Error(`waited ${ms} ms in vain: ${what}${last}`);
+}
+
+/**
+ * What the bridge answers once it is not busy, as the app asks it: 503 research.busy (the research being written — a
+ * strom that said its work done lets the lock go a moment later —, /status not made in time on a loaded computer) is
+ * asked again, for a minute at most; any other answer is the answer.
+ */
+export async function notBusy<T extends { status: number; json?: any; body?: any }>(ask: () => Promise<T>, ms = 60_000): Promise<T> {
+  let r!: T;
+  await until("the research free", async () => ((r = await ask()), r.status !== 503 || (r.json ?? r.body)?.code !== "research.busy"), { ms, state: () => r });
+  return r;
 }
 
 /** The lines a bridge's log (.strom/live.log: "<ISO time> [pid] text") got from `since` (ms) on, their text only. */

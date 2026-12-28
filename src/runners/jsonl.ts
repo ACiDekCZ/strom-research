@@ -10,7 +10,7 @@ import type { Env } from "../core/paths.ts";
 import type { AgentWeb } from "../core/metrics.ts";
 import { RunLog } from "../core/logimages.ts";
 import { StringDecoder } from "node:string_decoder";
-import { appendLog, feedStdin, looksLikeLimit, looksLikeModelRejected, OWN_GROUP, recoverDelays, spawnAgent, stopTree, transientNetworkError, type RunOptions, type RunResult } from "./runner.ts";
+import { appendLog, endsWithStrom, feedStdin, looksLikeLimit, looksLikeModelRejected, OWN_GROUP, recoverDelays, spawnAgent, stopTree, transientNetworkError, type RunOptions, type RunResult } from "./runner.ts";
 
 /** What a runner learns from its agent's events. */
 export interface Heard {
@@ -288,6 +288,7 @@ function attempt(
 ): Promise<{ code: number | null; signal?: NodeJS.Signals | null; timedOut: boolean; stderr: string; failed?: string }> {
   return new Promise((resolve) => {
     const child = spawnAgent(command, args, { cwd: opts.cwd, env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true, detached: OWN_GROUP });
+    if (opts.reader) endsWithStrom(child);
     feedStdin(child, input);
     let timedOut = false;
     const timer = timeoutMs
@@ -298,6 +299,8 @@ function attempt(
       : undefined;
     const abort = () => stopTree(child);
     opts.signal?.addEventListener("abort", abort, { once: true });
+    // (stopped before it started: the event is over)
+    if (opts.signal?.aborted) abort();
     let buffer = "";
     const handle = (line: string) => {
       if (!line.trim()) return;

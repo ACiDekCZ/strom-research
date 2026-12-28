@@ -101,12 +101,14 @@ const keyOf = new Map(PEOPLE.map((p, i) => [`P${String(i + 1).padStart(4, "0")}`
 
 async function lhotakovi(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  for (const [, name, sex, born, died] of PEOPLE) await w.ok(["person", "add", name, "--sex", sex, "--born", born, ...(died ? ["--died", died] : [])]);
-  for (const f of FAMILIES) {
-    const r = await w.ok(["family", "add", ...f.partners.flatMap((p) => ["--partner", idOf(p)]), ...f.children.flatMap((c) => ["--child", idOf(c)]), ...(f.relation ? ["--relation", f.relation] : []), "--json"]);
-    if (f.divorced) await w.ok(["event", "add", r.json.id ?? r.json.family?.id, "DIV", "--date", "1972"]);
-  }
+  await w.ready("lhotakovi", async () => {
+    await w.withTree("Lhotákovi");
+    for (const [, name, sex, born, died] of PEOPLE) await w.ok(["person", "add", name, "--sex", sex, "--born", born, ...(died ? ["--died", died] : [])]);
+    for (const f of FAMILIES) {
+      const r = await w.ok(["family", "add", ...f.partners.flatMap((p) => ["--partner", idOf(p)]), ...f.children.flatMap((c) => ["--child", idOf(c)]), ...(f.relation ? ["--relation", f.relation] : []), "--json"]);
+      if (f.divorced) await w.ok(["event", "add", r.json.id ?? r.json.family?.id, "DIV", "--date", "1972"]);
+    }
+  });
   return w;
 }
 

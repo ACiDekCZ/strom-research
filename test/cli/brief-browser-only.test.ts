@@ -73,6 +73,7 @@ const section = (brief: string, name: string) => {
 test("an archive only a person's browser goes to: the brief advises no strom fetch or --crop for its direct downloader — strom media save through the agent's browser where allowed, else the person's hand; --find refused with the next step (two archives)", opts, async () => {
   const w = new World();
   await w.withTree("Lhotákovi");
+  w.asks();
   try {
     const file = path.join(w.dir, "archives-test.json");
     fs.writeFileSync(file, JSON.stringify({ archives: ARCHIVES.map((a) => ({ host: a.host, name: a.name, level: "restricted", browserOnly: true, checked: "2026-11-01" })) }));

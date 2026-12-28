@@ -27,6 +27,7 @@ import { grokOwnEnv, grokTrust } from "../runners/grok.ts";
 import type { Env } from "../core/paths.ts";
 import { claudeEnv } from "../core/claudedir.ts";
 import { effortArgs } from "./effort.ts";
+import { permissionPath } from "./files.ts";
 import type { AgentPermissions } from "../core/config.ts";
 
 export interface LaunchOptions {
@@ -52,7 +53,7 @@ export interface LaunchOptions {
   env?: Env;
   /**
    * A help conversation (strom ask, core/helpmode.ts): the agent's own read-only switches where it has them — Claude
-   * Code without its editing tools and with strom's code to read (code), Codex in a read-only sandbox; no level that
+   * Code without its editing tools and with a rule to read strom's code (code), Codex in a read-only sandbox; no level that
    * accepts edits by itself (Antigravity's accept-edits, OpenCode's --auto) nor its own review (Claude Code's and Grok's
  * auto: HELP_MODE). strom refuses what writes whatever these are.
    */
@@ -70,6 +71,15 @@ export const HELP_DISALLOWED = ["Edit", "Write", "NotebookEdit"] as const;
 export const HELP_MODE = ["--permission-mode", "default"] as const;
 
 /**
+ * strom's code to read in a help conversation of Claude Code: a rule of this conversation to read that folder, never
+ * the folder as one more to work in (--add-dir: Claude Code asked at every strom ask whether the installation's folder
+ * is trusted). A path the option cannot carry whole (it splits at a parenthesis): no rule, Claude Code asks at the read.
+ */
+export function helpReads(code: string): string[] {
+  return /[()*?[\]{},]/u.test(code) ? [] : ["--allowedTools", `Read(${permissionPath(code)}/**)`];
+}
+
+/**
  * What a conversation's agent gets in its environment besides strom's (an isolated installation: Grok's folder trust
  * off, and no skill of another installation's taken in; Claude Code its folder, agent.claudeConfigDir). A conversation
  * keeps the person's add-ons.
@@ -82,7 +92,7 @@ export function conversationEnv(agent: string, env: Env): Record<string, string>
 export function conversationArgs(agent: string, o: LaunchOptions): string[] {
   const help = o.help;
   if (agent === "claude")
-    return claudeArgs({ interactive: true, kickoff: o.kickoff, permissions: help ? "ask" : o.level, settingsFile: o.settingsFile, ...(o.name ? { name: o.name } : {}), ...(o.model ? { model: o.model } : {}), ...(o.effort ? { effort: o.effort } : {}), ...(o.chrome !== undefined ? { chrome: o.chrome } : {}), ...(o.remote ? { remote: true } : {}), ...(help ? { extraArgs: [...HELP_MODE, "--disallowedTools", HELP_DISALLOWED.join(","), "--add-dir", help.code] } : {}) });
+    return claudeArgs({ interactive: true, kickoff: o.kickoff, permissions: help ? "ask" : o.level, settingsFile: o.settingsFile, ...(o.name ? { name: o.name } : {}), ...(o.model ? { model: o.model } : {}), ...(o.effort ? { effort: o.effort } : {}), ...(o.chrome !== undefined ? { chrome: o.chrome } : {}), ...(o.remote ? { remote: true } : {}), ...(help ? { extraArgs: [...HELP_MODE, "--disallowedTools", HELP_DISALLOWED.join(","), ...helpReads(help.code)] } : {}) });
   if (agent === "codex") {
     const args = help
       ? ["--sandbox", "read-only", "--ask-for-approval", "on-request"]

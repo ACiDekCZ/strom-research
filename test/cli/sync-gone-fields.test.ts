@@ -76,19 +76,20 @@ const add = (text: string, xref: string, lines: string) => inRecord(text, xref, 
 /** Josef (P1, born in no. 9 by S1, died in no. 16), Anna (P2), Karel (P3), F1 with a marriage of nothing but its witness; all else the user's from the app. */
 async function setUp(): Promise<{ w: World; text: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["source", "add", "Narození Josefa Lhotáka 1812", "--kind", "birth", "--transcript", "Josef, syn Jana Lhotáka."]);
-  for (const [name, sex] of [["Josef /Lhoták/", "M"], ["Anna /Lhotecká/", "F"], ["Karel /Lhoták/", "M"]] as const) await w.ok(["person", "add", name, "--sex", sex], PERSON);
-  await w.ok(["event", "add", "P1", "BIRT", "--date", "1812", "--place", "Lhota", "--house", "9", "--cite", "S1"], PERSON);
-  await w.ok(["event", "add", "P1", "DEAT", "--date", "1880", "--place", "Lhota", "--house", "16"], PERSON);
-  await w.ok(["event", "add", "P3", "DEAT", "--date", "1890", "--place", "Lhota", "--house", "21"], PERSON);
-  await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", "--child", "P3"], PERSON);
-  await w.ok(["event", "add", "F1", "MARR", "--with", "witness:Václav Lhotský"], PERSON);
-  let t = await given(w);
-  t = t.replace(/\n2 PLAC Lhota(?=\n)/gu, "\n2 PLAC Lhota\n3 MAP\n4 LATI N49.5\n4 LONG E15.25");
-  t = inRecord(t, "P0001", (r) => r.replace("\n1 SEX M", "\n2 NPFX Ing.\n1 SEX M\n1 EMAIL josef@@example.org").replace("\n2 SOUR @S0001@", "\n2 SOUR @S0001@\n3 _STROM_MAIN Y").replace(/(\n1 DEAT)/u, "$1\n2 SOUR @S9@"));
-  t = t.replace(/\n0 TRLR/u, `
+  const text = await w.ready("setUp", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["source", "add", "Narození Josefa Lhotáka 1812", "--kind", "birth", "--transcript", "Josef, syn Jana Lhotáka."]);
+    for (const [name, sex] of [["Josef /Lhoták/", "M"], ["Anna /Lhotecká/", "F"], ["Karel /Lhoták/", "M"]] as const) await w.ok(["person", "add", name, "--sex", sex], PERSON);
+    await w.ok(["event", "add", "P1", "BIRT", "--date", "1812", "--place", "Lhota", "--house", "9", "--cite", "S1"], PERSON);
+    await w.ok(["event", "add", "P1", "DEAT", "--date", "1880", "--place", "Lhota", "--house", "16"], PERSON);
+    await w.ok(["event", "add", "P3", "DEAT", "--date", "1890", "--place", "Lhota", "--house", "21"], PERSON);
+    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", "--child", "P3"], PERSON);
+    await w.ok(["event", "add", "F1", "MARR", "--with", "witness:Václav Lhotský"], PERSON);
+    let t = await given(w);
+    t = t.replace(/\n2 PLAC Lhota(?=\n)/gu, "\n2 PLAC Lhota\n3 MAP\n4 LATI N49.5\n4 LONG E15.25");
+    t = inRecord(t, "P0001", (r) => r.replace("\n1 SEX M", "\n2 NPFX Ing.\n1 SEX M\n1 EMAIL josef@@example.org").replace("\n2 SOUR @S0001@", "\n2 SOUR @S0001@\n3 _STROM_MAIN Y").replace(/(\n1 DEAT)/u, "$1\n2 SOUR @S9@"));
+    t = t.replace(/\n0 TRLR/u, `
 0 @S9@ SOUR
 1 TITL Úmrtní list Josefa Lhotáka
 1 TEXT Josef Lhoták zemřel.
@@ -108,13 +109,15 @@ async function setUp(): Promise<{ w: World; text: string }> {
 1 PLAC Lhota
 1 _NUM čp. 16
 0 TRLR`);
-  await send(w, t);
-  await new Promise((ok) => setTimeout(ok, 1100));
-  // the app loaded the research and sent one edit of its own: from then on strom knows what this copy has
-  const loaded = add(await given(w), "P0002", "1 OCCU švadlena");
-  const r = await send(w, fields(loaded));
-  assert.deepEqual(said(r), ["fact.new add"], JSON.stringify(r.changes));
-  return { w, text: since(loaded, r.intake) };
+    await send(w, t);
+    await new Promise((ok) => setTimeout(ok, 1100));
+    // the app loaded the research and sent one edit of its own: from then on strom knows what this copy has
+    const loaded = add(await given(w), "P0002", "1 OCCU švadlena");
+    const r = await send(w, fields(loaded));
+    assert.deepEqual(said(r), ["fact.new add"], JSON.stringify(r.changes));
+    return since(loaded, r.intake);
+  });
+  return { w, text };
 }
 
 const OFF: { what: string; gone: string; off: (t: string) => string; there: (w: World) => boolean }[] = [

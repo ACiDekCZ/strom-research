@@ -46,6 +46,13 @@ nenapsáno) · `neplatí od <verze>`.
 | R2.3.2 | R2-lines-and-queue.md | výzkum 1.26.0 | platí | Rostoucí větev dostane návrh linie | A growing branch gets a line proposed | Ein wachsender Zweig bekommt einen Vorschlag für eine Linie | Rosnąca gałąź dostaje propozycję linii |
 | R2.3.3 | R2-lines-and-queue.md | výzkum 1.44.0 | platí | Návrhy linií: `strom research suggest` | Suggested lines: `strom research suggest` | Vorgeschlagene Linien: `strom research suggest` | Propozycje linii: `strom research suggest` |
 | R2.4 | R2-lines-and-queue.md | výzkum 1.26.0 | platí | Proč úkol stojí, kde stojí | Why a task stands where it stands | Warum eine Aufgabe steht, wo sie steht | Dlaczego zadanie stoi tam, gdzie stoi |
+| R2.5 | R2-lines-and-queue.md | výzkum novější než 1.46.0, aplikace novější než 3.41.0 | platí | Předání úkolu jinému člověku nebo na jiný počítač | Handing a task over to another person or computer | Übergabe einer Aufgabe an eine andere Person oder einen anderen Computer | Przekazanie zadania innej osobie lub na inny komputer |
+| R2.5.1 | R2-lines-and-queue.md | výzkum novější než 1.46.0 | platí | Co se souborem odejde a co zůstane | What goes with the file and what stays | Was mit der Datei mitgeht und was bleibt | Co odejdzie z plikiem, a co zostanie |
+| R2.5.2 | R2-lines-and-queue.md | výzkum novější než 1.46.0 | platí | Převzetí výsledku | Taking the result in | Übernahme des Ergebnisses | Przejęcie wyniku |
+| R2.5.3 | R2-lines-and-queue.md | výzkum novější než 1.46.0 | platí | Vzít úkol zpět, vrátit převzetí | Taking a task back, undoing the taking in | Aufgabe zurücknehmen, Übernahme rückgängig machen | Cofnięcie przekazania i przejęcia |
+| R2.5.4 | R2-lines-and-queue.md | výzkum novější než 1.46.0, aplikace novější než 3.41.0 | platí | Předání, vrácení a přijetí v aplikaci | Handing over, returning and accepting in the app | Übergeben, Zurückgeben und Annehmen in der App | Przekazanie, zwrot i przyjęcie w aplikacji |
+| R2.5.5 | R2-lines-and-queue.md | výzkum novější než 1.46.0, aplikace novější než 3.41.0 | platí | Víc úkolů v jednom souboru | Several tasks in one file | Mehrere Aufgaben in einer Datei | Kilka zadań w jednym pliku |
+| R2.5.6 | R2-lines-and-queue.md | výzkum novější než 1.46.0, aplikace novější než 3.41.0 | platí | Kdo rozhoduje o výsledku: posouzení agentem a Rozhoduje AI | Who decides a result: the agent's review and The AI decides | Wer über ein Ergebnis entscheidet: Prüfung durch den Agenten und Die KI entscheidet | Kto rozstrzyga o wyniku: ocena agenta i Rozstrzyga AI |
 | R3 | R3-verification-and-citation.md | výzkum 1.0.0 | platí | Ověřování a citace | Verification and citation | Prüfung und Zitation | Weryfikacja i cytowanie |
 | R3.1 | R3-verification-and-citation.md | výzkum 1.0.0 | platí | Stupně jistoty údaje | Degrees of certainty of a fact | Grade der Sicherheit einer Angabe | Stopnie pewności danej |
 | R3.1.1 | R3-verification-and-citation.md | výzkum 1.0.0 | platí | Výchozí stupeň a citace, která ho zvedne | The default degree and the citation that raises it | Standardgrad und die Zitation, die ihn hebt | Stopień domyślny i cytat, który go podnosi |
@@ -94,7 +101,7 @@ nenapsáno) · `neplatí od <verze>`.
 | R5 | R5-conflicts.md | výzkum 1.0.0 | platí | Rozpory | Conflicts | Widersprüche | Sprzeczności |
 | R5.1 | R5-conflicts.md | výzkum 1.0.0 | platí | Rozpor zapisuje, že se prameny neshodují | A conflict records that the sources disagree | Ein Widerspruch hält fest, dass die Quellen nicht übereinstimmen | Sprzeczność zapisuje, że źródła się nie zgadzają |
 | R5.1.1 | R5-conflicts.md | výzkum 1.0.0 | platí | Jiní rodiče znamenají dvě osoby, ne rozpor | Other parents mean two persons, not a conflict | Andere Eltern bedeuten zwei Personen, keinen Widerspruch | Inni rodzice oznaczają dwie osoby, nie sprzeczność |
-| R5.2 | R5-conflicts.md | výzkum 1.5.0 | platí | Úprava z aplikace u údaje doloženého záznamem se stane rozporem | An edit from the app to a fact a record documents becomes a conflict | Eine Änderung aus der App an einer durch einen Eintrag belegten Angabe wird zum Widerspruch | Zmiana z aplikacji przy danej udokumentowanej aktem staje się sprzecznością |
+| R5.2 | R5-conflicts.md | výzkum 1.5.0 | platí | Úprava z aplikace u údaje doloženého záznamem | An edit from the app to a fact a record documents | Eine Änderung aus der App an einer durch einen Eintrag belegten Angabe | Zmiana z aplikacji przy danej udokumentowanej aktem |
 | R5.2.1 | R5-conflicts.md | výzkum 1.5.0 | platí | Když platí úprava z aplikace | When the edit from the app wins | Wenn die Änderung aus der App gilt | Kiedy obowiązuje zmiana z aplikacji |
 | R5.3 | R5-conflicts.md | výzkum 1.0.0 | platí | Kdo rozpor rozhoduje | Who decides a conflict | Wer einen Widerspruch entscheidet | Kto rozstrzyga sprzeczność |
 | R5.3.1 | R5-conflicts.md | výzkum 1.12.0 | platí | Rozpor z úpravy se rozhoduje stranou | A conflict from an edit is decided by a side | Ein Widerspruch aus einer Änderung wird durch eine Seite entschieden | Sprzeczność ze zmiany rozstrzyga się stroną |
@@ -195,6 +202,7 @@ nenapsáno) · `neplatí od <verze>`.
 | R9.1 | R9-archives.md | výzkum 1.14.0 | koncept | Druhy archivů | Kinds of archives | Arten von Archiven | Rodzaje archiwów |
 | R9.1.1 | R9-archives.md | výzkum 1.14.0 | koncept | Web, který výzkum nezná | A site the research does not know | Eine Website, die die Forschung nicht kennt | Strona, której badanie nie zna |
 | R9.2 | R9-archives.md | výzkum 1.14.0 | koncept | Svolení člověka | A person's permission | Die Erlaubnis des Menschen | Zgoda człowieka |
+| R9.2.1 | R9-archives.md | výzkum novější než 1.46.0, aplikace novější než 3.41.0 | platí | Archivy v nastavení aplikace | Archives in the app's settings | Archive in den Einstellungen der App | Archiwa w ustawieniach aplikacji |
 | R9.3 | R9-archives.md | výzkum 1.14.0 | koncept | Stažení webu agentem | The agent's web fetch | Webabruf durch den Agenten | Pobieranie stron przez agenta |
 | R9.4 | R9-archives.md | výzkum 1.27.0 | koncept | Prohlížeč agenta | The agent's browser | Der Browser des Agenten | Przeglądarka agenta |
 | R9.4.1 | R9-archives.md | výzkum 1.14.0 | koncept | Kdy sezení dostane Chrome | When a session gets Chrome | Wann eine Sitzung Chrome bekommt | Kiedy sesja dostaje Chrome |
@@ -343,6 +351,7 @@ nenapsáno) · `neplatí od <verze>`.
 | A3.5.17 | A3-evidence-in-the-app.md | aplikace 3.31.0, výzkum 1.36.0 | platí | Soubor rodokmenu v Materiálech | A family tree file in Materials | Stammbaumdatei in den Materialien | Plik drzewa genealogicznego w Materiałach |
 | A3.5.18 | A3-evidence-in-the-app.md | aplikace 3.32.0, výzkum 1.37.0 | platí | Materiál k seznamu osob | Material for a list of people | Material zu einer Personenliste | Materiał do listy osób |
 | A3.5.19 | A3-evidence-in-the-app.md | aplikace 3.33.0, výzkum 1.38.0 | platí | Přijatý a odmítnutý návrh | An accepted and a rejected proposal | Angenommener und abgelehnter Vorschlag | Propozycja przyjęta i odrzucona |
+| A3.5.20 | A3-evidence-in-the-app.md | aplikace novější než 3.41.0, výzkum novější než 1.46.0 | platí | Kdo je na fotkách | Who is in the photos | Wer ist auf den Fotos | Kto jest na zdjęciach |
 | A3.6 | A3-evidence-in-the-app.md | aplikace 3.3.0 | platí | Prameny osoby | Sources of a person | Quellen einer Person | Źródła osoby |
 | A3.7 | A3-evidence-in-the-app.md | aplikace 3.4.0 | platí | Kde chybí doklady | Where evidence is missing | Wo Belege fehlen | Gdzie brakuje dowodów |
 | A3.8 | A3-evidence-in-the-app.md | aplikace 3.14.0 | platí | Obraz jen ve výzkumu | Image only in the research | Bild nur in der Forschung | Obraz tylko w badaniu |
@@ -500,6 +509,7 @@ nenapsáno) · `neplatí od <verze>`.
 | A6.8.4 | A6-views.md | aplikace 3.30.0 | platí | Co výběr v dalším okně udělá v hlavním okně | What a choice in another window does in the main window | Was eine Wahl in einem weiteren Fenster im Hauptfenster bewirkt | Co wybór w kolejnym oknie zrobi w oknie głównym |
 | A6.8.5 | A6-views.md | aplikace 3.35.0 | platí | Zapamatovaná okna | Remembered windows | Gemerkte Fenster | Zapamiętane okna |
 | A6.8.6 | A6-views.md | aplikace 3.35.0 | platí | Zapamatované okno na jiné obrazovce | A remembered window on another screen | Ein gemerktes Fenster auf einem anderen Bildschirm | Zapamiętane okno na innym ekranie |
+| A6.9 | A6-views.md | aplikace novější než 3.41.0 | platí | Průlet stromem, fotkami a domy | Slideshow of the tree, photos and houses | Diashow von Stammbaum, Fotos und Häusern | Pokaz drzewa, zdjęć i domów |
 | A7 | A7-book-pages-and-export.md | aplikace 1.0.0 | platí | Kniha, stránky a export | Book, pages and export | Buch, Seiten und Export | Księga, strony i eksport |
 | A7.1 | A7-book-pages-and-export.md | aplikace 1.2.0 | neplatí od 3.33.0 | Kdo je žijící osoba | Who is a living person | Wer eine lebende Person ist | Kto jest osobą żyjącą |
 | A7.2 | A7-book-pages-and-export.md | aplikace 1.2.0 | neplatí od 3.33.0 | Ochrana žijících | Privacy of living people | Schutz lebender Personen | Ochrona osób żyjących |
@@ -535,14 +545,14 @@ nenapsáno) · `neplatí od <verze>`.
 | A8.5.1 | A8-merging-trees.md | aplikace 3.32.0 | platí | Soubor nebo strom puštěný myší | A file or tree dropped with the mouse | Eine mit der Maus abgelegte Datei oder ein Stammbaum | Plik lub drzewo upuszczone myszą |
 | A8.5.2 | A8-merging-trees.md | aplikace 1.6.0 | platí | Odpověď na sdílený strom | A reply to a shared tree | Antwort auf einen geteilten Stammbaum | Odpowiedź na udostępnione drzewo |
 | A8.5.3 | A8-merging-trees.md | aplikace 3.38.0 | platí | Opravy příbuzného u stávajících osob | A relative's fixes to people already in the tree | Korrekturen der Verwandten an vorhandenen Personen | Poprawki krewnego u istniejących osób |
-| A8.6 | A8-merging-trees.md | aplikace 3.32.0 | platí | Krok 1: Co s tím | Step 1: What to do | Schritt 1: Was damit | Krok 1: Co z tym |
+| A8.6 | A8-merging-trees.md | aplikace 3.32.0 | platí | Krok Odkud a kam | The From where to where step | Der Schritt Woher und wohin | Krok Skąd i dokąd |
 | A8.6.1 | A8-merging-trees.md | aplikace 3.32.0 | platí | Pravidla pro soubory jednoho programu | Rules for the files of one program | Regeln für die Dateien eines Programms | Reguły dla plików jednego programu |
-| A8.7 | A8-merging-trees.md | aplikace 3.32.0 | platí | Krok 2: Kdo je kdo | Step 2: Who is who | Schritt 2: Wer ist wer | Krok 2: Kto jest kim |
-| A8.8 | A8-merging-trees.md | aplikace 3.32.0 | platí | Krok 3: Koho přidat | Step 3: Whom to add | Schritt 3: Wen hinzufügen | Krok 3: Kogo dodać |
-| A8.9 | A8-merging-trees.md | aplikace 3.32.0 | platí | Krok 4: Kdo má pravdu | Step 4: Who is right | Schritt 4: Wer hat recht | Krok 4: Kto ma rację |
-| A8.10 | A8-merging-trees.md | aplikace 3.32.0 | platí | Krok 5: Co se stane a zápis | Step 5: What will happen, and the write | Schritt 5: Was passiert, und das Schreiben | Krok 5: Co się stanie i zapis |
-| A8.11 | A8-merging-trees.md | aplikace 3.32.0 | platí | Krok 6: Co se stalo a Historie sloučení | Step 6: What happened, and Merge history | Schritt 6: Was passiert ist, und der Verlauf der Zusammenführungen | Krok 6: Co się stało i Historia scaleń |
-| A8.12 | A8-merging-trees.md | aplikace 3.32.0 | platí | Odvolání sloučení | Undoing a merge | Zurücknehmen einer Zusammenführung | Cofnięcie scalenia |
+| A8.7 | A8-merging-trees.md | aplikace 3.32.0 | platí | Krok Stejné osoby | The Same people step | Der Schritt Dieselben Personen | Krok Te same osoby |
+| A8.8 | A8-merging-trees.md | aplikace 3.32.0 | platí | Krok Koho přidat | The Whom to add step | Der Schritt Wen hinzufügen | Krok Kogo dodać |
+| A8.9 | A8-merging-trees.md | aplikace 3.32.0 | platí | Krok Co platí | The What applies step | Der Schritt Was gilt | Krok Co obowiązuje |
+| A8.10 | A8-merging-trees.md | aplikace 3.32.0 | platí | Shrnutí a zápis | The summary and the write | Die Zusammenfassung und das Schreiben | Podsumowanie i zapis |
+| A8.11 | A8-merging-trees.md | aplikace 3.32.0 | platí | Krok Hotovo a Historie sloučení | The Done step and Merge history | Der Schritt Fertig und der Verlauf der Zusammenführungen | Krok Gotowe i Historia scaleń |
+| A8.12 | A8-merging-trees.md | aplikace 3.32.0 | platí | Vrácení sloučení | Undoing a merge | Zurücknehmen einer Zusammenführung | Cofnięcie scalenia |
 | A8.13 | A8-merging-trees.md | aplikace 3.32.0 | platí | Sloučení do stromu s výzkumem | A merge into a tree with a research | Zusammenführen in einen Stammbaum mit Forschung | Scalenie do drzewa z badaniem |
 | A9 | A9-using-the-app.md | aplikace 3.25.0 | koncept | Ovládání aplikace | Using the app | Bedienung der App | Obsługa aplikacji |
 | A9.1 | A9-using-the-app.md | aplikace 3.25.0 | koncept | Kde co je | Where things are | Wo was ist | Gdzie co jest |
@@ -615,6 +625,7 @@ nenapsáno) · `neplatí od <verze>`.
 | A11.12.2 | A11-lists-of-people.md | aplikace 3.39.0, výzkum 1.44.0 | platí | Návrhy agenta: Ke kontrole a Potvrdit | The agent's proposals: To check and Confirm | Vorschläge des Agenten: Zu prüfen und Bestätigen | Propozycje agenta: Do sprawdzenia i Potwierdź |
 | A11.12.3 | A11-lists-of-people.md | aplikace 3.39.0, výzkum 1.44.0 | platí | Doplnit podle zadání a Ručně odebráno | Add from the brief and Removed by hand | Nach Auftrag ergänzen und Von Hand entfernt | Uzupełnij według zlecenia i Usunięte ręcznie |
 | A11.12.4 | A11-lists-of-people.md | výzkum 1.44.0 | platí | Seznamy v terminálu: strom list | Lists in the terminal: strom list | Listen im Terminal: strom list | Listy w terminalu: strom list |
+| A11.13 | A11-lists-of-people.md | aplikace novější než 3.41.0 | platí | Seznamy domů a materiálů | Lists of houses and materials | Listen von Häusern und Materialien | Listy domów i materiałów |
 | A12 | A12-portrait-and-couple-photo.md | aplikace 3.30.0 | platí | Portrét a fotka svazku | The portrait and the couple's photo | Porträt und Paarfoto | Portret i zdjęcie pary |
 | A12.1 | A12-portrait-and-couple-photo.md | aplikace 3.30.0 | platí | Editor výřezu portrétu | The portrait crop editor | Der Editor für den Porträtausschnitt | Edytor kadrowania portretu |
 | A12.1.1 | A12-portrait-and-couple-photo.md | aplikace 3.30.0 | platí | Klávesnice, myš a dotyk v editoru | Keyboard, mouse and touch in the editor | Tastatur, Maus und Touch im Editor | Klawiatura, mysz i dotyk w edytorze |

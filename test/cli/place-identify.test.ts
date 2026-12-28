@@ -36,13 +36,15 @@ function queueFile(w: World): { queue: Record<string, { form: string; check?: bo
 /** Jan Lhoták, born at "H. Lhota" 1850, living at "Horní Lhota" 1870, died at "Lhota, Dlouhá" 1925; Anna at "Лгота". */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "1850", "--born-place", "H. Lhota"]); // P0001
-  await w.ok(["event", "add", "P0001", "RESI", "--date", "1870", "--place", "Horní Lhota"]);
-  await w.ok(["event", "add", "P0001", "DEAT", "--date", "1925", "--place", "Lhota, Dlouhá"]);
-  await w.ok(["person", "add", "Anna /Лгота/", "--sex", "F", "--born", "1852", "--born-place", "Лгота"]); // P0002
-  // decomposed (NFD) on purpose: the same place as "Lhotákov"
-  await w.ok(["event", "add", "P0002", "RESI", "--date", "1880", "--place", "Lhotákov".normalize("NFD")]);
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "1850", "--born-place", "H. Lhota"]); // P0001
+    await w.ok(["event", "add", "P0001", "RESI", "--date", "1870", "--place", "Horní Lhota"]);
+    await w.ok(["event", "add", "P0001", "DEAT", "--date", "1925", "--place", "Lhota, Dlouhá"]);
+    await w.ok(["person", "add", "Anna /Лгота/", "--sex", "F", "--born", "1852", "--born-place", "Лгота"]); // P0002
+    // decomposed (NFD) on purpose: the same place as "Lhotákov"
+    await w.ok(["event", "add", "P0002", "RESI", "--date", "1880", "--place", "Lhotákov".normalize("NFD")]);
+  });
   return w;
 }
 

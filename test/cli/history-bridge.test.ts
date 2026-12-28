@@ -66,18 +66,20 @@ function writeEvents(w: World, events: [n: number, year: number, kind: string, t
 /** A tree of Jan Lhoták born at Lhota (mapped, with another name), died at Nová Lhota (not mapped yet). */
 async function world(on = true): Promise<{ w: World; id: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "1850", "--born-place", "Lhota"]);
-  await w.ok(["event", "add", "P0001", "DEAT", "--date", "1925", "--place", "Nová Lhota"]);
-  if (on) {
-    await w.ok(["config", "set", "experiments.history", "on"], { tty: true, answers: ["a"] });
-    await w.ok(["history", "region", "cz-lhota", ...NAMES]);
-    await w.ok(["history", "map", "Lhota", "--region", "cz-lhota:1800-", "--also", "Lhota pod Horou"]);
-    writeEvents(w, [
-      [1, 1866, "epidemic", "Cholera ve Lhotě"],
-      [2, 1921, "census", "Sčítání lidu"],
-    ]);
-  }
+  await w.ready(`world ${JSON.stringify([on])}`, async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "1850", "--born-place", "Lhota"]);
+    await w.ok(["event", "add", "P0001", "DEAT", "--date", "1925", "--place", "Nová Lhota"]);
+    if (on) {
+      await w.ok(["config", "set", "experiments.history", "on"], { tty: true, answers: ["a"] });
+      await w.ok(["history", "region", "cz-lhota", ...NAMES]);
+      await w.ok(["history", "map", "Lhota", "--region", "cz-lhota:1800-", "--also", "Lhota pod Horou"]);
+      writeEvents(w, [
+        [1, 1866, "epidemic", "Cholera ve Lhotě"],
+        [2, 1921, "census", "Sčítání lidu"],
+      ]);
+    }
+  });
   return { w, id: readJsonFile(path.join(w.cwd, "strom.json")).id };
 }
 

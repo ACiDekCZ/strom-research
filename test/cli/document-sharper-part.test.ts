@@ -30,21 +30,23 @@ const CLIP = { x: 0.1, y: 0.4, w: 0.6, h: 0.15 };
 /** Image 1 of B0001 (1708×1331, a scan reduced), a source with its excerpt; `part`: a part of image 1 at 2000 px across (M0003). */
 async function setUp(part?: string): Promise<{ w: World; prompts: () => string; views: () => { key: string; kind?: string }[] }> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["recordset", "add", "Kniha N 1850–1870", "--kinds", "baptism"]);
-  const dir = path.join(w.dir, "skeny ř");
-  fs.mkdirSync(dir);
-  fs.writeFileSync(path.join(dir, "s0001.jpg"), encodeImage({ width: 1708, height: 1331, channels: 3, data: new Uint8Array(1708 * 1331 * 3).fill(200) }, "jpeg"));
-  fs.writeFileSync(path.join(dir, "s0002.jpg"), encodeImage({ width: 1708, height: 1331, channels: 3, data: new Uint8Array(1708 * 1331 * 3).fill(180) }, "jpeg"));
-  await w.ok(["media", "add", dir, "--recordset", "B1"]);
-  if (part) {
-    const [, , pw, ph] = part.split(",").map(Number);
-    const h = Math.round((2000 / pw!) * ph! * (1331 / 1708));
-    const file = path.join(w.dir, "výřez ř.jpg");
-    fs.writeFileSync(file, encodeImage({ width: 2000, height: h, channels: 3, data: new Uint8Array(2000 * h * 3).fill(120) }, "jpeg"));
-    await w.ok(["media", "add", file, "--recordset", "B1", "--image", "1", "--crop", part]);
-  }
-  await w.ok(["source", "add", "Křest Vojtěcha Lhotáka 1850", "--kind", "baptism", "--recordset", "B1", "--clip", `B1:1@${CLIP.x},${CLIP.y},${CLIP.w},${CLIP.h}`, "--date", "1850"]); // S0001
+  await w.ready(`setUp ${JSON.stringify([part])}`, async () => {
+    await w.withTree();
+    await w.ok(["recordset", "add", "Kniha N 1850–1870", "--kinds", "baptism"]);
+    const dir = path.join(w.dir, "skeny ř");
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, "s0001.jpg"), encodeImage({ width: 1708, height: 1331, channels: 3, data: new Uint8Array(1708 * 1331 * 3).fill(200) }, "jpeg"));
+    fs.writeFileSync(path.join(dir, "s0002.jpg"), encodeImage({ width: 1708, height: 1331, channels: 3, data: new Uint8Array(1708 * 1331 * 3).fill(180) }, "jpeg"));
+    await w.ok(["media", "add", dir, "--recordset", "B1"]);
+    if (part) {
+      const [, , pw, ph] = part.split(",").map(Number);
+      const h = Math.round((2000 / pw!) * ph! * (1331 / 1708));
+      const file = path.join(w.dir, "výřez ř.jpg");
+      fs.writeFileSync(file, encodeImage({ width: 2000, height: h, channels: 3, data: new Uint8Array(2000 * h * 3).fill(120) }, "jpeg"));
+      await w.ok(["media", "add", file, "--recordset", "B1", "--image", "1", "--crop", part]);
+    }
+    await w.ok(["source", "add", "Křest Vojtěcha Lhotáka 1850", "--kind", "baptism", "--recordset", "B1", "--clip", `B1:1@${CLIP.x},${CLIP.y},${CLIP.w},${CLIP.h}`, "--date", "1850"]); // S0001
+  });
   const tree = Tree.open(w.cwd, w.env);
   tree.actor = "N0001";
   tree.withTreeLock(() => {

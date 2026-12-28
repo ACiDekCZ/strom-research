@@ -55,3 +55,33 @@ outside the tree's history: what you do not record of them stays private.
    then `strom input sort I… --as source --source S…`.
 5. Close the task when every file of it is sorted; the next part of the batch
    is its own task.
+<!-- for intake frames -->
+
+## People and houses on the photos of this task
+
+The person wants the frames of the people and houses on its photos too, in
+this same session: you **propose** them, the person confirms each in the
+Strom app. Only on what you sorted as a photo and which has no frames yet —
+never on a record, a document or a scan of a book.
+
+1. While you look at a photo with its grid (`strom media view I… --grid`; the
+   labels are tenths of the view), read off the frames at once: no second
+   look. **A frame per person: the head**, with a margin of a fifth to a third
+   of its size (hair, chin and ears inside); everyone whose head shows, also
+   in the back or turned away. **A house: the building as a whole.** Nobody
+   painted, printed or on a photo in the photo.
+2. Heads so small in the view that a face is a blur of a few pixels: in tiles
+   — `strom media view I… --crop x,y,w,h --grid` for each part (overlapping a
+   little), its heads in the part's own fractions with `--within x,y,w,h`.
+3. Write them, one call a photo (a tile: a call a tile), the JSON itself as
+   the argument: `strom input regions I… --propose
+   '[{"x":0.31,"y":0.12,"w":0.06,"h":0.08}, {"kind":"house","x":…}]'` —
+   `confidence` high (default) or **low** where you are unsure. Nobody and no
+   house on it: `--propose '[]'`, so that it is not looked for again.
+4. Whom a frame may show only from what is written of the photo — "whom it is
+   of", its title, a note —, and only when that points at one frame for sure:
+   `"suggestPersonId":"P…"` (a house: `"suggestHouseId":"A…"`). **Never from a
+   face**, age, looks or likeness.
+5. No time left for some photos: close the task all the same — strom queues
+   the frames of those you did not get to.
+<!-- end -->

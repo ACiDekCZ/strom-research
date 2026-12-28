@@ -31,6 +31,7 @@ import { houseKey } from "./house.ts";
 import { searchText } from "./searchtext.ts";
 import { sourcesNamed, storySources } from "./storykeep.ts";
 import type { Tree } from "./tree.ts";
+import { idOrder } from "./idorder.ts";
 
 export const KIN_SETS = ["ancestors", "blood", "family", "all"] as const;
 export type KinSet = (typeof KIN_SETS)[number];
@@ -425,7 +426,7 @@ function byRow(a: GroupedRow, b: GroupedRow): number {
   const lb = b.line !== undefined ? 0 : 1;
   if (la !== lb) return la - lb;
   if (ga !== gb) return la === 0 ? ga - gb : gb - ga;
-  if (a.person.id !== b.person.id) return a.person.id < b.person.id ? -1 : 1;
+  if (a.person.id !== b.person.id) return idOrder(a.person.id, b.person.id);
   const ya = dateYears(a.fact?.date ?? "")[0] ?? Infinity;
   const yb = dateYears(b.fact?.date ?? "")[0] ?? Infinity;
   return ya - yb;

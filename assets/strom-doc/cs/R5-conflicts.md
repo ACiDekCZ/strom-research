@@ -40,17 +40,19 @@ domě a se stejným jménem otce. Rozdíl se nevysvětluje chybou písaře a ner
 <!-- zdroj: research:assets/method/core.md:15-22 „A namesake is not your person“ · assets/method/recording.md:74-76 -->
 
 <a id="R5.2"></a>
-## R5.2 Úprava z aplikace u údaje doloženého záznamem se stane rozporem
+## R5.2 Úprava z aplikace u údaje doloženého záznamem
 
-Úpravy poslané z aplikace Strom výzkum zapíše tak, aby nic, o co se opírá, nezmizelo. Změna údaje, který doložil
-záznam, proto údaj nepřepíše. Vznikne rozpor mezi hodnotou z aplikace a hodnotou výzkumu.
+Úpravy poslané z aplikace Strom výzkum zapíše tak, aby nic, o co se opírá, nezmizelo. Do výzkumu
+1.46.0 změna údaje, který doložil záznam, údaj nepřepíše a vznikne rozpor mezi hodnotou z aplikace a hodnotou
+výzkumu. V novějším výzkumu úprava platí hned a rozpor vznikne jen ve vyjmenovaných případech (níže).
 
 - **Hranice:** co se stane s úpravou z aplikace:
   1. nový údaj nebo osoba: zapíše se jako **Vodítko** s pramenem „Úpravy v aplikaci Strom (…)“;
   2. změna údaje, který záznam nedokládá: údaj se opraví (s důvodem);
   3. zpřesnění údaje doloženého záznamem (místo tam, kde žádné nebylo, den k roku, podrobnější místo): doplní se
      k údaji, bez rozporu;
-  4. jiná změna údaje doloženého záznamem: **rozpor**. Totéž u jména, titulu před jménem a za jménem a pohlaví;
+  4. jiná změna údaje doloženého záznamem: do výzkumu 1.46.0 **rozpor**, v novějším platí úprava.
+     Totéž u jména, titulu před jménem a za jménem a pohlaví;
   5. dítě zařazené k jiným rodičům, než u kterých ho výzkum vede jako narozené: vždy rozpor „rodiče“;
   6. osoba odebraná v jedné kopii aplikace a mezitím upravená jinde (v jiné kopii nebo ve výzkumu): rozpor, zda
      zůstane ve stromu;
@@ -63,13 +65,26 @@ záznam, proto údaj nepřepíše. Vznikne rozpor mezi hodnotou z aplikace a hod
 - Do rozhodnutí zůstává v aplikaci hodnota z aplikace, výzkum má na tom místě svou.
 - Stejná úprava poslaná znovu nový rozpor nezaloží. Jinak změněná úprava jen přepíše stranu aplikace v otevřeném
   rozporu, když ji pošle okno, které svou hodnotu v něm zná; jiné okno s jinou hodnotou založí vlastní rozpor.
+- **Od výzkumu novějšího než 1.46.0:** úprava z aplikace platí hned i u údaje doloženého záznamem. Původní údaj se
+  odloží i s pramenem a jde vrátit (`strom sync undo I…`).
+  - **Otázka zůstane, když:**
+    - výzkum údaj od posledního předání sám změnil;
+    - člověk v aplikaci smazal údaj doložený záznamem;
+    - v úpravě chybí část údaje (datum, místo, popis) a nejde poznat, že ji člověk odebral: soubor je z aplikace
+      starší než 3.41.0 nebo bez uvedené verze, nebo tato část chybí u všech údajů téhož druhu;
+    - výzkum mezitím zapsal vedle další narození, křest, úmrtí, pohřeb, kremaci, svatbu nebo rozvod.
+  - **Za úpravu se nepočítá** jen jiný tvar zápisu ani slova přesunutá do poznámky.
+  - Údaj smazaný v aplikaci, na jehož úpravu už otázka čeká, má jednu otázku, ne dvě.
+  - **Starší otevřené otázky,** které by podle těchto pravidel nevznikly, výzkum při prvním spuštění sám uzavře.
+    Předtím udělá zálohu; když nejde udělat, neuzavře nic a zkusí to příště. Otázka, kde v úpravě jen chybí datum,
+    místo nebo popis, zůstane otevřená. Zpět: `strom fixes undo app-edits`.
 - **Ovládání:** aplikace: po poslání **Zapsáno, N rozporů k rozhodnutí** a **Ukázat**. Terminál: výpis
   `strom sync` u každé změny řekne **rozpor k rozhodnutí (výzkum to má ze záznamu)** nebo **rozpor k rozhodnutí
   (výzkum má jiné rodiče)**. Poslání jde vrátit: `strom sync undo I…`.
 - **Platí od:** výzkum 1.5.0. Zpřesnění bez rozporu a rozpor rodičů od 1.12.0, rozpor odebrané osoby od 1.20.0, body 7
   a 8 a vlastní rozpor jiného okna ve výzkumu novějším než 1.45.0.
 
-<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 · research:src/core/sync.ts:1-19, recordBacked :2238, výběr akce :2406-2520 (refine :2511, addsTo :3475), parentsConflict :2848, openConflict :3486, conflictOfEdit :4888 · src/core/conflicts.ts:19 isEditConflict · cs.json ui.sync.do.conflict, ui.sync.do.parents, ui.sync.do.refine, ui.sync.source.app.day · app:strings.ts sync.flyConflict, sync.showConflicts, sync.writtenConflictsSub · CHANGELOG.cs.md 1.20.0 -->
+<!-- zdroj: research:3adc67c5, 8e4dce94, 0ed4359b, e04f4a89, 2fc267b1 src/core/sync.ts deletedHere, backedDeletion, src/core/deletions.ts · app:649036d0, da6facd5, b11e8a01, 6c6b1651, 51ae307f, 33791ed8, 3b6d04f1 · research:src/core/sync.ts:1-19, recordBacked :2238, výběr akce :2406-2520 (refine :2511, addsTo :3475), parentsConflict :2848, openConflict :3486, conflictOfEdit :4888 · src/core/conflicts.ts:19 isEditConflict · cs.json ui.sync.do.conflict, ui.sync.do.parents, ui.sync.do.refine, ui.sync.source.app.day · app:strings.ts sync.flyConflict, sync.showConflicts, sync.writtenConflictsSub · CHANGELOG.cs.md 1.20.0 · research:c8d30936, 01301cbd, bb64db20, b0f1f301, a93df659, f985f54d, 466566ba, 84946a33, acd382c5, b113e568, da48a5c6 src/core/sync.ts sameFactShapes -->
 
 <a id="R5.2.1"></a>
 ### R5.2.1 Když platí úprava z aplikace
@@ -78,6 +93,9 @@ Volba stromu určuje, co se stane se změnou údaje doloženého záznamem:
 
 - **rozpor k rozhodnutí** (výchozí): výzkum drží hodnotu ze záznamu a založí rozpor;
 - **platí úprava z aplikace:** údaj ze záznamu se stáhne s důvodem a platí úprava. Nic se nemaže, v historii zůstane.
+- **Od výzkumu novějšího než 1.46.0** platí úprava z aplikace i bez této volby ([R5.2](#R5.2)). Volba pak rozhoduje
+  jen o údaji, který výzkum mezitím sám změnil: **rozpor k rozhodnutí** se zeptá, **platí úprava z aplikace** vezme
+  úpravu.
 - **Hranice:** Archiv Stromu a výzkum, který čeká na svého agenta, berou úpravy z aplikace vždy jako platné. Rozpor
   rodičů a rozpor odebrané osoby vznikají i tam.
 - **Ovládání:** terminál: `strom config set sync.edits conflict|user`. Volba platí pro jeden strom. Zapnout
@@ -85,7 +103,7 @@ Volba stromu určuje, co se stane se změnou údaje doloženého záznamem:
   co říká záznam?“.
 - **Platí od:** výzkum 1.5.0; Archiv Stromu a otázka člověku od 1.12.0.
 
-<!-- zdroj: research:v1.25.2 src/core/config.ts:283 sync.edits · src/commands/setup.ts:1163-1167 syncDecisions requireHuman · src/core/sync.ts:2283-2285 mirror · src/core/state.ts:44 actsAsArchive · cs.json ui.sync.mode.conflict, ui.sync.mode.user, ui.sync.edits.archive, ui.consent.edits.user -->
+<!-- zdroj: research:v1.25.2 src/core/config.ts:283 sync.edits · src/commands/setup.ts:1163-1167 syncDecisions requireHuman · src/core/sync.ts:2283-2285 mirror · src/core/state.ts:44 actsAsArchive · cs.json ui.sync.mode.conflict, ui.sync.mode.user, ui.sync.edits.archive, ui.consent.edits.user · research:c8d30936 -->
 
 <a id="R5.3"></a>
 ## R5.3 Kdo rozpor rozhoduje

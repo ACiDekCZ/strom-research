@@ -19,6 +19,11 @@ export interface Migration {
   what: string;
   /** Rewrite what needs it — through tree.put / tree.updateConfig, so that every change is logged. */
   run(tree: Tree): void;
+  /**
+   * The same over the records of a package handed over (core/taskopen.ts), which is no tree yet. Needed of every step
+   * that rewrites a record (test/unit/task-open.test.ts); none: the records mean what they meant.
+   */
+  records?(records: unknown[]): unknown[];
 }
 
 /** The steps from schema 1 on (1 is the schema strom 1.0 was published with). */
@@ -49,6 +54,11 @@ export const MIGRATIONS: Migration[] = [
     run() {},
   },
 ];
+
+/** The records of a package written by schema `from`, as this strom's schema has them. */
+export function recordsFrom(records: unknown[], from: number, migrations: Migration[] = MIGRATIONS): unknown[] {
+  return migrations.filter((m) => m.to > from).sort((a, b) => a.to - b.to).reduce((all, m) => m.records?.(all) ?? all, records);
+}
 
 /** Bring the tree to the target schema; returns what was done, one line a step. */
 export function migrate(tree: Tree, migrations: Migration[] = MIGRATIONS, target = SCHEMA_VERSION): string[] {

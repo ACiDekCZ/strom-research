@@ -25,6 +25,8 @@ import { verifyWaiting } from "./verify.ts";
 import { daysFrom, localDay, sentDay } from "./waitkind.ts";
 import { waitingFor } from "./waiting.ts";
 import { AUDIT_TYPES, decisionsOf, healthRev, lastAiReport, listReports, runInfo, type AuditType, type HealthScope, type RunInfo } from "./audit.ts";
+import { idOrder } from "./idorder.ts";
+import { isHanded } from "./handover.ts";
 
 /** A request with no reply for more days than this is said (as the menu's What waits says it). */
 export const SENT_OLD_DAYS = 30;
@@ -101,7 +103,7 @@ export function changedSince(tree: Tree, head: string): string[] | undefined {
     const m = /(?:^|\/)([A-Z]\d{1,9})\.json$/u.exec(line.trim());
     if (m && !line.includes("/ops/")) ids.add(m[1]!);
   }
-  return [...ids].sort();
+  return [...ids].sort(idOrder);
 }
 
 export interface HealthEstimate {
@@ -242,7 +244,7 @@ function growthOf(tree: Tree, archive: boolean, at: number): HealthBuiltin["grow
   let facts = persons.reduce((n, p) => n + p.events.filter((e) => !e.retracted).length, 0);
   facts += live(tree.list<Family>("family")).filter(recent).reduce((n, f) => n + f.events.filter((e) => !e.retracted).length, 0);
   facts += opsSince(tree, since).filter((o) => o.op === "event.add" && !o.targets.some((t) => born.has(t))).length;
-  const ended = archive ? undefined : tree.list<Session>("session").map((s) => s.ended ?? (s.state === "open" ? s.started : undefined)).filter((x): x is string => !!x).sort().at(-1);
+  const ended = archive ? undefined : tree.list<Session>("session").filter((s) => !s.from).map((s) => s.ended ?? (s.state === "open" ? s.started : undefined)).filter((x): x is string => !!x).sort().at(-1);
   return { days: 30, persons: persons.length, facts, sources, ...(ended ? { agentLast: ended } : {}) };
 }
 
@@ -297,7 +299,7 @@ export function builtin(tree: Tree, env: Env, o: { scope?: HealthScope; fixes?: 
         .filter((s) => !s.research.retracted && lineOk(s.research.id))
         .map(({ research: r }) => {
           const queued = ranked.filter((x) => lineOfTask(x.task) === r.id).length;
-          const waiting = tasks.filter((t) => t.state === "waiting" && lineOfTask(t) === r.id).length;
+          const waiting = tasks.filter((t) => t.state === "waiting" && !isHanded(t) && lineOfTask(t) === r.id).length;
           return { id: r.id, name: r.name, state: r.state, tasks: queued, waiting, stuck: r.state === "active" && queued === 0 };
         });
   const parked = archive ? 0 : tasks.filter((t) => t.state === "parked" && lineOk(lineOfTask(t))).length;
@@ -342,7 +344,7 @@ export function builtin(tree: Tree, env: Env, o: { scope?: HealthScope; fixes?: 
     : [...safely(() => treeEdges(tree, { named: false }).edges, new Map()).values()]
         .filter((e) => ["unsearched", "no-books", "no-place"].includes(e.end) && e.next === "none" && (!inScope || inScope.has(e.person)))
         .map((e) => e.person)
-        .sort();
+        .sort(idOrder);
 
   const batches = safely(() => batchStatus(tree), []);
   const tasksAudit = archive ? 0 : safely(() => auditTasks(tree, { shared: settings.shared()?.value }).tasks.length, 0);

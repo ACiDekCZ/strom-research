@@ -9,7 +9,7 @@ import path from "node:path";
 import os from "node:os";
 import { spawn, spawnSync } from "node:child_process";
 import { enterWorker } from "../../src/core/workers.ts";
-import { World, hasGit, readJsonFile } from "../helpers.ts";
+import { World, hasGit, readJsonFile, atMost } from "../helpers.ts";
 import { acquireLock } from "../../src/core/lock.ts";
 import { LockedError } from "../../src/core/errors.ts";
 import { prependPath } from "../../src/runners/runner.ts";
@@ -45,7 +45,7 @@ test("strom run beside another: each run has a name of its own, takes another ta
     for (const end = Date.now() + 20_000; Date.now() < end && !/Ctrl-C: sezení N0001 dostalo žádost skončit/.test(first.out()); ) await new Promise((r) => setTimeout(r, 100));
     first.child.kill("SIGINT");
   }
-  const ended = await Promise.race([first.exited, new Promise<undefined>((r) => setTimeout(() => r(undefined), 60_000))]);
+  const ended = await atMost(first.exited, 60_000, undefined);
   if (!ended) first.child.kill("SIGKILL");
   assert.equal(ended?.code, 0, `the first run did not end: ${first.out()}`);
   assert.equal(readJsonFile(path.join(w.cwd, "data", "sessions", "N0001.json")).state, "interrupted");

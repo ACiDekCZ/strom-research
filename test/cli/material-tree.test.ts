@@ -43,19 +43,22 @@ function noAgent(w: World): void {
 /** Václav Lhoták (P1, died 1960 in Lhota citing S1), Eva Lhotáková (P2), married (F1), their daughter Anna (P3). */
 async function world(state: "research" | "archive" | "waiting" = "research"): Promise<{ w: World; given: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1890"]);
-  await w.ok(["person", "add", "Eva /Lhotáková/", "--sex", "F", "--born", "1893"]);
-  await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]);
-  await w.ok(["event", "add", "F1", "MARR", "--date", "1915", "--place", "Lhota"]);
-  await w.ok(["source", "add", "Matrika zemřelých Lhota", "--kind", "burial"]);
-  await w.ok(["event", "add", "P1", "DEAT", "--date", "1960", "--place", "Lhota", "--cite", "S0001"]);
-  await w.ok(["person", "add", "Anna /Lhotáková/", "--sex", "F", "--born", "1920"]);
-  if (state === "archive") await w.ok(["mode", "archive"], { tty: true, answers: ["a"] });
-  if (state === "waiting") noAgent(w);
-  const given = path.join(w.dir, "given.ged");
-  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
+  const { given } = await w.ready(`world ${JSON.stringify([state])}`, async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1890"]);
+    await w.ok(["person", "add", "Eva /Lhotáková/", "--sex", "F", "--born", "1893"]);
+    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]);
+    await w.ok(["event", "add", "F1", "MARR", "--date", "1915", "--place", "Lhota"]);
+    await w.ok(["source", "add", "Matrika zemřelých Lhota", "--kind", "burial"]);
+    await w.ok(["event", "add", "P1", "DEAT", "--date", "1960", "--place", "Lhota", "--cite", "S0001"]);
+    await w.ok(["person", "add", "Anna /Lhotáková/", "--sex", "F", "--born", "1920"]);
+    if (state === "archive") await w.ok(["mode", "archive"], { tty: true, answers: ["a"] });
+    if (state === "waiting") noAgent(w);
+    const given = path.join(w.dir, "given.ged");
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
+    return { given };
+  });
   return { w, given };
 }
 

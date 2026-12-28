@@ -206,7 +206,14 @@ thus be restored.
     too;
   - backups live in this browser, not in the tree's file: they disappear when the browser's data are cleared and are
     not on another computer. A lasting copy comes from exporting the tree to a file;
-  - with large backups the oldest are deleted sooner; the newest three always stay.
+  - a tree has at most 20 backups and a set amount of space; what does not fit is deleted, the newest three always stay.
+    An app newer than 3.41.0 deletes the oldest automatic backups first (those before an import and merge too), then
+    the backups of a closed or another window, and those made by hand last; up to 3.41.0 the oldest went first whatever
+    their kind;
+  - automatic backups go without a notice: how many gave way and when last stands in the window **Backup history**
+    under the number of backups. Deleting a backup made by hand or a backup of a window is announced by the app with
+    its date. When the whole storage of the browser is nearly full, only the newest three stay and the app says so
+    once; images loaded from the research give way before that ([A3.8](A3-evidence-in-the-app.md#A3.8)).
 - **Controls:** app: the tree menu → **Backups** → the window **Backup history**: **Create backup now**, **Restore**,
   **Download**; the switch **Automatic backups of this tree**.
 - **Since:** app 3.26.0 (the backup before **Insert into tree**)
@@ -220,8 +227,8 @@ thus be restored.
   - the backup **Before merge** stays while the merge can be undone: the rotation of backups does not delete it. When
     another one would have to go because of it, the guide asks ([A8.10](A8-merging-trees.md#A8.10));
   - without a backup the merge is not written;
-  - undoing a merge takes its own backup **Before undoing a merge**, also always; the rotation does not delete it while
-    the merge can be restored;
+  - undoing a merge takes its own backup **Before undoing a merge**, also always; the rotation does not delete it
+    while the merge can be redone;
   - detaching a copy from a shared research takes the backup **Before the data update of a new version**
     ([S1.10.2](S1-connecting-app-and-research.md#S1.10.2));
   - a single merge can be taken back without restoring the whole backup: **Undo the merge…**
@@ -238,7 +245,18 @@ thus be restored.
   stored in parts, stores it whole again, so that an older version on this device opens it too. The confirmation
   states the size; a backup is made first and without it nothing is written ("… It stays in parts."). The next change
   in this version stores the tree in parts again.
+- **An app newer than 3.41.0 – States kept for additions from relatives:** copies of the tree from the moment of a gift
+  or a share have their own expandable part in the window **Backup history** when the tree has any. Each says whether
+  it comes from a gift, a share or a tree received from a relative, whose it is, the date and the size.
+  - The bin at a row deletes one. **Delete all from gifts (N)** is there when at least two come from gifts.
+  - Of copies made by an older version it is not known whether they come from a gift or a share; they are deleted only
+    one by one.
+  - Deleting cannot be undone. The tree and the files made stay. A relative's reply can still be opened and merged, but
+    not compared with what they got ([A8.5.2](A8-merging-trees.md#A8.5.2)); to a deleted share only the whole tree can
+    be sent, no longer just the changes.
 
+<!-- zdroj: app:eb3a44b6 src/snapshots.ts (MAX_SNAPSHOTS_PER_TREE 20, MIN_SNAPSHOTS_KEPT 3, backupRank, planRetention, enforceRetention), src/backup-trims.ts · strings.ts snapshots.trimmedNote, trimmedOwn, trimmedWhyFull -->
+<!-- zdroj: app:79039ce6 src/ui/snapshots-ui.ts (deleteKeptBaselines: gifts aspoň dva, legacy po jednom, deleteChanges), src/snapshots.ts · strings.ts snapshots.baselines -->
 <!-- zdroj 3.37.0: app:d238a71b src/tree-manager.ts (joinParts: záloha, jinak nic), strings.ts treeManager.joinParts, joinPartsHint, joinPartsTitle, joinPartsMessage, joinPartsFailed · dirigent:spec/160 U3a, 337 -->
 <!-- zdroj 3.37.0: app:6c3399f0, 7a9dece3 src/tree-parts.ts (persons 20 000, bytes 40 MB, zpět pod 15 000 a 30 MB, partSize 2000), src/tree-manager.ts backupBeforeParts (createSnapshot 'pre-migration'; selže → jeden záznam), PARTS_DATA_VERSION 29 · strings.ts snapshots pre-migration · dirigent:spec/160 U3a -->
 

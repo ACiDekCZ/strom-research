@@ -54,25 +54,28 @@ interface Files {
 /** A research with a family tree imported (I…, its source S…), one kept without an import, one a sync sent, one old import without its file. */
 async function world(state: "research" | "archive" = "research"): Promise<Files> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  const a = path.join(w.dir, "Lhotákovi rodokmen.ged".normalize("NFD"));
-  fs.writeFileSync(a, ged("Matěj /Lhoták/", "Žofie /Lhotáková/"));
-  await w.ok(["intake", a]);
-  const b = path.join(w.dir, "Talvanen.ged");
-  fs.writeFileSync(b, ged("Aino /Talvanen/"));
-  await w.ok(["intake", b, "--no-import"]);
-  const tree = Tree.open(w.cwd, w.env);
-  const inputs = tree.list<Input>("input");
-  const imported = inputs.find((i) => i.name.normalize("NFC") === "Lhotákovi rodokmen.ged")!;
-  const bare = inputs.find((i) => i.name === "Talvanen.ged")!;
-  const { synced, old } = tree.withTreeLock(() => {
-    const synced = create<Input>(tree, "input", { name: "app.ged", file: "inputs/app.ged", sha: "a".repeat(64), size: 1, mime: "text/plain", from: "app.ged", kind: "tree", state: "processed", sync: { edits: "conflict", applied: [] } } as never, (i) => `+${i} input tree "app.ged" (sync)`);
-    const old = create<Input>(tree, "input", { name: "staré.ged", sha: "b".repeat(64), size: 1, mime: "text/plain", from: "staré.ged", kind: "tree", state: "processed" } as never, (i) => `+${i} input tree "staré.ged"`);
-    tree.commit("the records of the test");
-    return { synced: synced.id, old: old.id };
+  const { imported, bare, synced, old } = await w.ready(`world ${JSON.stringify([state])}`, async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    const a = path.join(w.dir, "Lhotákovi rodokmen.ged".normalize("NFD"));
+    fs.writeFileSync(a, ged("Matěj /Lhoták/", "Žofie /Lhotáková/"));
+    await w.ok(["intake", a]);
+    const b = path.join(w.dir, "Talvanen.ged");
+    fs.writeFileSync(b, ged("Aino /Talvanen/"));
+    await w.ok(["intake", b, "--no-import"]);
+    const tree = Tree.open(w.cwd, w.env);
+    const inputs = tree.list<Input>("input");
+    const imported = inputs.find((i) => i.name.normalize("NFC") === "Lhotákovi rodokmen.ged")!;
+    const bare = inputs.find((i) => i.name === "Talvanen.ged")!;
+    const { synced, old } = tree.withTreeLock(() => {
+      const synced = create<Input>(tree, "input", { name: "app.ged", file: "inputs/app.ged", sha: "a".repeat(64), size: 1, mime: "text/plain", from: "app.ged", kind: "tree", state: "processed", sync: { edits: "conflict", applied: [] } } as never, (i) => `+${i} input tree "app.ged" (sync)`);
+      const old = create<Input>(tree, "input", { name: "staré.ged", sha: "b".repeat(64), size: 1, mime: "text/plain", from: "staré.ged", kind: "tree", state: "processed" } as never, (i) => `+${i} input tree "staré.ged"`);
+      tree.commit("the records of the test");
+      return { synced: synced.id, old: old.id };
+    });
+    if (state === "archive") await w.ok(["mode", "archive"], { tty: true, answers: ["a"] });
+    return { imported, bare, synced, old };
   });
-  if (state === "archive") await w.ok(["mode", "archive"], { tty: true, answers: ["a"] });
   assert.ok(imported.source && fs.existsSync(path.join(w.cwd, imported.file!)));
   return { w, imported: imported.id, source: imported.source!, bare: bare.id, synced, old };
 }

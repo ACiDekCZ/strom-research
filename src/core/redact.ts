@@ -11,11 +11,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { foldText } from "./text.ts";
 import { configDir, type Env } from "./paths.ts";
+import { ofFolder } from "./remembered.ts";
 
 /** The key of the codes, in strom's settings folder (never in a report, never in a research). */
 export const MASK_KEY_FILE = "report.key";
 
-const keys = new Map<string, Buffer>();
+const keys = ofFolder(new Map<string, Buffer>());
 
 /** The key the codes are made with: made once, kept in the settings folder; none to keep there — one of this process. */
 export function maskKey(env: Env): Buffer {

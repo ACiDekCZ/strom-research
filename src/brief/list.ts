@@ -8,12 +8,13 @@ import { langName } from "../core/lang.ts";
 import type { Person, Task } from "../core/model.ts";
 import type { Tree } from "../core/tree.ts";
 import { displayName, lifespan } from "../core/people.ts";
-import { findList, listName, listOfTask, listWorkOf, type ListView } from "../core/applists.ts";
+import { findList, listHolds, listName, listOfTask, listWorkOf, type ListView } from "../core/applists.ts";
 import { isMaterial, materialPersons } from "../core/material.ts";
 import { inTree } from "../core/treemedia.ts";
 import { birthEstimate } from "../core/frontier.ts";
 import { livingBorn } from "../core/review.ts";
 import type { Input } from "../core/model.ts";
+import { idOrder } from "../core/idorder.ts";
 
 /** A list's task works the tree alone (spec 190, the method's first rule): the web rule of the brief's head in its place —
  *  a filling in writes only `strom list add`, a description only `strom list describe` (its method says so too). */
@@ -59,6 +60,11 @@ export function listSections(tree: Tree, task: Task, alone: boolean): Section[] 
       { name: "list", required: true, pointer: "strom list ls", text: `## The list ${id}\nno longer in the research (deleted in the Strom app): close the task — strom session close --done "the list is gone"` },
     ];
   }
+  // a list of houses or of the material (spec 191): edited in the app only — never shown as a list with nobody on it
+  if (v.of !== "people")
+    return [
+      { name: "list", required: true, pointer: `strom list show ${v.id}`, text: `## The list ${v.id} "${listName(v)}"\nis ${listHolds(v)}, edited in the Strom app only: no person belongs on it and strom writes nothing of it (list.kind). Close the task — strom session close --done "the list is no list of people"` },
+    ];
   if (listWorkOf(task) === "describe") return describeSections(tree, task, v, alone);
   const lang = tree.lang;
   const out: Section[] = [{ name: "method", first: true, pointer: "strom guide", text: readAsset("method", "list.md") ?? "" }];
@@ -137,7 +143,7 @@ function describeSections(tree: Tree, task: Task, v: ListView, alone: boolean): 
     .list<Input & { sync?: unknown }>("input")
     .filter((i) => isMaterial(i) && i.state !== "skipped" && !i.hidden && inTree(i) && (i.working?.mime ?? i.mime ?? "").startsWith("image/"))
     .map((i) => ({ i, of: materialPersons(tree, i).filter((p) => on.has(p)) }))
-    .sort((a, b) => b.of.length - a.of.length || a.i.id.localeCompare(b.i.id));
+    .sort((a, b) => b.of.length - a.of.length || idOrder(a.i.id, b.i.id));
   const offered = pictures.filter((x) => x.of.length).slice(0, PICTURES_NAMED);
   out.push({
     name: "pictures",

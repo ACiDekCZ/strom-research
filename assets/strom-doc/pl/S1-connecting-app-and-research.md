@@ -458,8 +458,8 @@ pierwszym zapisie plików.
   aktualizacje, drzewo ze zmianami zostaje, jakie jest, jako kopia; [S1.2](#S1.2)), drugie wczytanie pliku JSON tego
   samego badania, scalenie do nowego drzewa ([A8.10](A8-merging-trees.md#A8.10)) oraz drzewa przywrócone jako nowe
   z kopii zapasowej wszystkich drzew.
-- **Jak kopia się pokazuje:** w Zarządzaniu drzewami i w kroku 1 kreatora scalania „kopia drzewa „{nazwa}” · bez
-  badania”, z wyłączonym przełącznikiem **Badanie włączone**. Działań badania nie ma; ⋯ oferuje tylko **Włącz
+- **Jak kopia się pokazuje:** w Zarządzaniu drzewami i w pierwszym kroku kreatora scalania „kopia drzewa „{nazwa}” ·
+  bez badania”, z wyłączonym przełącznikiem **Badanie włączone**. Działań badania nie ma; ⋯ oferuje tylko **Włącz
   badanie…**.
 - **Wysłanie zmian na prośbę badania:** odnośnik, którym badanie prosi o zmiany, wysyła zawsze tylko drzewo, które
   należy do badania. Pytania, które drzewo wysłać, już nie ma.

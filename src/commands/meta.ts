@@ -23,7 +23,7 @@ import { codeFolder, helpGuideText } from "../core/helpmode.ts";
 import { gitVersion } from "../core/git.ts";
 import { linuxGitCommand } from "../core/deps.ts";
 import { verifyFast } from "../core/integrity.ts";
-import { currentSession, openSessions } from "../core/session.ts";
+import { atWorkIn, currentSession, openSessions } from "../core/session.ts";
 import { readByOtherModels } from "../core/review.ts";
 
 /** At most so many people in the review the hint of a second reading gives (the rest come after). */
@@ -44,6 +44,7 @@ import type { Person, Research, Session } from "../core/model.ts";
 import { liveWorkers, runAlive } from "../core/workers.ts";
 import { label } from "../core/people.ts";
 import { isArchive } from "../core/mode.ts";
+import { handedName, isSmall } from "../core/smalltree.ts";
 import { actsAsArchive, stateOf } from "../core/state.ts";
 import { historyOn } from "../core/pastevents.ts";
 import { calibrationLabel, calibrationOffer } from "../core/viewsizes.ts";
@@ -51,6 +52,7 @@ import { questionsWaiting } from "../core/tuneask.ts";
 import { connectorFor, permissionsWaiting, tasksStanding, waysOffered } from "../core/archiveasks.ts";
 import { listConnectors } from "../core/connector.ts";
 import { claudeHere } from "../cli/menu-parts.ts";
+import { mainPersonLine, mainPersonNews, setMainPerson, type MainPersonChange } from "../core/mainperson.ts";
 
 interface Orientation {
   version: string;
@@ -86,6 +88,8 @@ interface Orientation {
   conflicts?: { open: number; ids: string[]; command: string };
   /** Archives whose images wait for the person's decision (asked in strom's menu: What waits) — for the agent to tell them. */
   permissions?: { host: string; title: string; connector?: string; since: string; tries: number; tasks: string[]; command: string }[];
+  /** The main person worked out from the lines is somebody else than before (core/mainperson.ts): for the agent to tell the person, until strom told them itself. `command` sets the one before, `keep` the one now for good. */
+  mainPerson?: MainPersonChange & { command: string; keep: string };
   next: { why: string; command: string };
 }
 
@@ -130,6 +134,8 @@ function orientation(ctx: Context): Orientation {
     errors: findings.filter((f) => f.level === "error").length,
     warnings: findings.filter((f) => f.level === "warn").length,
   };
+  const moved = mainPersonNews(tree);
+  if (moved) base.mainPerson = { ...moved, command: setMainPerson(moved.was), keep: setMainPerson(moved.now) };
   const researches = tree.list<Research>("research");
   base.researches = researches.map((r) => ({
     id: r.id,
@@ -153,7 +159,9 @@ function orientation(ctx: Context): Orientation {
   const told = ctx.settings.config.told ?? {};
   if (fs.existsSync(file)) base.results = { file, app: !wanted ? "not-wanted" : installedStromApp(ctx.env, process.platform, appUrlSetting(ctx.settings).url) ? "installed" : "offer", ...(told.app ? { told: true } : {}) };
   const vision = ctx.settings.models(ctx.settings.agent(tree.config).value, tree.config).vision;
-  if (vision) {
+  // a small research: strom raises no work there of its own (strom review is refused), what follows is of a whole tree
+  const cut = isSmall(tree);
+  if (vision && !cut) {
     const other = readByOtherModels(tree, vision);
     if (other.facts) {
       const people = [...new Set(other.ids.map((x) => x.person))];
@@ -175,8 +183,8 @@ function orientation(ctx: Context): Orientation {
     base.permissions = asked.map((q) => ({ host: q.host!, ...(q.archiveHosts ? { hosts: q.archiveHosts } : {}), title: q.title ?? q.host!, ...(q.connector ? { connector: q.connector } : {}), since: q.at, tries: q.tries ?? 1, tasks: tasksStanding(tree, q), command: `strom allow archive ${q.host} --way ${waysOffered(connectorFor(connectors, q.host!, q.connector), claude, q.way, !!q.browserOnly).join("|")}` }));
   }
   const stories = ctx.settings.stories(tree.config);
-  base.stories = !stories.on ? "off" : stories.said || told.stories ? "on" : "tell";
-  if (!told.ask && base.tree.persons > 0) base.ask = true;
+  if (!cut) base.stories = !stories.on ? "off" : stories.said || told.stories ? "on" : "tell";
+  if (!cut && !told.ask && base.tree.persons > 0) base.ask = true;
   // Given to an agent in a conversation (not a run nobody watches, not a person): told now.
   if (isAgent(ctx.env) && !ctx.env.STROM_SESSION) {
     const now = new Date().toISOString();
@@ -219,6 +227,8 @@ function orientation(ctx: Context): Orientation {
   else if (researches.length === 0 && queued === 0)
     base.next = { why: t("ui.why.research"), command: 'strom research new "<research name>" --new-person "<Given /Surname/>" --born "<date>" --born-place "<place>"' };
   else if (queued === 0 && waitingForUser(tree).length) base.next = { why: t("ui.why.waiting"), command: "strom task list --state waiting" };
+  // the task handed over is done with, and nothing here came of it: no frontier of a cut of another research
+  else if (queued === 0 && tree.config.handover) base.next = human ? { why: t(tree.config.handover.tasks ? "ui.why.small.many" : "ui.why.small", { task: handedName(tree.config.handover) }), command: "strom task return" } : { why: t(tree.config.handover.tasks ? "ui.why.small.agent.many" : "ui.why.small.agent", { task: handedName(tree.config.handover) }), command: "strom task return --dry-run" };
   else if (queued === 0 && tree.count("input") === 0) base.next = { why: t("ui.why.intake"), command: 'strom intake --text "<what the family knows>"' };
   else if (queued > 0) base.next = human ? { why: t("ui.why.run", { n: queued }), command: "strom run" } : { why: t("ui.why.session", { n: queued }), command: "strom session start" };
   else {
@@ -300,6 +310,7 @@ register(
               o.researches?.length
                 ? t("ui.o.research") + "\n" + table(o.researches.map((r) => [`  ${r.id}`, r.name, `[${r.state}]`, r.focus]))
                 : t("ui.o.research.none"),
+              o.mainPerson ? mainPersonLine(ctx.tree(), o.mainPerson, lang) : undefined,
               o.working?.length
                 ? t("ui.o.working") + "\n" + table(o.working.map((w) => [`  ${w.who}`, t("ui.o.since", { time: w.since.slice(11, 16) }), w.task ? t("ui.o.on", { task: w.task }) : ""]))
                 : undefined,
@@ -374,9 +385,11 @@ register(
         (c) => c.path.length > 0 && (!prefix || c.group === prefix || c.path.join(" ") === prefix || c.path.join(" ").startsWith(`${prefix} `)),
       );
       if (defs.length === 0) throw new UsageError(`no commands match "${prefix}"`, { hint: `groups: ${Object.keys(GROUPS).join(", ")}` });
+      // the check of the computer is the user's: not among what an agent at work is offered (asked for by name, it is)
+      const working = !prefix && !!atWorkIn(ctx.env, () => (ctx.hasTree() ? ctx.tree() : undefined));
       const text = Object.entries(GROUPS)
         .map(([g, title]) => {
-          const inGroup = defs.filter((c) => c.group === g);
+          const inGroup = defs.filter((c) => c.group === g && !(working && c.path[0] === "doctor"));
           return inGroup.length ? `${title}:\n${table(inGroup.map((c) => [`  ${c.path.join(" ")}`, c.summary]))}` : "";
         })
         .filter(Boolean)
@@ -399,7 +412,8 @@ register(
       // the agent's help, whoever asks — a person's only with --human (Milan, 2026-10-04); a person at a terminal is told
       // how in a line of their language
       const human = Boolean(input.opts.human) && !input.opts.agent;
-      const text = helpAs(input.args, { ...ctx.helpShown(), human, lang: ctx.uiLang(), appUrl: appUrlShown(ctx.settings), pointer: !human && ctx.io.tty && !isAgent(ctx.env) });
+      const working = !!atWorkIn(ctx.env, () => (ctx.hasTree() ? ctx.tree() : undefined));
+      const text = helpAs(input.args, { ...ctx.helpShown(), working, human, lang: ctx.uiLang(), appUrl: appUrlShown(ctx.settings), pointer: !human && ctx.io.tty && !isAgent(ctx.env) });
       return { text, data: { help: text } };
     },
   },

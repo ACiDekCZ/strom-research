@@ -1316,6 +1316,8 @@ Stellt fest, ob alle Personen des Stammbaums zu einer Familie verbunden sind.
 - **Was sie sucht:** Gruppen von Personen, die weder über Eltern noch über Kinder noch über eine Partnerschaft
   miteinander verbunden sind. Ein Teil ist auch eine einzelne Person ohne jede Verbindung. Gezählt werden nur Gruppen
   mit einer echten Person.
+- **App neuer als 3.41.0:** auch ein Paar, das nur durch das Hinzufügen eines Elternteils entstand und keine Kinder
+  hat ([A9.11](A9-using-the-app.md#A9.11)).
 - **Beispiel:** in den Stammbaum der Horáks kam die Familie einer Schwester von Marie Vlková, aber niemand hat sie
   angeschlossen. Die Zeile „24 Verbindungen · 2 nicht verbundene Teile“, der Schritt „Nicht verbundene Teile: 2“
   („1 Familie ohne Verbindung zum übrigen Stammbaum.“), in **Was das Wachstum bremst** „1 Familie ist nicht mit dem

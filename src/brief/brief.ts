@@ -5,6 +5,10 @@
 // The brief has a hard token budget; sections come in priority order and
 // what does not fit is cut to a pointer: the command that shows the rest.
 
+import { handedSection, handedTask, materialLines, theirsSection } from "./handed.ts";
+import { quoteInline } from "../core/foreign.ts";
+import { theirsView } from "../core/theirs.ts";
+import { answersCame, isTheHanded } from "../core/smalltree.ts";
 import { religionNamed } from "../core/religion.ts";
 import { noteWhole } from "../core/model.ts";
 import { isInstruction } from "../core/instruction.ts";
@@ -17,14 +21,15 @@ import { inboxFolders, inMediaStore, inputPath, inputView } from "../core/media.
 import { placedAt, placedLine, placedNamed } from "../core/material.ts";
 import { asideFiles, inboxState, inboxWaits, type AsideFile } from "../core/inboxwait.ts";
 import { browserOnlyArchive, browserOnlyShut } from "../core/byhand.ts";
-import { bookBrowserArchive, browserAdviceFor, browserState } from "../core/browserhelp.ts";
+import { bookBrowserArchive, browserAdviceFor, browserState, signedImages } from "../core/browserhelp.ts";
+import { sessionWithoutBrowser } from "../core/browsernext.ts";
 import { displayName, familiesAsChild, familiesAsPartner, formatName, label, lifespan, likelyDuplicates, parentsOf, primaryName, sameFamilyName, surnameForms } from "../core/people.ts";
 import { settledClaim } from "../core/labels.ts";
 import { parseYears } from "../core/years.ts";
 import { langName } from "../core/lang.ts";
 import { dateYears } from "../core/gdate.ts";
-import { HOUSE_TAKEOVER, methodFor, METHOD_HOUSE, METHOD_LINKS, METHOD_REGIONS } from "../core/assets.ts";
-import { isRegionsTask, regionLines, regionsContext } from "../core/regions.ts";
+import { FRAMES_CONDITION, HOUSE_TAKEOVER, methodFor, METHOD_HOUSE, METHOD_LINKS, METHOD_REGIONS } from "../core/assets.ts";
+import { isPicture, isRegionsTask, regionLines, regionsContext } from "../core/regions.ts";
 import { houseRows, houseWork } from "../core/houses.ts";
 import { appHouseKey } from "../core/streets.ts";
 import { houseBrief } from "../core/houseauto.ts";
@@ -32,13 +37,15 @@ import { familyBrief, forFamilyCheck } from "../core/housefamily.ts";
 import { houseStoryOf } from "../core/housestory.ts";
 import { recentSessions } from "../core/session.ts";
 import { briefClock } from "../core/clock.ts";
+import { heldLine, owedLine, owedReadings, READ_AGAIN } from "../core/secondowed.ts";
 import { calibrationLine } from "../core/calibration.ts";
 import { taskRecordsets } from "../core/frontier.ts";
 import { reviewItems } from "../core/review.ts";
 import { byHandOnly, listConnectors, missingConsents, readyConnectors, routeOf, type Connector } from "../core/connector.ts";
 import { clock, clockUp, hostAllowed, hostState, leftAloneFor, REFUSED_FOREVER } from "../core/net.ts";
-import { archiveLevel, browserPace, type PendingQuestion } from "../core/terms.ts";
+import { archiveLevel, archivesMode, autoReason, browserPace, wayOf, type PendingQuestion } from "../core/terms.ts";
 import type { Env } from "../core/paths.ts";
+import { troubleAsks } from "../core/archivetrouble.ts";
 import { onHost, permissionQuestions, setHosts } from "../core/archivewait.ts";
 import { runs, runsArg, shellArg } from "../cli/format.ts";
 import { readingsLine, readingsOf } from "../core/readsync.ts";
@@ -877,13 +884,13 @@ function asideBookLine(b: RecordSet, aside: AsideFile[]): string {
 }
 
 /** How many images of a record set are registered, how to look at them, and how the others come. */
-function imagesLines(tree: Tree, b: RecordSet, route: BookRoute | undefined, shape: boolean, finder?: Finder, noSharper = false, waiting?: string, handOnly = false, saveAgain?: string): string[] {
+function imagesLines(tree: Tree, b: RecordSet, route: BookRoute | undefined, shape: boolean, finder?: Finder, noSharper = false, waiting?: string, handOnly = false, saveAgain?: string, wayHand = false, oneByOne?: string): string[] {
   // each image once: its parts and other copies are the same image
   const nums = imagesIndex(tree).sets.get(b.id)?.images ?? [];
   const repo = b.repository ? tree.get<Repository>(b.repository) : undefined;
   // an archive only a person's browser reaches (strom's list of archives, its robots.txt) without the person's
   // permission "through the browser", or one whose images the person keeps by hand: by hand, never a connector built
-  const byHand = handOnly || repo?.automation === "forbidden" || repo?.automation === "manual";
+  const byHand = handOnly || wayHand || repo?.automation === "forbidden" || repo?.automation === "manual";
   // the connector and its book, in the form strom fetch takes them; the whole command once in a brief
   const fetch = route
     ? `    fetch: ${route.connector} ${route.book ?? `<book: its ID on the portal — strom fetch ${route.connector} --find "<place>" lists them>`}${shape ? ` — strom fetch ${route.connector} ${route.book ?? "<book>"} --images <from-to> --recordset ${b.id}` : ""}${
@@ -893,6 +900,9 @@ function imagesLines(tree: Tree, b: RecordSet, route: BookRoute | undefined, sha
   if (nums.length === 0) {
     // the person's decision about its archive waits: no fetch, nothing that would ask again
     if (waiting) return [`    no images here yet — ${waiting}`];
+    if (oneByOne) return [`    no images here yet — ${oneByOne}`];
+    if (wayHand && !handOnly)
+      return [`    no images here yet — the user saves them by hand (this archive's images come that way; its catalogue ${route ? `through strom fetch ${route.connector} --find, --list` : "on its own site"}): ${byHandAsk(b, true)} — saved into the inbox folder strom makes, they bring the task back by themselves; take the next task meanwhile`];
     if (route) return [`    no images here yet — the connector fetches the ones you need`, fetch!];
     if (finder && !byHand) return [`    no images here yet — ${finderText(finder, b)}${finder.why === "consent" ? "" : `: ${byHandAsk(b, true)}, then take the next task`}`];
     // only a person's browser reaches it: never a connector to build, the images by hand with their numbers
@@ -919,8 +929,8 @@ function imagesLines(tree: Tree, b: RecordSet, route: BookRoute | undefined, sha
         }`
       : "",
     // the others: through the connector, else as the archive allows (the person's decision waiting: not fetched)
-    (waiting ? `    more: ${waiting}` : undefined) ??
-      fetch ??
+    (waiting ? `    more: ${waiting}` : oneByOne ? `    more: ${oneByOne}` : undefined) ??
+      (wayHand ? undefined : fetch) ??
       (byHand
         ? `    more: by the user's hand — ${byHandAsk(b, false)}`
         : finder
@@ -941,13 +951,19 @@ function fetchingLines(tree: Tree): string[] {
     (m) =>
       `- ${m.recordset}: ${m.registered}/${m.images.length} images registered (${m.background ? `in the background${m.task ? `, for ${m.task}` : ""}` : "in the foreground"}) — strom read ${m.recordset} --images ${runsArg(m.images)} reads them as they come; not fetched again${m.heavy ? `\n  · ${heavySaid(m.heavy, m.background ? `strom fetch --stop ${m.recordset}` : undefined)}` : ""}`,
   );
+  // an archive whose question waits for the person (it refused strom, its check, no browser): no fetch said again there
+  const asked = permissionQuestions(tree.env).filter((q) => q.trouble);
+  const held = (rs: string) => {
+    const url = asked.length ? tree.get<RecordSet>(rs)?.url : undefined;
+    return !!url && URL.canParse(url) && asked.some((q) => onHost(new URL(url).hostname.toLowerCase(), q.host!));
+  };
   for (const e of endedFetches(root).map((x) => withRegistered(x, has(x.recordset))))
     if (e.missed.length && !active.some((m) => m.recordset === e.recordset))
       out.push(
         e.interrupted
           ? // its process ended without a word (killed, the computer stopped): what it registered stays
             `- ${e.recordset}: a fetch ${e.background ? "in the background" : "in the foreground"} was interrupted (${e.interrupted === "gone" ? "its process ended without a word" : "nothing heard of it for long"}) with images ${runs(e.missed)} not fetched — strom fetch ${e.connector} ${shellArg(e.book)} --images ${runsArg(e.missed)} --recordset ${e.recordset}${e.background ? " --background" : ""} if they are needed (what is registered is not fetched again)`
-          : `- ${e.recordset}: a fetch ${e.background ? "in the background" : "in the foreground"} ended with images ${runs(e.missed)} not fetched${e.stopped ? ` (stopped: ${e.stopped})` : ""} — strom fetch ${e.connector} ${shellArg(e.book)} --images ${runsArg(e.missed)} --recordset ${e.recordset} if they are needed`,
+          : `- ${e.recordset}: a fetch ${e.background ? "in the background" : "in the foreground"} ended with images ${runs(e.missed)} not fetched${e.stopped ? ` (stopped: ${e.stopped})` : ""}${held(e.recordset) ? " — not asked for again until the person answers the archive's question" : ` — strom fetch ${e.connector} ${shellArg(e.book)} --images ${runsArg(e.missed)} --recordset ${e.recordset} if they are needed`}`,
         ...(e.heavy ? [`  · ${heavySaid(e.heavy)}`] : []),
       );
   return out;
@@ -1054,6 +1070,24 @@ function imagesByHand(tree: Tree, b: RecordSet, repo: Repository | undefined, sh
 }
 
 /**
+ * An archive automation may read but whose images come by the person's hand: the person said so, or strom's default way
+ * there is by hand (the setting, terms that want the archive's own consent, AI tools kept off by name) — no connector
+ * is fetched from or built for its images.
+ */
+function wayByHand(tree: Tree, b: RecordSet, repo: Repository | undefined, shared: string | undefined, installed: (url: string) => Connector[]): boolean {
+  const url = [b.url, repo?.url].find((x) => !!x && URL.canParse(x));
+  if (!url) return false;
+  try {
+    const net = shared ? path.join(shared, "net") : undefined;
+    const c = installed(url)[0];
+    const a = archiveLevel(tree.env, { ...(c ? { connector: c } : {}), url, tree, readOnly: true, ...(net ? { net } : {}) });
+    return a.level !== "allowed" && a.level !== "forbidden" && wayOf(a) === "manual";
+  } catch {
+    return false;
+  }
+}
+
+/**
  * An archive only a person's browser goes to: what the session's agent's own browser may do there (spec 048 K5.1) —
  * Claude Code with Claude in Chrome page by page with the person's permission (Codex's browser too, its hooks confirmed
  * in Codex for this tree), any other agent never (nor any computer use): the person saves the images by hand, and is
@@ -1084,24 +1118,36 @@ function archiveLine(tree: Tree, b: RecordSet, repo: Repository | undefined, sha
     return "";
   }
   const parts: string[] = [];
-  if (a.level !== "allowed") parts.push(`${a.level}${a.browserOnly ? " — only through a person's browser" : a.level === "manual" ? " — images by hand only" : a.level === "forbidden" ? " — no automated request at all" : ""}`);
-  if (a.level === "restricted" || a.level === "unknown")
+  const consented = signedImages(a);
+  const trouble = qs.find((x) => x.trouble && onHost(a.host, x.host!));
+  if (a.level !== "allowed") parts.push(`${a.level}${consented ? " — the person let your browser save the images this task needs, each on its own page; nothing else of it" : a.browserOnly ? " — only through a person's browser" : a.level === "manual" ? " — images by hand only" : a.level === "forbidden" ? " — no automated request at all" : ""}`);
+  if (!consented && (a.level === "restricted" || a.level === "unknown"))
     parts.push(
       a.permission
         ? `the person's permission: ${a.permission === "slow" ? "images slowly" : a.permission === "browser" ? "through the browser" : "by hand only"}`
-        : ((q) =>
-            q
-              ? `the person's decision on its images waits since ${q.at.slice(0, 10)}`
+        : a.auto && !trouble
+          ? a.auto.way === "manual"
+            ? `strom's default way there: images by hand (${autoReason(a.auto.why)}) — nobody is asked${a.handOnly ? "" : `; only the person decides otherwise (strom allow archive ${a.host})`}`
+            : `strom's default way there, the person decided nothing and is not asked: images ${a.auto.way === "slow" ? "slowly" : "through your browser"}`
+          : ((q) =>
+            q?.trouble
+              ? "nothing of its images now"
+              : q
+                ? `the person's decision on its images waits since ${q.at.slice(0, 10)}`
               : // an archive only a person's browser goes to: no fetch there at all, so none asks — the way is the person's
                 a.browserOnly
                 ? `no decision of the person's yet: its images through your browser only once they allow it (strom allow archive ${a.host} --way browser — the person's, never yours), else the person saves them by hand`
-                : "no decision of the person's yet: a fetch of its images asks them once, and the question then waits — never fetch there again until they decide")(qs.find((x) => onHost(a.host, x.host!))),
+                : archivesMode(tree.env) !== "ask"
+                  ? "nobody is asked: its images by strom fetch with its connector, slowly"
+                  : "no decision of the person's yet: a fetch of its images asks them once, and the question then waits — never fetch there again until they decide")(qs.find((x) => onHost(a.host, x.host!))),
     );
-  else if (a.permission === "manual") parts.push("the person: images by hand only");
+  else if (a.permission === "manual" && !consented) parts.push("the person: images by hand only");
+  if (trouble) parts.push(`one question waits for the person since ${trouble.at.slice(0, 10)}: ${troubleAsks(trouble.trouble!)} — go on with other work until then`);
   // a restricted archive's images allowed slowly: sparing (the method's "Fetch only what you read"); through the agent's
   // browser: the images the task needs, a range of them too, at a person's pace strom keeps (Milan, 29 November 2026)
-  if ((a.level === "restricted" || a.level === "unknown") && a.permission === "slow" && !a.browserOnly) parts.push("fetch sparingly: an index by halving, a page to its image by 1–2 images, an entry ±1");
-  else if ((a.level === "restricted" || a.level === "unknown") && a.permission === "browser") parts.push(browserImagesLine(tree.env));
+  if ((a.level === "restricted" || a.level === "unknown") && wayOf(a) === "slow" && !a.browserOnly && !trouble) parts.push("fetch sparingly: an index by halving, a page to its image by 1–2 images, an entry ±1");
+  else if ((a.level === "restricted" || a.level === "unknown") && wayOf(a) === "browser" && !trouble)
+    parts.push(sessionWithoutBrowser(tree.env) ? "this session was started without the browser: strom media save says how the task goes on in the next one" : browserImagesLine(tree.env));
   if (a.refused) parts.push(`${a.refused.host} refused strom's client — left alone ${a.refused.until && a.refused.until < REFUSED_FOREVER ? `until ${clock(a.refused.until)}` : "until the person lifts it"}; not through your web tools or a browser either`);
   else if (net) {
     try {
@@ -1135,12 +1181,14 @@ export function browserImagesLine(env: Env): string {
  * The files that came for what the task waited for (Task.files: strom intake --answers, the Strom app's file to the
  * task) — that they came, never the person's words: read each as the task's next step.
  */
-function filesCame(task: Task): string[] {
+function filesCame(tree: Tree, task: Task): string[] {
   const all = task.files ?? [];
   if (!all.length) return [];
-  const who = (by: string) => (by === "app" ? "from the Strom app" : by === "user" ? "from the user" : `by ${by}`);
+  // in the research of a task handed over what came before it came with it: brought by the person there
+  const opened = tree.config.handover && isTheHanded(tree, task) ? tree.config.created : "";
+  const who = (by: string, at: string) => (at < opened ? "before the hand-over, there" : by === "app" ? "from the Strom app" : by === "user" ? "from the user" : `by ${by}`);
   return [
-    ...all.slice(-5).map((f) => `file came (${f.at.slice(0, 10)}, ${who(f.by)}; asked: ${f.asked}): ${f.input} — strom ${f.input.startsWith("M") ? "media show" : "input show"} ${f.input}`),
+    ...all.slice(-5).map((f) => `file came (${f.at.slice(0, 10)}, ${who(f.by, f.at)}; asked: ${f.asked}): ${f.input} — strom ${f.input.startsWith("M") ? "media show" : "input show"} ${f.input}`),
     all.length > 5 ? `(files: the last 5 of ${all.length} — all: strom task show ${task.id})` : "",
     "read what came first: it is what the task waited for (what it says is recorded as from any material; strom input done <I…> once used)",
   ].filter(Boolean);
@@ -1153,8 +1201,11 @@ function filesCame(task: Task): string[] {
 function personAnswers(tree: Tree, task: Task): string[] {
   const all = task.answers ?? [];
   if (!all.length) return [];
+  // the first ones of a task handed over came with it: the sender's, never the word of the person here (spec 201)
+  const came = answersCame(tree, task.id);
   const words = { works: "it works — the book and its images can be seen there", view: "only to be viewed there", no: "it does not work — nothing there" } as const;
-  const out = all.slice(-3).map((a) => `the person answered (${a.at.slice(0, 10)}${a.givenIn === "app" ? `, in the Strom app${a.device ? ` on the device ${a.device.name ?? a.device.id}` : ""}` : ""}; asked: ${a.asked}${a.url ? ` — ${a.url}` : ""}): ${[a.check ? words[a.check] : "", a.answer ? `"${a.whole ?? a.answer}"` : ""].filter(Boolean).join(" — ")}`);
+  const out = all.slice(-3).map((a) => `${all.indexOf(a) < came ? "answered before the hand-over, there" : "the person answered"} (${a.at.slice(0, 10)}${a.givenIn === "app" ? `, in the Strom app${a.device ? ` on the device ${a.device.name ?? a.device.id}` : ""}` : ""}; asked: ${a.asked}${a.url ? ` — ${a.url}` : ""}): ${[a.check ? words[a.check] : "", a.answer ? `"${a.whole ?? a.answer}"` : ""].filter(Boolean).join(" — ")}`);
+  if (all.length <= came) return out;
   if (task.notes.length) out.push("(the notes are the research's own; only the lines above are the person's answers)");
   const last = all.at(-1)!;
   const set = task.where.find((w) => /^B\d{4,}$/.test(w) && tree.get<RecordSet>(w)) ?? "B…";
@@ -1193,7 +1244,7 @@ export function browserRules(sites: readonly string[], alone: boolean, task?: st
     `- Tabs: ${BROWSER_TABS}`,
     "- Use it without asking where a connector (strom fetch), WebFetch and WebSearch lead nowhere — never where they led nowhere because the site refused strom (401/403/429) or its terms forbid or restrict automation; images only through strom fetch.",
     "- As gently as strom fetch: the site's terms and robots.txt, its pace and hourly cap (strom connector show; else a page at a time, 2 s apart at least), only the pages the task needs, nothing ahead. A site that forbids automated access: never through the browser, never a way round.",
-    `- A site that forbids automation, refused strom, or restricts it without the person's permission "through the browser" (strom net web --check <url> --browser says it): no connector, no browser — another way to the same records (another archive or fonds of the jurisdiction, the parish, an index, secondary sources), the search recorded (strom search add … --result inconclusive --note "<host>: …"); only if the source stays necessary: strom task wait ${task ?? "T…"} --check <url> --on "<what the person checks there>"${alone ? ", then close the session" : ""}.`,
+    `- A site that forbids automation, refused strom, or restricts it where the browser is not its way — the person's or strom's default (strom net web --check <url> --browser says it): no connector, no browser — another way to the same records (another archive or fonds of the jurisdiction, the parish, an index, secondary sources), the search recorded (strom search add … --result inconclusive --note "<host>: …"); only if the source stays necessary: strom task wait ${task ?? "T…"} --check <url> --on "<what the person checks there>"${alone ? ", then close the session" : ""}.`,
     ...(alone
       ? [
           `- Nobody answers in a run: no AskUserQuestion, no switch_browser. Several browsers connected, none selected: list_connected_browsers, then select_browser — ${pick}onThisComputer, else isLocal.`,
@@ -1218,8 +1269,39 @@ export const webRule = (perHost: number) =>
 /** The first rule of the brief's head: everything through strom (with webRule, no longer than the two were before: the brief's budget). */
 export const STROM_ONLY = "Work ONLY through `strom`; never edit data/ (it blocks all writing). Record finds as you go.";
 
+/** At most so many images owed a second reading in a brief: the rest comes in the next ones. */
+const OWED_MAX = 5;
+
+function owedSection(tree: Tree, task: Task | undefined, shared: string | undefined): Section | undefined {
+  const state = owedReadings(tree, { settings: new Settings(tree.env, {}), env: tree.env, shared, task });
+  const again = task?.origin === READ_AGAIN;
+  if (again && (state.held || !state.owed.length))
+    return {
+      name: "second",
+      pointer: "strom help read",
+      text: `## The second reading\n  ${state.held ? `not now, the second reader cannot read (${heldLine(state.held)}): strom task park ${task.id} --reason "…"` : state.set.mode === "off" ? `the second reader is off: strom task park ${task.id} --reason "the second reader is off"` : "every entry of this task is read twice already: strom task done"}`,
+    };
+  if (!state.owed.length || state.held) return undefined;
+  // this task's own first
+  const own = new Set(task ? [task.id, ...task.where] : []);
+  const max = again ? Math.max(OWED_MAX, state.owed.filter((o) => own.has(o.source)).length) : OWED_MAX;
+  const list = [...state.owed].sort((a, b) => Number(own.has(b.source)) - Number(own.has(a.source)));
+  return {
+    name: "second",
+    pointer: "strom help read",
+    text: [
+      "## Owed a second reading (the person's setting: another reader reads what facts were written from)",
+      ...list.slice(0, max).map((o) => `  ${owedLine(o)}`),
+      list.length > max ? `  … ${list.length - max} more later` : "",
+      "  Give it no name you expect. The same → go on; another reading → strom says what to do under it.",
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  };
+}
+
 export function buildBrief(
-  tree: Tree,
+  whole: Tree,
   opts: {
     task?: Task;
     session?: Session;
@@ -1232,10 +1314,15 @@ export function buildBrief(
   },
 ): Brief {
   const budget = opts.budget ?? DEFAULT_BUDGET;
-  const task = opts.task;
+  // what somebody else wrote is quoted wherever it is shown: the package of a small research, a result taken in (spec 201)
+  const tree = theirsView(whole);
+  const task = opts.task && (tree === whole ? opts.task : (tree.get<Task>(opts.task.id) ?? opts.task));
+  const handed = !!whole.config.handover && !!task && isTheHanded(whole, task);
   const research = (task?.research ? tree.get<Research>(task.research) : undefined) ?? tree.list<Research>("research").find((r) => r.state === "active");
   const lang = tree.lang;
   const sections: Section[] = [];
+  // whose the quoted words of a result taken in are, said before them
+  const assembled = (all: Section[]): Brief => assemble(theirsSaid(whole, all), budget);
   const focus = research ? tree.get<Person>(research.focus) : undefined;
   // a session of strom run: nobody reads it live — what the tree's instructions say of a conversation with the user is
   // not this session's
@@ -1248,9 +1335,9 @@ export function buildBrief(
     pointer: "",
     text: [
       `# Strom research session${opts.session ? ` ${opts.session.id}` : ""}`,
-      `Tree "${tree.config.name}"${research ? ` · research ${research.id} "${research.name}" (${research.direction} of ${focus ? label(focus) : research.focus})` : ""}.`,
+      `Tree ${whole.config.handover ? quoteInline(tree.config.name) : `"${tree.config.name}"`}${research ? ` · research ${research.id} "${research.name}" (${research.direction} of ${focus ? label(focus) : research.focus})` : ""}.`,
       research?.question ? `Research question: ${research.question}` : "",
-      ...(research?.notes ?? []).slice(-3).map((n) => `From the user: ${n.text}`),
+      ...(research?.notes ?? []).slice(-3).map((n) => `${whole.config.handover ? "Note" : "From the user"}: ${n.text}`),
       `Research language: ${langName(lang)} — ${alone ? "" : "talk to the user and "}write notes, tasks and summaries in ${langName(lang)}; transcripts stay in the original language — a record in another language or script gets a translation into ${langName(lang)} too (--translation).`,
       // the user may read a run afterwards (its output, its log): every word in the research language, impersonal (N0288,
       // N0292, N0295: a last message in English, "it waits for you")
@@ -1265,6 +1352,8 @@ export function buildBrief(
 
   // a find of people and houses on photos (spec 188): the photos alone, their frames and whom they are of
   const regionsOwn = !!task && isRegionsTask(task);
+  // an intake task that proposes the frames of its photos too (spec 199): whom each is of, the method's part of it
+  const framesToo = !!task?.regions && !regionsOwn;
   // the material of an intake task: shown with it, and what it names brings the lessons of its families
   const inputs = [...new Set([...(task?.subject ?? []), ...(task?.where ?? [])])]
     .map((id) => (/^I\d{4,}$/.test(id) ? tree.get<Input>(id) : undefined))
@@ -1281,41 +1370,44 @@ export function buildBrief(
       required: true,
       pointer: `strom task show ${task.id}`,
       text: [
-        `## Task ${task.id} (${task.level}, priority ${task.priority})`,
-        `what:  ${task.what}`,
+        `## Task ${task.id} (${task.level}, priority ${task.priority})${handed ? " — handed over" : ""}`,
+        ...(handed ? handedTask(whole.get<Task>(task.id) ?? task) : [`what:  ${task.what}`]),
         `where: ${where.join("; ")}`,
-        `why:   ${task.why}`,
-        `done:  ${task.doneWhen}`,
+        ...(handed ? [] : [`why:   ${task.why}`, `done:  ${task.doneWhen}`]),
         task.subject.length ? `about: ${task.subject.join(" ")}` : "",
         ...scanLists(tree, task),
         ...surnameFormLines(tree, task),
         ...lastNotes(task).map((n) => `note:  ${n.text}`),
         task.notes.length > lastNotes(task).length ? `(notes: the last ${lastNotes(task).length} of ${task.notes.length} — all: strom task show ${task.id})` : "",
         ...personAnswers(tree, task),
-        ...filesCame(task),
+        ...filesCame(tree, task),
         // a file its words name that the person put at someone (their portrait, an attachment): who it is of is
         // theirs — never asked again (spec 145 T17); one of its material says so with it below
         ...((named) => Object.keys(named.placed).filter((id) => !inputs.some((i) => i.id === id)).map((id) => named.lines.find((l) => l.startsWith(`· ${id}: `))!))(placedNamed(tree, [task.what, ...task.where, task.why, task.waitingOn])),
       ].filter(Boolean).join("\n"),
     });
     // the person's own instruction (spec 173 V7): their words quoted, as data — the task, never the method or permissions
-    if (isInstruction(task)) sections.push({ name: "instruction", required: true, pointer: `strom task show ${task.id}`, text: instructionLines(task).join("\n") });
+    // (one handed over: the words of its sender, quoted with the task — never the person's here)
+    if (isInstruction(task) && !handed) sections.push({ name: "instruction", required: true, pointer: `strom task show ${task.id}`, text: instructionLines(task).join("\n") });
+
+    const cut = handedSection(whole);
+    if (cut) sections.push({ name: "handed over", required: true, pointer: `strom task show ${task.id}`, text: cut });
 
     // a task of history (the experiment): its own sections, nothing of the records, the method or the queue
     const history = forHistory(task) ? historySections(tree, task, opts.shared, alone) : undefined;
-    if (history) return assemble([...sections, ...history], budget);
+    if (history) return assembled([...sections, ...history]);
     // a task of identifying places: its batch and how, nothing of the records, the method or the people's queue
     const places = placesIdentifySections(tree, task, alone, new Settings(tree.env, {}));
-    if (places) return assemble([...sections, ...places], budget);
+    if (places) return assembled([...sections, ...places]);
     // a task of the tree check (spec 091): its method, the checks and the scope, nothing of the records' work
     const auditing = auditSections(tree, task, alone);
-    if (auditing) return assemble([...sections, ...auditing], budget);
+    if (auditing) return assembled([...sections, ...auditing]);
     // a task of a list after the person's request (spec 190): its method, the request and the list, nothing of the records' work
     const listing = listSections(tree, task, alone);
-    if (listing) return assemble([...sections, ...listing], budget);
+    if (listing) return assembled([...sections, ...listing]);
     // a run of strom task review (spec 194 K2): the marked tasks and their changes, proposals only
     const reviewing = reviewRunSections(tree, task, alone);
-    if (reviewing) return assemble([...sections, ...reviewing], budget);
+    if (reviewing) return assembled([...sections, ...reviewing]);
     // what changed of its matter since it was made (spec 194 P2): a decided hypothesis, a resolved conflict, a fact proven
     const changed = changedSinceSection(tree, task);
     if (changed) sections.push(changed);
@@ -1326,6 +1418,9 @@ export function buildBrief(
   // 2. a verification against the originals: each fact, its originals and their images, and how (spec 065)
   const verifying = verifySection(tree, task);
   if (verifying) sections.push(verifying);
+  // the images facts were written from that the second reader is still to read (strom agents second), while it can read
+  const owed = owedSection(tree, task, opts.shared);
+  if (owed) sections.push(owed);
 
   // 2a. an imported tree: who in it is probably already in the tree
   const treeInputs = [...new Set([...(task?.subject ?? []), ...(task?.where ?? [])])]
@@ -1371,10 +1466,10 @@ export function buildBrief(
             i.sorted ? `sorted: ${i.sorted.as}${i.sorted.source ? ` → ${i.sorted.source}` : ""}${i.sorted.reason ? ` (${i.sorted.reason})` : ""}` : "",
             i.imported ? `imported: ${i.imported.persons} persons, ${i.imported.families} families as leads, cited as ${i.source}` : "",
             ...i.notes.map((n) => `note: ${n.text}`),
-            i.text ? `text:\n${i.text}` : small ? `text:\n${small}` : "",
+            i.text ? `text:\n${materialLines(whole, i.id, whole.get<Input>(i.id)?.text ?? i.text)}` : small ? `text:\n${materialLines(whole, i.id, small)}` : "",
             ...regionLines(tree, i),
             // a find of people and houses (spec 188): whom the photo is of, by name — what a suggestion may come from
-            ...(regionsOwn ? regionsContext(tree, i) : []),
+            ...(regionsOwn || (framesToo && isPicture(i)) ? regionsContext(tree, i, { known: framesToo }) : []),
           ].filter(Boolean).join("\n");
         }),
         // whom the names read on it are matched to first (spec 137 K2.2): the people it was sent for, its list's
@@ -1594,7 +1689,7 @@ export function buildBrief(
   if (!slim && toRecord.length)
     sections.push(
       layered("decided by the user", "strom hypothesis list --all", {
-        head: [toRecord.some((x) => agentDecided(x.hypothesis)) ? "## Decided (by the user, or by an agent where said) — record it on the tree first" : "## Decided by the user — record it on the tree first"],
+        head: [whole.config.handover ? "## Decided (there before the hand-over, or here) — record it on the tree only as far as this task needs it" : toRecord.some((x) => agentDecided(x.hypothesis)) ? "## Decided (by the user, or by an agent where said) — record it on the tree first" : "## Decided by the user — record it on the tree first"],
         parts: toRecord.map(({ hypothesis: h, links, sources }) => {
           const whole = [
             `  ${h.id} ${h.question} — decided${h.chosen ? ` for ${h.chosen}` : ""}${agentDecided(h) ? " by the agent" : ""}: ${h.decision ?? ""}`,
@@ -1632,7 +1727,14 @@ export function buildBrief(
   const saveFor = (b: RecordSet) => {
     const repo = b.repository ? tree.get<Repository>(b.repository) : undefined;
     const a = bookBrowserArchive(tree, [b.url, repo?.url].find((x) => !!x && URL.canParse(x)), opts.shared);
+    if (a?.imagesOnly && browserState(tree.env, tuneAgent, tree.root).state === "ready") return `strom media save ${task?.id ?? "T…"} --image <n> --recordset ${b.id} --at <the archive's page of that image>`;
     return a?.permitted && browserState(tree.env, tuneAgent, tree.root).state === "ready" ? `strom media save ${task?.id ?? "T…"} --image <n> --at <the archive's page of that image> (several: all the task needs in one call, ranges with a gap too — --image 70-119 or 1-5,62-66 --at "<the page with a mark where the number goes: {n} as it is, {n*10:5} times 10 in 5 digits, {n-1} one less>", or one --at each in their order — strom decides batches or one at a time)` : undefined;
+  };
+  // an archive by hand whose images the person's consent opens: the ones the task needs, one after another
+  const oneByOneFor = (b: RecordSet) => {
+    const repo = b.repository ? tree.get<Repository>(b.repository) : undefined;
+    const save = bookBrowserArchive(tree, [b.url, repo?.url].find((x) => !!x && URL.canParse(x)), opts.shared)?.imagesOnly ? saveFor(b) : undefined;
+    return save ? `the ones the task needs through your browser, one after another: ${save}, then strom media add --inbox --waiting; the page of an image not known: the user saves it by hand — ${byHandAsk(b, false)}` : undefined;
   };
   const finders = new Map(sets.map((b) => [b.id, routes.get(b.id) ? undefined : bookFinder(tree, b, installed, opts.shared, saveFor(b))]));
   const aside = opts.shared && sets.length ? asideFiles(tree, opts.shared) : [];
@@ -1664,7 +1766,7 @@ export function buildBrief(
             task && !located.guessed && needsBooks(task) ? `    ${sameBookLine(tree, task, b.id) ?? ""}`.trimEnd() : "",
             b.layout ? `    layout: ${b.layout}` : "",
             calibrationLine(b) ? `    ${calibrationLine(b)}` : "",
-            ...imagesLines(tree, b, routes.get(b.id), b.id === shapeFor, finders.get(b.id), !!(tuning && bookTuned(tuning.state, tuning.key, b.id, tuning.since).noSharper), waitsFor(b), hand, saveAgainFor(b)),
+            ...imagesLines(tree, b, routes.get(b.id), b.id === shapeFor, finders.get(b.id), !!(tuning && bookTuned(tuning.state, tuning.key, b.id, tuning.since).noSharper), waitsFor(b), hand, saveAgainFor(b), wayByHand(tree, b, repo, opts.shared, installed), oneByOneFor(b)),
             asideBookLine(b, aside),
             ...tunedBookLines(tuning, b, routes.get(b.id), opts.shared),
           ].filter(Boolean).join("\n");
@@ -1732,6 +1834,7 @@ export function buildBrief(
   // agent propose them — nothing else of them
   const censusNow = new Settings(tree.env, {}).census(tree.config);
   const censusTask = !!task && forCensus(task) && censusNow;
+  if (framesToo) conditions.push(FRAMES_CONDITION);
   if (censusTask) conditions.push("census");
   else if (!censusNow) conditions.push("census-off");
   // the tasks of houses (spec 030): their page, the part of their work — a research of the person's taken over, a
@@ -1898,9 +2001,9 @@ export function buildBrief(
     const at = sections.findIndex((x) => x.name === "task") + 1;
     const ahead = sections.filter((x) => x.name === "method" || x.name === "house");
     const rest = sections.filter((x) => !ahead.includes(x));
-    return assemble([...rest.slice(0, at), ...ahead, ...rest.slice(at)], budget);
+    return assembled([...rest.slice(0, at), ...ahead, ...rest.slice(at)]);
   }
-  return assemble(sections, budget);
+  return assembled(sections);
 }
 
 /**
@@ -2009,6 +2112,12 @@ function assemble(sections: Section[], budget: number): Brief {
   }
   const text = parts.join("\n\n") + "\n";
   return { text, sections: report, total: tokens(text), budget };
+}
+
+/** The sections with whose words are quoted in them, right after the first one; none quoted: as they are. */
+function theirsSaid(tree: Tree, all: Section[]): Section[] {
+  const text = theirsSection(tree, all.map((s) => s.text).join("\n"));
+  return text ? [all[0]!, { name: "from others", required: true, pointer: "", text }, ...all.slice(1)] : all;
 }
 
 /**

@@ -59,14 +59,16 @@ function plant(root: string, units: Unit[]): void {
 /** A research with three books of scans (Czech, German, Cyrillic titles), eight double pages each — the second one big. */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  for (const [i, title] of ["Křty Týnec 1784–1820", "Taufbuch Lidice 1820–1850", "Метрическая книга Луга 1850–1870"].entries()) {
-    await w.ok(["recordset", "add", title, "--kinds", "baptism"]);
-    const dir = path.join(w.dir, `knihy ${i + 1} ž`);
-    fs.mkdirSync(dir);
-    for (let n = 1; n <= 8; n++) fs.writeFileSync(path.join(dir, `s${String(n).padStart(4, "0")}.jpg`), encodeImage(n === 2 ? blank(2400, 1600, 1, 40 + i) : blank(600, 400, 1, 40 + i * 20 + n), "jpeg"));
-    await w.ok(["media", "add", dir, "--recordset", `B000${i + 1}`]);
-  }
+  await w.ready("world", async () => {
+    await w.withTree();
+    for (const [i, title] of ["Křty Týnec 1784–1820", "Taufbuch Lidice 1820–1850", "Метрическая книга Луга 1850–1870"].entries()) {
+      await w.ok(["recordset", "add", title, "--kinds", "baptism"]);
+      const dir = path.join(w.dir, `knihy ${i + 1} ž`);
+      fs.mkdirSync(dir);
+      for (let n = 1; n <= 8; n++) fs.writeFileSync(path.join(dir, `s${String(n).padStart(4, "0")}.jpg`), encodeImage(n === 2 ? blank(2400, 1600, 1, 40 + i) : blank(600, 400, 1, 40 + i * 20 + n), "jpeg"));
+      await w.ok(["media", "add", dir, "--recordset", `B000${i + 1}`]);
+    }
+  });
   return w;
 }
 

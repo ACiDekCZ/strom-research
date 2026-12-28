@@ -26,14 +26,16 @@ const record = (text: string, id: string) => text.match(new RegExp(`^0 @${id}@ S
 /** A tree of Lhota: an archive, its book of marriages with its call number, an entry given field by field (S1), one with its location in the locator only (S2), Jan's birth citing it (P1). */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["repo", "add", "Zemský archiv"]); // R1
-  await w.ok(["recordset", "add", "Matrika Lhota O 1880–1900", "--repo", "R0001", "--call-number", "Lhota 7", "--kinds", "marriage"]); // B1
-  await w.ok(["source", "add", "Oddavky Jana Lhotáka 1890", "--kind", "marriage", "--recordset", "B0001", "--folio", "pag. 112", "--image", "57", "--locator", "č. 3"]); // S1
-  await w.ok(["source", "add", "Křest Anny Lhotákové 1885", "--kind", "baptism", "--locator", "fol. 12v, snímek 34"]); // S2
-  await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"]); // P1
-  await w.ok(["event", "add", "P0001", "BIRT", "--date", "1865", "--cite", "S0002"]);
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["repo", "add", "Zemský archiv"]); // R1
+    await w.ok(["recordset", "add", "Matrika Lhota O 1880–1900", "--repo", "R0001", "--call-number", "Lhota 7", "--kinds", "marriage"]); // B1
+    await w.ok(["source", "add", "Oddavky Jana Lhotáka 1890", "--kind", "marriage", "--recordset", "B0001", "--folio", "pag. 112", "--image", "57", "--locator", "č. 3"]); // S1
+    await w.ok(["source", "add", "Křest Anny Lhotákové 1885", "--kind", "baptism", "--locator", "fol. 12v, snímek 34"]); // S2
+    await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"]); // P1
+    await w.ok(["event", "add", "P0001", "BIRT", "--date", "1865", "--cite", "S0002"]);
+  });
   return w;
 }
 

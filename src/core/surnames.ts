@@ -287,7 +287,7 @@ export function readSurnames(tree: Tree): SurnamesFile {
 /** The groups and rejections of the research at a commit (what the export at it gave the Strom app). */
 export function surnamesAt(tree: Tree, head: string): SurnamesFile | undefined {
   if (!/^[0-9a-f]{7,40}$/u.test(head)) return undefined;
-  if (git.runGit(tree.root, ["cat-file", "-e", `${head}^{commit}`]).status !== 0) return undefined;
+  if (!git.hasCommit(tree.root, head)) return undefined;
   return surnamesOf(git.showFile(tree.root, head, SURNAMES_FILE));
 }
 

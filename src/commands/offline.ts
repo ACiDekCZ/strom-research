@@ -15,6 +15,8 @@ import { detectAgent } from "../core/which.ts";
 import { refuseInArchive } from "../core/state.ts";
 import { answerBranch, BRANCH_MODES, branchJson, branchKey, branchOf, offLineJson, offLineView, readOffline, setBranch, type BranchView } from "../core/offline.ts";
 import { ownTurn, restoredTurn, runOrder, turnWas } from "../core/queue.ts";
+import { ownRun } from "./taskreview.ts";
+import { refuseDropPastReview } from "../core/taskreview.ts";
 import { BULK_DO, BULK_TASKS_MAX, bulkItems, bulkQueue, type BulkDo } from "../core/queuebulk.ts";
 import { isAgent } from "../core/which.ts";
 import fs from "node:fs";
@@ -57,7 +59,7 @@ register(
     path: ["offline", "list"],
     summary: "The branches off the lines: whose, how they hang on a line, their tasks and people, how each is taken",
     group: "tasks",
-    tree: true,
+    tree: true, quotes: true,
     description:
       "A research of several lines: a branch is the person off the lines nearest to one (an ancestor's sister), with\n" +
       "everyone reached only through them (her husband, her children). How its tasks come is the user's choice:\n" +
@@ -79,7 +81,7 @@ register(
     path: ["offline", "show"],
     summary: "One branch off the lines: its people, all its tasks (also those not taken), its choice",
     group: "tasks",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "branch", description: "B-<person ID>, e.g. B-P0006", required: true }],
     examples: ["strom offline show B-P0006"],
     run(ctx, { args }) {
@@ -281,6 +283,8 @@ register(
       if (text === undefined) throw new UsageError(`there is no file ${from}`, { code: "queue.body" });
       const items = bulkItems(how as BulkDo, [...args.slice(1), ...text.split(/\r?\n/u)]);
       if ("bad" in items) throw new UsageError(items.bad, { code: "queue.body", hint: "strom task bulk next T0004 T0002" });
+      // the agent of a review of tasks: a marked one is given up only through strom task review (as strom task drop)
+      if (ownRun(ctx, tree)) for (const it of items) if (how === "drop" || it.back?.state === "dropped") refuseDropPastReview(tree.get<Task>(it.id));
       const reason = typeof opts.reason === "string" ? opts.reason.normalize("NFC") : undefined;
       // the person's drop (their terminal, the Strom app's bridge), never an agent's nor a session's (as strom task drop)
       const person = !isAgent(ctx.env) && (!ctx.env.STROM_SESSION || ctx.env.STROM_FOR_APP === "1");

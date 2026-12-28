@@ -28,13 +28,6 @@ type Sexes = Record<"P0001" | "P0002" | "P0003", string>;
  */
 async function research(): Promise<{ w: World; send: (sexes: Sexes, head: { vers?: string; mark?: boolean; sour?: string }) => string; sexChanges: (file: string) => Promise<[string, string, string][]> }> {
   const w = new World();
-  await w.withTree("Novákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Petr /Novák/", "--born", "1870"]);
-  await w.ok(["person", "add", "Marie /Nováková/", "--born", "1872"]);
-  await w.ok(["person", "add", "Eva /Nováková/", "--born", "1901"]);
-  await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002", "--child", "P0003"]);
-  const tree = JSON.parse(fs.readFileSync(path.join(w.cwd, "strom.json"), "utf8")).id as string;
   let n = 0;
   const send = (sexes: Sexes, head: { vers?: string; mark?: boolean; sour?: string }) => {
     const at = execFileSync("git", ["rev-parse", "HEAD"], { cwd: w.cwd, encoding: "utf8" }).trim();
@@ -53,6 +46,16 @@ async function research(): Promise<{ w: World; send: (sexes: Sexes, head: { vers
   };
   const sexChanges = async (file: string) =>
     ((await w.ok(["sync", file, "--json"])).json.changes as { kind: string; action: string; person: string; text: string }[]).filter((c) => c.kind === "sex.changed").map((c) => [c.person, c.action, c.text] as [string, string, string]);
+  const { tree } = await w.ready("research", async () => {
+    await w.withTree("Novákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Petr /Novák/", "--born", "1870"]);
+    await w.ok(["person", "add", "Marie /Nováková/", "--born", "1872"]);
+    await w.ok(["person", "add", "Eva /Nováková/", "--born", "1901"]);
+    await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002", "--child", "P0003"]);
+    const tree = JSON.parse(fs.readFileSync(path.join(w.cwd, "strom.json"), "utf8")).id as string;
+    return { tree };
+  });
   return { w, send, sexChanges };
 }
 
@@ -137,18 +140,6 @@ type Five = Partial<Record<"P0001" | "P0002" | "P0003" | "P0004" | "P0005", stri
  */
 async function family(): Promise<{ w: World; given: () => Promise<string>; asApp: (file: string, sexes: Five, head?: { vers?: string; mark?: boolean }) => string; json: (sexes: Five, version?: number) => string; sexChanges: (file: string) => Promise<[string, string, string][]>; sex: (id: string) => Promise<string> }> {
   const w = new World();
-  await w.withTree("Novákovi");
-  await w.ok(["lang", "cs"]);
-  const s = (await w.ok(["source", "add", "Křest Jana Nováka 1880", "--kind", "baptism", "--locator", "fol. 3", "--json"])).json;
-  await w.ok(["person", "add", "Jan /Novák/", "--sex", "M"]);
-  await w.ok(["event", "add", "P0001", "CHR", "--date", "1880", "--cite", (s.id ?? s.source?.id) as string, "--status", "probable"]);
-  await w.ok(["person", "add", "Anna /Dvořáková/", "--sex", "F", "--born", "1888"]);
-  await w.ok(["person", "add", "Karel /Novák/", "--sex", "M", "--born", "1910"]);
-  await w.ok(["person", "add", "Eva /Nováková/", "--born", "1912"]);
-  await w.ok(["person", "add", "Vojtěch /Novák/", "--born", "1914"]);
-  const v = (await w.ok(["source", "add", "Křest Vojtěcha Nováka 1914", "--kind", "baptism", "--locator", "fol. 9", "--json"])).json;
-  await w.ok(["event", "add", "P0005", "CHR", "--date", "1914", "--cite", (v.id ?? v.source?.id) as string, "--status", "probable"]);
-  await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002", "--child", "P0003", "--child", "P0004", "--child", "P0005"]);
   let n = 0;
   const given = async () => {
     const out = path.join(w.dir, `given-${++n}.ged`);
@@ -191,6 +182,20 @@ async function family(): Promise<{ w: World; given: () => Promise<string>; asApp
   const sexChanges = async (file: string) =>
     ((await w.ok(["sync", file, "--json"])).json.changes as { kind: string; action: string; person: string; text: string }[]).filter((c) => c.kind === "sex.changed").map((c) => [c.person, c.action, c.text] as [string, string, string]);
   const sex = async (id: string) => (await w.ok(["person", "show", id, "--json"])).json.person.sex as string;
+  await w.ready("family", async () => {
+    await w.withTree("Novákovi");
+    await w.ok(["lang", "cs"]);
+    const s = (await w.ok(["source", "add", "Křest Jana Nováka 1880", "--kind", "baptism", "--locator", "fol. 3", "--json"])).json;
+    await w.ok(["person", "add", "Jan /Novák/", "--sex", "M"]);
+    await w.ok(["event", "add", "P0001", "CHR", "--date", "1880", "--cite", (s.id ?? s.source?.id) as string, "--status", "probable"]);
+    await w.ok(["person", "add", "Anna /Dvořáková/", "--sex", "F", "--born", "1888"]);
+    await w.ok(["person", "add", "Karel /Novák/", "--sex", "M", "--born", "1910"]);
+    await w.ok(["person", "add", "Eva /Nováková/", "--born", "1912"]);
+    await w.ok(["person", "add", "Vojtěch /Novák/", "--born", "1914"]);
+    const v = (await w.ok(["source", "add", "Křest Vojtěcha Nováka 1914", "--kind", "baptism", "--locator", "fol. 9", "--json"])).json;
+    await w.ok(["event", "add", "P0005", "CHR", "--date", "1914", "--cite", (v.id ?? v.source?.id) as string, "--status", "probable"]);
+    await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002", "--child", "P0003", "--child", "P0004", "--child", "P0005"]);
+  });
   return { w, given, asApp, json, sexChanges, sex };
 }
 
@@ -373,28 +378,30 @@ function famSides(file: string): string[] {
  */
 async function couples(): Promise<{ w: World; given: (standard?: boolean) => Promise<string> }> {
   const w = new World();
-  await w.withTree("Novákovi");
-  await w.ok(["lang", "cs"]);
-  const pairs: [string, string | undefined, string, string | undefined][] = [
-    ["Anna /Dvořáková/", "F", "Marie /Nováková/", "F"],
-    ["Petr /Novák/", "M", "Pavel /Svoboda/", "M"],
-    ["Eva /Malá/", "F", "Alex /Malý/", undefined],
-    ["Robin /Veselý/", undefined, "Zdena /Veselá/", "F"],
-    ["Kim /Černý/", undefined, "Saša /Černá/", undefined],
-    ["Jan /Horák/", "M", "Jana /Horáková/", "F"],
-  ];
-  for (const [i, [a, sa, b, sb]] of pairs.entries()) {
-    for (const [name, sex, born] of [[a, sa, 1850 + i], [b, sb, 1852 + i], [`Dítě${i + 1} /Novák/`, undefined, 1880 + i]] as const)
-      await w.ok(["person", "add", name, ...(sex ? ["--sex", sex] : []), "--born", String(born)]);
-    const [x, y, c] = [3 * i + 1, 3 * i + 2, 3 * i + 3].map((n) => `P${String(n).padStart(4, "0")}`);
-    await w.ok(["family", "add", "--partner", x!, "--partner", y!, "--child", c!]);
-  }
   let n = 0;
   const given = async (standard = false) => {
     const out = path.join(w.dir, `couples-${++n}.ged`);
     await w.ok(["export", "gedcom", "--living", "full", ...(standard ? ["--for", "standard"] : ["--for", "strom", "--images-for", "none"]), "--out", out], { env: { STROM_APP_VERSION: "3.10.0-beta.11" } });
     return out;
   };
+  await w.ready("couples", async () => {
+    await w.withTree("Novákovi");
+    await w.ok(["lang", "cs"]);
+    const pairs: [string, string | undefined, string, string | undefined][] = [
+      ["Anna /Dvořáková/", "F", "Marie /Nováková/", "F"],
+      ["Petr /Novák/", "M", "Pavel /Svoboda/", "M"],
+      ["Eva /Malá/", "F", "Alex /Malý/", undefined],
+      ["Robin /Veselý/", undefined, "Zdena /Veselá/", "F"],
+      ["Kim /Černý/", undefined, "Saša /Černá/", undefined],
+      ["Jan /Horák/", "M", "Jana /Horáková/", "F"],
+    ];
+    for (const [i, [a, sa, b, sb]] of pairs.entries()) {
+      for (const [name, sex, born] of [[a, sa, 1850 + i], [b, sb, 1852 + i], [`Dítě${i + 1} /Novák/`, undefined, 1880 + i]] as const)
+        await w.ok(["person", "add", name, ...(sex ? ["--sex", sex] : []), "--born", String(born)]);
+      const [x, y, c] = [3 * i + 1, 3 * i + 2, 3 * i + 3].map((n) => `P${String(n).padStart(4, "0")}`);
+      await w.ok(["family", "add", "--partner", x!, "--partner", y!, "--child", c!]);
+    }
+  });
   return { w, given };
 }
 
@@ -549,21 +556,23 @@ for (const [name, min] of [["strom", "3.9.0"], ["strom-beta", "3.10.0-beta.11"]]
 /** A couple of unknown sex with a son: Cyril (P0001, the HUSB) set a woman, so the couple keeps him… her as HUSB (husb P0001). */
 async function keptCouple(): Promise<{ w: World; strom: () => Promise<string>; husb: (f?: string) => Promise<string | undefined> }> {
   const w = new World();
-  await w.withTree("Velcí");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Cyril /Velký/", "--born", "1890"]);
-  await w.ok(["person", "add", "Dana /Velká/", "--born", "1892"]);
-  await w.ok(["person", "add", "Ivo /Velký/", "--born", "1920", "--sex", "M"]);
-  await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002", "--child", "P0003"]);
-  await w.ok(["person", "edit", "P0001", "--sex", "F", "--reason", "the record says so"]);
-  const husb = async (f = "F0001") => (await w.ok(["family", "show", f, "--json"])).json.family.husb as string | undefined;
-  assert.equal(await husb(), "P0001");
   let n = 0;
+  const husb = async (f = "F0001") => (await w.ok(["family", "show", f, "--json"])).json.family.husb as string | undefined;
   const strom = async () => {
     const out = path.join(w.dir, `velci-${++n}.ged`);
     await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", out], { env: { STROM_APP_VERSION: "3.10.0-beta.11" } });
     return out;
   };
+  await w.ready("keptCouple", async () => {
+    await w.withTree("Velcí");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Cyril /Velký/", "--born", "1890"]);
+    await w.ok(["person", "add", "Dana /Velká/", "--born", "1892"]);
+    await w.ok(["person", "add", "Ivo /Velký/", "--born", "1920", "--sex", "M"]);
+    await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002", "--child", "P0003"]);
+    await w.ok(["person", "edit", "P0001", "--sex", "F", "--reason", "the record says so"]);
+    assert.equal(await husb(), "P0001");
+  });
   return { w, strom, husb };
 }
 

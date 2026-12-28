@@ -42,24 +42,26 @@ type Item = { id: string; text: string; state: string; pos?: number; branch?: st
  */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]);
-  await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M"]); // P2
-  await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P3
-  await w.ok(["person", "add", "Anna /Lhotáková/", "--sex", "F"]); // P4
-  await w.ok(["name", "add", "P4", "Anna /Großlhotová/", "--kind", "married"]);
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]); // P5
-  await w.ok(["person", "add", "Karel /Lhotský/", "--sex", "M"]); // P6
-  await w.ok(["person", "add", "Žofie /Lhotská/".normalize("NFD"), "--sex", "F"]); // P7
-  await w.ok(["person", "add", "Жофия /Лгота/", "--sex", "F"]); // P8
-  await w.ok(["person", "add", "Łucja /Lhotecka/", "--sex", "F"]); // P9
-  await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]);
-  await w.ok(["family", "add", "--partner", "P5", "--partner", "P9", "--child", "P2", "--child", "P4"]);
-  await w.ok(["family", "add", "--partner", "P4", "--partner", "P6", "--child", "P7", "--child", "P8"]);
-  await w.ok(["research", "new", "Předci Marie", "--person", "P3"]);
-  await w.ok(["repo", "add", "Oblastní archiv v Lhotě"]); // R0001
-  await w.ok(["recordset", "add", "Lhota N 1784–1820", "--repo", "R0001", "--call-number", "Sig. 159-17", "--places", "Horní Lhota,Lhotka", "--kinds", "baptism"]); // B0001
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M"]);
+    await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M"]); // P2
+    await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P3
+    await w.ok(["person", "add", "Anna /Lhotáková/", "--sex", "F"]); // P4
+    await w.ok(["name", "add", "P4", "Anna /Großlhotová/", "--kind", "married"]);
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]); // P5
+    await w.ok(["person", "add", "Karel /Lhotský/", "--sex", "M"]); // P6
+    await w.ok(["person", "add", "Žofie /Lhotská/".normalize("NFD"), "--sex", "F"]); // P7
+    await w.ok(["person", "add", "Жофия /Лгота/", "--sex", "F"]); // P8
+    await w.ok(["person", "add", "Łucja /Lhotecka/", "--sex", "F"]); // P9
+    await w.ok(["family", "add", "--partner", "P2", "--partner", "P3", "--child", "P1"]);
+    await w.ok(["family", "add", "--partner", "P5", "--partner", "P9", "--child", "P2", "--child", "P4"]);
+    await w.ok(["family", "add", "--partner", "P4", "--partner", "P6", "--child", "P7", "--child", "P8"]);
+    await w.ok(["research", "new", "Předci Marie", "--person", "P3"]);
+    await w.ok(["repo", "add", "Oblastní archiv v Lhotě"]); // R0001
+    await w.ok(["recordset", "add", "Lhota N 1784–1820", "--repo", "R0001", "--call-number", "Sig. 159-17", "--places", "Horní Lhota,Lhotka", "--kinds", "baptism"]); // B0001
+  });
   return w;
 }
 

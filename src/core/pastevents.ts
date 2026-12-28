@@ -56,6 +56,8 @@ import {
   type PlaceWeight,
 } from "./placehistory.ts";
 import { adoptPlaces } from "./placeadopt.ts";
+import { idOrder } from "./idorder.ts";
+import { isSmall } from "./smalltree.ts";
 
 /** The task of a tree that maps its places to regions (core/queue: level enrich, one a tree). */
 export const HISTORY_PLACES_ORIGIN = "history:places";
@@ -2141,12 +2143,10 @@ export function placeRecordOf(records: Place[]): (key: string) => string | undef
  * okres Horní" → "Lhota").
  */
 export function placeNamed(records: Place[]): (key: string) => Place | undefined {
-  const live = records.filter((p) => !p.retracted);
-  return (key) => {
-    const f = foldText(key);
-    const first = foldText(key.split(",")[0]!.trim());
-    return live.find((p) => p.names.some((n) => foldText(n.name) === f)) ?? live.find((p) => p.names.some((n) => foldText(n.name) === first));
-  };
+  // the first record of each name (asked for the place of every fact, over and over)
+  const named = new Map<string, Place>();
+  for (const p of records) if (!p.retracted) for (const n of p.names) if (!named.has(foldText(n.name))) named.set(foldText(n.name), p);
+  return (key) => named.get(foldText(key)) ?? named.get(foldText(key.split(",")[0]!.trim()));
 }
 
 /** A session mapping the places of the facts at work now: so many mapped of so many (the app's header). */
@@ -2935,7 +2935,7 @@ export function historyTurn(tree: Tree, shared: string | undefined, settings: Se
   const sessions = tree
     .list<Session>("session")
     .filter((s) => s.task && tasks.has(s.task))
-    .sort((a, b) => a.started.localeCompare(b.started) || a.id.localeCompare(b.id));
+    .sort((a, b) => a.started.localeCompare(b.started) || idOrder(a.id, b.id));
   const ofRegion = (t: Task) => forHistory(t) && t.origin !== HISTORY_PLACES_ORIGIN;
   const lastAt = sessions.findLastIndex((s) => ofRegion(tasks.get(s.task!)!));
   const last = lastAt >= 0 ? sessions[lastAt] : undefined;
@@ -3196,7 +3196,7 @@ export function historyHeld(tree: Tree, shared: string | undefined, settings: Se
  */
 export function raiseHistoryTasks(tree: Tree, shared: string | undefined, settings: Settings = new Settings(tree.env, {})): string[] {
   // no kind of events looked for (history.kinds none): no task of history arises
-  if (tree.dryRun || !shared || !historyOn(tree, settings) || actsAsArchive(tree) || !treeKinds(tree, settings).length) return [];
+  if (tree.dryRun || !shared || isSmall(tree) || !historyOn(tree, settings) || actsAsArchive(tree) || !treeKinds(tree, settings).length) return [];
   return tree.withTreeLock(() => {
     const lang = tree.lang;
     const tasks = tree.list<Task>("task").filter(forHistory);

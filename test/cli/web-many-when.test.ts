@@ -22,10 +22,13 @@ const fetchEvent = (cwd: string, url: string, use: string) =>
 
 async function world(perHost: number, o: { ending?: boolean } = {}) {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["config", "set", "web.perHost", String(perHost)]);
-  await w.ok(["research", "new", "Předci Lhotákovi", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "ABT 1905"]);
-  const s = (await w.ok(["session", "start", "--json"], { env: { CLAUDECODE: "1", STROM_WORKER: "claude-1" } })).json;
+  const { s } = await w.ready(`world ${JSON.stringify([perHost, o])}`, async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["config", "set", "web.perHost", String(perHost)]);
+    await w.ok(["research", "new", "Předci Lhotákovi", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "ABT 1905"]);
+    const s = (await w.ok(["session", "start", "--json"], { env: { CLAUDECODE: "1", STROM_WORKER: "claude-1" } })).json;
+    return { s };
+  });
   const env = { ...w.env, CLAUDECODE: "1", STROM_SESSION: s.session?.id ?? s.id, STROM_MODEL: "opus", STROM_NONINTERACTIVE: "1", STROM_WORKER: "run-1-a",
     // the session ending (too little time left to build a connector): its task the way on, the session to be ended
     ...(o.ending ? { STROM_DEADLINE: new Date(T0 + 5 * 60_000).toISOString() } : {}) };

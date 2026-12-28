@@ -22,23 +22,26 @@ const APP = "3.34.0";
  */
 async function lhotakovi(): Promise<{ w: World; ged: string }> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["config", "set", "strom.version", APP]);
-  await w.ok(["source", "add", "Soupis obyvatel Lhoty 1871", "--kind", "census"]); // S1
-  await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]); // P1
-  await w.ok(["event", "add", "P1", "RESI"]); // a fact of nothing: a lead
-  await w.ok(["event", "add", "P1", "BIRT"]);
-  await w.ok(["person", "add", "Ludmila /Lhotáková/", "--sex", "F"]); // P2
-  await w.ok(["event", "add", "P2", "RESI", "--date", "1871", "--place", "Lhota", "--cite", "S1"]);
-  await w.ok(["event", "add", "P2", "BIRT", "--date", "1850", "--place", "Lhota"]);
-  await w.ok(["person", "add", "Ondřej /Lhoták/", "--sex", "M"]); // P3
-  await w.ok(["event", "add", "P3", "GRAD", "--date", "1890", "--place", "Lhota", "--cite", "S1"]);
-  await w.ok(["event", "add", "P3", "EDUC", "--date", "1880", "--place", "Lhota"]); // an education of the app's own kind beside it
-  await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
-  await w.ok(["event", "add", "F1", "RESI", "--value", "Lhota čp. 12", "--date", "1875", "--cite", "S1"]);
-  const ged = path.join(w.dir, "strom.ged");
-  await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
+  const { ged } = await w.ready("lhotakovi", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["config", "set", "strom.version", APP]);
+    await w.ok(["source", "add", "Soupis obyvatel Lhoty 1871", "--kind", "census"]); // S1
+    await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M"]); // P1
+    await w.ok(["event", "add", "P1", "RESI"]); // a fact of nothing: a lead
+    await w.ok(["event", "add", "P1", "BIRT"]);
+    await w.ok(["person", "add", "Ludmila /Lhotáková/", "--sex", "F"]); // P2
+    await w.ok(["event", "add", "P2", "RESI", "--date", "1871", "--place", "Lhota", "--cite", "S1"]);
+    await w.ok(["event", "add", "P2", "BIRT", "--date", "1850", "--place", "Lhota"]);
+    await w.ok(["person", "add", "Ondřej /Lhoták/", "--sex", "M"]); // P3
+    await w.ok(["event", "add", "P3", "GRAD", "--date", "1890", "--place", "Lhota", "--cite", "S1"]);
+    await w.ok(["event", "add", "P3", "EDUC", "--date", "1880", "--place", "Lhota"]); // an education of the app's own kind beside it
+    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2"]); // F1
+    await w.ok(["event", "add", "F1", "RESI", "--value", "Lhota čp. 12", "--date", "1875", "--cite", "S1"]);
+    const ged = path.join(w.dir, "strom.ged");
+    await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", ged]);
+    return { ged };
+  });
   return { w, ged };
 }
 

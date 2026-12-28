@@ -76,6 +76,10 @@ Beim Export wird neben dem Schutz der **Inhalt** gewählt: was in die Datei gesp
   ([S11.2](S11-protecting-living-people.md#S11.2)). Der Block **Schutz lebender Personen** beginnt mit der
   Standardstufe aus den Einstellungen, die Datensicherung (JSON) mit Alle Angaben
   ([S11.3](S11-protecting-living-people.md#S11.3), [S11.5](S11-protecting-living-people.md#S11.5)).
+- **App neuer als 3.41.0:** die Datei trägt auch die Quellenbilder, die nur in der Forschung sind, wenn die Forschung
+  läuft; ebenso das Buch ([A7.4](#A7.4)), die Familienseiten ([A7.5](#A7.5)), die gespeicherte Seite einer Person
+  ([A7.6](#A7.6)) und das gespeicherte HTML ([A7.7](#A7.7)). Wie viele fehlen, sagt das Fenster
+  ([A3.8](A3-evidence-in-the-app.md#A3.8)).
 - **Ab App 3.36.0:** **Personenliste** in **Was exportieren** geht auch in **An Verwandte senden**, **App mit den
   Daten (HTML)**, **Poster**, **Familienbuch**, **Verknüpfte Seiten** und **Personentabelle (CSV)**, wie **Nur aktuelle
   Ansicht**: die Ausgabe hat die Personen der Liste und schützt die Lebenden gleich
@@ -311,6 +315,8 @@ Registern der Personen, Familien, Nachnamen und Orte.
   Einstellung der Personenkarte ([S7.11](S7-reliability-and-verification.md#S7.11)).
 - **Ab App 3.37.0:** die Seite **Vorfahren einer Person** hat über der Tabelle den Ahnenfächer ([A7.4.3](#A7.4.3)).
 
+- **App neuer als 3.41.0:** die Wahl **Auch private Bilder** wird beim Stammbaum gemerkt.
+
 <!-- zdroj 3.36.0: app:3b9f2791 src/family-pages.ts (výzkumné dějiny ke každé stránce osoby, skupina history, ne vázané na research) · app:59891c98 src/ui/family-pages-ui.ts · strings.ts familyPages.groupsRow, familyPages.groups.history · dirigent:spec/166 N1, O7 -->
 <!-- zdroj: app:src/family-pages.ts · strings.ts familyPages.menuItem, familyPages.treePages, familyPages.treePagesAction, familyPages.indexTitle · spec 026 · CHANGELOG.cs.md 3.20.0, 3.21.0 · 3.33.0 vyprávění: app:28099151 src/family-pages.ts houseStoriesLiving, src/family-pages-html.ts setStoryHouses, coupleChapterHtml bez draftTag, src/house-page.ts storyLiving, src/ui/book-ui.ts syncPages book-house-stories, src/book-memory.ts PagesChoices.houseStoriesLiving · chráněná osoba bez stránky: src/family-pages.ts isProtectedPerson · 3.33.0 ochrana: app:355a550d src/ui/book-ui.ts, src/ui/family-pages-ui.ts windowPagesPrivacyPreset, setWindowPagesMode, strings.ts familyPages.privacyWarn, privacy.compactPrefix · 0ad8f5e9 windowPrintFooterCss · přepínač: app:51223455 -->
 
@@ -320,8 +326,10 @@ Registern der Personen, Familien, Nachnamen und Orte.
 Die Zeitleiste der Stammlinie (**Zeitleiste der Stammlinie →** auf der Seite der Stammlinie) zeigt die Geschichte in
 den Orten der Linie mit dem Symbol ihrer Art.
 
-- **Geschichte eines Landes oder einer Region** sind senkrechte Streifen über das Diagramm mit dem Symbol der Art
-  oben.
+- **Geschichte eines Landes oder einer Region** sind senkrechte Streifen über das Diagramm. Ihre Symbole haben oben
+  eine eigene Zeile **Geschichte**.
+- **Nahe beieinander liegende Symbole** verbinden sich zu einer runden Marke mit der Anzahl; beim Zeigen mit der Maus
+  listet sie die Ereignisse auf.
 - **Ortsgeschichte** (**Ortsgeschichte**, **Aus Forschungsquellen**) eines Ortes, der im Diagramm eine eigene Zeile
   hat, ist ein Symbol in der Zeile des Ortes in der Farbe der Herkunft. Ein Ort ohne Zeile hat einen senkrechten
   Streifen wie die Geschichte eines Landes.
@@ -481,7 +489,11 @@ Installation öffnet. **Als App exportieren** in **Alle Stammbäume exportieren*
   schnelle Speichern; immer aus den Einstellungen). An: die Datei trägt die Marken und zeigt sie nach sich selbst,
   nicht nach den Einstellungen dessen, der sie öffnet. Aus: Status, Herkunft, Bestätigungen, Prüfungen und Importe der
   Angaben kommen nicht in die Datei; Werte und Zitate bleiben ([S7.11](S7-reliability-and-verification.md#S7.11)).
+- **App neuer als 3.41.0:** die Option **Im Ansichtsmodus öffnen** ist bei jedem Öffnen des Dialogs an. Aus: die Datei
+  öffnet sich direkt zum Bearbeiten, ohne die Leiste **Datei vorerst nur zum Lesen**
+  ([A9.9.3](A9-using-the-app.md#A9.9.3)).
 
+<!-- zdroj: app:78bdac63 src/ui/encryption-ui.ts setupExportViewMode, strings.ts exportSwitch, exportHint -->
 <!-- zdroj 3.37.0: app:3ccfe6ca src/ui/encryption-ui.ts exportReliabilityOn, setupExportReliability, index.html export-content-reliability-row, src/privacy.ts applyReliability, obálka reliability {researchTree}, DataManager.fileReliability · dirigent:spec/167 §4 -->
 
 <!-- zdroj 3.36.0: app:c8d05006 obálka HTML names { surnameDisplay, titlesShown }, TreeMetadata.authorNames, src/person-name.ts setTreeNameDisplaySource · strings.ts settings.surnameDisplay, titles.settingLabel · dirigent:spec/166 C23 -->
@@ -654,13 +666,17 @@ Die ZIP-Datei `Stammbaum – <Name> – <Jahr>.zip` enthält den Ordner `Stammba
 | `Stammbaum (App).html` | die Strom-App mit dem Ausschnitt in einer Datei ([A7.7](#A7.7)); öffnet sich offline bei der beschenkten Person im Ansichtsmodus mit Begrüßung und Nachricht. **Bearbeiten** schaltet das Bearbeiten ein; Änderungen bleiben nur in diesem Browser ([A9.9.3](A9-using-the-app.md#A9.9.3)) |
 | `Familienseiten/` | die Seiten des Ausschnitts ([A7.5](#A7.5)) |
 | `Familienbuch.html` | das Buch des Ausschnitts zum Drucken ([A7.4](#A7.4)); PDF über den Druck im Browser |
-| `Ahnenfächer.svg`, `.png` | die direkten Vorfahren der beschenkten Person in einem Bild, 3 bis 10 Generationen; bei einem Paar ein Fächer für jeden. Jeder Vorfahre hat einen Namen, in den äußeren Ringen in kleiner Schrift zum Lesen beim Vergrößern ([A6.4.3](A6-views.md#A6.4.3)) |
+| `Ahnenfächer.svg`, `.png` | die direkten Vorfahren der beschenkten Person in einem Bild, 3 bis 10 Generationen (App neuer als 3.41.0: alle bekannten Generationen, mindestens 3); bei einem Paar ein Fächer für jeden. Jeder Vorfahre hat einen Namen, in den äußeren Ringen in kleiner Schrift zum Lesen beim Vergrößern ([A6.4.3](A6-views.md#A6.4.3)) |
 | `Für andere Programme/Stammbaum.ged` | der Ausschnitt im GEDCOM-Format |
 
 - Jeder Teil außer dem Begleitbrief lässt sich abschalten; standardmäßig sind alle an, mit Fotos. Der Assistent
   zeigt eine Schätzung der komprimierten Größe, auch ohne Fotos und ohne App.
 - Das Buch hat die Bucheinstellungen ([A7.4](#A7.4), **Bucheinstellungen…**), der Fächer sein Aussehen (**Aussehen des
   Fächers…**).
+- **App neuer als 3.41.0:** der Schalter **Quellenbilder aus der Forschung beilegen (N)** ist bei einem Paket mit Fotos
+  von vornherein eingeschaltet. Bilder, die die App nicht hat, werden beim Erstellen des Pakets geladen; läuft die
+  Forschung nicht, sagt der Schritt, wie viele im Paket fehlen werden, und wie viele sich nicht laden ließen, sagt der
+  Schluss ([A3.8](A3-evidence-in-the-app.md#A3.8)).
 - Die Dateinamen sind in der Sprache des Begleitbriefs; der Name der ZIP-Datei lässt sich in Schritt 6 ändern.
 - **Grenzen:** auf dem Mac entpackt der Finder die ZIP-Datei richtig; das Werkzeug `unzip` im Terminal kann Namen
   mit diakritischen Zeichen nicht.
@@ -706,7 +722,7 @@ Die ZIP-Datei `Stammbaum – <Name> – <Jahr>.zip` enthält den Ordner `Stammba
   - Listen ohne Hinweis und nicht gewählte gehen nicht ins Geschenk; die gewählten gehen als feste Listen, ohne
     Auftrag und Vorschläge des Agenten ([A11.12.2](A11-lists-of-people.md#A11.12.2)).
   - Die Wahl wird nicht gemerkt: jedes Mal sind die Listen für Beschenkte gewählt. Ohne Liste mit Hinweis verweist
-    der Abschnitt auf **Personenlisten ›**.
+    der Abschnitt auf **Listen ›**.
   - Schritt 6 fasst zusammen: „N Personen in k Listen: …“ und „Weggelassen: N Personen – geschützte Lebende (…).“
     (eine Person in mehreren Listen einmal), mit **In der Liste korrigieren ›**.
   - Eine geschützte lebende Person ist in keiner Liste des Geschenks. Eine Notiz der Liste oder zur Person, die eine
@@ -735,13 +751,38 @@ Die ZIP-Datei `Stammbaum – <Name> – <Jahr>.zip` enthält den Ordner `Stammba
   - Ausschnitt und Schutz Lebender gelten unabhängig von den Karten: eine geschützte lebende Person zeigt nur, was ihr
     der Schutz aus Schritt 3 lässt ([A7.9.2](#A7.9.2)).
 
+- **App neuer als 3.41.0:** die Wahl **Auch private Bilder** und die Bilder der Quellen aus der Forschung werden für
+  die beschenkte Person gemerkt. Eine neue beschenkte Person beginnt mit der letzten Wahl im selben Stammbaum, beim
+  ersten Geschenk des Stammbaums ist sie ausgeschaltet.
+- **App neuer als 3.41.0:** der Schalter **Mit Ergänzungen von Verwandten rechnen** (nur wenn das Paket die App
+  enthält):
+  - ein (Standard): im Browser bleibt eine Kopie des Stammbaums vom Moment des Geschenks. Mit ihr wird verglichen, was
+    Verwandte ergänzt haben ([A8.5.2](A8-merging-trees.md#A8.5.2));
+  - aus: es wird keine Kopie gespeichert, und eine Antwort lässt sich nur ohne Vergleich zusammenführen. Kopien
+    früherer Geschenke bleiben; löschen lassen sie sich im Fenster **Sicherungsverlauf**
+    ([S6.5](S6-tree-from-another-program.md#S6.5));
+  - die Wahl wird für die beschenkte Person gemerkt; eine neue beschenkte Person beginnt mit der letzten Wahl im selben
+    Stammbaum. Das Geschenk in Serie hat eine Wahl für alle.
+- **App neuer als 3.41.0:** der Abschnitt **Hinweise** bietet zusammen mit den Personenlisten auch Listen von Häusern
+  und Materialien mit eingeschaltetem Hinweis an ([A11.13](A11-lists-of-people.md#A11.13)); die Listen
+  **Für Beschenkte** sind vorausgewählt.
+  - bei der Liste steht, wie viel davon das Geschenk trägt („2 von 4 Häusern im Stammbaum“);
+  - ins Geschenk geht sie als feste Liste und nur mit den Häusern und Dateien, die wirklich im Geschenk sind. Keine
+    Datei kommt wegen einer Liste hinzu; ohne Fotos im Paket hat eine Liste von Materialien nichts zu tragen;
+  - eine Liste, von der nichts im Geschenk ist, wird weggelassen, und war sie gewählt, sagt es Schritt 6 („Liste …
+    weggelassen – keines ihrer Häuser ist im Geschenk.“);
+  - eine Notiz zur Liste, zu einem Haus oder einer Datei, die eine geschützte lebende Person nennt, wird weggelassen,
+    und Schritt 6 sagt es.
+
+<!-- zdroj seznamy domů a materiálů: app:f4c77953, 49f1d534 src/gift-alerts.ts planGiftItemLists (z chráněných dat Dárku), orderedGiftPlans, giftAlertSummary (empty, itemNotesHidden), src/ui/gift-tree-ui.ts (bez fotek media {}) · strings.ts giftTree.alert.countItems, emptyList, itemNotesHidden · dirigent:spec/203 K2.1–K2.3, K4.1 -->
+<!-- zdroj: app:79039ce6 src/ui/gift-tree-ui.ts (gift-replies, keepBaseline), src/gift-memory.ts (replies, LAST_REPLIES_KEY) · strings.ts giftTree.pkg.replies, repliesHint -->
 <!-- zdroj rozestupy a předvolba: app:b7fdb71e src/ui/gift-tree-ui.ts giftCardSpacingRow, gift-prev (Zpět zavře vlastní obrazovku), src/gift-memory.ts loadGiftLastCustom (@lastCards), src/gift-tree.ts view.treeSpacing · strings.ts spacing.*, giftTree.pkg.customSpacingScope -->
 <!-- zdroj 3.40.0: app:dfa25986 src/ui/gift-tree-ui.ts (Výš/Níž v kroku 4, nově zaškrtnutý na konec, telefon pod detailem), src/gift-alerts.ts (pořadí výběru do balíčku a souhrnu), src/person-list-alerts.ts (prohlížení drží pořadí dat) · strings.ts giftTree.alert.moveUp, moveDown, orderNote · app:4832e491 src/gift-tree.ts GIFT_CARDS (compact, normal, detailed, register, tree, custom), src/ui/gift-tree-ui.ts giftCardsSub, giftCardsScreen, src/gift-memory.ts @cardLook (staré a vadné → Podrobná), giftCardView · test gift-package.test.ts (chráněný žijící s Vlastní… = Podrobná) · strings.ts giftTree.pkg.cardsH, cardsNote, asTree, custom, customEdit, customH, customNote, customDone, cardDensity.* · CHANGELOG.cs.md 3.40.0 „Darování rodokmenu“ · dirigent:prace/_drobnosti/app.md ř. 551 -->
 <!-- zdroj 3.39.0: app:3b635a9e src/gift-alerts.ts (výběr: gift předvybrané, nepamatuje se; packageLists jen vybrané jako pevné, automatický ve stavu při vytvoření; bez chráněných; poznámka jmenující chráněnou jménem nebo P-číslem vynechána; souhrn osoba jednou), src/ui/gift-tree-ui.ts (oddíl Upozornění v kroku 4, souhrn v kroku 6, Opravit v seznamu) · src/person-lists-data.ts withoutAgentWork · strings.ts giftTree.alert.head, kindGift, kindWork, count, omitted, autoSaved, note, none, noneLink, review, leftOut, noteHidden, personNotesHidden, fix · ZADANI_DEV_seznam-upozornit.md §13, §16 · dirigent:spec/189 K1.6, K1.7 -->
 <!-- zdroj 3.37.0: app:001ec1a6 src/ui/gift-tree-ui.ts (krok 4 reliability), src/gift-memory.ts reliability, src/gift-package.ts · app:c87c1c87, b13eda85 src/gift-tree.ts giftSourcesTakenIds · strings.ts giftTree.pkg.reliability, reliabilityHint · dirigent:spec/167 §4 -->
 
 <!-- zdroj: app:src/gift-package.ts giftFileNames (složka, Začít zde, aplikace, stránky, kniha, vějíř na osobu u páru, Pro jiné programy/Rodokmen.ged), buildGiftPackage, estimateGiftSize · src/gift-tree.ts defaultGiftParts · src/filenames.ts unicodeFileName · strings.ts giftTree.files, giftTree.pkg.part, partsH, photosH, bookSettings, fanLook, zipH, zipNote, review.fileName · test/vysledek-1126-app-093.md (ZIP rozbalený ditto, macOS unzip) · dirigent:spec/093 K5.2, K5.3 · režim prohlížení: app:539a937f src/export.ts buildFocusAppBlob viewMode: true, src/ui/gift-tree-ui.ts review.appBrowse, dirigent:spec/153 K2.1 · 3.35.0: app:d51df223 src/ui/gift-tree-ui.ts gift-house-stories (treeHasHouses, pages nebo book; book.dlg.houseStoriesLiving, houseStoriesLivingHint), pagesSettings → showBookDialog(pages), src/gift-package.ts (settings.photos: bez webových obrázků domů a obcí a bez houseShots; bookHouseDefaults finishedHouses), src/gift-memory.ts houseStoriesLiving · strings.ts gift.pagesSettings · CHANGELOG.cs.md 3.35.0 · dirigent:spec/145 T8 -->
-<!-- zdroj 3.36.0: app:5d6819d1 (čekání na fotky, waiting, Zrušit, bez fotek nečeká) · app:c3ba656e src/family-pages.ts (fotky svazků v odhadu, ne s chráněným žijícím partnerem) · app:3b9f2791, 9d1067f8, 5e23f5d3 · strings.ts photos.waiting · dirigent:spec/166 B-N11, D-a, N1, O3, B-N5, C33 -->
+<!-- zdroj 3.36.0: app:5d6819d1 (čekání na fotky, waiting, Zrušit, bez fotek nečeká) · app:c3ba656e src/family-pages.ts (fotky svazků v odhadu, ne s chráněným žijícím partnerem) · app:3b9f2791, 9d1067f8, 5e23f5d3 · strings.ts photos.waiting · dirigent:spec/166 B-N11, D-a, N1, O3, B-N5, C33 · app:270291a6 -->
 
 <a id="A7.9.4"></a>
 ### A7.9.4 Begleitbrief (Hier beginnen)
@@ -780,7 +821,12 @@ Die ZIP-Datei `Stammbaum – <Name> – <Jahr>.zip` enthält den Ordner `Stammba
     Tippen oder Klick, Karte, Zeitleiste, Fächer (und Häuser, wenn der Ausschnitt Häuser mit Nummer hat), die
     empfohlenen Listen unter ⭐ in der Leiste und dass sich dort nichts aus Versehen ändert; der Einstieg
     ([A9.9.4](A9-using-the-app.md#A9.9.4)) öffnet sich wieder im Menü **Aktionen**, am Telefon im Blatt **Mehr**.
+- **App neuer als 3.41.0:** der Abschnitt hat auch die gewählten Listen von Häusern (höchstens 5 Häuser mit Notiz) und
+  Materialien (nur die Anzahl). Mit der App im Paket hat jede Liste den Link **Diashow in der App ›**, der die App
+  direkt in der Diashow der Liste öffnet ([A6.9](A6-views.md#A6.9)); eine Liste von Materialien nur, wenn sie
+  mindestens ein Bild enthält.
 
+<!-- zdroj seznamy domů a materiálů: app:a870f20d src/gift-cover.ts coverLists (plays: aspoň jeden obrázek), recommendSectionHtml, #play= · strings.ts giftTree.cover.recommendPlayGo · dirigent:spec/203 K3.3 -->
 <!-- zdroj 3.40.0: app:dfa25986 src/gift-cover.ts (odkaz #tour=<seznam> jen s aplikací, pořadí dárce) · test gift-alerts-189.test.ts · app:06caefdd, 679f9aac src/gift-cover.ts inAppHtml (inApp1–inApp4, domy jen s domem s číslem, ⭐ jen se seznamem) · strings.ts giftTree.cover.recommendListGo, inAppH, inApp1, inApp2, inApp3, inApp4, browseStart.menuIntro -->
 <!-- zdroj 3.39.0: app:3b635a9e src/gift-cover.ts recommendSectionHtml (COVER_LIST_PEOPLE 5, cardYears, alertRelations, alertPages, recommendMore jen s aplikací, recommendGo), src/gift-package.ts alertPages · strings.ts giftTree.cover.recommendH, recommendMore, recommendGo · ZADANI_DEV_seznam-upozornit.md §15 · dirigent:spec/189 K1.7 -->
 <!-- zdroj 3.37.0: app:001ec1a6 src/gift-cover.ts (oddíl #znacky, outputLegendHtml) · strings.ts giftCover.marksLead · dirigent:spec/167 §4 -->
@@ -1003,6 +1049,7 @@ Fotos sind das Schwerste in der Datei. Der Dialog nennt die Dateigröße, noch b
 - **Die Änderungsdatei** trägt nur neue und geänderte Fotos („Nur neue und geänderte Fotos: 3 Fotos, verkleinert.“),
   mit **Ohne Fotos** keine („Neue und geänderte Fotos kommen nicht in die Datei.“). Die verkleinerte Kopie eines
   Fotos, das sich im Stammbaum nicht geändert hat, ist keine Änderung.
+- **Quellenbilder,** die nur in der Forschung sind, trägt die Datei nicht ([A3.8](A3-evidence-in-the-app.md#A3.8)).
 - **Bedienung:** **An Verwandte senden** › **Fotos**; beim Familienmitglied beim Zurücksenden ebenso.
 - **Gilt seit:** App 3.38.0
 

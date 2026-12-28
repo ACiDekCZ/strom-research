@@ -478,6 +478,57 @@ export function feedStdin(child: ChildProcess, input: string): void {
 export const OWN_GROUP = process.platform !== "win32";
 
 /**
+ * What ends an agent whose strom is gone (node -e, CommonJS), a process of its own beside the two: its input is a pipe
+ * the strom holds, and it closes however that strom ends — killed too, when nothing of it could still do it. "over" on
+ * it: the agent ended by itself. Else the agent and all it started is ended — Windows: taskkill of the tree, of each it
+ * left behind when it ended with its strom itself (a .cmd launcher does); elsewhere its own process group.
+ */
+const ENDER = `
+const cp = require("node:child_process");
+const pid = Number(process.argv[1]);
+let said = "";
+process.stdin.on("error", () => {});
+process.stdin.on("data", (d) => { said += d; });
+process.stdin.on("close", () => {
+  if (said.includes("over")) return;
+  if (process.platform === "win32") {
+    const tree = (p) => cp.spawnSync("taskkill", ["/pid", String(p), "/T", "/F"], { stdio: "ignore", windowsHide: true }).status === 0;
+    if (tree(pid)) return;
+    const left = cp.spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Get-CimInstance Win32_Process -Filter 'ParentProcessId=" + pid + "' | ForEach-Object { $_.ProcessId }"], { encoding: "utf8", windowsHide: true, timeout: 20000 });
+    for (const p of (left.stdout || "").split(/\\s+/).filter(Boolean)) tree(p);
+    return;
+  }
+  const kill = (sig) => { try { process.kill(-pid, sig); return true; } catch { return false; } };
+  if (!kill("SIGTERM")) return;
+  const until = Date.now() + 5000;
+  const t = setInterval(() => {
+    if (kill(0) && Date.now() < until) return;
+    clearInterval(t);
+    kill("SIGKILL");
+  }, 100);
+});
+`;
+
+/**
+ * A headless agent never outlives the strom that follows it: only that strom knows its time limit and hears that the
+ * person wants it stopped, and an agent left alone goes on being paid for (found 28 Dec 2026: a look at a result whose
+ * strom was ended or killed left its agent running). For an agent in a group of its own (OWN_GROUP; Windows: any).
+ */
+export function endsWithStrom(child: ChildProcess): void {
+  if (child.pid === undefined) return;
+  const ender = spawn(process.execPath, ["--input-type=commonjs", "-e", ENDER, String(child.pid)], {
+    // (never the research's folder: Windows would not let it be moved)
+    cwd: path.dirname(process.execPath), stdio: ["pipe", "ignore", "ignore"], detached: true, windowsHide: true,
+  });
+  ender.on("error", () => undefined);
+  ender.stdin!.on("error", () => undefined);
+  ender.unref();
+  (ender.stdin as unknown as { unref?: () => void }).unref?.();
+  // (at its end, not at the close of its output: its number may be another process's by then)
+  child.once("exit", () => ender.stdin!.end("over"));
+}
+
+/**
  * After a stop, how long strom waits for the stopped agent's output to close before it stops waiting: a process the agent
  * started outside its own group (a background helper of its own, in a session of its own) keeps the pipe open for as long
  * as it lives, and strom — the agent that ran `strom read` with it — would wait on it (found live: a reader stopped at

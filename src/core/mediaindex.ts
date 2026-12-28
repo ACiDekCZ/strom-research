@@ -19,6 +19,7 @@ import { RECORD_TYPES } from "./model.ts";
 import { readJson, readJsonIfExists, writeFileAtomic, type HeldError } from "./json.ts";
 import { settledRecord } from "./validate.ts";
 import type { Tree } from "./tree.ts";
+import { idOrder } from "./idorder.ts";
 
 export interface ImagesIndex {
   /** Images that stand (not withdrawn). */
@@ -220,7 +221,7 @@ function readRecords(dir: string, stored: StoredRecords | undefined): { records:
   const now = Date.now();
   let names: string[];
   try {
-    names = fs.readdirSync(dir).sort();
+    names = fs.readdirSync(dir).sort(idOrder);
   } catch {
     return { records, files };
   }

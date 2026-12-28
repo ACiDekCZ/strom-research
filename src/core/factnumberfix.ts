@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { RECORD_TYPES, type AnyRecord, type Family, type Person, type RecordType, type TreeConfig } from "./model.ts";
 import { now, type Tree } from "./tree.ts";
+import { idOrder } from "./idorder.ts";
 
 /** The strom that sets them right. */
 export const FACT_NUMBERS_SINCE = "1.46.0";
@@ -251,7 +252,7 @@ function shared(tree: Tree): { numbers: { id: string; facts: NumberedFact[] }[];
     // one with no adding in the history is of before it (an import, an older research); else the earlier one
     facts.sort((a, b) => (a.made?.at ?? "").localeCompare(b.made?.at ?? "") || Number(a.owner.startsWith("F")) - Number(b.owner.startsWith("F")) || a.owner.localeCompare(b.owner) || a.index - b.index);
   }
-  return { numbers: [...of].map(([id, facts]) => ({ id, facts })).sort((a, b) => a.id.localeCompare(b.id)), written };
+  return { numbers: [...of].map(([id, facts]) => ({ id, facts })).sort((a, b) => idOrder(a.id, b.id)), written };
 }
 
 const TYPES = Object.keys(RECORD_TYPES) as RecordType[];
@@ -358,7 +359,7 @@ export function applyFactNumbers(tree: Tree, items: FactNumberFix[], version: st
     [...[...changedFiles].map((rel) => ({ rel, content: JSON.stringify(files.get(rel), null, 2) + "\n" })), { rel: FACT_NUMBERS_FILE, content: JSON.stringify(file, null, 2) + "\n" }],
     {
       op: "factnumber.fix",
-      targets: [...write.map((r) => r.id).sort(), ...done.map((d) => d.to)],
+      targets: [...write.map((r) => r.id).sort(idOrder), ...done.map((d) => d.to)],
       summary: `numbers of two facts told apart: ${done.map((d) => `${d.owner} ${d.kind} ${d.id} → ${d.to}`).join(", ")} (fix fact-numbers)`,
       reason: "fix fact-numbers",
     },

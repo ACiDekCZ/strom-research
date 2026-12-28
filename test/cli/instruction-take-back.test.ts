@@ -33,12 +33,14 @@ test("what an answer allows: a yes and no word of a no, folded, any language of 
 /** Václav Lhoták (P1, born 1890) with two occupations of before (E2, E3); a task of the research's own (T1). */
 async function setUp(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1890"]); // P1, E1
-  await w.ok(["event", "add", "P1", "OCCU", "--value", "rolník", "--date", "1920"]); // E2
-  await w.ok(["event", "add", "P1", "OCCU", "--value", "kovář", "--date", "1925"]); // E3
-  await w.ok(["task", "add", "Křest Václava Lhotáka", "--level", "locate", "--where", "matriky Lhoty", "--why", "otec", "--done-when", "zápis nalezen", "--about", "P1"]); // T1
+  await w.ready("setUp", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1890"]); // P1, E1
+    await w.ok(["event", "add", "P1", "OCCU", "--value", "rolník", "--date", "1920"]); // E2
+    await w.ok(["event", "add", "P1", "OCCU", "--value", "kovář", "--date", "1925"]); // E3
+    await w.ok(["task", "add", "Křest Václava Lhotáka", "--level", "locate", "--where", "matriky Lhoty", "--why", "otec", "--done-when", "zápis nalezen", "--about", "P1"]); // T1
+  });
   return w;
 }
 

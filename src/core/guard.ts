@@ -3,7 +3,8 @@
 // Nothing in Strom is deleted: records and facts are retracted with a
 // reason. So a record file that disappeared, or an event, note, name,
 // partner or child that vanished from a record, is a loss — unless an
-// operation logged since the last commit names it with a reason.
+// operation logged since the last commit names it with a reason, or as the
+// very item another value was written over (Op.replaced).
 // Only files changed since HEAD are examined (one git status + one batched
 // read), so the cost does not grow with the size of the tree.
 
@@ -14,6 +15,7 @@ import { RECORD_TYPES } from "./model.ts";
 import type { Finding } from "./check.ts";
 import type { Tree, Op } from "./tree.ts";
 import type { Input } from "./model.ts";
+import { sha256 } from "./seal.ts";
 import { inCloudOnly, snapshot, verifyFast, type Snapshot } from "./integrity.ts";
 
 type Rec = Record<string, unknown> & { id?: string };
@@ -32,6 +34,10 @@ const KEPT_ARRAYS: Record<string, (item: unknown) => string> = {
   partners: (i) => String(i),
   children: (i) => String((i as { person?: string }).person),
 };
+
+/** One item of a kept list as an operation says it was replaced (Op.replaced): the record, the list, the key of the item. */
+export const keptItem = (id: string, field: string, item: unknown): string => itemOf(id, field, KEPT_ARRAYS[field]!(item));
+const itemOf = (id: string, field: string, key: string): string => `${id}/${field}=${sha256(key).slice(0, 16)}`;
 
 const RECORD_DIRS = new Set(Object.values(RECORD_TYPES).map((d) => `data/${d.dir}/`));
 
@@ -110,6 +116,7 @@ export function guard(tree: Tree, snap: Snapshot = snapshot(tree)): Finding[] {
 
   // Operations logged since HEAD (the new tail of each changed log).
   const justified = new Set<string>();
+  const replaced = new Set<string>();
   for (const c of changes) {
     if (!c.path.startsWith("data/ops/")) continue;
     const abs = path.join(tree.root, c.path);
@@ -130,6 +137,7 @@ export function guard(tree: Tree, snap: Snapshot = snapshot(tree)): Finding[] {
       try {
         const op = JSON.parse(line) as Op;
         if (op.reason) for (const t of op.targets) justified.add(t);
+        for (const x of op.replaced ?? []) replaced.add(x);
       } catch {
         // reported by verify
       }
@@ -173,7 +181,7 @@ export function guard(tree: Tree, snap: Snapshot = snapshot(tree)): Finding[] {
       if (field === "names" && Array.isArray(b)) for (const n of b as { name?: unknown; lang?: unknown }[]) if (typeof n.name === "string" && n.lang) remaining.add(n.name);
       for (const item of a) {
         const key = keyOf(item);
-        if (remaining.has(key) || justified.has(id) || justified.has(key)) continue;
+        if (remaining.has(key) || justified.has(id) || justified.has(key) || replaced.has(itemOf(id, field, key))) continue;
         out.push({
           level: "error",
           code: "item-removed",

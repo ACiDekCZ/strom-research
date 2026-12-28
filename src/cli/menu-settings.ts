@@ -34,10 +34,12 @@ import { chooseMode, modeState } from "./menu-mode.ts";
 import { agentsHere } from "../core/apps.ts";
 import { mb, tidyPlan, TIDY_SAID } from "../core/tidy.ts";
 import { calibrationOffer, viewSizesFor } from "../core/viewsizes.ts";
-import { archivePermissions, archiveState, browserOnlyHere } from "./menu-archives.ts";
+import { archivePermissions, archiveState, browserOnlyHere, signedHere } from "./menu-archives.ts";
 import { chooseTerminal, terminalState } from "./terminals.ts";
 import { phoneState } from "../core/phone.ts";
 import { devicesList, devicesOn } from "../core/devices.ts";
+import { decideKey, DECIDES, handoverDecides, type DecideSource } from "../core/handoverdecide.ts";
+import { SECOND_MODES, secondChoices, secondReader, secondState } from "../core/secondreader.ts";
 import { fixEnv, pendingCount, pendingFixes, quietCheck } from "../commands/fixchecks.ts";
 import { isArchive as archiveHere } from "../core/mode.ts";
 import { isAgent } from "../core/which.ts";
@@ -103,6 +105,8 @@ export async function settingsMenu(ctx: Context, run: Run, lang: string, root: s
               if (root) parts.push({ label: housesLabel(ctx, lang, root), act: () => housesStep(ctx, run, lang, root) });
               // the batches from the app sorted by the agent by themselves (spec 130): the person's switch, off by default
               if (root) parts.push({ label: t("ui.settings.intake", { state: t(ctx.settings.intakeAuto(Tree.open(root, ctx.env).config) ? "ui.settings.on" : "ui.settings.off") }), act: () => intakeStep(ctx, run, lang, root) });
+              // the second reader of the scans (spec 193): the person's switch, off by default
+              if (root) parts.push({ label: t("ui.settings.second", { state: secondState(lang, secondReader(ctx.settings, root), ctx.env) }), act: () => secondStep(ctx, run, lang, root) });
             }
             if (parts.length) {
               const i = await ctx.choose(t("ui.settings.wizard.what"), [shaped(t("ui.settings.wizard.all")), ...parts.map((p) => shaped(p.label, { as: "value" }))], 0, { back: t("ui.browse.back") });
@@ -114,7 +118,7 @@ export async function settingsMenu(ctx: Context, run: Run, lang: string, root: s
             return true;
           },
         },
-        ...(archive ? [] : [{ key: "2", ...shaped(t("ui.settings.alone", { minutes, gate: gate ? gateLabel(shared, gate) : t("ui.settings.gate.none") }), { as: "value" }), act: async () => alone(ctx, run, lang, root) }]),
+        ...(archive ? [] : [{ key: "2", ...shaped(t("ui.settings.alone", { minutes, gate: gate ? gateLabel(shared, gate) : t(ctx.settings.runGateOff() ? "ui.settings.gate.off" : "ui.settings.gate.none") }), { as: "value" }), act: async () => alone(ctx, run, lang, root) }]),
         {
           key: "3",
           ...shaped(t("ui.settings.hooks", { state: on.length ? on.join(", ") : t(anyHook ? "ui.settings.off" : "ui.hooks.nothing") }), { as: "value" }),
@@ -212,19 +216,47 @@ async function terminalStep(ctx: Context, run: Run, lang: string): Promise<void>
  * Who decides the hypotheses (hypotheses.decide): the person or the agent, the difference in a sentence; 0 back with
  * nothing changed. The research's own value where it has one (the Strom app sets it for the research), else this
  * computer's. The agent deciding them: what it means said, and the person's second yes (strom config set takes the
- * person at the terminal as the one who consents).
+ * person at the terminal as the one who consents). The results of tasks handed over (spec 201 U19), of this research
+ * on this computer, are asked one step further: the setup's list is full (nine at most) and its numbers never move.
  */
 async function hypothesesStep(ctx: Context, run: Run, lang: string, root: string | undefined): Promise<void> {
   const t = translator(lang);
   const tree = root ? Tree.open(root, ctx.env).config : undefined;
   const now = ctx.settings.hypothesesDecide(tree);
   const values = ["person", "agent"] as const;
-  const i = await ctx.choose(t("ui.setup.hypotheses"), [{ label: t("ui.hypotheses.decide.person") }, { label: t("ui.hypotheses.decide.agent") }], values.indexOf(now), { back: t("ui.browse.back") });
+  const parts = [{ label: t("ui.hypotheses.decide.person") }, { label: t("ui.hypotheses.decide.agent") }, ...(root ? [{ label: t("ui.settings.handover", { state: handoverState(ctx, lang, root) }) }] : [])];
+  const i = await ctx.choose(t("ui.setup.hypotheses"), parts, values.indexOf(now), { back: t("ui.browse.back") });
+  if (i === 2) return handoverStep(ctx, run, lang, root!);
   if (i === undefined || values[i] === now) return;
   // the agent deciding: what it means, and the person's second yes (no: nothing changed)
   if (values[i] === "agent" && !(await ctx.confirm(t("ui.consent.hypotheses.agent"), false))) return;
   const own = !!tree && readStored(tree, "hypotheses.decide", "") !== undefined;
   await run(["config", "set", "hypotheses.decide", values[i]!, ...(own ? ["--for-tree"] : [])], true);
+}
+
+/** Who decides the results of tasks handed over in this research, of both kinds. */
+function handoverState(ctx: Context, lang: string, root: string): string {
+  const t = translator(lang);
+  const { own, other } = handoverDecides(ctx.settings, root);
+  const who = (v: string) => t(v === "agent" ? "ui.handover.decide.agent" : "ui.handover.decide.human");
+  return t("ui.handover.decide.state", { own: who(own), other: who(other) });
+}
+
+/**
+ * Who decides the results of tasks handed over: which ones first, then the person or the agent; 0 back with nothing
+ * changed. What the agent deciding means is said and asked by strom config set itself (the person's own yes).
+ */
+async function handoverStep(ctx: Context, run: Run, lang: string, root: string): Promise<void> {
+  const t = translator(lang);
+  const now = handoverDecides(ctx.settings, root);
+  const who = (v: string) => t(v === "agent" ? "ui.handover.decide.agent" : "ui.handover.decide.human");
+  const sources: DecideSource[] = ["own", "other"];
+  const s = await ctx.choose(t("ui.setup.handover"), sources.map((x) => ({ label: t(x === "own" ? "ui.setup.handover.own" : "ui.setup.handover.other", { state: who(now[x]) }) })), 0, { back: t("ui.browse.back") });
+  if (s === undefined) return;
+  const source = sources[s]!;
+  const i = await ctx.choose(t("ui.setup.handover.who"), [{ label: t("ui.hypotheses.decide.person") }, { label: t("ui.hypotheses.decide.agent") }], DECIDES.indexOf(now[source]), { back: t("ui.browse.back") });
+  if (i === undefined || DECIDES[i] === now[source]) return;
+  await run(["config", "set", decideKey(source), DECIDES[i]!, "--for-tree"], true);
 }
 
 /** Census records in this research: on, off, or off with the census tasks held (spec 106). */
@@ -344,6 +376,34 @@ async function runConfirmStep(ctx: Context, run: Run, lang: string): Promise<voi
   if (values[i] === "ask") return void (await run(["config", "unset", "run.confirm"], true));
   ctx.io.stdout(t("ui.runconfirm.about") + "\n");
   await run(["config", "set", "run.confirm", "no"], true);
+}
+
+/**
+ * The second reader of the scans (strom agents second, spec 193): off, smart or always, then who reads and with which
+ * model (what is chosen now first offered; its effort the agent's own choice, strom agents second --effort for another).
+ * Changed where what holds here comes from: this research's own value, or the computer's.
+ */
+async function secondStep(ctx: Context, run: Run, lang: string, root: string): Promise<void> {
+  const t = translator(lang);
+  const now = secondReader(ctx.settings, root);
+  const back = { back: t("ui.browse.back") };
+  const m = await ctx.choose(t("ui.second.pick"), SECOND_MODES.map((mode) => ({ label: t(`ui.second.choice.${mode}`) })), SECOND_MODES.indexOf(now.mode), back);
+  if (m === undefined) return;
+  const mode = SECOND_MODES[m]!;
+  const where = now.from === "tree" ? ["--for-tree"] : [];
+  if (mode === "off") return now.mode === "off" ? undefined : void (await run(["agents", "second", "off", ...where], true));
+  const offered = secondChoices(Tree.open(root, ctx.env), ctx.settings, ctx.env);
+  // nobody to choose from: the command says what is missing
+  if (!offered.length) return void (await run(["agents", "second", mode, ...where], true));
+  const a = await ctx.choose(t("ui.second.who"), offered.map((x) => ({ label: x.name })), Math.max(0, offered.findIndex((x) => x.id === now.reader?.agent)), back);
+  if (a === undefined) return;
+  const agent = offered[a]!;
+  const kept = now.reader?.agent === agent.id ? now.reader.model : agent.default.model;
+  const models = [...new Set([kept, ...agent.models.map((x) => x.id), ""])];
+  const said = (id: string) => (id === "" ? t("ui.second.model.own") : (agent.models.find((x) => x.id === id)?.name ?? id));
+  const i = await ctx.choose(t("ui.second.model"), models.map((id) => ({ label: said(id) })), 0, back);
+  if (i === undefined) return;
+  await run(["agents", "second", mode, `--with=${agent.id}`, ...(models[i] === kept ? [] : [`--model=${models[i]}`]), ...where], true);
 }
 
 /**
@@ -494,18 +554,24 @@ export async function chooseGate(ctx: Context, run: Run, lang: string, root: str
   const claude = claudeHere(ctx, tree);
   const gates = listGates(shared).filter((g) => g.name !== "claude-usage" || claude || loadGateName(set ?? "") === g.name);
   out(t("ui.alone.gate.about"));
-  const current = set ? gates.findIndex((g) => g.name === loadGateName(set)) : gates.length;
+  // none, and switched off by the person (run.gate off: nothing watches the use; the yes to it asked by strom config)
+  const off = ctx.settings.runGateOff();
+  const current = set ? gates.findIndex((g) => g.name === loadGateName(set)) : off ? gates.length + 1 : gates.length;
   const i = await ctx.choose(
     t("ui.alone.gate.pick"),
-    [...gates.map((g) => ({ label: g.manifest.title ?? g.name })), { label: t("ui.settings.gate.none") }],
-    current >= 0 ? current : gates.length + 1,
+    [...gates.map((g) => ({ label: g.manifest.title ?? g.name })), { label: t("ui.settings.gate.none") }, { label: t("ui.settings.gate.off") }],
+    current >= 0 ? current : gates.length + 2,
     {
       back: t("ui.browse.back"),
     },
   );
   if (i === undefined) return;
   if (i === gates.length) {
-    if (set) await run(["config", "unset", "run.gate"], true);
+    if (set || off) await run(["config", "unset", "run.gate"], true);
+    return;
+  }
+  if (i === gates.length + 1) {
+    if (!off) await run(["config", "set", "run.gate", "off"], true);
     return;
   }
   const g = gates[i]!;
@@ -554,7 +620,7 @@ async function alone(ctx: Context, run: Run, lang: string, root: string | undefi
     if (shared)
       items.push({
         key: "2",
-        label: t("ui.alone.gate", { gate: set ? gateLabel(shared, set) : t("ui.settings.gate.none") }),
+        label: t("ui.alone.gate", { gate: set ? gateLabel(shared, set) : t(ctx.settings.runGateOff() ? "ui.settings.gate.off" : "ui.settings.gate.none") }),
         act: async () => {
           // with a condition set: the condition, or what happens when it would not start work started by hand
           // (run.gate.anyway) — the nine numbers of this menu are taken, so a choice of two here; 0 back
@@ -1066,7 +1132,7 @@ async function archives(ctx: Context, run: Run, lang: string, shared: string | u
         };
       }),
       // the permission for each archive's images: slowly, through the browser, by hand — or forgotten
-      ...(connectors.length ? [{ key: "p", label: t("ui.archives.permissions"), act: async () => archivePermissions(ctx, run, lang, root) }] : []),
+      ...(connectors.length || signedHere(ctx).length ? [{ key: "p", label: t("ui.archives.permissions"), act: async () => archivePermissions(ctx, run, lang, root) }] : []),
       ...withLogin.map((c) => ({
         key: "l",
         label: t(saved[c.name] ? "ui.archives.login.change" : "ui.archives.login.save", { title: c.manifest.title ?? c.name }),

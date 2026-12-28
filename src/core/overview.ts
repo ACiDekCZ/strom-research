@@ -10,6 +10,7 @@ import { informationOf } from "./evidence.ts";
 import type { Tree } from "./tree.ts";
 import { imagesIndex } from "./mediaindex.ts";
 import { costPartial, sessionCost } from "./session.ts";
+import { isHanded } from "./handover.ts";
 
 /** A person in a line: who, and when they lived. */
 export interface Who {
@@ -58,7 +59,8 @@ export interface Stats {
   generations: Generation[];
   /** The ancestor born longest ago whose birth a record proves. */
   oldest?: Who;
-  tasks: { queued: number; waiting: number; done: number };
+  /** `handed`: handed over to another person or computer (none: not there), never among `waiting`. */
+  tasks: { queued: number; waiting: number; done: number; handed?: number };
   /** costPartial: sessions stopped before they said what they cost (more was spent than costUsd shows). */
   sessions: { count: number; last?: string; costUsd?: number; costPartial?: number; readersUsd?: number };
   stories: { written: number; final: number };
@@ -100,12 +102,14 @@ export function treeStats(tree: Tree, from?: string): Stats {
   }
   for (const t of tree.list<Task>("task")) {
     if (t.state === "open" || t.state === "doing") stats.tasks.queued++;
+    else if (isHanded(t)) stats.tasks.handed = (stats.tasks.handed ?? 0) + 1;
     else if (t.state === "waiting") stats.tasks.waiting++;
     else if (t.state === "done") stats.tasks.done++;
   }
   let cost = 0;
   let readers = 0;
   for (const s of tree.list<Session>("session")) {
+    if (s.from) continue; // a result taken in: nobody of here worked
     stats.sessions.count++;
     const at = s.ended ?? s.started;
     if (!stats.sessions.last || at > stats.sessions.last) stats.sessions.last = at;
@@ -278,7 +282,7 @@ export interface Recent {
   stories: Who[];
   tasksDone: number;
   /** costUsd: the session's in all, the readers it started included (readersUsd their part). */
-  sessions: { id: string; at: string; task?: string; summary?: string; costUsd?: number; readersUsd?: number; costPartial?: boolean }[];
+  sessions: { id: string; at: string; task?: string; from?: Session["from"]; summary?: string; costUsd?: number; readersUsd?: number; costPartial?: boolean }[];
 }
 
 /** What the research added and refined since a time (ISO): the operation logs say what, the records how it is now. */
@@ -333,6 +337,7 @@ export function recent(tree: Tree, since: string): Recent {
       id: s.id,
       at: s.ended ?? s.started,
       ...(s.task && tree.get<Task>(s.task) ? { task: tree.get<Task>(s.task)!.what } : {}),
+      ...(s.from ? { from: s.from } : {}),
       ...(s.summary ? { summary: s.summary } : {}),
       ...(sessionCost(s.metrics) !== undefined ? { costUsd: sessionCost(s.metrics)! } : {}),
       ...(s.metrics?.readersUsd !== undefined ? { readersUsd: s.metrics.readersUsd } : {}),

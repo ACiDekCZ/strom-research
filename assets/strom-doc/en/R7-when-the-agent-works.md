@@ -164,7 +164,11 @@ computer. Without a condition the run goes on while there is work.
   (a condition, or **none**); `strom config set run.gate "<name> [what to give it]"`, `strom config unset run.gate`;
   a person confirms both. App: **Research overview** shows **Paused** and **resumes at …** at a waiting run.
 - **Since:** research 1.2.0, app 3.5.0 (the state Paused)
+- **A research newer than 1.46.0:** `strom config set run.gate off` turns the condition off: a run starts at once and
+  nothing watches the usage. Only a person in the terminal may turn it off, back with `strom config unset run.gate`. An
+  app newer than 3.41.0 says “without usage monitoring” there.
 
+<!-- zdroj: research:94e3711c cs.json ui.run.gate.off · app:78bdac63 strings.ts queueWorkGateOff -->
 <!-- zdroj: research:src/core/gate.ts:27-34 DEFAULT_TIMEOUT_S, DEFAULT_WAIT_MS, MIN_WAIT_MS, askGate :209-254, SHIPPED :124 · session.ts:911 gateHolds, :1038-1063 wait, markPaused, runGate :1357-1380 · config.ts run.gate tree:false · setup.ts:1537-1548 · app:v3.21.2 research-overview-ui.ts:340-347, strings.ts live.statePaused, live.pausedUntil -->
 
 <a id="R7.4.1"></a>

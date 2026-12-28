@@ -42,6 +42,7 @@ import { decodeText } from "./text.ts";
 import { readGedName, readGedSex, stromAppFile } from "./import.ts";
 import { gedcomName, sameName } from "./people.ts";
 import { children, parseGedcomText, val, type GedNode } from "../gedcom/parse.ts";
+import { idOrder, idOrder as byId } from "./idorder.ts";
 
 /** The strom version from which values carry where they came from. */
 export const ORIGINS_SINCE = "1.30.0";
@@ -297,7 +298,7 @@ function firstMarks(tree: Tree, sources: Map<string, TreeSource>, out: OriginFin
     const m = /^R(\d+)$/u.exec(s.imported?.key ?? "");
     if (m) n = Math.max(n, Number(m[1]));
   }
-  const imports = [...sources.values()].filter((t) => t.by === "import").sort((a, b) => a.source.id.localeCompare(b.source.id, undefined, { numeric: true }));
+  const imports = [...sources.values()].filter((t) => t.by === "import").sort((a, b) => idOrder(a.source.id, b.source.id));
   for (const t of imports)
     if (!t.source.imported) out.fixes.push({ kind: "source", source: t.source.id, key: `R${++n}`, title: t.source.title, imported: importedOf(t, `R${n}`, tree.get<Input>(t.source.input!)) });
   const bySystem = new Map<string, TreeSource[]>();
@@ -385,7 +386,6 @@ const settledWith = (config?: (c: TreeConfig) => void) => (c: TreeConfig) => {
 
 const originOf = (m: { by: By; source?: string }): ValueOrigin<never> =>
   m.by === "import" && m.source ? { by: "import", source: m.source } : m.by === "tree" ? { by: "user", tree: true } : { by: m.by === "import" ? "import" : "user" };
-const byId = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
 
 /** The records with the marks set (or taken off), as they are now: only the marks, nothing else of them. */
 function marked(tree: Tree, items: OriginMark[], undo: boolean): { records: (Person | Family | Source)[]; done: OriginMark[] } {

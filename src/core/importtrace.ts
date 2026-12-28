@@ -13,6 +13,7 @@ import { create } from "./records.ts";
 import { clipText, foldText } from "./text.ts";
 import { now, type Tree } from "./tree.ts";
 import { validateRecord } from "./validate.ts";
+import { idOrder } from "./idorder.ts";
 
 /** One hypothesis of the file, by its ID there (H…). */
 export interface TraceHypothesis {
@@ -156,7 +157,7 @@ export function planTrace(
   const plan: TracePlan = { make: [], taken: new Set(), skipped: [] };
   const lang = tree.config.lang;
   const have: { question: string; subject: string[] }[] = tree.list<Hypothesis>("hypothesis");
-  for (const h of [...trace.hypotheses.values()].sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }))) {
+  for (const h of [...trace.hypotheses.values()].sort((a, b) => idOrder(a.id, b.id))) {
     const subject = [...new Set([...h.people.map(ids.person), ...h.joins.map(ids.numbered)].filter((x): x is string => !!x))];
     if (!subject.length) continue;
     const asked = clipText(h.question ?? phrase(lang, "import.trace.question", { who: h.named.join(", ") || "?", id: h.id }), QUESTION_MAX);

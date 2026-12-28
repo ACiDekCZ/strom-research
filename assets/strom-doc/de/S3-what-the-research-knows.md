@@ -221,14 +221,15 @@ B*, *verworfen*, die Zahl der Versionen und eine Notiz. Offene sind aufgeklappt.
   Forschung bestätigt ([S3.5.2](#S3.5.2)); sonst wird in der Forschung entschieden
   ([R10.3.1](R10-people-and-hypotheses.md#R10.3.1)). Wer entscheidet, der Mensch oder der Agent, ist eine Wahl der
   Forschung ([R10.3.2](R10-people-and-hypotheses.md#R10.3.2)).
-- **Angebot Die KI entscheidet:** bei gespeichertem **Der Mensch entscheidet** und 10 oder mehr offenen Hypothesen
-  im Stammbaum steht über den Hypothesen der Satz „N offene Hypothesen warten auf die Entscheidung eines Menschen;
-  mit „Die KI entscheidet“ entscheidet der Agent sie selbst, jede mit Begründung.“ Das Umstellen wird in der
-  Forschung bestätigt, in der App wird die KI nicht eingeschaltet ([R10.3.2](R10-people-and-hypotheses.md#R10.3.2)).
+- **Angebot Die KI entscheidet:** bei gespeichertem **Der Mensch entscheidet** und 10 oder mehr offenen Hypothesen im
+  Stammbaum steht über den Hypothesen der Satz „N offene Hypothesen warten auf die Entscheidung eines Menschen; mit
+  „Die KI entscheidet“ entscheidet der Agent sie selbst, jede mit Begründung.“ Das Umstellen wird direkt in der App
+  bestätigt, bei einer älteren Forschung in ihrem Terminal ([R10.3.2](R10-people-and-hypotheses.md#R10.3.2)).
 - **Bedienung:** App: Schalter **Zeigen** bei der Version ([S3.5.1](#S3.5.1)); **Wählen** bei der Version und die
   weiteren Wahlmöglichkeiten ([S3.5.2](#S3.5.2)); **In der Forschung entscheiden**, bei einer entschiedenen **In der
-  Forschung ändern**, öffnet die Hypothese in der Forschung auf diesem Computer; **Auf „Die KI entscheidet“ umstellen**
-  öffnet die Forschung im Terminal, **Ausblenden** blendet das Angebot für diese Forschung aus.
+  Forschung ändern**, öffnet die Hypothese in der Forschung auf diesem Computer; **Auf „Die KI entscheidet“
+  umstellen** schaltet die KI nach einer Bestätigung ein, bei einer älteren Forschung öffnet es deren Terminal;
+  **Ausblenden** blendet das Angebot für diese Forschung aus.
 - **Gilt seit:** App 3.11.0 mit Forschung 1.14.0 (Versionen, Stand, **Zeigen**); Liste der Hypothesen seit App 3.4.0
 - **Ab App 3.25.0:** *vom Agenten entschieden* mit Begründung (mit Forschung 1.29.0), **In der Forschung
   entscheiden**, **In der Forschung ändern** und das Angebot **Die KI entscheidet**.

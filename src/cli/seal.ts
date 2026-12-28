@@ -8,6 +8,7 @@ import { settingsHidden } from "../core/oldsettings.ts";
 import { createKey, fingerprint, otherKeys } from "../core/seal.ts";
 import { sealedHere, type Tree } from "../core/tree.ts";
 import type { Finding } from "../core/check.ts";
+import { ofFolder } from "../core/remembered.ts";
 
 export type Adopted = { adopted: true; united?: string[] } | { adopted: false; why: "already" | "problems" | "cancelled"; problems?: Finding[] };
 
@@ -30,7 +31,7 @@ export async function adoptSeal(ctx: Context, tree: Tree, lang: string): Promise
 }
 
 /** The trees asked about in this process (the setup, then the menu): each asked once. */
-const asked = new Set<string>();
+const asked = ofFolder(new Set<string>());
 
 /** Whether to offer taking this tree over now: not sealed here, a person at a terminal, not asked yet in this process. */
 export function offerAdopt(ctx: Context, root: string, person: boolean): boolean {

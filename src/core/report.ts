@@ -15,6 +15,7 @@ import { CLOUD_NAMES, lookedAt, sampleFiles, type PlaceOptions } from "./clouddr
 import { readJsonIfExists } from "./json.ts";
 import { readCommands, commandLogFile, type CommandRecord } from "./cmdlog.ts";
 import { liveRunning } from "./live.ts";
+import { appHeardNote } from "./liveapp.ts";
 import { ZipWriter } from "./zip.ts";
 import type { Env } from "./paths.ts";
 import type { Masker } from "./redact.ts";
@@ -518,7 +519,10 @@ function runExit(root: string, id: string): { exitCode?: number } {
   }
 }
 
-/** The bridge to the Strom app: running or not, its version, when it started and ended, the last sync — never its address. */
+/**
+ * The bridge to the Strom app: running or not, its version, when it started and ended, when the app was heard from
+ * (K083: by the running bridge, or the last one, and the one before it), the last sync — never its address.
+ */
 export function bridgeArea(root: string, masker: Masker): Record<string, unknown> {
   const running = liveRunning(root);
   const last = readJsonIfExists<Record<string, unknown>>(path.join(root, ".strom", "live-last.json"));
@@ -536,6 +540,10 @@ export function bridgeArea(root: string, masker: Masker): Record<string, unknown
   } catch {
     // no sync yet
   }
+  // when the app was heard from, by the bridge running or the last one that kept a note of it
+  const note = appHeardNote(root);
+  const heard = !running || note?.started === running.started ? note : undefined;
+  const heardOf = (h: { first?: string; last?: string; refused?: number; refusedLast?: string }) => ({ first: h.first ?? null, last: h.last ?? null, oldAddress: h.refused ?? 0, ...(h.refusedLast ? { oldAddressLast: h.refusedLast } : {}) });
   // the last error the bridge wrote down (masked)
   let lastError: string | undefined;
   try {
@@ -549,6 +557,7 @@ export function bridgeArea(root: string, masker: Masker): Record<string, unknown
     running: !!running,
     ...(running ? { version: running.version, started: running.started, pid: running.pid } : {}),
     ...(ended ? { lastEnded: { ...(typeof ended.kind === "string" ? { kind: ended.kind } : {}), ...(typeof ended.at === "string" ? { at: ended.at } : {}) } } : {}),
+    ...(heard ? { app: { bridgeStarted: heard.started, ...heardOf(heard), ...(heard.browser ? { browser: heard.browser } : {}), ...(heard.open ? { following: heard.open } : {}), ...(heard.before ? { before: { bridgeStarted: heard.before.started, ...heardOf(heard.before) } } : {}) } } : {}),
     ...(lastSync ? { lastSync } : {}),
     syncFiles,
     ...(lastError ? { lastError } : {}),
@@ -635,7 +644,7 @@ export function launchedFrom(env: Env, tty: boolean): Record<string, unknown> {
 
 /** The settings that say nothing of a person (a whitelist: anything else of the settings never goes). */
 const CONFIG_PLAIN = [
-  "lang", "mode", "stromVersion", "lastVersion", "lastChannel", "npmChannel", "stories", "runGate", "runGateAnyway", "runConfirm", "archivePace", "browserPace", "readApp", "briefBudget", "runMinutes", "runParallel",
+  "lang", "mode", "stromVersion", "lastVersion", "lastChannel", "npmChannel", "stories", "runGate", "runGateOff", "runGateAnyway", "runConfirm", "archivePace", "archiveWay", "browserPace", "readApp", "briefBudget", "runMinutes", "runParallel",
   "taskHold", "archiveHold", "archiveWait",
   "webPerHost", "readParallel", "queueStrategy", "queueOffLine", "queueOffLineShare", "queueSuggestLines", "queueSuggestTasks", "queueSuggestPersons", "queueSuggestAgainDays", "queueSameBook", "booksMinTasks", "syncImportAsk",
   "connectorsConsent", "browserDownloads", "experimentsHistory", "experimentsHistoryPace", "experimentsHistoryPlaces", "experimentsHistoryMode", "experimentsPlaceHistory",
@@ -657,6 +666,13 @@ export function configArea(config: Record<string, unknown>, o: { archive: boolea
         models[agent] = Object.fromEntries(Object.entries(tiers).filter(([t, m]) => /^[a-z]+$/.test(t) && typeof m === "string" && /^[\p{L}\p{N}._:\[\]-]{1,60}$/u.test(m)) as [string, string][]);
     out.models = models;
   }
+  // the second reader of the scans: its mode, never who by which folder (secondReaders is kept by folders: a count)
+  const second = config.secondReader as { mode?: unknown } | undefined;
+  if (!o.archive && second && typeof second === "object" && plain(second.mode)) out.secondReader = second.mode;
+  if (!o.archive && config.secondReaders && typeof config.secondReaders === "object") out.secondReaders = Object.keys(config.secondReaders).length;
+  // who decides the results of tasks handed over: where the agent does, of how many researches by themselves
+  if (!o.archive && config.handoverDecide && typeof config.handoverDecide === "object") out.handoverDecide = Object.entries(config.handoverDecide).filter(([k, v]) => (k === "own" || k === "other") && v === "agent").map(([k]) => k).join(" ") || "human";
+  if (!o.archive && config.handoverDecides && typeof config.handoverDecides === "object") out.handoverDecides = Object.keys(config.handoverDecides).length;
   if (Array.isArray(config.hooks)) out.hooks = config.hooks.length;
   if (config.connectorRoutes && typeof config.connectorRoutes === "object")
     out.connectorRoutes = Object.fromEntries(Object.entries(config.connectorRoutes as Record<string, { via?: unknown }>).filter(([n]) => /^[a-z0-9-]{1,60}$/.test(n)).map(([n, r]) => [n, typeof r?.via === "string" ? r.via : "?"]));

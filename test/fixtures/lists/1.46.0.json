@@ -1,0 +1,315 @@
+{
+ "list ls": {
+  "text": "pl-rucni     Vojáci z Lhoty – Лхота  fixed  2 people\npl-auto      Předkové Bohumila       auto   0 people\npl-pravidlo  Lhotáci 1880–1890       auto   3 people\nadded30      (added30)               auto   0 people\npl-ukol      Švadleny                fixed  2 people  1 proposed  request: švadleny z Lhoty a okolí\npl-prazdny   Zatím nikdo             fixed  0 people\npl-phpphfnv  Lhotečtí vojáci         fixed  1 people  1 proposed\n",
+  "json": {
+   "lists": [
+    {
+     "id": "pl-rucni",
+     "name": "Vojáci z Lhoty – Лхота",
+     "kind": "fixed",
+     "count": 2,
+     "proposed": 0,
+     "removed": 1,
+     "byAgent": false,
+     "alert": true,
+     "updated": "2026-12-18T09:00:00.120Z"
+    },
+    {
+     "id": "pl-auto",
+     "name": "Předkové Bohumila",
+     "kind": "auto",
+     "count": 0,
+     "proposed": 0,
+     "removed": 0,
+     "byAgent": false,
+     "alert": false,
+     "updated": "2026-12-18T09:01:00.000Z"
+    },
+    {
+     "id": "pl-pravidlo",
+     "name": "Lhotáci 1880–1890",
+     "kind": "auto",
+     "count": 3,
+     "proposed": 0,
+     "removed": 0,
+     "byAgent": false,
+     "alert": false,
+     "updated": "2026-12-18T09:02:00.000Z"
+    },
+    {
+     "id": "added30",
+     "name": "(added30)",
+     "kind": "auto",
+     "count": 0,
+     "proposed": 0,
+     "removed": 0,
+     "byAgent": false,
+     "alert": false,
+     "updated": "2026-12-18T09:03:00.000Z"
+    },
+    {
+     "id": "pl-ukol",
+     "name": "Švadleny",
+     "kind": "fixed",
+     "count": 2,
+     "proposed": 1,
+     "removed": 0,
+     "request": "švadleny z Lhoty\na okolí",
+     "task": "T0001",
+     "byAgent": false,
+     "alert": false,
+     "updated": "2026-12-24T21:57:19.880Z"
+    },
+    {
+     "id": "pl-prazdny",
+     "name": "Zatím nikdo",
+     "kind": "fixed",
+     "count": 0,
+     "proposed": 0,
+     "removed": 0,
+     "byAgent": false,
+     "alert": false,
+     "updated": "2026-12-18T09:05:00.000Z"
+    },
+    {
+     "id": "pl-phpphfnv",
+     "name": "Lhotečtí vojáci",
+     "kind": "fixed",
+     "count": 1,
+     "proposed": 1,
+     "removed": 0,
+     "byAgent": true,
+     "alert": false,
+     "updated": "2026-12-24T21:57:34.953Z"
+    }
+   ]
+  }
+ },
+ "list show pl-rucni": {
+  "text": "pl-rucni \"Vojáci z Lhoty – Лхота\" — fixed, 2 people\nP0003  Bohumil Lhoták *1890     dělostřelec 👨‍👩‍👧 příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťoučký kůň\nP0001  Kapradin Lhoták *1880    Лхотак – служил\n\ntaken off by the person — never put back: P0002 Mlhoslav Lhoták *1885\n",
+  "json": {
+   "list": {
+    "id": "pl-rucni",
+    "name": "Vojáci z Lhoty – Лхота",
+    "kind": "fixed",
+    "count": 2,
+    "proposed": 0,
+    "removed": 1,
+    "byAgent": false,
+    "alert": true,
+    "updated": "2026-12-18T09:00:00.120Z"
+   },
+   "persons": [
+    {
+     "id": "P0003",
+     "name": "Bohumil Lhoták *1890",
+     "note": "dělostřelec 👨‍👩‍👧 příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťoučký kůň"
+    },
+    {
+     "id": "P0001",
+     "name": "Kapradin Lhoták *1880",
+     "note": "Лхотак – служил"
+    }
+   ],
+   "removed": [
+    {
+     "id": "P0002",
+     "name": "Mlhoslav Lhoták *1885"
+    }
+   ],
+   "page": {
+    "page": 1,
+    "pages": 1,
+    "total": 2
+   }
+  }
+ },
+ "list show pl-auto": {
+  "text": "pl-auto \"Předkové Bohumila\" — automatic (its rule chooses the people: only read), 0 people\nnobody on it yet\n",
+  "json": {
+   "list": {
+    "id": "pl-auto",
+    "name": "Předkové Bohumila",
+    "kind": "auto",
+    "count": 0,
+    "proposed": 0,
+    "removed": 0,
+    "byAgent": false,
+    "alert": false,
+    "updated": "2026-12-18T09:01:00.000Z"
+   },
+   "persons": [],
+   "removed": [],
+   "page": {
+    "page": 1,
+    "pages": 1,
+    "total": 0
+   }
+  }
+ },
+ "list show pl-pravidlo": {
+  "text": "pl-pravidlo \"Lhotáci 1880–1890\" — automatic (its rule chooses the people: only read), 3 people\nP0001  Kapradin Lhoták *1880\nP0002  Mlhoslav Lhoták *1885\nP0003  Bohumil Lhoták *1890\n",
+  "json": {
+   "list": {
+    "id": "pl-pravidlo",
+    "name": "Lhotáci 1880–1890",
+    "kind": "auto",
+    "count": 3,
+    "proposed": 0,
+    "removed": 0,
+    "byAgent": false,
+    "alert": false,
+    "updated": "2026-12-18T09:02:00.000Z"
+   },
+   "persons": [
+    {
+     "id": "P0001",
+     "name": "Kapradin Lhoták *1880"
+    },
+    {
+     "id": "P0002",
+     "name": "Mlhoslav Lhoták *1885"
+    },
+    {
+     "id": "P0003",
+     "name": "Bohumil Lhoták *1890"
+    }
+   ],
+   "removed": [],
+   "page": {
+    "page": 1,
+    "pages": 1,
+    "total": 3
+   }
+  }
+ },
+ "list show added30": {
+  "text": "added30 \"(added30)\" — automatic (its rule chooses the people: only read), 0 people\nnobody on it yet\n",
+  "json": {
+   "list": {
+    "id": "added30",
+    "name": "(added30)",
+    "kind": "auto",
+    "count": 0,
+    "proposed": 0,
+    "removed": 0,
+    "byAgent": false,
+    "alert": false,
+    "updated": "2026-12-18T09:03:00.000Z"
+   },
+   "persons": [],
+   "removed": [],
+   "page": {
+    "page": 1,
+    "pages": 1,
+    "total": 0
+   }
+  }
+ },
+ "list show pl-ukol": {
+  "text": "pl-ukol \"Švadleny\" — fixed, 2 people, 1 proposed by an agent\nrequest (2026-12-24, task T0001):\n> švadleny z Lhoty\n> a okolí\nP0004  Ostrožka Lhotecká *1892\nP0002  Mlhoslav Lhoták *1885    proposed  šila u Lhotáků 🧵 (Rodokmen Lhotákovi.ged)\n",
+  "json": {
+   "list": {
+    "id": "pl-ukol",
+    "name": "Švadleny",
+    "kind": "fixed",
+    "count": 2,
+    "proposed": 1,
+    "removed": 0,
+    "request": "švadleny z Lhoty\na okolí",
+    "task": "T0001",
+    "byAgent": false,
+    "alert": false,
+    "updated": "2026-12-24T21:57:19.880Z"
+   },
+   "request": {
+    "text": "švadleny z Lhoty\na okolí",
+    "at": "2026-12-24T21:57:13.244Z",
+    "task": "T0001"
+   },
+   "persons": [
+    {
+     "id": "P0004",
+     "name": "Ostrožka Lhotecká *1892"
+    },
+    {
+     "id": "P0002",
+     "name": "Mlhoslav Lhoták *1885",
+     "note": "šila u Lhotáků 🧵 (Rodokmen Lhotákovi.ged)",
+     "proposed": {
+      "person": "P0002",
+      "at": "2026-12-24T21:57:19.879Z",
+      "sources": [
+       "S0001"
+      ]
+     }
+    }
+   ],
+   "removed": [],
+   "page": {
+    "page": 1,
+    "pages": 1,
+    "total": 2
+   }
+  }
+ },
+ "list show pl-prazdny": {
+  "text": "pl-prazdny \"Zatím nikdo\" — fixed, 0 people\nnobody on it yet\n",
+  "json": {
+   "list": {
+    "id": "pl-prazdny",
+    "name": "Zatím nikdo",
+    "kind": "fixed",
+    "count": 0,
+    "proposed": 0,
+    "removed": 0,
+    "byAgent": false,
+    "alert": false,
+    "updated": "2026-12-18T09:05:00.000Z"
+   },
+   "persons": [],
+   "removed": [],
+   "page": {
+    "page": 1,
+    "pages": 1,
+    "total": 0
+   }
+  }
+ },
+ "list show pl-phpphfnv": {
+  "text": "pl-phpphfnv \"Lhotečtí vojáci\" — fixed, 1 people, 1 proposed by an agent\nP0003  Bohumil Lhoták *1890  proposed  sloužil 1914–1918 (Rodokmen Lhotákovi.ged)\n",
+  "json": {
+   "list": {
+    "id": "pl-phpphfnv",
+    "name": "Lhotečtí vojáci",
+    "kind": "fixed",
+    "count": 1,
+    "proposed": 1,
+    "removed": 0,
+    "byAgent": true,
+    "alert": false,
+    "updated": "2026-12-24T21:57:34.953Z"
+   },
+   "persons": [
+    {
+     "id": "P0003",
+     "name": "Bohumil Lhoták *1890",
+     "note": "sloužil 1914–1918 (Rodokmen Lhotákovi.ged)",
+     "proposed": {
+      "person": "P0003",
+      "at": "2026-12-24T21:57:34.951Z",
+      "sources": [
+       "S0001"
+      ]
+     }
+    }
+   ],
+   "removed": [],
+   "page": {
+    "page": 1,
+    "pages": 1,
+    "total": 1
+   }
+  }
+ }
+}

@@ -90,7 +90,11 @@ export function moreLine(page: Page<unknown>, command: string, lang?: string): s
 
 export function truncate(text: string, max: number): string {
   const one = text.replace(/\s+/g, " ").trim();
-  return [...one].length <= max ? one : [...one].slice(0, max - 1).join("") + "…";
+  if ([...one].length <= max) return one;
+  const kept = [...one].slice(0, max - 1).join("");
+  // the words of somebody else (core/theirs.ts) stay within their quotation marks
+  const from = /(?:^|\s)(?:from|od|von) [^:“”]+: “/u.test(kept) && kept.lastIndexOf("“") > kept.lastIndexOf("”");
+  return `${kept}…${from ? "”" : ""}`;
 }
 
 /** A count with its noun as English says it: "1 image", "2 images" (`many` where the plural is not one more s). */
@@ -140,6 +144,16 @@ export function secondsIn(lang: string, ms: number): string {
 /** An argument as it is typed in a shell: quoted when it holds spaces or special characters. */
 export function shellArg(arg: string): string {
   return /^[\p{L}\p{M}\p{N}._\/:@+-]+$/u.test(arg) ? arg : `"${arg.replace(/["\\$`]/g, "\\$&")}"`;
+}
+
+/**
+ * An argument of a command a person copies, read the same by PowerShell and by a Unix shell (a backslash escapes
+ * nothing in PowerShell, and it takes typographic quotes for quotes): `other` where no quotes do for both.
+ */
+export function pasteArg(arg: string, other: string): string {
+  if (/^[\p{L}\p{M}\p{N}._\/:+][\p{L}\p{M}\p{N}._\/:@+-]*$/u.test(arg)) return arg;
+  if (!/["$`“”„]|\\$|\\\\|[\r\n]/u.test(arg)) return `"${arg}"`;
+  return /['‘’‚‛\r\n]/u.test(arg) ? other : `'${arg}'`;
 }
 
 /**

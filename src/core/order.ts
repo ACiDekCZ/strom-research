@@ -5,6 +5,7 @@
 
 import type { Research, Strategy } from "./model.ts";
 import { now, type Tree } from "./tree.ts";
+import { idOrder } from "./idorder.ts";
 
 /** The lines in the order of work. */
 export function workOrder<T extends Pick<Research, "id" | "priority" | "created" | "order">>(lines: T[]): T[] {
@@ -14,7 +15,7 @@ export function workOrder<T extends Pick<Research, "id" | "priority" | "created"
     if (ao !== undefined && bo === undefined) return -1;
     if (ao === undefined && bo !== undefined) return 1;
     if (ao === undefined && bo === undefined && a.priority !== b.priority) return b.priority - a.priority;
-    return a.created === b.created ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : a.created < b.created ? -1 : 1;
+    return a.created === b.created ? idOrder(a.id, b.id) : a.created < b.created ? -1 : 1;
   });
 }
 

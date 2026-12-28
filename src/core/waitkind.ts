@@ -14,12 +14,13 @@
 
 import { WAIT_KINDS, type RecordSet, type Repository, type Task } from "./model.ts";
 import { foldText } from "./text.ts";
-import { shippedTerms, strictestEntry, within, type KnownTerms } from "./knownterms.ts";
+import { shippedTerms, strictestEntry, within } from "./knownterms.ts";
 import { phrase } from "./phrases.ts";
 import type { Tree } from "./tree.ts";
+import { isHanded } from "./handover.ts";
 
 export { WAIT_KINDS };
-export type WaitKind = (typeof WAIT_KINDS)[number] | "images" | "check" | "permission";
+export type WaitKind = (typeof WAIT_KINDS)[number] | "images" | "check" | "permission" | "handed";
 /** The kinds of wait a request was sent for (strom task sent). */
 export const SENDABLE: readonly WaitKind[] = ["letter", "family", "other"];
 
@@ -37,16 +38,25 @@ export interface WaitGroup {
 
 /**
  * The archive a site belongs to, as strom's list of archives knows it (assets/archives.json): its institution — its
- * `archive` where it says one, else its name without the part in brackets — so the sites of one archive (its digital
- * archive and its reading room) are one place: archive:<the institution folded>. None: a site strom does not know.
+ * name without the part in brackets — so the sites of one archive (its digital archive and its reading room) are one
+ * place: archive:<the institution folded>. Never the list's `archive`: a key for what an archive refuses (sites of one
+ * institution with another level have their own), and this key is known to the app. None: a site strom does not know.
  */
 export function archiveOfSite(host: string | undefined): { key: string; name: string } | undefined {
   if (!host) return undefined;
-  const k = strictestEntry(shippedTerms().filter((x) => within(host, x.host))) as (KnownTerms & { archive?: string }) | undefined;
-  const name = (k?.archive ?? k?.name?.split("(")[0] ?? "").trim();
+  // strom's own list alone: told once for a host (asked of every book's for each task that waits)
+  if (archivesOfSites.has(host)) return archivesOfSites.get(host);
+  const k = strictestEntry(shippedTerms().filter((x) => within(host, x.host)));
+  const name = (k?.name?.split("(")[0] ?? "").trim();
   const key = foldText(name).replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/gu, "");
-  return key ? { key: `archive:${key}`, name } : undefined;
+  const found = key ? Object.freeze({ key: `archive:${key}`, name }) : undefined;
+  if (archivesOfSites.size >= SITES_MAX) archivesOfSites.clear();
+  archivesOfSites.set(host, found);
+  return found;
 }
+/** The archives of the sites asked about lately (archiveOfSite), at most SITES_MAX: then forgotten all at once. */
+const archivesOfSites = new Map<string, { key: string; name: string } | undefined>();
+const SITES_MAX = 5000;
 
 /** The place of a site strom knows the archive of (archiveOfSite), its address the site's. */
 export function institutionGroup(host: string | undefined): WaitGroup | undefined {
@@ -186,6 +196,8 @@ export function firstClause(text: string): string {
  * the whole text, only when that names one; else "other".
  */
 export function waitKindOf(task: Task): WaitKind {
+  // handed over to another person or computer (core/handover.ts): what it waited for before is put aside with it
+  if (isHanded(task)) return "handed";
   if (task.wait?.kind) return task.wait.kind;
   if (task.awaits) return "images";
   if (task.awaitsCheck) return "check";
@@ -339,6 +351,7 @@ export function taskUrlOf(tree: Tree, t: Task, group: WaitGroup = waitGroupOf(tr
 /** The one place where a waiting task is dealt with (see the top of this file). */
 export function waitGroupOf(tree: Tree, task: Task, lang: string = tree.lang): WaitGroup {
   const kind = waitKindOf(task);
+  if (kind === "handed") return { key: "handed", name: phrase(lang, "wait.group.handed"), kind: "other" };
   const repos = tree.list<Repository>("repository").filter((r) => !r.retracted && !r.mergedInto);
   const sets = tree.list<RecordSet>("recordset").filter((b) => !b.retracted && !b.mergedInto);
   const archive = (r: Repository | undefined): WaitGroup | undefined => (r ? { key: `repo:${r.id}`, name: r.name, kind: "archive", ...(r.url && /^https?:\/\//iu.test(r.url) ? { url: r.url } : {}) } : undefined);

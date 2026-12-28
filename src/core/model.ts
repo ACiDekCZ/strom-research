@@ -172,6 +172,12 @@ export interface Event {
   /** The last verification of the fact against its originals by an agent (spec 065, `strom verify done`). */
   verified?: FactVerified;
   /**
+   * When the person chose this value of the facts of a kind there is one of (a birth, a death, a wedding): it counts
+   * before the others of its kind whatever their support, the others stay beside it; of two chosen the later one (the
+   * one before counts again once that is taken back). Optional: no SCHEMA_VERSION raised.
+   */
+  chosen?: string;
+  /**
    * One copy of an event the Strom app shares among people (spec 085: a census of a household, a move) — a person's
    * fact only (`_STROM_SHARE`). Read, kept and given back; the research makes it only of a census household (strom
    * census add, spec 106 K3: an id of its own, the relation as the role) and keeps the copies' common fields alike
@@ -968,6 +974,11 @@ export interface Task extends BaseRecord {
    * as read by it (core/review.ts rereadsTaken). Optional: an older strom keeps it (it found the model in the text).
    */
   model?: string;
+  /**
+   * An intake task whose photos get the frames of their people and houses in the same session (spec 199: the person's
+   * regions.auto, or `what` of its batch). Optional: an older strom keeps it and sorts the files alone.
+   */
+  regions?: true;
   /** Put aside because the research is an archive: back in the queue when work with an agent is switched on. */
   heldBy?: "archive";
   /** What it was when the archive put it aside, when it was not open: waiting for the user — waiting again after. */
@@ -1153,6 +1164,59 @@ export interface Task extends BaseRecord {
    * a change of the method or of its permissions, and only adds (core/addonly.ts). Optional: an older strom keeps it.
    */
   instruction?: TaskInstruction;
+  /**
+   * Handed over to another person or computer (core/handover.ts isHanded: while it waits on `on`, the words it was given
+   * with): `id` of its hand-over, own: the user's own computer, `before`: its state and all it waited for, put back when
+   * it is taken back. Optional: an older strom keeps it and sees a task that waits.
+   */
+  handed?: { id: string; on: string; own?: true; before: Partial<Task> & Pick<Task, "state"> };
+  /**
+   * Its hand-overs, the last one last: to whom, when, by whom; the sha256 of the package's token, the history's head,
+   * the sha256 of each record as it went (sent), the people whose data stayed here (hidden), the results that came and
+   * when it was taken back. `own`: to the person's own computer; none said: by the rules for another person. `files`:
+   * the images and materials whose files went, so that what went is made again as it was (core/taskbase.ts). `whatOut`:
+   * the task's title as it went (nobody living in it), `fromName`: whom the file says it is from, `snoozed`: the day
+   * from which it is said again that nothing came, `dropped`: the texts the person left here (core/tasktexts.ts
+   * textKey). Several tasks handed over as one file share its number: `tasks` all of them, at the first one alone (its
+   * lead), which keeps what is of the whole file (sent, hidden, files, dropped, snoozed, the results); the others say
+   * whose they are (`lead`) and keep what is their own. Optional: an older strom keeps it and ignores it.
+   */
+  handovers?: {
+    id: string;
+    tasks?: string[];
+    lead?: string;
+    to: string;
+    at: string;
+    by: string;
+    token?: string;
+    head?: string;
+    sent?: Record<string, string>;
+    /** The schema the texts under `sent` were of, and the sha256 of the package's records.json (core/taskpack.ts). */
+    schema?: number;
+    pack?: string;
+    hidden?: string[];
+    own?: true;
+    files?: string[];
+    whatOut?: string;
+    fromName?: string;
+    snoozed?: string;
+    dropped?: string[];
+    /**
+     * The results taken in: `head` the history's head before it, `ids` the numbers its new records and new facts (E…)
+     * got here, `joined` those of them that stood here before (a new person said to be one of here), `left` what the person did not take, `conflicts` what became a conflict or a note instead of a value
+     * (both by the keys of core/taskplan.ts: never offered again; so is a new detail the person left out), `refused` of what is left what the person said no to
+     * (offered by the same file only), `undone`: taken back whole. `words` its words put into records of this research, a
+     * conflict or a question made of them (core/theirs.ts wordsKey): somebody else's, quoted to an agent. `unfinished`:
+     * the task came back not done — what is left of it in their words, "" where they said nothing. `written`: how much
+     * of it was written, as the person counts it; `waits`: of what is left what nobody decided yet; `decided`: what the
+     * person said, one by one (what it was about, never the words of the result); `questions`: whether two people are one,
+     * asked by it (H…); `file`: the SHA-256 of the file it came in, given in the Strom app; `says`: the facts and names
+     * it wrote or changed, each with the mark of what it said then (core/handedfrom.ts). Of several tasks: `tasks` those
+     * it holds, `of` whose of them a record or a fact it brought is, by its number here; `review`: of what an agent proposed, how much the person went by and how much they decided otherwise; each of them but the lead has an entry with its number, day, session and `unfinished` alone.
+     */
+    results?: { tasks?: string[]; of?: Record<string, string[]>; id: string; seq: number; at: string; session?: string; head?: string; ids?: Record<string, string>; joined?: string[]; words?: string[]; left?: string[]; refused?: string[]; conflicts?: string[]; unfinished?: string; undone?: { at: string; by: string; back?: number; out?: number; tasks?: number }; written?: ResultWritten; waits?: string[]; decided?: ResultDecided[]; questions?: string[]; file?: string; says?: Record<string, string>; review?: { agent: number; human: number } }[];
+    back?: { at: string; by: string };
+  }[];
   /** Its changes undone by the person (strom task undo, core/taskundo.ts): when, by whom, the history's head before. */
   undone?: TaskUndone;
   /**
@@ -1167,8 +1231,10 @@ export interface Task extends BaseRecord {
   review?: import("./taskreview.ts").TaskReview;
   /** The changes the person kept the task over (kind:ref:outcome): the same change never marks it again. */
   reviewKept?: string[];
-  /** The person's last decision on its mark (strom task review): the task as before, for its undo. */
+  /** The last decision on its mark (strom task review), the person's or the agent's (`by`): the task as before, for its undo. */
   reviewDone?: import("./taskreview.ts").ReviewDone;
+  /** What merges of other tasks into it wrote on it, each with its own undo. Optional. */
+  reviewNoted?: import("./taskreview.ts").ReviewNoted[];
   /** The changes it was dropped over: a decision changed since proposes it back (restore). */
   reviewDropped?: { kind: string; ref: string; outcome?: string }[];
   /** The people a task of a list put on (strom list add in its session; GET /tasks: added, review). Optional. */
@@ -1177,10 +1243,38 @@ export interface Task extends BaseRecord {
   notes: Note[];
 }
 
+/** How much a result taken in wrote (spec 201 V3): new things, changes, conflicts, scans. */
+export interface ResultWritten {
+  new: number;
+  changes: number;
+  conflicts: number;
+  scans: number;
+}
+
+/** One thing of a result the person decided: `id` whom or what it is about here, `like` the person a new one may be. */
+export interface ResultDecided {
+  key: string;
+  choice: "take" | "skip" | "same" | "other" | "later";
+  type: string;
+  id?: string;
+  like?: string;
+  kind?: string;
+  field?: string;
+  source?: string;
+  /** What an agent that looked at the result proposed of it (spec 201 U18): its choice, why, the source it leans on. */
+  agent?: { choice: string; reason: string; source?: { title: string; page?: string } };
+  /** Decided by that agent, as the person chose before (spec 201 U19); none: by the person. */
+  by?: "agent";
+}
+
 /** The origin of a task of the person's instruction (spec 173, core/instruction.ts). */
 export const INSTRUCTION_ORIGIN = "instruction";
 /** The origin of a task of a list after the person's request, `list:<the list's id>` (spec 190, core/applists.ts). */
 export const LIST_ORIGIN = "list:";
+/** The origin of the task of a run of strom task review: `reconsider:<its id>` (spec 194, core/taskreview.ts). */
+export const REVIEW_RUN_ORIGIN = "reconsider:";
+/** The origin of a task recording a baptism a decision rests on (spec 194 K5.3, core/hypolinks.ts): one open per child and source. */
+export const HYPOTHESIS_BAPTISM_ORIGIN = "hypothesis:baptism";
 /** The origin of a task finding people and houses on photos of the material (spec 188). */
 export const REGIONS_ORIGIN = "regions";
 
@@ -1291,8 +1385,9 @@ export interface Conflict extends BaseRecord {
    * A conflict of the user's edit in the Strom app with a fact of the research: that fact, the user's value of it and
    * the sources they gave it — what `strom conflict resolve --take user` writes. `became`: the fact then written in its
    * place, and the status that fact of the research had (decided again, or put back in the app: it is there again).
+   * `alt`: the fact was not the one the app showed of its kind (its alternative birth): the user's is not either.
    */
-  edit?: { event: string; date?: string; place?: string; value?: string; cites?: Citation[]; became?: { id: string; was: Event["status"] } };
+  edit?: { event: string; alt?: true; date?: string; place?: string; value?: string; cites?: Citation[]; became?: { id: string; was: Event["status"] } };
   /**
    * A conflict of whose child a person is (FAMC) the user's parents opened: the child, the research's family of them and
    * the parents the user gave — what `strom conflict resolve --take user` writes (the child moved to those parents), and
@@ -1339,6 +1434,8 @@ export interface Conflict extends BaseRecord {
     sex?: { person: string; sex: Sex };
     /** The fact proposed taken back (its reason). */
     retract?: { event: string; reason: string };
+    /** Of a result of a task handed over (its hand-over, spec 201): somebody else's word, not an agent's. */
+    handover?: string;
     /** The name proposed to be shown by: the person and the index of the name. */
     /** both: the name after a marriage marked with both surnames (spec 192). */
     primary?: { person: string; index: number; both?: true };
@@ -1372,6 +1469,11 @@ export interface Conflict extends BaseRecord {
    * kept as decided (strom conflict keep) or the sources restored. Optional: an older strom keeps it and ignores it.
    */
   review?: { why: "source.retracted"; sources: string[]; at: string };
+  /**
+   * What an agent that looked at the result it came with proposed (spec 201 U18): the value now, the proposed one, or
+   * that it cannot tell, and why. It decides nothing. Optional: an older strom keeps it and ignores it.
+   */
+  weighed?: { choice: string; reason: string; source?: { title: string; page?: string }; by: string; at: string };
   notes: Note[];
 }
 
@@ -1506,8 +1608,9 @@ export interface HypothesisWrote {
   /**
    * The child was moved into the family from its other birth parents (strom hypothesis move, spec 194 K5.1): the family
    * it was in, its link there and its place among the children — it goes back there when the decision is undone.
+   * `retracted`: nobody was left in that family (siblings of no known parents, the last one), the move retracted it.
    */
-  moved?: { from: string; child: ChildLink; index: number; byAgent?: true };
+  moved?: { from: string; child: ChildLink; index: number; retracted?: true; byAgent?: true };
   /** When it was written (ISO): anything changed after it on its people or family is other work. */
   at: string;
 }
@@ -1608,6 +1711,8 @@ export interface Input extends BaseRecord {
    * the person, the mark goes.
    */
   declined?: { person: string; at: string; by: string }[];
+  /** The houses the person took off the file (A…, spec 199): never proposed of it again by a sort; put back, the mark goes. */
+  declinedHouses?: { house: string; at: string; by: string }[];
   /** What it is, as whoever sorted the batch found (strom input sort): a record, a document, a photo, nothing of the family. */
   sorted?: { as: (typeof SORT_KINDS)[number]; persons?: string[]; source?: string; reason?: string; at: string; by: string };
   /** The readings of it (strom document read): D… — their results in notes/readings/<D…>.json. */
@@ -1688,6 +1793,8 @@ export interface PhotoRegion {
   confidence?: "high" | "low";
   suggestPersonId?: string;
   suggestHouseId?: string;
+  /** How sure the suggested person or house is (a sort of the material, spec 199): only beside one of them. */
+  suggestSure?: "high" | "medium" | "low";
   /** Confirmed before its file changed (a new working copy): it may not fit. */
   stale?: true;
 }
@@ -2074,7 +2181,8 @@ export interface MediaLink {
   at: string;
   /** The send (I…) that gave it. */
   input?: string;
-  retracted?: { at: string; reason: (typeof LINK_RETRACTIONS)[number]; input?: string };
+  /** `undone`: an accepted proposal of a sort taken back whole (spec 199) — never a place the person took off. */
+  retracted?: { at: string; reason: (typeof LINK_RETRACTIONS)[number]; input?: string; undone?: true };
 }
 
 /** Why a file of the material is hidden: nothing of the family, the same as another. */
@@ -2177,6 +2285,13 @@ export interface Session extends BaseRecord {
   device?: AppClient;
   /** The version of strom it ran with: its method and its checks. */
   strom?: string;
+  /**
+   * No agent worked in it: it took in the result `seq` of the hand-over `handover`, done by `name` elsewhere
+   * (core/taskaccept.ts) — its words are somebody else's; `written`: how much of it this one wrote,
+   * `review`: of what an agent proposed, how much of this one went by it and how much otherwise, `tasks`: of several handed over in one file those it wrote of (`task`: the first of them). Optional: an older
+   * strom keeps it and sees a closed session.
+   */
+  from?: { name: string; handover: string; seq: number; written?: ResultWritten; by?: "agent"; review?: { agent: number; human: number }; tasks?: string[] };
   /** Closed by strom, not by its agent: stopped by the user, its run or conversation gone, the agent quit. */
   endedBy?: "user" | "run" | "chat" | "agent";
   started: string;
@@ -2276,6 +2391,28 @@ export interface TreeConfig {
   excerptsQuality?: string;
   excerptsFor?: string;
   excerptsMb?: number;
+  /**
+   * The small research of a task handed over (core/taskfound.ts): the hand-over's number, its task, for whom it is and
+   * whether the living are protected in it, the hash of the records it came with, what its sender reads back; who in it
+   * is only a name (stubs) and who stands for a living person (hidden). `sent`: the hash of a record as it was sent,
+   * for those this strom took in another shape; `leftOut`: what it did not take; `answers`: how many of the task's answers
+   * came with it (the first ones: whoever handed it over got them, not the person here). `returned`: the last result
+   * written of it (core/taskresult.ts) — its number and order, the hash of what it said, the records made here that were
+   * in one; `work`: the hash of what it held without the words it was sent with, those words (`finished`, `left`) as the
+   * person said them, `head`: the commit before it — what came since is told from them, `had`: the facts made here and the
+   * records changed here that were in one — taken back since, the next result says so; `byFact`: of several tasks the
+   * facts of one not returned stayed here in every result so far. `from`: whom the file said it is
+   * from, `since`: the day it was made. Never the word that proves a result. `tasks`: all of several handed over in one
+   * file, the one of `task` first — how many answers came with each, and the last result that said something new of it
+   * (none: in none yet; `work`: the hash of what the sessions said of it).
+   */
+  handover?: {
+    id: string; task: string; for: "person" | "own"; protected: boolean; pack: string; accepts: { format: [number, number]; schema: number };
+    stubs: string[]; hidden: string[]; sent?: Record<string, string>; leftOut?: string[]; answers?: number;
+    returned?: { id: string; seq: number; at: string; of: string; new: string[]; work?: string; finished?: boolean; left?: string; head?: string; had?: string[]; byFact?: true };
+    from?: string; since?: string;
+    tasks?: { id: string; answers?: number; returned?: { seq: number; at: string; work: string; finished: boolean; left?: string } }[];
+  };
   /** What a newer strom did once in this research (core/hypolinks.ts: "hypothesis-links"); an older one keeps it. */
   settled?: string[];
   /** The person's decision about each check of strom's fixes (commands/fixchecks.ts), by its id; an older strom keeps it. */
@@ -2373,3 +2510,6 @@ export function eventKind(input: string): string | undefined {
   if (up in EVENT_KINDS) return up;
   return ALIASES[input.toLowerCase().replace(/ /g, "-")];
 }
+
+/** The numbers of what is made in the small research of a task handed over (core/taskpack.ts): from here on, in every type. */
+export const TASK_PACK_IDS_FROM = 900_001;

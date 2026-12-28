@@ -14,6 +14,7 @@ import { World, fakeConnector, pluginDir, readJsonFile } from "../helpers.ts";
 test("strom run builds a connector itself: new, its files, probe, test, fetch — no consent asked while none is needed; one that needs it says the task to add", { ...opts, skip: opts.skip || process.platform === "win32" }, async () => {
   const w = new World();
   await w.withTree();
+  w.asks();
   const a = await archive();
   try {
     await w.ok(["research", "new", "Předci Jana Nováka", "--new-person", "Jan /Novák/", "--sex", "M", "--born", "ABT 1905"]);

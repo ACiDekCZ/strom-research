@@ -33,16 +33,19 @@ strom runs the connector; you never run it yourself, you test it with
       images only by a browser's own means ("right click and save image"),
       only one image at a time — or the portal is behind a bot check, or
       robots.txt disallows the paths. strom reads the catalogue by itself;
-      the images only with the user's permission for the archive (slowly,
-      at a person's pace, or through their browser), asked once.
+      the images at a person's pace — slowly, else through the user's
+      browser: the way the user chose, or strom's default one (nobody is
+      asked, unless the user set strom to ask).
     - `"manual"`: the images are for viewing online only — the terms forbid
       downloading or copying them, not the catalogue. The connector only
       finds books and gives their links (`"can": ["find", "list"]`: no
-      fetch, part or locate), and the user saves the images by hand.
+      fetch, part or locate), and the user saves the images by hand. So are
+      terms that want the archive's own consent before its images are
+      downloaded, or that keep AI tools off by name.
     - `"forbidden"`: the terms forbid any automated access. strom sends the
       portal nothing at all (but its robots.txt); the user works by hand.
-    - `"unknown"`: you could not find out. Say so; images then wait for the
-      user's decision, as for `"restricted"`.
+    - `"unknown"`: you could not find out. Say so; images then go as for
+      `"restricted"`, never faster than at a person's pace.
     Making a level stricter is yours; a milder one counts only once the user
     accepts it (`strom allow archive <connector> --accept`).
   - `pace`: the service's own, when it states one — slower when the terms

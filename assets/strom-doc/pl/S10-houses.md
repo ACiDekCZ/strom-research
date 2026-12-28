@@ -390,6 +390,8 @@ Strona domu ma postać strony osoby: **‹ Domy**, **Zapisz HTML**, ⋯ i zamkni
   materiał…** · **Przejmij kwerendę z pliku…** ([S10.8](#S10.8)) · **Połącz…** · **To inny dom…**; od aplikacji
   3.40.0 także **Znajdź rodzinę poza drzewem** ([S10.3.8](#S10.3.8)), **Dalej w przeszłość** i **Dalej
   w przyszłość** ([S10.3.9](#S10.3.9)).
+- **Aplikacja nowsza niż 3.41.0:** ⋯ ma także **Do listy…**. Dom z listy, która wyróżnia, ma za numerem symbol;
+  kliknięcie otwiera notatkę do domu ([A11.13](A11-lists-of-people.md#A11.13)).
 - **Obsługa:** aplikacja: **Strona domu ›** w oknie **Domy**, w dymku domu na mapie i przy linku do domu na stronie
   osoby ([S10.11](#S10.11)).
 - **Obowiązuje od:** aplikacja 3.33.0; aplikacja 3.40.0: właściciele i mieszkańcy według lat
@@ -409,12 +411,13 @@ Zdanie pod mapą mówi, skąd jest położenie.
 | **Położenie potwierdzone** | punkt badania potwierdził człowiek |
 | **Położenie według dzisiejszego numeru domu · wysoka pewność** | badanie znalazło dom w dzisiejszym rejestrze adresów |
 | **Położenie według badań · wysoka pewność** | inny pewny punkt badania (kataster, stara mapa, opis) |
-| **Położenie niepewne (numer mógł się zmienić)** | punkt badania bez wysokiej pewności |
+| **Położenie według badania · średnia pewność** | punkt badania o średniej pewności (aplikacja nowsza niż 3.41.0) |
+| **Położenie niepewne (numer mógł się zmienić)** | tylko szacunek albo punkt gminy; do aplikacji 3.41.0 każdy punkt badania bez wysokiej pewności |
 | **Położenie domu nie jest znane; pokazano miejscowość.** | bez punktu |
 
 - **Warstwa mapy:** **Dziś** i warstwy, które badanie dostarczyło dla miejsca domu: **Ortofotomapa dziś** i **Zdjęcia
   lotnicze lat 50.** (Czechy). Bez nich „Tylko dzisiejsza mapa; badania nie dostarczyły innych warstw dla tego kraju.”
-- **Potwierdź położenie** jest tylko przy niepewnym punkcie badania, do którego człowiek jeszcze nic nie powiedział.
+- **Potwierdź położenie** jest tylko przy punkcie badania bez wysokiej pewności, do którego człowiek jeszcze nic nie powiedział.
   **Przesuń punkt** przesuwa punkt przeciąganiem. Jedno i drugie zapisuje się w drzewie (jeden krok **Cofnij**),
   a z badaniem, które to umie, także w badaniu jako słowo człowieka.
 - **Otwórz gdzie indziej:** OpenStreetMap, Mapy.com, Mapy Google, Street View i dzisiejszy widok, z uwagą „Położenie
@@ -1191,11 +1194,17 @@ domu ręcznie: <dom>** dla człowieka. Agent go nie bierze; zadanie czeka w **Do
   **Położenie**. Rozwinięty dom, ⋯ przy domu i pozycja w **Do załatwienia** mają **Ustal położenie ręcznie…**: otwiera
   mapę domu do wskazania punktu. Rozwinięty dom pokazuje kroki agenta („Agent: …”) i „Zadanie czeka w Do
   załatwienia.” **Wyszukaj położenie domu** przy takim domu nie jest proponowane.
+- **Położenie tylko według gminy** (aplikacja nowsza niż 3.41.0 z badaniem nowszym niż 1.46.0): etykieta domu na liście
+  domów zamiast **Położenie**, gdy dom ma tylko przybliżony punkt (punkt gminy albo szacunek), a nie dostatecznie dobry.
+  Kliknięcie otwiera mapę domu do wskazania punktu, tak jak **Ustal położenie ręcznie…**; tam, gdzie drzewa nie można
+  zmieniać, etykieta jest tylko do odczytu. Dom z przybliżonym punktem liczy się do domów, których położenia trzeba
+  szukać ([S10.2.2](#S10.2.2)).
 - **Granice:** nie w Archiwum Strom; punkt daje tylko człowiek, agent zadania nie bierze.
 - **Obsługa:** aplikacja: **Ustal położenie ręcznie…**, mapa domu ([S10.3.1](#S10.3.1)). Terminal: `strom house add
   location <dom> --none --text "<co przejrzano>" --steps "<co może zrobić człowiek>"`.
 - **Obowiązuje od:** badanie 1.45.0, aplikacja 3.40.0
 
+<!-- zdroj (jen podle obce): app:a6307581, 9af6abea src/house-bridge.ts houseLocationOk, housePointState (exact, rough, none), src/ui/house-state-ui.ts house-locate-hand, src/ui/houses-ui.ts houseLocateHandOffered, src/house-map.ts posMedium · research:27d54d14 summary.locationOk, feature house.locationOk -->
 <!-- zdroj: research:d1cadd2e src/core/houseauto.ts locateHand (wait.human, poznámka = steps nebo house.locate.hand.note, jeden živý, uzavřený od posledního hledání znovu ne, archiv/dry run ne), raiseLocateHand (bez ohledu na nastavení houses), src/core/houses.ts LOCATE_HAND_PREFIX manual:locate:, ownPointOk (user, confirmed, high, medium), locateNotFound, closeLocateHand (house.locate.hand.done), HouseRow.locateTask · src/commands/house.ts add location --none --steps (max 1000) · cs.json house.locate.hand.what/why/why.none/note/done · app:406c7e7a src/ui/house-state-ui.ts (locate-none, locateHand, locateSteps, locateTaskWaits), src/ui/research-overview-ui.ts (Určit polohu ručně… u položky polohy domu), houses-ui.ts (Poloha nenalezena), fdff31f0 ⋯ (poloha ne při nenalezeno) · ověření test/vysledek-1220-145-t31-domy.md (9 úkolů na kopii, druhé volání 0) · dirigent:spec/145 T31 Z3 -->
 
 <a id="S10.6.5"></a>
@@ -1642,7 +1651,7 @@ o nie poprosi.
 | oś czasu rodu | chip **Domy ⌂**: wżenienie, wyjście z domu, ostatni w domu |
 | mapa | warstwa **Domy rodu** (domyślnie włączona, tylko gdy któryś dom ma punkt); dom bliżej niż 30 px od punktu miejscowości zostaje w miejscowości, dopóki mapa się nie przybliży; w migracji domów nie ma |
 | okno **Miejsca** | przy miejscowości **Domy rodu** z listą; **Domy w miejscowości ›**; pozycja **Historia domu <numer>** |
-| Tabela | kolumna **Dom** (dom urodzenia lub wydarzenia, link do strony, starszy numer w nawiasie); przy związkach **Dom ślubu**; chipy **W domu z historią** i **Bez domu** ([A6.7.2](A6-views.md#A6.7.2), [A6.7.6](A6-views.md#A6.7.6)) |
+| Tabela | kolumna **Dom** (dom urodzenia lub wydarzenia, link do strony, starszy numer w nawiasie); przy związkach **Dom ślubu**; chipy **W domu z historią** i **Bez domu** ([A6.7.2](A6-views.md#A6.7.2), [A6.7.6](A6-views.md#A6.7.6)); wiersze **Domy** w aplikacji nowszej niż 3.41.0 ([A6.7](A6-views.md#A6.7)) |
 | listy osób | warunki **Mieszkał(a) w domu**, **Ma dom**, **Mieszkał(a) w domu z historią** i **Wszedł(a) do domu przez ślub** (także w latach), według urodzenia, ślubu, spisu, miejsca zamieszkania i zgonu ([A11.2.5](A11-lists-of-people.md#A11.2.5)) |
 | Statystyki | temat **Domy** **Według domu** (z **Okres**, **Dom ›**) albo **Według miejscowości** (**Domy miejscowości ›**); najdłużej jedna rodzina, wżenienie ([A13.6](A13-tree-statistics.md#A13.6)) |
 | **Przegląd drzewa** | **Ciekawostki** zaczynają się blokiem **Domy** (z historią, najdłużej jedna rodzina, [A13.6](A13-tree-statistics.md#A13.6)); szczegóły rodu mają daną **Domy** z głównym domem rodu ([A4.1](A4-surnames-and-families.md#A4.1)) |
@@ -1651,7 +1660,7 @@ o nie poprosi.
 | wyszukiwanie | grupa **Domy** nad osobami (najwyżej 5); przy osobie znalezionej po numerze domu **Dom ›** |
 | kolejka i **Czeka na załatwienie** | zadania **Historia domu <numer>, <miejscowość>**, **Przejmij kwerendę domu <numer>**, **Szkielet miejscowości <miejscowość> dla domów**; **Strona domu ›**; pytanie domu z „Dom <numer> ›”; nowa wersja opowieści „Opowieść o domu <numer> czeka na zatwierdzenie” ([S10.14](#S10.14)) |
 | okno **Materiały** | **Połącz z…** → **Dom** dołącza plik badania do domu ([A3.5.4](A3-evidence-in-the-app.md#A3.5.4)); **Gdzie użyto** ma wiersz **Dom** z linkiem do strony domu ([A3.5.3](A3-evidence-in-the-app.md#A3.5.3)); filtr **Dom** i na stronie domu **Pokaż w Materiałach ›** ([A3.5.1](A3-evidence-in-the-app.md#A3.5.1)) |
-| opowieść osoby | w aplikacji link **Dom <numer> ›** do domu z zatwierdzoną opowieścią ([S10.14](#S10.14)); w księdze i na stronach rodu także do szkicu ([S10.14.2](#S10.14.2)) |
+| opowieść osoby | w aplikacji link **Dom <numer> ›** do domu z zatwierdzoną opowieścią (aplikacja nowsza niż 3.41.0: także ze szkicem) ([S10.14](#S10.14)); w księdze i na stronach rodu także do szkicu ([S10.14.2](#S10.14.2)) |
 | GEDCOM | zapis `_HOUSE` tylko dla domu z nazwą lub połączonego (miejscowość, numery z datą, nazwa, „ten sam dom”); rozdzielenie, położenie, ręczne ukrycie położenia i odkryte wydarzenia tylko w JSON (od aplikacji 3.37.0 także w GEDCOM, [S10.15](#S10.15)); opowieści o domu GEDCOM nie przenosi |
 
 - **Badanie i `_HOUSE`:** `strom sync` czyta domy z GEDCOM aplikacji jako słowo człowieka: nazwę, brakujący numer
@@ -1773,8 +1782,8 @@ badanie ustaliło o domu i jego miejscowości; niczego nie szuka od nowa. Tak ja
   do czasu decyzji obowiązuje wersja zatwierdzona”. Pierwszego szkicu tam nie ma: zatwierdza się go na stronie domu
   albo `strom story approve A…`.
 - **Opowieść osoby**, która w domu mieszkała, ma w aplikacji pod tekstem link **Dom <numer> ›** do opowieści domu,
-  tylko gdy dom ma zatwierdzoną opowieść; tekst domu się nie powtarza. W księdze i na stronach rodu zob.
-  [S10.14.2](#S10.14.2).
+  tylko gdy dom ma zatwierdzoną opowieść (w aplikacji nowszej niż 3.41.0 także szkic); tekst domu się nie powtarza. W
+  księdze i na stronach rodu zob. [S10.14.2](#S10.14.2).
 - **Granice:** aplikacja bierze opowieść o domu tylko z mostu badania (GEDCOM jej nie przenosi); bez połączenia
   z badaniem nie ma sekcji ani linku.
 - **Obsługa:** aplikacja: strona domu → **Opowieść**, **Zatwierdź w badaniu**, **Porównaj**; terminal:

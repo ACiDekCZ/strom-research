@@ -110,7 +110,8 @@ test("the secret from a page that is no Strom app: replaced at once — that ans
         res.on("end", () => resolve(text));
       });
       req.on("error", reject);
-      setTimeout(() => (req.destroy(), reject(new Error("the event stream was not ended"))), 10_000);
+      const clock = setTimeout(() => (req.destroy(), reject(new Error("the event stream was not ended"))), 10_000);
+      req.on("close", () => clearTimeout(clock)); // left running it keeps this process alive after the last test
     });
     await open;
     const evil = await ask(`${b.info.url}/status`, "GET", { Origin: EVIL });

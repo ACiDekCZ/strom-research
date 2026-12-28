@@ -79,7 +79,9 @@ export function heldOn(tree: Tree, t: Task, qs: PendingQuestion[]): PendingQuest
 
 /** Do a host's images still wait for the person's decision: a question of it (or of its archive's hosts) waits, no way kept for it? */
 export function stillAsked(env: Env, host: string, qs: PendingQuestion[] = permissionQuestions(env)): boolean {
-  return undecided(env, host) && qs.some((q) => questionHosts(q).some((h) => onHost(host, h)));
+  const of = qs.filter((q) => questionHosts(q).some((h) => onHost(host, h)));
+  // (a way decided before is no answer to a refusal that came since)
+  return of.some((q) => q.trouble) || (of.length > 0 && undecided(env, host));
 }
 
 /** Has the person decided nothing for the host yet (no way kept: slowly, browser, by hand)? */
@@ -142,7 +144,7 @@ export function clearSessionWait(root: string, session: string): void {
 export function permissionWait(tree: Tree, t: Task, session: string | undefined, o: { queue?: boolean } = {}): NonNullable<Task["awaitsPermission"]> | undefined {
   const met = session ? sessionWait(tree.root, session) : undefined;
   const asked = met?.task === t.id ? permissionQuestions(tree.env) : [];
-  const hosts = met?.task === t.id ? met.hosts.filter((h) => undecided(tree.env, h.host) && asked.some((q) => onHost(h.host, q.host!))) : [];
+  const hosts = met?.task === t.id ? met.hosts.filter((h) => stillAsked(tree.env, h.host, asked) || (undecided(tree.env, h.host) && asked.some((q) => onHost(h.host, q.host!)))) : [];
   if (hosts.length) return { hosts: hosts.map((h) => h.host), since: hosts[0]!.at, ...(hosts[0]!.title ? { title: hosts[0]!.title } : {}) };
   if (!o.queue) return undefined;
   const q = heldOn(tree, t, permissionQuestions(tree.env));
@@ -225,7 +227,16 @@ export function wakeForArchive(env: Env, roots: string[], host: string, o: { sha
         ? look()
         : tree.withTreeLock(() => {
             const r = look();
-            if (!r.woken.length) return r;
+            // "by hand" answers the decision: what is left to wait for is the images alone
+            const settled = r.kept.filter((id) => tree.get<Task>(id)?.awaitsPermission);
+            for (const id of settled) {
+              const { awaitsPermission: _p, ...rest } = tree.get<Task>(id)!;
+              tree.put({ ...rest, updated: now() } as Task, { op: "task.wait", targets: [id], summary: `${id} wait: the images of ${host} by hand, the person decided` });
+            }
+            if (!r.woken.length) {
+              if (settled.length) tree.commit(`Tasks wait for images saved by hand: the person decided the images of ${host} (${settled.join(", ")})`);
+              return r;
+            }
             for (const id of r.woken) {
               const t = tree.get<Task>(id)!;
               const { waitingOn: _w, awaits: _a, awaitsPermission: _p, parkedUntil: _u, parkedReason: _r, wait: _k, sent: _s, ...rest } = t;

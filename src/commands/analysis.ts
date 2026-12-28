@@ -1,5 +1,7 @@
 // search · searched · conflict · hypothesis · lesson · find · gaps
 
+import { isArchive } from "../core/mode.ts";
+import { weighedLine } from "./reviewsaid.ts";
 import { bySaid } from "../core/decide.ts";
 import { actsAsArchive } from "../core/state.ts";
 import { register } from "../cli/registry.ts";
@@ -39,7 +41,8 @@ import { isAgent } from "../core/which.ts";
 import { whoSaid } from "../cli/human.ts";
 import { viaDevice, viaTaken } from "../core/devicevia.ts";
 import { foldText } from "../core/text.ts";
-import { FIND_ORDER, findGroups, findInFiles, findRecords, findTypes, parseQuery, type FindHit } from "../core/find.ts";
+import { bySomebody, theirsView } from "../core/theirs.ts";
+import { FIND_ORDER, findGroups, findInFiles, findRecords, findTypes, hitSaid, parseQuery, type FindHit } from "../core/find.ts";
 import { makeNote, makeNotes, splitText } from "../core/actions.ts";
 import { takeSide } from "../core/sync.ts";
 import { againAllowed, claimOf, earlierDecision, isEditConflict, sentDevices, weighedSources } from "../core/conflicts.ts";
@@ -57,6 +60,7 @@ import { hypothesisPeople } from "../core/directions.ts";
 import { keepConflict } from "../core/sourceretract.ts";
 import { applyConflict, applyOffer } from "../core/conflictapply.ts";
 import { BIG_BRANCH, branchJoined } from "../core/kin.ts";
+import { parentsHeld } from "../core/heldparents.ts";
 
 function written(tree: Tree): string {
   return lines(...tree.written.map((o) => opLine(tree, o)));
@@ -406,7 +410,7 @@ register(
     path: ["search", "list"],
     summary: "Searches done so far (newest first)",
     group: "analysis",
-    tree: true,
+    tree: true, quotes: true,
     options: [{ name: "result", type: "string", value: "<r>", description: "only this result" }, { name: "full", type: "boolean", description: "--json: whole records instead of one row each" }],
     run(ctx, { opts }) {
       const tree = ctx.tree();
@@ -423,13 +427,13 @@ register(
     path: ["search", "show"],
     summary: "One search in full",
     group: "analysis",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "search", description: "search ID (Q0001)", required: true }],
     run(ctx, { args }) {
       const s = requireRecord<Search>(ctx.tree(), args[0]!, "search");
       const text = lines(
         `${s.id} ${s.question}`,
-        `result ${s.result} · method ${s.method} · by ${s.by}${s.task ? ` · task ${s.task}` : ""}`,
+        `result ${s.result} · method ${s.method} · by ${bySomebody(ctx.tree(), s.by)}${s.task ? ` · task ${s.task}` : ""}`,
         `where  ${s.recordsets.join(" ") || "(no record set)"}${s.scope.pages ? ` · pages ${s.scope.pages}` : ""}`,
         `scope  ${[s.scope.years, (s.scope.surnames ?? []).join(", "), (s.scope.places ?? []).join(", ")].filter(Boolean).join(" · ") || "(unspecified)"}`,
         s.findings.length ? `found  ${s.findings.join(" ")}` : undefined,
@@ -553,7 +557,7 @@ register(
     path: ["searched"],
     summary: "Has anyone looked there already? (by record set, person, task, place or surname)",
     group: "analysis",
-    tree: true,
+    tree: true, quotes: true,
     description: "Check this BEFORE searching: repeating a finished search is the most common waste.",
     args: [{ name: "what", description: "B0001, P0001, T0001, a place name or a surname", required: true, unless: ["surname", "task"] }],
     options: [
@@ -645,7 +649,14 @@ function proposalState(tree: Tree, lang: string, c: Conflict): string | undefine
   // whose the value is now, as it is now (found by the verification of 066 U3: "now from the imported family tree"
   // after the person had written their own) — or that it changed since the proposal
   const now = proposalNow(tree, c, lang);
-  return `${ui(lang, "ui.conflict.proposal")} · ${ui(lang, now?.stale ? "ui.conflict.proposal.stale" : nowKey(now?.kind ?? c.proposal.kind))}`;
+  return `${proposedBy(tree, lang, c)} · ${ui(lang, now?.stale ? "ui.conflict.proposal.stale" : nowKey(now?.kind ?? c.proposal.kind))}`;
+}
+
+/** Whose proposal it is: an agent's, or of the one a task was handed over to (spec 201). */
+function proposedBy(tree: Tree, lang: string, c: Conflict): string {
+  const of = c.proposal?.handover;
+  const handed = of === undefined ? undefined : tree.list<Task>("task").flatMap((t) => t.handovers ?? []).find((h) => h.id === of);
+  return handed ? ui(lang, "ui.conflict.proposal.handed", { from: handed.to }) : ui(lang, "ui.conflict.proposal");
 }
 
 /** Whose a proposal's value is now, in words ("now the user's value"). */
@@ -905,7 +916,7 @@ register(
     path: ["conflict", "list"],
     summary: "Conflicts between sources",
     group: "analysis",
-    tree: true,
+    tree: true, quotes: true,
     description:
       "--about: only the conflicts about one person, hypothesis or source (also a family F… or a fact E…) — a person's\n" +
       "own facts and families count, a source counts where a claim or the user's edit cites it, a hypothesis through\n" +
@@ -938,7 +949,7 @@ register(
     path: ["conflict", "show"],
     summary: "One conflict with its claims",
     group: "analysis",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "conflict", description: "conflict ID", required: true }],
     run(ctx, { args }) {
       const tree = ctx.tree();
@@ -968,12 +979,13 @@ register(
         : c.claims.map((cl) => claimLine(t("ui.conflict.claim"), cl));
       return {
         text: lines(
-          `${c.id} ${conflictTitle(tree, c)}  [${pr ? `${state} · ${t("ui.conflict.proposal")}` : state}]`,
+          `${c.id} ${conflictTitle(tree, c)}  [${pr ? `${state} · ${proposedBy(tree, tree.lang, c)}` : state}]`,
           `${t("ui.conflict.about")}  ${c.subject.join(" ")}`,
           // two sends of the Strom app (spec 094 K2.2): named by their devices
           sentDevices(tree.lang, c) ? ui(tree.lang, "ui.conflict.sent", sentDevices(tree.lang, c)!) : undefined,
           taskLines(tree, c.id),
           ...claims,
+          c.weighed && c.state === "open" && !isArchive(tree) ? weighedLine(tree.lang, c.weighed) : undefined,
           c.resolution ? `\n${t("ui.conflict.resolution")}  ${c.resolution}${decidedWhere(tree, c)}\n${t("ui.conflict.reasoning")}  ${reasoningWords(tree.lang, c.reasoning)}` : undefined,
           ...c.notes.map((n) => `${t("ui.conflict.note")}  ${decisionNote(tree.lang, pr ? reasonWords(tree, tree.lang, n.text) : n.text)}`),
           pr && c.state === "open" ? `\n${ui(tree.lang, now?.stale ? "ui.conflict.proposal.stale.how" : "ui.conflict.proposal.how", { id: c.id })}` : undefined,
@@ -1296,7 +1308,8 @@ register(
       if (byAgent && chosen && !actsAsArchive(tree))
         for (const l of chosen.links ?? []) {
           const o = moveOffer(tree, l);
-          if (!o) continue;
+          // the parents the user gave the child in the Strom app: never changed by an agent, the offer waits for the user
+          if (!o || parentsHeld(tree, o.person, o.from)) continue;
           try {
             agentMoved.push(moveByDecision(tree, h, { person: o.person, to: o.to, from: o.from }, `${id} decided for ${chosen.label} by the agent${reason ? `: ${reason}` : ""}`, true));
           } catch (e) {
@@ -1407,7 +1420,7 @@ register(
     path: ["hypothesis", "list"],
     summary: "Open hypotheses",
     group: "analysis",
-    tree: true,
+    tree: true, quotes: true,
     options: [
       { name: "all", type: "boolean", description: "include decided and abandoned" },
       { name: "unlinked", type: "boolean", description: "only those no variant of which says what it would connect (strom hypothesis link), but those whose every variant naming people says what the tree records already" },
@@ -1436,7 +1449,7 @@ register(
     path: ["hypothesis", "show"],
     summary: "One hypothesis with all variants and arguments",
     group: "analysis",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "hypothesis", description: "hypothesis ID", required: true }],
     run(ctx, { args }) {
       const tree = ctx.tree();
@@ -1573,7 +1586,7 @@ register(
     path: ["lesson", "list"],
     summary: "Lessons (optionally only those about one record set, archive or place)",
     group: "analysis",
-    tree: true,
+    tree: true, quotes: true,
     options: [
       { name: "on", type: "string", value: "<B…|R…|L…>", description: "only lessons about this" },
       { name: "scope", type: "string", value: "<scope>", description: `only lessons of this scope: ${LESSON_SCOPES.join(", ")}` },
@@ -1629,7 +1642,8 @@ register(
       const page = paginate(found.hits, ctx.limit, ctx.page);
       // a row: the ID, the record's name, where it was found and the text round it (~100 characters)
       const pad = (s: string, n: number) => s + " ".repeat(Math.max(0, n - [...s].length));
-      const row = (h: FindHit) => `  ${pad(h.id, 7)}${pad(truncate(h.label, 34), 36)}${h.field}: ${truncate(h.snippet, 70)}`;
+      const view = theirsView(tree);
+      const row = (found: FindHit, q: string) => ((h) => `  ${pad(h.id, 7)}${pad(truncate(h.label, 34), 36)}${h.field}: ${truncate(h.snippet, 70)}`)(hitSaid(tree, view, found, q));
       // one search answered: its groups (each cut at FIND_SHOWN unless one type was asked), its count, its files
       const answer = (q: string, hits: FindHit[], cmd: string) => {
         const groups = findGroups(hits);
@@ -1642,7 +1656,7 @@ register(
             const of = shown.filter((h) => h.type === g.type);
             const rows = one ? of : of.slice(0, FIND_SHOWN);
             const left = g.total - rows.length;
-            return lines(`${ui(lang, `ui.find.type.${g.type}` as UIKey)} · ${g.total}`, ...rows.map(row), !one && left > 0 ? ui(lang, "ui.find.more", { n: left, command: `${cmd} --type ${g.type}` }) : undefined);
+            return lines(`${ui(lang, `ui.find.type.${g.type}` as UIKey)} · ${g.total}`, ...rows.map((h) => row(h, q)), !one && left > 0 ? ui(lang, "ui.find.more", { n: left, command: `${cmd} --type ${g.type}` }) : undefined);
           }),
           `${ui(lang, "ui.find.summary", { n: hits.length, types: groups.length })}${fileLine ? ui(lang, "ui.find.also", { files: fileLine }) : ""}`,
         );
@@ -1680,7 +1694,7 @@ register(
     path: ["gaps"],
     summary: "Where the most work is: people with missing birth, death, parents, marriage or evidence",
     group: "analysis",
-    tree: true,
+    tree: true, quotes: true,
     options: [{ name: "research", type: "string", value: "<G…>", description: "only people in this research (with generations)" }],
     run(ctx, { opts }) {
       const tree = ctx.tree();

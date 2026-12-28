@@ -13,6 +13,7 @@ import type { RecordSet, Repository, Task } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { waitKindOf } from "./waitkind.ts";
 import { wholeState, wholeWords, type WholeWords } from "./wholestate.ts";
+import { idOrder as byId } from "./idorder.ts";
 
 /** How many tasks a book needs for the offer to download it, unless the setting books.minTasks says otherwise. */
 export { BOOKS_MIN_TASKS };
@@ -161,7 +162,6 @@ export function bookOfTask(tree: Tree, t: Task): string | undefined {
   return ids.size === 1 ? [...ids][0] : undefined;
 }
 
-const byId = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
 
 /** How many tasks a book needs to be offered in this research (books.minTasks, else BOOKS_MIN_TASKS). */
 export function minTasksOf(tree: Tree): number {

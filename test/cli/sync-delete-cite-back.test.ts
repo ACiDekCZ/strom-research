@@ -27,18 +27,20 @@ const all = (...edits: Edit[]): Edit => (t) => edits.reduce((x, e) => e(x), t);
 
 async function world(couple: boolean): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["source", "add", "Zápis ve Lhotě", "--kind", "baptism", "--transcript", "Zapsáno."], PERSON);
-  await w.ok(["person", "add", "Matouš /Lhoták/", "--sex", "M"], PERSON);
-  await w.ok(["person", "add", "Rozálie /Hluchavka/", "--sex", "F"], PERSON);
-  const cite = ["--cite", "S1", "--locator", "fol. 7"];
-  if (couple) {
-    await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", ...cite], PERSON);
-    await w.ok(["event", "add", "F1", "DIV", "--date", "1850", ...cite, "--status", "probable"], PERSON);
-  } else {
-    await w.ok(["name", "add", "P1", "Matouš /Lhota/", ...cite, "--status", "probable"], PERSON);
-    await w.ok(["event", "add", "P1", "BIRT", "--date", "1812", ...cite, "--status", "probable"], PERSON);
-  }
+  await w.ready(`world ${JSON.stringify([couple])}`, async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["source", "add", "Zápis ve Lhotě", "--kind", "baptism", "--transcript", "Zapsáno."], PERSON);
+    await w.ok(["person", "add", "Matouš /Lhoták/", "--sex", "M"], PERSON);
+    await w.ok(["person", "add", "Rozálie /Hluchavka/", "--sex", "F"], PERSON);
+    const cite = ["--cite", "S1", "--locator", "fol. 7"];
+    if (couple) {
+      await w.ok(["family", "add", "--partner", "P1", "--partner", "P2", ...cite], PERSON);
+      await w.ok(["event", "add", "F1", "DIV", "--date", "1850", ...cite, "--status", "probable"], PERSON);
+    } else {
+      await w.ok(["name", "add", "P1", "Matouš /Lhota/", ...cite, "--status", "probable"], PERSON);
+      await w.ok(["event", "add", "P1", "BIRT", "--date", "1812", ...cite, "--status", "probable"], PERSON);
+    }
+  });
   return w;
 }
 

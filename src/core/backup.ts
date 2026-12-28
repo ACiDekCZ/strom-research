@@ -203,7 +203,7 @@ export function backupName(t: Transition, at = new Date()): string {
 /** What of a research is not copied: what strom makes again by itself (relative to the tree, its parts). */
 function rebuildable(parts: string[]): boolean {
   if (parts[0] !== ".strom") return false;
-  if (parts.length === 2 && parts[1] === "tree.lock") return true;
+  if (parts.length === 2 && (parts[1] === "tree.lock" || parts[1] === "tidy.lock")) return true;
   // a download cut short: its work folder (the scans fetched are in the shared store)
   if (parts[1] === "fetch") return true;
   // previews of the family's files (the Strom app's thumbnails) and files converted for reading (PDF, HEIC): made again
@@ -213,9 +213,9 @@ function rebuildable(parts: string[]): boolean {
   return (parts[1] === "views" || parts[1] === "excerpts") && parts.length > 2 && /\.(jpe?g|png)$/i.test(parts.at(-1)!);
 }
 
-/** What of the shared folder is not copied: what strom makes again (its cache, the pace of hosts), a lock — the images apart. */
+/** What of the shared folder is not copied: what strom makes again (its cache, the pace of hosts), a file put aside for a day, a lock — the images apart. */
 function sharedSkipped(parts: string[]): boolean {
-  if (parts[0] === "cache" || parts[0] === "net" || parts[0] === "media") return true;
+  if (parts[0] === "cache" || parts[0] === "net" || parts[0] === "handover-in" || parts[0] === "media") return true;
   return /\.lock$/.test(parts.at(-1)!);
 }
 

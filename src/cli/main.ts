@@ -3,8 +3,11 @@
 
 import { queueVerify, settleVerify } from "../core/verify.ts";
 import { settleNameStatus } from "../core/namestatusfix.ts";
+import { settleEventWords } from "../core/eventwords.ts";
 import fs from "node:fs";
 import { takeOverConnectors } from "../core/terms.ts";
+import { wakeSettled } from "../core/archivewait.ts";
+import { theirsNamed } from "../core/theirs.ts";
 import { agentInAncestry, ancestryUnread, notePersonFolder } from "../core/trust.ts";
 import { netTrust } from "../core/net.ts";
 import { connectorsDir, listConnectors } from "../core/connector.ts";
@@ -27,6 +30,7 @@ import { settleWaiting, stateOf } from "../core/state.ts";
 import { startTiming, stepEnd, stepStart, stopTiming, timed, timingOn } from "../core/timing.ts";
 import { timingSaid } from "./timing.ts";
 import { quiet as nobodyAtWork, raiseHypothesisLinkTasks, settleHypothesisLinks } from "../core/hypolinks.ts";
+import { settleAppEdits } from "../core/appeditfix.ts";
 import { settleReaders } from "../core/readerfix.ts";
 import { settleProven } from "../core/provenfix.ts";
 import { settleHeldProposals, settleOrigins } from "../core/originfix.ts";
@@ -40,10 +44,12 @@ import { fireHooks, HOOK_INTERFACE } from "../core/hooks.ts";
 import { prependPath } from "../runners/runner.ts";
 import { shimDir } from "../commands/session.ts";
 import { isAgent } from "../core/which.ts";
+import { followMainPerson, mainPersonLine, mainPersonTold } from "../core/mainperson.ts";
+import { owedAfterWrite } from "../core/secondowed.ts";
 import { RELAYED_ENV, relayCall, relayedCommand } from "../core/relay.ts";
 import { noteCall } from "../core/sandbox.ts";
 import { sayGitWaiting } from "../core/gitwait.ts";
-import { ERROR_CODE, refuseInHelp, UNCLEAR_ERRORS } from "../core/helpmode.ts";
+import { ERROR_CODE, refuseInHelp, refuseInJudge, UNCLEAR_ERRORS } from "../core/helpmode.ts";
 import { noPermission } from "../core/writable.ts";
 import { completePath, pathOf, pathToRemember } from "../core/userpath.ts";
 import { appUrlShown, noticeStromApp } from "../core/stromapp.ts";
@@ -163,7 +169,7 @@ function fullAt(file: string | undefined, root: string | undefined): string {
   return root ?? process.cwd();
 }
 
-function printError(io: IO, json: boolean, err: unknown, debug: boolean, lang: string | undefined, env: Env, folder?: string): number {
+function printError(io: IO, json: boolean, err: unknown, debug: boolean, lang: string | undefined, env: Env, folder?: string, quoted: (text: string) => string = (text) => text): number {
   const agent = isAgent(env) && env;
   // no room on the disk, whatever met it (a write of strom's, git, a lock): said one way, the research's folder named,
   // never strom's inner file (found on Mac: "the disk is full: …/.strom/tree.lock.….tmp" in English in a Czech research)
@@ -175,9 +181,11 @@ function printError(io: IO, json: boolean, err: unknown, debug: boolean, lang: s
     else if (e instanceof Cancelled) io.stderr(`${lang ? ui(lang, "ui.cancelled") : e.message}\n`); // the person's Ctrl-C: no error
     else {
       const said = inLanguage(e, lang);
+      said.message = quoted(said.message);
+      if (said.hint) said.hint = quoted(said.hint);
       io.stderr(`${said.prefix ?? "error"}: ${said.message}\n`);
       const cands = (e.details as { candidates?: { label: string }[] } | undefined)?.candidates;
-      if (cands) for (const c of cands) io.stderr(`  ${c.label}\n`);
+      if (cands) for (const c of cands) io.stderr(`  ${quoted(c.label)}\n`);
       if (said.hint) for (const h of said.hint.split("\n")) io.stderr(`→ ${h}\n`);
       if (e.usage) io.stderr(`${e.usage}\n`);
       if (debug && (err as Error).stack) io.stderr((err as Error).stack + "\n");
@@ -327,6 +335,7 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
     // What the user does in their own terminal (a login, the seal, a plugin installed): refused to an agent here, after
     // every option is read — the agents' rules match only what follows the command's name (strom --json seal adopt
     // passed Codex's), so they are a second layer and strom the first
+    refuseInJudge(env, def.path, parsed.positionals);
     if (def.refusesFirst) def.refusesFirst(ctx, { args: parsed.positionals, opts: v });
     // a help conversation (strom ask) reads only: strom refuses the rest itself, whatever the agent's permissions
     refuseInHelp(env, def.path, { writes: def.writes === true, dryRun: v["dry-run"] === true, options: Object.keys(v).filter((k) => v[k] !== undefined && v[k] !== false), hook: hookCall });
@@ -481,6 +490,8 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
         try {
           settleArchive(Tree.open(k.root, env));
           settleWaiting(Tree.open(k.root, env));
+          // …and the tasks that waited for a decision about an archive's images this version asks nobody for
+          wakeSettled(Tree.open(k.root, env), ctx.settings.shared()?.value);
         } catch {
           // another computer's seal, a tree at work: its next bridge or switch settles it
         }
@@ -520,11 +531,25 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
         } catch {
           // another computer's seal, a tree at work: its bridge's start queues them
         }
+        // …and the words of an event with a name go to the Strom app in its note: said once
+        try {
+          settleEventWords(Tree.open(k.root, env), last ? { from: last } : {});
+        } catch {
+          // another computer's seal, a tree at work: its bridge's start says it
+        }
         // …and how sure a name is: the names a record of the research's names made probable once (spec 066 P5)
         try {
           settleNameStatus(Tree.open(k.root, env));
         } catch {
           // another computer's seal, a tree at work: its bridge's start sets them
+        }
+        // …and what the person changed in the Strom app holds at once: the questions from before that would not be asked
+        // now closed for them (once, backed up first; strom fixes undo app-edits puts them back)
+        try {
+          const done = settleAppEdits(Tree.open(k.root, env), last ? { from: last } : {});
+          if (done?.backup) io.stderr(`${backupSaid(ctx, done.backup)}\n`);
+        } catch {
+          // another computer's seal, a tree at work: its bridge's start closes them
         }
         // …and an agent's proposals whose value proposed holds now: closed by themselves (no value written)
         try {
@@ -612,7 +637,12 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
       // Never write on top of data that was changed outside strom.
       // (a command that locks only while it writes looks under the lock too: another strom may be in the middle of a write)
       if (!writes && def.tree && !hook) settleCut(() => ctx.tree());
-      if (writes && def.tree) def.lock === "sections" ? ctx.tree().withTreeLock(() => assertIntact(ctx.tree())) : assertIntact(ctx.tree());
+      if (writes && def.tree) {
+        const tree = ctx.tree();
+        ctx.clock.add("start", performance.now());
+        const check = () => ctx.clock.time("check", () => assertIntact(tree));
+        def.lock === "sections" ? ctx.clock.locked((fn) => tree.withTreeLock(fn), "check", check) : check();
+      }
       // a task another's session holds, or a session taken over from the one writing (spec 127): refused before the command,
       // a dry run too (fencing only reads) — it says what the real one would, never "done" where that is refused
       if (writes && def.tree && env.STROM_FOR_APP !== "1") fence(ctx.tree(), env, def.path, parsed.positionals);
@@ -628,6 +658,7 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
         return gitHead(root) ?? "";
       };
       const parent = forApp ? headNow() : undefined;
+      if ((shows ?? def).quotes && !writes && !ctx.json) ctx.quoteTheirs();
       try {
         result = await (shows ?? def).run(ctx, { args, opts: v, ...(passthrough.length ? { extra: passthrough } : {}), ...(parsed.seq ? { seq: parsed.seq } : {}) });
         // a write of the Strom app's that wrote something (a source cited, a value reverted …): a fact it gave an
@@ -643,12 +674,41 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
         // its commit is part of it: one that fails (found on Windows: _counters.json held by another program, its IDs
         // not written) takes back what the command wrote — a person or an agent running it again gets no second record
         if (writes) blocked = autoCommit(ctx, def);
+        for (const fn of blocked ? [] : ctx.afterCommit.splice(0)) {
+          try {
+            fn();
+          } catch {
+            // the write stands
+          }
+        }
         if (parent !== undefined && !blocked && result.data && typeof result.data === "object" && !Array.isArray(result.data)) result.data = { ...(result.data as object), commit: { head: headNow(), parent } };
       } catch (err) {
         // A writing command is a transaction: on failure nothing it wrote remains.
         const t = writes ? ctx.current() : undefined;
         if (t) t.withTreeLock(() => t.rollback());
         throw err;
+      }
+      // the main person worked out from the lines is somebody else now (a line added, a relation found): said, once
+      if (writes && def.tree && !ctx.dryRun && !blocked && ctx.current()?.written.length) {
+        try {
+          const t = ctx.current()!;
+          const moved = followMainPerson(t);
+          // a person's own command at a terminal tells them; an agent's or an unattended one leaves it to the menu
+          const person = ctx.io.tty && !isAgent(env);
+          if (moved) t.notices.push(mainPersonLine(t, moved, person ? t.lang : "en"));
+          if (moved && person && ctx.interactive && def.path[0] !== "run") mainPersonTold(t, moved);
+        } catch {
+          // the write stands; the orientation says it
+        }
+      }
+      // facts an agent wrote from images the second reader is to read as well (strom agents second): kept, said with the command
+      if (writes && def.tree && !ctx.dryRun && !blocked && isAgent(env) && ctx.current()?.written.length) {
+        try {
+          const t = ctx.current()!;
+          t.notices.push(...owedAfterWrite(t, { settings: ctx.settings, env, shared: ctx.settings.shared()?.value }));
+        } catch {
+          // the write stands; what is owed is found again with the next one
+        }
       }
       // what it did otherwise than asked (a long note kept as several): said under its output
       const notices = ctx.current()?.notices ?? [];
@@ -673,6 +733,11 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
         result.data = { ...(undone ? {} : ((result.data as object | undefined) ?? {})), status: undone ? "not-written" : "not-committed", code: "commit.blocked", message, problems: blocked.problems, hint: "strom check" };
         result.exitCode = EXIT.error;
       }
+      // what of it is somebody else's: beside the answer, which stays as it is (core/theirs.ts)
+      if (!writes && ctx.json && def.tree && ((shows ?? def).quotes || def.path[0] === "find" || def.path[0] === "query") && result.data && typeof result.data === "object" && !Array.isArray(result.data)) {
+        const theirs = theirsNamed(ctx.tree(), result.data);
+        if (theirs) result.data = { ...(result.data as object), theirs };
+      }
       return result;
     };
     // Other strom processes may write to the same tree (other agents, a run): a writing
@@ -693,6 +758,7 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
       result.text = result.text?.trim() ? `${result.text.replace(/\n+$/, "")}\n\n${said}` : said;
       if (result.data && typeof result.data === "object" && !Array.isArray(result.data)) result.data = { ...(result.data as object), dryRun: true };
     }
+    if (def.writes && !ctx.json && result.text) result.text = ctx.saidAgain(result.text, args);
     print(io, ctx, result);
     // the menu said it when it was first shown
     if (timingOn() && command !== "menu") io.stderr(`${timingSaid(isAgent(env) ? "en" : ctx.uiLang())}\n`);
@@ -718,7 +784,7 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
     if (said instanceof UsageError && !said.usage && called?.path.length && callMistake(said, called)) said.usage = usageOf(called, own);
     // the usage is the agent's (or a program's): a person reads the error and its hint in their language, no English
     if (said instanceof StromError && said.usage && !json && !isAgent(env)) said.usage = undefined;
-    const code = printError(io, json, said, debug, lang, env, ran?.openedRoot());
+    const code = printError(io, json, said, debug, lang, env, ran?.openedRoot(), (text) => ran?.saidAgain(text, argv) ?? text);
     // (never from strom ask itself: it is the help offered)
     if (!json && lang && !backgroundOf(env) && !isAgent(env) && called?.path.join(" ") !== "ask") offerHelp(io, said, lang, ran);
     remind(io, ran, command, Date.now() - startedAt);
@@ -784,10 +850,11 @@ function slowHook(io: IO, env: Env, cwd: string, root: string | undefined, comma
 
 /**
  * A command noted in the journal of commands (strom error reads it, spec 070): one that ended with an error, and under
- * an agent every one — its arguments and its error's message masked, never a name.
+ * an agent every one, and strom app always (K083: whether the app was opened, and on what) — its arguments and its error's
+ * message masked, never a name.
  */
 function journal(env: Env, root: string | undefined, command: string | undefined, args: readonly string[], exit: number, err: unknown, startedAt: number, hook?: { hook: true; processMs: number; always: true }): void {
-  if (exit === EXIT.ok && !isAgent(env) && !hook?.always) return;
+  if (exit === EXIT.ok && !isAgent(env) && !hook?.always && command !== "app") return;
   try {
     const m = new Masker({ key: maskKey(env), home: userHome(env), vocabulary: stromVocabulary });
     const message = err instanceof Error ? err.message : undefined;

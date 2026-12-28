@@ -14,10 +14,12 @@ const opts = { skip: !hasGit };
 /** A Czech research of two people, the second one's record only in iCloud. */
 async function evicted(): Promise<{ w: World; placeholder: string }> {
   const w = new World();
-  w.env.STROM_LANG = "cs";
-  await w.withTree("Horákovi");
-  await w.ok(["person", "add", "Jan /Horák/", "--sex", "M"]);
-  await w.ok(["person", "add", "Josef /Horák/", "--sex", "M"]);
+  await w.ready("evicted", async () => {
+    w.env.STROM_LANG = "cs";
+    await w.withTree("Horákovi");
+    await w.ok(["person", "add", "Jan /Horák/", "--sex", "M"]);
+    await w.ok(["person", "add", "Josef /Horák/", "--sex", "M"]);
+  });
   const dir = path.join(w.cwd, "data", "persons");
   const placeholder = path.join(dir, ".P0002.json.icloud");
   fs.writeFileSync(placeholder, "bplist00");

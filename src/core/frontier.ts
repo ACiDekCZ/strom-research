@@ -46,10 +46,37 @@ export const RECORD_KINDS: Record<string, string[]> = {
 };
 const GENERAL_KINDS = ["church", "civil"];
 
-/** Is `name` the place `place` names? "Vavřinec čp. 13" and "Vavřinec, Blansko" are in Vavřinec. */
-function inPlace(place: string, name: string): boolean {
-  const n = foldText(name);
-  return !!n && (place === n || place.startsWith(n + " ") || place.startsWith(n + ","));
+/** The names (folded) a folded place is in: "vavrinec cp. 13" and "vavrinec, blansko" are in Vavřinec — itself, and what stands before each space or comma. */
+function placesOver(place: string): string[] {
+  const out = [place];
+  for (let i = 1; i < place.length; i++) if (place[i] === " " || place[i] === ",") out.push(place.slice(0, i));
+  return out;
+}
+
+/** The research's places by each name and its record sets by each place, folded, in the order of their lists. */
+interface Covering {
+  version: number;
+  places: Map<string, Set<Place>>;
+  sets: Map<string, Set<RecordSet>>;
+  order: Map<RecordSet, number>;
+}
+const coverings = new WeakMap<Tree, Covering>();
+/** Told once a version of the tree (every end of every line asks: names folded and compared millions of times). */
+function coveringOf(tree: Tree): Covering {
+  const had = coverings.get(tree);
+  if (had?.version === tree.version) return had;
+  const of: Covering = { version: tree.version, places: new Map(), sets: new Map(), order: new Map() };
+  const put = <T>(to: Map<string, Set<T>>, name: string, x: T) => {
+    const n = foldText(name);
+    if (n) (to.get(n) ?? to.set(n, new Set()).get(n)!).add(x);
+  };
+  for (const p of tree.list<Place>("place")) for (const n of p.names) put(of.places, n.name, p);
+  for (const [i, b] of tree.list<RecordSet>("recordset").entries()) {
+    of.order.set(b, i);
+    for (const pl of b.places) put(of.sets, pl, b);
+  }
+  coverings.set(tree, of);
+  return of;
 }
 
 /** Record sets that could hold an event of these kinds at `place` around `year`. */
@@ -57,13 +84,15 @@ export function recordsetsCovering(tree: Tree, place: string | undefined, year: 
   if (!place) return [];
   const key = foldText(place);
   // Names of the place and of the parishes it belonged to.
-  const names = [key];
-  for (const pl of tree.list<Place>("place"))
-    if (pl.names.some((n) => inPlace(key, n.name)))
-      for (const j of pl.jurisdictions) if (!year || ((!j.from || j.from <= year) && (!j.to || j.to >= year))) names.push(foldText(j.name));
-  return tree.list<RecordSet>("recordset").filter((b) => {
+  const of = coveringOf(tree);
+  const names = new Set([key]);
+  for (const over of placesOver(key))
+    for (const pl of of.places.get(over) ?? [])
+      for (const j of pl.jurisdictions) if (!year || ((!j.from || j.from <= year) && (!j.to || j.to >= year))) names.add(foldText(j.name));
+  const found = new Set<RecordSet>();
+  for (const n of names) for (const over of placesOver(n)) for (const b of of.sets.get(over) ?? []) found.add(b);
+  return [...found].sort((a, b) => of.order.get(a)! - of.order.get(b)!).filter((b) => {
     if (b.kinds.length && !b.kinds.some((k) => kinds.includes(k) || GENERAL_KINDS.includes(k))) return false;
-    if (!b.places.some((pl) => names.some((n) => inPlace(n, pl)))) return false;
     if (!year || !b.years) return true;
     const span = parseYears(b.years);
     return !span || (year >= span.from - 2 && year <= span.to + 2);

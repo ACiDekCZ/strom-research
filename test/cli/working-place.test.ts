@@ -29,7 +29,8 @@ function listen(url: string, until: (text: string) => boolean, ms = 10_000): { d
       });
     });
     req.on("error", () => {});
-    setTimeout(() => (req.destroy(), reject(new Error(`not heard: ${text}`))), ms);
+    const clock = setTimeout(() => (req.destroy(), reject(new Error(`not heard: ${text}`))), ms);
+    req.on("close", () => clearTimeout(clock)); // left running it keeps this process alive after the last test
   });
   return { done, started: ready };
 }

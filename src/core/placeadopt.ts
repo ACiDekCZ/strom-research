@@ -28,6 +28,7 @@ import { Settings } from "./config.ts";
 import { knownTreesIn, Tree, TREE_FILE } from "./tree.ts";
 import { RECORD_TYPES, type Place } from "./model.ts";
 import { PLACES_FILE, placeNamed, readCatalog, readPlaces, regionIdOk, unmappedPlaces, type PlaceMap, type RegionLink } from "./pastevents.ts";
+import { ofFolder } from "./remembered.ts";
 
 /** Records of one place in two trees within so many km: the same place. */
 export const SAME_KM = 2;
@@ -87,7 +88,7 @@ interface Other {
 }
 
 /** Per process: each other tree read once while its strom.json, map and place records stay as they were. */
-const memo = new Map<string, { sig: string; other: Other | null }>();
+const memo = ofFolder(new Map<string, { sig: string; other: Other | null }>());
 
 function signature(root: string): string {
   return [TREE_FILE, PLACES_FILE, path.join("data", RECORD_TYPES.place.dir)]

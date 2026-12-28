@@ -71,7 +71,7 @@ register({
   ],
   summary: "Any record by its ID (P…, F…, S…, T…, K…, E…, B0001:57 …) — several at once; what is no ID is found",
   group: "start",
-  tree: true,
+  tree: true, quotes: true,
   description:
     "Each ID is shown by the show command of its kind (P → person show, T → task show, K: the lesson with its detail,\n" +
     "E: the fact and whose it is). Several IDs: one after another. Anything else is looked for as strom find does.",

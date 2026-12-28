@@ -15,7 +15,7 @@ export interface GedFinding {
 const LINE = /^(\d{1,2}) (?:(@[^@ ]+@) )?([A-Za-z0-9_]+)(?: (.*))?$/;
 
 // the address structure of 5.5.1 beside ADDR: EMAIL (a person's contact, spec 134 U11), PHON, FAX, WWW
-const EVENT_DETAIL = ["TYPE", "DATE", "PLAC", "AGE", "SOUR", "NOTE", "ASSO", "_WITN", "CAUS", "ADDR", "EMAIL", "PHON", "FAX", "WWW", "AGNC", "RELI", "OBJE", "HUSB", "WIFE", "_STROM_STATUS", "_STROM_ORIGIN", "_STROM_WAS", "_STROM_EID", "_STROM_CONFIRMED", "_STROM_VERIFY", "_STROM_CHECKED", "_STROM_SHARE", "_STROM_ROLE"];
+const EVENT_DETAIL = ["TYPE", "DATE", "PLAC", "AGE", "SOUR", "NOTE", "ASSO", "_WITN", "CAUS", "ADDR", "EMAIL", "PHON", "FAX", "WWW", "AGNC", "RELI", "OBJE", "HUSB", "WIFE", "_STROM_STATUS", "_STROM_ORIGIN", "_STROM_FROM", "_STROM_WAS", "_STROM_EID", "_STROM_CONFIRMED", "_STROM_VERIFY", "_STROM_CHECKED", "_STROM_SHARE", "_STROM_ROLE"];
 const INDI_EVENTS = [
   "BIRT", "DEAT", "BAPM", "CHR", "CHRA", "CONF", "FCOM", "BARM", "BASM", "ORDN", "EDUC", "GRAD", "OCCU", "RESI", "EMIG", "IMMI",
   "NATU", "RELI", "TITL", "NATI", "ADOP", "WILL", "PROB", "BURI", "CREM", "CENS", "EVEN", "RETI", "BLES", "CAST", "DSCR", "IDNO",
@@ -28,7 +28,7 @@ const ORIGINAL_ID_TAGS = ["_XREF", "_UID", "UID", "RIN", "EXID", "_FSFTID", "AFN
 
 /** Allowed child tags by parent context ("INDI", "INDI.BIRT", …). CONC/CONT are allowed under anything with text. */
 const CHILDREN: Record<string, string[]> = {
-  HEAD: ["SOUR", "DEST", "DATE", "SUBM", "SUBN", "FILE", "COPR", "GEDC", "CHAR", "LANG", "PLAC", "NOTE", "_STROM_TREE", "_STROM_HEAD", "_STROM_LINKS", "_STROM_ASOF", "_STROM_MODE", "_STROM_MARRIED_LAST", "_STROM_LINES", "_STROM_IMPORT", "_STROM_DIRECTIONS", "_STROM_DIRECTION", "_STROM_BRANCH", "_STROM_PRIVACY", "_STROM_LISTS", "_STROM_VIEWS", "_STROM_CROPS"],
+  HEAD: ["SOUR", "DEST", "DATE", "SUBM", "SUBN", "FILE", "COPR", "GEDC", "CHAR", "LANG", "PLAC", "NOTE", "_STROM_TREE", "_STROM_HEAD", "_STROM_LINKS", "_STROM_ASOF", "_STROM_MODE", "_STROM_MARRIED_LAST", "_STROM_LINES", "_STROM_LINE_NAMES", "_STROM_IMPORT", "_STROM_DIRECTIONS", "_STROM_DIRECTION", "_STROM_BRANCH", "_STROM_PRIVACY", "_STROM_LISTS", "_STROM_VIEWS", "_STROM_CROPS"],
   // a file with the living protected (spec 151): its mode and how many of the living
   "HEAD._STROM_PRIVACY": ["_LIVING"],
   // the research's lines and the branches off them (the Strom profile, APP_SHOWS_RESEARCH_TABLE)
@@ -41,7 +41,7 @@ const CHILDREN: Record<string, string[]> = {
   "HEAD._STROM_LINKS": ["_SCHEME"],
   "HEAD.GEDC": ["VERS", "FORM"],
   "HEAD.DATE": ["TIME"],
-  INDI: ["NAME", "SEX", "FAMC", "FAMS", "NOTE", "SOUR", "REFN", "ASSO", "ALIA", "OBJE", "RESN", "RIN", "CHAN", "_STORY", "_STROM_CONFLICT", "_STROM_HYPO", "_STROM_SEARCHED", "_STROM_EDGE", "_STROM_ISLAND", "_STROM_LINE", "_STROM_SEX_ORIGIN", "_STROM_IMPORT", "_STROM_XID", "_STROM_DIRECTION", "_STROM_WAIT", "_STROM_ADDED", "_STROM_FAMS_ORDER", ...INDI_EVENTS],
+  INDI: ["NAME", "SEX", "FAMC", "FAMS", "NOTE", "SOUR", "REFN", "ASSO", "ALIA", "OBJE", "RESN", "RIN", "CHAN", "_STORY", "_STROM_CONFLICT", "_STROM_HYPO", "_STROM_SEARCHED", "_STROM_EDGE", "_STROM_ISLAND", "_STROM_LINE", "_STROM_LINE_NAME", "_STROM_SEX_ORIGIN", "_STROM_IMPORT", "_STROM_XID", "_STROM_DIRECTION", "_STROM_WAIT", "_STROM_ADDED", "_STROM_FAMS_ORDER", ...INDI_EVENTS],
   // a person's places among the lines, the tasks about them waiting outside (the Strom profile, APP_SHOWS_RESEARCH_TABLE)
   "INDI._STROM_DIRECTION": ["TYPE", "_BRANCH"],
   "INDI._STROM_WAIT": ["TYPE", "TITL", "_ON", "_GROUP", "STAT", "_SENT", "_PRIO"],
@@ -62,7 +62,9 @@ const CHILDREN: Record<string, string[]> = {
   "_VAR._AGAINST": ["SOUR"],
   _LINK: ["_PERS", "_FAM", "_PAR"],
   _INTREE: ["_PERS", "_FAM"],
-  "INDI._STROM_SEARCHED": ["TITL", "DATE", "RESN", "_AT"],
+  "INDI._STROM_SEARCHED": ["TITL", "DATE", "RESN", "_AT", "_STROM_FROM"],
+  // whom a value came from: the result of a task handed over (the bridge's /tree.ged)
+  _STROM_FROM: ["_RESULT", "_TASK"],
   "INDI._STROM_EDGE": ["_SCOPE", "_RESEARCH", "_GEN", "_END", "_NEXT", "_EST", "DATE", "_RECORDS", "_BOOK", "_COVERED", "_NORECORDS", "_TASK", "_TRIED", "_HYPO", "_CONFLICT", "_SEARCHES", "_SESSIONS", "_LAST"],
   "INDI._STROM_ISLAND": ["_HYPO", "_HELD"],
   // one join of a hypothesis at the edge: the variants that name the person, the family off the tree it belongs to
@@ -71,7 +73,7 @@ const CHILDREN: Record<string, string[]> = {
   // a value's or a decision's source the person deleted (spec 117): in place of its SOUR
   // and under a decision the value it chose, as the fact holds it (spec 196 §G.1)
   _STROM_VALUE: ["SOUR", "_STROM_SIDE", "_STROM_RAW", "_STROM_RETRACTED", "_STROM_FAM", "_STROM_PARENT", "_STROM_EFFECT", "_STROM_SENT", "_STROM_VALUE"],
-  "INDI.NAME": ["TYPE", "GIVN", "SURN", "NPFX", "NSFX", "NICK", "SPFX", "SOUR", "NOTE", "_STROM_PRIMARY", "_STROM_ORIGIN", "_STROM_WAS", "_STROM_STATUS", "_STROM_EID", "_STROM_CONFIRMED", "_STROM_VERIFY", "_STROM_CHECKED"],
+  "INDI.NAME": ["TYPE", "GIVN", "SURN", "NPFX", "NSFX", "NICK", "SPFX", "SOUR", "NOTE", "_STROM_PRIMARY", "_STROM_ORIGIN", "_STROM_FROM", "_STROM_WAS", "_STROM_STATUS", "_STROM_EID", "_STROM_CONFIRMED", "_STROM_VERIFY", "_STROM_CHECKED"],
   // a family tree's value changed since: its import, the part, the key to put it back
   _STROM_WAS: ["_STROM_IMPORT", "_PART", "_REF"],
   // a fact waiting for its verification against the original: its task's place in the queue; the last verification
@@ -95,7 +97,7 @@ const CHILDREN: Record<string, string[]> = {
   // and WWW: the page of its scan in the online archive (the app links it)
   // and, for an app that reads them, the location field by field: folio, image, the rest (APP_READS_SOURCE_FIELDS);
   // a REPO with no pointer carries the call number of a source of no archive known (GEDCOM 5.5.1 allows it)
-  SOUR: ["TITL", "AUTH", "ABBR", "PUBL", "TEXT", "REPO", "NOTE", "REFN", "DATA", "OBJE", "RIN", "CHAN", "_STROM_READ", "_STROM_VERIFIED", "_STROM_READING", "_STROM_IMG_OMITTED", "_STROM_ORIG", "_STROM_FOLIO", "_STROM_IMAGE", "_STROM_LOCATOR"],
+  SOUR: ["TITL", "AUTH", "ABBR", "PUBL", "TEXT", "REPO", "NOTE", "REFN", "DATA", "OBJE", "RIN", "CHAN", "_STROM_READ", "_STROM_VERIFIED", "_STROM_READING", "_STROM_IMG_OMITTED", "_STROM_ORIG", "_STROM_FROM", "_STROM_FOLIO", "_STROM_IMAGE", "_STROM_LOCATOR"],
   "SOUR._STROM_READING": ["_STROM_ENTRY"],
   "SOUR._STROM_READ": ["_CONF", "_TXT"],
   "SOUR._STROM_IMG_OMITTED": ["_STROM_CLIP"],
@@ -129,7 +131,7 @@ const CHILDREN: Record<string, string[]> = {
 };
 
 /** Values the Strom app joins from CONC lines though GEDCOM 5.5.1 gives them none: a long place, name, label (its file). */
-const JOINED_TAGS = new Set(["PLAC", "NAME", "_WITN", "PAGE", "TYPE", "SOUR", "REFN", "AGE", "_STROM_WAS", "_STROM_VALUE"]);
+const JOINED_TAGS = new Set(["_STROM_LINE_NAME", "PLAC", "NAME", "_WITN", "PAGE", "TYPE", "SOUR", "REFN", "AGE", "_STROM_WAS", "_STROM_VALUE"]);
 const TEXT_TAGS = new Set(["_STROM_FOLIO", "_STROM_IMAGE", "_STROM_LOCATOR", "_ON", "_STROM_WHY", "_WHY", "_STROM_SRC", "_STROM_UNLOCATED", "_STROM_NEEDS", "NOTE", "TEXT", "TITL", "PAGE", "AUTH", "PUBL", "_STORY", "DATA", "COPR", "ADDR", "CAUS", "FILE", "_URL", "WWW", "VAL", "DECI", "_AGAINST"]);
 const EXTENSIONS = new Set([
   "_STORY", "_WITN", "_FREL", "_MREL", "_STROM_KIND", "_URL", "_STROM_TREE", "_STROM_HEAD", "_STROM_LINKS", "_STROM_CLIP",
@@ -161,7 +163,7 @@ const EXTENSIONS = new Set([
   // the wording of a source's transcript, and the day the user confirmed it (under _STROM_READ)
   "_TXT", "_CONF",
   // a source the research can read again from its original here
-  "_STROM_ORIG",
+  "_STROM_ORIG", "_STROM_FROM", "_RESULT",
   // a source's location field by field: its folio, image, the rest
   "_STROM_FOLIO", "_STROM_IMAGE", "_STROM_LOCATOR", "_STROM_DERIVED",
   // an excerpt's original by its content, and how its picture lies
@@ -170,6 +172,8 @@ const EXTENSIONS = new Set([
   "_MIME", "_WIDTH", "_HEIGHT", "_BYTES",
   // the bounds of a lineage the person set (on a person), and the header's mark that the file says them
   "_STROM_LINE", "_STROM_LINES",
+  // the names of lineages given by hand, and the header's mark that the file says them
+  "_STROM_LINE_NAME", "_STROM_LINE_NAMES",
   // the research's place records and each fact's place pointing to its record
   "_STROM_PLACE", "_STROM_JUR", "_STROM_IN", "_STROM_BY", "_STROM_AT", "_STROM_WHY", "_STROM_SRC", "_STROM_UNLOCATED", "_STROM_NEEDS",
   // where a value came from, the family tree's value changed since, the imports in the header

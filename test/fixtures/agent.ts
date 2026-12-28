@@ -103,6 +103,15 @@ if (mode === "limit-once" && !(await import("node:fs")).existsSync(".strom/agent
   console.log(at ? `Claude usage limit reached. Your limit resets at ${at}.` : "Claude usage limit reached.");
   process.exit(1);
 }
+// a run of strom task review: each task of its brief dropped ("review"), said not to be sure of ("review-unsure"), or no
+// word of any ("review-silent"); then done with it
+if (mode.startsWith("review") && task) {
+  if (mode !== "review-silent")
+    for (const m of new Set([...prompt.matchAll(/^### (T\d+) \(/gm)].map((x) => x[1]!)))
+      strom("task", "review", m, "--propose", "drop", "--why", "beze smyslu po rozhodnutí", ...(mode === "review-unsure" ? ["--unsure"] : []));
+  strom("session", "close", "--done", "přehodnoceno", "--next", "nic");
+  process.exit(0);
+}
 if (mode === "die") process.exit(0); // leaves the session open
 // holds its task (test/cli/holds.test.ts): its first session says who it is (AGENT_DIR/agent.json) and waits, writing
 // nothing, until AGENT_DIR/go is there — then a read and two writes, how each ended in AGENT_DIR/after.json; a later

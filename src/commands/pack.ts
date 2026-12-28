@@ -18,6 +18,7 @@ import { syncAgentFiles } from "../agents/files.ts";
 import { setupWizard } from "../cli/wizard.ts";
 import { isAgent } from "../core/which.ts";
 import { ensureShared } from "./setup.ts";
+import { taskPackAt, unpackTask } from "./taskunpack.ts";
 import { stillHere, stillHereSaid } from "./trees.ts";
 
 /** Where a package goes unless named: the desktop (else the home), the tree's name and the day, a free name. */
@@ -136,26 +137,31 @@ register({
 
 register({
   path: ["unpack"],
-  summary: "Put a research someone packed for you in place and take it over on this computer (the person runs this)",
+  summary: "Put a research someone packed for you, or a task handed over, in place and take it over on this computer (the person runs this)",
   group: "research",
   description:
-    "The ZIP file of strom pack, or the folder it was unpacked into. The tree goes among the trees (a free name), its\n" +
-    "images into the shared folder (each checked against its SHA-256), its connectors into the plugins where there is\n" +
-    "none of that name (yours stays); the tree is checked whole and taken over on this computer. It adds connectors:\n" +
-    "only the person at the computer runs it — never an agent.",
+    "The ZIP file of strom pack, or the folder it was unpacked into — or of strom task hand: one task, opened as a small\n" +
+    "research of its own, its result written there with strom task return. The tree of a whole research goes among the\n" +
+    "trees (a free name), its images into the shared folder (each checked against its SHA-256), its connectors into the\n" +
+    "plugins where there is none of that name (yours stays); the tree is checked whole and taken over on this computer.\n" +
+    "It adds connectors: only the person at the computer runs it — never an agent.",
   args: [{ name: "file", description: "the ZIP file (or the folder it was unpacked into)", required: true }],
-  examples: ['strom unpack "~/Downloads/Novákovi 2026-09-29.zip"'],
+  examples: ['strom unpack "~/Downloads/Novákovi 2026-09-29.zip"', 'strom unpack "~/Downloads/T0002 Jan Novák 2026-12-26.zip"'],
   async run(ctx, { args }) {
     const lang = ctx.uiLang();
     const src = ctx.resolvePath(args[0]!);
+    // one task handed over (spec 201), not a whole research
+    const task = taskPackAt(src);
+    const person = task ? "ui.unpack.task.person" : "ui.unpack.person";
     // the English an agent (and a program) goes by; a person (a script, a launcher) reads it in their language
-    if (!ctx.interactive) throw new NeedsConsentError([{ key: "unpack", kind: "consent", question: ui("en", "ui.unpack.person"), set: `strom unpack "${src}"` }], ui(lang, "ui.unpack.person"));
+    if (!ctx.interactive) throw new NeedsConsentError([{ key: "unpack", kind: "consent", question: ui("en", person), set: `strom unpack "${src}"` }], ui(lang, person));
     // someone new to strom (a launcher of the package installed it just now): the setup wizard first
     if (!ctx.settings.home() && !isAgent(ctx.env)) {
       await setupWizard(ctx);
       ctx.settings.reload();
     }
     await ctx.requireHome();
+    if (task) return unpackTask(ctx, task);
     const treesDir = ctx.settings.trees()!.value;
     const shared = ctx.settings.shared()!.value;
     const pack = findPack(src);

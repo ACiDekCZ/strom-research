@@ -27,6 +27,8 @@ import { gather, gatherable, ungather } from "../core/gather.ts";
 import { closedSuggestions, closeSuggestion, suggestKey, suggestNow, SuggestNone, type ClosedSuggestion, type SuggestItem } from "../core/suggest.ts";
 import { headOf } from "../core/stamp.ts";
 import { humanDay } from "../cli/human.ts";
+import { idOrder } from "../core/idorder.ts";
+import { refuseInSmall } from "../core/smalltree.ts";
 
 function int(v: unknown, name: string): number | undefined {
   if (v === undefined) return undefined;
@@ -185,7 +187,7 @@ register(
     path: ["research", "list"],
     summary: "Researches in this tree, in the order of work (1 = first)",
     group: "research",
-    tree: true,
+    tree: true, quotes: true,
     options: [{ name: "state", type: "string", value: "<state>", description: "active, paused or done" }],
     run(ctx, { opts }) {
       const tree = ctx.tree();
@@ -440,7 +442,7 @@ register(
     path: ["research", "show"],
     summary: "One research: goal, focus person, known ancestors (a line of descendants: the descendants), what is missing",
     group: "research",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "research", description: "ID (G0001) or part of the name (default: the one active research)" }],
     run(ctx, { args }) {
       const tree = ctx.tree();
@@ -617,6 +619,7 @@ register({
     const tree = ctx.tree();
     // its tasks are the agent's work: refused where nobody researches, before anything is asked or written
     refuseInArchive(tree, "strom review", detectAgent(ctx.env) ?? ctx.settings.agent(tree.config).value);
+    refuseInSmall(tree, "strom review");
     const unproven = !!opts.unproven;
     if (unproven && args.length) throw new UsageError("--unproven reviews the people without a record — no person with it", { hint: "strom review --unproven · or strom review <person>" });
     if (!unproven && !args.length) throw new UsageError("whom? a person, several, or --unproven", { hint: "strom review P0001 · strom review P0001 P0002 · strom review --unproven" });
@@ -741,7 +744,7 @@ function unprovenBatch(tree: Tree, existing: Research | undefined, max: number, 
   const order: Record<string, number> = { named: 0, leads: 1, none: 2 };
   const rest = all
     .filter((u) => !keep.includes(u.person.id))
-    .sort((a, b) => Number(before.has(a.person.id)) - Number(before.has(b.person.id)) || order[a.kind]! - order[b.kind]! || a.person.id.localeCompare(b.person.id));
+    .sort((a, b) => Number(before.has(a.person.id)) - Number(before.has(b.person.id)) || order[a.kind]! - order[b.kind]! || idOrder(a.person.id, b.person.id));
   // only those strom has work for: what it would propose for all of them, asked once
   const draft = { ...(existing ?? { id: "G?", type: "research", name: "", direction: "person", state: "active", notes: [] }), review: { ...review, people: rest.map((u) => u.person.id), unproven: true } } as Research;
   const planned = researchProposals(tree, { ...draft, focus: rest[0]?.person.id ?? "" }).map((x) => x.proposal);

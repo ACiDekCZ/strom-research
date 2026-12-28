@@ -39,14 +39,16 @@ const appFile = (w: World, version: string) =>
 
 async function setUp(witnessNote = "kovář z Lhoty"): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"], PERSON);
-  await w.ok(["source", "add", "Kniha usedlíků", "--kind", "other", "--date", "1900"], PERSON);
-  await w.ok(["event", "add", "P0001", "EVEN", "--label", "Odvod k vojsku", "--date", "23 DEC 1900", "--cite", "S0001", "--locator", "fol. 5", "--with", "witness:Jan Lhota (soused)"], PERSON); // E0001
-  await w.ok(["event", "add", "P0001", "EVEN", "--label", "Prodej pole", "--date", "23 DEC 1900", "--cite", "S0001", "--locator", "fol. 5", "--with", `witness:Jan Lhota (${witnessNote})`], PERSON); // E0002
-  await w.ok(["event", "edit", "E0001", "--note", A], PERSON);
-  await w.ok(["event", "edit", "E0002", "--note", B], PERSON);
+  await w.ready(`setUp ${JSON.stringify([witnessNote])}`, async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"], PERSON);
+    await w.ok(["source", "add", "Kniha usedlíků", "--kind", "other", "--date", "1900"], PERSON);
+    await w.ok(["event", "add", "P0001", "EVEN", "--label", "Odvod k vojsku", "--date", "23 DEC 1900", "--cite", "S0001", "--locator", "fol. 5", "--with", "witness:Jan Lhota (soused)"], PERSON); // E0001
+    await w.ok(["event", "add", "P0001", "EVEN", "--label", "Prodej pole", "--date", "23 DEC 1900", "--cite", "S0001", "--locator", "fol. 5", "--with", `witness:Jan Lhota (${witnessNote})`], PERSON); // E0002
+    await w.ok(["event", "edit", "E0001", "--note", A], PERSON);
+    await w.ok(["event", "edit", "E0002", "--note", B], PERSON);
+  });
   return w;
 }
 

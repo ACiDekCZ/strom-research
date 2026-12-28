@@ -31,17 +31,29 @@ test("runs started together never end on a task another took: each the next free
   await w.ok(["research", "new", "Předci Jana", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "ABT 1885", "--born-place", "Lhota"]);
   for (const what of ["Křest Jana", "Oddavky rodičů", "Křest otce", "Úmrtí děda", "Sčítání 1900", "Pozemková kniha"])
     await w.ok(["task", "add", what, "--level", "locate", "--where", "Lhota", "--why", "rodiče", "--done-when", "zápis", "--about", "P1"]);
-  // the gate: each run waits there until every run got there — all of them chose their task before any session began
+  // the gate: runs ask it one at a time, each with its task chosen before its turn. The first one asked lets its run go
+  // only once every other run waits for its turn (each try of it writes a file named by its process beside the turn's
+  // lock) — all of them chose their task before any session began
   const gate = path.join(w.home, "shared", "plugins", "gates", "spolu");
-  fs.mkdirSync(path.join(gate, "here"), { recursive: true });
+  const turns = path.join(w.home, "shared", "agents");
+  fs.mkdirSync(gate, { recursive: true });
+  fs.mkdirSync(turns, { recursive: true });
   fs.writeFileSync(path.join(gate, "gate.json"), JSON.stringify({ interface: 1, title: "Spolu", command: ["node", "gate.ts"] }));
   fs.writeFileSync(
     path.join(gate, "gate.ts"),
     `import fs from "node:fs";
-fs.mkdirSync("here/" + process.pid);
+const first = !fs.existsSync("asked.txt");
 fs.appendFileSync("asked.txt", process.env.STROM_NEXT_TASK + "\\n");
-const until = Date.now() + 60_000;
-while (fs.readdirSync("here").length < ${runs} && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
+if (first) {
+  const waiting = new Set<string>();
+  const turns = fs.watch(${JSON.stringify(turns)}, (_, name) => {
+    const pid = /^gate-.*\\.lock\\.(\\d+)\\..*\\.tmp$/u.exec(name ?? "")?.[1];
+    if (pid && pid !== String(process.ppid)) waiting.add(pid);
+  });
+  const until = Date.now() + 60_000;
+  while (waiting.size < ${runs - 1} && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
+  turns.close();
+}
 process.exit(0);
 `,
   );

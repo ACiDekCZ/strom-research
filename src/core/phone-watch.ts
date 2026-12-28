@@ -18,13 +18,15 @@ import { lineOf } from "./offline.ts";
 import { workOrder } from "./order.ts";
 import { waitingFor, type Waiting } from "./waiting.ts";
 import { recentNow } from "./recent.ts";
-import { runGit } from "./git.ts";
+import { headCommit } from "./git.ts";
 import { history, whoAtWork } from "./live.ts";
 import { agentsHere } from "./apps.ts";
 import { humanTask } from "../cli/human.ts";
 import { ui } from "../cli/ui.ts";
 import { lifespan } from "./people.ts";
 import { ALL_PREFIXES, type Person, type Research, type Session, type Task } from "./model.ts";
+import { ofFolder } from "./remembered.ts";
+import { isHanded } from "./handover.ts";
 
 /** How long the overview of the tree shown is kept (the page asks every 10 s); the marks of the other trees in the switcher. */
 export const OVERVIEW_MS = 15_000;
@@ -93,12 +95,12 @@ export function phoneLineKey(tree: Tree, id: string): string {
   return crypto.createHash("sha256").update(`${tree.config.id}:${id}`).digest("hex").slice(0, 12);
 }
 
-/** The lines in the order of work, each with its tasks not finished (its own and those that help it). */
+/** The lines in the order of work, each with its tasks not finished (its own and those that help it; none handed over). */
 function phoneLines(tree: Tree, all: Scope[]): PhoneLine[] {
   const line = lineOf(tree, all);
   const tasks = new Map<string, number>();
   for (const t of tree.list<Task>("task")) {
-    if (!["open", "doing", "parked", "waiting"].includes(t.state)) continue;
+    if (!["open", "doing", "parked", "waiting"].includes(t.state) || isHanded(t)) continue;
     const id = line(t);
     if (id) tasks.set(id, (tasks.get(id) ?? 0) + 1);
   }
@@ -231,26 +233,26 @@ export function forPhone(text: string): string {
 
 const taskText = (tree: Tree, t: Task) => forPhone(humanTask(tree, t.what, tree.lang, { asWritten: true }));
 
-function head(root: string): string {
-  const r = runGit(root, ["rev-parse", "HEAD"]);
-  return r.status === 0 ? r.stdout.trim() : "";
+/** The research's head now ("" with no commit). */
+export function headOf(root: string): string {
+  return headCommit(root) ?? "";
 }
 
-/** What waits for the person, as the bridge's /status waiting gives it. */
-function waitingOf(tree: Tree, env: Env, all: Scope[]) {
+/** What waits for the person, as the bridge's /status waiting gives it — but the tasks handed over: they wait for others. */
+export function waitingOf(tree: Tree, env: Env, all: Scope[]) {
   const settings = new Settings(env, {});
   return waitingFor(tree, {
     shared: settings.shared()?.value,
     claude: () => settings.agent(tree.config).value === "claude" && agentsHere(env).some((a) => a.id === "claude" && a.cli),
     stories: true,
     scopes: all,
-  });
+  }).filter((w) => !w.task || !isHanded(w.task));
 }
 
-const marksKept = new Map<string, { at: number; value: TreeMarks }>();
+const marksKept = ofFolder(new Map<string, { at: number; value: TreeMarks }>());
 // what waits is kept whole beside the overview: the page asks for more of the same list the overview began
-const overviewKept = new Map<string, { at: number; key: string; value: Pick<Overview, "now" | "lastWorked" | "waiting">; tree?: Tree; waits: Waiting[] }>();
-const logKept = new Map<string, { head: string; limit: number; value: { changes: Change[]; more: boolean } }>();
+const overviewKept = ofFolder(new Map<string, { at: number; key: string; value: Pick<Overview, "now" | "lastWorked" | "waiting">; tree?: Tree; waits: Waiting[] }>());
+const logKept = ofFolder(new Map<string, { head: string; limit: number; value: { changes: Change[]; more: boolean } }>());
 
 /** An agent at work on a tree, and how much waits for the person (none of either in an archive). */
 export function treeMarks(root: string, env: Env, tree?: Tree): TreeMarks {
@@ -268,15 +270,24 @@ export function treeMarks(root: string, env: Env, tree?: Tree): TreeMarks {
  * the newest change are asked each time (kept by recent.ts, the head alone).
  */
 export function treeOverview(root: string, env: Env): Overview {
-  const h = head(root);
+  return overviewAndWaits(root, env).overview;
+}
+
+/**
+ * The overview, and the list of what waits it was worked out with when it was worked out now (the widget's own count:
+ * the same list, never made twice); none when the overview is one kept. `opened`: the tree the caller read already at the
+ * head it says, used while the research is still at it.
+ */
+export function overviewAndWaits(root: string, env: Env, opened?: { tree: Tree; head: string }): { overview: Overview; waits?: Waiting[] } {
+  const h = headOf(root);
   const recent = h ? recentNow(root, env, h) : undefined;
   const day = recent ? { day: { persons: recent.persons.added, sources: recent.sources.added, saves: recent.commits } } : {};
   const latest = h ? { latest: h.slice(0, 12) } : {};
   const workers = liveWorkers(root);
   const key = [h, ...workers.map((w) => `${w.id}:${w.since}:${w.paused?.until ?? ""}`)].join("|");
   const kept = overviewKept.get(root);
-  if (kept && kept.key === key && Date.now() - kept.at < OVERVIEW_MS) return { ...kept.value, ...day, ...latest };
-  const tree = Tree.open(root, env);
+  if (kept && kept.key === key && Date.now() - kept.at < OVERVIEW_MS) return { overview: { ...kept.value, ...day, ...latest } };
+  const tree = opened && h && opened.head === h ? opened.tree : Tree.open(root, env);
   let value: Pick<Overview, "now" | "lastWorked" | "waiting" | "lines">;
   let waits: Waiting[] = [];
   if (actsAsArchive(tree)) value = { now: [], waiting: { n: 0, items: [] } };
@@ -305,7 +316,7 @@ export function treeOverview(root: string, env: Env): Overview {
       };
     });
     const sessions = tree.list<Session>("session");
-    const last = sessions.map((s) => s.ended ?? s.started).sort().at(-1);
+    const last = sessions.filter((s) => !s.from).map((s) => s.ended ?? s.started).sort().at(-1);
     waits = waitingOf(tree, env, all);
     const items = waits.slice(0, WAITING_SHOWN).map((w) => waitingLine(tree, w));
     const lines = phoneLines(tree, all);
@@ -313,7 +324,7 @@ export function treeOverview(root: string, env: Env): Overview {
     marksKept.set(root, { at: Date.now(), value: { working: now.some((l) => !l.paused), waiting: waits.length } });
   }
   overviewKept.set(root, { at: Date.now(), key, value, tree, waits });
-  return { ...value, ...day, ...latest };
+  return { overview: { ...value, ...day, ...latest }, waits };
 }
 
 /** One of what waits as the phone shows it, whole; a text of nothing but IDs, paths and links: said in general. */
@@ -337,7 +348,7 @@ export function treeWaiting(root: string, env: Env, from: number, limit: number)
 
 /** The last changes the research saved, newest first, as the bridge's /log gives them (each commit, its lines). */
 export function treeLog(root: string, env: Env, limit = LOG_PHONE): { changes: Change[]; more: boolean } {
-  const h = head(root);
+  const h = headOf(root);
   if (!h) return { changes: [], more: false };
   const kept = logKept.get(root);
   if (kept && kept.head === h && kept.limit === limit) return kept.value;

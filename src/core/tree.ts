@@ -14,9 +14,11 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { refusedWrite } from "./transcriptguard.ts";
+import { refusedHanded } from "./handover.ts";
 import { takesAway, type AddOnly } from "./addonly.ts";
-import { readJson, readJsonIfExists, writeJson, appendJsonLine, writeFileAtomic, renameRetrying, readFileRetrying, removeRetrying, type HeldError } from "./json.ts";
+import { folderStamp, readJson, readJsonIfExists, writeJson, appendJsonLine, writeFileAtomic, renameRetrying, readFileRetrying, removeRetrying, type HeldError } from "./json.ts";
 import { acquireLock, withLock } from "./lock.ts";
+import { idOrder } from "./idorder.ts";
 
 /** How long a writer waits for the tree while another one works (a long intake, a batch). */
 const LOCK_WAIT_MS = 120_000;
@@ -25,13 +27,14 @@ import { factMarksAfter, settledRecord, validateRecord } from "./validate.ts";
 import { imageRecordsOf } from "./mediaindex.ts";
 import { NeedsConsentError, StromError, UsageError } from "./errors.ts";
 import * as git from "./git.ts";
-import { opsLogs } from "./opslog.ts";
+import { closedDays, opsLogs } from "./opslog.ts";
 import { commitSeal, createKey, fingerprint, loadKey, settleKey, sha256, signOp, verifyCommitSeal, verifyOp, type SealedFile } from "./seal.ts";
 import { stringifyCanonical } from "./json.ts";
 import type { Env } from "./paths.ts";
 import { lastBackup } from "./backup.ts";
 import { diskVersion } from "./self.ts";
 import { compareVersions } from "./semver.ts";
+import { ofFolder } from "./remembered.ts";
 
 export const TREE_FILE = "strom.json";
 /** The code of a write refused because the research is sealed on another computer (CLI, the bridge: 409). */
@@ -39,7 +42,7 @@ export const SEAL_FOREIGN = "seal.foreign";
 
 // between releases the candidate being made (a bridge run from the sources says what it is: the Strom app goes by it);
 // at a release the release's own (package.json)
-export const VERSION = "1.46.0";
+export const VERSION = "1.47.0";
 
 /** .strom/cut-write.json: the files of a write under way, each with its content and the hash of what it was before (none: not there). */
 interface CutWrite {
@@ -47,7 +50,7 @@ interface CutWrite {
 }
 
 /** What a new research is settled with from the start: nothing an older strom counted otherwise to set right in it. */
-export const NEW_TREE_SETTLED: readonly string[] = ["readers-1", "proven-originals-1", "origins-1", "verify-originals-1", "origins-tree-1", "name-status-1"];
+export const NEW_TREE_SETTLED: readonly string[] = ["readers-1", "proven-originals-1", "origins-1", "verify-originals-1", "origins-tree-1", "name-status-1", "app-edits-1"];
 
 export interface Op {
   at: string;
@@ -67,6 +70,12 @@ export interface Op {
    */
   from?: "app" | "terminal";
   reason?: string;
+  /**
+   * The items of the records' lists this operation wrote another value over by the person's yes (core/guard.ts keptItem):
+   * a name, a partner, a note known by its words — no loss, and nothing else of the record is excused by it. Optional — an
+   * older strom reads it as any field it signs over.
+   */
+  replaced?: string[];
   /** Files written by this operation with their SHA-256 (tamper evidence). */
   files: SealedFile[];
   /** Signature of the previous operation in the same log (hash chain). */
@@ -232,7 +241,7 @@ interface FactIndex {
 }
 
 /** The numbers of a record's facts (a person's or a family's; none of any other). */
-const factIds = (r: AnyRecord | undefined): string[] => (r?.type === "person" || r?.type === "family" ? ((r as { events?: { id: string }[] }).events ?? []).map((e) => e.id) : []);
+export const factIds = (r: AnyRecord | undefined): string[] => (r?.type === "person" || r?.type === "family" ? ((r as { events?: { id: string }[] }).events ?? []).map((e) => e.id) : []);
 
 const FACT_NUMBER = /^E(\d+)$/u;
 
@@ -245,9 +254,9 @@ export function blobOf(rec: AnyRecord): string | undefined {
 }
 
 /** A record's file read, with the content it was read of (blobOf). */
-function readRecord(file: string): AnyRecord {
+function readRecord(file: string, folder?: string): AnyRecord {
   let blob = "";
-  const rec = settledRecord(readJson<AnyRecord>(file, (bytes) => (blob = git.blobName(bytes))));
+  const rec = settledRecord(readJson<AnyRecord>(file, (bytes) => (blob = git.blobName(bytes)), folder));
   readOf.set(rec, blob);
   return rec;
 }
@@ -296,9 +305,9 @@ export class Tree {
   static onCommit: ((tree: Tree, ops: Op[], commit: string) => void) | undefined;
   /**
    * Told of each record written of the types it names, with what it was before (core/taskreview.ts: a change that
-   * makes open tasks worth a second look). Never told of a dry run's writes.
+   * makes open tasks worth a second look; core/secondowed.ts: facts written from an image). Never told of a dry run's writes.
    */
-  static onPut: { types: ReadonlySet<string>; seen: (tree: Tree, prev: AnyRecord | undefined, next: AnyRecord) => void } | undefined;
+  static readonly onPut: { types: ReadonlySet<string>; seen: (tree: Tree, prev: AnyRecord | undefined, next: AnyRecord) => void }[] = [];
 
   readonly env: Env;
   /** Bumped on every write; lets derived indexes know they are stale. */
@@ -327,14 +336,14 @@ export class Tree {
   }
 
   /** Create a new tree folder with a git repository and a first commit. */
-  static create(root: string, name: string, lang: string, env: Env): Tree {
+  static create(root: string, name: string, lang: string, env: Env, o: { id?: string } = {}): Tree {
     if (fs.existsSync(root) && fs.readdirSync(root).length > 0)
       throw new UsageError(`folder is not empty: ${root}`, { hint: "choose a new folder name" });
     if (!git.gitVersion()) throw git.gitMissingError();
     fs.mkdirSync(root, { recursive: true });
     // a new research has nothing an older strom counted otherwise: the readers and proven facts are right from the start
     // (core/readers.ts READERS_SETTLED, core/provenfix.ts PROVEN_SETTLED — literal here, the same words a test checks)
-    const config: TreeConfig = { schema: SCHEMA_VERSION, id: crypto.randomUUID(), name, lang, created: now(), createdWith: VERSION, settled: [...NEW_TREE_SETTLED] };
+    const config: TreeConfig = { schema: SCHEMA_VERSION, id: o.id ?? crypto.randomUUID(), name, lang, created: now(), createdWith: VERSION, settled: [...NEW_TREE_SETTLED] };
     writeJson(path.join(root, TREE_FILE), config);
     for (const d of ["data", "output", "notes", "inputs"]) fs.mkdirSync(path.join(root, d), { recursive: true });
     writeJson(path.join(root, "data", "_counters.json"), {});
@@ -344,6 +353,8 @@ export class Tree {
     const tree = new Tree(root, config, env);
     createKey(env, config.id);
     tree.commit(`Create tree "${name}"`);
+    // no older strom ever gave the app a file of it (core/eventwords.ts)
+    writeJson(path.join(root, ".strom", "event-words.json"), { bridge: null });
     return tree;
   }
 
@@ -485,6 +496,7 @@ export class Tree {
     if (this.dryRun) return; // a dry run's own writes live only in memory
     this.cache.clear();
     this.single.clear();
+    this.folders.clear();
     this.facts = undefined;
     this.lastSigs.clear();
     this.version++;
@@ -561,6 +573,7 @@ export class Tree {
       // the files are as they were: read again from them
       this.cache.clear();
       this.single.clear();
+      this.folders.clear();
     }
     this.facts = undefined;
     this.lastSigs.clear();
@@ -572,6 +585,46 @@ export class Tree {
     this.version++;
     this.epoch++;
   }
+
+  /**
+   * What `write` would write, with nothing written: the usual functions run in memory alone, each seeing what the one
+   * before it did, and the records and files they put come back to be written by the caller as one whole (putMany
+   * `whole`). The research is after it as it was before — in memory too, a record changed in place read again — but for
+   * the numbers handed out, which stay handed out. Who writes (`actor`, `personWrites`) is the caller's to set.
+   */
+  worked(write: () => void): { records: AnyRecord[]; files: { rel: string; content: string }[] } {
+    if (this.lockDepth === 0) throw new StromError("internal: worked() outside withTreeLock()");
+    if (this.collected || this.lineUndo || (this.dryRun && this.written.length)) throw new StromError("internal: worked() within another work");
+    const dry = this.dryRun;
+    const notices = this.notices.length;
+    const config = JSON.stringify(this.config);
+    const out = (this.collected = { records: new Map<string, AnyRecord>(), files: new Map<string, string>() });
+    const sp = this.savepoint();
+    this.dryRun = true;
+    try {
+      write();
+      if (JSON.stringify(this.config) !== config) throw new StromError("internal: worked() does not hold a change of the settings");
+      return { records: [...out.records.values()], files: [...out.files].map(([rel, content]) => ({ rel, content })) };
+    } finally {
+      const counters = this.counters;
+      this.collected = undefined;
+      this.dryRun = dry;
+      this.restore(sp);
+      this.counters = counters;
+      this.notices.length = notices;
+      if (JSON.stringify(this.config) !== config) {
+        for (const k of Object.keys(this.config)) delete (this.config as unknown as Record<string, unknown>)[k];
+        Object.assign(this.config, JSON.parse(config));
+      }
+      // of a dry run too: what was changed in place is in no file
+      this.cache.clear();
+      this.single.clear();
+      this.folders.clear();
+    }
+  }
+
+  /** What the work in memory put so far (worked). */
+  private collected: { records: Map<string, AnyRecord>; files: Map<string, string> } | undefined;
 
   /** Undo every change this command made — a failed command leaves nothing behind. */
   rollback(): string[] {
@@ -609,6 +662,7 @@ export class Tree {
     this.lineUndo = undefined;
     this.cache.clear();
     this.single.clear();
+    this.folders.clear();
     this.facts = undefined;
     this.lastSigs.clear();
     this.touchedOps.clear();
@@ -654,7 +708,9 @@ export class Tree {
     const held = (rel: string) => specs.some((p) => p === "." || p === "" || rel === p || rel.startsWith(`${p}/`));
     const files = [...new Set([...this.undo.keys(), ...(this.lineUndo?.keys() ?? [])])].filter((f) => held(this.relative(f)));
     if (!files.length) return;
-    const ignored = git.ignoredOf(this.root, files.map((f) => this.relative(f)));
+    // a file there named itself (not by its folder) was taken by git add, which refuses one git ignores: only the rest is asked about
+    const named = new Set(specs);
+    const ignored = git.ignoredOf(this.root, files.filter((f) => !named.has(this.relative(f)) || !fs.existsSync(f)).map((f) => this.relative(f)));
     for (const f of files) {
       if (ignored.has(this.relative(f))) continue;
       this.undo.delete(f);
@@ -681,11 +737,18 @@ export class Tree {
       if (type === "media" && !this.dryRun) {
         for (const rec of imageRecordsOf(this.root, dir, false)) map.set(rec.id, rec);
       } else if (fs.existsSync(dir)) {
-        for (const f of fs.readdirSync(dir).sort()) {
+        const stamp = this.folderOf(type);
+        for (const f of fs.readdirSync(dir).sort(idOrder)) {
           if (!f.endsWith(".json")) continue;
+          // one this process holds already wins below: its file is not read again
+          const held = this.single.get(f.slice(0, -5));
+          if (held && held.type === type) {
+            map.set(held.id, held);
+            continue;
+          }
           let rec: AnyRecord;
           try {
-            rec = readRecord(path.join(dir, f));
+            rec = readRecord(path.join(dir, f), stamp);
           } catch (e) {
             // one another program holds past the waits (Windows): no list without it — said as that, the command stopped
             if ((e as HeldError).heldFile) throw e;
@@ -729,6 +792,7 @@ export class Tree {
   /** The records of a type given instead of read (a state of the history made in memory: core/sync.ts rebuiltAt). */
   hold(type: RecordType, records: readonly AnyRecord[]): void {
     this.cache.set(type, new Map(records.map((r) => [r.id, r])));
+    this.version++;
   }
 
   /** The records of a type this process holds one by one (read or written before the whole type was loaded). */
@@ -743,6 +807,13 @@ export class Tree {
     return this.cache.has(type);
   }
 
+  /** The stamps of the records' folders as this look first asked (core/json.ts folderStamp), let go with what was read. */
+  private readonly folders = new Map<RecordType, string | undefined>();
+  private folderOf(type: RecordType): string | undefined {
+    if (!this.folders.has(type)) this.folders.set(type, folderStamp(path.join(this.dataDir, RECORD_TYPES[type].dir)));
+    return this.folders.get(type);
+  }
+
   /** One record. Reads just its file unless the whole type is already loaded. */
   get<T extends AnyRecord>(id: string): T | undefined {
     const type = typeOfId(id);
@@ -752,7 +823,7 @@ export class Tree {
     let one = this.single.get(id);
     if (one === undefined) {
       try {
-        one = readRecord(this.recordPath(type, id));
+        one = readRecord(this.recordPath(type, id), this.folderOf(type));
       } catch {
         one = null;
       }
@@ -892,6 +963,11 @@ export class Tree {
     return formatId(prefix, next);
   }
 
+  /** The numbers given under this lock are used by nothing: as if they were never given. Only where nothing was written. */
+  unallocate(): void {
+    this.counters = undefined;
+  }
+
   /** Preview the next ID without allocating it. */
   peekId(prefix: string): string {
     const counters = this.counters ?? readJsonIfExists<Record<string, number>>(this.countersFile()) ?? {};
@@ -949,6 +1025,18 @@ export class Tree {
     lastStamp = Math.max(Date.now(), lastStamp + 1);
     return new Date(lastStamp).toISOString();
   }
+
+  /** The operation log this process writes to now (tree-relative). */
+  get opsLog(): string {
+    return this.relative(this.opsFile());
+  }
+
+  /**
+   * Logs of a write known to have ended before its commit (tree-relative; strom input save brought to its end by the
+   * same write sent again): the next commit takes them with their files at once, not only once they lie untouched long
+   * enough to be nobody's (core/integrity.ts leftBehind).
+   */
+  readonly endedLogs = new Set<string>();
 
   /** Operation logs appended to by this process (tree-relative). */
   opsFilesTouched(): string[] {
@@ -1060,6 +1148,11 @@ export class Tree {
         if (!original || takesAway(original, record, this.addOnly)) throw taken;
       }
     }
+    // a task handed over: nobody moves it, the person neither — only its taking back does (core/handover.ts)
+    if (record.type === "task") {
+      const handed = refusedHanded(this.before(record, input), record);
+      if (handed) throw handed;
+    }
     if (this.personWrites || (record.type !== "source" && record.type !== "task")) return;
     const refused = refusedWrite(this.before(record, input), record, false);
     if (refused) throw refused;
@@ -1101,8 +1194,8 @@ export class Tree {
     this.guard(record, input);
     const facts = record.type === "person" || record.type === "family";
     if (facts) this.refuseSecondFact([{ record, before: () => this.before(record, input) }], takes);
-    const watch = !this.dryRun && Tree.onPut?.types.has(record.type) ? Tree.onPut : undefined;
-    const prev = watch ? this.before(record, input) : undefined;
+    const watch = this.dryRun ? [] : Tree.onPut.filter((w) => w.types.has(record.type));
+    const prev = watch.length ? this.before(record, input) : undefined;
     const file = this.recordPath(record.type, record.id);
     const content = stringifyCanonical(record);
     this.appendOp({ ...op, summary: op.summary.normalize("NFC"), ...(op.reason ? { reason: op.reason.normalize("NFC") } : {}), files: [{ path: this.relative(file), sha: sha256(content) }] });
@@ -1113,10 +1206,11 @@ export class Tree {
       writeFileAtomic(file, content);
     }
     this.version++;
+    this.collected?.records.set(record.id, record);
     this.single.set(record.id, record);
     this.cache.get(record.type)?.set(record.id, record);
     if (facts && this.facts) this.factsOf(this.facts, record);
-    watch?.seen(this, prev, record);
+    for (const w of watch) w.seen(this, prev, record);
   }
 
   /**
@@ -1127,10 +1221,23 @@ export class Tree {
     const file = path.join(this.root, ...rel.split("/"));
     this.appendOp({ ...op, summary: op.summary.normalize("NFC"), files: [{ path: rel, sha: sha256(content) }] });
     this.version++;
+    this.collected?.files.set(rel, content);
     if (this.dryRun) return;
     this.remember(file);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     writeFileAtomic(file, content);
+  }
+
+  /** Files taken off notes/ by this command (removeFile): for its commit to hold. */
+  readonly removedFiles = new Set<string>();
+
+  /** Take a file outside data/ off the research: the history keeps it, a command that fails puts it back. Call inside withTreeLock. */
+  removeFile(rel: string): void {
+    if (this.dryRun) return;
+    const file = path.join(this.root, ...rel.split("/"));
+    this.remember(file);
+    removeRetrying(file);
+    this.removedFiles.add(rel);
   }
 
   /**
@@ -1142,7 +1249,7 @@ export class Tree {
   putMany(
     inputs: AnyRecord[],
     files: { rel: string; content: string }[],
-    op: { op: string; targets: string[]; summary: string; reason?: string },
+    op: { op: string; targets: string[]; summary: string; reason?: string; replaced?: string[] },
     config?: (c: TreeConfig) => void,
     opts: { whole?: boolean } = {},
   ): void {
@@ -1152,7 +1259,7 @@ export class Tree {
       if (problems.length > 0)
         throw new UsageError(`invalid ${record.type} ${record.id}: ${problems.map((p) => `${p.path} ${p.message}`).join("; ")}`, { details: problems });
       this.guard(record, input);
-      const prev = !this.dryRun && Tree.onPut?.types.has(record.type) ? this.before(record, input) : undefined;
+      const prev = !this.dryRun && Tree.onPut.some((w) => w.types.has(record.type)) ? this.before(record, input) : undefined;
       return { record, input, prev, file: this.recordPath(record.type, record.id), content: stringifyCanonical(record) };
     });
     const facts = records.filter((r) => r.record.type === "person" || r.record.type === "family");
@@ -1182,7 +1289,9 @@ export class Tree {
       ],
     });
     this.version++;
+    for (const f of files) this.collected?.files.set(f.rel, f.content);
     for (const r of records) {
+      this.collected?.records.set(r.record.id, r.record);
       this.single.set(r.record.id, r.record);
       this.cache.get(r.record.type)?.set(r.record.id, r.record);
       if (this.facts) this.factsOf(this.facts, r.record);
@@ -1204,8 +1313,7 @@ export class Tree {
       writeFileAtomic(file, cfg);
     }
     if (whole) removeRetrying(this.cutFile);
-    const watch = Tree.onPut;
-    if (watch) for (const r of records) if (watch.types.has(r.record.type)) watch.seen(this, r.prev, r.record);
+    for (const r of records) for (const w of Tree.onPut) if (w.types.has(r.record.type)) w.seen(this, r.prev, r.record);
   }
 
   readOps(): Op[] {
@@ -1233,8 +1341,20 @@ export class Tree {
     const logs: typeof stored = {};
     const out: Op[] = [];
     let changed = false;
+    const closed = closedDays();
+    const seen = opsSeen.get(file) ?? opsSeen.set(file, new Map()).get(file)!;
     for (const f of opsLogs(this.dataDir)) {
-      const rel = path.relative(this.dataDir, f).split(path.sep).join("/");
+      const rel = f.slice(this.dataDir.length + 1).split(path.sep).join("/");
+      const day = closed(f);
+      const before = stored[rel];
+      const was = seen.get(rel);
+      // a log of a closed day looked at already: as it was then
+      if (day && before && was?.day === day && was.size === before.size && was.mtimeNs === before.mtimeNs && Array.isArray(before.ops)) {
+        logs[rel] = before;
+        out.push(...before.ops);
+        continue;
+      }
+      opsLooked.count++;
       let st: fs.BigIntStats;
       try {
         st = fs.statSync(f, { bigint: true });
@@ -1245,6 +1365,7 @@ export class Tree {
       const held = stored[rel];
       if (held && held.size === Number(st.size) && held.mtimeNs === String(st.mtimeNs) && Array.isArray(held.ops)) {
         logs[rel] = held;
+        if (day) seen.set(rel, { day, size: held.size, mtimeNs: held.mtimeNs });
         out.push(...held.ops);
         continue;
       }
@@ -1300,12 +1421,17 @@ export function sourceWrites(tree: Tree): Op[] {
   return tree.opsKept("source-writes-1", (o) => o.op === "source.add" || o.op === "source.edit");
 }
 
+/** The logs of closed days as opsKept last looked at them, by its file and the log: which day's look, what it was then. */
+const opsSeen = ofFolder(new Map<string, Map<string, { day: string; size: number; mtimeNs: string }>>());
+/** How many logs opsKept looked at one by one (tests). */
+export const opsLooked = { count: 0 };
+
 /**
  * The operations of one log, kept while the file stays as it was (its size and modification time): a log is never
  * written again once committed, so a process that reads the history again and again (the bridge, after every commit)
  * reads only the logs that are new or grew.
  */
-const opsRead = new Map<string, { size: number; mtimeNs: bigint; ops: Op[] }>();
+const opsRead = ofFolder(new Map<string, { size: number; mtimeNs: bigint; ops: Op[] }>());
 
 export function opsOfFile(file: string): Op[] {
   let st: fs.BigIntStats;

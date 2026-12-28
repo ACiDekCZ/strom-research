@@ -20,6 +20,7 @@ import { createShortcut, openInNewTerminal } from "../../src/core/shortcut.ts";
 import { enterWorker, liveWorkers } from "../../src/core/workers.ts";
 import { writeFileAtomic } from "../../src/core/json.ts";
 import { main } from "../../src/cli/main.ts";
+import { utf8Env } from "../../src/core/utf8env.ts";
 
 const unix = { skip: !hasGit || process.platform === "win32" };
 
@@ -300,7 +301,7 @@ test("the handover window: the agent's marks cleared, STROM_HANDOVER set, one wi
   const dir = path.join(cwd, ".strom", "open");
   const [script] = fs.readdirSync(dir);
   const body = fs.readFileSync(path.join(dir, script!), "utf8");
-  assert.match(body, /^#!\/bin\/sh\nrm -f -- "\$0"\nunset CLAUDECODE AI_AGENT CODEX_SANDBOX\n/);
+  assert.match(body, /^#!\/bin\/sh\nrm -- "\$0" 2>\/dev\/null <\/dev\/null \|\| exit 0\nunset CLAUDECODE AI_AGENT CODEX_SANDBOX\n/);
   assert.match(body, /export STROM_LANG='de'\nexport STROM_HANDOVER=1\n/);
   assert.doesNotMatch(body, /CODEX_HOME|STROM_SESSION/, "the user's own settings stay, the agent's session does not go along");
   assert.equal(openInNewTerminal(["chat"], cwd, env, "linux"), "recent", "one window at a time");
@@ -937,7 +938,7 @@ function endBridgesIn(dir: string): number[] {
     try {
       return fs.realpathSync(`/proc/${pid}/cwd`).normalize("NFC");
     } catch {
-      const found = /^n(.+)$/mu.exec(spawnSync("lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"], { encoding: "utf8" }).stdout ?? "");
+      const found = /^n(.+)$/mu.exec(spawnSync("lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"], { encoding: "utf8", env: utf8Env() }).stdout ?? "");
       return found?.[1]?.normalize("NFC");
     }
   };
@@ -1004,7 +1005,8 @@ test("the live bridge: the Strom app reads the tree and hears what changes — t
         });
       });
       req.on("error", reject);
-      setTimeout(() => (req.destroy(), reject(new Error(`no change heard: ${text}`))), 8000);
+      const clock = setTimeout(() => (req.destroy(), reject(new Error(`no change heard: ${text}`))), 8000);
+      req.on("close", () => clearTimeout(clock)); // left running it keeps this process alive after the last test
     });
     assert.match(heard, /event: change\ndata: .*Karel/);
     // when: the commit's own time, as /log gives it
@@ -1024,6 +1026,22 @@ test("the live bridge: the Strom app reads the tree and hears what changes — t
   }
   assert.equal((await w.ok(["live", "--json"])).json.running, false);
   w.cleanup();
+});
+
+test("a bridge says it is there only with its address kept: killed right then, it is brought back", { skip: !hasGit }, async () => {
+  const w = new World();
+  try {
+    await w.withTree();
+    const { pid } = (await w.ok(["live", "start", "--json"])).json;
+    const at = (name: string) => path.join(w.cwd, ".strom", name);
+    assert.equal(readJsonFile(at("live-last.json")).pid, pid);
+    // (which of the two was written first: between them the bridge can be killed)
+    const written = (name: string) => fs.statSync(at(name), { bigint: true }).mtimeNs;
+    assert.ok(written("live-last.json") <= written("live.json"), `live.json ${written("live-last.json") - written("live.json")} ns before live-last.json`);
+  } finally {
+    await w.run(["live", "stop"]);
+    w.cleanup();
+  }
 });
 
 test("the live bridge does not end because of one error, says what happened in its log, and comes back on its address", { skip: !hasGit || process.platform === "win32" }, async () => {
@@ -1475,7 +1493,7 @@ test("strom run with Codex, Antigravity and OpenCode: headless, their events rea
   assert.equal(r.json.sessions[0].outcome, "ok");
   assert.match(r.err, /\$ strom brief/, "progress from its events");
   const args = fs.readFileSync(path.join(w.dir, "codex.args"), "utf8");
-  assert.match(args, /^exec --json --skip-git-repo-check --sandbox workspace-write -c sandbox_workspace_write\.network_access=true -c sandbox_workspace_write\.writable_roots=\[".*Novákovi\/\.git",".*shared"\] -c features\.plugins=false -c features\.apps=false -c features\.hooks=false -c features\.memories=false -$/m, "working alone without the user's add-ons");
+  assert.match(args, /^exec --json --skip-git-repo-check --sandbox workspace-write -c approval_policy="never" -c sandbox_workspace_write\.network_access=true -c sandbox_workspace_write\.writable_roots=\[".*Novákovi\/\.git",".*shared"\] -c features\.plugins=false -c features\.apps=false -c features\.hooks=false -c features\.memories=false -$/m, "working alone without the user's add-ons");
   assert.match(fs.readFileSync(path.join(w.dir, "codex.brief"), "utf8"), /Křest Jana/, "the brief on stdin");
   const s = (await w.ok(["session", "show", "N0001", "--json"])).json.session;
   assert.equal(s.metrics.inputTokens, 1200);

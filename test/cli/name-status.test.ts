@@ -53,12 +53,14 @@ function confirm(w: World, id: string, day = "2026-01-15"): void {
  */
 async function lhotaci(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["person", "add", "Jan /Lhoták/".normalize("NFD"), "--sex", "M"]); // P0001
-  await w.ok(["source", "add", "Křest Jana Lhotáka 1850", "--kind", "baptism", "--information", "primary", "--locator", "fol. 1"]); // S0001
-  await w.ok(["source", "add", "Opis křtu Jana Lhotáka", "--kind", "baptism", "--form", "derivative", "--information", "primary"]); // S0002
-  await w.ok(["source", "add", "Index křtů Lhota", "--kind", "index", "--information", "primary"]); // S0003
-  await w.ok(["source", "add", "Rodokmen Lhotáků", "--kind", "family-tree"]); // S0004
+  await w.ready("lhotaci", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["person", "add", "Jan /Lhoták/".normalize("NFD"), "--sex", "M"]); // P0001
+    await w.ok(["source", "add", "Křest Jana Lhotáka 1850", "--kind", "baptism", "--information", "primary", "--locator", "fol. 1"]); // S0001
+    await w.ok(["source", "add", "Opis křtu Jana Lhotáka", "--kind", "baptism", "--form", "derivative", "--information", "primary"]); // S0002
+    await w.ok(["source", "add", "Index křtů Lhota", "--kind", "index", "--information", "primary"]); // S0003
+    await w.ok(["source", "add", "Rodokmen Lhotáků", "--kind", "family-tree"]); // S0004
+  });
   return w;
 }
 
@@ -517,10 +519,12 @@ test("the fix name-status in an archive: set right by itself there too, said not
 /** P0001 the kept one, P0002 the other, of one name: the status, origin and confirmation of each as given. */
 async function twoOfAName(kept: Partial<Name>, other: Partial<Name>): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["source", "add", "Křest Jana 1850", "--kind", "baptism", "--transcript", "Jan, syn Matouše Lhotáka."], PERSON);
-  for (let i = 0; i < 2; i++) await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"], AGENT);
-  await w.ok(["cite", "P2", "S1", "--status", "probable"], AGENT);
+  await w.ready(`twoOfAName ${JSON.stringify([kept, other])}`, async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["source", "add", "Křest Jana 1850", "--kind", "baptism", "--transcript", "Jan, syn Matouše Lhotáka."], PERSON);
+    for (let i = 0; i < 2; i++) await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M"], AGENT);
+    await w.ok(["cite", "P2", "S1", "--status", "probable"], AGENT);
+  });
   const tree = open(w);
   tree.withTreeLock(() => {
     for (const [id, own] of [["P0001", kept], ["P0002", other]] as const) {

@@ -319,7 +319,7 @@ register({
   path: ["verify", "status"],
   summary: "What waits to be verified against the originals, and what was",
   group: "research",
-  tree: true,
+  tree: true, quotes: true,
   description:
     "The facts waiting in tasks of verification (asked for by the user, waiting for the scans or an archive's\n" +
     "permission apart), those kept with a reason, those the user confirmed against the scan, the one queueing of an\n" +

@@ -13,8 +13,8 @@ Der Ablauf in Kürze:
 
 1. **Archiv:** strom kennt die Bedingungen der Archive aus der mit der Forschung gelieferten Liste und aus weiteren
    Quellen. Es entscheidet die strengste von ihnen ([R9.1](#R9.1)).
-2. **Erlaubnis:** ein Archiv mit Einschränkung öffnet nur die Erlaubnis des Menschen: langsam, über den Browser oder
-   nur von Hand ([R9.2](#R9.2)).
+2. **Weg:** in ein Archiv mit Einschränkung geht strom auf dem Weg, den der Mensch gewählt hat. Wo niemand entschieden
+   hat, geht es auf dem Standardweg: langsam, über den Browser des Agenten oder nur von Hand ([R9.2](#R9.2)).
 3. **Der Agent selbst:** der Downloader des Archivs (Bilder, [R8.2](R8-reading-scans.md#R8.2)), der Webabruf von
    Seiten ([R9.3](#R9.3)) und der Browser des Agenten in Chrome ([R9.4](#R9.4), [R9.5](#R9.5)) folgen denselben
    Regeln.
@@ -52,11 +52,11 @@ Die Stufe sagt, was strom automatisch tun darf; die ausführliche Tabelle der St
 | Angabe in der Liste der Archive | Was sie bedeutet |
 |---|---|
 | Stufe **erlaubt** | Katalog, Seiten und Bilder automatisch, im Tempo des Dienstes |
-| Stufe **eingeschränkt** | Katalog und Seiten; Bilder nur mit Erlaubnis des Menschen ([R9.2](#R9.2)) |
+| Stufe **eingeschränkt** | Katalog und Seiten; Bilder auf dem Weg, den der Mensch gewählt hat, sonst auf dem Standardweg ([R9.2](#R9.2)) |
 | Stufe **unbekannt** | wie eingeschränkt |
 | Stufe **nur von Hand** | Bilder nur von Hand; eine Erlaubnis öffnet das nicht |
 | Stufe **verboten** | kein automatischer Zugriff |
-| **nur über den Browser eines Menschen** | kein Webabruf, weder Katalog noch Bilder über einen Downloader; höchstens der Browser des Agenten mit der Erlaubnis „über den Browser“ ([R9.4](#R9.4)) |
+| **nur über den Browser eines Menschen** | kein Webabruf, weder Katalog noch Bilder über einen Downloader; höchstens der Browser des Agenten, auf dem Standardweg oder mit der Erlaubnis „über den Browser“ ([R9.4](#R9.4)) |
 | **Tempo** | der kürzeste Abstand und höchstens so viele Anfragen pro Stunde; strom geht nie schneller |
 | **verbotene Pfade** | Teile der Website, wohin nichts Automatisches darf, auch nicht der Browser des Agenten |
 | **Bildserver** | eine andere Website, von der der Bildbetrachter des Archivs seine Bilder nimmt |
@@ -122,8 +122,9 @@ Die Stufe sagt, was strom automatisch tun darf; die ausführliche Tabelle der St
 <a id="R9.2"></a>
 ## R9.2 Die Erlaubnis des Menschen
 
-Ein Archiv mit der Stufe eingeschränkt oder unbekannt öffnet für Bilder nur die Erlaubnis des Menschen. Die Erlaubnis
-hat drei Arten, und nur der Mensch gibt sie.
+Über den Weg zu den Bildern eines Archivs mit der Stufe eingeschränkt oder unbekannt entscheidet der Mensch. Die
+Erlaubnis hat drei Arten, und nur der Mensch gibt sie. Nach einem Archiv, über das niemand entschieden hat, fragt
+strom nicht im Voraus und geht auf dem Standardweg.
 
 | Art (Terminal) | Text der Wahl | Was der Agent darf |
 |---|---|---|
@@ -131,13 +132,31 @@ hat drei Arten, und nur der Mensch gibt sie.
 | `--way browser` | Über den Browser auf diesem Computer | den Downloader mit dem Weg über den Browser oder den Browser des Agenten, Bild für Bild ([R9.5](#R9.5)) |
 | `--way manual` | Nur von Hand – die Bilder werden in einen vorbereiteten Ordner gespeichert | nichts; die Bilder speichert der Mensch ([R9.6](#R9.6)) |
 
+- **Der Standardweg** eines Archivs ohne Entscheidung ist der erste, den Archiv und Downloader erlauben: **langsam**,
+  dann **über den Browser** des Agenten, wenn er bereit ist, sonst **von Hand**. Er gilt auch für einen Downloader,
+  den der Mensch noch nicht bestätigt hat. Er ist keine Erlaubnis und wird nicht unter die Entscheidungen geschrieben.
+  Beim ersten Herunterladen nennt strom den Weg in einem Satz, auch wo er sich ändern lässt.
+- **Von Hand ohne Frage** bleibt ein Archiv, das vorab seine Zustimmung verlangt, KI-Werkzeuge namentlich ablehnt, zu
+  dem ein bezahltes Konto mit unbekannten Bedingungen führt oder das für Programme ganz geschlossen ist.
+- **Schwierigkeiten:** wenn robots.txt oder eine Kontrolle, ob ein Mensch am Computer sitzt, den langsamen Weg
+  aufhält, macht strom von selbst über den Browser des Agenten weiter; hat diese Sitzung ihn nicht, in der nächsten
+  Sitzung der Aufgabe. Kann nur der Mensch helfen, wartet eine Frage für das ganze Archiv
+  ([R6.3.1](R6-awaiting-action.md#R6.3.1)).
+- **Ablehnung:** einem Archiv, das strom den Zugriff verweigert hat, sendet strom nichts mehr und versucht keinen
+  anderen Weg. Es bleibt, die Bilder von Hand zu speichern oder das Archiv so zu lassen; die Sperre hebt nur der
+  Mensch auf.
+- **Die Einstellung `archive.way`** gilt für alle Archive ohne Entscheidung: `auto` (der Standardweg, üblich), `ask`
+  (immer zuerst fragen), `manual` (nur von Hand). Einen strengeren Wert darf jeder setzen, einen milderen nur der
+  Mensch.
+- Eine frühere Entscheidung des Menschen gilt weiter und hat Vorrang vor dem Standardweg.
 - **Prüft der Code:**
-  - die Erlaubnis gibt nur der Mensch: in seinem Terminal oder in einem Systemfenster, das erscheint, wenn der Agent
+  - die Erlaubnis gibt nur der Mensch: in seinem Terminal, in der App auf dem Computer mit der Forschung
+    ([R9.2.1](#R9.2.1)) oder in einem Systemfenster, das erscheint, wenn der Agent
     oder die App den Befehl startet. Der Agent sieht das Fenster nicht und kann nicht darauf klicken. In einer
     automatischen Sitzung ohne Fenster schlägt der Befehl fehl, und der Agent erfasst eine Aufgabe für den Menschen;
   - die Erlaubnis gilt für das Archiv in allen Forschungen auf dem Computer und ist in den Einstellungen des Benutzers
-    gespeichert. Sie wird mit der Wahl **Die Entscheidung vergessen** (`--revoke`) widerrufen: beim nächsten Bedarf
-    fragt strom erneut;
+    gespeichert. Sie wird mit der Wahl **Die Entscheidung vergessen** (`--revoke`) widerrufen: danach gilt die Wahl
+    für Archive ohne Entscheidung (`archive.way`);
   - ein Archiv nur über den Browser bekommt nie **langsam** (Bilder nie über einen Downloader). Ein Archiv nur über
     den Browser, zu dem kein Downloader führt, bekommt nur **über den Browser**, **nur von Hand** oder den Widerruf;
   - die Stufen **nur von Hand** und **verboten** öffnet keine Erlaubnis: `strom allow archive … --way browser` (auch
@@ -152,15 +171,54 @@ hat drei Arten, und nur der Mensch gibt sie.
   gespeicherte Bilder. Eine Aufgabe, deren Bilder schon im Ordner liegen, kehrt nicht zurück: die Bilder werden
   übernommen ([R9.6](#R9.6)). Eine Aufgabe **Seite prüfen** wird nie geweckt
   ([R6.2.2](R6-awaiting-action.md#R6.2.2)).
-- **Warum:** ein Archiv lockern oder öffnen darf nur der Mensch; der Agent darf ein Archiv nur verschärfen.
+- **Warum:** ein Archiv lockern darf nur der Mensch; der Agent darf ein Archiv nur verschärfen.
 - **Bedienung:** Terminal: `strom allow archive <Website|Downloader> --way slow|browser|manual`, `--revoke`, Menü der
-  Archive. App: der Link **Erlaubnis…** im Hinweis bei einem Eintrag, der auf Bilder eines Archivs nur über den
-  Browser wartet, und in der Zeile **Browser** ([R9.4.3](#R9.4.3)). Er öffnet die Frage in der Forschung im Terminal,
-  auch wenn zum Archiv kein Downloader führt.
+  Archive; `strom config set archive.way auto|ask|manual`, Einstellungen › Archive › **Archive ohne Entscheidung**.
+  App: das Fenster **Archive** ([R9.2.1](#R9.2.1)) und der Link **Erlaubnis…** im Hinweis bei einem Eintrag, der auf
+  Bilder eines Archivs nur über den Browser wartet, und in der Zeile **Browser** ([R9.4.3](#R9.4.3)). Der Link öffnet die
+  Frage in der Forschung im Terminal, auch wenn zum
+  Archiv kein Downloader führt.
 - **Gilt seit:** Forschung 1.14.0. Erlaubnis für ein Archiv nur über den Browser ohne Downloader und **Erlaubnis…**
-  dafür seit 1.27.0.
+  dafür seit 1.27.0. Der Standardweg und `archive.way` in einer Forschung neuer als 1.46.0; bis Forschung 1.46.0 fragt
+  strom nach jedem solchen Archiv zuerst und lädt ohne Erlaubnis keine Bilder herunter.
 
+<!-- zdroj (novější než 1.46.0): research:c48ac36d src/core/terms.ts autoWay, ownHand (setting, own hand, ask, slow, browser ready), src/core/archivetrouble.ts, browsernext.ts, src/core/config.ts archive.way · cs.json ui.archive.default.*, ui.archives.all.*, ui.archive.trouble.* · CHANGELOG.cs.md · dirigent:spec/205 -->
 <!-- zdroj: research:src/commands/archives.ts:575-738 allow archive (requireHuman :687, browserOnly + slow refused, bareArchive) · src/cli/context.ts:253 requireHuman · src/core/archivewait.ts:188 wakeForArchive (manual + images kept, saved in inbox) · src/core/terms.ts:1018 humanPace · src/core/net.ts:45 HUMAN_PACE · assets/lang/cs.json ui.archive.way.* · commit 74dcd58b -->
+
+<a id="R9.2.1"></a>
+### R9.2.1 Archive in den Einstellungen der App
+
+Das Fenster **Archive** zeigt, auf welchem Weg die Bilder jedes Archivs kommen und warum, und der Weg lässt sich darin
+ändern. Oben stehen die Archive, die die geöffnete Forschung nutzt, darunter die übrigen. Die Wahl gilt sofort und für
+alle Forschungen auf dem Computer.
+
+| Wahl in der App | Was sie bedeutet |
+|---|---|
+| **Wie Strom es wählt (Standard)** | der Standardweg ([R9.2](#R9.2)); eine frühere Entscheidung wird vergessen |
+| **Direkt** | nur bei einem Archiv, das automatisches Herunterladen erlaubt |
+| **Langsam, im menschlichen Tempo** | wie `--way slow` |
+| **Über den Browser** | wie `--way browser` |
+| **Nur von Hand** | wie `--way manual` |
+
+- **Das Detail des Archivs** sagt, was jetzt gilt und wer es entschieden hat, und warum: die Worte des Archivs mit Quelle
+  und Tag der Prüfung. Es bietet nur Wege an, die das Archiv erlaubt. Ein Archiv, dessen Bilder nur von Hand kommen, hat
+  keine Wahl, und das Fenster beschreibt, wie die Bilder gespeichert werden.
+- **Archive ohne Entscheidung:** **Auf dem Standardweg (üblich)**, **Erst fragen**, **Nur von Hand**; das ist die
+  Einstellung `archive.way`.
+- **Grenzen:**
+  - auf Telefon, Tablet und einem weiteren Computer lassen sich der Weg und die gemeinsame Wahl nur verschärfen; milder
+    geht es nur am Computer mit der Forschung;
+  - nach einer Änderung kehren die Aufgaben, die auf das Archiv gewartet haben, in die Warteschlange zurück, wenn ihnen
+    der neue Weg hilft;
+  - läuft die Forschung nicht, zeigt das Fenster den letzten bekannten Stand, und ändern lässt sich nichts;
+  - der Stand **Über den Browser auf eigene Verantwortung** bedeutet, dass ein Mensch in der Forschung unterschrieben hat,
+    dass der Browser des Agenten die Bilder dieses Archivs holt, obwohl das Archiv es nicht will, und dass er die
+    Verantwortung selbst trägt; **Widerrufen** im Detail des Archivs hebt das sofort auf.
+- **Bedienung:** App: **Forschung für diesen Stammbaum → Archive → Archive…**; auf dem Telefon der Bildschirm **Forschung
+  → Archive**.
+- **Gilt seit:** App neuer als 3.41.0, Forschung neuer als 1.46.0
+
+<!-- zdroj: app:a57692d4 src/strings.ts live.settings archives.* (optDefault…optManual, common*, deviceMilder, effectNow, effectTasks, down, signedSub, revokeNote), src/research-archives.ts archivesOnDevice, archiveRoutesShown, src/research-archives-write.ts · research:926ad606 src/core/live.ts archives/route, archives/common, archives/revoke (403 archives.raise z device), src/core/signed.ts · dirigent:spec/206 K1–K4 -->
 
 <a id="R9.3"></a>
 ## R9.3 Webabruf durch den Agenten
@@ -221,8 +279,9 @@ Menschen. Genauso überwacht es den eingebauten Browser der App Claude
 
 - **Prüft der Code (Hook vor dem Öffnen einer Seite):**
   - ein Archiv nur über den Browser eines Menschen und Bilder eines Archivs mit Einschränkung öffnen sich nur mit der
-    Erlaubnis **über den Browser**, eine Seite nach der anderen, im Tempo eines Menschen
-    ([R9.5.3](#R9.5.3)). Verbotene Pfade aus der Liste der Archive bleiben geschlossen;
+    Erlaubnis **über den Browser** oder auf dem Standardweg eines Archivs ohne Entscheidung ([R9.2](#R9.2)), eine
+    Seite nach der anderen, im Tempo eines Menschen ([R9.5.3](#R9.5.3)). Verbotene Pfade aus der Liste der Archive
+    bleiben geschlossen;
   - ein verbotenes Archiv, eine Website, die den Client von strom abgelehnt hat, ein in robots.txt verbotener Pfad,
     Bilder nur von Hand und die Brücke zur Strom-App: abgelehnt;
   - jedes Öffnen einer Seite wird festgehalten, gezählt und zusammen mit den Abrufen derselben Website gebremst
@@ -367,9 +426,9 @@ arbeitet:
 <a id="R9.5"></a>
 ## R9.5 Ein Bild über den Browser des Agenten
 
-Wo der Mensch einem Archiv nur über den Browser die Erlaubnis **über den Browser** gegeben hat, speichert der Agent
-die Bilder selbst, Bild für Bild: er öffnet das Bild in Chrome und speichert, was der Bildbetrachter des
-Archivs zeigt.
+Wo der Mensch einem Archiv nur über den Browser die Erlaubnis **über den Browser** gegeben hat oder wohin der
+Standardweg führt ([R9.2](#R9.2)), speichert der Agent die Bilder selbst, Bild für Bild: er öffnet das Bild in Chrome
+und speichert, was der Bildbetrachter des Archivs zeigt.
 
 - **Prüft der Code:**
   - nur ein Agent, dessen Browser strom überwacht (Claude Code mit der Erweiterung Claude in Chrome; ab Forschung
@@ -907,19 +966,20 @@ geschieht.
 ## R9.8 Was mit einer Aufgabe geschieht: eine Tabelle
 
 Eine Aufgabe braucht Bilder eines Buches aus einem bestimmten Archiv. Die Zeile wird nach Archiv und Erlaubnis
-gewählt. Wo die Tabelle „Claude + Chrome“ sagt, ist Claude Code mit der Erweiterung Claude in Chrome und mit
-laufendem Chrome gemeint.
+gewählt. Die Zeilen mit der Erlaubnis „keine“ gelten für eine Forschung neuer als 1.46.0 mit der üblichen Einstellung
+`archive.way`; bis Forschung 1.46.0 wartet die Aufgabe auf die Erlaubnis oder auf die Bilder. Wo die Tabelle
+„Claude + Chrome“ sagt, ist Claude Code mit der Erweiterung Claude in Chrome und mit laufendem Chrome gemeint.
 
 | Archiv | Erlaubnis | Agent | Was der Agent tut | Wie die Aufgabe endet |
 |---|---|---|---|---|
 | erlaubt | nicht nötig | beliebig | Downloader: Katalog und Bilder im Tempo des Dienstes; ohne Downloader baut der Agent einen | Bilder in der Forschung, Lesen ([R8](R8-reading-scans.md)) |
-| eingeschränkt oder unbekannt | keine | beliebig | Katalog und Seiten; keine Bilder; der Downloader stellt die Frage des Archivs | wartet auf die Erlaubnis ([R6.3.1](R6-awaiting-action.md#R6.3.1)) |
+| eingeschränkt oder unbekannt | keine | beliebig | der Standardweg: langsam über den Downloader oder über den bereiten Browser des Agenten, sonst von Hand ([R9.2](#R9.2)) | Bilder in der Forschung; von Hand wartet sie auf Bilder; wo nur der Mensch helfen kann, eine Frage je Archiv ([R6.3.1](R6-awaiting-action.md#R6.3.1)) |
 | eingeschränkt oder unbekannt | langsam | beliebig | Bilder über den Downloader im Tempo eines Menschen | Bilder in der Forschung |
 | eingeschränkt oder unbekannt | über den Browser | Claude + Chrome | Downloader auf dem Weg über den Browser | Bilder in der Forschung |
 | nur über den Browser | über den Browser | Claude + Chrome, oder Codex im Terminal mit bestätigtem Hook von strom und dem Skill seines Browser-Plugins | `strom media save`, Bild für Bild, auch der Bereich, den die Aufgabe braucht, im Tempo von [R9.5.3](#R9.5.3) | Bilder in der Forschung, die Aufgabe kehrt zurück |
 | nur über den Browser | über den Browser | Claude Code, kein Browser verbunden | `task wait --browser none` | wartet auf den Browser des Agenten, kehrt von selbst zurück ([R6.2.3](R6-awaiting-action.md#R6.2.3)) |
 | nur über den Browser | über den Browser | Claude Code, mehrere Browser, keiner auf diesem Computer | `task wait --browser "A\|B"` | wartet darauf, dass der Mensch den Browser wählt ([R6.2.3](R6-awaiting-action.md#R6.2.3)) |
-| nur über den Browser | keine | Claude + Chrome, oder Codex im Terminal mit bestätigtem Hook von strom und dem Skill seines Browser-Plugins | nichts im Archiv; `task wait --images` | wartet auf Bilder; Was wartet bietet die Erlaubnis an |
+| nur über den Browser | keine | Claude + Chrome, oder Codex im Terminal mit bestätigtem Hook von strom und dem Skill seines Browser-Plugins | der Standardweg: wie mit der Erlaubnis über den Browser | Bilder in der Forschung, die Aufgabe kehrt zurück |
 | nur über den Browser | beliebig | ein Agent, dessen Browser strom nicht überwacht, oder ohne Erweiterung | nichts im Archiv; `task wait --images` | wartet auf Bilder, der Mensch speichert sie |
 | nur über den Browser | nur von Hand | beliebig | nichts; `task wait --images` | wartet auf Bilder, der Mensch speichert sie |
 | nur von Hand, verbotener Pfad `/`, Bildserver ganz geschlossen | keine Erlaubnis öffnet es | beliebig | nichts; `task wait --images` | wartet auf Bilder, der Mensch speichert sie |
@@ -938,11 +998,11 @@ laufendem Chrome gemeint.
 2. Darf der Downloader sie laden ([R9.8](#R9.8)), werden sie geladen, und die Aufgabe geht mit dem Lesen weiter. Ende.
 3. Sonst setzt der Agent `strom task wait T… --images B…:40-45`. Die Aufgabe ist im Zustand **wartet**, in Was
    wartet unter dem Namen des Archivs, mit einem Ordner in `inbox/`.
-4. Mit der Erlaubnis **über den Browser** und mit Claude + Chrome (oder mit Codex im Terminal mit bestätigtem Hook von
-   strom und dem Skill seines Browser-Plugins, [R12.5](R12-where-the-agent-works.md#R12.5)) speichert der Agent die Bilder selbst
-   ([R9.5](#R9.5)) und übernimmt sie. Ab Forschung 1.37.0 wartet die Aufgabe inzwischen nicht auf den Menschen und
-   steht nicht in Was wartet; an den Menschen geht nur ein vom Browser zurückgehaltenes Bild oder ein durch das Ende
-   der Sitzung angehaltenes Speichern.
+4. Mit der Erlaubnis **über den Browser** oder auf dem Standardweg und mit Claude + Chrome (oder mit Codex im Terminal
+   mit bestätigtem Hook von strom und dem Skill seines Browser-Plugins, [R12.5](R12-where-the-agent-works.md#R12.5))
+   speichert der Agent die Bilder selbst ([R9.5](#R9.5)) und übernimmt sie. Ab Forschung 1.37.0 wartet die Aufgabe
+   inzwischen nicht auf den Menschen und steht nicht in Was wartet; an den Menschen geht nur ein vom Browser
+   zurückgehaltenes Bild oder ein durch das Ende der Sitzung angehaltenes Speichern.
 5. Sonst speichert der Mensch die Bilder in den Ordner oder sendet sie aus der App (**Bilder hinzufügen**)
    ([R9.9](#R9.9)).
 6. Übernahme: die Brücke sofort, sonst der Start der nächsten Sitzung oder der Befehl
@@ -1008,15 +1068,15 @@ Horák ist erfunden.
   das Bild speichert der Mensch.
 - Aufgabe: die Taufe von Marie Horáková in einer Matrik in Acta Publica. Weder der Downloader noch ein Webabruf kommt in
   das Archiv.
-- Mit Claude Code, der Erweiterung und der Erlaubnis **über den Browser**: der Agent öffnet das Bild und speichert es
-  mit `strom media save`, im Tempo eines Menschen (10 s; das Tempo des Archivs von 4 s ist die untere Grenze). Die
-  Aufgabe kehrt zurück, sobald sie alle Bilder hat.
+- Mit Claude Code, der Erweiterung, auf dem Standardweg ([R9.2](#R9.2)) oder mit der Erlaubnis **über den Browser**:
+  der Agent öffnet das Bild und speichert es mit `strom media save`, im Tempo eines Menschen (10 s; das Tempo des
+  Archivs von 4 s ist die untere Grenze). Die Aufgabe kehrt zurück, sobald sie alle Bilder hat.
 - **Ab Forschung 1.39.0:** auch den Bereich, den die Aufgabe braucht (zum Beispiel 14 Bilder eines Eintrags über
   mehrere Seiten), speichert der Agent selbst, Bild für Bild: mindestens 5 s zwischen den Bildern mit zufälligem
   Zuschlag, höchstens 20 hintereinander und dann 3 Minuten Pause, höchstens 120 pro Stunde ([R9.5.3](#R9.5.3)). Nach
   der Stundengrenze macht der Agent später weiter; die Aufgabe geht nicht an den Menschen.
-- Ohne Erlaubnis oder mit einem anderen Agenten: die Aufgabe wartet auf Bilder; Was wartet sagt, womit der Agent sie
-  selbst speichern würde.
+- Mit einem anderen Agenten oder mit der Wahl **nur von Hand** (bis Forschung 1.46.0 auch ohne Erlaubnis): die Aufgabe
+  wartet auf Bilder; Was wartet sagt, womit der Agent sie selbst speichern würde.
 - Einen früher für dieses Archiv gebauten Downloader lehnt strom vor jeder Anfrage ab, auch seinen Test. Eine frühere
   Erlaubnis „langsam“ bleibt gespeichert, aber Bilder gehen nicht mehr über den Downloader.
 - **Gilt seit:** Forschung 1.27.0
@@ -1072,8 +1132,9 @@ Horák ist erfunden.
 ### R9.10.5 Szukaj w Archiwach
 
 - Archiv: eingeschränkt, nur über den Browser eines Menschen; die Website schützt ein Dienst gegen Roboter.
-- Ohne Erlaubnis wartet die Aufgabe auf Bilder. Mit der Erlaubnis **über den Browser** und mit Claude + Chrome
-  speichert der Agent sie selbst wie in [R9.10.1](#R9.10.1).
+- Auf dem Standardweg ([R9.2](#R9.2)) oder mit der Erlaubnis **über den Browser** speichert der Agent sie mit
+  Claude + Chrome selbst wie in [R9.10.1](#R9.10.1). Bis Forschung 1.46.0 wartet die Aufgabe ohne Erlaubnis auf
+  Bilder.
 - **Gilt seit:** Forschung 1.27.0
 
 <!-- zdroj: research:assets/archives.json szukajwarchiwach.gov.pl (restricted, browserOnly) -->
@@ -1109,12 +1170,12 @@ Horák ist erfunden.
   Browser einzelne Bilder in menschlichem Tempo speichern und sie vom KI-Assistenten auf seinem Computer lesen
   lassen; die Bilder stehen unter der Lizenz CC-0. Höchstens zwei Anfragen gleichzeitig. Nie eine Suche in der
   Datenbank des Archivs, nie ein ganzes Buch.
-- Aufgabe: die Taufe von Anna Vlková in einem Kirchenbuchduplikat. Mit Claude Code, der Erweiterung und der Erlaubnis
-  **über den Browser** öffnet der Agent den Viewer des Buchs, geht zum Bild und speichert das angezeigte mit
-  `strom media save`, im Tempo eines Menschen (10 s; ab Forschung 1.39.0 im Tempo des Browsers des
-  Agenten, [R9.5.3](#R9.5.3)). Die Adresse des Viewers nennt das Bild nicht.
-- Ohne Erlaubnis oder mit einem anderen Agenten: die Aufgabe wartet auf Bilder; Was wartet sagt, womit der Agent sie
-  selbst speichern würde.
+- Aufgabe: die Taufe von Anna Vlková in einem Kirchenbuchduplikat. Mit Claude Code, der Erweiterung, auf dem
+  Standardweg ([R9.2](#R9.2)) oder mit der Erlaubnis **über den Browser** öffnet der Agent den Viewer des Buchs, geht
+  zum Bild und speichert das angezeigte mit `strom media save`, im Tempo eines Menschen (10 s; ab Forschung 1.39.0 im
+  Tempo des Browsers des Agenten, [R9.5.3](#R9.5.3)). Die Adresse des Viewers nennt das Bild nicht.
+- Mit einem anderen Agenten oder mit der Wahl **nur von Hand** (bis Forschung 1.46.0 auch ohne Erlaubnis): die Aufgabe
+  wartet auf Bilder; Was wartet sagt, womit der Agent sie selbst speichern würde.
 - Buch: die Liste hat beim Archiv keine Angabe zum ganzen Buch, daher werden nur die benötigten Bilder angeboten
   ([R6.8.1](R6-awaiting-action.md#R6.8.1)).
 - Zitation: „BLHA, Rep. 5KB Nr. <n>“, wobei n die Nummer des Buchs aus der Signatur „5KB <n>“ ist, mit der Nummer

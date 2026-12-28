@@ -14,6 +14,7 @@ import { now, VERSION, type Tree } from "./tree.ts";
 import { bulkWrites, fixedDecision, markOf, READERS_SETTLED, readersSettled, userReading } from "./readers.ts";
 import { freshConfig, quiet } from "./hypolinks.ts";
 import { writableUnasked } from "./integrity.ts";
+import { idOrder } from "./idorder.ts";
 
 /** The strom version from which a write of "user" is no reading of the user's. */
 export const READERS_SINCE = "1.29.0";
@@ -118,7 +119,7 @@ export function applyReaders(tree: Tree, items: ReaderFix[], version: string, co
     [{ rel: READERS_FIX_FILE, content: fileContent(file) }],
     {
       op: "readers.fix",
-      targets: [...done.map((d) => d.source), ...records.map((r) => r.id)].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+      targets: [...done.map((d) => d.source), ...records.map((r) => r.id)].sort(idOrder),
       summary: `the readers of the sources set right: ${done.length} in ${done.length + records.length} sources no more read by the user (a write of "user" alone is no reading), ${records.length} kept as the user's own (fix readers)`,
     },
     settledWith(config),

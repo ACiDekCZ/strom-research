@@ -66,6 +66,7 @@ async function tab(script: string, href: string, downloads: string, size = { w: 
 test("one image through the agent's browser: the script for the one page, the download moved into the task's folder as its number and taken", opts, async () => {
   const w = new World();
   await w.withTree("Lhotákovi");
+  w.asks();
   try {
     await w.ok(["research", "new", "X", "--new-person", "Jan /Lhoták/"]);
     const shared = path.join(w.home, "shared");
@@ -270,6 +271,9 @@ test("the second image held back by the browser: said to the agent and in the ta
     const t = (await w.ok(["task", "show", "T1", "--json"])).json.task;
     assert.equal(t.state, "waiting");
     assert.equal(t.waitingOn, `v prohlížeči povolit stahování více souborů z webu genbaza.pl – v profilu, ve kterém agent pracuje, jednou (ikona vpravo v adresním řádku): prohlížeč zadržel snímek 10 knihy B0001 Lhota N 1850–1870, který agent ukládá z ${page10} (snímky 10)`);
+    // one question for the archive (spec 205 K2.2): where to allow it, or by hand — kept while a file is held
+    const asks = () => (JSON.parse(fs.readFileSync(path.join(w.env.STROM_CONFIG_DIR!, "archives.json"), "utf8")) as { pending: { trouble?: { kind: string; host: string } }[] }).pending.filter((p) => p.trouble).map((p) => [p.trouble!.kind, p.trouble!.host]);
+    assert.deepEqual(asks(), [["downloads", "genbaza.pl"]]);
     // said again to the agent on the next look
     const again = await w.ok(["media", "add", "--inbox", "--waiting", "--json"]);
     assert.deepEqual(again.json.held.map((h: { image: number; host: string }) => [h.image, h.host]), [[10, "genbaza.pl"]]);
@@ -282,6 +286,7 @@ test("the second image held back by the browser: said to the agent and in the ta
     assert.deepEqual(last.json.held, []);
     assert.equal((await w.ok(["task", "show", "T1", "--json"])).json.task.state, "open");
     assert.ok((JSON.parse(fs.readFileSync(records, "utf8")) as { taken?: number }[]).every((r) => typeof r.taken === "number"), "only as taken");
+    assert.deepEqual(asks(), [], "the file came: the question is over");
   } finally {
     w.cleanup();
   }

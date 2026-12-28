@@ -84,6 +84,19 @@ export function appKeepsPeriods(version: string | undefined): boolean {
   return !!v && isAppVersion(v) && compareVersions(v, APP_KEEPS_PERIODS) >= 0;
 }
 
+/**
+ * The Strom app whose file gives a fact back whole — its date, place and words of every kind the research writes, each
+ * sent there and back by the tests (test/cli/sync-one-edit.test.ts, B091): what a fact of its file lacks, the person took
+ * off. Of an older one nobody can tell a part taken off from one it lost: asked about. Not a gate: released since.
+ */
+export const APP_WRITES_WHOLE = "3.41.0";
+
+/** Does a file of the Strom app of this version (its HEAD's 2 VERS) give a fact back whole? From 3.41.0 on; no version said: no. */
+export function appWritesWhole(version: string | undefined): boolean {
+  const v = version?.trim();
+  return !!v && isAppVersion(v) && compareVersions(v, APP_WRITES_WHOLE) >= 0;
+}
+
 /** The pages of the Strom app — on the web, its beta, a copy on this computer (its development): the only ones strom opens with a research, and the only ones its bridge lets in. */
 export function isStromAppOrigin(origin: string): boolean {
   return origin === "https://stromapp.info" || origin === "https://beta.stromapp.info" || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
@@ -607,6 +620,20 @@ export function appReadsLines(settings: Settings, version?: string, gate: string
 }
 
 /**
+ * The first Strom app that keeps the name the person gave a lineage by hand (spec 207; the app's ZADANI_VYZKUM_rody.md,
+ * "Název rodu"): 1 _STROM_LINE_NAME on a person, 1 _STROM_LINE_NAMES Y in the header of the Strom file — always, no name
+ * too: the file says them all. An older app skips the tags and sends none back (no header mark: nothing said). An app of
+ * unknown version: not, as APP_READS_LINES.
+ */
+export const APP_READS_LINE_NAMES: string | undefined = "3.42.0";
+export const APP_READS_LINE_NAMES_BETA: string | undefined = "3.42.0-beta.11";
+
+/** Does the Strom app of this version keep the names of lineages given by hand (_STROM_LINE_NAME, _STROM_LINE_NAMES)? */
+export function appReadsLineNames(settings: Settings, version: string | undefined, gate: string | undefined = APP_READS_LINE_NAMES, beta: string | undefined = APP_READS_LINE_NAMES_BETA): boolean {
+  return appFrom(settings, version, false, gate, beta);
+}
+
+/**
  * The first Strom app that reads the research's place records (spec 034; the app's ZADANI_VYZKUM_ztotozneni-mist.md,
  * point 10): 0 @L…@ _STROM_PLACE with its names, position, jurisdictions, parent, who put it on the map and why, and
  * 3 _STROM_PLACE @L…@ under each PLAC of a fact that belongs to one — in the Strom file and the bridge's /tree.ged.
@@ -976,6 +1003,10 @@ export function importAppUrl(file: string, settings: Settings): string {
 
 /** The page for people starting research with an AI agent: what an agent is, which one, how to install it. */
 export const RESEARCH_URL = "https://stromapp.info/research/";
+/** The same page of the beta channel. */
+export const BETA_RESEARCH_URL = "https://beta.stromapp.info/research/";
+/** The first strom that opens a task handed over (spec 201): the app says it of the file that goes out. */
+export const HANDOVER_SINCE = "1.47.0";
 
 /** That page in the user's language (it speaks en, cs, de, pl), at a section: "agents". */
 export function researchUrl(lang: string, section?: string): string {
@@ -1401,5 +1432,49 @@ export const APP_SHOWS_MOVE_BETA: string | undefined = undefined;
 
 /** Does the Strom app of this version show the move of a child after a decision (What waits, kind move)? */
 export function appShowsMove(settings: Settings, version: string | undefined, gate: string | undefined = APP_SHOWS_MOVE, beta: string | undefined = APP_SHOWS_MOVE_BETA): boolean {
+  return appFrom(settings, version, false, gate, beta);
+}
+
+/**
+ * The Strom app shows many people missing from its file at once as one question (the app's
+ * ZADANI_VYZKUM_neuplny-soubor.md: What waits, kind "missing", W-N-I…; `missing` in the answer to POST /sync and in
+ * /status sends): a send of it asks so. A send of an app before asks about each of them, as ever; a question that waits
+ * already is an item "other" there, with its sentence and the terminal's command. The app 3.42.0; beta and development
+ * copies from APP_ASKS_MISSING_BETA. An app of unknown version: not.
+ */
+export const APP_ASKS_MISSING: string | undefined = "3.42.0";
+export const APP_ASKS_MISSING_BETA: string | undefined = "3.42.0-beta.2";
+
+/**
+ * The Strom app leads from a task that waits off the lines to its branch ("Show the branch", spec 050): it looks for it
+ * in /status offLine.branches, so a branch whose tasks only wait for the person is listed there too. An app before counts
+ * the branches it gets and leads to none: it gets those with an open task or a choice, as ever. The app 3.42.0; beta and
+ * development copies from APP_LEADS_TO_BRANCH_BETA. An app of unknown version: not.
+ */
+export const APP_LEADS_TO_BRANCH: string | undefined = "3.42.0";
+export const APP_LEADS_TO_BRANCH_BETA: string | undefined = "3.42.0-beta.2";
+
+/**
+ * The Strom app shows what a result of a task handed over left to decide (spec 201 V3): What waits, kinds `same`
+ * (whether two people are one, over its hypothesis) and `result-left`. An app before: the hypothesis as any other, the
+ * rest an item "other" with its sentence and the terminal's command. The same app reads whom a fact, a source and a
+ * search came from (`_STROM_FROM` in /tree.ged, core/handedfrom.ts); one before gets none. The app 3.42.0; beta and development copies from
+ * APP_SHOWS_HANDOVER_BETA. An app of unknown version: not.
+ */
+export const APP_SHOWS_HANDOVER: string | undefined = "3.42.0";
+export const APP_SHOWS_HANDOVER_BETA: string | undefined = "3.42.0-beta.10";
+
+/** Does the Strom app of this version show what a result left to decide (What waits, kinds same and result-left)? */
+export function appShowsHandover(settings: Settings, version: string | undefined, gate: string | undefined = APP_SHOWS_HANDOVER, beta: string | undefined = APP_SHOWS_HANDOVER_BETA): boolean {
+  return appFrom(settings, version, false, gate, beta);
+}
+
+/** Does the Strom app of this version lead from a task that waits to its branch off the lines? */
+export function appLeadsToBranch(settings: Settings, version: string | undefined, gate: string | undefined = APP_LEADS_TO_BRANCH, beta: string | undefined = APP_LEADS_TO_BRANCH_BETA): boolean {
+  return appFrom(settings, version, false, gate, beta);
+}
+
+/** Does the Strom app of this version show many people missing at once as one question (What waits, kind missing)? */
+export function appAsksMissing(settings: Settings, version: string | undefined, gate: string | undefined = APP_ASKS_MISSING, beta: string | undefined = APP_ASKS_MISSING_BETA): boolean {
   return appFrom(settings, version, false, gate, beta);
 }

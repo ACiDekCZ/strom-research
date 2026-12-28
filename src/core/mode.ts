@@ -13,6 +13,7 @@ import type { Task } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { phrase } from "./phrases.ts";
 import { writableUnasked } from "./integrity.ts";
+import { isHanded } from "./handover.ts";
 
 export type Mode = "archive" | "research";
 
@@ -76,6 +77,11 @@ export function wakeHeld(tree: Tree, why: string, reason: string): string[] {
 }
 
 /**
+ * A task an archive puts aside: open, begun or waiting — never one handed over (core/handover.ts): it stays with whom it went to.
+ */
+const loose = (t: Task) => t.state === "open" || t.state === "doing" || (t.state === "waiting" && !isHanded(t));
+
+/**
  * An archive's tasks put aside — open, begun (nobody at them) and those that wait for the user (an archive asks the
  * person nothing; found 2026-10-03: "4 wait for you" in an archive, its waiting tasks never put aside before rc.17).
  * Each logged with the reason; back to what it was when research is switched on. The caller holds the lock.
@@ -83,7 +89,7 @@ export function wakeHeld(tree: Tree, why: string, reason: string): string[] {
 export function holdForArchive(tree: Tree): string[] {
   const touched: string[] = [];
   for (const t of tree.list<Task>("task")) {
-    if (t.state !== "open" && t.state !== "doing" && t.state !== "waiting") continue;
+    if (!loose(t)) continue;
     const held: Task = {
       ...t,
       state: "parked",
@@ -105,7 +111,6 @@ export function holdForArchive(tree: Tree): string[] {
  */
 export function settleArchive(tree: Tree): string[] {
   if (!isArchive(tree) || tree.dryRun) return [];
-  const loose = (t: Task) => t.state === "open" || t.state === "doing" || t.state === "waiting";
   if (!tree.list<Task>("task").some(loose)) return [];
   if (!tree.key) return [];
   let held: string[] = [];

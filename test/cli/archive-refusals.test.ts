@@ -66,7 +66,9 @@ async function refusedAgainNextDay(w: World): Promise<void> {
 
 async function world(policy?: Record<string, unknown>): Promise<{ w: World; s: Site }> {
   const w = new World();
-  await w.withTree();
+  await w.ready(`world ${JSON.stringify([policy])}`, async () => {
+    await w.withTree();
+  });
   const s = await site();
   await fakeConnector(w, "zkusebni", s.base, policy);
   return { w, s };
@@ -226,10 +228,9 @@ test("a refusal of the first request: a day's pause; the same a second day — s
     assert.match(d1.out, /refused strom's first request \(HTTP 403\) — strom leaves it alone for a day; refused so again on another day, it is left alone until the person lifts it/);
     assert.match(d1.out, /→ 127\.0\.0\.1 refused strom's first request: leave it alone for a day/);
     assert.match(d1.out, /next: \(1\) another way to the same records — another archive or fonds of the jurisdiction, the parish, an index, a catalogue: strom recordset list --place Týnec · strom place show Týnec · strom repo list; record the search: strom search add "…" --result inconclusive --note "127\.0\.0\.1 refused automated access"/);
-    // the --check form now that strom task wait takes it: the person's check of the site, its address as it was asked
-    // (its scheme and port kept: http and a port of its own here, never https://127.0.0.1/)
-    assert.ok(d1.out.includes(`: strom task wait T… --check ${s.base}/ --on "<what the person should check there`), d1.out);
-    assert.doesNotMatch(d1.out, /--check https:\/\/127\.0\.0\.1\//);
+    // the archive's one question for the person: by hand or as it is — no wait of the task's own, no other way (spec 205 K2.3)
+    assert.match(d1.out, /\(2\) one question for Testovací archiv waits for the person in What waits: to save the images by hand, or to leave the archive as it is/);
+    assert.doesNotMatch(d1.out, /strom task wait T… --check/);
     assert.doesNotMatch(d1.out, /no books found/);
     let st = state(w);
     assert.equal(st.refusedKind, "first");
@@ -384,7 +385,7 @@ test("Settings → Archives: an archive whose server refused strom's client says
     const key = /\[(\d+)\] {2}Svolení ke stahování z archivů/.exec(look.out)?.[1];
     assert.ok(key, look.out);
     const one = await w.run([], { tty: true, answers: ["8", "4", key!, "1", "", "0", "0", "0", "0"] });
-    assert.match(one.out, /\[1\] {2}Testovací archiv {2}server odmítl automatický přístup stromu – snímky ručně {2}127\.0\.0\.1/);
+    assert.match(one.out, /\[1\] {2}Testovací archiv {2,}server odmítl automatický přístup stromu – snímky ručně {2}127\.0\.0\.1/);
     assert.match(one.out, /Testovací archiv: server 127\.0\.0\.1 odmítl automatický přístup stromu \(od [^)]+\) – je to odpověď serveru, ne podmínky archivu\. Snímky ručně; odmítnutí zruší jen člověk: strom allow host 127\.0\.0\.1 --unblock/);
     assert.doesNotMatch(one.out, /\(podmínky\)|--level restricted/);
     // strom consents says it too: the server's answer, how it is lifted

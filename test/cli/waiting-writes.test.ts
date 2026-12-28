@@ -12,7 +12,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { World, hasGit, readJsonFile } from "../helpers.ts";
+import { World, hasGit, readJsonFile, until } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { history } from "../../src/core/live.ts";
 import type { Input, Media, Task } from "../../src/core/model.ts";
@@ -43,29 +43,31 @@ function put(url: string, body: Buffer, headers: Record<string, string>): Promis
  */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Dvořákovi");
-  await w.ok(["research", "new", "Předci Kryštofa", "--new-person", "Kryštof /Žďárský/", "--sex", "M", "--born", "1902"]); // P1
-  await w.ok(["person", "add", "Мария /Иванова/", "--sex", "F"]); // P2
-  const add = (what: string, about = "P1") => w.ok(["task", "add", what, "--level", "request", "--where", "matrika Lhota", "--why", "rodiče", "--done-when", "odpověď", "--about", about, "--anyway"]);
-  await add("Opis křtu Kryštofa"); // T1
-  await add("Opis oddacího zápisu rodičů"); // T2
-  await add("Opis úmrtí dědy", "P2"); // T3
-  await add("Opis z jiné matriky"); // T4
-  await add("Vzpomínky na Kryštofa"); // T5
-  await add("Ověřit knihu oddaných"); // T6
-  await add("Křest Kryštofa"); // T7, open
-  fs.mkdirSync(path.join(w.cwd, "notes"), { recursive: true });
-  fs.writeFileSync(path.join(w.cwd, "notes", "žádost-lhota.md"), "Žádost o opisy křtu a sňatku.\n");
-  fs.writeFileSync(path.join(w.cwd, "notes", "žádost-úmrtí.md"), "﻿Žádost o opis úmrtního zápisu.\n");
-  const office = "Matriční úřad Lhota";
-  await w.ok(["task", "wait", "T1", "--on", "Odpověď matriky na žádost o opis křtu.", "--kind", "letter", "--to", office, "--request", "notes/žádost-lhota.md"]);
-  await w.ok(["task", "wait", "T2", "--on", "Odpověď matriky na žádost o opis sňatku.", "--kind", "letter", "--to", office.normalize("NFD"), "--request", "notes/žádost-lhota.md"]);
-  await w.ok(["task", "wait", "T3", "--on", "Odpověď matriky na žádost o opis úmrtí.", "--kind", "letter", "--to", office, "--request", "notes/žádost-úmrtí.md"]);
-  await w.ok(["task", "wait", "T4", "--on", "Odpověď jiné matriky.", "--kind", "letter", "--to", "Matriční úřad Týnec"]);
-  await w.ok(["task", "wait", "T5", "--on", "Vzpomínky rodiny na Kryštofa.", "--kind", "family"]);
-  await w.ok(["search", "add", "Kniha oddaných", "--method", "web", "--result", "inconclusive", "--task", "T6", "--note", "closed.example.com refused automated access"]);
-  await w.ok(["task", "wait", "T6", "--check", "https://closed.example.com/book/1", "--on", "Je kniha oddaných vidět i se snímky?"]);
-  await w.ok(["task", "sent", "T1"]); // A, sent before
+  await w.ready("world", async () => {
+    await w.withTree("Dvořákovi");
+    await w.ok(["research", "new", "Předci Kryštofa", "--new-person", "Kryštof /Žďárský/", "--sex", "M", "--born", "1902"]); // P1
+    await w.ok(["person", "add", "Мария /Иванова/", "--sex", "F"]); // P2
+    const add = (what: string, about = "P1") => w.ok(["task", "add", what, "--level", "request", "--where", "matrika Lhota", "--why", "rodiče", "--done-when", "odpověď", "--about", about, "--anyway"]);
+    await add("Opis křtu Kryštofa"); // T1
+    await add("Opis oddacího zápisu rodičů"); // T2
+    await add("Opis úmrtí dědy", "P2"); // T3
+    await add("Opis z jiné matriky"); // T4
+    await add("Vzpomínky na Kryštofa"); // T5
+    await add("Ověřit knihu oddaných"); // T6
+    await add("Křest Kryštofa"); // T7, open
+    fs.mkdirSync(path.join(w.cwd, "notes"), { recursive: true });
+    fs.writeFileSync(path.join(w.cwd, "notes", "žádost-lhota.md"), "Žádost o opisy křtu a sňatku.\n");
+    fs.writeFileSync(path.join(w.cwd, "notes", "žádost-úmrtí.md"), "﻿Žádost o opis úmrtního zápisu.\n");
+    const office = "Matriční úřad Lhota";
+    await w.ok(["task", "wait", "T1", "--on", "Odpověď matriky na žádost o opis křtu.", "--kind", "letter", "--to", office, "--request", "notes/žádost-lhota.md"]);
+    await w.ok(["task", "wait", "T2", "--on", "Odpověď matriky na žádost o opis sňatku.", "--kind", "letter", "--to", office.normalize("NFD"), "--request", "notes/žádost-lhota.md"]);
+    await w.ok(["task", "wait", "T3", "--on", "Odpověď matriky na žádost o opis úmrtí.", "--kind", "letter", "--to", office, "--request", "notes/žádost-úmrtí.md"]);
+    await w.ok(["task", "wait", "T4", "--on", "Odpověď jiné matriky.", "--kind", "letter", "--to", "Matriční úřad Týnec"]);
+    await w.ok(["task", "wait", "T5", "--on", "Vzpomínky rodiny na Kryštofa.", "--kind", "family"]);
+    await w.ok(["search", "add", "Kniha oddaných", "--method", "web", "--result", "inconclusive", "--task", "T6", "--note", "closed.example.com refused automated access"]);
+    await w.ok(["task", "wait", "T6", "--check", "https://closed.example.com/book/1", "--on", "Je kniha oddaných vidět i se snímky?"]);
+    await w.ok(["task", "sent", "T1"]); // A, sent before
+  });
   return w;
 }
 
@@ -332,7 +334,10 @@ test("the bridge: a write of the app's waits for a send being written and is wri
     assert.ok(Date.now() - asked >= 3000, `waited ${Date.now() - asked} ms`);
     // …saying what holds the research and since when (1216), in live.log too
     assert.match(JSON.parse(busy.body).text, /^the research is busy \(the send R\S+ being written\) — ask again in a moment$/u);
-    assert.match(fs.readFileSync(path.join(w.cwd, ".strom", "live.log"), "utf8"), /POST \/…\/waiting\/T0004 → 503 · code research\.busy · the research is busy \(the send R\S+ being written\)/u);
+    // (the bridge writes the line once the answer is out: a moment after the app has it)
+    const log = () => fs.readFileSync(path.join(w.cwd, ".strom", "live.log"), "utf8");
+    const said = /POST \/…\/waiting\/T0004 → 503 · code research\.busy · the research is busy \(the send R\S+ being written\)/u;
+    await until("the line of the busy answer in live.log", () => said.test(log()), { ms: 20_000, state: log });
     assert.equal((await task(w, "T4")).sent, undefined);
     // the app gone while its write waits: nothing written for it
     const gone = http.request(`${info.url}/waiting/T0005`, { method: "POST", headers: app });

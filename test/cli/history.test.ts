@@ -16,8 +16,10 @@ const fsckOk = (cwd: string) => spawnSync("git", ["fsck", "--no-progress", "--no
 
 async function grown(): Promise<World> {
   const w = new World();
-  await w.withTree("Novákovi");
-  for (const n of ["Jan", "Josef", "Marie"]) await w.ok(["person", "add", `${n} /Novák/`]);
+  await w.ready("grown", async () => {
+    await w.withTree("Novákovi");
+    for (const n of ["Jan", "Josef", "Marie"]) await w.ok(["person", "add", `${n} /Novák/`]);
+  });
   return w;
 }
 

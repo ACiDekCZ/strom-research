@@ -5,12 +5,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { utf8Env } from "./utf8env.ts";
 
 /** What runs a command and gives its output (tests stand in for it); status null: it could not be run. */
 export type Run = (cmd: string, args: string[], timeoutMs: number) => { status: number | null; stdout: string };
 
 const run: Run = (cmd, args, timeoutMs) => {
-  const r = spawnSync(cmd, args, { encoding: "utf8", timeout: timeoutMs, windowsHide: true, maxBuffer: 16 * 1024 * 1024 });
+  const r = spawnSync(cmd, args, {
+    encoding: "utf8", timeout: timeoutMs, windowsHide: true, maxBuffer: 16 * 1024 * 1024, ...(cmd === "lsof" ? { env: utf8Env() } : {}),
+  });
   return { status: r.error ? null : r.status, stdout: r.stdout ?? "" };
 };
 

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { World, hasGit } from "../helpers.ts";
 import { Tree } from "../../src/core/tree.ts";
-import { glanceOf } from "../../src/core/glance.ts";
+import { glanceDo, glanceOf } from "../../src/core/glance.ts";
 
 const item = (id: string, retry: Record<string, unknown>) => ({
   id,
@@ -44,4 +44,12 @@ test("glance: retry.n — the images a task returned to the agent waits for, onl
   } finally {
     w.cleanup();
   }
+});
+
+test("glance: a task handed over offers a device nothing (the bridge refuses every write of it); one sent offers to take it back", () => {
+  const sent = { id: "T0001", kind: "task", phase: "sent", actions: [] };
+  assert.deepEqual(glanceDo(sent), ["unsent"]);
+  const handed = { ...sent, kind: "handed", handed: { to: "Teta", since: "2026-11-25", by: "file" } };
+  assert.deepEqual(glanceDo(handed), []);
+  assert.deepEqual(glanceDo({ ...handed, phase: "todo", actions: ["answer", "sent"], retry: { can: true } }), []);
 });

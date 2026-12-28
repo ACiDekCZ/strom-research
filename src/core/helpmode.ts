@@ -10,7 +10,7 @@
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { UsageError } from "./errors.ts";
+import { NeedsConsentError, UsageError } from "./errors.ts";
 import type { Env } from "./paths.ts";
 
 /** Set in the environment of a help conversation's agent (strom ask): strom reads, never writes. */
@@ -52,6 +52,7 @@ export const HELP_READS: ReadonlySet<string> = new Set([
   "task list",
   "task show",
   "task books",
+  "task manual",
   "session list",
   "session show",
   "research list",
@@ -147,6 +148,19 @@ export function refuseInHelp(env: Env, command: readonly string[], o: { writes: 
   });
 }
 
+/** The mark of an agent that looks at a result of somebody else's (commands/resultreview.ts): its report is all it writes. */
+export const JUDGE_ENV = "STROM_JUDGE";
+
+/** Such an agent has no strom: what it was given is all it needs, and no text of the result makes it do anything here. A second layer: it has no shell, or one in a sandbox. */
+export function refuseInJudge(env: Env, command: readonly string[], args: readonly string[] = []): void {
+  if (env[JUDGE_ENV] !== "1") return;
+  // turning on that it decides itself is a consent, and said as one (exit 4)
+  if (command[0] === "config" && args[0]?.startsWith("handover.decide."))
+    throw new NeedsConsentError([{ key: args[0], kind: "consent", question: "Who decides the results of tasks handed over is the user's choice (an agent cannot answer this)", set: `strom config set ${args[0]} agent` }]);
+  const name = ["strom", ...command].join(" ");
+  throw new UsageError(`${name}: not allowed while a result is looked at — propose an answer to each item in the report, nothing else`, { code: "review.read-only", params: { command: name }, hint: "write the report; the person decides" });
+}
+
 /** Letters and digits of any script, as a word's edge (never \b: CLAUDE.md). */
 const EDGE = "[^\\p{L}\\p{M}\\p{N}_]";
 
@@ -195,8 +209,8 @@ export const REPOS = {
  */
 export const UNCLEAR_ERRORS: ReadonlySet<string> = new Set(["tree.changed-outside", "tree.git-damaged", "tree.index-leftovers", "seal.other-key", "tree.history-reverted"]);
 
-/** An error code a help conversation is asked about (strom ask --error): a code of strom's, nothing else. */
-export const ERROR_CODE = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/u;
+/** An error code a help conversation is asked about (strom ask --error): a code of strom's (`cite.olderApp` too), nothing else. */
+export const ERROR_CODE = /^[a-z][A-Za-z0-9]*(?:[.-][A-Za-z0-9]+)*$/u;
 
 /** Where the person came from to ask (the Strom app's link ask&from=): fixed values only, never a text. */
 export const ASK_FROM = ["error", "dialog", "doc", "help", "tree", "research", "settings", "waiting", "menu"] as const;

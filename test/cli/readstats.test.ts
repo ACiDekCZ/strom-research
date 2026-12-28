@@ -32,18 +32,21 @@ function report(media: string[], unclear: number): string {
 /** A research with three books of scans (Czech, German, Cyrillic titles) and the journals of some weeks of reading. */
 async function world(): Promise<{ w: World; media: Record<string, string[]> }> {
   const w = new World();
-  await w.withTree();
-  const books = ["Křty Týnec 1784–1820", "Taufbuch Lidice 1820–1850", "Метрическая книга Луга 1850–1870"];
-  const media: Record<string, string[]> = {};
-  for (const [i, title] of books.entries()) {
-    await w.ok(["recordset", "add", title, "--kinds", "baptism"]);
-    const id = `B000${i + 1}`;
-    const dir = path.join(w.dir, `knihy ${i + 1} ž`);
-    fs.mkdirSync(dir);
-    for (let n = 1; n <= 16; n++) fs.writeFileSync(path.join(dir, `s${String(n).padStart(4, "0")}.jpg`), encodeImage(blank(300, 200, 1, 40 + i * 20 + n), "jpeg"));
-    await w.ok(["media", "add", dir, "--recordset", id]);
-    media[id] = (await w.ok(["media", "list", "--recordset", id, "--json"])).json.media.map((m: { id: string }) => m.id);
-  }
+  const { media } = await w.ready("world", async () => {
+    await w.withTree();
+    const books = ["Křty Týnec 1784–1820", "Taufbuch Lidice 1820–1850", "Метрическая книга Луга 1850–1870"];
+    const media: Record<string, string[]> = {};
+    for (const [i, title] of books.entries()) {
+      await w.ok(["recordset", "add", title, "--kinds", "baptism"]);
+      const id = `B000${i + 1}`;
+      const dir = path.join(w.dir, `knihy ${i + 1} ž`);
+      fs.mkdirSync(dir);
+      for (let n = 1; n <= 16; n++) fs.writeFileSync(path.join(dir, `s${String(n).padStart(4, "0")}.jpg`), encodeImage(blank(300, 200, 1, 40 + i * 20 + n), "jpeg"));
+      await w.ok(["media", "add", dir, "--recordset", id]);
+      media[id] = (await w.ok(["media", "list", "--recordset", id, "--json"])).json.media.map((m: { id: string }) => m.id);
+    }
+    return { media };
+  });
   return { w, media };
 }
 

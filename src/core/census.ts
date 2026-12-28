@@ -19,6 +19,7 @@ import type { Tree } from "./tree.ts";
 import { assetPath } from "./assets.ts";
 import { readJsonIfExists } from "./json.ts";
 import { shippedTerms } from "./knownterms.ts";
+import { isHanded } from "./handover.ts";
 
 /** What every census task's origin begins with: census:<year>, census:<year>:<house>… */
 export const CENSUS_PREFIX = "census:";
@@ -49,10 +50,10 @@ function openNow(t: Task, day: string): boolean {
 
 /**
  * Held because census records are off: a census task open (or parked until a day gone by) or waiting — never one at
- * work (doing), never the person's parked one, nothing done or dropped. `on`: the setting now.
+ * work (doing), never the person's parked one nor one handed over, nothing done or dropped. `on`: the setting now.
  */
 export function censusHeld(t: Task, on: boolean, day: string = today()): boolean {
-  if (on || !forCensus(t)) return false;
+  if (on || !forCensus(t) || isHanded(t)) return false;
   return t.state === "waiting" || openNow(t, day);
 }
 

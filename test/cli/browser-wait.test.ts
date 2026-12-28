@@ -134,3 +134,22 @@ test("the browser's pace and its choice are the person's settings: an agent chan
     w.cleanup();
   }
 });
+
+test("the session closed on a task that waits for the browser: what brings it back is the browser, not a request sent out", opts, async () => {
+  const w = new World();
+  try {
+    await setup(w);
+    await w.ok(["session", "start", "T1"], { env: AGENT });
+    await w.ok(["task", "wait", "T1", "--browser", "none"], { env: AGENT });
+    const none = (await w.ok(["session", "close", "--summary", "x", "--next", "y"], { env: AGENT })).out;
+    assert.match(none, /T0001 waits for a connected browser: it comes back by itself once your browser opens a page/);
+    assert.doesNotMatch(none, /request went out/);
+    await w.ok(["session", "start", "T2"], { env: AGENT });
+    await w.ok(["task", "wait", "T2", "--browser", "Práce|Doma"], { env: AGENT });
+    const two = (await w.ok(["session", "close", "--summary", "x", "--next", "y"], { env: AGENT })).out;
+    assert.match(two, /T0002 waits for the user to choose the browser \(Práce, Doma\)/);
+    assert.doesNotMatch(two, /request went out/);
+  } finally {
+    w.cleanup();
+  }
+});

@@ -27,19 +27,21 @@ const opts = { skip: !hasGit };
  */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "Předci Tomáše", "--new-person", "Tomáš /Lhoták/".normalize("NFD"), "--sex", "M"]); // P1
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]); // P2
-  await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P3
-  await w.ok(["family", "add", "--partner", "P2", "--partner", "P3"]); // F1
-  await w.ok(["person", "add", "Jakub /Lhoták/", "--sex", "M"]); // P4
-  await w.ok(["person", "add", "Rozálie /Lhotová/", "--sex", "F"]); // P5
-  await w.ok(["family", "add", "--partner", "P4", "--partner", "P5"]); // F2
-  await w.ok(["family", "child", "F2", "P1"]);
-  await w.ok(["source", "add", "Křest Tomáše 1852 v Lhotě", "--kind", "baptism"]); // S1
-  await w.ok(["hypothesis", "add", "Čí syn je Tomáš?", "--about", "P1", "--variant", "A: syn Václava a Marie", "--variant", "B: syn Jakuba a Rozálie"]); // H1
-  await w.ok(["hypothesis", "link", "H1", "A", "--child", "P1", "--of", "F1"]);
-  await w.ok(["hypothesis", "argue", "H1", "A", "--for", "křest S0001 jmenuje Václava a Marii"]);
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "Předci Tomáše", "--new-person", "Tomáš /Lhoták/".normalize("NFD"), "--sex", "M"]); // P1
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M"]); // P2
+    await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P3
+    await w.ok(["family", "add", "--partner", "P2", "--partner", "P3"]); // F1
+    await w.ok(["person", "add", "Jakub /Lhoták/", "--sex", "M"]); // P4
+    await w.ok(["person", "add", "Rozálie /Lhotová/", "--sex", "F"]); // P5
+    await w.ok(["family", "add", "--partner", "P4", "--partner", "P5"]); // F2
+    await w.ok(["family", "child", "F2", "P1"]);
+    await w.ok(["source", "add", "Křest Tomáše 1852 v Lhotě", "--kind", "baptism"]); // S1
+    await w.ok(["hypothesis", "add", "Čí syn je Tomáš?", "--about", "P1", "--variant", "A: syn Václava a Marie", "--variant", "B: syn Jakuba a Rozálie"]); // H1
+    await w.ok(["hypothesis", "link", "H1", "A", "--child", "P1", "--of", "F1"]);
+    await w.ok(["hypothesis", "argue", "H1", "A", "--for", "křest S0001 jmenuje Václava a Marii"]);
+  });
   return w;
 }
 

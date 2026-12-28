@@ -31,12 +31,14 @@ const shown = (plan: { changes: { kind: string; action: string; person?: string;
 /** Lhotákovi: three people at the census of 1921 (Prokop and Terezie a couple, Marie their maid), none of it marked. */
 async function research(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["person", "add", "Prokop /Lhoták/", "--sex", "M"]); // P0001
-  await w.ok(["person", "add", "Terezie /Lhotáková/", "--sex", "F"]); // P0002
-  await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P0003
-  for (const p of ["P0001", "P0002", "P0003"]) await w.ok(["event", "add", p, "CENS", "--date", "15 FEB 1921", "--place", "Lhota pod Dubinou"]);
-  await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002"]); // F0001
+  await w.ready("research", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["person", "add", "Prokop /Lhoták/", "--sex", "M"]); // P0001
+    await w.ok(["person", "add", "Terezie /Lhotáková/", "--sex", "F"]); // P0002
+    await w.ok(["person", "add", "Marie /Lhotová/", "--sex", "F"]); // P0003
+    for (const p of ["P0001", "P0002", "P0003"]) await w.ok(["event", "add", p, "CENS", "--date", "15 FEB 1921", "--place", "Lhota pod Dubinou"]);
+    await w.ok(["family", "add", "--partner", "P0001", "--partner", "P0002"]); // F0001
+  });
   return w;
 }
 

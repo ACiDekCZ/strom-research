@@ -56,17 +56,19 @@ function writeEvents(w: World, events: [n: number, year: number, kind: string, t
 /** Jan Lhoták born at Lhota (mapped to cz-lhota), died at Nová Lhota (waiting); a second region with no place yet. */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "1850", "--born-place", "Lhota"]);
-  await w.ok(["event", "add", "P0001", "DEAT", "--date", "1925", "--place", "Nová Lhota"]);
-  await w.ok(["config", "set", "experiments.history", "on"], { tty: true, answers: ["a"] });
-  await w.ok(["history", "region", "cz-lhota", ...NAMES]);
-  await w.ok(["history", "region", "cz-horni", "--name-cs", "Horní země", "--name-en", "Upper Land", "--name-de", "Oberland"]);
-  await w.ok(["history", "map", "Lhota", "--region", "cz-lhota:1800-"]);
-  writeEvents(w, [
-    [1, 1866, "epidemic", "Cholera ve Lhotě"],
-    [2, 1921, "census", "Sčítání lidu"],
-  ]);
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "1850", "--born-place", "Lhota"]);
+    await w.ok(["event", "add", "P0001", "DEAT", "--date", "1925", "--place", "Nová Lhota"]);
+    await w.ok(["config", "set", "experiments.history", "on"], { tty: true, answers: ["a"] });
+    await w.ok(["history", "region", "cz-lhota", ...NAMES]);
+    await w.ok(["history", "region", "cz-horni", "--name-cs", "Horní země", "--name-en", "Upper Land", "--name-de", "Oberland"]);
+    await w.ok(["history", "map", "Lhota", "--region", "cz-lhota:1800-"]);
+    writeEvents(w, [
+      [1, 1866, "epidemic", "Cholera ve Lhotě"],
+      [2, 1921, "census", "Sčítání lidu"],
+    ]);
+  });
   return w;
 }
 

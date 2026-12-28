@@ -30,29 +30,32 @@ const RECORDS = [
 /** A research with `n` known records on scans of two books (a spread 1700×1100 each, a neighbour image after each). */
 async function world(n: number): Promise<{ w: World; truth: string }> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["recordset", "add", "Kniha N 1850-1870", "--kinds", "baptism", "--places", "Týnec", "--years", "1850-1870"]); // B0001
-  await w.ok(["recordset", "add", "Kniha N 1871-1890", "--kinds", "baptism", "--places", "Zájezd", "--years", "1871-1890"]); // B0002
-  for (const book of [1, 2]) {
-    const scans = path.join(w.dir, `kniha${book}`);
-    fs.mkdirSync(scans);
-    // every scan its own content (the store keeps each content once)
-    for (let i = 1; i <= 6; i++) fs.writeFileSync(path.join(scans, `s${String(i).padStart(4, "0")}.jpg`), encodeImage(blank(1700, 1100, 1, 100 + book * 20 + i), "jpeg"));
-    await w.ok(["media", "add", scans, "--recordset", `B000${book}`]);
-  }
-  const truth: Record<string, string> = {};
-  for (const [i, r] of RECORDS.slice(0, n).entries()) {
-    const book = (i % 2) + 1;
-    const image = Math.floor(i / 2) * 2 + 1; // 1, 3, 5: the image after each is its neighbour
-    const year = 1855 + i;
-    const p = (await w.ok(["person", "add", r.child, "--sex", "M", "--json"])).json.person.id;
-    const f = (await w.ok(["person", "add", r.father, "--sex", "M", "--json"])).json.person.id;
-    await w.ok(["family", "add", "--partner", f, "--child", p]);
-    const words = `${r.child.replace(/\//g, "")} | ${r.day} | domus ${r.house} | pater ${r.father.replace(/\//g, "")} | patrina ${r.godparent} | ${r.place}`;
-    const s = (await w.ok(["source", "add", `Křest ${i + 1}`, "--kind", "baptism", "--recordset", `B000${book}`, "--clip", `B000${book}:${image}@0.1,0.4,0.5,0.1`, "--transcript", words, "--information", "primary", "--json"])).json.source.id;
-    await w.ok(["event", "add", p, "CHR", "--date", `${r.day} MAR ${year}`, "--place", r.place, "--house", String(r.house), "--cite", s, "--status", "proven", "--with", `godparent:${r.godparent}`]);
-    truth[r.child.split(" ")[0]!.normalize("NFC")] = words.normalize("NFC");
-  }
+  const { truth } = await w.ready(`world ${JSON.stringify([n])}`, async () => {
+    await w.withTree();
+    await w.ok(["recordset", "add", "Kniha N 1850-1870", "--kinds", "baptism", "--places", "Týnec", "--years", "1850-1870"]); // B0001
+    await w.ok(["recordset", "add", "Kniha N 1871-1890", "--kinds", "baptism", "--places", "Zájezd", "--years", "1871-1890"]); // B0002
+    for (const book of [1, 2]) {
+      const scans = path.join(w.dir, `kniha${book}`);
+      fs.mkdirSync(scans);
+      // every scan its own content (the store keeps each content once)
+      for (let i = 1; i <= 6; i++) fs.writeFileSync(path.join(scans, `s${String(i).padStart(4, "0")}.jpg`), encodeImage(blank(1700, 1100, 1, 100 + book * 20 + i), "jpeg"));
+      await w.ok(["media", "add", scans, "--recordset", `B000${book}`]);
+    }
+    const truth: Record<string, string> = {};
+    for (const [i, r] of RECORDS.slice(0, n).entries()) {
+      const book = (i % 2) + 1;
+      const image = Math.floor(i / 2) * 2 + 1; // 1, 3, 5: the image after each is its neighbour
+      const year = 1855 + i;
+      const p = (await w.ok(["person", "add", r.child, "--sex", "M", "--json"])).json.person.id;
+      const f = (await w.ok(["person", "add", r.father, "--sex", "M", "--json"])).json.person.id;
+      await w.ok(["family", "add", "--partner", f, "--child", p]);
+      const words = `${r.child.replace(/\//g, "")} | ${r.day} | domus ${r.house} | pater ${r.father.replace(/\//g, "")} | patrina ${r.godparent} | ${r.place}`;
+      const s = (await w.ok(["source", "add", `Křest ${i + 1}`, "--kind", "baptism", "--recordset", `B000${book}`, "--clip", `B000${book}:${image}@0.1,0.4,0.5,0.1`, "--transcript", words, "--information", "primary", "--json"])).json.source.id;
+      await w.ok(["event", "add", p, "CHR", "--date", `${r.day} MAR ${year}`, "--place", r.place, "--house", String(r.house), "--cite", s, "--status", "proven", "--with", `godparent:${r.godparent}`]);
+      truth[r.child.split(" ")[0]!.normalize("NFC")] = words.normalize("NFC");
+    }
+    return { truth };
+  });
   const file = path.join(w.dir, "truth.json");
   fs.writeFileSync(file, JSON.stringify(truth));
   w.env.STROM_RUNNER_SCRIPT = agent;

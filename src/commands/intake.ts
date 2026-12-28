@@ -26,11 +26,15 @@ import { pendingIds } from "../core/originfix.ts";
 import { displayName, gedcomName, likelyDuplicates } from "../core/people.ts";
 import { decodeText, safeFolderName } from "../core/text.ts";
 import { decodeGedcom, decodingNote, type DecodingNote } from "../gedcom/encoding.ts";
+import { fileSaid } from "../core/theirs.ts";
 import type { Tree } from "../core/tree.ts";
-import { amendInput, checkOriginalMeta, sentByApp } from "../core/originals.ts";
-import { batchStatus, closeBatch, listBatches, readBatch } from "../core/batches.ts";
+import { amendInput, checkOriginalMeta, framesInTask, sentByApp } from "../core/originals.ts";
+import { batchStatus, closeBatch, listBatches, readBatch, whatFor } from "../core/batches.ts";
+import { checkWhat, SORT_WHAT } from "../core/sortwhat.ts";
+import { noteLooked } from "../core/regionslooked.ts";
 import { HIDE_REASONS, MATERIAL_KINDS, SORT_KINDS, type Source } from "../core/model.ts";
 import { assignMaterial, declinedOf, editMaterial, hideMaterial, MATERIAL_MOST_EDIT, MATERIAL_TITLE_MAX, materialPersons, placedAt, placedLine, unhideMaterial } from "../core/material.ts";
+import { checkSave, MATERIAL_MOST_SAVE, saveMaterial } from "../core/materialsave.ts";
 import { checkDeleteConfirm, checkRetractWith, DELETE_MOST_FILES, deleteImpacts, deleteMaterial, deleteSourceImpacts, refuseLiveSources, type DeleteImpact } from "../core/materialdelete.ts";
 import { RETRACT_MOST } from "../core/sourceretract.ts";
 import { wouldLine } from "./sourceretract.ts";
@@ -146,6 +150,11 @@ function materialLines(tree: Tree, before: Map<string, string[]>, batch?: string
         !was.includes("date") ? "" : i?.date ? ui(lang, "ui.input.edit.date", { value: i.date }) : ui(lang, "ui.input.edit.nodate"),
       ].filter(Boolean);
       out.push(ui(lang, "ui.input.edit.line", { id, changes: parts.join(", ") }));
+    } else if (o.op === "input.back" && id) out.push(ui(lang, "ui.input.back", { id }));
+    else if (o.op === "input.houses" && id) out.push(ui(lang, "ui.input.houses.now", { id, houses: tree.get<Input>(id)?.houses?.join(", ") || "–" }));
+    else if (o.op === "input.regions" && id) {
+      const frames = tree.get<Input>(id)?.regions ?? [];
+      out.push(ui(lang, "ui.input.frames.now", { id, n: frames.length, confirmed: frames.filter((r) => r.state === "confirmed").length }));
     }
   }
   return out;
@@ -204,10 +213,12 @@ function groupTask(tree: Tree, inputs: Input[], research: string | undefined, im
     : phrase(lang, "intake.why");
   const doneWhen = tree1 ? phrase(lang, imported ? "intake.done.imported" : "intake.done.read", { id: input.id }) : phrase(lang, "intake.done");
   const ids = inputs.map((i) => i.id);
+  // the person's regions.auto (spec 199): the frames of its photos in the same task — not of what looks like a book
+  const regions = inputs.length <= BOOK_OF_SCANS && framesInTask(tree, inputs);
   return create<Task>(
     tree,
     "task",
-    { level: "intake", priority: 4, what, where: ids, why, doneWhen, subject: [...ids, ...persons], research, state: "open", origin: tree.actor },
+    { level: "intake", priority: 4, what, where: ids, why, doneWhen: regions ? `${doneWhen}; ${phrase(lang, "task.regions.done")}` : doneWhen, subject: [...ids, ...persons], research, state: "open", origin: tree.actor, ...(regions ? { regions: true as const } : {}) },
     (id) => `+${id} task "${truncate(what, 60)}"`,
   );
 }
@@ -483,7 +494,7 @@ register(
     path: ["input", "list"],
     summary: "Inputs of this tree and their state (a send of the Strom app: the device it came from)",
     group: "inputs",
-    tree: true,
+    tree: true, quotes: true,
     options: [{ name: "state", type: "string", value: "<state>", description: "new, processed or skipped" }, { name: "full", type: "boolean", description: "--json: whole records instead of one row each" }],
     run(ctx, { opts }) {
       // a file deleted for good is none (as in the Strom app, GET /material): strom input show <ID> still says when
@@ -501,7 +512,7 @@ register(
     path: ["input", "show"],
     summary: "One input: where the file is (to read it), what came of it",
     group: "inputs",
-    tree: true,
+    tree: true, quotes: true,
     args: [{ name: "input", description: "input ID (I0001)", required: true }],
     run(ctx, { args }) {
       const tree = ctx.tree();
@@ -529,7 +540,7 @@ register(
         i.read?.length ? `read   ${readingsLine(tree, i)}` : undefined,
         ...regionLines(tree, i),
         i.text ? `\n${i.text}` : undefined,
-        !i.text && i.kind === "text" && abs && fs.existsSync(abs) && (i.size ?? 0) < 20_000 && /\.(txt|md|csv)$/i.test(abs) ? `\n${fs.readFileSync(abs, "utf8").trim()}` : undefined,
+        !i.text && i.kind === "text" && abs && fs.existsSync(abs) && (i.size ?? 0) < 20_000 && /\.(txt|md|csv)$/i.test(abs) ? `\n${fileSaid(tree, i.id, fs.readFileSync(abs, "utf8").trim())}` : undefined,
         tasks.length ? `\ntasks\n${table(tasks.map((t) => [`  ${t.id}`, t.state, truncate(t.what, 60)]))}` : undefined,
         ...i.notes.map((n) => `note   ${n.text}`),
         i.kind === "document" && abs && !missing && !readingsOf(tree, i).some((r) => r.state === "done")
@@ -700,6 +711,60 @@ register(
     },
   },
   {
+    path: ["input", "save"],
+    summary: "Give many files of the material their titles, kinds, dates, people, houses and frames in one write (the bridge runs it when the Strom app takes a sort's proposals)",
+    group: "inputs",
+    tree: true,
+    writes: true,
+    description:
+      `The files as JSON: [{"id": "I…", "title"?, "kind"?, "date"?, "add"?: ["P…"], "remove"?: ["P…"],\n` +
+      `"addHouses"?: ["A…"], "removeHouses"?: ["A…"], "regions"?: […], "regionsBase"?: "", "sort"?: "sort-…"}] (1 to ${MATERIAL_MOST_SAVE}, each\n` +
+      "file once) — the values as strom input edit takes them (\"\" takes one off), the people as strom input assign; a house\n" +
+      "added makes no task of it. regions: the photo's whole list of frames as strom input regions --set takes it, made of\n" +
+      "the version regionsBase (\"\" for none); sort: the sort whose proposals are taken — its frames may be among them, one\n" +
+      "left out is turned down. Frames and a sort's proposals are the person's: refused in an agent's session (app.only).\n" +
+      "One commit for all. Each file is written whole or not at all: one refused (a person, a house or a file the research\n" +
+      "does not have, a date it cannot read, frames changed since: material.regions-changed) is said with why and the others\n" +
+      "are written. --json: results in the order given, with what each file was (was, added, removed, addedHouses,\n" +
+      "removedHouses, regionsVersion): the same command with was (without its regionsVersion), add: removed, remove: added,\n" +
+      "addHouses: removedHouses, removeHouses: addedHouses, regionsBase: regionsVersion takes it back. --op: the write's own\n" +
+      "id (a UUID): the same again within two days writes nothing and answers what the first one did, and the last one of a\n" +
+      "file taken back leaves no mark; what somebody changed since a sort's proposal was taken stays theirs.",
+    options: [
+      { name: "items", type: "string", value: "<file|-|json>", description: "the files and what to write of each (JSON: a file, - for stdin, or the list itself)" },
+      { name: "op", type: "string", value: "<uuid>", description: "the write's own id: sent again, it is not written twice" },
+    ],
+    examples: ["strom input save --items items.json", `strom input save --items '[{"id":"I0003","kind":"photo","add":["P0001"]},{"id":"I0005","date":"ABT 1930"}]'`],
+    run(ctx, { opts }) {
+      const tree = ctx.tree();
+      if (typeof opts.items !== "string") throw new UsageError("give the files: --items <file|-|json>", { code: "material.body", hint: "strom help input save" });
+      const from = opts.items;
+      const inline = /^\s*[[{]/u.test(from) && !fs.existsSync(ctx.resolvePath(from));
+      const text = from === "-" ? (ctx.io.stdinText?.() ?? "") : inline ? from : fs.existsSync(ctx.resolvePath(from)) ? fs.readFileSync(ctx.resolvePath(from), "utf8") : undefined;
+      if (text === undefined) throw notFound(from);
+      let items: unknown;
+      try {
+        const v = JSON.parse(text) as unknown;
+        items = v && typeof v === "object" && !Array.isArray(v) && "items" in v ? (v as { items: unknown }).items : v;
+      } catch {
+        throw new UsageError("--items: no JSON", { code: "material.body", hint: "strom help input save" });
+      }
+      const ask = checkSave({ items, op: opts.op }, { op: false });
+      const { saved, committed } = tree.withTreeLock(() => saveMaterial(tree, ask, fileBy(tree, ctx.env), { agent: isAgent(ctx.env) }));
+      ctx.afterCommit.push(committed);
+      const before = new Map(saved.results.flatMap((r) => (r.ok && r.changed ? [[`edit:${normId(r.id, "input")}`, Object.keys(r.was)] as [string, string[]]] : [])));
+      const refused = saved.results.flatMap((r) => (r.ok ? [] : [ui(tree.lang, "ui.input.save.refused", { id: r.id, why: r.error })]));
+      return {
+        text: lines(
+          saved.again ? ui(tree.lang, "ui.input.save.again") : saved.changed.length ? lines(...materialLines(tree, before)) : ui(tree.lang, "ui.input.assign.none"),
+          ...saved.kept.map((k) => ui(tree.lang, "ui.input.assign.kept", { id: k.id, who: whoOf(tree, [k.person]), batch: k.batch, person: k.person })),
+          ...refused,
+        ),
+        data: saved,
+      };
+    },
+  },
+  {
     path: ["input", "regions"],
     summary: "Frames of people and houses on a photo of the material: show them, the person's whole list (--set), the agent's proposals (--propose), a find for the agent (--find)",
     group: "inputs",
@@ -715,7 +780,7 @@ register(
       "the agent's proposals (JSON [{x, y, w, h, kind?: person|house, part?: head|figure, confidence?: high|low,\n" +
       "suggestPersonId?, suggestHouseId?}]) — a person or a house only suggested from the photo's context (its title,\n" +
       "the people it is of, its date), never from a face; --within x,y,w,h: the places are of that part of the photo (a\n" +
-      "tile of strom media view --crop); --replace: the proposals there before go. Confirmed frames stay; a proposal over\n" +
+      "tile of strom media view --crop); --replace: the proposals there before go; an empty list: looked at, nobody there. Confirmed frames stay; a proposal over\n" +
       `one, or the same as a proposal there, is left out. At most ${REGIONS_MOST} frames a photo. --find: a task for the agent to\n` +
       `propose the frames on the photos given (at most ${REGIONS_MOST_FILES}, ${REGIONS_PER_TASK} a task), leaving out those with frames (unless\n` +
       "--replace-proposals), no picture, too small or with a find queued; --top: next in the queue; --dry-run: what it\n" +
@@ -780,6 +845,8 @@ register(
         const raw = json(opts.propose, "--propose");
         const within = typeof opts.within === "string" ? tileOf(opts.within) : undefined;
         const got = tree.withTreeLock(() => proposeRegions(tree, args[0]!, raw, { ...(within ? { within } : {}), replace: !!opts.replace }));
+        // looked at as a whole, also with nobody on it (an empty list): not asked for again unasked
+        if (!within) noteLooked(tree, [tree.get<Input>(got.id)!]);
         const left = [got.dropped.confirmed ? `${got.dropped.confirmed} over a confirmed frame` : "", got.dropped.same ? `${got.dropped.same} the same as a proposal there` : ""].filter(Boolean).join(", ");
         return { text: lines(`${got.id}: ${got.added} proposal(s) added${left ? `; left out: ${left}` : ""} — ${got.regions.length} frame(s) on the photo: ${regionCountsSaid(got.regions)}`), data: got };
       }
@@ -986,7 +1053,7 @@ register(
     path: ["input", "batch"],
     summary: "Batches of material the Strom app sent: how many files, how far they are sorted",
     group: "inputs",
-    tree: true,
+    tree: true, quotes: true,
     run(ctx) {
       const tree = ctx.tree();
       const all = batchStatus(tree) as { id: string; name?: string; state: string; files: number; known: number; refused: number; sorted: number; kept?: boolean; tasks: string[] }[];
@@ -1009,7 +1076,7 @@ register(
       "(--idle). With intake.auto on its new files become intake tasks, by the folders they came in; in an archive they\n" +
       "wait put aside. Off (the default): no task, the files wait in the material unsorted. --sort / --no-sort decide for\n" +
       "this batch alone (the app's choice); --sort on a batch closed unsorted makes its tasks then. auto says the setting,\n" +
-      "sort whether this batch is sorted by tasks.\n" +
+      "sort whether this batch is sorted by tasks. --what is kept with the batch, also with --no-sort: for a later sorting.\n" +
       "Files the bridge queued for it (PUT with Prefer: respond-async) are taken first, in the same commit; files says\n" +
       "what became of each: {sha, path, batch, input | known | refused: {code, why} | zip}.",
     args: [{ name: "batch", description: "the batch's mark", required: true }],
@@ -1020,6 +1087,7 @@ register(
       { name: "idle", type: "boolean", description: "closed because no file came for a day" },
       { name: "note", type: "string", value: "<text>", description: "the user's note to the whole batch (told in its tasks)" },
       { name: "sort", type: "boolean", description: "sorting tasks for this batch although intake.auto is off (a batch closed unsorted: made now)" },
+      { name: "what", type: "string", value: SORT_WHAT.join(","), description: "what its sorting looks for: data, regions (the frames of people and houses on its photos, in the same tasks), or both; regions alone: only the frames (default: as said of it before, else data, both with regions.auto on)" },
       { name: "no-sort", type: "boolean", description: "no sorting task for this batch although intake.auto is on" },
       { name: "house", type: "string", value: "<house>", description: "the house its files are material of (A…, its key town|number): no sorting task unless --sort (spec 030)" },
     ],
@@ -1033,6 +1101,7 @@ register(
       if (opts.sort && opts["no-sort"]) throw new UsageError("give --sort or --no-sort, not both", { code: "batch.sort-both" });
       // the batch's own choice (the app's), else the research's setting (spec 130: off unless the person turned it on)
       const auto = ctx.settings.intakeAuto(tree.config);
+      const what = opts.what !== undefined ? checkWhat(String(opts.what).split(",").map((w) => w.trim()).filter(Boolean)) : undefined;
       const houseRef = typeof opts.house === "string" && opts.house.trim() ? opts.house : undefined;
       // a house's files wait for the house's research: no sorting task unless asked
       const sort = opts.sort ? true : opts["no-sort"] || houseRef ? false : auto;
@@ -1044,7 +1113,7 @@ register(
         if (row && !row.record && !row.tree?.place)
           throw new UsageError(`the municipality of the house "${row.key}" is no place record yet`, { code: "house.town", hint: `strom place add "${row.place.name}", then again` });
         if (batchQueued(tree.root, id)) takeQueued(tree, ctx.settings.shared()!.value, ctx.env, { batch: id });
-        const closed = closeBatch(tree, id, { name: typeof opts.name === "string" ? opts.name : undefined, persons, expected: Number(opts.expected) || undefined, note: typeof opts.note === "string" ? opts.note : undefined, why: opts.idle ? "idle" : "app", sort });
+        const closed = closeBatch(tree, id, { name: typeof opts.name === "string" ? opts.name : undefined, persons, expected: Number(opts.expected) || undefined, note: typeof opts.note === "string" ? opts.note : undefined, why: opts.idle ? "idle" : "app", sort, what });
         if (row) {
           const h = recordOf(tree, row);
           house = h.id;
@@ -1058,8 +1127,8 @@ register(
         return closed;
       });
       // files: what became of each file queued for it, by its hash and path (none queued: empty)
-      const data = { batch: b.id, name: b.name, inputs: b.inputs.length, known: b.known.length, refused: b.refused.length, nested: b.nested, tasks: b.tasks, auto, sort: b.sort !== false, files: b.taken ?? [], ...(house ? { house } : {}), ...(houseTask ? { houseTask } : {}) };
-      const sorting = b.sort === false ? `not sorted: the files wait in the material (strom input batch done ${b.id} --sort sorts them)` : `${counted(b.tasks.length, "task")} to sort them`;
+      const data = { batch: b.id, name: b.name, inputs: b.inputs.length, known: b.known.length, refused: b.refused.length, nested: b.nested, tasks: b.tasks, auto, sort: b.sort !== false, what: whatFor(tree, b.what), files: b.taken ?? [], ...(house ? { house } : {}), ...(houseTask ? { houseTask } : {}) };
+      const sorting = b.sort === false && b.tasks.length ? `not sorted, ${counted(b.tasks.length, "task")} to propose the frames of people and houses` : b.sort === false ? `not sorted: the files wait in the material (strom input batch done ${b.id} --sort sorts them)` : `${counted(b.tasks.length, "task")} to sort them`;
       return { text: lines(...tree.written.map((o) => o.summary), `${counted(b.inputs.length, "file")} taken, ${b.known.length} known already, ${b.refused.length} refused — ${sorting}`), data };
     },
   },

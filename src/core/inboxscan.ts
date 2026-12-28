@@ -15,6 +15,7 @@
 import fs from "node:fs";
 import { BroadcastChannel } from "node:worker_threads";
 import path from "node:path";
+import { ofFolder } from "./remembered.ts";
 
 /** What stat says of a file or folder, as the inbox's tests read it. */
 export interface Stat {
@@ -51,7 +52,7 @@ const CHECKED_MS = 1_000;
 let keep = false;
 let keepMs = 10 * 60_000;
 let quietMs = QUIET_MS;
-const scans = new Map<string, Scan>();
+const scans = ofFolder(new Map<string, Scan>());
 
 /** How many scans were made and given again (tests, the bridge's cost). */
 export const scanCounts = { made: 0, given: 0 };

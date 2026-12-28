@@ -61,6 +61,7 @@ import {
 } from "./pastevents.ts";
 import type { Family, Person, Place, Session, Task } from "./model.ts";
 import type { Tree } from "./tree.ts";
+import { idOrder } from "./idorder.ts";
 
 /** The origin of a place's task: history:place:<L…> (the place record of the research). */
 export const HISTORY_PLACE_ORIGIN = "history:place:";
@@ -743,7 +744,7 @@ export function raisePlaceTasks(tree: Tree, shared: string, settings: Settings):
   const candidates = tree
     .list<Place>("place")
     .filter((p) => !p.retracted && p.coords && !live.has(p.id) && (at.get(p.id)?.persons.size ?? 0) > 0)
-    .sort((a, b) => at.get(b.id)!.persons.size - at.get(a.id)!.persons.size || at.get(b.id)!.facts - at.get(a.id)!.facts || a.id.localeCompare(b.id, "en", { numeric: true }));
+    .sort((a, b) => at.get(b.id)!.persons.size - at.get(a.id)!.persons.size || at.get(b.id)!.facts - at.get(a.id)!.facts || idOrder(a.id, b.id));
   for (const p of candidates) {
     if (open >= AUTO_OPEN) break;
     const c = of(p.id).catalog;

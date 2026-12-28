@@ -7,7 +7,9 @@
 // answer in the shape the real one has (18. 12. N1–N3): an originator and a place among its fonds left out, a fond
 // with no number marked, those of the district first, no format character in the output or the kept answer.
 // Synthetic data only (made-up names), with diacritics, decomposed input and Cyrillic; a local server in the
-// catalogue's place.
+// catalogue's place. The catalogue's new address (December 2026): an answer kept from the old one thrown away and asked
+// again, a page of the old one written down stays as it is; a redirect, a 404, an answer of another shape said as an
+// error, never as "no fond names it"; what the person decided of the old address holds.
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
@@ -16,6 +18,7 @@ import path from "node:path";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { World, hasGit } from "../helpers.ts";
+import { updateArchives } from "../../src/core/terms.ts";
 import { fixedClock } from "../fixed-clock.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { testHooks } from "../../src/core/net.ts";
@@ -42,15 +45,22 @@ const item = (n: number, name: string, parts: Record<string, string>) => ({
   parts: [{ type: "PT~FUND~INFO", items: Object.entries(parts).map(([type, value]) => ({ type, value, visible: true })) }],
 });
 
-async function catalogue(): Promise<{ base: string; asked: unknown[]; close: () => Promise<void> }> {
+type Answer = (res: http.ServerResponse) => void;
+async function catalogue(): Promise<{ base: string; asked: unknown[]; other: { answer?: Answer; hits: string[] }; close: () => Promise<void> }> {
   const asked: unknown[] = [];
+  // instead of the list: what the catalogue answers to its search
+  const other: { answer?: Answer; hits: string[] } = { hits: [] };
   const s = http.createServer((req, res) => {
     const u = new URL(req.url ?? "/", "http://x");
     if (u.pathname === "/robots.txt") return void res.writeHead(404).end();
+    // a page of the site that answers whatever it is asked: a list, and nothing in it
+    if (u.pathname === "/another-page") return void res.writeHead(200, { "content-type": "application/json" }).end('{"count":0,"items":[]}');
     let data = "";
     req.on("data", (c) => (data += c));
     req.on("end", () => {
-      if (req.method !== "POST" || u.pathname !== "/portal.nacr.cz/aron/api/aron/apu/listsimple" || u.searchParams.get("listType") !== "FUND") return void res.writeHead(404).end();
+      other.hits.push(`${req.method} ${u.pathname}`);
+      if (other.answer && req.method === "POST") return void other.answer(res);
+      if (req.method !== "POST" || u.pathname !== "/archiv.gov.cz/aron/api/aron/apu/listsimple" || u.searchParams.get("listType") !== "FUND") return void res.writeHead(404).end();
       const body = JSON.parse(data);
       asked.push(body);
       return void res.writeHead(200, { "content-type": "application/json" }).end(
@@ -79,7 +89,7 @@ async function catalogue(): Promise<{ base: string; asked: unknown[]; close: () 
     });
   });
   await new Promise<void>((r) => s.listen(0, "127.0.0.1", r));
-  return { base: `http://127.0.0.1:${(s.address() as AddressInfo).port}`, asked, close: () => new Promise<void>((r) => s.close(() => r())) };
+  return { base: `http://127.0.0.1:${(s.address() as AddressInfo).port}`, asked, other, close: () => new Promise<void>((r) => s.close(() => r())) };
 }
 
 test("a fond of the catalogue's answer: its archive from its name, its own name, number, years and accessibility, its page; one with no id nothing; no fond (an originator, a place) nothing; no format character; any script", () => {
@@ -88,7 +98,7 @@ test("a fond of the catalogue's answer: its archive from its name, its own name,
     fond: "Farní úřad Lhota 1700-1900",
     nad: "9",
     years: "1700–1900",
-    url: `https://portal.nacr.cz/aron/apu/${ID(5)}`,
+    url: `https://archiv.gov.cz/aron/apu/${ID(5)}`,
   });
   assert.equal(fundOf({ id: "x", name: "y" }), undefined);
   assert.equal(fundOf(item(6, "", {})), undefined);
@@ -111,7 +121,7 @@ test("the fonds of the municipality's district first, then those that name it, t
   assert.equal(districtOf("Лхота (район Лхотице)"), "Лхотице");
   assert.equal(districtOf("Lhota"), undefined);
   assert.equal(districtOf("Lhota (u)"), undefined);
-  const fund = (archive: string, fond: string, n: number) => ({ archive, fond, url: `https://portal.nacr.cz/aron/apu/${ID(n)}` });
+  const fund = (archive: string, fond: string, n: number) => ({ archive, fond, url: `https://archiv.gov.cz/aron/apu/${ID(n)}` });
   const funds = [
     fund("Státní okresní archiv Zálesí", "Lesní závod Zálesí", 1),
     fund("Státní okresní archiv Zálesí", "Archiv obce Horní Lhota", 2),
@@ -154,7 +164,7 @@ test("strom house funds: the catalogue asked once for the municipality's name (N
 
     const r = await w.ok(["house", "funds", "--town", "L0001"], AGENT);
     assert.match(r.out, /fonds of L0001 Lhota \(okres Lhotice\) \(asked: "Lhota"\)/u, r.out);
-    assert.match(r.out, /- Státní okresní archiv Lhotice: Archiv obce Lhota \(1850–1945\), NAD 1234 — Přístupný \[Archivy obcí\] <https:\/\/portal\.nacr\.cz\/aron\/apu\/00000000-0000-4000-8000-000000000001>/u, r.out);
+    assert.match(r.out, /- Státní okresní archiv Lhotice: Archiv obce Lhota \(1850–1945\), NAD 1234 — Přístupný \[Archivy obcí\] <https:\/\/archiv\.gov\.cz\/aron\/apu\/00000000-0000-4000-8000-000000000001>/u, r.out);
     assert.match(r.out, /Velkostatek Lhota, NAD 77 — Částečně přístupný/u);
     // N1: only fonds, each with its archive; N2: those of the district first
     const listed = r.out.split("\n").filter((l) => l.startsWith("- "));
@@ -166,7 +176,7 @@ test("strom house funds: the catalogue asked once for the municipality's name (N
     assert.match(r.out, /3 record\(s\) of the answer left out: no fond with its archive \(an originator, a place\)/u);
     assert.match(r.out, /34 more: narrow the words \(--name "Lhota Lhotice"\)/u);
     // N3: no format character in the output or the kept answer
-    const kept = fs.readFileSync(path.join(w.home, "shared", "net", "funds.json"), "utf8");
+    const kept = fs.readFileSync(path.join(w.home, "shared", "net", "funds~archiv.gov.cz.json"), "utf8");
     for (const t of [r.out, kept]) assert.doesNotMatch(t, /(?![\u200c\u200d])\p{Cf}/u);
     assert.ok(r.out.includes(`credit: ${FUNDS_CREDIT}`));
     assert.match(r.out, /strom house add archive-only --town L0001 --archive "<archive>" --fond "<fond>, NAD <n>"/u);
@@ -179,10 +189,10 @@ test("strom house funds: the catalogue asked once for the municipality's name (N
     await w.ok(["house", "funds", "--town", "L0001", "--name", "Lhota u Lhotic"], AGENT);
     assert.equal((srv.asked[1] as { filters: { value: string }[] }).filters[1]!.value, "Lhota u Lhotic");
     // an answer kept by an older strom (a format character, an originator listed as "?"): listed as now, not asked
-    const file = path.join(w.home, "shared", "net", "funds.json");
+    const file = path.join(w.home, "shared", "net", "funds~archiv.gov.cz.json");
     const old = JSON.parse(fs.readFileSync(file, "utf8"));
-    old["lhota"].funds.push({ archive: "?", fond: "Horní Lhota (Lhotice, Česko)", url: `https://portal.nacr.cz/aron/apu/${ID(20)}` });
-    old["lhota"].funds.push({ archive: "Cech kovářů Lhota (1871-1938 ", fond: "Lhota, Lhotice, Česko)", url: `https://portal.nacr.cz/aron/apu/${ID(21)}` });
+    old["lhota"].funds.push({ archive: "?", fond: "Horní Lhota (Lhotice, Česko)", url: `https://archiv.gov.cz/aron/apu/${ID(20)}` });
+    old["lhota"].funds.push({ archive: "Cech kovářů Lhota (1871-1938 ", fond: "Lhota, Lhotice, Česko)", url: `https://archiv.gov.cz/aron/apu/${ID(21)}` });
     old["lhota"].funds[0].fond = "Archiv\u200b obce\u202e Lhota";
     fs.writeFileSync(file, JSON.stringify(old));
     const again = (await w.ok(["house", "funds", "--town", "L0001", "--json"], AGENT)).json;
@@ -197,12 +207,95 @@ test("strom house funds: the catalogue asked once for the municipality's name (N
     assert.match((await w.run(["house", "funds", "--json"], AGENT)).out, /which municipality\?/u);
 
     // a fond written into the skeleton: a house's research reads it with what it holds
-    await w.ok(["house", "add", "archive-only", "--town", "L0001", "--archive", "Státní okresní archiv Lhotice", "--fond", "Archiv obce Lhota, NAD 1234", "--what", "pozemkové knihy 1870–1950; přístupný", "--url", `https://portal.nacr.cz/aron/apu/${ID(1)}`], AGENT);
+    await w.ok(["house", "add", "archive-only", "--town", "L0001", "--archive", "Státní okresní archiv Lhotice", "--fond", "Archiv obce Lhota, NAD 1234", "--what", "pozemkové knihy 1870–1950; přístupný", "--url", `https://archiv.gov.cz/aron/apu/${ID(1)}`], AGENT);
     const brief = houseBrief(Tree.open(w.cwd, w.env), { origin: houseOrigin(h) } as Task)!;
     assert.match(brief, /only in a reading room: Státní okresní archiv Lhotice, Archiv obce Lhota, NAD 1234 — pozemkové knihy 1870–1950; přístupný/u, brief);
     assert.match(houseBrief(Tree.open(w.cwd, w.env), { origin: townOrigin("L0001") } as Task)!, /strom house funds --town L…/u);
   } finally {
     await srv.close();
     w.cleanup();
+  }
+});
+
+/** A made-up research with one municipality and a catalogue at a local server. */
+async function townWorld(): Promise<{ w: World; srv: Awaited<ReturnType<typeof catalogue>>; net: string; done: () => Promise<void> }> {
+  const w = new World();
+  Object.assign(w.env, fixedClock().env);
+  const srv = await catalogue();
+  Object.assign(w.env, { STROM_TEST_HOSTS: "1", STROM_TEST_FIND_BASE: srv.base });
+  await w.withTree("Lhotákovi");
+  await w.ok(["place", "add", "Lhota (okres Lhotice)", "--kind", "village", "--lat", "49.81", "--lon", "15.43"]);
+  const net = path.join(w.home, "shared", "net");
+  fs.mkdirSync(net, { recursive: true });
+  return { w, srv, net, done: async () => { await srv.close(); w.cleanup(); } };
+}
+
+test("the catalogue moved: an answer kept from its old address stays as it is and is not taken for a new one, asked again; a page of the old one written into the skeleton stays as it is", opts, async () => {
+  const { w, srv, net, done } = await townWorld();
+  try {
+    const before = `https://portal.nacr.cz/aron/apu/${ID(1)}`;
+    // as strom 1.46 kept it, an hour ago
+    const at = new Date(Date.now() - 3_600_000).toISOString();
+    const old = JSON.stringify({ lhota: { at, count: 1, funds: [{ archive: "Státní okresní archiv Lhotice", fond: "Archiv obce Lhota", nad: "1234", url: before }] } });
+    fs.writeFileSync(path.join(net, "funds.json"), old);
+    await w.ok(["house", "add", "archive-only", "--town", "L0001", "--archive", "Státní okresní archiv Lhotice", "--fond", "Archiv obce Lhota, NAD 1234", "--what", "pozemkové knihy", "--url", before], AGENT);
+    const r = (await w.ok(["house", "funds", "--town", "L0001", "--json"], AGENT)).json;
+    assert.equal(srv.asked.length, 1, "asked again");
+    assert.equal(r.funds.length, 4);
+    assert.ok(r.funds.every((f: { url: string }) => f.url.startsWith("https://archiv.gov.cz/aron/apu/")), JSON.stringify(r.funds));
+    assert.deepEqual(fs.readdirSync(net).filter((f) => f.startsWith("funds")).sort(), ["funds.json", "funds~archiv.gov.cz.json"]);
+    // the new one kept
+    await w.ok(["house", "funds", "--town", "L0001"], AGENT);
+    assert.equal(srv.asked.length, 1);
+    assert.equal(fs.readFileSync(path.join(net, "funds.json"), "utf8"), old, "the old answers untouched");
+    // what was written down is not touched
+    assert.ok(JSON.stringify(Tree.open(w.cwd, w.env).list("house")).includes(before));
+  } finally {
+    await done();
+  }
+});
+
+test("a redirect, a 404, an answer with no list: an error that says why, never \"no fond names it\"; nothing kept, asked again", opts, async () => {
+  const { w, srv, net, done } = await townWorld();
+  try {
+    const cases: [string, Answer, RegExp][] = [
+      ["moved to another host", (res) => void res.writeHead(302, { location: "https://archive.example.org/aron/api/aron/apu/listsimple?listType=FUND" }).end(), /sends to another address \(archive\.example\.org\)/u],
+      ["another page of the site, the words lost", (res) => void res.writeHead(302, { location: "/archiv.gov.cz/aron/api/aron/apu/listsimple?listType=FUND&x=1" }).end(), /HTTP 404/u],
+      ["another page of the site that answers", (res) => void res.writeHead(302, { location: "/another-page" }).end(), /sends its search to another page/u],
+      ["404", (res) => void res.writeHead(404, { "content-type": "application/json" }).end('{"status":404}'), /HTTP 404/u],
+      ["no list", (res) => void res.writeHead(200, { "content-type": "application/json" }).end('{"status":"moved"}'), /no list in its answer/u],
+      ["a list of another shape", (res) => void res.writeHead(200, { "content-type": "application/json" }).end('{"count":2,"items":[{"title":"Archiv obce Lhota"},{"title":"Velkostatek Lhota"}]}'), /nothing it lists can be read as a fond/u],
+      ["a web page", (res) => void res.writeHead(200, { "content-type": "text/html" }).end("<html>Lhota</html>"), /no JSON in its answer/u],
+    ];
+    for (const [what, answer, why] of cases) {
+      srv.other.answer = answer;
+      const r = await w.run(["house", "funds", "--town", "L0001"], AGENT);
+      const said = r.out + r.err;
+      assert.notEqual(r.code, 0, what);
+      assert.match(said, why, what);
+      assert.match(said, /this does not mean that no fond names the municipality/u, what);
+      assert.doesNotMatch(said, /no fond names it|connector\.json/u, what);
+      assert.ok(!fs.existsSync(path.join(net, "funds~archiv.gov.cz.json")), what);
+    }
+    delete srv.other.answer;
+    assert.match((await w.ok(["house", "funds", "--town", "L0001"], AGENT)).out, /Velkostatek Lhota, NAD 77/u);
+  } finally {
+    await done();
+  }
+});
+
+test("the old address forbidden by the person: the catalogue at its new one is not asked, until the person allows it there", opts, async () => {
+  const { w, srv, done } = await townWorld();
+  try {
+    assert.ok(updateArchives(w.env, (s) => void (s.archives["portal.nacr.cz"] = { floor: "forbidden", floorBy: "person", floorAt: "2026-11-01T10:00:00.000Z" })));
+    const r = await w.ok(["house", "funds", "--town", "L0001"], AGENT);
+    assert.match(r.out, /not asked: archiv\.gov\.cz is kept from strom \(forbidden\); only the person makes it milder: strom allow archive archiv\.gov\.cz --level allowed/u);
+    assert.deepEqual(srv.other.hits, []);
+    // the command it says, by the person
+    await w.ok(["allow", "archive", "archiv.gov.cz", "--level", "allowed"], { tty: true });
+    assert.match((await w.ok(["house", "funds", "--town", "L0001"], AGENT)).out, /Archiv obce Lhota/u);
+    assert.equal(srv.asked.length, 1);
+  } finally {
+    await done();
   }
 });

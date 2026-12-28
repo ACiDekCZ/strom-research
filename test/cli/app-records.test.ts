@@ -421,3 +421,33 @@ test("spec 168 U2, the bridge: GET /tree.ged gives them back to an app that read
   }
   w.cleanup();
 });
+
+test("1224: a list and a view deleted, sent, the research loaded again and the deletion undone in the app (their old time): back in the research; from a window that had not loaded it, still deleted", opts, async () => {
+  const w = new World();
+  const id = await takeover(w);
+  const loaded0 = headOf(w);
+  const [T1, T2] = ["2026-11-20T10:00:00Z", "2026-11-22T10:00:00Z"];
+  const send = async (head: string, upd: string, gone: boolean) => {
+    const file = path.join(w.dir, "send.ged");
+    fs.writeFileSync(file, ged([
+      ...head0, `1 _STROM_TREE ${id}`, `1 _STROM_HEAD ${head}`, ...peopleBack,
+      ...list("L1", "l-1", upd, gone ? null : { name: LIST, persons: ["@I1@"] }),
+      ...view("V1", "v-1", upd, gone ? null : { columns: ["name"], sort: "name" }),
+    ]));
+    await w.ok(["sync", file, "--apply"], PERSON);
+  };
+  const deleted = () => [read(w, "data/app/lists.json").items.find((x: { id: string }) => x.id === "l-1").del === true, read(w, "data/app/views.json").items.find((x: { id: string }) => x.id === "v-1").del === true];
+  await send(loaded0, T2, true);
+  assert.deepEqual(deleted(), [true, true]);
+  const loaded1 = headOf(w);
+  await send(loaded0, T1, false);
+  assert.deepEqual(deleted(), [true, true], "a window that has them from before the deletion sets nothing back");
+  await send(loaded1, T1, false);
+  assert.deepEqual(deleted(), [false, false], "the undo is taken");
+  const kept = read(w, "data/app/lists.json").items.find((x: { id: string }) => x.id === "l-1");
+  assert.ok(Date.parse(kept.upd) > Date.parse(T2), "later than the deletion: every other window takes it over");
+  const now = headOf(w);
+  await send(now, kept.upd, false);
+  assert.equal(headOf(w), now, "the same sent again: nothing written");
+  w.cleanup();
+});

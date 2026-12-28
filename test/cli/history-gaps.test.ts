@@ -19,12 +19,14 @@ const NAMES = ["--name-cs", "Lhotsko", "--name-en", "Lhota Land", "--name-de", "
 /** Jan Lhoták, born 1850 at Lhota, died 1925 at Nová Lhota: both places in cz-lhota (from 1800 unless said). */
 async function world(link = "cz-lhota:1800-"): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "1850", "--born-place", "Lhota"]);
-  await w.ok(["event", "add", "P0001", "DEAT", "--date", "1925", "--place", "Nová Lhota"]);
-  await w.ok(["config", "set", "experiments.history", "on"], { tty: true, answers: ["a"] });
-  await w.ok(["history", "region", "cz-lhota", ...NAMES]);
-  for (const place of ["Lhota", "Nová Lhota"]) await w.ok(["history", "map", place, "--region", link]);
+  await w.ready(`world ${JSON.stringify([link])}`, async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["research", "new", "Předci Jana Lhotáka", "--new-person", "Jan /Lhoták/", "--sex", "M", "--born", "1850", "--born-place", "Lhota"]);
+    await w.ok(["event", "add", "P0001", "DEAT", "--date", "1925", "--place", "Nová Lhota"]);
+    await w.ok(["config", "set", "experiments.history", "on"], { tty: true, answers: ["a"] });
+    await w.ok(["history", "region", "cz-lhota", ...NAMES]);
+    for (const place of ["Lhota", "Nová Lhota"]) await w.ok(["history", "map", place, "--region", link]);
+  });
   return w;
 }
 

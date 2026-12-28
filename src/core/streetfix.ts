@@ -13,6 +13,7 @@ import type { Family, Person, Place, TreeConfig } from "./model.ts";
 import { placeRecordOf } from "./pastevents.ts";
 import { houseWith, STREET_PLACES_FILE, streetsOf, townAnswers, type TownAnswer } from "./streets.ts";
 import type { Tree } from "./tree.ts";
+import { idOrder } from "./idorder.ts";
 
 /** Where the fix keeps what it changed, for its undo, and the persons' answers (sealed like the rest of quality/). */
 export { STREET_PLACES_FILE };
@@ -207,7 +208,7 @@ export function applyStreetPlaces(tree: Tree, items: StreetFix[], version: strin
     records,
     [{ rel: STREET_PLACES_FILE, content: fileContent(file) }],
     done.length
-      ? { op: "streetplace.fix", targets: records.map((r) => r.id).sort(), summary: `streets out of the places of facts: ${done.length} in ${records.length} records (fix street-places)${said ? `; numbers after a municipality: ${said}` : ""}` }
+      ? { op: "streetplace.fix", targets: records.map((r) => r.id).sort(idOrder), summary: `streets out of the places of facts: ${done.length} in ${records.length} records (fix street-places)${said ? `; numbers after a municipality: ${said}` : ""}` }
       : { op: "streetplace.towns", targets: [], summary: `numbers after a municipality: ${answered.length} answered (${said}) (fix street-places)` },
     config,
   );
@@ -241,7 +242,7 @@ export function undoStreetPlaces(tree: Tree, config?: (c: TreeConfig) => void): 
   tree.putMany(
     records,
     [{ rel: STREET_PLACES_FILE, content: fileContent({ v: 1, runs: [] }) }],
-    { op: "streetplace.unfix", targets: records.map((r) => r.id).sort(), summary: `places of facts put back as they were: ${done.length} in ${records.length} records${left ? `, ${left} changed since left` : ""} (fix street-places undone)` },
+    { op: "streetplace.unfix", targets: records.map((r) => r.id).sort(idOrder), summary: `places of facts put back as they were: ${done.length} in ${records.length} records${left ? `, ${left} changed since left` : ""} (fix street-places undone)` },
     config,
   );
   return { restored: done.length, records: records.length, left };

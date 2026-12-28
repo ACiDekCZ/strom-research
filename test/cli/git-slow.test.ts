@@ -47,7 +47,7 @@ test("git status that does not end: strom status, the orientation and doctor end
       assert.equal(said.code, "git.slow", r.out + r.err);
       assert.match(said.message, /git status did not finish within 2 seconds and was stopped/u);
       assert.match(said.message, /iCloud/u);
-      assert.match(said.hint, /^strom doctor/u);
+      assert.match(said.hint, /^nothing was changed.*strom doctor/u);
     } else assert.match(r.out + r.err, /git status|iCloud/u);
   }
   // doctor ends too, the research's check said failed — never waiting for good

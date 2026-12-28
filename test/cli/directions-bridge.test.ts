@@ -43,14 +43,16 @@ function request(url: string, method = "GET", body?: unknown, headers: Record<st
 /** Žofie Lhotáková (P0001), her father Jan (P0002) with a task of his named on no line, Václav Lhoták (P0003); one line. */
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  await w.ok(["person", "add", "Žofie /Lhotáková/", "--sex", "F", "--born", "1890"]);
-  await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M", "--born", "1860"]);
-  await w.ok(["family", "add", "--partner", "P0002", "--child", "P0001"]);
-  await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1870"]);
-  await w.ok(["task", "add", "Křest Jana Lhotáka", "--level", "locate", "--where", "Lhota", "--why", "a", "--done-when", "b", "--about", "P0002"]); // T0001
-  await w.ok(["research", "new", "Předci Žofie", "--person", "P0001"]); // G0001
+  await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    await w.ok(["person", "add", "Žofie /Lhotáková/", "--sex", "F", "--born", "1890"]);
+    await w.ok(["person", "add", "Jan /Lhoták/", "--sex", "M", "--born", "1860"]);
+    await w.ok(["family", "add", "--partner", "P0002", "--child", "P0001"]);
+    await w.ok(["person", "add", "Václav /Lhoták/", "--sex", "M", "--born", "1870"]);
+    await w.ok(["task", "add", "Křest Jana Lhotáka", "--level", "locate", "--where", "Lhota", "--why", "a", "--done-when", "b", "--about", "P0002"]); // T0001
+    await w.ok(["research", "new", "Předci Žofie", "--person", "P0001"]); // G0001
+  });
   return w;
 }
 

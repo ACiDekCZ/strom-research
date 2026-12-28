@@ -9,18 +9,23 @@
 // archive is listed (18. 12. N1). It lists them by their id, not by how well they match: those of the municipality's
 // district first, then those that name the municipality (N2). No format character of its texts reaches the output or
 // the kept answer (N3).
+// The catalogue moved in December 2026 (portal.nacr.cz → archiv.gov.cz): the ids of its old pages hold no more, so the
+// answers kept are those of one address. An error of the catalogue, a redirect or an answer of another shape is said as
+// that, never as "no fond names it".
 
 import fs from "node:fs";
 import path from "node:path";
-import { politeRequest, testHooks } from "./net.ts";
+import { NetError, politeRequest, testHooks, type NetResponse } from "./net.ts";
+import { allows, archiveLevel } from "./terms.ts";
 import { regionsOf } from "./housesources.ts";
 import { findUrl, plainText } from "./housefind.ts";
 import { foldText } from "./text.ts";
 import { readJsonIfExists } from "./json.ts";
 import type { Place } from "./model.ts";
+import type { Tree } from "./tree.ts";
 
 /** The catalogue strom asks: the National Archival Portal of the Czech National Archives (archives.json, allowed). */
-export const FUNDS_HOST = "portal.nacr.cz";
+export const FUNDS_HOST = "archiv.gov.cz";
 /** Its search of fonds, and the page of one. */
 const FUNDS_PATH = "/aron/api/aron/apu/listsimple?listType=FUND";
 const FUND_PAGE = (id: string) => `https://${FUNDS_HOST}/aron/apu/${id}`;
@@ -34,7 +39,9 @@ export const FUNDS_MAX = 30;
 /** Its answer for the same words kept so long (days). */
 export const FUNDS_DAYS = 30;
 /** How a fond found there is credited (its licence, CC BY-NC-SA 4.0). */
-export const FUNDS_CREDIT = "Národní archivní portál (portal.nacr.cz), CC BY-NC-SA 4.0";
+export const FUNDS_CREDIT = `Národní archivní portál (${FUNDS_HOST}), CC BY-NC-SA 4.0`;
+/** Its answers kept, of its address alone. Those an older strom kept of the address before (funds.json) stay as they are: never read, never deleted. */
+const FUNDS_FILE = `funds~${FUNDS_HOST}.json`;
 
 export interface Fund {
   /** The archive that keeps it. */
@@ -186,8 +193,43 @@ export function rankFunds(funds: Fund[], town: string, district: string | undefi
 /** The words of a full-text search, without the catalogue's own signs. */
 const searchWords = (s: string) => s.normalize("NFC").replace(/[\\+\-!():^[\]"{}~*?|&/]/gu, " ").replace(/\s+/gu, " ").trim();
 
+/** The catalogue gave no list of fonds: why — never to be read as a municipality with none. */
+const noAnswer = (why: string, status?: number): NetError =>
+  new NetError("http", FUNDS_HOST, `the catalogue of fonds (${FUNDS_HOST}) gave no list: ${why} — this does not mean that no fond names the municipality`, "go on without it and say so in the task's result; ask once more another day, or after strom update", status);
+
+/** One request of the catalogue's search; what it answers when it answers with a list, else an error that says why. */
+async function askFunds(asked: string, a: { shared: string; env: NodeJS.ProcessEnv }): Promise<{ items: unknown[]; count?: number }> {
+  const url = findUrl(a.env, FUNDS_HOST, FUNDS_PATH);
+  let res: NetResponse;
+  try {
+    res = await politeRequest(url, {
+      stateDir: path.join(a.shared, "net"),
+      hosts: [new URL(url).hostname],
+      robots: true,
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify({ filters: FUNDS_FILTERS(asked), sort: [], offset: 0, size: FUNDS_MAX, aggregations: [] }),
+    });
+  } catch (e) {
+    // sent on to another host: strom goes to none it does not know
+    if (e instanceof NetError && e.failure === "host") throw noAnswer(`it sends to another address (${e.host}); it may have moved`);
+    throw e;
+  }
+  if (res.status < 200 || res.status >= 300) throw noAnswer(`HTTP ${res.status}`, res.status);
+  // sent on within its site: the search went there without its words (a POST followed as GET)
+  if (new URL(res.url).href !== new URL(url).href) throw noAnswer("it sends its search to another page; it may have changed");
+  let body: any;
+  try {
+    body = JSON.parse(res.body.toString("utf8"));
+  } catch {
+    throw noAnswer("no JSON in its answer");
+  }
+  if (!Array.isArray(body?.items)) throw noAnswer("no list in its answer");
+  return { items: body.items, ...(Number.isInteger(body.count) ? { count: body.count as number } : {}) };
+}
+
 /** Ask the catalogue for the fonds of a municipality (its name, or the words given): one request, kept a month. */
-export async function findFunds(place: Place, a: { shared: string; env: NodeJS.ProcessEnv; words?: string }): Promise<FundsReport> {
+export async function findFunds(place: Place, a: { shared: string; env: NodeJS.ProcessEnv; tree?: Tree; words?: string }): Promise<FundsReport> {
   const town = place.names[0]?.name ?? "";
   // the municipality's own name: no district in brackets, nothing after a comma
   const own = town.replace(/\s*[([].*$/u, "").split(",")[0]!;
@@ -196,7 +238,8 @@ export async function findFunds(place: Place, a: { shared: string; env: NodeJS.P
   const report: FundsReport = { place: place.id, town, asked, ...(district ? { district } : {}), funds: [], credit: FUNDS_CREDIT };
   if (!fundsStep(place)) return { ...report, skipped: "no catalogue of archival fonds strom asks for its region (or the municipality has no point)" };
   if (!asked) return { ...report, skipped: "no words to look for" };
-  const file = path.join(a.shared, "net", "funds.json");
+  const net = path.join(a.shared, "net");
+  const file = path.join(net, FUNDS_FILE);
   const key = foldText(asked);
   const kept = (readJsonIfExists<Record<string, Kept>>(file) ?? {}) as Record<string, Kept>;
   const now = (testHooks.now ?? Date.now)();
@@ -207,29 +250,18 @@ export async function findFunds(place: Place, a: { shared: string; env: NodeJS.P
     return { ...report, count: k.count, ...(left ? { left } : {}), funds: rankFunds(funds, own, district) };
   };
   if (had && now - Date.parse(had.at) < FUNDS_DAYS * 86_400_000) return answer(had);
-  const url = findUrl(a.env, FUNDS_HOST, FUNDS_PATH);
-  const res = await politeRequest(url, {
-    stateDir: path.join(a.shared, "net"),
-    hosts: [new URL(url).hostname],
-    robots: true,
-    method: "POST",
-    headers: { accept: "application/json", "content-type": "application/json" },
-    body: JSON.stringify({ filters: FUNDS_FILTERS(asked), sort: [], offset: 0, size: FUNDS_MAX, aggregations: [] }),
-  });
-  if (res.status < 200 || res.status >= 300) throw new Error(`the catalogue answered HTTP ${res.status}`);
-  let body: any;
-  try {
-    body = JSON.parse(res.body.toString("utf8"));
-  } catch {
-    throw new Error("no JSON in the catalogue's answer");
-  }
-  const items: unknown[] = Array.isArray(body?.items) ? body.items : [];
+  // what was decided of the archive, at its address before too: a catalogue kept from strom is not asked
+  const level = archiveLevel(a.env, { url: `https://${FUNDS_HOST}/`, readOnly: true, net, ...(a.tree ? { tree: a.tree } : {}) });
+  if (!allows(level, "catalogue").ok)
+    return { ...report, skipped: level.refused ? `${level.refused.host} refused strom; only the person lifts it: strom allow host ${level.refused.host} --unblock` : `${FUNDS_HOST} is kept from strom (${level.level}); only the person makes it milder: strom allow archive ${FUNDS_HOST} --level allowed` };
+  const { items, count: all } = await askFunds(asked, a);
   const funds = items.map(fundOf).filter((f: Fund | undefined): f is Fund => !!f);
-  const count = Number.isInteger(body?.count) ? (body.count as number) : funds.length;
+  const count = all ?? funds.length;
+  if (!funds.length && (items.length || count)) throw noAnswer("nothing it lists can be read as a fond");
   const left = items.length - funds.length;
   kept[key] = { at: new Date(now).toISOString(), count, funds, ...(left ? { left } : {}) };
   try {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.mkdirSync(net, { recursive: true });
     fs.writeFileSync(file, JSON.stringify(kept, null, 2) + "\n");
   } catch {
     // only not kept: asked again next time

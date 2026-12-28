@@ -21,12 +21,6 @@ const SCRIPT = { STROM_ISOLATED: "1", STROM_TERMINAL_TEST: "script" };
 
 async function world() {
   const w = new World();
-  await w.withTree("Lhotákovi");
-  await w.ok(["lang", "cs"]);
-  const id = Tree.open(w.cwd, w.env).config.id;
-  await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M", "--born", "1822"]);
-  await w.ok(["task", "add", "Porovnat čtení křtu".normalize("NFD"), "--level", "verify", "--where", "matrika Lhota", "--why", "dvě čtení", "--done-when", "rozdíly rozhodnuté", "--about", "P1"]); // T1
-  const root = w.cwd;
   const scripts = () => {
     const dir = path.join(root, ".strom", "open");
     return fs.existsSync(dir) ? fs.readdirSync(dir).map((f) => fs.readFileSync(path.join(dir, f), "utf8")) : [];
@@ -37,6 +31,15 @@ async function world() {
     assert.equal(r.code, 0, r.out + r.err);
     return r.json as { status: number; answer: Record<string, any> };
   };
+  const { id, root } = await w.ready("world", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["lang", "cs"]);
+    const id = Tree.open(w.cwd, w.env).config.id;
+    await w.ok(["person", "add", "Vojtěch /Lhoták/", "--sex", "M", "--born", "1822"]);
+    await w.ok(["task", "add", "Porovnat čtení křtu".normalize("NFD"), "--level", "verify", "--where", "matrika Lhota", "--why", "dvě čtení", "--done-when", "rozdíly rozhodnuté", "--about", "P1"]); // T1
+    const root = w.cwd;
+    return { id, root };
+  });
   return { w, id, root, scripts, clear, device };
 }
 

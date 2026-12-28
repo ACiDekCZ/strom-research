@@ -38,9 +38,11 @@ test("books of an archive whose level changed read with the new one — the rese
     await w.ok(["task", "add", "Taufe Jan", "--level", "link", "--where", "B2", "--why", "a", "--done-when", "b"]); // T2
     const before = dataHashes(tree);
 
-    // allowed before, restricted now: the person decides about its images, asked once
+    // allowed before, restricted now, and its terms want the archive's own consent first: by hand, nobody is asked
     const berlin = (await w.ok(["brief", "T1"])).out;
-    assert.match(berlin, /archive content\.landesarchiv-berlin\.de: restricted · no decision of the person's yet/);
+    assert.match(berlin, /archive content\.landesarchiv-berlin\.de: restricted · strom's default way there: images by hand \(its terms want the archive's own consent first\) — nobody is asked/);
+    assert.match(berlin, /no images here yet — the user saves them by hand \(this archive's images come that way; its catalogue on its own site\): strom task wait/);
+    assert.doesNotMatch(berlin, /build one now/, "no connector to build for images that come by hand");
     // not known before, by hand only now (its robots.txt keeps AI agents off by name)
     const dfg = (await w.ok(["brief", "T2"])).out;
     assert.match(dfg, /archive dfg-viewer\.de: manual — only through a person's browser/);

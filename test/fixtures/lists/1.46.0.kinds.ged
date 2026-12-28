@@ -1,0 +1,203 @@
+0 HEAD
+1 SOUR STROM
+2 VERS 3.41.0
+2 NAME Strom Family Tree
+1 DEST ANSTFILE
+1 DATE 24 DEC 2026
+1 SUBM @SUBM1@
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+1 _STROM_TREE 12436b4f-d7c9-4270-bc2b-65256b0dcf98
+1 _STROM_HEAD b2759604a406f357d72ea24f5fb35b1afe314048
+1 _STROM_FIELDS titles,source.fields,citation.main,houses,place.map
+1 _STROM_SEX_U Y
+1 _STROM_LISTS Y
+1 _STROM_VIEWS Y
+1 _STROM_CROPS Y
+1 NOTE Strom surname-variant groups
+1 NOTE Strom surname-variant rejections
+1 _STROM_LINES Y
+0 @SUBM1@ SUBM
+1 NAME Lhotákovi
+0 @I1@ INDI
+1 NAME Kapradin /Lhoták/
+2 _STROM_EID P0001.N
+1 SEX M
+1 BIRT
+2 DATE 1880
+2 PLAC Dolní Lhota
+2 _STROM_STATUS lead
+2 SOUR @S1@
+3 QUAY 0
+2 _STROM_EID E0001
+1 REFN P0001
+2 TYPE strom-research
+0 @I2@ INDI
+1 NAME Mlhoslav /Lhoták/
+2 _STROM_EID P0002.N
+1 SEX M
+1 BIRT
+2 DATE 1885
+2 _STROM_STATUS lead
+2 SOUR @S1@
+3 QUAY 0
+2 _STROM_EID E0002
+1 REFN P0002
+2 TYPE strom-research
+0 @I3@ INDI
+1 NAME Bohumil /Lhoták/
+2 _STROM_EID P0003.N
+1 SEX M
+1 BIRT
+2 DATE 1890
+2 _STROM_STATUS lead
+2 SOUR @S1@
+3 QUAY 0
+2 _STROM_EID E0003
+1 REFN P0003
+2 TYPE strom-research
+0 @I4@ INDI
+1 NAME Ostrožka /Lhotecká/
+2 _STROM_EID P0004.N
+1 SEX F
+1 BIRT
+2 DATE 1892
+2 _STROM_STATUS lead
+2 SOUR @S1@
+3 QUAY 0
+2 _STROM_EID E0004
+1 REFN P0004
+2 TYPE strom-research
+0 @S1@ SOUR
+1 TITL Rodokmen Lhotákovi.ged
+1 REFN S0001
+1 NOTE Doklad: zpracované dílo, sekundární informace
+0 @S2@ SOUR
+1 TITL Kmenový list Mlhoslava Lhotáka
+1 REFN S0002
+1 NOTE Doklad: původní záznam, informace nehodnocena
+0 @L1@ _STROM_LIST
+1 _STROM_ID pl-rucni
+1 _UPD 2026-12-18T09:00:00.120Z
+1 _DATA {"id":"pl-rucni","name":"Vojáci z Lhoty – Лхота","dynamic":false,"sort":"manual","updated":"2026-12-18T09:00:00.120Z","personIds":["@I3@","@I1@"],"removed":["@I2@"],"checklist":true,"done":["@
+2 CONC I1@"],"alert":{"on":true,"symbol":{"t":"emoji","v":"⚔️"},"where":{"card":true,"table":false},"gift":false,"preset":"soldier","note":"Ověřit ve vojenském archivu\nněkdy v létě"},"personNotes"
+2 CONC :[{"person":"@I3@","note":"dělostřelec 👨‍👩‍👧 příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťouč
+2 CONC ký kůň příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťoučký kůň příliš žluťoučký kůň"},{"person
+2 CONC ":"@I1@","note":"Лхотак – служил"}]}
+0 @L2@ _STROM_LIST
+1 _STROM_ID pl-auto
+1 _UPD 2026-12-18T09:01:00.000Z
+1 _DATA {"id":"pl-auto","name":"Předkové Bohumila","dynamic":true,"sort":"gen","updated":"2026-12-18T09:01:00.000Z","rule":{"kind":"ancestors","personId":"@I3@","generations":5,"personName":"Bohumil Lhoták
+2 CONC "}}
+0 @L3@ _STROM_LIST
+1 _STROM_ID pl-pravidlo
+1 _UPD 2026-12-18T09:02:00.000Z
+1 _DATA {"id":"pl-pravidlo","name":"Lhotáci 1880–1890","dynamic":false,"sort":"old","updated":"2026-12-18T09:02:00.000Z","custom":{"v":1,"root":{"t":"group","op":"all","items":[{"t":"cond","c":"gender","p"
+2 CONC :{"value":"male"}}]},"auto":true},"personIds":["@I1@","@I2@","@I3@"]}
+0 @L4@ _STROM_LIST
+1 _STROM_ID added30
+1 _UPD 2026-12-18T09:03:00.000Z
+1 _DATA {"id":"added30","name":"","dynamic":true,"sort":"added","updated":"2026-12-18T09:03:00.000Z","rule":{"kind":"added","days":30},"builtin":"added30"}
+0 @L5@ _STROM_LIST
+1 _STROM_ID pl-ukol
+1 _UPD 2026-12-24T21:57:19.880Z
+1 _DATA {"id":"pl-ukol","name":"Švadleny","dynamic":false,"sort":"name","updated":"2026-12-24T21:57:19.880Z","personIds":["@I4@","@I2@"],"personNotes":[{"person":"@I2@","note":"šila u Lhotáků 🧵 (Rodokm
+2 CONC en Lhotákovi.ged)"}],"request":{"text":"švadleny z Lhoty\na okolí","at":"2026-12-24T21:57:13.244Z","task":"T0001"},"proposed":[{"person":"@I2@","at":"2026-12-24T21:57:19.879Z","sources":["S0001"]}]
+2 CONC }
+0 @L6@ _STROM_LIST
+1 _STROM_ID pl-prazdny
+1 _UPD 2026-12-18T09:05:00.000Z
+1 _DATA {"id":"pl-prazdny","name":"Zatím nikdo","dynamic":false,"sort":"old","updated":"2026-12-18T09:05:00.000Z","personIds":[]}
+0 @L7@ _STROM_LIST
+1 _STROM_ID pl-phpphfnv
+1 _UPD 2026-12-24T21:57:34.953Z
+1 _DATA {"id":"pl-phpphfnv","name":"Lhotečtí vojáci","dynamic":false,"sort":"old","updated":"2026-12-24T21:57:34.953Z","personIds":["@I3@"],"origin":{"by":"agent","at":"2026-12-24T21:57:25.756Z"},"personNo
+2 CONC tes":[{"person":"@I3@","note":"sloužil 1914–1918 (Rodokmen Lhotákovi.ged)"}],"proposed":[{"person":"@I3@","at":"2026-12-24T21:57:34.951Z","sources":["S0001"]}]}
+0 @L8@ _STROM_LIST
+1 _STROM_ID pl-domy
+1 _UPD 2026-12-24T19:00:00Z
+1 _DATA {"id":"pl-domy","name":"K návštěvě","dynamic":false,"sort":"manual","updated":"2026-12-24T19:00:00Z","personIds":[],"alert":{"on":true,"symbol":{"t":"emoji","v":"🏠"},"where":{"card":true,"table
+2 CONC ":true},"gift":false,"note":"Objet v létě"},"kind":"houses","houses":[{"house":"dolni lhota|16","name":"Dolní Lhota čp. 16","note":"Klíče má soused 🗝️"},{"house":"belokamen|3","name":"Běl
+2 CONC okamen čp. 3"},{"house":"лхота|7","name":"Лхота 7","note":"👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡
+2 CONC 👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦
+2 CONC 🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡
+2 CONC 👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦
+2 CONC 🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡
+2 CONC 👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦
+2 CONC 🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡
+2 CONC 👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦
+2 CONC 🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡
+2 CONC 👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦
+2 CONC 🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡
+2 CONC 👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦
+2 CONC 🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡
+2 CONC 👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦
+2 CONC 🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡
+2 CONC 👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦
+2 CONC 🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡
+2 CONC 👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦
+2 CONC 🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡
+2 CONC 👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦
+2 CONC 🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡
+2 CONC 👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦
+2 CONC 🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡
+2 CONC 👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡👨‍👩‍👧‍👦🏡"},{"house":"dolni lhota|2","name":"Dolní Lhota čp. 2"}]}
+0 @L9@ _STROM_LIST
+1 _STROM_ID pl-svatby
+1 _UPD 2026-12-24T19:01:00.500Z
+1 _DATA {"id":"pl-svatby","name":"Svatby","dynamic":false,"sort":"manual","updated":"2026-12-24T19:01:00.500Z","personIds":[],"kind":"media","media":[{"sha":"00000000000000000000000000000000000000000000000000
+2 CONC 00000000000000","att":"att-23","name":"Svatba 1 – Лхота"},{"sha":"0101010101010101010101010101010101010101010101010101010101010101","att":"att-22","file":"I0001","name":"Svatba 2 – Лхота
+2 CONC ","note":"Pro babičku 💒é漢💒é漢💒é漢💒é漢"},{"sha":"0202020202020202020202020202020202020202020202020202020202020202","att":"att-21","name":"Svatba 3 – Лхота","note":"Pro babi
+2 CONC čku 💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢"},{"sha":"0303030303030303030303030303030303030303030303030303030303030303","att":"att-20","file":"I0003","name":"Svatb
+2 CONC a 4 – Лхота"},{"sha":"0404040404040404040404040404040404040404040404040404040404040404","att":"att-19","name":"Svatba 5 – Лхота","note":"Pro babičku 💒é漢💒é漢💒é漢💒é漢
+2 CONC 💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢"},{"sha":"0505050505050505050505050505050505050505050505050505050505050505","att":"att-18",
+2 CONC "file":"I0005","name":"Svatba 6 – Лхота","note":"Pro babičku 💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒
+2 CONC é漢💒é漢💒é漢💒é漢💒é漢💒é漢"},{"sha":"0606060606060606060606060606060606060606060606060606060606060606","att":"att-17","name":"Svatba 7 – Лхота"},{"sha":"0707070707070707
+2 CONC 070707070707070707070707070707070707070707070707","att":"att-16","file":"I0007","name":"Svatba 8 – Лхота","note":"Pro babičku 💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢
+2 CONC 💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢"},{"sha":"
+2 CONC 0808080808080808080808080808080808080808080808080808080808080808","att":"att-15","name":"Svatba 9 – Лхота","note":"Pro babičku 💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢
+2 CONC 💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢
+2 CONC 💒é漢💒é漢💒é漢"},{"sha":"0909090909090909090909090909090909090909090909090909090909090909","att":"att-14","file":"I0009","name":"Svatba 10 – Лхота"},{"sha":"0a0a0a0a0a0a0a0a0a0a0a0
+2 CONC a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a","att":"att-13","name":"Svatba 11 – Лхота","note":"Pro babičku 💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é
+2 CONC 漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é
+2 CONC 漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢"},{"sha":"0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b","att":"att-12","file":"I0011","name":"Svatba 1
+2 CONC 2 – Лхота","note":"Pro babičku 💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é
+2 CONC 漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é
+2 CONC 漢💒é漢💒é漢💒é漢💒é漢"},{"sha":"0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c","att":"att-11","name":"Svatba 13 – Лхота"},{"sha":"0d0d0d0d0d0d0d0d0d0d0d0d0d
+2 CONC 0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d","att":"att-10","file":"I0013","name":"Svatba 14 – Лхота","note":"Pro babičku 💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢
+2 CONC 💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢
+2 CONC 💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢"}
+2 CONC ,{"sha":"0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e","att":"att-9","name":"Svatba 15 – Лхота","note":"Pro babičku 💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢
+2 CONC 💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢
+2 CONC 💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢
+2 CONC 💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢"},{"sha":"0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f","att":"att-8","file":"I0015","name":"Svatba 16 – Лхота"},{"sha
+2 CONC ":"1010101010101010101010101010101010101010101010101010101010101010","att":"att-7","name":"Svatba 17 – Лхота","note":"Pro babičku 💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é
+2 CONC 漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é
+2 CONC 漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é
+2 CONC 漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢"},{"sha":"1111111111111111111111111111111111111111111111111111111111111111","at
+2 CONC t":"att-6","file":"I0017","name":"Svatba 18 – Лхота","note":"Pro babičku 💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢
+2 CONC 💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢
+2 CONC 💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢
+2 CONC 💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢"},{"sha":"1212121212121212121212121212121212121212121212121212121212121212","att":"att-5","name":"Sv
+2 CONC atba 19 – Лхота"},{"sha":"1313131313131313131313131313131313131313131313131313131313131313","att":"att-4","file":"I0019","name":"Svatba 20 – Лхота","note":"Pro babičku 💒é漢💒é
+2 CONC 漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é
+2 CONC 漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é
+2 CONC 漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é
+2 CONC 漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢"},{"sha":"1414141414141414141414141414141414141414141414141414141414141414","att":"att-3","name":"Svatba 21 – Лхота",
+2 CONC "note":"Pro babičku 💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é
+2 CONC 漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é
+2 CONC 漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é
+2 CONC 漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢"},{"sha":"151515151515151515151515151515151515151515
+2 CONC 1515151515151515151515","att":"att-2","file":"I0021","name":"Svatba 22 – Лхота"},{"sha":"1616161616161616161616161616161616161616161616161616161616161616","att":"att-1","name":"Svatba 23 – Л
+2 CONC хота","note":"Pro babičku 💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é
+2 CONC 漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é
+2 CONC 漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é
+2 CONC 漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é漢💒é
+2 CONC 漢💒é漢💒é漢💒é漢"}]}
+0 @L10@ _STROM_LIST
+1 _STROM_ID pl-smazany
+1 _UPD 2026-12-17T09:00:00.000Z
+1 _DEL Y
+0 TRLR

@@ -13,8 +13,10 @@ const opts = { skip: !hasGit };
 
 async function world(): Promise<World> {
   const w = new World();
-  await w.withTree();
-  await w.ok(["research", "new", "Předci Josefa", "--new-person", "Josef /Lhoták/", "--sex", "M", "--born", "ABT 1885", "--born-place", "Lhota"]);
+  await w.ready("world", async () => {
+    await w.withTree();
+    await w.ok(["research", "new", "Předci Josefa", "--new-person", "Josef /Lhoták/", "--sex", "M", "--born", "ABT 1885", "--born-place", "Lhota"]);
+  });
   return w;
 }
 

@@ -16,7 +16,7 @@
 // An archive: only what an archive has — no agent, no conversation.
 
 import { inboxState, inboxWaitOf, type AsideFile, type InboxState } from "../core/inboxwait.ts";
-import { laterWords as laterOf } from "../core/inboxwords.ts";
+import { laterWords as laterOf, problemWords } from "../core/inboxwords.ts";
 import fs from "node:fs";
 import path from "node:path";
 import type { Context } from "./context.ts";
@@ -49,12 +49,14 @@ import { browserFix, browserFixWords, type BrowserFix } from "../core/browserfix
 import { PROFILES } from "../agents/profiles.ts";
 import { placeQuestions } from "../core/placesview.ts";
 import { deletionLine, deletionsNoted, deletionsUntold } from "../core/deletions.ts";
-import { importWaiting, inApp, moveWaiting, requestFile, requestTexts, waitingFor, waitingSplit, type Waiting, type WaitSection } from "../core/waiting.ts";
+import { missingAsked, missingItems } from "../core/missing.ts";
+import { importWaiting, inApp, moveWaiting, requestFile, requestTexts, offLines, waitingFor, waitingSplit, type Waiting, type WaitSection } from "../core/waiting.ts";
 import { sendInput, sendPlan } from "../core/sendimport.ts";
 import { keepWaiting, keptWaiting, waitingStamp, type WaitCount } from "../core/waitkept.ts";
 import { viewModel } from "../core/viewsizes.ts";
 import { offeredBooks, type BookRow } from "../core/books.ts";
 import { daysFrom, localDay, SENDABLE, sentDay, sentOn, type WaitKind, type WaitPhase } from "../core/waitkind.ts";
+import { isHanded } from "../core/handover.ts";
 
 /** A person for the person reading: "Jan Novák (*1905) [P0001]". */
 const label = (p: Person) => `${displayName(p)}${lifespan(p) ? ` (${lifespan(p)})` : ""} [${p.id}]`;
@@ -68,7 +70,7 @@ const NO_REPLY_DAYS = 30;
 /** The sections, in the order of the app's chips. */
 const SECTIONS: readonly WaitSection[] = ["decide", "images", "letter", "family", "web", "other"];
 /** The kinds a word is said for (anything else: "other"). */
-const KINDS = ["images", "letter", "family", "web", "check", "permission", "takeover", "milder", "story", "send", "tune", "aside", "conflict", "hypothesis", "place", "branch", "proven", "transcript", "import", "deleted", "move", "moved", "other"] as const;
+const KINDS = ["images", "letter", "family", "web", "check", "permission", "takeover", "milder", "story", "send", "tune", "aside", "conflict", "hypothesis", "place", "branch", "proven", "transcript", "import", "deleted", "missing", "move", "moved", "handed", "other"] as const;
 
 type T = ReturnType<typeof translator>;
 
@@ -158,6 +160,11 @@ function short(tree: Tree, lang: string, w: Waiting): string {
   return w.task ? humanTask(tree, w.item.what, lang, { asWritten: true }) : w.hypothesis ? humanClaim(tree, w.item.what) : w.item.what;
 }
 
+/** Off the lines, helping none: said in the queue's words (strom plan), a branch never taken in its own. "" for the lines' work. */
+function offMark(t: T, w: Waiting): string {
+  return offLines(w) ? t(w.item.offLine === "never" ? "ui.wait.offline.never" : "ui.plan.offline") : "";
+}
+
 const sentAtOf = (w: Waiting) => String(w.item.sentAt ?? w.item.at);
 
 interface Place {
@@ -187,6 +194,13 @@ function placesOf(items: Waiting[], only = false): Place[] {
 function overviewPlaces(items: Waiting[]): Place[] {
   const here = items.filter((w) => !inApp(w));
   return here.length ? [...placesOf(here, true), ...placesOf(items.filter(inApp))] : placesOf(items);
+}
+
+/** How many to do, what is off the lines said after it as the menu and the Strom app do ("to do 12 + 5 off the lines"). */
+function todoWords(t: T, todo: Waiting[]): string {
+  const off = todo.filter(offLines).length;
+  const count = t("ui.wait.todo.n", { n: todo.length - off });
+  return off ? t("ui.waiting.split.offline", { count, n: off }) : count;
 }
 
 /** A place's line on the overview: the thing itself when it is one, else what is there by kind. */
@@ -226,6 +240,9 @@ export async function waitingForYou(ctx: Context, run: Run, lang: string, root: 
     const todo = all.filter((w) => w.item.phase === "todo");
     const sent = all.filter((w) => w.item.phase === "sent");
     if (phase === "sent" && !sent.length) phase = "todo";
+    // only tasks handed over: shown at once, nothing to do is no screen to go through
+    const handed = !todo.length && sent.every((w) => w.item.kind === "handed");
+    if (handed) phase = "sent";
     const here = phase === "todo" ? todo : sent;
     const counts = new Map<WaitSection, number>();
     for (const w of here) counts.set(w.item.section, (counts.get(w.item.section) ?? 0) + 1);
@@ -243,7 +260,7 @@ export async function waitingForYou(ctx: Context, run: Run, lang: string, root: 
     // kinds with their keys; the places in their parts with their counts in one column; the keys of the page under them
     const style = ctx.style;
     const way = [...(ctx.crumbs.length ? ctx.crumbs : ["Strom", t("ui.menu.waitlist")]), ...(phase === "sent" ? [t("ui.wait.sent.title")] : []), ...(filter ? [sectionName(filter)] : [])];
-    const counts2 = phase === "todo" ? [t("ui.wait.todo.n", { n: todo.length }), ...(sent.length ? [t("ui.wait.sent.n", { n: sent.length })] : [])] : [t("ui.wait.sent.n", { n: sent.length }), ...(todo.length ? [t("ui.wait.todo.n", { n: todo.length })] : [])];
+    const counts2 = phase === "todo" ? [todoWords(t, todo), ...(sent.length ? [t("ui.wait.sent.n", { n: sent.length })] : [])] : [t("ui.wait.sent.n", { n: sent.length }), ...(todo.length ? [todoWords(t, todo)] : [])];
     const screen = ["", crumbLine(way, style), line([{ text: `  ${counts2.join(" · ")}`, role: "text" }], style, 2)];
     if (present.length) {
       const label = `  ${t("ui.wait.kinds")}  `;
@@ -266,7 +283,7 @@ export async function waitingForYou(ctx: Context, run: Run, lang: string, root: 
         const n = places.filter((x) => x.only === p.only).reduce((a, x) => a + x.items.length, 0);
         parts.push({ ...(split ? { heading: { text: t(p.only ? "ui.wait.only.part" : "ui.wait.app.part"), ...(p.only ? { aside: t("ui.wait.only.aside") } : {}), count: String(n) } } : {}), rows: [] });
       }
-      parts[parts.length - 1]!.rows.push({ key: String(from + k + 1), name: p.name, count: String(p.items.length), detail: placeDetail(t, lang, tree, p, phase) });
+      parts[parts.length - 1]!.rows.push({ key: String(from + k + 1), name: p.name, count: String(p.items.length), detail: `${placeDetail(t, lang, tree, p, phase)}${p.items.every(offLines) ? offMark(t, p.items.find((w) => w.item.offLine !== "never") ?? p.items[0]!) : ""}` });
     }
     screen.push(...listLines(parts, style));
     // what can be typed here, only what does something now: the pages in one line, the rest in another
@@ -298,7 +315,7 @@ export async function waitingForYou(ctx: Context, run: Run, lang: string, root: 
       if (outOfAnswers(ctx)) return;
       const a = (await ctx.ask(prompt)).trim().toLocaleLowerCase(lang);
       if (a === "") {
-        if (phase === "sent") {
+        if (phase === "sent" && !handed) {
           phase = "todo";
           filter = undefined;
           view = undefined;
@@ -309,7 +326,7 @@ export async function waitingForYou(ctx: Context, run: Run, lang: string, root: 
       }
       if (a === "0") {
         if (filter) filter = undefined;
-        else if (phase === "sent") phase = "todo";
+        else if (phase === "sent" && !handed) phase = "todo";
         else return;
         view = undefined;
         page = 0;
@@ -478,7 +495,7 @@ async function place(ctx: Context, run: Run, lang: string, root: string, key: st
 
 /** A thing's line in its place: what, its kind, its priority — since when a decision waits, when a request went out. */
 function thingLine(t: T, lang: string, tree: Tree, w: Waiting): string {
-  const what = `${truncate(short(tree, lang, w), 60)} · ${kindWord(t, w.item.kind)}`;
+  const what = `${truncate(short(tree, lang, w), 60)}${offMark(t, w)} · ${kindWord(t, w.item.kind)}`;
   if (w.item.phase === "sent") return `${what} · ${sentWords(t, lang, sentAtOf(w))}`;
   if (w.task) return `${what} · ${t("ui.wait.prio", { n: w.task.priority })}`;
   return `${what} · ${t("ui.wait.since", { day: humanDay(w.item.at, lang) })}`;
@@ -514,7 +531,7 @@ async function thing(ctx: Context, run: Run, lang: string, root: string, w: Wait
     const url = typeof it.url === "string" ? it.url : undefined;
     // the way here on top, each time the screen is drawn (after an act too)
     const way = ctx.wayHead(true);
-    const lines = ["", ...(way.length ? [...way, ""] : []), ` ${x.id} · ${kindWord(t, kind)} · ${t("ui.wait.prio", { n: x.priority })}`, ` ${humanTask(tree, x.what, lang, { asWritten: true })}`];
+    const lines = ["", ...(way.length ? [...way, ""] : []), ` ${x.id} · ${kindWord(t, kind)} · ${t("ui.wait.prio", { n: x.priority })}`, ` ${humanTask(tree, x.what, lang, { asWritten: true })}${offMark(t, cur)}`];
     if (x.waitingOn) lines.push(`    ${t("ui.wait.d.on", { on: x.waitingOn })}`);
     if (typeof it.to === "string" && it.to !== it.group.name) lines.push(`    ${t("ui.wait.d.to", { to: it.to })}`);
     lines.push(`    ${t("ui.wait.d.place", { place: it.group.name })}`);
@@ -540,6 +557,12 @@ async function thing(ctx: Context, run: Run, lang: string, root: string, w: Wait
       });
     const answer = (key: UIKey = "ui.wait.a.answer", prompt: UIKey = "ui.waiting.write") => choices.push({ label: t(key), act: () => answerTask(ctx, run, lang, root, x, prompt) });
     const file = () => choices.push({ label: t("ui.wait.a.file"), act: () => waitingDo(ctx, run, lang, root, x.id, "file", "", true) });
+    // handed over to another person or computer (core/handover.ts): nothing is done on it here but taking it back
+    if (kind === "handed") {
+      const i = await ctx.choose("", [{ label: t("ui.wait.a.handed-back") }], 1, { back: t("ui.browse.back") });
+      if (i === undefined || (await guarded(ctx, lang, () => takeHandedBack(ctx, run, lang, x))) === true) return;
+      continue;
+    }
     if (kind === "images" && !sent) {
       if (url) open("ui.wait.a.archive", url);
       if (inbox)
@@ -636,6 +659,7 @@ async function decide(ctx: Context, run: Run, lang: string, root: string, w: Wai
   if (w.proven) return decideProven(ctx, run, lang, root);
   if (w.importSend) return decideImport(ctx, run, lang, root, w.item.id);
   if (w.deleted) return decideDeleted(ctx, run, lang, root);
+  if (w.missing) return decideMissing(ctx, run, lang, root, w.missing.input);
   if (w.move || w.moved) return decideMove(ctx, run, lang, root, w.item.id);
   if (w.send) return void (await decideSent(ctx, run, lang, root, w.send));
   if (w.tune) return decideTune(ctx, run, lang, w.tune);
@@ -915,6 +939,38 @@ async function decideDeleted(ctx: Context, run: Run, lang: string, root: string)
   }
 }
 
+/** So many of the people missing at once are named before the choice. */
+const MISSING_SHOWN = 10;
+
+/**
+ * Many people a send of the Strom app lacks at once: how many of how many, the first of them; all kept (strom sync
+ * missing --keep) or a question each (--each). 0 and Enter leave it waiting.
+ */
+async function decideMissing(ctx: Context, run: Run, lang: string, root: string, input: string): Promise<void> {
+  const t = translator(lang);
+  const out = (line = "") => ctx.io.stdout(line + "\n");
+  const tree = Tree.open(root, ctx.env);
+  const w = missingAsked(tree, input);
+  if (!w) return void out(t("ui.wait.deleted.gone"));
+  const named = missingItems(tree, w, MISSING_SHOWN);
+  const more = w.people.length - named.length;
+  out(
+    [
+      "",
+      ` ${kindWord(t, "missing")} · ${t("ui.waiting.missing", { count: w.people.length, of: w.of })} · ${t("ui.wait.deleted.sent", { day: humanDay(w.at, lang) })}`,
+      `    ${t("ui.wait.missing.why")}`,
+      "",
+      ...named.map((x) => `    ${x.name} [${x.id}]${x.backed ? ` · ${t("ui.wait.deleted.backed")}` : ""}`),
+      ...(more > 0 ? [`    ${t("ui.wait.missing.more", { n: more })}`] : []),
+    ]
+      .flatMap((l) => saidLines(l, ctx.style))
+      .join("\n"),
+  );
+  const i = await ctx.choose("", [{ label: t("ui.wait.missing.keep") }, { label: t("ui.wait.missing.each") }], 3, { back: t("ui.browse.back") });
+  if (i === undefined || i > 1) return;
+  await run(["sync", "missing", input, i === 0 ? "--keep" : "--each"]);
+}
+
 /**
  * A child a decision of a hypothesis offers to move (spec 194 K5.1): where it is a birth child now, moved to the family
  * the decision chose (strom hypothesis move) or left where it is (--keep). 0 leaves it waiting.
@@ -1124,14 +1180,6 @@ function browserWords(ctx: Context, t: ReturnType<typeof translator>, tree: Tree
 /** What lies in a task's folder and is not taken yet, in the person's words (core/inboxwords.ts). */
 export const laterWords = (t: ReturnType<typeof translator>, st: InboxState): string => laterOf(t, st);
 
-/** Why the files saved for a task are not taken, in the person's words. */
-export function problemWords(t: ReturnType<typeof translator>, st: InboxState): string {
-  if (st.ambiguous) return t("ui.wait.inbox.ambiguous", { file: st.ambiguous, n: st.ambiguousNumber ?? st.missing[0] ?? "40" });
-  const first = st.missing[0] ?? 40;
-  // the number padded as a viewer's file names it (__0009.jpg — never __09.jpg)
-  return st.problemCode === "inbox.unnamed" ? t("ui.wait.inbox.unnamed") : t("ui.wait.inbox.count", { files: st.lying, n: st.missing.length || st.want, first, padded: String(first).padStart(4, "0") });
-}
-
 /** What to do for a task that waits: the images to save and where, or what it asks. */
 function whatToDo(ctx: Context, lang: string, tree: Tree, x: Task): string[] {
   const t = translator(lang);
@@ -1173,6 +1221,13 @@ async function answerTask(ctx: Context, run: Run, lang: string, root: string, x:
   return true;
 }
 
+/** A task handed over taken back by the person: as it was before. */
+async function takeHandedBack(ctx: Context, run: Run, lang: string, x: Task): Promise<boolean> {
+  if ((await run(["task", "hand", x.id, "--back"], true)) !== 0) return false;
+  ctx.io.stdout(translator(lang)("ui.wait.handed-back.done") + "\n");
+  return true;
+}
+
 /**
  * One task that waits, taken up: its folder opened for the images, a site checked, or the person's answer kept with the
  * task and the task back in the queue.
@@ -1180,6 +1235,10 @@ async function answerTask(ctx: Context, run: Run, lang: string, root: string, x:
 async function takeUp(ctx: Context, run: Run, lang: string, root: string, x: Task): Promise<void> {
   if (x.proposal) return void (await decideTranscript(ctx, run, lang, root, x.id));
   const t = translator(lang);
+  if (isHanded(x)) {
+    if ((await ctx.choose("", [{ label: t("ui.wait.a.handed-back") }], 1, { back: t("ui.browse.back") })) !== undefined) await takeHandedBack(ctx, run, lang, x);
+    return;
+  }
   if (x.awaits) {
     const dir = inbox(ctx, x);
     if (dir) openForUser(dir, ctx.env);

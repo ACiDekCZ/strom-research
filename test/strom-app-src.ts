@@ -51,6 +51,9 @@ function parameterProperties(src: string): string {
   return out + src.slice(from);
 }
 
+/** The file an import of the app's names: its .js is the .ts beside, one without an extension too. */
+const importedFile = (by: string, from: string) => path.resolve(path.dirname(by), /\.js$/u.test(from) ? from.replace(/\.js$/u, ".ts") : /\.[a-z]+$/u.test(from) ? from : `${from}.ts`);
+
 const valuesOf = new Map<string, Set<string>>();
 
 /** The names a module of the app exports as values (a const, a function, a class, a re-export). */
@@ -66,7 +69,7 @@ function values(file: string): Set<string> {
       const t = n.trim();
       if (t && !t.startsWith("type ")) out.add(t.split(/\s+as\s+/u).pop()!.trim());
     }
-  for (const m of src.matchAll(/^export\s+\*\s+from\s+'([^']+)'/gmu)) for (const v of values(path.resolve(path.dirname(file), m[1]!.replace(/\.js$/u, ".ts")))) out.add(v);
+  for (const m of src.matchAll(/^export\s+\*\s+from\s+'([^']+)'/gmu)) for (const v of values(importedFile(file, m[1]!))) out.add(v);
   return out;
 }
 
@@ -94,7 +97,7 @@ export async function appModule<T>(file: string): Promise<T | undefined> {
         if (!url.startsWith(root) || !url.endsWith(".ts")) return next(url, ctx);
         const f = fileURLToPath(url);
         const src = fs.readFileSync(f, "utf8").replace(/import\s+\{([^}]*)\}\s+from\s+'(\.[^']+)'/gu, (_all, names: string, from: string) => {
-          const have = values(path.resolve(path.dirname(f), from.replace(/\.js$/u, ".ts")));
+          const have = values(importedFile(f, from));
           const keep = names
             .split(",")
             .map((n) => n.trim())

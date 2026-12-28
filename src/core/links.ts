@@ -21,6 +21,7 @@
 // strom-beta) has a scheme of its own, strom-research-beta://, registered and
 // taken off the same way — never the person's strom-research://.
 
+import { DECIDE_SOURCES, type DecideSource } from "./handoverdecide.ts";
 import fs from "node:fs";
 import path from "node:path";
 import { execFile, spawnSync } from "node:child_process";
@@ -29,6 +30,7 @@ import { noLinks, ownSuffix, userHome } from "./paths.ts";
 import { holdsPath, installation, lastingLauncher, mayTakeOver, ownFolder, stromLauncher, type Installation } from "./self.ts";
 import { ICON } from "./shortcut.ts";
 import { browserKind, type BrowserKind } from "./chromium.ts";
+import { RUN_PARALLEL_MAX } from "./config.ts";
 import { normalizeKinds } from "./eventkinds.ts";
 import { HANDOFF } from "./handoffs.ts";
 import { oneLineName } from "./text.ts";
@@ -90,14 +92,17 @@ export function isLinkWindow(tty: boolean, env: Env, platform: NodeJS.Platform =
  * earlier changes to pick from, or the one the app names by its hash: the preview, then the person's yes in the terminal);
  * a hypothesis decided, left open or its decision changed (the person's, in the terminal; a variant picked in the app,
  * none holds, left open or the decision taken back — only confirmed there), and who decides the hypotheses (the agent
- * only on the person's yes in the terminal) or the agent's proposals of several taken (listed, then the person's yes).
+ * only on the person's yes in the terminal) or the agent's proposals of several taken (listed, then the person's yes); a task
+ * somebody sent (its file asked for in the terminal, what is in it shown, opened on the person's yes: strom unpack).
  */
 /** A story: approved (or, beside an approved one, its new version approved in its place), or that new version not wanted. */
 export const LINK_STORY_DOS = ["final", "keep"] as const;
 /** The research followed live: start: only its bridge started (at its last address), no window of the app opened. */
 export const LINK_LIVE_DOS = ["start"] as const;
 
-export const LINK_ACTIONS = ["send", "excerpt", "app", "open", "chat", "task", "review", "research", "new", "update", "sessions", "conflict", "story", "sync-undo", "setup", "live", "direction", "finish", "sync", "media", "archive", "seal", "experiment", "history", "fixes", "back", "places", "history-kinds", "history-align", "hypothesis", "hypotheses", "work", "book", "house", "ask"] as const;
+export const LINK_ACTIONS = ["send", "excerpt", "app", "open", "chat", "task", "review", "research", "new", "update", "sessions", "conflict", "story", "sync-undo", "setup", "live", "direction", "finish", "sync", "media", "archive", "seal", "experiment", "history", "fixes", "back", "places", "history-kinds", "history-align", "hypothesis", "hypotheses", "work", "book", "house", "ask", "runs", "handover"] as const;
+/** A task somebody sent (spec 201): open — its file asked for in the terminal, then as strom unpack; of no research here. */
+export const LINK_HANDOVER_DOS = ["open"] as const;
 /**
  * A house (spec 030): import — a research of the person's own taken in, in the terminal (strom house import); search —
  * the history of a house of the tree asked for (the estimate and the person's yes in the terminal, strom house request).
@@ -153,7 +158,7 @@ export const LINK_WORK_DEFAULT = 5;
  * strom's fixes a link names (commands/fixchecks.ts FIX_CHECKS, the same ids — a test holds them together): only one of
  * these, never a name the link brings.
  */
-export const LINK_FIX_IDS = ["blind-reduced", "new-model", "participant-names", "app-shapes", "street-places", "edit-decisions", "woken-waits", "readers", "proven-originals", "origins", "verify-originals", "name-status", "contact-residences", "house-numbers", "book-counts", "again-waits", "child-occupations", "image-pages", "house-people", "fact-numbers"] as const;
+export const LINK_FIX_IDS = ["blind-reduced", "new-model", "participant-names", "app-shapes", "street-places", "edit-decisions", "woken-waits", "readers", "proven-originals", "origins", "verify-originals", "name-status", "contact-residences", "house-numbers", "book-counts", "again-waits", "child-occupations", "image-pages", "house-people", "fact-numbers", "app-edits"] as const;
 /** What a link does with a fix besides showing it: put back what it set right (strom fixes undo asks the person). */
 export const LINK_FIX_DOS = ["undo"] as const;
 /** For whom a link sets the kinds of history looked for: this research, or this computer (the researches without their own). */
@@ -212,6 +217,8 @@ export const FIND_TEXT_MAX = 200;
 const RECORD_ID = new RegExp(`^[${Object.values(RECORD_TYPES).map((t) => t.prefix).join("")}]\\d{1,9}$`, "u");
 const HOUSE_KEY = /^[^|,\p{C}]{1,120}\|[^|,\p{C}]{1,80}$/u;
 const HOST = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
+/** The id of a request the app keeps for this computer (core/archivesign.ts): it links a window to it, no more. */
+export const REQ = /^[A-Za-z0-9-]{8,40}$/u;
 /** The name the app gives the tree's file of a move (its strom-prenos-<8 of its mark>.json). */
 const TRANSFER_NAME = /^strom-prenos-[A-Za-z0-9_-]{8}\.json$/;
 /** The app's own mark of a tree it hands over (32 random bytes, base64url). */
@@ -302,10 +309,11 @@ export type Link =
   | { action: "direction"; tree: string; id: string; do: (typeof LINK_DIRECTION_DOS)[number] }
   | { action: "finish"; tree: string; session: string }
   | { action: "finish"; tree: string; run: string }
-  | { action: "archive"; tree: string; host: string }
+  | { action: "archive"; tree: string; host: string; do?: "sign"; req?: string }
   | { action: "experiment"; tree: string; name: (typeof LINK_EXPERIMENTS)[number]; do: (typeof LINK_EXPERIMENT_DOS)[number] }
   | { action: "history"; tree: string; place: string; do: (typeof LINK_HISTORY_DOS)[number] }
   | { action: "places"; tree: string; do: (typeof LINK_PLACES_DOS)[number]; place?: string }
+  | { action: "runs"; tree: string; max: string }
   | { action: "work"; tree: string; do: (typeof LINK_WORK_DOS)[number]; n?: string; task?: string; research?: string; agent?: string; model?: string; effort?: string }
   | { action: "fixes"; tree: string; id?: (typeof LINK_FIX_IDS)[number]; do?: (typeof LINK_FIX_DOS)[number] }
   | { action: "back"; tree: string; change?: string }
@@ -315,6 +323,8 @@ export type Link =
   | { action: "history-kinds"; tree: string; scope: (typeof LINK_KINDS_SCOPES)[number]; kinds?: string; inherit?: "1" }
   | { action: "history-align"; tree: string; prune?: "1" }
   | { action: "new"; app: string; browser?: BrowserKind; file?: string; name?: string }
+  | { action: "handover"; do: (typeof LINK_HANDOVER_DOS)[number] }
+  | { action: "handover"; tree: string; source: DecideSource; decide: "agent" }
   | { action: "menu" };
 
 /**
@@ -377,7 +387,10 @@ function linkParts(text: string | undefined, scheme: string): Link {
   // strom-research://send?… — and the forms systems make of it: …//send/?…, strom-research:send?…
   const action = (url.host || url.pathname).replace(/^\/+|\/+$/g, "").toLowerCase();
   const q = url.searchParams;
-  // the one link without a research: a tree of the app becomes one
+  // the links without a research: a task somebody sent becomes one — the file is asked for in the terminal, never named
+  // by the link (whatever else it carries is not read) —, or a tree of the app
+  // (…&decide=agent of a research: the agent deciding the results of its tasks handed over, the person's yes in the terminal)
+  if (action === "handover" && !q.has("decide")) return { action, do: oneOf(q, "do", LINK_HANDOVER_DOS) };
   if (action === "new") {
     const app = q.get("app") ?? "";
     if (!APP_TOKEN.test(app)) throw new LinkError("no tree of the app named");
@@ -431,8 +444,10 @@ function linkParts(text: string | undefined, scheme: string): Link {
       const from = q.has("from") ? oneOf(q, "from", ASK_FROM) : undefined;
       const app = q.get("app") ?? "";
       if (q.has("app") && !isAppVersion(app)) throw new LinkError("no version of the app named");
-      const error = (q.get("error") ?? "").toLowerCase();
-      if (q.has("error") && !ERROR_CODE.test(error)) throw new LinkError("no code of a message named");
+      // a code as the message has it (`cite.olderApp`); what is no code of one — a bare word (`gone`, `kept`: strom doc
+      // finds none), anything else — is left out, the question asked all the same
+      const said = q.get("error") ?? "";
+      const error = ERROR_CODE.test(said) && said.includes(".") ? said : "";
       const question = oneLineName(q.get("q"), ASK_QUESTION_MAX);
       return { action, tree: id, ...(from ? { from } : {}), ...(app ? { app } : {}), ...(error ? { error } : {}), ...(question ? { q: question } : {}) };
     }
@@ -476,6 +491,8 @@ function linkParts(text: string | undefined, scheme: string): Link {
       if (variant !== undefined && !VARIANT.test(variant)) throw new LinkError("no variant named");
       return { action, tree: id, id: idOf(q, "id", HYPOTHESIS, true)!, do: how, ...(variant ? { variant } : {}) };
     }
+    case "handover":
+      return { action, tree: id, source: oneOf(q, "source", DECIDE_SOURCES), decide: oneOf(q, "decide", ["agent"] as const) };
     case "hypotheses": {
       // the agent's proposals taken: the hypotheses by their IDs only (at most LINK_ACCEPT_MAX), listed and confirmed
       // in the terminal
@@ -513,6 +530,12 @@ function linkParts(text: string | undefined, scheme: string): Link {
       // the archive whose question the person answers in the terminal — only its host, never the answer
       const host = (q.get("host") ?? "").toLowerCase();
       if (!HOST.test(host)) throw new LinkError("no archive named");
+      // the app's request the person answers there (core/archivesign.ts): its id beside it, one never without the other
+      if (q.has("do") || q.has("req")) {
+        const req = q.get("req") ?? "";
+        if (q.get("do") !== "sign" || !REQ.test(req)) throw new LinkError("no request named");
+        return { action, tree: id, host, do: "sign", req };
+      }
       return { action, tree: id, host };
     }
     case "experiment":
@@ -559,6 +582,13 @@ function linkParts(text: string | undefined, scheme: string): Link {
       const n = q.get("n") ?? "";
       if (!/^\d{1,3}$/.test(n) || Number(n) < 1 || Number(n) > LINK_WORK_MAX) throw new LinkError(`n is 1–${LINK_WORK_MAX}`);
       return { action, tree: id, do: what, n: String(Number(n)), ...run };
+    }
+    case "runs": {
+      // more runs of the agent at once (B087, feature run.limitLink): the new limit alone, a whole number run.parallel
+      // takes — shown beside today's and set only on the person's yes in the terminal
+      const max = q.get("max") ?? "";
+      if (!/^\d{1,2}$/.test(max) || Number(max) < 1 || Number(max) > RUN_PARALLEL_MAX) throw new LinkError(`max is 1–${RUN_PARALLEL_MAX}`);
+      return { action, tree: id, max: String(Number(max)) };
     }
     case "fixes": {
       // strom's fixes: all of them, one of strom's own by its id, or what one set right put back — only shown in the

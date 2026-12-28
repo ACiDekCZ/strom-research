@@ -193,6 +193,7 @@ test("through the browser: the connector says where the images are, strom plans 
 
 test("a portal behind a bot check: the user passes it in their browser, strom plans every page there and gives it to the connector", opts, async () => {
   const { w, a, dir } = await world();
+  w.asks();
   const manifest = path.join(dir, "connector.json");
   const m = readJsonFile(manifest);
   const G = `${a.base}/g`;

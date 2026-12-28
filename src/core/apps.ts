@@ -17,6 +17,7 @@ import { spawnSync } from "node:child_process";
 import type { Env } from "./paths.ts";
 import { userHome } from "./paths.ts";
 import { AGENTS, findAgent, which } from "./which.ts";
+import { ofFolder } from "./remembered.ts";
 
 export interface DesktopApp {
   agent: string;
@@ -42,7 +43,7 @@ export const DESKTOP_APPS: Record<string, DesktopApp> = {
 
 // looked at again after a while: a bridge that runs for days sees an app installed meanwhile (a research waiting for its
 // agent goes on by itself)
-const seen = new Map<string, { found: boolean; at: number }>();
+const seen = ofFolder(new Map<string, { found: boolean; at: number }>());
 const SEEN_MS = 60_000;
 
 /** Is this agent's desktop app on this computer? (STROM_APP_DIRS: folders to look in instead — tests.) */

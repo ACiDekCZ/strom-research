@@ -20,13 +20,14 @@ import crypto from "node:crypto";
 import type { Env } from "./paths.ts";
 import { Tree, type Op } from "./tree.ts";
 import { actsAsArchive } from "./state.ts";
-import { runGit } from "./git.ts";
+import { headCommit } from "./git.ts";
 import { factSaid } from "./changelog.ts";
 import { conflictTitle, displayName, lifespan, preferred } from "./people.ts";
 import { ownerName } from "./overview.ts";
 import { forPhone, PERSON } from "./phone-watch.ts";
 import { eventName } from "../cli/human.ts";
 import type { Conflict, Family, Hypothesis, Person, Source } from "./model.ts";
+import { ofFolder } from "./remembered.ts";
 
 /** The window when the page asks for none: the last 24 hours. */
 export const FINDS_HOURS = 24;
@@ -83,9 +84,9 @@ export interface Finds {
 const FIND_OPS = new Set(["person.add", "person.import", "person.name", "family.add", "family.import", "family.child", "event.add", "event.edit", "event.cite", "source.add", "conflict.resolve", "hypothesis.decide"]);
 
 /** The finds of one log as they were read, by its size (a log of a commit is never written again). */
-const logsRead = new Map<string, { size: number; ops: Op[] }>();
+const logsRead = ofFolder(new Map<string, { size: number; ops: Op[] }>());
 /** The answers kept, by the tree, its head and the window (a few: two phones may ask for two windows). */
-const kept = new Map<string, Finds>();
+const kept = ofFolder(new Map<string, Finds>());
 const KEPT = 16;
 
 /** Is it a find: an agent's (or a session's), of a kind that is one, not an undo. */
@@ -98,7 +99,10 @@ function isFind(o: Op): boolean {
   return true;
 }
 
-function findsOfLog(file: string): Op[] {
+/** `settled`: a log of a day long over, never written again (its commit's own): once read it is not even looked at. */
+function findsOfLog(file: string, settled: boolean): Op[] {
+  const was = settled ? logsRead.get(file) : undefined;
+  if (was) return was.ops;
   let size: number;
   try {
     size = fs.statSync(file).size;
@@ -135,13 +139,17 @@ function list(dir: string): string[] {
   }
 }
 
-/** The logs of each day from `from` (a day, yyyy-mm-dd) on, oldest first; the older logs of a month or a session aside. */
-function logsFrom(dataDir: string, from: string): string[] {
+/**
+ * The logs of each day from `from` (a day, yyyy-mm-dd) on, oldest first; the older logs of a month or a session aside.
+ * `settled`: of a day before `open` — a month of a research at work has tens of thousands of them, each looked at again
+ * after every commit (a second of the bridge's each time, found 2026-12-24).
+ */
+function logsFrom(dataDir: string, from: string, open: string): { file: string; settled: boolean }[] {
   const dir = path.join(dataDir, "ops");
-  const out: string[] = [];
+  const out: { file: string; settled: boolean }[] = [];
   for (const month of list(dir).filter((n) => /^\d{4}-\d{2}$/u.test(n) && n >= from.slice(0, 7)))
     for (const day of list(path.join(dir, month)).filter((n) => /^\d{2}$/u.test(n) && `${month}-${n}` >= from))
-      for (const f of list(path.join(dir, month, day))) if (f.endsWith(".jsonl")) out.push(path.join(dir, month, day, f));
+      for (const f of list(path.join(dir, month, day))) if (f.endsWith(".jsonl")) out.push({ file: path.join(dir, month, day, f), settled: `${month}-${day}` < open });
   return out;
 }
 
@@ -276,17 +284,17 @@ export function findGroups(tree: Tree, ops: Op[], lang = tree.lang): FindGroup[]
 }
 
 function head(root: string): string {
-  const r = runGit(root, ["rev-parse", "HEAD"]);
-  return r.status === 0 ? r.stdout.trim() : "";
+  return headCommit(root) ?? "";
 }
 
 /**
  * The finds of a tree since `since` (an ISO moment; none or not one: the last FINDS_HOURS; at most FINDS_BACK_DAYS
  * back), newest first, and the newest find before them; a fact said in `lang`, the page's (a language code; none or not
  * one: the research language). Kept for the head, the window and the language: asked again with none of them changed,
- * nothing is read. An archive: none.
+ * nothing is read. An archive: none. `opened`: the tree the caller read already at the head it says, used while the
+ * research is still at it (its records are read once for both), else opened anew.
  */
-export function treeFinds(root: string, env: Env, since?: string, now = Date.now(), lang?: string): Finds {
+export function treeFinds(root: string, env: Env, since?: string, now = Date.now(), lang?: string, opened?: { tree: Tree; head: string }): Finds {
   const said = lang && /^[a-z]{2,3}$/u.test(lang) ? lang : undefined;
   const floor = now - FINDS_BACK_DAYS * 86_400_000;
   const asked = since ? Date.parse(since) : NaN;
@@ -296,11 +304,13 @@ export function treeFinds(root: string, env: Env, since?: string, now = Date.now
   const key = `${root}|${h}|${from}|${new Date(floor).toISOString().slice(0, 10)}|${said ?? ""}`;
   const was = kept.get(key);
   if (was) return was;
-  const tree = Tree.open(root, env);
+  const tree = opened && h && opened.head === h ? opened.tree : Tree.open(root, env);
   let value: Finds = { since: from, groups: [] };
   if (!actsAsArchive(tree)) {
     const dataDir = path.join(root, "data");
-    const ops = logsFrom(dataDir, new Date(floor).toISOString().slice(0, 10)).flatMap(findsOfLog);
+    // (today's and yesterday's logs may still be written: a commit over midnight)
+    const open = new Date(Math.min(now, Date.now()) - 86_400_000).toISOString().slice(0, 10);
+    const ops = logsFrom(dataDir, new Date(floor).toISOString().slice(0, 10), open).flatMap((l) => findsOfLog(l.file, l.settled));
     const inWindow = ops.filter((o) => o.at >= from);
     const groups = findGroups(tree, inWindow, said ?? tree.lang);
     // the newest find before the window that still says something (a record gone since says nothing)
