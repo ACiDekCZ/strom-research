@@ -1262,8 +1262,9 @@ register(
       }
       const decision = said || (opts.proposed ? p!.decision : "");
       if (!decision) throw new UsageError("--decision is required", p ? { hint: `as proposed: strom hypothesis decide ${id} --proposed` } : {});
-      const variant = opts.proposed ? p!.variant : opts.variant;
       const abandon = opts.proposed ? !!p!.abandon : !!opts.abandon;
+      // proposed to abandon with the variant that speaks for it (a refuted hypothesis of a house: its B): none holds
+      const variant = opts.proposed ? (abandon ? undefined : p!.variant) : opts.variant;
       const reason = reasonOf(opts) ?? (opts.proposed ? p!.reason : undefined);
       againNeedsReason(h0, reason, "decide");
       const chosen = decidedVariant(h0, variant, abandon, "decide");
@@ -1271,7 +1272,7 @@ register(
       // decide is refused, with the way to propose it instead
       const byAgent = isAgent(ctx.env);
       if (byAgent) agentMayDecide(tree, h0, chosen, abandon);
-      const asProposed = !byAgent && !!p && !!p.abandon === abandon && (p.variant ?? "") === (chosen?.label ?? "");
+      const asProposed = !byAgent && !!p && !!p.abandon === abandon && (abandon || (p.variant ?? "") === (chosen?.label ?? ""));
       const who = tree.actor === "user" ? "agent" : tree.actor;
       // picked in the Strom app (its link, confirmed here): the person's own — never an agent's mark
       const inApp = !byAgent && opts["from-app"] === true;

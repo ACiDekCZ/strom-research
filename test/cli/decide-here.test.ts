@@ -15,6 +15,9 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { World, hasGit, until } from "../helpers.ts";
+import { update } from "../../src/core/records.ts";
+import { Tree } from "../../src/core/tree.ts";
+import type { Hypothesis } from "../../src/core/model.ts";
 import { b64url, deviceById, deviceKey, devicesList, fromB64url, hereDeviceById, openPair, openResponse, pairProof, responseBody, sealRequest, type DeviceRequest, type RequestEnvelope } from "../../src/core/devices.ts";
 
 const skip = !hasGit;
@@ -57,6 +60,13 @@ test("the Strom app here pairs by the code of a window and decides as the person
     await w.ok(["hypothesis", "add", "Čí syn je Jan?", "--about", "P1", "--variant", "A: syn Václava", "--variant", "B: syn Jakuba"]); // H1
     await w.ok(["hypothesis", "add", "Kde se Jan narodil?", "--about", "P1", "--variant", "A: v Lhotě", "--variant", "B: jinde"]); // H2
     await w.ok(["hypothesis", "add", "Kdy se Jan oženil?", "--about", "P1", "--variant", "A: 1910", "--variant", "B: 1911"]); // H3
+    await w.ok(["hypothesis", "add", "Sloužil Jan v Lhotě?", "--about", "P1", "--variant", "A: ano", "--variant", "B: ne"]); // H4
+    // as the check of the family of a house writes what it refuted (core/housefamily.ts familyResult)
+    const tree = Tree.open(w.treeDir("Lhotákovi"), w.env);
+    tree.withTreeLock(() => {
+      update<Hypothesis>(tree, "H0004", "hypothesis", (h) => ({ ...h, proposal: { variant: "B", decision: "sloužil tam jiný Jan Lhoták", abandon: true, by: "agent-a", at: "2026-12-01T10:00:00.000Z" } }), { op: "hypothesis.propose", summary: "H0004 proposed to abandon" });
+      tree.commit("H0004 proposed to abandon");
+    });
     const given = path.join(w.dir, "given.ged");
     await w.ok(["export", "gedcom", "--living", "full", "--for", "strom", "--images-for", "none", "--out", given]);
     const sent = path.join(w.dir, "app.ged");
@@ -195,6 +205,11 @@ test("the Strom app here pairs by the code of a window and decides as the person
     const none = await x({ p: "device/hypothesis/H3", b: { abandon: true, decision: "Lhotáci se neženili v Lhotě" } });
     assert.equal(none.s, 200, JSON.stringify(none.data));
     assert.equal(none.data.state, "abandoned");
+
+    // proposed that none holds, with the variant that speaks for it (a refuted hypothesis of a house): taken as proposed
+    const h4x = await x({ p: "device/hypothesis/H4", b: { proposed: true } });
+    assert.equal(h4x.s, 200, JSON.stringify(h4x.data));
+    assert.deepEqual([h4x.data.state, h4x.data.variant], ["abandoned", undefined]);
 
     // several at once: one note for those that give no reason of their own
     const bulk = await x({ p: "device/decide", b: { items: [{ conflict: x2, take: "research" }, { hypothesis: "H1", variant: "A" }, { hypothesis: "H3", variant: "B" }], note: "Lhoták – podle matriky" } });
