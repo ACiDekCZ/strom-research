@@ -14,6 +14,7 @@
 // look of a house, after its research where its look check says there is more to find: spec 145 T1) — forHouse below.
 
 import { houseWindowView } from "./housewindow.ts";
+import { forReread, rereadOut } from "./housereread.ts";
 import { familyByItem, familyOut, forFamilyCheck, houseHypotheses, openFamilyCounts } from "./housefamily.ts";
 import { itemsOfHouse, peopleIndex, personCandidates, type PersonItem } from "./housepeople.ts";
 import { HOUSE_STORY_PREFIX, houseStoryOf, houseStoryView } from "./housestory.ts";
@@ -1094,7 +1095,10 @@ export function houseView(tree: Tree, row: HouseRow, opts: PictureKinds = {}): R
     ...(h?.maps.length ? { maps: h.maps } : {}),
     passed: h?.passed ?? [],
     manual: h?.manual ?? [],
-    unknown: (h?.unknown ?? []).map((u) => ({ ...u, question: u.question ?? null })),
+    unknown: (h?.unknown ?? []).map(({ years: _years, ...u }) => {
+      const reread = rereadOut(tree, h!, u.id);
+      return { ...u, question: u.question ?? null, ...(reread ? { reread } : {}) };
+    }),
     archiveOnly: h?.archiveOnly ?? [],
     materials,
     ...(h?.sensitive?.length ? { sensitive: h.sensitive } : {}),
@@ -1277,7 +1281,7 @@ export function housesRev(tree: Tree, rows: HouseRow[] = houseRows(tree)): strin
   for (const r of researchHouses(rows)) hash.update(`${r.key}\u0000${r.id ?? ""}\u0000${r.state}\u0000${r.task ?? ""}\u0000${r.at ?? ""}\u0000${r.question?.text ?? ""}\u0000${r.record?.updated ?? ""}\u0000${r.materials.join(",")}\n`);
   // the tasks of houses and the stories of houses (GET /houses/<ref> story.task, spec 145 T4), the tasks by hand to set
   // where a house stands (summary.locateTask, spec 145 T31 Z3)
-  for (const t of tree.list<Task>("task").filter((x) => forHouse(x) || x.origin?.startsWith(HOUSE_STORY_PREFIX) || !!locateHandOf(x) || forFamilyCheck(x)).sort((a, b) => idOrder(a.id, b.id))) hash.update(`${t.id}\u0000${t.updated}\u0000${t.state}\n`);
+  for (const t of tree.list<Task>("task").filter((x) => forHouse(x) || x.origin?.startsWith(HOUSE_STORY_PREFIX) || !!locateHandOf(x) || forFamilyCheck(x) || forReread(x)).sort((a, b) => idOrder(a.id, b.id))) hash.update(`${t.id}\u0000${t.updated}\u0000${t.state}\n`);
   // the hypotheses of the houses' families (spec 145 T34): a detail's family, a row's summary.family
   for (const x of houseHypotheses(tree).sort((a, b) => idOrder(a.id, b.id))) hash.update(`${x.id}\u0000${x.updated}\u0000${x.state}\n`);
   for (const i of tree.list<Input>("input")) if (i.houses?.length) hash.update(`${i.id}\u0000${i.updated}\n`);

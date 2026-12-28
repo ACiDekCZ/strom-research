@@ -64,6 +64,7 @@ import { create, listOpt, normId, update } from "../core/records.ts";
 import { isAgent } from "../core/which.ts";
 import { askHousesExtend, askHousesLocate, askHousesRequest, askHousesStory, HOUSE_BULK_MAX, previewHouses, type BulkKind } from "../core/housebulk.ts";
 import { askHouse, askHouseExtend, extendCheck, houseEstimate, askHousePicture, askHousePictureFind, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseAskEstimate, LOCATE_MAX, houseManualPanorama, houseTaskForMaterial, locateHand, townOfFactsName } from "../core/houseauto.ts";
+import { askReread, liveReread, rereadHouse, rereadRefusal, rereadSource, yearSpan, yearsOk, yearsWritten } from "../core/housereread.ts";
 import { cutLayer, fetchCut, findCandidates, findPoint, mapChance, type FindReport } from "../core/housefind.ts";
 import { FUNDS_MAX, findFunds, fundsText } from "../core/housefunds.ts";
 import { fetchHousePicture, HOUSE_PICTURE_MAX, pictureInput, putLookImage } from "../core/housepicture.ts";
@@ -975,12 +976,14 @@ function addAgainst(ctx: Context, tree: Tree, h: House, opts: Record<string, unk
   if (opt(opts.question) || opts.look === true) throw new UsageError("--against goes without --question and --look: no task and no question comes of it", { code: "house.body" });
   const src = opt(opts.source) ? normId(opt(opts.source)!, "source") : undefined;
   if (src && !tree.get(src)) throw new UsageError(`no source ${src}`, { code: "house.body" });
+  const years = yearsWritten(opt(opts.years));
+  if (opt(opts.years) && (!years || !/^\s*[0-9]{4}\s*(?:[–-]\s*(?:[0-9]{2}|[0-9]{4})\s*)?$/u.test(opt(opts.years)!))) throw new UsageError("--years: a year or from-to", { code: "house.body", hint: "--years 1793 or --years 1790-1795" });
   const said = text(opts.text, "text", 1000);
   const room = 1000 - phrase(tree.lang, "house.against", { text: "", passed: "" }).length;
   // what was read of it stays whole, the source's description is shortened
   const tail = p.range ? p.what.slice(Math.max(0, p.what.lastIndexOf(" – "))) : "";
   const passed = shorten(p.what.slice(0, p.what.length - tail.length), Math.max(400, room - said.length) - tail.length) + tail;
-  const { id } = addHouseItem(tree, h.id, "unknown", { text: phrase(tree.lang, "house.against", { text: shorten(said, room - passed.length), passed }), against, ...(src ? { source: src } : {}), origin: originOf(ctx, tree, opts).origin }, `contradicts ${against}`);
+  const { id } = addHouseItem(tree, h.id, "unknown", { text: phrase(tree.lang, "house.against", { text: shorten(said, room - passed.length), passed }), against, ...(src ? { source: src } : {}), ...(years ? { years } : {}), origin: originOf(ctx, tree, opts).origin }, `contradicts ${against}`);
   return { id, what: `it contradicts ${against}; nothing is read again unless the person chooses so` };
 }
 
@@ -1438,12 +1441,13 @@ register(
       { name: "from", type: "string", value: "<I…>", description: "the material that says so (origin import)" },
       { name: "against", type: "string", value: "<p…>", description: "what was gone through with nothing found that a finding elsewhere contradicts: --text says the finding, strom adds what was read; nothing is read again, no task, no question" },
       { name: "source", type: "string", value: "<S…>", description: "with --against: the source that contradicts it" },
+      { name: "years", type: "string", value: "<year|from-to>", description: "with --against: the years it is about, where the finding says them (1793, 1790-1795)", max: 20 },
       { name: "look", type: "boolean", description: "of the house's look: what more of it cannot be found automatically, and why" },
     ],
     ['strom house add unknown A0001 --text "<who held the house from 1856 to 1858?>"', 'strom house add unknown A0001 --look --text "<no picture of the house; the indication sketch only by hand>"', 'strom house add unknown A0001 --against p3 --source S0002 --text "<the land register has the family here in 1795>"'],
     (ctx, tree, h, opts) => {
       if (opt(opts.against)) return addAgainst(ctx, tree, h, opts);
-      if (opt(opts.source)) throw new UsageError("--source goes with --against", { code: "house.body", hint: "strom help house add unknown" });
+      if (opt(opts.source) || opt(opts.years)) throw new UsageError("--source and --years go with --against", { code: "house.body", hint: "strom help house add unknown" });
       const q = opt(opts.question) ? normId(opt(opts.question)!, "task") : undefined;
       if (q && !tree.get<Task>(q)) throw new UsageError(`no task ${q}`, { code: "house.body" });
       const { id } = addHouseItem(tree, h.id, "unknown", { text: text(opts.text, "text", 1000), ...(q ? { question: q } : {}), ...(opts.look === true ? { about: "look" as const } : {}), origin: originOf(ctx, tree, opts).origin }, "not known");
@@ -1873,6 +1877,65 @@ register({
         !done.length ? ui(lang, "ui.house.import.nothing") : undefined,
       ),
       data: { taken: done, skipped: plan.skipped.map(({ file, ...s }) => ({ ...s, file: ctx.display(file) })), left: plan.left },
+    };
+  },
+});
+
+// ── a contradiction of a house read again (spec 208 K2.4, K2.5) ────────────────────────────
+
+const yearOpt = (v: unknown): number | undefined => (v === undefined ? undefined : /^[0-9]{1,4}$/u.test(String(v).trim()) ? Number(v) : NaN);
+
+register({
+  path: ["house", "reread"],
+  summary: "Read again what a finding contradicts (the person's word): one source gone through with nothing found, only the years given",
+  group: "sources",
+  tree: true,
+  writes: true,
+  hidden: true,
+  person: "Read the source again in these years (one session of the agent)?",
+  description: [
+    "A contradiction of a house (strom house show: Not known, u… — written by house add unknown --against): what was gone",
+    "through with nothing found is read again only here, on the person's word — one task, that source and the years",
+    "--from to --to alone, once. What it finds is written beside the contradiction; what was gone through and the",
+    "contradiction stay as written, and nothing else is read after it by itself. Its reading alive: given back, its years",
+    "as they were. On top of the queue (--in-turn: in its own turn).",
+  ].join("\n"),
+  args: [{ name: "house", description: "A…, its key, or its municipality and number", required: true, variadic: true }],
+  options: [
+    { name: "item", type: "string", value: "<u…>", description: "the contradiction of the house (required)" },
+    { name: "from", type: "string", value: "<year>", description: "the first year read (required)" },
+    { name: "to", type: "string", value: "<year>", description: "the last year read (required)" },
+    { name: "in-turn", type: "boolean", description: "its task waits in the queue in its own turn, not on top" },
+  ],
+  examples: ["strom house reread A0001 --item u3 --from 1790 --to 1810", "strom house reread A0001 --item u3 --from 1790 --to 1810 --in-turn --yes"],
+  refusesFirst(ctx) {
+    noArchive(ctx.tree());
+  },
+  async run(ctx, { args, opts }) {
+    const tree = ctx.tree();
+    const h = rereadHouse(tree, args.join(" "));
+    const item = text(opts.item, "item", 12);
+    const no = rereadRefusal(h, item);
+    if (no) throw new UsageError(no.why, { code: no.reasonCode, hint: `strom house show ${h.id}` });
+    const from = yearOpt(opts.from);
+    const to = yearOpt(opts.to);
+    if (!yearsOk(from, to)) throw new UsageError("which years: --from and --to, whole years, the first not after the last", { code: "house.body", hint: `strom house reread ${h.id} --item ${item} --from 1790 --to 1810` });
+    const years = { from: from!, to: to! };
+    const inTurn = opts["in-turn"] === true;
+    const lang = tree.lang;
+    const per = houseEstimate(tree).perReread;
+    if (!ctx.yes && !liveReread(tree, h.id, item)) {
+      const question = ui(lang, "ui.house.reread.ask", { source: truncate(rereadSource(tree, h, item), 120), years: yearSpan(years) });
+      if (!ctx.interactive) throw new NeedsInputError([{ key: "house.reread", kind: "consent", question, set: ["strom house reread", h.id, "--item", item, "--from", String(from), "--to", String(to), ...(inTurn ? ["--in-turn"] : []), "--yes"].join(" ") }]);
+      ctx.io.stdout(`${lines(ui(lang, "ui.house.minutes", { minutes: per.minutes }), per.usd !== undefined ? ui(lang, "ui.house.usd", { usd: humanCost(per.usd, lang) }) : undefined)}\n`);
+      if (!(await ctx.confirm(question, false))) return { text: ui(lang, "ui.house.kept"), data: { house: h.id, item, asked: false } };
+    }
+    if (tree.dryRun) return { text: `would have ${h.id} ${item} read again, ${yearSpan(years)}`, data: { house: h.id, item, asked: false } };
+    const out = askReread(tree, h.id, item, years, { top: !inTurn });
+    const t = tree.get<Task>(out.task)!;
+    return {
+      text: lines(...tree.written.map((o) => o.summary), inTurn ? undefined : ui(lang, "ui.house.reread.asked", { years: yearSpan(t.reread!) }), `${out.task}: strom run --task ${out.task}`),
+      data: { house: out.house, item, task: out.task, made: out.made, asked: true, estimate: per },
     };
   },
 });

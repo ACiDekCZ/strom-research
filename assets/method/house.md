@@ -24,7 +24,7 @@ contradicts such a line (p…) is written to the house; nothing is read again
 for it, no task, no question: only the person chooses that.
 
     house add passed A0001 --what "<the baptisms>" --source S0001 --found no --range targeted --years 1790-1810
-    house add unknown A0001 --against p3 --source S0002 --text "<what the land register says>"
+    house add unknown A0001 --against p3 --source S0002 --years 1793 --text "<what the land register says>"
 
 The task closes only once the list was gone through (strom counts the
 searches and the pages of the session): never close it early, and never chase

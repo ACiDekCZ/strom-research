@@ -152,7 +152,7 @@ export const FIELDS = {
     task: "R:cut", by: "R:searcher", notes: NOTE,
   } satisfies Fields<Search>,
   task: {
-    ...BASE, level: "+", priority: "+", subject: "+", houses: "+", kinds: "+", regions: "+", extend: "+",
+    ...BASE, level: "+", priority: "+", subject: "+", houses: "+", kinds: "+", regions: "+", extend: "+", reread: "-",
     lookDo: "+", lookFind: "+", lookLocate: "+", lookPoint: { lat: "+", lon: "+" }, lookAddress: { at: "+", found: "+", failed: "+" },
     files: { input: "+", asked: "T", at: "+", by: "R:by" },
     what: "T", where: "T", why: "T", doneWhen: "T", result: "T", notes: NOTE,
@@ -206,7 +206,7 @@ export const FIELDS = {
     timeline: { ...ITEM, date: "T", kind: "+", text: "T", certainty: "+", sources: HOUSE_SOURCE, material: "+" },
     holders: { ...DWELLER, how: "+" },
     residents: { ...DWELLER, role: "+" },
-    unknown: { ...ITEM, text: "T", question: "T", about: "+", against: "+", source: "D" },
+    unknown: { ...ITEM, text: "T", question: "T", about: "+", against: "+", source: "D", years: { from: "+", to: "+" } },
     maps: { ...ITEM, kind: "+", url: "U", manual: "+", sheet: "T", label: "T", layer: "T" },
     passed: { ...ITEM, what: "T", source: "D", url: "U", found: "+", checklist: "+", range: { extent: "+", years: "T", pages: "T" } },
     manual: { ...ITEM, what: "T", url: "U", why: "T" },

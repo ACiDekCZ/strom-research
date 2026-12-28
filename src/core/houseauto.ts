@@ -50,6 +50,7 @@ import { questionHosts } from "./terms.ts";
 import { now, type Tree } from "./tree.ts";
 import { unreadClaimLine, unreadWebClaims } from "./houseunread.ts";
 import { houseLocated } from "./housefind.ts";
+import { forReread, REREAD_MINUTES } from "./housereread.ts";
 import { FAMILY_CHECK_MINUTES, familyCheckTask, forFamilyCheck, writeFamilyFinds } from "./housefamily.ts";
 import { linkSure } from "./housepeople.ts";
 import { extendWay, historyDoneOf, houseWindowOf, liveHistoryOf, recordWindows, type ExtendDir } from "./housewindow.ts";
@@ -157,6 +158,7 @@ export function houseEstimate(
   perTown: { minutes: number; usd?: number };
   perPicture: { minutes: number; usd?: number; measured: boolean };
   perFamilyCheck: { minutes: number; usd?: number; measured: boolean };
+  perReread: { minutes: number; usd?: number; measured: boolean };
 } {
   const houses = auto.houses.filter((h) => h.state !== "done").length;
   const towns = auto.towns.filter((id) => !townRecord(tree, id)?.done).length;
@@ -172,7 +174,10 @@ export function houseEstimate(
   // a check of a house's family (spec 145 T34): what such sessions took here, else FAMILY_CHECK_MINUTES and no price
   const family = measured(tree, forFamilyCheck);
   const perFamilyCheck = family ? { minutes: family.minutes, usd: family.usd, measured: true } : { minutes: FAMILY_CHECK_MINUTES, measured: false };
-  return { houses, towns, minutes, ...(usd !== undefined ? { usd } : {}), measured: !!house, perHouse, perTown, perPicture, perFamilyCheck };
+  // a contradiction read again (spec 208): likewise, else REREAD_MINUTES
+  const reread = measured(tree, forReread);
+  const perReread = reread ? { minutes: reread.minutes, usd: reread.usd, measured: true } : { minutes: REREAD_MINUTES, measured: false };
+  return { houses, towns, minutes, ...(usd !== undefined ? { usd } : {}), measured: !!house, perHouse, perTown, perPicture, perFamilyCheck, perReread };
 }
 
 /**

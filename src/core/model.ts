@@ -1140,6 +1140,12 @@ export interface Task extends BaseRecord {
    */
   extend?: "past" | "future" | "both";
   /**
+   * A task that reads again, on the person's word, what a finding contradicts (spec 208 K2.4; strom house reread, the
+   * Strom app's POST /houses/reread; origin house-reread:<A…>): the contradiction (u…) of the house and the years, whole,
+   * the only ones read. Optional: an older strom keeps it and does the task by its words.
+   */
+  reread?: { unknown: string; from: number; to: number };
+  /**
    * The person returned it to the agent from What waits (strom task wake --retry: the menu, the Strom app) — images its
    * archive's browser held back, or that the agent's browser reaches now: the last time (at), by whom, given in the app,
    * and the last times (at most 5, ISO) — the queue counts only the sessions after it, at most RETRY_MAX returns a day
@@ -2009,6 +2015,8 @@ export interface HouseUnknown extends HouseItem {
   against?: string;
   /** The source that contradicts it (with `against`). Optional. */
   source?: string;
+  /** The years it is about (with `against`, spec 208 K2.4): a reading the person chooses begins with them. Optional. */
+  years?: { from: number; to: number };
 }
 
 /**

@@ -363,6 +363,8 @@ const TO_COME: [string, string, unknown][] = [
   // the card of the step for the agent's browser hidden, shown again (spec 156 K3.3): a device's too
   ["POST", "browser/fix", { key: "permit:archive.example.org" }],
   ["POST", "browser/fix", { do: "show" }],
+  // a contradiction of a house read again (spec 208 K2.4): as its history looked for further
+  ["POST", "houses/reread", { house: "A0001", unknown: "u1", from: 1790, to: 1810 }],
 ];
 
 /** The computer's alone, with the action a device's refusal names: a suggestion of a new line closed or offered again (spec 183). */
