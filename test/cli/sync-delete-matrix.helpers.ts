@@ -8,13 +8,20 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { World, hasGit } from "../helpers.ts";
+import { fixedClock } from "../fixed-clock.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { exportGedcom } from "../../src/gedcom/export.ts";
 import { receiveTree, receivedAll } from "../../src/core/sync.ts";
 import { markServedWithMedia } from "../../src/core/treemedia.ts";
 import type { Conflict } from "../../src/core/model.ts";
+
+// a source of the app's edits is one per day: a run over midnight UTC made a second one, and nothing was "the same"
+// (CI, 28 Dec 2026). The commits of this clock too: what was taken back is told by the time of the commit it stands on.
+// From the making of the world on: a test with a world of its own keeps the computer's.
+let clock: ReturnType<typeof fixedClock> | undefined;
+after(() => clock?.stop());
 
 export const PERSON = { tty: true };
 const FROM_APP = { env: { STROM_FOR_APP: "1" } };
@@ -296,7 +303,9 @@ const list = (time: number, gone: boolean) => (t: string) => t.replace(/0 @L1@ _
 
 /** The research and the app's window on it, everything of the rows in both: made once, each case works on its copy. */
 async function build(): Promise<Matrix> {
+  clock = fixedClock(new Date(2026, 11, 10, 12, 0, 0).getTime(), { commits: true });
   const w = new World();
+  Object.assign(w.env, clock.env);
   await w.withTree("Lhotákovi");
   const by = (...args: string[]) => w.ok(args, PERSON);
   await by("lang", "cs");
@@ -386,6 +395,7 @@ export async function matrix(before?: Row["before"]): Promise<Matrix> {
 }
 export function copyOf(from: World): World {
   const w = new World();
+  Object.assign(w.env, clock?.env);
   fs.rmSync(w.dir, { recursive: true, force: true });
   fs.cpSync(from.dir, w.dir, { recursive: true });
   w.cwd = path.join(w.dir, path.relative(from.dir, from.cwd));
