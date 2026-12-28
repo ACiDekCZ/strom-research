@@ -1,7 +1,7 @@
 {
   "name": "strom-research",
   "version": "1.47.0",
-  "stromDoc": "aac9ba1eee8adb7888b3e276252160ee8950f63f",
+  "stromDoc": "b2893b450090f11eada6d4c3e14c7180a26418fe",
   "description": "Genealogical research toolkit for AI coding agents",
   "type": "module",
   "stromLayout": 2,

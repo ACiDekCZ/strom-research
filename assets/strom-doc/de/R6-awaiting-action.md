@@ -56,6 +56,13 @@ nur dort erledigt wird. Die Liste wird jedes Mal aus der Forschung berechnet, in
 
 <!-- zdroj: research:94e3711c src/core/missing.ts (MISSING_LIMIT 10, zároveň > 1/10), src/core/sync.ts people.missing, src/core/waiting.ts missingAskedItems, src/commands/sync.ts sync missing, src/cli/menu-waiting.ts decideMissing · app:78bdac63 src/ui/waiting-missing-ui.ts, strings.ts missingAsk -->
 
+- **Forschung neuer als 1.47.0:** in den Eintrag **In der App gelöscht, in der Forschung noch vorhanden** kommt
+  einmalig auch, was in der App hinzugefügt und wieder zurückgenommen wurde, bevor eine Forschung bis 1.46.0 es eintragen konnte: eine Angabe, eine Person, ein Kind von
+  Eltern, ein weiterer Name, eine Notiz. Was eine Quelle belegt, was ein Mensch schon entschieden hat und was unsicher
+  ist, wird nicht angeboten. Nach **Behalten** fragt die Forschung nicht noch einmal.
+
+<!-- zdroj: research:b76a3f3a src/core/sync.ts (přidané a zrušené v aplikaci, než to výzkum do 1.46.0 zapsal; jednou) -->
+
 <a id="R6.1.1"></a>
 ### R6.1.1 Die Zahl und was nur im Terminal ist
 
@@ -321,6 +328,13 @@ zu entscheiden**, siehe [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Entsc
 - **Bedienung:** Terminal: **Was wartet** → Eintrag, `strom hypothesis decide H… --proposed | --keep-open`. Dieselbe
   Wahl gibt es in der Durchsicht einer Person: **Die Forschung erweitern** → **Eine Person durchsehen** → **Hypothesen
   zur Person (n)**.
+- **App neuer als 3.42.0 mit Forschung neuer als 1.47.0:** **Vom Agenten entschieden** zeigt die wirkliche Anzahl und
+  alle Entscheidungen, je 20 bis zur ältesten; auch die älteste lässt sich zurücknehmen.
+  - die Suche geht durch alle: Wortlaut (auch den früheren), Begründung, Namen von Personen, Nummer der Aufgabe und der
+    Person;
+  - **Was der Agent getan hat** grenzt die Liste ein: **Behalten**, **Wortlaut geändert**, **Aufgegeben**,
+    **Zusammengeführt**, **Wiederhergestellt**;
+  - läuft die Forschung nicht, erscheinen die älteren Entscheidungen, sobald sie läuft.
 - **Gilt seit:** Forschung 1.28.0
 - **Ab Forschung 1.29.0:** auch offene Hypothesen ohne Vorschlag (**Entscheiden**, **Offen lassen**), **Entscheidung
   ändern** und die Wahl **Wer die Hypothesen entscheidet**.
@@ -329,6 +343,8 @@ zu entscheiden**, siehe [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Entsc
   [R5.6.4](R5-conflicts.md#R5.6.4)).
 
 <!-- zdroj: research:src/core/waiting.ts (kind hypothesis, section decide, DECIDE_RANK 0, open: priority -1 a hypothesesOpen jen při person, leftOpen, TERMINAL_ONLY hypotheses, actsAsArchive) · src/cli/menu-waiting.ts decideHypothesis (proposed / open / decided) · src/cli/menu-research.ts:532 · assets/lang/cs.json wait.group.hypotheses, ui.wait.hypothesis.proposed/accept/other/keep/decide/keepOpen/change/byAgent · CHANGELOG.cs.md 1.29.0 · src/cli/wizard.ts 5c (doporučení) · app:src/ui/person-research-ui.ts HYPOTHESES_OFFER_MIN -->
+
+<!-- zdroj: app:9bb579fc, 77536d53, b5a331ed src/strings.ts reconsider.decided (filter, po 20, hledání) · research:da917b8b, 271617c8 -->
 
 <a id="R6.3.5"></a>
 ### R6.3.5 Stammt das aus einem Stammbaum?

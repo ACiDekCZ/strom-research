@@ -46,6 +46,12 @@ Seznam se pokaždé spočítá z výzkumu, nic se do něj nezapisuje.
 
 <!-- zdroj: research:94e3711c src/core/missing.ts (MISSING_LIMIT 10, zároveň > 1/10), src/core/sync.ts people.missing, src/core/waiting.ts missingAskedItems, src/commands/sync.ts sync missing, src/cli/menu-waiting.ts decideMissing · app:78bdac63 src/ui/waiting-missing-ui.ts, strings.ts missingAsk -->
 
+- **Výzkum novější než 1.47.0:** do položky **Smazáno v aplikaci, ve výzkumu zůstává** přijde jednou i to, co
+  bylo v aplikaci přidané a zase zrušené dřív, než to výzkum do 1.46.0 stihl zapsat: údaj, osoba, dítě rodičů, další jméno, poznámka. Co dokládá pramen, co už
+  člověk rozhodl a co je nejisté, se nenabízí. Po **Ponechat** se výzkum znovu neptá.
+
+<!-- zdroj: research:b76a3f3a src/core/sync.ts (přidané a zrušené v aplikaci, než to výzkum do 1.46.0 zapsal; jednou) -->
+
 <a id="R6.1.1"></a>
 ### R6.1.1 Počet a co je jen v terminálu
 
@@ -276,6 +282,12 @@ z aplikace, čtení snímků a návrh znění přepisu (skupina **K rozhodnutí 
   skupina není.
 - **Ovládání:** terminál: **Co čeká** → položka, `strom hypothesis decide H… --proposed | --keep-open`. Tytéž volby
   jsou v revizi osoby: **Rozšířit výzkum** → **Revize osoby** → **Hypotézy o osobě (n)**.
+- **Aplikace novější než 3.42.0 s výzkumem novějším než 1.47.0:** **Rozhodl agent** ukáže skutečný počet a všechna
+  rozhodnutí, po 20 až k nejstaršímu; **Zpět** jde i u nejstaršího.
+  - hledání jde přes všechna: znění (i předchozí), důvod, jména osob, číslo úkolu a osoby; bez shody „Žádné rozhodnutí
+    neodpovídá.“;
+  - **Co agent udělal** výběr zúží: **Ponecháno**, **Znění upraveno**, **Vzdáno**, **Sloučeno**, **Obnoveno**;
+  - když výzkum neběží, „Starší rozhodnutí se ukážou, až výzkum poběží.“
 - **Platí od:** výzkum 1.28.0
 - **Od výzkumu 1.29.0:** i otevřené hypotézy bez návrhu (**Rozhodnout**, **Nechat otevřenou**), **Změnit
   rozhodnutí** a volba **Kdo rozhoduje hypotézy**.
@@ -283,6 +295,8 @@ z aplikace, čtení snímků a návrh znění přepisu (skupina **K rozhodnutí 
   i víc najednou ([R10.3.3](R10-people-and-hypotheses.md#R10.3.3), [R5.6.4](R5-conflicts.md#R5.6.4)).
 
 <!-- zdroj: research:src/core/waiting.ts (kind hypothesis, section decide, DECIDE_RANK 0, open: priority -1 a hypothesesOpen jen při person, leftOpen, TERMINAL_ONLY hypotheses, actsAsArchive) · src/cli/menu-waiting.ts decideHypothesis (proposed / open / decided) · src/cli/menu-research.ts:532 · assets/lang/cs.json wait.group.hypotheses, ui.wait.hypothesis.proposed/accept/other/keep/decide/keepOpen/change/byAgent · CHANGELOG.cs.md 1.29.0 · src/cli/wizard.ts 5c (doporučení) · app:src/ui/person-research-ui.ts HYPOTHESES_OFFER_MIN -->
+
+<!-- zdroj: app:9bb579fc, 77536d53, b5a331ed src/strings.ts reconsider.decided (filter, po 20, hledání) · research:da917b8b, 271617c8 -->
 
 <a id="R6.3.5"></a>
 ### R6.3.5 Přišlo to z rodokmenu?

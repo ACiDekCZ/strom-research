@@ -164,9 +164,15 @@ osoby, do ślubu i do wspólnego zdarzenia pary. Z cytatów aplikacja liczy pozi
   Drzewo tylko do odczytu, drzewo zablokowane i osoba zablokowana nie pozwalają cytować. Przy osobie sekcje źródeł
   i załączników są widoczne, gdy włączone jest **Pola zaawansowane** albo gdy coś jest już wypełnione.
 - **Obsługa:** zob. wyżej; wybór źródła opisuje [A3.2.1](#A3.2.1).
+- **Aplikacja nowsza niż 3.42.0:** **+ źródło** przy urodzeniu, zgonie, wydarzeniu i ślubie jest widoczne także bez
+  **Pól zaawansowanych**. Przy nowej osobie najpierw zapisywana jest osoba, potem otwiera się wybór źródła; przy nowym
+  wydarzeniu link pojawia się po zapisaniu. W oknie nowego partnera jest przy urodzeniu i zgonie, dla ślubu dopiero
+  w panelu **Relacje**. **Pola zaawansowane** nadal sterują źródłami osoby jako całości i załącznikami.
 - **Obowiązuje od:** aplikacja 1.4.0; **Dokumentuje** i **+ źródło** 3.5.0
 
 <!-- zdroj: app:src/ui/sources.ts:1220 renderSourceChips, :1288-1306 unciteBirthSource…unciteEventSource, :1331 showSourcePickerForPersonId, :1343 showSourcePickerForFact, :1356 renderSourcePickerFact, :1399 showSourcePickerForPartnership · src/ui/person-sources-ui.ts:114 canCiteOnPerson · src/settings.ts:320 · strings.ts sources.sectionTitle/citeAdd/citePartnership/remove/pickerFactLabel/pickerFactPerson, advanced.settingHint -->
+
+<!-- zdroj: app:5ff06ef3 src/ui (+ pramen u události i bez Pokročilých polí, nová osoba se nejdřív uloží) -->
 
 <a id="A3.2.1"></a>
 ### A3.2.1 Wybór źródła

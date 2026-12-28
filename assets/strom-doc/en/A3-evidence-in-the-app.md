@@ -165,9 +165,15 @@ of evidence of a person ([R3.8.1](R3-verification-and-citation.md#R3.8.1)).
   birth. A read-only tree, a locked tree and a locked person do not allow citing. For a person, the sections of
   sources and attachments are shown when **Advanced fields** is on, or when something is already filled in.
 - **Controls:** see above; the source picker is described in [A3.2.1](#A3.2.1).
+- **An app newer than 3.42.0:** **+ source** at a birth, a death, an event and a marriage is shown without **Advanced
+  fields** too. For a new person the person is saved first, then the source picker opens; for a new event the link comes
+  after saving. In the window of a new partner it is at the birth and the death, for the marriage only in the panel
+  **Relationships**. **Advanced fields** still control the sources of the person as a whole and the attachments.
 - **Since:** app 1.4.0; **Supports** and **+ source** 3.5.0
 
 <!-- zdroj: app:src/ui/sources.ts:1220 renderSourceChips, :1288-1306 unciteBirthSource…unciteEventSource, :1331 showSourcePickerForPersonId, :1343 showSourcePickerForFact, :1356 renderSourcePickerFact, :1399 showSourcePickerForPartnership · src/ui/person-sources-ui.ts:114 canCiteOnPerson · src/settings.ts:320 · strings.ts sources.sectionTitle/citeAdd/citePartnership/remove/pickerFactLabel/pickerFactPerson, advanced.settingHint -->
+
+<!-- zdroj: app:5ff06ef3 src/ui (+ pramen u události i bez Pokročilých polí, nová osoba se nejdřív uloží) -->
 
 <a id="A3.2.1"></a>
 ### A3.2.1 Source picker

@@ -17,6 +17,7 @@ pages. The chapter describes the Strom app 3.33.0 and the research 1.38.0.
 | people of the house outside the tree who may be family | **· maybe family ›**, **Find family outside the tree** ([S10.3.8](#S10.3.8)) | `strom house family find` ([S10.6.6](#S10.6.6)) |
 | a holder or resident who is in the tree already | **It is a person of the tree…**, **Unlink** ([S10.3.10](#S10.3.10)) | `strom house family link --same`, `--unlink` ([S10.6.7](#S10.6.7)) |
 | the house's history beyond the family's time | **Further back**, **Further forward** ([S10.3.9](#S10.3.9)) | `strom house extend` ([S10.6.5](#S10.6.5)) |
+| a source that probably missed the house | **Read again…**, **Settled** in **What is not known** ([S10.3.11](#S10.3.11)) | `strom house reread` |
 | houses on their own | **Research for this tree › House history** ([S10.5.1](#S10.5.1)) | **Settings › History of the houses in this research** |
 | own research of a house | **Take over research from a file…** ([S10.8](#S10.8)) | `strom house import` |
 | a conversation about a house | **Discuss with the agent** ([S10.9](#S10.9)) | `strom chat --house` |
@@ -243,6 +244,8 @@ go over the bridge without a terminal window.
   history…**; the button **Research**, the house research finds the history, location and look), **Write stories
   about the houses (N)**, **Look up portraits (N)**; with **Houses below the threshold too (N)** and “A big job” from
   20 sessions as over the houses shown ([S10.2.5](#S10.2.5)).
+- **An app newer than 3.42.0:** instead of **Research the town’s houses (N)…** there is **Research the unresearched
+  (N)…** ([S10.2.5](#S10.2.5)).
 - **Since:** app 3.39.0, research 1.44.0; app 3.40.0: only the view's houses, counts, new names
 
 <!-- zdroj: app:2cf8bb41 src/ui/houses-ui.ts houseTownMenuItems (HOUSE_MANY_ORDER, houseManyFeature, housesReadOnly, isBrowse; AI značka researchBridgeActionLabel), askTownHousesMany (preview: true → showConfirm s body/alive/cost/queueTop, list skippedLead, checkbox top jen request, pak bez preview; none → toast), src/house-bridge.ts requestHousesMany (house.locate, house.requestMany, house.storyMany; po částech nad 100) · app:8e2e606d houseManyNoneText (reasonSentence) · strings.ts houses.many.* (locate, request, story, title, body, alive, cost, queueTop, top, topHint, go, skippedLead, reason, reasonSentence, none, toast) · research:618edd3f, cf8a5f9c src/commands/house.ts bulkHouses (locate|request|story, --town nebo domy, HOUSE_BULK_MAX = HOUSE_FIND_MAX 100, top = kind ≠ request || --next, previewHouses, --yes) · CHANGELOG.cs.md 3.39.0 „Dohledání portrétu domu a domy obce najednou“, research CHANGELOG 1.44.0 „Where the house stands“ · dirigent:spec/145 T18 -->
@@ -373,9 +376,21 @@ houses shown**), over the houses of one town in the **⋯** at the town's name (
   - at most 100 houses in one request, more the app sends in parts ([S10.2.2](#S10.2.2)).
 - **Controls:** app: **Actions › Tree › Houses…** › **⋯** in the bar or at the town's name. Terminal: `strom house
   request <house…>` or `--town <town>` (`--next` to the top of the queue), `strom house locate`, `strom house story`.
+- **An app newer than 3.42.0:** the research of several houses is called **Research the unresearched (N)…** in the bar
+  and at a town (formerly **Research the houses shown (N)…** and **Research the town’s houses (N)…**), and in the bar of
+  the **Houses** window it is also a visible button with the AI mark.
+  - N is the houses of the view and the chips without a researched history and without its task in the queue. A house
+    where only a task of the location, the look or a takeover waits is counted;
+  - when nothing above the threshold is left to research, N is the houses below it and the dialog starts with **Houses
+    below the threshold too** ticked;
+  - the action leaves out researched houses; those go again only one by one (**Research again…**, [S10.4](#S10.4));
+  - with nothing to research the button is missing, as in a read-only tree and in view mode. When the research is not
+    running, it is grey, without a count and with the reason.
 - **Since:** app 3.40.0 (with research 1.44.0 or later)
 
 <!-- zdroj: app:4e8114e7, 08cf7e99, 5a91be2b src/houses-view.ts housesActionScope (inView + čipy, ne hledání), housesByThreshold (main nad prahem, jinak pod prahem; extra), src/ui/houses-ui.ts openHousesBarMenu (barMore, shown.request/locate/find/story, note/noteSearch), townNote, askTownHousesMany (oba náhledy najednou, HOUSES_BIG_TASKS 20, top nezaškrtnutý při heavy, below + belowHint, onCheck, unknownAfter, previewFailed/Busy/Refused), houseOffItem (šedé s důvodem), reference domů z řádků seznamu · strings.ts houses.many.* (barMore, requestN, locateN, storyN, townNote, shown.*, verb, body, big, below, belowHint, top, topHint, topBigHint, previewFailed, previewBusy, previewRefused, unknownAfter, alive, cost) · CHANGELOG.cs.md 3.40.0 · ověření test/vysledek-1220-145-t31-domy.md, test/vysledek-1220-145-t31-hromadne.md · dirigent:spec/145 T31 rozhodnutí 5 -->
+
+<!-- zdroj: app:003bfc49, b5b3aca3 src/strings.ts houses.unresearched, src/ui (tlačítko v liště, N = houseHistoryDone ne a bez úkolu historie, pod prahem předem zaškrtnuté) · dirigent:spec/208 -->
 
 <a id="S10.3"></a>
 ## S10.3 The house page
@@ -409,6 +424,8 @@ has a table of contents.
   number; a click opens the note on the house ([A11.13](A11-lists-of-people.md#A11.13)).
 - **Controls:** app: **House page ›** in the **Houses** window, in a house's bubble on the map and at the link to a
   house on the person page ([S10.11](#S10.11)).
+- **An app newer than 3.42.0 with research newer than 1.47.0:** a contradiction in **What is not known** has **Read
+  again…** and **Settled** ([S10.3.11](#S10.3.11)); what was searched also says the range read ([S10.6](#S10.6)).
 - **Since:** app 3.33.0; app 3.40.0: holders and residents by years
 
 <!-- zdroj 3.40.0: app:e4345dcd src/house-privacy.ts houseHoldersChronological (od, do, pořadí výzkumu; bez od na konci), src/house-page.ts holdersOf, residentsOf, src/book-houses.ts · app:bc3c7cb8 src/house-page.ts holdersTable (lastTo = nejvyšší dosavadní do; bez do aspoň od) · CHANGELOG.cs.md 3.40.0 „Kdo dům držel a kdo v něm žil“ -->
@@ -444,9 +461,14 @@ sentence under the map says where the location comes from.
     map or as coordinates, until a person hides it at the house or in the output ([S10.3.4](#S10.3.4)).
 - **Controls:** app: house page → **Map** → **Map layer**, **Confirm location**, **Move the point**, **Hide location
   in outputs** ([S10.3.4](#S10.3.4)); terminal `strom house confirm <house> location`.
+- **Terrain relief** (research newer than 1.47.0): the last choice in **Map layer** at a house in Czechia with a known
+  location. It is the shaded terrain model of ČÚZK (DMR 5G, CC BY 4.0). In the HTML outputs it is treated as the aerial
+  photos of the 1950s; the book has only today's map.
 - **Since:** app 3.33.0, research 1.38.0
 
 <!-- zdroj: app:src/house-map.ts (zoom 17/14, min 12, max 18), src/ui/house-map-ui.ts (page.map.layers today, ortho, aerial, onlyToday; posManual, posConfirmed, posHigh, posSure, posUnsure, noPos; confirmPos, move, saveHousePoint s house.confirm; Otevřít jinde) · commity 90c54cc6, 307c3a8f, bc1833b9 · research:assets/maplayers.json cz-ortho, cz-ortho-1950 · src/core/houses.ts confirmHouse location (jistota high, původ user), house add location odmítnuto po potvrzení -->
+
+<!-- zdroj: research:1e9a0fa8, 6eccbba9 assets/maplayers.json cz-relief · app:9e6f14cb src/strings.ts layers.relief · dirigent:spec/208 -->
 
 <a id="S10.3.2"></a>
 ### S10.3.2 The saved house page and protecting people
@@ -857,6 +879,44 @@ Whoever matches only by name, town and years is just suggested.
 
 <!-- zdroj: app:626f5407 src/house-page.ts linkedMarkHtml (ne ve výstupu), linkedRowDetailHtml (dt.link, linkBy, linkMatch, linkRecord), houseRowDetailHtml (family-same), src/ui/house-same-ui.ts showHouseSameDialog (candidates, nikdo předem, PersonPicker jen personResearchRef), linkHouseRowSame, unlinkHouseRow (i links[řádek] stromu; osoba, bydliště a prameny zůstanou), src/ui/house-page-ui.ts familyLinked, src/ui/houses-ui.ts familyLinks · strings.ts houses.same.*, houses.page.act.same, unlink, linked, linkBy, linkWhy · research:176cc69d src/core/housepeople.ts CANDIDATES_MAX 5, sameLink (house.row.linked), unlinkItem; feature house.residentSame · dirigent:spec/145 T36 -->
 
+
+<a id="S10.3.11"></a>
+### S10.3.11 A contradiction with what was searched, and reading again
+
+When a finding shows that the house should have been in a source searched without a find, the agent writes the
+contradiction into **What is not known**: “… – this contradicts what was gone through with nothing found: “…”. It may
+have been overlooked there; it is read again only when the person chooses so.” No task, question or reading comes of it
+by itself.
+
+- **Read again…** at the contradiction opens a dialog:
+  - **Source**: the one in which nothing was found;
+  - **Years from** and **to**: filled in beforehand; both are needed, as whole numbers, the first not after the second;
+  - an estimate: 15 minutes until the research has measured its own;
+  - only this source and only the given years are read again. The history of the house does not change; what is found is
+    written under the contradiction;
+  - the button **Read again**, with the AI mark and without a terminal.
+- **One task:** it goes to the top of the queue and the agent reads only the given source and years in it; it creates no
+  further task. The same reading is not requested twice while it is in the queue.
+- **State** under the contradiction: “the source will be read again: in the research queue”, “the source is being read
+  again”, “reading again waits for an answer”, “reading again is postponed”.
+- **Result** under the contradiction: “read again <day>”, the years, **found** or **not found**, a text and, for a find,
+  the source. What was searched before and the contradiction stay as they were.
+- **Settled** is written only by a person, at once and without a dialog: “settled <day>”. **Take “settled” back** opens
+  the contradiction again.
+- **Limits:**
+  - with an older research or app the contradiction is text only;
+  - **Read again…** only where the research's agent is allowed; on another device by the permission for houses;
+  - not in the Strom Archive and not at a town skeleton;
+  - the saved house page, the book and the Gift have only the text of the contradiction.
+- **Controls:** app: house page → **What is not known** → **Read again…**, **Settled**. Terminal: `strom house reread
+  <house> --item u… --from <year> --to <year>` (`--in-turn` in the queue's order instead of the top), `--settled yes|no`.
+- **Since:** app newer than 3.42.0, research newer than 1.47.0
+- **Enforced by the code:** one task, its source and years, closing only with a result, starting it and **Settled** only
+  by a person.
+
+<!-- zdroj: app:03b0e1dd, f825f1c2 src/strings.ts houses reread, rereadState, settle, unsettle · research:cdc73f52, 2fc51ef3, eb089ff6 src/core/housereread.ts, src/commands/house.ts, assets/method/house.md (house-reread) · dirigent:spec/208 -->
+
+
 <a id="S10.4"></a>
 ## S10.4 Researching a house
 
@@ -913,11 +973,18 @@ not. The house's research finds its history, location and look ([S10.6](#S10.6))
 - **Controls:** app: the main action in the expanded house and ⋯ at a house in the **Houses** window, on the house
   page, in the bubble on the map, in the **Places** window (**House history <number>**); terminal:
   [S10.4.1](#S10.4.1).
+- **When a house is researched** (app newer than 3.42.0 with research newer than 1.47.0): only with its history found.
+  The location or the look is not enough, not even for the chip **Researched**, the counts, the Gift and the book. A
+  researched house whose location or look is being looked up stays **done** (without the day) and has “queued: the
+  location of the house”, “the location is being looked up” or “queued: the look of the house” beside it; **Research
+  again…** stays.
 - **Since:** app 3.33.0, research 1.38.0; app 3.40.0: the actions' names, **Research the house…** at every house of
   the tree, the states **not known to the research yet** and **location not found**; research 1.45.0: **On top of the
   queue** as a choice and the place in the queue
 
 <!-- zdroj: app:fdff31f0, 406c7e7a src/ui/house-request-ui.ts houseActionOf (none/held → research, queued → next jen on, done → again, takeover nic), houseActionMark (next nebo on: AI; off: AI + terminál), renderHouseRequest (title/titleAgain, what/againWhat, below, neighbours, attach, top jen on && house.request.top, M.top/topHint), toastNext/toastQueue · src/ui/house-state-ui.ts (st.unknown po načtení seznamu, locate-none) · strings.ts houses.req.* (research, next, again, note.*, title, titleAgain, what, below, modeQueue, modeTerminal, go, goAgain, toastQueue, toastNext), houses.st.unknown, locateNone · research:d1cadd2e src/core/live.ts POST /houses/request top (house.request.top), GET /houses queuePos (house.queuePos), src/core/houseauto.ts askHouse (top !== false → queueAt next) · dřívější zdroj: src/core/houseauto.ts houseEstimate (HOUSE_MEASURED_MIN 3, HOUSE_MINUTES 30, TOWN_MINUTES 20), src/core/live.ts houseRequestWrite (403 house.link, 404 house.unknown, 409 house.archive, 503 research.busy) · CHANGELOG.cs.md aplikace 3.40.0, výzkum 1.45.0 „Domy“ · dirigent:spec/145 T31 -->
+
+<!-- zdroj: app:b5b3aca3 houseHistoryDone, houseResultDone, houseStateShown, strings.ts queuedLocation, runningLocation, queuedLook · dirigent:spec/208 -->
 
 <a id="S10.4.1"></a>
 ### S10.4.1 Requesting in the terminal and from a link
@@ -1084,10 +1151,21 @@ the list go into the house.
   - the finished-task check applies to a house task and a skeleton task, not to a look task; it runs only when the
     agent closes the task;
   - no new tasks or questions come from the list.
+- **Range read** (research newer than 1.47.0): with what was searched the agent writes how much it read: “read
+  whole”, “read for years …, p. …” or “only a part read”. Without a find it says “nothing in evidence in what was read”,
+  and that holds only for the years and pages read. Older entries stay without a range.
+- **Contradiction** (research newer than 1.47.0): a finding that contradicts what was searched without a find goes to
+  **What is not known** as a contradiction; the source is read again only when a person says so
+  ([S10.3.11](#S10.3.11)).
+- **Renumbering and moving** (research newer than 1.47.0, method only): several families whose number changes within a
+  few years while the neighbours keep their order mean a renumbering, a single family rather a move. An old number is
+  matched to a new one only after two independent matches with the same shift. A low number is no proof of a house's age.
 - **Since:** research 1.38.0
 - **Enforced by the code:** the finished-task check, a renumbering only as a proposal. **Method only:** steps 1–5.
 
 <!-- zdroj: research:assets/method/house.md (house-research, house-town) · src/core/houseauto.ts houseBrief, houseDoneLacks (HOUSE_CHECK_MIN 3, claude a grok) · src/commands/tasks.ts 425–431 (house.checklist, isAgent) · src/core/model.ts HOUSE_CERTAINTIES, RESIDENT_ROLES · cs.json ui.house.certainty.*, ui.house.origin.*, house.research.done · commity 8561e5b1, 202c0927, 8a2d4dd6 · dirigent:spec/145 T5 · nález: počet hledání jen u claude a grok, úkol podoby bez kontroly -->
+
+<!-- zdroj: research:1ec2d6aa src/commands/house.ts (--range, --years, --pages), src/core/phrases.ts house.range.* · cdc73f52 house.against · 6b6e0afc assets/method/house.md (přečíslování a stěhování, jen metodika) · dirigent:spec/208 -->
 
 <a id="S10.6.1"></a>
 ### S10.6.1 A house's sources and what does not go out
@@ -1116,11 +1194,27 @@ sources and archives allowed in the research ([R9](R9-archives.md)).
   - a picture of a house's look and a picture of the town only with a free licence (CC0, CC BY, CC BY-SA, free work,
     GFDL, Free Art License, OGL; not NC, ND, “all rights reserved”).
 - **Controls:** terminal: `strom house sources <house>`, `--town <town>`, `--look`.
+- **Topographies by land** (research newer than 1.47.0): the research takes the land of a municipality from its record
+  (country, region, district, names, archive of the registers), never from the point. When it is not certain, it gives
+  the sources of all the possible lands and names the land at each.
+  - **Bohemia:** Schaller (1785–1791), Sommer (1833–1849), Sedláček's Místopisný slovník (1908);
+  - **Moravia:** Wolný, Die Markgrafschaft Mähren (1835–1842); Vlastivěda moravská, Místopis (only the public volumes
+    of 1897–1926, about 17 court districts);
+  - **Silesia:** Kneifl (1804–1806); Ens, Das Oppaland (1835–1837, only the Opava region); Wolný only for the Moravian
+    enclaves;
+  - from scans for non-commercial use only (Wolný, Kneifl, Ens) only facts with the volume and page go into the house,
+    never an image of the page;
+  - a finished town skeleton does not open by itself. The agent goes through the land's missing sources once, in the
+    task of a house a person requested.
+- **Terrain relief** (research newer than 1.47.0): a layer for the whole of Czechia ([S10.3.1](#S10.3.1)). At a house
+  that is gone it is a guide for the agent (walls, a mill race, a dam, a way); by itself it does not prove the location.
 - **Since:** research 1.38.0
 - **Enforced by the code:** today's holders and residents (only the part in Limits), the witness, picture licences.
   **Method only:** what goes out, websites' terms, sensitive events, the rest of the protection of people of today.
 
 <!-- zdroj: research:src/core/housesources.ts, assets/housesources.json (cz, at, by; town, house, special, look) · assets/maplayers.json (cz-ortho, cz-ortho-1950, CC BY 4.0) · assets/method/house.md (Prameny, never out) · src/commands/house.ts notToday 416–419 (HOUSE_RECENT 100, --person), material --witness --witness-consent 809–830, notFree 344 · src/core/houses.ts freeLicence 875 · commity 3c9e4853, c96eb4e8, 648b7f1b · nálezy: ochrana dnešních lidí hlídaná jen částečně (spec 030 K1.4a, K6.7), licence materiálu nehlídá kód (K8.5), robots.txt přes strom net web --check neověřeno -->
+
+<!-- zdroj: research:b23897aa src/core/housesources.ts landsOf, assets/housesources.json · 1e9a0fa8, 6b6e0afc (reliéf jako vodítko) · dirigent:spec/208 -->
 
 <a id="S10.6.2"></a>
 ### S10.6.2 Taken-over facts with a source on the web
@@ -1750,6 +1844,8 @@ follow-up task only when a person asks for one.
 | `strom house extend <house…> --dir past\|future\|both` | the house's history one holder further, on a person's word (from research 1.45.0, [S10.6.5](#S10.6.5)); the agent writes the end of the window with `strom house add window-end` |
 | `strom house family add\|result` | agent: maybe family by a record, the result of a follow-up (from research 1.45.0, [S10.6.6](#S10.6.6)) |
 | `strom house family link\|check\|find` | a person: link a row with a person of the tree (`--same` it is them, `--unlink` remove, [S10.6.7](#S10.6.7)), the follow-up of a hypothesis, find family in researched houses (from research 1.45.0, [S10.6.6](#S10.6.6)) |
+| `strom house reread <house> --item u…` | a person: read the source of a contradiction again in the given years, `--settled yes\|no` settled; the agent: `strom house reread result` (research newer than 1.47.0, [S10.3.11](#S10.3.11)) |
+| `strom house add passed\|unknown <house> …` | the agent: the range read (`--range whole\|targeted\|part`, `--years`, `--pages`) and a contradiction with what was searched (`--against`) (research newer than 1.47.0, [S10.6](#S10.6)) |
 | `strom fixes show\|run\|undo house-people` | people of houses written earlier who are in the tree already (from research 1.45.0, [S10.6.7](#S10.6.7)) |
 | `strom fixes house-numbers` | houses written in two ways |
 

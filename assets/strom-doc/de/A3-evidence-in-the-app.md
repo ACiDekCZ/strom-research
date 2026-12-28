@@ -179,9 +179,16 @@ berechnet die App die Belegstufe der Person ([R3.8.1](R3-verification-and-citati
   erlauben kein Zitieren. Bei einer Person sind die Abschnitte für Quellen und Anhänge zu sehen, wenn **Erweiterte
   Felder** eingeschaltet ist oder schon etwas ausgefüllt ist.
 - **Bedienung:** siehe oben; die Auswahl der Quelle beschreibt [A3.2.1](#A3.2.1).
+- **App neuer als 3.42.0:** **+ Quelle** bei Geburt, Tod, Ereignis und Heirat ist auch ohne **Erweiterte Felder** zu
+  sehen. Bei einer neuen Person wird zuerst die Person gespeichert, dann öffnet sich die Auswahl der Quelle; bei einem
+  neuen Ereignis kommt der Link nach dem Speichern. Im Fenster eines neuen Partners steht er bei Geburt und Tod, für die
+  Heirat erst im Bereich **Beziehungen**. **Erweiterte Felder** steuern weiterhin die Quellen der Person als Ganzes und
+  die Anhänge.
 - **Gilt seit:** App 1.4.0; **Belegt** und **+ Quelle** 3.5.0
 
 <!-- zdroj: app:src/ui/sources.ts:1220 renderSourceChips, :1288-1306 unciteBirthSource…unciteEventSource, :1331 showSourcePickerForPersonId, :1343 showSourcePickerForFact, :1356 renderSourcePickerFact, :1399 showSourcePickerForPartnership · src/ui/person-sources-ui.ts:114 canCiteOnPerson · src/settings.ts:320 · strings.ts sources.sectionTitle/citeAdd/citePartnership/remove/pickerFactLabel/pickerFactPerson, advanced.settingHint -->
+
+<!-- zdroj: app:5ff06ef3 src/ui (+ pramen u události i bez Pokročilých polí, nová osoba se nejdřív uloží) -->
 
 <a id="A3.2.1"></a>
 ### A3.2.1 Auswahl der Quelle

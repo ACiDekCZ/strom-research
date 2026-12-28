@@ -92,11 +92,18 @@ strom może robić automatycznie; szczegółowa tabela poziomów jest w [R8.2](R
   ręce człowieka, zapisuje człowiek.
 - **Obsługa:** terminal: `strom net web --check <adres>` (co strom zrobiłby z adresem), menu archiwów, `strom
   allow archive` (tylko człowiek). Aplikacja: Czeka na załatwienie.
+- **Badanie nowsze niż 1.47.0:** surowszy poziom przejęty tylko z księgi zapisanej pod innym archiwum obowiązuje, tylko
+  dopóki księga jest tak zapisana. Archiwum o nieznanych warunkach, które strom trzyma surowiej, człowiek może przywrócić
+  do zwykłego traktowania: w aplikacji ([R9.2.1](#R9.2.1)), wśród spraw oczekujących w badaniu albo przez `strom allow
+  archive <witryna> --level restricted`. Wybór człowieka ma przy tej jednej witrynie pierwszeństwo przed księgą, ale nie
+  przed zakazem, odmową, robots.txt i znanymi warunkami archiwum.
 - **Obowiązuje od:** badanie 1.14.0. Kolejne archiwa Czech, Niemiec i Polski oraz serwer obrazów od 1.27.0. Portal
   z listy według swoich warunków, nie według księgi innego archiwum, od 1.37.0.
 
 <!-- zdroj: 1.37.0: research:91631d2e, 66a521fa src/core/terms.ts listStates, treeLevel (kniha jen tam, kde seznam podmínky webu neuvádí; vlastní portál archivu s podmínkami na webu archivu drží), src/core/floor.ts FloorHold tree recordset, holdText, floorWhat · cs.json ui.archive.floor.hold.treeSet · CHANGELOG.cs.md 1.37.0 -->
 <!-- zdroj: research:src/core/terms.ts:566-680 archiveLevel (robots "Disallow: /" → browserOnly, restricted; robotsYield: openByTerms + robotsNamesAi false), :789-803 allows (browserOnly + manual → nothing) · assets/archives.json (level, browserOnly, pace, disallow, imagesFrom, quote, quoteFrom, checked; metrikai.lt, lagis, gov, online-ofb restricted + browserOnly; ebadatelna.soapraha.cz manual) · src/core/knownterms.ts imagesFrom · test/unit/known-terms.test.ts (imagesFrom closed whole ⇒ manual) · src/core/browserhelp.ts browserHelps (disallow "/") · CHANGELOG.cs.md 1.26.0, 1.27.0 (c3ee4422) -->
+
+<!-- zdroj: research:d29f959c, e2f16673, 8ccee614 src/core/terms.ts (kniha pod jiným archivem jen dokud platí; volba člověka před knihou pro jeden web) -->
 
 <a id="R9.1.1"></a>
 ### R9.1.1 Strona, której badanie nie zna
@@ -107,6 +114,8 @@ strom może robić automatycznie; szczegółowa tabela poziomów jest w [R8.2](R
 - Strony takiej witryny agent może pobrać, w granicach [R9.3](#R9.3). Skanów nie: skany archiwum, które nie jest
   dozwolone, nigdy nie idą przez pobieranie stron.
 - **Obsługa:** terminal: `strom net web --check <adres>`.
+- **Badanie nowsze niż 1.47.0:** gdy strom trzyma taką witrynę surowiej, człowiek może ją przywrócić do zwykłego
+  traktowania ([R9.1](#R9.1)).
 - **Obowiązuje od:** badanie 1.14.0
 
 <!-- zdroj: research:src/core/terms.ts:566-680 archiveLevel (unknown → restricted) · src/core/webgate.ts webGate (images of a non-allowed archive) -->
@@ -200,9 +209,17 @@ komputerze.
     pobiera przeglądarka agenta, choć archiwum tego nie chce, a odpowiedzialność ponosi sam; **Odwołaj** w szczegółach
     archiwum od razu to znosi.
 - **Obsługa:** aplikacja: **Badanie dla tego drzewa… → Archiwa → Archiwa…**; na telefonie ekran **Badanie → Archiwa**.
+- **Aplikacja nowsza niż 3.42.0 z badaniem nowszym niż 1.47.0:**
+  - przy archiwum trzymanym surowiej szczegóły mówią, kto je tak trzyma (strom, człowiek, agent albo zapis archiwum
+    w badaniu), od kiedy i dlaczego;
+  - gdzie to możliwe ([R9.1](#R9.1)), proponują **Wróć do zwykłego traktowania**; decyzja zapada w oknie badania na
+    komputerze, inne urządzenie tylko o tym mówi. Przy poziomie ustawionym przez człowieka nie jest to proponowane;
+  - archiwum, którego program pobierający nie jest dopisany, ma „Na razie bez pobierania” i nie ma wyboru drogi.
 - **Obowiązuje od:** aplikacja nowsza niż 3.41.0, badanie nowsze niż 1.46.0
 
 <!-- zdroj: app:a57692d4 src/strings.ts live.settings archives.* (optDefault…optManual, common*, deviceMilder, effectNow, effectTasks, down, signedSub, revokeNote), src/research-archives.ts archivesOnDevice, archiveRoutesShown, src/research-archives-write.ts · research:926ad606 src/core/live.ts archives/route, archives/common, archives/revoke (403 archives.raise z device), src/core/signed.ts · dirigent:spec/206 K1–K4 -->
+
+<!-- zdroj: app:ffb16b4e, 38e78260, f061ca53 src/strings.ts archives (nowStrom, holdBook, back, routeUnfinished, unfinished) · research:d29f959c, 8ccee614 -->
 
 <a id="R9.3"></a>
 ## R9.3 Pobieranie stron przez agenta
