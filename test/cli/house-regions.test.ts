@@ -131,15 +131,16 @@ test("the data of the regions hold together: each has a country and a box, its l
 });
 
 /** A research with houses in Moravia (L0001, L0002), Bohemia (L0003) and Lesser Poland (L0004), the last known by its state alone. */
-async function regions(w: World) {
+const FOUR: readonly (readonly [string, ...string[]])[] = [
+  ["Lhota", "district:Vyškov"],
+  ["Dolní Lhota", "district:okres Hodonín"],
+  ["Horní Lhota", "district:Kolín"],
+  ["Mała Lhota", "state:Małopolskie", "state:Polsko"],
+];
+async function regions(w: World, towns = FOUR) {
   await w.withTree("Lhotákovi");
   let n = 0;
-  for (const [name, ...j] of [
-    ["Lhota", "district:Vyškov"],
-    ["Dolní Lhota", "district:okres Hodonín"],
-    ["Horní Lhota", "district:Kolín"],
-    ["Mała Lhota", "state:Małopolskie", "state:Polsko"],
-  ] as const) {
+  for (const [name, ...j] of towns) {
     const id = (await w.ok(["place", "add", name, "--kind", "village", "--json"])).json.place.id as string;
     await w.ok(["place", "identify", id, "--lat", String(40 + n++ / 10), "--lon", "-3.7", ...j.flatMap((x) => ["--jurisdiction", x.normalize("NFD")]), "--why", "podle matriky"], AGENT);
   }
@@ -151,7 +152,7 @@ async function regions(w: World) {
   await w.ok(["family", "add", "--partner", p3, "--child", p2]);
   await w.ok(["config", "set", "main.person", p1, "--for-tree"]);
   const fact = (who: string, date: string, at: string, house: string) => w.ok(["event", "add", who, "RESI", "--date", date, "--place", at, "--house", house]);
-  for (const [at, house] of [["Lhota", "9"], ["Dolní Lhota", "3"], ["Horní Lhota", "5"], ["Mała Lhota", "7"]] as const) {
+  for (const [at, house] of towns.map((t, i) => [t[0], ["9", "3", "5", "7"][i]!] as const)) {
     await fact(p2, "1870", at, house);
     await fact(p3, "1840", at, house);
   }
@@ -480,6 +481,34 @@ test("an archive: no task of a region, its list only read, nothing said of an ag
     assert.match((await w.ok(["house", "sources", "--region", "cz-moravia"], USER)).out, /Snímky z roku 1938/u);
     const no = await w.run(["house", "sources", "add", "--region", "cz-moravia", "--kind", "aerial", "--what", "Jiné", "--by", "hand"], USER);
     assert.equal(no.code, 2, no.out);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("Austria and Bavaria the same way (K2.1); a municipality on the border: a task of each of the two, it waits for both; one whose region is not known: none, and it waits for nothing (K1.4)", opts, async () => {
+  const w = new World();
+  try {
+    await regions(w, [["Lhota", "state:Niederösterreich", "state:Österreich"], ["Dolní Lhota", "state:Bayern"], ["Horní Lhota", "district:Svitavy"]]);
+    await w.ok(["place", "add", "Lhotka", "--kind", "village"]);
+    for (const [who, date] of [["P0002", "1875"], ["P0003", "1845"]] as const) await w.ok(["event", "add", who, "RESI", "--date", date, "--place", "Lhotka", "--house", "2"]);
+    await w.ok(["config", "set", "houses", "on", "--for-tree"], USER);
+    // each municipality's skeleton is made as the ones before are done (at most a few at once)
+    for (let i = 0; i < 4; i++) {
+      raise(w);
+      for (const t of tasksOf(w, "house:").filter((x) => LIVE.includes(x.state) && !x.origin.startsWith("house:town:L0003") && !x.origin.startsWith("house:town:L0004"))) update<Task>(open(w), t.id, "task", (x) => ({ ...x, state: "done" }), { op: "task.done", summary: "x" });
+    }
+    raise(w);
+    const keys = regionTasks(w);
+    assert.equal(new Set(keys).size, keys.length);
+    assert.deepEqual([...keys].sort(), ["at", "by", "cz-bohemia", "cz-moravia"], tasksOf(w, "house").map((t) => `${t.origin} ${t.state}`).join("; "));
+    for (const k of keys) assert.ok(shippedSources(k).length, k);
+    const q = queue(w);
+    const [border, nowhere] = [townTask(w, "L0003").id, townTask(w, "L0004").id];
+    for (const k of ["cz-bohemia", "cz-moravia"]) assert.ok(q.indexOf(tasksOf(w).find((t) => t.origin.endsWith(k))!.id) < q.indexOf(border), `${k}: ${q.join()}`);
+    await w.ok(["session", "start", tasksOf(w).find((t) => t.origin.endsWith("cz-moravia"))!.id], AGENT);
+    const during = queue(w);
+    assert.ok(!during.includes(border) && during.includes(nowhere), during.join());
   } finally {
     w.cleanup();
   }
