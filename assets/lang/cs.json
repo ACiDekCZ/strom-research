@@ -101,6 +101,7 @@
   "house.region.where": "veřejný web pro území {region}: registry, knihovny, archivy, mapy",
   "house.region.why": "Historie každého domu stojí na tom, kde má jeho území prameny: registr adres, topografie, katastr, pozemkové knihy, pomístní jména, letecké snímky, obrázky, pravidla číslování domů. Seznam se zjistí jednou a platí pro všechny obce a domy v území.",
   "house.region.done": "seznam území říká ke každému druhu, co existuje a kde, nebo že nic není (strom house sources --region {region}): každý pramen otevřený, s tím, co obsahuje, s adresou a roky; co už nefunguje, je označené",
+  "house.region.joined": "Totéž území jako {region}: platí pro ně jeden seznam.",
   "house.region.refresh.what": "Prameny pro historii domů, doplnění: {region}",
   "house.region.refresh.why": "Zjišťuje se jen tahle část; zbytek seznamu zůstává a mezitím platí.",
   "house.region.refresh.shipped": "strom dodává pro toto území jiné prameny, než když se seznam zjišťoval: {what}.",

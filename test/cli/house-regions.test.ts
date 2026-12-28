@@ -96,7 +96,7 @@ test("a region of any country without a change of code (K1.6): by the names of i
   assert.equal(countryOf("Česká republika".normalize("NFD")), "CZ");
   assert.equal(regionSlug("Kraj Vysočina"), "vysocina");
   // no country, no region named in code
-  const code = ["sourceregion", "regionsources", "housesources"].map((f) => fs.readFileSync(path.join(import.meta.dirname, "..", "..", "src", "core", `${f}.ts`), "utf8").replace(/^\s*(?:\/\/|\*|\/\*).*$/gmu, "")).join("\n");
+  const code = ["sourceregion", "placelands", "regionsources", "housesources"].map((f) => fs.readFileSync(path.join(import.meta.dirname, "..", "..", "src", "core", `${f}.ts`), "utf8").replace(/^\s*(?:\/\/|\*|\/\*).*$/gmu, "")).join("\n");
   for (const word of ["Czech", "Bohemia", "Morav", "Poland", "Austria", "Bavaria", '"CZ"', '"cz', '"AT"', '"DE"', '"PL"']) assert.ok(!code.includes(word), word);
 });
 

@@ -101,6 +101,7 @@
   "house.region.where": "publiczna sieć dla obszaru {region}: rejestry, biblioteki, archiwa, mapy",
   "house.region.why": "Historia każdego domu opiera się na tym, gdzie jego obszar przechowuje źródła: rejestr adresów, topografie, kataster, księgi gruntowe, nazwy terenowe, zdjęcia lotnicze, ilustracje, zasady numeracji domów. Lista ustalona raz dla obszaru służy wszystkim jego miejscowościom i domom.",
   "house.region.done": "lista obszaru mówi o każdym rodzaju, co istnieje i gdzie, albo że nic nie ma (strom house sources --region {region}): każde źródło otwarte, z zawartością, adresem i latami; co już nie działa, jest oznaczone",
+  "house.region.joined": "Ten sam obszar co {region}: dla obu obowiązuje jedna lista.",
   "house.region.refresh.what": "Źródła do historii domów, uzupełnienie: {region}",
   "house.region.refresh.why": "Szukana jest tylko ta część; reszta listy zostaje i tymczasem obowiązuje.",
   "house.region.refresh.shipped": "strom dostarcza dla tej krainy inne źródła niż wtedy, gdy lista powstawała: {what}.",

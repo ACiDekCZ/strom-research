@@ -300,6 +300,7 @@ export const PHRASES = {
   "house.region.where": "the public web for {region}: registers, libraries, archives, maps",
   "house.region.why": "The history of each house stands on where its region keeps its records: the register of addresses, topographies, the cadastre, land registers, field names, aerial photographs, pictures, how houses were numbered. Found once for the region, the list holds for all its municipalities and houses.",
   "house.region.done": "the region's list says of each kind what there is and where, or that nothing is (strom house sources --region {region}): each source opened, with what it holds, its address and years; what no longer works marked",
+  "house.region.joined": "The same region as {region}: one list holds for both.",
   "house.region.refresh.what": "Sources for the history of houses, a part renewed: {region}",
   "house.region.refresh.why": "Only that part is looked for; the rest of the list stays and holds meanwhile.",
   "house.region.refresh.shipped": "strom ships other sources of this region than when its list was made: {what}.",

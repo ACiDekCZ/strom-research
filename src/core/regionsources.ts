@@ -10,7 +10,9 @@ import { UsageError } from "./errors.ts";
 import { EMPTY, regionOfTask, regionsTried, townRecord, townRecordOf } from "./houses.ts";
 import { SOURCE_PARTS, type HouseSourceItem, type SourcePart } from "./housesources.ts";
 import { REGION_SOURCE_KINDS, type House, type HouseOrigin, type HouseRegion, type HouseRegionGap, type HouseRegionSource, type Place, type RegionSourceKind, type Task } from "./model.ts";
+import { LIVE } from "./houseauto.ts";
 import { idOrder } from "./idorder.ts";
+import { phrase } from "./phrases.ts";
 import { update } from "./records.ts";
 import { countryName, labelOf, placeRegions, regionSlug, sourceUnits, type KnownRegion, type PlaceRegions, type RegionOf } from "./sourceregion.ts";
 import { foldText } from "./text.ts";
@@ -79,11 +81,32 @@ function sameSource(a: Partial<HouseRegionSource>, b: Partial<HouseRegionSource>
 /** The list of a region by its key, one joined with it, or none yet. */
 export const listOf = (tree: Lister, key: string): RegionList | undefined => regionLists(tree).find((l) => l.key === key || l.was?.includes(key));
 
-const known = (lists: RegionList[]): KnownRegion[] => lists.map((l) => ({ key: l.key, name: l.name, ...(l.country ? { country: l.country } : {}), ...(l.names?.length ? { names: l.names } : {}) }));
+const taskKeys = new WeakMap<object, { version: number; keys: string[] }>();
+/** The keys the tasks of regions have: read once for a state of the research. */
+function keysOfTasks(tree: Lister): string[] {
+  const version = (tree as Partial<Tree>).version;
+  const had = taskKeys.get(tree);
+  if (had && version !== undefined && had.version === version) return had.keys;
+  const keys = [...new Set(tree.list<Task>("task").flatMap((t) => (t.retracted ? [] : (regionOfTask(t) ?? []))))];
+  if (version !== undefined) taskKeys.set(tree, { version, keys });
+  return keys;
+}
+
+/** The regions the research has under their keys: those with a list, and those with a task alone (its key is all there is of its name). */
+function known(tree: Lister, lists: RegionList[]): KnownRegion[] {
+  const listed = new Set(lists.flatMap((l) => [l.key, ...(l.was ?? [])]));
+  return [
+    ...lists.map((l) => ({ key: l.key, name: l.name, ...(l.country ? { country: l.country } : {}), ...(l.names?.length ? { names: l.names } : {}) })),
+    ...keysOfTasks(tree).filter((k) => !listed.has(k)).map((key) => {
+      const [, cc, rest] = /^(?:([a-z]{2})(?:-|$))?(.*)$/u.exec(key) ?? [];
+      return { key, name: (rest || key).replaceAll("-", " "), ...(cc ? { country: cc.toUpperCase() } : {}), bare: true as const };
+    }),
+  ];
+}
 
 /** The regions of a municipality, with those the research has a list of. */
 export function regionsOfPlace(tree: Lister, place: Place | undefined, lists: RegionList[] = regionLists(tree)): PlaceRegions {
-  return placeRegions(tree, place, known(lists));
+  return placeRegions(tree, place, known(tree, lists));
 }
 
 /** A region's name as it is told a person in the research's language. */
@@ -213,7 +236,7 @@ export interface RegionInUse extends RegionOf {
 export function regionsAmong(tree: Lister, places: Iterable<string>, lists: RegionList[] = regionLists(tree)): { regions: Map<string, RegionInUse>; unsure: { place: string; regions: RegionOf[] }[] } {
   const regions = new Map<string, RegionInUse>();
   const unsure: { place: string; regions: RegionOf[] }[] = [];
-  const of = known(lists);
+  const of = known(tree, lists);
   for (const id of new Set(places)) {
     const place = tree.get<Place>(id);
     if (!place || place.retracted) continue;
@@ -569,6 +592,13 @@ export function joinRegions(tree: Tree, from: RegionOf, to: RegionOf, origin: Ho
     });
     if (old)
       update<House>(tree, old.house, "house", (x) => ({ ...x, regions: (x.regions ?? []).filter((y) => y.key !== old.key) }), { op: "house.region", summary: `${old.house} ${old.key} joined to ${to.key}` });
+    // a task that waits for the joined one has nothing to look for: the list is made, or its own task makes it. With
+    // neither, that task is the one of both; one at work is closed by its session.
+    const mine = tree.list<Task>("task").filter((t) => !t.retracted && LIVE.has(t.state) && isOfRegion(t, list.key, list));
+    const left = mine.filter((t) => regionOfTask(t) !== list.key && t.state !== "doing");
+    const keep = list.done || mine.length > left.length ? undefined : left.sort((a, b) => idOrder(a.id, b.id))[0]?.id;
+    for (const t of left.filter((x) => x.id !== keep))
+      update<Task>(tree, t.id, "task", (x) => ({ ...x, state: "dropped" as const, result: phrase(tree.lang, "house.region.joined", { region: list.name }) }), { op: "task.drop", summary: `${t.id} dropped: ${from.key} joined to ${list.key}` });
     return list;
   });
 }

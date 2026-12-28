@@ -38,7 +38,7 @@
     "SK": ["Slovenská republika", "SR", "Slovak Republic", "Slowakische Republik"],
     "US": ["USA", "United States of America", "Spojené státy americké"]
   },
-  "regionWords": ["kraj", "země", "region", "province", "provincie", "state", "land", "freistaat", "bundesland", "provinz", "województwo", "woj", "voivodeship", "vojvodství", "oblast", "область", "губерния", "обл", "megye", "vármegye", "župa", "county", "department", "département", "provincia", "regione", "región"],
+  "regionWords": ["kraj", "země", "region", "province", "provincie", "state", "land", "freistaat", "bundesland", "provinz", "województwo", "województwa", "woj", "voivodeship", "vojvodství", "vojvodstvo", "woiwodschaft", "wojewodschaft", "voïvodie", "voivodato", "vajdaság", "воеводство", "воєводство", "oblast", "область", "губерния", "губернія", "gubernia", "gubernie", "обл", "край", "kanton", "canton", "cantone", "județ", "län", "fylke", "županija", "megye", "vármegye", "župa", "county", "department", "département", "provincia", "regione", "región"],
   "regions": [
     {
       "id": "cz",

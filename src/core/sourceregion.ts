@@ -1,12 +1,14 @@
 // Which region (a historical land, a country) a municipality lies in, for the sources of its houses (spec 209 K1.4): from
 // what its record says — its district, region and state, what it is part of, its names, the archive of its registers —
 // against the regions strom ships (assets/housesources.json) and those the research has a list of; its country first of
-// all rules out the regions of another one. Its point decides only where the record says nothing, and never between two
-// it lies in both boxes of: each is offered then, and the brief says so. No country and no region is named here: those
+// all rules out the regions of another one. What the record leaves open the research's own map of its places tells
+// (history/places.json, core/placelands.ts), then its point: never between two it lies in both boxes of, nor against
+// the record or the map — each is offered then, and the brief says so. No country and no region is named here: those
 // strom ships are data, the names of countries come from the system (Intl.DisplayNames), the rest from the research.
 
 import { isCity, houseSourceData, words, type HouseSourceData, type SourceLand, type SourceRegion } from "./housesources.ts";
 import type { Place, RecordSet, Repository } from "./model.ts";
+import { evidenceOf, type PlaceEvidence } from "./placelands.ts";
 import { foldText } from "./text.ts";
 import type { Tree } from "./tree.ts";
 
@@ -26,16 +28,17 @@ export interface PlaceRegions {
   regions: RegionOf[];
   /** Known for sure: the one, or on the border each of two its record says. Not sure: each it may be in, the place is settled first. */
   sure: boolean;
-  /** What says it: its record, its point alone, or nothing. */
-  by: "data" | "position" | "none";
+  /** What says it: its record, the research's map of its places, its point alone, or nothing. */
+  by: "data" | "map" | "position" | "none";
 }
 
-/** A region the research has a list of, as the determination needs it. */
+/** A region the research has a list of, or only a task (`bare`: its name is its key's), as the determination needs it. */
 export interface KnownRegion {
   key: string;
   name: string;
   country?: string;
   names?: string[];
+  bare?: true;
 }
 
 type Reader = Pick<Tree, "get">;
@@ -93,14 +96,18 @@ function wordsOf(src: HouseSourceData, known: KnownRegion[]): { words: Word[]; d
     // a longer name that holds its own and lies elsewhere: read, and says nothing
     for (const n of u.of.notNames ?? []) add(n, "land");
   }
-  for (const k of known) if (!isCountryWide(k)) for (const n of [k.name, ...(k.names ?? [])]) add(n, "land", k.key);
+  // a name a shipped region of the country bears is that one's: the two are one (oneOf)
+  const shipped = (k: KnownRegion, n: string) => sourceUnits(src).some((u) => u.key !== k.key && sameCountry(u, k) && u.of.names?.some((x) => words(x) === words(n)));
+  for (const k of known) if (!isCountryWide(k) && !k.bare) for (const n of [k.name, ...(k.names ?? [])]) if (!shipped(k, n)) add(n, "land", k.key);
   const out = { words: [...by.values()].sort((a, b) => b.text.length - a.text.length), district: [...new Set(src.regions.flatMap((r) => r.districtWords ?? []).map(words))] };
   if (had.size > 20) had.clear();
   had.set(sign, out);
   return out;
 }
 
-const isCountryWide = (k: { key: string; country?: string }): boolean => !!k.country && k.key === k.country.toLowerCase();
+/** Is it the list of a whole country ("pl"), where nothing says the region? */
+export const isCountryWide = (k: { key: string; country?: string }): boolean => !!k.country && k.key === k.country.toLowerCase();
+const sameCountry = (a: { country?: string }, b: { country?: string }): boolean => !a.country || !b.country || a.country === b.country;
 
 let countries: Map<string, string> | undefined;
 /** The names of countries as the system knows them, folded, in the languages records are written in and in each country's own → its code. */
@@ -171,6 +178,69 @@ export function regionSlug(name: string, src: HouseSourceData = houseSourceData(
   return (left.length ? left : all).join("-").slice(0, 60);
 }
 
+/** Every name a region is known by, compared: a shipped one's, those of a list, the one its key was made of. */
+const slugsOf = (r: RegionOf | KnownRegion, src: HouseSourceData): Set<string> => {
+  const of = "region" in r && r.region ? (r.land ?? r.region) : undefined;
+  return new Set([r.name, ...("names" in r ? (r.names ?? []) : []), ...(of?.names ?? []), ...Object.values(of?.label ?? {})].map((n) => regionSlug(n, src)));
+};
+
+/**
+ * The regions under the keys the research has: a shipped one it has a list or a task of under another key (made before
+ * strom shipped it) stays that one — never a second list, nor a second task.
+ */
+function asKept(r: RegionOf, known: KnownRegion[], src: HouseSourceData): RegionOf {
+  if (!r.region || known.some((k) => k.key === r.key)) return r;
+  const units = sourceUnits(src);
+  const own = slugsOf(r, src);
+  const k = known.find((x) => !isCountryWide(x) && sameCountry(x, r) && !units.some((u) => u.key === x.key) && [...slugsOf(x, src)].some((n) => own.has(n)));
+  return k ? { ...r, key: k.key, ...(k.bare ? {} : { name: k.name }) } : r;
+}
+
+/**
+ * The state or region a name says ("Lhota, powiat nowotarski, Małopolskie, Polska"; what it is part of: "województwo
+ * małopolskie"), and the countries at its end: by the word for a region, or as the last before the country after a
+ * district said as one. A name between the municipality and the country alone may be a district as well: `maybe`.
+ */
+function stateIn(name: string, of: "own" | "parent" | "state", src: HouseSourceData): { state?: string; maybe?: string; countries: string[] } {
+  const parts = name.normalize("NFC").split(/[,;()/·]+/u).map((x) => x.trim()).filter(Boolean);
+  const countries: string[] = [];
+  const first = of === "own" ? 1 : 0;
+  for (let c; parts.length > first && (c = countryOf(parts.at(-1), src)); parts.pop()) countries.push(c);
+  if (of === "state") return { ...(parts[0] ? { state: parts[0] } : {}), countries };
+  const last = parts.length > first ? parts.at(-1)! : undefined;
+  if (!last || (of === "own" && !countries.length)) return { countries };
+  const plain = words(last).trim().split(" ").join("-").slice(0, 60);
+  const district = [...new Set(src.regions.flatMap((r) => r.districtWords ?? []).map(words))];
+  if (regionSlug(last, src) !== plain) return { state: last, countries };
+  const isDistrict = (x: string) => district.some((d) => words(x).includes(d));
+  if (!countries.length || parts.length < 2 || isDistrict(last)) return { countries };
+  return { ...(parts.slice(first, -1).some(isDistrict) ? { state: last } : { maybe: last }), countries };
+}
+
+/**
+ * The state or region a municipality's record names, as written today (`maybe`: a name that may be one, or a district),
+ * and the countries it says: no more of it read.
+ */
+export function stateSaid(tree: Reader | undefined, place: Place, src: HouseSourceData = houseSourceData()): { state?: string; maybe?: string; countries: Set<string> } {
+  let state: string | undefined;
+  let maybe: string | undefined;
+  const countries = new Set<string>();
+  const seen = new Set<string>();
+  for (let p: Place | undefined = place; p && !seen.has(p.id); p = p.parent ? tree?.get<Place>(p.parent) : undefined) {
+    seen.add(p.id);
+    const take = (x: ReturnType<typeof stateIn>) => {
+      state ??= x.state;
+      maybe ??= x.maybe;
+      for (const c of x.countries) countries.add(c);
+    };
+    // the state of today: the one with no end, the last written
+    for (const j of (p.jurisdictions ?? []).filter((x) => x.kind === "state" && !x.to)) take(stateIn(j.name, "state", src));
+    // what it is part of: a region by its kind, or named as one ("województwo …")
+    for (const n of p.names) take(stateIn(n.name, p === place ? "own" : foldText(p.kind ?? "") === "state" ? "state" : "parent", src));
+  }
+  return { ...(state ? { state } : maybe ? { maybe } : {}), countries };
+}
+
 const inside = (b: [number, number, number, number] | undefined, c: { lat: number; lon: number }): boolean => !b || (c.lon >= b[0] && c.lat >= b[1] && c.lon <= b[2] && c.lat <= b[3]);
 
 /** What a municipality's record says: the regions its words name, its countries, its state as written today. */
@@ -183,7 +253,6 @@ function read(tree: Reader | undefined, place: Place, src: HouseSourceData, know
   const cities = new Set<string>();
   const said = new Set<string>();
   const kept = new Set<string>();
-  let state: string | undefined;
   // a field of a district, a region or a state: each word of it. Another text: a region not at its start (a village may
   // bear its name), a district next to the word "district" — as landsOf reads them (spec 208)
   const text = (value: string, field: boolean, whole = false) => {
@@ -208,13 +277,6 @@ function read(tree: Reader | undefined, place: Place, src: HouseSourceData, know
   const seen = new Set<string>();
   for (let p: Place | undefined = place; p && !seen.has(p.id); p = p.parent ? tree?.get<Place>(p.parent) : undefined) {
     seen.add(p.id);
-    // the state of today: the one with no end, the last written
-    for (const j of (p.jurisdictions ?? []).filter((x) => x.kind === "state" && !x.to && !countryOf(x.name, src))) if (!state) state = j.name.normalize("NFC").trim();
-    // what it is part of, named as a region ("województwo …")
-    if (p !== place && !state) {
-      const n = p.names[0]?.name.normalize("NFC").trim();
-      if (n && !countryOf(n, src) && regionSlug(n, src) !== words(n).trim().split(" ").join("-")) state = n;
-    }
     for (const j of p.jurisdictions ?? []) {
       const field = j.kind === "district" || j.kind === "county" || j.kind === "state";
       // a state gone (it has an end) says no country of today
@@ -232,8 +294,9 @@ function read(tree: Reader | undefined, place: Place, src: HouseSourceData, know
     }
     for (const n of p.names) text(n.name, p !== place && !!countryOf(n.name, src));
   }
+  const { state, maybe } = stateSaid(tree, place, src);
   // the country of the archive of its registers: only where nothing else names one
-  return { hits, cities, countries: said.size ? said : kept, state };
+  return { hits, cities, state, maybe, countries: said.size ? said : kept };
 }
 
 /** The command that settles where a municipality lies: a check of its point, or its point first where it has none. */
@@ -246,7 +309,7 @@ function toldBy(tree: Reader | undefined, place: Place): string {
   const seen = new Set<string>();
   for (let p: Place | undefined = place; p && !seen.has(p.id); p = p.parent ? tree?.get<Place>(p.parent) : undefined) {
     seen.add(p.id);
-    out.push(p.names, p.jurisdictions);
+    out.push(p.kind, p.names, p.jurisdictions);
     for (const j of p.jurisdictions ?? [])
       if (j.kind === "parish")
         for (const id of [j.repository, ...(j.recordsets ?? []).map((r) => tree?.get<RecordSet>(r)?.repository)]) {
@@ -268,30 +331,68 @@ export function placeRegions(tree: Reader | undefined, place: Place | undefined,
   if (!place) return { regions: [], sure: false, by: "none" };
   let had = settledCache.get(src);
   if (!had) settledCache.set(src, (had = new Map()));
-  const told = `${JSON.stringify(known.map((k) => [k.key, k.name, k.country, k.names]))}\n${toldBy(tree, place)}`;
+  const more = evidenceOf(tree, place, src);
+  const told = `${JSON.stringify([known.map((k) => [k.key, k.name, k.country, k.names, k.bare]), more])}\n${toldBy(tree, place)}`;
   let out = had.get(told);
   if (!out) {
     if (had.size >= SETTLED_MAX) had.clear();
-    had.set(told, (out = settle(tree, place, known, src)));
+    const at = settle(tree, place, known, src, more);
+    had.set(told, (out = { ...at, regions: at.regions.map((r) => asKept(r, known, src)) }));
   }
   return { ...out, regions: [...out.regions] };
 }
 
-function settle(tree: Reader | undefined, place: Place, known: KnownRegion[], src: HouseSourceData): PlaceRegions {
+/**
+ * The one region the research's map of its places puts a municipality in today, of those a list may be made for; none
+ * where the map says nothing of it, two of them, or a region of another country than the one it lies in today.
+ */
+function mapped(more: PlaceEvidence, all: (RegionOf | KnownRegion)[], src: HouseSourceData): { country?: string; region?: RegionOf } {
+  const countries = new Set(more.map.flat().map((id) => id.slice(0, 2).toUpperCase()));
+  if (countries.size !== 1) return {};
+  const country = [...countries][0]!;
+  const found = new Map<string, RegionOf>();
+  for (const id of new Set(more.map.flat())) {
+    const mine = all.filter((r) => r.country === country && !isCountryWide(r));
+    const exact = mine.filter((r) => r.key === id);
+    for (const r of exact.length ? exact : mine.filter((r) => slugsOf(r, src).has(id.slice(3)))) found.set(r.key, r);
+    // a country with no lands to tell apart is its region
+    for (const r of all) if (isCountryWide(r) && "region" in r && r.region?.whole && r.country === country) found.set(r.key, r);
+  }
+  return { country, ...(found.size === 1 ? { region: [...found.values()][0]! } : {}) };
+}
+
+function settle(tree: Reader | undefined, place: Place, known: KnownRegion[], src: HouseSourceData, more: PlaceEvidence): PlaceRegions {
   const units = sourceUnits(src);
-  const { hits, cities, countries: said, state } = read(tree, place, src, known);
+  const { hits, cities, countries, state, maybe } = read(tree, place, src, known);
   const lists = known.filter((k) => !units.some((u) => u.key === k.key));
-  const all: RegionOf[] = [...units, ...lists];
+  const all: RegionOf[] = [...units, ...lists.filter((k) => !k.bare)];
   const get = (keys: Iterable<string>): RegionOf[] => {
     const set = new Set(keys);
     return all.filter((u) => set.has(u.key));
   };
+  const map = mapped(more, all, src);
+  // the country its record leaves out: the one other records say with the same region, else the one of the map
+  const said = countries.size ? countries : new Set([more.country ?? map.country].flatMap((x) => x ?? []));
   const abroad = (key: string): boolean => {
     const c = all.find((u) => u.key === key)?.country;
     return said.size > 0 && !!c && !said.has(c);
   };
   const c = place.coords && Number.isFinite(place.coords.lat) && Number.isFinite(place.coords.lon) ? place.coords : undefined;
   const at = c ? units.filter((u) => inside(u.region.bbox, c) && inside(u.of.bbox, c)) : [];
+  /**
+   * Of the regions it may be in, the one it is in: the map's, where neither the record nor its point says otherwise;
+   * else the one alone its point lies in the box of — a box says it for sure only where all the country around is known.
+   */
+  const pick = (may: RegionOf[], by: "data" | "position"): PlaceRegions => {
+    const near = may.filter((r) => at.some((u) => u.key === r.key));
+    const m = map.region;
+    if (m) {
+      const agree = may.some((r) => r.key === m.key) && (!c || !m.region || at.some((u) => u.key === m.key));
+      return agree ? { regions: [m], sure: true, by: "map" } : { regions: near.length ? near : may, sure: false, by };
+    }
+    if (near.length === 1 && near[0]!.region?.whole) return { regions: near, sure: true, by: "position" };
+    return { regions: near.length ? near : may, sure: false, by };
+  };
 
   // 1. what its record names: a district says more than a name of a land, which its country may rule out
   const sets: { kind: Kind; keys: string[] }[] = [];
@@ -308,11 +409,10 @@ function settle(tree: Reader | undefined, place: Place, known: KnownRegion[], sr
     if (one.length === 1) return { regions: get(one), sure: true, by: "data" };
     if (one.length) {
       // a district on the border of two: its record says both; a name of more regions, an archive that keeps the registers
-      // of more, a town's name two countries share say only which it may be — its point tells those apart where it can
+      // of more, a town's name two countries share say only which it may be
       const regions = get(one);
       if (one.length === 2 && districts.length && new Set(regions.map((r) => r.country)).size === 1) return { regions, sure: true, by: "data" };
-      const near = regions.filter((r) => at.some((u) => u.key === r.key));
-      return near.length === 1 ? { regions: near, sure: true, by: "position" } : { regions: near.length ? near : regions, sure: false, by: "data" };
+      return pick(regions, "data");
     }
     return { regions: get((districts.length ? districts : sets).flatMap((s) => s.keys)), sure: false, by: "data" };
   }
@@ -322,29 +422,40 @@ function settle(tree: Reader | undefined, place: Place, known: KnownRegion[], sr
   }
 
   // 2. its country alone, or a region of it strom ships nothing of
-  const own = (key: string, name: string, country?: string): PlaceRegions => {
+  const own = (name: string, country?: string, whole = false): PlaceRegions => {
     const slug = regionSlug(name, src);
-    const had = lists.find((k) => k.key === key) ?? (country && key === country.toLowerCase() ? undefined : lists.find((k) => !isCountryWide(k) && (!k.country || !country || k.country === country) && [k.name, ...(k.names ?? [])].some((n) => regionSlug(n, src) === slug)));
-    return { regions: [had ?? { key, name, ...(country ? { country } : {}) }], sure: true, by: "data" };
+    const key = whole ? country!.toLowerCase() : country ? `${country.toLowerCase()}-${slug}` : slug;
+    const had = whole ? undefined : (lists.find((k) => k.key === key) ?? lists.find((k) => !isCountryWide(k) && sameCountry(k, { country }) && slugsOf(k, src).has(slug)));
+    const { bare, ...kept } = had ?? { key, name, ...(country ? { country } : {}) };
+    return { regions: [{ ...kept, ...(bare ? { name } : {}) }], sure: true, by: "data" };
   };
   const slug = state ? regionSlug(state, src) : "";
-  if (said.size === 1) {
+  if (said.size === 1 && (countries.size || state)) {
     const country = [...said][0]!;
     const home = units.filter((u) => u.country === country);
     const whole = home.filter((u) => u.region.whole);
-    if (whole.length) {
-      const near = whole.filter((u) => at.includes(u));
-      if (whole.length === 1) return { regions: get([whole[0]!.key]), sure: true, by: "data" };
-      return near.length === 1 ? { regions: get([near[0]!.key]), sure: true, by: "position" } : { regions: get((near.length ? near : whole).map((u) => u.key)), sure: false, by: "data" };
-    }
-    if (state && slug) return own(`${country.toLowerCase()}-${slug}`, state, country);
+    if (whole.length === 1) return { regions: get([whole[0]!.key]), sure: true, by: "data" };
+    if (whole.length) return pick(whole, "data");
+    if (state && slug) return own(state, country);
+    if (map.region?.country === country) return pick([map.region, ...home.filter((u) => at.includes(u) && u.key !== map.region!.key)], "position");
     const near = home.filter((u) => at.includes(u));
-    if (near.length) return { regions: get(near.map((u) => u.key)), sure: false, by: "position" };
-    return own(country.toLowerCase(), countryName(country), country);
+    // a name that may be a district: a region where another record, or a list, knows it as one; else not sure
+    if (maybe && regionSlug(maybe, src) && !lists.some((k) => isCountryWide(k) && k.country === country)) {
+      const named = own(maybe, country);
+      if (more.known?.includes(country) || lists.some((k) => k.key === named.regions[0]!.key)) return named;
+      return { regions: [...named.regions, ...near], sure: false, by: "data" };
+    }
+    if (near.length) return pick(near, "position");
+    return own(countryName(country), country, true);
   }
 
-  // 3. nothing of it known: its point
-  if (at.length) return { regions: get(at.map((u) => u.key)), sure: at.length === 1, by: "position" };
-  if (state && slug && !said.size) return own(slug, state);
+  // 3. nothing of it known: its point; a region it names that none of those is rules out all of a country known in part
+  if (map.region) return pick([map.region, ...at.filter((u) => u.key !== map.region!.key)], "position");
+  if (at.length) {
+    if (state && slug && at.every((u) => !u.region.whole)) return { ...own(state), sure: false };
+    const home = at.filter((u) => !abroad(u.key));
+    return home.length ? pick(home, "position") : { regions: at, sure: false, by: "position" };
+  }
+  if (state && slug && !said.size) return own(state);
   return { regions: [], sure: false, by: "none" };
 }
