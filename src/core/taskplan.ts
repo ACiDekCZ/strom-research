@@ -494,6 +494,10 @@ export const workKey = (task: string, field: "result" | "answers", value: unknow
 /** A new person who may be another one: both by the numbers of the reading that found it. */
 const PAIR = /^(P\d{4,9})~(P\d{4,9})$/u;
 
+/** The scans the sources among these are of: each is said with its source, never as one thing more. */
+export const scansOf = (records: readonly AnyRecord[]): ReadonlySet<string> =>
+  new Set(records.flatMap((x) => (x.type === "source" ? [...(x.media ?? []), ...(x.clips ?? []).map((c) => c.media)] : [])));
+
 /**
  * The new details one of which may be left out by itself (spec 201 U18), by their keys: a fact, a value of a person or a
  * family. Not a record, and not what something else of the result stands on: the tie to a person who only comes with it,

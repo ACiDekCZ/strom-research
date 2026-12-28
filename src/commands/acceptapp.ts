@@ -14,7 +14,7 @@ import type { AnyRecord, Citation, Event, Person, Source, Task } from "../core/m
 import { birthEvent, deathEvent, displayName } from "../core/people.ts";
 import { wentOut, type WentOut } from "../core/taskbase.ts";
 import { sha256 } from "../core/taskpack.ts";
-import { planResult, skippable, tasksOf, type PlanEntry, type PlanItem, type PlanTask, type TaskPlan } from "../core/taskplan.ts";
+import { planResult, scansOf, skippable, tasksOf, type PlanEntry, type PlanItem, type PlanTask, type TaskPlan } from "../core/taskplan.ts";
 import { handedOver, isTheirs, openResult, type HandedOver, type ResultFile, type TakenResult } from "../core/taskresultin.ts";
 import { clipText } from "../core/text.ts";
 import type { KnownTree, Tree } from "../core/tree.ts";
@@ -202,7 +202,7 @@ function saidWith(tree: Tree, plan: TaskPlan, h: Handover, r: Pick<TakenResult, 
     return { key: key(`lead:${x.id}/${x.fact ?? ""}`), title: clipText([at, what].filter(Boolean).join(", "), TITLE_MAX).text, why: "noScan", ...of(x) };
   });
   const freshOnes = plan.fresh.filter((x) => !lowered.has(`${x.id}/`));
-  const shown = new Set(freshOnes.flatMap((x) => (x.type === "source" ? [...(x.media ?? []), ...(x.clips ?? []).map((c) => c.media)] : [])));
+  const shown = scansOf(freshOnes);
   /** Whether it may be left out by itself: what `skip` of the acceptance takes. */
   const single = new Set([...skippable(plan).keys()].map(keySaid));
   const skips = (k: string): { key: string; skippable: boolean } => ({ key: k, skippable: single.has(k) });

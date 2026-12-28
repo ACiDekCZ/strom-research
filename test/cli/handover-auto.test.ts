@@ -73,6 +73,26 @@ test("somebody else's result: decided by the agent, what waits and why, who deci
   assert.equal(x.started().length, 0);
 });
 
+test("how much waits: as many as the window with the result shows, the scan of a source said with it", opts, async (t) => {
+  const s = await seen(t);
+  const { x, a, sha, plan, ended } = s;
+  await choose(x.w, "other");
+  x.judge("reads", [...SURE.filter((r) => !r.has.includes('"new"')), { has: '"kind":"new"', says: "choice: take\nsource: 1\nscan: 11. 3. 1911\nmatch: no\nreason: Jiný den." }]);
+  await ok(auto(s), 202);
+  const r = await ended();
+  assert.equal(r.state, "written", JSON.stringify(r));
+  const again = await ok(a.get(`handover/files/${sha}/plan`));
+  const source = again.new.find((i: Said) => i.kind === "source");
+  assert.ok(source?.scan, JSON.stringify(again.new));
+  assert.ok(!again.new.some((i: Said) => i.kind === "media"));
+  // a new person who may be the one here is counted as the question
+  const shown = again.counts.new - 1 + again.counts.changes + again.counts.same;
+  const { left } = await ok(a.get(`handover/results/${plan.result.id}`));
+  const waits = (status(a.root, a.w.env, "3.42.0") as Said).waiting.find((w: Said) => w.kind === "result-left");
+  const logged = (await ok(a.get("log"))).entries.find((e: Said) => e.accept).accept.left;
+  assert.deepEqual([waits.items, left, logged, r.left.length], [shown, shown, shown, shown], JSON.stringify([r.left, again.counts]));
+});
+
 test("one's own computer: a person made one by the agent; the bridge stopped and started again changes nothing of it", opts, async (t) => {
   const s = await seen(t, { own: true });
   const { x, a, sha } = s;

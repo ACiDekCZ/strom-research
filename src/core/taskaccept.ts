@@ -39,7 +39,7 @@ import { askSame, backHere, changesHere, chosen, conflictsHere, factAgain, field
 import { noteFiles } from "./taskfound.ts";
 import { factHere, numbered, recordHere, theirsIn, valueHere, wordsHere, type Taking } from "./tasknumbers.ts";
 import { heldBack, type Held, type HeldWhy } from "./taskhold.ts";
-import { hasWords, nowOf, planWork, skippable, tasksOf, textKey, workKey, type Path, type PlanEntry, type PlanItem, type PlanTask, type PlanWork, type TaskPlan } from "./taskplan.ts";
+import { hasWords, nowOf, planWork, scansOf, skippable, tasksOf, textKey, workKey, type Path, type PlanEntry, type PlanItem, type PlanTask, type PlanWork, type TaskPlan } from "./taskplan.ts";
 import { RESULT_UNDO_OP } from "./taskchanges.ts";
 import type { TaskResultManifest } from "./taskresult.ts";
 import { isTheirs, type HandedOver, type TakenResult } from "./taskresultin.ts";
@@ -447,7 +447,10 @@ class Taker implements Desk {
     const no = new Set(this.refusals(this.before()?.refused));
     // a new person who waits for whether they are one of here waits for that alone
     const asked = new Set(this.whole0.items.flatMap((x) => (x.sort === "possible" && (this.held?.items.has(x) || this.d.hold?.has(x.key)) ? [x.id] : [])));
-    return [...this.left].filter((k) => !no.has(k) && !this.leads.has(k) && !this.answered.has(k) && !asked.has(k));
+    const wait = [...this.left].filter((k) => !no.has(k) && !this.leads.has(k) && !this.answered.has(k) && !asked.has(k));
+    // the scan of a source that waits is said with it, as in the plan the app shows: no item of its own
+    const scans = scansOf(this.whole0.fresh.filter((r) => wait.includes(r.id)));
+    return wait.filter((k) => !scans.has(k));
   }
 
   /** What is held back out of the new, by the keys of the next reading. */
