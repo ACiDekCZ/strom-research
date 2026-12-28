@@ -36,7 +36,7 @@ import { locateAgain, streetLines } from "./housestreet.ts";
 import { compareHouses } from "./streets.ts";
 import { kinship } from "./kin.ts";
 import { webRequestsOf } from "./metrics.ts";
-import { sourceChecklist } from "./housesources.ts";
+import { lateSources, sourceChecklist } from "./housesources.ts";
 import { layersFor } from "./maplayers.ts";
 import { familiesAsChild } from "./people.ts";
 import { create, update } from "./records.ts";
@@ -1252,6 +1252,8 @@ export function houseBrief(tree: Tree, t: Task): string | undefined {
     return !!h && !houseLocated(tree, h, t.lookPoint);
   });
   if (!t.lookLocate) out.push(...sourceChecklist(tree, first?.place.id, work, { unplaced }));
+  // sources added to the list after the municipality's skeleton was done: only at work the person asked for (spec 208 K1.4)
+  if (work === "house" && t.asked) out.push(...lateSources(tree, first?.place.id, town));
   return out.join("\n");
 }
 
