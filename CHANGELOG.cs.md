@@ -7,8 +7,6 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.47.0
 
-*Připravuje se: bety do 1.47.0-beta.11. Oddíl bude úplný s vydáním.*
-
 *28. 12. 2026 · patří k aplikaci Strom 3.42.0.*
 
 - **Úpravy z aplikace Strom:** úprava provedená v aplikaci platí hned, i když údaj dokládá záznam; původní údaj zůstává

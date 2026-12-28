@@ -7,8 +7,6 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.47.0
 
-*In preparation: the betas up to 1.47.0-beta.11. The section is complete with the release.*
-
 *2026-12-28 · goes with the Strom app 3.42.0.*
 
 - **Edits from the Strom app:** an edit made in the app holds at once, even where a record gives the fact; the value
