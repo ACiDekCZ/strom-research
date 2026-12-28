@@ -14,6 +14,12 @@ const opts = { skip: !hasGit };
 const tty = { tty: true };
 const state = (x: Judged): string => execFileSync("git", ["log", "-1", "--format=%H"], { cwd: x.w.cwd, encoding: "utf8" }) + execFileSync("git", ["status", "--porcelain"], { cwd: x.w.cwd, encoding: "utf8" });
 const kept = (x: Judged): string[] => ((d) => (fs.existsSync(d) ? fs.readdirSync(d) : []))(path.join(x.w.cwd, ".strom", "handover", "reviews"));
+/** What the look says it cost, as it is kept; undefined: not known. */
+const usd = (x: Judged): number | undefined => {
+  const text = kept(x).filter((f) => f.endsWith(".json")).map((f) => fs.readFileSync(path.join(x.w.cwd, ".strom", "handover", "reviews", f), "utf8")).join("");
+  const [, n] = /"usd":\s*([\d.]+)/u.exec(text) ?? [];
+  return n === undefined ? undefined : Number(n);
+};
 /** The keys of the plan by what they are of. */
 async function keys(x: Judged): Promise<{ change: string; same: string; conflict: string; fresh: string }> {
   const r = await x.review();
@@ -32,6 +38,7 @@ test("each change, person, conflict and new detail with a scan gets a proposal; 
   ]);
   const before = state(x);
   const r = await x.review();
+  assert.equal(usd(x), 0.1);
   assert.deepEqual([r.exit, r.state, r.done, r.total, r.agent, r.auto, r.skipped], [0, "done", 4, 4, "Claude Code", false, []]);
   assert.match(String(r.base), /^[0-9a-f]{8}$/u);
   assert.deepEqual(r.proposals.map((p) => [p.choice, p.valid]), [["take", true], ["same", true], ["proposed", true], ["skip", true]]);
@@ -110,6 +117,8 @@ test("stopped by the person: what was proposed by then stays, one look at a time
   assert.deepEqual(stop.json, { state: "stopped", done: 1, total: 4 });
   const r = await running;
   assert.deepEqual([r.state, r.done, r.total, r.proposals.length, r.skipped.length], ["stopped", 1, 4, 1, 3]);
+  // it ended before the agent said its cost: not known, never nothing
+  assert.equal(usd(x), undefined);
   // nothing of the look at work is left behind
   assert.deepEqual(kept(x).filter((f) => !f.endsWith(".json") && f !== "lock"), []);
 });
@@ -133,6 +142,8 @@ test("Codex reads it the same way, with no network and nothing to write but its 
   const x = await judged(t, ["codex"]);
   const r = await x.review();
   assert.deepEqual([r.state, r.done, r.agent], ["done", 4, "OpenAI Codex CLI"]);
+  // (it never says what it cost)
+  assert.equal(usd(x), undefined);
   const [a] = x.started();
   assert.equal(a!.judge, "1");
   assert.doesNotMatch(a!.args.join(" "), /network_access=true|danger-full-access|--full-auto|bypass/u);

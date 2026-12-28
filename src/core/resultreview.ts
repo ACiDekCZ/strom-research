@@ -114,7 +114,7 @@ export interface ReviewKept {
   /** What waits for the person after that, by the keys of the plan, and why. */
   left?: { key: string; why: HeldWhy }[];
   params?: Record<string, unknown>;
-  /** What its readers said they cost, in dollars. */
+  /** What its readers said they cost, in dollars; none: not known (stopped, killed, or an agent that never says it). */
   usd?: number;
 }
 

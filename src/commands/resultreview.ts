@@ -400,7 +400,8 @@ export async function runReview(ctx: Context, tree: Tree, o: ReviewAsk): Promise
           for (const key of of) if (key in kept.unseen) kept.unseen[key] = "failed";
         }
         if (over) stopNow();
-        kept.usd = r0.cost();
+        // (one stopped, or of an agent that never says it: not known, never 0)
+        if (r0.cost() || !r0.partial()) kept.usd = r0.cost();
         keepReview(tree, kept);
       }, () => calledOff.signal.aborted);
       clearInterval(timer);
