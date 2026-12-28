@@ -5,6 +5,42 @@
 Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Installationszeilen stehen bei
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (auf Englisch).
 
+## 1.48.0
+
+- **Häuser: Quellen nach dem Land, und wie viel davon gelesen wurde:** Die alten Topografien, die der Agent für eine
+  tschechische Gemeinde durchgeht, richten sich jetzt nach dem Land: in Böhmen Schaller und Sommer, in Mähren Wolný und
+  Vlastivěda moravská, in Schlesien Kneifl und Ens. Zu jeder durchgegangenen Quelle sagt `strom house show`, wie viel
+  gelesen wurde: ganz, nur einige Jahre oder Seiten, oder ein Teil. „Nichts gefunden“ gilt nur für das Gelesene. Die
+  Methode unterscheidet auch eine Umnummerierung der Häuser besser von einem Umzug.
+- **Einen Widerspruch bei einem Haus neu lesen oder als erledigt markieren:** Widerspricht ein Fund an anderer Stelle
+  einer Quelle, in der nichts gefunden wurde, wird das beim Haus eingetragen; von selbst wird nichts neu gelesen. Ein
+  Mensch kann nur diese Quelle und nur die angegebenen Jahre noch einmal lesen lassen (`strom house reread`, eine
+  Sitzung des Agenten); das Ergebnis steht neben dem Widerspruch, der frühere Eintrag bleibt. `--settled yes` markiert
+  den Widerspruch als erledigt, `--settled no` nimmt das zurück. Die Strom-App kann beides ab 3.43.0.
+- **Geländerelief und Luftbilder der 1950er Jahre:** Die Karte eines Hauses in Tschechien hat in der Strom-App eine neue
+  Ebene, das Geländerelief, auf dem Spuren eines verschwundenen Hauses zu sehen sein können. Bei einem Haus mit eigenem
+  Punkt auf der Karte kann der Agent einen Ausschnitt des Reliefs oder der Luftbilder der 1950er Jahre zu den
+  Materialien des Hauses speichern (`strom house add look-map A0001 --layer cz-relief` oder `cz-ortho-1950`). Das ist
+  nur ein Hinweis, für sich allein nie ein Beweis, wo das Haus stand.
+- **Alles, was der Agent über Aufgaben entschieden hat:** Die Strom-App (ab 3.43.0) zeigt seitenweise alle
+  Entscheidungen des Agenten über Aufgaben zur erneuten Prüfung, nicht nur die letzten hundert. Sie lassen sich nach
+  Wörtern, einer Person oder der Nummer einer Aufgabe durchsuchen und nach der Art der Entscheidung eingrenzen.
+  `strom task list --review` nennt ihre tatsächliche Zahl.
+- **In der App zurückgenommen, in der Forschung geblieben:** Was in der Strom-App hinzugefügt und wieder zurückgenommen
+  wurde, bevor die Forschung es eingetragen hatte, konnte mit einer früheren Version in der Forschung bleiben. strom
+  sucht jetzt einmal danach und fragt in *Was wartet*, ob es zurückgezogen oder behalten werden soll
+  (`strom sync deleted`). Angeboten wird nur, was sicher ist, und nichts, was ein Eintrag belegt; Zurückgezogenes lässt
+  sich wiederherstellen.
+- **Archive, deren Bedingungen nicht bekannt sind:** *Was wartet*, die Einstellungen der Archive und `strom doctor`
+  sagen jetzt, wie strom mit einem solchen Archiv umgeht, seit wann und warum, etwa wegen eines einzigen Buchs der
+  Forschung. Die Wahl bleibt beim Menschen. Ist der Downloader eines Archivs nicht fertig, sagt strom das.
+- **Kleinere Korrekturen:** Ein in der App eingegebener Wert, der dem Vorschlag des Agenten entspricht, geht nicht mehr
+  verloren, und ein von einer Änderung überholter Vorschlag wird mit dem heutigen Wert gezeigt; auch der Vorschlag, dass
+  keine Variante einer Hypothese gilt, lässt sich annehmen; ein langer Titel einer Quelle aus der App bleibt
+  vollständig; das Ergebnis einer übergebenen Aufgabe wartet, bis strom seine übrige Arbeit gespeichert hat; ein Paket
+  einer Forschung wird vor dem Entpacken geprüft; startet die Brücke zur Strom-App auf einem ausgelasteten Computer
+  noch, sagt strom das.
+
 ## 1.47.0
 
 *28.12.2026 · gehört zur Strom-App 3.42.0.*

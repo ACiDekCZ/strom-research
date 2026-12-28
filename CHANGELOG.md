@@ -5,6 +5,39 @@ English · [Čeština](CHANGELOG.cs.md) · [Deutsch](CHANGELOG.de.md) · [Polski
 The changes of each version in short. The full notes and the install lines are on
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases).
 
+## 1.48.0
+
+- **Houses: the sources by the land, and how much was read:** the old topographies the agent goes through for a Czech
+  municipality now follow its land: Schaller and Sommer in Bohemia, Wolný and Vlastivěda moravská in Moravia, Kneifl and
+  Ens in Silesia. Of each source gone through, `strom house show` says how much was read: the whole, only some years or
+  pages, or a part. "Nothing found" holds only for what was read. The method also tells a renumbering of houses from a
+  move better.
+- **A contradiction of a house read again, or settled:** when a find elsewhere contradicts a source where nothing was
+  found, it is written at the house and nothing is read again by itself. A person can have only that source and only the
+  given years read once more (`strom house reread`, one session of the agent); what was found is written beside the
+  contradiction and the earlier record stays. `--settled yes` marks the contradiction as settled, `--settled no` takes
+  that back. The Strom app does both from 3.43.0.
+- **The relief of the terrain and the photos of the 1950s:** the map of a house in Czechia has a new layer in the Strom
+  app, the relief of the terrain, where traces of a house that is gone may show. For a house with its own point on the
+  map, the agent can save a view of the relief or of the aerial photos of the 1950s to the house's materials
+  (`strom house add look-map A0001 --layer cz-relief`, or `cz-ortho-1950`). It is a guide only, never by itself a proof
+  of where the house stood.
+- **All the agent decided about tasks:** the Strom app (from 3.43.0) shows every decision of the agent on the tasks to
+  look at again, page by page, not only the latest hundred. They can be searched by words, a person or a task's number
+  and narrowed by what was decided. `strom task list --review` gives their true number.
+- **Taken back in the app, left in the research:** what was added in the Strom app and taken back before the research
+  wrote it could stay in the research with an earlier version. strom now looks for it once and asks in *What waits*
+  whether to take it away or keep it (`strom sync deleted`). Only what is certain is offered, nothing that a record
+  gives; what is taken away can be put back.
+- **Archives whose terms are not known:** *What waits*, the settings of archives and `strom doctor` now say how strom
+  treats such an archive, since when and why, for example because of one book of the research. The choice stays with the
+  person. An archive whose downloader is not finished is said to be so.
+- **Smaller fixes:** a value typed in the app that is the same as the agent's proposal is no longer lost, and a proposal
+  overtaken by an edit is shown with the value now; a proposal that no variant of a hypothesis holds can be accepted; a
+  source's long title from the app is kept whole; a result of a task handed over waits until strom has saved its other
+  work; a package of a research is checked before it is unpacked; a bridge to the Strom app still starting on a busy
+  computer is said to be starting.
+
 ## 1.47.0
 
 *2026-12-28 · goes with the Strom app 3.42.0.*

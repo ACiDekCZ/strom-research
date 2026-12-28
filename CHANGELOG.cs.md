@@ -5,6 +5,35 @@
 Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (anglicky).
 
+## 1.48.0
+
+- **Domy: prameny podle země a kolik se z nich přečetlo:** staré topografie, které agent u české obce prochází, se nově
+  řídí zemí: v Čechách Schaller a Sommer, na Moravě Wolný a Vlastivěda moravská, ve Slezsku Kneifl a Ens. U každého
+  prošlého pramene `strom house show` řekne, kolik se přečetlo: celý, jen některé roky nebo strany, nebo část. „Nenašlo
+  se“ platí jen pro to, co se přečetlo. Postup také lépe odlišuje přečíslování domů od stěhování.
+- **Rozpor u domu přečíst znovu, nebo označit za vyřešený:** když nález odjinud odporuje prameni, ve kterém se nic
+  nenašlo, zapíše se to k domu a samo se nic znovu nečte. Člověk může nechat jednou přečíst jen ten pramen a jen zadané
+  roky (`strom house reread`, jedno sezení agenta); výsledek se zapíše vedle rozporu a dřívější záznam zůstane.
+  `--settled yes` označí rozpor za vyřešený, `--settled no` to vezme zpět. Aplikace Strom umí obojí od 3.43.0.
+- **Reliéf terénu a snímky z 50. let:** mapa domu v Česku má v aplikaci Strom novou vrstvu, reliéf terénu, na kterém
+  mohou být vidět stopy zaniklého domu. U domu s vlastním bodem na mapě může agent uložit výřez reliéfu nebo leteckých
+  snímků z 50. let mezi materiály domu (`strom house add look-map A0001 --layer cz-relief`, nebo `cz-ortho-1950`). Je to
+  jen vodítko, samo nikdy není důkazem, kde dům stál.
+- **Vše, co agent rozhodl o úkolech:** aplikace Strom (od 3.43.0) ukáže po stránkách všechna rozhodnutí agenta o úkolech
+  k přehodnocení, ne jen posledních sto. Jde v nich hledat podle slov, osoby nebo čísla úkolu a zúžit je podle toho, jak
+  agent rozhodl. `strom task list --review` uvádí jejich skutečný počet.
+- **Zrušeno v aplikaci, zůstalo ve výzkumu:** co bylo v aplikaci Strom přidáno a zase zrušeno dřív, než to výzkum
+  zapsal, mohlo s dřívější verzí ve výzkumu zůstat. strom to teď jednou dohledá a v *Co čeká* se zeptá, zda to odvolat,
+  nebo ponechat (`strom sync deleted`). Nabízí jen to, co je jisté, a nic, co dokládá záznam; odvolané jde vrátit.
+- **Archivy, jejichž podmínky nejsou známé:** *Co čeká*, nastavení archivů a `strom doctor` nově říkají, jak strom s
+  takovým archivem zachází, odkdy a proč, třeba kvůli jedné knize z výzkumu. Volba zůstává na člověku. U archivu, jehož
+  stahovač není dopsaný, to strom řekne.
+- **Drobné opravy:** hodnota napsaná v aplikaci, která se shoduje s návrhem agenta, se už neztratí a návrh, který úprava
+  předběhla, se ukáže s dnešní hodnotou; jde přijmout i návrh, že neplatí žádná varianta hypotézy; dlouhý název pramene
+  z aplikace zůstane celý; výsledek předaného úkolu počká, až strom uloží ostatní práci; balíček výzkumu se před
+  rozbalením zkontroluje; o mostu k aplikaci Strom, který na vytíženém počítači teprve nabíhá, strom řekne, že se
+  spouští.
+
 ## 1.47.0
 
 *28. 12. 2026 · patří k aplikaci Strom 3.42.0.*

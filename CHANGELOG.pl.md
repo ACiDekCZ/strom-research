@@ -5,6 +5,38 @@
 Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia instalacji są na
 [GitHub Releases](https://github.com/ACiDekCZ/strom-research/releases) (po angielsku).
 
+## 1.48.0
+
+- **Domy: źródła według kraju i ile z nich przeczytano:** dawne topografie, które agent przegląda dla czeskiej gminy,
+  zależą teraz od kraju historycznego: w Czechach Schaller i Sommer, na Morawach Wolný i Vlastivěda moravská, na Śląsku
+  Kneifl i Ens. Przy każdym przejrzanym źródle `strom house show` podaje, ile przeczytano: całość, tylko niektóre lata
+  lub strony, albo część. „Nie znaleziono” dotyczy tylko tego, co przeczytano. Metoda lepiej odróżnia też
+  przenumerowanie domów od przeprowadzki.
+- **Sprzeczność przy domu: przeczytać ponownie albo uznać za rozstrzygniętą:** gdy znalezisko z innego miejsca przeczy
+  źródłu, w którym nic nie znaleziono, zostaje to zapisane przy domu i nic nie jest samo czytane ponownie. Człowiek może
+  zlecić jednorazowe przeczytanie tylko tego źródła i tylko podanych lat (`strom house reread`, jedna sesja agenta);
+  wynik zostaje zapisany obok sprzeczności, a wcześniejszy zapis zostaje. `--settled yes` oznacza sprzeczność jako
+  rozstrzygniętą, `--settled no` to cofa. Aplikacja Strom potrafi jedno i drugie od 3.43.0.
+- **Rzeźba terenu i zdjęcia z lat 50.:** mapa domu w Czechach ma w aplikacji Strom nową warstwę, rzeźbę terenu, na
+  której mogą być widoczne ślady nieistniejącego domu. Przy domu z własnym punktem na mapie agent może zapisać wycinek
+  rzeźby terenu albo zdjęć lotniczych z lat 50. w materiałach domu (`strom house add look-map A0001 --layer cz-relief`
+  albo `cz-ortho-1950`). To tylko wskazówka, sama nigdy nie jest dowodem, gdzie dom stał.
+- **Wszystko, co agent zdecydował o zadaniach:** aplikacja Strom (od 3.43.0) pokazuje strona po stronie wszystkie
+  decyzje agenta o zadaniach do ponownej oceny, nie tylko ostatnie sto. Można je przeszukiwać według słów, osoby lub
+  numeru zadania i zawężać według tego, jak agent zdecydował. `strom task list --review` podaje ich rzeczywistą liczbę.
+- **Cofnięte w aplikacji, pozostawione w badaniu:** to, co w aplikacji Strom dodano i cofnięto, zanim badanie to
+  zapisało, mogło przy wcześniejszej wersji zostać w badaniu. strom teraz raz tego szuka i w *Co czeka* pyta, czy to
+  wycofać, czy zostawić (`strom sync deleted`). Proponuje tylko to, co pewne, i nic, co potwierdza zapis; wycofane można
+  przywrócić.
+- **Archiwa, których warunki nie są znane:** *Co czeka*, ustawienia archiwów i `strom doctor` mówią teraz, jak strom
+  traktuje takie archiwum, od kiedy i dlaczego, na przykład z powodu jednej księgi z badania. Wybór należy do człowieka.
+  Jeśli program pobierający dla archiwum nie jest dokończony, strom o tym mówi.
+- **Drobne poprawki:** wartość wpisana w aplikacji, zgodna z propozycją agenta, już nie ginie, a propozycja wyprzedzona
+  przez zmianę jest pokazywana z dzisiejszą wartością; można przyjąć także propozycję, że nie obowiązuje żaden wariant
+  hipotezy; długi tytuł źródła z aplikacji zostaje w całości; wynik przekazanego zadania czeka, aż strom zapisze
+  pozostałą pracę; pakiet badania jest sprawdzany przed rozpakowaniem; o mostku do aplikacji Strom, który na obciążonym
+  komputerze dopiero się uruchamia, strom mówi, że się uruchamia.
+
 ## 1.47.0
 
 *28.12.2026 · współpracuje z aplikacją Strom 3.42.0.*
