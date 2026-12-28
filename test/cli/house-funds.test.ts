@@ -230,22 +230,24 @@ async function townWorld(): Promise<{ w: World; srv: Awaited<ReturnType<typeof c
   return { w, srv, net, done: async () => { await srv.close(); w.cleanup(); } };
 }
 
-test("the catalogue moved: an answer kept from its old address is thrown away and asked again; a page of the old one written into the skeleton stays as it is", opts, async () => {
+test("the catalogue moved: an answer kept from its old address stays as it is and is not taken for a new one, asked again; a page of the old one written into the skeleton stays as it is", opts, async () => {
   const { w, srv, net, done } = await townWorld();
   try {
     const before = `https://portal.nacr.cz/aron/apu/${ID(1)}`;
     // as strom 1.46 kept it, an hour ago
     const at = new Date(Date.now() - 3_600_000).toISOString();
-    fs.writeFileSync(path.join(net, "funds.json"), JSON.stringify({ lhota: { at, count: 1, funds: [{ archive: "Státní okresní archiv Lhotice", fond: "Archiv obce Lhota", nad: "1234", url: before }] } }));
+    const old = JSON.stringify({ lhota: { at, count: 1, funds: [{ archive: "Státní okresní archiv Lhotice", fond: "Archiv obce Lhota", nad: "1234", url: before }] } });
+    fs.writeFileSync(path.join(net, "funds.json"), old);
     await w.ok(["house", "add", "archive-only", "--town", "L0001", "--archive", "Státní okresní archiv Lhotice", "--fond", "Archiv obce Lhota, NAD 1234", "--what", "pozemkové knihy", "--url", before], AGENT);
     const r = (await w.ok(["house", "funds", "--town", "L0001", "--json"], AGENT)).json;
     assert.equal(srv.asked.length, 1, "asked again");
     assert.equal(r.funds.length, 4);
     assert.ok(r.funds.every((f: { url: string }) => f.url.startsWith("https://archiv.gov.cz/aron/apu/")), JSON.stringify(r.funds));
-    assert.deepEqual(fs.readdirSync(net).filter((f) => f.startsWith("funds")), ["funds~archiv.gov.cz.json"]);
+    assert.deepEqual(fs.readdirSync(net).filter((f) => f.startsWith("funds")).sort(), ["funds.json", "funds~archiv.gov.cz.json"]);
     // the new one kept
     await w.ok(["house", "funds", "--town", "L0001"], AGENT);
     assert.equal(srv.asked.length, 1);
+    assert.equal(fs.readFileSync(path.join(net, "funds.json"), "utf8"), old, "the old answers untouched");
     // what was written down is not touched
     assert.ok(JSON.stringify(Tree.open(w.cwd, w.env).list("house")).includes(before));
   } finally {

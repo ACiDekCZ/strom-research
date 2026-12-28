@@ -40,10 +40,8 @@ export const FUNDS_MAX = 30;
 export const FUNDS_DAYS = 30;
 /** How a fond found there is credited (its licence, CC BY-NC-SA 4.0). */
 export const FUNDS_CREDIT = `Národní archivní portál (${FUNDS_HOST}), CC BY-NC-SA 4.0`;
-/** Its answers kept, of its address alone. */
+/** Its answers kept, of its address alone. Those an older strom kept of the address before (funds.json) stay as they are: never read, never deleted. */
 const FUNDS_FILE = `funds~${FUNDS_HOST}.json`;
-/** Where an older strom kept those of the address before (their pages gone): taken away. */
-const FUNDS_FILE_BEFORE = "funds.json";
 
 export interface Fund {
   /** The archive that keeps it. */
@@ -265,7 +263,6 @@ export async function findFunds(place: Place, a: { shared: string; env: NodeJS.P
   try {
     fs.mkdirSync(net, { recursive: true });
     fs.writeFileSync(file, JSON.stringify(kept, null, 2) + "\n");
-    fs.rmSync(path.join(net, FUNDS_FILE_BEFORE), { force: true });
   } catch {
     // only not kept: asked again next time
   }
