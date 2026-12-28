@@ -5885,7 +5885,7 @@ function planned(
       const e = eventById(tree, o.id, owner.person ?? owner.family);
       if (!e || e.retracted) return;
       const action = recordBacked(tree, e) ? over(sawFact(owner.person ?? owner.family, o)) : "correct";
-      if (waits(action) && openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? o.id : undefined)) return;
+      if (waits(action) && openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? o.id : undefined, action === "user")) return;
       push({ kind: "fact.changed", action, ...owner, fact: f, was: o, cased: [...parts] });
     };
     /**
@@ -5963,7 +5963,7 @@ function planned(
         if (changed.length) {
           const added = changed.every((d) => !od[d]);
           const action = added ? "add" : !was ? "pick" : recordBacked(tree, eventById(tree, o.id, owner.person ?? owner.family)) ? (mirror || (bd && changed.every((d) => exact(od[d]) === exact(bd[d])) && sawFact(owner.person ?? owner.family, o)) ? "user" : "conflict") : "correct";
-          if (!waits(action) || !openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? o.id : undefined)) push({ kind: "fact.detail", action, ...owner, fact: f, was: o });
+          if (!waits(action) || !openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? o.id : undefined, action === "user")) push({ kind: "fact.detail", action, ...owner, fact: f, was: o });
         }
         continue;
       }
@@ -5997,7 +5997,7 @@ function planned(
           const seen = sawFact(owner.person ?? owner.family, { ...less, ...given });
           const other = (factKey(given!) !== factKey(less) && !(seen && off.every((k) => exact(given![k]) === exact(less[k])))) || !!writtenBeside(less, f);
           const action = other ? "conflict" : recordBacked(tree, eventById(tree, less.id, owner.person ?? owner.family)) && !back ? over(seen && off.every((k) => takenOffSure(f, k, less[k]!))) : "correct";
-          if (!waits(action) || !openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? less.id : undefined)) push({ kind: "fact.changed", action, ...owner, fact: f, was: less, off, ...(back ? { added: back } : {}) }), noteToo(f, less, action);
+          if (!waits(action) || !openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? less.id : undefined, action === "user")) push({ kind: "fact.changed", action, ...owner, fact: f, was: less, off, ...(back ? { added: back } : {}) }), noteToo(f, less, action);
         }
         continue;
       }
@@ -6091,7 +6091,7 @@ function planned(
       // the user's edit in place of the record's fact takes the people the file names with it
       if (action !== "user") partsDiff(f, mine);
       // asked already: the conflict of this very edit is open
-      if (waits(action) && openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? mine.id : undefined)) continue;
+      if (waits(action) && openConflict(tree, owner.person ?? owner.family, f, numbersFacts ? mine.id : undefined, action === "user")) continue;
       push({ kind: "fact.changed", action, ...owner, fact: f, was: mine, ...(back ? { added: back } : {}) });
       noteToo(f, mine, action);
       if (action !== "conflict") for (const s of joinedCites(f, mine)) push({ kind: "fact.uncite", action: "user", ...owner, fact: f, was: mine, sourceId: s });
@@ -9049,11 +9049,13 @@ function addsTo(ours: SFact, file: SFact): boolean {
  * An open conflict whose claims hold this value for the person or family already — of a fact of this kind: a birth left
  * with no day and no place says nothing ("") as every question of a deletion does, and none of those is about it (1222 A5).
  * `event`: the fact of the research it is of — the same word of another fact of theirs asked about is no answer to it (1223 G1).
+ * `written`: the person's change is written, not asked about: an agent's proposal of that very value is no question of it
+ * (28 Dec 2026: the value proposed typed in the app was taken as nothing new and lost).
  */
-function openConflict(tree: Tree, owner: string | undefined, f: SFact, event?: string): boolean {
+function openConflict(tree: Tree, owner: string | undefined, f: SFact, event?: string, written?: boolean): boolean {
   const value = claimValue(f);
   const another = (x: Conflict) => !!event && !!x.edit?.event && x.edit.event !== event;
-  return !!owner && tree.list<Conflict>("conflict").some((x) => x.state === "open" && !x.gone && !another(x) && x.subject.includes(owner) && (value && !x.fact ? true : kindOf(x.fact ?? "") === kindOf(f.kind)) && x.claims.some((c) => c.value === value));
+  return !!owner && tree.list<Conflict>("conflict").some((x) => x.state === "open" && !x.gone && !(written && x.proposal) && !another(x) && x.subject.includes(owner) && (value && !x.fact ? true : kindOf(x.fact ?? "") === kindOf(f.kind)) && x.claims.some((c) => c.value === value));
 }
 
 function openClaim(tree: Tree, owner: string | undefined, value: string): boolean {

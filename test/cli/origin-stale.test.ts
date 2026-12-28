@@ -5,9 +5,11 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { World, hasGit } from "../helpers.ts";
+import { receiveTree } from "../../src/core/sync.ts";
 import { Tree } from "../../src/core/tree.ts";
 import type { Conflict, Event, Person } from "../../src/core/model.ts";
 import { exportGedcom } from "../../src/gedcom/export.ts";
@@ -199,6 +201,71 @@ test("whose value a proposal would change is said as it is now: the file for the
     assert.equal(kindIn(), "user");
     assert.match(await refusal(), /is a proposal to change the user's value/u);
     assert.equal(factOf(w, "BIRT").date, "15 MAR 1841");
+  } finally {
+    w.cleanup();
+  }
+});
+
+/** Josef, his death on a record; an agent's proposal of another year of it; the file the app has. */
+async function proposed(): Promise<{ w: World; x: string; send: (year: string) => Promise<any> }> {
+  const w = new World();
+  await w.ready("proposedOnRecord", async () => {
+    await w.withTree("Lhotákovi");
+    await w.ok(["source", "add", "Úmrtí Josefa Lhotáka", "--kind", "death"], PERSON);
+    await w.ok(["person", "add", "Josef /Lhoták/", "--sex", "M"], PERSON);
+    await w.ok(["event", "add", "P1", "DEAT", "--date", "1880", "--cite", "S1", "--status", "probable"], PERSON);
+    await w.ok(["event", "edit", "E1", "--date", "1881", "--reason", "matrika"], AGENT);
+  });
+  const t = open(w);
+  const x = t.list<Conflict>("conflict").find((c) => c.proposal)!.id;
+  const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: w.cwd, encoding: "utf8" }).trim();
+  const ged = exportGedcom(t, { for: "strom", head, verify: new Map() }).text.replace("1 SOUR STROM_RESEARCH", "1 SOUR STROM").replace(/^(1 _STROM_HEAD .*\r?\n)/mu, "$11 _STROM_APP_TREE treeLhota\n1 _STROM_SENT s1\n");
+  assert.ok(ged.includes("2 DATE 1880"));
+  const send = async (year: string) => (await w.ok(["sync", receiveTree(w.cwd, w.env, ged.replace("2 DATE 1880", `2 DATE ${year}`), { plan: false }).file, "--apply", "--json"], { env: { STROM_FOR_APP: "1" } })).json;
+  return { w, x, send };
+}
+
+test("a record's fact changed in the app, the person's put in its place: an earlier proposal of an agent shows the value now, out of date; the change taken back, as it was", opts, async () => {
+  const { w, x, send } = await proposed();
+  try {
+    const sent = await send("1882");
+    assert.equal(factOf(w, "DEAT").date, "1882");
+    assert.notEqual(factOf(w, "DEAT").id, conflict(w, x).edit!.event, "a fact of its own beside the record's");
+    const show = (await w.ok(["conflict", "show", x], PERSON)).out;
+    assert.match(show, /teď hodnota uživatele {2}1882/u);
+    assert.match(show, /při návrhu {2}1880/u);
+    assert.match(show, /návrh je zastaralý a přijmout ho nelze/u);
+    const j = (await w.ok(["conflict", "show", x, "--json"], PERSON)).json;
+    assert.deepEqual({ kind: j.now.kind, stale: j.now.stale }, { kind: "user", stale: true });
+    // the file for the app says both sides as they are now
+    const known = exportGedcom(open(w), { for: "strom", verify: new Map(), conflictSides: true, research: true }).text;
+    assert.match(known, /2 VAL 1882/u);
+    assert.doesNotMatch(known, /2 VAL 1880/u);
+    // taking it writes nothing
+    const take = await w.run(["conflict", "resolve", x, "--take", "research", "--reasoning", "matrika"], PERSON);
+    assert.notEqual(take.code, 0);
+    assert.match(take.out + take.err, /je zastaralý: hodnota se od návrhu změnila/u);
+    assert.equal(factOf(w, "DEAT").date, "1882");
+    // the send taken back: the proposal is of the value it was made of
+    await w.ok(["sync", "undo", sent.input], PERSON);
+    assert.equal(factOf(w, "DEAT").date, "1880");
+    assert.equal((await w.ok(["conflict", "show", x, "--json"], PERSON)).json.now.stale, false);
+    // and sent again, the value kept closes it
+    await w.ok(["conflict", "resolve", x, "--take", "user", "--reasoning", "podle rodiny"], PERSON);
+    assert.notEqual(conflict(w, x).state, "open");
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a record's fact changed in the app to the very value an agent proposed: the proposal is settled, nothing left to decide", opts, async () => {
+  const { w, x, send } = await proposed();
+  try {
+    await send("1881");
+    assert.equal(factOf(w, "DEAT").date, "1881");
+    assert.equal(conflict(w, x).state, "resolved");
+    assert.match(conflict(w, x).reasoning ?? "", /^settled: the value proposed holds now/u);
+    assert.equal((await w.run(["check"])).code, 0);
   } finally {
     w.cleanup();
   }

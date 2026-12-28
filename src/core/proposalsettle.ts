@@ -4,11 +4,11 @@
 // or a family (core/records.ts update, core/actions.ts), and once over the open proposals a research has when a newer
 // strom first runs or a bridge starts (core/originfix.ts settleHeldProposals). A proposal that does not hold stays open.
 
-import type { Conflict, Person } from "./model.ts";
+import type { Conflict, Event, Person } from "./model.ts";
 import { update } from "./records.ts";
 import { claimText, gedcomName, markedValue, primaryName } from "./people.ts";
 import { now, type Tree } from "./tree.ts";
-import { proposalEvent } from "./proposals.ts";
+import { proposalEvent, proposalFact } from "./proposals.ts";
 
 /** The reasoning a settled proposal keeps (English in the record; `strom conflict show` says it in the research's language). */
 export const SETTLED = "settled: the value proposed holds now";
@@ -49,8 +49,14 @@ export function proposalHolds(tree: Tree, c: Conflict): string | undefined {
   if (!found || found.owner.retracted) return undefined;
   const e = found.event;
   if (pr.retract) return e.retracted ? e.id : undefined;
-  if (!c.edit || e.retracted) return undefined;
-  return (["date", "place", "value"] as const).every((k) => (e[k] ?? "") === (c.edit![k] ?? "")) ? e.id : undefined;
+  if (!c.edit) return undefined;
+  const holds = (x: Event) => (["date", "place", "value"] as const).every((k) => (x[k] ?? "") === (c.edit![k] ?? ""));
+  if (e.retracted) {
+    // the person's edit in its place says the very value proposed
+    const now = proposalFact(tree, c);
+    return now?.replaced && holds(now.event) ? now.event.id : undefined;
+  }
+  return holds(e) ? e.id : undefined;
 }
 
 /** Whether an open proposal concerns one of these records (a person, a family). */

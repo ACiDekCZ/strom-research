@@ -33,6 +33,7 @@ import { answerDeletions, deletionLine, deletionsNoted, deletionsUntold, lookFor
 import { answerMissing, missingAsked, missingItems, undoMissing } from "../core/missing.ts";
 import { answerOwn, applySendImport, backupBeforeSendImport, importAnswered, sendInput, sendPlan, undoSendImport, type SendPlan, type SendValue } from "../core/sendimport.ts";
 import { displayName } from "../core/people.ts";
+import { settleProposals } from "../core/proposalsettle.ts";
 import { idOrder } from "../core/idorder.ts";
 import type { WritePhase } from "../core/writeclock.ts";
 
@@ -821,6 +822,8 @@ register(
         });
         if (missing?.was)
           update<SyncInput>(tree, missing.was, "input", (i) => ({ ...i, sync: { ...i.sync!, missing: { ...i.sync!.missing!, closed: made.id } } }), { op: "input.missing", summary: `${missing.was} its question of ${missing.people.length ? "the people missing" : "those missing"} now with ${made.id}` });
+        // a record's fact with the person's edit in its place: an agent's proposal of it whose value the edit says holds
+        settleProposals(tree, done.filter((a) => a.do === "event.add" && typeof a.before === "string" && a.before.startsWith("E")).flatMap((a) => tree.factOwners(a.id)));
         // a fact the sync brought with its original cited: queued to be verified against it (core/verify.ts)
         if (changes) queueVerify(tree);
         clock.add("apply", performance.now() - applyFrom);
