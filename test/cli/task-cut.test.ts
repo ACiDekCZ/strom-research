@@ -209,6 +209,27 @@ test("what may still name a living person is shown with its place; a dead namesa
   assert.deepEqual(l.phones.map((p) => p.id), ["P0002"]);
 });
 
+test("the record a living person's own fact stands on: every text naming them is shown, a dead namesake or not", opts, async () => {
+  const x = await world((r) => {
+    (r.P0010!.names as Raw[])[0]!.given = "Žofie";
+    (r.P0013!.names as Raw[])[0]!.given = "Žofie";
+    Object.assign(r.P0010!, { events: [event("E0091", "BIRT", "1950", undefined, { citations: [{ source: "S0001" }] })] });
+    Object.assign(r.S0001!, {
+      title: "Narození Žofie Vymyšlené", locator: "sken 4",
+      transcript: "Dítě: Žofie, manželská dcera, porodní bába zkoušená z vedlejší obce, svědků bylo pět. Otec: Vymyšlený, kovář",
+      translation: "Žofie Vymyšlená, dcera kováře; počasí v zápisu není",
+    });
+    r.P0002!.notes = [{ at: AT, by: "user", text: "Žofie Vymyšlená zemřela mladá." }];
+  });
+  const c = cut(x, "T0001");
+  const texts = textsOf(c.records);
+  const { names } = leftovers(x.tree, texts, c.living);
+  assert.deepEqual(names.filter((n) => n.id === "S0001").map((n) => [n.path, n.of]), [["title", ["P0010"]], ["transcript", ["P0010"]], ["translation", ["P0010"]]]);
+  // the place is the name itself; elsewhere the name is the dead one's as before
+  assert.ok(names.every((n) => /^(?:Žofie|Vymyšlen)/u.test(texts.find((t) => t.id === n.id && t.path === n.path)!.text.slice(n.from, n.to))), JSON.stringify(names));
+  assert.ok(!names.some((n) => n.id === "P0002"));
+});
+
 test("what may still name a living person knows a given name in another language of the registers; a dead one bears it too", opts, async () => {
   const left = async (sister: string) => {
     const x = await world((r) => {

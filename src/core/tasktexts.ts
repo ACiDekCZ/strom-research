@@ -8,7 +8,7 @@ import crypto from "node:crypto";
 import type { AnyRecord, Family, Person } from "./model.ts";
 import type { Tree } from "./tree.ts";
 import { idOrder } from "./idorder.ts";
-import { FIELDS, OFF, namedPerson, type Living, type Rule, type Table } from "./handfields.ts";
+import { FIELDS, OFF, citedBy, namedPerson, type Living, type Rule, type Table } from "./handfields.ts";
 import { addPartners, type NamedPerson } from "../gedcom/livingtexts.ts";
 import { familyForms } from "../gedcom/livingpairs.ts";
 import { otherGivenCases } from "./givennames.ts";
@@ -119,7 +119,10 @@ export interface Place {
 }
 
 export interface Leftovers {
-  /** Where a surname stands near the given name or the initial of a living person who bears it (or married into it). */
+  /**
+   * Where a surname stands near the given name or the initial of a living person who bears it (or married into it); in a
+   * record their own facts stand on, their given name alone too, and a dead person of the same name changes nothing.
+   */
   names: (Place & { of: string[] })[];
   /** Every surname of a living person that stands alone; `dead`: some dead person of the tree bore it too. */
   surnames: { surname: string; dead: boolean; at: Place[] }[];
@@ -208,6 +211,15 @@ export function leftovers(tree: Tree, texts: readonly OutText[], living: Living)
     return g.starts.some((s) => t.key.startsWith(s)) ? "maybe" : undefined;
   };
 
+  // the records the facts of the living stand on: there a name is theirs, whoever of the dead bore it too
+  const recordOf = new Map<string, NamedPerson[]>();
+  for (const who of people) {
+    if (!living.ids.has(who.id)) continue;
+    const cites = new Set<string>();
+    citedBy(tree.get<Person>(who.id), cites);
+    for (const id of cites) recordOf.set(id, [...(recordOf.get(id) ?? []), who]);
+  }
+
   const out: Leftovers = { names: [], surnames: [], phones: [] };
   const alone = new Map<string, { surname: string; dead: boolean; at: Place[] }>();
   for (const one of texts) {
@@ -216,16 +228,22 @@ export function leftovers(tree: Tree, texts: readonly OutText[], living: Living)
     // an address keeps its words in escapes
     const said = kind === "url" ? decoded(text) : text;
     const tokens = nameTokens(said);
+    const whose = recordOf.get(id) ?? [];
     for (let i = 0; i < tokens.length; i++) {
       const t = tokens[i]!;
       const theirs = bearers.living.get(t.key);
-      if (!theirs) continue;
       const near = tokens.slice(Math.max(0, i - NEAR), i + NEAR + 1).filter((x) => x !== t);
+      const place: Place = { id, path, words: around(said, t.start, t.end), ...(kind === "url" ? { from: 0, to: text.length } : { from: t.start, to: t.end }) };
+      if (!theirs) {
+        // their given name far from the surname (each in its own column) is said by itself
+        const by = !t.cap || kind === "url" || [...t.raw].length === 1 ? [] : whose.filter((w) => givenBy(w, t, said) === "sure" && !near.some((x) => bearers.living.get(x.key)?.some((b) => b.who === w)));
+        if (by.length) out.names.push({ ...place, of: by.map((w) => w.id).sort(idOrder) });
+        continue;
+      }
       const dead = bearers.dead.get(t.key) ?? [];
       // a name a dead person of the tree bears as written is theirs as well: it stays, and is no sign of a living one
       const signs = near.filter((x) => !dead.some((d) => d.own && givenBy(d.who, x, said) === "sure"));
-      const of = [...new Set(theirs.filter((b) => signs.some((x) => givenBy(b.who, x, said))).map((b) => b.who.id))].sort(idOrder);
-      const place: Place = { id, path, words: around(said, t.start, t.end), ...(kind === "url" ? { from: 0, to: text.length } : { from: t.start, to: t.end }) };
+      const of = [...new Set(theirs.filter((b) => signs.some((x) => givenBy(b.who, x, said)) || (whose.includes(b.who) && near.some((x) => givenBy(b.who, x, said) === "sure"))).map((b) => b.who.id))].sort(idOrder);
       if (of.length) out.names.push({ ...place, of });
       const own = theirs.find((b) => b.own);
       if (!own || of.length || (!t.cap && kind !== "name" && kind !== "url")) continue;
