@@ -7,6 +7,7 @@ import path from "node:path";
 import type { Person } from "../../src/core/model.ts";
 import { processAlive } from "../../src/core/lock.ts";
 import { reviewOf, type ReviewSaid } from "../../src/core/resultreview.ts";
+import { agentsOnly } from "../helpers.ts";
 import { two, type Two } from "./task-two.helpers.ts";
 
 const images = path.join(import.meta.dirname, "..", "fixtures", "images");
@@ -80,13 +81,9 @@ export async function judged(t: TestContext, agents: string[] = ["claude"], ids?
   const x = await two(t, own, undefined, ids);
   const { w, there } = x;
   const o = { cwd: x.small };
-  w.env.PATH = [path.join(w.dir, "agents"), "/usr/bin", "/bin"].join(path.delimiter);
-  fs.mkdirSync(path.join(w.dir, "agents"), { recursive: true });
-  if (!fs.existsSync(path.join(w.dir, "agents", "node"))) fs.symlinkSync(process.execPath, path.join(w.dir, "agents", "node"));
-  for (const n of ["claude", "codex"]) fs.rmSync(path.join(w.dir, "agents", n), { force: true });
   const script = path.join(w.dir, "judge.mjs");
   fs.writeFileSync(script, AGENT);
-  for (const n of agents) fs.writeFileSync(path.join(w.dir, "agents", n), `#!/bin/sh\nexec "${process.execPath}" "${script}" ${n} "$@"\n`, { mode: 0o755 });
+  Object.assign(w.env, agentsOnly(path.join(w.dir, "agents"), script, agents));
   const log = path.join(w.dir, "judged.jsonl");
   running = () => (fs.existsSync(`${log}.pids`) ? fs.readFileSync(`${log}.pids`, "utf8").trim().split("\n").map(Number).filter(processAlive) : []);
   Object.assign(w.env, { FAKE_LOG: log, FAKE_JUDGE: path.join(w.dir, "judge.json"), CODEX_HOME: path.join(w.dir, "codex home"), ...(agents[0] === "codex" ? { STROM_AGENT: "codex" } : {}) });

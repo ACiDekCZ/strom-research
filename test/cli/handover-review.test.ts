@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { hasGit, until } from "../helpers.ts";
+import { agentGone, hasGit, until } from "../helpers.ts";
 import { reviewOf, reviewsDir } from "../../src/core/resultreview.ts";
 import { ask, type Said } from "./handover-app.helpers.ts";
 import { keyOf, ok, seen } from "./handover-review.helpers.ts";
@@ -99,7 +99,7 @@ test("the limit of the agent, no agent, a slow start: said as the app reads it",
   assert.deepEqual([limit.state, limit.code, limit.skipped.length], ["failed", "review.limit", limit.total], JSON.stringify(limit));
   // no agent on this computer
   await a.w.ok(["live", "stop"]);
-  fs.rmSync(path.join(a.w.dir, "agents", "claude"));
+  agentGone(path.join(a.w.dir, "agents"), "claude");
   fs.rmSync(reviewsDir(a.root), { recursive: true });
   const b = await a.at(a.root);
   const no = await ok(b.post(`${at}/review`, { base: plan.base }), 202);

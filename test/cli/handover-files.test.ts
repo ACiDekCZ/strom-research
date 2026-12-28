@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
 import { hasGit, until } from "../helpers.ts";
 import { cleanHandIn, HAND_IN, handInFile } from "../../src/core/handin.ts";
@@ -140,7 +141,7 @@ test("a result: of this research, of another one here, of nobody here, without i
 });
 
 test("a file not used for a day goes, with its name; one asked about stays; nothing else there is touched", () => {
-  const shared = fs.mkdtempSync(path.join(process.env.TMPDIR ?? "/tmp", "strom-aside-"));
+  const shared = fs.mkdtempSync(path.join(os.tmpdir(), "strom-aside-"));
   const [old, fresh] = ["a".repeat(64), "b".repeat(64)];
   const dir = path.join(shared, HAND_IN);
   assert.equal(cleanHandIn(shared), 0);

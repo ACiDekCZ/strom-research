@@ -1,5 +1,5 @@
 {
- "source": {"repo": "strom-beta", "commit": "353805a4", "collected": "the bridge's routes the app calls (fetch of the bridge and the devices' tunnel), each body that decides differently its own"},
+ "source": {"repo": "strom-beta", "commit": "353805a4", "collected": "the bridge's routes the app calls (fetch of the bridge and the devices' tunnel), each body that decides differently its own", "since": {"05c631db": ["GET review/decided"]}},
  "routes": [
   {"method": "GET", "route": "status", "example": "status"},
   {"method": "GET", "route": "status/<part>", "example": "status/queue"},
@@ -173,6 +173,7 @@
   {"method": "GET", "route": "health/<id>", "example": "health/C0001"},
   {"method": "GET", "route": "health/builtin", "example": "health/builtin"},
   {"method": "GET", "route": "review", "example": "review"},
+  {"method": "GET", "route": "review/decided", "example": "review/decided"},
   {"method": "POST", "route": "review", "example": "review", "body": {"do": "keep"}},
   {"method": "POST", "route": "review", "example": "review", "body": {"do": "drop"}},
   {"method": "POST", "route": "review", "example": "review", "body": {"do": "proposal"}},

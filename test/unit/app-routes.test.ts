@@ -178,6 +178,8 @@ const DEVICE = [
   "POST conflict/apply {}",
   // the tasks to look at again after a change of the tree, kept, dropped, taken as proposed, undone (spec 194 V2, V8)
   "GET review",
+  // all the agent decided, a page at a time (B097)
+  "GET review/decided",
   "POST review {\"do\":\"keep\"}",
   "POST review {\"do\":\"drop\"}",
   "POST review {\"do\":\"proposal\"}",

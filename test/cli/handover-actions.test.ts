@@ -6,8 +6,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { hasGit, until } from "../helpers.ts";
+import { hasGit, programsPath, until } from "../helpers.ts";
 import { readJob } from "../../src/core/handjobs.ts";
 import { TICKET_ENV } from "../../src/core/handkept.ts";
 import { Tree } from "../../src/core/tree.ts";
@@ -146,7 +147,7 @@ test("what the person has not seen is not handed over: the research changed, a l
 const HOLD = "STROM_TEST_HANDOVER_HOLD";
 for (const phase of ["reading", "scans", "saving"] as const)
   test(`called off, and its strom killed, while it is ${phase}: no file, no half of one, the task where it was`, opts, async () => {
-    const hold = path.join(fs.mkdtempSync(path.join(process.env.TMPDIR ?? "/tmp", "strom-hold-")), "stoj");
+    const hold = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "strom-hold-")), "stoj");
     fs.writeFileSync(hold, "");
     const a = await app({ env: { [HOLD]: `${phase}:${hold}` } });
     try {
@@ -196,7 +197,7 @@ for (const phase of ["reading", "scans", "saving"] as const)
   });
 
 test("done is said once the research is free: until then the job is at its end, a preview is answered; its strom killed there, it is done all the same", opts, async () => {
-  const hold = path.join(fs.mkdtempSync(path.join(process.env.TMPDIR ?? "/tmp", "strom-hold-")), "stoj");
+  const hold = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "strom-hold-")), "stoj");
   fs.writeFileSync(hold, "");
   const a = await app({ env: { [HOLD]: `written:${hold}` } });
   try {
@@ -219,7 +220,7 @@ test("done is said once the research is free: until then the job is at its end, 
 });
 
 test("no agent on this computer: a task is looked at, handed over, made again and taken back as anywhere", opts, async () => {
-  const a = await app({ env: { PATH: [path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter) } });
+  const a = await app({ env: { PATH: programsPath() } });
   try {
     const status = async () => (await a.get("status")).json;
     const before = await status();
@@ -262,7 +263,7 @@ test("nobody researches here: no preview, no file; the bridge ends while a file 
 });
 
 test("its strom killed with no bridge there: the next bridge leaves nothing of the file as it starts", opts, async () => {
-  const hold = path.join(fs.mkdtempSync(path.join(process.env.TMPDIR ?? "/tmp", "strom-hold-")), "stoj");
+  const hold = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "strom-hold-")), "stoj");
   fs.writeFileSync(hold, "");
   const a = await app({ env: { [HOLD]: `scans:${hold}` } });
   try {

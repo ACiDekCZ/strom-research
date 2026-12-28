@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { until } from "../helpers.ts";
+import { agentGone, until } from "../helpers.ts";
 import { stopReview } from "../../src/core/resultreview.ts";
 import { sha256 } from "../../src/core/seal.ts";
 import { accept, choose, made, opts, results, SURE, tty } from "./result-auto.helpers.ts";
@@ -45,7 +45,7 @@ test("a limit, an agent that fails, no agent here: nothing is written, what happ
     assert.deepEqual([r.json.review.state, r.json.review.code, results(x).length], ["failed", code, 0]);
   });
   const x = await made(t, false);
-  fs.rmSync(path.join(x.w.dir, "agents", "claude"));
+  agentGone(path.join(x.w.dir, "agents"), "claude");
   const r = await accept(x);
   assert.equal(r.code, 0, r.err);
   // a research without its agent here is the person's alone: nothing is said of one
