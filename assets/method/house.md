@@ -351,9 +351,12 @@ region; the catalogue of its archive, its library, its survey office):
 **Open it, then write it.** A source goes in once its page was opened and
 shows what it says it has: what it holds, its address, its years. What only a
 person can go through (a login, a refusal, a print, a reading room): `--by
-hand`, said as such, never as opened. Nothing of a kind found after a real
-search: `--none`, with where it was looked for — never a guess that there is
-something.
+hand`, said as such, never as opened. A service that finds nothing is not one
+that does not work: `--by hand` or `--gone` only after a try with an address
+that surely exists, written exactly, with its diacritics, in two
+municipalities. Nothing of a kind found after a real search: `--none`, with
+where it was looked for — never a guess that there is something. `--what` is
+short: about 250 characters, no log of what was tried.
 
     house sources add --region cz-bohemia --kind topography --what "<the topography: villages with their houses and owners>" --url https://example.org/topography --years 1785-1791
     house sources add --region cz-bohemia --kind land-registers --what "<the archive that keeps them, how to ask>" --by hand

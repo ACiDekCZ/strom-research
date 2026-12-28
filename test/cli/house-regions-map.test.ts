@@ -140,11 +140,12 @@ test("the map of the places before the point (item of the data): sure where it a
 });
 
 /** Three municipalities of one region said in three ways, houses on. */
-async function three(w: World): Promise<void> {
+async function three(w: World, says = (state: string) => [`state:${state}`, "state:Polska"], records = false): Promise<void> {
   await w.withTree("Lhotákovi");
   for (const [i, state] of ["Podkarpackie", "Karpatenvorland", "Malé Karpaty"].entries()) {
     const id = (await w.ok(["place", "add", `${["Lhota", "Dolní Lhota", "Horní Lhota"][i]}`, "--kind", "village", "--json"])).json.place.id as string;
-    await w.ok(["place", "identify", id, "--lat", String(40 + i / 10), "--lon", "-3.7", "--jurisdiction", `state:${state}`, "--jurisdiction", "state:Polska", "--why", "podle matriky"], AGENT);
+    await w.ok(["place", "identify", id, "--lat", String(40 + i / 10), "--lon", "-3.7", ...says(state).flatMap((x) => ["--jurisdiction", x]), "--why", "podle matriky"], AGENT);
+    if (records) await w.ok(["house", "add", id, "5"], USER);
   }
   const person = async (name: string) => (await w.ok(["person", "add", name, "--json"])).json.person.id as string;
   const [p1, p2, p3] = [await person("Kapradin /Lhoták/"), await person("Mlhoslav /Lhoták/"), await person("Ozubec /Lhoták/")];
@@ -198,6 +199,78 @@ test("a task an older strom made under its key is the region's: no second one, w
     raiseHouseTasks(open(w));
     raiseHouseTasks(open(w));
     assert.deepEqual(tasks(w), ["pl-male-karpaty open", "pl-woiwodschaft-karpatenvorland open", "podkarpackie open"]);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("municipalities recorded by their country alone: the brief asks for their region first; each settled, the task closes with no list of the country and the region gets its own; one that cannot be told: the country's list", opts, async () => {
+  const w = new World();
+  try {
+    await three(w, () => ["state:Polska"]);
+    await w.ok(["config", "set", "houses", "on", "--for-tree"], USER);
+    raiseHouseTasks(open(w));
+    assert.deepEqual(tasks(w), ["pl open"]);
+    const id = open(w).list<Task>("task").find((t) => t.origin === "house-region:pl")!.id;
+    const brief = (await w.ok(["brief", id], AGENT)).out;
+    assert.match(brief, /pl is a whole country: .*First the region of each, from its point or a source, never a guess: strom place verify L… --ok --jurisdiction "state:<region>"/u);
+    await w.ok(["session", "start", id], AGENT);
+    const settle = (place: string) => w.ok(["place", "verify", place, "--ok", "--jurisdiction", "state:Podkarpackie", "--why", "podle polohy"], AGENT);
+    await settle("L0001");
+    await settle("L0002");
+    // one left in the country alone: its list whole, as any
+    const early = await w.run(["session", "close", "--done", "hotovo", "--next", "—"], AGENT);
+    assert.equal(early.code, 2);
+    assert.match(early.err, /list of sources is not whole/u);
+    await settle("L0003");
+    await w.ok(["session", "close", "--done", "kraje zapsané", "--next", "—"], AGENT);
+    raiseHouseTasks(open(w));
+    assert.deepEqual(tasks(w), ["pl done", "pl-podkarpackie open"]);
+    assert.deepEqual(regionLists(open(w)), [], "no list of the country");
+    // a region of a known name is asked nothing of the kind
+    const next = open(w).list<Task>("task").find((t) => t.origin === "house-region:pl-podkarpackie")!.id;
+    assert.doesNotMatch((await w.ok(["brief", next], AGENT)).out, /is a whole country/u);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("asked by the person with the houses off, a country's task settled hands the wish over to the region", opts, async () => {
+  const w = new World();
+  try {
+    await three(w, () => ["state:Polska"], true);
+    await w.ok(["house", "sources", "find", "--region", "pl", "--yes"], USER);
+    const id = open(w).list<Task>("task").find((t) => t.origin === "house-region:pl")!.id;
+    await w.ok(["session", "start", id], AGENT);
+    for (const place of ["L0001", "L0002", "L0003"]) await w.ok(["place", "verify", place, "--ok", "--jurisdiction", "state:Podkarpackie", "--why", "podle polohy"], AGENT);
+    await w.ok(["session", "close", "--done", "kraje zapsané", "--next", "—"], AGENT);
+    assert.deepEqual(tasks(w), ["pl done", "pl-podkarpackie open"]);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("a source by hand is not told as not opened yet: what an agent has not opened is its own alone; a service is given up only after an honest try", opts, async () => {
+  const w = new World();
+  try {
+    await three(w);
+    const add = (args: string[]) => w.ok(["house", "sources", "add", "--region", "pl-podkarpackie", ...args], AGENT);
+    await add(["--kind", "pictures", "--what", "Pohlednice v muzeu", "--by", "hand", "--url", "https://example.org/pohlednice"]);
+    await add(["--kind", "aerial", "--what", "Letecké snímky", "--url", "https://example.org/snimky", "--opened"]);
+    const out = (await w.ok(["house", "sources", "--region", "pl-podkarpackie"], AGENT)).out;
+    assert.match(out, /by hand: Pohlednice v muzeu — https:\/\/example\.org\/pohlednice$/mu);
+    assert.match(out, /Letecké snímky — .* \[opened \d{4}-\d\d-\d\d\]$/mu);
+    // a shipped one the agent goes through and has not opened still says so
+    assert.match((await w.ok(["house", "sources", "--region", "cz-moravia"], AGENT)).out, /not opened yet/u);
+    seeded(w, ["pl-podkarpackie"]);
+    const id = open(w).list<Task>("task").find((t) => t.origin === "house-region:pl-podkarpackie")!.id;
+    const brief = (await w.ok(["brief", id], AGENT)).out.replace(/\s+/gu, " ");
+    assert.match(brief, /only after a try with an address that surely exists, written exactly, with its diacritics, in two municipalities/u);
+    // a long one is refused by nothing and cut by nothing
+    const long = "Popis pramene území. ".repeat(20).trim();
+    await add(["--kind", "topography", "--what", long, "--by", "hand"]);
+    assert.equal(regionLists(open(w))[0]!.sources.find((s) => s.kind === "topography")!.what, long);
+    assert.match((await w.ok(["help", "house", "sources", "add"], AGENT)).out, /about 250 characters/u);
   } finally {
     w.cleanup();
   }

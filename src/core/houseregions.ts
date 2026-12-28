@@ -16,8 +16,8 @@ import { houseRows, housesOfTask, houseWork, regionOfTask, regionOrigin, townOfT
 import type { House, Place, Task } from "./model.ts";
 import { phrase } from "./phrases.ts";
 import { create, update } from "./records.ts";
-import { findRegion, finishRegion, gapSaid, isOfRegion, kindsLacking, listOf, printOf, REGION_KIND_SAID, regionLists, regionRows, regionListLines, regionName, regionsAmong, regionStates, shippedSources, type RegionInUse, type RegionList, type RegionState } from "./regionsources.ts";
-import { sourceUnits } from "./sourceregion.ts";
+import { findRegion, finishRegion, gapSaid, isOfRegion, kindsLacking, listOf, printOf, REGION_KIND_SAID, regionLists, regionRows, regionListLines, regionName, regionsAmong, regionStates, houseTowns, shippedSources, type RegionInUse, type RegionList, type RegionState } from "./regionsources.ts";
+import { isCountryWide, settleRegion, sourceUnits } from "./sourceregion.ts";
 import { now, type Tree } from "./tree.ts";
 
 /** What the sources of a region take before this research measured such sessions (minutes): as a municipality's skeleton. */
@@ -256,10 +256,32 @@ export function regionLacks(tree: Tree, key: string): string[] {
   return kindsLacking(key, listOf(tree, key)).map((k) => `${k} (${REGION_KIND_SAID[k]}): a source, or that there is none — strom house sources add --region ${key} --kind ${k} --what "…" --url <…>, or --kind ${k} --none --what "<where it was looked for>"`);
 }
 
+/** Is a region's key a whole country whose regions strom does not know: what a municipality recorded by its country alone gives? */
+const countryAlone = (key: string): boolean => isCountryWide({ key, country: key.toUpperCase() }) && /^[a-z]{2}$/u.test(key) && !sourceUnits().some((u) => u.key === key);
+
+/**
+ * The regions a task of a whole country went over to: each of its municipalities has its region in its record since, and
+ * none of the research is left in the country alone. Undefined: the task makes the country's list, as any other.
+ */
+export function regionsSettled(tree: Tree, t: Task): RegionState[] | undefined {
+  const key = regionOfTask(t);
+  if (!key || t.refresh || !countryAlone(key) || !t.subject.length || listOf(tree, key)?.sources.length) return undefined;
+  const { regions, unsure } = regionsAmong(tree, new Set([...t.subject, ...houseTowns(tree)]));
+  if (regions.has(key) || unsure.some((u) => t.subject.includes(u.place))) return undefined;
+  return regionStates(tree, new Map([...regions.values()].filter((r) => r.places.some((p) => t.subject.includes(p))).flatMap((r) => r.places.map((p) => [p, 1] as const)))).regions;
+}
+
 /** A region's task closed done: its list holds, with the day and what strom shipped then. */
 export function regionTaskDone(tree: Tree, t: Task): void {
   const key = regionOfTask(t);
   if (!key || tree.dryRun) return;
+  const settled = regionsSettled(tree, t);
+  if (settled) {
+    // the person asked for them: what they asked is looked for in the regions (else made as any region's, the houses on)
+    const left = t.asked ? settled.filter((r) => r.state !== "found") : [];
+    if (left.length) askRegions(tree, left);
+    return;
+  }
   const list = listOf(tree, key);
   finishRegion(tree, list ? { ...(sourceUnits().find((u) => u.key === list.key) ?? {}), key: list.key, name: list.name, ...(list.country ? { country: list.country } : {}) } : findRegion(tree, key), t.refresh);
 }
@@ -284,6 +306,7 @@ export function regionBrief(tree: Tree, t: Task): string | undefined {
   return [
     `## The region ${at} (${name}): the sources of the history of its houses`,
     ...(places.length ? [`its municipalities in the research: ${places.map((p) => `${p.id} ${p.names[0]?.name ?? ""}`.trim()).join(", ")}`] : []),
+    ...(countryAlone(at) && !list?.sources.length ? [`${at} is a whole country: the records of these municipalities name no region of it. First the region of each, from its point or a source, never a guess: ${settleRegion(undefined, `"state:<region>"`)}. Each settled: close this task without a list, strom makes the region's own. Only where one cannot be told, or the country has no regions, the list is made here.`] : []),
     shipped ? "the list so far — strom ships it, for this research it is checked, corrected and completed here:" : "strom ships no source of this region: its list is made here from nothing.",
     ...regionListLines(tree, at),
     ...(others.length ? [`lists of the same country the research has: ${others.map((l) => `${l.key} ${l.name}`).join(", ")} — should ${at} be one of them under another name: strom house sources region ${at} --same-as <key>, then close`] : []),

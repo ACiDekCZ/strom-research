@@ -342,11 +342,11 @@ export function regionListLines(tree: Lister, key: string): string[] {
       const marks = [
         x.shipped ? "shipped" : undefined,
         x.origin === "user" ? "the person's" : undefined,
-        x.opened ? `opened ${x.opened}` : "not opened yet",
+        x.opened ? `opened ${x.opened}` : x.by === "hand" ? undefined : "not opened yet", // by hand is the person's to open: nothing is missing of it
         x.gone ? `gone ${x.gone}${x.why ? `: ${x.why}` : ""}` : x.failed ? `did not answer ${x.failed.join(", ")}` : undefined,
         x.off ? `left out by the person${x.off.why ? `: ${x.off.why}` : ""}` : undefined,
-      ];
-      return `  [${x.id}] ${x.kind ? `${x.kind}: ` : ""}${x.by === "hand" ? "by hand: " : x.by === "strom" ? "asked by strom: " : ""}${x.what}${x.years ? ` (${x.years})` : ""}${x.where ? ` — ${x.where}` : ""} [${marks.filter(Boolean).join(", ")}]`;
+      ].filter(Boolean);
+      return `  [${x.id}] ${x.kind ? `${x.kind}: ` : ""}${x.by === "hand" ? "by hand: " : x.by === "strom" ? "asked by strom: " : ""}${x.what}${x.years ? ` (${x.years})` : ""}${x.where ? ` — ${x.where}` : ""}${marks.length ? ` [${marks.join(", ")}]` : ""}`;
     }),
     ...none.map((n) => `  [${n.id}] ${n.kind}: not there${n.what ? ` — ${n.what}` : ""}`),
     ...(list?.gaps ?? []).map((g) => `  [${g.id}] not covered: ${gapSaid(tree, g)}${g.why ? ` — ${g.why}` : ""} [${g.seen ? `looked for ${g.seen}: what was found is above` : "not looked for yet"}]`),

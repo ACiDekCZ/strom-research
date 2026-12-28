@@ -2224,6 +2224,8 @@ register(
       "One source of the region: what it holds, its address, the years, who goes through it — the agent itself, which",
       "opened it in this session, or only the person by hand. Its kind is one of:",
       ...REGION_SOURCE_KINDS.map((k) => `  ${k.padEnd(14)} ${REGION_KIND_SAID[k]}`),
+      "--what is read at every house of the region: short, about 250 characters at most, with nothing of one municipality and",
+      "no log of what was tried — that, and what is longer, belongs to the municipality's own record.",
       "Nothing of a kind there: --none, with where it was looked for. A shipped source with a new address or other years:",
       "--of its ID. What the person wrote or left out stays: never written over by an agent. A list permits nothing: the",
       "terms of a new site are asked as of any other.",
@@ -2231,7 +2233,7 @@ register(
     options: [
       REGION,
       { name: "kind", type: "string", value: "<kind>", description: `${REGION_SOURCE_KINDS.join(", ")} (required, but with --of)` },
-      { name: "what", type: "string", value: "<text>", description: "what it holds, in the research language (required, but with --of); with --none where it was looked for", max: 1000 },
+      { name: "what", type: "string", value: "<text>", description: "what it holds, in the research language, short: about 250 characters (required, but with --of); with --none where it was looked for", max: 1000 },
       { name: "url", type: "string", value: "<url>", description: "its address" },
       { name: "years", type: "string", value: "<years>", description: 'the years it covers ("1785-1791")', max: 100 },
       { name: "by", type: "string", value: "agent|hand", description: "who goes through it (default agent with an address, else hand)" },

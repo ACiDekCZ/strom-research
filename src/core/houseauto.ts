@@ -5,7 +5,7 @@
 // A house the person asks for (strom house request, the Strom app's link house&do=search) comes on top whatever the
 // setting says. Off: the tasks raised by themselves are held (core/houses.ts houseHeld), nothing written.
 
-import { raiseRegions, regionLacks, regionsBridge, regionTaskDone, settleHandedRegions } from "./houseregions.ts";
+import { raiseRegions, regionLacks, regionsBridge, regionsSettled, regionTaskDone, settleHandedRegions } from "./houseregions.ts";
 import { houseStoryFacts, houseStoryOf, raiseHouseStories } from "./housestory.ts";
 import { UsageError } from "./errors.ts";
 import type { House, Input, Person, Place, Search, Session, Task } from "./model.ts";
@@ -870,6 +870,7 @@ export function houseDoneLacks(tree: Tree, t: Task, settings: Settings = new Set
   }
   const region = regionOfTask(t);
   if (work !== "house" && work !== "town" && region === undefined) return [];
+  if (region !== undefined && regionsSettled(tree, t)) return [];
   const sessions = tree.list<Session>("session").filter((s) => s.task === t.id && !s.from);
   const since = sessions.map((s) => s.started.slice(0, 10)).sort()[0] ?? "";
   const town = work === "town" ? townOfTask(t) : undefined;
