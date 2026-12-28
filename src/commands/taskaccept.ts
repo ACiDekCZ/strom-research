@@ -117,9 +117,9 @@ register({
     "value — by the key in brackets a proposal shows it with; no result offers it again.\n" +
     "--review has an agent read the scans and compare them with the result before the user decides: it only proposes, and\n" +
     "what it proposed is filled in and explained when the same command then asks at a terminal.\n" +
-    "Where the user chose at their own terminal that an agent decides these results (strom config set handover.decide.own,\n" +
-    "handover.decide.other), the agent looks at the result first and strom writes what it was sure of; the rest waits for\n" +
-    "the user, and strom task undo takes it back as any other.\n" +
+    "Where the user chose that an agent decides these results (at their own terminal: strom config set handover.decide.own,\n" +
+    "handover.decide.other; or in the Strom app on this computer), the agent looks at the result first and strom writes\n" +
+    "what it was sure of; the rest waits for the user, and strom task undo takes it back as any other.\n" +
     "Of several tasks that went as one file one plan, said task by task, what they share once, and one yes; those that\n" +
     "did not come back stay handed over.",
   args: [{ name: "file.zip", description: "the result, as it was sent back", required: true }],

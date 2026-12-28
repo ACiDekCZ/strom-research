@@ -1,7 +1,7 @@
 // Who decides the result of a task handed over (spec 201 U19): the person, or — where they said so before — the agent
 // that looked at it (core/resultreview.ts), whose sure answers strom writes itself (commands/resultauto.ts). Said apart
 // for a result of the person's own computer and for one of somebody else; the person decides both unless they chose
-// otherwise in their own terminal.
+// otherwise in their own terminal or in the Strom app on this computer.
 //
 // Where it is kept: strom's settings of this computer only (config.json: handoverDecide for every research,
 // handoverDecides for one by its folder), as the second reader's (core/secondreader.ts). Never in the research: its

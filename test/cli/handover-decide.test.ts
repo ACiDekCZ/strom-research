@@ -1,13 +1,13 @@
 // Who decides the results of tasks handed over (spec 201 U19), said apart for the person's own computer and for somebody
-// else: the person until they chose otherwise themselves in their terminal. Never by an agent, a window or the app's own
-// request; kept on this computer only — what a research carries about it says nothing.
+// else: the person until they chose otherwise themselves, in their terminal or in the Strom app on this computer. Never
+// by an agent, a window or a device; kept on this computer only — what a research carries about it says nothing.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { World, hasGit } from "../helpers.ts";
-import { app, done } from "./handover-app.helpers.ts";
+import { app, ask, done, ORIGIN } from "./handover-app.helpers.ts";
 import { parseLink, linkText } from "../../src/core/links.ts";
 
 const opts = { skip: !hasGit };
@@ -126,6 +126,70 @@ test("over the bridge: /status says who decides, the person again at once, the a
     for (const bad of [{}, { source: "own" }, { source: "all", decide: "human" }, { source: "own", decide: "person" }, { source: "own", decide: "human", more: 1 }]) assert.equal((await a.post("handover/decide", bad)).json.code, "handover.invalid");
   } finally {
     await done(a);
+  }
+});
+
+/** The Strom app in a browser on this computer: a page's fetch says so. */
+const BROWSER = { Origin: ORIGIN, "Sec-Fetch-Mode": "cors" };
+
+test("confirmed in the app on this computer the agent decides, for this research here alone; unconfirmed, by a device or by no browser: the link to the terminal, nothing changed", opts, async () => {
+  const a = await app();
+  try {
+    const send = (body: unknown, headers: Record<string, string> = BROWSER) => ask("POST", `${a.url}/handover/decide`, JSON.stringify(body), headers);
+    const said = async () => (await a.get("status")).json.handover.decide;
+    const tree = fs.readFileSync(path.join(a.root, "strom.json"), "utf8");
+    const head = a.head();
+    assert.ok((await a.get("status")).json.features.includes("decide.app"));
+    const yes = { source: "other", decide: "agent", confirmed: true };
+    for (const [body, headers] of [
+      [{ source: "other", decide: "agent" }, BROWSER],
+      [{ ...yes, confirmed: false }, BROWSER],
+      [yes, { Origin: ORIGIN }],
+      [yes, { ...BROWSER, "Sec-Fetch-Mode": "no-cors" }],
+      [yes, { ...BROWSER, "X-Strom-Device": "dv_0123456789abcdef" }],
+    ] as const) {
+      const r = await send(body, headers);
+      assert.deepEqual([r.status, r.json.code], [403, "handover.decide-link"], JSON.stringify([body, headers]));
+      assert.match(r.json.link, /decide=agent&source=other/u);
+    }
+    assert.equal((await send(yes, { "Sec-Fetch-Mode": "cors" })).status, 403, "no page of the Strom app");
+    for (const bad of [{ ...yes, confirmed: "true" }, { ...yes, confirmed: 1 }, { ...yes, more: 1 }]) assert.deepEqual(await send(bad).then((r) => [r.status, r.json.code]), [400, "handover.invalid"]);
+    assert.deepEqual(await said(), { own: "human", other: "human" });
+
+    const on = await send(yes);
+    assert.deepEqual([on.status, on.json], [200, { decide: { own: "human", other: "agent" } }]);
+    assert.deepEqual(await said(), { own: "human", other: "agent" });
+    assert.deepEqual(Object.values(config(a.w).handoverDecides), [{ other: "agent" }]);
+    assert.equal(config(a.w).handoverDecide, undefined, "this research alone");
+    assert.equal(fs.readFileSync(path.join(a.root, "strom.json"), "utf8"), tree, "nothing of it in the research");
+    assert.equal(a.head(), head);
+    assert.match(fs.readFileSync(path.join(a.root, ".strom", "live.log"), "utf8"), /✓ .*rozhoduje AI/u);
+
+    // the person again, from anywhere
+    const back = await send({ source: "other", decide: "human" }, { Origin: ORIGIN });
+    assert.deepEqual([back.status, back.json], [200, { decide: { own: "human", other: "human" } }]);
+  } finally {
+    await done(a);
+  }
+});
+
+test("the app's environment lets the agent decide in one research only, never an agent's or a device's strom", opts, async () => {
+  const w = new World();
+  try {
+    await w.withTree();
+    const APP = { STROM_FOR_APP: "1", STROM_NONINTERACTIVE: "1" };
+    const set = (key: string, env: Record<string, string>, scope = ["--for-tree"]) => w.run(["config", "set", key, "agent", ...scope], { env }).then((r) => r.code);
+    await w.ok(["config", "set", "hypotheses.decide", "person", "--for-tree"]);
+    for (const key of [...KEYS, "hypotheses.decide"]) {
+      for (const [k, v] of [["AI_AGENT", "1"], ["CLAUDECODE", "1"], ["STROM_SESSION", "N000001"], ["STROM_VIA_DEVICE", "any"]] as const) assert.equal(await set(key, { ...APP, [k]: v }), 4, `${key} ${k}`);
+    }
+    for (const key of KEYS) assert.equal(await set(key, APP, []), 4, "every research at once: the terminal's");
+    assert.deepEqual(await decide(w), ["human", "human"]);
+    for (const key of [...KEYS, "hypotheses.decide"]) assert.equal(await set(key, APP), 0, key);
+    assert.deepEqual(await decide(w), ["agent", "agent"]);
+    assert.equal((await w.ok(["config", "get", "hypotheses.decide"])).out.trim(), "agent");
+  } finally {
+    w.cleanup();
   }
 });
 

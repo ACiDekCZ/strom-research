@@ -732,7 +732,9 @@
 //                          person, in the terminal), 503 research.busy (feature stories.history). /status: stories.history
 //                          (on while the history is on, unless turned off); an approved story is never rewritten for it
 //   POST <token>/hypotheses {"decide": "person"|"agent"}: who decides the hypotheses of this research (hypotheses.decide in
-//                          its strom.json) — {ok, decide, head, parent}; "agent" is the person's alone: 403 hypotheses.link
+//                          its strom.json) — {ok, decide, head, parent}; "agent" is the person's alone: with
+//                          "confirmed": true (feature decide.app, spec 201 K3.12: the app said what it means and the
+//                          person agreed) from the app's own browser on this computer, else 403 hypotheses.link
 //                          with the link strom-research://hypotheses?tree=…&decide=agent (the terminal asks); 400
 //                          hypotheses.invalid, 409 hypotheses.archive, 503 research.busy (feature hypotheses.decide).
 //                          /status hypotheses {decide} (none in an archive or a research waiting for its agent)
@@ -1397,7 +1399,9 @@
 //                          read at each ask; a conflict it proposed of: waiting[].proposal {choice, reason, source?, by, at}
 //   POST /handover/decide  who decides the results of tasks handed over (feature task.handover.decide, spec 201 U19;
 //                          core/handoverdecide.ts): {source: own|other, decide: human|agent} → human 200 {decide {own, other}};
-//                          agent 403 handover.decide-link {link}, turned on in the person's own terminal alone. As it stands:
+//                          agent the same with "confirmed": true (feature decide.app: the app said what it means and the
+//                          person agreed) from the app's own browser on this computer, else 403 handover.decide-link {link},
+//                          turned on in the person's own terminal. As it stands:
 //                          /status.handover.decide (human both in a research with no agent). The agent decides a result by
 //                          device/handover/accept {file, base, auto: true}: the look with auto: true → 202 {state, auto, …},
 //                          200 once it had its turn at that file (one only); 409 review.running {file} (the person's look, or
@@ -1567,7 +1571,7 @@
 // written then (a send, an original) is finished; only new requests need the
 // new secret. Nothing is replaced on a timer.
 
-import { decideKey, DECIDE_SOURCES, handoverDecides } from "./handoverdecide.ts";
+import { decideKey, DECIDE_SOURCES, handoverDecides, type DecideSource } from "./handoverdecide.ts";
 import { isSharedNumber } from "./sharednumber.ts";
 import { claudeLoginSeen, type LoginSeen } from "./claudedir.ts";
 import { factIn, factNow, settleVerify, verifyCounts } from "./verify.ts";
@@ -3113,13 +3117,13 @@ const DELETED_MAX = 2000;
 /** The most of a body of POST /material/save: 500 files with their titles and people. */
 export const MATERIAL_SAVE_BODY_MAX = 4 * 1024 * 1024;
 
-export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "lineage.names", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "person.primary.both", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "waiting.offLine", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.deleted", "waiting.missing", "sync.base", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort", "material.save", "material.save.regions", "lists.agent", "lists.describe", "lists.kinds", "tasks.lists", "task.review", "task.review.run", "task.review.agent", "hypothesis.move", "conflict.apply", "busy.holding", "waiting.answer.whole", "waiting.place.persons", "waiting.detail", "house.keys", "house.request.top", "house.request.town", "house.locate.notFound", "house.locationOk", "house.queuePos", "material.thumb.kinds", "house.window", "house.extend", "house.family", "house.familyFind", "house.familyCheck", "house.residentLink", "house.residentSame", "sync.deleted", "conflict.gone", "work.gateOff", "run.limitLink", "settings.secondReader", "readings.who", "material.sort.what", "batch.what", "status.mainPerson", "archives.app", "archives.device", "task.handover", "task.handover.many", "task.handover.review", "task.handover.decide", "task.handover.device"] as const;
+export const BRIDGE_FEATURES = ["sync.again", "sync.undoneSince", "sync.takenBack", "sync.conflictEdit", "sync.since", "sync.ids", "family.noCouple", "family.alone", "adopt.transfer", "adopt.empty", "material.list", "person.titles", "media.codes", "hypothesis.links", "status.recent", "spend.readers", "hypothesis.intree", "archive.permission", "task.check", "waiting.groups", "waiting.sent", "waiting.note", "batch.kept", "live.end", "whats.new", "terminal.choice", "person.marriedSurname", "phone", "read.now", "read.sync", "excerpt.get", "log.sources", "material.assign", "material.thumb", "seal.foreign", "tree.state", "disk.full", "tree.notDownloaded", "sync.removed", "tree.kind", "experiments", "experiments.off", "experiments.link", "experiments.split", "history.events", "history.hide", "experiments.pace", "history.first", "history.regions", "history.hide.all", "history.skip", "history.map", "history.delete", "history.delete.restore", "stories.history", "history.place", "surnames.suggest", "surnames.read", "lineage.read", "lineage.names", "duplicates.judge", "quality.dismiss", "quality.read", "person.primary", "person.primary.both", "fixes.list", "fixes.towns", "history.back", "places.identify", "places.answer", "places.undo", "tasks.offLine", "status.busy", "history.kinds", "history.align", "places.nameKinds", "directions.edit", "directions.order", "directions.found", "directions.people", "directions.places", "offLine.branches", "queue.own", "story.sources", "queue.page", "status.parts", "waiting.answer", "waiting.answer.edit", "browser.state", "working.place", "working.family", "working.helps", "hypotheses.decide", "sources.confirm", "read.sourceTask", "read.sourceTask.unsure", "read.choose", "read.choices.now", "read.source", "read.sourceEntry", "read.blindText", "read.kinds", "read.variantKind", "read.readerState", "live.idle", "live.stop", "live.start", "sources.proposal", "sources.proposal.undo", "origin", "origin.ids", "origin.import", "verify", "verify.bulk", "facts.confirm", "verify.stop", "verify.seen", "ged.stale", "facts.confirm.value", "ged.etag", "ged.imagesByHash", "hypothesis.decide.link", "hypotheses.accept.link", "sources.fields", "sources.split", "queue.search", "queue.next", "work.link", "run.tasks", "queue.kind", "work.tasks", "verify.tryFirst", "event.share", "citations.order", "sync.notWritten.codes", "citations.main", "citations.remove", "books", "media.app", "material.links", "material.edit", "material.uses", "material.sort", "tasks.audit", "handoffs", "material.sourceOf", "material.left", "material.sameAs", "material.accepted", "material.decided", "material.sortRun", "material.delete", "inbox.aside", "source.retract", "material.trees", "census", "house", "house.material", "house.confirm", "house.import", "house.auto", "house.request", "house.chat", "house.look", "house.story", "house.located", "house.lookKnown", "house.storyState", "house.lookImage", "agent.login", "name-status", "task.holds", "archive.holds", "media.queued", "media.known", "intake.auto", "run.lines", "run.agents", "run.stop", "run.limit", "directions.move", "sync.mediaRef", "person.contact", "person.marriageOrder", "media.list", "media.list.source", "waiting.gain", "waiting.offLine", "sort.confirm", "working.saving", "waiting.retry", "sort.confirm.app", "run.confirm", "finds", "finds.person", "glance", "people.search", "waiting.import", "waiting.deleted", "waiting.missing", "sync.base", "waiting.sentDay", "waiting.persons", "material.houses", "health", "health.ai", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "log.since", "diary.houses", "working.sessionSince", "queue.state", "queue.kinds", "queue.ownNext", "queue.bulk", "queue.searchPos", "task.takeBack", "run.choose", "settings.agent", "run.finish", "browser.fix", "books.whole", "books.fix", "inbox.zip", "ask", "find", "history.tasks", "history.plan", "history.drop.keep", "history.delete.bulk", "history.hide.bulk", "experiments.historyMode", "experiments.historyPlaces.on", "history.place.direct", "task.instruction", "task.undo", "app.records", "quality.house", "decide.here", "decide.parents", "decide.person", "decide.note", "decide.bulk", "decide.by", "decide.claims", "hypothesis.stays", "hypothesis.wrote", "waiting.check", "here.state", "ged.building", "house.picture", "house.takePicture", "directions.suggest", "health.now", "house.findPicture", "house.pictureKind", "settings.privatePictures", "house.manualTask", "house.locate", "house.requestMany", "house.storyMany", "material.regions", "material.regions.find", "regions.auto", "material.noSort", "material.save", "material.save.regions", "lists.agent", "lists.describe", "lists.kinds", "tasks.lists", "task.review", "task.review.run", "task.review.agent", "hypothesis.move", "conflict.apply", "busy.holding", "waiting.answer.whole", "waiting.place.persons", "waiting.detail", "house.keys", "house.request.top", "house.request.town", "house.locate.notFound", "house.locationOk", "house.queuePos", "material.thumb.kinds", "house.window", "house.extend", "house.family", "house.familyFind", "house.familyCheck", "house.residentLink", "house.residentSame", "sync.deleted", "conflict.gone", "work.gateOff", "run.limitLink", "settings.secondReader", "readings.who", "material.sort.what", "batch.what", "status.mainPerson", "archives.app", "archives.device", "task.handover", "task.handover.many", "task.handover.review", "task.handover.decide", "task.handover.device", "decide.app"] as const;
 
 /**
  * What only a research with its agent here does (accepts.read: none in an archive, nor where it waits for its agent);
  * finds: what an agent found, which an archive never says (GET finds answers none there).
  */
-const AGENT_FEATURES: ReadonlySet<string> = new Set(["work.gateOff", "run.limitLink", "settings.secondReader", "agent.login", "material.sort", "material.sort.what", "batch.what", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "run.choose", "settings.agent", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "house.takePicture", "house.findPicture", "house.locate", "house.requestMany", "house.storyMany", "house.request.top", "house.request.town", "house.extend", "house.familyFind", "house.familyCheck", "health.ai", "health.now", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on", "material.regions.find", "regions.auto", "lists.agent", "lists.describe", "tasks.lists", "task.review.run", "task.review.agent", "archives.app", "archives.device"]);
+const AGENT_FEATURES: ReadonlySet<string> = new Set(["work.gateOff", "run.limitLink", "settings.secondReader", "agent.login", "material.sort", "material.sort.what", "batch.what", "material.decided", "run.lines", "run.agents", "run.stop", "run.limit", "run.choose", "settings.agent", "directions.move", "sort.confirm", "sort.confirm.app", "run.confirm", "finds", "finds.person", "house.import", "house.request", "house.chat", "house.story", "house.takePicture", "house.findPicture", "house.locate", "house.requestMany", "house.storyMany", "house.request.top", "house.request.town", "house.extend", "house.familyFind", "house.familyCheck", "health.ai", "health.now", "audit.decide", "audit.acceptNext", "diary", "diary.range", "diary.search", "diary.houses", "ask", "history.plan", "history.place.direct", "experiments.historyMode", "experiments.historyPlaces.on", "material.regions.find", "regions.auto", "lists.agent", "lists.describe", "tasks.lists", "task.review.run", "task.review.agent", "archives.app", "archives.device", "decide.app"]);
 const withoutAgent = (features: readonly string[]): readonly string[] => features.filter((f) => !AGENT_FEATURES.has(f));
 /**
  * The sample research (strom demo, spec 143 K2.2): looked through as a research, but nothing that starts or offers an
@@ -3127,7 +3131,7 @@ const withoutAgent = (features: readonly string[]): readonly string[] => feature
  * returned to the agent (waiting.retry) and the bulk verification it does (verify.bulk, verify.tryFirst); what waits
  * carries no chat with the agent (core/waiting.ts) and accepts no reading at once (accepts.read).
  */
-const DEMO_HIDDEN: ReadonlySet<string> = new Set(["work.link", "run.tasks", "work.tasks", "waiting.retry", "verify.bulk", "verify.tryFirst", "archives.app", "archives.device", "task.handover", "task.handover.many", "task.handover.review", "task.handover.decide", "task.handover.device"]);
+const DEMO_HIDDEN: ReadonlySet<string> = new Set(["decide.app", "work.link", "run.tasks", "work.tasks", "waiting.retry", "verify.bulk", "verify.tryFirst", "archives.app", "archives.device", "task.handover", "task.handover.many", "task.handover.review", "task.handover.decide", "task.handover.device"]);
 /** What an archive has nothing of though a research waiting for its agent does: a task handed over (spec 201 2.0). */
 const ARCHIVE_HIDDEN: ReadonlySet<string> = new Set(["task.handover", "task.handover.many", "task.handover.review", "task.handover.decide", "task.handover.device"]);
 const forDemo = (features: readonly string[]): readonly string[] => withoutAgent(features).filter((f) => !DEMO_HIDDEN.has(f));
@@ -6210,7 +6214,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     // the Strom app paired here: its pairing, its sealed requests (a decision of the person's own), the list of them
     if (t === token && what === "device" && here.answer(req, res, origin, sub, act, rest)) return;
     if (req.method === "POST" && t === token && what === "handover" && sub === "decide" && !act) {
-      writeFor(req, res, origin, handoverDecideWrite());
+      writeFor(req, res, origin, handoverDecideWrite(req));
       return;
     }
     if (t === token && what === "handover" && taskHands.answer(req, res, origin, sub, act, rest, tail, past)) return;
@@ -6400,7 +6404,7 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       return;
     }
     if (req.method === "POST" && t === token && what === "hypotheses" && !sub) {
-      writeFor(req, res, origin, hypothesesWrite());
+      writeFor(req, res, origin, hypothesesWrite(req));
       return;
     }
     if (req.method === "POST" && t === token && what === "sources" && sub === "confirm" && !act) {
@@ -11165,7 +11169,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
 
   /**
    * Who may take a question away from the app (spec 123 P2: sort.confirm no, run.confirm no — a standing yes to what the
-   * agent and its readers spend): only the Strom app in a browser on this computer, the person's switch confirmed in the
+   * agent and its readers spend) or let the agent decide (spec 201 K3.12: the hypotheses, the results of tasks handed
+   * over): only the Strom app in a browser on this computer, the person's switch confirmed in the
    * app's own dialog. Never a device of the home network (its gateway names it: "device") nor what is no browser's fetch
    * (a page's fetch says Sec-Fetch-Mode: cors, which a program has to make up: "browser"). undefined: it may. A fence,
    * not a vault: an agent that read the bridge's secret could make up the browser's headers too — kept away by the tree's
@@ -12072,34 +12077,42 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
     };
   };
 
+  /** `confirmed` of a body: that the app said what the agent deciding means and the person agreed; left out or false: it did not. */
+  const confirmedSaid = (v: unknown): boolean => v === undefined || typeof v === "boolean";
+
   /**
    * Who decides the hypotheses as the app sets it (POST /hypotheses {"decide": "person"|"agent"}): for this tree (strom
-   * config set hypotheses.decide … --for-tree). Back to the person at once; the agent deciding is the person's yes alone,
-   * in the terminal: 403 hypotheses.link with the link strom-research://hypotheses?tree=…&decide=agent. 409
-   * hypotheses.archive (nobody decides there), 400 hypotheses.invalid.
+   * config set hypotheses.decide … --for-tree). Back to the person at once; the agent deciding is the person's yes alone:
+   * in the app on this computer, which said what it means ("confirmed": true, feature decide.app; lowersFrom; said in
+   * live.log), else in the terminal: 403 hypotheses.link with the link strom-research://hypotheses?tree=…&decide=agent.
+   * 409 hypotheses.archive (nobody decides there), 400 hypotheses.invalid.
    */
-  const hypothesesWrite = (): AppWrite => {
+  const hypothesesWrite = (req: http.IncomingMessage): AppWrite => {
     let before = "";
+    let agent = false;
     return {
       what: "who decides the hypotheses",
       codes: { badBody: "hypotheses.invalid", busy: "research.busy", failed: "hypotheses.failed" },
       busyStatus: 503,
       ask(tree, body) {
-        const keys = Object.keys(body);
-        if (keys.length !== 1 || (body.decide !== "person" && body.decide !== "agent")) return { code: 400, body: refusal(`the body: {"decide": "person"} or {"decide": "agent"}`, "hypotheses.invalid") };
+        const { decide, confirmed, ...more } = body;
+        if (Object.keys(more).length || !confirmedSaid(confirmed) || (decide !== "person" && decide !== "agent")) return { code: 400, body: refusal(`the body: {"decide": "person"} or {"decide": "agent", "confirmed": true}`, "hypotheses.invalid") };
         if (actsAsArchive(tree)) return { code: 409, body: refusal("nobody researches here: no hypothesis is decided by an agent", "hypotheses.archive") };
         const settings = new Settings(env, {});
         before = headHere();
-        if (settings.hypothesesDecide(tree.config) === body.decide) return { code: 200, body: { ok: true, decide: body.decide, head: before, parent: before } };
-        if (body.decide === "agent") {
+        if (settings.hypothesesDecide(tree.config) === decide) return { code: 200, body: { ok: true, decide, head: before, parent: before } };
+        agent = decide === "agent";
+        if (agent && (confirmed !== true || lowersFrom(req))) {
           // the person's yes in the terminal the link opens (the link's action registered by cli/menu-links.ts)
           const link = `${linkScheme(env)}://hypotheses?${new URLSearchParams({ tree: tree.config.id, decide: "agent" })}`;
           return { code: 403, body: { ...said(tree.lang, "ui.hypotheses.link"), link } };
         }
-        return { args: ["config", "set", "hypotheses.decide", "person", "--for-tree"] };
+        return { args: ["config", "set", "hypotheses.decide", decide, "--for-tree"] };
       },
-      done(_tree, _data, h) {
-        return { ok: true, decide: "person", head: h, parent: before };
+      done(tree, _data, h) {
+        const decide = new Settings(env, {}).hypothesesDecide(Tree.open(tree.root, env).config);
+        if (agent && decide === "agent") noteLive(root, ui(langOf(root, env), "ui.link.hypotheses.agent.done"));
+        return { ok: true, decide, head: h, parent: before };
       },
       refused() {
         return undefined;
@@ -12108,29 +12121,36 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   };
 
   /**
-   * Who decides the results of tasks handed over (POST /handover/decide {source, decide}; core/handoverdecide.ts): the
-   * person again at once (strom config set handover.decide.<source> human --for-tree); the agent only on the person's yes
-   * in the terminal the link opens: 403 handover.decide-link, of the app paired here too. 409 handover.archive, 400
-   * handover.invalid.
+   * Who decides the results of tasks handed over (POST /handover/decide {source, decide, confirmed?}; core/handoverdecide.ts):
+   * the person again at once (strom config set handover.decide.<source> human --for-tree); the agent only on the person's
+   * yes, as with the hypotheses: "confirmed": true from the app on this computer, else in the terminal the link opens
+   * (403 handover.decide-link). 409 handover.archive, 400 handover.invalid.
    */
-  const handoverDecideWrite = (): AppWrite => {
+  const handoverDecideWrite = (req: http.IncomingMessage): AppWrite => {
+    let agent: DecideSource | undefined;
     const now = () => ({ decide: handoverDecides(new Settings(env, {}), root) });
     return {
       what: "who decides the results of tasks handed over",
       codes: { badBody: "handover.invalid", busy: "research.busy", failed: "handover.failed" },
       busyStatus: 503,
       ask(tree, body) {
-        const source = DECIDE_SOURCES.find((s) => s === body.source);
-        if (Object.keys(body).length !== 2 || !source || (body.decide !== "human" && body.decide !== "agent")) return { code: 400, body: refusal(`the body: {"source": "own"|"other", "decide": "human"|"agent"}`, "handover.invalid") };
+        const { source: whose, decide, confirmed, ...more } = body;
+        const source = DECIDE_SOURCES.find((s) => s === whose);
+        if (Object.keys(more).length || !confirmedSaid(confirmed) || !source || (decide !== "human" && decide !== "agent")) return { code: 400, body: refusal(`the body: {"source": "own"|"other", "decide": "human"} or {"source": …, "decide": "agent", "confirmed": true}`, "handover.invalid") };
         if (actsAsArchive(tree)) return { code: 409, body: refusal("nobody researches here: no result is decided by an agent", "handover.archive") };
-        if (now().decide[source] === body.decide) return { code: 200, body: now() };
-        if (body.decide === "agent") {
+        if (now().decide[source] === decide) return { code: 200, body: now() };
+        if (decide === "agent") agent = source;
+        if (agent && (confirmed !== true || lowersFrom(req))) {
           const link = `${linkScheme(env)}://handover?${new URLSearchParams({ tree: tree.config.id, decide: "agent", source })}`;
           return { code: 403, body: { ...said(tree.lang, "ui.handover.decide.link"), link } };
         }
-        return { args: ["config", "set", decideKey(source), "human", "--for-tree"] };
+        return { args: ["config", "set", decideKey(source), decide, "--for-tree"] };
       },
-      done: now,
+      done() {
+        const is = now();
+        if (agent && is.decide[agent] === "agent") noteLive(root, ui(langOf(root, env), agent === "own" ? "ui.link.handover.own.done" : "ui.link.handover.other.done"));
+        return is;
+      },
       refused() {
         return undefined;
       },

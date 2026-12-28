@@ -199,6 +199,8 @@ test("the agent's look asked for from the phone, followed and stopped; the agent
   const on = await p.post("handover/decide", { source: "other", decide: "agent" });
   assert.deepEqual([on.status, on.json.code, on.json.params.action, on.json.link], [403, "device.computer-only", "handover.decide", undefined]);
   assert.match(on.json.text, /počítač|computer/u);
+  // confirmed on the phone it is not either, neither of the hypotheses
+  for (const [p2, body] of [["handover/decide", { source: "other", decide: "agent", confirmed: true }], ["hypotheses", { decide: "agent", confirmed: true }]] as const) assert.deepEqual(await p.post(p2, body).then((r) => [r.status, r.json.code]), [403, "device.computer-only"], p2);
   assert.equal(a.head(), head);
   assert.equal((await p.get("status")).json.handover.decide.other, "human");
   const off = await p.post("handover/decide", { source: "other", decide: "human" });

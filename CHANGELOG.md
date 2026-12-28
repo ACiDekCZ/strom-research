@@ -34,7 +34,7 @@ The changes of each version in short. The full notes and the install lines are o
   result comes, nobody here works on the task (`strom task hand T0002 --back` takes it back). An agent can look at a
   result first (`--review`): it compares it with the research and the scans and proposes an answer to each item, with
   its reason. *Who decides the results of tasks handed over* is set apart for one's own computer and for somebody else:
-  a person, unless the AI is chosen in the terminal. strom then writes only what the agent is sure of and the rest
+  a person, unless the AI is chosen. strom then writes only what the agent is sure of and the rest
   waits; whether somebody else's person is one of the tree already is always decided by a person. The Strom app (from
   3.42.0) does all of it on this computer without the terminal, with one task or several, and a paired phone or tablet
   can take a result in. A fact, a source and a search say whom they came from, in the app alone.

@@ -1552,13 +1552,21 @@ function layerChange(ctx: Context, key: string, value: string | number | undefin
   return { now: readStored(treeSettings(ctx), key, agent) ?? user, next: value ?? user };
 }
 
+/**
+ * The agent let decide in this research from the Strom app on this computer (spec 201 K3.12): the bridge writes it in
+ * the app's environment once the app said what it means and the person agreed (live.ts lowersFrom) — never an agent, a
+ * device of the home network, nor for every research at once.
+ */
+const decidedInApp = (ctx: Context, value: string | number | undefined, forTree: boolean): boolean =>
+  forTree && value === "agent" && ctx.env.STROM_FOR_APP === "1" && !isAgent(ctx.env) && ctx.env.STROM_VIA_DEVICE === undefined;
+
 /** What only the user decides: their edits in the Strom app winning over records, sends written unasked, the agent deciding the hypotheses. */
 function syncDecisions(ctx: Context, key: string, value: string | number | undefined, scope: "tree" | "user"): void {
   if (key === "hypotheses.decide") {
     // undefined is the default (the agent): storing agent where the person is set, or removing the person, lets the agent
     // decide — the person's yes alone; agent stored where nothing is set changes nothing of who decides now, still the person's
     const { now, next } = layerChange(ctx, key, value, scope);
-    if (next !== now && (next ?? "agent") === "agent" && now !== "agent")
+    if (next !== now && (next ?? "agent") === "agent" && now !== "agent" && !decidedInApp(ctx, value, scope === "tree"))
       ctx.requireHuman(
         "Let the agent decide the hypotheses (the uncertain links between people) itself, once a cited record points to one variant — and the tasks to look at again after a change of the tree?",
         next === undefined ? `strom config unset hypotheses.decide${scope === "tree" ? " --for-tree" : ""}` : `strom config set hypotheses.decide agent${scope === "tree" ? " --for-tree" : ""}`,
@@ -2007,15 +2015,16 @@ async function sortDecision(ctx: Context, key: string, value: string | number | 
 
 /**
  * Who decides the results of tasks handed over (core/handoverdecide.ts), of this computer or of one research on it: the
- * agent only on the person's own yes in their terminal — no window, no link and no app stands for it —, the person again
- * by anybody. Undefined: another setting. false: the person said no — nothing changed.
+ * agent only on the person's own yes in their terminal or, for one research, in the Strom app on this computer
+ * (decidedInApp) — no window and no link stands for it —, the person again by anybody. Undefined: another setting.
+ * false: the person said no — nothing changed.
  */
 async function decideSetting(ctx: Context, key: string, value: string | undefined, forTree: boolean): Promise<boolean | undefined> {
   const source = decideSource(key);
   if (!source) return undefined;
   const root = forTree ? ctx.tree().root : undefined;
   const next = value as Decides | undefined;
-  if (letsAgent(ctx.settings.config, source, next, root)) {
+  if (letsAgent(ctx.settings.config, source, next, root) && !decidedInApp(ctx, next, forTree)) {
     const set = `strom config ${next === undefined ? "unset" : "set"} ${key}${next === undefined ? "" : ` ${next}`}${forTree ? " --for-tree" : ""}`;
     const question = `Let the agent decide the results of tasks handed over ${source === "own" ? "to another computer of the user" : "to somebody else"}${forTree ? " in this research" : ", in every research on this computer"} — strom writes what it is sure of, the rest waits for the user?`;
     if (!(await ctx.requireHumanYes(question, set, key, ui(ctx.uiLang(), source === "own" ? "ui.consent.handover.own" : "ui.consent.handover.other"), { window: false }))) return false;
@@ -2432,14 +2441,16 @@ register(
       "cited record points to one variant (strom hypothesis decide), never changing the user's decision; person — the agent",
       "proposes a decision (strom hypothesis propose), the user decides it in What waits. Back to the person at any time:",
       "strom config set hypotheses.decide person (--for-tree: this tree only); agent again only by the user (in their own",
-      "terminal, or strom setup — it recommends agent). strom config where shows each one. The same value decides the tasks",
+      "terminal, the Strom app on this computer, or strom setup — it recommends agent). strom config where shows each",
+      "one. The same value decides the tasks",
       "to look at again after a change of the tree (strom task review): agent — its run keeps, rewords, drops or merges them,",
       "each undone by the user (--undo); the user's own tasks and what it is not sure of it only proposes. A value set for the",
       "hypotheses before holds for them too; proposals already waiting stay the user's.",
       "handover.decide.own, handover.decide.other: human (default) | agent — who decides the result of a task handed over, of",
       "the user's own computer and of somebody else. agent: strom task accept has an agent look at the result and strom writes",
       "what it is sure of as one change (strom task undo takes it back), the rest waits for the user. Kept on this computer",
-      "only, never with the research; agent only by the user in their own terminal (an agent is refused, code 4).",
+      "only, never with the research; agent only by the user in their own terminal or, for one research, in the Strom app on",
+      "this computer (an agent is refused, code 4).",
     ].join("\n"),
     options: [{ name: "for-tree", type: "boolean", description: "only for the current tree (saved in its strom.json)" }],
     examples: ["strom config set lang cs", 'strom config set shared "/Volumes/Big/strom-shared"', "strom config set model.vision opus --for-tree", "strom config set run.minutes 45", "strom config set hypotheses.decide person --for-tree"],

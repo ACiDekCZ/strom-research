@@ -198,6 +198,8 @@ const DENIED: [...Case, string][] = [
   ["POST", `handover/files/${SHA}`, {}, "handover.files"],
   ["POST", "handover/jobs/j1", {}, "handover.jobs"],
   ["POST", "handover/decide", { source: "other", decide: "agent" }, "handover.decide"],
+  ["POST", "handover/decide", { source: "other", decide: "agent", confirmed: true }, "handover.decide"],
+  ["POST", "hypotheses", { decide: "agent", confirmed: true }, "hypotheses"],
   ["POST", "handover/decide", {}, "handover.decide"],
   ...["hand", "again", "open", "return", "reveal", "accept", "undo", "take-back", "hand-again", "snooze"].map((act): [...Case, string] => ["POST", `handover/${act}`, { file: SHA }, `handover.${act}`]),
   // the agent's work in a terminal (device/agent, the gateway's own), and what the bridge never takes so

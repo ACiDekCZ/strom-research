@@ -341,9 +341,9 @@ test("the Strom file with a decided hypothesis is written for every version of t
 });
 
 type Info = { pid: number; port: number; token: string; url: string };
-function ask(url: string, opt: { method?: string; body?: string } = {}): Promise<{ status: number; body: any }> {
+function ask(url: string, opt: { method?: string; body?: string; headers?: Record<string, string> } = {}): Promise<{ status: number; body: any }> {
   return new Promise((resolve, reject) => {
-    const headers: Record<string, string> = { Origin: APP };
+    const headers: Record<string, string> = { Origin: APP, ...opt.headers };
     if (opt.body !== undefined) headers["Content-Type"] = "text/plain; charset=utf-8";
     const req = http.request(url, { agent: false, method: opt.method ?? "GET", headers }, (res) => {
       let text = "";
@@ -363,9 +363,9 @@ function ask(url: string, opt: { method?: string; body?: string } = {}): Promise
     req.end(opt.body);
   });
 }
-const post = (url: string, body: unknown) => ask(url, { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) });
+const post = (url: string, body: unknown, headers?: Record<string, string>) => ask(url, { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body), ...(headers ? { headers } : {}) });
 
-test("bridge: /status says who decides; POST /hypotheses sets the person at once, the agent only through the link (403), a wrong body 400, an archive 409", { skip: !hasGit || process.platform === "win32", timeout: 240_000 }, async () => {
+test("bridge: /status says who decides; POST /hypotheses sets the person at once, the agent only confirmed in the app here or through the link (403), a wrong body 400, an archive 409", { skip: !hasGit || process.platform === "win32", timeout: 240_000 }, async () => {
   const w = await world();
   try {
     assert.ok(BRIDGE_FEATURES.includes("hypotheses.decide"));
@@ -381,7 +381,7 @@ test("bridge: /status says who decides; POST /hypotheses sets the person at once
     assert.notEqual(toPerson.body.head, toPerson.body.parent);
     assert.deepEqual((await status()).hypotheses, { decide: "person" });
     const url = `${info.url}/hypotheses`;
-    for (const bad of [{}, { decide: "nobody" }, { decide: "agent", extra: 1 }, "x"]) {
+    for (const bad of [{}, { decide: "nobody" }, { decide: "agent", extra: 1 }, { decide: "agent", confirmed: "yes" }, "x"]) {
       const r = await post(url, bad);
       assert.equal(r.status, 400, JSON.stringify(bad));
       assert.equal(r.body.code, "hypotheses.invalid");
@@ -395,6 +395,20 @@ test("bridge: /status says who decides; POST /hypotheses sets the person at once
     assert.equal(agent.body.link, `strom-research://hypotheses?tree=${id}&decide=agent`);
     assert.match(agent.body.error, /terminálu, který otevře odkaz/u);
     assert.equal((await status()).hypotheses.decide, "person");
+    // confirmed in the app (feature decide.app, spec 201 K3.12): written for this research; not by a device, nor by what is no browser
+    const browser = { "Sec-Fetch-Mode": "cors" };
+    assert.ok((await status()).features.includes("decide.app"));
+    for (const [body, headers] of [[{ decide: "agent" }, browser], [{ decide: "agent", confirmed: false }, browser], [{ decide: "agent", confirmed: true }, {}], [{ decide: "agent", confirmed: true }, { ...browser, "X-Strom-Device": "dv_0123456789abcdef" }]] as const) {
+      const r = await post(url, body, headers);
+      assert.deepEqual([r.status, r.body.code], [403, "hypotheses.link"], JSON.stringify([body, headers]));
+    }
+    assert.equal((await status()).hypotheses.decide, "person");
+    const yes = await post(url, { decide: "agent", confirmed: true }, browser);
+    assert.deepEqual([yes.status, yes.body.ok, yes.body.decide], [200, true, "agent"], JSON.stringify(yes.body));
+    assert.notEqual(yes.body.head, yes.body.parent);
+    assert.equal((await status()).hypotheses.decide, "agent");
+    assert.match(fs.readFileSync(path.join(w.cwd, ".strom", "live.log"), "utf8"), /✓ .*rozhoduje AI/u);
+    assert.equal((await post(url, { decide: "person" })).status, 200);
     // set by the person in the terminal: the bridge says it, and back to the person at once
     await w.ok(["config", "set", "hypotheses.decide", "agent", "--for-tree"], { tty: true });
     assert.equal((await status()).hypotheses.decide, "agent");
@@ -406,6 +420,8 @@ test("bridge: /status says who decides; POST /hypotheses sets the person at once
     // an archive: nothing of it
     await w.ok(["mode", "archive"], { tty: true, answers: ["", "", ""] });
     assert.equal((await status()).hypotheses, undefined);
+    assert.ok(!(await status()).features.includes("decide.app"));
+    assert.equal((await post(url, { decide: "agent", confirmed: true }, browser)).status, 409);
     const arch = await post(url, { decide: "person" });
     assert.equal(arch.status, 409, JSON.stringify(arch.body));
     assert.equal(arch.body.code, "hypotheses.archive");

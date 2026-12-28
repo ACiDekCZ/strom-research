@@ -38,7 +38,7 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   hier niemand an der Aufgabe (`strom task hand T0002 --back` holt sie zurück). Ein Agent kann ein Ergebnis zuerst
   prüfen (`--review`): Er vergleicht es mit der Forschung und den Scans und schlägt zu jedem Punkt eine Antwort mit
   Begründung vor. *Wer entscheidet über Ergebnisse übergebener Aufgaben* wird für den eigenen Computer und für eine
-  andere Person getrennt eingestellt: der Mensch, solange nicht im Terminal die KI gewählt ist. strom schreibt dann
+  andere Person getrennt eingestellt: der Mensch, solange nicht die KI gewählt ist. strom schreibt dann
   nur, wobei der Agent sicher ist, und der Rest wartet; ob eine Person aus dem Ergebnis eines anderen Menschen schon im
   Stammbaum steht, entscheidet immer der Mensch. Die Strom-App (ab 3.42.0) auf diesem Computer kann all das ohne
   Terminal, mit einer oder mehreren Aufgaben, und ein Ergebnis lässt sich auch auf einem gekoppelten Telefon oder

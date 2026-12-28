@@ -32,7 +32,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   Strom znovu načíst, než se v ní něco upraví. Dokud výsledek nepřijde, nikdo tu na úkolu nepracuje (`strom task hand
   T0002 --back` vezme úkol zpět). Výsledek může nejdřív posoudit agent (`--review`): porovná ho s výzkumem a se snímky
   a ke každé položce navrhne odpověď s důvodem. *Kdo rozhoduje výsledky předaných úkolů* se nastavuje zvlášť pro
-  vlastní počítač a pro jiného člověka: rozhoduje člověk, dokud se v terminálu nezvolí AI. strom pak zapíše jen to, čím
+  vlastní počítač a pro jiného člověka: rozhoduje člověk, dokud se nezvolí AI. strom pak zapíše jen to, čím
   si je agent jistý, a zbytek čeká; zda je osoba od jiného člověka tatáž jako některá ve stromu, rozhoduje vždy člověk.
   Aplikace Strom (od 3.42.0) na tomto počítači umí totéž bez terminálu, s jedním úkolem i s více, a výsledek jde
   přijmout i na spárovaném telefonu nebo tabletu. Údaj, pramen a hledání říkají, od koho přišly, jen v aplikaci.

@@ -35,7 +35,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   wynik nie przyjdzie, nikt tu nad zadaniem nie pracuje (`strom task hand T0002 --back` bierze je z powrotem). Wynik
   może najpierw ocenić agent (`--review`): porównuje go z badaniem i ze skanami i do każdej pozycji proponuje odpowiedź
   z powodem. *Kto rozstrzyga wyniki przekazanych zadań* ustawia się osobno dla własnego komputera i dla innej osoby:
-  człowiek, dopóki w terminalu nie wybrano AI. strom zapisuje wtedy tylko to, czego agent jest pewny, a reszta czeka; o
+  człowiek, dopóki nie wybrano AI. strom zapisuje wtedy tylko to, czego agent jest pewny, a reszta czeka; o
   tym, czy osoba z wyniku kogoś innego jest już w drzewie, zawsze decyduje człowiek. Aplikacja Strom (od 3.42.0) na tym
   komputerze robi to wszystko bez terminala, z jednym zadaniem lub kilkoma, a wynik można przyjąć także na sparowanym
   telefonie lub tablecie. Fakt, źródło i wyszukiwanie mówią, od kogo pochodzą, tylko w aplikacji.
