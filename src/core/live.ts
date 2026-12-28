@@ -1272,8 +1272,11 @@
 //                          /houses/<key> an unknown with against has reread {offer: true (it may be read again; none while
 //                          its reading is alive), years?: {from, to} (to begin with), task?, state?:
 //                          queued|running|waiting|held, reads?: [{at, from, to, found, text, task?, source?, page?}] (what
-//                          was read again, oldest first: the years read; in an archive reads alone, no task)}. 400 house.body (+ reasonCode house.reread.none: no such
-//                          contradiction), 404 house.unknown, 409 house.archive (+ reasonCode), 423, 503, 507, 500 as above
+//                          was read again, oldest first: the years read; in an archive reads alone, no task)}. {house,
+//                          unknown, settled: true|false}: the person settles the contradiction (the unknown has settled
+//                          {at, by: user}, nothing offered of it; its text, its reads and a reading asked for stay), or
+//                          takes it back: {house, settled, head, parent}. 400 house.body (+ reasonCode house.reread.none:
+//                          no such contradiction), 409 house.reread.settled (to be read, but settled), 404 house.unknown, 409 house.archive (+ reasonCode), 423, 503, 507, 500 as above
 //   POST <token>/houses/resident  {house, row: h…|r…, person: P…, relation?: sibling|parent|child|partner|relative|none}:
 //                          the person's word that a holder or resident is this person of the tree (feature
 //                          house.residentLink) — strom house family link: its person written, its open hypothesis of
@@ -1676,7 +1679,7 @@ import { kindCounts, kindMatches, parseKnownKinds, parseTaskKind, TASK_KINDS, ta
 import { findAsk } from "./find.ts";
 import { Finder } from "./livefind.ts";
 import { archiveRow, forHouse, houseByRef, houseIndex, houseKeyOfTask, houseRows, housesRev, houseView, listRow, researchHouses, type HouseIndex, type HouseRow } from "./houses.ts";
-import { liveReread, rereadRefusal, yearsOk } from "./housereread.ts";
+import { liveReread, noContradiction, rereadRefusal, yearsOk } from "./housereread.ts";
 import { extendCheck, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseAskEstimate, houseEstimate, housePhotoTaken, housesBridgeStatus, picturesToTake, townOfFactsName } from "./houseauto.ts";
 import { HOUSE_BULK_MAX, previewHouses, type BulkKind } from "./housebulk.ts";
 import { EXTEND_DIRS, type ExtendDir } from "./housewindow.ts";
@@ -10665,7 +10668,8 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
   /**
    * A contradiction of a house read again in the app (POST /houses/reread {house, unknown, from, to, top?, preview?};
    * spec 208 K2.4, feature house.reread): strom house reread --yes — the person's word given in the app, no agent
-   * started. Refused before the command, nothing written.
+   * started. {house, unknown, settled: true|false}: the contradiction settled by the person, or no more. Refused before
+   * the command, nothing written.
    */
   const houseRereadWrite = (): AppWrite => {
     let before = "";
@@ -10674,26 +10678,37 @@ export function serveLive(root: string, env: Env): Promise<number | undefined> {
       codes: HOUSE_WRITE_CODES,
       busyStatus: 503,
       ask(tree, body) {
-        const bad = () => ({ code: 400, body: refusal(`the body: {"house": "<its key or A…>", "unknown": "u3", "from": 1790, "to": 1810, "top"?: true|false, "preview"?: true}`, "house.body") });
-        if (Object.keys(body).some((k) => !["house", "unknown", "from", "to", "top", "preview"].includes(k))) return bad();
+        const bad = () => ({ code: 400, body: refusal(`the body: {"house": "<its key or A…>", "unknown": "u3", "from": 1790, "to": 1810, "top"?: true|false, "preview"?: true} or {"house", "unknown", "settled": true|false}`, "house.body") });
+        if (Object.keys(body).some((k) => !["house", "unknown", "from", "to", "top", "preview", "settled"].includes(k))) return bad();
         if (typeof body.unknown !== "string" || !/^u\d{1,6}$/u.test(body.unknown)) return bad();
+        // settled, or no more: goes alone, nothing read
+        const settle = body.settled !== undefined;
+        if (settle && (typeof body.settled !== "boolean" || Object.keys(body).length !== 3)) return bad();
         if (body.top !== undefined && typeof body.top !== "boolean") return bad();
         if (body.preview !== undefined && body.preview !== true) return bad();
         // the years required; a preview (what it takes) goes without them too
-        if (!(body.preview === true && body.from === undefined && body.to === undefined) && !yearsOk(body.from, body.to)) return bad();
+        if (!settle && !(body.preview === true && body.from === undefined && body.to === undefined) && !yearsOk(body.from, body.to)) return bad();
         const row = houseOfBody(tree, body);
         if ("code" in row) return row;
         if (actsAsArchive(tree)) return houseArchive(tree);
         const none = (why: string) => ({ code: 400, body: { ...refusal(why, "house.body"), reasonCode: "house.reread.none" } });
         if (!row.record) return none(`${row.key}: nothing written of its history, nothing to read again`);
+        if (settle) {
+          if (!row.record.unknown.find((u) => u.id === body.unknown)?.against) return none(noContradiction(row.record, body.unknown));
+          before = headHere();
+          return { args: ["house", "reread", "--yes", `--item=${body.unknown}`, `--settled=${body.settled === true ? "yes" : "no"}`, "--", row.record.id] };
+        }
         const no = rereadRefusal(row.record, body.unknown);
+        if (no?.reasonCode === "house.reread.settled") return { code: 409, body: refusal(no.why, "house.reread.settled") };
         if (no) return none(no.why);
         if (body.preview === true) return { code: 200, body: { preview: true, alive: !!liveReread(tree, row.record.id, body.unknown), estimate: houseEstimate(tree).perReread } };
         before = headHere();
         return { args: ["house", "reread", "--yes", `--item=${body.unknown}`, `--from=${String(body.from)}`, `--to=${String(body.to)}`, ...(body.top === false ? ["--in-turn"] : []), "--", row.record.id] };
       },
       done(tree, data, h, req) {
-        return { house: houseAnswer(Tree.open(tree.root, env), String(data.house), req), task: data.task, made: data.made === true, head: h, parent: before };
+        const house = houseAnswer(Tree.open(tree.root, env), String(data.house), req);
+        if (typeof data.settled === "boolean") return { house, settled: data.settled, head: h, parent: before };
+        return { house, task: data.task, made: data.made === true, head: h, parent: before };
       },
       refused: houseRefused,
     };

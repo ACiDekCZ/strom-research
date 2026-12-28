@@ -206,7 +206,7 @@ export const FIELDS = {
     timeline: { ...ITEM, date: "T", kind: "+", text: "T", certainty: "+", sources: HOUSE_SOURCE, material: "+" },
     holders: { ...DWELLER, how: "+" },
     residents: { ...DWELLER, role: "+" },
-    unknown: { ...ITEM, text: "T", question: "T", about: "+", against: "+", source: "D", years: { from: "+", to: "+" }, reads: { at: "+", from: "+", to: "+", found: "+", text: "T", task: "R:cut", source: "D", page: "W" } },
+    unknown: { ...ITEM, text: "T", question: "T", about: "+", against: "+", source: "D", years: { from: "+", to: "+" }, reads: { at: "+", from: "+", to: "+", found: "+", text: "T", task: "R:cut", source: "D", page: "W" }, settled: { at: "+", by: "+" } },
     maps: { ...ITEM, kind: "+", url: "U", manual: "+", sheet: "T", label: "T", layer: "T" },
     passed: { ...ITEM, what: "T", source: "D", url: "U", found: "+", checklist: "+", range: { extent: "+", years: "T", pages: "T" } },
     manual: { ...ITEM, what: "T", url: "U", why: "T" },

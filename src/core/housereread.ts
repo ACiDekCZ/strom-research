@@ -46,10 +46,11 @@ export function liveReread(tree: Tree, house: string, unknown: string): Task | u
 /** What a contradiction contradicts: gone through with nothing found, still there. */
 const contradicted = (h: House, u: HouseUnknown) => (u.against ? h.passed.find((p) => p.id === u.against && p.found !== true) : undefined);
 
-/** Why a contradiction is not read again now: no such one (house.reread.none). Else undefined. */
+/** Why a contradiction is not read again now: no such one (house.reread.none), settled by the person (house.reread.settled). Else undefined. */
 export function rereadRefusal(h: House, unknown: string): { reasonCode: string; why: string } | undefined {
   const u = h.unknown.find((x) => x.id === unknown);
   if (!u || !contradicted(h, u)) return { reasonCode: "house.reread.none", why: `${h.id} ${unknown}: nothing gone through with nothing found that a finding contradicts` };
+  if (u.settled) return { reasonCode: "house.reread.settled", why: `${h.id} ${unknown}: the person settled it` };
   return undefined;
 }
 
@@ -70,6 +71,32 @@ export function rereadOut(tree: Tree, h: House, unknown: string, archive = actsA
   };
   return Object.keys(out).length ? out : undefined;
 }
+
+/**
+ * The person settles a contradiction (strom house reread --settled yes|no, POST /houses/reread {settled}), or takes that
+ * back: nothing offered of it, its text and what was read stay. A reading already asked for goes on as it is; what it
+ * finds settles nothing and opens nothing. As it is already: nothing written.
+ */
+export function settleContradiction(tree: Tree, houseId: string, unknown: string, settled: boolean): { house: string; settled: boolean; changed: boolean } {
+  return tree.withTreeLock(() => {
+    const h = tree.get<House>(houseId)!;
+    const u = h.unknown.find((x) => x.id === unknown);
+    if (!u?.against) throw new UsageError(noContradiction(h, unknown), { code: "house.reread.none", hint: `strom house show ${h.id}` });
+    if (!!u.settled === settled) return { house: h.id, settled, changed: false };
+    const at = new Date().toISOString().slice(0, 10);
+    update<House>(
+      tree,
+      h.id,
+      "house",
+      (x) => ({ ...x, unknown: x.unknown.map(({ settled: was, ...y }) => (y.id === unknown ? { ...y, ...(settled ? { settled: { at, by: "user" as const } } : {}) } : { ...y, ...(was ? { settled: was } : {}) })) }),
+      { op: "house.set", summary: `${h.id} ${unknown} ${settled ? "settled by the person" : "not settled any more: the person's word"}` },
+    );
+    return { house: h.id, settled, changed: true };
+  });
+}
+
+/** The refusal of an item that is no contradiction. */
+export const noContradiction = (h: House, unknown: string): string => `${h.id} ${unknown}: no contradiction of what was gone through`;
 
 /** The house of a reading asked for: its record (one of the tree's facts alone has no contradiction). */
 export function rereadHouse(tree: Tree, ref: string): House {
@@ -171,7 +198,7 @@ export function rereadResult(tree: Tree, houseId: string, unknown: string, r: { 
 export const rereadSaid = (tree: Tree, t: Task): boolean => !!tree.get<House>(rereadHouseOf(t) ?? "")?.unknown.find((u) => u.id === t.reread?.unknown)?.reads?.some((r) => r.task === t.id);
 
 /** What of a house is not known, as a brief says it: a contradiction with what its readings said. */
-export const unknownLine = (u: HouseUnknown): string => `${u.text}${(u.reads ?? []).map((r) => ` [read again ${yearSpan(r)}: ${r.found ? "found" : "nothing found"} — ${r.text}]`).join("")}`;
+export const unknownLine = (u: HouseUnknown): string => `${u.text}${(u.reads ?? []).map((r) => ` [read again ${yearSpan(r)}: ${r.found ? "found" : "nothing found"} — ${r.text}]`).join("")}${u.settled ? " [settled by the person]" : ""}`;
 
 /** The section of a reading's brief: the contradiction, the source, the years, what was read of it before. */
 export function rereadBrief(tree: Tree, t: Task): string | undefined {

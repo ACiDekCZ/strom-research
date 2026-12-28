@@ -2022,6 +2022,8 @@ export interface HouseUnknown extends HouseItem {
    * what was gone through stay as written. Nothing found holds for these years alone. Optional.
    */
   reads?: HouseReread[];
+  /** Settled by the person (with `against`, spec 208 K2.4): nothing offered of it any more; the text stays. Optional. */
+  settled?: { at: string; by: "user" };
 }
 
 /** One reading again of what a finding contradicts (strom house reread result): the years read of those asked. */

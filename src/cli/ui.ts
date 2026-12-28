@@ -2480,6 +2480,8 @@ export const UI = {
   "ui.house.reread.ask": "Read again {source}: only the years {years} (one session of the agent)?",
   "ui.house.reread.asked": "The reading of {years} comes first, at the next session of the research.",
   "ui.house.reread.read": "read again {years}, {result}: {text}",
+  "ui.house.reread.settled": "settled {date}",
+  "ui.house.reread.how": "to read it again: {command}",
   "ui.house.family.find.ask": "Find the family of the tree among the people of the history of the houses (houses: {count}) and have them checked?",
   "ui.house.panorama.ask": "Make tasks by hand of a snapshot of the street panorama at {count} houses?",
   "ui.history.past.redo": "The events of {region} will be looked for again (those found stay).",

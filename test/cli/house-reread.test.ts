@@ -276,3 +276,87 @@ test("the reading itself: its brief the source and the years alone, closed only 
     clock.stop();
   }
 });
+
+test("a contradiction settled by the person alone, in the terminal and from the app: nothing offered of it, its text and its readings as they were; taken back", opts, async () => {
+  const clock = fixedClock();
+  const w = new World();
+  Object.assign(w.env, clock.env);
+  try {
+    const id = await contradiction(w);
+    const said = (r: { out: string; err: string }) => (r.out + r.err).normalize("NFC");
+    const raw = () => open(w).get<House>(id)!.unknown.find((u) => u.id === "u1")!;
+    const before = raw();
+    const settle = (how: string, ...more: string[]) => ["house", "reread", id, "--item", "u1", "--settled", how, ...more];
+    // how it is read again: said to a person, never to an agent
+    assert.match(said(await w.ok(["house", "show", id])), new RegExp(`přečíst znovu: strom house reread ${id} --item u1 --from 1790 --to 1795`, "u"));
+    assert.doesNotMatch(said(await w.ok(["house", "show", id], AGENT)), /strom house reread/u);
+
+    // never an agent's, whatever it says; nor a script's nobody watches; alone; only of a contradiction
+    for (const [args, o] of [[settle("yes"), AGENT], [settle("yes", "--yes"), AGENT], [settle("no", "--yes"), AGENT], [["house", "reread", id, "--item=u1", "--settled=yes", "--yes"], { env: { CLAUDECODE: "1", STROM_FOR_APP: "1" } }], [settle("yes", "--yes"), {}]] as const) assert.equal((await w.run([...args], o)).code, 4, args.join(" "));
+    assert.notEqual((await w.run(settle("yes", "--from", "1790", "--to", "1800"), { tty: true })).code, 0);
+    assert.notEqual((await w.run(settle("snad"), { tty: true })).code, 0);
+    for (const none of ["u2", "u9"]) assert.match(said(await w.run(["house", "reread", id, "--item", none, "--settled", "yes", "--json"], { tty: true })), /house\.reread\.none/u);
+    assert.deepEqual(raw(), before);
+
+    await w.ok(settle("yes"), { tty: true });
+    assert.deepEqual(raw(), { ...before, settled: { at: raw().settled!.at, by: "user" } });
+    assert.deepEqual(validateRecord(open(w).get<House>(id)!), []);
+    assert.deepEqual([unknownOf(w, id).reread, unknownOf(w, id).settled, unknownOf(w, id).text], [undefined, raw().settled, before.text]);
+    assert.match(said(await w.ok(["house", "show", id])), /· vyřešeno \d{4}-\d{2}-\d{2}/u);
+    assert.doesNotMatch(said(await w.ok(["house", "show", id])), /přečíst znovu: strom/u);
+    assert.match(said(await w.run(["house", "reread", id, "--item", "u1", "--from", "1790", "--to", "1810", "--yes", "--json"])), /house\.reread\.settled/u);
+    // as it is already: nothing written
+    const head = () => open(w).get<House>(id)!.updated;
+    const at = head();
+    await w.ok(settle("yes"), { tty: true });
+    assert.equal(head(), at);
+    // the research adds to the house: still settled
+    await w.ok(["house", "add", "unknown", id, "--text", "Kdy dům shořel?"], AGENT);
+    assert.ok(raw().settled);
+    await w.ok(settle("no"), { tty: true });
+    assert.deepEqual(raw(), before);
+    assert.equal(unknownOf(w, id).reread.offer, true);
+
+    // from the app
+    const url = ((await w.ok(["live", "start", "--json"])).json as { url: string }).url;
+    try {
+      const ask = (body: Record<string, unknown>) => request(`${url}/houses/reread`, "POST", body);
+      const one = { house: id, unknown: "u1" };
+      for (const body of [{ ...one, settled: "yes" }, { ...one, settled: true, from: 1790, to: 1810 }, { ...one, settled: true, preview: true }, { ...one, settled: null }]) {
+        const r = await ask(body);
+        assert.deepEqual([r.status, r.body.code], [400, "house.body"], JSON.stringify(body));
+      }
+      assert.deepEqual([(await ask({ ...one, unknown: "u2", settled: true })).body.reasonCode], ["house.reread.none"]);
+      // asked for, then settled: the reading goes on as it is
+      const task = (await ask({ ...one, from: 1790, to: 1810 })).body.task as string;
+      const was = (await request(`${url}/houses`)).body.rev;
+      const done = await ask({ ...one, settled: true });
+      assert.equal(done.status, 200, JSON.stringify(done.body));
+      assert.deepEqual([done.body.settled, "task" in done.body, "made" in done.body], [true, false, false]);
+      assert.deepEqual([done.body.house.unknown[0].settled.by, done.body.house.unknown[0].reread], ["user", { task, state: "queued" }]);
+      assert.notEqual((await request(`${url}/houses`)).body.rev, was);
+      assert.equal(open(w).get<Task>(task)!.state, "open");
+      await w.ok(["task", "drop", task, "--reason", "netřeba"]);
+      for (const body of [{ ...one, from: 1790, to: 1810 }, { ...one, preview: true }]) {
+        const r = await ask(body);
+        assert.deepEqual([r.status, r.body.code], [409, "house.reread.settled"]);
+      }
+      const same = await ask({ ...one, settled: true });
+      assert.deepEqual([same.status, same.body.head], [200, same.body.parent]);
+      const back = await ask({ ...one, settled: false });
+      assert.deepEqual([back.status, back.body.settled, back.body.house.unknown[0].settled, back.body.house.unknown[0].reread.offer], [200, false, undefined, true]);
+      assert.deepEqual(raw(), before);
+      // an archive: settled stays said, nothing settled there
+      await ask({ ...one, settled: true });
+      await w.ok(["mode", "archive"], { tty: true });
+      assert.deepEqual([unknownOf(w, id).settled.by, unknownOf(w, id).reread], ["user", undefined]);
+      const no = await ask({ ...one, settled: false });
+      assert.deepEqual([no.status, no.body.code], [409, "house.archive"]);
+    } finally {
+      await w.run(["live", "stop"]);
+    }
+  } finally {
+    w.cleanup();
+    clock.stop();
+  }
+});

@@ -2721,6 +2721,8 @@
   "ui.house.reread.ask": "{source} neu lesen: nur die Jahre {years} (eine Sitzung des Agenten)?",
   "ui.house.reread.asked": "Das Lesen der Jahre {years} kommt zuerst, bei der nächsten Sitzung der Forschung.",
   "ui.house.reread.read": "neu gelesen {years}, {result}: {text}",
+  "ui.house.reread.settled": "erledigt {date}",
+  "ui.house.reread.how": "neu lesen: {command}",
   "ui.house.family.find.ask": "Die Familie des Stammbaums unter den Menschen der Geschichte der Häuser suchen (Häuser: {count}) und prüfen lassen?",
   "ui.house.panorama.ask": "Aufgaben von Hand mit einem Bildschirmfoto des Straßenpanoramas an Häusern anlegen (Anzahl: {count})?",
   "ui.history.past.redo": "Die Ereignisse von {region} werden erneut gesucht (die gefundenen bleiben).",

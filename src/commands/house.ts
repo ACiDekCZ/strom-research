@@ -64,7 +64,7 @@ import { create, listOpt, normId, update } from "../core/records.ts";
 import { isAgent } from "../core/which.ts";
 import { askHousesExtend, askHousesLocate, askHousesRequest, askHousesStory, HOUSE_BULK_MAX, previewHouses, type BulkKind } from "../core/housebulk.ts";
 import { askHouse, askHouseExtend, extendCheck, houseEstimate, askHousePicture, askHousePictureFind, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseAskEstimate, LOCATE_MAX, houseManualPanorama, houseTaskForMaterial, locateHand, townOfFactsName } from "../core/houseauto.ts";
-import { askReread, liveReread, rereadHouse, rereadRefusal, rereadResult, rereadSource, yearSpan, yearsOk, yearsWritten } from "../core/housereread.ts";
+import { askReread, liveReread, noContradiction, rereadHouse, rereadRefusal, rereadResult, rereadSource, settleContradiction, yearSpan, yearsOk, yearsWritten } from "../core/housereread.ts";
 import { cutLayer, fetchCut, findCandidates, findPoint, mapChance, type FindReport } from "../core/housefind.ts";
 import { FUNDS_MAX, findFunds, fundsText } from "../core/housefunds.ts";
 import { fetchHousePicture, HOUSE_PICTURE_MAX, pictureInput, putLookImage } from "../core/housepicture.ts";
@@ -135,8 +135,13 @@ function townText(tree: Tree, v: Record<string, unknown>): string {
   );
 }
 
-function showText(tree: Tree, row: HouseRow, v: Record<string, unknown>): string {
+function showText(tree: Tree, row: HouseRow, v: Record<string, unknown>, person = false): string {
   const lang = tree.lang;
+  // a contradiction the person may have read again: how, said to them alone (never to an agent)
+  const again = (u: string) => {
+    const r = person ? (v.unknown as { id: string; reread?: { offer?: boolean; years?: { from: number; to: number } } }[]).find((x) => x.id === u)?.reread : undefined;
+    return r?.offer ? [`  ${ui(lang, "ui.house.reread.how", { command: `strom house reread ${row.id} --item ${u} --from ${r.years?.from ?? "…"} --to ${r.years?.to ?? "…"}` })}`] : [];
+  };
   const h = row.record ? tree.get<House>(row.record.id) : undefined;
   const src = (s: { source?: string; page?: string; url?: string }[] | undefined) => (s?.length ? ` [${s.map((x) => [x.source, x.page, x.url].filter(Boolean).join(" ")).join("; ")}]` : "");
   const span = (x: { from?: string; to?: string }) => (x.from || x.to ? ` ${x.from ?? ""}–${x.to ?? ""}` : "");
@@ -173,7 +178,7 @@ function showText(tree: Tree, row: HouseRow, v: Record<string, unknown>): string
     part("ui.house.maps", (h?.maps ?? []).map((m) => `${m.id} ${m.kind}${m.label ? ` ${m.label}` : ""}${m.sheet ? ` (${m.sheet})` : ""}${m.url ? ` ${m.url}` : ""}${m.manual ? ` · ${ui(lang, "ui.house.byhand")}` : ""}`)),
     part("ui.house.passed", (h?.passed ?? []).map((p) => `${p.id} ${p.what}${p.source ? ` ${p.source}` : ""}${p.url ? ` ${p.url}` : ""}${p.found === true ? ` · ${ui(lang, "ui.house.found")}` : p.found === false && !p.range ? ` · ${ui(lang, "ui.house.notfound")}` : ""}${by(p.origin)}`)),
     part("ui.house.manual", (h?.manual ?? []).map((m) => `${m.id} ${m.what}${m.url ? ` ${m.url}` : ""}${m.why ? ` (${m.why})` : ""}${by(m.origin)}`)),
-    part("ui.house.unknown", (h?.unknown ?? []).flatMap((u) => [`${u.id} ${u.text}${u.question ? ` (${u.question})` : ""}`, ...(u.reads ?? []).map((r) => `  ${ui(lang, "ui.house.reread.read", { years: yearSpan(r), result: ui(lang, r.found ? "ui.house.found" : "ui.house.notfound"), text: r.text })}${src([r])}`)])),
+    part("ui.house.unknown", (h?.unknown ?? []).flatMap((u) => [`${u.id} ${u.text}${u.question ? ` (${u.question})` : ""}${u.settled ? ` · ${ui(lang, "ui.house.reread.settled", { date: u.settled.at })}` : ""}`, ...(u.reads ?? []).map((r) => `  ${ui(lang, "ui.house.reread.read", { years: yearSpan(r), result: ui(lang, r.found ? "ui.house.found" : "ui.house.notfound"), text: r.text })}${src([r])}`), ...again(u.id)])),
     part("ui.house.archiveOnly", (h?.archiveOnly ?? []).map((a) => `${a.id} ${[a.archive, a.fond, a.signature].filter(Boolean).join(", ")}${a.what ? ` — ${a.what}` : ""}${a.url ? ` ${a.url}` : ""}`)),
     part("ui.house.materials", ((v.materials as { id: string; title: string; kind: string }[]) ?? []).map((m) => `${m.id} ${m.title}${m.kind === "own-research" ? ` (${ui(lang, "ui.house.ownresearch")})` : ""}`)),
     h && !h.timeline.length && !h.holders.length && !h.residents.length && !h.numbers.length ? ui(lang, "ui.house.empty") : !h ? ui(lang, "ui.house.empty") : undefined,
@@ -235,7 +240,7 @@ register(
       if (!args.length) throw new UsageError("which house?", { code: "house.body", hint: "strom house list" });
       const row = findHouse(tree, args.join(" "));
       const v = houseView(tree, row);
-      return { text: showText(tree, row, v), data: { house: v } };
+      return { text: showText(tree, row, v, !isAgent(ctx.env)), data: { house: v } };
     },
   },
   {
@@ -1900,22 +1905,24 @@ register({
   tree: true,
   writes: true,
   hidden: true,
-  person: "Read the source again in these years (one session of the agent)?",
+  person: "Read the source again in these years (one session of the agent), or settle the contradiction?",
   description: [
     "A contradiction of a house (strom house show: Not known, u… — written by house add unknown --against): what was gone",
     "through with nothing found is read again only here, on the person's word — one task, that source and the years",
     "--from to --to alone, once. What it finds is written beside the contradiction; what was gone through and the",
     "contradiction stay as written, and nothing else is read after it by itself. Its reading alive: given back, its years",
-    "as they were. On top of the queue (--in-turn: in its own turn).",
+    "as they were. On top of the queue (--in-turn: in its own turn). --settled yes: the person settles the contradiction —",
+    "not offered to be read any more, its text stays; --settled no takes that back.",
   ].join("\n"),
   args: [{ name: "house", description: "A…, its key, or its municipality and number", required: true, variadic: true }],
   options: [
     { name: "item", type: "string", value: "<u…>", description: "the contradiction of the house (required)" },
-    { name: "from", type: "string", value: "<year>", description: "the first year read (required)" },
-    { name: "to", type: "string", value: "<year>", description: "the last year read (required)" },
+    { name: "from", type: "string", value: "<year>", description: "the first year read (required, not with --settled)" },
+    { name: "to", type: "string", value: "<year>", description: "the last year read (required, not with --settled)" },
+    { name: "settled", type: "string", value: "yes|no", description: "the contradiction settled by the person, or no more: nothing read" },
     { name: "in-turn", type: "boolean", description: "its task waits in the queue in its own turn, not on top" },
   ],
-  examples: ["strom house reread A0001 --item u3 --from 1790 --to 1810", "strom house reread A0001 --item u3 --from 1790 --to 1810 --in-turn --yes"],
+  examples: ["strom house reread A0001 --item u3 --from 1790 --to 1810", "strom house reread A0001 --item u3 --from 1790 --to 1810 --in-turn --yes", "strom house reread A0001 --item u3 --settled yes"],
   refusesFirst(ctx) {
     noArchive(ctx.tree());
   },
@@ -1923,6 +1930,14 @@ register({
     const tree = ctx.tree();
     const h = rereadHouse(tree, args.join(" "));
     const item = text(opts.item, "item", 12);
+    if (opts.settled !== undefined) {
+      const settled = oneOf(opts.settled, ["yes", "no"] as const, "settled") === "yes";
+      if (opts.from !== undefined || opts.to !== undefined || opts["in-turn"] === true) throw new UsageError("--settled goes alone: nothing is read", { code: "house.body" });
+      if (!h.unknown.find((u) => u.id === item)?.against) throw new UsageError(noContradiction(h, item), { code: "house.reread.none", hint: `strom house show ${h.id}` });
+      if (ctx.env.STROM_FOR_APP !== "1" || isAgent(ctx.env)) ctx.requireHuman("Whether a contradiction of a house is settled is the person's own judgment", `strom house reread ${h.id} --item ${item} --settled ${settled ? "yes" : "no"}`, "house", undefined, { window: false });
+      const out = settleContradiction(tree, h.id, item, settled);
+      return { text: lines(...tree.written.map((o) => o.summary), out.changed ? undefined : `${h.id} ${item}: as it is already`), data: { house: h.id, item, settled } };
+    }
     const no = rereadRefusal(h, item);
     if (no) throw new UsageError(no.why, { code: no.reasonCode, hint: `strom house show ${h.id}` });
     const from = yearOpt(opts.from);
