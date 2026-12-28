@@ -475,9 +475,19 @@ export function joinRegions(tree: Tree, from: RegionOf, to: RegionOf, origin: Ho
   });
 }
 
-/** The house records a package needs for the lists of the regions of its municipalities: each list's record, cut to the lists (core/taskcut.ts). */
-export function listsCut(h: House, keys: ReadonlySet<string>): House | undefined {
-  const regions = (h.regions ?? []).filter((r) => keys.has(r.key));
-  return regions.length ? ({ ...h, ...EMPTY(), regions } as House) : undefined;
+/**
+ * The lists of regions a task of houses goes to another device with (core/taskcut.ts): of the region it is of, or of
+ * those its municipalities lie in — each record that holds one, with its lists and nothing else of that municipality.
+ */
+export function listsForTask(tree: Lister, t: Pick<Task, "origin" | "subject">, places: Iterable<string>): House[] {
+  const lists = regionLists(tree);
+  if (!lists.length) return [];
+  const own = regionOfTask(t);
+  const keys = new Set(own ? [own] : [...new Set(places)].flatMap((id) => regionsOfPlace(tree, tree.get<Place>(id), lists).regions.map((r) => r.key)));
+  const wanted = (r: HouseRegion) => keys.has(r.key) || !!r.was?.some((k) => keys.has(k));
+  return tree.list<House>("house").filter((h) => h.town && !h.retracted && h.regions?.some(wanted)).map((h) => {
+    const { id, type, created, updated, place, house, town } = h;
+    return { id, type, created, updated, place, house, town, notes: [], links: [], ...EMPTY(), regions: h.regions!.filter(wanted) } as House;
+  });
 }
 
