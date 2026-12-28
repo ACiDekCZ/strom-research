@@ -49,6 +49,14 @@
       }
     },
     {
+      "host": "aron.soapraha.cz",
+      "name": "Státní oblastní archiv v Praze (catalogue ARON)",
+      "level": "unknown",
+      "robots": "none (/robots.txt answers the application's page)",
+      "scope": "the archive's public catalogue (its fonds, finding aids, descriptions of its records; the digitised records themselves are on ebadatelna.soapraha.cz, by hand only): neither the catalogue, its help (https://aron-help.soapraha.cz/) nor the archive's web (https://soapraha.gov.cz/castokladenedotazy/, https://soapraha.gov.cz/probadatele) says anything of automated access to it, for or against — its terms are not known; the help says only that the finding aids made electronically may be downloaded and searched (https://aron-help.soapraha.cz/sections/section-fund/)",
+      "checked": "2026-12-28"
+    },
+    {
       "host": "ebadatelna.soapraha.cz",
       "name": "Státní oblastní archiv v Praze (eBadatelna)",
       "archive": "soa-praha",

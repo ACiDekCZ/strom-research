@@ -88,6 +88,10 @@ test("the list: each archive with its level, terms and the sentence quoted, the 
     assert.equal(termsFor({}, h)?.browserOnly, true, h);
   }
   assert.equal(level("digital.martin-opitz-bibliothek.de"), "unknown");
+  // the public catalogue of the archive whose digitised records are by hand only: nothing found of automated access to it
+  assert.equal(level("aron.soapraha.cz"), "unknown");
+  assert.equal(termsFor({}, "aron.soapraha.cz")?.quote, undefined, "no words are given to it");
+  assert.equal(level("ebadatelna.soapraha.cz"), "manual");
   assert.equal(level("www.example.org"), undefined);
   for (const k of shippedTerms()) {
     assert.match(k.checked ?? "", /^2026-\d\d-\d\d$/, k.host);
