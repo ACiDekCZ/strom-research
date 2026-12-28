@@ -656,7 +656,7 @@ test("the sources of a municipality by its land (spec 208 K1.1, K1.2): from what
     [place(j(["district", "okres Vyškov".normalize("NFD")])), "moravia"],
     [place(j(["district", "Nový Jičín"])), "moravia,silesia"], // never Jičín in Bohemia
     [place(j(["district", "Jičín"])), "bohemia"],
-    [place(j(["district", "soudní okres Habry, hejtmanství Čáslav"])), "bohemia"],
+    [place(j(["district", "soudní okres Blatná, hejtmanství Strakonice"])), "bohemia"],
     [place(j(["district", "Karviná"])), "silesia"],
     [place(j(["district", "Svitavy"])), "bohemia,moravia"],
     [place(j(["district", "Svitavy"], ["state", "Morava"])), "moravia"],

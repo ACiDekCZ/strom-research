@@ -18,6 +18,14 @@ skipped without a word. No new tasks or questions from the list.
 
     house add passed A0001 --checklist --what "<gone through: the address register, the field names, the orthophoto 1950s, the topography (nothing of no. 9)>"
 
+A record book says how much of it was read; nothing found is so of that alone
+— never "the house did not stand" or "nobody lived there". A finding that
+contradicts such a line (p…) is written to the house; nothing is read again
+for it, no task, no question: only the person chooses that.
+
+    house add passed A0001 --what "<the baptisms>" --source S0001 --found no --range targeted --years 1790-1810
+    house add unknown A0001 --against p3 --source S0002 --text "<what the land register says>"
+
 The task closes only once the list was gone through (strom counts the
 searches and the pages of the session): never close it early, and never chase
 the time — what is left goes into the same line.
@@ -103,6 +111,16 @@ Pictures only under a free licence, each with its licence and what it shows
 
     house add location A0001 --lat 49.61 --lon 15.12 --how today-number --certainty high --url https://example.org/point
     house add number A0001 --number 9 --until 1850 --proposed --text "<the same family under no. 9 and no. 16>" --source S0001
+
+   **Renumbered, or moved?** Several families change their number within a few
+   years and the neighbours keep their order: a renumbering; one family alone
+   rather moved. Old → new is proposed only on two independent matches with
+   the same shift, both named. A low number is no proof of age (a number may
+   be given again), the first baptism with it no year of building; a number in
+   a parcel of a sketch is its owner's, not of a house there. Parts of a
+   municipality may number each by itself; a series of its own (cottages,
+   temporary buildings) is told apart. A year or a rule of numbering is
+   written only with a source that says it.
 
    A street's renaming or the renumbering of its houses, found at one house,
    goes into the municipality's skeleton (`house add street --town L0001
@@ -246,6 +264,15 @@ does only that — nothing else of its look. A picture strom could not take in
 What more of it can only be found by hand: `house add unknown A0001 --look
 --text "…"` and `house add manual A0001 …` (the indication sketch: the
 cadastral area, the sheet, the parcel, its link). Nothing else of the house.
+<!-- end -->
+<!-- for house-research house-look -->
+**An aerial photo**: a shadow or a roof shows a building, never a bright patch.
+A change between two is compared with the neighbours; without one more year it
+is "possibly". Its year is the photo's: "by <year> at the latest", "not before
+<year>", never a year of building. **A sketch of the Austrian stable cadastre**:
+masonry pink, farm buildings yellow (elsewhere: wooden), churches and public
+ones dark red (https://commons.wikimedia.org/wiki/File:Legend_for_Franciscan_Cadastral_Maps_1824.jpg);
+sheets differ — no clear colour: "uncertain".
 <!-- end -->
 <!-- for house-town house-research house-look -->
 ## Sources, and what never goes out

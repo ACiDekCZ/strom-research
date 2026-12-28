@@ -320,3 +320,23 @@ test("the frames of an intake task's photos (spec 199): its part only for a task
   assert.doesNotMatch(methodFor("intake", []), part);
   assert.doesNotMatch(methodFor("link", [FRAMES_CONDITION]), part);
 });
+
+test("the method of houses (spec 208 K2.2, K2.3, K3.1–K3.4, K4.1, K4.2, K5.1): how much was read, numbers, aerial photos, the sketch's colours — each only where a task reads it", () => {
+  const flat = (condition: string) => methodFor("enrich", [...EVERY, condition]).replace(/\s+/gu, " ");
+  const [town, house, look] = [flat("house-town"), flat("house-research"), flat("house-look")];
+  for (const t of [town, house, look]) {
+    assert.match(t, /nothing found is so of that alone — never "the house did not stand"/u);
+    assert.match(t, /nothing is read again for it, no task, no question: only the person chooses that/u);
+  }
+  // the numbers: a house's research alone
+  for (const said of [/one family alone rather moved/u, /only on two independent matches with the same shift/u, /the person confirms it/u, /A low number is no proof of age/u, /the first baptism with it no year of building/u, /is its owner's, not of a house there/u, /Parts of a municipality may number each by itself; a series of its own/u, /written only with a source that says it/u]) {
+    assert.match(house, said);
+    if (said.source !== "the person confirms it") assert.doesNotMatch(town + look, said);
+  }
+  // the photos and the sketch: a house's research and its look
+  for (const said of [/a shadow or a roof shows a building, never a bright patch/u, /without one more year it is "possibly"/u, /never a year of building/u, /Legend_for_Franciscan_Cadastral_Maps_1824\.jpg/u, /no clear colour: "uncertain"/u]) {
+    assert.match(house, said);
+    assert.match(look, said);
+    assert.doesNotMatch(town, said);
+  }
+});
