@@ -434,6 +434,8 @@ export interface HouseRow {
   locateTask?: string;
   /** How many open hypotheses of its family it has (spec 145 T34, summary.family). */
   family?: number;
+  /** A task of its history (or a takeover of one) is done, whatever its last task was of (spec 208, feature house.researched). */
+  researched?: true;
 }
 
 /** The state of a house's task of its story or its look: as the house's own (HouseState), only while it is alive. */
@@ -576,6 +578,7 @@ export function houseRows(tree: Tree, opts: { town?: string; index?: HouseIndex;
     if (row.record && family.has(row.record.id)) row.family = family.get(row.record.id)!;
     const mine = tasks.filter((t) => housesOfTask(t).some((of) => of === row.id || of === row.key || !!row.keys?.includes(of)));
     Object.assign(row, stateOf(mine, day, held));
+    if (mine.some((t) => !t.retracted && t.state === "done" && (houseWork(t) === "house" || houseWork(t) === "takeover"))) row.researched = true;
     const h = row.record;
     if (h && handTasks.has(h.id)) row.locateTask = handTasks.get(h.id)!;
     if (h) {
@@ -1077,6 +1080,7 @@ export function houseView(tree: Tree, row: HouseRow, opts: PictureKinds = {}): R
     ...(row.at ? { at: row.at } : {}),
     ...(row.task ? { task: row.task } : {}),
     ...workOut(row.work),
+    ...(row.researched ? { researched: true } : {}),
     ...(row.question ? { question: row.question } : {}),
     persons: row.tree ? [...row.tree.persons].sort(idOrder) : [],
     ...(row.years ? { years: row.years } : {}),
@@ -1226,7 +1230,8 @@ export function houseSummary(
  * The work of a house's task as the Strom app reads it: takeover, house or town — a house's look (spec 145 T1) is the
  * house's work with look true, so an app that knows the three values loses nothing. A row's look (and a detail's, where
  * the house has one) is the state of its look and takes that true away: lookTask says the same under a key of its own
- * (spec 208, feature house.lookTask) — of the task the row names alone, never that the house's history was not gone through.
+ * (spec 208, feature house.lookTask) — of the task the row names alone, never that the house's history was not gone
+ * through: that is said by researched (HouseRow).
  */
 function workOut(work: HouseWork | undefined): Record<string, unknown> {
   if (!work) return {};
@@ -1249,6 +1254,7 @@ export function listRow(row: HouseRow, opts: PictureKinds = {}): Record<string, 
     ...(row.at ? { at: row.at } : {}),
     ...(row.task ? { task: row.task } : {}),
     ...workOut(row.work),
+    ...(row.researched ? { researched: true } : {}),
     ...(row.question ? { question: row.question } : {}),
     summary: houseSummary(row, opts),
     // spec 145 T12 (feature house.storyState): a house of the tree's facts alone has no record, so none of either
@@ -1296,7 +1302,7 @@ export function housesStatus(tree: Tree, archive: boolean, on = false, rows: Hou
 
 /** A house as an archive shows it: nobody researches there — no state of a research, no task, no question. */
 export function archiveRow(row: HouseRow): HouseRow {
-  const { at: _at, task: _task, work: _work, question: _question, locateTask: _locateTask, story, look, ...rest } = row;
+  const { at: _at, task: _task, work: _work, question: _question, locateTask: _locateTask, researched: _researched, story, look, ...rest } = row;
   // what is written stays (its story, its look); no task, nobody researches there
   return { ...rest, state: "none", ...(story ? { story: { status: story.status } } : {}), ...(look ? { look: { status: look.status } } : {}) };
 }

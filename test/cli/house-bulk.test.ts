@@ -380,6 +380,7 @@ test("1216: history done only by a task of its history; where houses stand skips
       assert.deepEqual([by(h9).state, by(h9).work, "lookTask" in by(h9), by(h9).look], ["queued", "house", false, { status: null }]);
       assert.ok(listed.every((h) => !("lookTask" in h) || (h.lookTask === true && h.work === "house" && h.task)));
       assert.equal((await request(`${info.url}/houses/${h21}`)).body.lookTask, true);
+      assert.ok(listed.every((h) => !("researched" in h)), "no history of a house done: a place found is none");
       const plan = await request(`${info.url}/houses/request`, "POST", { houses: [h21], preview: true });
       assert.equal(plan.status, 200, JSON.stringify(plan.body));
       assert.deepEqual([plan.body.houses, plan.body.skipped, plan.body.tasks], [[h21], [], 1]);
