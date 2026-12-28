@@ -1382,8 +1382,9 @@
 //                          opened?, research?}; 404 handover.file-gone, 409 handover.newer | own | other-research | not-ours
 //   /handover/files/<sha256>/plan  what taking a result in would do (commands/acceptapp.ts): {base, result {id, n, done,
 //                          from, at}, tasks, counts, new (200 at most, newMore), changes, same, conflicts, leads, notes,
-//                          again, before, leftOut}, each item with a `key` that stays; …/plan/new?base=&from=200 → {new,
-//                          next}, 409 result.moved {plan}. …/scan/<M…>  an image as it is in the file
+//                          again, before, leftOut}, each item with a `key` that stays, each of new with skippable (whether
+//                          skip of the acceptance takes it by itself); …/plan/new?base=&from=200 → {new, next},
+//                          409 result.moved {plan}. …/scan/<M…>  an image as it is in the file
 //   /handover/files/<sha256>/review  how the agent's look at that result stands (feature task.handover.review, spec 201 U18;
 //                          core/resultreview.ts): {state: idle|queued|running|done|failed|stopped|written, auto, done, total, base?,
 //                          agent?, proposals [{key, choice, reason, source?, scanValue?, match?, valid, why?: research|file}],

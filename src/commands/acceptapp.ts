@@ -14,7 +14,7 @@ import type { AnyRecord, Citation, Event, Person, Source, Task } from "../core/m
 import { birthEvent, deathEvent, displayName } from "../core/people.ts";
 import { wentOut, type WentOut } from "../core/taskbase.ts";
 import { sha256 } from "../core/taskpack.ts";
-import { planResult, tasksOf, type PlanEntry, type PlanItem, type PlanTask, type TaskPlan } from "../core/taskplan.ts";
+import { planResult, skippable, tasksOf, type PlanEntry, type PlanItem, type PlanTask, type TaskPlan } from "../core/taskplan.ts";
 import { handedOver, isTheirs, openResult, type HandedOver, type ResultFile, type TakenResult } from "../core/taskresultin.ts";
 import { clipText } from "../core/text.ts";
 import type { KnownTree, Tree } from "../core/tree.ts";
@@ -203,19 +203,22 @@ function saidWith(tree: Tree, plan: TaskPlan, h: Handover, r: Pick<TakenResult, 
   });
   const freshOnes = plan.fresh.filter((x) => !lowered.has(`${x.id}/`));
   const shown = new Set(freshOnes.flatMap((x) => (x.type === "source" ? [...(x.media ?? []), ...(x.clips ?? []).map((c) => c.media)] : [])));
+  /** Whether it may be left out by itself: what `skip` of the acceptance takes. */
+  const single = new Set([...skippable(plan).keys()].map(keySaid));
+  const skips = (k: string): { key: string; skippable: boolean } => ({ key: k, skippable: single.has(k) });
   const fresh: Json[] = [
     // a scan is said with the source it is of
     ...freshOnes.filter((x) => x.type !== "media" || !shown.has(x.id)).map((x) => {
       const scan = s.scanOf(x);
       const src = x.type === "source" ? s.sourceOf(x) : undefined;
       const title = src ? clipText(s.short(x.type === "source" ? x.title : "").replace(/\s+/gu, " "), TITLE_MAX).text : s.name(x.id, TITLE_MAX);
-      return { key: key(`new:${x.id}`), kind: x.type, title: title || x.type, ...(src?.page ? { source: src } : {}), ...(scan ? { scan } : {}), ...of(x) };
+      return { ...skips(key(`new:${x.id}`)), kind: x.type, title: title || x.type, ...(src?.page ? { source: src } : {}), ...(scan ? { scan } : {}), ...of(x) };
     }),
     ...plan.facts.filter((f) => !lowered.has(`${f.id}/${f.fact.id}`)).map((f) => {
       const { field, value } = s.ofFact(f.fact);
-      return { key: key(f.key), kind: "fact", person: s.about(f.id), field, ...values({ value }), ...s.rests(f.fact.citations), ...of(f) };
+      return { ...skips(key(f.key)), kind: "fact", person: s.about(f.id), field, ...values({ value }), ...s.rests(f.fact.citations), ...of(f) };
     }),
-    ...plan.added.map((x) => ({ key: key(x.key), kind: x.type === "person" || x.type === "family" ? "fact" : x.type, ...s.subject(x), field: s.code(x), ...values({ value: s.said(x.field, x.to) }), ...s.rests(x.cites), ...status(x), ...of(x) })),
+    ...plan.added.map((x) => ({ ...skips(key(x.key)), kind: x.type === "person" || x.type === "family" ? "fact" : x.type, ...s.subject(x), field: s.code(x), ...values({ value: s.said(x.field, x.to) }), ...s.rests(x.cites), ...status(x), ...of(x) })),
   ];
 
   const items = plan.items;

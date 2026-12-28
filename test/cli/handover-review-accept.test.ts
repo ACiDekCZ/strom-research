@@ -53,7 +53,10 @@ test("opened, looked at, one answer changed, taken in, who decided said, undone;
   assert.deepEqual(await refused({ skip: ["S0001"] }), [400, "handover.body", "skip"]);
   assert.deepEqual(await refused({ skip: "all" }), [400, "handover.body", "skip"]);
   assert.deepEqual(await refused({ review: "yes" }), [400, "handover.body", "review"]);
-  for (const n of plan.new.filter((i: Said) => i.kind !== "fact" && i.key !== fresh && !i.fact)) assert.deepEqual(await refused({ skip: [n.key] }), [400, "handover.body", "skip"], JSON.stringify(n));
+  // the plan says of each new one whether it can
+  assert.equal(plan.new.find((i: Said) => i.key === fresh).skippable, true);
+  assert.ok(plan.new.every((i: Said) => typeof i.skippable === "boolean" && (i.kind === "fact" || !i.skippable)));
+  for (const n of plan.new.filter((i: Said) => !i.skippable)) assert.deepEqual(await refused({ skip: [n.key] }), [400, "handover.body", "skip"], JSON.stringify(n));
 
   const said = await ok(a.sealed("accept", request));
   assert.deepEqual(said.review, { agent: 2, human: 1 });
