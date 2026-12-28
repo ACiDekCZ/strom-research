@@ -1,0 +1,258 @@
+// The list of the sources of houses by region (spec 209): which region a municipality lies in — from its record, its
+// point only where that says nothing, no country named in code —, the list of a region kept in the research (what was
+// opened, what is not there, what the person wrote or left out), its task made once before the region's municipalities
+// and houses, and its use in the briefs. Synthetic data only (made-up names), with diacritics, decomposed input and
+// names in other scripts.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { World, hasGit } from "../helpers.ts";
+import { recordAgentWeb } from "../../src/core/metrics.ts";
+import { Tree } from "../../src/core/tree.ts";
+import { assetPath } from "../../src/core/assets.ts";
+import { houseSourceData, regionsOf, sourceChecklist, sourcesFor } from "../../src/core/housesources.ts";
+import { countryOf, placeRegions, regionSlug, sourceUnits } from "../../src/core/sourceregion.ts";
+import { regionLists, regionRows, regionStates, shippedSources, type RegionList } from "../../src/core/regionsources.ts";
+import { REGION_SOURCE_KINDS, type House, type Place, type Task } from "../../src/core/model.ts";
+
+const opts = { skip: !hasGit, timeout: 240_000 };
+const AGENT = { env: { CLAUDECODE: "1" } };
+const USER = { tty: true };
+const open = (w: World) => Tree.open(w.cwd, w.env);
+
+const recs: Record<string, unknown> = {
+  R0001: { id: "R0001", type: "repository", name: "Státní oblastní archiv v Praze" },
+  R0002: { id: "R0002", type: "repository", name: "Moravský zemský archiv v Brně" },
+  R0003: { id: "R0003", type: "repository", name: "Archiwum", country: "PL" },
+  L0009: { id: "L0009", type: "place", names: [{ name: "Polsko" }] },
+  L0008: { id: "L0008", type: "place", names: [{ name: "województwo małopolskie" }], parent: "L0009" },
+};
+const tree = { get: (id: string) => recs[id] } as unknown as Tree;
+type J = [string, string, object?];
+const place = (j: J[] = [], at?: [number, number], o: object = {}, name = "Lhota") =>
+  ({ id: "L0001", type: "place", names: [{ name }], jurisdictions: j.map(([kind, n, more]) => ({ kind, name: n, ...more })), ...(at ? { coords: { lat: at[0], lon: at[1] } } : {}), ...o }) as unknown as Place;
+const said = (p: Place, known: Parameters<typeof placeRegions>[2] = []) => {
+  const r = placeRegions(tree, p, known);
+  return `${r.regions.map((x) => x.key).join()} ${r.sure ? "sure" : "unsure"} ${r.by}`;
+};
+
+test("a municipality's region (K1.4): what its record says; its point decides only where that says nothing", () => {
+  for (const [p, want] of [
+    [place([["district", "Vyškov"]], [49.3, 16.6]), "cz-moravia sure data"],
+    [place([["district", "Praha-východ".normalize("NFD")]]), "cz-bohemia sure data"],
+    // the point lies in the box of Czechia: its record goes before it
+    [place([["district", "powiat kłodzki"]], [50.4, 16.6]), "pl-klodzko sure data"],
+    [place([["district", "powiat kłodzki".normalize("NFD")], ["state", "Dolnośląskie"]], [50.4, 16.6]), "pl-klodzko sure data"],
+    [place([["state", "Śląskie"], ["state", "Polska"]], [50.09, 18.2]), "pl-upper-silesia sure data"],
+    [place([["district", "Bílsko"], ["state", "Polsko"]]), "pl-upper-silesia sure data"],
+    [place([["state", "Freistaat Sachsen"], ["state", "Německo"]], [50.7, 13.3]), "de-saxony sure data"],
+    [place([["district", "Cham"]], [49.2, 12.7]), "by sure data"],
+    [place([["state", "Österreich"]], [48.7, 16.5]), "at sure data"],
+    // the state of its time is no country of today
+    [place([["state", "Rakousko", { to: "1918" }], ["district", "Kolín"]]), "cz-bohemia sure data"],
+    // a longer name that holds another's
+    [place([["state", "Sachsen-Anhalt"], ["state", "Deutschland"]]), "de-sachsen-anhalt sure data"],
+    [place([["state", "Baden-Württemberg"], ["state", "Německo"]]), "de-baden-wurttemberg sure data"],
+    // the archive of its registers
+    [place([["parish", "Lhota", { repository: "R0001" }]]), "cz-bohemia sure data"],
+    [place([["parish", "Lhota", { repository: "R0002" }]]), "cz-bohemia,cz-moravia unsure data"],
+    [place([["parish", "Lhota", { repository: "R0003" }]]), "pl sure data"],
+    // the border: its record says both
+    [place([["district", "Svitavy"]], [49.75, 16.4]), "cz-bohemia,cz-moravia sure data"],
+    // a town two countries share, no country said
+    [place([["district", "Těšín"]]), "cz-silesia,pl-upper-silesia unsure data"],
+    // its country alone: its point tells its regions apart where it can
+    [place([["state", "Česko"]], [50.0, 14.0]), "cz-bohemia sure position"],
+    [place([["state", "Česko"]], [49.61, 15.12]), "cz-bohemia,cz-moravia unsure data"],
+    [place([["state", "Česko"]]), "cz-bohemia,cz-moravia,cz-silesia unsure data"],
+    // nothing but its point
+    [place([], [50.0, 14.0]), "cz-bohemia sure position"],
+    [place([], [50.4, 16.6]), "cz-bohemia,pl-klodzko,pl-lower-silesia unsure position"],
+    [place(), " unsure none"],
+  ] as const)
+    assert.equal(said(p), want, JSON.stringify(p));
+});
+
+test("a region of any country without a change of code (K1.6): by the names of its record, in any language and script; one region under two names stays one", () => {
+  for (const [p, want] of [
+    [place([["state", "Małopolskie"], ["state", "Polska"]]), "pl-malopolskie sure data"],
+    [place([["state", "województwo małopolskie".normalize("NFD")], ["state", "Poland"]]), "pl-malopolskie sure data"],
+    [place([], undefined, { parent: "L0008" }), "pl-malopolskie sure data"],
+    [place([["state", "Львівська область"], ["state", "Україна"]]), "ua-львівська sure data"],
+    [place([["state", "長野県"], ["state", "日本"]]), "jp-長野県 sure data"],
+    [place([["state", "Pennsylvania"], ["state", "USA"]]), "us-pennsylvania sure data"],
+    [place([["state", "España"]]), "es sure data"],
+  ] as const)
+    assert.equal(said(p), want, JSON.stringify(p));
+  // a region that has its list already, named by the record in another language
+  const known = [{ key: "pl-malopolskie", name: "Małopolskie", country: "PL", names: ["Malé Polsko"] }];
+  assert.equal(said(place([["state", "Malé Polsko"], ["state", "Polsko"]]), known), "pl-malopolskie sure data");
+  assert.equal(countryOf("Rakousko"), "AT");
+  assert.equal(countryOf("Česká republika".normalize("NFD")), "CZ");
+  assert.equal(regionSlug("Kraj Vysočina"), "vysocina");
+  // no country, no region named in code
+  const code = ["sourceregion", "regionsources", "housesources"].map((f) => fs.readFileSync(path.join(import.meta.dirname, "..", "..", "src", "core", `${f}.ts`), "utf8").replace(/^\s*(?:\/\/|\*|\/\*).*$/gmu, "")).join("\n");
+  for (const word of ["Czech", "Bohemia", "Morav", "Poland", "Austria", "Bavaria", '"CZ"', '"cz', '"AT"', '"DE"', '"PL"']) assert.ok(!code.includes(word), word);
+});
+
+test("no Czech source for Kladsko, Polish Silesia or Saxony (K1.4): the general list, though the point lies in the box of Czechia; not sure — each, and the brief says so", () => {
+  for (const p of [place([["district", "powiat kłodzki"]], [50.4, 16.6]), place([["district", "Ratibor"]], [50.09, 18.2]), place([["state", "Sasko"]], [50.7, 13.3])]) {
+    assert.deepEqual(regionsOf(p, undefined, tree), []);
+    for (const part of ["town", "house", "special", "look"] as const) assert.deepEqual(sourcesFor(p, part, undefined, tree).map((g) => g.region ?? "general"), ["general"], part);
+  }
+  const brief = (p: Place) => sourceChecklist({ get: (id: string) => (id === "L0001" ? p : recs[id]) } as unknown as Tree, "L0001", "town").join("\n");
+  const unsure = brief(place([], [50.4, 16.6]));
+  assert.match(unsure, /its region is not sure \(Bohemia or Kladsko or Lower Silesia\)/u);
+  assert.match(unsure, /strom place verify L0001 --ok --jurisdiction/u);
+  assert.match(brief(place([["district", "Svitavy"]])), /lies on the border of Bohemia and Moravia: the sources of both are listed/u);
+  assert.match(brief(place()), /its region is not known/u);
+  assert.doesNotMatch(brief(place([["district", "Vyškov"]])), /not sure|not known|border of/u);
+});
+
+test("the data of the regions hold together: each has a country and a box, its lands inside it, a kind strom knows for every source told as one", () => {
+  const data = houseSourceData();
+  const keys = sourceUnits().map((u) => u.key);
+  assert.equal(new Set(keys).size, keys.length);
+  for (const r of data.regions) {
+    assert.match(r.country ?? "", /^[A-Z]{2}$/u, r.id);
+    for (const part of ["town", "house", "special", "look"] as const) for (const x of r[part] ?? []) if (x.kind) assert.ok(REGION_SOURCE_KINDS.includes(x.kind), `${r.id} ${x.id}`);
+    for (const l of r.lands ?? []) {
+      assert.ok(l.bbox && l.bbox[0] < l.bbox[2] && l.bbox[1] < l.bbox[3], `${r.id} ${l.id}`);
+      for (const lang of ["cs", "de", "pl"]) assert.ok(l.label?.[lang], `${l.id} ${lang}`);
+    }
+  }
+  for (const key of ["cz-bohemia", "cz-moravia", "cz-silesia", "at", "by"]) assert.ok(shippedSources(key).length, key);
+  for (const key of ["pl-klodzko", "pl-lower-silesia", "pl-upper-silesia", "de-saxony"]) assert.deepEqual(shippedSources(key), [], key);
+});
+
+/** A research with houses in Moravia (L0001, L0002), Bohemia (L0003) and Lesser Poland (L0004), the last known by its state alone. */
+async function regions(w: World) {
+  await w.withTree("Lhotákovi");
+  let n = 0;
+  for (const [name, ...j] of [
+    ["Lhota", "district:Vyškov"],
+    ["Dolní Lhota", "district:okres Hodonín"],
+    ["Horní Lhota", "district:Kolín"],
+    ["Mała Lhota", "state:Małopolskie", "state:Polsko"],
+  ] as const) {
+    const id = (await w.ok(["place", "add", name, "--kind", "village", "--json"])).json.place.id as string;
+    await w.ok(["place", "identify", id, "--lat", String(40 + n++ / 10), "--lon", "-3.7", ...j.flatMap((x) => ["--jurisdiction", x.normalize("NFD")]), "--why", "podle matriky"], AGENT);
+  }
+  const person = async (name: string) => (await w.ok(["person", "add", name, "--json"])).json.person.id as string;
+  const p1 = await person("Kapradin /Lhoták/");
+  const p2 = await person("Mlhoslav /Lhoták/");
+  const p3 = await person("Ozubec /Lhoták/");
+  await w.ok(["family", "add", "--partner", p2, "--child", p1]);
+  await w.ok(["family", "add", "--partner", p3, "--child", p2]);
+  await w.ok(["config", "set", "main.person", p1, "--for-tree"]);
+  const fact = (who: string, date: string, at: string, house: string) => w.ok(["event", "add", who, "RESI", "--date", date, "--place", at, "--house", house]);
+  for (const [at, house] of [["Lhota", "9"], ["Dolní Lhota", "3"], ["Horní Lhota", "5"], ["Mała Lhota", "7"]] as const) {
+    await fact(p2, "1870", at, house);
+    await fact(p3, "1840", at, house);
+  }
+}
+
+test("a region's list in the research (K1.3, K2.1–K2.3): what an agent did not open is not written as working, the person's word stays, the shipped file as it was", opts, async () => {
+  const w = new World();
+  const shipped = fs.readFileSync(assetPath("housesources.json"), "utf8");
+  try {
+    await regions(w);
+    await w.ok(["house", "add", "L0001", "9"], USER);
+    const add = (args: string[], how: object = AGENT) => w.run(["house", "sources", "add", "--region", "cz-moravia", ...args], how);
+    // not opened: refused, with what to do; by hand it goes in without a day
+    const no = await add(["--kind", "numbering", "--what", "číslování domů", "--url", "https://example.org/cisla"]);
+    assert.equal(no.code, 2);
+    assert.match(no.err, /example\.org was not opened in this session/u);
+    assert.equal(regionLists(open(w)).length, 0);
+    const hand = await add(["--kind", "numbering", "--what", "Číslování domů na Moravě", "--by", "hand", "--url", "https://example.org/cisla", "--years", "1771–1920"]);
+    assert.equal(hand.code, 0, hand.err);
+    const list = () => regionLists(open(w)).find((l) => l.key === "cz-moravia") as RegionList;
+    assert.equal(list().name, "Morava");
+    assert.deepEqual([list().sources[0]!.by, list().sources[0]!.opened, list().sources[0]!.years], ["hand", undefined, "1771–1920"]);
+    assert.match(list().house, /^A/u);
+    assert.equal(open(w).get<House>(list().house)!.town, true);
+    // said again: the same line, no second one
+    await add(["--kind", "numbering", "--what", "Číslování domů na Moravě podle krajů", "--by", "hand", "--url", "https://www.example.org/cisla/"]);
+    assert.equal(list().sources.length, 1);
+    assert.match(list().sources[0]!.what!, /podle krajů/u);
+
+    // the person's: a source written, one left out — an agent changes neither
+    assert.equal((await add(["--kind", "pictures", "--what", "Sbírka pohlednic", "--url", "https://example.org/pohledy"], USER)).code, 0);
+    assert.equal(list().sources.find((s) => s.kind === "pictures")!.origin, "user");
+    const over = await add(["--kind", "pictures", "--what", "Jiná sbírka", "--by", "hand", "--url", "https://example.org/pohledy"]);
+    assert.equal(over.code, 2);
+    assert.match(over.err, /the person's word/u);
+    const mark = (id: string, args: string[], how: object = AGENT) => w.run(["house", "sources", "mark", id, "--region", "cz-moravia", ...args], how);
+    assert.equal((await mark("wolny", ["--off", "nic v něm není"], USER)).code, 0);
+    for (const args of [["--off", "x"], ["--on"], ["--gone", "x"], ["--ok"]]) assert.equal((await mark("wolny", args)).code, 2, args[0]);
+    assert.equal((await add(["--of", "wolny", "--what", "Wolný znovu", "--by", "hand"])).code, 2);
+    assert.ok(list().sources.find((s) => s.of === "wolny")!.off);
+    // what of the shipped answers no more: in this list alone
+    assert.equal((await mark("vlastiveda", ["--gone", "stránka neodpovídá"])).code, 0);
+    const town = sourcesFor(open(w).get<Place>("L0001"), "town", undefined, open(w));
+    const ids = town.flatMap((g) => g.items.map((x) => x.id));
+    assert.ok(!ids.includes("wolny") && !ids.includes("vlastiveda") && ids.includes("geonames"));
+    // the other municipality of the region has the same; Bohemia keeps the shipped ones (K2.3)
+    assert.deepEqual(sourcesFor(open(w).get<Place>("L0002"), "town", undefined, open(w)).flatMap((g) => g.items.map((x) => x.id)), ids);
+    assert.ok(sourcesFor(open(w).get<Place>("L0003"), "town", undefined, open(w))[0]!.items.some((x) => x.id === "schaller"));
+    assert.equal((await mark("wolny", ["--on"], USER)).code, 0);
+    assert.ok(sourcesFor(open(w).get<Place>("L0001"), "town", undefined, open(w)).some((g) => g.items.some((x) => x.id === "wolny")));
+
+    // nothing of a kind there: written as such; not over a source there is
+    assert.equal((await add(["--kind", "numbering", "--none", "--what", "hledáno v katalogu"])).code, 2);
+    const other = ["house", "sources", "add", "--region", "pl-malopolskie"];
+    await w.ok([...other, "--kind", "aerial", "--none", "--what", "hledáno na geoportálu"], AGENT);
+    const shown = (await w.ok(["house", "sources", "--region", "Małopolskie".normalize("NFD"), "--json"], AGENT)).json;
+    assert.deepEqual([shown.region, shown.none[0].kind, shown.lacking.includes("aerial"), shown.lacking.includes("topography")], ["pl-malopolskie", "aerial", false, true]);
+    assert.match((await w.ok(["house", "sources", "--region", "pl-malopolskie"], AGENT)).out, /aerial: not there — hledáno na geoportálu/u);
+    // found after all: the note goes
+    await w.ok([...other, "--kind", "aerial", "--what", "Letecké snímky", "--by", "hand"], AGENT);
+    assert.deepEqual(regionRows("pl-malopolskie", regionLists(open(w)).find((l) => l.key === "pl-malopolskie")).none, []);
+
+    // the overview: each region once, by its houses
+    const all = regionStates(open(w));
+    assert.deepEqual(all.regions.map((r) => r.key).sort(), ["cz-moravia", "pl-malopolskie"]);
+    assert.match((await w.ok(["house", "sources"], AGENT)).out, /cz-moravia Morava: no list of its own/u);
+    assert.equal(fs.readFileSync(assetPath("housesources.json"), "utf8"), shipped);
+    assert.doesNotMatch((await w.ok(["doctor"], USER)).out, /house\.regions|is required/u);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("an agent whose pages strom sees: only a site opened in its session goes in as its own, with the day (K1.3); one region under two names is one list", opts, async () => {
+  const w = new World();
+  try {
+    await regions(w);
+    await w.ok(["house", "add", "L0004", "7"], USER);
+    const t = (await w.ok(["task", "add", "Prameny", "--level", "enrich", "--where", "web", "--why", "test", "--done-when", "hotovo", "--json"], USER)).json.task.id as string;
+    await w.ok(["session", "start", t], AGENT);
+    const add = (url: string) => w.run(["house", "sources", "add", "--region", "pl-malopolskie", "--kind", "cadastre", "--what", "Katastrální mapy", "--url", url, "--opened"], AGENT);
+    assert.equal((await add("https://mapy.example.org/kat")).code, 2);
+    const tree = open(w);
+    const session = tree.list<{ id: string; state: string } & House>("session" as never).find((s) => (s as { state: string }).state === "open")!;
+    recordAgentWeb(tree.root, { via: "web", tool: "WebFetch", session: session.id, url: "https://mapy.example.org/", from: "stream" } as never);
+    const ok = await add("https://mapy.example.org/kat");
+    assert.equal(ok.code, 0, ok.err);
+    const l = regionLists(open(w))[0]!;
+    assert.match(l.sources[0]!.opened ?? "", /^\d{4}-\d\d-\d\d$/u);
+
+    // the same region said in another language: another key, joined, one list
+    await w.ok(["place", "add", "Nová Lhota", "--kind", "village"]);
+    await w.ok(["place", "identify", "L0005", "--lat", "41", "--lon", "-3.7", "--jurisdiction", "state:Malé Polsko", "--jurisdiction", "state:Polsko", "--why", "podle matriky"], AGENT);
+    assert.equal(placeRegions(open(w), open(w).get<Place>("L0005")).regions[0]!.key, "pl-male-polsko");
+    await w.ok(["house", "add", "L0005", "1"], USER);
+    await w.ok(["house", "sources", "add", "--region", "pl-male-polsko", "--kind", "pictures", "--what", "Pohlednice", "--by", "hand"], AGENT);
+    assert.equal(regionLists(open(w)).length, 2);
+    await w.ok(["house", "sources", "region", "pl-male-polsko", "--same-as", "pl-malopolskie"], AGENT);
+    const lists = regionLists(open(w));
+    assert.deepEqual(lists.map((x) => [x.key, x.sources.length, x.names, x.was]), [["pl-malopolskie", 2, ["Malé Polsko"], ["pl-male-polsko"]]]);
+    assert.deepEqual(regionStates(open(w)).regions.map((r) => [r.key, r.places]), [["pl-malopolskie", ["L0004", "L0005"]]]);
+    // a name of another list is refused, a shipped region is never joined to one of its own
+    assert.equal((await w.run(["house", "sources", "region", "pl-malopolskie", "--same-as", "cz-moravia"], AGENT)).code, 2);
+  } finally {
+    w.cleanup();
+  }
+});

@@ -16,9 +16,9 @@ import path from "node:path";
 import { politeRequest, testHooks, NetError } from "./net.ts";
 import { formatOf } from "../image/index.ts";
 import { freeLicence } from "./houses.ts";
+import { regionsOf } from "./housesources.ts";
 import { foldText, withoutFormat } from "./text.ts";
 import { readJsonIfExists } from "./json.ts";
-import { readAsset } from "./assets.ts";
 import { mapLayers, inBox, type MapLayer } from "./maplayers.ts";
 import { sjtsk } from "./sjtsk.ts";
 import type { House, HouseCertainty, Place, Task } from "./model.ts";
@@ -451,22 +451,12 @@ async function wikidataNear(a: Asker, p: FindPoint, numbers: string[], lang: str
   return out;
 }
 
-/** The regions of assets/housesources.json whose look names a step strom asks itself (by: strom). */
-function strommedSteps(p: FindPoint | undefined): Set<string> {
-  const out = new Set<string>();
-  if (!p) return out;
-  let v: any;
-  try {
-    v = JSON.parse(readAsset("housesources.json") ?? "{}");
-  } catch {
-    return out;
-  }
-  for (const r of Array.isArray(v?.regions) ? v.regions : []) {
-    const b = r?.bbox;
-    if (!Array.isArray(b) || b.length !== 4 || !(p.lon >= b[0] && p.lon <= b[2] && p.lat >= b[1] && p.lat <= b[3])) continue;
-    for (const s of Array.isArray(r.look) ? r.look : []) if (s?.by === "strom" && typeof s.id === "string") out.add(s.id);
-  }
-  return out;
+/** The steps strom asks itself (by: strom) that the look of a region names, of the regions a house's municipality lies in — the house's point where nothing else says it. */
+function strommedSteps(tree: Tree, h: House, p: FindPoint | undefined): Set<string> {
+  if (!p) return new Set();
+  const place = tree.get<Place>(h.place);
+  const at = place?.coords ? place : ({ ...(place ?? { id: h.place, type: "place", names: [] }), coords: { lat: p.lat, lon: p.lon } } as unknown as Place);
+  return new Set(regionsOf(at, undefined, tree).flatMap((r) => (r.look ?? []).filter((x) => x.by === "strom").map((x) => x.id)));
 }
 
 /** Step 3: old pictures of the municipality free to use in Kramerius (its graphics by the place they show), kept a month. */
@@ -562,7 +552,7 @@ export async function findCandidates(tree: Tree, h: House, a: Asker & { task?: P
   if (located) await run("commons-category", category ? undefined : "no category of the municipality among the files near the house", () => commonsCategory(a, category!, p, numbers));
   else await run("commons-address", !town ? "its municipality has no name" : !numbers.length ? "the house has no number" : undefined, () => commonsAddress(a, town, h, numbers));
   await run("wikidata", !located ? nowhere : undefined, () => wikidataNear(a, p!, numbers, tree.lang));
-  await run("old-pictures", !located ? nowhere : !strommedSteps(p).has("old-pictures") ? "no service of old pictures strom asks for its region" : !town ? "its municipality has no name" : undefined, () => oldPictures(a, town, numbers));
+  await run("old-pictures", !located ? nowhere : !strommedSteps(tree, h, p).has("old-pictures") ? "no service of old pictures strom asks for its region" : !town ? "its municipality has no name" : undefined, () => oldPictures(a, town, numbers));
   // one candidate a page: the first step's
   const seen = new Set<string>();
   const candidates = all

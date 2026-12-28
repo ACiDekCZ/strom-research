@@ -2108,6 +2108,53 @@ export interface HouseArchiveOnly extends HouseItem {
 /** Who named the house: the person, a research taken in, the research. */
 export const HOUSE_NAME_BYS = ["user", "import", "research"] as const;
 
+/** What a source of a region is (spec 209 K1.2): each is looked for, what the region has not is written as not found. */
+export const REGION_SOURCE_KINDS = ["address", "topography", "cadastre", "land-registers", "field-names", "aerial", "pictures", "numbering"] as const;
+export type RegionSourceKind = (typeof REGION_SOURCE_KINDS)[number];
+
+/**
+ * A source of a region's list (spec 209 K1.3): one of its own (kind, what), or what holds of a source strom ships (of: its
+ * ID — opened and good, corrected, gone, left out by the person); none: a kind looked for and not there.
+ */
+export interface HouseRegionSource extends HouseItem {
+  kind?: RegionSourceKind;
+  /** What it holds. */
+  what?: string;
+  url?: string;
+  /** The years it covers, as said ("1785–1791"). */
+  years?: string;
+  /** Who goes through it: the agent itself, or only the person by hand. */
+  by?: "agent" | "hand";
+  /** The day it was last opened; none: never by the research. */
+  opened?: string;
+  /** The shipped source it says something of. */
+  of?: string;
+  none?: true;
+  /** The day it was found to answer no more, or to be no source of the region, and why. */
+  gone?: string;
+  why?: string;
+  /** Left out by the person: never listed, never written again by an agent. */
+  off?: { at: string; by: HouseOrigin; why?: string };
+}
+
+/** The list of sources of one region (spec 209), kept at the municipality it was founded for: what differs from the list strom ships. */
+export interface HouseRegion extends HouseItem {
+  /** Stable ("cz-bohemia", "pl-malopolskie"); core/sourceregion.ts. */
+  key: string;
+  name: string;
+  /** The code of its country, where known. */
+  country?: string;
+  /** Other names the records say it by. */
+  names?: string[];
+  /** The keys of regions joined with it (one region under two names). */
+  was?: string[];
+  /** The day its task was done. */
+  done?: string;
+  /** The shipped sources it was made over, each with a print of its text ("schaller:1a2b3c4d"). */
+  base?: string[];
+  sources: HouseRegionSource[];
+}
+
 /**
  * A house of the tree, as the research found it (spec 030, strom house): its municipality (a place record) and its
  * number as written; its key over the bridge is computed (core/houses.ts), never kept — a place renamed changes it.
@@ -2197,6 +2244,8 @@ export interface House extends BaseRecord {
   fieldNames?: HouseFieldName[];
   /** A municipality's streets: their renamings and renumberings (spec 145 T17). Optional. */
   streets?: HouseStreet[];
+  /** The lists of sources of the regions founded for this municipality (spec 209); they hold for every one of the region. Optional. */
+  regions?: HouseRegion[];
   /** The day the municipality's skeleton was done (its task closed done): no task of it is raised again. */
   done?: string;
   /**

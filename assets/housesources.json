@@ -1,5 +1,5 @@
 {
-  "about": "The sources a house's research goes through (spec 145 T5), by region: the brief of a house's task, of a municipality's skeleton and of a house's look lists them for the agent — never into the house (only what said something, the one line of what was gone through, and the steps by hand that belong to it). A region is given where its bbox [west, south, east, north] holds the municipality's point (several regions near a border: each, the agent takes its country's); none holds it, or the place has no point: the general list alone. by: strom — strom asks the service itself (strom house candidates, strom house add look-map), the agent only picks; agent — the agent goes through it itself, as the terms strom enforces allow (strom net web --check <url>); hand — only the person can (a site that refuses automated reading, an archive's reading room): a link with what to do, written only where it belongs to the house. town: the skeleton's (once for a municipality); house: each house's; special: a mill, an inn, a smithy, a parish, a school besides; look: the look of a house. point: it looks at the house's point — left out of the list of a search for a house's picture while the house has no point of its own good enough (spec 145 T17). lands (of a region): the historical lands its sources are told apart by (spec 208) — names: the words that say the land itself, districts: the districts and regions that lie in it (one on the border in each it reaches into), archives: the archives that keep its parishes' registers, districtWords: the words a district is named with outside its own field, cities: a city known by its name alone (it says the land where nothing else does); an item with lands is listed only for a municipality of one of them, one with none for each. The land is known from what the municipality's record says (its state, region, district, what it is part of, the archive of its registers), never from its point; not known for sure: the sources of each it may be in, and the brief says so. marks: the words by which a source is known to be gone through in a skeleton done before it was on the list. Every source has its address, volumes and terms checked. Only what is known for sure of a region is in it.",
+  "about": "The sources a house's research goes through (spec 145 T5), by region: the brief of a house's task, of a municipality's skeleton and of a house's look lists them for the agent — never into the house (only what said something, the one line of what was gone through, and the steps by hand that belong to it). A region is given where its bbox [west, south, east, north] holds the municipality's point (several regions near a border: each, the agent takes its country's); none holds it, or the place has no point: the general list alone. by: strom — strom asks the service itself (strom house candidates, strom house add look-map), the agent only picks; agent — the agent goes through it itself, as the terms strom enforces allow (strom net web --check <url>); hand — only the person can (a site that refuses automated reading, an archive's reading room): a link with what to do, written only where it belongs to the house. town: the skeleton's (once for a municipality); house: each house's; special: a mill, an inn, a smithy, a parish, a school besides; look: the look of a house. point: it looks at the house's point — left out of the list of a search for a house's picture while the house has no point of its own good enough (spec 145 T17). lands (of a region): the historical lands its sources are told apart by (spec 208) — names: the words that say the land itself, districts: the districts and regions that lie in it (one on the border in each it reaches into), archives: the archives that keep its parishes' registers, districtWords: the words a district is named with outside its own field, cities: a city known by its name alone (it says the land where nothing else does); an item with lands is listed only for a municipality of one of them, one with none for each. The land is known from what the municipality's record says (its state, region, district, what it is part of, the archive of its registers), never from its point; not known for sure: the sources of each it may be in, and the brief says so. marks: the words by which a source is known to be gone through in a skeleton done before it was on the list. Every source has its address, volumes and terms checked. Only what is known for sure of a region is in it. The region itself is known the same way (spec 209), from what the record of the municipality says; its point decides only where that says nothing. country: the ISO code of the region's country (the names of countries come from the system in every language; countryNames: the usual ones it does not know); whole: the region is its whole country; label: its name for a person by the language of the research; names, districts, notNames (longer names that hold its own and are elsewhere) of a region with no lands: as those of a land; a region with no list of its own (its lands named, no sources) is there only to be known apart from its neighbours; regionWords: the words for a state or a region a name is written with, left out when two names are compared. kind (of an item): what of a region's sources it is — address, topography, cadastre, land-registers, field-names, aerial, pictures, numbering.",
   "general": {
     "town": [
       { "id": "topography", "what": "printed topographies and gazetteers of the 18th and 19th century of the region: the municipality, its lordship, its mills, farms and solitudes", "where": "archive.org, digitised libraries", "by": "agent" },
@@ -30,16 +30,29 @@
       { "id": "panorama", "what": "a snapshot of the street panorama at the house, inserted by the person (strom house manual A… --panorama): never downloaded", "by": "hand" }
     ]
   },
+  "countryNames": {
+    "AT": ["Rakouská republika", "Republik Österreich", "Republika Austrii"],
+    "CZ": ["Česká republika", "ČR", "Czech Republic", "Tschechische Republik", "Republika Czeska", "Tschechei"],
+    "DE": ["Spolková republika Německo", "SRN", "Bundesrepublik Deutschland", "BRD", "Federal Republic of Germany"],
+    "PL": ["Polská republika", "Rzeczpospolita Polska", "Republic of Poland", "Republik Polen"],
+    "SK": ["Slovenská republika", "SR", "Slovak Republic", "Slowakische Republik"],
+    "US": ["USA", "United States of America", "Spojené státy americké"]
+  },
+  "regionWords": ["kraj", "země", "region", "province", "provincie", "state", "land", "freistaat", "bundesland", "provinz", "województwo", "woj", "voivodeship", "vojvodství", "oblast", "область", "губерния", "обл", "megye", "vármegye", "župa", "county", "department", "département", "provincia", "regione", "región"],
   "regions": [
     {
       "id": "cz",
       "name": "Czechia (Bohemia, Moravia, Silesia)",
       "bbox": [11.885448, 48.196887, 19.164528, 51.393486],
+      "country": "CZ",
+      "whole": true,
       "districtWords": ["okres", "okr", "okrese", "hejtmanství", "kraj", "kraje", "Bezirk", "Kreis", "district", "region"],
       "lands": [
         {
           "id": "bohemia",
           "name": "Bohemia",
+          "label": {"cs": "Čechy", "de": "Böhmen", "pl": "Czechy"},
+          "bbox": [12.09, 48.55, 16.9, 51.06],
           "names": ["Čechy", "v Čechách", "Království české", "Bohemia", "Böhmen"],
           "cities": ["Praha", "Hlavní město Praha", "Hl. město Praha", "Hl. m. Praha", "Prague", "Prag", "Praga"],
           "archives": ["Státní oblastní archiv v Praze", "SOA v Praze", "SOA Praha", "Archiv hlavního města Prahy", "Státní oblastní archiv v Plzni", "SOA v Plzni", "SOA Plzeň", "Státní oblastní archiv v Litoměřicích", "SOA v Litoměřicích", "SOA Litoměřice", "Státní oblastní archiv v Třeboni", "SOA v Třeboni", "SOA Třeboň", "Státní oblastní archiv v Zámrsku", "Státní oblastní archiv v Hradci Králové", "SOA v Zámrsku", "SOA Zámrsk", "SOA v Hradci Králové", "SOA Hradec Králové", "Moravský zemský archiv", "MZA"],
@@ -58,6 +71,8 @@
         {
           "id": "moravia",
           "name": "Moravia",
+          "label": {"cs": "Morava", "de": "Mähren", "pl": "Morawy"},
+          "bbox": [15.05, 48.6, 18.6, 50.25],
           "names": ["Morava", "na Moravě", "Markrabství moravské", "Moravia", "Mähren"],
           "archives": ["Moravský zemský archiv", "MZA", "Zemský archiv v Opavě", "ZA v Opavě", "ZA Opava", "Státní oblastní archiv v Třeboni", "SOA v Třeboni", "SOA Třeboň", "Státní oblastní archiv v Zámrsku", "Státní oblastní archiv v Hradci Králové", "SOA v Zámrsku", "SOA Zámrsk", "SOA v Hradci Králové", "SOA Hradec Králové"],
           "districts": [
@@ -75,6 +90,8 @@
         {
           "id": "silesia",
           "name": "Silesia",
+          "label": {"cs": "České Slezsko", "de": "Österreichisch-Schlesien", "pl": "Śląsk Czeski", "en": "Czech Silesia"},
+          "bbox": [16.8, 49.4, 18.87, 50.46],
           "names": ["Slezsko", "ve Slezsku", "České Slezsko", "Rakouské Slezsko", "Silesia", "Schlesien", "Österreichisch-Schlesien"],
           "archives": ["Zemský archiv v Opavě", "ZA v Opavě", "ZA Opava"],
           "districts": [
@@ -85,64 +102,119 @@
         }
       ],
       "town": [
-        { "id": "schaller", "lands": ["bohemia"], "what": "Schaller's topography of Bohemia (1785–1791): the municipality, its lordship, its mills and farms", "where": "archive.org, the MDZ (digitale-sammlungen.de)", "by": "agent" },
-        { "id": "sommer", "lands": ["bohemia"], "what": "Sommer's Das Königreich Böhmen (1833–1849): its houses, mills, farms, the estate", "where": "archive.org, the MDZ (digitale-sammlungen.de)", "by": "agent" },
-        { "id": "wolny", "lands": ["moravia", "silesia"], "marks": ["Wolný", "Wolny", "Wolného"], "what": "Wolný's Die Markgrafschaft Mähren (1835–1842), by the region of its time and the estate: the municipality, its houses, mills, farms, its lordship — in Silesia only the Moravian enclaves (volume 6); search the municipality's German and Czech name, then read the whole section. The scans are for non-commercial use only: facts with the volume and page, never an image of a page", "where": "MDZ — Přerov bsb10011826, Brno bsb10011827 and bsb10011828, Znojmo bsb10011829, Uherské Hradiště bsb10011830, Olomouc bsb10011831, Jihlava and the enclaves bsb10011832; the pages with a word: https://api.digitale-sammlungen.de/iiif/services/search/v1/<bsb…>?q=<name> (canvas/<n>), a page's text: https://api.digitale-sammlungen.de/ocr/<bsb…>/<n>", "by": "agent" },
-        { "id": "vlastiveda", "lands": ["moravia"], "marks": ["Vlastivěda", "Vlastivědy", "Vlastivědě"], "what": "Vlastivěda moravská, its part Místopis: a volume for each judicial district (the municipality's old one), each municipality with its houses, holders, field names, mills; only the volumes public there (1897–1926, about seventeen districts), another only as a tip to read it in a library", "where": "Kramerius of the Moravian Library: https://api.kramerius.mzk.cz/search/api/client/v7.0/search?q=title.search:(Vlastivěda%20moravská%20<stem of its name>*)%20AND%20accessibility:public&fl=pid,title.search,date.str&rows=20; its pages with a word (some volumes have no text): q=root.pid:%22<pid>%22%20AND%20text_ocr:<name>", "by": "agent" },
-        { "id": "kneifl", "lands": ["silesia"], "marks": ["Kneifl", "Kneifel", "Kneifla"], "what": "Kneifl's Topographie des kaiserl. königl. Antheils von Schlesien (1804–1806), by name: the municipality, its lordship and parish, how many house numbers and people. The scans are for non-commercial use only: facts with the volume and page, never an image of a page", "where": "MDZ — Těšín, Bílsko and the lordships there bsb10010192; Opava, Krnov, Nisa, Bruntál, Albrechtice A–R bsb10010193, the rest of the alphabet bsb10010194; searched and read as Wolný's: https://api.digitale-sammlungen.de/iiif/services/search/v1/<bsb…>?q=<name>, https://api.digitale-sammlungen.de/ocr/<bsb…>/<n>", "by": "agent" },
-        { "id": "ens", "lands": ["silesia"], "marks": ["Ens", "Ense", "Oppaland"], "what": "Ens's Das Oppaland oder der Troppauer Kreis (1835–1837), the municipalities of the Opava region: their houses, mills, farms, holders (nothing of Těšín). The scans are for non-commercial use only: facts with the volume and page, never an image of a page", "where": "MDZ — the principality of Opava bsb10009433; Krnov, Nisa and the Moravian enclaves bsb10009434; searched and read as Kneifl's", "by": "agent" },
-        { "id": "geonames", "what": "the field names of ČÚZK Geonames (mills, farms, solitudes with their points): written once as the municipality's field names", "where": "the open data of ČÚZK", "by": "agent" },
+        { "id": "schaller", "kind": "topography", "lands": ["bohemia"], "what": "Schaller's topography of Bohemia (1785–1791): the municipality, its lordship, its mills and farms", "where": "archive.org, the MDZ (digitale-sammlungen.de)", "by": "agent" },
+        { "id": "sommer", "kind": "topography", "lands": ["bohemia"], "what": "Sommer's Das Königreich Böhmen (1833–1849): its houses, mills, farms, the estate", "where": "archive.org, the MDZ (digitale-sammlungen.de)", "by": "agent" },
+        { "id": "wolny", "kind": "topography", "lands": ["moravia", "silesia"], "marks": ["Wolný", "Wolny", "Wolného"], "what": "Wolný's Die Markgrafschaft Mähren (1835–1842), by the region of its time and the estate: the municipality, its houses, mills, farms, its lordship — in Silesia only the Moravian enclaves (volume 6); search the municipality's German and Czech name, then read the whole section. The scans are for non-commercial use only: facts with the volume and page, never an image of a page", "where": "MDZ — Přerov bsb10011826, Brno bsb10011827 and bsb10011828, Znojmo bsb10011829, Uherské Hradiště bsb10011830, Olomouc bsb10011831, Jihlava and the enclaves bsb10011832; the pages with a word: https://api.digitale-sammlungen.de/iiif/services/search/v1/<bsb…>?q=<name> (canvas/<n>), a page's text: https://api.digitale-sammlungen.de/ocr/<bsb…>/<n>", "by": "agent" },
+        { "id": "vlastiveda", "kind": "topography", "lands": ["moravia"], "marks": ["Vlastivěda", "Vlastivědy", "Vlastivědě"], "what": "Vlastivěda moravská, its part Místopis: a volume for each judicial district (the municipality's old one), each municipality with its houses, holders, field names, mills; only the volumes public there (1897–1926, about seventeen districts), another only as a tip to read it in a library", "where": "Kramerius of the Moravian Library: https://api.kramerius.mzk.cz/search/api/client/v7.0/search?q=title.search:(Vlastivěda%20moravská%20<stem of its name>*)%20AND%20accessibility:public&fl=pid,title.search,date.str&rows=20; its pages with a word (some volumes have no text): q=root.pid:%22<pid>%22%20AND%20text_ocr:<name>", "by": "agent" },
+        { "id": "kneifl", "kind": "topography", "lands": ["silesia"], "marks": ["Kneifl", "Kneifel", "Kneifla"], "what": "Kneifl's Topographie des kaiserl. königl. Antheils von Schlesien (1804–1806), by name: the municipality, its lordship and parish, how many house numbers and people. The scans are for non-commercial use only: facts with the volume and page, never an image of a page", "where": "MDZ — Těšín, Bílsko and the lordships there bsb10010192; Opava, Krnov, Nisa, Bruntál, Albrechtice A–R bsb10010193, the rest of the alphabet bsb10010194; searched and read as Wolný's: https://api.digitale-sammlungen.de/iiif/services/search/v1/<bsb…>?q=<name>, https://api.digitale-sammlungen.de/ocr/<bsb…>/<n>", "by": "agent" },
+        { "id": "ens", "kind": "topography", "lands": ["silesia"], "marks": ["Ens", "Ense", "Oppaland"], "what": "Ens's Das Oppaland oder der Troppauer Kreis (1835–1837), the municipalities of the Opava region: their houses, mills, farms, holders (nothing of Těšín). The scans are for non-commercial use only: facts with the volume and page, never an image of a page", "where": "MDZ — the principality of Opava bsb10009433; Krnov, Nisa and the Moravian enclaves bsb10009434; searched and read as Kneifl's", "by": "agent" },
+        { "id": "geonames", "kind": "field-names", "what": "the field names of ČÚZK Geonames (mills, farms, solitudes with their points): written once as the municipality's field names", "where": "the open data of ČÚZK", "by": "agent" },
         { "id": "web", "what": "the municipality's web, its chronicle, its Wikipedia page", "by": "agent" },
         { "id": "books", "what": "the books of the municipality's history, found by the title of the book (the stem of its name, its German name too — never people's names in the full text): in a book found, the whole section around the municipality — its house numbers, old numbers, holders; a book that is not public (a work out of commerce): only a tip to read it in a library", "where": "Kramerius by title, only what is public: https://ndk.cz/search/api/v5.0/search?q=dc.title:<name>&fl=PID,dc.title,dostupnost,datum_str&wt=json (dostupnost public), https://api.kramerius.mzk.cz/search/api/client/v7.0/search?q=title.search:<name>&fl=pid,title.search,date.str,accessibility (accessibility public)", "by": "agent" },
-        { "id": "sedlacek", "lands": ["bohemia"], "what": "Sedláček's Místopisný slovník historický království Českého (1908): the parts of the village since the Middle Ages and their holders", "where": "Kramerius of the NDK (public)", "by": "agent" },
-        { "id": "chytil", "what": "Chytilův úplný adresář (1912–1924): the municipality's mayor and its tradesmen by name, no house numbers — a lead to the residents", "where": "Kramerius of the NDK (public)", "by": "agent" },
-        { "id": "funds", "what": "what of the municipality is kept in archives — the fonds of its municipal office, estate, parish, school, district court — each with its archive, fond, NAD number and accessibility (strom house funds --town L…): only in a reading room, with its fond", "where": "the National Archival Portal, archiv.gov.cz (CC BY-NC-SA 4.0)", "by": "strom" },
-        { "id": "pictures", "what": "pictures of the municipality under a free licence: each with its licence and what it shows", "where": "Wikimedia Commons, Kramerius (free works), the municipality's web", "by": "agent" },
+        { "id": "sedlacek", "kind": "topography", "lands": ["bohemia"], "what": "Sedláček's Místopisný slovník historický království Českého (1908): the parts of the village since the Middle Ages and their holders", "where": "Kramerius of the NDK (public)", "by": "agent" },
+        { "id": "chytil", "kind": "topography", "what": "Chytilův úplný adresář (1912–1924): the municipality's mayor and its tradesmen by name, no house numbers — a lead to the residents", "where": "Kramerius of the NDK (public)", "by": "agent" },
+        { "id": "funds", "kind": "land-registers", "what": "what of the municipality is kept in archives — the fonds of its municipal office, estate, parish, school, district court — each with its archive, fond, NAD number and accessibility (strom house funds --town L…): only in a reading room, with its fond", "where": "the National Archival Portal, archiv.gov.cz (CC BY-NC-SA 4.0)", "by": "strom" },
+        { "id": "pictures", "kind": "pictures", "what": "pictures of the municipality under a free licence: each with its licence and what it shows", "where": "Wikimedia Commons, Kramerius (free works), the municipality's web", "by": "agent" },
         { "id": "monuments", "what": "the listed monuments of the municipality with their house numbers", "where": "pamatkovykatalog.cz", "by": "hand" },
-        { "id": "sheets", "what": "the map sheets of the stable cadastre of the cadastral area (which sheet holds which part): a link by hand with the sheet numbers", "where": "archivnimapy.cuzk.cz", "by": "hand" },
-        { "id": "registers", "what": "the land registers of the estate online", "where": "SOA Praha eBadatelna, Porta fontium (SOA Plzeň), MZA's ARON", "by": "hand" }
+        { "id": "sheets", "kind": "cadastre", "what": "the map sheets of the stable cadastre of the cadastral area (which sheet holds which part): a link by hand with the sheet numbers", "where": "archivnimapy.cuzk.cz", "by": "hand" },
+        { "id": "registers", "kind": "land-registers", "what": "the land registers of the estate online", "where": "SOA Praha eBadatelna, Porta fontium (SOA Plzeň), MZA's ARON", "by": "hand" }
       ],
       "house": [
-        { "id": "ruian", "what": "RÚIAN: the address point, the building (its completion, its parcel) and the parcel (parcels split off); a date of completion shared by many houses (31 December, one year) is the register's stand-in: only among what is not known, never an event nor a guess of a rebuilding (often 1919, 1945)", "where": "the RÚIAN map service of ČÚZK (archives.json)", "by": "agent" },
-        { "id": "geonames", "what": "a field name at the house's point (ČÚZK Geonames, the skeleton's field names): a mill, a farm named after a holder", "by": "agent" },
+        { "id": "ruian", "kind": "address", "what": "RÚIAN: the address point, the building (its completion, its parcel) and the parcel (parcels split off); a date of completion shared by many houses (31 December, one year) is the register's stand-in: only among what is not known, never an event nor a guess of a rebuilding (often 1919, 1945)", "where": "the RÚIAN map service of ČÚZK (archives.json)", "by": "agent" },
+        { "id": "geonames", "kind": "field-names", "what": "a field name at the house's point (ČÚZK Geonames, the skeleton's field names): a mill, a farm named after a holder", "by": "agent" },
         { "id": "zabaged", "what": "ZABAGED: the water courses and mill races by the house", "where": "the open data of ČÚZK", "by": "agent" },
-        { "id": "ortho", "what": "the orthophoto of today and of the 1950s (map layers cz-ortho, cz-ortho-1950): does the old building stand; where it does not, the relief of the terrain (cz-relief): traces of it, a guide only — a view of either at its point to look at: strom house add look-map A… --layer cz-ortho-1950|cz-relief", "by": "agent" },
-        { "id": "topography", "lands": ["bohemia"], "what": "the skeleton's topography (Schaller, Sommer): what it says of this number", "by": "agent" },
-        { "id": "topography-moravia", "lands": ["moravia"], "what": "the skeleton's topography (Wolný, Vlastivěda moravská): what it says of this number", "by": "agent" },
-        { "id": "topography-silesia", "lands": ["silesia"], "what": "the skeleton's topography (Kneifl, Ens): what it says of this number", "by": "agent" },
+        { "id": "ortho", "kind": "aerial", "what": "the orthophoto of today and of the 1950s (map layers cz-ortho, cz-ortho-1950): does the old building stand; where it does not, the relief of the terrain (cz-relief): traces of it, a guide only — a view of either at its point to look at: strom house add look-map A… --layer cz-ortho-1950|cz-relief", "by": "agent" },
+        { "id": "topography", "kind": "topography", "lands": ["bohemia"], "what": "the skeleton's topography (Schaller, Sommer): what it says of this number", "by": "agent" },
+        { "id": "topography-moravia", "kind": "topography", "lands": ["moravia"], "what": "the skeleton's topography (Wolný, Vlastivěda moravská): what it says of this number", "by": "agent" },
+        { "id": "topography-silesia", "kind": "topography", "lands": ["silesia"], "what": "the skeleton's topography (Kneifl, Ens): what it says of this number", "by": "agent" },
         { "id": "local", "what": "local websites about the houses", "by": "agent" },
-        { "id": "sketch", "what": "the indication sketch of the stable cadastre (colour: wooden or brick, the ground plan, the parcel, the holders): a link by hand with the cadastral area, the sheet and the parcel", "where": "archivnimapy.cuzk.cz; Moravia MZA, Silesia ZA Opava; digi.nacr.cz", "by": "hand" },
+        { "id": "sketch", "kind": "cadastre", "what": "the indication sketch of the stable cadastre (colour: wooden or brick, the ground plan, the parcel, the holders): a link by hand with the cadastral area, the sheet and the parcel", "where": "archivnimapy.cuzk.cz; Moravia MZA, Silesia ZA Opava; digi.nacr.cz", "by": "hand" },
         { "id": "monuments", "what": "the house among the listed monuments", "where": "pamatkovykatalog.cz", "by": "hand" },
-        { "id": "registers", "what": "the land registers of the estate: holders, purchase contracts", "by": "hand" },
-        { "id": "land-books", "what": "the 20th century: the land books (about 1870–1950) and their collection of deeds, at the cadastral office or the regional archive; 1951–1964 kept nowhere whole; confiscations and allotments 1945–1952 in the fonds of the settlement office and the national land fund — only in a reading room (archive-only), never looked for online, into a story only once the person opens them", "by": "hand" }
+        { "id": "registers", "kind": "land-registers", "what": "the land registers of the estate: holders, purchase contracts", "by": "hand" },
+        { "id": "land-books", "kind": "land-registers", "what": "the 20th century: the land books (about 1870–1950) and their collection of deeds, at the cadastral office or the regional archive; 1951–1964 kept nowhere whole; confiscations and allotments 1945–1952 in the fonds of the settlement office and the national land fund — only in a reading room (archive-only), never looked for online, into a story only once the person opens them", "by": "hand" }
       ],
       "special": [
         { "id": "mills", "what": "a mill: its record among the water mills", "where": "vodnimlyny.cz", "by": "hand" }
       ],
       "look": [
-        { "id": "old-pictures", "what": "Kramerius of the Moravian Library: old graphics and postcards of the municipality free to use (strom house candidates A…)", "by": "strom" },
-        { "id": "ortho-cut", "what": "a view from the map where no picture of the house itself is found: today's orthophoto of ČÚZK cut at the house's point (strom house add look-map A…, credited ČÚZK – on-line, CC BY 4.0)", "by": "strom", "point": true },
-        { "id": "ortho-1950", "what": "the aerial photo of the 1950s at the house's point, a view to look at: strom house add look-map A… --layer cz-ortho-1950", "by": "agent", "point": true },
-        { "id": "sketch", "what": "the indication sketch, where the person gave it: colour, ground plan, parcel, neighbours", "by": "agent" }
+        { "id": "old-pictures", "kind": "pictures", "what": "Kramerius of the Moravian Library: old graphics and postcards of the municipality free to use (strom house candidates A…)", "by": "strom" },
+        { "id": "ortho-cut", "kind": "aerial", "what": "a view from the map where no picture of the house itself is found: today's orthophoto of ČÚZK cut at the house's point (strom house add look-map A…, credited ČÚZK – on-line, CC BY 4.0)", "by": "strom", "point": true },
+        { "id": "ortho-1950", "kind": "aerial", "what": "the aerial photo of the 1950s at the house's point, a view to look at: strom house add look-map A… --layer cz-ortho-1950", "by": "agent", "point": true },
+        { "id": "sketch", "kind": "cadastre", "what": "the indication sketch, where the person gave it: colour, ground plan, parcel, neighbours", "by": "agent" }
       ]
     },
     {
       "id": "at",
       "name": "Austria",
       "bbox": [9.530783, 46.372335, 17.160776, 49.020530],
+      "country": "AT",
+      "whole": true,
+      "label": { "cs": "Rakousko", "de": "Österreich", "pl": "Austria" },
+      "names": ["Niederösterreich", "Oberösterreich", "Dolní Rakousy", "Dolní Rakousko", "Horní Rakousy", "Horní Rakousko", "Lower Austria", "Upper Austria", "Dolna Austria", "Górna Austria", "Steiermark", "Štýrsko", "Styria", "Kärnten", "Korutany", "Carinthia", "Tirol", "Tyrolsko", "Tyrol", "Vorarlberg", "Vorarlbersko", "Burgenland", "Burgenlandsko", "Salzburger Land", "Salcbursko"],
+      "cities": ["Wien", "Vídeň", "Vienna", "Wiedeń", "Salzburg", "Salcburk", "Linz", "Linec", "Graz", "Štýrský Hradec", "Innsbruck"],
+      "districts": ["Amstetten", "Baden", "Braunau", "Bruck an der Leitha", "Eferding", "Gänserndorf", "Gmünd", "Gmunden", "Grieskirchen", "Hollabrunn", "Horn", "Kirchdorf an der Krems", "Korneuburg", "Krems", "Lilienfeld", "Linz", "Melk", "Mistelbach", "Mödling", "Neunkirchen", "Perg", "Ried im Innkreis", "Rohrbach", "Sankt Pölten", "St. Pölten", "Schärding", "Scheibbs", "Steyr", "Tulln", "Urfahr", "Urfahr-Umgebung", "Vöcklabruck", "Waidhofen an der Thaya", "Waidhofen an der Ybbs", "Wels", "Wiener Neustadt", "Zwettl", "Mühlviertel", "Waldviertel", "Weinviertel", "Mostviertel", "Innviertel"],
       "house": [
-        { "id": "franziszeum", "what": "the Franziszeischer Kataster (1817–1861): parcels and buildings; for Tyrol the FRANZI database", "by": "agent" },
-        { "id": "hofnamen", "what": "Upper Austria: the farm names (Hofnamen) in DORIS", "by": "agent" }
+        { "id": "franziszeum", "kind": "cadastre", "what": "the Franziszeischer Kataster (1817–1861): parcels and buildings; for Tyrol the FRANZI database", "by": "agent" },
+        { "id": "hofnamen", "kind": "field-names", "what": "Upper Austria: the farm names (Hofnamen) in DORIS", "by": "agent" }
       ]
     },
     {
       "id": "by",
       "name": "Bavaria",
       "bbox": [8.976, 47.270, 13.840, 50.565],
+      "country": "DE",
+      "label": { "cs": "Bavorsko", "de": "Bayern", "pl": "Bawaria" },
+      "names": ["Bayern", "Freistaat Bayern", "Königreich Bayern", "Bavorsko", "Bavaria", "Bawaria", "Oberbayern", "Horní Bavorsko", "Niederbayern", "Dolní Bavorsko", "Oberpfalz", "Horní Falc", "Upper Palatinate", "Oberfranken", "Horní Franky", "Mittelfranken", "Střední Franky", "Unterfranken", "Dolní Franky"],
+      "cities": ["München", "Mnichov", "Munich", "Monachium"],
+      "districts": ["Cham", "Regen", "Freyung-Grafenau", "Freyung", "Grafenau", "Passau", "Deggendorf", "Straubing-Bogen", "Straubing", "Landshut", "Dingolfing-Landau", "Rottal-Inn", "Kelheim", "Neustadt an der Waldnaab", "Tirschenreuth", "Schwandorf", "Amberg-Sulzbach", "Amberg", "Regensburg", "Neumarkt in der Oberpfalz", "Weiden", "Wunsiedel", "Wunsiedel im Fichtelgebirge", "Landkreis Hof", "Kulmbach", "Bayreuth", "Kronach", "Coburg", "Lichtenfels", "Bamberg", "Forchheim", "Traunstein", "Berchtesgadener Land", "Altötting", "Mühldorf am Inn", "Rosenheim", "Waldmünchen", "Vohenstrauß", "Selb", "Rehau", "Viechtach", "Kötzting", "Wolfstein", "Wegscheid"],
       "house": [
-        { "id": "haeuserbuch", "what": "the printed house book (Häuserbuch) of the place, where there is one", "by": "agent" },
-        { "id": "urkataster", "what": "the Urkataster (1812) and its renewal (1861/62)", "by": "agent" }
+        { "id": "haeuserbuch", "kind": "land-registers", "what": "the printed house book (Häuserbuch) of the place, where there is one", "by": "agent" },
+        { "id": "urkataster", "kind": "cadastre", "what": "the Urkataster (1812) and its renewal (1861/62)", "by": "agent" }
       ]
+    },
+    {
+      "id": "pl",
+      "name": "Silesia and Kladsko (Poland)",
+      "bbox": [14.8, 49.45, 19.2, 51.8],
+      "country": "PL",
+      "districtWords": ["powiat", "pow", "okres", "okr", "Kreis", "Landkreis", "district"],
+      "lands": [
+        {
+          "id": "klodzko",
+          "name": "Kladsko",
+          "label": { "cs": "Kladsko", "de": "Grafschaft Glatz", "pl": "Ziemia Kłodzka", "en": "Kłodzko Land" },
+          "bbox": [16.15, 50.08, 17.05, 50.75],
+          "names": ["Kladsko", "Kladské hrabství", "Hrabství kladské", "Ziemia Kłodzka", "Hrabstwo Kłodzkie", "Grafschaft Glatz", "Glatzer Land", "Kłodzko Land", "County of Kladsko"],
+          "districts": ["Kłodzko", "kłodzki", "Kladsko", "Glatz", "Bystrzyca Kłodzka", "Bystřice Kladská", "Habelschwerdt", "Nowa Ruda", "Nová Ruda", "Neurode"]
+        },
+        {
+          "id": "lower-silesia",
+          "name": "Lower Silesia",
+          "label": { "cs": "Dolní Slezsko", "de": "Niederschlesien", "pl": "Dolny Śląsk", "en": "Lower Silesia" },
+          "bbox": [14.8, 50.3, 17.8, 51.8],
+          "names": ["Dolnośląskie", "Dolny Śląsk", "Dolní Slezsko", "Niederschlesien", "Lower Silesia", "Polské Slezsko", "Polish Silesia", "Polnisch-Schlesien", "Pruské Slezsko", "Preußisch-Schlesien", "Prussian Silesia", "Śląsk pruski"],
+          "districts": ["bolesławiecki", "dzierżoniowski", "głogowski", "górowski", "jaworski", "jeleniogórski", "karkonoski", "kamiennogórski", "legnicki", "lubański", "lubiński", "lwówecki", "milicki", "oleśnicki", "oławski", "polkowicki", "strzeliński", "trzebnicki", "wałbrzyski", "wołowski", "wrocławski", "ząbkowicki", "zgorzelecki", "złotoryjski", "Bolesławiec", "Bunzlau", "Breslau", "Vratislav", "Wrocław", "Legnica", "Liegnitz", "Lehnice", "Jelenia Góra", "Jelení Hora", "Hirschberg", "Kamienna Góra", "Landeshut", "Wałbrzych", "Valbřich", "Waldenburg", "Schweidnitz", "Świdnica", "Svídnice", "Ząbkowice Śląskie", "Frankenstein", "Reichenbach im Eulengebirge", "Zgorzelec", "Lubań", "Lauban"]
+        },
+        {
+          "id": "upper-silesia",
+          "name": "Upper Silesia",
+          "label": { "cs": "Horní Slezsko", "de": "Oberschlesien", "pl": "Górny Śląsk", "en": "Upper Silesia" },
+          "bbox": [17.0, 49.45, 19.2, 51.2],
+          "names": ["Śląskie", "Slezské vojvodství", "Silesian Voivodeship", "Opolskie", "Opolské vojvodství", "Górny Śląsk", "Horní Slezsko", "Oberschlesien", "Upper Silesia", "Śląsk Opolski", "Opolské Slezsko", "Polské Slezsko", "Polish Silesia", "Polnisch-Schlesien", "Pruské Slezsko", "Preußisch-Schlesien", "Prussian Silesia", "Śląsk pruski"],
+          "districts": ["bielski", "bieruńsko-lędziński", "cieszyński", "gliwicki", "głubczycki", "kędzierzyńsko-kozielski", "kluczborski", "krapkowicki", "lubliniecki", "mikołowski", "namysłowski", "nyski", "oleski", "prudnicki", "pszczyński", "raciborski", "rybnicki", "strzelecki", "tarnogórski", "wodzisławski", "żywiecki", "Bielsko", "Bielsko-Biała", "Bílsko", "Bielitz", "Cieszyn", "Těšín", "Těšínský", "Teschen", "Teschner", "Skočov", "Skoczów", "Strumeň", "Strumień", "Gliwice", "Gleiwitz", "Hlivice", "Głubczyce", "Hlubčice", "Leobschütz", "Katowice", "Katovice", "Kattowitz", "Koźle", "Cosel", "Nysa", "Neisse", "Neiße", "Opole", "Opolí", "Oppeln", "Prudnik", "Pszczyna", "Pless", "Racibórz", "Ratiboř", "Ratibor", "Rybnik", "Wodzisław Śląski", "Loslau"]
+        }
+      ]
+    },
+    {
+      "id": "de-saxony",
+      "name": "Saxony",
+      "bbox": [11.87, 50.17, 15.04, 51.69],
+      "country": "DE",
+      "label": { "cs": "Sasko", "de": "Sachsen", "pl": "Saksonia" },
+      "names": ["Sachsen", "Freistaat Sachsen", "Königreich Sachsen", "Kurfürstentum Sachsen", "Sasko", "Saské království", "Saxony", "Saksonia", "Oberlausitz", "Horní Lužice", "Upper Lusatia", "Vogtland"],
+      "notNames": ["Sachsen-Anhalt", "Sasko-Anhaltsko", "Saxony-Anhalt", "Saksonia-Anhalt", "Sachsen-Altenburg", "Sachsen-Coburg", "Sachsen-Meiningen", "Sachsen-Weimar", "Provinz Sachsen", "Dolní Sasko", "Lower Saxony", "Dolna Saksonia"],
+      "cities": ["Dresden", "Drážďany", "Drezno", "Leipzig", "Lipsko", "Lipsk", "Chemnitz", "Saská Kamenice"],
+      "districts": ["Annaberg", "Aue-Schwarzenberg", "Auerbach", "Bautzen", "Budyšín", "Borna", "Chemnitz", "Dippoldiswalde", "Döbeln", "Dresden", "Erzgebirgskreis", "Freiberg", "Glauchau", "Görlitz", "Zhořelec", "Kamenz", "Leipzig", "Löbau", "Marienberg", "Meißen", "Míšeň", "Mittelsachsen", "Nordsachsen", "Oelsnitz", "Pirna", "Plauen", "Sächsische Schweiz", "Sächsische Schweiz-Osterzgebirge", "Sebnitz", "Vogtlandkreis", "Zittau", "Žitava", "Zwickau", "Cvikov nad Muldou"]
     }
   ]
 }

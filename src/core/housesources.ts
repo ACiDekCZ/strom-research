@@ -4,7 +4,9 @@
 // that belong to it — never the list.
 
 import { readAsset } from "./assets.ts";
-import type { House, Place, RecordSet, Repository } from "./model.ts";
+import { REGION_SOURCE_KINDS, type House, type Place, type RecordSet, type RegionSourceKind, type Repository } from "./model.ts";
+import { inLists, ownItems, regionLists, regionRows, regionsOfPlace, REGION_KIND_SAID, type RegionList } from "./regionsources.ts";
+import { placeRegions, settleRegion, type PlaceRegions } from "./sourceregion.ts";
 import { foldText } from "./text.ts";
 import type { Tree } from "./tree.ts";
 
@@ -21,7 +23,10 @@ export interface HouseSourceItem {
   lands?: string[];
   /** The words a skeleton names it with (spec 208): one done before it was on the list is known to lack it. */
   marks?: string[];
+  /** What of a region's sources it is (spec 209 K1.2). */
+  kind?: RegionSourceKind;
 }
+
 
 /** A historical land of a region: the words that say it, and the districts that lie in it (one on the border in each). */
 export interface SourceLand {
@@ -33,6 +38,10 @@ export interface SourceLand {
   cities?: string[];
   /** The archives that keep the registers of its parishes (one that keeps them of more lands in each). */
   archives?: string[];
+  /** Its name for a person, by the language ("en" too where the name is not it). */
+  label?: Record<string, string>;
+  /** Roughly where it lies: only where the record of a municipality says nothing (spec 209 K1.4). */
+  bbox?: [number, number, number, number];
 }
 
 /** The parts of the list: a municipality's skeleton, each house, a special house besides, a house's look. */
@@ -47,11 +56,25 @@ export interface SourceRegion extends Partial<Record<SourcePart, HouseSourceItem
   lands?: SourceLand[];
   /** The words a district is named with in a text that need not be one ("okres", "Bezirk"). */
   districtWords?: string[];
+  /** The code of its country ("CZ"); whole: the region is the whole of it. */
+  country?: string;
+  whole?: true;
+  label?: Record<string, string>;
+  /** Of a region with no lands: the words that say it, its districts, its cities, longer names that hold its own and lie elsewhere. */
+  names?: string[];
+  districts?: string[];
+  cities?: string[];
+  archives?: string[];
+  notNames?: string[];
 }
 
 export interface HouseSourceData {
   general: Partial<Record<SourcePart, HouseSourceItem[]>>;
   regions: SourceRegion[];
+  /** Usual names of countries the system does not know, by their code. */
+  countryNames?: Record<string, string[]>;
+  /** The words for a region a name is written with ("kraj", "Land"): left out when two names are compared. */
+  regionWords?: string[];
 }
 
 let data: HouseSourceData | undefined;
@@ -61,24 +84,26 @@ export function houseSourceData(): HouseSourceData {
   if (data) return data;
   try {
     const raw = JSON.parse(readAsset("housesources.json") ?? "{}") as Partial<HouseSourceData>;
-    data = { general: raw.general ?? {}, regions: Array.isArray(raw.regions) ? raw.regions : [] };
+    data = { general: raw.general ?? {}, regions: Array.isArray(raw.regions) ? raw.regions : [], ...(raw.countryNames ? { countryNames: raw.countryNames } : {}), ...(raw.regionWords ? { regionWords: raw.regionWords } : {}) };
   } catch {
     data = { general: {}, regions: [] };
   }
   return data;
 }
 
-const inBox = (r: SourceRegion, c: { lat: number; lon: number }) => c.lon >= r.bbox[0] && c.lat >= r.bbox[1] && c.lon <= r.bbox[2] && c.lat <= r.bbox[3];
+/** Whether strom ships sources of a region (else it is only known apart from its neighbours). */
+const hasSources = (r: SourceRegion | undefined): boolean => !!r && SOURCE_PARTS.some((p) => r[p]?.length);
 
-/** The regions whose box holds a municipality's point (none: no point, or none holds it). */
-export function regionsOf(place: Place | undefined, all: SourceRegion[] = houseSourceData().regions): SourceRegion[] {
-  const c = place?.coords;
-  if (!c || !Number.isFinite(c.lat) || !Number.isFinite(c.lon)) return [];
-  return all.filter((r) => inBox(r, c));
+/**
+ * The regions strom ships sources of that a municipality lies in, or may: by what its record says, its point only where
+ * that says nothing (spec 209 K1.4). None: neither known, or a region strom ships no sources of.
+ */
+export function regionsOf(place: Place | undefined, src: HouseSourceData = houseSourceData(), tree?: Pick<Tree, "get">): SourceRegion[] {
+  return [...new Set(placeRegions(tree, place, [], src).regions.map((r) => r.region))].filter((r): r is SourceRegion => hasSources(r));
 }
 
 /** A text as its folded words, one space between and around: a name is found in it whole, never inside a word. */
-const words = (s: string) => ` ${foldText(s).split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).join(" ")} `;
+export const words = (s: string) => ` ${foldText(s).split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).join(" ")} `;
 
 interface LandWord {
   text: string;
@@ -112,7 +137,7 @@ function wordsOfLands(r: SourceRegion): { all: LandWord[]; archives: LandWord[];
  * Whether a part of a place's name is the city itself: its name alone, with the number of its district or a part of it
  * after a hyphen ("Praha 5", "Praha-Libeň") — never a name that only holds or resembles it ("Nová Praha", "Praha u Lhoty").
  */
-function isCity(part: string, city: string): boolean {
+export function isCity(part: string, city: string): boolean {
   const p = foldText(part);
   const c = foldText(city);
   return p.startsWith(c) && /^(?:$|\s*[-‐-―]\s*[\p{L}\p{N}]|\s+\p{Nd}+(?![\p{L}\p{N}])|\s+[ivx]+\s*(?:$|[-‐-―]))/u.test(p.slice(c.length));
@@ -171,26 +196,49 @@ export interface SourceGroup {
   items: HouseSourceItem[];
   /** The lands of the region the municipality may lie in, where the region tells its sources by them. */
   lands?: SourceLand[];
+  /** The research's own list of a region (spec 209), and what of the kinds the region has not. */
+  own?: RegionList;
+}
+
+type Reader = Pick<Tree, "get"> & Partial<Pick<Tree, "list">>;
+
+/** The lists of regions the research has (a reader that lists nothing: none). */
+const listsOf = (tree: Reader | undefined): RegionList[] => (tree?.list ? regionLists(tree as Pick<Tree, "get" | "list">) : []);
+
+/** Where a municipality lies, and the lists the research has of those regions. */
+function whereIs(tree: Reader | undefined, place: Place | undefined, src: HouseSourceData): { at: PlaceRegions; lists: RegionList[] } {
+  const lists = listsOf(tree);
+  const at = lists.length ? regionsOfPlace(tree as Pick<Tree, "get" | "list">, place, lists) : placeRegions(tree, place, [], src);
+  return { at, lists: lists.filter((l) => at.regions.some((r) => r.key === l.key || l.was?.includes(r.key))) };
 }
 
 /**
- * The items of a part for a municipality: its regions' where they have the part (the general ones else); a special
- * house's and a look's: the general ones and the regions' besides. Each region apart, by its name — of a region with
- * lands only the sources of the municipality's (spec 208), of each it may lie in where that is not sure.
+ * The items of a part for a municipality: its regions' where they have the part (the general ones else, and besides where
+ * one it may lie in has none); a special house's and a look's: the general ones and the regions' besides. Each region
+ * apart, by its name — of a region with lands only the sources of the municipality's (spec 208), of each it may lie in
+ * where that is not sure. The list the research made of its region (spec 209) corrects the shipped one, its own sources
+ * come after; once it is done it stands in the place of the general one where it has the part.
  */
-export function sourcesFor(place: Place | undefined, part: SourcePart, src: HouseSourceData = houseSourceData(), tree?: Pick<Tree, "get">): SourceGroup[] {
-  const regions = regionsOf(place, src.regions).filter((r) => r[part]?.length);
+export function sourcesFor(place: Place | undefined, part: SourcePart, src: HouseSourceData = houseSourceData(), tree?: Reader): SourceGroup[] {
+  const { at, lists } = whereIs(tree, place, src);
+  const units = at.regions.map((r) => r.region);
+  const regions = [...new Set(units)].filter((r): r is SourceRegion => !!r?.[part]?.length);
   const general = src.general[part] ?? [];
   const besides = part === "special" || part === "look";
-  if (!regions.length) return general.length ? [{ items: general }] : [];
+  const own = lists.map((l) => ({ region: l.name, items: ownItems(l, part), own: l })).filter((g) => g.items.length);
+  // a region of the municipality no list of sources speaks of: the general one holds for it
+  const bare = at.regions.some((r) => !r.region?.[part]?.length && !lists.some((l) => l.key === r.key && l.done && own.some((g) => g.own === l)));
   return [
-    ...(besides && general.length ? [{ items: general }] : []),
+    ...(general.length && (besides || !at.regions.length || bare) ? [{ items: general }] : []),
     ...regions.map((r) => {
-      const all = r[part]!;
+      const all = r[part]!.flatMap((x) => inLists(x, lists) ?? []);
       if (!r.lands?.length || !all.some((x) => x.lands)) return { region: r.name, items: all };
-      const lands = landsOf(tree, place, r);
+      const may = landsOf(tree, place, r);
+      const sure = at.sure ? may.filter((l) => at.regions.some((x) => x.land === l)) : [];
+      const lands = sure.length ? sure : may;
       return { region: r.name, items: all.filter((x) => !x.lands || x.lands.some((id) => lands.some((l) => l.id === id))), lands };
     }),
+    ...own,
   ];
 }
 
@@ -202,12 +250,38 @@ function groupLines(g: SourceGroup, items: HouseSourceItem[]): string[] {
   return items.map((x) => itemLine(x, unsure && x.lands ? g.lands!.filter((l) => x.lands!.includes(l.id)).map((l) => l.name).join(", ") : undefined));
 }
 
-const landLine = (g: SourceGroup, placeId: string | undefined): string[] =>
+const landLine = (g: SourceGroup, place: Place | undefined): string[] =>
   (g.lands?.length ?? 0) > 1
     ? [
-        `    its land is not sure (${g.lands!.map((l) => l.name).join(" or ")}: on the border, or its record names no region or district): the sources of each are listed, marked by their land — settle it first (its district, on the border the land itself: strom place verify ${placeId ?? "L…"} --ok --jurisdiction "district:<name>" or "state:<land>" --why "…"), then go only through those of its own`,
+        `    its land is not sure (${g.lands!.map((l) => l.name).join(" or ")}: on the border, or its record names no region or district): the sources of each are listed, marked by their land — settle it first (its district, on the border the land itself: ${settleRegion(place, `"district:<name>" or "state:<land>"`)}), then go only through those of its own`,
       ]
     : [];
+
+/**
+ * What the brief says of the region of a municipality (spec 209 K1.4, K1.5): not sure, or on the border of two; whose
+ * list of sources there is; how a source found along the way is added to it, for every municipality and house there.
+ */
+function regionLines(tree: Reader, place: Place | undefined, lands: boolean): string[] {
+  if (!place) return [];
+  const { at, lists } = whereIs(tree, place, houseSourceData());
+  const names = at.regions.map((r) => r.name);
+  const out: string[] = [];
+  const settle = settleRegion(place);
+  if (!names.length) out.push(`  its region is not known (its record names no district, region or state, and it has no point): the general list holds — settle it first: ${settle}`);
+  else if (!at.sure) {
+    // the lands of one region alone: said at its sources
+    if (!lands || new Set(at.regions.map((r) => r.region)).size > 1) out.push(`  its region is not sure (${names.join(" or ")}): the sources of each are listed — settle it first: ${settle}, then go only through those of its own`);
+  } else if (names.length > 1) out.push(`  it lies on the border of ${names.join(" and ")}: the sources of both are listed`);
+  for (const l of lists) {
+    const { none } = regionRows(l.key, l);
+    if (none.length) out.push(`  not there in ${l.name} (looked for): ${none.map((n) => `${REGION_KIND_SAID[n.kind]}${n.what ? ` — ${n.what}` : ""}`).join("; ")}`);
+  }
+  if (at.sure)
+    out.push(
+      `  a source of the region (${at.regions.map((r) => `${r.name}: ${r.key}`).join(", ")}) that is not listed, found along the way and opened — onto its list, for every municipality and house there: strom house sources add --region ${at.regions[0]!.key} --kind ${REGION_SOURCE_KINDS.join("|")} --what "<what it holds>" --url <…> [--years 1790-1850]; a listed one that answers no more: strom house sources mark <id> --region ${at.regions[0]!.key} --gone "<why>"`,
+    );
+  return out;
+}
 
 /** How much of a source was read, as the brief shows it to be written (spec 208 K2.1): a printed one as any other. */
 const RANGE_SAID = `--range whole|targeted|part [--years 1790-1810] [--pages "<read, or the hits of a full-text search>"]`;
@@ -226,7 +300,7 @@ export function lateSources(tree: Tree, placeId: string | undefined, rec: House 
   const out: string[] = [];
   for (const g of sourcesFor(tree.get<Place>(placeId), "town", undefined, tree)) {
     const late = { ...g, items: g.items.filter((x) => x.lands && x.marks && !namesIt(said, x)) };
-    if (late.items.length) out.push(...landLine(late, placeId), ...groupLines(late, late.items));
+    if (late.items.length) out.push(...landLine(late, tree.get<Place>(placeId)), ...groupLines(late, late.items));
   }
   if (!out.length) return [];
   return [
@@ -255,10 +329,11 @@ export function sourceChecklist(tree: Tree, placeId: string | undefined, work: "
       const items = opts.unplaced ? g.items.filter((x) => x.point !== true) : g.items;
       if (!items.length) continue;
       if (g.region) out.push(`  ${g.region}:`);
-      out.push(...landLine(g, placeId), ...groupLines(g, items));
+      out.push(...landLine(g, place), ...groupLines(g, items));
     }
   }
   if (!out.length) return [];
+  if (!opts.unplaced) out.push(...regionLines(tree, place, out.some((l) => l.includes("its land is not sure"))));
   const ref = work === "town" ? "--town <L…>" : "A…";
   return [
     "## Sources to go through (the list is yours, never the house's)",

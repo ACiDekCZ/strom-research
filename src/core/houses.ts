@@ -63,6 +63,12 @@ export const HOUSE_TOWN_PREFIX = "house:town:";
 /** The look of a house (spec 145 T1), after its research: house:look:<A…>. */
 export const HOUSE_LOOK_PREFIX = "house:look:";
 
+/** The sources of a region's houses (spec 209), once for all its municipalities: house-region:<key> — a task of no house. */
+export const HOUSE_REGION_PREFIX = "house-region:";
+/** The key of the region a task looks the sources of up for, else undefined. */
+export const regionOfTask = (t: Pick<Task, "origin">): string | undefined => (typeof t.origin === "string" && t.origin.startsWith(HOUSE_REGION_PREFIX) ? t.origin.slice(HOUSE_REGION_PREFIX.length) : undefined);
+export const regionOrigin = (key: string): string => `${HOUSE_REGION_PREFIX}${key}`;
+
 /** A task of a house: of a house, of a municipality's houses, a takeover. */
 export function forHouse(t: Pick<Task, "origin">): boolean {
   return typeof t.origin === "string" && t.origin.startsWith(HOUSE_TASK_PREFIX);

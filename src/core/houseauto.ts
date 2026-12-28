@@ -835,7 +835,7 @@ export function raiseLocateHand(tree: Tree): string[] {
 /** The searches and pages a session needs at least for its list of sources to count as gone through (spec 145 T5). */
 export const HOUSE_CHECK_MIN = 3;
 /** The agents whose searches and pages strom sees (their hooks): where the list is measured. */
-const MEASURED_AGENTS = new Set(["claude", "grok"]);
+export const MEASURED_AGENTS = new Set(["claude", "grok"]);
 
 /**
  * What a house's research or a municipality's skeleton still lacks before an agent closes it done (spec 145 T5, T1):

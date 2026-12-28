@@ -213,6 +213,10 @@ export const FIELDS = {
     archiveOnly: { ...ITEM, archive: "T", fond: "T", signature: "T", what: "T", url: "U" },
     fieldNames: { ...ITEM, name: "T", kind: "+", lat: "+", lon: "+", house: "+", url: "U", source: "D" },
     streets: { ...ITEM, name: "T", was: "T", from: "T", renumbered: "T", text: "T", url: "U", source: "D" },
+    regions: {
+      ...ITEM, key: "+", name: "T", country: "+", names: "T", was: "+", done: "+", base: "+",
+      sources: { ...ITEM, kind: "+", what: "T", url: "U", years: "T", by: "+", opened: "+", of: "+", none: "+", gone: "+", why: "T", off: { at: "+", by: "+", why: "T" } },
+    },
     nameBy: "V", look: "V", lookCheck: "V", pictureSearch: "V", locationSearch: "V", pictures: "V", sensitive: "V", byUser: "V", same: "V",
     notSameAs: "V", hideLocation: "V", reveal: "V", window: "V", done: "V",
   } satisfies Fields<House>,

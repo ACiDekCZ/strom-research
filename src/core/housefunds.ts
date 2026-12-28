@@ -87,8 +87,8 @@ export interface FundsReport {
 }
 
 /** Whether a region holding the municipality names the step strom asks itself (town: funds, by strom). */
-export function fundsStep(place: Place | undefined): boolean {
-  return regionsOf(place).some((r) => (r.town ?? []).some((x) => x.id === "funds" && x.by === "strom"));
+export function fundsStep(place: Place | undefined, tree?: Pick<Tree, "get">): boolean {
+  return regionsOf(place, undefined, tree).some((r) => (r.town ?? []).some((x) => x.id === "funds" && x.by === "strom"));
 }
 
 const partValue = (item: any, type: string): string | undefined => {
@@ -236,7 +236,7 @@ export async function findFunds(place: Place, a: { shared: string; env: NodeJS.P
   const asked = searchWords(a.words ?? own);
   const district = districtOf(town);
   const report: FundsReport = { place: place.id, town, asked, ...(district ? { district } : {}), funds: [], credit: FUNDS_CREDIT };
-  if (!fundsStep(place)) return { ...report, skipped: "no catalogue of archival fonds strom asks for its region (or the municipality has no point)" };
+  if (!fundsStep(place, a.tree)) return { ...report, skipped: "no catalogue of archival fonds strom asks for its region (or where the municipality lies is not known)" };
   if (!asked) return { ...report, skipped: "no words to look for" };
   const net = path.join(a.shared, "net");
   const file = path.join(net, FUNDS_FILE);

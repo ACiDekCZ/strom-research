@@ -23,6 +23,7 @@ import {
   HOUSE_MAP_KINDS,
   HOUSE_NUMBER_CERTAINTIES,
   HOUSE_RESIDENT_ROLES,
+  REGION_SOURCE_KINDS,
   type House,
   type HouseCertainty,
   type HouseOrigin,
@@ -36,6 +37,10 @@ import {
 } from "../core/model.ts";
 import { appHouseKey } from "../core/streets.ts";
 import { regionsOf, sourceChecklist } from "../core/housesources.ts";
+import { settleRegion } from "../core/sourceregion.ts";
+import { addRegionSource, findRegion, joinRegions, kindsLacking, listOf, markRegionSource, nameRegion, REGION_KIND_SAID, regionName, regionRows, regionStates, shippedSources } from "../core/regionsources.ts";
+import { webDomain, webRequestsOf } from "../core/metrics.ts";
+import { MEASURED_AGENTS } from "../core/houseauto.ts";
 import {
   addHouse,
   addHouseItem,
@@ -246,30 +251,39 @@ register(
   },
   {
     path: ["house", "sources"],
-    summary: "The list of sources a house's research goes through, for its country (yours, never the house's)",
+    summary: "The sources a house's research goes through: a region's list, a municipality's, a house's (yours, never the house's)",
     group: "sources",
     tree: true, quotes: true,
-    args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number; none with --town", required: false, variadic: true }],
+    args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number; none: the regions of the research's houses", required: false, variadic: true }],
     options: [
+      { name: "region", type: "string", value: "<key|name>", description: "the list of a region whole, each source with its ID, when it was opened, what is gone or left out" },
       { name: "town", type: "string", value: "<L…|name>", description: "the list of a municipality's skeleton instead" },
       { name: "look", type: "boolean", description: "the list of a house's look instead" },
     ],
     description: [
-      "What the brief of a house's task lists (spec 145): the sources of the house's country by its municipality's point",
-      "(the general list where no region holds it), a special house's besides; with --town the skeleton's, with --look its",
-      "look's. The list is for the agent: into the house goes only what said something, one line of what was gone",
-      "through (strom house add passed … --checklist) and the steps by hand that belong to it.",
+      "Alone: the regions the houses of the research lie in (a land, a country), whether each has its list of sources,",
+      "and the municipalities whose region is not known. A region's list is made once, by a task of its own, and holds for",
+      "every municipality and house there; until then the sources strom ships for it, else the general ones, hold.",
+      "Of a house: what the brief of its task lists, by the region of its municipality (from its record; its point only",
+      "where that says nothing), a special house's besides; with --town the skeleton's, with --look its look's. The list is",
+      "for the agent: into the house goes only what said something, one line of what was gone through (strom house add",
+      "passed … --checklist) and the steps by hand that belong to it.",
     ].join("\n"),
-    examples: ["strom house sources A0001", "strom house sources --town L0001 --json", "strom house sources A0001 --look"],
+    examples: ["strom house sources", "strom house sources A0001", "strom house sources --town L0001 --json", "strom house sources A0001 --look", "strom house sources --region cz-bohemia"],
     run(ctx, { args, opts }) {
       const tree = ctx.tree();
       const townRef = opt(opts.town);
       if (townRef && args.length) throw new UsageError("either a house or --town, not both", { code: "house.body", hint: "strom house sources --town L0001" });
-      if (!townRef && !args.length) throw new UsageError("which house?", { code: "house.body", hint: "strom house sources A0001 · strom house list" });
+      const regionRef = opt(opts.region);
+      if (regionRef) {
+        if (townRef || args.length) throw new UsageError("either a region or a house, not both", { code: "house.body", hint: "strom house sources --region cz-bohemia" });
+        return regionShown(tree, regionRef);
+      }
+      if (!townRef && !args.length) return regionsShown(tree);
       const place = townRef ? findTown(tree, townRef).id : findHouse(tree, args.join(" ")).place.id;
       const work = townRef ? "town" : opts.look ? "look" : "house";
       const list = sourceChecklist(tree, place, work);
-      const regions = regionsOf(place ? tree.get<Place>(place) : undefined).map((r) => r.id);
+      const regions = regionsOf(place ? tree.get<Place>(place) : undefined, undefined, tree).map((r) => r.id);
       return { text: list.length ? list.join("\n") : "no list of sources ships for this", data: { work, ...(place ? { place } : {}), regions, lines: list } };
     },
   },
@@ -2003,6 +2017,207 @@ register({
     };
   },
 });
+
+// ── the list of a region's sources (spec 209) ──────────────────────────────────────────────────────────────────
+
+const REGION: OptionDef = { name: "region", type: "string", value: "<key|name>", description: "the region (strom house sources: cz-bohemia, pl-malopolskie), or its name (required)" };
+const regionOpt = (tree: Tree, opts: Record<string, unknown>) => findRegion(tree, text(opts.region, "region", 100));
+
+/** The regions of the research's houses (strom house sources). */
+function regionsShown(tree: Tree): { text: string; data: unknown } {
+  const { regions, unsure } = regionStates(tree);
+  const said = { found: "its list made", running: "its list being made", queued: "its list waits for its turn", none: "no list of its own" } as const;
+  const name = (id: string) => tree.get<Place>(id)?.names[0]?.name ?? id;
+  return {
+    text:
+      lines(
+        ...regions.map((r) => `${r.key} ${r.name}: ${said[r.state]}${r.done ? ` ${r.done}` : ""}${r.task ? ` (${r.task})` : ""}, ${r.sources} own source${r.sources === 1 ? "" : "s"}${r.off ? `, ${r.off} left out` : ""}${r.state === "found" ? "" : r.shipped ? "; the shipped sources hold" : "; the general sources hold"} — houses ${r.houses}, municipalities ${r.places.length}`),
+        ...unsure.map((u) => `${u.place} ${name(u.place)}: its region is ${u.regions.length ? `not sure (${u.regions.join(" or ")})` : "not known"} — ${settleRegion(tree.get<Place>(u.place))}`),
+        regions.length ? "a list whole: strom house sources --region <key>" : undefined,
+      ) || "no houses of the research yet",
+    data: { regions, unsure },
+  };
+}
+
+/** A region's list whole (strom house sources --region). */
+function regionShown(tree: Tree, ref: string): { text: string; data: unknown } {
+  const r = findRegion(tree, ref);
+  const list = listOf(tree, r.key);
+  const { rows, none } = regionRows(r.key, list);
+  const lacks = kindsLacking(r.key, list);
+  const name = list?.name ?? regionName(r, tree.lang);
+  const line = (x: (typeof rows)[number]) =>
+    `  [${x.id}] ${x.kind ? `${x.kind}: ` : ""}${x.by === "hand" ? "by hand: " : x.by === "strom" ? "asked by strom: " : ""}${x.what}${x.years ? ` (${x.years})` : ""}${x.where ? ` — ${x.where}` : ""} [${[x.shipped ? "shipped" : undefined, x.origin === "user" ? "the person's" : undefined, x.opened ? `opened ${x.opened}` : "not opened yet", x.gone ? `gone ${x.gone}${x.why ? `: ${x.why}` : ""}` : undefined, x.off ? `left out by the person${x.off.why ? `: ${x.off.why}` : ""}` : undefined].filter(Boolean).join(", ")}]`;
+  return {
+    text: lines(
+      `${r.key} ${name}: ${list?.done ? `its list made ${list.done}` : list ? "its list begun" : "no list of its own"}${rows.length ? "" : "; the general sources hold"}`,
+      ...rows.map(line),
+      ...none.map((n) => `  [${n.id}] ${n.kind}: not there${n.what ? ` — ${n.what}` : ""}`),
+      lacks.length ? `nothing said of: ${lacks.map((k) => `${k} (${REGION_KIND_SAID[k]})`).join("; ")}` : undefined,
+    ),
+    data: { region: r.key, name, ...(r.country ? { country: r.country } : {}), ...(list?.names?.length ? { names: list.names } : {}), ...(list?.done ? { done: list.done } : {}), sources: rows, none, lacking: lacks },
+  };
+}
+
+const webUrl = (v: unknown): string => {
+  const url = text(v, "url", 2000);
+  if (!/^https?:\/\/\S/iu.test(url)) throw new UsageError(`"${url.slice(0, 200)}" is no web address`, { code: "house.body" });
+  return url;
+};
+
+/** The agent's word that an address was opened, checked where strom sees its pages: a site of this session. */
+function assertOpened(ctx: Context, tree: Tree, url: string, said: boolean): void {
+  const s = currentSession(tree, ctx.env, ctx.refs);
+  let host = "";
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    throw new UsageError(`"${url}" is no web address`, { code: "house.body" });
+  }
+  if (s && MEASURED_AGENTS.has(s.agent ?? "") && webRequestsOf(tree.root, { session: s.id }).domains.has(webDomain(host))) return;
+  if (said && !(s && MEASURED_AGENTS.has(s.agent ?? ""))) return;
+  throw new UsageError(`${host} was not opened in this session: a source not opened is not written as one that works`, {
+    code: "house.sources.unopened",
+    hint: `open it first, then add it${s && MEASURED_AGENTS.has(s.agent ?? "") ? "" : " with --opened"}; what an agent cannot open (a login, a print, a refusal): --by hand`,
+  });
+}
+
+register(
+  {
+    path: ["house", "sources", "add"],
+    summary: "Add a source of the history of houses to a region's list (or what a region has not): it holds for every municipality and house there",
+    group: "sources",
+    tree: true,
+    writes: true,
+    description: [
+      "One source of the region: what it holds, its address, the years, who goes through it — the agent itself, which",
+      "opened it in this session, or only the person by hand. Its kind is one of:",
+      ...REGION_SOURCE_KINDS.map((k) => `  ${k.padEnd(14)} ${REGION_KIND_SAID[k]}`),
+      "Nothing of a kind there: --none, with where it was looked for. A shipped source with a new address or other years:",
+      "--of its ID. What the person wrote or left out stays: never written over by an agent. A list permits nothing: the",
+      "terms of a new site are asked as of any other.",
+    ].join("\n"),
+    options: [
+      REGION,
+      { name: "kind", type: "string", value: "<kind>", description: `${REGION_SOURCE_KINDS.join(", ")} (required, but with --of)` },
+      { name: "what", type: "string", value: "<text>", description: "what it holds, in the research language (required, but with --of); with --none where it was looked for", max: 1000 },
+      { name: "url", type: "string", value: "<url>", description: "its address" },
+      { name: "years", type: "string", value: "<years>", description: 'the years it covers ("1785-1791")', max: 100 },
+      { name: "by", type: "string", value: "agent|hand", description: "who goes through it (default agent with an address, else hand)" },
+      { name: "opened", type: "boolean", description: "opened in this session (said by an agent whose pages strom does not see)" },
+      { name: "of", type: "string", value: "<id>", description: "a shipped source this corrects (its ID in the list)", max: 60 },
+      { name: "none", type: "boolean", description: "the region has nothing of the kind" },
+    ],
+    examples: [
+      'strom house sources add --region cz-bohemia --kind numbering --what "<how houses were numbered and when renumbered>" --by hand',
+      'strom house sources add --region cz-bohemia --kind aerial --none --what "<where it was looked for>"',
+    ],
+    run(ctx, { opts }) {
+      const tree = ctx.tree();
+      noArchive(tree);
+      const r = regionOpt(tree, opts);
+      const agent = isAgent(ctx.env);
+      const of = opt(opts.of)?.trim();
+      if (of && !shippedSources(r.key).some((x) => x.item.id === of)) throw new UsageError(`strom ships no source ${of} of ${r.key}`, { code: "house.sources.unknown", hint: `strom house sources --region ${r.key}` });
+      const none = opts.none === true;
+      if (none && (of || opts.url !== undefined || opts.by !== undefined)) throw new UsageError("--none stands alone: its kind, where it was looked for (--what)", { code: "house.body" });
+      const kind = of && opts.kind === undefined ? undefined : oneOf(opts.kind, REGION_SOURCE_KINDS, "kind");
+      const what = of && opts.what === undefined ? undefined : text(opts.what, "what", 1000);
+      const url = opts.url !== undefined ? webUrl(opts.url) : undefined;
+      if (of && !what && !url && opts.years === undefined && opts.by === undefined) throw new UsageError("what is right of it: --what, --url, --years, --by", { code: "house.body", hint: `opened and good as it is: strom house sources mark ${of} --region ${r.key} --ok` });
+      const by = none ? undefined : opts.by !== undefined ? oneOf(opts.by, ["agent", "hand"] as const, "by") : url ? "agent" : of ? undefined : "hand";
+      if (by === "agent" && !url && !of) throw new UsageError("a source the agent goes through itself has an address (--url); a printed one, one at an archive: --by hand", { code: "house.body" });
+      if (agent && url && by !== "hand") assertOpened(ctx, tree, url, opts.opened === true);
+      if (tree.dryRun) return { text: `would add to ${r.key}: ${none ? `${kind} not there` : what ?? of}`, data: { region: r.key } };
+      const { list, id } = addRegionSource(tree, r, {
+        origin: agent ? "research" : "user",
+        ...(kind ? { kind } : {}),
+        ...(what ? { what } : {}),
+        ...(url ? { url } : {}),
+        ...(opts.years !== undefined ? { years: text(opts.years, "years", 100) } : {}),
+        ...(by ? { by } : {}),
+        ...(agent && url && by !== "hand" ? { opened: new Date().toISOString().slice(0, 10) } : {}),
+        ...(of ? { of } : {}),
+        ...(none ? { none: true as const } : {}),
+      });
+      const lacks = list.done ? [] : kindsLacking(list.key, list);
+      return { text: lines(`${list.key} ${id} ${none ? `${kind}: not there` : what ?? of}`, lacks.length ? `nothing said yet of: ${lacks.join(", ")}` : undefined), data: { region: list.key, id, lacking: lacks } };
+    },
+  },
+  {
+    path: ["house", "sources", "mark"],
+    summary: "What holds of a source on a region's list: opened and good, or gone — leaving one out is the person's",
+    group: "sources",
+    tree: true,
+    writes: true,
+    description: [
+      "A shipped source or the region's own, by its ID (strom house sources --region …). --ok: opened now, as it is",
+      "written. --gone: it answers no more, or is no source of this region — no brief lists it then. --off and --on are the",
+      "person's alone: left out of every brief of the region, taken back in; an agent never adds again what is left out.",
+      "The list strom ships stays as it is: only this research's own is changed.",
+    ].join("\n"),
+    args: [{ name: "source", description: "its ID: a shipped one (schaller), the region's own (s3)", required: true }],
+    options: [
+      REGION,
+      { name: "ok", type: "boolean", description: "opened now, good as written" },
+      { name: "gone", type: "string", value: "<why>", description: "answers no more, or no source of the region", max: 500 },
+      { name: "off", type: "string", value: "<why>", description: "left out (the person's word)", max: 500 },
+      { name: "on", type: "boolean", description: "taken back in (the person's word)" },
+    ],
+    examples: ['strom house sources mark schaller --region cz-bohemia --gone "<why>"'],
+    run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      noArchive(tree);
+      const how = (["ok", "gone", "off", "on"] as const).filter((k) => opts[k] !== undefined && opts[k] !== false);
+      if (how.length !== 1) throw new UsageError("one of --ok, --gone, --off, --on", { code: "house.body", hint: `strom house sources mark ${args[0]} --region <key> --ok` });
+      const agent = isAgent(ctx.env);
+      const r = regionOpt(tree, opts);
+      const ref = args[0]!.trim();
+      if (how[0] === "ok" && agent) {
+        const row = regionRows(r.key, listOf(tree, r.key)).rows.find((x) => x.id === ref);
+        const url = row?.url ?? /https?:\/\/[^\s)>\]]+/u.exec(row?.where ?? "")?.[0];
+        if (url) assertOpened(ctx, tree, url, true);
+      }
+      if (tree.dryRun) return { text: `would mark ${r.key} ${ref} ${how[0]}`, data: { region: r.key, id: ref } };
+      const why = how[0] === "gone" || how[0] === "off" ? text(opts[how[0]], how[0], 500) : undefined;
+      const { list, id } = markRegionSource(tree, r, ref, how[0]!, { origin: agent ? "research" : "user", ...(why ? { why } : {}) });
+      return { text: `${list.key} ${id}: ${{ ok: "opened, good", gone: "gone", off: "left out", on: "taken back in" }[how[0]!]}`, data: { region: list.key, id, how: how[0] } };
+    },
+  },
+  {
+    path: ["house", "sources", "region"],
+    summary: "The names a region is said by in the records; two names of one region joined into one list",
+    group: "sources",
+    tree: true,
+    writes: true,
+    description: [
+      "A region is known by the names the records of the municipalities give it. --also adds one more (another language, an",
+      "old name), so a municipality named by it has the same list; --same-as says the region is one the research has already:",
+      "their sources stay in one list. --name: its name as it is told the person.",
+    ].join("\n"),
+    args: [{ name: "region", description: "its key or name (strom house sources)", required: true, variadic: true }],
+    options: [
+      { name: "also", type: "string", value: "<name>", multiple: true, description: "one more name of it (repeatable)" },
+      { name: "name", type: "string", value: "<name>", description: "its name for the person, in the research language", max: 80 },
+      { name: "same-as", type: "string", value: "<key|name>", description: "the region it is, under another name" },
+    ],
+    examples: ['strom house sources region cz-bohemia --also "Bohemia"'],
+    run(ctx, { args, opts }) {
+      const tree = ctx.tree();
+      noArchive(tree);
+      const r = findRegion(tree, args.join(" "));
+      const same = opt(opts["same-as"] ?? opts.sameAs);
+      const also = ((opts.also as string[] | undefined) ?? []).map((n) => text(n, "also", 100));
+      const name = opts.name !== undefined ? text(opts.name, "name", 80) : undefined;
+      if (!same && !also.length && !name) throw new UsageError("what of it: --also, --name, --same-as", { code: "house.body", hint: `strom house sources region ${r.key} --also "<name>"` });
+      if (same && (also.length || name)) throw new UsageError("--same-as stands alone", { code: "house.body" });
+      const origin = isAgent(ctx.env) ? ("research" as const) : ("user" as const);
+      if (tree.dryRun) return { text: `would name ${r.key}`, data: { region: r.key } };
+      const list = same ? joinRegions(tree, r, findRegion(tree, same), origin) : nameRegion(tree, r, { ...(name ? { name } : {}), also, origin });
+      return { text: `${list.key} ${list.name}${list.names?.length ? ` (also ${list.names.join(", ")})` : ""}`, data: { region: list.key, name: list.name, names: list.names ?? [] } };
+    },
+  },
+);
 
 register({
   path: ["house", "reread", "result"],
