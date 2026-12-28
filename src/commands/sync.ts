@@ -29,7 +29,7 @@ import { startLive } from "../core/live.ts";
 import { appSendsChanges, sendAppUrl, stromAppUrl } from "../core/stromapp.ts";
 import { appWindow, openAppIn, replaceGone } from "../core/appbrowser.ts";
 import { isAgent } from "../core/which.ts";
-import { answerDeletions, deletionLine, deletionsNoted, deletionsUntold, undoDeletions } from "../core/deletions.ts";
+import { answerDeletions, deletionLine, deletionsNoted, deletionsUntold, lookForLeft, undoDeletions } from "../core/deletions.ts";
 import { answerMissing, missingAsked, missingItems, undoMissing } from "../core/missing.ts";
 import { answerOwn, applySendImport, backupBeforeSendImport, importAnswered, sendInput, sendPlan, undoSendImport, type SendPlan, type SendValue } from "../core/sendimport.ts";
 import { displayName } from "../core/people.ts";
@@ -662,6 +662,9 @@ register(
       // here on is the send's) and how many changes it brings, once planned — the app hears it while it is written
       const tell = ctx.env.STROM_SYNC_TELL === "1" && opts.apply && !tree.dryRun ? (line: string) => ctx.io.stderr(`strom-sync: ${line}\n`) : undefined;
       const writes = !!opts.apply && !tree.dryRun;
+      // an archive has no list of what waits that would look through the sends of an older strom, and nothing of them is
+      // tidied away before that
+      if (writes && actsAsArchive(tree)) lookForLeft(tree);
       // (…but a send of it that left something out: tried again)
       const left = before && writes ? receivedAll(tree.root).some((r) => r.input === before.id && !!r.unwritten?.length) : false;
       if (before && !opts.again && !left) {

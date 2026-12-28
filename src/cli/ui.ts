@@ -661,7 +661,7 @@ export const UI = {
   "ui.wait.kind.import": "family tree?",
   "ui.wait.kind.deleted": "deleted",
   "ui.waiting.deleted": "{n, plural, one {# thing deleted} other {# things deleted}} in the Strom app earlier, still in the research – take away, or keep?",
-  "ui.wait.deleted.why": "An earlier version only noted these deletions. Nothing goes by itself; what is taken away keeps its history and can be put back.",
+  "ui.wait.deleted.why": "An earlier version did not carry these deletions out. Nothing goes by itself; what is taken away keeps its history and can be put back.",
   "ui.wait.deleted.more": "{n, plural, one {# more change} other {# more changes}} of the same sends not written, maybe deletions too – what they were is no longer known.",
   "ui.wait.deleted.person": "the whole person, {years}",
   "ui.wait.deleted.sent": "sent {day}",

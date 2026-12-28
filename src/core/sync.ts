@@ -2715,6 +2715,27 @@ export function receivedOf(root: string, file: string): Received | undefined {
   return receivedAll(root).find((r) => r.file === path.basename(file));
 }
 
+/** What the sends an older strom took were looked through for, once (core/deletions.ts lookForLeft): beside them, as they are of this folder alone. */
+export const LEFT_FILE = path.join(SYNC_INBOX, "left.json");
+
+/**
+ * The sends an older strom took (no `stands`) not looked through yet for what was taken back in the app and stayed in the
+ * research (core/deletions.ts lookForLeft): until they are, nothing of the inbox is tidied away — neither a record nor a
+ * file, a send is told only by the ones before it.
+ */
+export function notLookedThrough(root: string, all: readonly Received[] = receivedAll(root)): Received[] {
+  const old = all.filter((r) => !r.stands && TAKEN.has(r.state));
+  if (!old.length) return [];
+  let looked: ReadonlySet<string> = new Set();
+  try {
+    const kept = JSON.parse(fs.readFileSync(path.join(root, LEFT_FILE), "utf8")) as { looked?: string[] };
+    if (Array.isArray(kept.looked)) looked = new Set(kept.looked);
+  } catch {
+    // none looked through yet
+  }
+  return old.filter((r) => !looked.has(r.intake));
+}
+
 /** How many sends of the app are kept once decided or refused (`.strom/sync/kept/`). */
 const KEPT_SENDS = 30;
 
@@ -2746,7 +2767,8 @@ function keepSent(root: string, from: string, prefix = ""): string | undefined {
     const all = fs.readdirSync(dir).map((f) => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs })).sort((a, b) => b.t - a.t);
     // (however many came after it and were never written: the last one of each tree of the app the research took stays,
     // the next send is counted against it — `writtenBefore`)
-    const stays = all.length > KEPT_SENDS ? lastTaken(root) : new Set<string>();
+    if (all.length <= KEPT_SENDS || notLookedThrough(root).length) return `kept/${name}`;
+    const stays = lastTaken(root);
     for (const old of all.slice(KEPT_SENDS)) if (!stays.has(`kept/${old.f}`)) fs.rmSync(path.join(dir, old.f), { force: true });
     return `kept/${name}`;
   } catch {
@@ -3071,9 +3093,12 @@ function replaceOlder(root: string, appTree: string | undefined, keep: string | 
 
 /** The app may send every few minutes: what was decided is kept a while, and only so many. */
 function forgetDecided(root: string): void {
-  const decided = receivedAll(root).filter((r) => r.state !== "pending");
+  const all = receivedAll(root);
+  const decided = all.filter((r) => r.state !== "pending");
+  const over = (r: Received, i: number) => i >= RECEIVED_KEEP || Date.parse(r.decided ?? r.at) < Date.now() - RECEIVED_KEEP_MS;
+  if (!decided.some(over) || notLookedThrough(root, all).length) return;
   for (const [i, r] of decided.entries())
-    if (i >= RECEIVED_KEEP || Date.parse(r.decided ?? r.at) < Date.now() - RECEIVED_KEEP_MS) fs.rmSync(receivedFile(root, r.intake), { force: true });
+    if (over(r, i)) fs.rmSync(receivedFile(root, r.intake), { force: true });
 }
 
 /**
@@ -7581,12 +7606,24 @@ function takenIn(tree: Tree, r: Received): { input?: SyncInput } | undefined {
   return r.input && !input?.sync ? undefined : input ? { input } : {};
 }
 
+/** The HEAD of a send's file, whole (the first record after it is there); the file is mostly images, its rest is not read. */
+function headText(file: string): string {
+  const fd = fs.openSync(file, "r");
+  try {
+    const buf = Buffer.alloc(262_144);
+    const text = buf.toString("utf8", 0, fs.readSync(fd, buf, 0, buf.length, 0));
+    return /[\r\n]0 @/u.test(text) ? text : fs.readFileSync(file, "utf8");
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 /** The copy a send stands on, as it says it; of one an older strom took, from its file (waiting, or kept). */
 function standsOf(root: string, r: Received): { since?: string; base?: string } | undefined {
   if (r.stands) return r.stands;
   for (const f of [r.file, r.keptAs])
     try {
-      if (f) return sendMarks(fs.readFileSync(path.join(root, SYNC_INBOX, f), "utf8")).stands;
+      if (f) return sendMarks(headText(path.join(root, SYNC_INBOX, f))).stands;
     } catch {
       // the other place
     }
@@ -7615,6 +7652,45 @@ function writtenBefore(tree: Tree, all: Map<string, Received>, intake: string, a
     if (!stands) return undefined;
     on = (held ? stands.base : undefined) ?? stands.since;
   }
+}
+
+/** A send the research took as it came, its people and sources under the research's IDs, while its file is kept. */
+export function sentCopy(tree: Tree, r: Received): Snapshot | undefined {
+  return sinceBase(tree, { ...readGedcom("0 HEAD\n0 TRLR\n"), ...(r.tree ? { appTree: r.tree } : {}), since: r.intake });
+}
+
+/** A send an older strom took across sends never written (`acrossUnwritten`). */
+export interface AcrossUnwritten {
+  /** What the window that sent it had sent and the research written before, and what it sent now: both under the research's IDs. */
+  was: Snapshot;
+  now: Snapshot;
+  /** The state of the research the app had loaded (_STROM_HEAD). */
+  head: string;
+  /** The sends written since that state up to `was`, the oldest first, each with its commit. */
+  sends: { commit: string; input: string }[];
+}
+
+/**
+ * A send a strom before 1.47 took (it says no `stands`) though the one it names before it was never written: that strom
+ * had nothing to count it against, and what the user had taken back in the app meanwhile stayed in the research (e0450c50).
+ * Undefined where nothing is sure: the send before was written, a record or a file of the chain is gone, the window does
+ * not say what its data hold (_STROM_BASE) and is not on the device of the send before, the state the app had loaded is
+ * not in the history, only a part of the tree was sent or many people were missing in it (asked already).
+ */
+export function acrossUnwritten(tree: Tree, r: Received, all: Map<string, Received>): AcrossUnwritten | undefined {
+  if (r.stands || !r.tree || r.missing || (r.state !== "written" && r.state !== "nothing")) return undefined;
+  const on = standsOf(tree.root, r);
+  const before = on?.since ? all.get(on.since) : undefined;
+  if (!on?.since || !before || takenIn(tree, before)) return undefined;
+  const last = writtenBefore(tree, all, on.since, r.tree, false);
+  const held = on.base ? writtenBefore(tree, all, on.base, r.tree, true) : last;
+  const from = last && held ? all.get(held) : undefined;
+  if (!from || (!on.base && (!r.client || from.client?.id !== r.client.id))) return undefined;
+  const now = sentCopy(tree, r);
+  const was = now?.head ? sentCopy(tree, from) : undefined;
+  if (!now?.head || !was || now.persons.size < was.persons.size / 2) return undefined;
+  const sends = sendsWritten(tree, now.head, (x) => x.tree === r.tree && Date.parse(x.at) <= Date.parse(from.at), RECEIVED_KEEP);
+  return sends?.length ? { was, now, head: now.head, sends } : undefined;
 }
 
 /** A copy of the app that stands on sends the research never took: on the last one before them it did (`writtenBefore`). */

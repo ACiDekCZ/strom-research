@@ -28,7 +28,7 @@ import type { Tree } from "./tree.ts";
 import { liveWorkers } from "./workers.ts";
 import { writeJson } from "./json.ts";
 import { RUN_ENDS_KEPT } from "./runstate.ts";
-import { receivedAll, resent, SYNC_INBOX } from "./sync.ts";
+import { notLookedThrough, receivedAll, resent, SYNC_INBOX } from "./sync.ts";
 import { refreshRollup } from "./readstats.ts";
 import { selfTune } from "./tune.ts";
 import { listSorts, shownSort, SORT_FINAL } from "./sort.ts";
@@ -426,8 +426,10 @@ export function tidyPlan(tree: Tree, at = Date.now()): TidyPlan {
     if (at - since > LIMITS.fetch.days * DAY) items.push({ kind: "fetch", path: e.rel, bytes: e.bytes, do: "remove", why: "the work folder of a download cut short" });
   }
 
-  // the Strom app's sends kept: one taken back while it may be sent again; the last few others, to look at
-  {
+  // the Strom app's sends kept: one taken back while it may be sent again; the last few others, to look at (none while
+  // those of an older strom are not looked through: core/deletions.ts lookForLeft)
+  const looked = !notLookedThrough(root).length;
+  if (looked) {
     const keptDir = path.join(SYNC_INBOX, "kept");
     const files = entries(root, path.relative(".strom", keptDir)).sort((a, b) => b.mtime - a.mtime);
     const all = receivedAll(root);
@@ -460,7 +462,7 @@ export function tidyPlan(tree: Tree, at = Date.now()): TidyPlan {
   }
 
   // the inbox itself: a send no record waits on (an older strom kept every send there), notes of what came to nothing
-  {
+  if (looked) {
     const waiting = new Set(receivedAll(root).filter((r) => r.state === "pending").map((r) => r.file));
     for (const e of entries(root, "sync")) {
       const name = path.basename(e.rel);
