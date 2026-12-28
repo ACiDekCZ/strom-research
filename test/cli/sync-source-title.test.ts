@@ -73,6 +73,37 @@ test("a source's title from the app: an empty one takes nothing away, without th
   w.cleanup();
 });
 
+test("a source's long title from the app beside the research's own: kept whole as several notes, once, and undone back", opts, async () => {
+  const { w, ged } = await world();
+  await w.ok(["source", "edit", "S0001", "--title", "Křest Josefa Nováka (Kamenice 1885)"]);
+  const before = source(w).notes.length;
+  // (longer than one note holds, a word longer than one part and an emoji at a cut among it)
+  const long = `${"Kniha pokřtěných, oddaných a zemřelých řídký příbuzný ".repeat(12)}${"ž".repeat(520)}${"👪".repeat(130)} konec`;
+  // (as a GEDCOM file has it: lines cut at a character, 2 CONC)
+  const chars = [...long];
+  const lines: string[] = [];
+  for (let i = 0; i < chars.length; ) {
+    let end = Math.min(i + 100, chars.length);
+    while (end < chars.length && (chars[end] === " " || chars[end - 1] === " ")) end--;
+    lines.push(chars.slice(i, end).join(""));
+    i = end;
+  }
+  const file = renamed(ged, path.join(w.dir, "long.ged"), lines.join("\n2 CONC "));
+  const done = (await w.ok(["sync", file, "--apply", "--json"])).json;
+  const s = source(w);
+  assert.equal(s.title, "Křest Josefa Nováka (Kamenice 1885)");
+  const kept = s.notes.slice(before);
+  assert.ok(kept.length > 1 && kept.every((n) => n.text.length <= 500), String(kept.length));
+  const bare = (x: string) => x.replace(/\s+/g, "");
+  assert.ok(bare(kept.map((n) => n.text.replace(/^\(\d+\/\d+\) /, "")).join("")).endsWith(bare(long)), "whole");
+  assert.ok(kept.every((n) => !/\p{Cs}/u.test(n.text)), "no character cut in half");
+  assert.doesNotMatch((await w.ok(["sync", renamed(ged, path.join(w.dir, "long-2.ged"), lines.join("\n2 CONC "))])).out, /přejmenovaný/, "kept beside once");
+  assert.match((await w.ok(["check"])).out, /^ok/);
+  await w.ok(["sync", "undo", done.input]);
+  assert.equal(source(w).notes.length, before);
+  w.cleanup();
+});
+
 test("a source renamed in the app and sent to the bridge: written at once", { skip: !hasGit || process.platform === "win32" }, async () => {
   const { w, ged } = await world();
   const text = fs.readFileSync(renamed(ged, path.join(w.dir, "z-aplikace.ged")), "utf8");

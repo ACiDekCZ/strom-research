@@ -8531,6 +8531,14 @@ function citedIn(rec: unknown): Set<string> {
 
 /** A source's title for a comparison: spaces as one, NFC — its case and accents count (a title corrected so is renamed). */
 const sourceTitle = (s: string | undefined) => (s ?? "").normalize("NFC").replace(/\s+/g, " ").trim();
+/** Whether a source's title of the app is kept beside the research's: in one of its notes, or across the parts of a long one ("(1/3) …"). */
+const titleBeside = (notes: Note[], title: string): boolean => {
+  if (notes.some((n) => sourceTitle(n.text).includes(title))) return true;
+  // (the parts were cut at a space or within a long word: compared without spaces)
+  const bare = (x: string) => sourceTitle(x).replace(/\s+/g, "");
+  const parts = notes.filter((n) => /^\(\d+\/\d+\) /.test(n.text)).map((n) => bare(n.text.replace(/^\(\d+\/\d+\) /, "")));
+  return parts.join("").includes(bare(title));
+};
 
 const withAuthor = (author: string | undefined): { author?: string } => (author ? { author } : {});
 
@@ -8870,7 +8878,7 @@ function planSources(tree: Tree, incoming: Snapshot, ours: Snapshot, base: Snaps
       const title = sourceTitle(inc.title);
       if (title && [b.title, o?.title, mine.title].every((x) => sourceTitle(x) !== title)) {
         const since = sourceTitle(mine.title) !== sourceTitle(b.title);
-        const beside = since && mine.notes.some((n) => sourceTitle(n.text).includes(title));
+        const beside = since && titleBeside(mine.notes, title);
         if (!beside) push({ kind: "source.title", action: !since ? "correct" : edits === "user" ? "user" : "add", source: key, sourceId: mine.id, text: inc.title, wasTitle: mine.title });
       }
     }
@@ -11696,8 +11704,8 @@ export function applySync(
           const title = c.text?.replace(/\s+/g, " ").trim();
           if (!s || !title) break;
           if (c.action === "add") {
-            const n = addNote(tree, s.id, `${phrase(tree.lang, "sync.title.note", { source: source.id })} ${title}`);
-            applied.push({ do: "note.add", id: s.id, before: n.at });
+            // (whole: a title longer than one note is kept as several, never refused for its length)
+            for (const part of noteParts(`${phrase(tree.lang, "sync.title.note", { source: source.id })} ${title}`)) applied.push({ do: "note.add", id: s.id, before: addNote(tree, s.id, part).at });
             break;
           }
           const before = JSON.stringify({ transcript: s.transcript ?? null, locator: s.locator ?? null, app: s.app ?? null, title: s.title });
