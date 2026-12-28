@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { assetPath } from "../../src/core/assets.ts";
-import { inBox, layerOk, layerView, mapLayer, mapLayers } from "../../src/core/maplayers.ts";
+import { inBox, layerOk, layerView, mapKindOf, mapLayer, mapLayers } from "../../src/core/maplayers.ts";
 
 const raw = JSON.parse(fs.readFileSync(assetPath("maplayers.json"), "utf8")) as { layers: Record<string, unknown>[] };
 const archives = (JSON.parse(fs.readFileSync(assetPath("archives.json"), "utf8")) as { archives: Record<string, unknown>[] }).archives;
@@ -56,4 +56,20 @@ test("a layer drawn in one coordinate system alone says so; the app is told it, 
   assert.ok(fifties, "the aerial photos of the 1950s ship");
   assert.equal(fifties!.kind, "ortho-1950");
   assert.equal(fifties!.crs, "EPSG:5514", "its service draws in S-JTSK alone");
+});
+
+test("the relief of the terrain (spec 208 K6.1, K6.2): after the two photos, drawn in Web Mercator, its source and licence said; Czechia alone; a house's map of it is of the kind other", () => {
+  assert.deepEqual(mapLayers().map((l) => l.id), ["cz-ortho", "cz-ortho-1950", "cz-relief"]);
+  const l = mapLayer("cz-relief")!;
+  assert.deepEqual(
+    [l.kind, l.crs, l.attribution, l.license, layerView(l, "cs").label, layerView(l, "cs").kind],
+    ["relief", undefined, "ČÚZK – on-line", "CC BY 4.0", "Reliéf terénu", "relief"],
+  );
+  assert.ok(inBox(l, { lat: 49.61, lon: 15.12 }));
+  assert.ok(!inBox(l, { lat: 48.15, lon: 17.11 }), "Slovakia");
+  assert.ok(!inBox(l, { lat: 52.23, lon: 21.01 }), "Poland");
+  assert.equal(mapKindOf(l), "other", "no new kind in a research's data");
+  assert.equal(mapKindOf(mapLayer("cz-ortho-1950")!), "ortho-1950");
+  assert.equal(mapKindOf({}), undefined);
+  assert.ok(!layerOk({ ...l, kind: "terrain" }), "a kind nobody knows");
 });

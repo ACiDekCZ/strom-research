@@ -537,6 +537,7 @@ test("the setting houses and a house asked for through the bridge: /status on, a
     assert.ok(shown, JSON.stringify(status.houses.layers));
     assert.equal(shown!.label, layer.label[open(w).lang] ?? layer.label.en);
     assert.equal(shown!.url, layer.url);
+    assert.deepEqual((status.houses.layers as { id: string }[]).map((l) => l.id), ["cz-ortho", "cz-ortho-1950", "cz-relief"], "the relief of the terrain after the two photos (208 K6.1)");
 
     // a house asked for, the setting off: the link to the terminal and the estimate, nothing written
     const asked = await request(`${url}/houses/request`, "POST", { house: "lhota|9", with: ["lhota|12"] });
@@ -597,6 +598,9 @@ test("the setting houses and a house asked for through the bridge: /status on, a
     const m = (house.maps as { layer?: string; kind: string }[]).find((x) => x.layer === layer.id);
     assert.ok(m, JSON.stringify(house.maps));
     assert.equal(m!.kind, layer.kind);
+    await w.ok(["house", "add", "map", "lhota|9", "--layer", "cz-relief"], AGENT);
+    const relief = open(w).list<House>("house").flatMap((h) => h.maps).find((x) => x.layer === "cz-relief");
+    assert.equal(relief?.kind, "other", "the relief brings no new kind into a research's data");
     assert.notEqual((await w.run(["house", "add", "map", "lhota|9", "--layer", "nowhere"], AGENT)).code, 0);
     const mid = (await request(`${url}/status?app=3.28.0`)).body.houses.rev;
     assert.notEqual(mid, before);

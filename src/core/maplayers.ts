@@ -8,11 +8,14 @@ import { HOUSE_MAP_KINDS, type Place } from "./model.ts";
 import type { HouseRow } from "./houses.ts";
 import type { Tree } from "./tree.ts";
 
+/** The kinds of a layer: those a house's maps[] item knows, and the relief of the terrain (an item of it: "other", core/model.ts). */
+export const LAYER_KINDS = [...HOUSE_MAP_KINDS, "relief"] as const;
+
 /** One layer as assets/maplayers.json defines it. */
 export interface MapLayer {
   id: string;
-  /** What a house's maps[] item calls such a map (HOUSE_MAP_KINDS). */
-  kind?: (typeof HOUSE_MAP_KINDS)[number];
+  /** What the layer shows (LAYER_KINDS). */
+  kind?: (typeof LAYER_KINDS)[number];
   /** Its name by language (en at least). */
   label: Record<string, string>;
   type: "wms";
@@ -50,7 +53,7 @@ export function layerOk(v: unknown): v is MapLayer {
   const label = l.label as Record<string, unknown> | undefined;
   return (
     typeof l.id === "string" && LAYER_ID.test(l.id) &&
-    (l.kind === undefined || (HOUSE_MAP_KINDS as readonly unknown[]).includes(l.kind)) &&
+    (l.kind === undefined || (LAYER_KINDS as readonly unknown[]).includes(l.kind)) &&
     !!label && typeof label === "object" && typeof label.en === "string" && Object.values(label).every((x) => typeof x === "string" && !!x.trim()) &&
     l.type === "wms" && typeof l.url === "string" && /^https:\/\//u.test(l.url) &&
     typeof l.layers === "string" && !!l.layers && (l.format === undefined || typeof l.format === "string") &&
@@ -77,6 +80,10 @@ export function mapLayers(): MapLayer[] {
 
 /** The layer of this id, if strom ships one. */
 export const mapLayer = (id: string): MapLayer | undefined => mapLayers().find((l) => l.id === id);
+
+/** What a house's maps[] item of this layer is called when the agent names no kind (a kind the item does not know: other). */
+export const mapKindOf = (l: Pick<MapLayer, "kind">): (typeof HOUSE_MAP_KINDS)[number] | undefined =>
+  l.kind && (HOUSE_MAP_KINDS.find((k) => k === l.kind) ?? "other");
 
 /** Whether a point lies within a layer's bounding box. */
 export const inBox = (l: Pick<MapLayer, "bbox">, p: { lat: number; lon: number }): boolean =>

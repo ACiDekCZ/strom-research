@@ -68,7 +68,7 @@ import { askReread, liveReread, noContradiction, rereadHouse, rereadRefusal, rer
 import { cutLayer, fetchCut, findCandidates, findPoint, mapChance, type FindReport } from "../core/housefind.ts";
 import { FUNDS_MAX, findFunds, fundsText } from "../core/housefunds.ts";
 import { fetchHousePicture, HOUSE_PICTURE_MAX, pictureInput, putLookImage } from "../core/housepicture.ts";
-import { mapLayer, mapLayers } from "../core/maplayers.ts";
+import { mapKindOf, mapLayer, mapLayers } from "../core/maplayers.ts";
 import { rankTasks } from "../core/queue.ts";
 import { actsAsArchive } from "../core/state.ts";
 import { currentSession } from "../core/session.ts";
@@ -1679,7 +1679,7 @@ register(
       const layer = opt(opts.layer) ? mapLayer(opt(opts.layer)!) : undefined;
       if (opt(opts.layer) && !layer) throw new UsageError(`no map layer "${opt(opts.layer)}" — strom ships: ${mapLayers().map((l) => l.id).join(", ") || "none"}`, { code: "house.body" });
       const { id } = addHouseItem(tree, h.id, "maps", {
-        kind: opts.kind === undefined && layer?.kind ? layer.kind : oneOf(opts.kind, HOUSE_MAP_KINDS, "kind"),
+        kind: (opts.kind === undefined && layer ? mapKindOf(layer) : undefined) ?? oneOf(opts.kind, HOUSE_MAP_KINDS, "kind"),
         ...(layer ? { layer: layer.id } : {}),
         ...(opt(opts.url) ? { url: opt(opts.url)! } : {}),
         ...(opts.manual === true ? { manual: true as const } : {}),
