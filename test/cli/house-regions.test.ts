@@ -362,6 +362,12 @@ test("a region's task that did not come out: the municipalities and houses go on
     assert.ok(q.indexOf(town) < q.indexOf(first.id), "tried once, it goes after them");
     assert.equal(regionLists(open(w)).length, 0);
     assert.ok(sourcesFor(open(w).get<Place>("L0001"), "town", undefined, open(w))[0]!.items.some((x) => x.id === "wolny"));
+
+    // closed by an older strom, which knows no lists: made again, once
+    update<Task>(open(w), first.id, "task", (x) => ({ ...x, state: "done" }), { op: "task.done", summary: "x" });
+    raise(w);
+    raise(w);
+    assert.deepEqual(tasksOf(w).filter((t) => t.origin === first.origin).map((t) => t.state), ["done", "open"]);
   } finally {
     w.cleanup();
   }
@@ -452,6 +458,28 @@ test("the terms of a site stay as they are (K6.1): a list of a region writes non
     await w.ok(["house", "sources", "add", "--region", "cz-moravia", "--kind", "aerial", "--what", "Snímky", "--url", "https://nove.example.org/", "--by", "hand"], AGENT);
     assert.equal(files(), before);
     assert.equal(JSON.stringify(open(w).config), conf);
+  } finally {
+    w.cleanup();
+  }
+});
+
+test("an archive: no task of a region, its list only read, nothing said of an agent", opts, async () => {
+  const w = new World();
+  try {
+    await regions(w);
+    await w.ok(["config", "set", "houses", "on", "--for-tree"], USER);
+    await w.ok(["house", "sources", "add", "--region", "cz-moravia", "--kind", "aerial", "--what", "Snímky z roku 1938", "--by", "hand"], USER);
+    for (const t of tasksOf(w)) update<Task>(open(w), t.id, "task", (x) => ({ ...x, retracted: { at: "2026-01-01", why: "x" } }) as never, { op: "task.set", summary: "x" });
+    await w.ok(["mode", "archive"], { tty: true, answers: ["a"] });
+    raise(w);
+    assert.deepEqual(regionTasks(w), []);
+    for (const args of [["house", "sources"], ["house", "sources", "--region", "cz-moravia"]]) {
+      const said = (await w.ok(args, USER)).out;
+      assert.doesNotMatch(said, /agent|(?<!\p{L})AI(?!\p{L})|umělá inteligence|\bmodel/iu, said);
+    }
+    assert.match((await w.ok(["house", "sources", "--region", "cz-moravia"], USER)).out, /Snímky z roku 1938/u);
+    const no = await w.run(["house", "sources", "add", "--region", "cz-moravia", "--kind", "aerial", "--what", "Jiné", "--by", "hand"], USER);
+    assert.equal(no.code, 2, no.out);
   } finally {
     w.cleanup();
   }

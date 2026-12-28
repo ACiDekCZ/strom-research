@@ -44,13 +44,14 @@ function researched(tree: Tree): Map<string, number> {
 
 /**
  * The tasks of the regions, made (inside the tree's lock, with the houses on): of each region known for sure — on the
- * border both — that has no list and had no task yet (alive, done, or dropped: the answer), the most houses first.
+ * border both — that has no list and no task (alive, or dropped: the answer), the most houses first. A task closed done
+ * with no list said done was closed by a strom that knows no lists: it is made again.
  */
 export function raiseRegions(tree: Tree): string[] {
   const count = researched(tree);
   if (!count.size) return [];
   const lists = regionLists(tree);
-  const had = new Set(tree.list<Task>("task").filter((t) => !t.retracted).map(regionOfTask).filter((k): k is string => k !== undefined));
+  const had = new Set(tree.list<Task>("task").filter((t) => !t.retracted && t.state !== "done").map(regionOfTask).filter((k): k is string => k !== undefined));
   const { regions } = regionsAmong(tree, count.keys(), lists);
   const houses = (places: string[]) => places.reduce((n, p) => n + count.get(p)!, 0);
   return [...regions.values()]
