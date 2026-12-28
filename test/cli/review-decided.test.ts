@@ -111,7 +111,10 @@ test("bridge: all the agent decided — the real number, pages of 20 to the olde
     assert.deepEqual([changed.task, changed.undo], [tid(7), undefined]);
 
     // the terminal says the real number too
-    assert.match((await w.ok(["task", "list", "--review"])).out, new RegExp(`\\(${N - 1}\\)`, "u"));
+    const text = (await w.ok(["task", "list", "--review"])).out;
+    assert.ok(text.includes(`(${N - 1})`) && text.includes(`… ${N - 21} more (--json: the latest 100)`), text.slice(-300));
+    const human = (await w.ok(["task", "list", "--review"], { tty: true })).out;
+    assert.ok(human.includes(`(${N - 1})`) && human.includes(String(N - 21)), human.slice(-300));
     const said = (await w.ok(["task", "list", "--review", "--json"])).json.decided;
     assert.deepEqual([said.total, said.count, said.items.length, said.truncated], [N - 1, 100, 100, true]);
   } finally {

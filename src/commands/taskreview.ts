@@ -117,12 +117,11 @@ const decidedData = (tree: Tree) => {
 /** What the agent decided, each with its reason and its undo (spec 194 K6.6) — none waits for the person. */
 function decidedLines(tree: Tree, lang: string | undefined): string[] {
   const all = allDecidedByAgent(tree);
-  const tasks = all.slice(0, DECIDED_MAX);
-  if (!tasks.length) return [];
+  if (!all.length) return [];
   return [
     "",
     lang ? ui(lang, "ui.taskreview.decided.head", { n: all.length }) : `decided by the agent (${all.length}) — nothing waits for the person here:`,
-    ...tasks.slice(0, DECIDED_SAID).flatMap((t) => {
+    ...all.slice(0, DECIDED_SAID).flatMap((t) => {
       const d = decidedItem(tree, t);
       return [
         `${d.task} ${d.text}`,
@@ -131,7 +130,7 @@ function decidedLines(tree: Tree, lang: string | undefined): string[] {
         ...(d.undo ? [`    ${lang ? ui(lang, "ui.taskreview.undo", { id: d.undo }) : `undo: strom task review --undo ${d.undo}`}`] : []),
       ];
     }),
-    ...(tasks.length > DECIDED_SAID ? [lang ? ui(lang, "ui.taskreview.decided.more", { n: tasks.length - DECIDED_SAID }) : `… ${tasks.length - DECIDED_SAID} more (--json)`] : []),
+    ...(all.length > DECIDED_SAID ? [lang ? ui(lang, "ui.taskreview.decided.more", { n: all.length - DECIDED_SAID }) : `… ${all.length - DECIDED_SAID} more (--json${all.length > DECIDED_MAX ? `: the latest ${DECIDED_MAX}` : ""})`] : []),
   ];
 }
 
