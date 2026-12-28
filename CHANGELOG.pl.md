@@ -12,41 +12,33 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 - **Zmiany z aplikacji Strom:** zmiana wprowadzona w aplikacji obowiązuje od razu, nawet gdy fakt potwierdza zapis;
   poprzednia wartość zostaje odłożona razem ze źródłem i można ją przywrócić. Pytanie zostaje tam, gdzie badanie w
   międzyczasie zmieniło fakt (po `strom config set sync.edits user` zmiana obowiązuje także tam), przy usuniętym
-  fakcie, który potwierdza zapis, oraz gdzie nie da się rozpoznać, czy część faktu usunięto. Fakt, który aplikacja
-  tylko zapisuje w innej postaci, nie jest traktowany jako zmiana. Starsze pytania, które dziś na pewno by nie
-  powstały, zamykają się same przy pierwszym uruchomieniu po kopii zapasowej; przywraca je `strom fixes undo
-  app-edits`. Gdy w pliku z aplikacji brakuje naraz ponad dziesięciu osób i ponad jednej dziesiątej drzewa, pojawia
-  się jedno pytanie o wszystkie: zostawić wszystkie albo przejrzeć pojedynczo; przed odpowiedzią nic nie znika, a
-  odpowiedź można cofnąć (`strom sync missing`). Brakująca osoba nie wywołuje już pytań o rodziców swoich dzieci. Opis
-  nazwanego zdarzenia i służby wojskowej trafia teraz do aplikacji w notatce zdarzenia; przepisany lub usunięty w
-  aplikacji zmienia się tak samo w badaniu. Zdarzenie o nazwie „Birth record” lub „Death record” można w aplikacji
-  edytować i usunąć, a zdarzenie z tym samym dniem i miejscem co inny fakt nie pojawia się już dwa razy po zmianie
-  daty. Wartość wybrana przez człowieka pozostaje pierwsza także po następnym wczytaniu, nawet gdy inna jest lepiej
-  potwierdzona. Listy domów i plików z aplikacji są przechowywane i oddawane bez zmian (`strom list` je pokazuje,
-  edytuje się je tylko w aplikacji). Zawartość listy automatycznej odpowiada ostatniemu wysłaniu z aplikacji. Długi
-  odczyt źródła zapisuje się w całości. Przy łączeniu osób źródło faktu, który mają obie, przy nim zostaje, a
-  cofnięcie zabiera tylko to, co dało połączenie. Wysyłanie nie kończy się już błędem, gdy czeka pytanie o usunięty
-  fakt, a jego osobę w międzyczasie połączono w aplikacji z inną lub usunięto; fakt usunięty, gdy jego zmiana czeka na
-  odpowiedź, daje jedno pytanie zamiast dwóch. Rodzeństwo zapisane w rodzinie bez znanych rodziców po dodaniu rodziców
-  w aplikacji przechodzi w całości, także ostatnie z nich; co wcześniejsze wysłanie z tego pominęło, zapisze następne.
-- **Przekazanie jednego zadania innej osobie lub na inny komputer, i z powrotem:** `strom task hand T0002 --to "Maria"`
-  zapisuje jedno zadanie do jednego pliku razem z osobami, źródłami i obrazami, których potrzebuje (`--own "notebook"`
-  dla własnego komputera). Najpierw pojawia się podgląd: co wyjdzie, co tu zostanie i gdzie może być jeszcze wymieniony
-  ktoś żyjący. Po drugiej stronie najpierw aktualizuje się strom (`strom update`), potem `strom unpack` otwiera plik
-  jako małe osobne badanie, a `strom task return` zapisuje wynik do jednego pliku do odesłania. `strom task accept`
-  przed zapisem pokazuje, co wynik wnosi; co różni się od tutejszego, czeka na decyzję człowieka, tylko zmiany z
-  własnego komputera przychodzą od razu, i nic nie jest usuwane. `strom task undo` cofa całe przejęcie; potem trzeba
-  wczytać badanie w aplikacji Strom ponownie, zanim coś się w niej zmieni. W jednym pliku można przekazać też kilka
-  zadań albo całą linię (`strom task hand T0002 T0005` lub `strom task hand G0003`): to, co wspólne, jest w nim raz, a
-  przy zadaniu, którego nie da się przekazać, podany jest powód i pozostałe wychodzą. Po drugiej stronie tworzą kolejkę
-  jednego badania; gotowe można odesłać w każdej chwili, a reszta zostaje przekazana, wynik to jeden przegląd według
-  zadań, a następny wnosi tylko to, co nowe. Dopóki wynik nie przyjdzie, nikt tu nad zadaniem nie pracuje (`strom task
-  list --handed` wypisuje takie zadania, `strom task hand T0002 --back` bierze zadanie z powrotem). W aplikacji Strom
-  (od 3.42.0) na tym komputerze można zrobić to samo z jednym zadaniem bez terminala: przekazać zadanie z tym samym
-  podglądem, otworzyć otrzymany plik, odesłać wynik, przyjąć go w całości lub tylko wybrane, z obrazem źródła obok, i
-  cofnąć przyjęcie. To, co zostało nierozstrzygnięte, czeka w aplikacji; o tym, czy dwie osoby to jedna, decyduje tylko
-  człowiek. Fakt, źródło i wyszukiwanie mówią, od kogo pochodzą, tylko w aplikacji: żaden plik do udostępnienia nie
-  wymienia pomocnika.
+  fakcie, który potwierdza zapis, oraz gdzie nie da się rozpoznać, czy część faktu usunięto. Starsze pytania, które
+  dziś na pewno by nie powstały, zamykają się same przy pierwszym uruchomieniu po kopii zapasowej; przywraca je `strom
+  fixes undo app-edits`. Gdy w pliku z aplikacji brakuje naraz ponad dziesięciu osób i ponad jednej dziesiątej drzewa,
+  pojawia się jedno pytanie o wszystkie, a przed odpowiedzią nic nie znika (`strom sync missing`). Nazwa, którą
+  człowiek nadał rodowi w aplikacji (od 3.42.0), zostaje w badaniu i trafia do aplikacji także na innym urządzeniu; w
+  przekazanym zadaniu nie ma jej nigdy. Opis nazwanego zdarzenia i służby wojskowej trafia teraz do aplikacji w notatce
+  zdarzenia. Wartość wybrana przez człowieka pozostaje pierwsza także po następnym wczytaniu. Listy domów i plików z
+  aplikacji są przechowywane i oddawane bez zmian (`strom list` je pokazuje). Przy łączeniu osób źródło faktu, który
+  mają obie, przy nim zostaje. Wysyłanie nie kończy się już błędem, gdy czeka pytanie o usunięty fakt, a jego osobę w
+  międzyczasie połączono w aplikacji z inną lub usunięto, a rodzeństwo zapisane w rodzinie bez znanych rodziców po
+  dodaniu rodziców przechodzi w całości.
+- **Przekazanie zadań innej osobie lub na inny komputer, i z powrotem:** `strom task hand T0002 --to "Maria"` zapisuje
+  zadanie do jednego pliku razem z osobami, źródłami i obrazami, których potrzebuje (`--own "notebook"` dla własnego
+  komputera); w jednym pliku można przekazać też kilka zadań albo całą linię (`strom task hand T0002 T0005` lub `strom
+  task hand G0003`). Najpierw pojawia się podgląd: co wyjdzie, co tu zostanie i gdzie może być jeszcze wymieniony ktoś
+  żyjący. Po drugiej stronie najpierw aktualizuje się strom (`strom update`), potem `strom unpack` otwiera plik jako
+  małe osobne badanie, a `strom task return` zapisuje wynik do jednego pliku do odesłania; z kilku zadań gotowe można
+  odesłać w każdej chwili. `strom task accept` przed zapisem pokazuje, co wynik wnosi: co różni się od tutejszego,
+  czeka na decyzję, tylko zmiany z własnego komputera przychodzą od razu, i nic nie jest usuwane. `strom task undo`
+  cofa całe przejęcie; potem trzeba wczytać badanie w aplikacji Strom ponownie, zanim coś się w niej zmieni. Dopóki
+  wynik nie przyjdzie, nikt tu nad zadaniem nie pracuje (`strom task hand T0002 --back` bierze je z powrotem). Wynik
+  może najpierw ocenić agent (`--review`): porównuje go z badaniem i ze skanami i do każdej pozycji proponuje odpowiedź
+  z powodem. *Kto rozstrzyga wyniki przekazanych zadań* ustawia się osobno dla własnego komputera i dla innej osoby:
+  człowiek, dopóki w terminalu nie wybrano AI. strom zapisuje wtedy tylko to, czego agent jest pewny, a reszta czeka; o
+  tym, czy osoba z wyniku kogoś innego jest już w drzewie, zawsze decyduje człowiek. Aplikacja Strom (od 3.42.0) na tym
+  komputerze robi to wszystko bez terminala, z jednym zadaniem lub kilkoma, a wynik można przyjąć także na sparowanym
+  telefonie lub tablecie. Fakt, źródło i wyszukiwanie mówią, od kogo pochodzą, tylko w aplikacji.
 - **Ochrona osób żyjących działa także w tekstach o zmarłych:** w pliku GEDCOM do udostępnienia (`strom export gedcom
   --living`) i w zadaniu przekazanym innej osobie notatki, historie, świadkowie i źródła zapisują je tak samo jak ich
   własny rekord; dotąd zostawały tam pełne imiona i nazwiska. Są rozpoznawane także w wyliczeniu („Jiří i Kateřina
@@ -74,53 +66,39 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   się jednym zapisem, w sekundy zamiast minut; plik, którego nie da się zapisać, podaje powód, a pozostałe są
   zapisywane (w terminalu `strom input save`). `strom task manual` wypisuje zadania, które czekają na plik zapisany ze
   strony internetowej: link, folder, numery obrazów i to, co już zapisano; `--all` pokazuje też pozostałe czekające
-  zadania (strony bez folderu, listy, rodzinę) z tym, co wiadomo i jak zapisać odpowiedź. Jeden odczyt zdjęcia może
-  teraz zaproponować tytuł, datę i powiązania, a zarazem ramki osób i domów na nim (`strom material sort --what
-  data,regions`); małych głów na dużym zdjęciu grupowym szuka się jeszcze raz w częściach zdjęcia. Przy włączonym
-  ustawieniu *Ramki osób i domów proponowane na zdjęciach* agent robi jedno i drugie w zadaniu, które sortuje nowe
-  pliki, najwyżej po 12 plików, zamiast w drugim zadaniu nad tymi samymi zdjęciami, a zdjęcia raz obejrzanego nie
-  ogląda ponownie bez prośby. Czego szukać, można ustalić także dla jednej partii (`strom input batch done … --what`).
-  Ramki pozostają propozycjami, dopóki człowiek ich nie przyjmie, a osobę proponuje się tylko na podstawie tego, kogo
-  zdjęcie dotyczy, nigdy na podstawie twarzy. Tytuł, domy i ramki przyjęte w aplikacji zapisują się jednym zapisem;
-  Cofnij przywraca plik do poprzedniego stanu, a to, co ktoś w międzyczasie zmienił ręcznie, zostaje. Przy wyłączonym
-  ustawieniu wszystko działa jak dotąd.
+  zadania. Jeden odczyt zdjęcia może teraz zaproponować tytuł, datę i powiązania, a zarazem ramki osób i domów na nim
+  (`strom material sort --what data,regions`). Przy włączonym ustawieniu *Ramki osób i domów proponowane na zdjęciach*
+  agent robi jedno i drugie w zadaniu, które sortuje nowe pliki, najwyżej po 12 plików, zamiast w drugim zadaniu nad
+  tymi samymi zdjęciami. Ramki pozostają propozycjami, dopóki człowiek ich nie przyjmie, a osobę proponuje się tylko na
+  podstawie tego, kogo zdjęcie dotyczy, nigdy na podstawie twarzy. Cofnij przywraca plik do poprzedniego stanu, a to,
+  co ktoś w międzyczasie zmienił ręcznie, zostaje.
 - **Mniej pytań: archiwa i samodzielna praca:** o archiwum, o którym nikt nie zdecydował, strom nie pyta już z góry:
   idzie tam drogą domyślną (powoli, przez przeglądarkę agenta albo ręcznie) i mówi o tym. Gdy powolną drogę zatrzymają
-  zasady archiwum albo jego sprawdzenie, czy przy komputerze jest człowiek, strom sam idzie dalej przez przeglądarkę,
-  a gdy ta sesja jej nie ma, w następnej sesji zadania. Gdy pomóc może tylko człowiek (podłączyć przeglądarkę,
-  zalogować się, przejść sprawdzenie, zezwolić na pobieranie), czeka jedno pytanie o całe archiwum, a jego zadania
-  potem same wracają. O archiwum, w którym można działać tylko ręcznie, strom nie pyta, a archiwum, które odmówiło
-  stromowi, zostawia w spokoju. Wcześniejsze decyzje nadal obowiązują; po `strom config set archive.way ask` strom
-  pyta o każde archiwum jak dotąd, a z `manual` wszystkie zostają do ręcznego zapisania. Ustawienia aplikacji Strom
-  mogą pokazać archiwa: którą drogą strom chodzi do każdego z nich, kto o tym zdecydował, co mówi samo archiwum i ile
-  zadań na nie czeka. Drogę można tam także zmienić, dla jednego archiwum albo dla wszystkich, o których nikt nie
-  zdecydował; telefon i tablet mogą ją tylko zaostrzyć. Dla archiwum, w którym można działać tylko ręcznie, strom
-  odrzuca teraz `strom allow archive <host> --way slow` oraz `--way browser`. `strom config set run.gate off` wyłącza
-  na stałe warunek samodzielnej pracy: praca uruchomiona z aplikacji Strom zaczyna się od razu, a zużycia agenta nic
-  nie pilnuje. Ustawić to może tylko człowiek w terminalu; powrót: `strom config unset run.gate`. O nieustawiony
-  warunek strom pyta jak dotąd. Odnośnik z aplikacji otwiera terminal, który podaje, ile przebiegów jednego drzewa
-  może teraz działać naraz, i pyta przed zwiększeniem. Telefon ani agent nigdy nie zwiększa tej liczby.
-- **Drobne poprawki:** `strom doctor` jest dla człowieka: agent podczas pracy w sesji od razu się o tym dowiaduje, a
-  to, co sesja zapisała, jest sprawdzane przy jej zamknięciu; `strom app --live` mówi, że aplikacja Strom śledzi
-  badanie, dopiero gdy naprawdę się połączy, a w przeciwnym razie, co sprawdzić w przeglądarce, i `strom live` podaje,
-  kiedy aplikacja ostatnio się odezwała; most do aplikacji Strom przy dużym badaniu mniej obciąża procesor, gdy agenci
-  zapisują, i szybciej odpowiada aplikacji; zapis człowieka z aplikacji ma pierwszeństwo przed obliczaniem przeglądu
-  dla niej; most, który kończy się zaraz po starcie, jest uruchamiany ponownie; Codexowi jako czytelnikowi skanów nie
-  odmawia się już zapisania raportu; gdy usługa drugiego czytelnika odrzuci jego model, strom o tym mówi i przez
-  godzinę nie uruchamia go ponownie z tym modelem; polecenie zapisujące nie kończy się już czasem błędem, gdy obok
-  czytelnik skanów zapisuje swój raport; na wolne archiwum strom czeka, dopóki ono wysyła, a o ucięty obraz prosi
-  jeszcze raz; kontrola w `strom doctor`, która się nie powiedzie, jest zgłaszana, a pozostałe działają dalej; listy
-  zachowują kolejność numerów także powyżej 9999; `strom run` po zakończeniu sesji mówi, co jeszcze trwa; `live.log`
-  mówi, na co poszedł czas wysyłania; w systemie macOS strom rozpoznaje folder ze znakami diakrytycznymi w nazwie
-  także wtedy, gdy system nie podaje języka; most podaje aplikacji główną osobę drzewa, także gdy zmienia się ona bez
-  zmiany drzewa; `strom ask` nie pyta już o zaufanie do folderu z kodem stroma: agent może go tylko czytać; wycinki
-  skanów są porządkowane także podczas pracy agentów: powyżej 2 GB usuwane są te nieużywane od trzech godzin, od
-  najstarszych, a potrzebny wycinek powstaje ponownie; gdy wybrany terminal jest zainstalowany, ale nie odpowiada,
-  strom próbuje jeszcze raz, a okno w domyślnym terminalu mówi o tym, zamiast zgłaszać go jako niezainstalowany; menu
-  mówi, ile miejsca na dysku można zwolnić, raz na siedem dni, a nie przy każdym otwarciu (w *Ustawienia →
-  Konserwacja* widać to zawsze); `strom tidy` zostawia wycinki skanów, z którymi w ostatnich czternastu dniach
-  powstawał plik dla aplikacji Strom, więc nie są tworzone wciąż od nowa; a gdy trzeba je zmniejszyć, żeby zmieściły
-  się w limicie, jeden wpis więcej lub mniej nie zmienia już jakości wszystkich.
+  zasady archiwum albo jego sprawdzenie, czy przy komputerze jest człowiek, strom sam idzie dalej przez przeglądarkę.
+  Gdy pomóc może tylko człowiek (podłączyć przeglądarkę, zalogować się, przejść sprawdzenie, zezwolić na pobieranie),
+  czeka jedno pytanie o całe archiwum, a jego zadania potem same wracają. O archiwum, w którym można działać tylko
+  ręcznie, strom nie pyta, a archiwum, które odmówiło stromowi, zostawia w spokoju. Wcześniejsze decyzje nadal
+  obowiązują; po `strom config set archive.way ask` strom pyta o każde archiwum jak dotąd, a z `manual` wszystkie
+  zostają do ręcznego zapisania. Drogę do archiwum można ustawić także w aplikacji Strom (od 3.42.0), dla jednego
+  archiwum albo dla wszystkich, o których nikt nie zdecydował; obok widać, co mówi samo archiwum i ile zadań na nie
+  czeka. Telefon i tablet mogą ją tylko zaostrzyć. Dla archiwum, w którym można działać tylko ręcznie, strom odrzuca
+  teraz `strom allow archive <host> --way slow` oraz `--way browser`. `strom config set run.gate off` wyłącza na stałe
+  warunek samodzielnej pracy: praca uruchomiona z aplikacji Strom zaczyna się od razu, a zużycia agenta nic nie
+  pilnuje. Ustawić to może tylko człowiek w terminalu. Więcej przebiegów jednego drzewa naraz można dopuścić
+  odnośnikiem z aplikacji, który pyta w terminalu; telefon ani agent nigdy nie zwiększa tej liczby.
+- **Drobne poprawki:** agent, który czyta skany lub ocenia wynik, kończy się razem ze stromem, który go uruchomił,
+  także po zamknięciu jego terminala; `strom doctor` jest dla człowieka, a agent w sesji od razu się o tym dowiaduje;
+  `strom app --live` mówi, że aplikacja Strom śledzi badanie, dopiero gdy naprawdę się połączy, a `strom live` podaje,
+  kiedy aplikacja ostatnio się odezwała; most do aplikacji Strom przy dużym badaniu mniej obciąża procesor, szybciej
+  odpowiada aplikacji, a gdy kończy się zaraz po starcie, jest uruchamiany ponownie; Codexowi jako czytelnikowi skanów
+  nie odmawia się już zapisania raportu; gdy usługa drugiego czytelnika odrzuci jego model, strom o tym mówi; na wolne
+  archiwum strom czeka, dopóki ono wysyła, a o ucięty obraz prosi jeszcze raz; kontrola w `strom doctor`, która się nie
+  powiedzie, jest zgłaszana, a pozostałe działają dalej; listy zachowują kolejność numerów także powyżej 9999; w
+  systemie macOS strom rozpoznaje folder ze znakami diakrytycznymi w nazwie także wtedy, gdy system nie podaje języka;
+  `strom ask` nie pyta już o zaufanie do folderu z kodem stroma: agent może go tylko czytać; wycinki skanów powyżej 2
+  GB są porządkowane także podczas pracy agentów, a potrzebny wycinek powstaje ponownie; wybrany terminal, który nie
+  odpowiada, jest próbowany jeszcze raz; menu mówi, ile miejsca na dysku można zwolnić, raz na siedem dni, a nie przy
+  każdym otwarciu (w *Ustawienia → Konserwacja* widać to zawsze).
 
 ## 1.46.0
 

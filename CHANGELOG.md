@@ -12,40 +12,32 @@ The changes of each version in short. The full notes and the install lines are o
 - **Edits from the Strom app:** an edit made in the app holds at once, even where a record gives the fact; the value
   before is kept aside with its source and can be put back. A question stays where the research has changed the fact
   since (`strom config set sync.edits user`: the edit holds there too), for a deleted fact a record gives, and where
-  nobody can tell whether a part of a fact was taken off. A fact the app only writes in another shape is not taken for
-  an edit. Older questions that would certainly not be asked today close by themselves at the first start, after a
-  backup; `strom fixes undo app-edits` brings them back. When over ten people and over a tenth of the tree are missing
-  from the app's file at once, one question asks about all of them: keep them all, or go through them one by one;
-  nothing is taken away before the answer, and the answer can be undone (`strom sync missing`). A person missing no
-  longer brings questions about the parents of their children. The description of an event with a name and of a
-  military service now goes to the app, in the event's note; rewritten or deleted there, it is so in the research too.
-  An event named "Birth record" or "Death record" can be edited and deleted in the app, and an event on the same day
-  and place as another fact no longer comes twice after its date is edited. The value a person chose stays the first
-  after the next load too, even where another has better support. The app's lists of houses and files are kept and
-  given back unchanged (`strom list` shows them; they are edited in the app only). What is on an automatic list
-  follows the newest send from the app. A long reading of a source is kept whole. When people are joined, a source of
-  a fact both have stays with it, and Undo takes away only what the joining gave. A send no longer fails when a
-  question about a deleted fact waits and its person was meanwhile joined or deleted in the app; a fact deleted while
-  its edit waits for an answer gives one question, not two. Siblings kept in a family with no known parents all move
-  once their parents are added in the app, the last of them too; what an earlier send left out of it is written by the
-  next one.
-- **One task handed over to another person or computer, and back:** `strom task hand T0002 --to "Maria"` writes one task
-  into one file with the people, sources and images it needs (`--own "notebook"` for a computer of one's own). A preview
-  comes first: what goes, what stays here and where somebody living may still be named. At the other end, strom is
-  updated first (`strom update`), then `strom unpack` opens the file as a small research of its own and `strom task
-  return` writes the result as one file to send back. `strom task accept` shows what the result brings before anything
-  is written; what differs from what is here waits for the person's decision, only changes from one's own computer come
-  at once, and nothing is deleted. `strom task undo` undoes the whole of it; the research is then to be loaded in the
-  Strom app again before anything is edited there. Several tasks, or a whole line, go as one file too (`strom task hand
-  T0002 T0005`, or `strom task hand G0003`): what they share is in it once, one that cannot go says why and the others
-  go. At the other end they are the queue of one research; those that are done can go back at any time and the others
-  stay handed over, the result is one overview by task and only what is new comes with the next one. Until the result
-  comes, nobody here works on the task (`strom task list --handed` lists such tasks, `strom task hand T0002 --back`
-  takes one back). The Strom app (from 3.42.0) on this computer does all of it with one task without the terminal: a
-  task is handed over there with the same preview, a file that came is opened, the result is sent back and taken in,
-  whole or only what is chosen, with the image of a source beside it, and the taking in is undone. What was left
-  undecided waits in the app; whether two people are one is decided only by the person. A fact, a source and a search
-  say whom they came from, in the app alone: no file made to be shared names a helper.
+  nobody can tell whether a part of a fact was taken off. Older questions that would certainly not be asked today close
+  by themselves at the first start, after a backup; `strom fixes undo app-edits` brings them back. When over ten people
+  and over a tenth of the tree are missing from the app's file at once, one question asks about all of them, and
+  nothing is taken away before the answer (`strom sync missing`). A name given to a family line by hand in the app
+  (from 3.42.0) is kept in the research and given back to the app on another device too; no task handed over holds it.
+  The description of an event with a name and of a military service now goes to the app, in the event's note. The value
+  a person chose stays the first after the next load too. The app's lists of houses and files are kept and given back
+  unchanged (`strom list` shows them). When people are joined, a source of a fact both have stays with it. A send no
+  longer fails when a question about a deleted fact waits and its person was meanwhile joined or deleted in the app,
+  and siblings kept in a family with no known parents all move once their parents are added.
+- **Tasks handed over to another person or computer, and back:** `strom task hand T0002 --to "Maria"` writes a task
+  into one file with the people, sources and images it needs (`--own "notebook"` for a computer of one's own); several
+  tasks or a whole line go as one file too (`strom task hand T0002 T0005`, or `strom task hand G0003`). A preview comes
+  first: what goes, what stays here and where somebody living may still be named. At the other end, strom is updated
+  first (`strom update`), then `strom unpack` opens the file as a small research of its own and `strom task return`
+  writes the result as one file to send back; of several tasks, those that are done can go back at any time. `strom
+  task accept` shows what the result brings before anything is written: what differs from what is here waits for a
+  decision, only changes from one's own computer come at once, and nothing is deleted. `strom task undo` undoes the
+  whole of it; the research is then to be loaded in the Strom app again before anything is edited there. Until the
+  result comes, nobody here works on the task (`strom task hand T0002 --back` takes it back). An agent can look at a
+  result first (`--review`): it compares it with the research and the scans and proposes an answer to each item, with
+  its reason. *Who decides the results of tasks handed over* is set apart for one's own computer and for somebody else:
+  a person, unless the AI is chosen in the terminal. strom then writes only what the agent is sure of and the rest
+  waits; whether somebody else's person is one of the tree already is always decided by a person. The Strom app (from
+  3.42.0) does all of it on this computer without the terminal, with one task or several, and a paired phone or tablet
+  can take a result in. A fact, a source and a search say whom they came from, in the app alone.
 - **The living protected in the texts of the dead too:** in a GEDCOM file made to be shared (`strom export gedcom
   --living`) and in a task handed over to another person, notes, stories, witnesses and sources write the living the
   same way as their own record does; until now their full names stayed there. They are known in a list too ("Jiří and
@@ -68,54 +60,40 @@ The changes of each version in short. The full notes and the install lines are o
   fewer readings, but not every error is found). Off by default; only a person turns it on, with `strom agents
   second`, in the setup or in the Strom app, as it works on the subscription or credit of its account. `strom
   readings` says who read each image, and `strom readings again` makes tasks of the entries only one reader has read.
-- **Many files at once, and files saved by hand:** the proposals of a sort accepted together in the Strom app are
-  saved in one write, in seconds instead of minutes; a file that cannot be saved says why, and the others are saved
-  (`strom input save` in the terminal). `strom task manual` lists the tasks that wait for a file saved from a website:
-  the link, the folder, the numbers of the images and what is saved already; `--all` adds the other waiting tasks
-  (sites with no folder, letters, the family), with what is known and how the answer is written. One reading of a
-  photo can now propose its title, date and links and the frames of the people and houses on it (`strom material sort
-  --what data,regions`); small heads of a large group are looked for once more by parts of the photo. With *Frames of
-  people and houses proposed on photos* on, the agent does both in the task that sorts new files, at most 12 of them,
-  instead of a second task over the same photos, and a photo looked at once is not looked at again unasked. A batch
-  can say for itself what is looked for (`strom input batch done … --what`). Frames stay proposals until the person
-  takes them, and a person is suggested only by what the photo is of, never by a face. Accepted in the app, the title,
-  the houses and the frames are saved in one write; Undo puts the file back as it was, and what was changed by hand
-  since stays. With the setting off everything works as before.
+- **Many files at once, and files saved by hand:** the proposals of a sort accepted together in the Strom app are saved
+  in one write, in seconds instead of minutes; a file that cannot be saved says why, and the others are saved (`strom
+  input save` in the terminal). `strom task manual` lists the tasks that wait for a file saved from a website: the
+  link, the folder, the numbers of the images and what is saved already; `--all` adds the other waiting tasks. One
+  reading of a photo can now propose its title, date and links and the frames of the people and houses on it (`strom
+  material sort --what data,regions`). With *Frames of people and houses proposed on photos* on, the agent does both in
+  the task that sorts new files, at most 12 of them, instead of a second task over the same photos. Frames stay
+  proposals until the person takes them, and a person is suggested only by what the photo is of, never by a face. Undo
+  puts the file back as it was, and what was changed by hand since stays.
 - **Fewer questions: archives, and working alone:** an archive nobody decided for no longer asks first: strom goes
   there by its default way (slowly, through the agent's browser, or by hand) and says so. When the archive's rules or
-  its check for a person stop the slow way, strom goes on through the browser by itself, in the task's next session
-  when this one has none. When only a person can help (connect a browser, log in, answer a check, allow downloads),
-  one question for the archive waits, and its tasks come back afterwards. An archive that can only be done by hand is
-  not asked about, and one that refused strom is left alone. Decisions made earlier hold; `strom config set
-  archive.way ask` asks for each archive as before, `manual` leaves them all to be done by hand. The settings of the
-  Strom app can show the archives: which way strom goes to each one, who decided it, what the archive itself says and
-  how many tasks wait for it. The way is changed there too, for one archive or for all those nobody decided about; a
+  its check for a person stop the slow way, strom goes on through the browser by itself. When only a person can help
+  (connect a browser, log in, answer a check, allow downloads), one question for the archive waits, and its tasks come
+  back afterwards. An archive that can only be done by hand is not asked about, and one that refused strom is left
+  alone. Decisions made earlier hold; `strom config set archive.way ask` asks for each archive as before, `manual`
+  leaves them all to be done by hand. The way to an archive can be set in the Strom app (from 3.42.0) too, for one
+  archive or for all those nobody decided about, beside what the archive itself says and how many tasks wait for it; a
   phone or a tablet can only make it stricter. For an archive that can only be done by hand, `strom allow archive
   <host> --way slow` and `--way browser` are now refused. `strom config set run.gate off` switches the condition of
-  working alone off for good: work started from the Strom app begins at once, with nothing watching what the agent
-  uses up. Only a person sets it, in the terminal; `strom config unset run.gate` takes it back. A gate never set is
-  asked about as before. A link of the Strom app opens the terminal, which says how many runs of a tree go at once now
-  and asks before it allows more. A phone or an agent never raises the number.
-- **Smaller fixes:** `strom doctor` is for the person: an agent at work in a session is told so at once, and what the
-  session wrote is checked when it closes; `strom app --live` says that the Strom app follows the research only once
-  it has connected, else what to check in the browser, and `strom live` says when the app was last heard from; the
-  bridge to the Strom app takes less of the processor in a large research while agents write, and the app hears from
-  it sooner; what a person writes from the app goes before the overview made for it; a bridge that ends right after
-  its start is brought back; Codex as a reader of scans no longer has the writing of its report refused; a second
-  reader whose service refuses its model says so and is not started with that model again for an hour; a command that
-  writes no longer fails now and then while a reader of scans beside it writes its report; a slow archive is waited
-  for while it sends, and an image cut short is asked for once more; a check of `strom doctor` that fails is reported
-  and the others go on; lists keep the order of their numbers past 9999; `strom run` says what goes on after a session
-  ends; `live.log` says where the time of a send went; on macOS strom recognizes a folder with an accent in its name
-  also when the system gives it no language; the bridge tells the app the main person of the tree, also when it
-  changes with no change of the tree; `strom ask` no longer asks whether the folder of strom's own code is trusted:
-  the agent may only read it; crops of scans are tidied away while agents work too: over 2 GB of them, those unused
-  for three hours go, the longest unused first, and one needed again is made again; a chosen terminal that is
-  installed but does not answer is asked once more, and the window opened in the default one says so instead of
-  calling it not installed; the menu says how much disk space can be freed once in seven days, not at each opening
-  (*Settings → Maintenance* shows it always); `strom tidy` leaves the excerpts of scans the file for the Strom app was
-  made with in the last fourteen days, so they are not made again and again; and when they have to be made smaller to
-  fit the limit, one entry more or less no longer changes the quality of them all.
+  working alone off for good: work started from the Strom app begins at once, with nothing watching what the agent uses
+  up. Only a person sets it, in the terminal. More runs of a tree at once can be allowed by a link of the app, which
+  asks in the terminal; a phone or an agent never raises the number.
+- **Smaller fixes:** an agent that reads scans or looks at a result ends with the strom that started it, also when its
+  terminal is closed; `strom doctor` is for the person, and an agent in a session is told so at once; `strom app
+  --live` says that the Strom app follows the research only once it has connected, and `strom live` says when the app
+  was last heard from; the bridge to the Strom app takes less of the processor in a large research, the app hears from
+  it sooner, and one that ends right after its start is brought back; Codex as a reader of scans no longer has the
+  writing of its report refused; a second reader whose service refuses its model says so; a slow archive is waited for
+  while it sends, and an image cut short is asked for once more; a check of `strom doctor` that fails is reported and
+  the others go on; lists keep the order of their numbers past 9999; on macOS strom recognizes a folder with an accent
+  in its name also when the system gives it no language; `strom ask` no longer asks whether the folder of strom's own
+  code is trusted: the agent may only read it; crops of scans over 2 GB are tidied away while agents work too, and one
+  needed again is made again; a chosen terminal that does not answer is asked once more; the menu says how much disk
+  space can be freed once in seven days, not at each opening (*Settings → Maintenance* shows it always).
 
 ## 1.46.0
 

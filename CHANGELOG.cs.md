@@ -9,40 +9,33 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 *Připravuje se: bety do 1.47.0-beta.9. Oddíl bude úplný s vydáním.*
 
-- **Úpravy z aplikace Strom:** úprava provedená v aplikaci platí hned, i když údaj dokládá záznam; původní údaj
-  zůstává odložený s pramenem a jde vrátit. Otázka zůstává tam, kde výzkum údaj mezitím změnil (po `strom config set
-  sync.edits user` platí úprava i tam), u smazaného údaje, který dokládá záznam, a kde nejde poznat, zda byla část
-  údaje odebrána. Údaj, který aplikace jen zapíše v jiném tvaru, se nebere jako úprava. Starší otázky, které by dnes s
-  jistotou nevznikly, se při prvním spuštění po záloze samy uzavřou; vrátí je `strom fixes undo app-edits`. Chybí-li v
-  souboru z aplikace naráz přes deset osob a přes desetinu stromu, položí se jedna otázka na všechny: nechat všechny,
-  nebo projít jednotlivě; do odpovědi se nic neodebere a odpověď jde vrátit (`strom sync missing`). Chybějící osoba už
-  nevyvolá otázky na rodiče svých dětí. Popis pojmenované události a vojenské služby se nově posílá do aplikace v
-  poznámce události; přepsaný nebo smazaný v aplikaci se stejně změní i ve výzkumu. Událost s názvem „Birth record“
-  nebo „Death record“ jde v aplikaci upravit i smazat a událost se stejným dnem a místem jako jiný údaj se po úpravě
-  data už nezdvojí. Hodnota, kterou zvolil člověk, zůstane první i po dalším načtení, i když má jiná lepší doklad.
-  Seznamy domů a souborů z aplikace se uchovají a vrátí beze změny (`strom list` je ukáže, upravují se jen v
-  aplikaci). Obsah automatického seznamu se řídí posledním odesláním z aplikace. Dlouhé čtení pramene se uloží celé.
-  Při spojení osob zůstane u údaje pramen, který mají obě, a Zpět odebere jen to, co přidalo spojení. Odeslání už
-  neskončí chybou, když čeká otázka na smazaný údaj a jeho osoba se mezitím v aplikaci spojila s jinou nebo smazala;
-  údaj smazaný ve chvíli, kdy jeho úprava čeká na odpověď, dá jednu otázku místo dvou. Sourozenci vedení v rodině bez
-  známých rodičů se po doplnění rodičů v aplikaci přesunou všichni, i poslední z nich; co z toho dřívější odeslání
-  vynechalo, zapíše to další.
-- **Předání jednoho úkolu jinému člověku nebo na jiný počítač, a zpět:** `strom task hand T0002 --to "Marie"` zapíše
-  jeden úkol do jednoho souboru i s osobami, prameny a snímky, které potřebuje (`--own "notebook"` pro vlastní počítač).
-  Nejdřív se ukáže náhled: co odejde, co zůstane a kde může být ještě jmenovaný někdo žijící. Na druhé straně se nejdřív
-  aktualizuje strom (`strom update`), pak `strom unpack` otevře soubor jako malý samostatný výzkum a `strom task return`
-  zapíše výsledek do jednoho souboru k odeslání zpět. `strom task accept` před zápisem ukáže, co výsledek přináší; co se
-  liší od zdejšího, čeká na rozhodnutí člověka, jen změny z vlastního počítače přijdou rovnou, a nic se nemaže. `strom
-  task undo` vrátí celé přijetí; výzkum je pak potřeba v aplikaci Strom znovu načíst, než se v ní něco upraví. Do
-  jednoho souboru jde předat i víc úkolů nebo celou linii (`strom task hand T0002 T0005`, nebo `strom task hand G0003`):
-  co mají společné, je v něm jednou, a u úkolu, který předat nejde, je řečeno proč a ostatní odejdou. Na druhé straně
-  tvoří frontu jednoho výzkumu; hotové jde vrátit kdykoli a ostatní zůstanou předané, výsledek je jeden přehled po
-  úkolech a další přinese jen to, co přibylo. Dokud výsledek nepřijde, nikdo tu na úkolu nepracuje (`strom task list
-  --handed` takové úkoly vypíše, `strom task hand T0002 --back` vezme úkol zpět). V aplikaci Strom (od 3.42.0) na tomto
-  počítači jde s jedním úkolem totéž bez terminálu: předat úkol se stejným náhledem, otevřít došlý soubor, poslat
-  výsledek zpět, přijmout ho celý nebo jen vybrané, se snímkem pramene vedle, a přijetí vrátit. Co zůstalo nerozhodnuté,
-  čeká v aplikaci; zda jsou dvě osoby jedna, rozhoduje jen člověk. Údaj, pramen a hledání říkají, od koho přišly, jen v
-  aplikaci: žádný soubor určený k předání dál pomocníka nejmenuje.
+- **Úpravy z aplikace Strom:** úprava provedená v aplikaci platí hned, i když údaj dokládá záznam; původní údaj zůstává
+  odložený s pramenem a jde vrátit. Otázka zůstává tam, kde výzkum údaj mezitím změnil (po `strom config set sync.edits
+  user` platí úprava i tam), u smazaného údaje, který dokládá záznam, a kde nejde poznat, zda byla část údaje odebrána.
+  Starší otázky, které by dnes s jistotou nevznikly, se při prvním spuštění po záloze samy uzavřou; vrátí je `strom
+  fixes undo app-edits`. Chybí-li v souboru z aplikace naráz přes deset osob a přes desetinu stromu, položí se jedna
+  otázka na všechny a do odpovědi se nic neodebere (`strom sync missing`). Název, který rodu dal člověk v aplikaci (od
+  3.42.0), zůstává ve výzkumu a aplikace ho dostane i na jiném zařízení; v předaném úkolu není nikdy. Popis pojmenované
+  události a vojenské služby se nově posílá do aplikace v poznámce události. Hodnota, kterou zvolil člověk, zůstane
+  první i po dalším načtení. Seznamy domů a souborů z aplikace se uchovají a vrátí beze změny (`strom list` je ukáže).
+  Při spojení osob zůstane u údaje pramen, který mají obě. Odeslání už neskončí chybou, když čeká otázka na smazaný
+  údaj a jeho osoba se mezitím v aplikaci spojila s jinou nebo smazala, a sourozenci vedení v rodině bez známých rodičů
+  se po doplnění rodičů přesunou všichni.
+- **Předání úkolů jinému člověku nebo na jiný počítač, a zpět:** `strom task hand T0002 --to "Marie"` zapíše úkol do
+  jednoho souboru i s osobami, prameny a snímky, které potřebuje (`--own "notebook"` pro vlastní počítač); do jednoho
+  souboru jde předat i víc úkolů nebo celou linii (`strom task hand T0002 T0005`, nebo `strom task hand G0003`).
+  Nejdřív se ukáže náhled: co odejde, co zůstane a kde může být ještě jmenovaný někdo žijící. Na druhé straně se
+  nejdřív aktualizuje strom (`strom update`), pak `strom unpack` otevře soubor jako malý samostatný výzkum a `strom
+  task return` zapíše výsledek do jednoho souboru k odeslání zpět; z více úkolů jde hotové vrátit kdykoli. `strom task
+  accept` před zápisem ukáže, co výsledek přináší: co se liší od zdejšího, čeká na rozhodnutí, jen změny z vlastního
+  počítače přijdou rovnou, a nic se nemaže. `strom task undo` vrátí celé přijetí; výzkum je pak potřeba v aplikaci
+  Strom znovu načíst, než se v ní něco upraví. Dokud výsledek nepřijde, nikdo tu na úkolu nepracuje (`strom task hand
+  T0002 --back` vezme úkol zpět). Výsledek může nejdřív posoudit agent (`--review`): porovná ho s výzkumem a se snímky
+  a ke každé položce navrhne odpověď s důvodem. *Kdo rozhoduje výsledky předaných úkolů* se nastavuje zvlášť pro
+  vlastní počítač a pro jiného člověka: rozhoduje člověk, dokud se v terminálu nezvolí AI. strom pak zapíše jen to, čím
+  si je agent jistý, a zbytek čeká; zda je osoba od jiného člověka tatáž jako některá ve stromu, rozhoduje vždy člověk.
+  Aplikace Strom (od 3.42.0) na tomto počítači umí totéž bez terminálu, s jedním úkolem i s více, a výsledek jde
+  přijmout i na spárovaném telefonu nebo tabletu. Údaj, pramen a hledání říkají, od koho přišly, jen v aplikaci.
 - **Ochrana žijících platí i v textech zemřelých:** poznámky, příběhy, svědci a prameny je v souboru GEDCOM ven
   (`strom export gedcom --living`) i v úkolu předaném jinému člověku píší stejně jako jejich záznam; dosud v nich
   zůstávala celá jména. Poznají se i ve výčtu („Jiří a Kateřina Lhotákovi“), pod příjmením partnera a podle křestního
@@ -66,47 +59,35 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 - **Víc souborů naráz a soubory ukládané ručně:** návrhy třídění přijaté v aplikaci Strom najednou se uloží jedním
   zápisem, za sekundy místo minut; soubor, který uložit nejde, řekne proč a ostatní se uloží (v terminálu `strom input
   save`). `strom task manual` vypíše úkoly, které čekají na soubor uložený z webu: odkaz, složku, čísla snímků a co už
-  je uložené; `--all` přidá i ostatní čekající úkoly (weby bez složky, dopisy, rodinu) s tím, co je známo a jak se
-  zapíše odpověď. Jedno čtení fotky teď může navrhnout název, datum a vazby i rámečky osob a domů na ní (`strom
-  material sort --what data,regions`); malé hlavy na velké skupinové fotce se hledají ještě jednou po částech. Se
-  zapnutým nastavením *Rámečky osob a domů navržené na fotkách* udělá agent obojí v úkolu, který nové soubory třídí,
-  nejvýš po 12 souborech, místo druhého úkolu nad stejnými fotkami, a jednou prohlédnutá fotka se bez vyžádání
-  neprohlíží znovu. Co se má hledat, jde určit i pro jednu dávku (`strom input batch done … --what`). Rámečky
-  zůstávají návrhem, dokud je člověk nepřijme, a osoba se navrhuje jen podle toho, koho se fotka týká, nikdy podle
-  tváře. Titulek, domy a rámečky přijaté v aplikaci se uloží jedním zápisem; Zpět vrátí soubor přesně do původního
-  stavu a co mezitím někdo změnil ručně, zůstane. S vypnutým nastavením funguje vše jako dosud.
+  je uložené; `--all` přidá i ostatní čekající úkoly. Jedno čtení fotky teď může navrhnout název, datum a vazby i
+  rámečky osob a domů na ní (`strom material sort --what data,regions`). Se zapnutým nastavením *Rámečky osob a domů
+  navržené na fotkách* udělá agent obojí v úkolu, který nové soubory třídí, nejvýš po 12 souborech, místo druhého úkolu
+  nad stejnými fotkami. Rámečky zůstávají návrhem, dokud je člověk nepřijme, a osoba se navrhuje jen podle toho, koho
+  se fotka týká, nikdy podle tváře. Zpět vrátí soubor do původního stavu a co mezitím někdo změnil ručně, zůstane.
 - **Méně otázek: archivy a samostatná práce:** na archiv, o kterém nikdo nerozhodl, se strom už předem neptá: jde tam
   výchozí cestou (pomalu, přes prohlížeč agenta, nebo ručně) a řekne to. Když pomalou cestu zastaví pravidla archivu
-  nebo jeho kontrola, zda je u počítače člověk, pokračuje strom sám přes prohlížeč, a když ho toto sezení nemá, v
-  dalším sezení úkolu. Když může pomoct jen člověk (připojit prohlížeč, přihlásit se, projít kontrolou, povolit
-  stahování), čeká jedna otázka za celý archiv a jeho úkoly se potom samy vrátí. Na archiv, kde to jde jen ručně, se
-  strom neptá, a archiv, který stromu odepřel přístup, nechá být. Dřívější rozhodnutí platí dál; po `strom config set
-  archive.way ask` se strom ptá na každý archiv jako dosud, s `manual` zůstanou všechny na ruční uložení. Nastavení
-  aplikace Strom umí archivy ukázat: kterou cestou na který strom chodí, kdo o ní rozhodl, co říká sám archiv a kolik
-  úkolů na něj čeká. Cesta se tam dá i změnit, u jednoho archivu nebo u všech, o kterých nikdo nerozhodl; telefon a
-  tablet ji mohou jen zpřísnit. U archivu, kde to jde jen ručně, teď strom odmítne `strom allow archive <host> --way
-  slow` i `--way browser`. `strom config set run.gate off` vypne podmínku samostatné práce natrvalo: práce spuštěná z
-  aplikace Strom začne hned a spotřebu agenta nic nehlídá. Nastavit to může jen člověk v terminálu, zpět vede `strom
-  config unset run.gate`. Na nenastavenou podmínku se strom ptá jako dosud. Odkaz z aplikace otevře terminál, který
-  řekne, kolik běhů v jednom rodokmenu smí běžet teď, a před zvýšením se zeptá. Telefon ani agent počet nikdy nezvýší.
-- **Drobné opravy:** `strom doctor` je pro člověka: agent při práci v sezení se to hned dozví a co sezení zapsalo, se
-  zkontroluje při jeho uzavření; `strom app --live` řekne, že aplikace Strom výzkum sleduje, až když se opravdu spojí,
-  jinak co zkontrolovat v prohlížeči, a `strom live` ukáže, kdy se aplikace naposledy ozvala; most k aplikaci Strom u
-  velkého výzkumu méně zatěžuje procesor, když agenti zapisují, a aplikaci odpovídá dřív; zápis člověka z aplikace má
-  přednost před výpočtem přehledu pro ni; most, který skončí hned po startu, se zase spustí; Codexu jako čtenáři
-  snímků se už neodmítá zápis zprávy; když služba druhému čtenáři odmítne model, strom to řekne a hodinu ho s tímto
-  modelem znovu nespustí; zapisující příkaz už občas neselže, když vedle něj čtenář snímků zapisuje svou zprávu; na
-  pomalý archiv se čeká, dokud posílá, a o useknutý snímek se požádá ještě jednou; kontrola, která ve `strom doctor`
-  selže, se ohlásí a ostatní doběhnou; seznamy drží pořadí podle čísel i nad 9999; `strom run` po konci sezení říká,
-  co se ještě děje; `live.log` říká, kam šel čas odeslání; na macOS strom pozná složku s diakritikou v názvu, i když
-  od systému nedostane jazyk; most říká aplikaci hlavní osobu stromu, i když se změní bez změny stromu; `strom ask` se
-  už neptá na důvěru ke složce s kódem stromu: agent ji smí jen číst; výřezy snímků se uklízejí i za běhu agentů: přes
-  2 GB se mažou ty, které se tři hodiny nepoužily, od nejstarších, a potřebný výřez se udělá znovu; když zvolený
-  terminál je nainstalovaný, ale neodpovídá, strom to zkusí ještě jednou a okno ve výchozím terminálu to řekne, místo
-  aby ho hlásilo jako nenainstalovaný; menu říká, kolik místa na disku jde uvolnit, jednou za sedm dní, ne při každém
-  otevření (v *Nastavení → Údržba* je to vidět vždy); `strom tidy` nechává výřezy snímků, se kterými se v posledních
-  čtrnácti dnech dělal soubor pro aplikaci Strom, takže se nevyrábějí pořád dokola; a když se výřezy musí zmenšit, aby
-  se vešly do limitu, jeden zápis navíc nebo méně už nezmění kvalitu všech.
+  nebo jeho kontrola, zda je u počítače člověk, pokračuje strom sám přes prohlížeč. Když může pomoct jen člověk
+  (připojit prohlížeč, přihlásit se, projít kontrolou, povolit stahování), čeká jedna otázka za celý archiv a jeho
+  úkoly se potom samy vrátí. Na archiv, kde to jde jen ručně, se strom neptá, a archiv, který stromu odepřel přístup,
+  nechá být. Dřívější rozhodnutí platí dál; po `strom config set archive.way ask` se strom ptá na každý archiv jako
+  dosud, s `manual` zůstanou všechny na ruční uložení. Cesta k archivu jde nastavit i v aplikaci Strom (od 3.42.0), u
+  jednoho archivu nebo u všech, o kterých nikdo nerozhodl; je u ní vidět, co říká sám archiv a kolik úkolů na něj čeká.
+  Telefon a tablet ji mohou jen zpřísnit. U archivu, kde to jde jen ručně, teď strom odmítne `strom allow archive
+  <host> --way slow` i `--way browser`. `strom config set run.gate off` vypne podmínku samostatné práce natrvalo: práce
+  spuštěná z aplikace Strom začne hned a spotřebu agenta nic nehlídá. Nastavit to může jen člověk v terminálu. Víc běhů
+  v jednom rodokmenu naráz jde povolit odkazem z aplikace, který se zeptá v terminálu; telefon ani agent počet nikdy
+  nezvýší.
+- **Drobné opravy:** agent, který čte snímky nebo posuzuje výsledek, skončí spolu se stromem, který ho spustil, i když
+  se jeho terminál zavře; `strom doctor` je pro člověka a agent v sezení se to hned dozví; `strom app --live` řekne, že
+  aplikace Strom výzkum sleduje, až když se opravdu spojí, a `strom live` ukáže, kdy se aplikace naposledy ozvala; most
+  k aplikaci Strom u velkého výzkumu méně zatěžuje procesor, aplikaci odpovídá dřív, a když skončí hned po startu, zase
+  se spustí; Codexu jako čtenáři snímků se už neodmítá zápis zprávy; když služba druhému čtenáři odmítne model, strom
+  to řekne; na pomalý archiv se čeká, dokud posílá, a o useknutý snímek se požádá ještě jednou; kontrola, která ve
+  `strom doctor` selže, se ohlásí a ostatní doběhnou; seznamy drží pořadí podle čísel i nad 9999; na macOS strom pozná
+  složku s diakritikou v názvu, i když od systému nedostane jazyk; `strom ask` se už neptá na důvěru ke složce s kódem
+  stromu: agent ji smí jen číst; výřezy snímků nad 2 GB se uklízejí i za běhu agentů a potřebný výřez se udělá znovu;
+  zvolený terminál, který neodpovídá, se zkusí ještě jednou; menu říká, kolik místa na disku jde uvolnit, jednou za
+  sedm dní, ne při každém otevření (v *Nastavení → Údržba* je to vidět vždy).
 
 ## 1.46.0
 
