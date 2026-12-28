@@ -20,7 +20,7 @@ import type {
 import { typeOfId, type Tree } from "./tree.ts";
 import { UsageError } from "./errors.ts";
 import { idOrder } from "./idorder.ts";
-import { FIELDS, OFF, citedBy, ending, livingIn, outgoing, type Audience, type Living, type Rule, type Table } from "./handfields.ts";
+import { FIELDS, OFF, citedBy, ending, livingIn, outgoing, ruleIn, type Audience, type Living, type Rule, type Table } from "./handfields.ts";
 import { hypothesisPeople } from "./directions.ts";
 import { beforeHanded } from "./handover.ts";
 import { dropTexts } from "./tasktexts.ts";
@@ -698,35 +698,40 @@ const GONE = Symbol("gone");
 const FOREIGN = new Set(["id", "refs", "fetched", "sha", "callNumber", "retractedNotes"]);
 /** An item is nothing without these. */
 const NEEDED = new Set(["media", "input"]);
+/** What is nothing without a link of its own, by the field it is in: the check of a hypothesis of a house, whom it is about. */
+const NOTHING_WITHOUT: Readonly<Record<string, readonly string[]>> = { check: ["task"], aside: ["person"], task: ["id"], house: ["house", "to"] };
+/** Lists that are never empty: without them what they are in goes. */
+const NEVER_EMPTY = new Set(["of", "families"]);
 
 /**
  * A record without its links to records that do not go; an item that is nothing without one goes with it. `part`: it
- * holds only a part of a fact (core/tasknumbers.ts valueHere) — that no source is in it says nothing of the fact.
+ * holds only a part of a fact (core/tasknumbers.ts valueHere) — that no source is in it says nothing of the fact. Who
+ * wrote a thing is always said, by a word where the session does not go (it never does): a mark of nobody is none.
  */
 export function within(r: AnyRecord, out: ReadonlyMap<string, AnyRecord>, nameOf: (id: string) => string | undefined, part = false): AnyRecord {
   const outside = (v: unknown): v is string => typeof v === "string" && ID.test(v) && typeOfId(v) !== undefined && !out.has(v);
   const walk = (v: unknown, rule: Rule | Table | undefined, key: string): unknown => {
     const text = typeof rule === "string" && "TWNU".includes(rule);
-    if (typeof v === "string") return outside(v) && (!text || key === "place") ? GONE : v;
+    if (typeof v === "string") return !outside(v) || (text && key !== "place") ? v : key === "by" ? "research" : GONE;
     if (key === "where") return v; // words: a number among them is one of them
     if (Array.isArray(v)) return v.map((x) => walk(x, text ? "+" : rule, key)).filter((x) => x !== GONE);
     if (!v || typeof v !== "object") return v;
     const o: Obj = {};
     for (const [k, x] of Object.entries(v)) {
       if (outside(k)) continue; // a map by people
-      if (FOREIGN.has(k)) {
+      if (FOREIGN.has(k) && !(k === "id" && key === "task" && outside(x))) {
         o[k] = x;
         continue;
       }
-      const sub: Rule | Table | undefined = typeof rule === "object" ? rule[k] : rule;
+      const sub = ruleIn(rule, k, x);
       const y = walk(x, sub, k);
       if (y !== GONE) {
         // what a list was made for, empty now
-        if (k === "of" && Array.isArray(y) && !y.length) return GONE;
+        if (NEVER_EMPTY.has(k) && key !== "" && Array.isArray(y) && !y.length) return GONE;
         o[k] = y;
         continue;
       }
-      if (sub === "D!" || (NEEDED.has(k) && key !== "") || (rule === "V" && k === "source")) return GONE;
+      if (sub === "D!" || (NEEDED.has(k) && key !== "") || (rule === "V" && (k === "source" || NOTHING_WITHOUT[key]?.includes(k)))) return GONE;
       if (k === "person" && !o.name && !(v as Obj).name) {
         const name = nameOf(x as string);
         if (!name) return GONE;

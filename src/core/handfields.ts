@@ -218,6 +218,15 @@ export const FIELDS = {
   } satisfies Fields<House>,
 } as const satisfies Record<RecordType, Table>;
 
+/** The words in what goes whole (`V`): never a link, whatever they look like. */
+const WORDS: ReadonlySet<string> = new Set(["text", "title", "reason", "why", "verifiedWhy", "checkWhy", "decision", "name", "given", "surname", "note", "value", "xref", "shows", "license", "credit"]);
+
+/** The rule of a field inside what `rule` is of. */
+export function ruleIn(rule: Rule | Table | undefined, field: string, value: unknown): Rule | Table | undefined {
+  const of = typeof rule === "object" ? (Object.hasOwn(rule, field) ? rule[field] : undefined) : rule;
+  return of === "V" && WORDS.has(field) && [value].flat().every((x) => typeof x === "string") ? "T" : of;
+}
+
 /** The settings of a research: its language; the rest is set there anew or is the other's own. The caller writes them. */
 export const TREE_FIELDS = {
   lang: "+",
@@ -510,6 +519,8 @@ export function outgoing<T extends AnyRecord>(record: T, audience: Audience, liv
     if (record.sensitive?.length || record.hideLocation) delete out.location;
     out.timeline = (out.timeline as { id: string }[]).filter((e) => !record.sensitive?.includes(e.id));
   }
+  // a date with a year of somebody living left out of it is none
+  if ((record.type === "source" || record.type === "input") && out.date !== record.date) delete out.date;
   // where the images of a book are, all of it or none
   const pages = out.imagePages as RecordSet["imagePages"];
   if (pages && (!pages.page || pages.runs.some((r) => !r.at))) delete out.imagePages;

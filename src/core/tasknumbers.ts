@@ -5,7 +5,7 @@
 // that took the result in, and of another person's computer nothing is "the user". No number of there is left: `theirsIn`
 // says so before anything is written. Pure: the numbers and the records are the caller's (core/taskaccept.ts).
 
-import { FIELDS, type Audience, type Rule, type Table } from "./handfields.ts";
+import { FIELDS, ruleIn, type Audience, type Rule, type Table } from "./handfields.ts";
 import type { AnyRecord, Event, RecordType } from "./model.ts";
 import { within } from "./taskcut.ts";
 import type { Path, PlanWork } from "./taskplan.ts";
@@ -25,7 +25,6 @@ const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.i
 const ours = (id: string): boolean => id.startsWith("E") || typeOfId(id) !== undefined;
 const isId = (v: unknown): v is string => typeof v === "string" && ID.test(v) && ours(v);
 const text = (rule: Rules): boolean => typeof rule === "string" && "TWNU".includes(rule);
-const under = (rule: Rules, key: string): Rules => (typeof rule === "object" ? (Object.hasOwn(rule, key) ? rule[key] : undefined) : rule);
 
 /** What the numbers are given by. */
 export interface Numbers {
@@ -72,6 +71,8 @@ function told(v: unknown, rule: Rules, key: string, t: Taking): unknown {
   if (typeof v === "string") {
     if (rule === "R:by") return v === "user" && t.audience === "own" ? v : t.by;
     if (rule === "R:searcher" && t.audience === "other") return v === "user" ? "main" : v;
+    // a session of there comes nowhere: here it is the one that takes its work in
+    if (key === "by" && isId(v) && isTheirs(v) && typeOfId(v) === "session") return t.by;
     const is = t.ids.get(v);
     if (is !== undefined) return is;
     if (!text(rule)) return isId(v) && !isTheirs(v) ? t.now(v) : v;
@@ -85,7 +86,7 @@ function told(v: unknown, rule: Rules, key: string, t: Taking): unknown {
     if (t.audience === "other" && ((k === "main" && isObj(x)) || ((k === "sexOrigin" || k === "origin") && isObj(x) && x.by === "user"))) continue;
     if (t.audience === "other" && k === "origin" && x === "user") out[k] = "research";
     else if (FOREIGN.has(k)) out[k] = x;
-    else out[isId(k) ? (t.ids.get(k) ?? (isTheirs(k) ? k : t.now(k))) : k] = told(x, under(rule, k), k, t);
+    else out[isId(k) ? (t.ids.get(k) ?? (isTheirs(k) ? k : t.now(k))) : k] = told(x, ruleIn(rule, k, x), k, t);
   }
   return out;
 }
@@ -95,7 +96,7 @@ function noLostFacts(v: unknown, rule: Rules): unknown {
   const lost = (x: unknown): boolean => typeof x === "string" && !text(rule) && x.startsWith("E") && isId(x) && isTheirs(x);
   if (Array.isArray(v)) return v.filter((x) => !lost(x)).map((x) => noLostFacts(x, rule));
   if (!isObj(v)) return v;
-  return Object.fromEntries(Object.entries(v).flatMap(([k, x]) => (typeof x === "string" && !text(under(rule, k)) && x.startsWith("E") && isId(x) && isTheirs(x) ? [] : [[k, noLostFacts(x, under(rule, k))]])));
+  return Object.fromEntries(Object.entries(v).flatMap(([k, x]) => (typeof x === "string" && !text(ruleIn(rule, k, x)) && x.startsWith("E") && isId(x) && isTheirs(x) ? [] : [[k, noLostFacts(x, ruleIn(rule, k, x))]])));
 }
 
 /** A record as it is written here; undefined: nothing of it is left without what does not come. */
@@ -132,7 +133,7 @@ export function theirsIn(r: AnyRecord): string[] {
     else if (isObj(v))
       for (const [k, x] of Object.entries(v)) {
         if (isId(k) && isTheirs(k)) out.add(k);
-        if (!FOREIGN.has(k)) walk(x, under(rule, k));
+        if (!FOREIGN.has(k)) walk(x, ruleIn(rule, k, x));
       }
   };
   walk(r, FIELDS[r.type]);
