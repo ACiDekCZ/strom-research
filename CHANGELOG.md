@@ -7,6 +7,8 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.48.0
 
+*In preparation: the betas up to 1.48.0-beta.1. The section is complete with the release.*
+
 - **Houses: the sources by the land, and how much was read:** the old topographies the agent goes through for a Czech
   municipality now follow its land: Schaller and Sommer in Bohemia, Wolný and Vlastivěda moravská in Moravia, Kneifl and
   Ens in Silesia. Of each source gone through, `strom house show` says how much was read: the whole, only some years or

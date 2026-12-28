@@ -7,6 +7,8 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 ## 1.48.0
 
+*In Vorbereitung: die Betas bis 1.48.0-beta.1. Der Abschnitt ist mit dem Release vollständig.*
+
 - **Häuser: Quellen nach dem Land, und wie viel davon gelesen wurde:** Die alten Topografien, die der Agent für eine
   tschechische Gemeinde durchgeht, richten sich jetzt nach dem Land: in Böhmen Schaller und Sommer, in Mähren Wolný und
   Vlastivěda moravská, in Schlesien Kneifl und Ens. Zu jeder durchgegangenen Quelle sagt `strom house show`, wie viel

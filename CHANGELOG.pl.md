@@ -7,6 +7,8 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.48.0
 
+*W przygotowaniu: bety do 1.48.0-beta.1. Sekcja będzie kompletna z wydaniem.*
+
 - **Domy: źródła według kraju i ile z nich przeczytano:** dawne topografie, które agent przegląda dla czeskiej gminy,
   zależą teraz od kraju historycznego: w Czechach Schaller i Sommer, na Morawach Wolný i Vlastivěda moravská, na Śląsku
   Kneifl i Ens. Przy każdym przejrzanym źródle `strom house show` podaje, ile przeczytano: całość, tylko niektóre lata

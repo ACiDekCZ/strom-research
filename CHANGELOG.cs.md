@@ -7,6 +7,8 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.48.0
 
+*Připravuje se: bety do 1.48.0-beta.1. Oddíl bude úplný s vydáním.*
+
 - **Domy: prameny podle země a kolik se z nich přečetlo:** staré topografie, které agent u české obce prochází, se nově
   řídí zemí: v Čechách Schaller a Sommer, na Moravě Wolný a Vlastivěda moravská, ve Slezsku Kneifl a Ens. U každého
   prošlého pramene `strom house show` řekne, kolik se přečetlo: celý, jen některé roky nebo strany, nebo část. „Nenašlo
