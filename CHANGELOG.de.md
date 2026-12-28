@@ -9,6 +9,8 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 *In Vorbereitung: die Betas bis 1.47.0-beta.11. Der Abschnitt ist mit dem Release vollständig.*
 
+*28.12.2026 · gehört zur Strom-App 3.42.0.*
+
 - **Änderungen aus der Strom-App:** Eine in der App vorgenommene Änderung gilt sofort, auch wenn ein Eintrag die Angabe
   belegt; die frühere Angabe bleibt mit ihrer Quelle aufbewahrt und lässt sich zurückholen. Eine Frage bleibt dort, wo
   die Forschung die Angabe inzwischen geändert hat (nach `strom config set sync.edits user` gilt die Änderung auch

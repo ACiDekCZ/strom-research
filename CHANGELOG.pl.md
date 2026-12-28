@@ -9,6 +9,8 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 *W przygotowaniu: bety do 1.47.0-beta.11. Sekcja będzie kompletna z wydaniem.*
 
+*28.12.2026 · współpracuje z aplikacją Strom 3.42.0.*
+
 - **Zmiany z aplikacji Strom:** zmiana wprowadzona w aplikacji obowiązuje od razu, nawet gdy fakt potwierdza zapis;
   poprzednia wartość zostaje odłożona razem ze źródłem i można ją przywrócić. Pytanie zostaje tam, gdzie badanie w
   międzyczasie zmieniło fakt (po `strom config set sync.edits user` zmiana obowiązuje także tam), przy usuniętym fakcie,

@@ -9,6 +9,8 @@ The changes of each version in short. The full notes and the install lines are o
 
 *In preparation: the betas up to 1.47.0-beta.11. The section is complete with the release.*
 
+*2026-12-28 · goes with the Strom app 3.42.0.*
+
 - **Edits from the Strom app:** an edit made in the app holds at once, even where a record gives the fact; the value
   before is kept aside with its source and can be put back. A question stays where the research has changed the fact
   since (`strom config set sync.edits user`: the edit holds there too), for a deleted fact a record gives, and where
