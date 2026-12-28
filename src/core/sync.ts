@@ -1559,9 +1559,9 @@ export function readGedcom(text: string, lang = "en", opts: ReadOptions = {}): S
     ...(imports?.size ? { imports } : {}),
     ...(appTree && SEND_MARK.test(appTree) ? { appTree } : {}),
     ...(client ? { client } : {}),
-    ...(since && /^R\d{17}-[0-9a-f]{4}$/.test(since) ? { since } : {}),
-    ...(standsOn && (standsOn === "unsure" || /^R\d{17}-[0-9a-f]{4}$/.test(standsOn)) ? { standsOn } : {}),
-    ...(again && /^R\d{17}-[0-9a-f]{4}$/.test(again) ? { again } : {}),
+    ...(since && INTAKE.test(since) ? { since } : {}),
+    ...(standsOn && (standsOn === "unsure" || INTAKE.test(standsOn)) ? { standsOn } : {}),
+    ...(again && INTAKE.test(again) ? { again } : {}),
     ...(sourcesDeleted.length ? { sourcesDeleted } : {}),
     ...(fields ? { fields } : {}),
     ...(merged?.size ? { merged } : {}),
@@ -2351,6 +2351,8 @@ export interface Received {
   sent?: string;
   /** The device of the app that sent it (`_STROM_CLIENT`, spec 094). */
   client?: AppClient;
+  /** The copy it stands on as it says it (`_STROM_SINCE`, `_STROM_BASE`): never written itself, the next one stands there too (`writtenBefore`). None in a send an older strom took: read from its file. */
+  stands?: { since?: string; base?: string };
   /** How the user's transcripts count (`_STROM_TRANSCRIPTS`): lead unless the app says evidence. */
   transcripts: "lead" | "evidence";
   /** Changes it brings against the research at `counted` (its head then); once decided the ones written (writtenCount). */
@@ -2656,8 +2658,11 @@ export function clientLabel(c: AppClient): string {
   return c.name ?? c.id.slice(0, 8);
 }
 
+/** The mark of a send the inbox took. */
+const INTAKE = /^R\d{17}-[0-9a-f]{4}$/;
+
 /** The app's words on a send (HEAD of its GEDCOM): its tree, its mark of the state, how its transcripts count. */
-export function sendMarks(text: string): { tree?: string; sent?: string; client?: AppClient; transcripts: "lead" | "evidence" } {
+export function sendMarks(text: string): { tree?: string; sent?: string; client?: AppClient; stands: { since?: string; base?: string }; transcripts: "lead" | "evidence" } {
   const head = /^﻿?\s*0\s+HEAD[^\n]*\n((?:[1-9][^\n]*\n)*)/.exec(text.replace(/\r\n?/g, "\n"))?.[1] ?? "";
   const tag = (t: string) => new RegExp(`^1 ${t} +(.+?) *$`, "m").exec(head)?.[1];
   const tree = tag("_STROM_APP_TREE");
@@ -2665,8 +2670,10 @@ export function sendMarks(text: string): { tree?: string; sent?: string; client?
   // the device that sent it (spec 094): `1 _STROM_CLIENT <id>`, its name on the line under it (`2 NAME …`)
   const device = /^1 _STROM_CLIENT +(.+?) *\n(?:2 NAME +(.*?) *(?:\n|$))?/m.exec(head);
   const client = device ? appClient(device[1], device[2]) : undefined;
+  const [since, base] = [tag("_STROM_SINCE"), tag("_STROM_BASE")];
   return {
     ...(client ? { client } : {}),
+    stands: { ...(since && INTAKE.test(since) ? { since } : {}), ...(base && (base === "unsure" || INTAKE.test(base)) ? { base } : {}) },
     ...(tree && SEND_MARK.test(tree) ? { tree } : {}),
     ...(sent && SEND_MARK.test(sent) ? { sent } : {}),
     transcripts: tag("_STROM_TRANSCRIPTS")?.toLowerCase() === "evidence" ? "evidence" : "lead",
@@ -2708,7 +2715,6 @@ export function receivedOf(root: string, file: string): Received | undefined {
   return receivedAll(root).find((r) => r.file === path.basename(file));
 }
 
-/** A send decided: its file goes (the research keeps what it wrote as the sync's input). */
 /** How many sends of the app are kept once decided or refused (`.strom/sync/kept/`). */
 const KEPT_SENDS = 30;
 
@@ -2719,7 +2725,17 @@ export function keptSend(root: string, name: string | undefined): string | undef
   return fs.existsSync(file) ? file : undefined;
 }
 
-/** A send's file moved aside (`kept/`, the newest KEPT_SENDS), its name there; none: gone. */
+/** What became of a send the research took: written, taken back since, nothing new in it. */
+const TAKEN: ReadonlySet<Received["state"]> = new Set(["written", "undone", "nothing"]);
+
+/** The kept file of the last send of each tree of the app the research took. */
+function lastTaken(root: string): Set<string> {
+  const last = new Map<string, string>();
+  for (const r of receivedAll(root)) if (r.keptAs && TAKEN.has(r.state) && !last.has(r.tree ?? "")) last.set(r.tree ?? "", r.keptAs);
+  return new Set(last.values());
+}
+
+/** A send's file moved aside (`kept/`, the newest KEPT_SENDS and the last taken), its name there; none: gone. */
 function keepSent(root: string, from: string, prefix = ""): string | undefined {
   try {
     if (!fs.existsSync(from)) return undefined;
@@ -2728,7 +2744,10 @@ function keepSent(root: string, from: string, prefix = ""): string | undefined {
     const name = `${prefix}${path.basename(from)}`;
     fs.renameSync(from, path.join(dir, name));
     const all = fs.readdirSync(dir).map((f) => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs })).sort((a, b) => b.t - a.t);
-    for (const old of all.slice(KEPT_SENDS)) fs.rmSync(path.join(dir, old.f), { force: true });
+    // (however many came after it and were never written: the last one of each tree of the app the research took stays,
+    // the next send is counted against it — `writtenBefore`)
+    const stays = all.length > KEPT_SENDS ? lastTaken(root) : new Set<string>();
+    for (const old of all.slice(KEPT_SENDS)) if (!stays.has(`kept/${old.f}`)) fs.rmSync(path.join(dir, old.f), { force: true });
     return `kept/${name}`;
   } catch {
     fs.rmSync(from, { force: true });
@@ -2736,6 +2755,7 @@ function keepSent(root: string, from: string, prefix = ""): string | undefined {
   }
 }
 
+/** A send decided: its file goes aside (the research keeps what it wrote as the sync's input). */
 function decide(root: string, r: Received, to: Partial<Received> & { state: Received["state"] }): Received {
   // what the app sent is kept aside, the last ones (found on Windows: what a send carried could not be found out once it
   // was written): a failed one to be written by hand (strom sync <file> --apply), any one to be looked at
@@ -4852,6 +4872,7 @@ export function planSync(
   if (!texts) {
     texts = { trees: new WeakMap(), sends: new Map(), places: new WeakMap() };
     try {
+      standsOnWritten(tree, incoming);
       return planSync(tree, incoming, edits, opts);
     } finally {
       texts = undefined;
@@ -7547,6 +7568,77 @@ function surnameMarksOf(head: GedNode): SurnameMarks | undefined {
   return marks && day ? { ...marks, day } : marks;
 }
 
+/** The input of a send the research has: written, taken back since, or one that brought nothing new (none then); undefined: it never took it. */
+function takenIn(tree: Tree, r: Received): { input?: SyncInput } | undefined {
+  // a send written, taken back — or one that brought nothing new (its copy is what the app had then all the same)
+  if (!TAKEN.has(r.state)) {
+    // written, and its writer ended before it said so (the computer went off, 28 Dec 2026): its input tells
+    const input = tree.list<SyncInput>("input").find((i) => i.sync && i.name === r.file);
+    return input ? { input } : undefined;
+  }
+  if (r.state !== "nothing" && !r.input) return undefined;
+  const input = r.input ? tree.get<SyncInput>(r.input) : undefined;
+  return r.input && !input?.sync ? undefined : input ? { input } : {};
+}
+
+/** The copy a send stands on, as it says it; of one an older strom took, from its file (waiting, or kept). */
+function standsOf(root: string, r: Received): { since?: string; base?: string } | undefined {
+  if (r.stands) return r.stands;
+  for (const f of [r.file, r.keptAs])
+    try {
+      if (f) return sendMarks(fs.readFileSync(path.join(root, SYNC_INBOX, f), "utf8")).stands;
+    } catch {
+      // the other place
+    }
+  return undefined;
+}
+
+/**
+ * The send the research took last of those a send of the app stands on — itself where it was written. The app names the
+ * one before (_STROM_SINCE) as soon as it was answered, 202 as well: one that waited, was replaced by a newer one, thrown
+ * away or failed the research never had, and nothing can be counted against it (found 28 Dec 2026: an occupation added,
+ * sent, taken off and sent again while the research was busy stayed in it — taken for another window's). What such a send
+ * changed is in the ones after it, all of it against the last one written. `held`: what its window's data hold — by its
+ * _STROM_BASE where it says one. "none": none of them written, up to the state the app loaded; undefined: not known
+ * (its record gone, another tree's).
+ */
+function writtenBefore(tree: Tree, all: Map<string, Received>, intake: string, appTree: string | undefined, held: boolean): string | undefined {
+  const seen = new Set<string>();
+  for (let on: string | undefined = intake; ; ) {
+    if (on === undefined) return "none";
+    if (on === "unsure") return on;
+    const r: Received | undefined = all.get(on);
+    if (!r || seen.has(on) || (appTree && r.tree && r.tree !== appTree)) return undefined;
+    if (takenIn(tree, r)) return on;
+    seen.add(on);
+    const stands = standsOf(tree.root, r);
+    if (!stands) return undefined;
+    on = (held ? stands.base : undefined) ?? stands.since;
+  }
+}
+
+/** A copy of the app that stands on sends the research never took: on the last one before them it did (`writtenBefore`). */
+function standsOnWritten(tree: Tree, snap: Snapshot): Snapshot {
+  if (!snap.since) return snap;
+  const all = new Map(receivedAll(tree.root).map((r) => [r.intake, r]));
+  const since = writtenBefore(tree, all, snap.since, snap.appTree, false);
+  // not known: as it says, the rules of such a copy hold (sinceBase finds none)
+  if (!since || since === "unsure") return snap;
+  if (since === "none") {
+    // it stands on what the app loaded (_STROM_HEAD), its edits since
+    delete snap.since;
+    delete snap.standsOn;
+    return snap;
+  }
+  if (snap.standsOn && snap.standsOn !== "unsure") {
+    const held = writtenBefore(tree, all, snap.standsOn, snap.appTree, true);
+    // (a window whose data hold no send written: older than the one named, as one that does not know)
+    if (held) snap.standsOn = held === "none" ? "unsure" : held;
+  }
+  snap.since = since;
+  return snap;
+}
+
 /**
  * The send a copy of the app says it is a copy of (_STROM_SINCE R…, the app's beta.34): that send as it came, kept, its
  * new people and sources under the IDs the research gave them — the user's edits since are what differs from it (what
@@ -7556,12 +7648,12 @@ function surnameMarksOf(head: GedNode): SurnameMarks | undefined {
 function sinceBase(tree: Tree, incoming: Snapshot): Snapshot | undefined {
   if (!incoming.since) return undefined;
   const r = receivedAll(tree.root).find((x) => x.intake === incoming.since);
-  // a send written, taken back — or one that brought nothing new (its copy is what the app had then all the same)
-  if (!r?.keptAs || !["written", "undone", "nothing"].includes(r.state) || (r.state !== "nothing" && !r.input)) return undefined;
+  const taken = r && takenIn(tree, r);
+  if (!r || !taken) return undefined;
   if (incoming.appTree && r.tree && r.tree !== incoming.appTree) return undefined;
-  const file = path.join(tree.root, SYNC_INBOX, r.keptAs);
-  const input = r.input ? tree.get<SyncInput>(r.input) : undefined;
-  if (!fs.existsSync(file) || (r.input && !input?.sync)) return undefined;
+  const file = path.join(tree.root, SYNC_INBOX, r.keptAs ?? r.file);
+  const { input } = taken;
+  if (!fs.existsSync(file)) return undefined;
   try {
     // the people and sources it brought, as the research named them: what the app's copy now calls them
     const named = new Map<string, string>();
@@ -7577,7 +7669,7 @@ function sinceBase(tree: Tree, incoming: Snapshot): Snapshot | undefined {
       });
       texts?.sends.set(r.intake, text);
     }
-    const copy = inPlace(tree, emptiedOff(tree, notesHome(tree, readGedcom(text, "en", { media: false }))));
+    const copy = standsOnWritten(tree, inPlace(tree, emptiedOff(tree, notesHome(tree, readGedcom(text, "en", { media: false })))));
     if (hasWords(tree, copy)) wordsFound(tree, copy, (copy.since !== incoming.since && sinceBase(tree, copy)) || (copy.head ? snapshotAt(tree, copy.head) : undefined));
     return copy;
   } catch {

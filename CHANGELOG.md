@@ -21,7 +21,8 @@ The changes of each version in short. The full notes and the install lines are o
   a person chose stays the first after the next load too. The app's lists of houses and files are kept and given back
   unchanged (`strom list` shows them). When people are joined, a source of a fact both have stays with it. A send no
   longer fails when a question about a deleted fact waits and its person was meanwhile joined or deleted in the app,
-  and siblings kept in a family with no known parents all move once their parents are added.
+  and siblings kept in a family with no known parents all move once their parents are added. What was added or changed in
+  the app and taken back again while the research was still writing no longer stays in it.
 - **Tasks handed over to another person or computer, and back:** `strom task hand T0002 --to "Maria"` writes a task
   into one file with the people, sources and images it needs (`--own "notebook"` for a computer of one's own); several
   tasks or a whole line go as one file too (`strom task hand T0002 T0005`, or `strom task hand G0003`). A preview comes
