@@ -116,8 +116,34 @@ export interface Accepted {
 /** Whoever is at work now on a task the result is of. */
 export const busyWith = (tree: Tree, h: HandedOver): Session | undefined => ((ids) => openSessions(tree).find((s) => !!s.task && ids.has(s.task)))(new Set((h.tasks ?? [h.task]).map((t) => t.id)));
 
+/** How long a result waits for another strom to save what it has written, and between two looks. */
+const SAVED_WAIT_MS = 15_000;
+const SAVED_LOOK_MS = 150;
+
+const unsaved = (tree: Tree): git.Change[] => git.changes(tree.root, ["data/", TREE_FILE]);
+
+/**
+ * Another strom between its write and its commit (one that locks only while it writes: a send of the Strom app written
+ * by the bridge, images taken in): what it wrote is in data/ and in its log, nobody at the lock — the very moment one
+ * waiting for the lock gets it. Its commit is waited for, never the result refused for it (28 Dec 2026). What nobody is
+ * saving — a file changed by hand, a log left untouched a while — is refused at once, as before.
+ */
+function waitSaved(tree: Tree): void {
+  if (tree.dryRun) return;
+  const saving = (): boolean => tree.withTreeLock(() => unsaved(tree).some((c) => {
+    if (!c.path.startsWith("data/ops/")) return false;
+    const log = path.join(tree.root, ...c.path.split("/"));
+    const at = fs.statSync(log, { throwIfNoEntry: false })?.mtimeMs;
+    // (a result taken in, or its undo, is written and saved under one hold of the tree: this one ended before, finishAccept)
+    return at !== undefined && Date.now() - at < SAVED_WAIT_MS && !opsOfFile(log).some((op) => op.op === "task.accept" || op.op === RESULT_UNDO_OP);
+  }));
+  const until = Date.now() + SAVED_WAIT_MS;
+  while (saving() && Date.now() < until && tree.giveWay(SAVED_LOOK_MS));
+}
+
 /** Take a result in. Under the tree's lock from the first read to the commit. */
 export function acceptResult(tree: Tree, o: AcceptOptions): Accepted {
+  waitSaved(tree);
   return tree.withTreeLock(() => {
     const { h, r, base } = o.read(tree);
     // whoever works on it, the person's own session too: what it writes meanwhile would be no part of the plan
@@ -131,7 +157,7 @@ export function acceptResult(tree: Tree, o: AcceptOptions): Accepted {
     // a new person who is one of here: what they came with is laid beside that one
     const on = said.same.size ? planWork(tree, h, o.manifest, r, base, said.same) : w;
     // what an earlier result wrote is read between two commits (core/taskbase.ts takenIn): nothing of anyone else's in it
-    if (!tree.dryRun && (tree.uncommitted().length || git.changes(tree.root, ["data/", TREE_FILE]).length))
+    if (!tree.dryRun && (tree.uncommitted().length || unsaved(tree).length))
       throw new StromError("the research holds changes not saved in its history yet: nothing of the result was taken", { hint: "strom check", code: "task.accept-unsaved" });
     const actor = tree.actor;
     const person = tree.personWrites;
