@@ -1188,7 +1188,10 @@
 //                          at its point by strom house add look-map, its credit and licence the service's, private? true:
 //                          taken in for private use, no licence — spec 145 T15, both only for an app from
 //                          APP_SHOWS_PICTURE_KIND: an app before it gets no image for private use, nor its material),
-//                          maps?, passed, manual, unknown, archiveOnly, materials [{id: I…, kind: own-research | file |
+//                          maps?, passed [{id, what, found?, source?, url?, checklist?, range? {extent: whole | targeted |
+//                          part, years?, pages?}}] (range, spec 208: said in what as well), manual, unknown [{id, text,
+//                          question, about?, against?: p…, source?}] (against: contradicts that passed one, which said
+//                          nothing; its text says it whole), archiveOnly, materials [{id: I…, kind: own-research | file |
 //                          memory, title, at, file?, sha?, mime? (with a file: spec 145 T15 V6)}],
 //                          summary (as the list's row), sensitive?, same? [{id: A…, key}] (records of the same house the person joined in the
 //                          app: its _HOUSE _SAME, read by POST /sync), town? {id, text?, passed, manual, archiveOnly,

@@ -19,12 +19,14 @@ import {
   HOUSE_HOLDER_HOWS,
   HOUSE_LOCATION_HOWS,
   HOUSE_LOOK_NEXT,
+  HOUSE_READ_EXTENTS,
   HOUSE_MAP_KINDS,
   HOUSE_NUMBER_CERTAINTIES,
   HOUSE_RESIDENT_ROLES,
   type House,
   type HouseCertainty,
   type HouseOrigin,
+  type HouseReadRange,
   type HouseStreet,
   type Hypothesis,
   type Input,
@@ -168,7 +170,7 @@ function showText(tree: Tree, row: HouseRow, v: Record<string, unknown>): string
       ? part("ui.house.lookCheck", [`${ui(lang, `ui.house.lookNext.${h.lookCheck.next}`)}: ${h.lookCheck.text}`])
       : undefined,
     part("ui.house.maps", (h?.maps ?? []).map((m) => `${m.id} ${m.kind}${m.label ? ` ${m.label}` : ""}${m.sheet ? ` (${m.sheet})` : ""}${m.url ? ` ${m.url}` : ""}${m.manual ? ` · ${ui(lang, "ui.house.byhand")}` : ""}`)),
-    part("ui.house.passed", (h?.passed ?? []).map((p) => `${p.id} ${p.what}${p.source ? ` ${p.source}` : ""}${p.url ? ` ${p.url}` : ""}${p.found === true ? ` · ${ui(lang, "ui.house.found")}` : p.found === false ? ` · ${ui(lang, "ui.house.notfound")}` : ""}${by(p.origin)}`)),
+    part("ui.house.passed", (h?.passed ?? []).map((p) => `${p.id} ${p.what}${p.source ? ` ${p.source}` : ""}${p.url ? ` ${p.url}` : ""}${p.found === true ? ` · ${ui(lang, "ui.house.found")}` : p.found === false && !p.range ? ` · ${ui(lang, "ui.house.notfound")}` : ""}${by(p.origin)}`)),
     part("ui.house.manual", (h?.manual ?? []).map((m) => `${m.id} ${m.what}${m.url ? ` ${m.url}` : ""}${m.why ? ` (${m.why})` : ""}${by(m.origin)}`)),
     part("ui.house.unknown", (h?.unknown ?? []).map((u) => `${u.id} ${u.text}${u.question ? ` (${u.question})` : ""}`)),
     part("ui.house.archiveOnly", (h?.archiveOnly ?? []).map((a) => `${a.id} ${[a.archive, a.fond, a.signature].filter(Boolean).join(", ")}${a.what ? ` — ${a.what}` : ""}${a.url ? ` ${a.url}` : ""}`)),
@@ -935,6 +937,53 @@ const TOWN_KINDS = new Set(["passed", "manual", "unknown", "archive-only", "map"
 const TOWN_ONLY = new Set(["summary", "picture", "field-name", "street"]);
 const TOWN_OPTION: OptionDef = { name: "town", type: "string", value: "<L…|name>", description: "the municipality's skeleton instead of a house (what its houses' research stands on: no house argument)" };
 
+/** How much of a source was read (spec 208 K2.1), as the options say: none said, none supposed. */
+function rangeOf(opts: Record<string, unknown>): HouseReadRange | undefined {
+  const extent = maybe(opts.range, HOUSE_READ_EXTENTS, "range");
+  const years = opt(opts.years)?.replace(/(\p{Nd})\s*-\s*(?=\p{Nd})/gu, "$1–");
+  const pages = opt(opts.pages)?.replace(/(\p{Nd})\s*-\s*(?=\p{Nd})/gu, "$1–");
+  if (!extent) {
+    if (years || pages) throw new UsageError("--years and --pages say what --range was read", { code: "house.body", hint: `--range ${HOUSE_READ_EXTENTS.join("|")}` });
+    return undefined;
+  }
+  if (extent === "targeted" && !years && !pages) throw new UsageError("read for what? the years or the pages of it", { code: "house.body", hint: "--range targeted --years 1790-1810 (or --pages …)" });
+  return { extent, ...(years ? { years: text(years, "years", 100) } : {}), ...(pages ? { pages: text(pages, "pages", 200) } : {}) };
+}
+
+/** What was gone through with its range said in it (shown whole wherever it is): nothing found is so of what was read alone (K2.2). */
+function passedText(lang: string, what: string, range: HouseReadRange | undefined, found: boolean | undefined): string {
+  if (!range) return what;
+  const of = [range.years ? phrase(lang, "house.range.years", { years: range.years }) : "", range.pages ? (/^\p{Nd}/u.test(range.pages) ? phrase(lang, "house.range.pages", { pages: range.pages }) : range.pages) : ""].filter(Boolean).join(", ");
+  const read = range.extent === "whole" ? [phrase(lang, "house.range.whole"), of].filter(Boolean).join(", ") : of ? phrase(lang, range.extent === "part" ? "house.range.part.of" : "house.range.targeted", { what: of }) : phrase(lang, "house.range.part");
+  const said = ` – ${[read, found === false ? phrase(lang, "house.range.none") : ""].filter(Boolean).join("; ")}`;
+  return shorten(what, 1000 - said.length) + said;
+}
+
+/** A text of at most `max` characters, never cut inside a character. */
+const shorten = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1).replace(/[\ud800-\udbff]$/u, "")}…`);
+
+/**
+ * A finding that contradicts what was gone through with nothing found (spec 208 K2.3): written to the house whole — the
+ * finding, what was read, that it may have been overlooked. No reading, no task, no question comes of it.
+ */
+function addAgainst(ctx: Context, tree: Tree, h: House, opts: Record<string, unknown>): { id: string; what: string } {
+  const against = opt(opts.against)!;
+  const p = h.passed.find((x) => x.id === against);
+  const show = `strom house show ${h.town ? `--town ${h.place}` : h.id}`;
+  if (!p) throw new UsageError(`nothing gone through ${against} at ${h.id}`, { code: "house.body", hint: show });
+  if (p.found === true) throw new UsageError(`${against} said something of the house: only what was gone through with nothing found is contradicted so`, { code: "house.body", hint: show });
+  if (opt(opts.question) || opts.look === true) throw new UsageError("--against goes without --question and --look: no task and no question comes of it", { code: "house.body" });
+  const src = opt(opts.source) ? normId(opt(opts.source)!, "source") : undefined;
+  if (src && !tree.get(src)) throw new UsageError(`no source ${src}`, { code: "house.body" });
+  const said = text(opts.text, "text", 1000);
+  const room = 1000 - phrase(tree.lang, "house.against", { text: "", passed: "" }).length;
+  // what was read of it stays whole, the source's description is shortened
+  const tail = p.range ? p.what.slice(Math.max(0, p.what.lastIndexOf(" – "))) : "";
+  const passed = shorten(p.what.slice(0, p.what.length - tail.length), Math.max(400, room - said.length) - tail.length) + tail;
+  const { id } = addHouseItem(tree, h.id, "unknown", { text: phrase(tree.lang, "house.against", { text: shorten(said, room - passed.length), passed }), against, ...(src ? { source: src } : {}), origin: originOf(ctx, tree, opts).origin }, `contradicts ${against}`);
+  return { id, what: `it contradicts ${against}; nothing is read again unless the person chooses so` };
+}
+
 function itemCommand(kind: string, summary: string, options: OptionDef[], examples: string[], run: ItemRun, description?: string): CommandDef {
   const town = TOWN_KINDS.has(kind);
   const only = TOWN_ONLY.has(kind);
@@ -1327,17 +1376,23 @@ register(
       { name: "found", type: "string", value: "<yes|no>", description: "whether it said something of the house" },
       { name: "source", type: "string", value: "<S…>", description: "the source gone through" },
       { name: "url", type: "string", value: "<address>", description: "the address gone through" },
+      { name: "range", type: "string", value: HOUSE_READ_EXTENTS.join("|"), description: "how much of it was read: the whole, only the years or pages named (targeted), a part; nothing found then holds for what was read alone" },
+      { name: "years", type: "string", value: "<1790-1810>", description: "with --range: the years read", max: 100 },
+      { name: "pages", type: "string", value: "<pages>", description: "with --range: the pages, leaves or images read", max: 200 },
       { name: "from", type: "string", value: "<I…>", description: "the material that says it was gone through (origin import)" },
       { name: "checklist", type: "boolean", description: "the one line naming what of the brief's list of sources was gone through (\"gone through: …\"); what said something is a finding of its own" },
     ],
-    ['strom house add passed A0001 --what "<register and its years, entries with no. 16>" --source S0001 --found yes', 'strom house add passed A0001 --checklist --what "<gone through: the address register, the field names, the orthophoto>"'],
+    ['strom house add passed A0001 --what "<register and its years, entries with no. 16>" --source S0001 --found yes', 'strom house add passed A0001 --what "<the baptisms of the parish>" --source S0001 --found no --range targeted --years 1790-1810 --pages "12-40"', 'strom house add passed A0001 --checklist --what "<gone through: the address register, the field names, the orthophoto>"'],
     (ctx, tree, h, opts) => {
       const found = opts.found === undefined ? undefined : oneOf(opts.found, ["yes", "no"] as const, "found") === "yes";
       const src = opt(opts.source) ? normId(opt(opts.source)!, "source") : undefined;
       if (src && !tree.get(src)) throw new UsageError(`no source ${src}`, { code: "house.body" });
       if (opt(opts.url) && !/^https?:\/\//iu.test(opt(opts.url)!)) throw new UsageError(`"${opt(opts.url)}" is no web address`, { code: "house.body" });
-      const { id } = addHouseItem(tree, h.id, "passed", { what: text(opts.what, "what", 1000), ...(src ? { source: src } : {}), ...(opt(opts.url) ? { url: opt(opts.url)! } : {}), ...(found !== undefined ? { found } : {}), ...(opts.checklist === true ? { checklist: true as const } : {}), origin: originOf(ctx, tree, opts).origin }, opts.checklist === true ? "the list gone through" : "gone through");
-      return { id, what: opts.checklist === true ? "the list of sources gone through" : "gone through" };
+      const range = rangeOf(opts);
+      const what = passedText(tree.lang, text(opts.what, "what", 1000), range, found);
+      const { id } = addHouseItem(tree, h.id, "passed", { what, ...(range ? { range } : {}), ...(src ? { source: src } : {}), ...(opt(opts.url) ? { url: opt(opts.url)! } : {}), ...(found !== undefined ? { found } : {}), ...(opts.checklist === true ? { checklist: true as const } : {}), origin: originOf(ctx, tree, opts).origin }, opts.checklist === true ? "the list gone through" : "gone through");
+      const open = src && found === false && !range;
+      return { id, what: opts.checklist === true ? "the list of sources gone through" : `gone through${open ? "; how much of it was read is not said — with the next one: --range whole|targeted|part --years … --pages …" : ""}` };
     },
   ),
   itemCommand(
@@ -1381,10 +1436,14 @@ register(
       { name: "text", type: "string", value: "<text>", description: "the question, in the research language", max: 1000 },
       { name: "question", type: "string", value: "<T…>", description: "the task asking the person, where there is one" },
       { name: "from", type: "string", value: "<I…>", description: "the material that says so (origin import)" },
+      { name: "against", type: "string", value: "<p…>", description: "what was gone through with nothing found that a finding elsewhere contradicts: --text says the finding, strom adds what was read; nothing is read again, no task, no question" },
+      { name: "source", type: "string", value: "<S…>", description: "with --against: the source that contradicts it" },
       { name: "look", type: "boolean", description: "of the house's look: what more of it cannot be found automatically, and why" },
     ],
-    ['strom house add unknown A0001 --text "<who held the house from 1856 to 1858?>"', 'strom house add unknown A0001 --look --text "<no picture of the house; the indication sketch only by hand>"'],
+    ['strom house add unknown A0001 --text "<who held the house from 1856 to 1858?>"', 'strom house add unknown A0001 --look --text "<no picture of the house; the indication sketch only by hand>"', 'strom house add unknown A0001 --against p3 --source S0002 --text "<the land register has the family here in 1795>"'],
     (ctx, tree, h, opts) => {
+      if (opt(opts.against)) return addAgainst(ctx, tree, h, opts);
+      if (opt(opts.source)) throw new UsageError("--source goes with --against", { code: "house.body", hint: "strom help house add unknown" });
       const q = opt(opts.question) ? normId(opt(opts.question)!, "task") : undefined;
       if (q && !tree.get<Task>(q)) throw new UsageError(`no task ${q}`, { code: "house.body" });
       const { id } = addHouseItem(tree, h.id, "unknown", { text: text(opts.text, "text", 1000), ...(q ? { question: q } : {}), ...(opts.look === true ? { about: "look" as const } : {}), origin: originOf(ctx, tree, opts).origin }, "not known");

@@ -1167,6 +1167,9 @@ function findLines(h: House, t: Task, privatePictures: boolean, located: boolean
   ];
 }
 
+/** What was gone through, as a brief says it: what was gone through with nothing found by its ID, for a finding that contradicts it. */
+const passedLine = (list: House["passed"]): string => list.map((x) => `${x.found === false ? `[${x.id} nothing found] ` : ""}${x.what}${x.url ? ` <${x.url}>` : ""}`).join("; ");
+
 export function houseBrief(tree: Tree, t: Task): string | undefined {
   const story = houseStoryOf(t);
   if (story) return houseStoryBrief(tree, story);
@@ -1210,7 +1213,7 @@ export function houseBrief(tree: Tree, t: Task): string | undefined {
       out.push(`  ${p} ${n ? `${n.given} ${n.surname}`.trim() : ""}: ${facts.join("; ")}`);
     }
     const h = row.record ? tree.get<House>(row.record.id) : undefined;
-    if (h?.passed.length) out.push(`  gone through already (never again): ${h.passed.map((x) => `${x.what}${x.url ? ` <${x.url}>` : ""}`).join("; ")}`);
+    if (h?.passed.length) out.push(`  gone through already (never again): ${passedLine(h.passed)}`);
     if (h?.manual.length) out.push(`  by hand only (the person's, never opened): ${h.manual.map((x) => `${x.what}${x.url ? ` <${x.url}>` : ""}`).join("; ")}`);
     if (h?.unknown.length) out.push(`  not known: ${h.unknown.map((x) => x.text).join("; ")}`);
     if (work === "house") out.push(...unreadLines(tree, [h]));
@@ -1372,7 +1375,7 @@ function townLines(rec: House | undefined): string[] {
   if (!rec) return ["  nothing of it written yet"];
   return [
     ...(rec.text ? [`  ${rec.text}`] : []),
-    ...(rec.passed.length ? [`  gone through already (never again): ${rec.passed.map((x) => `${x.what}${x.url ? ` <${x.url}>` : ""}`).join("; ")}`] : []),
+    ...(rec.passed.length ? [`  gone through already (never again): ${passedLine(rec.passed)}`] : []),
     ...(rec.manual.length ? [`  by hand only: ${rec.manual.map((x) => `${x.what}${x.url ? ` <${x.url}>` : ""}`).join("; ")}`] : []),
     ...(rec.archiveOnly.length ? [`  only in a reading room: ${rec.archiveOnly.map((x) => `${[x.archive, x.fond, x.signature].filter(Boolean).join(", ")}${x.what ? ` — ${x.what}` : ""}`).join("; ")}`] : []),
     ...(rec.maps.length ? [`  maps: ${rec.maps.map((m) => `${m.kind}${m.url ? ` <${m.url}>` : ""}`).join("; ")}`] : []),

@@ -1973,6 +1973,20 @@ export interface HousePassed extends HouseItem {
    * items that said something are findings of their own, the rest only named here. Optional (no SCHEMA_VERSION raised).
    */
   checklist?: true;
+  /**
+   * How much of the source was read (spec 208 K2.1), said in `what` as well: the whole of it, aimed (these years or
+   * pages), a part. Optional: none (each one written before) — not known, nothing is supposed of it.
+   */
+  range?: HouseReadRange;
+}
+
+export const HOUSE_READ_EXTENTS = ["whole", "targeted", "part"] as const;
+export interface HouseReadRange {
+  extent: (typeof HOUSE_READ_EXTENTS)[number];
+  /** The years read, as written ("1790–1810"). */
+  years?: string;
+  /** The pages, leaves or images read. */
+  pages?: string;
 }
 
 /** A link to go through by hand (the research of the person's own said so): never taken for gone through. */
@@ -1988,6 +2002,13 @@ export interface HouseUnknown extends HouseItem {
   question?: string;
   /** What it is of: the house's look (spec 145 T1: "no more of it automatically — …"). Optional. */
   about?: "look";
+  /**
+   * What was gone through and said nothing (its `passed`, p…) that a finding elsewhere contradicts (spec 208 K2.3): the
+   * text says it whole. Nothing is read again of itself, no task, no question: only the person chooses that. Optional.
+   */
+  against?: string;
+  /** The source that contradicts it (with `against`). Optional. */
+  source?: string;
 }
 
 /**
