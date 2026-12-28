@@ -313,8 +313,8 @@ zu entscheiden**, siehe [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Entsc
 - **Grenzen:** das gilt, wenn der Mensch die Hypothesen entscheidet (gespeicherte Wahl **Der Mensch entscheidet**;
   ohne gespeicherte Wahl entscheidet die KI, [R10.3.2](R10-people-and-hypotheses.md#R10.3.2)); es entscheidet nur der
   Mensch ([R6.6](#R6.6)). Warten 10 oder mehr offene Hypothesen, bietet die App in **Was die Forschung weiß** das
-  Umstellen auf **Die KI entscheidet** an (bestätigt in der Forschung). Bei **Die KI
-  entscheidet** entscheidet der Agent selbst, was ein zitierter Eintrag belegt, und es warten nur seine Vorschläge
+  Umstellen auf **Die KI entscheidet** an (bestätigt in der App, bei einer älteren Forschung im Terminal). Bei **Die
+  KI entscheidet** entscheidet der Agent selbst, was ein zitierter Eintrag belegt, und es warten nur seine Vorschläge
   (Entscheidungen, die er nicht selbst treffen darf). Die Strom-App, die Hypothesen entscheiden kann, zeigt die Gruppe
   auch ([S3.5.2](S3-what-the-research-knows.md#S3.5.2)); eine ältere App bekommt sie nicht ([R6.1.1](#R6.1.1)). Im
   Strom-Archiv gibt es die Gruppe nicht.

@@ -173,17 +173,21 @@ schon warten, entscheidet der Mensch.
     KI entscheidet – die Forschung geht weiter, ohne dass Hypothesen warten; jede ihrer Entscheidungen ist
     gekennzeichnet und lässt sich ändern.“ Enter nimmt sie ohne weitere Bestätigung. Gewähltes **Der Mensch
     entscheidet** wird gespeichert, und das nächste `strom setup` bietet es als aktuelle Wahl an;
-  - wo **Der Mensch entscheidet** gespeichert ist, schaltet **Die KI entscheidet** nur der Mensch im Terminal wieder
-    ein: die Frage erklärt, was das bedeutet, und verlangt ein zweites Ja. Dasselbe gilt für das Entfernen der
-    gespeicherten Wahl (`strom config unset hypotheses.decide`), weil ohne sie die KI entscheidet. Dem Agenten lehnt
-    strom beides ab. Zurück zu **Der Mensch entscheidet** geht jederzeit, ohne Bestätigung;
+  - wo **Der Mensch entscheidet** gespeichert ist, schaltet **Die KI entscheidet** nur der Mensch wieder ein: im
+    Terminal, wo die Frage erklärt, was das bedeutet, und ein zweites Ja verlangt, oder in der App auf dem Computer
+    mit der Forschung nach Bestätigung der Frage **Hypothesen und Aufgaben zur Überprüfung von der KI entscheiden
+    lassen?** (**Einschalten**; App neuer als 3.41.0, Forschung neuer als 1.46.0). Die gespeicherte Wahl entfernen
+    (`strom config unset hypotheses.decide`) geht nur im Terminal, ebenfalls mit einem zweiten Ja, weil ohne sie die
+    KI entscheidet. Dem Agenten lehnt strom beides ab; vom Telefon oder einem anderen Gerät lässt sich diese Wahl
+    nicht ändern. Zurück zu **Der Mensch entscheidet** geht jederzeit, ohne Bestätigung;
   - bei gespeichertem **Der Mensch entscheidet** und 10 oder mehr offenen Hypothesen im Stammbaum bietet die App in
     **Was die Forschung weiß**, Abschnitt **Hypothesen**, in einem Satz das Umstellen an: „N offene Hypothesen warten
     auf die Entscheidung eines Menschen; mit „Die KI entscheidet“ entscheidet der Agent sie selbst, jede mit
-    Begründung.“ **Auf „Die KI entscheidet“ umstellen** öffnet die Forschung im Terminal, wo die Wahl mit einem
-    zweiten Ja bestätigt wird; in der App wird die KI nicht eingeschaltet. **Ausblenden** blendet das Angebot für
-    diese Forschung dauerhaft aus (in diesem Browser). Das Angebot gibt es nur bei einer Forschung auf diesem Computer,
-    die die Wahl kennt und den Link in die Forschung anbietet ([S3.5](S3-what-the-research-knows.md#S3.5));
+    Begründung.“ **Auf „Die KI entscheidet“ umstellen** zeigt dieselbe Frage und schaltet die Wahl nach der
+    Bestätigung direkt in der App ein; bei einer älteren Forschung öffnet es die Forschung im Terminal, wo die Wahl
+    mit einem zweiten Ja bestätigt wird. **Ausblenden** blendet das Angebot für diese Forschung dauerhaft aus (in
+    diesem Browser). Das Angebot gibt es nur bei einer Forschung auf diesem Computer, die die Wahl kennt und den Link
+    in die Forschung anbietet ([S3.5](S3-what-the-research-knows.md#S3.5));
   - die Wahl gilt für die Forschungen auf diesem Computer. Eine Forschung kann eine eigene haben (`--for-tree`); die
     Wahl aus der App wird nur dieser Forschung geschrieben;
   - der Agent entscheidet nur eine Version, die eine zitierte Quelle der Forschung (S…) stützt. Ohne sie lehnt strom
@@ -204,16 +208,18 @@ schon warten, entscheidet der Mensch.
 - **Bedienung:** Terminal: die Einrichtung `strom setup`, Schritt **Wer entscheidet die Hypothesen – die unsicheren
   Verbindungen zwischen Personen?** (nur wenn ein Mensch die Einrichtung im Terminal macht; ohne Terminal fragt sie
   nicht, und es gilt die gespeicherte Wahl, ohne sie **Die KI entscheidet**; die Empfehlung gibt es nur hier, das Menü
-  Einstellungen bietet die aktuelle Wahl an); Menü **Einstellungen** → **Sprache, Agent, Modell, was der Agent
-  allein darf, Geschichten… (die Einrichtung)** → **Wer die Hypothesen entscheidet: …**; `strom config set
-  hypotheses.decide person|agent [--for-tree]`, den geltenden Wert zeigt `strom config where`. Zurück zur
-  Entscheidung durch den Menschen: `strom config set hypotheses.decide person`. App: **Forschung** →
-  **Weitere Aktionen** → **Forschung für diesen Stammbaum…** → **Wer über Hypothesen entscheidet**: **Der Mensch
-  entscheidet** wird sofort in die Forschung geschrieben, **Die KI entscheidet** bestätigt die Forschung im Terminal
-  (**In der Forschung bestätigen**). Die Zeile erscheint nur mit einer Forschung, die die Wahl kennt. Das Angebot in **Was die Forschung weiß** →
-  **Hypothesen**: **Auf „Die KI entscheidet“ umstellen**, **Ausblenden**.
+  Einstellungen bietet die aktuelle Wahl an); Menü **Einstellungen** → **Sprache, Agent, Modell, was der Agent allein
+  darf, Geschichten… (die Einrichtung)** → **Wer die Hypothesen entscheidet: …**; `strom config set hypotheses.decide
+  person|agent [--for-tree]`, den geltenden Wert zeigt `strom config where`. Zurück zur Entscheidung durch den
+  Menschen: `strom config set hypotheses.decide person`. App: **Forschung** → **Weitere Aktionen** → **Forschung für
+  diesen Stammbaum…** → **Wer über Hypothesen entscheidet**: **Der Mensch entscheidet** wird sofort in die Forschung
+  geschrieben, **Die KI entscheidet** nach der Bestätigung in der App (**Einschalten**), bei einer älteren Forschung
+  in ihrem Terminal (**In der Forschung bestätigen**). Die Zeile erscheint nur mit einer Forschung, die die Wahl
+  kennt. Das Angebot in **Was die Forschung weiß** → **Hypothesen**: **Auf „Die KI entscheidet“ umstellen**,
+  **Ausblenden**.
 - **Gilt seit:** Forschung 1.29.0, App 3.25.0
 
+<!-- zdroj (zapnutí v aplikaci): research:42170e9a src/core/live.ts POST /hypotheses, /handover/decide {confirmed} (decide.app), src/commands/setup.ts decidedInApp, src/core/device-allow.ts · app:7bfc10d2 src/ui/handover-decide-setting-ui.ts agentDecidesHere, confirmAgentDecides, person-research-ui.ts switchHypothesesOfferHere · dirigent:spec/201 K3.12 -->
 <!-- zdroj (úkoly k přehodnocení): research:6a3a7d2f assets/lang/cs.json ui.setup.hypotheses, ui.settings.hypotheses, ui.link.hypotheses.agent.done · app:b2a8e554 strings.ts hypoDecideTasksTitle, hypoDecideTasksDesc, hypoDecideTasksNotRetro -->
 <!-- zdroj: research:src/core/config.ts:301 hypotheses.decide (choices person|agent, tree: true), hypothesesDecide · src/commands/setup.ts:1203 requireHuman (ui.consent.hypotheses.agent), :1686 help config set · src/cli/wizard.ts 5c (ctx.interactive && !isAgent) · src/cli/menu-settings.ts:87 hypothesesStep · src/commands/analysis.ts agentMayDecide (hypothesis.user, hypothesis.evidence, hypothesis.branch), citedInSupport · src/core/kin.ts BIG_BRANCH=10, branchJoined · src/core/model.ts:730 decidedByAgent, decidedAt · src/core/changelog.ts:360 · src/core/live.ts:2039 /status.hypotheses, :4647 POST /hypotheses (person hned, agent 403 hypotheses.link) · src/core/links.ts:112 · assets/lang/cs.json ui.setup.hypotheses, ui.hypotheses.decide.*, ui.settings.hypotheses, ui.consent.hypotheses.agent, ui.wait.hypothesis.byAgent, log.hypothesis.decide.agent, log.hypothesis.abandon.agent · CHANGELOG.cs.md 1.29.0 · app:src/strings.ts research.hypoDecideTitle/Person/Agent, hypoDecideConfirm(Link), hypoByAgent, hypoReason, research.treeSettings · src/ui/research-tree-settings-ui.ts · CHANGELOG.cs.md 3.25.0 · spec 060 K1.1–K1.5, K2.1 · výchozí AI (výzkum 1.29.0): research:src/core/config.ts hypothesesDecide (=== person ? person : agent), getDefault hypotheses.decide agent · src/commands/setup.ts syncDecisions/layerChange (agent nebo unset tam, kde je person → requireHuman) · src/cli/wizard.ts 5c (was = stored === person ? 0 : 1; druhé ano jen při uloženém person; person uloženo; ui.setup.model.recommended, ui.setup.hypotheses.recommended) · src/cli/menu-settings.ts hypothesesStep (bez doporučení) · CHANGELOG.cs.md 1.29.0 „Kde nic zvoleno není, rozhoduje AI“ · spec 060 K1.9 · nabídka: app:src/ui/person-research-ui.ts HYPOTHESES_OFFER_MIN = 10, researchHypothesesOffer (HYPOTHESES_DECIDE_FEATURE, hypothesesDecide === person, isOpenHypothesis celého stromu, activeResearchLink hypotheses decide=agent), hideHypothesesOffer (localStorage na výzkum) · strings.ts research.hypoOfferAgent, hypoOfferSwitch, hypoOfferHide · spec 060 K1.6–K1.8 -->
 

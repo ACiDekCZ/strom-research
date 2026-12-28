@@ -204,14 +204,14 @@ liczba wersji i uwaga. Otwarte są rozwinięte.
 - **Granice:** hipotezę można rozstrzygnąć z aplikacji wyborem wersji, który potwierdzi terminal badania
   ([S3.5.2](#S3.5.2)); inaczej rozstrzyga się ją w badaniu ([R10.3.1](R10-people-and-hypotheses.md#R10.3.1)). Kto
   rozstrzyga, człowiek czy agent, jest wyborem badania ([R10.3.2](R10-people-and-hypotheses.md#R10.3.2)).
-- **Propozycja Rozstrzyga AI:** przy zapisanym **Rozstrzyga człowiek** i 10 lub więcej otwartych hipotezach drzewa
-  nad hipotezami stoi zdanie „N otwartych hipotez czeka na rozstrzygnięcie człowieka; przy „Rozstrzyga AI” agent
-  rozstrzyga je sam, każdą z uzasadnieniem.” Przełączenie potwierdza się w badaniu, w aplikacji AI się nie włącza
-  ([R10.3.2](R10-people-and-hypotheses.md#R10.3.2)).
-- **Obsługa:** aplikacja: przełącznik **Pokaż** przy wersji ([S3.5.1](#S3.5.1)); **Wybierz** przy wersji i dalsze wybory
-  ([S3.5.2](#S3.5.2)); **Rozstrzygnij w badaniu**, przy rozstrzygniętej **Zmień w badaniu**, otwiera hipotezę w badaniu
-  na tym komputerze; **Przełącz na „Rozstrzyga AI”** otwiera badanie w terminalu, **Ukryj** ukrywa propozycję dla tego
-  badania.
+- **Propozycja Rozstrzyga AI:** przy zapisanym **Rozstrzyga człowiek** i 10 lub więcej otwartych hipotezach drzewa nad
+  hipotezami stoi zdanie „N otwartych hipotez czeka na rozstrzygnięcie człowieka; przy „Rozstrzyga AI” agent
+  rozstrzyga je sam, każdą z uzasadnieniem.” Przełączenie potwierdza się wprost w aplikacji, ze starszym badaniem w
+  jego terminalu ([R10.3.2](R10-people-and-hypotheses.md#R10.3.2)).
+- **Obsługa:** aplikacja: przełącznik **Pokaż** przy wersji ([S3.5.1](#S3.5.1)); **Wybierz** przy wersji i dalsze
+  wybory ([S3.5.2](#S3.5.2)); **Rozstrzygnij w badaniu**, przy rozstrzygniętej **Zmień w badaniu**, otwiera hipotezę w
+  badaniu na tym komputerze; **Przełącz na „Rozstrzyga AI”** włącza AI po potwierdzeniu, ze starszym badaniem otwiera
+  jego terminal; **Ukryj** ukrywa propozycję dla tego badania.
 - **Obowiązuje od:** aplikacja 3.11.0 z badaniem 1.14.0 (wersje, stan, **Pokaż**); lista hipotez od aplikacji 3.4.0
 - **Od aplikacji 3.25.0:** *rozstrzygnął agent* z uzasadnieniem (z badaniem 1.29.0), **Rozstrzygnij w badaniu**,
   **Zmień w badaniu** i propozycja **Rozstrzyga AI**.

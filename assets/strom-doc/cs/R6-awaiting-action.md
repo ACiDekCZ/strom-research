@@ -267,13 +267,13 @@ z aplikace, čtení snímků a návrh znění přepisu (skupina **K rozhodnutí 
   **Nechat otevřenou**. Ponechaná hypotéza se v Co čeká znovu ukáže, až agent navrhne, jak ji rozhodnout.
 - Rozhodnutá nebo zrušená hypotéza otevřená z menu nabízí **Změnit rozhodnutí**: nový text rozhodnutí je povinný
   a je zároveň důvodem změny. Rozhodl-li ji agent, stojí u ní **Rozhodl agent (den).**
-- **Hranice:** platí, když hypotézy rozhoduje člověk (uložená volba **Rozhoduje člověk**; bez uložené volby
-  rozhoduje AI, [R10.3.2](R10-people-and-hypotheses.md#R10.3.2)); rozhoduje jen člověk ([R6.6](#R6.6)). Čeká-li
-  10 a více otevřených hypotéz, aplikace v **Co ví výzkum** nabídne přepnutí na **Rozhoduje AI** (potvrdí se ve
-  výzkumu). Při **Rozhoduje AI** agent
-  rozhodne sám, co citovaný záznam dokládá, a čekají jen jeho návrhy (rozhodnutí, které sám udělat nesmí). Aplikace
-  Strom, která hypotézy umí rozhodnout, skupinu ukáže taky ([S3.5.2](S3-what-the-research-knows.md#S3.5.2)); starší
-  aplikace ji nedostane ([R6.1.1](#R6.1.1)). V Archivu Stromu skupina není.
+- **Hranice:** platí, když hypotézy rozhoduje člověk (uložená volba **Rozhoduje člověk**; bez uložené volby rozhoduje
+  AI, [R10.3.2](R10-people-and-hypotheses.md#R10.3.2)); rozhoduje jen člověk ([R6.6](#R6.6)). Čeká-li 10 a více
+  otevřených hypotéz, aplikace v **Co ví výzkum** nabídne přepnutí na **Rozhoduje AI** (potvrdí se v aplikaci, se
+  starším výzkumem v terminálu). Při **Rozhoduje AI** agent rozhodne sám, co citovaný záznam dokládá, a čekají jen
+  jeho návrhy (rozhodnutí, které sám udělat nesmí). Aplikace Strom, která hypotézy umí rozhodnout, skupinu ukáže taky
+  ([S3.5.2](S3-what-the-research-knows.md#S3.5.2)); starší aplikace ji nedostane ([R6.1.1](#R6.1.1)). V Archivu Stromu
+  skupina není.
 - **Ovládání:** terminál: **Co čeká** → položka, `strom hypothesis decide H… --proposed | --keep-open`. Tytéž volby
   jsou v revizi osoby: **Rozšířit výzkum** → **Revize osoby** → **Hypotézy o osobě (n)**.
 - **Platí od:** výzkum 1.28.0

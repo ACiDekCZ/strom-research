@@ -644,8 +644,9 @@ eingeschaltet hat. In beiden Fällen nutzt er das Abo des Agenten auf dem Comput
 | **Von einer anderen Person** (Die KI entscheidet ist nicht empfohlen) | Änderungen und neue Angaben, die mit einem Scan übereinstimmen | auch eine vielleicht gleiche Person, neue Personen und Familien und Angaben, die nicht mit einem Scan verglichen wurden |
 
 - **Grenzen:**
-  - **Die KI entscheidet** schaltet nur ein Mensch in seinem Terminal ein; aus der App öffnet sich die Frage im Terminal
-    der Forschung. Zurück auf den Menschen stellt es jeder. Die Wahl ist auf diesem Computer gespeichert und wandert
+  - **Die KI entscheidet** schaltet nur ein Mensch ein: in der App auf dem Computer mit der Forschung nach Bestätigung
+    einer Frage, die sagt, was das bedeutet (**Einschalten**), oder in seinem Terminal. Zurück auf den Menschen stellt
+    es jeder, auch vom Telefon; dort geht nur diese Richtung. Die Wahl ist auf diesem Computer gespeichert und wandert
     nicht mit der Forschung;
   - stößt der Agent an ein Limit, endet er mit einem Fehler, wird er angehalten oder ändert sich die Forschung
     inzwischen, wird aus seinem Entscheiden nichts geschrieben, und der Mensch entscheidet;
@@ -656,4 +657,5 @@ eingeschaltet hat. In beiden Fällen nutzt er das Abo des Agenten auf dem Comput
   `handover.decide.other`, nur für eine Forschung `--for-tree`.
 - **Gilt seit:** Forschung neuer als 1.46.0, App neuer als 3.41.0
 
+<!-- zdroj (zapnutí v aplikaci): research:42170e9a src/core/live.ts POST /hypotheses, /handover/decide {confirmed} (decide.app), src/commands/setup.ts decidedInApp, src/core/device-allow.ts · app:7bfc10d2 src/ui/handover-decide-setting-ui.ts agentDecidesHere, confirmAgentDecides, person-research-ui.ts switchHypothesesOfferHere · dirigent:spec/201 K3.12 -->
 <!-- zdroj: research:926ad606 src/core/handoverdecide.ts, resultreview.ts, src/commands/resultauto.ts, config.ts handover.decide.own|other · assets/lang/cs.json ui.setup.handover*, ui.consent.handover.own|other, ui.task.accept.review.*, auto.* · app:a57692d4 src/strings.ts live.handover review*, decide*, auto* · dirigent:spec/201 -->

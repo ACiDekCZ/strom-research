@@ -596,8 +596,10 @@ przypadkach zużywa subskrypcję agenta na komputerze z badaniem.
 | **Od innej osoby** (Rozstrzyga AI nie jest zalecane) | zmiany i nowe dane, które zgadzają się ze skanem | także być może ta sama osoba, nowe osoby i rodziny oraz dane nieporównane ze skanem |
 
 - **Granice:**
-  - **Rozstrzyga AI** włącza tylko człowiek w swoim terminalu; z aplikacji pytanie otwiera się w terminalu badania. Z
-    powrotem na człowieka przełączy to każdy. Wybór jest zapisany na tym komputerze i nie przenosi się z badaniem;
+  - **Rozstrzyga AI** włącza tylko człowiek: w aplikacji na komputerze z badaniem po potwierdzeniu pytania, które
+    mówi, co to znaczy (**Włącz**), albo w swoim terminalu. Z powrotem na człowieka przełączy to każdy, także z
+    telefonu; tam możliwy jest tylko ten kierunek. Wybór jest zapisany na tym komputerze i nie przenosi się z
+    badaniem;
   - gdy agent trafi na limit, skończy błędem, ktoś go zatrzyma albo badanie się w międzyczasie zmieni, z rozstrzygania
     agenta nic się nie zapisuje i rozstrzyga człowiek;
   - przełączenie nie zmienia już przejętych wyników.
@@ -607,4 +609,5 @@ przypadkach zużywa subskrypcję agenta na komputerze z badaniem.
   badania `--for-tree`.
 - **Obowiązuje od:** badanie nowsze niż 1.46.0, aplikacja nowsza niż 3.41.0
 
+<!-- zdroj (zapnutí v aplikaci): research:42170e9a src/core/live.ts POST /hypotheses, /handover/decide {confirmed} (decide.app), src/commands/setup.ts decidedInApp, src/core/device-allow.ts · app:7bfc10d2 src/ui/handover-decide-setting-ui.ts agentDecidesHere, confirmAgentDecides, person-research-ui.ts switchHypothesesOfferHere · dirigent:spec/201 K3.12 -->
 <!-- zdroj: research:926ad606 src/core/handoverdecide.ts, resultreview.ts, src/commands/resultauto.ts, config.ts handover.decide.own|other · assets/lang/cs.json ui.setup.handover*, ui.consent.handover.own|other, ui.task.accept.review.*, auto.* · app:a57692d4 src/strings.ts live.handover review*, decide*, auto* · dirigent:spec/201 -->

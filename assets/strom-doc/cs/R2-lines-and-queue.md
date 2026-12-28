@@ -561,8 +561,9 @@ případech čerpá předplatné agenta na počítači s výzkumem.
 | **Od jiného člověka** (Rozhoduje AI se nedoporučuje) | změny a nové údaje, které sedí se skenem | také možná stejná osoba, nové osoby a rodiny a údaje neporovnané se skenem |
 
 - **Hranice:**
-  - **Rozhoduje AI** zapne jen člověk ve svém terminálu; z aplikace se otevře otázka v terminálu výzkumu. Zpět na
-    člověka to přepne kdokoli. Volba je uložená na tomto počítači, s výzkumem se nepřenáší;
+  - **Rozhoduje AI** zapne jen člověk: v aplikaci na počítači s výzkumem po potvrzení otázky, která řekne, co to
+    znamená (**Zapnout**), nebo ve svém terminálu. Zpět na člověka to přepne kdokoli, i z telefonu; tam jde jen tento
+    směr. Volba je uložená na tomto počítači, s výzkumem se nepřenáší;
   - když agent narazí na limit, skončí chybou, někdo ho zastaví nebo se výzkum mezitím změní, z rozhodování agenta
     se nic nezapíše a rozhoduje člověk;
   - přepnutí nemění už převzaté výsledky.
@@ -571,4 +572,5 @@ případech čerpá předplatné agenta na počítači s výzkumem.
   `strom config set handover.decide.own human|agent` a `handover.decide.other`, jen pro jeden výzkum `--for-tree`.
 - **Platí od:** výzkum novější než 1.46.0, aplikace novější než 3.41.0
 
+<!-- zdroj (zapnutí v aplikaci): research:42170e9a src/core/live.ts POST /hypotheses, /handover/decide {confirmed} (decide.app), src/commands/setup.ts decidedInApp, src/core/device-allow.ts · app:7bfc10d2 src/ui/handover-decide-setting-ui.ts agentDecidesHere, confirmAgentDecides, person-research-ui.ts switchHypothesesOfferHere · dirigent:spec/201 K3.12 -->
 <!-- zdroj: research:926ad606 src/core/handoverdecide.ts, resultreview.ts, src/commands/resultauto.ts, config.ts handover.decide.own|other · assets/lang/cs.json ui.setup.handover*, ui.consent.handover.own|other, ui.task.accept.review.*, auto.* · app:a57692d4 src/strings.ts live.handover review*, decide*, auto* · dirigent:spec/201 -->

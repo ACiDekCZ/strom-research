@@ -597,9 +597,10 @@ both cases it uses the agent's subscription on the computer with the research.
 | **From another person** (The AI decides is not recommended) | changes and new facts that agree with a scan | also a person who may be the same, new people and families, and facts not compared with a scan |
 
 - **Limits:**
-  - only a person switches on **The AI decides**, in their terminal; from the app the question opens in the research's
-    terminal. Anybody may switch it back to a person. The choice is saved on this computer and does not travel with the
-    research;
+  - only a person switches on **The AI decides**: in the app on the computer with the research after confirming a
+    question that says what it means (**Switch on**), or in their terminal. Anybody may switch it back to a person,
+    from a phone too; only this direction is possible there. The choice is saved on this computer and does not travel
+    with the research;
   - when the agent reaches a limit, ends with an error, is stopped, or the research changes meanwhile, nothing of the
     agent's deciding is written and a person decides;
   - switching does not change results already taken in.
@@ -609,4 +610,5 @@ both cases it uses the agent's subscription on the computer with the research.
   research only `--for-tree`.
 - **Since:** research newer than 1.46.0, app newer than 3.41.0
 
+<!-- zdroj (zapnutí v aplikaci): research:42170e9a src/core/live.ts POST /hypotheses, /handover/decide {confirmed} (decide.app), src/commands/setup.ts decidedInApp, src/core/device-allow.ts · app:7bfc10d2 src/ui/handover-decide-setting-ui.ts agentDecidesHere, confirmAgentDecides, person-research-ui.ts switchHypothesesOfferHere · dirigent:spec/201 K3.12 -->
 <!-- zdroj: research:926ad606 src/core/handoverdecide.ts, resultreview.ts, src/commands/resultauto.ts, config.ts handover.decide.own|other · assets/lang/cs.json ui.setup.handover*, ui.consent.handover.own|other, ui.task.accept.review.*, auto.* · app:a57692d4 src/strings.ts live.handover review*, decide*, auto* · dirigent:spec/201 -->

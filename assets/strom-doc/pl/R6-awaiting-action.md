@@ -295,9 +295,9 @@ transkrypcje**, zob. [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Decyzje 
 - **Granice:** obowiązuje, gdy hipotezy rozstrzyga człowiek (zapisany wybór **Rozstrzyga człowiek**; bez zapisanego
   wyboru rozstrzyga AI, [R10.3.2](R10-people-and-hypotheses.md#R10.3.2)); rozstrzyga tylko człowiek ([R6.6](#R6.6)).
   Gdy czeka 10 lub więcej otwartych hipotez, aplikacja w **Co wie badanie** proponuje przełączenie na **Rozstrzyga
-  AI** (potwierdza się w badaniu). Przy **Rozstrzyga AI**
-  agent rozstrzyga sam to, co potwierdza cytowany akt, i czekają tylko jego propozycje (rozstrzygnięcia, których sam
-  podjąć nie może). Aplikacja Strom, która umie rozstrzygać hipotezy, też pokazuje tę grupę
+  AI** (potwierdza się w aplikacji, ze starszym badaniem w terminalu). Przy **Rozstrzyga AI** agent rozstrzyga sam to,
+  co potwierdza cytowany akt, i czekają tylko jego propozycje (rozstrzygnięcia, których sam podjąć nie może).
+  Aplikacja Strom, która umie rozstrzygać hipotezy, też pokazuje tę grupę
   ([S3.5.2](S3-what-the-research-knows.md#S3.5.2)); starsza aplikacja jej nie dostaje ([R6.1.1](#R6.1.1)). W Archiwum
   Strom tej grupy nie ma.
 - **Obsługa:** terminal: **Co czeka** → pozycja, `strom hypothesis decide H… --proposed | --keep-open`. Te same wybory

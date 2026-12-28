@@ -292,12 +292,12 @@ decide**, see [R3.4.1](R3-verification-and-citation.md#R3.4.1)). Decisions come 
   is required and is also the reason for the change. When the agent decided it, it carries **Decided by the agent
   (day).**
 - **Limits:** this applies when a person decides the hypotheses (the saved choice **The user decides**; without a
-  saved choice the AI decides, [R10.3.2](R10-people-and-hypotheses.md#R10.3.2)); only a person decides ([R6.6](#R6.6)).
-  When 10 or more open hypotheses wait, the app offers the switch to **The AI decides** in **What the research
-  knows** (confirmed in the research). With **The AI decides** the
-  agent decides itself what a cited record supports, and only its proposals wait (decisions it may not make itself).
-  The Strom app that can decide hypotheses shows the group too ([S3.5.2](S3-what-the-research-knows.md#S3.5.2)); an
-  older app does not get it ([R6.1.1](#R6.1.1)). In a Strom archive the group does not exist.
+  saved choice the AI decides, [R10.3.2](R10-people-and-hypotheses.md#R10.3.2)); only a person decides
+  ([R6.6](#R6.6)). When 10 or more open hypotheses wait, the app offers the switch to **The AI decides** in **What the
+  research knows** (confirmed in the app, with an older research in the terminal). With **The AI decides** the agent
+  decides itself what a cited record supports, and only its proposals wait (decisions it may not make itself). The
+  Strom app that can decide hypotheses shows the group too ([S3.5.2](S3-what-the-research-knows.md#S3.5.2)); an older
+  app does not get it ([R6.1.1](#R6.1.1)). In a Strom archive the group does not exist.
 - **Controls:** terminal: **What waits** → the item, `strom hypothesis decide H… --proposed | --keep-open`. The same
   choices are in the person review: **Add to the research** → **Review one person** → **Hypotheses about the person
   (n)**.

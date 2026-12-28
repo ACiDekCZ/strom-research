@@ -195,13 +195,14 @@ a poznámka. Otevřené jsou rozbalené.
 - **Hranice:** hypotézu jde rozhodnout z aplikace volbou verze, kterou potvrdí terminál výzkumu
   ([S3.5.2](#S3.5.2)); jinak se rozhoduje ve výzkumu ([R10.3.1](R10-people-and-hypotheses.md#R10.3.1)). Kdo
   rozhoduje, člověk, nebo agent, je volba výzkumu ([R10.3.2](R10-people-and-hypotheses.md#R10.3.2)).
-- **Nabídka Rozhoduje AI:** při uložené **Rozhoduje člověk** a 10 a více otevřených hypotézách stromu stojí nad hypotézami
-  věta „N otevřených hypotéz čeká na rozhodnutí člověka; při „Rozhoduje AI“ je agent rozhodne sám, každou s
-  důvodem.“ Přepnutí se potvrdí ve výzkumu, v aplikaci se AI nezapne ([R10.3.2](R10-people-and-hypotheses.md#R10.3.2)).
+- **Nabídka Rozhoduje AI:** při uložené **Rozhoduje člověk** a 10 a více otevřených hypotézách stromu stojí nad
+  hypotézami věta „N otevřených hypotéz čeká na rozhodnutí člověka; při „Rozhoduje AI“ je agent rozhodne sám, každou s
+  důvodem.“ Přepnutí se potvrdí přímo v aplikaci, se starším výzkumem v jeho terminálu
+  ([R10.3.2](R10-people-and-hypotheses.md#R10.3.2)).
 - **Ovládání:** aplikace: přepínač **Ukázat** u verze ([S3.5.1](#S3.5.1)); **Vybrat** u verze a další volby
   ([S3.5.2](#S3.5.2)); **Rozhodnout ve výzkumu**, u rozhodnuté **Změnit ve výzkumu** otevře hypotézu ve výzkumu na
-  tomto počítači; **Přepnout na „Rozhoduje AI“** otevře výzkum
-  v terminálu, **Skrýt** nabídku u tohoto výzkumu skryje.
+  tomto počítači; **Přepnout na „Rozhoduje AI“** zapne AI po potvrzení, se starším výzkumem otevře jeho terminál;
+  **Skrýt** nabídku u tohoto výzkumu skryje.
 - **Platí od:** aplikace 3.11.0 s výzkumem 1.14.0 (verze, stav, **Ukázat**); seznam hypotéz od aplikace 3.4.0
 - **Od aplikace 3.25.0:** *rozhodl agent* s důvodem (s výzkumem 1.29.0), **Rozhodnout ve výzkumu**, **Změnit ve
   výzkumu** a nabídka **Rozhoduje AI**.

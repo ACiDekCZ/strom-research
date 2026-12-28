@@ -157,17 +157,20 @@ tasks too. Switching changes nothing already decided, and a person decides the p
     decides – the research goes on without hypotheses waiting; each of its decisions is marked and can be changed."
     Enter takes it without a further confirmation. **The user decides**, when chosen, is saved, and the next `strom
     setup` offers it as the current choice;
-  - where **The user decides** is saved, only a person in the terminal turns **The AI decides** on again: the question
-    explains what it means and asks for a second yes. The same holds for removing the saved choice (`strom config unset
-    hypotheses.decide`), because without it the AI decides. strom refuses both to the agent. Going back to **The user
+  - where **The user decides** is saved, only a person turns **The AI decides** on again: in the terminal, where the
+    question explains what it means and asks for a second yes, or in the app on the computer with the research after
+    confirming the question **Let the AI decide hypotheses and tasks to reconsider?** (**Switch on**; an app newer
+    than 3.41.0, a research newer than 1.46.0). The saved choice can be removed (`strom config unset
+    hypotheses.decide`) only in the terminal, also with a second yes, because without it the AI decides. strom refuses
+    both to the agent; this choice cannot be changed from a phone or another device. Going back to **The user
     decides** is possible at any time, without confirmation;
   - with **The user decides** saved and 10 or more open hypotheses in the tree, the app offers the switch in one
-    sentence in **What the research knows**, the section **Hypotheses**: "N open hypotheses wait for a person to decide;
-    with "The AI decides" the agent decides them itself, each with its reason." **Switch to "The AI decides"** opens
-    the research in the terminal, where the choice is confirmed with a second yes; the app does not turn the AI on.
-    **Hide** hides the offer for this research for good (in this browser). The offer is only at a research on this
-    computer that knows the choice and offers the link into the research
-    ([S3.5](S3-what-the-research-knows.md#S3.5));
+    sentence in **What the research knows**, the section **Hypotheses**: "N open hypotheses wait for a person to
+    decide; with "The AI decides" the agent decides them itself, each with its reason." **Switch to "The AI decides"**
+    shows the same question and, once confirmed, turns the choice on right in the app; with an older research it opens
+    the research in the terminal, where the choice is confirmed with a second yes. **Hide** hides the offer for this
+    research for good (in this browser). The offer is only at a research on this computer that knows the choice and
+    offers the link into the research ([S3.5](S3-what-the-research-knows.md#S3.5));
   - the choice applies to the research on this computer. One research can have its own (`--for-tree`); the choice from
     the app is written only for that research;
   - the agent decides only a version that a cited source of the research (S…) supports. Without one strom refuses and
@@ -191,12 +194,14 @@ tasks too. Switching changes nothing already decided, and a person decides the p
   current choice); the menu **Settings** → **Language, agent, model, what the agent may do alone, stories… (the
   setup)** → **Who decides the hypotheses: …**; `strom config set hypotheses.decide person|agent [--for-tree]`, the
   value in force is shown by `strom config where`. Back to the user deciding: `strom config set hypotheses.decide
-  person`. App: **Research** → **Other actions** → **Research for this tree…** →
-  **Who decides hypotheses**: **The user decides** is written to the research at once, **The AI decides** the research
-  confirms in the terminal (**Confirm in the research**). The row shows only with a research that knows the choice. The offer in **What the research knows** →
-  **Hypotheses**: **Switch to "The AI decides"**, **Hide**.
+  person`. App: **Research** → **Other actions** → **Research for this tree…** → **Who decides hypotheses**: **The
+  user decides** is written to the research at once, **The AI decides** after confirming it in the app (**Switch
+  on**), with an older research in its terminal (**Confirm in the research**). The row shows only with a research that
+  knows the choice. The offer in **What the research knows** → **Hypotheses**: **Switch to "The AI decides"**,
+  **Hide**.
 - **Since:** research 1.29.0, app 3.25.0
 
+<!-- zdroj (zapnutí v aplikaci): research:42170e9a src/core/live.ts POST /hypotheses, /handover/decide {confirmed} (decide.app), src/commands/setup.ts decidedInApp, src/core/device-allow.ts · app:7bfc10d2 src/ui/handover-decide-setting-ui.ts agentDecidesHere, confirmAgentDecides, person-research-ui.ts switchHypothesesOfferHere · dirigent:spec/201 K3.12 -->
 <!-- zdroj (úkoly k přehodnocení): research:6a3a7d2f assets/lang/cs.json ui.setup.hypotheses, ui.settings.hypotheses, ui.link.hypotheses.agent.done · app:b2a8e554 strings.ts hypoDecideTasksTitle, hypoDecideTasksDesc, hypoDecideTasksNotRetro -->
 <!-- zdroj: research:src/core/config.ts:301 hypotheses.decide (choices person|agent, tree: true), hypothesesDecide · src/commands/setup.ts:1203 requireHuman (ui.consent.hypotheses.agent), :1686 help config set · src/cli/wizard.ts 5c (ctx.interactive && !isAgent) · src/cli/menu-settings.ts:87 hypothesesStep · src/commands/analysis.ts agentMayDecide (hypothesis.user, hypothesis.evidence, hypothesis.branch), citedInSupport · src/core/kin.ts BIG_BRANCH=10, branchJoined · src/core/model.ts:730 decidedByAgent, decidedAt · src/core/changelog.ts:360 · src/core/live.ts:2039 /status.hypotheses, :4647 POST /hypotheses (person hned, agent 403 hypotheses.link) · src/core/links.ts:112 · assets/lang/cs.json ui.setup.hypotheses, ui.hypotheses.decide.*, ui.settings.hypotheses, ui.consent.hypotheses.agent, ui.wait.hypothesis.byAgent, log.hypothesis.decide.agent, log.hypothesis.abandon.agent · CHANGELOG.cs.md 1.29.0 · app:src/strings.ts research.hypoDecideTitle/Person/Agent, hypoDecideConfirm(Link), hypoByAgent, hypoReason, research.treeSettings · src/ui/research-tree-settings-ui.ts · CHANGELOG.cs.md 3.25.0 · spec 060 K1.1–K1.5, K2.1 · výchozí AI (výzkum 1.29.0): research:src/core/config.ts hypothesesDecide (=== person ? person : agent), getDefault hypotheses.decide agent · src/commands/setup.ts syncDecisions/layerChange (agent nebo unset tam, kde je person → requireHuman) · src/cli/wizard.ts 5c (was = stored === person ? 0 : 1; druhé ano jen při uloženém person; person uloženo; ui.setup.model.recommended, ui.setup.hypotheses.recommended) · src/cli/menu-settings.ts hypothesesStep (bez doporučení) · CHANGELOG.cs.md 1.29.0 „Kde nic zvoleno není, rozhoduje AI“ · spec 060 K1.9 · nabídka: app:src/ui/person-research-ui.ts HYPOTHESES_OFFER_MIN = 10, researchHypothesesOffer (HYPOTHESES_DECIDE_FEATURE, hypothesesDecide === person, isOpenHypothesis celého stromu, activeResearchLink hypotheses decide=agent), hideHypothesesOffer (localStorage na výzkum) · strings.ts research.hypoOfferAgent, hypoOfferSwitch, hypoOfferHide · spec 060 K1.6–K1.8 -->
 

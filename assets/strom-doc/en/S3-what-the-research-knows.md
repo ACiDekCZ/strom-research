@@ -210,12 +210,12 @@ B*, *abandoned*, the number of versions and a note. Open ones are expanded.
   decides, a person or the agent, is a choice of the research ([R10.3.2](R10-people-and-hypotheses.md#R10.3.2)).
 - **The offer The AI decides:** with **The user decides** saved and 10 or more open hypotheses in the tree, the
   sentence "N open hypotheses wait for a person to decide; with "The AI decides" the agent decides them itself, each
-  with its reason." stands above the hypotheses. The switch is confirmed in the research; the app does not turn the AI
-  on ([R10.3.2](R10-people-and-hypotheses.md#R10.3.2)).
-- **Controls:** app: the switch **Show** at a version ([S3.5.1](#S3.5.1)); **Choose** at a version and the other choices
-  ([S3.5.2](#S3.5.2)); **Decide in the research**, at a decided one **Change in the research**, opens the hypothesis in
-  the research on this computer; **Switch to "The AI decides"** opens the research in the terminal, **Hide** hides the
-  offer for this research.
+  with its reason." stands above the hypotheses. The switch is confirmed right in the app, with an older research in
+  its terminal ([R10.3.2](R10-people-and-hypotheses.md#R10.3.2)).
+- **Controls:** app: the switch **Show** at a version ([S3.5.1](#S3.5.1)); **Choose** at a version and the other
+  choices ([S3.5.2](#S3.5.2)); **Decide in the research**, at a decided one **Change in the research**, opens the
+  hypothesis in the research on this computer; **Switch to "The AI decides"** turns the AI on after a confirmation,
+  with an older research it opens its terminal; **Hide** hides the offer for this research.
 - **Since:** app 3.11.0 with research 1.14.0 (versions, state, **Show**); the list of hypotheses from app 3.4.0
 - **From app 3.25.0:** *decided by the agent* with the reason (with research 1.29.0), **Decide in the research**,
   **Change in the research** and the offer **The AI decides**.
