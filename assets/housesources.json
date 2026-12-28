@@ -105,7 +105,7 @@
         { "id": "ruian", "what": "RÚIAN: the address point, the building (its completion, its parcel) and the parcel (parcels split off)", "where": "the RÚIAN map service of ČÚZK (archives.json)", "by": "agent" },
         { "id": "geonames", "what": "a field name at the house's point (ČÚZK Geonames, the skeleton's field names): a mill, a farm named after a holder", "by": "agent" },
         { "id": "zabaged", "what": "ZABAGED: the water courses and mill races by the house", "where": "the open data of ČÚZK", "by": "agent" },
-        { "id": "ortho", "what": "the orthophoto of today and of the 1950s (map layers cz-ortho, cz-ortho-1950): does the old building stand", "by": "agent" },
+        { "id": "ortho", "what": "the orthophoto of today and of the 1950s (map layers cz-ortho, cz-ortho-1950): does the old building stand; where it does not, the relief of the terrain (cz-relief): traces of it, a guide only", "by": "agent" },
         { "id": "topography", "lands": ["bohemia"], "what": "the skeleton's topography (Schaller, Sommer): what it says of this number", "by": "agent" },
         { "id": "topography-moravia", "lands": ["moravia"], "what": "the skeleton's topography (Wolný, Vlastivěda moravská): what it says of this number", "by": "agent" },
         { "id": "topography-silesia", "lands": ["silesia"], "what": "the skeleton's topography (Kneifl, Ens): what it says of this number", "by": "agent" },

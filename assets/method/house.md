@@ -144,7 +144,9 @@ Pictures only under a free licence, each with its licence and what it shows
 2. **The list of the brief**, each source that can speak of this house: the
    address register, the field names at its point, the water courses, the
    orthophoto of today and old aerial photos, what the skeleton's topography
-   says of its number, local websites. **A special house** (a mill, an inn, a
+   says of its number, local websites. A house that is gone: the relief of the
+   terrain may show its traces (walls, a mill race, a dam, a way) — a guide
+   where to look, never by itself a proof of its place. **A special house** (a mill, an inn, a
    smithy, a parish, a school): the other buildings of the same kind in the
    municipality, its water course, where its holder came from.
 3. **Its timeline, its holders and its residents** — from the censuses by
