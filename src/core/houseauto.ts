@@ -5,7 +5,7 @@
 // A house the person asks for (strom house request, the Strom app's link house&do=search) comes on top whatever the
 // setting says. Off: the tasks raised by themselves are held (core/houses.ts houseHeld), nothing written.
 
-import { raiseRegions, regionLacks, regionTaskDone, settleHandedRegions } from "./houseregions.ts";
+import { raiseRegions, regionLacks, regionsBridge, regionTaskDone, settleHandedRegions } from "./houseregions.ts";
 import { houseStoryFacts, houseStoryOf, raiseHouseStories } from "./housestory.ts";
 import { UsageError } from "./errors.ts";
 import type { House, Input, Person, Place, Search, Session, Task } from "./model.ts";
@@ -187,7 +187,8 @@ export function houseEstimate(
  * tree's own value both ways); counts by state, held the tasks the setting off keeps aside; auto — the houses and
  * municipalities the research would take by itself (before the person turns it on) and estimate — what they and one
  * house take, both only once the tree's facts give a house; layers — the map layers whose box holds a municipality of
- * a house (none: left out). An archive (a research waiting for its agent too): on false, zeros, nothing more.
+ * a house (none: left out); regions — the regions the houses lie in and their lists of sources (core/houseregions.ts
+ * regionsBridge, feature house.regions). An archive (a research waiting for its agent too): on false, zeros, nothing more.
  */
 export function housesBridgeStatus(tree: Tree, settings: Settings, archive: boolean = actsAsArchive(tree)): Record<string, unknown> {
   const on = !archive && settings.houses(tree.config);
@@ -204,6 +205,8 @@ export function housesBridgeStatus(tree: Tree, settings: Settings, archive: bool
   }
   const layers = layersFor(tree, rows);
   if (layers) out.layers = layers;
+  // the regions of the houses and their lists of sources (spec 209 K5.1), the houses on or off
+  out.regions = regionsBridge(tree, rows);
   return out;
 }
 

@@ -240,9 +240,44 @@ function read(tree: Reader | undefined, place: Place, src: HouseSourceData, know
 export const settleRegion = (place: Pick<Place, "id" | "coords"> | undefined, what = `"district:<name>" or "state:<region>"`): string =>
   `strom place ${!place || place.coords ? `verify ${place?.id ?? "L…"} --ok` : `identify ${place.id} --lat <…> --lon <…>`} --jurisdiction ${what} --why "…"`;
 
-/** The regions a municipality lies in, or may lie in (spec 209 K1.4). `known`: those the research has a list of. */
+/** All a municipality's region is told by, as read() reads it: its record and those it lies in, the archives of its registers. */
+function toldBy(tree: Reader | undefined, place: Place): string {
+  const out: unknown[] = [place.coords?.lat, place.coords?.lon];
+  const seen = new Set<string>();
+  for (let p: Place | undefined = place; p && !seen.has(p.id); p = p.parent ? tree?.get<Place>(p.parent) : undefined) {
+    seen.add(p.id);
+    out.push(p.names, p.jurisdictions);
+    for (const j of p.jurisdictions ?? [])
+      if (j.kind === "parish")
+        for (const id of [j.repository, ...(j.recordsets ?? []).map((r) => tree?.get<RecordSet>(r)?.repository)]) {
+          const repo = id ? tree?.get<Repository>(id) : undefined;
+          out.push(repo?.name, repo?.country);
+        }
+  }
+  return JSON.stringify(out);
+}
+
+/** So many municipalities remembered: over it all forgotten, never a part. */
+const SETTLED_MAX = 5000;
+const settledCache = new WeakMap<HouseSourceData, Map<string, PlaceRegions>>();
+/**
+ * The regions a municipality lies in, or may lie in (spec 209 K1.4). `known`: those the research has a list of. Worked
+ * out once for what its records say — the bridge asks for every municipality with houses at each /status.
+ */
 export function placeRegions(tree: Reader | undefined, place: Place | undefined, known: KnownRegion[] = [], src: HouseSourceData = houseSourceData()): PlaceRegions {
   if (!place) return { regions: [], sure: false, by: "none" };
+  let had = settledCache.get(src);
+  if (!had) settledCache.set(src, (had = new Map()));
+  const told = `${JSON.stringify(known.map((k) => [k.key, k.name, k.country, k.names]))}\n${toldBy(tree, place)}`;
+  let out = had.get(told);
+  if (!out) {
+    if (had.size >= SETTLED_MAX) had.clear();
+    had.set(told, (out = settle(tree, place, known, src)));
+  }
+  return { ...out, regions: [...out.regions] };
+}
+
+function settle(tree: Reader | undefined, place: Place, known: KnownRegion[], src: HouseSourceData): PlaceRegions {
   const units = sourceUnits(src);
   const { hits, cities, countries: said, state } = read(tree, place, src, known);
   const lists = known.filter((k) => !units.some((u) => u.key === k.key));

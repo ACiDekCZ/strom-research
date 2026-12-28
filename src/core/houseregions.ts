@@ -10,6 +10,7 @@
 // never sooner than REFRESH_DAYS. The age of a list is no reason. The person has a region looked for whole whenever they
 // ask (askRegions), with the houses off too: on top of the queue, no agent started.
 
+import crypto from "node:crypto";
 import { HOUSE_LEVEL, LIVE, measured } from "./houseauto.ts";
 import { houseRows, housesOfTask, houseWork, regionOfTask, regionOrigin, townOfTask, type HouseRow } from "./houses.ts";
 import type { House, Place, Task } from "./model.ts";
@@ -176,6 +177,49 @@ export function townsOf(rows: HouseRow[]): Map<string, number> {
 
 /** The regions of every house with a municipality, of the tree's facts too (strom house sources, /status houses.regions). */
 export const regionsNow = (tree: Tree, rows: HouseRow[] = houseRows(tree)): ReturnType<typeof regionStates> => regionStates(tree, townsOf(rows));
+
+/** At most this many regions one /status names, and one request of the app asks for. */
+export const REGIONS_MAX = 200;
+/** The name of a region over the bridge, at most this long. */
+const NAME_MAX = 80;
+
+/** A region as the app reads it (/status houses.regions items). */
+export interface BridgeRegion {
+  key: string;
+  name: string;
+  houses: number;
+  towns: number;
+  /** found: its list made; none: neither made nor asked for; queued, running: its task waits, is at work. */
+  state: RegionState["state"];
+  /** What holds while there is no list of its own: strom's own list of the region, or the general guide. */
+  base: "list" | "guide";
+  /** The day its list was made last, kept while it is looked for again. */
+  at?: string;
+  refreshing?: true;
+  failed?: true;
+}
+
+/**
+ * /status houses.regions (spec 209 K5.1, feature house.regions): the regions the houses of the research lie in, the one
+ * with the most houses first; unknown — the houses and municipalities whose region is not known for sure; estimate — what
+ * one region takes here (usd only once measured); rev — another whenever any of it changes. The houses on or off.
+ */
+export function regionsBridge(tree: Tree, rows: HouseRow[] = houseRows(tree)): { rev: string; items: BridgeRegion[]; unknown: { houses: number; towns: number }; estimate: { minutes: number; usd?: number; measured: boolean } } {
+  const { regions, unsure } = regionsNow(tree, rows);
+  const items = regions.filter((r) => r.houses > 0).slice(0, REGIONS_MAX).map((r): BridgeRegion => ({
+    key: r.key,
+    name: [...r.name].slice(0, NAME_MAX).join(""),
+    houses: r.houses,
+    towns: r.places.length,
+    state: r.state,
+    base: r.shipped ? "list" : "guide",
+    ...(r.done ? { at: r.done } : {}),
+    ...(r.refreshing ? { refreshing: true as const } : {}),
+    ...(r.failed ? { failed: true as const } : {}),
+  }));
+  const said = { items, unknown: { houses: unsure.reduce((n, u) => n + u.houses, 0), towns: unsure.length }, estimate: regionEstimate(tree) };
+  return { rev: crypto.createHash("sha256").update(JSON.stringify(said)).digest("hex").slice(0, 16), ...said };
+}
 
 /**
  * The person has the sources of regions looked for (spec 209 K5.2, K5.3; strom house sources find, the Strom app's

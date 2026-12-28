@@ -4,10 +4,12 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { World, hasGit } from "../helpers.ts";
+import http from "node:http";
+import { World, hasGit, notBusy } from "../helpers.ts";
 import { fixedClock } from "../fixed-clock.ts";
 import { recordAgentWeb } from "../../src/core/metrics.ts";
 import { Tree } from "../../src/core/tree.ts";
+import { BRIDGE_FEATURES } from "../../src/core/live.ts";
 import { houseSourceData, sourcesFor } from "../../src/core/housesources.ts";
 import { raiseHouseTasks } from "../../src/core/houseauto.ts";
 import { rankTasks } from "../../src/core/queue.ts";
@@ -42,7 +44,7 @@ async function regions(w: World, towns = FOUR) {
   await w.ok(["family", "add", "--partner", p3, "--child", p2]);
   await w.ok(["config", "set", "main.person", p1, "--for-tree"]);
   const fact = (who: string, date: string, at: string, house: string) => w.ok(["event", "add", who, "RESI", "--date", date, "--place", at, "--house", house]);
-  for (const [at, house] of towns.map((t, i) => [t[0], ["9", "3", "5", "7"][i]!] as const)) {
+  for (const [at, house] of towns.map((t, i) => [t[0], ["9", "3", "5", "7", "11"][i]!] as const)) {
     await fact(p2, "1870", at, house);
     await fact(p3, "1840", at, house);
   }
@@ -303,4 +305,92 @@ test("the person has a region's sources looked for (K5.2, K5.3): on top of the q
     const left = open(w).list<Task>("task").length;
     assert.notEqual((await find("cz-bohemia")).code, 0);
     assert.equal(open(w).list<Task>("task").length, left);
+  }));
+
+/** The bridge asked as the app asks it. */
+const app = (url: string, method = "GET", body?: unknown): Promise<{ status: number; body: any }> =>
+  notBusy(
+    () =>
+      new Promise((resolve, reject) => {
+        const data = body === undefined ? undefined : Buffer.from(JSON.stringify(body));
+        const headers = { Origin: "https://stromapp.info", ...(data ? { "Content-Type": "text/plain;charset=UTF-8", "Content-Length": String(data.length) } : {}) };
+        const req = http.request(url, { agent: false, method, headers }, (res) => {
+          const parts: Buffer[] = [];
+          res.on("data", (d: Buffer) => parts.push(d));
+          res.on("end", () => resolve({ status: res.statusCode!, body: JSON.parse(Buffer.concat(parts).toString("utf8")) }));
+        });
+        req.on("error", reject);
+        req.end(data);
+      }),
+  );
+
+test("the regions in the app: /status houses.regions and POST /houses/regions, the houses off too; the codes; none in an archive (K5.1–K5.3)", opts, () =>
+  withList(async (w) => {
+    const url = ((await w.ok(["live", "start", "--json"])).json as { url: string }).url;
+    try {
+      const status = async () => (await app(`${url}/status?app=3.40.0`)).body;
+      const ask = (body: unknown) => app(`${url}/houses/regions`, "POST", body);
+      const s = await status();
+      assert.ok(s.features.includes("house.regions") && (BRIDGE_FEATURES as readonly string[]).includes("house.regions"));
+      const { rev, ...said } = s.houses.regions;
+      assert.match(rev, /^[0-9a-f]{16}$/u);
+      const day = listOf(w, "cz-moravia").done;
+      assert.deepEqual(said, {
+        items: [
+          { key: "cz-moravia", name: "Morava", houses: 2, towns: 2, state: "found", base: "list", at: day },
+          { key: "cz-bohemia", name: "Čechy", houses: 1, towns: 1, state: "queued", base: "list" },
+          { key: "pl-malopolskie", name: "Małopolskie", houses: 1, towns: 1, state: "none", base: "guide" },
+        ],
+        unknown: { houses: 1, towns: 1 },
+        estimate: { minutes: 20, measured: false },
+      });
+      assert.equal((await status()).houses.regions.rev, rev, "nothing changed: the same rev");
+
+      for (const body of [{}, { regions: [] }, { regions: "cz-moravia" }, { regions: [1] }, { regions: [""] }, { regions: ["cz-moravia"], top: true }, { regions: Array.from({ length: 201 }, (_, i) => `x-${i}`) }]) {
+        const r = await ask(body);
+        assert.deepEqual([r.status, r.body.code, r.body.reasonCode], [400, "house.body", undefined], JSON.stringify(body).slice(0, 80));
+      }
+      // one of them gone from the tree: named, nothing written of the others
+      const gone = await ask({ regions: ["cz-moravia", "cz-silesia"] });
+      assert.deepEqual([gone.status, gone.body.code, gone.body.reasonCode, gone.body.regions], [400, "house.body", "region.unknown", ["cz-silesia"]]);
+      assert.equal(live(w, "cz-moravia").length, 0);
+      assert.equal((await status()).head, s.head, "nothing written");
+
+      // the houses off: the regions said still, and asked for
+      await w.ok(["config", "set", "houses", "off", "--for-tree"], USER);
+      const off = (await status()).houses;
+      assert.deepEqual([off.on, off.regions.items.length], [false, 3]);
+      const made = await ask({ regions: ["cz-moravia", "cz-bohemia", "cz-moravia"] });
+      assert.equal(made.status, 200, JSON.stringify(made.body));
+      assert.deepEqual(Object.keys(made.body).sort(), ["alive", "head", "parent", "queued", "regions"]);
+      assert.deepEqual([made.body.queued, made.body.alive], [["cz-moravia"], ["cz-bohemia"]]);
+      assert.notEqual(made.body.head, made.body.parent);
+      assert.deepEqual(made.body.regions.items[0], { key: "cz-moravia", name: "Morava", houses: 2, towns: 2, state: "queued", base: "list", at: day });
+      assert.notEqual(made.body.regions.rev, rev);
+      assert.deepEqual([live(w, "cz-moravia").length, live(w, "cz-bohemia").length], [1, 1]);
+      assert.deepEqual(queue(w).slice(0, 2), [live(w, "cz-moravia")[0]!.id, live(w, "cz-bohemia")[0]!.id], "on top, in the order asked");
+      const again = await ask({ regions: ["cz-moravia"] });
+      assert.deepEqual([again.status, again.body.queued, again.body.alive], [200, [], ["cz-moravia"]]);
+      assert.equal(live(w, "cz-moravia").length, 1);
+      assert.equal(open(w).list("session").length, 0, "no agent started");
+
+      await w.ok(["mode", "archive"], USER);
+      const archive = await status();
+      assert.ok(!archive.features.includes("house.regions") && !("regions" in archive.houses));
+      const refused = await ask({ regions: ["cz-moravia"] });
+      assert.deepEqual([refused.status, refused.body.code], [409, "house.archive"]);
+    } finally {
+      await w.run(["live", "stop"]);
+    }
+  }, [...FOUR, ["Neznámá Lhota"]]));
+
+test("a part of a list renewed: found and refreshing in the app, the day of the list kept (K4.4, K5.1)", opts, () =>
+  withList(async (w, on) => {
+    on(1);
+    await w.ok(["house", "sources", "gap", "--region", "cz-moravia", "--years", "1650-1700", "--why", "chybí"], AGENT);
+    raise(w);
+    assert.equal(live(w, "cz-moravia").length, 1);
+    const { regionsBridge } = await import("../../src/core/houseregions.ts");
+    const [m] = regionsBridge(open(w)).items;
+    assert.deepEqual([m!.key, m!.state, m!.refreshing, m!.at], ["cz-moravia", "found", true, listOf(w, "cz-moravia").done]);
   }));

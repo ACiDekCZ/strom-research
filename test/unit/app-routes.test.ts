@@ -377,6 +377,8 @@ const COMPUTER_ACTION: [string, string, unknown, string][] = [
   ["POST", "archives/route/x", {}, "archives"],
   ["POST", "archives/ask", {}, "archives"],
   ["GET", "archives/sign", undefined, "archives"],
+  // the sources of regions looked for: in the settings of the research alone (spec 209)
+  ["POST", "houses/regions", { regions: ["cz-bohemia"] }, "houses"],
   ["POST", "directions/suggest/S-A-P0007", { do: "close" }, "directions.suggest"],
   ["POST", "directions/suggest/S-B-P0012", { do: "reopen" }, "directions.suggest"],
   // frames proposed when photos are sorted: a setting (spec 188 §9); nothing else under a photo's frames
