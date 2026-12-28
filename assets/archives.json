@@ -853,12 +853,15 @@
     {
       "host": "dir.icm.edu.pl",
       "name": "Słownik geograficzny Królestwa Polskiego (DIR, ICM)",
-      "level": "allowed",
+      "archive": "dir-icm",
+      "level": "restricted",
+      "byDefault": { "way": "manual", "why": "ai", "says": "set up Anubis to protect the server against the scourge of AI companies aggressively scraping websites" },
+      "browserOnly": true,
       "terms": "https://dir.icm.edu.pl/Slownik_geograficzny/?help",
       "quote": "Uzywając linku \"pobierz skan\", umieszczonego nad skanem, można zapisać go na dysku (jako plik TIFF)",
-      "robots": "none (404)",
-      "scope": "the gazetteer (1880–1902) a page at a time: the page's text first (its \"pobierz tekst\" link), its scan when the text needs checking; never whole volumes",
-      "checked": "2026-11-03",
+      "robots": "/robots.txt none (404) on 2026-11-03; behind the browser check on 2026-12-28",
+      "scope": "the gazetteer (1880–1902), behind a browser check (\"the administrator of this website has set up Anubis to protect the server against the scourge of AI companies aggressively scraping websites\") since 2026-12-28 at the latest: no automated request, the agent's web tools neither — a person looks a place up in their own browser, a page at a time (its text by \"pobierz tekst\", its scan by \"pobierz skan\"); never whole volumes",
+      "checked": "2026-12-28",
       "search": [
         {
           "what": "a place in the gazetteer: its entries and mentions in the text of all volumes (q a name of three letters or more; % any letters; diacritics as written)",
@@ -2087,8 +2090,17 @@
       "name": "Mapy WIG (amateur archive of maps 1919–1939)",
       "level": "unknown",
       "robots": "Disallow: /administration/ · /locale/ · /themes/ · /print.php",
-      "scope": "maps of the Polish Military Geographical Institute: one map at a time; no terms of use found",
-      "checked": "2026-11-03"
+      "scope": "maps of the Polish Military Geographical Institute: one map at a time; no terms of use found, its page on copyright says only that the materials belong to their authors or to those of the site",
+      "checked": "2026-12-28"
+    },
+    {
+      "host": "services.gugik.gov.pl",
+      "name": "GUGiK – Uniwersalna Usługa Geokodowania (UUG)",
+      "level": "unknown",
+      "browserOnly": true,
+      "robots": "User-agent: * · Allow: /$ · /index.php · /cgi-bin/* … · Disallow: /*",
+      "scope": "the geocoding service of the Polish address register (a municipality and a number: the point): it has a public description for programs (/uug/opis.html), no terms of use found, and its robots.txt keeps every robot off /uug/ — a person asks it in their own browser, one address at a time",
+      "checked": "2026-12-28"
     }
   ],
   "censusDays": {

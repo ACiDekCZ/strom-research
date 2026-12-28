@@ -17,7 +17,8 @@ import { countryOf, placeRegions, regionSlug, sourceUnits } from "../../src/core
 import { raiseHouseTasks } from "../../src/core/houseauto.ts";
 import { rankTasks } from "../../src/core/queue.ts";
 import { create, update } from "../../src/core/records.ts";
-import { kindsLacking, regionLists, regionRows, regionStates, shippedSources, type RegionList } from "../../src/core/regionsources.ts";
+import { inPart, kindsLacking, regionLists, regionRows, regionStates, shippedSources, type RegionList } from "../../src/core/regionsources.ts";
+import { termsFor } from "../../src/core/terms.ts";
 import { REGION_SOURCE_KINDS, type House, type Place, type Task } from "../../src/core/model.ts";
 
 const opts = { skip: !hasGit, timeout: 240_000 };
@@ -83,6 +84,7 @@ test("a region of any country without a change of code (K1.6): by the names of i
     [place([["state", "Małopolskie"], ["state", "Polska"]]), "pl-malopolskie sure data"],
     [place([["state", "województwo małopolskie".normalize("NFD")], ["state", "Poland"]]), "pl-malopolskie sure data"],
     [place([], undefined, { parent: "L0008" }), "pl-malopolskie sure data"],
+    [place([["state", "Podkarpackie"], ["state", "Polska"]]), "pl-podkarpackie sure data"],
     [place([["state", "Львівська область"], ["state", "Україна"]]), "ua-львівська sure data"],
     [place([["state", "長野県"], ["state", "日本"]]), "jp-長野県 sure data"],
     [place([["state", "Pennsylvania"], ["state", "USA"]]), "us-pennsylvania sure data"],
@@ -90,8 +92,8 @@ test("a region of any country without a change of code (K1.6): by the names of i
   ] as const)
     assert.equal(said(p), want, JSON.stringify(p));
   // a region that has its list already, named by the record in another language
-  const known = [{ key: "pl-malopolskie", name: "Małopolskie", country: "PL", names: ["Malé Polsko"] }];
-  assert.equal(said(place([["state", "Malé Polsko"], ["state", "Polsko"]]), known), "pl-malopolskie sure data");
+  const known = [{ key: "pl-podkarpackie", name: "Podkarpackie", country: "PL", names: ["Podkarpatsko"] }];
+  assert.equal(said(place([["state", "Podkarpatsko"], ["state", "Polsko"]]), known), "pl-podkarpackie sure data");
   assert.equal(countryOf("Rakousko"), "AT");
   assert.equal(countryOf("Česká republika".normalize("NFD")), "CZ");
   assert.equal(regionSlug("Kraj Vysočina"), "vysocina");
@@ -100,11 +102,14 @@ test("a region of any country without a change of code (K1.6): by the names of i
   for (const word of ["Czech", "Bohemia", "Morav", "Poland", "Austria", "Bavaria", '"CZ"', '"cz', '"AT"', '"DE"', '"PL"']) assert.ok(!code.includes(word), word);
 });
 
-test("no Czech source for Kladsko, Polish Silesia or Saxony (K1.4): the general list, though the point lies in the box of Czechia; not sure — each, and the brief says so", () => {
-  for (const p of [place([["district", "powiat kłodzki"]], [50.4, 16.6]), place([["district", "Ratibor"]], [50.09, 18.2]), place([["state", "Sasko"]], [50.7, 13.3])]) {
+test("no Czech source for Kladsko, Polish Silesia or Saxony (K1.4): the general list or its own, though the point lies in the box of Czechia; not sure — each, and the brief says so", () => {
+  for (const p of [place([["district", "powiat kłodzki"]], [50.4, 16.6]), place([["district", "Ratibor"]], [50.09, 18.2])]) {
     assert.deepEqual(regionsOf(p, undefined, tree), []);
     for (const part of ["town", "house", "special", "look"] as const) assert.deepEqual(sourcesFor(p, part, undefined, tree).map((g) => g.region ?? "general"), ["general"], part);
   }
+  const saxony = place([["state", "Sasko"]], [50.7, 13.3]);
+  assert.deepEqual(regionsOf(saxony, undefined, tree).map((r) => r.id), ["de-saxony"]);
+  assert.deepEqual((["town", "house", "special", "look"] as const).map((part) => sourcesFor(saxony, part, undefined, tree).map((g) => g.region ?? "general").join()), ["Saxony", "Saxony", "general", "general"]);
   const brief = (p: Place) => sourceChecklist({ get: (id: string) => (id === "L0001" ? p : recs[id]) } as unknown as Tree, "L0001", "town").join("\n");
   const unsure = brief(place([], [50.4, 16.6]));
   assert.match(unsure, /its region is not sure \(Bohemia or Kladsko or Lower Silesia\)/u);
@@ -126,16 +131,45 @@ test("the data of the regions hold together: each has a country and a box, its l
       for (const lang of ["cs", "de", "pl"]) assert.ok(l.label?.[lang], `${l.id} ${lang}`);
     }
   }
-  for (const key of ["cz-bohemia", "cz-moravia", "cz-silesia", "at", "by"]) assert.ok(shippedSources(key).length, key);
-  for (const key of ["pl-klodzko", "pl-lower-silesia", "pl-upper-silesia", "de-saxony"]) assert.deepEqual(shippedSources(key), [], key);
+  for (const key of ["cz-bohemia", "cz-moravia", "cz-silesia", "at", "by", "de-saxony", "pl-malopolskie"]) assert.ok(shippedSources(key).length, key);
+  for (const key of ["pl-klodzko", "pl-lower-silesia", "pl-upper-silesia"]) assert.deepEqual(shippedSources(key), [], key);
 });
 
-/** A research with houses in Moravia (L0001, L0002), Bohemia (L0003) and Lesser Poland (L0004), the last known by its state alone. */
+test("Lesser Poland and Saxony (K7.1): shipped sources of the region, by its name in any language, a district or a town of it; what strom ships is a guide — the task of the region goes on, its addresses only where a program may go", () => {
+  for (const [p, want] of [
+    [place([["state", "Malé Polsko"]]), "pl-malopolskie sure data"],
+    [place([["state", "Województwo małopolskie".normalize("NFD")]]), "pl-malopolskie sure data"],
+    [place([["state", "Woiwodschaft Kleinpolen"], ["state", "Polen"]]), "pl-malopolskie sure data"],
+    [place([["district", "powiat nowosądecki"]]), "pl-malopolskie sure data"],
+    [place([["district", "Nowy Targ"], ["state", "Polsko"]]), "pl-malopolskie sure data"],
+    // what lies beside it stays where it was
+    [place([["district", "powiat żywiecki"], ["state", "Polska"]]), "pl-upper-silesia sure data"],
+    [place([["state", "Śląskie"], ["state", "Polska"]], [50.0, 19.15]), "pl-upper-silesia sure data"],
+    [place([["state", "Slovensko"]], [49.3, 20.3]), "sk sure data"],
+    // its point alone never makes it sure
+    [place([], [49.6, 20.6]), "pl-malopolskie unsure position"],
+  ] as const)
+    assert.equal(said(p), want, JSON.stringify(p));
+  for (const key of ["pl-malopolskie", "de-saxony"]) {
+    const items = shippedSources(key);
+    assert.deepEqual(REGION_SOURCE_KINDS.filter((k) => !items.some((x) => x.item.kind === k)), key === "de-saxony" ? [] : ["land-registers"], `${key}: what it lacks the task looks for`);
+    for (const { item, parts } of items) {
+      assert.ok(item.what.length <= 420, `${key} ${item.id}: short`);
+      for (const part of parts) if (item.kind) assert.ok(inPart(item.kind, part), `${key} ${item.id} in ${part}`);
+      const host = /(?:^|\s)((?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,})(?:\/|,|\s|$)/u.exec(item.where ?? "")?.[1];
+      if (host && termsFor({}, host)?.browserOnly) assert.equal(item.by, "hand", `${key} ${item.id}: only a person's browser goes to ${host}`);
+    }
+    for (const part of ["town", "house"] as const) assert.ok(items.some((x) => x.parts.includes(part) && x.item.by === "agent"), `${key} ${part}`);
+  }
+  for (const id of ["slownik", "wig", "address"]) assert.equal(shippedSources("pl-malopolskie").find((x) => x.item.id === id)?.item.by, "hand", id);
+});
+
+/** A research with houses in Moravia (L0001, L0002), Bohemia (L0003) and Subcarpathia (L0004), the last known by its state alone. */
 const FOUR: readonly (readonly [string, ...string[]])[] = [
   ["Lhota", "district:Vyškov"],
   ["Dolní Lhota", "district:okres Hodonín"],
   ["Horní Lhota", "district:Kolín"],
-  ["Mała Lhota", "state:Małopolskie", "state:Polsko"],
+  ["Mała Lhota", "state:Podkarpackie", "state:Polsko"],
 ];
 async function regions(w: World, towns = FOUR) {
   await w.withTree("Lhotákovi");
@@ -206,18 +240,18 @@ test("a region's list in the research (K1.3, K2.1–K2.3): what an agent did not
 
     // nothing of a kind there: written as such; not over a source there is
     assert.equal((await add(["--kind", "numbering", "--none", "--what", "hledáno v katalogu"])).code, 2);
-    const other = ["house", "sources", "add", "--region", "pl-malopolskie"];
+    const other = ["house", "sources", "add", "--region", "pl-podkarpackie"];
     await w.ok([...other, "--kind", "aerial", "--none", "--what", "hledáno na geoportálu"], AGENT);
-    const shown = (await w.ok(["house", "sources", "--region", "Małopolskie".normalize("NFD"), "--json"], AGENT)).json;
-    assert.deepEqual([shown.region, shown.none[0].kind, shown.lacking.includes("aerial"), shown.lacking.includes("topography")], ["pl-malopolskie", "aerial", false, true]);
-    assert.match((await w.ok(["house", "sources", "--region", "pl-malopolskie"], AGENT)).out, /aerial: not there — hledáno na geoportálu/u);
+    const shown = (await w.ok(["house", "sources", "--region", "Podkarpackie".normalize("NFD"), "--json"], AGENT)).json;
+    assert.deepEqual([shown.region, shown.none[0].kind, shown.lacking.includes("aerial"), shown.lacking.includes("topography")], ["pl-podkarpackie", "aerial", false, true]);
+    assert.match((await w.ok(["house", "sources", "--region", "pl-podkarpackie"], AGENT)).out, /aerial: not there — hledáno na geoportálu/u);
     // found after all: the note goes
     await w.ok([...other, "--kind", "aerial", "--what", "Letecké snímky", "--by", "hand"], AGENT);
-    assert.deepEqual(regionRows("pl-malopolskie", regionLists(open(w)).find((l) => l.key === "pl-malopolskie")).none, []);
+    assert.deepEqual(regionRows("pl-podkarpackie", regionLists(open(w)).find((l) => l.key === "pl-podkarpackie")).none, []);
 
     // the overview: each region once, by its houses
     const all = regionStates(open(w));
-    assert.deepEqual(all.regions.map((r) => r.key).sort(), ["cz-moravia", "pl-malopolskie"]);
+    assert.deepEqual(all.regions.map((r) => r.key).sort(), ["cz-moravia", "pl-podkarpackie"]);
     assert.match((await w.ok(["house", "sources"], AGENT)).out, /cz-moravia Morava: no list of its own/u);
     assert.equal(fs.readFileSync(assetPath("housesources.json"), "utf8"), shipped);
     assert.doesNotMatch((await w.ok(["doctor"], USER)).out, /house\.regions|is required/u);
@@ -233,7 +267,7 @@ test("an agent whose pages strom sees: only a site opened in its session goes in
     await w.ok(["house", "add", "L0004", "7"], USER);
     const t = (await w.ok(["task", "add", "Prameny", "--level", "enrich", "--where", "web", "--why", "test", "--done-when", "hotovo", "--json"], USER)).json.task.id as string;
     await w.ok(["session", "start", t], AGENT);
-    const add = (url: string) => w.run(["house", "sources", "add", "--region", "pl-malopolskie", "--kind", "cadastre", "--what", "Katastrální mapy", "--url", url, "--opened"], AGENT);
+    const add = (url: string) => w.run(["house", "sources", "add", "--region", "pl-podkarpackie", "--kind", "cadastre", "--what", "Katastrální mapy", "--url", url, "--opened"], AGENT);
     assert.equal((await add("https://mapy.example.org/kat")).code, 2);
     const tree = open(w);
     const session = tree.list<{ id: string; state: string } & House>("session" as never).find((s) => (s as { state: string }).state === "open")!;
@@ -245,17 +279,17 @@ test("an agent whose pages strom sees: only a site opened in its session goes in
 
     // the same region said in another language: another key, joined, one list
     await w.ok(["place", "add", "Nová Lhota", "--kind", "village"]);
-    await w.ok(["place", "identify", "L0005", "--lat", "41", "--lon", "-3.7", "--jurisdiction", "state:Malé Polsko", "--jurisdiction", "state:Polsko", "--why", "podle matriky"], AGENT);
-    assert.equal(placeRegions(open(w), open(w).get<Place>("L0005")).regions[0]!.key, "pl-male-polsko");
+    await w.ok(["place", "identify", "L0005", "--lat", "41", "--lon", "-3.7", "--jurisdiction", "state:Podkarpatsko", "--jurisdiction", "state:Polsko", "--why", "podle matriky"], AGENT);
+    assert.equal(placeRegions(open(w), open(w).get<Place>("L0005")).regions[0]!.key, "pl-podkarpatsko");
     await w.ok(["house", "add", "L0005", "1"], USER);
-    await w.ok(["house", "sources", "add", "--region", "pl-male-polsko", "--kind", "pictures", "--what", "Pohlednice", "--by", "hand"], AGENT);
+    await w.ok(["house", "sources", "add", "--region", "pl-podkarpatsko", "--kind", "pictures", "--what", "Pohlednice", "--by", "hand"], AGENT);
     assert.equal(regionLists(open(w)).length, 2);
-    await w.ok(["house", "sources", "region", "pl-male-polsko", "--same-as", "pl-malopolskie"], AGENT);
+    await w.ok(["house", "sources", "region", "pl-podkarpatsko", "--same-as", "pl-podkarpackie"], AGENT);
     const lists = regionLists(open(w));
-    assert.deepEqual(lists.map((x) => [x.key, x.sources.length, x.names, x.was]), [["pl-malopolskie", 2, ["Malé Polsko"], ["pl-male-polsko"]]]);
-    assert.deepEqual(regionStates(open(w)).regions.map((r) => [r.key, r.places]), [["pl-malopolskie", ["L0004", "L0005"]]]);
+    assert.deepEqual(lists.map((x) => [x.key, x.sources.length, x.names, x.was]), [["pl-podkarpackie", 2, ["Podkarpatsko"], ["pl-podkarpatsko"]]]);
+    assert.deepEqual(regionStates(open(w)).regions.map((r) => [r.key, r.places]), [["pl-podkarpackie", ["L0004", "L0005"]]]);
     // a name of another list is refused, a shipped region is never joined to one of its own
-    assert.equal((await w.run(["house", "sources", "region", "pl-malopolskie", "--same-as", "cz-moravia"], AGENT)).code, 2);
+    assert.equal((await w.run(["house", "sources", "region", "pl-podkarpackie", "--same-as", "cz-moravia"], AGENT)).code, 2);
   } finally {
     w.cleanup();
   }
@@ -422,10 +456,15 @@ test("the brief of a region's task (K1.2, K2.1, K6.1) and of its municipalities,
     assert.doesNotMatch(brief, /# Method: the history of a house\n|house add look-check/u);
 
     // a region of a country strom ships nothing of: made from nothing, by the names of its record
-    const pl = createRegion(w, "pl-malopolskie");
+    const pl = createRegion(w, "pl-podkarpackie");
     const bare = (await w.ok(["brief", pl], AGENT)).out;
     assert.match(bare, /strom ships no source of this region/u);
     assert.doesNotMatch(bare, /Bohemia|\bČechy\b/u);
+    // one strom ships a list of (K7.1): the list a guide, the task checks and completes it
+    const guided = (await w.ok(["brief", createRegion(w, "pl-malopolskie")], AGENT)).out;
+    assert.match(guided, /strom ships it, for this research it is checked, corrected and completed here/u);
+    assert.match(guided, /by hand: .*Słownik geograficzny/u);
+    assert.match(guided, /nothing said of: land-registers/u);
 
     // found by the region's task and by a house's: in the brief of every municipality and house there
     await w.ok(["house", "sources", "add", "--region", "cz-moravia", "--kind", "numbering", "--what", "Číslování podle krajského úřadu", "--by", "hand"], AGENT);

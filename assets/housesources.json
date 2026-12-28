@@ -214,7 +214,62 @@
       "names": ["Sachsen", "Freistaat Sachsen", "Königreich Sachsen", "Kurfürstentum Sachsen", "Sasko", "Saské království", "Saxony", "Saksonia", "Oberlausitz", "Horní Lužice", "Upper Lusatia", "Vogtland"],
       "notNames": ["Sachsen-Anhalt", "Sasko-Anhaltsko", "Saxony-Anhalt", "Saksonia-Anhalt", "Sachsen-Altenburg", "Sachsen-Coburg", "Sachsen-Meiningen", "Sachsen-Weimar", "Provinz Sachsen", "Dolní Sasko", "Lower Saxony", "Dolna Saksonia"],
       "cities": ["Dresden", "Drážďany", "Drezno", "Leipzig", "Lipsko", "Lipsk", "Chemnitz", "Saská Kamenice"],
-      "districts": ["Annaberg", "Aue-Schwarzenberg", "Auerbach", "Bautzen", "Budyšín", "Borna", "Chemnitz", "Dippoldiswalde", "Döbeln", "Dresden", "Erzgebirgskreis", "Freiberg", "Glauchau", "Görlitz", "Zhořelec", "Kamenz", "Leipzig", "Löbau", "Marienberg", "Meißen", "Míšeň", "Mittelsachsen", "Nordsachsen", "Oelsnitz", "Pirna", "Plauen", "Sächsische Schweiz", "Sächsische Schweiz-Osterzgebirge", "Sebnitz", "Vogtlandkreis", "Zittau", "Žitava", "Zwickau", "Cvikov nad Muldou"]
+      "districts": ["Annaberg", "Aue-Schwarzenberg", "Auerbach", "Bautzen", "Budyšín", "Borna", "Chemnitz", "Dippoldiswalde", "Döbeln", "Dresden", "Erzgebirgskreis", "Freiberg", "Glauchau", "Görlitz", "Zhořelec", "Kamenz", "Leipzig", "Löbau", "Marienberg", "Meißen", "Míšeň", "Mittelsachsen", "Nordsachsen", "Oelsnitz", "Pirna", "Plauen", "Sächsische Schweiz", "Sächsische Schweiz-Osterzgebirge", "Sebnitz", "Vogtlandkreis", "Zittau", "Žitava", "Zwickau", "Cvikov nad Muldou"],
+      "town": [
+        { "id": "hov", "kind": "topography", "what": "the Historisches Ortsverzeichnis von Sachsen: the municipality's form, inhabitants, lordship, parish, old names, literature — no single houses", "where": "hov.isgv.de", "by": "agent" },
+        { "id": "schumann", "kind": "topography", "what": "Schumann and Schiffner's lexicon of Saxony (1814–1833), by name: the municipality, its houses, mills, farms, its lordship", "where": "its volumes linked from de.wikisource.org/wiki/August_Schumann", "by": "agent" },
+        { "id": "kirchengalerie", "kind": "topography", "what": "Sachsens Kirchen-Galerie (1837–1848): the parish and its villages; Upper Lusatia is volume 14", "where": "its volumes linked from de.wikisource.org/wiki/Sachsens_Kirchen-Galerie", "by": "agent" },
+        { "id": "old-maps", "kind": "cadastre", "what": "the topographic maps of Saxony from 1781 beside today's", "where": "www.landesvermessung.sachsen.de/slider-historische-karten-6606.html", "by": "agent" },
+        { "id": "cadastral-maps", "kind": "cadastre", "what": "the cadastral maps from 1835 on: in the reading rooms of the State Archive, today's at the surveying office of the district", "where": "www.archiv.sachsen.de/karten-plaene-geobasisdaten-8291.html", "by": "hand" },
+        { "id": "court-books", "kind": "land-registers", "what": "the books of the local courts (Gerichtsbücher, 15th century – about 1856): purchases and mortgages of the holdings, by the seat of the court, nearly all online", "where": "the State Archive's fond 12613, www.archiv.sachsen.de/gerichtsbuecher-8241.html", "by": "agent" },
+        { "id": "court-books-index", "kind": "land-registers", "what": "which court books speak of the municipality, and in which archive (the towns' of Upper Lusatia too)", "where": "www.saechsische-gerichtsbuecher.de/ortsuche/", "by": "agent" },
+        { "id": "field-names", "kind": "field-names", "what": "the field names of nearly every municipality with a sketch map (Flurnamenstelle, mostly from 1904): in the reading room in Dresden", "where": "the State Archive's fond 13403", "by": "hand" },
+        { "id": "pictures", "kind": "pictures", "what": "pictures of the municipality under a free licence: its category, each with its licence and what it shows", "where": "Wikimedia Commons", "by": "agent" },
+        { "id": "bildarchiv", "kind": "pictures", "what": "old photographs, drawings and postcards by the name of the place; no terms on its page: a lead, no picture taken before its terms are known", "where": "bild.isgv.de", "by": "agent" },
+        { "id": "numbering", "kind": "numbering", "what": "how its houses were numbered: the numbers of the fire insurance (from 1784; Upper Lusatia its own, 1788–1848), one after another, a divided house with a letter; new registers with new numbers after the law of 1862, street numbers later — the years differ by the municipality: from its registers (two numbers side by side)", "by": "agent" },
+        { "id": "fire-insurance", "kind": "numbering", "what": "the valuation books of the fire insurance (from about 1855) with the plans and lists of its numbers: in the reading room", "where": "the State Archive's fond 10740", "by": "hand" },
+        { "id": "web", "what": "the municipality's web, its chronicle, its Wikipedia page: its history, its mills, its fires", "by": "agent" }
+      ],
+      "house": [
+        { "id": "address", "kind": "address", "what": "the address of today: the municipality, street, number and its point (a file of all Saxony, renewed each quarter); old house numbers are not in it", "where": "www.geodaten.sachsen.de/downloadbereich-hauskoordinaten-4172.html", "by": "agent" },
+        { "id": "aerial-old", "kind": "aerial", "what": "the aerial photos of 1965, 1975 and from 1995 beside today's: does the old building stand, a farmstead", "where": "www.landesvermessung.sachsen.de/slider-historische-luftbilder-6020.html", "by": "agent" },
+        { "id": "house-court-books", "kind": "land-registers", "what": "the holding in the court books: its holders, purchase contracts, mortgages; before the numbers by the holder's name", "by": "agent" },
+        { "id": "land-books", "kind": "land-registers", "what": "the land books (Grund- und Hypothekenbücher from 1843, Grundbücher from 1900): mostly at the Amtsgericht of the place, asked with the cadastral area; losses after 1945", "where": "www.archiv.sachsen.de/grundbuecher-8265.html", "by": "hand" },
+        { "id": "skeleton", "what": "what the municipality's skeleton has of this number: the topography, a field name at its point", "by": "agent" },
+        { "id": "local", "what": "local websites about the houses (the municipality's, a local history society's)", "by": "agent" }
+      ]
+    },
+    {
+      "id": "pl-malopolskie",
+      "name": "Lesser Poland",
+      "bbox": [19.08, 49.17, 21.43, 50.52],
+      "country": "PL",
+      "districtWords": ["powiat", "pow", "okres", "okr", "Kreis", "Landkreis", "district"],
+      "label": { "cs": "Malopolsko", "de": "Kleinpolen", "pl": "Małopolskie" },
+      "names": ["Małopolskie", "Małopolska", "Malopolsko", "Malopolské vojvodství", "Malé Polsko", "Kleinpolen", "Lesser Poland", "Little Poland", "Malopolska"],
+      "cities": ["Kraków", "Krakov", "Krakau", "Cracow", "Tarnów", "Nowy Sącz", "Nový Sandec", "Neu Sandez"],
+      "districts": ["bocheński", "chrzanowski", "gorlicki", "krakowski", "limanowski", "miechowski", "myślenicki", "nowosądecki", "nowotarski", "olkuski", "oświęcimski", "proszowicki", "suski", "tarnowski", "tatrzański", "wadowicki", "wielicki", "Bochnia", "Brzesko", "Chrzanów", "Dąbrowa Tarnowska", "Gorlice", "Kraków", "Krakov", "Krakau", "Limanowa", "Miechów", "Myślenice", "Nowy Sącz", "Nowy Targ", "Nový Targ", "Olkusz", "Oświęcim", "Osvětim", "Proszowice", "Sucha Beskidzka", "Tarnów", "Wadowice", "Wieliczka", "Zakopane"],
+      "town": [
+        { "id": "ihpan", "kind": "topography", "what": "the historical-geographical dictionary of the Polish lands in the Middle Ages, its Kraków part (entries A–N): the municipality's names, position, holders, parish up to the 16th century — no single houses; found by the list of its letter", "where": "www.slownik.ihpan.edu.pl/browse.php?d=3", "by": "agent" },
+        { "id": "slownik", "kind": "topography", "what": "the Słownik geograficzny Królestwa Polskiego (1880–1902), by name: the municipality, its houses and inhabitants, the estate, mills, farms; the site lets in only a person's browser", "where": "dir.icm.edu.pl/Slownik_geograficzny", "by": "hand" },
+        { "id": "galician-cadastre", "kind": "cadastre", "what": "the Galician cadastre (1785, 1817, about 1844–1852): its maps and written operates — whether the municipality is among those online", "where": "the National Archive in Kraków, fond 29/280 (ank.gov.pl, Zbiory online)", "by": "hand" },
+        { "id": "josephine", "kind": "cadastre", "what": "the first military survey of Galicia (1779–1783) with its descriptions of the villages: an edition in volumes by the region, in a library", "where": "iaepan.edu.pl/galicja", "by": "hand" },
+        { "id": "wig", "kind": "cadastre", "what": "the Polish military maps of 1919–1939 (WIG, 1:25 000 and 1:100 000): the buildings, mills and solitudes; the materials belong to their authors: to look at and to cite, no clip of them kept", "where": "polski.mapywig.org", "by": "hand" },
+        { "id": "prng", "kind": "field-names", "what": "the state register of geographical names (PRNG): today's official names of the places, waters and hills; field names hardly", "where": "www.geoportal.gov.pl, Państwowy Rejestr Nazw Geograficznych", "by": "agent" },
+        { "id": "sadeczyzna", "kind": "field-names", "what": "Pawłowski's Nazwy miejscowe Sądeczyzny (1965): the field names and waters of the Nowy Sącz region alone", "where": "rep.up.krakow.pl/xmlui/handle/11716/2147", "by": "hand" },
+        { "id": "pictures", "kind": "pictures", "what": "pictures of the municipality under a free licence: its category and the postcards of Lesser Poland by the district, each with its licence and what it shows", "where": "Wikimedia Commons, Category:Postcards_of_Lesser_Poland_Voivodeship", "by": "agent" },
+        { "id": "nac", "kind": "pictures", "what": "old photographs of the National Digital Archive, by the name of the municipality; they open only in a person's browser (Szukaj w Archiwach)", "where": "www.nac.gov.pl", "by": "hand" },
+        { "id": "numbering", "kind": "numbering", "what": "how its houses were numbered: numbers in the registers from about 1783, a new house the next free one wherever it stood, renumbered in some villages about the 1850s after the cadastre — no rule for the region: from the municipality's registers (two numbers side by side)", "by": "agent" },
+        { "id": "registers", "what": "the land registers of the estate (holders, purchase contracts)", "by": "hand" },
+        { "id": "web", "what": "the municipality's web, its chronicle, its Wikipedia page: its history, its mills, its fires", "by": "agent" }
+      ],
+      "house": [
+        { "id": "address", "kind": "address", "what": "the address of today and its point in the state register of addresses, by the municipality and the number with their diacritics; its robots.txt keeps programs off: in the person's browser", "where": "services.gugik.gov.pl/uug", "by": "hand" },
+        { "id": "ortho", "kind": "aerial", "what": "the orthophotos from 1957 on: the years there are by the index of sheets in the viewer; does the old building stand, a farmstead", "where": "www.geoportal.gov.pl, Ortofotomapa", "by": "agent" },
+        { "id": "aerial-old", "kind": "aerial", "what": "the archival aerial photos from 1951 on: a preview free in the viewer (Skorowidze, Zdjęcia lotnicze), the full one ordered by the person", "where": "www.geoportal.gov.pl, Fotogrametryczne zdjęcia lotnicze", "by": "agent" },
+        { "id": "skeleton", "what": "what the municipality's skeleton has of this number: the topography, a field name at its point", "by": "agent" },
+        { "id": "local", "what": "local websites about the houses (the municipality's, a local history society's)", "by": "agent" }
+      ]
     }
   ]
 }

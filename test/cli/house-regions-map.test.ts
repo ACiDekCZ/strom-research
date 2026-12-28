@@ -51,6 +51,8 @@ test("a region above the municipality by its name alone, by its kind or in the t
     [place("Lhota, województwo podkarpackie, Polska".normalize("NFD")), "pl-podkarpackie sure data"],
     [place("Lhota, powiat lhotecki, Podkarpackie, Polska"), "pl-podkarpackie sure data"],
     [place("Lhota, Podkarpackie, Polska"), "pl-podkarpackie unsure data"],
+    // a region strom ships is known as one
+    [place("Lhota, Małopolskie, Polska".normalize("NFD")), "pl-malopolskie sure data"],
     [place("Lhota, powiat lhotecki, Polska"), "pl sure data"],
     [place("Lhota, Polska"), "pl sure data"],
     // a town of the name is no region

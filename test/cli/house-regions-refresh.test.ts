@@ -22,12 +22,12 @@ const USER = { tty: true };
 const LIVE = ["open", "doing", "parked", "waiting"];
 const open = (w: World) => Tree.open(w.cwd, w.env);
 
-/** A research with houses in Moravia (L0001, L0002), Bohemia (L0003) and Lesser Poland (L0004), the last known by its state alone. */
+/** A research with houses in Moravia (L0001, L0002), Bohemia (L0003) and Subcarpathia (L0004), the last known by its state alone. */
 const FOUR: readonly (readonly [string, ...string[]])[] = [
   ["Lhota", "district:Vyškov"],
   ["Dolní Lhota", "district:okres Hodonín"],
   ["Horní Lhota", "district:Kolín"],
-  ["Mała Lhota", "state:Małopolskie", "state:Polsko"],
+  ["Mała Lhota", "state:Podkarpackie", "state:Polsko"],
 ];
 async function regions(w: World, towns = FOUR) {
   await w.withTree("Lhotákovi");
@@ -339,7 +339,7 @@ test("the regions in the app: /status houses.regions and POST /houses/regions, t
         items: [
           { key: "cz-moravia", name: "Morava", houses: 2, towns: 2, state: "found", base: "list", at: day },
           { key: "cz-bohemia", name: "Čechy", houses: 1, towns: 1, state: "queued", base: "list" },
-          { key: "pl-malopolskie", name: "Małopolskie", houses: 1, towns: 1, state: "none", base: "guide" },
+          { key: "pl-podkarpackie", name: "Podkarpackie", houses: 1, towns: 1, state: "none", base: "guide" },
         ],
         unknown: { houses: 1, towns: 1 },
         estimate: { minutes: 20, measured: false },

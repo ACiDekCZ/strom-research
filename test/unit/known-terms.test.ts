@@ -33,7 +33,7 @@ test("the list: each archive with its level, terms and the sentence quoted, the 
   const level = (h: string) => termsFor({}, h)?.level;
   assert.equal(level("www.szukajwarchiwach.gov.pl"), "restricted");
   assert.equal(level("photos.szukajwarchiwach.gov.pl"), "restricted");
-  for (const h of ["aron.vychodoceskearchivy.cz", "imgx.vychodoceskearchivy.cz", "portal.nacr.cz", "archiv.gov.cz", "data.matricula-online.eu", "kramerius.mzk.cz", "kramerius5.nkp.cz", "ndk.cz", "geneteka.genealodzy.pl", "metryki.genealodzy.pl", "skanoteka.genealodzy.pl", "polona.pl", "www.sbc.org.pl", "dir.icm.edu.pl"])
+  for (const h of ["aron.vychodoceskearchivy.cz", "imgx.vychodoceskearchivy.cz", "portal.nacr.cz", "archiv.gov.cz", "data.matricula-online.eu", "kramerius.mzk.cz", "kramerius5.nkp.cz", "ndk.cz", "geneteka.genealodzy.pl", "metryki.genealodzy.pl", "skanoteka.genealodzy.pl", "polona.pl", "www.sbc.org.pl"])
     assert.equal(level(h), "allowed", h);
   for (const h of ["www.mza.cz", "mza.cz", "images.soalitomerice.cz", "images.archives.cz", "digi.nacr.cz", "www.szukajwarchiwach.gov.pl", "swietogen.genbaza.pl", "www.basia.famula.pl", "www.metrikai.lt"]) {
     assert.equal(level(h), "restricted", h);
@@ -83,7 +83,11 @@ test("the list: each archive with its level, terms and the sentence quoted, the 
   assert.equal(level("www.familysearch.org"), "forbidden");
   assert.equal(level("www.portafontium.eu"), "restricted");
   assert.equal(level("mapy.geoportal.gov.pl"), "restricted");
-  for (const h of ["genealogiawarchiwach.pl", "fbc.pionier.net.pl", "tsdial.archives.gov.ua"]) {
+  // the gazetteer, behind a check set up against AI crawlers (2026-12-28): a person's browser, by default the person's hand
+  assert.equal(level("dir.icm.edu.pl"), "restricted");
+  assert.deepEqual([termsFor({}, "dir.icm.edu.pl")?.browserOnly, termsFor({}, "dir.icm.edu.pl")?.byDefault?.way], [true, "manual"]);
+  // the geocoding service: its robots.txt closes it, no terms of use that would open it
+  for (const h of ["genealogiawarchiwach.pl", "fbc.pionier.net.pl", "tsdial.archives.gov.ua", "services.gugik.gov.pl"]) {
     assert.equal(level(h), "unknown", h);
     assert.equal(termsFor({}, h)?.browserOnly, true, h);
   }
@@ -365,6 +369,7 @@ const BY_HAND: Record<string, { hosts: string[]; kind?: string; refuses?: KnownT
   "gov-genealogy": { hosts: ["gov.genealogy.net"], kind: "robots", refuses: { ai: ["GPTBot"] }, more: ["terms"] },
   "online-ofb": { hosts: ["online-ofb.de"], kind: "robots", refuses: { ai: ["GPTBot"] }, more: ["terms"] },
   "wiki-genealogy": { hosts: ["wiki.genealogy.net"] },
+  "dir-icm": { hosts: ["dir.icm.edu.pl"] },
   "la-berlin": { hosts: ["content.landesarchiv-berlin.de", "landesarchiv-berlin.de", "www.landesarchiv-berlin.de"], kind: "terms", refuses: { all: true } },
   "la-bw": { hosts: ["www.la-bw.de", "www.landesarchiv-bw.de"], kind: "terms", refuses: { all: true } },
   ancestry: { hosts: ["ancestry.com", "ancestry.de"] },
@@ -432,7 +437,7 @@ test("the list, every host: a milder way than by hand is closed only at the arch
   }
   for (const v of Object.values(closed)) v.sort();
   assert.deepEqual(closed, {
-    ai: ["gov.genealogy.net", "lagis.hessen.de", "metrikai.lt", "online-ofb.de", "wiki.genealogy.net", "www.lagis-hessen.de"],
+    ai: ["dir.icm.edu.pl", "gov.genealogy.net", "lagis.hessen.de", "metrikai.lt", "online-ofb.de", "wiki.genealogy.net", "www.lagis-hessen.de"],
     closed: ["archivnimapy.cuzk.cz", "digi.nacr.cz", "images.archives.cz", "images.soalitomerice.cz"],
     consent: ["content.landesarchiv-berlin.de", "landesarchiv-berlin.de", "www.la-bw.de", "www.landesarchiv-berlin.de", "www.landesarchiv-bw.de"],
   });
