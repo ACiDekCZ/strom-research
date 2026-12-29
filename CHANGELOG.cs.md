@@ -7,7 +7,7 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 ## 1.48.0
 
-*Připravuje se: bety do 1.48.0-beta.2. Oddíl bude úplný s vydáním.*
+*Připravuje se: bety do 1.48.0-beta.3. Oddíl bude úplný s vydáním.*
 
 - **Domy: prameny každého území si výzkum zjistí sám:** se zapnutou *Historií domů* agent jednou zjistí, odkud se dá
   čerpat historie domů v každém území, kde se domy zkoumají (Čechy, Morava, Sasko…): adresy, topografie, katastr,

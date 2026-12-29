@@ -7,7 +7,7 @@ The changes of each version in short. The full notes and the install lines are o
 
 ## 1.48.0
 
-*In preparation: the betas up to 1.48.0-beta.2. The section is complete with the release.*
+*In preparation: the betas up to 1.48.0-beta.3. The section is complete with the release.*
 
 - **Houses: the sources of each region found by the research itself:** with *House history* on, the agent looks once
   for where the history of houses can be drawn from in each region where houses are researched (Bohemia, Moravia,
