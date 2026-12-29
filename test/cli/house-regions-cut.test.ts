@@ -270,6 +270,56 @@ test("an address left out by the person is not written again by an agent, though
   }
 });
 
+test("a shipped source left out by the person: its address is not written by an agent as a source of the region's own either; one that stands and the person's own word as before", opts, async () => {
+  const key = "pl-malopolskie";
+  const address = (where = "") => /^[^\s/]+\.[^\s]+$/u.test(where);
+  const [item, other] = shippedSources(key).map((x) => x.item).filter((x) => x.kind && address(x.where));
+  const worded = shippedSources(key).map((x) => x.item).find((x) => x.kind && x.where && !address(x.where))!;
+  assert.ok(item && other && worded, "shipped sources with an address, and one in words");
+  const w = new World();
+  try {
+    await towns(w, ["Małopolskie"]);
+    const sources = () => regionLists(open(w))[0]?.sources ?? [];
+    const add = (kind: string, what: string, url: string | undefined, how: object = AGENT) => w.run(["house", "sources", "add", "--region", key, "--kind", kind, "--what", what, "--by", "hand", ...(url ? ["--url", url] : [])], how);
+    for (const x of [item, worded]) await w.ok(["house", "sources", "mark", x.id, "--region", key, "--off", "není k věci"], USER);
+    const before = sources();
+    assert.deepEqual(before.map((s) => [s.of, s.off?.by]), [[item.id, "user"], [worded.id, "user"]]);
+    // under its kind or another one, however the address is written
+    for (const [kind, url] of [[item.kind!, `https://${item.where!}`], ["numbering", `http://www.${item.where!.replace(/^www\./u, "")}/`]] as const) {
+      const no = await add(kind, "Po svém · Лхота".normalize("NFD"), url);
+      assert.equal(no.code, 2, `${kind} ${no.out}`);
+      assert.ok(no.err.includes(`${item.id} "${item.what}", ${item.where} (left out): the person's word`), no.err);
+      assert.deepEqual(sources(), before, kind);
+    }
+    // the one with no address: in its words
+    const no = await add(worded.kind!, worded.what.toUpperCase().normalize("NFD"), undefined);
+    assert.equal(no.code, 2, no.out);
+    assert.match(no.err, /\(left out\): the person's word/u);
+    assert.deepEqual(sources(), before);
+    // a shipped one that stands: a source of the region's own beside it, as before
+    const beside = await add(other.kind!, "Vedle dodávaného", `https://${other.where!}`);
+    assert.equal(beside.code, 0, beside.err);
+    assert.deepEqual(sources().slice(2).map((s) => [s.of, s.what]), [[undefined, "Vedle dodávaného"]]);
+    // the person's own: written, the shipped one left out still
+    const own = await add(item.kind!, "Vlastní slova", `https://${item.where!}`, USER);
+    assert.equal(own.code, 0, own.err);
+    assert.deepEqual(sources().map((s) => [s.of, s.what, !!s.off]), [[item.id, undefined, true], [worded.id, undefined, true], [undefined, "Vedle dodávaného", false], [undefined, "Vlastní slova", false]]);
+    // corrected before it was left out: the address it had on the list then
+    await w.ok(["house", "sources", "add", "--region", key, "--of", other.id, "--url", "https://mapy.example.org/nove"], USER);
+    await w.ok(["house", "sources", "mark", other.id, "--region", key, "--off", "není k věci"], USER);
+    assert.equal((await add("numbering", "Jinak", "https://mapy.example.org/nove/")).code, 2);
+    // what the agent wrote before and the person kept stays usable; taken back in, nothing is refused
+    await w.ok(["house", "sources", "mark", other.id, "--region", key, "--on"], USER);
+    assert.equal((await add("numbering", "Jinak", "https://mapy.example.org/nove/")).code, 0);
+    await w.ok(["house", "sources", "mark", other.id, "--region", key, "--off", "není k věci"], USER);
+    const kept = await add("numbering", "Jinak, 2. vydání", "https://mapy.example.org/nove");
+    assert.equal(kept.code, 0, kept.err);
+    assert.equal(sources().filter((s) => s.kind === "numbering").length, 1);
+  } finally {
+    w.cleanup();
+  }
+});
+
 test("left out by the person under the other name: a shipped source at that address is out too, with a word of the research of it or none; two ways to set it right both stay", opts, async () => {
   const item = shippedSources("pl-malopolskie").map((x) => x.item).find((x) => x.kind && /^[^\s/]+\.[^\s]+$/u.test(x.where ?? ""))!;
   assert.ok(item, "a shipped source with an address");

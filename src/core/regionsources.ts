@@ -454,18 +454,31 @@ function writeList(tree: Tree, r: RegionOf, origin: HouseOrigin, summary: string
 const personsWord = (what: string): UsageError =>
   new UsageError(`${what}: the person's word, it stays`, { code: "house.sources.person", hint: "leave it as it is; another source of the kind: strom house sources add --region … --kind … --what …" });
 
+/** The shipped sources the person left out, each as the list shows it: its ID, its words, its address where it has one. */
+function shippedOut(l: HouseRegion): HouseRegionSource[] {
+  return shippedSources(l.key).flatMap(({ item }) => {
+    const x = l.sources.find((y) => y.of === item.id && y.off);
+    if (!x) return [];
+    const { of: _, ...said } = x;
+    const url = x.url ?? (addressOf(item.where) ? item.where : undefined);
+    const kind = x.kind ?? item.kind;
+    return [{ ...said, id: item.id, what: x.what ?? item.what, ...(kind ? { kind } : {}), ...(url ? { url } : {}) }];
+  });
+}
+
 /**
  * The source of the list a source said is — of more at one address the one of its kind, of more of its kind the one in its
  * words — and the one among them the person left out, unless what stands is of that kind: beside another left out of the
- * same kind, in its own words alone (what the person saw and kept).
+ * same kind, in its own words alone (what the person saw and kept). A shipped one left out counts as it was on the list.
  */
 function sameInList(l: HouseRegion, s: Partial<HouseRegionSource>): { same?: HouseRegionSource; out?: HouseRegionSource } {
   const all = l.sources.filter((x) => sameSource(x, s)).sort((a, b) => Number(!!a.off) - Number(!!b.off));
+  const shipped = shippedOut(l).filter((x) => sameSource(x, s));
   const ofKind = all.filter((x) => x.kind === s.kind);
   const inWords = ofKind.filter((x) => norm(x.what) === norm(s.what));
   const same = [...inWords, ...ofKind, ...all][0];
-  const kept = [...inWords, ...(ofKind.some((x) => x.off) ? [] : ofKind)].some((x) => !x.off);
-  const out = kept ? undefined : [...ofKind, ...all].find((x) => x.off);
+  const kept = [...inWords, ...([...ofKind, ...shipped.filter((x) => x.kind === s.kind)].some((x) => x.off) ? [] : ofKind)].some((x) => !x.off);
+  const out = kept ? undefined : [...ofKind, ...all, ...shipped].find((x) => x.off);
   return { ...(same ? { same } : {}), ...(out ? { out } : {}) };
 }
 
