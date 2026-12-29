@@ -454,13 +454,29 @@ function writeList(tree: Tree, r: RegionOf, origin: HouseOrigin, summary: string
 const personsWord = (what: string): UsageError =>
   new UsageError(`${what}: the person's word, it stays`, { code: "house.sources.person", hint: "leave it as it is; another source of the kind: strom house sources add --region … --kind … --what …" });
 
+/**
+ * The source of the list a source said is — of more at one address the one of its kind, of more of its kind the one in its
+ * words — and the one among them the person left out, unless what stands is of that kind: beside another left out of the
+ * same kind, in its own words alone (what the person saw and kept).
+ */
+function sameInList(l: HouseRegion, s: Partial<HouseRegionSource>): { same?: HouseRegionSource; out?: HouseRegionSource } {
+  const all = l.sources.filter((x) => sameSource(x, s)).sort((a, b) => Number(!!a.off) - Number(!!b.off));
+  const ofKind = all.filter((x) => x.kind === s.kind);
+  const inWords = ofKind.filter((x) => norm(x.what) === norm(s.what));
+  const same = [...inWords, ...ofKind, ...all][0];
+  const kept = [...inWords, ...(ofKind.some((x) => x.off) ? [] : ofKind)].some((x) => !x.off);
+  const out = kept ? undefined : [...ofKind, ...all].find((x) => x.off);
+  return { ...(same ? { same } : {}), ...(out ? { out } : {}) };
+}
+
 /** A source written into a region's list: a new one, or (of) what is right of a shipped one. An agent never writes over the person's word, nor again what the person left out. */
 export function addRegionSource(tree: Tree, r: RegionOf, s: Omit<HouseRegionSource, "id" | "at">): { list: RegionList; id: string } {
   let id = "";
   const person = s.origin === "user";
   const list = writeList(tree, r, s.origin, `+source ${s.none ? "(none) " : ""}${s.kind ?? s.of ?? ""}`.trim(), (l) => {
-    const same = l.sources.find((x) => sameSource(x, s));
-    if (!person && same && (same.off || same.origin === "user")) throw personsWord(`${same.id} "${same.what ?? same.of ?? same.kind}"${same.off ? " (left out)" : ""}`);
+    const { same, out } = sameInList(l, s);
+    const no = person ? undefined : (out ?? (same?.origin === "user" ? same : undefined));
+    if (no) throw personsWord(`${no.id} "${no.what ?? no.of ?? no.kind}"${no.off ? `${no.url ? `, ${no.url}` : ""} (left out)` : ""}`);
     if (s.of && !person && l.sources.some((x) => x.of === s.of && x.off)) throw personsWord(`${s.of} (left out)`);
     // a kind there is a source of is not "not found", and the other way round the note goes once one is
     if (s.none && kindOf(l, r.key, s.kind)) throw new UsageError(`the list has a source of ${s.kind} already`, { code: "house.sources.none", hint: `strom house sources --region ${r.key}` });

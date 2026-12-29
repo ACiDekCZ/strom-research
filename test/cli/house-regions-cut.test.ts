@@ -226,6 +226,50 @@ test("left out by the person: out in the joined list too, however the other list
   }
 });
 
+test("an address left out by the person is not written again by an agent, though the list has it once more under another kind: refused with the reason, the other row as it was; what the person kept stays usable", opts, async () => {
+  const url = "https://mapy.example.org/kat";
+  const w = new World();
+  try {
+    await towns(w, ["Podkarpackie", "Karpatenvorland"]);
+    lists(w, {
+      L0001: [list(NEW, "Podkarpackie", { done: "2026-11-04", sources: [src("s1", { kind: "cadastre", what: "Katastr", url, by: "agent" })] })],
+      L0002: [list(OLD, "Karpatenvorland", { done: "2026-11-05", sources: [src("s1", { kind: "pictures", what: "Pohlednice", url, by: "agent", off: OFF })] })],
+    });
+    raise(w);
+    const sources = () => regionLists(open(w))[0]!.sources;
+    const add = (kind: string, what: string, how: object = AGENT) => w.run(["house", "sources", "add", "--region", NEW, "--kind", kind, "--what", what, "--by", "hand", "--url", "http://www.mapy.example.org/kat/"], how);
+    const before = sources();
+    assert.deepEqual(before.map((s) => [s.kind, !!s.off]), [["cadastre", false], ["pictures", true]]);
+    // under the kind left out, or a third one: the address is the one left out
+    for (const kind of ["pictures", "topography"]) {
+      const no = await add(kind, "Obrázky".normalize("NFD"));
+      assert.equal(no.code, 2, kind);
+      assert.match(no.err, /Pohlednice.*mapy\.example\.org\/kat.*left out.*the person's word/u);
+      assert.deepEqual(sources(), before, kind);
+    }
+    // what stands beside it is said anew as before
+    const kept = await add("cadastre", "Katastr, 2. vydání");
+    assert.equal(kept.code, 0, kept.err);
+    assert.deepEqual(sources().map((s) => [s.id, s.kind, s.what, !!s.off]), [["s1", "cadastre", "Katastr, 2. vydání", false], ["s2", "pictures", "Pohlednice", true]]);
+    // the person takes back their own, never writing over the other
+    assert.equal((await add("pictures", "Pohlednice kraje", USER)).code, 0);
+    assert.deepEqual(sources().map((s) => [s.id, s.kind, s.what, !!s.off]), [["s1", "cadastre", "Katastr, 2. vydání", false], ["s2", "pictures", "Pohlednice kraje", false]]);
+    // two of one kind there, one of them left out: the one kept by its own words alone
+    lists(w, { L0001: [list(NEW, "Podkarpackie", { sources: [src("s1", { kind: "cadastre", what: "Katastr", url, by: "agent", off: OFF }), src("s2", { kind: "cadastre", what: "Katastr, přehled", url, by: "agent" })] })], L0002: [] });
+    const two = sources();
+    for (const what of ["Katastr", "Mapy"]) assert.equal((await add("cadastre", what)).code, 2, what);
+    assert.deepEqual(sources(), two);
+    assert.equal((await add("cadastre", "Katastr,  PŘEHLED".normalize("NFD"))).code, 0);
+    assert.deepEqual(sources().map((s) => [s.id, !!s.off, s.by]), [["s1", true, "agent"], ["s2", false, "hand"]]);
+    // in the same words both: the one kept
+    lists(w, { L0001: [list(NEW, "Podkarpackie", { sources: [src("s1", { kind: "cadastre", what: "Katastr", url, by: "agent", off: OFF }), src("s2", { kind: "cadastre", what: "Katastr", url, by: "agent" })] })], L0002: [] });
+    assert.equal((await add("cadastre", "Katastr")).code, 0);
+    assert.deepEqual(sources().map((s) => [s.id, !!s.off, s.by]), [["s1", true, "agent"], ["s2", false, "hand"]]);
+  } finally {
+    w.cleanup();
+  }
+});
+
 test("left out by the person under the other name: a shipped source at that address is out too, with a word of the research of it or none; two ways to set it right both stay", opts, async () => {
   const item = shippedSources("pl-malopolskie").map((x) => x.item).find((x) => x.kind && /^[^\s/]+\.[^\s]+$/u.test(x.where ?? ""))!;
   assert.ok(item, "a shipped source with an address");
