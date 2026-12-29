@@ -356,11 +356,17 @@ const NOT_THE_TREE_STEMS = ["stepso", "stepda", "stepch", "stepfa", "stepmo", "s
 
 const usableFamily = (f: Family | undefined): f is Family => !!f && f.type === "family" && !f.retracted && !f.mergedInto;
 
-/** Whether the tree records this link now: the child in that family (or of those parents), the couple, the siblings. */
+/**
+ * Whether the tree records this link now: the child in that family (or of those parents), the couple, the siblings.
+ * Parents named with no family (only the father, say): the child is of them in any family it is a birth child of that
+ * has them all — the other parent, known besides, takes nothing from it.
+ */
 export function linkInTree(tree: Tree, l: VariantLink): Family | undefined {
   if (l.kind === "child") {
-    const f = l.family ? tree.get<Family>(l.family) : l.parents?.length ? familyOf(tree, [...new Set(l.parents)]) : undefined;
-    return usableFamily(f) && f.children.some((c) => c.person === l.person) ? f : undefined;
+    const f = linkFamily(tree, l);
+    if (usableFamily(f) && f.children.some((c) => c.person === l.person)) return f;
+    if (l.family || !l.parents?.length) return undefined;
+    return familiesAsChild(tree, l.person).find((x) => usableFamily(x) && isBirthFamily(x, l.person) && l.parents!.every((p) => x.partners.includes(p)));
   }
   if (l.kind === "partners") {
     const f = familyOf(tree, [...new Set(l.persons)]);
@@ -1001,10 +1007,11 @@ function otherBirthFamilies(tree: Tree, child: string, but: string): Family[] {
  * The move of a link of whose child the tree refused (the child has birth parents in another family): offered when the
  * family the link names is there, the child has birth parents in exactly one other family, everyone is there and the
  * child would not be their own ancestor. A link of parents with no family of theirs: none (the tree has no family to
- * move it to).
+ * move it to); one the tree records already (its parents among the child's birth parents now): none, the move would
+ * only take the other parent from the child.
  */
 export function moveOffer(tree: Tree, l: VariantLink): MoveOffer | undefined {
-  if (l.kind !== "child") return undefined;
+  if (l.kind !== "child" || linkInTree(tree, l)) return undefined;
   const to = linkFamily(tree, l);
   if (!usableFamily(to) || to.children.some((c) => c.person === l.person) || to.partners.includes(l.person)) return undefined;
   if (!usable(tree, l.person) || to.partners.some((p) => !usable(tree, p))) return undefined;
@@ -1110,6 +1117,8 @@ export function moveByDecision(tree: Tree, h: Hypothesis, ask: { person: string;
     if (!usableFamily(to) || to.children.some((c) => c.person === ask.person)) throw new UsageError(`${h.id} offers no move of ${ask.person} to ${ask.to}: ${usableFamily(to) ? "the child is there already" : "no such family now"}`, { code: "move.none", params });
     if (!usable(tree, ask.person) || to.partners.some((p) => !usable(tree, p)))
       throw new UsageError(`${ask.person} or a partner of ${ask.to} is no longer in the research`, { code: "move.refused", params: { ...params, reasonCode: "parents.person-gone" } });
+    const has = linkInTree(tree, l);
+    if (has) throw new UsageError(`${h.id} offers no move of ${ask.person} to ${ask.to}: the parents it names are its birth parents already (${has.id})`, { code: "move.none", params });
     const others = otherBirthFamilies(tree, ask.person, ask.to);
     if (others.length !== 1 || (ask.from !== undefined && others[0]!.id !== ask.from)) {
       if (!others.length && ask.from === undefined) throw new UsageError(`${ask.person} has no other birth parents: nothing to move`, { code: "move.none", params });
