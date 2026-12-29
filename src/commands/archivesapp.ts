@@ -24,7 +24,8 @@ import { archivesFile, archivesMode, grantWay, KeptChanged, keptOf, knownTerms, 
 import { settingsTrust } from "../core/trust.ts";
 import { isAgent } from "../core/which.ts";
 import type { Tree } from "../core/tree.ts";
-import { followArchiveWay, routeFollows, syncTrees, wakeAfterDecision } from "./archives.ts";
+import { followSignedAll, type Moved } from "../core/signedwait.ts";
+import { followArchiveWay, routeFollows, syncTrees, treesHere, wakeAfterDecision } from "./archives.ts";
 
 const ROUTES = ["direct", "slow", "browser", "manual", "default"] as const;
 type AskedRoute = (typeof ROUTES)[number];
@@ -165,9 +166,9 @@ register({
     const tree = ctx.tree();
     const key = args[0]!;
     const row = rowOf(viewOf(ctx, tree, true), key);
-    if (!ctx.dryRun) takeBack(ctx, row.hosts, key);
+    const back = ctx.dryRun ? undefined : takeBack(ctx, row.hosts, key);
     const view = viewOf(ctx, tree, true);
-    return { text: `${key}: by hand`, data: { item: rowOf(view, key).item, rev: view.rev } };
+    return { text: `${key}: by hand`, data: { item: rowOf(view, key).item, rev: view.rev, returned: (back?.returned ?? []).reduce((n, r) => n + r.ids.length, 0) } };
   },
 });
 
@@ -175,16 +176,19 @@ register({
  * What was signed for the archive of these hosts taken back, with what became of it and a request that waits — its
  * tasks and the agents' permissions follow. Whether there was anything.
  */
-export function takeBack(ctx: Context, hosts: string[], key?: string): { hosts: string[]; woken: ReturnType<typeof wakeAfterDecision> } | undefined {
+export function takeBack(ctx: Context, hosts: string[], key?: string): { hosts: string[]; woken: ReturnType<typeof wakeAfterDecision>; returned: Moved[] } | undefined {
   const known = knownTerms(ctx.env);
   const all = [...new Set([...hosts, ...hosts.flatMap((h) => archiveEntries(known, h).map((k) => k.host))])];
   const kept = loadArchives(ctx.env).archives;
   const had = all.filter((h) => kept[h]?.signed || kept[h]?.paused || kept[h]?.lapsed);
   if (!writing(ctx, () => revokeSigned(ctx.env, all, key))) throw unwritten(ctx);
   if (!had.length) return undefined;
-  const woken = wakeAfterDecision(ctx, all, "manual");
+  // what the agent took over there first: waiting as it did before, the same task
+  const returned = followSignedAll(ctx.env, treesHere(ctx), ctx.settings.shared()?.value, "back");
+  const back = new Set(returned.flatMap((r) => r.ids.map((id) => `${r.root} ${id}`)));
+  const woken = wakeAfterDecision(ctx, all, "manual").map((r) => ({ ...r, kept: r.kept.filter((id) => !back.has(`${r.root} ${id}`)) }));
   syncTrees(ctx);
-  return { hosts: all, woken };
+  return { hosts: all, woken, returned };
 }
 
 function decide(ctx: Context, tree: Tree, key: string, route: AskedRoute, reason: string | undefined) {

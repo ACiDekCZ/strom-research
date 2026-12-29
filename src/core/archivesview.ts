@@ -24,7 +24,7 @@ import { floorNotes, holdsOf, type FloorHold, type FloorNote } from "./floor.ts"
 import { Settings, type ArchiveWaySetting } from "./config.ts";
 import { browserState } from "./browserhelp.ts";
 import { bare, refusalQuote, strictestEntry, within, type KnownTerms, type SaidMore } from "./knownterms.ts";
-import { signable, type Lapsed, type Paused, type Signed } from "./signed.ts";
+import { coversOf, coversWork, signable, type Lapsed, type Paused, type SignCovers, type Signed } from "./signed.ts";
 import { archiveLevel, archivesMode, knownTerms, loadArchives, treeSites, type ArchiveLevel, rank, type ArchiveRecord, type Level, type LevelInput, type Way } from "./terms.ts";
 import { setHosts, waitsOnHost } from "./archivewait.ts";
 import { idOrder } from "./idorder.ts";
@@ -70,9 +70,10 @@ export interface ViewItem {
   used: boolean;
   waiting: { n: number; first?: { id: string; title: string } };
   signable?: true;
-  signed?: { at: string; quoteAtSign: string; sourceAtSign: string; checkedAtSign?: string };
-  paused?: { at: string; answer: string; signedAt?: string };
-  lapsed?: { at: string; signedAt?: string; quoteAtSign?: string; sourceAtSign?: string };
+  /** `covers`: what the person was told it lets the agent's browser do (core/signed.ts) — the images alone, of one of before. */
+  signed?: { at: string; quoteAtSign: string; sourceAtSign: string; checkedAtSign?: string; covers: SignCovers[] };
+  paused?: { at: string; answer: string; signedAt?: string; covers?: SignCovers[] };
+  lapsed?: { at: string; signedAt?: string; quoteAtSign?: string; sourceAtSign?: string; covers?: SignCovers[] };
   refused?: { at: string; answer: string; until?: string };
   /** What holds the archive stricter than its terms do, or than any archive whose terms are not known (B096). */
   kept?: ViewKept;
@@ -341,6 +342,48 @@ function hostsOfTree(tree: Tree): { used: Set<string>; named: Set<string> } {
   return { used, named: new Set([...named, ...used]) };
 }
 
+/** Why a site is by hand here, in a word the app and the terminal say (spec 211 §5): its terms, the person's setting, its refusal, no browser of the agent's, an account. */
+export type HandWhy = "terms" | "setting" | "refused" | "browser" | "login";
+
+/** Why what waits at an address is the person's, where strom knows it, and the archive (its key in GET archives): each host looked at once. */
+export function handReasons(o: { env: Env; tree: Tree; shared?: string }): (url: string) => { why?: HandWhy; archive?: string } {
+  const env: Env = { ...o.env };
+  const { tree } = o;
+  const seen = new Map<string, { why?: HandWhy; archive?: string }>();
+  let base: { groups: Group[]; mode: ArchiveWaySetting; input: Omit<LevelInput, "url">; ready: boolean } | undefined;
+  const start = () => {
+    const connectors = listConnectors(o.shared, env);
+    const agent = detectAgent(env) ?? new Settings(env, {}).agent(tree.config).value;
+    return {
+      groups: groupsOf(env, tree, connectors, hostsOfTree(tree).named),
+      mode: archivesMode(env),
+      input: { tree, sites: treeSites(tree), store: loadArchives(env), ...(o.shared ? { net: path.join(o.shared, "net") } : {}) },
+      ready: browserState(env, agent, tree.root).state === "ready",
+    };
+  };
+  const look = (host: string): { why?: HandWhy; archive?: string } => {
+    const { groups, mode, input, ready } = (base ??= start());
+    const on = (h: string) => within(host, h) || within(h, host);
+    const g = groups.find((x) => x.hosts.has(host) || x.images.has(host)) ?? groups.find((x) => [...x.hosts, ...x.images].some(on));
+    const by = g?.connectors.filter((c) => c.manifest.hosts.map(bare).includes(host)) ?? [];
+    const s = strictestHost(by.length ? by.map((c) => hostState({ ...input, connector: c }, env, host, mode)) : [hostState(input, env, host, mode)]);
+    const why: HandWhy | undefined =
+      s.level.refused || s.level.paused ? "refused"
+      : s.route === "signed" || s.route === "browser" ? (ready ? undefined : "browser")
+      : s.route !== "manual" && s.route !== "none" ? undefined
+      : s.by === "person" ? "setting"
+      : s.account ? "login"
+      : "terms";
+    return { ...(why ? { why } : {}), ...(g ? { archive: g.key } : {}) };
+  };
+  return (url) => {
+    const host = hostOfUrl(url);
+    if (!host) return {};
+    if (!seen.has(host)) seen.set(host, look(host));
+    return seen.get(host)!;
+  };
+}
+
 /** The tasks of the research that stand on an archive's images: to be done, waiting, put aside — in the queue's order. */
 function tasksByHost(tree: Tree, today: string, ranked?: ViewInput["ranked"]): { task: Task; on: (hosts: string[]) => boolean }[] {
   const all = tree.list<Task>("task").filter((t) => !t.retracted);
@@ -415,7 +458,7 @@ export function archivesView(o: ViewInput): ArchivesView {
     const timed = ends !== undefined && ends > at && ends < REFUSED_FOREVER;
     if (timed) until = Math.min(until ?? Infinity, ends);
     const maySign =
-      !!o.person && trust.verified && !store.broken && s.route === "manual" && s.by === "strom" && s.own && archiveAllows.length === 1 && reason.kind !== "unknown" && !!reason.quote && !!reason.refuses &&
+      !!o.person && trust.verified && !store.broken && (s.route === "signed" ? !coversWork(s.level.signed) : s.route === "manual" && s.by === "strom" && s.own) && archiveAllows.length === 1 && reason.kind !== "unknown" && !!reason.quote && !!reason.refuses &&
       browser !== "agent-cannot" && !timed && !s.level.refused?.unreadable && signable(g.entries);
     const item: ViewItem = {
       key: g.key,
@@ -470,11 +513,11 @@ function keptOf(notes: FloorNote[], s: HostState, reason: ViewReason): ViewKept 
 /** What stopped, ended or holds a signature, or the archive's refusal: at most one of them, the refusal of now first. */
 function stateFields(s: HostState, rec: ArchiveRecord, iso: string): Pick<ViewItem, "signed" | "paused" | "lapsed" | "refused"> {
   const { signed, paused, lapsed, refused }: { signed?: Signed; paused?: Paused; lapsed?: Lapsed; refused?: ArchiveLevel["refused"] } = s.level;
-  if (s.route === "signed" && signed) return { signed: { at: signed.at, quoteAtSign: signed.quote, sourceAtSign: signed.source, ...(signed.checked ? { checkedAtSign: signed.checked } : {}) } };
+  if (s.route === "signed" && signed) return { signed: { at: signed.at, quoteAtSign: signed.quote, sourceAtSign: signed.source, ...(signed.checked ? { checkedAtSign: signed.checked } : {}), covers: coversOf(signed) } };
   if (s.route !== "manual") return {};
-  if (paused) return { paused: { at: day(paused.at) ?? iso, answer: cut(String(paused.answer ?? "refused"), 80) || "refused", ...(day(paused.signedAt) ? { signedAt: paused.signedAt! } : {}) } };
+  if (paused) return { paused: { at: day(paused.at) ?? iso, answer: cut(String(paused.answer ?? "refused"), 80) || "refused", ...(day(paused.signedAt) ? { signedAt: paused.signedAt!, covers: coversOf(paused) } : {}) } };
   if (refused) return { refused: { at: day(refused.at) ?? iso, answer: answerOf(rec.refused?.status), ...(refused.until !== undefined && refused.until < REFUSED_FOREVER ? { until: new Date(refused.until).toISOString() } : {}) } };
-  if (lapsed) return { lapsed: { at: day(lapsed.at) ?? iso, ...(day(lapsed.signedAt) ? { signedAt: lapsed.signedAt! } : {}), ...(typeof lapsed.quote === "string" ? { quoteAtSign: lapsed.quote } : {}), ...(typeof lapsed.source === "string" ? { sourceAtSign: lapsed.source } : {}) } };
+  if (lapsed) return { lapsed: { at: day(lapsed.at) ?? iso, ...(day(lapsed.signedAt) ? { signedAt: lapsed.signedAt!, covers: coversOf(lapsed) } : {}), ...(typeof lapsed.quote === "string" ? { quoteAtSign: lapsed.quote } : {}), ...(typeof lapsed.source === "string" ? { sourceAtSign: lapsed.source } : {}) } };
   return {};
 }
 

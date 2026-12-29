@@ -195,9 +195,9 @@ export interface Woken {
  * The person decided an archive's images: in every research here (`roots`; an archive, a research a newer strom wrote,
  * one strom cannot open now left as they are), the tasks that waited for the host come back — each tree under its own
  * lock, read afresh, committed. `way` manual: the tasks that wait for images saved by hand keep waiting; those that
- * waited only for the decision come back (their session says which images, by hand). `dry`: only said.
+ * waited only for the decision come back (their session says which images, by hand). `dry`: only said. `only`: none else.
  */
-export function wakeForArchive(env: Env, roots: string[], host: string, o: { shared?: string; way?: "slow" | "browser" | "manual"; dry?: boolean } = {}): Woken[] {
+export function wakeForArchive(env: Env, roots: string[], host: string, o: { shared?: string; way?: "slow" | "browser" | "manual"; dry?: boolean; only?: (tree: Tree, t: Task) => boolean } = {}): Woken[] {
   const out: Woken[] = [];
   for (const root of [...new Set(roots)]) {
     let tree: Tree;
@@ -212,7 +212,7 @@ export function wakeForArchive(env: Env, roots: string[], host: string, o: { sha
       const r: Woken = { root, name: tree.config.name, woken: [], inbox: [], kept: [] };
       for (const t of tree.list<Task>("task")) {
         const why = waitsOnHost(tree, t, host);
-        if (!why) continue;
+        if (!why || (o.only && !o.only(tree, t))) continue;
         // a check of a site waits for the person's own answer, never woken round it
         if (t.state === "waiting" && t.awaitsCheck) continue;
         const saved = o.way === "manual" && why === "images" ? [] : savedInInbox(o.shared, t);

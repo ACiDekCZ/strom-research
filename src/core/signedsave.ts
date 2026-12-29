@@ -1,8 +1,9 @@
 // What the agent's browser may do at an archive by hand whose images the person's consent opens (core/signed.ts): the
 // pages of the task's images, each opened by its navigate at a person's pace (core/webgate.ts), and there nothing but
 // strom's own save of the image shown and a look at the page — no click (a viewer pages by them), no script of the
-// agent's, no form. Read by the hook before each tool call (core/chromehook.ts, core/codexhook.ts). And the saves given
-// under a consent that holds no more (the archive refused, its words changed, the person took it back): their images are
+// agent's, no form. Where the consent covers a person's whole work there (spec 211), the clicks, keys and forms of it
+// too, each a step at a person's pace (core/chromehook.ts) — still no script and no request of the agent's own. Read by
+// the hook before each tool call (core/chromehook.ts, core/codexhook.ts). And the saves given under a consent that holds no more (the archive refused, its words changed, the person took it back): their images are
 // the person's to save by hand, the task waits for them — nothing asked, nothing given to the archive again.
 //
 // A save given under a consent is marked so (SaveRecord.consent): nothing here touches any other archive's.
@@ -26,6 +27,23 @@ const LOOK_ACTIONS: readonly string[] = ["screenshot", "zoom", "wait"];
 /** Of a browser driven by code (Codex): what acts on a page, or asks the archive for more than the page shown. */
 const ACTS = /\.(?:click|dblclick|tap|press|type|fill|check|hover|drag\w*|selectOption|setInputFiles|route|scroll\w*|wheel|reload|goBack|goForward)\s*\(|\bfetch\s*\(|XMLHttpRequest|WebSocket|\bimport\s*\(/u;
 const RUNS = /\bevaluate\w*\s*\(/u;
+
+/** …of those, what a consent to a person's whole work there never covers either: a request, a file, an answer changed. */
+const REQUESTS = /\.(?:setInputFiles|route)\s*\(|\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|\bimport\s*\(/u;
+/** …what goes on from a page (Codex): one a call, never in a loop. */
+const STEPS = /\.(?:click|double_click|dblclick|tap|press|keypress|check|selectOption|reload|goBack|goForward|drag\w*)\s*\(/gu;
+const LOOPS = /\b(?:for|while|do)\b|\.(?:forEach|map|reduce|flatMap)\s*\(|\bset(?:Interval|Timeout)\s*\(/u;
+/** What a computer tool does without leading on from the page shown: a look, a scroll, the mouse over it, letters written. */
+const STILL_ACTIONS: readonly string[] = [...LOOK_ACTIONS, "scroll", "scroll_to", "hover", "type"];
+
+/** Whether a page tool's call only looks at the page shown. */
+export const isLook = (o: { name: string; action?: string; code?: string }): boolean => o.code === undefined && (LOOKS.includes(o.name) || (o.name === "computer" && !!o.action && LOOK_ACTIONS.includes(o.action)));
+
+/** Whether a page tool's call may lead on from the page shown (a click, a key, a choice in a form, a line sent): a step at a person's pace. */
+export function isStep(o: { name: string; action?: string; sends?: boolean; code?: string }): boolean {
+  if (o.code !== undefined) return o.code.search(STEPS) >= 0;
+  return o.name === "form_input" || (o.name === "computer" && (!!o.sends || !o.action || !STILL_ACTIONS.includes(o.action)));
+}
 
 /** A script without its mark, its line breaks and what quoting adds (Codex gives it as a string), its leading await. */
 const bare = (script: string): string =>
@@ -82,7 +100,8 @@ export function withoutGiven(root: string, code: string): string {
  * Why a page tool of the agent's browser does not run at such an archive — undefined: a look, or strom's own save.
  * `script`: the JavaScript tool's text; `code`: a call of a browser driven by code (Codex), its page's address in it or not.
  */
-export function signedToolRefused(root: string, o: { name: string; action?: string; script?: string; code?: string; task?: string; title: string }): string | undefined {
+export function signedToolRefused(root: string, o: { name: string; action?: string; script?: string; code?: string; task?: string; title: string; /** The consent covers a person's whole work there for the task (core/signed.ts coversWork). */ work?: boolean; /** The code opens a page itself. */ opens?: boolean }): string | undefined {
+  if (o.work) return workRefused(root, o);
   const only = `strom: ${o.title} — there your browser only opens the page of an image this task needs and saves it as strom media save prints it`;
   const how = `the next image: strom media save ${o.task ?? "T…"} --image <n> --at <its page>, then navigate to that page. What a person must do there (a login, a check, a button): tell the user`;
   if (o.code !== undefined) {
@@ -94,6 +113,24 @@ export function signedToolRefused(root: string, o: { name: string; action?: stri
   if (o.name === "computer") return o.action && LOOK_ACTIONS.includes(o.action) ? undefined : `${only}: no click, key or scroll there (a viewer pages by them) — a screenshot is fine. ${how}.`;
   if (o.name === "javascript_tool") return o.script && given(root, o.task).has(scriptPrint(o.script)) ? undefined : `${only}: no script of your own — the call or the script strom media save printed, exactly as it is, once. ${how}.`;
   return `${only}: not ${o.name}. ${how}.`;
+}
+
+/** The same where the consent covers a person's whole work there: a click, a key, a form are the task's — no script, no request. */
+function workRefused(root: string, o: { name: string; script?: string; code?: string; task?: string; title: string; opens?: boolean }): string | undefined {
+  const only = `strom: ${o.title} — there your browser works as a person would for this task (search, open a page or a sheet, save the image it shows)`;
+  const how = `an image: strom media save ${o.task ?? "T…"} --image <n> --at <its page>, then what it prints`;
+  if (o.code !== undefined) {
+    // (the one evaluate that runs strom's script goes with it)
+    const saved = around(o.code, given(root, o.task));
+    const rest = saved === undefined ? o.code : saved.replace(RUNS, "");
+    if (RUNS.test(rest) || REQUESTS.test(rest)) return `${only}: no request and no script of your own on the page (strom's script exactly as given). ${how}.`;
+    const steps = rest.match(STEPS)?.length ?? 0;
+    if (steps + (o.opens ? 1 : 0) > 1 || (steps && LOOPS.test(rest))) return `${only}: one page opened, click, key or choice a call, never in a loop — the next in a call of its own (a person's pace).`;
+    return undefined;
+  }
+  if (LOOKS.includes(o.name) || o.name === "computer" || o.name === "form_input") return undefined;
+  if (o.name === "javascript_tool") return o.script && given(root, o.task).has(scriptPrint(o.script)) ? undefined : `${only}: no script of your own — read the page (read_page, get_page_text, a screenshot) and click; ${how}, exactly as it is, once.`;
+  return `${only}: not ${o.name}.`;
 }
 
 /** A save given under a consent that holds no more, its image not saved yet: the person's to save by hand. */

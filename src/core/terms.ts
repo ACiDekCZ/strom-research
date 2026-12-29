@@ -51,7 +51,7 @@ import { BROWSER_JITTER, BROWSER_PACE, HUMAN_PACE, MIN_INTERVAL_MS, readHostStat
 import { ARCHIVE_WAYS, loadUserConfig, Settings, type ArchiveWaySetting } from "./config.ts";
 import { installation, type Installation } from "./self.ts";
 import { settingsTrust } from "./trust.ts";
-import { shortAnswer, signedOf, signState, type Lapsed, type Paused, type Signed, type SignState } from "./signed.ts";
+import { coversOf, shortAnswer, signedOf, signState, type Lapsed, type Paused, type Signed, type SignState } from "./signed.ts";
 import type { ConnectorManifest } from "./connector.ts";
 import type { RecordSet, Repository } from "./model.ts";
 import type { Tree } from "./tree.ts";
@@ -1088,7 +1088,7 @@ export function settleSigned(env: Env, host: string, net: string | undefined | r
   const s = signStateOf(env, loadArchives(env), host, nets, robots);
   if (s?.over) {
     const over = s.over;
-    writeSignState(env, s.hosts, (r) => (r.lapsed = { at: new Date().toISOString(), signedAt: over.at, quote: over.quote, source: over.source }));
+    writeSignState(env, s.hosts, (r) => (r.lapsed = { at: new Date().toISOString(), signedAt: over.at, quote: over.quote, source: over.source, covers: coversOf(over) }));
   } else if (s?.signed && nets.some((d) => !!netOf(d, s.hosts).client)) pauseSigned(env, host, "refused");
 }
 
@@ -1102,18 +1102,28 @@ export function pauseSigned(env: Env, host: string, answer: string): boolean {
   if (s.paused) return true;
   const was = s.hosts.map((h) => signedOf(loadArchives(env).archives[h])).find(Boolean);
   if (!was || s.lapsed) return false;
-  return writeSignState(env, s.hosts, (r) => (r.paused = { at: new Date().toISOString(), answer: shortAnswer(answer), signedAt: was.at }));
+  return writeSignState(env, s.hosts, (r) => (r.paused = { at: new Date().toISOString(), answer: shortAnswer(answer), signedAt: was.at, covers: coversOf(was) }));
 }
 
 /** One of the archive's states written at each of its hosts, its signature gone. */
 function writeSignState(env: Env, hosts: readonly string[], put: (r: ArchiveRecord) => void): boolean {
-  return updateArchives(env, (s) => {
+  const wrote = updateArchives(env, (s) => {
     for (const h of hosts) {
       const r = (s.archives[h] ??= {});
       delete r.signed;
       put(r);
     }
   });
+  if (wrote) ended = true;
+  return wrote;
+}
+
+let ended = false;
+/** Whether a signature ended here since it was last asked: what stood on it is settled once no lock is held (core/signedwait.ts). */
+export function signEnded(): boolean {
+  const was = ended;
+  ended = false;
+  return was;
 }
 
 /** What strom's own way straight to a connector's archive met, on any of its hosts — none where the person decided "slowly". */
@@ -1324,11 +1334,12 @@ export type Allowed = { ok: true; human: boolean } | { ok: false; why: "forbidde
  *   images     fetch, part, locate — by the route the connector takes
  * On a restricted archive by the person's permission, else by strom's default way (`auto`) — both at a person's pace.
  * `signed`: the archive's signature that holds (ArchiveLevel.signed), given only by a gate that keeps what it opens to the
- * task's own images (core/webgate.ts) — the images through the browser, nothing else; without it the archive is by hand.
+ * task at work (core/webgate.ts) — through the browser, the images and, where it covers them, the pages; nothing else;
+ * without it the archive is by hand.
  */
 export function allows(a: Pick<ArchiveLevel, "level" | "permission" | "browserOnly" | "auto">, activity: "catalogue" | "images" | "pages", route: Route = "direct", signed?: Signed): Allowed {
   if (a.level === "forbidden") return { ok: false, why: "forbidden" };
-  if (signed && activity === "images" && route === "browser") return { ok: true, human: true };
+  if (signed && route === "browser" && (activity === "images" || (activity === "pages" && coversOf(signed).includes("pages")))) return { ok: true, human: true };
   // by hand only (its terms, or the person's word) where only a person's browser goes: nothing automated at all — the
   // catalogue neither, the agent's browser neither; never a permission asked that could not help
   if (a.browserOnly && (a.level === "manual" || a.permission === "manual")) return { ok: false, why: "manual" };

@@ -152,7 +152,7 @@ export function splitStatus(status: Record<string, unknown>, key: string, at = D
 }
 
 /** The app's request to sign for an archive, as /status archives says it (core/archivesign.ts askSaid). */
-export type SignSaid = { req: string; key: string; state: string; at: string; opened?: true };
+export type SignSaid = { req: string; key: string; state: string; at: string; opened?: true; requeued?: number };
 
 /**
  * The part of the archives with the request that waits (reckoned at each ask, never made with /status): a rev of the

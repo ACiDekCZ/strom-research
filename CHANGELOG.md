@@ -43,7 +43,8 @@ The changes of each version in short. The full notes and the install lines are o
   gives; what is taken away can be put back.
 - **Archives whose terms are not known:** *What waits*, the settings of archives and `strom doctor` now say how strom
   treats such an archive, since when and why, for example because of one book of the research. The choice stays with the
-  person. An archive whose downloader is not finished is said to be so.
+  person. An archive whose downloader is not finished is said to be so. A task that waits for a person at an archive
+  says why: a login, a paid access, a check that a person is there, the archive's terms, the person's own setting.
 - **Smaller fixes:** a value typed in the app that is the same as the agent's proposal is no longer lost, and a proposal
   overtaken by an edit is shown with the value now; a proposal that no variant of a hypothesis holds can be accepted; a
   source's long title from the app is kept whole; a result of a task handed over waits until strom has saved its other

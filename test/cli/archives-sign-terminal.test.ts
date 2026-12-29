@@ -73,11 +73,11 @@ test("the menu's archives: a signed one with since when, taken back by one choic
   assert.ok(key, await settings());
   const go = async (...answers: string[]) => (await w.run([], { tty: true, answers: ["8", "4", key, "1", ...answers, "0", "0", "0", "0"] })).out;
   const left = await go("");
-  assert.match(left, /Archiv Ruční Lhota +Podepsáno [^\n]*: snímky přes prohlížeč na vlastní odpovědnost/u);
-  assert.match(left, /\[1\] {2}Odvolat – platí hned; snímky jsou pak zase jen ručně/u);
+  assert.match(left, /Archiv Ruční Lhota +Podepsáno [^\n]*: hledání, stránky i snímky přes prohlížeč na vlastní odpovědnost/u);
+  assert.match(left, /\[1\] {2}Odvolat – platí hned; práce je pak zase jen ručně/u);
   assert.ok(signed(w), "Enter leaves it");
   const back = await go("1");
-  assert.match(back, /Odvoláno \d[^\n]*\. Snímky z Archiv Ruční Lhota jsou zase jen ručně\./u, back);
+  assert.match(back, /Odvoláno \d[^\n]*\. Práce na webu Archiv Ruční Lhota je zase jen ručně\./u, back);
   assert.doesNotMatch(back, /\[a\/N\]|\[A\/n\]/u, "nothing asked");
   assert.equal(signed(w), undefined);
   assert.doesNotMatch(await settings(), WORD);

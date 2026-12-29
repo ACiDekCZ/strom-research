@@ -12,7 +12,7 @@ import { fixedClock } from "../fixed-clock.ts";
 import { archivesAnswer, archivesSum, archivesView, milder, type ViewItem } from "../../src/core/archivesview.ts";
 import { create } from "../../src/core/records.ts";
 import { readAsset } from "../../src/core/assets.ts";
-import { signBasis } from "../../src/core/signed.ts";
+import { signBasis, type Signed } from "../../src/core/signed.ts";
 import { archivesFile, grantWay, knownTerms, noteShut, type ArchiveRecord } from "../../src/core/terms.ts";
 import { Tree } from "../../src/core/tree.ts";
 import { shippedTerms, type KnownTerms } from "../../src/core/knownterms.ts";
@@ -69,9 +69,9 @@ function place(t: TestContext, o: { list?: Partial<KnownTerms>[]; browser?: Brow
   };
   const records = (): Record<string, ArchiveRecord> => (fs.existsSync(archivesFile(env)) ? JSON.parse(fs.readFileSync(archivesFile(env), "utf8")).archives : {});
   const write = (archives: Record<string, unknown>) => fs.writeFileSync(archivesFile(env), JSON.stringify({ version: 1, archives }));
-  const sign = (host: string) => {
+  const sign = (host: string, more: Partial<Signed> = {}) => {
     const b = signBasis(knownTerms(env), host, [path.join(shared, "net")])!;
-    const signed = { at: "2026-11-10T10:00:00.000Z", ...b.basis };
+    const signed = { at: "2026-11-10T10:00:00.000Z", ...b.basis, ...more };
     write(Object.fromEntries(b.hosts.map((h) => [h, { signed }])));
   };
   return { dir, env, tree, shared, view, item, records, write, sign };
@@ -166,8 +166,12 @@ test("a signature: signed, stopped, ended — one of them, never with a decision
   p.sign("manual.example");
   const s = p.item("rucni");
   assert.equal(short(s), "signed | strom | manual | manual");
-  assert.deepEqual(s.signed, { at: "2026-11-10T10:00:00.000Z", quoteAtSign: quote, sourceAtSign: "https://www.lhota.example/pravidla", checkedAtSign: "2026-11-04" });
-  assert.equal(s.signable, undefined);
+  assert.deepEqual(s.signed, { at: "2026-11-10T10:00:00.000Z", quoteAtSign: quote, sourceAtSign: "https://www.lhota.example/pravidla", checkedAtSign: "2026-11-04", covers: ["images"] });
+  // a signature of before covers the images alone: what is asked today is more, and may be asked
+  assert.equal(s.signable, true);
+  p.sign("manual.example", { covers: ["search", "pages", "images"] });
+  assert.deepEqual(p.item("rucni").signed!.covers, ["search", "pages", "images"]);
+  assert.equal(p.item("rucni").signable, undefined);
   for (const [name, state] of [
     ["paused", { paused: { at: "2026-11-12T10:00:00.000Z", answer: "403 Forbidden", signedAt: "2026-11-10T10:00:00.000Z" } }],
     ["lapsed", { lapsed: { at: "2026-11-12T10:00:00.000Z", signedAt: "2026-11-10T10:00:00.000Z", quote: "Staré znění.", source: "robots.txt" } }],
@@ -178,7 +182,7 @@ test("a signature: signed, stopped, ended — one of them, never with a decision
     assert.equal(i.signable, true, name);
     assert.deepEqual(["signed", "paused", "lapsed", "refused"].filter((k) => k in i), [name]);
   }
-  assert.deepEqual(p.item("rucni").lapsed, { at: "2026-11-12T10:00:00.000Z", signedAt: "2026-11-10T10:00:00.000Z", quoteAtSign: "Staré znění.", sourceAtSign: "robots.txt" });
+  assert.deepEqual(p.item("rucni").lapsed, { at: "2026-11-12T10:00:00.000Z", signedAt: "2026-11-10T10:00:00.000Z", quoteAtSign: "Staré znění.", sourceAtSign: "robots.txt", covers: ["images"] });
   // damaged, or found out only now: a time all the same, and the print does not move with the clock
   p.write({ "manual.example": { paused: true } });
   assert.ok(Date.parse(p.item("rucni").paused!.at));

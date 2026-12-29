@@ -104,7 +104,7 @@ test("other words lapse it at every host, the day they were checked alone does n
     for (const h of [MAIN, IMAGES]) {
       const r = p.read()[h]!;
       assert.equal(r.signed, undefined, h);
-      assert.deepEqual({ ...r.lapsed, at: "" }, { at: "", signedAt: s.at, quote: s.quote, source: s.source });
+      assert.deepEqual({ ...r.lapsed, at: "" }, { at: "", signedAt: s.at, quote: s.quote, source: s.source, covers: ["images"] });
       assert.match(r.lapsed!.at, /^2026-11-18T/);
     }
     // the words as they were again: it stays lapsed, and so with a signature beside it (only a new one takes it away)

@@ -13,6 +13,7 @@ import { agentBrowserAdvice, bookBrowserArchive, browserState } from "../core/br
 import { browserInNext, browserNext, browserNextSaid, sessionWithoutBrowser } from "../core/browsernext.ts";
 import { browserFix, browserFixWords, type BrowserFix } from "../core/browserfix.ts";
 import { lastTabOn } from "../core/chromehook.ts";
+import { BY_HAND, byHandOf, triedAt } from "../core/signedwait.ts";
 import { knownScreenOnly } from "../core/knownterms.ts";
 import { knownTerms, troubleOver, wayOf } from "../core/terms.ts";
 import { agentBrowser } from "../core/connector.ts";
@@ -486,6 +487,7 @@ function taskDetail(tree: Tree, t: Task): string {
     request ? `text   ${request}` : undefined,
     t.state === "waiting" && t.wait?.url ? `url    ${t.wait.url}` : undefined,
     t.state === "waiting" && t.wait?.book ? `book   ${t.wait.book} — the book to be searched` : undefined,
+    t.state === "waiting" && !handed && byHandOf(t) ? `byhand ${byHandOf(t)} — only a person does it` : undefined,
     // the person's own answers (only theirs: strom task wake --answer/--check), apart from the notes
     ...(t.answers ?? []).map((a, i) => `${i < came ? "there " : "person"} ${a.at.slice(0, 10)} answered${i < came ? " before the hand-over" : ""}${a.givenIn === "app" ? ` in the Strom app${a.device ? ` on the device ${a.device.name ?? a.device.id}` : ""}` : ""}${a.check ? ` ${a.check}` : ""}${a.answer ? `: ${a.whole ?? a.answer}` : ""} (asked: ${truncate(a.asked, 80)})`),
     // the files that came for what it waited for: only that they came (strom intake --answers, the Strom app)
@@ -767,6 +769,8 @@ function refuseOwnBrowserWait(ctx: Context, tree: Tree, id: string, w: { on: str
   if (!isAgent(ctx.env)) return;
   const kind = w.awaits ? "images" : w.awaitsCheck ? "check" : (w.wait?.kind ?? "other");
   if (kind === "letter" || kind === "family") return;
+  // what no browser of the agent's does at any site — a check of a person is met there, never known beforehand
+  if (w.wait?.byHand && w.wait.byHand !== "human-check") return;
   const bookUrl = (ref: string | undefined) => (ref ? tree.get<RecordSet>(liveBook(tree, ref)?.id ?? ref)?.url : undefined);
   const url = w.awaitsCheck?.url ?? w.wait?.url ?? (w.awaits ? w.book?.url : undefined) ?? firstUrlIn(w.on) ?? bookUrl(w.wait?.book);
   if (!url || !URL.canParse(url)) return;
@@ -789,13 +793,15 @@ function refuseOwnBrowserWait(ctx: Context, tree: Tree, id: string, w: { on: str
   const screen = knownScreenOnly(url, knownTerms(ctx.env));
   const how = screen
     ? `read it from the screen in your own tab (its viewer strom media save does not know: no image is saved) — ${url}`
+    : w.awaits && a.forTask
+      ? `strom media save ${id} --image <n> --at <the archive's page of that image> (its address not known: found there first — its search, its pages, from ${url})`
     : a.imagesOnly
       ? `strom media save ${id} --image <n> --at <the archive's page of that image> (its address not known: the book's own page, ${url}, opened first)`
     : w.awaits
       ? `strom media save ${id} --image <n> --at <the archive's page of that image> (several: --image 40-49 with one --at with {n})`
       : `open ${url} in your own tab — what a person would do there is yours: save or read its images (strom media save ${id} --image <n> --at <its page>), find the volume and its link, see what is online`;
-  throw new UsageError(`${id} not set waiting: your browser goes to ${archive} (${a.imagesOnly ? "the person let it save the images this task needs" : `the person allowed it "through the browser"`}) and is ready, and has opened no page there in this session — go there yourself: ${how}`, {
-    hint: `a wait for the person only once your browser could not there (a check the archive asks of a person, a login, the archive stopped it) — then strom task wait ${id} … again, saying what stopped it`,
+  throw new UsageError(`${id} not set waiting: your browser goes to ${archive} (${a.imagesOnly ? "the person let it save the images this task needs" : a.forTask ? "the person let it work there for this task" : `the person allowed it "through the browser"`}) and is ready, and has opened no page there in this session — go there yourself: ${how}`, {
+    hint: `a wait for the person only once your browser could not there (a check the archive asks of a person, a login, the archive stopped it) — then strom task wait ${id} … again, saying what stopped it (--by-hand login|paid|human-check)`,
     code: "task.wait-own-browser",
     params: { task: id, host: a.host },
   });
@@ -862,6 +868,7 @@ const WAIT_OPTIONS = [
   { name: "request", type: "string", value: "notes/<file>.md", description: "the request's text, saved in the tree's notes/ first (the letter, the question to the family)" },
   { name: "url", type: "string", value: "<URL>", description: "the site it is about (http or https)" },
   { name: "book", type: "string", value: "<B…>", description: "the book the user is to search, when not the one --where names (where the trail was found)" },
+  { name: "by-hand", type: "string", value: BY_HAND.join("|"), description: "why only a person does it at the site: login (an account), paid (paid access), human-check (it asks whether a person is there), panorama (street pictures no tool may take), place (a reading room, the place itself) — the person is told, and it is never given back to the agent by itself" },
 ] as const;
 
 /**
@@ -946,6 +953,12 @@ function waitOptions(tree: Tree, id: string, opts: Record<string, unknown>, has:
     if (typeof has.images === "string") {
       if (b.id !== has.images) throw new UsageError(`--book with --images: the images are of ${has.images} — the book they are saved for is that one`, { hint: "leave out --book" });
     } else wait.book = b.id;
+  }
+  if (opts["by-hand"] !== undefined) {
+    const why = String(opts["by-hand"]).trim().toLowerCase();
+    if (!(BY_HAND as readonly string[]).includes(why)) throw new UsageError(`--by-hand is one of ${BY_HAND.join(", ")} — not "${opts["by-hand"]}"`, { hint: "anything else: say it in --on" });
+    if (wait.kind === "letter" || wait.kind === "family") throw new UsageError(`--by-hand: why only a person does it at a site — a ${wait.kind} is a person's anyway`, { hint: "leave out --by-hand" });
+    wait.byHand = why;
   }
   return Object.keys(wait).length ? wait : undefined;
 }
@@ -2295,7 +2308,7 @@ register(
       // the agent's browser: none connected, or the names of those connected — strom says what it waits for itself
       let awaitsBrowser: Task["awaitsBrowser"];
       if (opts.browser !== undefined) {
-        if (opts.images !== undefined || opts.check !== undefined) throw new UsageError("--browser waits for the agent's browser alone — not with --images or --check", { hint: `strom task wait ${args[0]} --browser none` });
+        if (opts.images !== undefined || opts.check !== undefined || opts["by-hand"] !== undefined) throw new UsageError("--browser waits for the agent's browser alone — not with --images, --check or --by-hand", { hint: `strom task wait ${args[0]} --browser none` });
         const v = String(opts.browser).normalize("NFC").trim();
         const names = foldText(v) === "none" ? [] : [...new Set(v.split("|").map((x) => x.trim()).filter(Boolean))];
         if (foldText(v) !== "none" && names.length < 2)
@@ -2372,7 +2385,9 @@ register(
         if (!awaitsBrowser) refuseOwnBrowserWait(ctx, tree, id, { on, ...(wait ? { wait } : {}), ...(awaits ? { awaits } : {}), ...(awaitsCheck ? { awaitsCheck } : {}), ...(b ? { book: b } : {}) });
         if (awaits?.again && b) refuseSharperWait(ctx, tree, id, b, parseImageList(awaits.again) ?? []);
       }
-      const t = stateChange(tree, args[0]!, "waiting", { waitingOn: on, ...(awaitsBrowser ? { awaitsBrowser, wait: { ...wait, kind: "other" as const } } : wait ? { wait } : {}), ...(awaits ? { awaits } : {}), ...(awaitsCheck ? { awaitsCheck } : {}), ...decision, ...where }, undefined, "wait");
+      // the agent was let work there and leaves it to the person: theirs until they sign anew (core/signedwait.ts)
+      const tried = task ? triedAt(tree, { ...task, state: "waiting", waitingOn: on, wait, awaits, awaitsCheck } as Task, ctx.settings.shared()?.value) : undefined;
+      const t = stateChange(tree, args[0]!, "waiting", { waitingOn: on, taken: tried, ...(awaitsBrowser ? { awaitsBrowser, wait: { ...wait, kind: "other" as const } } : wait ? { wait } : {}), ...(awaits ? { awaits } : {}), ...(awaitsCheck ? { awaitsCheck } : {}), ...decision, ...where }, undefined, "wait");
       // a file the person put at someone themselves (their portrait, an attachment of theirs): who it is of is never
       // what the person or the family is asked — at most confirmed (spec 145 T17, 12. 12.)
       const placed = placedNamed(tree, [t.what, ...t.where, t.why, on, ...t.subject]);

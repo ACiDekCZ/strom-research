@@ -28,6 +28,7 @@ import { phrase } from "./phrases.ts";
 import { clock } from "./net.ts";
 import { PROFILES } from "../agents/profiles.ts";
 import { readCodexConfig } from "../agents/effort.ts";
+import { giveBackEnded } from "./signedwait.ts";
 import { clearSessionWait, permissionWait, waitingForDecision } from "./archivewait.ts";
 import { clearBrowserNext } from "./browsernext.ts";
 import { forgetLeftAlone } from "./leftalone.ts";
@@ -726,6 +727,8 @@ export function closeSession(tree: Tree, s: Session, input: CloseInput): Session
       ...(input.endedBy ? { endedBy: input.endedBy } : finishAsked(tree.root, s.id) && !finishByLimit(tree.root, s.id) ? { endedBy: "user" as const } : {}),
     };
     tree.put(closed, { op: "session.close", targets: [s.id], summary: `${s.id} ${closed.state}: ${(input.summary || "no summary").slice(0, 80)}` });
+    // what it took over from the person at an archive that lets it no more: theirs by hand again (core/signedwait.ts)
+    if (s.task) giveBackEnded(tree, s.task, new Settings(tree.env, {}).shared()?.value);
     // Only the session this agent calls its current one is forgotten — not another agent's.
     setCurrent(tree, undefined, s);
     return closed;

@@ -25,9 +25,9 @@ import { readJsonIfExists, writeJson } from "../core/json.ts";
 import { Tree, findTreeUpwards } from "../core/tree.ts";
 import { syncAgentFiles } from "../agents/files.ts";
 import { currentSession } from "../core/session.ts";
-import type { Session } from "../core/model.ts";
+import type { Session, Task } from "../core/model.ts";
 import { noteSessionWait, wakeForArchive, wakeSettledAll, type Woken } from "../core/archivewait.ts";
-import { connectorFor, levelWords, replyText, waysOffered, wokenLines } from "../core/archiveasks.ts";
+import { connectorFor, levelWords, replyText, returnedLines, waysOffered, wokenLines } from "../core/archiveasks.ts";
 import { claudeHere } from "../cli/menu-parts.ts";
 import { shippedTerms, within } from "../core/knownterms.ts";
 import {
@@ -255,19 +255,24 @@ function rootHere(ctx: Context): string | undefined {
   }
 }
 
+/** The researches of this computer, the one it stands in first. */
+export function treesHere(ctx: Context): string[] {
+  const root = rootHere(ctx);
+  return [...new Set([...(root ? [root] : []), ...ctx.knownTrees().map((k) => k.root)])];
+}
+
 /**
  * The person decided an archive's images (the menu, strom allow archive --way, a window, their terminal at a fetch) —
  * or they may come now: the tasks that waited for these hosts wake in every research here, each tree under its own
  * lock (core/archivewait.ts). By hand: those that wait for images saved by hand keep waiting.
  */
-export function wakeAfterDecision(ctx: Context, hosts: string[], way: Way): Woken[] {
+export function wakeAfterDecision(ctx: Context, hosts: string[], way: Way, only?: (tree: Tree, t: Task) => boolean): Woken[] {
   if (ctx.dryRun) return [];
-  const root = rootHere(ctx);
-  const roots = [...new Set([...(root ? [root] : []), ...ctx.knownTrees().map((k) => k.root)])];
+  const roots = treesHere(ctx);
   const dir = shared(ctx);
   const merged = new Map<string, Woken>();
   for (const h of hosts)
-    for (const r of wakeForArchive(ctx.env, roots, h, { ...(dir ? { shared: dir } : {}), way })) {
+    for (const r of wakeForArchive(ctx.env, roots, h, { ...(dir ? { shared: dir } : {}), way, ...(only ? { only } : {}) })) {
       const m = merged.get(r.root);
       if (!m) merged.set(r.root, r);
       else for (const k of ["woken", "kept"] as const) m[k] = [...new Set([...m[k], ...r[k]])];
@@ -284,8 +289,7 @@ export function wakeAfterDecision(ctx: Context, hosts: string[], way: Way): Woke
  */
 export function wakeOpened(ctx: Context, hosts: string[]): Woken[] {
   if (ctx.dryRun) return [];
-  const root = rootHere(ctx);
-  const roots = [...new Set([...(root ? [root] : []), ...ctx.knownTrees().map((k) => k.root)])];
+  const roots = treesHere(ctx);
   const dir = shared(ctx);
   const net = netHere(ctx);
   const all = listConnectors(dir, ctx.env);
@@ -914,8 +918,8 @@ register({
         const { takeBack } = await import("./archivesapp.ts");
         const back = takeBack(ctx, held);
         return {
-          text: lines(`${(back?.hosts ?? held).join(", ")}: taken back — its images by hand only again`, ...wokenLines(lang, back?.woken ?? [], rootHere(ctx))),
-          data: { hosts: back?.hosts ?? held, way: null, woken: (back?.woken ?? []).map((r) => ({ tree: r.name, path: r.root, woken: r.woken, inbox: r.inbox, kept: r.kept })) },
+          text: lines(`${(back?.hosts ?? held).join(", ")}: taken back — by hand only again`, ...returnedLines(lang, back?.returned ?? [], rootHere(ctx)), ...wokenLines(lang, back?.woken ?? [], rootHere(ctx))),
+          data: { hosts: back?.hosts ?? held, way: null, returned: (back?.returned ?? []).map((r) => ({ tree: r.name, path: r.root, tasks: r.ids })), woken: (back?.woken ?? []).map((r) => ({ tree: r.name, path: r.root, woken: r.woken, inbox: r.inbox, kept: r.kept })) },
         };
       }
     }

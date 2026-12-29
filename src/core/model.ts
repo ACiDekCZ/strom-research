@@ -1033,7 +1033,18 @@ export interface Task extends BaseRecord {
      * strom keeps it (a waiting task it never takes anyway).
      */
     human?: true;
+    /**
+     * Why only a person does it, as the agent says it (strom task wait --by-hand, spec 211 K1.6): login, paid,
+     * human-check, panorama, place (core/signedwait.ts BY_HAND). Optional: an older strom keeps it and ignores it.
+     */
+    byHand?: string;
   };
+  /**
+   * It waited for the person at an archive by hand, and what the person let there makes it the agent's (core/signedwait.ts):
+   * when, the address, the time of what lets it, the wait as it was — given back to the person once nothing lets it any
+   * more. Gone when the task is done or given up. Optional: an older strom keeps it and ignores it.
+   */
+  taken?: { at: string; url: string; signedAt: string; was?: Pick<Task, "waitingOn" | "awaits" | "awaitsCheck" | "wait"> };
   /**
    * The request it waits on went out (strom task sent): the letter mailed, the family asked — when, by whom. Not a
    * consent, not a wake: the task still waits. Gone when it waits no more, or is set waiting again.

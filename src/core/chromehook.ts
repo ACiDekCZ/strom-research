@@ -50,7 +50,7 @@
 import { beatSession } from "./holds.ts";
 import fs from "node:fs";
 import path from "node:path";
-import { APP_BROWSER_NAVIGATE, APP_BROWSER_PAGE_TOOLS, APP_BROWSER_PREFIXES, CHROME_NAVIGATE, CHROME_PAGE_TOOLS, CHROME_TOOL_PREFIX } from "./browser.ts";
+import { APP_BROWSER_NAVIGATE, APP_BROWSER_PAGE_TOOLS, APP_BROWSER_PREFIXES, CHROME_NAVIGATE, CHROME_PAGE_TOOLS, CHROME_TABS_CONTEXT, CHROME_TOOL_PREFIX } from "./browser.ts";
 import { bridgeMarks, bridgeRefusal, reachesBridge } from "./bridgeguard.ts";
 import { readJsonIfExists, writeJson } from "./json.ts";
 import { metricsDir, samePage, webHost } from "./metrics.ts";
@@ -65,13 +65,14 @@ import { wakeBrowserWaits } from "./browserwait.ts";
 import { loadSaves, markedSaveScript, noteSaveAnswer, parseSaveCall, savedCallScript } from "./browser.ts";
 import { phrase } from "./phrases.ts";
 import { batchAfter, batchCallAnswer, batchMarkOf, batchPage, batchRefused, batchStarting, parseBatchCall, type BatchHookContext } from "./browserbatch.ts";
-import { browserPace } from "./terms.ts";
+import { browserPace, loadArchives } from "./terms.ts";
 import { netDirOf } from "./webgate.ts";
 import { registeredImages } from "./inboxwait.ts";
 import { runs, runsArg, shellArg } from "../cli/format.ts";
 import type { Env } from "./paths.ts";
 import { askTrouble, levelAt } from "./archivetrouble.ts";
-import { refusedUnderConsent, signedToolRefused } from "./signedsave.ts";
+import { isLook, isStep, refusedUnderConsent, signedToolRefused } from "./signedsave.ts";
+import { coversWork, signedOf } from "./signed.ts";
 
 /** One call of a tool of Claude in Chrome (or of the desktop app's built-in browser) as Claude Code's hook gives it. */
 export interface ChromeEvent {
@@ -86,7 +87,7 @@ export interface ChromeEvent {
   tab?: string;
   /** After a call of the built-in browser: the tab it ran in or opened (its answer's tabId). */
   opened?: string;
-  /** After a call of the built-in browser: the tabs its answer lists, each with its address now. */
+  /** After a call that lists the browser's tabs: each with its address now. */
   tabs?: { tab: string; url: string }[];
   /** navigate: the address as given (back, forward too). */
   url?: string;
@@ -94,6 +95,8 @@ export interface ChromeEvent {
   text?: string;
   /** computer: its action (screenshot, left_click, key …). */
   action?: string;
+  /** computer: what it writes ends a line (a form sent). */
+  sends?: true;
   /** Codex: the whole code of the call, its page's address in it or not. */
   code?: string;
   /** javascript_tool: the tool's whole input as the agent gave it (a short call of strom's given back expanded — 1129). */
@@ -128,7 +131,7 @@ export function chromeEvent(text: string): ChromeEvent | undefined {
   let name: string;
   if (tool.startsWith(CHROME_TOOL_PREFIX)) {
     name = tool.slice(CHROME_TOOL_PREFIX.length);
-    if (tool !== CHROME_NAVIGATE && !(CHROME_PAGE_TOOLS as readonly string[]).includes(name)) return undefined;
+    if (tool !== CHROME_NAVIGATE && tool !== CHROME_TABS_CONTEXT && !(CHROME_PAGE_TOOLS as readonly string[]).includes(name)) return undefined;
   } else if (appPrefix) {
     name = tool.slice(appPrefix.length);
     if (!(APP_BROWSER_NAVIGATE as readonly string[]).includes(name) && !(APP_BROWSER_PAGE_TOOLS as readonly string[]).includes(name)) return undefined;
@@ -146,6 +149,7 @@ export function chromeEvent(text: string): ChromeEvent | undefined {
   if (name === "computer") {
     const action = str(input.action);
     if (action) ev.action = action;
+    if (action === "type" && typeof input.text === "string" && /[\r\n]/u.test(input.text)) ev.sends = true;
   }
   if (name === "javascript_tool") {
     const script = typeof input.text === "string" ? input.text : undefined;
@@ -178,14 +182,35 @@ export function chromeEvent(text: string): ChromeEvent | undefined {
     const opened = /"tabId"\s*:\s*(?:"([^"\\]{1,80})"|(\d{1,15}))/u.exec(said) ?? /Executed on tabId:\s*([^\s,;]{1,80})/u.exec(said);
     const id = appTab(opened?.[1] ?? opened?.[2]);
     if (id) ev.opened = id;
-    const tabs: { tab: string; url: string }[] = [];
-    for (const m of said.matchAll(/^[ \t]*[•*-][ \t]*tabId[ \t]+([^\s:]{1,80}):.*\("([^"\s]+)"\)[ \t]*$/gmu)) {
-      const t = appTab(m[1]);
-      if (t) tabs.push({ tab: t, url: m[2]! });
-    }
+    const tabs = listedTabs(said);
+    if (tabs.length) ev.tabs = tabs;
+  } else if (ev.phase === "post" && (name === "computer" || tool === CHROME_TABS_CONTEXT)) {
+    // (never after a tool whose answer is the page's own text: its words are no list of tabs)
+    const tabs = listedTabs(responseText(j.tool_response));
     if (tabs.length) ev.tabs = tabs;
   }
   return ev;
+}
+
+/** The tabs a tool's answer lists: "• tabId 12: "title" ("https://…")", or tabs_context_mcp's availableTabs. */
+function listedTabs(said: string): { tab: string; url: string }[] {
+  const tabs = new Map<string, string>();
+  const json = /\{\s*"availableTabs"\s*:.*\}/su.exec(said)?.[0].split(/\n\s*\n/u)[0];
+  if (json)
+    try {
+      const v = JSON.parse(json) as { availableTabs?: unknown };
+      for (const x of Array.isArray(v.availableTabs) ? (v.availableTabs as { tabId?: unknown; url?: unknown }[]) : []) {
+        const t = appTab(x?.tabId);
+        if (t && typeof x.url === "string") tabs.set(t, x.url);
+      }
+    } catch {
+      // not as strom knows it: the lines below, if any
+    }
+  for (const m of said.matchAll(/^[ \t]*[•*-][ \t]*tabId[ \t]+([^\s:]{1,80}):.*\("([^"\s]+)"\)[ \t]*$/gmu)) {
+    const t = appTab(m[1]);
+    if (t) tabs.set(t, m[2]!);
+  }
+  return [...tabs].map(([tab, url]) => ({ tab, url }));
 }
 
 /** A call that goes to an address: Claude in Chrome's navigate; the built-in browser's navigate, preview_start, tabs_create. */
@@ -230,6 +255,8 @@ interface TabNote {
   url: string;
   host: string;
   at: number;
+  /** Opened while the person's consent covered their whole work at its archive, or by a click from there (core/signed.ts): what is not open without it closes with it. */
+  work?: true;
 }
 
 export const CHROME_TABS = "chrome-tabs.json";
@@ -417,20 +444,20 @@ function lastAgentSession(root: string, now: number): string | undefined {
 }
 
 /** Keep the tab's address (written whole, atomically; old tabs forgotten). */
-function keepTab(root: string, ev: ChromeEvent, url: string, host: string, now: number): void {
-  keepTabs(root, ev, [{ url, host }], now);
+function keepTab(root: string, ev: ChromeEvent, url: string, host: string, now: number, work: boolean): void {
+  keepTabs(root, ev, [{ url, host, ...(work ? { work } : {}) }], now);
 }
 
 /**
  * Keep the addresses of tabs (each its own tab, else the event's): one of no host strom keeps (this computer's, a page of
  * the browser itself) forgets what the tab showed before — its page tools go by nothing known against them.
  */
-function keepTabs(root: string, ev: ChromeEvent, notes: { tab?: string; url: string; host?: string }[], now: number): void {
+function keepTabs(root: string, ev: ChromeEvent, notes: { tab?: string; url: string; host?: string; work?: boolean }[], now: number): void {
   if (!fs.existsSync(path.join(root, ".strom"))) return;
   const tabs = readTabs(root);
   for (const n of notes) {
     const key = tabKey(ev, n.tab ?? ev.tab);
-    if (n.host) tabs[key] = { url: n.url, host: n.host, at: now };
+    if (n.host) tabs[key] = { url: n.url, host: n.host, at: now, ...(n.work ? { work: true as const } : {}) };
     else delete tabs[key];
   }
   const kept = Object.entries(tabs)
@@ -468,6 +495,49 @@ function noteAppTabs(root: string, ev: ChromeEvent, now: number): void {
   }
   for (const t of ev.tabs ?? []) notes.push({ tab: t.tab, url: t.url, ...(keptHost(t.url) ? { host: keptHost(t.url)! } : {}) });
   if (notes.length) keepTabs(root, ev, notes, now);
+}
+
+/** The hosts of the archives where the person's consent covers their whole work there (core/signed.ts): most often none. */
+function workHosts(env: Env): ((host: string) => boolean) | undefined {
+  try {
+    const hosts = Object.entries(loadArchives(env).archives).filter(([, r]) => coversWork(signedOf(r))).map(([h]) => h);
+    return hosts.length ? (host) => hosts.some((h) => host === h || host.endsWith(`.${h}`)) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * After a click, a key or a list of tabs of Claude in Chrome at an archive where the person's consent covers their whole
+ * work: the tab the click opened, the page it led to — so its tools go by the page shown now. A look tells of a tab
+ * strom did not know, never moves one it knows (a viewer writes its own address over the one given). Anywhere else
+ * nothing is written: the tabs stand as their navigates were let go.
+ */
+function noteWorkTabs(root: string, ev: ChromeEvent, env: Env, now: number): void {
+  if (!ev.tabs?.length) return;
+  const hosts = workHosts(env);
+  if (!hosts) return;
+  const moved = ev.name !== "computer" || isStep(ev);
+  const tabs = readTabs(root);
+  const notes: { tab: string; url: string; host?: string; work?: boolean }[] = [];
+  for (const t of ev.tabs) {
+    const known = tabs[tabKey(ev, t.tab)];
+    const host = keptHost(t.url);
+    // (led by a click to another site, or back: that site's rules from then on)
+    if (known ? !moved || samePage(known.url, t.url) || !(known.work || hosts(known.host) || (host && hosts(host))) : !host || !hosts(host)) continue;
+    // (a tab of the archive that shows another site now is that site's; one of no address yet stays as it was)
+    if (known && !host) continue;
+    notes.push({ tab: t.tab, url: t.url, host: host!, work: true });
+  }
+  if (notes.length) keepTabs(root, ev, notes, now);
+}
+
+/** Whether this agent session has a tab at an archive where the person's consent covers their whole work. */
+function worksThere(root: string, ev: ChromeEvent, env: Env): boolean {
+  const hosts = workHosts(env);
+  if (!hosts) return false;
+  const mine = `${ev.agentSession ?? "-"}#`;
+  return Object.entries(readTabs(root)).some(([k, n]) => k.startsWith(mine) && typeof n?.host === "string" && hosts(n.host));
 }
 
 /** The words of Claude in Chrome's failure of a tab outside the session's group ("Tab 12 is not in Claude's tab group …"). */
@@ -526,6 +596,15 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
       // the tabs not kept: their page tools go by nothing known against them
     }
   }
+  if (!ev.app && !ev.codex && ev.phase === "post" && ev.tabs) {
+    try {
+      noteWorkTabs(root, ev, o.env, now());
+    } catch {
+      // not kept: a tab strom does not know takes no click at such an archive
+    }
+  }
+  // (its list of tabs asks nothing of any archive)
+  if (`${CHROME_TOOL_PREFIX}${ev.name}` === CHROME_TABS_CONTEXT) return {};
   if (isNavigate(ev)) {
     const given = ev.url!;
     let url: string;
@@ -584,7 +663,7 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
     // the tab's host from now: a navigate let go (or asked — the person's yes takes it there); back/forward keep it
     if (!ev.phase && answer.decision !== "deny" && !/^(back|forward)$/i.test(given)) {
       try {
-        keepTab(root, ev, url, web.netHost!, now());
+        keepTab(root, ev, url, web.netHost!, now(), !!workHosts(o.env)?.(web.netHost!));
       } catch {
         // the tab not kept: its page tools go by nothing known against them
       }
@@ -661,7 +740,12 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
   const tab = known ?? (call ? savedCallPage(root, call) : batch ? batchPage(root, batch) : script ? batchPage(root, { task: script }) : undefined);
   if (!tab) {
     if (batch) return expanded();
-    if (!call) return {};
+    if (!call) {
+      // a tab a click opened at an archive where the consent covers the work: known before anything is done in it
+      if (!ev.codex && !ev.app && (isStep(ev) || ev.name === "javascript_tool") && worksThere(root, ev, o.env))
+        return { decision: "deny", reason: "strom: this tab is not known to strom — tabs_context_mcp first (it lists the tabs with their pages), then the same call." };
+      return {};
+    }
     // its record names no page the checks can go by: refused, the way on said (never a script without the checks)
     if (loadSaves(root).some((r) => r.task === call.task && r.n === call.n))
       return { decision: "deny", reason: `strom: this tab is not known to strom — navigate to the page of image ${call.n} first (its address as strom media save gave it), then the same call in that tab.` };
@@ -680,14 +764,36 @@ export async function answerChromeEvent(ev: ChromeEvent, o: { env: Env; cwd: str
   const shared = settings.shared()?.value;
   const taken = shared ? takeSiteFor(shared, { env: o.env, tree, host: g.host, ...(g.level ? { level: g.level } : {}), ...(g.human ? { human: true } : {}), ...(session ? { session } : {}), ...(ev.agentSession ? { agentSession: ev.agentSession } : {}) }) : undefined;
   if (taken && !taken.ok) return refuse(archiveHeldText(g.host, taken, root));
+  // a tab opened under a consent that holds no more (the archive refused, the person took it back, its words changed), or
+  // whose task's session is over: nothing goes on in it — what is shown may be read
+  if ("work" in tab && tab.work && !g.allow && !g.level?.signed && !isLook(ev)) return refuse(g.reason ?? `strom: ${g.host} — not through the browser.`);
   if (g.level?.signed && (g.consent || !g.allow)) {
-    // the person's consent to the images alone (core/signedsave.ts) — never what is open there without it: the page of the image given, strom's save of it
+    // what the person's consent opens (core/signedsave.ts) — never what is open there without it: the page of the image given
+    // and strom's save of it; where it covers their whole work there, the task's clicks and forms too
     if (!g.allow) return refuse(g.reason ?? `strom: ${g.host} — not through the browser.`);
     const rec = call ? loadSaves(root).find((r) => r.task === call.task && r.n === call.n) : undefined;
     if (call && !(rec?.consent && samePage(rec.url, tab.url)))
       return refuse(`strom: this tab is not on the page of image ${call.n} of ${call.task} — navigate to it as strom media save gave it, then the same call.`);
-    const no = call ? undefined : signedToolRefused(root, { ...toolOf(ev), ...(session?.task ? { task: session.task } : {}), title: g.level.title ?? g.host });
+    const no = call ? undefined : signedToolRefused(root, { ...toolOf(ev), ...(session?.task ? { task: session.task } : {}), title: g.level.title ?? g.host, work: coversWork(g.level.signed) });
     if (no) return refuse(no);
+    // a click, a key, a form there goes on in the archive as a page opened does: one at a time, at a person's pace
+    if (coversWork(g.level.signed) && isStep(ev)) {
+      const step: WebEvent = {
+        agent: ev.codex ? "codex" : "claude",
+        tool: ev.tool,
+        via: "web",
+        url: tab.url,
+        host: webHost(tab.url)!,
+        netHost: tab.host,
+        browser: true,
+        step: true,
+        ...(ev.agentSession ? { agentSession: ev.agentSession } : {}),
+        ...(ev.toolUse ? { toolUse: ev.toolUse } : {}),
+        ...(ev.cwd ? { cwd: ev.cwd } : {}),
+      };
+      const answer = await answerWebEvent(step, { env: o.env, cwd: o.cwd, ...(o.now ? { now: o.now } : {}), ...(o.sleep ? { sleep: o.sleep } : {}) });
+      if (answer.decision) return answer;
+    }
   }
   // a plan's script as strom media save --next-batch printed it, let go: it begins now — its slots moved to when its
   // pages will go (it keeps each pause, later than the command reserved them)
@@ -720,7 +826,7 @@ function notUnderConsent(root: string, env: Env, url: string, ev: ChromeEvent, n
   const shared = new Settings(env, {}).shared()?.value;
   const { level: a, consent } = browserGate({ env, tree, url, shared, agent: "codex", ...(task ? { task } : {}), now: now() });
   if (!a || !consent) return undefined;
-  return signedToolRefused(root, { ...toolOf(ev), ...(task ? { task } : {}), title: a.title ?? a.host });
+  return signedToolRefused(root, { ...toolOf(ev), ...(task ? { task } : {}), title: a.title ?? a.host, work: coversWork(a.signed), opens: true });
 }
 
 /**

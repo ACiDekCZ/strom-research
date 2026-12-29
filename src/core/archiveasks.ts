@@ -104,6 +104,11 @@ export function wokenLines(lang: string, results: Woken[], root: string | undefi
   return out;
 }
 
+/** The tasks that wait for a person by hand again, their archive's signature taken back (core/signedwait.ts) — per research. */
+export function returnedLines(lang: string, moved: { root: string; name: string; ids: string[] }[], root: string | undefined): string[] {
+  return moved.map((r) => `  ${r.root === root ? "" : `${r.name}: `}${ui(lang, "ui.archives.returned", { ids: r.ids.join(", ") })}`);
+}
+
 /** The connector a question or an archive's host is about: the one named, else any that reaches the host. */
 export function connectorFor(connectors: Connector[], host: string, name?: string): Connector | undefined {
   const reaches = (c: Connector) => c.manifest.hosts.map(bareHost).includes(host);

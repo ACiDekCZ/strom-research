@@ -47,6 +47,10 @@ export const CHROME_TOOL_PREFIX = "mcp__claude-in-chrome__";
 export const CHROME_NAVIGATE = `${CHROME_TOOL_PREFIX}navigate`;
 /** Claude in Chrome's JavaScript tool: strom's hook after it too (what a save script of strom's answered, 1130). */
 export const CHROME_JAVASCRIPT = `${CHROME_TOOL_PREFIX}javascript_tool`;
+/** Claude in Chrome's list of its tabs, each with its address. */
+export const CHROME_TABS_CONTEXT = `${CHROME_TOOL_PREFIX}tabs_context_mcp`;
+/** After its clicks and keys, and its list of tabs: strom's hook too (the tab a click opened, the page it led to). */
+export const CHROME_TABS_AFTER = `${CHROME_TOOL_PREFIX}(computer|tabs_context_mcp)`;
 /** The tools that act on the page a tab shows (no address of their own): kept off a host strom must leave alone (core/chromehook.ts). */
 export const CHROME_PAGE_TOOLS = ["computer", "find", "read_page", "get_page_text", "form_input", "javascript_tool", "read_network_requests", "read_console_messages"] as const;
 /** Claude Code's matcher of strom's hook before the browser's navigate and its page tools (agents/files.ts). */

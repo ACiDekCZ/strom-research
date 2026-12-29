@@ -5,8 +5,9 @@ import { queueVerify, settleVerify } from "../core/verify.ts";
 import { settleNameStatus } from "../core/namestatusfix.ts";
 import { settleEventWords } from "../core/eventwords.ts";
 import fs from "node:fs";
-import { takeOverConnectors } from "../core/terms.ts";
+import { signEnded, takeOverConnectors } from "../core/terms.ts";
 import { wakeSettled } from "../core/archivewait.ts";
+import { followSigned, followSignedAll } from "../core/signedwait.ts";
 import { theirsNamed } from "../core/theirs.ts";
 import { agentInAncestry, ancestryUnread, notePersonFolder } from "../core/trust.ts";
 import { netTrust } from "../core/net.ts";
@@ -237,6 +238,17 @@ export async function main(argv: string[], io: IO, env: Env, cwd: string): Promi
   try {
     return await mainOf(argv, io, env, cwd);
   } finally {
+    // an archive stopped what the person let the agent do there: its tasks are the person's by hand again, in every
+    // research here — with no lock held any more (core/signedwait.ts)
+    if (signEnded()) {
+      try {
+        const ctx = Context.fromOptions({ env, cwd, io, json: false, values: {} });
+        const here = ctx.locateTree();
+        followSignedAll(env, [...(here ? [here] : []), ...ctx.knownTrees().map((k) => k.root)], ctx.settings.shared()?.value, "back");
+      } catch {
+        // the next start of an agent's work does it
+      }
+    }
     if (timing) stopTiming();
   }
 }
@@ -494,6 +506,7 @@ async function mainOf(argv: string[], io: IO, env: Env, cwd: string): Promise<nu
           settleWaiting(Tree.open(k.root, env));
           // …and the tasks that waited for a decision about an archive's images this version asks nobody for
           wakeSettled(Tree.open(k.root, env), ctx.settings.shared()?.value);
+          followSigned(Tree.open(k.root, env), ctx.settings.shared()?.value);
         } catch {
           // another computer's seal, a tree at work: its next bridge or switch settles it
         }

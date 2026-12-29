@@ -10,6 +10,7 @@ import path from "node:path";
 import type { Env } from "./paths.ts";
 import type { RecordSet, Repository, Source } from "./model.ts";
 import type { Tree } from "./tree.ts";
+import { coversWork } from "./signed.ts";
 import { allows, archiveLevel, loadArchives, ownHandSaid, treeSites, wayOf, type ArchiveLevel } from "./terms.ts";
 import { knownDisallow } from "./knownterms.ts";
 import { toolRobotsVerdict } from "./net.ts";
@@ -100,7 +101,15 @@ export interface BrowserArchive {
    * task needs there, one at a time, and nothing else — never a search, another book, a batch.
    */
   imagesOnly?: true;
+  /**
+   * …whose consent covers a person's whole work there (spec 211): the agent's browser searches, opens pages and sheets and
+   * saves the image shown, for its task alone, one step at a time — never a batch.
+   */
+  forTask?: true;
 }
+
+/** The archive as its consent opens it: the images alone, or a person's whole work there for the task. */
+export const signedArchive = (a: ArchiveLevel): BrowserArchive => ({ host: a.host, ...(a.title ? { title: a.title } : {}), permitted: true, ...(coversWork(a.signed) ? { forTask: true as const } : { imagesOnly: true as const }) });
 
 /**
  * The archives the tree's records name (record sets, their archives, sources with an address) that only a person's
@@ -148,7 +157,7 @@ export function bookBrowserArchive(tree: Tree, url: string | undefined, shared: 
   const net = shared ? path.join(shared, "net") : undefined;
   try {
     const a = archiveLevel(tree.env, { url, tree, readOnly: true, ...(net ? { net } : {}) });
-    if (signedImages(a)) return { host: a.host, ...(a.title ? { title: a.title } : {}), permitted: true, imagesOnly: true };
+    if (signedImages(a)) return signedArchive(a);
     if (!a.browserOnly || a.refused || a.handOnly || !allows({ ...a, permission: "browser" }, "images", "browser").ok) return undefined;
     // a path strom's list keeps every automated tool off (the census of an archive whose registers it lets the
     // browser to): the agent's browser never goes there either (core/webgate.ts)
@@ -182,6 +191,10 @@ export function agentBrowserAdvice(env: Env, agent: string | undefined, a: Brows
   }
   // Codex: its js tool named, and that running strom's script there is work through strom — in a strom run (1130 V4b) Codex
   // took "Work ONLY through strom" and the ChatGPT app's unwatched browser for a ban on its own and saved nothing
+  if (a.forTask) {
+    const tool = agent === "claude" ? "Claude in Chrome" : 'your `js` tool, the page\'s address written out in tab.goto("<the page>")';
+    return `through your browser (${tool}) you do there what this task needs, as a person would: its own search and filters, a page or a sheet opened (by its address or a click, a new tab too), the image just open saved — one step after another at a person's pace strom keeps (its hook paces each page and click and holds a pause; past it other work, else strom session close --continue). An image: strom media save ${task} --image <n> --recordset ${book} --at <its page> gives what saves it in your tab, then ${SAVED_TAKEN}. Only for this task: nothing ahead, never a whole book, no script of your own, no web fetch. A login, a payment, a check whether a person is there: never yours — stop, strom task wait ${task} --on "<what the person does there and why — impersonal, in the research language>". The page refuses you (access denied, blocked): stop there, never another way — strom media save ${task} --refused --at <that page>.`;
+  }
   if (a.imagesOnly) {
     const tool = agent === "claude" ? "Claude in Chrome" : "your `js` tool";
     return `through your browser (${tool}), only the images this task needs, each on its own page, one after another at a person's pace strom keeps (its hook paces each page and holds a pause; past it other work): strom media save ${task} --image <n> --recordset ${book} --at <the archive's page of that image> gives what saves it in your tab, then ${SAVED_TAKEN}. Nothing else of the archive goes there: no search, no catalogue, no other book, no paging by clicks, no script of your own, no web fetch — a page's address not known: the person saves the image by hand${wait}. The page refuses you (access denied, blocked): stop there, never another way — strom media save ${task} --refused --at <that page>.`;
@@ -227,7 +240,7 @@ export function browserCould(a: ArchiveLevel): boolean {
 export function browserAdviceFor(env: Env, agent: string | undefined, a: ArchiveLevel, task?: string, book?: string, root?: string): string | undefined {
   if (!agent) return undefined;
   // the person's consent to its images: said only where it holds, an archive without one never hears of it
-  if (signedImages(a)) return agentBrowserAdvice(env, agent, { host: a.host, ...(a.title ? { title: a.title } : {}), permitted: true, imagesOnly: true }, task, book, false, root);
+  if (signedImages(a)) return agentBrowserAdvice(env, agent, signedArchive(a), task, book, false, root);
   if (!a.browserOnly) return undefined;
   // by hand for a reason of the archive's own: nothing of a browser said, the refusal beside it says by hand
   if (ownHandSaid(a)) return undefined;

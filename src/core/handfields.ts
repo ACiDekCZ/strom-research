@@ -162,7 +162,7 @@ export const FIELDS = {
     research: "R:cut", state: "R:open", origin: "R:origin",
     // what it waits for, its place in the queue, what was settled on it: the research's that hands it over
     parkedUntil: "-", parkedReason: "-", parkedFor: "-", heldBy: "-", heldFrom: "-", waitingOn: "-", awaits: "-", awaitsCheck: "-",
-    awaitsPermission: "-", awaitsBrowser: "-", wait: "-", sent: "-", splitFrom: "-", auditFix: "-", auditKept: "-", wholeFix: "-", produced: "-",
+    awaitsPermission: "-", awaitsBrowser: "-", wait: "-", taken: "-", sent: "-", splitFrom: "-", auditFix: "-", auditKept: "-", wholeFix: "-", produced: "-",
     helps: "-", queueAt: "-", droppedBy: "-", asked: "-", retried: "-", proposal: "-", shorterNote: "-", handed: "-", handovers: "-", undone: "-",
     review: "-", reviewKept: "-", reviewDone: "-", reviewNoted: "-", reviewDropped: "-", listAdded: "-",
   } satisfies Fields<Task>,

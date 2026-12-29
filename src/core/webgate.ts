@@ -25,9 +25,10 @@ import type { Env } from "./paths.ts";
 import { allows, archiveLevel, archivesMode, autoReason, ownHandSaid, keyHost, loadArchives, termsFor, termsOpen, wayOf, type ArchiveLevel, type ConnectorLike } from "./terms.ts";
 import { AGENT_TOOL_TOKENS, clock, hostAllowed, hostState, REFUSED_FOREVER, robotsYields, toolRobotsVerdict, type RobotsState } from "./net.ts";
 import { knownDisallow } from "./knownterms.ts";
-import { agentBrowserAdvice, browserState, handOnlyReason } from "./browserhelp.ts";
+import { agentBrowserAdvice, browserState, handOnlyReason, signedArchive } from "./browserhelp.ts";
 import { listConnectors } from "./connector.ts";
 import { metricsDir, termsPagesToday } from "./metrics.ts";
+import { coversOf, coversWork, type Signed } from "./signed.ts";
 import { settingsTrust } from "./trust.ts";
 import { loadSaves } from "./browser.ts";
 import type { Tree } from "./tree.ts";
@@ -48,8 +49,8 @@ export interface WebGate {
   host: string;
   url: string;
   level?: ArchiveLevel;
-  /** The robots.txt line that keeps the agent's tool off the path. */
-  robots?: { line: string; path: string };
+  /** The robots.txt line that keeps the agent's tool off the path (`list`: a path of strom's list, the site's robots.txt says nothing of it). */
+  robots?: { line: string; path: string; list?: true };
   /** The host is left alone now (a refusal, its limit): until when. */
   blocked?: { until: number; reason?: string };
   /** The terms pages of the host read today through the web tools (a closed archive). */
@@ -258,13 +259,16 @@ export function webGate(o: { env: Env; tree?: Tree; url: string; shared: string 
   const robots: RobotsState | undefined = known.length ? { at: read?.at ?? 0, status: read?.status ?? 200, groups: [...(read?.groups ?? []), { agents: ["*"], allow: [], disallow: known }], ...(read?.tools ? { tools: read.tools } : {}) } : read;
   const tokens = o.agent ? (AGENT_TOOL_TOKENS[o.agent] ?? []) : Object.values(AGENT_TOOL_TOKENS).flat();
   const v = toolRobotsVerdict(robots, target, tokens);
-  if (!v.allowed)
+  if (!v.allowed) {
+    // a path strom's list alone keeps off is never said to be the site's robots.txt's
+    const list = known.length > 0 && toolRobotsVerdict(read, target, tokens).allowed;
     return out({
       allow: false,
       why: "robots",
-      robots: { line: v.line!, path: target },
-      reason: `strom: ${host}/robots.txt keeps automated tools off ${target} ("${v.line}") — not through your web tools either. ${otherWay(host, o.url, o.task)}`,
+      robots: { line: v.line!, path: target, ...(list ? { list: true as const } : {}) },
+      reason: `strom: ${list ? `strom's list of archives keeps automated tools off ${target} of ${host}` : `${host}/robots.txt keeps automated tools off ${target}`} ("${v.line}") — not through your web tools either. ${otherWay(host, o.url, o.task)}`,
     });
+  }
   // images of an archive that restricts automation, keeps them by hand, or whose terms are not known: never a web tool's
   if (a.level !== "allowed" && imageUrl(o.url)) {
     const book = bookOn(o.tree, o.task, host, o.url);
@@ -299,19 +303,25 @@ function throughBrowser(o: { env: Env; tree?: Tree; url: string; agent?: string;
 /** What is let in at an archive with the person's consent to its images (ArchiveLevel.signed), for the agent: that, and nothing else. */
 function signedReason(o: { env: Env; tree?: Tree; url: string; agent?: string; task?: string; runner?: string }, a: ArchiveLevel, name: string, book: string): string {
   const agent = o.runner ?? o.agent;
+  if (coversWork(a.signed)) {
+    const why = !o.task ? "only for the task of an open session, and none is open (strom session start T…)" : fileUrl(o.url) && !imageUrl(o.url) ? "a file of data, not a page" : "not through a web fetch";
+    return `strom: ${name} — not this address so: ${why}. The person let your browser work there for the task at hand as they would themselves: search, open a page or a sheet, save the image it shows — one step after another at a person's pace, nothing ahead, no web fetch. ${agentBrowserAdvice(o.env, agent, signedArchive(a), o.task, book, true, o.tree?.root)}`;
+  }
   const only = `strom: ${name} — not this address: the person let your browser save the images the task needs there, one after another at a person's pace, and nothing else (no web fetch, no catalogue, no paging through the book; the page strom media save gave and the address of the task's book alone).`;
   const save = `strom media save ${o.task ?? "T…"} --image <n> --recordset ${book} --at <the archive's page of that image>`;
   if (!agent) return `${only} An image of the task: ${save}.`;
-  if (browserState(o.env, agent, o.tree?.root).state !== "ready") return `${only} ${agentBrowserAdvice(o.env, agent, { host: a.host, ...(a.title ? { title: a.title } : {}), permitted: true, imagesOnly: true }, o.task, book, true, o.tree?.root)}`;
+  if (browserState(o.env, agent, o.tree?.root).state !== "ready") return `${only} ${agentBrowserAdvice(o.env, agent, signedArchive(a), o.task, book, true, o.tree?.root)}`;
   return `${only} An image of the task: ${save}, then as it says. Never the archive's other pages for it; the page's address not known: the person saves it by hand (strom task wait ${o.task ?? "T…"} --images ${book}:<numbers> --on "<the book, its link, which images — impersonal, in the research language>").`;
 }
 
 /**
  * Whether an address is one that the consent to an archive opens to the agent's browser (spec 206 B8): the page of an
  * image the task asked for through strom media save (`image`: it asks now; else as its record says, not taken yet), or
- * the address of a book the task works in. The image files a page loads come with it; nothing else of the archive does.
+ * the address of a book the task works in. The image files a page loads come with it; nothing else of the archive does —
+ * unless the consent covers a person's whole work there (spec 211): then any page or sheet of it for the task ("page"),
+ * never a file of data.
  */
-function openedBySigned(o: { tree?: Tree; url: string; task?: string; image?: boolean; now?: number }): "image" | "book" | undefined {
+function openedBySigned(o: { tree?: Tree; url: string; task?: string; image?: boolean; now?: number }, signed: Signed): "image" | "book" | "page" | undefined {
   if (!o.tree || !o.task) return undefined;
   if (o.image) return "image";
   const { tree, task } = o;
@@ -321,7 +331,8 @@ function openedBySigned(o: { tree?: Tree; url: string; task?: string; image?: bo
       const b = tree.get<RecordSet>(w);
       return b?.type === "recordset" && !b.retracted && !!b.url && samePage(b.url, o.url);
     });
-    return book ? "book" : undefined;
+    if (book) return "book";
+    return coversOf(signed).includes("pages") && (imageUrl(o.url) || !fileUrl(o.url)) ? "page" : undefined;
   } catch {
     return undefined;
   }
@@ -374,8 +385,9 @@ export function browserGate(o: Parameters<typeof webGate>[0] & { /** strom media
   const g = webGate(o);
   // an archive by hand with the person's consent to its images: the task's own pages alone, over what its robots.txt and
   // strom's list keep off for everything else — anything more of it is as without the consent
-  const by = g.level?.signed && allows(g.level, "images", "browser", g.level.signed).ok ? openedBySigned(o) : undefined;
-  if (g.level && by) {
+  const by = g.level?.signed && allows(g.level, "images", "browser", g.level.signed).ok ? openedBySigned(o, g.level.signed) : undefined;
+  // (a page open there without it stays as it is)
+  if (g.level && by && !(by === "page" && g.allow)) {
     const blocked = hostBlocked(netDirOf(o.shared, o.tree), g.host, o.now ?? Date.now());
     return { allow: true, host: g.host, url: g.url, level: g.level, human: true, ...(by === "image" || !g.allow ? { consent: true } : {}), ...(blocked ? { blocked } : {}) };
   }
@@ -398,7 +410,7 @@ export function browserGate(o: Parameters<typeof webGate>[0] & { /** strom media
   if (known.length) {
     const v = toolRobotsVerdict({ at: 0, status: 200, groups: [{ agents: ["*"], allow: [], disallow: known }] }, target, []);
     if (!v.allowed)
-      return { ...g, why: "robots", robots: { line: v.line!, path: target }, reason: `strom: strom's list of archives keeps automated tools off ${target} of ${g.host} ("${v.line}") — not through the browser either. ${otherWay(g.host, o.url, o.task)}` };
+      return { ...g, why: "robots", robots: { line: v.line!, path: target, list: true }, reason: `strom: strom's list of archives keeps automated tools off ${target} of ${g.host} ("${v.line}") — not through the browser either. ${otherWay(g.host, o.url, o.task)}` };
   }
   if (!may.ok) {
     if (g.why === "images" || g.why === "robots") return g;

@@ -34,8 +34,8 @@ import type { Tree } from "./tree.ts";
 import { decodeImage, encodeImage, imageSize, imageSizeOfFile } from "../image/index.ts";
 import { blank, paste, toRgb, type RawImage } from "../image/image.ts";
 import { botCheck, VIEWERS, type PageAnswer, type PageRequest, type Viewer } from "./browser.ts";
-import { allows, archiveLevel, browserPermitted, knownTerms, termsOpen, shutOf, wayOf } from "./terms.ts";
-import { archiveEntries } from "./signed.ts";
+import { allows, archiveLevel, browserPermitted, knownTerms, loadArchives, termsOpen, shutOf, wayOf } from "./terms.ts";
+import { archiveEntries, coversWork, signedOf } from "./signed.ts";
 import { browserNext, browserNextHosts } from "./browsernext.ts";
 import { bookBrowserArchive, signedImages, treeBrowserArchives } from "./browserhelp.ts";
 
@@ -438,7 +438,33 @@ function signedHosts(tree: Tree, shared: string | undefined): string[] {
       // what strom keeps of it cannot be read: closed
     }
   }
+  // a site the person let the agent work at for a task, where a task to be done names it: its record may not exist yet
+  const work = workHosts(tree);
+  if (work.length)
+    for (const t of tree.list<Task>("task")) {
+      if (t.retracted || (t.state !== "open" && t.state !== "doing" && t.state !== "waiting")) continue;
+      for (const h of taskHosts(t))
+        if (!out.has(h) && work.some((w) => h === w || h.endsWith(`.${w}`)) && throughBrowser(tree, shared, h)) {
+          out.add(h);
+          for (const k of archiveEntries((known ??= knownTerms(tree.env)), h)) out.add(k.host);
+        }
+    }
   return [...out];
+}
+
+/** The hosts whose signature covers a person's whole work there (core/signed.ts). */
+function workHosts(tree: Tree): string[] {
+  try {
+    return Object.entries(loadArchives(tree.env).archives).filter(([, r]) => coversWork(signedOf(r))).map(([h]) => h.toLowerCase());
+  } catch {
+    return [];
+  }
+}
+
+/** The hosts of the addresses a task names. */
+function taskHosts(t: Partial<Pick<Task, "what" | "where" | "why" | "waitingOn" | "wait" | "awaitsCheck" | "taken">>): string[] {
+  const text = [t.what, ...(t.where ?? []), t.why, t.waitingOn, t.wait?.url, t.awaitsCheck?.url, t.taken?.url].filter(Boolean).join("\n");
+  return [...new Set([...text.matchAll(/https?:\/\/[^\s<>"'()]+/giu)].flatMap(([u]) => (URL.canParse(u) ? [new URL(u).hostname.toLowerCase()] : [])))];
 }
 
 /** Is the browser the way of an archive's images now (the person's word, else strom's default way)? */
@@ -475,7 +501,7 @@ const FETCHES_NOTHING: readonly Task["level"][] = ["narrate", "request"];
  * through the browser; a task that names no record set, or one whose site is not known, as the tree (it may search
  * an archive through the browser). Readers and the scan reader never get them (their own tools).
  */
-export function sessionBrowser(tree: Tree, shared: string | undefined, task: Pick<Task, "level" | "origin" | "where"> & { id?: string }): { on: boolean; why: string } {
+export function sessionBrowser(tree: Tree, shared: string | undefined, task: Pick<Task, "level" | "origin" | "where"> & Partial<Pick<Task, "what" | "why" | "taken">> & { id?: string }): { on: boolean; why: string } {
   const web = agentBrowser(tree, shared);
   if (!web.on) return { on: false, why: "no archive of this research goes through the browser" };
   if (web.always) return { on: true, why: "agent.browser always" };
@@ -486,6 +512,9 @@ export function sessionBrowser(tree: Tree, shared: string | undefined, task: Pic
   if (typeof task.origin === "string" && task.origin.startsWith("reconsider:")) return { on: false, why: "a review of tasks fetches nothing" };
   const books = task.where.map((w) => tree.get<RecordSet>(w)).filter((b): b is RecordSet => b?.type === "recordset");
   if (!books.length) return { on: true, why: "no record set named: it may search an archive through the browser" };
+  const work = workHosts(tree);
+  const named = work.length ? taskHosts(task).find((h) => work.some((w) => h === w || h.endsWith(`.${w}`)) && throughBrowser(tree, shared, h)) : undefined;
+  if (named) return { on: true, why: `the person let the browser work for the task at ${named}` };
   const via = browserConnectors(tree.env, shared);
   const ids = new Set(books.map((b) => b.id));
   const fetchedBy = new Map<string, Set<string>>();
@@ -497,7 +526,7 @@ export function sessionBrowser(tree: Tree, shared: string | undefined, task: Pic
     const fetched = fetchedBy.get(b.id) ?? new Set<string>();
     if (via.some((c) => fetched.has(c.name) || c.manifest.hosts.some((h) => sites.includes(siteOf(h))))) return { on: true, why: `${b.id} is served through the browser` };
     const open = bookBrowserArchive(tree, b.url, shared);
-    if (open?.permitted) return { on: true, why: open.imagesOnly ? `the person let the browser save the images the task needs of ${b.id}` : `${b.id} is of an archive only a person's browser goes to, allowed "through the browser"` };
+    if (open?.permitted) return { on: true, why: open.imagesOnly ? `the person let the browser save the images the task needs of ${b.id}` : open.forTask ? `the person let the browser work for the task at the archive of ${b.id}` : `${b.id} is of an archive only a person's browser goes to, allowed "through the browser"` };
     if (!sites.length && !fetched.size) unknown = true;
   }
   return unknown ? { on: true, why: "a record set whose archive is not known: it may be one served through the browser" } : { on: false, why: "its record sets are served without the browser" };

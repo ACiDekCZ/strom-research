@@ -15,12 +15,12 @@ import { Tree } from "../core/tree.ts";
 import { isArchive } from "../core/mode.ts";
 import { bareHost, listConnectors, routeOf, routesOf, unwritten, type Connector } from "../core/connector.ts";
 import { archiveLevel, archivesMode, claimOf, closedToWay, knownTerms, loadArchives, pendingQuestions, questionHosts, rank, type ArchiveLevel, type AutoWay, type Claim, type PendingQuestion, type Way } from "../core/terms.ts";
-import { connectorFor, levelWords, tasksStanding, tasksWaitingOn, termsText, troubleText, troubleWhat, waysOffered, wokenLines } from "../core/archiveasks.ts";
+import { connectorFor, levelWords, returnedLines, tasksStanding, tasksWaitingOn, termsText, troubleText, troubleWhat, waysOffered, wokenLines } from "../core/archiveasks.ts";
 import { wakeForArchive } from "../core/archivewait.ts";
 import { archivesOverview, bareArchive, capWords, levelsOf, paceFor } from "../commands/archives.ts";
 import type { Pace } from "../core/net.ts";
 import { ARCHIVE_WAYS } from "../core/config.ts";
-import { archiveEntries } from "../core/signed.ts";
+import { archiveEntries, coversWork } from "../core/signed.ts";
 import { floorBook, floorLine, floorQuestion, listWords } from "../core/floor.ts";
 
 type T = ReturnType<typeof translator>;
@@ -333,6 +333,8 @@ export interface SignedArchive {
   title: string;
   hosts: string[];
   at: string;
+  /** Whether it covers a person's whole work there, not the images alone (core/signed.ts). */
+  work: boolean;
 }
 
 /** The archives whose images the person signed for and that signature holds (core/signed.ts), a downloader here or not. */
@@ -344,10 +346,13 @@ export function signedHere(ctx: Context): SignedArchive[] {
     if (!r.signed || out.some((x) => x.hosts.includes(host))) continue;
     const now = archiveLevel(ctx.env, { url: `https://${host}/`, readOnly: true }).signed;
     const all = archiveEntries(known, host);
-    if (now) out.push({ title: all.find((k) => k.host === host)?.name ?? host, hosts: [...new Set([host, ...all.map((k) => k.host)])], at: now.at });
+    if (now) out.push({ title: all.find((k) => k.host === host)?.name ?? host, hosts: [...new Set([host, ...all.map((k) => k.host)])], at: now.at, work: coversWork(now) });
   }
   return out;
 }
+
+/** What a signature says it covers: the work there, or the images alone (one of before). */
+const sinceKey = (a: SignedArchive): UIKey => (a.work ? "ui.sign.since.work" : "ui.sign.since");
 
 /** A signed archive in the terminal: since when, and one choice — taken back at once, nothing more asked. */
 async function takeSigned(ctx: Context, lang: string, root: string | undefined, a: SignedArchive): Promise<boolean> {
@@ -355,13 +360,13 @@ async function takeSigned(ctx: Context, lang: string, root: string | undefined, 
   const out = (line = "") => ctx.io.stdout(line + "\n");
   out("");
   out(` ${t("ui.archive.item", { title: a.title, host: a.hosts.join(", ") })}`);
-  out(`    ${t("ui.sign.since", { when: humanWhen(a.at, lang) })}`);
+  out(`    ${t(sinceKey(a), { when: humanWhen(a.at, lang) })}`);
   const i = await ctx.choose(t("ui.archive.choose", { title: a.title }), [{ label: t("ui.sign.take") }], 1, { back: t("ui.archive.way.back") });
   if (i === undefined) return false;
   const { takeBack } = await import("../commands/archivesapp.ts");
   const back = takeBack(ctx, a.hosts);
   out(t("ui.sign.taken", { when: humanWhen(new Date((humanClock.now ?? Date.now)()).toISOString(), lang), title: a.title }));
-  for (const line of wokenLines(lang, back?.woken ?? [], root)) out(line);
+  for (const line of [...returnedLines(lang, back?.returned ?? [], root), ...wokenLines(lang, back?.woken ?? [], root)]) out(line);
   return true;
 }
 
@@ -387,7 +392,7 @@ export async function archivePermissions(ctx: Context, run: Run, lang: string, r
     const bare = signed.filter((x) => !x.hosts.some((h) => seen.has(h))).slice(0, 8);
     const items: Item[] = archives.slice(0, 8 - bare.length).map(({ c, hosts }, k) => {
       const own = signed.find((x) => x.hosts.some((h) => hosts.includes(h)));
-      if (own) return { key: String(k + 1), label: shortLabel(c.manifest.title ?? c.name, LABEL_MAX), value: t("ui.sign.since", { when: humanWhen(own.at, lang) }), extra: own.hosts.join(", "), act: async () => void (await takeSigned(ctx, lang, root, own)) };
+      if (own) return { key: String(k + 1), label: shortLabel(c.manifest.title ?? c.name, LABEL_MAX), value: t(sinceKey(own), { when: humanWhen(own.at, lang) }), extra: own.hosts.join(", "), act: async () => void (await takeSigned(ctx, lang, root, own)) };
       const states = hostStates(ctx, lang, c).filter((x) => hosts.includes(x.host));
       const same = states.every((x) => x.text === states[0]?.text);
       const title = c.manifest.title ?? c.name;
@@ -409,7 +414,7 @@ export async function archivePermissions(ctx: Context, run: Run, lang: string, r
         },
       };
     });
-    for (const x of bare) items.push({ key: String(items.length + 1), label: shortLabel(x.title, LABEL_MAX), value: t("ui.sign.since", { when: humanWhen(x.at, lang) }), extra: x.hosts.join(", "), act: async () => void (await takeSigned(ctx, lang, root, x)) });
+    for (const x of bare) items.push({ key: String(items.length + 1), label: shortLabel(x.title, LABEL_MAX), value: t(sinceKey(x), { when: humanWhen(x.at, lang) }), extra: x.hosts.join(", "), act: async () => void (await takeSigned(ctx, lang, root, x)) });
     // the choice for every archive nobody decided for: always 9, so that no archive's number moves
     const all: Item = { key: "9", label: t("ui.archives.all"), value: t(`ui.archives.all.now.${archivesMode(ctx.env)}` as UIKey), act: async () => void (await decideForAll(ctx, run, lang)) };
     return { title: t(items.length ? "ui.archives.permissions.title" : "ui.archives.empty"), items: [...items, all] };

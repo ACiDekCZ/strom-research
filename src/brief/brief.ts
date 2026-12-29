@@ -21,6 +21,7 @@ import { inboxFolders, inMediaStore, inputPath, inputView } from "../core/media.
 import { placedAt, placedLine, placedNamed } from "../core/material.ts";
 import { asideFiles, inboxState, inboxWaits, type AsideFile } from "../core/inboxwait.ts";
 import { browserOnlyArchive, browserOnlyShut } from "../core/byhand.ts";
+import { coversWork } from "../core/signed.ts";
 import { bookBrowserArchive, browserAdviceFor, browserState, signedImages } from "../core/browserhelp.ts";
 import { sessionWithoutBrowser } from "../core/browsernext.ts";
 import { displayName, familiesAsChild, familiesAsPartner, formatName, label, lifespan, likelyDuplicates, parentsOf, primaryName, sameFamilyName, surnameForms } from "../core/people.ts";
@@ -1131,7 +1132,7 @@ function archiveLine(tree: Tree, b: RecordSet, repo: Repository | undefined, sha
   const parts: string[] = [];
   const consented = signedImages(a);
   const trouble = qs.find((x) => x.trouble && onHost(a.host, x.host!));
-  if (a.level !== "allowed") parts.push(`${a.level}${consented ? " — the person let your browser save the images this task needs, each on its own page; nothing else of it" : a.browserOnly ? " — only through a person's browser" : a.level === "manual" ? " — images by hand only" : a.level === "forbidden" ? " — no automated request at all" : ""}`);
+  if (a.level !== "allowed") parts.push(`${a.level}${consented ? (coversWork(a.signed) ? " — the person let your browser work there for this task: search, open a page or a sheet, save the image it shows, one step at a time; nothing ahead" : " — the person let your browser save the images this task needs, each on its own page; nothing else of it") : a.browserOnly ? " — only through a person's browser" : a.level === "manual" ? " — images by hand only" : a.level === "forbidden" ? " — no automated request at all" : ""}`);
   if (!consented && (a.level === "restricted" || a.level === "unknown"))
     parts.push(
       a.permission
@@ -1740,14 +1741,16 @@ export function buildBrief(
   const saveFor = (b: RecordSet) => {
     const repo = b.repository ? tree.get<Repository>(b.repository) : undefined;
     const a = bookBrowserArchive(tree, [b.url, repo?.url].find((x) => !!x && URL.canParse(x)), opts.shared);
-    if (a?.imagesOnly && browserState(tree.env, tuneAgent, tree.root).state === "ready") return `strom media save ${task?.id ?? "T…"} --image <n> --recordset ${b.id} --at <the archive's page of that image>`;
+    if ((a?.imagesOnly || a?.forTask) && browserState(tree.env, tuneAgent, tree.root).state === "ready") return `strom media save ${task?.id ?? "T…"} --image <n> --recordset ${b.id} --at <the archive's page of that image>`;
     return a?.permitted && browserState(tree.env, tuneAgent, tree.root).state === "ready" ? `strom media save ${task?.id ?? "T…"} --image <n> --at <the archive's page of that image> (several: all the task needs in one call, ranges with a gap too — --image 70-119 or 1-5,62-66 --at "<the page with a mark where the number goes: {n} as it is, {n*10:5} times 10 in 5 digits, {n-1} one less>", or one --at each in their order — strom decides batches or one at a time)` : undefined;
   };
   // an archive by hand whose images the person's consent opens: the ones the task needs, one after another
   const oneByOneFor = (b: RecordSet) => {
     const repo = b.repository ? tree.get<Repository>(b.repository) : undefined;
-    const save = bookBrowserArchive(tree, [b.url, repo?.url].find((x) => !!x && URL.canParse(x)), opts.shared)?.imagesOnly ? saveFor(b) : undefined;
-    return save ? `the ones the task needs through your browser, one after another: ${save}, then strom media add --inbox --waiting; the page of an image not known: the user saves it by hand — ${byHandAsk(b, false)}` : undefined;
+    const a = bookBrowserArchive(tree, [b.url, repo?.url].find((x) => !!x && URL.canParse(x)), opts.shared);
+    const save = a?.imagesOnly || a?.forTask ? saveFor(b) : undefined;
+    const unknown = a?.forTask ? "find it there in your tab — its search, its pages, a click" : `the user saves it by hand — ${byHandAsk(b, false)}`;
+    return save ? `the ones the task needs through your browser, one after another: ${save}, then strom media add --inbox --waiting; the page of an image not known: ${unknown}` : undefined;
   };
   const finders = new Map(sets.map((b) => [b.id, routes.get(b.id) ? undefined : bookFinder(tree, b, installed, opts.shared, saveFor(b))]));
   const aside = opts.shared && sets.length ? asideFiles(tree, opts.shared) : [];
