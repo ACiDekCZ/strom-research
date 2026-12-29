@@ -880,12 +880,19 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
     return liveRunning(root);
   };
 
+  /**
+   * The connection to the bridge is asked to stay open (each its own, gone with its answer): the bridge may answer
+   * before it read the whole body, and a connection it then ends under the rest of it is an error of the write (EPIPE,
+   * a reset) before the answer is read — "the bridge did not answer" in place of what it said.
+   */
+  const OWN_CONNECTION = { Connection: "keep-alive" };
+
   /** A request carried to the bridge: its answer as the device is told it. */
   const carry = (bridge: { port: number; token: string }, r: DeviceRequest, body: Buffer | undefined, device: Device, own: Record<string, string> = {}): Promise<{ status: number; headers: http.IncomingHttpHeaders; body: Buffer }> =>
     new Promise((resolve, reject) => {
       const q = r.q && Object.keys(r.q).length ? `?${new URLSearchParams(r.q).toString()}` : "";
       const h = Object.fromEntries(Object.entries(r.h ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
-      const headers: Record<string, string> = { ...own, Origin: appOrigin(env), "X-Strom-Device": device.id };
+      const headers: Record<string, string> = { ...own, ...OWN_CONNECTION, Origin: appOrigin(env), "X-Strom-Device": device.id };
       const version = h["x-strom-app-version"]?.trim();
       if (version && isAppVersion(version)) headers["X-Strom-App-Version"] = version;
       const type = h["content-type"];
@@ -1532,7 +1539,7 @@ export function deviceGateway(env: Env, note: (text: string) => void): DeviceGat
    */
   const deliver = (bridge: { port: number; token: string }, to: string, size: number, meta: Record<string, string>, part: string, device: Device, app: string | undefined): Promise<{ status: number; headers: http.IncomingHttpHeaders; body: Buffer }> =>
     new Promise((resolve, reject) => {
-      const headers: Record<string, string> = { ...meta, Origin: appOrigin(env), "X-Strom-Device": device.id, "Content-Type": "application/octet-stream", "Content-Length": String(size) };
+      const headers: Record<string, string> = { ...meta, ...OWN_CONNECTION, Origin: appOrigin(env), "X-Strom-Device": device.id, "Content-Type": "application/octet-stream", "Content-Length": String(size) };
       if (app && isAppVersion(app)) headers["X-Strom-App-Version"] = app;
       let answered: { status: number; headers: http.IncomingHttpHeaders; body: Buffer } | undefined;
       let response: http.IncomingMessage | undefined;

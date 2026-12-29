@@ -155,7 +155,14 @@ test("a file from the phone cut off and gone on with, of another purpose, too la
   assert.deepEqual([whole.status, whole.body], [201, { file: sha, bytes: big.length }]);
   assert.ok(aside(a, sha));
   assert.deepEqual((await dev.x("GET", `device/media/${sha}`)).body, { sha, have: 0 }, "nothing kept once delivered");
-  assert.equal((await dev.put(big, { meta })).status, 200, "there already");
+  // sent again and again: there already, said before the file is read — the bridge's answer every time, never a connection
+  // it closed under the rest (502 bridge.down, about one in four)
+  const again: string[] = [];
+  for (let i = 0; i < 30; i++) {
+    const r = await dev.put(big, { meta });
+    again.push(`${r.status} ${JSON.stringify(r.body)}`);
+  }
+  assert.deepEqual([...new Set(again)], [`200 ${JSON.stringify({ file: sha, bytes: big.length })}`], "there already");
 
   // a purpose not known, what a material alone says
   for (const m of [{ "X-Strom-For": "material" }, { "X-Strom-For": "" }, { ...FOR, "X-Strom-Person": "P0001" }, { ...FOR, "X-Strom-Zip": "1" }] as Record<string, string>[]) {
