@@ -15,13 +15,20 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   wszystkich miejscowości i domów krainy, a w razie potrzeby odnawia się tylko jej część, której to dotyczy, na przykład
   gdy źródło przestaje odpowiadać. Czekają na nią tylko domy krainy, która nie ma jeszcze listy. `strom house sources`
   pokazuje krainy i ich listy, `strom house sources find --region <kraina>` ustawia krainę na początku kolejki, także
-  przy wyłączonej *Historii domów*. Nowe źródła wyjściowe strom dostarcza dla Saksonii i Małopolski. Aplikacja Strom
-  pokazuje krainy od 3.43.0.
+  przy wyłączonej *Historii domów*. Nowe źródła wyjściowe strom dostarcza dla Saksonii i Małopolski. Człowiek może dodać
+  własne źródło, poprawić adres albo pominąć źródło i wybrać, według których źródeł bada się dom: tylko tych jeszcze
+  nieprzejrzanych, tylko niektórych czy ponownie wszystkich (`strom house request A0001 --scope all`). To, czy agent sam
+  przegląda źródło, zależy od ustawień jego strony, tak jak przy archiwum. Zeskanowane mapy katastralne czeskiego
+  archiwum geodezyjnego (ÚAZK) otwiera więc teraz agent w przeglądarce, arkusz po arkuszu i powoli, i zapisuje z nich
+  miejsce domu z numerami parceli. Co człowiek zostawia sobie, pozostaje jego. Aplikacja Strom pokazuje krainy, ich
+  źródła i ten wybór od 3.43.0.
 - **Domy: źródła według kraju i ile z nich przeczytano:** dawne topografie, które agent przegląda dla czeskiej gminy,
   zależą teraz od kraju historycznego: w Czechach Schaller i Sommer, na Morawach Wolný i Vlastivěda moravská, na Śląsku
   Kneifl i Ens. Przy każdym przejrzanym źródle `strom house show` podaje, ile przeczytano: całość, tylko niektóre lata
-  lub strony, albo część. „Nie znaleziono” dotyczy tylko tego, co przeczytano. Metoda lepiej odróżnia też
-  przenumerowanie domów od przeprowadzki.
+  lub strony, albo część. „Nie znaleziono” dotyczy tylko tego, co przeczytano; źródło, które się nie otworzyło albo
+  zostało przeczytane częściowo, pozostaje tak oznaczone na liście, a źródła, które doszły później, pozostają nowe.
+  Właściciela lub mieszkańca zapisuje się z latami albo z wyraźną informacją, że nie są znane. Metoda lepiej odróżnia
+  też przenumerowanie domów od przeprowadzki.
 - **Sprzeczność przy domu: przeczytać ponownie albo uznać za rozstrzygniętą:** gdy znalezisko z innego miejsca przeczy
   źródłu, w którym nic nie znaleziono, zostaje to zapisane przy domu i nic nie jest samo czytane ponownie. Człowiek może
   zlecić jednorazowe przeczytanie tylko tego źródła i tylko podanych lat (`strom house reread`, jedna sesja agenta);
@@ -40,13 +47,15 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
   przywrócić.
 - **Archiwa, których warunki nie są znane:** *Co czeka*, ustawienia archiwów i `strom doctor` mówią teraz, jak strom
   traktuje takie archiwum, od kiedy i dlaczego, na przykład z powodu jednej księgi z badania. Wybór należy do człowieka.
-  Jeśli program pobierający dla archiwum nie jest dokończony, strom o tym mówi.
+  Jeśli program pobierający dla archiwum nie jest dokończony, strom o tym mówi. Przy zadaniu, które w archiwum czeka na
+  człowieka, podany jest powód: logowanie, płatny dostęp, sprawdzenie, czy przy komputerze jest człowiek, warunki
+  archiwum albo własne ustawienie.
 - **Drobne poprawki:** wartość wpisana w aplikacji, zgodna z propozycją agenta, już nie ginie, a propozycja wyprzedzona
   przez zmianę jest pokazywana z dzisiejszą wartością; można przyjąć także propozycję, że nie obowiązuje żaden wariant
   hipotezy; długi tytuł źródła z aplikacji zostaje w całości; wynik przekazanego zadania czeka, aż strom zapisze
   pozostałą pracę; pakiet badania jest sprawdzany przed rozpakowaniem; o mostku do aplikacji Strom, który na obciążonym
   komputerze dopiero się uruchamia, strom mówi, że się uruchamia; plik wysłany ponownie z telefonu nie kończy się już
-  błędem połączenia.
+  błędem połączenia; zamknięcie sesji nie kończy już zadania, które wciąż czeka na człowieka.
 
 ## 1.47.0
 

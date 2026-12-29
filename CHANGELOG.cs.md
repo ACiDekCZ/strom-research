@@ -15,11 +15,18 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   v případě potřeby se obnoví jen jeho dotčená část, třeba když pramen přestane odpovídat. Čekají na něj jen domy území,
   které ještě seznam nemá. `strom house sources` ukáže území a jejich seznamy, `strom house sources find --region
   <území>` zařadí území na začátek fronty, i s vypnutou *Historií domů*. Nové výchozí prameny dodává strom pro Sasko a
-  Malopolsko. Aplikace Strom ukazuje území od 3.43.0.
+  Malopolsko. Člověk může přidat vlastní pramen, opravit adresu nebo pramen vyřadit a zvolit, podle kterých pramenů se
+  dům prozkoumá: jen podle těch, které se ještě neprošly, jen podle vybraných, nebo znovu podle všech (`strom house
+  request A0001 --scope all`). Zda pramen projde sám agent, se řídí nastavením jeho webu, stejně jako u archivu.
+  Naskenované katastrální mapy z archivu zeměměřictví (ÚAZK) proto nově otevírá agent v prohlížeči, list po listu a
+  pomalu, a uloží z nich místo domu s parcelními čísly. Co si člověk nechává pro sebe, zůstává jeho. Aplikace Strom
+  ukazuje území, jejich prameny i tuto volbu od 3.43.0.
 - **Domy: prameny podle země a kolik se z nich přečetlo:** staré topografie, které agent u české obce prochází, se nově
   řídí zemí: v Čechách Schaller a Sommer, na Moravě Wolný a Vlastivěda moravská, ve Slezsku Kneifl a Ens. U každého
   prošlého pramene `strom house show` řekne, kolik se přečetlo: celý, jen některé roky nebo strany, nebo část. „Nenašlo
-  se“ platí jen pro to, co se přečetlo. Postup také lépe odlišuje přečíslování domů od stěhování.
+  se“ platí jen pro to, co se přečetlo; pramen, který se neotevřel nebo se přečetl jen zčásti, tak v seznamu zůstane a
+  prameny, které přibyly později, zůstávají nové. Držitel nebo obyvatel se zapisuje s roky, nebo s výslovným údajem, že
+  roky nejsou známé. Postup také lépe odlišuje přečíslování domů od stěhování.
 - **Rozpor u domu přečíst znovu, nebo označit za vyřešený:** když nález odjinud odporuje prameni, ve kterém se nic
   nenašlo, zapíše se to k domu a samo se nic znovu nečte. Člověk může nechat jednou přečíst jen ten pramen a jen zadané
   roky (`strom house reread`, jedno sezení agenta); výsledek se zapíše vedle rozporu a dřívější záznam zůstane.
@@ -36,12 +43,14 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
   nebo ponechat (`strom sync deleted`). Nabízí jen to, co je jisté, a nic, co dokládá záznam; odvolané jde vrátit.
 - **Archivy, jejichž podmínky nejsou známé:** *Co čeká*, nastavení archivů a `strom doctor` nově říkají, jak strom s
   takovým archivem zachází, odkdy a proč, třeba kvůli jedné knize z výzkumu. Volba zůstává na člověku. U archivu, jehož
-  stahovač není dopsaný, to strom řekne.
+  stahovač není dopsaný, to strom řekne. U úkolu, který v archivu čeká na člověka, je napsáno proč: přihlášení, placený
+  přístup, ověření, že je u počítače člověk, podmínky archivu, nebo vlastní nastavení.
 - **Drobné opravy:** hodnota napsaná v aplikaci, která se shoduje s návrhem agenta, se už neztratí a návrh, který úprava
   předběhla, se ukáže s dnešní hodnotou; jde přijmout i návrh, že neplatí žádná varianta hypotézy; dlouhý název pramene
   z aplikace zůstane celý; výsledek předaného úkolu počká, až strom uloží ostatní práci; balíček výzkumu se před
   rozbalením zkontroluje; o mostu k aplikaci Strom, který na vytíženém počítači teprve nabíhá, strom řekne, že se
-  spouští; soubor poslaný z telefonu znovu už neskončí chybou spojení.
+  spouští; soubor poslaný z telefonu znovu už neskončí chybou spojení; uzavření sezení už neukončí úkol, který ještě
+  čeká na člověka.
 
 ## 1.47.0
 

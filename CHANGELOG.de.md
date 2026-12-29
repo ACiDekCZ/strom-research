@@ -16,12 +16,21 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   erneuert, etwa wenn eine Quelle nicht mehr antwortet. Nur die Häuser eines Gebiets, das noch keine Liste hat, warten
   darauf. `strom house sources` zeigt die Gebiete und ihre Listen, `strom house sources find --region <Gebiet>` setzt
   ein Gebiet an den Anfang der Warteschlange, auch bei ausgeschalteter *Hausgeschichte*. Neue Ausgangsquellen liefert
-  strom für Sachsen und Kleinpolen mit. Die Strom-App zeigt die Gebiete ab 3.43.0.
+  strom für Sachsen und Kleinpolen mit. Ein Mensch kann eine eigene Quelle hinzufügen, eine Adresse berichtigen oder
+  eine Quelle weglassen und wählen, nach welchen Quellen ein Haus erforscht wird: nur nach den noch nicht
+  durchgegangenen, nur nach einigen oder noch einmal nach allen (`strom house request A0001 --scope all`). Ob der Agent
+  eine Quelle selbst durchgeht, richtet sich nach den Einstellungen ihrer Website, wie bei einem Archiv. Die gescannten
+  Katasterkarten des tschechischen Vermessungsarchivs (ÚAZK) öffnet deshalb jetzt der Agent im Browser, Blatt für Blatt
+  und langsam, und speichert daraus die Stelle des Hauses mit den Parzellennummern. Was ein Mensch sich selbst
+  vorbehält, bleibt bei ihm. Die Strom-App zeigt die Gebiete, ihre Quellen und diese Wahl ab 3.43.0.
 - **Häuser: Quellen nach dem Land, und wie viel davon gelesen wurde:** Die alten Topografien, die der Agent für eine
   tschechische Gemeinde durchgeht, richten sich jetzt nach dem Land: in Böhmen Schaller und Sommer, in Mähren Wolný und
   Vlastivěda moravská, in Schlesien Kneifl und Ens. Zu jeder durchgegangenen Quelle sagt `strom house show`, wie viel
-  gelesen wurde: ganz, nur einige Jahre oder Seiten, oder ein Teil. „Nichts gefunden“ gilt nur für das Gelesene. Die
-  Methode unterscheidet auch eine Umnummerierung der Häuser besser von einem Umzug.
+  gelesen wurde: ganz, nur einige Jahre oder Seiten, oder ein Teil. „Nichts gefunden“ gilt nur für das Gelesene; eine
+  Quelle, die sich nicht öffnen ließ oder nur zum Teil gelesen wurde, bleibt in der Liste so vermerkt, und später
+  hinzugekommene Quellen bleiben neu. Ein Besitzer oder Bewohner wird mit den Jahren eingetragen oder mit der
+  ausdrücklichen Angabe, dass sie nicht bekannt sind. Die Methode unterscheidet auch eine Umnummerierung der Häuser
+  besser von einem Umzug.
 - **Einen Widerspruch bei einem Haus neu lesen oder als erledigt markieren:** Widerspricht ein Fund an anderer Stelle
   einer Quelle, in der nichts gefunden wurde, wird das beim Haus eingetragen; von selbst wird nichts neu gelesen. Ein
   Mensch kann nur diese Quelle und nur die angegebenen Jahre noch einmal lesen lassen (`strom house reread`, eine
@@ -43,13 +52,16 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
   sich wiederherstellen.
 - **Archive, deren Bedingungen nicht bekannt sind:** *Was wartet*, die Einstellungen der Archive und `strom doctor`
   sagen jetzt, wie strom mit einem solchen Archiv umgeht, seit wann und warum, etwa wegen eines einzigen Buchs der
-  Forschung. Die Wahl bleibt beim Menschen. Ist der Downloader eines Archivs nicht fertig, sagt strom das.
+  Forschung. Die Wahl bleibt beim Menschen. Ist der Downloader eines Archivs nicht fertig, sagt strom das. Bei einer
+  Aufgabe, die in einem Archiv auf einen Menschen wartet, steht der Grund: eine Anmeldung, ein kostenpflichtiger Zugang,
+  eine Prüfung, ob ein Mensch da ist, die Bedingungen des Archivs oder die eigene Einstellung.
 - **Kleinere Korrekturen:** Ein in der App eingegebener Wert, der dem Vorschlag des Agenten entspricht, geht nicht mehr
   verloren, und ein von einer Änderung überholter Vorschlag wird mit dem heutigen Wert gezeigt; auch der Vorschlag, dass
   keine Variante einer Hypothese gilt, lässt sich annehmen; ein langer Titel einer Quelle aus der App bleibt
   vollständig; das Ergebnis einer übergebenen Aufgabe wartet, bis strom seine übrige Arbeit gespeichert hat; ein Paket
   einer Forschung wird vor dem Entpacken geprüft; startet die Brücke zur Strom-App auf einem ausgelasteten Computer
-  noch, sagt strom das; eine vom Telefon erneut gesendete Datei endet nicht mehr mit einem Verbindungsfehler.
+  noch, sagt strom das; eine vom Telefon erneut gesendete Datei endet nicht mehr mit einem Verbindungsfehler; das
+  Schließen einer Sitzung beendet keine Aufgabe mehr, die noch auf einen Menschen wartet.
 
 ## 1.47.0
 
