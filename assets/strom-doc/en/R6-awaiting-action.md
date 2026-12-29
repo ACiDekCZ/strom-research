@@ -422,6 +422,8 @@ message.
   at once and with place and phase, [S4.4.16](S4-research-from-the-app.md#S4.4.16)) · terminal: in **What waits**
   the section's letter,
   `?` switches to **Waiting for a reply**.
+- **Why by hand** (app newer than 3.42.0 with research newer than 1.47.0): a task a person does has the reason “By
+  hand: …” in **To do**, e.g. signing in, paid access or the website's terms ([S10.5.2](S10-houses.md#S10.5.2)).
 - **Since:** research 1.14.0
 - **From research 1.35.0:** the research sends with an item also its book. The app 3.30.0 can group the items by book
   ([S4.4.4](S4-research-from-the-app.md#S4.4.4)); **What waits** has an overview of the books with the most tasks
@@ -439,6 +441,8 @@ message.
   stand in **What waits** after the work on the lines, with the reason as in the queue
   ([R2.3](R2-lines-and-queue.md#R2.3)). They are counted apart (“5 + 2”). The app:
   [S4.4](S4-research-from-the-app.md#S4.4).
+
+<!-- zdroj: research:aa7b5630 src/core/signedwait.ts BY_HAND · app:2e7b08de strings „Ručně: …“ · dirigent:spec/211 -->
 
 <!-- zdroj: research:94e3711c src/core/waiting.ts offLines, waitingCounts, ordered, src/core/offline.ts waitStanding, ui.waiting.split.offline -->
 <!-- zdroj: research:src/core/waiting.ts:73 SECTION_RANK, :75 DECIDE_RANK, :468 together, :478-492 ordered · src/core/waitkind.ts:238 waitGroupOf · assets/lang/cs.json:2313-2320 wait.group.* (:2359) · src/cli/menu-waiting.ts:205-232 · app:strings.ts:11958 waitingFilterLabel · 1.38.0: research:0a1e3780, ccb2942f, 99d46a56 src/cli/menu-waiting.ts, src/cli/screen.ts listLines, crumbLine · cs.json ui.wait.kinds, ui.wait.f.sent, ui.wait.f.todo, ui.wait.f.back, ui.wait.f.unfilter, ui.wait.c.books, ui.wait.prompt · test/fixtures/screens/waiting-cs-80.txt · dirigent:spec/144 K5 -->

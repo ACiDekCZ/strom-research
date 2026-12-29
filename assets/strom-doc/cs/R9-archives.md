@@ -188,8 +188,10 @@ archivy, které používá otevřený výzkum, pod nimi ostatní. Volba platí h
     s výzkumem;
   - po změně se úkoly, které na archiv čekaly, vrátí do fronty, pokud jim nová cesta pomůže;
   - když výzkum neběží, okno ukáže poslední známý stav a změnit nic nejde;
-  - stav **Přes prohlížeč na vlastní odpovědnost** znamená, že člověk ve výzkumu podepsal, že snímky tohoto archivu bere
-    prohlížeč agenta, ačkoli to archiv nechce, a odpovědnost nese sám; **Odvolat** v detailu archivu to hned zruší.
+  - stav **Přes prohlížeč na vlastní odpovědnost** znamená, že člověk ve výzkumu podepsal, že u tohoto archivu pracuje
+    prohlížeč agenta, ačkoli to archiv nechce, a odpovědnost nese sám. Podpis ve výzkumu novějším než 1.47.0 platí na
+    hledání, otevírání stránek i snímky, dřívější jen na snímky. **Odvolat** v detailu archivu to hned zruší; úkoly,
+    které podpis převedl z člověka na agenta a nejsou hotové, se vrátí člověku pod stejným číslem.
 - **Ovládání:** aplikace: **Výzkum u stromu → Archivy → Archivy…**; na telefonu obrazovka **Výzkum → Archivy**.
 - **Aplikace novější než 3.42.0 s výzkumem novějším než 1.47.0:**
   - u archivu drženého přísněji detail řekne, kdo ho tak drží (strom, člověk, agent nebo záznam archivu ve výzkumu),
@@ -197,7 +199,12 @@ archivy, které používá otevřený výzkum, pod nimi ostatní. Volba platí h
   - kde to jde ([R9.1](#R9.1)), nabídne **Vrátit k běžnému zacházení**; rozhodne se v okně výzkumu na počítači, jiné
     zařízení to jen řekne. U úrovně, kterou nastavil člověk, se nenabízí;
   - archiv s nedopsaným stahovačem má „Zatím bez stahování“ a volbu cesty nemá.
+- **Filtr podle stavu** (aplikace novější než 3.42.0) v okně **Archivy**: **Vše**, **Agent sám**, **Přes prohlížeč**,
+  **Podepsané**, **Ručně**, **Čeká na rozhodnutí**, **Zakázané**, s počty; jen stavy, které se vyskytují. Platí spolu
+  s hledáním.
 - **Platí od:** aplikace novější než 3.41.0, výzkum novější než 1.46.0
+
+<!-- zdroj: research:aa7b5630 src/core/signed.ts coversWork, src/core/signedwait.ts · app:2e7b08de strings archives · dirigent:spec/211 -->
 
 <!-- zdroj: app:a57692d4 src/strings.ts live.settings archives.* (optDefault…optManual, common*, deviceMilder, effectNow, effectTasks, down, signedSub, revokeNote), src/research-archives.ts archivesOnDevice, archiveRoutesShown, src/research-archives-write.ts · research:926ad606 src/core/live.ts archives/route, archives/common, archives/revoke (403 archives.raise z device), src/core/signed.ts · dirigent:spec/206 K1–K4 -->
 

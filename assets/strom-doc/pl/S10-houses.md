@@ -413,7 +413,13 @@ Strona domu ma postać strony osoby: **‹ Domy**, **Zapisz HTML**, ⋯ i zamkni
 - **Aplikacja nowsza niż 3.42.0 z badaniem nowszym niż 1.47.0:** sprzeczność w **Czego nie wiemy** ma **Przeczytaj
   ponownie…** i **Rozstrzygnięte** ([S10.3.11](#S10.3.11)); przy tym, co przeszukano, stoi też zakres czytania
   ([S10.6](#S10.6)).
+- **Jeszcze nieprzejrzane źródła** (aplikacja nowsza niż 3.42.0 z badaniem nowszym niż 1.47.0): przy zbadanym domu to,
+  co przeszukano, kończy się listą **Jeszcze nieprzejrzane źródła krainy <nazwa>**. Są na niej także źródła, które
+  przegląda ręcznie człowiek, z powodem; to, co się w nich znajdzie, można dołączyć do domu. Pod listą jest **Zbadaj
+  ponownie…** ([S10.4](#S10.4)). Na połączonym urządzeniu listy nie ma.
 - **Obowiązuje od:** aplikacja 3.33.0; aplikacja 3.40.0: właściciele i mieszkańcy według lat
+
+<!-- zdroj: app:2e7b08de..aa4b1675 src/house-page.ts unpassedHtml, src/ui/house-page-ui.ts, strings unpassedTitle · dirigent:spec/210 -->
 
 <!-- zdroj 3.40.0: app:e4345dcd src/house-privacy.ts houseHoldersChronological (od, do, pořadí výzkumu; bez od na konci), src/house-page.ts holdersOf, residentsOf, src/book-houses.ts · app:bc3c7cb8 src/house-page.ts holdersTable (lastTo = nejvyšší dosavadní do; bez do aspoň od) · CHANGELOG.cs.md 3.40.0 „Kdo dům držel a kdo v něm žil“ -->
 <!-- zdroj: app:src/house-page.ts buildHousePage (houses.page.sec.* kicker, sum, numbers, timeline, people, look, map, unknown, passed, archiveOnly, sources; treeResidents, page.queued, page.treeOnly, page.noResearch, origin.*, notOwner) · src/ui/house-page-ui.ts toggleHousePageMenu · strings.ts houses.st.done, houses.page.* · commity 53d23b9f, 6cbffa3b, 169c35b0 · nález N4: pořadí proti spec 030 K3.1 (V kostce, Podoba, Mapa, Co se prošlo navíc) -->
@@ -936,8 +942,8 @@ Badanie domu ustali jego historię, położenie i wygląd ([S10.6](#S10.6)).
   most.
 - **W kolejce:** zadanie domu jest zamówione i nigdy nie jest odkładane. Szkielet miejscowości ([S10.5](#S10.5)), gdy
   miejscowość jeszcze go nie ma, idzie przed dom. Dom czeka na szkielet swojej miejscowości także po przesunięciu na
-  początek. Żywe zadanie jest tylko przesuwane i dochodzą do niego sąsiedzi. Gotowy dom jest szukany ponownie tylko
-  w nowych źródłach.
+  początek. Żywe zadanie jest tylko przesuwane i dochodzą do niego sąsiedzi. Gotowy dom jest szukany ponownie tylko w
+  nowych źródłach, z nowszym badaniem według zakresu (niżej).
 - **Granice:**
   - tylko dom, w którym mieszkał ktoś z drzewa; miejscowość musi być miejscem badania, albo badanie doda ją razem
     z domem ([S10.4.2](#S10.4.2)); sąsiednie domy tylko z tej samej miejscowości;
@@ -952,9 +958,21 @@ Badanie domu ustali jego historię, położenie i wygląd ([S10.6](#S10.6)).
   Położenie lub wygląd nie wystarczą, także dla chipu **Zbadane**, liczb, Prezentu i księgi. Zbadany dom, którego
   położenie lub wygląd jest jeszcze szukany, pozostaje **gotowe** (bez dnia), a obok ma „w kolejce: położenie domu”,
   „trwa wyszukiwanie położenia domu” albo „w kolejce: wygląd domu”; **Zbadaj ponownie…** zostaje.
+- **Zakres badania domu** (aplikacja nowsza niż 3.42.0 z badaniem nowszym niż 1.47.0, nie na połączonym urządzeniu):
+  - bez wyboru dom niezbadany jest przeglądany we wszystkich źródłach, dom i mieszkańcy; zbadany tylko w
+    nieprzejrzanych (nowe, przeczytane częściowo, nieotwarte) i tylko dom. Drugi wiersz działania to „tylko
+    nieprzejrzane źródła” albo „przejrzano wszystko”; wtedy bez wyboru zakresu zadanie nie powstaje;
+  - **Zmień zakres…** proponuje źródła: **Tylko nieprzejrzane źródła**, **Wybrane źródła**, **Wszystko od nowa**; oraz
+    to, czego się szuka: **Tylko dom** (budynek, położenie, mapy, kroniki, księgi gruntowe, właściciele) albo **Dom i
+    mieszkańcy** (dodatkowo metryki i spisy). **Przywróć domyślny zakres** cofa wybór;
+  - **Wszystko od nowa** niczego nie usuwa: ustalenia, położenie, wygląd, opowieść i zapisy człowieka zostają, nowe są
+    dodawane, a sprzeczność jest zapisywana jako sprzeczność;
+  - źródeł, które przegląda ręcznie człowiek, nie można wybrać; okno podaje ich liczbę.
 - **Obowiązuje od:** aplikacja 3.33.0, badanie 1.38.0; aplikacja 3.40.0: nazwy działań, **Zbadaj dom…** przy każdym
   domu drzewa, stany **jeszcze nieznany badaniu** i **położenia nie znaleziono**; badanie 1.45.0: **Na początek
   kolejki** jako wybór i miejsce w kolejce
+
+<!-- zdroj: app:088d4657, aa4b1675 src/ui/house-request-ui.ts, src/ui/house-scope-view.ts, src/house-bridge.ts (house.request.scope; ne na připojeném zařízení) · research:67ba89a8, 17f3d86f · dirigent:spec/210 -->
 
 <!-- zdroj: app:fdff31f0, 406c7e7a src/ui/house-request-ui.ts houseActionOf (none/held → research, queued → next jen on, done → again, takeover nic), houseActionMark (next nebo on: AI; off: AI + terminál), renderHouseRequest (title/titleAgain, what/againWhat, below, neighbours, attach, top jen on && house.request.top, M.top/topHint), toastNext/toastQueue · src/ui/house-state-ui.ts (st.unknown po načtení seznamu, locate-none) · strings.ts houses.req.* (research, next, again, note.*, title, titleAgain, what, below, modeQueue, modeTerminal, go, goAgain, toastQueue, toastNext), houses.st.unknown, locateNone · research:d1cadd2e src/core/live.ts POST /houses/request top (house.request.top), GET /houses queuePos (house.queuePos), src/core/houseauto.ts askHouse (top !== false → queueAt next) · dřívější zdroj: src/core/houseauto.ts houseEstimate (HOUSE_MEASURED_MIN 3, HOUSE_MINUTES 30, TOWN_MINUTES 20), src/core/live.ts houseRequestWrite (403 house.link, 404 house.unknown, 409 house.archive, 503 research.busy) · CHANGELOG.cs.md aplikace 3.40.0, výzkum 1.45.0 „Domy“ · dirigent:spec/145 T31 -->
 
@@ -989,7 +1007,13 @@ w kolejce przy najbliższej sesji badania.”
   nazwie już zapisane: odmowa. Link z aplikacji robi to przy **Zbadaj razem z miejscowością**.
 - **Obsługa:** terminal: `strom house request A0001`, `strom house request "Lhota 16" --with "Lhota 17"`,
   `strom house request A0001 --in-turn --yes`, `strom house request "lhota|16" --add-town --yes`.
+- **Zakres** (badanie nowsze niż 1.47.0, [S10.4](#S10.4)), tylko przy jednym domu: `--scope new` (nowe źródła), `rest`
+  (niedokończone), `unpassed` (jedne i drugie) albo `all` (wszystko od nowa); `--source <id>,<id>` wybrane źródła;
+  `--house-only` tylko dom, `--with-people` dom i mieszkańcy. Bez wyboru przy zbadanym domu przeglądane są nowe
+  źródła, a gdy ich nie ma, niedokończone. Źródła domu z ID i stanem pokazuje `strom house sources A0001`.
 - **Obowiązuje od:** badanie 1.38.0; `--in-turn` i `--add-town` badanie 1.45.0
+
+<!-- zdroj: research:67ba89a8, 17f3d86f src/commands/house.ts request --scope, --source, --house-only, --with-people · dirigent:spec/210 -->
 
 <!-- zdroj: research:src/commands/house.ts request (hidden, L232; ui.house.ask, ui.house.minutes, ui.house.usd, ui.house.asked, ui.house.again, ui.house.kept, --yes) · src/cli/menu-links.ts 436–482 (ui.link.asks, ui.link.what.house.search, ui.link.house.none/with/town, ui.link.noconfirm, ui.link.house.done, ui.link.house.now → strom run --task) · src/core/links.ts 525–546 · src/commands/links.ts 164–176 · commit 226f86e1 (K6.3a) · nález: house request skrytý v helpu · research:d1cadd2e src/commands/house.ts request --in-turn, --add-town (jen jeden dům, house.body), src/cli/menu-links.ts houseSearch addTown -->
 
@@ -1119,9 +1143,10 @@ sprawdza, poprawia i uzupełnia.
   dom zostanie zamówiony ponownie.
 - **W aplikacji:** wiersz **Źródła do historii domów** pod Historią domów pokazuje stan krain: „ustalone” z datą,
   „ustalone …, uzupełniane”, „na razie domyślne”, „w kolejce”, „w ustalaniu”, ewentualnie „ostatnia próba
-  niedokończona”; od czterech krain tylko liczby. **Ustal źródła…** otwiera okno z wyborem krain; wstępnie zaznaczone są
-  te bez listy. Ustaloną krainę można ustalić ponownie, tej w kolejce nie. **Dodaj do kolejki** umieszcza zadania na początku
-  kolejki, gdzie czekają na następne uruchomienie badania: nic nie rusza od razu.
+  niedokończona”; od czterech krain tylko liczby. **Krainy i źródła…** (przy starszym badaniu **Ustal źródła…**)
+  otwiera okno z wyborem krain; wstępnie zaznaczone są te bez listy. Ustaloną krainę można ustalić ponownie, tej w
+  kolejce nie. **Dodaj do kolejki** umieszcza zadania na początku kolejki, gdzie czekają na następne uruchomienie
+  badania: nic nie rusza od razu.
 - **W terminalu:** `strom house sources` pokazuje krainy i ich stan, `--region <kraina>` całą listę. `strom house sources
   find --region <kraina>` umieszcza zadanie na początku kolejki; najpierw podaje szacunek i pyta (Enter = nie).
 - **Granice:**
@@ -1136,9 +1161,29 @@ sprawdza, poprawia i uzupełnia.
     nieaktywny.
 - **Obsługa:** aplikacja: **Badanie → Więcej → Badanie dla tego drzewa… → Źródła → Źródła do historii domów**; terminal:
   `strom house sources`, `strom house sources find --region <kraina>`.
+- **Lista źródeł krainy w aplikacji:** w oknie **Źródła do historii domów** otwiera ją liczba źródeł przy krainie.
+  Źródła są według rodzaju, przy każdym lata, kto je przejrzy i pochodzenie (dostarczone, ustalone przez badanie,
+  dodane przez człowieka); na dole **Wykluczone i nieważne**.
+  - **Dodaj źródło…**: rodzaj, co zawiera, adres, lata i kto je przejrzy (**Badanie** / **Człowiek ręcznie**); dla
+    badania adres jest obowiązkowy;
+  - własne źródło ma **Edytuj…** i **Usuń…**, pozostałe tylko **Popraw adres i lata…**; każde ma **Wyklucz…** i
+    **Przywróć**;
+  - zmiana obowiązuje dla wszystkich domów krainy, a użyje jej dopiero następne badanie domu; nic nie rusza i historia
+    domów się nie zmienia;
+  - filtr według stanu ma stany okna **Archiwa** ([R9.2.1](R9-archives.md#R9.2.1)) i **Wykluczone**;
+  - gdy badanie nie działa, listę można tylko czytać; na połączonym urządzeniu jej nie ma.
+- **Kto przejrzy źródło**, rozstrzyga ustawienie jego strony, tak jak przy archiwach ([R9.2](R9-archives.md#R9.2));
+  przy własnym źródle pierwszeństwo ma wybór człowieka, ale zakazanej strony nie dopuszcza. Przy źródle ręcznym stoi
+  powód „ręcznie: …”: warunki strony, jej ustawienie, wybór człowieka, źródło poza internetem, logowanie, płatny
+  dostęp, sprawdzanie, czy to człowiek, panorama ulicy, strona odmówiła agentowi albo agent nie ma połączonej
+  przeglądarki.
+- **Zmiany w terminalu:** `strom house sources add`, `edit`, `mark --off`, `mark --on` i `remove` (tylko własne).
 - **Obowiązuje od:** badanie nowsze niż 1.47.0, aplikacja nowsza niż 3.42.0
-- **Pilnuje kod:** ustalenie krainy, jedno zadanie na krainę, czekanie, powody i terminy odnawiania, słowo człowieka na
-  liście. **Tylko metodyka:** na listę trafia tylko źródło, które agent otworzył; inne oznacza do ręcznego przejrzenia.
+- **Pilnuje kod:** ustalenie krainy, jedno zadanie na krainę, czekanie, powody i terminy odnawiania, słowo człowieka
+  na liście. **Tylko metodyka:** na listę trafia tylko źródło, które agent otworzył; to, co może przejrzeć tylko
+  człowiek, oznacza do ręcznego przejrzenia.
+
+<!-- zdroj: app:97129a3d, 8619b33b, eb60e0e1 src/ui/house-regions-ui.ts, strings houses.regions · research:42116b83, b25d2083 src/commands/house.ts sources add/edit/mark/remove · dirigent:spec/210 -->
 
 <!-- zdroj: research:90400e5b src/core/sourceregion.ts ofTwo, sameRegions · src/core/regionsources.ts listsApart · research:10c035ac src/core/houseregions.ts raiseRegions, refreshDue (REFRESH_DAYS 30), askRegions, regionEstimate (REGION_MINUTES 20) · src/core/regionsources.ts REGION_KIND_SAID, markRegionSource (FAILED_DAYS 7), addRegionGap · src/core/sourceregion.ts placeRegions · src/core/houses.ts houseChain, regionsTried · src/core/queue.ts houseOrder · src/commands/house.ts house sources, find · assets/method/house.md house-region, house-region-refresh · assets/housesources.json · app:d07eb0e0 src/ui/house-regions-ui.ts, src/ui/houses-regions-view.ts, strings houses.regions · dirigent:spec/209 -->
 
@@ -1164,9 +1209,9 @@ do domu trafiają tylko znaleziska ze źródłem i jeden wiersz „przejrzano”
    (chrzestny, świadek, panna młoda z domu), agent zapisuje jako możliwą rodzinę ([S10.6.6](#S10.6.6)).
 4. **Krótki wygląd** zawsze ([S10.7](#S10.7)); warstwa mapy z nazwy.
 5. **Koniec:** czego nie wiadomo, co jest tylko w czytelni, co jest do ręcznego przejrzenia, i kontrola wyglądu. Kroki
-   ręczne i czytelnia to lista dla człowieka, nigdy nowe zadanie. Dom zamówiony ponownie uzupełnia tylko brakujące.
-   Ślepe zaułki (kiedy dom powstał, stary numer sprzed przenumerowania, czas przed pierwszą numeracją) tylko
-   w zadaniu, które poszerza historię w przeszłość.
+   ręczne i czytelnia to lista dla człowieka, nigdy nowe zadanie. Dom zamówiony ponownie uzupełnia tylko brakujące, w
+   zakresie swojego zadania ([S10.4](#S10.4)). Ślepe zaułki (kiedy dom powstał, stary numer sprzed przenumerowania,
+   czas przed pierwszą numeracją) tylko w zadaniu, które poszerza historię w przeszłość.
 
 - **Gotowe zadanie:** agent zamyka zadanie domu lub szkieletu tylko wtedy, gdy jest zapisane: wiersz „przejrzano”
   z listą; przy domu krótki wygląd albo to, że o wyglądzie nic nie wiadomo; z Wyglądem domów kontrola wyglądu; żadna
@@ -1203,23 +1248,26 @@ do domu trafiają tylko znaleziska ze źródłem i jeden wiersz „przejrzano”
 Lista źródeł jest według kraju, według punktu miejscowości: część ogólna i część dla obszaru. Tylko publiczne źródła
 i archiwa dozwolone w badaniu ([R9](R9-archives.md)).
 
-- **Czechy:** miejscowość – topografia Schaller (1785–1791) i Sommer (1833–1849), nazwy terenowe ČÚZK, strona,
-  kronika i Wikipedia miejscowości, wolne obrazy (Wikimedia Commons, wolne dzieła w Krameriusie, Europeana); ręcznie
-  Památkový katalog, mapy katastru stabilnego, księgi gruntowe online. Dom – rejestr adresów RÚIAN, nazwa terenowa
-  przy punkcie, cieki wodne, ortofotomapa dziś i z lat 50., topografia ze szkieletu, lokalne strony; ręcznie szkic
-  indykacyjny, zabytki, księgi gruntowe. Młyny ręcznie vodnimlyny.cz.
+- **Czechy:** miejscowość – topografia Schaller (1785–1791) i Sommer (1833–1849), nazwy terenowe ČÚZK, strona, kronika
+  i Wikipedia miejscowości, wolne obrazy (Wikimedia Commons, wolne dzieła w Krameriusie, Europeana), Památkový
+  katalog, mapy katastru stabilnego, księgi gruntowe online. Dom – rejestr adresów RÚIAN, nazwa terenowa przy punkcie,
+  cieki wodne, ortofotomapa dziś i z lat 50., topografia ze szkieletu, lokalne strony, szkic indykacyjny, zabytki,
+  księgi gruntowe. Młyny: vodnimlyny.cz.
 - **Austria:** kataster franciszkański (1817–1861), Tyrol, Hofnamen Górnej Austrii. **Bawaria:** Häuserbuch,
   Urkataster 1812 i odnowienie 1861/62.
 - **Warstwy mapy:** Ortofoto ČR (dziś) i Letecké snímky ČR (lata 50.); są proponowane, gdy warstwa obejmuje miejsce
   domu, i tylko z hostów dozwolonych w badaniu.
 - **Co nie wychodzi na zewnątrz:** tylko miejscowość, numer domu, współrzędne i imiona i nazwiska osób zmarłych ponad
-  100 lat temu. Nic nie jest logowane, kupowane, zamawiane ani wysyłane. Strona, której warunki zabraniają AI, tylko
-  jako link do ręcznego przejrzenia. Pobierane są tylko dzieła z wolną licencją, inaczej link.
+  100 lat temu. Nic nie jest logowane, kupowane, zamawiane ani wysyłane. Strona, którą według jej ustawienia ma
+  przejrzeć człowiek (np. jej warunki zabraniają AI), tylko jako link do ręcznego przejrzenia. Pobierane są tylko
+  dzieła z wolną licencją, inaczej link.
 - **Dzisiejsze osoby:** dzisiejszych właścicieli i mieszkańców się nie szuka ani nie zapisuje. Wrażliwe wydarzenie
   XX wieku (konfiskata, wysiedlenie) zapisuje się jako wrażliwe ([S10.3.2](#S10.3.2)).
 - **Granice:**
-  - badanie odrzuca właściciela lub mieszkańca bez końca, który zaczyna się w ostatnich 100 latach, jeśli to nie jest
-    osoba drzewa;
+  - właściciela lub mieszkańca z ostatnich 100 lat agent zapisuje tylko z udokumentowaną śmiercią (w drzewie ze
+    źródłem albo z samego źródła), bez żadnego roku tylko z wyraźną informacją, że czas nie jest znany; do badania
+    1.47.0 odrzucany był tylko zapis bez końca, który zaczyna się w ostatnich 100 latach, jeśli to nie jest osoba
+    drzewa;
   - świadek z nazwiska tylko za zgodą;
   - obraz przy wyglądzie domu i obraz miejscowości tylko z wolną licencją (CC0, CC BY, CC BY-SA, wolne dzieło, GFDL,
     Free Art License, OGL; nie NC, ND, „wszelkie prawa zastrzeżone”).
@@ -1241,9 +1289,16 @@ i archiwa dozwolone w badaniu ([R9](R9-archives.md)).
   teraz także Saksonia i Małopolska.
 - **Rzeźba terenu** (badanie nowsze niż 1.47.0): warstwa dla całych Czech ([S10.3.1](#S10.3.1)). Przy domu, którego już
   nie ma, jest dla agenta wskazówką (mury, młynówka, grobla, droga); sama położenia nie dowodzi.
+- **Kto przejrzy źródło** (badanie nowsze niż 1.47.0), rozstrzyga ustawienie strony ([S10.5.2](#S10.5.2)). Stare mapy
+  czeskiego archiwum map ÚAZK (kataster stabilny, szkic indykacyjny) agent przegląda sam w swojej przeglądarce, arkusz
+  po arkuszu w ludzkim tempie, i zapisuje powiększony wycinek miejsca domu z cytatem źródła. Ręcznie zostają cyfrowa
+  czytelnia tego archiwum, wszystko, co wymaga logowania, zapłaty lub sprawdzenia, czy to człowiek, oraz panoramy
+  ulic.
 - **Obowiązuje od:** badanie 1.38.0
 - **Pilnuje kod:** dzisiejsi właściciele i mieszkańcy (tylko ta część w Granicach), świadek, licencje obrazów.
   **Tylko metodyka:** co wychodzi na zewnątrz, warunki stron, wrażliwe wydarzenia, pozostała ochrona dzisiejszych osób.
+
+<!-- zdroj: research:10dd8b16, 1ad31f4c, 9537cf51, a2fabdf4 assets/housesources.json, assets/method/house.md, src/commands/house.ts · dirigent:spec/210, 211 -->
 
 <!-- zdroj: research:src/core/housesources.ts, assets/housesources.json (cz, at, by; town, house, special, look) · assets/maplayers.json (cz-ortho, cz-ortho-1950, CC BY 4.0) · assets/method/house.md (Prameny, never out) · src/commands/house.ts notToday 416–419 (HOUSE_RECENT 100, --person), material --witness --witness-consent 809–830, notFree 344 · src/core/houses.ts freeLicence 875 · commity 3c9e4853, c96eb4e8, 648b7f1b · nálezy: ochrana dnešních lidí hlídaná jen částečně (spec 030 K1.4a, K6.7), licence materiálu nehlídá kód (K8.5), robots.txt přes strom net web --check neověřeno -->
 
@@ -1496,9 +1551,9 @@ Zadanie domu zapisuje zawsze **krótki wygląd** domu (opis z pewnością i źr�
 przeczytania**, **zdjęcie miejscowości**, na którym dom prawdopodobnie jest, **źródło pod ręką**, które opisuje
 budynek, albo **automatycznie nic więcej**.
 
-- **Zadanie wyglądu** („Wygląd domu <dom>”) następuje po zadaniu domu tylko tam, gdzie jest co znaleźć, i tylko
-  z włączonym Wyglądem domów ([S10.5.1](#S10.5.1)). Agent czyta w nim tylko materiał, obraz, źródło pod ręką i stare
-  zdjęcie lotnicze przy punkcie domu; to, co da się tylko ręcznie (np. szkic indykacyjny), zapisuje do ręcznego
+- **Zadanie wyglądu** („Wygląd domu <dom>”) następuje po zadaniu domu tylko tam, gdzie jest co znaleźć, i tylko z
+  włączonym Wyglądem domów ([S10.5.1](#S10.5.1)). Agent czyta w nim tylko materiał, obraz, źródło pod ręką i stare
+  zdjęcie lotnicze przy punkcie domu; to, co da się tylko ręcznie (np. panorama ulicy), zapisuje do ręcznego
   przejrzenia.
 - **Obrazy miejscowości** i **nazwy terenowe** zapisuje szkielet miejscowości raz dla wszystkich domów miejscowości;
   obrazy tylko z wolną licencją, z licencją i autorem.

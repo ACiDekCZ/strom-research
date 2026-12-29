@@ -449,6 +449,9 @@ Nachricht erledigen lassen.
   **Bilder**, **Briefe** (bis App 3.38.0 **Archive und Ämter**), **Familie**, **Web**, **Sonstiges**; ab App 3.38.0
   mehrere auf einmal und mit Ort und Phase, [S4.4.16](S4-research-from-the-app.md#S4.4.16)) · Terminal: in **Was
   wartet** der Buchstabe des Abschnitts, `?` schaltet auf **Wartet auf Antwort** um.
+- **Warum von Hand** (App neuer als 3.42.0 mit Forschung neuer als 1.47.0): bei einer Aufgabe, die ein Mensch
+  erledigt, steht in **Zu erledigen** der Grund „Von Hand: …“, z. B. Anmeldung, bezahlter Zugang oder Bedingungen der
+  Website ([S10.5.2](S10-houses.md#S10.5.2)).
 - **Gilt seit:** Forschung 1.14.0
 - **Ab Forschung 1.35.0:** die Forschung sendet beim Eintrag auch sein Buch. Die App 3.30.0 kann die Einträge nach
   Buch gruppieren ([S4.4.4](S4-research-from-the-app.md#S4.4.4)); in **Was wartet** gibt es eine Übersicht der Bücher
@@ -466,6 +469,8 @@ Nachricht erledigen lassen.
   keiner Linie helfen, in **Was wartet** erst nach der Arbeit an den Linien, mit dem Grund wie in der Warteschlange
   ([R2.3](R2-lines-and-queue.md#R2.3)). Sie werden getrennt gezählt („5 + 2“). Die App:
   [S4.4](S4-research-from-the-app.md#S4.4).
+
+<!-- zdroj: research:aa7b5630 src/core/signedwait.ts BY_HAND · app:2e7b08de strings „Ručně: …“ · dirigent:spec/211 -->
 
 <!-- zdroj: research:94e3711c src/core/waiting.ts offLines, waitingCounts, ordered, src/core/offline.ts waitStanding, ui.waiting.split.offline -->
 <!-- zdroj: research:src/core/waiting.ts:73 SECTION_RANK, :75 DECIDE_RANK, :468 together, :478-492 ordered · src/core/waitkind.ts:238 waitGroupOf · assets/lang/cs.json:2313-2320 wait.group.* (:2359) · src/cli/menu-waiting.ts:205-232 · app:strings.ts:11958 waitingFilterLabel · 1.38.0: research:0a1e3780, ccb2942f, 99d46a56 src/cli/menu-waiting.ts, src/cli/screen.ts listLines, crumbLine · cs.json ui.wait.kinds, ui.wait.f.sent, ui.wait.f.todo, ui.wait.f.back, ui.wait.f.unfilter, ui.wait.c.books, ui.wait.prompt · test/fixtures/screens/waiting-cs-80.txt · dirigent:spec/144 K5 -->

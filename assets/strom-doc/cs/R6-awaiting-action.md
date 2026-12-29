@@ -386,6 +386,9 @@ skupiny drží pohromadě na místě své první položky, aby šly vyřídit je
   **Snímky**, **Dopisy** (do aplikace 3.38.0 **Archivy a úřady**), **Rodina**, **Web**, **Jiné**; od aplikace 3.38.0
   po více a s místem a fází, [S4.4.16](S4-research-from-the-app.md#S4.4.16)) · terminál: v **Co čeká** písmeno oddílu,
   `?` přepne na **Čeká na odpověď**.
+- **Proč ručně** (aplikace novější než 3.42.0 s výzkumem novějším než 1.47.0): u úkolu, který dělá člověk, stojí v **K
+  vyřízení** důvod „Ručně: …“, např. přihlášení, placený přístup nebo podmínky webu
+  ([S10.5.2](S10-houses.md#S10.5.2)).
 - **Platí od:** výzkum 1.14.0
 - **Od výzkumu 1.35.0:** výzkum u položky posílá i její knihu. Aplikace 3.30.0 umí položky seskupit podle knihy
   ([S4.4.4](S4-research-from-the-app.md#S4.4.4)); v **Co čeká** je přehled knih s nejvíc úkoly ([R6.8](#R6.8)).
@@ -399,6 +402,8 @@ skupiny drží pohromadě na místě své první položky, aby šly vyřídit je
 - **Výzkum novější než 1.46.0:** u výzkumu se dvěma a více liniemi stojí úkoly mimo linie, které žádné linii
   nepomáhají, v **Co čeká** až za prací na liniích, s důvodem jako ve frontě ([R2.3](R2-lines-and-queue.md#R2.3)).
   Počítají se zvlášť („Čeká: 5 + 2 mimo linie“). Aplikace: [S4.4](S4-research-from-the-app.md#S4.4).
+
+<!-- zdroj: research:aa7b5630 src/core/signedwait.ts BY_HAND · app:2e7b08de strings „Ručně: …“ · dirigent:spec/211 -->
 
 <!-- zdroj: research:94e3711c src/core/waiting.ts offLines, waitingCounts, ordered, src/core/offline.ts waitStanding, ui.waiting.split.offline -->
 <!-- zdroj: research:src/core/waiting.ts:73 SECTION_RANK, :75 DECIDE_RANK, :468 together, :478-492 ordered · src/core/waitkind.ts:238 waitGroupOf · assets/lang/cs.json:2313-2320 wait.group.* (:2359) · src/cli/menu-waiting.ts:205-232 · app:strings.ts:11958 waitingFilterLabel · 1.38.0: research:0a1e3780, ccb2942f, 99d46a56 src/cli/menu-waiting.ts, src/cli/screen.ts listLines, crumbLine · cs.json ui.wait.kinds, ui.wait.f.sent, ui.wait.f.todo, ui.wait.f.back, ui.wait.f.unfilter, ui.wait.c.books, ui.wait.prompt · test/fixtures/screens/waiting-cs-80.txt · dirigent:spec/144 K5 -->

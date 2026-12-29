@@ -220,9 +220,12 @@ alle Forschungen auf dem Computer.
   - nach einer Änderung kehren die Aufgaben, die auf das Archiv gewartet haben, in die Warteschlange zurück, wenn ihnen
     der neue Weg hilft;
   - läuft die Forschung nicht, zeigt das Fenster den letzten bekannten Stand, und ändern lässt sich nichts;
-  - der Stand **Über den Browser auf eigene Verantwortung** bedeutet, dass ein Mensch in der Forschung unterschrieben hat,
-    dass der Browser des Agenten die Bilder dieses Archivs holt, obwohl das Archiv es nicht will, und dass er die
-    Verantwortung selbst trägt; **Widerrufen** im Detail des Archivs hebt das sofort auf.
+  - der Stand **Über den Browser auf eigene Verantwortung** bedeutet, dass ein Mensch in der Forschung unterschrieben
+    hat, dass bei diesem Archiv der Browser des Agenten arbeitet, obwohl das Archiv es nicht will, und dass er die
+    Verantwortung selbst trägt. Eine Unterschrift in einer Forschung neuer als 1.47.0 gilt für das Suchen, das Öffnen
+    von Seiten und die Bilder, eine frühere nur für die Bilder. **Widerrufen** im Detail des Archivs hebt das sofort
+    auf; Aufgaben, die durch die Unterschrift vom Menschen zum Agenten kamen und nicht fertig sind, kehren unter
+    derselben Nummer zum Menschen zurück.
 - **Bedienung:** App: **Forschung für diesen Stammbaum → Archive → Archive…**; auf dem Telefon der Bildschirm **Forschung
   → Archive**.
 - **App neuer als 3.42.0 mit Forschung neuer als 1.47.0:**
@@ -232,7 +235,12 @@ alle Forschungen auf dem Computer.
     Forschung am Computer, ein anderes Gerät weist nur darauf hin. Bei einer von einem Menschen gesetzten Stufe wird es
     nicht angeboten;
   - ein Archiv, dessen Downloader nicht fertig ist, hat „Noch kein Herunterladen“ und keine Wahl des Weges.
+- **Der Filter nach Stand** (App neuer als 3.42.0) im Fenster **Archive**: **Alle**, **Agent allein**, **Über den
+  Browser**, **Unterschrieben**, **Von Hand**, **Wartet auf Entscheidung**, **Nicht erlaubt**, mit Anzahlen; nur
+  Stände, die vorkommen. Er gilt zusammen mit der Suche.
 - **Gilt seit:** App neuer als 3.41.0, Forschung neuer als 1.46.0
+
+<!-- zdroj: research:aa7b5630 src/core/signed.ts coversWork, src/core/signedwait.ts · app:2e7b08de strings archives · dirigent:spec/211 -->
 
 <!-- zdroj: app:a57692d4 src/strings.ts live.settings archives.* (optDefault…optManual, common*, deviceMilder, effectNow, effectTasks, down, signedSub, revokeNote), src/research-archives.ts archivesOnDevice, archiveRoutesShown, src/research-archives-write.ts · research:926ad606 src/core/live.ts archives/route, archives/common, archives/revoke (403 archives.raise z device), src/core/signed.ts · dirigent:spec/206 K1–K4 -->
 

@@ -462,7 +462,13 @@ hat sie ein Inhaltsverzeichnis.
 - **App neuer als 3.42.0 mit Forschung neuer als 1.47.0:** ein Widerspruch in **Was nicht bekannt ist** hat **Erneut
   lesen…** und **Geklärt** ([S10.3.11](#S10.3.11)); beim Durchsuchten steht auch der gelesene Umfang
   ([S10.6](#S10.6)).
+- **Noch nicht durchgesehene Quellen** (App neuer als 3.42.0 mit Forschung neuer als 1.47.0): bei einem erforschten
+  Haus endet das Durchsuchte mit der Liste **Noch nicht durchgesehene Quellen des Gebiets <Name>**. Darin stehen auch
+  die Quellen, die ein Mensch von Hand durchgeht, mit dem Grund; was sich darin findet, lässt sich dem Haus anhängen.
+  Unter der Liste steht **Erneut erforschen…** ([S10.4](#S10.4)). Auf einem verbundenen Gerät gibt es die Liste nicht.
 - **Gilt seit:** App 3.33.0; App 3.40.0: Besitzer und Bewohner nach Jahren
+
+<!-- zdroj: app:2e7b08de..aa4b1675 src/house-page.ts unpassedHtml, src/ui/house-page-ui.ts, strings unpassedTitle · dirigent:spec/210 -->
 
 <!-- zdroj 3.40.0: app:e4345dcd src/house-privacy.ts houseHoldersChronological (od, do, pořadí výzkumu; bez od na konci), src/house-page.ts holdersOf, residentsOf, src/book-houses.ts · app:bc3c7cb8 src/house-page.ts holdersTable (lastTo = nejvyšší dosavadní do; bez do aspoň od) · CHANGELOG.cs.md 3.40.0 „Kdo dům držel a kdo v něm žil“ -->
 <!-- zdroj: app:src/house-page.ts buildHousePage (houses.page.sec.* kicker, sum, numbers, timeline, people, look, map, unknown, passed, archiveOnly, sources; treeResidents, page.queued, page.treeOnly, page.noResearch, origin.*, notOwner) · src/ui/house-page-ui.ts toggleHousePageMenu · strings.ts houses.st.done, houses.page.* · commity 53d23b9f, 6cbffa3b, 169c35b0 · nález N4: pořadí proti spec 030 K3.1 (V kostce, Podoba, Mapa, Co se prošlo navíc) -->
@@ -1047,7 +1053,8 @@ Geschichte, Lage und sein Aussehen ([S10.6](#S10.6)).
 - **In der Warteschlange:** die Aufgabe eines Hauses ist angefordert und wird nie zurückgestellt. Das Ortsgerüst
   ([S10.5](#S10.5)) kommt, wenn der Ort es noch nicht hat, vor das Haus. Das Haus wartet auf das Gerüst seines Ortes
   auch nach dem Verschieben an die Spitze. Eine laufende Aufgabe wird nur verschoben, und die Nachbarn kommen zu ihr
-  hinzu. Ein fertiges Haus wird erneut nur in neuen Quellen gesucht.
+  hinzu. Ein fertiges Haus wird erneut nur in neuen Quellen gesucht, mit einer neueren Forschung nach dem Umfang
+  (unten).
 - **Grenzen:**
   - nur ein Haus, in dem jemand aus dem Stammbaum lebte; der Ort muss ein Ort der Forschung sein, oder die Forschung
     fügt ihn mit dem Haus hinzu ([S10.4.2](#S10.4.2)); Nachbarhäuser nur aus demselben Ort;
@@ -1065,9 +1072,23 @@ Geschichte, Lage und sein Aussehen ([S10.6](#S10.6)).
   erforschtes Haus, dessen Lage oder Aussehen noch gesucht wird, bleibt **fertig** (ohne Tag) und hat daneben „in der
   Warteschlange: Lage des Hauses“, „Lage des Hauses wird gesucht“ oder „in der Warteschlange: Aussehen des Hauses“;
   **Erneut erforschen…** bleibt.
+- **Umfang der Erforschung** (App neuer als 3.42.0 mit Forschung neuer als 1.47.0, nicht auf einem verbundenen Gerät):
+  - ohne Wahl wird ein nicht erforschtes Haus in allen Quellen durchgesehen, Haus und Bewohner; ein erforschtes nur in
+    den nicht durchgesehenen (neue, teilweise gelesene, nicht geöffnete) und nur das Haus. Die zweite Zeile der Aktion
+    lautet „nur nicht durchgesehene Quellen“ oder „alles durchgesehen“; dann entsteht ohne Wahl des Umfangs keine
+    Aufgabe;
+  - **Umfang ändern…** bietet die Quellen an: **Nur nicht durchgesehene Quellen**, **Ausgewählte Quellen**, **Alles
+    erneut**; und was gesucht wird: **Nur das Haus** (Gebäude, Lage, Karten, Chroniken, Grundbücher, Besitzer) oder
+    **Haus und Bewohner** (zusätzlich Matriken und Volkszählungen). **Standardumfang wiederherstellen** hebt die Wahl
+    auf;
+  - **Alles erneut** löscht nichts: Funde, Lage, Aussehen, Erzählung und Einträge eines Menschen bleiben, Neues kommt
+    hinzu und ein Widerspruch wird als Widerspruch eingetragen;
+  - Quellen, die ein Mensch von Hand durchgeht, lassen sich nicht auswählen; das Fenster nennt ihre Anzahl.
 - **Gilt seit:** App 3.33.0, Forschung 1.38.0; App 3.40.0: Namen der Aktionen, **Haus erforschen…** bei jedem Haus
   des Stammbaums, die Stände **der Forschung noch unbekannt** und **Lage nicht gefunden**; Forschung 1.45.0: **An die
   Spitze der Warteschlange** als Wahl und der Platz in der Warteschlange
+
+<!-- zdroj: app:088d4657, aa4b1675 src/ui/house-request-ui.ts, src/ui/house-scope-view.ts, src/house-bridge.ts (house.request.scope; ne na připojeném zařízení) · research:67ba89a8, 17f3d86f · dirigent:spec/210 -->
 
 <!-- zdroj: app:fdff31f0, 406c7e7a src/ui/house-request-ui.ts houseActionOf (none/held → research, queued → next jen on, done → again, takeover nic), houseActionMark (next nebo on: AI; off: AI + terminál), renderHouseRequest (title/titleAgain, what/againWhat, below, neighbours, attach, top jen on && house.request.top, M.top/topHint), toastNext/toastQueue · src/ui/house-state-ui.ts (st.unknown po načtení seznamu, locate-none) · strings.ts houses.req.* (research, next, again, note.*, title, titleAgain, what, below, modeQueue, modeTerminal, go, goAgain, toastQueue, toastNext), houses.st.unknown, locateNone · research:d1cadd2e src/core/live.ts POST /houses/request top (house.request.top), GET /houses queuePos (house.queuePos), src/core/houseauto.ts askHouse (top !== false → queueAt next) · dřívější zdroj: src/core/houseauto.ts houseEstimate (HOUSE_MEASURED_MIN 3, HOUSE_MINUTES 30, TOWN_MINUTES 20), src/core/live.ts houseRequestWrite (403 house.link, 404 house.unknown, 409 house.archive, 503 research.busy) · CHANGELOG.cs.md aplikace 3.40.0, výzkum 1.45.0 „Domy“ · dirigent:spec/145 T31 -->
 
@@ -1103,7 +1124,14 @@ gemessen) und fragt **Die Geschichte des Hauses <Haus> suchen (eine Sitzung des 
   abgelehnt. Der Link aus der App tut es bei **Mit dem Ort erforschen**.
 - **Bedienung:** Terminal: `strom house request A0001`, `strom house request "Lhota 16" --with "Lhota 17"`,
   `strom house request A0001 --in-turn --yes`, `strom house request "lhota|16" --add-town --yes`.
+- **Umfang** (Forschung neuer als 1.47.0, [S10.4](#S10.4)), nur bei einem einzelnen Haus: `--scope new` (neue
+  Quellen), `rest` (unvollständige), `unpassed` (beides) oder `all` (alles erneut); `--source <id>,<id>` ausgewählte
+  Quellen; `--house-only` nur das Haus, `--with-people` Haus und Bewohner. Ohne Wahl werden bei einem erforschten Haus
+  die neuen Quellen durchgesehen, und wenn es keine gibt, die unvollständigen. Die Quellen des Hauses mit ID und Stand
+  zeigt `strom house sources A0001`.
 - **Gilt seit:** Forschung 1.38.0; `--in-turn` und `--add-town` Forschung 1.45.0
+
+<!-- zdroj: research:67ba89a8, 17f3d86f src/commands/house.ts request --scope, --source, --house-only, --with-people · dirigent:spec/210 -->
 
 <!-- zdroj: research:src/commands/house.ts request (hidden, L232; ui.house.ask, ui.house.minutes, ui.house.usd, ui.house.asked, ui.house.again, ui.house.kept, --yes) · src/cli/menu-links.ts 436–482 (ui.link.asks, ui.link.what.house.search, ui.link.house.none/with/town, ui.link.noconfirm, ui.link.house.done, ui.link.house.now → strom run --task) · src/core/links.ts 525–546 · src/commands/links.ts 164–176 · commit 226f86e1 (K6.3a) · nález: house request skrytý v helpu · research:d1cadd2e src/commands/house.ts request --in-turn, --add-town (jen jeden dům, house.body), src/cli/menu-links.ts houseSearch addTown -->
 
@@ -1241,12 +1269,13 @@ Ausgangspunkt: die Aufgabe prüft, berichtigt und ergänzt sie.
   und die Häuser warten nicht.
 - **Fertige Häuser und Orte** öffnen sich wegen einer neuen Liste nicht von selbst wieder. Die neuen Quellen kommen an die
   Reihe, wenn das Haus erneut angefordert wird.
-- **In der App:** die Zeile **Quellen zu Häusern** unter der Hausgeschichte zeigt den Stand der Gebiete: „ermittelt“ mit
-  Datum, „ermittelt …, wird ergänzt“, „vorerst Standard“, „in der Warteschlange“, „wird ermittelt“, gegebenenfalls
-  „letzter Versuch nicht beendet“; ab vier Gebieten nur Anzahlen. **Quellen ermitteln…** öffnet ein Fenster mit der
-  Auswahl der Gebiete; vorausgewählt sind die ohne Liste. Ein ermitteltes Gebiet lässt sich neu ermitteln, eines in der
-  Warteschlange nicht. **In die Warteschlange** setzt die Aufgaben an den Anfang der Warteschlange, wo sie auf den nächsten Lauf der
-  Forschung warten: sofort startet nichts.
+- **In der App:** die Zeile **Quellen zu Häusern** unter der Hausgeschichte zeigt den Stand der Gebiete: „ermittelt“
+  mit Datum, „ermittelt …, wird ergänzt“, „vorerst Standard“, „in der Warteschlange“, „wird ermittelt“, gegebenenfalls
+  „letzter Versuch nicht beendet“; ab vier Gebieten nur Anzahlen. **Gebiete und Quellen…** (bei einer älteren
+  Forschung **Quellen ermitteln…**) öffnet ein Fenster mit der Auswahl der Gebiete; vorausgewählt sind die ohne Liste.
+  Ein ermitteltes Gebiet lässt sich neu ermitteln, eines in der Warteschlange nicht. **In die Warteschlange** setzt
+  die Aufgaben an den Anfang der Warteschlange, wo sie auf den nächsten Lauf der Forschung warten: sofort startet
+  nichts.
 - **Im Terminal:** `strom house sources` zeigt die Gebiete und ihren Stand, `--region <Gebiet>` die ganze Liste.
   `strom house sources find --region <Gebiet>` setzt die Aufgabe an den Anfang der Warteschlange; vorher nennt es die
   Schätzung und fragt (Enter = nein).
@@ -1263,10 +1292,30 @@ Ausgangspunkt: die Aufgabe prüft, berichtigt und ergänzt sie.
     die Forschung nicht, ist die Schaltfläche inaktiv.
 - **Bedienung:** App: **Forschung → Weitere Aktionen → Forschung für diesen Stammbaum… → Quellen → Quellen zu Häusern**;
   Terminal: `strom house sources`, `strom house sources find --region <Gebiet>`.
+- **Die Quellenliste eines Gebiets in der App:** im Fenster **Quellen zu Häusern** öffnet sie die Anzahl der Quellen
+  beim Gebiet. Die Quellen stehen nach Art, jede mit Jahren, wer sie durchgeht und Herkunft (mitgeliefert, von der
+  Forschung ermittelt, von einem Menschen hinzugefügt); unten **Ausgeschlossen und ungültig**.
+  - **Quelle hinzufügen…**: Art, was sie enthält, Adresse, Jahre und wer sie durchgeht (**Die Forschung** / **Ein
+    Mensch von Hand**); für die Forschung ist die Adresse Pflicht;
+  - eine eigene Quelle hat **Bearbeiten…** und **Löschen…**, die übrigen nur **Adresse und Jahre berichtigen…**; jede
+    lässt sich **Ausschließen…** und **Zurückholen**;
+  - eine Änderung gilt für alle Häuser des Gebiets und wird erst bei der nächsten Erforschung genutzt; nichts startet
+    und die Hausgeschichten ändern sich nicht;
+  - der Filter nach Stand hat die Stände des Fensters **Archive** ([R9.2.1](R9-archives.md#R9.2.1)) und
+    **Ausgeschlossen**;
+  - läuft die Forschung nicht, lässt sich die Liste nur lesen; auf einem verbundenen Gerät gibt es sie nicht.
+- **Wer eine Quelle durchgeht**, bestimmt die Einstellung ihrer Website, wie bei den Archiven
+  ([R9.2](R9-archives.md#R9.2)); bei einer eigenen Quelle hat die Wahl des Menschen Vorrang, eine verbotene Website
+  erlaubt sie aber nicht. Bei einer Quelle von Hand steht der Grund „von Hand: …“: Bedingungen der Website, ihre
+  Einstellung, Wahl des Menschen, Quelle nicht im Web, Anmeldung, bezahlter Zugang, Prüfung, ob es ein Mensch ist,
+  Straßenpanorama, die Website hat den Agenten abgelehnt oder der Agent hat keinen verbundenen Browser.
+- **Änderungen im Terminal:** `strom house sources add`, `edit`, `mark --off`, `mark --on` und `remove` (nur eigene).
 - **Gilt seit:** Forschung neuer als 1.47.0, App neuer als 3.42.0
-- **Prüft der Code:** Bestimmung des Gebiets, eine Aufgabe je Gebiet, das Warten, Gründe und Fristen der Erneuerung, das
-  Wort des Menschen in der Liste. **Nur Methodik:** in die Liste kommt nur eine Quelle, die der Agent geöffnet hat;
-  andere kennzeichnet er zum Durchgehen von Hand.
+- **Prüft der Code:** Bestimmung des Gebiets, eine Aufgabe je Gebiet, das Warten, Gründe und Fristen der Erneuerung,
+  das Wort des Menschen in der Liste. **Nur Methodik:** in die Liste kommt nur eine Quelle, die der Agent geöffnet
+  hat; was nur ein Mensch durchgehen kann, kennzeichnet er zum Durchgehen von Hand.
+
+<!-- zdroj: app:97129a3d, 8619b33b, eb60e0e1 src/ui/house-regions-ui.ts, strings houses.regions · research:42116b83, b25d2083 src/commands/house.ts sources add/edit/mark/remove · dirigent:spec/210 -->
 
 <!-- zdroj: research:90400e5b src/core/sourceregion.ts ofTwo, sameRegions · src/core/regionsources.ts listsApart · research:10c035ac src/core/houseregions.ts raiseRegions, refreshDue (REFRESH_DAYS 30), askRegions, regionEstimate (REGION_MINUTES 20) · src/core/regionsources.ts REGION_KIND_SAID, markRegionSource (FAILED_DAYS 7), addRegionGap · src/core/sourceregion.ts placeRegions · src/core/houses.ts houseChain, regionsTried · src/core/queue.ts houseOrder · src/commands/house.ts house sources, find · assets/method/house.md house-region, house-region-refresh · assets/housesources.json · app:d07eb0e0 src/ui/house-regions-ui.ts, src/ui/houses-regions-view.ts, strings houses.regions · dirigent:spec/209 -->
 
@@ -1295,9 +1344,9 @@ eine Zeile „durchgesehen“ mit der Liste.
 4. **Kurzes Aussehen** immer ([S10.7](#S10.7)); eine Kartenebene mit Namen.
 5. **Ende:** was nicht bekannt ist, was nur im Lesesaal liegt, was von Hand durchzugehen ist, und die Prüfung des
    Aussehens. Schritte von Hand und der Lesesaal sind eine Liste für einen Menschen, nie eine neue Aufgabe. Ein erneut
-   angefordertes Haus ergänzt nur, was fehlt. Sackgassen (wann das Haus entstand, die alte Nummer vor der
-   Umnummerierung, die Zeit vor der ersten Nummerierung) nur in einer Aufgabe, die die Geschichte in die Vergangenheit
-   erweitert.
+   angefordertes Haus ergänzt nur, was fehlt, im Umfang seiner Aufgabe ([S10.4](#S10.4)). Sackgassen (wann das Haus
+   entstand, die alte Nummer vor der Umnummerierung, die Zeit vor der ersten Nummerierung) nur in einer Aufgabe, die
+   die Geschichte in die Vergangenheit erweitert.
 
 - **Fertige Aufgabe:** die Aufgabe eines Hauses oder Gerüsts schließt der Agent nur, wenn eingetragen ist: eine Zeile
   „durchgesehen“ mit der Liste; beim Haus ein kurzes Aussehen oder dass über das Aussehen nichts bekannt ist; mit
@@ -1334,22 +1383,25 @@ Die Liste der Quellen richtet sich nach dem Land, nach dem Punkt des Ortes: ein 
 Region. Nur öffentliche Quellen und in der Forschung erlaubte Archive ([R9](R9-archives.md)).
 
 - **Tschechien:** Ort – die Topographien von Schaller (1785–1791) und Sommer (1833–1849), Flurnamen des ČÚZK, Website,
-  Chronik und Wikipedia des Ortes, freie Bilder (Wikimedia Commons, freie Werke in Kramerius, Europeana); von Hand der
+  Chronik und Wikipedia des Ortes, freie Bilder (Wikimedia Commons, freie Werke in Kramerius, Europeana), der
   Památkový katalog, Karten des stabilen Katasters, Grundbücher online. Haus – das Adressregister RÚIAN, der Flurname
-  beim Punkt, Gewässer, Orthofoto heute und aus den 1950er Jahren, Topographie aus dem Gerüst, örtliche Websites; von
-  Hand die Indikationsskizze, Denkmäler, Grundbücher. Mühlen von Hand vodnimlyny.cz.
+  beim Punkt, Gewässer, Orthofoto heute und aus den 1950er Jahren, Topographie aus dem Gerüst, örtliche Websites, die
+  Indikationsskizze, Denkmäler, Grundbücher. Mühlen: vodnimlyny.cz.
 - **Österreich:** Franziszeischer Kataster (1817–1861), Tirol, Hofnamen Oberösterreichs. **Bayern:** Häuserbuch,
   Urkataster 1812 und seine Erneuerung 1861/62.
 - **Kartenebenen:** Orthofoto Tschechiens (heute) und Luftbilder Tschechiens (1950er Jahre); angeboten, wenn die Ebene
   den Ort des Hauses abdeckt, und nur von in der Forschung erlaubten Hosts.
 - **Was nicht hinausgeht:** alles außer Ort, Hausnummer, Koordinaten und Namen von Personen, die vor mehr als 100
-  Jahren starben. Nichts wird angemeldet, gekauft, bestellt oder abgeschickt. Eine Website, deren Bedingungen KI
-  verbieten, nur als Link zum Durchgehen von Hand. Heruntergeladen werden nur Werke mit freier Lizenz, sonst ein Link.
+  Jahren starben. Nichts wird angemeldet, gekauft, bestellt oder abgeschickt. Eine Website, die nach ihrer Einstellung
+  ein Mensch durchgehen soll (z. B. weil ihre Bedingungen KI verbieten), nur als Link zum Durchgehen von Hand.
+  Heruntergeladen werden nur Werke mit freier Lizenz, sonst ein Link.
 - **Heutige Personen:** heutige Besitzer und Bewohner werden weder gesucht noch eingetragen. Ein heikles Ereignis des
   20. Jahrhunderts (Enteignung, Vertreibung) wird als heikel eingetragen ([S10.3.2](#S10.3.2)).
 - **Grenzen:**
-  - die Forschung lehnt einen Besitzer oder Bewohner ohne Ende ab, der in den letzten 100 Jahren beginnt, wenn es
-    keine Person des Stammbaums ist;
+  - einen Besitzer oder Bewohner aus den letzten 100 Jahren trägt der Agent nur mit belegtem Tod ein (im Stammbaum mit
+    Quelle oder aus der Quelle selbst), ohne jedes Jahr nur mit der ausdrücklichen Angabe, dass die Zeit nicht bekannt
+    ist; bis Forschung 1.47.0 wurde nur ein Eintrag ohne Ende abgelehnt, der in den letzten 100 Jahren beginnt, wenn
+    es keine Person des Stammbaums ist;
   - ein Zeitzeuge mit Namen nur mit Einwilligung;
   - ein Bild zum Aussehen des Hauses und ein Bild des Ortes nur mit freier Lizenz (CC0, CC BY, CC BY-SA, freies Werk,
     GFDL, Free Art License, OGL; nicht NC, ND, „alle Rechte vorbehalten“).
@@ -1373,9 +1425,16 @@ Region. Nur öffentliche Quellen und in der Forschung erlaubte Archive ([R9](R9-
 - **Geländerelief** (Forschung neuer als 1.47.0): eine Ebene für ganz Tschechien ([S10.3.1](#S10.3.1)). Bei einem
   verschwundenen Haus ist es für den Agenten ein Anhaltspunkt (Mauern, Mühlgraben, Damm, Weg); allein belegt es die Lage
   nicht.
+- **Wer eine Quelle durchgeht** (Forschung neuer als 1.47.0), bestimmt die Einstellung der Website
+  ([S10.5.2](#S10.5.2)). Die alten Karten des tschechischen Kartenarchivs ÚAZK (stabiler Kataster, Indikationsskizze)
+  geht der Agent selbst in seinem Browser durch, Blatt für Blatt im menschlichen Tempo, und speichert einen
+  vergrößerten Ausschnitt der Stelle des Hauses mit Zitat. Von Hand bleiben der digitale Lesesaal dieses Archivs,
+  alles, was Anmeldung, Zahlung oder eine Prüfung auf einen Menschen verlangt, und Straßenpanoramen.
 - **Gilt seit:** Forschung 1.38.0
 - **Prüft der Code:** heutige Besitzer und Bewohner (nur der Teil in den Grenzen), Zeitzeuge, Lizenzen der Bilder.
   **Nur Methodik:** was hinausgeht, Bedingungen der Websites, heikle Ereignisse, der übrige Schutz heutiger Personen.
+
+<!-- zdroj: research:10dd8b16, 1ad31f4c, 9537cf51, a2fabdf4 assets/housesources.json, assets/method/house.md, src/commands/house.ts · dirigent:spec/210, 211 -->
 
 <!-- zdroj: research:src/core/housesources.ts, assets/housesources.json (cz, at, by; town, house, special, look) · assets/maplayers.json (cz-ortho, cz-ortho-1950, CC BY 4.0) · assets/method/house.md (Prameny, never out) · src/commands/house.ts notToday 416–419 (HOUSE_RECENT 100, --person), material --witness --witness-consent 809–830, notFree 344 · src/core/houses.ts freeLicence 875 · commity 3c9e4853, c96eb4e8, 648b7f1b · nálezy: ochrana dnešních lidí hlídaná jen částečně (spec 030 K1.4a, K6.7), licence materiálu nehlídá kód (K8.5), robots.txt přes strom net web --check neověřeno -->
 
@@ -1653,7 +1712,7 @@ vorliegende Quelle**, die das Gebäude beschreibt, oder **automatisch nicht mehr
 - Die **Aufgabe zum Aussehen** („Aussehen des Hauses <Haus>“) folgt auf die Aufgabe des Hauses nur, wo es etwas zu
   finden gibt, und nur bei eingeschaltetem Aussehen der Häuser ([S10.5.1](#S10.5.1)). Der Agent liest darin nur das
   Material, das Bild, die vorliegende Quelle und das alte Luftbild beim Punkt des Hauses; was nur von Hand geht (z. B.
-  die Indikationsskizze), trägt er zum Durchgehen von Hand ein.
+  ein Straßenpanorama), trägt er zum Durchgehen von Hand ein.
 - **Bilder des Ortes** und **Flurnamen** schreibt das Ortsgerüst einmal für alle Häuser des Ortes; Bilder nur mit
   freier Lizenz, mit Lizenz und Urheber.
 - **In der App:** Abschnitt **Das Gebäude** auf der Hausseite: Beschreibung mit Sicherheit und Herkunft, Bilder des

@@ -420,6 +420,9 @@ wiadomością.
   aplikacji 3.38.0 po kilka naraz i z miejscem i etapem, [S4.4.16](S4-research-from-the-app.md#S4.4.16)) · terminal:
   w **Co czeka** litera sekcji,
   `?` przełącza na **Czeka na odpowiedź**.
+- **Dlaczego ręcznie** (aplikacja nowsza niż 3.42.0 z badaniem nowszym niż 1.47.0): przy zadaniu, które wykonuje
+  człowiek, stoi w **Do załatwienia** powód „Ręcznie: …”, np. logowanie, płatny dostęp lub warunki strony
+  ([S10.5.2](S10-houses.md#S10.5.2)).
 - **Obowiązuje od:** badanie 1.14.0
 - **Od badania 1.35.0:** badanie przy pozycji wysyła także jej księgę. Aplikacja 3.30.0 umie pogrupować pozycje według
   księgi ([S4.4.4](S4-research-from-the-app.md#S4.4.4)); w **Co czeka** jest przegląd ksiąg z największą liczbą
@@ -437,6 +440,8 @@ wiadomością.
   pomagają, stoją w **Co czeka** dopiero za pracą na liniach, z powodem jak w kolejce
   ([R2.3](R2-lines-and-queue.md#R2.3)). Liczą się osobno („5 + 2”). Aplikacja:
   [S4.4](S4-research-from-the-app.md#S4.4).
+
+<!-- zdroj: research:aa7b5630 src/core/signedwait.ts BY_HAND · app:2e7b08de strings „Ručně: …“ · dirigent:spec/211 -->
 
 <!-- zdroj: research:94e3711c src/core/waiting.ts offLines, waitingCounts, ordered, src/core/offline.ts waitStanding, ui.waiting.split.offline -->
 <!-- zdroj: research:src/core/waiting.ts:73 SECTION_RANK, :75 DECIDE_RANK, :468 together, :478-492 ordered · src/core/waitkind.ts:238 waitGroupOf · assets/lang/cs.json:2313-2320 wait.group.* (:2359) · src/cli/menu-waiting.ts:205-232 · app:strings.ts:11958 waitingFilterLabel · 1.38.0: research:0a1e3780, ccb2942f, 99d46a56 src/cli/menu-waiting.ts, src/cli/screen.ts listLines, crumbLine · cs.json ui.wait.kinds, ui.wait.f.sent, ui.wait.f.todo, ui.wait.f.back, ui.wait.f.unfilter, ui.wait.c.books, ui.wait.prompt · test/fixtures/screens/waiting-cs-80.txt · dirigent:spec/144 K5 -->

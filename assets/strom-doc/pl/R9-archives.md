@@ -205,9 +205,11 @@ komputerze.
     tylko na komputerze z badaniem;
   - po zmianie zadania, które czekały na archiwum, wracają do kolejki, jeśli nowa droga im pomoże;
   - gdy badanie nie działa, okno pokazuje ostatni znany stan i niczego nie można zmienić;
-  - stan **Przez przeglądarkę na własną odpowiedzialność** oznacza, że człowiek podpisał w badaniu, że skany tego archiwum
-    pobiera przeglądarka agenta, choć archiwum tego nie chce, a odpowiedzialność ponosi sam; **Odwołaj** w szczegółach
-    archiwum od razu to znosi.
+  - stan **Przez przeglądarkę na własną odpowiedzialność** oznacza, że człowiek podpisał w badaniu, że przy tym
+    archiwum pracuje przeglądarka agenta, choć archiwum tego nie chce, a odpowiedzialność ponosi sam. Podpis w badaniu
+    nowszym niż 1.47.0 obejmuje szukanie, otwieranie stron i skany, wcześniejszy tylko skany. **Odwołaj** w
+    szczegółach archiwum od razu to znosi; zadania, które podpis przeniósł z człowieka na agenta i które nie są
+    gotowe, wracają do człowieka pod tym samym numerem.
 - **Obsługa:** aplikacja: **Badanie dla tego drzewa… → Archiwa → Archiwa…**; na telefonie ekran **Badanie → Archiwa**.
 - **Aplikacja nowsza niż 3.42.0 z badaniem nowszym niż 1.47.0:**
   - przy archiwum trzymanym surowiej szczegóły mówią, kto je tak trzyma (strom, człowiek, agent albo zapis archiwum
@@ -215,7 +217,12 @@ komputerze.
   - gdzie to możliwe ([R9.1](#R9.1)), proponują **Wróć do zwykłego traktowania**; decyzja zapada w oknie badania na
     komputerze, inne urządzenie tylko o tym mówi. Przy poziomie ustawionym przez człowieka nie jest to proponowane;
   - archiwum, którego program pobierający nie jest dopisany, ma „Na razie bez pobierania” i nie ma wyboru drogi.
+- **Filtr według stanu** (aplikacja nowsza niż 3.42.0) w oknie **Archiwa**: **Wszystkie**, **Sam agent**, **Przez
+  przeglądarkę**, **Podpisane**, **Ręcznie**, **Czeka na decyzję**, **Niedozwolone**, z liczbami; tylko stany, które
+  występują. Działa razem z wyszukiwaniem.
 - **Obowiązuje od:** aplikacja nowsza niż 3.41.0, badanie nowsze niż 1.46.0
+
+<!-- zdroj: research:aa7b5630 src/core/signed.ts coversWork, src/core/signedwait.ts · app:2e7b08de strings archives · dirigent:spec/211 -->
 
 <!-- zdroj: app:a57692d4 src/strings.ts live.settings archives.* (optDefault…optManual, common*, deviceMilder, effectNow, effectTasks, down, signedSub, revokeNote), src/research-archives.ts archivesOnDevice, archiveRoutesShown, src/research-archives-write.ts · research:926ad606 src/core/live.ts archives/route, archives/common, archives/revoke (403 archives.raise z device), src/core/signed.ts · dirigent:spec/206 K1–K4 -->
 

@@ -205,8 +205,10 @@ computer.
   - after a change, the tasks that waited for the archive return to the queue when the new way helps them;
   - when the research is not running, the window shows the last known state and nothing can be changed;
   - the state **Through the browser at own risk** means that a person signed in the research that the agent's browser
-    takes the images of this archive although the archive does not want it, and that the responsibility is their own;
-    **Revoke** in the archive's detail ends it at once.
+    works at this archive although the archive does not want it, and that the responsibility is their own. A signature
+    in research newer than 1.47.0 covers searching, opening pages and images, an earlier one only images. **Revoke**
+    in the archive's detail ends it at once; tasks that the signature moved from the person to the agent and that are
+    not finished return to the person under the same number.
 - **Controls:** app: **Research for this tree → Archives → Archives…**; on a phone the screen **Research → Archives**.
 - **An app newer than 3.42.0 with research newer than 1.47.0:**
   - for an archive kept stricter the detail says who keeps it so (Strom, a person, the agent or the research's record of
@@ -214,7 +216,12 @@ computer.
   - where possible ([R9.1](#R9.1)) it offers **Return to the usual treatment**; the decision is made in the research
     window on the computer, another device only says so. It is not offered at a level a person set;
   - an archive whose downloader is not written yet has “No downloading yet” and no choice of the way.
+- **The filter by state** (app newer than 3.42.0) in the window **Archives**: **All**, **By the agent**, **Through the
+  browser**, **Signed**, **By hand**, **Awaiting a decision**, **Not allowed**, with counts; only states that occur.
+  It works together with the search.
 - **Since:** app newer than 3.41.0, research newer than 1.46.0
+
+<!-- zdroj: research:aa7b5630 src/core/signed.ts coversWork, src/core/signedwait.ts · app:2e7b08de strings archives · dirigent:spec/211 -->
 
 <!-- zdroj: app:a57692d4 src/strings.ts live.settings archives.* (optDefault…optManual, common*, deviceMilder, effectNow, effectTasks, down, signedSub, revokeNote), src/research-archives.ts archivesOnDevice, archiveRoutesShown, src/research-archives-write.ts · research:926ad606 src/core/live.ts archives/route, archives/common, archives/revoke (403 archives.raise z device), src/core/signed.ts · dirigent:spec/206 K1–K4 -->
 
