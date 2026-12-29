@@ -9,7 +9,8 @@ import { fixedClock } from "../fixed-clock.ts";
 import { archivesWorld, browser, device, item, request } from "../archives-app.ts";
 import { openAsk, requeuedAsk, writeSigned } from "../../src/core/archivesign.ts";
 import { followSignedAll } from "../../src/core/signedwait.ts";
-import { keptOf, loadArchives } from "../../src/core/terms.ts";
+import { signBasis } from "../../src/core/signed.ts";
+import { keptOf, knownTerms, loadArchives, updateArchives } from "../../src/core/terms.ts";
 import type { Task } from "../../src/core/model.ts";
 import { Tree } from "../../src/core/tree.ts";
 
@@ -93,4 +94,14 @@ test("signed: how many the agent takes, said once they are gone through; taken b
   assert.equal(Tree.open(w.cwd, w.env).get<Task>("T0002")!.state, "waiting");
   const again = await request("POST", `${url}/archives/revoke`, { key: HAND });
   assert.deepEqual([again.status, again.body.returned], [200, 0]);
+
+  // a signature of before, for the images alone: the search there is still by hand, and says why as with none
+  const basis = signBasis(knownTerms(w.env), HAND, [])!;
+  updateArchives(w.env, (s) => {
+    for (const h of basis.hosts) s.archives[h] = { signed: { at: "2026-11-10T10:00:00.000Z", ...basis.basis, tree: "t1" } };
+  });
+  const images = await until(async () => item(await get("archives"), HAND), (v) => v.route === "signed");
+  assert.deepEqual([images.route, images.signed?.covers], ["signed", ["images"]]);
+  assert.deepEqual(await waits(), { T0002: HANDS, T0003: LOGIN });
+  assert.deepEqual(whys((await get("glance")).waiting.items), { T0002: HANDS, T0003: LOGIN });
 });

@@ -112,8 +112,8 @@ export function regionSourcesPart(key: string, list: RegionList | undefined, tre
     sources: rows.map((x) => rowView(tree, key, x, list, shipped)),
   };
   const print = (v: unknown): string => crypto.createHash("sha256").update(JSON.stringify(v)).digest("hex").slice(0, 16);
-  const ways = said.sources.map(({ route, sign, why, archive, who }) => [route, sign, why, archive, who]);
-  const alone = said.sources.map(({ route: _r, sign: _s, why: _w, archive: _a, who: _p, ...x }, i) => ({ ...x, by: rows[i]!.by }));
+  const ways = said.sources.map(({ route, sign, why, covers, archive, who }) => [route, sign, why, archive, who, ...(covers ?? [])]);
+  const alone = said.sources.map(({ route: _r, sign: _s, why: _w, covers: _c, archive: _a, who: _p, ...x }, i) => ({ ...x, by: rows[i]!.by }));
   return { rev: `${print({ ...said, sources: alone })}-${print(ways).slice(0, 8)}`, ...said };
 }
 

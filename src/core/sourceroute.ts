@@ -9,6 +9,7 @@ import { addressRoutes, type AddressRoute, type HandWhy, type ViewRoute } from "
 import { configFile, Settings } from "./config.ts";
 import { archivesFile } from "./terms.ts";
 import { plainAddress } from "./regionsourcesview.ts";
+import type { SignCovers } from "./signed.ts";
 import type { Tree } from "./tree.ts";
 
 export interface SourceWay {
@@ -17,6 +18,8 @@ export interface SourceWay {
   sign?: "paused" | "lapsed";
   /** Only by hand and closed: why. */
   why?: HandWhy | "source" | "place" | "panorama";
+  /** Only signed: what the consent covers, the words and order of its archive (images alone: the source is by hand). */
+  covers?: SignCovers[];
   /** The archive of its site, by its key in GET archives. */
   archive?: string;
 }
@@ -79,4 +82,4 @@ export function sourceWay(tree: object | undefined, x: Sourced): Way {
 }
 
 /** The way as the app is told it: without what is strom's own. */
-export const waySaid = ({ route, sign, why, archive }: Way): SourceWay => ({ route, ...(sign ? { sign } : {}), ...(why ? { why } : {}), ...(archive ? { archive } : {}) });
+export const waySaid = ({ route, sign, why, covers, archive }: Way): SourceWay => ({ route, ...(sign ? { sign } : {}), ...(why ? { why } : {}), ...(covers ? { covers } : {}), ...(archive ? { archive } : {}) });

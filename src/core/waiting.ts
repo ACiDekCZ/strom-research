@@ -626,7 +626,8 @@ export function waitingFor(tree: Tree, o: WaitingOptions = {}): Waiting[] {
   const byHand = (t: Task, kind: WaitKind, url: string | undefined): { byHand?: ByHandSaid } => {
     const own = byHandOf(t) ?? (t.awaitsBrowser && !t.awaitsBrowser.names ? ("browser" as const) : undefined);
     const site = url && (own ? own !== "place" && own !== "browser" : kind === "images" || kind === "web" || kind === "check") ? (hands ??= handReasons({ env: tree.env, tree, ...(o.shared ? { shared: o.shared } : {}) }))(url) : {};
-    const why = own ?? site.why;
+    // (signed for its images alone: whatever else waits there is by hand for the reason it had before)
+    const why = own ?? (kind === "images" ? undefined : site.beside) ?? site.why;
     return why ? { byHand: { why, ...(site.archive ? { archive: site.archive } : {}) } } : {};
   };
   // what returning a task to the agent reads (spec 089), once for all

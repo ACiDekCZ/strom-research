@@ -386,20 +386,35 @@ function handWhy(s: HostState): HandWhy | undefined {
   return s.account ? "login" : "terms";
 }
 
+/** Why a site signed for its images alone is by hand in all else: as it would be with no signature. */
+function handBeside(s: HostState): HandWhy | undefined {
+  if (s.route !== "signed" || coversWork(s.level.signed)) return undefined;
+  if (!s.own && s.level.permission === "manual") return "setting";
+  return s.account ? "login" : "terms";
+}
+
+export interface HandReason {
+  why?: HandWhy;
+  /** Why what is no image there (a search, a page) is by hand, where the images alone are signed for. */
+  beside?: HandWhy;
+  archive?: string;
+}
+
 /** Why what waits at an address is the person's, where strom knows it, and the archive (its key in GET archives): each host looked at once. */
-export function handReasons(o: { env: Env; tree: Tree; shared?: string }): (url: string) => { why?: HandWhy; archive?: string } {
+export function handReasons(o: { env: Env; tree: Tree; shared?: string }): (url: string) => HandReason {
   const env: Env = { ...o.env };
   const { tree } = o;
-  const seen = new Map<string, { why?: HandWhy; archive?: string }>();
+  const seen = new Map<string, HandReason>();
   let base: AddressBase | undefined;
-  const look = (host: string): { why?: HandWhy; archive?: string } => {
+  const look = (host: string): HandReason => {
     const { groups, mode, input, ready } = (base ??= addressBase(env, tree, o.shared));
     const on = (h: string) => within(host, h) || within(h, host);
     const g = groups.find((x) => x.hosts.has(host) || x.images.has(host)) ?? groups.find((x) => [...x.hosts, ...x.images].some(on));
     const by = g?.connectors.filter((c) => c.manifest.hosts.map(bare).includes(host)) ?? [];
     const s = strictestHost(by.length ? by.map((c) => hostState({ ...input, connector: c }, env, host, mode)) : [hostState(input, env, host, mode)]);
     const why = handWhy(s) ?? ((s.route === "signed" || s.route === "browser") && !ready ? "browser" : undefined);
-    return { ...(why ? { why } : {}), ...(g ? { archive: g.key } : {}) };
+    const beside = handBeside(s);
+    return { ...(why ? { why } : {}), ...(beside ? { beside } : {}), ...(g ? { archive: g.key } : {}) };
   };
   return (url) => {
     const host = hostOfUrl(url);
@@ -416,6 +431,8 @@ export interface AddressRoute {
   sign?: "paused" | "lapsed";
   /** Only by hand and closed. */
   why?: HandWhy;
+  /** Only signed: what the person's consent lets the agent's browser do there, as at its archive. */
+  covers?: SignCovers[];
   /** Its key in GET archives; none: a site no archive of strom's. */
   archive?: string;
   /** The agent goes there itself: not by hand, not closed, nor where only the images of its books are let in. */
@@ -447,6 +464,7 @@ export function addressRoutes(o: { env: Env; tree: Tree; shared?: string }): (ur
       route: s.route,
       ...(sign ? { sign } : {}),
       ...(why ? { why } : {}),
+      ...(s.route === "signed" ? { covers: coversOf(s.level.signed) } : {}),
       ...(g ? { archive: g.key } : {}),
       agent: !closed && (s.route !== "signed" || coversWork(s.level.signed)),
       ...(since ? { since } : {}),

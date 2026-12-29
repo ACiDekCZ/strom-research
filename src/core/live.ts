@@ -1301,7 +1301,7 @@
 //                          {since, why}, dropped? {at, by: person, why?}, suppliedUrl?, can {text, url, years, who, kind,
 //                          drop, delete}, route: direct|slow|browser|signed|manual|ask|none, sign?: paused|lapsed (with
 //                          manual alone), why?: terms|setting|source|place|login|refused|browser (manual and none
-//                          alone), archive?: its key in GET archives}]}: valid, invalid and left out. The way of a source
+//                          alone), covers?: [search, pages, images] (signed alone, as at the archive), archive?: its key in GET archives}]}: valid, invalid and left out. The way of a source
 //                          is its site's, the same as the archive's item says (spec 211 §3, feature archives.sign.scope);
 //                          source: the person's own they go through themselves, whatever its site; place: no site. who of
 //                          one supplied or found is what holds (person with manual and none), of the person's own their
@@ -1542,7 +1542,7 @@
 //                          signable again —, /status archives sign says signed once the tasks followed, with requeued, revoke
 //                          answers returned, and a task of waiting that is by hand has byHand {why: terms|setting|refused|
 //                          browser|login|paid|human-check|panorama|place, archive?: its key here}, where strom knows why; a source
-//                          of a region (GET /houses/sources) and of a house's scope says route, sign, why, archive
+//                          of a region (GET /houses/sources) and of a house's scope says route, sign, why, covers, archive
 //   POST <token>/archives/route  {key, route: direct|slow|browser|manual|default} (exactly; spec 206 K2): the person's way
 //                          for an archive, as strom allow archive in the terminal — all its hosts, every research here, the
 //                          tasks that waited back in their queues — {item (as GET archives has it now), requeued, rev};

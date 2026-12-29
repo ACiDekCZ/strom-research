@@ -54,7 +54,7 @@ const inHouse = (w: World, id: string) => {
   const tree = open(w);
   return houseScopeInfo(tree, findHouse(tree, "A0001"))!.sources.find((x) => x.id === `${REGION}:${id}` || x.id === id)!;
 };
-const way = ({ route, sign, why, archive }: { route: string; sign?: string; why?: string; archive?: string }) => ({ route, sign, why, archive });
+const way = ({ route, sign, why, covers, archive }: { route: string; sign?: string; why?: string; covers?: string[]; archive?: string }) => ({ route, sign, why, ...(covers ? { covers } : {}), archive });
 const archive = (w: World) => archivesView({ env: { ...w.env, ...AGENT }, tree: open(w), shared: shared(w) }).rows.find((r) => r.item.key === "lhota")?.item;
 
 test("a source has the way of its archive in every state; the run, the hook and net web --check open it alike", opts, async () => {
@@ -63,9 +63,10 @@ test("a source has the way of its archive in every state; the run, the hook and 
     browserHere(w);
     await w.ok(["session", "start", house.id], { env: AGENT });
     const was = JSON.stringify(stored(w));
-    const cases: [string, { route: string; sign?: string; why?: string }, () => void][] = [
+    const cases: [string, { route: string; sign?: string; why?: string; covers?: string[] }, () => void][] = [
       ["its terms", { route: "manual", why: "terms" }, () => undefined],
-      ["the person's consent", { route: "signed" }, () => sign(w, COVERS)],
+      ["the person's consent", { route: "signed", ...COVERS }, () => sign(w, COVERS)],
+      ["a consent of before, the images alone", { route: "signed", covers: ["images"] }, () => sign(w)],
       ["stopped", { route: "manual", sign: "paused", why: "refused" }, () => put(w, PAUSED)],
       ["ended", { route: "manual", sign: "lapsed", why: "terms" }, () => (sign(w, COVERS), list(w, { quote: "Nikdy.", byDefault: { way: "manual", why: "consent", says: "Nikdy." } }))],
       ["taken back", { route: "manual", why: "terms" }, () => (sign(w, COVERS), void revokeWay(w.env, [MAIN, VIEWER]))],
@@ -83,7 +84,8 @@ test("a source has the way of its archive in every state; the run, the hook and 
       assert.deepEqual([x.route, x.sign, x.archive], [row.route, row.paused ? "paused" : row.lapsed ? "lapsed" : undefined, row.key], name);
       assert.deepEqual(way(inHouse(w, id.web)), way(x), name);
       revs.add(regionSourcesOf(open(w), REGION)!.rev);
-      const goes = is.route === "signed" || is.route === "browser";
+      assert.deepEqual(x.covers, row.signed?.covers, `${name}: the words of its archive`);
+      const goes = (is.route === "signed" && is.covers?.length === 3) || is.route === "browser";
       assert.equal(inHouse(w, id.web).who, goes ? "research" : "person", name);
       assert.equal(!!inHouse(w, id.web).unpassed, goes, name);
       // the same in each place that decides
@@ -118,6 +120,10 @@ test("the rev follows the ways: /status and the list alike; a change of the list
     const after = [regionSourcesOf(open(w), REGION)!.rev, regionsBridge(open(w)).rev];
     assert.notEqual(after[0], before[0]);
     assert.notEqual(after[1], before[1]);
+    sign(w);
+    assert.notEqual(regionSourcesOf(open(w), REGION)!.rev.split("-")[1], after[0]!.split("-")[1], "what the consent covers is of the way");
+    assert.equal(regionSourcesOf(open(w), REGION)!.rev.split("-")[0], after[0]!.split("-")[0], "and none of the list");
+    sign(w, COVERS);
     await w.ok(["house", "sources", "edit", id.web, "--region", REGION, "--what", "Letecké snímky archivu", "--rev", before[0]!], USER);
     // the app's own write over the bridge goes by the list alone too
     const now = regionSourcesOf(open(w), REGION)!;
