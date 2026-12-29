@@ -9,6 +9,14 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 *W przygotowaniu: bety do 1.48.0-beta.1. Sekcja będzie kompletna z wydaniem.*
 
+- **Domy: źródła każdej krainy badanie ustala samo:** przy włączonej *Historii domów* agent raz ustala, skąd można
+  czerpać historię domów w każdej krainie, w której bada się domy (Czechy, Morawy, Saksonia…): adresy, topografie,
+  kataster, księgi gruntowe, nazwy terenowe, zdjęcia lotnicze, ilustracje, numeracja domów. Lista obowiązuje dla
+  wszystkich miejscowości i domów krainy, a w razie potrzeby odnawia się tylko jej część, której to dotyczy, na przykład
+  gdy źródło przestaje odpowiadać. Czekają na nią tylko domy krainy, która nie ma jeszcze listy. `strom house sources`
+  pokazuje krainy i ich listy, `strom house sources find --region <kraina>` ustawia krainę na początku kolejki, także
+  przy wyłączonej *Historii domów*. Nowe źródła wyjściowe strom dostarcza dla Saksonii i Małopolski. Aplikacja Strom
+  pokazuje krainy od 3.43.0.
 - **Domy: źródła według kraju i ile z nich przeczytano:** dawne topografie, które agent przegląda dla czeskiej gminy,
   zależą teraz od kraju historycznego: w Czechach Schaller i Sommer, na Morawach Wolný i Vlastivěda moravská, na Śląsku
   Kneifl i Ens. Przy każdym przejrzanym źródle `strom house show` podaje, ile przeczytano: całość, tylko niektóre lata

@@ -9,6 +9,14 @@ Die Änderungen jeder Version in Kürze. Die vollständigen Hinweise und die Ins
 
 *In Vorbereitung: die Betas bis 1.48.0-beta.1. Der Abschnitt ist mit dem Release vollständig.*
 
+- **Häuser: die Quellen jedes Gebiets ermittelt die Forschung selbst:** Bei eingeschalteter *Hausgeschichte* ermittelt
+  der Agent einmal, woraus sich die Geschichte der Häuser in jedem Gebiet schöpfen lässt, in dem Häuser erforscht werden
+  (Böhmen, Mähren, Sachsen…): Adressen, Topografien, Kataster, Grundbücher, Flurnamen, Luftbilder, Bilder,
+  Hausnummerierung. Die Liste gilt für alle Orte und Häuser des Gebiets; bei Bedarf wird nur ihr betroffener Teil
+  erneuert, etwa wenn eine Quelle nicht mehr antwortet. Nur die Häuser eines Gebiets, das noch keine Liste hat, warten
+  darauf. `strom house sources` zeigt die Gebiete und ihre Listen, `strom house sources find --region <Gebiet>` setzt
+  ein Gebiet an den Anfang der Warteschlange, auch bei ausgeschalteter *Hausgeschichte*. Neue Ausgangsquellen liefert
+  strom für Sachsen und Kleinpolen mit. Die Strom-App zeigt die Gebiete ab 3.43.0.
 - **Häuser: Quellen nach dem Land, und wie viel davon gelesen wurde:** Die alten Topografien, die der Agent für eine
   tschechische Gemeinde durchgeht, richten sich jetzt nach dem Land: in Böhmen Schaller und Sommer, in Mähren Wolný und
   Vlastivěda moravská, in Schlesien Kneifl und Ens. Zu jeder durchgegangenen Quelle sagt `strom house show`, wie viel

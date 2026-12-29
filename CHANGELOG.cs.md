@@ -9,6 +9,13 @@ Změny každé verze ve zkratce. Úplné poznámky a instalační řádky jsou n
 
 *Připravuje se: bety do 1.48.0-beta.1. Oddíl bude úplný s vydáním.*
 
+- **Domy: prameny každého území si výzkum zjistí sám:** se zapnutou *Historií domů* agent jednou zjistí, odkud se dá
+  čerpat historie domů v každém území, kde se domy zkoumají (Čechy, Morava, Sasko…): adresy, topografie, katastr,
+  pozemkové knihy, pomístní jména, letecké snímky, obrázky, číslování domů. Seznam platí pro všechny obce a domy území a
+  v případě potřeby se obnoví jen jeho dotčená část, třeba když pramen přestane odpovídat. Čekají na něj jen domy území,
+  které ještě seznam nemá. `strom house sources` ukáže území a jejich seznamy, `strom house sources find --region
+  <území>` zařadí území na začátek fronty, i s vypnutou *Historií domů*. Nové výchozí prameny dodává strom pro Sasko a
+  Malopolsko. Aplikace Strom ukazuje území od 3.43.0.
 - **Domy: prameny podle země a kolik se z nich přečetlo:** staré topografie, které agent u české obce prochází, se nově
   řídí zemí: v Čechách Schaller a Sommer, na Moravě Wolný a Vlastivěda moravská, ve Slezsku Kneifl a Ens. U každého
   prošlého pramene `strom house show` řekne, kolik se přečetlo: celý, jen některé roky nebo strany, nebo část. „Nenašlo
