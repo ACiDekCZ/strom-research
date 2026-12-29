@@ -9,13 +9,13 @@ The changes of each version in short. The full notes and the install lines are o
 
 *In preparation: the betas up to 1.48.0-beta.2. The section is complete with the release.*
 
-- **Houses: the sources of each region found by the research itself:** with *History of houses* on, the agent looks once
+- **Houses: the sources of each region found by the research itself:** with *House history* on, the agent looks once
   for where the history of houses can be drawn from in each region where houses are researched (Bohemia, Moravia,
   Saxony…): addresses, topographies, cadastre, land registers, field names, aerial photos, pictures, house numbering.
   The list holds for all municipalities and houses of the region, and only its affected part is looked for again when
   needed, for example when a source stops answering. Only the houses of a region with no list yet wait for it. `strom
   house sources` shows the regions and their lists; `strom house sources find --region <region>` puts a region first in
-  the queue, with *History of houses* off too. New starting sources come with strom for Saxony and Lesser Poland. The
+  the queue, with *House history* off too. New starting sources come with strom for Saxony and Lesser Poland. The
   Strom app shows the regions from 3.43.0.
 - **Houses: the sources by the land, and how much was read:** the old topographies the agent goes through for a Czech
   municipality now follow its land: Schaller and Sommer in Bohemia, Wolný and Vlastivěda moravská in Moravia, Kneifl and
