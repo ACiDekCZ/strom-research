@@ -200,7 +200,7 @@ test("task wait: --kind repeating what --images or --check says is taken; a cont
     assert.deepEqual([web.state, web.awaits?.images, web.wait?.kind], ["waiting", "3", undefined]);
     // the help says it: --kind is for a wait of neither
     const kind = (await w.ok(["commands", "--json"])).json.commands.find((c: { command: string }) => c.command === "task wait").options.find((o: { name: string }) => o.name === "--kind");
-    assert.match(kind.description, /not with --images, --check or --by-hand: they say the kind themselves/);
+    assert.match(kind.description, /not with --images or --check: they say the kind themselves/);
 
     // --kind check with --check: as if left out (after another way, as --check asks)
     await w.ok(["search", "add", "kniha narozených Lhota", "--method", "web", "--result", "inconclusive", "--task", "T2", "--note", "archive.example.org refused automated access; tried instead: the parish's index"]);
