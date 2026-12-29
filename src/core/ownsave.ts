@@ -67,6 +67,18 @@ export function agentSaveWait(tree: Tree, t: Task, all?: SaveRecord[]): AgentSav
   return { recordset: b, missing: [...new Set(missing)].sort((x, y) => x - y), saves: mine, held: mine.filter((r) => heldBack(r, every)) };
 }
 
+/**
+ * Whether a task waits for a person (spec 211 U4): any wait but one of images its agent's own browser saves, none of
+ * them held back by the browser, and one whose images all came. The end of a session never makes such a task done.
+ */
+export function waitsForPerson(tree: Tree, t: Task): boolean {
+  if (t.state !== "waiting") return false;
+  if (!t.awaits?.recordset || t.awaitsCheck || t.awaitsPermission || t.awaitsBrowser || t.proposal) return true;
+  const own = agentSaveWait(tree, t);
+  if (own) return own.held.length > 0;
+  return awaitedMissing(tree, t, parseImageList(t.awaits.images) ?? [], { have: registeredImages(tree, t.awaits.recordset), pending: againPending(tree, loadSaves(tree.root)) }).length > 0;
+}
+
 /** Between two images the agent saves one by one its task is back at work a while: still saving (minutes). */
 const SAVING_GAP_MS = 10 * 60_000;
 

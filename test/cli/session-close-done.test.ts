@@ -89,3 +89,61 @@ test("session close --also-done: another open task the work fulfilled as well is
   assert.equal(readJsonFile(path.join(w.cwd, "data", "tasks", "T0002.json")).state, "doing");
   w.cleanup();
 });
+
+test("session close --done: a task that waits for the person stays waiting, of any kind, and it is said (spec 211 U4)", opts, async () => {
+  const w = await world();
+  const AGENT = { env: { CLAUDECODE: "1" } };
+  const file = (id: string) => readJsonFile(path.join(w.cwd, "data", "tasks", `${id}.json`));
+  await w.ok(["recordset", "add", "Týnec N 1880–1890", "--kinds", "baptism", "--places", "Týnec", "--years", "1880-1890", "--url", "https://archive.example.org/book/1"]);
+  const waits: string[][] = [
+    ["--images", "B0001:4-5", "--on", "snímky knihy"],
+    ["--check", "https://example.org/hledani", "--on", "ověření stránky"],
+    ["--kind", "letter", "--to", "matrika Týnec", "--on", "odpověď matriky"],
+    ["--kind", "family", "--on", "co ví rodina"],
+    ["--kind", "web", "--url", "https://example.org/kniha", "--on", "stránka knihy"],
+    ["--kind", "other", "--on", "který dům to je"],
+    ["--browser", "none", "--on", "připojený prohlížeč"],
+  ];
+  for (const how of waits) {
+    const id = (await w.ok(["task", "add", `Úkol ${how.join(" ")}`.normalize("NFD"), "--level", "link", "--where", "matrika Týnec", "--why", "x", "--done-when", "y", "--about", "P0001", "--json"])).json.task.id as string;
+    const n = (await w.ok(["session", "start", id, "--json"], AGENT)).json.session.id as string;
+    if (how[0] === "--check") await w.ok(["search", "add", "kniha", "--method", "web", "--result", "inconclusive", "--task", id, "--note", "example.org refused automated access; tried instead: the parish"], AGENT);
+    await w.ok(["task", "wait", id, ...how], AGENT);
+    const was = file(id);
+    assert.equal(was.state, "waiting", how.join(" "));
+    const r = await w.ok(["session", "close", "--done", "prohledáno, zbývá čekat", "--next", "až přijde odpověď", "--json"], AGENT);
+    assert.equal(r.json.waiting?.id, id, how.join(" "));
+    assert.equal(r.json.task, undefined);
+    const now = file(id);
+    assert.deepEqual([now.state, now.waitingOn, now.awaits, now.awaitsCheck, now.wait, now.result], ["waiting", was.waitingOn, was.awaits, was.awaitsCheck, was.wait, undefined], how.join(" "));
+    const s = readJsonFile(path.join(w.cwd, "data", "sessions", `${n}.json`));
+    assert.deepEqual([s.state, s.summary], ["closed", "prohledáno, zbývá čekat"]);
+  }
+  // said in words; and never by the way from another session
+  const T = "T0003";
+  await w.ok(["session", "start", "T0001"], AGENT);
+  const also = await w.run(["session", "close", "--done", "x", "--next", "y", "--also-done", T], AGENT);
+  assert.equal(also.code, 2);
+  assert.match(also.err, /T0003 waits for the user \(.*strom task done T0003/su);
+  assert.equal(file("T0001").state, "doing", "nothing written");
+  await w.ok(["task", "wait", "T0001", "--on", "odpověď"], AGENT);
+  const said = await w.ok(["session", "close", "--done", "x", "--next", "y"], AGENT);
+  assert.match(said.out, /T0001 is not done: it waits for the user \(odpověď\) and stays so/u);
+  // its aim met without what it waits for: said by itself
+  await w.ok(["task", "done", T, "--result", "nalezeno jinde"], AGENT);
+  assert.equal(file(T).state, "done");
+  w.cleanup();
+});
+
+test("session close --done: a wait whose images all came, or that the agent's own browser saves, is no wait for the person", opts, async () => {
+  const w = await world();
+  const { Tree } = await import("../../src/core/tree.ts");
+  const { waitsForPerson } = await import("../../src/core/ownsave.ts");
+  const tree = Tree.open(w.cwd, w.env);
+  const t = tree.get("T0001") as Parameters<typeof waitsForPerson>[1];
+  assert.equal(waitsForPerson(tree, t), false);
+  const of = (images: string) => ({ ...t, state: "waiting" as const, waitingOn: "x", awaits: { recordset: "B0001", images, folder: "f" } });
+  assert.equal(waitsForPerson(tree, of("4")), true);
+  assert.equal(waitsForPerson(tree, { ...of("4"), awaits: undefined }), true);
+  w.cleanup();
+});
