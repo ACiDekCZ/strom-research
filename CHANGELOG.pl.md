@@ -7,7 +7,7 @@ Zmiany każdej wersji w skrócie. Pełne informacje o wydaniach i polecenia inst
 
 ## 1.48.0
 
-*W przygotowaniu: bety do 1.48.0-beta.3. Sekcja będzie kompletna z wydaniem.*
+*W przygotowaniu: bety do 1.48.0-beta.4. Sekcja będzie kompletna z wydaniem.*
 
 - **Domy: źródła każdej krainy badanie ustala samo:** przy włączonej *Historii domów* agent raz ustala, skąd można
   czerpać historię domów w każdej krainie, w której bada się domy (Czechy, Morawy, Saksonia…): adresy, topografie,
