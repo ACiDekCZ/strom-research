@@ -25,6 +25,8 @@ export interface HouseSourceItem {
   marks?: string[];
   /** What of a region's sources it is (spec 209 K1.2). */
   kind?: RegionSourceKind;
+  /** The day it came onto the list strom ships (spec 210 K5.4), later than its first ones: a house researched before has not seen it. */
+  added?: string;
 }
 
 
@@ -244,12 +246,15 @@ export function sourcesFor(place: Place | undefined, part: SourcePart, src: Hous
   ];
 }
 
-const itemLine = (x: HouseSourceItem, of?: string) => `  - ${of ? `${of}: ` : ""}${x.by === "hand" ? "by hand: " : x.by === "strom" ? "asked by strom: " : ""}${x.what}${x.where ? ` — ${x.where}` : ""}`;
+/** How a source of a list is named to strom and in what a house keeps (spec 210): one strom ships by its ID, a region's own with the region's key. */
+export const sourceRefOf = (g: SourceGroup, x: Pick<HouseSourceItem, "id">): string => (g.own ? `${g.own.key}:${x.id}` : x.id);
+
+const itemLine = (x: HouseSourceItem, ref: string | undefined, of?: string, note?: string) => `  - ${ref ? `[${ref}] ` : ""}${note ? `(${note}) ` : ""}${of ? `${of}: ` : ""}${x.by === "hand" ? "by hand: " : x.by === "strom" ? "asked by strom: " : ""}${x.what}${x.where ? ` — ${x.where}` : ""}`;
 
 /** The items of a group as lines; where its land is not sure, each source of one land says which (K1.2). */
-function groupLines(g: SourceGroup, items: HouseSourceItem[]): string[] {
+function groupLines(g: SourceGroup, items: HouseSourceItem[], opts: { named?: boolean; note?: (ref: string) => string | undefined } = {}): string[] {
   const unsure = (g.lands?.length ?? 0) > 1;
-  return items.map((x) => itemLine(x, unsure && x.lands ? g.lands!.filter((l) => x.lands!.includes(l.id)).map((l) => l.name).join(", ") : undefined));
+  return items.map((x) => itemLine(x, opts.named === false ? undefined : sourceRefOf(g, x), unsure && x.lands ? g.lands!.filter((l) => x.lands!.includes(l.id)).map((l) => l.name).join(", ") : undefined, opts.note?.(sourceRefOf(g, x))));
 }
 
 const landLine = (g: SourceGroup, place: Place | undefined): string[] =>
@@ -298,24 +303,28 @@ const RANGE_SAID = `--range whole|targeted|part [--years 1790-1810] [--pages "<r
 /** Whether a text names a source of the list: one of its marks as a whole word. */
 const namesIt = (text: string, x: HouseSourceItem) => (x.marks ?? []).some((m) => text.includes(words(m)));
 
+/** All a record says, as words: what names a source of the list (marks) before the sources had names. */
+export const sourceSaid = (rec: House | undefined): string =>
+  !rec ? "" : words([rec.text, ...[rec.passed, rec.manual, rec.archiveOnly, rec.unknown, rec.timeline].flatMap((l) => (l as object[]).map((x) => Object.values(x).filter((v) => typeof v === "string").join(" ")))].filter(Boolean).join(" "));
+
 /**
  * The sources of its land a municipality's skeleton done before them says nothing of (spec 208 K1.4), for a task of one
  * of its houses the person asked for: gone through once, written into the skeleton. Never a task or a notice of its
  * own, never for a task raised by itself, never a reason a task cannot close.
  */
-export function lateSources(tree: Tree, placeId: string | undefined, rec: House | undefined): string[] {
+export function lateSources(tree: Tree, placeId: string | undefined, rec: House | undefined, since: Set<string> = new Set()): string[] {
   if (!placeId || !rec || (!rec.done && !rec.passed.some((p) => p.checklist))) return [];
-  const said = words([rec.text, ...[rec.passed, rec.manual, rec.archiveOnly, rec.unknown, rec.timeline].flatMap((l) => (l as object[]).map((x) => Object.values(x).filter((v) => typeof v === "string").join(" ")))].filter(Boolean).join(" "));
+  const said = sourceSaid(rec);
   const out: string[] = [];
   for (const g of sourcesFor(tree.get<Place>(placeId), "town", undefined, tree)) {
-    const late = { ...g, items: g.items.filter((x) => x.lands && x.marks && !namesIt(said, x)) };
+    const late = { ...g, items: g.items.filter((x) => (x.lands && x.marks && !namesIt(said, x)) || since.has(sourceRefOf(g, x))) };
     if (late.items.length) out.push(...landLine(late, tree.get<Place>(placeId)), ...groupLines(late, late.items));
   }
   if (!out.length) return [];
   return [
     `## Sources of the municipality its skeleton does not name (${placeId}: done before they were on the list)`,
     ...out,
-    `  Go through each once in this task, for the municipality and this house's number; then a line of its own for each: strom house add passed --town ${placeId} --what "<the source: what it says, or nothing found>" --found yes|no ${RANGE_SAID} — what it says of the municipality into its skeleton, of the house into the house.`,
+    `  Go through each once in this task, for the municipality and this house's number; then a line of its own for each: strom house add passed --town ${placeId} --of <its ID> --what "<the source: what it says, or nothing found>" --found yes|no ${RANGE_SAID} — what it says of the municipality into its skeleton, of the house into the house.`,
   ];
 }
 
@@ -327,29 +336,75 @@ export function lateSources(tree: Tree, placeId: string | undefined, rec: House 
  */
 export function sourceChecklist(tree: Tree, placeId: string | undefined, work: "town" | "house" | "look", opts: { unplaced?: boolean } = {}): string[] {
   const place = placeId ? tree.get<Place>(placeId) : undefined;
-  const parts: { part: SourcePart; head?: string }[] =
-    work === "town" ? [{ part: "town" }] : work === "house" ? [{ part: "house" }, { part: "special", head: "a special house (a mill, an inn, a smithy, a parish, a school) besides" }] : [{ part: "look" }];
-  const out: string[] = [];
-  for (const { part, head } of parts) {
-    const groups = sourcesFor(place, part, undefined, tree);
-    if (!groups.length) continue;
-    if (head) out.push(`  ${head}:`);
-    for (const g of groups) {
-      const items = opts.unplaced ? g.items.filter((x) => x.point !== true) : g.items;
-      if (!items.length) continue;
-      if (g.region) out.push(`  ${g.region}:`);
-      out.push(...landLine(g, place), ...groupLines(g, items));
-    }
-  }
+  const special = { part: "special" as const, head: SPECIAL };
+  const out = listLines(tree, place, work === "town" ? [{ part: "town" }] : work === "house" ? [{ part: "house" }, special] : [{ part: "look" }], opts);
   if (!out.length) return [];
   if (!opts.unplaced) out.push(...regionLines(tree, place, out.some((l) => l.includes("its land is not sure"))));
   const ref = work === "town" ? "--town <L…>" : "A…";
+  const named = work !== "look";
   return [
     "## Sources to go through (the list is yours, never the house's)",
     ...out,
     "  Go through each that can say something of this house: what said something is a finding of its own (with its source);",
     "  a step by hand only where it belongs to the house, with its link and what to do. No new tasks or questions from the list.",
-    `  A source read (a topography, a chronicle, a book, a full text, a register) — one line of its own for each, found or not, with how much of it was read: strom house add passed ${ref} --what "<the source, its volume>" --found yes|no ${RANGE_SAID} (targeted: the years or the pages).`,
-    `  What was only looked up (a point, a map, a list) and said nothing is named in one line at the end: strom house add passed ${ref} --checklist --what "<gone through: …>" (in the research language).`,
+    ...howWritten(ref, named),
+  ];
+}
+
+const SPECIAL = "a special house (a mill, an inn, a smithy, a parish, a school) besides";
+
+/** The sources of the parts of a list as lines: only: those alone, each with what is said of it. */
+function listLines(tree: Tree, place: Place | undefined, parts: { part: SourcePart; head?: string }[], opts: { unplaced?: boolean; only?: Map<string, string | undefined> }): string[] {
+  const out: string[] = [];
+  // a source of the region's own that says of the municipality and of its houses the same: one line
+  const there = new Set<string>();
+  for (const { part, head } of parts) {
+    const lines: string[] = [];
+    for (const g of sourcesFor(place, part, undefined, tree)) {
+      const items = g.items.filter((x) => (!opts.unplaced || x.point !== true) && (!opts.only || opts.only.has(sourceRefOf(g, x))) && !there.has(`${sourceRefOf(g, x)} ${x.what}`));
+      if (!items.length) continue;
+      for (const x of items) there.add(`${sourceRefOf(g, x)} ${x.what}`);
+      if (g.region) lines.push(`  ${g.region}:`);
+      lines.push(...landLine(g, place), ...groupLines(g, items, { named: part !== "look", note: (ref) => opts.only?.get(ref) }));
+    }
+    if (head && lines.length) out.push(`  ${head}:`);
+    out.push(...lines);
+  }
+  return out;
+}
+
+/** How what was gone through is written (spec 210 K5.4): each source by its ID, so that what is left is known. */
+function howWritten(ref: string, named: boolean): string[] {
+  const of = named ? " --of <its ID>" : "";
+  return [
+    `  A source read (a topography, a chronicle, a book, a full text, a register) — one line of its own for each, found or not, with how much of it was read: strom house add passed ${ref}${of} --what "<the source, its volume>" --found yes|no ${RANGE_SAID} (targeted: the years or the pages)${named ? "; one that does not open: --unavailable in place of --range" : ""}.`,
+    `  What was only looked up (a point, a map, a list) and said nothing is named in one line at the end: strom house add passed ${ref} --checklist${named ? ' --of "<their IDs, by commas>" --left "<the IDs not gone through>"' : ""} --what "<gone through: …>" (in the research language).`,
+  ];
+}
+
+/**
+ * The list of a task that goes through some sources alone, or through every one again (spec 210 K5.2, K5.3): the
+ * municipality's and the house's, those of `only` where it is given, each with how it stands with the house.
+ */
+export function scopeChecklist(tree: Tree, placeId: string | undefined, only: Map<string, string | undefined> | undefined): string[] {
+  const place = placeId ? tree.get<Place>(placeId) : undefined;
+  const out = listLines(
+    tree,
+    place,
+    [
+      { part: "town", head: `of the municipality — what each says of it with --town ${placeId ?? "L…"}, of the house into the house` },
+      { part: "house", head: "of the house" },
+      { part: "special", head: SPECIAL },
+    ],
+    { ...(only ? { only } : {}) },
+  );
+  if (!out.length) return [];
+  if (!only) out.push(...regionLines(tree, place, out.some((l) => l.includes("its land is not sure"))));
+  return [
+    only ? "## Sources of this task: these alone, no other (the list is yours, never the house's)" : "## Sources of this task: every one again (the list is yours, never the house's)",
+    ...out,
+    "  What said something is a finding of its own (with its source). No new tasks or questions from the list.",
+    ...howWritten("A…", true),
+    "  Each of them is named so before the task closes: read, in part, not opened, or left.",
   ];
 }

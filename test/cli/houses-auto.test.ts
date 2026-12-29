@@ -247,7 +247,8 @@ test("house request: the person's alone, on top whatever the setting, its munici
     // done: looked for again, a new task
     await goneThrough(w, [asked.house]);
     await w.ok(["task", "done", asked.task, "--result", "dům prošel"], AGENT);
-    const again = (await w.ok(["house", "request", asked.house, "--yes", "--json"])).json;
+    assert.equal((await w.ok(["house", "request", asked.house, "--yes", "--json"])).json.reasonCode, "house.complete", "every source gone through (spec 210 K5.4)");
+    const again = (await w.ok(["house", "request", asked.house, "--scope", "all", "--yes", "--json"])).json;
     assert.equal(again.again, true);
     assert.notEqual(again.task, asked.task);
     // a municipality's skeleton done: its day kept, never raised again
@@ -463,7 +464,7 @@ test("the look of a house (spec 145 T1): its task only for material, a picture o
 
     // the house asked again: its look waits behind its research, and that one behind its skeleton — whatever is
     // moved to the top of the queue
-    const again = (await w.ok(["house", "request", lhota9, "--yes", "--json"])).json;
+    const again = (await w.ok(["house", "request", lhota9, "--scope", "all", "--yes", "--json"])).json;
     const order = async () => ((await w.ok(["task", "list", "--json"])).json.tasks as { id: string }[]).map((x) => x.id);
     const chain = (q: string[]) => [q.indexOf(town.id), q.indexOf(again.task), q.indexOf(look.id)];
     for (const top of [look.id, again.task]) {
@@ -603,7 +604,7 @@ test("the look of a house without noise (spec 145 T1, T5): no more automatically
     assert.doesNotMatch(given.out, /the house's research, raised/u);
 
     // the chain: the look put next waits behind its house's research, which waits behind its skeleton — said
-    const again = (await w.ok(["house", "request", lhota9, "--yes", "--json"])).json;
+    const again = (await w.ok(["house", "request", lhota9, "--scope", "all", "--yes", "--json"])).json;
     const toLook = await w.ok(["task", "order", look, "--next", "--json"], { tty: true });
     assert.deepEqual(toLook.json.after, [again.task]);
     assert.match((await w.ok(["task", "order", look, "--next"], { tty: true })).out, new RegExp(`${look} comes after ${again.task} all the same: its house's research first`, "u"));
@@ -705,7 +706,7 @@ test("the sources of a municipality by its land (spec 208 K1.1, K1.2): from what
   // the brief says it is not sure, each source with its land; a sure one says nothing of it
   const list = (p: Place) => sourceChecklist({ get: (id: string) => (id === "L0001" ? p : recs[id]) } as unknown as Tree, "L0001", "town").join("\n");
   assert.match(list(place(j(["district", "Svitavy"]))), /its land is not sure \(Bohemia or Moravia: on the border/u);
-  assert.match(list(place(j(["district", "Svitavy"]))), /- Bohemia: [^\n]*Schaller[\s\S]*- Moravia: Wolný/u);
+  assert.match(list(place(j(["district", "Svitavy"]))), /- \[schaller\] Bohemia: [^\n]*Schaller[\s\S]*- \[wolny\] Moravia: Wolný/u);
   assert.doesNotMatch(list(place(j(["district", "Svitavy"]))), /Kneifl/u);
   assert.doesNotMatch(list(place(j(["district", "Vyškov"]))), /not sure|- Moravia: |Schaller|Sommer|Sedláček/u);
   // what is of no land alone stays for each
@@ -719,7 +720,7 @@ test("the brief and the method (1228): each source read a line of its own with i
     const list = sourceChecklist(tree, "L0001", work);
     const read = list.find((l) => l.includes("one line of its own for each"))!;
     assert.match(read, /a topography, a chronicle, a book, a full text/u);
-    assert.ok(read.includes(`strom house add passed ${ref} --what`) && read.includes("--range whole|targeted|part") && read.includes("--pages"), read);
+    assert.ok(read.includes(`strom house add passed ${ref} --of <its ID> --what`) && read.includes("--range whole|targeted|part") && read.includes("--pages"), read);
     assert.ok(list.at(-1)!.includes(`strom house add passed ${ref} --checklist`) && !list.at(-1)!.includes("--range"));
   }
   const house = sourceChecklist(tree, "L0001", "house").join("\n");

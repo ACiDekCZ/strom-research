@@ -3,8 +3,9 @@
 
 The brief gives what the research knows already, for free: the people of the
 tree in each house with their facts and years (never looked up again), the
-municipality's skeleton, what was gone through (never again), what is only by
-hand, and **the list of sources to go through** for its country. Write each
+municipality's skeleton, what was gone through (never again, unless the
+scope of the task says so), what is only by hand, and **the list of sources
+to go through** for its country, each by its ID in brackets. Write each
 finding as it comes, with its source (`--source`, `--locator`, or `--url`) and
 its certainty: `high` (the record says it), `medium` (a careful reading or a
 good secondary source), `guess` (a supposition — said so). Never raised past
@@ -23,8 +24,13 @@ search the pages of its hits), `part`. What was only looked up (a point, a
 map, a list) and said nothing: together in the one `--checklist` line at the
 end.
 
-    house add passed A0001 --what "<the topography, its volume>" --url https://example.org/topography --found no --range targeted --pages "<112–114, the municipality>"
-    house add passed A0001 --checklist --what "<gone through: the address register, the field names, the orthophoto 1950s>"
+    house add passed A0001 --of <its ID> --what "<the topography, its volume>" --url https://example.org/topography --found no --range targeted --pages "<112–114, the municipality>"
+    house add passed A0001 --of <its ID> --what "<the chronicle>" --found no --unavailable
+    house add passed A0001 --checklist --of "<their IDs, by commas>" --left "<the IDs not gone through>" --what "<gone through: the address register, the field names, the orthophoto 1950s>"
+
+The IDs say which source of the list it was (`--of`), which did not open
+(`--unavailable`) and which was left (`--left`): a house asked for again goes
+through those alone. A record book is on no list: no ID.
 
 How much was read is always said; nothing found is so of that alone — never
 "the house did not stand" or "nobody lived there". A finding that contradicts
@@ -217,6 +223,13 @@ Pictures only under a free licence, each with its licence and what it shows
    What was gone through before (the brief) is not gone through again; a house
    asked for again only adds what is missing. What is left by hand or in a
    reading room is a list for the person, never a new task.
+
+   **A task with a scope** (the brief: *The scope of this task*) is the
+   person's word before all of this: only the sources it lists, or every one
+   again, the house alone or its people too. What is written of the house
+   stays — nothing is replaced, a finding is added beside it, one that
+   contradicts it is an `unknown` that says both. Each source of the task is
+   said by its ID, or the task does not close.
 <!-- end -->
 <!-- for house-look -->
 ## The look of a house (after its research)

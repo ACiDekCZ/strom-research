@@ -1140,6 +1140,12 @@ export interface Task extends BaseRecord {
    */
   extend?: "past" | "future" | "both";
   /**
+   * What of its sources a task of a house's history goes through (spec 210 K5.2), as the person asked or as the house
+   * stood: only those that came since its research, those left, those chosen, or every one again. Optional: none — all of
+   * them, but what was gone through already.
+   */
+  scope?: HouseScope;
+  /**
    * A task that reads again, on the person's word, what a finding contradicts (spec 208 K2.4; strom house reread, the
    * Strom app's POST /houses/reread; origin house-reread:<A…>): the contradiction (u…) of the house and the years, whole,
    * the only ones read. Optional: an older strom keeps it and does the task by its words.
@@ -1977,6 +1983,15 @@ export interface HouseMap extends HouseItem {
   layer?: string;
 }
 
+/** What of a house's list of sources a task goes through (spec 210 K5.2): see Task.scope. */
+export interface HouseScope {
+  kind: "new" | "rest" | "chosen" | "all";
+  /** The sources, by their IDs on the list; none with all. */
+  sources?: string[];
+  /** Its people too: the registers and the censuses; none — the house only, with its holders. */
+  people?: true;
+}
+
 /** What was gone through for the house, found or not (K2.6): a later task never goes through it again. */
 export interface HousePassed extends HouseItem {
   what: string;
@@ -1993,6 +2008,17 @@ export interface HousePassed extends HouseItem {
    * pages), a part. Optional: none (each one written before) — not known, nothing is supposed of it.
    */
   range?: HouseReadRange;
+  /**
+   * The sources of the list it is of (spec 210 K5.4), by their IDs ("wolny", a region's own "cz-moravia:s3"); with
+   * checklist those looked up. Optional: none — which it was is not known.
+   */
+  of?: string[];
+  /** With checklist: the sources of the list not gone through. */
+  left?: string[];
+  /** The source did not open: nothing of it was read. */
+  unavailable?: true;
+  /** The task it was gone through in (with of, left). */
+  task?: string;
 }
 
 export const HOUSE_READ_EXTENTS = ["whole", "targeted", "part"] as const;
@@ -2146,6 +2172,10 @@ export interface HouseRegionSource extends HouseItem {
   why?: string;
   /** The days it did not answer the research (spec 209 K4.2), none of them since it was opened: over a week apart, it is gone. */
   failed?: string[];
+  /** When it came onto the list (spec 210 K5.4): a house researched before has not seen it. None: an older one, its day alone. */
+  added?: string;
+  /** What it was in lists joined into this one ("cz-silesia:s2"): a house gone through by that name was gone through by it. */
+  ids?: string[];
   /** Left out by the person: never listed, never written again by an agent. */
   off?: { at: string; by: HouseOrigin; why?: string };
 }

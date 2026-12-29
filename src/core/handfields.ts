@@ -152,7 +152,7 @@ export const FIELDS = {
     task: "R:cut", by: "R:searcher", notes: NOTE,
   } satisfies Fields<Search>,
   task: {
-    ...BASE, level: "+", priority: "+", subject: "+", houses: "+", kinds: "+", regions: "+", extend: "+", reread: "-", refresh: "-",
+    ...BASE, level: "+", priority: "+", subject: "+", houses: "+", kinds: "+", regions: "+", extend: "+", scope: { kind: "+", sources: "+", people: "+" }, reread: "-", refresh: "-",
     lookDo: "+", lookFind: "+", lookLocate: "+", lookPoint: { lat: "+", lon: "+" }, lookAddress: { at: "+", found: "+", failed: "+" },
     files: { input: "+", asked: "T", at: "+", by: "R:by" },
     what: "T", where: "T", why: "T", doneWhen: "T", result: "T", notes: NOTE,
@@ -208,7 +208,7 @@ export const FIELDS = {
     residents: { ...DWELLER, role: "+" },
     unknown: { ...ITEM, text: "T", question: "T", about: "+", against: "+", source: "D", years: { from: "+", to: "+" }, reads: { at: "+", from: "+", to: "+", found: "+", text: "T", task: "R:cut", source: "D", page: "W" }, settled: { at: "+", by: "+" } },
     maps: { ...ITEM, kind: "+", url: "U", manual: "+", sheet: "T", label: "T", layer: "T" },
-    passed: { ...ITEM, what: "T", source: "D", url: "U", found: "+", checklist: "+", range: { extent: "+", years: "T", pages: "T" } },
+    passed: { ...ITEM, what: "T", source: "D", url: "U", found: "+", checklist: "+", range: { extent: "+", years: "T", pages: "T" }, of: "+", left: "+", unavailable: "+", task: "-" },
     manual: { ...ITEM, what: "T", url: "U", why: "T" },
     archiveOnly: { ...ITEM, archive: "T", fond: "T", signature: "T", what: "T", url: "U" },
     fieldNames: { ...ITEM, name: "T", kind: "+", lat: "+", lon: "+", house: "+", url: "U", source: "D" },
@@ -216,7 +216,7 @@ export const FIELDS = {
     regions: {
       ...ITEM, key: "+", name: "T", country: "+", names: "T", was: "+", done: "+", base: "+", used: "+",
       gaps: "-",
-      sources: { ...ITEM, kind: "+", what: "T", url: "U", years: "T", by: "+", opened: "+", of: "+", none: "+", found: "+", gone: "+", failed: "+", why: "T", off: { at: "+", by: "+", why: "T" } },
+      sources: { ...ITEM, kind: "+", what: "T", url: "U", years: "T", by: "+", opened: "+", of: "+", none: "+", found: "+", gone: "+", failed: "+", added: "+", ids: "+", why: "T", off: { at: "+", by: "+", why: "T" } },
     },
     nameBy: "V", look: "V", lookCheck: "V", pictureSearch: "V", locationSearch: "V", pictures: "V", sensitive: "V", byUser: "V", same: "V",
     notSameAs: "V", hideLocation: "V", reveal: "V", window: "V", done: "V",

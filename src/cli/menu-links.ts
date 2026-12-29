@@ -25,7 +25,7 @@ import { choosePace } from "../commands/setup.ts";
 import type { AppClient, Conflict, Family, House, Hypothesis, HypothesisVariant, HypothesisWrote, Person, Research, Session, Source, Task, VariantLink } from "../core/model.ts";
 import { DevicePreview } from "../core/deviceagent.ts";
 import { findHouse, forHouse, houseRows, housesOfTask, houseWork, townOfTask, type HouseRow } from "../core/houses.ts";
-import { houseAskEstimate, townOfFactsName } from "../core/houseauto.ts";
+import { houseAskEstimate, scopeAsked, townOfFactsName } from "../core/houseauto.ts";
 import { costPartial, monthSpend, sessionCost } from "../core/session.ts";
 import { adoptAskedSince, adoptFailedSince, adoptedAt, adoptionNeverCame, awaitAdoption, nothingSince, removedByItsDecision, SYNC_INBOX, keptLines, clientLabel, undoSync, withoutImages, type SyncInput, type UndoKept } from "../core/sync.ts";
 import { moveToTrash } from "../core/trash.ts";
@@ -512,6 +512,9 @@ export async function houseSearch(ctx: Context, run: Run, lang: string, root: st
   // T31 Z2) and no place of that name is written already (which one is meant is the person's to say in the tree)
   const townMade = !row.place.id && addTown && townNameFree(tree, row);
   if (!row.place.id && !townMade) return stop(ctx, t("ui.link.house.town", { house }));
+  // every source of it gone through: nothing is asked for (spec 210 K5.4)
+  const all = scopeAsked(tree, [row, ...more.filter((r): r is HouseRow => !!r)], {});
+  if (all?.none) return stop(ctx, lines(t("ui.house.complete", { house }), all.unknown ? t("ui.house.unsaid", { n: all.unknown }) : undefined, `strom house request ${row.id ?? `"${row.key}"`} --scope all`));
   // its session is strom run's: the agent's CLI not here said before the estimate and the question
   if (!(await agentCliHere(ctx, run, lang, tree))) return false;
   const est = houseAskEstimate(tree, row.place.id ?? "", 1 + more.length);

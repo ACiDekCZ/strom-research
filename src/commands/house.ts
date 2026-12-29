@@ -28,6 +28,8 @@ import {
   type HouseCertainty,
   type HouseOrigin,
   type HouseReadRange,
+  type HousePassed,
+  type Session,
   type HouseStreet,
   type Hypothesis,
   type Input,
@@ -37,6 +39,7 @@ import {
 } from "../core/model.ts";
 import { appHouseKey } from "../core/streets.ts";
 import { regionsOf, sourceChecklist } from "../core/housesources.ts";
+import { houseSourceStates, sourceRef, sourcesGoneThrough, type HouseScopeAsk, type HouseSourceState } from "../core/housescope.ts";
 import { askRegions, regionEstimate, regionsNow } from "../core/houseregions.ts";
 import { settleRegion } from "../core/sourceregion.ts";
 import { assertNotLiving, yearsIn } from "../core/houseliving.ts";
@@ -71,7 +74,7 @@ import { locateBasis, locateNothingNew } from "../core/housestreet.ts";
 import { create, listOpt, normId, update } from "../core/records.ts";
 import { isAgent } from "../core/which.ts";
 import { askHousesExtend, askHousesLocate, askHousesRequest, askHousesStory, HOUSE_BULK_MAX, previewHouses, type BulkKind } from "../core/housebulk.ts";
-import { askHouse, askHouseExtend, extendCheck, houseEstimate, askHousePicture, askHousePictureFind, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseAskEstimate, LOCATE_MAX, houseManualPanorama, houseTaskForMaterial, locateHand, townOfFactsName } from "../core/houseauto.ts";
+import { askHouse, askHouseExtend, extendCheck, houseEstimate, askHousePicture, askHousePictureFind, HOUSE_FIND_MAX, HOUSE_GROUP_MAX, houseAskEstimate, LOCATE_MAX, houseManualPanorama, houseTaskForMaterial, locateHand, scopeAsked, townOfFactsName } from "../core/houseauto.ts";
 import { askReread, liveReread, noContradiction, rereadHouse, rereadRefusal, rereadResult, rereadSource, settleContradiction, yearSpan, yearsOk, yearsWritten } from "../core/housereread.ts";
 import { cutLayer, cutName, cutOf, fetchCut, findCandidates, findPoint, guideLayers, mapChance, mapPointOk, type FindReport } from "../core/housefind.ts";
 import { FUNDS_MAX, findFunds, fundsText } from "../core/housefunds.ts";
@@ -270,6 +273,9 @@ register(
       "where that says nothing), a special house's besides; with --town the skeleton's, with --look its look's. The list is",
       "for the agent: into the house goes only what said something, one line of what was gone through (strom house add",
       "passed … --checklist) and the steps by hand that belong to it.",
+      "Below a house's list how each source stands with it, by its ID in brackets: read, part (read in part), unavailable",
+      "(did not open), left (not gone through), new (on the list since its research), unknown (its research did not say of",
+      "it) — the person asks for some of them again by strom house request A0001 --source <its ID>.",
       "By itself a list is renewed only where something of it changed: its sources in strom, one gone, a municipality or",
       "years it does not cover; looked for again whole: strom house sources find (the person's word).",
     ].join("\n"),
@@ -284,11 +290,17 @@ register(
         return regionShown(tree, regionRef);
       }
       if (!townRef && !args.length) return regionsShown(tree);
-      const place = townRef ? findTown(tree, townRef).id : findHouse(tree, args.join(" ")).place.id;
+      const row = townRef ? undefined : findHouse(tree, args.join(" "));
+      const place = townRef ? findTown(tree, townRef).id : row!.place.id;
       const work = townRef ? "town" : opts.look ? "look" : "house";
       const list = sourceChecklist(tree, place, work);
       const regions = regionsOf(place ? tree.get<Place>(place) : undefined, undefined, tree).map((r) => r.id);
-      return { text: list.length ? list.join("\n") : "no list of sources ships for this", data: { work, ...(place ? { place } : {}), regions, lines: list } };
+      // how each stands with the house (spec 210 K5.4): what its research went through, what is left or came since
+      const states = row && work === "house" ? houseSourceStates(tree, row) : [];
+      return {
+        text: lines(...(list.length ? list : ["no list of sources ships for this"]), ...(states.length && row ? ["", ...statesLines(tree, row, states)] : [])),
+        data: { work, ...(place ? { place } : {}), regions, lines: list, ...(row && work === "house" ? { house: row.id ?? row.key, researched: sourcesGoneThrough(tree, row), sources: states } : {}) },
+      };
     },
   },
   {
@@ -309,10 +321,20 @@ register(
       "house.unknown, house.town skipped; one alive given back), grouped as the research groups them by itself — the",
       `neighbouring houses of one family in a municipality together (at most ${HOUSE_GROUP_MAX} a session) —, each municipality's skeleton`,
       "before its houses; --next: on top of the queue in the order asked, else in the queue's own order.",
+      "What of its sources (one house; strom house sources A0001 says how each stands): with nothing said by the state of the",
+      "house — not researched yet: all of them, the house and its people; researched: only those that came onto the list since,",
+      "else only those left, read in part or not opened; all of them gone through: nothing is asked for and it says so",
+      "(house.complete), some or all again are --source and --scope all. What is written of the house stays with every one of",
+      "them; a finding that contradicts it is written beside it. A house researched is asked for alone, without its people,",
+      "unless --with-people.",
       "The person's: in a terminal it asks with what it takes (--yes: no question); without one --yes is needed.",
     ].join("\n"),
     args: [{ name: "house", description: "A…, its key (town|number), or its municipality and number (several: A… or keys); none with --town", variadic: true }],
     options: [
+      { name: "scope", type: "string", value: "<which>", description: "one house, which of its sources: new (on the list since its research), rest (left, read in part, not opened), all (every one again)" },
+      { name: "source", type: "string", multiple: true, value: "<id[,id]>", description: "one house: only these of its sources (their IDs: strom house sources A0001)" },
+      { name: "house-only", type: "boolean", description: "one house: the building, its place, maps, chronicles, land registers and holders; no parish registers, no censuses" },
+      { name: "with-people", type: "boolean", description: "one house: its residents too, from the parish registers and the censuses" },
       { name: "with", type: "string", multiple: true, value: "<house>", description: `a neighbouring house of the same family in the same municipality (A… or its key; at most ${HOUSE_GROUP_MAX - 1})` },
       { name: "town", type: "string", value: "<L…|name>", description: "every house of the municipality with no history yet" },
       { name: "next", type: "boolean", description: "several houses: on top of the queue (one house always is, unless --in-turn)" },
@@ -329,6 +351,8 @@ register(
       "strom house request A0001 --with A0002 --yes",
       'strom house request "lhota|16"',
       "strom house request A0001 --in-turn --yes",
+      "strom house request A0001 --scope all --with-people --yes",
+      "strom house request A0001 --source web,pictures --yes",
       'strom house request "lhota|16" --add-town --yes',
       "strom house request --town L0001 --next --yes",
     ],
@@ -336,8 +360,10 @@ register(
       if (actsAsArchive(ctx.tree())) throw new UsageError("an archive looks for nothing: its research is the person's alone", { code: "house.archive" });
     },
     async run(ctx, { args, opts }) {
+      const asked = scopeOf(opts);
       // several houses at once (spec 145 T18)
       if (opt(opts.town) || opts.next === true || opts.many === true || severalHouses(args)) {
+        if (asked) throw new UsageError("--scope, --source, --house-only and --with-people go with one house", { code: "house.body", hint: "strom house request A0001 --scope all --yes" });
         if (listOpt(opts.with).length) throw new UsageError("--with goes with one house: several are grouped by the research", { code: "house.body", hint: "strom house request A0001 A0002 --yes" });
         if (opts["in-turn"] === true) throw new UsageError("--in-turn goes with one house: several wait in the queue's own order without --next", { code: "house.body" });
         if (opts["add-town"] === true) throw new UsageError("--add-town goes with one house", { code: "house.body", hint: 'strom house request "lhota|16" --add-town --yes' });
@@ -362,7 +388,22 @@ register(
         });
       const lang = tree.lang;
       const label = `${row.place.name} ${row.house}`;
+      // the Strom app that says no scope asks as it always did (spec 210 K5.7)
+      const scope = asked ?? (ctx.env.STROM_FOR_APP === "1" ? undefined : {});
+      const plan = scope ? scopeAsked(tree, [row, ...withRefs.map((w) => findHouse(tree, w, rows))], scope) : undefined;
+      if (plan?.none) {
+        const id = row.id ?? row.key;
+        return {
+          text: lines(
+            ui(lang, plan.none === "new" ? "ui.house.nonew" : "ui.house.complete", { house: label }),
+            plan.unknown ? ui(lang, "ui.house.unsaid", { n: plan.unknown }) : undefined,
+            `strom house sources ${shellWord(id)}; some again: strom house request ${shellWord(id)} --source <its ID>; all again: strom house request ${shellWord(id)} --scope all`,
+          ),
+          data: { house: id, asked: false, reasonCode: "house.complete", none: plan.none, unknown: plan.unknown },
+        };
+      }
       const { minutes, usd, measured } = houseAskEstimate(tree, row.place.id ?? "", 1 + withRefs.length);
+      const which = scopeSaid(tree, plan);
       if (!ctx.yes) {
         if (!ctx.interactive)
           throw new NeedsInputError([
@@ -370,18 +411,19 @@ register(
               key: "house.request",
               kind: "consent",
               question: ui(lang, "ui.house.ask", { house: label }),
-              set: ["strom house request", ...args.map(shellWord), ...withRefs.flatMap((w) => ["--with", shellWord(w)]), ...(inTurn ? ["--in-turn"] : []), ...(addTown ? ["--add-town"] : []), "--yes"].join(" "),
+              set: ["strom house request", ...args.map(shellWord), ...withRefs.flatMap((w) => ["--with", shellWord(w)]), ...(inTurn ? ["--in-turn"] : []), ...(addTown ? ["--add-town"] : []), ...scopeArgs(opts), "--yes"].join(" "),
             },
           ]);
-        ctx.io.stdout(`${lines(ui(lang, "ui.house.minutes", { minutes }), usd !== undefined ? ui(lang, "ui.house.usd", { usd: humanCost(usd, lang) }) : undefined)}\n`);
+        ctx.io.stdout(`${lines(which, ui(lang, "ui.house.minutes", { minutes }), usd !== undefined ? ui(lang, "ui.house.usd", { usd: humanCost(usd, lang) }) : undefined)}\n`);
         if (!(await ctx.confirm(ui(lang, "ui.house.ask", { house: label }), false))) return { text: ui(lang, "ui.house.kept"), data: { house: row.id ?? row.key, asked: false } };
       }
-      if (tree.dryRun) return { text: `would look for the history of the house ${row.id ?? row.key}`, data: { house: row.id ?? row.key, asked: false } };
-      const out = askHouse(tree, ref, withRefs, ctx.settings, { top: !inTurn, addTown });
+      if (tree.dryRun) return { text: lines(`would look for the history of the house ${row.id ?? row.key}`, which), data: { house: row.id ?? row.key, asked: false, ...(plan?.scope ? { scope: plan.scope } : {}) } };
+      const out = askHouse(tree, ref, withRefs, ctx.settings, { top: !inTurn, addTown, ...(scope ? { scope } : {}) });
       return {
         text: lines(
           ...tree.written.map((o) => o.summary),
-          ui(lang, out.again ? "ui.house.again" : "ui.house.asked", { house: label }),
+          ui(lang, out.again && !out.scope ? "ui.house.again" : "ui.house.asked", { house: label }),
+          out.kept ? ui(lang, "ui.house.scope.kept") : which,
           inTurn ? `${out.task}: waits in the queue in its own turn (now: strom run --task ${out.task})` : `${out.task}: strom run takes it next (now: strom run --task ${out.task})`,
         ),
         data: { ...out, asked: true, estimate: { minutes, ...(usd !== undefined ? { usd } : {}), measured } },
@@ -975,8 +1017,94 @@ function rangeOf(opts: Record<string, unknown>): HouseReadRange | undefined {
   return { extent, ...(years ? { years: text(years, "years", 100) } : {}), ...(pages ? { pages: text(pages, "pages", 200) } : {}) };
 }
 
+/** IDs of sources given to an option, by commas or one by one. */
+const idsOpt = (v: unknown): string[] => listOpt(v).flatMap((x) => x.split(",")).map((x) => x.trim()).filter(Boolean);
+
+/** Which sources of the list what was gone through is of (spec 210 K5.4): --of, --left, --unavailable, and the task it was gone through in. */
+function listedOf(ctx: Context, tree: Tree, h: House, opts: Record<string, unknown>, range: HouseReadRange | undefined): Pick<HousePassed, "of" | "left" | "unavailable" | "task"> {
+  const [of, left] = [idsOpt(opts.of), idsOpt(opts.left)];
+  const checklist = opts.checklist === true;
+  const closed = opts.unavailable === true;
+  if (!of.length && !left.length && !closed) return {};
+  if (left.length && !checklist) throw new UsageError("--left goes with --checklist: the sources of the list not gone through", { code: "house.body" });
+  if (closed && (checklist || range || opts.found === "yes")) throw new UsageError("--unavailable: the source did not open — alone, without --checklist, --range and --found yes", { code: "house.body" });
+  if (closed && !of.length) throw new UsageError("which source did not open? --of <its ID>", { code: "house.body" });
+  if (of.length && !checklist && !range && !closed) throw new UsageError("how much of it was read?", { code: "house.body", hint: "--range whole, --range targeted --years … (or --pages …), --range part, or it did not open: --unavailable" });
+  const where = h.town ? `--town ${h.place}` : h.id;
+  const all = houseSourceStates(tree, h.town ? { key: "", place: { id: h.place } } : findHouse(tree, h.id));
+  const refs = (ids: string[]) => [...new Set(ids.map((x) => sourceRef(all, x, where)))];
+  const [o, l] = [refs(of), refs(left)];
+  const both = o.filter((x) => l.includes(x));
+  if (both.length) throw new UsageError(`${both.join(", ")}: gone through (--of) or not (--left), not both`, { code: "house.body" });
+  const task = currentSession(tree, ctx.env, ctx.refs)?.task;
+  return { ...(o.length ? { of: o } : {}), ...(l.length ? { left: l } : {}), ...(closed ? { unavailable: true as const } : {}), ...(task ? { task } : {}) };
+}
+
+/** What of its sources a house is asked for: none — nothing said. */
+function scopeOf(opts: Record<string, unknown>): HouseScopeAsk | undefined {
+  const kind = opt(opts.scope) ? oneOf(opts.scope, ["new", "rest", "all"] as const, "scope") : undefined;
+  const sources = idsOpt(opts.source);
+  if (kind && sources.length) throw new UsageError("either --scope or --source, not both", { code: "house.body" });
+  if (opts["house-only"] === true && opts["with-people"] === true) throw new UsageError("either --house-only or --with-people, not both", { code: "house.body" });
+  const people = opts["house-only"] === true ? false : opts["with-people"] === true ? true : undefined;
+  if (!kind && !sources.length && people === undefined) return undefined;
+  return { ...(kind ? { kind } : {}), ...(sources.length ? { sources } : {}), ...(people !== undefined ? { people } : {}) };
+}
+
+const scopeArgs = (opts: Record<string, unknown>): string[] => [
+  ...(opt(opts.scope) ? ["--scope", shellWord(opt(opts.scope)!)] : []),
+  ...idsOpt(opts.source).flatMap((x) => ["--source", shellWord(x)]),
+  ...(opts["house-only"] === true ? ["--house-only"] : []),
+  ...(opts["with-people"] === true ? ["--with-people"] : []),
+];
+
+/** The scope said to the person, in the research language. */
+function scopeSaid(tree: Tree, plan: ReturnType<typeof scopeAsked>): string | undefined {
+  const s = plan?.scope;
+  if (!s) return undefined;
+  return [phrase(tree.lang, `house.scope.${s.kind}`, { n: s.sources?.length ?? 0 }), ...(s.people ? [] : [phrase(tree.lang, "house.scope.only")])].join(" ");
+}
+
+/** How each source stands with a house, a line of each state. */
+function statesLines(tree: Tree, row: HouseRow, states: HouseSourceState[]): string[] {
+  const id = row.id ?? row.key;
+  const said = (s: HouseSourceState) => {
+    const more = [s.years, s.pages && `pages ${s.pages}`].filter(Boolean).join(", ");
+    return `${s.ref}${s.state === "part" && more ? ` (${more})` : ""}`;
+  };
+  if (!sourcesGoneThrough(tree, row) && states.every((s) => s.state === "new")) return [`## How they stand with ${id}: not researched yet`];
+  const by = (state: HouseSourceState["state"]) => states.filter((s) => s.state === state && s.by !== "hand").map(said);
+  return [`## How they stand with ${id}`, ...(["new", "part", "unavailable", "left", "unknown", "read"] as const).flatMap((k) => (by(k).length ? [`  ${k}: ${by(k).join(", ")}`] : []))];
+}
+
+/**
+ * A task that goes through the sources of a house again adds and replaces nothing (spec 210 K5.3): its agent's point or
+ * look over one written before the task, an item of before in whose place it writes. A guess of the research's own gives
+ * way to a surer point or look.
+ */
+function staysWritten(ctx: Context, tree: Tree, kind: string, h: House, opts: Record<string, unknown>): void {
+  if (h.town || !isAgent(ctx.env)) return;
+  const s = currentSession(tree, ctx.env, ctx.refs);
+  const t = s?.task ? tree.get<Task>(s.task) : undefined;
+  if (!t?.scope || !housesOfTask(t).includes(h.id)) return;
+  const item = opt(opts.replaces)?.trim();
+  const at = kind === "location" && opts.none !== true ? h.location : kind === "look" ? h.look : undefined;
+  if (!item && !at) return;
+  if (at && at.origin === "research" && at.certainty === "guess" && certainty(opts) !== "guess") return;
+  // written in this task: its own to set right
+  const sessions = new Set(tree.list<Session>("session").filter((x) => x.task === t.id).map((x) => x.id));
+  const what = item ?? (kind === "location" ? "point " : "look");
+  const mine = tree.readOps().some((o) => sessions.has(o.by) && o.targets.includes(h.id) && (item ? o.targets.includes(item) && o.op === "house.item" && o.summary.startsWith(`${h.id} +`) : o.summary.startsWith(`${h.id} ${what}`)));
+  if (mine) return;
+  throw new UsageError(`${item ?? (kind === "location" ? "the point" : "the look")} of ${h.id} was written before this task: it stays, what this task finds is added beside it`, {
+    code: "house.scope.stays",
+    hint: `strom house add unknown ${h.id} --text "<what the source says instead of ${item ?? (kind === "location" ? "its point" : "its look")}>"`,
+  });
+}
+
 /** What was gone through with its range said in it (shown whole wherever it is): nothing found is so of what was read alone (K2.2). */
-function passedText(lang: string, what: string, range: HouseReadRange | undefined, found: boolean | undefined): string {
+function passedText(lang: string, what: string, range: HouseReadRange | undefined, found: boolean | undefined, closed = false): string {
+  if (closed) return shorten(what, 960) + ` – ${phrase(lang, "house.range.closed")}`;
   if (!range) return what;
   const of = [range.years ? phrase(lang, "house.range.years", { years: range.years }) : "", range.pages ? (/^\p{Nd}/u.test(range.pages) ? phrase(lang, "house.range.pages", { pages: range.pages }) : range.pages) : ""].filter(Boolean).join(", ");
   const read = range.extent === "whole" ? [phrase(lang, "house.range.whole"), of].filter(Boolean).join(", ") : of ? phrase(lang, range.extent === "part" ? "house.range.part.of" : "house.range.targeted", { what: of }) : phrase(lang, "house.range.part");
@@ -1040,6 +1168,7 @@ function itemCommand(kind: string, summary: string, options: OptionDef[], exampl
       const place = townRef ? findTown(tree, townRef) : undefined;
       const out = tree.withTreeLock(() => {
         const h = place ? townRecordOf(tree, place) : target(tree, args);
+        staysWritten(ctx, tree, kind, h, opts);
         const r = run(ctx, tree, h, opts);
         return { h, ...r };
       });
@@ -1470,16 +1599,20 @@ register(
       { name: "pages", type: "string", value: "<pages>", description: "with --range: the pages, leaves or images read", max: 200 },
       { name: "from", type: "string", value: "<I…>", description: "the material that says it was gone through (origin import)" },
       { name: "checklist", type: "boolean", description: "the one line naming what of the brief's list of sources was gone through (\"gone through: …\"); what said something is a finding of its own" },
+      { name: "of", type: "string", multiple: true, value: "<id[,id]>", description: "which source of the brief's list it is, by its ID in brackets; with --checklist all that were looked up" },
+      { name: "left", type: "string", multiple: true, value: "<id[,id]>", description: "with --checklist: the sources of the list not gone through — a house asked for again goes through them" },
+      { name: "unavailable", type: "boolean", description: "the source (--of) did not open: nothing of it was read" },
     ],
-    ['strom house add passed A0001 --what "<register and its years, entries with no. 16>" --source S0001 --found yes', 'strom house add passed A0001 --what "<the baptisms of the parish>" --source S0001 --found no --range targeted --years 1790-1810 --pages "12-40"', 'strom house add passed A0001 --checklist --what "<gone through: the address register, the field names, the orthophoto>"'],
+    ['strom house add passed A0001 --what "<register and its years, entries with no. 16>" --source S0001 --found yes', 'strom house add passed A0001 --what "<the baptisms of the parish>" --source S0001 --found no --range targeted --years 1790-1810 --pages "12-40"', 'strom house add passed A0001 --checklist --what "<gone through: the address register, the field names, the orthophoto>"', 'strom house add passed A0001 --of web --what "<the municipality\'s chronicle on its web>" --found no --unavailable'],
     (ctx, tree, h, opts) => {
       const found = opts.found === undefined ? undefined : oneOf(opts.found, ["yes", "no"] as const, "found") === "yes";
       const src = opt(opts.source) ? normId(opt(opts.source)!, "source") : undefined;
       if (src && !tree.get(src)) throw new UsageError(`no source ${src}`, { code: "house.body" });
       if (opt(opts.url) && !/^https?:\/\//iu.test(opt(opts.url)!)) throw new UsageError(`"${opt(opts.url)}" is no web address`, { code: "house.body" });
       const range = rangeOf(opts);
-      const what = passedText(tree.lang, text(opts.what, "what", 1000), range, found);
-      const { id } = addHouseItem(tree, h.id, "passed", { what, ...(range ? { range } : {}), ...(src ? { source: src } : {}), ...(opt(opts.url) ? { url: opt(opts.url)! } : {}), ...(found !== undefined ? { found } : {}), ...(opts.checklist === true ? { checklist: true as const } : {}), origin: originOf(ctx, tree, opts).origin }, opts.checklist === true ? "the list gone through" : "gone through");
+      const list = listedOf(ctx, tree, h, opts, range);
+      const what = passedText(tree.lang, text(opts.what, "what", 1000), range, found, list.unavailable);
+      const { id } = addHouseItem(tree, h.id, "passed", { what, ...(range ? { range } : {}), ...(src ? { source: src } : {}), ...(opt(opts.url) ? { url: opt(opts.url)! } : {}), ...(found !== undefined && !list.unavailable ? { found } : {}), ...(opts.checklist === true ? { checklist: true as const } : {}), ...list, origin: originOf(ctx, tree, opts).origin }, opts.checklist === true ? "the list gone through" : "gone through");
       const open = src && found === false && !range;
       return { id, what: opts.checklist === true ? "the list of sources gone through" : `gone through${open ? "; how much of it was read is not said — with the next one: --range whole|targeted|part --years … --pages …" : ""}` };
     },

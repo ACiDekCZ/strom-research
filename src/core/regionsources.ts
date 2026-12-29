@@ -99,7 +99,7 @@ export function regionLists(tree: Lister): RegionList[] {
 }
 
 const norm = (s: string | undefined): string => foldText(s ?? "").replace(/\s+/gu, " ").trim();
-const sameUrl = (s: string | undefined): string => (s ?? "").trim().replace(/^(?:https?:\/\/)?(?:www\.)?/iu, "").replace(/\/+$/u, "");
+export const sameUrl = (s: string | undefined): string => (s ?? "").trim().replace(/^(?:https?:\/\/)?(?:www\.)?/iu, "").replace(/\/+$/u, "");
 /** The same source said twice: of the same shipped one, at the same address, or in the same words. */
 function sameSource(a: Partial<HouseRegionSource>, b: Partial<HouseRegionSource>): boolean {
   if (a.of || b.of) return a.of === b.of;
@@ -514,7 +514,7 @@ export function addRegionSource(tree: Tree, r: RegionOf, s: Omit<HouseRegionSour
       if (!s.why) delete same.why;
     } else {
       id = nextSource(l);
-      l.sources.push({ id, ...item });
+      l.sources.push({ id, ...item, added: now() });
     }
   });
   return { list, id };
@@ -623,7 +623,6 @@ export function editRegionSource(tree: Tree, r: RegionOf, ref: string, change: R
       if (s.origin !== "user") s.found = true;
     }
     s.origin = s.of && !corrects(s) && !s.off ? "research" : origin;
-    s.at = day;
     if (sameUrl(s.url ?? shipped?.where) !== sameUrl(before)) for (const k of ["opened", "gone", "failed", "why"] as const) delete s[k];
     if (l.sources.some((x) => x !== s && contentOf(x) === contentOf(s))) throw new UsageError("the list has this source already", { code: "house.sources.same", hint: `strom house sources --region ${l.key}` });
     // a kind there is a source of now is not "not found" any more
@@ -730,14 +729,15 @@ const corrects = (s: HouseRegionSource): boolean => !!(s.what || s.url || s.year
 
 /** One source two lists had, as one: opened the last day of both, gone where the other did not open it since, left out or written by the person in either. */
 function asOne(a: HouseRegionSource, b: HouseRegionSource): HouseRegionSource {
-  const { opened, gone, why, failed, off, found, ...rest } = a;
+  const { opened, gone, why, failed, off, found, ids, ...rest } = a;
+  const names = [...new Set([...(ids ?? []), ...(b.ids ?? [])])];
   const since = (x: HouseRegionSource, y: HouseRegionSource) => (y.opened ? (day: string) => day > y.opened! : () => true);
   const isGone = [[a, b] as const, [b, a] as const].find(([x, y]) => x.gone && since(x, y)(x.gone))?.[0];
   const silent = [...new Set([...(failed ?? []).filter(since(a, b)), ...(b.failed ?? []).filter(since(b, a))])].sort();
   const said = isGone?.why ?? why ?? b.why;
   const last = [opened, b.opened].filter((x): x is string => !!x).sort().at(-1);
   const left = off ?? b.off;
-  return { ...rest, ...(b.origin === "user" ? { origin: b.origin } : {}), ...(last ? { opened: last } : {}), ...(isGone ? { gone: isGone.gone } : {}), ...(silent.length ? { failed: silent } : {}), ...(said && (isGone || silent.length) ? { why: said } : {}), ...(left ? { off: left } : {}), ...((found || b.found) && !deletable(a) && !deletable(b) ? { found: true } : {}) };
+  return { ...rest, ...(names.length ? { ids: names } : {}), ...(b.origin === "user" ? { origin: b.origin } : {}), ...(last ? { opened: last } : {}), ...(isGone ? { gone: isGone.gone } : {}), ...(silent.length ? { failed: silent } : {}), ...(said && (isGone || silent.length) ? { why: said } : {}), ...(left ? { off: left } : {}), ...((found || b.found) && !deletable(a) && !deletable(b) ? { found: true } : {}) };
 }
 
 /** An address alone, as the lists give it with or without its https:// — never words that name a site. */
@@ -781,7 +781,9 @@ function takeOver(l: HouseRegion, old: HouseRegion): Map<string, string> {
   const taken: HouseRegionSource[] = [];
   for (const s of old.sources) {
     const at = s.url && !s.of && !s.none ? shipped.filter((x) => x.kind === s.kind && sameUrl(x.where) === sameUrl(s.url)) : [];
-    let is: HouseRegionSource = at.length === 1 && !l.sources.some((x) => x.of === at[0]!.id) ? { ...s, of: at[0]!.id } : { ...s };
+    // what a house says of it stays said of it, whatever it is numbered now
+    const names = [...new Set([`${old.key}:${s.id}`, ...(s.ids ?? [])])];
+    let is: HouseRegionSource = { ...s, ...(at.length === 1 && !l.sources.some((x) => x.of === at[0]!.id) ? { of: at[0]!.id } : {}), ids: names };
     taken.push(is);
     const there = is.of ? l.sources.find((x) => x.of === is.of) : undefined;
     const item = shipped.find((x) => x.id === is.of);
